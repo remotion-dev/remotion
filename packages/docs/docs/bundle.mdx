@@ -180,7 +180,6 @@ If you did not pass `outDir`, the directory is created inside [`os.tmpdir()`](ht
 
 ```tsx twoslash title="render.mjs"
 import {bundle} from '@remotion/bundler';
-import {renderMedia, selectComposition} from '@remotion/renderer';
 import fs from 'fs';
 import path from 'path';
 
@@ -189,19 +188,7 @@ const bundleLocation = await bundle({
 });
 
 try {
-  const inputProps = {};
-  const composition = await selectComposition({
-    serveUrl: bundleLocation,
-    id: 'HelloWorld',
-    inputProps,
-  });
-  await renderMedia({
-    composition,
-    serveUrl: bundleLocation,
-    codec: 'h264',
-    outputLocation: 'out/HelloWorld.mp4',
-    inputProps,
-  });
+  // Render with serveUrl: bundleLocation
 } finally {
   fs.rmSync(bundleLocation, {recursive: true, force: true});
 }
