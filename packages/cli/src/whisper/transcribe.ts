@@ -4,7 +4,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {RenderInternals, type LogLevel} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
-import minimist from 'minimist';
+import minimist from '../../vendor/minimist';
 import {chalk} from '../chalk';
 import {dynamicLibEnv} from '../ffmpeg';
 import {makeHyperlink} from '../hyperlinks/make-link';
@@ -123,6 +123,15 @@ export const parseWhisperTranscribeArgs = (argv: string[]) => {
 		if (arg === '--') {
 			args.push(...argv.slice(index));
 			break;
+		}
+
+		if (arg === '--no-overwrite' || arg.startsWith('--no-overwrite=')) {
+			args.push(
+				arg === '--no-overwrite=false'
+					? '--overwrite=true'
+					: '--overwrite=false',
+			);
+			continue;
 		}
 
 		// Minimist treats a standalone dash as a positional argument.

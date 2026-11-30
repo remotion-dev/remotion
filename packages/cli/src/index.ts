@@ -1,7 +1,7 @@
 import {RenderInternals} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {StudioServerInternals} from '@remotion/studio-server';
-import minimist from 'minimist';
+import minimist from '../vendor/minimist';
 import {addCommand} from './add';
 import {benchmarkCommand} from './benchmark';
 import {BROWSER_COMMAND, browserCommand} from './browser';

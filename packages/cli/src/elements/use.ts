@@ -10,7 +10,7 @@ import {
 	withRequiredAuxiliaryPackages,
 	type InstallableElement,
 } from '@remotion/studio-shared';
-import minimist from 'minimist';
+import minimist from '../../vendor/minimist';
 import {chalk} from '../chalk';
 import {selectAsync} from '../composition-prompts';
 import {getProjectCompositions} from '../get-project-compositions';

@@ -4,7 +4,7 @@ import type {LogLevel} from '@remotion/renderer';
 import {StudioProtocolInternals} from '@remotion/studio-protocol';
 import {StudioServerInternals} from '@remotion/studio-server';
 import {normalizeHttpUrl} from '@remotion/studio-shared';
-import minimist from 'minimist';
+import minimist from '../../vendor/minimist';
 import {chalk} from '../chalk';
 import {ConfigInternals} from '../config';
 import {getLoadedConfigFile} from '../get-config-file-name';

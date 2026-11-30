@@ -46,7 +46,6 @@
 		"@remotion/compositor-linux-arm64-gnu": "workspace:*",
 		"@remotion/eslint-config-internal": "workspace:*",
 		"@types/mime-types": "2.1.1",
-		"@types/minimist": "1.2.2",
 		"eslint": "catalog:",
 		"next": "catalog:",
 		"react": "catalog:",
