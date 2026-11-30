@@ -11,6 +11,12 @@ export const parseCommandLine = () => {
 		);
 	}
 
+	if (parsedCli.quality !== undefined) {
+		throw new Error(
+			'The --quality flag has been removed. Use --jpeg-quality instead.',
+		);
+	}
+
 	if (parsedCli.png) {
 		throw new Error(
 			'The --png flag has been removed. Use --sequence --image-format=png from now on.',
