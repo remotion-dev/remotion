@@ -20,50 +20,61 @@ const cases: Record<string, string> = {
 	'radial stop beyond 100%': 'radial-gradient(circle, #e11d48, #2563eb 150%)',
 };
 
-test.for(Object.entries(cases))(
-	'matches native gradient: %s',
-	async ([name, background], t) => {
-		if (t.task.file.projectName !== 'chromium') {
-			t.skip();
-			return;
-		}
+test('matches native gradient stops', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
 
-		const fixture = {
-			component: () => (
-				<AbsoluteFill
-					style={{
-						backgroundColor: 'white',
-						justifyContent: 'center',
-						alignItems: 'center',
-					}}
-				>
-					<div style={{width: 120, height: 90, background}} />
-				</AbsoluteFill>
-			),
-			id: `gradient-${name.replace(/[^a-z0-9]+/gi, '-')}`,
-			width: 140,
-			height: 100,
-			fps: 30,
-			durationInFrames: 1,
-		};
-		const reference = await captureNativeReference(fixture, 0, {
-			omitBackground: false,
-		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition: fixture,
-				frame: 0,
-				licenseKey: 'free-license',
-				inputProps: {},
-			})
-		).blob({format: 'png'});
+	const entries = Object.entries(cases);
+	const cellWidth = 140;
+	const cellHeight = 100;
+	const columns = 5;
+	const fixture = {
+		component: () => (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				{entries.map(([name, background], index) => (
+					<div
+						key={name}
+						style={{
+							position: 'absolute',
+							left: (index % columns) * cellWidth,
+							top: Math.floor(index / columns) * cellHeight,
+							width: cellWidth,
+							height: cellHeight,
+							display: 'flex',
+							justifyContent: 'center',
+							alignItems: 'center',
+						}}
+					>
+						<div style={{width: 120, height: 90, background}} />
+					</div>
+				))}
+			</AbsoluteFill>
+		),
+		id: 'gradient-stops-matrix',
+		width: columns * cellWidth,
+		height: Math.ceil(entries.length / columns) * cellHeight,
+		fps: 30,
+		durationInFrames: 1,
+	};
+	const reference = await captureNativeReference(fixture, 0, {
+		omitBackground: false,
+	});
+	const actual = await (
+		await renderStillOnWeb({
+			composition: fixture,
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+		})
+	).blob({format: 'png'});
 
-		// Canvas and CSS gradients may round a color channel differently by 1.
-		expect(
-			(await countNativePixels(reference, actual)).maxChannelDelta,
-		).toBeLessThanOrEqual(2);
-	},
-);
+	// Canvas and CSS gradients may round a color channel differently by 1.
+	expect(
+		(await countNativePixels(reference, actual)).maxChannelDelta,
+	).toBeLessThanOrEqual(2);
+});
 
 test.for([1, 2, 3])(
 	'px stops in a gradient mask match percentage stops at scale %s',
