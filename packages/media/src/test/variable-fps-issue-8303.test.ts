@@ -26,7 +26,7 @@ test('variable FPS video can be sought forward one frame at a time', async () =>
 	const cache = makePrewarmedVideoIteratorCache(
 		canvasSink,
 		await videoTrack.getTimeResolution(),
-		{axis: 'width', size: 160},
+		() => ({axis: 'width', size: 160}),
 	);
 	const iterator = await createVideoIterator(0, cache);
 

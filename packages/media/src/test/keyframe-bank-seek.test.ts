@@ -189,6 +189,7 @@ test('preview playback starts decoding at a millisecond-quantized WebM keyframe'
 	const cache = makePrewarmedVideoIteratorCache(
 		sink,
 		await track.getTimeResolution(),
+		() => null,
 	);
 	const iterator = await createVideoIterator(62 / 30, cache);
 

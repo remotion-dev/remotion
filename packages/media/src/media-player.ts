@@ -817,6 +817,29 @@ export class MediaPlayer {
 		}
 	}
 
+	public setMaxCanvasSinkFrameSize(
+		size: MaxCanvasSinkFrameSize | null,
+		isTimelinePlaying: boolean,
+	): void {
+		if (
+			size?.width === this.maxCanvasSinkFrameSize?.width &&
+			size?.height === this.maxCanvasSinkFrameSize?.height
+		) {
+			return;
+		}
+
+		this.maxCanvasSinkFrameSize = size;
+		this.videoIteratorManager?.setMaxCanvasSinkFrameSize(
+			size,
+			!isTimelinePlaying,
+		);
+		if (!isTimelinePlaying) {
+			this.seekTo(this.lastRequestedTime, this.lastTimelineSeek).catch(
+				(error) => this.reportTerminalError(error),
+			);
+		}
+	}
+
 	public setDebugOverlay(debugOverlay: boolean): void {
 		this.debugOverlay = debugOverlay;
 	}

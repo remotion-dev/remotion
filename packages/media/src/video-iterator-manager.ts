@@ -144,21 +144,23 @@ export const videoIteratorManager = async ({
 		}
 	}
 
-	const maxWidth = maxCanvasSinkFrameSize?.width ?? Infinity;
-	const maxHeight = maxCanvasSinkFrameSize?.height ?? Infinity;
-	const frameSize: PreviewFrameResize | null =
-		maxWidth / displayWidth < Math.min(1, maxHeight / displayHeight)
+	let currentMaxCanvasSinkFrameSize = maxCanvasSinkFrameSize;
+	const getFrameSize = (): PreviewFrameResize | null => {
+		const maxWidth = currentMaxCanvasSinkFrameSize?.width ?? Infinity;
+		const maxHeight = currentMaxCanvasSinkFrameSize?.height ?? Infinity;
+		return maxWidth / displayWidth < Math.min(1, maxHeight / displayHeight)
 			? {axis: 'width', size: maxWidth}
 			: maxHeight < displayHeight
 				? {axis: 'height', size: maxHeight}
 				: null;
+	};
 
 	const videoSink = new VideoSampleSink(videoTrack);
 
 	const prewarmedVideoIteratorCache = makePrewarmedVideoIteratorCache(
 		videoSink,
 		await videoTrack.getTimeResolution(),
-		frameSize,
+		getFrameSize,
 	);
 
 	const releaseSink = Internals.registerMediabunnySink(videoTrack.input);
@@ -607,6 +609,18 @@ export const videoIteratorManager = async ({
 		},
 		drawFrame,
 		redrawCurrentFrame,
+		setMaxCanvasSinkFrameSize: (
+			size: MaxCanvasSinkFrameSize | null,
+			redrawPausedFrame: boolean,
+		) => {
+			currentMaxCanvasSinkFrameSize = size;
+			prewarmedVideoIteratorCache.clear();
+			if (redrawPausedFrame) {
+				clearLastDrawnFrame();
+				videoFrameIterator?.destroy();
+				videoFrameIterator = null;
+			}
+		},
 		getFramesRendered: () => framesRendered,
 	};
 };

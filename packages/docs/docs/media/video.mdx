@@ -375,7 +375,7 @@ export const MyComposition = () => {
 };
 ```
 
-Changing either limit recreates the preview player, so prefer a few fixed sizes over a value that changes on every resize. Passing a new object with the same limits does not recreate it.
+Changing a limit does not restart playback. While playing, the new size applies to the frames decoded from then on. While paused, the current frame is decoded again at the new size.
 
 ### `pauseWhenBuffering?`<AvailableFrom v="4.0.548" />
 

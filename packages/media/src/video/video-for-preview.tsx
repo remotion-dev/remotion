@@ -418,6 +418,9 @@ const VideoForPreviewAssertedShowing: React.FC<
 			preloadedSrc,
 		],
 	);
+	const studioSourceKeyRef = useRef(studioSourceKey);
+	studioSourceKeyRef.current = studioSourceKey;
+	const appliedFrameSizeRef = useRef(maxCanvasSinkFrameSize);
 	const copiedFrameRef = useRef<{
 		canvas: HTMLCanvasElement;
 		sourceKey: string;
@@ -596,11 +599,23 @@ const VideoForPreviewAssertedShowing: React.FC<
 			});
 			player.setCanvasUpdateCallback(onCanvasUpdatedRef.current);
 
-			if (canvas && studioSourceKey) {
+			appliedFrameSizeRef.current = maxCanvasSinkFrameSizeRef.current;
+			if (canvas && isStudio) {
+				const inputKey = getSharedInputCacheKey({
+					src: preloadedSrc,
+					credentials,
+					requestInit: initialRequestInit,
+				});
 				const copied = copiedFrameRef.current;
 				copiedFrameRef.current = null;
 				studioVideoCanvases.set(canvas, {
-					sourceKey: studioSourceKey,
+					get sourceKey() {
+						return JSON.stringify([
+							inputKey,
+							appliedFrameSizeRef.current?.width,
+							appliedFrameSizeRef.current?.height,
+						]);
+					},
 					getPlainFrameTime: () => {
 						if (!canSharePausedFrameRef.current) {
 							return null;
@@ -608,7 +623,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 
 						const copiedTime =
 							copied?.canvas === canvas &&
-							copied.sourceKey === studioSourceKey &&
+							copied.sourceKey === studioSourceKeyRef.current &&
 							copied.mediaTime === mediaTimeRef.current &&
 							copied.width === canvas.width &&
 							copied.height === canvas.height
@@ -741,7 +756,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 		}
 
 		return () => {
-			if (canvas && studioSourceKey) {
+			if (canvas) {
 				studioVideoCanvases.delete(canvas);
 			}
 
@@ -771,11 +786,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 		credentials,
 		initialRequestInit,
 		setMediaDurationInSeconds,
-		studioSourceKey,
-		// Compare the numbers, so that a new object with the same size does not
-		// recreate the player.
-		maxCanvasSinkFrameSize?.width,
-		maxCanvasSinkFrameSize?.height,
+		isStudio,
 	]);
 
 	warnAboutObjectFitInStyleOrClassName({style, className, logLevel});
@@ -819,6 +830,19 @@ const VideoForPreviewAssertedShowing: React.FC<
 
 		mediaPlayer.setDebugOverlay(debugOverlay);
 	}, [debugOverlay, mediaPlayerReady]);
+
+	useLayoutEffect(() => {
+		const mediaPlayer = mediaPlayerRef.current;
+		if (!mediaPlayer || !mediaPlayerReady) {
+			return;
+		}
+
+		appliedFrameSizeRef.current = maxCanvasSinkFrameSizeRef.current;
+		mediaPlayer.setMaxCanvasSinkFrameSize(
+			maxCanvasSinkFrameSizeRef.current,
+			playing,
+		);
+	}, [maxWidth, maxHeight, mediaPlayerReady, playing]);
 
 	// Applied as soon as the player exists: a change during a slow
 	// initialization must be able to release its buffering handle.
