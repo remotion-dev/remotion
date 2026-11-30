@@ -817,7 +817,10 @@ export class MediaPlayer {
 		}
 	}
 
-	public setMaxCanvasSinkFrameSize(size: MaxCanvasSinkFrameSize | null): void {
+	public setMaxCanvasSinkFrameSize(
+		size: MaxCanvasSinkFrameSize | null,
+		isTimelinePlaying: boolean,
+	): void {
 		if (
 			size?.width === this.maxCanvasSinkFrameSize?.width &&
 			size?.height === this.maxCanvasSinkFrameSize?.height
@@ -826,8 +829,11 @@ export class MediaPlayer {
 		}
 
 		this.maxCanvasSinkFrameSize = size;
-		this.videoIteratorManager?.setMaxCanvasSinkFrameSize(size);
-		if (!this.playing) {
+		this.videoIteratorManager?.setMaxCanvasSinkFrameSize(
+			size,
+			!isTimelinePlaying,
+		);
+		if (!isTimelinePlaying) {
 			this.seekTo(this.lastRequestedTime, this.lastTimelineSeek).catch(
 				(error) => this.reportTerminalError(error),
 			);

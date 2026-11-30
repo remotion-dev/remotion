@@ -609,9 +609,13 @@ export const videoIteratorManager = async ({
 		},
 		drawFrame,
 		redrawCurrentFrame,
-		setMaxCanvasSinkFrameSize: (size: MaxCanvasSinkFrameSize | null) => {
+		setMaxCanvasSinkFrameSize: (
+			size: MaxCanvasSinkFrameSize | null,
+			redrawPausedFrame: boolean,
+		) => {
 			currentMaxCanvasSinkFrameSize = size;
-			if (!getIsPlaying()) {
+			prewarmedVideoIteratorCache.clear();
+			if (redrawPausedFrame) {
 				clearLastDrawnFrame();
 				videoFrameIterator?.destroy();
 				videoFrameIterator = null;

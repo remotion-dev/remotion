@@ -420,6 +420,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 	);
 	const studioSourceKeyRef = useRef(studioSourceKey);
 	studioSourceKeyRef.current = studioSourceKey;
+	const appliedFrameSizeRef = useRef(maxCanvasSinkFrameSize);
 	const copiedFrameRef = useRef<{
 		canvas: HTMLCanvasElement;
 		sourceKey: string;
@@ -598,13 +599,22 @@ const VideoForPreviewAssertedShowing: React.FC<
 			});
 			player.setCanvasUpdateCallback(onCanvasUpdatedRef.current);
 
-			const initialStudioSourceKey = studioSourceKeyRef.current;
-			if (canvas && initialStudioSourceKey) {
+			appliedFrameSizeRef.current = maxCanvasSinkFrameSizeRef.current;
+			if (canvas && isStudio) {
+				const inputKey = getSharedInputCacheKey({
+					src: preloadedSrc,
+					credentials,
+					requestInit: initialRequestInit,
+				});
 				const copied = copiedFrameRef.current;
 				copiedFrameRef.current = null;
 				studioVideoCanvases.set(canvas, {
 					get sourceKey() {
-						return studioSourceKeyRef.current ?? initialStudioSourceKey;
+						return JSON.stringify([
+							inputKey,
+							appliedFrameSizeRef.current?.width,
+							appliedFrameSizeRef.current?.height,
+						]);
 					},
 					getPlainFrameTime: () => {
 						if (!canSharePausedFrameRef.current) {
@@ -827,8 +837,12 @@ const VideoForPreviewAssertedShowing: React.FC<
 			return;
 		}
 
-		mediaPlayer.setMaxCanvasSinkFrameSize(maxCanvasSinkFrameSizeRef.current);
-	}, [maxWidth, maxHeight, mediaPlayerReady]);
+		appliedFrameSizeRef.current = maxCanvasSinkFrameSizeRef.current;
+		mediaPlayer.setMaxCanvasSinkFrameSize(
+			maxCanvasSinkFrameSizeRef.current,
+			playing,
+		);
+	}, [maxWidth, maxHeight, mediaPlayerReady, playing]);
 
 	// Applied as soon as the player exists: a change during a slow
 	// initialization must be able to release its buffering handle.
