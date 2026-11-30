@@ -95,6 +95,7 @@ const makeNode = (started: number[]) => {
 		start: (scheduledTime: number) => {
 			started.push(scheduledTime);
 		},
+		stop: () => undefined,
 	} as unknown as AudioBufferSourceNode;
 };
 

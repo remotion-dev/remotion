@@ -67,7 +67,7 @@ test('replaces queued audio after a suspension re-anchors a stationary Player', 
 		context.dispatchEvent(new Event('statechange'));
 		await vi.waitFor(() => {
 			for (const {start, stop} of oldNodes) {
-				if (start.mock.calls.length > 0) expect(stop).toHaveBeenCalled();
+				if (start.mock.calls.length > 0) expect(stop).toHaveBeenCalledWith();
 				else expect(stop).not.toHaveBeenCalled();
 			}
 
@@ -163,7 +163,7 @@ test('paused seeks unschedule unstarted nodes while playing cleanup still stops 
 		);
 		root.unmount();
 		await vi.waitFor(() => {
-			for (const {stop} of started) expect(stop).toHaveBeenCalled();
+			for (const {stop} of started) expect(stop).toHaveBeenCalledWith();
 		});
 		for (const {node, start, stop} of nodes) {
 			if (node.buffer !== null && start.mock.calls.length === 0)
