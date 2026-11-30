@@ -1,7 +1,10 @@
 import type {VideoSample, VideoSampleSink} from 'mediabunny';
 import {Internals, type LogLevel} from 'remotion';
 import {getSafeWindowOfMonotonicity} from '../caches';
-import {hasFrameStarted} from '../helpers/has-frame-started';
+import {
+	hasFrameStarted,
+	snapToTrackTimeResolution,
+} from '../helpers/has-frame-started';
 import {roundTo4Digits} from '../helpers/round-to-4-digits';
 import {isCodecReclaimedError} from '../is-type-of-error';
 import {renderTimestampRange} from '../render-timestamp-range';
@@ -59,12 +62,11 @@ export const makeKeyframeBank = async ({
 	timeResolution: number;
 	initialTimestampRequest: number;
 }) => {
-	// Snap to the track's own timestamp grid: WebM stores milliseconds, so frame 62
-	// at 30fps (2.0667s) is stored at 2.067s and must not seek into the previous GOP.
-	// MP4 timescales like 30000 keep fractional keyframes such as 61061/30000 exact.
-	let sampleIterator = videoSampleSink.samples(
-		Math.round(initialTimestampRequest * timeResolution) / timeResolution,
+	const initialSeek = snapToTrackTimeResolution(
+		initialTimestampRequest,
+		timeResolution,
 	);
+	let sampleIterator = videoSampleSink.samples(initialSeek);
 
 	const frames: Record<number, VideoSampleWithoutDuration> = {};
 	const frameTimestamps: number[] = [];
@@ -98,11 +100,7 @@ export const makeKeyframeBank = async ({
 					throw error;
 				}
 
-				sampleIterator = videoSampleSink.samples(
-					lastTimestamp ??
-						Math.round(initialTimestampRequest * timeResolution) /
-							timeResolution,
-				);
+				sampleIterator = videoSampleSink.samples(lastTimestamp ?? initialSeek);
 				let sample = await sampleIterator.next();
 				// Restart from a decodable boundary without retaining duplicate frames.
 				if (lastTimestamp !== undefined) {
