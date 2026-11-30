@@ -1,7 +1,7 @@
 ---
 name: remotion-maps
 description: Remotion Map animation knowledge
-version: 4.0.547
+version: 4.0.548
 ---
 
 # Remotion Maps
