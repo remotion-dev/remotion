@@ -7,7 +7,7 @@ import type {PreviewFrameResize} from './resize-preview-sample';
 export const makePrewarmedVideoIteratorCache = (
 	videoSink: VideoSampleSink,
 	timeResolution: number,
-	resize: PreviewFrameResize | null = null,
+	getResize: () => PreviewFrameResize | null,
 ) => {
 	const stableFramePool = makeStableFramePool();
 	const prewarmedVideoIterators: Map<number, CanvasAheadOfTimeIterator> =
@@ -18,7 +18,7 @@ export const makePrewarmedVideoIteratorCache = (
 		if (!prewarmedVideoIterators.has(snapped)) {
 			prewarmedVideoIterators.set(
 				snapped,
-				canvasesAheadOfTime(videoSink, snapped, resize, stableFramePool),
+				canvasesAheadOfTime(videoSink, snapped, getResize, stableFramePool),
 			);
 		}
 	};
@@ -31,7 +31,7 @@ export const makePrewarmedVideoIteratorCache = (
 			return prewarmedIterator;
 		}
 
-		return canvasesAheadOfTime(videoSink, snapped, resize, stableFramePool);
+		return canvasesAheadOfTime(videoSink, snapped, getResize, stableFramePool);
 	};
 
 	const clear = () => {

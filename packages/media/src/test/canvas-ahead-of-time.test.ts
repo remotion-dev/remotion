@@ -69,7 +69,7 @@ test('keeps already-returned canvases stable when samples are created from a reu
 	const iterator = canvasesAheadOfTime(
 		makeReusingSampleSink(),
 		undefined,
-		null,
+		() => null,
 		pool,
 	);
 	const frames: (WrappedCanvas | null)[] = [];
@@ -118,7 +118,7 @@ test('clears a canvas reused after a seek and frees it when its last frame is re
 			yield new VideoSample(canvas, {duration: 1, timestamp: startTimestamp});
 		},
 	} as unknown as VideoSampleSink;
-	const cache = makePrewarmedVideoIteratorCache(sink, 1000);
+	const cache = makePrewarmedVideoIteratorCache(sink, 1000, () => null);
 	const firstIterator = cache.makeIteratorOrUsePrewarmed(0);
 	cache.prewarmIteratorForLooping({timeToSeek: 1});
 	const secondIterator = cache.makeIteratorOrUsePrewarmed(1);

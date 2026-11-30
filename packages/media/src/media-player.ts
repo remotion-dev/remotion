@@ -817,6 +817,23 @@ export class MediaPlayer {
 		}
 	}
 
+	public setMaxCanvasSinkFrameSize(size: MaxCanvasSinkFrameSize | null): void {
+		if (
+			size?.width === this.maxCanvasSinkFrameSize?.width &&
+			size?.height === this.maxCanvasSinkFrameSize?.height
+		) {
+			return;
+		}
+
+		this.maxCanvasSinkFrameSize = size;
+		this.videoIteratorManager?.setMaxCanvasSinkFrameSize(size);
+		if (!this.playing) {
+			this.seekTo(this.lastRequestedTime, this.lastTimelineSeek).catch(
+				(error) => this.reportTerminalError(error),
+			);
+		}
+	}
+
 	public setDebugOverlay(debugOverlay: boolean): void {
 		this.debugOverlay = debugOverlay;
 	}

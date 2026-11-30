@@ -181,11 +181,14 @@ type Slot = {
 export const canvasesAheadOfTime = (
 	videoSink: VideoSampleSink,
 	startTimestamp: number | undefined,
-	resize: PreviewFrameResize | null,
+	getResize: () => PreviewFrameResize | null,
 	stableFramePool: ReturnType<typeof makeStableFramePool>,
 ) => {
 	const iterator = videoSink.samples(startTimestamp);
-	const resizer = resize ? makePreviewSampleResizer(resize) : null;
+	let resizer: {
+		for: PreviewFrameResize;
+		instance: ReturnType<typeof makePreviewSampleResizer>;
+	} | null = null;
 
 	const buffer: Slot[] = [];
 	let chaining = false;
@@ -223,19 +226,26 @@ export const canvasesAheadOfTime = (
 
 		chaining = true;
 		const nextSample = iterator.next();
-		const promise = resizer
-			? nextSample.then((result) => {
-					if (result.done || closed) return result;
-					try {
-						return {
-							done: false as const,
-							value: resizer.resize(result.value),
-						};
-					} finally {
-						result.value.close();
-					}
-				})
-			: nextSample;
+		const promise = nextSample.then((result) => {
+			const resize = getResize();
+			if (result.done || closed || resize === null) return result;
+			if (
+				resizer?.for.axis !== resize.axis ||
+				resizer.for.size !== resize.size
+			) {
+				resizer?.instance.dispose();
+				resizer = {for: resize, instance: makePreviewSampleResizer(resize)};
+			}
+
+			try {
+				return {
+					done: false as const,
+					value: resizer.instance.resize(result.value),
+				};
+			} finally {
+				result.value.close();
+			}
+		});
 		const slot: Slot = {promise, resolved: null};
 		buffer.push(slot);
 		inFlight = slot.promise.then(
@@ -308,7 +318,7 @@ export const canvasesAheadOfTime = (
 
 	const closeIterator = async () => {
 		closed = true;
-		resizer?.dispose();
+		resizer?.instance.dispose();
 		// A caller may abandon a pending next() after its slot leaves the buffer.
 		// Keep ownership until wait() actually hands the frame to that caller.
 		unclaimedFrames.forEach(releaseStableFrame);
