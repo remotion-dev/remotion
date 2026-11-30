@@ -1,6 +1,7 @@
 import type React from 'react';
 import {
 	forwardRef,
+	useContext,
 	useImperativeHandle,
 	useLayoutEffect,
 	useMemo,
@@ -13,7 +14,10 @@ import {
 	useMemoizedEffectDefinitions,
 	useMemoizedEffects,
 } from '../effects/use-memoized-effects.js';
-import {addSequenceStackTraces} from '../enable-sequence-stack-traces.js';
+import {
+	addSequenceStackTraces,
+	getStackForControls,
+} from '../enable-sequence-stack-traces.js';
 import {Freeze} from '../freeze.js';
 import {getCanvasPropsFromSequenceProps} from '../get-canvas-props-from-sequence-props.js';
 import {
@@ -29,10 +33,12 @@ import {
 import {resolveSequenceDuration} from '../resolve-sequence-duration.js';
 import {SequenceContent} from '../sequence-activity-context.js';
 import {Sequence} from '../Sequence.js';
+import {SequenceContext} from '../SequenceContext.js';
 import {useCropStyle} from '../use-crop-style.js';
 import {useCurrentFrame} from '../use-current-frame.js';
-import {useDelayRender} from '../use-delay-render.js';
+import {useDelayRender, useReportRenderError} from '../use-delay-render.js';
 import {useVideoEnabled} from '../use-media-enabled.js';
+import {useMotionBlurCanvas} from '../use-motion-blur-canvas.js';
 import {usePremounting} from '../use-premounting.js';
 import {useVideoConfig} from '../use-video-config.js';
 import {withInteractivitySchema} from '../with-interactivity-schema.js';
@@ -67,6 +73,7 @@ type AnimatedImageContentProps = RemotionAnimatedImageProps & {
 	readonly effects: EffectsProp;
 	readonly effectsOutputSize: EffectsOutputSize | null;
 	readonly controls: SequenceControls | undefined;
+	readonly onCanvasUpdated: ((canvas: HTMLCanvasElement) => void) | null;
 };
 
 const AnimatedImageContent = forwardRef<
@@ -86,6 +93,7 @@ const AnimatedImageContent = forwardRef<
 			effects,
 			effectsOutputSize,
 			controls,
+			onCanvasUpdated,
 			...props
 		},
 		canvasRef,
@@ -97,7 +105,8 @@ const AnimatedImageContent = forwardRef<
 		} | null>(null);
 		const imageDecoder = decodedImage?.decoder ?? null;
 		const activeDecoderRef = useRef<RemotionImageDecoder | null>(null);
-		const {delayRender, continueRender, cancelRender} = useDelayRender();
+		const {delayRender, continueRender} = useDelayRender();
+		const reportRenderError = useReportRenderError();
 
 		const frame = useCurrentFrame();
 		const {fps} = useVideoConfig();
@@ -178,7 +187,7 @@ const AnimatedImageContent = forwardRef<
 						onError?.(err as Error);
 						continueRenderOnce();
 					} else {
-						cancelRender(err);
+						reportRenderError(err);
 					}
 				});
 
@@ -196,7 +205,7 @@ const AnimatedImageContent = forwardRef<
 			initialLoopBehavior,
 			continueRender,
 			delayRender,
-			cancelRender,
+			reportRenderError,
 		]);
 
 		useLayoutEffect(() => {
@@ -245,7 +254,7 @@ const AnimatedImageContent = forwardRef<
 						onError(err as Error);
 						continueRender(delay);
 					} else {
-						cancelRender(err);
+						reportRenderError(err);
 					}
 				});
 
@@ -266,7 +275,7 @@ const AnimatedImageContent = forwardRef<
 			fit,
 			width,
 			height,
-			cancelRender,
+			reportRenderError,
 			effectsOutputSize?.width,
 			effectsOutputSize?.height,
 		]);
@@ -279,6 +288,7 @@ const AnimatedImageContent = forwardRef<
 				fit={fit}
 				effects={memoizedEffects}
 				effectsOutputSize={effectsOutputSize ?? null}
+				onCanvasUpdated={onCanvasUpdated}
 				{...props}
 			/>
 		);
@@ -286,6 +296,11 @@ const AnimatedImageContent = forwardRef<
 );
 
 AnimatedImageContent.displayName = 'AnimatedImageContent';
+
+type AnimatedImageInnerProps = AnimatedImageProps & {
+	readonly controls?: SequenceControls | undefined;
+	readonly motionBlur: ReturnType<typeof useMotionBlurCanvas>;
+};
 
 const AnimatedImageInner = ({
 	src,
@@ -312,13 +327,9 @@ const AnimatedImageInner = ({
 	effects = [],
 	effectsOutputSize,
 	controls,
-	ref,
+	motionBlur,
 	...sequenceProps
-}: AnimatedImageProps & {
-	readonly controls?: SequenceControls | undefined;
-	readonly ref?: React.Ref<HTMLCanvasElement>;
-}) => {
-	const actualRef = useRef<HTMLCanvasElement | null>(null);
+}: AnimatedImageInnerProps) => {
 	const isMedia = useMemo(
 		() => ({
 			type: 'image' as const,
@@ -333,9 +344,6 @@ const AnimatedImageInner = ({
 
 	const memoizedEffectDefinitions = useMemoizedEffectDefinitions(effects);
 
-	useImperativeHandle(ref, () => {
-		return actualRef.current as HTMLCanvasElement;
-	}, []);
 	const {
 		effectivePostmountFor,
 		effectivePremountFor,
@@ -408,27 +416,36 @@ const AnimatedImageInner = ({
 				{/* Hidden Activity cleans up effects but retains state. Unmount the
 				decoder so reactivation cannot reuse one that cleanup has closed. */}
 				<SequenceContent>
-					<AnimatedImageContent
-						{...animatedImageProps}
-						ref={actualRef}
-						effects={effects}
-						effectsOutputSize={effectsOutputSize ?? null}
-						controls={controls}
-					/>
+					{motionBlur.primary ? (
+						<AnimatedImageContent
+							{...animatedImageProps}
+							ref={motionBlur.canvasRef}
+							effects={effects}
+							effectsOutputSize={effectsOutputSize ?? null}
+							controls={controls}
+							onCanvasUpdated={motionBlur.onCanvasUpdated}
+						/>
+					) : (
+						<canvas
+							{...canvasProps}
+							ref={motionBlur.canvasRef}
+							id={id}
+							className={className}
+							width={width}
+							height={height}
+							style={{width, height, ...croppedStyle}}
+						/>
+					)}
 				</SequenceContent>
 			</Sequence>
 		</Freeze>
 	);
 };
 
-const AnimatedImageWithIntrinsicDuration = (
-	props: AnimatedImageProps & {
-		readonly controls?: SequenceControls | undefined;
-		readonly ref?: React.Ref<HTMLCanvasElement>;
-	},
-) => {
+const AnimatedImageWithIntrinsicDuration = (props: AnimatedImageInnerProps) => {
 	const {fps} = useVideoConfig();
-	const {delayRender, continueRender, cancelRender} = useDelayRender();
+	const {delayRender, continueRender} = useDelayRender();
+	const reportRenderError = useReportRenderError();
 	const {src, requestInit, trimBefore} = props;
 	const requestInitRef = useRef(requestInit);
 	requestInitRef.current = requestInit;
@@ -470,7 +487,7 @@ const AnimatedImageWithIntrinsicDuration = (
 					onErrorRef.current(error);
 					setFailedHandle(handle);
 				} else {
-					cancelRender(error);
+					reportRenderError(error);
 				}
 			});
 
@@ -479,7 +496,7 @@ const AnimatedImageWithIntrinsicDuration = (
 			controller.abort();
 			continueRender(handle);
 		};
-	}, [cancelRender, continueRender, delayRender, fps, src, trimBefore]);
+	}, [reportRenderError, continueRender, delayRender, fps, src, trimBefore]);
 
 	useLayoutEffect(() => {
 		if (duration !== null) {
@@ -503,15 +520,69 @@ const AnimatedImageWithIntrinsicDuration = (
 	);
 };
 
-const AnimatedImageComponent = (
-	props: AnimatedImageProps & {
-		readonly controls?: SequenceControls | undefined;
-		readonly ref?: React.Ref<HTMLCanvasElement>;
-	},
-) => {
+const AnimatedImageComponent: React.ForwardRefRenderFunction<
+	HTMLCanvasElement,
+	AnimatedImageProps & {readonly controls?: SequenceControls | undefined}
+> = (props, ref) => {
 	const videoEnabled = useVideoEnabled();
+	const parentSequence = useContext(SequenceContext);
+	const sourceStack = props.controls
+		? getStackForControls(props.controls)
+		: null;
+	const sourceKey = useMemo(
+		() =>
+			JSON.stringify([
+				'animated-image',
+				resolveAnimatedImageSource(props.src),
+				serializeRequestInit(props.requestInit),
+				sourceStack,
+				parentSequence?.absoluteFrom,
+				parentSequence?.playbackRate,
+				props.from,
+				props.trimBefore,
+				props.durationInFrames,
+				props.playbackRate,
+				props.loop,
+				props.loopBehavior,
+				props.freeze,
+			]),
+		[
+			sourceStack,
+			parentSequence?.absoluteFrom,
+			parentSequence?.playbackRate,
+			props.src,
+			props.requestInit,
+			props.from,
+			props.trimBefore,
+			props.durationInFrames,
+			props.playbackRate,
+			props.loop,
+			props.loopBehavior,
+			props.freeze,
+		],
+	);
+	const motionBlur = useMotionBlurCanvas({
+		sourceKey,
+		contentKey: JSON.stringify([
+			resolveAnimatedImageSource(props.src),
+			serializeRequestInit(props.requestInit),
+		]),
+		forwardedRef: ref,
+		onVideoFrame: null,
+	});
 	if (videoEnabled === false) {
 		return null;
+	}
+
+	if (!motionBlur.primary) {
+		return (
+			<AnimatedImageInner
+				{...props}
+				motionBlur={motionBlur}
+				loop={false}
+				durationInFrames={props.loop ? undefined : props.durationInFrames}
+			/>
+		);
 	}
 
 	if (props.loop && props.durationInFrames === undefined) {
@@ -521,15 +592,16 @@ const AnimatedImageComponent = (
 			<AnimatedImageWithIntrinsicDuration
 				{...props}
 				key={`${resolvedSrc}-${requestInitKey}-${props.trimBefore ?? 0}`}
+				motionBlur={motionBlur}
 			/>
 		);
 	}
 
-	return <AnimatedImageInner {...props} />;
+	return <AnimatedImageInner {...props} motionBlur={motionBlur} />;
 };
 
 export const AnimatedImage = withInteractivitySchema({
-	Component: AnimatedImageComponent,
+	Component: forwardRef(AnimatedImageComponent),
 	componentName: '<AnimatedImage>',
 	componentIdentity: 'dev.remotion.remotion.AnimatedImage',
 	schema: animatedImageSchema,

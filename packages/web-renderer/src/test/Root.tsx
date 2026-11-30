@@ -6,6 +6,10 @@ import {backfaceVisibilityMask} from './fixtures/backface-visibility-mask';
 import {backgroundBlendMode} from './fixtures/background-blend-mode';
 import {backgroundColor} from './fixtures/background-color';
 import {
+	backgroundImageMissingFilter,
+	missingFilterBackgroundEffects,
+} from './fixtures/background-image-missing-filter';
+import {
 	pixelatedBackgroundSampler,
 	pixelatedBackgroundSamplerControl,
 } from './fixtures/background-image-pixelated-sampler-lifetime';
@@ -23,7 +27,7 @@ import {backgroundImageRound} from './fixtures/background-image-url-round';
 import {backgroundImageSpace} from './fixtures/background-image-url-space';
 import {border} from './fixtures/border';
 import {borderIndividualSides} from './fixtures/border-individual-sides';
-import {borderRadius} from './fixtures/border-radius';
+import {borderRadius, nativeRoundedClipping} from './fixtures/border-radius';
 import {borderRadiusClamped} from './fixtures/border-radius-clamped';
 import {borderRadiusDifferent} from './fixtures/border-radius-different';
 import {borderRadiusElliptical} from './fixtures/border-radius-elliptical';
@@ -34,6 +38,7 @@ import {borderRadiusPercentage} from './fixtures/border-radius-percentage';
 import {borderRadiusPill} from './fixtures/border-radius-pill';
 import {borderRadiusSimple} from './fixtures/border-radius-simple';
 import {boxShadow} from './fixtures/box-shadow';
+import {clipPathShapes, clipPathReferences} from './fixtures/clip-path';
 import {clipPathCircle} from './fixtures/clip-path-circle';
 import {
 	clipPathDescendantFilter,
@@ -75,6 +80,10 @@ import {complexNestedSvg} from './fixtures/complex-nested-svg';
 import {deeplyNestedTransform} from './fixtures/deeply-nested-transform';
 import {displayNone} from './fixtures/display-none';
 import {filter} from './fixtures/filter';
+import {
+	filterColorSpaceModes,
+	filterColorSpaceShadow,
+} from './fixtures/filter-color-space-shadow';
 import {filterContainingBlockReference} from './fixtures/filter-containing-block';
 import {filterImage} from './fixtures/filter-image';
 import {flexContainer} from './fixtures/flex-container';
@@ -109,7 +118,11 @@ import {
 import {lineHeight} from './fixtures/line-height';
 import {linearGradient} from './fixtures/linear-gradient';
 import {manyLayers} from './fixtures/many-layers';
-import {maskImage} from './fixtures/mask-image';
+import {
+	maskImage,
+	maskImageTransformedVisibility,
+	maskImageCulledDescendants,
+} from './fixtures/mask-image';
 import {
 	maskImageLayers,
 	maskImageLayersTransparent,
@@ -158,6 +171,7 @@ import {opacityZero} from './fixtures/opacity-zero';
 import {opaqueLayerOverFadingLayer} from './fixtures/opaque-layer-over-fading-layer';
 import {opaqueTargetText, opaqueTargetGroup} from './fixtures/opaque-target';
 import {outline} from './fixtures/outline';
+import {outlineCaptureBounds} from './fixtures/outline-capture-bounds';
 import {overflowHidden} from './fixtures/overflow-hidden';
 import {overflowHidden3dTransform} from './fixtures/overflow-hidden-3d-transform';
 import {parentRotatedSvg} from './fixtures/parent-rotated-svg';
@@ -167,6 +181,7 @@ import {pixelDensity} from './fixtures/pixel-density';
 import {pixelTransformOrigin} from './fixtures/pixel-transform-origin';
 import {positionedSvg} from './fixtures/positioned-svg';
 import {pr11215SvgFontRepro} from './fixtures/pr-11215-svg-font-repro';
+import {queuedFrameCapturePreview} from './fixtures/queued-frame-capture';
 import {replacedElementPixelated} from './fixtures/replaced-element-pixelated';
 import {
 	replacedSamplerPixelated,
@@ -182,6 +197,7 @@ import {selfTransformOrigin} from './fixtures/self-transform-origin';
 import {simpleRotatedSvg} from './fixtures/simple-rotated-svg';
 import {stackingContextSiblings} from './fixtures/stacking-context-siblings';
 import {styleAttributeCleanupFixture} from './fixtures/style-attribute-cleanup';
+import {svgAtRuleText, svgAtRuleTextModes} from './fixtures/svg-at-rule-text';
 import {
 	svgDataMimeWhitespace,
 	svgDataMimeCoverWhitespace,
@@ -195,7 +211,21 @@ import {
 	svgDisabledStyles,
 	svgDisabledStylesOpaque,
 } from './fixtures/svg-disabled-styles';
+import {
+	svgEmptyPredicate,
+	svgEmptyPredicates,
+} from './fixtures/svg-empty-predicate';
+import {
+	escapedStyleSelectorModes,
+	svgEscapedStyleSelector,
+} from './fixtures/svg-escaped-style-selector';
 import {svgExplicitDimensions} from './fixtures/svg-explicit-dimensions';
+import {
+	svgExternalCarrierModes,
+	svgExternalEmptyCarrier,
+	svgExternalFontSelection,
+	svgExternalStyleSelectors,
+} from './fixtures/svg-external-font-selection';
 import {
 	svgFilterReference,
 	svgFilterExpandedReference,
@@ -206,6 +236,7 @@ import {
 	svgFilterContainingBlockReference,
 } from './fixtures/svg-filter-reference';
 import {svgFontFamilyLifetime} from './fixtures/svg-font-family-lifetime';
+import {svgForeignObjectFont} from './fixtures/svg-foreign-object-font';
 import {
 	svgFullSourceUrlFill,
 	svgFullSourceUrlContainFractional,
@@ -218,9 +249,31 @@ import {
 	svgFullSourceUrlContain,
 	svgFullSourceBlobContain,
 } from './fixtures/svg-full-source';
+import {
+	svgInactiveTitleMediaCache,
+	svgInactiveTitleModes,
+	svgInactiveTitledFont,
+} from './fixtures/svg-inactive-titled-font';
+import {
+	svgPreferredFontCarrier,
+	svgPreferredFontModes,
+} from './fixtures/svg-preferred-font-carrier';
 import {svgPreserveAspectRatioNone} from './fixtures/svg-preserve-aspect-ratio-none';
+import {
+	svgReadbackBounds,
+	svgReadbackBoundsModes,
+} from './fixtures/svg-readback-bounds';
+import {
+	svgReadbackMask,
+	svgReadbackMaskModes,
+} from './fixtures/svg-readback-mask';
+import {
+	registeredCdataWrappers,
+	svgRegisteredCdataFont,
+} from './fixtures/svg-registered-cdata-font';
 import {svgRootOpacity} from './fixtures/svg-root-opacity';
 import {svgUrlNonzeroViewbox} from './fixtures/svg-url-nonzero-viewbox';
+import {svgXmlMetadataModes, svgXmlMetadata} from './fixtures/svg-xml-metadata';
 import {textDecorationLengths} from './fixtures/text-decoration-length';
 import {backgroundClipText} from './fixtures/text/background-clip-text';
 import {backgroundClipText3dTransform} from './fixtures/text/background-clip-text-3d-transform';
@@ -280,6 +333,16 @@ export const Root: React.FC = () => {
 			<Composition {...transformPrecision} />
 			<Composition {...transformGeometric2d} />
 			<Composition {...nativeReferenceControl} />
+			<Folder name="Registered-SVG-CDATA">
+				{registeredCdataWrappers.map((wrapper) => {
+					const fixture = svgRegisteredCdataFont(
+						wrapper,
+						'cdata',
+						'registered',
+					);
+					return <Composition key={fixture.id} {...fixture} />;
+				})}
+			</Folder>
 			<Composition {...parentRotatedSvg} />
 			<Composition {...selfTransformOrigin} />
 			<Composition {...parentTransformOrigin} />
@@ -323,6 +386,56 @@ export const Root: React.FC = () => {
 			<Composition {...nestedTranslateScale} />
 			<Composition {...scaledTranslatedSvg} />
 			<Composition {...svgExplicitDimensions} />
+			<Composition {...svgExternalFontSelection} />
+			<Composition {...svgForeignObjectFont} />
+			{svgAtRuleTextModes.flatMap((mode) =>
+				[false, true].map((positive) => (
+					<Composition
+						key={`at-rule-${mode}-${positive}`}
+						{...svgAtRuleText({mode, positive, literal: false})}
+					/>
+				)),
+			)}
+			{svgEmptyPredicates.map((predicate, index) => (
+				<Composition
+					key={`empty-predicate-${predicate}`}
+					{...svgEmptyPredicate({index, literal: false})}
+				/>
+			))}
+			{svgPreferredFontModes.map((mode) => (
+				<Composition
+					key={`preferred-font-${mode}`}
+					{...svgPreferredFontCarrier({mode, literal: false, fallback: false})}
+				/>
+			))}
+			<Composition {...svgExternalStyleSelectors({literal: false})} />
+			{[null, true, false].map((active) => (
+				<Composition
+					key={`inactive-media-${active}`}
+					{...svgInactiveTitleMediaCache({active})}
+				/>
+			))}
+			{svgInactiveTitleModes.map((mode) => (
+				<Composition
+					key={mode}
+					{...svgInactiveTitledFont({mode, literal: false, fallback: false})}
+				/>
+			))}
+			{escapedStyleSelectorModes.map((mode) => (
+				<Composition
+					key={mode}
+					{...svgEscapedStyleSelector({mode, literal: false})}
+				/>
+			))}
+			{svgXmlMetadataModes.map((mode) => (
+				<Composition key={mode} {...svgXmlMetadata({mode, literal: false})} />
+			))}
+			{svgExternalCarrierModes.flatMap((mode) =>
+				[false, true].map((literal) => {
+					const fixture = svgExternalEmptyCarrier({mode, literal});
+					return <Composition key={fixture.id} {...fixture} />;
+				}),
+			)}
 			<Composition {...svgDataUri} />
 			<Composition {...svgFontFamilyLifetime} />
 			<Composition {...svgUrlNonzeroViewbox} />
@@ -360,6 +473,8 @@ export const Root: React.FC = () => {
 			<Composition {...stackingContextSiblings} />
 			<Folder name="linear-gradient">
 				<Composition {...maskImage} />
+				<Composition {...maskImageTransformedVisibility} />
+				<Composition {...maskImageCulledDescendants} />
 				<Composition {...mixBlendModeAllModes} />
 				<Composition {...mixBlendModeGroups} />
 				<Composition {...maskImageUrl} />
@@ -397,10 +512,18 @@ export const Root: React.FC = () => {
 				<Composition {...issue9736BackgroundPosition} />
 			</Folder>
 			<Composition {...outline} />
+			<Composition {...outlineCaptureBounds} />
 			<Composition {...inlineScaleAfterOutline} />
 			<Composition {...boxShadow} />
 			<Folder name="Filter">
 				<Composition {...filter} />
+				{filterColorSpaceModes.flatMap((mode) =>
+					[false, true].map((literal) => {
+						const composition = filterColorSpaceShadow(mode, literal);
+						return <Composition key={composition.id} {...composition} />;
+					}),
+				)}
+
 				<Composition {...svgFilterReference} />
 				<Composition {...svgFilterExpandedReference} />
 				<Composition {...svgFilterBoundingBoxReference} />
@@ -414,6 +537,7 @@ export const Root: React.FC = () => {
 			<Folder name="border">
 				<Composition {...border} />
 				<Composition {...borderRadius} />
+				<Composition {...nativeRoundedClipping} />
 				<Composition {...borderRadiusSimple} />
 				<Composition {...borderRadiusElliptical} />
 				<Composition {...borderRadiusDifferent} />
@@ -480,6 +604,8 @@ export const Root: React.FC = () => {
 				<Composition {...pr11215SvgFontRepro} />
 			</Folder>
 			<Folder name="clip-path">
+				<Composition {...clipPathShapes} />
+				<Composition {...clipPathReferences} />
 				<Composition {...clipPathPolygon} />
 				<Composition {...clipPathPolygonFillRules} />
 				<Composition {...clipPathPath} />
@@ -522,6 +648,23 @@ export const Root: React.FC = () => {
 						<Composition key={fixture.id} {...fixture} />
 					))}
 			</Folder>
+			{missingFilterBackgroundEffects.flatMap((effect) =>
+				[1, 2].map((scale) => (
+					<Composition
+						key={`${effect}-${scale}`}
+						{...backgroundImageMissingFilter(effect, scale)}
+					/>
+				)),
+			)}
+			{svgReadbackMaskModes.map((mode) => {
+				const composition = svgReadbackMask(mode);
+				return <Composition key={composition.id} {...composition} />;
+			})}
+			{svgReadbackBoundsModes.map((mode) => {
+				const fixture = svgReadbackBounds(mode);
+				return <Composition key={fixture.id} {...fixture} />;
+			})}
+			<Composition {...queuedFrameCapturePreview} />
 		</>
 	);
 };

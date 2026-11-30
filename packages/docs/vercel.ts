@@ -59,6 +59,10 @@ const siteConfig: VercelConfig = {
 			{key: 'Content-Type', value: 'text/plain; charset=utf-8'},
 			{key: 'Vary', value: 'Accept'},
 		]),
+		routes.header('/_raw/effects/(.*).md', [
+			{key: 'Content-Type', value: 'text/plain; charset=utf-8'},
+			{key: 'Vary', value: 'Accept'},
+		]),
 		routes.header('/_raw/elements/(.*).md', [
 			{key: 'Content-Type', value: 'text/plain; charset=utf-8'},
 			{key: 'Vary', value: 'Accept'},
@@ -163,7 +167,27 @@ const siteConfig: VercelConfig = {
 		})),
 	],
 	redirects: [
+		...accountPaths
+			.filter((source) => source !== '/pricing')
+			.map((source) => {
+				const path = source.replace(/:path\*$/, ':path+');
+				return routes.redirect(`${path}/`, path, {
+					permanent: true,
+					has: accountHosts,
+				});
+			}),
 		routes.redirect('/sitemap', '/sitemap.xml', {permanent: true}),
+		...[
+			['/opentimeline', '/docs/opentimeline'],
+			['/docs/import-opentimeline', '/docs/opentimeline/import'],
+			['/docs/export-opentimeline', '/docs/opentimeline/export'],
+			['/docs/elements/why', '/docs/elements'],
+			['/docs/elements/finding', '/docs/elements/using'],
+		].flatMap(([source, destination]) => [
+			routes.redirect(source, destination, {permanent: true}),
+			routes.redirect(`${source}/`, destination, {permanent: true}),
+			routes.redirect(`${source}.md`, `${destination}.md`, {permanent: true}),
+		]),
 		routes.redirect(
 			'/docs/starburst',
 			'/elements/backgrounds/rotating-starburst',
@@ -212,12 +236,16 @@ const siteConfig: VercelConfig = {
 		routes.redirect('/docs/audio/muting.md', '/docs/audio/volume.md#muting', {
 			permanent: true,
 		}),
-		routes.redirect('/docs/studio/creating-elements', '/docs/elements', {
-			permanent: true,
-		}),
-		routes.redirect('/docs/studio/creating-elements.md', '/docs/elements.md', {
-			permanent: true,
-		}),
+		routes.redirect(
+			'/docs/studio/creating-elements',
+			'/docs/elements/creating',
+			{permanent: true},
+		),
+		routes.redirect(
+			'/docs/studio/creating-elements.md',
+			'/docs/elements/creating.md',
+			{permanent: true},
+		),
 		routes.redirect(
 			'/docs/studio/element-libraries',
 			'/docs/elements/libraries',
@@ -265,10 +293,10 @@ const siteConfig: VercelConfig = {
 			permanent: true,
 		}),
 		routes.redirect('/experimental_new', '/new', {permanent: true}),
-		routes.redirect('/elements/guidelines', '/docs/elements', {
+		routes.redirect('/elements/guidelines', '/docs/elements/creating', {
 			permanent: true,
 		}),
-		routes.redirect('/elements/guidelines.md', '/docs/elements.md', {
+		routes.redirect('/elements/guidelines.md', '/docs/elements/creating.md', {
 			permanent: true,
 		}),
 		routes.redirect('/elements/contributing', '/docs/contributing/elements', {
@@ -325,7 +353,9 @@ const siteConfig: VercelConfig = {
 			'https://github.com/remotion-dev/remotion/blob/main/CODE-OF-CONDUCT.md',
 			{permanent: false},
 		),
-		routes.redirect('/license', '/pricing', {permanent: false}),
+		...['/license', '/license/'].map((source) =>
+			routes.redirect(source, '/pricing', {permanent: false}),
+		),
 		routes.redirect('/pricing/', '/pricing', {permanent: true}),
 		routes.redirect('/timeout', '/docs/timeout', {permanent: false}),
 		routes.redirect('/html-in-canvas', '/docs/html-in-canvas', {
@@ -348,7 +378,7 @@ const siteConfig: VercelConfig = {
 			{permanent: false},
 		),
 		routes.redirect('/skia', '/docs/skia', {permanent: false}),
-		routes.redirect('/webmcp', '/docs/ai/webmcp', {permanent: false}),
+		routes.redirect('/webmcp', '/docs/agents/webmcp', {permanent: false}),
 		routes.redirect('/gif', '/docs/gif', {permanent: false}),
 		routes.redirect('/gsap', '/docs/gsap', {permanent: false}),
 		routes.redirect('/lottie', '/docs/lottie', {permanent: false}),
@@ -538,15 +568,14 @@ const siteConfig: VercelConfig = {
 		routes.redirect('/transitions', '/docs/transitioning', {
 			permanent: false,
 		}),
-		routes.redirect('/effects', '/docs/effects', {permanent: false}),
 		routes.redirect('/color-correction', '/docs/color-correction', {
 			permanent: false,
 		}),
 		routes.redirect('/design-systems', '/docs/design-systems', {
 			permanent: false,
 		}),
-		routes.redirect('/skills', '/docs/ai/skills', {permanent: false}),
-		routes.redirect('/plugins', '/docs/ai/plugins', {permanent: false}),
+		routes.redirect('/skills', '/docs/agents/skills', {permanent: false}),
+		routes.redirect('/plugins', '/docs/agents/plugins', {permanent: false}),
 		routes.redirect(
 			'/codex',
 			'https://chatgpt.com/plugins/plugins~Plugin_efd07789186881918253a50acfc32762?open_in_codex',
@@ -660,7 +689,7 @@ const siteConfig: VercelConfig = {
 		),
 		routes.redirect(
 			'/discord-blue-badges',
-			'https://github.com/remotion-dev/business/issues/347',
+			'https://github.com/remotion-dev/sales/issues/1408#issuecomment-7218115955',
 			{permanent: false},
 		),
 		routes.redirect(
@@ -706,6 +735,8 @@ const siteConfig: VercelConfig = {
 		routes.redirect('/dpa.pdf', '/docs/dpa.pdf', {permanent: true}),
 		routes.redirect('/dpia', '/docs/dpia', {permanent: true}),
 		routes.redirect('/dpia.pdf', '/docs/dpia.pdf', {permanent: true}),
+		routes.redirect('/w8ben-e', '/docs/w8ben-e', {permanent: true}),
+		routes.redirect('/w9', '/docs/w8ben-e', {permanent: true}),
 		routes.redirect('/docs/license/terms', '/docs/terms', {permanent: true}),
 		routes.redirect('/docs/license/privacy', '/docs/privacy', {
 			permanent: true,
@@ -740,9 +771,6 @@ const siteConfig: VercelConfig = {
 			'/docs/accessibility/dev.md',
 			{permanent: true},
 		),
-		routes.redirect('/docs/ai/claude-code', '/docs/ai/coding-agents', {
-			permanent: false,
-		}),
 	],
 };
 

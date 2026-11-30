@@ -88,6 +88,12 @@ export const sectionHeaderRow: React.CSSProperties = {
 	minWidth: 0,
 };
 
+export const sectionHeaderActionIcon: React.CSSProperties = {
+	flexShrink: 0,
+	height: 12,
+	width: 12,
+};
+
 export const sectionHeaderEnd: React.CSSProperties = {
 	alignItems: 'center',
 	display: 'flex',
@@ -149,10 +155,6 @@ export const inspectorQuickActionsSection: React.CSSProperties = {
 
 export const detailsBeforeInlineAction: React.CSSProperties = {
 	padding: `0 ${INSPECTOR_PANEL_HORIZONTAL_PADDING}px`,
-};
-
-export const guideDetailsContainer: React.CSSProperties = {
-	padding: `0 ${INSPECTOR_PANEL_HORIZONTAL_PADDING}px ${INSPECTOR_PANEL_HORIZONTAL_PADDING}px`,
 };
 
 export const detailRow: React.CSSProperties = {

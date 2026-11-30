@@ -8,6 +8,7 @@ import {
 	makeCommandHelpOption,
 } from './command-help';
 import {ELEMENTS_COMMAND} from './elements';
+import {ADD_LIBRARY_COMMAND} from './elements/add-library';
 import {USE_COMMAND} from './elements/use';
 import {GPU_COMMAND} from './gpu';
 import {Log} from './log';
@@ -18,14 +19,6 @@ const packagejson = require('../package.json');
 const rendererOptions = Object.values(BrowserSafeApis.options);
 
 const cliOnlyOptions: Record<string, CommandHelpOption> = {
-	output: {
-		flag: '--output <path>',
-		description: 'Set the output path instead of using a positional argument.',
-	},
-	'browser-args': {
-		flag: '--browser-args <arguments>',
-		description: 'Pass command line arguments to the browser.',
-	},
 	quiet: {
 		flag: '--quiet, -q',
 		description: 'Reduce console output.',
@@ -116,6 +109,7 @@ const studioOptions = options(
 		'allow-html-in-canvas',
 		'editor',
 		'coding-agent',
+		'double-click-action',
 		'rspack',
 		'webpack-poll',
 		'no-open',
@@ -271,7 +265,6 @@ export const cliCommandHelp = [
 				'quiet',
 				'license-key',
 				'is-production',
-				'public-license-key',
 				'sample-rate',
 				'for-seamless-aac-concatenation',
 				'separate-audio-to',
@@ -331,9 +324,11 @@ export const cliCommandHelp = [
 				'quiet',
 				'license-key',
 				'is-production',
-				'public-license-key',
 			],
-			{},
+			{
+				'license-key': 'Deprecated for still renders.',
+				'is-production': 'Deprecated for still renders.',
+			},
 			'still',
 		),
 	},
@@ -545,7 +540,7 @@ export const cliCommandHelp = [
 	{
 		path: [ELEMENTS_COMMAND],
 		args: ' <command>',
-		description: 'Install Elements from Element Libraries.',
+		description: 'Add Element Libraries and install their Elements.',
 		documentation: 'https://www.remotion.dev/docs/cli/elements',
 		options: [],
 	},
@@ -585,6 +580,20 @@ export const cliCommandHelp = [
 		],
 	},
 	{
+		path: [ELEMENTS_COMMAND, ADD_LIBRARY_COMMAND],
+		args: ' <url>',
+		description: 'Add an Element Library to the Remotion config file.',
+		documentation: 'https://www.remotion.dev/docs/cli/elements/add-library',
+		options: [
+			{
+				flag: '--display-name <name>',
+				optionIds: [],
+				description: 'Name of the library in Studio.',
+			},
+			...options(['config', 'log']),
+		],
+	},
+	{
 		path: ['canvas-capture'],
 		args: ' <command>',
 		description: 'Import Canvas Capture recordings.',
@@ -614,6 +623,90 @@ export const cliCommandHelp = [
 		options: [
 			...compositionImportOptions,
 			...options(['media-dir', 'binaries-directory']),
+		],
+	},
+	{
+		path: ['whisper'],
+		args: ' <command>',
+		description: 'Transcribe media and manage local Whisper models.',
+		documentation: 'https://www.remotion.dev/docs/cli/whisper',
+		options: [],
+	},
+	{
+		path: ['whisper', 'transcribe'],
+		args: ' <media-file>',
+		description: 'Transcribe an audio or video file using Whisper.',
+		documentation: 'https://www.remotion.dev/docs/cli/whisper/transcribe',
+		options: [
+			{
+				flag: '--output <path>',
+				optionIds: [],
+				description:
+					'JSON output path. Use - for stdout. Defaults to <media-name>-captions.json or <media-name>-transcript.json with --raw.',
+			},
+			{
+				flag: '--raw',
+				optionIds: [],
+				description:
+					'Write the Whisper result with text, word timestamps, and model.',
+			},
+			{
+				flag: '--model <name>',
+				optionIds: [],
+				description:
+					'Whisper model (default: small.en, or small with --language).',
+			},
+			{
+				flag: '--language <language>',
+				optionIds: [],
+				description:
+					'Spoken language name or code. Required for multilingual models.',
+			},
+			...options(['overwrite', 'binaries-directory', 'log', 'quiet'], {
+				overwrite: 'Overwrite existing output files (default: true).',
+			}),
+		],
+	},
+	{
+		path: ['whisper', 'install'],
+		args: ' <model>',
+		description: 'Download a Whisper model to the local cache.',
+		documentation: 'https://www.remotion.dev/docs/cli/whisper/install',
+		options: options(['log', 'quiet']),
+	},
+	{
+		path: ['whisper', 'rm'],
+		args: ' <model>',
+		description: 'Remove a Whisper model from the local cache.',
+		documentation: 'https://www.remotion.dev/docs/cli/whisper/rm',
+		options: options(['log']),
+	},
+	{
+		path: ['whisper', 'rmall'],
+		args: '',
+		description: 'Remove all Whisper models from the local cache.',
+		documentation: 'https://www.remotion.dev/docs/cli/whisper/rmall',
+		options: [
+			{
+				flag: '--yes, -y',
+				optionIds: [],
+				description: 'Remove all models without asking for confirmation.',
+			},
+			...options(['log']),
+		],
+	},
+	{
+		path: ['whisper', 'ls'],
+		args: '',
+		description: 'List available Whisper models and their local cache status.',
+		documentation: 'https://www.remotion.dev/docs/cli/whisper/ls',
+		options: [
+			{
+				flag: '--installed',
+				optionIds: [],
+				description: 'Show only installed models.',
+			},
+			...options(['log']),
 		],
 	},
 	{

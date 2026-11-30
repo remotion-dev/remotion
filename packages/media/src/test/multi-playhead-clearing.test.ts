@@ -26,8 +26,9 @@ const makeSeekTrackingSink = () => {
 			return Promise.reject(new Error('Not implemented'));
 		},
 		async *samples(start = 0) {
-			seeks.push(start);
-			for (let i = Math.round(Math.floor(start) * FPS); ; i++) {
+			const keyframe = Math.floor(start);
+			seeks.push(keyframe);
+			for (let i = keyframe * FPS; ; i++) {
 				yield makeSample(i / FPS);
 			}
 		},
@@ -135,10 +136,11 @@ test('a bank is not cleared while it is decoding a frame', async () => {
 			return Promise.reject(new Error('Not implemented'));
 		},
 		async *samples(start = 0) {
-			seeks.push(start);
-			for (let i = Math.round(Math.floor(start) * FPS); ; i++) {
+			const keyframe = Math.floor(start);
+			seeks.push(keyframe);
+			for (let i = keyframe * FPS; ; i++) {
 				const timestamp = i / FPS;
-				if (start === 0 && timestamp === 0.5) {
+				if (keyframe === 0 && timestamp === 0.5) {
 					decodingPaused();
 					await waitForResume;
 				}

@@ -14,6 +14,7 @@ import type {
 	DefaultCodingAgent,
 	DefaultEditor,
 	DeleteAfter,
+	DoubleClickAction,
 	FrameRange,
 	NumberOfGifLoops,
 	StillImageFormat,
@@ -52,11 +53,6 @@ import {
 	setKeyboardShortcuts,
 } from './keyboard-shortcuts';
 import {getMetadata, resetMetadata, setMetadata} from './metadata';
-import {
-	getOutputLocation,
-	resetOutputLocation,
-	setOutputLocation,
-} from './output-location';
 import {
 	defaultBundlerOverrideFunction,
 	defaultOverrideFunction,
@@ -143,6 +139,7 @@ const {
 	imageSequencePatternOption,
 	darkModeOption,
 	defaultCodingAgentOption,
+	doubleClickActionOption,
 	defaultEditorOption,
 	defaultPremountInSecondsOption,
 	showDiagnosticsOption,
@@ -184,6 +181,7 @@ const {
 	noOpenOption,
 	sampleRateOption,
 	previewSampleRateOption,
+	outputOption,
 } = BrowserSafeApis.options;
 
 declare global {
@@ -715,6 +713,8 @@ type FlatConfig = RemotionConfigObject &
 		 * Set the coding agent used by Remotion Studio.
 		 */
 		setDefaultCodingAgent: (codingAgent: DefaultCodingAgent) => void;
+		/** Choose the source action for double-clicks in Remotion Studio. */
+		setDoubleClickAction: (action: DoubleClickAction) => void;
 		setDeleteAfter: (day: DeleteAfter | null) => void;
 		/**
 		 * Set whether S3 buckets should be allowed to expire.
@@ -913,7 +913,7 @@ export const Config: FlatConfig = {
 	setNumberOfGifLoops: numberOfGifLoopsOption.setConfig,
 	setMuted: mutedOption.setConfig,
 	setEnforceAudioTrack: enforceAudioOption.setConfig,
-	setOutputLocation,
+	setOutputLocation: outputOption.setConfig,
 	setOverwriteOutput: overwriteOption.setConfig,
 	setChromeMode: chromeModeOption.setConfig,
 	setPixelFormat: pixelFormatOption.setConfig,
@@ -954,6 +954,7 @@ export const Config: FlatConfig = {
 	setAskAIEnabled: askAIOption.setConfig,
 	setPublicLicenseKey: publicLicenseKeyOption.setConfig,
 	setDefaultCodingAgent: defaultCodingAgentOption.setConfig,
+	setDoubleClickAction: doubleClickActionOption.setConfig,
 	setDefaultEditor: defaultEditorOption.setConfig,
 	setDefaultPremountInSeconds: defaultPremountInSecondsOption.setConfig,
 	setHighContrast: highContrastOption.setConfig,
@@ -1029,7 +1030,6 @@ const resetConfigOptions = () => {
 	resetEntryPoint();
 	resetFfmpegOverrideFunction();
 	resetMetadata();
-	resetOutputLocation();
 	resetBundlerOverrides();
 	resetPreviewServerPorts();
 	resetStillFrame();
@@ -1048,7 +1048,7 @@ export const ConfigInternals = {
 	getRspackOverrideFn,
 	getWebpackOverrideFn,
 	getWebpackCaching,
-	getOutputLocation,
+	getOutputLocation: outputOption.getConfigValue,
 	setStillFrame,
 	getMaxTimelineTracks: StudioServerInternals.getMaxTimelineTracks,
 	defaultOverrideFunction,

@@ -7,7 +7,8 @@ crumb: 'FAQ'
 
 # Installing Chrome <AvailableFrom v="4.0.247"/>
 
-Remotion is automatically installing "Chrome Headless Shell" into your `node_modules` in order to render videos.
+Remotion downloads "Chrome Headless Shell" into your `node_modules` to render videos.  
+The download is not part of `npm install`. It happens the first time a browser is needed, for example on the first render, unless you [ensure Chrome is installed](#ensure-chrome-is-installed) beforehand.
 
 ## Supported platforms
 
@@ -53,7 +54,7 @@ In order to use Chrome for testing instead:
 Chrome Headless Shell will download to this folder:
 
 ```
-node_modules/.remotion/chrome-headless-shell/[platform]/chrome-headless-shell-[platform]
+node_modules/.remotion/chrome-headless-shell/[version]/[platform]/chrome-headless-shell-[platform]
 ```
 
 <hr />
@@ -61,7 +62,7 @@ node_modules/.remotion/chrome-headless-shell/[platform]/chrome-headless-shell-[p
 Chrome for Testing will download to this folder:
 
 ```
-node_modules/.remotion/chrome-for-testing/[platform]
+node_modules/.remotion/chrome-for-testing/[version]/[platform]
 ```
 
 The file structure inside this folder varies by OS.
@@ -70,18 +71,32 @@ The file structure inside this folder varies by OS.
 
 `platform` can be one of `mac-arm64`, `mac-x64`, `linux64`, `linux-arm64` or `win64`.
 
+Before v4.0.544, there was no `[version]` folder and Remotion kept only one version at a time.
+
+## Download hosts
+
+If your network restricts outgoing traffic, allow the following hosts:
+
+- `remotion.media`: Remotion's default Chrome Headless Shell builds.
+- `storage.googleapis.com`: Chrome for Testing, custom Chrome versions, and Chrome Headless Shell on platforms without a Remotion build (Intel Macs, and Linux other than Amazon Linux 2023 if the glibc version is below 2.35 or cannot be detected, for example on Alpine).
+- `playwright.azureedge.net`: Only if you pass a numeric Playwright revision as the version on Linux ARM64.
+
+If the machine that renders has no internet access, run [`npx remotion browser ensure`](/docs/cli/browser/ensure) while building it, for example in your [Dockerfile](/docs/docker).
+
 ## Version tracking<AvailableFrom v="4.0.415" />
 
-Remotion writes a `VERSION` file to the download folder to track which Chrome version is installed:
+Remotion writes a `VERSION` file into the folder of each installed Chrome version once the download is complete:
 
 ```
-node_modules/.remotion/chrome-headless-shell/VERSION
-node_modules/.remotion/chrome-for-testing/VERSION
+node_modules/.remotion/chrome-headless-shell/[version]/VERSION
+node_modules/.remotion/chrome-for-testing/[version]/VERSION
 ```
 
-The file contains the Chrome version string, e.g. `157.0.8080.0`.
+The file contains the Chrome version string, e.g. `158.0.8127.2-remotion-v3` for builds from `remotion.media` or `158.0.8127.2` for builds from `storage.googleapis.com`.
 
-If the `VERSION` file is missing (e.g. when upgrading from an older version of Remotion) or does not match the expected version, Remotion will delete the existing browser and download the correct version.
+When an API requests a version that is not installed, Remotion downloads it into its own folder and does not delete other installed versions. To free up disk space, delete the folders of versions you no longer use.
+
+If a browser installed before v4.0.544 has the requested version, Remotion moves it into the new folder structure instead of downloading it again.
 
 ## Bring your own binary
 
@@ -115,7 +130,7 @@ To ensure your project does not get disrupted by an upcoming Chrome change, you 
 
 - Use Remotion v4.0.208 or later to not pick up an externally installed browser.
 - Use [`npx remotion browser ensure`](/docs/cli/browser/ensure) to ensure Chrome Headless Shell is available.
-- Do not download Chrome in your Dockerfile, but do install [Linux dependencies](/docs/miscellaneous/linux-dependencies) if you use Linux.
+- Do not install Chrome or Chromium using your system package manager (e.g. `apt-get install chromium`). In a [Dockerfile](/docs/docker), run `npx remotion browser ensure` instead and install the [Linux dependencies](/docs/miscellaneous/linux-dependencies).
 - Do not use `--browser-executable`, `browserExecutable` or `setBrowserExecutable()` options to override the Headless Shell with an incompatible Chrome version.
 
 :::warning

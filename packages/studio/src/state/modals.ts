@@ -17,6 +17,8 @@ import type {
 	CompositionOrFolder,
 	ElementInstallExpectedFileState,
 	ElementInstallRequest,
+	InsertBasicCaptionsRequest,
+	EffectDefinition,
 	NodeWrapper,
 	PrecomposeJsxNodesRequest,
 	RenderDefaults,
@@ -137,6 +139,7 @@ export type RenderModalState = {
 export type ConfirmationDialogState = {
 	type: 'confirmation-dialog';
 	id: string;
+	library: ElementLibraryModalState | null;
 	title: string;
 	message: React.ReactNode;
 	confirmLabel: string;
@@ -178,6 +181,7 @@ export type TranscriptionModalState = {
 		fileName: string;
 		nodePath: SequencePropsSubscriptionKey;
 		durationInFrames: number | null;
+		composition: InsertBasicCaptionsRequest['composition'];
 	} | null;
 };
 
@@ -282,7 +286,6 @@ export type ModalState =
 	  }
 	| {
 			type: 'settings';
-			initialStudioPane: 'elements' | 'general' | null;
 			initialTab:
 				| 'apps'
 				| 'rendering'
@@ -297,6 +300,10 @@ export type ModalState =
 	  }
 	| RenderModalState
 	| WebRenderModalState
+	| {
+			type: 'export-opentimeline';
+			compositionId: string;
+	  }
 	| {
 			type: 'render-progress';
 			jobId: string;
@@ -337,6 +344,12 @@ export type ModalState =
 			} | null;
 	  }
 	| {
+			type: 'create-effect';
+			query: string;
+			displayName: string | null;
+			location: ResolvedStackLocation | null;
+	  }
+	| {
 			type: 'reorder-composition';
 			item: CompositionOrFolder;
 			destination: CompositionDestination;
@@ -346,6 +359,7 @@ export type ModalState =
 	  }
 	| {
 			type: 'wrap-refactor';
+			effect: EffectDefinition | null;
 			displayName: string | null;
 			location: {
 				source: string;

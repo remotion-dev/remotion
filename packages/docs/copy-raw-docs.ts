@@ -58,7 +58,7 @@ function copyRawDocs() {
 
 	for (const article of articles) {
 		// Skip docs marked as noAi
-		if (article.noAi) {
+		if (article.noAi || article.relativePath.startsWith('effects/')) {
 			continue;
 		}
 
@@ -88,6 +88,27 @@ function copyRawDocs() {
 				writeRawMarkdown({destPath: flatPath, sourcePath});
 				copiedCount++;
 			}
+		}
+
+		// Docusaurus serves studio/studio.mdx at /docs/studio unless the folder has an index page or the doc sets a slug
+		const parsedPath = path.parse(relativePathWithoutDocs);
+		if (
+			parsedPath.dir &&
+			path.basename(parsedPath.dir) === parsedPath.name &&
+			!['index.md', 'index.mdx', 'README.md', 'README.mdx'].some((file) =>
+				fs.existsSync(path.join(DOCS_DIR, parsedPath.dir, file)),
+			) &&
+			!/^slug:/m.test(
+				fs
+					.readFileSync(sourcePath, 'utf8')
+					.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? '',
+			)
+		) {
+			writeRawMarkdown({
+				destPath: path.join(DOCS_OUTPUT_DIR, `${parsedPath.dir}.md`),
+				sourcePath,
+			});
+			copiedCount++;
 		}
 	}
 
@@ -209,14 +230,27 @@ function copyRawElements() {
 	console.log(`✅ Copied ${copiedCount} files to static/_raw/elements/`);
 }
 
-function copyRawContent() {
-	// Clean output directory
-	if (fs.existsSync(RAW_DIR)) {
-		fs.rmSync(RAW_DIR, {recursive: true});
+function copyRawEffects() {
+	const sourceDir = path.join(__dirname, 'effects');
+	const outputDir = path.join(RAW_DIR, 'effects');
+	fs.rmSync(outputDir, {recursive: true, force: true});
+	for (const file of fs.readdirSync(sourceDir)) {
+		if (file.endsWith('.mdx')) {
+			writeRawMarkdown({
+				sourcePath: path.join(sourceDir, file),
+				destPath: path.join(outputDir, file.replace(/\.mdx$/, '.md')),
+			});
+		}
 	}
+}
+
+function copyRawContent() {
+	fs.rmSync(DOCS_OUTPUT_DIR, {recursive: true, force: true});
+	fs.rmSync(ELEMENTS_OUTPUT_DIR, {recursive: true, force: true});
 
 	copyRawDocs();
 	copyRawElements();
+	copyRawEffects();
 }
 
 copyRawContent();

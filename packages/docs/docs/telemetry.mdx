@@ -23,21 +23,17 @@ We do not use telemetry for any other purposes than ensuring proper licensing.
 
 Server-side rendering only sends telemetry when a license key is set, and only for successful renders:
 
-- Rendering from the CLI: [`npx remotion render`](/docs/cli/render#--license-key) and [`npx remotion still`](/docs/cli/still#--license-key)
-- [`@remotion/renderer`](/docs/renderer): [`renderMedia()`](/docs/renderer/render-media#licensekey) and [`renderStill()`](/docs/renderer/render-still#licensekey)
-- [`@remotion/lambda`](/docs/lambda): [`renderMediaOnLambda()`](/docs/lambda/rendermediaonlambda#licensekey), [`renderMediaOnLambdaAndStream()`](/docs/lambda/rendermediaonlambdaandstream), [`renderFramesOnLambda()`](/docs/lambda/renderframesonlambda#licensekey), [`renderFramesOnLambdaAndStream()`](/docs/lambda/renderframesonlambdaandstream), and [`renderStillOnLambda()`](/docs/lambda/renderstillonlambda#licensekey)
-- [`@remotion/vercel`](/docs/vercel/api): [`renderMediaOnVercel()`](/docs/vercel/render-media-on-vercel#licensekey) and [`renderStillOnVercel()`](/docs/vercel/render-still-on-vercel#licensekey)
-- [`@remotion/cloudrun`](/docs/cloudrun): [`renderMediaOnCloudrun()`](/docs/cloudrun/rendermediaoncloudrun#licensekey) and [`renderStillOnCloudrun()`](/docs/cloudrun/renderstilloncloudrun#licensekey), from <AvailableFrom v="4.0.540" inline />
+- Rendering from the CLI: [`npx remotion render`](/docs/cli/render#--license-key)
+- [`@remotion/renderer`](/docs/renderer): [`renderMedia()`](/docs/renderer/render-media#licensekey)
+- [`@remotion/lambda`](/docs/lambda): [`renderMediaOnLambda()`](/docs/lambda/rendermediaonlambda#licensekey), [`renderMediaOnLambdaAndStream()`](/docs/lambda/rendermediaonlambdaandstream), [`renderFramesOnLambda()`](/docs/lambda/renderframesonlambda#licensekey), and [`renderFramesOnLambdaAndStream()`](/docs/lambda/renderframesonlambdaandstream)
+- [`@remotion/vercel`](/docs/vercel/api): [`renderMediaOnVercel()`](/docs/vercel/render-media-on-vercel#licensekey)
+- [`@remotion/cloudrun`](/docs/cloudrun): [`renderMediaOnCloudrun()`](/docs/cloudrun/rendermediaoncloudrun#licensekey), from v4.0.540
 
 Image-sequence renders from the CLI and the Lambda APIs send one event per render. [`remotion benchmark`](/docs/cli/benchmark) does not send telemetry.
 
 ## Telemetry in client-side rendering
 
-[Client-side rendering](/docs/client-side-rendering) APIs always send a telemetry event for every render, even if no `licenseKey` is set:
-
-- [`@remotion/web-renderer`](/docs/web-renderer): [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web#licensekey), [`renderStillOnWeb()`](/docs/web-renderer/render-still-on-web#licensekey), and [`renderFramesOnWeb()`](/docs/web-renderer/render-frames-on-web#licensekey)
-
-[`renderFramesOnWeb()`](/docs/web-renderer/render-frames-on-web) sends one still-render event for the entire batch, rather than one event per frame.
+[`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web#licensekey) sends a telemetry event even if no `licenseKey` is set.
 
 An event is sent whether the render succeeded or failed.  
 If the render is aborted, no event is sent.
@@ -46,7 +42,7 @@ If the render is aborted, no event is sent.
 
 Pass `isProduction: false` to a rendering API, or `--is-production=false` to the CLI, to classify a development render as non-billable. The default is `true`.
 
-[`renderMediaOnVercel()`](/docs/vercel/render-media-on-vercel#isproduction) and [`renderStillOnVercel()`](/docs/vercel/render-still-on-vercel#isproduction) accept `isProduction` from <AvailableFrom v="4.0.540" inline />. Cloud Run accepts both `licenseKey` and `isProduction` from the same version.
+[`renderMediaOnVercel()`](/docs/vercel/render-media-on-vercel#isproduction) accepts `isProduction` from v4.0.540. [`renderMediaOnCloudrun()`](/docs/cloudrun/rendermediaoncloudrun#isproduction) accepts both `licenseKey` and `isProduction` from the same version.
 
 ## Custom rendering workflows
 
@@ -67,11 +63,12 @@ await registerUsageEvent({
 });
 ```
 
-Use `isStill: true` for a still image and `isProduction: false` for development renders. Do not add a manual event when using an API that already reports automatically, or the render will be counted twice.
+Use `isProduction: false` for development renders. Report each billable render once.
 
 ## Obligation to set a license key
 
-In Remotion 5.0, it becomes obligatory for companies which are under the "Remotion for Automators" option to set the `licenseKey` field and opt into telemetry.
+In Remotion 5.0, it becomes obligatory for companies which are under the "Remotion for Automators" option to set the `licenseKey` field and opt into telemetry.  
+Before Remotion 5.0, setting a `licenseKey` is voluntary.
 
 This obligation does not apply to companies under the "Remotion for Creators" option. Setting a `licenseKey` is not required, but Creators should still set one in the [Remotion Studio](/docs/studio) to avoid a warning being shown. A `licenseKey` also lets Creators track their own usage.
 
@@ -83,7 +80,6 @@ The following information is sent:
 
 - License key (if set)
 - IP address of the machine triggering the render
-- Whether this render was a video or a still image
 - Whether this render was in production or development
 
 For [client-side rendering](/docs/client-side-rendering), the following additional information is sent:
@@ -100,7 +96,8 @@ If you utilize client-side rendering, the end user's IP address is transmitted t
 ## Setting a license key
 
 If you [qualify for the free license](/docs/license), pass `"free-license"` to `licenseKey` to declare your eligibility for the free license.  
-For client-side rendering, this also disables the warning in the console.
+For client-side rendering, this also disables the warning in the console.  
+For server-side rendering, `"free-license"` sends an event without a license key, containing the [information listed above](#sent-information).
 
 If you have a Remotion Company License or Enterprise License, open the [Remotion Dashboard](https://www.remotion.dev/dashboard), select your project, and get your license key from the **License keys** page.
 
@@ -117,7 +114,7 @@ values={[
 
 For tracking server-side renders, you should use the private key.
 
-Pass the `licenseKey` option to [`renderMedia()`](/docs/renderer/render-media#licensekey), [`renderStill()`](/docs/renderer/render-still#licensekey) or the equivalent APIs of [`@remotion/lambda`](/docs/lambda), [`@remotion/vercel`](/docs/vercel/api), and [`@remotion/cloudrun`](/docs/cloudrun):
+Pass the `licenseKey` option to [`renderMedia()`](/docs/renderer/render-media#licensekey) or the equivalent APIs of [`@remotion/lambda`](/docs/lambda), [`@remotion/vercel`](/docs/vercel/api), and [`@remotion/cloudrun`](/docs/cloudrun):
 
 ```ts twoslash title="Declare eligibility for the free license" {7}
 const serveUrl = '/path/to/bundle';
@@ -169,13 +166,15 @@ await renderMedia({
 });
 ```
 
+Remotion does not read the license key from an environment variable automatically. `REMOTION_PRIVATE_LICENSE_KEY` is an example name. If the variable is not set, no event is sent.
+
 </TabItem>
 <TabItem value="client-side-rendering">
 
 For tracking client-side renders, you should use the public key.  
 We recommend limiting which domains can send telemetry in your dashboard.
 
-Pass the `licenseKey` option to [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web#licensekey), [`renderStillOnWeb()`](/docs/web-renderer/render-still-on-web#licensekey), or [`renderFramesOnWeb()`](/docs/web-renderer/render-frames-on-web#licensekey):
+Pass the `licenseKey` option to [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web#licensekey):
 
 ```tsx twoslash title="Declare eligibility for the free license" {6}
 import React from 'react';
@@ -250,9 +249,16 @@ See [Setting a license key in the Studio](/docs/studio#setting-a-license-key).
 </TabItem>
 </Tabs>
 
+## Verifying that events are sent
+
+Render with verbose logging ([`--log=verbose`](/docs/cli/render#--log) or `logLevel: "verbose"`). After a successful render, `Usage event sent successfully` is logged.  
+If the event could not be sent, an error is logged and the render still completes.
+
+On [Lambda](/docs/lambda), the event is sent from the function, so these messages do not appear in your terminal. Look for `Telemetry event sent` in the [CloudWatch logs](/docs/lambda/troubleshooting/debug#inspecting-the-logs) of the function instead.
+
 ## Tracking usage
 
-After you set up the license key, you can now track your usage on the same Usage tab.
+After you set up the license key, you can track your usage on the Usage page of your project in the [Remotion Dashboard](https://www.remotion.dev/dashboard).
 
 Usage is not (yet) tied to billing.  
 You will need to update your render count manually periodically to reflect your usage.

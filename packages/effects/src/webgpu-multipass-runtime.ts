@@ -1,3 +1,10 @@
+import {Internals} from 'remotion';
+import {
+	createEffectGeometryBuffer,
+	type EffectGeometryBuffer,
+	writeEffectGeometry,
+} from './effect-coordinates.js';
+import {getSharedWebGpuResources} from './shared-webgpu-resources.js';
 import {WEBGPU_SINGLE_PASS_VERTEX} from './webgpu-single-pass-runtime.js';
 
 export const WEBGPU_MULTIPASS_BINDINGS = /* wgsl */ `
@@ -31,6 +38,7 @@ export type WebGpuMultipassState = {
 	resources: {
 		readonly device: GPUDevice;
 		readonly layout: GPUBindGroupLayout;
+		readonly geometry: EffectGeometryBuffer;
 		readonly sampler: GPUSampler;
 		readonly format: GPUTextureFormat;
 		readonly passes: PassResources[];
@@ -62,6 +70,7 @@ export const setupWebGpuMultipass = (
 
 export const cleanupWebGpuMultipass = (state: WebGpuMultipassState): void => {
 	state.resources?.source?.texture.destroy();
+	state.resources?.geometry.buffer.destroy();
 	state.resources?.auxiliary?.texture.destroy();
 	state.resources?.textures.forEach((texture) => texture.destroy());
 	state.resources?.passes.forEach((pass) => pass.uniforms.destroy());
@@ -91,23 +100,40 @@ export const applyWebGpuMultipass = ({
 	if (!state.resources) {
 		const format = navigator.gpu.getPreferredCanvasFormat();
 		state.context.configure({device, format, alphaMode: 'premultiplied'});
-		const layout = device.createBindGroupLayout({
-			entries: [
-				{binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: {}},
-				{binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: {}},
-				{
-					binding: 2,
-					visibility: GPUShaderStage.FRAGMENT,
-					buffer: {type: 'uniform'},
-				},
-				{binding: 3, visibility: GPUShaderStage.FRAGMENT, texture: {}},
-			],
+		const shared = getSharedWebGpuResources({
+			device,
+			key: 'multipass-layout',
+			create: () => {
+				const layout = device.createBindGroupLayout({
+					entries: [
+						{binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: {}},
+						{binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: {}},
+						{
+							binding: 2,
+							visibility: GPUShaderStage.FRAGMENT,
+							buffer: {type: 'uniform'},
+						},
+						{binding: 3, visibility: GPUShaderStage.FRAGMENT, texture: {}},
+						{
+							binding: 4,
+							visibility: GPUShaderStage.FRAGMENT,
+							buffer: {type: 'uniform'},
+						},
+					],
+				});
+				const sampler = device.createSampler({
+					magFilter: 'linear',
+					minFilter: 'linear',
+				});
+				return {layout, sampler};
+			},
 		});
 		state.resources = {
 			device,
 			format,
-			layout,
-			sampler: device.createSampler({magFilter: 'linear', minFilter: 'linear'}),
+			layout: shared.layout,
+			geometry: createEffectGeometryBuffer(device),
+			sampler: shared.sampler,
 			passes: [],
 			textures: [],
 			source: null,
@@ -118,6 +144,9 @@ export const applyWebGpuMultipass = ({
 	}
 
 	const r = state.resources;
+	const contentRect =
+		Internals.getEffectChainLink(state.context.canvas)?.contentRect ?? null;
+	writeEffectGeometry(device, r.geometry, contentRect, width, height);
 	const sourceWidth =
 		'displayWidth' in source
 			? source.displayWidth
@@ -249,21 +278,28 @@ export const applyWebGpuMultipass = ({
 			resources.format !== format
 		) {
 			resources?.uniforms.destroy();
-			const module = device.createShaderModule({
-				code: pass.shader,
-				label: state.label,
+			const pipeline = getSharedWebGpuResources({
+				device,
+				key: JSON.stringify(['multipass-pipeline', pass.shader, format]),
+				create: () => {
+					const module = device.createShaderModule({
+						code: pass.shader,
+						label: state.label,
+					});
+					return device.createRenderPipeline({
+						label: state.label,
+						layout: device.createPipelineLayout({bindGroupLayouts: [r.layout]}),
+						vertex: {module, entryPoint: 'vertex'},
+						fragment: {module, entryPoint: 'fragment', targets: [{format}]},
+						primitive: {topology: 'triangle-list'},
+					});
+				},
 			});
 			resources = {
 				shader: pass.shader,
 				size,
 				format,
-				pipeline: device.createRenderPipeline({
-					label: state.label,
-					layout: device.createPipelineLayout({bindGroupLayouts: [r.layout]}),
-					vertex: {module, entryPoint: 'vertex'},
-					fragment: {module, entryPoint: 'fragment', targets: [{format}]},
-					primitive: {topology: 'triangle-list'},
-				}),
+				pipeline,
 				uniforms: device.createBuffer({
 					size,
 					usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -285,6 +321,7 @@ export const applyWebGpuMultipass = ({
 				},
 				{binding: 1, resource: r.sampler},
 				{binding: 2, resource: {buffer: resources.uniforms}},
+				{binding: 4, resource: {buffer: r.geometry.buffer}},
 				{
 					binding: 3,
 					resource: (pass.secondary === -2 && r.auxiliary

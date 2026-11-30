@@ -8,6 +8,7 @@ import {Spacing} from './layout';
 import {ModalButton} from './ModalButton';
 import {ModalFooterContainer} from './ModalFooter';
 import {showNotification} from './Notifications/NotificationCenter';
+import {useSettings} from './SettingsContext';
 
 const footer: React.CSSProperties = {
 	flex: 'none',
@@ -47,10 +48,10 @@ const externalLinkIndicator: React.CSSProperties = {
 };
 
 export const SettingsModalFooter: React.FC<{
-	readonly showAboutElements: boolean;
 	readonly showLicenseFaq: boolean;
-}> = ({showAboutElements, showLicenseFaq}) => {
+}> = ({showLicenseFaq}) => {
 	const {restartRequired} = useContext(StudioServerConnectionCtx);
+	const {studioRuntimeConfig} = useSettings();
 	const [restarting, setRestarting] = useState(false);
 	const configFileLocation = useMemo(() => {
 		return {
@@ -62,13 +63,6 @@ export const SettingsModalFooter: React.FC<{
 	const openLicenseFaq = useCallback(() => {
 		window.open(
 			'https://www.remotion.dev/docs/license/faq',
-			'_blank',
-			'noopener,noreferrer',
-		);
-	}, []);
-	const openAboutElements = useCallback(() => {
-		window.open(
-			'https://www.remotion.dev/elements',
 			'_blank',
 			'noopener,noreferrer',
 		);
@@ -87,6 +81,19 @@ export const SettingsModalFooter: React.FC<{
 				<div style={configFileHint}>
 					{restartRequired ? (
 						'Restart the server to apply changes'
+					) : studioRuntimeConfig?.configFileStudioSettings === null ? (
+						<span>
+							Add a{' '}
+							<a
+								href="https://www.remotion.dev/docs/config"
+								target="_blank"
+								rel="noreferrer"
+								style={configFileName}
+							>
+								Remotion config file
+							</a>{' '}
+							and restart Studio to save project settings.
+						</span>
 					) : (
 						<>
 							Changes save to
@@ -114,18 +121,14 @@ export const SettingsModalFooter: React.FC<{
 					>
 						{restarting ? 'Restarting...' : 'Restart Studio'}
 					</ModalButton>
-				) : showLicenseFaq || showAboutElements ? (
+				) : showLicenseFaq ? (
 					<InspectorQuickAction
 						disabled={false}
-						onClick={showLicenseFaq ? openLicenseFaq : openAboutElements}
+						onClick={openLicenseFaq}
 						style={{flex: 'none', width: 'fit-content'}}
-						aria-label={
-							showLicenseFaq
-								? 'Open the Remotion License FAQ in a new tab'
-								: 'Open Remotion Elements in a new tab'
-						}
+						aria-label="Open the Remotion License FAQ in a new tab"
 					>
-						{showLicenseFaq ? 'License FAQ' : 'About Elements'}
+						License FAQ
 						<svg
 							aria-hidden="true"
 							viewBox="0 0 16 16"

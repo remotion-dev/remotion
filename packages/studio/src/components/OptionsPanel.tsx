@@ -45,6 +45,7 @@ import {
 type OptionsSidebarPanel = 'inspector' | 'renders';
 
 const localStorageKey = 'remotion.sidebarPanel';
+const INSPECTOR_BACKGROUND_ATTRIBUTE = 'data-remotion-inspector-background';
 
 const getSelectedPanel = (): OptionsSidebarPanel => {
 	const panel = localStorage.getItem(localStorageKey);
@@ -137,18 +138,6 @@ export const OptionsPanel: React.FC<{
 	);
 
 	const [panel, setPanel] = useState<OptionsSidebarPanel>(getSelectedPanel);
-	const onInspectorSelected = useCallback(
-		(event: React.MouseEvent<HTMLDivElement>) => {
-			if (panel === 'inspector' && shouldClearSelectionOnPointerDown(event)) {
-				currentSelection.current.stepBackSelection(true);
-			}
-
-			setPanel('inspector');
-			persistSelectedOptionsSidebarPanel('inspector');
-		},
-		[currentSelection, panel],
-	);
-
 	const onRendersSelected = useCallback(() => {
 		setPanel('renders');
 		persistSelectedOptionsSidebarPanel('renders');
@@ -209,6 +198,22 @@ export const OptionsPanel: React.FC<{
 		selectedItems[0].type === 'sequence-all-effects'
 			? selectedItems[0]
 			: null;
+	const canStepBackOnInspectorClick =
+		panel === 'inspector' && effectsSelection === null;
+	const onInspectorSelected = useCallback(
+		(event: React.MouseEvent<HTMLDivElement>) => {
+			if (
+				canStepBackOnInspectorClick &&
+				shouldClearSelectionOnPointerDown(event)
+			) {
+				currentSelection.current.stepBackSelection(true);
+			}
+
+			setPanel('inspector');
+			persistSelectedOptionsSidebarPanel('inspector');
+		},
+		[canStepBackOnInspectorClick, currentSelection],
+	);
 	const onEffectsBack = useCallback(() => {
 		if (effectsSelection === null) {
 			return;
@@ -404,19 +409,24 @@ export const OptionsPanel: React.FC<{
 		(e: React.PointerEvent<HTMLDivElement>) => {
 			e.stopPropagation();
 			if (
-				panel !== 'inspector' ||
+				!canStepBackOnInspectorClick ||
 				!shouldClearSelectionOnPointerDown(e) ||
-				(e.target instanceof Element &&
-					e.target.closest(
-						'button, input, textarea, select, a, [contenteditable="true"], [role="button"], [role="tab"]',
-					))
+				!(e.target instanceof Element) ||
+				!e.target.closest(`[${INSPECTOR_BACKGROUND_ATTRIBUTE}]`) ||
+				e.target.closest(
+					'button, input, textarea, select, a, label, [contenteditable="true"], [role="button"], [role="tab"], [role="slider"], [role="checkbox"], [role="radio"], [role="switch"], [role="combobox"]',
+				) ||
+				[...e.target.childNodes].some(
+					(node) =>
+						node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+				)
 			) {
 				return;
 			}
 
 			currentSelection.current.stepBackSelection(true);
 		},
-		[currentSelection, panel],
+		[canStepBackOnInspectorClick, currentSelection],
 	);
 
 	return (
@@ -474,7 +484,10 @@ export const OptionsPanel: React.FC<{
 				</Tabs>
 			</div>
 			{panel === 'inspector' ? (
-				<div style={inspectorContainer}>
+				<div
+					style={inspectorContainer}
+					{...{[INSPECTOR_BACKGROUND_ATTRIBUTE]: 'true'}}
+				>
 					<InspectorPanel
 						composition={composition}
 						currentDefaultProps={currentDefaultProps}

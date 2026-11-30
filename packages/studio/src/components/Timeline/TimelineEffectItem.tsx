@@ -1,4 +1,5 @@
 import type {DefaultCodingAgent} from '@remotion/renderer';
+import {getCanvasSequenceReorderInsertionIndex} from '@remotion/sdk';
 import type {EditorPickerId} from '@remotion/studio-shared';
 import React, {
 	createContext,
@@ -18,6 +19,7 @@ import type {
 import {Internals} from 'remotion';
 import type {CodePosition} from '../../error-overlay/react-overlay/utils/get-source-map';
 import {canUseEffectOperations} from '../../helpers/browser-studio-operations';
+import {useTimelineCalculator} from '../../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {TIMELINE_BLUE, WHITE_ALPHA_80} from '../../helpers/colors';
 import {
@@ -34,18 +36,27 @@ import {
 	EXPANDED_SECTION_PADDING_RIGHT,
 	TREE_GROUP_ROW_HEIGHT,
 } from '../../helpers/timeline-layout';
+import {timelineSequenceNodePathToKey} from '../../helpers/timeline-node-path-key';
 import {ContextMenu} from '../ContextMenu';
 import {reorderEffect} from '../effect-operations-api';
 import type {GetIsExpanded} from '../ExpandedTracksProvider';
 import {getAnnotateWithChatGPTMenuItems} from '../get-annotate-with-chatgpt-menu-item';
 import {getSourceContextMenuItems} from '../get-source-context-menu-items';
+import {getSourceDoubleClickHandler} from '../get-source-double-click-handler';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
+import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {useSettings} from '../SettingsContext';
 import {useOpenInMenuApps} from '../use-open-in-menu-apps';
 import {useDeleteEffects} from './delete-effects-from-source';
 import {duplicateEffectsFromSource} from './duplicate-selected-timeline-item';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
+import {
+	getEffectContextForAgents,
+	getEffectsContextForAgents,
+	getMultiEffectContextMenuItems,
+	getMultiSelectedEffects,
+} from './get-effect-context-menu-items';
 import {saveEffectProp} from './save-effect-prop';
 import {
 	TimelineExpandArrowButton,
@@ -57,15 +68,17 @@ import {
 	getTimelineColor,
 	getTimelineSelectedLabelStyle,
 	TIMELINE_SELECTED_LABEL_BACKGROUND,
+	useCurrentTimelineSelectionStateAsRef,
 	useTimelineRowContainsSelection,
 	useTimelineRowSelection,
 } from './TimelineSelection';
+import {useDeleteTimelineItems} from './use-delete-timeline-items';
 
 const EFFECT_REORDER_MIME_TYPE = 'application/remotion-effect-reorder';
 
 type EffectReorderDragData = {
 	readonly nodePathKey: string;
-	readonly effectIndex: number;
+	readonly effectIndices: readonly number[];
 };
 
 let currentEffectDrag: EffectReorderDragData | null = null;
@@ -184,7 +197,11 @@ const getEffectReorderDragData = (
 		const parsed = JSON.parse(value) as EffectReorderDragData;
 		if (
 			typeof parsed.nodePathKey === 'string' &&
-			typeof parsed.effectIndex === 'number'
+			Array.isArray(parsed.effectIndices) &&
+			parsed.effectIndices.length > 0 &&
+			parsed.effectIndices.every(
+				(index) => Number.isInteger(index) && index >= 0,
+			)
 		) {
 			return parsed;
 		}
@@ -193,16 +210,6 @@ const getEffectReorderDragData = (
 	}
 
 	return null;
-};
-
-const getDestinationIndex = ({
-	fromIndex,
-	insertionIndex,
-}: {
-	readonly fromIndex: number;
-	readonly insertionIndex: number;
-}) => {
-	return insertionIndex > fromIndex ? insertionIndex - 1 : insertionIndex;
 };
 
 export const TimelineEffectItem: React.FC<{
@@ -241,7 +248,7 @@ export const TimelineEffectItem: React.FC<{
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const {openInApps} = useOpenInMenuApps();
 	const annotationTarget = useRef<HTMLDivElement>(null);
-	const {remotionSkillsInfo} = useSettings();
+	const {doubleClickAction, remotionSkillsInfo} = useSettings();
 	const markupSkill = remotionSkillsInfo?.skills.find(
 		({name}) => name === 'remotion-markup',
 	);
@@ -255,6 +262,13 @@ export const TimelineEffectItem: React.FC<{
 	const {propStatuses} = useContext(Internals.VisualModePropStatusesContext);
 	const {setPropStatuses} = useContext(Internals.VisualModeSettersContext);
 	const selection = useTimelineRowSelection(nodePathInfo, revealInInspector);
+	const currentSelection = useCurrentTimelineSelectionStateAsRef();
+	const deleteTimelineItems = useDeleteTimelineItems();
+	const calculateTimeline = useTimelineCalculator();
+	const sequencesRef = useContext(Internals.SequenceManagerRefContext);
+	const overrideIdToNodePathMappingsRef = useContext(
+		OverrideIdToNodePathMappingsRefContext,
+	);
 	const containsSelection = useTimelineRowContainsSelection(nodePathInfo);
 	const [dropIndicator, setDropIndicator] = useState<'before' | 'after' | null>(
 		null,
@@ -323,7 +337,7 @@ export const TimelineEffectItem: React.FC<{
 		Boolean(validatedLocation.source);
 
 	const nodePathKey = useMemo(
-		() => Internals.makeSequencePropsSubscriptionKey(nodePath),
+		() => timelineSequenceNodePathToKey(nodePath),
 		[nodePath],
 	);
 
@@ -375,13 +389,26 @@ export const TimelineEffectItem: React.FC<{
 		],
 	);
 
+	const getContextForAgents = useCallback(
+		() =>
+			getEffectContextForAgents({
+				label,
+				sequenceLocation: validatedLocation,
+				effectIndex,
+			}),
+		[label, validatedLocation, effectIndex],
+	);
 	const openInCodingAgent = useCallback(
 		(
 			codingAgentId: DefaultCodingAgent,
 			codingAgentName: string,
 			contextForAgents: string | null,
 		) => {
-			openCodingAgent(codingAgentId, contextForAgents)
+			(contextForAgents === null
+				? Promise.resolve(null)
+				: getContextForAgents()
+			)
+				.then((context) => openCodingAgent(codingAgentId, context))
 				.then((response) => {
 					if (!response.success) {
 						showNotification(`Could not open ${codingAgentName}`, 2000);
@@ -391,12 +418,34 @@ export const TimelineEffectItem: React.FC<{
 					showNotification((error as Error).message, 2000);
 				});
 		},
-		[],
+		[getContextForAgents],
 	);
 
 	const getContextMenuItems = useCallback((): ComboboxValue[] => {
-		if (selection.selectable) {
+		if (selection.selectable && !selection.selected) {
 			selection.onSelect({shiftKey: false, toggleKey: false});
+		}
+
+		const selectedEffects = selection.selected
+			? getMultiSelectedEffects(selection.selectedItems)
+			: null;
+		if (selectedEffects !== null) {
+			return getMultiEffectContextMenuItems({
+				selectedEffectCount: selectedEffects.length,
+				getContextForAgents: () =>
+					getEffectsContextForAgents({
+						effects: selectedEffects,
+						tracks: calculateTimeline({
+							sequences: sequencesRef.current,
+							overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
+						}).tracks,
+					}),
+				disabled: !previewConnected || !canMutateEffects,
+				onDuplicateSelectedEffects: () => {
+					duplicateEffectsFromSource(selectedEffects);
+				},
+				onDeleteSelectedEffects: () => deleteTimelineItems(selectedEffects),
+			});
 		}
 
 		const items: ComboboxValue[] = [
@@ -433,13 +482,7 @@ export const TimelineEffectItem: React.FC<{
 						},
 					]
 				: []),
-			getCopyContextForAgentsMenuItem({
-				contextForAgents: formatContextForAgents({
-					location: validatedLocation,
-					name: `Effect "${label}"`,
-					root: window.remotion_cwd,
-				}),
-			}),
+			getCopyContextForAgentsMenuItem({contextForAgents: getContextForAgents}),
 			...getAnnotateWithChatGPTMenuItems({
 				id: 'annotate-effect',
 				getTarget: () => annotationTarget.current,
@@ -503,8 +546,12 @@ export const TimelineEffectItem: React.FC<{
 
 		return items;
 	}, [
+		calculateTimeline,
+		canMutateEffects,
 		deleteDisabled,
+		deleteTimelineItems,
 		documentationLink,
+		getContextForAgents,
 		label,
 		effectIndex,
 		markupSkillAvailable,
@@ -514,8 +561,10 @@ export const TimelineEffectItem: React.FC<{
 		openInApps,
 		openInCodingAgent,
 		openInEditor,
+		overrideIdToNodePathMappingsRef,
 		previewConnected,
 		selection,
+		sequencesRef,
 		validatedLocation,
 	]);
 
@@ -592,12 +641,13 @@ export const TimelineEffectItem: React.FC<{
 			const rect = e.currentTarget.getBoundingClientRect();
 			const before = forceBefore || e.clientY < rect.top + rect.height / 2;
 			const insertionIndex = before ? effectIndex : effectIndex + 1;
-			const toIndex = getDestinationIndex({
-				fromIndex: dragData.effectIndex,
-				insertionIndex,
+			const toIndex = getCanvasSequenceReorderInsertionIndex({
+				sourceIndexes: dragData.effectIndices,
+				targetIndex: effectIndex,
+				position: before ? 'before' : 'after',
 			});
 
-			if (toIndex === dragData.effectIndex) {
+			if (toIndex === null) {
 				return null;
 			}
 
@@ -617,7 +667,19 @@ export const TimelineEffectItem: React.FC<{
 				return;
 			}
 
-			const dragData = {nodePathKey, effectIndex};
+			const selectedIndices = currentSelection.current.selectedItems.flatMap(
+				(item) =>
+					item.type === 'sequence-effect' &&
+					timelineSequenceNodePathToKey(
+						item.nodePathInfo.sequenceSubscriptionKey,
+					) === nodePathKey
+						? [item.i]
+						: [],
+			);
+			const effectIndices = selectedIndices.includes(effectIndex)
+				? [...new Set(selectedIndices)].sort((a, b) => a - b)
+				: [effectIndex];
+			const dragData = {nodePathKey, effectIndices};
 			clearEffectDropIndicator();
 			currentEffectDrag = dragData;
 			e.dataTransfer.effectAllowed = 'move';
@@ -627,7 +689,7 @@ export const TimelineEffectItem: React.FC<{
 			);
 			e.stopPropagation();
 		},
-		[canReorder, effectIndex, nodePathKey],
+		[canReorder, currentSelection, effectIndex, nodePathKey],
 	);
 
 	const onDragEnd = useCallback(() => {
@@ -707,7 +769,7 @@ export const TimelineEffectItem: React.FC<{
 				const result = await reorderEffect({
 					fileName: validatedLocation.source,
 					sequenceNodePath: nodePath,
-					fromIndex: dropTarget.dragData.effectIndex,
+					fromIndices: dropTarget.dragData.effectIndices,
 					toIndex: dropTarget.toIndex,
 					clientId: previewServerState.clientId,
 				});
@@ -779,8 +841,18 @@ export const TimelineEffectItem: React.FC<{
 			selectable={selection.selectable}
 			onSelect={selection.onSelect}
 			onDoubleClick={(event) => {
-				event.stopPropagation();
-				openInEditor(null);
+				const handle = getSourceDoubleClickHandler({
+					codingAgentInfo: openInApps.codingAgentInfo,
+					doubleClickAction,
+					getContextForAgents,
+					openSource: openInApps.canOpenInEditor
+						? () => openInEditor(null)
+						: null,
+				});
+				if (handle) {
+					event.stopPropagation();
+					handle();
+				}
 			}}
 			showSelectedBackground
 			containsSelection={containsSelection}

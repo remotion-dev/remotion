@@ -19,7 +19,8 @@ This is a guide to the main documentation topics. Fetch the linked Markdown page
 - [Using fonts](https://www.remotion.dev/docs/fonts.md)
 - [@remotion/transitions](https://www.remotion.dev/docs/transitions/index.md)
 - [Captions](https://www.remotion.dev/docs/captions/index.md)
-- [Effects](https://www.remotion.dev/docs/effects.md)
+- [Using effects](https://www.remotion.dev/docs/effects.md)
+- [Effects library](https://www.remotion.dev/effects.md)
 - [@remotion/shapes](https://www.remotion.dev/docs/shapes/index.md)
 
 ## Previewing and rendering
@@ -32,6 +33,24 @@ This is a guide to the main documentation topics. Fetch the linked Markdown page
 - [@remotion/player](https://www.remotion.dev/docs/player/index.md)
 - [Client-side rendering](https://www.remotion.dev/docs/client-side-rendering/index.md)
 - [@remotion/lambda](https://www.remotion.dev/docs/lambda.md)
+
+## Rendering from data and servers
+
+- [Passing props](https://www.remotion.dev/docs/passing-props.md)
+- [Parameterized videos](https://www.remotion.dev/docs/parameterized-rendering.md)
+- [Defining a schema](https://www.remotion.dev/docs/schemas.md)
+- [calculateMetadata()](https://www.remotion.dev/docs/calculate-metadata.md)
+- [Server-side rendering](https://www.remotion.dev/docs/ssr.md): Includes the Render Server template (`npx create-video@latest --render-server`).
+- [Rendering using SSR APIs (Node.js and Bun)](https://www.remotion.dev/docs/ssr-node.md)
+- [All options](https://www.remotion.dev/docs/options.md)
+- [Docker](https://www.remotion.dev/docs/docker.md)
+- [Linux dependencies](https://www.remotion.dev/docs/miscellaneous/linux-dependencies.md)
+- [Chrome Headless Shell](https://www.remotion.dev/docs/miscellaneous/chrome-headless-shell.md)
+
+## License
+
+- [License and terms](https://www.remotion.dev/docs/license.md)
+- [Telemetry and license keys](https://www.remotion.dev/docs/telemetry.md)
 
 ## Elements
 
@@ -47,7 +66,9 @@ This is a guide to the main documentation topics. Fetch the linked Markdown page
 - [@remotion/media-parser](https://www.remotion.dev/docs/media-parser/index.md)
 - [@remotion/webcodecs](https://www.remotion.dev/docs/webcodecs/index.md)
 
-## AI
+## Agents
 
-- [Building with Remotion and AI](https://www.remotion.dev/docs/ai/index.md)
-- [Prompting videos with coding agents](https://www.remotion.dev/docs/ai/coding-agents.md)
+- [Make videos with coding agents](https://www.remotion.dev/docs/agents.md)
+- [Agent Skills](https://www.remotion.dev/docs/agents/skills.md)
+- [Plugins](https://www.remotion.dev/docs/agents/plugins.md)
+- [WebMCP](https://www.remotion.dev/docs/agents/webmcp.md)
