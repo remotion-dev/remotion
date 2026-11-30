@@ -446,7 +446,12 @@ const PlayerUI: React.ForwardRefRenderFunction<
 
 				player.seek(frameToSeekTo);
 
-				if (frameToSeekTo === lastFrame && !loop) {
+				if (
+					frameToSeekTo === lastFrame &&
+					!loop &&
+					player.getCurrentFrame() === lastFrame &&
+					!player.isPlaying()
+				) {
 					player.emitter.dispatchEnded();
 				}
 			},
