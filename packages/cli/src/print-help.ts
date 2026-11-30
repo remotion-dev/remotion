@@ -19,14 +19,6 @@ const packagejson = require('../package.json');
 const rendererOptions = Object.values(BrowserSafeApis.options);
 
 const cliOnlyOptions: Record<string, CommandHelpOption> = {
-	output: {
-		flag: '--output <path>',
-		description: 'Set the output path instead of using a positional argument.',
-	},
-	'browser-args': {
-		flag: '--browser-args <arguments>',
-		description: 'Pass command line arguments to the browser.',
-	},
 	quiet: {
 		flag: '--quiet, -q',
 		description: 'Reduce console output.',

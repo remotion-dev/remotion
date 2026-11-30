@@ -7,6 +7,7 @@ import {beepOnFinishOption} from './beep-on-finish';
 import {benchmarkConcurrenciesOption} from './benchmark-concurrencies';
 import {binariesDirectoryOption} from './binaries-directory';
 import {browserOption} from './browser';
+import {browserArgsOption} from './browser-args';
 import {browserExecutableOption} from './browser-executable';
 import {bundleCacheOption} from './bundle-cache';
 import {canvasTabsOption} from './canvas-tabs';
@@ -70,6 +71,7 @@ import {onBrowserDownloadOption} from './on-browser-download';
 import {openTimelineMediaDirectoryOption} from './open-timeline-media-directory';
 import type {AnyRemotionOption} from './option';
 import {outDirOption} from './out-dir';
+import {outputOption} from './output';
 import {overrideDurationOption} from './override-duration';
 import {overrideFpsOption} from './override-fps';
 import {overrideHeightOption} from './override-height';
@@ -226,6 +228,8 @@ export const allOptions = {
 	portOption,
 	propsOption,
 	configOption,
+	browserArgsOption,
+	outputOption,
 	browserOption,
 };
 

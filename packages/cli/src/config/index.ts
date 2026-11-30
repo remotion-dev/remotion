@@ -54,11 +54,6 @@ import {
 } from './keyboard-shortcuts';
 import {getMetadata, resetMetadata, setMetadata} from './metadata';
 import {
-	getOutputLocation,
-	resetOutputLocation,
-	setOutputLocation,
-} from './output-location';
-import {
 	defaultBundlerOverrideFunction,
 	defaultOverrideFunction,
 	defaultRspackOverrideFunction,
@@ -186,6 +181,7 @@ const {
 	noOpenOption,
 	sampleRateOption,
 	previewSampleRateOption,
+	outputOption,
 } = BrowserSafeApis.options;
 
 declare global {
@@ -917,7 +913,7 @@ export const Config: FlatConfig = {
 	setNumberOfGifLoops: numberOfGifLoopsOption.setConfig,
 	setMuted: mutedOption.setConfig,
 	setEnforceAudioTrack: enforceAudioOption.setConfig,
-	setOutputLocation,
+	setOutputLocation: outputOption.setConfig,
 	setOverwriteOutput: overwriteOption.setConfig,
 	setChromeMode: chromeModeOption.setConfig,
 	setPixelFormat: pixelFormatOption.setConfig,
@@ -1034,7 +1030,6 @@ const resetConfigOptions = () => {
 	resetEntryPoint();
 	resetFfmpegOverrideFunction();
 	resetMetadata();
-	resetOutputLocation();
 	resetBundlerOverrides();
 	resetPreviewServerPorts();
 	resetStillFrame();
@@ -1053,7 +1048,7 @@ export const ConfigInternals = {
 	getRspackOverrideFn,
 	getWebpackOverrideFn,
 	getWebpackCaching,
-	getOutputLocation,
+	getOutputLocation: outputOption.getConfigValue,
 	setStillFrame,
 	getMaxTimelineTracks: StudioServerInternals.getMaxTimelineTracks,
 	defaultOverrideFunction,

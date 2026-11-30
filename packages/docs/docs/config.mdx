@@ -910,7 +910,7 @@ import {Config} from '@remotion/cli/config';
 Config.setOutputLocation('out/video.mp4');
 ```
 
-If you pass another argument to the render command, it will take precedence: `npx remotion render src/index.ts HelloWorld out/video.mp4`.
+A positional output path or the [`--output`](/docs/options/output) flag takes precedence over this option.
 
 ## `setOverwriteOutput()`
 
