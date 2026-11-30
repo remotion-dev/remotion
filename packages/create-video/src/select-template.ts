@@ -1,6 +1,6 @@
 import chalk from 'chalk';
-import minimist from 'minimist';
 import {makeHyperlink} from './hyperlinks/make-link';
+import minimist from './minimist';
 import {selectAsync} from './prompts';
 import type {Template} from './templates';
 import {FEATURED_TEMPLATES, PAID_TEMPLATES} from './templates';
@@ -25,6 +25,14 @@ const parsed = minimist<Options>(process.argv.slice(2), {
 	],
 	string: ['_'],
 	alias: {y: 'yes', h: 'help'},
+	negatedAliases: {'no-tailwind': 'tailwind'},
+	unknown: (arg) => {
+		if (arg.startsWith('--no-')) {
+			throw new Error(`Unknown flag ${arg.split('=')[0]}.`);
+		}
+
+		return true;
+	},
 });
 
 export const isTmpFlagSelected = () => parsed.tmp;

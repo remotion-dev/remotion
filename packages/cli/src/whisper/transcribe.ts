@@ -4,7 +4,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {RenderInternals, type LogLevel} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
-import minimist from 'minimist';
+import minimist from '../../vendor/minimist';
 import {chalk} from '../chalk';
 import {dynamicLibEnv} from '../ffmpeg';
 import {makeHyperlink} from '../hyperlinks/make-link';
@@ -117,6 +117,8 @@ const decodeAudio = async ({
 	}
 };
 
+export const transcribeNegatedAliases = {'no-overwrite': 'overwrite'};
+
 export const parseWhisperTranscribeArgs = (argv: string[]) => {
 	const args: string[] = [];
 	for (const [index, arg] of argv.entries()) {
@@ -138,6 +140,7 @@ export const parseWhisperTranscribeArgs = (argv: string[]) => {
 		boolean: ['overwrite', 'quiet', 'raw'],
 		default: {overwrite: null},
 		alias: {q: 'quiet'},
+		negatedAliases: transcribeNegatedAliases,
 	});
 };
 

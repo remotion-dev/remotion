@@ -1,6 +1,6 @@
 import type {LogLevel} from '@remotion/renderer';
 import {formatBytes} from '@remotion/studio-shared';
-import minimist from 'minimist';
+import minimist from '../../vendor/minimist';
 import {chalk} from '../chalk';
 import {Log} from '../log';
 import {printHelp} from '../print-help';
