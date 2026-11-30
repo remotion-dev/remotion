@@ -1,6 +1,8 @@
+import {BrowserSafeApis} from '@remotion/renderer/client';
 import {getDefaultOutLocation} from '@remotion/studio-server';
-import {ConfigInternals} from './config';
 import {parsedCli} from './parsed-cli';
+
+const {outputOption} = BrowserSafeApis.options;
 
 export const getUserPassedOutputLocation = (
 	args: (string | number)[],
@@ -9,8 +11,7 @@ export const getUserPassedOutputLocation = (
 	const filename =
 		uiPassedOutName ??
 		args[0] ??
-		parsedCli.output ??
-		ConfigInternals.getOutputLocation();
+		outputOption.getValue({commandLine: parsedCli}).value;
 
 	return filename ? String(filename) : null;
 };
@@ -32,7 +33,7 @@ export const getOutputLocation = ({
 }) => {
 	if (
 		typeof args[0] !== 'undefined' &&
-		typeof parsedCli.output !== 'undefined'
+		typeof parsedCli[outputOption.cliFlag] !== 'undefined'
 	) {
 		throw new Error(
 			'Both an output flag (--output) and an output location as a positional argument were passed. Please choose only one of the ways.',

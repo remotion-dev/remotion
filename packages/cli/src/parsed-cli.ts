@@ -97,6 +97,8 @@ const {
 	portOption,
 	propsOption,
 	configOption,
+	browserArgsOption,
+	outputOption,
 	browserOption,
 	sampleRateOption,
 	previewSampleRateOption,
@@ -201,7 +203,7 @@ export type CommandLineOptions = {
 	[publicPathOption.cliFlag]: string;
 	[crfOption.cliFlag]: TypeOfOption<typeof crfOption>;
 	[gopSizeOption.cliFlag]: TypeOfOption<typeof gopSizeOption>;
-	output: string | undefined;
+	[outputOption.cliFlag]: TypeOfOption<typeof outputOption>;
 	[overwriteOption.cliFlag]: TypeOfOption<typeof overwriteOption> | null;
 	png: boolean;
 	[propsOption.cliFlag]: TypeOfOption<typeof propsOption>;
@@ -241,7 +243,7 @@ export type CommandLineOptions = {
 	[webpackPollOption.cliFlag]: TypeOfOption<typeof webpackPollOption>;
 	[noOpenOption.cliFlag]: TypeOfOption<typeof noOpenOption>;
 	[browserOption.cliFlag]: TypeOfOption<typeof browserOption>;
-	['browser-args']: string;
+	[browserArgsOption.cliFlag]: TypeOfOption<typeof browserArgsOption>;
 	[userAgentOption.cliFlag]: TypeOfOption<typeof userAgentOption>;
 	[outDirOption.cliFlag]: TypeOfOption<typeof outDirOption>;
 	[audioLatencyHintOption.cliFlag]: AudioContextLatencyCategory;
