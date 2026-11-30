@@ -48,8 +48,9 @@ test.each([false, true])(
 			},
 		);
 		vi.spyOn(AudioBufferSourceNode.prototype, 'stop').mockImplementation(
-			function (this: AudioBufferSourceNode) {
-				scheduledNodes.delete(this);
+			function (this: AudioBufferSourceNode, when) {
+				if (when === undefined) scheduledNodes.delete(this);
+				else scheduledNodes.set(this, when);
 			},
 		);
 		for (const [method, state] of [
