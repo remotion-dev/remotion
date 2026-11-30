@@ -235,23 +235,53 @@ const ShowcaseItem: React.FC<{
 };
 
 export const BuiltWithRemotionShowcase: React.FC = () => {
+	const [showTrailsVideo, setShowTrailsVideo] = useState(false);
+
 	return (
 		<div>
 			<SectionTitle>Built with Remotion</SectionTitle>
 			<div className="mt-8 flex flex-col gap-8">
 				<article
-					className="card grid gap-6 p-6 min-[900px]:grid-cols-[1fr_2fr] min-[900px]:gap-10 min-[900px]:p-10"
+					className="card grid overflow-hidden p-0 min-[900px]:grid-cols-2"
 					aria-labelledby="trails-case-study"
 				>
-					<div className="fontbrand">
+					{showTrailsVideo ? (
+						<video
+							className="block aspect-square h-auto w-full self-center"
+							aria-label="Trails demo of a step-by-step guide to logging a call in HubSpot"
+							width={1080}
+							height={1080}
+							src="https://remotion.media/automate/trails-showcase-867ddf49.mp4"
+							autoPlay
+							controls
+							playsInline
+							muted
+							loop
+						/>
+					) : (
+						<button
+							type="button"
+							className="block w-full self-center cursor-pointer border-0 bg-transparent p-0"
+							aria-label="Play the Trails demo"
+							onClick={() => setShowTrailsVideo(true)}
+						>
+							<img
+								className="block h-auto w-full"
+								src="https://remotion.media/automate/trails-showcase-9c6b5d5c.png"
+								alt=""
+								width={1080}
+								height={1080}
+								loading="lazy"
+							/>
+						</button>
+					)}
+					<div className="self-center p-6 fontbrand text-base leading-relaxed min-[900px]:p-10">
 						<h3 id="trails-case-study" className="mt-0 mb-0 text-3xl font-bold">
 							Trails
 						</h3>
-						<p className="mt-3 mb-0 text-base leading-relaxed text-muted">
+						<p className="mt-3 mb-5 text-muted">
 							Process documentation and enterprise training.
 						</p>
-					</div>
-					<div className="fontbrand text-base leading-relaxed min-[900px]:row-span-2">
 						<h4 className="mt-0 mb-3 text-xl font-bold">
 							Training videos that stay up to date
 						</h4>
@@ -274,14 +304,14 @@ export const BuiltWithRemotionShowcase: React.FC = () => {
 								Ryo Chiba, cofounder of Trails
 							</figcaption>
 						</figure>
+						<a
+							className="mt-5 inline-flex items-center font-bold text-brand no-underline"
+							href="https://trails.so/"
+						>
+							Trails website
+							<Arrow />
+						</a>
 					</div>
-					<a
-						className="no-underline text-brand fontbrand font-bold inline-flex items-center self-end justify-self-start min-[900px]:col-start-1 min-[900px]:row-start-2"
-						href="https://trails.so/"
-					>
-						Trails website
-						<Arrow />
-					</a>
 				</article>
 				{videoApps.map((videoApp) => (
 					<ShowcaseItem key={videoApp.title} videoApp={videoApp} />
