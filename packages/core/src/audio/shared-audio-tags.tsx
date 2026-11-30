@@ -295,7 +295,8 @@ export const SharedAudioContextProvider: React.FC<{
 						duration,
 					});
 				} else {
-					node.start(scheduledTime, offset, duration);
+					node.start(scheduledTime, offset);
+					node.stop(scheduledTime + duration / node.playbackRate.value);
 				}
 			}
 
@@ -429,7 +430,8 @@ export const SharedAudioContextProvider: React.FC<{
 		applyPlaybackGain();
 
 		nodesToResume.current.forEach((r, node) => {
-			node.start(r.scheduledTime, r.offset, r.duration);
+			node.start(r.scheduledTime, r.offset);
+			node.stop(r.scheduledTime + r.duration / node.playbackRate.value);
 		});
 		nodesToResume.current.clear();
 
