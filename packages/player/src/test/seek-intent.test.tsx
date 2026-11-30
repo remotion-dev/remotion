@@ -169,3 +169,35 @@ test.each([
 		}
 	},
 );
+
+test('seekTo lastFrame updates current frame and dispatches seeked before ended', () => {
+	const player = createRef<PlayerRef>();
+	const Composition: React.FC = () => null;
+	const events: string[] = [];
+
+	render(
+		<Player
+			ref={player}
+			component={Composition}
+			durationInFrames={10}
+			compositionWidth={320}
+			compositionHeight={180}
+			fps={30}
+			initiallyMuted
+			numberOfSharedAudioTags={0}
+		/>,
+	);
+
+	player.current!.addEventListener('seeked', ({detail}) => {
+		events.push(`seeked:${detail.frame}:${player.current!.getCurrentFrame()}`);
+	});
+	player.current!.addEventListener('ended', () => {
+		events.push(`ended:${player.current!.getCurrentFrame()}`);
+	});
+
+	act(() => {
+		player.current!.seekTo(9);
+	});
+
+	expect(events).toEqual(['seeked:9:9', 'ended:9']);
+});
