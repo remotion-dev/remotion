@@ -92,7 +92,9 @@ const rspackOverride: RspackOverrideFn = (rspackConfig) => {
 
 ### `outDir?`
 
-Specify a desired output directory. If not passed, the bundle will be created in a new temporary directory, which Remotion does not delete. See [Return value](#return-value).
+Specify a desired output directory. If not passed, the bundle will be created in a temporary directory.
+
+You must manually clean up the directory.
 
 ### `askAIEnabled?`
 
@@ -175,24 +177,6 @@ It is supported through Remotion v4 and removed in Remotion 5.0. Migrate to the 
 A promise which will resolve into a `string` specifying the output directory.
 
 Pass this directory to [`deploySiteFromBundle()`](/docs/lambda/deploysitefrombundle) to upload it to Remotion Lambda without bundling again.
-
-If you did not pass `outDir`, the directory is created inside [`os.tmpdir()`](https://nodejs.org/api/os.html#ostmpdir) and Remotion does not delete it. Delete it yourself once you no longer need the bundle:
-
-```tsx twoslash title="render.mjs"
-import {bundle} from '@remotion/bundler';
-import fs from 'fs';
-import path from 'path';
-
-const bundleLocation = await bundle({
-  entryPoint: path.resolve('./src/index.ts'),
-});
-
-try {
-  // Render with serveUrl: bundleLocation
-} finally {
-  fs.rmSync(bundleLocation, {recursive: true, force: true});
-}
-```
 
 ## Compatibility
 
