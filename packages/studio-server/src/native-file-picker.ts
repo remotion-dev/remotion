@@ -134,8 +134,9 @@ export const openNativeFilePicker = async ({
 				? initialDirectory
 				: process.cwd();
 		if (process.platform === 'darwin') {
+			let childClosed: Promise<void> | null = null;
 			const output = new Promise<string>((resolve, reject) => {
-				activeMacPicker = execFile(
+				const child = execFile(
 					'/usr/bin/osascript',
 					[
 						'-l',
@@ -160,18 +161,32 @@ export const openNativeFilePicker = async ({
 						}
 					},
 				);
+				activeMacPicker = child;
+				childClosed = new Promise<void>((onClose) =>
+					child.once('close', onClose),
+				);
 			});
 			process.once('exit', closeNativeFilePicker);
 			const sigterm = RenderInternals.registerTerminationSignalHandler(
 				'SIGTERM',
 				closeNativeFilePicker,
 			);
+			const sighup = RenderInternals.registerTerminationSignalHandler(
+				'SIGHUP',
+				closeNativeFilePicker,
+			);
 			try {
-				if (sigterm.alreadyReceived) closeNativeFilePicker();
+				if (sigterm.alreadyReceived || sighup.alreadyReceived) {
+					closeNativeFilePicker();
+				}
+
 				return parsePickerResult(await output);
 			} finally {
+				// execFile can report an aborted request before the child closes.
+				await childClosed;
 				process.off('exit', closeNativeFilePicker);
 				sigterm.unregister();
+				sighup.unregister();
 				activeMacPicker = null;
 			}
 		}

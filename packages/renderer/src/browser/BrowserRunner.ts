@@ -344,13 +344,16 @@ export const makeBrowserRunner = async ({
 			}
 		});
 	});
+	const cleanupOnExit = () => {
+		killProcess();
+		removeEventListeners(listeners);
+	};
 	const listeners: Array<() => void> = [
-		addEventListener(process, 'exit', killProcess),
+		addEventListener(process, 'exit', cleanupOnExit),
 	];
 	listeners.push(
 		addEventListener(process, 'SIGINT', () => {
-			killProcess();
-			removeEventListeners(listeners);
+			cleanupOnExit();
 			process.exit(130);
 		}),
 	);
