@@ -56,68 +56,57 @@ const cases: Record<string, React.CSSProperties> = {
 	),
 };
 
-test('matches native gradient masks', async (t) => {
-	if (t.task.file.projectName !== 'chromium') {
-		t.skip();
-		return;
-	}
+test.for(Object.entries(cases))(
+	'matches native mask-image: %s',
+	async ([name, style], t) => {
+		if (t.task.file.projectName !== 'chromium') {
+			t.skip();
+			return;
+		}
 
-	const entries = Object.entries(cases);
-	const cellWidth = 140;
-	const cellHeight = 100;
-	const columns = 4;
-	const fixture = {
-		component: () => (
-			<AbsoluteFill style={{backgroundColor: 'white'}}>
-				{entries.map(([name, style], index) => (
+		const fixture = {
+			component: () => (
+				<AbsoluteFill
+					style={{
+						backgroundColor: 'white',
+						justifyContent: 'center',
+						alignItems: 'center',
+					}}
+				>
 					<div
-						key={name}
 						style={{
-							position: 'absolute',
-							left: (index % columns) * cellWidth,
-							top: Math.floor(index / columns) * cellHeight,
-							width: cellWidth,
-							height: cellHeight,
-							display: 'flex',
-							justifyContent: 'center',
-							alignItems: 'center',
+							width: 120,
+							height: 90,
+							background: 'linear-gradient(90deg, #e11d48, #2563eb)',
+							...style,
 						}}
-					>
-						<div
-							style={{
-								width: 120,
-								height: 90,
-								background: 'linear-gradient(90deg, #e11d48, #2563eb)',
-								...style,
-							}}
-						/>
-					</div>
-				))}
-			</AbsoluteFill>
-		),
-		id: 'gradient-mask-matrix',
-		width: columns * cellWidth,
-		height: Math.ceil(entries.length / columns) * cellHeight,
-		fps: 30,
-		durationInFrames: 1,
-	};
-	const reference = await captureNativeReference(fixture, 0, {
-		omitBackground: false,
-	});
-	const actual = await (
-		await renderStillOnWeb({
-			composition: fixture,
-			frame: 0,
-			licenseKey: 'free-license',
-			inputProps: {},
-		})
-	).blob({format: 'png'});
+					/>
+				</AbsoluteFill>
+			),
+			id: `mask-${name.replace(/[^a-z0-9]+/gi, '-')}`,
+			width: 140,
+			height: 100,
+			fps: 30,
+			durationInFrames: 1,
+		};
+		const reference = await captureNativeReference(fixture, 0, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition: fixture,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+			})
+		).blob({format: 'png'});
 
-	// The browser may round a masked color channel differently by 1.
-	expect(
-		(await countNativePixels(reference, actual)).maxChannelDelta,
-	).toBeLessThanOrEqual(2);
-});
+		// The browser may round a masked color channel differently by 1.
+		expect(
+			(await countNativePixels(reference, actual)).maxChannelDelta,
+		).toBeLessThanOrEqual(2);
+	},
+);
 
 test.for([1.5, 2.5])(
 	'a hard gradient mask cuts at the same pixel as a narrower box at scale %s',
