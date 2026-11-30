@@ -24,3 +24,11 @@ test('Single use of staticFile should not thrown an error', () => {
 	const staticBase = window.remotion_staticBase;
 	expect(staticFile('file.mp3')).toBe(staticBase + '/file.mp3');
 });
+
+test('A file name starting like a system folder is not an absolute path', () => {
+	const staticBase = window.remotion_staticBase;
+	expect(staticFile('/homepage.png')).toBe(staticBase + '/homepage.png');
+	expect(() => staticFile('/home/bob/public/image.png')).toThrow(
+		'staticFile() does not support absolute paths',
+	);
+});
