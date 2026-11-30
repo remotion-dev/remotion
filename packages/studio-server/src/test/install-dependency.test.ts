@@ -157,6 +157,7 @@ test('installs without running dependency lifecycle scripts', async () => {
 		yarn: 'yarn.lock',
 		bun: 'bun.lock',
 		nub: 'nub.lock',
+		vlt: 'vlt-lock.json',
 	};
 	const temporaryDirectories: string[] = [];
 	let invalidations = 0;
@@ -215,6 +216,9 @@ test('installs without running dependency lifecycle scripts', async () => {
 				expect(call.args).toContain('--mode=skip-build');
 				expect(call.args).not.toContain('--ignore-scripts');
 				expect(call.options.env?.YARN_ENABLE_SCRIPTS).toBe('false');
+			} else if (manager === 'vlt') {
+				expect(call.args).toContain('--allow-scripts=:not(*)');
+				expect(call.args).not.toContain('--ignore-scripts');
 			} else {
 				expect(call.args).toContain('--ignore-scripts');
 			}

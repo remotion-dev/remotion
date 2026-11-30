@@ -61,3 +61,26 @@ test('detects Nub and uses Nub commands', () => {
 		}
 	}
 });
+
+test('uses vlt commands', () => {
+	const blankTemplate = FEATURED_TEMPLATES.find(
+		(template) => template.cliId === 'blank',
+	);
+	if (!blankTemplate) {
+		throw new Error('Blank template not found');
+	}
+
+	expect([
+		getInstallCommand('vlt'),
+		getDevCommand('vlt', blankTemplate),
+		getRunCommand('vlt'),
+		getRenderCommand('vlt'),
+		getUpgradeCommand('vlt'),
+	]).toEqual([
+		'vlt install',
+		'vlt run dev',
+		'vlt run',
+		'vlx remotion render',
+		'vlx remotion upgrade',
+	]);
+});

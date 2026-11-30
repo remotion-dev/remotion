@@ -3,7 +3,7 @@ import path from 'node:path';
 import {Log} from './log';
 import type {Template} from './templates';
 
-export type PackageManager = 'npm' | 'yarn' | 'pnpm' | 'bun' | 'nub';
+export type PackageManager = 'npm' | 'yarn' | 'pnpm' | 'bun' | 'nub' | 'vlt';
 
 const shouldUseBun = (): boolean => {
 	if (
@@ -45,6 +45,10 @@ export const selectPackageManager = (): PackageManager => {
 		return 'nub';
 	}
 
+	if (__dirname.includes(path.join('vlt', 'vlx'))) {
+		return 'vlt';
+	}
+
 	if (shouldUseYarn()) {
 		return 'yarn';
 	}
@@ -81,6 +85,10 @@ export const getInstallCommand = (manager: PackageManager) => {
 		return `nub install`;
 	}
 
+	if (manager === 'vlt') {
+		return `vlt install`;
+	}
+
 	throw new TypeError('unknown package manager');
 };
 
@@ -104,6 +112,10 @@ const getStartCommand = (manager: PackageManager) => {
 	if (manager === 'nub') {
 		return `nub run dev`;
 	}
+
+	if (manager === 'vlt') {
+		return `vlt run dev`;
+	}
 };
 
 export const getRunCommand = (manager: PackageManager) => {
@@ -125,6 +137,10 @@ export const getRunCommand = (manager: PackageManager) => {
 
 	if (manager === 'nub') {
 		return `nub run`;
+	}
+
+	if (manager === 'vlt') {
+		return `vlt run`;
 	}
 
 	throw new TypeError('unknown package manager');
@@ -151,6 +167,10 @@ export const getRenderCommand = (manager: PackageManager) => {
 		return `nubx remotion render`;
 	}
 
+	if (manager === 'vlt') {
+		return `vlx remotion render`;
+	}
+
 	throw new TypeError('unknown package manager');
 };
 
@@ -173,6 +193,10 @@ export const getUpgradeCommand = (manager: PackageManager) => {
 
 	if (manager === 'nub') {
 		return `nubx remotion upgrade`;
+	}
+
+	if (manager === 'vlt') {
+		return `vlx remotion upgrade`;
 	}
 
 	throw new TypeError('unknown package manager');
