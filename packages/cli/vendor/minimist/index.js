@@ -42,16 +42,10 @@ module.exports = function (args, opts) {
 		});
 
 	var defaults = opts['default'] || {};
-	var negatedAliases = opts.negatedAliases || {};
 
 	var argv = {_: []};
 	Object.keys(flags.bools).forEach(function (key) {
 		setArg(key, defaults[key] === undefined ? false : defaults[key]);
-	});
-
-	// Register explicit negative aliases after initializing the canonical defaults.
-	Object.keys(negatedAliases).forEach(function (key) {
-		flags.bools[key] = true;
 	});
 
 	var notFlags = [];
@@ -73,11 +67,6 @@ module.exports = function (args, opts) {
 	function setArg(key, val, arg) {
 		if (arg && flags.unknownFn && !argDefined(key, arg)) {
 			if (flags.unknownFn(arg) === false) return;
-		}
-
-		if (arg && Object.prototype.hasOwnProperty.call(negatedAliases, key)) {
-			key = negatedAliases[key];
-			val = !val;
 		}
 
 		var value = !flags.strings[key] && isNumber(val) ? Number(val) : val;
@@ -149,9 +138,7 @@ module.exports = function (args, opts) {
 		} else if (/^--.+/.test(arg)) {
 			var key = arg.match(/^--(.+)/)[1];
 			var next = args[i + 1];
-			if (Object.prototype.hasOwnProperty.call(negatedAliases, key)) {
-				setArg(key, true, arg);
-			} else if (
+			if (
 				next !== undefined &&
 				!/^-/.test(next) &&
 				!flags.bools[key] &&

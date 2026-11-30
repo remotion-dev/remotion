@@ -117,14 +117,21 @@ const decodeAudio = async ({
 	}
 };
 
-export const transcribeNegatedAliases = {'no-overwrite': 'overwrite'};
-
 export const parseWhisperTranscribeArgs = (argv: string[]) => {
 	const args: string[] = [];
 	for (const [index, arg] of argv.entries()) {
 		if (arg === '--') {
 			args.push(...argv.slice(index));
 			break;
+		}
+
+		if (arg === '--no-overwrite' || arg.startsWith('--no-overwrite=')) {
+			args.push(
+				arg === '--no-overwrite=false'
+					? '--overwrite=true'
+					: '--overwrite=false',
+			);
+			continue;
 		}
 
 		// Minimist treats a standalone dash as a positional argument.
@@ -140,7 +147,6 @@ export const parseWhisperTranscribeArgs = (argv: string[]) => {
 		boolean: ['overwrite', 'quiet', 'raw'],
 		default: {overwrite: null},
 		alias: {q: 'quiet'},
-		negatedAliases: transcribeNegatedAliases,
 	});
 };
 

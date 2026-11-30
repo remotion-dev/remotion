@@ -58,32 +58,13 @@ import {
 	versionsCommand,
 } from './versions';
 import {whisperCommand} from './whisper';
-import {
-	parseWhisperTranscribeArgs,
-	transcribeNegatedAliases,
-} from './whisper/transcribe';
+import {parseWhisperTranscribeArgs} from './whisper/transcribe';
 
 const {packageManagerOption, skipSkillsOption, versionFlagOption} =
 	BrowserSafeApis.options;
 
 const runCli = async (): Promise<string | null> => {
 	const [command, ...args] = parsedCli._;
-	if (process.argv[2] !== 'ffmpeg' && process.argv[2] !== 'ffprobe') {
-		const negatedAliases =
-			command === 'whisper' && args[0] === 'transcribe'
-				? Object.keys(transcribeNegatedAliases)
-				: [];
-		const unknownNegation = Object.keys(parsedCli).find(
-			(flag) =>
-				flag.startsWith('no-') &&
-				!BooleanFlags.some((registered) => registered === flag) &&
-				!negatedAliases.includes(flag),
-		);
-		if (unknownNegation) {
-			throw new Error(`Unknown flag --${unknownNegation}.`);
-		}
-	}
-
 	const helpPath =
 		command === 'help' && (args.length > 0 || !parsedCli.help)
 			? args

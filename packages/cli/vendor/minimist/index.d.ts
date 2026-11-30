@@ -47,9 +47,6 @@ declare function minimist<T extends minimist.ParsedArgs>(
 
 declare namespace minimist {
 	interface Opts {
-		/** Explicit aliases that invert the value of a boolean option. */
-		negatedAliases?: {[key: string]: string} | undefined;
-
 		/**
 		 * A string or array of strings argument names to always treat as strings
 		 */
