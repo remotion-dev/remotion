@@ -1,0 +1,166 @@
+import minimist from '../vendor/minimist';
+import {Log} from './log';
+import {
+	BooleanFlags,
+	booleanDefaults,
+	removedCliFlags,
+	type CommandLineOptions,
+} from './parsed-cli';
+
+const sharedFlags = [
+	'props',
+	'height',
+	'width',
+	'fps',
+	'duration',
+	'image-format',
+	'config',
+	'env-file',
+	'jpeg-quality',
+	'overwrite',
+	'browser-executable',
+	'chrome-mode',
+	'scale',
+	'bundle-cache',
+	'log',
+	'port',
+	'public-dir',
+	'public-path',
+	'timeout',
+	'ignore-certificate-errors',
+	'chromium-flags',
+	'chromium-features',
+	'chromium-blink-features',
+	'disable-web-security',
+	'disable-headless',
+	'dark-mode',
+	'gl',
+	'user-agent',
+	'media-cache-size-in-bytes',
+	'preferred-effect-backend',
+	'offthreadvideo-cache-size-in-bytes',
+	'offthreadvideo-video-threads',
+	'enable-multiprocess-on-linux',
+	'binaries-directory',
+	'rspack',
+	'disable-ask-ai',
+	'disable-keyboard-shortcuts',
+	'quiet',
+] as const;
+
+const videoFlags = [
+	'concurrency',
+	'frames',
+	'codec',
+	'audio-codec',
+	'crf',
+	'pixel-format',
+	'audio-bitrate',
+	'video-bitrate',
+	'buffer-size',
+	'max-rate',
+	'prores-profile',
+	'prores-bits-per-macroblock',
+	'x264-preset',
+	'gop',
+	'every-nth-frame',
+	'muted',
+	'enforce-audio-track',
+	'disallow-parallel-encoding',
+	'disable-shared-memory-capture',
+	'number-of-gif-loops',
+	'color-space',
+	'hardware-acceleration',
+	'sample-rate',
+	'for-seamless-aac-concatenation',
+	'metadata',
+] as const;
+
+export const commandFlags = {
+	render: [
+		'output',
+		'sequence',
+		'image-sequence-pattern',
+		...videoFlags,
+		...sharedFlags,
+		'audio-latency-hint',
+		'repro',
+		'license-key',
+		'public-license-key',
+		'is-production',
+		'separate-audio-to',
+	],
+	still: [
+		'frame',
+		'output',
+		...sharedFlags,
+		'audio-latency-hint',
+		'license-key',
+		'is-production',
+	],
+	benchmark: ['runs', 'concurrencies', ...videoFlags, ...sharedFlags],
+} as const satisfies Record<string, readonly (keyof CommandLineOptions)[]>;
+
+export type CommandLineFor<
+	Command extends keyof typeof commandFlags = keyof typeof commandFlags,
+> = Partial<Pick<CommandLineOptions, (typeof commandFlags)[Command][number]>> &
+	Pick<CommandLineOptions, 'help' | 'quiet' | 'q'>;
+
+export class CommandFlagError extends Error {}
+
+export const parseCommandFlags = <Command extends keyof typeof commandFlags>(
+	command: Command,
+	argv: string[],
+): CommandLineFor<Command> & {_: string[]} => {
+	const longFlags = new Set<string>([...commandFlags[command], 'help']);
+	const unknownFlags = new Set<string>();
+
+	const commandLine = minimist<CommandLineFor<Command>>(argv, {
+		boolean: BooleanFlags,
+		default: booleanDefaults,
+		onFlag: (flag, argument) => {
+			const long = argument.startsWith('--');
+			const [argumentName = argument] = argument.split('=', 1);
+			const name = /^-[a-z]+$/i.test(argument) ? `-${flag}` : argumentName;
+			if (long ? longFlags.has(flag) : /^-q+$/.test(name)) {
+				return;
+			}
+
+			const removedMessage = removedCliFlags.get(flag);
+			if (removedMessage) {
+				throw new CommandFlagError(removedMessage);
+			}
+
+			if (command === 'render' && flag === 'frame') {
+				throw new CommandFlagError(
+					'--frame flag was passed to the `render` command. This flag only works with the `still` command. Did you mean `--frames`? See reference: https://www.remotion.dev/docs/cli/',
+				);
+			}
+
+			if (command === 'still' && flag === 'frames') {
+				throw new CommandFlagError(
+					'--frames flag was passed to the `still` command. This flag works with the `render` and `benchmark` commands. Did you mean `--frame`? See reference: https://www.remotion.dev/docs/cli/',
+				);
+			}
+
+			unknownFlags.add(name);
+			return false;
+		},
+	});
+
+	for (const flag of Object.keys(commandLine)) {
+		if (flag !== '_' && flag !== 'q' && !longFlags.has(flag)) {
+			Reflect.deleteProperty(commandLine, flag);
+		}
+	}
+
+	if (unknownFlags.size > 0) {
+		const names = [...unknownFlags].join(', ');
+		Log.warn(
+			{indent: false, logLevel: 'warn'},
+			`Ignoring unknown ${unknownFlags.size === 1 ? 'flag' : 'flags'} ${names} for remotion ${command}. Run remotion ${command} --help to see the available flags.`,
+		);
+	}
+
+	return commandLine;
+};

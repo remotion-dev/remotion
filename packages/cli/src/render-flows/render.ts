@@ -50,6 +50,7 @@ import type {_InternalTypes} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 import {defaultBrowserDownloadProgress} from '../browser-download-bar';
 import {chalk} from '../chalk';
+import type {CommandLineFor} from '../command-flags';
 import {ConfigInternals} from '../config';
 import {getAndValidateAbsoluteOutputFile} from '../get-cli-options';
 import {getCompositionWithDimensionOverride} from '../get-composition-with-dimension-override';
@@ -67,7 +68,6 @@ import {
 	makeRenderingAndStitchingProgress,
 	printFact,
 } from '../progress-bar';
-import type {RenderCommandLine} from '../render-flags';
 import {bundleOnCliOrTakeServeUrl} from '../setup-cache';
 import {shouldUseNonOverlayingLogger} from '../should-use-non-overlaying-logger';
 import {truthy} from '../truthy';
@@ -153,7 +153,7 @@ export const renderVideoFlow = async ({
 	licenseKey,
 	isProduction,
 }: {
-	commandLine: RenderCommandLine;
+	commandLine: CommandLineFor<'render'>;
 	remotionRoot: string;
 	fullEntryPoint: string;
 	entryPointReason: string;

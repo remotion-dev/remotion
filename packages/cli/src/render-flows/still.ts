@@ -28,6 +28,7 @@ import {NoReactInternals} from 'remotion/no-react';
 import {defaultBrowserDownloadProgress} from '../browser-download-bar';
 import {chalk} from '../chalk';
 import {registerCleanupJob} from '../cleanup-before-quit';
+import type {CommandLineFor} from '../command-flags';
 import {determineFinalStillImageFormat} from '../determine-image-format';
 import {getAndValidateAbsoluteOutputFile} from '../get-cli-options';
 import {getCompositionWithDimensionOverride} from '../get-composition-with-dimension-override';
@@ -36,7 +37,7 @@ import {makeHyperlink} from '../hyperlinks/make-link';
 import {Log} from '../log';
 import {makeOnDownload} from '../make-on-download';
 import {handleOnArtifact} from '../on-artifact';
-import {getParsedCli, quietFlagProvided} from '../parsed-cli';
+import {quietFlagProvided} from '../parsed-cli';
 import type {OverwriteableCliOutput} from '../progress-bar';
 import {
 	LABEL_WIDTH,
@@ -55,6 +56,7 @@ import {
 import {addLogToAggregateProgress} from './add-log-to-aggregate-progress';
 
 export const renderStillFlow = async ({
+	commandLine,
 	remotionRoot,
 	fullEntryPoint,
 	entryPointReason,
@@ -99,6 +101,7 @@ export const renderStillFlow = async ({
 	rspackOverride,
 	webpackOverride,
 }: {
+	commandLine: CommandLineFor<'still'>;
 	remotionRoot: string;
 	fullEntryPoint: string;
 	entryPointReason: string;
@@ -143,7 +146,6 @@ export const renderStillFlow = async ({
 	rspackOverride: RspackOverrideFn | null;
 	webpackOverride: WebpackOverrideFn | null;
 }) => {
-	const parsedCli = getParsedCli();
 	const isVerbose = RenderInternals.isEqualOrBelowLogLevel(logLevel, 'verbose');
 	Log.verbose(
 		{indent, logLevel},
@@ -152,9 +154,10 @@ export const renderStillFlow = async ({
 
 	const aggregate: AggregateRenderProgress = initialAggregateRenderProgress();
 	const updatesDontOverwrite = shouldUseNonOverlayingLogger({logLevel});
+	const quiet = quietFlagProvided(commandLine);
 
 	const renderProgress: OverwriteableCliOutput = createOverwriteableCliOutput({
-		quiet: quietFlagProvided(),
+		quiet,
 		cancelSignal,
 		updatesDontOverwrite: shouldUseNonOverlayingLogger({logLevel}),
 		indent,
@@ -191,7 +194,7 @@ export const renderStillFlow = async ({
 	}
 
 	const onBrowserDownload = defaultBrowserDownloadProgress({
-		quiet: quietFlagProvided(),
+		quiet,
 		indent,
 		logLevel,
 		onProgress: updateBrowserProgress,
@@ -230,7 +233,8 @@ export const renderStillFlow = async ({
 
 	const {cleanup: cleanupBundle, urlOrBundle} = await bundleOnCliOrTakeServeUrl(
 		{
-			getRenderDefaults: () => getRenderDefaults(logLevel, parsedCli, 'still'),
+			getRenderDefaults: () =>
+				getRenderDefaults(logLevel, commandLine, 'still'),
 			fullPath: fullEntryPoint,
 			remotionRoot,
 			publicDir,
@@ -250,7 +254,7 @@ export const renderStillFlow = async ({
 				});
 			},
 			quietProgress: updatesDontOverwrite,
-			quietFlag: quietFlagProvided(),
+			quietFlag: quiet,
 			outDir: null,
 			// Not needed for still
 			gitSource: null,
@@ -321,12 +325,12 @@ export const renderStillFlow = async ({
 		});
 
 	const outputLocation = BrowserSafeApis.options.outputOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	});
 	const {format: imageFormat, source} = determineFinalStillImageFormat({
 		configuredImageFormat:
 			BrowserSafeApis.options.stillImageFormatOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}).value,
 		downloadName: null,
 		outName: getUserPassedOutputLocation(

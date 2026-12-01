@@ -47,6 +47,7 @@ export const processStill = async ({
 	const fullEntryPoint = convertEntryPointToServeUrl(entryPoint);
 
 	await renderStillFlow({
+		commandLine: parsedCli,
 		remotionRoot,
 		browser: 'chrome',
 		browserExecutable,

@@ -2,6 +2,7 @@ import type {ChromiumOptions, LogLevel} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {NoReactInternals} from 'remotion/no-react';
 import {registerCleanupJob} from './cleanup-before-quit';
+import type {CommandLineFor} from './command-flags';
 import {getRendererPortFromConfigFileAndCliFlag} from './config/preview-server';
 import {convertEntryPointToServeUrl} from './convert-entry-point-to-serve-url';
 import {findEntryPoint} from './entry-point';
@@ -9,7 +10,6 @@ import {getCliOptions} from './get-cli-options';
 import {getLicenseKey} from './get-license-key';
 import {Log} from './log';
 import {quietFlagProvided} from './parsed-cli';
-import type {RenderCommandLine} from './render-flags';
 import {renderVideoFlow} from './render-flows/render';
 
 const {
@@ -72,7 +72,7 @@ export const render = async (
 	remotionRoot: string,
 	args: (string | number)[],
 	logLevel: LogLevel,
-	commandLine: RenderCommandLine,
+	commandLine: CommandLineFor<'render'>,
 ) => {
 	const licenseKey = getLicenseKey(commandLine);
 	const {

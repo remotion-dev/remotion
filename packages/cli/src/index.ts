@@ -15,6 +15,11 @@ import {
 	registerCtrlCHandler,
 } from './cleanup-before-quit';
 import {cloudrunCommand, tryPrintCloudrunHelp} from './cloudrun-command';
+import {
+	CommandFlagError,
+	parseCommandFlags,
+	type CommandLineFor,
+} from './command-flags';
 import {getCommandHelp, makeCommandHelpOption} from './command-help';
 import {listCompositionsCommand} from './compositions';
 import {determineFinalStillImageFormat} from './determine-image-format';
@@ -53,11 +58,6 @@ import {
 	printFact,
 } from './progress-bar';
 import {render} from './render';
-import {
-	parseRenderCommandLine,
-	RenderFlagError,
-	type RenderCommandLine,
-} from './render-flags';
 import {shouldUseNonOverlayingLogger} from './should-use-non-overlaying-logger';
 import {skillsCommand} from './skills';
 import {still} from './still';
@@ -75,7 +75,7 @@ const {packageManagerOption, skipSkillsOption, versionFlagOption} =
 	BrowserSafeApis.options;
 
 const runCli = async (
-	commandLine: (CommandLineOptions | RenderCommandLine) & {_: string[]},
+	commandLine: (CommandLineOptions | CommandLineFor) & {_: string[]},
 ): Promise<string | null> => {
 	const [command, ...args] = commandLine._;
 	const helpPath =
@@ -148,7 +148,7 @@ const runCli = async (
 		} else if (command === 'render') {
 			await render(remotionRoot, args, logLevel, commandLine);
 		} else if (command === 'still') {
-			await still(remotionRoot, args, logLevel);
+			await still(remotionRoot, args, logLevel, commandLine);
 		} else if (command === 'whisper') {
 			return await whisperCommand({
 				remotionRoot,
@@ -213,7 +213,7 @@ const runCli = async (
 				logLevel,
 			});
 		} else if (command === 'benchmark') {
-			await benchmarkCommand(remotionRoot, args, logLevel);
+			await benchmarkCommand(remotionRoot, args, logLevel, commandLine);
 		} else {
 			if (command) {
 				Log.error({indent: false, logLevel}, `Command ${command} not found.`);
@@ -247,9 +247,11 @@ export const cli = async () => {
 	let commandLine;
 	try {
 		commandLine =
-			command === 'render' ? parseRenderCommandLine(argv) : getParsedCli();
+			command === 'render' || command === 'still' || command === 'benchmark'
+				? parseCommandFlags(command, argv)
+				: getParsedCli();
 	} catch (err) {
-		if (!(err instanceof RenderFlagError)) {
+		if (!(err instanceof CommandFlagError)) {
 			throw err;
 		}
 
