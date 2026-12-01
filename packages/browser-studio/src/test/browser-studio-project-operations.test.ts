@@ -629,8 +629,8 @@ export const LowerThird = ({logoSrc}: {logoSrc: string}) => <>
 		initialProject.files['/project/src/Composition.tsx'],
 	);
 	expect(project.files['/project/src/lower-third.element.tsx']).toBeUndefined();
-	expect(project.files['/project/package.json']).toBe(
-		initialProject.files['/project/package.json'],
+	expect(JSON.parse(project.files['/project/package.json'])).toEqual(
+		packageJson,
 	);
 	expect((await operations.redo()).success).toBe(true);
 	expect(project.files['/project/src/lower-third.element.tsx']).toBe(
@@ -1113,9 +1113,8 @@ test('rejects contradictory component-owned Element initial props', async () => 
 	}
 });
 
-test('installs packages as an undoable project mutation and reports structured failures', async () => {
-	const initialProject = createBlankTemplateProject();
-	let project = initialProject;
+test('installs packages outside project history and reports structured failures', async () => {
+	let project = createBlankTemplateProject();
 	const resolvedDependencies: string[][] = [];
 	const operations = createBrowserStudioOperations({
 		dependencyVersions: {remotion: '4.0.999'},
@@ -1147,21 +1146,13 @@ test('installs packages as an undoable project mutation and reports structured f
 	expect(packageJson.dependencies.zod).toBe('4.1.5');
 
 	expect(await operations.undo()).toEqual({
-		success: true,
-		nodePathMutation: null,
-		route: null,
+		success: false,
+		reason: 'Nothing to undo',
 	});
-	expect(project.files['/project/package.json']).toBe(
-		initialProject.files['/project/package.json'],
-	);
 	expect(await operations.redo()).toEqual({
-		success: true,
-		nodePathMutation: null,
-		route: null,
+		success: false,
+		reason: 'Nothing to redo',
 	});
-	expect(project.files['/project/package.json']).toContain(
-		'"@remotion/google-fonts": "4.0.999"',
-	);
 
 	const unresolved = await operations.packageInstallation.installPackages({
 		dependencies: [{name: 'unresolvable', version: null}],

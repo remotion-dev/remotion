@@ -86,6 +86,7 @@ import {NoReactInternals} from 'remotion/no-react';
 import {
 	createBrowserStudioProjectController,
 	getCanonicalPublicFiles,
+	getProjectPackageJsonPath,
 } from './browser-studio-project-controller';
 import {makeBrowserStudioProjectArchive} from './download-project';
 import {
@@ -585,11 +586,7 @@ const addDependenciesToProject = ({
 		return project;
 	}
 
-	const root = project.rootDir.replace(/\/$/, '');
-	const packageJsonPath =
-		Object.keys(project.files).find(
-			(file) => file.replaceAll('\\', '/') === `${root}/package.json`,
-		) ?? `${root}/package.json`;
+	const packageJsonPath = getProjectPackageJsonPath(project);
 	const existing = project.files[packageJsonPath];
 	const parsed = existing
 		? (JSON.parse(existing) as Record<string, unknown>)
@@ -1511,6 +1508,11 @@ export const createBrowserStudioOperations = ({
 					insertAtIndices: request.insertAtIndices,
 					mode: request.type === 'effects-replacing' ? 'replace' : 'append',
 				});
+				if (result.changes.length === 0) {
+					controller.applyPackageInstallation(project);
+					return {success: true, nodePathMutation: null};
+				}
+
 				const nodePathMutation = controller.applyMutation({
 					undoRedoNavigation: null,
 					timelineSelection: null,
@@ -1696,18 +1698,12 @@ export const createBrowserStudioOperations = ({
 
 				const installedDependencies =
 					await resolveElementDependencies(dependencies);
-				const project = getProject();
-				const nextProject = addDependenciesToProject({
-					dependencies: installedDependencies,
-					project,
-				});
-				controller.applyMutation({
-					undoRedoNavigation: null,
-					timelineSelection: null,
-					fileName: 'Install packages',
-					mutate: () => nextProject,
-					nodePathMutationFiles: null,
-				});
+				controller.applyPackageInstallation(
+					addDependenciesToProject({
+						dependencies: installedDependencies,
+						project: getProject(),
+					}),
+				);
 
 				return {success: true};
 			} catch (error) {

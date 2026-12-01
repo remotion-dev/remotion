@@ -99,6 +99,16 @@ export const getCanonicalPublicFiles = (project: VirtualProject) => {
 	return canonicalFiles;
 };
 
+export const getProjectPackageJsonPath = (project: VirtualProject) => {
+	const root = project.rootDir.replaceAll('\\', '/').replace(/\/$/, '');
+	const path = `${root}/package.json`;
+	return (
+		Object.keys(project.files).find(
+			(file) => file.replaceAll('\\', '/') === path,
+		) ?? path
+	);
+};
+
 const arePublicFileContentsEqual = (
 	left: VirtualProjectPublicFile | undefined,
 	right: VirtualProjectPublicFile | undefined,
@@ -372,6 +382,7 @@ const getFileSource = ({
 
 export type BrowserStudioProjectController = {
 	applyMutation: (mutation: ProjectMutation) => SequenceNodePathMutation | null;
+	applyPackageInstallation: (project: VirtualProject) => void;
 	clearPendingHmrEvent: () => void;
 	deleteStaticFile: BrowserStudioOperations['deleteStaticFile'];
 	emitEvent: (event: EventSourceEvent) => void;
@@ -617,6 +628,14 @@ export const createBrowserStudioProjectController = ({
 		publicFilePaths: string[],
 	) => {
 		const current = getProject();
+		const files = {...snapshot.files};
+		const packageJsonPath = getProjectPackageJsonPath(current);
+		if (Object.hasOwn(current.files, packageJsonPath)) {
+			files[packageJsonPath] = current.files[packageJsonPath];
+		} else {
+			delete files[packageJsonPath];
+		}
+
 		const publicFiles = getCanonicalPublicFiles(current);
 		const previousFiles = getCanonicalPublicFiles(snapshot);
 		// Replay only explicit public-file edits, not stale whole-project snapshots.
@@ -630,6 +649,7 @@ export const createBrowserStudioProjectController = ({
 
 		return {
 			...snapshot,
+			files,
 			publicFiles,
 			publicFileStorage: current.publicFileStorage,
 		};
@@ -702,6 +722,14 @@ export const createBrowserStudioProjectController = ({
 	return {
 		// Source mutations retain assets, just like source-file undo in desktop Studio.
 		applyMutation: (mutation) => applyProjectMutation(mutation, false),
+		applyPackageInstallation: (project) => {
+			if (project !== getProject()) {
+				onProjectChange(project, {
+					sourceMutationId: null,
+					skipSequencePropsUpdate: false,
+				});
+			}
+		},
 		deleteStaticFile: ({relativePath}) => {
 			try {
 				const canonicalPath = normalizePublicFilePath(relativePath);

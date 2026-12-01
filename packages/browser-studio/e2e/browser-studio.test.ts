@@ -1307,6 +1307,18 @@ test('installs packages without a server API and preserves undo, redo, and HMR',
 	const studio = page.frameLocator('iframe');
 	await expect(studio.locator('[data-compname="MyComp"]')).toBeVisible();
 	await waitForBrowserStudioOperations(studio);
+	const expandRightSidebar = studio.getByRole('button', {
+		name: 'Expand right sidebar',
+	});
+	if (await expandRightSidebar.isVisible()) await expandRightSidebar.click();
+	const solid = studio.locator(
+		'[data-timeline-marquee-item][aria-label="<Solid>"]',
+	);
+	await studio.getByRole('button', {name: 'Add Solid', exact: true}).click();
+	await expect(solid).toBeVisible();
+	await studio.getByRole('button', {name: 'Undo', exact: true}).click();
+	await expect(solid).toHaveCount(0);
+
 	await studio.locator('body').evaluate(() => {
 		(
 			window as typeof window & {
@@ -1324,29 +1336,24 @@ test('installs packages without a server API and preserves undo, redo, and HMR',
 	await expect(
 		studio.getByText('Installed package successfully.'),
 	).toBeVisible();
-	await expect
-		.poll(() =>
-			page.evaluate(() => {
-				const browserWindow = window as typeof window & {
-					__browserStudioProject: {files: Record<string, string>};
-					__browserStudioRemotionVersion: string;
-				};
-				const packageJson = JSON.parse(
-					browserWindow.__browserStudioProject.files['/project/package.json'],
-				) as {dependencies: Record<string, string>};
-				return packageJson.dependencies['@remotion/google-fonts'];
-			}),
-		)
-		.toBe(
-			await page.evaluate(
-				() =>
-					(
-						window as typeof window & {
-							__browserStudioRemotionVersion: string;
-						}
-					).__browserStudioRemotionVersion,
-			),
-		);
+	const installedVersion = () =>
+		page.evaluate(() => {
+			const {__browserStudioProject} = window as typeof window & {
+				__browserStudioProject: {files: Record<string, string>};
+			};
+			const manifest = JSON.parse(
+				__browserStudioProject.files['/project/package.json'],
+			) as {
+				dependencies: Record<string, string>;
+			};
+			return manifest.dependencies['@remotion/google-fonts'];
+		});
+	const remotionVersion = await page.evaluate(
+		() =>
+			(window as typeof window & {__browserStudioRemotionVersion: string})
+				.__browserStudioRemotionVersion,
+	);
+	await expect.poll(installedVersion).toBe(remotionVersion);
 	expect(
 		await studio.locator('body').evaluate(
 			() =>
@@ -1359,34 +1366,12 @@ test('installs packages without a server API and preserves undo, redo, and HMR',
 	).toBe(true);
 
 	await studio.getByRole('button', {name: /^Done/}).click();
-	await page.keyboard.press('ControlOrMeta+Z');
-	await expect
-		.poll(() =>
-			page.evaluate(() => {
-				const browserWindow = window as typeof window & {
-					__browserStudioProject: {files: Record<string, string>};
-				};
-				const packageJson = JSON.parse(
-					browserWindow.__browserStudioProject.files['/project/package.json'],
-				) as {dependencies: Record<string, string>};
-				return packageJson.dependencies['@remotion/google-fonts'];
-			}),
-		)
-		.toBeUndefined();
-	await page.keyboard.press('ControlOrMeta+Shift+Z');
-	await expect
-		.poll(() =>
-			page.evaluate(() => {
-				const browserWindow = window as typeof window & {
-					__browserStudioProject: {files: Record<string, string>};
-				};
-				const packageJson = JSON.parse(
-					browserWindow.__browserStudioProject.files['/project/package.json'],
-				) as {dependencies: Record<string, string>};
-				return packageJson.dependencies['@remotion/google-fonts'];
-			}),
-		)
-		.toBeDefined();
+	await studio.getByRole('button', {name: 'Redo', exact: true}).click();
+	await expect(solid).toBeVisible();
+	expect(await installedVersion()).toBe(remotionVersion);
+	await studio.getByRole('button', {name: 'Undo', exact: true}).click();
+	await expect(solid).toHaveCount(0);
+	expect(await installedVersion()).toBe(remotionVersion);
 	expect(studioApiRequests).toEqual([]);
 });
 
