@@ -239,7 +239,9 @@ await renderMediaOnWeb({
 </TabItem>
 <TabItem value="cli">
 
-Pass your private key to [`--license-key`](/docs/options/license-key).
+From v4.0.549, `npx remotion render` reads the public key set by [`Config.setPublicLicenseKey()`](/docs/config#setpubliclicensekey). To override it for one render, pass a public key to [`--public-license-key`](/docs/cli/render#--public-license-key) or a public or private key to [`--license-key`](/docs/cli/render#--license-key). Both flags also accept `free-license`.
+
+If your project restricts public keys to specific domains, the usage endpoint checks the CLI request against `www.remotion.pro`. Use a private key for CLI usage reporting when your allowlist excludes that host.
 
 </TabItem>
 <TabItem value="studio">

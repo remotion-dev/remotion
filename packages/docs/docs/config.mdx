@@ -1470,10 +1470,10 @@ Before you use this hack, reach out to the Remotion team on [Discord](https://re
 ```ts twoslash title="remotion.config.ts"
 import {Config} from '@remotion/cli/config';
 // ---cut---
-Config.setPublicLicenseKey('your-license-key');
+Config.setPublicLicenseKey('rm_pub_...');
 ```
 
-The [`--public-license-key`](/docs/options/public-license-key) flag takes precedence over this option.
+The [`--public-license-key`](/docs/options/public-license-key) flag takes precedence over this option. From v4.0.549, [`npx remotion render`](/docs/cli/render#--public-license-key) also reads this setting.
 
 ## `setImageSequencePattern()`<AvailableFrom v="4.0.313" />
 

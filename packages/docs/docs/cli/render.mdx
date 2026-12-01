@@ -310,6 +310,14 @@ Not to be confused with the [`--timeout` flag when deploying a Lambda function](
 
 <Options id="license-key" />
 
+From v4.0.549, this flag also accepts public keys and takes precedence over `--public-license-key`.
+
+### `--public-license-key`<AvailableFrom v="4.0.549" />
+
+<Options cli id="public-license-key" />
+
+By default, `remotion render` reads the key set by [`Config.setPublicLicenseKey()`](/docs/config#setpubliclicensekey). Use this flag to override it for one render.
+
 ### `--is-production`<AvailableFrom v="4.0.539" />
 
 <Options id="is-production" />
