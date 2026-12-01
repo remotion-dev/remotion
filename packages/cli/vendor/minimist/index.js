@@ -122,6 +122,13 @@ module.exports = function (args, opts) {
 		});
 	}
 
+	function nextValue(key, index) {
+		if (opts.separateValueFlags && !opts.separateValueFlags.has(key)) {
+			return undefined;
+		}
+		return args[index + 1];
+	}
+
 	for (var i = 0; i < args.length; i++) {
 		var arg = args[i];
 
@@ -138,7 +145,7 @@ module.exports = function (args, opts) {
 			setArg(key, value, arg);
 		} else if (/^--.+/.test(arg)) {
 			var key = arg.match(/^--(.+)/)[1];
-			var next = args[i + 1];
+			var next = nextValue(key, i);
 			if (
 				next !== undefined &&
 				!/^-/.test(next) &&
@@ -192,16 +199,17 @@ module.exports = function (args, opts) {
 
 			var key = arg.slice(-1)[0];
 			if (!broken && key !== '-') {
+				var next = nextValue(key, i);
 				if (
-					args[i + 1] &&
-					!/^(-|--)[^-]/.test(args[i + 1]) &&
+					next &&
+					!/^(-|--)[^-]/.test(next) &&
 					!flags.bools[key] &&
 					(aliases[key] ? !aliasIsBoolean(key) : true)
 				) {
-					setArg(key, args[i + 1], arg);
+					setArg(key, next, arg);
 					i++;
-				} else if (args[i + 1] && /^(true|false)$/.test(args[i + 1])) {
-					setArg(key, args[i + 1] === 'true', arg);
+				} else if (next && /^(true|false)$/.test(next)) {
+					setArg(key, next === 'true', arg);
 					i++;
 				} else {
 					setArg(key, flags.strings[key] ? '' : true, arg);

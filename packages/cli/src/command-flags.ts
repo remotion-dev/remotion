@@ -1,8 +1,8 @@
 import minimist from '../vendor/minimist';
 import {Log} from './log';
 import {
-	BooleanFlags,
 	booleanDefaults,
+	commandFlagSyntax,
 	removedCliFlags,
 	type CommandLineOptions,
 } from './parsed-cli';
@@ -112,11 +112,12 @@ export const parseCommandFlags = <Command extends keyof typeof commandFlags>(
 	command: Command,
 	argv: string[],
 ): CommandLineFor<Command> & {_: string[]} => {
-	const longFlags = new Set<string>([...commandFlags[command], 'help']);
+	const longFlags = new Set<string>([...commandFlags[command], 'help', 'q']);
 	const unknownFlags = new Set<string>();
+	let errorMessage: string | null = null;
 
 	const commandLine = minimist<CommandLineFor<Command>>(argv, {
-		boolean: BooleanFlags,
+		...commandFlagSyntax,
 		default: booleanDefaults,
 		onFlag: (flag, argument) => {
 			const long = argument.startsWith('--');
@@ -128,28 +129,27 @@ export const parseCommandFlags = <Command extends keyof typeof commandFlags>(
 
 			const removedMessage = removedCliFlags.get(flag);
 			if (removedMessage) {
-				throw new CommandFlagError(removedMessage);
+				errorMessage ??= removedMessage;
+			} else if (command === 'render' && flag === 'frame') {
+				errorMessage ??=
+					'--frame flag was passed to the `render` command. This flag only works with the `still` command. Did you mean `--frames`? See reference: https://www.remotion.dev/docs/cli/';
+			} else if (command === 'still' && flag === 'frames') {
+				errorMessage ??=
+					'--frames flag was passed to the `still` command. This flag works with the `render` and `benchmark` commands. Did you mean `--frame`? See reference: https://www.remotion.dev/docs/cli/';
+			} else {
+				unknownFlags.add(name);
 			}
 
-			if (command === 'render' && flag === 'frame') {
-				throw new CommandFlagError(
-					'--frame flag was passed to the `render` command. This flag only works with the `still` command. Did you mean `--frames`? See reference: https://www.remotion.dev/docs/cli/',
-				);
-			}
-
-			if (command === 'still' && flag === 'frames') {
-				throw new CommandFlagError(
-					'--frames flag was passed to the `still` command. This flag works with the `render` and `benchmark` commands. Did you mean `--frame`? See reference: https://www.remotion.dev/docs/cli/',
-				);
-			}
-
-			unknownFlags.add(name);
 			return false;
 		},
 	});
 
+	if (!commandLine.help && errorMessage !== null) {
+		throw new CommandFlagError(errorMessage);
+	}
+
 	for (const flag of Object.keys(commandLine)) {
-		if (flag !== '_' && flag !== 'q' && !longFlags.has(flag)) {
+		if (flag !== '_' && !longFlags.has(flag)) {
 			Reflect.deleteProperty(commandLine, flag);
 		}
 	}

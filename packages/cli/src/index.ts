@@ -45,6 +45,7 @@ import {Log} from './log';
 import {makeProgressBar} from './make-progress-bar';
 import {
 	BooleanFlags,
+	commandFlagSyntax,
 	getParsedCli,
 	quietFlagProvided,
 	type CommandLineOptions,
@@ -239,7 +240,7 @@ export const cli = async () => {
 	const argv = process.argv.slice(2);
 	const command = argv[0]?.startsWith('-')
 		? minimist(argv, {
-				boolean: BooleanFlags,
+				...commandFlagSyntax,
 				stopEarly: true,
 				onFlag: () => false,
 			})._[0]

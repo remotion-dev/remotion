@@ -21,7 +21,7 @@ const rendererOptions = Object.values(BrowserSafeApis.options);
 
 const cliOnlyOptions: Record<string, CommandHelpOption> = {
 	quiet: {
-		flag: '--quiet, -q',
+		flag: '--quiet, -q, --q',
 		description: 'Reduce console output.',
 	},
 };

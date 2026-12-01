@@ -411,6 +411,15 @@ export const removedCliFlags: ReadonlyMap<string, string> = new Map([
 	],
 ]);
 
+export const commandFlagSyntax = {
+	boolean: [...BooleanFlags, 'experimental-rspack', 'png'],
+	separateValueFlags: new Set<string>([
+		...Object.values(BrowserSafeApis.options).map((option) => option.cliFlag),
+		...BooleanFlags,
+		...removedCliFlags.keys(),
+	]),
+};
+
 let parsedCli: (CommandLineOptions & {_: string[]}) | null = null;
 
 export const getParsedCli = (): CommandLineOptions & {_: string[]} => {
