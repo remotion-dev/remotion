@@ -9,27 +9,13 @@ import {makeKeyframeManager} from './video-extraction/keyframe-manager';
 // Frames can be out of order, but we don't expect them to be more than 0.2 seconds out of order
 export const getSafeWindowOfMonotonicity = (fps: number) => (0.2 * 30) / fps;
 
-export const makeMediaCache = () => {
+export const makeMediaCache = (cacheBudget: number | null = null) => {
 	let offlineWaits = 0;
 	const renderHandles = new Set<{
 		scope: DelayRenderScope;
 		handle: number;
 		resume: (() => void) | null;
 	}>();
-	const sinkManager = makeSinkManager((waiting) => {
-		offlineWaits += waiting ? 1 : -1;
-		for (const entry of renderHandles) {
-			if (offlineWaits > 0 && entry.resume === null) {
-				entry.resume = Internals.suspendDelayRenderTimeout(
-					entry.scope,
-					entry.handle,
-				);
-			} else if (offlineWaits === 0 && entry.resume !== null) {
-				entry.resume();
-				entry.resume = null;
-			}
-		}
-	});
 	const managerInstances: {
 		keyframe: ReturnType<typeof makeKeyframeManager> | null;
 		audio: ReturnType<typeof makeAudioManager> | null;
@@ -60,6 +46,27 @@ export const makeMediaCache = () => {
 	});
 	const audioManagerInstance = makeAudioManager({
 		getTotalCacheStats: getCacheStats,
+	});
+	const sinkManager = makeSinkManager({
+		cacheBudget,
+		onEvictSource: (src, logLevel) => {
+			keyframeManagerInstance.clearSource(src, logLevel);
+			audioManagerInstance.clearSource(src);
+		},
+		onOfflineWait: (waiting) => {
+			offlineWaits += waiting ? 1 : -1;
+			for (const entry of renderHandles) {
+				if (offlineWaits > 0 && entry.resume === null) {
+					entry.resume = Internals.suspendDelayRenderTimeout(
+						entry.scope,
+						entry.handle,
+					);
+				} else if (offlineWaits === 0 && entry.resume !== null) {
+					entry.resume();
+					entry.resume = null;
+				}
+			}
+		},
 	});
 	managerInstances.keyframe = keyframeManagerInstance;
 	managerInstances.audio = audioManagerInstance;
@@ -121,6 +128,7 @@ export const {keyframeManager, audioManager, getTotalCacheStats} =
 	globalMediaCache;
 
 export const useRenderMediaCache = (logLevel: LogLevel): MediaCache => {
+	const cacheBudget = React.useContext(Internals.MaxMediaCacheSizeContext);
 	const renderResourceManager = React.useContext(
 		Internals.RenderResourceManagerContext,
 	);
@@ -132,7 +140,7 @@ export const useRenderMediaCache = (logLevel: LogLevel): MediaCache => {
 	return renderResourceManager.getOrCreateResource({
 		key: '@remotion/media/cache',
 		create: () => {
-			const resource = makeMediaCache();
+			const resource = makeMediaCache(cacheBudget);
 
 			return {
 				resource,

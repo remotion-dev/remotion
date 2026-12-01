@@ -22,9 +22,9 @@ export const mediaCacheSizeInBytesOption = {
 			<a href="/docs/media/audio">
 				<code>&lt;Audio&gt;</code>
 			</a>{' '}
-			from <code>@remotion/media</code>, in bytes. This value also determines
-			the maximum read cache size for each distinct media source. It is not a
-			limit on total memory usage. <br />
+			from <code>@remotion/media</code>, in bytes. This value also determines a
+			separate target for the combined source read caches. Active reads and
+			other render resources can use additional memory. <br />
 			The default is half of the available system memory when the render starts.
 		</>
 	),

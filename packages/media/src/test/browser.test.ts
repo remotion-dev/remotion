@@ -3,6 +3,7 @@ import {
 	getMaxVideoCacheSize,
 	globalMediaCache,
 	keyframeManager,
+	makeMediaCache,
 } from '../caches';
 import {applyVolume} from '../convert-audiodata/apply-volume';
 import {extractFrameAndAudio} from '../extract-frame-and-audio';
@@ -123,7 +124,9 @@ test('Should manage the cache', async (t) => {
 		return;
 	}
 
-	keyframeManager.clearAll('info');
+	const cacheBudget = 512 * 1024 * 1024;
+	const mediaCache = makeMediaCache(cacheBudget);
+	t.onTestFinished(() => mediaCache.dispose('info'));
 
 	for (let i = 0; i < 50; i++) {
 		const result = await extractFrameAndAudio({
@@ -140,21 +143,21 @@ test('Should manage the cache', async (t) => {
 			trimAfter: undefined,
 			trimBefore: undefined,
 			fps: 30,
-			maxCacheSize: getMaxVideoCacheSize('info'),
+			maxCacheSize: cacheBudget,
 			credentials: undefined,
-			mediaCache: globalMediaCache,
+			mediaCache,
 		});
 		if (result.type === 'success') {
 			result.frame?.close();
 		}
 	}
 
-	const cacheStats = keyframeManager.getCacheStats();
-	expect(cacheStats.count).toBe(50);
+	const cacheStats = mediaCache.keyframeManager.getCacheStats();
+	expect(cacheStats.count).toBe(16);
 	if (t.task.file.projectName === 'firefox') {
-		expect(cacheStats.totalSize).toBe(184320000);
+		expect(cacheStats.totalSize).toBe(58_982_400);
 	} else {
-		expect(cacheStats.totalSize).toBe(69120000);
+		expect(cacheStats.totalSize).toBe(22_118_400);
 	}
 });
 

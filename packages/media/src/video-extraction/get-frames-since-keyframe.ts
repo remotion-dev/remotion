@@ -53,6 +53,7 @@ export const makeSinks = (
 	credentials: RequestCredentials | undefined,
 	requestInit?: MediaRequestInit,
 	onOfflineWait: ((waiting: boolean) => void) | null = null,
+	maxSourceCacheSize = getMaxSourceCacheSize(logLevel),
 ) => {
 	const resolvedRequestInit = resolveRequestInit({credentials, requestInit});
 	const recovery = makeOfflineMediaFetch(onOfflineWait);
@@ -67,7 +68,7 @@ export const makeSinks = (
 					error,
 				);
 			},
-			maxCacheSize: getMaxSourceCacheSize(logLevel),
+			maxCacheSize: maxSourceCacheSize,
 			...(resolvedRequestInit ? {requestInit: resolvedRequestInit} : undefined),
 		}),
 	});

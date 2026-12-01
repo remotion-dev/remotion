@@ -176,6 +176,16 @@ export const makeAudioManager = ({
 		}
 	};
 
+	const clearSource = (src: string) => {
+		for (let i = iterators.length - 1; i >= 0; i--) {
+			const iterator = iterators[i];
+			if (iterator.src === src) {
+				iterator.prepareForDeletion();
+				iterators.splice(i, 1);
+			}
+		}
+	};
+
 	const clearAll = () => {
 		for (const iterator of iterators) {
 			iterator.prepareForDeletion();
@@ -230,6 +240,7 @@ export const makeAudioManager = ({
 		logOpenFrames,
 		deleteDuplicateIterators,
 		clearAll,
+		clearSource,
 		dispose,
 	};
 };

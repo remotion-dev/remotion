@@ -21,7 +21,7 @@ export const makeKeyframeManager = ({
 }: {
 	getTotalCacheStats: () => {count: number; totalSize: number};
 }) => {
-	let sources: Record<string, KeyframeBank[]> = {};
+	const sources: Record<string, KeyframeBank[]> = {};
 	let disposed = false;
 
 	// How many times a bank has been requested for a given src, and at which
@@ -373,19 +373,20 @@ export const makeKeyframeManager = ({
 		return keyframeBank;
 	};
 
-	const clearAll = (logLevel: LogLevel) => {
-		const srcs = Object.keys(sources);
-		for (const src of srcs) {
-			const banks = sources[src];
-
-			for (const bank of banks) {
-				bank.prepareForDeletion(logLevel, 'clearAll');
-			}
-
-			sources[src] = [];
+	const clearSource = (src: string, logLevel: LogLevel) => {
+		for (const bank of sources[src] ?? []) {
+			bank.prepareForDeletion(logLevel, 'source cache evicted');
 		}
 
-		sources = {};
+		delete sources[src];
+		delete requestCountForSrc[src];
+	};
+
+	const clearAll = (logLevel: LogLevel) => {
+		for (const src of Object.keys(sources)) {
+			clearSource(src, logLevel);
+		}
+
 		requestCountForSrc = {};
 	};
 
@@ -432,6 +433,7 @@ export const makeKeyframeManager = ({
 		},
 		getCacheStats,
 		clearAll,
+		clearSource,
 		dispose,
 	};
 };
