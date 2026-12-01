@@ -7,7 +7,7 @@ crumb: 'API'
 
 # &lt;OffthreadVideo&gt;<AvailableFrom v="3.0.11" />
 
-This component imports and displays a video, similar to [`<Html5Video/>`](/docs/html5-video), but during rendering, extracts the exact frame from the video and displays it in a [`<Img>`](/docs/img) tag. This extraction process happens outside the browser using FFmpeg.
+During preview, `<OffthreadVideo>` displays a native `<video>` element. During server-side rendering, FFmpeg extracts the exact frame outside the browser and Remotion displays it using [`<Img>`](/docs/img) by default.
 
 This component was designed to combat limitations of the `<Html5Video>` element. See: [Comparison of video tags](/docs/video-tags).
 
@@ -153,7 +153,7 @@ It has no effect on numeric `volume` values, including `volume={interpolate(fram
 
 ### `style?`
 
-You can pass any style you can pass to a native HTML element. Keep in mind that during rendering, `<OffthreadVideo>` renders an [`<Img>`](/docs/img) tag, but a `<video>` tag is used during preview.
+Styles apply to the underlying HTML element. Use `style` or `className` to target the video in both preview and rendering.
 
 ```tsx twoslash
 import {OffthreadVideo, staticFile} from 'remotion';
@@ -306,6 +306,14 @@ During preview, this is a `HTMLVideoElement` object, during rendering, it is an 
 During preview, if the browser reports a presented frame using [`HTMLVideoElement.requestVideoFrameCallback()`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLVideoElement/requestVideoFrameCallback), the callback also receives the `DOMHighResTimeStamp` and [`VideoFrameCallbackMetadata`](https://developer.mozilla.org/en-US/docs/Web/API/VideoFrameCallbackMetadata) as the second and third argument (from v4.0.472).  
 These arguments are `undefined` for the first synchronous callback, in browsers that don't support `requestVideoFrameCallback()` and during rendering.
 
+### `useCanvasDuringRendering?`<AvailableFrom v="4.0.549" />
+
+Set to `true` to draw extracted frames with [`<CanvasImage>`](/docs/canvasimage) when an `<img>` shows rendering artifacts. The default is `false`.
+
+With this option, `className` and `style` apply to a `<canvas>` during server-side rendering. [`onVideoFrame`](#onvideoframe) receives the decoded `HTMLImageElement` offscreen. Its `naturalWidth` and `naturalHeight` give the frame dimensions. Native image `load` events are only available with the default `<img>` element.
+
+In Chrome 158, a positioned canvas inside [`<HtmlInCanvas>`](/docs/remotion/html-in-canvas) can render blank. Adding `style={{translate: '0px'}}` to the video or using the default `<img>` avoids this issue.
+
 ### `crossOrigin?`<AvailableFrom v="4.0.190" />
 
 Corresponds to the [`crossOrigin`](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/video#attr-crossorigin) attribute of the `<video>` element.  
@@ -339,7 +347,7 @@ The option does not make sense anymore, because it is now possible to set the vo
 
 ### Other props
 
-The props `className` and `style` are supported and get passed to the underlying HTML element. Remember that during render, this is a `<img>` element, and during Preview, this is a `<video>` element.
+The props `className` and `style` are forwarded to the underlying `<video>` during preview and to the `<img>` or `<canvas>` during rendering.
 
 ## Performance tips
 

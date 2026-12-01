@@ -131,6 +131,7 @@ export const InnerOffthreadVideo: React.FC<AllOffthreadVideoProps> = (
 
 	const {
 		transparent,
+		useCanvasDuringRendering,
 		toneMapped,
 		onAutoPlayError,
 		onVideoFrame,
@@ -157,7 +158,7 @@ export const InnerOffthreadVideo: React.FC<AllOffthreadVideoProps> = (
 };
 
 /*
- * @description This method imports and displays a video, similar to <Html5Video />. During rendering, it extracts the exact frame from the video and displays it in an <img> tag
+ * @description Displays a video and extracts the exact video frame during rendering.
  * @see [Documentation](https://www.remotion.dev/docs/offthreadvideo)
  */
 
@@ -183,6 +184,7 @@ export const OffthreadVideo: React.FC<RemotionOffthreadVideoProps> = ({
 	toneFrequency,
 	toneMapped,
 	transparent,
+	useCanvasDuringRendering = false,
 	trimAfter,
 	durationInFrames,
 	trimBefore,
@@ -230,6 +232,7 @@ export const OffthreadVideo: React.FC<RemotionOffthreadVideoProps> = ({
 			style={style}
 			toneMapped={toneMapped ?? true}
 			transparent={transparent ?? false}
+			useCanvasDuringRendering={useCanvasDuringRendering}
 			trimAfter={trimAfter}
 			durationInFrames={durationInFrames}
 			trimBefore={trimBefore}

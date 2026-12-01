@@ -30,6 +30,7 @@ export type MaxCanvasSinkFrameSize =
 	| {width?: number; height: number};
 
 export type FallbackOffthreadVideoProps = {
+	useCanvasDuringRendering?: boolean;
 	acceptableTimeShiftInSeconds?: number;
 	transparent?: boolean;
 	toneMapped?: boolean;

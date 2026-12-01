@@ -88,6 +88,7 @@ type OptionalOffthreadVideoProps = {
 	allowAmplificationDuringRender: boolean;
 	toneFrequency: number;
 	transparent: boolean;
+	useCanvasDuringRendering: boolean;
 	toneMapped: boolean;
 	pauseWhenBuffering: boolean;
 	loopVolumeCurveBehavior: LoopVolumeCurveBehavior;

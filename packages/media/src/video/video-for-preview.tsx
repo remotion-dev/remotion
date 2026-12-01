@@ -956,6 +956,8 @@ const VideoForPreviewAssertedShowing: React.FC<
 	}
 
 	if (shouldFallbackToNativeVideo && !disallowFallbackToOffthreadVideo) {
+		const {useCanvasDuringRendering, ...fallbackPreviewProps} =
+			fallbackOffthreadVideoProps;
 		// <Video> will fallback to <VideoForPreview> anyway
 		// not using <OffthreadVideo> because it does not support looping
 		return (
@@ -978,7 +980,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 				showInTimeline={showInTimeline}
 				_remotionInternalStack={_remotionInternalStack ?? undefined}
 				{...(pauseWhenBuffering === null ? {} : {pauseWhenBuffering})}
-				{...fallbackOffthreadVideoProps}
+				{...fallbackPreviewProps}
 				preservePitch={
 					fallbackOffthreadVideoProps?.preservePitch ?? preservePitch ?? true
 				}

@@ -1,9 +1,9 @@
 import React, {
-	useCallback,
 	useContext,
 	useEffect,
 	useLayoutEffect,
 	useMemo,
+	useRef,
 	useState,
 } from 'react';
 import {getAbsoluteSrc} from '../absolute-src.js';
@@ -12,6 +12,7 @@ import {
 	Html5MediaTrimContext,
 } from '../audio/use-audio-frame.js';
 import {useMediaAudioState} from '../audio/use-media-audio-state.js';
+import {CanvasImageInner} from '../canvas-image/CanvasImage.js';
 import {OBJECTFIT_CONTAIN_CLASS_NAME} from '../default-css.js';
 import type {delayRender as delayRenderGlobal} from '../delay-render.js';
 import {Img} from '../Img.js';
@@ -31,7 +32,7 @@ import {getOffthreadVideoSource} from './offthread-video-source.js';
 import type {AllOffthreadVideoProps} from './props.js';
 
 type SrcAndHandle = {
-	src: string;
+	src: string | null;
 	handle: ReturnType<typeof delayRenderGlobal>;
 };
 
@@ -43,6 +44,7 @@ export const OffthreadVideoForRendering: React.FC<AllOffthreadVideoProps> = ({
 	muted,
 	allowAmplificationDuringRender,
 	transparent,
+	useCanvasDuringRendering,
 	toneMapped,
 	toneFrequency,
 	name,
@@ -170,17 +172,21 @@ export const OffthreadVideoForRendering: React.FC<AllOffthreadVideoProps> = ({
 	}, [toneMapped, currentTime, src, transparent]);
 
 	const [imageSrc, setImageSrc] = useState<SrcAndHandle | null>(null);
+	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const {delayRender, continueRender, cancelRender} = useDelayRender();
 
 	useLayoutEffect(() => {
-		setImageSrc(null);
+		// Keep the canvas mounted while fetching the next frame.
+		if (!useCanvasDuringRendering || !videoEnabled) {
+			setImageSrc(null);
+		}
+
 		if (!videoEnabled) {
 			return;
 		}
 
-		const cleanup: Function[] = [];
-
 		const controller = new AbortController();
+		let url: string | null = null;
 
 		const newHandle = delayRender(`Fetching ${actualSrc} from server`, {
 			retries: delayRenderRetries ?? undefined,
@@ -218,8 +224,11 @@ export const OffthreadVideoForRendering: React.FC<AllOffthreadVideoProps> = ({
 					type: res.headers.get('Content-Type') ?? '',
 				});
 
-				const url = URL.createObjectURL(blob);
-				cleanup.push(() => URL.revokeObjectURL(url));
+				if (controller.signal.aborted) {
+					return;
+				}
+
+				url = URL.createObjectURL(blob);
 				setImageSrc({
 					src: url,
 					handle: newHandle,
@@ -245,6 +254,7 @@ export const OffthreadVideoForRendering: React.FC<AllOffthreadVideoProps> = ({
 				}
 
 				if (onError) {
+					setImageSrc({src: null, handle: newHandle});
 					onError(err as Error);
 				} else {
 					cancelRender(err);
@@ -254,20 +264,18 @@ export const OffthreadVideoForRendering: React.FC<AllOffthreadVideoProps> = ({
 
 		execute();
 
-		cleanup.push(() => {
-			if (controller.signal.aborted) {
-				return;
+		return () => {
+			controller.abort();
+			if (url !== null) {
+				URL.revokeObjectURL(url);
 			}
 
-			controller.abort();
-		});
-
-		return () => {
-			cleanup.forEach((c) => c());
+			continueRender(newHandle);
 		};
 	}, [
 		actualSrc,
 		videoEnabled,
+		useCanvasDuringRendering,
 		delayRenderRetries,
 		delayRenderTimeoutInMilliseconds,
 		onError,
@@ -276,14 +284,27 @@ export const OffthreadVideoForRendering: React.FC<AllOffthreadVideoProps> = ({
 		delayRender,
 	]);
 
-	const onErr: React.ReactEventHandler<HTMLVideoElement | HTMLImageElement> =
-		useCallback(() => {
-			if (onError) {
-				onError?.(new Error('Failed to load image with src ' + imageSrc));
-			} else {
-				cancelRender('Failed to load image with src ' + imageSrc);
+	useLayoutEffect(() => {
+		if (imageSrc) {
+			continueRender(imageSrc.handle);
+		}
+	}, [continueRender, imageSrc]);
+
+	const onImageError = useMemo(() => {
+		if (!onError) {
+			return undefined;
+		}
+
+		return (err: Error) => {
+			// A handled decode failure must not show the previous frame's pixels.
+			if (canvasRef.current) {
+				canvasRef.current.width = 0;
 			}
-		}, [imageSrc, onError, cancelRender]);
+
+			setImageSrc(null);
+			onError(err);
+		};
+	}, [onError]);
 
 	const className = useMemo(() => {
 		return [OBJECTFIT_CONTAIN_CLASS_NAME, props.className]
@@ -291,30 +312,27 @@ export const OffthreadVideoForRendering: React.FC<AllOffthreadVideoProps> = ({
 			.join(' ');
 	}, [props.className]);
 
-	const onImageFrame = useCallback(
-		(img: HTMLImageElement) => {
-			if (onVideoFrame) {
-				onVideoFrame(img);
-			}
-		},
-		[onVideoFrame],
-	);
-
-	if (!imageSrc || !videoEnabled) {
+	if (!imageSrc?.src || !videoEnabled) {
 		return null;
 	}
 
-	continueRender(imageSrc.handle);
+	const imageProps = {
+		...props,
+		src: imageSrc.src,
+		delayRenderRetries,
+		delayRenderTimeoutInMilliseconds,
+		onImageFrame: onVideoFrame,
+		className,
+	};
 
-	return (
-		<Img
-			src={imageSrc.src}
-			delayRenderRetries={delayRenderRetries}
-			delayRenderTimeoutInMilliseconds={delayRenderTimeoutInMilliseconds}
-			onImageFrame={onImageFrame}
-			{...props}
-			onError={onErr}
-			className={className}
+	return useCanvasDuringRendering ? (
+		<CanvasImageInner
+			{...imageProps}
+			ref={canvasRef}
+			controls={undefined}
+			onError={onImageError}
 		/>
+	) : (
+		<Img {...imageProps} onImageError={onImageError} />
 	);
 };

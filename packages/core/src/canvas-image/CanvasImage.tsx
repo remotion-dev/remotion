@@ -19,6 +19,7 @@ import {
 } from '../effects/use-memoized-effects.js';
 import {addSequenceStackTraces} from '../enable-sequence-stack-traces.js';
 import {Freeze} from '../freeze.js';
+import type {ImgProps} from '../Img.js';
 import {
 	backgroundSchema,
 	baseSchemaWithoutPlaybackRate,
@@ -225,6 +226,7 @@ type CanvasImageContentProps = Pick<
 	readonly effects: EffectsProp;
 	readonly effectsOutputSize: EffectsOutputSize | null;
 	readonly controls: SequenceControls | undefined;
+	readonly onImageFrame: NonNullable<ImgProps['onImageFrame']> | null;
 } & CanvasImageCanvasProps;
 
 const CanvasImageContent = forwardRef<
@@ -242,6 +244,7 @@ const CanvasImageContent = forwardRef<
 			effectsOutputSize,
 			controls,
 			onError,
+			onImageFrame,
 			className,
 			style,
 			id,
@@ -270,6 +273,8 @@ const CanvasImageContent = forwardRef<
 			loadState.type === 'loading' || loadState.type === 'applying-effects';
 		const onErrorRef = useRef(onError);
 		onErrorRef.current = onError;
+		const onImageFrameRef = useRef(onImageFrame);
+		onImageFrameRef.current = onImageFrame;
 		const actualSrc = usePreload(src);
 		const chainState = useEffectChainState(effectsOutputSize);
 		const memoizedEffects = useMemoizedEffects({
@@ -303,6 +308,12 @@ const CanvasImageContent = forwardRef<
 		);
 		useReleaseCanvas(sourceCanvas);
 		useReleaseCanvas(outputCanvas);
+
+		useLayoutEffect(() => {
+			if (loadedImage) {
+				onImageFrameRef.current?.(loadedImage.element);
+			}
+		}, [loadedImage]);
 
 		useLayoutEffect(() => {
 			if (
@@ -538,11 +549,12 @@ const CanvasImageContent = forwardRef<
 
 CanvasImageContent.displayName = 'CanvasImageContent';
 
-const CanvasImageInner = forwardRef<
+export const CanvasImageInner = forwardRef<
 	HTMLCanvasElement,
-	CanvasImageProps & {
-		readonly controls: SequenceControls | undefined;
-	}
+	CanvasImageProps &
+		Pick<ImgProps, 'onImageFrame'> & {
+			readonly controls: SequenceControls | undefined;
+		}
 >(
 	(
 		{
@@ -557,6 +569,7 @@ const CanvasImageInner = forwardRef<
 			style,
 			id,
 			onError,
+			onImageFrame,
 			pauseWhenLoading,
 			maxRetries,
 			delayRenderRetries,
@@ -682,6 +695,7 @@ const CanvasImageInner = forwardRef<
 							style={croppedStyle ?? undefined}
 							id={id}
 							onError={onError}
+							onImageFrame={onImageFrame ?? null}
 							pauseWhenLoading={pauseWhenLoading}
 							maxRetries={maxRetries}
 							delayRenderRetries={delayRenderRetries}
@@ -701,7 +715,10 @@ const CanvasImageInner = forwardRef<
  * @description Renders a static image to a `<canvas>` and applies Remotion effects.
  * @see [Documentation](https://www.remotion.dev/docs/canvasimage)
  */
-export const CanvasImage = withInteractivitySchema({
+export const CanvasImage = withInteractivitySchema<
+	typeof canvasImageSchema,
+	CanvasImageProps & React.RefAttributes<HTMLCanvasElement>
+>({
 	Component: CanvasImageInner,
 	componentName: '<CanvasImage>',
 	componentIdentity: 'dev.remotion.remotion.CanvasImage',

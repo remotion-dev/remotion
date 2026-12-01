@@ -554,6 +554,9 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 				style={styleWithObjectFit}
 				allowAmplificationDuringRender
 				transparent={fallbackOffthreadVideoProps?.transparent ?? true}
+				useCanvasDuringRendering={
+					fallbackOffthreadVideoProps?.useCanvasDuringRendering ?? false
+				}
 				toneMapped={fallbackOffthreadVideoProps?.toneMapped ?? true}
 				audioStreamIndex={audioStreamIndex ?? 0}
 				className={className}
