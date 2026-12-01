@@ -123,10 +123,15 @@ module.exports = function (args, opts) {
 	}
 
 	function nextValue(key, index) {
-		if (opts.separateValueFlags && !opts.separateValueFlags.has(key)) {
+		var next = args[index + 1];
+		if (
+			next !== undefined &&
+			opts.allowSeparateValue &&
+			!opts.allowSeparateValue(key, argv._.length, next)
+		) {
 			return undefined;
 		}
-		return args[index + 1];
+		return next;
 	}
 
 	for (var i = 0; i < args.length; i++) {

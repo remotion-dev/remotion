@@ -45,14 +45,13 @@ import {Log} from './log';
 import {makeProgressBar} from './make-progress-bar';
 import {
 	BooleanFlags,
-	commandFlagSyntax,
 	getParsedCli,
 	quietFlagProvided,
 	type CommandLineOptions,
 } from './parsed-cli';
 import {printCompositions} from './print-compositions';
 import {printError} from './print-error';
-import {printHelp} from './print-help';
+import {cliCommandHelp, printHelp} from './print-help';
 import {
 	LABEL_WIDTH,
 	createOverwriteableCliOutput,
@@ -238,19 +237,12 @@ const runCli = async (
 
 export const cli = async () => {
 	const argv = process.argv.slice(2);
-	const command = argv[0]?.startsWith('-')
-		? minimist(argv, {
-				...commandFlagSyntax,
-				stopEarly: true,
-				onFlag: () => false,
-			})._[0]
-		: argv[0];
 	let commandLine;
 	try {
 		commandLine =
-			command === 'render' || command === 'still' || command === 'benchmark'
-				? parseCommandFlags(command, argv)
-				: getParsedCli();
+			parseCommandFlags(argv, (name) =>
+				cliCommandHelp.some(({path}) => path[0] === name),
+			) ?? getParsedCli();
 	} catch (err) {
 		if (!(err instanceof CommandFlagError)) {
 			throw err;

@@ -50,8 +50,12 @@ declare namespace minimist {
 		/** Called for each explicitly supplied flag. Return false to skip storing its value. */
 		onFlag?: (key: string, argument: string) => boolean | void;
 
-		/** When provided, only these flags can take their value from the next argument. */
-		separateValueFlags?: ReadonlySet<string>;
+		/** Decide whether a flag may consume the next argument as its value. */
+		allowSeparateValue?: (
+			key: string,
+			positionalCount: number,
+			next: string,
+		) => boolean;
 
 		/**
 		 * A string or array of strings argument names to always treat as strings

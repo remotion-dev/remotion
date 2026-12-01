@@ -1,8 +1,8 @@
 import minimist from '../vendor/minimist';
 import {Log} from './log';
 import {
+	BooleanFlags,
 	booleanDefaults,
-	commandFlagSyntax,
 	removedCliFlags,
 	type CommandLineOptions,
 } from './parsed-cli';
@@ -108,17 +108,74 @@ export type CommandLineFor<
 
 export class CommandFlagError extends Error {}
 
-export const parseCommandFlags = <Command extends keyof typeof commandFlags>(
-	command: Command,
+const isScopedCommand = (
+	name: string | undefined,
+): name is keyof typeof commandFlags =>
+	name === 'render' || name === 'still' || name === 'benchmark';
+
+const flagNamesFor = (command: keyof typeof commandFlags) =>
+	new Set<string>([...commandFlags[command], 'help', 'q']);
+
+const allowSeparateValueFor =
+	(
+		command: keyof typeof commandFlags,
+		flags: ReadonlySet<string>,
+		preserveLeadingValues: boolean,
+	) =>
+	(flag: string, positionalCount: number, next: string) =>
+		flags.has(flag) ||
+		(positionalCount === 0 && (preserveLeadingValues || next !== command));
+
+const firstPositional = (
 	argv: string[],
-): CommandLineFor<Command> & {_: string[]} => {
-	const longFlags = new Set<string>([...commandFlags[command], 'help', 'q']);
+	allowSeparateValue: NonNullable<minimist.Opts['allowSeparateValue']> | null,
+) =>
+	minimist(argv, {
+		boolean: BooleanFlags,
+		stopEarly: true,
+		onFlag: () => false,
+		allowSeparateValue: allowSeparateValue ?? undefined,
+	})._[0];
+
+export const parseCommandFlags = (
+	argv: string[],
+	isKnownCommand: (name: string) => boolean,
+): (CommandLineFor & {_: string[]}) | null => {
+	let command = argv[0];
+	let preserveLeadingValues = false;
+	if (command?.startsWith('-')) {
+		command = firstPositional(argv, null);
+		if (command !== undefined && isKnownCommand(command)) {
+			preserveLeadingValues = true;
+		} else {
+			const candidates = new Set(argv.filter(isScopedCommand));
+			command = [...candidates].find((candidate) => {
+				const allowValue = allowSeparateValueFor(
+					candidate,
+					flagNamesFor(candidate),
+					false,
+				);
+				return firstPositional(argv, allowValue) === candidate;
+			});
+		}
+	}
+
+	if (!isScopedCommand(command)) {
+		return null;
+	}
+
+	const longFlags = flagNamesFor(command);
 	const unknownFlags = new Set<string>();
 	let errorMessage: string | null = null;
 
-	const commandLine = minimist<CommandLineFor<Command>>(argv, {
-		...commandFlagSyntax,
+	const commandLine = minimist<CommandLineFor>(argv, {
+		boolean: BooleanFlags,
 		default: booleanDefaults,
+		allowSeparateValue: allowSeparateValueFor(
+			command,
+			longFlags,
+			preserveLeadingValues,
+		),
 		onFlag: (flag, argument) => {
 			const long = argument.startsWith('--');
 			const [argumentName = argument] = argument.split('=', 1);
