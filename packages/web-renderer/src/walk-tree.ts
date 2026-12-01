@@ -1,4 +1,14 @@
-import {createsStackingContext} from './drawing/isolation';
+import {
+	calculateTransforms,
+	type TransformStyleCache,
+} from './drawing/calculate-transforms';
+import {createsStackingContext, preserves3d} from './drawing/isolation';
+import {
+	sortPlanes,
+	splitPolygon,
+	type ClipLine,
+	type Plane,
+} from './drawing/sort-planes';
 
 export function skipToNextNonDescendant(
 	treeWalker: TreeWalker,
@@ -21,17 +31,29 @@ export function skipToNextNonDescendant(
 	return false;
 }
 
+type Fragment = {node: Node; ownBoxOnly: boolean};
+
 export const createPaintOrderTraversal = ({
 	treeWalker,
 	rootElement,
 	acceptNode,
 	onlyBackgroundClipText,
+	transformStyleCache,
+	isolatedElements,
 }: {
 	treeWalker: TreeWalker;
 	rootElement: HTMLElement | SVGElement;
 	acceptNode: (node: Node) => number;
 	onlyBackgroundClipText: boolean;
+	transformStyleCache: TransformStyleCache;
+	isolatedElements: WeakSet<Element>;
 }) => {
+	const is3dContext = (node: Node): node is HTMLElement | SVGElement =>
+		!onlyBackgroundClipText &&
+		(node instanceof HTMLElement || node instanceof SVGElement) &&
+		!isolatedElements.has(node) &&
+		preserves3d(getComputedStyle(node));
+
 	const orderedChildren = new WeakMap<Node, Node[] | null>();
 	const getChildren = (parent: Node): Node[] | null => {
 		if (orderedChildren.has(parent)) return orderedChildren.get(parent)!;
@@ -43,8 +65,8 @@ export const createPaintOrderTraversal = ({
 			return null;
 		if (parent !== rootElement && !createsStackingContext(parent)) return null;
 		const style = getComputedStyle(parent);
-		if (style.transformStyle === 'preserve-3d' || style.perspective !== 'none')
-			return null;
+		const preserve3d = is3dContext(parent);
+		if (!preserve3d && style.perspective !== 'none') return null;
 		const children = Array.from(parent.childNodes).filter(
 			(node) => acceptNode(node) === NodeFilter.FILTER_ACCEPT,
 		);
@@ -55,8 +77,9 @@ export const createPaintOrderTraversal = ({
 		// Each sibling must be atomic in this context. A non-context wrapper may
 		// contain positioned descendants belonging to an ancestor's paint phases.
 		if (
-			elements.length !== children.length ||
-			!elements.every(createsStackingContext)
+			!preserve3d &&
+			(elements.length !== children.length ||
+				!elements.every(createsStackingContext))
 		)
 			return null;
 		const flexOrGrid =
@@ -72,9 +95,10 @@ export const createPaintOrderTraversal = ({
 				return [child, {level, order: Number(childStyle.order)}] as const;
 			}),
 		);
-		const sorted = elements.sort((a, b) => {
-			const first = levels.get(a)!;
-			const second = levels.get(b)!;
+		const unordered = {level: 0, order: 0};
+		const sorted = children.sort((a, b) => {
+			const first = levels.get(a as HTMLElement) ?? unordered;
+			const second = levels.get(b as HTMLElement) ?? unordered;
 			return (
 				first.level - second.level ||
 				(flexOrGrid ? first.order - second.order : 0)
@@ -82,6 +106,76 @@ export const createPaintOrderTraversal = ({
 		});
 		orderedChildren.set(parent, sorted);
 		return sorted;
+	};
+
+	const collectPlanes = (
+		element: HTMLElement | SVGElement,
+		planes: Plane<Fragment>[],
+	) => {
+		const preserve3d = is3dContext(element);
+		let polygon: number[][];
+		{
+			using transforms = calculateTransforms({
+				element,
+				rootElement,
+				transformStyleCache,
+				isolated: false,
+			});
+			const {left, top, right, bottom} = transforms.dimensions;
+			const corners = [
+				[left, top],
+				[right, top],
+				[right, bottom],
+				[left, bottom],
+			].map(([x, y]) => {
+				const point = transforms.totalMatrix.transformPoint({x, y});
+				return [point.x, point.y, point.z, point.w];
+			});
+			// The part of a plane behind the viewer is not visible.
+			polygon = splitPolygon(
+				corners,
+				corners.map((corner) => corner[3] - 1e-4),
+			).front.map(([x, y, z, w]) => [x / w, y / w, z / w]);
+		}
+
+		planes.push({
+			item: {node: element, ownBoxOnly: preserve3d},
+			polygon,
+			clip: [],
+		});
+		if (!preserve3d) return;
+		for (const child of getChildren(element) ?? []) {
+			if (child instanceof HTMLElement || child instanceof SVGElement) {
+				collectPlanes(child, planes);
+			} else {
+				planes.push({
+					item: {node: child, ownBoxOnly: false},
+					polygon,
+					clip: [],
+				});
+			}
+		}
+	};
+
+	const contexts: {root: Node; planes: Plane<Fragment>[]; index: number}[] = [];
+	let enteredPlane: {root: Node; clip: ClipLine[]} | null = null;
+	const enterPlane = () => {
+		const context = contexts[contexts.length - 1];
+		const plane = context.planes[context.index];
+		treeWalker.currentNode = plane.item.node;
+		enteredPlane = {root: context.root, clip: plane.clip};
+	};
+
+	const arrive = () => {
+		const node = treeWalker.currentNode;
+		if (is3dContext(node)) {
+			const planes: Plane<Fragment>[] = [];
+			collectPlanes(node, planes);
+			contexts.push({root: node, planes: sortPlanes(planes), index: 0});
+			enterPlane();
+		}
+
+		return true;
 	};
 
 	const nextSibling = (): Node | null => {
@@ -95,16 +189,49 @@ export const createPaintOrderTraversal = ({
 		return treeWalker.currentNode;
 	};
 
-	const skipChildren = (): boolean =>
-		skipToNextNonDescendant(treeWalker, nextSibling);
+	const skipChildren = (): boolean => {
+		while (true) {
+			const context = contexts[contexts.length - 1];
+			if (
+				context &&
+				treeWalker.currentNode === context.planes[context.index].item.node
+			) {
+				context.index++;
+				if (context.index < context.planes.length) {
+					enterPlane();
+					return true;
+				}
+
+				contexts.pop();
+				treeWalker.currentNode = context.root;
+				continue;
+			}
+
+			if (nextSibling()) return arrive();
+			if (!treeWalker.parentNode()) return false;
+		}
+	};
+
+	arrive();
 	return {
 		skipChildren,
+		takeEnteredPlane: () => {
+			const plane = enteredPlane;
+			enteredPlane = null;
+			return plane;
+		},
 		nextNode: (): boolean => {
+			const context = contexts[contexts.length - 1];
+			const plane = context?.planes[context.index].item;
+			if (plane?.ownBoxOnly && plane.node === treeWalker.currentNode) {
+				return skipChildren();
+			}
+
 			const parent = treeWalker.currentNode;
 			if (treeWalker.firstChild()) {
 				const children = getChildren(parent);
 				if (children !== null) treeWalker.currentNode = children[0];
-				return true;
+				return arrive();
 			}
 
 			return skipChildren();

@@ -115,6 +115,7 @@ import {
 	issue12604Precomposed,
 	issue12604PrecomposedFractional,
 } from './fixtures/issue-12604-scaled-precompose-text';
+import {largePreserve3DContext} from './fixtures/large-preserve-3d-context';
 import {lineHeight} from './fixtures/line-height';
 import {linearGradient} from './fixtures/linear-gradient';
 import {manyLayers} from './fixtures/many-layers';
@@ -181,6 +182,7 @@ import {pixelDensity} from './fixtures/pixel-density';
 import {pixelTransformOrigin} from './fixtures/pixel-transform-origin';
 import {positionedSvg} from './fixtures/positioned-svg';
 import {pr11215SvgFontRepro} from './fixtures/pr-11215-svg-font-repro';
+import {preserve3dAxisAligned, preserve3dRotated} from './fixtures/preserve-3d';
 import {queuedFrameCapturePreview} from './fixtures/queued-frame-capture';
 import {replacedElementPixelated} from './fixtures/replaced-element-pixelated';
 import {
@@ -589,6 +591,9 @@ export const Root: React.FC = () => {
 				<Composition {...deeplyNestedTransform} />
 				<Composition {...manyLayers} />
 				<Composition {...threeDFlattening} />
+				<Composition {...largePreserve3DContext} />
+				<Composition {...preserve3dAxisAligned} />
+				<Composition {...preserve3dRotated} />
 				<Composition {...issue7050Repro} />
 				<Composition {...issue7050Minimal} />
 				<Composition {...issue6211MaskWheel} />

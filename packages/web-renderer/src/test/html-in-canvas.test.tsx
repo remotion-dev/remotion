@@ -658,6 +658,7 @@ test('does not create a nested HTML-in-canvas capture before Chrome 157', async 
 				outcome = newOutcome;
 			},
 			onlyBackgroundClipText: false,
+			onlyRoot: false,
 			scale: 1,
 			waitForPageResponsiveness: null,
 		});

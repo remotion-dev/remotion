@@ -6,7 +6,10 @@ import {
 	calculateTransforms,
 	type TransformStyleCache,
 } from './calculate-transforms';
-import {getWiderRectAndExpand} from './clamp-rect-to-parent-bounds';
+import {
+	getNarrowerRect,
+	getWiderRectAndExpand,
+} from './clamp-rect-to-parent-bounds';
 import {doRectsIntersect} from './do-rects-intersect';
 import {drawElement} from './draw-element';
 import type {DrawFn} from './drawn-fn';
@@ -26,6 +29,7 @@ import {
 	handleMask,
 	handleSvgClip,
 } from './handle-mask';
+import {preserves3d} from './isolation';
 import {setOpacity} from './opacity';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
@@ -61,6 +65,8 @@ export const processNode = async ({
 	transformStyleCache: TransformStyleCache;
 	isolatedElements: WeakSet<Element>;
 }): Promise<ProcessNodeReturnValue> => {
+	const preserve3d =
+		!isolatedElements.has(element) && preserves3d(getComputedStyle(element));
 	using transforms = calculateTransforms({
 		element,
 		rootElement,
@@ -74,14 +80,20 @@ export const processNode = async ({
 		return {type: 'skip-children'};
 	}
 
-	// When backfaceVisibility is 'hidden', don't render if the element is rotated
-	// to show its backface. The backface is visible when the z-component of the
-	// transformed normal vector (0, 0, 1) is negative, which corresponds to m33 < 0.
-	if (computedStyle.backfaceVisibility === 'hidden' && totalMatrix.m33 < 0) {
+	// Browsers treat the back face as visible when the z component of the
+	// plane's transformed normal is negative, which also accounts for perspective.
+	if (
+		computedStyle.backfaceVisibility === 'hidden' &&
+		totalMatrix.inverse().m33 < 0
+	) {
 		return {type: 'skip-children'};
 	}
 
-	if (dimensions.width <= 0 || dimensions.height <= 0) {
+	// CSS flattens overflowing children into the plane of an empty element.
+	if (
+		(dimensions.width <= 0 || dimensions.height <= 0) &&
+		(preserve3d || !precompositing.needs3DTransformViaWebGL)
+	) {
 		return {type: 'continue', cleanupAfterChildren: null};
 	}
 
@@ -106,16 +118,16 @@ export const processNode = async ({
 				parentRect,
 				matrix: totalMatrix,
 			});
-			if (!tentativePrecomposeRect) {
+			if (tentativePrecomposeRect) {
+				precomposeRect = roundToExpandRect(
+					getWiderRectAndExpand({
+						firstRect: precomposeRect,
+						secondRect: tentativePrecomposeRect,
+					}),
+				);
+			} else if (!precompositing.needsFilterPrecompositing) {
 				return {type: 'continue', cleanupAfterChildren: null};
 			}
-
-			precomposeRect = roundToExpandRect(
-				getWiderRectAndExpand({
-					firstRect: precomposeRect,
-					secondRect: tentativePrecomposeRect,
-				}),
-			);
 		}
 
 		if (precompositing.needsFilterPrecompositing) {
@@ -159,9 +171,10 @@ export const processNode = async ({
 			return {type: 'continue', cleanupAfterChildren: null};
 		}
 
-		const visibleRect = totalMatrix.is2D
-			? transformDOMRect({rect: precomposeRect, matrix: totalMatrix})
-			: precomposeRect;
+		const visibleRect = transformDOMRect({
+			rect: precomposeRect,
+			matrix: totalMatrix,
+		});
 		if (!doRectsIntersect(visibleRect, parentRect)) {
 			return totalMatrix.is2D
 				? {type: 'skip-children'}
@@ -192,6 +205,7 @@ export const processNode = async ({
 			scale: layerScale,
 			onlyBackgroundClipText: false,
 			waitForPageResponsiveness,
+			onlyRoot: preserve3d,
 		});
 		if (waitForPageResponsiveness !== null) {
 			await waitForPageResponsiveness();
@@ -202,9 +216,9 @@ export const processNode = async ({
 		const rectAfterTransforms = roundToExpandRect(
 			scaleRect({
 				scale,
-				rect: transformDOMRect({
-					rect: precomposeRect,
-					matrix: totalMatrix,
+				rect: getNarrowerRect({
+					firstRect: visibleRect,
+					secondRect: parentRect,
 				}),
 			}),
 		);
@@ -339,9 +353,10 @@ export const processNode = async ({
 			context.globalCompositeOperation = precompositing.needsBlendMode;
 		}
 
-		const finishOpacity = needsGroup
-			? setOpacity({ctx: context, opacity})
-			: () => {};
+		const finishOpacity =
+			needsGroup || is3DPrecomposition
+				? setOpacity({ctx: context, opacity})
+				: () => {};
 
 		drawPrecomposedCanvas();
 
@@ -364,7 +379,9 @@ export const processNode = async ({
 			canvasHeight: precomposeRect.height,
 		});
 
-		return {type: 'skip-children'};
+		return preserve3d
+			? {type: 'continue', cleanupAfterChildren: null}
+			: {type: 'skip-children'};
 	}
 
 	const {cleanupAfterChildren} = await drawElement({

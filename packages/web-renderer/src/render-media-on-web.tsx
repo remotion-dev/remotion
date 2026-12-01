@@ -664,6 +664,7 @@ const internalRenderMediaOnWeb = async <
 							? onHtmlInCanvasLayerOutcome
 							: undefined,
 						waitForPageResponsiveness,
+						onlyRoot: false,
 					});
 					internalState.addCreateFrameTime(
 						performance.now() - createFrameStart,
