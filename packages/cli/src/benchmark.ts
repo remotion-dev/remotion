@@ -9,15 +9,17 @@ import {NoReactInternals} from 'remotion/no-react';
 import {defaultBrowserDownloadProgress} from './browser-download-bar';
 import {chalk} from './chalk';
 import {registerCleanupJob} from './cleanup-before-quit';
+import type {CommandLineFor} from './command-flags';
 import {ConfigInternals} from './config';
 import {getRendererPortFromConfigFileAndCliFlag} from './config/preview-server';
 import {convertEntryPointToServeUrl} from './convert-entry-point-to-serve-url';
 import {findEntryPoint} from './entry-point';
 import {getCliOptions} from './get-cli-options';
 import {getCrfForCodec} from './get-crf-for-codec';
+import {getRenderDefaults} from './get-render-defaults';
 import {Log} from './log';
 import {makeProgressBar} from './make-progress-bar';
-import {parsedCli, quietFlagProvided} from './parsed-cli';
+import {quietFlagProvided} from './parsed-cli';
 import {createOverwriteableCliOutput} from './progress-bar';
 import {bundleOnCliOrTakeServeUrl} from './setup-cache';
 import {shouldUseNonOverlayingLogger} from './should-use-non-overlaying-logger';
@@ -26,6 +28,8 @@ import {truthy} from './truthy';
 
 const {
 	audioBitrateOption,
+	audioCodecOption,
+	benchmarkConcurrenciesOption,
 	x264Option,
 	offthreadVideoCacheSizeInBytesOption,
 	scaleOption,
@@ -78,22 +82,6 @@ const {
 	runsOption,
 	sampleRateOption,
 } = BrowserSafeApis.options;
-
-const {benchmarkConcurrenciesOption} = BrowserSafeApis.options;
-
-const getValidConcurrency = (cliConcurrency: number | string | null) => {
-	const concurrencies = benchmarkConcurrenciesOption.getValue({
-		commandLine: parsedCli,
-	}).value;
-
-	if (!concurrencies) {
-		return [RenderInternals.resolveConcurrency(cliConcurrency)];
-	}
-
-	return String(concurrencies)
-		.split(',')
-		.map((c) => parseInt(c.trim(), 10));
-};
 
 const runBenchmark = async (
 	runs: number,
@@ -195,8 +183,9 @@ export const benchmarkCommand = async (
 	remotionRoot: string,
 	args: string[],
 	logLevel: LogLevel,
+	commandLine: CommandLineFor<'benchmark'>,
 ) => {
-	const runs = runsOption.getValue({commandLine: parsedCli}).value;
+	const runs = runsOption.getValue({commandLine}).value;
 
 	const {file, reason, remainingArgs} = findEntryPoint({
 		args,
@@ -225,11 +214,7 @@ export const benchmarkCommand = async (
 		frameRange: defaultFrameRange,
 		selectedFrames,
 		ffmpegOverride,
-	} = getCliOptions({
-		isStill: false,
-		logLevel,
-		indent: false,
-	});
+	} = getCliOptions({isStill: false, logLevel, indent: false}, commandLine);
 
 	if (selectedFrames !== null) {
 		throw new Error(
@@ -237,32 +222,29 @@ export const benchmarkCommand = async (
 		);
 	}
 
-	const unparsedConcurrency = concurrencyOption.getValue({
-		commandLine: parsedCli,
-	}).value;
 	const height = overrideHeightOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const width = overrideWidthOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
-	const fps = overrideFpsOption.getValue({commandLine: parsedCli}).value;
+	const fps = overrideFpsOption.getValue({commandLine}).value;
 	const durationInFrames = overrideDurationOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 
 	const browserExecutable = browserExecutableOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const everyNthFrame = everyNthFrameOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
-	const userAgent = userAgentOption.getValue({commandLine: parsedCli}).value;
+	const userAgent = userAgentOption.getValue({commandLine}).value;
 	const disableWebSecurity = disableWebSecurityOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const ignoreCertificateErrors = ignoreCertificateErrorsOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 
 	Log.verbose(
@@ -273,34 +255,34 @@ export const benchmarkCommand = async (
 		reason,
 	);
 
-	const scale = scaleOption.getValue({commandLine: parsedCli}).value;
+	const scale = scaleOption.getValue({commandLine}).value;
 	const enableMultiProcessOnLinux = enableMultiprocessOnLinuxOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
-	const gl = glOption.getValue({commandLine: parsedCli}).value;
-	const headless = headlessOption.getValue({commandLine: parsedCli}).value;
-	const publicPath = publicPathOption.getValue({commandLine: parsedCli}).value;
-	const publicDir = publicDirOption.getValue({commandLine: parsedCli}).value;
-	const chromeMode = chromeModeOption.getValue({commandLine: parsedCli}).value;
-	const darkMode = darkModeOption.getValue({commandLine: parsedCli}).value;
-	const askAIEnabled = askAIOption.getValue({commandLine: parsedCli}).value;
+	const gl = glOption.getValue({commandLine}).value;
+	const headless = headlessOption.getValue({commandLine}).value;
+	const publicPath = publicPathOption.getValue({commandLine}).value;
+	const publicDir = publicDirOption.getValue({commandLine}).value;
+	const chromeMode = chromeModeOption.getValue({commandLine}).value;
+	const darkMode = darkModeOption.getValue({commandLine}).value;
+	const askAIEnabled = askAIOption.getValue({commandLine}).value;
 	const keyboardShortcutsEnabled = keyboardShortcutsOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
-	const rspack = rspackOption.getValue({commandLine: parsedCli}).value;
+	const rspack = rspackOption.getValue({commandLine}).value;
 	const shouldCache = bundleCacheOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 
 	const chromiumOptions: Required<ChromiumOptions> = {
 		flags: BrowserSafeApis.options.chromiumFlagsOption.getValue({
-			commandLine: parsedCli,
+			commandLine,
 		}).value,
 		features: BrowserSafeApis.options.chromiumFeaturesOption.getValue({
-			commandLine: parsedCli,
+			commandLine,
 		}).value,
 		blinkFeatures: BrowserSafeApis.options.chromiumBlinkFeaturesOption.getValue(
-			{commandLine: parsedCli},
+			{commandLine},
 		).value,
 		disableWebSecurity,
 		enableMultiProcessOnLinux,
@@ -311,10 +293,12 @@ export const benchmarkCommand = async (
 		darkMode,
 	};
 
+	const quiet = quietFlagProvided(commandLine);
+	const port = getRendererPortFromConfigFileAndCliFlag(commandLine);
 	const onBrowserDownload = defaultBrowserDownloadProgress({
 		indent: false,
 		logLevel,
-		quiet: quietFlagProvided(),
+		quiet,
 		onProgress: () => undefined,
 	});
 
@@ -343,6 +327,8 @@ export const benchmarkCommand = async (
 
 	const {urlOrBundle: bundleLocation, cleanup: cleanupBundle} =
 		await bundleOnCliOrTakeServeUrl({
+			getRenderDefaults: () =>
+				getRenderDefaults(logLevel, commandLine, 'video'),
 			fullPath: fullEntryPoint,
 			publicDir,
 			remotionRoot,
@@ -355,7 +341,7 @@ export const benchmarkCommand = async (
 				);
 			},
 			quietProgress: false,
-			quietFlag: quietFlagProvided(),
+			quietFlag: quiet,
 			outDir: null,
 			// Not needed for benchmark
 			gitSource: null,
@@ -389,9 +375,9 @@ export const benchmarkCommand = async (
 		envVariables,
 		chromiumOptions,
 		timeoutInMilliseconds: delayRenderTimeoutInMillisecondsOption.getValue({
-			commandLine: parsedCli,
+			commandLine,
 		}).value,
-		port: getRendererPortFromConfigFileAndCliFlag(),
+		port,
 		puppeteerInstance,
 		browserExecutable,
 		indent: false,
@@ -401,21 +387,21 @@ export const benchmarkCommand = async (
 		logLevel,
 		offthreadVideoCacheSizeInBytes:
 			offthreadVideoCacheSizeInBytesOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}).value,
 		offthreadVideoThreads: offthreadVideoThreadsOption.getValue({
-			commandLine: parsedCli,
+			commandLine,
 		}).value,
 		binariesDirectory: binariesDirectoryOption.getValue({
-			commandLine: parsedCli,
+			commandLine,
 		}).value,
 		onBrowserDownload,
 		chromeMode,
 		mediaCacheSizeInBytes: mediaCacheSizeInBytesOption.getValue({
-			commandLine: parsedCli,
+			commandLine,
 		}).value,
 		preferredEffectBackend: preferredEffectBackendOption.getValue({
-			commandLine: parsedCli,
+			commandLine,
 		}).value,
 		onLog: RenderInternals.defaultOnLog,
 	});
@@ -450,58 +436,69 @@ export const benchmarkCommand = async (
 
 	let count = 1;
 
-	const x264Preset = x264Option.getValue({commandLine: parsedCli}).value;
+	const x264Preset = x264Option.getValue({commandLine}).value;
+	const audioCodec = audioCodecOption.getValue({commandLine}).value;
 	const audioBitrate = audioBitrateOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
-	const crfSetting = crfOption.getValue({commandLine: parsedCli});
-	const gopSize = gopSizeOption.getValue({commandLine: parsedCli}).value;
+	const crfSetting = crfOption.getValue({commandLine});
+	const gopSize = gopSizeOption.getValue({commandLine}).value;
 	const proResBitsPerMacroblock =
 		BrowserSafeApis.options.proResBitsPerMacroblockOption.getValue({
-			commandLine: parsedCli,
+			commandLine,
 		}).value;
 	const jpegQuality = jpegQualityOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const videoBitrate = videoBitrateOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const enforceAudioTrack = enforceAudioOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
-	const muted = mutedOption.getValue({commandLine: parsedCli}).value;
+	const muted = mutedOption.getValue({commandLine}).value;
 	const disableSharedMemoryCapture = disableSharedMemoryCaptureOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const disallowParallelEncoding = disallowParallelEncodingOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const numberOfGifLoops = numberOfGifLoopsOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const encodingMaxRate = encodingMaxRateOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const encodingBufferSize = encodingBufferSizeOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const delayRenderInMilliseconds =
 		delayRenderTimeoutInMillisecondsOption.getValue({
-			commandLine: parsedCli,
+			commandLine,
 		}).value;
 	const overwrite = overwriteOption.getValue(
 		{
-			commandLine: parsedCli,
+			commandLine,
 		},
 		true,
 	).value;
-	const metadata = metadataOption.getValue({commandLine: parsedCli}).value;
-	const sampleRate = sampleRateOption.getValue({commandLine: parsedCli}).value;
+	const metadata = metadataOption.getValue({commandLine}).value;
+	const sampleRate = sampleRateOption.getValue({commandLine}).value;
+
+	const concurrency = concurrencyOption.getValue({commandLine}).value;
+	const concurrencies = benchmarkConcurrenciesOption.getValue({
+		commandLine,
+	}).value;
+	const concurrencyValues = concurrencies
+		? String(concurrencies)
+				.split(',')
+				.map((c) => parseInt(c.trim(), 10))
+		: [RenderInternals.resolveConcurrency(concurrency)];
 
 	for (const composition of compositions) {
 		const {value: videoCodec, source: codecReason} = videoCodecOption.getValue(
 			{
-				commandLine: parsedCli,
+				commandLine,
 			},
 			{
 				downloadName: null,
@@ -518,12 +515,11 @@ export const benchmarkCommand = async (
 			indent: false,
 			logLevel,
 		});
-		const concurrency = getValidConcurrency(unparsedConcurrency);
 
 		benchmark[composition.id] = {};
-		for (const con of concurrency) {
+		for (const con of concurrencyValues) {
 			const benchmarkProgress = createOverwriteableCliOutput({
-				quiet: quietFlagProvided(),
+				quiet,
 				cancelSignal: null,
 				updatesDontOverwrite: shouldUseNonOverlayingLogger({logLevel}),
 				indent: false,
@@ -554,7 +550,7 @@ export const benchmarkCommand = async (
 					envVariables,
 					frameRange: defaultFrameRange,
 					imageFormat: videoImageFormatOption.getValue(
-						{commandLine: parsedCli},
+						{commandLine},
 						{
 							codec: videoCodec,
 							uiVideoImageFormat: null,
@@ -565,14 +561,14 @@ export const benchmarkCommand = async (
 					serializedInputPropsWithCustomSchema,
 					overwrite,
 					pixelFormat: pixelFormatOption.getValue(
-						{commandLine: parsedCli},
+						{commandLine},
 						{
 							uiPixelFormat: null,
 							compositionDefaultPixelFormat: composition.defaultPixelFormat,
 						},
 					).value,
 					proResProfile: proResProfileOption.getValue(
-						{commandLine: parsedCli},
+						{commandLine},
 						{
 							uiProResProfile: undefined,
 							compositionDefaultProResProfile: composition.defaultProResProfile,
@@ -583,7 +579,7 @@ export const benchmarkCommand = async (
 					chromiumOptions,
 					timeoutInMilliseconds: delayRenderInMilliseconds,
 					scale,
-					port: getRendererPortFromConfigFileAndCliFlag(),
+					port,
 					numberOfGifLoops,
 					everyNthFrame,
 					logLevel,
@@ -600,7 +596,7 @@ export const benchmarkCommand = async (
 					encodingBufferSize,
 					puppeteerInstance,
 					concurrency: con,
-					audioCodec: null,
+					audioCodec,
 					cancelSignal: undefined,
 					disallowParallelEncoding,
 					disableSharedMemoryCapture,
@@ -618,37 +614,37 @@ export const benchmarkCommand = async (
 							staticBase: null,
 						}).serializedString,
 					offthreadVideoThreads: offthreadVideoThreadsOption.getValue({
-						commandLine: parsedCli,
+						commandLine,
 					}).value,
 					offthreadVideoCacheSizeInBytes:
 						offthreadVideoCacheSizeInBytesOption.getValue({
-							commandLine: parsedCli,
+							commandLine,
 						}).value,
 					colorSpace: colorSpaceOption.getValue({
-						commandLine: parsedCli,
+						commandLine,
 					}).value,
 					repro: false,
 					binariesDirectory: binariesDirectoryOption.getValue({
-						commandLine: parsedCli,
+						commandLine,
 					}).value,
 					separateAudioTo: null,
 					forSeamlessAacConcatenation:
 						forSeamlessAacConcatenationOption.getValue({
-							commandLine: parsedCli,
+							commandLine,
 						}).value,
 					compositionStart: 0,
 					onBrowserDownload,
 					onArtifact: () => undefined,
 					metadata,
 					hardwareAcceleration: hardwareAccelerationOption.getValue({
-						commandLine: parsedCli,
+						commandLine,
 					}).value,
 					chromeMode,
 					mediaCacheSizeInBytes: mediaCacheSizeInBytesOption.getValue({
-						commandLine: parsedCli,
+						commandLine,
 					}).value,
 					preferredEffectBackend: preferredEffectBackendOption.getValue({
-						commandLine: parsedCli,
+						commandLine,
 					}).value,
 					onLog: RenderInternals.defaultOnLog,
 					licenseKey: null,

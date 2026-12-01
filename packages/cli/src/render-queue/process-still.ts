@@ -1,7 +1,7 @@
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import type {JobProgressCallback, RenderJob} from '@remotion/studio-server';
 import {convertEntryPointToServeUrl} from '../convert-entry-point-to-serve-url';
-import {parsedCli} from '../parsed-cli';
+import {getParsedCli} from '../parsed-cli';
 import {renderStillFlow} from '../render-flows/still';
 import type {StudioRenderJobFixedConfig} from './studio-render-job-fixed-config';
 
@@ -27,6 +27,7 @@ export const processStill = async ({
 	addCleanupCallback: (label: string, cb: () => void) => void;
 	fixedConfig: StudioRenderJobFixedConfig;
 }) => {
+	const parsedCli = getParsedCli();
 	if (job.type !== 'still') {
 		throw new Error('Expected still job');
 	}
@@ -46,6 +47,7 @@ export const processStill = async ({
 	const fullEntryPoint = convertEntryPointToServeUrl(entryPoint);
 
 	await renderStillFlow({
+		commandLine: parsedCli,
 		remotionRoot,
 		browser: 'chrome',
 		browserExecutable,

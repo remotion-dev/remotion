@@ -9,7 +9,7 @@ test('Studio render defaults keep the startup log level', () => {
 	ConfigInternals.resetConfigOptions();
 	Config.setLogLevel('verbose');
 
-	expect(getRenderDefaults('warn').logLevel).toBe('warn');
+	expect(getRenderDefaults('warn', {}, 'both').logLevel).toBe('warn');
 });
 
 test('Element Library configuration must be valid', () => {
@@ -135,7 +135,7 @@ test('reset config options restores defaults before reloading config', async () 
 	expect(
 		BrowserSafeApis.options.glOption.getValue({commandLine: {}}).value,
 	).toBe('angle');
-	expect(getRenderDefaults('info').crf).toBe(12);
+	expect(getRenderDefaults('info', {}, 'both').crf).toBe(12);
 	expect(
 		BrowserSafeApis.options.doubleClickActionOption.getValue({commandLine: {}})
 			.value,
@@ -218,7 +218,7 @@ test('reset config options restores defaults before reloading config', async () 
 	expect(
 		BrowserSafeApis.options.glOption.getValue({commandLine: {}}).value,
 	).toBeNull();
-	expect(getRenderDefaults('info').crf).toBeNull();
+	expect(getRenderDefaults('info', {}, 'both').crf).toBeNull();
 	expect(
 		BrowserSafeApis.options.doubleClickActionOption.getValue({commandLine: {}})
 			.value,

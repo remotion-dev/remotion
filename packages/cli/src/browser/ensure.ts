@@ -3,7 +3,7 @@ import {ensureBrowser} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {defaultBrowserDownloadProgress} from '../browser-download-bar';
 import {Log} from '../log';
-import {parsedCli, quietFlagProvided} from '../parsed-cli';
+import {getParsedCli, quietFlagProvided} from '../parsed-cli';
 
 const {browserExecutableOption} = BrowserSafeApis.options;
 
@@ -13,7 +13,7 @@ export const ensureCommand = async (logLevel: LogLevel) => {
 	const indent = false;
 
 	const browserExecutable = browserExecutableOption.getValue({
-		commandLine: parsedCli,
+		commandLine: getParsedCli(),
 	}).value;
 
 	const status = await ensureBrowser({

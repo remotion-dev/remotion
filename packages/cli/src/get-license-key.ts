@@ -1,13 +1,15 @@
 import {BrowserSafeApis} from '@remotion/renderer/client';
-import {parsedCli} from './parsed-cli';
+import {getParsedCli} from './parsed-cli';
 
-export const getLicenseKey = (): string | null => {
+export const getLicenseKey = (
+	commandLine: Record<string, unknown> = getParsedCli(),
+): string | null => {
 	const {value} = BrowserSafeApis.options.licenseKeyOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	});
 	if (value === null) {
 		return BrowserSafeApis.options.publicLicenseKeyOption.getValue({
-			commandLine: parsedCli,
+			commandLine,
 		}).value;
 	}
 

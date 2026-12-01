@@ -3,12 +3,12 @@ import type {ChromiumOptions, LogLevel} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {NoReactInternals} from 'remotion/no-react';
 import {registerCleanupJob} from './cleanup-before-quit';
+import type {CommandLineFor} from './command-flags';
 import {getRendererPortFromConfigFileAndCliFlag} from './config/preview-server';
 import {convertEntryPointToServeUrl} from './convert-entry-point-to-serve-url';
 import {findEntryPoint} from './entry-point';
 import {getCliOptions} from './get-cli-options';
 import {Log} from './log';
-import {parsedCli} from './parsed-cli';
 import {renderStillFlow} from './render-flows/still';
 
 const {
@@ -41,7 +41,6 @@ const {
 	overrideFpsOption,
 	overrideDurationOption,
 	bundleCacheOption,
-	framesOption,
 	licenseKeyOption,
 } = BrowserSafeApis.options;
 
@@ -49,8 +48,9 @@ export const still = async (
 	remotionRoot: string,
 	args: string[],
 	logLevel: LogLevel,
+	commandLine: CommandLineFor<'still'>,
 ) => {
-	const licenseKey = parsedCli[licenseKeyOption.cliFlag];
+	const licenseKey = commandLine[licenseKeyOption.cliFlag];
 	LicensingInternals.logDeprecatedStillRenderLicenseKey({
 		licenseKey: typeof licenseKey === 'string' ? licenseKey : null,
 		api: 'remotion still',
@@ -87,108 +87,99 @@ export const still = async (
 
 	const fullEntryPoint = convertEntryPointToServeUrl(file);
 
-	if (framesOption.getValue({commandLine: parsedCli}).source === 'cli') {
-		Log.error(
-			{indent: false, logLevel},
-			'--frames flag was passed to the `still` command. This flag only works with the `render` command. Did you mean `--frame`? See reference: https://www.remotion.dev/docs/cli/',
-		);
-		process.exit(1);
-	}
-
-	const {envVariables, inputProps, stillFrame} = getCliOptions({
-		isStill: true,
-		logLevel,
-		indent: false,
-	});
+	const {envVariables, inputProps, stillFrame} = getCliOptions(
+		{isStill: true, logLevel, indent: false},
+		commandLine,
+	);
 
 	const height = overrideHeightOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const width = overrideWidthOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
-	const fps = overrideFpsOption.getValue({commandLine: parsedCli}).value;
+	const fps = overrideFpsOption.getValue({commandLine}).value;
 	const durationInFrames = overrideDurationOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 
 	const browserExecutable = browserExecutableOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
-	const userAgent = userAgentOption.getValue({commandLine: parsedCli}).value;
+	const userAgent = userAgentOption.getValue({commandLine}).value;
 	const disableWebSecurity = disableWebSecurityOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const ignoreCertificateErrors = ignoreCertificateErrorsOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const jpegQuality = jpegQualityOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
-	const scale = scaleOption.getValue({commandLine: parsedCli}).value;
+	const scale = scaleOption.getValue({commandLine}).value;
 	const enableMultiProcessOnLinux = enableMultiprocessOnLinuxOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
-	const gl = glOption.getValue({commandLine: parsedCli}).value;
+	const gl = glOption.getValue({commandLine}).value;
 	const offthreadVideoCacheSizeInBytes =
 		offthreadVideoCacheSizeInBytesOption.getValue({
-			commandLine: parsedCli,
+			commandLine,
 		}).value;
 	const mediaCacheSizeInBytes = mediaCacheSizeInBytesOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const preferredEffectBackend = preferredEffectBackendOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const offthreadVideoThreads = offthreadVideoThreadsOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const puppeteerTimeout = delayRenderTimeoutInMillisecondsOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const headless = headlessOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const overwrite = overwriteOption.getValue(
 		{
-			commandLine: parsedCli,
+			commandLine,
 		},
 		true,
 	).value;
 	const binariesDirectory = binariesDirectoryOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const publicPath = publicPathOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const publicDir = publicDirOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const chromeMode = chromeModeOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const audioLatencyHint = audioLatencyHintOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
-	const darkMode = darkModeOption.getValue({commandLine: parsedCli}).value;
-	const askAIEnabled = askAIOption.getValue({commandLine: parsedCli}).value;
+	const darkMode = darkModeOption.getValue({commandLine}).value;
+	const askAIEnabled = askAIOption.getValue({commandLine}).value;
 	const keyboardShortcutsEnabled = keyboardShortcutsOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
-	const rspack = rspackOption.getValue({commandLine: parsedCli}).value;
+	const rspack = rspackOption.getValue({commandLine}).value;
 	const shouldCache = bundleCacheOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 
 	const chromiumOptions: Required<ChromiumOptions> = {
 		flags: BrowserSafeApis.options.chromiumFlagsOption.getValue({
-			commandLine: parsedCli,
+			commandLine,
 		}).value,
 		features: BrowserSafeApis.options.chromiumFeaturesOption.getValue({
-			commandLine: parsedCli,
+			commandLine,
 		}).value,
 		blinkFeatures: BrowserSafeApis.options.chromiumBlinkFeaturesOption.getValue(
-			{commandLine: parsedCli},
+			{commandLine},
 		).value,
 		disableWebSecurity,
 		enableMultiProcessOnLinux,
@@ -200,6 +191,7 @@ export const still = async (
 	};
 
 	await renderStillFlow({
+		commandLine,
 		remotionRoot,
 		entryPointReason,
 		fullEntryPoint,
@@ -219,7 +211,7 @@ export const still = async (
 				staticBase: null,
 			}).serializedString,
 		overwrite,
-		port: getRendererPortFromConfigFileAndCliFlag(),
+		port: getRendererPortFromConfigFileAndCliFlag(commandLine),
 		publicDir,
 		puppeteerTimeout,
 		jpegQuality,

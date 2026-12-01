@@ -4,15 +4,15 @@ import path from 'node:path';
 import type {LogLevel, LogOptions} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {Log} from './log';
-import {parsedCli} from './parsed-cli';
 
 const {propsOption} = BrowserSafeApis.options;
 
 export const getInputProps = (
 	onUpdate: ((newProps: Record<string, unknown>) => void) | null,
 	logLevel: LogLevel,
+	commandLine: Record<string, unknown>,
 ): Record<string, unknown> => {
-	const rawProps = propsOption.getValue({commandLine: parsedCli}).value;
+	const rawProps = propsOption.getValue({commandLine}).value;
 	if (rawProps === null) {
 		return {};
 	}

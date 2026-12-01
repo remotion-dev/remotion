@@ -1,6 +1,8 @@
 import type {LogLevel} from '@remotion/renderer';
+import {RenderInternals} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {BROWSER_COMMAND} from './browser';
+import {commandFlags} from './command-flags';
 import {
 	type CommandHelpEntry,
 	type CommandHelpOption,
@@ -20,7 +22,7 @@ const rendererOptions = Object.values(BrowserSafeApis.options);
 
 const cliOnlyOptions: Record<string, CommandHelpOption> = {
 	quiet: {
-		flag: '--quiet, -q',
+		flag: '--quiet, -q, --q',
 		description: 'Reduce console output.',
 	},
 };
@@ -197,80 +199,7 @@ export const cliCommandHelp = [
 		description: 'Render video, audio or an image sequence.',
 		documentation: 'https://www.remotion.dev/docs/cli/render',
 		options: options(
-			[
-				'props',
-				'height',
-				'width',
-				'fps',
-				'duration',
-				'concurrency',
-				'pixel-format',
-				'image-format',
-				'image-sequence-pattern',
-				'config',
-				'env-file',
-				'jpeg-quality',
-				'output',
-				'overwrite',
-				'sequence',
-				'codec',
-				'audio-codec',
-				'audio-bitrate',
-				'video-bitrate',
-				'buffer-size',
-				'max-rate',
-				'prores-profile',
-				'prores-bits-per-macroblock',
-				'x264-preset',
-				'gop',
-				'crf',
-				'browser-executable',
-				'chrome-mode',
-				'scale',
-				'frames',
-				'every-nth-frame',
-				'muted',
-				'enforce-audio-track',
-				'disallow-parallel-encoding',
-				'disable-shared-memory-capture',
-				'number-of-gif-loops',
-				'color-space',
-				'hardware-acceleration',
-				'bundle-cache',
-				'log',
-				'port',
-				'public-dir',
-				'public-path',
-				'audio-latency-hint',
-				'timeout',
-				'ignore-certificate-errors',
-				'chromium-flags',
-				'chromium-features',
-				'chromium-blink-features',
-				'disable-web-security',
-				'disable-headless',
-				'dark-mode',
-				'gl',
-				'user-agent',
-				'media-cache-size-in-bytes',
-				'preferred-effect-backend',
-				'offthreadvideo-cache-size-in-bytes',
-				'offthreadvideo-video-threads',
-				'enable-multiprocess-on-linux',
-				'repro',
-				'binaries-directory',
-				'rspack',
-				'disable-ask-ai',
-				'disable-keyboard-shortcuts',
-				'quiet',
-				'license-key',
-				'public-license-key',
-				'is-production',
-				'sample-rate',
-				'for-seamless-aac-concatenation',
-				'separate-audio-to',
-				'metadata',
-			],
+			commandFlags.render,
 			{
 				'image-format': 'Video Image Format',
 				'license-key': 'Private license key or "free-license".',
@@ -288,51 +217,7 @@ export const cliCommandHelp = [
 		description: 'Render a still frame and save it as an image.',
 		documentation: 'https://www.remotion.dev/docs/cli/still',
 		options: options(
-			[
-				'props',
-				'height',
-				'width',
-				'fps',
-				'duration',
-				'image-format',
-				'config',
-				'env-file',
-				'jpeg-quality',
-				'output',
-				'overwrite',
-				'browser-executable',
-				'scale',
-				'frame',
-				'bundle-cache',
-				'log',
-				'port',
-				'public-dir',
-				'public-path',
-				'audio-latency-hint',
-				'timeout',
-				'ignore-certificate-errors',
-				'chromium-flags',
-				'chromium-features',
-				'chromium-blink-features',
-				'disable-web-security',
-				'disable-headless',
-				'dark-mode',
-				'chrome-mode',
-				'gl',
-				'user-agent',
-				'media-cache-size-in-bytes',
-				'preferred-effect-backend',
-				'offthreadvideo-cache-size-in-bytes',
-				'offthreadvideo-video-threads',
-				'enable-multiprocess-on-linux',
-				'binaries-directory',
-				'rspack',
-				'disable-ask-ai',
-				'disable-keyboard-shortcuts',
-				'quiet',
-				'license-key',
-				'is-production',
-			],
+			commandFlags.still,
 			{
 				'license-key': 'Deprecated for still renders.',
 				'is-production': 'Deprecated for still renders.',
@@ -433,72 +318,7 @@ export const cliCommandHelp = [
 		description: 'Benchmark rendering one or more compositions.',
 		documentation: 'https://www.remotion.dev/docs/cli/benchmark',
 		options: options(
-			[
-				'runs',
-				'concurrencies',
-				'concurrency',
-				'codec',
-				'crf',
-				'frames',
-				'height',
-				'width',
-				'fps',
-				'duration',
-				'image-format',
-				'pixel-format',
-				'props',
-				'prores-profile',
-				'prores-bits-per-macroblock',
-				'x264-preset',
-				'gop',
-				'jpeg-quality',
-				'log',
-				'ignore-certificate-errors',
-				'chromium-flags',
-				'chromium-features',
-				'chromium-blink-features',
-				'disable-web-security',
-				'dark-mode',
-				'disable-headless',
-				'enable-multiprocess-on-linux',
-				'gl',
-				'chrome-mode',
-				'timeout',
-				'scale',
-				'port',
-				'number-of-gif-loops',
-				'every-nth-frame',
-				'muted',
-				'enforce-audio-track',
-				'disallow-parallel-encoding',
-				'disable-shared-memory-capture',
-				'browser-executable',
-				'user-agent',
-				'public-dir',
-				'public-path',
-				'config',
-				'env-file',
-				'bundle-cache',
-				'video-bitrate',
-				'audio-bitrate',
-				'buffer-size',
-				'max-rate',
-				'color-space',
-				'hardware-acceleration',
-				'offthreadvideo-cache-size-in-bytes',
-				'offthreadvideo-video-threads',
-				'media-cache-size-in-bytes',
-				'preferred-effect-backend',
-				'binaries-directory',
-				'rspack',
-				'overwrite',
-				'metadata',
-				'sample-rate',
-				'for-seamless-aac-concatenation',
-				'disable-ask-ai',
-				'disable-keyboard-shortcuts',
-				'quiet',
-			],
+			commandFlags.benchmark,
 			{'image-format': 'Video Image Format'},
 			'video',
 		),
@@ -763,10 +583,54 @@ export const cliCommandHelp = [
 	},
 ] satisfies readonly CommandHelpEntry[];
 
+const loadCloudCliHelp = (command: 'lambda' | 'cloudrun') => {
+	try {
+		const path = require.resolve(`@remotion/${command}/internal/help`, {
+			paths: [RenderInternals.findRemotionRoot()],
+		});
+		const help = require(path);
+		return {
+			commands: (help[`${command}CommandHelp`] ??
+				[]) as readonly CommandHelpEntry[],
+			printHelp: help.printHelp as (args: string[], logLevel: LogLevel) => void,
+		};
+	} catch {
+		return null;
+	}
+};
+
+export const getCliHelpValueFlags = (command: string) => {
+	const cloud =
+		command === 'lambda' || command === 'cloudrun'
+			? loadCloudCliHelp(command)
+			: null;
+	return new Set(
+		[...cliCommandHelp, ...(cloud?.commands ?? [])].flatMap((entry) =>
+			entry.options.flatMap(({flag}) => {
+				const valueFlag = /^--([^ ,]+) </.exec(flag)?.[1];
+				return valueFlag ? [valueFlag] : [];
+			}),
+		),
+	);
+};
+
 export const printHelp = (
 	logLevel: LogLevel,
 	selectedPath: readonly string[],
 ) => {
+	const [command, ...args] = selectedPath;
+	if (command === 'lambda' || command === 'cloudrun') {
+		const cloud = loadCloudCliHelp(command);
+		if (typeof cloud?.printHelp === 'function') {
+			try {
+				cloud.printHelp(args, logLevel);
+				return;
+			} catch {
+				// Fall back to the help available in the CLI.
+			}
+		}
+	}
+
 	if (selectedPath.length === 0) {
 		Log.info({indent: false, logLevel}, `@remotion/cli ${packagejson.version}`);
 		Log.info(

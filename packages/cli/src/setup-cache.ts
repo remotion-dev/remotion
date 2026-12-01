@@ -10,9 +10,8 @@ import {BundlerInternals} from '@remotion/bundler';
 import type {LogLevel} from '@remotion/renderer';
 import {RenderInternals} from '@remotion/renderer';
 import type {BundlingState, CopyingState} from '@remotion/studio-server';
-import type {GitSource} from '@remotion/studio-shared';
+import type {GitSource, RenderDefaults} from '@remotion/studio-shared';
 import {ConfigInternals} from './config';
-import {getRenderDefaults} from './get-render-defaults';
 import {Log} from './log';
 import type {SymbolicLinksState} from './progress-bar';
 import {
@@ -22,6 +21,7 @@ import {
 import {shouldUseNonOverlayingLogger} from './should-use-non-overlaying-logger';
 
 export const bundleOnCliOrTakeServeUrl = async ({
+	getRenderDefaults,
 	fullPath,
 	remotionRoot,
 	publicDir,
@@ -45,6 +45,7 @@ export const bundleOnCliOrTakeServeUrl = async ({
 	rspackOverride,
 	webpackOverride,
 }: {
+	getRenderDefaults: () => RenderDefaults;
 	fullPath: string;
 	remotionRoot: string;
 	publicDir: string | null;
@@ -95,6 +96,7 @@ export const bundleOnCliOrTakeServeUrl = async ({
 	}
 
 	const bundled = await bundleOnCli({
+		getRenderDefaults,
 		fullPath,
 		remotionRoot,
 		publicDir,
@@ -126,6 +128,7 @@ export const bundleOnCliOrTakeServeUrl = async ({
 };
 
 export const bundleOnCli = async ({
+	getRenderDefaults,
 	fullPath,
 	remotionRoot,
 	publicDir,
@@ -149,6 +152,7 @@ export const bundleOnCli = async ({
 	rspackOverride,
 	webpackOverride,
 }: {
+	getRenderDefaults: () => RenderDefaults;
 	fullPath: string;
 	remotionRoot: string;
 	publicDir: string | null;
@@ -301,7 +305,7 @@ export const bundleOnCli = async ({
 		maxTimelineTracks,
 		bufferStateDelayInMilliseconds,
 		audioLatencyHint,
-		renderDefaults: getRenderDefaults(logLevel),
+		renderDefaults: getRenderDefaults(),
 	});
 
 	bundlingState = {

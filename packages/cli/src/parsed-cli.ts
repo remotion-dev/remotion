@@ -8,6 +8,13 @@ import {BrowserSafeApis} from '@remotion/renderer/client';
 import minimist from '../vendor/minimist';
 
 const {
+	binariesDirectoryOption,
+	chromeModeOption,
+	hardwareAccelerationOption,
+	mediaCacheSizeInBytesOption,
+	offthreadVideoThreadsOption,
+	separateAudioOption,
+	metadataOption,
 	chromiumFlagsOption,
 	chromiumFeaturesOption,
 	chromiumBlinkFeaturesOption,
@@ -112,6 +119,21 @@ const {
 }: typeof BrowserSafeApis.options = BrowserSafeApis.options;
 
 export type CommandLineOptions = {
+	[binariesDirectoryOption.cliFlag]: TypeOfOption<
+		typeof binariesDirectoryOption
+	>;
+	[chromeModeOption.cliFlag]: TypeOfOption<typeof chromeModeOption>;
+	[hardwareAccelerationOption.cliFlag]: TypeOfOption<
+		typeof hardwareAccelerationOption
+	>;
+	[mediaCacheSizeInBytesOption.cliFlag]: TypeOfOption<
+		typeof mediaCacheSizeInBytesOption
+	>;
+	[offthreadVideoThreadsOption.cliFlag]: TypeOfOption<
+		typeof offthreadVideoThreadsOption
+	>;
+	[separateAudioOption.cliFlag]: TypeOfOption<typeof separateAudioOption>;
+	[metadataOption.cliFlag]: string | string[];
 	[chromiumFlagsOption.cliFlag]: string;
 	[chromiumFeaturesOption.cliFlag]: string;
 	[chromiumBlinkFeaturesOption.cliFlag]: string;
@@ -338,45 +360,67 @@ export const BooleanFlags = [
 	askAIOption.cliFlag,
 ] satisfies (keyof CommandLineOptions)[];
 
-export const parsedCli = minimist<CommandLineOptions>(process.argv.slice(2), {
-	boolean: BooleanFlags,
-	default: {
-		[preservePitchOnPlaybackOption.cliFlag]: null,
-		[showDiagnosticsOption.cliFlag]: null,
-		[showLayerFrameNumbersOption.cliFlag]: null,
-		[highContrastOption.cliFlag]: null,
-		[showPremountingOption.cliFlag]: null,
-		[allowHtmlInCanvasOption.cliFlag]: null,
-		[overwriteOption.cliFlag]: null,
-		[bundleCacheOption.cliFlag]: null,
-		[darkModeOption.cliFlag]: null,
-		[imageSequenceOption.cliFlag]: null,
-		[disableWebSecurityOption.cliFlag]: null,
-		[ignoreCertificateErrorsOption.cliFlag]: null,
-		[headlessOption.cliFlag]: null,
-		[noOpenOption.cliFlag]: null,
-		[keyboardShortcutsOption.cliFlag]: null,
-		[canvasTabsOption.cliFlag]: null,
-		[interactivityOption.cliFlag]: null,
-		[ipv4Option.cliFlag]: null,
-		[beepOnFinishOption.cliFlag]: null,
-		[disallowParallelEncodingOption.cliFlag]: null,
-		[disableSharedMemoryCaptureOption.cliFlag]: null,
-		[reproOption.cliFlag]: null,
-		[isProductionOption.cliFlag]: null,
-		[forceNewStudioOption.cliFlag]: null,
-		[experimentalKeepAudioContextAliveOption.cliFlag]: null,
-		[mutedOption.cliFlag]: null,
-		[enableCancellationOption.cliFlag]: null,
-		[rspackOption.cliFlag]: null,
-		[enableCrossSiteIsolationOption.cliFlag]: null,
-		[enableMultiprocessOnLinuxOption.cliFlag]: null,
-		[folderExpiryOption.cliFlag]: null,
-		[enableLambdaInsights.cliFlag]: null,
-		[askAIOption.cliFlag]: null,
-	} satisfies Partial<CommandLineOptions>,
-}) as CommandLineOptions & {
-	_: string[];
+export const booleanDefaults = {
+	[preservePitchOnPlaybackOption.cliFlag]: null,
+	[showDiagnosticsOption.cliFlag]: null,
+	[showLayerFrameNumbersOption.cliFlag]: null,
+	[highContrastOption.cliFlag]: null,
+	[showPremountingOption.cliFlag]: null,
+	[allowHtmlInCanvasOption.cliFlag]: null,
+	[overwriteOption.cliFlag]: null,
+	[bundleCacheOption.cliFlag]: null,
+	[darkModeOption.cliFlag]: null,
+	[imageSequenceOption.cliFlag]: null,
+	[disableWebSecurityOption.cliFlag]: null,
+	[ignoreCertificateErrorsOption.cliFlag]: null,
+	[headlessOption.cliFlag]: null,
+	[noOpenOption.cliFlag]: null,
+	[keyboardShortcutsOption.cliFlag]: null,
+	[canvasTabsOption.cliFlag]: null,
+	[interactivityOption.cliFlag]: null,
+	[ipv4Option.cliFlag]: null,
+	[beepOnFinishOption.cliFlag]: null,
+	[disallowParallelEncodingOption.cliFlag]: null,
+	[disableSharedMemoryCaptureOption.cliFlag]: null,
+	[reproOption.cliFlag]: null,
+	[isProductionOption.cliFlag]: null,
+	[forceNewStudioOption.cliFlag]: null,
+	[experimentalKeepAudioContextAliveOption.cliFlag]: null,
+	[mutedOption.cliFlag]: null,
+	[enableCancellationOption.cliFlag]: null,
+	[rspackOption.cliFlag]: null,
+	[enableCrossSiteIsolationOption.cliFlag]: null,
+	[enableMultiprocessOnLinuxOption.cliFlag]: null,
+	[folderExpiryOption.cliFlag]: null,
+	[enableLambdaInsights.cliFlag]: null,
+	[askAIOption.cliFlag]: null,
+} satisfies Partial<CommandLineOptions>;
+
+export const removedCliFlags: ReadonlyMap<string, string> = new Map([
+	[
+		'experimental-rspack',
+		'The --experimental-rspack flag has been removed. Use --rspack from now on.',
+	],
+	[
+		'quality',
+		'The --quality flag has been removed. Use --jpeg-quality instead.',
+	],
+	[
+		'png',
+		'The --png flag has been removed. Use --sequence --image-format=png from now on.',
+	],
+]);
+
+let parsedCli: (CommandLineOptions & {_: string[]}) | null = null;
+
+export const getParsedCli = (): CommandLineOptions & {_: string[]} => {
+	parsedCli ??= minimist<CommandLineOptions>(process.argv.slice(2), {
+		boolean: BooleanFlags,
+		default: booleanDefaults,
+	});
+	return parsedCli;
 };
 
-export const quietFlagProvided = () => parsedCli.quiet || parsedCli.q;
+export const quietFlagProvided = (
+	commandLine: Pick<CommandLineOptions, 'quiet' | 'q'> = getParsedCli(),
+) => commandLine.quiet || commandLine.q;
