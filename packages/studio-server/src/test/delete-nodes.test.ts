@@ -222,7 +222,7 @@ test('deleting a JSX node broadcasts node path mutations for all clients', async
 		]);
 		expect(mutationBroadcastFileContents).toEqual([
 			interactiveSiblings,
-			output,
+			interactiveSiblings,
 		]);
 
 		events.length = 0;
@@ -244,8 +244,8 @@ test('deleting a JSX node broadcasts node path mutations for all clients', async
 		]);
 		expect(mutationBroadcastFileContents).toEqual([
 			interactiveSiblings,
-			output,
 			interactiveSiblings,
+			output,
 		]);
 	} finally {
 		unsubscribeClientSequencePropsWatchers(clientId);

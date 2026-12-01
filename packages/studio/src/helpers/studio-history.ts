@@ -3,7 +3,7 @@ import {getBrowserStudioOperations} from './browser-studio-operations';
 import {getPreviewServerConnectionState} from './preview-server-events';
 import {
 	getConfirmedSourceHistory,
-	getObservedSourceRedoMoves,
+	invalidateObservedSourceRedoMoves,
 	getSourceHistoryView,
 	receiveSourceHistory,
 	reserveHistoryPosition,
@@ -23,7 +23,7 @@ type RedoBranch = {
 };
 const guides: Record<HistoryDirection, GuideEntry[]> = {undo: [], redo: []};
 const listeners = new Set<() => void>();
-let discard: RedoBranch | null = null;
+let pendingDiscard: RedoBranch | null = null;
 let guideRevision = 0;
 let cached: {
 	source: ReturnType<typeof getSourceHistoryView>;
@@ -63,12 +63,10 @@ export const getStudioHistorySnapshot = () => {
 		guide: GuideEntry | null,
 	): ReplayTarget | null => {
 		const entry = source[direction].at(-1);
-		if (
-			!entry ||
-			(direction === 'redo' && discard?.moves.has(entry.operationId)) ||
-			(guide !== null && guide.position > entry.position)
-		)
+		if (!entry || (guide !== null && guide.position > entry.position)) {
 			return guide;
+		}
+
 		return {type: 'source', ...entry};
 	};
 
@@ -85,7 +83,7 @@ export const getStudioHistorySnapshot = () => {
 
 const discardObservedRedo = (branch: RedoBranch) => {
 	runAfterSourceMutations(async () => {
-		if (discard !== branch) return;
+		if (pendingDiscard !== branch) return;
 		const state = getConfirmedSourceHistory();
 		const stillObserved =
 			state.sessionId === branch.sessionId &&
@@ -120,33 +118,31 @@ const discardObservedRedo = (branch: RedoBranch) => {
 			}
 		}
 
-		if (discard === branch) {
-			discard = null;
-			notify();
-		}
+		if (pendingDiscard === branch) pendingDiscard = null;
 	});
 };
 
 export const retryGuideRedoDiscard = () => {
-	if (discard?.offline) discardObservedRedo(discard);
+	if (pendingDiscard?.offline) discardObservedRedo(pendingDiscard);
 };
 
 export const recordGuideEdit = (edit: GuideEdit) => {
+	guides.redo.length = 0;
+	guides.undo.push({type: 'guide', edit, position: reserveHistoryPosition()});
+	if (guides.undo.length > 100) guides.undo.shift();
+
 	const source = getConfirmedSourceHistory();
-	const moves = getObservedSourceRedoMoves();
+	const moves = invalidateObservedSourceRedoMoves();
 	if (source.sessionId !== null && moves.size > 0) {
-		discard = {
+		pendingDiscard = {
 			sessionId: source.sessionId,
 			revision: source.revision,
 			moves,
 			offline: getPreviewServerConnectionState().type !== 'connected',
 		};
-		discardObservedRedo(discard);
+		discardObservedRedo(pendingDiscard);
 	}
 
-	guides.redo.length = 0;
-	guides.undo.push({type: 'guide', edit, position: reserveHistoryPosition()});
-	if (guides.undo.length > 100) guides.undo.shift();
 	notify();
 };
 

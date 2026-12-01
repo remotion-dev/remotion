@@ -21,7 +21,7 @@ import {
 import {formatLogFileLocation} from './format-log-file-location';
 import {getLiveEventsListener, waitForLiveEventsListener} from './live-events';
 import {finishHistoryAfterSourceWrite} from './routes/source-file-write-queue';
-import {broadcastSequenceNodePathMutation} from './sequence-node-path-mutation';
+import {publishCommittedSequenceNodePathMutation} from './sequence-node-path-mutation';
 import {
 	getRequestHistoryId,
 	validateSourceMutation,
@@ -503,8 +503,9 @@ export function replaySourceHistory(
 	const to = isUndo ? redoStack : undoStack;
 	const entry = from.at(-1);
 	if (!entry) return {success: false, reason: `Nothing to ${direction}`};
+	const registry = getFileWatcherRegistry();
 	for (const snapshot of entry.snapshots)
-		getFileWatcherRegistry().getExternalSourceRevision(snapshot.filePath);
+		registry.getExternalSourceRevision(snapshot.filePath);
 	validateSourceMutation();
 	if (
 		entry !== from.at(-1) ||
@@ -555,24 +556,22 @@ export function replaySourceHistory(
 			},
 		];
 	});
-	const nodePathMutation =
-		files.length === 0
-			? null
-			: broadcastSequenceNodePathMutation(
-					files,
-					null,
-					entry.suppressHmrOnFileRestore,
-				);
 	const attempted: UndoEntrySnapshot[] = [];
 	const rollbackContents = isUndo ? 'newContents' : 'oldContents';
 	try {
 		for (const snapshot of snapshots) {
-			getFileWatcherRegistry().getExternalSourceRevision(snapshot.filePath);
+			registry.getExternalSourceRevision(snapshot.filePath);
 			if (from.at(-1) !== entry) break;
 			if (snapshot.oldContents === snapshot.newContents) continue;
 			attempted.push(snapshot);
 			restoreSnapshot(snapshot, contents, entry.suppressHmrOnFileRestore);
 		}
+
+		for (const snapshot of snapshots) {
+			registry.getExternalSourceRevision(snapshot.filePath);
+		}
+
+		validateSourceMutation();
 	} catch (err) {
 		rollbackSnapshots(
 			attempted,
@@ -603,6 +602,14 @@ export function replaySourceHistory(
 		cleanupWatchers();
 	}
 
+	const nodePathMutation =
+		files.length === 0
+			? null
+			: publishCommittedSequenceNodePathMutation(
+					files,
+					null,
+					entry.suppressHmrOnFileRestore,
+				);
 	logFileAction(
 		isUndo ? entry.description.undoMessage : entry.description.redoMessage,
 		entry.filePath,

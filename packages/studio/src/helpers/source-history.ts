@@ -24,6 +24,7 @@ let backend: SourceHistorySnapshot = {
 let positions = new Map<string, number>();
 let lastCommittedEdit = 0;
 const pending = new Map<string, PendingOperation>();
+const invalidatedRedoMoves = new Set<string>();
 const listeners = new Set<() => void>();
 let view = {
 	undo: [] as PositionedEntry[],
@@ -33,7 +34,7 @@ let view = {
 
 export const getSourceHistoryView = () => view;
 export const getConfirmedSourceHistory = () => backend;
-export const getObservedSourceRedoMoves = () => {
+const getObservedSourceRedoMoves = () => {
 	const moves = new Set(backend.redo.map((entry) => entry.operationId));
 	for (const [id, operation] of pending) {
 		if (operation.kind === 'undo' && !operation.confirmed) moves.add(id);
@@ -78,6 +79,18 @@ const publish = () => {
 		}
 	}
 
+	if (invalidatedRedoMoves.size > 0) {
+		const liveMoves = getObservedSourceRedoMoves();
+		for (const id of invalidatedRedoMoves) {
+			if (!liveMoves.has(id)) invalidatedRedoMoves.delete(id);
+		}
+
+		const invalidated = redo.findLastIndex((entry) =>
+			invalidatedRedoMoves.has(entry.operationId),
+		);
+		redo.splice(0, invalidated + 1);
+	}
+
 	view = {undo, redo, lastEditPosition};
 	reconcileOptimisticEffectHistory(
 		new Set([
@@ -87,6 +100,14 @@ const publish = () => {
 		]),
 	);
 	for (const listener of listeners) listener();
+};
+
+export const invalidateObservedSourceRedoMoves = () => {
+	const moves = getObservedSourceRedoMoves();
+	const {size} = invalidatedRedoMoves;
+	for (const id of moves) invalidatedRedoMoves.add(id);
+	if (invalidatedRedoMoves.size !== size) publish();
+	return moves;
 };
 
 const acceptSnapshot = (snapshot: SourceHistorySnapshot, initial: boolean) => {
@@ -137,7 +158,11 @@ export const startSourceHistorySession = (snapshot: SourceHistorySnapshot) => {
 		return;
 	}
 
-	if (backend.sessionId !== null) pending.clear();
+	if (backend.sessionId !== null) {
+		pending.clear();
+		invalidatedRedoMoves.clear();
+	}
+
 	positions.clear();
 	acceptSnapshot(snapshot, true);
 };

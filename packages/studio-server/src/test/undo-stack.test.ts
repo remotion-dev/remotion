@@ -2,6 +2,7 @@ import {expect, test} from 'bun:test';
 import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import type {SequenceNodePathMutation} from '@remotion/studio-shared';
 import {
 	createFileWatcherRegistry,
 	setFileWatcherRegistry,
@@ -17,17 +18,23 @@ import {
 	pushTransactionToUndoStack,
 } from '../preview-server/undo-stack';
 
-test('undo and redo restore every file in a transaction', () => {
+const writes = ['first', 'last'];
+
+test.each(writes)('two-file replay conflict after the %s write', (after) => {
 	clearUndoStackForTests();
 	const cleanupFileWatcher = setFileWatcherRegistry(
 		createFileWatcherRegistry(),
 	);
+	const publishedMutations: SequenceNodePathMutation[] = [];
 	const cleanupLiveEvents = setLiveEventsListener({
 		getClientIds: () => [],
 		addNewClientListener: () => () => undefined,
 		closeConnections: () => Promise.resolve(),
 		router: () => Promise.resolve(),
-		sendEventToClient: () => undefined,
+		sendEventToClient: (event) => {
+			if (event.type === 'sequence-node-paths-remapped')
+				publishedMutations.push(event.mutation);
+		},
 		sendEventToClientId: () => true,
 	});
 	const dir = mkdtempSync(join(tmpdir(), 'remotion-undo-stack-'));
@@ -45,14 +52,18 @@ test('undo and redo restore every file in a transaction', () => {
 					oldContents: 'old first',
 					newContents: 'new first',
 					logLine: 1,
-					nodePathRemappings: null,
+					nodePathRemappings: [
+						{oldNodePath: ['body', 0], newNodePath: ['body', 1]},
+					],
 				},
 				{
 					filePath: secondFile,
 					oldContents: 'old second',
 					newContents: 'new second',
 					logLine: 1,
-					nodePathRemappings: null,
+					nodePathRemappings: [
+						{oldNodePath: ['body', 1], newNodePath: ['body', 2]},
+					],
 				},
 			],
 			logLevel: 'error',
@@ -80,7 +91,9 @@ test('undo and redo restore every file in a transaction', () => {
 			),
 		).toEqual({
 			success: true,
-			nodePathMutation: null,
+			nodePathMutation: expect.objectContaining({
+				applyWithoutFastRefresh: true,
+			}),
 			route: '/Before',
 		});
 		expect(readFileSync(firstFile, 'utf-8')).toBe('old first');
@@ -98,7 +111,9 @@ test('undo and redo restore every file in a transaction', () => {
 			),
 		).toEqual({
 			success: true,
-			nodePathMutation: null,
+			nodePathMutation: expect.objectContaining({
+				applyWithoutFastRefresh: true,
+			}),
 			route: '/After',
 		});
 		expect(readFileSync(firstFile, 'utf-8')).toBe('new first');
@@ -108,9 +123,13 @@ test('undo and redo restore every file in a transaction', () => {
 			{id, operationId: 'redo', order: 3},
 		]);
 		expect(replaySourceHistory('undo', null).success).toBe(true);
+		expect(publishedMutations).toHaveLength(3);
+		publishedMutations.length = 0;
+		const triggerFile = after === 'first' ? firstFile : secondFile;
+		const externalFile = after === 'first' ? secondFile : firstFile;
 		const stopEditing = subscribeToStudioSourceWrites((file, contents) => {
-			if (file === firstFile && contents === 'new first') {
-				writeFileSync(secondFile, 'external second');
+			if (file === triggerFile && contents.startsWith('new')) {
+				writeFileSync(externalFile, 'external edit');
 			}
 		});
 		try {
@@ -119,8 +138,13 @@ test('undo and redo restore every file in a transaction', () => {
 			stopEditing();
 		}
 
-		expect(readFileSync(firstFile, 'utf-8')).toBe('old first');
-		expect(readFileSync(secondFile, 'utf-8')).toBe('external second');
+		expect(readFileSync(firstFile, 'utf-8')).toBe(
+			after === 'first' ? 'old first' : 'external edit',
+		);
+		expect(readFileSync(secondFile, 'utf-8')).toBe(
+			after === 'first' ? 'external edit' : 'old second',
+		);
+		expect(publishedMutations).toEqual([]);
 		expect(getSourceHistorySnapshot()).toEqual({
 			...history,
 			revision: 5,

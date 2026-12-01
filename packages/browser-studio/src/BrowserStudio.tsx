@@ -1,6 +1,7 @@
 import type {
 	BrowserStudioOperations,
 	RenderDefaults,
+	UndoRequest,
 } from '@remotion/studio-shared';
 import {studioHtml} from '@remotion/studio-shared/studio-html';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
@@ -911,9 +912,34 @@ export const BrowserStudio: React.FC<BrowserStudioProps> = ({
 			subscribeToEvent,
 			withHistoryId,
 		});
-		const iframeOperations = {
+		// Custom Studio releases can call replay without a target and use nullable
+		// filenames only to determine which buttons to enable.
+		const historyRequest = (
+			request: Partial<UndoRequest> | undefined,
+		): UndoRequest => ({
+			...request,
+			expectedEntryId: request?.expectedEntryId ?? null,
+		});
+		const iframeOperations: BrowserStudioOperations = {
 			...browserStudioOperations,
-			subscribeToEvent,
+			undo: (request) => browserStudioOperations.undo(historyRequest(request)),
+			redo: (request) => browserStudioOperations.redo(historyRequest(request)),
+			subscribeToEvent: (listener) =>
+				subscribeToEvent((event) => {
+					if (
+						event.type === 'init' ||
+						event.type === 'undo-redo-stack-changed'
+					) {
+						const historyEvent = {
+							...event,
+							undoFile: event.history.undo.at(-1)?.id ?? null,
+							redoFile: event.history.redo.at(-1)?.id ?? null,
+						};
+						listener(historyEvent);
+					} else {
+						listener(event);
+					}
+				}),
 			withHistoryId,
 		};
 
