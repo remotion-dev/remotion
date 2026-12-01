@@ -48,7 +48,7 @@ const openBankAt = async (src: string, timestamp: number) => {
 test.each([0, 1 / 30])(
 	'reuses a decoder before a delayed fractional first frame when starting at %s seconds',
 	async (initialTimestamp) => {
-		const mediaCache = makeMediaCache();
+		const mediaCache = makeMediaCache(null);
 		const NativeVideoDecoder = globalThis.VideoDecoder;
 		let decodersCreated = 0;
 		globalThis.VideoDecoder = new Proxy(NativeVideoDecoder, {

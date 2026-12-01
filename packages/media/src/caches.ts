@@ -9,7 +9,7 @@ import {makeKeyframeManager} from './video-extraction/keyframe-manager';
 // Frames can be out of order, but we don't expect them to be more than 0.2 seconds out of order
 export const getSafeWindowOfMonotonicity = (fps: number) => (0.2 * 30) / fps;
 
-export const makeMediaCache = (cacheBudget: number | null = null) => {
+export const makeMediaCache = (cacheBudget: number | null) => {
 	let offlineWaits = 0;
 	const renderHandles = new Set<{
 		scope: DelayRenderScope;
@@ -123,7 +123,7 @@ export const makeMediaCache = (cacheBudget: number | null = null) => {
 
 export type MediaCache = ReturnType<typeof makeMediaCache>;
 
-export const globalMediaCache = makeMediaCache();
+export const globalMediaCache = makeMediaCache(null);
 export const {keyframeManager, audioManager, getTotalCacheStats} =
 	globalMediaCache;
 

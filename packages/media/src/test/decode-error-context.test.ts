@@ -26,7 +26,7 @@ test('identifies the audio track when audio support fails', async () => {
 	const support = vi
 		.spyOn(InputAudioTrack.prototype, 'canDecode')
 		.mockResolvedValue(false);
-	const mediaCache = makeMediaCache();
+	const mediaCache = makeMediaCache(null);
 	try {
 		const result = await extractFrameAndAudio({...params, mediaCache});
 		expect(result.type).toBe('cannot-decode');
@@ -48,7 +48,7 @@ test('preserves a video decoder exception and the failing timestamp', async () =
 		.mockImplementation(async function* () {
 			yield await Promise.reject(cause);
 		});
-	const mediaCache = makeMediaCache();
+	const mediaCache = makeMediaCache(null);
 	try {
 		const result = await extractFrameAndAudio({
 			...params,
