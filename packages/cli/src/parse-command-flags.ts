@@ -11,54 +11,102 @@ const isScopedCommand = (
 ): name is keyof typeof commandFlags =>
 	name === 'render' || name === 'still' || name === 'benchmark';
 
-const positionalsFromCommand = (
-	argv: string[],
-	allowLeadingValue: ((flag: string, next: string) => boolean) | null,
-) =>
-	minimist(argv, {
-		boolean: BooleanFlags,
-		stopEarly: true,
-		onFlag: () => false,
-		allowSeparateValue: allowLeadingValue
-			? (flag, _positionalCount, next) => allowLeadingValue(flag, next)
-			: undefined,
-	})._;
+type LeadingValue = (flag: string, next: string) => boolean;
+
+const outputPathFlags: ReadonlySet<string> = new Set([
+	'output',
+	'separate-audio-to',
+	'image-sequence-pattern',
+] satisfies (keyof CommandLineFor)[]);
+
+const getCommandAfterLeadingFlags = (argv: string[]) => {
+	const candidates = new Set(argv.filter(isScopedCommand));
+	if (candidates.size === 0) {
+		return null;
+	}
+
+	const separator = argv.indexOf('--');
+	const beforeSeparator = separator === -1 ? argv : argv.slice(0, separator);
+	const commandIndex = (allowLeadingValue: LeadingValue | null) => {
+		const tail = minimist(beforeSeparator, {
+			boolean: BooleanFlags,
+			stopEarly: true,
+			onFlag: () => false,
+			allowSeparateValue: allowLeadingValue
+				? (flag, _positionalCount, next) => allowLeadingValue(flag, next)
+				: undefined,
+		})._;
+		if (tail.length > 0) {
+			return beforeSeparator.length - tail.length;
+		}
+
+		return separator === -1 ? argv.length : separator + 1;
+	};
+
+	const legacyIndex = commandIndex(null);
+	const legacyCommand = argv[legacyIndex];
+	if (
+		legacyCommand !== undefined &&
+		cliCommandHelp.some(({path}) => path[0] === legacyCommand)
+	) {
+		const declaredFlags = isScopedCommand(legacyCommand)
+			? new Set<string>(commandFlags[legacyCommand])
+			: getCliHelpValueFlags(legacyCommand);
+		const allowLeadingValue: LeadingValue = (flag, next) =>
+			!isScopedCommand(next) || declaredFlags.has(flag);
+		if (commandIndex(allowLeadingValue) === legacyIndex) {
+			return isScopedCommand(legacyCommand)
+				? {command: legacyCommand, allowLeadingValue}
+				: null;
+		}
+	}
+
+	const matches = [...candidates].flatMap((command) => {
+		const flags: readonly string[] = commandFlags[command];
+		const allowLeadingValue: LeadingValue = (flag, next) =>
+			!isScopedCommand(next) ||
+			(commandFlags[next] as readonly string[]).includes(flag) ||
+			(outputPathFlags.has(flag) && flags.includes(flag));
+		const index = commandIndex(allowLeadingValue);
+		return argv[index] === command
+			? [{command, flags, index, allowLeadingValue}]
+			: [];
+	});
+	if (matches.length < 2) {
+		return matches[0] ?? null;
+	}
+
+	const lastCommandIndex = Math.max(...matches.map(({index}) => index));
+	const trailingFlags = new Set<string>();
+	minimist(beforeSeparator.slice(lastCommandIndex + 1), {
+		onFlag: (flag, argument) => {
+			if (argument.startsWith('--')) {
+				trailingFlags.add(flag);
+			}
+
+			return false;
+		},
+		allowSeparateValue: () => false,
+	});
+	return (
+		matches
+			.map((match) => ({
+				...match,
+				supported: [...trailingFlags].filter((flag) =>
+					match.flags.includes(flag),
+				).length,
+			}))
+			.sort((a, b) => b.supported - a.supported || b.index - a.index)[0] ?? null
+	);
+};
 
 export const parseCommandFlags = (
 	argv: string[],
 ): (CommandLineFor & {_: string[]}) | null => {
-	let command = argv[0];
-	let declaredValueFlags: ReadonlySet<string> | null = null;
-	const allowLeadingValue = (flag: string, next: string) =>
-		!isScopedCommand(next) ||
-		(declaredValueFlags === null
-			? (commandFlags[next] as readonly string[]).includes(flag)
-			: declaredValueFlags.has(flag));
-
-	if (command?.startsWith('-') && argv.some(isScopedCommand)) {
-		const legacyPositionals = positionalsFromCommand(argv, null);
-		const legacyCommand = legacyPositionals[0];
-		if (
-			legacyCommand !== undefined &&
-			cliCommandHelp.some(({path}) => path[0] === legacyCommand)
-		) {
-			declaredValueFlags = isScopedCommand(legacyCommand)
-				? new Set<string>(commandFlags[legacyCommand])
-				: getCliHelpValueFlags(legacyCommand);
-			// stopEarly returns the command and its entire tail, even for repeated names.
-			if (
-				positionalsFromCommand(argv, allowLeadingValue).length !==
-				legacyPositionals.length
-			) {
-				declaredValueFlags = null;
-			}
-		}
-
-		command =
-			declaredValueFlags === null
-				? positionalsFromCommand(argv, allowLeadingValue)[0]
-				: legacyCommand;
-	}
+	const leading = argv[0]?.startsWith('-')
+		? getCommandAfterLeadingFlags(argv)
+		: null;
+	const command = leading?.command ?? argv[0];
 
 	if (!isScopedCommand(command)) {
 		return null;
@@ -72,8 +120,8 @@ export const parseCommandFlags = (
 		boolean: BooleanFlags,
 		default: booleanDefaults,
 		allowSeparateValue: (flag, positionalCount, next) =>
-			positionalCount === 0
-				? allowLeadingValue(flag, next)
+			positionalCount === 0 && leading
+				? leading.allowLeadingValue(flag, next)
 				: longFlags.has(flag),
 		onFlag: (flag, argument) => {
 			const long = argument.startsWith('--');
