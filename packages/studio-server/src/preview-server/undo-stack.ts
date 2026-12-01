@@ -144,8 +144,17 @@ function broadcastState() {
 	});
 }
 
-const entryTouchesFile = (entry: UndoEntry, filePath: string) => {
-	return entry.snapshots.some((snapshot) => snapshot.filePath === filePath);
+const discardHistoryThroughFile = (stack: UndoEntry[], filePath: string) => {
+	for (let index = stack.length - 1; index >= 0; index--) {
+		if (
+			stack[index].snapshots.some((snapshot) => snapshot.filePath === filePath)
+		) {
+			stack.splice(0, index + 1);
+			return index + 1;
+		}
+	}
+
+	return 0;
 };
 
 const getEntryFilePaths = (entry: UndoEntry) => {
@@ -250,28 +259,47 @@ export function pushTransactionToUndoStack({
 			return;
 		}
 
-		const externallyModified = snapshots.some(
-			({filePath}, index) =>
-				(registry?.getExternalSourceRevision(filePath) ?? 0) !==
-				versions[index],
-		);
-		const hasChanges =
-			entryType === 'reorder-effect' ||
-			snapshots.some(
-				({oldContents, newContents, nodePathRemappings}) =>
-					oldContents !== newContents ||
-					nodePathRemappings?.some(
-						({oldNodePath, newNodePath}) =>
-							JSON.stringify(oldNodePath) !== JSON.stringify(newNodePath),
-					),
-			);
-		if (externallyModified || !hasChanges) {
+		let externallyModified = false;
+		const survivingFiles: string[] = [];
+		for (const [index, snapshot] of snapshots.entries()) {
+			const {filePath, oldContents, newContents, nodePathRemappings} = snapshot;
+			if (
+				(registry?.getExternalSourceRevision(filePath) ?? 0) !== versions[index]
+			) {
+				externallyModified = true;
+				continue;
+			}
+
+			if (
+				entryType === 'reorder-effect' ||
+				oldContents !== newContents ||
+				nodePathRemappings?.some(
+					({oldNodePath, newNodePath}) =>
+						JSON.stringify(oldNodePath) !== JSON.stringify(newNodePath),
+				)
+			) {
+				survivingFiles.push(filePath);
+			}
+		}
+
+		if (survivingFiles.length === 0) {
 			cleanupWatchers();
 			return;
 		}
 
 		lastEditRevision = ++revision;
 		lastEditId = id;
+		redoStack.length = 0;
+		if (externallyModified) {
+			for (const filePath of survivingFiles) {
+				discardHistoryThroughFile(undoStack, filePath);
+			}
+
+			cleanupWatchers();
+			broadcastState();
+			return;
+		}
+
 		const entry: UndoEntry = {
 			id,
 			order: revision,
@@ -287,7 +315,6 @@ export function pushTransactionToUndoStack({
 		undoStack.push(entry);
 		for (const snapshot of snapshots) ensureWatching(snapshot.filePath);
 		if (undoStack.length > MAX_ENTRIES) undoStack.shift();
-		redoStack.length = 0;
 		cleanupWatchers();
 
 		RenderInternals.Log.verbose(
@@ -344,51 +371,29 @@ function ensureWatching(filePath: string) {
 }
 
 function invalidateForFile(filePath: string) {
-	let changed = false;
-
-	let lastUndoIndex = -1;
-	for (let i = undoStack.length - 1; i >= 0; i--) {
-		if (entryTouchesFile(undoStack[i], filePath)) {
-			lastUndoIndex = i;
-			break;
-		}
-	}
-
-	if (lastUndoIndex !== -1) {
-		const removed = lastUndoIndex + 1;
-		undoStack.splice(0, removed);
-		changed = true;
+	const removedUndo = discardHistoryThroughFile(undoStack, filePath);
+	if (removedUndo > 0) {
 		RenderInternals.Log.verbose(
 			{indent: false, logLevel: storedLogLevel},
 			RenderInternals.chalk.gray(
-				`Undo stack: ${filePath} was externally modified, removed ${removed} entries (${undoStack.length} items)`,
+				`Undo stack: ${filePath} was externally modified, removed ${removedUndo} entries (${undoStack.length} items)`,
 			),
 		);
 	}
 
-	let lastRedoIndex = -1;
-	for (let i = redoStack.length - 1; i >= 0; i--) {
-		if (entryTouchesFile(redoStack[i], filePath)) {
-			lastRedoIndex = i;
-			break;
-		}
-	}
-
-	if (lastRedoIndex !== -1) {
-		const removed = lastRedoIndex + 1;
-		redoStack.splice(0, removed);
-		changed = true;
+	const removedRedo = discardHistoryThroughFile(redoStack, filePath);
+	if (removedRedo > 0) {
 		RenderInternals.Log.verbose(
 			{indent: false, logLevel: storedLogLevel},
 			RenderInternals.chalk.gray(
-				`Redo stack: ${filePath} was externally modified, removed ${removed} entries (${redoStack.length} items)`,
+				`Redo stack: ${filePath} was externally modified, removed ${removedRedo} entries (${redoStack.length} items)`,
 			),
 		);
 	}
 
 	cleanupWatchers();
 
-	if (changed) {
+	if (removedUndo > 0 || removedRedo > 0) {
 		revision++;
 		broadcastState();
 	}
