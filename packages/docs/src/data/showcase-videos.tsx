@@ -437,6 +437,30 @@ export const showcaseVideos: ShowcaseVideo[] = [
 			},
 		],
 	},
+	{
+		title: 'Yadokari Agent launch film',
+		type: 'mux_video',
+		muxId: 'El9rVqYrNlap2exFfe2qi101iN8niun01QCWcWvolORuE',
+		description:
+			'A 33-second launch film for an AI agent product, built with Remotion and Claude Code. Every scene is a React component, including a 3D Mac mini, a canvas knowledge graph and iOS-style notifications. Motion is keyed to a measured beat grid of the music.',
+		height: 1080,
+		width: 1920,
+		submittedOn: new Date('12-01-2026'),
+		links: [
+			{
+				type: 'video',
+				url: 'https://www.youtube.com/watch?v=7M_BQwXz8ZA',
+			},
+			{
+				type: 'website',
+				url: 'https://yadokari-agent.com',
+			},
+		],
+		author: {
+			url: 'https://x.com/yadokari_agent',
+			name: 'PlanitAI',
+		},
+	},
 	/*
   {
 		title: 'Clippulse - Animated social media videos',
