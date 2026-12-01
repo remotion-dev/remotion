@@ -65,7 +65,8 @@ export const processNode = async ({
 	transformStyleCache: TransformStyleCache;
 	isolatedElements: WeakSet<Element>;
 }): Promise<ProcessNodeReturnValue> => {
-	const preserve3d = preserves3d(getComputedStyle(element));
+	const preserve3d =
+		!isolatedElements.has(element) && preserves3d(getComputedStyle(element));
 	using transforms = calculateTransforms({
 		element,
 		rootElement,
@@ -79,10 +80,12 @@ export const processNode = async ({
 		return {type: 'skip-children'};
 	}
 
-	// When backfaceVisibility is 'hidden', don't render if the element is rotated
-	// to show its backface. The backface is visible when the z-component of the
-	// transformed normal vector (0, 0, 1) is negative, which corresponds to m33 < 0.
-	if (computedStyle.backfaceVisibility === 'hidden' && totalMatrix.m33 < 0) {
+	// Browsers treat the back face as visible when the z component of the
+	// plane's transformed normal is negative, which also accounts for perspective.
+	if (
+		computedStyle.backfaceVisibility === 'hidden' &&
+		totalMatrix.inverse().m33 < 0
+	) {
 		return {type: 'skip-children'};
 	}
 
@@ -193,7 +196,6 @@ export const processNode = async ({
 			is3DPrecomposition,
 		});
 
-		const onlyRoot = preserve3d && !needsGroup;
 		const tempContext = await createLayer({
 			transparent: true,
 			cutout: layerRect,
@@ -203,7 +205,7 @@ export const processNode = async ({
 			scale: layerScale,
 			onlyBackgroundClipText: false,
 			waitForPageResponsiveness,
-			onlyRoot,
+			onlyRoot: preserve3d,
 		});
 		if (waitForPageResponsiveness !== null) {
 			await waitForPageResponsiveness();
@@ -351,9 +353,10 @@ export const processNode = async ({
 			context.globalCompositeOperation = precompositing.needsBlendMode;
 		}
 
-		const finishOpacity = needsGroup
-			? setOpacity({ctx: context, opacity})
-			: () => {};
+		const finishOpacity =
+			needsGroup || is3DPrecomposition
+				? setOpacity({ctx: context, opacity})
+				: () => {};
 
 		drawPrecomposedCanvas();
 
@@ -376,7 +379,7 @@ export const processNode = async ({
 			canvasHeight: precomposeRect.height,
 		});
 
-		return onlyRoot
+		return preserve3d
 			? {type: 'continue', cleanupAfterChildren: null}
 			: {type: 'skip-children'};
 	}

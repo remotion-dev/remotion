@@ -110,6 +110,28 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 			</div>
 		</div>
 	),
+	'child behind its parent': (
+		<div style={preserve3d}>
+			<div style={{...box('red', {}), transformStyle: 'preserve-3d'}}>
+				<div style={box('blue', {transform: 'translateZ(-30px)'}, true)} />
+			</div>
+		</div>
+	),
+	'planes of nested contexts interleave': (
+		<div style={preserve3d}>
+			<div style={preserve3d}>
+				<div style={box('red', {transform: 'translateZ(10px)'})} />
+				<div
+					style={{
+						...box('orange', {transform: 'translateZ(50px)'}),
+						left: 80,
+						top: 5,
+					}}
+				/>
+			</div>
+			<div style={box('blue', {transform: 'translateZ(30px)'}, true)} />
+		</div>
+	),
 };
 
 const rotatedScenes: Record<string, React.ReactNode> = {
@@ -192,6 +214,114 @@ const rotatedScenes: Record<string, React.ReactNode> = {
 			<div style={box('red', {transform: 'rotateX(70deg)'}, true)} />
 		</div>
 	),
+	'two planes crossing': (
+		<div style={{...preserve3d, transform: 'rotateX(-20deg) rotateY(25deg)'}}>
+			<div
+				style={box('red', {left: 40, top: 40, transform: 'rotateY(60deg)'})}
+			/>
+			<div
+				style={box('blue', {left: 40, top: 40, transform: 'rotateY(-60deg)'})}
+			/>
+		</div>
+	),
+	'three planes crossing': (
+		<div style={{...preserve3d, transform: 'rotateX(-30deg) rotateY(30deg)'}}>
+			<div style={box('red', {left: 40, top: 40})} />
+			<div
+				style={box('blue', {left: 40, top: 40, transform: 'rotateY(90deg)'})}
+			/>
+			<div
+				style={box('green', {left: 40, top: 40, transform: 'rotateX(90deg)'})}
+			/>
+		</div>
+	),
+	'translucent planes crossing under perspective': (
+		<div style={{...preserve3d, perspective: 300}}>
+			<div
+				style={box('rgba(255, 0, 0, 0.6)', {
+					left: 40,
+					top: 40,
+					transform: 'rotateY(50deg)',
+				})}
+			/>
+			<div
+				style={box('rgba(0, 0, 255, 0.6)', {
+					left: 40,
+					top: 40,
+					transform: 'rotateY(-50deg)',
+				})}
+			/>
+		</div>
+	),
+	'child behind its tilted parent': (
+		<div style={{...preserve3d, transform: 'rotateY(30deg)'}}>
+			<div style={{...box('red', {}), transformStyle: 'preserve-3d'}}>
+				<div style={box('blue', {transform: 'translateZ(-30px)'}, true)} />
+			</div>
+		</div>
+	),
+	'planes of nested contexts interleave in a tilted parent': (
+		<div style={{...preserve3d, transform: 'rotateY(35deg)'}}>
+			<div style={preserve3d}>
+				<div style={box('red', {transform: 'translateZ(10px)'})} />
+				<div
+					style={{
+						...box('orange', {transform: 'translateZ(50px)'}),
+						left: 80,
+						top: 5,
+					}}
+				/>
+			</div>
+			<div style={box('blue', {transform: 'translateZ(30px)'}, true)} />
+		</div>
+	),
+	'opacity applies to a flattened group once': (
+		<div style={{...flat, perspective: 300}}>
+			<div style={{...flat, opacity: 0.5, transform: 'rotateY(30deg)'}}>
+				<div style={box('red', {})} />
+				<div style={box('blue', {}, true)} />
+			</div>
+		</div>
+	),
+	'back face decided by the viewing angle': (
+		<div style={{...flat, perspective: 200, perspectiveOrigin: '300px 50%'}}>
+			<div
+				style={box('red', {
+					width: 60,
+					transform: 'rotateY(100deg)',
+					backfaceVisibility: 'hidden',
+				})}
+			/>
+			<div
+				style={box(
+					'blue',
+					{
+						width: 60,
+						transform: 'rotateY(-80deg)',
+						backfaceVisibility: 'hidden',
+					},
+					true,
+				)}
+			/>
+		</div>
+	),
+	'plane magnified by perspective': (
+		<div style={{...flat, perspective: 300}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 75,
+					top: 75,
+					width: 30,
+					height: 30,
+					transform: 'translateZ(200px)',
+					border: '2px solid black',
+					borderRadius: 8,
+					backgroundImage: 'linear-gradient(90deg, red 50%, white 50%)',
+				}}
+			/>
+		</div>
+	),
 };
 
 const grid = (scenes: Record<string, React.ReactNode>, columns: number) => {
@@ -223,11 +353,11 @@ const grid = (scenes: Record<string, React.ReactNode>, columns: number) => {
 };
 
 export const preserve3dAxisAligned = {
-	...grid(axisAlignedScenes, 4),
+	...grid(axisAlignedScenes, 5),
 	id: 'preserve-3d-axis-aligned',
 } as const;
 
 export const preserve3dRotated = {
-	...grid(rotatedScenes, 4),
+	...grid(rotatedScenes, 5),
 	id: 'preserve-3d-rotated',
 } as const;
