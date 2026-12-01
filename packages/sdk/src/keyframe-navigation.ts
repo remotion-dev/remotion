@@ -5,6 +5,9 @@ const isKeyframeInTimelineRange = (
 	return frame >= 0 && frame < durationInFrames;
 };
 
+const snapToTimelineFrame = (frame: number, durationInFrames: number) =>
+	Math.min(Math.round(frame), durationInFrames - 1);
+
 export const getPreviousKeyframeDisplayFrame = (
 	keyframes: readonly {frame: number}[],
 	currentDisplayFrame: number,
@@ -12,12 +15,16 @@ export const getPreviousKeyframeDisplayFrame = (
 ): number | null => {
 	let previous: number | null = null;
 	for (const keyframe of keyframes) {
+		if (!isKeyframeInTimelineRange(keyframe.frame, durationInFrames)) {
+			continue;
+		}
+
+		const frame = snapToTimelineFrame(keyframe.frame, durationInFrames);
 		if (
-			isKeyframeInTimelineRange(keyframe.frame, durationInFrames) &&
-			keyframe.frame < currentDisplayFrame &&
-			(previous === null || keyframe.frame > previous)
+			frame < currentDisplayFrame &&
+			(previous === null || frame > previous)
 		) {
-			previous = keyframe.frame;
+			previous = frame;
 		}
 	}
 
@@ -31,12 +38,13 @@ export const getNextKeyframeDisplayFrame = (
 ): number | null => {
 	let next: number | null = null;
 	for (const keyframe of keyframes) {
-		if (
-			isKeyframeInTimelineRange(keyframe.frame, durationInFrames) &&
-			keyframe.frame > currentDisplayFrame &&
-			(next === null || keyframe.frame < next)
-		) {
-			next = keyframe.frame;
+		if (!isKeyframeInTimelineRange(keyframe.frame, durationInFrames)) {
+			continue;
+		}
+
+		const frame = snapToTimelineFrame(keyframe.frame, durationInFrames);
+		if (frame > currentDisplayFrame && (next === null || frame < next)) {
+			next = frame;
 		}
 	}
 
