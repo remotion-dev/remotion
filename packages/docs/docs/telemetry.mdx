@@ -244,7 +244,7 @@ await renderMediaOnWeb({
 </TabItem>
 <TabItem value="cli">
 
-Pass your private key to [`--license-key`](/docs/options/license-key).
+The local, Lambda, and Cloud Run render commands use the public key set in [`Config.setPublicLicenseKey()`](/docs/config#setpubliclicensekey). To override it for one render, pass a public key (`rm_pub_…`) with [`--public-license-key`](/docs/options/public-license-key) or a private key (`rm_sec_…`) with [`--license-key`](/docs/options/license-key). The private key flag takes precedence when both flags are set. Both flags accept `free-license`.
 
 </TabItem>
 <TabItem value="studio">

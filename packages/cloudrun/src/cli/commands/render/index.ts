@@ -66,6 +66,7 @@ export const renderCommand = async (
 	remotionRoot: string,
 	logLevel: LogLevel,
 ) => {
+	const licenseKey = CliInternals.getLicenseKey();
 	const {
 		serveUrl,
 		cloudRunUrl,
@@ -457,9 +458,7 @@ ${downloadName ? `		Downloaded File = ${downloadName}` : ''}
 		mediaCacheSizeInBytes,
 		preferredEffectBackend,
 		sampleRate,
-		licenseKey: BrowserSafeApis.options.licenseKeyOption.getValue({
-			commandLine: CliInternals.parsedCli,
-		}).value,
+		licenseKey,
 		isProduction:
 			BrowserSafeApis.options.isProductionOption.getValue({
 				commandLine: CliInternals.parsedCli,

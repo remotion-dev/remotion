@@ -280,12 +280,16 @@ export const lambdaCommandHelp = [
 				'force-path-style',
 				'storage-class',
 				'license-key',
+				'public-license-key',
 				'is-production',
 				'binaries-directory',
 				'quiet',
 			],
 			{
 				'image-format': 'Video Image Format',
+				'license-key': 'Private license key or "free-license".',
+				'public-license-key':
+					'Public license key or "free-license". Overrides Config.setPublicLicenseKey().',
 				'is-production':
 					'Report this render as production. Defaults to false (development).',
 				port: 'Set a custom port when selecting a composition interactively.',

@@ -27,6 +27,7 @@ import {getCompositionWithDimensionOverride} from './get-composition-with-dimens
 import {loadConfig} from './get-config-file-name';
 import {getCrfForCodec} from './get-crf-for-codec';
 import {getGitSource} from './get-github-repository';
+import {getLicenseKey} from './get-license-key';
 import {gpuCommand} from './gpu';
 import {supportsHyperlink} from './hyperlinks/is-supported';
 import {makeHyperlink} from './hyperlinks/make-link';
@@ -268,6 +269,7 @@ export const CliInternals = {
 	makeProgressBar,
 	Log,
 	getCliOptions,
+	getLicenseKey,
 	loadConfig,
 	formatBytes: StudioServerInternals.formatBytes,
 	initializeCli,
