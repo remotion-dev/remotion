@@ -6,6 +6,7 @@ import {
 	audioIteratorManager,
 	hasEnoughAudioToStartPlayback,
 } from '../audio-iterator-manager';
+import type {PreparedAudioChunk} from '../audio/audio-preview-iterator';
 import {makeNonceManager} from '../nonce-manager';
 
 const prepare = async (options?: {
@@ -91,10 +92,7 @@ const prepare = async (options?: {
 
 	const scheduleAudioNode = (
 		_node: AudioBufferSourceNode,
-		mediaTimestamp: number,
-		_originalUnloopedMediaTimestamp: number,
-		sourceOffsetInSeconds: number,
-		_sourceDurationInSeconds: number,
+		{timestamp: mediaTimestamp, sourceOffsetInSeconds}: PreparedAudioChunk,
 	): ScheduleAudioNodeResult => {
 		scheduledChunks.push(mediaTimestamp);
 		scheduledStartOffsets.push(sourceOffsetInSeconds);
@@ -322,10 +320,9 @@ test('should create more iterators when seeking ', async () => {
 	const created = manager.getAudioIteratorsCreated();
 	expect(created).toBe(2);
 
-	expect(scheduledChunks).toEqual([
-		2, 2.005333333333333, 2.026666666666667, 2.048, 2.0693333333333332,
-		2.0906666666666665,
-	]);
+	expect(
+		scheduledChunks.map((timestamp) => Math.round(timestamp * 48_000)),
+	).toEqual([96_000, 96_256, 97_280, 98_304, 99_328, 100_352]);
 });
 
 // https://github.com/remotion-dev/remotion/issues/5872#issuecomment-3541004403

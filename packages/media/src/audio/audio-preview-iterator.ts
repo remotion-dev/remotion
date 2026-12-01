@@ -1,9 +1,10 @@
 import {Internals} from 'remotion';
-import type {AudioBufferSlice} from '../make-iterator-with-priming';
+import type {AudioPadding, AudioPreviewSlice} from './pad-audio-for-resampling';
 
 export const HEALTHY_BUFFER_THRESHOLD_SECONDS = 1;
 
 export type PreparedAudioChunk = {
+	padding: AudioPadding | null;
 	buffer: AudioBuffer;
 	timestamp: number;
 	originalUnloopedMediaTimestamp: number;
@@ -18,7 +19,7 @@ export type QueuedPeriod = {
 
 export type MakeAudioIteratorOptions = {
 	startFromSecond: number;
-	iterator: AsyncGenerator<AudioBufferSlice, void, unknown>;
+	iterator: AsyncGenerator<AudioPreviewSlice, void, unknown>;
 	scheduleChunk: (chunk: PreparedAudioChunk) => AudioBufferSourceNode | null;
 	unscheduleAudioNode: (node: AudioBufferSourceNode) => boolean | void;
 };

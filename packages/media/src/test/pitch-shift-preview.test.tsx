@@ -2,8 +2,8 @@ import {Player} from '@remotion/player';
 import React from 'react';
 import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';
-import {Sequence} from 'remotion';
-import {expect, test, vi} from 'vitest';
+import {Internals, type ScheduleAudioNodeOptions, Sequence} from 'remotion';
+import {expect, test} from 'vitest';
 import {Audio} from '../audio/audio';
 import {Video} from '../video/video';
 
@@ -94,16 +94,6 @@ test('Audio and Video independently control authored and viewing-speed pitch', a
 		sampleRate: 48_000,
 		durationInSeconds: 1,
 	});
-	const originalCreateBufferSource = AudioContext.prototype.createBufferSource;
-	const createdNodes: AudioBufferSourceNode[] = [];
-	const createBufferSourceSpy = vi
-		.spyOn(AudioContext.prototype, 'createBufferSource')
-		.mockImplementation(function (this: AudioContext) {
-			const node = originalCreateBufferSource.call(this);
-			createdNodes.push(node);
-			return node;
-		});
-
 	const verify = async (
 		component: React.ComponentType<ToneFrequencyProps>,
 		sampleRate: number,
@@ -117,7 +107,10 @@ test('Audio and Video independently control authored and viewing-speed pitch', a
 			preservePitch: boolean | undefined;
 		},
 	) => {
-		createdNodes.length = 0;
+		const scheduled = new Map<
+			AudioBufferSourceNode,
+			ScheduleAudioNodeOptions
+		>();
 		const container = document.createElement('div');
 		document.body.appendChild(container);
 		const root = createRoot(container);
@@ -131,14 +124,33 @@ test('Audio and Video independently control authored and viewing-speed pitch', a
 		const StatefulComposition: React.FC = () => {
 			const [toneFrequency, setCurrentToneFrequency] = React.useState(1);
 			setToneFrequency = setCurrentToneFrequency;
+			const shared = React.useContext(Internals.SharedAudioContext);
+			const recording = React.useMemo(() => {
+				if (!shared) return null;
+				return {
+					...shared,
+					scheduleAudioNode: (options: ScheduleAudioNodeOptions) => {
+						const result = shared.scheduleAudioNode(options);
+						if (result.type === 'started') scheduled.set(options.node, options);
+						return result;
+					},
+					unscheduleAudioNode: (node: AudioBufferSourceNode) => {
+						scheduled.delete(node);
+						return shared.unscheduleAudioNode(node);
+					},
+				};
+			}, [shared]);
+
 			return (
-				<Sequence playbackRate={parentRate}>
-					{React.createElement(component, {
-						toneFrequency,
-						playbackRate,
-						preservePitch,
-					})}
-				</Sequence>
+				<Internals.SharedAudioContext.Provider value={recording}>
+					<Sequence playbackRate={parentRate}>
+						{React.createElement(component, {
+							toneFrequency,
+							playbackRate,
+							preservePitch,
+						})}
+					</Sequence>
+				</Internals.SharedAudioContext.Provider>
 			);
 		};
 
@@ -168,67 +180,68 @@ test('Audio and Video independently control authored and viewing-speed pitch', a
 		root.render(<StatefulPlayer />);
 
 		try {
-			await waitFor(
-				() => createdNodes.filter((node) => node.buffer !== null).length >= 8,
-			);
-			const getScheduledFrequency = () => {
-				for (const node of createdNodes) {
-					expect(node.context.sampleRate).toBe(sampleRate);
-				}
-
-				const buffers = createdNodes
-					.map((node) => node.buffer)
-					.filter((buffer): buffer is AudioBuffer => buffer !== null);
-				const samples = new Float32Array(
-					buffers.reduce((sum, buffer) => sum + buffer.length, 0),
+			const getScheduledFrequency = async () => {
+				await waitFor(() => scheduled.size >= 8);
+				const slices = [...scheduled.values()];
+				const start = Math.min(...slices.map((slice) => slice.scheduledTime));
+				const end = Math.max(
+					...slices.map(
+						({scheduledTime, duration, node}) =>
+							scheduledTime + duration / node.playbackRate.value,
+					),
 				);
-				let offset = 0;
-				for (const buffer of buffers) {
-					samples.set(buffer.getChannelData(0), offset);
-					offset += buffer.length;
+				const output = new OfflineAudioContext(
+					1,
+					Math.ceil((end - start) * sampleRate),
+					sampleRate,
+				);
+				for (const {node, scheduledTime, offset, duration} of slices) {
+					expect(node.context.sampleRate).toBe(sampleRate);
+					const source = output.createBufferSource();
+					source.buffer = node.buffer;
+					source.playbackRate.value = node.playbackRate.value;
+					source.connect(output.destination);
+					source.start(scheduledTime - start, offset);
+					source.stop(
+						scheduledTime - start + duration / node.playbackRate.value,
+					);
 				}
 
+				const rendered = await output.startRendering();
 				return estimateFrequency({
-					audio: samples,
-					sampleRate: buffers[0].sampleRate,
+					audio: rendered.getChannelData(0),
+					sampleRate,
 				});
 			};
 
-			expect(getScheduledFrequency() * playbackRate * parentRate).toBeCloseTo(
+			expect(await getScheduledFrequency()).toBeCloseTo(
 				440 * (preservePitch ? 1 : playbackRate * parentRate),
 				-1,
 			);
-			createdNodes.length = 0;
+			scheduled.clear();
 			if (!setToneFrequency) {
 				throw new Error('Composition did not mount.');
 			}
 
 			flushSync(() => setToneFrequency?.(1.5));
-			await waitFor(
-				() => createdNodes.filter((node) => node.buffer !== null).length >= 8,
-			);
-			expect(getScheduledFrequency() * playbackRate * parentRate).toBeCloseTo(
+			expect(await getScheduledFrequency()).toBeCloseTo(
 				660 * (preservePitch ? 1 : playbackRate * parentRate),
 				-1,
 			);
 
-			createdNodes.length = 0;
+			scheduled.clear();
 			flushSync(() => setPlayerSpeed?.(1.5));
-			await waitFor(
-				() => createdNodes.filter((node) => node.buffer !== null).length >= 8,
+			expect(await getScheduledFrequency()).toBeCloseTo(
+				990 * (preservePitch ? 1 : playbackRate * parentRate),
+				-1,
 			);
-			expect(
-				getScheduledFrequency() * playbackRate * parentRate * 1.5,
-			).toBeCloseTo(990 * (preservePitch ? 1 : playbackRate * parentRate), -1);
 
-			createdNodes.length = 0;
+			scheduled.clear();
 			flushSync(() => setPlayerPreservePitch?.(true));
-			await waitFor(
-				() => createdNodes.filter((node) => node.buffer !== null).length >= 8,
+			expect(await getScheduledFrequency()).toBeCloseTo(
+				660 * (preservePitch ? 1 : playbackRate * parentRate),
+				-1,
 			);
-			expect(
-				getScheduledFrequency() * playbackRate * parentRate * 1.5,
-			).toBeCloseTo(660 * (preservePitch ? 1 : playbackRate * parentRate), -1);
 		} finally {
 			root.unmount();
 			container.remove();
@@ -279,7 +292,6 @@ test('Audio and Video independently control authored and viewing-speed pitch', a
 			}
 		}
 	} finally {
-		createBufferSourceSpy.mockRestore();
 		URL.revokeObjectURL(src);
 	}
 });

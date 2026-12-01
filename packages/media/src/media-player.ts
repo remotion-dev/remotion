@@ -12,6 +12,7 @@ import {
 	audioIteratorManager,
 	type AudioIteratorManager,
 } from './audio-iterator-manager';
+import type {PreparedAudioChunk} from './audio/audio-preview-iterator';
 import {
 	getDurationOfNode,
 	getScheduledTime,
@@ -1027,19 +1028,41 @@ export class MediaPlayer {
 
 	private scheduleAudioNode = (
 		node: AudioBufferSourceNode,
-		mediaTimestamp: number,
-		originalUnloopedMediaTimestamp: number,
-		sourceOffsetInSeconds: number,
-		sourceDurationInSeconds: number,
+		{
+			timestamp: mediaTimestamp,
+			originalUnloopedMediaTimestamp,
+			sourceOffsetInSeconds,
+			sourceDurationInSeconds,
+			padding,
+		}: PreparedAudioChunk,
 	): ScheduleAudioNodeResult => {
 		if (!this.sharedAudioContext) {
 			throw new Error('Shared audio context not found');
 		}
 
-		const targetTime = this.getTargetTime(
-			mediaTimestamp,
-			this.sharedAudioContext.audioContext.currentTime,
-		);
+		const sequenceStartTime = this.getStartTime();
+		let nodeTimestamp = mediaTimestamp;
+		let sourceOffset = sourceOffsetInSeconds;
+		let sourceDuration = sourceDurationInSeconds;
+		if (padding) {
+			const before = Math.min(
+				padding.beforeInSeconds,
+				Math.max(0, mediaTimestamp - sequenceStartTime),
+			);
+			const clipTimeRemaining =
+				this.getSequenceEndTimestamp() -
+				(mediaTimestamp + sourceDurationInSeconds);
+			const after = Math.min(
+				padding.afterInSeconds,
+				Math.max(0, clipTimeRemaining),
+			);
+			nodeTimestamp -= before;
+			sourceOffset += padding.beforeInSeconds - before;
+			sourceDuration += before + after;
+		}
+
+		const {currentTime} = this.sharedAudioContext.audioContext;
+		const targetTime = this.getTargetTime(nodeTimestamp, currentTime);
 		const combinedPlaybackRate = this.playbackRate * this.globalPlaybackRate;
 		if (targetTime === null) {
 			return {
@@ -1048,37 +1071,35 @@ export class MediaPlayer {
 					'no target for' +
 					mediaTimestamp.toFixed(3) +
 					',' +
-					this.sharedAudioContext.audioContext.currentTime.toFixed(3),
+					currentTime.toFixed(3),
 			};
 		}
 
-		const sequenceStartTime = this.getStartTime();
-
 		const offset = getTrimStartForAudioNode({
-			mediaTimestamp,
+			mediaTimestamp: nodeTimestamp,
 			targetTime,
 			sequenceStartTime,
 			combinedPlaybackRate,
-			sourceStartOffsetInSeconds: sourceOffsetInSeconds,
+			sourceStartOffsetInSeconds: sourceOffset,
 		});
 
 		const duration = getDurationOfNode({
-			sourceDurationInSeconds,
-			sourceOffsetInSeconds,
+			sourceDurationInSeconds: sourceDuration,
+			sourceOffsetInSeconds: sourceOffset,
 			offset,
 		});
 
 		const scheduledTime = getScheduledTime({
-			mediaTimestamp,
+			mediaTimestamp: nodeTimestamp,
 			targetTime,
 			sequenceStartTime,
-			currentTime: this.sharedAudioContext.audioContext.currentTime,
+			currentTime,
 		});
 
 		return this.sharedAudioContext.scheduleAudioNode({
 			node,
-			mediaTimestamp,
-			sourceOffset: sourceOffsetInSeconds,
+			mediaTimestamp: nodeTimestamp,
+			sourceOffset,
 			scheduledTime,
 			duration,
 			offset,

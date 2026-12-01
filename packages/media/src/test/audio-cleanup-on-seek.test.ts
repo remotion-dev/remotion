@@ -5,10 +5,10 @@ import {
 	makeAudioIterator,
 	type PreparedAudioChunk,
 } from '../audio/audio-preview-iterator';
-import type {AudioBufferSlice} from '../make-iterator-with-priming';
+import type {AudioPreviewSlice} from '../audio/pad-audio-for-resampling';
 
 async function* makeEmptySource(): AsyncGenerator<
-	AudioBufferSlice,
+	AudioPreviewSlice,
 	void,
 	unknown
 > {}
@@ -18,6 +18,7 @@ const makeChunk = (
 	timestamp: number,
 	duration: number,
 ): PreparedAudioChunk => ({
+	padding: null,
 	buffer: context.createBuffer(
 		1,
 		duration * context.sampleRate,
@@ -82,6 +83,7 @@ test('ended audio buffers are collectible while the iterator keeps its schedulin
 			buffer.getChannelData(0).fill((i + 1) / 128);
 			buffer.getChannelData(1).fill((i + 1) / 128);
 			iterator.scheduleAudio({
+				padding: null,
 				buffer,
 				timestamp: i,
 				originalUnloopedMediaTimestamp: i,
@@ -161,6 +163,7 @@ test('re-anchoring preserves audio samples and offsets without double playback',
 
 	try {
 		iterator.scheduleAudio({
+			padding: null,
 			buffer,
 			timestamp: 0.5,
 			originalUnloopedMediaTimestamp: 0.2,
@@ -187,10 +190,11 @@ test('re-anchoring keeps a pending read and disposal returns its generator', asy
 	});
 	let returned = 0;
 	const context = new OfflineAudioContext(1, 4800, 48000);
-	async function* source(): AsyncGenerator<AudioBufferSlice, void, unknown> {
+	async function* source(): AsyncGenerator<AudioPreviewSlice, void, unknown> {
 		try {
 			await gate;
 			yield {
+				padding: null,
 				buffer: {
 					buffer: context.createBuffer(1, 4800, 48000),
 					timestamp: 0,

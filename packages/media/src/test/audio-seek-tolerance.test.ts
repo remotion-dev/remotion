@@ -145,6 +145,7 @@ test.each([
 			}
 
 			iterator.scheduleAudio({
+				padding: null,
 				buffer: new AudioBuffer({length: 4000, sampleRate: 8000}),
 				timestamp: 1 + clockLead * playbackRate,
 				originalUnloopedMediaTimestamp: 1 + clockLead * playbackRate,

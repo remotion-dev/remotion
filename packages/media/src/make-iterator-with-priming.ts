@@ -22,6 +22,8 @@ export async function* makeIteratorWithPriming({
 	maximumTimestamp: number;
 }): AsyncGenerator<AudioBufferSlice, void, unknown> {
 	let resumeTime = timeToSeek;
+	let sampleOrigin = 0;
+	let previousSampleRate = 0;
 	let retriedWithoutProgress = false;
 	while (true) {
 		const iterator = audioSink.buffers(
@@ -30,11 +32,20 @@ export async function* makeIteratorWithPriming({
 		);
 		try {
 			for await (const buffer of iterator) {
-				const sourceStart = Math.max(buffer.timestamp, resumeTime);
-				const sourceEnd = Math.min(
-					buffer.timestamp + buffer.duration,
-					maximumTimestamp,
+				const {sampleRate, length} = buffer.buffer;
+				if (sampleRate !== previousSampleRate) {
+					sampleOrigin = buffer.timestamp;
+					previousSampleRate = sampleRate;
+				}
+
+				// Adjacent buffers must compute their shared endpoint from the same PCM frame.
+				const startFrame = Math.round(
+					(buffer.timestamp - sampleOrigin) * sampleRate,
 				);
+				const bufferStart = sampleOrigin + startFrame / sampleRate;
+				const bufferEnd = sampleOrigin + (startFrame + length) / sampleRate;
+				const sourceStart = Math.max(bufferStart, resumeTime);
+				const sourceEnd = Math.min(bufferEnd, maximumTimestamp);
 
 				if (sourceEnd <= sourceStart) {
 					continue;
@@ -46,8 +57,11 @@ export async function* makeIteratorWithPriming({
 				yield {
 					buffer,
 					timelineTimestamp: sourceStart,
-					sourceOffsetInSeconds: sourceStart - buffer.timestamp,
-					sourceDurationInSeconds: sourceEnd - sourceStart,
+					sourceOffsetInSeconds: sourceStart - bufferStart,
+					sourceDurationInSeconds:
+						sourceStart === bufferStart && sourceEnd === bufferEnd
+							? length / sampleRate
+							: sourceEnd - sourceStart,
 				};
 			}
 

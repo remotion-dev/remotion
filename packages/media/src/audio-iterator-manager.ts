@@ -13,6 +13,10 @@ import {
 	type QueuedPeriod,
 } from './audio/audio-preview-iterator';
 import {getScheduledTime} from './audio/get-scheduled-time';
+import {
+	padAudioForResampling,
+	type AudioPreviewSlice,
+} from './audio/pad-audio-for-resampling';
 import {pitchShiftAudioIterator} from './audio/pitch-shift';
 import {
 	processNext,
@@ -23,17 +27,13 @@ import type {DelayPlaybackIfNotPremounting} from './delay-playback-if-not-premou
 import {
 	makeIteratorWithPriming,
 	makeLoopingIterator,
-	type AudioBufferSlice,
 } from './make-iterator-with-priming';
 import type {Nonce} from './nonce-manager';
 import type {SharedAudioContextForMediaPlayer} from './shared-audio-context-for-media-player';
 
 type ScheduleAudioNode = (
 	node: AudioBufferSourceNode,
-	mediaTimestamp: number,
-	originalUnloopedMediaTimestamp: number,
-	sourceOffsetInSeconds: number,
-	sourceDurationInSeconds: number,
+	chunk: PreparedAudioChunk,
 ) => ScheduleAudioNodeResult;
 
 export const MINIMUM_AUDIO_BUFFERING_TIME_SECONDS = 0.1;
@@ -198,7 +198,7 @@ export const audioIteratorManager = ({
 		buffer,
 		iterator,
 	}: {
-		buffer: AudioBufferSlice;
+		buffer: AudioPreviewSlice;
 		iterator: AudioIterator;
 	}) => {
 		if (muted) {
@@ -228,6 +228,7 @@ export const audioIteratorManager = ({
 		totalAudioScheduledInSeconds += Math.max(0, scheduledEnd - scheduledStart);
 
 		iterator.scheduleAudio({
+			padding: buffer.padding,
 			buffer: buffer.buffer.buffer,
 			timestamp: buffer.timelineTimestamp,
 			originalUnloopedMediaTimestamp: buffer.buffer.timestamp,
@@ -441,7 +442,11 @@ export const audioIteratorManager = ({
 		});
 		const iterator = makeAudioIterator({
 			startFromSecond,
-			iterator: source,
+			iterator: padAudioForResampling({
+				iterator: source,
+				playbackRate,
+				outputSampleRate: sharedAudioContext.audioContext.sampleRate,
+			}),
 			unscheduleAudioNode,
 			scheduleChunk: (chunk: PreparedAudioChunk) => {
 				if (muted) return null;
@@ -449,13 +454,7 @@ export const audioIteratorManager = ({
 				node.buffer = chunk.buffer;
 				node.playbackRate.value = playbackRate;
 				node.connect(gainNode);
-				const started = scheduleAudioNode(
-					node,
-					chunk.timestamp,
-					chunk.originalUnloopedMediaTimestamp,
-					chunk.sourceOffsetInSeconds,
-					chunk.sourceDurationInSeconds,
-				);
+				const started = scheduleAudioNode(node, chunk);
 				if (started.type === 'not-started') {
 					Internals.Log.verbose(
 						{logLevel, tag: 'audio-scheduling'},

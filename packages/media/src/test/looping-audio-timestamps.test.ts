@@ -22,7 +22,7 @@ const makeMockAudioSink = (mediaDurationInSeconds: number) => {
 				yield {
 					timestamp: i,
 					duration: CHUNK_DURATION,
-					buffer: null,
+					buffer: {sampleRate: 48_000, length: CHUNK_DURATION * 48_000},
 				} as unknown as WrappedAudioBuffer;
 			}
 		},
@@ -199,12 +199,12 @@ test('boundary buffers are represented as source slices on every pass', async ()
 			yield {
 				timestamp: 2.987,
 				duration: 0.021,
-				buffer: null,
+				buffer: {sampleRate: 48_000, length: 1008},
 			} as unknown as WrappedAudioBuffer;
 			yield {
 				timestamp: 3.008,
 				duration: 0.021,
-				buffer: null,
+				buffer: {sampleRate: 48_000, length: 1008},
 			} as unknown as WrappedAudioBuffer;
 		},
 	} as unknown as AudioBufferSink;
