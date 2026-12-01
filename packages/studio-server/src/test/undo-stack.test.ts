@@ -5,16 +5,20 @@ import {join} from 'node:path';
 import {
 	createFileWatcherRegistry,
 	setFileWatcherRegistry,
+	subscribeToStudioSourceWrites,
 } from '../file-watcher';
 import {setLiveEventsListener} from '../preview-server/live-events';
+import {withSourceMutationGuard} from '../preview-server/source-mutation-guard';
 import {
 	clearUndoStackForTests,
-	popRedo,
-	popUndo,
+	getSourceHistorySnapshot,
+	discardRedoHistory,
+	replaySourceHistory,
 	pushTransactionToUndoStack,
 } from '../preview-server/undo-stack';
 
 test('undo and redo restore every file in a transaction', () => {
+	clearUndoStackForTests();
 	const cleanupFileWatcher = setFileWatcherRegistry(
 		createFileWatcherRegistry(),
 	);
@@ -64,8 +68,17 @@ test('undo and redo restore every file in a transaction', () => {
 				redoRoute: '/After',
 			},
 		});
-
-		expect(popUndo()).toEqual({
+		const history = getSourceHistorySnapshot();
+		const {id} = history.undo[0];
+		expect(history.undo).toEqual([{id, operationId: id, order: 1}]);
+		expect(history.lastEditRevision).toBe(1);
+		expect(replaySourceHistory('undo', 'different edit').success).toBe(false);
+		expect(getSourceHistorySnapshot()).toEqual(history);
+		expect(
+			withSourceMutationGuard(null, 'undo', () =>
+				replaySourceHistory('undo', id),
+			),
+		).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: '/Before',
@@ -73,7 +86,17 @@ test('undo and redo restore every file in a transaction', () => {
 		expect(readFileSync(firstFile, 'utf-8')).toBe('old first');
 		expect(readFileSync(secondFile, 'utf-8')).toBe('old second');
 
-		expect(popRedo()).toEqual({
+		const undone = getSourceHistorySnapshot();
+		expect(undone.redo).toEqual([{id, operationId: 'undo', order: 2}]);
+		expect(undone.lastEditRevision).toBe(1);
+		discardRedoHistory('other session', undone.revision);
+		discardRedoHistory(undone.sessionId!, history.revision);
+		expect(getSourceHistorySnapshot()).toEqual(undone);
+		expect(
+			withSourceMutationGuard(null, 'redo', () =>
+				replaySourceHistory('redo', id),
+			),
+		).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: '/After',
@@ -81,11 +104,29 @@ test('undo and redo restore every file in a transaction', () => {
 		expect(readFileSync(firstFile, 'utf-8')).toBe('new first');
 		expect(readFileSync(secondFile, 'utf-8')).toBe('new second');
 
-		expect(popUndo().success).toBe(true);
-		writeFileSync(secondFile, 'external second');
-		expect(popRedo().success).toBe(false);
+		expect(getSourceHistorySnapshot().undo).toEqual([
+			{id, operationId: 'redo', order: 3},
+		]);
+		expect(replaySourceHistory('undo', null).success).toBe(true);
+		const stopEditing = subscribeToStudioSourceWrites((file, contents) => {
+			if (file === firstFile && contents === 'new first') {
+				writeFileSync(secondFile, 'external second');
+			}
+		});
+		try {
+			expect(replaySourceHistory('redo', id).success).toBe(false);
+		} finally {
+			stopEditing();
+		}
+
 		expect(readFileSync(firstFile, 'utf-8')).toBe('old first');
 		expect(readFileSync(secondFile, 'utf-8')).toBe('external second');
+		expect(getSourceHistorySnapshot()).toEqual({
+			...history,
+			revision: 5,
+			undo: [],
+			redo: [],
+		});
 	} finally {
 		clearUndoStackForTests();
 		cleanupLiveEvents();

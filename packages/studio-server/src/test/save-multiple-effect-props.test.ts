@@ -12,8 +12,7 @@ import {saveMultipleEffectPropsHandler} from '../preview-server/routes/save-mult
 import {
 	clearUndoStackForTests,
 	getUndoStack,
-	popRedo,
-	popUndo,
+	replaySourceHistory,
 } from '../preview-server/undo-stack';
 import {lineColumnToNodePath} from './test-utils';
 
@@ -126,13 +125,13 @@ export const Comp = () => {
 		expect(response.results).toHaveLength(2);
 		expect(getUndoStack()).toHaveLength(1);
 
-		expect(popUndo()).toEqual({
+		expect(replaySourceHistory('undo', null)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,
 		});
 		expect(readFileSync(filePath, 'utf-8')).toBe(input);
-		expect(popRedo()).toEqual({
+		expect(replaySourceHistory('redo', null)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,

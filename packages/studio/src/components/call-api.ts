@@ -4,14 +4,17 @@ import {
 	type SubscribeToSequencePropsBatchRequest,
 	type UpdateSequencePropsSubscriptionBatchRequest,
 	type SourceMutationGuard,
+	type SourceHistorySnapshot,
 } from '@remotion/studio-shared';
 import {enqueueStudioSourceMutation} from '../helpers/enqueue-studio-source-mutation';
 import {withSequenceSourceRead} from '../helpers/sequence-node-path-mutations';
+import {receiveSourceHistory} from '../helpers/source-history';
 
 const callApiImmediately = <Endpoint extends keyof ApiRoutes>(
 	endpoint: Endpoint,
 	body: ApiRoutes[Endpoint]['Request'],
 	guard: SourceMutationGuard | null,
+	operationId: string | null,
 	signal?: AbortSignal,
 ): Promise<ApiRoutes[Endpoint]['Response']> => {
 	const run = () =>
@@ -20,6 +23,9 @@ const callApiImmediately = <Endpoint extends keyof ApiRoutes>(
 				method: 'post',
 				headers: {
 					'content-type': 'application/json',
+					...(operationId === null
+						? {}
+						: {'x-remotion-history-id': operationId}),
 					...(guard === null
 						? {}
 						: {'x-remotion-source-revision': JSON.stringify(guard)}),
@@ -32,9 +38,15 @@ const callApiImmediately = <Endpoint extends keyof ApiRoutes>(
 					(
 						data:
 							| {success: true; data: ApiRoutes[Endpoint]['Response']}
+							| {
+									success: true;
+									data: ApiRoutes[Endpoint]['Response'];
+									history: SourceHistorySnapshot;
+							  }
 							| {success: false; error: string},
 					) => {
 						if (data.success) {
+							if ('history' in data) receiveSourceHistory(data.history);
 							resolve(data.data);
 						} else {
 							reject(new Error(data.error));
@@ -68,15 +80,19 @@ export const callApi = <Endpoint extends keyof ApiRoutes>(
 	signal?: AbortSignal,
 ): Promise<ApiRoutes[Endpoint]['Response']> => {
 	if (!studioOperations[endpoint].mutatesSource) {
-		return callApiImmediately(endpoint, body, null, signal);
+		return callApiImmediately(endpoint, body, null, null, signal);
 	}
 
-	return enqueueStudioSourceMutation(endpoint, body, (rebasedBody, guard) =>
-		callApiImmediately(
-			endpoint,
-			rebasedBody as ApiRoutes[Endpoint]['Request'],
-			guard,
-			signal,
-		),
+	return enqueueStudioSourceMutation(
+		endpoint,
+		body,
+		(rebasedBody, guard, operationId) =>
+			callApiImmediately(
+				endpoint,
+				rebasedBody as ApiRoutes[Endpoint]['Request'],
+				guard,
+				operationId,
+				signal,
+			),
 	);
 };

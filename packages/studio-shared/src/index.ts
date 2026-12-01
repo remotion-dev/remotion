@@ -320,7 +320,11 @@ export {
 	type SequencePropClipboardData,
 	type SequencePropClipboardDataParseResult,
 } from './sequence-prop-clipboard-data';
-export {EventSourceEvent} from './event-source-event';
+export type {
+	EventSourceEvent,
+	SourceHistoryEntry,
+	SourceHistorySnapshot,
+} from './event-source-event';
 export {formatBytes} from './format-bytes';
 export {getAllSchemaKeys, getAssetSchemaKeys} from './get-all-keys';
 export {getDefaultOutLocation} from './get-default-out-name';

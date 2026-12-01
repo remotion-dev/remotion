@@ -19,6 +19,10 @@ import {
 	getSequencePropsSourceSession,
 	setSequencePropsSourceSession,
 } from './sequence-props-source-version';
+import {
+	receiveSourceHistory,
+	startSourceHistorySession,
+} from './source-history';
 
 export type PreviewServerConnectionState =
 	| {
@@ -75,6 +79,7 @@ const dispatch = (event: EventSourceEvent) => {
 
 	if (event.type === 'init') {
 		setSequencePropsSourceSession(event.sourceVersionSessionId);
+		startSourceHistorySession(event.history);
 		lastInitEvent = event;
 		connectionState = {
 			type: 'connected',
@@ -82,6 +87,9 @@ const dispatch = (event: EventSourceEvent) => {
 		};
 		notifyConnectionState();
 	}
+
+	if (event.type === 'undo-redo-stack-changed')
+		receiveSourceHistory(event.history);
 
 	if (event.type === 'hmr') {
 		observeCompositionOperationsBuild(event.hmrEvent);

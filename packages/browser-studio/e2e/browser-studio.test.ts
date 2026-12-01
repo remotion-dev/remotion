@@ -693,8 +693,8 @@ export const Root = () => <Composition id="OpfsComp" component={OpfsComposition}
 			)?.key,
 	);
 	await studioFrame.evaluate(async () => {
-		await window.remotion_browserStudio.undo();
-		await window.remotion_browserStudio.redo();
+		await window.remotion_browserStudio.undo({expectedEntryId: null});
+		await window.remotion_browserStudio.redo({expectedEntryId: null});
 	});
 	await expect
 		.poll(() =>
@@ -709,7 +709,7 @@ export const Root = () => <Composition id="OpfsComp" component={OpfsComposition}
 		)
 		.toBe(temporaryKey);
 	await studioFrame.evaluate(async () => {
-		await window.remotion_browserStudio.undo();
+		await window.remotion_browserStudio.undo({expectedEntryId: null});
 		await window.remotion_browserStudio.writeStaticFile({
 			contents: new TextEncoder().encode('kept').buffer,
 			filePath: 'kept.txt',
@@ -1215,21 +1215,27 @@ test('previews effects and chains edits while browser persistence is delayed', a
 			remotion_browserStudio: BrowserStudioOperations;
 			__releaseEffectPersistence: () => void;
 		};
-		const {effects: effectOperations} = studioWindow.remotion_browserStudio;
-		if (!effectOperations)
-			throw new Error('remotion.new effect editing is unavailable');
-		const {duplicateEffects: duplicate} = effectOperations;
+		const operations = studioWindow.remotion_browserStudio;
+		const {withHistoryId} = operations;
 		let first = true;
 		const gate = new Promise<void>((resolve) => {
 			studioWindow.__releaseEffectPersistence = resolve;
 		});
-		effectOperations.duplicateEffects = async (params) => {
-			if (first) {
-				first = false;
-				await gate;
-			}
+		operations.withHistoryId = (id) => {
+			const scoped = withHistoryId(id);
+			if (!scoped.effects)
+				throw new Error('remotion.new effect editing is unavailable');
+			const {duplicateEffects} = scoped.effects;
+			scoped.effects.duplicateEffects = async (params) => {
+				if (first) {
+					first = false;
+					await gate;
+				}
 
-			return duplicate(params);
+				return duplicateEffects(params);
+			};
+
+			return scoped;
 		};
 	});
 	const effects = studio.getByRole('region', {name: 'Effects', exact: true});
@@ -1307,6 +1313,18 @@ test('installs packages without a server API and preserves undo, redo, and HMR',
 	const studio = page.frameLocator('iframe');
 	await expect(studio.locator('[data-compname="MyComp"]')).toBeVisible();
 	await waitForBrowserStudioOperations(studio);
+	const expandRightSidebar = studio.getByRole('button', {
+		name: 'Expand right sidebar',
+	});
+	if (await expandRightSidebar.isVisible()) await expandRightSidebar.click();
+	const solid = studio.locator(
+		'[data-timeline-marquee-item][aria-label="<Solid>"]',
+	);
+	await studio.getByRole('button', {name: 'Add Solid', exact: true}).click();
+	await expect(solid).toBeVisible();
+	await studio.getByRole('button', {name: 'Undo', exact: true}).click();
+	await expect(solid).toHaveCount(0);
+
 	await studio.locator('body').evaluate(() => {
 		(
 			window as typeof window & {
@@ -1324,29 +1342,24 @@ test('installs packages without a server API and preserves undo, redo, and HMR',
 	await expect(
 		studio.getByText('Installed package successfully.'),
 	).toBeVisible();
-	await expect
-		.poll(() =>
-			page.evaluate(() => {
-				const browserWindow = window as typeof window & {
-					__browserStudioProject: {files: Record<string, string>};
-					__browserStudioRemotionVersion: string;
-				};
-				const packageJson = JSON.parse(
-					browserWindow.__browserStudioProject.files['/project/package.json'],
-				) as {dependencies: Record<string, string>};
-				return packageJson.dependencies['@remotion/google-fonts'];
-			}),
-		)
-		.toBe(
-			await page.evaluate(
-				() =>
-					(
-						window as typeof window & {
-							__browserStudioRemotionVersion: string;
-						}
-					).__browserStudioRemotionVersion,
-			),
-		);
+	const installedVersion = () =>
+		page.evaluate(() => {
+			const {__browserStudioProject} = window as typeof window & {
+				__browserStudioProject: {files: Record<string, string>};
+			};
+			const manifest = JSON.parse(
+				__browserStudioProject.files['/project/package.json'],
+			) as {
+				dependencies: Record<string, string>;
+			};
+			return manifest.dependencies['@remotion/google-fonts'];
+		});
+	const remotionVersion = await page.evaluate(
+		() =>
+			(window as typeof window & {__browserStudioRemotionVersion: string})
+				.__browserStudioRemotionVersion,
+	);
+	await expect.poll(installedVersion).toBe(remotionVersion);
 	expect(
 		await studio.locator('body').evaluate(
 			() =>
@@ -1359,34 +1372,12 @@ test('installs packages without a server API and preserves undo, redo, and HMR',
 	).toBe(true);
 
 	await studio.getByRole('button', {name: /^Done/}).click();
-	await page.keyboard.press('ControlOrMeta+Z');
-	await expect
-		.poll(() =>
-			page.evaluate(() => {
-				const browserWindow = window as typeof window & {
-					__browserStudioProject: {files: Record<string, string>};
-				};
-				const packageJson = JSON.parse(
-					browserWindow.__browserStudioProject.files['/project/package.json'],
-				) as {dependencies: Record<string, string>};
-				return packageJson.dependencies['@remotion/google-fonts'];
-			}),
-		)
-		.toBeUndefined();
-	await page.keyboard.press('ControlOrMeta+Shift+Z');
-	await expect
-		.poll(() =>
-			page.evaluate(() => {
-				const browserWindow = window as typeof window & {
-					__browserStudioProject: {files: Record<string, string>};
-				};
-				const packageJson = JSON.parse(
-					browserWindow.__browserStudioProject.files['/project/package.json'],
-				) as {dependencies: Record<string, string>};
-				return packageJson.dependencies['@remotion/google-fonts'];
-			}),
-		)
-		.toBeDefined();
+	await studio.getByRole('button', {name: 'Redo', exact: true}).click();
+	await expect(solid).toBeVisible();
+	expect(await installedVersion()).toBe(remotionVersion);
+	await studio.getByRole('button', {name: 'Undo', exact: true}).click();
+	await expect(solid).toHaveCount(0);
+	expect(await installedVersion()).toBe(remotionVersion);
 	expect(studioApiRequests).toEqual([]);
 });
 

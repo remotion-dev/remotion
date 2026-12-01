@@ -1,8 +1,9 @@
-import {afterEach, expect, test} from 'bun:test';
+import {afterEach, beforeEach, expect, test} from 'bun:test';
 import type {
 	DeleteEffectRequest,
 	DuplicateEffectRequest,
 	SaveEffectPropsRequest,
+	UndoRequest,
 } from '@remotion/studio-shared';
 import {optimisticUpdateForEffectPropStatuses} from '@remotion/studio-shared';
 import type {
@@ -12,15 +13,19 @@ import type {
 	SequencePropsSubscriptionKey,
 } from 'remotion';
 import {Internals} from 'remotion';
-import {enqueueStudioSourceMutation} from '../helpers/enqueue-studio-source-mutation';
-import {
-	clearOptimisticEffectHistory,
-	getOptimisticEffectHistorySnapshot,
-} from '../helpers/optimistic-effect-mutations';
+import {enqueueStudioSourceMutation as enqueueSourceMutation} from '../helpers/enqueue-studio-source-mutation';
+import {clearOptimisticEffectHistory} from '../helpers/optimistic-effect-mutations';
 import {
 	attachOptimisticEffectPropHistory,
 	createOptimisticEffectPropUpdate,
 } from '../helpers/optimistic-effect-props';
+import type {StudioSourceOperation} from '../helpers/source-history';
+import {
+	getConfirmedSourceHistory,
+	getSourceHistoryView,
+	receiveSourceHistory,
+	startSourceHistorySession,
+} from '../helpers/source-history';
 import {waitForSourceMutationQueue} from '../helpers/source-mutation-queue';
 
 const nodePath: SequencePropsSubscriptionKey = {
@@ -54,8 +59,69 @@ const duplicate = (effectIndex: number): DuplicateEffectRequest => [
 	},
 ];
 
+const emptyHistory = {
+	revision: 0,
+	lastEditRevision: 0,
+	lastEditId: null,
+	undo: [],
+	redo: [],
+};
+beforeEach(() => {
+	startSourceHistorySession({...emptyHistory, sessionId: crypto.randomUUID()});
+});
+
+const enqueueStudioSourceMutation = <T>(
+	endpoint: StudioSourceOperation,
+	body: unknown,
+	run: (rebasedBody: unknown) => Promise<T>,
+) =>
+	enqueueSourceMutation(
+		endpoint,
+		body,
+		async (rebasedBody, _guard, operationId) => {
+			const result = await run(rebasedBody);
+			const previous = getConfirmedSourceHistory();
+			const revision = previous.revision + 1;
+			if (endpoint === '/api/undo' || endpoint === '/api/redo') {
+				const from = endpoint === '/api/undo' ? 'undo' : 'redo';
+				const to = from === 'undo' ? 'redo' : 'undo';
+				const target = previous[from].at(-1);
+				if (
+					!target ||
+					target.id !== (rebasedBody as UndoRequest).expectedEntryId
+				) {
+					throw new Error(
+						'The requested history entry is no longer available.',
+					);
+				}
+
+				receiveSourceHistory({
+					...previous,
+					revision,
+					[from]: previous[from].slice(0, -1),
+					[to]: [...previous[to], {...target, order: revision, operationId}],
+				});
+			} else {
+				receiveSourceHistory({
+					...previous,
+					revision,
+					lastEditRevision: revision,
+					lastEditId: operationId,
+					undo: [
+						...previous.undo,
+						{id: operationId, operationId, order: revision},
+					],
+					redo: [],
+				});
+			}
+
+			return result;
+		},
+	);
+
 afterEach(async () => {
 	await waitForSourceMutationQueue();
+	startSourceHistorySession({...emptyHistory, sessionId: null});
 	clearOptimisticEffectHistory();
 	Internals.OptimisticEffects.clear();
 });
@@ -256,12 +322,12 @@ test('failed inserts cancel dependent edits and undo without cancelling independ
 			(item) => item.definition.label,
 		),
 	).toEqual(['exposure', 'duotone', 'duotone']);
-	expect(getOptimisticEffectHistorySnapshot().canUndo).toBe(true);
+	expect(getSourceHistoryView().undo).toHaveLength(1);
 });
 
 test('no-op effect responses do not add a local undo entry', async () => {
 	Internals.OptimisticEffects.getItems(nodePath, [definition('exposure')]);
-	await enqueueStudioSourceMutation(
+	await enqueueSourceMutation(
 		'/api/reorder-effect',
 		{
 			fileName: nodePath.absolutePath,
@@ -272,8 +338,8 @@ test('no-op effect responses do not add a local undo entry', async () => {
 		},
 		async () => ({success: true, nodePathMutation: null}),
 	);
-	expect(getOptimisticEffectHistorySnapshot().canUndo).toBe(null);
-	expect(getOptimisticEffectHistorySnapshot().canRedo).toBe(null);
+	expect(getSourceHistoryView().undo).toHaveLength(0);
+	expect(getSourceHistoryView().redo).toHaveLength(0);
 	expect(
 		Internals.OptimisticEffects.getItems(nodePath, null).map(
 			(item) => item.definition.label,
@@ -653,21 +719,26 @@ test('animated paste and duplication preserve keyframes through settlement', asy
 		output: 'linear' as const,
 		posterize: 2,
 	};
-	const pasted = captureOptimisticEffectMutation('/api/paste-effects', {
-		type: 'effects-additive',
-		targetSequenceNodePath: nodePath,
-		effects: [
-			{
-				callee: 'brightness',
-				importPath: '@remotion/effects/brightness',
-				params: {amount: param},
-			},
-		],
-		insertAtIndices: null,
-	});
+	const pasted = captureOptimisticEffectMutation(
+		'/api/paste-effects',
+		{
+			type: 'effects-additive',
+			targetSequenceNodePath: nodePath,
+			effects: [
+				{
+					callee: 'brightness',
+					importPath: '@remotion/effects/brightness',
+					params: {amount: param},
+				},
+			],
+			insertAtIndices: null,
+		},
+		'paste',
+	);
 	const copied = captureOptimisticEffectMutation(
 		'/api/duplicate-effect',
 		duplicate(0),
+		'duplicate',
 	);
 	await pasted.prepare();
 	const expected = {

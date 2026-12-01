@@ -39,6 +39,7 @@ import type {
 	EffectClipboardPasteType,
 	EffectClipboardSnapshot,
 } from './effect-clipboard-data';
+import type {SourceHistorySnapshot} from './event-source-event';
 import type {GitClientId} from './git-client';
 import type {PackageManager} from './package-manager';
 import type {ProjectInfo} from './project-info';
@@ -1702,6 +1703,7 @@ export type InstallPackageRequest = {
 export type InstallPackageResponse = {};
 
 export type UndoRequest = {
+	expectedEntryId: string | null;
 	sequenceProps?: UpdateSequencePropsSubscriptionRequest[];
 };
 export type UndoResponse =
@@ -1717,6 +1719,7 @@ export type UndoResponse =
 	  };
 
 export type RedoRequest = {
+	expectedEntryId: string | null;
 	sequenceProps?: UpdateSequencePropsSubscriptionRequest[];
 };
 export type RedoResponse =
@@ -2088,6 +2091,10 @@ export const studioOperations = {
 	'/api/undo': new StudioOperation<UndoRequest, UndoResponse>({
 		mutatesSource: true,
 	}),
+	'/api/discard-redo-history': new StudioOperation<
+		{sessionId: string; expectedRevision: number},
+		SourceHistorySnapshot
+	>({mutatesSource: false}),
 	'/api/redo': new StudioOperation<RedoRequest, RedoResponse>({
 		mutatesSource: true,
 	}),

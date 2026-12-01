@@ -1,8 +1,8 @@
 import type {
 	AddEffectRequest,
-	ApiRoutes,
 	PasteEffectsRequest,
 	ReorderEffectRequest,
+	UndoRequest,
 } from '@remotion/studio-shared';
 import {
 	getAllSchemaKeys,
@@ -24,6 +24,7 @@ import {
 	getSourceRequestFiles,
 	normalizeSourceFileName,
 } from './rebase-source-request';
+import type {StudioSourceOperation} from './source-history';
 import {
 	getActiveSourceMutationRevision,
 	getLastDispatchedSourceMutationRevision,
@@ -36,191 +37,86 @@ type Target = {
 	effectIndex: number;
 	type: string | null;
 };
-type Change = {
-	operation: EffectOperation;
-};
-type HistoryEntry = {
+type EffectPreview = {
+	entryId: string | null;
 	files: string[];
-	dispatched: boolean;
-	status: 'pending' | 'saved' | 'failed';
-	changes: Change[];
-	type: 'edit' | 'undo' | 'redo';
-	target: HistoryEntry | null;
-	dependency: HistoryEntry | null;
+	operations: EffectOperation[];
+	dependency: EffectPreview | null;
+	failed: boolean;
 	propHistory: ReturnType<typeof getOptimisticEffectPropHistory>;
 	propRestores: ReturnType<
 		ReturnType<typeof getOptimisticEffectPropHistory>[number]['restore']
 	>[];
 };
 
-let history: HistoryEntry[] = [];
-let undo: HistoryEntry[] = [];
-let redo: HistoryEntry[] = [];
-let historySnapshot: {canUndo: boolean | null; canRedo: boolean | null} = {
-	canUndo: null,
-	canRedo: null,
-};
-const historyListeners = new Set<() => void>();
+const previews = new Map<string, EffectPreview>();
+const pending = new Set<EffectPreview>();
 
-const publishHistory = () => {
-	undo = [];
-	redo = [];
-	let fallbackRedo: boolean | null = null;
-	for (const entry of history) {
-		if (
-			entry.changes.some(
-				({operation}) =>
-					operation.status === 'cancelled' || operation.status === 'failed',
-			)
-		)
-			entry.status = 'failed';
-		if (entry.status === 'failed') continue;
-		if (entry.type === 'edit') {
-			undo.push(entry);
-			redo = [];
-			fallbackRedo = false;
-			continue;
-		}
+const hasFailed = (preview: EffectPreview) =>
+	preview.failed ||
+	preview.dependency?.failed ||
+	preview.operations.some(
+		(operation) =>
+			operation.status === 'cancelled' || operation.status === 'failed',
+	);
 
-		const from = entry.type === 'undo' ? undo : redo;
-		const to = entry.type === 'undo' ? redo : undo;
-		if (
-			entry.dependency?.status === 'failed' ||
-			(entry.target !== null && from.at(-1) !== entry.target)
-		) {
-			entry.status = 'failed';
-			for (const change of entry.changes)
-				Internals.OptimisticEffects.rollback(change.operation);
-			for (const restore of entry.propRestores) restore.rollback();
-			continue;
-		}
-
-		if (entry.target !== null) {
-			from.pop();
-			to.push(entry.target);
-		} else {
-			fallbackRedo =
-				entry.type === 'undo' && entry.status === 'pending' ? true : null;
-		}
+const rollbackPreview = (preview: EffectPreview) => {
+	if (preview.failed) return;
+	preview.failed = true;
+	pending.delete(preview);
+	if (preview.entryId !== null && previews.get(preview.entryId) === preview) {
+		previews.delete(preview.entryId);
 	}
 
-	if (
-		(history.length > 200 || undo.length + redo.length > 100) &&
-		history.every((entry) => entry.status !== 'pending')
-	) {
-		const retained = new Set([...undo, ...[...redo].reverse()].slice(-100));
-		undo = undo.filter((entry) => retained.has(entry));
-		redo = redo.filter((entry) => retained.has(entry));
-		history = [
-			...undo,
-			...[...redo].reverse(),
-			...redo.map(
-				(target): HistoryEntry => ({
-					files: target.files,
-					dispatched: true,
-					status: 'saved',
-					changes: [],
-					type: 'undo',
-					target,
-					dependency: null,
-					propHistory: [],
-					propRestores: [],
-				}),
-			),
-		];
-	}
-
-	historySnapshot = {
-		canUndo: undo.length > 0 ? true : null,
-		canRedo: redo.length > 0 ? true : fallbackRedo,
-	};
-	for (const listener of historyListeners) listener();
+	for (const restore of preview.propRestores) restore.rollback();
+	for (const operation of preview.operations)
+		Internals.OptimisticEffects.rollback(operation);
 };
 
-export const getOptimisticEffectHistorySnapshot = () => historySnapshot;
-export const subscribeToOptimisticEffectHistory = (listener: () => void) => {
-	historyListeners.add(listener);
-	return () => {
-		historyListeners.delete(listener);
-	};
+export const reconcileOptimisticEffectHistory = (
+	liveIds: ReadonlySet<string>,
+) => {
+	for (const id of previews.keys()) {
+		if (!liveIds.has(id)) previews.delete(id);
+	}
 };
 
 export const clearOptimisticEffectHistory = () => {
-	for (const entry of history) entry.status = 'failed';
-	history = [];
-	publishHistory();
+	for (const preview of pending) rollbackPreview(preview);
+	previews.clear();
 };
 
 export const invalidateOptimisticEffectHistory = (
 	file: string,
 	resetSavedHistory: boolean,
 ) => {
-	const touchesFile = (entry: HistoryEntry) =>
-		entry.files.some((name) => normalizeSourceFileName(name, '') === file);
-	const savedUndo: HistoryEntry[] = [];
-	const savedRedo: HistoryEntry[] = [];
-	for (const entry of history) {
-		if (entry.status !== 'saved') continue;
-		if (entry.type === 'edit') {
-			savedUndo.push(entry);
-			savedRedo.length = 0;
-		} else if (entry.target !== null) {
-			const from = entry.type === 'undo' ? savedUndo : savedRedo;
-			const to = entry.type === 'undo' ? savedRedo : savedUndo;
-			if (from.at(-1) === entry.target) {
-				from.pop();
-				to.push(entry.target);
-			}
-		}
+	const touchesFile = (preview: EffectPreview) =>
+		preview.files.some((name) => normalizeSourceFileName(name, '') === file);
+	for (const preview of pending) {
+		if (touchesFile(preview)) rollbackPreview(preview);
 	}
 
-	// An in-flight write may already be committed. Let the server supply its
-	// remaining history when its acknowledgement has not reached this client.
-	const uncertainHistory = history.some(
-		(entry) =>
-			entry.status === 'pending' && entry.dispatched && touchesFile(entry),
-	);
-	const retained = new Set(
-		uncertainHistory || resetSavedHistory
-			? []
-			: [
-					...savedUndo.slice(savedUndo.findLastIndex(touchesFile) + 1),
-					...savedRedo.slice(savedRedo.findLastIndex(touchesFile) + 1),
-				],
-	);
-	history = history.filter((entry) => {
-		if (entry.status === 'saved') {
-			return retained.has(entry.type === 'edit' ? entry : entry.target!);
+	for (const [id, preview] of previews) {
+		if (touchesFile(preview) || (resetSavedHistory && !pending.has(preview))) {
+			previews.delete(id);
 		}
-
-		if (entry.status === 'failed') return false;
-		if (touchesFile(entry)) {
-			entry.status = 'failed';
-			for (const {operation} of entry.changes)
-				Internals.OptimisticEffects.rollback(operation);
-			for (const restore of entry.propRestores) restore.rollback();
-			return false;
-		}
-
-		return true;
-	});
-	publishHistory();
+	}
 };
 
 export const clearOptimisticEffectHistoryIfIdle = () => {
 	if (
-		history.some((entry) => entry.status === 'pending') ||
+		pending.size > 0 ||
 		getActiveSourceMutationRevision() !== null ||
 		getLastDispatchedSourceMutationRevision() !== getSourceMutationRevision()
 	)
 		return;
-	clearOptimisticEffectHistory();
+	previews.clear();
 };
 
 // Only transport fields are visited: effect params can themselves contain
 // objects named effectIndex or sequenceNodePath.
 const mapTargets = (
-	endpoint: keyof ApiRoutes,
+	endpoint: StudioSourceOperation,
 	body: unknown,
 	map: (target: Target) => Target | Target[],
 ): unknown => {
@@ -274,10 +170,11 @@ const placeholderDefinition = (name: string): EffectDefinition<unknown> => ({
 });
 
 export const captureOptimisticEffectMutation = (
-	endpoint: keyof ApiRoutes,
+	endpoint: StudioSourceOperation,
 	body: unknown,
+	operationId: string,
 ) => {
-	const changes: Change[] = [];
+	const operations: EffectOperation[] = [];
 	const bindings: ({
 		nodePath: SequencePropsSubscriptionKey;
 		ids: string[];
@@ -302,65 +199,64 @@ export const captureOptimisticEffectMutation = (
 			definitions: [],
 			action,
 		});
-		changes.push({operation});
+		operations.push(operation);
 		return operation;
 	};
 
-	const entry: HistoryEntry = {
-		files: getSourceRequestFiles(body),
-		dispatched: false,
-		status: 'pending',
-		changes,
-		type:
-			endpoint === '/api/undo'
-				? 'undo'
-				: endpoint === '/api/redo'
-					? 'redo'
-					: 'edit',
-		target: null,
-		dependency: null,
+	const direction =
+		endpoint === '/api/undo'
+			? 'undo'
+			: endpoint === '/api/redo'
+				? 'redo'
+				: null;
+	const entryId =
+		direction === null ? operationId : (body as UndoRequest).expectedEntryId;
+	const recordedPreview =
+		direction !== null && entryId !== null ? previews.get(entryId) : null;
+	const preview: EffectPreview = {
+		entryId,
+		files: recordedPreview?.files ?? getSourceRequestFiles(body),
+		operations,
+		dependency:
+			direction !== null && entryId !== null
+				? ([...pending].findLast((item) => item.entryId === entryId) ?? null)
+				: null,
+		failed: false,
 		propHistory:
-			typeof body === 'object' && body !== null
+			direction === null && typeof body === 'object' && body !== null
 				? getOptimisticEffectPropHistory(body)
 				: [],
-		propRestores: [],
+		propRestores:
+			direction === null
+				? []
+				: (recordedPreview?.propHistory ?? []).map((prop) =>
+						prop.restore(direction),
+					),
 	};
 	let reorderOperation: EffectOperation | null = null;
 	const pasteOperations: (EffectOperation | null)[] = [];
 
-	if (entry.type !== 'edit') {
-		entry.target = (entry.type === 'undo' ? undo : redo).at(-1) ?? null;
-		entry.files = entry.target?.files ?? [];
-		entry.dependency =
-			history.findLast(
-				(item) =>
-					item.status !== 'failed' &&
-					(item === entry.target || item.target === entry.target),
-			) ?? null;
-		entry.propRestores = (entry.target?.propHistory ?? []).map((prop) =>
-			prop.restore(entry.type as 'undo' | 'redo'),
-		);
-		const targetChanges = entry.target?.changes ?? [];
+	if (direction !== null) {
 		const byNode = new Map<string, EffectOperation[]>();
-		for (const change of targetChanges) {
+		for (const operation of recordedPreview?.operations ?? []) {
 			const key =
-				JSON.stringify(change.operation.nodePath.nodePath) +
-				change.operation.nodePath.absolutePath;
-			byNode.set(key, [...(byNode.get(key) ?? []), change.operation]);
+				JSON.stringify(operation.nodePath.nodePath) +
+				operation.nodePath.absolutePath;
+			byNode.set(key, [...(byNode.get(key) ?? []), operation]);
 		}
 
-		for (const operations of byNode.values()) {
-			const first = operations[0];
-			const last = operations[operations.length - 1];
+		for (const nodeOperations of byNode.values()) {
+			const first = nodeOperations[0];
+			const last = nodeOperations[nodeOperations.length - 1];
 			addChange(first.nodePath, {
 				type: 'restore',
 				get items() {
-					return entry.type === 'undo' ? first.beforeItems : last.afterItems;
+					return direction === 'undo' ? first.beforeItems : last.afterItems;
 				},
 				get fromItems() {
-					return entry.type === 'undo' ? last.afterItems : first.beforeItems;
+					return direction === 'undo' ? last.afterItems : first.beforeItems;
 				},
-				movedIds: operations.flatMap((operation) =>
+				movedIds: nodeOperations.flatMap((operation) =>
 					operation.action.type === 'reorder' ? operation.action.ids : [],
 				),
 			});
@@ -523,8 +419,8 @@ export const captureOptimisticEffectMutation = (
 		}
 	}
 
-	history.push(entry);
-	publishHistory();
+	pending.add(preview);
+	if (direction === null) previews.set(operationId, preview);
 	const previewPreparation = Promise.all(
 		preparations.map(async ({operation, name, importPath, params}) => {
 			try {
@@ -543,11 +439,10 @@ export const captureOptimisticEffectMutation = (
 		}),
 	);
 	const rollback = () => {
-		entry.status = 'failed';
-		for (const restore of entry.propRestores) restore.rollback();
-		for (const {operation} of changes)
-			Internals.OptimisticEffects.rollback(operation);
-		publishHistory();
+		rollbackPreview(preview);
+		for (const dependent of pending) {
+			if (hasFailed(dependent)) rollbackPreview(dependent);
+		}
 	};
 
 	const resolveIndex = (nodePath: SequencePropsSubscriptionKey, id: string) => {
@@ -564,13 +459,13 @@ export const captureOptimisticEffectMutation = (
 	};
 
 	return {
-		files: entry.files,
+		files: preview.files,
 		getEffectMetadata: () => {
 			const nodes = new Map<
 				string,
 				{nodePath: SequencePropsSubscriptionKey; effects: string[][]}
 			>();
-			for (const {operation} of changes) {
+			for (const operation of operations) {
 				const items =
 					Internals.OptimisticEffects.getItemsAfterOperation(operation);
 				if (items === null) continue;
@@ -587,7 +482,7 @@ export const captureOptimisticEffectMutation = (
 		},
 		rollback,
 		prepare: async () => {
-			if (entry.status === 'failed')
+			if (hasFailed(preview))
 				throw new Error('The edit this action depended on could not be saved.');
 			await previewPreparation;
 			if (
@@ -603,16 +498,9 @@ export const captureOptimisticEffectMutation = (
 			}
 		},
 		resolve: (rebasedBody: unknown): unknown => {
-			if (
-				entry.status === 'failed' ||
-				changes.some(
-					({operation}) =>
-						operation.status === 'cancelled' || operation.status === 'failed',
-				)
-			)
+			if (hasFailed(preview))
 				throw new Error('The edit this action depended on could not be saved.');
 			let cursor = 0;
-			entry.dispatched = true;
 			const mapped = mapTargets(endpoint, rebasedBody, (target) => {
 				const binding = bindings[cursor++];
 				if (!binding) return target;
@@ -651,7 +539,7 @@ export const captureOptimisticEffectMutation = (
 					)!.persistedItems.map((item) => item.id),
 				];
 				const indices: number[] = [];
-				for (const {operation} of changes) {
+				for (const operation of operations) {
 					if (operation.action.type !== 'add') continue;
 					const index =
 						operation.action.beforeId === null
@@ -671,6 +559,7 @@ export const captureOptimisticEffectMutation = (
 			return mapped;
 		},
 		acknowledge: (mutationId: string | null) => {
+			if (preview.failed) return;
 			if (
 				mutationId === null &&
 				[
@@ -685,17 +574,16 @@ export const captureOptimisticEffectMutation = (
 				return;
 			}
 
-			entry.status = 'saved';
-			for (const restore of entry.propRestores) restore.acknowledge();
+			pending.delete(preview);
+			for (const restore of preview.propRestores) restore.acknowledge();
 			if (mutationId !== null)
 				Internals.OptimisticEffects.acknowledgeOperations(
-					changes.map(({operation}) => operation),
+					operations,
 					mutationId,
 				);
 			else
-				for (const {operation} of changes)
+				for (const operation of operations)
 					Internals.OptimisticEffects.rollback(operation);
-			publishHistory();
 		},
 	};
 };

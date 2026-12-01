@@ -5,10 +5,15 @@ import {
 } from '@remotion/studio-shared';
 import {enqueueStudioSourceMutation} from './enqueue-studio-source-mutation';
 import {withSequenceSourceRead} from './sequence-node-path-mutations';
+import {receiveSourceHistory} from './source-history';
 
 const queuedOperations = new WeakMap<object, object>();
 
-const withMutationQueue = <T extends object>(operations: T): T => {
+const withMutationQueue = <T extends object>(
+	operations: T,
+	root: BrowserStudioOperations,
+	group: 'effects' | 'keyframes' | null,
+): T => {
 	const existing = queuedOperations.get(operations);
 	if (existing) {
 		return existing as T;
@@ -19,7 +24,7 @@ const withMutationQueue = <T extends object>(operations: T): T => {
 		get(target, property, receiver) {
 			const value = Reflect.get(target, property, receiver);
 			if (property === 'effects' || property === 'keyframes') {
-				return value ? withMutationQueue(value) : value;
+				return value ? withMutationQueue(value, root, property) : value;
 			}
 
 			if (typeof property !== 'string' || typeof value !== 'function') {
@@ -39,10 +44,32 @@ const withMutationQueue = <T extends object>(operations: T): T => {
 						: property;
 			const endpoint =
 				`/api/${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}` as keyof ApiRoutes;
-			const queued = studioOperations[endpoint]?.mutatesSource
+			const tracksHistory =
+				studioOperations[endpoint]?.mutatesSource ||
+				[
+					'writeStaticFile',
+					'renameStaticFile',
+					'deleteStaticFile',
+					'downloadRemoteAsset',
+				].includes(property);
+			const queued = tracksHistory
 				? (...args: unknown[]) =>
-						enqueueStudioSourceMutation(endpoint, args[0], (rebasedBody) =>
-							value.apply(target, [rebasedBody, ...args.slice(1)]),
+						enqueueStudioSourceMutation(
+							endpoint,
+							args[0],
+							async (rebasedBody, _guard, id) => {
+								const scoped = root.withHistoryId(id);
+								const scopedTarget = group === null ? scoped : scoped[group];
+								try {
+									return await Reflect.apply(
+										Reflect.get(scopedTarget, property),
+										scopedTarget,
+										[rebasedBody, ...args.slice(1)],
+									);
+								} finally {
+									receiveSourceHistory(root.getSourceHistory());
+								}
+							},
 						)
 				: property === 'subscribeToSequenceProps' ||
 					  property === 'updateSequencePropsSubscription'
@@ -78,7 +105,11 @@ export const getBrowserStudioOperations =
 		}
 
 		return window.remotion_browserStudio
-			? withMutationQueue(window.remotion_browserStudio)
+			? withMutationQueue(
+					window.remotion_browserStudio,
+					window.remotion_browserStudio,
+					null,
+				)
 			: null;
 	};
 

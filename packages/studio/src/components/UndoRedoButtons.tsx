@@ -1,13 +1,11 @@
-import type {EventSourceEvent} from '@remotion/studio-shared';
-import React, {useCallback, useContext, useEffect, useState} from 'react';
+import React, {useCallback, useEffect} from 'react';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
-import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {LIGHT_TEXT} from '../helpers/colors';
 import {
-	getOptimisticEffectHistorySnapshot,
-	subscribeToOptimisticEffectHistory,
-	clearOptimisticEffectHistoryIfIdle,
-} from '../helpers/optimistic-effect-mutations';
+	getSourceHistoryView,
+	subscribeToSourceHistory,
+	type HistoryDirection,
+} from '../helpers/source-history';
 import {getSourceMutationRevision} from '../helpers/source-mutation-queue';
 import {pushUrl} from '../helpers/url-state';
 import {
@@ -32,34 +30,15 @@ const iconStyle: React.CSSProperties = {
 };
 
 export const UndoRedoButtons: React.FC = () => {
-	const [undoFile, setUndoFile] = useState<string | null>(null);
-	const [redoFile, setRedoFile] = useState<string | null>(null);
-	const {subscribeToEvent} = useContext(StudioServerConnectionCtx);
 	const keybindings = useKeybinding();
-
-	useEffect(() => {
-		const unsub = subscribeToEvent(
-			'undo-redo-stack-changed',
-			(event: EventSourceEvent) => {
-				if (event.type !== 'undo-redo-stack-changed') {
-					return;
-				}
-
-				setUndoFile(event.undoFile);
-				setRedoFile(event.redoFile);
-				if (event.undoFile === null && event.redoFile === null)
-					clearOptimisticEffectHistoryIfIdle();
-			},
-		);
-
-		return () => unsub();
-	}, [subscribeToEvent]);
-
-	const onUndo = useCallback(() => {
-		const browserStudioOperations = getBrowserStudioOperations();
-		const promise = browserStudioOperations
-			? browserStudioOperations.undo()
-			: callApi('/api/undo', {});
+	const replay = useCallback((direction: HistoryDirection) => {
+		const target = getSourceHistoryView()[direction].at(-1);
+		if (!target) return;
+		const browser = getBrowserStudioOperations();
+		const request = {expectedEntryId: target.id};
+		const promise = browser
+			? browser[direction](request)
+			: callApi(direction === 'undo' ? '/api/undo' : '/api/redo', request);
 		const revision = getSourceMutationRevision();
 		promise
 			.then((response) => {
@@ -71,31 +50,10 @@ export const UndoRedoButtons: React.FC = () => {
 					pushUrl(response.route);
 				}
 			})
-			.catch(() => {
-				// Ignore errors
-			});
+			.catch(() => {});
 	}, []);
-
-	const onRedo = useCallback(() => {
-		const browserStudioOperations = getBrowserStudioOperations();
-		const promise = browserStudioOperations
-			? browserStudioOperations.redo()
-			: callApi('/api/redo', {});
-		const revision = getSourceMutationRevision();
-		promise
-			.then((response) => {
-				if (
-					revision === getSourceMutationRevision() &&
-					response.success &&
-					response.route !== null
-				) {
-					pushUrl(response.route);
-				}
-			})
-			.catch(() => {
-				// Ignore errors
-			});
-	}, []);
+	const onUndo = useCallback(() => replay('undo'), [replay]);
+	const onRedo = useCallback(() => replay('redo'), [replay]);
 
 	useEffect(() => {
 		// Visual controls such as the color picker commit edits while their popup
@@ -142,13 +100,13 @@ export const UndoRedoButtons: React.FC = () => {
 		return <RedoIcon style={iconStyle} color={color} />;
 	}, []);
 
-	const optimisticHistory = useSyncExternalStore(
-		subscribeToOptimisticEffectHistory,
-		getOptimisticEffectHistorySnapshot,
-		getOptimisticEffectHistorySnapshot,
+	const history = useSyncExternalStore(
+		subscribeToSourceHistory,
+		getSourceHistoryView,
+		getSourceHistoryView,
 	);
-	const canUndo = optimisticHistory.canUndo ?? undoFile !== null;
-	const canRedo = optimisticHistory.canRedo ?? redoFile !== null;
+	const canUndo = history.undo.length > 0;
+	const canRedo = history.redo.length > 0;
 
 	if (!canUndo && !canRedo) {
 		return null;
