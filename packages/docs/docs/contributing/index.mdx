@@ -7,11 +7,39 @@ crumb: How to be awesome
 
 We welcome contributions to Remotion!
 
-The most helpful pull requests start with a real problem. If you can, link an issue that shows how it affects Remotion users, and include a before-and-after comparison in your PR.
+## What we merge
 
-Planning something bigger? Open an issue or reach out to Jonny Burger (<a href="mailto:jonny@remotion.dev">jonny@remotion.dev</a>, <a href="https://remotion.dev/discord">Discord</a>: <code>@jonnyburger</code>) first, so we can figure out the approach together before you spend time on it.
+A pull request should fix a demonstrable problem or pursue a clear goal. Link an issue that shows how the problem affects Remotion users, and include a before-and-after comparison.
 
-We can't review or merge every pull request. We may close ones that don't fit our current priorities or would add too much maintenance work. Thanks for understanding!
+For a new feature or a bigger change, open an issue or reach out to Jonny Burger (<a href="mailto:jonny@remotion.dev">jonny@remotion.dev</a>, <a href="https://remotion.dev/discord">Discord</a>: <code>@jonnyburger</code>) first, so we can agree on the approach before time is spent on it.
+
+We can't review or merge every pull request:
+
+- We may close pull requests that don't fit our current priorities or would add too much maintenance work.
+- We may close speculative pull requests without a comment. A pull request is speculative if it guards against inputs that no real project produces, or if the only report of the problem is an issue filed by the author right before the pull request.
+- We may solve the problem in our own pull request if a smaller or different fix fits better. In that case, we close the original pull request and link to ours.
+
+Listings such as the [Showcase](/showcase) and the [Resources](/docs/resources) page are curated. The Showcase page states whether we currently take submissions.
+
+## Pull request limit
+
+GitHub allows contributors without write access to have one open pull request in this repository at a time. The next one can be opened once the previous one is merged or closed.
+
+We exempt customers and trusted contributors from this limit. Contact us if it gets in your way.
+
+## Using AI agents
+
+Pull requests written with AI coding agents are welcome. The repository contains [Agent Skills](https://github.com/remotion-dev/remotion/tree/main/.agents/skills) that help agents follow our conventions.
+
+The author of a pull request is responsible for it, regardless of who wrote the code:
+
+- Reproduce the problem before fixing it.
+- Run the change and check the result yourself.
+- Read the whole diff and remove what is not needed.
+
+We close pull requests that were generated in bulk or not reviewed by their author.
+
+## License
 
 Please note that since we charge for Remotion when companies are using it, this is a **commercial project**.  
 By sending pull requests, you agree that we can use your code changes in a commercial context.
@@ -91,7 +119,7 @@ cd packages/player-example
 bun run dev
 ```
 
-For information about testing Remotion components, please consult the [Testing Remotion components](/docs/testing) page. Issues and pull requests of all sorts are welcome!
+For information about testing Remotion components, please consult the [Testing Remotion components](/docs/testing) page.
 
 ## Running documentation
 
@@ -126,20 +154,6 @@ sh ./runlambda.sh
 
 :::note
 This will delete any Lambda functions in your account!
-:::
-
-## Testing Remotion Cloud Run
-
-In `packages/example`, there is a `runcloudrun.sh` script that will rebuild the code for the Cloud Run function, remove any deployed Cloud Run services, deploy a new one and render a video.  
-You need to put your [GCP credentials](/docs/cloudrun/generate-env) in a `.env` file of the `packages/example` directory.
-
-```sh
-cd packages/example
-sh ./runcloudrun.sh
-```
-
-:::note
-This will delete any Cloud Run services in your account!
 :::
 
 ## Troubleshooting
