@@ -798,3 +798,44 @@ test('animated paste and duplication preserve keyframes through settlement', asy
 	for (const item of Internals.OptimisticEffects.getItems(nodePath, null))
 		expect(item.propStatuses?.amount).toBeUndefined();
 });
+
+test('a pending pre-compose dry run keeps the redo stack available', async () => {
+	await enqueueStudioSourceMutation(
+		'/api/precompose-jsx-nodes',
+		{nodes: [], dryRun: false},
+		() =>
+			Promise.resolve({
+				success: true,
+				canPrecompose: true,
+				nodePathMutation: null,
+			}),
+	);
+	await enqueueStudioSourceMutation('/api/undo', {}, () =>
+		Promise.resolve({success: true, nodePathMutation: null}),
+	);
+	const [entry] = getSourceHistoryView().redo;
+	expect(entry).toBeDefined();
+
+	let release = () => {};
+	const held = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	const dryRun = enqueueSourceMutation(
+		'/api/precompose-jsx-nodes',
+		{nodes: [], dryRun: true},
+		async () => {
+			await held;
+			return {success: true, canPrecompose: true, nodePathMutation: null};
+		},
+	);
+	const pendingView = getSourceHistoryView();
+	const redone = enqueueStudioSourceMutation('/api/redo', {}, () =>
+		Promise.resolve({success: true, nodePathMutation: null}),
+	);
+	release();
+	expect(pendingView.undo).toHaveLength(0);
+	expect(pendingView.redo.map(({id}) => id)).toEqual([entry.id]);
+	await Promise.all([dryRun, redone]);
+	expect(getSourceHistoryView().undo.map(({id}) => id)).toEqual([entry.id]);
+	expect(getSourceHistoryView().redo).toHaveLength(0);
+});

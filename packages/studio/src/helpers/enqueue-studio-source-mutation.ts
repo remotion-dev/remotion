@@ -71,6 +71,9 @@ export const enqueueStudioSourceMutation = <T>(
 				getSourceHistoryView()[kind].at(-1)?.id ??
 				null);
 	if (kind !== 'edit') body = {...(body as object), expectedEntryId};
+	// Dry runs only check eligibility and never write source. They stay in the
+	// queue for ordering, but must not hide the redo stack while pending.
+	const isDryRun = (body as {dryRun: boolean} | null)?.dryRun === true;
 	if (endpoint === '/api/undo' || endpoint === '/api/redo') {
 		invalidateDuplicatedElementSelection();
 		clearPendingSequenceSplits();
@@ -273,7 +276,10 @@ export const enqueueStudioSourceMutation = <T>(
 		},
 		(operation) => {
 			try {
-				reserveSourceHistory(operation.id, kind, expectedEntryId);
+				if (!isDryRun) {
+					reserveSourceHistory(operation.id, kind, expectedEntryId);
+				}
+
 				capturedBody = captureSourceRequest(body, initialMutations);
 				rebasedBody = capturedBody;
 				effectMutation = captureOptimisticEffectMutation(
