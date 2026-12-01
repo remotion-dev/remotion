@@ -1,7 +1,7 @@
 import type {UndoRequest, UndoResponse} from '@remotion/studio-shared';
 import type {ApiHandler} from '../api-types';
 import {updateSequencePropsForEffectEdit} from '../sequence-props-watchers';
-import {popUndo} from '../undo-stack';
+import {replaySourceHistory} from '../undo-stack';
 import {withSourceFileWriteQueue} from './source-file-write-queue';
 
 export const undoHandler: ApiHandler<UndoRequest, UndoResponse> = ({
@@ -9,7 +9,7 @@ export const undoHandler: ApiHandler<UndoRequest, UndoResponse> = ({
 	remotionRoot,
 }) => {
 	return withSourceFileWriteQueue(() => {
-		const result = popUndo();
+		const result = replaySourceHistory('undo', input.expectedEntryId);
 		return result.success
 			? {
 					...result,

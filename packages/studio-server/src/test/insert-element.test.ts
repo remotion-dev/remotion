@@ -26,8 +26,7 @@ import {prepareElementInstallHandler} from '../preview-server/routes/prepare-ele
 import {
 	clearUndoStackForTests,
 	getUndoStack,
-	popUndo,
-	popRedo,
+	replaySourceHistory,
 } from '../preview-server/undo-stack';
 import {fakeHttps} from './fake-https';
 
@@ -344,12 +343,12 @@ export const LowerThird = ({logoSrc, ...props}: {logoSrc: string} & SequenceProp
 				/sources: \[staticFile\(["']elements\/embedded\.bin["']\)\]/,
 			);
 
-			expect(popUndo().success).toBe(true);
+			expect(replaySourceHistory('undo', null).success).toBe(true);
 			expect(existsSync(fixture.elementFile)).toBe(false);
 			expect(
 				readFileSync(path.join(fixture.publicDir, 'elements/embedded.bin')),
 			).toEqual(Buffer.from([0, 1, 2]));
-			expect(popRedo().success).toBe(true);
+			expect(replaySourceHistory('redo', null).success).toBe(true);
 			expect(existsSync(fixture.elementFile)).toBe(true);
 
 			const conflict = await fixture.callHandlerWithInput({
@@ -792,12 +791,12 @@ test('installs independent named copies into the same and another composition', 
 		expect(secondComposition).toContain('<LowerThird ');
 		expect(readFileSync(secondFile, 'utf-8')).toBe(incomingElementSource);
 
-		expect(popUndo().success).toBe(true);
+		expect(replaySourceHistory('undo', null).success).toBe(true);
 		expect(existsSync(secondFile)).toBe(false);
 		expect(readFileSync(fixture.compositionFile, 'utf-8')).toBe(
 			firstComposition,
 		);
-		expect(popRedo().success).toBe(true);
+		expect(replaySourceHistory('redo', null).success).toBe(true);
 		expect(readFileSync(secondFile, 'utf-8')).toBe(incomingElementSource);
 		expect(readFileSync(fixture.compositionFile, 'utf-8')).toBe(
 			secondComposition,
@@ -989,7 +988,7 @@ test('overwrites conflicting source and undo restores both files', async () => {
 		);
 		expect(getUndoStack()).toHaveLength(1);
 
-		const undoResponse = popUndo();
+		const undoResponse = replaySourceHistory('undo', null);
 		expect(undoResponse.success).toBe(true);
 		if (!undoResponse.success || undoResponse.nodePathMutation === null) {
 			throw new Error('Expected undo to include a node path mutation');

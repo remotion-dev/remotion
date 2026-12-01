@@ -1,4 +1,7 @@
-import type {RenderDefaults} from '@remotion/studio-shared';
+import type {
+	BrowserStudioOperations,
+	RenderDefaults,
+} from '@remotion/studio-shared';
 import {studioHtml} from '@remotion/studio-shared/studio-html';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
@@ -892,20 +895,26 @@ export const BrowserStudio: React.FC<BrowserStudioProps> = ({
 			reloadBrowserStudio();
 		};
 
+		const subscribeToEvent: BrowserStudioOperations['subscribeToEvent'] = (
+			listener,
+		) => {
+			const unsubscribe = browserStudioOperations.subscribeToEvent(listener);
+			unsubscribeFromIframeEventsRef.current.add(unsubscribe);
+			return () => {
+				unsubscribeFromIframeEventsRef.current.delete(unsubscribe);
+				unsubscribe();
+			};
+		};
+
+		const withHistoryId = (id: string): BrowserStudioOperations => ({
+			...browserStudioOperations.withHistoryId(id),
+			subscribeToEvent,
+			withHistoryId,
+		});
 		const iframeOperations = {
 			...browserStudioOperations,
-			subscribeToEvent: (
-				listener: Parameters<
-					typeof browserStudioOperations.subscribeToEvent
-				>[0],
-			) => {
-				const unsubscribe = browserStudioOperations.subscribeToEvent(listener);
-				unsubscribeFromIframeEventsRef.current.add(unsubscribe);
-				return () => {
-					unsubscribeFromIframeEventsRef.current.delete(unsubscribe);
-					unsubscribe();
-				};
-			},
+			subscribeToEvent,
+			withHistoryId,
 		};
 
 		contentDocument.open();

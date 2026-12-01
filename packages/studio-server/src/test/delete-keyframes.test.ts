@@ -12,8 +12,7 @@ import {deleteKeyframes} from '../preview-server/routes/delete-keyframes';
 import {
 	clearUndoStackForTests,
 	getUndoStack,
-	popRedo,
-	popUndo,
+	replaySourceHistory,
 } from '../preview-server/undo-stack';
 import {lineColumnToNodePath} from './test-utils';
 
@@ -136,14 +135,14 @@ test('deleteKeyframes batches sequence and effect deletes into one undo entry', 
 		expect(output).toContain('amount: 0.6');
 		expect(getUndoStack()).toHaveLength(1);
 
-		expect(popUndo()).toEqual({
+		expect(replaySourceHistory('undo', null)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,
 		});
 		expect(readFileSync(filePath, 'utf-8')).toBe(input);
 
-		expect(popRedo()).toEqual({
+		expect(replaySourceHistory('redo', null)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,

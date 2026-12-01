@@ -31,7 +31,7 @@ import {setupWebpackHmr} from './hot-middleware';
 import type {LiveEventsServer} from './live-events';
 import {makeLiveEventsRouter} from './live-events';
 import {clearNodePathCache} from './node-path-cache';
-import {getRedoStack, getUndoStack} from './undo-stack';
+import {getSourceHistorySnapshot} from './undo-stack';
 import {setWatchIgnoreNextChangePlugin} from './watch-ignore-next-change';
 
 export type StartServerResult =
@@ -263,20 +263,10 @@ export const startServer = async (options: {
 			});
 		};
 
-		const liveEventsServer = makeLiveEventsRouter(options.logLevel, () => {
-			const undoStack = getUndoStack();
-			const redoStack = getRedoStack();
-			return {
-				undoFile:
-					undoStack.length > 0
-						? undoStack[undoStack.length - 1].filePath
-						: null,
-				redoFile:
-					redoStack.length > 0
-						? redoStack[redoStack.length - 1].filePath
-						: null,
-			};
-		});
+		const liveEventsServer = makeLiveEventsRouter(
+			options.logLevel,
+			getSourceHistorySnapshot,
+		);
 		setupWebpackHmr(compiler, options.logLevel, liveEventsServer);
 		compiler.hooks.done.tap('remotion-node-path-cache', () => {
 			clearNodePathCache();

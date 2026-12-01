@@ -1,5 +1,4 @@
 import type {
-	ApiRoutes,
 	DeleteNodesRequest,
 	SaveSequencePropsRequest,
 	SequenceNodePathMutation,
@@ -36,15 +35,42 @@ import {
 	subscribeToSequenceNodePathMutations,
 } from './sequence-node-path-mutations';
 import {
+	getSourceHistoryView,
+	reserveSourceHistory,
+	settleSourceHistory,
+	type StudioSourceOperation,
+} from './source-history';
+import {
 	cancelActiveSourceMutation,
 	enqueueSourceMutation,
 } from './source-mutation-queue';
 
 export const enqueueStudioSourceMutation = <T>(
-	endpoint: keyof ApiRoutes,
+	endpoint: StudioSourceOperation,
 	body: unknown,
-	run: (rebasedBody: unknown, guard: SourceMutationGuard | null) => Promise<T>,
+	run: (
+		rebasedBody: unknown,
+		guard: SourceMutationGuard | null,
+		operationId: string,
+	) => Promise<T>,
 ): Promise<T> => {
+	if (endpoint === '/api/invalidate-bundle') {
+		return enqueueSourceMutation((operation) => run(body, null, operation.id));
+	}
+
+	const kind =
+		endpoint === '/api/undo'
+			? 'undo'
+			: endpoint === '/api/redo'
+				? 'redo'
+				: 'edit';
+	const expectedEntryId =
+		kind === 'edit'
+			? null
+			: ((body as {expectedEntryId: string | null} | null)?.expectedEntryId ??
+				getSourceHistoryView()[kind].at(-1)?.id ??
+				null);
+	if (kind !== 'edit') body = {...(body as object), expectedEntryId};
 	if (endpoint === '/api/undo' || endpoint === '/api/redo') {
 		invalidateDuplicatedElementSelection();
 		clearPendingSequenceSplits();
@@ -128,7 +154,7 @@ export const enqueueStudioSourceMutation = <T>(
 				}
 
 				if (rebaseError !== null) throw rebaseError;
-				const result = await run(resolvedBody, sourceGuard);
+				const result = await run(resolvedBody, sourceGuard, operation.id);
 				if (rebaseError !== null) throw rebaseError;
 				queueSequenceNodePathMutationFromApiResponse(result);
 				const ownMutation =
@@ -239,6 +265,7 @@ export const enqueueStudioSourceMutation = <T>(
 				);
 				throw error;
 			} finally {
+				settleSourceHistory(operation.id);
 				unsubscribeFromExternalChanges();
 				unsubscribeFromMutations();
 				Internals.OptimisticEffects.finishSourceMutation(operation.revision);
@@ -246,9 +273,14 @@ export const enqueueStudioSourceMutation = <T>(
 		},
 		(operation) => {
 			try {
+				reserveSourceHistory(operation.id, kind, expectedEntryId);
 				capturedBody = captureSourceRequest(body, initialMutations);
 				rebasedBody = capturedBody;
-				effectMutation = captureOptimisticEffectMutation(endpoint, body);
+				effectMutation = captureOptimisticEffectMutation(
+					endpoint,
+					body,
+					operation.id,
+				);
 				sourceGuard = captureExternalSourceRevision(effectMutation.files);
 				const files = new Set(
 					effectMutation.files.map((file) =>
