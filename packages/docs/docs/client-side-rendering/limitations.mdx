@@ -38,7 +38,7 @@ The `opacity` property is <a style={{color: 'green'}}>supported</a>, including r
 The `scale`, `rotate` and `translate` transformations are <a style={{color: 'green'}}>supported</a>.  
 The `perspective` property is <a style={{color: 'green'}}>supported</a>.  
 The `perspective-origin` property is <a style={{color: 'green'}}>supported</a>.  
-The `transform-style` property is <a style={{color: 'green'}}>partially supported</a>. Planes inside a `preserve-3d` element are ordered by their depth, but planes that intersect each other are not split, and nested `preserve-3d` elements are ordered as one plane.  
+The `transform-style` property is <a style={{color: 'green'}}>partially supported</a>. The renderer paints the planes inside a `preserve-3d` element back to front. It does not split planes that intersect, and it orders a nested `preserve-3d` element as one plane.  
 The `backface-visibility` property is <a style={{color: 'green'}}>supported</a>.
 
 ### Backgrounds
