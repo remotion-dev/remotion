@@ -149,6 +149,7 @@ export const ClientRenderQueueProcessor: React.FC = () => {
 				},
 				outputTarget: null,
 				licenseKey: job.licenseKey ?? undefined,
+				isProduction: false,
 				pageResponsiveness: job.pageResponsiveness,
 				allowHtmlInCanvas: job.allowHtmlInCanvas,
 			});

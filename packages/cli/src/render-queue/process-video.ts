@@ -161,6 +161,6 @@ export const processVideoJob = async ({
 		rspackOverride: fixedConfig.rspackOverride,
 		webpackOverride: fixedConfig.webpackOverride,
 		licenseKey: job.licenseKey,
-		isProduction: null,
+		isProduction: false,
 	});
 };
