@@ -3,8 +3,6 @@ import type {CanvasOutline} from '../outline-geometry';
 import {
 	findCanvasOutlineSnap,
 	getCanvasOutlineSnapTargets,
-	type CanvasOutlineSnapGuide,
-	type CanvasOutlineSnapTarget,
 } from '../outline-snap';
 
 const makeOutline = ({
@@ -38,15 +36,10 @@ const makeOutline = ({
 	};
 };
 
-const getTargets = (
-	guides: readonly CanvasOutlineSnapGuide[] = [],
-): readonly CanvasOutlineSnapTarget[] => {
-	return getCanvasOutlineSnapTargets({
-		compositionHeight: 600,
-		compositionWidth: 1000,
-		guides,
-	});
-};
+const targets = getCanvasOutlineSnapTargets({
+	compositionHeight: 600,
+	compositionWidth: 1000,
+});
 
 test('outlines snap to the horizontal and vertical canvas center', () => {
 	const result = findCanvasOutlineSnap({
@@ -56,7 +49,7 @@ test('outlines snap to the horizontal and vertical canvas center', () => {
 		deltaY: 0,
 		outlines: [makeOutline({left: 455, top: 245, width: 100, height: 110})],
 		scale: 1,
-		targets: getTargets(),
+		targets,
 	});
 
 	expect(result.snapOffsetX).toBe(-5);
@@ -75,7 +68,7 @@ test('outlines snap their edges to canvas edges', () => {
 		deltaY: 0,
 		outlines: [makeOutline({left: 892, top: 6, width: 100, height: 100})],
 		scale: 1,
-		targets: getTargets(),
+		targets,
 	});
 
 	expect(result.snapOffsetX).toBe(8);
@@ -96,7 +89,7 @@ test('snap threshold is measured in screen pixels', () => {
 			makeOutline({left: 456, top: 245, width: 100, height: 110, scale: 2}),
 		],
 		scale: 2,
-		targets: getTargets(),
+		targets,
 	});
 
 	expect(result.snapOffsetX).toBe(null);
@@ -104,28 +97,6 @@ test('snap threshold is measured in screen pixels', () => {
 	expect(result.activeSnapPoints.map((point) => point.target.type)).toEqual([
 		'canvas-vertical-center',
 	]);
-});
-
-test('visible guides become snap targets for item edges and centers', () => {
-	const guides: CanvasOutlineSnapGuide[] = [
-		{orientation: 'vertical', position: 300, show: true},
-		{orientation: 'horizontal', position: 240, show: false},
-	];
-	const result = findCanvasOutlineSnap({
-		allowX: true,
-		allowY: true,
-		deltaX: 0,
-		deltaY: 0,
-		outlines: [makeOutline({left: 245, top: 125, width: 100, height: 100})],
-		scale: 1,
-		targets: getTargets(guides),
-	});
-
-	expect(result.snapOffsetX).toBe(5);
-	expect(result.snapOffsetY).toBe(null);
-	expect(result.activeSnapPoints).toHaveLength(1);
-	expect(result.activeSnapPoints[0].edge).toBe('center-x');
-	expect(result.activeSnapPoints[0].target.type).toBe('guide-vertical');
 });
 
 test('axis lock prevents snapping along the locked axis', () => {
@@ -136,7 +107,7 @@ test('axis lock prevents snapping along the locked axis', () => {
 		deltaY: 0,
 		outlines: [makeOutline({left: 455, top: 245, width: 100, height: 110})],
 		scale: 1,
-		targets: getTargets(),
+		targets,
 	});
 
 	expect(result.snapOffsetX).toBe(null);
@@ -154,7 +125,7 @@ test('full-canvas selections prefer center snap when edges tie', () => {
 		deltaY: 0,
 		outlines: [makeOutline({left: 0, top: 0, width: 1000, height: 600})],
 		scale: 1,
-		targets: getTargets(),
+		targets,
 	});
 
 	expect(result.snapOffsetX).toBe(0);

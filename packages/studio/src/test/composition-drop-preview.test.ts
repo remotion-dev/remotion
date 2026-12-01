@@ -104,3 +104,37 @@ test('snaps the dragged left edge to the destination right edge', () => {
 		}).dropPosition,
 	).toEqual({centerX: 2240, centerY: 540});
 });
+
+test('visible guides become snap targets for item edges and centers', () => {
+	const {dropPosition, snapPoints} = snapCompositionDropPosition({
+		compositionDimensions: {width: 100, height: 100},
+		destinationDimensions: {width: 1000, height: 600},
+		dropPosition: {centerX: 295, centerY: 175},
+		guides: [
+			{
+				id: 'v',
+				compositionId: 'comp',
+				orientation: 'vertical',
+				position: 300,
+				show: true,
+			},
+			{
+				id: 'h',
+				compositionId: 'comp',
+				orientation: 'horizontal',
+				position: 230,
+				show: false,
+			},
+		],
+		scale: 1,
+	});
+
+	expect(dropPosition).toEqual({centerX: 300, centerY: 175});
+	expect(snapPoints).toHaveLength(1);
+	expect(snapPoints[0].edge).toBe('center-x');
+	expect(snapPoints[0].target).toEqual({
+		axis: 'x',
+		position: 300,
+		type: 'custom',
+	});
+});

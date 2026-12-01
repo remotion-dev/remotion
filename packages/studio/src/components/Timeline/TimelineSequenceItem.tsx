@@ -792,7 +792,9 @@ const TimelineSequenceItemInner: React.FC<{
 
 			const selectedNodePathInfos = getCanvasSequenceReorderSelection({
 				draggedItem: {type: 'sequence', nodePathInfo},
-				selectedItems,
+				selectedItems: selectedItems.every((item) => item.type === 'sequence')
+					? selectedItems
+					: [],
 			});
 			const sourceRows = selectedNodePathInfos.map((info) => {
 				const key = Internals.makeSequencePropsSubscriptionKey(

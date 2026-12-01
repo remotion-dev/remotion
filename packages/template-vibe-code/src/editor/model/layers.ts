@@ -165,10 +165,6 @@ export const chainNodePathRemappings = (
 export const getNodeReference = (
   item: CanvasSelectionItem,
 ): NodeReference | null => {
-  if (item.type === "guide") {
-    return null;
-  }
-
   const { absolutePath, nodePath } = item.nodePathInfo.sequenceSubscriptionKey;
   if (absolutePath === "remotion-canvas") {
     return null;

@@ -105,10 +105,6 @@ const remapSelectionItem = (
 	item: CanvasSelectionItem,
 	remappings: readonly CanvasSequenceNodePathRemapping[],
 ): CanvasSelectionItem | null => {
-	if (item.type === 'guide') {
-		return item;
-	}
-
 	const nodePathInfo = remapSequenceNodePathInfo(item.nodePathInfo, remappings);
 	if (nodePathInfo === item.nodePathInfo) {
 		return item;

@@ -1,13 +1,8 @@
 import type {
 	CanvasSelectionInteraction,
 	CanvasSelectionItem,
-	CanvasSelectionSnapshot,
 } from '@remotion/sdk';
-import {
-	CanvasInternals,
-	getCanvasSelectionItemKey,
-	useCanvasSelection,
-} from '@remotion/sdk';
+import {CanvasInternals, getCanvasSelectionItemKey} from '@remotion/sdk';
 import {
 	stringifySequenceExpandedRowKey,
 	type SequenceNodePathMutation,
@@ -118,7 +113,7 @@ const {
 	getCanvasSelectionAfterInteraction,
 	getCanvasSequenceSelectionKey,
 	getKeyframeSegments,
-	useCanvasSelectionController,
+	createSelectionController,
 } = CanvasInternals;
 
 const emptyDragOverrideSnapshot = {};
@@ -201,7 +196,13 @@ export const getTimelineRowHighlightBackground = ({
 export const TIMELINE_BACKGROUND = TIMELINE_BACKGROUND_COLOR;
 export const TIMELINE_TICKS_BACKGROUND = BACKGROUND;
 
-export type TimelineSelection = CanvasSelectionItem;
+export type TimelineSelection =
+	| CanvasSelectionItem
+	| {readonly type: 'guide'; readonly guideId: string};
+
+export const isCanvasSelectionItem = (
+	item: TimelineSelection,
+): item is CanvasSelectionItem => item.type !== 'guide';
 
 export type TimelineEasingSelection = Extract<
 	TimelineSelection,
@@ -238,7 +239,10 @@ export const shouldSelectTimelineRowOnPointerDown = ({
 	);
 };
 
-export type TimelineSelectionState = CanvasSelectionSnapshot;
+export type TimelineSelectionState = {
+	readonly selectedItems: readonly TimelineSelection[];
+	readonly anchor: TimelineSelection | null;
+};
 
 export const EMPTY_TIMELINE_SELECTION_STATE: TimelineSelectionState =
 	EMPTY_CANVAS_SELECTION;
@@ -257,8 +261,35 @@ export type TimelineMarqueeSelectionCandidate = {
 	readonly rect: TimelineMarqueeRect;
 };
 
-export const getTimelineSelectionAfterInteraction =
-	getCanvasSelectionAfterInteraction;
+export const getTimelineSelectionAfterInteraction = ({
+	currentState,
+	clickedItem,
+	interaction,
+	allSelectableItems,
+}: {
+	readonly currentState: TimelineSelectionState;
+	readonly clickedItem: TimelineSelection;
+	readonly interaction: TimelineSelectionInteraction;
+	readonly allSelectableItems: readonly TimelineSelection[];
+}): TimelineSelectionState => {
+	if (
+		clickedItem.type === 'guide' ||
+		(!interaction.shiftKey && !interaction.toggleKey)
+	) {
+		return {selectedItems: [clickedItem], anchor: clickedItem};
+	}
+
+	return getCanvasSelectionAfterInteraction({
+		currentState: {
+			selectedItems: currentState.selectedItems.filter(isCanvasSelectionItem),
+			anchor:
+				currentState.anchor?.type === 'guide' ? null : currentState.anchor,
+		},
+		clickedItem,
+		interaction,
+		allSelectableItems: allSelectableItems.filter(isCanvasSelectionItem),
+	});
+};
 
 export const getAvailableTimelineSelectionState = ({
 	availableKeys,
@@ -632,7 +663,10 @@ export const getTimelineSelectionFromNodePathInfo = (
 	return null;
 };
 
-export const getTimelineSelectionKey = getCanvasSelectionItemKey;
+export const getTimelineSelectionKey = (item: TimelineSelection): string =>
+	item.type === 'guide'
+		? `guide.${item.guideId}`
+		: getCanvasSelectionItemKey(item);
 
 const multiSelectedSequenceNodePathInfosByItems = new WeakMap<
 	readonly TimelineSelection[],
@@ -1182,15 +1216,24 @@ export const TimelineSelectionProvider: React.FC<{
 			window.remotion_isReadOnlyStudio);
 	const keyframeOperationsAvailable = canUseKeyframeOperations();
 	const effectOperationsAvailable = canUseEffectOperations();
-	const selectionController = useCanvasSelectionController();
-	const selectionState = useCanvasSelection(selectionController);
+	const [selectionController] = useState(() =>
+		createSelectionController(
+			EMPTY_TIMELINE_SELECTION_STATE,
+			getTimelineSelectionAfterInteraction,
+		),
+	);
+	const selectionState = useSyncExternalStore(
+		selectionController.subscribe,
+		selectionController.getSnapshot,
+		selectionController.getSnapshot,
+	);
 	const {clearEffectDragOverrides} = useContext(
 		Internals.VisualModeSettersContext,
 	);
 	useLayoutEffect(() => {
 		let previous = Internals.OptimisticEffects.getSnapshot();
 		let restore: {
-			snapshot: CanvasSelectionSnapshot;
+			snapshot: TimelineSelectionState;
 			effects: typeof previous;
 			revision: number;
 		} | null = null;

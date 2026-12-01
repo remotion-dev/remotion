@@ -108,7 +108,6 @@ export type {
 	KeyframeSourceFrame,
 	CanvasOutlineSnapAxis,
 	CanvasOutlineSnapEdge,
-	CanvasOutlineSnapGuide,
 	CanvasOutlineSnapPoint,
 	CanvasOutlineSnapResult,
 	CanvasOutlineSnapTarget,

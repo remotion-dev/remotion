@@ -79,9 +79,12 @@ export const useSeriesReorder = (
 					item.sequence.controls?.componentIdentity ===
 						'dev.remotion.remotion.Series.Sequence',
 			);
+			const {selectedItems} = currentSelection.current;
 			const sourceInfos = getCanvasSequenceReorderSelection({
 				draggedItem: {type: 'sequence', nodePathInfo: draggedItem.nodePathInfo},
-				selectedItems: currentSelection.current.selectedItems,
+				selectedItems: selectedItems.every((item) => item.type === 'sequence')
+					? selectedItems
+					: [],
 			});
 			const sourceKeys = sourceInfos.map((info) =>
 				Internals.makeSequencePropsSubscriptionKey(

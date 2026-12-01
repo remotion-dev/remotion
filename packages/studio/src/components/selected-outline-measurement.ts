@@ -12,6 +12,7 @@ import {getUvHandlePosition} from './selected-outline-uv';
 import {parseKeyframeFieldFromNodePath} from './Timeline/parse-keyframe-field-from-node-path';
 import {
 	getTimelineSequenceSelectionKey,
+	isCanvasSelectionItem,
 	type TimelineSelection,
 } from './Timeline/TimelineSelection';
 import {
@@ -21,12 +22,22 @@ import {
 
 export const {
 	getCanvasOutlineSelectionInteraction: getOutlineSelectionInteraction,
-	getCanvasSelectedSequenceKeys: getSelectedSequenceKeys,
-	getCanvasSequenceKeysContainingSelection: getSequenceKeysContainingSelection,
 	cropCanvasOutlinePoints: cropOutlinePoints,
 	getTransformedSvgViewportPoints,
 	measureCanvasOutlineTargets: measureOutlineTargets,
 }: typeof CanvasInternals = CanvasInternals;
+
+export const getSelectedSequenceKeys = (items: readonly TimelineSelection[]) =>
+	CanvasInternals.getCanvasSelectedSequenceKeys(
+		items.filter(isCanvasSelectionItem),
+	);
+
+export const getSequenceKeysContainingSelection = (
+	items: readonly TimelineSelection[],
+) =>
+	CanvasInternals.getCanvasSequenceKeysContainingSelection(
+		items.filter(isCanvasSelectionItem),
+	);
 
 export const pointToString = (point: OutlinePoint) => `${point.x},${point.y}`;
 

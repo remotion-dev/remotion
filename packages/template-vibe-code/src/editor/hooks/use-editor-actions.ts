@@ -113,7 +113,7 @@ const remapSelectionSnapshot = (
   const remap = (
     item: CanvasSelectionItem | null,
   ): CanvasSelectionItem | null => {
-    if (item === null || item.type === "guide") return item;
+    if (item === null) return null;
     const key = item.nodePathInfo.sequenceSubscriptionKey;
     const mapping = remappings.find(
       (entry) =>

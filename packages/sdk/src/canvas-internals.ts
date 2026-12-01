@@ -59,9 +59,9 @@ export {getParentSequencePlaybackRate} from './get-sequence-visible-range';
 export type {TimelineLoopDisplay} from './get-timeline-sequence-sort-key';
 export {
 	EMPTY_CANVAS_SELECTION,
+	createSelectionController,
 	getCanvasSelectionAfterInteraction,
 	getCanvasSequenceSelectionKey,
-	useCanvasSelectionController,
 } from './selection';
 export {sortItemsByCommitOrder} from './sort-by-commit-order';
 export {timelineSequenceNodePathToKey} from './timeline-sequence-node-path-to-key';
@@ -127,7 +127,6 @@ export {
 export type {
 	CanvasOutlineSnapAxis,
 	CanvasOutlineSnapEdge,
-	CanvasOutlineSnapGuide,
 	CanvasOutlineSnapPoint,
 	CanvasOutlineSnapResult,
 	CanvasOutlineSnapTarget,

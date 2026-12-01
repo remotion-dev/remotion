@@ -1,12 +1,7 @@
-import {useState} from 'react';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import {useSyncExternalStore} from './use-sync-external-store';
 
 export type CanvasSelectionItem =
-	| {
-			readonly type: 'guide';
-			readonly guideId: string;
-	  }
 	| {
 			readonly type: 'sequence';
 			readonly nodePathInfo: SequenceNodePathInfo;
@@ -44,10 +39,12 @@ export type CanvasSelectionItem =
 			readonly segmentIndex: number;
 	  };
 
-export type CanvasSelectionSnapshot = {
-	readonly selectedItems: readonly CanvasSelectionItem[];
-	readonly anchor: CanvasSelectionItem | null;
+type SelectionSnapshot<Item> = {
+	readonly selectedItems: readonly Item[];
+	readonly anchor: Item | null;
 };
+
+export type CanvasSelectionSnapshot = SelectionSnapshot<CanvasSelectionItem>;
 
 export type CanvasSelectionInteraction = {
 	readonly shiftKey: boolean;
@@ -76,8 +73,6 @@ export const getCanvasSelectionItemKey = (
 	item: CanvasSelectionItem,
 ): string => {
 	switch (item.type) {
-		case 'guide':
-			return `guide.${item.guideId}`;
 		case 'sequence':
 			return `${getCanvasSequenceSelectionKey(item.nodePathInfo)}.sequence`;
 		case 'sequence-prop':
@@ -198,13 +193,6 @@ export const getCanvasSelectionAfterInteraction = ({
 }): CanvasSelectionSnapshot => {
 	const {selectedItems, anchor: previousAnchor} = currentState;
 	const clickedType = getCanvasSelectionType(clickedItem);
-	if (clickedType === 'guide') {
-		return {
-			selectedItems: [clickedItem],
-			anchor: clickedItem,
-		};
-	}
-
 	const nextAnchor = getCanvasSelectionAnchor(
 		selectedItems,
 		previousAnchor,
@@ -267,62 +255,73 @@ export const getCanvasSelectionAfterInteraction = ({
 	};
 };
 
-export type CanvasSelectionController = {
-	readonly getSnapshot: () => CanvasSelectionSnapshot;
+type SelectionController<Item> = {
+	readonly getSnapshot: () => SelectionSnapshot<Item>;
 	readonly subscribe: (listener: () => void) => () => void;
 	readonly select: (
-		item: CanvasSelectionItem,
+		item: Item,
 		interaction: CanvasSelectionInteraction,
-		allSelectableItems: readonly CanvasSelectionItem[],
+		allSelectableItems: readonly Item[],
 	) => void;
-	readonly setSelectedItems: (items: readonly CanvasSelectionItem[]) => void;
-	readonly setSnapshot: (snapshot: CanvasSelectionSnapshot) => void;
+	readonly setSelectedItems: (items: readonly Item[]) => void;
+	readonly setSnapshot: (snapshot: SelectionSnapshot<Item>) => void;
 	readonly clear: () => void;
 };
 
-export const createCanvasSelectionController =
-	(): CanvasSelectionController => {
-		let snapshot = EMPTY_CANVAS_SELECTION;
-		const listeners = new Set<() => void>();
+export type CanvasSelectionController =
+	SelectionController<CanvasSelectionItem>;
 
-		const setSnapshot = (nextSnapshot: CanvasSelectionSnapshot) => {
-			snapshot = nextSnapshot;
-			for (const listener of listeners) {
-				listener();
-			}
-		};
+export const createSelectionController = <Item>(
+	empty: SelectionSnapshot<Item>,
+	getSelectionAfterInteraction: (options: {
+		readonly currentState: SelectionSnapshot<Item>;
+		readonly clickedItem: Item;
+		readonly interaction: CanvasSelectionInteraction;
+		readonly allSelectableItems: readonly Item[];
+	}) => SelectionSnapshot<Item>,
+): SelectionController<Item> => {
+	let snapshot = empty;
+	const listeners = new Set<() => void>();
 
-		return {
-			getSnapshot: () => snapshot,
-			subscribe: (listener) => {
-				listeners.add(listener);
-				return () => listeners.delete(listener);
-			},
-			select: (item, interaction, allSelectableItems) => {
-				setSnapshot(
-					getCanvasSelectionAfterInteraction({
-						currentState: snapshot,
-						clickedItem: item,
-						interaction,
-						allSelectableItems,
-					}),
-				);
-			},
-			setSelectedItems: (items) => {
-				setSnapshot({
-					selectedItems: items,
-					anchor: items.at(-1) ?? null,
-				});
-			},
-			setSnapshot,
-			clear: () => setSnapshot(EMPTY_CANVAS_SELECTION),
-		};
+	const setSnapshot = (nextSnapshot: SelectionSnapshot<Item>) => {
+		snapshot = nextSnapshot;
+		for (const listener of listeners) {
+			listener();
+		}
 	};
 
-export const useCanvasSelectionController = (): CanvasSelectionController => {
-	const [controller] = useState(createCanvasSelectionController);
-	return controller;
+	return {
+		getSnapshot: () => snapshot,
+		subscribe: (listener) => {
+			listeners.add(listener);
+			return () => listeners.delete(listener);
+		},
+		select: (item, interaction, allSelectableItems) => {
+			setSnapshot(
+				getSelectionAfterInteraction({
+					currentState: snapshot,
+					clickedItem: item,
+					interaction,
+					allSelectableItems,
+				}),
+			);
+		},
+		setSelectedItems: (items) => {
+			setSnapshot({
+				selectedItems: items,
+				anchor: items.at(-1) ?? null,
+			});
+		},
+		setSnapshot,
+		clear: () => setSnapshot(empty),
+	};
 };
+
+export const createCanvasSelectionController = (): CanvasSelectionController =>
+	createSelectionController(
+		EMPTY_CANVAS_SELECTION,
+		getCanvasSelectionAfterInteraction,
+	);
 
 export const useCanvasSelection = (
 	controller: CanvasSelectionController,

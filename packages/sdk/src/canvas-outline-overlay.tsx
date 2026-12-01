@@ -629,15 +629,12 @@ export const CanvasOutlineOverlay = React.memo(
 					return current;
 				}
 
-				return selectableItems.some(
-					(item) =>
-						item.type !== 'guide' &&
-						(current.source === 'timeline'
-							? timelineSequenceNodePathToKey(
-									item.nodePathInfo.sequenceSubscriptionKey,
-								) === current.nodePathKey
-							: getCanvasSequenceSelectionKey(item.nodePathInfo) ===
-								current.key),
+				return selectableItems.some((item) =>
+					current.source === 'timeline'
+						? timelineSequenceNodePathToKey(
+								item.nodePathInfo.sequenceSubscriptionKey,
+							) === current.nodePathKey
+						: getCanvasSequenceSelectionKey(item.nodePathInfo) === current.key,
 				)
 					? current
 					: null;
@@ -761,7 +758,6 @@ export const CanvasOutlineOverlay = React.memo(
 					getCanvasOutlineSnapTargets({
 						compositionWidth: latestRef.current.compositionWidth,
 						compositionHeight: latestRef.current.compositionHeight,
-						guides: [],
 					}),
 				onDraggingChange: (nextDragging) => {
 					setDragScale(nextDragging ? getScale() : null);
@@ -889,9 +885,7 @@ export const CanvasOutlineOverlay = React.memo(
 			canvasHovered: hovered,
 			dragging,
 			contextMenuOpen: false,
-			hasSelection: selection.selectedItems.some(
-				(item) => item.type !== 'guide',
-			),
+			hasSelection: selection.selectedItems.length > 0,
 			hoveredSequence: hover,
 		});
 		return (

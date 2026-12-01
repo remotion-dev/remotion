@@ -11,20 +11,12 @@ export type CanvasOutlineSnapTargetType =
 	| 'canvas-bottom'
 	| 'canvas-horizontal-center'
 	| 'canvas-vertical-center'
-	| 'guide-vertical'
-	| 'guide-horizontal';
+	| 'custom';
 
 export type CanvasOutlineSnapTarget = {
 	readonly axis: CanvasOutlineSnapAxis;
 	readonly position: number;
 	readonly type: CanvasOutlineSnapTargetType;
-};
-
-/** A host-defined line in composition pixels that outlines snap to. */
-export type CanvasOutlineSnapGuide = {
-	readonly orientation: 'horizontal' | 'vertical';
-	readonly position: number;
-	readonly show: boolean;
 };
 
 export type CanvasOutlineSnapEdge =
@@ -57,11 +49,9 @@ const EPSILON = 0.000001;
 export const getCanvasOutlineSnapTargets = ({
 	compositionHeight,
 	compositionWidth,
-	guides,
 }: {
 	readonly compositionHeight: number;
 	readonly compositionWidth: number;
-	readonly guides: readonly CanvasOutlineSnapGuide[];
 }): readonly CanvasOutlineSnapTarget[] => {
 	return [
 		{axis: 'x', position: 0, type: 'canvas-left'},
@@ -78,25 +68,6 @@ export const getCanvasOutlineSnapTargets = ({
 			type: 'canvas-vertical-center',
 		},
 		{axis: 'y', position: compositionHeight, type: 'canvas-bottom'},
-		...guides.flatMap((guide): CanvasOutlineSnapTarget[] => {
-			if (!guide.show) {
-				return [];
-			}
-
-			return [
-				guide.orientation === 'vertical'
-					? {
-							axis: 'x',
-							position: guide.position,
-							type: 'guide-vertical',
-						}
-					: {
-							axis: 'y',
-							position: guide.position,
-							type: 'guide-horizontal',
-						},
-			];
-		}),
 	];
 };
 
@@ -104,6 +75,7 @@ const canSnapEdgeToTarget = (
 	edge: CanvasOutlineSnapEdge,
 	target: CanvasOutlineSnapTarget,
 ): boolean => {
+	if (target.type === 'custom') return true;
 	if (target.type === 'canvas-horizontal-center') {
 		return edge === 'center-x';
 	}
@@ -116,15 +88,7 @@ const canSnapEdgeToTarget = (
 		return edge === 'left' || edge === 'right';
 	}
 
-	if (target.type === 'guide-vertical') {
-		return edge === 'left' || edge === 'right' || edge === 'center-x';
-	}
-
-	if (target.type === 'canvas-top' || target.type === 'canvas-bottom') {
-		return edge === 'top' || edge === 'bottom';
-	}
-
-	return edge === 'top' || edge === 'bottom' || edge === 'center-y';
+	return edge === 'top' || edge === 'bottom';
 };
 
 const findBestSnapForAxis = ({

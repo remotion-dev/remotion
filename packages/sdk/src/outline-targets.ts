@@ -110,9 +110,9 @@ export const getCanvasSequenceKeysContainingSelection = (
 	selectedItems: readonly CanvasSelectionItem[],
 ): Set<string> => {
 	return new Set(
-		selectedItems
-			.filter((item) => item.type !== 'guide')
-			.map((item) => getCanvasSequenceSelectionKey(item.nodePathInfo)),
+		selectedItems.map((item) =>
+			getCanvasSequenceSelectionKey(item.nodePathInfo),
+		),
 	);
 };
 
