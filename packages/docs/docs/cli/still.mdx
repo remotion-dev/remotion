@@ -1,0 +1,191 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-cli-still.png
+title: npx remotion still
+sidebar_label: still
+crumb: CLI Reference
+---
+
+# npx remotion still<AvailableFrom v="2.3" />
+
+Render a still frame based on the entry point, the composition ID and save it to the output location.
+
+```bash
+npx remotion still <entry-point|serve-url>? [<composition-id>] [<output-location>]
+```
+
+You may pass a [serve URL](/docs/terminology/serve-url) or an [entry point](/docs/terminology/entry-point) as the first argument, otherwise the entry point will be [determined](/docs/terminology/entry-point#which-entry-point-is-being-used).
+
+If `output-location` is not passed, the still will be rendered into the `out` folder.  
+If `composition-id` is also not passed, Remotion will let you select a composition.
+
+## Flags
+
+### `--props`
+
+<Options id="props" />
+
+:::note
+Inline JSON string isn't supported on Windows shells because it removes the `"` character, use a file name instead.
+:::
+
+### `--image-format`
+
+<Options id="still-image-format" />
+
+### `--config`
+
+<Options id="config" />
+
+### `--env-file`
+
+<Options id="env-file" />
+
+### `--jpeg-quality` <AvailableFrom v="4.0.0" />
+
+[Value between 0 and 100 for JPEG rendering quality](/docs/config#setjpegquality). Doesn't work when PNG frames are rendered.
+
+### ~~`--quality`~~ <AvailableFrom v="1.4.0" />
+
+Renamed to `--jpeg-quality` in v4.0.0
+
+### `--output` <AvailableFrom v="4.0.0" />
+
+<Options id="output" />
+
+### `--overwrite`
+
+[Write to output even if file already exists.](/docs/config#setoverwriteoutput). This flag is enabled by default, use `--overwrite=false` to disable it.
+
+### `--browser-executable`
+
+<Options id="browser-executable" />
+
+### `--scale`
+
+[Scales the output frames by the factor you pass in.](/docs/scaling) For example, a 1280x720px frame will become a 1920x1080px frame with a scale factor of `1.5`. Vector elements like fonts and HTML markups will be rendered with extra details. `scale` must be greater than 0 and less than equal to 16. Default: `1`.
+
+### `--frame`
+
+<Options id="frame" />
+
+To render multiple stills, use [`remotion render` with `--frames`](/docs/cli/render#--frames) instead (from v4.0.502):
+
+```bash title="Render frames 0, 30, and 90"
+npx remotion render MyComp out/frames --frames=0,30,90 --image-format=png
+```
+
+### `--bundle-cache`
+
+<Options id="bundle-cache" />
+
+### `--log`
+
+<Options id="log" />
+
+### `--port`
+
+<Options id="port" />
+
+### `--public-dir`<AvailableFrom v="3.2.13" />
+
+<Options id="public-dir" />
+
+### `--timeout`
+
+Define how long a single frame may take to resolve all [`delayRender()`](/docs/delay-render) calls [before it times out](/docs/timeout) in milliseconds. Default: `30000`.
+
+:::info
+Not to be confused with the [`--timeout` flag when deploying a Lambda function](/docs/lambda/cli/functions/deploy#--timeout).
+:::
+
+### `--chromium-flags`<AvailableFrom v="4.0.543" />
+
+<Options id="chromium-flags" />
+
+### `--chromium-features`<AvailableFrom v="4.0.543" />
+
+<Options id="chromium-features" />
+
+### `--chromium-blink-features`<AvailableFrom v="4.0.543" />
+
+<Options id="chromium-blink-features" />
+
+### `--ignore-certificate-errors`<AvailableFrom v="2.6.5" />
+
+<Options id="ignore-certificate-errors" />
+
+### `--disable-web-security`<AvailableFrom v="2.6.5" />
+
+<Options id="disable-web-security" />
+
+### `--disable-headless`<AvailableFrom v="2.6.5" />
+
+<Options id="disable-headless" />
+
+### `--dark-mode`<AvailableFrom v="4.0.381"/>
+
+<Options id="dark-mode" />
+
+### `--chrome-mode`<AvailableFrom v="4.0.248" />
+
+<Options id="chrome-mode" />
+
+### `--gl`
+
+<Options id="gl" cli />
+
+### `--user-agent`<AvailableFrom v="3.3.83"/>
+
+<Options id="user-agent" />
+
+### `--media-cache-size-in-bytes`<AvailableFrom v="4.0.352"/>
+
+<Options id="media-cache-size-in-bytes" />
+
+### `--preferred-effect-backend`<AvailableFrom v="4.0.540" />
+
+<Options id="preferred-effect-backend" />
+
+### `--offthreadvideo-cache-size-in-bytes`<AvailableFrom v="4.0.23"/>
+
+<Options id="offthreadvideo-cache-size-in-bytes" />
+
+### `--offthreadvideo-video-threads`<AvailableFrom v="4.0.261"/>
+
+<Options id="offthreadvideo-video-threads" />
+
+### `--enable-multiprocess-on-linux`<AvailableFrom v="4.0.42"/>
+
+<Options cli id="enable-multiprocess-on-linux" />
+
+### `--binaries-directory`<AvailableFrom v="4.0.120" />
+
+<Options cli id="binaries-directory" />
+
+### `--rspack`<AvailableFrom v="4.0.502" />
+
+<Options id="rspack" />
+
+### ~~`--license-key`~~<AvailableFrom v="4.0.539" />
+
+:::info Deprecated
+Stills now don't count against your render count anymore. You can remove this option now from still renders.
+:::
+
+### ~~`--is-production`~~<AvailableFrom v="4.0.539" />
+
+:::info Deprecated
+Stills now don't count against your render count anymore. You can remove this option now from still renders.
+:::
+
+### ~~`--ffmpeg-executable`~~
+
+_removed in v4.0_
+
+[Set a custom `ffmpeg` executable](/docs/config#setffmpegexecutable). If not defined, a `ffmpeg` executable will be searched in `PATH`.
+
+### ~~`--ffprobe-executable`~~
+
+_removed in v4.0_
+
+[Set a custom `ffprobe` executable](/docs/config#setffprobeexecutable). If not defined, a `ffprobe` executable will be searched in `PATH`.

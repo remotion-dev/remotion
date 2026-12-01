@@ -1,0 +1,204 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-web-renderer-can-render-media-on-web.png
+id: can-render-media-on-web
+title: canRenderMediaOnWeb()
+crumb: '@remotion/web-renderer'
+---
+
+# canRenderMediaOnWeb()<AvailableFrom v="4.0.403" />
+
+_Part of the `@remotion/web-renderer` package._
+
+Checks if a render can be performed with the given configuration before actually attempting it.
+This is useful for providing feedback to users about browser compatibility and configuration issues.
+
+```tsx twoslash title="Example usage"
+import {canRenderMediaOnWeb} from '@remotion/web-renderer';
+
+const result = await canRenderMediaOnWeb({
+  container: 'mp4',
+  videoCodec: 'h264',
+  width: 1920,
+  height: 1080,
+});
+
+if (!result.canRender) {
+  for (const issue of result.issues) {
+    console.error(issue.message);
+  }
+} else {
+  console.log('Ready to render!');
+  console.log('Video codec:', result.resolvedVideoCodec);
+  console.log('Audio codec:', result.resolvedAudioCodec);
+}
+```
+
+## Arguments
+
+An object with the following properties:
+
+### `width`
+
+_number - required_
+
+The width of the video in pixels.
+
+### `height`
+
+_number - required_
+
+The height of the video in pixels.
+
+### `scale?`<AvailableFrom v="4.0.530" />
+
+_number — default `1`_
+
+Scales `width` and `height` before checking encoder support. Pass the composition dimensions and the same scale used for [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web), not already-scaled output dimensions.
+
+For H.264, H.265, and AV1, the scaled dimensions are automatically adjusted down to even values when necessary, using the same calculation as the render.
+
+### `container?`
+
+_string_ <TsType type="WebRendererContainer" source="@remotion/web-renderer" />
+
+The container format. Default is `"mp4"`.
+
+### `videoCodec?`
+
+_string_ <TsType type="WebRendererVideoCodec" source="@remotion/web-renderer" />
+
+The video codec to use. Default depends on the container:
+
+- For `mp4`, `mkv` and `mov` containers: `"h264"`
+- For `webm` container: `"vp8"`
+- For audio-only containers (`wav`, `mp3`, `aac`, `ogg`, `flac`): no video is encoded
+
+### `audioCodec?`
+
+_string | null_ <TsType type="WebRendererAudioCodec" source="@remotion/web-renderer" />
+
+The audio codec to use. Default depends on the container:
+
+- For `mp4`, `mkv`, `mov` and `aac` containers: `"aac"`
+- For `webm` and `ogg` containers: `"opus"`
+- For `wav` container: `"pcm-s16"`
+- For `mp3` container: `"mp3"`
+- For `flac` container: `"flac"`
+
+### `transparent?`
+
+_boolean_
+
+Whether the video should have an alpha channel. Default is `false`.
+
+Only the `"webm"` and `"mkv"` containers support transparency. Only the `"vp8"` and `"vp9"` codecs support transparency.
+
+### `muted?`
+
+_boolean_
+
+If `true`, audio codec checks are skipped. Default is `false`.
+
+### `videoBitrate?`
+
+_number | string | Quality_ <TsType type="WebRendererQuality" source="@remotion/web-renderer" />
+
+The video bitrate. Can be a number (bits per second) or a quality preset: `"very-low"`, `"low"`, `"medium"`, `"high"`, `"very-high"`.
+
+Default is `"medium"`.
+
+Since v4.0.535, you can also pass a Mediabunny [`Quality`](/docs/web-renderer/render-media-on-web#mediabunny-quality) instance.
+Pass the same value to [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web) later on as well.
+
+### `audioBitrate?`
+
+_number | string_ <TsType type="WebRendererQuality" source="@remotion/web-renderer" />
+
+The audio bitrate. Can be a number (bits per second) or a quality preset: `"very-low"`, `"low"`, `"medium"`, `"high"`, `"very-high"`.
+
+Default is `"medium"`.
+
+### `outputTarget?`
+
+_string | null_ <TsType type="WebRendererOutputTarget" source="@remotion/web-renderer" />
+
+The output target to use for rendering. Can be:
+
+- `"web-fs"`: Write the output to a temporary file in the [Origin Private File System](https://developer.mozilla.org/en-US/docs/Web/API/File_System_API/Origin_private_file_system)
+- `"arraybuffer"`: Keep the output in memory as an `ArrayBuffer`
+- `null`: Auto-detect based on browser support (default)
+
+If `"web-fs"` is requested but not supported by the browser, an `output-target-unsupported` error will be returned.
+
+## Return value
+
+Returns a `Promise` that resolves to an object with the following properties:
+
+### `canRender`
+
+_boolean_
+
+`true` if the render can proceed, `false` if there are blocking issues.
+
+### `issues`
+
+<TsType type="CanRenderIssue[]" source="@remotion/web-renderer" />
+
+An array of issues found during the check. Each issue has:
+
+#### `type`
+
+The type of issue (see [Issue types](#issue-types) below).
+
+#### `message`
+
+A human-readable description of the issue.
+
+#### `severity`
+
+Either `"error"` (blocking) or `"warning"` (non-blocking, e.g. fallback was used).
+
+### `resolvedVideoCodec`
+
+_string | null_ <TsType type="WebRendererVideoCodec" source="@remotion/web-renderer" />
+
+The video codec that will be used for rendering. `null` for audio-only containers.
+
+### `resolvedAudioCodec`
+
+_string | null_ <TsType type="WebRendererAudioCodec" source="@remotion/web-renderer" />
+
+The audio codec that will be used for rendering. This may differ from the requested codec if a fallback was applied. `null` if `muted` is `true`.
+
+### `resolvedOutputTarget`
+
+<TsType type="WebRendererOutputTarget" source="@remotion/web-renderer" />
+
+The output target that will be used. See [`renderMediaOnWeb()` outputTarget](/docs/web-renderer/render-media-on-web#outputtarget) for details.
+
+## Issue types
+
+The following issue types may be returned:
+
+| Type                            | Description                                                   |
+| ------------------------------- | ------------------------------------------------------------- |
+| `webcodecs-unavailable`         | WebCodecs API is not available in this browser                |
+| `container-codec-mismatch`      | The video codec is not supported for the selected container   |
+| `invalid-dimensions`            | H.264 and H.265 require width and height to be multiples of 2 |
+| `video-codec-unsupported`       | The browser cannot encode the selected video codec            |
+| `audio-codec-unsupported`       | The browser cannot encode the selected audio codec            |
+| `transparent-video-unsupported` | Transparency requires VP8 or VP9 codec                        |
+| `webgl-unsupported`             | WebGL is required for 3D CSS transforms                       |
+| `output-target-unsupported`     | The requested output target is not supported by this browser  |
+
+## Compatibility
+
+The WebGL compatibility check applies to video output. Audio-only containers do not require WebGL.
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering="" serverSideRendering="" player="" studio="" hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/web-renderer/src/can-render-media-on-web.ts)
+- [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web)
+- [Client-side rendering limitations](/docs/client-side-rendering/limitations)

@@ -1,0 +1,49 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-use-delay-render.png
+id: use-delay-render
+title: useDelayRender()
+sidebar_label: useDelayRender()
+crumb: 'API'
+---
+
+# useDelayRender()<AvailableFrom v="4.0.342" />
+
+A React hook that provides scoped `delayRender()`, `continueRender()` and `cancelRender()` (from v4.0.374) functions for React components.
+
+This is the recommended approach instead of using the global [`delayRender()`](/docs/delay-render), [`continueRender()`](/docs/continue-render) and [`cancelRender()`](/docs/cancel-render) functions directly.
+
+```tsx twoslash title="✅ Preferred - use useDelayRender()" {4}
+import {useDelayRender} from 'remotion';
+
+const MyComp: React.FC = () => {
+  const {delayRender, continueRender, cancelRender} = useDelayRender();
+
+  return <div>My component</div>;
+};
+```
+
+```tsx twoslash title="⚠️ Discouraged - global APIs"
+import {continueRender, delayRender} from 'remotion';
+```
+
+## Why use `useDelayRender()` over global `delayRender()`?
+
+With this hook, you can scope the delays to a specific render.  
+This makes it future-proof for [browser rendering](/docs/miscellaneous/render-in-browser).<br /> It is recommended to use this hook instead of the global `delayRender()` function.
+
+## Errors in a Player or Thumbnail<AvailableFrom v="4.0.548" />
+
+Inside a [`Player`](/docs/player) or [`Thumbnail`](/docs/player/thumbnail), errors passed to the scoped `cancelRender()` reach that instance's `errorFallback`, including calls from asynchronous callbacks. A Player also emits its error event. Other players are unaffected. Calls from an unmounted composition or a replaced `component` or `lazyComponent` do not report an error to the current instance.
+
+Both scoped and global [`cancelRender()`](/docs/cancel-render) always throw, including calls from stale or unmounted compositions. The scoped function notifies its active Player or Thumbnail before throwing. A promise using `.catch(cancelRender)` therefore remains rejected, and callers must handle that rejection when needed. Promises that never call scoped `cancelRender()` still need their own error handling.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs={''} bun={''} serverlessFunctions="" clientSideRendering serverSideRendering player studio="No-op" hideServers />
+
+## See also
+
+- [`delayRender()`](/docs/delay-render) - The underlying API
+- [`continueRender()`](/docs/continue-render) - Manual render continuation
+- [`cancelRender()`](/docs/cancel-render) - Cancel render on error
+- [Data fetching guide](/docs/data-fetching)

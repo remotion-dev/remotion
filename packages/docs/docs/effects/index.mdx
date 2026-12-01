@@ -1,0 +1,42 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-effects-index.png
+id: effects-api
+slug: /effects/api
+title: '@remotion/effects'
+---
+
+# @remotion/effects<AvailableFrom v="4.0.464" />
+
+[Effects](/docs/effects) that can be applied to Remotion-based canvas components.
+
+<Installation pkg="@remotion/effects" />
+
+## Supported components
+
+Pass effects through the `effects` prop of these components:
+
+- [`<Solid>`](/docs/solid)
+- [`<HtmlInCanvas>`](/docs/remotion/html-in-canvas)
+- [`<Video>`](/docs/media/video)
+- [`<Img>`](/docs/img)
+- [`<CanvasImage>`](/docs/canvasimage)
+- [`<AnimatedImage>`](/docs/animatedimage)
+- [`<Gif>`](/docs/gif/gif)
+- [`<RemotionRiveCanvas>`](/docs/rive/remotionrivecanvas)
+- [`@remotion/shapes` components](/docs/shapes) (from v4.0.474)
+
+## Effect resolution<AvailableFrom v="4.0.536" />
+
+Use `effectsOutputSize` to set the pixel dimensions used by an effect chain. See [Effects output size](/docs/effects/output-size) for examples with components and transition presentations.
+
+## Effects
+
+Browse the [Effects library](/effects) for previews, examples, and options for each effect.
+
+## Creating custom effects
+
+To build your own effect, use [`createEffect()`](/docs/create-effect) from `remotion`. It creates a custom effect factory and uses [`InteractivitySchema`](/docs/interactivity-schema) for Studio controls.
+
+## License
+
+[Remotion License](https://remotion.dev/license)

@@ -1,0 +1,36 @@
+{
+	"name": "@remotion/svg-3d-engine",
+	"license": "SEE LICENSE IN LICENSE.md",
+	"dependencies": {
+		"@remotion/paths": "workspace:*"
+	},
+	"devDependencies": {
+		"@remotion/eslint-config-internal": "workspace:*",
+		"eslint": "catalog:",
+		"typescript": "catalog:"
+	},
+	"main": "dist/cjs/index.js",
+	"types": "dist/cjs/index.d.ts",
+	"module": "dist/esm/index.mjs",
+	"scripts": {
+		"lint": "eslint src",
+		"make": "node ../.monorepo/tsrs.cjs -d && bun --env-file=../.env.bundle bundle.ts"
+	},
+	"exports": {
+		"./package.json": "./package.json",
+		".": {
+			"types": "./dist/cjs/index.d.ts",
+			"module": "./dist/esm/index.mjs",
+			"import": "./dist/esm/index.mjs",
+			"require": "./dist/cjs/index.js"
+		}
+	},
+	"version": "4.0.548",
+	"repository": {
+		"url": "https://github.com/remotion-dev/remotion/tree/main/packages/svg-3d-engine"
+	},
+	"description": "3D SVG extrusion effects",
+	"publishConfig": {
+		"access": "public"
+	}
+}

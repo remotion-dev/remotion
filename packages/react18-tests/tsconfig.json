@@ -1,0 +1,13 @@
+{
+	"extends": "../tsconfig.settings.json",
+	"compilerOptions": {
+		"rootDir": "src",
+		"outDir": "dist",
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		"paths": {
+			"react": ["./node_modules/@types/react"]
+		}
+	},
+	"include": ["src"]
+}

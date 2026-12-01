@@ -1,0 +1,28 @@
+{
+	"name": "@remotion/canvas-capture-extension",
+	"version": "4.0.548",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "bunx --bun wxt",
+		"formatting": "oxfmt src wxt.config.ts --check",
+		"format": "oxfmt src wxt.config.ts",
+		"lint": "eslint src wxt.config.ts && bunx --bun wxt prepare && node ../.monorepo/tsrs.cjs --noEmit",
+		"build-extension": "bunx --bun wxt build"
+	},
+	"dependencies": {
+		"@remotion/studio-shared": "workspace:*",
+		"@remotion/design": "workspace:*",
+		"mediabunny": "catalog:",
+		"react": "catalog:",
+		"react-dom": "catalog:"
+	},
+	"devDependencies": {
+		"@remotion/eslint-config-internal": "workspace:*",
+		"@types/node": "catalog:",
+		"eslint": "catalog:",
+		"vite": "7.3.7",
+		"web-ext": "10.6.0",
+		"wxt": "0.21.4"
+	}
+}

@@ -1,0 +1,254 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-5-0-migration.png
+id: 5-0-migration
+title: v5.0 Migration
+crumb: 'Version Upgrade'
+---
+
+:::note
+Remotion 5.0 is not yet released. This is an incomplete list of breaking changes that are planned for the release.
+:::
+
+## How to upgrade
+
+See the [changelog](https://remotion.dev/changelog) to find the latest version.
+Upgrade `remotion` and all packages starting with `@remotion` to the latest version, e.g. `5.0.0`:
+
+```diff
+- "remotion": "4.0.141"
+- "@remotion/bundler": "4.0.141"
+- "@remotion/eslint-config": "4.0.141"
+- "@remotion/eslint-plugin": "4.0.141"
+- "@remotion/cli": "4.0.141"
+- "@remotion/renderer": "4.0.141"
++ "remotion": "5.0.0"
++ "@remotion/bundler": "5.0.0"
++ "@remotion/eslint-config": "5.0.0"
++ "@remotion/eslint-plugin": "5.0.0"
++ "@remotion/cli": "5.0.0"
++ "@remotion/renderer": "5.0.0"
+```
+
+Run `npm i `, `yarn`, `pnpm i` or `bun i` respectively afterwards.
+
+## Runtime requirements
+
+The minimum Node version is now <MinNodeVersion />. The minimum Bun version is <MinBunVersion />.
+
+If you use `@remotion/eslint-config`, the minimum ESLint version is now <MinEslintVersion />.
+
+## Telemetry is now mandatory for Company License customers
+
+Previously, we had no idea how many renders our company license customers are making, leading to a lack of accountability.  
+If you upgrade to Remotion 5.0, you must [enable telemetry](/docs/telemetry) if you are a company license holder or contact Remotion to arrange a plausible delivery of render counts.
+
+**Required action**: Pass license key to rendering APIs and in the [Remotion config file](/docs/config#setpubliclicensekey). If you are eligible for the free license, pass `"free-license"` as the license key.
+
+## WebGL and WebGPU during rendering are now enabled by default
+
+In Remotion 4.0, the default OpenGL renderer was `null`, which would not enable WebGL or WebGPU.
+
+In Remotion 5.0, the default is `angle` with automatic fallback to `swangle`.
+Lambda and Cloud Run continue to use `swangle` by default, because they have no GPU.
+
+**Required action**: If you used `--gl=angle` before, you can now remove it.
+
+## `selectComposition()` and `getCompositions()` now require `inputProps`
+
+`inputProps` is now required in [`selectComposition()`](/docs/renderer/select-composition) and [`getCompositions()`](/docs/renderer/get-compositions).  
+A common footgun was the render was not working as intended because the input props were not passed.
+
+**Required action**: Pass an empty object `{}` if you don't have any input props.
+
+## Invalid props fail the render
+
+If a [`<Composition>`](/docs/composition) has a [`schema`](/docs/schemas), Remotion validates the props against it during rendering, before it calls [`calculateMetadata()`](/docs/calculate-metadata).
+
+In Remotion 4.0, invalid props log a warning that lists each invalid field, and the render continues.  
+In Remotion 5.0, invalid props throw an error and the render fails.
+
+**Required action**: Fix the props that the warning lists, or update the schema so it accepts them.
+
+## `bundle()` and `getCompositions()` now take an options object
+
+The legacy positional signatures of [`bundle()`](/docs/bundle) and [`getCompositions()`](/docs/renderer/get-compositions) have been removed.
+The return value of `bundle()` remains the output directory as a string.
+
+**Required action**: Move positional arguments into an options object:
+
+```diff title="Before and after"
+- bundle(entryPoint, onProgress, options)
++ bundle({entryPoint, onProgress, ...options})
+
+- getCompositions(serveUrl, options)
++ getCompositions({serveUrl, ...options})
+```
+
+## `visualizeAudio()` yields different result
+
+[`optimizeFor: "speed"`](/docs/visualize-audio#optimizefor) is now the default. This will yield slightly different results.
+
+**Required action**: Review the visualization of your audio. If unsatisfactory, revert to the old behavior by setting `optimizeFor: "accuracy"`.
+
+## TransitionSeries does not support `layout="none"` anymore
+
+Having a [`<TransitionSeries>`](/docs/transitions/transitionseries) with `layout="none"` is not supported anymore.  
+It never made sense to have this prop as transitioned elements need to be positioned absolutely.
+
+**Required action**: Remove the `layout` prop.
+
+## `measureSpring()` does not accept `from` and `to` options anymore
+
+The values passed to [`measureSpring()`](/docs/measure-spring) did not influence the calculation at all. Therefore we removed those options.
+
+**Required action**: Remove the `from` and `to` options from your code.
+
+## Path sampling returns `null` beyond the end of a path
+
+[`getPointAtLength()`](/docs/paths/get-point-at-length) and [`getTangentAtLength()`](/docs/paths/get-tangent-at-length) return `null` if the requested length is greater than the return value of [`getLength()`](/docs/paths/get-length). This change already shipped in v4.0.498.
+Previously, they returned the point or tangent at the end of the path.
+
+**Required action**: Handle the `null` return value or ensure that the requested length does not exceed the path length.
+
+## `getTangentAtLength()` points in the direction of travel on arcs
+
+[`getTangentAtLength()`](/docs/paths/get-tangent-at-length) now returns a tangent that points in the direction of travel for arc (`A` / `a`) segments, consistent with lines and Bézier curves.
+Previously, the tangent of an arc pointed in the opposite direction.
+
+**Required action**: If you negated the tangent of an arc to compensate, remove the negation.
+
+## `overwrite` is now `true` by default in `renderMediaOnLambda()`
+
+The default value of `overwrite` in [`renderMediaOnLambda()`](/docs/lambda/rendermediaonlambda) has changed from `false` to `true`. This skips a check that the file already exists in the S3 bucket, which makes the render start faster.
+
+**Required action**: Set `overwrite: false` if an existing file should still cause an error.
+
+## `veryfast` is now the default x264 preset on Lambda
+
+The default [`x264Preset`](/docs/lambda/rendermediaonlambda#x264preset) for H.264 Lambda renders has changed from `medium` to `veryfast`. This reduces encoding time and Lambda costs.
+
+**Required action**: Set `x264Preset: "medium"` or pass `--x264-preset=medium` to keep the previous behavior.
+
+## `openBrowser()` now takes a `logLevel` instead of `shouldDumpIo`
+
+The `shouldDumpIo` option of [`openBrowser()`](/docs/renderer/open-browser) has been removed in 5.0.
+
+**Required action**: Replace `shouldDumpIo: true` with `logLevel: "verbose"`.
+
+## `getVideoMetadata()` has been removed from `@remotion/renderer`
+
+Use [Mediabunny to get video metadata](/docs/mediabunny/metadata) instead.
+
+**Required action**: Replace calls to `getVideoMetadata()` from `@remotion/renderer` with [getting metadata using Mediabunny](/docs/mediabunny/metadata).
+
+## `diskSizeInMb` is now 10240 by default
+
+For Remotion Lambda, the default disk size is now 10240 MB.  
+This will add a minuscule cost to your renders technically, but will lead to more reliable and faster renders, since Chrome is less likely to run out of disk cache.
+
+**Required actions**:
+
+- If you want to keep the old behavior, set `diskSizeInMb: 2048`, explicitly.
+- If your Lambda function name is hardcoded to include `disk2048mb`, unhardcode it and use [`speculateFunctionName()`](/docs/lambda/speculatefunctionname) to get the correct name.
+
+## Some APIs should be imported from `@remotion/lambda/client`
+
+[`renderMediaOnLambda()`](/docs/lambda/rendermediaonlambda), [`getRenderProgress()`](/docs/lambda/getrenderprogress), [`renderStillOnLambda()`](/docs/lambda/renderstillonlambda), [`presignUrl()`](/docs/lambda/presignurl), [`getSites()`](/docs/lambda/getsites) have been removed from `@remotion/lambda`.  
+They are now available in `@remotion/lambda/client`.
+
+## Cloud Run services use a lower maximum instance count
+
+The default [`maxInstances`](/docs/cloudrun/deployservice#maxinstances) for new Cloud Run services has been reduced from `100` to `5`.
+On some GCP accounts, the previous default exceeded the available Cloud Run quota and caused deployments to fail with an `Invalid value specified for cpu` error.
+
+**Required action**: If you want to keep the old scaling limit, set `maxInstances: 100` when using [`deployService()`](/docs/cloudrun/deployservice), or pass `--maxInstances=100` to the [Cloud Run CLI](/docs/cloudrun/cli/services/deploy).
+
+## `bt709` is now the default color space
+
+The default [`colorSpace`](/docs/renderer/render-media#colorspace) is now `"bt709"` instead of `"default"` (which was equivalent to `"bt601"`).
+The `"default"` option has been removed.
+
+**Required action**: If you want to keep the old behavior, set `colorSpace: "bt601"` explicitly.
+
+## `@remotion/google-fonts` requires specifying weights and subsets
+
+When using [`loadFont()`](/docs/google-fonts/load-font) from [`@remotion/google-fonts`](/docs/google-fonts), you must now specify which font weights and subsets you want to load. Loading all weights and subsets by default is no longer supported as it can lead to timeouts.
+
+**Required action**: Explicitly specify the weights and subsets you need:
+
+```ts
+import {loadFont} from '@remotion/google-fonts/Roboto';
+
+loadFont('normal', {
+	weights: ['400', '700'],
+	subsets: ['latin'],
+});
+```
+
+## `validateFontIsLoaded` is now `true` by default in `@remotion/layout-utils`
+
+[`measureText()`](/docs/layout-utils/measure-text), [`fitText()`](/docs/layout-utils/fit-text), [`fillTextBox()`](/docs/layout-utils/fill-text-box), and [`fitTextOnNLines()`](/docs/layout-utils/fit-text-on-n-lines) now default `validateFontIsLoaded` to `true`.
+
+**Required action**: Ensure custom fonts are loaded before calling these APIs, or pass `validateFontIsLoaded: false` explicitly to keep the previous behavior. See [layout utils best practices](/docs/layout-utils/best-practices).
+
+## `fitText()` throws for text that measures 0 wide
+
+[`fitText()`](/docs/layout-utils/fit-text) measures the text once and then scales that measurement to `withinWidth`. A text that measures 0 wide, for example an empty string, has no font size that fits it, and the function returns `Infinity` or `NaN` in that case today.
+
+In Remotion 5, `fitText()` throws an error instead. The documented example caps the result with `Math.min(80, fitText({...}).fontSize)`, which silently turned the non-finite value into `80` and kept rendering, so compositions that pass text which can be empty, including our own [fit text example](https://github.com/remotion-dev/remotion/blob/main/packages/example/src/Title/FitText.tsx), would start failing after upgrading.
+
+**Required action**: Handle the empty case before calling `fitText()`, for example by rendering a placeholder when the text is empty, or by checking `text.trim().length > 0` first. In v4 nothing changes, the function keeps returning `Infinity` and a `Math.min()` cap keeps working.
+
+## Default premount duration is now 2 seconds
+
+The general [premount duration](/docs/player/premounting) for timed components changes from `0` to `2` seconds in Remotion 5, including in the [Player](/docs/player/player).
+
+This prepares assets before components appear. Explicit `premountFor` props continue to take precedence. Premounting does not affect rendering.
+
+**Required action**: To keep the v4 Player default, pass [`defaultPremountInSeconds={0}`](/docs/player/player#defaultpremountinseconds). For an individual component, pass [`premountFor={0}`](/docs/sequence#premountfor). To configure the Studio default independently, use [`Config.setDefaultPremountInSeconds()`](/docs/config#setdefaultpremountinseconds), [`--default-premount-in-seconds`](/docs/options/default-premount-in-seconds), or the Studio settings.
+
+## `<Player>` does not create shared audio tags by default
+
+The default [`numberOfSharedAudioTags`](/docs/player/player#numberofsharedaudiotags) value of the [`<Player>`](/docs/player/player) has changed from `5` to `0`.
+
+**Required action**: If you rely on shared audio tags to work around browser autoplay policies, set `numberOfSharedAudioTags={5}` or another value that covers the maximum number of [`<Html5Audio>`](/docs/html5-audio) tags playing at the same time.
+
+## Media and images pause playback while loading
+
+[`<Video>`](/docs/media/video) and [`<Audio>`](/docs/media/audio) from [`@remotion/media`](/docs/media) have paused playback while loading by default since they were introduced.
+
+[`<Html5Video>`](/docs/html5-video), [`<OffthreadVideo>`](/docs/offthreadvideo), and [`<Html5Audio>`](/docs/html5-audio) now set [`pauseWhenBuffering`](/docs/player/buffer-state) to `true` by default.
+[`<Img>`](/docs/img) now sets [`pauseWhenLoading`](/docs/img#pausewhenloading) to `true` by default.
+This prevents the Player from continuing while media or images are still loading.
+
+**Required action**: If you want to keep the old behavior, set `pauseWhenBuffering={false}` on video and audio components and `pauseWhenLoading={false}` on `<Img>` explicitly.
+
+## Six packages are no longer published
+
+The following packages stop receiving releases after the 4.x line:
+
+- Replace `@remotion/enable-scss` by copying [its bundler override](https://github.com/remotion-dev/remotion/blob/main/packages/enable-scss/src/enable-scss.ts) into your [`remotion.config.ts`](/docs/config#overridebundlerconfig).
+- Replace `@remotion/light-leaks` with [`lightLeak()` from `@remotion/effects`](/effects/light-leak).
+- Replace `@remotion/starburst` with [`starburst()` from `@remotion/effects`](/effects/starburst).
+- Replace `@remotion/media-parser` with [Mediabunny](/docs/mediabunny).
+- Replace `@remotion/webcodecs` with [Mediabunny](/docs/mediabunny).
+- Replace `@remotion/whisper-web` with [`@remotion/whisper-webgpu`](/docs/whisper-webgpu), which uses WebGPU and does not require cross-origin isolation.
+
+**Required action**: Migrate usages and remove these packages from your dependencies before upgrading. Existing 4.x versions remain available, but no 5.x versions will be published.
+
+## AAC output no longer accepts `.mpg` and `.mpeg`
+
+In Remotion 4.0, audio-only renders with `codec: "aac"` accepted `.mpg` and `.mpeg` filenames, but wrote raw ADTS AAC rather than an MPEG program stream. These extensions now emit a warning in v4 and throw an error in v5.
+
+**Required action**: Change the output filename to `.aac` for raw ADTS AAC or `.m4a` for an MPEG-4 audio container.
+
+## License changes
+
+Remotion 5.0 has an updated license. View the [license](https://github.com/remotion-dev/remotion/blob/5-0-license/LICENSE.md) here or compare the [changes](https://github.com/remotion-dev/remotion/pull/3750).
+
+There are two effective changes in this license:
+
+- **Contractors now also count towards team size.** Previously, a company could work exclusively with contractors and never have to get a company license.
+- **The license is tied to our updated [terms and conditions](/docs/terms)**.
+  Previously, our terms were generated by a Terms and conditions generator and did not make sense.
+  We wrote terms and conditions that reflect our long-standing policies, with the exception of changes mentioned above.

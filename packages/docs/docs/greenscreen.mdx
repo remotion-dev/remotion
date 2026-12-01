@@ -1,0 +1,47 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-greenscreen.png
+title: Greenscreen
+sidebar_label: Greenscreen
+crumb: 'How To'
+---
+
+import {EffectsDemo} from '../components/effects-demos';
+
+Use the [`colorKey()`](/effects/color-key) effect from [`@remotion/effects`](/docs/effects/api) to remove the green background of a video.
+
+Drag the slider below to adjust how close a pixel has to be to the key color to become transparent.
+
+<EffectsDemo type="effects-color-key" />
+<br />
+
+```tsx twoslash title="Greenscreen.tsx"
+import {colorKey} from '@remotion/effects/color-key';
+import {Video} from '@remotion/media';
+import React from 'react';
+
+// ---cut---
+export const Greenscreen: React.FC = () => {
+  return (
+    <>
+      <Video
+        src="https://remotion.media/greenscreen.mp4"
+        effects={[
+          colorKey({
+            similarity: 0.45,
+          }),
+        ]}
+      />
+    </>
+  );
+};
+```
+
+## Requirements
+
+`colorKey()` uses WebGL2. See [Using WebGL and WebGPU during renders](/docs/webgl).
+
+## See also
+
+- [`colorKey()`](/effects/color-key)
+- [`@remotion/effects`](/docs/effects/api)
+- [Manipulating pixels](/docs/videos/video-manipulation)

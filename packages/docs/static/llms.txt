@@ -1,0 +1,74 @@
+# Remotion documentation
+
+> Remotion is a React framework for creating videos programmatically.
+
+This is a guide to the main documentation topics. Fetch the linked Markdown pages for details and follow their links to more specific guides and APIs.
+
+## Getting started
+
+- [Creating a new project](https://www.remotion.dev/docs/index.md)
+- [The core idea](https://www.remotion.dev/docs/idea.md)
+- [API overview](https://www.remotion.dev/docs/api.md)
+
+## Creating videos
+
+- [Animating properties](https://www.remotion.dev/docs/animating-properties.md)
+- [Video and Audio](https://www.remotion.dev/docs/video-and-audio.md)
+- [Adding video and audio](https://www.remotion.dev/docs/videos/index.md)
+- [@remotion/media](https://www.remotion.dev/docs/media/index.md)
+- [Using fonts](https://www.remotion.dev/docs/fonts.md)
+- [@remotion/transitions](https://www.remotion.dev/docs/transitions/index.md)
+- [Captions](https://www.remotion.dev/docs/captions/index.md)
+- [Using effects](https://www.remotion.dev/docs/effects.md)
+- [Effects library](https://www.remotion.dev/effects.md)
+- [@remotion/shapes](https://www.remotion.dev/docs/shapes/index.md)
+
+## Previewing and rendering
+
+- [Starting the Studio](https://www.remotion.dev/docs/studio/studio.md)
+- [Render your video](https://www.remotion.dev/docs/render.md)
+- [Command line reference](https://www.remotion.dev/docs/cli/cli.md)
+- [Configuration file](https://www.remotion.dev/docs/config.md)
+- [@remotion/renderer](https://www.remotion.dev/docs/renderer.md)
+- [@remotion/player](https://www.remotion.dev/docs/player/index.md)
+- [Client-side rendering](https://www.remotion.dev/docs/client-side-rendering/index.md)
+- [@remotion/lambda](https://www.remotion.dev/docs/lambda.md)
+
+## Rendering from data and servers
+
+- [Passing props](https://www.remotion.dev/docs/passing-props.md)
+- [Parameterized videos](https://www.remotion.dev/docs/parameterized-rendering.md)
+- [Defining a schema](https://www.remotion.dev/docs/schemas.md)
+- [calculateMetadata()](https://www.remotion.dev/docs/calculate-metadata.md)
+- [Server-side rendering](https://www.remotion.dev/docs/ssr.md): Includes the Render Server template (`npx create-video@latest --render-server`).
+- [Rendering using SSR APIs (Node.js and Bun)](https://www.remotion.dev/docs/ssr-node.md)
+- [All options](https://www.remotion.dev/docs/options.md)
+- [Docker](https://www.remotion.dev/docs/docker.md)
+- [Linux dependencies](https://www.remotion.dev/docs/miscellaneous/linux-dependencies.md)
+- [Chrome Headless Shell](https://www.remotion.dev/docs/miscellaneous/chrome-headless-shell.md)
+
+## License
+
+- [License and terms](https://www.remotion.dev/docs/license.md)
+- [Telemetry and license keys](https://www.remotion.dev/docs/telemetry.md)
+
+## Elements
+
+- [Remotion Elements](https://www.remotion.dev/elements/index.md): Editable video building blocks. Each Element's Markdown includes its install command and source code.
+- [More Elements](https://www.remotion.dev/elements/libraries.md): Third-party Element Libraries and their Markdown indexes. To install an Element from a page that embeds its payload, run `npx remotion elements use <url> --composition <composition-id> --yes`.
+- [Building Element Libraries](https://www.remotion.dev/docs/elements/libraries.md)
+
+## Building applications
+
+- [Editor Starter](https://www.remotion.dev/docs/editor-starter/index.md)
+- [Remotion Timeline](https://www.remotion.dev/docs/timeline/index.md)
+- [Mediabunny](https://www.remotion.dev/docs/mediabunny/index.md)
+- [@remotion/media-parser](https://www.remotion.dev/docs/media-parser/index.md)
+- [@remotion/webcodecs](https://www.remotion.dev/docs/webcodecs/index.md)
+
+## Agents
+
+- [Make videos with coding agents](https://www.remotion.dev/docs/agents.md)
+- [Agent Skills](https://www.remotion.dev/docs/agents/skills.md)
+- [Plugins](https://www.remotion.dev/docs/agents/plugins.md)
+- [WebMCP](https://www.remotion.dev/docs/agents/webmcp.md)

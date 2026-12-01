@@ -1,0 +1,106 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-licensing-register-usage-event.png
+id: register-usage-event
+title: registerUsageEvent()
+slug: /licensing/register-usage-event
+crumb: '@remotion/licensing'
+---
+
+Registers a usage point for your Remotion license.  
+Allows for accurate and up to date reporting and to track your usage on the Remotion dashboard.
+
+```tsx twoslash title="Register a usage point"
+import {registerUsageEvent} from '@remotion/licensing';
+
+await registerUsageEvent({
+  licenseKey: 'rm_pub_xxxxx',
+  event: 'cloud-render',
+  host: 'https://myapp.com',
+  succeeded: true,
+});
+```
+
+## API
+
+An object with the following properties:
+
+### `licenseKey`<AvailableFrom v="4.0.409"/>
+
+Type: `string`
+
+Your Remotion public API key. You can get it from your project's **License keys** page in the [Remotion Dashboard](https://www.remotion.dev/dashboard).
+
+### ~~`apiKey`~~
+
+:::info Deprecated
+Use `licenseKey` instead.
+:::
+
+Type: `string`
+
+Your Remotion license key. You can get it from the License keys page in the [Remotion Dashboard](https://www.remotion.dev/dashboard).
+
+### `event`
+
+Type: `string`
+
+The event you want to register. This can be one of the following:
+
+- `web-render`
+- `cloud-render`
+- `webcodec-conversion` _(deprecated, use `web-render` instead)_
+
+### `host`
+
+The domain at here you host your app.  
+This should be the value of what `window.location.origin` evaluates to on your frontend.  
+If the host is `localhost` or similar, it will be registered as non-billable.
+
+### `succeeded`
+
+Whether the event was successful or not.  
+If the event was not successful, it will be registered as a non-billable event.
+
+### ~~`isStill?`~~
+
+:::info Deprecated
+As of November 2026, still renders don't need to be paid for anymore, and you can omit reporting entirely.
+:::
+
+Whether the output is a still image. Defaults to `false`.
+
+### `isProduction?`
+
+Pass `false` for a development render so it is classified as non-billable. Defaults to `true`.
+
+### `idempotencyKey?`<AvailableFrom v="4.0.533"/>
+
+Type: `string` (1–255 characters).
+
+A key is generated automatically for each call and reused across network retries to prevent duplicate usage points. You do not need to supply one.
+
+If you call `registerUsageEvent()` more than once for the same event, pass the same key to each call. Keys are scoped to your project; a repeated key returns the original result without recording another usage point. Use a different key for each new event.
+
+## Return value
+
+A promise that resolves when the event was successfully registered.
+
+The resolved object contains two properties:
+
+### `billable`
+
+Whether this was an event that should be billed.
+
+### `classification`
+
+Either, `"billable"`, `"development"` or `"failed"`.  
+You do not have to pay for failed renders or renders doing development.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs bun serverlessFunctions clientSideRendering serverSideRendering player="" studio="" />
+
+## See also
+
+- [`@remotion/licensing`](/docs/licensing)
+- [`getUsage()`](/docs/licensing/get-usage)

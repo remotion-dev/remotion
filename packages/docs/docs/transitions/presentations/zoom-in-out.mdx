@@ -1,0 +1,96 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-transitions-presentations-zoom-in-out.png
+crumb: '@remotion/transitions - Presentations'
+title: 'zoomInOut()'
+---
+
+# zoomInOut()<AvailableFrom v="4.0.457"/>
+
+A presentation where the outgoing scene zooms in toward the viewer and crossfades into the incoming scene, which then zooms back out from a magnified state.
+
+<Demo type="zoom-in-out" />
+
+## Example
+
+```tsx twoslash title="ZoomInOutTransition.tsx"
+import {AbsoluteFill} from 'remotion';
+
+const Letter: React.FC<{
+  children: React.ReactNode;
+  color: string;
+}> = ({children, color}) => {
+  return (
+    <AbsoluteFill
+      style={{
+        backgroundColor: color,
+        opacity: 0.9,
+        justifyContent: 'center',
+        alignItems: 'center',
+        fontSize: 200,
+        color: 'white',
+      }}
+    >
+      {children}
+    </AbsoluteFill>
+  );
+};
+// ---cut---
+import {linearTiming, TransitionSeries} from '@remotion/transitions';
+import {zoomInOut} from '@remotion/transitions/zoom-in-out';
+
+const BasicTransition = () => {
+  return (
+    <TransitionSeries>
+      <TransitionSeries.Sequence durationInFrames={40}>
+        <Letter color="#0b84f3">A</Letter>
+      </TransitionSeries.Sequence>
+      <TransitionSeries.Transition
+        presentation={zoomInOut({})}
+        timing={linearTiming({durationInFrames: 30})}
+      />
+      <TransitionSeries.Sequence durationInFrames={60}>
+        <Letter color="pink">B</Letter>
+      </TransitionSeries.Sequence>
+    </TransitionSeries>
+  );
+};
+```
+
+## API
+
+Accepts an object with the following options. Pass an empty object to use the defaults: `zoomInOut({})`.
+
+### `effects?`
+
+[Effects](/docs/effects/api) to apply after the transition shader. See [`makeHtmlInCanvasPresentation()`](/docs/transitions/make-html-in-canvas-presentation#effects).
+
+### `effectsOutputSize?`<AvailableFrom v="4.0.536" />
+
+Sets the [effect resolution](/docs/effects/output-size). See [`makeHtmlInCanvasPresentation()`](/docs/transitions/make-html-in-canvas-presentation#effectsoutputsize).
+
+## Compatibility
+
+<CompatibilityTable
+  chrome
+  firefox={false}
+  safari={false}
+  nodejs
+  bun
+  serverlessFunctions
+  clientSideRendering
+  serverSideRendering
+  player
+  studio
+/>
+
+Previewing this presentation requires [Chrome 157 or later](/docs/html-in-canvas#enabling-html-in-canvas-in-chrome).
+
+## Credits
+
+The fragment shader is adapted from the [`zoomInOut`](https://gl-transitions.com/editor/zoomInOut) GL Transition by [OllyOllyOlly](https://github.com/OllyOllyOlly), licensed under MIT.
+
+## See also
+
+- [Source code for this presentation](https://github.com/remotion-dev/remotion/blob/main/packages/transitions/src/presentations/zoom-in-out.tsx)
+- [HTML-in-canvas](/docs/html-in-canvas)
+- [Presentations](/docs/transitions/presentations)

@@ -1,0 +1,51 @@
+PATH
+  remote: ../lambda-ruby
+  specs:
+    remotion_lambda (4.0.548)
+      aws-sdk-lambda (> 1.0.0)
+      aws-sdk-s3 (> 1.0.0)
+      json (> 2.0.0)
+      logger (> 1.0.0)
+      rexml (> 3.0.0)
+
+GEM
+  remote: https://rubygems.org/
+  specs:
+    aws-eventstream (1.4.1)
+    aws-partitions (1.1189.0)
+    aws-sdk-core (3.272.0)
+      aws-eventstream (~> 1, >= 1.4.1)
+      aws-partitions (~> 1, >= 1.992.0)
+      aws-sigv4 (~> 1.9)
+      base64
+      bigdecimal
+      jmespath (~> 1, >= 1.6.1)
+      logger
+      rexml (~> 3.4, >= 3.4.2)
+    aws-sdk-kms (1.145.0)
+      aws-sdk-core (~> 3, >= 3.270.0)
+      aws-sigv4 (~> 1.5)
+    aws-sdk-lambda (1.168.0)
+      aws-sdk-core (~> 3, >= 3.239.1)
+      aws-sigv4 (~> 1.5)
+    aws-sdk-s3 (1.246.0)
+      aws-sdk-core (~> 3, >= 3.269.0)
+      aws-sdk-kms (~> 1)
+      aws-sigv4 (~> 1.5)
+    aws-sigv4 (1.12.1)
+      aws-eventstream (~> 1, >= 1.0.2)
+    base64 (0.3.0)
+    bigdecimal (3.3.1)
+    jmespath (1.6.2)
+    json (2.19.9)
+    logger (1.7.0)
+    rexml (3.4.4)
+
+PLATFORMS
+  ruby
+
+DEPENDENCIES
+  remotion_lambda!
+
+BUNDLED WITH
+   2.1.4
