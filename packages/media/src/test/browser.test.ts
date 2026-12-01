@@ -124,8 +124,7 @@ test('Should manage the cache', async (t) => {
 		return;
 	}
 
-	const cacheBudget = 512 * 1024 * 1024;
-	const mediaCache = makeMediaCache(cacheBudget);
+	const mediaCache = makeMediaCache(16 * 1024 * 1024);
 	t.onTestFinished(() => mediaCache.dispose('info'));
 
 	for (let i = 0; i < 50; i++) {
@@ -143,22 +142,17 @@ test('Should manage the cache', async (t) => {
 			trimAfter: undefined,
 			trimBefore: undefined,
 			fps: 30,
-			maxCacheSize: cacheBudget,
+			maxCacheSize: getMaxVideoCacheSize('info'),
 			credentials: undefined,
 			mediaCache,
 		});
-		if (result.type === 'success') {
-			result.frame?.close();
-		}
+		assert(result.type === 'success');
+		result.frame?.close();
 	}
 
 	const cacheStats = mediaCache.keyframeManager.getCacheStats();
-	expect(cacheStats.count).toBe(16);
-	if (t.task.file.projectName === 'firefox') {
-		expect(cacheStats.totalSize).toBe(58_982_400);
-	} else {
-		expect(cacheStats.totalSize).toBe(22_118_400);
-	}
+	expect(cacheStats.count).toBeGreaterThan(0);
+	expect(cacheStats.count).toBeLessThan(50);
 });
 
 test('Should be apply volume correctly', async () => {

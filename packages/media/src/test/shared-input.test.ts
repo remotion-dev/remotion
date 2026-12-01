@@ -134,6 +134,7 @@ test('disposing an offline extraction input releases its wait without reconnecti
 		undefined,
 		undefined,
 		(waiting) => waits.push(waiting),
+		null,
 	);
 	try {
 		await vi.waitFor(() => expect(waits).toEqual([true]));

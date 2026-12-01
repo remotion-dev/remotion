@@ -24,6 +24,6 @@ A minimum of 500MB and a maximum of 20GB is enforced.
 
 ## Customizing the cache size
 
-Use the [`mediaCacheSizeInBytes`](/docs/options/media-cache-size-in-bytes) option to customize the decoded media cache budget per render. The same value sets a separate target for the combined source read caches. Remotion evicts idle sources when it needs room for new ones. Active reads can temporarily exceed the target.
+Use the [`mediaCacheSizeInBytes`](/docs/options/media-cache-size-in-bytes) option to customize the decoded media cache budget per render. The same value sets a separate target for the combined source read caches. Remotion estimates how much data the sources retain and evicts idle inputs when the estimate exceeds the target. Active reads can temporarily exceed the target.
 
 In [Remotion Studio](/docs/studio), set the cache size under the "Advanced" tab.

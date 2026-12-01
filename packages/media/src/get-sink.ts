@@ -1,9 +1,6 @@
 import type {LogLevel} from 'remotion';
 import {Internals} from 'remotion';
-import {
-	getMaxSourceCacheSizeFromBudget,
-	getMaxVideoCacheSize,
-} from './max-cache-size';
+import {getMaxVideoCacheSize} from './max-cache-size';
 import {
 	getMediaRequestInitFingerprint,
 	normalizeMediaRequestInit,
@@ -43,12 +40,13 @@ export const makeSinkManager = ({
 	// Insertion order tracks recency. Group request variants by URL because
 	// the decoded-frame and audio caches also use the URL as their key.
 	const sources = new Map<string, Source>();
-	let sinkCount = 0;
+	let readCacheBytes = 0;
+	let trimScheduled = false;
 	let disposed = false;
 
-	const trim = (limit: number, logLevel: LogLevel) => {
+	const trim = (budget: number, logLevel: LogLevel) => {
 		for (const [src, source] of sources) {
-			if (sinkCount <= limit) {
+			if (readCacheBytes <= budget) {
 				break;
 			}
 
@@ -58,7 +56,6 @@ export const makeSinkManager = ({
 
 			onEvictSource(src, logLevel);
 			sources.delete(src);
-			sinkCount -= source.sinks.size;
 			for (const sink of source.sinks.values()) {
 				sink.dispose();
 			}
@@ -77,8 +74,6 @@ export const makeSinkManager = ({
 			}
 
 			const budget = cacheBudget ?? getMaxVideoCacheSize(logLevel);
-			const perSource = getMaxSourceCacheSizeFromBudget(budget);
-			const limit = Math.max(1, Math.floor(budget / perSource));
 			const normalizedRequestInit = normalizeMediaRequestInit(requestInit);
 			const key = getSinkCacheKey({
 				src,
@@ -93,7 +88,6 @@ export const makeSinkManager = ({
 			let sink = source.sinks.get(key);
 			if (!sink) {
 				try {
-					trim(limit - 1, logLevel);
 					Internals.Log.verbose(
 						{logLevel, tag: '@remotion/media'},
 						`Sink for ${src} was not found, creating new sink`,
@@ -104,7 +98,24 @@ export const makeSinkManager = ({
 						credentials,
 						normalizedRequestInit,
 						onOfflineWait,
-						perSource,
+						(change) => {
+							readCacheBytes += change;
+							if (
+								source.leases === 0 &&
+								readCacheBytes > budget &&
+								change > 0 &&
+								!trimScheduled
+							) {
+								// Speculative reads can finish after the extraction lease ends.
+								trimScheduled = true;
+								queueMicrotask(() => {
+									trimScheduled = false;
+									if (!disposed) {
+										trim(budget, logLevel);
+									}
+								});
+							}
+						},
 					);
 				} catch (error) {
 					source.leases--;
@@ -116,7 +127,6 @@ export const makeSinkManager = ({
 				}
 
 				source.sinks.set(key, sink);
-				sinkCount++;
 			}
 
 			let released = false;
@@ -130,7 +140,7 @@ export const makeSinkManager = ({
 					released = true;
 					source.leases--;
 					// Overlapping extractions can temporarily pin more than the limit.
-					trim(limit, logLevel);
+					trim(budget, logLevel);
 				},
 			};
 		},
@@ -152,7 +162,6 @@ export const makeSinkManager = ({
 			}
 
 			sources.clear();
-			sinkCount = 0;
 			if (firstError !== null) {
 				throw firstError;
 			}
