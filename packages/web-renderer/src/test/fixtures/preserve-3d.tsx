@@ -322,6 +322,23 @@ const rotatedScenes: Record<string, React.ReactNode> = {
 			/>
 		</div>
 	),
+	'drop shadow of an element outside the picture': (
+		<div style={{...flat, perspective: 400}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: -100,
+					top: 60,
+					width: 50,
+					height: 50,
+					backgroundColor: 'red',
+					transformOrigin: '0 0',
+					transform: 'translateX(-150px) scaleX(2) rotateY(-20deg)',
+					filter: 'drop-shadow(150px 0 0 blue)',
+				}}
+			/>
+		</div>
+	),
 };
 
 const grid = (scenes: Record<string, React.ReactNode>, columns: number) => {

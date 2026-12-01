@@ -118,16 +118,16 @@ export const processNode = async ({
 				parentRect,
 				matrix: totalMatrix,
 			});
-			if (!tentativePrecomposeRect) {
+			if (tentativePrecomposeRect) {
+				precomposeRect = roundToExpandRect(
+					getWiderRectAndExpand({
+						firstRect: precomposeRect,
+						secondRect: tentativePrecomposeRect,
+					}),
+				);
+			} else if (!precompositing.needsFilterPrecompositing) {
 				return {type: 'continue', cleanupAfterChildren: null};
 			}
-
-			precomposeRect = roundToExpandRect(
-				getWiderRectAndExpand({
-					firstRect: precomposeRect,
-					secondRect: tentativePrecomposeRect,
-				}),
-			);
 		}
 
 		if (precompositing.needsFilterPrecompositing) {
