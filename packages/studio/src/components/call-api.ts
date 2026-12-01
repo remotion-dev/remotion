@@ -7,19 +7,33 @@ import {
 } from '@remotion/studio-shared';
 import {enqueueStudioSourceMutation} from '../helpers/enqueue-studio-source-mutation';
 import {withSequenceSourceRead} from '../helpers/sequence-node-path-mutations';
+import {getActiveSourceMutationRevision} from '../helpers/source-mutation-queue';
+import {sourceHistoryClientId} from '../helpers/studio-history';
 
 const callApiImmediately = <Endpoint extends keyof ApiRoutes>(
 	endpoint: Endpoint,
 	body: ApiRoutes[Endpoint]['Request'],
-	guard: SourceMutationGuard | null,
+	mutation: {
+		guard: SourceMutationGuard | null;
+		onNoHistoryEntry: () => void;
+	} | null,
 	signal?: AbortSignal,
 ): Promise<ApiRoutes[Endpoint]['Response']> => {
+	const revision = mutation === null ? null : getActiveSourceMutationRevision();
+	const guard = mutation?.guard ?? null;
 	const run = () =>
 		new Promise<ApiRoutes[Endpoint]['Response']>((resolve, reject) => {
 			fetch(endpoint as string, {
 				method: 'post',
 				headers: {
 					'content-type': 'application/json',
+					...((mutation !== null ||
+						endpoint === '/api/discard-redo-history') && {
+						'x-remotion-history-client':
+							revision === null
+								? sourceHistoryClientId
+								: `${sourceHistoryClientId}/${revision}`,
+					}),
 					...(guard === null
 						? {}
 						: {'x-remotion-source-revision': JSON.stringify(guard)}),
@@ -31,10 +45,15 @@ const callApiImmediately = <Endpoint extends keyof ApiRoutes>(
 				.then(
 					(
 						data:
-							| {success: true; data: ApiRoutes[Endpoint]['Response']}
+							| {
+									success: true;
+									data: ApiRoutes[Endpoint]['Response'];
+									didChangeHistory?: boolean;
+							  }
 							| {success: false; error: string},
 					) => {
 						if (data.success) {
+							if (data.didChangeHistory === false) mutation?.onNoHistoryEntry();
 							resolve(data.data);
 						} else {
 							reject(new Error(data.error));
@@ -71,12 +90,15 @@ export const callApi = <Endpoint extends keyof ApiRoutes>(
 		return callApiImmediately(endpoint, body, null, signal);
 	}
 
-	return enqueueStudioSourceMutation(endpoint, body, (rebasedBody, guard) =>
-		callApiImmediately(
-			endpoint,
-			rebasedBody as ApiRoutes[Endpoint]['Request'],
-			guard,
-			signal,
-		),
+	return enqueueStudioSourceMutation(
+		endpoint,
+		body,
+		(rebasedBody, guard, onNoHistoryEntry) =>
+			callApiImmediately(
+				endpoint,
+				rebasedBody as ApiRoutes[Endpoint]['Request'],
+				{guard, onNoHistoryEntry},
+				signal,
+			),
 	);
 };

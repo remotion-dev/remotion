@@ -378,6 +378,7 @@ export type BrowserStudioProjectController = {
 	findInFile: BrowserStudioOperations['findInFile'];
 	getFileSource: BrowserStudioOperations['getFileSource'];
 	redo: BrowserStudioOperations['redo'];
+	discardRedoHistory: () => Promise<void>;
 	resetHistory: () => void;
 	renameStaticFile: BrowserStudioOperations['renameStaticFile'];
 	subscribeToEvent: BrowserStudioOperations['subscribeToEvent'];
@@ -746,6 +747,17 @@ export const createBrowserStudioProjectController = ({
 		getFileSource: (fileName) =>
 			Promise.resolve(getFileSource({fileName, project: getProject()})),
 		redo,
+		discardRedoHistory: () => {
+			if (redoStack.length > 0) {
+				const discarded = redoStack.splice(0);
+				emit(getUndoRedoEvent());
+				queueProjectGarbageCollections(
+					discarded.flatMap((entry) => [entry.before, entry.after]),
+				);
+			}
+
+			return Promise.resolve();
+		},
 		resetHistory: () => {
 			const discardedProjects = [
 				...undoStack.flatMap((entry) => [entry.before, entry.after]),

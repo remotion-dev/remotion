@@ -1374,7 +1374,6 @@ export const Canvas: React.FC<{
 					contentDimensions={contentDimensions}
 					canvasSize={size}
 					assetMetadata={assetResolution}
-					containerRef={canvasRef}
 				/>
 			)}
 		</>

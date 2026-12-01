@@ -3,10 +3,10 @@ import type {
 	SourceMutationGuard,
 } from '@remotion/studio-shared';
 import {Internals} from 'remotion';
-import {invalidateOptimisticEffectHistory} from './optimistic-effect-mutations';
 import {invalidateOptimisticEffectProps} from './optimistic-effect-props';
 import {normalizeSourceFileName} from './rebase-source-request';
 import {invalidateSourceFileRemappings} from './sequence-node-path-mutations';
+import {invalidateSourceHistory} from './studio-history';
 
 let sessionId: string | null = null;
 const revisions = new Map<string, number>();
@@ -60,7 +60,7 @@ export const recordExternalSourceChange = (
 	revisions.set(normalized, version.revision);
 	invalidateSourceFileRemappings(normalized);
 	invalidateOptimisticEffectProps(normalized);
-	invalidateOptimisticEffectHistory(normalized, resetUndoHistory);
+	invalidateSourceHistory(normalized, resetUndoHistory);
 	for (const listener of listeners) listener(normalized);
 	for (const entry of Internals.OptimisticEffects.getSnapshot()) {
 		if (normalizeSourceFileName(entry.nodePath.absolutePath, '') === normalized)

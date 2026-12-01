@@ -14,14 +14,14 @@ import type {
 import {Internals} from 'remotion';
 import {enqueueStudioSourceMutation} from '../helpers/enqueue-studio-source-mutation';
 import {
-	clearOptimisticEffectHistory,
-	getOptimisticEffectHistorySnapshot,
-} from '../helpers/optimistic-effect-mutations';
-import {
 	attachOptimisticEffectPropHistory,
 	createOptimisticEffectPropUpdate,
 } from '../helpers/optimistic-effect-props';
 import {waitForSourceMutationQueue} from '../helpers/source-mutation-queue';
+import {
+	clearSourceHistory,
+	getStudioHistorySnapshot,
+} from '../helpers/studio-history';
 
 const nodePath: SequencePropsSubscriptionKey = {
 	absolutePath: '/project/Video.tsx',
@@ -56,7 +56,7 @@ const duplicate = (effectIndex: number): DuplicateEffectRequest => [
 
 afterEach(async () => {
 	await waitForSourceMutationQueue();
-	clearOptimisticEffectHistory();
+	clearSourceHistory();
 	Internals.OptimisticEffects.clear();
 });
 
@@ -256,7 +256,7 @@ test('failed inserts cancel dependent edits and undo without cancelling independ
 			(item) => item.definition.label,
 		),
 	).toEqual(['exposure', 'duotone', 'duotone']);
-	expect(getOptimisticEffectHistorySnapshot().canUndo).toBe(true);
+	expect(getStudioHistorySnapshot().canUndo).toBe(true);
 });
 
 test('no-op effect responses do not add a local undo entry', async () => {
@@ -272,8 +272,8 @@ test('no-op effect responses do not add a local undo entry', async () => {
 		},
 		async () => ({success: true, nodePathMutation: null}),
 	);
-	expect(getOptimisticEffectHistorySnapshot().canUndo).toBe(null);
-	expect(getOptimisticEffectHistorySnapshot().canRedo).toBe(null);
+	expect(getStudioHistorySnapshot().canUndo).toBe(false);
+	expect(getStudioHistorySnapshot().canRedo).toBe(false);
 	expect(
 		Internals.OptimisticEffects.getItems(nodePath, null).map(
 			(item) => item.definition.label,
@@ -325,7 +325,7 @@ test('undoing independent edits rebases over earlier failed insertions and delet
 				(item) => item.definition.label,
 			),
 		).toEqual(['exposure', 'duotone']);
-		clearOptimisticEffectHistory();
+		clearSourceHistory();
 		Internals.OptimisticEffects.clear();
 	}
 });

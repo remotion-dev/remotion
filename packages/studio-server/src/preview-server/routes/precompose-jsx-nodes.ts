@@ -11,7 +11,6 @@ import type {ApiHandler} from '../api-types';
 import {formatLogFileLocation} from '../format-log-file-location';
 import {broadcastSequenceNodePathMutation} from '../sequence-node-path-mutation';
 import {
-	discardLastUndoEntryAfterFailedCommit,
 	printUndoHint,
 	pushTransactionToUndoStack,
 	suppressUndoStackInvalidation,
@@ -44,7 +43,7 @@ export const precomposeJsxNodesHandler: ApiHandler<
 			nextContents: string;
 			skipSequencePropsUpdate: boolean;
 		}> = [];
-		let undoEntryPushed = false;
+		let rollbackHistory: (() => void) | null = null;
 		try {
 			if (nodes.length === 0) {
 				throw new Error('No JSX sequences were selected');
@@ -153,7 +152,7 @@ export const precomposeJsxNodesHandler: ApiHandler<
 			const mutationFiles = remappingsByFile.filter(
 				({remappings}) => remappings.length > 0,
 			);
-			pushTransactionToUndoStack({
+			rollbackHistory = pushTransactionToUndoStack({
 				snapshots: changes.map((change) => {
 					const remappings = remappingsByFile.find(
 						({absolutePath: filePath}) => filePath === change.filePath,
@@ -180,7 +179,6 @@ export const precomposeJsxNodesHandler: ApiHandler<
 					redoRoute: `/${result.newCompositionId}`,
 				},
 			});
-			undoEntryPushed = true;
 			for (const change of changes) {
 				const {nextContents: output, previousContents} = change;
 				if (output === null || previousContents === null) {
@@ -265,9 +263,7 @@ export const precomposeJsxNodesHandler: ApiHandler<
 				}
 			}
 
-			if (undoEntryPushed) {
-				discardLastUndoEntryAfterFailedCommit();
-			}
+			rollbackHistory?.();
 
 			return Promise.resolve({
 				success: false,

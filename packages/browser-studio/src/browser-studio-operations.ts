@@ -2951,6 +2951,7 @@ export const createBrowserStudioOperations = ({
 		},
 		deleteNodes,
 		deleteStaticFile: controller.deleteStaticFile,
+		discardRedoHistory: controller.discardRedoHistory,
 		downloadRemoteAsset: (request) =>
 			downloadRemoteAssetInBrowserStudio({
 				getProject,

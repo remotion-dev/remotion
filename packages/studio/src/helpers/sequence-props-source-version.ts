@@ -7,7 +7,7 @@ import {
 	setExternalSourceSession,
 	isCurrentExternalSourceVersion,
 } from './external-source-changes';
-import {clearOptimisticEffectHistory} from './optimistic-effect-mutations';
+import {clearSourceHistory} from './studio-history';
 
 type Setters = ContextType<typeof Internals.VisualModeSettersContext>;
 const versions = new WeakMap<
@@ -25,7 +25,7 @@ export const setSequencePropsSourceSession = (sessionId: string | null) => {
 	setExternalSourceSession(sessionId);
 	if (sourceSessionId !== sessionId) {
 		Internals.OptimisticEffects.clear();
-		clearOptimisticEffectHistory();
+		clearSourceHistory();
 		clearPendingSequenceSplits();
 	}
 

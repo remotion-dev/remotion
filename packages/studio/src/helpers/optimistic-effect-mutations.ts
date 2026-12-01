@@ -20,207 +20,25 @@ import {
 	getOptimisticEffectPropHistory,
 	snapshotOptimisticEffectProps,
 } from './optimistic-effect-props';
+import {getSourceRequestFiles} from './rebase-source-request';
+import {getSourceMutationRevision} from './source-mutation-queue';
 import {
-	getSourceRequestFiles,
-	normalizeSourceFileName,
-} from './rebase-source-request';
-import {
-	getActiveSourceMutationRevision,
-	getLastDispatchedSourceMutationRevision,
-	getSourceMutationRevision,
-} from './source-mutation-queue';
+	createHistoryEntry,
+	publishHistory,
+	recordHistoryEntry,
+} from './studio-history';
 
+export type StudioSourceOperation = keyof ApiRoutes | '/api/write-static-file';
 type EffectOperation = ReturnType<typeof Internals.OptimisticEffects.begin>;
 type Target = {
 	sequenceNodePath: SequencePropsSubscriptionKey;
 	effectIndex: number;
 	type: string | null;
 };
-type Change = {
-	operation: EffectOperation;
-};
-type HistoryEntry = {
-	files: string[];
-	dispatched: boolean;
-	status: 'pending' | 'saved' | 'failed';
-	changes: Change[];
-	type: 'edit' | 'undo' | 'redo';
-	target: HistoryEntry | null;
-	dependency: HistoryEntry | null;
-	propHistory: ReturnType<typeof getOptimisticEffectPropHistory>;
-	propRestores: ReturnType<
-		ReturnType<typeof getOptimisticEffectPropHistory>[number]['restore']
-	>[];
-};
-
-let history: HistoryEntry[] = [];
-let undo: HistoryEntry[] = [];
-let redo: HistoryEntry[] = [];
-let historySnapshot: {canUndo: boolean | null; canRedo: boolean | null} = {
-	canUndo: null,
-	canRedo: null,
-};
-const historyListeners = new Set<() => void>();
-
-const publishHistory = () => {
-	undo = [];
-	redo = [];
-	let fallbackRedo: boolean | null = null;
-	for (const entry of history) {
-		if (
-			entry.changes.some(
-				({operation}) =>
-					operation.status === 'cancelled' || operation.status === 'failed',
-			)
-		)
-			entry.status = 'failed';
-		if (entry.status === 'failed') continue;
-		if (entry.type === 'edit') {
-			undo.push(entry);
-			redo = [];
-			fallbackRedo = false;
-			continue;
-		}
-
-		const from = entry.type === 'undo' ? undo : redo;
-		const to = entry.type === 'undo' ? redo : undo;
-		if (
-			entry.dependency?.status === 'failed' ||
-			(entry.target !== null && from.at(-1) !== entry.target)
-		) {
-			entry.status = 'failed';
-			for (const change of entry.changes)
-				Internals.OptimisticEffects.rollback(change.operation);
-			for (const restore of entry.propRestores) restore.rollback();
-			continue;
-		}
-
-		if (entry.target !== null) {
-			from.pop();
-			to.push(entry.target);
-		} else {
-			fallbackRedo =
-				entry.type === 'undo' && entry.status === 'pending' ? true : null;
-		}
-	}
-
-	if (
-		(history.length > 200 || undo.length + redo.length > 100) &&
-		history.every((entry) => entry.status !== 'pending')
-	) {
-		const retained = new Set([...undo, ...[...redo].reverse()].slice(-100));
-		undo = undo.filter((entry) => retained.has(entry));
-		redo = redo.filter((entry) => retained.has(entry));
-		history = [
-			...undo,
-			...[...redo].reverse(),
-			...redo.map(
-				(target): HistoryEntry => ({
-					files: target.files,
-					dispatched: true,
-					status: 'saved',
-					changes: [],
-					type: 'undo',
-					target,
-					dependency: null,
-					propHistory: [],
-					propRestores: [],
-				}),
-			),
-		];
-	}
-
-	historySnapshot = {
-		canUndo: undo.length > 0 ? true : null,
-		canRedo: redo.length > 0 ? true : fallbackRedo,
-	};
-	for (const listener of historyListeners) listener();
-};
-
-export const getOptimisticEffectHistorySnapshot = () => historySnapshot;
-export const subscribeToOptimisticEffectHistory = (listener: () => void) => {
-	historyListeners.add(listener);
-	return () => {
-		historyListeners.delete(listener);
-	};
-};
-
-export const clearOptimisticEffectHistory = () => {
-	for (const entry of history) entry.status = 'failed';
-	history = [];
-	publishHistory();
-};
-
-export const invalidateOptimisticEffectHistory = (
-	file: string,
-	resetSavedHistory: boolean,
-) => {
-	const touchesFile = (entry: HistoryEntry) =>
-		entry.files.some((name) => normalizeSourceFileName(name, '') === file);
-	const savedUndo: HistoryEntry[] = [];
-	const savedRedo: HistoryEntry[] = [];
-	for (const entry of history) {
-		if (entry.status !== 'saved') continue;
-		if (entry.type === 'edit') {
-			savedUndo.push(entry);
-			savedRedo.length = 0;
-		} else if (entry.target !== null) {
-			const from = entry.type === 'undo' ? savedUndo : savedRedo;
-			const to = entry.type === 'undo' ? savedRedo : savedUndo;
-			if (from.at(-1) === entry.target) {
-				from.pop();
-				to.push(entry.target);
-			}
-		}
-	}
-
-	// An in-flight write may already be committed. Let the server supply its
-	// remaining history when its acknowledgement has not reached this client.
-	const uncertainHistory = history.some(
-		(entry) =>
-			entry.status === 'pending' && entry.dispatched && touchesFile(entry),
-	);
-	const retained = new Set(
-		uncertainHistory || resetSavedHistory
-			? []
-			: [
-					...savedUndo.slice(savedUndo.findLastIndex(touchesFile) + 1),
-					...savedRedo.slice(savedRedo.findLastIndex(touchesFile) + 1),
-				],
-	);
-	history = history.filter((entry) => {
-		if (entry.status === 'saved') {
-			return retained.has(entry.type === 'edit' ? entry : entry.target!);
-		}
-
-		if (entry.status === 'failed') return false;
-		if (touchesFile(entry)) {
-			entry.status = 'failed';
-			for (const {operation} of entry.changes)
-				Internals.OptimisticEffects.rollback(operation);
-			for (const restore of entry.propRestores) restore.rollback();
-			return false;
-		}
-
-		return true;
-	});
-	publishHistory();
-};
-
-export const clearOptimisticEffectHistoryIfIdle = () => {
-	if (
-		history.some((entry) => entry.status === 'pending') ||
-		getActiveSourceMutationRevision() !== null ||
-		getLastDispatchedSourceMutationRevision() !== getSourceMutationRevision()
-	)
-		return;
-	clearOptimisticEffectHistory();
-};
-
 // Only transport fields are visited: effect params can themselves contain
 // objects named effectIndex or sequenceNodePath.
 const mapTargets = (
-	endpoint: keyof ApiRoutes,
+	endpoint: StudioSourceOperation,
 	body: unknown,
 	map: (target: Target) => Target | Target[],
 ): unknown => {
@@ -274,10 +92,23 @@ const placeholderDefinition = (name: string): EffectDefinition<unknown> => ({
 });
 
 export const captureOptimisticEffectMutation = (
-	endpoint: keyof ApiRoutes,
+	endpoint: StudioSourceOperation,
 	body: unknown,
 ) => {
-	const changes: Change[] = [];
+	const entry = createHistoryEntry(
+		endpoint === '/api/undo'
+			? 'undo'
+			: endpoint === '/api/redo'
+				? 'redo'
+				: 'edit',
+		getSourceRequestFiles(body),
+	);
+	entry.sourceRevision = getSourceMutationRevision();
+	entry.propHistory =
+		typeof body === 'object' && body !== null
+			? getOptimisticEffectPropHistory(body)
+			: [];
+	const {changes} = entry;
 	const bindings: ({
 		nodePath: SequencePropsSubscriptionKey;
 		ids: string[];
@@ -306,37 +137,10 @@ export const captureOptimisticEffectMutation = (
 		return operation;
 	};
 
-	const entry: HistoryEntry = {
-		files: getSourceRequestFiles(body),
-		dispatched: false,
-		status: 'pending',
-		changes,
-		type:
-			endpoint === '/api/undo'
-				? 'undo'
-				: endpoint === '/api/redo'
-					? 'redo'
-					: 'edit',
-		target: null,
-		dependency: null,
-		propHistory:
-			typeof body === 'object' && body !== null
-				? getOptimisticEffectPropHistory(body)
-				: [],
-		propRestores: [],
-	};
 	let reorderOperation: EffectOperation | null = null;
 	const pasteOperations: (EffectOperation | null)[] = [];
 
 	if (entry.type !== 'edit') {
-		entry.target = (entry.type === 'undo' ? undo : redo).at(-1) ?? null;
-		entry.files = entry.target?.files ?? [];
-		entry.dependency =
-			history.findLast(
-				(item) =>
-					item.status !== 'failed' &&
-					(item === entry.target || item.target === entry.target),
-			) ?? null;
 		entry.propRestores = (entry.target?.propHistory ?? []).map((prop) =>
 			prop.restore(entry.type as 'undo' | 'redo'),
 		);
@@ -523,8 +327,7 @@ export const captureOptimisticEffectMutation = (
 		}
 	}
 
-	history.push(entry);
-	publishHistory();
+	recordHistoryEntry(entry);
 	const previewPreparation = Promise.all(
 		preparations.map(async ({operation, name, importPath, params}) => {
 			try {

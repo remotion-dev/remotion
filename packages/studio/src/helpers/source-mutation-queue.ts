@@ -18,6 +18,17 @@ export const cancelActiveSourceMutation = (cancelledRevision: number) => {
 
 export const waitForSourceMutationQueue = (): Promise<unknown> => chain;
 
+export const runAfterSourceMutations = <T>(
+	run: () => Promise<T>,
+): Promise<T> => {
+	const next = chain.then(run);
+	chain = next.then(
+		() => undefined,
+		() => undefined,
+	);
+	return next;
+};
+
 // Reserve the revision synchronously, in user action order. A response may finish
 // after a newer intent was queued, even though persistence runs serially.
 export const enqueueSourceMutation = <T>(
@@ -25,7 +36,7 @@ export const enqueueSourceMutation = <T>(
 	onQueued: ((operation: SourceMutationOperation) => void) | null = null,
 ): Promise<T> => {
 	const operation = {id: `source-operation-${++revision}`, revision};
-	const next = chain.then(async () => {
+	const next = runAfterSourceMutations(async () => {
 		lastDispatchedRevision = operation.revision;
 		activeRevision = operation.revision;
 		try {
@@ -34,10 +45,6 @@ export const enqueueSourceMutation = <T>(
 			activeRevision = null;
 		}
 	});
-	chain = next.then(
-		() => undefined,
-		() => undefined,
-	);
 	onQueued?.(operation);
 	return next;
 };

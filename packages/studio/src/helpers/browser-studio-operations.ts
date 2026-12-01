@@ -4,6 +4,7 @@ import {
 	type BrowserStudioOperations,
 } from '@remotion/studio-shared';
 import {enqueueStudioSourceMutation} from './enqueue-studio-source-mutation';
+import {getBrowserStudioHistoryRevision} from './preview-server-events';
 import {withSequenceSourceRead} from './sequence-node-path-mutations';
 
 const queuedOperations = new WeakMap<object, object>();
@@ -39,10 +40,32 @@ const withMutationQueue = <T extends object>(operations: T): T => {
 						: property;
 			const endpoint =
 				`/api/${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}` as keyof ApiRoutes;
-			const queued = studioOperations[endpoint]?.mutatesSource
+			const tracksProjectHistory =
+				studioOperations[endpoint]?.mutatesSource ||
+				property === 'writeStaticFile' ||
+				property === 'renameStaticFile' ||
+				property === 'deleteStaticFile' ||
+				property === 'downloadRemoteAsset';
+			const queued = tracksProjectHistory
 				? (...args: unknown[]) =>
-						enqueueStudioSourceMutation(endpoint, args[0], (rebasedBody) =>
-							value.apply(target, [rebasedBody, ...args.slice(1)]),
+						enqueueStudioSourceMutation(
+							property === 'writeStaticFile'
+								? '/api/write-static-file'
+								: endpoint,
+							args[0],
+							async (rebasedBody, _guard, onNoHistoryEntry) => {
+								const before = getBrowserStudioHistoryRevision();
+								const result = await value.apply(target, [
+									rebasedBody,
+									...args.slice(1),
+								]);
+								if (
+									before !== null &&
+									before === getBrowserStudioHistoryRevision()
+								)
+									onNoHistoryEntry();
+								return result;
+							},
 						)
 				: property === 'subscribeToSequenceProps' ||
 					  property === 'updateSequencePropsSubscription'

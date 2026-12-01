@@ -15,7 +15,6 @@ import {Internals} from 'remotion';
 import {FastRefreshContext} from '../../fast-refresh-context';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {markDuplicationSelectionMutationsApplied} from '../../helpers/duplicated-element-selection';
-import {clearOptimisticEffectHistoryIfIdle} from '../../helpers/optimistic-effect-mutations';
 import {
 	reconcileOptimisticEffectPropStatuses,
 	clearIdleOptimisticEffectPropStatuses,
@@ -30,6 +29,7 @@ import {
 	takePendingSequenceNodePathMutations,
 } from '../../helpers/sequence-node-path-mutations';
 import {acceptSequencePropsSourceVersion} from '../../helpers/sequence-props-source-version';
+import {clearOptimisticEffectHistoryIfIdle} from '../../helpers/studio-history';
 import {
 	reconcileCanvasDragPreviewStatuses,
 	resetCanvasDragPreviewsForSourceSession,

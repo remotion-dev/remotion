@@ -44,11 +44,7 @@ import {
 } from '../helpers/optimistic-effect-projection';
 import {getRenderOutputPlaybackTarget} from '../helpers/render-output-playback';
 import {AudioLevelsContext} from '../state/audio-levels';
-import {
-	EditorShowGuidesContext,
-	persistGuidesList,
-	type Guide,
-} from '../state/editor-guides';
+import {EditorShowGuidesContext, type Guide} from '../state/editor-guides';
 import {useTimelineInOutFramePosition} from '../state/in-out';
 import {loadLoopOption, loopSetterRef, persistLoopOption} from '../state/loop';
 import {persistMuteOption} from '../state/mute';
@@ -58,6 +54,7 @@ import {
 	getBufferingEvents,
 	useRevealBufferingHandle,
 } from './buffering-diagnostics';
+import {useCommitGuide} from './EditorGuides/use-commit-guide';
 import {useRemoveGuide} from './EditorGuides/use-remove-guide';
 import {useUpdateGuidePosition} from './EditorGuides/use-update-guide-position';
 import {useSelectComposition} from './InitialCompositionLoader';
@@ -333,6 +330,7 @@ export const WebMcp: FC = () => {
 	const renderJobRetry = useRenderJobRetry();
 	const staticFiles = useStaticFiles();
 	const timelineSelectionRef = useCurrentTimelineSelectionStateAsRef();
+	const commitGuide = useCommitGuide();
 	const removeGuide = useRemoveGuide();
 	const updateGuidePosition = useUpdateGuidePosition();
 	const currentSelectionRef = useRef<string | null>(null);
@@ -360,8 +358,9 @@ export const WebMcp: FC = () => {
 	const {setZoom: setTimelineZoom, zoom: timelineZoomMap} =
 		useContext(TimelineZoomCtx);
 	const selectComposition = useSelectComposition();
-	const {editorShowGuides, guidesListRef, setEditorShowGuides, setGuidesList} =
-		useContext(EditorShowGuidesContext);
+	const {editorShowGuides, guidesListRef, setEditorShowGuides} = useContext(
+		EditorShowGuidesContext,
+	);
 	const sequencesRef = useContext(Internals.SequenceManagerRefContext);
 	const propStatusesRef = useContext(
 		Internals.VisualModePropStatusesRefContext,
@@ -2422,11 +2421,7 @@ export const WebMcp: FC = () => {
 							show: true,
 							compositionId,
 						};
-						setGuidesList((guides) => {
-							const nextGuides = [...guides, guide];
-							persistGuidesList(nextGuides);
-							return nextGuides;
-						});
+						commitGuide({guideId: guide.id, guide, select: false});
 						editorShowGuidesRef.current = true;
 						setEditorShowGuides(() => true);
 
@@ -3004,7 +2999,7 @@ export const WebMcp: FC = () => {
 		selectComposition,
 		sequencesRef,
 		setEditorShowGuides,
-		setGuidesList,
+		commitGuide,
 		setMediaVolume,
 		setPlaybackRate,
 		setPlayerMuted,

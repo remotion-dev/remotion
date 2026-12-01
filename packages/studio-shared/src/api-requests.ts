@@ -2091,6 +2091,11 @@ export const studioOperations = {
 	'/api/redo': new StudioOperation<RedoRequest, RedoResponse>({
 		mutatesSource: true,
 	}),
+	'/api/discard-redo-history': new StudioOperation<Record<string, never>, void>(
+		{
+			mutatesSource: false,
+		},
+	),
 	'/api/log-studio-error': new StudioOperation<
 		LogStudioErrorRequest,
 		LogStudioErrorResponse

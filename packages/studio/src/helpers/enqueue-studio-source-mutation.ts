@@ -1,5 +1,4 @@
 import type {
-	ApiRoutes,
 	DeleteNodesRequest,
 	SaveSequencePropsRequest,
 	SequenceNodePathMutation,
@@ -22,7 +21,10 @@ import {
 } from './external-source-changes';
 import {installRequiredPackages} from './install-required-package';
 import {loadGoogleFontForPreview} from './load-google-font-for-preview';
-import {captureOptimisticEffectMutation} from './optimistic-effect-mutations';
+import {
+	captureOptimisticEffectMutation,
+	type StudioSourceOperation,
+} from './optimistic-effect-mutations';
 import {
 	captureSourceRequest,
 	markSourceRequestPaths,
@@ -41,10 +43,18 @@ import {
 } from './source-mutation-queue';
 
 export const enqueueStudioSourceMutation = <T>(
-	endpoint: keyof ApiRoutes,
+	endpoint: StudioSourceOperation,
 	body: unknown,
-	run: (rebasedBody: unknown, guard: SourceMutationGuard | null) => Promise<T>,
+	run: (
+		rebasedBody: unknown,
+		guard: SourceMutationGuard | null,
+		onNoHistoryEntry: () => void,
+	) => Promise<T>,
 ): Promise<T> => {
+	if (endpoint === '/api/invalidate-bundle') {
+		return enqueueSourceMutation(() => run(body, null, () => {}));
+	}
+
 	if (endpoint === '/api/undo' || endpoint === '/api/redo') {
 		invalidateDuplicatedElementSelection();
 		clearPendingSequenceSplits();
@@ -128,7 +138,10 @@ export const enqueueStudioSourceMutation = <T>(
 				}
 
 				if (rebaseError !== null) throw rebaseError;
-				const result = await run(resolvedBody, sourceGuard);
+				let changedHistory = true;
+				const result = await run(resolvedBody, sourceGuard, () => {
+					changedHistory = false;
+				});
 				if (rebaseError !== null) throw rebaseError;
 				queueSequenceNodePathMutationFromApiResponse(result);
 				const ownMutation =
@@ -166,14 +179,12 @@ export const enqueueStudioSourceMutation = <T>(
 					ownMutation ? [...mutations, ownMutation] : mutations,
 					false,
 				);
-				if (typeof result !== 'object' || result === null) {
-					effectMutation?.acknowledge(ownMutation?.mutationId ?? null);
-					return result;
-				}
-
 				if (
-					('success' in result && result.success === false) ||
-					('canUpdate' in result && result.canUpdate === false)
+					!changedHistory ||
+					(typeof result === 'object' &&
+						result !== null &&
+						(('success' in result && result.success === false) ||
+							('canUpdate' in result && result.canUpdate === false)))
 				) {
 					effectMutation?.rollback();
 					Internals.OptimisticSequenceDeletion.rollbackRevision(
@@ -190,6 +201,8 @@ export const enqueueStudioSourceMutation = <T>(
 
 				if (
 					(endpoint === '/api/undo' || endpoint === '/api/redo') &&
+					typeof result === 'object' &&
+					result !== null &&
 					'nodePathMutation' in result &&
 					result.nodePathMutation
 				) {

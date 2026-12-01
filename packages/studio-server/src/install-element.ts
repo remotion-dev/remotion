@@ -46,7 +46,6 @@ import {
 } from './preview-server/routes/source-file-write-queue';
 import {broadcastSequenceNodePathMutation} from './preview-server/sequence-node-path-mutation';
 import {
-	discardLastUndoEntryAfterFailedCommit,
 	printUndoHint,
 	pushTransactionToUndoStack,
 	suppressUndoStackInvalidation,
@@ -200,7 +199,7 @@ export const installElement = async ({
 			newContents: string;
 			oldContents: string | null;
 		}> = [];
-		let undoEntryPushed = false;
+		let rollbackHistory: (() => void) | null = null;
 		try {
 			validateElementInstallPosition(position);
 			if (
@@ -673,7 +672,7 @@ export const installElement = async ({
 			};
 
 			if (studio) {
-				pushTransactionToUndoStack({
+				rollbackHistory = pushTransactionToUndoStack({
 					snapshots: [
 						...(captionRegistration === null
 							? []
@@ -737,7 +736,6 @@ export const installElement = async ({
 					suppressHmrOnFileRestore: false,
 					undoRedoNavigation,
 				});
-				undoEntryPushed = true;
 				if (compositionCreation !== null) {
 					suppressUndoStackInvalidation(
 						compositionCreation.registrationFilePath,
@@ -829,9 +827,7 @@ export const installElement = async ({
 
 			return {success: true, nodePathMutation};
 		} catch (err) {
-			if (undoEntryPushed) {
-				discardLastUndoEntryAfterFailedCommit();
-			}
+			rollbackHistory?.();
 
 			for (const source of changedSources.reverse()) {
 				try {

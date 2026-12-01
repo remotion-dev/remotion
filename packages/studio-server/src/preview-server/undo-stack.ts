@@ -6,6 +6,7 @@ import type {
 	SequenceNodePathRemapping,
 	UndoRedoNavigation,
 	UndoResponse,
+	EventSourceEvent,
 } from '@remotion/studio-shared';
 import {parseAst} from '../codemods/parse-ast';
 import {readVisualControlValues} from '../codemods/read-visual-control-values';
@@ -18,7 +19,10 @@ import {
 import {formatLogFileLocation} from './format-log-file-location';
 import {waitForLiveEventsListener} from './live-events';
 import {broadcastSequenceNodePathMutation} from './sequence-node-path-mutation';
-import {validateSourceMutation} from './source-mutation-guard';
+import {
+	getSourceHistoryRequest,
+	validateSourceMutation,
+} from './source-mutation-guard';
 import {
 	notifyBundlerOfFileChange,
 	prepareBundlerForFileWrite,
@@ -110,17 +114,30 @@ let storedLogLevel: LogLevel = 'info';
 let storedRemotionRoot: string | null = null;
 let printedUndoHint = false;
 
-function broadcastState() {
+type HistoryAction = NonNullable<
+	Extract<EventSourceEvent, {type: 'undo-redo-stack-changed'}>['historyAction']
+>['type'];
+function broadcastState(action: HistoryAction | null) {
 	const undoFile =
 		undoStack.length > 0 ? undoStack[undoStack.length - 1].filePath : null;
 	const redoFile =
 		redoStack.length > 0 ? redoStack[redoStack.length - 1].filePath : null;
+	const history = getSourceHistoryRequest();
+	if (history && action !== null)
+		history.changed = action !== 'discard-last-undo';
 
 	waitForLiveEventsListener().then((listener) => {
 		listener.sendEventToClient({
 			type: 'undo-redo-stack-changed',
 			undoFile,
 			redoFile,
+			...(action !== null && {
+				historyAction: {
+					type: action,
+					originatorClientId: history?.clientId ?? null,
+					revision: history?.revision ?? null,
+				},
+			}),
 		});
 	});
 }
@@ -238,14 +255,9 @@ export function pushTransactionToUndoStack({
 		undoRedoNavigation,
 	});
 	undoStack.push(entry);
-	const discardedEntries =
-		undoStack.length > MAX_ENTRIES || redoStack.length > 0;
-	if (undoStack.length > MAX_ENTRIES) {
-		undoStack.shift();
-	}
-
-	redoStack.length = 0;
-	if (discardedEntries) {
+	const evictedUndo = undoStack.length > MAX_ENTRIES ? undoStack.shift() : null;
+	const discardedRedo = redoStack.splice(0);
+	if (evictedUndo || discardedRedo.length > 0) {
 		cleanupWatchers();
 	}
 
@@ -260,7 +272,32 @@ export function pushTransactionToUndoStack({
 		ensureWatching(filePath);
 	}
 
-	broadcastState();
+	broadcastState('edit');
+	return () => {
+		if (undoStack.at(-1) !== entry || redoStack.length > 0) return;
+		undoStack.pop();
+		if (evictedUndo) undoStack.unshift(evictedUndo);
+		redoStack.push(...discardedRedo);
+
+		for (const filePath of getEntryFilePaths(entry)) {
+			const count = suppressedWrites.get(filePath) ?? 0;
+			if (count <= 1) {
+				suppressedWrites.delete(filePath);
+			} else {
+				suppressedWrites.set(filePath, count - 1);
+			}
+		}
+
+		for (const previous of evictedUndo
+			? [evictedUndo, ...discardedRedo]
+			: discardedRedo) {
+			for (const filePath of getEntryFilePaths(previous))
+				ensureWatching(filePath);
+		}
+
+		cleanupWatchers();
+		broadcastState('discard-last-undo');
+	};
 }
 
 export function printUndoHint(logLevel: LogLevel) {
@@ -323,7 +360,7 @@ export function pushToRedoStack({
 		ensureWatching(watchedFilePath);
 	}
 
-	broadcastState();
+	broadcastState(null);
 }
 
 export function suppressUndoStackInvalidation(filePath: string) {
@@ -403,7 +440,7 @@ function invalidateForFile(filePath: string) {
 	cleanupWatchers();
 
 	if (changed) {
-		broadcastState();
+		broadcastState(null);
 	}
 }
 
@@ -578,7 +615,7 @@ export function popUndo(): UndoResponse {
 		ensureWatching(filePath);
 	}
 
-	broadcastState();
+	broadcastState('undo');
 	return {
 		success: true,
 		nodePathMutation,
@@ -687,7 +724,7 @@ export function popRedo(): RedoResponse {
 		ensureWatching(filePath);
 	}
 
-	broadcastState();
+	broadcastState('redo');
 	return {
 		success: true,
 		nodePathMutation,
@@ -707,23 +744,11 @@ export function getRedoStack(): readonly UndoEntry[] {
 	return redoStack;
 }
 
-export function discardLastUndoEntryAfterFailedCommit() {
-	const entry = undoStack.pop();
-	if (!entry) {
-		return;
-	}
-
-	for (const filePath of getEntryFilePaths(entry)) {
-		const count = suppressedWrites.get(filePath) ?? 0;
-		if (count <= 1) {
-			suppressedWrites.delete(filePath);
-		} else {
-			suppressedWrites.set(filePath, count - 1);
-		}
-	}
-
+export function discardRedoHistory() {
+	if (redoStack.length === 0) return;
+	redoStack.length = 0;
 	cleanupWatchers();
-	broadcastState();
+	broadcastState('discard-redo');
 }
 
 export function clearUndoStackForTests() {

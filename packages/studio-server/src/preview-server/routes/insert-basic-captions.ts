@@ -12,7 +12,6 @@ import {formatLogFileLocation} from '../format-log-file-location';
 import {broadcastSequenceNodePathMutation} from '../sequence-node-path-mutation';
 import {
 	printUndoHint,
-	discardLastUndoEntryAfterFailedCommit,
 	pushTransactionToUndoStack,
 	suppressUndoStackInvalidation,
 } from '../undo-stack';
@@ -38,7 +37,7 @@ export const insertBasicCaptionsHandler: ApiHandler<
 			previousContents: string | null;
 			nextContents: string;
 		}[] = [];
-		let undoEntryPushed = false;
+		let rollbackHistory: (() => void) | null = null;
 		try {
 			const {absolutePath} = resolveFileInsideProject({
 				remotionRoot,
@@ -121,7 +120,7 @@ export const insertBasicCaptionsHandler: ApiHandler<
 						.map(({filePath: _filePath, ...remapping}) => remapping),
 				}))
 				.filter(({remappings}) => remappings.length > 0);
-			pushTransactionToUndoStack({
+			rollbackHistory = pushTransactionToUndoStack({
 				snapshots: changes.map((change) => ({
 					filePath: change.filePath,
 					oldContents: change.previousContents,
@@ -141,7 +140,6 @@ export const insertBasicCaptionsHandler: ApiHandler<
 				suppressHmrOnFileRestore: false,
 				undoRedoNavigation: null,
 			});
-			undoEntryPushed = true;
 			for (const change of changes) {
 				if (change.nextContents === null) {
 					throw new Error('Could not write the captioned source');
@@ -196,7 +194,7 @@ export const insertBasicCaptionsHandler: ApiHandler<
 				} catch {}
 			}
 
-			if (undoEntryPushed) discardLastUndoEntryAfterFailedCommit();
+			rollbackHistory?.();
 			return Promise.resolve({
 				success: false,
 				reason: (error as Error).message,

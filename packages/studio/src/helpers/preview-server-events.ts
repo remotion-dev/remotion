@@ -19,6 +19,7 @@ import {
 	getSequencePropsSourceSession,
 	setSequencePropsSourceSession,
 } from './sequence-props-source-version';
+import {receiveBackendHistory} from './studio-history';
 
 export type PreviewServerConnectionState =
 	| {
@@ -39,6 +40,11 @@ let transport: PreviewServerTransport = {type: 'idle'};
 let browserStudioReadyListenerInstalled = false;
 let connectionState: PreviewServerConnectionState = {type: 'init'};
 let lastInitEvent: Extract<EventSourceEvent, {type: 'init'}> | null = null;
+let browserHistoryRevision = 0;
+export const getBrowserStudioHistoryRevision = () =>
+	transport.type === 'browser-studio' && connectionState.type === 'connected'
+		? browserHistoryRevision
+		: null;
 const pendingHmrEvents: Extract<EventSourceEvent, {type: 'hmr'}>[] = [];
 const messageListeners = new Set<MessageListener>();
 const connectionStateListeners = new Set<ConnectionStateListener>();
@@ -50,6 +56,13 @@ const notifyConnectionState = () => {
 };
 
 const dispatch = (event: EventSourceEvent) => {
+	if (
+		event.type === 'undo-redo-stack-changed' &&
+		transport.type === 'browser-studio'
+	) {
+		browserHistoryRevision++;
+	}
+
 	if (event.type === 'external-source-changed') {
 		recordExternalSourceChange(
 			event.fileName,
@@ -81,6 +94,10 @@ const dispatch = (event: EventSourceEvent) => {
 			clientId: event.clientId,
 		};
 		notifyConnectionState();
+	}
+
+	if (event.type === 'init' || event.type === 'undo-redo-stack-changed') {
+		receiveBackendHistory(event);
 	}
 
 	if (event.type === 'hmr') {
