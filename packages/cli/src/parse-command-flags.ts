@@ -45,6 +45,7 @@ const getCommandAfterLeadingFlags = (argv: string[]) => {
 
 	const legacyIndex = commandIndex(null);
 	const legacyCommand = argv[legacyIndex];
+	let legacyLeadingValue: LeadingValue | null = null;
 	if (
 		legacyCommand !== undefined &&
 		cliCommandHelp.some(({path}) => path[0] === legacyCommand)
@@ -55,14 +56,27 @@ const getCommandAfterLeadingFlags = (argv: string[]) => {
 		const allowLeadingValue: LeadingValue = (flag, next) =>
 			!isScopedCommand(next) || declaredFlags.has(flag);
 		if (commandIndex(allowLeadingValue) === legacyIndex) {
-			return isScopedCommand(legacyCommand)
-				? {command: legacyCommand, allowLeadingValue}
-				: null;
+			if (!isScopedCommand(legacyCommand)) {
+				return null;
+			}
+
+			legacyLeadingValue = allowLeadingValue;
 		}
 	}
 
 	const matches = [...candidates].flatMap((command) => {
 		const flags: readonly string[] = commandFlags[command];
+		if (command === legacyCommand && legacyLeadingValue) {
+			return [
+				{
+					command,
+					flags,
+					index: legacyIndex,
+					allowLeadingValue: legacyLeadingValue,
+				},
+			];
+		}
+
 		const allowLeadingValue: LeadingValue = (flag, next) =>
 			!isScopedCommand(next) ||
 			(commandFlags[next] as readonly string[]).includes(flag) ||
@@ -76,12 +90,26 @@ const getCommandAfterLeadingFlags = (argv: string[]) => {
 		return matches[0] ?? null;
 	}
 
-	const lastCommandIndex = Math.max(...matches.map(({index}) => index));
-	const trailingFlags = new Set<string>();
-	minimist(beforeSeparator.slice(lastCommandIndex + 1), {
+	const ambiguousPathOptions = new Set(
+		matches.flatMap(({index}) => {
+			const arg = beforeSeparator[index - 1];
+			return arg?.startsWith('--') && outputPathFlags.has(arg.slice(2))
+				? [index - 1]
+				: [];
+		}),
+	);
+	if (legacyLeadingValue && ambiguousPathOptions.size === 0) {
+		return matches.find(({index}) => index === legacyIndex) ?? null;
+	}
+
+	const otherArgs = beforeSeparator.filter(
+		(_arg, index) => !ambiguousPathOptions.has(index),
+	);
+	const otherFlags = new Set<string>();
+	minimist(otherArgs, {
 		onFlag: (flag, argument) => {
 			if (argument.startsWith('--')) {
-				trailingFlags.add(flag);
+				otherFlags.add(flag);
 			}
 
 			return false;
@@ -92,9 +120,8 @@ const getCommandAfterLeadingFlags = (argv: string[]) => {
 		matches
 			.map((match) => ({
 				...match,
-				supported: [...trailingFlags].filter((flag) =>
-					match.flags.includes(flag),
-				).length,
+				supported: [...otherFlags].filter((flag) => match.flags.includes(flag))
+					.length,
 			}))
 			.sort((a, b) => b.supported - a.supported || b.index - a.index)[0] ?? null
 	);
