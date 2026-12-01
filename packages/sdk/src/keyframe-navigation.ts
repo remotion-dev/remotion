@@ -5,12 +5,8 @@ const isKeyframeInTimelineRange = (
 	return frame >= 0 && frame < durationInFrames;
 };
 
-// Keyframes can sit on fractional display frames, for example when a
-// <Sequence playbackRate={2}> maps source frame 15 to display frame 7.5.
-// The playhead must stay on whole frames, so navigation snaps to the closest
-// whole frame in the direction of travel.
-const getLastFrame = (durationInFrames: number) =>
-	Math.max(0, Math.ceil(durationInFrames) - 1);
+const snapToTimelineFrame = (frame: number, durationInFrames: number) =>
+	Math.min(Math.round(frame), durationInFrames - 1);
 
 export const getPreviousKeyframeDisplayFrame = (
 	keyframes: readonly {frame: number}[],
@@ -23,10 +19,7 @@ export const getPreviousKeyframeDisplayFrame = (
 			continue;
 		}
 
-		const frame = Math.min(
-			Math.floor(keyframe.frame),
-			getLastFrame(durationInFrames),
-		);
+		const frame = snapToTimelineFrame(keyframe.frame, durationInFrames);
 		if (
 			frame < currentDisplayFrame &&
 			(previous === null || frame > previous)
@@ -49,10 +42,7 @@ export const getNextKeyframeDisplayFrame = (
 			continue;
 		}
 
-		const frame = Math.min(
-			Math.ceil(keyframe.frame),
-			getLastFrame(durationInFrames),
-		);
+		const frame = snapToTimelineFrame(keyframe.frame, durationInFrames);
 		if (frame > currentDisplayFrame && (next === null || frame < next)) {
 			next = frame;
 		}
