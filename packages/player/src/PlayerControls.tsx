@@ -9,7 +9,7 @@ import type {RenderCustomControls} from './player-methods.js';
 import {PlayerSeekBar} from './PlayerSeekBar.js';
 import {PlayerTimeLabel} from './PlayerTimeLabel.js';
 import type {RenderVolumeSlider} from './render-volume-slider.js';
-import {useControlsActivity} from './use-hover-state.js';
+import {useHoverState} from './use-hover-state.js';
 import {
 	X_PADDING,
 	useVideoControlsResize,
@@ -154,10 +154,9 @@ export const Controls: React.FC<{
 }) => {
 	const playButtonRef = useRef<HTMLButtonElement | null>(null);
 	const [supportsFullscreen, setSupportsFullscreen] = useState(false);
-	const active = useControlsActivity(
+	const hovered = useHoverState(
 		containerRef,
 		hideControlsWhenPointerDoesntMove,
-		isFullscreen,
 	);
 
 	const {maxTimeLabelWidth, displayVerticalVolumeSlider} =
@@ -198,13 +197,14 @@ export const Controls: React.FC<{
 	});
 
 	const containerCss: React.CSSProperties = useMemo(() => {
+		// Hide if playing and mouse outside
 		const shouldShow =
-			active || !playing || shouldShowInitially || alwaysShowControls;
+			hovered || !playing || shouldShowInitially || alwaysShowControls;
 		return {
 			...containerStyle,
 			opacity: Number(shouldShow),
 		};
-	}, [active, shouldShowInitially, playing, alwaysShowControls]);
+	}, [hovered, shouldShowInitially, playing, alwaysShowControls]);
 
 	useEffect(() => {
 		if (playButtonRef.current && spaceKeyToPlayOrPause) {
