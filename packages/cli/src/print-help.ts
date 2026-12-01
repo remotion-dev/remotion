@@ -264,13 +264,21 @@ export const cliCommandHelp = [
 				'disable-keyboard-shortcuts',
 				'quiet',
 				'license-key',
+				'public-license-key',
 				'is-production',
 				'sample-rate',
 				'for-seamless-aac-concatenation',
 				'separate-audio-to',
 				'metadata',
 			],
-			{'image-format': 'Video Image Format'},
+			{
+				'image-format': 'Video Image Format',
+				'license-key': 'Private license key or "free-license".',
+				'public-license-key':
+					'Public license key or "free-license". Overrides Config.setPublicLicenseKey().',
+				'is-production':
+					'Report this render as production. Defaults to false (development).',
+			},
 			'video',
 		),
 	},

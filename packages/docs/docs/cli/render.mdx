@@ -310,12 +310,18 @@ Not to be confused with the [`--timeout` flag when deploying a Lambda function](
 
 <Options id="license-key" />
 
+This flag takes precedence over `--public-license-key` and the key set by `Config.setPublicLicenseKey()`.
+
+### `--public-license-key`<AvailableFrom v="4.0.549" />
+
+<Options cli id="public-license-key" />
+
 ### `--is-production`<AvailableFrom v="4.0.539" />
 
-<Options id="is-production" />
+<Options cli id="is-production" />
 
-```bash title="Report a development render"
-npx remotion render --license-key=rm_sec_... --is-production=false
+```bash title="Report a production render"
+npx remotion render --license-key=rm_sec_... --is-production
 ```
 
 ### ~~`--ffmpeg-executable`~~

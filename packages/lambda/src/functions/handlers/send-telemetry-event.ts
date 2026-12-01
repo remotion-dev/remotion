@@ -20,7 +20,7 @@ export const sendTelemetryEvent = async ({
 	try {
 		// https://www.remotion.dev/docs/licensing
 		await LicensingInternals.internalRegisterUsageEvent({
-			licenseKey,
+			licenseKey: licenseKey === 'free-license' ? null : licenseKey,
 			event: 'cloud-render',
 			host: null,
 			succeeded: true,

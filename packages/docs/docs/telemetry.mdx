@@ -40,7 +40,12 @@ If the render is aborted, no event is sent.
 
 ## Production and development renders
 
-Pass `isProduction: false` to a rendering API, or `--is-production=false` to the CLI, to classify a development render as non-billable. The default is `true`.
+In the CLI, `npx remotion render` reports renders as non-billable development renders per default.<br />
+Pass [`--is-production`](/docs/cli/render#--is-production) if this CLI call is part of a production automation.
+
+`npx remotion lambda render` and `npx remotion cloudrun render` also default to development and accept `--is-production` for production automation.
+
+The rendering APIs default to production. Pass `isProduction: false` to report a development render.
 
 [`renderMediaOnVercel()`](/docs/vercel/render-media-on-vercel#isproduction) accepts `isProduction` from v4.0.540. [`renderMediaOnCloudrun()`](/docs/cloudrun/rendermediaoncloudrun#isproduction) accepts both `licenseKey` and `isProduction` from the same version.
 
@@ -239,7 +244,7 @@ await renderMediaOnWeb({
 </TabItem>
 <TabItem value="cli">
 
-Pass your private key to [`--license-key`](/docs/options/license-key).
+The local, Lambda, and Cloud Run render commands use the public key set in [`Config.setPublicLicenseKey()`](/docs/config#setpubliclicensekey). To override it for one render, pass a public key (`rm_pub_…`) with [`--public-license-key`](/docs/options/public-license-key) or a private key (`rm_sec_…`) with [`--license-key`](/docs/options/license-key). The private key flag takes precedence when both flags are set. Both flags accept `free-license`.
 
 </TabItem>
 <TabItem value="studio">

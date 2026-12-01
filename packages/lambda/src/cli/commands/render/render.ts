@@ -84,6 +84,7 @@ const {
 	overrideFpsOption,
 	overrideDurationOption,
 	sampleRateOption,
+	isProductionOption,
 	enableCancellationOption,
 	separateAudioOption,
 	chunksOption,
@@ -98,6 +99,7 @@ export const renderCommand = async ({
 	remotionRoot: string;
 	logLevel: LogLevel;
 }) => {
+	const licenseKey = CliInternals.getLicenseKey();
 	const serveUrl = args[0];
 	if (!serveUrl) {
 		Log.error({indent: false, logLevel}, 'No serve URL passed.');
@@ -525,13 +527,12 @@ export const renderCommand = async ({
 		indent: false,
 		forcePathStyle: parsedLambdaCli['force-path-style'] ?? false,
 		metadata: metadata ?? null,
-		licenseKey:
-			parsedLambdaCli[BrowserSafeApis.options.licenseKeyOption.cliFlag] ?? null,
+		licenseKey,
 		storageClass: parsedLambdaCli['storage-class'] ?? null,
 		requestHandler: null,
 		isProduction:
-			parsedLambdaCli[BrowserSafeApis.options.isProductionOption.cliFlag] ??
-			true,
+			isProductionOption.getValue({commandLine: CliInternals.parsedCli})
+				.value ?? false,
 		sampleRate,
 	};
 

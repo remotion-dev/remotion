@@ -30,7 +30,11 @@ export const parseCommandLine = () => {
 	const {value: licenseKey, source} = licenseKeyOption.getValue({
 		commandLine: parsedCli,
 	});
-	if (source === 'cli' && licenseKey?.startsWith('rm_pub_')) {
+	if (
+		source === 'cli' &&
+		typeof licenseKey === 'string' &&
+		licenseKey.startsWith('rm_pub_')
+	) {
 		Config.setPublicLicenseKey(licenseKey);
 	}
 };

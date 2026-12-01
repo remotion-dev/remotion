@@ -9,7 +9,13 @@ custom_edit_url: https://github.com/remotion-dev/remotion/edit/main/packages/ren
 
 # Is production<AvailableFrom v="4.0.409" />
 
+## JavaScript API
+
 Pass `false` for a development render so it is not counted as a billable render in your Remotion account. Defaults to `true`. Only has an effect when a license key is provided.
+
+## Command line
+
+CLI renders report non-billable development usage by default, including on Lambda and Cloud Run. Pass `--is-production` to report a production render. Only has an effect when a license key is provided.
 
 ## CLI flag
 

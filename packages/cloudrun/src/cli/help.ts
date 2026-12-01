@@ -201,11 +201,17 @@ const renderOptions = options(
 		'metadata',
 		'sample-rate',
 		'license-key',
+		'public-license-key',
 		'is-production',
 	],
 	{
 		'image-format': 'Video Image Format',
+		'license-key': 'Private license key or "free-license".',
+		'public-license-key':
+			'Public license key or "free-license". Overrides Config.setPublicLicenseKey().',
 		port: 'Set the local server port when no composition ID is passed.',
+		'is-production':
+			'Report this render as production. Defaults to false (development).',
 	},
 	'video',
 );

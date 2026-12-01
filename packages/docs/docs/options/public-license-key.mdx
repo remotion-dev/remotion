@@ -20,13 +20,16 @@ The public license key for your company license, obtained from the License keys 
 The following CLI commands accept this option:
 
 - [`remotion studio`](/docs/cli/studio)
+- [`remotion render`](/docs/cli/render)
+- [`remotion lambda render`](/docs/lambda/cli/render)
+- [`remotion cloudrun render`](/docs/cloudrun/cli/render)
 
 ## Config file
 
 ```ts twoslash title="remotion.config.ts"
 import {Config} from '@remotion/cli/config';
 // ---cut---
-Config.setPublicLicenseKey('your-license-key');
+Config.setPublicLicenseKey('rm_pub_...');
 ```
 
 ## See also
