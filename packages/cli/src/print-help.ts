@@ -276,6 +276,8 @@ export const cliCommandHelp = [
 				'license-key': 'Private license key or "free-license".',
 				'public-license-key':
 					'Public license key or "free-license". Overrides Config.setPublicLicenseKey().',
+				'is-production':
+					'Report this render as production. Defaults to false (development).',
 			},
 			'video',
 		),

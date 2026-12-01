@@ -365,6 +365,7 @@ export const render = async (
 		rspackOverride: null,
 		webpackOverride: null,
 		licenseKey,
-		isProduction: isProductionOption.getValue({commandLine: parsedCli}).value,
+		isProduction:
+			isProductionOption.getValue({commandLine: parsedCli}).value ?? false,
 	});
 };

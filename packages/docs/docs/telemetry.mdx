@@ -40,7 +40,9 @@ If the render is aborted, no event is sent.
 
 ## Production and development renders
 
-Pass `isProduction: false` to a rendering API, or `--is-production=false` to the CLI, to classify a development render as non-billable. The default is `true`.
+From v4.0.549, `npx remotion render` reports development usage by default. Pass [`--is-production`](/docs/cli/render#--is-production) to report a production render.
+
+The rendering APIs and the Lambda and Cloud Run CLIs default to production. Pass `isProduction: false` to an API, or `--is-production=false` to a cloud CLI command, to report a development render.
 
 [`renderMediaOnVercel()`](/docs/vercel/render-media-on-vercel#isproduction) accepts `isProduction` from v4.0.540. [`renderMediaOnCloudrun()`](/docs/cloudrun/rendermediaoncloudrun#isproduction) accepts both `licenseKey` and `isProduction` from the same version.
 
