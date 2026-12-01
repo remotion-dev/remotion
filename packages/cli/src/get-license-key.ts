@@ -13,11 +13,10 @@ export const getLicenseKey = (): string | null => {
 
 	if (
 		value !== 'free-license' &&
-		(typeof value !== 'string' ||
-			(!value.startsWith('rm_pub_') && !value.startsWith('rm_sec_')))
+		(typeof value !== 'string' || !value.startsWith('rm_sec_'))
 	) {
 		throw new Error(
-			'Invalid --license-key. Pass a public license key starting with "rm_pub_", a private license key starting with "rm_sec_", or "free-license" if you qualify for the Free License (https://remotion.dev/license).',
+			'Invalid --license-key. Pass a private license key starting with "rm_sec_", or "free-license" if you qualify for the Free License (https://remotion.dev/license). For a public license key, use --public-license-key.',
 		);
 	}
 

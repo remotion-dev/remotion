@@ -273,8 +273,9 @@ export const cliCommandHelp = [
 			],
 			{
 				'image-format': 'Video Image Format',
-				'license-key': 'Public or private license key, or "free-license".',
-				'public-license-key': 'Overrides Config.setPublicLicenseKey().',
+				'license-key': 'Private license key or "free-license".',
+				'public-license-key':
+					'Public license key or "free-license". Overrides Config.setPublicLicenseKey().',
 			},
 			'video',
 		),
