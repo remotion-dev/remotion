@@ -13,7 +13,7 @@ import {logHmrTiming} from '../hmr-timing';
 import {broadcastSequenceNodePathMutation} from '../sequence-node-path-mutation';
 import {
 	printUndoHint,
-	pushToUndoStack,
+	pushTransactionToUndoStack,
 	suppressUndoStackInvalidation,
 } from '../undo-stack';
 import {
@@ -112,26 +112,31 @@ export const deleteNodesHandler: ApiHandler<
 				null,
 			);
 
+			const description = getDeletedNodeDescription(
+				updates.flatMap((update) => update.nodeLabels),
+			);
+			pushTransactionToUndoStack({
+				snapshots: updates.map((update) => ({
+					filePath: update.absolutePath,
+					oldContents: update.fileContents,
+					newContents: update.output,
+					logLine: update.logLine,
+					nodePathRemappings: update.nodePathRemappings,
+				})),
+				logLevel,
+				remotionRoot,
+				description: {
+					undoMessage: `↩️  Deletion of ${description}`,
+					redoMessage: `↪️  Deletion of ${description}`,
+				},
+				entryType: 'delete-nodes',
+				suppressHmrOnFileRestore: false,
+				undoRedoNavigation: null,
+			});
 			for (const update of updates) {
 				const deletedNodeDescription = getDeletedNodeDescription(
 					update.nodeLabels,
 				);
-
-				pushToUndoStack({
-					filePath: update.absolutePath,
-					oldContents: update.fileContents,
-					newContents: update.output,
-					logLevel,
-					remotionRoot,
-					logLine: update.logLine,
-					description: {
-						undoMessage: `↩️  Deletion of ${deletedNodeDescription}`,
-						redoMessage: `↪️  Deletion of ${deletedNodeDescription}`,
-					},
-					entryType: 'delete-nodes',
-					suppressHmrOnFileRestore: false,
-					nodePathRemappings: update.nodePathRemappings,
-				});
 				suppressUndoStackInvalidation(update.absolutePath);
 				logHmrTiming({
 					detail: `file=${update.fileRelativeToRoot}`,

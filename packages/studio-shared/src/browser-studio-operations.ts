@@ -95,7 +95,10 @@ import type {
 	UpdateSequenceKeyframeSettingsResponse,
 	UnwrapFolderRequest,
 } from './api-requests';
-import type {EventSourceEvent} from './event-source-event';
+import type {
+	EventSourceEvent,
+	SourceHistorySnapshot,
+} from './event-source-event';
 
 export type WriteStaticFileRequest = {
 	contents: string | ArrayBuffer;
@@ -232,7 +235,13 @@ export type BrowserStudioOperations = {
 	updateCompositionMetadata: (
 		request: UpdateCompositionMetadataRequest,
 	) => Promise<CompositionEditResponse>;
-	redo: (request?: RedoRequest) => Promise<RedoResponse>;
+	redo: (request: RedoRequest) => Promise<RedoResponse>;
+	getSourceHistory: () => SourceHistorySnapshot;
+	withHistoryId: (id: string) => BrowserStudioOperations;
+	discardRedoHistory: (request: {
+		sessionId: string;
+		expectedRevision: number;
+	}) => Promise<void>;
 	renameStaticFile: (
 		request: RenameStaticFileRequest,
 	) => Promise<RenameStaticFileResponse>;
@@ -264,7 +273,7 @@ export type BrowserStudioOperations = {
 		request: SubscribeToSequencePropsRequest,
 	) => Promise<SubscribeToSequencePropsResponse>;
 	subscribeToEvent: (listener: (event: EventSourceEvent) => void) => () => void;
-	undo: (request?: UndoRequest) => Promise<UndoResponse>;
+	undo: (request: UndoRequest) => Promise<UndoResponse>;
 	unsubscribeFromDefaultProps: (
 		request: UnsubscribeFromDefaultPropsRequest,
 	) => Promise<undefined>;

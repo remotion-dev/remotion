@@ -1,4 +1,4 @@
-import {lstatSync, readFileSync, rmSync} from 'node:fs';
+import {lstatSync, readFileSync} from 'node:fs';
 import {CodemodsInternals, insertBasicCaptions} from '@remotion/codemods';
 import {RenderInternals} from '@remotion/renderer';
 import type {
@@ -12,7 +12,6 @@ import {formatLogFileLocation} from '../format-log-file-location';
 import {broadcastSequenceNodePathMutation} from '../sequence-node-path-mutation';
 import {
 	printUndoHint,
-	discardLastUndoEntryAfterFailedCommit,
 	pushTransactionToUndoStack,
 	suppressUndoStackInvalidation,
 } from '../undo-stack';
@@ -33,12 +32,6 @@ export const insertBasicCaptionsHandler: ApiHandler<
 	logLevel,
 }) =>
 	withSourceFileWriteQueue<InsertBasicCaptionsResponse>(() => {
-		const attemptedWrites: {
-			filePath: string;
-			previousContents: string | null;
-			nextContents: string;
-		}[] = [];
-		let undoEntryPushed = false;
 		try {
 			const {absolutePath} = resolveFileInsideProject({
 				remotionRoot,
@@ -141,13 +134,11 @@ export const insertBasicCaptionsHandler: ApiHandler<
 				suppressHmrOnFileRestore: false,
 				undoRedoNavigation: null,
 			});
-			undoEntryPushed = true;
 			for (const change of changes) {
 				if (change.nextContents === null) {
 					throw new Error('Could not write the captioned source');
 				}
 
-				attemptedWrites.push({...change, nextContents: change.nextContents});
 				suppressUndoStackInvalidation(change.filePath);
 				writeFileAndNotifyFileWatchers({
 					file: change.filePath,
@@ -178,25 +169,6 @@ export const insertBasicCaptionsHandler: ApiHandler<
 			printUndoHint(logLevel);
 			return Promise.resolve({success: true as const, nodePathMutation});
 		} catch (error) {
-			for (const change of attemptedWrites.reverse()) {
-				try {
-					if (readFileSync(change.filePath, 'utf-8') !== change.nextContents)
-						continue;
-					suppressUndoStackInvalidation(change.filePath);
-					if (change.previousContents === null) {
-						rmSync(change.filePath);
-					} else {
-						writeFileAndNotifyFileWatchers({
-							file: change.filePath,
-							content: change.previousContents,
-							originatorClientId: undefined,
-							metadata: null,
-						});
-					}
-				} catch {}
-			}
-
-			if (undoEntryPushed) discardLastUndoEntryAfterFailedCommit();
 			return Promise.resolve({
 				success: false,
 				reason: (error as Error).message,

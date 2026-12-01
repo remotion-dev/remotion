@@ -17,8 +17,7 @@ import {reorderSequenceHandler} from '../preview-server/routes/reorder-sequence'
 import {splitSequencesHandler} from '../preview-server/routes/split-sequences';
 import {
 	clearUndoStackForTests,
-	popRedo,
-	popUndo,
+	replaySourceHistory,
 } from '../preview-server/undo-stack';
 import {lineContainingToNodePath} from './test-utils';
 
@@ -42,7 +41,7 @@ export const Root = () => (
 );
 `;
 
-test('JSX structure routes broadcast and return node path mutations before writing', async () => {
+test('JSX structure routes broadcast node paths before edits and after committed replays', async () => {
 	clearUndoStackForTests();
 	const fileWatcherRegistry = createFileWatcherRegistry();
 	const cleanupFileWatcher = setFileWatcherRegistry(fileWatcherRegistry);
@@ -93,16 +92,16 @@ test('JSX structure routes broadcast and return node path mutations before writi
 		response: {} as never,
 	};
 	const assertMutation = ({
-		before,
+		expectedContents,
 		mutation,
 	}: {
-		before: string;
+		expectedContents: string;
 		mutation: SequenceNodePathMutation;
 	}) => {
 		expect(
 			events.filter((event) => event.type === 'sequence-node-paths-remapped'),
 		).toEqual([{type: 'sequence-node-paths-remapped', mutation}]);
-		expect(contentsAtMutation).toEqual([before]);
+		expect(contentsAtMutation).toEqual([expectedContents]);
 		expect(watcherSkipSequencePropsUpdates).toEqual([true]);
 		expect(mutation.files[0].absolutePath).toBe(filePath);
 		expect(mutation.files[0].remappings.length).toBeGreaterThan(0);
@@ -153,7 +152,10 @@ test('JSX structure routes broadcast and return node path mutations before writi
 			throw new Error(reorderResponse.reason);
 		}
 
-		assertMutation({before, mutation: reorderResponse.nodePathMutation});
+		assertMutation({
+			expectedContents: before,
+			mutation: reorderResponse.nodePathMutation,
+		});
 		forwardMutationFiles.push(reorderResponse.nodePathMutation.files);
 		expect(
 			reorderResponse.nodePathMutation.files[0].remappings.every(
@@ -182,7 +184,10 @@ test('JSX structure routes broadcast and return node path mutations before writi
 			throw new Error(duplicateResponse.reason);
 		}
 
-		assertMutation({before, mutation: duplicateResponse.nodePathMutation});
+		assertMutation({
+			expectedContents: before,
+			mutation: duplicateResponse.nodePathMutation,
+		});
 		forwardMutationFiles.push(duplicateResponse.nodePathMutation.files);
 		expect(
 			duplicateResponse.nodePathMutation.files[0].remappings.some(
@@ -212,7 +217,10 @@ test('JSX structure routes broadcast and return node path mutations before writi
 			throw new Error(splitResponse.reason);
 		}
 
-		assertMutation({before, mutation: splitResponse.nodePathMutation});
+		assertMutation({
+			expectedContents: before,
+			mutation: splitResponse.nodePathMutation,
+		});
 		forwardMutationFiles.push(splitResponse.nodePathMutation.files);
 		expect(
 			splitResponse.nodePathMutation.files[0].remappings.some(
@@ -241,7 +249,10 @@ test('JSX structure routes broadcast and return node path mutations before writi
 			throw new Error(insertResponse.reason);
 		}
 
-		assertMutation({before, mutation: insertResponse.nodePathMutation});
+		assertMutation({
+			expectedContents: before,
+			mutation: insertResponse.nodePathMutation,
+		});
 		forwardMutationFiles.push(insertResponse.nodePathMutation.files);
 		if (insertResponse.insertedNodePath === null) {
 			throw new Error('Expected the inserted node path');
@@ -254,8 +265,7 @@ test('JSX structure routes broadcast and return node path mutations before writi
 		});
 
 		for (let i = 0; i < 4; i++) {
-			before = readFileSync(filePath, 'utf-8');
-			const undoResponse = popUndo();
+			const undoResponse = replaySourceHistory('undo', null);
 			if (!undoResponse.success || undoResponse.nodePathMutation === null) {
 				throw new Error('Expected undo to include a node path mutation');
 			}
@@ -264,14 +274,16 @@ test('JSX structure routes broadcast and return node path mutations before writi
 				invertMutationFiles(forwardMutationFiles[3 - i]),
 			);
 			expect(undoResponse.nodePathMutation.timelineSelection).toBeNull();
-			assertMutation({before, mutation: undoResponse.nodePathMutation});
+			assertMutation({
+				expectedContents: readFileSync(filePath, 'utf-8'),
+				mutation: undoResponse.nodePathMutation,
+			});
 		}
 
 		expect(readFileSync(filePath, 'utf-8')).toBe(initialSource);
 
 		for (let i = 0; i < 4; i++) {
-			before = readFileSync(filePath, 'utf-8');
-			const redoResponse = popRedo();
+			const redoResponse = replaySourceHistory('redo', null);
 			if (!redoResponse.success || redoResponse.nodePathMutation === null) {
 				throw new Error('Expected redo to include a node path mutation');
 			}
@@ -280,7 +292,10 @@ test('JSX structure routes broadcast and return node path mutations before writi
 				forwardMutationFiles[i],
 			);
 			expect(redoResponse.nodePathMutation.timelineSelection).toBeNull();
-			assertMutation({before, mutation: redoResponse.nodePathMutation});
+			assertMutation({
+				expectedContents: readFileSync(filePath, 'utf-8'),
+				mutation: redoResponse.nodePathMutation,
+			});
 		}
 	} finally {
 		unwatch();

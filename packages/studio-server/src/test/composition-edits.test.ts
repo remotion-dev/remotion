@@ -315,7 +315,11 @@ const expectCompositionEditUndoRedo = async <
 		}
 
 		const undoResponse = await undoHandler(
-			getHandlerOptions({input: {}, entryPoint, remotionRoot}),
+			getHandlerOptions({
+				input: {expectedEntryId: getUndoStack().at(-1)?.id ?? null},
+				entryPoint,
+				remotionRoot,
+			}),
 		);
 		expect(undoResponse.success).toBe(true);
 		expect(readFileSync(entryPoint, 'utf-8')).toBe(rootContents);
@@ -323,7 +327,11 @@ const expectCompositionEditUndoRedo = async <
 		expect(getRedoStack().length).toBe(1);
 
 		const redoResponse = await redoHandler(
-			getHandlerOptions({input: {}, entryPoint, remotionRoot}),
+			getHandlerOptions({
+				input: {expectedEntryId: getRedoStack().at(-1)?.id ?? null},
+				entryPoint,
+				remotionRoot,
+			}),
 		);
 		expect(redoResponse.success).toBe(true);
 		assertApplied(readFileSync(entryPoint, 'utf-8'));
@@ -508,13 +516,21 @@ export const Destination = () => <Folder name="Destination"><Component /></Folde
 		);
 
 		const undoResponse = await undoHandler(
-			getHandlerOptions({input: {}, entryPoint, remotionRoot}),
+			getHandlerOptions({
+				input: {expectedEntryId: getUndoStack().at(-1)?.id ?? null},
+				entryPoint,
+				remotionRoot,
+			}),
 		);
 		expect(undoResponse.success).toBe(true);
 		expect(readFileSync(entryPoint, 'utf-8')).toBe(sourceContents);
 		expect(readFileSync(destinationFile, 'utf-8')).toBe(destinationContents);
 		const redoResponse = await redoHandler(
-			getHandlerOptions({input: {}, entryPoint, remotionRoot}),
+			getHandlerOptions({
+				input: {expectedEntryId: getRedoStack().at(-1)?.id ?? null},
+				entryPoint,
+				remotionRoot,
+			}),
 		);
 		expect(redoResponse.success).toBe(true);
 		expect(readFileSync(entryPoint, 'utf-8')).toBe(contents);
@@ -581,7 +597,11 @@ test('moveCompositionHandler pushes composition moves to root to undo and redo s
 		);
 
 		const undoResponse = await undoHandler(
-			getHandlerOptions({input: {}, entryPoint, remotionRoot}),
+			getHandlerOptions({
+				input: {expectedEntryId: getUndoStack().at(-1)?.id ?? null},
+				entryPoint,
+				remotionRoot,
+			}),
 		);
 		expect(undoResponse.success).toBe(true);
 		expect(readFileSync(entryPoint, 'utf-8')).toBe(folderRootContents);
@@ -802,21 +822,33 @@ test('addCompositionHandler creates compositions and timecoded imports with undo
 			readFileSync(mediaFile),
 		);
 		const undoImport = await undoHandler(
-			getHandlerOptions({input: {}, entryPoint, remotionRoot}),
+			getHandlerOptions({
+				input: {expectedEntryId: getUndoStack().at(-1)?.id ?? null},
+				entryPoint,
+				remotionRoot,
+			}),
 		);
 		expect(undoImport.success).toBe(true);
 		expect(existsSync(path.join(remotionRoot, 'Imported.tsx'))).toBe(false);
 		expect(readFileSync(entryPoint, 'utf-8')).toContain('id="FreshVideo"');
 
 		const undoResponse = await undoHandler(
-			getHandlerOptions({input: {}, entryPoint, remotionRoot}),
+			getHandlerOptions({
+				input: {expectedEntryId: getUndoStack().at(-1)?.id ?? null},
+				entryPoint,
+				remotionRoot,
+			}),
 		);
 		expect(undoResponse.success).toBe(true);
 		expect(readFileSync(entryPoint, 'utf-8')).toBe(rootContents);
 		expect(existsSync(componentFile)).toBe(false);
 
 		const redoResponse = await redoHandler(
-			getHandlerOptions({input: {}, entryPoint, remotionRoot}),
+			getHandlerOptions({
+				input: {expectedEntryId: getRedoStack().at(-1)?.id ?? null},
+				entryPoint,
+				remotionRoot,
+			}),
 		);
 		expect(redoResponse.success).toBe(true);
 		expect(readFileSync(entryPoint, 'utf-8')).toContain('id="FreshVideo"');
@@ -933,7 +965,11 @@ test('addCompositionHandler creates an interactive Canvas Capture composition', 
 		expect(rootContentsAfterImport).toContain('height={720}');
 
 		const undoResponse = await undoHandler(
-			getHandlerOptions({input: {}, entryPoint, remotionRoot}),
+			getHandlerOptions({
+				input: {expectedEntryId: getUndoStack().at(-1)?.id ?? null},
+				entryPoint,
+				remotionRoot,
+			}),
 		);
 		expect(undoResponse.success).toBe(true);
 		expect(readFileSync(entryPoint, 'utf-8')).toBe(rootContents);

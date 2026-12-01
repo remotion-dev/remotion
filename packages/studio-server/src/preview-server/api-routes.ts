@@ -70,6 +70,7 @@ import {saveMultipleEffectPropsHandler} from './routes/save-multiple-effect-prop
 import {saveSequencePropsHandler} from './routes/save-sequence-props';
 import {sharedMemoryCaptureSupportHandler} from './routes/shared-memory-capture-support';
 import {handleShutdownStudio} from './routes/shutdown-studio';
+import {withSourceFileWriteQueue} from './routes/source-file-write-queue';
 import {splitSequencesHandler} from './routes/split-sequences';
 import {splitVideoFromAudioHandler} from './routes/split-video-from-audio';
 import {subscribeToDefaultProps} from './routes/subscribe-to-default-props';
@@ -91,6 +92,7 @@ import {updateSequenceKeyframeSettingsHandler} from './routes/update-sequence-ke
 import {updateSequencePropsSubscriptions} from './routes/update-sequence-props-subscription';
 import {handleUpgradeRemotion} from './routes/upgrade-remotion';
 import {wrapNodeHandler} from './routes/wrap-node';
+import {discardRedoHistory, getSourceHistorySnapshot} from './undo-stack';
 
 type StandardApiRoute = Exclude<
 	keyof ApiRoutes,
@@ -192,5 +194,10 @@ export const allApiRoutes: {
 	'/api/element-library-favicon': elementLibraryFaviconHandler,
 	'/api/undo': undoHandler,
 	'/api/redo': redoHandler,
+	'/api/discard-redo-history': ({input}) =>
+		withSourceFileWriteQueue(() => {
+			discardRedoHistory(input.sessionId, input.expectedRevision);
+			return getSourceHistorySnapshot();
+		}),
 	'/api/log-studio-error': logStudioErrorHandler,
 };

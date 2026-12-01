@@ -1,4 +1,8 @@
-import type {RenderDefaults} from '@remotion/studio-shared';
+import type {
+	BrowserStudioOperations,
+	RenderDefaults,
+	UndoRequest,
+} from '@remotion/studio-shared';
 import {studioHtml} from '@remotion/studio-shared/studio-html';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
@@ -892,20 +896,51 @@ export const BrowserStudio: React.FC<BrowserStudioProps> = ({
 			reloadBrowserStudio();
 		};
 
-		const iframeOperations = {
+		const subscribeToEvent: BrowserStudioOperations['subscribeToEvent'] = (
+			listener,
+		) => {
+			const unsubscribe = browserStudioOperations.subscribeToEvent(listener);
+			unsubscribeFromIframeEventsRef.current.add(unsubscribe);
+			return () => {
+				unsubscribeFromIframeEventsRef.current.delete(unsubscribe);
+				unsubscribe();
+			};
+		};
+
+		const withHistoryId = (id: string): BrowserStudioOperations => ({
+			...browserStudioOperations.withHistoryId(id),
+			subscribeToEvent,
+			withHistoryId,
+		});
+		// Custom Studio releases can call replay without a target and use nullable
+		// filenames only to determine which buttons to enable.
+		const historyRequest = (
+			request: Partial<UndoRequest> | undefined,
+		): UndoRequest => ({
+			...request,
+			expectedEntryId: request?.expectedEntryId ?? null,
+		});
+		const iframeOperations: BrowserStudioOperations = {
 			...browserStudioOperations,
-			subscribeToEvent: (
-				listener: Parameters<
-					typeof browserStudioOperations.subscribeToEvent
-				>[0],
-			) => {
-				const unsubscribe = browserStudioOperations.subscribeToEvent(listener);
-				unsubscribeFromIframeEventsRef.current.add(unsubscribe);
-				return () => {
-					unsubscribeFromIframeEventsRef.current.delete(unsubscribe);
-					unsubscribe();
-				};
-			},
+			undo: (request) => browserStudioOperations.undo(historyRequest(request)),
+			redo: (request) => browserStudioOperations.redo(historyRequest(request)),
+			subscribeToEvent: (listener) =>
+				subscribeToEvent((event) => {
+					if (
+						event.type === 'init' ||
+						event.type === 'undo-redo-stack-changed'
+					) {
+						const historyEvent = {
+							...event,
+							undoFile: event.history.undo.at(-1)?.id ?? null,
+							redoFile: event.history.redo.at(-1)?.id ?? null,
+						};
+						listener(historyEvent);
+					} else {
+						listener(event);
+					}
+				}),
+			withHistoryId,
 		};
 
 		contentDocument.open();
