@@ -19,8 +19,7 @@ const YouTubeCommentHighlightInner: React.FC<InteractiveTransformProps> = ({
 	style,
 }) => {
 	const frame = useCurrentFrame();
-	const {durationInFrames: sequenceDurationInFrames} = useVideoConfig();
-	const durationInFrames = Math.max(sequenceDurationInFrames, 98);
+	const {durationInFrames} = useVideoConfig();
 
 	return (
 		<div

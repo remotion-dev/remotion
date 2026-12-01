@@ -18,37 +18,16 @@ type ProductCardProps = {
 	readonly count: number;
 	readonly index: number;
 	readonly label: string;
+	readonly scrollPosition: number;
 };
 
-const ProductCard: React.FC<ProductCardProps> = ({count, index, label}) => {
+const ProductCard: React.FC<ProductCardProps> = ({
+	count,
+	index,
+	label,
+	scrollPosition,
+}) => {
 	const frame = useCurrentFrame();
-	const {durationInFrames: sequenceDurationInFrames} = useVideoConfig();
-	const cardDurationInFrames = Math.max(sequenceDurationInFrames, 53);
-	const lastProductIndex = Math.max(0, count - 1);
-	const rawScrollPosition = interpolate(
-		frame,
-		[24, cardDurationInFrames - 28],
-		[0, lastProductIndex],
-		{
-			extrapolateLeft: 'clamp',
-			extrapolateRight: 'clamp',
-		},
-	);
-	const transitionIndex = Math.min(
-		Math.floor(rawScrollPosition),
-		Math.max(0, lastProductIndex - 1),
-	);
-	const transitionProgress = interpolate(
-		rawScrollPosition - transitionIndex,
-		[0.18, 0.82],
-		[0, 1],
-		{
-			easing: Easing.inOut(Easing.cubic),
-			extrapolateLeft: 'clamp',
-			extrapolateRight: 'clamp',
-		},
-	);
-	const scrollPosition = transitionIndex + transitionProgress;
 	const unwrappedSlotPosition = index - scrollPosition;
 	const slotPosition =
 		count <= 2
@@ -154,6 +133,24 @@ const ProductCard: React.FC<ProductCardProps> = ({count, index, label}) => {
 const ProductCollectionInner: React.FC = () => {
 	const frame = useCurrentFrame();
 	const {durationInFrames} = useVideoConfig();
+	const count = 3;
+	const rawScrollPosition = interpolate(
+		frame,
+		[24, durationInFrames - 28],
+		[0, count - 1],
+		{
+			extrapolateLeft: 'clamp',
+			extrapolateRight: 'clamp',
+		},
+	);
+	const transitionIndex = Math.min(Math.floor(rawScrollPosition), count - 2);
+	const scrollPosition =
+		transitionIndex +
+		interpolate(rawScrollPosition - transitionIndex, [0.18, 0.82], [0, 1], {
+			easing: Easing.inOut(Easing.cubic),
+			extrapolateLeft: 'clamp',
+			extrapolateRight: 'clamp',
+		});
 
 	return (
 		<Interactive.Div
@@ -205,9 +202,24 @@ const ProductCollectionInner: React.FC = () => {
 				willChange: 'transform, opacity',
 			}}
 		>
-			<ProductCard count={3} index={0} label="A" />
-			<ProductCard count={3} index={1} label="B" />
-			<ProductCard count={3} index={2} label="C" />
+			<ProductCard
+				count={count}
+				index={0}
+				label="A"
+				scrollPosition={scrollPosition}
+			/>
+			<ProductCard
+				count={count}
+				index={1}
+				label="B"
+				scrollPosition={scrollPosition}
+			/>
+			<ProductCard
+				count={count}
+				index={2}
+				label="C"
+				scrollPosition={scrollPosition}
+			/>
 		</Interactive.Div>
 	);
 };
