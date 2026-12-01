@@ -24,10 +24,10 @@ import type {Guide} from '../../state/editor-guides';
 import {
 	EditorShowGuidesContext,
 	EditorShowGuidesRefContext,
-	persistGuidesList,
 } from '../../state/editor-guides';
 import {ActionTooltip} from '../ActionTooltip';
 import {ContextMenuForTarget} from '../ContextMenu';
+import {useCommitGuide} from '../EditorGuides/use-commit-guide';
 import {useRemoveGuide} from '../EditorGuides/use-remove-guide';
 import {useUpdateGuidePosition} from '../EditorGuides/use-update-guide-position';
 import {InlineAction} from '../InlineAction';
@@ -61,7 +61,7 @@ const GuideInspectorRow: React.FC<{
 	const updateGuidePosition = useUpdateGuidePosition();
 	const {selected, onSelect} = useTimelineGuideSelection(guide.id);
 	const rowRef = useRef<HTMLDivElement>(null);
-	const dragStartPosition = useRef<number | null>(null);
+	const previewingPosition = useRef(false);
 	useEffect(() => {
 		const row = rowRef.current;
 		if (!row) return;
@@ -71,10 +71,12 @@ const GuideInspectorRow: React.FC<{
 			);
 		};
 
+		const cancelGuidePreview = guidesRef?.current.cancelGuidePreview;
 		const stop = observeHover({element: row, onHoverChange: setHovered});
 		return () => {
 			stop();
 			setHovered(false);
+			if (previewingPosition.current) cancelGuidePreview?.(guide.id);
 		};
 	}, [guide.id, guidesRef]);
 
@@ -86,34 +88,28 @@ const GuideInspectorRow: React.FC<{
 	);
 	const onValueChange = useCallback(
 		(value: number, source: 'input' | 'drag') => {
-			if (source === 'drag') {
-				if (dragStartPosition.current === null) {
-					dragStartPosition.current = guide.position;
-				}
-
-				onPositionDragChange(true);
-			}
-
+			previewingPosition.current = true;
+			if (source === 'drag') onPositionDragChange(true);
 			updatePosition(value, false);
 		},
-		[guide.position, onPositionDragChange, updatePosition],
+		[onPositionDragChange, updatePosition],
 	);
 	const onValueChangeEnd = useCallback(
 		(value: number) => {
+			previewingPosition.current = false;
 			updatePosition(value, true);
-			dragStartPosition.current = null;
 			onPositionDragChange(false);
 		},
 		[onPositionDragChange, updatePosition],
 	);
 	const onValueChangeCancel = useCallback(() => {
-		if (dragStartPosition.current !== null) {
-			updatePosition(dragStartPosition.current, false);
-			dragStartPosition.current = null;
+		if (previewingPosition.current) {
+			guidesRef?.current.cancelGuidePreview(guide.id);
+			previewingPosition.current = false;
 		}
 
 		onPositionDragChange(false);
-	}, [onPositionDragChange, updatePosition]);
+	}, [guide.id, guidesRef, onPositionDragChange]);
 	const getContextMenuItems = useCallback((): ComboboxValue[] => {
 		return [
 			{
@@ -216,7 +212,7 @@ const GuideInspectorSection: React.FC<{
 	readonly children: React.ReactNode;
 }> = ({orientation, compositionId, children}) => {
 	const guidesRef = useContext(EditorShowGuidesRefContext);
-	const currentSelection = useCurrentTimelineSelectionStateAsRef();
+	const commitGuide = useCommitGuide();
 	const [expanded, setExpanded] = useInspectorSectionExpanded(
 		`${orientation}-guides`,
 	);
@@ -224,29 +220,25 @@ const GuideInspectorSection: React.FC<{
 		const state = guidesRef?.current;
 		if (!state) return;
 		const id = crypto.randomUUID();
-		state.setGuidesList((guides) => {
-			const positions = new Set(
-				guides
-					.filter(
-						(guide) =>
-							guide.compositionId === compositionId &&
-							guide.orientation === orientation,
-					)
-					.map((guide) => guide.position),
-			);
-			let position = 0;
-			while (positions.has(position)) position += 100;
-			const next = [
-				...guides,
-				{id, orientation, compositionId, position, show: true},
-			];
-			persistGuidesList(next);
-			return next;
+		const positions = new Set(
+			state.guidesListRef.current
+				.filter(
+					(guide) =>
+						guide.compositionId === compositionId &&
+						guide.orientation === orientation,
+				)
+				.map((guide) => guide.position),
+		);
+		let position = 0;
+		while (positions.has(position)) position += 100;
+		commitGuide({
+			guideId: id,
+			guide: {id, orientation, compositionId, position, show: true},
+			select: true,
 		});
 		state.setEditorShowGuides(() => true);
 		setExpanded(true);
-		currentSelection.current.selectItems([{type: 'guide', guideId: id}]);
-	}, [compositionId, currentSelection, guidesRef, orientation, setExpanded]);
+	}, [commitGuide, compositionId, guidesRef, orientation, setExpanded]);
 	const label = `${orientation === 'vertical' ? 'Vertical' : 'Horizontal'} guides`;
 	return (
 		<>

@@ -23,6 +23,7 @@ import {
 	receiveSourceHistory,
 	startSourceHistorySession,
 } from './source-history';
+import {retryGuideRedoDiscard} from './studio-history';
 
 export type PreviewServerConnectionState =
 	| {
@@ -86,6 +87,7 @@ const dispatch = (event: EventSourceEvent) => {
 			clientId: event.clientId,
 		};
 		notifyConnectionState();
+		retryGuideRedoDiscard();
 	}
 
 	if (event.type === 'undo-redo-stack-changed')

@@ -13,7 +13,7 @@ import {drawMarkingOnRulerCanvas} from '../../helpers/editor-ruler';
 import {getRulerCanvasSize} from '../../helpers/ruler-canvas-size';
 import {getStudioPixelRatio} from '../../helpers/studio-pixel-ratio';
 import {EditorShowGuidesContext} from '../../state/editor-guides';
-import {forceSpecificCursor} from '../ForceSpecificCursor';
+import {useGuideDrag} from '../EditorGuides/use-guide-drag';
 import {PREVENT_CLEAR_SELECTION_ON_POINTER_DOWN_ATTR} from '../Timeline/should-clear-selection-on-pointer-down';
 import {useTimelineSelection} from '../Timeline/TimelineSelection';
 
@@ -25,16 +25,12 @@ interface Point {
 interface RulerProps {
 	readonly scale: number;
 	readonly points: Point[];
-	readonly originOffset: number;
+	readonly canvasPosition: {left: number; top: number};
 	readonly startMarking: number;
 	readonly markingGaps: number;
 	readonly orientation: 'horizontal' | 'vertical';
 	readonly size: Size;
 	readonly canCreateGuides: boolean;
-	readonly onPointerSessionStart: (
-		event: React.PointerEvent<HTMLCanvasElement>,
-		guideId: string,
-	) => void;
 }
 
 const makeGuideId = (): string => {
@@ -44,25 +40,17 @@ const makeGuideId = (): string => {
 const Ruler: React.FC<RulerProps> = ({
 	scale,
 	points,
-	originOffset,
+	canvasPosition,
 	startMarking,
 	size,
 	markingGaps,
 	orientation,
 	canCreateGuides,
-	onPointerSessionStart,
 }) => {
 	const rulerCanvasRef = useRef<HTMLCanvasElement | null>(null);
 	const isVerticalRuler = orientation === 'vertical';
-	const {
-		shouldCreateGuideRef,
-		setGuidesList,
-		draggingGuideId,
-		hoveredGuideId,
-		setDraggingGuideId,
-		guidesList,
-		setEditorShowGuides,
-	} = useContext(EditorShowGuidesContext);
+	const {draggingGuideId, hoveredGuideId, guidesList, setEditorShowGuides} =
+		useContext(EditorShowGuidesContext);
 	const {selectedItems} = useTimelineSelection();
 	const unsafeVideoConfig = Internals.useUnsafeVideoConfig();
 
@@ -70,6 +58,14 @@ const Ruler: React.FC<RulerProps> = ({
 		throw new Error('Video config not set');
 	}
 
+	const originOffset = isVerticalRuler
+		? canvasPosition.top
+		: canvasPosition.left;
+	const startGuideDrag = useGuideDrag({
+		canvasPosition,
+		scale,
+		compositionId: unsafeVideoConfig.id,
+	});
 	const guideCursor = isVerticalRuler ? 'ew-resize' : 'ns-resize';
 	const cursor = canCreateGuides ? guideCursor : 'default';
 
@@ -141,35 +137,24 @@ const Ruler: React.FC<RulerProps> = ({
 				e.preventDefault();
 				// Prevent deselection of currently selected items
 				e.stopPropagation();
-				shouldCreateGuideRef.current = true;
-				forceSpecificCursor(guideCursor);
-				const guideId = makeGuideId();
 				setEditorShowGuides(() => true);
-				setDraggingGuideId(() => guideId);
-				setGuidesList((prevState) => {
-					return [
-						...prevState,
-						{
-							orientation,
-							position: -originOffset,
-							show: false,
-							id: guideId,
-							compositionId: unsafeVideoConfig.id,
-						},
-					];
-				});
-				onPointerSessionStart(e, guideId);
+				startGuideDrag(
+					e,
+					{
+						orientation,
+						position: 0,
+						show: false,
+						id: makeGuideId(),
+						compositionId: unsafeVideoConfig.id,
+					},
+					null,
+				);
 			},
 			[
-				shouldCreateGuideRef,
 				setEditorShowGuides,
-				setDraggingGuideId,
-				setGuidesList,
 				orientation,
-				originOffset,
 				unsafeVideoConfig.id,
-				guideCursor,
-				onPointerSessionStart,
+				startGuideDrag,
 				canCreateGuides,
 			],
 		);

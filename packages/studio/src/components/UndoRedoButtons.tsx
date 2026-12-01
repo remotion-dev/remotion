@@ -1,12 +1,15 @@
 import React, {useCallback, useEffect} from 'react';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {LIGHT_TEXT} from '../helpers/colors';
-import {
-	getSourceHistoryView,
-	subscribeToSourceHistory,
-	type HistoryDirection,
-} from '../helpers/source-history';
+import {cancelActivePointerSessions} from '../helpers/escape-cancelable-pointer-session';
+import type {HistoryDirection} from '../helpers/source-history';
 import {getSourceMutationRevision} from '../helpers/source-mutation-queue';
+import {
+	getReplayTarget,
+	getStudioHistorySnapshot,
+	replayStudioHistory,
+	subscribeToStudioHistory,
+} from '../helpers/studio-history';
 import {pushUrl} from '../helpers/url-state';
 import {
 	areKeyboardShortcutsDisabled,
@@ -29,29 +32,35 @@ const iconStyle: React.CSSProperties = {
 	height: 14,
 };
 
-export const UndoRedoButtons: React.FC = () => {
+export const UndoRedoButtons: React.FC<{readonly sourceAvailable: boolean}> = ({
+	sourceAvailable,
+}) => {
 	const keybindings = useKeybinding();
-	const replay = useCallback((direction: HistoryDirection) => {
-		const target = getSourceHistoryView()[direction].at(-1);
-		if (!target) return;
-		const browser = getBrowserStudioOperations();
-		const request = {expectedEntryId: target.id};
-		const promise = browser
-			? browser[direction](request)
-			: callApi(direction === 'undo' ? '/api/undo' : '/api/redo', request);
-		const revision = getSourceMutationRevision();
-		promise
-			.then((response) => {
-				if (
-					revision === getSourceMutationRevision() &&
-					response.success &&
-					response.route !== null
-				) {
-					pushUrl(response.route);
-				}
-			})
-			.catch(() => {});
-	}, []);
+	const replay = useCallback(
+		(direction: HistoryDirection) => {
+			cancelActivePointerSessions();
+			replayStudioHistory(direction, sourceAvailable, (expectedEntryId) => {
+				const browser = getBrowserStudioOperations();
+				const request = {expectedEntryId};
+				const promise = browser
+					? browser[direction](request)
+					: callApi(direction === 'undo' ? '/api/undo' : '/api/redo', request);
+				const revision = getSourceMutationRevision();
+				promise
+					.then((response) => {
+						if (
+							revision === getSourceMutationRevision() &&
+							response.success &&
+							response.route !== null
+						) {
+							pushUrl(response.route);
+						}
+					})
+					.catch(() => {});
+			});
+		},
+		[sourceAvailable],
+	);
 	const onUndo = useCallback(() => replay('undo'), [replay]);
 	const onRedo = useCallback(() => replay('redo'), [replay]);
 
@@ -101,12 +110,12 @@ export const UndoRedoButtons: React.FC = () => {
 	}, []);
 
 	const history = useSyncExternalStore(
-		subscribeToSourceHistory,
-		getSourceHistoryView,
-		getSourceHistoryView,
+		subscribeToStudioHistory,
+		getStudioHistorySnapshot,
+		getStudioHistorySnapshot,
 	);
-	const canUndo = history.undo.length > 0;
-	const canRedo = history.redo.length > 0;
+	const canUndo = getReplayTarget(history, 'undo', sourceAvailable) !== null;
+	const canRedo = getReplayTarget(history, 'redo', sourceAvailable) !== null;
 
 	if (!canUndo && !canRedo) {
 		return null;

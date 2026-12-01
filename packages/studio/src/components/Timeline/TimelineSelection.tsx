@@ -483,6 +483,7 @@ type TimelineSelectionContextValue = {
 	readonly consumeRevealRequest: (token: number) => void;
 	readonly consumeInspectorRevealRequest: (token: number) => void;
 	readonly selectedItems: readonly TimelineSelection[];
+	readonly getSnapshot: () => TimelineSelectionState;
 	readonly isSelected: (item: TimelineSelection) => boolean;
 	readonly selectItem: (
 		item: TimelineSelection,
@@ -514,6 +515,7 @@ const defaultTimelineSelectionContextValue: TimelineSelectionContextValue = {
 	consumeRevealRequest: () => undefined,
 	consumeInspectorRevealRequest: () => undefined,
 	selectedItems: [],
+	getSnapshot: () => EMPTY_TIMELINE_SELECTION_STATE,
 	isSelected: () => false,
 	selectItem: () => undefined,
 	selectItems: () => undefined,
@@ -535,10 +537,10 @@ type TimelineRowSelectionContextValue = Pick<
 	TimelineSelectionContextValue,
 	| 'canSelect'
 	| 'clearSelection'
+	| 'getSnapshot'
 	| 'registerMarqueeSelectableItem'
 	| 'selectItem'
 > & {
-	readonly getSnapshot: () => TimelineSelectionState;
 	readonly subscribe: (listener: () => void) => () => void;
 };
 
@@ -1832,6 +1834,7 @@ export const TimelineSelectionProvider: React.FC<{
 			consumeRevealRequest,
 			consumeInspectorRevealRequest,
 			selectedItems: availableSelectedItems,
+			getSnapshot: getAvailableSelectionState,
 			isSelected,
 			selectItem,
 			selectItems,
@@ -1849,6 +1852,7 @@ export const TimelineSelectionProvider: React.FC<{
 			consumeRevealRequest,
 			consumeInspectorRevealRequest,
 			availableSelectedItems,
+			getAvailableSelectionState,
 			isSelected,
 			selectItem,
 			selectItems,

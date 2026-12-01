@@ -3,7 +3,7 @@ import {reconcileOptimisticEffectHistory} from './optimistic-effect-mutations';
 
 export type StudioSourceOperation = keyof ApiRoutes | '/api/write-static-file';
 export type HistoryDirection = 'undo' | 'redo';
-type PositionedEntry = {id: string; position: number};
+type PositionedEntry = {id: string; operationId: string; position: number};
 type PendingOperation = {
 	kind: 'edit' | HistoryDirection;
 	target: string | null;
@@ -33,6 +33,15 @@ let view = {
 
 export const getSourceHistoryView = () => view;
 export const getConfirmedSourceHistory = () => backend;
+export const getObservedSourceRedoMoves = () => {
+	const moves = new Set(backend.redo.map((entry) => entry.operationId));
+	for (const [id, operation] of pending) {
+		if (operation.kind === 'undo' && !operation.confirmed) moves.add(id);
+	}
+
+	return moves;
+};
+
 export const subscribeToSourceHistory = (listener: () => void) => {
 	listeners.add(listener);
 	return () => {
@@ -43,10 +52,12 @@ export const subscribeToSourceHistory = (listener: () => void) => {
 const publish = () => {
 	const undo = backend.undo.map(({id, operationId}) => ({
 		id,
+		operationId,
 		position: positions.get(operationId)!,
 	}));
 	const redo = backend.redo.map(({id, operationId}) => ({
 		id,
+		operationId,
 		position: positions.get(operationId)!,
 	}));
 	let lastEditPosition = lastCommittedEdit;
@@ -54,7 +65,7 @@ const publish = () => {
 		if (operation.confirmed) continue;
 		const {kind, target, position} = operation;
 		if (kind === 'edit') {
-			undo.push({id, position});
+			undo.push({id, operationId: id, position});
 			redo.length = 0;
 			lastEditPosition = Math.max(lastEditPosition, position);
 		} else {
@@ -62,7 +73,7 @@ const publish = () => {
 			const to = kind === 'undo' ? redo : undo;
 			if (target !== null && from.at(-1)?.id === target) {
 				from.pop();
-				to.push({id: target, position});
+				to.push({id: target, operationId: id, position});
 			}
 		}
 	}
