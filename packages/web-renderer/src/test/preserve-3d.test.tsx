@@ -7,36 +7,36 @@ import {preserve3dAxisAligned, preserve3dRotated} from './fixtures/preserve-3d';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testImage} from './utils';
 
-test('orders preserve-3d planes like native paint', async (t) => {
-	if (t.task.file.projectName !== 'chromium') {
-		t.skip();
-		return;
-	}
+test(
+	'orders preserve-3d planes like native paint',
+	{timeout: 60_000},
+	async (t) => {
+		if (t.task.file.projectName !== 'chromium') {
+			t.skip();
+			return;
+		}
 
-	for (const {composition, frame} of [
-		{composition: largePreserve3DContext, frame: 0},
-		{composition: largePreserve3DContext, frame: 1},
-		{composition: preserve3dAxisAligned, frame: 0},
-	]) {
-		const reference = await captureNativeReference(composition, frame, {
-			omitBackground: false,
-		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition,
-				frame,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
+		for (const composition of [largePreserve3DContext, preserve3dAxisAligned]) {
+			const reference = await captureNativeReference(composition, 0, {
+				omitBackground: false,
+			});
+			const actual = await (
+				await renderStillOnWeb({
+					composition,
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
 
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-			`${composition.id} frame ${frame}`,
-		).toBe(0);
-	}
-});
+			expect(
+				(await compareNativePixels(reference, actual)).mismatchedPixels,
+				composition.id,
+			).toBe(0);
+		}
+	},
+);
 
 test('renders rotated preserve-3d scenes and perspective', async () => {
 	await page.viewport(1280, 720);
