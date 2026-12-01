@@ -14,12 +14,8 @@ import {
 	handleCtrlC,
 	registerCtrlCHandler,
 } from './cleanup-before-quit';
-import {cloudrunCommand, tryPrintCloudrunHelp} from './cloudrun-command';
-import {
-	CommandFlagError,
-	parseCommandFlags,
-	type CommandLineFor,
-} from './command-flags';
+import {cloudrunCommand} from './cloudrun-command';
+import type {CommandLineFor} from './command-flags';
 import {getCommandHelp, makeCommandHelpOption} from './command-help';
 import {listCompositionsCommand} from './compositions';
 import {determineFinalStillImageFormat} from './determine-image-format';
@@ -39,10 +35,11 @@ import {makeHyperlink} from './hyperlinks/make-link';
 import {importCanvasCapture} from './import-canvas-capture';
 import {importCompositionCommand} from './import-composition-command';
 import {initializeCli} from './initialize-cli';
-import {lambdaCommand, tryPrintLambdaHelp} from './lambda-command';
+import {lambdaCommand} from './lambda-command';
 import {listOfRemotionPackages} from './list-of-remotion-packages';
 import {Log} from './log';
 import {makeProgressBar} from './make-progress-bar';
+import {CommandFlagError, parseCommandFlags} from './parse-command-flags';
 import {
 	BooleanFlags,
 	getParsedCli,
@@ -51,7 +48,7 @@ import {
 } from './parsed-cli';
 import {printCompositions} from './print-compositions';
 import {printError} from './print-error';
-import {cliCommandHelp, printHelp} from './print-help';
+import {printHelp} from './print-help';
 import {
 	LABEL_WIDTH,
 	createOverwriteableCliOutput,
@@ -83,18 +80,6 @@ const runCli = async (
 			? args
 			: commandLine._;
 	if (commandLine.help || command === 'help') {
-		const [helpCommand, ...helpArgs] = helpPath;
-		if (helpCommand === 'lambda' || helpCommand === 'cloudrun') {
-			const helpRemotionRoot = RenderInternals.findRemotionRoot();
-			const printed =
-				helpCommand === 'lambda'
-					? tryPrintLambdaHelp(helpRemotionRoot, helpArgs, 'info')
-					: tryPrintCloudrunHelp(helpRemotionRoot, helpArgs, 'info');
-			if (printed) {
-				return null;
-			}
-		}
-
 		printHelp('info', helpPath);
 		return null;
 	}
@@ -239,10 +224,7 @@ export const cli = async () => {
 	const argv = process.argv.slice(2);
 	let commandLine;
 	try {
-		commandLine =
-			parseCommandFlags(argv, (name) =>
-				cliCommandHelp.some(({path}) => path[0] === name),
-			) ?? getParsedCli();
+		commandLine = parseCommandFlags(argv) ?? getParsedCli();
 	} catch (err) {
 		if (!(err instanceof CommandFlagError)) {
 			throw err;

@@ -1,4 +1,5 @@
 import type {LogLevel} from '@remotion/renderer';
+import {RenderInternals} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {BROWSER_COMMAND} from './browser';
 import {commandFlags} from './command-flags';
@@ -582,10 +583,39 @@ export const cliCommandHelp = [
 	},
 ] satisfies readonly CommandHelpEntry[];
 
+export const loadCloudCliHelp = (command: 'lambda' | 'cloudrun') => {
+	try {
+		const path = require.resolve(`@remotion/${command}/internal/help`, {
+			paths: [RenderInternals.findRemotionRoot()],
+		});
+		const help = require(path);
+		return {
+			commands: (help[`${command}CommandHelp`] ??
+				[]) as readonly CommandHelpEntry[],
+			printHelp: help.printHelp as (args: string[], logLevel: LogLevel) => void,
+		};
+	} catch {
+		return null;
+	}
+};
+
 export const printHelp = (
 	logLevel: LogLevel,
 	selectedPath: readonly string[],
 ) => {
+	const [command, ...args] = selectedPath;
+	if (command === 'lambda' || command === 'cloudrun') {
+		const cloud = loadCloudCliHelp(command);
+		if (typeof cloud?.printHelp === 'function') {
+			try {
+				cloud.printHelp(args, logLevel);
+				return;
+			} catch {
+				// Fall back to the help available in the CLI.
+			}
+		}
+	}
+
 	if (selectedPath.length === 0) {
 		Log.info({indent: false, logLevel}, `@remotion/cli ${packagejson.version}`);
 		Log.info(
