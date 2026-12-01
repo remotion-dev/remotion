@@ -53,7 +53,11 @@ import {
 	printFact,
 } from './progress-bar';
 import {render} from './render';
-import {parseRenderCommandLine, type RenderCommandLine} from './render-flags';
+import {
+	parseRenderCommandLine,
+	RenderFlagError,
+	type RenderCommandLine,
+} from './render-flags';
 import {shouldUseNonOverlayingLogger} from './should-use-non-overlaying-logger';
 import {skillsCommand} from './skills';
 import {still} from './still';
@@ -240,8 +244,19 @@ export const cli = async () => {
 				onFlag: () => false,
 			})._[0]
 		: argv[0];
-	const commandLine =
-		command === 'render' ? parseRenderCommandLine(argv) : getParsedCli();
+	let commandLine;
+	try {
+		commandLine =
+			command === 'render' ? parseRenderCommandLine(argv) : getParsedCli();
+	} catch (err) {
+		if (!(err instanceof RenderFlagError)) {
+			throw err;
+		}
+
+		Log.error({indent: false, logLevel: 'error'}, err.message);
+		process.exit(1);
+	}
+
 	const outputToStdout =
 		!commandLine.help &&
 		commandLine._[0] === 'whisper' &&

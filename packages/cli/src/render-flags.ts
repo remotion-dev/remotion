@@ -1,4 +1,5 @@
 import minimist from '../vendor/minimist';
+import {Log} from './log';
 import {
 	BooleanFlags,
 	booleanDefaults,
@@ -86,42 +87,54 @@ export type RenderCommandLine = Partial<
 > &
 	Pick<CommandLineOptions, 'help' | 'quiet' | 'q'>;
 
+export class RenderFlagError extends Error {}
+
 export const parseRenderCommandLine = (
 	argv: string[],
 ): RenderCommandLine & {_: string[]} => {
 	const longFlags = new Set<string>([...renderFlags, 'help']);
-	const allowed = (flag: string) => longFlags.has(flag) || flag === 'q';
+	const unknownFlags = new Set<string>();
 
-	return minimist<RenderCommandLine>(argv, {
-		boolean: BooleanFlags.filter(allowed),
-		default: Object.fromEntries(
-			Object.entries(booleanDefaults).filter(([flag]) => allowed(flag)),
-		),
+	const commandLine = minimist<RenderCommandLine>(argv, {
+		boolean: BooleanFlags,
+		default: booleanDefaults,
 		onFlag: (flag, argument) => {
 			const long = argument.startsWith('--');
-			if (
-				long
-					? longFlags.has(flag)
-					: flag === 'q' && /^-q+(?:=|$)/.test(argument)
-			) {
+			const [argumentName = argument] = argument.split('=', 1);
+			const name = /^-[a-z]+$/i.test(argument) ? `-${flag}` : argumentName;
+			if (long ? longFlags.has(flag) : /^-q+$/.test(name)) {
 				return;
 			}
 
 			const removedMessage = removedCliFlags.get(flag);
 			if (removedMessage) {
-				throw new Error(removedMessage);
+				throw new RenderFlagError(removedMessage);
 			}
 
 			if (flag === 'frame') {
-				throw new Error(
+				throw new RenderFlagError(
 					'--frame flag was passed to the `render` command. This flag only works with the `still` command. Did you mean `--frames`? See reference: https://www.remotion.dev/docs/cli/',
 				);
 			}
 
-			const name = long ? `--${flag}` : argument.split('=')[0];
-			throw new Error(
-				`Unknown flag ${name} for remotion render. Run remotion render --help to see the available flags.`,
-			);
+			unknownFlags.add(name);
+			return false;
 		},
 	});
+
+	for (const flag of Object.keys(commandLine)) {
+		if (flag !== '_' && flag !== 'q' && !longFlags.has(flag)) {
+			Reflect.deleteProperty(commandLine, flag);
+		}
+	}
+
+	if (unknownFlags.size > 0) {
+		const names = [...unknownFlags].join(', ');
+		Log.warn(
+			{indent: false, logLevel: 'warn'},
+			`Ignoring unknown ${unknownFlags.size === 1 ? 'flag' : 'flags'} ${names} for remotion render. Run remotion render --help to see the available flags.`,
+		);
+	}
+
+	return commandLine;
 };
