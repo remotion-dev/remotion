@@ -11,10 +11,9 @@ export const isProductionOption = {
 	description: (mode) =>
 		mode === 'cli' ? (
 			<>
-				<code>remotion render</code> reports development usage by default. Pass{' '}
-				<code>--is-production</code> to report a production render. Lambda and
-				Cloud Run report production usage by default. Only has an effect when a
-				license key is provided.
+				CLI renders report non-billable development usage by default, including
+				on Lambda and Cloud Run. Pass <code>--is-production</code> to report a
+				production render. Only has an effect when a license key is provided.
 			</>
 		) : (
 			<>

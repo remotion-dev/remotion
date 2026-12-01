@@ -531,7 +531,7 @@ export const renderCommand = async ({
 		requestHandler: null,
 		isProduction:
 			parsedLambdaCli[BrowserSafeApis.options.isProductionOption.cliFlag] ??
-			true,
+			false,
 		sampleRate,
 	};
 

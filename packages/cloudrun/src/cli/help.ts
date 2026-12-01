@@ -206,6 +206,8 @@ const renderOptions = options(
 	{
 		'image-format': 'Video Image Format',
 		port: 'Set the local server port when no composition ID is passed.',
+		'is-production':
+			'Report this render as production. Defaults to false (development).',
 	},
 	'video',
 );

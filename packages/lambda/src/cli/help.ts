@@ -286,6 +286,8 @@ export const lambdaCommandHelp = [
 			],
 			{
 				'image-format': 'Video Image Format',
+				'is-production':
+					'Report this render as production. Defaults to false (development).',
 				port: 'Set a custom port when selecting a composition interactively.',
 				'separate-audio-to':
 					'Save the mixed audio as a separate file in the render bucket and omit audio from the video.',

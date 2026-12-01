@@ -460,9 +460,10 @@ ${downloadName ? `		Downloaded File = ${downloadName}` : ''}
 		licenseKey: BrowserSafeApis.options.licenseKeyOption.getValue({
 			commandLine: CliInternals.parsedCli,
 		}).value,
-		isProduction: BrowserSafeApis.options.isProductionOption.getValue({
-			commandLine: CliInternals.parsedCli,
-		}).value,
+		isProduction:
+			BrowserSafeApis.options.isProductionOption.getValue({
+				commandLine: CliInternals.parsedCli,
+			}).value ?? false,
 	});
 
 	if (res.type === 'crash') {
