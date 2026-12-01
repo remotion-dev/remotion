@@ -413,6 +413,8 @@ Hides the player controls after 3 seconds of mouse inactivity while the mouse is
 
 You may also pass in a number to customize the hide delay in milliseconds, by default `3000`.
 
+From v4.0.549, entering fullscreen shows the controls when `controls` is enabled. During fullscreen playback, a key press, focus change within the Player, pointer movement, or tap reveals the controls and restarts the same timer. Set `hideControlsWhenPointerDoesntMove={false}` to keep them visible throughout fullscreen playback.
+
 ### `showPlaybackRateControl?`<AvailableFrom v="3.3.98" />
 
 If `true`, displays a gear icon allowing the user to change the playback rate.
