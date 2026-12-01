@@ -48,12 +48,12 @@ const callApiImmediately = <Endpoint extends keyof ApiRoutes>(
 							| {
 									success: true;
 									data: ApiRoutes[Endpoint]['Response'];
-									didChangeHistory?: boolean;
+									didChangeHistory: boolean;
 							  }
 							| {success: false; error: string},
 					) => {
 						if (data.success) {
-							if (data.didChangeHistory === false) mutation?.onNoHistoryEntry();
+							if (!data.didChangeHistory) mutation?.onNoHistoryEntry();
 							resolve(data.data);
 						} else {
 							reject(new Error(data.error));

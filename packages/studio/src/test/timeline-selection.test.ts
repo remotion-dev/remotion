@@ -8888,7 +8888,11 @@ test('Deleting selected keyframes ignores selected easings', async () => {
 
 		return Promise.resolve({
 			json: () =>
-				Promise.resolve({success: true, data: {success: true, results: []}}),
+				Promise.resolve({
+					success: true,
+					didChangeHistory: true,
+					data: {success: true, results: []},
+				}),
 		} as Response);
 	}) as typeof fetch;
 
@@ -8990,7 +8994,11 @@ test('Deleting all selected keyframes preserves the value at the playhead', asyn
 
 		return Promise.resolve({
 			json: () =>
-				Promise.resolve({success: true, data: {success: true, results: []}}),
+				Promise.resolve({
+					success: true,
+					didChangeHistory: true,
+					data: {success: true, results: []},
+				}),
 		} as Response);
 	}) as typeof fetch;
 

@@ -100,7 +100,7 @@ if (process.argv[2] === 'view') {
 			).toMatchObject({success: false, error: 'Invalid Remotion version.'});
 			expect(
 				await request('/api/upgrade-remotion', {version: '4.0.521'}),
-			).toEqual({success: true, data: {}});
+			).toEqual({success: true, data: {}, didChangeHistory: false});
 			const call = JSON.parse(
 				await readFile(path.join(root, 'install-call.json'), 'utf8'),
 			);
@@ -116,11 +116,12 @@ if (process.argv[2] === 'view') {
 			await rm(path.join(root, 'fail'));
 			expect(
 				await request('/api/upgrade-remotion', {version: '4.0.521'}),
-			).toEqual({success: true, data: {}});
+			).toEqual({success: true, data: {}, didChangeHistory: false});
 			const restart = noOpUntilRestart();
 			expect(await request('/api/restart-studio', {})).toEqual({
 				success: true,
 				data: {},
+				didChangeHistory: false,
 			});
 			expect(await restart).toBe('restart');
 		} finally {

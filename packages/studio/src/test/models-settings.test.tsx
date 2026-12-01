@@ -42,7 +42,9 @@ test('offers to install missing model packages and loads models in place', async
 	window.remotion_isReadOnlyStudio = false;
 	window.remotion_staticBase = '';
 	const fetchSpy = spyOn(globalThis, 'fetch').mockResolvedValue(
-		new Response(JSON.stringify({success: true, data: {}})),
+		new Response(
+			JSON.stringify({success: true, data: {}, didChangeHistory: false}),
+		),
 	);
 
 	try {

@@ -116,11 +116,11 @@ export type EventSourceEvent =
 			type: 'undo-redo-stack-changed';
 			undoFile: string | null;
 			redoFile: string | null;
-			historyAction?: {
+			historyAction: {
 				type: 'edit' | 'undo' | 'redo' | 'discard-redo' | 'discard-last-undo';
 				originatorClientId: string | null;
 				revision: number | null;
-			};
+			} | null;
 	  }
 	| {
 			type: 'request-element-install-target';

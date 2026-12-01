@@ -365,6 +365,7 @@ test('downloads a model in the queued job before transcribing', async () => {
 				json: () =>
 					Promise.resolve({
 						success: true,
+						didChangeHistory: true,
 						data: {success: true, nodePathMutation: null},
 					}),
 			}) as Promise<Response>;

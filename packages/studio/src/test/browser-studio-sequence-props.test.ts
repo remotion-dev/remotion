@@ -149,6 +149,7 @@ test('batches server sequence prop subscriptions into one request', async () => 
 			json: () =>
 				Promise.resolve({
 					success: true,
+					didChangeHistory: false,
 					data: {
 						results: body.requests.map((request: {line: number}) => ({
 							success: true,

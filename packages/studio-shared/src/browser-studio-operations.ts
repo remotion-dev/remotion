@@ -233,7 +233,7 @@ export type BrowserStudioOperations = {
 		request: UpdateCompositionMetadataRequest,
 	) => Promise<CompositionEditResponse>;
 	redo: (request?: RedoRequest) => Promise<RedoResponse>;
-	discardRedoHistory?: () => Promise<void>;
+	discardRedoHistory: () => Promise<void>;
 	renameStaticFile: (
 		request: RenameStaticFileRequest,
 	) => Promise<RenameStaticFileResponse>;

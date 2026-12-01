@@ -140,7 +140,9 @@ test('parent previews keep source subscriptions stable while mounted instances e
 				String(init?.body),
 			) as UnsubscribeFromSequencePropsBatchRequest;
 			unsubscriptionBatches.push(unsubscribeBody.requests);
-			return Promise.resolve(Response.json({success: true}));
+			return Promise.resolve(
+				Response.json({success: true, didChangeHistory: false}),
+			);
 		}
 
 		if (endpoint !== '/api/subscribe-to-sequence-props') {
@@ -164,7 +166,9 @@ test('parent previews keep source subscriptions stable while mounted instances e
 			}),
 		);
 		subscriptions.push(...results);
-		return Promise.resolve(Response.json({success: true, data: {results}}));
+		return Promise.resolve(
+			Response.json({success: true, data: {results}, didChangeHistory: false}),
+		);
 	}) as typeof fetch;
 
 	// Exercise the same shared location hook and conditional source controls as

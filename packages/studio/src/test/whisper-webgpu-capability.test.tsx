@@ -111,7 +111,11 @@ test('opens transcription after installing Whisper without restarting', async ()
 		expect(getComputedStyle(installing).fontFamily).toBe('sans-serif');
 		expect(getComputedStyle(installing).fontSize).toBe('14px');
 		expect(getComputedStyle(installing).lineHeight).toBe('1.5');
-		resolveInstall(new Response(JSON.stringify({success: true, data: {}})));
+		resolveInstall(
+			new Response(
+				JSON.stringify({success: true, data: {}, didChangeHistory: false}),
+			),
+		);
 		await waitFor(
 			() => {
 				expect(window.remotion_installedPackages).toContain(

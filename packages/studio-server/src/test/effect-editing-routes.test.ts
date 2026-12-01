@@ -13,7 +13,10 @@ import {
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {WatchIgnoreNextChangePlugin, type webpack} from '@remotion/bundler';
-import type {SequenceNodePathMutation} from '@remotion/studio-shared';
+import type {
+	SequenceNodePathMutation,
+	SourceMutationGuard,
+} from '@remotion/studio-shared';
 import {
 	createFileWatcherRegistry,
 	setFileWatcherRegistry,
@@ -481,19 +484,24 @@ test('external changes reject queued codemods and preserve later source after co
 		getDefaultCodingAgent: () => null,
 		getDefaultEditor: () => null,
 	};
-	const add = (fileName: string) =>
-		addEffectHandler({
-			...context,
-			input: {
-				wrapInHtmlInCanvas: null,
-				fileName,
-				sequenceNodePath: {...sequenceNodePath, absolutePath: fileName},
-				effectName: 'brightness',
-				effectImportPath: '@remotion/effects/brightness',
-				effectConfig: {amount: 1.2},
-				clientId: 'external-edit-test',
-			},
-		});
+	const add = (fileName: string, sourceGuard: SourceMutationGuard) =>
+		withSourceMutationGuard(
+			sourceGuard,
+			() =>
+				addEffectHandler({
+					...context,
+					input: {
+						wrapInHtmlInCanvas: null,
+						fileName,
+						sequenceNodePath: {...sequenceNodePath, absolutePath: fileName},
+						effectName: 'brightness',
+						effectImportPath: '@remotion/effects/brightness',
+						effectConfig: {amount: 1.2},
+						clientId: 'external-edit-test',
+					},
+				}),
+			{clientId: null, revision: null, changed: false},
+		);
 	const guard = (file: string) => ({
 		sessionId: registry.sourceVersionSessionId,
 		files: {[file]: registry.getExternalSourceRevision(file)},
@@ -507,7 +515,7 @@ test('external changes reject queued codemods and preserve later source after co
 			release = resolve;
 		});
 		const blocking = withSourceFileWriteQueue(() => held);
-		const queued = withSourceMutationGuard(before, () => add(filePath));
+		const queued = add(filePath, before);
 		const rejected = queued.catch((error: Error) => error.message);
 		writeFileSync(filePath, external);
 		release();
@@ -518,15 +526,13 @@ test('external changes reject queued codemods and preserve later source after co
 		expect(events).not.toContain('sequence-node-paths-remapped');
 		expect(popUndo().success).toBe(false);
 
-		const independent = await withSourceMutationGuard(other, () =>
-			add(otherFile),
-		);
+		const independent = await add(otherFile, other);
 		expect(independent.success).toBe(true);
 		expect(readFileSync(otherFile, 'utf8')).toContain('brightness({');
 		expect(popUndo().success).toBe(true);
 		expect(readFileSync(otherFile, 'utf8')).toBe(original);
 		const fresh = guard(filePath);
-		const completed = withSourceMutationGuard(fresh, () => add(filePath));
+		const completed = add(filePath, fresh);
 		await Promise.resolve();
 		expect(readFileSync(filePath, 'utf8')).toContain('brightness({');
 		const newest = original.replace('width={100}', 'width={300}');
@@ -539,12 +545,8 @@ test('external changes reject queued codemods and preserve later source after co
 		expect(readFileSync(filePath, 'utf8')).toBe(newest);
 
 		const nextGuard = guard(filePath);
-		expect(
-			(await withSourceMutationGuard(nextGuard, () => add(filePath))).success,
-		).toBe(true);
-		expect(
-			(await withSourceMutationGuard(nextGuard, () => add(filePath))).success,
-		).toBe(true);
+		expect((await add(filePath, nextGuard)).success).toBe(true);
+		expect((await add(filePath, nextGuard)).success).toBe(true);
 		expect(readFileSync(filePath, 'utf8').match(/brightness\(/g)).toHaveLength(
 			2,
 		);

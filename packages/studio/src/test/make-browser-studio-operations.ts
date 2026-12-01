@@ -57,6 +57,7 @@ export const makeBrowserStudioOperations = (
 		renameComposition: () => unusedOperation('renameComposition'),
 		renameFolder: () => unusedOperation('renameFolder'),
 		redo: () => unusedOperation('redo'),
+		discardRedoHistory: () => unusedOperation('discardRedoHistory'),
 		renameStaticFile: () => unusedOperation('renameStaticFile'),
 		reorderSequence: () => unusedOperation('reorderSequence'),
 		saveSequenceProps: () => unusedOperation('saveSequenceProps'),

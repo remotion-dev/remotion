@@ -120,6 +120,7 @@ export const PreviewServerConnection: React.FC<{
 					type: 'undo-redo-stack-changed',
 					undoFile: newEvent.undoFile,
 					redoFile: newEvent.redoFile,
+					historyAction: null,
 				};
 				listeners.current.forEach((l) => {
 					if (l.type === 'undo-redo-stack-changed') {

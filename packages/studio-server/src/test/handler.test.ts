@@ -125,6 +125,7 @@ test('allows same-origin API requests from non-local peers', async () => {
 			},
 		},
 		success: true,
+		didChangeHistory: false,
 	});
 });
 
@@ -201,6 +202,7 @@ test('allows GET API requests without an Origin header', async () => {
 			},
 		},
 		success: true,
+		didChangeHistory: false,
 	});
 });
 
@@ -241,6 +243,7 @@ test('allows HEAD API requests without an Origin header', async () => {
 			},
 		},
 		success: true,
+		didChangeHistory: false,
 	});
 });
 
@@ -280,6 +283,7 @@ test('allows HTTPS same-origin API requests through a TLS-terminating proxy', as
 			},
 		},
 		success: true,
+		didChangeHistory: false,
 	});
 });
 
@@ -320,5 +324,6 @@ test('allows same-origin API requests', async () => {
 			},
 		},
 		success: true,
+		didChangeHistory: false,
 	});
 });

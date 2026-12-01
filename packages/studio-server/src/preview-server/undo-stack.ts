@@ -131,13 +131,14 @@ function broadcastState(action: HistoryAction | null) {
 			type: 'undo-redo-stack-changed',
 			undoFile,
 			redoFile,
-			...(action !== null && {
-				historyAction: {
-					type: action,
-					originatorClientId: history?.clientId ?? null,
-					revision: history?.revision ?? null,
-				},
-			}),
+			historyAction:
+				action === null
+					? null
+					: {
+							type: action,
+							originatorClientId: history?.clientId ?? null,
+							revision: history?.revision ?? null,
+						},
 		});
 	});
 }

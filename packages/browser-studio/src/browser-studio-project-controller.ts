@@ -378,7 +378,7 @@ export type BrowserStudioProjectController = {
 	findInFile: BrowserStudioOperations['findInFile'];
 	getFileSource: BrowserStudioOperations['getFileSource'];
 	redo: BrowserStudioOperations['redo'];
-	discardRedoHistory: () => Promise<void>;
+	discardRedoHistory: BrowserStudioOperations['discardRedoHistory'];
 	resetHistory: () => void;
 	renameStaticFile: BrowserStudioOperations['renameStaticFile'];
 	subscribeToEvent: BrowserStudioOperations['subscribeToEvent'];
@@ -483,6 +483,7 @@ export const createBrowserStudioProjectController = ({
 		type: 'undo-redo-stack-changed',
 		undoFile: undoStack.at(-1)?.fileName ?? null,
 		redoFile: redoStack.at(-1)?.fileName ?? null,
+		historyAction: null,
 	});
 
 	const getPublicFilesEvent = async (): Promise<EventSourceEvent> => ({

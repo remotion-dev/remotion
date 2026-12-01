@@ -9,9 +9,8 @@ let retryForSession: string | null = null;
 export const discardSourceRedoHistory = () => {
 	const browserStudio = getBrowserStudioOperations();
 	const session = getSequencePropsSourceSession();
-	if (browserStudio && !browserStudio.discardRedoHistory) return;
 	if (
-		!browserStudio &&
+		browserStudio === null &&
 		getPreviewServerConnectionState().type !== 'connected'
 	) {
 		retryForSession = session;
@@ -19,8 +18,9 @@ export const discardSourceRedoHistory = () => {
 	}
 
 	const discard =
-		browserStudio?.discardRedoHistory ??
-		(() => callApi('/api/discard-redo-history', {}));
+		browserStudio === null
+			? () => callApi('/api/discard-redo-history', {})
+			: browserStudio.discardRedoHistory;
 	runAfterSourceMutations(discard).then(
 		() => {
 			retryForSession = null;

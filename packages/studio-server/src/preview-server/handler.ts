@@ -60,15 +60,14 @@ export const handleRequest = async <Req, Res>({
 		const header = request.headers['x-remotion-history-client'];
 		const [clientId, revision] =
 			typeof header === 'string' ? header.split('/') : [];
-		const history = clientId
-			? {
-					clientId,
-					revision: Number.isSafeInteger(Number(revision))
-						? Number(revision)
-						: null,
-					changed: false,
-				}
-			: null;
+		const history = {
+			clientId: clientId || null,
+			revision:
+				clientId && Number.isSafeInteger(Number(revision))
+					? Number(revision)
+					: null,
+			changed: false,
+		};
 		const outputData = await withSourceMutationGuard(
 			guard,
 			() =>
@@ -93,7 +92,7 @@ export const handleRequest = async <Req, Res>({
 			JSON.stringify({
 				success: true,
 				data: outputData,
-				...(history && {didChangeHistory: history.changed}),
+				didChangeHistory: history.changed,
 			}),
 		);
 	} catch (err) {

@@ -4,13 +4,13 @@ import {getFileWatcherRegistry} from '../file-watcher';
 import {resolveFileInsideProject} from '../helpers/resolve-file-inside-project';
 
 type HistoryRequest = {
-	clientId: string;
+	clientId: string | null;
 	revision: number | null;
 	changed: boolean;
 };
 const guards = new AsyncLocalStorage<{
 	guard: SourceMutationGuard | null;
-	history: HistoryRequest | null;
+	history: HistoryRequest;
 }>();
 
 export const getSourceHistoryRequest = () => guards.getStore()?.history ?? null;
@@ -34,7 +34,7 @@ export const validateSourceMutation = () => {
 export const withSourceMutationGuard = <T>(
 	guard: SourceMutationGuard | null,
 	run: () => T,
-	history: HistoryRequest | null = null,
+	history: HistoryRequest,
 ): T => guards.run({guard, history}, run);
 
 export const parseSourceMutationGuard = (
