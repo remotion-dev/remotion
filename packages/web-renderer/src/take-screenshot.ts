@@ -24,6 +24,7 @@ export const createLayer = async ({
 	htmlInCanvasContext,
 	onHtmlInCanvasLayerOutcome,
 	waitForPageResponsiveness,
+	onlyRoot,
 }: {
 	element: HTMLElement | SVGElement;
 	scale: number;
@@ -35,6 +36,7 @@ export const createLayer = async ({
 	htmlInCanvasContext?: HtmlInCanvasContext | null;
 	onHtmlInCanvasLayerOutcome?: (outcome: HtmlInCanvasLayerOutcome) => void;
 	waitForPageResponsiveness: (() => Promise<void>) | null;
+	onlyRoot: boolean;
 }) => {
 	const scaledWidth = Math.ceil(cutout.width * scale);
 	const scaledHeight = Math.ceil(cutout.height * scale);
@@ -118,6 +120,7 @@ export const createLayer = async ({
 		onlyBackgroundClipText,
 		scale,
 		waitForPageResponsiveness,
+		onlyRoot,
 	});
 
 	return context;

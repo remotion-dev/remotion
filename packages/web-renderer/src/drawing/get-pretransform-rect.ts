@@ -88,6 +88,11 @@ export function getPreTransformRect(
 			return null;
 		}
 
+		// Under perspective, a plane vanishes at its horizon, so the part visible in the rect is unbounded.
+		if (matrix.m14 * inverted.x + matrix.m24 * inverted.y + matrix.m44 <= 0) {
+			return new DOMRect(-1e9, -1e9, 2e9, 2e9);
+		}
+
 		invertedCorners.push(inverted);
 	}
 

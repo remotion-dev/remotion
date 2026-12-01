@@ -64,6 +64,18 @@ export const createsStackingContext = (element: Element) => {
 	);
 };
 
+// Grouping properties force the used value of transform-style to flat.
+// https://drafts.csswg.org/css-transforms-2/#grouping-property-values
+export const preserves3d = (style: CSSStyleDeclaration) =>
+	style.transformStyle === 'preserve-3d' &&
+	style.overflow === 'visible' &&
+	parseFloat(style.opacity) === 1 &&
+	style.filter === 'none' &&
+	style.clipPath === 'none' &&
+	getMaskImageValue(style) === null &&
+	style.mixBlendMode === 'normal' &&
+	style.isolation === 'auto';
+
 // An element with mix-blend-mode only blends with the content of the
 // nearest ancestor stacking context.
 export const getElementsNeedingIsolation = ({

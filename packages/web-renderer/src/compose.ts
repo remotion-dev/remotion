@@ -42,6 +42,7 @@ export const compose = async ({
 	onlyBackgroundClipText,
 	scale,
 	waitForPageResponsiveness,
+	onlyRoot,
 }: {
 	element: HTMLElement | SVGElement;
 	context: OffscreenCanvasRenderingContext2D;
@@ -51,6 +52,7 @@ export const compose = async ({
 	onlyBackgroundClipText: boolean;
 	scale: number;
 	waitForPageResponsiveness: (() => Promise<void>) | null;
+	onlyRoot: boolean;
 }) => {
 	const treeWalker = document.createTreeWalker(
 		element,
@@ -59,13 +61,14 @@ export const compose = async ({
 			: NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
 		getFilterFunction,
 	);
+	const transformStyleCache: TransformStyleCache = new WeakMap();
 	const {nextNode, skipChildren} = createPaintOrderTraversal({
 		treeWalker,
 		rootElement: element,
 		acceptNode: getFilterFunction,
 		onlyBackgroundClipText,
+		transformStyleCache,
 	});
-	const transformStyleCache: TransformStyleCache = new WeakMap();
 	const isolatedElements = onlyBackgroundClipText
 		? new WeakSet<Element>()
 		: getElementsNeedingIsolation({
@@ -100,6 +103,10 @@ export const compose = async ({
 			transformStyleCache,
 			isolatedElements,
 		});
+		if (onlyRoot) {
+			break;
+		}
+
 		if (val.type === 'skip-children') {
 			if (!skipChildren()) {
 				break;

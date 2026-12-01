@@ -263,6 +263,7 @@ async function internalRenderImagesOnWeb<
 				? onHtmlInCanvasLayerOutcome
 				: undefined,
 			waitForPageResponsiveness: null,
+			onlyRoot: false,
 		});
 
 		const {canvas} = capturedFrame;

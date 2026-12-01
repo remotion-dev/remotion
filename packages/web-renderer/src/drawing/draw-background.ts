@@ -90,6 +90,7 @@ export const drawBackground = async ({
 			scale,
 			onlyBackgroundClipText: true,
 			waitForPageResponsiveness: null,
+			onlyRoot: false,
 		});
 		onlyBackgroundClipText.setTransform(new DOMMatrix().scale(scale, scale));
 		element.style.backgroundClip = originalBackgroundClip;

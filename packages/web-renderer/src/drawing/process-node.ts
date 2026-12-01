@@ -6,7 +6,10 @@ import {
 	calculateTransforms,
 	type TransformStyleCache,
 } from './calculate-transforms';
-import {getWiderRectAndExpand} from './clamp-rect-to-parent-bounds';
+import {
+	getNarrowerRect,
+	getWiderRectAndExpand,
+} from './clamp-rect-to-parent-bounds';
 import {doRectsIntersect} from './do-rects-intersect';
 import {drawElement} from './draw-element';
 import type {DrawFn} from './drawn-fn';
@@ -26,6 +29,7 @@ import {
 	handleMask,
 	handleSvgClip,
 } from './handle-mask';
+import {preserves3d} from './isolation';
 import {setOpacity} from './opacity';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
@@ -61,6 +65,7 @@ export const processNode = async ({
 	transformStyleCache: TransformStyleCache;
 	isolatedElements: WeakSet<Element>;
 }): Promise<ProcessNodeReturnValue> => {
+	const preserve3d = preserves3d(getComputedStyle(element));
 	using transforms = calculateTransforms({
 		element,
 		rootElement,
@@ -81,7 +86,11 @@ export const processNode = async ({
 		return {type: 'skip-children'};
 	}
 
-	if (dimensions.width <= 0 || dimensions.height <= 0) {
+	// CSS flattens overflowing children into the plane of an empty element.
+	if (
+		(dimensions.width <= 0 || dimensions.height <= 0) &&
+		(preserve3d || !precompositing.needs3DTransformViaWebGL)
+	) {
 		return {type: 'continue', cleanupAfterChildren: null};
 	}
 
@@ -159,9 +168,10 @@ export const processNode = async ({
 			return {type: 'continue', cleanupAfterChildren: null};
 		}
 
-		const visibleRect = totalMatrix.is2D
-			? transformDOMRect({rect: precomposeRect, matrix: totalMatrix})
-			: precomposeRect;
+		const visibleRect = transformDOMRect({
+			rect: precomposeRect,
+			matrix: totalMatrix,
+		});
 		if (!doRectsIntersect(visibleRect, parentRect)) {
 			return totalMatrix.is2D
 				? {type: 'skip-children'}
@@ -183,6 +193,7 @@ export const processNode = async ({
 			is3DPrecomposition,
 		});
 
+		const onlyRoot = preserve3d && !needsGroup;
 		const tempContext = await createLayer({
 			transparent: true,
 			cutout: layerRect,
@@ -192,6 +203,7 @@ export const processNode = async ({
 			scale: layerScale,
 			onlyBackgroundClipText: false,
 			waitForPageResponsiveness,
+			onlyRoot,
 		});
 		if (waitForPageResponsiveness !== null) {
 			await waitForPageResponsiveness();
@@ -202,9 +214,9 @@ export const processNode = async ({
 		const rectAfterTransforms = roundToExpandRect(
 			scaleRect({
 				scale,
-				rect: transformDOMRect({
-					rect: precomposeRect,
-					matrix: totalMatrix,
+				rect: getNarrowerRect({
+					firstRect: visibleRect,
+					secondRect: parentRect,
 				}),
 			}),
 		);
@@ -364,7 +376,9 @@ export const processNode = async ({
 			canvasHeight: precomposeRect.height,
 		});
 
-		return {type: 'skip-children'};
+		return onlyRoot
+			? {type: 'continue', cleanupAfterChildren: null}
+			: {type: 'skip-children'};
 	}
 
 	const {cleanupAfterChildren} = await drawElement({
