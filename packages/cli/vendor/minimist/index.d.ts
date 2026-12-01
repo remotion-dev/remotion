@@ -47,6 +47,9 @@ declare function minimist<T extends minimist.ParsedArgs>(
 
 declare namespace minimist {
 	interface Opts {
+		/** Called for each explicitly supplied flag. Return false to skip storing its value. */
+		onFlag?: (key: string, argument: string) => boolean | void;
+
 		/**
 		 * A string or array of strings argument names to always treat as strings
 		 */

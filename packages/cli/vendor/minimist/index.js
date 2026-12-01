@@ -65,6 +65,7 @@ module.exports = function (args, opts) {
 	}
 
 	function setArg(key, val, arg) {
+		if (arg && opts.onFlag && opts.onFlag(key, arg) === false) return;
 		if (arg && flags.unknownFn && !argDefined(key, arg)) {
 			if (flags.unknownFn(arg) === false) return;
 		}

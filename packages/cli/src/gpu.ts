@@ -4,7 +4,7 @@ import {BrowserSafeApis} from '@remotion/renderer/client';
 import {defaultBrowserDownloadProgress} from './browser-download-bar';
 import {chalk} from './chalk';
 import {Log} from './log';
-import {parsedCli, quietFlagProvided} from './parsed-cli';
+import {getParsedCli, quietFlagProvided} from './parsed-cli';
 
 export const GPU_COMMAND = 'gpu';
 
@@ -22,6 +22,7 @@ const {
 } = BrowserSafeApis.options;
 
 export const gpuCommand = async (logLevel: LogLevel) => {
+	const parsedCli = getParsedCli();
 	const browserExecutable = browserExecutableOption.getValue({
 		commandLine: parsedCli,
 	}).value;

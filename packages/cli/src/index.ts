@@ -38,7 +38,12 @@ import {lambdaCommand, tryPrintLambdaHelp} from './lambda-command';
 import {listOfRemotionPackages} from './list-of-remotion-packages';
 import {Log} from './log';
 import {makeProgressBar} from './make-progress-bar';
-import {BooleanFlags, parsedCli, quietFlagProvided} from './parsed-cli';
+import {
+	BooleanFlags,
+	getParsedCli,
+	quietFlagProvided,
+	type CommandLineOptions,
+} from './parsed-cli';
 import {printCompositions} from './print-compositions';
 import {printError} from './print-error';
 import {printHelp} from './print-help';
@@ -48,6 +53,7 @@ import {
 	printFact,
 } from './progress-bar';
 import {render} from './render';
+import {parseRenderCommandLine, type RenderCommandLine} from './render-flags';
 import {shouldUseNonOverlayingLogger} from './should-use-non-overlaying-logger';
 import {skillsCommand} from './skills';
 import {still} from './still';
@@ -64,13 +70,15 @@ import {parseWhisperTranscribeArgs} from './whisper/transcribe';
 const {packageManagerOption, skipSkillsOption, versionFlagOption} =
 	BrowserSafeApis.options;
 
-const runCli = async (): Promise<string | null> => {
-	const [command, ...args] = parsedCli._;
+const runCli = async (
+	commandLine: (CommandLineOptions | RenderCommandLine) & {_: string[]},
+): Promise<string | null> => {
+	const [command, ...args] = commandLine._;
 	const helpPath =
-		command === 'help' && (args.length > 0 || !parsedCli.help)
+		command === 'help' && (args.length > 0 || !commandLine.help)
 			? args
-			: parsedCli._;
-	if (parsedCli.help || command === 'help') {
+			: commandLine._;
+	if (commandLine.help || command === 'help') {
 		const [helpCommand, ...helpArgs] = helpPath;
 		if (helpCommand === 'lambda' || helpCommand === 'cloudrun') {
 			const helpRemotionRoot = RenderInternals.findRemotionRoot();
@@ -87,16 +95,17 @@ const runCli = async (): Promise<string | null> => {
 		return null;
 	}
 
-	const packageManager = packageManagerOption.getValue({
-		commandLine: parsedCli,
-	}).value;
+	const packageManager =
+		command === 'add' || command === 'upgrade'
+			? packageManagerOption.getValue({commandLine}).value
+			: null;
 
 	const remotionRoot = RenderInternals.findRemotionRoot();
-	if (command !== VERSIONS_COMMAND && !parsedCli.help) {
+	if (command !== VERSIONS_COMMAND) {
 		await validateVersionsBeforeCommand(remotionRoot, 'info');
 	}
 
-	const logLevel = await initializeCli(remotionRoot);
+	const logLevel = await initializeCli(remotionRoot, commandLine);
 
 	const isBun = typeof Bun !== 'undefined';
 	if (isBun) {
@@ -133,7 +142,7 @@ const runCli = async (): Promise<string | null> => {
 		} else if (command === 'cloudrun') {
 			await cloudrunCommand(remotionRoot, args, logLevel);
 		} else if (command === 'render') {
-			await render(remotionRoot, args, logLevel);
+			await render(remotionRoot, args, logLevel, commandLine);
 		} else if (command === 'still') {
 			await still(remotionRoot, args, logLevel);
 		} else if (command === 'whisper') {
@@ -152,10 +161,8 @@ const runCli = async (): Promise<string | null> => {
 			await upgradeCommand({
 				remotionRoot,
 				packageManager: packageManager ?? undefined,
-				version:
-					versionFlagOption.getValue({commandLine: parsedCli}).value ??
-					undefined,
-				skipSkills: skipSkillsOption.getValue({commandLine: parsedCli}).value,
+				version: versionFlagOption.getValue({commandLine}).value ?? undefined,
+				skipSkills: skipSkillsOption.getValue({commandLine}).value,
 				logLevel,
 				args,
 			});
@@ -225,9 +232,19 @@ const runCli = async (): Promise<string | null> => {
 };
 
 export const cli = async () => {
+	const argv = process.argv.slice(2);
+	const command = argv[0]?.startsWith('-')
+		? minimist(argv, {
+				boolean: BooleanFlags,
+				stopEarly: true,
+				onFlag: () => false,
+			})._[0]
+		: argv[0];
+	const commandLine =
+		command === 'render' ? parseRenderCommandLine(argv) : getParsedCli();
 	const outputToStdout =
-		!parsedCli.help &&
-		parsedCli._[0] === 'whisper' &&
+		!commandLine.help &&
+		commandLine._[0] === 'whisper' &&
 		process.argv[3] === 'transcribe' &&
 		parseWhisperTranscribeArgs(process.argv.slice(4)).output === '-';
 	const {stdout, stderr} = process;
@@ -239,7 +256,7 @@ export const cli = async () => {
 
 	let result: string | null;
 	try {
-		result = await runCli();
+		result = await runCli(commandLine);
 	} finally {
 		if (outputToStdout) {
 			stdout.write = write;
@@ -275,7 +292,9 @@ export const CliInternals = {
 	initializeCli,
 	BooleanFlags,
 	quietFlagProvided,
-	parsedCli,
+	get parsedCli() {
+		return getParsedCli();
+	},
 	printError,
 	getFileSizeDownloadBar,
 	determineFinalStillImageFormat,

@@ -8,7 +8,7 @@ import {convertEntryPointToServeUrl} from './convert-entry-point-to-serve-url';
 import {findEntryPoint} from './entry-point';
 import {getCliOptions} from './get-cli-options';
 import {Log} from './log';
-import {parsedCli} from './parsed-cli';
+import {getParsedCli} from './parsed-cli';
 import {renderStillFlow} from './render-flows/still';
 
 const {
@@ -50,6 +50,7 @@ export const still = async (
 	args: string[],
 	logLevel: LogLevel,
 ) => {
+	const parsedCli = getParsedCli();
 	const licenseKey = parsedCli[licenseKeyOption.cliFlag];
 	LicensingInternals.logDeprecatedStillRenderLicenseKey({
 		licenseKey: typeof licenseKey === 'string' ? licenseKey : null,

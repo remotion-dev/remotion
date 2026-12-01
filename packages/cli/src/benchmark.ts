@@ -15,9 +15,10 @@ import {convertEntryPointToServeUrl} from './convert-entry-point-to-serve-url';
 import {findEntryPoint} from './entry-point';
 import {getCliOptions} from './get-cli-options';
 import {getCrfForCodec} from './get-crf-for-codec';
+import {getRenderDefaults} from './get-render-defaults';
 import {Log} from './log';
 import {makeProgressBar} from './make-progress-bar';
-import {parsedCli, quietFlagProvided} from './parsed-cli';
+import {getParsedCli, quietFlagProvided} from './parsed-cli';
 import {createOverwriteableCliOutput} from './progress-bar';
 import {bundleOnCliOrTakeServeUrl} from './setup-cache';
 import {shouldUseNonOverlayingLogger} from './should-use-non-overlaying-logger';
@@ -83,7 +84,7 @@ const {benchmarkConcurrenciesOption} = BrowserSafeApis.options;
 
 const getValidConcurrency = (cliConcurrency: number | string | null) => {
 	const concurrencies = benchmarkConcurrenciesOption.getValue({
-		commandLine: parsedCli,
+		commandLine: getParsedCli(),
 	}).value;
 
 	if (!concurrencies) {
@@ -196,6 +197,7 @@ export const benchmarkCommand = async (
 	args: string[],
 	logLevel: LogLevel,
 ) => {
+	const parsedCli = getParsedCli();
 	const runs = runsOption.getValue({commandLine: parsedCli}).value;
 
 	const {file, reason, remainingArgs} = findEntryPoint({
@@ -343,6 +345,7 @@ export const benchmarkCommand = async (
 
 	const {urlOrBundle: bundleLocation, cleanup: cleanupBundle} =
 		await bundleOnCliOrTakeServeUrl({
+			getRenderDefaults: () => getRenderDefaults(logLevel, parsedCli, 'video'),
 			fullPath: fullEntryPoint,
 			publicDir,
 			remotionRoot,

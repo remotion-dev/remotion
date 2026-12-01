@@ -33,7 +33,7 @@ import {getGitSource} from './get-github-repository';
 import {getInputProps} from './get-input-props';
 import {getRenderDefaults} from './get-render-defaults';
 import {Log} from './log';
-import {parsedCli} from './parsed-cli';
+import {getParsedCli} from './parsed-cli';
 import {
 	addJob,
 	cancelJob,
@@ -86,6 +86,7 @@ export const studioCommand = async (
 	args: string[],
 	logLevel: LogLevel,
 ) => {
+	const parsedCli = getParsedCli();
 	const {file, reason} = findEntryPoint({
 		args,
 		remotionRoot,
@@ -166,15 +167,19 @@ export const studioCommand = async (
 	);
 
 	const configFile = getLoadedConfigFile();
-	let inputProps = getInputProps((newProps) => {
-		StudioServerInternals.waitForLiveEventsListener().then((listener) => {
-			inputProps = newProps;
-			listener.sendEventToClient({
-				type: 'new-input-props',
-				newProps,
+	let inputProps = getInputProps(
+		(newProps) => {
+			StudioServerInternals.waitForLiveEventsListener().then((listener) => {
+				inputProps = newProps;
+				listener.sendEventToClient({
+					type: 'new-input-props',
+					newProps,
+				});
 			});
-		});
-	}, logLevel);
+		},
+		logLevel,
+		parsedCli,
+	);
 	let envVariables = getEnvironmentVariables(
 		(newEnvVariables) => {
 			StudioServerInternals.waitForLiveEventsListener().then((listener) => {
@@ -187,6 +192,7 @@ export const studioCommand = async (
 		},
 		logLevel,
 		false,
+		parsedCli,
 	);
 
 	const binariesDirectory = binariesDirectoryOption.getValue({
@@ -363,7 +369,7 @@ export const studioCommand = async (
 
 						return {
 							changeType: configFileChangeType,
-							renderDefaults: getRenderDefaults(logLevel),
+							renderDefaults: getRenderDefaults(logLevel, parsedCli, 'both'),
 							studioRuntimeConfig: getStudioRuntimeConfig(),
 							editorName: await StudioServerInternals.getEditorName({
 								getDefaultEditor,
@@ -425,7 +431,7 @@ export const studioCommand = async (
 		rspackOverride,
 		webpackOverride,
 		poll: webpackPollOption.getValue({commandLine: parsedCli}).value,
-		getRenderDefaults: () => getRenderDefaults(logLevel),
+		getRenderDefaults: () => getRenderDefaults(logLevel, parsedCli, 'both'),
 		getRenderQueue,
 		getNumberOfAudioTags,
 		queueMethods: {

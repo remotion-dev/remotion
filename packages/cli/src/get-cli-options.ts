@@ -6,11 +6,15 @@ import {ConfigInternals} from './config';
 import {getEnvironmentVariables} from './get-env';
 import {getInputProps} from './get-input-props';
 import {Log} from './log';
-import {parsedCli} from './parsed-cli';
+import {getParsedCli} from './parsed-cli';
 
-const getAndValidateFrameRange = (logLevel: LogLevel, indent: boolean) => {
+const getAndValidateFrameRange = (
+	logLevel: LogLevel,
+	indent: boolean,
+	commandLine: Record<string, unknown>,
+) => {
 	const frameSelection = BrowserSafeApis.options.framesOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const selectedFrames =
 		typeof frameSelection === 'object' &&
@@ -58,11 +62,14 @@ export const getAndValidateAbsoluteOutputFile = (
 	return absoluteOutputFile;
 };
 
-export const getCliOptions = (options: {
-	isStill: boolean;
-	logLevel: LogLevel;
-	indent: boolean;
-}): {
+export const getCliOptions = (
+	options: {
+		isStill: boolean;
+		logLevel: LogLevel;
+		indent: boolean;
+	},
+	commandLine: Record<string, unknown> = getParsedCli(),
+): {
 	frameRange: FrameRange | null;
 	selectedFrames: number[] | null;
 	shouldOutputImageSequence: boolean;
@@ -74,10 +81,11 @@ export const getCliOptions = (options: {
 	const {frameRange, selectedFrames} = getAndValidateFrameRange(
 		options.logLevel,
 		false,
+		commandLine,
 	);
 
 	const imageSequence = BrowserSafeApis.options.imageSequenceOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const shouldOutputImageSequence = options.isStill
 		? true
@@ -89,16 +97,16 @@ export const getCliOptions = (options: {
 		frameRange,
 		selectedFrames,
 		shouldOutputImageSequence,
-		inputProps: getInputProps(null, options.logLevel),
+		inputProps: getInputProps(null, options.logLevel, commandLine),
 		envVariables: getEnvironmentVariables(
 			null,
 			options.logLevel,
 			options.indent,
+			commandLine,
 		),
 		stillFrame:
-			BrowserSafeApis.options.stillFrameOption.getValue({
-				commandLine: parsedCli,
-			}).value ?? 0,
+			BrowserSafeApis.options.stillFrameOption.getValue({commandLine}).value ??
+			0,
 		ffmpegOverride: ConfigInternals.getFfmpegOverrideFunction(),
 	};
 };

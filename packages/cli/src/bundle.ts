@@ -7,8 +7,9 @@ import {StudioServerInternals} from '@remotion/studio-server';
 import {chalk} from './chalk';
 import {findEntryPoint} from './entry-point';
 import {getGitSource} from './get-github-repository';
+import {getRenderDefaults} from './get-render-defaults';
 import {Log} from './log';
-import {parsedCli, quietFlagProvided} from './parsed-cli';
+import {getParsedCli, quietFlagProvided} from './parsed-cli';
 import {bundleOnCli} from './setup-cache';
 import {shouldUseNonOverlayingLogger} from './should-use-non-overlaying-logger';
 import {yesOrNo} from './yes-or-no';
@@ -30,6 +31,7 @@ export const bundleCommand = async (
 	args: string[],
 	logLevel: LogLevel,
 ) => {
+	const parsedCli = getParsedCli();
 	const {file, reason} = findEntryPoint({
 		args,
 		remotionRoot,
@@ -121,6 +123,7 @@ export const bundleCommand = async (
 	const gitSource = getGitSource({remotionRoot, disableGitSource, logLevel});
 
 	const output = await bundleOnCli({
+		getRenderDefaults: () => getRenderDefaults(logLevel, parsedCli, 'both'),
 		fullPath: file,
 		logLevel,
 		onDirectoryCreated: () => {},

@@ -1,35 +1,21 @@
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {Config} from './config';
-import {parsedCli} from './parsed-cli';
+import {removedCliFlags} from './parsed-cli';
 
 const {doubleClickActionOption, licenseKeyOption} = BrowserSafeApis.options;
 
-export const parseCommandLine = () => {
-	if (parsedCli['experimental-rspack'] !== undefined) {
-		throw new Error(
-			'The --experimental-rspack flag has been removed. Use --rspack from now on.',
-		);
+export const parseCommandLine = (commandLine: Record<string, unknown>) => {
+	for (const [flag, message] of removedCliFlags) {
+		if (flag === 'png' ? commandLine[flag] : commandLine[flag] !== undefined) {
+			throw new Error(message);
+		}
 	}
 
-	if (parsedCli.quality !== undefined) {
-		throw new Error(
-			'The --quality flag has been removed. Use --jpeg-quality instead.',
-		);
+	if (commandLine[doubleClickActionOption.cliFlag] !== undefined) {
+		doubleClickActionOption.getValue({commandLine});
 	}
 
-	if (parsedCli.png) {
-		throw new Error(
-			'The --png flag has been removed. Use --sequence --image-format=png from now on.',
-		);
-	}
-
-	if (parsedCli[doubleClickActionOption.cliFlag] !== undefined) {
-		doubleClickActionOption.getValue({commandLine: parsedCli});
-	}
-
-	const {value: licenseKey, source} = licenseKeyOption.getValue({
-		commandLine: parsedCli,
-	});
+	const {value: licenseKey, source} = licenseKeyOption.getValue({commandLine});
 	if (
 		source === 'cli' &&
 		typeof licenseKey === 'string' &&

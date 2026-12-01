@@ -7,8 +7,9 @@ import {registerCleanupJob} from './cleanup-before-quit';
 import {getRendererPortFromConfigFileAndCliFlag} from './config/preview-server';
 import {findEntryPoint} from './entry-point';
 import {getCliOptions} from './get-cli-options';
+import {getRenderDefaults} from './get-render-defaults';
 import {Log} from './log';
-import {parsedCli, quietFlagProvided} from './parsed-cli';
+import {getParsedCli, quietFlagProvided} from './parsed-cli';
 import {printCompositions} from './print-compositions';
 import {bundleOnCliOrTakeServeUrl} from './setup-cache';
 
@@ -42,6 +43,7 @@ export const listCompositionsCommand = async (
 	args: string[],
 	logLevel: LogLevel,
 ) => {
+	const parsedCli = getParsedCli();
 	const {file, reason} = findEntryPoint({
 		args,
 		remotionRoot,
@@ -153,6 +155,7 @@ export const listCompositionsCommand = async (
 
 	const {urlOrBundle: bundled, cleanup: cleanupBundle} =
 		await bundleOnCliOrTakeServeUrl({
+			getRenderDefaults: () => getRenderDefaults(logLevel, parsedCli, 'both'),
 			remotionRoot,
 			fullPath: file,
 			publicDir,
