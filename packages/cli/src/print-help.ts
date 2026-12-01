@@ -583,7 +583,7 @@ export const cliCommandHelp = [
 	},
 ] satisfies readonly CommandHelpEntry[];
 
-export const loadCloudCliHelp = (command: 'lambda' | 'cloudrun') => {
+const loadCloudCliHelp = (command: 'lambda' | 'cloudrun') => {
 	try {
 		const path = require.resolve(`@remotion/${command}/internal/help`, {
 			paths: [RenderInternals.findRemotionRoot()],
@@ -597,6 +597,21 @@ export const loadCloudCliHelp = (command: 'lambda' | 'cloudrun') => {
 	} catch {
 		return null;
 	}
+};
+
+export const getCliHelpValueFlags = (command: string) => {
+	const cloud =
+		command === 'lambda' || command === 'cloudrun'
+			? loadCloudCliHelp(command)
+			: null;
+	return new Set(
+		[...cliCommandHelp, ...(cloud?.commands ?? [])].flatMap((entry) =>
+			entry.options.flatMap(({flag}) => {
+				const valueFlag = /^--([^ ,]+) </.exec(flag)?.[1];
+				return valueFlag ? [valueFlag] : [];
+			}),
+		),
+	);
 };
 
 export const printHelp = (

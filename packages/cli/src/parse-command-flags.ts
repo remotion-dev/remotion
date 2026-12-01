@@ -2,7 +2,7 @@ import minimist from '../vendor/minimist';
 import {commandFlags, type CommandLineFor} from './command-flags';
 import {Log} from './log';
 import {BooleanFlags, booleanDefaults, removedCliFlags} from './parsed-cli';
-import {cliCommandHelp, loadCloudCliHelp} from './print-help';
+import {cliCommandHelp, getCliHelpValueFlags} from './print-help';
 
 export class CommandFlagError extends Error {}
 
@@ -11,7 +11,7 @@ const isScopedCommand = (
 ): name is keyof typeof commandFlags =>
 	name === 'render' || name === 'still' || name === 'benchmark';
 
-const firstPositional = (
+const positionalsFromCommand = (
 	argv: string[],
 	allowLeadingValue: ((flag: string, next: string) => boolean) | null,
 ) =>
@@ -22,7 +22,7 @@ const firstPositional = (
 		allowSeparateValue: allowLeadingValue
 			? (flag, _positionalCount, next) => allowLeadingValue(flag, next)
 			: undefined,
-	})._[0];
+	})._;
 
 export const parseCommandFlags = (
 	argv: string[],
@@ -36,24 +36,28 @@ export const parseCommandFlags = (
 			: declaredValueFlags.has(flag));
 
 	if (command?.startsWith('-') && argv.some(isScopedCommand)) {
-		const legacyCommand = firstPositional(argv, null);
-		const cloudHelp =
-			legacyCommand === 'lambda' || legacyCommand === 'cloudrun'
-				? loadCloudCliHelp(legacyCommand)
-				: null;
-		declaredValueFlags = new Set(
-			[...cliCommandHelp, ...(cloudHelp?.commands ?? [])].flatMap(({options}) =>
-				options.flatMap(({flag}) => {
-					const valueFlag = /^--([^ ,]+) </.exec(flag)?.[1];
-					return valueFlag ? [valueFlag] : [];
-				}),
-			),
-		);
-		command = firstPositional(argv, allowLeadingValue);
-		if (!cliCommandHelp.some(({path}) => path[0] === command)) {
-			declaredValueFlags = null;
-			command = firstPositional(argv, allowLeadingValue);
+		const legacyPositionals = positionalsFromCommand(argv, null);
+		const legacyCommand = legacyPositionals[0];
+		if (
+			legacyCommand !== undefined &&
+			cliCommandHelp.some(({path}) => path[0] === legacyCommand)
+		) {
+			declaredValueFlags = isScopedCommand(legacyCommand)
+				? new Set<string>(commandFlags[legacyCommand])
+				: getCliHelpValueFlags(legacyCommand);
+			// stopEarly returns the command and its entire tail, even for repeated names.
+			if (
+				positionalsFromCommand(argv, allowLeadingValue).length !==
+				legacyPositionals.length
+			) {
+				declaredValueFlags = null;
+			}
 		}
+
+		command =
+			declaredValueFlags === null
+				? positionalsFromCommand(argv, allowLeadingValue)[0]
+				: legacyCommand;
 	}
 
 	if (!isScopedCommand(command)) {
