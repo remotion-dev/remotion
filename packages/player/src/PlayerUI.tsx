@@ -444,11 +444,16 @@ const PlayerUI: React.ForwardRefRenderFunction<
 					player.pause();
 				}
 
-				if (frameToSeekTo === lastFrame && !loop) {
+				player.seek(frameToSeekTo);
+
+				if (
+					frameToSeekTo === lastFrame &&
+					!loop &&
+					player.getCurrentFrame() === lastFrame &&
+					!player.isPlaying()
+				) {
 					player.emitter.dispatchEnded();
 				}
-
-				player.seek(frameToSeekTo);
 			},
 			isFullscreen: () => {
 				const {current} = container;
