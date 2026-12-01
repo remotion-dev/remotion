@@ -4285,6 +4285,15 @@ export const articles = [
 		slug: 'effects/region-blur',
 	},
 	{
+		id: 'effects/repeating-linear-gradient',
+		title: 'repeatingLinearGradient()',
+		relativePath: 'effects/repeating-linear-gradient.mdx',
+		compId: 'articles-effects-repeating-linear-gradient',
+		crumb: '@remotion/effects',
+		noAi: false,
+		slug: 'effects/repeating-linear-gradient',
+	},
+	{
 		id: 'effects/rings',
 		title: 'rings()',
 		relativePath: 'effects/rings.mdx',
