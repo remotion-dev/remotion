@@ -55,6 +55,7 @@ declare namespace minimist {
 			key: string,
 			positionalCount: number,
 			next: string,
+			nextIndex: number,
 		) => boolean;
 
 		/**

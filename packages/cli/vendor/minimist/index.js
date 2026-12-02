@@ -127,7 +127,7 @@ module.exports = function (args, opts) {
 		if (
 			next !== undefined &&
 			opts.allowSeparateValue &&
-			!opts.allowSeparateValue(key, argv._.length, next)
+			!opts.allowSeparateValue(key, argv._.length, next, index + 1)
 		) {
 			return undefined;
 		}

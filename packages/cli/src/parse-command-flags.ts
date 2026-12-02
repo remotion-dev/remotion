@@ -6,13 +6,45 @@ import {cliCommandHelp, getCliHelpValueFlags} from './print-help';
 
 export class CommandFlagError extends Error {}
 
-const isScopedCommand = (
-	name: string | undefined,
-): name is keyof typeof commandFlags =>
-	name !== undefined &&
-	Object.prototype.hasOwnProperty.call(commandFlags, name);
+const commands = Object.entries(commandFlags)
+	.map(([name, declaredFlags]) => {
+		const path = name.split(' ');
+		const flags = new Set<string>([...declaredFlags, 'help', 'q']);
+		const allowSeparateValue = (
+			flag: string,
+			positionalCount: number,
+			next: string,
+		) =>
+			flags.has(flag) ||
+			(positionalCount < path.length && next !== path[positionalCount]);
+		return {name, path, flags, allowSeparateValue};
+	})
+	.sort((a, b) => b.path.length - a.path.length);
 
-type LeadingValue = (flag: string, next: string) => boolean;
+const getCommandAt = (argv: string[], index: number, separator: number) =>
+	commands.find(({path, allowSeparateValue}) => {
+		if (path[0] !== argv[index]) {
+			return false;
+		}
+
+		if (path.every((part, i) => part === argv[index + i])) {
+			return true;
+		}
+
+		if (separator !== -1 && index > separator) {
+			return false;
+		}
+
+		const positionals = minimist(argv.slice(index + 1), {
+			boolean: BooleanFlags,
+			onFlag: () => false,
+			allowSeparateValue: (flag, count, next) =>
+				allowSeparateValue(flag, count + 1, next),
+		})._;
+		return path.slice(1).every((part, i) => part === positionals[i]);
+	});
+
+type LeadingValue = (flag: string, nextIndex: number) => boolean;
 
 const commandNameValueFlags: ReadonlySet<string> = new Set([
 	'out-dir',
@@ -31,13 +63,17 @@ const commandNameValueFlags: ReadonlySet<string> = new Set([
 	'image-sequence-pattern',
 ] satisfies (keyof CommandLineFor)[]);
 
-const getCommandAfterLeadingFlags = (argv: string[]) => {
-	const candidates = new Set(argv.filter(isScopedCommand));
+const getCommandAfterLeadingFlags = (argv: string[], separator: number) => {
+	const commandsAt = argv.map((_arg, index) =>
+		getCommandAt(argv, index, separator),
+	);
+	const candidates = new Set(
+		commandsAt.filter((command) => command !== undefined),
+	);
 	if (candidates.size === 0) {
 		return null;
 	}
 
-	const separator = argv.indexOf('--');
 	const beforeSeparator = separator === -1 ? argv : argv.slice(0, separator);
 	const commandIndex = (allowLeadingValue: LeadingValue | null) => {
 		const tail = minimist(beforeSeparator, {
@@ -45,7 +81,7 @@ const getCommandAfterLeadingFlags = (argv: string[]) => {
 			stopEarly: true,
 			onFlag: () => false,
 			allowSeparateValue: allowLeadingValue
-				? (flag, _positionalCount, next) => allowLeadingValue(flag, next)
+				? (flag, _count, _next, nextIndex) => allowLeadingValue(flag, nextIndex)
 				: undefined,
 		})._;
 		if (tail.length > 0) {
@@ -56,47 +92,40 @@ const getCommandAfterLeadingFlags = (argv: string[]) => {
 	};
 
 	const legacyIndex = commandIndex(null);
-	const legacyCommand = argv[legacyIndex];
-	let legacyLeadingValue: LeadingValue | null = null;
+	const legacyRoot = argv[legacyIndex];
+	const legacyCommand = commandsAt[legacyIndex];
+	let matchesLegacy = false;
 	if (
-		legacyCommand !== undefined &&
-		cliCommandHelp.some(({path}) => path[0] === legacyCommand)
+		legacyRoot !== undefined &&
+		cliCommandHelp.some(({path}) => path[0] === legacyRoot)
 	) {
-		const declaredFlags = isScopedCommand(legacyCommand)
-			? new Set<string>(commandFlags[legacyCommand])
-			: getCliHelpValueFlags(legacyCommand);
-		const allowLeadingValue: LeadingValue = (flag, next) =>
-			!isScopedCommand(next) || declaredFlags.has(flag);
+		const declaredFlags =
+			legacyCommand?.flags ?? getCliHelpValueFlags(legacyRoot);
+		const allowLeadingValue: LeadingValue = (flag, nextIndex) =>
+			!commandsAt[nextIndex] || declaredFlags.has(flag);
 		if (commandIndex(allowLeadingValue) === legacyIndex) {
-			if (!isScopedCommand(legacyCommand)) {
+			if (!legacyCommand) {
 				return null;
 			}
 
-			legacyLeadingValue = allowLeadingValue;
+			matchesLegacy = true;
 		}
 	}
 
 	const matches = [...candidates].flatMap((command) => {
-		const flags: readonly string[] = commandFlags[command];
-		if (command === legacyCommand && legacyLeadingValue) {
-			return [
-				{
-					command,
-					flags,
-					index: legacyIndex,
-					allowLeadingValue: legacyLeadingValue,
-				},
-			];
+		if (command === legacyCommand && matchesLegacy) {
+			return [{command, index: legacyIndex}];
 		}
 
-		const allowLeadingValue: LeadingValue = (flag, next) =>
-			!isScopedCommand(next) ||
-			(commandFlags[next] as readonly string[]).includes(flag) ||
-			(commandNameValueFlags.has(flag) && flags.includes(flag));
-		const index = commandIndex(allowLeadingValue);
-		return argv[index] === command
-			? [{command, flags, index, allowLeadingValue}]
-			: [];
+		const index = commandIndex((flag, nextIndex) => {
+			const next = commandsAt[nextIndex];
+			return (
+				!next ||
+				next.flags.has(flag) ||
+				(commandNameValueFlags.has(flag) && command.flags.has(flag))
+			);
+		});
+		return commandsAt[index] === command ? [{command, index}] : [];
 	});
 	if (matches.length < 2) {
 		return matches[0] ?? null;
@@ -110,7 +139,7 @@ const getCommandAfterLeadingFlags = (argv: string[]) => {
 				: [];
 		}),
 	);
-	if (legacyLeadingValue && ambiguousValueOptions.size === 0) {
+	if (matchesLegacy && ambiguousValueOptions.size === 0) {
 		return matches.find(({index}) => index === legacyIndex) ?? null;
 	}
 
@@ -132,8 +161,9 @@ const getCommandAfterLeadingFlags = (argv: string[]) => {
 		matches
 			.map((match) => ({
 				...match,
-				supported: [...otherFlags].filter((flag) => match.flags.includes(flag))
-					.length,
+				supported: [...otherFlags].filter((flag) =>
+					match.command.flags.has(flag),
+				).length,
 			}))
 			.sort((a, b) => b.supported - a.supported || b.index - a.index)[0] ?? null
 	);
@@ -142,41 +172,41 @@ const getCommandAfterLeadingFlags = (argv: string[]) => {
 export const parseCommandFlags = (
 	argv: string[],
 ): (CommandLineFor & {_: string[]}) | null => {
+	const separator = argv.indexOf('--');
 	const leading = argv[0]?.startsWith('-')
-		? getCommandAfterLeadingFlags(argv)
+		? getCommandAfterLeadingFlags(argv, separator)
 		: null;
-	const command = leading?.command ?? argv[0];
+	const command = leading?.command ?? getCommandAt(argv, 0, separator);
 
-	if (!isScopedCommand(command)) {
+	if (!command) {
 		return null;
 	}
 
-	const longFlags = new Set<string>([...commandFlags[command], 'help', 'q']);
 	const unknownFlags = new Set<string>();
 	let errorMessage: string | null = null;
 
 	const commandLine = minimist<CommandLineFor>(argv, {
 		boolean: BooleanFlags,
 		default: booleanDefaults,
-		allowSeparateValue: (flag, positionalCount, next) =>
+		allowSeparateValue: (flag, positionalCount, next, nextIndex) =>
 			positionalCount === 0 && leading
-				? leading.allowLeadingValue(flag, next)
-				: longFlags.has(flag),
+				? nextIndex < leading.index
+				: command.allowSeparateValue(flag, positionalCount, next),
 		onFlag: (flag, argument) => {
 			const long = argument.startsWith('--');
 			const [argumentName = argument] = argument.split('=', 1);
 			const name = /^-[a-z]+$/i.test(argument) ? `-${flag}` : argumentName;
-			if (long ? longFlags.has(flag) : /^-q+$/.test(name)) {
+			if (long ? command.flags.has(flag) : /^-q+$/.test(name)) {
 				return;
 			}
 
 			const removedMessage = removedCliFlags.get(flag);
 			if (removedMessage) {
 				errorMessage ??= removedMessage;
-			} else if (command === 'render' && flag === 'frame') {
+			} else if (command.name === 'render' && flag === 'frame') {
 				errorMessage ??=
 					'--frame flag was passed to the `render` command. This flag only works with the `still` command. Did you mean `--frames`? See reference: https://www.remotion.dev/docs/cli/';
-			} else if (command === 'still' && flag === 'frames') {
+			} else if (command.name === 'still' && flag === 'frames') {
 				errorMessage ??=
 					'--frames flag was passed to the `still` command. This flag works with the `render` and `benchmark` commands. Did you mean `--frame`? See reference: https://www.remotion.dev/docs/cli/';
 			} else {
@@ -192,7 +222,7 @@ export const parseCommandFlags = (
 	}
 
 	for (const flag of Object.keys(commandLine)) {
-		if (flag !== '_' && !longFlags.has(flag)) {
+		if (flag !== '_' && !command.flags.has(flag)) {
 			Reflect.deleteProperty(commandLine, flag);
 		}
 	}
@@ -201,7 +231,7 @@ export const parseCommandFlags = (
 		const names = [...unknownFlags].join(', ');
 		Log.warn(
 			{indent: false, logLevel: 'warn'},
-			`Ignoring unknown ${unknownFlags.size === 1 ? 'flag' : 'flags'} ${names} for remotion ${command}. Run remotion ${command} --help to see the available flags.`,
+			`Ignoring unknown ${unknownFlags.size === 1 ? 'flag' : 'flags'} ${names} for remotion ${command.name}. Run remotion ${command.name} --help to see the available flags.`,
 		);
 	}
 

@@ -189,7 +189,7 @@ const runCli = async (
 		} else if (command === VERSIONS_COMMAND) {
 			await versionsCommand(remotionRoot, logLevel);
 		} else if (command === BROWSER_COMMAND) {
-			await browserCommand(args, logLevel);
+			await browserCommand(args, logLevel, commandLine);
 		} else if (command === ELEMENTS_COMMAND) {
 			await elementsCommand({
 				remotionRoot,
