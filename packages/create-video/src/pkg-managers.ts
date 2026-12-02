@@ -40,12 +40,16 @@ const shouldUsePnpm = (): boolean => {
 	}
 };
 
+// vlx installs into <XDG data dir>/vlt/vlx/<name>-<hash>
+export const isVlxCacheDir = (dir: string) =>
+	/[\\/]vlt[\\/]vlx[\\/]create-video/.test(dir);
+
 export const selectPackageManager = (): PackageManager => {
 	if (process.env.npm_config_user_agent?.includes('nub/')) {
 		return 'nub';
 	}
 
-	if (__dirname.includes(path.join('vlt', 'vlx'))) {
+	if (isVlxCacheDir(__dirname)) {
 		return 'vlt';
 	}
 
@@ -168,7 +172,7 @@ export const getRenderCommand = (manager: PackageManager) => {
 	}
 
 	if (manager === 'vlt') {
-		return `vlx remotion render`;
+		return `vlx -- remotion render`;
 	}
 
 	throw new TypeError('unknown package manager');
