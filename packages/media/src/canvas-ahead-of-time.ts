@@ -196,6 +196,7 @@ export const canvasesAheadOfTime = (
 	let closed = false;
 	let inFlight: Promise<void> | null = null;
 	const unclaimedFrames = new Set<WrappedCanvas>();
+	const waitingConsumers = new Set<(frame: null) => void>();
 
 	const takeFrame = (frame: VideoSample): WrappedCanvas => {
 		const stable = stableFramePool.makeStableFrame(frame);
@@ -217,8 +218,33 @@ export const canvasesAheadOfTime = (
 		await slot.promise;
 		// The resolution handler is registered before any consumer can await this slot.
 		const resolved = slot.resolved!;
-		return resolved.done ? null : claimFrame(resolved.value);
+		return resolved.done ? null : resolved.value;
 	};
+
+	const pending = (
+		read: () => Promise<WrappedCanvas | null>,
+	): CanvasAheadOfTimeNext => ({
+		type: 'pending',
+		wait: () =>
+			new Promise((resolve, reject) => {
+				if (closed) {
+					resolve(null);
+					return;
+				}
+
+				waitingConsumers.add(resolve);
+				read().then(
+					(frame) => {
+						waitingConsumers.delete(resolve);
+						resolve(frame && claimFrame(frame));
+					},
+					(error: unknown) => {
+						waitingConsumers.delete(resolve);
+						reject(error);
+					},
+				);
+			}),
+	});
 
 	const fillNext = () => {
 		if (chaining || reachedEnd || closed) return;
@@ -287,22 +313,12 @@ export const canvasesAheadOfTime = (
 			}
 
 			const chain = inFlight;
-			return {
-				type: 'pending',
-				wait: async () => {
-					await chain;
-					const next2 = buffer.shift();
-					fillNext();
-					if (!next2) return null;
-					if (next2.resolved) {
-						return next2.resolved.done
-							? null
-							: claimFrame(next2.resolved.value);
-					}
-
-					return waitForSlot(next2);
-				},
-			};
+			return pending(async () => {
+				await chain;
+				const next2 = buffer.shift();
+				fillNext();
+				return next2 ? waitForSlot(next2) : null;
+			});
 		}
 
 		if (slot.resolved) {
@@ -313,11 +329,13 @@ export const canvasesAheadOfTime = (
 			return {type: 'ready', frame: claimFrame(slot.resolved.value)};
 		}
 
-		return {type: 'pending', wait: () => waitForSlot(slot)};
+		return pending(() => waitForSlot(slot));
 	};
 
 	const closeIterator = async () => {
 		closed = true;
+		waitingConsumers.forEach((resolve) => resolve(null));
+		waitingConsumers.clear();
 		resizer?.instance.dispose();
 		// A caller may abandon a pending next() after its slot leaves the buffer.
 		// Keep ownership until wait() actually hands the frame to that caller.
@@ -328,7 +346,11 @@ export const canvasesAheadOfTime = (
 		await iterator.return();
 	};
 
-	return {next, closeIterator};
+	return {
+		next,
+		closeIterator,
+		isWaitingForFrame: () => waitingConsumers.size > 0,
+	};
 };
 
 export type CanvasAheadOfTimeIterator = ReturnType<typeof canvasesAheadOfTime>;

@@ -15,7 +15,7 @@ import {makePrewarmedVideoIteratorCache} from './prewarm-iterator-for-looping';
 import type {PreviewFrameResize} from './resize-preview-sample';
 import type {MaxCanvasSinkFrameSize} from './video/props';
 import {
-	createVideoIterator,
+	makeVideoIterator,
 	type VideoIterator,
 } from './video/video-preview-iterator';
 
@@ -314,47 +314,58 @@ export const videoIteratorManager = async ({
 	};
 
 	let catchUpTarget: {seekRevision: number; lastTime: number} | null = null;
+	let startingIterator = false;
+
+	const discardVideoIterator = () => {
+		startingIterator = false;
+		videoFrameIterator?.destroy();
+		videoFrameIterator = null;
+		clearLastDrawnFrame();
+		currentSeek = null;
+	};
 
 	const startVideoIterator = async (
 		{time, nonce, seekRevision, catchUp}: IteratorStart,
 		retryReclaimed: boolean,
 	): Promise<void> => {
-		clearLastDrawnFrame();
-		videoFrameIterator?.destroy();
-		videoFrameIterator = null;
+		discardVideoIterator();
 		catchUpTarget = catchUp ? {seekRevision, lastTime: time} : null;
-		currentSeek = null;
 		using delayHandle = delayPlaybackHandleIfNotPremounting();
 		currentDelayHandle = delayHandle;
 
 		let iterator: VideoIterator;
-		try {
-			iterator = await createVideoIterator(time, prewarmedVideoIteratorCache);
-		} catch (error) {
-			if (!retryReclaimed || !isCodecReclaimedError(error)) {
-				throw error;
-			}
+		let canRetry = retryReclaimed;
+		while (true) {
+			startingIterator = true;
+			try {
+				iterator = makeVideoIterator(time, prewarmedVideoIteratorCache);
+				if (!startingIterator || destroyed) {
+					iterator.destroy();
+					return;
+				}
 
-			// A cached loop iterator can already be reclaimed before its first read.
-			prewarmedVideoIteratorCache.clear();
-			if (destroyed || nonce.isStale()) {
-				return;
-			}
+				videoFrameIterator = iterator;
+				await iterator.initialize();
+				break;
+			} catch (error) {
+				if (!startingIterator || destroyed) return;
+				videoFrameIterator = null;
+				if (!canRetry || !isCodecReclaimedError(error)) throw error;
 
-			iterator = await createVideoIterator(time, prewarmedVideoIteratorCache);
+				// A cached loop iterator can already be reclaimed before its first read.
+				prewarmedVideoIteratorCache.clear();
+				if (nonce.isStale()) return;
+				canRetry = false;
+			} finally {
+				startingIterator = false;
+			}
 		}
 
-		videoIteratorsCreated++;
-		if (destroyed) {
-			iterator.destroy();
-			return;
-		}
-
-		videoFrameIterator = iterator;
 		if (iterator.isDestroyed()) {
 			return;
 		}
 
+		videoIteratorsCreated++;
 		if (catchUp || (getIsPlaying() && getCatchesUp())) {
 			catchUpTarget ??= {seekRevision, lastTime: time};
 			return;
@@ -502,10 +513,7 @@ export const videoIteratorManager = async ({
 				// Prewarmed loop iterators were idle as well, so their decoders are
 				// likely reclaimed too.
 				prewarmedVideoIteratorCache.clear();
-				iterator.destroy();
-				clearLastDrawnFrame();
-				videoFrameIterator = null;
-				currentSeek = null;
+				discardVideoIterator();
 				if (destroyed || nonce.isStale()) {
 					return;
 				}
@@ -570,6 +578,11 @@ export const videoIteratorManager = async ({
 		startVideoIterator: (options: IteratorStart) =>
 			startVideoIterator(options, true),
 		cancelStaleEffect,
+		cancelPendingFrameWait: () => {
+			if (startingIterator || videoFrameIterator?.isWaitingForFrame()) {
+				discardVideoIterator();
+			}
+		},
 		isCatchingUp: () => catchUpTarget !== null,
 		getVideoIteratorsCreated: () => videoIteratorsCreated,
 		seek,
@@ -616,9 +629,7 @@ export const videoIteratorManager = async ({
 			currentMaxCanvasSinkFrameSize = size;
 			prewarmedVideoIteratorCache.clear();
 			if (redrawPausedFrame) {
-				clearLastDrawnFrame();
-				videoFrameIterator?.destroy();
-				videoFrameIterator = null;
+				discardVideoIterator();
 			}
 		},
 		getFramesRendered: () => framesRendered,

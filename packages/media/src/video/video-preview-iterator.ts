@@ -4,7 +4,7 @@ import {hasFrameStarted} from '../helpers/has-frame-started';
 import {roundTo4Digits} from '../helpers/round-to-4-digits';
 import type {PrewarmedVideoIteratorCache} from '../prewarm-iterator-for-looping';
 
-export const createVideoIterator = async (
+export const makeVideoIterator = (
 	timeToSeek: number,
 	cache: Pick<PrewarmedVideoIteratorCache, 'makeIteratorOrUsePrewarmed'>,
 ) => {
@@ -12,21 +12,26 @@ export const createVideoIterator = async (
 	const iterator = cache.makeIteratorOrUsePrewarmed(timeToSeek);
 	let iteratorEnded = false;
 
-	const firstAwait = iterator.next();
-	let initialFrame: WrappedCanvas | null;
-	try {
-		initialFrame =
-			firstAwait && firstAwait.type === 'ready'
-				? firstAwait.frame
-				: await firstAwait.wait();
-	} catch (error) {
-		// Nothing references this iterator yet, so release its decoder before
-		// the caller creates a replacement.
-		await iterator.closeIterator().catch(() => undefined);
-		throw error;
-	}
+	let initialFrame: WrappedCanvas | null = null;
+	let lastReturnedFrame: WrappedCanvas | null = null;
+	const initialize = async () => {
+		try {
+			const first = iterator.next();
+			const frame = first.type === 'ready' ? first.frame : await first.wait();
+			if (destroyed) {
+				releaseStableFrame(frame);
+				return;
+			}
 
-	let lastReturnedFrame = initialFrame;
+			initialFrame = frame;
+			lastReturnedFrame = frame;
+		} catch (error) {
+			if (destroyed) return;
+			destroyed = true;
+			await iterator.closeIterator().catch(() => undefined);
+			throw error;
+		}
+	};
 
 	let peekedFrame: WrappedCanvas | null = null;
 
@@ -161,12 +166,14 @@ export const createVideoIterator = async (
 	};
 
 	const destroy = () => {
+		if (destroyed) return;
 		destroyed = true;
 		releaseStableFrame(lastReturnedFrame);
 		if (peekedFrame !== lastReturnedFrame) {
 			releaseStableFrame(peekedFrame);
 		}
 
+		initialFrame = null;
 		lastReturnedFrame = null;
 		peekedFrame = null;
 		iterator.closeIterator().catch(() => undefined);
@@ -347,7 +354,11 @@ export const createVideoIterator = async (
 
 	return {
 		destroy,
-		initialFrame,
+		initialize,
+		get initialFrame() {
+			return initialFrame;
+		},
+		isWaitingForFrame: iterator.isWaitingForFrame,
 		isDestroyed: () => {
 			return destroyed;
 		},
@@ -355,4 +366,12 @@ export const createVideoIterator = async (
 	};
 };
 
-export type VideoIterator = Awaited<ReturnType<typeof createVideoIterator>>;
+export type VideoIterator = ReturnType<typeof makeVideoIterator>;
+
+export const createVideoIterator = async (
+	...args: Parameters<typeof makeVideoIterator>
+) => {
+	const iterator = makeVideoIterator(...args);
+	await iterator.initialize();
+	return iterator;
+};

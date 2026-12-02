@@ -28,6 +28,7 @@ test('preview iterator uses next frame timestamp instead of reported duration', 
 			let index = 0;
 
 			return {
+				isWaitingForFrame: () => false,
 				closeIterator: () => Promise.resolve(),
 				next: () => {
 					const frame = frames[index++] ?? null;
@@ -68,6 +69,7 @@ test('preview iterator does not trust reported duration without a next timestamp
 	const iterator = await createVideoIterator(0, {
 		makeIteratorOrUsePrewarmed: () => {
 			return {
+				isWaitingForFrame: () => false,
 				closeIterator: () => Promise.resolve(),
 				next: () => {
 					const frame = frames[index++];
@@ -113,6 +115,7 @@ test('preview iterator waits through high-FPS frames for a sequential timeline s
 	const iterator = await createVideoIterator(0, {
 		makeIteratorOrUsePrewarmed: () => {
 			return {
+				isWaitingForFrame: () => false,
 				closeIterator: () => Promise.resolve(),
 				next: () => {
 					const frame = makeFrame({
@@ -166,6 +169,7 @@ test('preview iterator supports frames longer than one timeline step', async () 
 	const iterator = await createVideoIterator(0, {
 		makeIteratorOrUsePrewarmed: () => {
 			return {
+				isWaitingForFrame: () => false,
 				closeIterator: () => Promise.resolve(),
 				next: () => {
 					const frame = frames[index++] ?? null;
@@ -212,6 +216,7 @@ test('preview iterator stops decoding when a seek is superseded', async () => {
 	const iterator = await createVideoIterator(0, {
 		makeIteratorOrUsePrewarmed: () => {
 			return {
+				isWaitingForFrame: () => false,
 				closeIterator: () => Promise.resolve(),
 				next: () => {
 					const frame = makeFrame({
@@ -264,6 +269,7 @@ test('preview iterator closes the underlying iterator if the first frame fails',
 	await expect(
 		createVideoIterator(0, {
 			makeIteratorOrUsePrewarmed: () => ({
+				isWaitingForFrame: () => false,
 				closeIterator: () => {
 					closed++;
 					return Promise.reject(failure);
