@@ -1,24 +1,8 @@
 import type {CommandLineOptions} from './parsed-cli';
 
-const sharedFlags = [
-	'props',
-	'height',
-	'width',
-	'fps',
-	'duration',
-	'image-format',
-	'config',
-	'env-file',
-	'jpeg-quality',
-	'overwrite',
+const browserFlags = [
 	'browser-executable',
 	'chrome-mode',
-	'scale',
-	'bundle-cache',
-	'log',
-	'port',
-	'public-dir',
-	'public-path',
 	'timeout',
 	'ignore-certificate-errors',
 	'chromium-flags',
@@ -34,17 +18,43 @@ const sharedFlags = [
 	'offthreadvideo-cache-size-in-bytes',
 	'offthreadvideo-video-threads',
 	'enable-multiprocess-on-linux',
-	'binaries-directory',
+] as const;
+
+const bundlingFlags = [
+	'config',
+	'log',
+	'public-dir',
+	'bundle-cache',
 	'rspack',
 	'disable-ask-ai',
 	'disable-keyboard-shortcuts',
 	'quiet',
 ] as const;
 
-const videoFlags = [
+const compositionsFlags = [
+	'props',
+	'env-file',
+	'port',
+	'public-path',
+	'binaries-directory',
+	...browserFlags,
+	...bundlingFlags,
+] as const;
+
+const sharedFlags = [
+	...compositionsFlags,
+	'height',
+	'width',
+	'fps',
+	'duration',
+	'image-format',
+	'jpeg-quality',
+	'overwrite',
+	'scale',
+] as const;
+
+const videoEncodingFlags = [
 	'concurrency',
-	'frames',
-	'codec',
 	'audio-codec',
 	'crf',
 	'pixel-format',
@@ -53,23 +63,88 @@ const videoFlags = [
 	'buffer-size',
 	'max-rate',
 	'prores-profile',
-	'prores-bits-per-macroblock',
 	'x264-preset',
 	'gop',
 	'every-nth-frame',
 	'muted',
 	'enforce-audio-track',
-	'disallow-parallel-encoding',
 	'disable-shared-memory-capture',
 	'number-of-gif-loops',
 	'color-space',
 	'hardware-acceleration',
 	'sample-rate',
 	'for-seamless-aac-concatenation',
+] as const;
+
+const videoFlags = [
+	...videoEncodingFlags,
+	'frames',
+	'codec',
+	'prores-bits-per-macroblock',
+	'disallow-parallel-encoding',
 	'metadata',
 ] as const;
 
+const renderDefaultFlags = [
+	...browserFlags,
+	...videoEncodingFlags,
+	'allow-html-in-canvas',
+	'image-format',
+	'jpeg-quality',
+	'scale',
+	'beep-on-finish',
+	'repro',
+	'public-license-key',
+] as const;
+
+const studioFlags = [
+	'props',
+	'env-file',
+	'port',
+	'binaries-directory',
+	'no-open',
+	'browser',
+	'browser-args',
+	'force-new',
+	'ipv4',
+	'webpack-poll',
+	'cross-site-isolation',
+	'editor',
+	'coding-agent',
+	'double-click-action',
+	'disable-canvas-tabs',
+	'disable-interactivity',
+	'preserve-pitch-on-playback',
+	'sequence-activity-limit',
+	'number-of-shared-audio-tags',
+	'default-premount-in-seconds',
+	'high-contrast',
+	'show-premounting',
+	'show-layer-frame-numbers',
+	'show-diagnostics',
+	'experimental-keep-audio-context-alive',
+	'preview-sample-rate',
+	'prores-bits-per-macroblock',
+	'disable-git-source',
+	'audio-latency-hint',
+	'license-key',
+	...bundlingFlags,
+	...renderDefaultFlags,
+] as const;
+
 export const commandFlags = {
+	studio: studioFlags,
+	preview: studioFlags,
+	compositions: [...compositionsFlags, 'audio-latency-hint'],
+	bundle: [
+		'out-dir',
+		'public-path',
+		'disable-git-source',
+		'audio-latency-hint',
+		'license-key',
+		...bundlingFlags,
+		...renderDefaultFlags,
+	],
 	render: [
 		'output',
 		'sequence',

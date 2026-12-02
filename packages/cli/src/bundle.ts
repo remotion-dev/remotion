@@ -5,11 +5,12 @@ import type {LogLevel} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {StudioServerInternals} from '@remotion/studio-server';
 import {chalk} from './chalk';
+import type {CommandLineFor} from './command-flags';
 import {findEntryPoint} from './entry-point';
 import {getGitSource} from './get-github-repository';
 import {getRenderDefaults} from './get-render-defaults';
 import {Log} from './log';
-import {getParsedCli, quietFlagProvided} from './parsed-cli';
+import {quietFlagProvided} from './parsed-cli';
 import {bundleOnCli} from './setup-cache';
 import {shouldUseNonOverlayingLogger} from './should-use-non-overlaying-logger';
 import {yesOrNo} from './yes-or-no';
@@ -30,8 +31,8 @@ export const bundleCommand = async (
 	remotionRoot: string,
 	args: string[],
 	logLevel: LogLevel,
+	commandLine: CommandLineFor<'bundle'>,
 ) => {
-	const parsedCli = getParsedCli();
 	const {file, reason} = findEntryPoint({
 		args,
 		remotionRoot,
@@ -70,25 +71,25 @@ export const bundleCommand = async (
 		process.exit(1);
 	}
 
-	const askAIEnabled = askAIOption.getValue({commandLine: parsedCli}).value;
+	const askAIEnabled = askAIOption.getValue({commandLine}).value;
 	const keyboardShortcutsEnabled = keyboardShortcutsOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
-	const rspack = rspackOption.getValue({commandLine: parsedCli}).value;
+	const rspack = rspackOption.getValue({commandLine}).value;
 	const shouldCache = bundleCacheOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 
-	const publicPath = publicPathOption.getValue({commandLine: parsedCli}).value;
-	const publicDir = publicDirOption.getValue({commandLine: parsedCli}).value;
+	const publicPath = publicPathOption.getValue({commandLine}).value;
+	const publicDir = publicDirOption.getValue({commandLine}).value;
 	const disableGitSource = disableGitSourceOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const audioLatencyHint = audioLatencyHintOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 
-	const outDir = outDirOption.getValue({commandLine: parsedCli}).value;
+	const outDir = outDirOption.getValue({commandLine}).value;
 	const outputPath = outDir
 		? path.resolve(process.cwd(), outDir)
 		: path.join(remotionRoot, 'build');
@@ -123,7 +124,7 @@ export const bundleCommand = async (
 	const gitSource = getGitSource({remotionRoot, disableGitSource, logLevel});
 
 	const output = await bundleOnCli({
-		getRenderDefaults: () => getRenderDefaults(logLevel, parsedCli, 'both'),
+		getRenderDefaults: () => getRenderDefaults(logLevel, commandLine, 'both'),
 		fullPath: file,
 		logLevel,
 		onDirectoryCreated: () => {},
@@ -150,7 +151,7 @@ export const bundleCommand = async (
 				}
 			}
 		},
-		quietFlag: quietFlagProvided(),
+		quietFlag: quietFlagProvided(commandLine),
 		outDir: outputPath,
 		gitSource,
 		bufferStateDelayInMilliseconds: null,

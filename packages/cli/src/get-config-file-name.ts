@@ -9,6 +9,7 @@ import {
 } from './load-config';
 import type {PreparedConfigFile} from './load-config';
 import {Log} from './log';
+import {parseCommandLine} from './parse-command-line';
 import {getParsedCli} from './parsed-cli';
 
 const {configOption, logLevelOption, rspackOption} = BrowserSafeApis.options;
@@ -143,9 +144,11 @@ const logConfigReloadError = (errorMessage: string) => {
 };
 
 export const reloadConfig = async <T>({
+	commandLine,
 	resetConfigOptions,
 	getConfigSnapshot,
 }: {
+	commandLine: Record<string, unknown>;
 	resetConfigOptions: () => void;
 	getConfigSnapshot: (configFileCode: string) => T | Promise<T>;
 }): Promise<ReloadConfigResult<T>> => {
@@ -168,16 +171,20 @@ export const reloadConfig = async <T>({
 		return {type: 'error', errorMessage};
 	}
 
-	resetConfigOptions();
+	const applyConfig = (config: PreparedConfigFile) => {
+		resetConfigOptions();
+		executeConfigFile(config, commandLine);
+		parseCommandLine(commandLine);
+	};
+
 	try {
-		executeConfigFile(nextConfigFile, getParsedCli());
+		applyConfig(nextConfigFile);
 		const configSnapshot = await getConfigSnapshot(nextConfigFile.code);
-		warnAboutBundlerOverride(getParsedCli());
+		warnAboutBundlerOverride(commandLine);
 		loadedConfigFile = nextConfigFile;
 		return {type: 'success', value: configSnapshot};
 	} catch (error) {
-		resetConfigOptions();
-		executeConfigFile(previousConfigFile, getParsedCli());
+		applyConfig(previousConfigFile);
 		const errorMessage = error instanceof Error ? error.message : String(error);
 		logConfigReloadError(errorMessage);
 		return {type: 'error', errorMessage};

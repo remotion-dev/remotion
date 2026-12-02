@@ -121,11 +121,11 @@ const runCli = async (
 
 	try {
 		if (command === 'bundle') {
-			await bundleCommand(remotionRoot, args, logLevel);
+			await bundleCommand(remotionRoot, args, logLevel, commandLine);
 		} else if (command === 'compositions') {
-			await listCompositionsCommand(remotionRoot, args, logLevel);
+			await listCompositionsCommand(remotionRoot, args, logLevel, commandLine);
 		} else if (isStudio) {
-			await studioCommand(remotionRoot, args, logLevel);
+			await studioCommand(remotionRoot, args, logLevel, commandLine);
 		} else if (command === 'lambda') {
 			await lambdaCommand(remotionRoot, args, logLevel);
 		} else if (command === 'cloudrun') {

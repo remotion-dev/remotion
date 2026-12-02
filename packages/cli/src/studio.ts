@@ -10,6 +10,7 @@ import type {
 } from '@remotion/studio-shared';
 import {getConfigFileChangeMessage} from '@remotion/studio-shared';
 import {chalk} from './chalk';
+import type {CommandLineFor} from './command-flags';
 import {ConfigInternals} from './config';
 import {
 	classifyConfigFileChange,
@@ -33,7 +34,6 @@ import {getGitSource} from './get-github-repository';
 import {getInputProps} from './get-input-props';
 import {getRenderDefaults} from './get-render-defaults';
 import {Log} from './log';
-import {getParsedCli} from './parsed-cli';
 import {
 	addJob,
 	cancelJob,
@@ -85,8 +85,8 @@ export const studioCommand = async (
 	remotionRoot: string,
 	args: string[],
 	logLevel: LogLevel,
+	commandLine: CommandLineFor<'studio'>,
 ) => {
-	const parsedCli = getParsedCli();
 	const {file, reason} = findEntryPoint({
 		args,
 		remotionRoot,
@@ -156,7 +156,7 @@ export const studioCommand = async (
 	}
 
 	const desiredPort =
-		portOption.getValue({commandLine: parsedCli}).value ??
+		portOption.getValue({commandLine}).value ??
 		ConfigInternals.getStudioPort() ??
 		null;
 
@@ -178,7 +178,7 @@ export const studioCommand = async (
 			});
 		},
 		logLevel,
-		parsedCli,
+		commandLine,
 	);
 	let envVariables = getEnvironmentVariables(
 		(newEnvVariables) => {
@@ -192,29 +192,29 @@ export const studioCommand = async (
 		},
 		logLevel,
 		false,
-		parsedCli,
+		commandLine,
 	);
 
 	const binariesDirectory = binariesDirectoryOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 
 	const disableGitSource = disableGitSourceOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 
 	const relativePublicDir = publicDirOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const rendererPort = ConfigInternals.getRendererPortFromConfigFile();
 
 	const enableCrossSiteIsolation = enableCrossSiteIsolationOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 
 	const gitSource = getGitSource({remotionRoot, disableGitSource, logLevel});
 
-	const useRspack = rspackOption.getValue({commandLine: parsedCli}).value;
+	const useRspack = rspackOption.getValue({commandLine}).value;
 	const bundlerOverride = ConfigInternals.getBundlerOverrideFn();
 	const rspackOverride = ConfigInternals.getRspackOverrideFn();
 	const webpackOverride = ConfigInternals.getWebpackOverrideFn();
@@ -226,11 +226,11 @@ export const studioCommand = async (
 
 	const getStudioRuntimeConfig = (): StudioRuntimeConfig => {
 		const configuredEditor = defaultEditorOption.getValue({
-			commandLine: parsedCli,
+			commandLine,
 		}).value;
 
 		const sequenceActivityLimit = sequenceActivityLimitOption.getValue({
-			commandLine: parsedCli,
+			commandLine,
 		}).value;
 		const configuredSequenceActivityLimit =
 			sequenceActivityLimitOption.getConfigValue();
@@ -238,51 +238,51 @@ export const studioCommand = async (
 		return {
 			preferredEffectBackend:
 				BrowserSafeApis.options.preferredEffectBackendOption.getValue({
-					commandLine: parsedCli,
+					commandLine,
 				}).value,
 			maxTimelineTracks: ConfigInternals.getMaxTimelineTracks(),
 			defaultPremountInSeconds: defaultPremountInSecondsOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}).value,
-			highContrast: highContrastOption.getValue({commandLine: parsedCli}),
+			highContrast: highContrastOption.getValue({commandLine}),
 			doubleClickAction: doubleClickActionOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}),
 			showPremounting: showPremountingOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}).value,
 			preservePitchOnPlayback: preservePitchOnPlaybackOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}).value,
-			showDiagnostics: showDiagnosticsOption.getValue({commandLine: parsedCli}),
+			showDiagnostics: showDiagnosticsOption.getValue({commandLine}),
 			showLayerFrameNumbers: showLayerFrameNumbersOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}).value,
 			keyboardShortcuts: ConfigInternals.getKeyboardShortcuts(),
 			askAIEnabled: askAIOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}).value,
 			elementLibraries: ConfigInternals.getElementLibraries(),
 			sequenceActivityLimit:
 				sequenceActivityLimit === Infinity ? null : sequenceActivityLimit,
 			interactivityEnabled: interactivityOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}).value,
 			keyboardShortcutsEnabled: keyboardShortcutsOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}).value,
 			bufferStateDelayInMilliseconds:
 				ConfigInternals.getBufferStateDelayInMilliseconds(),
 			defaultCodingAgent: defaultCodingAgentOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}).value,
 			defaultEditor:
 				typeof configuredEditor === 'object' ? 'custom' : configuredEditor,
 			publicLicenseKey: publicLicenseKeyOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}).value,
 			canvasTabsEnabled: canvasTabsOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}).value,
 			configFileStudioSettings:
 				configFile === null
@@ -322,19 +322,19 @@ export const studioCommand = async (
 	};
 
 	const getNumberOfAudioTags = () =>
-		numberOfSharedAudioTagsOption.getValue({commandLine: parsedCli}).value;
+		numberOfSharedAudioTagsOption.getValue({commandLine}).value;
 	const getAudioLatencyHint = () =>
-		audioLatencyHintOption.getValue({commandLine: parsedCli}).value;
+		audioLatencyHintOption.getValue({commandLine}).value;
 	const getExperimentalKeepAudioContextAlive = () =>
 		experimentalKeepAudioContextAliveOption.getValue({
-			commandLine: parsedCli,
+			commandLine,
 		}).value;
 	const getPreviewSampleRate = () =>
-		previewSampleRateOption.getValue({commandLine: parsedCli}).value;
+		previewSampleRateOption.getValue({commandLine}).value;
 	const getDefaultCodingAgent = () =>
-		defaultCodingAgentOption.getValue({commandLine: parsedCli}).value;
+		defaultCodingAgentOption.getValue({commandLine}).value;
 	const getDefaultEditor = () =>
-		defaultEditorOption.getValue({commandLine: parsedCli}).value;
+		defaultEditorOption.getValue({commandLine}).value;
 
 	const startupConfigCode = getLoadedConfigFileCode();
 	if (configFile && startupConfigCode !== null) {
@@ -358,6 +358,7 @@ export const studioCommand = async (
 		}: ConfigReloadPending) => {
 			try {
 				const reloadResult = await reloadConfig({
+					commandLine,
 					resetConfigOptions: ConfigInternals.resetConfigOptions,
 					getConfigSnapshot: async (currentConfigCode) => {
 						startupConfigFingerprints ??=
@@ -369,7 +370,7 @@ export const studioCommand = async (
 
 						return {
 							changeType: configFileChangeType,
-							renderDefaults: getRenderDefaults(logLevel, parsedCli, 'both'),
+							renderDefaults: getRenderDefaults(logLevel, commandLine, 'both'),
 							studioRuntimeConfig: getStudioRuntimeConfig(),
 							editorName: await StudioServerInternals.getEditorName({
 								getDefaultEditor,
@@ -416,11 +417,10 @@ export const studioCommand = async (
 
 	const result = await StudioServerInternals.startStudio({
 		previewEntry: require.resolve('@remotion/studio/previewEntry'),
-		browserArgs:
-			browserArgsOption.getValue({commandLine: parsedCli}).value ?? '',
-		browserFlag: browserOption.getValue({commandLine: parsedCli}).value ?? '',
+		browserArgs: browserArgsOption.getValue({commandLine}).value ?? '',
+		browserFlag: browserOption.getValue({commandLine}).value ?? '',
 		logLevel,
-		shouldOpenBrowser: !noOpenOption.getValue({commandLine: parsedCli}).value,
+		shouldOpenBrowser: !noOpenOption.getValue({commandLine}).value,
 		fullEntryPath,
 		getCurrentInputProps: () => inputProps,
 		getEnvVariables: () => envVariables,
@@ -430,8 +430,8 @@ export const studioCommand = async (
 		bundlerOverride,
 		rspackOverride,
 		webpackOverride,
-		poll: webpackPollOption.getValue({commandLine: parsedCli}).value,
-		getRenderDefaults: () => getRenderDefaults(logLevel, parsedCli, 'both'),
+		poll: webpackPollOption.getValue({commandLine}).value,
+		getRenderDefaults: () => getRenderDefaults(logLevel, commandLine, 'both'),
 		getRenderQueue,
 		getNumberOfAudioTags,
 		queueMethods: {
@@ -439,6 +439,7 @@ export const studioCommand = async (
 				addJob({
 					...options,
 					fixedConfig: {
+						commandLine,
 						bundlerOverride,
 						publicDir: relativePublicDir,
 						rendererPort,
@@ -452,14 +453,14 @@ export const studioCommand = async (
 		},
 		gitSource,
 		binariesDirectory,
-		forceIPv4: ipv4Option.getValue({commandLine: parsedCli}).value,
+		forceIPv4: ipv4Option.getValue({commandLine}).value,
 		getAudioLatencyHint,
 		getExperimentalKeepAudioContextAlive,
 		getPreviewSampleRate,
 		getDefaultCodingAgent,
 		getDefaultEditor,
 		enableCrossSiteIsolation,
-		forceNew: forceNewStudioOption.getValue({commandLine: parsedCli}).value,
+		forceNew: forceNewStudioOption.getValue({commandLine}).value,
 		rspack: useRspack,
 		getStudioRuntimeConfig,
 		configFile,
