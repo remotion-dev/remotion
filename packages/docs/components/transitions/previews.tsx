@@ -266,17 +266,23 @@ export const PresentationPreview: React.FC<{
 			return;
 		}
 
-		const callback = () => {
-			current?.seekTo(0);
-			current?.play();
+		const onPointerEnter = () => {
+			current.seekTo(0);
+			current.play();
 		};
 
-		current?.getContainerNode()?.addEventListener('pointerenter', callback);
+		const onPointerLeave = () => {
+			current.pause();
+			current.seekTo(0);
+		};
+
+		const container = current.getContainerNode();
+		container?.addEventListener('pointerenter', onPointerEnter);
+		container?.addEventListener('pointerleave', onPointerLeave);
 
 		return () => {
-			current
-				?.getContainerNode()
-				?.removeEventListener('pointerenter', callback);
+			container?.removeEventListener('pointerenter', onPointerEnter);
+			container?.removeEventListener('pointerleave', onPointerLeave);
 		};
 	}, []);
 
