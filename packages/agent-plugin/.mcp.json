@@ -1,0 +1,17 @@
+{
+	"mcpServers": {
+		"remotion": {
+			"type": "http",
+			"url": "https://remotion.dev/mcp",
+			"extensions": {
+				"com.openai": {
+					"auth": {
+						"type": "mixed",
+						"client": {"mode": "dcr"},
+						"baseScopes": ["remotion:account"]
+					}
+				}
+			}
+		}
+	}
+}

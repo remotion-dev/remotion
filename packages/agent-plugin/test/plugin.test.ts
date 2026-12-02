@@ -38,6 +38,33 @@ test('portable Agent Plugins manifest describes the built package', () => {
 	expect(manifest.name).toBe('remotion');
 	expect(manifest.version).toBe(packageJson.version);
 	expect(codexManifest.version).toBe(packageJson.version);
+	expect(codexManifest.mcpServers).toBe('./.mcp.json');
+	const endpoint = 'https://remotion.dev/mcp';
+	expect(
+		JSON.parse(readFileSync(path.join(packageRoot, 'mcp.json'), 'utf8')),
+	).toEqual({
+		$schema: 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json',
+		mcpServers: {remotion: {type: 'streamable-http', url: endpoint}},
+	});
+	expect(
+		JSON.parse(readFileSync(path.join(packageRoot, '.mcp.json'), 'utf8')),
+	).toEqual({
+		mcpServers: {
+			remotion: {
+				type: 'http',
+				url: endpoint,
+				extensions: {
+					'com.openai': {
+						auth: {
+							type: 'mixed',
+							client: {mode: 'dcr'},
+							baseScopes: ['remotion:account'],
+						},
+					},
+				},
+			},
+		},
+	});
 	for (const pluginManifest of [manifest, codexManifest]) {
 		expect(pluginManifest).toMatchObject({
 			name: 'remotion',

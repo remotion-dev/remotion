@@ -56,12 +56,14 @@ test('manifest is valid', () => {
 	expect(manifest.name).toBe('remotion');
 	expect(manifest.version).toBe(packageJson.version);
 	expect(manifest.skills).toBe('./skills/');
+	expect(manifest.mcpServers).toEqual({
+		remotion: {url: 'https://remotion.dev/mcp'},
+	});
 	expect(existsSync(generatedSkillsRoot)).toBe(true);
 
 	for (const unsupportedField of [
 		'sessionStart',
 		'skillInstructions',
-		'mcpServers',
 		'hooks',
 		'commands',
 		'tools',

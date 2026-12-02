@@ -21,6 +21,11 @@
 		"audio"
 	],
 	"skills": "./skills/",
+	"mcpServers": {
+		"remotion": {
+			"url": "https://remotion.dev/mcp"
+		}
+	},
 	"interface": {
 		"displayName": "Remotion",
 		"shortDescription": "Create programmatic videos with React",

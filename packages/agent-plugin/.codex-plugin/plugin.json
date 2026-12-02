@@ -22,6 +22,7 @@
 		"audio"
 	],
 	"skills": "./skills/",
+	"mcpServers": "./.mcp.json",
 	"interface": {
 		"displayName": "Remotion",
 		"shortDescription": "Make videos agentically",
