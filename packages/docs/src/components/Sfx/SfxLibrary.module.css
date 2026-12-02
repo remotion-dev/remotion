@@ -1,0 +1,44 @@
+.preview {
+	display: flex;
+	align-items: center;
+	gap: 6cqi;
+	padding: 0 7cqi;
+	background: var(--catalog-hover);
+	cursor: grab;
+	user-select: none;
+}
+
+.playButton {
+	flex-shrink: 0;
+	cursor: pointer;
+}
+
+.bars {
+	display: flex;
+	min-width: 0;
+	height: 50%;
+	flex: 1;
+	align-items: center;
+	justify-content: center;
+	gap: 1px;
+	overflow: hidden;
+}
+
+.bar {
+	min-width: 1px;
+	max-width: 4px;
+	flex: 1 1 3px;
+	border-radius: 999px;
+	background: var(--ifm-color-emphasis-800);
+	opacity: 0.5;
+}
+
+a.titleLink,
+a.titleLink:hover {
+	color: inherit;
+	text-decoration: none;
+}
+
+a.titleLink:hover {
+	text-decoration: underline;
+}
