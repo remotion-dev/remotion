@@ -316,6 +316,7 @@ export const videoIteratorManager = async ({
 	let catchUpTarget: {seekRevision: number; lastTime: number} | null = null;
 
 	let pendingStart: AbortController | null = null;
+	let scrubIdleTimer: ReturnType<typeof setTimeout> | undefined;
 	const startVideoIterator = async (
 		{time, nonce, seekRevision, catchUp}: IteratorStart,
 		retryReclaimed: boolean,
@@ -346,6 +347,7 @@ export const videoIteratorManager = async ({
 			if (controller.signal.aborted) return;
 			throw error;
 		} finally {
+			clearTimeout(scrubIdleTimer);
 			pendingStart = null;
 		}
 
@@ -580,8 +582,19 @@ export const videoIteratorManager = async ({
 		startVideoIterator: (options: IteratorStart) =>
 			startVideoIterator(options, true),
 		cancelStaleEffect,
-		cancelPendingFrameWait: () => {
-			pendingStart?.abort();
+		cancelPendingFrameWait: (scrubbing: boolean) => {
+			const start = pendingStart;
+			if (start) {
+				clearTimeout(scrubIdleTimer);
+				if (scrubbing) {
+					// Let one first frame land while targets keep arriving. Once the
+					// playhead settles, a stalled start must yield to the final target.
+					scrubIdleTimer = setTimeout(() => start.abort(), 100);
+				} else {
+					start.abort();
+				}
+			}
+
 			if (videoFrameIterator?.isWaitingForFrame()) {
 				videoFrameIterator.destroy();
 				videoFrameIterator = null;
@@ -598,6 +611,7 @@ export const videoIteratorManager = async ({
 			}
 
 			destroyed = true;
+			clearTimeout(scrubIdleTimer);
 			pendingStart?.abort();
 			onCanvasUpdated = null;
 			releaseSink();

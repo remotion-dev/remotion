@@ -660,7 +660,12 @@ export class MediaPlayer {
 					intent.playing &&
 					intent.revision === this.lastTimelineSeek?.revision &&
 					time >= this.lastRequestedTime;
-		if (!continuesPlayback) this.videoIteratorManager?.cancelPendingFrameWait();
+		if (!continuesPlayback) {
+			this.videoIteratorManager?.cancelPendingFrameWait(
+				intent !== 'discontinuity' &&
+					(!this.playing || this.globalPlaybackRate < 0),
+			);
+		}
 
 		this.lastRequestedTime = time;
 		if (intent === 'discontinuity') {

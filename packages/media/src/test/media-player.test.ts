@@ -60,6 +60,7 @@ const makeAudioPlayer = (
 						| 'bufferState'
 						| 'durationInFrames'
 						| 'playbackRate'
+						| 'pauseWhenBuffering'
 						| 'trimBefore'
 						| 'trimAfter'
 						| 'loop'
@@ -96,7 +97,7 @@ const makeAudioPlayer = (
 		getEffects: options?.getEffects ?? (() => []),
 		getEffectChainState: options?.getEffectChainState ?? (() => null),
 		maxCanvasSinkFrameSize: null,
-		pauseWhenBuffering: true,
+		pauseWhenBuffering: options?.pauseWhenBuffering ?? true,
 		catchUpOnStart: null,
 		onError,
 	});
@@ -337,6 +338,77 @@ test('the startup hold follows volume while audio is still loading', async () =>
 		await sharedAudioContext.audioContext.close();
 	}
 });
+
+test.each([
+	{mode: 'paused drag', reverse: false, interval: 16, count: 27, decodeMs: 100},
+	{
+		mode: 'reverse playback',
+		reverse: true,
+		interval: 33,
+		count: 15,
+		decodeMs: 125,
+	},
+])(
+	'paints frames during $mode and lands on the last target',
+	async ({reverse, interval, count, decodeMs}) => {
+		const canvas = document.createElement('canvas');
+		const paint = vi.fn();
+		const player = makeAudioPlayer(null, null, 'video', {
+			src: '/2997fps.webm',
+			canvas,
+			onVideoFrameCallback: paint,
+			pauseWhenBuffering: !reverse,
+		});
+		const {samples} = VideoSampleSink.prototype;
+		const sleep = (ms: number) =>
+			new Promise<void>((resolve) => setTimeout(resolve, ms));
+		const slow = vi
+			.spyOn(VideoSampleSink.prototype, 'samples')
+			.mockImplementation(function (this: VideoSampleSink, ...args) {
+				const iterator = samples.apply(this, args);
+				const next = iterator.next.bind(iterator);
+				let first = true;
+				iterator.next = async (...params) => {
+					if (first) {
+						first = false;
+						await sleep(decodeMs);
+					}
+
+					return next(...params);
+				};
+
+				return iterator;
+			});
+		try {
+			expect((await player.initialize(1, true, 1, 0)).type).toBe('success');
+			if (reverse) {
+				await player.setGlobalPlaybackRate(-1, 1);
+				player.play();
+			}
+
+			paint.mockClear();
+			const seeks: Promise<void>[] = [];
+			for (let tick = 1; tick <= count; tick++) {
+				await sleep(interval);
+				seeks.push(
+					player.seekTo(1 - tick / 30, {
+						revision: reverse ? 0 : tick,
+						playing: reverse,
+					}),
+				);
+			}
+
+			expect(paint.mock.calls.length).toBeGreaterThan(1);
+			await Promise.all(seeks);
+			expect(player.videoIteratorManager!.getPlainFrameTime(null)).toBeCloseTo(
+				1 - count / 30,
+			);
+		} finally {
+			slow.mockRestore();
+			await player.dispose();
+		}
+	},
+);
 
 test('seeking away and disposing both unblock a pending video sample', async () => {
 	let activeBlocks = 0;
