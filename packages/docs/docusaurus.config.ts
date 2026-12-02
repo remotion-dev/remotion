@@ -126,7 +126,7 @@ const config: Config = {
 						{to: '/lambda', label: 'Lambda'},
 						{to: '/docs/editor-starter', label: 'Editor Starter'},
 						{to: '/docs/timeline', label: 'Timeline'},
-						{to: 'https://remotion.dev/convert', label: 'Convert'},
+						{to: 'pathname:///convert', target: '_self', label: 'Convert'},
 					],
 				},
 				{
@@ -137,7 +137,7 @@ const config: Config = {
 						{to: '/elements/libraries', label: 'Elements'},
 						{to: '/effects', label: 'Effects'},
 						{to: '/templates', label: 'Templates'},
-						{to: 'https://remotion.dev/prompts', label: 'Prompts'},
+						{to: '/prompts', label: 'Prompts'},
 						{to: 'learn', label: 'Learn'},
 						{
 							to: '/docs/resources',
@@ -155,16 +155,16 @@ const config: Config = {
 					position: 'left',
 					items: [
 						{
-							to: 'https://www.remotion.dev/pricing',
+							to: 'pathname:///pricing',
 							label: 'License + Pricing',
 							target: '_self',
 						},
 						{
-							to: 'https://www.remotion.dev/dashboard',
+							to: 'pathname:///dashboard',
 							label: 'Dashboard',
 							target: '_self',
 						},
-						{to: 'https://www.remotion.dev/store', label: 'Store'},
+						{to: 'pathname:///store', label: 'Store', target: '_self'},
 						{to: 'success-stories', label: 'Success Stories'},
 						{to: 'experts', label: 'Experts'},
 						{to: 'about', label: 'About us'},
