@@ -1,4 +1,4 @@
-We welcome contributions to Remotion! Please read the [contribution guide](https://remotion.dev/docs/contributing) before you start. It explains which pull requests we merge, the pull request limit and how to use AI agents.
+We welcome contributions to Remotion! Please read the [contribution guide](https://remotion.dev/docs/contributing) before you start. It lists the rules for contributors.
 
 ## Contribution guide
 
