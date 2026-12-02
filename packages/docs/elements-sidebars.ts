@@ -9,11 +9,6 @@ import {
 
 const sidebars: SidebarsConfig = {
 	elementsSidebar: [
-		{
-			type: 'doc',
-			id: 'libraries',
-			className: 'catalog-sidebar-back',
-		},
 		...catalogSidebarRoots('elements', {
 			type: 'category',
 			label: 'Elements',
