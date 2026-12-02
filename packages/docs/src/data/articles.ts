@@ -208,10 +208,10 @@ export const articles = [
 	},
 	{
 		id: 'ai/mcp',
-		title: "Remotion's Model Context Protocol (shut down)",
+		title: 'Remotion MCP server',
 		relativePath: 'docs/ai/mcp.mdx',
 		compId: 'articles-docs-ai-mcp',
-		crumb: 'AI',
+		crumb: 'Agents',
 		noAi: false,
 		slug: 'ai/mcp',
 	},

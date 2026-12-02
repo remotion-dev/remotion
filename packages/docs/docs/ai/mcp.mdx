@@ -1,33 +1,23 @@
 ---
 image: https://remotion.media/docs/generated/articles-docs-ai-mcp.png
-crumb: 'AI'
-title: Remotion's Model Context Protocol (shut down)
-sidebar_label: MCP (shut down)
-unlisted: true
+crumb: 'Agents'
+title: Remotion MCP server
+sidebar_label: MCP server
 ---
 
-:::warning Shut down
-The hosted Remotion MCP server was shut down on October 26, 2026 and is no longer available.
+The Remotion MCP server gives your agent access to Remotion Agent Skills, license checkout, and team management.
 
-Install [Remotion Agent Skills](/docs/agents/skills) and use `/remotion-docs` instead.
-:::
+## Connect your agent
 
-## Why was the MCP shut down?
+In your agent’s MCP settings, add a remote server with the URL `https://remotion.dev/mcp` and select **Streamable HTTP** if it asks for a transport.
+When your agent requests access to your account, follow the sign-in link and authorize the connection in your browser.
 
-- Its data could be less current than the Remotion documentation.
-- Remotion paid the token costs for MCP requests.
-- Installing MCP servers was difficult, and agents did not invoke them reliably.
-- It duplicated the `/remotion-docs` skill.
+## Use the server
 
-## Migrate to `/remotion-docs`
+**Read a skill.** Ask your agent to find the Remotion skill for your task and read its instructions. See the [Agent Skills directory](/docs/agents/skills).
 
-<Step>1</Step> Remove `remotion-documentation` from the MCP configuration in your editor.<br />
-<Step>2</Step> Install the Remotion Agent Skills from your Remotion project:
+**Buy a license.** Tell your agent which project, billing period, and license configuration to use. For example, ask for “a monthly Automators license for our Video API project with three creator seats and 2,000 renders per month.” After you accept the license terms, your agent offers to open Stripe Checkout or gives you a checkout link. Review the price and complete the purchase in Stripe.
 
-```bash title="Terminal"
-npx remotion skills add
-```
+**Manage your team.** Ask your agent to list the members and pending invitations for a project. Owners can invite people, change their roles, remove members, or revoke invitations. For example, ask “Invite alex@example.com to the Video API project as a member.”
 
-<Step>3</Step> Ask your coding agent to use `/remotion-docs` when it needs current Remotion documentation.
-
-Restart the coding agent if it does not detect the newly installed skills.
+If your editor still has a `remotion-documentation` entry from the documentation server retired in October 2026, replace it with the server URL above.

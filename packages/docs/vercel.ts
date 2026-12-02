@@ -2,6 +2,12 @@ import {routes, type VercelConfig} from '@vercel/config/v1';
 import {getTransformedRoutes} from '@vercel/routing-utils';
 
 const accountOrigin = 'https://www.remotion.pro';
+const apexHost = {type: 'host' as const, value: 'remotion\\.dev'};
+const mcpPaths = [
+	'/mcp',
+	'/.well-known/oauth-protected-resource/mcp',
+	'/.well-known/oauth-authorization-server',
+];
 const accountHosts = [
 	{
 		type: 'host' as const,
@@ -27,6 +33,7 @@ const accountPaths = [
 	'/magic-link',
 	'/change-email',
 	'/api/:path*',
+	...mcpPaths,
 ];
 
 const browserStudioIsolationHeaders = [
@@ -114,6 +121,11 @@ const siteConfig: VercelConfig = {
 		]),
 	],
 	rewrites: [
+		...mcpPaths.map((source) => ({
+			source,
+			destination: `${accountOrigin}${source}`,
+			has: [apexHost],
+		})),
 		{
 			source: '/portal-sitemap.xml',
 			destination: `${accountOrigin}/sitemap.xml`,
@@ -167,6 +179,13 @@ const siteConfig: VercelConfig = {
 		})),
 	],
 	redirects: [
+		// Keep the MCP resource on its original host so clients preserve their
+		// Authorization header. The apex project domain must serve this deployment.
+		routes.redirect(
+			'/:path((?!mcp/?$|\\.well-known/oauth-protected-resource/mcp/?$|\\.well-known/oauth-authorization-server/?$).*)',
+			'https://www.remotion.dev/:path',
+			{permanent: true, has: [apexHost]},
+		),
 		...accountPaths
 			.filter((source) => source !== '/pricing')
 			.map((source) => {
@@ -797,7 +816,13 @@ export const config = {
 							type: 'request.headers',
 							op: 'set',
 							target: {key: 'x-remotion-public-origin'},
-							args: 'https://www.remotion.dev',
+							args: route.has?.some(
+								(condition) =>
+									condition.type === 'host' &&
+									condition.value === apexHost.value,
+							)
+								? 'https://remotion.dev'
+								: 'https://www.remotion.dev',
 						},
 					],
 				}
