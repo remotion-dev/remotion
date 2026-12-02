@@ -14,7 +14,7 @@ export const TableOfContents: React.FC = () => {
 					<strong>{'Plugins'}</strong>
 					<div>Use Remotion with AI coding agents</div>
 				</TOCItem>
-				<TOCItem link="/docs/ai/mcp">
+				<TOCItem link="/docs/agents/mcp">
 					<strong>{'MCP server'}</strong>
 					<div>Read skills, buy a license, and manage team members</div>
 				</TOCItem>

@@ -71,4 +71,5 @@ This is a guide to the main documentation topics. Fetch the linked Markdown page
 - [Make videos with coding agents](https://www.remotion.dev/docs/agents.md)
 - [Agent Skills](https://www.remotion.dev/docs/agents/skills.md)
 - [Plugins](https://www.remotion.dev/docs/agents/plugins.md)
+- [Remotion MCP server](https://www.remotion.dev/docs/agents/mcp.md)
 - [WebMCP](https://www.remotion.dev/docs/agents/webmcp.md)
