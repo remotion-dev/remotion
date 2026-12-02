@@ -26,7 +26,7 @@ const StatItem: React.FC<{
 
 export const InstallsPerMonth: React.FC = () => (
 	<StatItem
-		value="6M+"
+		value="10M+"
 		label="installs/mo"
 		icon={
 			<svg
@@ -89,7 +89,7 @@ export const Since2021: React.FC = () => (
 
 export const GitHubStars: React.FC = () => (
 	<StatItem
-		value="76K"
+		value="77K"
 		label="stars"
 		icon={
 			<svg
