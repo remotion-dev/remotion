@@ -34,16 +34,13 @@ We can lift this limit for trusted contributors. Contact us if it gets in your w
 
 ## Using AI agents
 
-Pull requests written with AI coding agents are welcome. The repository contains [Agent Skills](https://github.com/remotion-dev/remotion/tree/main/.agents/skills) that help agents follow our conventions.
+Issues and pull requests written with AI agents are welcome under these conditions:
 
-The author of a pull request is responsible for it, regardless of who wrote the code. Before a pull request is submitted, a human must:
+- A human must run the submitted code and test the new behavior.
+- A human must read the submitted documentation changes.
+- A bug report must include steps to reproduce the bug. A human must have followed them and seen the bug happen.
 
-- Reproduce the problem.
-- Run the code and test the new behavior.
-- Read all documentation changes.
-- Read the whole diff and remove what is not needed.
-
-We close pull requests that were generated in bulk or not reviewed by their author.
+We close issues and pull requests that were generated in bulk.
 
 ## License
 
@@ -91,6 +88,8 @@ bun run watch
 ```
 
 <Step>6</Step> You can start making changes!
+
+The repository contains [Agent Skills](https://github.com/remotion-dev/remotion/tree/main/.agents/skills) that help AI agents follow our conventions.
 
 ## Testing your changes
 
