@@ -14,6 +14,7 @@ export default function DocRootLayoutWrapper(props: Props): ReactNode {
 	if (
 		sidebar?.name !== 'elementsSidebar' &&
 		sidebar?.name !== 'effectsSidebar' &&
+		sidebar?.name !== 'transitionsSidebar' &&
 		pathname.replace(/\/$/, '') !== '/elements/libraries'
 	) {
 		return <DocRootLayout {...props} />;

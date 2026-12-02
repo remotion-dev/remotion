@@ -46,7 +46,7 @@ const sidebars: SidebarsConfig = {
 		{
 			type: 'link',
 			label: 'Transitions',
-			href: '/docs/transitions/presentations',
+			href: '/transitions/',
 			className: 'catalog-sidebar-root',
 		},
 		{

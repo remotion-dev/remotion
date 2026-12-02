@@ -33,7 +33,7 @@ const catalogRootIcons: Record<
 > = {
 	'/elements/': StudioInternals.BrowseElementsIcon,
 	'/effects/': StudioInternals.EffectsIcon,
-	'/docs/transitions/presentations': (props) => (
+	'/transitions/': (props) => (
 		<svg {...lineIconProps} {...props}>
 			<rect x="3.5" y="5" width="17" height="14" rx="2" />
 			<path d="M15.5 5v14M7 12h5.5M10.5 9.5 13 12l-2.5 2.5" />
