@@ -11,19 +11,16 @@ import templateStyles from './TemplateLibrary.module.css';
 const paidTemplates = [
 	{
 		label: 'Editor Starter',
-		description: 'A boilerplate for starting your own video editor',
 		href: 'https://www.remotion.dev/store/editor-starter',
 		icon: <EditorIcon />,
 	},
 	{
 		label: 'Watercolor Map',
-		description: 'A beautiful 2D map for travel videos',
 		href: 'https://www.remotion.dev/store/watercolor-map',
 		icon: <SkiaIcon />,
 	},
 	{
 		label: '<Timeline />',
-		description: 'A copy pasteable component for timeline-based editing',
 		href: 'https://www.remotion.dev/store/timeline',
 		icon: <TimelineIcon />,
 	},
@@ -47,11 +44,12 @@ export const TemplateLibrary: React.FC = () => {
 									className={styles.card}
 									to={`/templates/${template.cliId}`}
 								>
-									<div className={styles.preview}>
+									<div
+										className={`${styles.preview} ${templateStyles.mediaPreview}`}
+									>
 										<img
 											alt=""
 											className={styles.previewMedia}
-											style={{objectFit: 'cover'}}
 											loading="lazy"
 											decoding="async"
 											src={
@@ -65,9 +63,6 @@ export const TemplateLibrary: React.FC = () => {
 										<span className={styles.title}>
 											{template.homePageLabel}
 										</span>
-										<span className={templateStyles.description}>
-											{template.description}
-										</span>
 									</div>
 								</Link>
 							</li>
@@ -79,7 +74,7 @@ export const TemplateLibrary: React.FC = () => {
 						Paid templates
 					</h2>
 					<ul className={styles.grid} role="list">
-						{paidTemplates.map(({label, description, href, icon}) => (
+						{paidTemplates.map(({label, href, icon}) => (
 							<li key={href} className={styles.cardItem}>
 								<Link className={styles.card} to={href}>
 									<div
@@ -89,9 +84,6 @@ export const TemplateLibrary: React.FC = () => {
 									</div>
 									<div className={styles.content}>
 										<span className={styles.title}>{label}</span>
-										<span className={templateStyles.description}>
-											{description}
-										</span>
 									</div>
 								</Link>
 							</li>
