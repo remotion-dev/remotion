@@ -125,7 +125,8 @@ test('batches sequence and effect easing changes into one undo entry', () => {
 		expect(effectOutput).toContain('easing: [Easing.bezier(0.42, 0, 1, 1)]');
 		expect(getUndoStack()).toHaveLength(1);
 
-		expect(replaySourceHistory('undo', null)).toEqual({
+		const entryId = getUndoStack().at(-1)!.id;
+		expect(replaySourceHistory('undo', entryId)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,
@@ -133,7 +134,7 @@ test('batches sequence and effect easing changes into one undo entry', () => {
 		expect(readFileSync(sequenceFilePath, 'utf-8')).toBe(input);
 		expect(readFileSync(effectFilePath, 'utf-8')).toBe(input);
 
-		expect(replaySourceHistory('redo', null)).toEqual({
+		expect(replaySourceHistory('redo', entryId)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,

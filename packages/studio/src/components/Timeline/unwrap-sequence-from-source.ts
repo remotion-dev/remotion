@@ -17,10 +17,9 @@ export const unwrapSequenceFromSource = async ({
 }): Promise<void> => {
 	const request = {
 		fileName: nodePath.absolutePath,
-		compositionId,
 		nodePath: nodePath.nodePath,
 	};
-	const eligibility = await unwrapNode({...request, dryRun: true});
+	const eligibility = await unwrapNode({...request, mode: 'check'});
 	if (!eligibility.success) {
 		throw new Error(eligibility.reason);
 	}
@@ -34,7 +33,7 @@ export const unwrapSequenceFromSource = async ({
 		return;
 	}
 
-	const result = await unwrapNode({...request, dryRun: false});
+	const result = await unwrapNode({...request, mode: 'edit', compositionId});
 	if (!result.success) {
 		throw new Error(result.reason);
 	}

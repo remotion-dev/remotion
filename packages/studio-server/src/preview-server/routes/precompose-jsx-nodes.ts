@@ -23,21 +23,16 @@ import {
 export const precomposeJsxNodesHandler: ApiHandler<
 	PrecomposeJsxNodesRequest,
 	PrecomposeJsxNodesResponse
-> = ({
-	input: {
-		nodes,
-		dryRun,
-		compositionFile,
-		compositionId,
-		metadata,
-		existingCompositionIds,
-		name,
-	},
-	remotionRoot,
-	logLevel,
-}) =>
+> = ({input, remotionRoot, logLevel}) =>
 	withSourceFileWriteQueue((): Promise<PrecomposeJsxNodesResponse> => {
 		try {
+			const {
+				nodes,
+				compositionFile,
+				compositionId,
+				metadata,
+				existingCompositionIds,
+			} = input;
 			if (nodes.length === 0) {
 				throw new Error('No JSX sequences were selected');
 			}
@@ -80,7 +75,7 @@ export const precomposeJsxNodesHandler: ApiHandler<
 				compositionId,
 				metadata,
 				existingCompositionIds,
-				name,
+				name: input.mode === 'edit' ? input.name : null,
 			};
 			let result;
 			try {
@@ -97,7 +92,7 @@ export const precomposeJsxNodesHandler: ApiHandler<
 				});
 			}
 
-			if (dryRun) {
+			if (input.mode !== 'edit') {
 				return Promise.resolve({
 					success: true,
 					canPrecompose: true,

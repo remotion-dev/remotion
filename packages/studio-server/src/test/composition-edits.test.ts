@@ -316,7 +316,7 @@ const expectCompositionEditUndoRedo = async <
 
 		const undoResponse = await undoHandler(
 			getHandlerOptions({
-				input: {expectedEntryId: getUndoStack().at(-1)?.id ?? null},
+				input: {expectedEntryId: getUndoStack().at(-1)!.id},
 				entryPoint,
 				remotionRoot,
 			}),
@@ -328,7 +328,7 @@ const expectCompositionEditUndoRedo = async <
 
 		const redoResponse = await redoHandler(
 			getHandlerOptions({
-				input: {expectedEntryId: getRedoStack().at(-1)?.id ?? null},
+				input: {expectedEntryId: getRedoStack().at(-1)!.id},
 				entryPoint,
 				remotionRoot,
 			}),
@@ -517,7 +517,7 @@ export const Destination = () => <Folder name="Destination"><Component /></Folde
 
 		const undoResponse = await undoHandler(
 			getHandlerOptions({
-				input: {expectedEntryId: getUndoStack().at(-1)?.id ?? null},
+				input: {expectedEntryId: getUndoStack().at(-1)!.id},
 				entryPoint,
 				remotionRoot,
 			}),
@@ -527,7 +527,7 @@ export const Destination = () => <Folder name="Destination"><Component /></Folde
 		expect(readFileSync(destinationFile, 'utf-8')).toBe(destinationContents);
 		const redoResponse = await redoHandler(
 			getHandlerOptions({
-				input: {expectedEntryId: getRedoStack().at(-1)?.id ?? null},
+				input: {expectedEntryId: getRedoStack().at(-1)!.id},
 				entryPoint,
 				remotionRoot,
 			}),
@@ -598,7 +598,7 @@ test('moveCompositionHandler pushes composition moves to root to undo and redo s
 
 		const undoResponse = await undoHandler(
 			getHandlerOptions({
-				input: {expectedEntryId: getUndoStack().at(-1)?.id ?? null},
+				input: {expectedEntryId: getUndoStack().at(-1)!.id},
 				entryPoint,
 				remotionRoot,
 			}),
@@ -823,7 +823,7 @@ test('addCompositionHandler creates compositions and timecoded imports with undo
 		);
 		const undoImport = await undoHandler(
 			getHandlerOptions({
-				input: {expectedEntryId: getUndoStack().at(-1)?.id ?? null},
+				input: {expectedEntryId: getUndoStack().at(-1)!.id},
 				entryPoint,
 				remotionRoot,
 			}),
@@ -834,7 +834,7 @@ test('addCompositionHandler creates compositions and timecoded imports with undo
 
 		const undoResponse = await undoHandler(
 			getHandlerOptions({
-				input: {expectedEntryId: getUndoStack().at(-1)?.id ?? null},
+				input: {expectedEntryId: getUndoStack().at(-1)!.id},
 				entryPoint,
 				remotionRoot,
 			}),
@@ -845,7 +845,7 @@ test('addCompositionHandler creates compositions and timecoded imports with undo
 
 		const redoResponse = await redoHandler(
 			getHandlerOptions({
-				input: {expectedEntryId: getRedoStack().at(-1)?.id ?? null},
+				input: {expectedEntryId: getRedoStack().at(-1)!.id},
 				entryPoint,
 				remotionRoot,
 			}),
@@ -966,7 +966,7 @@ test('addCompositionHandler creates an interactive Canvas Capture composition', 
 
 		const undoResponse = await undoHandler(
 			getHandlerOptions({
-				input: {expectedEntryId: getUndoStack().at(-1)?.id ?? null},
+				input: {expectedEntryId: getUndoStack().at(-1)!.id},
 				entryPoint,
 				remotionRoot,
 			}),

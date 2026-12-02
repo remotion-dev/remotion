@@ -17,6 +17,8 @@ import {reorderSequenceHandler} from '../preview-server/routes/reorder-sequence'
 import {splitSequencesHandler} from '../preview-server/routes/split-sequences';
 import {
 	clearUndoStackForTests,
+	getUndoStack,
+	getRedoStack,
 	replaySourceHistory,
 } from '../preview-server/undo-stack';
 import {lineContainingToNodePath} from './test-utils';
@@ -265,7 +267,10 @@ test('JSX structure routes broadcast node paths before edits and after committed
 		});
 
 		for (let i = 0; i < 4; i++) {
-			const undoResponse = replaySourceHistory('undo', null);
+			const undoResponse = replaySourceHistory(
+				'undo',
+				getUndoStack().at(-1)!.id,
+			);
 			if (!undoResponse.success || undoResponse.nodePathMutation === null) {
 				throw new Error('Expected undo to include a node path mutation');
 			}
@@ -283,7 +288,10 @@ test('JSX structure routes broadcast node paths before edits and after committed
 		expect(readFileSync(filePath, 'utf-8')).toBe(initialSource);
 
 		for (let i = 0; i < 4; i++) {
-			const redoResponse = replaySourceHistory('redo', null);
+			const redoResponse = replaySourceHistory(
+				'redo',
+				getRedoStack().at(-1)!.id,
+			);
 			if (!redoResponse.success || redoResponse.nodePathMutation === null) {
 				throw new Error('Expected redo to include a node path mutation');
 			}

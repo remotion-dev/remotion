@@ -18,12 +18,13 @@ import {
 } from './source-file-write-queue';
 
 export const wrapNodeHandler: ApiHandler<WrapNodeRequest, WrapNodeResponse> = ({
-	input: {fileName, compositionId, nodePath, wrapper, measuredSize, timing},
+	input,
 	remotionRoot,
 	logLevel,
 }) => {
 	return withSourceFileWriteQueue((): Promise<WrapNodeResponse> => {
 		try {
+			const {fileName, nodePath} = input;
 			const {absolutePath, fileRelativeToRoot} = resolveFileInsideProject({
 				remotionRoot,
 				fileName,
@@ -31,7 +32,7 @@ export const wrapNodeHandler: ApiHandler<WrapNodeRequest, WrapNodeResponse> = ({
 			});
 			const fileContents = readFileSync(absolutePath, 'utf-8');
 			const eligibility = canWrapNode({input: fileContents, nodePath});
-			if (wrapper === null) {
+			if (input.mode !== 'edit') {
 				return Promise.resolve({
 					success: true,
 					...eligibility,
@@ -39,6 +40,7 @@ export const wrapNodeHandler: ApiHandler<WrapNodeRequest, WrapNodeResponse> = ({
 				});
 			}
 
+			const {compositionId, wrapper, measuredSize, timing} = input;
 			const result = wrapNode({
 				project: {files: {[absolutePath]: fileContents}, rootDir: remotionRoot},
 				node: {filePath: absolutePath, nodePath},

@@ -698,7 +698,7 @@ export const createBrowserStudioProjectController = ({
 			return Promise.resolve({success: false, reason: 'Nothing to undo'});
 		}
 
-		if (expectedEntryId !== null && entry.id !== expectedEntryId) {
+		if (entry.id !== expectedEntryId) {
 			return Promise.resolve({
 				success: false,
 				reason: 'Source history changed',
@@ -753,7 +753,7 @@ export const createBrowserStudioProjectController = ({
 			return Promise.resolve({success: false, reason: 'Nothing to redo'});
 		}
 
-		if (expectedEntryId !== null && entry.id !== expectedEntryId) {
+		if (entry.id !== expectedEntryId) {
 			return Promise.resolve({
 				success: false,
 				reason: 'Source history changed',

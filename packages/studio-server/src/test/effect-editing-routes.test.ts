@@ -30,6 +30,7 @@ import {updateDefaultPropsHandler} from '../preview-server/routes/update-default
 import {
 	clearUndoStackForTests,
 	getUndoStack,
+	getRedoStack,
 	replaySourceHistory,
 } from '../preview-server/undo-stack';
 import {setWatchIgnoreNextChangePlugin} from '../preview-server/watch-ignore-next-change';
@@ -180,8 +181,9 @@ export const Comp = () => <>
 			true,
 		);
 		expect(getUndoStack()).toHaveLength(historyBeforeIdenticalReorder + 1);
+		const reorderId = getUndoStack().at(-1)!.id;
 		for (const direction of ['undo', 'redo'] as const) {
-			const restored = replaySourceHistory(direction, null);
+			const restored = replaySourceHistory(direction, reorderId);
 			if (!restored.success) throw new Error(restored.reason);
 			acceptMutation(restored.nodePathMutation);
 			expect(restored.nodePathMutation?.applyWithoutFastRefresh).toBe(true);
@@ -326,14 +328,14 @@ export const Comp = () => <>
 		).toEqual({success: true, nodePathMutation: null});
 		expect(sourceChanges).toHaveLength(changesBeforeNoopPaste);
 
-		const undoDelete = replaySourceHistory('undo', null);
+		const undoDelete = replaySourceHistory('undo', getUndoStack().at(-1)!.id);
 		if (!undoDelete.success || !undoDelete.nodePathMutation) {
 			throw new Error('Expected effect deletion undo receipt');
 		}
 
 		acceptMutation(undoDelete.nodePathMutation);
 		expect(readFileSync(filePath, 'utf-8')).toBe(beforeDeletion);
-		const undoPaste = replaySourceHistory('undo', null);
+		const undoPaste = replaySourceHistory('undo', getUndoStack().at(-1)!.id);
 		if (!undoPaste.success || !undoPaste.nodePathMutation) {
 			throw new Error('Expected animated paste undo receipt');
 		}
@@ -341,7 +343,7 @@ export const Comp = () => <>
 		acceptMutation(undoPaste.nodePathMutation);
 		expect(readFileSync(filePath, 'utf-8')).toBe(reordered);
 		expect(sequenceNodePath.nodePath).toEqual(pathBeforePaste);
-		const redoPaste = replaySourceHistory('redo', null);
+		const redoPaste = replaySourceHistory('redo', getRedoStack().at(-1)!.id);
 		if (!redoPaste.success || !redoPaste.nodePathMutation) {
 			throw new Error('Expected animated paste redo receipt');
 		}
@@ -380,7 +382,10 @@ export const Comp = () => <>
 			).toHaveLength(3);
 		}
 
-		const undoDuplicateAcrossFiles = replaySourceHistory('undo', null);
+		const undoDuplicateAcrossFiles = replaySourceHistory(
+			'undo',
+			getUndoStack().at(-1)!.id,
+		);
 		if (
 			!undoDuplicateAcrossFiles.success ||
 			!undoDuplicateAcrossFiles.nodePathMutation
@@ -409,7 +414,10 @@ export const Comp = () => <>
 			).toHaveLength(1);
 		}
 
-		const undoDeleteAcrossFiles = replaySourceHistory('undo', null);
+		const undoDeleteAcrossFiles = replaySourceHistory(
+			'undo',
+			getUndoStack().at(-1)!.id,
+		);
 		if (
 			!undoDeleteAcrossFiles.success ||
 			!undoDeleteAcrossFiles.nodePathMutation
@@ -506,7 +514,9 @@ test('external changes reject queued codemods and preserve later source after co
 			release = resolve;
 		});
 		const blocking = withSourceFileWriteQueue(() => held);
-		const queued = withSourceMutationGuard(before, null, () => add(filePath));
+		const queued = withSourceMutationGuard(before, 'blocked-edit', () =>
+			add(filePath),
+		);
 		const rejected = queued.catch((error: Error) => error.message);
 		writeFileSync(filePath, external);
 		release();
@@ -515,17 +525,21 @@ test('external changes reject queued codemods and preserve later source after co
 		expect(readFileSync(filePath, 'utf8')).toBe(external);
 		expect(events).toContain('external-source-changed');
 		expect(events).not.toContain('sequence-node-paths-remapped');
-		expect(replaySourceHistory('undo', null).success).toBe(false);
+		expect(replaySourceHistory('undo', 'blocked-edit').success).toBe(false);
 
 		const independent = await withSourceMutationGuard(other, null, () =>
 			add(otherFile),
 		);
 		expect(independent.success).toBe(true);
 		expect(readFileSync(otherFile, 'utf8')).toContain('brightness({');
-		expect(replaySourceHistory('undo', null).success).toBe(true);
+		expect(replaySourceHistory('undo', getUndoStack().at(-1)!.id).success).toBe(
+			true,
+		);
 		expect(readFileSync(otherFile, 'utf8')).toBe(original);
 		const fresh = guard(filePath);
-		const completed = withSourceMutationGuard(fresh, null, () => add(filePath));
+		const completed = withSourceMutationGuard(fresh, 'superseded-edit', () =>
+			add(filePath),
+		);
 		await Promise.resolve();
 		expect(readFileSync(filePath, 'utf8')).toContain('brightness({');
 		const newest = original.replace('width={100}', 'width={300}');
@@ -533,7 +547,7 @@ test('external changes reject queued codemods and preserve later source after co
 		const result = await completed;
 		expect(result.success).toBe(true);
 		expect(readFileSync(filePath, 'utf8')).toBe(newest);
-		expect(replaySourceHistory('undo', null).success).toBe(false);
+		expect(replaySourceHistory('undo', 'superseded-edit').success).toBe(false);
 		expect(readFileSync(otherFile, 'utf8')).toBe(original);
 		expect(readFileSync(filePath, 'utf8')).toBe(newest);
 
@@ -549,8 +563,9 @@ test('external changes reject queued codemods and preserve later source after co
 		expect(readFileSync(filePath, 'utf8').match(/brightness\(/g)).toHaveLength(
 			2,
 		);
+		const lastEdit = getUndoStack().at(-1)!.id;
 		writeFileSync(filePath, original);
-		expect(replaySourceHistory('undo', null).success).toBe(false);
+		expect(replaySourceHistory('undo', lastEdit).success).toBe(false);
 		expect(readFileSync(filePath, 'utf8')).toBe(original);
 	} finally {
 		release();
@@ -933,7 +948,9 @@ export const Root = () => <Composition id="Comp" component={Comp} width={100} he
 					await expectBundlerUpdates(null);
 				}
 
-				expect(replaySourceHistory('undo', null).success).toBe(true);
+				expect(
+					replaySourceHistory('undo', getUndoStack().at(-1)!.id).success,
+				).toBe(true);
 				expect(readFileSync(filePath, 'utf-8')).toBe(reordered);
 				await expectBundlerUpdates(null);
 				for (const echo of value === '0.5'
@@ -991,7 +1008,9 @@ export const Root = () => <Composition id="Comp" component={Comp} width={100} he
 				'<Solid name="preset" />',
 			);
 			await expectBundlerUpdates(readFileSync(filePath, 'utf-8'));
-			expect(replaySourceHistory('undo', null).success).toBe(true);
+			expect(
+				replaySourceHistory('undo', getUndoStack().at(-1)!.id).success,
+			).toBe(true);
 			expect(readFileSync(filePath, 'utf-8')).toBe(reordered);
 			await expectBundlerUpdates(reordered);
 

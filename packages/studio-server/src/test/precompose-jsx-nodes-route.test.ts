@@ -57,8 +57,9 @@ test('pre-compose route suggests a name, reports name conflicts and applies a re
 	writeFileSync(rootPath, rootSource);
 	const precompose = (
 		search: string,
-		name: {compositionId: string; componentName: string} | null,
-		dryRun: boolean,
+		action:
+			| {mode: 'check'}
+			| {mode: 'edit'; name: {compositionId: string; componentName: string}},
 	) =>
 		precomposeJsxNodesHandler({
 			binariesDirectory: null,
@@ -87,18 +88,17 @@ test('pre-compose route suggests a name, reports name conflicts and applies a re
 				compositionId: 'Main',
 				existingCompositionIds: ['Main'],
 				metadata: {width: 1920, height: 1080, fps: 30, durationInFrames: 300},
-				name,
-				dryRun,
+				...action,
 			},
 		});
 
 	try {
-		expect(await precompose('name="Dynamic"', null, true)).toMatchObject({
+		expect(await precompose('name="Dynamic"', {mode: 'check'})).toMatchObject({
 			success: true,
 			canPrecompose: false,
 			invalidName: false,
 		});
-		expect(await precompose('name="Chart title"', null, true)).toEqual({
+		expect(await precompose('name="Chart title"', {mode: 'check'})).toEqual({
 			success: true,
 			canPrecompose: true,
 			reason: null,
@@ -107,11 +107,10 @@ test('pre-compose route suggests a name, reports name conflicts and applies a re
 			newCompositionId: 'ChartTitle',
 		});
 		expect(
-			await precompose(
-				'name="Chart title"',
-				{compositionId: 'title', componentName: 'Title'},
-				false,
-			),
+			await precompose('name="Chart title"', {
+				mode: 'edit',
+				name: {compositionId: 'title', componentName: 'Title'},
+			}),
 		).toEqual({
 			success: true,
 			canPrecompose: false,
@@ -125,11 +124,10 @@ test('pre-compose route suggests a name, reports name conflicts and applies a re
 		expect(readFileSync(rootPath, 'utf-8')).toBe(rootSource);
 
 		expect(
-			await precompose(
-				'name="Chart title"',
-				{compositionId: 'chart-title', componentName: 'ChartTitle'},
-				false,
-			),
+			await precompose('name="Chart title"', {
+				mode: 'edit',
+				name: {compositionId: 'chart-title', componentName: 'ChartTitle'},
+			}),
 		).toMatchObject({
 			success: true,
 			canPrecompose: true,

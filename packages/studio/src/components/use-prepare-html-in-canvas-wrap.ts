@@ -210,12 +210,9 @@ export const usePrepareHtmlInCanvasWrap = () => {
 			});
 			const {compositionId} = canvasContent;
 			const eligibility = await wrapNode({
+				mode: 'check',
 				fileName: nodePath.absolutePath,
-				compositionId,
 				nodePath: nodePath.nodePath,
-				wrapper: null,
-				measuredSize: null,
-				timing: null,
 			});
 			if (!eligibility.success) {
 				throw new Error(eligibility.reason);

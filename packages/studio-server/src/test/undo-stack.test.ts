@@ -122,7 +122,7 @@ test.each(writes)('two-file replay conflict after the %s write', (after) => {
 		expect(getSourceHistorySnapshot().undo).toEqual([
 			{id, operationId: 'redo', order: 3},
 		]);
-		expect(replaySourceHistory('undo', null).success).toBe(true);
+		expect(replaySourceHistory('undo', id).success).toBe(true);
 		expect(publishedMutations).toHaveLength(3);
 		publishedMutations.length = 0;
 		const triggerFile = after === 'first' ? firstFile : secondFile;

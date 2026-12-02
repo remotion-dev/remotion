@@ -1854,20 +1854,16 @@ const createBoundBrowserStudioOperations = (
 		}
 	};
 
-	const unwrapNode: BrowserStudioOperations['unwrapNode'] = ({
-		fileName,
-		compositionId,
-		nodePath,
-		dryRun,
-	}) => {
+	const unwrapNode: BrowserStudioOperations['unwrapNode'] = (request) => {
 		try {
+			const {fileName, nodePath} = request;
 			const project = getProject();
 			const filePath = findProjectFile({project, filePath: fileName});
 			const canUnwrap = canUnwrapNode({
 				input: project.files[filePath],
 				nodePath,
 			});
-			if (dryRun) {
+			if (request.mode !== 'edit') {
 				return Promise.resolve({
 					success: true,
 					canUnwrap,
@@ -1882,7 +1878,11 @@ const createBoundBrowserStudioOperations = (
 				timelineSelection:
 					childNodePath === null
 						? null
-						: {compositionId, absolutePath: filePath, nodePath: childNodePath},
+						: {
+								compositionId: request.compositionId,
+								absolutePath: filePath,
+								nodePath: childNodePath,
+							},
 				mutate: (current) => applyCodemodChanges(current, result.changes),
 				nodePathMutationFiles: getNodePathMutationFiles(result),
 			});
@@ -1896,22 +1896,16 @@ const createBoundBrowserStudioOperations = (
 		}
 	};
 
-	const wrapNode: BrowserStudioOperations['wrapNode'] = ({
-		fileName,
-		compositionId,
-		nodePath,
-		wrapper,
-		measuredSize,
-		timing,
-	}) => {
+	const wrapNode: BrowserStudioOperations['wrapNode'] = (request) => {
 		try {
+			const {fileName, nodePath} = request;
 			const project = getProject();
 			const filePath = findProjectFile({project, filePath: fileName});
 			const eligibility = canWrapNode({
 				input: project.files[filePath],
 				nodePath,
 			});
-			if (wrapper === null) {
+			if (request.mode !== 'edit') {
 				return Promise.resolve({
 					success: true,
 					...eligibility,
@@ -1919,6 +1913,7 @@ const createBoundBrowserStudioOperations = (
 				});
 			}
 
+			const {compositionId, wrapper, measuredSize, timing} = request;
 			const result = wrapNodeCodemod({
 				project,
 				node: {filePath, nodePath},
@@ -1962,16 +1957,17 @@ const createBoundBrowserStudioOperations = (
 		}
 	};
 
-	const precomposeJsxNodes: BrowserStudioOperations['precomposeJsxNodes'] = ({
-		nodes,
-		dryRun,
-		compositionFile,
-		compositionId,
-		metadata,
-		existingCompositionIds,
-		name,
-	}) => {
+	const precomposeJsxNodes: BrowserStudioOperations['precomposeJsxNodes'] = (
+		request,
+	) => {
 		try {
+			const {
+				nodes,
+				compositionFile,
+				compositionId,
+				metadata,
+				existingCompositionIds,
+			} = request;
 			if (nodes.length === 0) {
 				throw new Error('No JSX sequences were selected');
 			}
@@ -1997,7 +1993,7 @@ const createBoundBrowserStudioOperations = (
 				compositionId,
 				metadata,
 				existingCompositionIds,
-				name,
+				name: request.mode === 'edit' ? request.name : null,
 			};
 			let result: ReturnType<typeof precomposeJsxNodesCodemod>;
 			try {
@@ -2014,7 +2010,7 @@ const createBoundBrowserStudioOperations = (
 				});
 			}
 
-			if (dryRun) {
+			if (request.mode !== 'edit') {
 				return Promise.resolve({
 					success: true,
 					canPrecompose: true,

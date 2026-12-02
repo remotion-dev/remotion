@@ -2,7 +2,6 @@ import type {
 	AddEffectRequest,
 	PasteEffectsRequest,
 	ReorderEffectRequest,
-	UndoRequest,
 } from '@remotion/studio-shared';
 import {
 	getAllSchemaKeys,
@@ -38,7 +37,7 @@ type Target = {
 	type: string | null;
 };
 type EffectPreview = {
-	entryId: string | null;
+	entryId: string;
 	files: string[];
 	operations: EffectOperation[];
 	dependency: EffectPreview | null;
@@ -64,7 +63,7 @@ const rollbackPreview = (preview: EffectPreview) => {
 	if (preview.failed) return;
 	preview.failed = true;
 	pending.delete(preview);
-	if (preview.entryId !== null && previews.get(preview.entryId) === preview) {
+	if (previews.get(preview.entryId) === preview) {
 		previews.delete(preview.entryId);
 	}
 
@@ -172,7 +171,7 @@ const placeholderDefinition = (name: string): EffectDefinition<unknown> => ({
 export const captureOptimisticEffectMutation = (
 	endpoint: StudioSourceOperation,
 	body: unknown,
-	operationId: string,
+	entryId: string,
 ) => {
 	const operations: EffectOperation[] = [];
 	const bindings: ({
@@ -209,16 +208,13 @@ export const captureOptimisticEffectMutation = (
 			: endpoint === '/api/redo'
 				? 'redo'
 				: null;
-	const entryId =
-		direction === null ? operationId : (body as UndoRequest).expectedEntryId;
-	const recordedPreview =
-		direction !== null && entryId !== null ? previews.get(entryId) : null;
+	const recordedPreview = direction !== null ? previews.get(entryId) : null;
 	const preview: EffectPreview = {
 		entryId,
 		files: recordedPreview?.files ?? getSourceRequestFiles(body),
 		operations,
 		dependency:
-			direction !== null && entryId !== null
+			direction !== null
 				? ([...pending].findLast((item) => item.entryId === entryId) ?? null)
 				: null,
 		failed: false,
@@ -420,7 +416,7 @@ export const captureOptimisticEffectMutation = (
 	}
 
 	pending.add(preview);
-	if (direction === null) previews.set(operationId, preview);
+	if (direction === null) previews.set(entryId, preview);
 	const previewPreparation = Promise.all(
 		preparations.map(async ({operation, name, importPath, params}) => {
 			try {

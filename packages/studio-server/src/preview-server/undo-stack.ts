@@ -501,7 +501,7 @@ function rollbackSnapshots(
 
 export function replaySourceHistory(
 	direction: 'undo' | 'redo',
-	expectedEntryId: string | null,
+	expectedEntryId: string,
 ): UndoResponse {
 	const isUndo = direction === 'undo';
 	const from = isUndo ? undoStack : redoStack;
@@ -512,10 +512,7 @@ export function replaySourceHistory(
 	for (const snapshot of entry.snapshots)
 		registry.getExternalSourceRevision(snapshot.filePath);
 	validateSourceMutation();
-	if (
-		entry !== from.at(-1) ||
-		(expectedEntryId !== null && entry.id !== expectedEntryId)
-	) {
+	if (entry !== from.at(-1) || entry.id !== expectedEntryId) {
 		return {success: false, reason: 'Source history has changed'};
 	}
 

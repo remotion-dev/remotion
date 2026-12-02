@@ -8,7 +8,7 @@ export {
 	getPortableDownloadFilename,
 	validateStudioArtifactFilename,
 } from './validate-studio-artifact-filename';
-export {studioOperations} from './api-requests';
+export {studioOperations, type StudioOperationPolicy} from './api-requests';
 export {splitAnsi, stripAnsi} from './ansi';
 export type {TerminalId} from './terminal';
 export type {GitClientId} from './git-client';

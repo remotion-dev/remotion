@@ -169,7 +169,7 @@ test('splitSequencesHandler writes success and failure responses', async () => {
 		).toMatchObject({oldJsxName: null, newJsxName: 'Track'});
 		expect(getUndoStack().length).toBe(1);
 
-		const undo = replaySourceHistory('undo', null);
+		const undo = replaySourceHistory('undo', getUndoStack().at(-1)!.id);
 		expect(undo.success).toBe(true);
 		if (!undo.success || undo.nodePathMutation === null) {
 			throw new Error('Expected undo to include a node path mutation');

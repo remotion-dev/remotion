@@ -47,6 +47,7 @@ export const Comp = ({portrait}: {portrait: boolean}) => {
 
 		const result = await wrapNodeHandler({
 			input: {
+				mode: 'edit',
 				fileName: entryPoint,
 				compositionId,
 				nodePath: lineContainingToNodePath(input, '<Sequence'),

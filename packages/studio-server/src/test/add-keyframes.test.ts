@@ -151,14 +151,15 @@ test('addKeyframes batches sequence and effect adds into one undo entry', () => 
 		);
 		expect(getUndoStack()).toHaveLength(1);
 
-		expect(replaySourceHistory('undo', null)).toEqual({
+		const entryId = getUndoStack().at(-1)!.id;
+		expect(replaySourceHistory('undo', entryId)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,
 		});
 		expect(readFileSync(filePath, 'utf-8')).toBe(input);
 
-		expect(replaySourceHistory('redo', null)).toEqual({
+		expect(replaySourceHistory('redo', entryId)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,
