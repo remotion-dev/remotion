@@ -12,16 +12,53 @@ import React, {
 	useEffect,
 	useState,
 	type ReactNode,
+	type SVGProps,
 } from 'react';
 
 const ActiveCatalogCategoryContext = createContext<string | null>(null);
 
+const lineIconProps = {
+	xmlns: 'http://www.w3.org/2000/svg',
+	viewBox: '0 0 24 24',
+	fill: 'none',
+	stroke: 'currentColor',
+	strokeWidth: 1.5,
+	strokeLinecap: 'round',
+	strokeLinejoin: 'round',
+} as const;
+
+const catalogRootIcons: Record<
+	string,
+	React.FC<SVGProps<SVGSVGElement> & {readonly color: string}> | undefined
+> = {
+	elements: StudioInternals.BrowseElementsIcon,
+	effects: StudioInternals.EffectsIcon,
+	transitions: (props) => (
+		<svg {...lineIconProps} {...props}>
+			<rect x="3.5" y="5" width="17" height="14" rx="2" />
+			<path d="M15.5 5v14M7 12h5.5M10.5 9.5 13 12l-2.5 2.5" />
+		</svg>
+	),
+	templates: (props) => (
+		<svg {...lineIconProps} {...props}>
+			<rect x="3.5" y="5" width="17" height="14" rx="2" />
+			<path d="M3.5 9.5h17M9.5 9.5V19" />
+		</svg>
+	),
+	sfx: (props) => (
+		<svg {...lineIconProps} {...props}>
+			<path d="M4 10.5v3M8 7.5v9M12 4.5v15M16 7.5v9M20 10.5v3" />
+		</svg>
+	),
+};
+
 const CatalogSidebarRoot: React.FC<
 	Props & {
 		readonly item: Exclude<Props['item'], {type: 'html'}>;
-		readonly catalogPath: '/elements/' | '/effects/';
+		readonly catalogPath: string;
+		readonly Icon: NonNullable<(typeof catalogRootIcons)[string]>;
 	}
-> = ({item, catalogPath, activePath, onItemClick, level, tabIndex}) => {
+> = ({item, catalogPath, Icon, activePath, onItemClick, level, tabIndex}) => {
 	const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
 	const isCatalog = isSamePath(catalogPath, activePath);
 
@@ -81,11 +118,6 @@ const CatalogSidebarRoot: React.FC<
 		};
 	}, [isCatalog]);
 
-	const Icon =
-		catalogPath === '/elements/'
-			? StudioInternals.BrowseElementsIcon
-			: StudioInternals.EffectsIcon;
-
 	return (
 		<li className={clsx('menu__list-item', item.className)}>
 			<Link
@@ -128,13 +160,18 @@ export default function DocSidebarItemWrapper(props: Props): ReactNode {
 	const activeHeadingId = useContext(ActiveCatalogCategoryContext);
 	const catalogHref = item.customProps?.catalogHref;
 
-	if (
-		item.type !== 'html' &&
-		item.className?.split(' ').includes('catalog-sidebar-root') &&
-		(item.href === '/elements/' || item.href === '/effects/')
-	) {
+	const catalogRoot = item.customProps?.catalogRoot;
+	const RootIcon =
+		typeof catalogRoot === 'string' ? catalogRootIcons[catalogRoot] : undefined;
+
+	if (item.type !== 'html' && item.href && RootIcon) {
 		return (
-			<CatalogSidebarRoot {...props} item={item} catalogPath={item.href} />
+			<CatalogSidebarRoot
+				{...props}
+				item={item}
+				catalogPath={item.href}
+				Icon={RootIcon}
+			/>
 		);
 	}
 
