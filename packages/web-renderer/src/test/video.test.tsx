@@ -106,15 +106,17 @@ test('closes the decoded frame when onVideoFrame throws', async ({
 }) => {
 	const failure = new Error('Frame callback failed');
 	// cancelRender also rethrows the callback error from the extraction promise.
-	const onRejection = (event: PromiseRejectionEvent) => {
-		expect(event.reason).toBe(failure);
-		event.preventDefault();
-	};
+	const rethrow = new Promise<unknown>((resolve) => {
+		const onRejection = (event: PromiseRejectionEvent) => {
+			event.preventDefault();
+			resolve(event.reason);
+		};
 
-	window.addEventListener('unhandledrejection', onRejection);
-	onTestFinished(() =>
-		window.removeEventListener('unhandledrejection', onRejection),
-	);
+		window.addEventListener('unhandledrejection', onRejection);
+		onTestFinished(() =>
+			window.removeEventListener('unhandledrejection', onRejection),
+		);
+	});
 
 	let close: MockInstance<ImageBitmap['close']> | undefined;
 	const Component: React.FC = () => (
@@ -146,5 +148,6 @@ test('closes the decoded frame when onVideoFrame throws', async ({
 			frame: 1,
 		}),
 	).rejects.toBe(failure);
+	await expect(rethrow).resolves.toBe(failure);
 	expect(close).toHaveBeenCalledTimes(1);
 });
