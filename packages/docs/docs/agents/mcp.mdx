@@ -1,0 +1,61 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-ai-mcp.png
+crumb: 'Agents'
+title: Remotion MCP server
+sidebar_label: MCP server
+---
+
+The Remotion Model Context Protocol (MCP) server lets your agent read Remotion skills, open Stripe Checkout for a license, and manage the members of a Remotion project. Skills are public. Account tools use your Remotion account and project permissions.
+
+## Connect your agent
+
+The [Remotion agent plugins](/docs/agents/plugins) include the server. For manual setup, add `https://remotion.dev/mcp` to your agent’s MCP settings and select **Streamable HTTP**. In Codex CLI or Claude Code, use the corresponding command below.
+
+```bash title="Codex CLI"
+codex mcp add remotion --url https://remotion.dev/mcp
+```
+
+```bash title="Claude Code"
+claude mcp add --transport http remotion https://remotion.dev/mcp
+```
+
+If your editor still has a `remotion-documentation` entry from the documentation server retired in October 2026, replace it with `https://remotion.dev/mcp`.
+
+To connect your account, ask “Which Remotion projects do I belong to?” Follow your client’s OAuth sign-in prompt and authorize access in your browser. The `list_projects` tool takes no arguments and returns each project’s ID, your role, and the available billing periods. Use the returned `id` as `projectId` in subsequent calls.
+
+## Read a skill
+
+Clients that support **Skills over MCP** can call `skills/list` to discover skills, pass a returned URI to `skills/get` to list its files, and use `resources/read` to read a file.
+
+For licensing questions, checkout, and team management, read `skill://remotion-license/SKILL.md`. For example, ask “Use /remotion-license to list the members of my Video API project.” Browse the other [Remotion Agent Skills](/docs/agents/skills).
+
+## Buy a license
+
+Ask “Open checkout for our Video API project with three Creator seats and 2,000 monthly renders, billed monthly.” Any member of a project with the standard billing setup of a new project can call `buy_license` to start prepaid checkout. After you accept the [Remotion terms](/docs/terms-4-0), the tool opens Stripe Checkout through your client or returns a `checkoutUrl`. Review the price and complete payment in Stripe.
+
+| Argument        | Value                                                                                                                                               |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `projectId`     | Project ID from `list_projects`.                                                                                                                    |
+| `period`        | `monthly` for prepaid checkout.                                                                                                                     |
+| `creatorSeats`  | Number of Creator seats. Use `0` for an Automators-only license.                                                                                    |
+| `automators`    | Set to `true` to enable Remotion for Automators.                                                                                                    |
+| `renderPacks`   | Number of packs of 1,000 renders per month. For 2,000 renders, pass `2` and enable Automators. For Player-only use, enable Automators and pass `0`. |
+| `enterprise`    | Optional. Set to `true` for an Enterprise license at standard pricing. Defaults to `false`.                                                         |
+| `acceptedTerms` | Set to `true` once the user has accepted the terms.                                                                                                 |
+| `usagePurpose`  | Describe how the project will use Remotion. Required when the project has no saved description.                                                     |
+
+For projects with grandfathered or custom pricing, automatic billing, or a linked Stripe customer or subscription (including a canceled subscription), the tool returns a link to the project’s Plan page.
+
+## Manage team members
+
+Ask “List the members and pending invitations for our Video API project” or “Invite alex@example.com to that project as a member.” Each team tool takes a `projectId`. Use the `userId` returned by `list_team_members` for an active member and an email address for an invitation.
+
+| Tool                      | Additional arguments                                          | Who can use it                                                             |
+| ------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `list_team_members`       | None. Returns active members, roles, and pending invitations. | Any project member.                                                        |
+| `invite_team_member`      | `email`, `role`                                               | Members can invite a `MEMBER`. Owners can invite a `MEMBER` or an `OWNER`. |
+| `update_team_member_role` | `userId`, `role` (`MEMBER` or `OWNER`)                        | Project owners.                                                            |
+| `remove_team_member`      | `userId`                                                      | Owners can remove members. Any member can leave the project.               |
+| `revoke_team_invitation`  | `email`                                                       | Project owners.                                                            |
+
+Each project must keep at least one owner. Before the sole owner leaves or changes their role to `MEMBER`, promote another member to `OWNER`.

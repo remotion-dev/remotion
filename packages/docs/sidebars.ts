@@ -1223,6 +1223,7 @@ const sidebars: SidebarsConfig = {
 						'agents/kimi-code-plugin',
 					],
 				},
+				'agents/mcp',
 				'agents/webmcp',
 				'ai/chatbot',
 			],

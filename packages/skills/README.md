@@ -110,7 +110,7 @@ Use this to look up current API references, component props, and package guides 
 
 ### `/remotion-license`<AvailableFrom v="4.0.540" />
 
-Find Remotion license information, FAQs, terms, and where to buy a license.
+Find Remotion license information, FAQs, and terms. With the [Remotion MCP server](https://www.remotion.dev/docs/agents/mcp), you can also open Stripe Checkout for a license and manage project members and invitations.
 
 ### `/remotion-upgrade`
 

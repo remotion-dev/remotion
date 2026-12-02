@@ -25,6 +25,7 @@ const legacyAgentDocRedirects = new Map([
 	['/docs/ai/cursor-plugin', '/docs/agents/cursor-plugin'],
 	['/docs/ai/github-copilot-plugin', '/docs/agents/github-copilot-plugin'],
 	['/docs/ai/kimi-code-plugin', '/docs/agents/kimi-code-plugin'],
+	['/docs/ai/mcp', '/docs/agents/mcp'],
 	['/docs/ai/webmcp', '/docs/agents/webmcp'],
 ]);
 

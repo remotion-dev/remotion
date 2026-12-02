@@ -197,7 +197,7 @@ const publishAgentPlugins = async () => {
 	await Promise.all([
 		publishBuiltAgentPlugin({
 			commitMessage: 'Update Agent Plugin',
-			filesToCopy: ['LICENSE', 'plugin.json', 'skills'],
+			filesToCopy: ['LICENSE', 'plugin.json', 'mcp.json', 'skills'],
 			manifestPaths: ['plugin.json'],
 			name: 'agent-plugin',
 			readme: 'README.cursor.md',
@@ -208,6 +208,7 @@ const publishAgentPlugins = async () => {
 			commitMessage: 'Update Codex plugin',
 			filesToCopy: [
 				'.codex-plugin',
+				'.mcp.json',
 				'assets',
 				'LICENSE',
 				'skills',
@@ -220,7 +221,7 @@ const publishAgentPlugins = async () => {
 		}),
 		publishBuiltAgentPlugin({
 			commitMessage: 'Update Cursor plugin',
-			filesToCopy: ['LICENSE', 'plugin.json', 'skills'],
+			filesToCopy: ['LICENSE', 'plugin.json', 'mcp.json', 'skills'],
 			manifestPaths: ['plugin.json'],
 			name: 'cursor-plugin',
 			readme: 'README.cursor.md',
