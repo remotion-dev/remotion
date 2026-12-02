@@ -2,27 +2,28 @@ import type {LogLevel} from '@remotion/renderer';
 import {ensureBrowser} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {defaultBrowserDownloadProgress} from '../browser-download-bar';
+import type {CommandLineFor} from '../command-flags';
 import {Log} from '../log';
-import {getParsedCli, quietFlagProvided} from '../parsed-cli';
+import {quietFlagProvided} from '../parsed-cli';
 
-const {browserExecutableOption} = BrowserSafeApis.options;
+const {browserExecutableOption, chromeModeOption} = BrowserSafeApis.options;
 
 export const ENSURE_COMMAND = 'ensure';
 
-export const ensureCommand = async (logLevel: LogLevel) => {
+export const ensureCommand = async (
+	logLevel: LogLevel,
+	commandLine: CommandLineFor<'browser ensure'>,
+) => {
 	const indent = false;
 
-	const browserExecutable = browserExecutableOption.getValue({
-		commandLine: getParsedCli(),
-	}).value;
-
 	const status = await ensureBrowser({
-		browserExecutable,
+		browserExecutable: browserExecutableOption.getValue({commandLine}).value,
+		chromeMode: chromeModeOption.getValue({commandLine}).value,
 		logLevel,
 		onBrowserDownload: defaultBrowserDownloadProgress({
 			indent,
 			logLevel,
-			quiet: quietFlagProvided(),
+			quiet: quietFlagProvided(commandLine),
 			onProgress: () => undefined,
 		}),
 	});

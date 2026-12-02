@@ -133,6 +133,13 @@ const studioFlags = [
 ] as const;
 
 export const commandFlags = {
+	'browser ensure': [
+		'browser-executable',
+		'chrome-mode',
+		'config',
+		'log',
+		'quiet',
+	],
 	studio: studioFlags,
 	preview: studioFlags,
 	compositions: [...compositionsFlags, 'audio-latency-hint'],

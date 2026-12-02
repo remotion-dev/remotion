@@ -182,7 +182,7 @@ export const cliCommandHelp = [
 		args: '',
 		description: 'Ensure Remotion has a browser it can use for rendering.',
 		documentation: 'https://www.remotion.dev/docs/cli/browser/ensure',
-		options: options(['browser-executable', 'log', 'quiet']),
+		options: options(commandFlags['browser ensure']),
 	},
 	{
 		path: ['cloudrun'],
