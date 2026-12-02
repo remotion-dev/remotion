@@ -93,6 +93,14 @@ npx remotion studio --editor=cursor
 npx remotion studio --coding-agent=codex
 ```
 
+### `--double-click-action`<AvailableFrom v="4.0.546" />
+
+<Options id="double-click-action" />
+
+```sh title="Terminal"
+bunx remotion studio --double-click-action=open-in-agent --coding-agent=codex
+```
+
 ### `--rspack`<AvailableFrom v="4.0.502" />
 
 <Options id="rspack" />
@@ -117,7 +125,7 @@ You can also configure the browser via environment variables for backwards compa
 
 ### `--browser-args`<AvailableFrom v="3.3.79" />
 
-A set of command line flags that should be passed to the browser. Pass them like this:
+<Options id="browser-args" />
 
 ```sh
 npx remotion studio --browser-args="--disable-web-security"

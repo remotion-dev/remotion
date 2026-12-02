@@ -7,6 +7,7 @@ import {beepOnFinishOption} from './beep-on-finish';
 import {benchmarkConcurrenciesOption} from './benchmark-concurrencies';
 import {binariesDirectoryOption} from './binaries-directory';
 import {browserOption} from './browser';
+import {browserArgsOption} from './browser-args';
 import {browserExecutableOption} from './browser-executable';
 import {bundleCacheOption} from './bundle-cache';
 import {canvasTabsOption} from './canvas-tabs';
@@ -29,6 +30,7 @@ import {disableGitSourceOption} from './disable-git-source';
 import {disableSharedMemoryCaptureOption} from './disable-shared-memory-capture';
 import {disableWebSecurityOption} from './disable-web-security';
 import {disallowParallelEncodingOption} from './disallow-parallel-encoding';
+import {doubleClickActionOption} from './double-click-action';
 import {enableCancellationOption} from './enable-cancellation';
 import {enableLambdaInsights} from './enable-lambda-insights';
 import {enableMultiprocessOnLinuxOption} from './enable-multiprocess-on-linux';
@@ -69,6 +71,7 @@ import {onBrowserDownloadOption} from './on-browser-download';
 import {openTimelineMediaDirectoryOption} from './open-timeline-media-directory';
 import type {AnyRemotionOption} from './option';
 import {outDirOption} from './out-dir';
+import {outputOption} from './output';
 import {overrideDurationOption} from './override-duration';
 import {overrideFpsOption} from './override-fps';
 import {overrideHeightOption} from './override-height';
@@ -188,6 +191,7 @@ export const allOptions = {
 	preferredEffectBackendOption,
 	darkModeOption,
 	defaultCodingAgentOption,
+	doubleClickActionOption,
 	defaultEditorOption,
 	defaultPremountInSecondsOption,
 	publicLicenseKeyOption,
@@ -224,6 +228,8 @@ export const allOptions = {
 	portOption,
 	propsOption,
 	configOption,
+	browserArgsOption,
+	outputOption,
 	browserOption,
 };
 

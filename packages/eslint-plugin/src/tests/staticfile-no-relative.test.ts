@@ -39,6 +39,15 @@ export const ColonInFilename = () => {
   );
 }
           `,
+		`
+import {Img, staticFile} from 'remotion';
+
+export const FolderLikeFilename = () => {
+  return (
+    <Img src={staticFile("/homepage.png")} />
+  );
+}
+          `,
 	],
 	invalid: [
 		{

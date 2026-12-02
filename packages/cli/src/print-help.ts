@@ -1,6 +1,8 @@
 import type {LogLevel} from '@remotion/renderer';
+import {RenderInternals} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {BROWSER_COMMAND} from './browser';
+import {commandFlags} from './command-flags';
 import {
 	type CommandHelpEntry,
 	type CommandHelpOption,
@@ -8,6 +10,7 @@ import {
 	makeCommandHelpOption,
 } from './command-help';
 import {ELEMENTS_COMMAND} from './elements';
+import {ADD_LIBRARY_COMMAND} from './elements/add-library';
 import {USE_COMMAND} from './elements/use';
 import {GPU_COMMAND} from './gpu';
 import {Log} from './log';
@@ -18,16 +21,8 @@ const packagejson = require('../package.json');
 const rendererOptions = Object.values(BrowserSafeApis.options);
 
 const cliOnlyOptions: Record<string, CommandHelpOption> = {
-	output: {
-		flag: '--output <path>',
-		description: 'Set the output path instead of using a positional argument.',
-	},
-	'browser-args': {
-		flag: '--browser-args <arguments>',
-		description: 'Pass command line arguments to the browser.',
-	},
 	quiet: {
-		flag: '--quiet, -q',
+		flag: '--quiet, -q, --q',
 		description: 'Reduce console output.',
 	},
 };
@@ -116,6 +111,7 @@ const studioOptions = options(
 		'allow-html-in-canvas',
 		'editor',
 		'coding-agent',
+		'double-click-action',
 		'rspack',
 		'webpack-poll',
 		'no-open',
@@ -203,80 +199,15 @@ export const cliCommandHelp = [
 		description: 'Render video, audio or an image sequence.',
 		documentation: 'https://www.remotion.dev/docs/cli/render',
 		options: options(
-			[
-				'props',
-				'height',
-				'width',
-				'fps',
-				'duration',
-				'concurrency',
-				'pixel-format',
-				'image-format',
-				'image-sequence-pattern',
-				'config',
-				'env-file',
-				'jpeg-quality',
-				'output',
-				'overwrite',
-				'sequence',
-				'codec',
-				'audio-codec',
-				'audio-bitrate',
-				'video-bitrate',
-				'buffer-size',
-				'max-rate',
-				'prores-profile',
-				'prores-bits-per-macroblock',
-				'x264-preset',
-				'gop',
-				'crf',
-				'browser-executable',
-				'chrome-mode',
-				'scale',
-				'frames',
-				'every-nth-frame',
-				'muted',
-				'enforce-audio-track',
-				'disallow-parallel-encoding',
-				'disable-shared-memory-capture',
-				'number-of-gif-loops',
-				'color-space',
-				'hardware-acceleration',
-				'bundle-cache',
-				'log',
-				'port',
-				'public-dir',
-				'public-path',
-				'audio-latency-hint',
-				'timeout',
-				'ignore-certificate-errors',
-				'chromium-flags',
-				'chromium-features',
-				'chromium-blink-features',
-				'disable-web-security',
-				'disable-headless',
-				'dark-mode',
-				'gl',
-				'user-agent',
-				'media-cache-size-in-bytes',
-				'preferred-effect-backend',
-				'offthreadvideo-cache-size-in-bytes',
-				'offthreadvideo-video-threads',
-				'enable-multiprocess-on-linux',
-				'repro',
-				'binaries-directory',
-				'rspack',
-				'disable-ask-ai',
-				'disable-keyboard-shortcuts',
-				'quiet',
-				'license-key',
-				'is-production',
-				'sample-rate',
-				'for-seamless-aac-concatenation',
-				'separate-audio-to',
-				'metadata',
-			],
-			{'image-format': 'Video Image Format'},
+			commandFlags.render,
+			{
+				'image-format': 'Video Image Format',
+				'license-key': 'Private license key or "free-license".',
+				'public-license-key':
+					'Public license key or "free-license". Overrides Config.setPublicLicenseKey().',
+				'is-production':
+					'Report this render as production. Defaults to false (development).',
+			},
 			'video',
 		),
 	},
@@ -286,52 +217,11 @@ export const cliCommandHelp = [
 		description: 'Render a still frame and save it as an image.',
 		documentation: 'https://www.remotion.dev/docs/cli/still',
 		options: options(
-			[
-				'props',
-				'height',
-				'width',
-				'fps',
-				'duration',
-				'image-format',
-				'config',
-				'env-file',
-				'jpeg-quality',
-				'output',
-				'overwrite',
-				'browser-executable',
-				'scale',
-				'frame',
-				'bundle-cache',
-				'log',
-				'port',
-				'public-dir',
-				'public-path',
-				'audio-latency-hint',
-				'timeout',
-				'ignore-certificate-errors',
-				'chromium-flags',
-				'chromium-features',
-				'chromium-blink-features',
-				'disable-web-security',
-				'disable-headless',
-				'dark-mode',
-				'chrome-mode',
-				'gl',
-				'user-agent',
-				'media-cache-size-in-bytes',
-				'preferred-effect-backend',
-				'offthreadvideo-cache-size-in-bytes',
-				'offthreadvideo-video-threads',
-				'enable-multiprocess-on-linux',
-				'binaries-directory',
-				'rspack',
-				'disable-ask-ai',
-				'disable-keyboard-shortcuts',
-				'quiet',
-				'license-key',
-				'is-production',
-			],
-			{},
+			commandFlags.still,
+			{
+				'license-key': 'Deprecated for still renders.',
+				'is-production': 'Deprecated for still renders.',
+			},
 			'still',
 		),
 	},
@@ -428,72 +318,7 @@ export const cliCommandHelp = [
 		description: 'Benchmark rendering one or more compositions.',
 		documentation: 'https://www.remotion.dev/docs/cli/benchmark',
 		options: options(
-			[
-				'runs',
-				'concurrencies',
-				'concurrency',
-				'codec',
-				'crf',
-				'frames',
-				'height',
-				'width',
-				'fps',
-				'duration',
-				'image-format',
-				'pixel-format',
-				'props',
-				'prores-profile',
-				'prores-bits-per-macroblock',
-				'x264-preset',
-				'gop',
-				'jpeg-quality',
-				'log',
-				'ignore-certificate-errors',
-				'chromium-flags',
-				'chromium-features',
-				'chromium-blink-features',
-				'disable-web-security',
-				'dark-mode',
-				'disable-headless',
-				'enable-multiprocess-on-linux',
-				'gl',
-				'chrome-mode',
-				'timeout',
-				'scale',
-				'port',
-				'number-of-gif-loops',
-				'every-nth-frame',
-				'muted',
-				'enforce-audio-track',
-				'disallow-parallel-encoding',
-				'disable-shared-memory-capture',
-				'browser-executable',
-				'user-agent',
-				'public-dir',
-				'public-path',
-				'config',
-				'env-file',
-				'bundle-cache',
-				'video-bitrate',
-				'audio-bitrate',
-				'buffer-size',
-				'max-rate',
-				'color-space',
-				'hardware-acceleration',
-				'offthreadvideo-cache-size-in-bytes',
-				'offthreadvideo-video-threads',
-				'media-cache-size-in-bytes',
-				'preferred-effect-backend',
-				'binaries-directory',
-				'rspack',
-				'overwrite',
-				'metadata',
-				'sample-rate',
-				'for-seamless-aac-concatenation',
-				'disable-ask-ai',
-				'disable-keyboard-shortcuts',
-				'quiet',
-			],
+			commandFlags.benchmark,
 			{'image-format': 'Video Image Format'},
 			'video',
 		),
@@ -543,7 +368,7 @@ export const cliCommandHelp = [
 	{
 		path: [ELEMENTS_COMMAND],
 		args: ' <command>',
-		description: 'Install Elements from Element Libraries.',
+		description: 'Add Element Libraries and install their Elements.',
 		documentation: 'https://www.remotion.dev/docs/cli/elements',
 		options: [],
 	},
@@ -583,6 +408,20 @@ export const cliCommandHelp = [
 		],
 	},
 	{
+		path: [ELEMENTS_COMMAND, ADD_LIBRARY_COMMAND],
+		args: ' <url>',
+		description: 'Add an Element Library to the Remotion config file.',
+		documentation: 'https://www.remotion.dev/docs/cli/elements/add-library',
+		options: [
+			{
+				flag: '--display-name <name>',
+				optionIds: [],
+				description: 'Name of the library in Studio.',
+			},
+			...options(['config', 'log']),
+		],
+	},
+	{
 		path: ['canvas-capture'],
 		args: ' <command>',
 		description: 'Import Canvas Capture recordings.',
@@ -612,6 +451,90 @@ export const cliCommandHelp = [
 		options: [
 			...compositionImportOptions,
 			...options(['media-dir', 'binaries-directory']),
+		],
+	},
+	{
+		path: ['whisper'],
+		args: ' <command>',
+		description: 'Transcribe media and manage local Whisper models.',
+		documentation: 'https://www.remotion.dev/docs/cli/whisper',
+		options: [],
+	},
+	{
+		path: ['whisper', 'transcribe'],
+		args: ' <media-file>',
+		description: 'Transcribe an audio or video file using Whisper.',
+		documentation: 'https://www.remotion.dev/docs/cli/whisper/transcribe',
+		options: [
+			{
+				flag: '--output <path>',
+				optionIds: [],
+				description:
+					'JSON output path. Use - for stdout. Defaults to <media-name>-captions.json or <media-name>-transcript.json with --raw.',
+			},
+			{
+				flag: '--raw',
+				optionIds: [],
+				description:
+					'Write the Whisper result with text, word timestamps, and model.',
+			},
+			{
+				flag: '--model <name>',
+				optionIds: [],
+				description:
+					'Whisper model (default: small.en, or small with --language).',
+			},
+			{
+				flag: '--language <language>',
+				optionIds: [],
+				description:
+					'Spoken language name or code. Required for multilingual models.',
+			},
+			...options(['overwrite', 'binaries-directory', 'log', 'quiet'], {
+				overwrite: 'Overwrite existing output files (default: true).',
+			}),
+		],
+	},
+	{
+		path: ['whisper', 'install'],
+		args: ' <model>',
+		description: 'Download a Whisper model to the local cache.',
+		documentation: 'https://www.remotion.dev/docs/cli/whisper/install',
+		options: options(['log', 'quiet']),
+	},
+	{
+		path: ['whisper', 'rm'],
+		args: ' <model>',
+		description: 'Remove a Whisper model from the local cache.',
+		documentation: 'https://www.remotion.dev/docs/cli/whisper/rm',
+		options: options(['log']),
+	},
+	{
+		path: ['whisper', 'rmall'],
+		args: '',
+		description: 'Remove all Whisper models from the local cache.',
+		documentation: 'https://www.remotion.dev/docs/cli/whisper/rmall',
+		options: [
+			{
+				flag: '--yes, -y',
+				optionIds: [],
+				description: 'Remove all models without asking for confirmation.',
+			},
+			...options(['log']),
+		],
+	},
+	{
+		path: ['whisper', 'ls'],
+		args: '',
+		description: 'List available Whisper models and their local cache status.',
+		documentation: 'https://www.remotion.dev/docs/cli/whisper/ls',
+		options: [
+			{
+				flag: '--installed',
+				optionIds: [],
+				description: 'Show only installed models.',
+			},
+			...options(['log']),
 		],
 	},
 	{
@@ -660,10 +583,54 @@ export const cliCommandHelp = [
 	},
 ] satisfies readonly CommandHelpEntry[];
 
+const loadCloudCliHelp = (command: 'lambda' | 'cloudrun') => {
+	try {
+		const path = require.resolve(`@remotion/${command}/internal/help`, {
+			paths: [RenderInternals.findRemotionRoot()],
+		});
+		const help = require(path);
+		return {
+			commands: (help[`${command}CommandHelp`] ??
+				[]) as readonly CommandHelpEntry[],
+			printHelp: help.printHelp as (args: string[], logLevel: LogLevel) => void,
+		};
+	} catch {
+		return null;
+	}
+};
+
+export const getCliHelpValueFlags = (command: string) => {
+	const cloud =
+		command === 'lambda' || command === 'cloudrun'
+			? loadCloudCliHelp(command)
+			: null;
+	return new Set(
+		[...cliCommandHelp, ...(cloud?.commands ?? [])].flatMap((entry) =>
+			entry.options.flatMap(({flag}) => {
+				const valueFlag = /^--([^ ,]+) </.exec(flag)?.[1];
+				return valueFlag ? [valueFlag] : [];
+			}),
+		),
+	);
+};
+
 export const printHelp = (
 	logLevel: LogLevel,
 	selectedPath: readonly string[],
 ) => {
+	const [command, ...args] = selectedPath;
+	if (command === 'lambda' || command === 'cloudrun') {
+		const cloud = loadCloudCliHelp(command);
+		if (typeof cloud?.printHelp === 'function') {
+			try {
+				cloud.printHelp(args, logLevel);
+				return;
+			} catch {
+				// Fall back to the help available in the CLI.
+			}
+		}
+	}
+
 	if (selectedPath.length === 0) {
 		Log.info({indent: false, logLevel}, `@remotion/cli ${packagejson.version}`);
 		Log.info(

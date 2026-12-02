@@ -1,19 +1,21 @@
 import {useEffect, useState} from 'react';
 
-const getIsFullscreen = () => {
-	return Boolean(
+const getFullscreenElement = () => {
+	return (
 		document.fullscreenElement ??
 		(document as Document & {webkitFullscreenElement?: Element | null})
-			.webkitFullscreenElement,
+			.webkitFullscreenElement ??
+		null
 	);
 };
 
-export const useIsFullscreen = () => {
-	const [isFullscreen, setIsFullscreen] = useState(getIsFullscreen);
+export const useFullscreenElement = () => {
+	const [fullscreenElement, setFullscreenElement] =
+		useState(getFullscreenElement);
 
 	useEffect(() => {
 		const onFullscreenChange = () => {
-			setIsFullscreen(getIsFullscreen());
+			setFullscreenElement(getFullscreenElement());
 		};
 
 		document.addEventListener('fullscreenchange', onFullscreenChange);
@@ -27,5 +29,7 @@ export const useIsFullscreen = () => {
 		};
 	}, []);
 
-	return isFullscreen;
+	return fullscreenElement;
 };
+
+export const useIsFullscreen = () => Boolean(useFullscreenElement());

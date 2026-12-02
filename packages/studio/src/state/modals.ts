@@ -17,6 +17,8 @@ import type {
 	CompositionOrFolder,
 	ElementInstallExpectedFileState,
 	ElementInstallRequest,
+	InsertBasicCaptionsRequest,
+	EffectDefinition,
 	NodeWrapper,
 	PrecomposeJsxNodesRequest,
 	RenderDefaults,
@@ -179,6 +181,7 @@ export type TranscriptionModalState = {
 		fileName: string;
 		nodePath: SequencePropsSubscriptionKey;
 		durationInFrames: number | null;
+		composition: InsertBasicCaptionsRequest['composition'];
 	} | null;
 };
 
@@ -341,6 +344,12 @@ export type ModalState =
 			} | null;
 	  }
 	| {
+			type: 'create-effect';
+			query: string;
+			displayName: string | null;
+			location: ResolvedStackLocation | null;
+	  }
+	| {
 			type: 'reorder-composition';
 			item: CompositionOrFolder;
 			destination: CompositionDestination;
@@ -350,6 +359,7 @@ export type ModalState =
 	  }
 	| {
 			type: 'wrap-refactor';
+			effect: EffectDefinition | null;
 			displayName: string | null;
 			location: {
 				source: string;

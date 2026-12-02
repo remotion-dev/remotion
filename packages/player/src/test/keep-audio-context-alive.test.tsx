@@ -148,20 +148,6 @@ const playAndPause = async ({
 				await Promise.resolve();
 			});
 
-			const queuedFrames = [...animationFrames.values()];
-			if (queuedFrames.length === 0) {
-				throw new Error('Expected a queued animation frame');
-			}
-
-			animationFrames.clear();
-			await act(async () => {
-				for (const frame of queuedFrames) {
-					frame(performance.now());
-				}
-
-				await Promise.resolve();
-			});
-
 			gainValues = [];
 			await act(async () => {
 				unblock();
@@ -481,8 +467,52 @@ test('Keep-alive audio still corrects drift after buffering', () => {
 		act(() => harness.tick(700));
 		expect(harness.view.getByText('Frame 2')).toBeTruthy();
 		expect(harness.anchors).toHaveLength(1);
-		// Anchor when buffering ends, before the next frame advances.
-		expect(harness.anchor()).toBeCloseTo(0.66 - 1 / 30, 8);
+		expect(harness.anchor()).toBeCloseTo(0.66 - 0.05, 8);
+	} finally {
+		harness.dispose();
+	}
+});
+
+test('Playback keeps its pace across repeated short buffering waits', () => {
+	const harness = renderClockedPlayer(true);
+	try {
+		act(() => harness.player.current!.play());
+		let time = 0;
+		const advance = (milliseconds: number) => {
+			const end = time + milliseconds;
+			while (time < end) {
+				time = Math.min(end, time + 10);
+				act(() => harness.tick(time));
+			}
+		};
+
+		for (let wait = 0; wait < 8; wait++) {
+			advance(250);
+			time += 5;
+			let unblock = () => {};
+			act(() => {
+				harness.setTime(time);
+				unblock = harness.startBuffering().unblock;
+			});
+			const frameBeforeWait = harness.player.current!.getCurrentFrame();
+			advance(70);
+			if (wait === 3) {
+				act(() => harness.changeConfig({durationInFrames: 1001}));
+			}
+
+			advance(80);
+			expect(harness.view.getByText(`Frame ${frameBeforeWait}`)).toBeTruthy();
+			act(() => unblock());
+		}
+
+		advance(250);
+		const playedFrames = ((8 * 255 + 250) / 1000) * 30;
+		expect(
+			harness.view.getByText(`Frame ${Math.floor(playedFrames)}`),
+		).toBeTruthy();
+		expect(
+			(harness.audioContext()!.currentTime - harness.anchor()) * 30,
+		).toBeCloseTo(playedFrames, 8);
 	} finally {
 		harness.dispose();
 	}

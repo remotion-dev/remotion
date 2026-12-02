@@ -3,7 +3,7 @@ import {BrowserSafeApis} from '@remotion/renderer/client';
 import type {JobProgressCallback, RenderJob} from '@remotion/studio-server';
 import {convertEntryPointToServeUrl} from '../convert-entry-point-to-serve-url';
 import {getCliOptions} from '../get-cli-options';
-import {parsedCli} from '../parsed-cli';
+import {getParsedCli} from '../parsed-cli';
 import {renderVideoFlow} from '../render-flows/render';
 import type {StudioRenderJobFixedConfig} from './studio-render-job-fixed-config';
 
@@ -33,6 +33,7 @@ export const processVideoJob = async ({
 	logLevel: LogLevel;
 	fixedConfig: StudioRenderJobFixedConfig;
 }) => {
+	const parsedCli = getParsedCli();
 	if (job.type !== 'video' && job.type !== 'sequence') {
 		throw new Error('Expected video job');
 	}
@@ -64,6 +65,7 @@ export const processVideoJob = async ({
 	const prerender = job.type === 'video' ? job.prerender : null;
 
 	await renderVideoFlow({
+		commandLine: parsedCli,
 		remotionRoot,
 		sampleRate,
 		browser: 'chrome',
@@ -161,6 +163,6 @@ export const processVideoJob = async ({
 		rspackOverride: fixedConfig.rspackOverride,
 		webpackOverride: fixedConfig.webpackOverride,
 		licenseKey: job.licenseKey,
-		isProduction: null,
+		isProduction: false,
 	});
 };

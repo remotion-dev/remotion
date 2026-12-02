@@ -29,6 +29,7 @@ import {
 import {AnimatedCaptionsComposition} from './CaptionsTester/AnimatedCaptionsComposition';
 import {ClassSerialization} from './ClassSerialization';
 import {ColorInterpolation} from './ColorInterpolation';
+import {CombinedCaptionedVideoExample} from './CombinedCaptionedVideoExample';
 import {
 	COMMITTED_HOLDS_DURATION,
 	COMMITTED_HOLDS_HEIGHT,
@@ -82,6 +83,9 @@ import {
 	BlurSlideTransitionDocThumb,
 	BookFlipTransitionDoc,
 	BookFlipTransitionDocThumb,
+	BouncingImagesMotionBlur,
+	BouncingVideoMotionBlur,
+	bouncingImagesMotionBlurSchema,
 	CrossZoomTransitionDoc,
 	CrossZoomTransitionDocThumb,
 	CrosswarpTransitionDoc,
@@ -115,6 +119,7 @@ import {
 	ZoomInOutTransitionDocThumb,
 } from './HtmlInCanvas';
 import {HtmlInCanvasFallbackExample} from './HtmlInCanvas/fallback';
+import {GrowBoundsButton} from './HtmlInCanvas/grow-bounds-button';
 import {HugeImage} from './HugeImage';
 import {HugePayload, hugePayloadSchema} from './HugePayload';
 import {IntrinsicDurationLoopTestbed} from './IntrinsicDurationLoopTestbed';
@@ -1291,6 +1296,38 @@ export const Index: React.FC = () => {
 				/>
 				<Folder name="html-in-canvas">
 					<Composition
+						id="GrowBoundsButton"
+						component={GrowBoundsButton}
+						fps={30}
+						height={600}
+						width={960}
+						durationInFrames={120}
+					/>
+					<Composition
+						id="BouncingVideoMotionBlur"
+						component={BouncingVideoMotionBlur}
+						fps={120}
+						height={720}
+						width={1280}
+						durationInFrames={2400}
+					/>
+					<Composition
+						id="BouncingImagesMotionBlur"
+						component={BouncingImagesMotionBlur}
+						schema={bouncingImagesMotionBlurSchema}
+						fps={30}
+						height={720}
+						width={1280}
+						durationInFrames={600}
+						defaultProps={{
+							blur: 'HtmlInCanvasMotionBlur',
+							samples: 16,
+							shutterAngle: 180,
+							trailLagInFrames: 0.75,
+							effects: false,
+						}}
+					/>
+					<Composition
 						id="html-in-canvas-fallback"
 						component={HtmlInCanvasFallbackExample}
 						fps={30}
@@ -2109,6 +2146,14 @@ export const Index: React.FC = () => {
 					fps={30}
 					width={640}
 					height={300}
+				/>
+				<Composition
+					id="gsap-late-mount"
+					lazyComponent={() => import('./Gsap/LateMount')}
+					durationInFrames={60}
+					fps={30}
+					width={100}
+					height={100}
 				/>
 			</Folder>
 			<Folder name="lottie">
@@ -3215,6 +3260,14 @@ export const Index: React.FC = () => {
 				durationInFrames={300}
 			/>
 			<Folder name="VisualModeTests">
+				<Composition
+					id="captioned-video-combined"
+					component={CombinedCaptionedVideoExample}
+					width={1920}
+					height={1080}
+					fps={30}
+					durationInFrames={150}
+				/>
 				<Composition
 					id="keyframe-trim-testbed"
 					component={KeyframeTrimTestbed}

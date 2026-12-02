@@ -3,7 +3,7 @@
 		"url": "https://github.com/remotion-dev/remotion/tree/main/packages/cli"
 	},
 	"name": "@remotion/cli",
-	"version": "4.0.544",
+	"version": "4.0.548",
 	"description": "Control Remotion features using the `npx remotion` command",
 	"main": "dist/index.js",
 	"bin": {
@@ -49,17 +49,21 @@
 		"@remotion/studio": "workspace:*",
 		"dotenv": "17.3.1",
 		"mediabunny": "catalog:",
-		"minimist": "1.2.6",
 		"prompts": "2.4.2",
 		"semver": "7.5.3",
 		"remotion": "workspace:*"
 	},
 	"peerDependencies": {
+		"@remotion/whisper-webgpu": "workspace:*",
 		"react": ">=16.8.0",
 		"react-dom": ">=16.8.0"
 	},
+	"peerDependenciesMeta": {
+		"@remotion/whisper-webgpu": {
+			"optional": true
+		}
+	},
 	"devDependencies": {
-		"@types/minimist": "1.2.2",
 		"@types/prompts": "2.4.9",
 		"@types/prettier": "2.7.2",
 		"@types/semver": "7.5.3",
@@ -68,6 +72,7 @@
 		"@remotion/tailwind-v4": "workspace:*",
 		"@remotion/enable-scss": "workspace:*",
 		"@remotion/skia": "workspace:*",
+		"@remotion/whisper-webgpu": "workspace:*",
 		"react": "catalog:",
 		"react-dom": "catalog:",
 		"zod": "catalog:",

@@ -15,6 +15,21 @@ import type {SequenceNodePathMutation} from './sequence-node-path-mutation';
 import type {SourceFileVersion} from './source-file-version';
 import type {StudioRuntimeConfig} from './studio-runtime-config';
 
+export type SourceHistoryEntry = {
+	id: string;
+	operationId: string;
+	order: number;
+};
+
+export type SourceHistorySnapshot = {
+	sessionId: string | null;
+	revision: number;
+	lastEditRevision: number;
+	lastEditId: string | null;
+	undo: SourceHistoryEntry[];
+	redo: SourceHistoryEntry[];
+};
+
 export type EventSourceEvent =
 	| {
 			type: 'external-source-changed';
@@ -28,10 +43,9 @@ export type EventSourceEvent =
 	  }
 	| {
 			type: 'init';
+			history: SourceHistorySnapshot;
 			clientId: string;
 			sourceVersionSessionId: string | null;
-			undoFile: string | null;
-			redoFile: string | null;
 	  }
 	| {
 			type: 'new-env-variables';
@@ -41,6 +55,7 @@ export type EventSourceEvent =
 			type: 'config-file-changed';
 			changeType: ConfigFileChangeType;
 			originatorClientId: string | null;
+			sourceVersion: SourceFileVersion | null;
 			renderDefaults: RenderDefaults;
 			studioRuntimeConfig: StudioRuntimeConfig;
 			editorName: string | null;
@@ -48,6 +63,7 @@ export type EventSourceEvent =
 	| {
 			type: 'config-file-reload-failed';
 			errorMessage: string;
+			sourceVersion: SourceFileVersion | null;
 	  }
 	| {
 			type: 'root-file-changed';
@@ -112,8 +128,7 @@ export type EventSourceEvent =
 	  }
 	| {
 			type: 'undo-redo-stack-changed';
-			undoFile: string | null;
-			redoFile: string | null;
+			history: SourceHistorySnapshot;
 	  }
 	| {
 			type: 'request-element-install-target';

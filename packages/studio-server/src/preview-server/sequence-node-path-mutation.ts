@@ -19,7 +19,7 @@ export const subscribeToSequenceNodePathMutations = (
 	};
 };
 
-export const broadcastSequenceNodePathMutation = (
+export const publishCommittedSequenceNodePathMutation = (
 	files: Array<{
 		absolutePath: string;
 		remappings: SequenceNodePathRemapping[];
@@ -27,7 +27,6 @@ export const broadcastSequenceNodePathMutation = (
 	timelineSelection: SequenceNodePathMutation['timelineSelection'],
 	applyWithoutFastRefresh = false,
 ): SequenceNodePathMutation => {
-	validateSourceMutation();
 	mutationCounter++;
 	const mutation: SequenceNodePathMutation = {
 		mutationId: `${mutationSessionId}:${mutationCounter}`,
@@ -45,4 +44,11 @@ export const broadcastSequenceNodePathMutation = (
 	}
 
 	return mutation;
+};
+
+export const broadcastSequenceNodePathMutation = (
+	...args: Parameters<typeof publishCommittedSequenceNodePathMutation>
+): SequenceNodePathMutation => {
+	validateSourceMutation();
+	return publishCommittedSequenceNodePathMutation(...args);
 };

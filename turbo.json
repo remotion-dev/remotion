@@ -66,7 +66,12 @@
 			"dependsOn": ["^make", "template-vibe-code#make"]
 		},
 		"testwebrenderer": {
+			"cache": false,
 			"dependsOn": ["@remotion/web-renderer#make"]
+		},
+		"@remotion/react18-tests#testwebrenderer": {
+			"cache": false,
+			"dependsOn": ["^make"]
 		},
 		"testbrowserstudio": {
 			"dependsOn": ["@remotion/browser-studio#make"]
@@ -106,6 +111,17 @@
 				"videos/iphone-hevc.mov",
 				"videos/stretched-vp8.webm"
 			],
+			"outputLogs": "new-only"
+		},
+		"create-video#make": {
+			"dependsOn": ["^make"],
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/packages/.monorepo/builder.ts",
+				"$TURBO_ROOT$/packages/.monorepo/validate-exports.ts",
+				"$TURBO_ROOT$/packages/cli/vendor/minimist/**"
+			],
+			"outputs": ["dist"],
 			"outputLogs": "new-only"
 		},
 		"@remotion/example#bundle": {

@@ -1,9 +1,11 @@
+import {randomUUID} from 'node:crypto';
 import {existsSync, rmSync, readFileSync} from 'node:fs';
 import type {LogLevel} from '@remotion/renderer';
 import {RenderInternals} from '@remotion/renderer';
 import type {
-	RedoResponse,
 	SequenceNodePathRemapping,
+	SourceHistoryEntry,
+	SourceHistorySnapshot,
 	UndoRedoNavigation,
 	UndoResponse,
 } from '@remotion/studio-shared';
@@ -11,14 +13,20 @@ import {parseAst} from '../codemods/parse-ast';
 import {readVisualControlValues} from '../codemods/read-visual-control-values';
 import {
 	installFileWatcher,
+	getSourceVersionSessionId,
 	getFileWatcherRegistry,
 	subscribeToExternalSourceChanges,
 	writeFileAndNotifyFileWatchers,
 } from '../file-watcher';
 import {formatLogFileLocation} from './format-log-file-location';
-import {waitForLiveEventsListener} from './live-events';
-import {broadcastSequenceNodePathMutation} from './sequence-node-path-mutation';
-import {validateSourceMutation} from './source-mutation-guard';
+import {getLiveEventsListener, waitForLiveEventsListener} from './live-events';
+import {finishHistoryAfterSourceWrite} from './routes/source-file-write-queue';
+import {publishCommittedSequenceNodePathMutation} from './sequence-node-path-mutation';
+import {
+	getRequestHistoryId,
+	validateSourceMutation,
+	withSourceMutationGuard,
+} from './source-mutation-guard';
 import {
 	notifyBundlerOfFileChange,
 	prepareBundlerForFileWrite,
@@ -89,7 +97,7 @@ type UndoEntrySnapshot = {
 	nodePathRemappings: SequenceNodePathRemapping[] | null;
 };
 
-type UndoEntry = {
+type UndoEntry = SourceHistoryEntry & {
 	filePath: string;
 	/** 1-based source line for terminal/IDE file links (e.g. path:line). */
 	logLine: number;
@@ -104,61 +112,53 @@ type UndoEntry = {
 const MAX_ENTRIES = 100;
 const undoStack: UndoEntry[] = [];
 const redoStack: UndoEntry[] = [];
+let revision = 0;
+let lastEditRevision = 0;
+let lastEditId: string | null = null;
 const suppressedWrites = new Map<string, number>();
 const watchers = new Map<string, {unwatch: () => void}>();
 let storedLogLevel: LogLevel = 'info';
 let storedRemotionRoot: string | null = null;
 let printedUndoHint = false;
 
-function broadcastState() {
-	const undoFile =
-		undoStack.length > 0 ? undoStack[undoStack.length - 1].filePath : null;
-	const redoFile =
-		redoStack.length > 0 ? redoStack[redoStack.length - 1].filePath : null;
+export const getSourceHistorySnapshot = (): SourceHistorySnapshot => {
+	const describe = ({id, order, operationId}: UndoEntry) => ({
+		id,
+		order,
+		operationId,
+	});
+	return {
+		sessionId: getSourceVersionSessionId(),
+		revision,
+		lastEditRevision,
+		lastEditId,
+		undo: undoStack.map(describe),
+		redo: redoStack.map(describe),
+	};
+};
 
-	waitForLiveEventsListener().then((listener) => {
-		listener.sendEventToClient({
-			type: 'undo-redo-stack-changed',
-			undoFile,
-			redoFile,
-		});
+function broadcastState() {
+	getLiveEventsListener()?.sendEventToClient({
+		type: 'undo-redo-stack-changed',
+		history: getSourceHistorySnapshot(),
 	});
 }
 
-const entryTouchesFile = (entry: UndoEntry, filePath: string) => {
-	return entry.snapshots.some((snapshot) => snapshot.filePath === filePath);
+const discardHistoryThroughFile = (stack: UndoEntry[], filePath: string) => {
+	for (let index = stack.length - 1; index >= 0; index--) {
+		if (
+			stack[index].snapshots.some((snapshot) => snapshot.filePath === filePath)
+		) {
+			stack.splice(0, index + 1);
+			return index + 1;
+		}
+	}
+
+	return 0;
 };
 
 const getEntryFilePaths = (entry: UndoEntry) => {
 	return entry.snapshots.map((snapshot) => snapshot.filePath);
-};
-
-const makeUndoEntry = ({
-	snapshots,
-	description,
-	entryType,
-	suppressHmrOnFileRestore,
-	undoRedoNavigation,
-}: {
-	snapshots: UndoEntrySnapshot[];
-	description: UndoEntryDescription;
-	entryType: UndoEntryType;
-	suppressHmrOnFileRestore: boolean;
-	undoRedoNavigation: UndoRedoNavigation | null;
-}): UndoEntry => {
-	if (snapshots.length === 0) {
-		throw new Error('Cannot create an undo entry without snapshots');
-	}
-
-	return {
-		filePath: snapshots[0].filePath,
-		logLine: snapshots[0].logLine,
-		snapshots,
-		description,
-		entryType,
-		suppressHmrOnFileRestore,
-		undoRedoNavigation,
-	};
 };
 
 export function pushToUndoStack({
@@ -212,13 +212,7 @@ export function pushTransactionToUndoStack({
 	suppressHmrOnFileRestore,
 	undoRedoNavigation,
 }: {
-	snapshots: Array<{
-		filePath: string;
-		oldContents: string | null;
-		newContents: string | null;
-		logLine: number;
-		nodePathRemappings: SequenceNodePathRemapping[] | null;
-	}>;
+	snapshots: UndoEntrySnapshot[];
 	logLevel: LogLevel;
 	remotionRoot: string;
 	description: UndoEntryDescription;
@@ -230,37 +224,107 @@ export function pushTransactionToUndoStack({
 	storedLogLevel = logLevel;
 	storedRemotionRoot = remotionRoot;
 
-	const entry = makeUndoEntry({
-		snapshots,
-		description,
-		entryType,
-		suppressHmrOnFileRestore,
-		undoRedoNavigation,
-	});
-	undoStack.push(entry);
-	const discardedEntries =
-		undoStack.length > MAX_ENTRIES || redoStack.length > 0;
-	if (undoStack.length > MAX_ENTRIES) {
-		undoStack.shift();
+	if (snapshots.length === 0)
+		throw new Error('Cannot create an undo entry without snapshots');
+	const id = getRequestHistoryId() ?? randomUUID();
+	if ([...undoStack, ...redoStack].some((entry) => entry.id === id)) {
+		throw new Error('Source edit already exists in the history');
 	}
 
-	redoStack.length = 0;
-	if (discardedEntries) {
-		cleanupWatchers();
-	}
-
-	RenderInternals.Log.verbose(
-		{indent: false, logLevel},
-		RenderInternals.chalk.gray(
-			`Undo stack: added entry for ${entry.filePath} (${undoStack.length} items)`,
-		),
-	);
-
-	for (const filePath of getEntryFilePaths(entry)) {
+	const registry =
+		getSourceVersionSessionId() === null ? null : getFileWatcherRegistry();
+	const versions = snapshots.map(({filePath}) => {
 		ensureWatching(filePath);
-	}
+		return registry?.getExternalSourceRevision(filePath) ?? 0;
+	});
+	const suppression = snapshots.map(
+		({filePath}) => suppressedWrites.get(filePath) ?? 0,
+	);
+	finishHistoryAfterSourceWrite((committed, writtenFiles) => {
+		if (!committed) {
+			for (const [index, snapshot] of snapshots.entries()) {
+				if (suppression[index] > 0) {
+					suppressedWrites.set(snapshot.filePath, suppression[index]);
+				} else {
+					suppressedWrites.delete(snapshot.filePath);
+				}
+			}
 
-	broadcastState();
+			rollbackSnapshots(
+				snapshots.filter((snapshot) => writtenFiles.has(snapshot.filePath)),
+				'oldContents',
+				suppressHmrOnFileRestore,
+			);
+			cleanupWatchers();
+			return;
+		}
+
+		let externallyModified = false;
+		const survivingFiles: string[] = [];
+		for (const [index, snapshot] of snapshots.entries()) {
+			const {filePath, oldContents, newContents, nodePathRemappings} = snapshot;
+			if (
+				(registry?.getExternalSourceRevision(filePath) ?? 0) !== versions[index]
+			) {
+				externallyModified = true;
+				continue;
+			}
+
+			if (
+				entryType === 'reorder-effect' ||
+				oldContents !== newContents ||
+				nodePathRemappings?.some(
+					({oldNodePath, newNodePath}) =>
+						JSON.stringify(oldNodePath) !== JSON.stringify(newNodePath),
+				)
+			) {
+				survivingFiles.push(filePath);
+			}
+		}
+
+		if (survivingFiles.length === 0) {
+			cleanupWatchers();
+			return;
+		}
+
+		lastEditRevision = ++revision;
+		lastEditId = id;
+		redoStack.length = 0;
+		if (externallyModified) {
+			for (const filePath of survivingFiles) {
+				discardHistoryThroughFile(undoStack, filePath);
+			}
+
+			cleanupWatchers();
+			broadcastState();
+			return;
+		}
+
+		const entry: UndoEntry = {
+			id,
+			order: revision,
+			operationId: id,
+			filePath: snapshots[0].filePath,
+			logLine: snapshots[0].logLine,
+			snapshots,
+			description,
+			entryType,
+			suppressHmrOnFileRestore,
+			undoRedoNavigation,
+		};
+		undoStack.push(entry);
+		for (const snapshot of snapshots) ensureWatching(snapshot.filePath);
+		if (undoStack.length > MAX_ENTRIES) undoStack.shift();
+		cleanupWatchers();
+
+		RenderInternals.Log.verbose(
+			{indent: false, logLevel},
+			RenderInternals.chalk.gray(
+				`Undo stack: added entry for ${entry.filePath} (${undoStack.length} items)`,
+			),
+		);
+		broadcastState();
+	});
 }
 
 export function printUndoHint(logLevel: LogLevel) {
@@ -274,58 +338,6 @@ export function printUndoHint(logLevel: LogLevel) {
 	}
 }
 
-export function pushToRedoStack({
-	filePath,
-	oldContents,
-	newContents,
-	logLine,
-	description,
-	entryType,
-	suppressHmrOnFileRestore,
-}: {
-	filePath: string;
-	oldContents: string;
-	newContents: string | null;
-	logLine: number;
-	description: UndoEntryDescription;
-	entryType: UndoEntryType;
-	suppressHmrOnFileRestore: boolean;
-}) {
-	const entry = makeUndoEntry({
-		snapshots: [
-			{
-				filePath,
-				oldContents,
-				newContents,
-				logLine,
-				nodePathRemappings: null,
-			},
-		],
-		description,
-		entryType,
-		suppressHmrOnFileRestore,
-		undoRedoNavigation: null,
-	});
-	redoStack.push(entry);
-	if (redoStack.length > MAX_ENTRIES) {
-		redoStack.shift();
-		cleanupWatchers();
-	}
-
-	RenderInternals.Log.verbose(
-		{indent: false, logLevel: storedLogLevel},
-		RenderInternals.chalk.gray(
-			`Redo stack: added entry for ${entry.filePath} (${redoStack.length} items)`,
-		),
-	);
-
-	for (const watchedFilePath of getEntryFilePaths(entry)) {
-		ensureWatching(watchedFilePath);
-	}
-
-	broadcastState();
-}
-
 export function suppressUndoStackInvalidation(filePath: string) {
 	suppressedWrites.set(filePath, (suppressedWrites.get(filePath) ?? 0) + 1);
 }
@@ -335,6 +347,7 @@ function ensureWatching(filePath: string) {
 		return;
 	}
 
+	suppressedWrites.delete(filePath);
 	const watcher = installFileWatcher({
 		file: filePath,
 		existenceOnly: false,
@@ -358,51 +371,30 @@ function ensureWatching(filePath: string) {
 }
 
 function invalidateForFile(filePath: string) {
-	let changed = false;
-
-	let lastUndoIndex = -1;
-	for (let i = undoStack.length - 1; i >= 0; i--) {
-		if (entryTouchesFile(undoStack[i], filePath)) {
-			lastUndoIndex = i;
-			break;
-		}
-	}
-
-	if (lastUndoIndex !== -1) {
-		const removed = lastUndoIndex + 1;
-		undoStack.splice(0, removed);
-		changed = true;
+	const removedUndo = discardHistoryThroughFile(undoStack, filePath);
+	if (removedUndo > 0) {
 		RenderInternals.Log.verbose(
 			{indent: false, logLevel: storedLogLevel},
 			RenderInternals.chalk.gray(
-				`Undo stack: ${filePath} was externally modified, removed ${removed} entries (${undoStack.length} items)`,
+				`Undo stack: ${filePath} was externally modified, removed ${removedUndo} entries (${undoStack.length} items)`,
 			),
 		);
 	}
 
-	let lastRedoIndex = -1;
-	for (let i = redoStack.length - 1; i >= 0; i--) {
-		if (entryTouchesFile(redoStack[i], filePath)) {
-			lastRedoIndex = i;
-			break;
-		}
-	}
-
-	if (lastRedoIndex !== -1) {
-		const removed = lastRedoIndex + 1;
-		redoStack.splice(0, removed);
-		changed = true;
+	const removedRedo = discardHistoryThroughFile(redoStack, filePath);
+	if (removedRedo > 0) {
 		RenderInternals.Log.verbose(
 			{indent: false, logLevel: storedLogLevel},
 			RenderInternals.chalk.gray(
-				`Redo stack: ${filePath} was externally modified, removed ${removed} entries (${redoStack.length} items)`,
+				`Redo stack: ${filePath} was externally modified, removed ${removedRedo} entries (${redoStack.length} items)`,
 			),
 		);
 	}
 
 	cleanupWatchers();
 
-	if (changed) {
+	if (removedUndo > 0 || removedRedo > 0) {
+		revision++;
 		broadcastState();
 	}
 }
@@ -455,48 +447,97 @@ function logFileAction(action: string, filePath: string, logLine: number) {
 	);
 }
 
-export function popUndo(): UndoResponse {
-	for (const snapshot of undoStack.at(-1)?.snapshots ?? [])
-		getFileWatcherRegistry().getExternalSourceRevision(snapshot.filePath);
-	validateSourceMutation();
-	const entry = undoStack.pop();
-	if (!entry) {
-		return {success: false, reason: 'Nothing to undo'};
-	}
+type Contents = 'oldContents' | 'newContents';
 
-	const redoSnapshots = entry.snapshots.map((snapshot) => {
-		return {
-			...snapshot,
-			newContents:
-				snapshot.newContents ??
-				(existsSync(snapshot.filePath)
-					? readFileSync(snapshot.filePath, 'utf-8')
-					: null),
-		};
-	});
-	redoStack.push(
-		makeUndoEntry({
-			snapshots: redoSnapshots,
-			description: entry.description,
-			entryType: entry.entryType,
-			suppressHmrOnFileRestore: entry.suppressHmrOnFileRestore,
-			undoRedoNavigation: entry.undoRedoNavigation,
-		}),
-	);
-	if (redoStack.length > MAX_ENTRIES) {
-		redoStack.shift();
-		cleanupWatchers();
+function restoreSnapshot(
+	snapshot: UndoEntrySnapshot,
+	contents: Contents,
+	suppressHmr: boolean,
+) {
+	const {filePath, nodePathRemappings} = snapshot;
+	suppressUndoStackInvalidation(filePath);
+	if (suppressHmr) suppressBundlerUpdateForFile(filePath);
+	if (snapshot[contents] === null) {
+		prepareBundlerForFileWrite(filePath, null);
+		rmSync(filePath, {force: true});
+		getFileWatcherRegistry().recordSourceWrite(filePath, null);
+		notifyBundlerOfFileChange(filePath, null);
+	} else {
+		writeFileAndNotifyFileWatchers({
+			file: filePath,
+			content: snapshot[contents],
+			originatorClientId: undefined,
+			metadata: {
+				skipSequencePropsUpdate:
+					shouldSkipSequencePropsUpdate(nodePathRemappings),
+			},
+		});
 	}
+}
 
-	const files = entry.snapshots.flatMap((snapshot) => {
-		if (snapshot.nodePathRemappings === null) {
-			return [];
+function rollbackSnapshots(
+	snapshots: UndoEntrySnapshot[],
+	contents: Contents,
+	suppressHmr: boolean,
+) {
+	const written = contents === 'oldContents' ? 'newContents' : 'oldContents';
+	withSourceMutationGuard(null, null, () => {
+		for (const snapshot of [...snapshots].reverse()) {
+			if (snapshot.oldContents === snapshot.newContents) continue;
+			try {
+				const current = existsSync(snapshot.filePath)
+					? readFileSync(snapshot.filePath, 'utf8')
+					: null;
+				if (current === snapshot[written])
+					restoreSnapshot(snapshot, contents, suppressHmr);
+				else if (current !== snapshot[contents])
+					invalidateForFile(snapshot.filePath);
+			} catch {
+				invalidateForFile(snapshot.filePath);
+			}
 		}
+	});
+}
 
+export function replaySourceHistory(
+	direction: 'undo' | 'redo',
+	expectedEntryId: string | null,
+): UndoResponse {
+	const isUndo = direction === 'undo';
+	const from = isUndo ? undoStack : redoStack;
+	const to = isUndo ? redoStack : undoStack;
+	const entry = from.at(-1);
+	if (!entry) return {success: false, reason: `Nothing to ${direction}`};
+	const registry = getFileWatcherRegistry();
+	for (const snapshot of entry.snapshots)
+		registry.getExternalSourceRevision(snapshot.filePath);
+	validateSourceMutation();
+	if (
+		entry !== from.at(-1) ||
+		(expectedEntryId !== null && entry.id !== expectedEntryId)
+	) {
+		return {success: false, reason: 'Source history has changed'};
+	}
+
+	const contents = isUndo ? 'oldContents' : 'newContents';
+	const snapshots = isUndo
+		? entry.snapshots.map((snapshot) => {
+				if (snapshot.newContents !== null || !existsSync(snapshot.filePath))
+					return snapshot;
+				return {
+					...snapshot,
+					newContents: readFileSync(snapshot.filePath, 'utf8'),
+				};
+			})
+		: entry.snapshots;
+	const files = snapshots.flatMap(({filePath, nodePathRemappings}) => {
+		if (nodePathRemappings === null) return [];
+		if (!isUndo)
+			return [{absolutePath: filePath, remappings: nodePathRemappings}];
 		return [
 			{
-				absolutePath: snapshot.filePath,
-				remappings: snapshot.nodePathRemappings.map(
+				absolutePath: filePath,
+				remappings: nodePathRemappings.map(
 					(remapping): SequenceNodePathRemapping => ({
 						...(remapping.effectsOnly ? {effectsOnly: true as const} : {}),
 						oldNodePath: remapping.newNodePath,
@@ -520,179 +561,97 @@ export function popUndo(): UndoResponse {
 			},
 		];
 	});
-	const nodePathMutation =
-		files.length === 0
-			? null
-			: broadcastSequenceNodePathMutation(
-					files,
-					null,
-					entry.suppressHmrOnFileRestore,
-				);
-
-	for (const snapshot of redoSnapshots) {
-		if (snapshot.oldContents === snapshot.newContents) {
-			continue;
+	const attempted: UndoEntrySnapshot[] = [];
+	const rollbackContents = isUndo ? 'newContents' : 'oldContents';
+	try {
+		for (const snapshot of snapshots) {
+			registry.getExternalSourceRevision(snapshot.filePath);
+			if (from.at(-1) !== entry) break;
+			if (snapshot.oldContents === snapshot.newContents) continue;
+			attempted.push(snapshot);
+			restoreSnapshot(snapshot, contents, entry.suppressHmrOnFileRestore);
 		}
 
-		suppressUndoStackInvalidation(snapshot.filePath);
-		if (entry.suppressHmrOnFileRestore) {
-			suppressBundlerUpdateForFile(snapshot.filePath);
+		for (const snapshot of snapshots) {
+			registry.getExternalSourceRevision(snapshot.filePath);
 		}
 
-		if (snapshot.oldContents === null) {
-			prepareBundlerForFileWrite(snapshot.filePath, null);
-			rmSync(snapshot.filePath, {force: true});
-			getFileWatcherRegistry().recordSourceWrite(snapshot.filePath, null);
-			notifyBundlerOfFileChange(snapshot.filePath, null);
-		} else {
-			writeFileAndNotifyFileWatchers({
-				file: snapshot.filePath,
-				content: snapshot.oldContents,
-				originatorClientId: undefined,
-				metadata: {
-					skipSequencePropsUpdate: shouldSkipSequencePropsUpdate(
-						snapshot.nodePathRemappings,
-					),
-				},
-			});
-		}
+		validateSourceMutation();
+	} catch (err) {
+		rollbackSnapshots(
+			attempted,
+			rollbackContents,
+			entry.suppressHmrOnFileRestore,
+		);
+		throw err;
 	}
 
-	RenderInternals.Log.verbose(
-		{indent: false, logLevel: storedLogLevel},
-		RenderInternals.chalk.gray(
-			`Undo: restored ${entry.filePath} (undo: ${undoStack.length}, redo: ${redoStack.length})`,
-		),
-	);
-	logFileAction(entry.description.undoMessage, entry.filePath, entry.logLine);
-
-	if (entry.entryType === 'visual-control') {
-		for (const snapshot of entry.snapshots) {
-			if (snapshot.oldContents !== null) {
-				emitVisualControlChanges(snapshot.oldContents);
-			}
-		}
+	if (from.at(-1) !== entry) {
+		rollbackSnapshots(
+			attempted,
+			rollbackContents,
+			entry.suppressHmrOnFileRestore,
+		);
+		return {success: false, reason: 'Source history has changed'};
 	}
 
-	for (const filePath of getEntryFilePaths(entry)) {
-		ensureWatching(filePath);
-	}
-
-	broadcastState();
-	return {
-		success: true,
-		nodePathMutation,
-		route: entry.undoRedoNavigation?.undoRoute ?? null,
-	};
-}
-
-export function popRedo(): RedoResponse {
-	for (const snapshot of redoStack.at(-1)?.snapshots ?? [])
-		getFileWatcherRegistry().getExternalSourceRevision(snapshot.filePath);
-	validateSourceMutation();
-	const entry = redoStack.pop();
-	if (!entry) {
-		return {success: false, reason: 'Nothing to redo'};
-	}
-
-	const snapshotsWithNewContents: Array<
-		UndoEntrySnapshot & {newContents: string}
-	> = [];
-	for (const snapshot of entry.snapshots) {
-		if (snapshot.newContents === null) {
-			cleanupWatchers();
-			return {success: false, reason: 'Redo entry is incomplete'};
-		}
-
-		snapshotsWithNewContents.push({
-			...snapshot,
-			newContents: snapshot.newContents,
-		});
-	}
-
-	undoStack.push(
-		makeUndoEntry({
-			snapshots: snapshotsWithNewContents,
-			description: entry.description,
-			entryType: entry.entryType,
-			suppressHmrOnFileRestore: entry.suppressHmrOnFileRestore,
-			undoRedoNavigation: entry.undoRedoNavigation,
-		}),
-	);
-	if (undoStack.length > MAX_ENTRIES) {
-		undoStack.shift();
+	from.pop();
+	to.push({
+		...entry,
+		snapshots,
+		order: ++revision,
+		operationId: getRequestHistoryId() ?? randomUUID(),
+	});
+	if (to.length > MAX_ENTRIES) {
+		to.shift();
 		cleanupWatchers();
 	}
 
-	const files = snapshotsWithNewContents.flatMap((snapshot) => {
-		if (snapshot.nodePathRemappings === null) {
-			return [];
-		}
-
-		return [
-			{
-				absolutePath: snapshot.filePath,
-				remappings: snapshot.nodePathRemappings,
-			},
-		];
-	});
 	const nodePathMutation =
 		files.length === 0
 			? null
-			: broadcastSequenceNodePathMutation(
+			: publishCommittedSequenceNodePathMutation(
 					files,
 					null,
 					entry.suppressHmrOnFileRestore,
 				);
-
-	for (const snapshot of snapshotsWithNewContents) {
-		if (snapshot.oldContents === snapshot.newContents) {
-			continue;
-		}
-
-		suppressUndoStackInvalidation(snapshot.filePath);
-		if (entry.suppressHmrOnFileRestore) {
-			suppressBundlerUpdateForFile(snapshot.filePath);
-		}
-
-		writeFileAndNotifyFileWatchers({
-			file: snapshot.filePath,
-			content: snapshot.newContents,
-			originatorClientId: undefined,
-			metadata: {
-				skipSequencePropsUpdate: shouldSkipSequencePropsUpdate(
-					snapshot.nodePathRemappings,
-				),
-			},
-		});
-	}
-
-	RenderInternals.Log.verbose(
-		{indent: false, logLevel: storedLogLevel},
-		RenderInternals.chalk.gray(
-			`Redo: restored ${entry.filePath} (undo: ${undoStack.length}, redo: ${redoStack.length})`,
-		),
+	logFileAction(
+		isUndo ? entry.description.undoMessage : entry.description.redoMessage,
+		entry.filePath,
+		entry.logLine,
 	);
-	logFileAction(entry.description.redoMessage, entry.filePath, entry.logLine);
-
 	if (entry.entryType === 'visual-control') {
 		for (const snapshot of entry.snapshots) {
-			if (snapshot.newContents !== null) {
-				emitVisualControlChanges(snapshot.newContents);
-			}
+			const value = snapshot[contents];
+			if (value !== null) emitVisualControlChanges(value);
 		}
-	}
-
-	for (const filePath of getEntryFilePaths(entry)) {
-		ensureWatching(filePath);
 	}
 
 	broadcastState();
 	return {
 		success: true,
 		nodePathMutation,
-		route: entry.undoRedoNavigation?.redoRoute ?? null,
+		route:
+			(isUndo
+				? entry.undoRedoNavigation?.undoRoute
+				: entry.undoRedoNavigation?.redoRoute) ?? null,
 	};
+}
+
+export function discardRedoHistory(
+	sessionId: string,
+	expectedRevision: number,
+) {
+	if (
+		sessionId !== getSourceVersionSessionId() ||
+		expectedRevision !== revision ||
+		redoStack.length === 0
+	)
+		return;
+	redoStack.length = 0;
+	revision++;
+	cleanupWatchers();
+	broadcastState();
 }
 
 /*
@@ -707,26 +666,10 @@ export function getRedoStack(): readonly UndoEntry[] {
 	return redoStack;
 }
 
-export function discardLastUndoEntryAfterFailedCommit() {
-	const entry = undoStack.pop();
-	if (!entry) {
-		return;
-	}
-
-	for (const filePath of getEntryFilePaths(entry)) {
-		const count = suppressedWrites.get(filePath) ?? 0;
-		if (count <= 1) {
-			suppressedWrites.delete(filePath);
-		} else {
-			suppressedWrites.set(filePath, count - 1);
-		}
-	}
-
-	cleanupWatchers();
-	broadcastState();
-}
-
 export function clearUndoStackForTests() {
+	revision = 0;
+	lastEditRevision = 0;
+	lastEditId = null;
 	undoStack.length = 0;
 	redoStack.length = 0;
 	suppressedWrites.clear();

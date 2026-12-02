@@ -1,5 +1,5 @@
 import {BrowserSafeApis} from '@remotion/renderer/client';
-import {parsedCli} from '../parsed-cli';
+import {getParsedCli} from '../parsed-cli';
 
 const {portOption} = BrowserSafeApis.options;
 
@@ -55,10 +55,10 @@ export const getRendererPortFromConfigFile = () => {
 	return rendererPort ?? null;
 };
 
-export const getRendererPortFromConfigFileAndCliFlag = (): number | null => {
-	return (
-		portOption.getValue({commandLine: parsedCli}).value ?? rendererPort ?? null
-	);
+export const getRendererPortFromConfigFileAndCliFlag = (
+	commandLine: Record<string, unknown> = getParsedCli(),
+): number | null => {
+	return portOption.getValue({commandLine}).value ?? rendererPort ?? null;
 };
 
 export const resetPreviewServerPorts = () => {

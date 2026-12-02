@@ -3,6 +3,7 @@ export type {
 	SourceMutationGuard,
 } from './source-file-version';
 export {getConflictingOutputPaths} from './get-conflicting-output-paths';
+export {getOpenTimelineFrameRate} from './get-open-timeline-frame-rate';
 export {
 	getPortableDownloadFilename,
 	validateStudioArtifactFilename,
@@ -70,6 +71,7 @@ export {
 	DuplicateNodesRequest,
 	DuplicateNodesRequestItem,
 	DuplicateNodesResponse,
+	MeasuredCanvasSize,
 	NodeWrapper,
 	UnwrapNodeRequest,
 	UnwrapNodeResponse,
@@ -318,7 +320,11 @@ export {
 	type SequencePropClipboardData,
 	type SequencePropClipboardDataParseResult,
 } from './sequence-prop-clipboard-data';
-export {EventSourceEvent} from './event-source-event';
+export type {
+	EventSourceEvent,
+	SourceHistoryEntry,
+	SourceHistorySnapshot,
+} from './event-source-event';
 export {formatBytes} from './format-bytes';
 export {getAllSchemaKeys, getAssetSchemaKeys} from './get-all-keys';
 export {getDefaultOutLocation} from './get-default-out-name';

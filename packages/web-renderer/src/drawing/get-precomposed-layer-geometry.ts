@@ -1,3 +1,5 @@
+const MAX_LAYER_SIZE = 4096;
+
 export const getPrecomposedLayerGeometry = ({
 	precomposeRect,
 	totalMatrix,
@@ -11,8 +13,47 @@ export const getPrecomposedLayerGeometry = ({
 	scale: number;
 	is3DPrecomposition: boolean;
 }) => {
+	if (is3DPrecomposition) {
+		// Browsers rasterize a plane at the size it is projected to.
+		const {left, top, right, bottom, width, height} = precomposeRect;
+		const corners = [
+			[left, top],
+			[right, top],
+			[right, bottom],
+			[left, bottom],
+		].map(([x, y]) => totalMatrix.transformPoint({x, y}));
+		const magnification = corners.some((corner) => corner.w <= 0)
+			? Infinity
+			: Math.max(
+					...corners.map((corner, index) => {
+						const next = corners[(index + 1) % 4];
+						return (
+							Math.hypot(
+								next.x / next.w - corner.x / corner.w,
+								next.y / next.w - corner.y / corner.w,
+							) / (index % 2 === 0 ? width : height)
+						);
+					}),
+				);
+		return {
+			rect: precomposeRect,
+			scale:
+				scale *
+				Math.max(
+					1,
+					Math.floor(
+						Math.min(
+							Math.round(magnification),
+							MAX_LAYER_SIZE / (Math.max(width, height) * scale),
+						),
+					),
+				),
+			pixelWidth: null,
+			pixelHeight: null,
+		};
+	}
+
 	if (
-		is3DPrecomposition ||
 		totalMatrix.b !== 0 ||
 		totalMatrix.c !== 0 ||
 		!(totalMatrix.a > 0) ||

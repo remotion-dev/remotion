@@ -3,7 +3,7 @@ import path from 'node:path';
 import type {LogLevel} from '@remotion/renderer';
 import {RenderInternals} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
-import {parsedCli} from './parsed-cli';
+import {getParsedCli} from './parsed-cli';
 
 export const dynamicLibEnv = (
 	indent: boolean,
@@ -38,7 +38,7 @@ export const dynamicLibEnv = (
 export const ffmpegCommand = (args: string[], logLevel: LogLevel) => {
 	const {value: binariesDirectory} =
 		BrowserSafeApis.options.binariesDirectoryOption.getValue({
-			commandLine: parsedCli,
+			commandLine: getParsedCli(),
 		});
 
 	const binary = RenderInternals.getExecutablePath({
@@ -60,7 +60,7 @@ export const ffmpegCommand = (args: string[], logLevel: LogLevel) => {
 export const ffprobeCommand = (args: string[], logLevel: LogLevel) => {
 	const {value: binariesDirectory} =
 		BrowserSafeApis.options.binariesDirectoryOption.getValue({
-			commandLine: parsedCli,
+			commandLine: getParsedCli(),
 		});
 	const binary = RenderInternals.getExecutablePath({
 		type: 'ffprobe',

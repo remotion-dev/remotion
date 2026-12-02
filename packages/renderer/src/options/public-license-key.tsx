@@ -4,6 +4,20 @@ const cliFlag = 'public-license-key' as const;
 
 let currentPublicLicenseKey: string | null = null;
 
+const validatePublicLicenseKey = (value: unknown): string | null => {
+	if (
+		value === null ||
+		value === 'free-license' ||
+		(typeof value === 'string' && value.startsWith('rm_pub_'))
+	) {
+		return value;
+	}
+
+	throw new Error(
+		'Invalid public license key. It must start with "rm_pub_" or be "free-license".',
+	);
+};
+
 export const publicLicenseKeyOption = {
 	name: 'Public license key',
 	addedIn: '4.0.398',
@@ -23,7 +37,7 @@ export const publicLicenseKeyOption = {
 		if (commandLine[cliFlag] !== undefined) {
 			return {
 				source: 'cli',
-				value: commandLine[cliFlag] as string | null,
+				value: validatePublicLicenseKey(commandLine[cliFlag]),
 			};
 		}
 
@@ -40,13 +54,7 @@ export const publicLicenseKeyOption = {
 		};
 	},
 	setConfig: (value: string | null) => {
-		if (value && value !== 'free-license' && !value.startsWith('rm_pub_')) {
-			throw new Error(
-				'Invalid public license key. It must start with "rm_pub_" or be "free-license".',
-			);
-		}
-
-		currentPublicLicenseKey = value;
+		currentPublicLicenseKey = validatePublicLicenseKey(value || null);
 	},
 	type: null as string | null,
 	id: cliFlag,

@@ -202,7 +202,9 @@ test('saving default props only writes and undoes the registering file', async (
 		expect(readFileSync(files.root, 'utf-8')).toBe(rootContents);
 		expect(readFileSync(files.other, 'utf-8')).toBe(otherContents);
 
-		const undoResponse = await undoHandler(handlerOptions({}));
+		const undoResponse = await undoHandler(
+			handlerOptions({expectedEntryId: null}),
+		);
 		expect(undoResponse.success).toBe(true);
 		expect(readFileSync(files.showcase, 'utf-8')).toBe(showcaseContents);
 		expect(readFileSync(files.root, 'utf-8')).toBe(rootContents);

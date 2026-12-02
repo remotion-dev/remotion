@@ -39,6 +39,7 @@ import type {
 	EffectClipboardPasteType,
 	EffectClipboardSnapshot,
 } from './effect-clipboard-data';
+import type {SourceHistorySnapshot} from './event-source-event';
 import type {GitClientId} from './git-client';
 import type {PackageManager} from './package-manager';
 import type {ProjectInfo} from './project-info';
@@ -210,7 +211,6 @@ type AddRenderRequestDynamicFields =
 			scale: number;
 			logLevel: LogLevel;
 			chromeMode: ChromeMode;
-			licenseKey: string | null;
 	  }
 	| {
 			type: 'sequence';
@@ -724,7 +724,21 @@ export type SaveMultipleEffectPropsResponse = {
 	results: SaveMultipleEffectPropsResult[];
 };
 
+export type MeasuredCanvasSize = {
+	width: number;
+	height: number;
+	display: 'inline' | 'inline-block' | 'block';
+	verticalAlign: string | null;
+};
+
 export type AddEffectRequest = {
+	wrapInHtmlInCanvas: {
+		compositionId: string;
+		measuredSize: MeasuredCanvasSize | null;
+		from: number;
+		durationInFrames: number;
+		trimBefore: number;
+	} | null;
 	sequenceProps?: UpdateSequencePropsSubscriptionRequest[];
 	fileName: string;
 	sequenceNodePath: SequencePropsSubscriptionKey;
@@ -1114,8 +1128,7 @@ export type WrapNodeRequest = {
 	compositionId: string;
 	nodePath: SequenceNodePath;
 	wrapper: NodeWrapper | null;
-	width: number | null;
-	height: number | null;
+	measuredSize: MeasuredCanvasSize | null;
 	timing: {
 		from: number;
 		durationInFrames: number;
@@ -1127,7 +1140,7 @@ export type WrapNodeResponse =
 	| {
 			success: true;
 			canWrap: boolean;
-			canWrapHtmlInCanvas: boolean;
+			canvasWrapBlocker: 'nested' | 'unknown-dimensions' | null;
 			nodePathMutation: SequenceNodePathMutation | null;
 	  }
 	| {success: false; reason: string; stack: string};
@@ -1226,6 +1239,16 @@ export type InsertBasicCaptionsRequest = {
 	fileName: string;
 	nodePath: SequenceNodePath;
 	durationInFrames: number | null;
+	composition: {
+		fileName: string;
+		existingCompositionIds: readonly string[];
+		metadata: {
+			width: number;
+			height: number;
+			fps: number;
+			durationInFrames: number;
+		};
+	} | null;
 	captions: {
 		text: string;
 		startMs: number;
@@ -1622,7 +1645,7 @@ export type UpdateConfigRequest = {
 	updates: ConfigUpdate[];
 };
 export type UpdateConfigResponse =
-	| {success: true}
+	| {success: true; sourceVersion: SourceFileVersion | null}
 	| {success: false; reason: string};
 
 export type GetDefaultEditorInfoRequest = {
@@ -1680,6 +1703,7 @@ export type InstallPackageRequest = {
 export type InstallPackageResponse = {};
 
 export type UndoRequest = {
+	expectedEntryId: string | null;
 	sequenceProps?: UpdateSequencePropsSubscriptionRequest[];
 };
 export type UndoResponse =
@@ -1695,6 +1719,7 @@ export type UndoResponse =
 	  };
 
 export type RedoRequest = {
+	expectedEntryId: string | null;
 	sequenceProps?: UpdateSequencePropsSubscriptionRequest[];
 };
 export type RedoResponse =
@@ -2066,6 +2091,10 @@ export const studioOperations = {
 	'/api/undo': new StudioOperation<UndoRequest, UndoResponse>({
 		mutatesSource: true,
 	}),
+	'/api/discard-redo-history': new StudioOperation<
+		{sessionId: string; expectedRevision: number},
+		SourceHistorySnapshot
+	>({mutatesSource: false}),
 	'/api/redo': new StudioOperation<RedoRequest, RedoResponse>({
 		mutatesSource: true,
 	}),

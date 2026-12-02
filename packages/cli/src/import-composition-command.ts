@@ -11,8 +11,9 @@ import {
 import type {LogLevel} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {StudioServerInternals} from '@remotion/studio-server';
-import minimist from 'minimist';
+import {getOpenTimelineFrameRate} from '@remotion/studio-shared';
 import {Internals} from 'remotion';
+import minimist from '../vendor/minimist';
 import {applyCompositionImport} from './apply-composition-import';
 import {chalk} from './chalk';
 import {getProjectCompositions} from './get-project-compositions';
@@ -183,9 +184,9 @@ export const importCompositionCommand = async ({
 						? path.dirname(file)
 						: path.resolve(mediaDirectory),
 				componentName,
-				fps: fps ?? 30,
-				width: width ?? 1920,
-				height: height ?? 1080,
+				fps: fps ?? getOpenTimelineFrameRate(contents) ?? 30,
+				width,
+				height,
 			},
 			publicDir: path.resolve(remotionRoot, publicDir ?? 'public'),
 			remotionRoot,

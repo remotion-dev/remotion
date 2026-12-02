@@ -3,7 +3,7 @@
 		"url": "https://github.com/remotion-dev/remotion/tree/main/packages/react18-tests"
 	},
 	"name": "@remotion/react18-tests",
-	"version": "4.0.544",
+	"version": "4.0.548",
 	"main": "dist/index.js",
 	"scripts": {
 		"formatting": "oxfmt src --check",
@@ -22,7 +22,10 @@
 		"@remotion/zod-types-v3": "workspace:*"
 	},
 	"devDependencies": {
+		"@remotion/design": "workspace:*",
 		"@remotion/eslint-config-internal": "workspace:*",
+		"@remotion/gif": "workspace:*",
+		"@remotion/shapes": "workspace:*",
 		"@remotion/studio": "workspace:*",
 		"@vitejs/plugin-react": "catalog:",
 		"@vitest/browser-playwright": "catalog:",

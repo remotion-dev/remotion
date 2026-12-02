@@ -2,11 +2,11 @@ import {CodemodsInternals} from '@remotion/codemods';
 import type {
 	BrowserStudioOperations,
 	EventSourceEvent,
-	RedoResponse,
 	SequenceNodePathMutation,
 	SequenceNodePathRemapping,
+	SourceHistoryEntry,
+	SourceHistorySnapshot,
 	UndoRedoNavigation,
-	UndoResponse,
 } from '@remotion/studio-shared';
 import {
 	collectBrowserStudioProjectStorageGarbage,
@@ -25,17 +25,15 @@ const {findSearchPosition} = CodemodsInternals;
 
 type ProjectNodePathMutationFiles = SequenceNodePathMutation['files'];
 
-type HistoryEntry = {
+type HistoryEntry = SourceHistoryEntry & {
 	before: VirtualProject;
 	after: VirtualProject;
 	publicFilePaths: string[];
-	fileName: string;
 	nodePathMutationFiles: ProjectNodePathMutationFiles | null;
 	undoRedoNavigation: UndoRedoNavigation | null;
 };
 
 type ProjectMutation = {
-	fileName: string;
 	mutate: (project: VirtualProject) => VirtualProject;
 	nodePathMutationFiles: ProjectNodePathMutationFiles | null;
 	timelineSelection: SequenceNodePathMutation['timelineSelection'];
@@ -97,6 +95,16 @@ export const getCanonicalPublicFiles = (project: VirtualProject) => {
 	}
 
 	return canonicalFiles;
+};
+
+export const getProjectPackageJsonPath = (project: VirtualProject) => {
+	const root = project.rootDir.replaceAll('\\', '/').replace(/\/$/, '');
+	const path = `${root}/package.json`;
+	return (
+		Object.keys(project.files).find(
+			(file) => file.replaceAll('\\', '/') === path,
+		) ?? path
+	);
 };
 
 const arePublicFileContentsEqual = (
@@ -370,19 +378,37 @@ const getFileSource = ({
 	return matchingEntries.length === 1 ? matchingEntries[0][1] : null;
 };
 
+type HistoryMutation<
+	Operation extends
+		| 'deleteStaticFile'
+		| 'renameStaticFile'
+		| 'writeStaticFile'
+		| 'undo'
+		| 'redo',
+> = (
+	request: Parameters<BrowserStudioOperations[Operation]>[0],
+	historyId: string | null,
+) => ReturnType<BrowserStudioOperations[Operation]>;
+
 export type BrowserStudioProjectController = {
-	applyMutation: (mutation: ProjectMutation) => SequenceNodePathMutation | null;
+	applyMutation: (
+		mutation: ProjectMutation,
+		historyId: string | null,
+	) => SequenceNodePathMutation | null;
+	applyPackageInstallation: (project: VirtualProject) => void;
 	clearPendingHmrEvent: () => void;
-	deleteStaticFile: BrowserStudioOperations['deleteStaticFile'];
+	deleteStaticFile: HistoryMutation<'deleteStaticFile'>;
 	emitEvent: (event: EventSourceEvent) => void;
 	findInFile: BrowserStudioOperations['findInFile'];
 	getFileSource: BrowserStudioOperations['getFileSource'];
-	redo: BrowserStudioOperations['redo'];
+	getSourceHistory: BrowserStudioOperations['getSourceHistory'];
+	redo: HistoryMutation<'redo'>;
+	discardRedoHistory: BrowserStudioOperations['discardRedoHistory'];
 	resetHistory: () => void;
-	renameStaticFile: BrowserStudioOperations['renameStaticFile'];
+	renameStaticFile: HistoryMutation<'renameStaticFile'>;
 	subscribeToEvent: BrowserStudioOperations['subscribeToEvent'];
-	undo: BrowserStudioOperations['undo'];
-	writeStaticFile: BrowserStudioOperations['writeStaticFile'];
+	undo: HistoryMutation<'undo'>;
+	writeStaticFile: HistoryMutation<'writeStaticFile'>;
 };
 
 export type BrowserStudioStaticFilesGetter = (input: {
@@ -418,6 +444,9 @@ export const createBrowserStudioProjectController = ({
 			: getStaticFiles;
 	const undoStack: HistoryEntry[] = [];
 	const redoStack: HistoryEntry[] = [];
+	let historyRevision = 0;
+	let lastEditRevision = 0;
+	let lastEditId: string | null = null;
 	const listeners = new Set<(event: EventSourceEvent) => void>();
 	const lastModifiedByPath = new Map<string, number>();
 	const pendingHmrEvents: Extract<EventSourceEvent, {type: 'hmr'}>[] = [];
@@ -478,10 +507,26 @@ export const createBrowserStudioProjectController = ({
 		}
 	};
 
+	const getSourceHistory = (): SourceHistorySnapshot => ({
+		sessionId: sourceVersionSessionId,
+		revision: historyRevision,
+		lastEditRevision,
+		lastEditId,
+		undo: undoStack.map(({id, order, operationId}) => ({
+			id,
+			order,
+			operationId,
+		})),
+		redo: redoStack.map(({id, order, operationId}) => ({
+			id,
+			order,
+			operationId,
+		})),
+	});
+
 	const getUndoRedoEvent = (): EventSourceEvent => ({
 		type: 'undo-redo-stack-changed',
-		undoFile: undoStack.at(-1)?.fileName ?? null,
-		redoFile: redoStack.at(-1)?.fileName ?? null,
+		history: getSourceHistory(),
 	});
 
 	const getPublicFilesEvent = async (): Promise<EventSourceEvent> => ({
@@ -561,13 +606,13 @@ export const createBrowserStudioProjectController = ({
 
 	const applyProjectMutation = (
 		{
-			fileName,
 			mutate,
 			nodePathMutationFiles,
 			timelineSelection,
 			undoRedoNavigation,
 		}: ProjectMutation,
 		trackPublicFiles: boolean,
+		historyId: string | null,
 	) => {
 		const before = getProject();
 		const after = mutate(before);
@@ -577,13 +622,18 @@ export const createBrowserStudioProjectController = ({
 		}
 
 		const discardedProjects: VirtualProject[] = [];
+		lastEditRevision = ++historyRevision;
+		const id = historyId ?? `${sourceVersionSessionId}/${historyRevision}`;
+		lastEditId = id;
 		undoStack.push({
+			id,
+			operationId: id,
+			order: historyRevision,
 			before,
 			after,
 			publicFilePaths: trackPublicFiles
 				? getChangedPublicFilePaths(before, after)
 				: [],
-			fileName,
 			nodePathMutationFiles,
 			undoRedoNavigation,
 		});
@@ -615,6 +665,14 @@ export const createBrowserStudioProjectController = ({
 		publicFilePaths: string[],
 	) => {
 		const current = getProject();
+		const files = {...snapshot.files};
+		const packageJsonPath = getProjectPackageJsonPath(current);
+		if (Object.hasOwn(current.files, packageJsonPath)) {
+			files[packageJsonPath] = current.files[packageJsonPath];
+		} else {
+			delete files[packageJsonPath];
+		}
+
 		const publicFiles = getCanonicalPublicFiles(current);
 		const previousFiles = getCanonicalPublicFiles(snapshot);
 		// Replay only explicit public-file edits, not stale whole-project snapshots.
@@ -628,17 +686,29 @@ export const createBrowserStudioProjectController = ({
 
 		return {
 			...snapshot,
+			files,
 			publicFiles,
 			publicFileStorage: current.publicFileStorage,
 		};
 	};
 
-	const undo = (): Promise<UndoResponse> => {
-		const entry = undoStack.pop();
+	const undo: HistoryMutation<'undo'> = ({expectedEntryId}, historyId) => {
+		const entry = undoStack.at(-1);
 		if (!entry) {
 			return Promise.resolve({success: false, reason: 'Nothing to undo'});
 		}
 
+		if (expectedEntryId !== null && entry.id !== expectedEntryId) {
+			return Promise.resolve({
+				success: false,
+				reason: 'Source history changed',
+			});
+		}
+
+		undoStack.pop();
+		entry.order = ++historyRevision;
+		entry.operationId =
+			historyId ?? `${sourceVersionSessionId}/${historyRevision}`;
 		redoStack.push(entry);
 		const files = entry.nodePathMutationFiles?.map((file) => ({
 			absolutePath: file.absolutePath,
@@ -677,12 +747,23 @@ export const createBrowserStudioProjectController = ({
 		});
 	};
 
-	const redo = (): Promise<RedoResponse> => {
-		const entry = redoStack.pop();
+	const redo: HistoryMutation<'redo'> = ({expectedEntryId}, historyId) => {
+		const entry = redoStack.at(-1);
 		if (!entry) {
 			return Promise.resolve({success: false, reason: 'Nothing to redo'});
 		}
 
+		if (expectedEntryId !== null && entry.id !== expectedEntryId) {
+			return Promise.resolve({
+				success: false,
+				reason: 'Source history changed',
+			});
+		}
+
+		redoStack.pop();
+		entry.order = ++historyRevision;
+		entry.operationId =
+			historyId ?? `${sourceVersionSessionId}/${historyRevision}`;
 		undoStack.push(entry);
 		const nodePathMutation = commitProject({
 			previousProject: getProject(),
@@ -699,8 +780,17 @@ export const createBrowserStudioProjectController = ({
 
 	return {
 		// Source mutations retain assets, just like source-file undo in desktop Studio.
-		applyMutation: (mutation) => applyProjectMutation(mutation, false),
-		deleteStaticFile: ({relativePath}) => {
+		applyMutation: (mutation, historyId) =>
+			applyProjectMutation(mutation, false, historyId),
+		applyPackageInstallation: (project) => {
+			if (project !== getProject()) {
+				onProjectChange(project, {
+					sourceMutationId: null,
+					skipSequencePropsUpdate: false,
+				});
+			}
+		},
+		deleteStaticFile: ({relativePath}, historyId) => {
 			try {
 				const canonicalPath = normalizePublicFilePath(relativePath);
 				const publicFiles = getCanonicalPublicFiles(getProject());
@@ -711,7 +801,6 @@ export const createBrowserStudioProjectController = ({
 
 				applyProjectMutation(
 					{
-						fileName: canonicalPath,
 						nodePathMutationFiles: null,
 						timelineSelection: null,
 						undoRedoNavigation: null,
@@ -722,6 +811,7 @@ export const createBrowserStudioProjectController = ({
 						},
 					},
 					true,
+					historyId,
 				);
 				return Promise.resolve({success: true, existed: true});
 			} catch (error) {
@@ -745,8 +835,27 @@ export const createBrowserStudioProjectController = ({
 		},
 		getFileSource: (fileName) =>
 			Promise.resolve(getFileSource({fileName, project: getProject()})),
+		getSourceHistory,
 		redo,
+		discardRedoHistory: ({sessionId, expectedRevision}) => {
+			if (
+				sourceVersionSessionId === sessionId &&
+				historyRevision === expectedRevision &&
+				redoStack.length > 0
+			) {
+				historyRevision++;
+				const discarded = redoStack.splice(0);
+				emit(getUndoRedoEvent());
+				queueProjectGarbageCollections(
+					discarded.flatMap((entry) => [entry.before, entry.after]),
+				);
+			}
+
+			return Promise.resolve();
+		},
 		resetHistory: () => {
+			if (undoStack.length === 0 && redoStack.length === 0) return;
+			historyRevision++;
 			const discardedProjects = [
 				...undoStack.flatMap((entry) => [entry.before, entry.after]),
 				...redoStack.flatMap((entry) => [entry.before, entry.after]),
@@ -756,7 +865,7 @@ export const createBrowserStudioProjectController = ({
 			emit(getUndoRedoEvent());
 			queueProjectGarbageCollections(discardedProjects);
 		},
-		renameStaticFile: ({oldRelativePath, newRelativePath}) => {
+		renameStaticFile: ({oldRelativePath, newRelativePath}, historyId) => {
 			try {
 				const oldPath = normalizePublicFilePath(oldRelativePath);
 				const newPath = normalizePublicFilePath(newRelativePath);
@@ -775,7 +884,6 @@ export const createBrowserStudioProjectController = ({
 
 				applyProjectMutation(
 					{
-						fileName: oldPath,
 						nodePathMutationFiles: null,
 						timelineSelection: null,
 						undoRedoNavigation: null,
@@ -787,6 +895,7 @@ export const createBrowserStudioProjectController = ({
 						},
 					},
 					true,
+					historyId,
 				);
 				return Promise.resolve({success: true});
 			} catch (error) {
@@ -798,9 +907,8 @@ export const createBrowserStudioProjectController = ({
 			listener({
 				type: 'init',
 				clientId: 'browser-studio',
+				history: getSourceHistory(),
 				sourceVersionSessionId,
-				undoFile: undoStack.at(-1)?.fileName ?? null,
-				redoFile: redoStack.at(-1)?.fileName ?? null,
 			});
 			getPublicFilesEvent()
 				.then((event) => {
@@ -818,7 +926,7 @@ export const createBrowserStudioProjectController = ({
 			};
 		},
 		undo,
-		writeStaticFile: ({contents, filePath}) => {
+		writeStaticFile: ({contents, filePath}, historyId) => {
 			return (async () => {
 				const canonicalPath = normalizePublicFilePath(filePath);
 				const currentProject = getProject();
@@ -832,7 +940,6 @@ export const createBrowserStudioProjectController = ({
 						: new Uint8Array(contents.slice(0));
 				applyProjectMutation(
 					{
-						fileName: canonicalPath,
 						nodePathMutationFiles: null,
 						timelineSelection: null,
 						undoRedoNavigation: null,
@@ -846,6 +953,7 @@ export const createBrowserStudioProjectController = ({
 						}),
 					},
 					true,
+					historyId,
 				);
 				if (storage) {
 					queueGarbageCollection(storage);

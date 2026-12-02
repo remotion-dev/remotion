@@ -280,12 +280,18 @@ export const lambdaCommandHelp = [
 				'force-path-style',
 				'storage-class',
 				'license-key',
+				'public-license-key',
 				'is-production',
 				'binaries-directory',
 				'quiet',
 			],
 			{
 				'image-format': 'Video Image Format',
+				'license-key': 'Private license key or "free-license".',
+				'public-license-key':
+					'Public license key or "free-license". Overrides Config.setPublicLicenseKey().',
+				'is-production':
+					'Report this render as production. Defaults to false (development).',
 				port: 'Set a custom port when selecting a composition interactively.',
 				'separate-audio-to':
 					'Save the mixed audio as a separate file in the render bucket and omit audio from the video.',
@@ -348,6 +354,8 @@ export const lambdaCommandHelp = [
 			],
 			{
 				port: 'Set a custom port when selecting a composition interactively.',
+				'license-key': 'Deprecated for still renders.',
+				'is-production': 'Deprecated for still renders.',
 			},
 			'still',
 		),

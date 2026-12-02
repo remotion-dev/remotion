@@ -1,7 +1,7 @@
 import {RenderInternals} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {StudioServerInternals} from '@remotion/studio-server';
-import minimist from 'minimist';
+import minimist from '../vendor/minimist';
 import {addCommand} from './add';
 import {benchmarkCommand} from './benchmark';
 import {BROWSER_COMMAND, browserCommand} from './browser';
@@ -14,7 +14,8 @@ import {
 	handleCtrlC,
 	registerCtrlCHandler,
 } from './cleanup-before-quit';
-import {cloudrunCommand, tryPrintCloudrunHelp} from './cloudrun-command';
+import {cloudrunCommand} from './cloudrun-command';
+import type {CommandLineFor} from './command-flags';
 import {getCommandHelp, makeCommandHelpOption} from './command-help';
 import {listCompositionsCommand} from './compositions';
 import {determineFinalStillImageFormat} from './determine-image-format';
@@ -27,17 +28,24 @@ import {getCompositionWithDimensionOverride} from './get-composition-with-dimens
 import {loadConfig} from './get-config-file-name';
 import {getCrfForCodec} from './get-crf-for-codec';
 import {getGitSource} from './get-github-repository';
+import {getLicenseKey} from './get-license-key';
 import {gpuCommand} from './gpu';
 import {supportsHyperlink} from './hyperlinks/is-supported';
 import {makeHyperlink} from './hyperlinks/make-link';
 import {importCanvasCapture} from './import-canvas-capture';
 import {importCompositionCommand} from './import-composition-command';
 import {initializeCli} from './initialize-cli';
-import {lambdaCommand, tryPrintLambdaHelp} from './lambda-command';
+import {lambdaCommand} from './lambda-command';
 import {listOfRemotionPackages} from './list-of-remotion-packages';
 import {Log} from './log';
 import {makeProgressBar} from './make-progress-bar';
-import {BooleanFlags, parsedCli, quietFlagProvided} from './parsed-cli';
+import {CommandFlagError, parseCommandFlags} from './parse-command-flags';
+import {
+	BooleanFlags,
+	getParsedCli,
+	quietFlagProvided,
+	type CommandLineOptions,
+} from './parsed-cli';
 import {printCompositions} from './print-compositions';
 import {printError} from './print-error';
 import {printHelp} from './print-help';
@@ -57,43 +65,36 @@ import {
 	validateVersionsBeforeCommand,
 	versionsCommand,
 } from './versions';
+import {whisperCommand} from './whisper';
+import {parseWhisperTranscribeArgs} from './whisper/transcribe';
 
 const {packageManagerOption, skipSkillsOption, versionFlagOption} =
 	BrowserSafeApis.options;
 
-export const cli = async () => {
-	const [command, ...args] = parsedCli._;
+const runCli = async (
+	commandLine: (CommandLineOptions | CommandLineFor) & {_: string[]},
+): Promise<string | null> => {
+	const [command, ...args] = commandLine._;
 	const helpPath =
-		command === 'help' && (args.length > 0 || !parsedCli.help)
+		command === 'help' && (args.length > 0 || !commandLine.help)
 			? args
-			: parsedCli._;
-	if (parsedCli.help || command === 'help') {
-		const [helpCommand, ...helpArgs] = helpPath;
-		if (helpCommand === 'lambda' || helpCommand === 'cloudrun') {
-			const helpRemotionRoot = RenderInternals.findRemotionRoot();
-			const printed =
-				helpCommand === 'lambda'
-					? tryPrintLambdaHelp(helpRemotionRoot, helpArgs, 'info')
-					: tryPrintCloudrunHelp(helpRemotionRoot, helpArgs, 'info');
-			if (printed) {
-				return;
-			}
-		}
-
+			: commandLine._;
+	if (commandLine.help || command === 'help') {
 		printHelp('info', helpPath);
-		return;
+		return null;
 	}
 
-	const packageManager = packageManagerOption.getValue({
-		commandLine: parsedCli,
-	}).value;
+	const packageManager =
+		command === 'add' || command === 'upgrade'
+			? packageManagerOption.getValue({commandLine}).value
+			: null;
 
 	const remotionRoot = RenderInternals.findRemotionRoot();
-	if (command !== VERSIONS_COMMAND && !parsedCli.help) {
+	if (command !== VERSIONS_COMMAND) {
 		await validateVersionsBeforeCommand(remotionRoot, 'info');
 	}
 
-	const logLevel = await initializeCli(remotionRoot);
+	const logLevel = await initializeCli(remotionRoot, commandLine);
 
 	const isBun = typeof Bun !== 'undefined';
 	if (isBun) {
@@ -107,11 +108,6 @@ export const cli = async () => {
 				throw new Error('Please upgrade to at least Bun 1.0.3');
 			}
 		}
-
-		Log.info(
-			{indent: false, logLevel},
-			'You are running Remotion with Bun, which is mostly supported. Visit https://remotion.dev/bun for more information.',
-		);
 	}
 
 	const isStudio = command === 'studio' || command === 'preview';
@@ -135,9 +131,15 @@ export const cli = async () => {
 		} else if (command === 'cloudrun') {
 			await cloudrunCommand(remotionRoot, args, logLevel);
 		} else if (command === 'render') {
-			await render(remotionRoot, args, logLevel);
+			await render(remotionRoot, args, logLevel, commandLine);
 		} else if (command === 'still') {
-			await still(remotionRoot, args, logLevel);
+			await still(remotionRoot, args, logLevel, commandLine);
+		} else if (command === 'whisper') {
+			return await whisperCommand({
+				remotionRoot,
+				argv: process.argv.slice(3),
+				logLevel,
+			});
 		} else if (command === 'ffmpeg') {
 			ffmpegCommand(process.argv.slice(3), logLevel);
 		} else if (command === 'gpu') {
@@ -148,10 +150,8 @@ export const cli = async () => {
 			await upgradeCommand({
 				remotionRoot,
 				packageManager: packageManager ?? undefined,
-				version:
-					versionFlagOption.getValue({commandLine: parsedCli}).value ??
-					undefined,
-				skipSkills: skipSkillsOption.getValue({commandLine: parsedCli}).value,
+				version: versionFlagOption.getValue({commandLine}).value ?? undefined,
+				skipSkills: skipSkillsOption.getValue({commandLine}).value,
 				logLevel,
 				args,
 			});
@@ -198,7 +198,7 @@ export const cli = async () => {
 				logLevel,
 			});
 		} else if (command === 'benchmark') {
-			await benchmarkCommand(remotionRoot, args, logLevel);
+			await benchmarkCommand(remotionRoot, args, logLevel, commandLine);
 		} else {
 			if (command) {
 				Log.error({indent: false, logLevel}, `Command ${command} not found.`);
@@ -216,6 +216,59 @@ export const cli = async () => {
 		RenderInternals.unlockErrorSymbolicationLock(errorSymbolicationLock);
 		cleanupBeforeQuit({indent: false, logLevel});
 	}
+
+	return null;
+};
+
+export const cli = async () => {
+	const argv = process.argv.slice(2);
+	let commandLine;
+	try {
+		commandLine = parseCommandFlags(argv) ?? getParsedCli();
+	} catch (err) {
+		if (!(err instanceof CommandFlagError)) {
+			throw err;
+		}
+
+		Log.error({indent: false, logLevel: 'error'}, err.message);
+		process.exit(1);
+	}
+
+	const outputToStdout =
+		!commandLine.help &&
+		commandLine._[0] === 'whisper' &&
+		process.argv[3] === 'transcribe' &&
+		parseWhisperTranscribeArgs(process.argv.slice(4)).output === '-';
+	const {stdout, stderr} = process;
+	const {write} = stdout;
+	if (outputToStdout) {
+		// Config files and external loggers can write directly to stdout.
+		stdout.write = stderr.write.bind(stderr);
+	}
+
+	let result: string | null;
+	try {
+		result = await runCli(commandLine);
+	} finally {
+		if (outputToStdout) {
+			stdout.write = write;
+		}
+	}
+
+	if (result !== null) {
+		await new Promise<void>((resolve, reject) => {
+			stdout.once('error', reject);
+			stdout.write(result, (error) => {
+				if (error) {
+					reject(error);
+					return;
+				}
+
+				stdout.removeListener('error', reject);
+				resolve();
+			});
+		});
+	}
 };
 
 export const CliInternals = {
@@ -225,12 +278,15 @@ export const CliInternals = {
 	makeProgressBar,
 	Log,
 	getCliOptions,
+	getLicenseKey,
 	loadConfig,
 	formatBytes: StudioServerInternals.formatBytes,
 	initializeCli,
 	BooleanFlags,
 	quietFlagProvided,
-	parsedCli,
+	get parsedCli() {
+		return getParsedCli();
+	},
 	printError,
 	getFileSizeDownloadBar,
 	determineFinalStillImageFormat,

@@ -30,8 +30,7 @@ const YouTubeSubscribeNudgeInner: React.FC<
 	style,
 }) => {
 	const frame = useCurrentFrame();
-	const {durationInFrames: sequenceDurationInFrames} = useVideoConfig();
-	const durationInFrames = Math.max(sequenceDurationInFrames, 41);
+	const {durationInFrames} = useVideoConfig();
 
 	return (
 		<div
