@@ -92,7 +92,7 @@ test('uses vlt commands', () => {
 		'vlt install',
 		'vlt run dev',
 		'vlt run',
-		'vlx remotion render',
+		'vlx -- remotion render',
 		'vlx remotion upgrade',
 	]);
 });
