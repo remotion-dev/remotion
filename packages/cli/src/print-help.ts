@@ -91,13 +91,11 @@ const compositionImportOptions = [
 	),
 ];
 
-const legacyPublicLicenseFlag = {
-	'license-key':
-		'Pass a public license key starting with rm_pub_. Prefer --public-license-key.',
-};
 const studioOptions = options(
-	commandFlags.studio,
-	legacyPublicLicenseFlag,
+	commandFlags.studio.filter((flag) => flag !== 'license-key'),
+	{
+		'browser-args': 'Pass arguments to the browser selected with --browser.',
+	},
 	'both',
 );
 
@@ -141,11 +139,10 @@ export const cliCommandHelp = [
 		description: 'Render a still frame and save it as an image.',
 		documentation: 'https://www.remotion.dev/docs/cli/still',
 		options: options(
-			commandFlags.still,
-			{
-				'license-key': 'Deprecated for still renders.',
-				'is-production': 'Deprecated for still renders.',
-			},
+			commandFlags.still.filter(
+				(flag) => flag !== 'license-key' && flag !== 'is-production',
+			),
+			{},
 			'still',
 		),
 	},
@@ -168,7 +165,11 @@ export const cliCommandHelp = [
 		args: ' <serve-url|entry-file>?',
 		description: 'Create a Remotion bundle to be deployed to the web.',
 		documentation: 'https://www.remotion.dev/docs/cli/bundle',
-		options: options(commandFlags.bundle, legacyPublicLicenseFlag, 'both'),
+		options: options(
+			commandFlags.bundle.filter((flag) => flag !== 'license-key'),
+			{},
+			'both',
+		),
 	},
 	{
 		path: [BROWSER_COMMAND],
@@ -197,7 +198,7 @@ export const cliCommandHelp = [
 		description: 'Benchmark rendering one or more compositions.',
 		documentation: 'https://www.remotion.dev/docs/cli/benchmark',
 		options: options(
-			commandFlags.benchmark,
+			commandFlags.benchmark.filter((flag) => flag !== 'overwrite'),
 			{'image-format': 'Video Image Format'},
 			'video',
 		),

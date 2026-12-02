@@ -117,18 +117,14 @@ bunx remotion studio --double-click-action=open-in-agent --coding-agent=codex
 
 <Options id="browser" />
 
-You can also configure the browser via environment variables for backwards compatibility:
-
-- `BROWSER` behaves like the `--browser` flag.
-- `BROWSER_ARGS` behaves like the `--browser-args` flag.
-- Setting `BROWSER=none` disables auto-opening of the browser (equivalent to `--no-open`).
+Setting `BROWSER=none` disables auto-opening of the browser, like [`--no-open`](#--no-open).
 
 ### `--browser-args`<AvailableFrom v="3.3.79" />
 
 <Options id="browser-args" />
 
-```sh
-npx remotion studio --browser-args="--disable-web-security"
+```sh title="Open Studio in an incognito Chrome window on macOS"
+bunx remotion studio --browser="/Applications/Google Chrome.app" --browser-args="--incognito"
 ```
 
 ### `--beep-on-finish`<AvailableFrom v="4.0.84" />

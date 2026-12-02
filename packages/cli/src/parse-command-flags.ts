@@ -1,7 +1,16 @@
 import minimist from '../vendor/minimist';
-import {commandFlags, type CommandLineFor} from './command-flags';
+import {
+	commandFlags,
+	isIgnoredPreviewFlagValue,
+	type CommandLineFor,
+} from './command-flags';
 import {Log} from './log';
-import {BooleanFlags, booleanDefaults, removedCliFlags} from './parsed-cli';
+import {
+	BooleanFlags,
+	booleanDefaults,
+	removedCliFlags,
+	StringFlags,
+} from './parsed-cli';
 import {cliCommandHelp, getCliHelpValueFlags} from './print-help';
 
 export class CommandFlagError extends Error {}
@@ -16,6 +25,7 @@ const commands = Object.entries(commandFlags)
 			next: string,
 		) =>
 			flags.has(flag) ||
+			isIgnoredPreviewFlagValue(name, flag, next) ||
 			(positionalCount < path.length && next !== path[positionalCount]);
 		return {name, path, flags, allowSeparateValue};
 	})
@@ -187,6 +197,7 @@ export const parseCommandFlags = (
 
 	const commandLine = minimist<CommandLineFor>(argv, {
 		boolean: BooleanFlags,
+		string: StringFlags,
 		default: booleanDefaults,
 		allowSeparateValue: (flag, positionalCount, next, nextIndex) =>
 			positionalCount === 0 && leading

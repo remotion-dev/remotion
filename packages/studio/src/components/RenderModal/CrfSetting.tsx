@@ -4,31 +4,25 @@ import {BrowserSafeApis} from '@remotion/renderer/client';
 import {useState} from 'react';
 import {NumberSetting} from './NumberSetting';
 
-type CrfState = Record<Codec, number | null>;
-
-const getDefaultCrfState = () => {
-	return BrowserSafeApis.validCodecs
-		.map((c) => {
-			return [c, BrowserSafeApis.getDefaultCrfForCodec(c)];
-		})
-		.reduce((acc, [codec, crf]) => {
-			return {
-				...acc,
-				[codec as Codec]: crf,
-			};
-		}, {} as CrfState);
-};
-
-export const useCrfState = (codec: Codec, initialCrf: number | null) => {
-	const [state, setState] = useState(() => {
-		const defaults = getDefaultCrfState();
-		return initialCrf === null ? defaults : {...defaults, [codec]: initialCrf};
-	});
+export const useCrfState = ({
+	codec,
+	defaultCrf,
+	retryCrf,
+}: {
+	codec: Codec;
+	defaultCrf: number | null;
+	retryCrf: number | null;
+}) => {
+	const [state, setState] = useState<Partial<Record<Codec, number>>>(() =>
+		retryCrf === null ? {} : {[codec]: retryCrf},
+	);
+	const codecDefault = BrowserSafeApis.getDefaultCrfForCodec(codec);
+	const fallback = codecDefault === null ? null : (defaultCrf ?? codecDefault);
 	const range = BrowserSafeApis.getValidCrfRanges(codec);
 
 	const setCrf: React.Dispatch<React.SetStateAction<number>> = (updater) => {
 		setState((q) => {
-			const val = q[codec];
+			const val = q[codec] ?? fallback;
 			if (val === null) {
 				throw new TypeError(`Got unexpected codec "${codec}"`);
 			}
@@ -41,7 +35,7 @@ export const useCrfState = (codec: Codec, initialCrf: number | null) => {
 	};
 
 	return {
-		crf: state[codec],
+		crf: state[codec] ?? fallback,
 		setCrf,
 		minCrf: range[0],
 		maxCrf: range[1],

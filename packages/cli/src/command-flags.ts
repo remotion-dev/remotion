@@ -26,10 +26,40 @@ const bundlingFlags = [
 	'public-dir',
 	'bundle-cache',
 	'rspack',
-	'disable-ask-ai',
-	'disable-keyboard-shortcuts',
 	'quiet',
 ] as const;
+
+const studioToggleFlags = [
+	'disable-ask-ai',
+	'disable-keyboard-shortcuts',
+] as const;
+
+const studioPreviewFlags = [
+	'audio-latency-hint',
+	...studioToggleFlags,
+] as const;
+
+export const isIgnoredPreviewFlagValue = (
+	command: string,
+	flag: string,
+	value: string,
+) => {
+	if (!['render', 'still', 'compositions', 'benchmark'].includes(command)) {
+		return false;
+	}
+
+	if (flag === 'audio-latency-hint') {
+		return (
+			command !== 'benchmark' &&
+			['interactive', 'balanced', 'playback'].includes(value)
+		);
+	}
+
+	return (
+		studioToggleFlags.some((toggle) => flag === toggle) &&
+		(value === 'true' || value === 'false')
+	);
+};
 
 const compositionsFlags = [
 	'props',
@@ -126,7 +156,7 @@ const studioFlags = [
 	'preview-sample-rate',
 	'prores-bits-per-macroblock',
 	'disable-git-source',
-	'audio-latency-hint',
+	...studioPreviewFlags,
 	'license-key',
 	...bundlingFlags,
 	...renderDefaultFlags,
@@ -142,12 +172,12 @@ export const commandFlags = {
 	],
 	studio: studioFlags,
 	preview: studioFlags,
-	compositions: [...compositionsFlags, 'audio-latency-hint'],
+	compositions: compositionsFlags,
 	bundle: [
 		'out-dir',
 		'public-path',
 		'disable-git-source',
-		'audio-latency-hint',
+		...studioPreviewFlags,
 		'license-key',
 		...bundlingFlags,
 		...renderDefaultFlags,
@@ -158,21 +188,13 @@ export const commandFlags = {
 		'image-sequence-pattern',
 		...videoFlags,
 		...sharedFlags,
-		'audio-latency-hint',
 		'repro',
 		'license-key',
 		'public-license-key',
 		'is-production',
 		'separate-audio-to',
 	],
-	still: [
-		'frame',
-		'output',
-		...sharedFlags,
-		'audio-latency-hint',
-		'license-key',
-		'is-production',
-	],
+	still: ['frame', 'output', ...sharedFlags, 'license-key', 'is-production'],
 	benchmark: ['runs', 'concurrencies', ...videoFlags, ...sharedFlags],
 } as const satisfies Record<string, readonly (keyof CommandLineOptions)[]>;
 

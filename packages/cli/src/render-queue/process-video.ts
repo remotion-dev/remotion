@@ -6,8 +6,6 @@ import {renderVideoFlow} from '../render-flows/render';
 import type {StudioRenderJobFixedConfig} from './studio-render-job-fixed-config';
 
 const {
-	askAIOption,
-	keyboardShortcutsOption,
 	browserExecutableOption,
 	bundleCacheOption,
 	sampleRateOption,
@@ -34,10 +32,6 @@ export const processVideoJob = async ({
 		throw new Error('Expected video job');
 	}
 
-	const askAIEnabled = askAIOption.getValue({commandLine}).value;
-	const keyboardShortcutsEnabled = keyboardShortcutsOption.getValue({
-		commandLine,
-	}).value;
 	const shouldCache = bundleCacheOption.getValue({
 		commandLine,
 	}).value;
@@ -145,10 +139,7 @@ export const processVideoJob = async ({
 		offthreadVideoThreads: job.offthreadVideoThreads,
 		mediaCacheSizeInBytes: job.mediaCacheSizeInBytes,
 		preferredEffectBackend: job.preferredEffectBackend,
-		audioLatencyHint: null,
 		imageSequencePattern: null,
-		askAIEnabled,
-		keyboardShortcutsEnabled,
 		rspack: fixedConfig.rspack,
 		shouldCache,
 		bundlerOverride: fixedConfig.bundlerOverride,
