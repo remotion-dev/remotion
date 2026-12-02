@@ -894,4 +894,35 @@ export const experts: Expert[] = [
 			</div>
 		),
 	},
+	{
+		slug: 'julien-maly',
+		name: 'Julien Maly',
+		image: '/img/freelancers/julien.png',
+		website: 'https://julienmaly.fr',
+		x: null,
+		github: null,
+		linkedin: 'in/julienmaly/',
+		email: 'julienmaly.pro@gmail.com',
+		videocall: 'https://calendly.com/julienmaly/30min',
+		discord: null,
+		since: new Date('2026-12-02').getTime(),
+		description: (
+			<div>
+				I edit videos and design motion graphics for agencies and brands. I
+				worked on Agence Major&apos;s Fnac × Samsung campaign, and my portfolio
+				includes videos for L&apos;Oréal Professionnel and Ferrero Rocher. I use
+				Remotion to build motion graphics and animated titles that stay
+				consistent across a whole series, delivered ready for the edit. I used
+				this workflow for LVMH&apos;s Career Compass series with Tran
+				Productions.{' '}
+				<a
+					target={'_blank'}
+					href="https://julienmaly.fr/motion-designer-freelance"
+				>
+					See my motion design work
+				</a>
+				.
+			</div>
+		),
+	},
 ];
