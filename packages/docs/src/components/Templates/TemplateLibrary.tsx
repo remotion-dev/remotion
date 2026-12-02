@@ -54,7 +54,7 @@ export const TemplateLibrary: React.FC = () => {
 											decoding="async"
 											src={
 												template.type === 'video'
-													? `https://image.mux.com/${template.promoVideo.muxId}/thumbnail.jpg?width=640`
+													? `https://image.mux.com/${template.promoVideo.muxId}/thumbnail.jpg?width=640${template.cliId === 'tiktok' ? '&time=3' : ''}`
 													: template.promoBanner.src
 											}
 										/>
