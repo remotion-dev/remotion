@@ -112,7 +112,7 @@ To find and read current Remotion documentation, load [Remotion Docs](./remotion
 
 ## Licensing
 
-For Remotion license information, FAQs, terms, or buying a license, load [Remotion License](./remotion-license/SKILL.md).
+For Remotion license information, FAQs, terms, checkout, or project team management, load [Remotion License](./remotion-license/SKILL.md).
 
 ## Upgrading
 
