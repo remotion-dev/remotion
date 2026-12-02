@@ -79,7 +79,7 @@ export const callApi = <Endpoint extends keyof ApiRoutes>(
 	body: ApiRoutes[Endpoint]['Request'],
 	signal?: AbortSignal,
 ): Promise<ApiRoutes[Endpoint]['Response']> => {
-	if (!studioOperations[endpoint].mutatesSource) {
+	if (studioOperations[endpoint].sourceAction === 'immediate') {
 		return callApiImmediately(endpoint, body, null, null, signal);
 	}
 
@@ -87,12 +87,6 @@ export const callApi = <Endpoint extends keyof ApiRoutes>(
 		endpoint,
 		body,
 		(rebasedBody, guard, operationId) =>
-			callApiImmediately(
-				endpoint,
-				rebasedBody as ApiRoutes[Endpoint]['Request'],
-				guard,
-				operationId,
-				signal,
-			),
+			callApiImmediately(endpoint, rebasedBody, guard, operationId, signal),
 	);
 };

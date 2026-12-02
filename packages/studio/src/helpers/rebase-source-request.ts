@@ -41,18 +41,18 @@ const envelopes = new Set([
 
 // Only visit transport locations. Props, schemas, captions and effect configs
 // can contain arbitrary objects that resemble a source location.
-const mapSourcePaths = (
-	value: unknown,
+const mapSourcePaths = <T>(
+	value: T,
 	map: (
 		nodePath: SequenceNodePath,
 		fileName: string | null,
 	) => SequenceNodePath,
-): unknown => {
+): T => {
 	if (Array.isArray(value)) {
 		const mapped = value.map((item) => mapSourcePaths(item, map));
 		return mapped.every((item, index) => item === value[index])
 			? value
-			: mapped;
+			: (mapped as T);
 	}
 
 	if (value === null || typeof value !== 'object') {
@@ -90,7 +90,7 @@ const mapSourcePaths = (
 		}
 	}
 
-	return result;
+	return result as T;
 };
 
 export const markSourceRequestPaths = (
@@ -131,10 +131,10 @@ export const copySourcePathProvenance = (
 	}
 };
 
-export const captureSourceRequest = (
-	body: unknown,
+export const captureSourceRequest = <T>(
+	body: T,
 	mutations: readonly SequenceNodePathMutation[],
-): unknown => {
+): T => {
 	const pendingIds = new Set(mutations.map(({mutationId}) => mutationId));
 	const root = typeof window === 'undefined' ? '' : (window.remotion_cwd ?? '');
 	const changedFiles = new Set(
@@ -198,12 +198,12 @@ export const normalizeSourceFileName = (
 	return /^[a-z]:\//i.test(path) ? path.toLowerCase() : path;
 };
 
-export const rebaseSourceRequest = (
-	body: unknown,
+export const rebaseSourceRequest = <T>(
+	body: T,
 	mutations: readonly SequenceNodePathMutation[],
 	allowUnmarkedPaths: boolean,
 	root: string,
-): unknown => {
+): T => {
 	const relevantMutationIds = new Set(
 		mutations.map(({mutationId}) => mutationId),
 	);

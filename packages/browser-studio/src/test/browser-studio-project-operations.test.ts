@@ -8,6 +8,7 @@ import {
 } from '../browser-studio-project-controller';
 import {createBlankTemplateProject} from '../templates/blank';
 import type {VirtualProject} from '../types';
+import {replayLastHistoryEntry} from './replay-last-history-entry';
 
 test('creates a Canvas Capture with both files in undo history', async () => {
 	const initialProject = createBlankTemplateProject();
@@ -68,9 +69,9 @@ test('creates a Canvas Capture with both files in undo history', async () => {
 	expect(generated).toContain("staticFile('capture.mp4')");
 	expect(generated).toContain('<MacOSCursor');
 	const createdProject = project;
-	expect((await operations.undo({expectedEntryId: null})).success).toBe(true);
+	expect((await replayLastHistoryEntry(operations, 'undo')).success).toBe(true);
 	expect(project.files).toEqual(initialProject.files);
-	expect((await operations.redo({expectedEntryId: null})).success).toBe(true);
+	expect((await replayLastHistoryEntry(operations, 'redo')).success).toBe(true);
 	expect(project.files).toEqual(createdProject.files);
 	expect(await operations.addComposition(request)).toMatchObject({
 		success: false,
@@ -155,8 +156,7 @@ test('mutates virtual files, emits events, and preserves undo and redo history',
 		'width={1280}',
 	);
 
-	const {redo, undo} = operations;
-	const undoResult = await undo({expectedEntryId: null});
+	const undoResult = await replayLastHistoryEntry(operations, 'undo');
 	expect(undoResult.success).toBe(true);
 	if (!undoResult.success || undoResult.nodePathMutation === null) {
 		throw new Error('Expected undo to remap node paths');
@@ -180,7 +180,7 @@ test('mutates virtual files, emits events, and preserves undo and redo history',
 	expect(project.files['/project/src/Composition.tsx']).toBe(
 		initialProject.files['/project/src/Composition.tsx'],
 	);
-	const redoResult = await redo({expectedEntryId: null});
+	const redoResult = await replayLastHistoryEntry(operations, 'redo');
 	expect(redoResult.success).toBe(true);
 	if (!redoResult.success || redoResult.nodePathMutation === null) {
 		throw new Error('Expected redo to remap node paths');
@@ -221,7 +221,7 @@ test('mutates virtual files, emits events, and preserves undo and redo history',
 			]),
 		},
 	]);
-	const undoDeleteResult = await undo({expectedEntryId: null});
+	const undoDeleteResult = await replayLastHistoryEntry(operations, 'undo');
 	expect(undoDeleteResult.success).toBe(true);
 	expect(project.files['/project/src/Composition.tsx']).toContain('<Solid');
 
@@ -266,7 +266,7 @@ test('mutates virtual files, emits events, and preserves undo and redo history',
 	});
 	expect(project.publicFiles?.['renamed.bin']).toBeUndefined();
 
-	expect(await undo({expectedEntryId: null})).toEqual({
+	expect(await replayLastHistoryEntry(operations, 'undo')).toEqual({
 		success: true,
 		nodePathMutation: null,
 		route: null,
@@ -274,7 +274,7 @@ test('mutates virtual files, emits events, and preserves undo and redo history',
 	expect(project.publicFiles?.['renamed.bin']).toEqual(
 		new Uint8Array([0, 127, 128, 255]),
 	);
-	expect(await undo({expectedEntryId: null})).toEqual({
+	expect(await replayLastHistoryEntry(operations, 'undo')).toEqual({
 		success: true,
 		nodePathMutation: null,
 		route: null,
@@ -291,7 +291,7 @@ test('mutates virtual files, emits events, and preserves undo and redo history',
 
 	const eventCount = events.length;
 	unsubscribe();
-	await undo({expectedEntryId: null});
+	await replayLastHistoryEntry(operations, 'undo');
 	expect(events).toHaveLength(eventCount);
 	publicFileManager.dispose();
 	expect(revokedUrls).toContain('blob:virtual-2');
@@ -354,13 +354,13 @@ test('downloads CORS-enabled remote assets and rejects failed cross-origin fetch
 		});
 		expect(project.publicFiles?.['remote-logo.gif']).toEqual(gif);
 
-		expect(await operations.undo({expectedEntryId: null})).toEqual({
+		expect(await replayLastHistoryEntry(operations, 'undo')).toEqual({
 			nodePathMutation: null,
 			route: null,
 			success: true,
 		});
 		expect(project.publicFiles?.['remote-logo.gif']).toBeUndefined();
-		expect(await operations.redo({expectedEntryId: null})).toEqual({
+		expect(await replayLastHistoryEntry(operations, 'redo')).toEqual({
 			nodePathMutation: null,
 			route: null,
 			success: true,
@@ -434,7 +434,7 @@ test('duplicates compositions as an undoable project mutation', async () => {
 		'width={1920}',
 	);
 
-	const undoResult = await operations.undo({expectedEntryId: null});
+	const undoResult = await replayLastHistoryEntry(operations, 'undo');
 	expect(undoResult).toEqual({
 		success: true,
 		nodePathMutation: expect.objectContaining({
@@ -451,7 +451,7 @@ test('duplicates compositions as an undoable project mutation', async () => {
 	expect(project.files['/project/src/Composition.tsx']).toBe(
 		initialProject.files['/project/src/Composition.tsx'],
 	);
-	expect(await operations.redo({expectedEntryId: null})).toEqual({
+	expect(await replayLastHistoryEntry(operations, 'redo')).toEqual({
 		success: true,
 		nodePathMutation: expect.objectContaining({
 			files: result.nodePathMutation.files,
@@ -461,7 +461,7 @@ test('duplicates compositions as an undoable project mutation', async () => {
 	expect(project.files['/project/src/Composition.tsx']).toContain(
 		'id="MyCompCopy"',
 	);
-	expect((await operations.undo({expectedEntryId: null})).success).toBe(true);
+	expect((await replayLastHistoryEntry(operations, 'undo')).success).toBe(true);
 
 	const failure = await operations.duplicateComposition({
 		...request,
@@ -624,7 +624,7 @@ export const LowerThird = ({logoSrc}: {logoSrc: string}) => <>
 	expect(packageJson.dependencies['@remotion/shapes']).toBe('4.0.999');
 	expect(packageJson.dependencies.zod).toBe('4.1.5');
 
-	expect((await operations.undo({expectedEntryId: null})).success).toBe(true);
+	expect((await replayLastHistoryEntry(operations, 'undo')).success).toBe(true);
 	expect(project.files['/project/src/Composition.tsx']).toBe(
 		initialProject.files['/project/src/Composition.tsx'],
 	);
@@ -632,7 +632,7 @@ export const LowerThird = ({logoSrc}: {logoSrc: string}) => <>
 	expect(JSON.parse(project.files['/project/package.json'])).toEqual(
 		packageJson,
 	);
-	expect((await operations.redo({expectedEntryId: null})).success).toBe(true);
+	expect((await replayLastHistoryEntry(operations, 'redo')).success).toBe(true);
 	expect(project.files['/project/src/lower-third.element.tsx']).toBe(
 		installedElementSource,
 	);
@@ -695,7 +695,7 @@ export const LowerThird = ({logoSrc}: {logoSrc: string}) => <>
 	expect(project.files['/project/src/lower-third.element.tsx']).toBe(
 		installedElementSource,
 	);
-	expect((await operations.undo({expectedEntryId: null})).success).toBe(true);
+	expect((await replayLastHistoryEntry(operations, 'undo')).success).toBe(true);
 	expect(project.files['/project/src/lower-third.element.tsx']).toBe(
 		customizedSource,
 	);
@@ -772,7 +772,9 @@ test('retains installed assets across earlier history while allowing explicit as
 		['__proto__']: new Uint8Array([0, 1, 2]),
 	};
 	for (let i = 0; i < 3; i++) {
-		expect((await operations.undo({expectedEntryId: null})).success).toBe(true);
+		expect((await replayLastHistoryEntry(operations, 'undo')).success).toBe(
+			true,
+		);
 	}
 
 	expect(getProject().files['/project/src/Composition.tsx']).toBe(
@@ -780,7 +782,9 @@ test('retains installed assets across earlier history while allowing explicit as
 	);
 	expect(getProject().publicFiles).toEqual(installedAssets);
 	for (let i = 0; i < 3; i++) {
-		expect((await operations.redo({expectedEntryId: null})).success).toBe(true);
+		expect((await replayLastHistoryEntry(operations, 'redo')).success).toBe(
+			true,
+		);
 	}
 
 	expect(getProject().publicFiles).toEqual({
@@ -812,12 +816,12 @@ test('retains installed assets across earlier history while allowing explicit as
 	expect(Object.hasOwn(getProject().publicFiles ?? {}, '__proto__')).toBe(
 		false,
 	);
-	expect((await operations.undo({expectedEntryId: null})).success).toBe(true);
+	expect((await replayLastHistoryEntry(operations, 'undo')).success).toBe(true);
 	expect(Object.entries(getProject().publicFiles ?? {})).toContainEqual([
 		'__proto__',
 		new Uint8Array([0, 1, 2]),
 	]);
-	expect((await operations.redo({expectedEntryId: null})).success).toBe(true);
+	expect((await replayLastHistoryEntry(operations, 'redo')).success).toBe(true);
 	expect(Object.hasOwn(getProject().publicFiles ?? {}, '__proto__')).toBe(
 		false,
 	);
@@ -923,8 +927,9 @@ test('installs an Element into a new composition as one undoable mutation', asyn
 		element.sourceCode,
 	);
 	const installedProject = project;
+	const expectedEntryId = operations.getSourceHistory().undo.at(-1)!.id;
 
-	expect(await operations.undo({expectedEntryId: null})).toMatchObject({
+	expect(await operations.undo({expectedEntryId})).toMatchObject({
 		success: true,
 		route: '/MyComp',
 	});
@@ -935,12 +940,12 @@ test('installs an Element into a new composition as one undoable mutation', asyn
 	expect(
 		project.files['/project/src/browser-element.element.tsx'],
 	).toBeUndefined();
-	expect(await operations.undo({expectedEntryId: null})).toEqual({
+	expect(await operations.undo({expectedEntryId})).toEqual({
 		success: false,
 		reason: 'Nothing to undo',
 	});
 
-	expect(await operations.redo({expectedEntryId: null})).toMatchObject({
+	expect(await operations.redo({expectedEntryId})).toMatchObject({
 		success: true,
 		route: '/ElementScene',
 	});
@@ -1145,11 +1150,11 @@ test('installs packages outside project history and reports structured failures'
 	expect(packageJson.dependencies['@remotion/google-fonts']).toBe('4.0.999');
 	expect(packageJson.dependencies.zod).toBe('4.1.5');
 
-	expect(await operations.undo({expectedEntryId: null})).toEqual({
+	expect(await operations.undo({expectedEntryId: 'missing-entry'})).toEqual({
 		success: false,
 		reason: 'Nothing to undo',
 	});
-	expect(await operations.redo({expectedEntryId: null})).toEqual({
+	expect(await operations.redo({expectedEntryId: 'missing-entry'})).toEqual({
 		success: false,
 		reason: 'Nothing to redo',
 	});
@@ -1302,8 +1307,9 @@ test('rejects unsafe public paths and conflicting renames', async () => {
 		}),
 	).rejects.toThrow('already exists');
 
+	const expectedEntryId = operations.getSourceHistory().undo.at(-1)!.id;
 	operations.resetHistory();
-	expect(await operations.undo({expectedEntryId: null})).toEqual({
+	expect(await operations.undo({expectedEntryId})).toEqual({
 		success: false,
 		reason: 'Nothing to undo',
 	});

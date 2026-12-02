@@ -666,11 +666,13 @@ export const Root = () => <Composition id="OpfsComp" component={OpfsComposition}
 	});
 	expect(rangeResult).toEqual({body: '<svg', status: 206});
 
-	await studioFrame.evaluate(async () => {
-		await window.remotion_browserStudio.writeStaticFile({
+	const temporaryHistoryEntryId = await studioFrame.evaluate(async () => {
+		const operations = window.remotion_browserStudio;
+		await operations.writeStaticFile({
 			contents: new TextEncoder().encode('temporary').buffer,
 			filePath: 'temporary.txt',
 		});
+		return operations.getSourceHistory().undo.at(-1)!.id;
 	});
 	await expect
 		.poll(() =>
@@ -692,10 +694,10 @@ export const Root = () => <Composition id="OpfsComp" component={OpfsComposition}
 					| undefined
 			)?.key,
 	);
-	await studioFrame.evaluate(async () => {
-		await window.remotion_browserStudio.undo({expectedEntryId: null});
-		await window.remotion_browserStudio.redo({expectedEntryId: null});
-	});
+	await studioFrame.evaluate(async (expectedEntryId) => {
+		await window.remotion_browserStudio.undo({expectedEntryId});
+		await window.remotion_browserStudio.redo({expectedEntryId});
+	}, temporaryHistoryEntryId);
 	await expect
 		.poll(() =>
 			page.evaluate(
@@ -708,13 +710,13 @@ export const Root = () => <Composition id="OpfsComp" component={OpfsComposition}
 			),
 		)
 		.toBe(temporaryKey);
-	await studioFrame.evaluate(async () => {
-		await window.remotion_browserStudio.undo({expectedEntryId: null});
+	await studioFrame.evaluate(async (expectedEntryId) => {
+		await window.remotion_browserStudio.undo({expectedEntryId});
 		await window.remotion_browserStudio.writeStaticFile({
 			contents: new TextEncoder().encode('kept').buffer,
 			filePath: 'kept.txt',
 		});
-	});
+	}, temporaryHistoryEntryId);
 	const retainedKeys = await page.evaluate(() => {
 		const publicFiles = window.__browserStudioProject.publicFiles as
 			| Record<string, {key?: string}>

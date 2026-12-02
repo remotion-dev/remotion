@@ -23,13 +23,10 @@ import {
 export const unwrapNodeHandler: ApiHandler<
 	UnwrapNodeRequest,
 	UnwrapNodeResponse
-> = ({
-	input: {fileName, compositionId, nodePath, dryRun},
-	remotionRoot,
-	logLevel,
-}) => {
+> = ({input, remotionRoot, logLevel}) => {
 	return withSourceFileWriteQueue((): Promise<UnwrapNodeResponse> => {
 		try {
+			const {fileName, nodePath} = input;
 			const {absolutePath, fileRelativeToRoot} = resolveFileInsideProject({
 				remotionRoot,
 				fileName,
@@ -37,7 +34,7 @@ export const unwrapNodeHandler: ApiHandler<
 			});
 			const fileContents = readFileSync(absolutePath, 'utf-8');
 			const canUnwrap = canUnwrapNode({input: fileContents, nodePath});
-			if (dryRun) {
+			if (input.mode !== 'edit') {
 				return Promise.resolve({
 					success: true,
 					canUnwrap,
@@ -72,7 +69,11 @@ export const unwrapNodeHandler: ApiHandler<
 			const nodePathMutation = broadcastSequenceNodePathMutation(
 				[{absolutePath, remappings}],
 				childNodePath !== null
-					? {compositionId, absolutePath, nodePath: childNodePath}
+					? {
+							compositionId: input.compositionId,
+							absolutePath,
+							nodePath: childNodePath,
+						}
 					: null,
 			);
 			const line = result.logLine;

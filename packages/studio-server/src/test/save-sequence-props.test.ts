@@ -174,7 +174,7 @@ export const Comp = () => {
 		expect(completionLog).toMatch(/^\[\d+ms\] /);
 		expect(completionLog).toContain('Comp.tsx:4');
 		expect(getUndoStack()).toHaveLength(1);
-		expect(replaySourceHistory('undo', null)).toEqual({
+		expect(replaySourceHistory('undo', getUndoStack().at(-1)!.id)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,
@@ -317,7 +317,7 @@ test('saveSequenceProps saves inline caption patches as an undoable source edit'
 		expect(getUndoStack()).toHaveLength(1);
 		expect(getUndoStack()[0]?.suppressHmrOnFileRestore).toBe(false);
 
-		expect(replaySourceHistory('undo', null)).toEqual({
+		expect(replaySourceHistory('undo', getUndoStack().at(-1)!.id)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,
@@ -431,7 +431,7 @@ export const Comp = () => {
 		expect(output).toContain('interpolate(frame, [10, 30], [0, 1])');
 		expect(getUndoStack()).toHaveLength(1);
 
-		expect(replaySourceHistory('undo', null)).toEqual({
+		expect(replaySourceHistory('undo', getUndoStack().at(-1)!.id)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,
@@ -551,7 +551,7 @@ export const Comp = () => {
 		expect(output).toContain("['3px 4px', '23px 44px']");
 		expect(getUndoStack()).toHaveLength(1);
 
-		expect(replaySourceHistory('undo', null)).toEqual({
+		expect(replaySourceHistory('undo', getUndoStack().at(-1)!.id)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,

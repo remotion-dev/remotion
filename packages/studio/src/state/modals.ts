@@ -332,7 +332,7 @@ export type ModalState =
 	  }
 	| {
 			type: 'precompose-name';
-			request: PrecomposeJsxNodesRequest;
+			request: Extract<PrecomposeJsxNodesRequest, {mode: 'check'}>;
 			suggestedCompositionId: string;
 			refactorTargets: PrecomposeRefactorTarget[];
 	  }

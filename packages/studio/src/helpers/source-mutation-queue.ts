@@ -3,6 +3,10 @@ export type SourceMutationOperation = {
 	readonly revision: number;
 };
 
+const operationIds = new WeakMap<Promise<unknown>, string>();
+export const getSourceMutationId = (result: Promise<unknown>) =>
+	operationIds.get(result) ?? null;
+
 let revision = 0;
 const clientId = Math.random().toString(36).slice(2);
 let lastDispatchedRevision = 0;
@@ -44,6 +48,7 @@ export const enqueueSourceMutation = <T>(
 			activeRevision = null;
 		}
 	});
+	operationIds.set(next, operation.id);
 	onQueued?.(operation);
 	return next;
 };

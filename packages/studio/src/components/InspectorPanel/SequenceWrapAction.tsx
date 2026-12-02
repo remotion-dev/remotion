@@ -76,6 +76,7 @@ export const SequenceWrapAction: React.FC<{
 				}
 
 				const result = await wrapNode({
+					mode: 'edit',
 					fileName: nodePath.absolutePath,
 					compositionId,
 					nodePath: nodePath.nodePath,

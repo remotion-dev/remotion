@@ -1,4 +1,5 @@
 import type {ApiRoutes, SourceHistorySnapshot} from '@remotion/studio-shared';
+import {retireUndoneCompositionOperations} from './optimistic-composition-operations';
 import {reconcileOptimisticEffectHistory} from './optimistic-effect-mutations';
 
 export type StudioSourceOperation = keyof ApiRoutes | '/api/write-static-file';
@@ -149,6 +150,7 @@ const acceptSnapshot = (snapshot: SourceHistorySnapshot, initial: boolean) => {
 
 	positions = nextPositions;
 	backend = snapshot;
+	retireUndoneCompositionOperations(snapshot.redo);
 	publish();
 };
 

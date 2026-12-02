@@ -1,9 +1,9 @@
+import type {BrowserStudioOperations} from '@remotion/studio-shared';
 import {
-	studioOperations,
-	type ApiRoutes,
-	type BrowserStudioOperations,
-} from '@remotion/studio-shared';
-import {enqueueStudioSourceMutation} from './enqueue-studio-source-mutation';
+	queuedStudioOperations,
+	enqueueStudioSourceMutation,
+	type StudioSourceRoutes,
+} from './enqueue-studio-source-mutation';
 import {withSequenceSourceRead} from './sequence-node-path-mutations';
 import {receiveSourceHistory} from './source-history';
 
@@ -43,48 +43,45 @@ const withMutationQueue = <T extends object>(
 						? 'duplicateEffect'
 						: property;
 			const endpoint =
-				`/api/${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}` as keyof ApiRoutes;
-			const tracksHistory =
-				studioOperations[endpoint]?.mutatesSource ||
-				[
-					'writeStaticFile',
-					'renameStaticFile',
-					'deleteStaticFile',
-					'downloadRemoteAsset',
-				].includes(property);
-			const queued = tracksHistory
-				? (...args: unknown[]) =>
-						enqueueStudioSourceMutation(
-							endpoint,
-							args[0],
-							async (rebasedBody, _guard, id) => {
-								const scoped = root.withHistoryId(id);
-								const scopedTarget = group === null ? scoped : scoped[group];
-								try {
-									return await Reflect.apply(
-										Reflect.get(scopedTarget, property),
-										scopedTarget,
-										[rebasedBody, ...args.slice(1)],
-									);
-								} finally {
-									receiveSourceHistory(root.getSourceHistory());
-								}
-							},
-						)
-				: property === 'subscribeToSequenceProps' ||
-					  property === 'updateSequencePropsSubscription'
-					? (...args: unknown[]) => {
-							return withSequenceSourceRead(
-								[
-									property === 'updateSequencePropsSubscription'
-										? (args[0] as {subscription: {fileName: string}})
-												.subscription.fileName
-										: (args[0] as {fileName: string}).fileName,
-								],
-								() => value.apply(target, args),
-							);
-						}
-					: value.bind(target);
+				`/api/${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}` as keyof StudioSourceRoutes;
+			const policy = queuedStudioOperations[endpoint]?.sourceAction;
+			const queued =
+				policy !== undefined && policy !== 'immediate'
+					? (
+							request: StudioSourceRoutes[typeof endpoint]['Request'],
+							...args: unknown[]
+						) =>
+							enqueueStudioSourceMutation(
+								endpoint,
+								request,
+								async (rebasedBody, _guard, id) => {
+									const scoped = id === null ? root : root.withHistoryId(id);
+									const scopedTarget = group === null ? scoped : scoped[group];
+									try {
+										return await Reflect.apply(
+											Reflect.get(scopedTarget, property),
+											scopedTarget,
+											[rebasedBody, ...args],
+										);
+									} finally {
+										receiveSourceHistory(root.getSourceHistory());
+									}
+								},
+							)
+					: property === 'subscribeToSequenceProps' ||
+						  property === 'updateSequencePropsSubscription'
+						? (...args: unknown[]) => {
+								return withSequenceSourceRead(
+									[
+										property === 'updateSequencePropsSubscription'
+											? (args[0] as {subscription: {fileName: string}})
+													.subscription.fileName
+											: (args[0] as {fileName: string}).fileName,
+									],
+									() => value.apply(target, args),
+								);
+							}
+						: value.bind(target);
 			methods.set(property, {original: value, queued});
 			return queued;
 		},
