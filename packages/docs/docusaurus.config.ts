@@ -344,6 +344,19 @@ const config: Config = {
 			},
 		],
 		[
+			'@docusaurus/plugin-content-docs',
+			{
+				id: 'sfx',
+				path: './sfx-catalog',
+				routeBasePath: 'sfx',
+				sidebarPath: './sfx-sidebars.ts',
+				editUrl:
+					'https://github.com/remotion-dev/remotion/edit/main/packages/docs/',
+				showLastUpdateTime: showGitLastUpdate,
+				remarkPlugins: [remarkExportRaw],
+			},
+		],
+		[
 			'@docusaurus/plugin-content-blog',
 			{
 				/**

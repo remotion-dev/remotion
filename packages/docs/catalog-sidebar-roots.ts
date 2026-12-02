@@ -10,7 +10,7 @@ const roots: {id: CatalogRoot; label: string; href: string}[] = [
 	{id: 'effects', label: 'Effects', href: '/effects/'},
 	{id: 'transitions', label: 'Transitions', href: '/transitions/'},
 	{id: 'templates', label: 'Templates', href: '/templates/'},
-	{id: 'sfx', label: 'SFX', href: '/docs/sfx'},
+	{id: 'sfx', label: 'SFX', href: '/sfx/'},
 ];
 
 export const catalogSidebarRoots = <T extends {className: string}>(

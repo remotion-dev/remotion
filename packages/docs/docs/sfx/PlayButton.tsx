@@ -107,7 +107,7 @@ const getBinaryFromBase64 = (base64: string): string => {
 	return buffer.from(base64, 'base64').toString('binary');
 };
 
-const getWaveformSamples = (src: string): Uint8Array | null => {
+export const getWaveformSamples = (src: string): Uint8Array | null => {
 	const cached = waveformCache.get(src);
 	if (cached) {
 		return cached;
@@ -124,7 +124,7 @@ const getWaveformSamples = (src: string): Uint8Array | null => {
 	return samples;
 };
 
-const makeWaveformBars = (samples: Uint8Array): number[] => {
+export const makeWaveformBars = (samples: Uint8Array): number[] => {
 	if (samples.length === 0) {
 		return [];
 	}
