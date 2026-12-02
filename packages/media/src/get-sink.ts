@@ -5,7 +5,6 @@ import {
 	normalizeMediaRequestInit,
 	type MediaRequestInit,
 } from './request-init';
-import type {GetSink} from './video-extraction/get-frames-since-keyframe';
 import {makeSinks} from './video-extraction/get-frames-since-keyframe';
 
 export const getSinkCacheKey = ({
@@ -23,54 +22,159 @@ export const getSinkCacheKey = ({
 		getMediaRequestInitFingerprint(requestInit),
 	]);
 
-export const makeSinkManager = (
-	onOfflineWait: ((waiting: boolean) => void) | null = null,
-) => {
-	const sinkPromises: Record<string, Promise<GetSink>> = {};
-	const inputDisposers: Record<string, () => void> = {};
+export const makeSinkManager = ({
+	onOfflineWait,
+	onEvictSource,
+	getDecodedCacheSize,
+	hasDecodedSource,
+}: {
+	onOfflineWait: (waiting: boolean) => void;
+	onEvictSource: (src: string, logLevel: LogLevel) => void;
+	getDecodedCacheSize: () => number;
+	hasDecodedSource: (src: string) => boolean;
+}) => {
+	type Source = {
+		leases: number;
+		logLevel: LogLevel;
+		closeWhenIdle: boolean;
+		sinks: Map<string, ReturnType<typeof makeSinks>>;
+	};
+
+	// Insertion order tracks recency. Group request variants by URL because
+	// the decoded-frame and audio caches also use the URL as their key.
+	const sources = new Map<string, Source>();
+	let readCacheBytes = 0;
+	let trimScheduled = false;
+	let maxTotalSize = Infinity;
 	let disposed = false;
 
+	const closeSource = (src: string, source: Source) => {
+		sources.delete(src);
+		try {
+			onEvictSource(src, source.logLevel);
+		} finally {
+			for (const sink of source.sinks.values()) {
+				sink.dispose();
+			}
+		}
+	};
+
+	const trimIdleSources = (budget: number) => {
+		let decodedSize = getDecodedCacheSize();
+		for (const [src, source] of sources) {
+			if (readCacheBytes + decodedSize <= budget) {
+				break;
+			}
+
+			if (source.leases === 0) {
+				closeSource(src, source);
+				decodedSize = getDecodedCacheSize();
+			}
+		}
+
+		return decodedSize;
+	};
+
+	const releaseUnusedSource = (src: string) => {
+		const source = sources.get(src);
+		if (!source || hasDecodedSource(src)) {
+			return;
+		}
+
+		if (source.leases > 0) {
+			source.closeWhenIdle = true;
+			return;
+		}
+
+		closeSource(src, source);
+	};
+
 	return {
-		getSink: (
-			src: string,
-			logLevel: LogLevel,
-			credentials: RequestCredentials | undefined,
-			requestInit: MediaRequestInit | undefined,
-		) => {
+		getReadCacheBytes: () => readCacheBytes,
+		releaseUnusedSource,
+		trimIdleSources,
+		acquireSink({
+			src,
+			logLevel,
+			credentials,
+			requestInit,
+			maxCacheSize,
+		}: {
+			src: string;
+			logLevel: LogLevel;
+			credentials: RequestCredentials | undefined;
+			requestInit: MediaRequestInit | undefined;
+			maxCacheSize: number;
+		}) {
 			if (disposed) {
-				return Promise.reject(
-					new Error('Media cache has already been disposed'),
-				);
+				throw new Error('Media cache has already been disposed');
 			}
 
 			const normalizedRequestInit = normalizeMediaRequestInit(requestInit);
-			const cacheKey = getSinkCacheKey({
+			const key = getSinkCacheKey({
 				src,
 				credentials,
 				requestInit: normalizedRequestInit,
 			});
-			let promise = sinkPromises[cacheKey];
-			if (!promise) {
+			const source: Source = sources.get(src) ?? {
+				leases: 0,
+				closeWhenIdle: false,
+				sinks: new Map(),
+				logLevel,
+			};
+			let sink = source.sinks.get(key);
+			if (!sink) {
 				Internals.Log.verbose(
-					{
-						logLevel,
-						tag: '@remotion/media',
-					},
+					{logLevel, tag: '@remotion/media'},
 					`Sink for ${src} was not found, creating new sink`,
 				);
-				const sinks = makeSinks(
+				sink = makeSinks({
 					src,
 					logLevel,
 					credentials,
-					normalizedRequestInit,
+					requestInit: normalizedRequestInit,
 					onOfflineWait,
-				);
-				promise = sinks.promise;
-				sinkPromises[cacheKey] = promise;
-				inputDisposers[cacheKey] = sinks.dispose;
+					onReadCacheBytesChanged: (change) => {
+						readCacheBytes += change;
+						if (source.leases === 0 && change > 0 && !trimScheduled) {
+							// Speculative reads can finish after an extraction.
+							trimScheduled = true;
+							queueMicrotask(() => {
+								trimScheduled = false;
+								if (!disposed) {
+									trimIdleSources(maxTotalSize);
+								}
+							});
+						}
+					},
+				});
+				source.sinks.set(key, sink);
 			}
 
-			return promise;
+			maxTotalSize = maxCacheSize;
+			sources.delete(src);
+			sources.set(src, source);
+			source.leases++;
+			let released = false;
+			return {
+				sink: sink.promise,
+				[Symbol.dispose]() {
+					if (released || disposed) {
+						return;
+					}
+
+					released = true;
+					source.leases--;
+					if (source.leases === 0) {
+						if (source.closeWhenIdle) {
+							source.closeWhenIdle = false;
+							releaseUnusedSource(src);
+						}
+
+						trimIdleSources(maxTotalSize);
+					}
+				},
+			};
 		},
 		dispose: () => {
 			if (disposed) {
@@ -79,17 +183,17 @@ export const makeSinkManager = (
 
 			disposed = true;
 			let firstError: unknown = null;
-			for (const cacheKey of Object.keys(inputDisposers)) {
-				try {
-					inputDisposers[cacheKey]();
-				} catch (error) {
-					firstError ??= error;
-				} finally {
-					delete inputDisposers[cacheKey];
-					delete sinkPromises[cacheKey];
+			for (const source of sources.values()) {
+				for (const sink of source.sinks.values()) {
+					try {
+						sink.dispose();
+					} catch (error) {
+						firstError ??= error;
+					}
 				}
 			}
 
+			sources.clear();
 			if (firstError !== null) {
 				throw firstError;
 			}

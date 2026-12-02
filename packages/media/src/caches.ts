@@ -16,53 +16,59 @@ export const makeMediaCache = () => {
 		handle: number;
 		resume: (() => void) | null;
 	}>();
-	const sinkManager = makeSinkManager((waiting) => {
-		offlineWaits += waiting ? 1 : -1;
-		for (const entry of renderHandles) {
-			if (offlineWaits > 0 && entry.resume === null) {
-				entry.resume = Internals.suspendDelayRenderTimeout(
-					entry.scope,
-					entry.handle,
-				);
-			} else if (offlineWaits === 0 && entry.resume !== null) {
-				entry.resume();
-				entry.resume = null;
-			}
-		}
-	});
-	const managerInstances: {
-		keyframe: ReturnType<typeof makeKeyframeManager> | null;
-		audio: ReturnType<typeof makeAudioManager> | null;
+	const managers: {
+		keyframeManager: ReturnType<typeof makeKeyframeManager>;
+		audioManager: ReturnType<typeof makeAudioManager>;
+		sinkManager: ReturnType<typeof makeSinkManager>;
+		getDecodedCacheStats: () => {count: number; totalSize: number};
 	} = {
-		keyframe: null,
-		audio: null,
+		getDecodedCacheStats: () => {
+			const video = managers.keyframeManager.getCacheStats();
+			const audio = managers.audioManager.getCacheStats();
+			return {
+				count: video.count + audio.count,
+				totalSize: video.totalSize + audio.totalSize,
+			};
+		},
+		keyframeManager: makeKeyframeManager({
+			trimIdleSources: (budget) => managers.sinkManager.trimIdleSources(budget),
+			onSourceUnused: (src) => managers.sinkManager.releaseUnusedSource(src),
+		}),
+		audioManager: makeAudioManager({
+			trimIdleSources: (budget) => managers.sinkManager.trimIdleSources(budget),
+			onSourceUnused: (src) => managers.sinkManager.releaseUnusedSource(src),
+		}),
+		sinkManager: makeSinkManager({
+			getDecodedCacheSize: () => managers.getDecodedCacheStats().totalSize,
+			hasDecodedSource: (src) =>
+				managers.keyframeManager.hasSource(src) ||
+				managers.audioManager.hasSource(src),
+			onEvictSource: (src, logLevel) => {
+				managers.keyframeManager.clearSource(src, logLevel);
+				managers.audioManager.clearSource(src);
+			},
+			onOfflineWait: (waiting) => {
+				offlineWaits += waiting ? 1 : -1;
+				for (const entry of renderHandles) {
+					if (offlineWaits > 0 && entry.resume === null) {
+						entry.resume = Internals.suspendDelayRenderTimeout(
+							entry.scope,
+							entry.handle,
+						);
+					} else if (offlineWaits === 0 && entry.resume !== null) {
+						entry.resume();
+						entry.resume = null;
+					}
+				}
+			},
+		}),
 	};
-	const getCacheStats = () => {
-		const {keyframe: currentKeyframeManager, audio: currentAudioManager} =
-			managerInstances;
-
-		if (currentKeyframeManager === null || currentAudioManager === null) {
-			throw new Error('Media cache managers have not been initialized');
-		}
-
-		const keyframeManagerCacheStats = currentKeyframeManager.getCacheStats();
-		const audioManagerCacheStats = currentAudioManager.getCacheStats();
-
-		return {
-			count: keyframeManagerCacheStats.count + audioManagerCacheStats.count,
-			totalSize:
-				keyframeManagerCacheStats.totalSize + audioManagerCacheStats.totalSize,
-		};
-	};
-
-	const keyframeManagerInstance = makeKeyframeManager({
-		getTotalCacheStats: getCacheStats,
-	});
-	const audioManagerInstance = makeAudioManager({
-		getTotalCacheStats: getCacheStats,
-	});
-	managerInstances.keyframe = keyframeManagerInstance;
-	managerInstances.audio = audioManagerInstance;
+	const {
+		sinkManager,
+		keyframeManager: keyframeManagerInstance,
+		audioManager: audioManagerInstance,
+		getDecodedCacheStats,
+	} = managers;
 	const queueFrameExtraction = makeSerializedQueue();
 	const queueAudioExtraction = makeSerializedQueue();
 	let disposed = false;
@@ -86,7 +92,10 @@ export const makeMediaCache = () => {
 		},
 		keyframeManager: keyframeManagerInstance,
 		audioManager: audioManagerInstance,
-		getTotalCacheStats: getCacheStats,
+		getTotalCacheStats: () => {
+			const {count, totalSize} = getDecodedCacheStats();
+			return {count, totalSize: totalSize + sinkManager.getReadCacheBytes()};
+		},
 		isDisposed: () => disposed,
 		queueFrameExtraction,
 		queueAudioExtraction,
