@@ -318,6 +318,19 @@ const config: Config = {
 			},
 		],
 		[
+			'@docusaurus/plugin-content-docs',
+			{
+				id: 'transitions',
+				path: './transitions-catalog',
+				routeBasePath: 'transitions',
+				sidebarPath: './transitions-sidebars.ts',
+				editUrl:
+					'https://github.com/remotion-dev/remotion/edit/main/packages/docs/',
+				showLastUpdateTime: showGitLastUpdate,
+				remarkPlugins: [remarkExportRaw],
+			},
+		],
+		[
 			'@docusaurus/plugin-content-blog',
 			{
 				/**
