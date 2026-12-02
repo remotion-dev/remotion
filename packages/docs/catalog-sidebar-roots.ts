@@ -8,12 +8,8 @@ export type CatalogRoot =
 const roots: {id: CatalogRoot; label: string; href: string}[] = [
 	{id: 'elements', label: 'Elements', href: '/elements/'},
 	{id: 'effects', label: 'Effects', href: '/effects/'},
-	{
-		id: 'transitions',
-		label: 'Transitions',
-		href: '/docs/transitions/presentations',
-	},
-	{id: 'templates', label: 'Templates', href: '/templates'},
+	{id: 'transitions', label: 'Transitions', href: '/transitions/'},
+	{id: 'templates', label: 'Templates', href: '/templates/'},
 	{id: 'sfx', label: 'SFX', href: '/sfx/'},
 ];
 
