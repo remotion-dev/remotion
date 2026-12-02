@@ -3,20 +3,11 @@
 		"url": "https://github.com/remotion-dev/remotion/tree/main/packages/skills"
 	},
 	"scripts": {
-		"dev": "remotion studio",
-		"prepack": "bun scripts/prepare-npm-package.ts"
+		"dev": "remotion studio"
 	},
 	"name": "@remotion/skills",
+	"private": true,
 	"version": "4.0.548",
-	"license": "SEE LICENSE IN LICENSE.md",
-	"files": [
-		"skills",
-		"LICENSE.md"
-	],
-	"publishConfig": {
-		"access": "public",
-		"directory": "dist"
-	},
 	"devDependencies": {
 		"@remotion/eslint-config-internal": "workspace:*",
 		"eslint": "catalog:",

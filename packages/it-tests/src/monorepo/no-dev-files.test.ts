@@ -49,18 +49,6 @@ const assertNoDevFilesPublished = async (pkgPath: string) => {
 	}
 
 	try {
-		const publishDirectory = packageJson.publishConfig?.directory;
-		const packDirectory = publishDirectory
-			? path.join(dir, publishDirectory)
-			: dir;
-		if (publishDirectory && packageJson.scripts?.prepack) {
-			const prepare = Bun.spawn([process.execPath, 'run', 'prepack'], {
-				cwd: dir,
-			});
-			if ((await prepare.exited) !== 0) {
-				throw new Error(`Could not prepare ${packageJson.name} for packing`);
-			}
-		}
 		let hasPackedLicense = false;
 		let packedFiles = '';
 		for (let attempt = 1; attempt <= MAX_PACK_ATTEMPTS; attempt++) {
@@ -69,7 +57,7 @@ const assertNoDevFilesPublished = async (pkgPath: string) => {
 				`Packing ${packageJson.name} (attempt ${attempt}/${MAX_PACK_ATTEMPTS})`,
 			);
 			const proc = Bun.spawn([process.execPath, 'pm', 'pack', '--dry-run'], {
-				cwd: packDirectory,
+				cwd: dir,
 				stdout: 'pipe',
 				stderr: 'pipe',
 			});
@@ -131,12 +119,7 @@ const assertNoDevFilesPublished = async (pkgPath: string) => {
 				filename.startsWith('src/') ||
 				filename.startsWith('.env') ||
 				filename.includes('/test/') ||
-				(filename.endsWith('.ts') &&
-					!filename.endsWith('.d.ts') &&
-					!(
-						packageJson.name === '@remotion/skills' &&
-						/^skills\/.+\/assets\//.test(filename)
-					))
+				(filename.endsWith('.ts') && !filename.endsWith('.d.ts'))
 			) {
 				console.log(filename);
 				throw new Error('Disallowed file found in ' + filename);

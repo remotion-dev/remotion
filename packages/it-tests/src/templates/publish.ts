@@ -67,12 +67,6 @@ const publish = async (template: MinimalTemplate) => {
 	}
 
 	for (const file of filesInTemplate) {
-		if (
-			template.templateInMonorepo === 'skills' &&
-			file === 'scripts/prepare-npm-package.ts'
-		) {
-			continue;
-		}
 		const src = path.join(folder, file);
 		const dst = path.join(workingDir, file);
 		cpSync(src, dst, {dereference: true, recursive: true});
@@ -85,17 +79,6 @@ const publish = async (template: MinimalTemplate) => {
 	}
 
 	if (template.templateInMonorepo === 'skills') {
-		// The GitHub distribution already contains the prepared assets.
-		const manifestPath = path.join(workingDir, 'package.json');
-		const manifest = await Bun.file(manifestPath).json();
-		manifest.private = true;
-		delete manifest.scripts.prepack;
-		delete manifest.publishConfig;
-		await Bun.write(manifestPath, JSON.stringify(manifest, null, '\t') + '\n');
-		copyFileSync(
-			path.join(folder, '../../LICENSE.md'),
-			path.join(workingDir, 'LICENSE.md'),
-		);
 		const prepareEmbeddedSkillsScript = path.join(
 			__dirname,
 			'..',
