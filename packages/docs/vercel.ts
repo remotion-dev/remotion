@@ -505,50 +505,38 @@ const siteConfig: VercelConfig = {
 		routes.redirect('/links', 'https://linktr.ee/remotion', {
 			permanent: false,
 		}),
-		routes.redirect(
-			'/contributing',
-			'https://www.remotion.dev/docs/contributing',
-			{permanent: false},
-		),
-		routes.redirect('/resources', 'https://www.remotion.dev/docs/resources', {
+		routes.redirect('/contributing', '/docs/contributing', {permanent: false}),
+		routes.redirect('/resources', '/docs/resources', {
 			permanent: false,
 		}),
-		routes.redirect('/rive', 'https://www.remotion.dev/docs/rive', {
+		routes.redirect('/rive', '/docs/rive', {
 			permanent: false,
 		}),
-		routes.redirect('/zod-types', 'https://www.remotion.dev/docs/zod-types', {
+		routes.redirect('/zod-types', '/docs/zod-types', {
 			permanent: false,
 		}),
-		routes.redirect('/cloudrun', 'https://www.remotion.dev/docs/cloudrun', {
+		routes.redirect('/cloudrun', '/docs/cloudrun', {
 			permanent: false,
 		}),
-		routes.redirect(
-			'/layout-utils',
-			'https://www.remotion.dev/docs/layout-utils',
-			{permanent: false},
-		),
-		routes.redirect(
-			'/animation-utils',
-			'https://www.remotion.dev/docs/animation-utils',
-			{permanent: false},
-		),
-		routes.redirect('/get-help', 'https://www.remotion.dev/docs/get-help', {
+		routes.redirect('/layout-utils', '/docs/layout-utils', {permanent: false}),
+		routes.redirect('/animation-utils', '/docs/animation-utils', {
 			permanent: false,
 		}),
-		routes.redirect('/help', 'https://www.remotion.dev/docs/get-help', {
+		routes.redirect('/get-help', '/docs/get-help', {
 			permanent: false,
 		}),
-		routes.redirect(
-			'/ask-in-public',
-			'https://www.remotion.dev/docs/ask-in-public',
-			{permanent: false},
-		),
-		routes.redirect('/native', 'https://remotion.dev/docs/react-native', {
+		routes.redirect('/help', '/docs/get-help', {
+			permanent: false,
+		}),
+		routes.redirect('/ask-in-public', '/docs/ask-in-public', {
+			permanent: false,
+		}),
+		routes.redirect('/native', '/docs/react-native', {
 			permanent: false,
 		}),
 		routes.redirect(
 			'/docs/parametrized-rendering',
-			'https://www.remotion.dev/docs/parameterized-rendering',
+			'/docs/parameterized-rendering',
 			{permanent: false},
 		),
 		routes.redirect(
