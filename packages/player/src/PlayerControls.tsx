@@ -10,6 +10,7 @@ import {PlayerSeekBar} from './PlayerSeekBar.js';
 import {PlayerTimeLabel} from './PlayerTimeLabel.js';
 import type {RenderVolumeSlider} from './render-volume-slider.js';
 import {useControlsActivity} from './use-hover-state.js';
+import {useKeyboardFocusWithin} from './use-keyboard-focus-within.js';
 import {
 	X_PADDING,
 	useVideoControlsResize,
@@ -159,6 +160,7 @@ export const Controls: React.FC<{
 		hideControlsWhenPointerDoesntMove,
 		isFullscreen,
 	);
+	const keyboardFocused = useKeyboardFocusWithin(containerRef);
 
 	const {maxTimeLabelWidth, displayVerticalVolumeSlider} =
 		useVideoControlsResize({
@@ -199,12 +201,22 @@ export const Controls: React.FC<{
 
 	const containerCss: React.CSSProperties = useMemo(() => {
 		const shouldShow =
-			active || !playing || shouldShowInitially || alwaysShowControls;
+			active ||
+			keyboardFocused ||
+			!playing ||
+			shouldShowInitially ||
+			alwaysShowControls;
 		return {
 			...containerStyle,
 			opacity: Number(shouldShow),
 		};
-	}, [active, shouldShowInitially, playing, alwaysShowControls]);
+	}, [
+		active,
+		keyboardFocused,
+		shouldShowInitially,
+		playing,
+		alwaysShowControls,
+	]);
 
 	useEffect(() => {
 		if (playButtonRef.current && spaceKeyToPlayOrPause) {
