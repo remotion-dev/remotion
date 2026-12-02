@@ -4,12 +4,10 @@ import {catalogSidebarRoots} from './catalog-sidebar-roots';
 
 const sidebars: SidebarsConfig = {
 	sfxSidebar: catalogSidebarRoots('sfx', {
-		type: 'category',
+		type: 'doc',
+		id: 'index',
 		label: 'SFX',
 		className: 'catalog-sidebar-root',
-		link: {type: 'doc', id: 'index'},
-		collapsible: false,
-		items: [{type: 'link', label: 'API reference', href: '/docs/sfx'}],
 	}),
 };
 
