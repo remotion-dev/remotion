@@ -31,12 +31,12 @@ For licensing questions, checkout, and team management, read `skill://remotion-l
 
 ## Buy a license
 
-Ask “Open checkout for our Video API project with three Creator seats and 2,000 monthly renders, billed monthly.” Any project member can call `buy_license` to start checkout for a new prepaid license. After you accept the [Remotion terms](/docs/terms-4-0), the tool opens Stripe Checkout through your client or returns a `checkoutUrl`. Review the price and complete payment in Stripe.
+Ask “Open checkout for our Video API project with three Creator seats and 2,000 monthly renders, billed monthly.” Any member of a project with the standard billing setup of a new project can call `buy_license` to start prepaid checkout. After you accept the [Remotion terms](/docs/terms-4-0), the tool opens Stripe Checkout through your client or returns a `checkoutUrl`. Review the price and complete payment in Stripe.
 
 | Argument        | Value                                                                                                                                               |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `projectId`     | Project ID from `list_projects`.                                                                                                                    |
-| `period`        | `monthly` or `yearly`, according to the project’s available billing periods.                                                                        |
+| `period`        | `monthly` for prepaid checkout.                                                                                                                     |
 | `creatorSeats`  | Number of Creator seats. Use `0` for an Automators-only license.                                                                                    |
 | `automators`    | Set to `true` to enable Remotion for Automators.                                                                                                    |
 | `renderPacks`   | Number of packs of 1,000 renders per month. For 2,000 renders, pass `2` and enable Automators. For Player-only use, enable Automators and pass `0`. |
@@ -44,7 +44,7 @@ Ask “Open checkout for our Video API project with three Creator seats and 2,00
 | `acceptedTerms` | Set to `true` once the user has accepted the terms.                                                                                                 |
 | `usagePurpose`  | Describe how the project will use Remotion. Required when the project has no saved description.                                                     |
 
-For a project with an existing subscription or automatic billing, the tool points you to the project’s Plan page.
+For projects with grandfathered or custom pricing, automatic billing, or a linked Stripe customer or subscription (including a canceled subscription), the tool returns a link to the project’s Plan page.
 
 ## Manage team members
 

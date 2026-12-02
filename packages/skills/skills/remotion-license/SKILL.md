@@ -20,7 +20,9 @@ For checkout or team management, call `list_projects` to find the requested proj
 
 ### Buy a license
 
-Use the requested billing period, Creator seats, Automators selection, and render packs. One pack covers 1,000 renders per month. For Player-only use, enable Automators and select zero packs. Set `enterprise` when the user requests an Enterprise license. If the project has no saved usage description, ask how the user intends to use Remotion and pass it as `usagePurpose`.
+MCP checkout is available for projects with the standard billing setup of a new project. Use `monthly` for the billing period. For projects with grandfathered or custom pricing, automatic billing, or a linked Stripe customer or subscription (including a canceled subscription), share the project Plan page link returned by `buy_license`.
+
+Use the requested Creator seats, Automators selection, and render packs. One pack covers 1,000 renders per month. For Player-only use, enable Automators and select zero packs. Set `enterprise` when the user requests an Enterprise license at standard pricing. If the project has no saved usage description, ask how the user intends to use Remotion and pass it as `usagePurpose`.
 
 Show the [license terms](https://www.remotion.dev/docs/terms-4-0) before calling `buy_license`. Set `acceptedTerms` to `true` only after the user agrees. The client may offer to open Stripe Checkout directly. Otherwise, present the returned `checkoutUrl` so the user can review the price and complete payment in their browser.
 
