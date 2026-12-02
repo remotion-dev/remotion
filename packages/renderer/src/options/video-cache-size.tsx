@@ -22,9 +22,8 @@ export const mediaCacheSizeInBytesOption = {
 			<a href="/docs/media/audio">
 				<code>&lt;Audio&gt;</code>
 			</a>{' '}
-			from <code>@remotion/media</code>. The budget covers decoded video frames,
-			decoded audio samples, and the estimated size of buffered source data.
-			Active reads can temporarily exceed it. <br />
+			from <code>@remotion/media</code>. Active reads can temporarily exceed the
+			budget. <br />
 			The default is half the available system memory at the start of the
 			render, or 1.5 GB when that measurement is unavailable.
 		</>

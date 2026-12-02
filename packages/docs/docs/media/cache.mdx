@@ -15,9 +15,8 @@ In order to decode a delta frame, the last keyframe and all the delta frames sin
 Due to Remotion's [multithreaded rendering and each frame being independent](/docs/flickering), it is not guaranteed that video frames are needed in their natural order.
 
 All instances of [`<Video>`](/docs/media/video) and [`<Audio>`](/docs/media/audio) share a cache budget per render.
-This budget covers decoded video frames, decoded audio samples, and the estimated size of buffered source data.
 When the cache exceeds the budget, Remotion releases the least recently used idle sources first. Active reads can temporarily exceed the budget.
-Evicting the last decoded video and audio data for a source also releases its buffered file data once active reads finish. Remotion can reopen the source if a later frame needs it.
+Remotion closes a source’s reader once its cached media has been discarded and its active reads have finished. A later frame can reopen it.
 
 ## Default cache size
 

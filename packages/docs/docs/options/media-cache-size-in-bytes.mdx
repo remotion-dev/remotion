@@ -9,7 +9,7 @@ custom_edit_url: https://github.com/remotion-dev/remotion/edit/main/packages/ren
 
 # @remotion/media cache size<AvailableFrom v="4.0.352" />
 
-Specify the per-render cache budget, in bytes, shared by [`<Video>`](/docs/media/video) and [`<Audio>`](/docs/media/audio) from `@remotion/media`. The budget covers decoded video frames, decoded audio samples, and the estimated size of buffered source data. Active reads can temporarily exceed it. <br />The default is half the available system memory at the start of the render, or 1.5 GB when that measurement is unavailable.
+Specify the per-render cache budget, in bytes, shared by [`<Video>`](/docs/media/video) and [`<Audio>`](/docs/media/audio) from `@remotion/media`. Active reads can temporarily exceed the budget. <br />The default is half the available system memory at the start of the render, or 1.5 GB when that measurement is unavailable.
 
 ## CLI flag
 
