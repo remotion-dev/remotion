@@ -897,7 +897,7 @@ export const experts: Expert[] = [
 	{
 		slug: 'julien-maly',
 		name: 'Julien Maly',
-		image: '/img/freelancers/julien-maly.jpg',
+		image: '/img/freelancers/julien.png',
 		website: 'https://julienmaly.fr',
 		x: null,
 		github: null,
@@ -908,10 +908,11 @@ export const experts: Expert[] = [
 		since: new Date('2026-12-02').getTime(),
 		description: (
 			<div>
-				I edit videos and design motion for agencies and brands like
-				L&apos;Oréal, Louis Vuitton, LVMH, Ferrero and Samsung. I use Remotion
-				to build motion graphics and animated titles that stay consistent across
-				a whole series, delivered ready for the edit.{' '}
+				I edit videos and design motion graphics for agencies and brands. I
+				worked on Agence Major&apos;s Fnac × Samsung campaign, and my portfolio
+				includes videos for L&apos;Oréal Professionnel and Ferrero Rocher. I use
+				Remotion to build motion graphics and animated titles that stay
+				consistent across a whole series, delivered ready for the edit.{' '}
 				<a
 					target={'_blank'}
 					href="https://julienmaly.fr/motion-designer-freelance"
