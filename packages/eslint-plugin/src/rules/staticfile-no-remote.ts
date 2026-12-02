@@ -60,19 +60,16 @@ export default createRule<Options, MessageIds>({
 						value = firstArg.quasis[0]?.value.cooked ?? null;
 					}
 
-					if (value !== null) {
-						if (value.startsWith('http://')) {
-							context.report({
-								messageId: 'RelativePathStaticFile',
-								node,
-							});
-						}
-						if (value.startsWith('https://')) {
-							context.report({
-								messageId: 'RelativePathStaticFile',
-								node,
-							});
-						}
+					if (
+						value !== null &&
+						(value.startsWith('http://') ||
+							value.startsWith('https://') ||
+							value.startsWith('//'))
+					) {
+						context.report({
+							messageId: 'RelativePathStaticFile',
+							node,
+						});
 					}
 				}
 			},

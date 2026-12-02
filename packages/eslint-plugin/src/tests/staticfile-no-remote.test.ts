@@ -47,5 +47,29 @@ staticFile("https://relative.png")
 				},
 			],
 		},
+		{
+			code: `
+import {staticFile} from 'remotion';
+
+staticFile("//evil.com/image.png")
+      `,
+			errors: [
+				{
+					messageId: 'RelativePathStaticFile',
+				},
+			],
+		},
+		{
+			code: `
+import {staticFile} from 'remotion';
+
+staticFile(\`//evil.com/\${name}.png\`)
+      `,
+			errors: [
+				{
+					messageId: 'RelativePathStaticFile',
+				},
+			],
+		},
 	],
 });
