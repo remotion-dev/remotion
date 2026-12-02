@@ -570,6 +570,14 @@ export const videoIteratorManager = async ({
 		startVideoIterator: (options: IteratorStart) =>
 			startVideoIterator(options, true),
 		cancelStaleEffect,
+		cancelPendingFrameWait: () => {
+			if (videoFrameIterator?.isWaitingForFrame()) {
+				videoFrameIterator.destroy();
+				videoFrameIterator = null;
+				clearLastDrawnFrame();
+				currentSeek = null;
+			}
+		},
 		isCatchingUp: () => catchUpTarget !== null,
 		getVideoIteratorsCreated: () => videoIteratorsCreated,
 		seek,

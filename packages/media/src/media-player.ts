@@ -29,7 +29,10 @@ import {PremountAwareDelayPlayback} from './premount-aware-delay-playback';
 import type {MediaRequestInit} from './request-init';
 import type {SharedAudioContextForMediaPlayer} from './shared-audio-context-for-media-player';
 import type {VideoIteratorManager} from './video-iterator-manager';
-import {videoIteratorManager} from './video-iterator-manager';
+import {
+	isSequentialMediaTimeAdvance,
+	videoIteratorManager,
+} from './video-iterator-manager';
 import type {MaxCanvasSinkFrameSize} from './video/props';
 
 export type MediaPlayerInitResult =
@@ -639,6 +642,21 @@ export class MediaPlayer {
 		if (newTime === null) {
 			throw new Error(`should have asserted that the time is not null`);
 		}
+
+		const continuesPlayback =
+			intent === null
+				? isSequentialMediaTimeAdvance({
+						previousTime: this.lastRequestedTime,
+						newTime: time,
+						isPlaying: this.playing,
+						playbackRate: this.playbackRate * this.globalPlaybackRate,
+						fps: this.fps,
+					})
+				: intent !== 'discontinuity' &&
+					intent.playing &&
+					intent.revision === this.lastTimelineSeek?.revision &&
+					time >= this.lastRequestedTime;
+		if (!continuesPlayback) this.videoIteratorManager?.cancelPendingFrameWait();
 
 		this.lastRequestedTime = time;
 		if (intent === 'discontinuity') {

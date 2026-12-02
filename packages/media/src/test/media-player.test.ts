@@ -338,7 +338,7 @@ test('the startup hold follows volume while audio is still loading', async () =>
 	}
 });
 
-test('dispose should immediately unblock a pending playback catch-up', async () => {
+test('seeking away and disposing both unblock a pending video sample', async () => {
 	let activeBlocks = 0;
 	let delayPlaybackCalled: () => void = () => {};
 
@@ -372,7 +372,7 @@ test('dispose should immediately unblock a pending playback catch-up', async () 
 
 	const player = new MediaPlayer({
 		canvas: null,
-		src: 'https://remotion.media/video.mp4',
+		src: '/bigbuckbunny.mp4',
 		logLevel: 'error',
 		sharedAudioContext,
 		loop: false,
@@ -434,12 +434,27 @@ test('dispose should immediately unblock a pending playback catch-up', async () 
 
 		expect(activeBlocks).toBeGreaterThan(0);
 
+		const manager = player.videoIteratorManager!;
+		const drawn = manager.getFramesRendered();
+		await player.seekTo(0.25, {revision: 1, playing: false});
+		await seekPromise;
+		expect(activeBlocks).toBe(0);
+		expect(manager.getFramesRendered()).toBe(drawn + 1);
+		const frame = manager.getVideoFrameIterator()!.initialFrame!;
+		expect(frame.timestamp).toBeLessThanOrEqual(0.25);
+		expect(frame.timestamp + frame.duration).toBeGreaterThan(0.25);
+
+		const blockedAgain = new Promise<void>((resolve) => {
+			delayPlaybackCalled = resolve;
+		});
+		const pending = player.seekTo(9, {revision: 1, playing: true});
+		await blockedAgain;
 		await player.dispose();
 
 		expect(activeBlocks).toBe(0);
 
 		resume();
-		await seekPromise.catch(() => {});
+		await pending.catch(() => {});
 	} finally {
 		resume();
 		sampleSpy.mockRestore();
@@ -458,6 +473,7 @@ test.each(['video'] as const)(
 			seek,
 			destroy: vi.fn(),
 			cancelStaleEffect: vi.fn(),
+			cancelPendingFrameWait: vi.fn(),
 		} as never;
 		player.play();
 
@@ -568,7 +584,11 @@ test('ignores pending seek failures after disposal and skips new seeks', async (
 				rejectSeek = reject;
 			}),
 	);
-	const manager = {seek, cancelStaleEffect: vi.fn()} as never;
+	const manager = {
+		seek,
+		cancelStaleEffect: vi.fn(),
+		cancelPendingFrameWait: vi.fn(),
+	} as never;
 	player.videoIteratorManager = manager;
 
 	const pending = player.seekTo(1, null);
