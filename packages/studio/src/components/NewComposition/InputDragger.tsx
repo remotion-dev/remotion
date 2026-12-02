@@ -562,6 +562,7 @@ const InputDraggerForwardRefFn: React.ForwardRefRenderFunction<
 		type: _type,
 		textEditing,
 		valueFromSteps,
+		disabled,
 		...props
 	},
 	ref,
@@ -579,6 +580,10 @@ const InputDraggerForwardRefFn: React.ForwardRefRenderFunction<
 		null,
 	);
 	const startEditing = useCallback(() => {
+		if (disabled) {
+			return;
+		}
+
 		editingDisplayValueRef.current = formatter(value as number | string);
 		const text =
 			textEditing?.format(value as number | string) ?? String(value ?? '');
@@ -613,7 +618,7 @@ const InputDraggerForwardRefFn: React.ForwardRefRenderFunction<
 			value: deriveInputDraggerDragStartValue({min: _min, value}),
 		};
 		setInputFallback(true);
-	}, [_min, formatter, rightAlign, textEditing, value]);
+	}, [_min, disabled, formatter, rightAlign, textEditing, value]);
 	const parseText = useCallback(
 		(text: string) => {
 			// Preserve the exact value when a rounded display is left untouched.
@@ -642,7 +647,7 @@ const InputDraggerForwardRefFn: React.ForwardRefRenderFunction<
 	const span: React.CSSProperties = useMemo(
 		() => ({
 			color: dragging ? BLUE_HOVERED : INTERACTIVE_TEXT,
-			cursor: 'ew-resize',
+			cursor: disabled ? 'default' : 'ew-resize',
 			userSelect: 'none',
 			WebkitUserSelect: 'none',
 			fontSize: small ? 12 : 14,
@@ -650,7 +655,7 @@ const InputDraggerForwardRefFn: React.ForwardRefRenderFunction<
 			fontVariantNumeric: 'tabular-nums',
 			...formatterStyle,
 		}),
-		[dragging, formatterStyle, small],
+		[disabled, dragging, formatterStyle, small],
 	);
 
 	const onFocus = useCallback(() => {
@@ -702,7 +707,7 @@ const InputDraggerForwardRefFn: React.ForwardRefRenderFunction<
 					currentValue,
 					e.key === 'ArrowUp' ? 1 : -1,
 				);
-				if (nextValue !== currentValue) {
+				if (!disabled && nextValue !== currentValue) {
 					onValueChangeEnd?.(nextValue, 'input');
 				}
 
@@ -717,7 +722,7 @@ const InputDraggerForwardRefFn: React.ForwardRefRenderFunction<
 			e.stopPropagation();
 			startEditing();
 		},
-		[_min, onValueChangeEnd, startEditing, value, valueFromSteps],
+		[_min, disabled, onValueChangeEnd, startEditing, value, valueFromSteps],
 	);
 
 	const onEscape = useCallback(() => {
@@ -867,7 +872,7 @@ const InputDraggerForwardRefFn: React.ForwardRefRenderFunction<
 			e.stopPropagation();
 			const target = e.currentTarget as HTMLButtonElement;
 			const {pageX, pageY, button} = e;
-			if (button !== 0) {
+			if (button !== 0 || disabled) {
 				return;
 			}
 
@@ -970,6 +975,7 @@ const InputDraggerForwardRefFn: React.ForwardRefRenderFunction<
 			dragDecimalPlaces,
 			dragSensitivity,
 			valueFromSteps,
+			disabled,
 		],
 	);
 
@@ -1040,6 +1046,7 @@ const InputDraggerForwardRefFn: React.ForwardRefRenderFunction<
 			<button
 				ref={ref}
 				type="button"
+				aria-disabled={disabled}
 				aria-label={
 					props['aria-label'] ??
 					(props.name
@@ -1089,6 +1096,7 @@ const InputDraggerForwardRefFn: React.ForwardRefRenderFunction<
 						status={status}
 						rightAlign={rightAlign}
 						small={small}
+						disabled={disabled}
 						{...props}
 						aria-label={props['aria-label'] ?? props.name}
 						className={`__remotion_input_dragger_input ${props.className ?? ''}`}
