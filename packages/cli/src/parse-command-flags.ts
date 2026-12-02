@@ -9,11 +9,23 @@ export class CommandFlagError extends Error {}
 const isScopedCommand = (
 	name: string | undefined,
 ): name is keyof typeof commandFlags =>
-	name === 'render' || name === 'still' || name === 'benchmark';
+	name !== undefined &&
+	Object.prototype.hasOwnProperty.call(commandFlags, name);
 
 type LeadingValue = (flag: string, next: string) => boolean;
 
-const outputPathFlags: ReadonlySet<string> = new Set([
+const commandNameValueFlags: ReadonlySet<string> = new Set([
+	'out-dir',
+	'config',
+	'env-file',
+	'props',
+	'public-dir',
+	'public-path',
+	'binaries-directory',
+	'browser-executable',
+	'browser',
+	'browser-args',
+	'user-agent',
 	'output',
 	'separate-audio-to',
 	'image-sequence-pattern',
@@ -80,7 +92,7 @@ const getCommandAfterLeadingFlags = (argv: string[]) => {
 		const allowLeadingValue: LeadingValue = (flag, next) =>
 			!isScopedCommand(next) ||
 			(commandFlags[next] as readonly string[]).includes(flag) ||
-			(outputPathFlags.has(flag) && flags.includes(flag));
+			(commandNameValueFlags.has(flag) && flags.includes(flag));
 		const index = commandIndex(allowLeadingValue);
 		return argv[index] === command
 			? [{command, flags, index, allowLeadingValue}]
@@ -90,20 +102,20 @@ const getCommandAfterLeadingFlags = (argv: string[]) => {
 		return matches[0] ?? null;
 	}
 
-	const ambiguousPathOptions = new Set(
+	const ambiguousValueOptions = new Set(
 		matches.flatMap(({index}) => {
 			const arg = beforeSeparator[index - 1];
-			return arg?.startsWith('--') && outputPathFlags.has(arg.slice(2))
+			return arg?.startsWith('--') && commandNameValueFlags.has(arg.slice(2))
 				? [index - 1]
 				: [];
 		}),
 	);
-	if (legacyLeadingValue && ambiguousPathOptions.size === 0) {
+	if (legacyLeadingValue && ambiguousValueOptions.size === 0) {
 		return matches.find(({index}) => index === legacyIndex) ?? null;
 	}
 
 	const otherArgs = beforeSeparator.filter(
-		(_arg, index) => !ambiguousPathOptions.has(index),
+		(_arg, index) => !ambiguousValueOptions.has(index),
 	);
 	const otherFlags = new Set<string>();
 	minimist(otherArgs, {

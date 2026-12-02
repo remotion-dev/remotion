@@ -4,12 +4,14 @@ import {BrowserSafeApis} from '@remotion/renderer/client';
 import {NoReactInternals} from 'remotion/no-react';
 import {defaultBrowserDownloadProgress} from './browser-download-bar';
 import {registerCleanupJob} from './cleanup-before-quit';
+import type {CommandLineFor} from './command-flags';
 import {getRendererPortFromConfigFileAndCliFlag} from './config/preview-server';
 import {findEntryPoint} from './entry-point';
-import {getCliOptions} from './get-cli-options';
+import {getEnvironmentVariables} from './get-env';
+import {getInputProps} from './get-input-props';
 import {getRenderDefaults} from './get-render-defaults';
 import {Log} from './log';
-import {getParsedCli, quietFlagProvided} from './parsed-cli';
+import {quietFlagProvided} from './parsed-cli';
 import {printCompositions} from './print-compositions';
 import {bundleOnCliOrTakeServeUrl} from './setup-cache';
 
@@ -42,8 +44,8 @@ export const listCompositionsCommand = async (
 	remotionRoot: string,
 	args: string[],
 	logLevel: LogLevel,
+	commandLine: CommandLineFor<'compositions'>,
 ) => {
-	const parsedCli = getParsedCli();
 	const {file, reason} = findEntryPoint({
 		args,
 		remotionRoot,
@@ -76,86 +78,89 @@ export const listCompositionsCommand = async (
 		reason,
 	);
 
-	const {envVariables, inputProps} = getCliOptions({
-		isStill: false,
+	const inputProps = getInputProps(null, logLevel, commandLine);
+	const envVariables = getEnvironmentVariables(
+		null,
 		logLevel,
-		indent: false,
-	});
+		false,
+		commandLine,
+	);
+	const quiet = quietFlagProvided(commandLine);
 
 	const browserExecutable = browserExecutableOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
-	const userAgent = userAgentOption.getValue({commandLine: parsedCli}).value;
+	const userAgent = userAgentOption.getValue({commandLine}).value;
 	const disableWebSecurity = disableWebSecurityOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const ignoreCertificateErrors = ignoreCertificateErrorsOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
-	const publicPath = publicPathOption.getValue({commandLine: parsedCli}).value;
+	const publicPath = publicPathOption.getValue({commandLine}).value;
 	const timeoutInMilliseconds = delayRenderTimeoutInMillisecondsOption.getValue(
 		{
-			commandLine: parsedCli,
+			commandLine,
 		},
 	).value;
 	const binariesDirectory = binariesDirectoryOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
-	const darkMode = darkModeOption.getValue({commandLine: parsedCli}).value;
+	const darkMode = darkModeOption.getValue({commandLine}).value;
 	const offthreadVideoCacheSizeInBytes =
 		offthreadVideoCacheSizeInBytesOption.getValue({
-			commandLine: parsedCli,
+			commandLine,
 		}).value;
 	const offthreadVideoThreads = offthreadVideoThreadsOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
-	const publicDir = publicDirOption.getValue({commandLine: parsedCli}).value;
+	const publicDir = publicDirOption.getValue({commandLine}).value;
 	const chromeMode = chromeModeOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const audioLatencyHint = audioLatencyHintOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const mediaCacheSizeInBytes = mediaCacheSizeInBytesOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const preferredEffectBackend = preferredEffectBackendOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
-	const askAIEnabled = askAIOption.getValue({commandLine: parsedCli}).value;
+	const askAIEnabled = askAIOption.getValue({commandLine}).value;
 
 	const chromiumOptions: Required<ChromiumOptions> = {
 		flags: BrowserSafeApis.options.chromiumFlagsOption.getValue({
-			commandLine: parsedCli,
+			commandLine,
 		}).value,
 		features: BrowserSafeApis.options.chromiumFeaturesOption.getValue({
-			commandLine: parsedCli,
+			commandLine,
 		}).value,
 		blinkFeatures: BrowserSafeApis.options.chromiumBlinkFeaturesOption.getValue(
-			{commandLine: parsedCli},
+			{commandLine},
 		).value,
 		disableWebSecurity,
 		enableMultiProcessOnLinux: enableMultiprocessOnLinuxOption.getValue({
-			commandLine: parsedCli,
+			commandLine,
 		}).value,
-		gl: glOption.getValue({commandLine: parsedCli}).value,
-		headless: headlessOption.getValue({commandLine: parsedCli}).value,
+		gl: glOption.getValue({commandLine}).value,
+		headless: headlessOption.getValue({commandLine}).value,
 		ignoreCertificateErrors,
 		userAgent,
 		darkMode,
 	};
 
 	const keyboardShortcutsEnabled = keyboardShortcutsOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
-	const rspack = rspackOption.getValue({commandLine: parsedCli}).value;
+	const rspack = rspackOption.getValue({commandLine}).value;
 	const shouldCache = bundleCacheOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 
 	const {urlOrBundle: bundled, cleanup: cleanupBundle} =
 		await bundleOnCliOrTakeServeUrl({
-			getRenderDefaults: () => getRenderDefaults(logLevel, parsedCli, 'both'),
+			getRenderDefaults: () => getRenderDefaults(logLevel, commandLine, 'both'),
 			remotionRoot,
 			fullPath: file,
 			publicDir,
@@ -168,7 +173,7 @@ export const listCompositionsCommand = async (
 				);
 			},
 			quietProgress: false,
-			quietFlag: quietFlagProvided(),
+			quietFlag: quiet,
 			outDir: null,
 			// Not needed for compositions
 			gitSource: null,
@@ -199,7 +204,7 @@ export const listCompositionsCommand = async (
 				indent: undefined,
 			}).serializedString,
 		timeoutInMilliseconds,
-		port: getRendererPortFromConfigFileAndCliFlag(),
+		port: getRendererPortFromConfigFileAndCliFlag(commandLine),
 		indent: false,
 		onBrowserLog: null,
 		puppeteerInstance: undefined,
@@ -211,7 +216,7 @@ export const listCompositionsCommand = async (
 		onBrowserDownload: defaultBrowserDownloadProgress({
 			indent: false,
 			logLevel,
-			quiet: quietFlagProvided(),
+			quiet,
 			onProgress: () => undefined,
 		}),
 		chromeMode,
@@ -220,5 +225,5 @@ export const listCompositionsCommand = async (
 		onLog: RenderInternals.defaultOnLog,
 	});
 
-	printCompositions(compositions, logLevel);
+	printCompositions(compositions, logLevel, quiet);
 };
