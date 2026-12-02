@@ -6,12 +6,26 @@ import type {AudioSampleIterator} from './audio-iterator';
 import {makeAudioIterator} from './audio-iterator';
 
 export const makeAudioManager = ({
-	getTotalCacheStats,
+	trimIdleSources,
+	onSourceUnused,
 }: {
-	getTotalCacheStats: () => {count: number; totalSize: number};
+	trimIdleSources: (budget: number) => number;
+	onSourceUnused: (src: string) => void;
 }) => {
 	const iterators: AudioSampleIterator[] = [];
 	let disposed = false;
+
+	const hasSource = (src: string) =>
+		iterators.some((iterator) => iterator.src === src);
+
+	const removeIterator = (index: number) => {
+		const iterator = iterators[index];
+		iterator.prepareForDeletion();
+		iterators.splice(index, 1);
+		if (!hasSource(iterator.src)) {
+			onSourceUnused(iterator.src);
+		}
+	};
 
 	const makeIterator = ({
 		timeInSeconds,
@@ -59,8 +73,7 @@ export const makeAudioManager = ({
 	const deleteOldestIterator = () => {
 		const iterator = getIteratorMostInThePast();
 		if (iterator) {
-			iterator.prepareForDeletion();
-			iterators.splice(iterators.indexOf(iterator), 1);
+			removeIterator(iterators.indexOf(iterator));
 		}
 	};
 
@@ -71,8 +84,8 @@ export const makeAudioManager = ({
 			const key = `${iterator.src}-${iterator.getOldestTimestamp()}-${iterator.getNewestTimestamp()}`;
 
 			if (seenKeys.has(key)) {
-				iterator.prepareForDeletion();
-				iterators.splice(iterators.indexOf(iterator), 1);
+				removeIterator(i);
+				i--;
 				Internals.Log.verbose(
 					{logLevel, tag: '@remotion/media'},
 					`Deleted duplicate iterator for ${iterator.src}`,
@@ -104,23 +117,19 @@ export const makeAudioManager = ({
 			throw new Error('Media cache has already been disposed');
 		}
 
+		let decodedSize = trimIdleSources(maxCacheSize);
 		let attempts = 0;
 		const maxAttempts = 3;
-		while (
-			(await getTotalCacheStats()).totalSize > maxCacheSize &&
-			attempts < maxAttempts
-		) {
+		while (decodedSize > maxCacheSize && attempts < maxAttempts) {
 			deleteOldestIterator();
+			decodedSize = trimIdleSources(maxCacheSize);
 			attempts++;
 		}
 
-		if (
-			(await getTotalCacheStats()).totalSize > maxCacheSize &&
-			attempts >= maxAttempts
-		) {
+		if (decodedSize > maxCacheSize && attempts >= maxAttempts) {
 			Internals.Log.warn(
 				{logLevel, tag: '@remotion/media'},
-				`Audio cache: Exceeded max cache size after ${maxAttempts} attempts. Still ${(await getTotalCacheStats()).totalSize} bytes used, target was ${maxCacheSize} bytes.`,
+				`Audio cache: Exceeded max cache size after ${maxAttempts} attempts. Still ${decodedSize} bytes used, target was ${maxCacheSize} bytes.`,
 			);
 		}
 
@@ -134,12 +143,11 @@ export const makeAudioManager = ({
 			}
 		}
 
-		for (let i = 0; i < iterators.length; i++) {
+		for (let i = iterators.length - 1; i >= 0; i--) {
 			const iterator = iterators[i];
 			// delete iterator with same starting timestamp as requested
 			if (iterator.src === src && iterator.startTimestamp === timeInSeconds) {
-				iterator.prepareForDeletion();
-				iterators.splice(iterators.indexOf(iterator), 1);
+				removeIterator(i);
 			}
 		}
 
@@ -176,12 +184,26 @@ export const makeAudioManager = ({
 		}
 	};
 
+	const clearSource = (src: string) => {
+		for (let i = iterators.length - 1; i >= 0; i--) {
+			const iterator = iterators[i];
+			if (iterator.src === src) {
+				removeIterator(i);
+			}
+		}
+	};
+
 	const clearAll = () => {
+		const sources = new Set<string>();
 		for (const iterator of iterators) {
 			iterator.prepareForDeletion();
+			sources.add(iterator.src);
 		}
 
 		iterators.length = 0;
+		for (const src of sources) {
+			onSourceUnused(src);
+		}
 	};
 
 	const dispose = () => {
@@ -226,10 +248,12 @@ export const makeAudioManager = ({
 			);
 		},
 		getCacheStats,
+		hasSource,
 		getIteratorMostInThePast,
 		logOpenFrames,
 		deleteDuplicateIterators,
 		clearAll,
+		clearSource,
 		dispose,
 	};
 };

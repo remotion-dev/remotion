@@ -1,4 +1,4 @@
-import type {InputFormat} from 'mediabunny';
+import type {InputFormat, Source} from 'mediabunny';
 import {
 	ALL_FORMATS,
 	AudioSampleSink,
@@ -47,15 +47,24 @@ export type VideoSinkResult =
 	| 'unknown-container-format'
 	| 'network-error';
 
-export const makeSinks = (
-	src: string,
-	logLevel: LogLevel,
-	credentials: RequestCredentials | undefined,
-	requestInit?: MediaRequestInit,
-	onOfflineWait: ((waiting: boolean) => void) | null = null,
-) => {
+export const makeSinks = ({
+	src,
+	logLevel,
+	credentials,
+	requestInit,
+	onOfflineWait,
+	onReadCacheBytesChanged,
+}: {
+	src: string;
+	logLevel: LogLevel;
+	credentials: RequestCredentials | undefined;
+	requestInit: MediaRequestInit | undefined;
+	onOfflineWait: ((waiting: boolean) => void) | null;
+	onReadCacheBytesChanged: ((change: number) => void) | null;
+}) => {
 	const resolvedRequestInit = resolveRequestInit({credentials, requestInit});
 	const recovery = makeOfflineMediaFetch(onOfflineWait);
+	const maxSourceCacheSize = getMaxSourceCacheSize(logLevel);
 	const input = new Input({
 		formats: ALL_FORMATS,
 		source: new UrlSource(src, {
@@ -67,10 +76,45 @@ export const makeSinks = (
 					error,
 				);
 			},
-			maxCacheSize: getMaxSourceCacheSize(logLevel),
+			maxCacheSize: maxSourceCacheSize,
 			...(resolvedRequestInit ? {requestInit: resolvedRequestInit} : undefined),
 		}),
 	});
+	let readCacheBytes = 0;
+	let disposed = false;
+	if (onReadCacheBytesChanged) {
+		const adjust = (change: number) => {
+			if (!disposed) {
+				readCacheBytes += change;
+				onReadCacheBytesChanged(change);
+			}
+		};
+
+		// Mediabunny owns the read cache. Bound the estimate for each resource by
+		// its existing limit and observe child sources as they load, including HLS.
+		const observed = new WeakSet<Source>();
+		const released = new FinalizationRegistry<{bytes: number}>(({bytes}) => {
+			adjust(-bytes);
+		});
+		input.on('source', ({source}) => {
+			if (observed.has(source)) {
+				return;
+			}
+
+			observed.add(source);
+			const estimate = {bytes: 0};
+			released.register(source, estimate);
+			source.on('read', ({start, end}) => {
+				const next = Math.min(maxSourceCacheSize, estimate.bytes + end - start);
+				const change = next - estimate.bytes;
+				if (change > 0) {
+					estimate.bytes = next;
+					adjust(change);
+				}
+			});
+		});
+	}
+
 	const releaseSinks: (() => void)[] = [];
 	const getSinks = async () => {
 		let format: InputFormat | null = null;
@@ -233,6 +277,13 @@ export const makeSinks = (
 	return {
 		promise: getSinks(),
 		dispose: () => {
+			if (disposed) {
+				return;
+			}
+
+			disposed = true;
+			onReadCacheBytesChanged?.(-readCacheBytes);
+
 			recovery.dispose();
 			Internals.disposeMediabunnyInput(input, logLevel, '@remotion/media');
 			for (const release of releaseSinks) {
