@@ -912,7 +912,9 @@ export const experts: Expert[] = [
 				worked on Agence Major&apos;s Fnac × Samsung campaign, and my portfolio
 				includes videos for L&apos;Oréal Professionnel and Ferrero Rocher. I use
 				Remotion to build motion graphics and animated titles that stay
-				consistent across a whole series, delivered ready for the edit.{' '}
+				consistent across a whole series, delivered ready for the edit. I used
+				this workflow for LVMH&apos;s Career Compass series with Tran
+				Productions.{' '}
 				<a
 					target={'_blank'}
 					href="https://julienmaly.fr/motion-designer-freelance"
