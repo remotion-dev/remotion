@@ -453,8 +453,9 @@ const TimelineSequenceBar: React.FC<{
 		s.timelineTrack?.role === 'clip' && s.timelineTrack.seriesOffset !== null;
 	const showNestedSequenceLabel =
 		inheritedSceneRange !== null &&
-		s.controls?.componentIdentity === 'dev.remotion.remotion.Sequence' &&
+		s.type === 'sequence' &&
 		s.displayName.trim() !== '' &&
+		s.displayName !== s.controls?.componentName &&
 		!showLayerFrameNumbers;
 	useTimelineMarqueeSelectableItem(
 		selectionItem,
