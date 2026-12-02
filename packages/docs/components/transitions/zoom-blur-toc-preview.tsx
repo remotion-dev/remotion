@@ -30,6 +30,11 @@ export const ZoomBlurTocPreview: React.FC = () => {
 				video.currentTime = 0;
 				video.play();
 			}}
+			onPointerLeave={(event) => {
+				const video = event.currentTarget;
+				video.pause();
+				video.currentTime = 0;
+			}}
 		/>
 	);
 };
