@@ -5,41 +5,16 @@ sidebar_label: General information
 crumb: How to be awesome
 ---
 
-We welcome contributions to Remotion!
+We welcome contributions to Remotion! Contributors must:
 
-## What we merge
+- **File an issue before opening a pull request.** If we cannot accept the contribution, we can still consider the bug report or feature request.
+- **Have at most one open pull request at a time.** We can lift this limit for trusted contributors.
+- **Not be motivated by contribution farming.** Pull requests primarily motivated to boost one's contribution count are not welcome.
+- **Run the submitted code themselves.**
+- **Read the submitted docs themselves.**
+- **Accept commercial use of their contribution.** See [License](#license).
 
-File an issue before you contribute a pull request. In case we cannot accept your contribution, we can still consider your bug report or feature request.
-
-Include evidence that the change works, as a before-and-after comparison. This can be a test that fails without the change and passes with it. For changes that are visible to users, for example in the [Remotion Studio](/docs/terminology/studio), add screenshots or a video recording.
-
-For a bigger change, also reach out to Jonny Burger (<a href="mailto:jonny@remotion.dev">jonny@remotion.dev</a>, <a href="https://remotion.dev/discord">Discord</a>: <code>@jonnyburger</code>) first, so we can agree on the approach before time is spent on it.
-
-We can't review or merge every pull request:
-
-- We may close pull requests that don't fit our current priorities or would add too much maintenance work.
-- A contribution must be worth more to Remotion than the time we need to review it. We are not interested in contribution farming. This is when someone searches the code for problems only to get a pull request merged. We want fixes for problems that users found while using Remotion. We close farmed pull requests without a comment.
-- We may solve the problem in our own pull request if a smaller or different fix fits better. In that case, we close the original pull request and link to ours.
-
-Listings such as the [Showcase](/showcase) and the [Resources](/docs/resources) page are curated. The Showcase page states whether we currently take submissions.
-
-## Pull request limit
-
-GitHub allows contributors without write access to have one open pull request in this repository at a time. The next one can be opened once the previous one is merged or closed.
-
-We exempt customers and trusted contributors from this limit. Contact us if it gets in your way.
-
-## Using AI agents
-
-Pull requests written with AI coding agents are welcome. The repository contains [Agent Skills](https://github.com/remotion-dev/remotion/tree/main/.agents/skills) that help agents follow our conventions.
-
-The author of a pull request is responsible for it, regardless of who wrote the code:
-
-- Reproduce the problem before fixing it.
-- Run the change and check the result yourself.
-- Read the whole diff and remove what is not needed.
-
-We close pull requests that were generated in bulk or not reviewed by their author.
+We don't accept pull requests to the [Showcase](/showcase).
 
 ## License
 
@@ -87,6 +62,8 @@ bun run watch
 ```
 
 <Step>6</Step> You can start making changes!
+
+The repository contains [Agent Skills](https://github.com/remotion-dev/remotion/tree/main/.agents/skills) that help AI agents follow our conventions.
 
 ## Testing your changes
 
