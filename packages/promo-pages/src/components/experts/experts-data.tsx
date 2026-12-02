@@ -894,4 +894,32 @@ export const experts: Expert[] = [
 			</div>
 		),
 	},
+	{
+		slug: 'julien-maly',
+		name: 'Julien Maly',
+		image: '/img/freelancers/julien-maly.jpg',
+		website: 'https://julienmaly.fr',
+		x: null,
+		github: null,
+		linkedin: 'in/julienmaly/',
+		email: 'julienmaly.pro@gmail.com',
+		videocall: 'https://calendly.com/julienmaly/30min',
+		discord: null,
+		since: new Date('2026-12-02').getTime(),
+		description: (
+			<div>
+				I edit videos and design motion for agencies and brands like
+				L&apos;Oréal, Louis Vuitton, LVMH, Ferrero and Samsung. I use Remotion
+				to build motion graphics and animated titles that stay consistent across
+				a whole series, delivered ready for the edit.{' '}
+				<a
+					target={'_blank'}
+					href="https://julienmaly.fr/motion-designer-freelance"
+				>
+					See my motion design work
+				</a>
+				.
+			</div>
+		),
+	},
 ];
