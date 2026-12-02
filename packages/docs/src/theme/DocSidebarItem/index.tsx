@@ -31,21 +31,21 @@ const catalogRootIcons: Record<
 	string,
 	React.FC<SVGProps<SVGSVGElement> & {readonly color: string}> | undefined
 > = {
-	'/elements/': StudioInternals.BrowseElementsIcon,
-	'/effects/': StudioInternals.EffectsIcon,
-	'/transitions/': (props) => (
+	elements: StudioInternals.BrowseElementsIcon,
+	effects: StudioInternals.EffectsIcon,
+	transitions: (props) => (
 		<svg {...lineIconProps} {...props}>
 			<rect x="3.5" y="5" width="17" height="14" rx="2" />
 			<path d="M15.5 5v14M7 12h5.5M10.5 9.5 13 12l-2.5 2.5" />
 		</svg>
 	),
-	'/templates': (props) => (
+	templates: (props) => (
 		<svg {...lineIconProps} {...props}>
 			<rect x="3.5" y="5" width="17" height="14" rx="2" />
 			<path d="M3.5 9.5h17M9.5 9.5V19" />
 		</svg>
 	),
-	'/docs/sfx': (props) => (
+	sfx: (props) => (
 		<svg {...lineIconProps} {...props}>
 			<path d="M4 10.5v3M8 7.5v9M12 4.5v15M16 7.5v9M20 10.5v3" />
 		</svg>
@@ -160,12 +160,9 @@ export default function DocSidebarItemWrapper(props: Props): ReactNode {
 	const activeHeadingId = useContext(ActiveCatalogCategoryContext);
 	const catalogHref = item.customProps?.catalogHref;
 
+	const catalogRoot = item.customProps?.catalogRoot;
 	const RootIcon =
-		item.type !== 'html' &&
-		item.href &&
-		item.className?.split(' ').includes('catalog-sidebar-root')
-			? catalogRootIcons[item.href]
-			: undefined;
+		typeof catalogRoot === 'string' ? catalogRootIcons[catalogRoot] : undefined;
 
 	if (item.type !== 'html' && item.href && RootIcon) {
 		return (
