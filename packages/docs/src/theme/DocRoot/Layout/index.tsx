@@ -10,10 +10,8 @@ export default function DocRootLayoutWrapper(props: Props): ReactNode {
 	const sidebar = useDocsSidebar();
 	const {pathname} = useLocation();
 
-	// Opt other catalog sidebars into this skin when they adopt the layout.
 	if (
-		sidebar?.name !== 'elementsSidebar' &&
-		sidebar?.name !== 'effectsSidebar' &&
+		!sidebar?.items.some((item) => item.customProps?.catalogRoot) &&
 		pathname.replace(/\/$/, '') !== '/elements/libraries'
 	) {
 		return <DocRootLayout {...props} />;
