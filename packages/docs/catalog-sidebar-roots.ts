@@ -13,7 +13,7 @@ const roots: {id: CatalogRoot; label: string; href: string}[] = [
 		label: 'Transitions',
 		href: '/docs/transitions/presentations',
 	},
-	{id: 'templates', label: 'Templates', href: '/templates'},
+	{id: 'templates', label: 'Templates', href: '/templates/'},
 	{id: 'sfx', label: 'SFX', href: '/docs/sfx'},
 ];
 
