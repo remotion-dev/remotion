@@ -27,6 +27,24 @@ const sidebars: SidebarsConfig = {
 				{type: 'link', label: 'API reference', href: '/docs/effects/api'},
 			],
 		},
+		{
+			type: 'link',
+			label: 'Transitions',
+			href: '/docs/transitions/presentations',
+			className: 'catalog-sidebar-root',
+		},
+		{
+			type: 'link',
+			label: 'Templates',
+			href: '/templates',
+			className: 'catalog-sidebar-root',
+		},
+		{
+			type: 'link',
+			label: 'SFX',
+			href: '/docs/sfx',
+			className: 'catalog-sidebar-root',
+		},
 	],
 };
 
