@@ -297,6 +297,17 @@ export const EFFECT_CATALOG: readonly EffectCatalogItem[] = [
 		},
 	},
 	{
+		id: 'effects-repeating-linear-gradient',
+		category: 'Color',
+		label: 'repeatingLinearGradient()',
+		description: 'Repeat a linear gradient in parallel bands',
+		effect: {
+			name: 'repeatingLinearGradient',
+			importPath: '@remotion/effects/repeating-linear-gradient',
+			config: {},
+		},
+	},
+	{
 		id: 'effects-thermal-vision',
 		category: 'Color',
 		label: 'thermalVision()',

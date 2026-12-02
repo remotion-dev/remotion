@@ -263,6 +263,14 @@ The width of the effect pass in pixels.
 
 The height of the effect pass in pixels.
 
+### `outputWidth`<AvailableFrom v="4.0.549" />
+
+The width of the final canvas in pixels. If [`effectsOutputSize`](/docs/effects/output-size) changes the processing resolution, multiply a horizontal distance in effect-pass pixels by `outputWidth / width` to get the distance in output pixels.
+
+### `outputHeight`<AvailableFrom v="4.0.549" />
+
+The height of the final canvas in pixels. Multiply a vertical distance in effect-pass pixels by `outputHeight / height` to get the distance in output pixels.
+
 ### `contentRect`<AvailableFrom v="4.0.548" />
 
 The original element's `{x, y, width, height}` in effect-pass pixels, measured from the top left. By default it covers the entire target. On an [`<HtmlInCanvas>` with grown bounds](/docs/remotion/html-in-canvas#growbounds), `x` and `y` give the inset of the element inside the larger texture.

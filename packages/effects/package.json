@@ -339,6 +339,11 @@
 			"module": "./dist/esm/region-blur.mjs",
 			"import": "./dist/esm/region-blur.mjs"
 		},
+		"./repeating-linear-gradient": {
+			"types": "./dist/repeating-linear-gradient.d.ts",
+			"module": "./dist/esm/repeating-linear-gradient.mjs",
+			"import": "./dist/esm/repeating-linear-gradient.mjs"
+		},
 		"./rings": {
 			"types": "./dist/rings.d.ts",
 			"module": "./dist/esm/rings.mjs",
@@ -675,6 +680,9 @@
 			],
 			"region-blur": [
 				"dist/region-blur.d.ts"
+			],
+			"repeating-linear-gradient": [
+				"dist/repeating-linear-gradient.d.ts"
 			],
 			"rings": [
 				"dist/rings.d.ts"
