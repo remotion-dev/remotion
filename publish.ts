@@ -66,6 +66,7 @@ const packagesToPublish: {
 	hasNativeTypescriptBuild: boolean;
 	hasPrepublishOnly: boolean;
 	packagePath: string;
+	publishDirectory: string | null;
 }[] = [];
 let foundOnlyPackage = false;
 
@@ -110,6 +111,7 @@ for (const dir of dirs) {
 		),
 		hasPrepublishOnly: typeof packageJson.scripts?.prepublishOnly === 'string',
 		packagePath,
+		publishDirectory: packageJson.publishConfig?.directory ?? null,
 	});
 }
 
@@ -131,6 +133,7 @@ if (!listOnly) {
 					hasNativeTypescriptBuild,
 					hasPrepublishOnly,
 					packagePath,
+					publishDirectory,
 				}) =>
 					p(async () => {
 						const licensePath = path.join(packagePath, 'LICENSE.md');
@@ -151,8 +154,14 @@ if (!listOnly) {
 								await $`bun run prepublishOnly`.cwd(packagePath);
 							}
 
+							// Bun packs its cwd. Respect packages that publish a prepared directory.
+							if (publishDirectory) {
+								await $`bun run --if-present prepack`.cwd(packagePath);
+							}
 							await $`bun pm pack --destination ${stagingDir} --quiet`.cwd(
-								packagePath,
+								publishDirectory
+									? path.join(packagePath, publishDirectory)
+									: packagePath,
 							);
 							const tarballName = readdirSync(stagingDir).find((file) =>
 								file.endsWith('.tgz'),
