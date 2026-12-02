@@ -334,6 +334,8 @@ const runEffectChainWithoutResize = async (
 						params: eff.params,
 						width: state.width,
 						height: state.height,
+						outputWidth: width,
+						outputHeight: height,
 						contentRect: state.contentRect,
 						gpuDevice,
 						flipSourceY: run.backend === 'webgl2' ? flipWebGLSourceY : false,

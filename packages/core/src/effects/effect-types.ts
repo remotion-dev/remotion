@@ -77,6 +77,9 @@ export type EffectApplyParams<P, S> = {
 	readonly params: P;
 	readonly width: number;
 	readonly height: number;
+	/** Final output canvas dimensions, independent of the intermediate effectsOutputSize. */
+	readonly outputWidth: number;
+	readonly outputHeight: number;
 	readonly contentRect: EffectContentRect;
 	readonly gpuDevice: AnyGpuDevice | null;
 	/**

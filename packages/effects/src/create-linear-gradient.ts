@@ -37,6 +37,7 @@ type LinearGradientState = {
 		readonly uContentRect: WebGLUniformLocation | null;
 		readonly uEffectTextureSize: WebGLUniformLocation | null;
 		readonly uRepeating: WebGLUniformLocation | null;
+		readonly uOutputScale: WebGLUniformLocation | null;
 		readonly uStart: WebGLUniformLocation | null;
 		readonly uEnd: WebGLUniformLocation | null;
 		readonly uStartColor: WebGLUniformLocation | null;
@@ -93,26 +94,45 @@ in vec2 vUv;
 out vec4 fragColor;
 
 uniform bool uRepeating;
+uniform vec2 uOutputScale;
 uniform vec2 uStart;
 uniform vec2 uEnd;
 uniform vec4 uStartColor;
 uniform vec4 uEndColor;
 
-float gradientProgress(vec2 uv) {
-	vec2 size = uRepeating ? uContentRect.zw : vec2(1.0);
-	vec2 gradient = (uEnd - uStart) * size;
-	float gradientLengthSq = dot(gradient, gradient);
+float gradientProgress() {
+	vec2 gradient;
+	vec2 projection;
+	vec2 offset;
+	if (uRepeating) {
+		vec2 pixel = vec2(gl_FragCoord.x, uEffectTextureSize.y - gl_FragCoord.y) - uContentRect.xy;
+		vec2 startPixel = uStart * uContentRect.zw;
+		gradient = uEnd * uContentRect.zw - startPixel;
+		projection = gradient * uOutputScale * uOutputScale;
+		offset = pixel - startPixel;
+	} else {
+		gradient = uEnd - uStart;
+		projection = gradient;
+		offset = textureUvToElementUv(vec2(vUv.x, 1.0 - vUv.y), uEffectTextureSize) - uStart;
+	}
+
+	float gradientLengthSq = dot(gradient, projection);
 	if (gradientLengthSq <= 0.0000001) {
 		return 0.0;
 	}
 
-	float progress = dot((uv - uStart) * size, gradient) / gradientLengthSq;
-	return uRepeating ? fract(progress) : clamp(progress, 0.0, 1.0);
+	float progress = dot(offset, projection) / gradientLengthSq;
+	if (uRepeating) {
+		// Measure from the nearest stop in texture pixels so division cannot wrap an exact seam to the end color.
+		vec2 fromNearestStop = offset - round(progress) * gradient;
+		return fract(dot(fromNearestStop, projection) / gradientLengthSq);
+	}
+
+	return clamp(progress, 0.0, 1.0);
 }
 
 void main() {
-	vec2 publicUv = textureUvToElementUv(vec2(vUv.x, 1.0 - vUv.y), uEffectTextureSize);
-	vec4 color = mix(uStartColor, uEndColor, gradientProgress(publicUv));
+	vec4 color = mix(uStartColor, uEndColor, gradientProgress());
 	fragColor = vec4(color.rgb * color.a, color.a);
 }
 `;
@@ -225,6 +245,7 @@ const setupLinearGradient = (
 			uContentRect: gl.getUniformLocation(program, 'uContentRect'),
 			uEffectTextureSize: gl.getUniformLocation(program, 'uEffectTextureSize'),
 			uRepeating: gl.getUniformLocation(program, 'uRepeating'),
+			uOutputScale: gl.getUniformLocation(program, 'uOutputScale'),
 			uStart: gl.getUniformLocation(program, 'uStart'),
 			uEnd: gl.getUniformLocation(program, 'uEnd'),
 			uStartColor: gl.getUniformLocation(program, 'uStartColor'),
@@ -307,7 +328,15 @@ export const createLinearGradient = <P extends LinearGradientParams>({
 				LinearGradientState
 			>({
 				setup: (target) => setupLinearGradient(target, slug),
-				apply: ({width, height, contentRect, params, state}) => {
+				apply: ({
+					width,
+					height,
+					outputWidth,
+					outputHeight,
+					contentRect,
+					params,
+					state,
+				}) => {
 					const r = resolve(params, defaults);
 					const {start, end} = getParsedColors(state, r);
 					const [sr, sg, sb, sa] = normalizedRgba(start);
@@ -329,6 +358,11 @@ export const createLinearGradient = <P extends LinearGradientParams>({
 					);
 
 					gl.uniform1i(uniforms.uRepeating, Number(repeating));
+					gl.uniform2f(
+						uniforms.uOutputScale,
+						outputWidth / width,
+						outputHeight / height,
+					);
 					if (uniforms.uStart)
 						gl.uniform2f(uniforms.uStart, r.start[0], r.start[1]);
 					if (uniforms.uEnd) gl.uniform2f(uniforms.uEnd, r.end[0], r.end[1]);
@@ -383,7 +417,16 @@ export const createLinearGradient = <P extends LinearGradientParams>({
 						cachedEndColorRgba: [255, 255, 255, 255] as ParsedColorRgba,
 					};
 				},
-				apply: ({source, width, height, params, state, gpuDevice}) => {
+				apply: ({
+					source,
+					width,
+					height,
+					outputWidth,
+					outputHeight,
+					params,
+					state,
+					gpuDevice,
+				}) => {
 					if (!gpuDevice) {
 						throw new Error(
 							`A WebGPU device is required for the ${slug} effect`,
@@ -406,8 +449,8 @@ export const createLinearGradient = <P extends LinearGradientParams>({
 							...normalizedRgba(end),
 							Number(repeating),
 							0,
-							0,
-							0,
+							outputWidth / width,
+							outputHeight / height,
 						]),
 					});
 				},
