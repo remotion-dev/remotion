@@ -372,7 +372,7 @@ test('seeking away and disposing both unblock a pending video sample', async () 
 
 	const player = new MediaPlayer({
 		canvas: null,
-		src: '/bigbuckbunny.mp4',
+		src: '/2997fps.webm',
 		logLevel: 'error',
 		sharedAudioContext,
 		loop: false,
@@ -406,6 +406,11 @@ test('seeking away and disposing both unblock a pending video sample', async () 
 	const gate = new Promise<void>((resolve) => {
 		resume = resolve;
 	});
+	let firstSampleBlocked!: () => void;
+	let lateCloses = 0;
+	const waitingForFirst = new Promise<void>((resolve) => {
+		firstSampleBlocked = resolve;
+	});
 	const {samples} = VideoSampleSink.prototype;
 	const sampleSpy = vi
 		.spyOn(VideoSampleSink.prototype, 'samples')
@@ -414,21 +419,35 @@ test('seeking away and disposing both unblock a pending video sample', async () 
 			const next = iterator.next.bind(iterator);
 			iterator.next = async (...nextArgs) => {
 				const result = await next(...nextArgs);
-				if (!result.done && result.value.timestamp >= 1) await gate;
+				if (!result.done && result.value.timestamp >= 0.65) {
+					if (Number(args[0]) >= 0.65) {
+						const sample = result.value;
+						const close = sample.close.bind(sample);
+						sample.close = () => {
+							lateCloses++;
+							close();
+						};
+
+						firstSampleBlocked();
+					}
+
+					await gate;
+				}
+
 				return result;
 			};
 
 			return iterator;
 		});
 	try {
-		await player.initialize(0, false, 1, 0);
+		expect((await player.initialize(0, false, 1, 0)).type).toBe('success');
 		await player.seekTo(0, {revision: 0, playing: true});
 
 		const seekDelayPromise = new Promise<void>((resolve) => {
 			delayPlaybackCalled = resolve;
 		});
 
-		const seekPromise = player.seekTo(9, {revision: 0, playing: true});
+		const seekPromise = player.seekTo(0.9, {revision: 0, playing: true});
 
 		await seekDelayPromise;
 
@@ -444,10 +463,20 @@ test('seeking away and disposing both unblock a pending video sample', async () 
 		expect(frame.timestamp).toBeLessThanOrEqual(0.25);
 		expect(frame.timestamp + frame.duration).toBeGreaterThan(0.25);
 
+		const starting = player.seekTo(0.8, {revision: 2, playing: false});
+		await waitingForFirst;
+		expect(activeBlocks).toBe(1);
+		await player.seekTo(0.1, {revision: 3, playing: false});
+		await starting;
+		expect(activeBlocks).toBe(0);
+		const replacement = manager.getVideoFrameIterator()!.initialFrame!;
+		expect(replacement.timestamp).toBeLessThanOrEqual(0.1);
+		expect(replacement.timestamp + replacement.duration).toBeGreaterThan(0.1);
+
 		const blockedAgain = new Promise<void>((resolve) => {
 			delayPlaybackCalled = resolve;
 		});
-		const pending = player.seekTo(9, {revision: 1, playing: true});
+		const pending = player.seekTo(0.9, {revision: 3, playing: true});
 		await blockedAgain;
 		await player.dispose();
 
@@ -455,6 +484,7 @@ test('seeking away and disposing both unblock a pending video sample', async () 
 
 		resume();
 		await pending.catch(() => {});
+		await vi.waitFor(() => expect(lateCloses).toBe(1));
 	} finally {
 		resume();
 		sampleSpy.mockRestore();

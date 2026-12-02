@@ -7,26 +7,11 @@ import type {PrewarmedVideoIteratorCache} from '../prewarm-iterator-for-looping'
 export const createVideoIterator = async (
 	timeToSeek: number,
 	cache: Pick<PrewarmedVideoIteratorCache, 'makeIteratorOrUsePrewarmed'>,
+	startSignal: AbortSignal | null = null,
 ) => {
 	let destroyed = false;
 	const iterator = cache.makeIteratorOrUsePrewarmed(timeToSeek);
 	let iteratorEnded = false;
-
-	const firstAwait = iterator.next();
-	let initialFrame: WrappedCanvas | null;
-	try {
-		initialFrame =
-			firstAwait && firstAwait.type === 'ready'
-				? firstAwait.frame
-				: await firstAwait.wait();
-	} catch (error) {
-		// Nothing references this iterator yet, so release its decoder before
-		// the caller creates a replacement.
-		await iterator.closeIterator().catch(() => undefined);
-		throw error;
-	}
-
-	let lastReturnedFrame = initialFrame;
 
 	let cancelWait: (() => void) | null = null;
 	const waitForFrame = (read: () => Promise<WrappedCanvas | null>) =>
@@ -49,6 +34,30 @@ export const createVideoIterator = async (
 			);
 		});
 
+	const abortStart = () => {
+		destroyed = true;
+		cancelWait?.();
+	};
+
+	let initialFrame: WrappedCanvas | null = null;
+	try {
+		startSignal?.throwIfAborted();
+		startSignal?.addEventListener('abort', abortStart);
+		const first = iterator.next();
+		initialFrame =
+			first.type === 'ready' ? first.frame : await waitForFrame(first.wait);
+		startSignal?.throwIfAborted();
+	} catch (error) {
+		releaseStableFrame(initialFrame);
+		const closed = iterator.closeIterator().catch(() => undefined);
+		// A generator can queue return() behind its pending next().
+		if (!startSignal?.aborted) await closed;
+		throw error;
+	} finally {
+		startSignal?.removeEventListener('abort', abortStart);
+	}
+
+	let lastReturnedFrame = initialFrame;
 	let peekedFrame: WrappedCanvas | null = null;
 
 	const setLastReturnedFrame = (frame: WrappedCanvas) => {

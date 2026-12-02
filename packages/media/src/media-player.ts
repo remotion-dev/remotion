@@ -649,7 +649,11 @@ export class MediaPlayer {
 						previousTime: this.lastRequestedTime,
 						newTime: time,
 						isPlaying: this.playing,
-						playbackRate: this.playbackRate * this.globalPlaybackRate,
+						// These times are timeline seconds, before the clip playback rate is applied.
+						playbackRate: Math.max(
+							1,
+							Math.ceil(Math.abs(this.globalPlaybackRate)),
+						),
 						fps: this.fps,
 					})
 				: intent !== 'discontinuity' &&

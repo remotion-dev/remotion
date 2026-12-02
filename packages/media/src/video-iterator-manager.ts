@@ -315,6 +315,7 @@ export const videoIteratorManager = async ({
 
 	let catchUpTarget: {seekRevision: number; lastTime: number} | null = null;
 
+	let pendingStart: AbortController | null = null;
 	const startVideoIterator = async (
 		{time, nonce, seekRevision, catchUp}: IteratorStart,
 		retryReclaimed: boolean,
@@ -327,21 +328,30 @@ export const videoIteratorManager = async ({
 		using delayHandle = delayPlaybackHandleIfNotPremounting();
 		currentDelayHandle = delayHandle;
 
+		const controller = new AbortController();
+		pendingStart = controller;
+		const open = () =>
+			createVideoIterator(time, prewarmedVideoIteratorCache, controller.signal);
 		let iterator: VideoIterator;
 		try {
-			iterator = await createVideoIterator(time, prewarmedVideoIteratorCache);
+			try {
+				iterator = await open();
+			} catch (error) {
+				if (!retryReclaimed || !isCodecReclaimedError(error)) throw error;
+				prewarmedVideoIteratorCache.clear();
+				if (destroyed || nonce.isStale()) return;
+				iterator = await open();
+			}
 		} catch (error) {
-			if (!retryReclaimed || !isCodecReclaimedError(error)) {
-				throw error;
-			}
+			if (controller.signal.aborted) return;
+			throw error;
+		} finally {
+			pendingStart = null;
+		}
 
-			// A cached loop iterator can already be reclaimed before its first read.
-			prewarmedVideoIteratorCache.clear();
-			if (destroyed || nonce.isStale()) {
-				return;
-			}
-
-			iterator = await createVideoIterator(time, prewarmedVideoIteratorCache);
+		if (controller.signal.aborted) {
+			iterator.destroy();
+			return;
 		}
 
 		videoIteratorsCreated++;
@@ -571,6 +581,7 @@ export const videoIteratorManager = async ({
 			startVideoIterator(options, true),
 		cancelStaleEffect,
 		cancelPendingFrameWait: () => {
+			pendingStart?.abort();
 			if (videoFrameIterator?.isWaitingForFrame()) {
 				videoFrameIterator.destroy();
 				videoFrameIterator = null;
@@ -587,6 +598,7 @@ export const videoIteratorManager = async ({
 			}
 
 			destroyed = true;
+			pendingStart?.abort();
 			onCanvasUpdated = null;
 			releaseSink();
 			cancelStaleEffect();
