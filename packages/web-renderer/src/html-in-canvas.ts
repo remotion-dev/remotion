@@ -103,6 +103,7 @@ export const setupHtmlInCanvas = ({
 const waitForPaint = (
 	htmlInCanvasContext: HtmlInCanvasContext,
 	signal: AbortSignal | null,
+	timeoutInMilliseconds: number,
 ): Promise<void> => {
 	const {layoutCanvas} = htmlInCanvasContext;
 	return new Promise((resolve, reject) => {
@@ -150,10 +151,10 @@ const waitForPaint = (
 			htmlInCanvasContext.paintTimedOut = true;
 			reject(
 				new Error(
-					`Native canvas paint timed out after ${NATIVE_PAINT_TIMEOUT_MS}ms`,
+					`Native canvas paint timed out after ${timeoutInMilliseconds}ms`,
 				),
 			);
-		}, NATIVE_PAINT_TIMEOUT_MS);
+		}, timeoutInMilliseconds);
 		try {
 			layoutCanvas.requestPaint!();
 		} catch (error) {
@@ -177,6 +178,7 @@ export const drawWithHtmlInCanvas = async ({
 	scaledHeight,
 	signal,
 	transparent,
+	timeoutInMilliseconds = NATIVE_PAINT_TIMEOUT_MS,
 }: {
 	htmlInCanvasContext: HtmlInCanvasContext;
 	element: HTMLElement;
@@ -184,6 +186,7 @@ export const drawWithHtmlInCanvas = async ({
 	scaledHeight: number;
 	signal: AbortSignal | null;
 	transparent: boolean;
+	timeoutInMilliseconds?: number;
 }): Promise<OffscreenCanvasRenderingContext2D> => {
 	const {ctx, layoutCanvas} = htmlInCanvasContext;
 
@@ -195,7 +198,7 @@ export const drawWithHtmlInCanvas = async ({
 		layoutCanvas.height = scaledHeight;
 	}
 
-	await waitForPaint(htmlInCanvasContext, signal);
+	await waitForPaint(htmlInCanvasContext, signal, timeoutInMilliseconds);
 
 	ctx.reset();
 	ctx.drawElementImage(element, 0, 0, scaledWidth, scaledHeight);

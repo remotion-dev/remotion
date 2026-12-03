@@ -74,6 +74,8 @@ export const createLayer = async ({
 					scaledHeight,
 					signal: internalState.rasterImageLoaderState.signal,
 					transparent,
+					timeoutInMilliseconds:
+						internalState.rasterImageLoaderState.timeoutInMilliseconds,
 				});
 				onHtmlInCanvasLayerOutcome({native: true});
 				return offCtx;
