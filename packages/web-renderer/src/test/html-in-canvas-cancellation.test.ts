@@ -36,6 +36,7 @@ for (const stage of ['before request', 'waiting for paint', 'after paint']) {
 				scaledWidth: 1,
 				scaledHeight: 1,
 				signal: controller.signal,
+				timeoutInMilliseconds: null,
 			});
 			// Attach the rejection handler before cancelling or flushing timers.
 			const rejected = expect(capture).rejects.toBe(reason);
@@ -86,6 +87,7 @@ test('removes native paint and abort listeners if requestPaint throws', async ()
 			scaledWidth: 1,
 			scaledHeight: 1,
 			signal: controller.signal,
+			timeoutInMilliseconds: null,
 		}),
 	).rejects.toBe(reason);
 	expect(removePaint).toHaveBeenCalledWith('paint', expect.any(Function));
