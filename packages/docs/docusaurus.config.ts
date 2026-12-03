@@ -136,6 +136,7 @@ const config: Config = {
 					items: [
 						{to: '/elements/libraries', label: 'Elements'},
 						{to: '/effects', label: 'Effects'},
+						{to: '/luts', label: 'LUTs'},
 						{to: '/templates', label: 'Templates'},
 						{to: '/prompts', label: 'Prompts'},
 						{to: 'learn', label: 'Learn'},
@@ -350,6 +351,19 @@ const config: Config = {
 				path: './sfx-catalog',
 				routeBasePath: 'sfx',
 				sidebarPath: './sfx-sidebars.ts',
+				editUrl:
+					'https://github.com/remotion-dev/remotion/edit/main/packages/docs/',
+				showLastUpdateTime: showGitLastUpdate,
+				remarkPlugins: [remarkExportRaw],
+			},
+		],
+		[
+			'@docusaurus/plugin-content-docs',
+			{
+				id: 'luts',
+				path: './luts-catalog',
+				routeBasePath: 'luts',
+				sidebarPath: './luts-sidebars.ts',
 				editUrl:
 					'https://github.com/remotion-dev/remotion/edit/main/packages/docs/',
 				showLastUpdateTime: showGitLastUpdate,

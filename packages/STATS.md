@@ -56,6 +56,7 @@ Monthly downloads of Remotion packages
 [![NPM Downloads](https://img.shields.io/npm/dm/@remotion/rounded-text-box.svg?style=flat&color=black&label=@remotion/rounded-text-box)](https://npmcharts.com/compare/@remotion/rounded-text-box?minimal=true)  
 [![NPM Downloads](https://img.shields.io/npm/dm/@remotion/sdk.svg?style=flat&color=black&label=@remotion/sdk)](https://npmcharts.com/compare/@remotion/sdk?minimal=true)  
 [![NPM Downloads](https://img.shields.io/npm/dm/@remotion/sfx.svg?style=flat&color=black&label=@remotion/sfx)](https://npmcharts.com/compare/@remotion/sfx?minimal=true)  
+[![NPM Downloads](https://img.shields.io/npm/dm/@remotion/luts.svg?style=flat&color=black&label=@remotion/luts)](https://npmcharts.com/compare/@remotion/luts?minimal=true)  
 [![NPM Downloads](https://img.shields.io/npm/dm/@remotion/shapes.svg?style=flat&color=black&label=@remotion/shapes)](https://npmcharts.com/compare/@remotion/shapes?minimal=true)  
 [![NPM Downloads](https://img.shields.io/npm/dm/@remotion/skia.svg?style=flat&color=black&label=@remotion/skia)](https://npmcharts.com/compare/@remotion/skia?minimal=true)  
 [![NPM Downloads](https://img.shields.io/npm/dm/@remotion/starburst.svg?style=flat&color=black&label=@remotion/starburst)](https://npmcharts.com/compare/@remotion/starburst?minimal=true)  

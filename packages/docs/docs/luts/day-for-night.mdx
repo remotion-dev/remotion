@@ -1,0 +1,54 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-luts-day-for-night.png
+title: 'dayForNight'
+crumb: '@remotion/luts'
+---
+
+# dayForNight<AvailableFrom v="4.0.549" />
+
+import {LutPreview} from './LutPreview';
+
+<LutPreview name="dayForNight" />
+
+A URL pointing to a 3D `.cube` LUT with a color grade that turns daylight footage into a blue moonlit scene.
+
+## Example
+
+```tsx twoslash title="MyComp.tsx"
+import {lut} from '@remotion/effects/lut';
+import {dayForNight} from '@remotion/luts';
+import {Video} from '@remotion/media';
+
+export const MyComp: React.FC = () => {
+  return (
+    <Video
+      src="https://remotion.media/video.mp4"
+      effects={[lut({src: dayForNight})]}
+    />
+  );
+};
+```
+
+## Value
+
+```bash
+https://remotion.media/luts/day-for-night.cube
+```
+
+## Download
+
+[Download day-for-night.cube](https://remotion.media/luts/day-for-night.cube) to use the LUT in other video editing software.
+
+## Format
+
+3D `.cube` LUT with `LUT_3D_SIZE 33`, made for Rec. 709 and sRGB footage.
+
+## License
+
+We authored this LUT ourselves. It is MIT-licensed and can be used without attribution.
+
+## See also
+
+- [`moody`](/docs/luts/moody)
+- [`lut()`](/effects/lut)
+- [Browse all LUTs](/luts)

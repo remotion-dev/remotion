@@ -106,6 +106,7 @@ const allPackages = [
 	'starburst',
 	'vercel',
 	'sfx',
+	'luts',
 	'effects',
 ] as const;
 
@@ -284,6 +285,7 @@ export const descriptions: {[key in Pkgs]: string | null} = {
 	starburst: 'Starburst ray effect for Remotion',
 	vercel: 'Render Remotion videos on Vercel Sandbox',
 	sfx: 'Sound effect library',
+	luts: 'Color grade preset (LUT) library',
 	effects: 'Effects that can be applied to Remotion-based canvas components',
 };
 export const installableMap: {[key in Pkgs]: boolean} = {
@@ -409,6 +411,7 @@ export const installableMap: {[key in Pkgs]: boolean} = {
 	}),
 	vercel: true,
 	sfx: true,
+	luts: true,
 	effects: true,
 };
 
@@ -520,5 +523,6 @@ export const apiDocs: {[key in Pkgs]: string | null} = {
 	starburst: 'https://www.remotion.dev/docs/starburst',
 	vercel: 'https://www.remotion.dev/docs/vercel/api',
 	sfx: 'https://www.remotion.dev/docs/sfx',
+	luts: 'https://www.remotion.dev/docs/luts',
 	effects: 'https://www.remotion.dev/docs/effects/api',
 };

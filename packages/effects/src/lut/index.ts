@@ -31,12 +31,25 @@ export const lutSchema = {
 		description: 'Cube LUT content',
 		keyframable: false,
 	},
+	src: {
+		type: 'string',
+		default: '',
+		description: 'Cube LUT URL',
+		keyframable: false,
+	},
 } as const satisfies InteractivitySchema;
 
-export type LutParams = {
-	/** The inline contents of a 3D `.cube` LUT file. */
-	readonly content: string;
-};
+export type LutParams =
+	| {
+			/** The inline contents of a 3D `.cube` LUT file. */
+			readonly content: string;
+			readonly src?: undefined;
+	  }
+	| {
+			/** The URL of a 3D `.cube` LUT file. */
+			readonly src: string;
+			readonly content?: undefined;
+	  };
 
 type CachedLut = {
 	readonly parsed: ParsedCubeLut;
@@ -80,11 +93,89 @@ const getCachedLut = (content: string): CachedLut => {
 	return created;
 };
 
+type LoadedLut =
+	| {readonly status: 'loading'; readonly promise: Promise<void>}
+	| {readonly status: 'loaded'; readonly lut: CachedLut}
+	| {readonly status: 'failed'; readonly error: Error};
+
+const loadedLuts = new Map<string, LoadedLut>();
+
+const loadLut = (src: string): LoadedLut => {
+	const existing = loadedLuts.get(src);
+	if (existing) {
+		return existing;
+	}
+
+	const loading: LoadedLut = {
+		status: 'loading',
+		promise: fetch(src)
+			.then((response) => {
+				if (!response.ok) {
+					throw new Error(`HTTP status ${response.status}`);
+				}
+
+				return response.text();
+			})
+			.then(
+				(content) => {
+					loadedLuts.set(src, {
+						status: 'loaded',
+						lut: {parsed: parseCubeLut(content), effectKey: `lut-src-${src}`},
+					});
+				},
+				(error: unknown) => {
+					loadedLuts.set(src, {
+						status: 'failed',
+						error: new Error(
+							`Could not load the LUT from ${src}: ${(error as Error).message}`,
+							{cause: error},
+						),
+					});
+				},
+			),
+	};
+	loadedLuts.set(src, loading);
+	return loading;
+};
+
+const getLut = (params: LutParams): CachedLut => {
+	if (!params.src) {
+		return getCachedLut(params.content as string);
+	}
+
+	const loaded = loadLut(params.src);
+	if (loaded.status === 'failed') {
+		throw loaded.error;
+	}
+
+	if (loaded.status === 'loading') {
+		throw new Error(`The LUT from ${params.src} has not been loaded yet`);
+	}
+
+	return loaded.lut;
+};
+
 const validateLutParams = (params: LutParams): void => {
 	if (params === null || typeof params !== 'object') {
 		throw new TypeError(
 			`LUT effect requires a parameters object, but got ${JSON.stringify(params)}`,
 		);
+	}
+
+	if (params.src !== undefined) {
+		if (params.content !== undefined) {
+			throw new TypeError(
+				'Pass either "content" or "src" to the LUT effect, but not both',
+			);
+		}
+
+		if (typeof params.src !== 'string' || params.src.trim().length === 0) {
+			throw new TypeError(
+				`"src" must be a non-empty string, but got ${JSON.stringify(params.src)}`,
+			);
+		}
+
+		return;
 	}
 
 	if (
@@ -103,13 +194,24 @@ export const lut = createEffect<LutParams>({
 	type: 'remotion/lut',
 	label: 'lut()',
 	documentationLink: 'https://www.remotion.dev/effects/lut',
-	calculateKey: (params) => getCachedLut(params.content).effectKey,
+	calculateKey: (params) =>
+		params.src
+			? `lut-src-${params.src}`
+			: getCachedLut(params.content as string).effectKey,
+	prepare: (params) => {
+		if (!params.src) {
+			return null;
+		}
+
+		const loaded = loadLut(params.src);
+		return loaded.status === 'loading' ? loaded.promise : null;
+	},
 	implementations: {
 		webgpu: Internals.createEffectImplementation<
 			LutParams,
 			WebGpuSinglePassState & {
 				cached: {
-					content: string;
+					effectKey: string;
 					data: Float32Array<ArrayBuffer>;
 					width: number;
 					height: number;
@@ -124,7 +226,7 @@ export const lut = createEffect<LutParams>({
 				if (!gpuDevice)
 					throw new Error('A WebGPU device is required for the LUT effect');
 				const device = gpuDevice as GPUDevice;
-				const {parsed} = getCachedLut(params.content);
+				const {parsed, effectKey} = getLut(params);
 				const textureWidth = Math.min(
 					parsed.size * parsed.size,
 					device.limits.maxTextureDimension2D,
@@ -135,13 +237,13 @@ export const lut = createEffect<LutParams>({
 						`LUT_3D_SIZE ${parsed.size} exceeds this browser's maximum LUT texture size`,
 					);
 				if (
-					state.cached?.content !== params.content ||
+					state.cached?.effectKey !== effectKey ||
 					state.cached.width !== textureWidth
 				) {
 					const data = new Float32Array(textureWidth * textureHeight * 4);
 					data.set(parsed.data);
 					state.cached = {
-						content: params.content,
+						effectKey,
 						data,
 						width: textureWidth,
 						height: textureHeight,
@@ -179,13 +281,14 @@ export const lut = createEffect<LutParams>({
 		webgl2: Internals.createEffectImplementation<LutParams, LutState>({
 			setup: setupLut,
 			apply: ({source, width, height, params, state, flipSourceY}) => {
+				const {parsed, effectKey} = getLut(params);
 				applyLut({
 					state,
 					source,
 					width,
 					height,
-					content: params.content,
-					parsed: getCachedLut(params.content).parsed,
+					effectKey,
+					parsed,
 					flipSourceY,
 				});
 			},

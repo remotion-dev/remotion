@@ -1,0 +1,29 @@
+.original {
+	opacity: 0;
+}
+
+.preview:hover .original {
+	opacity: 1;
+}
+
+.badge {
+	position: absolute;
+	top: 8px;
+	left: 8px;
+	border-radius: 4px;
+	padding: 2px 8px;
+	background: rgb(0 0 0 / 55%);
+	color: white;
+	font-size: 0.75rem;
+	opacity: 0;
+}
+
+.preview:hover .badge {
+	opacity: 1;
+}
+
+.description {
+	width: 100%;
+	color: var(--ifm-color-emphasis-700);
+	font-size: 0.8125rem;
+}

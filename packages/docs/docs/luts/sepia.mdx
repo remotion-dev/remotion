@@ -1,0 +1,54 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-luts-sepia.png
+title: 'sepia'
+crumb: '@remotion/luts'
+---
+
+# sepia<AvailableFrom v="4.0.549" />
+
+import {LutPreview} from './LutPreview';
+
+<LutPreview name="sepia" />
+
+A URL pointing to a 3D `.cube` LUT with a brown-toned monochrome grade that resembles an aged photograph.
+
+## Example
+
+```tsx twoslash title="MyComp.tsx"
+import {lut} from '@remotion/effects/lut';
+import {sepia} from '@remotion/luts';
+import {Video} from '@remotion/media';
+
+export const MyComp: React.FC = () => {
+  return (
+    <Video
+      src="https://remotion.media/video.mp4"
+      effects={[lut({src: sepia})]}
+    />
+  );
+};
+```
+
+## Value
+
+```bash
+https://remotion.media/luts/sepia.cube
+```
+
+## Download
+
+[Download sepia.cube](https://remotion.media/luts/sepia.cube) to use the LUT in other video editing software.
+
+## Format
+
+3D `.cube` LUT with `LUT_3D_SIZE 33`, made for Rec. 709 and sRGB footage.
+
+## License
+
+We authored this LUT ourselves. It is MIT-licensed and can be used without attribution.
+
+## See also
+
+- [`blackAndWhite`](/docs/luts/black-and-white)
+- [`lut()`](/effects/lut)
+- [Browse all LUTs](/luts)

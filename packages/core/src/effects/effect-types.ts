@@ -105,6 +105,12 @@ export type EffectDefinition<P, S = unknown> = {
 	 * reference each render.
 	 */
 	readonly calculateKey: (params: P) => string;
+	/**
+	 * Returns a promise while an asset that `apply` needs is still loading, and
+	 * `null` once it is available. The chain waits for it before running any
+	 * effect, so `apply` can stay synchronous.
+	 */
+	readonly prepare?: (params: P) => Promise<void> | null;
 	readonly setup: (target: HTMLCanvasElement) => S;
 	readonly apply: (params: EffectApplyParams<P, S>) => void;
 	readonly cleanup: (state: S) => void;
