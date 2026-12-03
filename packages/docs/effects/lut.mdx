@@ -9,9 +9,9 @@ crumb: '@remotion/effects'
 
 _Part of the [`@remotion/effects`](/docs/effects/api) package._
 
-Applies a 3D color lookup table in the `.cube` format, either from a URL or from inline content.
+Applies an inline 3D color lookup table in the `.cube` format.
 
-Browse ready-made color grades in the [LUT library](/luts).
+Browse ready-made color grades in the [LUT library](/luts) and pass one of the strings from [`@remotion/luts`](/docs/luts) as `content`.
 
 ## Preview
 
@@ -48,27 +48,6 @@ export const MyComp: React.FC = () => {
 };
 ```
 
-## Loading a LUT from a URL<AvailableFrom v="4.0.549" />
-
-Pass a URL as `src` to load a `.cube` file. The [`@remotion/luts`](/docs/luts) package exports the URLs of the LUTs in our [library](/luts).
-
-```tsx twoslash title="MyComp.tsx"
-import {lut} from '@remotion/effects/lut';
-import {tealOrange} from '@remotion/luts';
-import {Video} from '@remotion/media';
-
-export const MyComp: React.FC = () => {
-  return (
-    <Video
-      src="https://remotion.media/video.mp4"
-      effects={[lut({src: tealOrange})]}
-    />
-  );
-};
-```
-
-The file is fetched once per URL and reused by all effects. During rendering, the frame is delayed until the LUT has loaded.
-
 ## Supported Cube format
 
 `lut()` supports 3D `.cube` files with:
@@ -84,17 +63,9 @@ The content must contain the cube of `LUT_3D_SIZE` color rows. 1D LUTs are not s
 
 Pass an object with the following properties.
 
-Pass either `content` or `src`. If both are set, `src` is used.
+### `content`
 
-### `content?`
-
-The complete `.cube` file as a string. Inline the content in your source code or import it as text using your bundler.
-
-### `src?`<AvailableFrom v="4.0.549" />
-
-The URL of a `.cube` file. Accepts a remote URL or a file in the public folder referenced with [`staticFile()`](/docs/staticfile).
-
-A remote server must [allow cross-origin requests](/docs/cors-issues). Rendering fails if the file cannot be loaded.
+The complete `.cube` file as a string. Inline the content in your source code, import it as text using your bundler, or use a LUT from [`@remotion/luts`](/docs/luts).
 
 ### `disabled?`
 

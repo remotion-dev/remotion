@@ -1,6 +1,16 @@
-import * as luts from '@remotion/luts';
-
-export type LutName = keyof typeof luts;
+export type LutName =
+	| 'warm'
+	| 'cool'
+	| 'tealOrange'
+	| 'film'
+	| 'matte'
+	| 'highContrast'
+	| 'blackAndWhite'
+	| 'sepia'
+	| 'bleachBypass'
+	| 'dayForNight'
+	| 'vintage'
+	| 'moody';
 
 export const lutSamples = ['street', 'city', 'sunset'] as const;
 
@@ -70,8 +80,6 @@ export const lutList: {
 		description: 'Darker midtones with subdued greens and blues',
 	},
 ];
-
-export const getLutSrc = (name: LutName) => luts[name];
 
 export const getLutSlug = (name: LutName) =>
 	name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);

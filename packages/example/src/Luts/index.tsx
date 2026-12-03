@@ -11,13 +11,13 @@ export const lutsExampleDuration = Object.keys(luts).length * DURATION_PER_LUT;
 export const LutsExample: React.FC = () => {
 	return (
 		<Series>
-			{Object.entries(luts).map(([name, src]) => (
+			{Object.entries(luts).map(([name, content]) => (
 				<Series.Sequence key={name} durationInFrames={DURATION_PER_LUT}>
 					<AbsoluteFill>
 						<Video
 							src="https://remotion.media/video.mp4"
 							muted
-							effects={[lut({src})]}
+							effects={[lut({content})]}
 							style={{width: '100%', height: '100%', objectFit: 'cover'}}
 						/>
 					</AbsoluteFill>

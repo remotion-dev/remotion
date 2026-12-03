@@ -137,7 +137,7 @@ export const MyComp: React.FC = () => {
 
 Use [`lut()`](/effects/lut) to apply a ready-made color grade from a `.cube` file, also known as a look-up table (LUT).
 
-Our [LUT library](/luts) has ready-made grades such as teal and orange, film and black and white. In Studio, drag one from the library onto a video. In code, pass a URL from [`@remotion/luts`](/docs/luts):
+Our [LUT library](/luts) has ready-made grades such as teal and orange, film and black and white. In code, pass a LUT from [`@remotion/luts`](/docs/luts) as `content`:
 
 ```tsx twoslash title="MyComp.tsx"
 import {lut} from '@remotion/effects/lut';
@@ -148,7 +148,7 @@ export const MyComp: React.FC = () => {
   return (
     <Video
       src="https://remotion.media/video.mp4"
-      effects={[lut({src: tealOrange})]}
+      effects={[lut({content: tealOrange})]}
     />
   );
 };

@@ -211,12 +211,6 @@ Returns a stable string for a given parameter object.
 
 The key is used to decide whether an effect instance is equivalent to a previous one.
 
-### `prepare?`<AvailableFrom v="4.0.549" />
-
-Receives the effect parameters. Return a promise while an asset that `apply()` needs is still loading, and `null` once it is available.
-
-Remotion waits for the promise before applying the effects of a frame, also during rendering. `apply()` stays synchronous.
-
 ### `setup`
 
 Runs when the effect needs state for a target canvas.

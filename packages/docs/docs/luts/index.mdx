@@ -10,8 +10,7 @@ Color grade presets for the [`lut()`](/effects/lut) effect.
 
 A LUT (lookup table) maps every input color to an output color. Applying one changes the mood of a video, for example by warming it up or by converting it to black and white.
 
-Each export is a URL pointing to a 3D `.cube` file hosted on `remotion.media`.  
-The URLs can also be used directly without installing the package.
+Each export is the content of a 3D `.cube` file as a string. The content ships with your project, so rendering does not fetch anything.
 
 import {TableOfContents} from './table-of-contents';
 
@@ -19,7 +18,7 @@ import {TableOfContents} from './table-of-contents';
 
 ## Usage
 
-Pass a URL to the `src` parameter of [`lut()`](/effects/lut).
+Pass an export to the `content` parameter of [`lut()`](/effects/lut).
 
 ```tsx twoslash title="MyComp.tsx"
 import {lut} from '@remotion/effects/lut';
@@ -30,7 +29,7 @@ export const MyComp: React.FC = () => {
   return (
     <Video
       src="https://remotion.media/video.mp4"
-      effects={[lut({src: tealOrange})]}
+      effects={[lut({content: tealOrange})]}
     />
   );
 };
@@ -39,6 +38,10 @@ export const MyComp: React.FC = () => {
 ## Exports
 
 <TableOfContents />
+
+## Bundle size
+
+A LUT at `LUT_3D_SIZE 33` is about 850 kB of text. Every export is a plain string, so a bundler that tree-shakes can drop the LUTs you do not import. Import only the ones you use.
 
 ## Footage
 

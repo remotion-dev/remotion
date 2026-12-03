@@ -1,14 +1,8 @@
 import Link from '@docusaurus/Link';
-import {StudioProtocolInternals} from '@remotion/studio-protocol';
 import React from 'react';
-import {
-	setEffectDragData,
-	setEffectDragImage,
-} from '../../../components/effects-demos/effect-drag-data';
 import {
 	getLutPreview,
 	getLutSlug,
-	getLutSrc,
 	lutList,
 } from '../../../docs/luts/lut-list';
 import {CatalogHero} from '../Catalog/CatalogHero';
@@ -20,8 +14,7 @@ export const LutLibrary: React.FC = () => {
 		<>
 			<CatalogHero title="Remotion LUTs">
 				A LUT is a color grade preset that maps every color of a video to a new
-				one. Drag one into Studio or <Link to="/docs/luts">use it in code</Link>
-				.
+				one. <Link to="/docs/luts">Use one in code</Link> or preview it below.
 			</CatalogHero>
 			<div className={styles.library}>
 				<ul className={styles.grid} role="list">
@@ -30,20 +23,7 @@ export const LutLibrary: React.FC = () => {
 							<Link
 								className={styles.card}
 								to={`/docs/luts/${getLutSlug(name)}`}
-								title={`Drag ${title} onto a layer in Remotion Studio`}
-								draggable
-								onDragStart={(event) => {
-									setEffectDragData({
-										dataTransfer: event.dataTransfer,
-										dragData: StudioProtocolInternals.makeDragData({
-											type: 'effect',
-											name: 'lut',
-											importPath: '@remotion/effects/lut',
-											config: {src: getLutSrc(name)},
-										}),
-									});
-									setEffectDragImage(event.dataTransfer);
-								}}
+								title={`Open the ${title} LUT`}
 							>
 								<div className={styles.preview}>
 									<img

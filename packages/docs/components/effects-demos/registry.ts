@@ -561,7 +561,6 @@ export const effectsDemos: EffectsDemoType[] = [
 		schema: {
 			...lut({content: LUT_PREVIEW_CONTENT}).definition.schema,
 			content: {type: 'hidden'},
-			src: {type: 'hidden'},
 		},
 		initialValues: {
 			content: LUT_PREVIEW_CONTENT,
