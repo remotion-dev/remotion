@@ -1,23 +1,14 @@
 .original {
-	opacity: 0;
+	clip-path: inset(0 50% 0 0);
 }
 
-.preview:hover .original {
-	opacity: 1;
-}
-
-.badge {
+.divider {
 	position: absolute;
-	top: 8px;
-	left: 8px;
-	border-radius: 4px;
-	padding: 2px 8px;
-	background: rgb(0 0 0 / 55%);
-	color: white;
-	font-size: 0.75rem;
-	opacity: 0;
-}
-
-.preview:hover .badge {
-	opacity: 1;
+	top: 0;
+	bottom: 0;
+	left: 50%;
+	width: 1px;
+	transform: translateX(-50%);
+	background: white;
+	pointer-events: none;
 }

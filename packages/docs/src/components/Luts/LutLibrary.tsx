@@ -45,7 +45,7 @@ export const LutLibrary: React.FC = () => {
 									setEffectDragImage(event.dataTransfer);
 								}}
 							>
-								<div className={`${styles.preview} ${lutStyles.preview}`}>
+								<div className={styles.preview}>
 									<img
 										alt={`${title} LUT preview`}
 										className={styles.previewMedia}
@@ -64,7 +64,7 @@ export const LutLibrary: React.FC = () => {
 										decoding="async"
 										src={getLutPreview(null, 'street')}
 									/>
-									<span className={lutStyles.badge}>Original</span>
+									<span className={lutStyles.divider} aria-hidden />
 								</div>
 								<div className={styles.content}>
 									<span className={styles.title}>{title}</span>
