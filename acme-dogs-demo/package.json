@@ -1,0 +1,23 @@
+{
+	"name": "acme-dogs-demo",
+	"private": true,
+	"scripts": {
+		"dev": "remotion studio src/index.ts",
+		"render": "remotion render src/index.ts AcmeForDogs out/acme-for-dogs.mp4 --muted --is-production=false",
+		"render:promo": "remotion render src/index.ts RemotionInChatGPT out/remotion-in-chatgpt.mp4 --muted --is-production=false",
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@remotion/captions": "4.0.548",
+		"@remotion/cli": "4.0.548",
+		"@remotion/mac-cursors": "4.0.548",
+		"@remotion/media": "4.0.548",
+		"react": "19.3.1",
+		"react-dom": "19.3.1",
+		"remotion": "4.0.548"
+	},
+	"devDependencies": {
+		"@types/react": "19.3.0",
+		"typescript": "5.9.3"
+	}
+}
