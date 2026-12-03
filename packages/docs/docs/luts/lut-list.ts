@@ -2,7 +2,7 @@ import * as luts from '@remotion/luts';
 
 export type LutName = keyof typeof luts;
 
-export const lutSamples = ['wildlife', 'city', 'sunset'] as const;
+export const lutSamples = ['street', 'city', 'sunset'] as const;
 
 export const lutList: {
 	readonly name: LutName;

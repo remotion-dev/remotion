@@ -5,7 +5,7 @@ import styles from './LutPreview.module.css';
 export const LutPreview: React.FC<{
 	readonly name: LutName;
 }> = ({name}) => {
-	const [sample, setSample] = useState<(typeof lutSamples)[number]>('wildlife');
+	const [sample, setSample] = useState<(typeof lutSamples)[number]>('street');
 	const [split, setSplit] = useState(50);
 	const {title} = lutList.find((lut) => lut.name === name)!;
 

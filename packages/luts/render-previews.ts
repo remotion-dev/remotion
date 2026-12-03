@@ -5,9 +5,12 @@ import {looks} from './generate';
 
 const samples = [
 	{
-		name: 'wildlife',
-		input: ['-ss', '1', '-i', 'https://remotion.media/vid1.mp4'],
-		filter: 'scale=1280:-2,crop=1280:720:0:573',
+		name: 'street',
+		input: [
+			'-i',
+			'https://remotion.media/disco-light-show/zurich-bahnhofstrasse.jpg',
+		],
+		filter: 'crop=4003:2252:0:450,scale=1280:720',
 	},
 	{
 		name: 'sunset',
