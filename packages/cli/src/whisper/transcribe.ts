@@ -9,6 +9,12 @@ import {chalk} from '../chalk';
 import {dynamicLibEnv} from '../ffmpeg';
 import {makeHyperlink} from '../hyperlinks/make-link';
 import {Log} from '../log';
+import {
+	BooleanFlags,
+	booleanDefaults,
+	type CommandLineOptions,
+} from '../parsed-cli';
+import {cliCommandHelp} from '../print-help';
 import {LABEL_WIDTH, printFact} from '../progress-bar';
 import {ensureWhisperModel, getWhisperModel, loadWhisperWebGpu} from './models';
 import {createWhisperProgress} from './progress';
@@ -117,7 +123,11 @@ const decodeAudio = async ({
 	}
 };
 
-export const parseWhisperTranscribeArgs = (argv: string[]) => {
+export const parseWhisperTranscribeCommand = (argv: string[]) => {
+	if (!argv.includes('whisper') || !argv.includes('transcribe')) {
+		return null;
+	}
+
 	const args: string[] = [];
 	for (const [index, arg] of argv.entries()) {
 		if (arg === '--') {
@@ -142,25 +152,47 @@ export const parseWhisperTranscribeArgs = (argv: string[]) => {
 		}
 	}
 
-	return minimist(args, {
-		string: ['_', 'output', 'model', 'language', 'binaries-directory', 'log'],
-		boolean: ['overwrite', 'quiet', 'raw'],
-		default: {overwrite: null},
+	const stringFlags = [
+		'_',
+		'config',
+		'output',
+		'model',
+		'language',
+		'binaries-directory',
+		'log',
+	];
+	const commandLine = minimist<
+		Pick<CommandLineOptions, 'help' | 'quiet' | 'q'>
+	>(args, {
+		string: stringFlags,
+		boolean: [...BooleanFlags, 'raw'],
+		default: booleanDefaults,
 		alias: {q: 'quiet'},
+		allowSeparateValue: (flag, positionalCount, next) =>
+			positionalCount >= 2 ||
+			stringFlags.includes(flag) ||
+			!cliCommandHelp.some(
+				(entry) =>
+					entry.path[positionalCount] === next &&
+					(positionalCount === 0 || entry.path[0] === 'whisper'),
+			),
 	});
+
+	return commandLine._[0] === 'whisper' && commandLine._[1] === 'transcribe'
+		? commandLine
+		: null;
 };
 
 export const transcribeCommand = async ({
 	remotionRoot,
-	argv,
+	commandLine,
 	logLevel,
 }: {
 	remotionRoot: string;
-	argv: string[];
+	commandLine: NonNullable<ReturnType<typeof parseWhisperTranscribeCommand>>;
 	logLevel: LogLevel;
 }): Promise<string | null> => {
-	const commandLine = parseWhisperTranscribeArgs(argv);
-	const [mediaFile, ...extraArgs] = commandLine._;
+	const [, , mediaFile, ...extraArgs] = commandLine._;
 	if (!mediaFile || extraArgs.length > 0) {
 		throw new Error(
 			'Usage: bunx remotion whisper transcribe <media-file> [--output <path>] [--model <name>] [--language <language>] [--raw]',

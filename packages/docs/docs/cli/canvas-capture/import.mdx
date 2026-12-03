@@ -19,17 +19,19 @@ The recording must contain the [original Canvas Capture metadata](/docs/canvas-c
 
 ### `--composition`
 
-The new composition ID. If not passed, a composition ID will be chosen for you.
+<Options id="composition" />
+
+Defaults to an ID derived from the recording filename.
 
 ### `--root-file`
 
-The [root file](/docs/terminology/root-file), relative to the project root. Detected automatically if not passed.
+<Options id="root-file" />
 
 The generated component is created beside this file. Existing component files and conflicting assets are never overwritten.
 
 ### `--dry-run`
 
-Validates the input and previews the composition, source files, assets, and dependencies without installing packages or writing files.
+<Options id="dry-run" />
 
 ### `--width`
 

@@ -66,13 +66,17 @@ import {
 	versionsCommand,
 } from './versions';
 import {whisperCommand} from './whisper';
-import {parseWhisperTranscribeArgs} from './whisper/transcribe';
+import {
+	parseWhisperTranscribeCommand,
+	transcribeCommand,
+} from './whisper/transcribe';
 
 const {packageManagerOption, skipSkillsOption, versionFlagOption} =
 	BrowserSafeApis.options;
 
 const runCli = async (
 	commandLine: (CommandLineOptions | CommandLineFor) & {_: string[]},
+	whisperTranscription: ReturnType<typeof parseWhisperTranscribeCommand>,
 ): Promise<string | null> => {
 	const [command, ...args] = commandLine._;
 	const helpPath =
@@ -135,15 +139,19 @@ const runCli = async (
 		} else if (command === 'still') {
 			await still(remotionRoot, args, logLevel, commandLine);
 		} else if (command === 'whisper') {
-			return await whisperCommand({
-				remotionRoot,
-				argv: process.argv.slice(3),
-				logLevel,
-			});
+			if (whisperTranscription !== null) {
+				return await transcribeCommand({
+					remotionRoot,
+					commandLine: whisperTranscription,
+					logLevel,
+				});
+			}
+
+			return await whisperCommand({remotionRoot, args, commandLine, logLevel});
 		} else if (command === 'ffmpeg') {
 			ffmpegCommand(process.argv.slice(3), logLevel);
 		} else if (command === 'gpu') {
-			await gpuCommand(logLevel);
+			await gpuCommand(logLevel, commandLine);
 		} else if (command === 'ffprobe') {
 			ffprobeCommand(process.argv.slice(3), logLevel);
 		} else if (command === 'upgrade') {
@@ -182,8 +190,9 @@ const runCli = async (
 		} else if (command === 'canvas-capture' || command === 'open-timeline') {
 			await importCompositionCommand({
 				feature: command,
+				args,
 				remotionRoot,
-				argv: process.argv.slice(2),
+				commandLine,
 				logLevel,
 			});
 		} else if (command === VERSIONS_COMMAND) {
@@ -194,7 +203,7 @@ const runCli = async (
 			await elementsCommand({
 				remotionRoot,
 				args,
-				argv: process.argv.slice(2),
+				commandLine,
 				logLevel,
 			});
 		} else if (command === 'benchmark') {
@@ -222,9 +231,11 @@ const runCli = async (
 
 export const cli = async () => {
 	const argv = process.argv.slice(2);
+	const whisperTranscription = parseWhisperTranscribeCommand(argv);
 	let commandLine;
 	try {
-		commandLine = parseCommandFlags(argv) ?? getParsedCli();
+		commandLine =
+			whisperTranscription ?? parseCommandFlags(argv) ?? getParsedCli();
 	} catch (err) {
 		if (!(err instanceof CommandFlagError)) {
 			throw err;
@@ -235,10 +246,7 @@ export const cli = async () => {
 	}
 
 	const outputToStdout =
-		!commandLine.help &&
-		commandLine._[0] === 'whisper' &&
-		process.argv[3] === 'transcribe' &&
-		parseWhisperTranscribeArgs(process.argv.slice(4)).output === '-';
+		!commandLine.help && whisperTranscription?.output === '-';
 	const {stdout, stderr} = process;
 	const {write} = stdout;
 	if (outputToStdout) {
@@ -248,7 +256,7 @@ export const cli = async () => {
 
 	let result: string | null;
 	try {
-		result = await runCli(commandLine);
+		result = await runCli(commandLine, whisperTranscription);
 	} finally {
 		if (outputToStdout) {
 			stdout.write = write;

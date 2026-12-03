@@ -179,7 +179,11 @@ module.exports = function (args, opts) {
 				}
 
 				if (/[A-Za-z]/.test(letters[j]) && /=/.test(next)) {
-					setArg(letters[j], next.split('=')[1], arg);
+					var value = next.split('=')[1];
+					if (flags.bools[letters[j]] && /^(true|false)$/.test(value)) {
+						value = value === 'true';
+					}
+					setArg(letters[j], value, arg);
 					broken = true;
 					break;
 				}

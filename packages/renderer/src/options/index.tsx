@@ -17,6 +17,7 @@ import {chromiumFeaturesOption} from './chromium-features';
 import {chromiumFlagsOption} from './chromium-flags';
 import {chunksOption} from './chunks';
 import {colorSpaceOption} from './color-space';
+import {compositionIdOption} from './composition';
 import {concurrencyOption} from './concurrency';
 import {configOption} from './config';
 import {crfOption} from './crf';
@@ -30,7 +31,11 @@ import {disableGitSourceOption} from './disable-git-source';
 import {disableSharedMemoryCaptureOption} from './disable-shared-memory-capture';
 import {disableWebSecurityOption} from './disable-web-security';
 import {disallowParallelEncodingOption} from './disallow-parallel-encoding';
+import {elementLibraryDisplayNameOption} from './display-name';
 import {doubleClickActionOption} from './double-click-action';
+import {dryRunOption} from './dry-run';
+import {elementSlugOption} from './element';
+import {elementOverwriteOption} from './element-overwrite';
 import {enableCancellationOption} from './enable-cancellation';
 import {enableLambdaInsights} from './enable-lambda-insights';
 import {enableMultiprocessOnLinuxOption} from './enable-multiprocess-on-linux';
@@ -52,6 +57,7 @@ import {highContrastOption} from './high-contrast';
 import {ignoreCertificateErrorsOption} from './ignore-certificate-errors';
 import {imageSequenceOption} from './image-sequence';
 import {imageSequencePatternOption} from './image-sequence-pattern';
+import {installedWhisperModelsOption} from './installed';
 import {interactivityOption} from './interactivity';
 import {ipv4Option} from './ipv4';
 import {isProductionOption} from './is-production';
@@ -91,6 +97,7 @@ import {publicDirOption} from './public-dir';
 import {publicLicenseKeyOption} from './public-license-key';
 import {publicPathOption} from './public-path';
 import {reproOption} from './repro';
+import {rootFileOption} from './root-file';
 import {rspackOption} from './rspack';
 import {runsOption} from './runs';
 import {sampleRateOption} from './sample-rate';
@@ -114,8 +121,16 @@ import {videoImageFormatOption} from './video-image-format';
 import {webhookCustomDataOption} from './webhook-custom-data';
 import {webpackPollOption} from './webpack-poll';
 import {x264Option} from './x264-preset';
+import {yesOption} from './yes';
 
 export const allOptions = {
+	compositionIdOption,
+	rootFileOption,
+	dryRunOption,
+	elementSlugOption,
+	elementLibraryDisplayNameOption,
+	yesOption,
+	installedWhisperModelsOption,
 	chromiumFlagsOption,
 	chromiumFeaturesOption,
 	chromiumBlinkFeaturesOption,
@@ -170,6 +185,7 @@ export const allOptions = {
 	delayRenderTimeoutInMillisecondsOption,
 	headlessOption,
 	overwriteOption,
+	elementOverwriteOption,
 	binariesDirectoryOption,
 	forSeamlessAacConcatenationOption,
 	separateAudioOption,

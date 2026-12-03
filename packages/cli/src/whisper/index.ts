@@ -1,32 +1,37 @@
 import type {LogLevel} from '@remotion/renderer';
+import {BrowserSafeApis} from '@remotion/renderer/client';
 import {formatBytes} from '@remotion/studio-shared';
-import minimist from '../../vendor/minimist';
 import {chalk} from '../chalk';
+import type {CommandLineFor} from '../command-flags';
 import {Log} from '../log';
+import {quietFlagProvided} from '../parsed-cli';
 import {printHelp} from '../print-help';
 import {LABEL_WIDTH} from '../progress-bar';
 import {yesOrNo} from '../yes-or-no';
 import {ensureWhisperModel, getWhisperModel, loadWhisperWebGpu} from './models';
 import {createWhisperProgress} from './progress';
-import {transcribeCommand} from './transcribe';
 
 export const whisperCommand = async ({
 	remotionRoot,
-	argv,
+	args,
+	commandLine,
 	logLevel,
 }: {
 	remotionRoot: string;
-	argv: string[];
+	args: string[];
+	commandLine: CommandLineFor<
+		| 'whisper install'
+		| 'whisper ls'
+		| 'whisper rm'
+		| 'whisper rmall'
+		| 'whisper help'
+	>;
 	logLevel: LogLevel;
 }): Promise<string | null> => {
-	const [command, ...args] = argv;
+	const [command, ...positionals] = args;
 	if (command === undefined || command === 'help') {
-		printHelp(logLevel, ['whisper', ...args]);
+		printHelp(logLevel, ['whisper', ...positionals]);
 		return null;
-	}
-
-	if (command === 'transcribe') {
-		return transcribeCommand({remotionRoot, argv: args, logLevel});
 	}
 
 	if (
@@ -40,20 +45,15 @@ export const whisperCommand = async ({
 		);
 	}
 
-	const commandLine = minimist(args, {
-		string: ['_', 'log'],
-		boolean: ['quiet', 'installed', 'yes'],
-		alias: {q: 'quiet', y: 'yes'},
-	});
 	const logOptions = {indent: false, logLevel};
 	if (command === 'rmall') {
-		if (commandLine._.length !== 0) {
+		if (positionals.length !== 0) {
 			throw new Error('Usage: bunx remotion whisper rmall [--yes]');
 		}
 
 		const {getAvailableModels, removeWhisperModel} =
 			await loadWhisperWebGpu(remotionRoot);
-		if (!commandLine.yes) {
+		if (!BrowserSafeApis.options.yesOption.getValue({commandLine}).value) {
 			if (!process.stdin.isTTY || !process.stdout.isTTY || process.env.CI) {
 				throw new Error(
 					'Pass --yes to remove all cached Whisper models in a non-interactive terminal.',
@@ -82,7 +82,7 @@ export const whisperCommand = async ({
 	}
 
 	if (command === 'ls') {
-		if (commandLine._.length !== 0) {
+		if (positionals.length !== 0) {
 			throw new Error('Usage: bunx remotion whisper ls [--installed]');
 		}
 
@@ -95,9 +95,12 @@ export const whisperCommand = async ({
 				cached: await isWhisperModelCached({model: name}),
 			})),
 		);
-		const visibleModels = commandLine.installed
-			? models.filter(({cached}) => cached)
-			: models;
+		const visibleModels =
+			BrowserSafeApis.options.installedWhisperModelsOption.getValue({
+				commandLine,
+			}).value
+				? models.filter(({cached}) => cached)
+				: models;
 		if (visibleModels.length === 0) {
 			Log.info(logOptions, 'No Whisper models installed.');
 			return null;
@@ -119,7 +122,7 @@ export const whisperCommand = async ({
 		return null;
 	}
 
-	const [requestedModel, ...extras] = commandLine._;
+	const [requestedModel, ...extras] = positionals;
 	if (!requestedModel || extras.length > 0) {
 		throw new Error(`Usage: bunx remotion whisper ${command} <model>`);
 	}
@@ -133,7 +136,7 @@ export const whisperCommand = async ({
 	}
 
 	const progress = createWhisperProgress({
-		quiet: commandLine.quiet,
+		quiet: quietFlagProvided(commandLine),
 		logLevel,
 		outputToStdout: false,
 	});

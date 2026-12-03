@@ -1,11 +1,12 @@
 import {readFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import type {LogLevel} from '@remotion/renderer';
+import {BrowserSafeApis} from '@remotion/renderer/client';
 import {StudioProtocolInternals} from '@remotion/studio-protocol';
 import {StudioServerInternals} from '@remotion/studio-server';
 import {normalizeHttpUrl} from '@remotion/studio-shared';
-import minimist from '../../vendor/minimist';
 import {chalk} from '../chalk';
+import type {CommandLineFor} from '../command-flags';
 import {ConfigInternals} from '../config';
 import {getLoadedConfigFile} from '../get-config-file-name';
 import {Log} from '../log';
@@ -16,11 +17,13 @@ export const ADD_LIBRARY_COMMAND = 'add-library';
 
 export const elementsAddLibraryCommand = async ({
 	remotionRoot,
-	argv,
+	args,
+	commandLine,
 	logLevel,
 }: {
 	remotionRoot: string;
-	argv: string[];
+	args: string[];
+	commandLine: CommandLineFor<'elements add-library'>;
 	logLevel: LogLevel;
 }) => {
 	const fail = (message: string): never => {
@@ -28,10 +31,7 @@ export const elementsAddLibraryCommand = async ({
 		process.exit(1);
 	};
 
-	const commandLine = minimist(argv, {
-		string: ['_', 'display-name'],
-	});
-	const [, , libraryUrl, ...extraArgs] = commandLine._;
+	const [libraryUrl, ...extraArgs] = args;
 	if (libraryUrl === undefined || extraArgs.length > 0) {
 		return fail(
 			`Usage: npx remotion elements ${ADD_LIBRARY_COMMAND} <url> [--display-name <name>]`,
@@ -43,14 +43,10 @@ export const elementsAddLibraryCommand = async ({
 		return fail(`"${libraryUrl}" is not a valid http:// or https:// URL.`);
 	}
 
-	const requestedDisplayName: unknown = commandLine['display-name'];
-	if (
-		requestedDisplayName !== undefined &&
-		(typeof requestedDisplayName !== 'string' ||
-			requestedDisplayName.trim() === '')
-	) {
-		return fail('--display-name must be passed once and must not be empty.');
-	}
+	const requestedDisplayName =
+		BrowserSafeApis.options.elementLibraryDisplayNameOption.getValue({
+			commandLine,
+		}).value;
 
 	const configFile = getLoadedConfigFile();
 	if (configFile === null) {
