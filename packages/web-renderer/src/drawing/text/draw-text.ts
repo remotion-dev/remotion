@@ -100,88 +100,89 @@ export const drawText = ({
 		const transformedText = applyTextTransform(originalText, textTransform);
 		span.textContent = transformedText;
 
-		const tokens = findWords(span);
+		try {
+			const tokens = findWords(span);
 
-		const textShadows = parseTextShadow(textShadowValue);
+			const textShadows = parseTextShadow(textShadowValue);
 
-		// Shadow offset/blur ignore the CTM (unlike fillText), so apply it manually.
-		const ctm = contextToDraw.getTransform();
-		const blurScale = Math.hypot(ctm.a, ctm.b);
-		const shadowOnlyOffset = 100000;
+			// Shadow offset/blur ignore the CTM (unlike fillText), so apply it manually.
+			const ctm = contextToDraw.getTransform();
+			const blurScale = Math.hypot(ctm.a, ctm.b);
+			const shadowOnlyOffset = 100000;
 
-		const {strokeFirst} = parsePaintOrder(paintOrder);
-		const measurements = contextToDraw.measureText(originalText);
-		const {fontBoundingBoxDescent, fontBoundingBoxAscent} = measurements;
-		const fontHeight = fontBoundingBoxAscent + fontBoundingBoxDescent;
+			const {strokeFirst} = parsePaintOrder(paintOrder);
+			const measurements = contextToDraw.measureText(originalText);
+			const {fontBoundingBoxDescent, fontBoundingBoxAscent} = measurements;
+			const fontHeight = fontBoundingBoxAscent + fontBoundingBoxDescent;
 
-		for (const token of tokens) {
-			// Calculate leading
-			const leading = token.rect.height - fontHeight;
-			const halfLeading = leading / 2;
+			for (const token of tokens) {
+				// Calculate leading
+				const leading = token.rect.height - fontHeight;
+				const halfLeading = leading / 2;
 
-			const x = (isRTL ? token.rect.right : token.rect.left) - parentRect.x;
-			const y =
-				token.rect.top + fontBoundingBoxAscent + halfLeading - parentRect.y;
+				const x = (isRTL ? token.rect.right : token.rect.left) - parentRect.x;
+				const y =
+					token.rect.top + fontBoundingBoxAscent + halfLeading - parentRect.y;
 
-			// Draw text shadows from last to first (so first shadow appears on top)
-			for (let i = textShadows.length - 1; i >= 0; i--) {
-				const shadow = textShadows[i];
-				// WebKit can lose globalAlpha across consecutive shadow draws without restoring state.
-				contextToDraw.save();
-				contextToDraw.setTransform(
-					ctm.a,
-					ctm.b,
-					ctm.c,
-					ctm.d,
-					ctm.e - shadowOnlyOffset,
-					ctm.f,
-				);
-				contextToDraw.shadowColor = shadow.color;
-				contextToDraw.shadowBlur = shadow.blurRadius * blurScale;
-				contextToDraw.shadowOffsetX =
-					shadow.offsetX * ctm.a + shadow.offsetY * ctm.c + shadowOnlyOffset;
-				contextToDraw.shadowOffsetY =
-					shadow.offsetX * ctm.b + shadow.offsetY * ctm.d;
-				contextToDraw.fillText(token.text, x, y);
-				contextToDraw.restore();
-			}
-
-			// Reset shadow and draw the actual text on top
-			contextToDraw.shadowColor = 'transparent';
-			contextToDraw.shadowBlur = 0;
-			contextToDraw.shadowOffsetX = 0;
-			contextToDraw.shadowOffsetY = 0;
-
-			const drawFill = () => contextToDraw.fillText(token.text, x, y);
-			const drawStroke = () => {
-				if (hasStroke) {
-					contextToDraw.strokeText(token.text, x, y);
+				// Draw text shadows from last to first (so first shadow appears on top)
+				for (let i = textShadows.length - 1; i >= 0; i--) {
+					const shadow = textShadows[i];
+					// WebKit can lose globalAlpha across consecutive shadow draws without restoring state.
+					contextToDraw.save();
+					contextToDraw.setTransform(
+						ctm.a,
+						ctm.b,
+						ctm.c,
+						ctm.d,
+						ctm.e - shadowOnlyOffset,
+						ctm.f,
+					);
+					contextToDraw.shadowColor = shadow.color;
+					contextToDraw.shadowBlur = shadow.blurRadius * blurScale;
+					contextToDraw.shadowOffsetX =
+						shadow.offsetX * ctm.a + shadow.offsetY * ctm.c + shadowOnlyOffset;
+					contextToDraw.shadowOffsetY =
+						shadow.offsetX * ctm.b + shadow.offsetY * ctm.d;
+					contextToDraw.fillText(token.text, x, y);
+					contextToDraw.restore();
 				}
-			};
 
-			if (strokeFirst) {
-				drawStroke();
-				drawFill();
-			} else {
-				drawFill();
-				drawStroke();
+				// Reset shadow and draw the actual text on top
+				contextToDraw.shadowColor = 'transparent';
+				contextToDraw.shadowBlur = 0;
+				contextToDraw.shadowOffsetX = 0;
+				contextToDraw.shadowOffsetY = 0;
+
+				const drawFill = () => contextToDraw.fillText(token.text, x, y);
+				const drawStroke = () => {
+					if (hasStroke) {
+						contextToDraw.strokeText(token.text, x, y);
+					}
+				};
+
+				if (strokeFirst) {
+					drawStroke();
+					drawFill();
+				} else {
+					drawFill();
+					drawStroke();
+				}
+
+				drawTextDecoration({
+					contextToDraw,
+					fontSizePx,
+					measurements,
+					parentRect,
+					textDecorations,
+					token,
+					y,
+				});
 			}
-
-			drawTextDecoration({
-				contextToDraw,
-				fontSizePx,
-				measurements,
-				parentRect,
-				textDecorations,
-				token,
-				y,
-			});
+		} finally {
+			span.textContent = originalText;
+			finishFilter();
+			contextToDraw.restore();
 		}
-
-		span.textContent = originalText;
-
-		finishFilter();
-		contextToDraw.restore();
 	};
 
 	return drawFn;
