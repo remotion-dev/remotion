@@ -10,3 +10,4 @@ bundle.ts
 dist/cjs/test
 generate.ts
 generated
+render-previews.ts

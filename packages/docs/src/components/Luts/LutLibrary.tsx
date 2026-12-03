@@ -25,7 +25,7 @@ export const LutLibrary: React.FC = () => {
 			</CatalogHero>
 			<div className={styles.library}>
 				<ul className={styles.grid} role="list">
-					{lutList.map(({name, title, description}) => (
+					{lutList.map(({name, title}) => (
 						<li key={name} className={styles.cardItem}>
 							<Link
 								className={styles.card}
@@ -68,7 +68,6 @@ export const LutLibrary: React.FC = () => {
 								</div>
 								<div className={styles.content}>
 									<span className={styles.title}>{title}</span>
-									<span className={lutStyles.description}>{description}</span>
 								</div>
 							</Link>
 						</li>

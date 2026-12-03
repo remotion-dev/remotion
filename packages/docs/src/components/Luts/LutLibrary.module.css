@@ -21,9 +21,3 @@
 .preview:hover .badge {
 	opacity: 1;
 }
-
-.description {
-	width: 100%;
-	color: var(--ifm-color-emphasis-700);
-	font-size: 0.8125rem;
-}
