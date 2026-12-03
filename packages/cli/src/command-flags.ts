@@ -195,7 +195,13 @@ export const commandFlags = {
 		'separate-audio-to',
 	],
 	still: ['frame', 'output', ...sharedFlags, 'license-key', 'is-production'],
-	benchmark: ['runs', 'concurrencies', ...videoFlags, ...sharedFlags],
+	benchmark: [
+		'runs',
+		'concurrencies',
+		'sequence',
+		...videoFlags,
+		...sharedFlags,
+	],
 } as const satisfies Record<string, readonly (keyof CommandLineOptions)[]>;
 
 export type CommandLineFor<
