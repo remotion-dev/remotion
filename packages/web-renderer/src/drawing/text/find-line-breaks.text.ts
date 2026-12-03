@@ -6,6 +6,112 @@ type Token = {
 const wordSegmenter = new Intl.Segmenter('en', {granularity: 'word'});
 const graphemeSegmenter = new Intl.Segmenter('en', {granularity: 'grapheme'});
 
+export const ellipsizePlainSingleLine = (
+	span: HTMLSpanElement,
+	text: string,
+): string => {
+	const owner = span.parentElement;
+	if (!owner || owner.childNodes.length !== 1 || owner.firstChild !== span) {
+		return text;
+	}
+
+	const style = getComputedStyle(owner);
+	if (
+		style.textOverflow !== 'ellipsis' ||
+		style.whiteSpace !== 'nowrap' ||
+		!['hidden', 'clip'].includes(style.overflowX) ||
+		style.direction !== 'ltr' ||
+		style.writingMode !== 'horizontal-tb' ||
+		!['left', 'start'].includes(style.textAlign) ||
+		style.textIndent !== '0px' ||
+		style.unicodeBidi !== 'normal' ||
+		!['block', 'inline-block'].includes(style.display) ||
+		!/^[\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]*$/u.test(text) ||
+		/[\u202a-\u202e\u2066-\u2069\u00ad]/u.test(text)
+	) {
+		return text;
+	}
+
+	const bounds = owner.getBoundingClientRect();
+	const end =
+		bounds.right -
+		parseFloat(style.borderRightWidth) -
+		parseFloat(style.paddingRight);
+	const start =
+		bounds.left +
+		parseFloat(style.borderLeftWidth) +
+		parseFloat(style.paddingLeft);
+	const range = document.createRange();
+	const originalText = span.textContent;
+
+	try {
+		const measure = (candidate: string) => {
+			span.textContent = candidate;
+			range.selectNodeContents(span);
+			const rect = range.getBoundingClientRect();
+			const current = owner.getBoundingClientRect();
+			// Changing text can resize a flex item; stop if its bounds change.
+			if (
+				current.left !== bounds.left ||
+				current.right !== bounds.right ||
+				current.top !== bounds.top ||
+				current.bottom !== bounds.bottom
+			) {
+				return null;
+			}
+
+			return rect;
+		};
+
+		const full = measure(text);
+		if (!full || full.right <= end) {
+			return text;
+		}
+
+		const ellipsis = measure('\u2026');
+		if (!ellipsis || ellipsis.left < start || ellipsis.right > end) {
+			return text;
+		}
+
+		const ends = [
+			0,
+			...Array.from(
+				graphemeSegmenter.segment(text),
+				({index, segment}) => index + segment.length,
+			),
+		];
+		if (ends.length < 2) {
+			return text;
+		}
+
+		// Keep the first character when even one character plus the ellipsis cannot fit.
+		const first = measure(`${text.slice(0, ends[1])}\u2026`);
+		if (!first || first.right > end) {
+			return text;
+		}
+
+		let low = 1;
+		let high = ends.length - 1;
+		while (low < high) {
+			const middle = Math.ceil((low + high) / 2);
+			const candidate = measure(`${text.slice(0, ends[middle])}\u2026`);
+			if (!candidate) {
+				return text;
+			}
+
+			if (candidate.right <= end) {
+				low = middle;
+			} else {
+				high = middle - 1;
+			}
+		}
+
+		return `${text.slice(0, ends[low])}\u2026`;
+	} finally {
+		span.textContent = originalText;
+	}
+};
+
 export const findWords = (span: HTMLSpanElement) => {
 	const originalText = span.textContent;
 	const segments = Array.from(wordSegmenter.segment(originalText));

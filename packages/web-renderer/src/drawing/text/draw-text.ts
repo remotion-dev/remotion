@@ -3,7 +3,7 @@ import {Internals} from 'remotion';
 import type {DrawFn} from '../drawn-fn';
 import {setFilter} from '../filter';
 import {applyTextTransform} from './apply-text-transform';
-import {findWords} from './find-line-breaks.text';
+import {ellipsizePlainSingleLine, findWords} from './find-line-breaks.text';
 import {getCanvasFontStretch} from './get-canvas-font-stretch';
 import {parsePaintOrder} from './parse-paint-order';
 import {parseTextShadow} from './parse-text-shadow';
@@ -98,7 +98,7 @@ export const drawText = ({
 
 		const originalText = span.textContent;
 		const transformedText = applyTextTransform(originalText, textTransform);
-		span.textContent = transformedText;
+		span.textContent = ellipsizePlainSingleLine(span, transformedText);
 
 		const tokens = findWords(span);
 
