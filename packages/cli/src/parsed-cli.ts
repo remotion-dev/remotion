@@ -315,6 +315,10 @@ export type CommandLineOptions = {
 	[askAIOption.cliFlag]: TypeOfOption<typeof askAIOption> | null;
 };
 
+export const StringFlags = [
+	outDirOption.cliFlag,
+] satisfies (keyof CommandLineOptions)[];
+
 export const BooleanFlags = [
 	preservePitchOnPlaybackOption.cliFlag,
 	showDiagnosticsOption.cliFlag,
@@ -416,6 +420,7 @@ let parsedCli: (CommandLineOptions & {_: string[]}) | null = null;
 export const getParsedCli = (): CommandLineOptions & {_: string[]} => {
 	parsedCli ??= minimist<CommandLineOptions>(process.argv.slice(2), {
 		boolean: BooleanFlags,
+		string: StringFlags,
 		default: booleanDefaults,
 	});
 	return parsedCli;

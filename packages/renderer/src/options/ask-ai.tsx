@@ -1,6 +1,5 @@
 import type {AnyRemotionOption} from './option';
 
-let askAIEnabled = true;
 let configuredAskAIEnabled: boolean | null = null;
 
 const cliFlag = 'disable-ask-ai' as const;
@@ -20,26 +19,24 @@ export const askAIOption = {
 	docLink: 'https://www.remotion.dev/docs/options/disable-ask-ai',
 	type: false as boolean,
 	getValue: ({commandLine}) => {
-		if (commandLine[cliFlag] !== undefined && commandLine[cliFlag] !== null) {
-			askAIEnabled = false;
+		const disableAskAI = commandLine[cliFlag];
+		if (typeof disableAskAI === 'boolean') {
 			return {
-				value: askAIEnabled,
+				value: !disableAskAI,
 				source: 'cli',
 			};
 		}
 
 		return {
-			value: askAIEnabled,
+			value: configuredAskAIEnabled ?? true,
 			source: 'config',
 		};
 	},
 	setConfig(value) {
-		askAIEnabled = value;
 		configuredAskAIEnabled = value;
 	},
 	getConfigValue: () => configuredAskAIEnabled,
 	reset: () => {
-		askAIEnabled = true;
 		configuredAskAIEnabled = null;
 	},
 	id: cliFlag,

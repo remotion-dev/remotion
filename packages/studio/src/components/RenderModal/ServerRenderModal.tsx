@@ -610,10 +610,11 @@ const RenderModal: React.FC<
 		return null;
 	}, [customTargetVideoBitrate, qualityControlType]);
 
-	const {crf, maxCrf, minCrf, setCrf} = useCrfState(
+	const {crf, maxCrf, minCrf, setCrf} = useCrfState({
 		codec,
-		retrySettings?.crf ?? null,
-	);
+		defaultCrf: retrySettings === null ? renderDefaults.crf : null,
+		retryCrf: retrySettings?.crf ?? null,
+	});
 
 	const dispatchIfMounted: typeof dispatch = useCallback((payload) => {
 		if (isMounted.current === false) return;

@@ -6,7 +6,7 @@ import type {CommandLineFor} from './command-flags';
 import {getRendererPortFromConfigFileAndCliFlag} from './config/preview-server';
 import {convertEntryPointToServeUrl} from './convert-entry-point-to-serve-url';
 import {findEntryPoint} from './entry-point';
-import {getCliOptions} from './get-cli-options';
+import {getCliOptions, getEveryNthFrame} from './get-cli-options';
 import {getLicenseKey} from './get-license-key';
 import {Log} from './log';
 import {quietFlagProvided} from './parsed-cli';
@@ -45,16 +45,12 @@ const {
 	hardwareAccelerationOption,
 	chromeModeOption,
 	offthreadVideoThreadsOption,
-	audioLatencyHintOption,
 	imageSequencePatternOption,
 	mediaCacheSizeInBytesOption,
 	preferredEffectBackendOption,
 	darkModeOption,
-	askAIOption,
-	keyboardShortcutsOption,
 	rspackOption,
 	browserExecutableOption,
-	everyNthFrameOption,
 	userAgentOption,
 	disableWebSecurityOption,
 	ignoreCertificateErrorsOption,
@@ -130,12 +126,7 @@ export const render = async (
 	const browserExecutable = browserExecutableOption.getValue({
 		commandLine,
 	}).value;
-	const everyNthFrame = everyNthFrameOption.getValue({commandLine}).value;
-	if (selectedFrames !== null && everyNthFrame !== 1) {
-		throw new Error(
-			'Comma-separated `--frames` cannot be combined with `--every-nth-frame`.',
-		);
-	}
+	const everyNthFrame = getEveryNthFrame(commandLine, selectedFrames);
 
 	const userAgent = userAgentOption.getValue({commandLine}).value;
 	const disableWebSecurity = disableWebSecurityOption.getValue({
@@ -195,10 +186,6 @@ export const render = async (
 	const publicPath = publicPathOption.getValue({commandLine}).value;
 	const chromeMode = chromeModeOption.getValue({commandLine}).value;
 	const darkMode = darkModeOption.getValue({commandLine}).value;
-	const askAIEnabled = askAIOption.getValue({commandLine}).value;
-	const keyboardShortcutsEnabled = keyboardShortcutsOption.getValue({
-		commandLine,
-	}).value;
 	const rspack = rspackOption.getValue({commandLine}).value;
 	const sampleRate = sampleRateOption.getValue({commandLine}).value;
 
@@ -225,7 +212,6 @@ export const render = async (
 	const hardwareAcceleration = hardwareAccelerationOption.getValue({
 		commandLine,
 	}).value;
-	const audioLatencyHint = audioLatencyHintOption.getValue({commandLine}).value;
 	const imageSequencePattern = imageSequencePatternOption.getValue({
 		commandLine,
 	}).value;
@@ -309,10 +295,7 @@ export const render = async (
 		hardwareAcceleration,
 		chromeMode,
 		offthreadVideoThreads,
-		audioLatencyHint,
 		imageSequencePattern,
-		askAIEnabled,
-		keyboardShortcutsEnabled,
 		rspack,
 		sampleRate,
 		shouldCache,

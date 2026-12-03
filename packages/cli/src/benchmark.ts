@@ -14,7 +14,7 @@ import {ConfigInternals} from './config';
 import {getRendererPortFromConfigFileAndCliFlag} from './config/preview-server';
 import {convertEntryPointToServeUrl} from './convert-entry-point-to-serve-url';
 import {findEntryPoint} from './entry-point';
-import {getCliOptions} from './get-cli-options';
+import {getCliOptions, getEveryNthFrame} from './get-cli-options';
 import {getCrfForCodec} from './get-crf-for-codec';
 import {getRenderDefaults} from './get-render-defaults';
 import {Log} from './log';
@@ -62,12 +62,9 @@ const {
 	mediaCacheSizeInBytesOption,
 	preferredEffectBackendOption,
 	darkModeOption,
-	askAIOption,
-	keyboardShortcutsOption,
 	rspackOption,
 	pixelFormatOption,
 	browserExecutableOption,
-	everyNthFrameOption,
 	proResProfileOption,
 	videoImageFormatOption,
 	userAgentOption,
@@ -85,16 +82,53 @@ const {
 
 const runBenchmark = async (
 	runs: number,
-	options: Omit<InternalRenderMediaOptions, 'onProgress'>,
+	{
+		selectedFrames,
+		shouldOutputImageSequence,
+		...options
+	}: Omit<InternalRenderMediaOptions, 'onProgress'> & {
+		selectedFrames: number[] | null;
+		shouldOutputImageSequence: boolean;
+	},
 	onProgress?: (run: number, progress: number) => void,
 ) => {
 	const timeTaken: number[] = [];
 	for (let run = 0; run < runs; ++run) {
 		const startTime = performance.now();
-		await RenderInternals.internalRenderMedia({
-			onProgress: ({progress}) => onProgress?.(run, progress),
-			...options,
-		});
+		if (shouldOutputImageSequence) {
+			if (options.imageFormat === 'none') {
+				throw new Error(
+					'Cannot render an image sequence with --image-format=none.',
+				);
+			}
+
+			let totalFrames = 0;
+			await RenderInternals.internalRenderFrames({
+				...options,
+				webpackBundleOrServeUrl: options.serveUrl,
+				frames: selectedFrames,
+				imageFormat: options.imageFormat ?? 'png',
+				jpegQuality:
+					options.jpegQuality ?? RenderInternals.DEFAULT_JPEG_QUALITY,
+				outputDir: null,
+				onFrameBuffer: () => undefined,
+				onFrame: null,
+				onStart: ({frameCount}) => {
+					totalFrames = frameCount;
+				},
+				onFrameUpdate: (rendered) => onProgress?.(run, rendered / totalFrames),
+				outputFramesInSequence: false,
+				parallelEncodingEnabled: false,
+				remotionSharedMemory: null,
+				imageSequencePattern: null,
+			});
+		} else {
+			await RenderInternals.internalRenderMedia({
+				...options,
+				onProgress: ({progress}) => onProgress?.(run, progress),
+			});
+		}
+
 		const endTime = performance.now();
 
 		timeTaken.push(endTime - startTime);
@@ -213,14 +247,9 @@ export const benchmarkCommand = async (
 		envVariables,
 		frameRange: defaultFrameRange,
 		selectedFrames,
+		shouldOutputImageSequence,
 		ffmpegOverride,
 	} = getCliOptions({isStill: false, logLevel, indent: false}, commandLine);
-
-	if (selectedFrames !== null) {
-		throw new Error(
-			'Comma-separated frame selections are only supported by the `render` command.',
-		);
-	}
 
 	const height = overrideHeightOption.getValue({
 		commandLine,
@@ -236,9 +265,7 @@ export const benchmarkCommand = async (
 	const browserExecutable = browserExecutableOption.getValue({
 		commandLine,
 	}).value;
-	const everyNthFrame = everyNthFrameOption.getValue({
-		commandLine,
-	}).value;
+	const everyNthFrame = getEveryNthFrame(commandLine, selectedFrames);
 	const userAgent = userAgentOption.getValue({commandLine}).value;
 	const disableWebSecurity = disableWebSecurityOption.getValue({
 		commandLine,
@@ -265,10 +292,6 @@ export const benchmarkCommand = async (
 	const publicDir = publicDirOption.getValue({commandLine}).value;
 	const chromeMode = chromeModeOption.getValue({commandLine}).value;
 	const darkMode = darkModeOption.getValue({commandLine}).value;
-	const askAIEnabled = askAIOption.getValue({commandLine}).value;
-	const keyboardShortcutsEnabled = keyboardShortcutsOption.getValue({
-		commandLine,
-	}).value;
 	const rspack = rspackOption.getValue({commandLine}).value;
 	const shouldCache = bundleCacheOption.getValue({
 		commandLine,
@@ -348,9 +371,6 @@ export const benchmarkCommand = async (
 			bufferStateDelayInMilliseconds: null,
 			maxTimelineTracks: null,
 			publicPath,
-			audioLatencyHint: null,
-			askAIEnabled,
-			keyboardShortcutsEnabled,
 			rspack,
 			shouldCache,
 			bundlerOverride: null,
@@ -515,6 +535,9 @@ export const benchmarkCommand = async (
 			indent: false,
 			logLevel,
 		});
+		const renderMode = shouldOutputImageSequence
+			? 'image sequence'
+			: `codec=${videoCodec} (${codecReason})`;
 
 		benchmark[composition.id] = {};
 		for (const con of concurrencyValues) {
@@ -529,7 +552,7 @@ export const benchmarkCommand = async (
 			Log.info(
 				{indent: false, logLevel},
 				`${chalk.bold(`Benchmark #${count++}:`)} ${chalk.gray(
-					`composition=${composition.id} concurrency=${con} codec=${videoCodec} (${codecReason})`,
+					`composition=${composition.id} concurrency=${con} ${renderMode}`,
 				)}`,
 			);
 
@@ -549,10 +572,12 @@ export const benchmarkCommand = async (
 					proResBitsPerMacroblock,
 					envVariables,
 					frameRange: defaultFrameRange,
+					selectedFrames,
+					shouldOutputImageSequence,
 					imageFormat: videoImageFormatOption.getValue(
 						{commandLine},
 						{
-							codec: videoCodec,
+							codec: shouldOutputImageSequence ? undefined : videoCodec,
 							uiVideoImageFormat: null,
 							compositionDefaultVideoImageFormat:
 								composition.defaultVideoImageFormat,

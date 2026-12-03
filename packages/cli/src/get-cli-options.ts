@@ -8,6 +8,22 @@ import {getInputProps} from './get-input-props';
 import {Log} from './log';
 import {getParsedCli} from './parsed-cli';
 
+export const getEveryNthFrame = (
+	commandLine: Record<string, unknown>,
+	selectedFrames: number[] | null,
+) => {
+	const everyNthFrame = BrowserSafeApis.options.everyNthFrameOption.getValue({
+		commandLine,
+	}).value;
+	if (selectedFrames !== null && everyNthFrame !== 1) {
+		throw new Error(
+			'Comma-separated `--frames` cannot be combined with `--every-nth-frame`.',
+		);
+	}
+
+	return everyNthFrame;
+};
+
 const getAndValidateFrameRange = (
 	logLevel: LogLevel,
 	indent: boolean,
@@ -32,10 +48,6 @@ const getAndValidateFrameRange = (
 		Log.warn(
 			{logLevel, indent},
 			`If you want to render a video, pass a range:  '--frames=${frameRange}-${frameRange}'.`,
-		);
-		Log.warn(
-			{indent, logLevel},
-			"To dismiss this message, add the '--sequence' flag explicitly.",
 		);
 	}
 

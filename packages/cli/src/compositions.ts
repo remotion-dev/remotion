@@ -26,12 +26,9 @@ const {
 	publicPathOption,
 	publicDirOption,
 	chromeModeOption,
-	audioLatencyHintOption,
 	mediaCacheSizeInBytesOption,
 	preferredEffectBackendOption,
 	darkModeOption,
-	askAIOption,
-	keyboardShortcutsOption,
 	rspackOption,
 	browserExecutableOption,
 	userAgentOption,
@@ -118,16 +115,12 @@ export const listCompositionsCommand = async (
 	const chromeMode = chromeModeOption.getValue({
 		commandLine,
 	}).value;
-	const audioLatencyHint = audioLatencyHintOption.getValue({
-		commandLine,
-	}).value;
 	const mediaCacheSizeInBytes = mediaCacheSizeInBytesOption.getValue({
 		commandLine,
 	}).value;
 	const preferredEffectBackend = preferredEffectBackendOption.getValue({
 		commandLine,
 	}).value;
-	const askAIEnabled = askAIOption.getValue({commandLine}).value;
 
 	const chromiumOptions: Required<ChromiumOptions> = {
 		flags: BrowserSafeApis.options.chromiumFlagsOption.getValue({
@@ -150,9 +143,6 @@ export const listCompositionsCommand = async (
 		darkMode,
 	};
 
-	const keyboardShortcutsEnabled = keyboardShortcutsOption.getValue({
-		commandLine,
-	}).value;
 	const rspack = rspackOption.getValue({commandLine}).value;
 	const shouldCache = bundleCacheOption.getValue({
 		commandLine,
@@ -180,9 +170,6 @@ export const listCompositionsCommand = async (
 			bufferStateDelayInMilliseconds: null,
 			maxTimelineTracks: null,
 			publicPath,
-			audioLatencyHint,
-			askAIEnabled,
-			keyboardShortcutsEnabled,
 			rspack,
 			shouldCache,
 			bundlerOverride: null,
