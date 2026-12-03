@@ -24,7 +24,7 @@ export const ellipsizePlainSingleLine = (
 		style.writingMode !== 'horizontal-tb' ||
 		!['left', 'start'].includes(style.textAlign) ||
 		style.textIndent !== '0px' ||
-		style.unicodeBidi !== 'normal' ||
+		!['normal', 'isolate'].includes(style.unicodeBidi) ||
 		!['block', 'inline-block'].includes(style.display) ||
 		!/^[\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]*$/u.test(text) ||
 		/[\u202a-\u202e\u2066-\u2069\u00ad]/u.test(text)
