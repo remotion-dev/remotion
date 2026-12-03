@@ -1,4 +1,4 @@
-import type {InputFormat, Source} from 'mediabunny';
+import type {InputAudioTrack, InputFormat, Source} from 'mediabunny';
 import {
 	ALL_FORMATS,
 	AudioSampleSink,
@@ -205,11 +205,27 @@ export const makeSinks = ({
 			return videoSinksPromise;
 		};
 
-		// audioSinksPromise is now a record indexed by audio track index
-		const audioSinksPromise: Record<
-			number,
-			Promise<AudioSinkResult> | undefined
+		const audioSinksPromise: Partial<
+			Record<number | 'default', Promise<AudioSinkResult>>
 		> = {};
+
+		const createAudioSinks = async (
+			audioTrack: InputAudioTrack,
+		): Promise<AudioSinkResult> => {
+			const canDecode = await audioTrack.canDecode();
+
+			if (!canDecode) {
+				return 'cannot-decode-audio';
+			}
+
+			const sampleSink = new AudioSampleSink(audioTrack);
+			releaseSinks.push(Internals.registerMediabunnySink(input));
+			return {
+				sampleSink,
+				sampleRate: await audioTrack.getSampleRate(),
+				numberOfChannels: await audioTrack.getNumberOfChannels(),
+			};
+		};
 
 		const getAudioSinks = async (
 			index: number | null,
@@ -237,23 +253,17 @@ export const makeSinks = ({
 				return 'no-audio-track';
 			}
 
-			const canDecode = await audioTrack.canDecode();
-
-			if (!canDecode) {
-				return 'cannot-decode-audio';
+			if (index === null) {
+				const resolvedIndex = audioTracks.indexOf(audioTrack);
+				audioSinksPromise[resolvedIndex] ??= createAudioSinks(audioTrack);
+				return audioSinksPromise[resolvedIndex];
 			}
 
-			const sampleSink = new AudioSampleSink(audioTrack);
-			releaseSinks.push(Internals.registerMediabunnySink(input));
-			return {
-				sampleSink,
-				sampleRate: await audioTrack.getSampleRate(),
-				numberOfChannels: await audioTrack.getNumberOfChannels(),
-			};
+			return createAudioSinks(audioTrack);
 		};
 
 		const getAudioSinksPromise = (index: number | null) => {
-			const keyIndex = index === null ? -1 : index;
+			const keyIndex = index ?? 'default';
 			if (audioSinksPromise[keyIndex]) {
 				return audioSinksPromise[keyIndex];
 			}
