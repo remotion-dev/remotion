@@ -1,6 +1,7 @@
 import {expect, test} from 'vitest';
 import {processNode} from '../drawing/process-node';
 import {makeInternalState} from '../internal-state';
+import '../symbol-dispose';
 
 test('processNode skips children of a canvas with layoutSubtree enabled', async () => {
 	const root = document.createElement('div');
