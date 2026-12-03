@@ -10,7 +10,7 @@ import {LutPreview} from './LutPreview';
 
 <LutPreview name="film" />
 
-A URL pointing to a 3D `.cube` LUT with a film-like color grade with a soft highlight roll-off, muted greens and gentle contrast.
+The contents of a 3D `.cube` LUT with a film-like color grade with a soft highlight roll-off, muted greens and gentle contrast.
 
 ## Example
 
@@ -23,7 +23,7 @@ export const MyComp: React.FC = () => {
   return (
     <Video
       src="https://remotion.media/video.mp4"
-      effects={[lut({src: film})]}
+      effects={[lut({content: film})]}
     />
   );
 };
@@ -31,9 +31,7 @@ export const MyComp: React.FC = () => {
 
 ## Value
 
-```bash
-https://remotion.media/luts/film.cube
-```
+The complete `.cube` file content as a string. It is bundled with your project, so rendering does not fetch it.
 
 ## Download
 

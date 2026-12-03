@@ -10,7 +10,7 @@ import {LutPreview} from './LutPreview';
 
 <LutPreview name="cool" />
 
-A URL pointing to a 3D `.cube` LUT with a cool color grade with a blue white balance and clean, crisp tones.
+The contents of a 3D `.cube` LUT with a cool color grade with a blue white balance and clean, crisp tones.
 
 ## Example
 
@@ -23,7 +23,7 @@ export const MyComp: React.FC = () => {
   return (
     <Video
       src="https://remotion.media/video.mp4"
-      effects={[lut({src: cool})]}
+      effects={[lut({content: cool})]}
     />
   );
 };
@@ -31,9 +31,7 @@ export const MyComp: React.FC = () => {
 
 ## Value
 
-```bash
-https://remotion.media/luts/cool.cube
-```
+The complete `.cube` file content as a string. It is bundled with your project, so rendering does not fetch it.
 
 ## Download
 

@@ -10,7 +10,7 @@ import {LutPreview} from './LutPreview';
 
 <LutPreview name="tealOrange" />
 
-A URL pointing to a 3D `.cube` LUT with a color grade that pushes shadows toward teal and highlights and skin toward orange.
+The contents of a 3D `.cube` LUT with a color grade that pushes shadows toward teal and highlights and skin toward orange.
 
 ## Example
 
@@ -23,7 +23,7 @@ export const MyComp: React.FC = () => {
   return (
     <Video
       src="https://remotion.media/video.mp4"
-      effects={[lut({src: tealOrange})]}
+      effects={[lut({content: tealOrange})]}
     />
   );
 };
@@ -31,9 +31,7 @@ export const MyComp: React.FC = () => {
 
 ## Value
 
-```bash
-https://remotion.media/luts/teal-orange.cube
-```
+The complete `.cube` file content as a string. It is bundled with your project, so rendering does not fetch it.
 
 ## Download
 

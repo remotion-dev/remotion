@@ -10,7 +10,7 @@ import {LutPreview} from './LutPreview';
 
 <LutPreview name="highContrast" />
 
-A URL pointing to a 3D `.cube` LUT with a punchy color grade with deep shadows, bright highlights and vivid colors.
+The contents of a 3D `.cube` LUT with a punchy color grade with deep shadows, bright highlights and vivid colors.
 
 ## Example
 
@@ -23,7 +23,7 @@ export const MyComp: React.FC = () => {
   return (
     <Video
       src="https://remotion.media/video.mp4"
-      effects={[lut({src: highContrast})]}
+      effects={[lut({content: highContrast})]}
     />
   );
 };
@@ -31,9 +31,7 @@ export const MyComp: React.FC = () => {
 
 ## Value
 
-```bash
-https://remotion.media/luts/high-contrast.cube
-```
+The complete `.cube` file content as a string. It is bundled with your project, so rendering does not fetch it.
 
 ## Download
 
