@@ -18,7 +18,7 @@ export type LutState = {
 		readonly uDomainMin: WebGLUniformLocation | null;
 		readonly uDomainMax: WebGLUniformLocation | null;
 	};
-	cachedEffectKey: string | null;
+	cachedContent: string | null;
 };
 
 const compileShader = (
@@ -150,7 +150,7 @@ export const setupLut = (target: HTMLCanvasElement): LutState => {
 			uDomainMin: gl.getUniformLocation(program, 'uDomainMin'),
 			uDomainMax: gl.getUniformLocation(program, 'uDomainMax'),
 		},
-		cachedEffectKey: null,
+		cachedContent: null,
 	};
 };
 
@@ -159,7 +159,7 @@ export const applyLut = ({
 	source,
 	width,
 	height,
-	effectKey,
+	content,
 	parsed,
 	flipSourceY,
 }: {
@@ -167,13 +167,13 @@ export const applyLut = ({
 	readonly source: CanvasImageSource;
 	readonly width: number;
 	readonly height: number;
-	readonly effectKey: string;
+	readonly content: string;
 	readonly parsed: ParsedCubeLut;
 	readonly flipSourceY: boolean;
 }): void => {
 	const {gl, program, sourceTexture, lutTexture, uniforms, vao} = state;
 
-	if (state.cachedEffectKey !== effectKey) {
+	if (state.cachedContent !== content) {
 		const maxSize = gl.getParameter(gl.MAX_3D_TEXTURE_SIZE) as number;
 		if (parsed.size > maxSize) {
 			throw new Error(
@@ -212,7 +212,7 @@ export const applyLut = ({
 				);
 			}
 
-			state.cachedEffectKey = effectKey;
+			state.cachedContent = content;
 		} finally {
 			gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
 			gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, flipSourceY);
