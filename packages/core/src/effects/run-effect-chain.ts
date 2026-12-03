@@ -460,12 +460,6 @@ const runEffectChainWithResize = async (
 	let gpuDevice: unknown | null = null;
 	for (const effect of effects) {
 		if ((effect.params as {disabled: boolean | undefined}).disabled) continue;
-		const loading = effect.definition.prepare?.(effect.params) ?? null;
-		if (loading) {
-			await loading;
-			if (state.currentRunId !== runId) return false;
-		}
-
 		const implementations = effect.definition.implementations ?? {
 			[effect.definition.backend]: effect.definition,
 		};
