@@ -114,7 +114,7 @@ export const drawBorderRadius = ({
 				forceClipEvenWhenZero: true,
 			});
 			try {
-				if (shadow.blurRadius === 0) {
+				if (shadow.blurRadius === 0 && (!ctx.filter || ctx.filter === 'none')) {
 					ctx.fillStyle = shadow.color;
 					ctx.beginPath();
 					ctx.rect(
@@ -143,13 +143,9 @@ export const drawBorderRadius = ({
 					continue;
 				}
 
-				const insetMargin = Math.ceil(
-					shadow.blurRadius * 2 +
-						Math.abs(shadow.offsetX) +
-						Math.abs(shadow.offsetY) +
-						Math.abs(spread) +
-						2,
-				);
+				// Only blur support can affect pixels outside the padding-box crop.
+				// Spread and offsets move the hole; they do not enlarge this surface.
+				const insetMargin = Math.ceil(shadow.blurRadius * 2 + 2);
 				const canvasWidth = Math.ceil(paddingRect.width + insetMargin * 2);
 				const canvasHeight = Math.ceil(paddingRect.height + insetMargin * 2);
 				if (
@@ -227,7 +223,7 @@ export const drawBorderRadius = ({
 			width,
 			height,
 		});
-		if (shadow.blurRadius === 0) {
+		if (shadow.blurRadius === 0 && (!ctx.filter || ctx.filter === 'none')) {
 			const shadowLeft = rect.left - spread + shadow.offsetX;
 			const shadowTop = rect.top - spread + shadow.offsetY;
 			const unionLeft = Math.floor(Math.min(rect.left, shadowLeft));
