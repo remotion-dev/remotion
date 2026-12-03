@@ -409,10 +409,6 @@ export const processNode = async ({
 			: {type: 'skip-children'};
 	}
 
-	if (isHiddenInComposition(element, rootElement)) {
-		return {type: 'continue', cleanupAfterChildren: null};
-	}
-
 	const {cleanupAfterChildren} = await drawElement({
 		rect,
 		computedStyle,
@@ -426,6 +422,7 @@ export const processNode = async ({
 		element,
 		internalState,
 		scale,
+		hidden: isHiddenInComposition(element, rootElement),
 	});
 
 	return {type: 'continue', cleanupAfterChildren};

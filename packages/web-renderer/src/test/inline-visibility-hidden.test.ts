@@ -50,10 +50,10 @@ test('processNode skips drawing inline visibility: hidden elements but draws vis
 		});
 
 		expect(drawHidden).not.toHaveBeenCalled();
-		expect(hiddenResult).toEqual({
-			type: 'continue',
-			cleanupAfterChildren: null,
-		});
+		expect(hiddenResult.type).toBe('continue');
+		if (hiddenResult.type === 'continue') {
+			hiddenResult.cleanupAfterChildren?.();
+		}
 
 		const drawVisible = vi.fn();
 		await processNode({

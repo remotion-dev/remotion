@@ -25,6 +25,7 @@ export const drawElement = async ({
 	element,
 	internalState,
 	scale,
+	hidden = false,
 }: {
 	rect: DOMRect;
 	computedStyle: CSSStyleDeclaration;
@@ -38,6 +39,7 @@ export const drawElement = async ({
 	element: HTMLElement | SVGElement;
 	internalState: InternalState;
 	scale: number;
+	hidden?: boolean;
 }) => {
 	const {backgroundImage, backgroundColor, backgroundClip} = computedStyle;
 	const borderRadius = parseBorderRadius({
@@ -70,51 +72,16 @@ export const drawElement = async ({
 		filter: computedStyle.filter,
 	});
 
-	// Draw box shadow before border radius clip and background
-	drawBorderRadius({
-		ctx: context,
-		computedStyle,
-		rect,
-		borderRadius,
-		inset: false,
-	});
-	let finishBorderRadius = setBorderRadius({
-		ctx: context,
-		rect,
-		borderRadius,
-		forceClipEvenWhenZero: false,
-		computedStyle,
-		backgroundClip,
-	});
-
-	await drawBackground({
-		hasCssTransform,
-		backgroundImage,
-		context,
-		rect,
-		backgroundColor,
-		backgroundClip,
-		element,
-		logLevel,
-		internalState,
-		computedStyle,
-		offsetLeft: parentRect.left,
-		offsetTop: parentRect.top,
-		scale,
-	});
-
-	if (computedStyle.boxShadow.includes('inset')) {
-		finishBorderRadius();
-
+	if (!hidden) {
+		// Draw box shadow before border radius clip and background
 		drawBorderRadius({
 			ctx: context,
 			computedStyle,
 			rect,
 			borderRadius,
-			inset: true,
+			inset: false,
 		});
-
-		finishBorderRadius = setBorderRadius({
+		let finishBorderRadius = setBorderRadius({
 			ctx: context,
 			rect,
 			borderRadius,
@@ -122,26 +89,63 @@ export const drawElement = async ({
 			computedStyle,
 			backgroundClip,
 		});
+
+		await drawBackground({
+			hasCssTransform,
+			backgroundImage,
+			context,
+			rect,
+			backgroundColor,
+			backgroundClip,
+			element,
+			logLevel,
+			internalState,
+			computedStyle,
+			offsetLeft: parentRect.left,
+			offsetTop: parentRect.top,
+			scale,
+		});
+
+		if (computedStyle.boxShadow.includes('inset')) {
+			finishBorderRadius();
+
+			drawBorderRadius({
+				ctx: context,
+				computedStyle,
+				rect,
+				borderRadius,
+				inset: true,
+			});
+
+			finishBorderRadius = setBorderRadius({
+				ctx: context,
+				rect,
+				borderRadius,
+				forceClipEvenWhenZero: false,
+				computedStyle,
+				backgroundClip,
+			});
+		}
+
+		await draw({dimensions: rect, computedStyle, contextToDraw: context});
+
+		finishBorderRadius();
+
+		drawBorder({
+			ctx: context,
+			rect,
+			borderRadius,
+			computedStyle,
+		});
+
+		// Drawing outline ignores overflow: hidden, finishing it and starting a new one for the outline
+		drawOutline({
+			ctx: context,
+			rect,
+			borderRadius,
+			computedStyle,
+		});
 	}
-
-	await draw({dimensions: rect, computedStyle, contextToDraw: context});
-
-	finishBorderRadius();
-
-	drawBorder({
-		ctx: context,
-		rect,
-		borderRadius,
-		computedStyle,
-	});
-
-	// Drawing outline ignores overflow: hidden, finishing it and starting a new one for the outline
-	drawOutline({
-		ctx: context,
-		rect,
-		borderRadius,
-		computedStyle,
-	});
 
 	const finishOverflowHidden = setOverflowHidden({
 		ctx: context,
