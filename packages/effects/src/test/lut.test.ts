@@ -143,12 +143,39 @@ test('reports a LUT URL that cannot be loaded', async () => {
 	);
 });
 
-test('rejects content and src together', () => {
-	expect(() =>
-		lut({
-			content: IDENTITY_CONTENT,
-			src: 'https://example.com/a.cube',
-		} as never),
-	).toThrow('Pass either "content" or "src" to the LUT effect, but not both');
+test('retries a LUT URL after a failed attempt', async () => {
+	let requests = 0;
+	await withFetch(
+		() => {
+			requests++;
+			return Promise.resolve(
+				requests === 1
+					? new Response('<!DOCTYPE html>')
+					: new Response(IDENTITY_CONTENT),
+			);
+		},
+		async () => {
+			const src = 'https://example.com/retry.cube';
+			const effect = lut({src});
+			const apply = () =>
+				effect.definition.implementations?.webgl2?.apply({
+					params: effect.params,
+				} as Parameters<typeof effect.definition.apply>[0]);
+
+			await effect.definition.prepare?.(effect.params);
+			expect(apply).toThrow(`Could not load the LUT from ${src}`);
+
+			await effect.definition.prepare?.(effect.params);
+			expect(effect.definition.prepare?.(effect.params)).toBeNull();
+			expect(requests).toBe(2);
+		},
+	);
+});
+
+test('prefers src when content is also set', () => {
+	const src = 'https://example.com/a.cube';
+	expect(lut({content: IDENTITY_CONTENT, src} as never).effectKey).toBe(
+		`lut-src-${src}-disabled-false`,
+	);
 	expect(() => lut({src: ''})).toThrow('"src" must be a non-empty string');
 });

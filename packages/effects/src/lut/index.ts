@@ -116,23 +116,21 @@ const loadLut = (src: string): LoadedLut => {
 
 				return response.text();
 			})
-			.then(
-				(content) => {
-					loadedLuts.set(src, {
-						status: 'loaded',
-						lut: {parsed: parseCubeLut(content), effectKey: `lut-src-${src}`},
-					});
-				},
-				(error: unknown) => {
-					loadedLuts.set(src, {
-						status: 'failed',
-						error: new Error(
-							`Could not load the LUT from ${src}: ${(error as Error).message}`,
-							{cause: error},
-						),
-					});
-				},
-			),
+			.then((content) => {
+				loadedLuts.set(src, {
+					status: 'loaded',
+					lut: {parsed: parseCubeLut(content), effectKey: `lut-src-${src}`},
+				});
+			})
+			.catch((error: unknown) => {
+				loadedLuts.set(src, {
+					status: 'failed',
+					error: new Error(
+						`Could not load the LUT from ${src}: ${(error as Error).message}`,
+						{cause: error},
+					),
+				});
+			}),
 	};
 	loadedLuts.set(src, loading);
 	return loading;
@@ -145,6 +143,7 @@ const getLut = (params: LutParams): CachedLut => {
 
 	const loaded = loadLut(params.src);
 	if (loaded.status === 'failed') {
+		loadedLuts.delete(params.src);
 		throw loaded.error;
 	}
 
@@ -163,12 +162,6 @@ const validateLutParams = (params: LutParams): void => {
 	}
 
 	if (params.src !== undefined) {
-		if (params.content !== undefined) {
-			throw new TypeError(
-				'Pass either "content" or "src" to the LUT effect, but not both',
-			);
-		}
-
 		if (typeof params.src !== 'string' || params.src.trim().length === 0) {
 			throw new TypeError(
 				`"src" must be a non-empty string, but got ${JSON.stringify(params.src)}`,

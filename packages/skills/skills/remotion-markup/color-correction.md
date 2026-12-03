@@ -207,7 +207,7 @@ LUT_3D_SIZE 2
   to `256`, followed by exactly `size ** 3` RGB rows. 1D LUTs are unsupported.
 - Optional `TITLE`, `DOMAIN_MIN`, `DOMAIN_MAX`, blank lines, and `#` comments are
   supported. Other LUT formats need conversion before use.
-- Pass either `src` or `content`, not both.
+- Pass either `src` or `content`. If both are set, `src` is used.
 - `lut()` has no strength/amount parameter. Use `disabled: true` to bypass it.
 
 ## Studio workflow
