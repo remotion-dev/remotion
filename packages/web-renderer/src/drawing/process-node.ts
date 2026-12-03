@@ -40,6 +40,31 @@ export type ProcessNodeReturnValue =
 	| {type: 'continue'; cleanupAfterChildren: null | (() => void)}
 	| {type: 'skip-children'};
 
+// The render scaffold sits inside a `visibility: hidden` wrapper, so every
+// element's computed visibility is `"hidden"`. Walk inline `style.visibility`
+// from the element up to `rootElement` to honor authored `hidden` / `visible`
+// overrides while still descending into children that override back to visible.
+const isHiddenInComposition = (
+	element: HTMLElement | SVGElement,
+	rootElement: HTMLElement | SVGElement,
+): boolean => {
+	let node: HTMLElement | SVGElement | null = element;
+	while (node) {
+		const value = node.style?.visibility;
+		if (value) {
+			return value === 'hidden' || value === 'collapse';
+		}
+
+		if (node === rootElement) {
+			return false;
+		}
+
+		node = node.parentElement;
+	}
+
+	return false;
+};
+
 export const processNode = async ({
 	element,
 	context,
@@ -382,6 +407,10 @@ export const processNode = async ({
 		return preserve3d
 			? {type: 'continue', cleanupAfterChildren: null}
 			: {type: 'skip-children'};
+	}
+
+	if (isHiddenInComposition(element, rootElement)) {
+		return {type: 'continue', cleanupAfterChildren: null};
 	}
 
 	const {cleanupAfterChildren} = await drawElement({
