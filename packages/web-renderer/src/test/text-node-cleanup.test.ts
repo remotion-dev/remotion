@@ -3,17 +3,23 @@ import {findWords} from '../drawing/text/find-line-breaks.text';
 import {handleTextNode} from '../drawing/text/handle-text-node';
 import {makeInternalState} from '../internal-state';
 
-test('handleTextNode restores the original text node if processNode rejects', async () => {
+test('handleTextNode restores the original text node if drawing throws', async () => {
 	const container = document.createElement('div');
+	container.style.width = '200px';
+	container.style.height = '50px';
 	const textNode = document.createTextNode('Hello world');
 	container.appendChild(textNode);
 	document.body.appendChild(container);
 
-	const canvas = new OffscreenCanvas(100, 100);
+	const canvas = new OffscreenCanvas(200, 50);
 	const context = canvas.getContext('2d');
 	if (!context) {
 		throw new Error('Could not create 2D context');
 	}
+
+	context.measureText = () => {
+		throw new Error('Measure failed');
+	};
 
 	const internalState = makeInternalState();
 
@@ -28,11 +34,11 @@ test('handleTextNode restores the original text node if processNode rejects', as
 				rootElement: container,
 				onlyBackgroundClipText: false,
 				scale: 1,
-				waitForPageResponsiveness: () => Promise.reject(new Error('Aborted')),
+				waitForPageResponsiveness: null,
 				transformStyleCache: new WeakMap(),
 				isolatedElements: new WeakSet(),
 			}),
-		).rejects.toThrow('Aborted');
+		).rejects.toThrow('Measure failed');
 
 		expect(container.childNodes.length).toBe(1);
 		expect(container.firstChild).toBe(textNode);
@@ -48,8 +54,8 @@ test('findWords restores span textContent if measurement throws', () => {
 	span.textContent = 'Hello world';
 	document.body.appendChild(span);
 
-	const originalGetClientRects = HTMLElement.prototype.getClientRects;
-	HTMLElement.prototype.getClientRects = () => {
+	const originalGetClientRects = Element.prototype.getClientRects;
+	Element.prototype.getClientRects = () => {
 		throw new Error('Layout failed');
 	};
 
@@ -58,7 +64,7 @@ test('findWords restores span textContent if measurement throws', () => {
 		expect(span.childNodes.length).toBe(1);
 		expect(span.textContent).toBe('Hello world');
 	} finally {
-		HTMLElement.prototype.getClientRects = originalGetClientRects;
+		Element.prototype.getClientRects = originalGetClientRects;
 		span.remove();
 	}
 });

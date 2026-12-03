@@ -57,50 +57,55 @@ export const drawText = ({
 
 		contextToDraw.save();
 
-		const finishFilter = setFilter({
-			ctx: contextToDraw,
-			filter,
-		});
-
-		const fontSizePx = parseFloat(fontSize);
-
-		contextToDraw.font = `${fontStyle} ${fontWeight} ${fontSizePx}px ${fontFamily}`;
-		contextToDraw.fontVariantCaps = fontVariantCaps as CanvasFontVariantCaps;
-		contextToDraw.fontKerning = fontKerning as CanvasFontKerning;
-		contextToDraw.fontStretch = getCanvasFontStretch(fontStretch);
-		contextToDraw.textRendering = textRendering as CanvasTextRendering;
-		contextToDraw.fillStyle =
-			// If text is being applied with backgroundClipText, we need to use a solid color otherwise it won't get
-			// applied in canvas
-			onlyBackgroundClipText
-				? 'black'
-				: // -webkit-text-fill-color overrides color, and defaults to the value of `color`
-					webkitTextFillColor;
-		contextToDraw.letterSpacing = letterSpacing;
-		contextToDraw.wordSpacing = wordSpacing;
-
-		const textDecorations = getTextDecorations({
-			computedStyle,
-			onlyBackgroundClipText,
-			span,
-		});
-
-		const strokeWidth = parseFloat(webkitTextStrokeWidth);
-		const hasStroke = strokeWidth > 0;
-		if (hasStroke) {
-			contextToDraw.strokeStyle = webkitTextStrokeColor;
-			contextToDraw.lineWidth = strokeWidth;
-		}
-
-		const isRTL = direction === 'rtl';
-		contextToDraw.textAlign = isRTL ? 'right' : 'left';
-		contextToDraw.textBaseline = 'alphabetic';
-
-		const originalText = span.textContent;
-		const transformedText = applyTextTransform(originalText, textTransform);
-		span.textContent = transformedText;
+		let finishFilter: (() => void) | null = null;
+		let originalText: string | null = null;
+		let hasMutatedText = false;
 
 		try {
+			finishFilter = setFilter({
+				ctx: contextToDraw,
+				filter,
+			});
+
+			const fontSizePx = parseFloat(fontSize);
+
+			contextToDraw.font = `${fontStyle} ${fontWeight} ${fontSizePx}px ${fontFamily}`;
+			contextToDraw.fontVariantCaps = fontVariantCaps as CanvasFontVariantCaps;
+			contextToDraw.fontKerning = fontKerning as CanvasFontKerning;
+			contextToDraw.fontStretch = getCanvasFontStretch(fontStretch);
+			contextToDraw.textRendering = textRendering as CanvasTextRendering;
+			contextToDraw.fillStyle =
+				// If text is being applied with backgroundClipText, we need to use a solid color otherwise it won't get
+				// applied in canvas
+				onlyBackgroundClipText
+					? 'black'
+					: // -webkit-text-fill-color overrides color, and defaults to the value of `color`
+						webkitTextFillColor;
+			contextToDraw.letterSpacing = letterSpacing;
+			contextToDraw.wordSpacing = wordSpacing;
+
+			const textDecorations = getTextDecorations({
+				computedStyle,
+				onlyBackgroundClipText,
+				span,
+			});
+
+			const strokeWidth = parseFloat(webkitTextStrokeWidth);
+			const hasStroke = strokeWidth > 0;
+			if (hasStroke) {
+				contextToDraw.strokeStyle = webkitTextStrokeColor;
+				contextToDraw.lineWidth = strokeWidth;
+			}
+
+			const isRTL = direction === 'rtl';
+			contextToDraw.textAlign = isRTL ? 'right' : 'left';
+			contextToDraw.textBaseline = 'alphabetic';
+
+			originalText = span.textContent;
+			const transformedText = applyTextTransform(originalText, textTransform);
+			span.textContent = transformedText;
+			hasMutatedText = true;
+
 			const tokens = findWords(span);
 
 			const textShadows = parseTextShadow(textShadowValue);
@@ -179,8 +184,11 @@ export const drawText = ({
 				});
 			}
 		} finally {
-			span.textContent = originalText;
-			finishFilter();
+			if (hasMutatedText) {
+				span.textContent = originalText;
+			}
+
+			finishFilter?.();
 			contextToDraw.restore();
 		}
 	};

@@ -67,8 +67,6 @@ export const findWords = (span: HTMLSpanElement) => {
 					rect: interstitialNode.getBoundingClientRect(),
 				});
 			}
-
-			span.textContent = originalText;
 		}
 	} finally {
 		span.textContent = originalText;
