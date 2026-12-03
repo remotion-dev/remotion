@@ -4,6 +4,7 @@ import {formatBytes} from '@remotion/studio-shared';
 import {chalk} from '../chalk';
 import type {CommandLineFor} from '../command-flags';
 import {Log} from '../log';
+import {quietFlagProvided} from '../parsed-cli';
 import {printHelp} from '../print-help';
 import {LABEL_WIDTH} from '../progress-bar';
 import {yesOrNo} from '../yes-or-no';
@@ -135,7 +136,7 @@ export const whisperCommand = async ({
 	}
 
 	const progress = createWhisperProgress({
-		quiet: String(commandLine.quiet) === 'true',
+		quiet: quietFlagProvided(commandLine),
 		logLevel,
 		outputToStdout: false,
 	});

@@ -52,13 +52,10 @@ const commands = Object.entries(commandFlags)
 				.map((entry) => entry.path[1]),
 		);
 		const shortFlags = new Set<string>();
+		const alias: Record<string, string> = {};
 		if (flags.has('quiet')) {
 			shortFlags.add('q');
 			flags.add('q');
-		}
-
-		const alias: Record<string, string> = {};
-		if (name === 'whisper install') {
 			alias.q = 'quiet';
 		}
 

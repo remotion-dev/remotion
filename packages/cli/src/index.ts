@@ -67,7 +67,7 @@ import {
 } from './versions';
 import {whisperCommand} from './whisper';
 import {
-	parseWhisperTranscribeArgs,
+	parseWhisperTranscribeCommand,
 	transcribeCommand,
 } from './whisper/transcribe';
 
@@ -76,7 +76,7 @@ const {packageManagerOption, skipSkillsOption, versionFlagOption} =
 
 const runCli = async (
 	commandLine: (CommandLineOptions | CommandLineFor) & {_: string[]},
-	whisperTranscribeArgs: string[] | null,
+	whisperTranscription: ReturnType<typeof parseWhisperTranscribeCommand>,
 ): Promise<string | null> => {
 	const [command, ...args] = commandLine._;
 	const helpPath =
@@ -139,10 +139,10 @@ const runCli = async (
 		} else if (command === 'still') {
 			await still(remotionRoot, args, logLevel, commandLine);
 		} else if (command === 'whisper') {
-			if (whisperTranscribeArgs !== null) {
+			if (whisperTranscription !== null) {
 				return await transcribeCommand({
 					remotionRoot,
-					argv: whisperTranscribeArgs,
+					commandLine: whisperTranscription,
 					logLevel,
 				});
 			}
@@ -231,9 +231,11 @@ const runCli = async (
 
 export const cli = async () => {
 	const argv = process.argv.slice(2);
+	const whisperTranscription = parseWhisperTranscribeCommand(argv);
 	let commandLine;
 	try {
-		commandLine = parseCommandFlags(argv) ?? getParsedCli();
+		commandLine =
+			whisperTranscription ?? parseCommandFlags(argv) ?? getParsedCli();
 	} catch (err) {
 		if (!(err instanceof CommandFlagError)) {
 			throw err;
@@ -243,12 +245,8 @@ export const cli = async () => {
 		process.exit(1);
 	}
 
-	const whisperTranscribeArgs =
-		argv[0] === 'whisper' && argv[1] === 'transcribe' ? argv.slice(2) : null;
 	const outputToStdout =
-		!commandLine.help &&
-		whisperTranscribeArgs !== null &&
-		parseWhisperTranscribeArgs(whisperTranscribeArgs).output === '-';
+		!commandLine.help && whisperTranscription?.output === '-';
 	const {stdout, stderr} = process;
 	const {write} = stdout;
 	if (outputToStdout) {
@@ -258,7 +256,7 @@ export const cli = async () => {
 
 	let result: string | null;
 	try {
-		result = await runCli(commandLine, whisperTranscribeArgs);
+		result = await runCli(commandLine, whisperTranscription);
 	} finally {
 		if (outputToStdout) {
 			stdout.write = write;
