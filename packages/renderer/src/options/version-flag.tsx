@@ -14,10 +14,18 @@ export const versionFlagOption = {
 	ssrName: null,
 	docLink: 'https://www.remotion.dev/docs/options/version',
 	getValue: ({commandLine}) => {
-		if (commandLine[cliFlag] !== undefined) {
+		const value = commandLine[cliFlag];
+		if (value !== undefined) {
+			if (
+				(typeof value !== 'string' && typeof value !== 'number') ||
+				String(value).trim() === ''
+			) {
+				throw new Error('Pass a single value to --version.');
+			}
+
 			return {
 				source: 'cli',
-				value: String(commandLine[cliFlag]),
+				value: String(value),
 			};
 		}
 

@@ -88,11 +88,6 @@ const runCli = async (
 		return null;
 	}
 
-	const packageManager =
-		command === 'add' || command === 'upgrade'
-			? packageManagerOption.getValue({commandLine}).value
-			: null;
-
 	const remotionRoot = RenderInternals.findRemotionRoot();
 	if (command !== VERSIONS_COMMAND) {
 		await validateVersionsBeforeCommand(remotionRoot, 'info');
@@ -157,30 +152,29 @@ const runCli = async (
 		} else if (command === 'upgrade') {
 			await upgradeCommand({
 				remotionRoot,
-				packageManager: packageManager ?? undefined,
+				packageManager:
+					packageManagerOption.getValue({commandLine}).value ?? undefined,
 				version: versionFlagOption.getValue({commandLine}).value ?? undefined,
 				skipSkills: skipSkillsOption.getValue({commandLine}).value,
 				logLevel,
 				args,
 			});
 		} else if (command === 'add') {
-			if (args.length === 0) {
+			const flagIndex = args.findIndex((arg) => arg.startsWith('-'));
+			const packageNames = flagIndex === -1 ? args : args.slice(0, flagIndex);
+			if (packageNames.length === 0) {
 				throw new Error(
 					'Please specify at least one package name. Example: npx remotion add @remotion/transitions',
 				);
 			}
 
-			// Find where additional flags start (arguments starting with -)
-			const flagIndex = args.findIndex((arg) => arg.startsWith('-'));
-			const packageNames = flagIndex === -1 ? args : args.slice(0, flagIndex);
-			const additionalArgs = flagIndex === -1 ? [] : args.slice(flagIndex);
-
 			await addCommand({
 				remotionRoot,
-				packageManager: packageManager ?? undefined,
+				packageManager:
+					packageManagerOption.getValue({commandLine}).value ?? undefined,
 				packageNames,
 				logLevel,
-				args: additionalArgs,
+				args: flagIndex === -1 ? [] : args.slice(flagIndex),
 			});
 		} else if (command === 'skills') {
 			await skillsCommand(args, logLevel, {
