@@ -128,11 +128,13 @@ A LUT (lookup table) maps input RGB colors to output colors. Use
 
 ### Ready-made LUT library
 
-From v4.0.549, `lut()` accepts a `src` URL. Prefer a LUT from the Remotion
-library (previews at https://www.remotion.dev/luts) over writing one by hand:
+Prefer a LUT from the Remotion library (previews at
+https://www.remotion.dev/luts) over writing one by hand. `@remotion/luts`
+exports the contents of each `.cube` file as a string:
 
 ```tsx
 import {lut} from '@remotion/effects/lut';
+import {tealOrange} from '@remotion/luts';
 import {Video} from '@remotion/media';
 import {staticFile} from 'remotion';
 
@@ -140,7 +142,7 @@ export const GradedVideo = () => {
   return (
     <Video
       src={staticFile('footage.mp4')}
-      effects={[lut({src: 'https://remotion.media/luts/teal-orange.cube'})]}
+      effects={[lut({content: tealOrange})]}
     />
   );
 };
@@ -148,28 +150,25 @@ export const GradedVideo = () => {
 
 The following LUTs are available. They expect Rec. 709 / sRGB footage:
 
-- `https://remotion.media/luts/warm.cube` - golden white balance
-- `https://remotion.media/luts/cool.cube` - blue white balance
-- `https://remotion.media/luts/teal-orange.cube` - teal shadows, orange highlights
-- `https://remotion.media/luts/film.cube` - soft roll-off, muted greens
-- `https://remotion.media/luts/matte.cube` - lifted blacks, faded
-- `https://remotion.media/luts/high-contrast.cube` - punchy and vivid
-- `https://remotion.media/luts/black-and-white.cube` - contrasty monochrome
-- `https://remotion.media/luts/sepia.cube` - brown-toned monochrome
-- `https://remotion.media/luts/bleach-bypass.cube` - desaturated, harsh contrast
-- `https://remotion.media/luts/day-for-night.cube` - daylight to moonlit blue
-- `https://remotion.media/luts/vintage.cube` - faded warm tones
-- `https://remotion.media/luts/moody.cube` - darker, subdued greens and blues
+- `warm` - golden white balance
+- `cool` - blue white balance
+- `tealOrange` - teal shadows, orange highlights
+- `film` - soft roll-off, muted greens
+- `matte` - lifted blacks, faded
+- `highContrast` - punchy and vivid
+- `blackAndWhite` - contrasty monochrome
+- `sepia` - brown-toned monochrome
+- `bleachBypass` - desaturated, harsh contrast
+- `dayForNight` - daylight to moonlit blue
+- `vintage` - faded warm tones
+- `moody` - darker, subdued greens and blues
 
-The same URLs are exported from `@remotion/luts` as `warm`, `cool`,
-`tealOrange`, `film`, `matte`, `highContrast`, `blackAndWhite`, `sepia`,
-`bleachBypass`, `dayForNight`, `vintage` and `moody`. `src` also accepts a
-`.cube` file in the public folder through `staticFile()`.
+Each export is about 850 kB of text, so import only the LUTs that a video uses.
 
 ### Inline LUT content
 
-The `content` parameter takes the complete file contents as a string instead
-of a URL. This example uses a small warm LUT inline:
+The `content` parameter takes the complete file contents as a string. This
+example uses a small warm LUT inline:
 
 ```tsx
 import {colorCorrection} from '@remotion/effects/color-correction';
@@ -207,7 +206,6 @@ LUT_3D_SIZE 2
   to `256`, followed by exactly `size ** 3` RGB rows. 1D LUTs are unsupported.
 - Optional `TITLE`, `DOMAIN_MIN`, `DOMAIN_MAX`, blank lines, and `#` comments are
   supported. Other LUT formats need conversion before use.
-- Pass either `src` or `content`. If both are set, `src` is used.
 - `lut()` has no strength/amount parameter. Use `disabled: true` to bypass it.
 
 ## Studio workflow
