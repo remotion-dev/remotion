@@ -1,7 +1,7 @@
 import minimist from '../vendor/minimist';
 import {
 	commandFlags,
-	isIgnoredPreviewFlagValue,
+	isIgnoredFlagValue,
 	type CommandLineFor,
 } from './command-flags';
 import {Log} from './log';
@@ -15,44 +15,131 @@ import {cliCommandHelp, getCliHelpValueFlags} from './print-help';
 
 export class CommandFlagError extends Error {}
 
+const importStrings = [
+	'_',
+	'config',
+	'composition',
+	'root-file',
+	'public-dir',
+	'package-manager',
+] as const;
+const commandStrings: Readonly<
+	Record<string, readonly (keyof CommandLineFor | '_')[]>
+> = {
+	gpu: ['config', 'browser-executable', 'user-agent'],
+	versions: ['config'],
+	elements: [
+		'_',
+		'config',
+		'element',
+		'composition',
+		'display-name',
+		'public-dir',
+		'package-manager',
+	],
+	'canvas-capture': importStrings,
+	'open-timeline': [...importStrings, 'media-dir', 'binaries-directory'],
+	whisper: ['_', 'config', 'log'],
+};
+
 const commands = Object.entries(commandFlags)
 	.map(([name, declaredFlags]) => {
 		const path = name.split(' ');
-		const flags = new Set<string>([...declaredFlags, 'help', 'q']);
+		const flags = new Set<string>([...declaredFlags, 'help']);
+		const subcommands = new Set(
+			cliCommandHelp
+				.filter((entry) => entry.path[0] === path[0])
+				.map((entry) => entry.path[1]),
+		);
+		const shortFlags = new Set<string>();
+		if (flags.has('quiet')) {
+			shortFlags.add('q');
+			flags.add('q');
+		}
+
+		const alias: Record<string, string> = {};
+		if (name === 'whisper install') {
+			alias.q = 'quiet';
+		}
+
+		if (flags.has('yes')) {
+			shortFlags.add('y');
+			flags.add('y');
+			alias.y = 'yes';
+		}
+
+		const boolean = [
+			...BooleanFlags,
+			...['dry-run', 'installed', 'yes', 'y'].filter((flag) => flags.has(flag)),
+		];
+		const string = [...StringFlags, ...(commandStrings[path[0]!] ?? [])];
 		const allowSeparateValue = (
 			flag: string,
 			positionalCount: number,
 			next: string,
 		) =>
 			flags.has(flag) ||
-			isIgnoredPreviewFlagValue(name, flag, next) ||
-			(positionalCount < path.length && next !== path[positionalCount]);
-		return {name, path, flags, allowSeparateValue};
+			isIgnoredFlagValue(name, flag, next) ||
+			(positionalCount < path.length &&
+				next !== path[positionalCount] &&
+				(positionalCount !== 1 || !subcommands.has(next)));
+		return {
+			name,
+			path,
+			flags,
+			shortFlags,
+			alias,
+			boolean,
+			string,
+			allowSeparateValue,
+		};
 	})
 	.sort((a, b) => b.path.length - a.path.length);
 
-const getCommandAt = (argv: string[], index: number, separator: number) =>
-	commands.find(({path, allowSeparateValue}) => {
-		if (path[0] !== argv[index]) {
-			return false;
-		}
+const getCommandAt = (argv: string[], index: number, separator: number) => {
+	const candidates = commands.filter(({path}) => path[0] === argv[index]);
+	const direct = candidates.find(({path}) =>
+		path.every((part, i) => part === argv[index + i]),
+	);
+	if (
+		direct ||
+		candidates.length === 0 ||
+		(separator !== -1 && index > separator)
+	) {
+		return direct;
+	}
 
-		if (path.every((part, i) => part === argv[index + i])) {
-			return true;
-		}
+	// A leading option value can itself be a subcommand, as in
+	// "elements --display-name use add-library <url>".
+	const afterRoot = argv.slice(index + 1);
+	let best: (typeof commands)[number] | undefined;
+	let bestScore = -1;
+	for (const command of candidates) {
+		let score = 0;
+		const positionals = minimist(afterRoot, {
+			boolean: command.boolean,
+			stopEarly: true,
+			onFlag: (flag) => {
+				if (command.flags.has(flag)) {
+					score++;
+				}
 
-		if (separator !== -1 && index > separator) {
-			return false;
-		}
-
-		const positionals = minimist(argv.slice(index + 1), {
-			boolean: BooleanFlags,
-			onFlag: () => false,
+				return false;
+			},
 			allowSeparateValue: (flag, count, next) =>
-				allowSeparateValue(flag, count + 1, next),
+				command.allowSeparateValue(flag, count + 1, next),
 		})._;
-		return path.slice(1).every((part, i) => part === positionals[i]);
-	});
+		if (
+			score > bestScore &&
+			command.path.slice(1).every((part, i) => part === positionals[i])
+		) {
+			best = command;
+			bestScore = score;
+		}
+	}
+
+	return best;
+};
 
 type LeadingValue = (flag: string, nextIndex: number) => boolean;
 
@@ -71,6 +158,11 @@ const commandNameValueFlags: ReadonlySet<string> = new Set([
 	'output',
 	'separate-audio-to',
 	'image-sequence-pattern',
+	'element',
+	'composition',
+	'display-name',
+	'root-file',
+	'media-dir',
 ] satisfies (keyof CommandLineFor)[]);
 
 const getCommandAfterLeadingFlags = (argv: string[], separator: number) => {
@@ -85,9 +177,12 @@ const getCommandAfterLeadingFlags = (argv: string[], separator: number) => {
 	}
 
 	const beforeSeparator = separator === -1 ? argv : argv.slice(0, separator);
-	const commandIndex = (allowLeadingValue: LeadingValue | null) => {
+	const commandIndex = (
+		allowLeadingValue: LeadingValue | null,
+		boolean: string[] = BooleanFlags,
+	) => {
 		const tail = minimist(beforeSeparator, {
-			boolean: BooleanFlags,
+			boolean,
 			stopEarly: true,
 			onFlag: () => false,
 			allowSeparateValue: allowLeadingValue
@@ -113,7 +208,9 @@ const getCommandAfterLeadingFlags = (argv: string[], separator: number) => {
 			legacyCommand?.flags ?? getCliHelpValueFlags(legacyRoot);
 		const allowLeadingValue: LeadingValue = (flag, nextIndex) =>
 			!commandsAt[nextIndex] || declaredFlags.has(flag);
-		if (commandIndex(allowLeadingValue) === legacyIndex) {
+		if (
+			commandIndex(allowLeadingValue, legacyCommand?.boolean) === legacyIndex
+		) {
 			if (!legacyCommand) {
 				return null;
 			}
@@ -134,7 +231,7 @@ const getCommandAfterLeadingFlags = (argv: string[], separator: number) => {
 				next.flags.has(flag) ||
 				(commandNameValueFlags.has(flag) && command.flags.has(flag))
 			);
-		});
+		}, command.boolean);
 		return commandsAt[index] === command ? [{command, index}] : [];
 	});
 	if (matches.length < 2) {
@@ -186,19 +283,35 @@ export const parseCommandFlags = (
 	const leading = argv[0]?.startsWith('-')
 		? getCommandAfterLeadingFlags(argv, separator)
 		: null;
-	const command = leading?.command ?? getCommandAt(argv, 0, separator);
+	let command = leading?.command ?? getCommandAt(argv, 0, separator);
 
 	if (!command) {
-		return null;
+		if (!argv.some((arg) => arg === '--help' || arg.startsWith('--help='))) {
+			return null;
+		}
+
+		const root = minimist(argv, {boolean: BooleanFlags});
+		if (!root.help || root._.length > 0) {
+			return null;
+		}
+
+		command = commands.find(({name}) => name === 'help')!;
 	}
 
 	const unknownFlags = new Set<string>();
 	let errorMessage: string | null = null;
 
 	const commandLine = minimist<CommandLineFor>(argv, {
-		boolean: BooleanFlags,
-		string: StringFlags,
-		default: booleanDefaults,
+		boolean: command.boolean,
+		string: command.string,
+		alias: command.alias,
+		default: {
+			...booleanDefaults,
+			'dry-run': null,
+			installed: null,
+			yes: null,
+			y: null,
+		},
 		allowSeparateValue: (flag, positionalCount, next, nextIndex) =>
 			positionalCount === 0 && leading
 				? nextIndex < leading.index
@@ -207,7 +320,9 @@ export const parseCommandFlags = (
 			const long = argument.startsWith('--');
 			const [argumentName = argument] = argument.split('=', 1);
 			const name = /^-[a-z]+$/i.test(argument) ? `-${flag}` : argumentName;
-			if (long ? command.flags.has(flag) : /^-q+$/.test(name)) {
+			if (
+				long ? command.flags.has(flag) : command.shortFlags.has(name.slice(1))
+			) {
 				return;
 			}
 
@@ -228,7 +343,7 @@ export const parseCommandFlags = (
 		},
 	});
 
-	if (!commandLine.help && errorMessage !== null) {
+	if (!commandLine.help && command.name !== 'help' && errorMessage !== null) {
 		throw new CommandFlagError(errorMessage);
 	}
 

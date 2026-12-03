@@ -13,9 +13,9 @@ import {BrowserSafeApis} from '@remotion/renderer/client';
 import {StudioServerInternals} from '@remotion/studio-server';
 import {getOpenTimelineFrameRate} from '@remotion/studio-shared';
 import {Internals} from 'remotion';
-import minimist from '../vendor/minimist';
 import {applyCompositionImport} from './apply-composition-import';
 import {chalk} from './chalk';
+import type {CommandLineFor} from './command-flags';
 import {getProjectCompositions} from './get-project-compositions';
 import {importCanvasCapture} from './import-canvas-capture';
 import {Log} from './log';
@@ -24,27 +24,17 @@ import {printHelp} from './print-help';
 export const importCompositionCommand = async ({
 	feature,
 	remotionRoot,
-	argv,
+	args,
+	commandLine,
 	logLevel,
 }: {
 	feature: 'canvas-capture' | 'open-timeline';
 	remotionRoot: string;
-	argv: string[];
+	args: string[];
+	commandLine: CommandLineFor<'canvas-capture import' | 'open-timeline import'>;
 	logLevel: LogLevel;
 }) => {
-	const commandLine = minimist(argv, {
-		string: [
-			'_',
-			'composition',
-			'root-file',
-			'media-dir',
-			'public-dir',
-			'package-manager',
-		],
-		boolean: ['dry-run', 'yes', 'help'],
-		alias: {y: 'yes'},
-	});
-	const [, command, inputFile, ...extraArgs] = commandLine._;
+	const [command, inputFile, ...extraArgs] = args;
 	if (commandLine.help || command === undefined) {
 		printHelp(logLevel, [feature, ...(command === undefined ? [] : [command])]);
 		return;
@@ -58,7 +48,7 @@ export const importCompositionCommand = async ({
 
 	const file = await realpath(path.resolve(inputFile));
 	const compositionId =
-		commandLine.composition ??
+		BrowserSafeApis.options.compositionIdOption.getValue({commandLine}).value ??
 		path
 			.basename(inputFile, path.extname(inputFile))
 			.replace(/[^a-zA-Z0-9\u4E00-\u9FFF-]+/g, '-')
@@ -73,13 +63,12 @@ export const importCompositionCommand = async ({
 		);
 	}
 
-	const explicitRootFile = commandLine['root-file'];
-	if (explicitRootFile !== undefined && !explicitRootFile) {
-		throw new Error('--root-file must name an existing root file.');
-	}
+	const explicitRootFile = BrowserSafeApis.options.rootFileOption.getValue({
+		commandLine,
+	}).value;
 
 	const requestedFile =
-		explicitRootFile === undefined
+		explicitRootFile === null
 			? null
 			: await realpath(path.resolve(remotionRoot, explicitRootFile));
 	const {entryPoint, project, compositions} = getProjectCompositions({
@@ -256,7 +245,7 @@ export const importCompositionCommand = async ({
 		);
 	}
 
-	if (commandLine['dry-run']) {
+	if (BrowserSafeApis.options.dryRunOption.getValue({commandLine}).value) {
 		const installedPackages = new Set(
 			Object.values(
 				StudioServerInternals.getInstalledDependencies(remotionRoot),

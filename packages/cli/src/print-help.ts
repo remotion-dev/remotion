@@ -20,6 +20,14 @@ const packagejson = require('../package.json');
 
 const rendererOptions = Object.values(BrowserSafeApis.options);
 
+const flagSyntax: Readonly<Record<string, string>> = {
+	composition: '--composition <id>',
+	'display-name': '--display-name <name>',
+	element: '--element <slug>',
+	'root-file': '--root-file <path>',
+	yes: '--yes, -y',
+};
+
 const cliOnlyOptions: Record<string, CommandHelpOption> = {
 	quiet: {
 		flag: '--quiet, -q, --q',
@@ -31,6 +39,9 @@ const options = (
 	flags: readonly string[],
 	descriptionOverrides: Record<string, string> = {},
 	imageFormat: 'video' | 'still' | 'both' | null = null,
+	optionOverrides: Readonly<
+		Record<string, (typeof rendererOptions)[number]>
+	> = {},
 ): (CommandHelpOption & {optionIds: readonly string[]})[] => {
 	return flags.map((flag) => {
 		const cliOnlyOption = cliOnlyOptions[flag];
@@ -39,20 +50,23 @@ const options = (
 		}
 
 		const rendererOption =
-			flag === 'image-format'
+			optionOverrides[flag] ??
+			(flag === 'image-format'
 				? imageFormat === 'video'
 					? BrowserSafeApis.options.videoImageFormatOption
 					: BrowserSafeApis.options.stillImageFormatOption
-				: rendererOptions.find((candidate) => candidate.cliFlag === flag);
+				: rendererOptions.find((candidate) => candidate.cliFlag === flag));
 		if (!rendererOption) {
 			throw new Error(`No CLI help metadata exists for --${flag}`);
 		}
 
+		const help = makeCommandHelpOption({
+			option: rendererOption,
+			description: descriptionOverrides[flag],
+		});
 		return {
-			...makeCommandHelpOption({
-				option: rendererOption,
-				description: descriptionOverrides[flag],
-			}),
+			...help,
+			flag: flagSyntax[flag] ?? help.flag,
 			optionIds:
 				flag === 'image-format' && imageFormat === 'both'
 					? [
@@ -64,32 +78,14 @@ const options = (
 	});
 };
 
-const compositionImportOptions = [
-	{
-		flag: '--composition <id>',
-		optionIds: [],
-		description: 'New composition ID (default: filename without extension).',
-	},
-	{
-		flag: '--root-file <path>',
-		optionIds: [],
-		description: 'Root file (default: detected automatically).',
-	},
-	{
-		flag: '--dry-run',
-		optionIds: [],
-		description:
-			'Preview the import without installing packages or writing files.',
-	},
-	...options(
-		['width', 'height', 'fps', 'public-dir', 'package-manager', 'log'],
-		{
-			width: 'Composition width (default: 1920).',
-			height: 'Composition height (default: 1080).',
-			fps: 'Composition FPS (default: 60 for Canvas Capture, 30 for OpenTimeline).',
-		},
-	),
-];
+const compositionImportDescriptions = {
+	composition: 'New composition ID (default: filename without extension).',
+	'root-file': 'Root file (default: detected automatically).',
+	'dry-run': 'Preview the import without installing packages or writing files.',
+	width: 'Composition width (default: 1920).',
+	height: 'Composition height (default: 1080).',
+	fps: 'Composition FPS (default: 60 for Canvas Capture, 30 for OpenTimeline).',
+};
 
 const studioOptions = options(
 	commandFlags.studio.filter((flag) => flag !== 'license-key'),
@@ -229,7 +225,7 @@ export const cliCommandHelp = [
 		args: '',
 		description: 'Print and validate versions of all Remotion packages.',
 		documentation: 'https://www.remotion.dev/docs/cli/versions',
-		options: options(['log']),
+		options: options(commandFlags.versions),
 	},
 	{
 		path: ['upgrade'],
@@ -257,49 +253,27 @@ export const cliCommandHelp = [
 		args: ' <url>',
 		description: 'Install an Element from an Element Library page.',
 		documentation: 'https://www.remotion.dev/docs/cli/elements/use',
-		options: [
+		options: options(
+			commandFlags['elements use'],
 			{
-				flag: '--element <slug>',
-				optionIds: [],
-				description: 'Element to install if the page contains several.',
+				element: 'Element to install if the page contains several.',
+				composition: 'Composition to add the Element to.',
+				overwrite: 'Replace an existing Element file with different contents.',
+				yes: 'Install without asking for confirmation.',
+				'dry-run': 'Preview the installation without changing files.',
 			},
-			{
-				flag: '--composition <id>',
-				optionIds: [],
-				description: 'Composition to add the Element to.',
-			},
-			{
-				flag: '--overwrite',
-				optionIds: [],
-				description:
-					'Replace an existing Element file with different contents.',
-			},
-			{
-				flag: '--yes, -y',
-				description: 'Install without asking for confirmation.',
-				optionIds: [],
-			},
-			{
-				flag: '--dry-run',
-				optionIds: [],
-				description: 'Preview the installation without changing files.',
-			},
-			...options(['public-dir', 'package-manager', 'log']),
-		],
+			null,
+			{overwrite: BrowserSafeApis.options.elementOverwriteOption},
+		),
 	},
 	{
 		path: [ELEMENTS_COMMAND, ADD_LIBRARY_COMMAND],
 		args: ' <url>',
 		description: 'Add an Element Library to the Remotion config file.',
 		documentation: 'https://www.remotion.dev/docs/cli/elements/add-library',
-		options: [
-			{
-				flag: '--display-name <name>',
-				optionIds: [],
-				description: 'Name of the library in Studio.',
-			},
-			...options(['config', 'log']),
-		],
+		options: options(commandFlags['elements add-library'], {
+			'display-name': 'Name of the library in Studio.',
+		}),
 	},
 	{
 		path: ['canvas-capture'],
@@ -314,7 +288,10 @@ export const cliCommandHelp = [
 		description:
 			'Import a Canvas Capture recording as an editable composition.',
 		documentation: 'https://www.remotion.dev/docs/cli/canvas-capture/import',
-		options: compositionImportOptions,
+		options: options(
+			commandFlags['canvas-capture import'],
+			compositionImportDescriptions,
+		),
 	},
 	{
 		path: ['open-timeline'],
@@ -328,10 +305,10 @@ export const cliCommandHelp = [
 		args: ' <file>',
 		description: 'Import an OpenTimelineIO file as an editable composition.',
 		documentation: 'https://www.remotion.dev/docs/cli/open-timeline/import',
-		options: [
-			...compositionImportOptions,
-			...options(['media-dir', 'binaries-directory']),
-		],
+		options: options(
+			commandFlags['open-timeline import'],
+			compositionImportDescriptions,
+		),
 	},
 	{
 		path: ['whisper'],
@@ -380,65 +357,46 @@ export const cliCommandHelp = [
 		args: ' <model>',
 		description: 'Download a Whisper model to the local cache.',
 		documentation: 'https://www.remotion.dev/docs/cli/whisper/install',
-		options: options(['log', 'quiet']),
+		options: options(commandFlags['whisper install']),
 	},
 	{
 		path: ['whisper', 'rm'],
 		args: ' <model>',
 		description: 'Remove a Whisper model from the local cache.',
 		documentation: 'https://www.remotion.dev/docs/cli/whisper/rm',
-		options: options(['log']),
+		options: options(commandFlags['whisper rm']),
 	},
 	{
 		path: ['whisper', 'rmall'],
 		args: '',
 		description: 'Remove all Whisper models from the local cache.',
 		documentation: 'https://www.remotion.dev/docs/cli/whisper/rmall',
-		options: [
-			{
-				flag: '--yes, -y',
-				optionIds: [],
-				description: 'Remove all models without asking for confirmation.',
-			},
-			...options(['log']),
-		],
+		options: options(commandFlags['whisper rmall'], {
+			yes: 'Remove all models without asking for confirmation.',
+		}),
 	},
 	{
 		path: ['whisper', 'ls'],
 		args: '',
 		description: 'List available Whisper models and their local cache status.',
 		documentation: 'https://www.remotion.dev/docs/cli/whisper/ls',
-		options: [
-			{
-				flag: '--installed',
-				optionIds: [],
-				description: 'Show only installed models.',
-			},
-			...options(['log']),
-		],
+		options: options(commandFlags['whisper ls'], {
+			installed: 'Show only installed models.',
+		}),
+	},
+	{
+		path: ['whisper', 'help'],
+		args: ' [command]',
+		description: 'Show help for Whisper commands.',
+		documentation: 'https://www.remotion.dev/docs/cli/whisper',
+		options: options(commandFlags['whisper help']),
 	},
 	{
 		path: [GPU_COMMAND],
 		args: '',
 		description: 'Print information about how Chrome uses the GPU.',
 		documentation: 'https://www.remotion.dev/docs/cli/gpu',
-		options: options([
-			'log',
-			'gl',
-			'chrome-mode',
-			'browser-executable',
-			'user-agent',
-			'disable-web-security',
-			'ignore-certificate-errors',
-			'chromium-flags',
-			'chromium-features',
-			'chromium-blink-features',
-			'enable-multiprocess-on-linux',
-			'timeout',
-			'disable-headless',
-			'dark-mode',
-			'quiet',
-		]),
+		options: options(commandFlags.gpu),
 	},
 	{
 		path: ['ffmpeg'],
@@ -459,7 +417,7 @@ export const cliCommandHelp = [
 		args: ' <command...>',
 		description: 'Print available commands and flags for the Remotion CLI.',
 		documentation: 'https://www.remotion.dev/docs/cli/help',
-		options: [],
+		options: options(commandFlags.help),
 	},
 ] satisfies readonly CommandHelpEntry[];
 

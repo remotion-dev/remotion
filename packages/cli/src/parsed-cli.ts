@@ -116,9 +116,27 @@ const {
 	preferLosslessOption,
 	enableLambdaInsights,
 	askAIOption,
+	compositionIdOption,
+	rootFileOption,
+	dryRunOption,
+	elementSlugOption,
+	elementLibraryDisplayNameOption,
+	yesOption,
+	installedWhisperModelsOption,
 }: typeof BrowserSafeApis.options = BrowserSafeApis.options;
 
 export type CommandLineOptions = {
+	[compositionIdOption.cliFlag]: TypeOfOption<typeof compositionIdOption>;
+	[rootFileOption.cliFlag]: TypeOfOption<typeof rootFileOption>;
+	[dryRunOption.cliFlag]: TypeOfOption<typeof dryRunOption>;
+	[elementSlugOption.cliFlag]: TypeOfOption<typeof elementSlugOption>;
+	[elementLibraryDisplayNameOption.cliFlag]: TypeOfOption<
+		typeof elementLibraryDisplayNameOption
+	>;
+	[yesOption.cliFlag]: TypeOfOption<typeof yesOption>;
+	[installedWhisperModelsOption.cliFlag]: TypeOfOption<
+		typeof installedWhisperModelsOption
+	>;
 	[binariesDirectoryOption.cliFlag]: TypeOfOption<
 		typeof binariesDirectoryOption
 	>;

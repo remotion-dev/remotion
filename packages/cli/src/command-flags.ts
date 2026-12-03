@@ -39,11 +39,21 @@ const studioPreviewFlags = [
 	...studioToggleFlags,
 ] as const;
 
-export const isIgnoredPreviewFlagValue = (
+export const isIgnoredFlagValue = (
 	command: string,
 	flag: string,
 	value: string,
 ) => {
+	if (
+		command === 'canvas-capture import' ||
+		command === 'open-timeline import'
+	) {
+		return (
+			(flag === 'yes' || flag === 'y') &&
+			(value === 'true' || value === 'false')
+		);
+	}
+
 	if (!['render', 'still', 'compositions', 'benchmark'].includes(command)) {
 		return false;
 	}
@@ -162,7 +172,62 @@ const studioFlags = [
 	...renderDefaultFlags,
 ] as const;
 
+const configAndLogFlags = ['config', 'log'] as const;
+
+const compositionImportFlags = [
+	'composition',
+	'root-file',
+	'dry-run',
+	'width',
+	'height',
+	'fps',
+	'public-dir',
+	'package-manager',
+	...configAndLogFlags,
+] as const;
+
 export const commandFlags = {
+	help: [],
+	versions: configAndLogFlags,
+	gpu: [
+		...configAndLogFlags,
+		'gl',
+		'chrome-mode',
+		'browser-executable',
+		'user-agent',
+		'disable-web-security',
+		'ignore-certificate-errors',
+		'chromium-flags',
+		'chromium-features',
+		'chromium-blink-features',
+		'enable-multiprocess-on-linux',
+		'timeout',
+		'disable-headless',
+		'dark-mode',
+		'quiet',
+	],
+	'elements use': [
+		'element',
+		'composition',
+		'overwrite',
+		'yes',
+		'dry-run',
+		'public-dir',
+		'package-manager',
+		...configAndLogFlags,
+	],
+	'elements add-library': ['display-name', ...configAndLogFlags],
+	'canvas-capture import': compositionImportFlags,
+	'open-timeline import': [
+		...compositionImportFlags,
+		'media-dir',
+		'binaries-directory',
+	],
+	'whisper ls': ['installed', ...configAndLogFlags],
+	'whisper install': [...configAndLogFlags, 'quiet'],
+	'whisper rm': configAndLogFlags,
+	'whisper rmall': ['yes', ...configAndLogFlags],
+	'whisper help': configAndLogFlags,
 	'browser ensure': [
 		'browser-executable',
 		'chrome-mode',
