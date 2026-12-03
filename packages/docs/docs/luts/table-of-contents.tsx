@@ -18,7 +18,7 @@ export const TableOfContents: React.FC = () => {
 							}}
 						>
 							<img
-								src={getLutPreview(name, 'sunset')}
+								src={getLutPreview(name, 'wildlife')}
 								alt=""
 								loading="lazy"
 								style={{

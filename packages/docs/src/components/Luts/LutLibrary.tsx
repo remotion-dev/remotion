@@ -53,7 +53,7 @@ export const LutLibrary: React.FC = () => {
 										draggable={false}
 										loading="lazy"
 										decoding="async"
-										src={getLutPreview(name, 'sunset')}
+										src={getLutPreview(name, 'wildlife')}
 									/>
 									<img
 										alt=""
@@ -62,7 +62,7 @@ export const LutLibrary: React.FC = () => {
 										draggable={false}
 										loading="lazy"
 										decoding="async"
-										src={getLutPreview(null, 'sunset')}
+										src={getLutPreview(null, 'wildlife')}
 									/>
 									<span className={lutStyles.badge}>Original</span>
 								</div>
