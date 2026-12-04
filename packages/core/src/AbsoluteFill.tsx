@@ -112,16 +112,6 @@ const AbsoluteFillWithTiming: React.FC<
 				loop={loop}
 				freeze={freeze}
 				durationInFrames={durationInFrames}
-				_remotionInternalInheritTiming={
-					durationInFrames === undefined &&
-					from === undefined &&
-					trimBefore === undefined &&
-					playbackRate === undefined &&
-					loop === undefined &&
-					freeze === undefined &&
-					premountFor === undefined &&
-					postmountFor === undefined
-				}
 				hidden={hidden}
 				name={name ?? '<AbsoluteFill>'}
 				showInTimeline={showInTimeline ?? true}
