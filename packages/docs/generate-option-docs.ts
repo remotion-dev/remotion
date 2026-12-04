@@ -39,12 +39,20 @@ const generateOptionDocs = async () => {
 		path.join(__dirname, '../renderer/src/options/index.tsx'),
 		'utf8',
 	);
-	const sourceFiles = new Map(
-		Array.from(
-			registrySource.matchAll(/import \{(\w+)\} from '\.\/(.+)';/g),
-			(match) => [match[1], match[2]],
-		),
-	);
+	const sourceFiles = new Map<string, string>();
+	for (const [, names, source] of registrySource.matchAll(
+		/import\s*\{([^}]+)\}\s*from '\.\/([^']+)';/g,
+	)) {
+		for (const specifier of names.split(',')) {
+			const localName = specifier
+				.trim()
+				.split(/\s+as\s+/)
+				.pop();
+			if (localName) {
+				sourceFiles.set(localName, source);
+			}
+		}
+	}
 
 	for (const option of options) {
 		if (!/^[a-z0-9-]+$/.test(option.id) || files.has(`${option.id}.mdx`)) {

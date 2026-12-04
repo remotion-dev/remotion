@@ -26,7 +26,7 @@ import {NoReactInternals} from 'remotion/no-react';
 import {internalDownloadMedia} from '../../../api/download-media';
 import {validateOutputPath} from '../../../shared/validate-output-path';
 import {validateMaxRetries} from '../../../shared/validate-retries';
-import {parsedLambdaCli} from '../../args';
+import type {LambdaCommandLine} from '../../args';
 import {getAwsRegion} from '../../get-aws-region';
 import {findFunctionName} from '../../helpers/find-function-name';
 import {parseChunksFlag} from '../../helpers/get-chunks-from-cli';
@@ -91,15 +91,17 @@ const {
 } = BrowserSafeApis.options;
 
 export const renderCommand = async ({
+	commandLine,
 	args,
 	remotionRoot,
 	logLevel,
 }: {
+	commandLine: LambdaCommandLine;
 	args: string[];
 	remotionRoot: string;
 	logLevel: LogLevel;
 }) => {
-	const licenseKey = CliInternals.getLicenseKey();
+	const licenseKey = CliInternals.getLicenseKey(commandLine);
 	const serveUrl = args[0];
 	if (!serveUrl) {
 		Log.error({indent: false, logLevel}, 'No serve URL passed.');
@@ -115,14 +117,17 @@ export const renderCommand = async ({
 		quit(1);
 	}
 
-	const region = getAwsRegion();
+	const region = getAwsRegion(commandLine);
 
 	const {envVariables, frameRange, inputProps, selectedFrames} =
-		CliInternals.getCliOptions({
-			isStill: false,
-			logLevel,
-			indent: false,
-		});
+		CliInternals.getCliOptions(
+			{
+				isStill: false,
+				logLevel,
+				indent: false,
+			},
+			commandLine,
+		);
 	if (
 		selectedFrames !== null ||
 		(Array.isArray(frameRange) && Array.isArray(frameRange[0]))
@@ -133,8 +138,7 @@ export const renderCommand = async ({
 	}
 
 	const shouldOutputImageSequence =
-		Boolean(CliInternals.parsedCli.sequence) ||
-		ConfigInternals.getShouldOutputImageSequence(null);
+		BrowserSafeApis.options.imageSequenceOption.getValue({commandLine}).value;
 	const downloadName = args[2] ?? null;
 	if (downloadName) {
 		validateOutputPath({
@@ -145,150 +149,86 @@ export const renderCommand = async ({
 
 	const singleFrameRange = frameRange as SingleFrameRange | null;
 	const enableCancellation = enableCancellationOption.getValue({
-		commandLine: CliInternals.parsedCli,
+		commandLine,
 	}).value;
 
-	const height = overrideHeightOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
-	const width = overrideWidthOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
-	const fps = overrideFpsOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
-	const durationInFrames = overrideDurationOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
+	const height = overrideHeightOption.getValue({commandLine}).value;
+	const width = overrideWidthOption.getValue({commandLine}).value;
+	const fps = overrideFpsOption.getValue({commandLine}).value;
+	const durationInFrames = overrideDurationOption.getValue({commandLine}).value;
 
-	const pixelFormat = pixelFormatOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
+	const pixelFormat = pixelFormatOption.getValue({commandLine}).value;
 	const browserExecutable = browserExecutableOption.getValue({
-		commandLine: CliInternals.parsedCli,
+		commandLine,
 	}).value;
-	const everyNthFrame = everyNthFrameOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
-	const proResProfile = proResProfileOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
-	const userAgent = userAgentOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
+	const everyNthFrame = everyNthFrameOption.getValue({commandLine}).value;
+	const proResProfile = proResProfileOption.getValue({commandLine}).value;
+	const userAgent = userAgentOption.getValue({commandLine}).value;
 	const disableWebSecurity = disableWebSecurityOption.getValue({
-		commandLine: CliInternals.parsedCli,
+		commandLine,
 	}).value;
 	const ignoreCertificateErrors = ignoreCertificateErrorsOption.getValue({
-		commandLine: CliInternals.parsedCli,
+		commandLine,
 	}).value;
-	const x264Preset = x264Option.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
-	const audioBitrate = audioBitrateOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
+	const x264Preset = x264Option.getValue({commandLine}).value;
+	const audioBitrate = audioBitrateOption.getValue({commandLine}).value;
 	const offthreadVideoCacheSizeInBytes =
-		offthreadVideoCacheSizeInBytesOption.getValue({
-			commandLine: CliInternals.parsedCli,
-		}).value;
+		offthreadVideoCacheSizeInBytesOption.getValue({commandLine}).value;
 	const mediaCacheSizeInBytes = mediaCacheSizeInBytesOption.getValue({
-		commandLine: CliInternals.parsedCli,
+		commandLine,
 	}).value;
 	const preferredEffectBackend = preferredEffectBackendOption.getValue({
-		commandLine: CliInternals.parsedCli,
+		commandLine,
 	}).value;
 	const offthreadVideoThreads = offthreadVideoThreadsOption.getValue({
-		commandLine: CliInternals.parsedCli,
+		commandLine,
 	}).value;
-	const scale = scaleOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
-	const crfSetting = crfOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	});
+	const scale = scaleOption.getValue({commandLine}).value;
+	const crfSetting = crfOption.getValue({commandLine});
 	const disableSharedMemoryCapture = disableSharedMemoryCaptureOption.getValue({
-		commandLine: CliInternals.parsedCli,
+		commandLine,
 	}).value;
-	const gopSize = gopSizeOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
+	const gopSize = gopSizeOption.getValue({commandLine}).value;
 	const proResBitsPerMacroblock =
 		BrowserSafeApis.options.proResBitsPerMacroblockOption.getValue({
-			commandLine: CliInternals.parsedCli,
+			commandLine,
 		}).value;
-	const jpegQuality = jpegQualityOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
-	const videoBitrate = videoBitrateOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
-	const muted = mutedOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
-	const colorSpace = colorSpaceOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
-	const deleteAfter = deleteAfterOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
+	const jpegQuality = jpegQualityOption.getValue({commandLine}).value;
+	const videoBitrate = videoBitrateOption.getValue({commandLine}).value;
+	const muted = mutedOption.getValue({commandLine}).value;
+	const colorSpace = colorSpaceOption.getValue({commandLine}).value;
+	const deleteAfter = deleteAfterOption.getValue({commandLine}).value;
 	const enableMultiProcessOnLinux = enableMultiprocessOnLinuxOption.getValue({
-		commandLine: CliInternals.parsedCli,
+		commandLine,
 	}).value;
-	const gl = glOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
-	const headless = headlessOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
-	const numberOfGifLoops = numberOfGifLoopsOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
-	const encodingMaxRate = encodingMaxRateOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
+	const gl = glOption.getValue({commandLine}).value;
+	const headless = headlessOption.getValue({commandLine}).value;
+	const numberOfGifLoops = numberOfGifLoopsOption.getValue({commandLine}).value;
+	const encodingMaxRate = encodingMaxRateOption.getValue({commandLine}).value;
 	const encodingBufferSize = encodingBufferSizeOption.getValue({
-		commandLine: CliInternals.parsedCli,
+		commandLine,
 	}).value;
 	const timeoutInMilliseconds = delayRenderTimeoutInMillisecondsOption.getValue(
-		{
-			commandLine: CliInternals.parsedCli,
-		},
+		{commandLine},
 	).value;
-	const overwrite = overwriteOption.getValue(
-		{
-			commandLine: CliInternals.parsedCli,
-		},
-		false,
-	).value;
+	const overwrite = overwriteOption.getValue({commandLine}, false).value;
 	const binariesDirectory = binariesDirectoryOption.getValue({
-		commandLine: CliInternals.parsedCli,
+		commandLine,
 	}).value;
-	const preferLossless = preferLosslessOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
-	const metadata = metadataOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
-	const sampleRate = sampleRateOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
-	const darkMode = darkModeOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
-	const audioCodec = audioCodecOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
+	const preferLossless = preferLosslessOption.getValue({commandLine}).value;
+	const metadata = metadataOption.getValue({commandLine}).value;
+	const sampleRate = sampleRateOption.getValue({commandLine}).value;
+	const darkMode = darkModeOption.getValue({commandLine}).value;
+	const audioCodec = audioCodecOption.getValue({commandLine}).value;
 
 	const chromiumOptions: Required<ChromiumOptions> = {
-		flags: BrowserSafeApis.options.chromiumFlagsOption.getValue({
-			commandLine: CliInternals.parsedCli,
-		}).value,
+		flags: BrowserSafeApis.options.chromiumFlagsOption.getValue({commandLine})
+			.value,
 		features: BrowserSafeApis.options.chromiumFeaturesOption.getValue({
-			commandLine: CliInternals.parsedCli,
+			commandLine,
 		}).value,
 		blinkFeatures: BrowserSafeApis.options.chromiumBlinkFeaturesOption.getValue(
-			{commandLine: CliInternals.parsedCli},
+			{commandLine},
 		).value,
 		disableWebSecurity,
 		enableMultiProcessOnLinux,
@@ -315,10 +255,12 @@ export const renderCommand = async ({
 			);
 		}
 
+		const port =
+			ConfigInternals.getRendererPortFromConfigFileAndCliFlag(commandLine);
 		const server = await RenderInternals.prepareServer({
 			offthreadVideoThreads: 1,
 			indent: false,
-			port: ConfigInternals.getRendererPortFromConfigFileAndCliFlag(),
+			port,
 			remotionRoot,
 			logLevel,
 			webpackConfigOrServeUrl: serveUrl,
@@ -348,7 +290,7 @@ export const renderCommand = async ({
 						staticBase: null,
 						data: inputProps,
 					}).serializedString,
-				port: ConfigInternals.getRendererPortFromConfigFileAndCliFlag(),
+				port,
 				puppeteerInstance: undefined,
 				serveUrlOrWebpackUrl: serveUrl,
 				timeoutInMilliseconds,
@@ -360,7 +302,7 @@ export const renderCommand = async ({
 				onBrowserDownload: CliInternals.defaultBrowserDownloadProgress({
 					indent,
 					logLevel,
-					quiet: CliInternals.quietFlagProvided(),
+					quiet: CliInternals.quietFlagProvided(commandLine),
 					onProgress: () => undefined,
 				}),
 				chromeMode: 'headless-shell',
@@ -371,29 +313,25 @@ export const renderCommand = async ({
 	}
 
 	const outName = shouldOutputImageSequence
-		? (parsedLambdaCli['output-prefix'] ?? parsedLambdaCli['out-name'])
-		: parsedLambdaCli['out-name'];
+		? (commandLine['output-prefix'] ?? commandLine['out-name'])
+		: commandLine['out-name'];
 	const s3OutputProvider = getS3OutputProviderFromCli({
-		endpoint: parsedLambdaCli['s3-output-provider-endpoint'],
-		region: parsedLambdaCli['s3-output-provider-region'],
+		endpoint: commandLine['s3-output-provider-endpoint'],
+		region: commandLine['s3-output-provider-region'],
 		forcePathStyle:
-			parsedLambdaCli['s3-output-provider-force-path-style'] || undefined,
+			commandLine['s3-output-provider-force-path-style'] || undefined,
 	});
 	const resolvedOutName = makeOutNameWithCustomCredentials({
-		bucketName: parsedLambdaCli['force-bucket-name'],
+		bucketName: commandLine['force-bucket-name'],
 		key: outName,
 		s3OutputProvider,
 	});
-	const separateAudioTo = separateAudioOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
+	const separateAudioTo = separateAudioOption.getValue({commandLine}).value;
 
 	const {value: codec, source: reason} = shouldOutputImageSequence
 		? {value: null, source: 'image sequence'}
 		: videoCodecOption.getValue(
-				{
-					commandLine: CliInternals.parsedCli,
-				},
+				{commandLine},
 				{
 					downloadName,
 					outName: outName ?? null,
@@ -415,9 +353,7 @@ export const renderCommand = async ({
 				});
 
 	const imageFormat = BrowserSafeApis.options.videoImageFormatOption.getValue(
-		{
-			commandLine: CliInternals.parsedCli,
-		},
+		{commandLine},
 		{
 			codec: codec ?? undefined,
 			uiVideoImageFormat: null,
@@ -428,21 +364,24 @@ export const renderCommand = async ({
 		throw new Error('Expected image format to be resolved');
 	}
 
-	const functionName = await findFunctionName({logLevel});
+	const functionName = await findFunctionName({logLevel, commandLine});
 
-	const maxRetries = parsedLambdaCli['max-retries'] ?? DEFAULT_MAX_RETRIES;
+	const maxRetries = commandLine['max-retries'] ?? DEFAULT_MAX_RETRIES;
 	validateMaxRetries(maxRetries);
 
-	const privacy = parsedLambdaCli.privacy ?? DEFAULT_OUTPUT_PRIVACY;
+	const privacy = commandLine.privacy ?? DEFAULT_OUTPUT_PRIVACY;
 	LambdaClientInternals.validatePrivacy(privacy, true);
-	const framesPerLambda = parsedLambdaCli['frames-per-lambda'] ?? undefined;
-	const concurrency = parsedLambdaCli['concurrency'] ?? undefined;
-	const concurrencyPerLambda = parsedLambdaCli['concurrency-per-lambda'] ?? 1;
-	const chunks = parseChunksFlag(parsedLambdaCli[chunksOption.cliFlag]);
-	const rendererFunctionName =
-		parsedLambdaCli['renderer-function-name'] ?? null;
+	const framesPerLambda = commandLine['frames-per-lambda'] ?? undefined;
+	const concurrency = commandLine['concurrency'] ?? undefined;
+	const concurrencyPerLambda = commandLine['concurrency-per-lambda'] ?? 1;
+	const chunks = parseChunksFlag(commandLine[chunksOption.cliFlag]);
+	const rendererFunctionName = commandLine['renderer-function-name'] ?? null;
 
-	const webhookCustomData = getWebhookCustomData(logLevel);
+	const webhookCustomData = getWebhookCustomData(
+		commandLine[BrowserSafeApis.options.webhookCustomDataOption.cliFlag] ??
+			null,
+		logLevel,
+	);
 
 	const renderInput: Parameters<
 		typeof LambdaClientInternals.internalRenderMediaOnLambdaRaw
@@ -465,7 +404,7 @@ export const renderCommand = async ({
 							: resolvedOutName,
 					imageSequencePattern:
 						BrowserSafeApis.options.imageSequencePatternOption.getValue({
-							commandLine: CliInternals.parsedCli,
+							commandLine,
 						}).value,
 				}
 			: {type: 'media'},
@@ -505,15 +444,15 @@ export const renderCommand = async ({
 		forceWidth: width,
 		forceFps: fps,
 		forceDurationInFrames: durationInFrames,
-		webhook: parsedLambdaCli.webhook
+		webhook: commandLine.webhook
 			? {
-					url: parsedLambdaCli.webhook,
-					secret: parsedLambdaCli['webhook-secret'] ?? null,
+					url: commandLine.webhook,
+					secret: commandLine['webhook-secret'] ?? null,
 					customData: webhookCustomData,
 				}
 			: null,
 		rendererFunctionName,
-		forceBucketName: parsedLambdaCli['force-bucket-name'] ?? null,
+		forceBucketName: commandLine['force-bucket-name'] ?? null,
 		audioCodec,
 		deleteAfter: deleteAfter ?? null,
 		colorSpace,
@@ -525,19 +464,17 @@ export const renderCommand = async ({
 		x264Preset: x264Preset ?? null,
 		preferLossless,
 		indent: false,
-		forcePathStyle: parsedLambdaCli['force-path-style'] ?? false,
+		forcePathStyle: commandLine['force-path-style'] ?? false,
 		metadata: metadata ?? null,
 		licenseKey,
-		storageClass: parsedLambdaCli['storage-class'] ?? null,
+		storageClass: commandLine['storage-class'] ?? null,
 		requestHandler: null,
-		isProduction:
-			isProductionOption.getValue({commandLine: CliInternals.parsedCli})
-				.value ?? false,
+		isProduction: isProductionOption.getValue({commandLine}).value ?? false,
 		sampleRate,
 	};
 
 	const progressBar = CliInternals.createOverwriteableCliOutput({
-		quiet: CliInternals.quietFlagProvided(),
+		quiet: CliInternals.quietFlagProvided(commandLine),
 		cancelSignal: null,
 		// No browser logs in Lambda
 		updatesDontOverwrite: false,
@@ -569,7 +506,7 @@ export const renderCommand = async ({
 					bucketName: res.bucketName,
 					region,
 					renderId: res.renderId,
-					forcePathStyle: parsedLambdaCli['force-path-style'] ?? false,
+					forcePathStyle: commandLine['force-path-style'] ?? false,
 					requestHandler: null,
 				});
 			} catch (err) {
@@ -591,7 +528,7 @@ export const renderCommand = async ({
 		Log.info(
 			{indent: false, logLevel},
 			CliInternals.chalk.gray(
-				`Bucket: ${CliInternals.makeHyperlink({text: res.bucketName, fallback: res.bucketName, url: LambdaClientInternals.getS3BucketUrl({region: getAwsRegion(), bucketName: res.bucketName})})}`,
+				`Bucket: ${CliInternals.makeHyperlink({text: res.bucketName, fallback: res.bucketName, url: LambdaClientInternals.getS3BucketUrl({region, bucketName: res.bucketName})})}`,
 			),
 		);
 		if (enableCancellation) {
@@ -603,7 +540,7 @@ export const renderCommand = async ({
 		Log.info(
 			{indent: false, logLevel},
 			CliInternals.chalk.gray(
-				`Function: ${CliInternals.makeHyperlink({text: functionName, fallback: functionName, url: LambdaClientInternals.getLambdaFunctionUrl({region: getAwsRegion(), functionName})})}`,
+				`Function: ${CliInternals.makeHyperlink({text: functionName, fallback: functionName, url: LambdaClientInternals.getLambdaFunctionUrl({region, functionName})})}`,
 			),
 		);
 		Log.info(
@@ -733,7 +670,7 @@ export const renderCommand = async ({
 				output: 'main',
 				bucketName: res.bucketName,
 				outPath: downloadName,
-				region: getAwsRegion(),
+				region,
 				renderId: res.renderId,
 				logLevel,
 				onProgress: ({downloaded, totalSize}) => {
@@ -749,7 +686,7 @@ export const renderCommand = async ({
 						false,
 					);
 				},
-				forcePathStyle: parsedLambdaCli['force-path-style'],
+				forcePathStyle: commandLine['force-path-style'] ?? false,
 				signal: new AbortController().signal,
 				customCredentials: s3OutputProvider,
 				requestHandler: null,
@@ -770,7 +707,7 @@ export const renderCommand = async ({
 
 		const outputUrl = newStatus.outputSequence
 			? `${LambdaClientInternals.getS3BucketUrl({
-					region: getAwsRegion(),
+					region,
 					bucketName: newStatus.outputSequence.bucketName,
 				})}&prefix=${encodeURIComponent(newStatus.outputSequence.keyPrefix)}`
 			: (newStatus.outputFile as string);

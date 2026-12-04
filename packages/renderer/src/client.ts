@@ -16,7 +16,7 @@ import {getExtensionOfFilename} from './get-extension-of-filename';
 import {validStillImageFormats, validVideoImageFormats} from './image-format';
 import {DEFAULT_JPEG_QUALITY} from './jpeg-quality';
 import {logLevels} from './log-level';
-import {allOptions} from './options';
+import {allOptions, lambdaCliOptions} from './options';
 import {
 	defaultAudioCodecs,
 	getExtensionFromAudioCodec,
@@ -80,6 +80,7 @@ export const BrowserSafeApis = {
 	defaultCodecsForFileExtension,
 	validateOutputFilename,
 	options: allOptions,
+	lambdaCliOptions,
 	validColorSpaces,
 	optionsMap,
 	codecSupportsCrf,

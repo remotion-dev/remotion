@@ -6,6 +6,7 @@ export const lambdaCommand = async (
 	remotionRoot: string,
 	args: string[],
 	logLevel: LogLevel,
+	commandLine: Record<string, unknown>,
 ) => {
 	try {
 		const path = require.resolve('@remotion/lambda', {
@@ -13,7 +14,12 @@ export const lambdaCommand = async (
 		});
 		const {LambdaInternals} = require(path);
 
-		await LambdaInternals.executeCommand(args, remotionRoot, logLevel);
+		await LambdaInternals.executeCommand(
+			args,
+			remotionRoot,
+			logLevel,
+			commandLine,
+		);
 		process.exit(0);
 	} catch (err) {
 		const manager = StudioServerInternals.getPackageManager({

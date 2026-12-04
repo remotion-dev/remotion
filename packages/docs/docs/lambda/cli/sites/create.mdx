@@ -50,11 +50,15 @@ If you are rendering on Lambda, you can also pass the site Name (in this case `a
 
 ## `--region`
 
-The [AWS region](/docs/lambda/region-selection) to select. Both project and function should be in this region.
+<Options id="region" cli />
+
+The project and the Lambda function must use the same region. See [how Remotion selects an AWS region](/docs/lambda/region-selection).
 
 ## `--site-name`
 
-Uploads the project to a specific directory and returns a deterministic URL. If a site already existed under this name, it will be overwritten. Can only contain the following characters: `0-9`, `a-z`, `A-Z`, `-`, `!`, `_`, `.`, `*`, `'`, `(`, `)`
+<Options id="site-name" cli />
+
+The name gives the site a deterministic URL. Deploying again with the same name overwrites the existing site. Can only contain the following characters: `0-9`, `a-z`, `A-Z`, `-`, `!`, `_`, `.`, `*`, `'`, `(`, `)`
 
 ```
 npx remotion lambda sites create src/index.ts --site-name=my-project
@@ -62,11 +66,15 @@ npx remotion lambda sites create src/index.ts --site-name=my-project
 
 ## `--force-bucket-name`<AvailableFrom v="3.3.42" />
 
-Specify a specific bucket name to be used. [This is not recommended](/docs/lambda/multiple-buckets), instead let Remotion discover the right bucket automatically.
+<Options id="force-bucket-name" cli />
+
+Remotion recommends [automatic bucket discovery](/docs/lambda/multiple-buckets).
 
 ## `--privacy`<AvailableFrom v="3.3.97" />
 
-Either `public` (default) or `no-acl` if you are not using ACL. Sites must have a public URL to be able to be rendered on Lambda, since the headless browser opens that URL.
+<Options id="lambda-site-privacy" cli />
+
+The site must have a public URL so the headless browser can open it. Choose `no-acl` for buckets that do not accept ACLs.
 
 ## `--public-dir`<AvailableFrom v="4.0.140" />
 
@@ -86,4 +94,4 @@ Either `public` (default) or `no-acl` if you are not using ACL. Sites must have 
 
 ## `--force-path-style`<AvailableFrom v="4.0.202" />
 
-Passes `forcePathStyle` to the AWS S3 client.
+<Options id="force-path-style" cli />

@@ -1,6 +1,7 @@
 import {CliInternals} from '@remotion/cli';
 import {BINARY_NAME} from '@remotion/lambda-client/constants';
 import type {LogLevel} from '@remotion/renderer';
+import type {LambdaCommandLine} from '../../args';
 import {quit} from '../../helpers/quit';
 import {FUNCTIONS_COMMAND} from '../command-names';
 import {FUNCTIONS_DEPLOY_SUBCOMMAND, functionsDeploySubcommand} from './deploy';
@@ -58,25 +59,28 @@ const printFunctionsHelp = (logLevel: LogLevel) => {
 export const functionsCommand = ({
 	args,
 	logLevel,
+	commandLine,
 }: {
 	args: string[];
 	logLevel: LogLevel;
+	commandLine: LambdaCommandLine;
 }) => {
 	if (args[0] === FUNCTIONS_LS_SUBCOMMAND) {
-		return functionsLsCommand({logLevel});
+		return functionsLsCommand({logLevel, commandLine});
 	}
 
 	if (args[0] === FUNCTIONS_RM_SUBCOMMAND) {
-		return functionsRmCommand(args.slice(1), logLevel);
+		return functionsRmCommand(args.slice(1), logLevel, commandLine);
 	}
 
 	if (args[0] === FUNCTIONS_RMALL_SUBCOMMAND) {
-		return functionsRmallCommand({logLevel});
+		return functionsRmallCommand({logLevel, commandLine});
 	}
 
 	if (args[0] === FUNCTIONS_DEPLOY_SUBCOMMAND) {
 		return functionsDeploySubcommand({
 			logLevel,
+			commandLine,
 		});
 	}
 

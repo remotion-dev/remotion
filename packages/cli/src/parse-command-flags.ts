@@ -1,3 +1,4 @@
+import {BrowserSafeApis} from '@remotion/renderer/client';
 import minimist from '../vendor/minimist';
 import {packagesSupportedByAdd} from './add';
 import {
@@ -5,6 +6,7 @@ import {
 	isIgnoredFlagValue,
 	type CommandLineFor,
 } from './command-flags';
+import {getLambdaCliOption, lambdaCommandFlags} from './lambda-command-flags';
 import {Log} from './log';
 import {
 	BooleanFlags,
@@ -45,14 +47,52 @@ const commandStrings: Readonly<
 	whisper: ['_', 'config', 'log'],
 };
 
-const commands = Object.entries(commandFlags)
+const lambdaOptions = Object.values(BrowserSafeApis.lambdaCliOptions);
+const lambdaStrings = [
+	'_',
+	'config',
+	'props',
+	'env-file',
+	'public-dir',
+	'webhook-custom-data',
+	'chunks',
+	'user-agent',
+	'browser-executable',
+	'binaries-directory',
+	'separate-audio-to',
+	'image-sequence-pattern',
+	'license-key',
+	'public-license-key',
+	...lambdaOptions
+		.filter((option) => typeof option.type === 'string')
+		.map((option) => option.cliFlag),
+];
+
+const lambdaBooleans = [
+	'f',
+	'enable-v5-runtime',
+	...lambdaOptions
+		.filter((option) => typeof option.type === 'boolean')
+		.map((option) => option.cliFlag),
+];
+
+const commandPaths = [
+	...cliCommandHelp.map(({path}) => path),
+	...Object.keys(lambdaCommandFlags).map((name) => name.split(' ')),
+];
+const commands = Object.entries({...commandFlags, ...lambdaCommandFlags})
 	.map(([name, declaredFlags]) => {
 		const path = name.split(' ');
 		const flags = new Set<string>([...declaredFlags, 'help']);
-		const subcommands = new Set(
-			cliCommandHelp
-				.filter((entry) => entry.path[0] === path[0])
-				.map((entry) => entry.path[1]),
+		const subcommands = path.map(
+			(_part, depth) =>
+				new Set(
+					commandPaths
+						.filter((parts) =>
+							path.slice(0, depth).every((part, i) => parts[i] === part),
+						)
+						.map((parts) => parts[depth]),
+				),
 		);
 		const shortFlags = new Set<string>();
 		const alias: Record<string, string> = {};
@@ -62,6 +102,12 @@ const commands = Object.entries(commandFlags)
 			alias.q = 'quiet';
 		}
 
+		if (flags.has('force')) {
+			shortFlags.add('f');
+			flags.add('f');
+			alias.f = 'force';
+		}
+
 		if (flags.has('yes')) {
 			shortFlags.add('y');
 			flags.add('y');
@@ -69,13 +115,27 @@ const commands = Object.entries(commandFlags)
 		}
 
 		const forwardsToPackageManager = name === 'add' || name === 'upgrade';
+		const isLambda = path[0] === 'lambda';
+		const lambdaOperands =
+			name === 'lambda render' || name === 'lambda still'
+				? 2
+				: name === 'lambda compositions'
+					? 1
+					: 0;
 		const boolean = [
 			...BooleanFlags.filter(
-				(flag) => !forwardsToPackageManager || flags.has(flag),
+				(flag) => (!forwardsToPackageManager && !isLambda) || flags.has(flag),
 			),
-			...['dry-run', 'installed', 'yes', 'y'].filter((flag) => flags.has(flag)),
+			...['dry-run', 'installed', 'yes', 'y', ...lambdaBooleans].filter(
+				(flag) => flags.has(flag),
+			),
 		];
-		const string = [...StringFlags, ...(commandStrings[path[0]!] ?? [])];
+		const string = [
+			...StringFlags,
+			...(path[0] === 'lambda'
+				? lambdaStrings
+				: (commandStrings[path[0]!] ?? [])),
+		];
 		const allowSeparateValue = (
 			flag: string,
 			positionalCount: number,
@@ -87,10 +147,12 @@ const commands = Object.entries(commandFlags)
 			(forwardsToPackageManager &&
 				positionalCount >= path.length &&
 				(name === 'upgrade' || !packagesSupportedByAdd.has(next))) ||
+			// Keep discarded flag values out of Lambda resource names, entry points and output paths.
+			(isLambda && positionalCount >= path.length + lambdaOperands) ||
 			isIgnoredFlagValue(name, flag, next) ||
 			(positionalCount < path.length &&
 				next !== path[positionalCount] &&
-				(positionalCount !== 1 || !subcommands.has(next)));
+				!subcommands[positionalCount]?.has(next));
 		return {
 			name,
 			path,
@@ -110,36 +172,58 @@ const getCommandAt = (argv: string[], index: number, separator: number) => {
 		path.every((part, i) => part === argv[index + i]),
 	);
 	if (
-		direct ||
 		candidates.length === 0 ||
-		(separator !== -1 && index > separator)
+		(separator !== -1 && index > separator) ||
+		(direct &&
+			!candidates.some(
+				({path}) =>
+					path.length > direct.path.length &&
+					direct.path.every((part, i) => path[i] === part),
+			))
 	) {
 		return direct;
 	}
 
-	// A leading option value can itself be a subcommand, as in
+	// A value between command words can itself be a subcommand, as in
 	// "elements --display-name use add-library <url>".
-	const afterRoot = argv.slice(index + 1);
-	let best: (typeof commands)[number] | undefined;
+	let best = direct;
 	let bestScore = -1;
 	for (const command of candidates) {
-		let score = 0;
-		const positionals = minimist(afterRoot, {
-			boolean: command.boolean,
-			stopEarly: true,
-			onFlag: (flag) => {
-				if (command.flags.has(flag)) {
-					score++;
-				}
+		if (best && command.path.length < best.path.length) {
+			continue;
+		}
 
-				return false;
-			},
-			allowSeparateValue: (flag, count, next) =>
-				command.allowSeparateValue(flag, count + 1, next),
-		})._;
+		let score = 0;
+		let tail = argv.slice(index + 1, separator === -1 ? undefined : separator);
+		let literal = false;
+		const matches = command.path.slice(1).every((part, i) => {
+			if (!literal) {
+				tail = minimist(tail, {
+					boolean: command.boolean,
+					stopEarly: true,
+					onFlag: (flag) => {
+						if (command.flags.has(flag)) {
+							score++;
+						}
+
+						return false;
+					},
+					allowSeparateValue: (flag, _count, next) =>
+						command.allowSeparateValue(flag, i + 1, next),
+				})._;
+				if (tail.length === 0 && separator !== -1) {
+					tail = argv.slice(separator + 1);
+					literal = true;
+				}
+			}
+
+			const [word, ...rest] = tail;
+			tail = rest;
+			return word === part;
+		});
 		if (
-			score > bestScore &&
-			command.path.slice(1).every((part, i) => part === positionals[i])
+			matches &&
+			(!best || command.path.length > best.path.length || score > bestScore)
 		) {
 			best = command;
 			bestScore = score;
@@ -152,6 +236,7 @@ const getCommandAt = (argv: string[], index: number, separator: number) => {
 type LeadingValue = (flag: string, nextIndex: number) => boolean;
 
 const commandNameValueFlags: ReadonlySet<string> = new Set([
+	...lambdaStrings.filter((flag) => flag !== '_'),
 	'out-dir',
 	'config',
 	'env-file',
@@ -172,7 +257,7 @@ const commandNameValueFlags: ReadonlySet<string> = new Set([
 	'root-file',
 	'media-dir',
 	'version',
-] satisfies (keyof CommandLineFor)[]);
+]);
 
 const getCommandAfterLeadingFlags = (argv: string[], separator: number) => {
 	const commandsAt = argv.map((_arg, index) =>
@@ -216,7 +301,9 @@ const getCommandAfterLeadingFlags = (argv: string[], separator: number) => {
 		const declaredFlags =
 			legacyCommand?.flags ?? getCliHelpValueFlags(legacyRoot);
 		const allowLeadingValue: LeadingValue = (flag, nextIndex) =>
-			!commandsAt[nextIndex] || declaredFlags.has(flag);
+			!commandsAt[nextIndex] ||
+			(commandsAt[nextIndex]?.name === 'lambda' && nextIndex < legacyIndex) ||
+			declaredFlags.has(flag);
 		if (
 			commandIndex(allowLeadingValue, legacyCommand?.boolean) === legacyIndex
 		) {
@@ -237,6 +324,7 @@ const getCommandAfterLeadingFlags = (argv: string[], separator: number) => {
 			const next = commandsAt[nextIndex];
 			return (
 				!next ||
+				(next.name === 'lambda' && nextIndex < legacyIndex && matchesLegacy) ||
 				next.flags.has(flag) ||
 				(commandNameValueFlags.has(flag) && command.flags.has(flag))
 			);
@@ -285,9 +373,11 @@ const getCommandAfterLeadingFlags = (argv: string[], separator: number) => {
 	);
 };
 
-export const parseCommandFlags = (
+export const parseCommandFlags = <
+	T extends Record<string, unknown> = CommandLineFor,
+>(
 	argv: string[],
-): (CommandLineFor & {_: string[]}) | null => {
+): (T & {_: string[]}) | null => {
 	const separator = argv.indexOf('--');
 	const leading = argv[0]?.startsWith('-')
 		? getCommandAfterLeadingFlags(argv, separator)
@@ -310,7 +400,7 @@ export const parseCommandFlags = (
 	const unknownFlags = new Set<string>();
 	let errorMessage: string | null = null;
 
-	const commandLine = minimist<CommandLineFor>(argv, {
+	const commandLine = minimist<T>(argv, {
 		boolean: command.boolean,
 		string: command.string,
 		alias: command.alias,
@@ -359,6 +449,20 @@ export const parseCommandFlags = (
 	for (const flag of Object.keys(commandLine)) {
 		if (flag !== '_' && !command.flags.has(flag)) {
 			Reflect.deleteProperty(commandLine, flag);
+		} else if (
+			command.path[0] === 'lambda' &&
+			!commandLine.help &&
+			commandLine[flag] !== null &&
+			commandLine[flag] !== undefined
+		) {
+			const option = getLambdaCliOption(command.name, flag);
+			if (option) {
+				try {
+					Reflect.set(commandLine, flag, option.getValue({commandLine}).value);
+				} catch (err) {
+					throw new CommandFlagError((err as Error).message);
+				}
+			}
 		}
 	}
 

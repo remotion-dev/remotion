@@ -445,5 +445,7 @@ export const getParsedCli = (): CommandLineOptions & {_: string[]} => {
 };
 
 export const quietFlagProvided = (
-	commandLine: Pick<CommandLineOptions, 'quiet' | 'q'> = getParsedCli(),
-) => commandLine.quiet || commandLine.q;
+	commandLine: Partial<
+		Pick<CommandLineOptions, 'quiet' | 'q'>
+	> = getParsedCli(),
+) => Boolean(commandLine.quiet || commandLine.q);
