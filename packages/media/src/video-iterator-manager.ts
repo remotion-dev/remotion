@@ -111,7 +111,7 @@ export const videoIteratorManager = async ({
 	let pendingEffectRun: {
 		state: EffectChainState;
 		runId: number;
-		redraw: boolean;
+		effectEdit: boolean;
 		effects: EffectDefinitionAndStack<unknown>[];
 		nonce: Nonce | null;
 	} | null = null;
@@ -121,7 +121,7 @@ export const videoIteratorManager = async ({
 			pendingEffectRun &&
 			(destroyed ||
 				pendingEffectRun.nonce?.isStale() ||
-				((sameFrameEdit || pendingEffectRun.redraw) &&
+				((sameFrameEdit || pendingEffectRun.effectEdit) &&
 					pendingEffectRun.effects !== getEffects())) &&
 			pendingEffectRun.state.currentRunId === pendingEffectRun.runId
 		) {
@@ -174,7 +174,7 @@ export const videoIteratorManager = async ({
 		frame: WrappedCanvas,
 		mediaTime: number | null,
 		nonce: Nonce | null,
-		redraw: boolean,
+		effectEdit: boolean,
 	): Promise<boolean> => {
 		if (destroyed) {
 			return false;
@@ -214,7 +214,7 @@ export const videoIteratorManager = async ({
 				const run = {
 					state: chainState,
 					runId: chainState.currentRunId + 1,
-					redraw,
+					effectEdit,
 					effects,
 					nonce,
 				};
@@ -289,7 +289,7 @@ export const videoIteratorManager = async ({
 		return true;
 	};
 
-	const redrawCurrentFrame = async (): Promise<void> => {
+	const redrawCurrentFrame = async (effectEdit = true): Promise<void> => {
 		if (!lastDrawnFrame) {
 			return;
 		}
@@ -314,7 +314,7 @@ export const videoIteratorManager = async ({
 			lastDrawnFrame,
 			lastDrawnMediaTime,
 			null,
-			true,
+			effectEdit,
 		);
 		if (!painted || destroyed) {
 			return;
@@ -454,7 +454,7 @@ export const videoIteratorManager = async ({
 					chainState !== lastPaintedEffectChainState) &&
 				(effects.length > 0 || lastPaintedEffects.length > 0)
 			) {
-				await redrawCurrentFrame();
+				await redrawCurrentFrame(false);
 			}
 
 			return;
