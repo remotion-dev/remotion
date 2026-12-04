@@ -117,6 +117,10 @@ export type SequencePropsWithoutDuration = {
 	/**
 	 * @deprecated For internal use only.
 	 */
+	readonly _remotionInternalInheritTiming?: boolean;
+	/**
+	 * @deprecated For internal use only.
+	 */
 	readonly _remotionInternalTimelineTrack?: Pick<
 		TimelineTrackItem,
 		'role' | 'seriesOffset'
@@ -246,6 +250,7 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 		hidden = false,
 		controls,
 		refForOutline: outlineOverride = null,
+		_remotionInternalInheritTiming: inheritTiming,
 		_remotionInternalEffects,
 		_remotionInternalTimelineTrack: timelineTrackItem,
 		_remotionInternalLoopDisplay: loopDisplay,
@@ -475,14 +480,16 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 		(currentSequenceStart - firstFrame) * cumulativePlaybackRate;
 
 	const contextValue = useMemo((): SequenceContextType => {
+		const inheritedTiming = inheritTiming ? parentSequence : null;
 		return {
 			playbackRate: cumulativePlaybackRate,
 			absoluteFrom,
 			cumulatedFrom,
 			relativeFrom,
 			cumulatedNegativeFrom,
-			durationInFrames: contentDurationInFrames,
-			trimBefore,
+			durationInFrames:
+				inheritedTiming?.durationInFrames ?? contentDurationInFrames,
+			trimBefore: inheritedTiming?.trimBefore ?? trimBefore,
 			parentFrom: parentSequence?.relativeFrom ?? 0,
 			id,
 			height: height ?? parentSequence?.height ?? null,
@@ -498,6 +505,7 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 		relativeFrom,
 		cumulativePlaybackRate,
 		contentDurationInFrames,
+		inheritTiming,
 		trimBefore,
 		parentSequence,
 		id,
