@@ -3,6 +3,7 @@ import {afterEach, beforeEach, expect, spyOn, test} from 'bun:test';
 import {CliInternals} from '@remotion/cli';
 import * as lambdaClient from '@remotion/lambda-client';
 import type {LogLevel} from '@remotion/renderer';
+import {NoReactInternals} from 'remotion/no-react';
 import type {LambdaCommandLine} from '../../cli/args';
 import {lambdaCliMetadata} from '../../cli/cli-metadata';
 import {LambdaInternals} from '../../internals';
@@ -83,8 +84,9 @@ test('Deploy, list and delete a named function in a selected region', async () =
 		'-y',
 		'rm',
 		'--region=eu-west-1',
-		'--muted',
-		'ignored-value',
+		...(NoReactInternals.ENABLE_V5_BREAKING_CHANGES
+			? []
+			: ['--muted', 'ignored-value']),
 		'--',
 		'ls',
 	]);
@@ -181,8 +183,9 @@ test('Passes still options and numeric-looking composition and function names to
 		'--out-name=frame.jpg',
 		'https://example.com',
 		'001',
-		'--unknown-output-dir',
-		'.',
+		...(NoReactInternals.ENABLE_V5_BREAKING_CHANGES
+			? []
+			: ['--unknown-output-dir', '.']),
 	]);
 
 	expect(fakeAws().callFunctionStreaming).toHaveBeenCalledWith(
