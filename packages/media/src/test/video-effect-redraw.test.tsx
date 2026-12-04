@@ -225,7 +225,11 @@ test.each([
 		}
 	} finally {
 		for (const release of gates.values()) release();
+		const canvas = container.querySelector('canvas');
 		root.unmount();
 		container.remove();
+		if (scenario === 'initial paint' && canvas) {
+			expect(canvas.getContext('2d')!.getImageData(0, 0, 1, 1).data[3]).toBe(0);
+		}
 	}
 });

@@ -322,6 +322,7 @@ export const videoIteratorManager = async ({
 			return;
 		}
 
+		framesRendered++;
 		drawDebugOverlay();
 		if (onCanvasUpdated !== null && canvas instanceof HTMLCanvasElement)
 			onCanvasUpdated(canvas);
