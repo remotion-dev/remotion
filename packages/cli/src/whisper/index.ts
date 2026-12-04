@@ -10,6 +10,7 @@ import {LABEL_WIDTH} from '../progress-bar';
 import {yesOrNo} from '../yes-or-no';
 import {ensureWhisperModel, getWhisperModel, loadWhisperWebGpu} from './models';
 import {createWhisperProgress} from './progress';
+import {transcribeCommand} from './transcribe';
 
 export const whisperCommand = async ({
 	remotionRoot,
@@ -25,6 +26,7 @@ export const whisperCommand = async ({
 		| 'whisper rm'
 		| 'whisper rmall'
 		| 'whisper help'
+		| 'whisper transcribe'
 	>;
 	logLevel: LogLevel;
 }): Promise<string | null> => {
@@ -32,6 +34,15 @@ export const whisperCommand = async ({
 	if (command === undefined || command === 'help') {
 		printHelp(logLevel, ['whisper', ...positionals]);
 		return null;
+	}
+
+	if (command === 'transcribe') {
+		return transcribeCommand({
+			remotionRoot,
+			args: positionals,
+			commandLine,
+			logLevel,
+		});
 	}
 
 	if (

@@ -48,6 +48,32 @@ const commandStrings: Readonly<
 	'canvas-capture': importStrings,
 	'open-timeline': [...importStrings, 'media-dir', 'binaries-directory'],
 	whisper: ['_', 'config', 'log'],
+	'whisper transcribe': [
+		'_',
+		'config',
+		'log',
+		'output',
+		'model',
+		'language',
+		'binaries-directory',
+	],
+};
+
+const normalizeWhisperTranscribeFlag: NonNullable<
+	minimist.Opts['normalizeFlag']
+> = (argument, next) => {
+	if (argument === '--output' && next === '-') {
+		return {argument: '--output=-', consumeNext: true};
+	}
+
+	if (argument === '--no-overwrite' || argument.startsWith('--no-overwrite=')) {
+		return {
+			argument: `--overwrite=${argument === '--no-overwrite=false'}`,
+			consumeNext: false,
+		};
+	}
+
+	return null;
 };
 
 export type CliCommandMetadata = {
@@ -127,7 +153,8 @@ const getCommands = (
 			}
 
 			const forwardsToPackageManager = name === 'add' || name === 'upgrade';
-			const requiredOperands = metadata?.getRequiredOperands(name);
+			const requiredOperands =
+				name === 'whisper transcribe' ? 1 : metadata?.getRequiredOperands(name);
 			const boolean = [
 				...BooleanFlags.filter(
 					(flag) => (!forwardsToPackageManager && !metadata) || flags.has(flag),
@@ -135,6 +162,7 @@ const getCommands = (
 				...[
 					'dry-run',
 					'installed',
+					'raw',
 					'yes',
 					'y',
 					...(metadata?.booleanFlags ?? []),
@@ -142,7 +170,10 @@ const getCommands = (
 			];
 			const string = [
 				...StringFlags,
-				...(metadata?.stringFlags ?? commandStrings[path[0]!] ?? []),
+				...(metadata?.stringFlags ??
+					commandStrings[name] ??
+					commandStrings[path[0]!] ??
+					[]),
 			];
 			const allowSeparateValue = (
 				flag: string,
@@ -170,6 +201,10 @@ const getCommands = (
 				alias,
 				boolean,
 				string,
+				normalizeFlag:
+					name === 'whisper transcribe'
+						? normalizeWhisperTranscribeFlag
+						: undefined,
 				allowSeparateValue,
 			};
 		})
@@ -226,6 +261,7 @@ const getCommandAt = (
 			if (!literal) {
 				tail = minimist(tail, {
 					boolean: command.boolean,
+					normalizeFlag: command.normalizeFlag,
 					stopEarly: true,
 					onFlag: (flag) => {
 						if (command.flags.has(flag)) {
@@ -284,6 +320,8 @@ const coreCommandNameValueFlags = [
 	'root-file',
 	'media-dir',
 	'version',
+	'model',
+	'language',
 ];
 
 const getCommandAfterLeadingFlags = (
@@ -309,10 +347,11 @@ const getCommandAfterLeadingFlags = (
 	const beforeSeparator = separator === -1 ? argv : argv.slice(0, separator);
 	const commandIndex = (
 		allowLeadingValue: LeadingValue | null,
-		boolean: string[] = BooleanFlags,
+		command: Commands[number] | undefined,
 	) => {
 		const tail = minimist(beforeSeparator, {
-			boolean,
+			boolean: command?.boolean ?? BooleanFlags,
+			normalizeFlag: command?.normalizeFlag,
 			stopEarly: true,
 			onFlag: () => false,
 			allowSeparateValue: allowLeadingValue
@@ -326,7 +365,7 @@ const getCommandAfterLeadingFlags = (
 		return separator === -1 ? argv.length : separator + 1;
 	};
 
-	const legacyIndex = commandIndex(null);
+	const legacyIndex = commandIndex(null, undefined);
 	const legacyRoot = argv[legacyIndex];
 	const legacyCommand = commandsAt[legacyIndex];
 	let matchesLegacy = false;
@@ -342,9 +381,7 @@ const getCommandAfterLeadingFlags = (
 				commandsAt[nextIndex]?.name === 'lambda' &&
 				nextIndex < legacyIndex) ||
 			declaredFlags.has(flag);
-		if (
-			commandIndex(allowLeadingValue, legacyCommand?.boolean) === legacyIndex
-		) {
+		if (commandIndex(allowLeadingValue, legacyCommand) === legacyIndex) {
 			if (!legacyCommand) {
 				return null;
 			}
@@ -369,7 +406,7 @@ const getCommandAfterLeadingFlags = (
 				next.flags.has(flag) ||
 				(commandNameValueFlags.has(flag) && command.flags.has(flag))
 			);
-		}, command.boolean);
+		}, command);
 		return commandsAt[index] === command ? [{command, index}] : [];
 	});
 	if (matches.length < 2) {
@@ -475,9 +512,11 @@ export const parseCommandFlags = <
 
 	const unknownFlags = new Set<string>();
 	let errorMessage: string | null = null;
+	let hasSeparateMediaFile: boolean | null = null;
 
 	const commandLine = minimist<T>(argv, {
 		boolean: command.boolean,
+		normalizeFlag: command.normalizeFlag,
 		string: command.string,
 		alias: command.alias,
 		default: {
@@ -487,10 +526,34 @@ export const parseCommandFlags = <
 			yes: null,
 			y: null,
 		},
-		allowSeparateValue: (flag, positionalCount, next, nextIndex) =>
-			positionalCount === 0 && leading
-				? nextIndex < leading.index
-				: command.allowSeparateValue(flag, positionalCount, next),
+		allowSeparateValue: (flag, positionalCount, next, nextIndex) => {
+			if (positionalCount === 0 && leading) {
+				return nextIndex < leading.index;
+			}
+
+			if (command.allowSeparateValue(flag, positionalCount, next)) {
+				return true;
+			}
+
+			// An unknown Whisper flag may take a value before the media file.
+			// Consume it only if there is still a positional argument for the file.
+			if (
+				command.name === 'whisper transcribe' &&
+				positionalCount === 2 &&
+				!next.startsWith('-')
+			) {
+				hasSeparateMediaFile ??=
+					minimist(argv.slice(nextIndex + 1), {
+						boolean: command.boolean,
+						normalizeFlag: command.normalizeFlag,
+						stopEarly: true,
+						onFlag: () => false,
+					})._.length > 0;
+				return hasSeparateMediaFile;
+			}
+
+			return false;
+		},
 		onFlag: (flag, argument) => {
 			const long = argument.startsWith('--');
 			const [argumentName = argument] = argument.split('=', 1);

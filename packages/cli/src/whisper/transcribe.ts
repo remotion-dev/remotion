@@ -4,17 +4,11 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {RenderInternals, type LogLevel} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
-import minimist from '../../vendor/minimist';
 import {chalk} from '../chalk';
+import type {CommandLineFor} from '../command-flags';
 import {dynamicLibEnv} from '../ffmpeg';
 import {makeHyperlink} from '../hyperlinks/make-link';
 import {Log} from '../log';
-import {
-	BooleanFlags,
-	booleanDefaults,
-	type CommandLineOptions,
-} from '../parsed-cli';
-import {cliCommandHelp} from '../print-help';
 import {LABEL_WIDTH, printFact} from '../progress-bar';
 import {ensureWhisperModel, getWhisperModel, loadWhisperWebGpu} from './models';
 import {createWhisperProgress} from './progress';
@@ -123,95 +117,39 @@ const decodeAudio = async ({
 	}
 };
 
-export const parseWhisperTranscribeCommand = (argv: string[]) => {
-	if (!argv.includes('whisper') || !argv.includes('transcribe')) {
-		return null;
-	}
-
-	const args: string[] = [];
-	for (const [index, arg] of argv.entries()) {
-		if (arg === '--') {
-			args.push(...argv.slice(index));
-			break;
-		}
-
-		if (arg === '--no-overwrite' || arg.startsWith('--no-overwrite=')) {
-			args.push(
-				arg === '--no-overwrite=false'
-					? '--overwrite=true'
-					: '--overwrite=false',
-			);
-			continue;
-		}
-
-		// Minimist treats a standalone dash as a positional argument.
-		if (arg === '--output' && argv[index + 1] === '-') {
-			args.push('--output=-');
-		} else if (arg !== '-' || argv[index - 1] !== '--output') {
-			args.push(arg);
-		}
-	}
-
-	const stringFlags = [
-		'_',
-		'config',
-		'output',
-		'model',
-		'language',
-		'binaries-directory',
-		'log',
-	];
-	const commandLine = minimist<
-		Pick<CommandLineOptions, 'help' | 'quiet' | 'q'>
-	>(args, {
-		string: stringFlags,
-		boolean: [...BooleanFlags, 'raw'],
-		default: booleanDefaults,
-		alias: {q: 'quiet'},
-		allowSeparateValue: (flag, positionalCount, next) =>
-			positionalCount >= 2 ||
-			stringFlags.includes(flag) ||
-			!cliCommandHelp.some(
-				(entry) =>
-					entry.path[positionalCount] === next &&
-					(positionalCount === 0 || entry.path[0] === 'whisper'),
-			),
-	});
-
-	return commandLine._[0] === 'whisper' && commandLine._[1] === 'transcribe'
-		? commandLine
-		: null;
-};
-
 export const transcribeCommand = async ({
 	remotionRoot,
+	args,
 	commandLine,
 	logLevel,
 }: {
 	remotionRoot: string;
-	commandLine: NonNullable<ReturnType<typeof parseWhisperTranscribeCommand>>;
+	args: string[];
+	commandLine: CommandLineFor<'whisper transcribe'>;
 	logLevel: LogLevel;
 }): Promise<string | null> => {
-	const [, , mediaFile, ...extraArgs] = commandLine._;
+	const [mediaFile, ...extraArgs] = args;
 	if (!mediaFile || extraArgs.length > 0) {
 		throw new Error(
 			'Usage: bunx remotion whisper transcribe <media-file> [--output <path>] [--model <name>] [--language <language>] [--raw]',
 		);
 	}
 
-	const {output, model: modelFlag, language: languageFlag, raw} = commandLine;
-	for (const [flag, value] of Object.entries({
-		output,
-		model: modelFlag,
-		language: languageFlag,
-	})) {
-		if (
-			value !== undefined &&
-			(typeof value !== 'string' || value.trim() === '')
-		) {
-			throw new Error(`Pass a single value to --${flag}.`);
-		}
-	}
+	const {
+		whisperOutputOption,
+		whisperModelOption,
+		whisperLanguageOption,
+		whisperRawOption,
+		overwriteOption,
+		binariesDirectoryOption,
+	} = BrowserSafeApis.options;
+	const output = whisperOutputOption.getValue({commandLine}).value;
+	const modelFlag = whisperModelOption.getValue({commandLine}).value;
+	const language = whisperLanguageOption
+		.getValue({commandLine})
+		.value?.trim()
+		.toLowerCase();
+	const raw = whisperRawOption.getValue({commandLine}).value;
 
 	const inputPath = path.resolve(mediaFile);
 	const inputFile = await stat(inputPath);
@@ -222,16 +160,13 @@ export const transcribeCommand = async ({
 	const outputPath =
 		output === '-'
 			? null
-			: output === undefined
+			: output === null
 				? path.join(
 						path.dirname(inputPath),
 						`${path.parse(inputPath).name}-${raw ? 'transcript' : 'captions'}.json`,
 					)
 				: path.resolve(output);
-	const {value: overwrite} = BrowserSafeApis.options.overwriteOption.getValue(
-		{commandLine},
-		true,
-	);
+	const {value: overwrite} = overwriteOption.getValue({commandLine}, true);
 	const outputFile =
 		outputPath === null
 			? null
@@ -267,10 +202,6 @@ export const transcribeCommand = async ({
 
 	const whisper = await loadWhisperWebGpu(remotionRoot);
 
-	const language =
-		typeof languageFlag === 'string'
-			? languageFlag.trim().toLowerCase()
-			: undefined;
 	const requestedModel =
 		modelFlag ?? (language === undefined ? 'small.en' : 'small');
 	const model = getWhisperModel(whisper, requestedModel);
@@ -286,8 +217,9 @@ export const transcribeCommand = async ({
 		throw new Error(support.detailedReason);
 	}
 
-	const {value: binariesDirectory} =
-		BrowserSafeApis.options.binariesDirectoryOption.getValue({commandLine});
+	const {value: binariesDirectory} = binariesDirectoryOption.getValue({
+		commandLine,
+	});
 	const {quiet} = commandLine;
 	if (!quiet) {
 		printFact('info')({
