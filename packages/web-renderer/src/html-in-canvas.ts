@@ -51,13 +51,13 @@ export const setupHtmlInCanvas = ({
 	div,
 	width,
 	height,
-	pixelDensity = 1,
+	pixelDensity,
 }: {
 	wrapper: HTMLDivElement;
 	div: HTMLDivElement;
 	width: number;
 	height: number;
-	pixelDensity?: number;
+	pixelDensity: number;
 }): HtmlInCanvasContext | null => {
 	if (!supportsNativeHtmlInCanvas()) {
 		return null;

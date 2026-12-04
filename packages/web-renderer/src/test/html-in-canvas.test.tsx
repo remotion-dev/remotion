@@ -180,6 +180,7 @@ test('can evict WebGL contexts after native capture without crashing', async (t)
 		div: element,
 		width: 100,
 		height: 100,
+		pixelDensity: 1,
 	})!;
 
 	try {
