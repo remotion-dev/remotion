@@ -761,3 +761,130 @@ test('keeps the DOM composer scaffold paintable', () => {
 		scaffold[Symbol.dispose]();
 	}
 });
+
+test('scales and releases the HTML-in-canvas backing store across setup and teardown', () => {
+	const contextPrototype =
+		CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+			drawElementImage?: () => void;
+		};
+	const originalDrawElementImage = Object.getOwnPropertyDescriptor(
+		contextPrototype,
+		'drawElementImage',
+	);
+	const originalRequestPaint = Object.getOwnPropertyDescriptor(
+		HTMLCanvasElement.prototype,
+		'requestPaint',
+	);
+	Object.defineProperty(contextPrototype, 'drawElementImage', {
+		configurable: true,
+		value: () => undefined,
+	});
+	Object.defineProperty(HTMLCanvasElement.prototype, 'requestPaint', {
+		configurable: true,
+		value: () => undefined,
+	});
+
+	let scaffold: ReturnType<typeof createScaffold> | null = null;
+	const wrapper = document.createElement('div');
+	const div = document.createElement('div');
+	wrapper.appendChild(div);
+
+	try {
+		scaffold = createScaffold({
+			sampleRate: null,
+			Component: () => null,
+			audioEnabled: false,
+			defaultCodec: null,
+			defaultOutName: null,
+			delayRenderTimeoutInMilliseconds: 30_000,
+			durationInFrames: 1,
+			fps: 30,
+			height: 53,
+			id: 'html-in-canvas-scaffold-backing-store',
+			initialFrame: 0,
+			logLevel: 'error',
+			preferredEffectBackend: 'auto',
+			mediaCacheSizeInBytes: null,
+			pixelDensity: 0.25,
+			resolvedProps: {},
+			schema: null,
+			useHtmlInCanvas: true,
+			videoEnabled: false,
+			width: 101,
+		});
+
+		expect(scaffold.htmlInCanvasContext).not.toBeNull();
+		const {layoutCanvas} = scaffold.htmlInCanvasContext!;
+		expect([layoutCanvas.width, layoutCanvas.height]).toEqual([26, 14]);
+		expect([layoutCanvas.style.width, layoutCanvas.style.height]).toEqual([
+			'101px',
+			'53px',
+		]);
+
+		scaffold[Symbol.dispose]();
+		scaffold = null;
+		expect([layoutCanvas.width, layoutCanvas.height]).toEqual([0, 0]);
+		expect(layoutCanvas.isConnected).toBe(false);
+
+		Object.defineProperty(HTMLCanvasElement.prototype, 'requestPaint', {
+			configurable: true,
+			value: undefined,
+		});
+		const createdCanvases: HTMLCanvasElement[] = [];
+		const originalCreateElement = document.createElement.bind(document);
+		const createElementSpy = vi
+			.spyOn(document, 'createElement')
+			.mockImplementation(((
+				tagName: string,
+				options?: ElementCreationOptions,
+			) => {
+				const element = originalCreateElement(tagName, options);
+				if (tagName.toLowerCase() === 'canvas') {
+					createdCanvases.push(element as HTMLCanvasElement);
+				}
+
+				return element;
+			}) as typeof document.createElement);
+		try {
+			expect(
+				setupHtmlInCanvas({
+					wrapper,
+					div,
+					width: 200,
+					height: 100,
+					pixelDensity: 0.5,
+				}),
+			).toBeNull();
+		} finally {
+			createElementSpy.mockRestore();
+		}
+
+		const bailoutCanvas = createdCanvases.find((canvas) =>
+			canvas.hasAttribute('content'),
+		);
+		expect(bailoutCanvas).toBeDefined();
+		expect([bailoutCanvas!.width, bailoutCanvas!.height]).toEqual([0, 0]);
+	} finally {
+		scaffold?.[Symbol.dispose]();
+		wrapper.remove();
+		if (originalDrawElementImage) {
+			Object.defineProperty(
+				contextPrototype,
+				'drawElementImage',
+				originalDrawElementImage,
+			);
+		} else {
+			Reflect.deleteProperty(contextPrototype, 'drawElementImage');
+		}
+
+		if (originalRequestPaint) {
+			Object.defineProperty(
+				HTMLCanvasElement.prototype,
+				'requestPaint',
+				originalRequestPaint,
+			);
+		} else {
+			Reflect.deleteProperty(HTMLCanvasElement.prototype, 'requestPaint');
+		}
+	}
+});
