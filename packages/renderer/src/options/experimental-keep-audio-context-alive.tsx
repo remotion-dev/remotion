@@ -1,38 +1,35 @@
+import {
+	audioContextModeOption,
+	legacyKeepAudioContextAliveFlag,
+} from './audio-context-mode';
 import type {AnyRemotionOption} from './option';
 
-let experimentalKeepAudioContextAlive = false;
-
-const cliFlag = 'experimental-keep-audio-context-alive' as const;
-
+/** @deprecated Use audioContextModeOption. */
 export const experimentalKeepAudioContextAliveOption = {
-	name: 'Keep AudioContext alive (experimental)',
+	name: 'Keep AudioContext alive (deprecated)',
 	addedIn: '4.0.508',
-	cliFlag,
+	cliFlag: legacyKeepAudioContextAliveFlag,
 	description: () => (
 		<>
-			Keeps the shared <code>AudioContext</code> running while the Remotion
-			Studio is paused.
+			Deprecated. Use{' '}
+			<a href="https://www.remotion.dev/docs/options/audio-context-mode">
+				<code>--audio-context-mode=keep-alive</code>
+			</a>{' '}
+			to keep the shared <code>AudioContext</code> running during pauses.
 		</>
 	),
 	ssrName: null,
 	docLink:
 		'https://www.remotion.dev/docs/options/experimental-keep-audio-context-alive',
 	type: false as boolean,
-	getValue: ({commandLine}) => {
-		if (commandLine[cliFlag] !== undefined && commandLine[cliFlag] !== null) {
-			return {
-				value: commandLine[cliFlag] as boolean,
-				source: 'cli',
-			};
-		}
-
-		return {
-			value: experimentalKeepAudioContextAlive,
-			source: 'config',
-		};
+	getValue: (args) => {
+		const {value, source} = audioContextModeOption.getValue(args);
+		return {value: value === 'keep-alive', source};
 	},
 	setConfig(value) {
-		experimentalKeepAudioContextAlive = value;
+		audioContextModeOption.setConfig(
+			value ? 'keep-alive' : 'suspend-when-idle',
+		);
 	},
-	id: cliFlag,
+	id: legacyKeepAudioContextAliveFlag,
 } satisfies AnyRemotionOption<boolean>;

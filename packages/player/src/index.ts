@@ -20,6 +20,7 @@ import {
 	useElementSize,
 } from './utils/use-element-size.js';
 
+export type {AudioContextMode} from 'remotion';
 export type {RenderMuteButton} from './MediaVolumeSlider.js';
 export type {
 	PlayerMethods,

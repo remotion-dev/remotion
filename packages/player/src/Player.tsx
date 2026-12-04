@@ -12,6 +12,7 @@ import React, {
 import type {PreferredEffectBackend} from 'remotion';
 import type {
 	AnyZodObject,
+	AudioContextMode,
 	CompProps,
 	LogLevel,
 	PlaybackRateContextValue,
@@ -113,6 +114,12 @@ export type PlayerProps<
 	readonly sampleRate?: number;
 	readonly volumePersistenceKey?: string;
 	readonly initialVolume?: number;
+	/**
+	 * Controls whether the AudioContext stays running between plays.
+	 * @default 'suspend-when-idle'
+	 */
+	readonly audioContextMode?: AudioContextMode;
+	/** @deprecated Use audioContextMode. */
 	readonly _experimentalKeepAudioContextAlive?: boolean;
 } & CompProps<Props> &
 	PropsIfHasProps<Schema, Props>;
@@ -212,7 +219,10 @@ const PlayerFn = <
 		sampleRate = 48000,
 		volumePersistenceKey,
 		initialVolume,
-		_experimentalKeepAudioContextAlive = false,
+		_experimentalKeepAudioContextAlive,
+		audioContextMode = _experimentalKeepAudioContextAlive
+			? 'keep-alive'
+			: 'suspend-when-idle',
 		...componentProps
 	}: PlayerProps<Schema, Props>,
 	ref: RefObject<PlayerRef>,
@@ -560,9 +570,7 @@ const PlayerFn = <
 					audioLatencyHint={audioLatencyHint}
 					preferredEffectBackend={preferredEffectBackend}
 					sampleRate={sampleRate}
-					_experimentalKeepAudioContextAlive={
-						_experimentalKeepAudioContextAlive
-					}
+					audioContextMode={audioContextMode}
 					volumePersistenceKey={volumePersistenceKey}
 					initialVolume={initialVolume}
 					inputProps={actualInputProps}

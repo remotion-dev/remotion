@@ -3,6 +3,7 @@ import {act, cleanup, render} from '@testing-library/react';
 import type React from 'react';
 import {StrictMode, useContext} from 'react';
 import {renderToString} from 'react-dom/server';
+import type {AudioContextMode} from '../audio/audio-context-mode.js';
 import {
 	SharedAudioContext,
 	SharedAudioContextProvider,
@@ -115,10 +116,7 @@ const scheduleAt = (
 	});
 };
 
-const renderProvider = (
-	_experimentalKeepAudioContextAlive: boolean,
-	strict = false,
-) => {
+const renderProvider = (audioContextMode: AudioContextMode, strict = false) => {
 	const ref: {
 		current: NonNullable<React.ContextType<typeof SharedAudioContext>> | null;
 	} = {current: null};
@@ -135,9 +133,7 @@ const renderProvider = (
 					audioEnabled
 					audioLatencyHint="interactive"
 					previewSampleRate={null}
-					_experimentalKeepAudioContextAlive={
-						_experimentalKeepAudioContextAlive
-					}
+					audioContextMode={audioContextMode}
 				>
 					<Probe />
 				</SharedAudioContextProvider>
@@ -169,7 +165,7 @@ const withMockedAudioContext = async (fn: () => Promise<void> | void) => {
 
 test('suspend() suspends the AudioContext by default', async () => {
 	await withMockedAudioContext(async () => {
-		const value = renderProvider(false);
+		const value = renderProvider('suspend-when-idle');
 
 		await act(async () => {
 			value.resume();
@@ -185,9 +181,9 @@ test('suspend() suspends the AudioContext by default', async () => {
 	});
 });
 
-test('_experimentalKeepAudioContextAlive silences the gain instead of suspending', async () => {
+test('keep-alive mode silences the gain instead of suspending', async () => {
 	await withMockedAudioContext(async () => {
-		const value = renderProvider(true);
+		const value = renderProvider('keep-alive');
 
 		await act(async () => {
 			value.resume();
@@ -205,9 +201,9 @@ test('_experimentalKeepAudioContextAlive silences the gain instead of suspending
 	});
 });
 
-test('_experimentalKeepAudioContextAlive queues nodes scheduled while silenced', async () => {
+test('keep-alive mode queues nodes scheduled while silenced', async () => {
 	await withMockedAudioContext(async () => {
-		const value = renderProvider(true);
+		const value = renderProvider('keep-alive');
 
 		await act(async () => {
 			value.resume();
@@ -237,9 +233,9 @@ test('_experimentalKeepAudioContextAlive queues nodes scheduled while silenced',
 	});
 });
 
-test('_experimentalKeepAudioContextAlive advances offset for overdue queued nodes and skips expired ones', async () => {
+test('keep-alive mode advances offset for overdue queued nodes and skips expired ones', async () => {
 	await withMockedAudioContext(async () => {
-		const value = renderProvider(true);
+		const value = renderProvider('keep-alive');
 
 		await act(async () => {
 			value.resume();
@@ -316,7 +312,7 @@ test.each([false, true])(
 		await withMockedAudioContext(async () => {
 			contexts.length = 0;
 			for (let cycle = 0; cycle < 3; cycle++) {
-				const value = renderProvider(false, strict);
+				const value = renderProvider('suspend-when-idle', strict);
 				expect(value.audioContext?.state).toBe('suspended');
 				expect(
 					contexts.filter((context) => context.state !== 'closed'),
@@ -344,7 +340,7 @@ test('an uncommitted preview render allocates no AudioContext', async () => {
 						audioEnabled
 						audioLatencyHint="interactive"
 						previewSampleRate={null}
-						_experimentalKeepAudioContextAlive={false}
+						audioContextMode="suspend-when-idle"
 					>
 						<div />
 					</SharedAudioContextProvider>

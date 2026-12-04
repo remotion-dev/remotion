@@ -64,7 +64,7 @@ const AllTheProviders: FC<{
 			onlyRenderComposition="shape-test"
 		>
 			<Internals.RemotionRootContexts
-				_experimentalKeepAudioContextAlive={false}
+				audioContextMode="suspend-when-idle"
 				audioEnabled
 				audioLatencyHint="interactive"
 				frameState={null}

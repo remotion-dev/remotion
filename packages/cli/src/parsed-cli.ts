@@ -55,6 +55,7 @@ const {
 	publicLicenseKeyOption,
 	licenseKeyOption,
 	forceNewStudioOption,
+	audioContextModeOption,
 	experimentalKeepAudioContextAliveOption,
 	sequenceActivityLimitOption,
 	numberOfSharedAudioTagsOption,
@@ -208,6 +209,7 @@ export type CommandLineOptions = {
 	[numberOfSharedAudioTagsOption.cliFlag]: TypeOfOption<
 		typeof numberOfSharedAudioTagsOption
 	>;
+	[audioContextModeOption.cliFlag]: TypeOfOption<typeof audioContextModeOption>;
 	[experimentalKeepAudioContextAliveOption.cliFlag]: TypeOfOption<
 		typeof experimentalKeepAudioContextAliveOption
 	> | null;
@@ -334,6 +336,7 @@ export type CommandLineOptions = {
 };
 
 export const StringFlags = [
+	audioContextModeOption.cliFlag,
 	outDirOption.cliFlag,
 ] satisfies (keyof CommandLineOptions)[];
 

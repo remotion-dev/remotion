@@ -658,6 +658,15 @@ export const articles = [
 		slug: 'options/audio-codec',
 	},
 	{
+		id: 'options/audio-context-mode',
+		title: 'Audio context mode',
+		relativePath: 'docs/options/audio-context-mode.mdx',
+		compId: 'articles-docs-options-audio-context-mode',
+		crumb: 'Options',
+		noAi: false,
+		slug: 'options/audio-context-mode',
+	},
+	{
 		id: 'options/audio-latency-hint',
 		title: 'Audio Latency Hint',
 		relativePath: 'docs/options/audio-latency-hint.mdx',
@@ -1145,7 +1154,7 @@ export const articles = [
 	},
 	{
 		id: 'options/experimental-keep-audio-context-alive',
-		title: 'Keep AudioContext alive (experimental)',
+		title: 'Keep AudioContext alive (deprecated)',
 		relativePath: 'docs/options/experimental-keep-audio-context-alive.mdx',
 		compId: 'articles-docs-options-experimental-keep-audio-context-alive',
 		crumb: 'Options',

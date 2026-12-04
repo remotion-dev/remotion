@@ -24,7 +24,7 @@ import type {HardwareAccelerationOption} from '@remotion/renderer/client';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {StudioServerInternals} from '@remotion/studio-server';
 import type {StudioKeyboardShortcuts} from '@remotion/studio-shared';
-import type {PreferredEffectBackend} from 'remotion';
+import type {AudioContextMode, PreferredEffectBackend} from 'remotion';
 import {getBrowser} from './browser';
 import {
 	getBufferStateDelayInMilliseconds,
@@ -153,6 +153,7 @@ const {
 	keyboardShortcutsOption,
 	canvasTabsOption,
 	forceNewStudioOption,
+	audioContextModeOption,
 	experimentalKeepAudioContextAliveOption,
 	sequenceActivityLimitOption,
 	numberOfSharedAudioTagsOption,
@@ -275,9 +276,12 @@ declare global {
 		 */
 		readonly setNumberOfSharedAudioTags: (numberOfAudioTags: number) => void;
 		/**
-		 * Keep the shared AudioContext running while the Remotion Studio is paused.
-		 * @param enabled Whether to keep the AudioContext alive.
-		 * @default false
+		 * Set how the shared AudioContext behaves while Studio playback is paused or buffering.
+		 * @default 'suspend-when-idle'
+		 */
+		readonly setAudioContextMode: (mode: AudioContextMode) => void;
+		/**
+		 * @deprecated Use setAudioContextMode().
 		 */
 		readonly setExperimentalKeepAudioContextAlive: (enabled: boolean) => void;
 		/**
@@ -859,6 +863,7 @@ export const Config: FlatConfig = {
 	setRspack: rspackOption.setConfig,
 	setExperimentalRspackEnabled: rspackOption.setConfig,
 	setNumberOfSharedAudioTags: numberOfSharedAudioTagsOption.setConfig,
+	setAudioContextMode: audioContextModeOption.setConfig,
 	setExperimentalKeepAudioContextAlive:
 		experimentalKeepAudioContextAliveOption.setConfig,
 	setWebpackPollingInMilliseconds: webpackPollOption.setConfig,

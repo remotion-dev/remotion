@@ -14,6 +14,7 @@ export const configMethodLifecycles = {
 	setAskAIEnabled: 'runtime',
 	setAudioBitrate: 'runtime',
 	setAudioCodec: 'runtime',
+	setAudioContextMode: 'reload',
 	setAudioLatencyHint: 'reload',
 	setBeepOnFinish: 'runtime',
 	setBenchmarkConcurrencies: 'runtime',

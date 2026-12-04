@@ -3,6 +3,7 @@ import {apiKeyOption} from './api-key';
 import {askAIOption} from './ask-ai';
 import {audioBitrateOption} from './audio-bitrate';
 import {audioCodecOption} from './audio-codec';
+import {audioContextModeOption} from './audio-context-mode';
 import {beepOnFinishOption} from './beep-on-finish';
 import {benchmarkConcurrenciesOption} from './benchmark-concurrencies';
 import {binariesDirectoryOption} from './binaries-directory';
@@ -218,6 +219,7 @@ export const allOptions = {
 	canvasTabsOption,
 	framesOption,
 	forceNewStudioOption,
+	audioContextModeOption,
 	experimentalKeepAudioContextAliveOption,
 	sequenceActivityLimitOption,
 	numberOfSharedAudioTagsOption,
