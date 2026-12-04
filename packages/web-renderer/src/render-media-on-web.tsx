@@ -670,6 +670,7 @@ const internalRenderMediaOnWeb = async <
 						performance.now() - createFrameStart,
 					);
 					layerCanvas = layer.canvas;
+					internalState.rasterImageLoaderState.finishFrame();
 
 					if (signal?.aborted) {
 						throw new Error('renderMediaOnWeb() was cancelled');
