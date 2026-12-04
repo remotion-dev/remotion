@@ -56,7 +56,7 @@ const useResumeAudioOnUnmute = () => {
 				return;
 			}
 
-			after.audioContext?.resume();
+			after.audioContext?.resume(null);
 			after.audioTags?.playAllAudios();
 		},
 		[isPlaying],

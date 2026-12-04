@@ -118,10 +118,12 @@ export const usePlayerMethods = (): UsePlayerMethods => {
 			}
 
 			if (!muted) {
+				// The Player moves its audio sync anchor once playing starts, and
+				// clips reschedule their audio against that new anchor.
 				if (isAutoPlayAttempt) {
-					audioContext?.resumeAsAutoPlay();
+					audioContext?.resumeAsAutoPlay({anchorMovesNext: true});
 				} else {
-					audioContext?.resume();
+					audioContext?.resume({anchorMovesNext: true});
 				}
 
 				/**
