@@ -1,10 +1,14 @@
+import type {AnyRemotionOption} from '@remotion/renderer';
+import {RenderInternals} from '@remotion/renderer';
 import minimist from '../vendor/minimist';
 import {packagesSupportedByAdd} from './add';
 import {
 	commandFlags,
+	configAndLogFlags,
 	isIgnoredFlagValue,
 	type CommandLineFor,
 } from './command-flags';
+import {loadLambdaCliMetadata} from './lambda-command';
 import {Log} from './log';
 import {
 	BooleanFlags,
@@ -45,101 +49,200 @@ const commandStrings: Readonly<
 	whisper: ['_', 'config', 'log'],
 };
 
-const commands = Object.entries(commandFlags)
-	.map(([name, declaredFlags]) => {
-		const path = name.split(' ');
-		const flags = new Set<string>([...declaredFlags, 'help']);
-		const subcommands = new Set(
-			cliCommandHelp
-				.filter((entry) => entry.path[0] === path[0])
-				.map((entry) => entry.path[1]),
-		);
-		const shortFlags = new Set<string>();
-		const alias: Record<string, string> = {};
-		if (flags.has('quiet')) {
-			shortFlags.add('q');
-			flags.add('q');
-			alias.q = 'quiet';
+export type CliCommandMetadata = {
+	commandFlags: Readonly<Record<string, readonly string[]>>;
+	stringFlags: readonly string[];
+	booleanFlags: readonly string[];
+	aliases: Readonly<Record<string, string>>;
+	getRequiredOperands: (command: string) => number;
+	getOption: (
+		command: string,
+		flag: string,
+	) => Pick<AnyRemotionOption<unknown>, 'getValue'> | undefined;
+};
+
+const getMetadataForArgv = (
+	argv: string[],
+): CliCommandMetadata | Error | null => {
+	if (argv[0] !== 'lambda') {
+		if (!argv[0]?.startsWith('-') || !argv.includes('lambda')) {
+			return null;
 		}
 
-		if (flags.has('yes')) {
-			shortFlags.add('y');
-			flags.add('y');
-			alias.y = 'yes';
+		// A leading flag can take a value. Stop once Lambda cannot be the command.
+		const {
+			_: [first],
+		} = minimist(argv, {
+			boolean: ['help'],
+			stopEarly: true,
+			onFlag: () => false,
+			allowSeparateValue: (_flag, _count, next) => next !== 'lambda',
+		});
+		if (first !== 'lambda') {
+			return null;
 		}
+	}
 
-		const forwardsToPackageManager = name === 'add' || name === 'upgrade';
-		const boolean = [
-			...BooleanFlags.filter(
-				(flag) => !forwardsToPackageManager || flags.has(flag),
-			),
-			...['dry-run', 'installed', 'yes', 'y'].filter((flag) => flags.has(flag)),
-		];
-		const string = [...StringFlags, ...(commandStrings[path[0]!] ?? [])];
-		const allowSeparateValue = (
-			flag: string,
-			positionalCount: number,
-			next: string,
-		) =>
-			flags.has(flag) ||
-			// Drop the value of an unknown package-manager flag, but keep package
-			// names that add can install when they follow a flag.
-			(forwardsToPackageManager &&
-				positionalCount >= path.length &&
-				(name === 'upgrade' || !packagesSupportedByAdd.has(next))) ||
-			isIgnoredFlagValue(name, flag, next) ||
-			(positionalCount < path.length &&
-				next !== path[positionalCount] &&
-				(positionalCount !== 1 || !subcommands.has(next)));
-		return {
-			name,
-			path,
-			flags,
-			shortFlags,
-			alias,
-			boolean,
-			string,
-			allowSeparateValue,
-		};
-	})
-	.sort((a, b) => b.path.length - a.path.length);
+	try {
+		return loadLambdaCliMetadata(RenderInternals.findRemotionRoot());
+	} catch (err) {
+		// The word 'lambda' can still be an operand of a local command.
+		return err instanceof Error ? err : new Error(String(err));
+	}
+};
 
-const getCommandAt = (argv: string[], index: number, separator: number) => {
+const getCommands = (
+	definitions: Readonly<Record<string, readonly string[]>>,
+	metadata: CliCommandMetadata | null,
+) => {
+	const commandPaths = [
+		...cliCommandHelp.map(({path}) => path),
+		...Object.keys(definitions).map((name) => name.split(' ')),
+	];
+	return Object.entries(definitions)
+		.map(([name, declaredFlags]) => {
+			const path = name.split(' ');
+			const flags = new Set<string>([...declaredFlags, 'help']);
+			const subcommands = path.map(
+				(_part, depth) =>
+					new Set(
+						commandPaths
+							.filter((parts) =>
+								path.slice(0, depth).every((part, i) => parts[i] === part),
+							)
+							.map((parts) => parts[depth]),
+					),
+			);
+			const shortFlags = new Set<string>();
+			const alias: Record<string, string> = {};
+			for (const [short, long] of Object.entries(
+				metadata?.aliases ?? {q: 'quiet', y: 'yes'},
+			)) {
+				if (flags.has(long)) {
+					shortFlags.add(short);
+					flags.add(short);
+					alias[short] = long;
+				}
+			}
+
+			const forwardsToPackageManager = name === 'add' || name === 'upgrade';
+			const requiredOperands = metadata?.getRequiredOperands(name);
+			const boolean = [
+				...BooleanFlags.filter(
+					(flag) => (!forwardsToPackageManager && !metadata) || flags.has(flag),
+				),
+				...[
+					'dry-run',
+					'installed',
+					'yes',
+					'y',
+					...(metadata?.booleanFlags ?? []),
+				].filter((flag) => flags.has(flag)),
+			];
+			const string = [
+				...StringFlags,
+				...(metadata?.stringFlags ?? commandStrings[path[0]!] ?? []),
+			];
+			const allowSeparateValue = (
+				flag: string,
+				positionalCount: number,
+				next: string,
+			) =>
+				flags.has(flag) ||
+				// Drop the value of an unknown package-manager flag, but keep package
+				// names that add can install when they follow a flag.
+				(forwardsToPackageManager &&
+					positionalCount >= path.length &&
+					(name === 'upgrade' || !packagesSupportedByAdd.has(next))) ||
+				// Preserve required operands before consuming unknown flags’ values.
+				(requiredOperands !== undefined &&
+					positionalCount >= path.length + requiredOperands) ||
+				isIgnoredFlagValue(name, flag, next) ||
+				(positionalCount < path.length &&
+					next !== path[positionalCount] &&
+					!subcommands[positionalCount]?.has(next));
+			return {
+				name,
+				path,
+				flags,
+				shortFlags,
+				alias,
+				boolean,
+				string,
+				allowSeparateValue,
+			};
+		})
+		.sort((a, b) => b.path.length - a.path.length);
+};
+
+const coreCommands = getCommands(commandFlags, null);
+const lambdaFallback = getCommands({lambda: configAndLogFlags}, null);
+
+type Commands = ReturnType<typeof getCommands>;
+
+const getCommandAt = (
+	argv: string[],
+	index: number,
+	separator: number,
+	commands: Commands,
+) => {
 	const candidates = commands.filter(({path}) => path[0] === argv[index]);
 	const direct = candidates.find(({path}) =>
 		path.every((part, i) => part === argv[index + i]),
 	);
 	if (
-		direct ||
 		candidates.length === 0 ||
-		(separator !== -1 && index > separator)
+		(separator !== -1 && index > separator) ||
+		(direct &&
+			!candidates.some(
+				({path}) =>
+					path.length > direct.path.length &&
+					direct.path.every((part, i) => path[i] === part),
+			))
 	) {
 		return direct;
 	}
 
-	// A leading option value can itself be a subcommand, as in
+	// A value between command words can itself be a subcommand, as in
 	// "elements --display-name use add-library <url>".
-	const afterRoot = argv.slice(index + 1);
-	let best: (typeof commands)[number] | undefined;
+	let best = direct;
 	let bestScore = -1;
 	for (const command of candidates) {
-		let score = 0;
-		const positionals = minimist(afterRoot, {
-			boolean: command.boolean,
-			stopEarly: true,
-			onFlag: (flag) => {
-				if (command.flags.has(flag)) {
-					score++;
-				}
+		if (best && command.path.length < best.path.length) {
+			continue;
+		}
 
-				return false;
-			},
-			allowSeparateValue: (flag, count, next) =>
-				command.allowSeparateValue(flag, count + 1, next),
-		})._;
+		let score = 0;
+		let tail = argv.slice(index + 1, separator === -1 ? undefined : separator);
+		let literal = false;
+		const matches = command.path.slice(1).every((part, i) => {
+			if (!literal) {
+				tail = minimist(tail, {
+					boolean: command.boolean,
+					stopEarly: true,
+					onFlag: (flag) => {
+						if (command.flags.has(flag)) {
+							score++;
+						}
+
+						return false;
+					},
+					allowSeparateValue: (flag, _count, next) =>
+						command.allowSeparateValue(flag, i + 1, next),
+				})._;
+				if (tail.length === 0 && separator !== -1) {
+					tail = argv.slice(separator + 1);
+					literal = true;
+				}
+			}
+
+			const [word, ...rest] = tail;
+			tail = rest;
+			return word === part;
+		});
 		if (
-			score > bestScore &&
-			command.path.slice(1).every((part, i) => part === positionals[i])
+			matches &&
+			(!best || command.path.length > best.path.length || score > bestScore)
 		) {
 			best = command;
 			bestScore = score;
@@ -151,7 +254,9 @@ const getCommandAt = (argv: string[], index: number, separator: number) => {
 
 type LeadingValue = (flag: string, nextIndex: number) => boolean;
 
-const commandNameValueFlags: ReadonlySet<string> = new Set([
+const coreCommandNameValueFlags = [
+	'license-key',
+	'public-license-key',
 	'out-dir',
 	'config',
 	'env-file',
@@ -172,11 +277,20 @@ const commandNameValueFlags: ReadonlySet<string> = new Set([
 	'root-file',
 	'media-dir',
 	'version',
-] satisfies (keyof CommandLineFor)[]);
+];
 
-const getCommandAfterLeadingFlags = (argv: string[], separator: number) => {
+const getCommandAfterLeadingFlags = (
+	argv: string[],
+	separator: number,
+	commands: Commands,
+	metadata: CliCommandMetadata | null,
+) => {
+	const commandNameValueFlags = new Set([
+		...coreCommandNameValueFlags,
+		...(metadata?.stringFlags ?? []),
+	]);
 	const commandsAt = argv.map((_arg, index) =>
-		getCommandAt(argv, index, separator),
+		getCommandAt(argv, index, separator, commands),
 	);
 	const candidates = new Set(
 		commandsAt.filter((command) => command !== undefined),
@@ -216,7 +330,11 @@ const getCommandAfterLeadingFlags = (argv: string[], separator: number) => {
 		const declaredFlags =
 			legacyCommand?.flags ?? getCliHelpValueFlags(legacyRoot);
 		const allowLeadingValue: LeadingValue = (flag, nextIndex) =>
-			!commandsAt[nextIndex] || declaredFlags.has(flag);
+			!commandsAt[nextIndex] ||
+			(metadata !== null &&
+				commandsAt[nextIndex]?.name === 'lambda' &&
+				nextIndex < legacyIndex) ||
+			declaredFlags.has(flag);
 		if (
 			commandIndex(allowLeadingValue, legacyCommand?.boolean) === legacyIndex
 		) {
@@ -237,6 +355,10 @@ const getCommandAfterLeadingFlags = (argv: string[], separator: number) => {
 			const next = commandsAt[nextIndex];
 			return (
 				!next ||
+				(metadata !== null &&
+					next.name === 'lambda' &&
+					nextIndex < legacyIndex &&
+					matchesLegacy) ||
 				next.flags.has(flag) ||
 				(commandNameValueFlags.has(flag) && command.flags.has(flag))
 			);
@@ -285,14 +407,25 @@ const getCommandAfterLeadingFlags = (argv: string[], separator: number) => {
 	);
 };
 
-export const parseCommandFlags = (
+export const parseCommandFlags = <
+	T extends Record<string, unknown> = CommandLineFor,
+>(
 	argv: string[],
-): (CommandLineFor & {_: string[]}) | null => {
+	suppliedMetadata: CliCommandMetadata | null = null,
+): (T & {_: string[]}) | null => {
+	const loaded = suppliedMetadata ?? getMetadataForArgv(argv);
+	const metadata = loaded instanceof Error ? null : loaded;
+	const commands = [
+		...coreCommands,
+		...(metadata
+			? getCommands(metadata.commandFlags, metadata)
+			: lambdaFallback),
+	];
 	const separator = argv.indexOf('--');
 	const leading = argv[0]?.startsWith('-')
-		? getCommandAfterLeadingFlags(argv, separator)
+		? getCommandAfterLeadingFlags(argv, separator, commands, metadata)
 		: null;
-	let command = leading?.command ?? getCommandAt(argv, 0, separator);
+	let command = leading?.command ?? getCommandAt(argv, 0, separator, commands);
 
 	if (!command) {
 		if (!argv.some((arg) => arg === '--help' || arg.startsWith('--help='))) {
@@ -310,7 +443,7 @@ export const parseCommandFlags = (
 	const unknownFlags = new Set<string>();
 	let errorMessage: string | null = null;
 
-	const commandLine = minimist<CommandLineFor>(argv, {
+	const commandLine = minimist<T>(argv, {
 		boolean: command.boolean,
 		string: command.string,
 		alias: command.alias,
@@ -335,6 +468,11 @@ export const parseCommandFlags = (
 				return;
 			}
 
+			// The optional package provides the flag list. Let dispatch report a missing installation.
+			if (!metadata && command.name === 'lambda') {
+				return false;
+			}
+
 			const removedMessage = removedCliFlags.get(flag);
 			if (removedMessage) {
 				errorMessage ??= removedMessage;
@@ -352,6 +490,14 @@ export const parseCommandFlags = (
 		},
 	});
 
+	if (
+		!commandLine.help &&
+		command.name === 'lambda' &&
+		loaded instanceof Error
+	) {
+		throw new CommandFlagError(loaded.message);
+	}
+
 	if (!commandLine.help && command.name !== 'help' && errorMessage !== null) {
 		throw new CommandFlagError(errorMessage);
 	}
@@ -359,6 +505,20 @@ export const parseCommandFlags = (
 	for (const flag of Object.keys(commandLine)) {
 		if (flag !== '_' && !command.flags.has(flag)) {
 			Reflect.deleteProperty(commandLine, flag);
+		} else if (
+			metadata?.commandFlags[command.name] &&
+			!commandLine.help &&
+			commandLine[flag] !== null &&
+			commandLine[flag] !== undefined
+		) {
+			const option = metadata.getOption(command.name, flag);
+			if (option) {
+				try {
+					Reflect.set(commandLine, flag, option.getValue({commandLine}).value);
+				} catch (err) {
+					throw new CommandFlagError((err as Error).message);
+				}
+			}
 		}
 	}
 

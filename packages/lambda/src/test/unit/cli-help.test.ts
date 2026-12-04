@@ -125,6 +125,10 @@ test('defines help for every Lambda command', () => {
 	expect(renderHelp).toContain('--chunks <value>');
 
 	const stillHelp = getLambdaHelp(['still']).join('\n');
+	expect(stillHelp).toContain('--privacy <public|private|no-acl>');
+	expect(
+		stillHelp.split('\n').find((line) => line.includes('--timeout')),
+	).toContain('delayRender() timeout');
 	expect(stillHelp).toContain('--function-name <name>');
 	expect(stillHelp).toContain('--height <value>');
 	expect(stillHelp).toContain('--is-production');

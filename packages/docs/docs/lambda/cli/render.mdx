@@ -83,7 +83,9 @@ npx remotion lambda render testbed my-comp out/frames --sequence
 
 ### `--output-prefix`<AvailableFrom v="4.0.535" />
 
-Storage prefix for an image sequence. Defaults to `renders/<renderId>/frames/`. A trailing `/` is added if needed. Use `--overwrite` to replace existing output files.
+<Options id="output-prefix" cli />
+
+Defaults to `renders/<renderId>/frames/`. A trailing `/` is added if needed. Use `--overwrite` to replace existing output files.
 
 ### `--image-sequence-pattern`<AvailableFrom v="4.0.535" />
 
@@ -91,7 +93,9 @@ Filename pattern for a sequence. Defaults to `element-[frame].[ext]`. `[frame]` 
 
 ### `--region`
 
-The [AWS region](/docs/lambda/region-selection) to select. Both project and function should be in this region.
+<Options id="region" cli />
+
+The project and the Lambda function must use the same region. See [how Remotion selects an AWS region](/docs/lambda/region-selection).
 
 ### `--enable-cancellation`<AvailableFrom v="4.0.515" />
 
@@ -113,7 +117,7 @@ Log level to be used inside the Lambda function. Also, if you set it to `verbose
 
 ### `--privacy`
 
-One of:
+<Options id="privacy" cli />
 
 - `"public"` (_default_): The rendered media is publicly accessible under the S3 URL.
 - `"private"`: The rendered media is not publicly available, but signed links can be created using [`presignUrl()`](/docs/lambda/presignurl).
@@ -121,11 +125,15 @@ One of:
 
 ### `--max-retries`
 
-How many times a single chunk is being retried if it fails to render. Default `1`.
+<Options id="max-retries" cli />
+
+Defaults to `1`.
 
 ### `--frames-per-lambda`
 
-How many frames should be rendered in a single Lambda function. Increase it to require less Lambda functions to render the video, decrease it to make the render faster.
+<Options id="frames-per-lambda" cli />
+
+Larger values use fewer functions. Smaller values allow more functions to render frames in parallel.
 
 Default value: [Dependant on video length](/docs/lambda/concurrency)  
 Minimum value: <MinimumFramesPerLambda />
@@ -140,7 +148,9 @@ When rendering transparent WebM videos, chunk boundaries can be visible in the a
 
 ### `--concurrency`<AvailableFrom v="4.0.322" />
 
-Specify the number of Lambda functions to use for rendering. This is an alternative to `--frames-per-lambda` that allows you to set the concurrency directly without needing to know the video duration.
+<Options id="lambda-concurrency" cli />
+
+Use this setting to specify concurrency without calculating the number of frames per Lambda.
 
 The concurrency is defined as the frame count divided by the frames per Lambda. Remotion will automatically calculate the appropriate frames per Lambda based on your concurrency setting.
 
@@ -173,7 +183,9 @@ Cannot be used together with `--frames-per-lambda`, `--concurrency` or [`--every
 
 ### `--concurrency-per-lambda`<AvailableFrom v="3.0.30" />
 
-By default, each Lambda function renders with concurrency 1 (one open browser tab). You may use the option to customize this value.
+<Options id="concurrency-per-lambda" cli />
+
+Each function opens one browser tab by default.
 
 ### `--disable-shared-memory-capture`<AvailableFrom v="4.0.534" />
 
@@ -269,7 +281,9 @@ A number describing how long the render may take to resolve all [`delayRender()`
 
 ### `--out-name`
 
-The file name of the media output as stored in the S3 bucket. By default, it is `out` plus the appropriate file extension, for example: `out.mp4`. Must match `/([0-9a-zA-Z-!_.*'()/]+)/g`.
+<Options id="out-name" cli />
+
+By default, it is `out` plus the appropriate file extension, for example: `out.mp4`. Must match `/([0-9a-zA-Z-!_.*'()/]+)/g`.
 
 ### `--separate-audio-to`<AvailableFrom v="4.0.535" />
 
@@ -283,7 +297,9 @@ See [`separateAudioTo`](/docs/lambda/rendermediaonlambda#separateaudioto) for su
 
 ### `--s3-output-provider-endpoint`
 
-The endpoint for an [`s3OutputProvider`](/docs/lambda/custom-destination#saving-to-another-cloud). Use it to save the rendered media to an S3-compatible provider such as Cloudflare R2.
+<Options id="s3-output-provider-endpoint" cli />
+
+See [saving to another cloud](/docs/lambda/custom-destination#saving-to-another-cloud) for an example using Cloudflare R2.
 
 When using this option, also pass `--force-bucket-name` and `--out-name`. If your provider requires credentials, set `REMOTION_S3_OUTPUT_PROVIDER_ACCESS_KEY_ID` and `REMOTION_S3_OUTPUT_PROVIDER_SECRET_ACCESS_KEY`.
 
@@ -308,11 +324,11 @@ The secret access key to use with `--s3-output-provider-endpoint`.
 
 ### `--s3-output-provider-region`
 
-The region to use with `--s3-output-provider-endpoint`.
+<Options id="s3-output-provider-region" cli />
 
 ### `--s3-output-provider-force-path-style`
 
-Passes `forcePathStyle` to the S3 client created for `--s3-output-provider-endpoint`.
+<Options id="s3-output-provider-force-path-style" cli />
 
 ### `--overwrite`<AvailableFrom v="3.2.25" />
 
@@ -322,11 +338,15 @@ An existing file at the output S3 key will conflict with the render and must be 
 
 ### `--webhook`<AvailableFrom v="3.2.30" />
 
-Sets a webhook to be called when the render finishes or fails. [`renderMediaOnLambda() -> webhook.url`](/docs/lambda/rendermediaonlambda#webhook). To be used together with `--webhook-secret`.
+<Options id="webhook" cli />
+
+See [`renderMediaOnLambda()` webhook settings](/docs/lambda/rendermediaonlambda#webhook) and [`--webhook-secret`](#--webhook-secret).
 
 ### `--webhook-secret`<AvailableFrom v="3.2.30" />
 
-Sets a webhook secret for the webhook (see above). [`renderMediaOnLambda() -> webhook.secret`](/docs/lambda/rendermediaonlambda#webhook). To be used together with `--webhook`.
+<Options id="webhook-secret" cli />
+
+Use with [`--webhook`](#--webhook). See [webhook settings](/docs/lambda/rendermediaonlambda#webhook).
 
 ### `--height`<AvailableFrom v="3.2.40" />
 
@@ -346,19 +366,25 @@ Sets a webhook secret for the webhook (see above). [`renderMediaOnLambda() -> we
 
 ### `--function-name`<AvailableFrom v="3.3.38" />
 
-Specify the name of the function which should be used to invoke and orchestrate the render. Use this if there are multiple functions to choose from or you use a [custom function name](/docs/lambda/custom-function-names).
+<Options id="function-name" cli />
+
+Choose a function explicitly when multiple versions are available or when using a [custom function name](/docs/lambda/custom-function-names).
 
 From v4.0.540, passing this flag skips automatic function discovery.
 
 ### `--renderer-function-name`<AvailableFrom v="3.3.38" />
 
-If specified, this function will be used for rendering the individual chunks. This is useful if you want to use a function with higher or lower power for rendering the chunks than the main orchestration function.
+<Options id="renderer-function-name" cli />
+
+The chunks can use a function with a different amount of memory from the main orchestration function.
 
 If you want to use this option, the function must be in the same region, the same account and have the same version as the main function.
 
 ### `--force-bucket-name`<AvailableFrom v="3.3.42" />
 
-Specify a specific bucket name to be used. [This is not recommended](/docs/lambda/multiple-buckets), instead let Remotion discover the right bucket automatically.
+<Options id="force-bucket-name" cli />
+
+Remotion recommends [automatic bucket discovery](/docs/lambda/multiple-buckets).
 
 ### `--chromium-flags`<AvailableFrom v="4.0.543" />
 
@@ -434,11 +460,13 @@ Lets you set a custom user agent that the headless Chrome browser assumes.
 
 ### `--force-path-style`<AvailableFrom v="4.0.202" />
 
-Passes `forcePathStyle` to the AWS S3 client.
+<Options id="force-path-style" cli />
 
 ### `--storage-class`<AvailableFrom v="4.0.305"/>
 
-An [identifier](https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html#sc-compare) for the S3 storage class of the rendered media. Default: `undefined` (which is `STANDARD`).
+<Options id="storage-class" cli />
+
+The default is `STANDARD`. See the [list of S3 storage classes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html#sc-compare).
 
 ### `--license-key`<AvailableFrom v="4.0.409"/>
 

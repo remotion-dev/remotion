@@ -126,7 +126,7 @@ const runCli = async (
 		} else if (isStudio) {
 			await studioCommand(remotionRoot, args, logLevel, commandLine);
 		} else if (command === 'lambda') {
-			await lambdaCommand(remotionRoot, args, logLevel);
+			await lambdaCommand(remotionRoot, args, logLevel, commandLine);
 		} else if (command === 'cloudrun') {
 			await cloudrunCommand(remotionRoot, args, logLevel);
 		} else if (command === 'render') {
@@ -273,7 +273,10 @@ export const cli = async () => {
 	}
 };
 
+export type {CommandLineOptions as _InternalCommandLineOptions};
+
 export const CliInternals = {
+	parseCommandFlags,
 	importCanvasCapture,
 	createOverwriteableCliOutput,
 	chalk,

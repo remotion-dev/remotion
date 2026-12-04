@@ -1,22 +1,8 @@
-import {StorageClass} from '@aws-sdk/client-s3';
-import {CliInternals} from '@remotion/cli';
+import type {StorageClass} from '@aws-sdk/client-s3';
+import type {_InternalCommandLineOptions} from '@remotion/cli';
 import type {Privacy} from '@remotion/lambda-client';
 import type {BrowserSafeApis} from '@remotion/renderer/client';
 import type {AwsRegion, DeleteAfter, RuntimePreference} from '../client';
-
-const LambdaBooleanFlags = [
-	...CliInternals.BooleanFlags,
-	'force',
-	'f',
-	'disable-cloudwatch',
-	'enable-lambda-insights',
-	'yes',
-	'y',
-	'default-only',
-	'compatible-only',
-	'force-path-style',
-	's3-output-provider-force-path-style',
-];
 
 type LambdaCommandLineOptions = {
 	help: boolean;
@@ -32,6 +18,7 @@ type LambdaCommandLineOptions = {
 	['default-only']: boolean;
 	['site-name']: string | undefined;
 	['disable-cloudwatch']: boolean;
+	['enable-v5-runtime']: boolean;
 	[BrowserSafeApis.options.enableLambdaInsights.cliFlag]: boolean;
 	['max-retries']?: number;
 	['frames-per-lambda']?: number;
@@ -62,15 +49,7 @@ type LambdaCommandLineOptions = {
 	['storage-class']: StorageClass | undefined;
 };
 
-export const parsedLambdaCli: LambdaCommandLineOptions &
-	ReturnType<typeof CliInternals.minimist> =
-	CliInternals.minimist<LambdaCommandLineOptions>(process.argv.slice(2), {
-		boolean: LambdaBooleanFlags,
-		string: ['_', 'function-name'],
-	});
-
-export const forceFlagProvided =
-	parsedLambdaCli.f ||
-	parsedLambdaCli.force ||
-	parsedLambdaCli.yes ||
-	parsedLambdaCli.y;
+export type LambdaCommandLine = Partial<
+	Omit<_InternalCommandLineOptions, keyof LambdaCommandLineOptions> &
+		LambdaCommandLineOptions
+>;

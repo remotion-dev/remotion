@@ -57,7 +57,17 @@ npx remotion lambda still testbed my-comp out.png
 
 ### `--region`
 
-The [AWS region](/docs/lambda/region-selection) to select. Both project and function should be in this region.
+<Options id="region" cli />
+
+The project and the Lambda function must use the same region. See [how Remotion selects an AWS region](/docs/lambda/region-selection).
+
+### `--function-name`
+
+<Options id="function-name" cli />
+
+### `--force-bucket-name`
+
+<Options id="force-bucket-name" cli />
 
 ### `--props`
 
@@ -77,19 +87,27 @@ Log level to be used inside the Lambda function. Also, if you set it to `verbose
 
 ### `--privacy`
 
-Defines if the output media is accessible for everyone or not. One of `public`, `private` or `no-acl`, default `public`. `no-acl` does not set an ACL at all, which is useful when writing to a bucket that does not support ACLs.
+<Options id="privacy" cli />
+
+The default is `public`. Choose `no-acl` for buckets that do not accept ACLs.
 
 ### `--max-retries`
 
-How many times a single chunk is being retried if it fails to render. Default `1`.
+<Options id="max-retries" cli />
+
+Defaults to `1`.
 
 ### `--out-name`
 
-The file name of the media output as stored in the S3 bucket. By default, it is `out` plus the appropriate file extension, for example: `out.png`. Must match `/([0-9a-zA-Z-!_.*'()/]+)/g`.
+<Options id="out-name" cli />
+
+By default, it is `out` plus the appropriate file extension, for example: `out.png`. Must match `/([0-9a-zA-Z-!_.*'()/]+)/g`.
 
 ### `--s3-output-provider-endpoint`
 
-The endpoint for an [`s3OutputProvider`](/docs/lambda/custom-destination#saving-to-another-cloud). Use it to save the rendered still to an S3-compatible provider such as Cloudflare R2.
+<Options id="s3-output-provider-endpoint" cli />
+
+See [saving to another cloud](/docs/lambda/custom-destination#saving-to-another-cloud) for an example using Cloudflare R2.
 
 When using this option, also pass `--force-bucket-name` and `--out-name`. If your provider requires credentials, set `REMOTION_S3_OUTPUT_PROVIDER_ACCESS_KEY_ID` and `REMOTION_S3_OUTPUT_PROVIDER_SECRET_ACCESS_KEY`.
 
@@ -114,11 +132,15 @@ The secret access key to use with `--s3-output-provider-endpoint`.
 
 ### `--s3-output-provider-region`
 
-The region to use with `--s3-output-provider-endpoint`.
+<Options id="s3-output-provider-region" cli />
 
 ### `--s3-output-provider-force-path-style`
 
-Passes `forcePathStyle` to the S3 client created for `--s3-output-provider-endpoint`.
+<Options id="s3-output-provider-force-path-style" cli />
+
+### `--timeout`
+
+<Options id="timeout" cli />
 
 ### `--image-format`
 
@@ -184,11 +206,13 @@ Lets you set a custom user agent that the headless Chrome browser assumes.
 
 ### `--force-path-style`<AvailableFrom v="4.0.202" />
 
-Passes `forcePathStyle` to the AWS S3 client.
+<Options id="force-path-style" cli />
 
 ### `--storage-class`<AvailableFrom v="4.0.305"/>
 
-An [identifier](https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html#sc-compare) for the S3 storage class of the rendered media. Default: `undefined` (which is `STANDARD`).
+<Options id="storage-class" cli />
+
+The default is `STANDARD`. See the [list of S3 storage classes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html#sc-compare).
 
 ### ~~`--license-key`~~<AvailableFrom v="4.0.409"/>
 

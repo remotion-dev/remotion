@@ -172,7 +172,7 @@ const studioFlags = [
 	...renderDefaultFlags,
 ] as const;
 
-const configAndLogFlags = ['config', 'log'] as const;
+export const configAndLogFlags = ['config', 'log'] as const;
 
 const compositionImportFlags = [
 	'composition',

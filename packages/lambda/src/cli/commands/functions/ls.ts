@@ -1,7 +1,7 @@
 import {CliInternals} from '@remotion/cli';
 import {LambdaClientInternals} from '@remotion/lambda-client';
 import type {LogLevel} from '@remotion/renderer';
-import {parsedLambdaCli} from '../../args';
+import type {LambdaCommandLine} from '../../args';
 import {getAwsRegion} from '../../get-aws-region';
 
 const NAME_COLS = 70;
@@ -12,10 +12,16 @@ const VERSION_COLS = 15;
 
 export const FUNCTIONS_LS_SUBCOMMAND = 'ls';
 
-export const functionsLsCommand = async ({logLevel}: {logLevel: LogLevel}) => {
-	const region = getAwsRegion();
+export const functionsLsCommand = async ({
+	logLevel,
+	commandLine,
+}: {
+	logLevel: LogLevel;
+	commandLine: LambdaCommandLine;
+}) => {
+	const region = getAwsRegion(commandLine);
 	const fetchingOutput = CliInternals.createOverwriteableCliOutput({
-		quiet: CliInternals.quietFlagProvided(),
+		quiet: CliInternals.quietFlagProvided(commandLine),
 		cancelSignal: null,
 		updatesDontOverwrite: CliInternals.shouldUseNonOverlayingLogger({
 			logLevel,
@@ -25,14 +31,14 @@ export const functionsLsCommand = async ({logLevel}: {logLevel: LogLevel}) => {
 	});
 	fetchingOutput.update('Getting functions...', false);
 
-	const compatibleOnly = parsedLambdaCli['compatible-only'] || false;
+	const compatibleOnly = commandLine['compatible-only'] || false;
 
 	const functions = await LambdaClientInternals.getFunctions({
 		region,
 		compatibleOnly,
 	});
 
-	if (CliInternals.quietFlagProvided()) {
+	if (CliInternals.quietFlagProvided(commandLine)) {
 		if (functions.length === 0) {
 			CliInternals.Log.info({indent: false, logLevel}, '()');
 			return;
