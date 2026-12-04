@@ -1,19 +1,24 @@
-import {BrowserSafeApis} from '@remotion/renderer/client';
-import {configAndLogFlags} from './command-flags';
+import type {BrowserSafeApis} from '@remotion/renderer/client';
+import {lambdaCliOptions} from './options';
+
+export {lambdaCliOptions};
+
+const configAndLogFlags = ['config', 'log'] as const;
 
 const optionsById = new Map(
-	Object.values(BrowserSafeApis.lambdaCliOptions).map(
-		(option): [string, typeof option] => [option.id, option],
-	),
+	Object.values(lambdaCliOptions).map((option): [string, typeof option] => [
+		option.id,
+		option,
+	]),
 );
 
 export const getLambdaCliOption = (command: string, flag: string) => {
 	if (flag === 'timeout' && command === 'lambda functions deploy') {
-		return BrowserSafeApis.options.lambdaFunctionTimeoutOption;
+		return lambdaCliOptions.lambdaFunctionTimeoutOption;
 	}
 
 	if (flag === 'privacy' && command === 'lambda sites create') {
-		return BrowserSafeApis.options.lambdaSitePrivacyOption;
+		return lambdaCliOptions.lambdaSitePrivacyOption;
 	}
 
 	return optionsById.get(flag === 'concurrency' ? 'lambda-concurrency' : flag);
@@ -76,6 +81,7 @@ const renderAndStillFlags = [
 
 type LambdaFlag =
 	| (typeof BrowserSafeApis.options)[keyof typeof BrowserSafeApis.options]['cliFlag']
+	| (typeof lambdaCliOptions)[keyof typeof lambdaCliOptions]['cliFlag']
 	| 'quiet'
 	| 'enable-v5-runtime';
 
@@ -203,3 +209,47 @@ export const lambdaCommandFlags = {
 	'lambda quotas': regionFlags,
 	'lambda quotas increase': [...configAndLogFlags, 'region', 'yes', 'force'],
 } as const satisfies Record<string, readonly LambdaFlag[]>;
+
+const lambdaOptions = Object.values(lambdaCliOptions);
+const stringFlags = [
+	'_',
+	'config',
+	'props',
+	'env-file',
+	'public-dir',
+	'webhook-custom-data',
+	'chunks',
+	'user-agent',
+	'browser-executable',
+	'binaries-directory',
+	'separate-audio-to',
+	'image-sequence-pattern',
+	'license-key',
+	'public-license-key',
+	...lambdaOptions
+		.filter((option) => typeof option.type === 'string')
+		.map((option) => option.cliFlag),
+];
+
+const booleanFlags = [
+	'f',
+	'enable-v5-runtime',
+	...lambdaOptions
+		.filter((option) => typeof option.type === 'boolean')
+		.map((option) => option.cliFlag),
+];
+
+export const lambdaCliMetadata = {
+	commandFlags: lambdaCommandFlags,
+	stringFlags,
+	booleanFlags,
+	aliases: {q: 'quiet', y: 'yes', f: 'force'},
+	getRequiredOperands: (name: string) => {
+		if (name === 'lambda render' || name === 'lambda still') {
+			return 2;
+		}
+
+		return name === 'lambda compositions' ? 1 : 0;
+	},
+	getOption: getLambdaCliOption,
+};

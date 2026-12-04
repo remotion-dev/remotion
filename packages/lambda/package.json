@@ -85,6 +85,12 @@
 			"require": "./dist/cli/help.js",
 			"module": "./dist/cli/help.js",
 			"import": "./dist/cli/help.js"
+		},
+		"./internal/cli-metadata": {
+			"types": "./dist/cli/cli-metadata.d.ts",
+			"require": "./dist/cli/cli-metadata.js",
+			"module": "./dist/esm/cli-metadata.mjs",
+			"import": "./dist/esm/cli-metadata.mjs"
 		}
 	},
 	"typesVersions": {
@@ -97,6 +103,9 @@
 			],
 			"internal/help": [
 				"./dist/cli/help.d.ts"
+			],
+			"internal/cli-metadata": [
+				"./dist/cli/cli-metadata.d.ts"
 			]
 		}
 	},

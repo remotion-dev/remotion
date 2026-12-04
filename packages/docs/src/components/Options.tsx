@@ -1,16 +1,14 @@
 import type {AnyRemotionOption} from '@remotion/renderer';
-import {BrowserSafeApis} from '@remotion/renderer/client';
 import type React from 'react';
 import type {JSX} from 'react';
-
-const options = Object.values(BrowserSafeApis.options);
+import {documentedOptions} from '../documented-options';
 
 const getOption = (id: string): AnyRemotionOption<unknown> => {
-	const option = options.find((o) => o.id === id);
+	const option = documentedOptions.find((o) => o.id === id);
 
 	if (!option) {
 		throw new Error(
-			`Unknown option "${id}". Available: ${options
+			`Unknown option "${id}". Available: ${documentedOptions
 				.map((o) => o.id)
 				.join(', ')}`,
 		);

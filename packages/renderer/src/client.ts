@@ -16,7 +16,7 @@ import {getExtensionOfFilename} from './get-extension-of-filename';
 import {validStillImageFormats, validVideoImageFormats} from './image-format';
 import {DEFAULT_JPEG_QUALITY} from './jpeg-quality';
 import {logLevels} from './log-level';
-import {allOptions, lambdaCliOptions} from './options';
+import {allOptions} from './options';
 import {
 	defaultAudioCodecs,
 	getExtensionFromAudioCodec,
@@ -24,6 +24,11 @@ import {
 	validAudioCodecs,
 } from './options/audio-codec';
 import {validChromeModeOptions} from './options/chrome-mode';
+import {
+	cliBooleanOption,
+	cliNumberOption,
+	cliStringOption,
+} from './options/cli-only-option';
 import {DEFAULT_COLOR_SPACE, validColorSpaces} from './options/color-space';
 import {validOpenGlRenderers} from './options/gl';
 import {hardwareAccelerationOptions} from './options/hardware-acceleration';
@@ -80,7 +85,9 @@ export const BrowserSafeApis = {
 	defaultCodecsForFileExtension,
 	validateOutputFilename,
 	options: allOptions,
-	lambdaCliOptions,
+	cliBooleanOption,
+	cliNumberOption,
+	cliStringOption,
 	validColorSpaces,
 	optionsMap,
 	codecSupportsCrf,

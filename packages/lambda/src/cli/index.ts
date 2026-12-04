@@ -5,6 +5,7 @@ import type {LogLevel} from '@remotion/renderer';
 import {RenderInternals} from '@remotion/renderer';
 import {ROLE_NAME} from '../api/iam-validation/suggested-policy';
 import type {LambdaCommandLine} from './args';
+import {lambdaCliMetadata} from './cli-metadata';
 import {
 	COMPOSITIONS_COMMAND,
 	compositionsCommand,
@@ -294,10 +295,10 @@ AWS returned an error message "The security token included in the request is inv
 
 export const cli = async (logLevel: LogLevel) => {
 	const remotionRoot = RenderInternals.findRemotionRoot();
-	const commandLine = CliInternals.parseCommandFlags<LambdaCommandLine>([
-		'lambda',
-		...process.argv.slice(2),
-	])!;
+	const commandLine = CliInternals.parseCommandFlags<LambdaCommandLine>(
+		['lambda', ...process.argv.slice(2)],
+		lambdaCliMetadata,
+	)!;
 	await CliInternals.initializeCli(remotionRoot, commandLine);
 
 	await executeCommand(

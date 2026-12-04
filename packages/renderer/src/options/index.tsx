@@ -63,41 +63,6 @@ import {ipv4Option} from './ipv4';
 import {isProductionOption} from './is-production';
 import {jpegQualityOption} from './jpeg-quality';
 import {keyboardShortcutsOption} from './keyboard-shortcuts';
-import {
-	lambdaCompatibleOnlyOption,
-	lambdaConcurrencyOption,
-	lambdaConcurrencyPerLambdaOption,
-	lambdaCustomLayerArnsOption,
-	lambdaCustomRoleArnOption,
-	lambdaDefaultOnlyOption,
-	lambdaDisableCloudwatchOption,
-	lambdaDiskOption,
-	lambdaForceBucketNameOption,
-	lambdaForceOption,
-	lambdaForcePathStyleOption,
-	lambdaFramesPerLambdaOption,
-	lambdaFunctionNameOption,
-	lambdaFunctionTimeoutOption,
-	lambdaMaxRetriesOption,
-	lambdaMemoryOption,
-	lambdaOutNameOption,
-	lambdaOutputPrefixOption,
-	lambdaPrivacyOption,
-	lambdaRegionOption,
-	lambdaRendererFunctionNameOption,
-	lambdaRetentionPeriodOption,
-	lambdaRuntimePreferenceOption,
-	lambdaS3OutputProviderEndpointOption,
-	lambdaS3OutputProviderForcePathStyleOption,
-	lambdaS3OutputProviderRegionOption,
-	lambdaSiteNameOption,
-	lambdaSitePrivacyOption,
-	lambdaStorageClassOption,
-	lambdaVpcSecurityGroupIdsOption,
-	lambdaVpcSubnetIdsOption,
-	lambdaWebhookOption,
-	lambdaWebhookSecretOption,
-} from './lambda';
 import {audioLatencyHintOption} from './latency-hint';
 import {licenseKeyOption} from './license-key';
 import {logLevelOption} from './log-level';
@@ -157,42 +122,6 @@ import {webhookCustomDataOption} from './webhook-custom-data';
 import {webpackPollOption} from './webpack-poll';
 import {x264Option} from './x264-preset';
 import {yesOption} from './yes';
-
-export const lambdaCliOptions = {
-	lambdaCompatibleOnlyOption,
-	lambdaConcurrencyOption,
-	lambdaConcurrencyPerLambdaOption,
-	lambdaCustomLayerArnsOption,
-	lambdaCustomRoleArnOption,
-	lambdaDefaultOnlyOption,
-	lambdaDisableCloudwatchOption,
-	lambdaDiskOption,
-	lambdaForceBucketNameOption,
-	lambdaForceOption,
-	lambdaForcePathStyleOption,
-	lambdaFramesPerLambdaOption,
-	lambdaFunctionNameOption,
-	lambdaFunctionTimeoutOption,
-	lambdaMaxRetriesOption,
-	lambdaMemoryOption,
-	lambdaOutNameOption,
-	lambdaOutputPrefixOption,
-	lambdaPrivacyOption,
-	lambdaRegionOption,
-	lambdaRendererFunctionNameOption,
-	lambdaRetentionPeriodOption,
-	lambdaRuntimePreferenceOption,
-	lambdaS3OutputProviderEndpointOption,
-	lambdaS3OutputProviderForcePathStyleOption,
-	lambdaS3OutputProviderRegionOption,
-	lambdaSiteNameOption,
-	lambdaSitePrivacyOption,
-	lambdaStorageClassOption,
-	lambdaVpcSecurityGroupIdsOption,
-	lambdaVpcSubnetIdsOption,
-	lambdaWebhookOption,
-	lambdaWebhookSecretOption,
-};
 
 export const allOptions = {
 	compositionIdOption,
@@ -318,7 +247,6 @@ export const allOptions = {
 	browserArgsOption,
 	outputOption,
 	browserOption,
-	...lambdaCliOptions,
 };
 
 export type AvailableOptions = keyof typeof allOptions;

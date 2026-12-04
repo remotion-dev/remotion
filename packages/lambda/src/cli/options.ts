@@ -1,17 +1,15 @@
-import {
-	cliBooleanOption,
-	cliNumberOption,
-	cliStringOption,
-} from './cli-only-option';
+import {BrowserSafeApis} from '@remotion/renderer/client';
 
-export const lambdaRegionOption = cliStringOption({
+const {cliBooleanOption, cliNumberOption, cliStringOption} = BrowserSafeApis;
+
+const lambdaRegionOption = cliStringOption({
 	cliFlag: 'region',
 	name: 'AWS region',
 	addedIn: '3.0.0',
 	description: () => 'The AWS region in which to run the command.',
 });
 
-export const lambdaPrivacyOption = cliStringOption({
+const lambdaPrivacyOption = cliStringOption({
 	cliFlag: 'privacy',
 	name: 'Render output privacy',
 	addedIn: '3.0.0',
@@ -19,7 +17,7 @@ export const lambdaPrivacyOption = cliStringOption({
 		'Set the S3 access control for rendered output to public, private, or no-acl.',
 });
 
-export const lambdaSitePrivacyOption = cliStringOption(
+const lambdaSitePrivacyOption = cliStringOption(
 	{
 		cliFlag: 'privacy',
 		name: 'Site privacy',
@@ -30,7 +28,7 @@ export const lambdaSitePrivacyOption = cliStringOption(
 	'lambda-site-privacy',
 );
 
-export const lambdaMaxRetriesOption = cliNumberOption({
+const lambdaMaxRetriesOption = cliNumberOption({
 	cliFlag: 'max-retries',
 	name: 'Maximum retries',
 	addedIn: '3.0.0',
@@ -38,7 +36,7 @@ export const lambdaMaxRetriesOption = cliNumberOption({
 		'Maximum number of times to retry a failed rendering chunk.',
 });
 
-export const lambdaFramesPerLambdaOption = cliNumberOption({
+const lambdaFramesPerLambdaOption = cliNumberOption({
 	cliFlag: 'frames-per-lambda',
 	name: 'Frames per Lambda invocation',
 	addedIn: '3.0.0',
@@ -46,7 +44,7 @@ export const lambdaFramesPerLambdaOption = cliNumberOption({
 		'Number of video frames for each Lambda invocation to render.',
 });
 
-export const lambdaConcurrencyOption = cliNumberOption(
+const lambdaConcurrencyOption = cliNumberOption(
 	{
 		cliFlag: 'concurrency',
 		name: 'Lambda render concurrency',
@@ -56,7 +54,7 @@ export const lambdaConcurrencyOption = cliNumberOption(
 	'lambda-concurrency',
 );
 
-export const lambdaConcurrencyPerLambdaOption = cliNumberOption({
+const lambdaConcurrencyPerLambdaOption = cliNumberOption({
 	cliFlag: 'concurrency-per-lambda',
 	name: 'Concurrency per Lambda invocation',
 	addedIn: '3.0.30',
@@ -64,7 +62,7 @@ export const lambdaConcurrencyPerLambdaOption = cliNumberOption({
 		'Number of browser tabs each Lambda function uses to render frames in parallel.',
 });
 
-export const lambdaOutputPrefixOption = cliStringOption({
+const lambdaOutputPrefixOption = cliStringOption({
 	cliFlag: 'output-prefix',
 	name: 'Image sequence output prefix',
 	addedIn: '4.0.535',
@@ -72,14 +70,14 @@ export const lambdaOutputPrefixOption = cliStringOption({
 		'S3 key prefix under which to save the frames of an image sequence.',
 });
 
-export const lambdaOutNameOption = cliStringOption({
+const lambdaOutNameOption = cliStringOption({
 	cliFlag: 'out-name',
 	name: 'Output name',
 	addedIn: '3.0.0',
 	description: () => 'The key under which to save the rendered media in S3.',
 });
 
-export const lambdaS3OutputProviderEndpointOption = cliStringOption({
+const lambdaS3OutputProviderEndpointOption = cliStringOption({
 	cliFlag: 's3-output-provider-endpoint',
 	name: 'S3 output provider endpoint',
 	addedIn: '4.0.488',
@@ -87,7 +85,7 @@ export const lambdaS3OutputProviderEndpointOption = cliStringOption({
 		'The endpoint URL of an S3-compatible provider for rendered output.',
 });
 
-export const lambdaS3OutputProviderRegionOption = cliStringOption({
+const lambdaS3OutputProviderRegionOption = cliStringOption({
 	cliFlag: 's3-output-provider-region',
 	name: 'S3 output provider region',
 	addedIn: '4.0.488',
@@ -95,7 +93,7 @@ export const lambdaS3OutputProviderRegionOption = cliStringOption({
 		'The region to use when connecting to a custom S3-compatible output provider.',
 });
 
-export const lambdaS3OutputProviderForcePathStyleOption = cliBooleanOption({
+const lambdaS3OutputProviderForcePathStyleOption = cliBooleanOption({
 	cliFlag: 's3-output-provider-force-path-style',
 	name: 'Use path-style URLs for the S3 output provider',
 	addedIn: '4.0.488',
@@ -103,28 +101,28 @@ export const lambdaS3OutputProviderForcePathStyleOption = cliBooleanOption({
 		'Use path-style URLs for requests to a custom S3-compatible output provider.',
 });
 
-export const lambdaWebhookOption = cliStringOption({
+const lambdaWebhookOption = cliStringOption({
 	cliFlag: 'webhook',
 	name: 'Webhook URL',
 	addedIn: '3.2.30',
 	description: () => 'The URL to call when rendering finishes.',
 });
 
-export const lambdaWebhookSecretOption = cliStringOption({
+const lambdaWebhookSecretOption = cliStringOption({
 	cliFlag: 'webhook-secret',
 	name: 'Webhook secret',
 	addedIn: '3.2.30',
 	description: () => 'The secret used to sign the webhook request.',
 });
 
-export const lambdaFunctionNameOption = cliStringOption({
+const lambdaFunctionNameOption = cliStringOption({
 	cliFlag: 'function-name',
 	name: 'Lambda function name',
 	addedIn: '3.3.38',
 	description: () => 'The name of the Lambda function to invoke or deploy.',
 });
 
-export const lambdaRendererFunctionNameOption = cliStringOption({
+const lambdaRendererFunctionNameOption = cliStringOption({
 	cliFlag: 'renderer-function-name',
 	name: 'Renderer function name',
 	addedIn: '3.3.38',
@@ -132,28 +130,28 @@ export const lambdaRendererFunctionNameOption = cliStringOption({
 		'The name of the Lambda function to use for rendering chunks.',
 });
 
-export const lambdaForceBucketNameOption = cliStringOption({
+const lambdaForceBucketNameOption = cliStringOption({
 	cliFlag: 'force-bucket-name',
 	name: 'S3 bucket name',
 	addedIn: '3.3.42',
 	description: () => 'Specify the S3 bucket to use for the command.',
 });
 
-export const lambdaForcePathStyleOption = cliBooleanOption({
+const lambdaForcePathStyleOption = cliBooleanOption({
 	cliFlag: 'force-path-style',
 	name: 'Use path-style S3 URLs',
 	addedIn: '4.0.202',
 	description: () => 'Use path-style URLs when sending requests to S3.',
 });
 
-export const lambdaStorageClassOption = cliStringOption({
+const lambdaStorageClassOption = cliStringOption({
 	cliFlag: 'storage-class',
 	name: 'S3 storage class',
 	addedIn: '4.0.305',
 	description: () => 'The S3 storage class to use for the rendered output.',
 });
 
-export const lambdaMemoryOption = cliNumberOption({
+const lambdaMemoryOption = cliNumberOption({
 	cliFlag: 'memory',
 	name: 'Lambda memory size',
 	addedIn: '3.0.0',
@@ -161,7 +159,7 @@ export const lambdaMemoryOption = cliNumberOption({
 		'The amount of memory to allocate to the Lambda function, in megabytes.',
 });
 
-export const lambdaDiskOption = cliNumberOption({
+const lambdaDiskOption = cliNumberOption({
 	cliFlag: 'disk',
 	name: 'Lambda disk size',
 	addedIn: '3.0.0',
@@ -169,7 +167,7 @@ export const lambdaDiskOption = cliNumberOption({
 		'The amount of ephemeral storage to allocate to the Lambda function, in megabytes.',
 });
 
-export const lambdaFunctionTimeoutOption = cliNumberOption(
+const lambdaFunctionTimeoutOption = cliNumberOption(
 	{
 		cliFlag: 'timeout',
 		name: 'Lambda function timeout',
@@ -180,7 +178,7 @@ export const lambdaFunctionTimeoutOption = cliNumberOption(
 	'lambda-function-timeout',
 );
 
-export const lambdaRetentionPeriodOption = cliNumberOption({
+const lambdaRetentionPeriodOption = cliNumberOption({
 	cliFlag: 'retention-period',
 	name: 'CloudWatch log retention period',
 	addedIn: '3.0.0',
@@ -188,7 +186,7 @@ export const lambdaRetentionPeriodOption = cliNumberOption({
 		'Number of days to retain logs in the CloudWatch log group of the Lambda function.',
 });
 
-export const lambdaDisableCloudwatchOption = cliBooleanOption({
+const lambdaDisableCloudwatchOption = cliBooleanOption({
 	cliFlag: 'disable-cloudwatch',
 	name: 'Disable CloudWatch logging',
 	addedIn: '3.0.0',
@@ -196,7 +194,7 @@ export const lambdaDisableCloudwatchOption = cliBooleanOption({
 		'Skip creation of the CloudWatch log group when deploying the Lambda function.',
 });
 
-export const lambdaCustomRoleArnOption = cliStringOption({
+const lambdaCustomRoleArnOption = cliStringOption({
 	cliFlag: 'custom-role-arn',
 	name: 'Custom IAM role ARN',
 	addedIn: '3.0.14',
@@ -204,7 +202,7 @@ export const lambdaCustomRoleArnOption = cliStringOption({
 		'The ARN of the IAM execution role for the Lambda function.',
 });
 
-export const lambdaCustomLayerArnsOption = cliStringOption({
+const lambdaCustomLayerArnsOption = cliStringOption({
 	cliFlag: 'custom-layer-arns',
 	name: 'Custom Lambda layer ARNs',
 	addedIn: '4.0.510',
@@ -212,7 +210,7 @@ export const lambdaCustomLayerArnsOption = cliStringOption({
 		'A comma-separated list of Lambda layer version ARNs to use when deploying the function.',
 });
 
-export const lambdaVpcSubnetIdsOption = cliStringOption({
+const lambdaVpcSubnetIdsOption = cliStringOption({
 	cliFlag: 'vpc-subnet-ids',
 	name: 'VPC subnet IDs',
 	addedIn: '4.0.160',
@@ -220,7 +218,7 @@ export const lambdaVpcSubnetIdsOption = cliStringOption({
 		'A comma-separated list of VPC subnet IDs for the Lambda function.',
 });
 
-export const lambdaVpcSecurityGroupIdsOption = cliStringOption({
+const lambdaVpcSecurityGroupIdsOption = cliStringOption({
 	cliFlag: 'vpc-security-group-ids',
 	name: 'VPC security group IDs',
 	addedIn: '4.0.160',
@@ -228,7 +226,7 @@ export const lambdaVpcSecurityGroupIdsOption = cliStringOption({
 		'A comma-separated list of VPC security group IDs for the Lambda function.',
 });
 
-export const lambdaRuntimePreferenceOption = cliStringOption({
+const lambdaRuntimePreferenceOption = cliStringOption({
 	cliFlag: 'runtime-preference',
 	name: 'Lambda runtime preference',
 	addedIn: '4.0.205',
@@ -236,7 +234,7 @@ export const lambdaRuntimePreferenceOption = cliStringOption({
 		'Choose the bundled font and emoji runtime. Accepted values are default, apple-emojis, and cjk.',
 });
 
-export const lambdaCompatibleOnlyOption = cliBooleanOption({
+const lambdaCompatibleOnlyOption = cliBooleanOption({
 	cliFlag: 'compatible-only',
 	name: 'List compatible resources',
 	addedIn: '4.0.164',
@@ -244,7 +242,7 @@ export const lambdaCompatibleOnlyOption = cliBooleanOption({
 		'List only Lambda functions or sites compatible with the installed Remotion version.',
 });
 
-export const lambdaForceOption = cliBooleanOption({
+const lambdaForceOption = cliBooleanOption({
 	cliFlag: 'force',
 	name: 'Force the operation',
 	addedIn: '3.0.0',
@@ -252,16 +250,52 @@ export const lambdaForceOption = cliBooleanOption({
 		'Skip the confirmation prompt. When requesting a quota increase, proceed even if the current quota already exceeds the default.',
 });
 
-export const lambdaSiteNameOption = cliStringOption({
+const lambdaSiteNameOption = cliStringOption({
 	cliFlag: 'site-name',
 	name: 'Site name',
 	addedIn: '3.0.0',
 	description: () => 'The name to give the site deployed to S3.',
 });
 
-export const lambdaDefaultOnlyOption = cliBooleanOption({
+const lambdaDefaultOnlyOption = cliBooleanOption({
 	cliFlag: 'default-only',
 	name: 'List default regions',
 	addedIn: '3.3.11',
 	description: () => 'List only AWS regions that are enabled by default.',
 });
+
+export const lambdaCliOptions = {
+	lambdaCompatibleOnlyOption,
+	lambdaConcurrencyOption,
+	lambdaConcurrencyPerLambdaOption,
+	lambdaCustomLayerArnsOption,
+	lambdaCustomRoleArnOption,
+	lambdaDefaultOnlyOption,
+	lambdaDisableCloudwatchOption,
+	lambdaDiskOption,
+	lambdaForceBucketNameOption,
+	lambdaForceOption,
+	lambdaForcePathStyleOption,
+	lambdaFramesPerLambdaOption,
+	lambdaFunctionNameOption,
+	lambdaFunctionTimeoutOption,
+	lambdaMaxRetriesOption,
+	lambdaMemoryOption,
+	lambdaOutNameOption,
+	lambdaOutputPrefixOption,
+	lambdaPrivacyOption,
+	lambdaRegionOption,
+	lambdaRendererFunctionNameOption,
+	lambdaRetentionPeriodOption,
+	lambdaRuntimePreferenceOption,
+	lambdaS3OutputProviderEndpointOption,
+	lambdaS3OutputProviderForcePathStyleOption,
+	lambdaS3OutputProviderRegionOption,
+	lambdaSiteNameOption,
+	lambdaSitePrivacyOption,
+	lambdaStorageClassOption,
+	lambdaVpcSecurityGroupIdsOption,
+	lambdaVpcSubnetIdsOption,
+	lambdaWebhookOption,
+	lambdaWebhookSecretOption,
+};

@@ -36,7 +36,6 @@ import {importCanvasCapture} from './import-canvas-capture';
 import {importCompositionCommand} from './import-composition-command';
 import {initializeCli} from './initialize-cli';
 import {lambdaCommand} from './lambda-command';
-import {getLambdaCliOption, lambdaCommandFlags} from './lambda-command-flags';
 import {listOfRemotionPackages} from './list-of-remotion-packages';
 import {Log} from './log';
 import {makeProgressBar} from './make-progress-bar';
@@ -277,8 +276,6 @@ export const cli = async () => {
 export type {CommandLineOptions as _InternalCommandLineOptions};
 
 export const CliInternals = {
-	lambdaCommandFlags,
-	getLambdaCliOption,
 	parseCommandFlags,
 	importCanvasCapture,
 	createOverwriteableCliOutput,

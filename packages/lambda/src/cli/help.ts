@@ -2,6 +2,7 @@ import {CliInternals} from '@remotion/cli';
 import {BINARY_NAME} from '@remotion/lambda-client/constants';
 import type {LogLevel} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
+import {getLambdaCliOption, lambdaCommandFlags} from './cli-metadata';
 import {
 	COMPOSITIONS_COMMAND,
 	FUNCTIONS_COMMAND,
@@ -57,12 +58,12 @@ const flagSyntax: Readonly<Record<string, string>> = {
 };
 
 const options = (
-	command: keyof typeof CliInternals.lambdaCommandFlags,
+	command: keyof typeof lambdaCommandFlags,
 	descriptionOverrides: Record<string, string> = {},
 	imageFormat: 'video' | 'still' | null = null,
 ): (HelpOption & {optionIds: readonly string[]})[] => {
 	return (
-		CliInternals.lambdaCommandFlags[command]
+		lambdaCommandFlags[command]
 			// Only accepted to print the existing deprecation notice.
 			.filter((flag) => flag !== 'enable-v5-runtime')
 			.map((flag) => {
@@ -74,7 +75,7 @@ const options = (
 					};
 				}
 
-				const lambdaOption = CliInternals.getLambdaCliOption(command, flag);
+				const lambdaOption = getLambdaCliOption(command, flag);
 				const option =
 					lambdaOption ??
 					(flag === 'image-format'
