@@ -123,6 +123,9 @@ const {
 	elementLibraryDisplayNameOption,
 	yesOption,
 	installedWhisperModelsOption,
+	whisperRawOption,
+	whisperModelOption,
+	whisperLanguageOption,
 }: typeof BrowserSafeApis.options = BrowserSafeApis.options;
 
 export type CommandLineOptions = {
@@ -137,6 +140,9 @@ export type CommandLineOptions = {
 	[installedWhisperModelsOption.cliFlag]: TypeOfOption<
 		typeof installedWhisperModelsOption
 	>;
+	[whisperRawOption.cliFlag]: TypeOfOption<typeof whisperRawOption>;
+	[whisperModelOption.cliFlag]: TypeOfOption<typeof whisperModelOption>;
+	[whisperLanguageOption.cliFlag]: TypeOfOption<typeof whisperLanguageOption>;
 	[binariesDirectoryOption.cliFlag]: TypeOfOption<
 		typeof binariesDirectoryOption
 	>;

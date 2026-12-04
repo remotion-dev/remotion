@@ -120,6 +120,10 @@ import {videoCodecOption} from './video-codec';
 import {videoImageFormatOption} from './video-image-format';
 import {webhookCustomDataOption} from './webhook-custom-data';
 import {webpackPollOption} from './webpack-poll';
+import {whisperLanguageOption} from './whisper-language';
+import {whisperModelOption} from './whisper-model';
+import {whisperOutputOption} from './whisper-output';
+import {whisperRawOption} from './whisper-raw';
 import {x264Option} from './x264-preset';
 import {yesOption} from './yes';
 
@@ -246,6 +250,10 @@ export const allOptions = {
 	configOption,
 	browserArgsOption,
 	outputOption,
+	whisperOutputOption,
+	whisperRawOption,
+	whisperModelOption,
+	whisperLanguageOption,
 	browserOption,
 };
 

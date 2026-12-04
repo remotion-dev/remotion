@@ -1378,6 +1378,15 @@ export const articles = [
 		slug: 'options/lambda-site-privacy',
 	},
 	{
+		id: 'options/language',
+		title: 'Whisper language',
+		relativePath: 'docs/options/language.mdx',
+		compId: 'articles-docs-options-language',
+		crumb: 'Options',
+		noAi: false,
+		slug: 'options/language',
+	},
+	{
 		id: 'options/license-key',
 		title: 'License key',
 		relativePath: 'docs/options/license-key.mdx',
@@ -1448,6 +1457,15 @@ export const articles = [
 		crumb: 'Options',
 		noAi: false,
 		slug: 'options/metadata',
+	},
+	{
+		id: 'options/model',
+		title: 'Whisper model',
+		relativePath: 'docs/options/model.mdx',
+		compId: 'articles-docs-options-model',
+		crumb: 'Options',
+		noAi: false,
+		slug: 'options/model',
 	},
 	{
 		id: 'options/muted',
@@ -1673,6 +1691,15 @@ export const articles = [
 		crumb: 'Options',
 		noAi: false,
 		slug: 'options/public-path',
+	},
+	{
+		id: 'options/raw',
+		title: 'Raw Whisper transcript',
+		relativePath: 'docs/options/raw.mdx',
+		compId: 'articles-docs-options-raw',
+		crumb: 'Options',
+		noAi: false,
+		slug: 'options/raw',
 	},
 	{
 		id: 'options/region',
@@ -1988,6 +2015,15 @@ export const articles = [
 		crumb: 'Options',
 		noAi: false,
 		slug: 'options/webpack-poll',
+	},
+	{
+		id: 'options/whisper-output',
+		title: 'Whisper output path',
+		relativePath: 'docs/options/whisper-output.mdx',
+		compId: 'articles-docs-options-whisper-output',
+		crumb: 'Options',
+		noAi: false,
+		slug: 'options/whisper-output',
 	},
 	{
 		id: 'options/width',

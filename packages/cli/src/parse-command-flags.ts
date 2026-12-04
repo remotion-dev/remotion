@@ -8,6 +8,7 @@ import {
 	commandFlags,
 	configAndLogFlags,
 	isIgnoredFlagValue,
+	type CommandFlagDefinition,
 	type CommandLineFor,
 } from './command-flags';
 import {loadLambdaCliMetadata} from './lambda-command';
@@ -94,7 +95,7 @@ const getMetadataForArgv = (
 };
 
 const getCommands = (
-	definitions: Readonly<Record<string, readonly string[]>>,
+	definitions: Readonly<Record<string, CommandFlagDefinition<string>>>,
 	metadata: CliCommandMetadata | null,
 ) => {
 	const commandPaths = [
@@ -102,8 +103,12 @@ const getCommands = (
 		...Object.keys(definitions).map((name) => name.split(' ')),
 	];
 	return Object.entries(definitions)
-		.map(([name, declaredFlags]) => {
+		.map(([name, definition]) => {
 			const path = name.split(' ');
+			const [declaredFlags, parsing] =
+				'flags' in definition
+					? [definition.flags, definition]
+					: [definition, null];
 			const flags = new Set<string>([...declaredFlags, 'help']);
 			const subcommands = path.map(
 				(_part, depth) =>
@@ -128,7 +133,9 @@ const getCommands = (
 			}
 
 			const forwardsToPackageManager = name === 'add' || name === 'upgrade';
-			const requiredOperands = metadata?.getRequiredOperands(name);
+			const requiredOperands =
+				parsing?.requiredTrailingOperands ??
+				metadata?.getRequiredOperands(name);
 			const boolean = [
 				...BooleanFlags.filter(
 					(flag) => (!forwardsToPackageManager && !metadata) || flags.has(flag),
@@ -139,11 +146,13 @@ const getCommands = (
 					'yes',
 					'y',
 					...(metadata?.booleanFlags ?? []),
+					...(parsing?.booleanFlags ?? []),
 				].filter((flag) => flags.has(flag)),
 			];
 			const string = [
 				...StringFlags,
 				...(metadata?.stringFlags ?? commandStrings[path[0]!] ?? []),
+				...(parsing?.stringFlags ?? []),
 			];
 			const allowSeparateValue = (
 				flag: string,
@@ -171,6 +180,8 @@ const getCommands = (
 				alias,
 				boolean,
 				string,
+				normalizeFlag: parsing?.normalizeFlag ?? undefined,
+				requiredTrailingOperands: parsing?.requiredTrailingOperands ?? 0,
 				allowSeparateValue,
 			};
 		})
@@ -227,6 +238,7 @@ const getCommandAt = (
 			if (!literal) {
 				tail = minimist(tail, {
 					boolean: command.boolean,
+					normalizeFlag: command.normalizeFlag,
 					stopEarly: true,
 					onFlag: (flag) => {
 						if (command.flags.has(flag)) {
@@ -285,6 +297,9 @@ const coreCommandNameValueFlags = [
 	'root-file',
 	'media-dir',
 	'version',
+	...Object.values(commandFlags).flatMap((definition) =>
+		'flags' in definition ? definition.stringFlags : [],
+	),
 ];
 
 const getCommandAfterLeadingFlags = (
@@ -310,10 +325,11 @@ const getCommandAfterLeadingFlags = (
 	const beforeSeparator = separator === -1 ? argv : argv.slice(0, separator);
 	const commandIndex = (
 		allowLeadingValue: LeadingValue | null,
-		boolean: string[] = BooleanFlags,
+		command: Commands[number] | undefined,
 	) => {
 		const tail = minimist(beforeSeparator, {
-			boolean,
+			boolean: command?.boolean ?? BooleanFlags,
+			normalizeFlag: command?.normalizeFlag,
 			stopEarly: true,
 			onFlag: () => false,
 			allowSeparateValue: allowLeadingValue
@@ -327,7 +343,7 @@ const getCommandAfterLeadingFlags = (
 		return separator === -1 ? argv.length : separator + 1;
 	};
 
-	const legacyIndex = commandIndex(null);
+	const legacyIndex = commandIndex(null, undefined);
 	const legacyRoot = argv[legacyIndex];
 	const legacyCommand = commandsAt[legacyIndex];
 	let matchesLegacy = false;
@@ -343,9 +359,7 @@ const getCommandAfterLeadingFlags = (
 				commandsAt[nextIndex]?.name === 'lambda' &&
 				nextIndex < legacyIndex) ||
 			declaredFlags.has(flag);
-		if (
-			commandIndex(allowLeadingValue, legacyCommand?.boolean) === legacyIndex
-		) {
+		if (commandIndex(allowLeadingValue, legacyCommand) === legacyIndex) {
 			if (!legacyCommand) {
 				return null;
 			}
@@ -370,7 +384,7 @@ const getCommandAfterLeadingFlags = (
 				next.flags.has(flag) ||
 				(commandNameValueFlags.has(flag) && command.flags.has(flag))
 			);
-		}, command.boolean);
+		}, command);
 		return commandsAt[index] === command ? [{command, index}] : [];
 	});
 	if (matches.length < 2) {
@@ -476,9 +490,11 @@ export const parseCommandFlags = <
 
 	const unknownFlags = new Set<string>();
 	let errorMessage: string | null = null;
+	let hasEnoughTrailingOperands = false;
 
 	const commandLine = minimist<T>(argv, {
 		boolean: command.boolean,
+		normalizeFlag: command.normalizeFlag,
 		string: command.string,
 		alias: command.alias,
 		default: {
@@ -488,10 +504,36 @@ export const parseCommandFlags = <
 			yes: null,
 			y: null,
 		},
-		allowSeparateValue: (flag, positionalCount, next, nextIndex) =>
-			positionalCount === 0 && leading
-				? nextIndex < leading.index
-				: command.allowSeparateValue(flag, positionalCount, next),
+		allowSeparateValue: (flag, positionalCount, next, nextIndex) => {
+			if (positionalCount === 0 && leading) {
+				return nextIndex < leading.index;
+			}
+
+			if (command.allowSeparateValue(flag, positionalCount, next)) {
+				return true;
+			}
+
+			// Consume an unknown flag's value only if the required operands still follow.
+			const operandCount = positionalCount - command.path.length;
+			if (
+				operandCount >= 0 &&
+				operandCount < command.requiredTrailingOperands &&
+				!next.startsWith('-')
+			) {
+				const needed = command.requiredTrailingOperands - operandCount;
+				hasEnoughTrailingOperands ||=
+					minimist(argv.slice(nextIndex + 1), {
+						boolean: command.boolean,
+						alias: command.alias,
+						normalizeFlag: command.normalizeFlag,
+						stopEarly: needed === 1,
+						onFlag: () => false,
+					})._.length >= needed;
+				return hasEnoughTrailingOperands;
+			}
+
+			return false;
+		},
 		onFlag: (flag, argument) => {
 			const long = argument.startsWith('--');
 			const [argumentName = argument] = argument.split('=', 1);

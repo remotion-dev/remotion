@@ -66,17 +66,12 @@ import {
 	versionsCommand,
 } from './versions';
 import {whisperCommand} from './whisper';
-import {
-	parseWhisperTranscribeCommand,
-	transcribeCommand,
-} from './whisper/transcribe';
 
 const {packageManagerOption, skipSkillsOption, versionFlagOption} =
 	BrowserSafeApis.options;
 
 const runCli = async (
 	commandLine: (CommandLineOptions | CommandLineFor) & {_: string[]},
-	whisperTranscription: ReturnType<typeof parseWhisperTranscribeCommand>,
 ): Promise<string | null> => {
 	const [command, ...args] = commandLine._;
 	const helpPath =
@@ -134,14 +129,6 @@ const runCli = async (
 		} else if (command === 'still') {
 			await still(remotionRoot, args, logLevel, commandLine);
 		} else if (command === 'whisper') {
-			if (whisperTranscription !== null) {
-				return await transcribeCommand({
-					remotionRoot,
-					commandLine: whisperTranscription,
-					logLevel,
-				});
-			}
-
 			return await whisperCommand({remotionRoot, args, commandLine, logLevel});
 		} else if (command === 'ffmpeg') {
 			ffmpegCommand(process.argv.slice(3), logLevel);
@@ -225,11 +212,9 @@ const runCli = async (
 
 export const cli = async () => {
 	const argv = process.argv.slice(2);
-	const whisperTranscription = parseWhisperTranscribeCommand(argv);
 	let commandLine;
 	try {
-		commandLine =
-			whisperTranscription ?? parseCommandFlags(argv) ?? getParsedCli();
+		commandLine = parseCommandFlags(argv) ?? getParsedCli();
 	} catch (err) {
 		if (!(err instanceof CommandFlagError)) {
 			throw err;
@@ -240,7 +225,10 @@ export const cli = async () => {
 	}
 
 	const outputToStdout =
-		!commandLine.help && whisperTranscription?.output === '-';
+		!commandLine.help &&
+		commandLine._[0] === 'whisper' &&
+		commandLine._[1] === 'transcribe' &&
+		commandLine.output === '-';
 	const {stdout, stderr} = process;
 	const {write} = stdout;
 	if (outputToStdout) {
@@ -250,7 +238,7 @@ export const cli = async () => {
 
 	let result: string | null;
 	try {
-		result = await runCli(commandLine, whisperTranscription);
+		result = await runCli(commandLine);
 	} finally {
 		if (outputToStdout) {
 			stdout.write = write;

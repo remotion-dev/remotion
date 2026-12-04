@@ -24,7 +24,10 @@ const flagSyntax: Readonly<Record<string, string>> = {
 	composition: '--composition <id>',
 	'display-name': '--display-name <name>',
 	element: '--element <slug>',
+	language: '--language <language>',
+	model: '--model <name>',
 	'root-file': '--root-file <path>',
+	'whisper-output': '--output <path>',
 	yes: '--yes, -y',
 };
 
@@ -66,7 +69,7 @@ const options = (
 		});
 		return {
 			...help,
-			flag: flagSyntax[flag] ?? help.flag,
+			flag: flagSyntax[rendererOption.id] ?? help.flag,
 			optionIds:
 				flag === 'image-format' && imageFormat === 'both'
 					? [
@@ -322,35 +325,21 @@ export const cliCommandHelp = [
 		args: ' <media-file>',
 		description: 'Transcribe an audio or video file using Whisper.',
 		documentation: 'https://www.remotion.dev/docs/cli/whisper/transcribe',
-		options: [
+		options: options(
+			commandFlags['whisper transcribe'].flags,
 			{
-				flag: '--output <path>',
-				optionIds: [],
-				description:
+				output:
 					'JSON output path. Use - for stdout. Defaults to <media-name>-captions.json or <media-name>-transcript.json with --raw.',
-			},
-			{
-				flag: '--raw',
-				optionIds: [],
-				description:
-					'Write the Whisper result with text, word timestamps, and model.',
-			},
-			{
-				flag: '--model <name>',
-				optionIds: [],
-				description:
-					'Whisper model (default: small.en, or small with --language).',
-			},
-			{
-				flag: '--language <language>',
-				optionIds: [],
-				description:
+				raw: 'Write the Whisper result with text, word timestamps, and model.',
+				model: 'Whisper model (default: small.en, or small with --language).',
+				language:
 					'Spoken language name or code. Required for multilingual models.',
+				overwrite:
+					'Overwrite existing output files (default: true). Use --no-overwrite or --overwrite=false to keep an existing file.',
 			},
-			...options(['overwrite', 'binaries-directory', 'log', 'quiet'], {
-				overwrite: 'Overwrite existing output files (default: true).',
-			}),
-		],
+			null,
+			{output: BrowserSafeApis.options.whisperOutputOption},
+		),
 	},
 	{
 		path: ['whisper', 'install'],
