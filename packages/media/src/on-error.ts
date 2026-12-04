@@ -2,7 +2,7 @@ export type MediaErrorEvent = {
 	error: Error;
 };
 
-export type MediaErrorAction = 'fallback' | 'fail';
+export type MediaErrorAction = 'fallback' | 'fail' | 'handled';
 export type MediaOnError = (error: Error) => MediaErrorAction | undefined;
 
 export const callOnErrorAndResolve = ({
@@ -24,7 +24,7 @@ export const callOnErrorAndResolve = ({
 		return ['fail', clientSideError];
 	}
 
-	if (result === 'fail' || result === 'fallback') {
+	if (result === 'fail' || result === 'fallback' || result === 'handled') {
 		return [result, error];
 	}
 
