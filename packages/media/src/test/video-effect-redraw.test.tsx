@@ -2,7 +2,7 @@ import {Player, type PlayerRef} from '@remotion/player';
 import React from 'react';
 import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';
-import {createEffect, Internals, useCurrentFrame} from 'remotion';
+import {createEffect, Freeze, Internals, useCurrentFrame} from 'remotion';
 import {expect, test} from 'vitest';
 import {Video} from '../video/video';
 import {findLargestCanvas, waitFor} from './player-frame-accuracy-utils';
@@ -117,9 +117,12 @@ test.each([
 	'return seek',
 	'consecutive seeks',
 	'one-frame loop',
+	'frozen video',
 ])('presents the expected video effects during %s', async (scenario) => {
 	const advancing =
-		scenario === 'consecutive seeks' || scenario === 'one-frame loop';
+		scenario === 'consecutive seeks' ||
+		scenario === 'one-frame loop' ||
+		scenario === 'frozen video';
 	type Color = 'blue' | 'red' | 'lime';
 	const gates = new Map<Color, () => void>();
 	const effect = createEffect<{color: Color}, null>({
@@ -154,16 +157,24 @@ test.each([
 				.data,
 		);
 	const callbacks: {color: Color; pixel: number[]}[] = [];
-	const Composition = ({color}: {readonly color: Color}) => (
-		<Video
-			src="/video.mp4"
-			trimAfter={scenario === 'one-frame loop' ? 1 : undefined}
-			loop={scenario === 'one-frame loop'}
-			muted
-			effects={[effect({color})]}
-			onVideoFrame={() => callbacks.push({color, pixel: pixel()})}
-		/>
-	);
+	const Composition = ({color}: {readonly color: Color}) => {
+		const video = (
+			<Video
+				src="/video.mp4"
+				trimAfter={scenario === 'one-frame loop' ? 1 : undefined}
+				loop={scenario === 'one-frame loop'}
+				muted
+				effects={[effect({color})]}
+				onVideoFrame={() => callbacks.push({color, pixel: pixel()})}
+			/>
+		);
+		return scenario === 'frozen video' ? (
+			<Freeze frame={0}>{video}</Freeze>
+		) : (
+			video
+		);
+	};
+
 	const render = (color: Color) =>
 		flushSync(() => {
 			if (color !== 'blue' && advancing) {

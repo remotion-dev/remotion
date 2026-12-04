@@ -358,7 +358,8 @@ const VideoForPreviewAssertedShowing: React.FC<
 		videoConfig.durationInFrames / sequencePlaybackRate;
 	const currentTime = frame / sequencePlaybackRate / videoConfig.fps;
 
-	const {seek} = useContext(Internals.SetTimelineContext);
+	const {seek, frameRef} = useContext(Internals.SetTimelineContext);
+	const timelineFrame = frameRef.current[videoConfig.id];
 	const timelineRevisionRef = useRef<number | null>(null);
 	timelineRevisionRef.current = seek?.revision.current ?? null;
 	const currentTimeRef = useRef(currentTime);
@@ -860,9 +861,13 @@ const VideoForPreviewAssertedShowing: React.FC<
 	}, [onVideoFrame, onCanvasUpdated, mediaPlayerReady]);
 
 	const lastEffectsTime = useRef(currentTime);
+	const lastTimelineFrame = useRef(timelineFrame);
 	const lastChangeWasEffectEdit = useRef(false);
 	useLayoutEffect(() => {
 		const timeChanged = lastEffectsTime.current !== currentTime;
+		const playheadMoved =
+			timeChanged || lastTimelineFrame.current !== timelineFrame;
+		lastTimelineFrame.current = timelineFrame;
 		lastEffectsTime.current = currentTime;
 		const mediaPlayer = mediaPlayerRef.current;
 		if (effectsRef.current !== effects) {
@@ -870,10 +875,10 @@ const VideoForPreviewAssertedShowing: React.FC<
 			// Classify it by the commit that requested it, not the queue entry.
 			effectsRef.current = effects;
 			mediaPlayer?.videoIteratorManager?.cancelStaleEffect(
-				!timeChanged || lastChangeWasEffectEdit.current,
+				!playheadMoved || lastChangeWasEffectEdit.current,
 			);
-			lastChangeWasEffectEdit.current = !timeChanged;
-		} else if (timeChanged) {
+			lastChangeWasEffectEdit.current = !playheadMoved;
+		} else if (playheadMoved) {
 			lastChangeWasEffectEdit.current = false;
 		}
 
@@ -886,6 +891,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 		});
 	}, [
 		currentTime,
+		timelineFrame,
 		effects,
 		effectsOutputSize?.width,
 		effectsOutputSize?.height,
