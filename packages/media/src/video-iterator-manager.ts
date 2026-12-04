@@ -116,7 +116,7 @@ export const videoIteratorManager = async ({
 		nonce: Nonce | null;
 	} | null = null;
 
-	const cancelStaleEffect = (sameFrameEdit = false) => {
+	const cancelStaleEffect = (sameFrameEdit: boolean) => {
 		if (
 			pendingEffectRun &&
 			(destroyed ||
@@ -269,6 +269,8 @@ export const videoIteratorManager = async ({
 		lastDrawnFrame = frame;
 		lastDrawnMediaTime = mediaTime;
 		if (!painted) {
+			// The replacement redraw will use this decoded frame.
+			currentSeek = mediaTime;
 			return false;
 		}
 
@@ -289,7 +291,7 @@ export const videoIteratorManager = async ({
 		return true;
 	};
 
-	const redrawCurrentFrame = async (effectEdit = true): Promise<void> => {
+	const redrawCurrentFrame = async (effectEdit: boolean): Promise<void> => {
 		if (!lastDrawnFrame) {
 			return;
 		}
@@ -602,7 +604,7 @@ export const videoIteratorManager = async ({
 			destroyed = true;
 			onCanvasUpdated = null;
 			releaseSink();
-			cancelStaleEffect();
+			cancelStaleEffect(false);
 			pendingEffectRun = null;
 			clearLastDrawnFrame();
 			prewarmedVideoIteratorCache.destroy();

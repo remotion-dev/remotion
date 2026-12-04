@@ -621,7 +621,7 @@ export class MediaPlayer {
 		intent: MediaSeekIntent,
 	) => {
 		const nonce = this.nonceManager.createAsyncOperation();
-		this.videoIteratorManager?.cancelStaleEffect();
+		this.videoIteratorManager?.cancelStaleEffect(false);
 		const seek = this.seekPromiseChain.then(() =>
 			this.seekToDoNotCallDirectly(newTime, unloopedNewTime, nonce, intent),
 		);
@@ -1104,7 +1104,7 @@ export class MediaPlayer {
 		// A seek can recycle the source canvas once the redraw finishes.
 		const redraw = this.seekPromiseChain.then(() => {
 			if (!nonce.isStale()) {
-				return this.videoIteratorManager?.redrawCurrentFrame();
+				return this.videoIteratorManager?.redrawCurrentFrame(true);
 			}
 		});
 		this.seekPromiseChain = redraw.catch(() => undefined);

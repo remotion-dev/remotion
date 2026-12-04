@@ -114,6 +114,7 @@ test.each([
 	'paused',
 	'seek',
 	'initial paint',
+	'return seek',
 	'consecutive seeks',
 	'one-frame loop',
 ])('presents the expected video effects during %s', async (scenario) => {
@@ -135,7 +136,7 @@ test.each([
 			const ctx = target.getContext('2d')!;
 			ctx.fillStyle = color;
 			ctx.fillRect(0, 0, width, height);
-			if (color !== 'blue') {
+			if (color !== 'blue' && !gates.has(color)) {
 				// Hold the same validation step used by GPU effects.
 				Internals.getEffectChainLink(target)!.check = new Promise((resolve) => {
 					gates.set(color, () => resolve(true));
@@ -167,6 +168,8 @@ test.each([
 		flushSync(() => {
 			if (color !== 'blue' && advancing) {
 				ref.current!.seekTo(color === 'red' ? 2 : 5);
+			} else if (color === 'red' && scenario === 'return seek') {
+				ref.current!.seekTo(1);
 			} else if (color === 'lime' && scenario === 'seek') {
 				ref.current!.seekTo(5);
 			}
@@ -215,6 +218,11 @@ test.each([
 		await waitFor(() => callbacks.length > 0);
 		expect(pixel()).toEqual([0, 255, 0, 255]);
 		expect(callbacks).toEqual([{color: 'lime', pixel: [0, 255, 0, 255]}]);
+		if (scenario === 'return seek') {
+			callbacks.length = 0;
+			flushSync(() => ref.current!.seekTo(0));
+			await waitFor(() => callbacks.length > 0);
+		}
 	} finally {
 		for (const release of gates.values()) release();
 		root.unmount();
