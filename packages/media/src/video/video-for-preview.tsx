@@ -326,7 +326,10 @@ const VideoForPreviewAssertedShowing: React.FC<
 	const effectChainState = useEffectChainState(effectsOutputSize);
 
 	const effectsRef = useRef(effects);
-	effectsRef.current = effects;
+	useLayoutEffect(() => {
+		effectsRef.current = effects;
+		mediaPlayerRef.current?.videoIteratorManager?.cancelStaleEffect();
+	}, [effects]);
 
 	const onErrorRef = useRef(onError);
 	onErrorRef.current = onError;
