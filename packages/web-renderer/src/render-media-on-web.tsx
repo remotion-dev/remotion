@@ -130,7 +130,7 @@ type OptionalRenderMediaOnWebOptions<Schema extends $ZodObject> = {
 	preferredEffectBackend: PreferredEffectBackend;
 	videoCodec: WebRendererVideoCodec | null;
 	audioCodec: WebRendererAudioCodec | null;
-	audioBitrate: number | WebRendererQuality;
+	audioBitrate: number | WebRendererQuality | Quality;
 	container: WebRendererContainer;
 	signal: AbortSignal | null;
 	onProgress: RenderMediaOnWebProgressCallback | null;
