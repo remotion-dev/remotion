@@ -188,6 +188,8 @@ const compositionImportFlags = [
 
 export const commandFlags = {
 	help: [],
+	add: ['package-manager', ...configAndLogFlags],
+	upgrade: ['package-manager', 'version', 'skip-skills', ...configAndLogFlags],
 	versions: configAndLogFlags,
 	gpu: [
 		...configAndLogFlags,

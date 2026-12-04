@@ -1,4 +1,5 @@
 import minimist from '../vendor/minimist';
+import {packagesSupportedByAdd} from './add';
 import {
 	commandFlags,
 	isIgnoredFlagValue,
@@ -26,6 +27,8 @@ const importStrings = [
 const commandStrings: Readonly<
 	Record<string, readonly (keyof CommandLineFor | '_')[]>
 > = {
+	add: ['_', 'config'],
+	upgrade: ['_', 'config', 'version'],
 	gpu: ['config', 'browser-executable', 'user-agent'],
 	versions: ['config'],
 	elements: [
@@ -65,8 +68,11 @@ const commands = Object.entries(commandFlags)
 			alias.y = 'yes';
 		}
 
+		const forwardsToPackageManager = name === 'add' || name === 'upgrade';
 		const boolean = [
-			...BooleanFlags,
+			...BooleanFlags.filter(
+				(flag) => !forwardsToPackageManager || flags.has(flag),
+			),
 			...['dry-run', 'installed', 'yes', 'y'].filter((flag) => flags.has(flag)),
 		];
 		const string = [...StringFlags, ...(commandStrings[path[0]!] ?? [])];
@@ -76,6 +82,11 @@ const commands = Object.entries(commandFlags)
 			next: string,
 		) =>
 			flags.has(flag) ||
+			// Drop the value of an unknown package-manager flag, but keep package
+			// names that add can install when they follow a flag.
+			(forwardsToPackageManager &&
+				positionalCount >= path.length &&
+				(name === 'upgrade' || !packagesSupportedByAdd.has(next))) ||
 			isIgnoredFlagValue(name, flag, next) ||
 			(positionalCount < path.length &&
 				next !== path[positionalCount] &&
@@ -160,6 +171,7 @@ const commandNameValueFlags: ReadonlySet<string> = new Set([
 	'display-name',
 	'root-file',
 	'media-dir',
+	'version',
 ] satisfies (keyof CommandLineFor)[]);
 
 const getCommandAfterLeadingFlags = (argv: string[], separator: number) => {

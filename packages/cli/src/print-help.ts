@@ -229,17 +229,17 @@ export const cliCommandHelp = [
 	},
 	{
 		path: ['upgrade'],
-		args: '',
+		args: ' [-- <package-manager-args...>]',
 		description: 'Ensure Remotion is on the newest version.',
 		documentation: 'https://www.remotion.dev/docs/cli/upgrade',
-		options: options(['package-manager', 'version', 'skip-skills', 'log']),
+		options: options(commandFlags.upgrade),
 	},
 	{
 		path: ['add'],
-		args: ' <package-name...>',
+		args: ' <package-name...> [-- <package-manager-args...>]',
 		description: 'Add Remotion packages with the correct version.',
 		documentation: 'https://www.remotion.dev/docs/cli/add',
-		options: options(['package-manager', 'log']),
+		options: options(commandFlags.add),
 	},
 	{
 		path: [ELEMENTS_COMMAND],
