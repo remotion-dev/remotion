@@ -12,11 +12,17 @@ export const FAINT = '#8f8f8f';
 export const HAIRLINE = '#e5e5e5';
 export const SURFACE = '#f4f4f4';
 
-export const StreamedReply = ({text, frame}: {text: string; frame: number}) => (
+export const StreamedReply = ({
+	text,
+	frame,
+}: {
+	readonly text: string;
+	readonly frame: number;
+}) => (
 	<>
-		{text.split(' ').map((word, index) => (
+		{Array.from(text.matchAll(/\S+/g), (word, index) => (
 			<span
-				key={index}
+				key={word.index}
 				style={{
 					opacity: interpolate(frame - index * 3, [0, 4], [0, 1], {
 						extrapolateLeft: 'clamp',
@@ -25,7 +31,7 @@ export const StreamedReply = ({text, frame}: {text: string; frame: number}) => (
 				}}
 			>
 				{index > 0 ? ' ' : ''}
-				{word}
+				{word[0]}
 			</span>
 		))}
 	</>
@@ -42,6 +48,7 @@ export const RemotionMark: React.FC<{
 	<Img
 		src="https://remotion.media/chatgpt-promo/promo/remotion-mark-blue-4fdfe72b1529.svg"
 		style={{
+			display: 'inline',
 			width: '1.1em',
 			height: '1.1em',
 			verticalAlign: '-0.22em',

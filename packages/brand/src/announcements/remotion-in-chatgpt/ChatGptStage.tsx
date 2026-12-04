@@ -23,7 +23,7 @@ const BEFORE_LINK = ' We’re launching ';
 const AFTER_LINK = '. Help me create my demo.';
 const PROMPT_KEYSTROKES = BEFORE_LINK.length + 1 + AFTER_LINK.length;
 
-const LaunchPrompt = ({keystrokes}: {keystrokes: number}) => (
+const LaunchPrompt = ({keystrokes}: {readonly keystrokes: number}) => (
 	<>
 		<Mention />
 		{BEFORE_LINK.slice(0, keystrokes)}
