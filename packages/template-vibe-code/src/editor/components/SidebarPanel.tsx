@@ -363,7 +363,7 @@ const CompositionRow: React.FC<{
           <span className="min-w-0 flex-1 truncate font-medium">
             {composition.id}
           </span>
-          <span className="text-muted-foreground-dim shrink-0 font-mono text-[10px]">
+          <span className="text-muted-foreground-dim shrink-0 text-[10px] tabular-nums">
             {composition.width}×{composition.height} · {duration}
           </span>
         </button>
@@ -725,7 +725,7 @@ const FileRow: React.FC<{
           <span className="min-w-0 flex-1 truncate">
             {getFileName(filePath)}
           </span>
-          <span className="text-muted-foreground-dim shrink-0 truncate font-mono text-[10px]">
+          <span className="text-muted-foreground-dim shrink-0 truncate text-[10px]">
             {filePath.split("/").slice(0, -1).join("/")}
           </span>
         </button>

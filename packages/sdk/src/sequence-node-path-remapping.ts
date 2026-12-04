@@ -18,6 +18,38 @@ export type CanvasSequenceNodePathRemapping = {
 	readonly newNodePath: SequenceNodePath | null;
 };
 
+/** The name a host gives to one version of its source files. */
+export type CanvasSourceVersion = string | number;
+
+/** One change of the source, as passed to `queueSourceChange()`. */
+export type CanvasSourceChange = {
+	/** The version the source has after the change. */
+	readonly version: CanvasSourceVersion;
+	/**
+	 * How the change moved JSX nodes: the `nodePathRemappings` of a mutation of
+	 * `@remotion/codemods`. Nodes that are not listed kept their path.
+	 */
+	readonly nodePathRemappings: readonly CanvasSequenceNodePathRemapping[];
+	/**
+	 * The files that were rewritten without remappings, such as by typing, an
+	 * agent or a remote edit. Nothing is known about their nodes afterwards.
+	 */
+	readonly rewrittenFiles: readonly string[];
+};
+
+/** A JSX node in a source file, like `NodeReference` of `@remotion/codemods`. */
+export type CanvasSequenceNodeReference = {
+	readonly filePath: string;
+	readonly nodePath: SequenceNodePath;
+};
+
+export type CanvasCurrentSequenceNodePath =
+	| {readonly type: 'ok'; readonly node: CanvasSequenceNodeReference}
+	/** A queued change removed the node. */
+	| {readonly type: 'removed'}
+	/** The file was rewritten since the preview was compiled. */
+	| {readonly type: 'unknown'};
+
 const findRemapping = (
 	key: SequencePropsSubscriptionKey,
 	remappings: readonly CanvasSequenceNodePathRemapping[],
@@ -140,4 +172,71 @@ export const remapCanvasSelection = (
 	}
 
 	return {selectedItems, anchor};
+};
+
+export const getCurrentSequenceNodePath = (
+	node: CanvasSequenceNodeReference,
+	changes: readonly CanvasSourceChange[],
+): CanvasCurrentSequenceNodePath => {
+	if (changes.some((change) => change.rewrittenFiles.includes(node.filePath))) {
+		return {type: 'unknown'};
+	}
+
+	let {nodePath} = node;
+	for (const change of changes) {
+		const current = JSON.stringify(nodePath);
+		const remapping = change.nodePathRemappings.find(
+			(candidate) =>
+				candidate.filePath === node.filePath &&
+				candidate.oldNodePath !== null &&
+				JSON.stringify(candidate.oldNodePath) === current,
+		);
+		if (!remapping) {
+			continue;
+		}
+
+		if (remapping.newNodePath === null) {
+			return {type: 'removed'};
+		}
+
+		nodePath = remapping.newNodePath;
+	}
+
+	return {type: 'ok', node: {filePath: node.filePath, nodePath}};
+};
+
+export const keepMountedCanvasSelection = ({
+	snapshot,
+	files,
+	mountedNodePaths,
+}: {
+	readonly snapshot: CanvasSelectionSnapshot;
+	readonly files: ReadonlySet<string> | null;
+	readonly mountedNodePaths: OverrideIdToNodePaths;
+}): CanvasSelectionSnapshot => {
+	const mounted = new Set(
+		Object.values(mountedNodePaths).map(
+			(key) => `${key.absolutePath}:${JSON.stringify(key.nodePath)}`,
+		),
+	);
+	const isMounted = (item: CanvasSelectionItem | null) => {
+		if (item === null || item.type === 'guide') {
+			return true;
+		}
+
+		const {absolutePath, nodePath} = item.nodePathInfo.sequenceSubscriptionKey;
+		return (
+			(files !== null && !files.has(absolutePath)) ||
+			mounted.has(`${absolutePath}:${JSON.stringify(nodePath)}`)
+		);
+	};
+
+	if (snapshot.selectedItems.every(isMounted) && isMounted(snapshot.anchor)) {
+		return snapshot;
+	}
+
+	return {
+		selectedItems: snapshot.selectedItems.filter(isMounted),
+		anchor: isMounted(snapshot.anchor) ? snapshot.anchor : null,
+	};
 };

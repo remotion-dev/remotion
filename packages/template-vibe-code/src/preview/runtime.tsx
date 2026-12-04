@@ -359,6 +359,42 @@ export const createPreviewHost: CreatePreviewHost = ({
   };
   window.addEventListener("keydown", keyListener);
 
+  // A gesture on the canvas, the timeline or the inspector holds layers by
+  // their node paths. A build that is swapped in under it can move them to
+  // other paths, so a new build waits until the pointer is released.
+  const gestureWindows = [window, window.parent];
+  let pointerDown = false;
+  let releaseWaiters: (() => void)[] = [];
+  const onPointerDown = () => {
+    pointerDown = true;
+  };
+  const onPointerUpdate = (event: PointerEvent) => {
+    // Also a move without buttons: the release may have happened outside.
+    if (!pointerDown || event.buttons !== 0) {
+      return;
+    }
+
+    pointerDown = false;
+    // A task later, after the gesture was written to the source.
+    window.setTimeout(() => {
+      if (pointerDown) {
+        return;
+      }
+
+      const waiters = releaseWaiters;
+      releaseWaiters = [];
+      for (const resolve of waiters) {
+        resolve();
+      }
+    });
+  };
+  for (const target of gestureWindows) {
+    target.addEventListener("pointerdown", onPointerDown, true);
+    target.addEventListener("pointerup", onPointerUpdate, true);
+    target.addEventListener("pointercancel", onPointerUpdate, true);
+    target.addEventListener("pointermove", onPointerUpdate, true);
+  }
+
   const dispose = () => {
     if (disposed) {
       return;
@@ -367,6 +403,17 @@ export const createPreviewHost: CreatePreviewHost = ({
     disposed = true;
     window.removeEventListener("pagehide", dispose);
     window.removeEventListener("keydown", keyListener);
+    for (const target of gestureWindows) {
+      target.removeEventListener("pointerdown", onPointerDown, true);
+      target.removeEventListener("pointerup", onPointerUpdate, true);
+      target.removeEventListener("pointercancel", onPointerUpdate, true);
+      target.removeEventListener("pointermove", onPointerUpdate, true);
+    }
+
+    for (const resolve of releaseWaiters) {
+      resolve();
+    }
+
     settleWaiters({
       type: "rejected",
       error: new Error("The preview was disposed."),
@@ -398,6 +445,13 @@ export const createPreviewHost: CreatePreviewHost = ({
     applyBundle: async (bundle, applySourceTransition) => {
       if (disposed) {
         throw new Error("The preview was disposed.");
+      }
+
+      if (pointerDown) {
+        await new Promise<void>((resolve) => {
+          releaseWaiters.push(resolve);
+        });
+        if (disposed) throw new Error("The preview was disposed.");
       }
 
       let transitionApplied = false;

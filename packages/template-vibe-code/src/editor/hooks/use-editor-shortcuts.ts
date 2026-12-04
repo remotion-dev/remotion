@@ -13,6 +13,8 @@ import type { PlaybackStore } from "./use-playback";
 const isEditableElement = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.isContentEditable ||
+    // Monaco takes text input through the EditContext API where available.
+    ("editContext" in target && target.editContext !== null) ||
     target.tagName === "INPUT" ||
     target.tagName === "SELECT" ||
     target.tagName === "TEXTAREA");
@@ -51,8 +53,9 @@ export const useEditorShortcuts = ({
       }
 
       // Shortcuts that also work while typing.
+      // Every edit is written to the host as it is made. The shortcut is
+      // taken so that the browser does not offer to save the page.
       if (mod && lower === "s") {
-        void actions.save();
         return true;
       }
 
