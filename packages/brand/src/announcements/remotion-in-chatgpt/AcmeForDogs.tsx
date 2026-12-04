@@ -2,6 +2,8 @@ import {Video} from '@remotion/media';
 import {Easing, Img, interpolate, useCurrentFrame} from 'remotion';
 import {BasicCaptions} from './basic-captions.element';
 
+const presenterCorners = {borderRadius: '48%', cornerShape: 'squircle'};
+
 const AnnouncementPage = () => {
 	const frame = useCurrentFrame();
 
@@ -59,8 +61,7 @@ export const AcmeForDogs = () => (
 				bottom: 48,
 				width: 316,
 				height: 316,
-				borderRadius: '48%',
-				cornerShape: 'squircle',
+				...presenterCorners,
 				boxShadow: '0 5px 24px rgba(22, 23, 22, 0.18)',
 				scale: 1.161,
 				translate: '-56.3px -29.5px',

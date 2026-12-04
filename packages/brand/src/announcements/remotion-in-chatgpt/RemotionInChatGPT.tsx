@@ -7,17 +7,12 @@ import {
 } from 'remotion';
 import {CaptionClickCaptureComposition} from './CaptionClickCaptureComposition';
 import {CaptionEditCaptureComposition} from './CaptionEditCaptureComposition';
-import {ComposePrompt, Conversation} from './remotion-in-chatgpt/ChatGptStage';
-import {ChatGptWindow} from './remotion-in-chatgpt/ChatGptWindow';
-import {ExportConversation} from './remotion-in-chatgpt/ExportConversation';
-import {getSlideOffset} from './remotion-in-chatgpt/slide-up';
-import {
-	FONT,
-	INK,
-	MENTION_BLUE,
-	RemotionMark,
-} from './remotion-in-chatgpt/theme';
+import {ComposePrompt, Conversation} from './ChatGptStage';
+import {ChatGptWindow} from './ChatGptWindow';
+import {ExportConversation} from './ExportConversation';
+import {getSlideOffset} from './slide-up';
 import {SpeakerResizeDragCaptureComposition} from './SpeakerResizeDragCaptureComposition';
+import {FONT, INK, MENTION_BLUE, RemotionMark} from './theme';
 
 const CAPTURE_ANGLE =
 	'perspective(2400px) rotateY(-12deg) rotateX(5deg) rotateZ(-2deg)';
@@ -46,7 +41,7 @@ export const RemotionInChatGPT: React.FC = () => {
 		translate: `0 ${getSlideOffset(frame - endCardStart, fps)}px`,
 	};
 	return (
-		<AbsoluteFill style={{background: '#fff'}}>
+		<AbsoluteFill style={{background: '#fff', lineHeight: 'normal'}}>
 			<Sequence name="1 · Compose and send" durationInFrames={150}>
 				<ComposePrompt />
 			</Sequence>
@@ -165,6 +160,7 @@ export const RemotionInChatGPT: React.FC = () => {
 							src="https://remotion.media/chatgpt-promo/promo/chatgpt-mark-9968b3b256d5.svg"
 							alt=""
 							style={{
+								display: 'inline',
 								width: '1.02em',
 								height: '1.02em',
 								verticalAlign: '-0.155em',

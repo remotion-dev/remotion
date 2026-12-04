@@ -13,7 +13,7 @@ const DEVICE_WIDTH = 1390;
 const BEZEL = 19;
 const RAIL_WIDTH = 45;
 
-export const ChatGptWindow = ({children}: {children: ReactNode}) => {
+export const ChatGptWindow = ({children}: {readonly children: ReactNode}) => {
 	const frame = useCurrentFrame();
 	const {width, height} = useVideoConfig();
 	const screenWidth = DEVICE_WIDTH - 2 * BEZEL;

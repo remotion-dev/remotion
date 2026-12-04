@@ -52,7 +52,7 @@ export const ExportConversation = () => {
 						translate: `0 ${promptOffset}px`,
 					}}
 				>
-					That's perfect. Export it as MP4!
+					That&apos;s perfect. Export it as MP4!
 				</div>
 				<div style={{position: 'relative', margin: '34px 0 32px'}}>
 					<span

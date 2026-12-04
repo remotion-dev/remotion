@@ -368,40 +368,41 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 				} = result;
 
 				if (imageBitmap) {
-					onVideoFrame?.(imageBitmap);
-					const context = canvasRef.current?.getContext('2d', {
-						alpha: true,
-					});
-					// Could be in headless mode
-					if (context) {
-						context.canvas.width = imageBitmap.width;
-						context.canvas.height = imageBitmap.height;
+					try {
+						onVideoFrame?.(imageBitmap);
+						const context = canvasRef.current?.getContext('2d', {
+							alpha: true,
+						});
+						// Could be in headless mode
+						if (context) {
+							context.canvas.width = imageBitmap.width;
+							context.canvas.height = imageBitmap.height;
 
-						context.canvas.style.aspectRatio = `${context.canvas.width} / ${context.canvas.height}`;
+							context.canvas.style.aspectRatio = `${context.canvas.width} / ${context.canvas.height}`;
 
-						context.drawImage(imageBitmap, 0, 0);
+							context.drawImage(imageBitmap, 0, 0);
 
-						if (effects.length > 0) {
-							const completed = await Internals.runEffectChain({
-								state: effectChainState.get(
-									imageBitmap.width,
-									imageBitmap.height,
-								)!,
-								source: context.canvas,
-								effects,
-								output: context.canvas,
-								width: imageBitmap.width,
-								height: imageBitmap.height,
-							});
+							if (effects.length > 0) {
+								const completed = await Internals.runEffectChain({
+									state: effectChainState.get(
+										imageBitmap.width,
+										imageBitmap.height,
+									)!,
+									source: context.canvas,
+									effects,
+									output: context.canvas,
+									width: imageBitmap.width,
+									height: imageBitmap.height,
+								});
 
-							if (!completed || cancelled || mediaCache.isDisposed()) {
-								imageBitmap.close();
-								return;
+								if (!completed || cancelled || mediaCache.isDisposed()) {
+									return;
+								}
 							}
 						}
+					} finally {
+						imageBitmap.close();
 					}
-
-					imageBitmap.close();
 				} else if (videoEnabled) {
 					// A video that only starts at time 0.033sec
 					// we shall not crash here but clear the canvas

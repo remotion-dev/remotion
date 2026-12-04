@@ -6,7 +6,7 @@ import {PROMO_DURATION_IN_FRAMES, RemotionInChatGPT} from './RemotionInChatGPT';
 import {SpeakerResizeCaptureComposition} from './SpeakerResizeCaptureComposition';
 import {SpeakerResizeDragCaptureComposition} from './SpeakerResizeDragCaptureComposition';
 
-export const RemotionRoot = () => (
+export const RemotionInChatGPTCompositions = () => (
 	<>
 		<Composition
 			id="AcmeForDogs"
