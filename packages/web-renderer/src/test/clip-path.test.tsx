@@ -117,7 +117,7 @@ test('restores inline group properties and important priorities after clipping',
 		try {
 			const style = getComputedStyle(element);
 			expect(style.clipPath).toBe('none');
-			expect(style.opacity).toBe('1');
+			expect(style.opacity).toBe('0.5');
 			expect(style.filter).toBe('opacity(1)');
 			expect(style.mixBlendMode).toBe('normal');
 			expect(style.maskImage).toBe('none');
@@ -169,7 +169,7 @@ test('restores multi-rectangle clip group properties and important priorities (K
 		try {
 			const style = getComputedStyle(element);
 			expect(style.clipPath).toBe('none');
-			expect(style.opacity).toBe('1');
+			expect(style.opacity).toBe('0.5');
 			expect(style.filter).toBe('opacity(1)');
 			expect(style.mixBlendMode).toBe('normal');
 			expect(style.maskImage).toBe('none');

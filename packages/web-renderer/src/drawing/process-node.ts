@@ -126,7 +126,7 @@ export const processNode = async ({
 
 	const {opacity, computedStyle, totalMatrix, dimensions, precompositing} =
 		transforms;
-	if (opacity === 0) {
+	if (opacity === 0 && computedStyle.display !== 'contents') {
 		return {type: 'skip-children'};
 	}
 
@@ -142,6 +142,7 @@ export const processNode = async ({
 	// CSS flattens overflowing children into the plane of an empty element.
 	if (
 		(dimensions.width <= 0 || dimensions.height <= 0) &&
+		!precompositing.needsIsolation &&
 		(preserve3d || !precompositing.needs3DTransformViaWebGL)
 	) {
 		return {type: 'continue', cleanupAfterChildren: null};
@@ -207,7 +208,7 @@ export const processNode = async ({
 					secondRect: getBiggestBoundingClientRect(
 						element,
 						true,
-						precompositing.needsSvgClip !== null,
+						precompositing.needsSvgClip !== null || opacity < 1,
 					),
 				}),
 			);
@@ -439,7 +440,6 @@ export const processNode = async ({
 		computedStyle,
 		context,
 		draw,
-		opacity,
 		totalMatrix,
 		hasCssTransform: transforms.hasCssTransform,
 		parentRect,

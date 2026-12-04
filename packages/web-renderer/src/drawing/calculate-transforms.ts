@@ -324,7 +324,7 @@ export const calculateTransforms = ({
 			];
 			if (svgClip) overrides.push(['clip-path', 'none']);
 			if (needsGroup) {
-				overrides.push(['mix-blend-mode', 'normal'], ['opacity', '1']);
+				overrides.push(['mix-blend-mode', 'normal']);
 			}
 
 			// Keep the filter's containing block while removing its visual effect.
@@ -478,14 +478,6 @@ export const calculateTransforms = ({
 	}
 
 	const needs3DTransformViaWebGL = !totalMatrix.is2D;
-	if (needs3DTransformViaWebGL) {
-		const {style} = element;
-		const value = style.getPropertyValue('opacity');
-		const priority = style.getPropertyPriority('opacity');
-		style.setProperty('opacity', '1', 'important');
-		toReset.unshift(() => style.setProperty('opacity', value, priority));
-	}
-
 	const needsMaskImage = maskImageInfo !== null;
 	const needsFilterPrecompositing = filterForPrecompositing !== null;
 

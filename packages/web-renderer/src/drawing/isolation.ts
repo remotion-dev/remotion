@@ -76,8 +76,8 @@ export const preserves3d = (style: CSSStyleDeclaration) =>
 	style.mixBlendMode === 'normal' &&
 	style.isolation === 'auto';
 
-// An element with mix-blend-mode only blends with the content of the
-// nearest ancestor stacking context.
+// Each layer already isolates its root. Descendants with partial opacity need
+// their own layer, as do stacking contexts containing a blending descendant.
 export const getElementsNeedingIsolation = ({
 	rootElement,
 	acceptNode,
@@ -94,7 +94,13 @@ export const getElementsNeedingIsolation = ({
 
 	while (treeWalker.nextNode()) {
 		const element = treeWalker.currentNode as Element;
-		if (getComputedStyle(element).mixBlendMode === 'normal') {
+		const style = getComputedStyle(element);
+		const opacity = parseFloat(style.opacity);
+		if (opacity > 0 && opacity < 1 && style.display !== 'contents') {
+			isolatedElements.add(element);
+		}
+
+		if (style.mixBlendMode === 'normal') {
 			continue;
 		}
 

@@ -8,7 +8,6 @@ import {drawBorderRadius} from './draw-box-shadow';
 import {drawOutline} from './draw-outline';
 import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
-import {setOpacity} from './opacity';
 import {setOverflowHidden} from './overflow';
 import {setTransform} from './transform';
 
@@ -17,7 +16,6 @@ export const drawElement = async ({
 	computedStyle,
 	context,
 	draw,
-	opacity,
 	totalMatrix,
 	hasCssTransform,
 	parentRect,
@@ -30,7 +28,6 @@ export const drawElement = async ({
 	rect: DOMRect;
 	computedStyle: CSSStyleDeclaration;
 	context: OffscreenCanvasRenderingContext2D;
-	opacity: number;
 	totalMatrix: DOMMatrix;
 	hasCssTransform: boolean;
 	draw: DrawFn;
@@ -60,11 +57,6 @@ export const drawElement = async ({
 		clipPath: computedStyle.clipPath,
 		element,
 		rect,
-	});
-
-	const finishOpacity = setOpacity({
-		ctx: context,
-		opacity,
 	});
 
 	const finishFilter = setFilter({
@@ -160,11 +152,10 @@ export const drawElement = async ({
 
 	return {
 		cleanupAfterChildren: () => {
-			// overflow: hidden saves the canvas state after filter and opacity are set.
-			// Restore it first so it does not reapply those values after they are reset.
+			// overflow: hidden saves the canvas state after the filter is set.
+			// Restore it first so it does not reapply the filter after it is reset.
 			finishOverflowHidden();
 			finishFilter();
-			finishOpacity();
 			finishClipPath();
 		},
 	};
