@@ -326,7 +326,7 @@ export const cliCommandHelp = [
 		description: 'Transcribe an audio or video file using Whisper.',
 		documentation: 'https://www.remotion.dev/docs/cli/whisper/transcribe',
 		options: options(
-			commandFlags['whisper transcribe'],
+			commandFlags['whisper transcribe'].flags,
 			{
 				output:
 					'JSON output path. Use - for stdout. Defaults to <media-name>-captions.json or <media-name>-transcript.json with --raw.',

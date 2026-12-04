@@ -7,6 +7,7 @@ import {
 	commandFlags,
 	configAndLogFlags,
 	isIgnoredFlagValue,
+	type CommandFlagDefinition,
 	type CommandLineFor,
 } from './command-flags';
 import {loadLambdaCliMetadata} from './lambda-command';
@@ -48,32 +49,6 @@ const commandStrings: Readonly<
 	'canvas-capture': importStrings,
 	'open-timeline': [...importStrings, 'media-dir', 'binaries-directory'],
 	whisper: ['_', 'config', 'log'],
-	'whisper transcribe': [
-		'_',
-		'config',
-		'log',
-		'output',
-		'model',
-		'language',
-		'binaries-directory',
-	],
-};
-
-const normalizeWhisperTranscribeFlag: NonNullable<
-	minimist.Opts['normalizeFlag']
-> = (argument, next) => {
-	if (argument === '--output' && next === '-') {
-		return {argument: '--output=-', consumeNext: true};
-	}
-
-	if (argument === '--no-overwrite' || argument.startsWith('--no-overwrite=')) {
-		return {
-			argument: `--overwrite=${argument === '--no-overwrite=false'}`,
-			consumeNext: false,
-		};
-	}
-
-	return null;
 };
 
 export type CliCommandMetadata = {
@@ -119,7 +94,7 @@ const getMetadataForArgv = (
 };
 
 const getCommands = (
-	definitions: Readonly<Record<string, readonly string[]>>,
+	definitions: Readonly<Record<string, CommandFlagDefinition<string>>>,
 	metadata: CliCommandMetadata | null,
 ) => {
 	const commandPaths = [
@@ -127,8 +102,12 @@ const getCommands = (
 		...Object.keys(definitions).map((name) => name.split(' ')),
 	];
 	return Object.entries(definitions)
-		.map(([name, declaredFlags]) => {
+		.map(([name, definition]) => {
 			const path = name.split(' ');
+			const [declaredFlags, parsing] =
+				'flags' in definition
+					? [definition.flags, definition]
+					: [definition, null];
 			const flags = new Set<string>([...declaredFlags, 'help']);
 			const subcommands = path.map(
 				(_part, depth) =>
@@ -154,7 +133,8 @@ const getCommands = (
 
 			const forwardsToPackageManager = name === 'add' || name === 'upgrade';
 			const requiredOperands =
-				name === 'whisper transcribe' ? 1 : metadata?.getRequiredOperands(name);
+				parsing?.requiredTrailingOperands ??
+				metadata?.getRequiredOperands(name);
 			const boolean = [
 				...BooleanFlags.filter(
 					(flag) => (!forwardsToPackageManager && !metadata) || flags.has(flag),
@@ -162,18 +142,16 @@ const getCommands = (
 				...[
 					'dry-run',
 					'installed',
-					'raw',
 					'yes',
 					'y',
 					...(metadata?.booleanFlags ?? []),
+					...(parsing?.booleanFlags ?? []),
 				].filter((flag) => flags.has(flag)),
 			];
 			const string = [
 				...StringFlags,
-				...(metadata?.stringFlags ??
-					commandStrings[name] ??
-					commandStrings[path[0]!] ??
-					[]),
+				...(metadata?.stringFlags ?? commandStrings[path[0]!] ?? []),
+				...(parsing?.stringFlags ?? []),
 			];
 			const allowSeparateValue = (
 				flag: string,
@@ -201,10 +179,8 @@ const getCommands = (
 				alias,
 				boolean,
 				string,
-				normalizeFlag:
-					name === 'whisper transcribe'
-						? normalizeWhisperTranscribeFlag
-						: undefined,
+				normalizeFlag: parsing?.normalizeFlag ?? undefined,
+				requiredTrailingOperands: parsing?.requiredTrailingOperands ?? 0,
 				allowSeparateValue,
 			};
 		})
@@ -320,8 +296,9 @@ const coreCommandNameValueFlags = [
 	'root-file',
 	'media-dir',
 	'version',
-	'model',
-	'language',
+	...Object.values(commandFlags).flatMap((definition) =>
+		'flags' in definition ? definition.stringFlags : [],
+	),
 ];
 
 const getCommandAfterLeadingFlags = (
@@ -512,7 +489,7 @@ export const parseCommandFlags = <
 
 	const unknownFlags = new Set<string>();
 	let errorMessage: string | null = null;
-	let hasSeparateMediaFile: boolean | null = null;
+	let hasEnoughTrailingOperands = false;
 
 	const commandLine = minimist<T>(argv, {
 		boolean: command.boolean,
@@ -535,21 +512,23 @@ export const parseCommandFlags = <
 				return true;
 			}
 
-			// An unknown Whisper flag may take a value before the media file.
-			// Consume it only if there is still a positional argument for the file.
+			// Consume an unknown flag's value only if the required operands still follow.
+			const operandCount = positionalCount - command.path.length;
 			if (
-				command.name === 'whisper transcribe' &&
-				positionalCount === 2 &&
+				operandCount >= 0 &&
+				operandCount < command.requiredTrailingOperands &&
 				!next.startsWith('-')
 			) {
-				hasSeparateMediaFile ??=
+				const needed = command.requiredTrailingOperands - operandCount;
+				hasEnoughTrailingOperands ||=
 					minimist(argv.slice(nextIndex + 1), {
 						boolean: command.boolean,
+						alias: command.alias,
 						normalizeFlag: command.normalizeFlag,
-						stopEarly: true,
+						stopEarly: needed === 1,
 						onFlag: () => false,
-					})._.length > 0;
-				return hasSeparateMediaFile;
+					})._.length >= needed;
+				return hasEnoughTrailingOperands;
 			}
 
 			return false;
