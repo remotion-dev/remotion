@@ -212,7 +212,12 @@ export class CanvasPool {
 					onCreationError,
 				);
 				if (!ctx) {
-					throw createWebGL2ContextError('effects', messages.join(' | '));
+					const error = createWebGL2ContextError('effects');
+					if (messages.length > 0) {
+						error.message += ` Browser reported "${messages.join(' | ')}".`;
+					}
+
+					throw error;
 				}
 
 				canvas.addEventListener('webglcontextlost', () => {
