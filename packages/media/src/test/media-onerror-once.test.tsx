@@ -2,6 +2,7 @@ import {Player} from '@remotion/player';
 import {createRoot} from 'react-dom/client';
 import {expect, test} from 'vitest';
 import {Audio} from '../audio/audio';
+import {callOnErrorAndResolve} from '../on-error';
 import {Video} from '../video/video';
 
 const waitFor = async (predicate: () => boolean) => {
@@ -110,3 +111,27 @@ test.each(['video', 'audio'] as const)(
 		}
 	},
 );
+
+test('callOnErrorAndResolve coerces "handled" to "fail" during rendering', () => {
+	const error = new Error('broken clip');
+	expect(
+		callOnErrorAndResolve({
+			onError: () => 'handled',
+			error,
+			clientSideError: error,
+			disallowFallback: false,
+			isRendering: true,
+			isClientSideRendering: false,
+		}),
+	).toEqual(['fail', error]);
+	expect(
+		callOnErrorAndResolve({
+			onError: () => 'handled',
+			error,
+			clientSideError: error,
+			disallowFallback: false,
+			isRendering: false,
+			isClientSideRendering: false,
+		}),
+	).toEqual(['handled', error]);
+});

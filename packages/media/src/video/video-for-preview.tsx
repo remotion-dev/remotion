@@ -587,6 +587,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 						onError: onErrorRef.current,
 						error,
 						disallowFallback: disallowFallbackRef.current,
+						isRendering: false,
 						isClientSideRendering: false,
 						clientSideError: error,
 					});
@@ -659,6 +660,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 							onError: onErrorRef.current,
 							error,
 							disallowFallback: disallowFallbackToOffthreadVideo,
+							isRendering: false,
 							isClientSideRendering: false,
 							clientSideError: error,
 						});
@@ -730,6 +732,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 						onError: onErrorRef.current,
 						error,
 						disallowFallback: disallowFallbackToOffthreadVideo,
+						isRendering: false,
 						isClientSideRendering: false,
 						clientSideError: error,
 					});
@@ -755,6 +758,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 				error: error as Error,
 				onError: onErrorRef.current,
 				disallowFallback: disallowFallbackToOffthreadVideo,
+				isRendering: false,
 				isClientSideRendering: false,
 				clientSideError: error as Error,
 			});

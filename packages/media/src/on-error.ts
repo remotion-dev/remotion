@@ -9,6 +9,7 @@ export const callOnErrorAndResolve = ({
 	onError,
 	error,
 	disallowFallback,
+	isRendering,
 	isClientSideRendering,
 	clientSideError,
 }: {
@@ -16,6 +17,7 @@ export const callOnErrorAndResolve = ({
 	error: Error;
 	clientSideError: Error;
 	disallowFallback: boolean;
+	isRendering: boolean;
 	isClientSideRendering: boolean;
 }): [MediaErrorAction, Error] => {
 	const result = onError?.(error);
@@ -24,7 +26,11 @@ export const callOnErrorAndResolve = ({
 		return ['fail', clientSideError];
 	}
 
-	if (result === 'fail' || result === 'fallback' || result === 'handled') {
+	if (result === 'handled') {
+		return isRendering ? ['fail', error] : ['handled', error];
+	}
+
+	if (result === 'fail' || result === 'fallback') {
 		return [result, error];
 	}
 

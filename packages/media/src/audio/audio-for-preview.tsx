@@ -276,6 +276,7 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 						onError: onErrorRef.current,
 						error,
 						disallowFallback: disallowFallbackRef.current,
+						isRendering: false,
 						isClientSideRendering: false,
 						clientSideError: error,
 					});
@@ -311,6 +312,7 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 							onError,
 							error,
 							disallowFallback: disallowFallbackToHtml5Audio,
+							isRendering: false,
 							isClientSideRendering: false,
 							clientSideError: error,
 						});
@@ -378,6 +380,7 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 						onError,
 						error,
 						disallowFallback: disallowFallbackToHtml5Audio,
+						isRendering: false,
 						isClientSideRendering: false,
 						clientSideError: error,
 					});
@@ -402,6 +405,7 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 				error: error as Error,
 				onError,
 				disallowFallback: disallowFallbackToHtml5Audio,
+				isRendering: false,
 				isClientSideRendering: false,
 				clientSideError: error as Error,
 			});
