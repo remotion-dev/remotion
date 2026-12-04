@@ -90,43 +90,62 @@ test('Lambda context is normalized while preserving storage ownership', async ()
 	}
 });
 
+const inheritedLambdaFlag = process.env.__RESERVED_IS_INSIDE_REMOTION_LAMBDA;
+
 test('buffered routines serialize exceptions and end the response', async () => {
-	for (const type of [
-		ServerlessRoutines.info,
-		ServerlessRoutines.start,
-		ServerlessRoutines.compositions,
-	]) {
-		const responseStream = new ResponseStream();
+	const previousFlag = process.env.__RESERVED_IS_INSIDE_REMOTION_LAMBDA;
+	try {
+		for (const type of [
+			ServerlessRoutines.info,
+			ServerlessRoutines.start,
+			ServerlessRoutines.compositions,
+		]) {
+			const responseStream = new ResponseStream();
 
-		await routine(
-			{
-				type,
-				version: VERSION,
-				logLevel: 'error',
-			} as never,
-			responseStream,
-			{
-				awsRequestId: 'request-id',
-				invokedFunctionArn: '',
-				getRemainingTimeInMillis: () => 120_000,
-			},
-		);
+			await routine(
+				{
+					type,
+					version: VERSION,
+					logLevel: 'error',
+				} as never,
+				responseStream,
+				{
+					awsRequestId: 'request-id',
+					invokedFunctionArn: '',
+					getRemainingTimeInMillis: () => 120_000,
+				},
+			);
 
-		expect(responseStream.writableEnded).toBe(true);
-		const response = JSON.parse(
-			new TextDecoder().decode(responseStream.getBufferedData()),
-		) as {
-			type: string;
-			message: string;
-			stack: string;
-		};
-		expect(response).toMatchObject({
-			type: 'error',
-			message:
-				'Lambda function unexpectedly does not have context.invokedFunctionArn',
-		});
-		expect(response.stack).toContain(
-			'Error: Lambda function unexpectedly does not have context.invokedFunctionArn',
-		);
+			expect(responseStream.writableEnded).toBe(true);
+			const response = JSON.parse(
+				new TextDecoder().decode(responseStream.getBufferedData()),
+			) as {
+				type: string;
+				message: string;
+				stack: string;
+			};
+			expect(response).toMatchObject({
+				type: 'error',
+				message:
+					'Lambda function unexpectedly does not have context.invokedFunctionArn',
+			});
+			expect(response.stack).toContain(
+				'Error: Lambda function unexpectedly does not have context.invokedFunctionArn',
+			);
+		}
+	} finally {
+		if (previousFlag === undefined) {
+			delete process.env.__RESERVED_IS_INSIDE_REMOTION_LAMBDA;
+		} else {
+			process.env.__RESERVED_IS_INSIDE_REMOTION_LAMBDA = previousFlag;
+		}
 	}
+});
+
+test('the Lambda flag set by routine() does not leak into later tests', () => {
+	// routine() above sets the flag before it rejects the empty ARN. A later
+	// innerHandler() call would then treat the host's /tmp as Lambda scratch space.
+	expect(process.env.__RESERVED_IS_INSIDE_REMOTION_LAMBDA).toBe(
+		inheritedLambdaFlag,
+	);
 });

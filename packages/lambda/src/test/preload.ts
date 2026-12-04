@@ -1,4 +1,4 @@
-import {mock} from 'bun:test';
+import {afterEach, mock} from 'bun:test';
 import path from 'node:path';
 
 // @remotion/lambda-client ships as a single bundle. Resolve it to its sources
@@ -21,3 +21,15 @@ mock.module('@remotion/lambda-client/regions', () =>
 // environment checks (NODE_ENV) inlined at build time.
 const rendererCjs = require.resolve('@remotion/renderer');
 mock.module('@remotion/renderer', () => require(rendererCjs));
+
+// routine() marks the process as running inside Lambda. Restore the value this
+// process started with after every test, so a later test that reaches
+// deleteTmpDir() does not wipe the host's /tmp.
+const inheritedLambdaFlag = process.env.__RESERVED_IS_INSIDE_REMOTION_LAMBDA;
+afterEach(() => {
+	if (inheritedLambdaFlag === undefined) {
+		delete process.env.__RESERVED_IS_INSIDE_REMOTION_LAMBDA;
+	} else {
+		process.env.__RESERVED_IS_INSIDE_REMOTION_LAMBDA = inheritedLambdaFlag;
+	}
+});

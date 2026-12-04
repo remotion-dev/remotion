@@ -2,12 +2,13 @@ import fs from 'node:fs';
 import {join} from 'node:path';
 import {LambdaClientInternals} from '@remotion/lambda-client';
 
-const deleteAllFilesInAFolderRecursively = (path: string) => {
+export const deleteAllFilesInAFolderRecursively = (path: string) => {
 	const files = fs.readdirSync(path);
 	files.forEach((file) => {
 		const filePath = join(path, file);
 		try {
-			const stat = fs.statSync(filePath);
+			// lstat: a symlink to a directory is removed, not followed out of the folder
+			const stat = fs.lstatSync(filePath);
 			if (stat.isDirectory()) {
 				deleteAllFilesInAFolderRecursively(filePath);
 			} else {
