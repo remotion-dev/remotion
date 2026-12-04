@@ -111,18 +111,16 @@ export const videoIteratorManager = async ({
 	let pendingEffectRun: {
 		state: EffectChainState;
 		runId: number;
-		effectEdit: boolean;
 		effects: EffectDefinitionAndStack<unknown>[];
 		nonce: Nonce | null;
 	} | null = null;
 
-	const cancelStaleEffect = (sameFrameEdit: boolean) => {
+	const cancelStaleEffect = (replaceEffects: boolean) => {
 		if (
 			pendingEffectRun &&
 			(destroyed ||
 				pendingEffectRun.nonce?.isStale() ||
-				((sameFrameEdit || pendingEffectRun.effectEdit) &&
-					pendingEffectRun.effects !== getEffects())) &&
+				(replaceEffects && pendingEffectRun.effects !== getEffects())) &&
 			pendingEffectRun.state.currentRunId === pendingEffectRun.runId
 		) {
 			pendingEffectRun.state.currentRunId++;
@@ -174,7 +172,6 @@ export const videoIteratorManager = async ({
 		frame: WrappedCanvas,
 		mediaTime: number | null,
 		nonce: Nonce | null,
-		effectEdit: boolean,
 	): Promise<boolean> => {
 		if (destroyed) {
 			return false;
@@ -214,7 +211,6 @@ export const videoIteratorManager = async ({
 				const run = {
 					state: chainState,
 					runId: chainState.currentRunId + 1,
-					effectEdit,
 					effects,
 					nonce,
 				};
@@ -261,7 +257,7 @@ export const videoIteratorManager = async ({
 		mediaTime: number,
 		nonce: Nonce | null,
 	): Promise<boolean> => {
-		const painted = await paintFrame(frame, mediaTime, nonce, false);
+		const painted = await paintFrame(frame, mediaTime, nonce);
 		if (destroyed || nonce?.isStale()) {
 			return false;
 		}
@@ -291,7 +287,7 @@ export const videoIteratorManager = async ({
 		return true;
 	};
 
-	const redrawCurrentFrame = async (effectEdit: boolean): Promise<void> => {
+	const redrawCurrentFrame = async (): Promise<void> => {
 		if (!lastDrawnFrame) {
 			return;
 		}
@@ -312,12 +308,7 @@ export const videoIteratorManager = async ({
 			}
 		}
 
-		const painted = await paintFrame(
-			lastDrawnFrame,
-			lastDrawnMediaTime,
-			null,
-			effectEdit,
-		);
+		const painted = await paintFrame(lastDrawnFrame, lastDrawnMediaTime, null);
 		if (!painted || destroyed) {
 			return;
 		}
@@ -457,7 +448,7 @@ export const videoIteratorManager = async ({
 					chainState !== lastPaintedEffectChainState) &&
 				(effects.length > 0 || lastPaintedEffects.length > 0)
 			) {
-				await redrawCurrentFrame(false);
+				await redrawCurrentFrame();
 			}
 
 			return;

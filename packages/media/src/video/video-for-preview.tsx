@@ -326,9 +326,6 @@ const VideoForPreviewAssertedShowing: React.FC<
 	const effectChainState = useEffectChainState(effectsOutputSize);
 
 	const effectsRef = useRef(effects);
-	useLayoutEffect(() => {
-		effectsRef.current = effects;
-	}, [effects]);
 
 	const onErrorRef = useRef(onError);
 	onErrorRef.current = onError;
@@ -863,13 +860,23 @@ const VideoForPreviewAssertedShowing: React.FC<
 	}, [onVideoFrame, onCanvasUpdated, mediaPlayerReady]);
 
 	const lastEffectsTime = useRef(currentTime);
+	const lastChangeWasEffectEdit = useRef(false);
 	useLayoutEffect(() => {
 		const timeChanged = lastEffectsTime.current !== currentTime;
 		lastEffectsTime.current = currentTime;
 		const mediaPlayer = mediaPlayerRef.current;
-		// A slow decoded frame can still present as the playhead advances.
-		// Replacing the effects on the same frame supersedes its pending paint.
-		mediaPlayer?.videoIteratorManager?.cancelStaleEffect(!timeChanged);
+		if (effectsRef.current !== effects) {
+			// A seek can pick up a paused edit before its queued redraw starts.
+			// Classify it by the commit that requested it, not the queue entry.
+			effectsRef.current = effects;
+			mediaPlayer?.videoIteratorManager?.cancelStaleEffect(
+				!timeChanged || lastChangeWasEffectEdit.current,
+			);
+			lastChangeWasEffectEdit.current = !timeChanged;
+		} else if (timeChanged) {
+			lastChangeWasEffectEdit.current = false;
+		}
+
 		if (!mediaPlayer || !mediaPlayerReady || timeChanged) {
 			return;
 		}
