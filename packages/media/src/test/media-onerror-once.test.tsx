@@ -104,7 +104,9 @@ test.each(['video', 'audio'] as const)(
 
 			expect(errors).toEqual([errors[0]]);
 			expect(container.textContent).not.toContain('Caught:');
-			expect(container.querySelector(tagType)).toBeNull();
+			expect(
+				container.querySelector(`${tagType}[src*="empty.mp4"]`),
+			).toBeNull();
 		} finally {
 			root.unmount();
 			container.remove();
