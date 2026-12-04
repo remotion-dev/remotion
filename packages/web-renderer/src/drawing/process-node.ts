@@ -13,7 +13,10 @@ import {
 import {doRectsIntersect} from './do-rects-intersect';
 import {drawElement} from './draw-element';
 import type {DrawFn} from './drawn-fn';
-import {getPrecomposedLayerGeometry} from './get-precomposed-layer-geometry';
+import {
+	getPrecomposedLayerGeometry,
+	getVisibleLayerGeometry,
+} from './get-precomposed-layer-geometry';
 import {
 	getPrecomposeRectFor3DTransform,
 	handle3dTransform,
@@ -156,6 +159,15 @@ export const processNode = async ({
 	);
 
 	if (precompositing.needsPrecompositing) {
+		// A singular 2D transform collapses the whole layer, even when its
+		// projected line lies inside the parent canvas.
+		if (
+			totalMatrix.is2D &&
+			totalMatrix.a * totalMatrix.d - totalMatrix.b * totalMatrix.c === 0
+		) {
+			return {type: 'skip-children'};
+		}
+
 		const start = Date.now();
 
 		let precomposeRect: DOMRect | null = null;
@@ -234,18 +246,44 @@ export const processNode = async ({
 
 		const is3DPrecomposition = precompositing.needs3DTransformViaWebGL;
 
-		const {
-			rect: layerRect,
-			scale: layerScale,
-			pixelWidth: layerPixelWidth,
-			pixelHeight: layerPixelHeight,
-		} = getPrecomposedLayerGeometry({
+		const fullLayer = getPrecomposedLayerGeometry({
 			precomposeRect,
 			totalMatrix,
 			parentRect,
 			scale,
 			is3DPrecomposition,
 		});
+
+		const clipToParent =
+			opacity < 1 &&
+			!is3DPrecomposition &&
+			!precompositing.needsFilterPrecompositing &&
+			!precompositing.needsMaskImage &&
+			!precompositing.needsSvgClip &&
+			(visibleRect.left < parentRect.left ||
+				visibleRect.top < parentRect.top ||
+				visibleRect.right > parentRect.right ||
+				visibleRect.bottom > parentRect.bottom);
+		const layer = clipToParent
+			? getVisibleLayerGeometry({
+					layer: fullLayer,
+					totalMatrix,
+					// The last device pixel can extend past the CSS cutout at a fractional scale.
+					parentRect: new DOMRect(
+						parentRect.x,
+						parentRect.y,
+						context.canvas.width / scale,
+						context.canvas.height / scale,
+					),
+				})
+			: fullLayer;
+		if (!layer) return {type: 'skip-children'};
+		const {
+			rect: layerRect,
+			scale: layerScale,
+			pixelWidth: layerPixelWidth,
+			pixelHeight: layerPixelHeight,
+		} = layer;
 
 		const tempContext = await createLayer({
 			transparent: true,
@@ -382,7 +420,7 @@ export const processNode = async ({
 
 		const destinationRect = is3DPrecomposition
 			? rectAfterTransforms
-			: layerRect;
+			: layer.drawRect;
 		const parentOffsetScale = is3DPrecomposition ? scale : 1;
 
 		const drawPrecomposedCanvas = () => {
@@ -423,11 +461,11 @@ export const processNode = async ({
 				logLevel,
 				tag: '@remotion/web-renderer',
 			},
-			`Transforming element in 3D - canvas size: ${precomposeRect.width}x${precomposeRect.height} - compose: ${Date.now() - start}ms - helper canvas: ${drawable.width}x${drawable.height}`,
+			`Precomposed element - canvas size: ${layerRect.width}x${layerRect.height} - compose: ${Date.now() - start}ms - helper canvas: ${drawable.width}x${drawable.height}`,
 		);
 		internalState.addPrecompose({
-			canvasWidth: precomposeRect.width,
-			canvasHeight: precomposeRect.height,
+			canvasWidth: layerRect.width,
+			canvasHeight: layerRect.height,
 		});
 
 		return preserve3d
