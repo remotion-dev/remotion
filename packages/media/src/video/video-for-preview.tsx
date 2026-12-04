@@ -328,7 +328,6 @@ const VideoForPreviewAssertedShowing: React.FC<
 	const effectsRef = useRef(effects);
 	useLayoutEffect(() => {
 		effectsRef.current = effects;
-		mediaPlayerRef.current?.videoIteratorManager?.cancelStaleEffect();
 	}, [effects]);
 
 	const onErrorRef = useRef(onError);
@@ -868,6 +867,9 @@ const VideoForPreviewAssertedShowing: React.FC<
 		const timeChanged = lastEffectsTime.current !== currentTime;
 		lastEffectsTime.current = currentTime;
 		const mediaPlayer = mediaPlayerRef.current;
+		// A slow decoded frame can still present as the playhead advances.
+		// Replacing the effects on the same frame supersedes its pending paint.
+		mediaPlayer?.videoIteratorManager?.cancelStaleEffect(!timeChanged);
 		if (!mediaPlayer || !mediaPlayerReady || timeChanged) {
 			return;
 		}

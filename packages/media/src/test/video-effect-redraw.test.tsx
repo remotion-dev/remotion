@@ -110,8 +110,8 @@ test.each([false, true])(
 	},
 );
 
-test.each(['paused', 'seek', 'initial paint'])(
-	'replacing a pending video effect during %s only presents the replacement',
+test.each(['paused', 'seek', 'initial paint', 'consecutive seeks'])(
+	'presents the expected video effects during %s',
 	async (scenario) => {
 		type Color = 'blue' | 'red' | 'lime';
 		const gates = new Map<Color, () => void>();
@@ -159,7 +159,9 @@ test.each(['paused', 'seek', 'initial paint'])(
 		);
 		const render = (color: Color) =>
 			flushSync(() => {
-				if (color === 'lime' && scenario === 'seek') {
+				if (color !== 'blue' && scenario === 'consecutive seeks') {
+					ref.current!.seekTo(color === 'red' ? 2 : 5);
+				} else if (color === 'lime' && scenario === 'seek') {
 					ref.current!.seekTo(5);
 				}
 
@@ -191,8 +193,18 @@ test.each(['paused', 'seek', 'initial paint'])(
 			render('lime');
 			gates.get('red')!();
 			await waitFor(() => gates.has('lime'));
-			expect(pixel()).toEqual(held);
-			expect(callbacks).toEqual([]);
+			if (scenario === 'consecutive seeks') {
+				// A slow decoded frame still presents while scrubbing forward.
+				expect(pixel()).toEqual([255, 0, 0, 255]);
+				expect(callbacks.map((callback) => callback.pixel)).toEqual([
+					[255, 0, 0, 255],
+				]);
+				callbacks.length = 0;
+			} else {
+				expect(pixel()).toEqual(held);
+				expect(callbacks).toEqual([]);
+			}
+
 			gates.get('lime')!();
 			await waitFor(() => callbacks.length > 0);
 			expect(pixel()).toEqual([0, 255, 0, 255]);
