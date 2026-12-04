@@ -21,6 +21,7 @@ export type MakeAudioIteratorOptions = {
 	iterator: AsyncGenerator<AudioBufferSlice, void, unknown>;
 	scheduleChunk: (chunk: PreparedAudioChunk) => AudioBufferSourceNode | null;
 	unscheduleAudioNode: (node: AudioBufferSourceNode) => boolean | void;
+	keepPlayedSeconds: number;
 };
 
 export const makeAudioIterator = ({
@@ -28,6 +29,7 @@ export const makeAudioIterator = ({
 	iterator,
 	scheduleChunk,
 	unscheduleAudioNode,
+	keepPlayedSeconds,
 }: MakeAudioIteratorOptions) => {
 	Internals.playbackDiagnostics.audioIteratorsCreated++;
 	let destroyed = false;
@@ -36,8 +38,32 @@ export const makeAudioIterator = ({
 	// silent gaps. Keep its bounds without retaining the historical nodes.
 	let queuedFrom = Infinity;
 	let queuedUntil = -Infinity;
+	// Keep-alive Players keep the audio clock running through buffering waits
+	// and pauses, so audio queued for the held frame can play out unheard.
+	// Keeping recently ended chunks lets the resync reschedule them instead of
+	// starting a new iterator that reads the source and holds playback again.
+	let playedChunks: PreparedAudioChunk[] = [];
+	const endOf = (chunk: PreparedAudioChunk) =>
+		chunk.timestamp + chunk.sourceDurationInSeconds;
+	// Counted back from the start of the newest chunk: the reads that fill the
+	// queue can stop anywhere inside it.
+	const keepPlayedChunk = (chunk: PreparedAudioChunk | undefined) => {
+		if (!chunk || keepPlayedSeconds <= 0) {
+			return;
+		}
+
+		playedChunks.push(chunk);
+		while (
+			playedChunks.length > 0 &&
+			endOf(playedChunks[0]) < chunk.timestamp - keepPlayedSeconds
+		) {
+			playedChunks.shift();
+		}
+	};
+
 	const onEnded = (event: Event) => {
 		const node = event.currentTarget as AudioBufferSourceNode;
+		keepPlayedChunk(queuedAudioNodes.get(node));
 		queuedAudioNodes.delete(node);
 		node.disconnect();
 	};
@@ -71,7 +97,12 @@ export const makeAudioIterator = ({
 		if (destroyed) return;
 		waitingForFirstChunk = false;
 		const node = scheduleChunk(chunk);
-		if (!node) return;
+		// Too late to start now, but a later resync can move the clock back to it.
+		if (!node) {
+			keepPlayedChunk(chunk);
+			return;
+		}
+
 		queuedFrom = Math.min(queuedFrom, chunk.timestamp);
 		queuedUntil = Math.max(
 			queuedUntil,
@@ -98,6 +129,7 @@ export const makeAudioIterator = ({
 	return {
 		destroy: () => {
 			clearSchedule();
+			playedChunks = [];
 			destroyed = true;
 			// Returning an async generator can reject if its underlying media input
 			// was disposed. Destruction is fire-and-forget and has no caller to
@@ -113,23 +145,28 @@ export const makeAudioIterator = ({
 		// Keep the decoder and its in-flight read. WebAudio nodes are one-shot,
 		// so replace only their scheduling after the shared clock moves.
 		rescheduleAudio: (time: number) => {
-			const queued = [...queuedAudioNodes.values()];
+			const chunks = [...playedChunks, ...queuedAudioNodes.values()];
 			const canKeepPendingRead =
 				waitingForFirstChunk && time === startFromSecond;
 			if (
 				destroyed ||
 				(!canKeepPendingRead &&
-					!queued.some(
-						(item) =>
-							time >= item.timestamp &&
-							time < item.timestamp + item.sourceDurationInSeconds,
+					!chunks.some(
+						(chunk) => time >= chunk.timestamp && time < endOf(chunk),
 					))
 			) {
 				return false;
 			}
 
 			clearSchedule();
-			for (const chunk of queued) scheduleAudio(chunk);
+			// Audio that ended before the resync time stays kept, without a node.
+			playedChunks = chunks.filter((chunk) => endOf(chunk) <= time);
+			for (const chunk of chunks) {
+				if (endOf(chunk) > time) {
+					scheduleAudio(chunk);
+				}
+			}
+
 			return true;
 		},
 		guessNextTimestamp: () => {

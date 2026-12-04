@@ -14,6 +14,12 @@ export class StaleWaiterError extends Error {
 
 const CONCURRENCY = 1;
 
+export const SCHEDULING_HORIZON_SECONDS = 2;
+// The queue reaches up to the scheduling horizon ahead, and a keep-alive wait
+// can play all of it out unheard. One extra second lets a resync or short
+// seek back reach audio that ended just before the queue.
+export const KEEP_PLAYED_AUDIO_SECONDS = SCHEDULING_HORIZON_SECONDS + 1;
+
 const waiters: Waiter[] = [];
 let running = 0;
 let horizonTimer: ReturnType<typeof setTimeout> | null = null;
@@ -77,13 +83,16 @@ export const processNext = (): void => {
 		}
 	}
 
-	if (bestPriority > 2) {
+	if (bestPriority > SCHEDULING_HORIZON_SECONDS) {
 		// Wake when the closest waiter enters the scheduling horizon. Premounted
 		// content can stay frozen for longer than two seconds, so it may not get
 		// another frame update before becoming active.
 		horizonTimer = setTimeout(
 			processNext,
-			Math.max(1, Math.ceil((bestPriority - 2) * 1000)),
+			Math.max(
+				1,
+				Math.ceil((bestPriority - SCHEDULING_HORIZON_SECONDS) * 1000),
+			),
 		);
 		return;
 	}
