@@ -162,7 +162,7 @@ const studioFlags = [
 	'show-premounting',
 	'show-layer-frame-numbers',
 	'show-diagnostics',
-	'experimental-keep-audio-context-alive',
+	'audio-context-mode',
 	'preview-sample-rate',
 	'prores-bits-per-macroblock',
 	'disable-git-source',

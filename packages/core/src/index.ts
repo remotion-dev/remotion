@@ -157,6 +157,7 @@ export type BundleState =
 checkMultipleRemotionVersions();
 export * from './AbsoluteFill.js';
 export * from './animated-image/index.js';
+export type {AudioContextMode} from './audio/audio-context-mode.js';
 export {
 	createEffect,
 	createEffectImplementation,

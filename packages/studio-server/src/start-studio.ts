@@ -18,6 +18,7 @@ import type {
 	RenderJob,
 	StudioRuntimeConfig,
 } from '@remotion/studio-shared';
+import type {AudioContextMode} from 'remotion';
 import {getFileWatcherRegistry} from './file-watcher';
 import {getNetworkAddress} from './get-network-address';
 import {maybeOpenBrowser} from './maybe-open-browser';
@@ -63,7 +64,7 @@ export const startStudio = async ({
 	binariesDirectory,
 	forceIPv4,
 	getAudioLatencyHint,
-	getExperimentalKeepAudioContextAlive,
+	getAudioContextMode,
 	getPreviewSampleRate,
 	enableCrossSiteIsolation,
 	forceNew,
@@ -91,7 +92,7 @@ export const startStudio = async ({
 	getRenderQueue: () => RenderJob[];
 	getNumberOfAudioTags: () => number;
 	getAudioLatencyHint: () => AudioContextLatencyCategory | null;
-	getExperimentalKeepAudioContextAlive: () => boolean;
+	getAudioContextMode: () => AudioContextMode;
 	getPreviewSampleRate: () => number | null;
 	enableCrossSiteIsolation: boolean;
 	queueMethods: QueueMethods;
@@ -181,7 +182,7 @@ export const startStudio = async ({
 		binariesDirectory,
 		forceIPv4,
 		getAudioLatencyHint,
-		getExperimentalKeepAudioContextAlive,
+		getAudioContextMode,
 		getPreviewSampleRate,
 		enableCrossSiteIsolation,
 		forceNew,

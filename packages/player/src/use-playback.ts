@@ -220,7 +220,7 @@ export const usePlayback = ({
 			!changed &&
 			playing &&
 			!muted &&
-			sharedAudioContext?._experimentalKeepAudioContextAlive
+			sharedAudioContext?.audioContextMode === 'keep-alive'
 		) {
 			// A changed timebase can invalidate queued audio even at the same anchor.
 			sharedAudioContext.audioSyncAnchorEmitter.dispatch('changed');
@@ -557,7 +557,7 @@ export const usePlayback = ({
 					if (
 						!muted &&
 						!audioContextFailed &&
-						sharedAudioContext?._experimentalKeepAudioContextAlive
+						sharedAudioContext?.audioContextMode === 'keep-alive'
 					) {
 						sharedAudioContext.resume();
 					}

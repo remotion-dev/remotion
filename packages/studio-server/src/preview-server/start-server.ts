@@ -22,6 +22,7 @@ import type {
 	RenderJob,
 	StudioRuntimeConfig,
 } from '@remotion/studio-shared';
+import type {AudioContextMode} from 'remotion';
 import {detectRemotionServer} from '../detect-remotion-server';
 import {closeNativeFilePicker} from '../native-file-picker';
 import {handleRoutes} from '../routes';
@@ -71,7 +72,7 @@ export const startServer = async (options: {
 	binariesDirectory: string | null;
 	forceIPv4: boolean;
 	getAudioLatencyHint: () => AudioContextLatencyCategory | null;
-	getExperimentalKeepAudioContextAlive: () => boolean;
+	getAudioContextMode: () => AudioContextMode;
 	getPreviewSampleRate: () => number | null;
 	enableCrossSiteIsolation: boolean;
 	forceNew: boolean;
@@ -306,8 +307,7 @@ export const startServer = async (options: {
 						gitSource: options.gitSource,
 						binariesDirectory: options.binariesDirectory,
 						getAudioLatencyHint: options.getAudioLatencyHint,
-						getExperimentalKeepAudioContextAlive:
-							options.getExperimentalKeepAudioContextAlive,
+						getAudioContextMode: options.getAudioContextMode,
 						getPreviewSampleRate: options.getPreviewSampleRate,
 						enableCrossSiteIsolation: options.enableCrossSiteIsolation,
 						getStudioRuntimeConfig: options.getStudioRuntimeConfig,

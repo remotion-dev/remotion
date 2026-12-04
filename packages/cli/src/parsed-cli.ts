@@ -55,7 +55,7 @@ const {
 	publicLicenseKeyOption,
 	licenseKeyOption,
 	forceNewStudioOption,
-	experimentalKeepAudioContextAliveOption,
+	audioContextModeOption,
 	sequenceActivityLimitOption,
 	numberOfSharedAudioTagsOption,
 	ipv4Option,
@@ -208,9 +208,7 @@ export type CommandLineOptions = {
 	[numberOfSharedAudioTagsOption.cliFlag]: TypeOfOption<
 		typeof numberOfSharedAudioTagsOption
 	>;
-	[experimentalKeepAudioContextAliveOption.cliFlag]: TypeOfOption<
-		typeof experimentalKeepAudioContextAliveOption
-	> | null;
+	[audioContextModeOption.cliFlag]: TypeOfOption<typeof audioContextModeOption>;
 	[sequenceActivityLimitOption.cliFlag]: TypeOfOption<
 		typeof sequenceActivityLimitOption
 	>;
@@ -334,6 +332,7 @@ export type CommandLineOptions = {
 };
 
 export const StringFlags = [
+	audioContextModeOption.cliFlag,
 	outDirOption.cliFlag,
 ] satisfies (keyof CommandLineOptions)[];
 
@@ -369,7 +368,6 @@ export const BooleanFlags = [
 	reproOption.cliFlag,
 	isProductionOption.cliFlag,
 	forceNewStudioOption.cliFlag,
-	experimentalKeepAudioContextAliveOption.cliFlag,
 	bundleCacheOption.cliFlag,
 	rspackOption.cliFlag,
 	skipSkillsOption.cliFlag,
@@ -407,7 +405,6 @@ export const booleanDefaults = {
 	[reproOption.cliFlag]: null,
 	[isProductionOption.cliFlag]: null,
 	[forceNewStudioOption.cliFlag]: null,
-	[experimentalKeepAudioContextAliveOption.cliFlag]: null,
 	[mutedOption.cliFlag]: null,
 	[enableCancellationOption.cliFlag]: null,
 	[rspackOption.cliFlag]: null,

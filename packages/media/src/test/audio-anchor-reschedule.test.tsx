@@ -223,7 +223,7 @@ test.each([
 				durationInFrames={4000}
 				fps={30}
 				inputProps={{}}
-				_experimentalKeepAudioContextAlive
+				audioContextMode="keep-alive"
 			/>,
 		);
 		try {

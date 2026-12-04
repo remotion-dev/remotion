@@ -24,7 +24,7 @@ import type {HardwareAccelerationOption} from '@remotion/renderer/client';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {StudioServerInternals} from '@remotion/studio-server';
 import type {StudioKeyboardShortcuts} from '@remotion/studio-shared';
-import type {PreferredEffectBackend} from 'remotion';
+import type {AudioContextMode, PreferredEffectBackend} from 'remotion';
 import {getBrowser} from './browser';
 import {
 	getBufferStateDelayInMilliseconds,
@@ -153,7 +153,7 @@ const {
 	keyboardShortcutsOption,
 	canvasTabsOption,
 	forceNewStudioOption,
-	experimentalKeepAudioContextAliveOption,
+	audioContextModeOption,
 	sequenceActivityLimitOption,
 	numberOfSharedAudioTagsOption,
 	ipv4Option,
@@ -275,11 +275,10 @@ declare global {
 		 */
 		readonly setNumberOfSharedAudioTags: (numberOfAudioTags: number) => void;
 		/**
-		 * Keep the shared AudioContext running while the Remotion Studio is paused.
-		 * @param enabled Whether to keep the AudioContext alive.
-		 * @default false
+		 * Set how the shared AudioContext behaves while Studio playback is paused or buffering.
+		 * @default 'suspend-when-idle'
 		 */
-		readonly setExperimentalKeepAudioContextAlive: (enabled: boolean) => void;
+		readonly setAudioContextMode: (mode: AudioContextMode) => void;
 		/**
 		 * Enable Webpack polling instead of file system listeners for hot reloading in the Studio.
 		 * This is useful if you are using a remote directory or a virtual machine.
@@ -859,8 +858,7 @@ export const Config: FlatConfig = {
 	setRspack: rspackOption.setConfig,
 	setExperimentalRspackEnabled: rspackOption.setConfig,
 	setNumberOfSharedAudioTags: numberOfSharedAudioTagsOption.setConfig,
-	setExperimentalKeepAudioContextAlive:
-		experimentalKeepAudioContextAliveOption.setConfig,
+	setAudioContextMode: audioContextModeOption.setConfig,
 	setWebpackPollingInMilliseconds: webpackPollOption.setConfig,
 	setShouldOpenBrowser: noOpenOption.setConfig,
 	setBufferStateDelayInMilliseconds,

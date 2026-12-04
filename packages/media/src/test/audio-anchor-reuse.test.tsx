@@ -11,9 +11,9 @@ import {MediaPlayer} from '../media-player';
 
 // KINO-7449: re-anchoring every mounted audio item used to reopen its decoder,
 // even when the same local frame was already prepared in a frozen premount.
-test.each([false, true])(
-	'reuses prepared audio across anchor changes (keep alive: %s)',
-	async (keepAlive) => {
+test.each(['suspend-when-idle', 'keep-alive'] as const)(
+	'reuses prepared audio across anchor changes (%s)',
+	async (audioContextMode) => {
 		const wav = new Uint8Array(44 + 8 * 8000 * 2);
 		const view = new DataView(wav.buffer);
 		for (const [offset, text] of [
@@ -69,7 +69,7 @@ test.each([false, true])(
 				compositionHeight={100}
 				fps={30}
 				acknowledgeRemotionLicense
-				_experimentalKeepAudioContextAlive={keepAlive}
+				audioContextMode={audioContextMode}
 			/>,
 		);
 		const manager = (player: MediaPlayer) =>
