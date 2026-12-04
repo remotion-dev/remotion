@@ -4,6 +4,7 @@ import {CliInternals} from '@remotion/cli';
 import * as lambdaClient from '@remotion/lambda-client';
 import type {LogLevel} from '@remotion/renderer';
 import type {LambdaCommandLine} from '../../cli/args';
+import {lambdaCliMetadata} from '../../cli/cli-metadata';
 import {LambdaInternals} from '../../internals';
 import {fakeAws, useFakeAws} from '../mocks/fake-aws';
 import {
@@ -16,10 +17,10 @@ import {doAfter, doBefore, getProcessWriteOutput} from './console-hooks';
 useFakeAws();
 
 const runLambdaCommand = (args: string[], logLevel: LogLevel = 'info') => {
-	const commandLine = CliInternals.parseCommandFlags<LambdaCommandLine>([
-		'lambda',
-		...args,
-	]);
+	const commandLine = CliInternals.parseCommandFlags<LambdaCommandLine>(
+		['lambda', ...args],
+		lambdaCliMetadata,
+	);
 	if (!commandLine) {
 		throw new Error('Lambda command was not recognized');
 	}

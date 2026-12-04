@@ -136,7 +136,7 @@ const generateOptionDocs = async () => {
 						/^https:\/\/(www\.)?remotion\.dev/,
 						'',
 					);
-					return `- [\`${command.binary} ${command.path.join(' ')}\`](${url})`;
+					return `- [\`${[command.binary, ...command.path].join(' ')}\`](${url})`;
 				}),
 			);
 		}
