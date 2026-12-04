@@ -1153,15 +1153,6 @@ export const articles = [
 		slug: 'options/every-nth-frame',
 	},
 	{
-		id: 'options/experimental-keep-audio-context-alive',
-		title: 'Keep AudioContext alive (deprecated)',
-		relativePath: 'docs/options/experimental-keep-audio-context-alive.mdx',
-		compId: 'articles-docs-options-experimental-keep-audio-context-alive',
-		crumb: 'Options',
-		noAi: false,
-		slug: 'options/experimental-keep-audio-context-alive',
-	},
-	{
 		id: 'options/for-seamless-aac-concatenation',
 		title: 'For seamless AAC concatenation',
 		relativePath: 'docs/options/for-seamless-aac-concatenation.mdx',

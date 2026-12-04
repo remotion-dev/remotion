@@ -119,8 +119,6 @@ export type PlayerProps<
 	 * @default 'suspend-when-idle'
 	 */
 	readonly audioContextMode?: AudioContextMode;
-	/** @deprecated Use audioContextMode. */
-	readonly _experimentalKeepAudioContextAlive?: boolean;
 } & CompProps<Props> &
 	PropsIfHasProps<Schema, Props>;
 
@@ -219,10 +217,7 @@ const PlayerFn = <
 		sampleRate = 48000,
 		volumePersistenceKey,
 		initialVolume,
-		_experimentalKeepAudioContextAlive,
-		audioContextMode = _experimentalKeepAudioContextAlive
-			? 'keep-alive'
-			: 'suspend-when-idle',
+		audioContextMode = 'suspend-when-idle',
 		...componentProps
 	}: PlayerProps<Schema, Props>,
 	ref: RefObject<PlayerRef>,

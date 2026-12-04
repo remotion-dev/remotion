@@ -154,7 +154,6 @@ const {
 	canvasTabsOption,
 	forceNewStudioOption,
 	audioContextModeOption,
-	experimentalKeepAudioContextAliveOption,
 	sequenceActivityLimitOption,
 	numberOfSharedAudioTagsOption,
 	ipv4Option,
@@ -280,10 +279,6 @@ declare global {
 		 * @default 'suspend-when-idle'
 		 */
 		readonly setAudioContextMode: (mode: AudioContextMode) => void;
-		/**
-		 * @deprecated Use setAudioContextMode().
-		 */
-		readonly setExperimentalKeepAudioContextAlive: (enabled: boolean) => void;
 		/**
 		 * Enable Webpack polling instead of file system listeners for hot reloading in the Studio.
 		 * This is useful if you are using a remote directory or a virtual machine.
@@ -864,8 +859,6 @@ export const Config: FlatConfig = {
 	setExperimentalRspackEnabled: rspackOption.setConfig,
 	setNumberOfSharedAudioTags: numberOfSharedAudioTagsOption.setConfig,
 	setAudioContextMode: audioContextModeOption.setConfig,
-	setExperimentalKeepAudioContextAlive:
-		experimentalKeepAudioContextAliveOption.setConfig,
 	setWebpackPollingInMilliseconds: webpackPollOption.setConfig,
 	setShouldOpenBrowser: noOpenOption.setConfig,
 	setBufferStateDelayInMilliseconds,

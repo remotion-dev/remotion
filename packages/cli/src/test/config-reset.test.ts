@@ -101,7 +101,7 @@ test('reset config options restores defaults before reloading config', async () 
 	Config.setLogLevel('verbose');
 	Config.setNumberOfSharedAudioTags(2);
 	Config.setRspack(true);
-	Config.setExperimentalKeepAudioContextAlive(true);
+	Config.setAudioContextMode('keep-alive');
 	Config.overrideBundlerConfig((config, {bundler}) => ({
 		...config,
 		name: `shared-${bundler}`,
@@ -343,10 +343,7 @@ test('CLI app flags take precedence over the configured defaults', () => {
 
 	expect(
 		BrowserSafeApis.options.audioContextModeOption.getValue({
-			commandLine: {
-				'audio-context-mode': 'suspend-when-idle',
-				'experimental-keep-audio-context-alive': true,
-			},
+			commandLine: {'audio-context-mode': 'suspend-when-idle'},
 		}),
 	).toEqual({source: 'cli', value: 'suspend-when-idle'});
 	expect(

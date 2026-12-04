@@ -1,11 +1,5 @@
 import {afterEach, expect, spyOn, test} from 'bun:test';
-import {
-	type ComponentProps,
-	type ContextType,
-	createRef,
-	useContext,
-	useEffect,
-} from 'react';
+import {type ContextType, createRef, useContext, useEffect} from 'react';
 import {Html5Audio, Internals, useBufferState, useCurrentFrame} from 'remotion';
 import type {AudioContextMode, LogLevel} from 'remotion';
 import type {PlayerRef} from '../player-methods.js';
@@ -86,10 +80,7 @@ const AudioComposition = () => {
 };
 
 const playAndPause = async (
-	audioProps: Pick<
-		ComponentProps<typeof Player>,
-		'audioContextMode' | '_experimentalKeepAudioContextAlive'
-	>,
+	audioContextMode: AudioContextMode | undefined,
 	bufferAfterPlay = false,
 ) => {
 	const originalAudioContext = globalThis.AudioContext;
@@ -125,7 +116,7 @@ const playAndPause = async (
 				compositionWidth={1920}
 				compositionHeight={1080}
 				fps={30}
-				{...audioProps}
+				audioContextMode={audioContextMode}
 			/>,
 		);
 
@@ -184,20 +175,19 @@ const playAndPause = async (
 };
 
 test('Pausing suspends the AudioContext by default', async () => {
-	const {resumeCallsDuringPlay, suspendCallsDuringPause} = await playAndPause(
-		{},
-	);
+	const {resumeCallsDuringPlay, suspendCallsDuringPause} =
+		await playAndPause(undefined);
 
 	expect(resumeCallsDuringPlay).toBe(1);
 	expect(suspendCallsDuringPause).toBe(1);
 });
 
-test('_experimentalKeepAudioContextAlive silences through the gain instead of suspending', async () => {
+test('keep-alive mode silences the gain on pause', async () => {
 	const {
 		resumeCallsDuringPlay,
 		suspendCallsDuringPause,
 		gainValuesDuringPause,
-	} = await playAndPause({_experimentalKeepAudioContextAlive: true});
+	} = await playAndPause('keep-alive');
 
 	// The context was already started on mount, so playing does not need to
 	// resume it again.
@@ -207,10 +197,7 @@ test('_experimentalKeepAudioContextAlive silences through the gain instead of su
 });
 
 test('keep-alive mode resumes immediately after buffering', async () => {
-	const {gainValuesDuringBufferResume} = await playAndPause(
-		{audioContextMode: 'keep-alive', _experimentalKeepAudioContextAlive: false},
-		true,
-	);
+	const {gainValuesDuringBufferResume} = await playAndPause('keep-alive', true);
 
 	expect(gainValuesDuringBufferResume).toContain(1);
 });
