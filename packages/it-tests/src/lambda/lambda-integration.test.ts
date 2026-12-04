@@ -1,4 +1,5 @@
 import {expect, test} from 'bun:test';
+import {stripVTControlCharacters} from 'node:util';
 import path from 'path';
 import execa from 'execa';
 
@@ -27,11 +28,10 @@ test.each([
 		);
 		expect(task.stdout).toContain(subcommand);
 		const command = ['remotion', 'lambda', ...group].join(' ');
-		expect(
-			[task.stdout, task.stderr]
-				.join('\n')
-				.match(/Ignoring unknown flag[^\n]+/g),
-		).toEqual([
+		const output = stripVTControlCharacters(
+			[task.stdout, task.stderr].join('\n'),
+		);
+		expect(output.match(/Ignoring unknown flag[^\n]+/g)).toEqual([
 			`Ignoring unknown flag --typo for ${command}. Run ${command} --help to see the available flags.`,
 		]);
 	},
