@@ -174,6 +174,15 @@ const studioFlags = [
 
 export const configAndLogFlags = ['config', 'log'] as const;
 
+export const bareGroupFlags = {
+	browser: configAndLogFlags,
+	'canvas-capture': configAndLogFlags,
+	elements: configAndLogFlags,
+	'open-timeline': configAndLogFlags,
+	skills: configAndLogFlags,
+	whisper: configAndLogFlags,
+} as const;
+
 const compositionImportFlags = [
 	'composition',
 	'root-file',
