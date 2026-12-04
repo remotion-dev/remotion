@@ -1,22 +1,13 @@
-/** Project files by path. */
 export type SourceFiles = Readonly<Record<string, string>>;
 
-/** `contents: null` deletes the file. */
 export type SourceFileEdit = { path: string; contents: string | null };
 
-/** A write sent to a store. Revisions start at 1 and increase per path. */
 export type SourceFileChange = SourceFileEdit & { revision: number };
 
-/** A change reported by a store. `revision` is the echoed revision, or `null` if the store cannot tag. */
 export type IncomingSourceFileChange = SourceFileEdit & {
   revision: number | null;
 };
 
-/**
- * Per path: the writes whose echo has not arrived yet, the newest revision
- * whose echo did, and the newest revision that an outside edit replaced
- * before its echo arrived.
- */
 export type SourceWriteLedger = Readonly<
   Record<
     string,
@@ -43,7 +34,6 @@ export const diffSourceFiles = (
     .map((path) => ({ path, contents: null })),
 ];
 
-/** Returns `files` itself when no change has an effect. */
 export const applySourceFileChanges = (
   files: SourceFiles,
   changes: readonly SourceFileEdit[],
@@ -84,23 +74,6 @@ export const recordSourceWrites = (
   return next;
 };
 
-/**
- * Separates echoes of own writes from edits made outside.
- * `outside` holds the edits to apply to `current`, at most one per path.
- *
- * A tagged echo also settles every older write of the path. An untagged echo
- * settles only the write it matches, so that the echo of an older write that
- * arrives late is still recognized. A store that cannot tag should therefore
- * report every write: a write it never reports stays pending until the next
- * outside edit or tagged echo of the path, and an outside edit with the same
- * contents would be taken for its echo.
- *
- * An outside edit replaces the writes that are pending. If the tagged echo of
- * one of them arrives afterwards, the store applied that write after the
- * outside edit, so its contents are accepted and the echoes of the older
- * writes are ignored from then on. A store that cannot tag has to report its
- * changes in order for this case.
- */
 export const reconcileSourceChanges = ({
   ledger,
   current,

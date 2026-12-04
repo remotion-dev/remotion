@@ -104,10 +104,6 @@ export const CodePanel: React.FC = () => {
     return () => window.clearTimeout(timeout);
   }, [activeFile, revealRequest]);
 
-  // A file that changed outside the editor is loaded again, which also drops
-  // the undo history of Monaco for it: Cmd+Z must not revert the change. The
-  // model of a deleted file is dropped, so a later file of the same name does
-  // not start from the old contents.
   useEffect(
     () =>
       actions.subscribeToOutsideChanges((changedFiles, nextFiles) => {

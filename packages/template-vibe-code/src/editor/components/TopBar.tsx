@@ -107,8 +107,6 @@ const CompileStatus: React.FC = () => {
         "flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-[11px]",
         tone === "error" &&
           "border-destructive/40 bg-destructive/10 text-destructive-foreground",
-        // Nothing to tell when all is well: only screen readers and tests
-        // hear that the compile finished.
         tone === "ok" && "sr-only",
         tone === "warning" && "border-warning/30 bg-warning/10 text-warning",
         tone === "busy" && "border-border bg-muted text-muted-foreground",

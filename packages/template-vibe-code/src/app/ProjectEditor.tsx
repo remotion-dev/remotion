@@ -27,29 +27,18 @@ import {
 } from "@/hosts/io-opfs";
 import type { ProjectLibrary } from "@/hosts/types";
 
-// Loaded when the panel is opened first, with the agent harness and the client
-// of the model provider.
 const AgentPanel = React.lazy(() => import("@/agent/AgentPanel"));
 
 declare global {
   interface Window {
-    /** Development only: the store behind the editor. */
     remotionVibeCodeHost?: {
       load: () => Promise<ProjectFiles>;
-      /** Changes the files in the store like another program would. */
       applyOutsideFiles: (files: ProjectFiles) => Promise<void>;
-      /** Every change that the store reported, in the order it arrived. */
       received: { path: string; revision: number | null }[];
     };
   }
 }
 
-/**
- * The editor on the host that the query string `search` asks for, see
- * `getHostFromQuery()`. `null` reads the query string from the address bar,
- * for a page that was rendered before it was known. A new project starts
- * with `initialFiles`.
- */
 export const ProjectEditor: React.FC<{
   readonly initialFiles: ProjectFiles;
   readonly entryPoint: string;

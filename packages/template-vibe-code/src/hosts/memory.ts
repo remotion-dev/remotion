@@ -5,7 +5,6 @@ import {
 } from "@/document/source-files";
 import type { OutsideWriter, ProjectHost } from "./types";
 
-/** Keeps the project in memory. Nothing survives a reload. */
 export const createMemoryHost = (
   initial: SourceFiles,
 ): ProjectHost & OutsideWriter => {

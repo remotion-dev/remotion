@@ -44,25 +44,10 @@ const noopSubscribe = () => () => {};
 
 declare global {
   interface Window {
-    /** Development only: the files that the editor shows. */
     remotionVibeCodeEditor?: { files: ProjectFiles };
   }
 }
 
-/**
- * Edits the files of `document`: every edit is committed to it, and every
- * change of it that the editor did not make is treated like a file edited
- * outside Remotion Studio. To edit another document, mount another editor.
- *
- * Agents read the selection, the errors, the layers and rendered frames
- * through the tools in src/agent, and change files with them. A file that a
- * tool writes goes to the store through `writeOutside` and comes back like
- * the edit of another program.
- * `projects` lists the other projects of the store, `null` if it has one.
- * `agentPanel` is the panel of an agent that runs in the page, `null` if the
- * shell has none. It is a prop so that only a shell that wants the agent
- * bundles its code.
- */
 export const Editor: React.FC<{
   readonly document: ProjectDocument;
   readonly writeOutside: (changes: readonly SourceFileEdit[]) => Promise<void>;
@@ -337,9 +322,6 @@ export const Editor: React.FC<{
   sequencePropsChangeHandlerRef.current = (changes) => {
     void actions.commitSequencePropChanges(changes);
   };
-  // The canvas asks before a move starts. The move is written to the current
-  // files, which the preview may not show yet, so the node is analyzed where
-  // the edits since then left it.
   sequencePropStatusResolverRef.current = (nodePathInfo, keys) => {
     const node = getNodeReference({ type: "sequence", nodePathInfo });
     const current =
@@ -384,7 +366,6 @@ export const Editor: React.FC<{
     }
   }, [writeError]);
 
-  // Edits that did not reach the host yet would be lost.
   const unwritten = state.pendingWrites > 0;
   useEffect(() => {
     if (!unwritten) {

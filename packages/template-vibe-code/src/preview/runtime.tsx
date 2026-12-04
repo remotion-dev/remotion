@@ -359,9 +359,6 @@ export const createPreviewHost: CreatePreviewHost = ({
   };
   window.addEventListener("keydown", keyListener);
 
-  // A gesture on the canvas, the timeline or the inspector holds layers by
-  // their node paths. A build that is swapped in under it can move them to
-  // other paths, so a new build waits until the pointer is released.
   const gestureWindows = [window, window.parent];
   let pointerDown = false;
   let releaseWaiters: (() => void)[] = [];
@@ -375,7 +372,6 @@ export const createPreviewHost: CreatePreviewHost = ({
     }
 
     pointerDown = false;
-    // A task later, after the gesture was written to the source.
     window.setTimeout(() => {
       if (pointerDown) {
         return;

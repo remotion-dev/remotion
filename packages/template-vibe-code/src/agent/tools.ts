@@ -26,25 +26,15 @@ export type AgentTool = {
   execute: (input: Record<string, unknown>) => Promise<AgentToolResult>;
 };
 
-/**
- * What the tools read and where they write; the editor hands over its latest
- * values on each call.
- */
 export type AgentToolContext = {
   host: PreviewHost | null;
   state: EditorState;
   layers: Layer[];
   playback: PlaybackStore;
   entryPoint: string;
-  /** The folder the file paths are relative to, if the shell knows it. */
-  /**
-   * Writes to the store of the project like another program does, so the
-   * change comes back to the editor as an outside change.
-   */
   writeOutside: (changes: readonly SourceFileEdit[]) => Promise<void>;
 };
 
-// How long a tool waits for the editor to pick up a change and to compile it.
 const PICKUP_TIMEOUT_MS = 8000;
 const COMPILE_TIMEOUT_MS = 20000;
 
@@ -58,11 +48,8 @@ const json = (value: unknown): AgentToolResult => ({
   content: [{ type: "text", text: JSON.stringify(value, null, 2) }],
 });
 
-// The compiler roots the project at "/"; the editor and the folder do not.
 const toProjectPath = (file: string) => file.replace(/^\//, "");
 
-// The location is read from the build that the preview runs, so it points
-// into the file as it was compiled last.
 const describeLayer = (layer: Layer) => {
   const location = getCanvasSequenceSourceLocation(layer.track);
   const { sequence, depth } = layer.track;
@@ -93,8 +80,6 @@ const describeErrors = (state: EditorState) => ({
             ...diagnostic,
             file:
               diagnostic.file === null ? null : toProjectPath(diagnostic.file),
-            // Only what a loader reports is located in the file as it was
-            // written.
             approximate: !diagnostic.message.includes("Module build failed"),
           }))
         : [
@@ -117,11 +102,6 @@ const filePathInput = {
 const ERRORS_AFTER_WRITE =
   "Answers once the preview runs the new files, with the same `compile` and `runtime` errors as `get_errors`: both empty means that the project still works.";
 
-/**
- * The tools an agent gets to see what the user sees and to change the files
- * of the project. They are defined once and offered over every transport,
- * see `useAgentTools()`.
- */
 export const createAgentTools = (
   getContext: () => AgentToolContext,
 ): AgentTool[] => {
@@ -130,8 +110,6 @@ export const createAgentTools = (
       setTimeout(resolve, ms);
     });
 
-  // The editor compiles a moment after the files changed, so the revision is
-  // what tells a finished compilation from one that has not started.
   const untilCompiled = async () => {
     const deadline = Date.now() + COMPILE_TIMEOUT_MS;
     for (;;) {
@@ -182,8 +160,6 @@ export const createAgentTools = (
     }
 
     await untilCompiled();
-    // An error thrown while the new build renders is reported after the
-    // build was applied.
     await sleep(100);
     const { state } = getContext();
     return json({

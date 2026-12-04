@@ -19,11 +19,6 @@ type WebMcpDocument = Document & {
   };
 };
 
-/**
- * Makes the agent tools of the editor reachable through WebMCP for an agent
- * inside the browser. Returns the tools, for an agent that runs in the page
- * itself.
- */
 export const useAgentTools = (context: AgentToolContext) => {
   const contextRef = useRef(context);
   contextRef.current = context;

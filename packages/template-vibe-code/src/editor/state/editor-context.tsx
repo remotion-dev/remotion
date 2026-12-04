@@ -15,7 +15,6 @@ import type { EditorAction, EditorState } from "./editor-store";
 
 export type AgentPanelComponent = React.ComponentType<{
   readonly tools: readonly AgentTool[];
-  /** The project that the conversation belongs to, `null` if there is one only. */
   readonly project: string | null;
 }>;
 
@@ -41,9 +40,7 @@ export type EditorContextValue = {
   /** Metadata of the composition currently mounted in the preview. */
   composition: BrowserComposition | null;
   actions: EditorActions;
-  /** The projects of the store, `null` if it holds only this one. */
   projects: ProjectLibrary | null;
-  /** The panel of the agent that runs in the page and the tools it works with. */
   agent: { Panel: AgentPanelComponent; tools: readonly AgentTool[] } | null;
 };
 

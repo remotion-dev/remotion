@@ -47,12 +47,14 @@ for (const asset of compilerAssets) {
   await copyFile(path.join(compilerDist, asset), path.join(compilerDir, asset));
 }
 
-// The sandbox in which the agent panel runs scripts of the model. The binary
-// belongs to a dependency of pi-codemode and is installed next to it.
+// The binary belongs to a dependency of pi-codemode and is installed next to
+// it.
 await copyFile(
   path.join(
     await realpath(
-      fileURLToPath(import.meta.resolve("@earendil-works/pi-codemode/portable")),
+      fileURLToPath(
+        import.meta.resolve("@earendil-works/pi-codemode/portable"),
+      ),
     ),
     "../../../../quickjs-wasi/quickjs.wasm",
   ),

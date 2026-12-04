@@ -29,12 +29,6 @@ export const deleteBrowserStorageProject = async (project: string) => {
   });
 };
 
-/**
- * A project in the storage of the browser (the origin private file system),
- * one folder per `project`. A project that does not exist yet starts with
- * `starter`. The storage does not report changes, so every write is announced
- * to the tabs that have the same project open.
- */
 export const openBrowserStorageIO = async (
   project: string,
   starter: SourceFiles,

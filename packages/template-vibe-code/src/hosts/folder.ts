@@ -6,14 +6,8 @@ import {
 } from "@/document/source-files";
 import type { FolderIO, ProjectHost } from "./types";
 
-/**
- * Turns a folder into a host. Own writes are echoed with their revision as
- * soon as they are on disk, so whatever a later look at the folder finds
- * changed was changed by something else.
- */
 export const createFolderHost = (io: FolderIO): ProjectHost => {
   let known: SourceFiles = {};
-  // One operation at a time: a read never sees half of a write.
   let queue: Promise<unknown> = Promise.resolve();
   let stopWatching: (() => void) | null = null;
   const listeners = new Set<
@@ -52,7 +46,6 @@ export const createFolderHost = (io: FolderIO): ProjectHost => {
     subscribe: (listener) => {
       listeners.add(listener);
       stopWatching ??= io.watch(() => {
-        // A look that failed is made up for by the next one.
         read().catch(() => undefined);
       });
       return () => {

@@ -177,11 +177,6 @@ export const getNodeReference = (
   return { filePath: absolutePath, nodePath };
 };
 
-/**
- * How the props of a node are written in the source, for the Canvas to
- * decide what can be moved. `null` when the sequence has no source node or the
- * file cannot be analyzed.
- */
 export const getSequencePropStatuses = ({
   project,
   node,

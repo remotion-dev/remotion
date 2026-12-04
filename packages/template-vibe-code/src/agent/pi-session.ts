@@ -41,7 +41,6 @@ export type AgentViewItem =
       kind: "tool";
       id: string;
       name: string;
-      /** The arguments in a few words. */
       summary: string;
       status: "running" | "done" | "error";
     }
@@ -49,18 +48,14 @@ export type AgentViewItem =
 
 export type AgentView = {
   items: AgentViewItem[];
-  /** A run is going: the model answers or tools run. */
   busy: boolean;
 };
 
 export type AgentSession = {
   send(text: string): Promise<void>;
   setModel(modelId: string): Promise<void>;
-  /** Stops the run that is going. */
   stop(): Promise<void>;
-  /** Leaves the conversation as it is stored, for the next visit. */
   close(): Promise<void>;
-  /** Stops the run and deletes the stored conversation. */
   forget(): Promise<void>;
 };
 
@@ -92,10 +87,6 @@ const catalog = openrouterProvider()
 // Batch variants answer later and at once, which is no use in a conversation.
 const interactive = catalog.filter(({ id }) => !id.endsWith(":batch"));
 
-/**
- * The models of the provider's catalog, the Claude models first; not every
- * account can use each.
- */
 export const agentModels = [
   ...interactive.filter(({ id }) => id.includes("anthropic/")),
   ...interactive.filter(({ id }) => !id.includes("anthropic/")),
@@ -106,7 +97,6 @@ export const DEFAULT_AGENT_MODEL =
   agentModels[0]?.id ??
   "";
 
-// Turns what the harness has committed into the rows of the conversation.
 const toAgentView = (view: ConversationView): AgentView => {
   const items: AgentViewItem[] = [];
   const toolItems = new Map<string, AgentViewItem & { kind: "tool" }>();
@@ -149,7 +139,6 @@ const toAgentView = (view: ConversationView): AgentView => {
 
       if (part.type === "toolCall") {
         const { path, code, ...rest } = part.arguments;
-        // Of a script, the tools that it calls say more than its source.
         const calls =
           typeof code === "string"
             ? [
@@ -214,7 +203,6 @@ const toAgentView = (view: ConversationView): AgentView => {
 
   const busy = live?.run !== undefined;
   if (!busy) {
-    // A call without a result was cut off.
     for (const item of toolItems.values()) {
       if (item.status === "running") {
         item.status = "error";
@@ -239,16 +227,6 @@ const toAgentView = (view: ConversationView): AgentView => {
   return { items, busy };
 };
 
-/**
- * Starts an agent that runs in this page: the pi harness sends the requests
- * straight from the browser to the model provider with `apiKey`. The agent
- * works with `tools`, the same ones that agents outside the page reach over
- * MCP. `onView` gets the conversation whenever it changes.
- *
- * The conversation is stored in the browser under `conversationName`, so a
- * reload continues it, a run that was going included. A database takes one
- * owner: a second tab on the same conversation keeps its own in memory.
- */
 export const openAgentSession = async ({
   apiKey,
   modelId,
@@ -296,9 +274,6 @@ export const openAgentSession = async ({
       ),
     }),
   );
-  // Lets the model write a script that calls several tools and returns only
-  // what it needs. The script runs in a QuickJS sandbox in this page, without
-  // access to the page, the network or the storage.
   registry.install(
     createCodemodeExtension({
       sandbox: new InlineCodemodeSandbox({
@@ -340,9 +315,7 @@ export const openAgentSession = async ({
       instructions: INSTRUCTIONS,
     };
     const conversation = await harness.root(context, { agent });
-    // A stored conversation keeps what it was created with.
     await conversation.configure(agent, context);
-    // The window is the part of the transcript that is shown.
     const watch = await conversation.watch(context, { min: 500, max: 1000 });
     onView(toAgentView(watch.value));
     watch.start((call) => {
@@ -352,7 +325,6 @@ export const openAgentSession = async ({
 
       return Promise.resolve();
     });
-    // Continues a run that a reload interrupted.
     harness.resume();
     const close = async () => {
       try {

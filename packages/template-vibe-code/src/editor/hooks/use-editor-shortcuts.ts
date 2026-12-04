@@ -52,9 +52,7 @@ export const useEditorShortcuts = ({
         return false;
       }
 
-      // Shortcuts that also work while typing.
-      // Every edit is written to the host as it is made. The shortcut is
-      // taken so that the browser does not offer to save the page.
+      // Taken so that the browser does not offer to save the page.
       if (mod && lower === "s") {
         return true;
       }

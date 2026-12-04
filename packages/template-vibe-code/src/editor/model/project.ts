@@ -40,11 +40,6 @@ export const filesAreEqual = (a: ProjectFiles, b: ProjectFiles) => {
 const sourceVersions = new WeakMap<ProjectFiles, number>();
 let nextSourceVersion = 0;
 
-/**
- * The name under which the Canvas knows these files. Undo and redo return to
- * the same files object and so to the same version, which is how the Canvas
- * finds the selection that belonged to it.
- */
 export const getSourceVersion = (files: ProjectFiles): number => {
   let version = sourceVersions.get(files);
   if (version === undefined) {
@@ -55,7 +50,6 @@ export const getSourceVersion = (files: ProjectFiles): number => {
   return version;
 };
 
-/** Makes `after` the same version as `before`, for an undo step that was rebased. */
 export const keepSourceVersion = (
   before: ProjectFiles,
   after: ProjectFiles,
@@ -63,7 +57,6 @@ export const keepSourceVersion = (
   sourceVersions.set(after, getSourceVersion(before));
 };
 
-/** The files that were added, removed or rewritten between two projects. */
 export const getChangedFiles = (a: ProjectFiles, b: ProjectFiles) =>
   [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(
     (file) => a[file] !== b[file],

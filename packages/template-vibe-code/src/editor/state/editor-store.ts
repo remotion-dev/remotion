@@ -10,7 +10,6 @@ export type CompileStatus =
   | {
       type: "error";
       message: string;
-      /** Per problem, with the file and position when the compiler knows them. */
       diagnostics: BrowserBundlerDiagnostic[];
     };
 
@@ -60,8 +59,6 @@ export type LayoutSettings = {
 };
 
 export type EditorState = {
-  // The document as it was last rendered: its files, its revision and what
-  // it can do. The document itself is the source of truth.
   files: ProjectFiles;
   sourceRevision: number;
   canUndo: boolean;
@@ -71,8 +68,6 @@ export type EditorState = {
   // The files of the last bundle that was applied to the preview. The
   // mounted sequences report source locations from these files.
   appliedFiles: ProjectFiles | null;
-  // The `sourceRevision` that the compiler finished last, with a bundle in
-  // the preview or with an error.
   compiledRevision: number | null;
   openFiles: string[];
   activeFile: string | null;

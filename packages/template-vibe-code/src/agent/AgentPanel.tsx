@@ -43,13 +43,6 @@ const SUGGESTIONS = [
 const KEY_STORAGE = "remotion-vibe-code:openrouter-key";
 const MODEL_STORAGE = "remotion-vibe-code:agent-model";
 
-/**
- * The agent of the web app: a conversation with a model that works on the
- * project with `tools`. It runs in this page with the API key of the visitor.
- * The key and the conversation of each project stay in this browser, so a
- * reload continues where it was. Everything the model writes is rendered as
- * text.
- */
 const AgentPanel: React.FC<{
   readonly tools: readonly AgentTool[];
   readonly project: string | null;

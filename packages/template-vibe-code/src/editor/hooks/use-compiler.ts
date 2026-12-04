@@ -148,8 +148,6 @@ export const useCompiler = ({
           dispatch({ type: "set-runtime-error", message: null });
           // Newer edits may be queued, but every compiled bundle must be
           // applied because the next Fast Refresh update builds on it.
-          // The Canvas follows the edits that are compiled into this bundle
-          // at the moment the preview switches to it.
           await host.applyBundle(bundle, () =>
             host.controller.setMountedSourceVersion(
               getSourceVersion(nextFiles),

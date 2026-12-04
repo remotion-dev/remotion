@@ -14,36 +14,19 @@ const COALESCE_WINDOW_MS = 1200;
 
 export type ProjectDocumentSnapshot = {
   files: SourceFiles;
-  /** Goes up by one with every change of `files`. */
   revision: number;
-  /** What changed `files` last. */
   origin: "load" | "local" | "undo" | "redo" | "outside";
   changedPaths: readonly string[];
-  /**
-   * After an outside change: the undo and redo steps that are left, as they
-   * were and with the change applied to them.
-   */
   rebased: readonly { before: SourceFiles; after: SourceFiles }[];
   canUndo: boolean;
   canRedo: boolean;
-  /** The file writes that did not reach the host yet. */
   pendingWrites: number;
-  /** Why the last write to the host failed, until a write succeeds again. */
   writeError: string | null;
 };
 
-/**
- * The project files as the editor sees them, with the undo history of the
- * session. Local edits are committed to it and written to the host; changes
- * of the host that are not echoes of those writes come in as outside changes.
- */
 export type ProjectDocument = {
   getSnapshot(): ProjectDocumentSnapshot;
   subscribe(listener: () => void): () => void;
-  /**
-   * Makes `next` the current files as one undo step. Consecutive commits
-   * with the same `coalesceKey` within a short time are a single step.
-   */
   commit(next: SourceFiles, edit: { coalesceKey: string | null }): void;
   undo(): void;
   redo(): void;
@@ -61,9 +44,6 @@ export const createProjectDocument = (
   let writing = 0;
   let writeError: string | null = null;
   const revisions = new Map<string, number>();
-  // The newest contents per file that are not sent yet. A file is written
-  // again only after the previous write went through, so the host never
-  // sees writes in the wrong order.
   const queued = new Map<string, string | null>();
   const listeners = new Set<() => void>();
   let snapshot: ProjectDocumentSnapshot = {
@@ -151,9 +131,6 @@ export const createProjectDocument = (
       return;
     }
 
-    // Like the undo stack of Remotion Studio: every step up to the newest
-    // one that touched a changed file is dropped, so that no step can write
-    // stale contents over the outside change.
     const touches = (before: SourceFiles, after: SourceFiles) =>
       outside.some(({ path }) => before[path] !== after[path]);
     let firstPast = past.length;
@@ -178,8 +155,6 @@ export const createProjectDocument = (
     past = rebasedPast.map(({ after }) => after);
     future = rebasedFuture.map(({ after }) => after);
     lastEditKey = null;
-    // The outside change wins over an edit of the same file that was not
-    // sent yet.
     for (const { path } of outside) queued.delete(path);
     update({
       files: applySourceFileChanges(snapshot.files, outside),

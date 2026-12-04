@@ -1146,8 +1146,6 @@ export const Timeline: React.FC = () => {
             return;
           }
 
-          // The selection follows the moved keyframes. It changes after the
-          // edit, so that undo brings back the selection the drag started with.
           if (actions.commitKeyframeChanges(changes)) {
             actions.selectKeyframes(
               keyframesToDrag.map((keyframe) => ({

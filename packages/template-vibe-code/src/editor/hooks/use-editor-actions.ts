@@ -131,7 +131,6 @@ export const useEditorActions = ({
   // stable for keyboard shortcuts and memoized components.
   const ref = useRef(context);
   ref.current = context;
-  // The document as the actions last saw it.
   const sourceState = useRef(document.getSnapshot());
   const outsideChangeListeners = useRef(
     new Set<(changedFiles: readonly string[], files: ProjectFiles) => void>(),
@@ -150,22 +149,13 @@ export const useEditorActions = ({
     };
 
     const getProject = () => toCodemodProject(sourceState.current.files);
-    // How the codemod that is being committed moved nodes.
     let committedRemappings: NodePathRemapping[] | null = null;
 
-    /**
-     * Every change of the document arrives here: the edits below, undo, redo
-     * and changes made outside the editor. The Canvas is told how the change
-     * moved nodes, or which files were rewritten freely, and keeps the
-     * selection, the previews and the node paths of later edits right until
-     * the preview shows the change.
-     */
     const onDocumentChange = () => {
       const previous = sourceState.current;
       const snapshot = document.getSnapshot();
       sourceState.current = snapshot;
       if (snapshot.revision !== previous.revision) {
-        // The undo steps that the document kept hold the outside change now.
         for (const { before, after } of snapshot.rebased)
           keepSourceVersion(before, after);
         const changedFiles = getChangedFiles(previous.files, snapshot.files);
@@ -183,11 +173,6 @@ export const useEditorActions = ({
       dispatch({ type: "set-document", snapshot });
     };
 
-    /**
-     * Layers are read from the preview, which may not show the latest edits
-     * yet. Codemods run on the current files, so they get the node as those
-     * edits left it.
-     */
     const resolveNode = (node: NodeReference): NodeReference => {
       const current =
         ref.current.host?.controller.getCurrentSequenceNodePath(node) ?? null;
@@ -205,7 +190,6 @@ export const useEditorActions = ({
       return current.node;
     };
 
-    /** Applies a codemod as one undoable edit. Returns whether it ran. */
     const applyCodemod = (
       run: (project: CodemodProject) => CodemodResult | CodemodNodeResult,
     ) => {
@@ -228,11 +212,6 @@ export const useEditorActions = ({
       }
     };
 
-    /**
-     * Applies a codemod that writes values which are previewed on the canvas.
-     * The previews stay until the preview shows the source that holds the
-     * values, so the canvas never flashes the old ones.
-     */
     const applyPreviewedCodemod = (
       nodePathInfos: readonly SequenceNodePathInfo[],
       run: (project: CodemodProject) => CodemodResult | CodemodNodeResult,
@@ -365,10 +344,6 @@ export const useEditorActions = ({
       return nodeChanges;
     };
 
-    /**
-     * Writes grouped node changes to the source in one undoable step. The
-     * canvas keeps previewing the values until it shows the new source.
-     */
     const commitNodeChanges = (
       nodeChanges: Map<string, NodeChange>,
       requireExistingKeyframes: boolean,
@@ -617,7 +592,6 @@ export const useEditorActions = ({
           { coalesceKey: `edit:${filePath}` },
         );
       },
-      /** Called with the files that an outside change added, removed or rewrote. */
       subscribeToOutsideChanges: (
         listener: (
           changedFiles: readonly string[],
@@ -629,8 +603,6 @@ export const useEditorActions = ({
           outsideChangeListeners.current.delete(listener);
         };
       },
-      // File names are validated with the rules of the project folder, so a
-      // host that checks them does not reject the write.
       createFile: (input: string) => {
         const resolved = resolveProjectPathInput(input);
         if (resolved.error !== null) {
@@ -943,18 +915,9 @@ export const ${componentName}: React.FC = () => {
           }),
         );
       },
-      /**
-       * Writes the values of a canvas gesture, such as dragging outlines, to
-       * the source. The canvas keeps previewing them until it shows that
-       * source.
-       */
       commitSequencePropChanges: (
         changes: readonly CanvasSequencePropChange[],
       ) => commitNodeChanges(groupNodeChanges(changes), false),
-      /**
-       * Adds, removes or moves keyframes in the source. Moved keyframes stay
-       * previewed on the canvas until it shows that source.
-       */
       commitKeyframeChanges: (changes: readonly CanvasKeyframeChange[]) =>
         commitNodeChanges(groupNodeChanges(changes), false),
       commitKeyframeValue: (item: KeyframeSelectionItem, value: unknown) => {
@@ -1056,11 +1019,8 @@ export const ${componentName}: React.FC = () => {
           return false;
         }
 
-        // Undo brings the keyframes back selected: the Canvas remembers the
-        // selection that an edit started with.
         const ok = commitNodeChanges(groupNodeChanges(changes), false);
         if (ok) {
-          // The layers of the removed keyframes stay selected.
           host.controller.selection.setSelectedItems(
             [...layers.values()].map((layer) => layer.selectionItem),
           );

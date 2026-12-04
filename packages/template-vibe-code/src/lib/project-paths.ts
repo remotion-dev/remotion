@@ -1,7 +1,3 @@
-// Path rules for the Remotion project that the editor edits. This module is
-// shared by the browser (validating new file names) and the server (reading
-// the starter project), so it must not use Node.js APIs.
-
 export const PROJECT_DIR = "src/remotion";
 export const PROJECT_ENTRY_POINT = `${PROJECT_DIR}/index.ts`;
 export const PROJECT_FILE_EXTENSIONS = [

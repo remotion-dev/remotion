@@ -4,10 +4,6 @@ type IterableDirectoryHandle = FileSystemDirectoryHandle & {
   entries(): AsyncIterableIterator<[string, FileSystemHandle]>;
 };
 
-/**
- * Reads every file below `handle` as text, keyed by its `/`-separated path relative to `handle`.
- * `ignore` receives that path for each file and directory; ignored directories are not entered.
- */
 export const readDirectoryHandleSourceFiles = async (
   handle: FileSystemDirectoryHandle,
   { ignore }: { ignore: (path: string, kind: "file" | "directory") => boolean },
@@ -36,7 +32,6 @@ export const readDirectoryHandleSourceFiles = async (
   return files;
 };
 
-/** Writes and deletes files below `handle`, creating missing directories. */
 export const writeDirectoryHandleSourceFiles = async (
   handle: FileSystemDirectoryHandle,
   changes: readonly SourceFileEdit[],

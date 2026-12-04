@@ -28,9 +28,6 @@ export const EditorLayout: React.FC<{
     () => window.innerWidth,
     () => Number.POSITIVE_INFINITY,
   );
-  // On a window that is too narrow for every open panel, the preview keeps
-  // its room and panels give way, the agent last. What the user chose is kept
-  // for when the window is wider again.
   const layout = { ...state.layout };
   const used = () =>
     MIN_PREVIEW_WIDTH +
@@ -49,8 +46,6 @@ export const EditorLayout: React.FC<{
     }
   }
 
-  // Closing the panel hides it, so the conversation is still there when it
-  // is opened again.
   const agentOpened = useRef(false);
   agentOpened.current ||= state.layout.showAgent;
   const setLayout = (patch: Partial<typeof layout>) =>

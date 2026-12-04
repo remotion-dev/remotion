@@ -28,7 +28,6 @@ import {
 import { Input } from "@/components/ui/input";
 import type { ProjectLibrary } from "@/hosts/types";
 
-/** Shows the open project and opens, creates and deletes the others. */
 export const ProjectMenu: React.FC<{
   readonly projects: ProjectLibrary;
 }> = ({ projects }) => {
@@ -39,7 +38,6 @@ export const ProjectMenu: React.FC<{
   const [deleting, setDeleting] = useState(false);
 
   const trimmed = name.trim();
-  // A name is a folder in the storage and a part of the link to the project.
   const nameError = !/^[\p{L}\p{N}_-][\p{L}\p{N} ._-]{0,63}$/u.test(trimmed)
     ? "Use up to 64 letters, digits, spaces, dots, dashes and underscores."
     : names.includes(trimmed)
