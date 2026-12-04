@@ -2,7 +2,7 @@ import type {LogLevel} from '@remotion/renderer';
 import {RenderInternals} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {BROWSER_COMMAND} from './browser';
-import {commandFlags} from './command-flags';
+import {bareGroupFlags, commandFlags} from './command-flags';
 import {
 	type CommandHelpEntry,
 	type CommandHelpOption,
@@ -172,7 +172,7 @@ export const cliCommandHelp = [
 		args: ' <command>',
 		description: 'Ensure Remotion has a browser it can use for rendering.',
 		documentation: 'https://www.remotion.dev/docs/cli/browser',
-		options: [],
+		options: options(bareGroupFlags.browser),
 	},
 	{
 		path: [BROWSER_COMMAND, 'ensure'],
@@ -204,7 +204,7 @@ export const cliCommandHelp = [
 		args: ' <add | update>',
 		description: 'Install or update skills from remotion-dev/skills.',
 		documentation: 'https://www.remotion.dev/docs/cli/skills',
-		options: [],
+		options: options(bareGroupFlags.skills),
 	},
 	{
 		path: ['skills', 'add'],
@@ -246,7 +246,7 @@ export const cliCommandHelp = [
 		args: ' <command>',
 		description: 'Add Element Libraries and install their Elements.',
 		documentation: 'https://www.remotion.dev/docs/cli/elements',
-		options: [],
+		options: options(bareGroupFlags.elements),
 	},
 	{
 		path: [ELEMENTS_COMMAND, USE_COMMAND],
@@ -280,7 +280,7 @@ export const cliCommandHelp = [
 		args: ' <command>',
 		description: 'Import Canvas Capture recordings.',
 		documentation: 'https://www.remotion.dev/docs/cli/canvas-capture',
-		options: [],
+		options: options(bareGroupFlags['canvas-capture']),
 	},
 	{
 		path: ['canvas-capture', 'import'],
@@ -298,7 +298,7 @@ export const cliCommandHelp = [
 		args: ' <command>',
 		description: 'Import OpenTimelineIO timelines.',
 		documentation: 'https://www.remotion.dev/docs/cli/open-timeline',
-		options: [],
+		options: options(bareGroupFlags['open-timeline']),
 	},
 	{
 		path: ['open-timeline', 'import'],
@@ -315,7 +315,7 @@ export const cliCommandHelp = [
 		args: ' <command>',
 		description: 'Transcribe media and manage local Whisper models.',
 		documentation: 'https://www.remotion.dev/docs/cli/whisper',
-		options: [],
+		options: options(bareGroupFlags.whisper),
 	},
 	{
 		path: ['whisper', 'transcribe'],

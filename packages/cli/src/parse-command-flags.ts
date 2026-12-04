@@ -3,6 +3,7 @@ import {RenderInternals} from '@remotion/renderer';
 import minimist from '../vendor/minimist';
 import {packagesSupportedByAdd} from './add';
 import {
+	bareGroupFlags,
 	commandFlags,
 	configAndLogFlags,
 	isIgnoredFlagValue,
@@ -176,6 +177,12 @@ const getCommands = (
 };
 
 const coreCommands = getCommands(commandFlags, null);
+const bareGroups = new Map(
+	getCommands(bareGroupFlags, null).map((command) => [
+		command.name,
+		{...command, string: [...StringFlags, '_', ...configAndLogFlags]},
+	]),
+);
 const lambdaFallback = getCommands({lambda: configAndLogFlags}, null);
 
 type Commands = ReturnType<typeof getCommands>;
@@ -426,6 +433,32 @@ export const parseCommandFlags = <
 		? getCommandAfterLeadingFlags(argv, separator, commands, metadata)
 		: null;
 	let command = leading?.command ?? getCommandAt(argv, 0, separator, commands);
+
+	if (!command && argv.some((arg) => bareGroups.has(arg))) {
+		// A flag value may itself be a group name. Prefer the ordinary positional
+		// arguments, then recover a group swallowed by a leading unknown flag.
+		for (const protectGroupName of [false, true]) {
+			const allowSeparateValue = (flag: string, count: number, next: string) =>
+				!protectGroupName ||
+				count > 0 ||
+				configAndLogFlags.some((accepted) => accepted === flag) ||
+				!bareGroups.has(next);
+			const {_: positionals} = minimist(argv, {
+				boolean: BooleanFlags,
+				onFlag: () => false,
+				allowSeparateValue,
+			});
+			if (positionals.length > 0) {
+				const group =
+					positionals.length === 1 && bareGroups.get(positionals[0]!);
+				if (group) {
+					command = {...group, allowSeparateValue};
+				}
+
+				break;
+			}
+		}
+	}
 
 	if (!command) {
 		if (!argv.some((arg) => arg === '--help' || arg.startsWith('--help='))) {
