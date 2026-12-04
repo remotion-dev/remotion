@@ -399,5 +399,14 @@ export const processNode = async ({
 		scale,
 	});
 
+	if (
+		element instanceof HTMLCanvasElement &&
+		(element as HTMLCanvasElement & {layoutSubtree?: boolean}).layoutSubtree ===
+			true
+	) {
+		cleanupAfterChildren?.();
+		return {type: 'skip-children'};
+	}
+
 	return {type: 'continue', cleanupAfterChildren};
 };
