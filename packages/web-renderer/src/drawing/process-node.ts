@@ -40,19 +40,44 @@ export type ProcessNodeReturnValue =
 	| {type: 'continue'; cleanupAfterChildren: null | (() => void)}
 	| {type: 'skip-children'};
 
-// The render scaffold sits inside a `visibility: hidden` wrapper, so every
-// element's computed visibility is `"hidden"`. Walk inline `style.visibility`
-// from the element up to `rootElement` to honor authored `hidden` / `visible`
-// overrides while still descending into children that override back to visible.
+const hasVisibleSvgDescendant = (svg: SVGSVGElement): boolean => {
+	for (const descendant of svg.querySelectorAll('*')) {
+		if (getComputedStyle(descendant).visibility === 'visible') {
+			return true;
+		}
+	}
+
+	return false;
+};
+
+// The render scaffold sits inside a `visibility: hidden` wrapper, so elements
+// without an explicit `visibility: visible` override compute as `"hidden"`.
+// Respect stylesheet `visibility: visible` overrides first, then walk inline
+// `style.visibility` up to `rootElement` while retaining native SVG rendering
+// when an inline-hidden `<svg>` contains an explicitly visible descendant.
 const isHiddenInComposition = (
 	element: HTMLElement | SVGElement,
 	rootElement: HTMLElement | SVGElement,
+	computedStyle: CSSStyleDeclaration,
 ): boolean => {
+	if (computedStyle.visibility === 'visible') {
+		return false;
+	}
+
 	let node: HTMLElement | SVGElement | null = element;
 	while (node) {
 		const value = node.style?.visibility;
 		if (value) {
-			return value === 'hidden' || value === 'collapse';
+			const hidden = value === 'hidden' || value === 'collapse';
+			if (
+				hidden &&
+				element instanceof SVGSVGElement &&
+				hasVisibleSvgDescendant(element)
+			) {
+				return false;
+			}
+
+			return hidden;
 		}
 
 		if (node === rootElement) {
@@ -422,7 +447,7 @@ export const processNode = async ({
 		element,
 		internalState,
 		scale,
-		hidden: isHiddenInComposition(element, rootElement),
+		hidden: isHiddenInComposition(element, rootElement, computedStyle),
 	});
 
 	return {type: 'continue', cleanupAfterChildren};

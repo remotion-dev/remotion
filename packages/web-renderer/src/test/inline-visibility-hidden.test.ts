@@ -1,6 +1,7 @@
 import {expect, test, vi} from 'vitest';
 import {processNode} from '../drawing/process-node';
 import {makeInternalState} from '../internal-state';
+import '../symbol-dispose';
 
 test('processNode skips drawing inline visibility: hidden elements but draws visibility: visible descendants', async () => {
 	const scaffoldWrapper = document.createElement('div');
