@@ -1,5 +1,6 @@
 import type {AnyRemotionOption} from '@remotion/renderer';
 import {RenderInternals} from '@remotion/renderer';
+import {NoReactInternals} from 'remotion/no-react';
 import minimist from '../vendor/minimist';
 import {packagesSupportedByAdd} from './add';
 import {
@@ -556,10 +557,15 @@ export const parseCommandFlags = <
 	}
 
 	if (unknownFlags.size > 0) {
-		const names = [...unknownFlags].join(', ');
+		const flags = `${unknownFlags.size === 1 ? 'flag' : 'flags'} ${[...unknownFlags].join(', ')} for remotion ${command.name}.`;
+		const help = `Run remotion ${command.name} --help to see the available flags.`;
+		if (NoReactInternals.ENABLE_V5_BREAKING_CHANGES) {
+			throw new CommandFlagError(`Unknown ${flags} ${help}`);
+		}
+
 		Log.warn(
 			{indent: false, logLevel: 'warn'},
-			`Ignoring unknown ${unknownFlags.size === 1 ? 'flag' : 'flags'} ${names} for remotion ${command.name}. Run remotion ${command.name} --help to see the available flags.`,
+			`Ignoring unknown ${flags} This will be an error in Remotion 5.0. ${help}`,
 		);
 	}
 
