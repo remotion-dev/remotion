@@ -237,6 +237,77 @@ test('_experimentalKeepAudioContextAlive queues nodes scheduled while silenced',
 	});
 });
 
+test('_experimentalKeepAudioContextAlive advances offset for overdue queued nodes and skips expired ones', async () => {
+	await withMockedAudioContext(async () => {
+		const value = renderProvider(true);
+
+		await act(async () => {
+			value.resume();
+			await Promise.resolve();
+		});
+
+		await act(async () => {
+			value.suspend();
+			await Promise.resolve();
+		});
+
+		const partialCalls: {when: number; offset: number}[] = [];
+		const partialStops: number[] = [];
+		const partialNode = {
+			playbackRate: {value: 1},
+			start: (when: number, offset: number) => {
+				partialCalls.push({when, offset});
+			},
+			stop: (when: number) => {
+				partialStops.push(when);
+			},
+		} as unknown as AudioBufferSourceNode;
+
+		const expiredCalls: number[] = [];
+		const expiredNode = {
+			playbackRate: {value: 1},
+			start: (when: number) => {
+				expiredCalls.push(when);
+			},
+			stop: () => undefined,
+		} as unknown as AudioBufferSourceNode;
+
+		value.scheduleAudioNode({
+			node: partialNode,
+			mediaTimestamp: 0,
+			sourceOffset: 0,
+			scheduledTime: 2,
+			offset: 0.1,
+			duration: 1,
+			originalUnloopedMediaTimestamp: 0,
+		});
+		value.scheduleAudioNode({
+			node: expiredNode,
+			mediaTimestamp: 0,
+			sourceOffset: 0,
+			scheduledTime: 1,
+			offset: 0,
+			duration: 0.5,
+			originalUnloopedMediaTimestamp: 0,
+		});
+
+		// Advance the running AudioContext clock while silenced
+		(value.audioContext as unknown as {currentTime: number}).currentTime = 2.4;
+
+		await act(async () => {
+			value.resume();
+			await Promise.resolve();
+		});
+
+		expect(expiredCalls).toEqual([]);
+		expect(partialCalls).toHaveLength(1);
+		expect(partialCalls[0].when).toBeCloseTo(2.4);
+		expect(partialCalls[0].offset).toBeCloseTo(0.5);
+		expect(partialStops).toHaveLength(1);
+		expect(partialStops[0]).toBeCloseTo(3);
+	});
+});
+
 // Repeated Player closure leaked every context; StrictMode also allocated an
 // abandoned render-time context. Every committed resource must have one owner.
 test.each([false, true])(

@@ -429,9 +429,17 @@ export const SharedAudioContextProvider: React.FC<{
 		fadeStartedAt.current = ctxAndGain.audioContext.currentTime;
 		applyPlaybackGain();
 
+		const now = ctxAndGain.audioContext.currentTime;
 		nodesToResume.current.forEach((r, node) => {
-			node.start(r.scheduledTime, r.offset);
-			node.stop(r.scheduledTime + r.duration / node.playbackRate.value);
+			const playbackRate = node.playbackRate.value;
+			const late = Math.max(0, now - r.scheduledTime);
+			const remaining = r.duration - late * playbackRate;
+			if (remaining <= 0) {
+				return;
+			}
+
+			node.start(r.scheduledTime + late, r.offset + late * playbackRate);
+			node.stop(r.scheduledTime + r.duration / playbackRate);
 		});
 		nodesToResume.current.clear();
 
