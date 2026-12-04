@@ -276,9 +276,15 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 						onError: onErrorRef.current,
 						error,
 						disallowFallback: disallowFallbackRef.current,
+						isRendering: false,
 						isClientSideRendering: false,
 						clientSideError: error,
 					});
+					if (action === 'handled') {
+						mediaPlayerRef.current?.dispose();
+						return;
+					}
+
 					dispatchStatus(
 						action === 'fallback'
 							? {type: 'fallback-requested'}
@@ -306,9 +312,15 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 							onError,
 							error,
 							disallowFallback: disallowFallbackToHtml5Audio,
+							isRendering: false,
 							isClientSideRendering: false,
 							clientSideError: error,
 						});
+						if (action === 'handled') {
+							player.dispose();
+							return;
+						}
+
 						if (action === 'fail') {
 							dispatchStatus({type: 'failed', error: errorToUse});
 						} else {
@@ -368,9 +380,15 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 						onError,
 						error,
 						disallowFallback: disallowFallbackToHtml5Audio,
+						isRendering: false,
 						isClientSideRendering: false,
 						clientSideError: error,
 					});
+					if (action === 'handled') {
+						player.dispose();
+						return;
+					}
+
 					if (action === 'fail') {
 						dispatchStatus({type: 'failed', error: errorToUse});
 					} else {
@@ -387,10 +405,13 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 				error: error as Error,
 				onError,
 				disallowFallback: disallowFallbackToHtml5Audio,
+				isRendering: false,
 				isClientSideRendering: false,
 				clientSideError: error as Error,
 			});
-			if (action === 'fail') {
+			if (action === 'handled') {
+				mediaPlayerRef.current?.dispose();
+			} else if (action === 'fail') {
 				dispatchStatus({type: 'failed', error: errorToUse});
 			} else {
 				Internals.Log.error(
