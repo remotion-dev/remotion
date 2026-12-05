@@ -230,17 +230,20 @@ test('plays while a video with audio is frozen on a future frame', async () => {
 	const FrozenVideoComposition: React.FC = () => {
 		timeline.current = useContext(Internals.SetTimelineContext);
 		return (
-			<Sequence freeze={150}>
-				<Video
-					src="/bigbuckbunny.mp4"
-					disallowFallbackToOffthreadVideo
-					onVideoFrame={() => {
-						draws++;
-					}}
-					onError={(error) => {
-						errors.push(error);
-					}}
-				/>
+			<Sequence durationInFrames={30}>
+				<Sequence freeze={150}>
+					<Video
+						from={40}
+						src="/bigbuckbunny.mp4"
+						disallowFallbackToOffthreadVideo
+						onVideoFrame={() => {
+							draws++;
+						}}
+						onError={(error) => {
+							errors.push(error);
+						}}
+					/>
+				</Sequence>
 			</Sequence>
 		);
 	};
