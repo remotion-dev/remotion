@@ -11,10 +11,10 @@ const computedStyleUrlPattern =
 // from one that merely has the same computed color as its original parent.
 const alternatePaint = {
 	color: 'magenta',
-	fill: 'magenta',
+	fill: 'lime',
 	'fill-opacity': '0.37',
 	'fill-rule': 'evenodd',
-	stroke: 'magenta',
+	stroke: 'cyan',
 	'stroke-width': '7px',
 	'stroke-opacity': '0.37',
 	'stroke-linecap': 'round',
@@ -61,11 +61,23 @@ const getFixedTemplatePaint = (source: SVGElement, elements: Element[]) => {
 				parent.style.setProperty(property, 'initial', 'important');
 		}
 
+		const perturbed = elements.map(read);
+		parent.style.setProperty('color', 'rgb(1, 2, 3)', 'important');
 		return elements.map((element, index) => {
-			const perturbed = read(element);
-			return new Set(
-				inheritedPaint.filter((_, i) => perturbed[i] === original[index][i]),
-			);
+			const next = read(element);
+			const declarations = new Map<string, string>();
+			for (const [i, property] of inheritedPaint.entries()) {
+				if (
+					(property === 'fill' || property === 'stroke') &&
+					next[i] !== perturbed[index][i]
+				) {
+					declarations.set(property, 'currentColor');
+				} else if (perturbed[index][i] === original[index][i]) {
+					declarations.set(property, original[index][i]);
+				}
+			}
+
+			return declarations;
 		});
 	} finally {
 		if (originalStyle === null) parent.removeAttribute('style');
@@ -117,13 +129,25 @@ const cloneMaskResource = (
 			const href =
 				element.getAttribute('href') ??
 				element.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
-			if (href) copy.setAttribute('href', collectReference(href));
-			for (const property of inheritedPaint) {
-				if (fixedPaint && !fixedPaint[index].has(property)) continue;
-				copy.style.setProperty(
-					property,
-					rebaseUrls(paint.getPropertyValue(property)),
+			if (href) {
+				const reference = collectReference(href);
+				const isImage =
+					element instanceof SVGImageElement ||
+					element instanceof SVGFEImageElement;
+				copy.setAttribute(
+					'href',
+					isImage && !reference.startsWith('#')
+						? new URL(reference, element.baseURI).href
+						: reference,
 				);
+			}
+
+			for (const property of inheritedPaint) {
+				const value = fixedPaint
+					? fixedPaint[index].get(property)
+					: paint.getPropertyValue(property);
+				if (value === undefined) continue;
+				copy.style.setProperty(property, rebaseUrls(value));
 			}
 
 			for (const property of [

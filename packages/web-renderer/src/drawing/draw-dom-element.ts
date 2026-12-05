@@ -356,7 +356,7 @@ export const drawDomElement = (node: HTMLElement | SVGElement) => {
 	}) => {
 		// Handle SVG elements separately - they use "contain" behavior by default
 		if (node instanceof SVGSVGElement) {
-			const drawable = await turnSvgIntoDrawable(node);
+			const drawable = await turnSvgIntoDrawable(node, null);
 			const userAgent =
 				node.ownerDocument.defaultView?.navigator.userAgent ?? '';
 			drawSvg({

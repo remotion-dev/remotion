@@ -408,10 +408,10 @@ const getCachedCssFontFaces = (document: Document) => {
 
 export const getEmbeddedFontStyleForSvg = (
 	svg: SVGSVGElement,
-	textSources: Iterable<SVGElement> = [svg],
+	textSources: Iterable<SVGElement> | null,
 ): EmbeddedFontStyle | null => {
 	const textElements = new Set<Element>();
-	for (const source of textSources) {
+	for (const source of textSources ?? [svg]) {
 		if (source.matches('text, tspan, textPath, foreignObject'))
 			textElements.add(source);
 		for (const element of source.querySelectorAll('text, foreignObject')) {

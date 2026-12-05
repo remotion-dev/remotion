@@ -52,7 +52,7 @@ test('refreshes a reused SVG drawable when its stylesheet toggles without changi
 		for (const disabled of [true, false, true]) {
 			sheet.disabled = disabled;
 			context.clearRect(0, 0, 24, 24);
-			context.drawImage(await turnSvgIntoDrawable(svg), 0, 0);
+			context.drawImage(await turnSvgIntoDrawable(svg, null), 0, 0);
 			expect(Array.from(context.getImageData(12, 12, 1, 1).data)).toEqual(
 				disabled ? [0, 0, 255, 255] : [255, 0, 0, 255],
 			);

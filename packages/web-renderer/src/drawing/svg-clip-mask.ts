@@ -83,5 +83,5 @@ export const createSvgClipMask = ({
 	defs.appendChild(clip);
 	appendResourceDefs(svg, defs, resource.ownerSVGElement);
 
-	return turnSvgIntoDrawable(svg);
+	return turnSvgIntoDrawable(svg, null);
 };

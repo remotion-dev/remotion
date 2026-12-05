@@ -51,6 +51,20 @@ export const createCssMask = async ({
 		scale,
 	});
 	appendMaskResources(svg, resources);
+	await Promise.all(
+		Array.from(svg.querySelectorAll('image, feImage'), async (image) => {
+			const src = image.getAttribute('href');
+			if (!src || src.startsWith('#') || src.startsWith('data:')) return;
+			image.setAttribute(
+				'href',
+				await getRasterImageDataUrl({
+					src,
+					sourceProperty: 'mask-image',
+					state: internalState.rasterImageLoaderState,
+				}),
+			);
+		}),
+	);
 	Object.assign(target.style, maskImageInfo.style, {
 		maskImage: images.join(', '),
 	});
