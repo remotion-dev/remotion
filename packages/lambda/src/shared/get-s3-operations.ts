@@ -1,5 +1,6 @@
 import type {_Object} from '@aws-sdk/client-s3';
 import {readDirectory} from './read-dir';
+import {toPosixPath} from './to-posix-path';
 
 export const getS3DiffOperations = async ({
 	objects,
@@ -23,9 +24,12 @@ export const getS3DiffOperations = async ({
 		},
 	});
 
+	const getRelativeKey = (object: _Object): string =>
+		toPosixPath(object.Key?.substring(prefix.length + 1) as string);
+
 	const filesOnS3ButNotLocal: _Object[] = [];
 	for (const fileOnS3 of objects) {
-		const key = fileOnS3.Key?.substring(prefix.length + 1) as string;
+		const key = getRelativeKey(fileOnS3);
 		if (!dir[key]) {
 			filesOnS3ButNotLocal.push(fileOnS3);
 		}
@@ -35,7 +39,7 @@ export const getS3DiffOperations = async ({
 	for (const d of Object.keys(dir)) {
 		let found: _Object | undefined;
 		for (const o of objects) {
-			const key = o.Key?.substring(prefix.length + 1) as string;
+			const key = getRelativeKey(o);
 			if (key === d && o.ETag === (await dir[d]())) {
 				found = o;
 				break;
@@ -50,7 +54,7 @@ export const getS3DiffOperations = async ({
 	const existing: string[] = [];
 	for (const d of Object.keys(dir)) {
 		for (const o of objects) {
-			const key = o.Key?.substring(prefix.length + 1) as string;
+			const key = getRelativeKey(o);
 			if (key === d && o.ETag === (await dir[d]())) {
 				existing.push(d);
 				break;
