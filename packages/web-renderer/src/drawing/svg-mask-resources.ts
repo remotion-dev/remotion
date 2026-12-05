@@ -1,6 +1,10 @@
 import {getFragmentTarget, getLocalSvgFragmentId} from './local-svg-fragment';
 import {parseUrlFunction} from './mask-image';
 import {appendResourceDefs} from './native-mask-svg';
+import {
+	getSvgImageDataUrl,
+	type RasterImageLoaderState,
+} from './raster-image-loader';
 import {withScaffoldVisible} from './with-scaffold-visible';
 
 const computedStyleUrlPattern =
@@ -51,6 +55,9 @@ const getFixedTemplatePaint = (source: SVGElement, elements: Element[]) => {
 	};
 
 	const original = elements.map(read);
+	const originalParentFontSizes = elements.map((el) =>
+		parseFloat(getComputedStyle(el.parentElement!).fontSize),
+	);
 	const parentValues = read(parent);
 	try {
 		for (const property of inheritedPaint)
@@ -72,6 +79,22 @@ const getFixedTemplatePaint = (source: SVGElement, elements: Element[]) => {
 					next[i] !== perturbed[index][i]
 				) {
 					declarations.set(property, 'currentColor');
+				} else if (
+					property === 'font-size' &&
+					perturbed[index][i] !== original[index][i]
+				) {
+					const before = originalParentFontSizes[index];
+					const after = parseFloat(
+						getComputedStyle(element.parentElement!).fontSize,
+					);
+					if (before !== after) {
+						const size = parseFloat(original[index][i]);
+						const em =
+							(parseFloat(perturbed[index][i]) - size) / (after - before);
+						const px = size - em * before;
+						if (Math.abs(em - 1) > 0.00001 || Math.abs(px) > 0.00001)
+							declarations.set(property, `calc(${em}em + ${px}px)`);
+					}
 				} else if (perturbed[index][i] === original[index][i]) {
 					declarations.set(property, original[index][i]);
 				}
@@ -111,6 +134,11 @@ const cloneMaskResource = (
 			if (!(element instanceof SVGElement)) continue;
 			const paint = getComputedStyle(element);
 			const copy = copies[index] as SVGElement;
+			if (element instanceof SVGStyleElement && element.sheet?.disabled)
+				copy.textContent = element.textContent?.trim()
+					? '/* Disabled stylesheet. */'
+					: element.textContent;
+
 			nodes.set(element, copy);
 			const collectReference = (url: string) => {
 				const id = getLocalSvgFragmentId(url, element);
@@ -198,9 +226,10 @@ const cloneMaskResource = (
 
 		return clone;
 	});
-export const appendMaskResources = (
+export const appendMaskResources = async (
 	svg: SVGSVGElement,
 	resources: Set<SVGElement>,
+	state: RasterImageLoaderState,
 ) => {
 	if (!resources.size) return;
 	// Clone each referenced root separately, including <use> templates nested
@@ -239,4 +268,50 @@ export const appendMaskResources = (
 
 		defs.append(copy);
 	}
+
+	const embed = (src: string) =>
+		getSvgImageDataUrl({src, state, sourceProperty: 'mask-image'});
+	const external = (src: string | null): src is string =>
+		Boolean(src && !src.startsWith('#') && !src.startsWith('data:'));
+	const pending: Promise<void>[] = [];
+	for (const element of svg.querySelectorAll<SVGElement>('defs *')) {
+		if (
+			element instanceof SVGImageElement ||
+			element instanceof SVGFEImageElement
+		) {
+			const src = element.getAttribute('href');
+			if (external(src))
+				pending.push(
+					embed(src).then((url) => {
+						element.setAttribute('href', url);
+					}),
+				);
+		}
+
+		const mask = element.style?.maskImage;
+		if (!mask || mask === 'none') continue;
+		const urls = new Map<string, Promise<string>>();
+		for (const [token] of mask.matchAll(computedStyleUrlPattern)) {
+			const src = parseUrlFunction(token);
+			if (external(src) && !urls.has(token)) urls.set(token, embed(src));
+		}
+
+		if (urls.size)
+			pending.push(
+				Promise.all(
+					Array.from(urls, async ([token, url]) => [token, await url] as const),
+				).then((entries) => {
+					const embedded = new Map(entries);
+					element.style.maskImage = mask.replace(
+						computedStyleUrlPattern,
+						(token) =>
+							embedded.has(token)
+								? 'url("' + embedded.get(token) + '")'
+								: token,
+					);
+				}),
+			);
+	}
+
+	await Promise.all(pending);
 };
