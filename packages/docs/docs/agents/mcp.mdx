@@ -5,7 +5,7 @@ title: Remotion MCP server
 sidebar_label: MCP server
 ---
 
-The Remotion Model Context Protocol (MCP) server lets your agent read Remotion skills, open Stripe Checkout for a license, and manage the members of a Remotion project. Skills are public. Account tools use your Remotion account and project permissions.
+The Remotion Model Context Protocol (MCP) server lets your agent read Remotion skills, create a project, open Stripe Checkout for a license, and manage project members. Skills are public. Account tools use your Remotion account and project permissions.
 
 ## Connect your agent
 
@@ -29,13 +29,17 @@ Clients that support **Skills over MCP** can call `skills/list` to discover skil
 
 For licensing questions, checkout, and team management, read `skill://remotion-license/SKILL.md`. For example, ask “Use /remotion-license to list the members of my Video API project.” Browse the other [Remotion Agent Skills](/docs/agents/skills).
 
+## Create a project
+
+Start with `list_projects` to see which projects you already have. If you need a new project, ask “Create a project for Example Studio AG. We use Remotion to generate product videos.” The `create_project` tool takes the legal entity’s `name` (1–200 characters after trimming) and an optional `usagePurpose` (1–4,000 characters after trimming) describing how you intend to use Remotion. It returns `projectId`, `name`, and `slug`. Use the returned `projectId` to open checkout for the new project.
+
 ## Buy a license
 
 Ask “Open checkout for our Video API project with three Creator seats and 2,000 monthly renders, billed monthly.” Any member of a project with the standard billing setup of a new project can call `buy_license` to start prepaid checkout. After you accept the [Remotion terms](/docs/terms-4-0), the tool opens Stripe Checkout through your client or returns a `checkoutUrl`. Review the price and complete payment in Stripe.
 
 | Argument        | Value                                                                                                                                               |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `projectId`     | Project ID from `list_projects`.                                                                                                                    |
+| `projectId`     | The project’s `id` from `list_projects` or `projectId` from `create_project`.                                                                       |
 | `period`        | `monthly` for prepaid checkout.                                                                                                                     |
 | `creatorSeats`  | Number of Creator seats. Use `0` for an Automators-only license.                                                                                    |
 | `automators`    | Set to `true` to enable Remotion for Automators.                                                                                                    |
