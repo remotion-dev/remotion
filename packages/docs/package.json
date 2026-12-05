@@ -80,6 +80,7 @@
 		"@remotion/mac-cursors": "workspace:*",
 		"@remotion/rough-notation": "workspace:*",
 		"@remotion/lottie": "workspace:*",
+		"@remotion/luts": "workspace:*",
 		"@remotion/media": "workspace:*",
 		"@remotion/media-parser": "workspace:*",
 		"@remotion/media-utils": "workspace:*",

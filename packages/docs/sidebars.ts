@@ -483,6 +483,28 @@ const sidebars: SidebarsConfig = {
 		},
 		{
 			type: 'category',
+			label: '@remotion/luts',
+			link: {
+				type: 'doc',
+				id: 'luts/index',
+			},
+			items: [
+				'luts/warm',
+				'luts/cool',
+				'luts/teal-orange',
+				'luts/film',
+				'luts/matte',
+				'luts/high-contrast',
+				'luts/black-and-white',
+				'luts/sepia',
+				'luts/bleach-bypass',
+				'luts/day-for-night',
+				'luts/vintage',
+				'luts/moody',
+			],
+		},
+		{
+			type: 'category',
 			label: '@remotion/mac-cursors',
 			link: {
 				type: 'doc',

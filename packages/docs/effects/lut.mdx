@@ -11,6 +11,8 @@ _Part of the [`@remotion/effects`](/docs/effects/api) package._
 
 Applies an inline 3D color lookup table in the `.cube` format.
 
+Browse ready-made color grades in the [LUT library](/luts) and pass one of the strings from [`@remotion/luts`](/docs/luts) as `content`.
+
 ## Preview
 
 <EffectsDemo type="effects-lut" />
@@ -63,7 +65,7 @@ Pass an object with the following properties.
 
 ### `content`
 
-The complete `.cube` file as a string. Inline the content in your source code or import it as text using your bundler.
+The complete `.cube` file as a string. Inline the content in your source code, import it as text using your bundler, or use a LUT from [`@remotion/luts`](/docs/luts).
 
 ### `disabled?`
 
@@ -83,6 +85,8 @@ See: [Preferred effect backend](/docs/options/preferred-effect-backend).
 ## See also
 
 - [`@remotion/effects`](/docs/effects/api)
+- [LUT library](/luts)
+- [`@remotion/luts`](/docs/luts)
 - [`colorCorrection()`](/effects/color-correction)
 - [`levels()`](/effects/levels)
 - [Source code for this effect](https://github.com/remotion-dev/remotion/blob/main/packages/effects/src/lut.ts)
