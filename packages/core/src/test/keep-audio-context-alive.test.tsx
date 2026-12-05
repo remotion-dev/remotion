@@ -168,7 +168,7 @@ test('suspend() suspends the AudioContext by default', async () => {
 		const value = renderProvider('suspend-when-idle');
 
 		await act(async () => {
-			value.resume();
+			value.resume(null);
 			await Promise.resolve();
 		});
 		nativeSuspendCalls = 0;
@@ -186,7 +186,7 @@ test('keep-alive mode silences the gain instead of suspending', async () => {
 		const value = renderProvider('keep-alive');
 
 		await act(async () => {
-			value.resume();
+			value.resume(null);
 			await Promise.resolve();
 		});
 		nativeSuspendCalls = 0;
@@ -206,7 +206,7 @@ test('keep-alive mode queues nodes scheduled while silenced', async () => {
 		const value = renderProvider('keep-alive');
 
 		await act(async () => {
-			value.resume();
+			value.resume(null);
 			await Promise.resolve();
 		});
 
@@ -226,7 +226,7 @@ test('keep-alive mode queues nodes scheduled while silenced', async () => {
 		expect(startedWhileSilenced).toEqual([]);
 
 		await act(async () => {
-			value.resume();
+			value.resume(null);
 			await Promise.resolve();
 		});
 		expect(startedWhileSilenced).toEqual([2]);
@@ -238,7 +238,7 @@ test('keep-alive mode advances offset for overdue queued nodes and skips expired
 		const value = renderProvider('keep-alive');
 
 		await act(async () => {
-			value.resume();
+			value.resume(null);
 			await Promise.resolve();
 		});
 
@@ -291,7 +291,7 @@ test('keep-alive mode advances offset for overdue queued nodes and skips expired
 		(value.audioContext as unknown as {currentTime: number}).currentTime = 2.4;
 
 		await act(async () => {
-			value.resume();
+			value.resume(null);
 			await Promise.resolve();
 		});
 
@@ -301,6 +301,43 @@ test('keep-alive mode advances offset for overdue queued nodes and skips expired
 		expect(partialCalls[0].offset).toBeCloseTo(0.5);
 		expect(partialStops).toHaveLength(1);
 		expect(partialStops[0]).toBeCloseTo(3);
+	});
+});
+
+test('keep-alive mode skips stale queued nodes when anchorMovesNext is true', async () => {
+	await withMockedAudioContext(async () => {
+		const value = renderProvider('keep-alive');
+
+		await act(async () => {
+			value.resume(null);
+			await Promise.resolve();
+		});
+
+		await act(async () => {
+			value.suspend();
+			await Promise.resolve();
+		});
+
+		const started: number[] = [];
+		scheduleAt(value, makeNode(started), 2);
+		expect(started).toEqual([]);
+
+		await act(async () => {
+			value.resume({anchorMovesNext: true});
+			await Promise.resolve();
+		});
+		expect(started).toEqual([]);
+
+		// Subsequent resumes must not replay those discarded nodes either.
+		await act(async () => {
+			value.suspend();
+			await Promise.resolve();
+		});
+		await act(async () => {
+			value.resume(null);
+			await Promise.resolve();
+		});
+		expect(started).toEqual([]);
 	});
 });
 
@@ -318,7 +355,7 @@ test.each([false, true])(
 					contexts.filter((context) => context.state !== 'closed'),
 				).toHaveLength(1);
 				await act(async () => {
-					await value.resume();
+					await value.resume(null);
 				});
 				expect(value.audioContext?.state).toBe('running');
 				cleanup();

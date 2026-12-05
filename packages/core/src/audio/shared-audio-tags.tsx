@@ -75,6 +75,10 @@ export type AudioSyncAnchorEmitter = {
 	subscribe: (listener: AudioSyncAnchorListener) => {remove: () => void};
 };
 
+export type AudioContextResumeOptions = {
+	readonly anchorMovesNext: boolean;
+};
+
 type SharedAudioContextValue = {
 	audioContextPending: boolean;
 	sampleRate: number;
@@ -86,8 +90,10 @@ type SharedAudioContextValue = {
 	scheduleAudioNode: (
 		options: ScheduleAudioNodeOptions,
 	) => ScheduleAudioNodeResult;
-	resume: () => Promise<void>;
-	resumeAsAutoPlay: () => Promise<void>;
+	resume: (options: AudioContextResumeOptions | null) => Promise<void>;
+	resumeAsAutoPlay: (
+		options: AudioContextResumeOptions | null,
+	) => Promise<void>;
 	setPlaybackEnd: (
 		time: number | null,
 		getEndOnResume: () => number | null,
@@ -409,89 +415,102 @@ export const SharedAudioContextProvider: React.FC<{
 		[applyPlaybackGain],
 	);
 
-	const resume = useCallback(() => {
-		playbackRequested.current = true;
-		if (!ctxAndGain) {
-			return Promise.resolve();
-		}
-
-		const isAutoPlayAttempt = nextResumeIsAutoPlayAttempt.current;
-		nextResumeIsAutoPlayAttempt.current = false;
-		if (audioContextIsPlayingEventually.current === ctxAndGain.audioContext) {
-			return Promise.resolve();
-		}
-
-		audioContextIsPlayingEventually.current = ctxAndGain.audioContext;
-
-		playbackEnd.current = playbackEndOnResume.current?.() ?? null;
-		fadeStartedAt.current = ctxAndGain.audioContext.currentTime;
-		applyPlaybackGain();
-
-		const now = ctxAndGain.audioContext.currentTime;
-		nodesToResume.current.forEach((r, node) => {
-			const playbackRate = node.playbackRate.value;
-			const late = Math.max(0, now - r.scheduledTime);
-			const remaining = r.duration - late * playbackRate;
-			if (remaining <= 0) {
-				return;
+	const resume = useCallback(
+		(options: AudioContextResumeOptions | null) => {
+			playbackRequested.current = true;
+			if (!ctxAndGain) {
+				return Promise.resolve();
 			}
 
-			node.start(r.scheduledTime + late, r.offset + late * playbackRate);
-			node.stop(r.scheduledTime + r.duration / playbackRate);
-		});
-		nodesToResume.current.clear();
+			const isAutoPlayAttempt = nextResumeIsAutoPlayAttempt.current;
+			nextResumeIsAutoPlayAttempt.current = false;
+			if (audioContextIsPlayingEventually.current === ctxAndGain.audioContext) {
+				return Promise.resolve();
+			}
 
-		if (
-			audioContextMode === 'keep-alive' &&
-			ctxAndGain.audioContext.state === 'running'
-		) {
-			// The context was never suspended, so there is nothing to wait for:
-			// the resume-wait machinery, its timeout and the mute-on-failure
-			// path are not entered.
-			return Promise.resolve();
-		}
+			audioContextIsPlayingEventually.current = ctxAndGain.audioContext;
 
-		const resumePromise = ctxAndGain.resume();
-		const abortController = new AbortController();
-		const resumeAttemptId = nextResumeAttemptId.current++;
+			playbackEnd.current = playbackEndOnResume.current?.() ?? null;
+			fadeStartedAt.current = ctxAndGain.audioContext.currentTime;
+			applyPlaybackGain();
 
-		const waitPromise = new Promise<AudioContextResumeResult>((resolve) => {
-			waitUntilActuallyResumed(
-				ctxAndGain.audioContext,
-				logLevel,
-				abortController.signal,
-				isAutoPlayAttempt,
-			).then(resolve);
-			resumePromise.catch((err) => {
-				Log.warn(
-					{logLevel, tag: 'audio'},
-					'AudioContext resume rejected, muting playback and continuing without audio',
-					err,
-				);
-				abortController.abort();
-				resolve('failed');
+			// With keep-alive, the clock keeps advancing while nodes wait. Play
+			// resumes before the Player moves its sync anchor, and clips reschedule
+			// against the new anchor immediately after; starting nodes saved against
+			// the old anchor would briefly play the wrong audio.
+			if (audioContextMode !== 'keep-alive' || !options?.anchorMovesNext) {
+				const now = ctxAndGain.audioContext.currentTime;
+				nodesToResume.current.forEach((r, node) => {
+					const playbackRate = node.playbackRate.value;
+					const late = Math.max(0, now - r.scheduledTime);
+					const remaining = r.duration - late * playbackRate;
+					if (remaining <= 0) {
+						return;
+					}
+
+					node.start(r.scheduledTime + late, r.offset + late * playbackRate);
+					node.stop(r.scheduledTime + r.duration / playbackRate);
+				});
+			}
+
+			nodesToResume.current.clear();
+
+			if (
+				audioContextMode === 'keep-alive' &&
+				ctxAndGain.audioContext.state === 'running'
+			) {
+				// The context was never suspended, so there is nothing to wait for:
+				// the resume-wait machinery, its timeout and the mute-on-failure
+				// path are not entered.
+				return Promise.resolve();
+			}
+
+			const resumePromise = ctxAndGain.resume();
+			const abortController = new AbortController();
+			const resumeAttemptId = nextResumeAttemptId.current++;
+
+			const waitPromise = new Promise<AudioContextResumeResult>((resolve) => {
+				waitUntilActuallyResumed(
+					ctxAndGain.audioContext,
+					logLevel,
+					abortController.signal,
+					isAutoPlayAttempt,
+				).then(resolve);
+				resumePromise.catch((err) => {
+					Log.warn(
+						{logLevel, tag: 'audio'},
+						'AudioContext resume rejected, muting playback and continuing without audio',
+						err,
+					);
+					abortController.abort();
+					resolve('failed');
+				});
+			}).finally(() => {
+				if (isResuming.current?.id === resumeAttemptId) {
+					isResuming.current = null;
+				}
 			});
-		}).finally(() => {
-			if (isResuming.current?.id === resumeAttemptId) {
-				isResuming.current = null;
-			}
-		});
-		isResuming.current = {
-			abortController,
-			id: resumeAttemptId,
-			promise: waitPromise,
-		};
+			isResuming.current = {
+				abortController,
+				id: resumeAttemptId,
+				promise: waitPromise,
+			};
 
-		return resumePromise.catch(() => {
-			// Already logged above; swallow to avoid unhandled rejection
-			// since callers (e.g. use-playback.ts) do not await this.
-		});
-	}, [ctxAndGain, audioContextMode, logLevel, applyPlaybackGain]);
+			return resumePromise.catch(() => {
+				// Already logged above; swallow to avoid unhandled rejection
+				// since callers (e.g. use-playback.ts) do not await this.
+			});
+		},
+		[ctxAndGain, audioContextMode, logLevel, applyPlaybackGain],
+	);
 
-	const resumeAsAutoPlay = useCallback(() => {
-		nextResumeIsAutoPlayAttempt.current = true;
-		return resume();
-	}, [resume]);
+	const resumeAsAutoPlay = useCallback(
+		(options: AudioContextResumeOptions | null) => {
+			nextResumeIsAutoPlayAttempt.current = true;
+			return resume(options);
+		},
+		[resume],
+	);
 
 	const getIsResumingAudioContext = useCallback(() => {
 		return isResuming.current?.promise ?? null;
@@ -626,7 +645,7 @@ export const SharedAudioContextProvider: React.FC<{
 		// Autoplay may request playback before the context commits. A replacement
 		// context must also resume when the Player is already playing.
 		if (playbackRequested.current) {
-			resume();
+			resume(null);
 		}
 
 		return () => {
@@ -765,7 +784,7 @@ export const SharedAudioTagsContextProvider: React.FC<{
 				isPlayer: env.isPlayer,
 			});
 		});
-		resume?.();
+		resume?.(null);
 	}, [logLevel, mountTime, refs, env.isPlayer, resume]);
 
 	const audioTagsValue: SharedAudioTagsContextValue = useMemo(() => {

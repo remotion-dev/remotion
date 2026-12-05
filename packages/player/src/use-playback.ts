@@ -433,7 +433,7 @@ export const usePlayback = ({
 			}
 
 			if (!muted && !audioContextFailed) {
-				sharedAudioContext?.resume?.();
+				sharedAudioContext?.resume?.(null);
 			}
 
 			const time = performance.now() - clock.startedTime;
@@ -559,7 +559,7 @@ export const usePlayback = ({
 						!audioContextFailed &&
 						sharedAudioContext?.audioContextMode === 'keep-alive'
 					) {
-						sharedAudioContext.resume();
+						sharedAudioContext.resume(null);
 					}
 
 					queueNextFrame();
