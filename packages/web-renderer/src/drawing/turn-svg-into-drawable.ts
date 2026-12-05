@@ -53,7 +53,10 @@ const drawableBySvg = new WeakMap<
 	}
 >();
 
-export const turnSvgIntoDrawable = (svg: SVGSVGElement) => {
+export const turnSvgIntoDrawable = (
+	svg: SVGSVGElement,
+	fontSources: Iterable<SVGElement> | null,
+) => {
 	const {fill, color, width, height, opacity} = getComputedStyle(svg);
 	const textElements = getSvgTextElements(svg);
 	const referencedTemplates = textElements.length
@@ -74,7 +77,7 @@ export const turnSvgIntoDrawable = (svg: SVGSVGElement) => {
 		);
 	});
 
-	const embeddedFontStyle = getEmbeddedFontStyleForSvg(svg);
+	const embeddedFontStyle = getEmbeddedFontStyleForSvg(svg, fontSources);
 	// Non-CSS style elements do not parse carried font rules. Clone sheets are detached.
 	let fontStyleIndex = Array.from(svg.querySelectorAll('style'), (style) =>
 		Boolean(style.sheet),
