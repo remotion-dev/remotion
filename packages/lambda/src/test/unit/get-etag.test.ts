@@ -1,5 +1,5 @@
 import {afterEach, expect, test} from 'bun:test';
-import {mkdtemp, rm, truncate, writeFile} from 'node:fs/promises';
+import {mkdir, mkdtemp, rm, truncate, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import type {_Object} from '@aws-sdk/client-s3';
@@ -35,6 +35,29 @@ test('recognizes an unchanged file above the multipart part-size boundary', asyn
 	await createZeroFilledFile(multipartUploadPartSize + 1);
 	const etag = '"60dc0dd5b9a5166cb9ea548998a4ccf4-2"';
 	const objects: _Object[] = [{Key: 'sites/test/asset.bin', ETag: etag}];
+
+	const operations = await getS3DiffOperations({
+		objects,
+		bundle: temporaryDirectory as string,
+		prefix: 'sites/test',
+		onProgress: () => undefined,
+	});
+
+	expect(operations).toEqual({
+		toDelete: [],
+		toUpload: [],
+		existingCount: 1,
+	});
+});
+
+test('recognizes an unchanged nested asset by its POSIX S3 key', async () => {
+	temporaryDirectory = await mkdtemp(path.join(tmpdir(), 'remotion-etag-'));
+	const assetsDirectory = path.join(temporaryDirectory, 'assets');
+	await mkdir(assetsDirectory, {recursive: true});
+	const file = path.join(assetsDirectory, 'chunk.js');
+	await writeFile(file, 'console.log("chunk");\n');
+	const etag = await getEtagOfFile(file, () => undefined)();
+	const objects: _Object[] = [{Key: 'sites/test/assets/chunk.js', ETag: etag}];
 
 	const operations = await getS3DiffOperations({
 		objects,
