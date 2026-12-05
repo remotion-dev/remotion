@@ -164,6 +164,18 @@ const cloneMaskResource = (source: SVGElement, resources: Set<SVGElement>) =>
 					rebaseUrls(paint.getPropertyValue(property)),
 				);
 			}
+
+			// Percentage bounds in user space resolve against the original SVG viewport.
+			if (
+				element instanceof SVGMaskElement &&
+				element.maskUnits.animVal === SVGUnitTypes.SVG_UNIT_TYPE_USERSPACEONUSE
+			) {
+				for (const name of ['x', 'y', 'width', 'height'] as const) {
+					const length = element[name].animVal;
+					if (length.unitType === SVGLength.SVG_LENGTHTYPE_PERCENTAGE)
+						copy.setAttribute(name, String(length.value));
+				}
+			}
 		}
 
 		return clone;
