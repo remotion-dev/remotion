@@ -31,16 +31,6 @@ const videoApps = [
 		buttonText: 'Submagic website',
 	},
 	{
-		title: 'Remotion Recorder',
-		description:
-			'The Remotion Recorder is a video production tool built entirely in JavaScript. Create high-quality videos that feel native on each platform while only editing them once.',
-		link: 'https://www.remotion.dev/recorder',
-		videoWidth: 1080,
-		videoHeight: 1080,
-		muxId: 'pHlwqDZFUH00Aubo9M001ty3gZ6YW8z689XTd9R479ayE',
-		buttonText: 'More infos',
-	},
-	{
 		title: 'GitHub Unwrapped',
 		description:
 			'Your coding year in review. Get a personalized video of your GitHub activity.',
@@ -245,10 +235,84 @@ const ShowcaseItem: React.FC<{
 };
 
 export const BuiltWithRemotionShowcase: React.FC = () => {
+	const [showTrailsVideo, setShowTrailsVideo] = useState(false);
+
 	return (
 		<div>
 			<SectionTitle>Built with Remotion</SectionTitle>
 			<div className="mt-8 flex flex-col gap-8">
+				<article
+					className="card grid overflow-hidden p-0 min-[900px]:grid-cols-2"
+					aria-labelledby="trails-case-study"
+				>
+					{showTrailsVideo ? (
+						<video
+							className="block aspect-square h-auto w-full self-center"
+							aria-label="Trails demo of a step-by-step guide to logging a call in HubSpot"
+							width={1080}
+							height={1080}
+							src="https://remotion.media/automate/trails-showcase-867ddf49.mp4"
+							autoPlay
+							controls
+							playsInline
+							muted
+							loop
+						/>
+					) : (
+						<button
+							type="button"
+							className="block w-full self-center cursor-pointer border-0 bg-transparent p-0"
+							aria-label="Play the Trails demo"
+							onClick={() => setShowTrailsVideo(true)}
+						>
+							<img
+								className="block h-auto w-full"
+								src="https://remotion.media/automate/trails-showcase-9c6b5d5c.png"
+								alt=""
+								width={1080}
+								height={1080}
+								loading="lazy"
+							/>
+						</button>
+					)}
+					<div className="self-center p-6 fontbrand text-base leading-relaxed min-[900px]:p-10">
+						<h3 id="trails-case-study" className="mt-0 mb-0 text-3xl font-bold">
+							Trails
+						</h3>
+						<p className="mt-3 mb-5 text-muted">
+							Process documentation and enterprise training.
+						</p>
+						<h4 className="mt-0 mb-3 text-xl font-bold">
+							Training videos that stay up to date
+						</h4>
+						<p className="mt-0 mb-4 text-muted">
+							Trails turns a screen capture into step-by-step guides and
+							AI-narrated training videos, with Remotion powering the animations
+							and rendering. When a process changes, users edit the affected
+							steps and regenerate the video without recording it again.
+						</p>
+						<p className="mt-0 mb-5 text-muted">
+							Canary Technologies reported an 80–90% reduction in the time
+							needed to create training resources with Trails and Remotion.
+						</p>
+						<figure className="m-0">
+							<blockquote className="m-0 border-0 p-0">
+								“Remotion makes our entire product possible. It&apos;s the
+								backbone of the value we provide to customers.”
+							</blockquote>
+							<figcaption className="mt-3 text-sm text-muted">
+								Ryo Chiba, cofounder of Trails
+							</figcaption>
+						</figure>
+						<a
+							className="mt-5 inline-flex items-center font-bold text-brand no-underline"
+							href="https://trails.so/"
+						>
+							Trails website
+							<Arrow />
+						</a>
+					</div>
+				</article>
 				{videoApps.map((videoApp) => (
 					<ShowcaseItem key={videoApp.title} videoApp={videoApp} />
 				))}
