@@ -52,7 +52,6 @@ export const shortcutGroups: ShortcutGroup[] = [
   {
     title: "Project",
     shortcuts: [
-      { keys: ["⌘ S"], description: "Save to disk" },
       { keys: ["⌘ Z"], description: "Undo" },
       { keys: ["⌘ ⇧ Z"], description: "Redo" },
       { keys: ["R"], description: "Render" },

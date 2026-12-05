@@ -64,6 +64,7 @@ export const createBrowserBundler = (
 			const error = new BrowserBundlerError(
 				response.error.message,
 				response.error.diagnostics,
+				response.error.structuredDiagnostics,
 			);
 			if (response.error.stack) {
 				error.stack = response.error.stack;

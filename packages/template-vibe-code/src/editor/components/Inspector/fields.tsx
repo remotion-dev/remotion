@@ -28,7 +28,7 @@ export const FieldRow: React.FC<{
       "grid items-center gap-2",
       keyframe === undefined
         ? "grid-cols-[88px_minmax(0,1fr)]"
-        : "grid-cols-[34px_minmax(0,64px)_minmax(0,1fr)]",
+        : "grid-cols-[30px_minmax(0,74px)_minmax(0,1fr)]",
       className,
     )}
   >
@@ -55,13 +55,13 @@ export const StatusBadge: React.FC<{
         : "This value is computed in code and cannot be edited here."
     }
     className={cn(
-      "shrink-0 rounded px-1.5 py-0.5 text-[9px] font-semibold tracking-wide uppercase",
+      "shrink-0 text-[10px]",
       status === "keyframed"
-        ? "bg-violet-500/15 text-violet-300"
-        : "bg-muted text-muted-foreground",
+        ? "text-violet-300"
+        : "text-muted-foreground-dim",
     )}
   >
-    {status === "keyframed" ? "animated" : "computed"}
+    {status === "keyframed" ? "Animated" : "Computed"}
   </span>
 );
 
@@ -197,7 +197,7 @@ export const NumberField: React.FC<{
         aria-label={ariaLabel}
         inputMode="decimal"
         disabled={disabled}
-        className={cn("pl-4 font-mono tabular-nums", unit && "pr-7")}
+        className={cn("pl-4 tabular-nums", unit && "pr-7")}
         placeholder={placeholder}
         value={draft ?? (value === null ? "" : formatNumber(value, 4))}
         onFocus={(event) => {
@@ -265,7 +265,7 @@ export const TextField: React.FC<{
         disabled={disabled}
         rows={Math.min(6, Math.max(2, draft.split("\n").length))}
         className={cn(
-          "bg-input border-border focus-visible:border-ring w-full resize-y rounded-md border px-2 py-1 text-xs outline-none disabled:opacity-50",
+          "bg-input focus-visible:border-ring w-full resize-y rounded-md border border-transparent px-2 py-1 text-xs outline-none disabled:opacity-50",
           mono && "font-mono",
         )}
         placeholder={placeholder}
@@ -388,7 +388,6 @@ export const ColorField: React.FC<{
         value={value}
         placeholder={placeholder}
         disabled={disabled}
-        mono
         ariaLabel={ariaLabel}
         onCommit={onCommit}
       />
