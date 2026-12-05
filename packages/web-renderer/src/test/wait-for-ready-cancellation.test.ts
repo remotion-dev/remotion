@@ -73,3 +73,57 @@ test('an already-aborted signal retains priority over stored cancellation and re
 		'renderStillOnWeb() was cancelled',
 	);
 });
+test('aborting while waiting rejects immediately and cancels pending timers and animation frames', async () => {
+	const cancelRaf = vi.fn();
+	vi.stubGlobal('requestAnimationFrame', () => 42);
+	vi.stubGlobal('cancelAnimationFrame', cancelRaf);
+	const state = scope();
+	state.remotion_renderReady = false;
+	const controller = new AbortController();
+	const removeAbortListener = vi.spyOn(
+		controller.signal,
+		'removeEventListener',
+	);
+	const waiting = wait(state, controller.signal);
+	controller.abort();
+	await expect(waiting).rejects.toThrow('renderStillOnWeb() was cancelled');
+	expect(cancelRaf).toHaveBeenCalledWith(42);
+	expect(removeAbortListener).toHaveBeenCalledWith(
+		'abort',
+		expect.any(Function),
+	);
+});
+test('times out via deadline timer even when requestAnimationFrame and keepalive stall', async () => {
+	vi.useFakeTimers();
+	try {
+		const cancelRaf = vi.fn();
+		vi.stubGlobal('requestAnimationFrame', () => 99);
+		vi.stubGlobal('cancelAnimationFrame', cancelRaf);
+		const state = scope();
+		state.remotion_renderReady = false;
+		state.remotion_delayRenderTimeouts = {
+			1: {
+				label: 'stuck-handle',
+				timeout: 1000,
+				startTime: 0,
+			},
+		};
+		const waiting = waitForReady({
+			timeoutInMilliseconds: 1000,
+			scope: state,
+			signal: null,
+			apiName: 'renderStillOnWeb',
+			internalState: null,
+			keepalive: {
+				waitForTick: () => new Promise(() => {}),
+				[Symbol.dispose]: () => {},
+			},
+		});
+		const rejected = expect(waiting).rejects.toThrow('stuck-handle');
+		await vi.advanceTimersByTimeAsync(4000);
+		await rejected;
+		expect(cancelRaf).toHaveBeenCalledWith(99);
+	} finally {
+		vi.useRealTimers();
+	}
+});
