@@ -1,5 +1,6 @@
 import {getFragmentTarget, getLocalSvgFragmentId} from './local-svg-fragment';
 import {parseUrlFunction} from './mask-image';
+import {appendResourceDefs} from './native-mask-svg';
 import {withScaffoldVisible} from './with-scaffold-visible';
 
 const computedStyleUrlPattern =
@@ -74,7 +75,11 @@ const getFixedTemplatePaint = (source: SVGElement, elements: Element[]) => {
 
 // Snapshot SVG presentation from the mounted tree: the serialized mask has neither its
 // surrounding SVG ancestors nor the page stylesheets that supplied these values.
-const cloneMaskResource = (source: SVGElement, resources: Set<SVGElement>) =>
+const cloneMaskResource = (
+	source: SVGElement,
+	resources: Set<SVGElement>,
+	nodes: Map<Element, SVGElement>,
+) =>
 	withScaffoldVisible(source, () => {
 		const clone = source.cloneNode(true) as SVGElement;
 		const standaloneResource =
@@ -94,11 +99,12 @@ const cloneMaskResource = (source: SVGElement, resources: Set<SVGElement>) =>
 			if (!(element instanceof SVGElement)) continue;
 			const paint = getComputedStyle(element);
 			const copy = copies[index] as SVGElement;
+			nodes.set(element, copy);
 			const collectReference = (url: string) => {
 				const id = getLocalSvgFragmentId(url, element);
 				if (id === null) return url;
 				const resource = getFragmentTarget(element, id);
-				if (resource instanceof SVGElement && !source.contains(resource))
+				if (resource instanceof SVGElement && resource !== source)
 					resources.add(resource);
 				return '#' + encodeURIComponent(id);
 			};
@@ -164,18 +170,6 @@ const cloneMaskResource = (source: SVGElement, resources: Set<SVGElement>) =>
 					rebaseUrls(paint.getPropertyValue(property)),
 				);
 			}
-
-			// Percentage bounds in user space resolve against the original SVG viewport.
-			if (
-				element instanceof SVGMaskElement &&
-				element.maskUnits.animVal === SVGUnitTypes.SVG_UNIT_TYPE_USERSPACEONUSE
-			) {
-				for (const name of ['x', 'y', 'width', 'height'] as const) {
-					const length = element[name].animVal;
-					if (length.unitType === SVGLength.SVG_LENGTHTYPE_PERCENTAGE)
-						copy.setAttribute(name, String(length.value));
-				}
-			}
 		}
 
 		return clone;
@@ -185,16 +179,40 @@ export const appendMaskResources = (
 	resources: Set<SVGElement>,
 ) => {
 	if (!resources.size) return;
-	const defs = svg.ownerDocument.createElementNS(svg.namespaceURI, 'defs');
-	// Resolving href and paint URLs adds transitive dependencies to this same set.
-	const copies = new Map<Element, SVGElement>();
-	for (const resource of resources)
-		copies.set(resource, cloneMaskResource(resource, resources));
-	for (const [resource, copy] of copies) {
-		let ancestor = resource.parentElement;
-		while (ancestor && !copies.has(ancestor)) ancestor = ancestor.parentElement;
-		if (!ancestor) defs.appendChild(copy);
+	// Clone each referenced root separately, including <use> templates nested
+	// inside another resource, since their paint inherits from the instance.
+	const copies = new Map<SVGElement, SVGElement>();
+	const trees = new Map<SVGElement, Map<Element, SVGElement>>();
+	for (const resource of resources) {
+		const nodes = new Map<Element, SVGElement>();
+		copies.set(resource, cloneMaskResource(resource, resources, nodes));
+		trees.set(resource, nodes);
 	}
 
-	svg.prepend(defs);
+	const defsByViewport = new Map<SVGSVGElement | null, SVGDefsElement>();
+	for (const [resource, copy] of copies) {
+		let ancestor = resource.parentElement;
+		while (
+			ancestor &&
+			!(ancestor instanceof SVGElement && copies.has(ancestor))
+		)
+			ancestor = ancestor.parentElement;
+		if (ancestor instanceof SVGElement) {
+			trees.get(ancestor)!.get(resource)!.replaceWith(copy);
+			continue;
+		}
+
+		const owner = resource.ownerSVGElement;
+		let defs = defsByViewport.get(owner);
+		if (!defs) {
+			defs = svg.ownerDocument.createElementNS(
+				'http://www.w3.org/2000/svg',
+				'defs',
+			);
+			defsByViewport.set(owner, defs);
+			appendResourceDefs(svg, defs, owner);
+		}
+
+		defs.append(copy);
+	}
 };
