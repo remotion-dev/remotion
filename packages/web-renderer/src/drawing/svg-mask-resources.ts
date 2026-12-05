@@ -10,6 +10,13 @@ const computedStyleUrlPattern =
 const cloneMaskResource = (source: SVGElement, resources: Set<SVGElement>) =>
 	withScaffoldVisible(source, () => {
 		const clone = source.cloneNode(true) as SVGElement;
+		const standaloneResource =
+			source instanceof SVGMaskElement ||
+			source instanceof SVGPatternElement ||
+			source instanceof SVGMarkerElement ||
+			source instanceof SVGFilterElement ||
+			source instanceof SVGClipPathElement ||
+			source instanceof SVGGradientElement;
 		const originals = [source, ...source.querySelectorAll('*')];
 		const copies = [clone, ...clone.querySelectorAll('*')];
 		const inheritedPaint = [
@@ -63,8 +70,7 @@ const cloneMaskResource = (source: SVGElement, resources: Set<SVGElement>) =>
 				element.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
 			if (href) copy.setAttribute('href', collectReference(href));
 			const parentPaint =
-				(index === 0 && source instanceof SVGMaskElement) ||
-				!element.parentElement
+				(index === 0 && standaloneResource) || !element.parentElement
 					? null
 					: getComputedStyle(element.parentElement);
 			for (const property of inheritedPaint) {
