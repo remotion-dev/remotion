@@ -175,7 +175,15 @@ const cloneMaskResource = (
 					? fixedPaint[index].get(property)
 					: paint.getPropertyValue(property);
 				if (value === undefined) continue;
-				copy.style.setProperty(property, rebaseUrls(value));
+				const priority = element.style.getPropertyPriority(property);
+				const authored =
+					element.style.getPropertyValue(property) ||
+					element.getAttribute(property);
+				// A <use> instance supplies its own custom properties to its shadow tree.
+				// Keep authored substitutions live in the isolated image document.
+				const snapshot =
+					fixedPaint && authored?.includes('var(') ? authored : value;
+				copy.style.setProperty(property, rebaseUrls(snapshot), priority);
 			}
 
 			for (const property of [
@@ -220,6 +228,7 @@ const cloneMaskResource = (
 				copy.style.setProperty(
 					property,
 					rebaseUrls(paint.getPropertyValue(property)),
+					element.style.getPropertyPriority(property),
 				);
 			}
 		}
@@ -302,12 +311,14 @@ export const appendMaskResources = async (
 					Array.from(urls, async ([token, url]) => [token, await url] as const),
 				).then((entries) => {
 					const embedded = new Map(entries);
-					element.style.maskImage = mask.replace(
-						computedStyleUrlPattern,
-						(token) =>
+					element.style.setProperty(
+						'mask-image',
+						mask.replace(computedStyleUrlPattern, (token) =>
 							embedded.has(token)
 								? 'url("' + embedded.get(token) + '")'
 								: token,
+						),
+						element.style.getPropertyPriority('mask-image'),
 					);
 				}),
 			);
