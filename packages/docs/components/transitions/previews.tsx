@@ -21,7 +21,7 @@ import type {SlideDirection} from '@remotion/transitions/slide';
 import {slide} from '@remotion/transitions/slide';
 import type {WipeDirection} from '@remotion/transitions/wipe';
 import {wipe} from '@remotion/transitions/wipe';
-import React, {useEffect, useRef} from 'react';
+import React, {useEffect, useMemo, useRef} from 'react';
 import type {SpringConfig} from 'remotion';
 import {measureSpring, spring, useVideoConfig} from 'remotion';
 import {
@@ -30,6 +30,17 @@ import {
 } from '../TableOfContents/transitions/presentations';
 import {customPresentation} from './custom-transition';
 import {SceneA, SceneB} from './TransitionScenes';
+
+const defaultFirstSceneDurationInFrames = 60;
+
+const defaultTransitionTiming = (durationRestThreshold: number) =>
+	springTiming({
+		config: {
+			damping: 200,
+		},
+		durationInFrames: 60,
+		durationRestThreshold,
+	});
 
 export const SampleTransition: React.FC<{
 	readonly effect: TransitionPresentation<Record<string, unknown>>;
@@ -46,7 +57,8 @@ export const SampleTransition: React.FC<{
 	firstSceneDurationInFrames,
 	secondSceneDurationInFrames,
 }) => {
-	const firstSceneDuration = firstSceneDurationInFrames ?? 60;
+	const firstSceneDuration =
+		firstSceneDurationInFrames ?? defaultFirstSceneDurationInFrames;
 	const secondSceneDuration = secondSceneDurationInFrames ?? 90;
 
 	return (
@@ -56,16 +68,7 @@ export const SampleTransition: React.FC<{
 			</TransitionSeries.Sequence>
 			<TransitionSeries.Transition
 				presentation={effect}
-				timing={
-					transition ??
-					springTiming({
-						config: {
-							damping: 200,
-						},
-						durationInFrames: 60,
-						durationRestThreshold,
-					})
-				}
+				timing={transition ?? defaultTransitionTiming(durationRestThreshold)}
 			/>
 			<TransitionSeries.Sequence durationInFrames={secondSceneDuration}>
 				<SceneB small={small} />
@@ -251,14 +254,40 @@ export const PresentationPreview: React.FC<{
 	readonly transition: TransitionTiming | null;
 	readonly firstSceneDurationInFrames: number | null;
 	readonly secondSceneDurationInFrames: number | null;
+	readonly stillProgress: number | null;
 }> = ({
 	effect,
 	durationRestThreshold,
 	transition,
 	firstSceneDurationInFrames,
 	secondSceneDurationInFrames,
+	stillProgress,
 }) => {
 	const ref = useRef<PlayerRef>(null);
+	const fps = 30;
+
+	const timing = useMemo(
+		() => transition ?? defaultTransitionTiming(durationRestThreshold),
+		[transition, durationRestThreshold],
+	);
+
+	const stillFrame = useMemo(() => {
+		const transitionDuration = timing.getDurationInFrames({fps});
+		let framesIntoTransition = 0;
+		while (
+			framesIntoTransition < transitionDuration &&
+			timing.getProgress({frame: framesIntoTransition, fps}) <
+				(stillProgress ?? 0.5)
+		) {
+			framesIntoTransition++;
+		}
+
+		return (
+			(firstSceneDurationInFrames ?? defaultFirstSceneDurationInFrames) -
+			transitionDuration +
+			framesIntoTransition
+		);
+	}, [timing, firstSceneDurationInFrames, stillProgress]);
 
 	useEffect(() => {
 		const {current} = ref;
@@ -273,7 +302,7 @@ export const PresentationPreview: React.FC<{
 
 		const onPointerLeave = () => {
 			current.pause();
-			current.seekTo(0);
+			current.seekTo(stillFrame);
 		};
 
 		const container = current.getContainerNode();
@@ -284,7 +313,7 @@ export const PresentationPreview: React.FC<{
 			container?.removeEventListener('pointerenter', onPointerEnter);
 			container?.removeEventListener('pointerleave', onPointerLeave);
 		};
-	}, []);
+	}, [stillFrame]);
 
 	return (
 		<Player
@@ -294,7 +323,8 @@ export const PresentationPreview: React.FC<{
 			compositionHeight={presentationCompositionHeight}
 			compositionWidth={presentationCompositionWidth}
 			durationInFrames={60}
-			fps={30}
+			fps={fps}
+			initialFrame={stillFrame}
 			initiallyMuted
 			numberOfSharedAudioTags={0}
 			style={{
@@ -307,7 +337,7 @@ export const PresentationPreview: React.FC<{
 				firstSceneDurationInFrames,
 				secondSceneDurationInFrames,
 				small: true,
-				transition,
+				transition: timing,
 			}}
 		/>
 	);

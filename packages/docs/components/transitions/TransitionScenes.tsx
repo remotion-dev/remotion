@@ -32,7 +32,7 @@ export const SceneA: React.FC<{readonly small: boolean}> = ({small}) => {
 				style={backgroundImageStyle}
 				alt=""
 			/>
-			<div style={letterStyle}>A</div>
+			{small ? null : <div style={letterStyle}>A</div>}
 		</AbsoluteFill>
 	);
 };
@@ -46,7 +46,7 @@ export const SceneB: React.FC<{readonly small: boolean}> = ({small}) => {
 				style={backgroundImageStyle}
 				alt=""
 			/>
-			<div style={letterStyle}>B</div>
+			{small ? null : <div style={letterStyle}>B</div>}
 		</AbsoluteFill>
 	);
 };
