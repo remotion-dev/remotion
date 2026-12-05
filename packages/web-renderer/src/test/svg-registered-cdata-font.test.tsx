@@ -54,7 +54,9 @@ test.for(registeredCdataWrappers.map((wrapper) => ({wrapper})))(
 			const loaded = faces.map((face) => face.loaded);
 			const statuses = faces.map((face) => face.status);
 			const sheets = Array.from(document.styleSheets);
-			const styles = originals.map(getEmbeddedFontStyleForSvg);
+			const styles = originals.map((source) =>
+				getEmbeddedFontStyleForSvg(source),
+			);
 			expect(styles[0]).not.toBeNull();
 			for (const style of styles) {
 				expect(style).toBe(styles[0]);

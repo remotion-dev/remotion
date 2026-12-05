@@ -408,11 +408,19 @@ const getCachedCssFontFaces = (document: Document) => {
 
 export const getEmbeddedFontStyleForSvg = (
 	svg: SVGSVGElement,
+	textSources: Iterable<SVGElement> = [svg],
 ): EmbeddedFontStyle | null => {
-	const textElements = Array.from(
-		svg.querySelectorAll('text, foreignObject'),
-	).filter((element) => element.namespaceURI === 'http://www.w3.org/2000/svg');
-	if (textElements.length === 0) {
+	const textElements = new Set<Element>();
+	for (const source of textSources) {
+		if (source.matches('text, tspan, textPath, foreignObject'))
+			textElements.add(source);
+		for (const element of source.querySelectorAll('text, foreignObject')) {
+			if (element.namespaceURI === 'http://www.w3.org/2000/svg')
+				textElements.add(element);
+		}
+	}
+
+	if (textElements.size === 0) {
 		return null;
 	}
 
