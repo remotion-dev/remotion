@@ -70,6 +70,13 @@ const getFixedTemplatePaint = (source: SVGElement, elements: Element[]) => {
 		}
 
 		const perturbed = elements.map(read);
+		parent.style.setProperty('font-size', '43px', 'important');
+		const resized = elements.map(read);
+		parent.style.setProperty(
+			'font-size',
+			changed[inheritedPaint.indexOf('font-size')],
+			'important',
+		);
 		parent.style.setProperty('color', 'rgb(1, 2, 3)', 'important');
 		return elements.map((element, index) => {
 			const next = read(element);
@@ -80,6 +87,24 @@ const getFixedTemplatePaint = (source: SVGElement, elements: Element[]) => {
 					next[i] !== perturbed[index][i]
 				) {
 					declarations.set(property, 'currentColor');
+				} else if (
+					property !== 'font-size' &&
+					resized[index][i] !== perturbed[index][i] &&
+					/^[-.\d]+px$/.test(resized[index][i]) &&
+					/^[-.\d]+px$/.test(perturbed[index][i])
+				) {
+					const font = inheritedPaint.indexOf('font-size');
+					const before = parseFloat(perturbed[index][font]);
+					const after = parseFloat(resized[index][font]);
+					if (after !== before) {
+						const size = parseFloat(perturbed[index][i]);
+						const em =
+							(parseFloat(resized[index][i]) - size) / (after - before);
+						declarations.set(
+							property,
+							`calc(${em}em + ${size - em * before}px)`,
+						);
+					}
 				} else if (
 					property === 'font-size' &&
 					perturbed[index][i] !== original[index][i]
@@ -136,10 +161,16 @@ const cloneMaskResource = (
 			if (!(element instanceof SVGElement)) continue;
 			const paint = getComputedStyle(element);
 			const copy = copies[index] as SVGElement;
-			if (element instanceof SVGStyleElement && element.sheet?.disabled)
-				copy.textContent = element.textContent?.trim()
-					? '/* Disabled stylesheet. */'
-					: element.textContent;
+			if (element instanceof SVGStyleElement && element.sheet) {
+				const text = element.textContent;
+				const rules = element.sheet.disabled
+					? ''
+					: Array.from(element.sheet.cssRules, (rule) => rule.cssText).join(
+							'\n',
+						);
+				copy.textContent =
+					rules || (text?.trim() ? '/* Empty stylesheet. */' : text);
+			}
 
 			nodes.set(element, copy);
 			const collectReference = (url: string) => {
@@ -242,6 +273,20 @@ const cloneMaskResource = (
 
 		return clone;
 	});
+const hasLocalVariable = (element: Element, name: string, value: string) => {
+	const parent = element.parentElement;
+	if (!(parent instanceof SVGElement || parent instanceof HTMLElement))
+		return false;
+	const original = parent.getAttribute('style');
+	try {
+		parent.style.setProperty(name, 'initial', 'important');
+		return getComputedStyle(element).getPropertyValue(name) === value;
+	} finally {
+		if (original === null) parent.removeAttribute('style');
+		else parent.setAttribute('style', original);
+	}
+};
+
 export const appendMaskResources = async (
 	svg: SVGSVGElement,
 	resources: Set<SVGElement>,
@@ -276,7 +321,8 @@ export const appendMaskResources = async (
 					if (
 						value &&
 						((root === source && root instanceof SVGMaskElement) ||
-							value !== parent?.getPropertyValue(property))
+							value !== parent?.getPropertyValue(property) ||
+							hasLocalVariable(source, property, value))
 					) {
 						copy.style.setProperty(property, value);
 					}
