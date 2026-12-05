@@ -20,6 +20,9 @@ const alternatePaint = {
 	'fill-opacity': '0.37',
 	'fill-rule': 'evenodd',
 	stroke: 'cyan',
+	'marker-end': 'url(#remotion-marker-probe)',
+	'marker-mid': 'url(#remotion-marker-probe)',
+	'marker-start': 'url(#remotion-marker-probe)',
 	'stroke-width': '7px',
 	'stroke-opacity': '0.37',
 	'stroke-linecap': 'round',
@@ -203,11 +206,7 @@ const cloneMaskResource = (
 				);
 			}
 
-			for (const property of inheritedPaint) {
-				const value = fixedPaint
-					? fixedPaint[index].get(property)
-					: paint.getPropertyValue(property);
-				if (value === undefined) continue;
+			const snapshotProperty = (property: string, value: string) => {
 				const priority = element.style.getPropertyPriority(property);
 				const authored =
 					element.style.getPropertyValue(property) ||
@@ -222,10 +221,20 @@ const cloneMaskResource = (
 				}
 
 				copy.style.setProperty(property, rebaseUrls(snapshot), priority);
+			};
+
+			for (const property of inheritedPaint) {
+				const value = fixedPaint
+					? fixedPaint[index].get(property)
+					: paint.getPropertyValue(property);
+				if (value === undefined) continue;
+				snapshotProperty(property, value);
 			}
 
 			for (const property of [
 				'opacity',
+				'mix-blend-mode',
+				'isolation',
 				'stop-color',
 				'stop-opacity',
 				'flood-color',
@@ -241,9 +250,6 @@ const cloneMaskResource = (
 				'mask-position',
 				'mask-origin',
 				'mask-clip',
-				'marker-start',
-				'marker-mid',
-				'marker-end',
 				'transform',
 				'transform-origin',
 				'transform-box',
@@ -263,11 +269,7 @@ const cloneMaskResource = (
 				'vector-effect',
 				'display',
 			]) {
-				copy.style.setProperty(
-					property,
-					rebaseUrls(paint.getPropertyValue(property)),
-					element.style.getPropertyPriority(property),
-				);
+				snapshotProperty(property, paint.getPropertyValue(property));
 			}
 		}
 
@@ -332,7 +334,10 @@ export const appendMaskResources = async (
 	}
 
 	const defsByViewport = new Map<SVGSVGElement | null, SVGDefsElement>();
-	for (const [resource, copy] of copies) {
+	const orderedCopies = Array.from(copies).sort(([a], [b]) =>
+		a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+	);
+	for (const [resource, copy] of orderedCopies) {
 		let ancestor = resource.parentElement;
 		while (
 			ancestor &&
