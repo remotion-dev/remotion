@@ -154,13 +154,16 @@ export const Controls: React.FC<{
 	renderCustomControls,
 }) => {
 	const playButtonRef = useRef<HTMLButtonElement | null>(null);
+	const ref = useRef<HTMLDivElement | null>(null);
+	const flexRef = useRef<HTMLDivElement | null>(null);
+	const programmaticFocusRef = useRef(false);
 	const [supportsFullscreen, setSupportsFullscreen] = useState(false);
 	const active = useControlsActivity(
 		containerRef,
 		hideControlsWhenPointerDoesntMove,
 		isFullscreen,
 	);
-	const keyboardFocused = useKeyboardFocusWithin(containerRef);
+	const keyboardFocused = useKeyboardFocusWithin(ref, programmaticFocusRef);
 
 	const {maxTimeLabelWidth, displayVerticalVolumeSlider} =
 		useVideoControlsResize({
@@ -221,9 +224,14 @@ export const Controls: React.FC<{
 	useEffect(() => {
 		if (playButtonRef.current && spaceKeyToPlayOrPause) {
 			// This switches focus to play button when player.playing flag changes
-			playButtonRef.current.focus({
-				preventScroll: true,
-			});
+			programmaticFocusRef.current = true;
+			try {
+				playButtonRef.current.focus({
+					preventScroll: true,
+				});
+			} finally {
+				programmaticFocusRef.current = false;
+			}
 		}
 	}, [playing, spaceKeyToPlayOrPause]);
 
@@ -282,9 +290,6 @@ export const Controls: React.FC<{
 	const customControlsElement = renderCustomControls
 		? renderCustomControls()
 		: null;
-
-	const ref = useRef<HTMLDivElement | null>(null);
-	const flexRef = useRef<HTMLDivElement | null>(null);
 
 	const onPointerDownIfContainer: React.PointerEventHandler<HTMLDivElement> =
 		useCallback(
