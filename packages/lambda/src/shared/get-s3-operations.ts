@@ -1,6 +1,5 @@
 import type {_Object} from '@aws-sdk/client-s3';
 import {readDirectory} from './read-dir';
-import {toPosixPath} from './to-posix-path';
 
 export const getS3DiffOperations = async ({
 	objects,
@@ -24,8 +23,10 @@ export const getS3DiffOperations = async ({
 		},
 	});
 
+	// Remote keys are already canonical POSIX; do not rewrite them, as a
+	// backslash may be a literal filename character on non-Windows systems.
 	const getRelativeKey = (object: _Object): string =>
-		toPosixPath(object.Key?.substring(prefix.length + 1) as string);
+		object.Key?.substring(prefix.length + 1) as string;
 
 	const filesOnS3ButNotLocal: _Object[] = [];
 	for (const fileOnS3 of objects) {

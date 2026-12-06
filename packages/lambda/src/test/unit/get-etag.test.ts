@@ -72,3 +72,33 @@ test('recognizes an unchanged nested asset by its POSIX S3 key', async () => {
 		existingCount: 1,
 	});
 });
+
+test('does not rewrite literal backslashes in remote S3 keys', async () => {
+	temporaryDirectory = await mkdtemp(path.join(tmpdir(), 'remotion-etag-'));
+	const assetsDirectory = path.join(temporaryDirectory, 'assets');
+	await mkdir(assetsDirectory, {recursive: true});
+	const file = path.join(assetsDirectory, 'chunk.js');
+	await writeFile(file, 'console.log("chunk");\n');
+	const etag = await getEtagOfFile(file, () => undefined)();
+	const backslashObject: _Object = {
+		Key: 'sites/test/assets\\chunk.js',
+		ETag: etag,
+	};
+	const objects: _Object[] = [
+		{Key: 'sites/test/assets/chunk.js', ETag: etag},
+		backslashObject,
+	];
+
+	const operations = await getS3DiffOperations({
+		objects,
+		bundle: temporaryDirectory as string,
+		prefix: 'sites/test',
+		onProgress: () => undefined,
+	});
+
+	expect(operations).toEqual({
+		toDelete: [backslashObject],
+		toUpload: [],
+		existingCount: 1,
+	});
+});
