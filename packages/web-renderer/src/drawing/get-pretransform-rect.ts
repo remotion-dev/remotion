@@ -4,6 +4,13 @@
 const MAX_SCALE_FACTOR = 100;
 
 const isScaleTooBig = (matrix: DOMMatrix) => {
+	// Under perspective, homogeneous deltas at (0, 0) ignore division by w:
+	// an off-axis plane rotated 90deg can have m11 = m12 = 0 (or m21 = m22 = 0)
+	// while still covering a large area on screen.
+	if (matrix.m14 !== 0 || matrix.m24 !== 0) {
+		return false;
+	}
+
 	const origin = new DOMPoint(0, 0).matrixTransform(matrix);
 	const unitX = new DOMPoint(1, 0).matrixTransform(matrix);
 	const unitY = new DOMPoint(0, 1).matrixTransform(matrix);
@@ -78,12 +85,32 @@ export function getPreTransformRect(
 		{x: targetRect.x, y: targetRect.y + targetRect.height},
 	];
 
+	const isProjective = matrix.m14 !== 0 || matrix.m24 !== 0;
+	if (isProjective) {
+		// Determinant of the 3x3 plane-to-screen homography; zero means the plane
+		// is genuinely edge-on (passes through the viewer) or collapsed to a line.
+		const homographyDet =
+			matrix.m11 * (matrix.m22 * matrix.m44 - matrix.m42 * matrix.m24) -
+			matrix.m21 * (matrix.m12 * matrix.m44 - matrix.m42 * matrix.m14) +
+			matrix.m41 * (matrix.m12 * matrix.m24 - matrix.m22 * matrix.m14);
+		if (Math.abs(homographyDet) < 1e-10) {
+			return null;
+		}
+	}
+
 	// For perspective transforms, invert each corner individually
 	const invertedCorners: {x: number; y: number}[] = [];
 
 	for (const corner of corners) {
 		const inverted = invertProjectivePoint(corner.x, corner.y, matrix);
 		if (inverted === null) {
+			// Under perspective, det === 0 at a single corner of a non-singular
+			// homography means that corner lies on the plane's vanishing line
+			// (horizon), so the visible preimage is unbounded.
+			if (isProjective) {
+				return new DOMRect(-1e9, -1e9, 2e9, 2e9);
+			}
+
 			// Transform is degenerate at this point
 			return null;
 		}
