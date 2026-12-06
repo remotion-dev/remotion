@@ -22,10 +22,6 @@ type FakeAudioElement = HTMLAudioElement & {
 	__setCurrentTime: (t: number) => void;
 	__setPaused: (p: boolean) => void;
 	__setSeeking: (s: boolean) => void;
-	__setEnded: (e: boolean) => void;
-	__setMuted: (m: boolean) => void;
-	__setDuration: (d: number) => void;
-	__setReadyState: (r: number) => void;
 };
 
 const createFakeAudio = ({
@@ -34,6 +30,7 @@ const createFakeAudio = ({
 	seeking = false,
 	ended = false,
 	muted = false,
+	volume = 1,
 	duration = 20,
 	readyState = 4,
 }: {
@@ -42,6 +39,7 @@ const createFakeAudio = ({
 	seeking?: boolean;
 	ended?: boolean;
 	muted?: boolean;
+	volume?: number;
 	duration?: number;
 	readyState?: number;
 } = {}): FakeAudioElement => {
@@ -49,10 +47,8 @@ const createFakeAudio = ({
 	let _currentTime = currentTime;
 	let _paused = paused;
 	let _seeking = seeking;
-	let _ended = ended;
 	let _muted = muted;
-	let _duration = duration;
-	let _readyState = readyState;
+	let _volume = volume;
 
 	Object.defineProperties(el, {
 		currentTime: {
@@ -71,7 +67,7 @@ const createFakeAudio = ({
 			configurable: true,
 		},
 		ended: {
-			get: () => _ended,
+			get: () => ended,
 			configurable: true,
 		},
 		muted: {
@@ -81,12 +77,19 @@ const createFakeAudio = ({
 			},
 			configurable: true,
 		},
+		volume: {
+			get: () => _volume,
+			set: (v: number) => {
+				_volume = v;
+			},
+			configurable: true,
+		},
 		duration: {
-			get: () => _duration,
+			get: () => duration,
 			configurable: true,
 		},
 		readyState: {
-			get: () => _readyState,
+			get: () => readyState,
 			configurable: true,
 		},
 		error: {
@@ -105,22 +108,6 @@ const createFakeAudio = ({
 
 	el.__setSeeking = (s: boolean) => {
 		_seeking = s;
-	};
-
-	el.__setEnded = (e: boolean) => {
-		_ended = e;
-	};
-
-	el.__setMuted = (m: boolean) => {
-		_muted = m;
-	};
-
-	el.__setDuration = (d: number) => {
-		_duration = d;
-	};
-
-	el.__setReadyState = (r: number) => {
-		_readyState = r;
 	};
 
 	return el;
@@ -162,9 +149,11 @@ afterEach(() => {
 const mountAudioHook = ({
 	audio,
 	pauseWhenBuffering,
+	playing = true,
 }: {
 	audio: FakeAudioElement;
 	pauseWhenBuffering: boolean;
+	playing?: boolean;
 }) => {
 	let api: {
 		bufferUntilFirstFrame: (requestedTime: number) => void;
@@ -172,7 +161,7 @@ const mountAudioHook = ({
 	} | null = null;
 	let readPlayerBuffering = () => false;
 
-	const Harness: React.FC = () => {
+	const Harness: React.FC<{readonly isPlaying: boolean}> = ({isPlaying}) => {
 		const mediaRef = useRef<HTMLAudioElement | null>(audio);
 		const {isBuffering: isPlayerBuffering} = useContext(SetTimelineContext);
 		readPlayerBuffering = isPlayerBuffering;
@@ -181,26 +170,30 @@ const mountAudioHook = ({
 			mediaType: 'audio',
 			onVariableFpsVideoDetected: () => {},
 			pauseWhenBuffering,
+			playing: isPlaying,
 			logLevel: 'error',
 			mountTime: 0,
 		});
 		return null;
 	};
 
-	const result = render(
+	const renderTree = (isPlaying: boolean) => (
 		<RemotionEnvironmentContext.Provider value={previewEnvironment}>
 			<TimelineContextProvider frameState={null}>
 				<BufferingProvider>
-					<Harness />
+					<Harness isPlaying={isPlaying} />
 				</BufferingProvider>
 			</TimelineContextProvider>
-		</RemotionEnvironmentContext.Provider>,
+		</RemotionEnvironmentContext.Provider>
 	);
+
+	const result = render(renderTree(playing));
 
 	return {
 		bufferUntilFirstFrame: (t: number) => api!.bufferUntilFirstFrame(t),
 		isTagBuffering: () => api!.isBuffering(),
 		isPlayerBuffering: () => readPlayerBuffering(),
+		setPlaying: (isPlaying: boolean) => result.rerender(renderTree(isPlaying)),
 		unmount: result.unmount,
 	};
 };
@@ -296,12 +289,38 @@ test('unblocks audio buffering on pause, ended, error, timeupdate, or unmount', 
 	});
 	expect(h3.isPlayerBuffering()).toBe(true);
 	act(() => {
-		h3.unmount();
+		audio3.dispatchEvent(new Event('ended'));
+	});
+	expect(h3.isTagBuffering()).toBe(false);
+	expect(h3.isPlayerBuffering()).toBe(false);
+	h3.unmount();
+
+	const audio4 = createFakeAudio({currentTime: 1});
+	const h4 = mountAudioHook({audio: audio4, pauseWhenBuffering: true});
+	act(() => {
+		h4.bufferUntilFirstFrame(1);
+	});
+	expect(h4.isPlayerBuffering()).toBe(true);
+	act(() => {
+		audio4.dispatchEvent(new Event('error'));
+	});
+	expect(h4.isTagBuffering()).toBe(false);
+	expect(h4.isPlayerBuffering()).toBe(false);
+	h4.unmount();
+
+	const audio5 = createFakeAudio({currentTime: 1});
+	const h5 = mountAudioHook({audio: audio5, pauseWhenBuffering: true});
+	act(() => {
+		h5.bufferUntilFirstFrame(1);
+	});
+	expect(h5.isPlayerBuffering()).toBe(true);
+	act(() => {
+		h5.unmount();
 	});
 	expect(rafQueue.size).toBe(0);
 });
 
-test('does not leak blocks on repeated calls and skips when muted, ended, or pauseWhenBuffering is false', () => {
+test('does not leak blocks on repeated calls and skips when muted, zero-volume, ended, or pauseWhenBuffering is false', () => {
 	const mutedAudio = createFakeAudio({currentTime: 1, muted: true});
 	const hMuted = mountAudioHook({audio: mutedAudio, pauseWhenBuffering: true});
 	act(() => {
@@ -309,6 +328,17 @@ test('does not leak blocks on repeated calls and skips when muted, ended, or pau
 	});
 	expect(hMuted.isPlayerBuffering()).toBe(false);
 	hMuted.unmount();
+
+	const silentAudio = createFakeAudio({currentTime: 1, volume: 0});
+	const hSilent = mountAudioHook({
+		audio: silentAudio,
+		pauseWhenBuffering: true,
+	});
+	act(() => {
+		hSilent.bufferUntilFirstFrame(1);
+	});
+	expect(hSilent.isPlayerBuffering()).toBe(false);
+	hSilent.unmount();
 
 	const disabledAudio = createFakeAudio({currentTime: 1});
 	const hDisabled = mountAudioHook({
@@ -342,4 +372,118 @@ test('does not leak blocks on repeated calls and skips when muted, ended, or pau
 	});
 	expect(hRepeat.isPlayerBuffering()).toBe(false);
 	hRepeat.unmount();
+});
+
+test('settles without ping-pong when both audio and video buffer on startup, and resets after pause', () => {
+	const audio = createFakeAudio({currentTime: 0, readyState: 4});
+	const video = document.createElement('video');
+	let videoFrameCb: VideoFrameRequestCallback | null = null;
+	Object.defineProperties(video, {
+		readyState: {get: () => 1, configurable: true},
+	});
+	video.requestVideoFrameCallback = (cb: VideoFrameRequestCallback) => {
+		videoFrameCb = cb;
+		return 1;
+	};
+
+	video.cancelVideoFrameCallback = () => {
+		videoFrameCb = null;
+	};
+
+	let audioApi: ReturnType<typeof useBufferUntilFirstFrame> | null = null;
+	let videoApi: ReturnType<typeof useBufferUntilFirstFrame> | null = null;
+	let readPlayerBuffering = () => false;
+
+	const DualHarness: React.FC<{readonly isPlaying: boolean}> = ({
+		isPlaying,
+	}) => {
+		const audioRef = useRef<HTMLAudioElement | null>(audio);
+		const videoRef = useRef<HTMLVideoElement | null>(video);
+		const {isBuffering: isPlayerBuffering} = useContext(SetTimelineContext);
+		readPlayerBuffering = isPlayerBuffering;
+
+		audioApi = useBufferUntilFirstFrame({
+			mediaRef: audioRef,
+			mediaType: 'audio',
+			onVariableFpsVideoDetected: () => {},
+			pauseWhenBuffering: true,
+			playing: isPlaying,
+			logLevel: 'error',
+			mountTime: 0,
+		});
+		videoApi = useBufferUntilFirstFrame({
+			mediaRef: videoRef,
+			mediaType: 'video',
+			onVariableFpsVideoDetected: () => {},
+			pauseWhenBuffering: true,
+			playing: isPlaying,
+			logLevel: 'error',
+			mountTime: 0,
+		});
+		return null;
+	};
+
+	const renderDual = (isPlaying: boolean) => (
+		<RemotionEnvironmentContext.Provider value={previewEnvironment}>
+			<TimelineContextProvider frameState={null}>
+				<BufferingProvider>
+					<DualHarness isPlaying={isPlaying} />
+				</BufferingProvider>
+			</TimelineContextProvider>
+		</RemotionEnvironmentContext.Provider>
+	);
+
+	const {rerender, unmount} = render(renderDual(true));
+
+	// 1. Audio starts buffering at t=0, advances clock, and unblocks.
+	act(() => {
+		audioApi!.bufferUntilFirstFrame(0);
+	});
+	expect(readPlayerBuffering()).toBe(true);
+	audio.__setCurrentTime(0.02);
+	act(() => {
+		flushRaf();
+	});
+	expect(readPlayerBuffering()).toBe(false);
+
+	// 2. Sibling video now buffers at t=0 (as on Safari), which pauses audio and
+	//    then resumes it at t=0 once the video's first frame arrives.
+	act(() => {
+		videoApi!.bufferUntilFirstFrame(0);
+	});
+	expect(readPlayerBuffering()).toBe(true);
+	act(() => {
+		videoFrameCb?.(0, {
+			mediaTime: 0,
+			presentationTime: 0,
+			expectedDisplayTime: 0,
+			width: 100,
+			height: 100,
+			presentedFrames: 1,
+		});
+	});
+	expect(readPlayerBuffering()).toBe(false);
+
+	// 3. Audio resumes at the same requestedTime (0) -> must NOT re-block.
+	act(() => {
+		audioApi!.bufferUntilFirstFrame(0);
+	});
+	expect(audioApi!.isBuffering()).toBe(false);
+	expect(readPlayerBuffering()).toBe(false);
+
+	// 4. Pausing and replaying resets the warmed position so fresh play waits again.
+	act(() => {
+		rerender(renderDual(false));
+	});
+	act(() => {
+		rerender(renderDual(true));
+	});
+	audio.__setCurrentTime(0);
+	act(() => {
+		audioApi!.bufferUntilFirstFrame(0);
+	});
+	expect(audioApi!.isBuffering()).toBe(true);
+	expect(readPlayerBuffering()).toBe(true);
+
+	unmount();
 });

@@ -9,6 +9,7 @@ export const useBufferUntilFirstFrame = ({
 	mediaType,
 	onVariableFpsVideoDetected,
 	pauseWhenBuffering,
+	playing,
 	logLevel,
 	mountTime,
 }: {
@@ -16,12 +17,20 @@ export const useBufferUntilFirstFrame = ({
 	mediaType: 'video' | 'audio';
 	onVariableFpsVideoDetected: () => void;
 	pauseWhenBuffering: boolean;
+	playing: boolean;
 	logLevel: LogLevel;
 	mountTime: number | null;
 }) => {
 	const bufferingRef = useRef<boolean>(false);
 	const cleanupRef = useRef<(() => void) | null>(null);
+	const lastAudioWarmedTimeRef = useRef<number | null>(null);
 	const {delayPlayback} = useBufferState();
+
+	useEffect(() => {
+		if (!playing) {
+			lastAudioWarmedTimeRef.current = null;
+		}
+	}, [playing]);
 
 	useEffect(() => {
 		return () => {
@@ -47,11 +56,19 @@ export const useBufferUntilFirstFrame = ({
 				const audio = current;
 				if (
 					audio.muted ||
+					audio.volume === 0 ||
 					audio.ended ||
 					audio.error !== null ||
 					(!Number.isNaN(audio.duration) &&
 						Number.isFinite(audio.duration) &&
 						requestedTime >= audio.duration)
+				) {
+					return;
+				}
+
+				if (
+					lastAudioWarmedTimeRef.current !== null &&
+					Math.abs(requestedTime - lastAudioWarmedTimeRef.current) < 0.05
 				) {
 					return;
 				}
@@ -112,6 +129,7 @@ export const useBufferUntilFirstFrame = ({
 					} else if (audio.currentTime < referenceTime) {
 						referenceTime = audio.currentTime;
 					} else if (audio.currentTime > referenceTime) {
+						lastAudioWarmedTimeRef.current = requestedTime;
 						unblockAudio();
 						return;
 					}

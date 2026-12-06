@@ -139,6 +139,7 @@ export const useMediaPlayback = ({
 		mediaType,
 		onVariableFpsVideoDetected,
 		pauseWhenBuffering,
+		playing,
 		logLevel,
 		mountTime,
 	});
