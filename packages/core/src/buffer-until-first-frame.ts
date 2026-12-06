@@ -1,4 +1,4 @@
-import {useCallback, useMemo, useRef} from 'react';
+import {useCallback, useEffect, useMemo, useRef} from 'react';
 import type {LogLevel} from './log';
 import {playbackLogging} from './playback-logging';
 import {useBufferState} from './use-buffer-state';
@@ -20,35 +20,139 @@ export const useBufferUntilFirstFrame = ({
 	mountTime: number | null;
 }) => {
 	const bufferingRef = useRef<boolean>(false);
+	const cleanupRef = useRef<(() => void) | null>(null);
 	const {delayPlayback} = useBufferState();
+
+	useEffect(() => {
+		return () => {
+			cleanupRef.current?.();
+		};
+	}, []);
 
 	const bufferUntilFirstFrame = useCallback(
 		(requestedTime: number) => {
-			if (mediaType !== 'video') {
-				return;
-			}
+			cleanupRef.current?.();
 
 			if (!pauseWhenBuffering) {
 				return;
 			}
 
-			const current = mediaRef.current as HTMLVideoElement | null;
+			const {current} = mediaRef;
 
 			if (!current) {
 				return;
 			}
 
-			if (current.readyState >= current.HAVE_FUTURE_DATA && !isSafari()) {
+			if (mediaType === 'audio') {
+				const audio = current;
+				if (
+					audio.muted ||
+					audio.ended ||
+					audio.error !== null ||
+					(!Number.isNaN(audio.duration) &&
+						Number.isFinite(audio.duration) &&
+						requestedTime >= audio.duration)
+				) {
+					return;
+				}
+
+				bufferingRef.current = true;
+
 				playbackLogging({
 					logLevel,
-					message: `Not using buffer until first frame, because readyState is ${current.readyState} and is not Safari or Desktop Chrome`,
+					message: `Buffering ${audio.src} until audio playback advances`,
+					mountTime,
+					tag: 'buffer',
+				});
+
+				const audioPlayback = delayPlayback();
+				let audioUnblocked = false;
+				let rafId: number | null = null;
+				let referenceTime = audio.currentTime;
+				let checkAudioClock: () => void = () => {};
+
+				const unblockAudio = () => {
+					if (audioUnblocked) {
+						return;
+					}
+
+					audioUnblocked = true;
+					if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+						cancelAnimationFrame(rafId);
+						rafId = null;
+					}
+
+					audio.removeEventListener('ended', unblockAudio);
+					audio.removeEventListener('pause', unblockAudio);
+					audio.removeEventListener('error', unblockAudio);
+					audio.removeEventListener('timeupdate', checkAudioClock);
+					bufferingRef.current = false;
+					if (cleanupRef.current === unblockAudio) {
+						cleanupRef.current = null;
+					}
+
+					audioPlayback.unblock();
+				};
+
+				// Chrome keeps an <audio> element's currentTime frozen while the audio
+				// output device spins up (e.g. ~50ms on speakers, ~200-270ms on Bluetooth),
+				// even when readyState is already HAVE_ENOUGH_DATA.
+				checkAudioClock = () => {
+					if (audioUnblocked) {
+						return;
+					}
+
+					if (audio.paused || audio.ended || audio.error !== null) {
+						unblockAudio();
+						return;
+					}
+
+					if (audio.seeking) {
+						referenceTime = audio.currentTime;
+					} else if (audio.currentTime < referenceTime) {
+						referenceTime = audio.currentTime;
+					} else if (audio.currentTime > referenceTime) {
+						unblockAudio();
+						return;
+					}
+
+					if (rafId === null && typeof requestAnimationFrame === 'function') {
+						rafId = requestAnimationFrame(() => {
+							rafId = null;
+							checkAudioClock();
+						});
+					}
+				};
+
+				cleanupRef.current = unblockAudio;
+				audio.addEventListener('ended', unblockAudio, {once: true});
+				audio.addEventListener('pause', unblockAudio, {once: true});
+				audio.addEventListener('error', unblockAudio, {once: true});
+				audio.addEventListener('timeupdate', checkAudioClock);
+
+				if (typeof requestAnimationFrame === 'function') {
+					rafId = requestAnimationFrame(() => {
+						rafId = null;
+						checkAudioClock();
+					});
+				}
+
+				return;
+			}
+
+			const video = current as HTMLVideoElement;
+
+			if (video.readyState >= video.HAVE_FUTURE_DATA && !isSafari()) {
+				playbackLogging({
+					logLevel,
+					message: `Not using buffer until first frame, because readyState is ${video.readyState} and is not Safari or Desktop Chrome`,
 					mountTime,
 					tag: 'buffer',
 				});
 				return;
 			}
 
-			if (!current.requestVideoFrameCallback) {
+			if (!video.requestVideoFrameCallback) {
 				playbackLogging({
 					logLevel,
 					message: `Not using buffer until first frame, because requestVideoFrameCallback is not supported`,
@@ -62,31 +166,44 @@ export const useBufferUntilFirstFrame = ({
 
 			playbackLogging({
 				logLevel,
-				message: `Buffering ${mediaRef.current?.src} until the first frame is received`,
+				message: `Buffering ${video.src} until the first frame is received`,
 				mountTime,
 				tag: 'buffer',
 			});
 
 			const playback = delayPlayback();
+			let unblocked = false;
+			let videoFrameCallbackId: number | null = null;
 
 			const unblock = () => {
-				playback.unblock();
-				current.removeEventListener('ended', unblock, {
-					// @ts-expect-error
-					once: true,
-				});
-				current.removeEventListener('pause', unblock, {
-					// @ts-expect-error
-					once: true,
-				});
+				if (unblocked) {
+					return;
+				}
+
+				unblocked = true;
+				if (
+					videoFrameCallbackId !== null &&
+					typeof video.cancelVideoFrameCallback === 'function'
+				) {
+					video.cancelVideoFrameCallback(videoFrameCallbackId);
+					videoFrameCallbackId = null;
+				}
+
+				video.removeEventListener('ended', unblock);
+				video.removeEventListener('pause', unblock);
+				video.removeEventListener('canplay', unblock);
 				bufferingRef.current = false;
+				if (cleanupRef.current === unblock) {
+					cleanupRef.current = null;
+				}
+
+				playback.unblock();
 			};
 
-			const onEndedOrPauseOrCanPlay = () => {
-				unblock();
-			};
+			cleanupRef.current = unblock;
 
-			current.requestVideoFrameCallback((_, info) => {
+			videoFrameCallbackId = video.requestVideoFrameCallback((_, info) => {
+				videoFrameCallbackId = null;
 				const differenceFromRequested = Math.abs(
 					info.mediaTime - requestedTime,
 				);
@@ -97,11 +214,9 @@ export const useBufferUntilFirstFrame = ({
 				unblock();
 			});
 
-			current.addEventListener('ended', onEndedOrPauseOrCanPlay, {once: true});
-			current.addEventListener('pause', onEndedOrPauseOrCanPlay, {once: true});
-			current.addEventListener('canplay', onEndedOrPauseOrCanPlay, {
-				once: true,
-			});
+			video.addEventListener('ended', unblock, {once: true});
+			video.addEventListener('pause', unblock, {once: true});
+			video.addEventListener('canplay', unblock, {once: true});
 		},
 		[
 			delayPlayback,

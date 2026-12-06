@@ -261,10 +261,6 @@ export const useMediaPlayback = ({
 			});
 			lastSeekDueToShift.current = lastSeek.current;
 
-			if (action.bufferUntilFirstFrame) {
-				bufferUntilFirstFrame(action.shouldBeTime);
-			}
-
 			if (action.playReason !== null) {
 				playAndHandleNotAllowedError({
 					mediaRef,
@@ -275,6 +271,10 @@ export const useMediaPlayback = ({
 					reason: action.playReason,
 					isPlayer: env.isPlayer,
 				});
+			}
+
+			if (action.bufferUntilFirstFrame) {
+				bufferUntilFirstFrame(action.shouldBeTime);
 			}
 
 			if (action.warnAboutNonSeekable) {
