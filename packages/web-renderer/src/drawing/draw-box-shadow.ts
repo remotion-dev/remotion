@@ -282,44 +282,54 @@ export const drawBorderRadius = ({
 		);
 		const leftOffset = rect.left - newLeft;
 		const topOffset = rect.top - newTop;
-		const newCanvas = new OffscreenCanvas(
-			newRight - newLeft,
-			newBottom - newTop,
-		);
-		const newCtx = newCanvas.getContext('2d');
-		if (!newCtx) throw new Error('Failed to get context');
+		const outerCanvasWidth = newRight - newLeft;
+		const outerCanvasHeight = newBottom - newTop;
+		if (
+			outerCanvasWidth > 16384 ||
+			outerCanvasHeight > 16384 ||
+			outerCanvasWidth * outerCanvasHeight > 16_777_216
+		) {
+			continue;
+		}
 
-		// Apply shadow properties to canvas
-		newCtx.shadowBlur = shadow.blurRadius;
-		newCtx.shadowColor = shadow.color;
-		newCtx.shadowOffsetX = shadow.offsetX + newCanvas.width * 2;
-		newCtx.shadowOffsetY = shadow.offsetY;
+		const newCanvas = new OffscreenCanvas(outerCanvasWidth, outerCanvasHeight);
+		try {
+			const newCtx = newCanvas.getContext('2d');
+			if (!newCtx) throw new Error('Failed to get context');
 
-		newCtx.fillStyle = 'black';
-		drawRoundedRectPath({
-			ctx: newCtx,
-			x: leftOffset - spread - newCanvas.width * 2,
-			y: topOffset - spread,
-			width,
-			height,
-			borderRadius: shadowRadius,
-		});
-		newCtx.fill();
+			newCtx.shadowBlur = shadow.blurRadius;
+			newCtx.shadowColor = shadow.color;
+			newCtx.shadowOffsetX = shadow.offsetX + newCanvas.width * 2;
+			newCtx.shadowOffsetY = shadow.offsetY;
 
-		// Cut out the shape, leaving only shadow
-		newCtx.shadowColor = 'transparent';
-		newCtx.globalCompositeOperation = 'destination-out';
+			newCtx.fillStyle = 'black';
+			drawRoundedRectPath({
+				ctx: newCtx,
+				x: leftOffset - spread - newCanvas.width * 2,
+				y: topOffset - spread,
+				width,
+				height,
+				borderRadius: shadowRadius,
+			});
+			newCtx.fill();
 
-		drawRoundedRectPath({
-			ctx: newCtx,
-			x: leftOffset,
-			y: topOffset,
-			width: rect.width,
-			height: rect.height,
-			borderRadius,
-		});
-		newCtx.fill();
+			newCtx.shadowColor = 'transparent';
+			newCtx.globalCompositeOperation = 'destination-out';
 
-		ctx.drawImage(newCanvas, rect.left - leftOffset, rect.top - topOffset);
+			drawRoundedRectPath({
+				ctx: newCtx,
+				x: leftOffset,
+				y: topOffset,
+				width: rect.width,
+				height: rect.height,
+				borderRadius,
+			});
+			newCtx.fill();
+
+			ctx.drawImage(newCanvas, rect.left - leftOffset, rect.top - topOffset);
+		} finally {
+			newCanvas.width = 0;
+			newCanvas.height = 0;
+		}
 	}
 };
