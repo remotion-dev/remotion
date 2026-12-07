@@ -226,6 +226,7 @@ const COMMON_EDITORS_OSX: Record<string, Editor> = {
 	'/Applications/Visual Studio Code - Insiders.app/Contents/MacOS/Electron':
 		'code-insiders',
 	'/Applications/VSCodium.app/Contents/MacOS/Electron': 'vscodium',
+	'/Applications/Grok Build.app/Contents/MacOS/Cursor': 'cursor',
 	'/Applications/Cursor.app/Contents/MacOS/Cursor': 'cursor',
 	'/Applications/Zed.app/Contents/MacOS/zed':
 		'/Applications/Zed.app/Contents/MacOS/cli',

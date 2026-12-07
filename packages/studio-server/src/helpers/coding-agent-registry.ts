@@ -160,7 +160,7 @@ const codingAgentDefinitions = {
 		nameWithType: 'Grok Build Agent',
 		darwin: {
 			bundleIdentifiers: ['com.todesktop.230313mzl4w4u92'],
-			applicationNames: ['Cursor.app'],
+			applicationNames: ['Grok Build.app', 'Cursor.app'],
 		},
 		linux: [
 			{

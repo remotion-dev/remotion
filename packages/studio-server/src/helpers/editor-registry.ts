@@ -145,7 +145,7 @@ const editorDefinitions = {
 				name: 'Grok Build',
 				nameWithType: 'Grok Build Editor',
 				bundleIdentifiers: ['com.todesktop.230313mzl4w4u92'],
-				applicationNames: ['Cursor.app'],
+				applicationNames: ['Grok Build.app', 'Cursor.app'],
 				executable: 'Contents/Resources/app/bin/cursor',
 				command: 'cursor',
 			},

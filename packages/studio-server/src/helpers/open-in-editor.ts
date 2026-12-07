@@ -71,6 +71,7 @@ const displayNameForEditor: Record<string, string> = {
 	'/Applications/Sublime Text.app/Contents/SharedSupport/bin/subl':
 		'Sublime Text',
 	'/Applications/WebStorm.app/Contents/MacOS/webstorm': 'WebStorm',
+	'/Applications/Grok Build.app/Contents/MacOS/Cursor': 'Grok Build Editor',
 	'/Applications/Cursor.app/Contents/MacOS/Cursor': 'Grok Build Editor',
 	'/Applications/Windsurf.app/Contents/MacOS/Windsurf': 'Windsurf',
 	'Brackets.exe': 'Brackets',
@@ -170,6 +171,7 @@ const COMMON_EDITORS_OSX: Record<string, Editor> = {
 	'/Applications/Visual Studio Code - Insiders.app/Contents/MacOS/Electron':
 		'code-insiders',
 	'/Applications/VSCodium.app/Contents/MacOS/Electron': 'vscodium',
+	'/Applications/Grok Build.app/Contents/MacOS/Cursor': 'cursor',
 	'/Applications/Cursor.app/Contents/MacOS/Cursor': 'cursor',
 	'/Applications/Windsurf.app/Contents/MacOS/Electron': 'windsurf',
 	'/Applications/Zed.app/Contents/MacOS/zed':

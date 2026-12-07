@@ -219,7 +219,7 @@ test('prefills editable macOS coding agents without submitting to Copilot', () =
 	expect(
 		getCodingAgentLaunchCommands({
 			codingAgent: {
-				applicationPath: '/Applications/Cursor.app',
+				applicationPath: '/Applications/Grok Build.app',
 				id: 'cursor',
 				launchMode: 'direct',
 				name: 'Grok Build',
@@ -232,7 +232,7 @@ test('prefills editable macOS coding agents without submitting to Copilot', () =
 		}),
 	).toEqual([
 		{
-			command: '/Applications/Cursor.app/Contents/Resources/app/bin/cursor',
+			command: '/Applications/Grok Build.app/Contents/Resources/app/bin/cursor',
 			args: ['--glass', '--suppress-popups-on-startup', projectPath],
 			cwd: null,
 			waitForExit: true,
