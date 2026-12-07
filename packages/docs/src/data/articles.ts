@@ -154,7 +154,7 @@ export const articles = [
 	},
 	{
 		id: 'agents/skills-over-mcp',
-		title: 'Skills-over-MCP',
+		title: 'Skills over MCP',
 		relativePath: 'docs/agents/skills-over-mcp.mdx',
 		compId: 'articles-docs-agents-skills-over-mcp',
 		crumb: 'Agents',

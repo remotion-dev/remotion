@@ -23,7 +23,7 @@ export const TableOfContents: React.FC = () => {
 					<div>Use the chatbot to get help with Remotion</div>
 				</TOCItem>
 				<TOCItem link="/docs/agents/skills-over-mcp">
-					<strong>Skills-over-MCP</strong>
+					<strong>Skills over MCP</strong>
 					<div>Load Remotion Agent Skills from an MCP server</div>
 				</TOCItem>
 			</Grid>
