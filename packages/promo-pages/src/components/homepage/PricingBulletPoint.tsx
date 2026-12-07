@@ -1,5 +1,5 @@
 import React from 'react';
-import {NotSupported, Supported} from '../SupportStatus';
+import {Supported} from '../SupportStatus';
 
 const container: React.CSSProperties = {
 	display: 'flex',
@@ -16,7 +16,20 @@ export const PricingBulletPoint: React.FC<{
 	return (
 		<div style={container}>
 			<span style={{display: 'flex', marginTop: 4}}>
-				{checked ? <Supported /> : <NotSupported />}
+				{checked ? (
+					<Supported />
+				) : (
+					<span
+						aria-hidden="true"
+						style={{
+							width: 20,
+							height: 20,
+							borderRadius: '50%',
+							backgroundColor: 'var(--footer-border)',
+							flexShrink: 0,
+						}}
+					/>
+				)}
 			</span>
 			<div className={'fontbrand text-lg	'}>
 				{text}
