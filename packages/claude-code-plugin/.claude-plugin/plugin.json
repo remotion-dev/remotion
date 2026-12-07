@@ -10,7 +10,6 @@
 		"url": "https://remotion.dev"
 	},
 	"homepage": "https://www.remotion.dev/docs/agents/claude-code-plugin",
-	"privacyPolicyUrl": "https://www.remotion.dev/docs/privacy-4-0",
 	"repository": "https://github.com/remotion-dev/claude-code-plugin",
 	"license": "MIT",
 	"skills": "./skills/",
