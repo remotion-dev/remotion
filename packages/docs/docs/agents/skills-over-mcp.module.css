@@ -1,9 +1,9 @@
-.compatibility li:has(> svg:first-child) {
+.compatibility li {
 	position: relative;
 	list-style: none;
 }
 
-.compatibility li > svg:first-child {
+.compatibility li > [aria-hidden='true']:first-child {
 	position: absolute;
 	inset-inline-end: calc(100% + 0.4em);
 	top: 0.5lh;

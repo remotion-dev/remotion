@@ -13,8 +13,11 @@ const greyCircle: React.CSSProperties = {
 	borderRadius: 10,
 	backgroundColor: 'var(--footer-border)',
 	flexShrink: 0,
-	marginTop: 4,
 };
+
+export const PricingGreyDot: React.FC<{readonly marginTop: number}> = ({
+	marginTop,
+}) => <span aria-hidden="true" style={{...greyCircle, marginTop}} />;
 
 export const PricingCheckmark: React.FC<{readonly marginTop: number}> = ({
 	marginTop,
@@ -51,7 +54,7 @@ export const PricingBulletPoint: React.FC<{
 			{checked ? (
 				<PricingCheckmark marginTop={4} />
 			) : (
-				<div style={greyCircle} />
+				<PricingGreyDot marginTop={4} />
 			)}
 			<div className={'fontbrand text-lg	'}>
 				{text}
