@@ -1837,6 +1837,7 @@ const sidebars: SidebarsConfig = {
 			collapsed: true,
 			items: [
 				'license/pricing',
+				'license/enterprise',
 				{
 					type: 'link',
 					href: '/license/quiz',
