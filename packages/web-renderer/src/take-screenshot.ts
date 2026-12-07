@@ -88,7 +88,12 @@ const contains3dTransform = (element: HTMLElement) => {
 			ancestor !== null;
 			ancestor = ancestor.parentElement
 		) {
-			if (readStyle(ancestor).display === 'none') {
+			const ancestorStyle = readStyle(ancestor);
+			if (
+				ancestorStyle.display === 'none' ||
+				(ancestorStyle.display !== 'contents' &&
+					parseFloat(ancestorStyle.opacity) === 0)
+			) {
 				visible = false;
 				break;
 			}

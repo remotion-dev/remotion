@@ -1,3 +1,4 @@
+import {splitAtTopLevel} from './background-image-rect';
 import {getSvgClipForPrecompositing} from './clip-path';
 import {hasAnyTransformCssValue, hasTransformCssValue} from './has-transform';
 import {preserves3d} from './isolation';
@@ -200,7 +201,10 @@ const makeTransformResetter = (element: HTMLElement | SVGElement) => {
 			element.style.scale = 'none';
 			element.style.rotate = 'none';
 			// Only drop Z, because X and Y are measured by getBoundingClientRect()
-			element.style.translate = translate.split(' ').slice(0, 2).join(' ');
+			element.style.translate = splitAtTopLevel(translate.trim(), ' ')
+				.filter(Boolean)
+				.slice(0, 2)
+				.join(' ');
 		}
 
 		return () => {
@@ -380,7 +384,12 @@ export const calculateTransforms = ({
 			inheritsPerspective &&= transformStyle.preserves3d;
 		}
 
-		const translateZ = parseFloat(transformStyle.translate.split(' ')[2]) || 0;
+		const translateParts = splitAtTopLevel(
+			transformStyle.translate.trim(),
+			' ',
+		).filter(Boolean);
+		const translateZ =
+			translateParts.length === 3 ? parseFloat(translateParts[2]) || 0 : 0;
 		const hasApplicableTransformCssValue =
 			canApplyCssTransforms({computedStyle: transformStyle, element: parent}) &&
 			(hasAnyTransformCssValue(transformStyle) || translateZ !== 0);
@@ -397,7 +406,7 @@ export const calculateTransforms = ({
 					: makeDOMMatrix(toParse);
 
 			const resetTransforms = makeTransformResetter(parent);
-			const {scale, rotate} = parent.style;
+			const {scale, rotate} = transformStyle;
 			const additionalMatrices: DOMMatrix[] = [];
 
 			// The order of transformations is:
