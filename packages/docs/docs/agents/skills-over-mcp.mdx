@@ -1,0 +1,37 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-agents-skills-over-mcp.png
+title: Skills-over-MCP
+crumb: 'Agents'
+---
+
+import styles from './skills-over-mcp.module.css';
+import {NotSupported, Supported} from '../../../promo-pages/src/components/SupportStatus';
+
+<ExperimentalBadge>
+  <p>Skills-over-MCP is an experimental extension to the Model Context Protocol.</p>
+</ExperimentalBadge>
+
+Compatible agents can discover and read [Remotion Agent Skills](/docs/agents/skills) directly from `https://remotion.dev/mcp`. Add the endpoint as a Streamable HTTP server, then ask your agent to use a skill such as <Skill>/remotion-captions</Skill>.
+
+## Client compatibility
+
+Client support as of December 7, 2026.
+
+<div className={styles.compatibility}>
+
+- <Supported /> [Claude Code](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers) — Beta in 2.1.331 and later, in the terminal and the desktop Code tab.
+- <Supported /> [Claude on the web](https://claude.com/changelog/mcp-servers-now-deliver-skills) — Beta on Pro, Max, and Ultra. Team requires admin approval. Enterprise web support is pending.
+- <Supported /> [GitHub Copilot in VS Code](https://techcommunity.microsoft.com/blog/azuredevcommunityblog/skills-over-mcp-are-now-available-in-vs-code/4574580) — Enabled by default in VS Code 1.147 and later. Approve skills from the server on first use.
+- <Supported /> [GitHub Copilot CLI](https://github.com/github/github-mcp-server/blob/main/docs/feature-flags.md#mcp-skills) — Experimental on compatible builds with `MCP_SKILLS=true`.
+- <NotSupported /> GitHub Copilot app — Skills over MCP is not supported.
+- <NotSupported /> ChatGPT and Codex — Planned.
+- <NotSupported /> OpenCode — In development behind the `mcp_skills` flag.
+- <NotSupported /> Cursor and Kimi Code — Native support is unconfirmed.
+
+</div>
+
+See the [MCP working group's client list](https://github.com/modelcontextprotocol/ext-skills/blob/main/docs/implementations.md#hosts-including-agent-harnesses-ides-and-web-applications) for other clients. You can also [install Remotion Agent Skills locally](/docs/agents/skills).
+
+## See also
+
+- [MCP server](/docs/license/mcp)
