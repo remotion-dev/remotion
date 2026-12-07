@@ -1,17 +1,14 @@
 import {
 	appendFileSync,
-	cpSync,
 	existsSync,
 	mkdirSync,
 	readFileSync,
-	readdirSync,
 	rmSync,
-	statSync,
 	writeFileSync,
 } from 'fs';
 import {join, resolve} from 'path';
 import {fileURLToPath} from 'url';
-import {prepareEmbeddedSkills} from '../skills/scripts/prepare-embedded-skills';
+import {copyPluginSkills} from '../skills/scripts/copy-plugin-skills';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const clientArgument = process.argv.find((argument) =>
@@ -34,21 +31,6 @@ if (existsSync(skillsOut)) {
 	rmSync(skillsOut, {recursive: true});
 }
 mkdirSync(skillsOut, {recursive: true});
-
-function copySkillDir(src: string, destName: string) {
-	const dest = join(skillsOut, destName);
-	cpSync(src, dest, {
-		recursive: true,
-		dereference: true,
-		filter: (source) => {
-			if (source.endsWith('.tsx')) {
-				return false;
-			}
-			return true;
-		},
-	});
-	console.log(`  Copied ${destName}`);
-}
 
 const addCodexOnlyInstructions = () => {
 	const remotionSkill = join(skillsOut, 'remotion-best-practices', 'SKILL.md');
@@ -142,15 +124,11 @@ console.log(
 );
 
 if (existsSync(packagesSkillsDir)) {
-	const skillFolders = readdirSync(packagesSkillsDir).filter((f) =>
-		statSync(join(packagesSkillsDir, f)).isDirectory(),
+	copyPluginSkills(
+		packagesSkillsDir,
+		skillsOut,
+		(file) => !file.endsWith('.tsx'),
 	);
-
-	console.log(`From packages/skills/skills/ (${skillFolders.length} skills):`);
-	for (const folder of skillFolders) {
-		copySkillDir(join(packagesSkillsDir, folder), folder);
-	}
-	prepareEmbeddedSkills(skillsOut);
 	if (client === 'codex') {
 		addCodexOnlyInstructions();
 	}
