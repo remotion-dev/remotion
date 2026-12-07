@@ -325,7 +325,7 @@ export const Editor: React.FC<{
   sequencePropStatusResolverRef.current = (nodePathInfo, keys) => {
     const node = getNodeReference({ type: "sequence", nodePathInfo });
     const current =
-      node && host ? host.controller.getCurrentSequenceNodePath(node) : null;
+      node && host ? host.sourceVersions.getCurrentNode(node) : null;
     return getSequencePropStatuses({
       project,
       node:

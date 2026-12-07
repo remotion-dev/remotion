@@ -149,7 +149,7 @@ export const useCompiler = ({
           // Newer edits may be queued, but every compiled bundle must be
           // applied because the next Fast Refresh update builds on it.
           await host.applyBundle(bundle, () =>
-            host.controller.setMountedSourceVersion(
+            host.sourceVersions.setMounted(
               getSourceVersion(nextFiles),
             ),
           );

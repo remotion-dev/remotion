@@ -24,6 +24,7 @@ import type {
   PreviewKeyEvent,
   PreviewOptions,
 } from "./bridge";
+import { createSourceVersionTracker } from "./source-versions";
 
 type PreviewState = {
   root: React.FC | null;
@@ -245,6 +246,7 @@ export const createPreviewHost: CreatePreviewHost = ({
 
   const store = createPreviewStore();
   const controller = createCanvasController();
+  const sourceVersions = createSourceVersionTracker(controller);
   const runtime = createBrowserBundleRuntime();
   let disposed = false;
   let waiters: {
@@ -438,6 +440,7 @@ export const createPreviewHost: CreatePreviewHost = ({
 
   return {
     controller,
+    sourceVersions,
     applyBundle: async (bundle, applySourceTransition) => {
       if (disposed) {
         throw new Error("The preview was disposed.");

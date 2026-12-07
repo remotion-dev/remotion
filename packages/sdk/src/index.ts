@@ -8,14 +8,7 @@ export type {
 	CanvasController,
 	CanvasOverridesController,
 } from './canvas-controller';
-export {remapCanvasSelection} from './sequence-node-path-remapping';
-export type {
-	CanvasCurrentSequenceNodePath,
-	CanvasSequenceNodePathRemapping,
-	CanvasSequenceNodeReference,
-	CanvasSourceChange,
-	CanvasSourceVersion,
-} from './sequence-node-path-remapping';
+export type {CanvasSequenceNodePathRemapping} from './sequence-node-path-remapping';
 export {
 	createCanvasHoverController,
 	useCanvasHover,

@@ -159,7 +159,7 @@ export const useEditorActions = ({
         for (const { before, after } of snapshot.rebased)
           keepSourceVersion(before, after);
         const changedFiles = getChangedFiles(previous.files, snapshot.files);
-        ref.current.host?.controller.queueSourceChange({
+        ref.current.host?.sourceVersions.queueChange({
           version: getSourceVersion(snapshot.files),
           nodePathRemappings: committedRemappings ?? [],
           rewrittenFiles: committedRemappings === null ? changedFiles : [],
@@ -175,7 +175,7 @@ export const useEditorActions = ({
 
     const resolveNode = (node: NodeReference): NodeReference => {
       const current =
-        ref.current.host?.controller.getCurrentSequenceNodePath(node) ?? null;
+        ref.current.host?.sourceVersions.getCurrentNode(node) ?? null;
       if (current === null) return node;
       if (current.type === "unknown") {
         throw new Error(
@@ -218,12 +218,12 @@ export const useEditorActions = ({
     ) => {
       const { revision } = sourceState.current;
       const ok = applyCodemod(run);
-      const controller = ref.current.host?.controller;
+      const overrides = ref.current.host?.sourceVersions.overrides;
       for (const nodePathInfo of nodePathInfos) {
         if (sourceState.current.revision === revision) {
-          controller?.overrides.clear(nodePathInfo);
+          overrides?.clear(nodePathInfo);
         } else {
-          controller?.overrides.clearAtSourceVersion(
+          overrides?.clearAtSourceVersion(
             nodePathInfo,
             getSourceVersion(sourceState.current.files),
           );
@@ -296,7 +296,7 @@ export const useEditorActions = ({
     const groupNodeChanges = (
       changes: readonly (CanvasSequencePropChange | CanvasKeyframeChange)[],
     ) => {
-      const controller = ref.current.host?.controller;
+      const overrides = ref.current.host?.sourceVersions.overrides;
       const nodeChanges = new Map<string, NodeChange>();
       for (const change of changes) {
         const item = {
@@ -305,7 +305,7 @@ export const useEditorActions = ({
         };
         const node = getNodeReference(item);
         if (!node) {
-          controller?.overrides.clear(change.nodePathInfo);
+          overrides?.clear(change.nodePathInfo);
           continue;
         }
 
@@ -528,8 +528,8 @@ export const useEditorActions = ({
     const previewKeyframeChanges = (
       changes: readonly CanvasKeyframeChange[],
     ) => {
-      const controller = ref.current.host?.controller;
-      if (!controller) {
+      const overrides = ref.current.host?.sourceVersions.overrides;
+      if (!overrides) {
         return;
       }
 
@@ -564,7 +564,7 @@ export const useEditorActions = ({
           statuses.set(propKey, override.status);
         }
 
-        controller.overrides.set(change.nodePathInfo, change.key, override);
+        overrides.set(change.nodePathInfo, change.key, override);
       }
     };
 
@@ -870,13 +870,13 @@ export const ${componentName}: React.FC = () => {
        * while a value is being scrubbed. Commit them with `commitLayerProps`.
        */
       previewLayerProps: (layer: Layer, values: Record<string, unknown>) => {
-        const controller = ref.current.host?.controller;
-        if (!controller || layer.track.nodePathInfo === null) {
+        const overrides = ref.current.host?.sourceVersions.overrides;
+        if (!overrides || layer.track.nodePathInfo === null) {
           return;
         }
 
         for (const [key, value] of Object.entries(values)) {
-          controller.overrides.set(layer.nodePathInfo, key, {
+          overrides.set(layer.nodePathInfo, key, {
             type: "static",
             value,
           });
@@ -884,7 +884,7 @@ export const ${componentName}: React.FC = () => {
       },
       /** Drops a preview without writing to the source. */
       cancelLayerPreview: (layer: Layer) => {
-        ref.current.host?.controller.overrides.clear(layer.nodePathInfo);
+        ref.current.host?.sourceVersions.overrides.clear(layer.nodePathInfo);
       },
       /** Writes previewed values to the source and releases the preview. */
       commitLayerProps: (
@@ -894,7 +894,7 @@ export const ${componentName}: React.FC = () => {
       ) => {
         const node = getNodeReference(layer.selectionItem);
         if (!node) {
-          ref.current.host?.controller.overrides.clear(layer.nodePathInfo);
+          ref.current.host?.sourceVersions.overrides.clear(layer.nodePathInfo);
           return false;
         }
 
@@ -936,7 +936,9 @@ export const ${componentName}: React.FC = () => {
           value,
         });
         if (!change) {
-          ref.current.host?.controller.overrides.clear(prop.layer.nodePathInfo);
+          ref.current.host?.sourceVersions.overrides.clear(
+            prop.layer.nodePathInfo,
+          );
           if (value !== undefined)
             notify("This value cannot replace the selected keyframe.");
           return false;
@@ -945,7 +947,9 @@ export const ${componentName}: React.FC = () => {
           ({ frame }) => frame === change.operation.frame,
         );
         if (previous?.value === change.operation.value) {
-          ref.current.host?.controller.overrides.clear(prop.layer.nodePathInfo);
+          ref.current.host?.sourceVersions.overrides.clear(
+            prop.layer.nodePathInfo,
+          );
           return false;
         }
         return commitNodeChanges(groupNodeChanges([change]), true);
@@ -953,9 +957,9 @@ export const ${componentName}: React.FC = () => {
       previewKeyframeChanges,
       /** Drops the previews of keyframe changes without writing them. */
       cancelKeyframePreviews: (changes: readonly CanvasKeyframeChange[]) => {
-        const controller = ref.current.host?.controller;
+        const overrides = ref.current.host?.sourceVersions.overrides;
         for (const { nodePathInfo } of changes) {
-          controller?.overrides.clear(nodePathInfo);
+          overrides?.clear(nodePathInfo);
         }
       },
       /**
