@@ -1,6 +1,6 @@
 ---
 image: https://remotion.media/docs/generated/articles-docs-agents-skills-over-mcp.png
-title: Skills over MCP
+title: Skills-over-MCP
 crumb: 'Agents'
 ---
 
@@ -8,24 +8,10 @@ import styles from './skills-over-mcp.module.css';
 import {PricingCheckmark, PricingGreyDot} from '../../../promo-pages/src/components/homepage/PricingBulletPoint';
 
 <ExperimentalBadge>
-  Skills-over-MCP is an experimental extension to the Model Context Protocol.
+  <p>Skills-over-MCP is an experimental extension to the Model Context Protocol.</p>
 </ExperimentalBadge>
 
-Remotion supports the [Skills over MCP](https://modelcontextprotocol.io/extensions/skills/overview) proposal and exposes Remotion's [Agent Skills](/docs/agents/skills) via MCP:
-
-```bash title="Remotion MCP endpoint"
-https://remotion.dev/mcp
-```
-
-Add the endpoint as a Streamable HTTP server, then ask your agent to use a skill such as <Skill>/remotion-create</Skill>.
-
-## Agent Skills are still our recommendation
-
-For now, we recommend that you just install [Agent Skills](/docs/agents/skills) directly instead.  
-You don't need an MCP for your agent to create videos with Remotion.
-
-Skills over MCP does not yet have enough support that we wanna recommend it.  
-As support becomes better, it might become our recommended way to use Remotion in the future.
+Compatible agents can discover and read [Remotion Agent Skills](/docs/agents/skills) directly from `https://remotion.dev/mcp`. Add the endpoint as a Streamable HTTP server, then ask your agent to use a skill such as <Skill>/remotion-captions</Skill>.
 
 ## Client compatibility
 
@@ -33,8 +19,9 @@ Client support as of December 7, 2026.
 
 <div className={styles.compatibility}>
 
-- <PricingCheckmark marginTop={0} /> [Claude](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers) (Beta).
-- <PricingCheckmark marginTop={0} /> [GitHub Copilot in VS Code](https://techcommunity.microsoft.com/blog/azuredevcommunityblog/skills-over-mcp-are-now-available-in-vs-code/4574580)
+- <PricingCheckmark marginTop={0} /> [Claude Code](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers) — Beta in 2.1.331 and later, in the terminal and the desktop Code tab.
+- <PricingCheckmark marginTop={0} /> [Claude on the web](https://claude.com/changelog/mcp-servers-now-deliver-skills) — Beta on Pro, Max, and Ultra. Team requires admin approval. Enterprise web support is pending.
+- <PricingCheckmark marginTop={0} /> [GitHub Copilot in VS Code](https://techcommunity.microsoft.com/blog/azuredevcommunityblog/skills-over-mcp-are-now-available-in-vs-code/4574580) — Enabled by default in VS Code 1.147 and later. Approve skills from the server on first use.
 - <PricingCheckmark marginTop={0} /> [GitHub Copilot CLI](https://github.com/github/github-mcp-server/blob/main/docs/feature-flags.md#mcp-skills) — Experimental on compatible builds with `MCP_SKILLS=true`.
 - <PricingGreyDot marginTop={0} /> ChatGPT and Codex — Planned.
 - <PricingGreyDot marginTop={0} /> OpenCode — In development behind the `mcp_skills` flag.
@@ -42,8 +29,8 @@ Client support as of December 7, 2026.
 
 </div>
 
-See the [MCP working group's client list](https://github.com/modelcontextprotocol/ext-skills/blob/main/docs/implementations.md#hosts-including-agent-harnesses-ides-and-web-applications) for other clients.
+See the [MCP working group's client list](https://github.com/modelcontextprotocol/ext-skills/blob/main/docs/implementations.md#hosts-including-agent-harnesses-ides-and-web-applications) for other clients. You can also [install Remotion Agent Skills locally](/docs/agents/skills).
 
 ## See also
 
-- [MCP server for licensing](/docs/license/mcp)
+- [MCP server](/docs/license/mcp)
