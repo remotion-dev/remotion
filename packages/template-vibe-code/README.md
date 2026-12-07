@@ -26,12 +26,14 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-The composition that is loaded into the editor lives in `src/remotion`. It is a regular Remotion project:
+The starter project lives in `src/remotion`. It is a regular Remotion project:
 
 ```bash
-npx remotion studio      # open the same project in Remotion Studio
+npx remotion studio      # open the starter project in Remotion Studio
 npx remotion render      # render it with the CLI
 ```
+
+A new project in the editor starts as a copy of these files and is then kept in the storage of the browser, see [Where the files live](#where-the-files-live). Edits made in the editor are not written back to `src/remotion`, and later changes to `src/remotion` only reach projects that are created afterwards. `?host=memory` loads the files from `src/remotion` on every reload.
 
 ## How it works
 
@@ -140,13 +142,13 @@ The first six are marked as read-only. The three that write only accept paths be
 
 The “Agent” button in the top bar of the web app opens a panel with an agent that runs inside the page. It is built on [pi](https://github.com/earendil-works/pi): `@earendil-works/pi-durable` runs the conversation and the tool calls, `@earendil-works/pi-ai` talks to the model provider. Both are loaded when the panel is opened first.
 
-1. Paste an [OpenRouter](https://openrouter.ai) API key and press “Connect”. The key is held in memory by the panel and is gone after a reload or after “End conversation”. It is not written to any storage and not sent anywhere except to OpenRouter, as a header of the requests the browser makes. Those requests are billed to the account of the key.
-2. Pick a model. The list is the OpenRouter catalog that `@earendil-works/pi-ai` ships, with the Claude models first; not every account can use every model. The default is OpenRouter's alias for the latest Claude Sonnet.
+1. Paste an [OpenRouter](https://openrouter.ai) API key and press “Connect”. The key is saved in the `localStorage` of the browser, so the panel reconnects after a reload. “End conversation and forget the key” deletes it. It is not sent anywhere except to OpenRouter, as a header of the requests the browser makes. Every script of the same origin can read it, including the project code that the preview runs. Those requests are billed to the account of the key.
+2. Pick a model. The list is the OpenRouter catalog that `@earendil-works/pi-ai` ships, with the Claude models first; not every account can use every model. The default is `openai/gpt-6.2-sol`, see `DEFAULT_AGENT_MODEL` in `src/agent/pi-session.ts`.
 3. Ask for a change. The agent calls the tools of `src/agent/tools.ts`, the same definitions that WebMCP offers, so its edits behave like the edits of any other agent: the preview follows, the selection stays and ⌘Z does not revert them. Tool calls show up as rows in the conversation. “Stop” ends the run.
 
 The agent also has pi's `codemode` tool: the model can write a JavaScript script that calls several of the tools above and returns only what it needs. The script runs in a QuickJS sandbox (WebAssembly) in the page, without access to the page, the network or the storage. `scripts/build-preview.mjs` copies the sandbox binary to `public/compiler/quickjs.wasm`.
 
-The conversation is kept in memory and lost on reload. Everything the model writes is rendered as text, never as HTML.
+The conversation of each project is stored in IndexedDB, so a reload continues it, including a run that was going. A second tab on the same project keeps its conversation in memory. Everything the model writes is rendered as text, never as HTML.
 
 All models are called through OpenRouter's chat completions endpoint (`https://openrouter.ai/api/v1/chat/completions`), which accepts requests from a browser. pi would call the Claude models through OpenRouter's Anthropic-compatible endpoint instead, but that client sends headers that OpenRouter does not allow from another origin, so `pi-session.ts` moves those models to the chat completions endpoint.
 
