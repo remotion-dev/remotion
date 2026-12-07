@@ -6,7 +6,7 @@ version: 4.0.549
 
 When creating or editing a video, you SHOULD open Studio once the project can run, so the user can preview changes and steer.
 
-In Cursor, run Studio without `--no-open` so the browser opens automatically:
+In Grok Build, run Studio without `--no-open` so the browser opens automatically:
 
 ```bash
 npx remotion studio

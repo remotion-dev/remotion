@@ -274,7 +274,7 @@ test('portable build has valid skills and omits Codex troubleshooting', () => {
 			'utf-8',
 		);
 		expect(previewSkill).toContain(
-			"Open the exact URL in the agent client's available browser, such as the integrated browser in GitHub Copilot (VS Code) or Cursor.",
+			"Open the exact URL in the agent client's available browser, such as the integrated browser in GitHub Copilot (VS Code) or Grok Build.",
 		);
 		expect(previewSkill).not.toContain('Codex in-app browser');
 		expect(remotionSkill).not.toContain('## Codex troubleshooting');

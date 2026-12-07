@@ -28,6 +28,7 @@
 		"agent-plugin",
 		"codex",
 		"cursor",
+		"grok-build",
 		"plugin",
 		"skills"
 	]

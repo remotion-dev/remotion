@@ -156,8 +156,8 @@ const codingAgentDefinitions = {
 		],
 	},
 	cursor: {
-		name: 'Cursor',
-		nameWithType: 'Cursor Agent',
+		name: 'Grok Build',
+		nameWithType: 'Grok Build Agent',
 		darwin: {
 			bundleIdentifiers: ['com.todesktop.230313mzl4w4u92'],
 			applicationNames: ['Cursor.app'],

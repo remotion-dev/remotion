@@ -69,7 +69,7 @@ const makeOpenPreviewClientSpecific = () => {
 	}
 
 	const currentInstructions = readFileSync(remotionSkill, 'utf8');
-	const browserSectionStart = '### If you are using Cursor';
+	const browserSectionStart = '### If you are using Grok Build';
 	const browserSectionEnd = '### More options';
 	const startIndex = currentInstructions.indexOf(browserSectionStart);
 	const endIndex = currentInstructions.indexOf(browserSectionEnd);
@@ -105,7 +105,7 @@ npx remotion studio
 
 This will start a long-running process and print the server URL for the preview.
 If the server is already started, it will print the URL and refocus the browser.
-Open the exact URL in the agent client's available browser, such as the integrated browser in GitHub Copilot (VS Code) or Cursor. Verify that Studio loads. If no browser tool is available, keep the preview server running and provide the URL to the user.
+Open the exact URL in the agent client's available browser, such as the integrated browser in GitHub Copilot (VS Code) or Grok Build. Verify that Studio loads. If no browser tool is available, keep the preview server running and provide the URL to the user.
 You can visit a specific composition by navigating to \`/[composition-id]\`, for example \`http://localhost:3000/MapAnimation\`.
 
 `;
@@ -120,7 +120,7 @@ You can visit a specific composition by navigating to \`/[composition-id]\`, for
 };
 
 console.log(
-	`Building ${client === 'codex' ? 'Codex' : 'Cursor'} plugin skills...\n`,
+	`Building ${client === 'codex' ? 'Codex' : 'Grok Build'} plugin skills...\n`,
 );
 
 if (existsSync(packagesSkillsDir)) {

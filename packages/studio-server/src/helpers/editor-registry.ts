@@ -142,8 +142,8 @@ const editorDefinitions = {
 	cursor: {
 		darwin: [
 			{
-				name: 'Cursor',
-				nameWithType: 'Cursor Editor',
+				name: 'Grok Build',
+				nameWithType: 'Grok Build Editor',
 				bundleIdentifiers: ['com.todesktop.230313mzl4w4u92'],
 				applicationNames: ['Cursor.app'],
 				executable: 'Contents/Resources/app/bin/cursor',
@@ -152,8 +152,8 @@ const editorDefinitions = {
 		],
 		linux: [
 			{
-				name: 'Cursor',
-				nameWithType: 'Cursor Editor',
+				name: 'Grok Build',
+				nameWithType: 'Grok Build Editor',
 				paths: (context) => [
 					'/usr/bin/cursor',
 					'/usr/local/bin/cursor',
@@ -164,8 +164,8 @@ const editorDefinitions = {
 		],
 		win32: [
 			{
-				name: 'Cursor',
-				nameWithType: 'Cursor Editor',
+				name: 'Grok Build',
+				nameWithType: 'Grok Build Editor',
 				paths: (context) =>
 					getWindowsEnvironmentPaths(context, ['cursor', 'Cursor.exe']),
 				commands: ['Cursor.exe', 'cursor.cmd'],
