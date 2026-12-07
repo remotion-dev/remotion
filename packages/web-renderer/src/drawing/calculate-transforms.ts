@@ -79,6 +79,18 @@ type TransformStyle = Pick<
 
 export type TransformStyleCache = WeakMap<Element, TransformStyle>;
 
+export const is2dMatrix = (matrix: DOMMatrixReadOnly) =>
+	matrix.m13 === 0 &&
+	matrix.m14 === 0 &&
+	matrix.m23 === 0 &&
+	matrix.m24 === 0 &&
+	matrix.m31 === 0 &&
+	matrix.m32 === 0 &&
+	matrix.m33 === 1 &&
+	matrix.m34 === 0 &&
+	matrix.m43 === 0 &&
+	matrix.m44 === 1;
+
 const getTypedTransformMatrix = (
 	element: Element,
 ): DOMMatrixReadOnly | null => {
@@ -93,18 +105,7 @@ const getTypedTransformMatrix = (
 		const matrix = value.toMatrix();
 		// Typed OM retains a 3D operation flag even when its coefficients are 2D.
 		// Classify geometry without serializing away native coefficient precision.
-		if (
-			matrix.m13 === 0 &&
-			matrix.m14 === 0 &&
-			matrix.m23 === 0 &&
-			matrix.m24 === 0 &&
-			matrix.m31 === 0 &&
-			matrix.m32 === 0 &&
-			matrix.m33 === 1 &&
-			matrix.m34 === 0 &&
-			matrix.m43 === 0 &&
-			matrix.m44 === 1
-		) {
+		if (is2dMatrix(matrix)) {
 			return new DOMMatrixReadOnly([
 				matrix.a,
 				matrix.b,

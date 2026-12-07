@@ -2,9 +2,13 @@ import type {LogLevel} from 'remotion';
 import {HtmlInCanvas, Internals} from 'remotion';
 import {compose} from './compose';
 import {splitAtTopLevel} from './drawing/background-image-rect';
-import {canApplyCssTransforms} from './drawing/calculate-transforms';
+import {
+	canApplyCssTransforms,
+	is2dMatrix,
+} from './drawing/calculate-transforms';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
 import {containsUrlMaskImage} from './drawing/mask-image';
+import {isHiddenInComposition} from './drawing/process-node';
 import type {HtmlInCanvasContext} from './html-in-canvas';
 import {
 	containsLayoutSubtreeCanvas,
@@ -27,7 +31,7 @@ const hasNode3dTransform = (
 	if (
 		style.transform &&
 		style.transform !== 'none' &&
-		!makeDOMMatrix(style.transform).is2D
+		!is2dMatrix(makeDOMMatrix(style.transform))
 	) {
 		return true;
 	}
@@ -35,23 +39,27 @@ const hasNode3dTransform = (
 	if (
 		style.rotate &&
 		style.rotate !== 'none' &&
-		splitAtTopLevel(style.rotate.trim(), ' ').filter(Boolean).length > 1
+		!is2dMatrix(makeDOMMatrix(`rotate(${style.rotate})`))
 	) {
 		return true;
 	}
 
-	if (
-		style.translate &&
-		style.translate !== 'none' &&
-		splitAtTopLevel(style.translate.trim(), ' ').filter(Boolean).length === 3
-	) {
-		return true;
+	if (style.translate && style.translate !== 'none') {
+		const translateParts = splitAtTopLevel(style.translate.trim(), ' ').filter(
+			Boolean,
+		);
+		if (
+			translateParts.length === 3 &&
+			(parseFloat(translateParts[2]) || 0) !== 0
+		) {
+			return true;
+		}
 	}
 
 	if (
 		style.scale &&
 		style.scale !== 'none' &&
-		splitAtTopLevel(style.scale.trim(), ' ').filter(Boolean).length === 3
+		!is2dMatrix(makeDOMMatrix(`scale(${style.scale})`))
 	) {
 		return true;
 	}
@@ -72,6 +80,16 @@ const contains3dTransform = (element: HTMLElement) => {
 		return computed;
 	};
 
+	const inheritsHiddenScaffold =
+		element.parentElement !== null &&
+		readStyle(element.parentElement).visibility !== 'visible';
+	const isTargetVisible = (target: HTMLElement | SVGElement) => {
+		const targetStyle = readStyle(target);
+		return inheritsHiddenScaffold
+			? !isHiddenInComposition(target, element, targetStyle)
+			: targetStyle.visibility === 'visible';
+	};
+
 	for (const node of [element, ...element.querySelectorAll('*')]) {
 		if (!(node instanceof HTMLElement || node instanceof SVGElement)) {
 			continue;
@@ -82,7 +100,7 @@ const contains3dTransform = (element: HTMLElement) => {
 			continue;
 		}
 
-		let visible = true;
+		let suppressedByAncestor = false;
 		for (
 			let ancestor: Element | null = node;
 			ancestor !== null;
@@ -94,7 +112,7 @@ const contains3dTransform = (element: HTMLElement) => {
 				(ancestorStyle.display !== 'contents' &&
 					parseFloat(ancestorStyle.opacity) === 0)
 			) {
-				visible = false;
+				suppressedByAncestor = true;
 				break;
 			}
 
@@ -103,8 +121,45 @@ const contains3dTransform = (element: HTMLElement) => {
 			}
 		}
 
-		if (visible) {
+		if (suppressedByAncestor) {
+			continue;
+		}
+
+		if (isTargetVisible(node)) {
 			return true;
+		}
+
+		for (const descendant of node.querySelectorAll('*')) {
+			if (
+				!(descendant instanceof HTMLElement || descendant instanceof SVGElement)
+			) {
+				continue;
+			}
+
+			if (!isTargetVisible(descendant)) {
+				continue;
+			}
+
+			let suppressed = false;
+			for (
+				let ancestor: Element | null = descendant;
+				ancestor !== null && ancestor !== node;
+				ancestor = ancestor.parentElement
+			) {
+				const ancestorStyle = readStyle(ancestor);
+				if (
+					ancestorStyle.display === 'none' ||
+					(ancestorStyle.display !== 'contents' &&
+						parseFloat(ancestorStyle.opacity) === 0)
+				) {
+					suppressed = true;
+					break;
+				}
+			}
+
+			if (!suppressed) {
+				return true;
+			}
 		}
 	}
 
