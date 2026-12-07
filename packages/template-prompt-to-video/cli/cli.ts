@@ -87,7 +87,10 @@ class ContentFS {
 async function generateStory(options: GenerateOptions) {
   try {
     const openRouterApiKey =
-      options.apiKey || options.elevenlabsApiKey
+      options.apiKey ||
+      options.elevenlabsApiKey ||
+      process.env.OPENAI_API_KEY ||
+      process.env.ELEVENLABS_API_KEY
         ? null
         : (process.env.OPENROUTER_API_KEY ?? null);
     const useOpenRouter = Boolean(openRouterApiKey);
