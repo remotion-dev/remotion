@@ -77,3 +77,68 @@ test('getBackgroundFill crops oversized radial-gradient bitmaps to the visible c
 		internalState[Symbol.dispose]();
 	}
 });
+
+test('getBackgroundFill supports radial extent keywords, 2x transform density, and zero-radius fallback', async () => {
+	const canvas = new OffscreenCanvas(200, 100);
+	const ctx = canvas.getContext('2d');
+	if (!ctx) {
+		throw new Error('Could not create 2D context');
+	}
+
+	const internalState = makeInternalState({
+		signal: null,
+		maskImageTimeoutInMilliseconds: 30_000,
+	});
+	try {
+		ctx.scale(2, 2);
+		const rect = new DOMRect(0, 0, 100, 50);
+		const fill = await getBackgroundFill({
+			backgroundImage:
+				'radial-gradient(circle closest-side at 25% 50%, rgb(255, 0, 0) 0%, rgb(255, 0, 0) 99%, rgb(0, 0, 255) 100%)',
+			backgroundPosition: '0% 0%',
+			backgroundSize: 'auto',
+			backgroundRepeat: 'no-repeat',
+			internalState,
+			positioningArea: rect,
+			contextToDraw: ctx,
+			boundingRect: rect,
+			offsetLeft: 0,
+			offsetTop: 0,
+		});
+
+		expect(fill).toBeInstanceOf(CanvasPattern);
+		ctx.fillStyle = fill as CanvasPattern;
+		ctx.fillRect(0, 0, 100, 50);
+
+		const insideEdge = ctx.getImageData(97, 50, 1, 1).data;
+		const outsideEdge = ctx.getImageData(102, 50, 1, 1).data;
+		expect(insideEdge[0]).toBeGreaterThan(220);
+		expect(insideEdge[2]).toBeLessThan(30);
+		expect(outsideEdge[2]).toBeGreaterThan(220);
+		expect(outsideEdge[0]).toBeLessThan(30);
+
+		ctx.resetTransform();
+		const zeroRadiusFill = await getBackgroundFill({
+			backgroundImage:
+				'radial-gradient(circle closest-side at 0% 50%, rgb(255, 0, 0), rgb(0, 0, 255))',
+			backgroundPosition: '0% 0%',
+			backgroundSize: 'auto',
+			backgroundRepeat: 'no-repeat',
+			internalState,
+			positioningArea: rect,
+			contextToDraw: ctx,
+			boundingRect: rect,
+			offsetLeft: 0,
+			offsetTop: 0,
+		});
+
+		expect(zeroRadiusFill).not.toBeNull();
+		ctx.fillStyle = zeroRadiusFill as CanvasGradient;
+		ctx.fillRect(0, 0, 200, 100);
+		expect(Array.from(ctx.getImageData(50, 25, 1, 1).data)).toEqual([
+			0, 0, 255, 255,
+		]);
+	} finally {
+		internalState[Symbol.dispose]();
+	}
+});
