@@ -177,80 +177,107 @@ test('paused seeks unschedule unstarted nodes while playing cleanup still stops 
 	}
 });
 
-test.each([
+const keepAliveCases = [
 	{from: 0, playbackRate: 1},
 	{from: 90, playbackRate: 1},
 	{from: 90, playbackRate: 0.01},
-])(
-	'keep-alive bounds paused audio from frame $from at $playbackRate× without blocking playback',
-	async ({from, playbackRate}) => {
-		const nodes: AudioBufferSourceNode[] = [];
-		const originalCreateBufferSource =
-			AudioContext.prototype.createBufferSource;
-		const createBufferSourceSpy = vi
-			.spyOn(AudioContext.prototype, 'createBufferSource')
-			.mockImplementation(function (this: AudioContext) {
-				const node = originalCreateBufferSource.call(this);
-				nodes.push(node);
-				return node;
-			});
-		let audioContext: AudioContext | null = null;
-		const Composition: React.FC = () => {
-			audioContext =
-				React.useContext(Internals.SharedAudioContext)?.audioContext ?? null;
-			return (
-				<Sequence from={from} premountFor={from}>
-					<Audio
-						src="/voice-note.m4a"
-						playbackRate={playbackRate}
-						disallowFallbackToHtml5Audio
-					/>
-				</Sequence>
-			);
+] as const;
+
+test('keep-alive bounds paused audio at multiple offsets and rates without blocking playback', async () => {
+	const nodes = new Map<AudioContext, AudioBufferSourceNode[]>();
+	const originalCreateBufferSource = AudioContext.prototype.createBufferSource;
+	const createBufferSourceSpy = vi
+		.spyOn(AudioContext.prototype, 'createBufferSource')
+		.mockImplementation(function (this: AudioContext) {
+			const node = originalCreateBufferSource.call(this);
+			const contextNodes = nodes.get(this) ?? [];
+			contextNodes.push(node);
+			nodes.set(this, contextNodes);
+			return node;
+		});
+	const audioContexts: (AudioContext | null)[] = keepAliveCases.map(() => null);
+	const Composition: React.FC<{readonly caseIndex: number}> = ({caseIndex}) => {
+		audioContexts[caseIndex] =
+			React.useContext(Internals.SharedAudioContext)?.audioContext ?? null;
+		const {from, playbackRate} = keepAliveCases[caseIndex];
+		return (
+			<Sequence from={from} premountFor={from}>
+				<Audio
+					src="/voice-note.m4a"
+					playbackRate={playbackRate}
+					disallowFallbackToHtml5Audio
+				/>
+			</Sequence>
+		);
+	};
+
+	const container = document.createElement('div');
+	document.body.appendChild(container);
+	const root = createRoot(container);
+	const playerRefs = keepAliveCases.map(() => React.createRef<PlayerRef>());
+	root.render(
+		<>
+			{keepAliveCases.map(({from, playbackRate}, caseIndex) => (
+				<Player
+					key={`${from}-${playbackRate}`}
+					ref={playerRefs[caseIndex]}
+					acknowledgeRemotionLicense
+					component={Composition}
+					compositionWidth={100}
+					compositionHeight={100}
+					durationInFrames={4000}
+					fps={30}
+					inputProps={{caseIndex}}
+					audioContextMode="keep-alive"
+				/>
+			))}
+		</>,
+	);
+	try {
+		await vi.waitFor(() => {
+			for (const [caseIndex, audioContext] of audioContexts.entries()) {
+				expect(audioContext, `audio context ${caseIndex}`).not.toBeNull();
+				expect(
+					(nodes.get(audioContext!) ?? []).reduce(
+						(sum, node) => sum + (node.buffer?.duration ?? 0),
+						0,
+					),
+					`decoded audio ${caseIndex}`,
+				).toBeGreaterThanOrEqual(0.1);
+			}
+		});
+		const contexts = audioContexts as AudioContext[];
+		const resumeButton = document.createElement('button');
+		resumeButton.textContent = 'Resume audio contexts';
+		resumeButton.onclick = async () => {
+			await Promise.all(contexts.map((context) => context.resume()));
 		};
 
-		const container = document.createElement('div');
-		document.body.appendChild(container);
-		const root = createRoot(container);
-		const playerRef = React.createRef<PlayerRef>();
-		root.render(
-			<Player
-				ref={playerRef}
-				acknowledgeRemotionLicense
-				component={Composition}
-				compositionWidth={100}
-				compositionHeight={100}
-				durationInFrames={4000}
-				fps={30}
-				inputProps={{}}
-				audioContextMode="keep-alive"
-			/>,
+		container.appendChild(resumeButton);
+
+		await page.getByRole('button', {name: 'Resume audio contexts'}).click();
+		await vi.waitFor(() => {
+			for (const context of contexts) expect(context.state).toBe('running');
+		});
+		const startedAt = contexts.map((context) => context.currentTime);
+		// Let the real audio clock move beyond the two-second decode horizon.
+		await vi.waitFor(
+			() => {
+				for (const [caseIndex, context] of contexts.entries()) {
+					expect(
+						context.currentTime - startedAt[caseIndex],
+						`audio clock ${caseIndex}`,
+					).toBeGreaterThan(3);
+				}
+			},
+			{timeout: 5000},
 		);
-		try {
-			await vi.waitFor(() => {
-				expect(
-					nodes.reduce((sum, node) => sum + (node.buffer?.duration ?? 0), 0),
-				).toBeGreaterThanOrEqual(0.1);
-			});
-			if (!audioContext) throw new Error('Audio context did not initialize');
-			const context: AudioContext = audioContext;
-			const resumeButton = document.createElement('button');
-			resumeButton.textContent = 'Resume audio context';
-			resumeButton.onclick = () => context.resume();
-			container.appendChild(resumeButton);
-			await page.getByRole('button', {name: 'Resume audio context'}).click();
-			await vi.waitFor(() => expect(context.state).toBe('running'));
-			const startedAt = context.currentTime;
-			// Let the real audio clock move beyond the two-second decode horizon.
-			await vi.waitFor(
-				() => {
-					expect(context.currentTime - startedAt).toBeGreaterThan(3);
-				},
-				{timeout: 5000},
+		for (const [caseIndex, {playbackRate}] of keepAliveCases.entries()) {
+			expect(playerRefs[caseIndex].current?.getCurrentFrame()).toBe(0);
+			expect(playerRefs[caseIndex].current?.isPlaying()).toBe(false);
+			const decodedBuffers = new Set(
+				(nodes.get(contexts[caseIndex]) ?? []).map((node) => node.buffer),
 			);
-			expect(playerRef.current?.getCurrentFrame()).toBe(0);
-			expect(playerRef.current?.isPlaying()).toBe(false);
-			const decodedBuffers = new Set(nodes.map((node) => node.buffer));
 			const decodedDuration = [...decodedBuffers].reduce(
 				(sum, buffer) => sum + (buffer?.duration ?? 0),
 				0,
@@ -260,20 +287,23 @@ test.each([
 				Math.max(1.9 * playbackRate, 0.1),
 			);
 			expect(decodedDuration).toBeLessThan(Math.max(2.2 * playbackRate, 0.2));
-			playerRef.current?.play();
-			await vi.waitFor(
-				() => {
-					expect(playerRef.current?.getCurrentFrame()).toBeGreaterThan(
-						from + 5,
-					);
-				},
-				{timeout: 5000},
-			);
-		} finally {
-			root.unmount();
-			container.remove();
-			createBufferSourceSpy.mockRestore();
+			playerRefs[caseIndex].current?.play();
 		}
-	},
-	15000,
-);
+
+		await vi.waitFor(
+			() => {
+				for (const [caseIndex, {from}] of keepAliveCases.entries()) {
+					expect(
+						playerRefs[caseIndex].current?.getCurrentFrame(),
+						`playing frame ${caseIndex}`,
+					).toBeGreaterThan(from + 5);
+				}
+			},
+			{timeout: 5000},
+		);
+	} finally {
+		root.unmount();
+		container.remove();
+		createBufferSourceSpy.mockRestore();
+	}
+}, 15000);
