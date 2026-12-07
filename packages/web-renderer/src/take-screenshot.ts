@@ -67,6 +67,20 @@ const hasNode3dTransform = (
 	return false;
 };
 
+const nonRenderedSvgTags = new Set([
+	'clipPath',
+	'defs',
+	'desc',
+	'marker',
+	'mask',
+	'metadata',
+	'pattern',
+	'script',
+	'style',
+	'symbol',
+	'title',
+]);
+
 const contains3dTransform = (element: HTMLElement) => {
 	const styles = new WeakMap<Element, CSSStyleDeclaration>();
 	const readStyle = (node: Element) => {
@@ -80,6 +94,14 @@ const contains3dTransform = (element: HTMLElement) => {
 		return computed;
 	};
 
+	const isSuppressedBox = (style: CSSStyleDeclaration) =>
+		style.display === 'none' ||
+		(style.display !== 'contents' && parseFloat(style.opacity) === 0);
+
+	if (isSuppressedBox(readStyle(element))) {
+		return false;
+	}
+
 	const inheritsHiddenScaffold =
 		element.parentElement !== null &&
 		readStyle(element.parentElement).visibility !== 'visible';
@@ -90,76 +112,88 @@ const contains3dTransform = (element: HTMLElement) => {
 			: targetStyle.visibility === 'visible';
 	};
 
-	for (const node of [element, ...element.querySelectorAll('*')]) {
-		if (!(node instanceof HTMLElement || node instanceof SVGElement)) {
-			continue;
-		}
-
-		const style = readStyle(node);
-		if (!hasNode3dTransform(node, style)) {
-			continue;
-		}
-
-		let suppressedByAncestor = false;
-		for (
-			let ancestor: Element | null = node;
-			ancestor !== null;
-			ancestor = ancestor.parentElement
-		) {
-			const ancestorStyle = readStyle(ancestor);
-			if (
-				ancestorStyle.display === 'none' ||
-				(ancestorStyle.display !== 'contents' &&
-					parseFloat(ancestorStyle.opacity) === 0)
-			) {
-				suppressedByAncestor = true;
-				break;
-			}
-
-			if (ancestor === element) {
-				break;
-			}
-		}
-
-		if (suppressedByAncestor) {
-			continue;
-		}
-
-		if (isTargetVisible(node)) {
+	const hasVisibleRenderedSubtree = (root: HTMLElement | SVGElement) => {
+		if (isTargetVisible(root)) {
 			return true;
 		}
 
-		for (const descendant of node.querySelectorAll('*')) {
-			if (
-				!(descendant instanceof HTMLElement || descendant instanceof SVGElement)
-			) {
-				continue;
-			}
+		if (root instanceof HTMLCanvasElement) {
+			return false;
+		}
 
-			if (!isTargetVisible(descendant)) {
-				continue;
-			}
-
-			let suppressed = false;
-			for (
-				let ancestor: Element | null = descendant;
-				ancestor !== null && ancestor !== node;
-				ancestor = ancestor.parentElement
-			) {
-				const ancestorStyle = readStyle(ancestor);
-				if (
-					ancestorStyle.display === 'none' ||
-					(ancestorStyle.display !== 'contents' &&
-						parseFloat(ancestorStyle.opacity) === 0)
-				) {
-					suppressed = true;
-					break;
+		const subtreeWalker = document.createTreeWalker(
+			root,
+			NodeFilter.SHOW_ELEMENT,
+			(candidate) => {
+				if (!(candidate instanceof Element)) {
+					return NodeFilter.FILTER_REJECT;
 				}
-			}
 
-			if (!suppressed) {
+				if (
+					candidate.parentElement instanceof HTMLCanvasElement ||
+					(candidate instanceof SVGElement &&
+						nonRenderedSvgTags.has(candidate.tagName))
+				) {
+					return NodeFilter.FILTER_REJECT;
+				}
+
+				if (isSuppressedBox(readStyle(candidate))) {
+					return NodeFilter.FILTER_REJECT;
+				}
+
+				return NodeFilter.FILTER_ACCEPT;
+			},
+		);
+
+		while (subtreeWalker.nextNode()) {
+			const descendant = subtreeWalker.currentNode;
+			if (
+				(descendant instanceof HTMLElement ||
+					descendant instanceof SVGElement) &&
+				isTargetVisible(descendant)
+			) {
 				return true;
 			}
+		}
+
+		return false;
+	};
+
+	const checkCandidate = (node: Node) =>
+		(node instanceof HTMLElement || node instanceof SVGElement) &&
+		hasNode3dTransform(node, readStyle(node)) &&
+		hasVisibleRenderedSubtree(node);
+
+	if (checkCandidate(element)) {
+		return true;
+	}
+
+	const treeWalker = document.createTreeWalker(
+		element,
+		NodeFilter.SHOW_ELEMENT,
+		(candidate) => {
+			if (!(candidate instanceof Element)) {
+				return NodeFilter.FILTER_REJECT;
+			}
+
+			if (
+				candidate.parentElement instanceof SVGSVGElement ||
+				candidate.parentElement instanceof HTMLCanvasElement
+			) {
+				return NodeFilter.FILTER_REJECT;
+			}
+
+			if (isSuppressedBox(readStyle(candidate))) {
+				return NodeFilter.FILTER_REJECT;
+			}
+
+			return NodeFilter.FILTER_ACCEPT;
+		},
+	);
+
+	while (treeWalker.nextNode()) {
+		if (checkCandidate(treeWalker.currentNode)) {
+			return true;
 		}
 	}
 
