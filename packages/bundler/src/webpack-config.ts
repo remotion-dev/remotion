@@ -59,6 +59,7 @@ export const webpackConfig = async ({
 		loader: 'tsx',
 		implementation: esbuild,
 		remotionRoot,
+		jsxDev: environment === 'development',
 	};
 
 	let lastProgress = 0;
