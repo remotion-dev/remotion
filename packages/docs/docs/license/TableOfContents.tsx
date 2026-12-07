@@ -30,6 +30,10 @@ export const TableOfContents: React.FC = () => {
 					<strong>Terms and Conditions</strong>
 					<div>Legal terms governing the use of Remotion</div>
 				</TOCItem>
+				<TOCItem link="/docs/license/mcp">
+					<strong>MCP server</strong>
+					<div>Manage your license with agents</div>
+				</TOCItem>
 			</Grid>
 		</div>
 	);

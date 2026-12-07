@@ -1223,7 +1223,6 @@ const sidebars: SidebarsConfig = {
 						'agents/kimi-code-plugin',
 					],
 				},
-				'agents/mcp',
 				'agents/webmcp',
 				'ai/chatbot',
 			],
@@ -1846,6 +1845,7 @@ const sidebars: SidebarsConfig = {
 				'telemetry',
 				'license/automatic-billing',
 				'terms',
+				'license/mcp',
 			],
 		},
 		{
