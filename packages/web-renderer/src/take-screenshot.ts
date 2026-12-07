@@ -1,6 +1,7 @@
 import type {LogLevel} from 'remotion';
 import {HtmlInCanvas, Internals} from 'remotion';
 import {compose} from './compose';
+import {splitAtTopLevel} from './drawing/background-image-rect';
 import {canApplyCssTransforms} from './drawing/calculate-transforms';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
 import {containsUrlMaskImage} from './drawing/mask-image';
@@ -34,7 +35,7 @@ const hasNode3dTransform = (
 	if (
 		style.rotate &&
 		style.rotate !== 'none' &&
-		style.rotate.trim().includes(' ')
+		splitAtTopLevel(style.rotate.trim(), ' ').filter(Boolean).length > 1
 	) {
 		return true;
 	}
@@ -42,7 +43,7 @@ const hasNode3dTransform = (
 	if (
 		style.translate &&
 		style.translate !== 'none' &&
-		style.translate.trim().split(/\s+/).length === 3
+		splitAtTopLevel(style.translate.trim(), ' ').filter(Boolean).length === 3
 	) {
 		return true;
 	}
@@ -50,7 +51,7 @@ const hasNode3dTransform = (
 	if (
 		style.scale &&
 		style.scale !== 'none' &&
-		style.scale.trim().split(/\s+/).length === 3
+		splitAtTopLevel(style.scale.trim(), ' ').filter(Boolean).length === 3
 	) {
 		return true;
 	}

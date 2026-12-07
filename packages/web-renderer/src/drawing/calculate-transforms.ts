@@ -156,6 +156,13 @@ const isReplacedElement = (element: Element) => {
 	);
 };
 
+const nonTransformableDisplays = new Set([
+	'contents',
+	'none',
+	'table-column',
+	'table-column-group',
+]);
+
 export const canApplyCssTransforms = ({
 	element,
 	computedStyle,
@@ -163,6 +170,10 @@ export const canApplyCssTransforms = ({
 	element: HTMLElement | SVGElement;
 	computedStyle: Pick<CSSStyleDeclaration, 'display'>;
 }) => {
+	if (nonTransformableDisplays.has(computedStyle.display)) {
+		return false;
+	}
+
 	if (element instanceof SVGElement) {
 		return true;
 	}
@@ -346,9 +357,13 @@ export const calculateTransforms = ({
 			});
 		}
 
-		if (parent !== element) {
+		if (parent !== element && transformStyle.display !== 'contents') {
 			if (
 				inheritsPerspective &&
+				canApplyCssTransforms({
+					computedStyle: transformStyle,
+					element: parent,
+				}) &&
 				transformStyle.perspective !== 'none' &&
 				transforms.some((t) => t.matrices.some((matrix) => !matrix.is2D))
 			) {
@@ -390,7 +405,7 @@ export const calculateTransforms = ({
 			// 2. Rotate
 			// 3. Scale
 			// 4. CSS "transform"
-			if (translateZ !== 0) {
+			if (hasApplicableTransformCssValue && translateZ !== 0) {
 				additionalMatrices.push(new DOMMatrix().translate(0, 0, translateZ));
 			}
 
