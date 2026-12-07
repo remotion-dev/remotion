@@ -29,6 +29,10 @@ export const TableOfContents: React.FC = () => {
 					<strong>Automatic billing</strong>
 					<div>How to pay for renders based on reported usage</div>
 				</TOCItem>
+				<TOCItem link="/docs/license/resellers">
+					<strong>Resellers</strong>
+					<div>Buying a license on behalf of a customer</div>
+				</TOCItem>
 				<TOCItem link="/docs/terms">
 					<strong>Terms and Conditions</strong>
 					<div>Legal terms governing the use of Remotion</div>
