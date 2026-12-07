@@ -135,15 +135,6 @@ export const articles = [
 		slug: 'agents/kimi-code-plugin',
 	},
 	{
-		id: 'agents/mcp',
-		title: 'Remotion MCP server',
-		relativePath: 'docs/agents/mcp.mdx',
-		compId: 'articles-docs-agents-mcp',
-		crumb: 'Agents',
-		noAi: false,
-		slug: 'agents/mcp',
-	},
-	{
 		id: 'agents/plugins',
 		title: 'Plugins',
 		relativePath: 'docs/agents/plugins.mdx',
@@ -6722,6 +6713,15 @@ export const articles = [
 		crumb: 'License and terms',
 		noAi: false,
 		slug: 'license/faq',
+	},
+	{
+		id: 'license/mcp',
+		title: 'MCP server',
+		relativePath: 'docs/license/mcp.mdx',
+		compId: 'articles-docs-license-mcp',
+		crumb: 'License and terms',
+		noAi: false,
+		slug: 'license/mcp',
 	},
 	{
 		id: 'license/pricing',
