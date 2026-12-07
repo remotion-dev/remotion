@@ -1848,6 +1848,7 @@ const sidebars: SidebarsConfig = {
 				'license/automatic-billing',
 				'license/resellers',
 				'terms',
+				'license/5-0-changes',
 				'license/mcp',
 			],
 		},
