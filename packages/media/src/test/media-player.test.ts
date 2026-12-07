@@ -34,7 +34,7 @@ const makeSharedAudioContext = (): SharedAudioContextForMediaPlayer => {
 	return {
 		audioContext,
 		gainNode: audioContext.createGain(),
-		audioSyncAnchor: {value: 0},
+		audioSyncAnchor: {value: 0, advancing: null},
 		scheduleAudioNode: () => ({
 			type: 'started',
 			scheduledTime: 0,
@@ -362,7 +362,7 @@ test('dispose should immediately unblock a pending playback catch-up', async () 
 	const sharedAudioContext: SharedAudioContextForMediaPlayer = {
 		audioContext,
 		gainNode: audioContext.createGain(),
-		audioSyncAnchor: {value: 0},
+		audioSyncAnchor: {value: 0, advancing: null},
 		scheduleAudioNode: () => ({
 			type: 'started',
 			scheduledTime: 0,

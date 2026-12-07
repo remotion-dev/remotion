@@ -112,6 +112,12 @@ export const usePlayback = ({
 
 	const updateAudioAnchor = useCallback(
 		(preserveFraction: boolean) => {
+			const wasAdvancing = sharedAudioContext?.audioSyncAnchor.advancing;
+			if (sharedAudioContext?.audioContextMode === 'keep-alive') {
+				sharedAudioContext.audioSyncAnchor.advancing =
+					playing && !muted && !isBuffering() && fps !== null;
+			}
+
 			if (!sharedAudioContext?.audioContext || fps === null || muted) {
 				return false;
 			}
@@ -159,13 +165,17 @@ export const usePlayback = ({
 				logLevel,
 				force: true,
 			});
-			if (changed) {
+			const resumed =
+				wasAdvancing === false &&
+				sharedAudioContext.audioSyncAnchor.advancing === true;
+			if (changed || resumed) {
 				sharedAudioContext.audioSyncAnchorEmitter.dispatch('changed');
 			}
 
-			return changed;
+			return changed || resumed;
 		},
 		[
+			isBuffering,
 			compositionId,
 			durationInFrames,
 			fps,
@@ -224,6 +234,13 @@ export const usePlayback = ({
 		) {
 			// A changed timebase can invalidate queued audio even at the same anchor.
 			sharedAudioContext.audioSyncAnchorEmitter.dispatch('changed');
+		}
+
+		if (
+			sharedAudioContext?.audioContextMode === 'keep-alive' &&
+			sharedAudioContext.audioSyncAnchor.advancing
+		) {
+			sharedAudioContext.startAudioSchedule();
 		}
 	}, [
 		compositionId,
@@ -433,6 +450,11 @@ export const usePlayback = ({
 			}
 
 			if (!muted && !audioContextFailed) {
+				// A wait may end between the layout commit and the buffering subscription.
+				if (sharedAudioContext?.audioSyncAnchor.advancing === false) {
+					updateAudioAnchor(true);
+				}
+
 				sharedAudioContext?.resume?.();
 			}
 
