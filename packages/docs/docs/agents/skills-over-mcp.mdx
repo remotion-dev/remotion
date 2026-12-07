@@ -5,7 +5,7 @@ crumb: 'Agents'
 ---
 
 import styles from './skills-over-mcp.module.css';
-import {PricingCheckmark, PricingGreyDot} from '../../../promo-pages/src/components/homepage/PricingBulletPoint';
+import {NotSupported, Supported} from '../../../promo-pages/src/components/SupportStatus';
 
 <ExperimentalBadge>
   <p>Skills-over-MCP is an experimental extension to the Model Context Protocol.</p>
@@ -19,14 +19,14 @@ Client support as of December 7, 2026.
 
 <div className={styles.compatibility}>
 
-- <PricingCheckmark marginTop={0} /> [Claude Code](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers) — Beta in 2.1.331 and later, in the terminal and the desktop Code tab.
-- <PricingCheckmark marginTop={0} /> [Claude on the web](https://claude.com/changelog/mcp-servers-now-deliver-skills) — Beta on Pro, Max, and Ultra. Team requires admin approval. Enterprise web support is pending.
-- <PricingCheckmark marginTop={0} /> [GitHub Copilot in VS Code](https://techcommunity.microsoft.com/blog/azuredevcommunityblog/skills-over-mcp-are-now-available-in-vs-code/4574580) — Enabled by default in VS Code 1.147 and later. Approve skills from the server on first use.
-- <PricingCheckmark marginTop={0} /> [GitHub Copilot CLI](https://github.com/github/github-mcp-server/blob/main/docs/feature-flags.md#mcp-skills) — Experimental on compatible builds with `MCP_SKILLS=true`.
-- <PricingGreyDot marginTop={0} /> GitHub Copilot app — Skills over MCP is not supported.
-- <PricingGreyDot marginTop={0} /> ChatGPT and Codex — Planned.
-- <PricingGreyDot marginTop={0} /> OpenCode — In development behind the `mcp_skills` flag.
-- <PricingGreyDot marginTop={0} /> Cursor and Kimi Code — Native support is unconfirmed.
+- <Supported /> [Claude Code](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers) — Beta in 2.1.331 and later, in the terminal and the desktop Code tab.
+- <Supported /> [Claude on the web](https://claude.com/changelog/mcp-servers-now-deliver-skills) — Beta on Pro, Max, and Ultra. Team requires admin approval. Enterprise web support is pending.
+- <Supported /> [GitHub Copilot in VS Code](https://techcommunity.microsoft.com/blog/azuredevcommunityblog/skills-over-mcp-are-now-available-in-vs-code/4574580) — Enabled by default in VS Code 1.147 and later. Approve skills from the server on first use.
+- <Supported /> [GitHub Copilot CLI](https://github.com/github/github-mcp-server/blob/main/docs/feature-flags.md#mcp-skills) — Experimental on compatible builds with `MCP_SKILLS=true`.
+- <NotSupported /> GitHub Copilot app — Skills over MCP is not supported.
+- <NotSupported /> ChatGPT and Codex — Planned.
+- <NotSupported /> OpenCode — In development behind the `mcp_skills` flag.
+- <NotSupported /> Cursor and Kimi Code — Native support is unconfirmed.
 
 </div>
 
