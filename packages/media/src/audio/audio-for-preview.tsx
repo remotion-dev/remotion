@@ -159,7 +159,8 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 			: 1);
 	const initialToneFrequencyRef = useRef(effectiveToneFrequency);
 	const sequenceDurationInFrames =
-		videoConfig.durationInFrames / sequencePlaybackRate;
+		(parentSequence?.localFrameEnd ?? videoConfig.durationInFrames) /
+		sequencePlaybackRate;
 	const currentTime = frame / sequencePlaybackRate / videoConfig.fps;
 
 	const currentTimeRef = useRef(currentTime);

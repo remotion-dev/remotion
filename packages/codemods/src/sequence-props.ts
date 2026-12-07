@@ -1500,6 +1500,17 @@ const getPropsStatus = (
 				continue;
 			}
 
+			if (
+				name === 'durationInFrames' &&
+				expression.type === 'Identifier' &&
+				expression.name === 'Infinity' &&
+				findNodePath(ast, expression)?.scope.lookup('Infinity') === null
+			) {
+				// Keep the runtime value: JSON would serialize a static Infinity as null.
+				props[name] = {status: 'computed', isUnboundedDuration: true};
+				continue;
+			}
+
 			if (!isStaticValue(expression, staticValueOptions)) {
 				const numericExpression = parseVideoConfigNumericExpression({
 					node: expression,

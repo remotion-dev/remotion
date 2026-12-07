@@ -356,7 +356,8 @@ const VideoForPreviewAssertedShowing: React.FC<
 			? globalPlaybackRate
 			: 1);
 	const sequenceDurationInFrames =
-		videoConfig.durationInFrames / sequencePlaybackRate;
+		(parentSequence?.localFrameEnd ?? videoConfig.durationInFrames) /
+		sequencePlaybackRate;
 	const currentTime = frame / sequencePlaybackRate / videoConfig.fps;
 
 	const {seek} = useContext(Internals.SetTimelineContext);
