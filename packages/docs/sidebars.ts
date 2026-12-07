@@ -1225,6 +1225,7 @@ const sidebars: SidebarsConfig = {
 				},
 				'agents/webmcp',
 				'ai/chatbot',
+				'agents/skills-over-mcp',
 			],
 		},
 		{
