@@ -159,7 +159,7 @@ const editorDefinitions = {
 					'/usr/local/bin/cursor',
 					path.posix.join(context.homeDirectory, '.local/bin/cursor'),
 				],
-				commands: ['cursor'],
+				commands: ['grok-build', 'cursor'],
 			},
 		],
 		win32: [
@@ -168,7 +168,12 @@ const editorDefinitions = {
 				nameWithType: 'Grok Build Editor',
 				paths: (context) =>
 					getWindowsEnvironmentPaths(context, ['cursor', 'Cursor.exe']),
-				commands: ['Cursor.exe', 'cursor.cmd'],
+				commands: [
+					'grok-build.exe',
+					'grok-build.cmd',
+					'Cursor.exe',
+					'cursor.cmd',
+				],
 			},
 		],
 	},
@@ -545,6 +550,17 @@ const findDarwinEditor = async ({
 				};
 			}
 		}
+	}
+
+	if (id === 'cursor') {
+		return findExecutableEditor({
+			id,
+			variants: [
+				{...variants[0], commands: ['grok-build', 'cursor'], paths: () => []},
+			],
+			context,
+			additionalPaths: [],
+		});
 	}
 
 	return null;
