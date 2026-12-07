@@ -1,6 +1,8 @@
 import type {LogLevel} from 'remotion';
 import {HtmlInCanvas, Internals} from 'remotion';
 import {compose} from './compose';
+import {canApplyCssTransforms} from './drawing/calculate-transforms';
+import {makeDOMMatrix} from './drawing/make-dom-matrix';
 import {containsUrlMaskImage} from './drawing/mask-image';
 import type {HtmlInCanvasContext} from './html-in-canvas';
 import {
@@ -12,6 +14,96 @@ import type {InternalState} from './internal-state';
 export type HtmlInCanvasLayerOutcome =
 	| {native: true}
 	| {native: false; reason: string; shouldWarn: boolean; paintTimedOut?: true};
+
+const hasNode3dTransform = (
+	node: HTMLElement | SVGElement,
+	style: CSSStyleDeclaration,
+) => {
+	if (!canApplyCssTransforms({element: node, computedStyle: style})) {
+		return false;
+	}
+
+	if (
+		style.transform &&
+		style.transform !== 'none' &&
+		!makeDOMMatrix(style.transform).is2D
+	) {
+		return true;
+	}
+
+	if (
+		style.rotate &&
+		style.rotate !== 'none' &&
+		style.rotate.trim().includes(' ')
+	) {
+		return true;
+	}
+
+	if (
+		style.translate &&
+		style.translate !== 'none' &&
+		style.translate.trim().split(/\s+/).length === 3
+	) {
+		return true;
+	}
+
+	if (
+		style.scale &&
+		style.scale !== 'none' &&
+		style.scale.trim().split(/\s+/).length === 3
+	) {
+		return true;
+	}
+
+	return false;
+};
+
+const contains3dTransform = (element: HTMLElement) => {
+	const styles = new WeakMap<Element, CSSStyleDeclaration>();
+	const readStyle = (node: Element) => {
+		const cached = styles.get(node);
+		if (cached) {
+			return cached;
+		}
+
+		const computed = getComputedStyle(node);
+		styles.set(node, computed);
+		return computed;
+	};
+
+	for (const node of [element, ...element.querySelectorAll('*')]) {
+		if (!(node instanceof HTMLElement || node instanceof SVGElement)) {
+			continue;
+		}
+
+		const style = readStyle(node);
+		if (!hasNode3dTransform(node, style)) {
+			continue;
+		}
+
+		let visible = true;
+		for (
+			let ancestor: Element | null = node;
+			ancestor !== null;
+			ancestor = ancestor.parentElement
+		) {
+			if (readStyle(ancestor).display === 'none') {
+				visible = false;
+				break;
+			}
+
+			if (ancestor === element) {
+				break;
+			}
+		}
+
+		if (visible) {
+			return true;
+		}
+	}
+
+	return false;
+};
 
 export const createLayer = async ({
 	element,
@@ -53,6 +145,13 @@ export const createLayer = async ({
 				native: false,
 				reason:
 					'URL masks are loaded by the built-in DOM composer to guarantee deterministic rendering.',
+				shouldWarn: false,
+			});
+		} else if (contains3dTransform(element)) {
+			onHtmlInCanvasLayerOutcome({
+				native: false,
+				reason:
+					'The composition contains a CSS 3D transform. The built-in DOM composer is used to preserve perspective and plane depth.',
 				shouldWarn: false,
 			});
 		} else if (

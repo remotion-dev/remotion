@@ -156,7 +156,7 @@ const isReplacedElement = (element: Element) => {
 	);
 };
 
-const canApplyCssTransforms = ({
+export const canApplyCssTransforms = ({
 	element,
 	computedStyle,
 }: {
