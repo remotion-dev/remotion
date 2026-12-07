@@ -83,7 +83,7 @@ describe('Render composition-rules should throw with invalid props', () => {
 							initialCanvasContent={null}
 						>
 							<RemotionRootContexts
-								_experimentalKeepAudioContextAlive={false}
+								audioContextMode="suspend-when-idle"
 								frameState={null}
 								videoEnabled
 								audioEnabled

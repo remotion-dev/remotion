@@ -90,12 +90,9 @@ export const renderStillFlow = async ({
 	publicPath,
 	chromeMode,
 	offthreadVideoThreads,
-	audioLatencyHint,
 	mediaCacheSizeInBytes,
 	preferredEffectBackend,
 	rspack,
-	askAIEnabled,
-	keyboardShortcutsEnabled,
 	shouldCache,
 	bundlerOverride,
 	rspackOverride,
@@ -135,12 +132,9 @@ export const renderStillFlow = async ({
 	binariesDirectory: string | null;
 	publicPath: string | null;
 	chromeMode: ChromeMode;
-	audioLatencyHint: AudioContextLatencyCategory | null;
 	mediaCacheSizeInBytes: number | null;
 	preferredEffectBackend: PreferredEffectBackend;
 	rspack: boolean;
-	askAIEnabled: boolean;
-	keyboardShortcutsEnabled: boolean;
 	shouldCache: boolean;
 	bundlerOverride: BundlerOverrideFn | null;
 	rspackOverride: RspackOverrideFn | null;
@@ -261,9 +255,6 @@ export const renderStillFlow = async ({
 			bufferStateDelayInMilliseconds: null,
 			maxTimelineTracks: null,
 			publicPath,
-			audioLatencyHint,
-			askAIEnabled,
-			keyboardShortcutsEnabled,
 			rspack,
 			shouldCache,
 			bundlerOverride,

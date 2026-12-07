@@ -36,9 +36,6 @@ export const bundleOnCliOrTakeServeUrl = async ({
 	bufferStateDelayInMilliseconds,
 	maxTimelineTracks,
 	publicPath,
-	audioLatencyHint,
-	askAIEnabled,
-	keyboardShortcutsEnabled,
 	rspack,
 	shouldCache,
 	bundlerOverride,
@@ -63,9 +60,6 @@ export const bundleOnCliOrTakeServeUrl = async ({
 	bufferStateDelayInMilliseconds: number | null;
 	maxTimelineTracks: number | null;
 	publicPath: string | null;
-	audioLatencyHint: AudioContextLatencyCategory | null;
-	askAIEnabled: boolean;
-	keyboardShortcutsEnabled: boolean;
 	rspack: boolean;
 	shouldCache: boolean;
 	bundlerOverride: BundlerOverrideFn | null;
@@ -111,9 +105,9 @@ export const bundleOnCliOrTakeServeUrl = async ({
 		bufferStateDelayInMilliseconds,
 		maxTimelineTracks,
 		publicPath,
-		audioLatencyHint,
-		askAIEnabled,
-		keyboardShortcutsEnabled,
+		audioLatencyHint: null,
+		askAIEnabled: true,
+		keyboardShortcutsEnabled: true,
 		rspack,
 		shouldCache,
 		bundlerOverride,

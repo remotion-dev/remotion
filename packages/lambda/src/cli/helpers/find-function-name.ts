@@ -2,7 +2,7 @@ import {LambdaClientInternals} from '@remotion/lambda-client';
 import {BINARY_NAME} from '@remotion/lambda-client/constants';
 import type {LogLevel, LogOptions} from '@remotion/renderer';
 import {VERSION} from 'remotion/version';
-import {parsedLambdaCli} from '../args';
+import type {LambdaCommandLine} from '../args';
 import {FUNCTIONS_COMMAND} from '../commands/functions';
 import {FUNCTIONS_DEPLOY_SUBCOMMAND} from '../commands/functions/deploy';
 import {FUNCTIONS_LS_SUBCOMMAND} from '../commands/functions/ls';
@@ -11,14 +11,20 @@ import {getAwsRegion} from '../get-aws-region';
 import {Log} from '../log';
 import {quit} from './quit';
 
-export const findFunctionName = async ({logLevel}: {logLevel: LogLevel}) => {
-	const cliFlag = parsedLambdaCli['function-name'];
+export const findFunctionName = async ({
+	logLevel,
+	commandLine,
+}: {
+	logLevel: LogLevel;
+	commandLine: LambdaCommandLine;
+}) => {
+	const cliFlag = commandLine['function-name'];
 	if (cliFlag) {
 		return cliFlag;
 	}
 
 	const remotionLambdas = await LambdaClientInternals.getFunctions({
-		region: getAwsRegion(),
+		region: getAwsRegion(commandLine),
 		compatibleOnly: false,
 	});
 	const lambdasWithMatchingVersion = remotionLambdas.filter(

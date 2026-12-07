@@ -3,6 +3,7 @@ export {BrowserBundlerError} from './errors';
 export type {
 	BrowserBundle,
 	BrowserBundler,
+	BrowserBundlerDiagnostic,
 	BrowserBundlerOptions,
 	BrowserBundlerProgress,
 	VirtualFileSystem,

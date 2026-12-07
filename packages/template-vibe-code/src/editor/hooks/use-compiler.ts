@@ -10,7 +10,11 @@ import type {
   PreviewCompositionSelection,
   PreviewHost,
 } from "@/preview/bridge";
-import { toVirtualProject, type ProjectFiles } from "../model/project";
+import {
+  getSourceVersion,
+  toVirtualProject,
+  type ProjectFiles,
+} from "../model/project";
 import type { EditorAction } from "../state/editor-store";
 import { getErrorMessage } from "./use-preview-host";
 
@@ -20,16 +24,7 @@ type Session = {
   revision: number;
   hasBundle: boolean;
   appliedSelection: PreviewCompositionSelection | null;
-  appliedFiles: ProjectFiles | null;
   disposed: boolean;
-};
-
-const getCompilationErrorMessage = (error: unknown): string => {
-  if (error instanceof BrowserBundlerError) {
-    return [error.message, ...error.diagnostics].join("\n\n");
-  }
-
-  return getErrorMessage(error);
 };
 
 const sameSelection = (
@@ -52,7 +47,6 @@ export const useCompiler = ({
   entryPoint,
   selection,
   dispatch,
-  getSourceTransition,
 }: {
   host: PreviewHost | null;
   files: ProjectFiles;
@@ -60,17 +54,10 @@ export const useCompiler = ({
   entryPoint: string;
   selection: PreviewCompositionSelection | null;
   dispatch: React.Dispatch<EditorAction>;
-  getSourceTransition: (
-    previousFiles: ProjectFiles | null,
-    nextFiles: ProjectFiles,
-    sourceRevision: number,
-  ) => () => void;
 }) => {
   const sessionRef = useRef<Session | null>(null);
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
-  const transitionRef = useRef(getSourceTransition);
-  transitionRef.current = getSourceTransition;
 
   useEffect(() => {
     if (!host) {
@@ -105,7 +92,11 @@ export const useCompiler = ({
     } catch (error) {
       dispatch({
         type: "set-compile",
-        compile: { type: "error", message: getErrorMessage(error) },
+        compile: {
+          type: "error",
+          message: getErrorMessage(error),
+          diagnostics: [],
+        },
       });
       return;
     }
@@ -116,7 +107,6 @@ export const useCompiler = ({
       revision: 0,
       hasBundle: false,
       appliedSelection: null,
-      appliedFiles: null,
       disposed: false,
     };
     sessionRef.current = session;
@@ -158,15 +148,11 @@ export const useCompiler = ({
           dispatch({ type: "set-runtime-error", message: null });
           // Newer edits may be queued, but every compiled bundle must be
           // applied because the next Fast Refresh update builds on it.
-          await host.applyBundle(
-            bundle,
-            transitionRef.current(
-              session.appliedFiles,
-              nextFiles,
-              nextSourceRevision,
+          await host.applyBundle(bundle, () =>
+            host.sourceVersions.setMounted(
+              getSourceVersion(nextFiles),
             ),
           );
-          session.appliedFiles = nextFiles;
           session.hasBundle = true;
           dispatch({ type: "set-applied-files", files: nextFiles });
           const desired = selectionRef.current;
@@ -181,6 +167,10 @@ export const useCompiler = ({
 
           dispatch({ type: "set-warnings", warnings: bundle.warnings });
           dispatch({ type: "set-compile", compile: { type: "ready" } });
+          dispatch({
+            type: "set-compiled-revision",
+            revision: nextSourceRevision,
+          });
         } catch (error) {
           if (session.disposed || revision !== session.revision) {
             return;
@@ -188,10 +178,22 @@ export const useCompiler = ({
 
           dispatch({
             type: "set-compile",
-            compile: {
-              type: "error",
-              message: getCompilationErrorMessage(error),
-            },
+            compile:
+              error instanceof BrowserBundlerError
+                ? {
+                    type: "error",
+                    message: [error.message, ...error.diagnostics].join("\n\n"),
+                    diagnostics: error.structuredDiagnostics,
+                  }
+                : {
+                    type: "error",
+                    message: getErrorMessage(error),
+                    diagnostics: [],
+                  },
+          });
+          dispatch({
+            type: "set-compiled-revision",
+            revision: nextSourceRevision,
           });
         }
       });
@@ -234,7 +236,11 @@ export const useCompiler = ({
         if (!session.disposed) {
           dispatch({
             type: "set-compile",
-            compile: { type: "error", message: getErrorMessage(error) },
+            compile: {
+              type: "error",
+              message: getErrorMessage(error),
+              diagnostics: [],
+            },
           });
         }
       }

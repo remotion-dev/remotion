@@ -1,6 +1,13 @@
-import {ALL_FORMATS, AudioBufferSink, BlobSource, Input} from 'mediabunny';
+import {
+	ALL_FORMATS,
+	AudioBufferSink,
+	BlobSource,
+	Input,
+	QUALITY_HIGH,
+} from 'mediabunny';
 import {expect, test} from 'vitest';
 import {canRenderMediaOnWeb} from '../can-render-media-on-web';
+import {getEncodableAudioCodecs} from '../get-encodable-codecs';
 import {renderMediaOnWeb} from '../render-media-on-web';
 import {pitchShiftAudio} from './fixtures/pitch-shift-audio';
 import '../symbol-dispose';
@@ -297,4 +304,23 @@ test('should auto-detect outputTarget when null is passed', async () => {
 	});
 
 	expect(['web-fs', 'arraybuffer']).toContain(result.resolvedOutputTarget);
+});
+
+test('should accept Mediabunny Quality instances for audioBitrate', async () => {
+	const capability = await canRenderMediaOnWeb({
+		container: 'mp4',
+		videoCodec: 'h264',
+		audioCodec: 'aac',
+		audioBitrate: QUALITY_HIGH,
+		width: 1920,
+		height: 1080,
+	});
+
+	expect(capability.resolvedAudioCodec).toBe('aac');
+
+	const codecs = await getEncodableAudioCodecs('mp4', {
+		audioBitrate: QUALITY_HIGH,
+	});
+
+	expect(codecs.length).toBeGreaterThan(0);
 });

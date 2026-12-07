@@ -318,6 +318,45 @@ const config: Config = {
 			},
 		],
 		[
+			'@docusaurus/plugin-content-docs',
+			{
+				id: 'transitions',
+				path: './transitions-catalog',
+				routeBasePath: 'transitions',
+				sidebarPath: './transitions-sidebars.ts',
+				editUrl:
+					'https://github.com/remotion-dev/remotion/edit/main/packages/docs/',
+				showLastUpdateTime: showGitLastUpdate,
+				remarkPlugins: [remarkExportRaw],
+			},
+		],
+		[
+			'@docusaurus/plugin-content-docs',
+			{
+				id: 'templates',
+				path: './templates-catalog',
+				routeBasePath: 'templates',
+				sidebarPath: './templates-sidebars.ts',
+				editUrl:
+					'https://github.com/remotion-dev/remotion/edit/main/packages/docs/',
+				showLastUpdateTime: showGitLastUpdate,
+				remarkPlugins: [remarkExportRaw],
+			},
+		],
+		[
+			'@docusaurus/plugin-content-docs',
+			{
+				id: 'sfx',
+				path: './sfx-catalog',
+				routeBasePath: 'sfx',
+				sidebarPath: './sfx-sidebars.ts',
+				editUrl:
+					'https://github.com/remotion-dev/remotion/edit/main/packages/docs/',
+				showLastUpdateTime: showGitLastUpdate,
+				remarkPlugins: [remarkExportRaw],
+			},
+		],
+		[
 			'@docusaurus/plugin-content-blog',
 			{
 				/**

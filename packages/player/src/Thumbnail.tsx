@@ -176,7 +176,7 @@ const ThumbnailFn = <
 					sampleRate={48000}
 					inputProps={passedInputProps}
 					audioEnabled={false}
-					_experimentalKeepAudioContextAlive={false}
+					audioContextMode="suspend-when-idle"
 				>
 					<ThumbnailEmitterContext.Provider value={emitter}>
 						<ThumbnailUI

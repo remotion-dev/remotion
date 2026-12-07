@@ -64,7 +64,7 @@ Launch the Studio to see a preview of your video.
 
 ### `/remotion-render`
 
-Render a video or still, or [export an editable OpenTimelineIO timeline](/docs/opentimeline/export).
+Render a video or still, or [export an editable OpenTimelineIO timeline](https://www.remotion.dev/docs/opentimeline/export).
 
 > Example prompt: `/remotion-render`
 

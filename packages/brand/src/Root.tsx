@@ -6,6 +6,7 @@ import {AirDropFootage20261031} from './AirDropFootage20261031';
 import {AnimatedBanner} from './animated-logo/AnimatedBanner';
 import {AnimatedLogo} from './animated-logo/AnimatedLogo';
 import {AnimatedLogoStringer} from './animated-logo/AnimatedLogoStinger';
+import {RemotionInChatGPTCompositions} from './announcements/remotion-in-chatgpt/Root';
 import {WhatsNewInRemotion} from './announcements/whats-new-in-remotion/Root';
 import {AppIcons} from './AppIcons';
 import {
@@ -1468,6 +1469,9 @@ export const RemotionRoot: React.FC = () => {
 				</Folder>
 			</Folder>
 			<Folder name="SocialMediaAnnouncements">
+				<Folder name="remotion-in-chatgpt">
+					<RemotionInChatGPTCompositions />
+				</Folder>
 				<Composition
 					id="RemotionPrototype2020"
 					component={RemotionPrototype2020}

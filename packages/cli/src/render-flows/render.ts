@@ -138,13 +138,10 @@ export const renderVideoFlow = async ({
 	metadata,
 	hardwareAcceleration,
 	chromeMode,
-	audioLatencyHint,
 	imageSequencePattern,
 	mediaCacheSizeInBytes,
 	preferredEffectBackend,
 	rspack,
-	askAIEnabled,
-	keyboardShortcutsEnabled,
 	shouldCache,
 	sampleRate,
 	bundlerOverride,
@@ -216,13 +213,10 @@ export const renderVideoFlow = async ({
 	metadata: Record<string, string> | null;
 	hardwareAcceleration: HardwareAccelerationOption;
 	chromeMode: ChromeMode;
-	audioLatencyHint: AudioContextLatencyCategory | null;
 	imageSequencePattern: string | null;
 	mediaCacheSizeInBytes: number | null;
 	preferredEffectBackend: PreferredEffectBackend;
 	rspack: boolean;
-	askAIEnabled: boolean;
-	keyboardShortcutsEnabled: boolean;
 	shouldCache: boolean;
 	sampleRate: number;
 	bundlerOverride: BundlerOverrideFn | null;
@@ -391,9 +385,6 @@ export const renderVideoFlow = async ({
 			bufferStateDelayInMilliseconds: null,
 			maxTimelineTracks: null,
 			publicPath,
-			audioLatencyHint,
-			askAIEnabled,
-			keyboardShortcutsEnabled,
 			rspack,
 			shouldCache,
 			bundlerOverride,

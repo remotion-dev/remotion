@@ -22,9 +22,9 @@
   --accent-foreground: #ffffff;
   --destructive: #dc2626;
   --destructive-foreground: #fca5a5;
-  --border: #232937;
-  --border-dim: #1a1f2b;
-  --input: #0f1218;
+  --border: rgb(255 255 255 / 0.07);
+  --border-dim: rgb(255 255 255 / 0.04);
+  --input: rgb(255 255 255 / 0.05);
   --ring: #2f3a55;
   --popover: #141821;
   --popover-foreground: #e6e8ee;

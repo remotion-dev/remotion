@@ -1,6 +1,6 @@
 {
 	"name": "template-vibe-code",
-	"version": "4.0.548",
+	"version": "4.0.549",
 	"description": "Browser-based motion graphics editor: code, preview and edit Remotion compositions live in the browser",
 	"private": true,
 	"repository": {
@@ -17,6 +17,10 @@
 		"render": "remotion render"
 	},
 	"dependencies": {
+		"@earendil-works/chord": "1.8.0",
+		"@earendil-works/pi-ai": "1.8.0",
+		"@earendil-works/pi-codemode": "1.8.0",
+		"@earendil-works/pi-durable": "1.8.0",
 		"@monaco-editor/react": "4.7.0",
 		"@radix-ui/react-context-menu": "2.3.7",
 		"@radix-ui/react-dialog": "1.1.15",

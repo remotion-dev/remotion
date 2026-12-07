@@ -1,4 +1,5 @@
 import React, {useMemo} from 'react';
+import type {AudioContextMode} from './audio/audio-context-mode.js';
 import {
 	SharedAudioContextProvider,
 	SharedAudioTagsContextProvider,
@@ -24,7 +25,7 @@ export const RemotionRootContexts: React.FC<{
 	readonly videoEnabled: boolean;
 	readonly audioEnabled: boolean;
 	readonly frameState: Record<string, number> | null;
-	readonly _experimentalKeepAudioContextAlive: boolean;
+	readonly audioContextMode: AudioContextMode;
 }> = ({
 	children,
 	numberOfAudioTags,
@@ -34,7 +35,7 @@ export const RemotionRootContexts: React.FC<{
 	videoEnabled,
 	audioEnabled,
 	frameState,
-	_experimentalKeepAudioContextAlive,
+	audioContextMode,
 }) => {
 	const logging: LoggingContextValue = useMemo(() => {
 		return {logLevel, mountTime: Date.now()};
@@ -56,9 +57,7 @@ export const RemotionRootContexts: React.FC<{
 											audioLatencyHint={audioLatencyHint}
 											audioEnabled={audioEnabled}
 											previewSampleRate={previewSampleRate}
-											_experimentalKeepAudioContextAlive={
-												_experimentalKeepAudioContextAlive
-											}
+											audioContextMode={audioContextMode}
 										>
 											<SharedAudioTagsContextProvider
 												numberOfAudioTags={numberOfAudioTags}

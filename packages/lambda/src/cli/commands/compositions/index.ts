@@ -6,7 +6,7 @@ import {
 import {BINARY_NAME} from '@remotion/lambda-client/constants';
 import type {ChromiumOptions, LogLevel} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
-import {parsedLambdaCli} from '../../args';
+import type {LambdaCommandLine} from '../../args';
 import {getAwsRegion} from '../../get-aws-region';
 import {findFunctionName} from '../../helpers/find-function-name';
 import {quit} from '../../helpers/quit';
@@ -27,9 +27,11 @@ const {
 } = BrowserSafeApis.options;
 
 export const compositionsCommand = async ({
+	commandLine,
 	args,
 	logLevel,
 }: {
+	commandLine: LambdaCommandLine;
 	args: string[];
 	logLevel: LogLevel;
 }) => {
@@ -49,44 +51,40 @@ export const compositionsCommand = async ({
 		quit(1);
 	}
 
-	const {envVariables, inputProps} = CliInternals.getCliOptions({
-		isStill: false,
-		logLevel,
-		indent: false,
-	});
+	const {envVariables, inputProps} = CliInternals.getCliOptions(
+		{
+			isStill: false,
+			logLevel,
+			indent: false,
+		},
+		commandLine,
+	);
 
-	const userAgent = userAgentOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
+	const userAgent = userAgentOption.getValue({commandLine}).value;
 	const disableWebSecurity = disableWebSecurityOption.getValue({
-		commandLine: CliInternals.parsedCli,
+		commandLine,
 	}).value;
 	const ignoreCertificateErrors = ignoreCertificateErrorsOption.getValue({
-		commandLine: CliInternals.parsedCli,
+		commandLine,
 	}).value;
 	const enableMultiProcessOnLinux = enableMultiprocessOnLinuxOption.getValue({
-		commandLine: CliInternals.parsedCli,
+		commandLine,
 	}).value;
-	const gl = glOption.getValue({commandLine: CliInternals.parsedCli}).value;
+	const gl = glOption.getValue({commandLine}).value;
 	const puppeteerTimeout = delayRenderTimeoutInMillisecondsOption.getValue({
-		commandLine: CliInternals.parsedCli,
+		commandLine,
 	}).value;
-	const headless = headlessOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
-	const darkMode = darkModeOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
+	const headless = headlessOption.getValue({commandLine}).value;
+	const darkMode = darkModeOption.getValue({commandLine}).value;
 
 	const chromiumOptions: Required<ChromiumOptions> = {
-		flags: BrowserSafeApis.options.chromiumFlagsOption.getValue({
-			commandLine: CliInternals.parsedCli,
-		}).value,
+		flags: BrowserSafeApis.options.chromiumFlagsOption.getValue({commandLine})
+			.value,
 		features: BrowserSafeApis.options.chromiumFeaturesOption.getValue({
-			commandLine: CliInternals.parsedCli,
+			commandLine,
 		}).value,
 		blinkFeatures: BrowserSafeApis.options.chromiumBlinkFeaturesOption.getValue(
-			{commandLine: CliInternals.parsedCli},
+			{commandLine},
 		).value,
 		disableWebSecurity,
 		enableMultiProcessOnLinux,
@@ -97,14 +95,14 @@ export const compositionsCommand = async ({
 		darkMode,
 	};
 
-	const region = getAwsRegion();
+	const region = getAwsRegion(commandLine);
 	LambdaClientInternals.validateServeUrl(serveUrl);
-	const functionName = await findFunctionName({logLevel});
+	const functionName = await findFunctionName({logLevel, commandLine});
 
 	const comps = await getCompositionsOnLambda({
 		preferredEffectBackend:
 			BrowserSafeApis.options.preferredEffectBackendOption.getValue({
-				commandLine: CliInternals.parsedCli,
+				commandLine,
 			}).value,
 		functionName,
 		serveUrl,
@@ -114,9 +112,13 @@ export const compositionsCommand = async ({
 		envVariables,
 		logLevel,
 		timeoutInMilliseconds: puppeteerTimeout,
-		forceBucketName: parsedLambdaCli['force-bucket-name'],
+		forceBucketName: commandLine['force-bucket-name'],
 		requestHandler: null,
 	});
 
-	CliInternals.printCompositions(comps, logLevel);
+	CliInternals.printCompositions(
+		comps,
+		logLevel,
+		CliInternals.quietFlagProvided(commandLine),
+	);
 };

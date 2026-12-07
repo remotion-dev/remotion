@@ -136,6 +136,13 @@ module.exports = function (args, opts) {
 
 	for (var i = 0; i < args.length; i++) {
 		var arg = args[i];
+		if (opts.normalizeFlag && arg.startsWith('--')) {
+			var normalized = opts.normalizeFlag(arg, args[i + 1]);
+			if (normalized) {
+				arg = normalized.argument;
+				if (normalized.consumeNext) i++;
+			}
+		}
 
 		if (/^--.+=/.test(arg)) {
 			// Using [\s\S] instead of . because js doesn't support the
@@ -179,7 +186,11 @@ module.exports = function (args, opts) {
 				}
 
 				if (/[A-Za-z]/.test(letters[j]) && /=/.test(next)) {
-					setArg(letters[j], next.split('=')[1], arg);
+					var value = next.split('=')[1];
+					if (flags.bools[letters[j]] && /^(true|false)$/.test(value)) {
+						value = value === 'true';
+					}
+					setArg(letters[j], value, arg);
 					broken = true;
 					break;
 				}

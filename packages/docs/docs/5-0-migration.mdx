@@ -37,6 +37,12 @@ The minimum Node version is now <MinNodeVersion />. The minimum Bun version is <
 
 If you use `@remotion/eslint-config`, the minimum ESLint version is now <MinEslintVersion />.
 
+## Unknown CLI flags become errors
+
+When a Remotion 4.0 command warns about an unknown flag, it ignores the flag and continues. In Remotion 5.0, the same invocation exits with code 1 before running the command.
+
+Remove or correct the flags listed in the warning. Run `remotion <command> --help` to see which flags that command accepts.
+
 ## Telemetry is now mandatory for Company License customers
 
 Previously, we had no idea how many renders our company license customers are making, leading to a lack of accountability.  

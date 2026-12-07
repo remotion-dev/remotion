@@ -496,7 +496,7 @@ export const apiDocs: {[key in Pkgs]: string | null} = {
 	'skills-evals': null,
 	studio: 'https://www.remotion.dev/docs/studio/api',
 	'timeline-utils': null,
-	transitions: 'https://www.remotion.dev/transitions',
+	transitions: 'https://www.remotion.dev/docs/transitions',
 	'animated-emoji': 'https://www.remotion.dev/docs/animated-emoji',
 	webcodecs: 'https://remotion.dev/webcodecs',
 	convert: 'https://convert.remotion.dev',

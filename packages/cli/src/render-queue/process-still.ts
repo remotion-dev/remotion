@@ -4,12 +4,7 @@ import {convertEntryPointToServeUrl} from '../convert-entry-point-to-serve-url';
 import {renderStillFlow} from '../render-flows/still';
 import type {StudioRenderJobFixedConfig} from './studio-render-job-fixed-config';
 
-const {
-	askAIOption,
-	keyboardShortcutsOption,
-	browserExecutableOption,
-	bundleCacheOption,
-} = BrowserSafeApis.options;
+const {browserExecutableOption, bundleCacheOption} = BrowserSafeApis.options;
 
 export const processStill = async ({
 	job,
@@ -35,10 +30,6 @@ export const processStill = async ({
 		commandLine,
 	}).value;
 
-	const askAIEnabled = askAIOption.getValue({commandLine}).value;
-	const keyboardShortcutsEnabled = keyboardShortcutsOption.getValue({
-		commandLine,
-	}).value;
 	const shouldCache = bundleCacheOption.getValue({
 		commandLine,
 	}).value;
@@ -81,11 +72,8 @@ export const processStill = async ({
 		binariesDirectory: job.binariesDirectory,
 		publicPath: null,
 		chromeMode: job.chromeMode,
-		audioLatencyHint: null,
 		mediaCacheSizeInBytes: job.mediaCacheSizeInBytes,
 		preferredEffectBackend: job.preferredEffectBackend,
-		askAIEnabled,
-		keyboardShortcutsEnabled,
 		rspack: fixedConfig.rspack,
 		shouldCache,
 		bundlerOverride: fixedConfig.bundlerOverride,

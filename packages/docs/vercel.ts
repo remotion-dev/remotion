@@ -572,9 +572,6 @@ const siteConfig: VercelConfig = {
 			permanent: false,
 		}),
 		routes.redirect('/bun', '/docs/bun', {permanent: false}),
-		routes.redirect('/transitions', '/docs/transitioning', {
-			permanent: false,
-		}),
 		routes.redirect('/color-correction', '/docs/color-correction', {
 			permanent: false,
 		}),

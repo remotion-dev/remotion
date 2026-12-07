@@ -50,6 +50,12 @@ declare namespace minimist {
 		/** Called for each explicitly supplied flag. Return false to skip storing its value. */
 		onFlag?: (key: string, argument: string) => boolean | void;
 
+		/** Normalize a command-specific flag and optionally consume its separate value. */
+		normalizeFlag?: (
+			argument: string,
+			next: string | undefined,
+		) => {argument: string; consumeNext: boolean} | null;
+
 		/** Decide whether a flag may consume the next argument as its value. */
 		allowSeparateValue?: (
 			key: string,

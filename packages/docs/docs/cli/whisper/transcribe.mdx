@@ -22,13 +22,7 @@ npx remotion whisper transcribe public/interview.mp4
 
 ### `--output`
 
-Path to the output file.  
-The default is:
-
-- `<media-name>-transcript.json` next to the input file with `--raw`
-- `<media-name>-captions.json` next to the input file otherwise
-
-Use `-` to write to `stdout`. Then progress and diagnostics go to `stderr`.
+<Options id="whisper-output" />
 
 ```bash title="Pipe Whisper's transcript to jq"
 npx remotion whisper transcribe interview.mp4 --raw --output - | jq -r '.text'
@@ -36,7 +30,7 @@ npx remotion whisper transcribe interview.mp4 --raw --output - | jq -r '.text'
 
 ### `--raw`
 
-Write the [Whisper transcription result](/docs/whisper-webgpu/transcribe#return-value) directly instead of [`Caption[]`](/docs/captions/caption).
+<Options id="raw" />
 
 ### `--overwrite`
 
@@ -45,15 +39,19 @@ Use `--no-overwrite` or `--overwrite=false` to prevent overwriting an existing f
 
 ### `--model`
 
-The [Whisper model](/docs/cli/whisper/ls) to use. Defaults to `small.en` for English or `small` when `--language` is set.
+<Options id="model" />
 
 ### `--language`
 
-The spoken language name or code, such as `german` or `de`. Required for multilingual models.
+<Options id="language" />
 
 ### `--binaries-directory`
 
 <Options id="binaries-directory" />
+
+### `--config`
+
+<Options id="config" />
 
 ### `--log`
 

@@ -7,7 +7,7 @@ import {nodeFetch} from './node-fetch.mts';
 
 test.use({viewport: {width: 1920, height: 1200}});
 
-test('SDK Canvas and vibe-code evaluate and save source expressions per instance', async ({
+test('SDK Canvas and vibe-code evaluate and write source expressions per instance', async ({
 	page,
 }) => {
 	test.setTimeout(180_000);
@@ -133,11 +133,19 @@ export const RemotionRoot = () => <Composition id="SourceSubscriptionChurn" comp
 		await expect(
 			preview.getByText('Expression B: 240 frames', {exact: true}),
 		).toBeVisible();
-		await page
-			.getByRole('button', {name: 'Save to src/remotion', exact: true})
-			.click();
 		await expect
-			.poll(() => fs.readFileSync(fixture, 'utf8'))
+			.poll(() =>
+				page.evaluate(() => {
+					const {files} = (
+						window as unknown as {
+							remotionVibeCodeEditor: {files: Record<string, string>};
+						}
+					).remotionVibeCodeEditor;
+					return Object.entries(files).find(([file]) =>
+						file.endsWith('SourceSubscriptionChurn.tsx'),
+					)?.[1];
+				}),
+			)
 			.toMatch(/durationInFrames=\{duration \* 0\.6\}/);
 		expect(
 			errors.filter((error) => /maximum update depth/i.test(error)),

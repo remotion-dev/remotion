@@ -1,16 +1,11 @@
 // @ts-expect-error
 import type {SidebarsConfig} from '@docusaurus/plugin-content-docs';
+import {catalogSidebarRoots} from './catalog-sidebar-roots';
 import {effectCategories} from './src/components/Effects/effect-library-data';
 
 const sidebars: SidebarsConfig = {
 	effectsSidebar: [
-		{
-			type: 'link',
-			label: 'Elements',
-			href: '/elements/',
-			className: 'catalog-sidebar-root',
-		},
-		{
+		...catalogSidebarRoots('effects', {
 			type: 'category',
 			label: 'Effects',
 			className: 'catalog-sidebar-root',
@@ -26,7 +21,7 @@ const sidebars: SidebarsConfig = {
 				})),
 				{type: 'link', label: 'API reference', href: '/docs/effects/api'},
 			],
-		},
+		}),
 	],
 };
 

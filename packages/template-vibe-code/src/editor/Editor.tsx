@@ -5,6 +5,7 @@ import type {
   CanvasSequencePropStatusResolver,
 } from "@remotion/sdk";
 import { resolveCompositionComponent } from "@remotion/codemods";
+import type { SourceFileEdit } from "@/document/source-files";
 import React, {
   useCallback,
   useEffect,
@@ -13,6 +14,9 @@ import React, {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { useAgentTools } from "@/agent/use-agent-tools";
+import type { ProjectDocument } from "@/document/project-document";
+import type { ProjectLibrary } from "@/hosts/types";
 import type { PreviewKeyEvent } from "@/preview/bridge";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { EditorLayout } from "./components/EditorLayout";
@@ -27,23 +31,33 @@ import { usePlaybackStore } from "./hooks/use-playback";
 import { usePreviewHost } from "./hooks/use-preview-host";
 import { findCompositionFile, getRegistrations } from "./model/compositions";
 import { getKeyframedProps } from "./model/keyframes";
-import { getSequencePropStatuses } from "./model/layers";
+import { getNodeReference, getSequencePropStatuses } from "./model/layers";
 import { toCodemodProject, type ProjectFiles } from "./model/project";
-import { EditorContext, type EditorContextValue } from "./state/editor-context";
 import {
-  createInitialState,
-  editorReducer,
-  hasUnsavedChanges,
-} from "./state/editor-store";
+  type AgentPanelComponent,
+  EditorContext,
+  type EditorContextValue,
+} from "./state/editor-context";
+import { createInitialState, editorReducer } from "./state/editor-store";
 
 const noopSubscribe = () => () => {};
 
+declare global {
+  interface Window {
+    remotionVibeCodeEditor?: { files: ProjectFiles };
+  }
+}
+
 export const Editor: React.FC<{
-  readonly initialFiles: ProjectFiles;
+  readonly document: ProjectDocument;
+  readonly writeOutside: (changes: readonly SourceFileEdit[]) => Promise<void>;
   readonly entryPoint: string;
-  readonly canSave: boolean;
-}> = ({ initialFiles, entryPoint, canSave }) => {
-  const [state, dispatch] = useReducer(editorReducer, initialFiles, (files) => {
+  readonly projects: ProjectLibrary | null;
+  readonly agentPanel: AgentPanelComponent | null;
+}> = ({ document, writeOutside, entryPoint, projects, agentPanel }) => {
+  const [state, dispatch] = useReducer(editorReducer, document, (source) => {
+    const snapshot = source.getSnapshot();
+    const { files } = snapshot;
     const project = toCodemodProject(files);
     const compositionFile = findCompositionFile(project);
     const first = getRegistrations(project, compositionFile).compositions[0];
@@ -61,7 +75,7 @@ export const Editor: React.FC<{
     }
 
     return createInitialState({
-      files,
+      snapshot,
       activeFile: activeFile ?? Object.keys(files)[0] ?? null,
     });
   });
@@ -185,7 +199,7 @@ export const Editor: React.FC<{
     if (hostError) {
       dispatch({
         type: "set-compile",
-        compile: { type: "error", message: hostError },
+        compile: { type: "error", message: hostError, diagnostics: [] },
       });
     }
   }, [hostError]);
@@ -266,9 +280,29 @@ export const Editor: React.FC<{
       compositionWidth,
       compositionHeight,
     },
+    document,
     dispatch,
     playback,
-    canSave,
+  });
+
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "development") {
+      return;
+    }
+
+    window.remotionVibeCodeEditor = { files: state.files };
+    return () => {
+      delete window.remotionVibeCodeEditor;
+    };
+  }, [state.files]);
+
+  const agentTools = useAgentTools({
+    host,
+    state,
+    layers,
+    playback,
+    entryPoint,
+    writeOutside,
   });
 
   useCompiler({
@@ -278,7 +312,6 @@ export const Editor: React.FC<{
     entryPoint,
     selection,
     dispatch,
-    getSourceTransition: actions.getSourceTransition,
   });
 
   shortcutHandlerRef.current = useEditorShortcuts({
@@ -289,29 +322,23 @@ export const Editor: React.FC<{
   sequencePropsChangeHandlerRef.current = (changes) => {
     void actions.commitSequencePropChanges(changes);
   };
-  // The canvas asks before a move starts; analyze the files the edit applies to.
-  sequencePropStatusResolverRef.current = (nodePathInfo, keys) =>
-    getSequencePropStatuses({
+  sequencePropStatusResolverRef.current = (nodePathInfo, keys) => {
+    const node = getNodeReference({ type: "sequence", nodePathInfo });
+    const current =
+      node && host ? host.sourceVersions.getCurrentNode(node) : null;
+    return getSequencePropStatuses({
       project,
-      nodePathInfo,
+      node:
+        current === null ? node : current.type === "ok" ? current.node : null,
       keys,
-      videoConfig: {
+      videoConfig: nodePathInfo.sequenceSubscriptionKey.videoConfigValues ?? {
         width: compositionWidth,
         height: compositionHeight,
         fps: compositionFps,
         durationInFrames: compositionDurationInFrames,
       },
     });
-
-  // Previewed values are released once the preview runs the committed source
-  // or the compilation failed, so they never linger over stale output.
-  const previewUpToDate = state.appliedFiles === state.files;
-  const compileFailed = state.compile.type === "error";
-  useEffect(() => {
-    if (previewUpToDate || compileFailed) {
-      actions.releasePreviews();
-    }
-  }, [actions, compileFailed, previewUpToDate, state.pendingSourceMutations]);
+  };
 
   useEffect(() => {
     if (state.notices.length === 0) {
@@ -326,9 +353,22 @@ export const Editor: React.FC<{
     return () => window.clearTimeout(timeout);
   }, [state.notices]);
 
-  const unsaved = hasUnsavedChanges(state);
+  const { writeError } = state;
   useEffect(() => {
-    if (!unsaved) {
+    if (writeError !== null) {
+      dispatch({
+        type: "notify",
+        notice: {
+          type: "error",
+          message: `Could not write the project: ${writeError}`,
+        },
+      });
+    }
+  }, [writeError]);
+
+  const unwritten = state.pendingWrites > 0;
+  useEffect(() => {
+    if (!unwritten) {
       return;
     }
 
@@ -338,13 +378,12 @@ export const Editor: React.FC<{
 
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [unsaved]);
+  }, [unwritten]);
 
   const value: EditorContextValue = {
     state,
     dispatch,
     entryPoint,
-    canSave,
     host,
     hostError,
     playback,
@@ -358,6 +397,11 @@ export const Editor: React.FC<{
     activeComposition,
     composition,
     actions,
+    projects,
+    agent: useMemo(
+      () => (agentPanel ? { Panel: agentPanel, tools: agentTools } : null),
+      [agentPanel, agentTools],
+    ),
   };
 
   return (

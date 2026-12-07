@@ -128,13 +128,14 @@ test('disposing an offline extraction input releases its wait without reconnecti
 			dispose.call(this);
 		});
 	const waits: boolean[] = [];
-	const sinks = makeSinks(
-		'https://example.com/offline-disposal.mp4',
-		'error',
-		undefined,
-		undefined,
-		(waiting) => waits.push(waiting),
-	);
+	const sinks = makeSinks({
+		src: 'https://example.com/offline-disposal.mp4',
+		logLevel: 'error',
+		credentials: undefined,
+		requestInit: undefined,
+		onOfflineWait: (waiting) => waits.push(waiting),
+		onReadCacheBytesChanged: null,
+	});
 	try {
 		await vi.waitFor(() => expect(waits).toEqual([true]));
 		sinks.dispose();

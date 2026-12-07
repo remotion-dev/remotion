@@ -3,6 +3,7 @@ import {apiKeyOption} from './api-key';
 import {askAIOption} from './ask-ai';
 import {audioBitrateOption} from './audio-bitrate';
 import {audioCodecOption} from './audio-codec';
+import {audioContextModeOption} from './audio-context-mode';
 import {beepOnFinishOption} from './beep-on-finish';
 import {benchmarkConcurrenciesOption} from './benchmark-concurrencies';
 import {binariesDirectoryOption} from './binaries-directory';
@@ -17,6 +18,7 @@ import {chromiumFeaturesOption} from './chromium-features';
 import {chromiumFlagsOption} from './chromium-flags';
 import {chunksOption} from './chunks';
 import {colorSpaceOption} from './color-space';
+import {compositionIdOption} from './composition';
 import {concurrencyOption} from './concurrency';
 import {configOption} from './config';
 import {crfOption} from './crf';
@@ -30,7 +32,11 @@ import {disableGitSourceOption} from './disable-git-source';
 import {disableSharedMemoryCaptureOption} from './disable-shared-memory-capture';
 import {disableWebSecurityOption} from './disable-web-security';
 import {disallowParallelEncodingOption} from './disallow-parallel-encoding';
+import {elementLibraryDisplayNameOption} from './display-name';
 import {doubleClickActionOption} from './double-click-action';
+import {dryRunOption} from './dry-run';
+import {elementSlugOption} from './element';
+import {elementOverwriteOption} from './element-overwrite';
 import {enableCancellationOption} from './enable-cancellation';
 import {enableLambdaInsights} from './enable-lambda-insights';
 import {enableMultiprocessOnLinuxOption} from './enable-multiprocess-on-linux';
@@ -39,7 +45,6 @@ import {encodingMaxRateOption} from './encoding-max-rate';
 import {enforceAudioOption} from './enforce-audio';
 import {envFileOption} from './env-file';
 import {everyNthFrameOption} from './every-nth-frame';
-import {experimentalKeepAudioContextAliveOption} from './experimental-keep-audio-context-alive';
 import {folderExpiryOption} from './folder-expiry';
 import {forSeamlessAacConcatenationOption} from './for-seamless-aac-concatenation';
 import {forceNewStudioOption} from './force-new-studio';
@@ -52,6 +57,7 @@ import {highContrastOption} from './high-contrast';
 import {ignoreCertificateErrorsOption} from './ignore-certificate-errors';
 import {imageSequenceOption} from './image-sequence';
 import {imageSequencePatternOption} from './image-sequence-pattern';
+import {installedWhisperModelsOption} from './installed';
 import {interactivityOption} from './interactivity';
 import {ipv4Option} from './ipv4';
 import {isProductionOption} from './is-production';
@@ -91,6 +97,7 @@ import {publicDirOption} from './public-dir';
 import {publicLicenseKeyOption} from './public-license-key';
 import {publicPathOption} from './public-path';
 import {reproOption} from './repro';
+import {rootFileOption} from './root-file';
 import {rspackOption} from './rspack';
 import {runsOption} from './runs';
 import {sampleRateOption} from './sample-rate';
@@ -113,9 +120,21 @@ import {videoCodecOption} from './video-codec';
 import {videoImageFormatOption} from './video-image-format';
 import {webhookCustomDataOption} from './webhook-custom-data';
 import {webpackPollOption} from './webpack-poll';
+import {whisperLanguageOption} from './whisper-language';
+import {whisperModelOption} from './whisper-model';
+import {whisperOutputOption} from './whisper-output';
+import {whisperRawOption} from './whisper-raw';
 import {x264Option} from './x264-preset';
+import {yesOption} from './yes';
 
 export const allOptions = {
+	compositionIdOption,
+	rootFileOption,
+	dryRunOption,
+	elementSlugOption,
+	elementLibraryDisplayNameOption,
+	yesOption,
+	installedWhisperModelsOption,
 	chromiumFlagsOption,
 	chromiumFeaturesOption,
 	chromiumBlinkFeaturesOption,
@@ -170,6 +189,7 @@ export const allOptions = {
 	delayRenderTimeoutInMillisecondsOption,
 	headlessOption,
 	overwriteOption,
+	elementOverwriteOption,
 	binariesDirectoryOption,
 	forSeamlessAacConcatenationOption,
 	separateAudioOption,
@@ -202,7 +222,7 @@ export const allOptions = {
 	canvasTabsOption,
 	framesOption,
 	forceNewStudioOption,
-	experimentalKeepAudioContextAliveOption,
+	audioContextModeOption,
 	sequenceActivityLimitOption,
 	numberOfSharedAudioTagsOption,
 	ipv4Option,
@@ -230,6 +250,10 @@ export const allOptions = {
 	configOption,
 	browserArgsOption,
 	outputOption,
+	whisperOutputOption,
+	whisperRawOption,
+	whisperModelOption,
+	whisperLanguageOption,
 	browserOption,
 };
 

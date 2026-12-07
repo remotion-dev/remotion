@@ -8,8 +8,9 @@ export const browserArgsOption = {
 	cliFlag,
 	description: () => (
 		<>
-			Pass command line arguments to the browser that opens Remotion Studio.
-			Defaults to the <code>BROWSER_ARGS</code> environment variable when set.
+			Pass arguments to the browser that opens Remotion Studio. Requires an
+			explicit <code>--browser</code> flag. Defaults to the{' '}
+			<code>BROWSER_ARGS</code> environment variable when set.
 		</>
 	),
 	ssrName: null,

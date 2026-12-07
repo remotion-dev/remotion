@@ -10,8 +10,8 @@ import {
 	withRequiredAuxiliaryPackages,
 	type InstallableElement,
 } from '@remotion/studio-shared';
-import minimist from '../../vendor/minimist';
 import {chalk} from '../chalk';
+import type {CommandLineFor} from '../command-flags';
 import {selectAsync} from '../composition-prompts';
 import {getProjectCompositions} from '../get-project-compositions';
 import {Log} from '../log';
@@ -25,11 +25,13 @@ const PAYLOAD_DOCS_URL =
 
 export const elementsUseCommand = async ({
 	remotionRoot,
-	argv,
+	args,
+	commandLine,
 	logLevel,
 }: {
 	remotionRoot: string;
-	argv: string[];
+	args: string[];
+	commandLine: CommandLineFor<'elements use'>;
 	logLevel: LogLevel;
 }) => {
 	const fail = (message: string): never => {
@@ -37,13 +39,7 @@ export const elementsUseCommand = async ({
 		process.exit(1);
 	};
 
-	const commandLine = minimist(argv, {
-		string: ['_', 'element', 'composition', 'public-dir', 'package-manager'],
-		boolean: ['yes', 'overwrite', 'dry-run'],
-		alias: {y: 'yes'},
-	});
-	// The first two positional arguments are `elements use`.
-	const [, , pageUrl, ...extraArgs] = commandLine._;
+	const [pageUrl, ...extraArgs] = args;
 	if (pageUrl === undefined || extraArgs.length > 0) {
 		return fail(
 			`Usage: npx remotion elements ${USE_COMMAND} <url> [--element <slug>] [--composition <id>] [--overwrite] [--public-dir <path>] [--yes]`,
@@ -114,9 +110,11 @@ export const elementsUseCommand = async ({
 		}
 	}
 
-	const requestedSlug = commandLine.element as string | undefined;
+	const requestedSlug = BrowserSafeApis.options.elementSlugOption.getValue({
+		commandLine,
+	}).value;
 	const availableSlugs = [...new Set(payloads.map((p) => p.element.slug))];
-	if (requestedSlug === undefined && availableSlugs.length > 1) {
+	if (requestedSlug === null && availableSlugs.length > 1) {
 		return fail(
 			[
 				`${sourceUrl.href} contains ${availableSlugs.length} Elements. Choose one with --element <slug>:`,
@@ -126,7 +124,7 @@ export const elementsUseCommand = async ({
 	}
 
 	const payload =
-		requestedSlug === undefined
+		requestedSlug === null
 			? payloads[0]!
 			: (payloads.find((p) => p.element.slug === requestedSlug) ??
 				fail(
@@ -160,9 +158,10 @@ export const elementsUseCommand = async ({
 	const isInteractive = Boolean(
 		process.stdin.isTTY && process.stdout.isTTY && !process.env.CI,
 	);
-	const requestedCompositionId = commandLine.composition as string | undefined;
+	const requestedCompositionId =
+		BrowserSafeApis.options.compositionIdOption.getValue({commandLine}).value;
 	let compositionId: string;
-	if (requestedCompositionId !== undefined) {
+	if (requestedCompositionId !== null) {
 		if (!compositionIds.includes(requestedCompositionId)) {
 			return fail(
 				`Could not find a composition with the ID "${requestedCompositionId}". Available compositions:\n${listOfCompositions}`,
@@ -229,7 +228,8 @@ export const elementsUseCommand = async ({
 	if (
 		plan.existingElementSource !== null &&
 		!existingFileIsIdentical &&
-		!commandLine.overwrite
+		!BrowserSafeApis.options.elementOverwriteOption.getValue({commandLine})
+			.value
 	) {
 		return fail(
 			`${plan.filePath} already exists with different contents. Pass --overwrite to replace it.`,
@@ -311,12 +311,12 @@ export const elementsUseCommand = async ({
 
 	Log.info({indent: false, logLevel});
 
-	if (commandLine['dry-run']) {
+	if (BrowserSafeApis.options.dryRunOption.getValue({commandLine}).value) {
 		Log.info({indent: false, logLevel}, 'Dry run. No files were changed.');
 		return;
 	}
 
-	if (!commandLine.yes) {
+	if (!BrowserSafeApis.options.yesOption.getValue({commandLine}).value) {
 		if (!isInteractive) {
 			return fail(
 				'Installing an Element runs its code in your project. Pass --yes to install it without confirmation.',

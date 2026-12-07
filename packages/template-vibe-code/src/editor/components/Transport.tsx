@@ -41,7 +41,7 @@ const FrameInput: React.FC = () => {
   const duration = composition?.durationInFrames ?? 1;
 
   return (
-    <div className="flex items-center gap-1.5 font-mono text-[11px]">
+    <div className="flex items-center gap-1.5 text-[11px] tabular-nums">
       <input
         data-frame-input
         aria-label="Current frame"
@@ -251,7 +251,7 @@ export const Transport: React.FC = () => {
         <SelectTrigger
           size="sm"
           aria-label="Playback rate"
-          className="w-[62px] border-transparent bg-transparent font-mono text-[11px] hover:bg-accent"
+          className="w-[62px] border-transparent bg-transparent text-[11px] tabular-nums hover:bg-accent"
         >
           <SelectValue />
         </SelectTrigger>
@@ -298,7 +298,7 @@ export const Transport: React.FC = () => {
         <SelectTrigger
           size="sm"
           aria-label="Zoom"
-          className="w-[92px] border-transparent bg-transparent font-mono text-[11px] hover:bg-accent"
+          className="w-[92px] border-transparent bg-transparent text-[11px] tabular-nums hover:bg-accent"
         >
           <span className="truncate">{zoomLabel}</span>
         </SelectTrigger>

@@ -451,7 +451,7 @@ export const internalBundle = async (
 		logLevel: 'info',
 		mode: 'bundle',
 		audioLatencyHint: actualArgs.audioLatencyHint ?? 'playback',
-		experimentalKeepAudioContextAlive: false,
+		audioContextMode: 'suspend-when-idle',
 		sampleRate: actualArgs.renderDefaults?.sampleRate ?? 48000,
 		studioRuntimeConfig: {
 			doubleClickAction: null,

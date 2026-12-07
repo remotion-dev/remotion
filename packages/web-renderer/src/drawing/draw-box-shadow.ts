@@ -113,45 +113,84 @@ export const drawBorderRadius = ({
 				backgroundClip: 'padding-box',
 				forceClipEvenWhenZero: true,
 			});
-			// Only blur support can affect pixels outside the padding-box crop.
-			// Spread and offsets move the hole; they do not enlarge this surface.
-			const insetMargin = Math.ceil(shadow.blurRadius * 2 + 2);
-			const canvas = new OffscreenCanvas(
-				Math.ceil(paddingRect.width + insetMargin * 2),
-				Math.ceil(paddingRect.height + insetMargin * 2),
-			);
 			try {
-				const shadowCtx = canvas.getContext('2d');
-				if (!shadowCtx) throw new Error('Failed to get shadow context');
-				shadowCtx.fillStyle = shadow.color;
-				shadowCtx.filter = `blur(${shadow.blurRadius / 2}px)`;
-				shadowCtx.beginPath();
-				shadowCtx.rect(0, 0, canvas.width, canvas.height);
-				if (innerWidth > 0 && innerHeight > 0) {
-					drawRoundedRectPath({
-						ctx: shadowCtx,
-						x: insetMargin + spread + shadow.offsetX,
-						y: insetMargin + spread + shadow.offsetY,
-						width: innerWidth,
-						height: innerHeight,
-						borderRadius: clampBorderRadius({
-							borderRadius: innerRadius,
+				if (shadow.blurRadius === 0 && (!ctx.filter || ctx.filter === 'none')) {
+					ctx.fillStyle = shadow.color;
+					ctx.beginPath();
+					ctx.rect(
+						paddingRect.left,
+						paddingRect.top,
+						paddingRect.width,
+						paddingRect.height,
+					);
+					if (innerWidth > 0 && innerHeight > 0) {
+						drawRoundedRectPath({
+							ctx,
+							x: paddingRect.left + spread + shadow.offsetX,
+							y: paddingRect.top + spread + shadow.offsetY,
 							width: innerWidth,
 							height: innerHeight,
-						}),
-						appendToPath: true,
-					});
+							borderRadius: clampBorderRadius({
+								borderRadius: innerRadius,
+								width: innerWidth,
+								height: innerHeight,
+							}),
+							appendToPath: true,
+						});
+					}
+
+					ctx.fill('evenodd');
+					continue;
 				}
 
-				shadowCtx.fill('evenodd');
-				ctx.drawImage(
-					canvas,
-					paddingRect.left - insetMargin,
-					paddingRect.top - insetMargin,
-				);
+				// Only blur support can affect pixels outside the padding-box crop.
+				// Spread and offsets move the hole; they do not enlarge this surface.
+				const insetMargin = Math.ceil(shadow.blurRadius * 2 + 2);
+				const canvasWidth = Math.ceil(paddingRect.width + insetMargin * 2);
+				const canvasHeight = Math.ceil(paddingRect.height + insetMargin * 2);
+				if (
+					canvasWidth > 16384 ||
+					canvasHeight > 16384 ||
+					canvasWidth * canvasHeight > 16_777_216
+				) {
+					continue;
+				}
+
+				const canvas = new OffscreenCanvas(canvasWidth, canvasHeight);
+				try {
+					const shadowCtx = canvas.getContext('2d');
+					if (!shadowCtx) throw new Error('Failed to get shadow context');
+					shadowCtx.fillStyle = shadow.color;
+					shadowCtx.filter = `blur(${shadow.blurRadius / 2}px)`;
+					shadowCtx.beginPath();
+					shadowCtx.rect(0, 0, canvas.width, canvas.height);
+					if (innerWidth > 0 && innerHeight > 0) {
+						drawRoundedRectPath({
+							ctx: shadowCtx,
+							x: insetMargin + spread + shadow.offsetX,
+							y: insetMargin + spread + shadow.offsetY,
+							width: innerWidth,
+							height: innerHeight,
+							borderRadius: clampBorderRadius({
+								borderRadius: innerRadius,
+								width: innerWidth,
+								height: innerHeight,
+							}),
+							appendToPath: true,
+						});
+					}
+
+					shadowCtx.fill('evenodd');
+					ctx.drawImage(
+						canvas,
+						paddingRect.left - insetMargin,
+						paddingRect.top - insetMargin,
+					);
+				} finally {
+					canvas.width = 0;
+					canvas.height = 0;
+				}
 			} finally {
-				canvas.width = 0;
-				canvas.height = 0;
 				finishClip();
 			}
 
@@ -184,6 +223,50 @@ export const drawBorderRadius = ({
 			width,
 			height,
 		});
+		if (shadow.blurRadius === 0 && (!ctx.filter || ctx.filter === 'none')) {
+			const shadowLeft = rect.left - spread + shadow.offsetX;
+			const shadowTop = rect.top - spread + shadow.offsetY;
+			const unionLeft = Math.floor(Math.min(rect.left, shadowLeft));
+			const unionTop = Math.floor(Math.min(rect.top, shadowTop));
+			const unionRight = Math.ceil(Math.max(rect.right, shadowLeft + width));
+			const unionBottom = Math.ceil(Math.max(rect.bottom, shadowTop + height));
+
+			ctx.save();
+			try {
+				ctx.beginPath();
+				ctx.rect(
+					unionLeft,
+					unionTop,
+					unionRight - unionLeft,
+					unionBottom - unionTop,
+				);
+				drawRoundedRectPath({
+					ctx,
+					x: rect.left,
+					y: rect.top,
+					width: rect.width,
+					height: rect.height,
+					borderRadius,
+					appendToPath: true,
+				});
+				ctx.clip('evenodd');
+				ctx.fillStyle = shadow.color;
+				drawRoundedRectPath({
+					ctx,
+					x: shadowLeft,
+					y: shadowTop,
+					width,
+					height,
+					borderRadius: shadowRadius,
+				});
+				ctx.fill();
+			} finally {
+				ctx.restore();
+			}
+
+			continue;
+		}
+
 		const margin = Math.ceil(shadow.blurRadius * 2);
 		const newLeft = Math.floor(
 			Math.min(rect.left, rect.left - spread + shadow.offsetX - margin),

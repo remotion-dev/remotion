@@ -1,5 +1,6 @@
 import type {LogLevel} from '@remotion/renderer';
 import {chalk} from '../chalk';
+import type {CommandLineFor} from '../command-flags';
 import {Log} from '../log';
 import {ADD_LIBRARY_COMMAND, elementsAddLibraryCommand} from './add-library';
 import {USE_COMMAND, elementsUseCommand} from './use';
@@ -37,21 +38,31 @@ const printHelp = (logLevel: LogLevel) => {
 export const elementsCommand = async ({
 	remotionRoot,
 	args,
-	argv,
+	commandLine,
 	logLevel,
 }: {
 	remotionRoot: string;
 	args: string[];
-	argv: string[];
+	commandLine: CommandLineFor<'elements use' | 'elements add-library'>;
 	logLevel: LogLevel;
 }) => {
 	if (args[0] === USE_COMMAND) {
-		await elementsUseCommand({remotionRoot, argv, logLevel});
+		await elementsUseCommand({
+			remotionRoot,
+			args: args.slice(1),
+			commandLine,
+			logLevel,
+		});
 		return;
 	}
 
 	if (args[0] === ADD_LIBRARY_COMMAND) {
-		await elementsAddLibraryCommand({remotionRoot, argv, logLevel});
+		await elementsAddLibraryCommand({
+			remotionRoot,
+			args: args.slice(1),
+			commandLine,
+			logLevel,
+		});
 		return;
 	}
 

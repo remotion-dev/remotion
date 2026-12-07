@@ -117,6 +117,7 @@ const commands: {
 	pnpm: 'pnpm exec remotion upgrade',
 	bun: 'bun remotion upgrade',
 	nub: 'nubx remotion upgrade',
+	vlt: 'vlx remotion upgrade',
 	unknown: 'npx remotion upgrade',
 };
 

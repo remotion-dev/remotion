@@ -55,7 +55,7 @@ const {
 	keyboardShortcutsOption,
 	canvasTabsOption,
 	forceNewStudioOption,
-	experimentalKeepAudioContextAliveOption,
+	audioContextModeOption,
 	sequenceActivityLimitOption,
 	numberOfSharedAudioTagsOption,
 	audioLatencyHintOption,
@@ -325,10 +325,8 @@ export const studioCommand = async (
 		numberOfSharedAudioTagsOption.getValue({commandLine}).value;
 	const getAudioLatencyHint = () =>
 		audioLatencyHintOption.getValue({commandLine}).value;
-	const getExperimentalKeepAudioContextAlive = () =>
-		experimentalKeepAudioContextAliveOption.getValue({
-			commandLine,
-		}).value;
+	const getAudioContextMode = () =>
+		audioContextModeOption.getValue({commandLine}).value;
 	const getPreviewSampleRate = () =>
 		previewSampleRateOption.getValue({commandLine}).value;
 	const getDefaultCodingAgent = () =>
@@ -455,7 +453,7 @@ export const studioCommand = async (
 		binariesDirectory,
 		forceIPv4: ipv4Option.getValue({commandLine}).value,
 		getAudioLatencyHint,
-		getExperimentalKeepAudioContextAlive,
+		getAudioContextMode,
 		getPreviewSampleRate,
 		getDefaultCodingAgent,
 		getDefaultEditor,
