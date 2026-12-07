@@ -295,7 +295,7 @@ export const calculateTransforms = ({
 			value: parentStyle.getPropertyValue(property),
 			priority: parentStyle.getPropertyPriority(property),
 		}));
-		parent.style.transition = 'none';
+		parentStyle.setProperty('transition', 'none', 'important');
 
 		const computedStyle = shouldReadComputedStyle
 			? getComputedStyle(parent)

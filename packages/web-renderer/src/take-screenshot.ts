@@ -112,12 +112,38 @@ const contains3dTransform = (element: HTMLElement) => {
 			: targetStyle.visibility === 'visible';
 	};
 
+	const isSkippedSubtreeParent = (node: Element) => {
+		if (
+			node instanceof HTMLCanvasElement ||
+			node instanceof HTMLVideoElement ||
+			node instanceof HTMLAudioElement ||
+			node instanceof HTMLIFrameElement
+		) {
+			return true;
+		}
+
+		const style = readStyle(node);
+		return style.display !== 'contents' && style.contentVisibility === 'hidden';
+	};
+
+	const isHiddenInClosedDetails = (candidate: Element) => {
+		const parent = candidate.parentElement;
+		if (!(parent instanceof HTMLDetailsElement) || parent.open) {
+			return false;
+		}
+
+		return (
+			candidate.tagName.toLowerCase() !== 'summary' ||
+			parent.querySelector(':scope > summary') !== candidate
+		);
+	};
+
 	const hasVisibleRenderedSubtree = (root: HTMLElement | SVGElement) => {
 		if (isTargetVisible(root)) {
 			return true;
 		}
 
-		if (root instanceof HTMLCanvasElement) {
+		if (isSkippedSubtreeParent(root)) {
 			return false;
 		}
 
@@ -130,7 +156,9 @@ const contains3dTransform = (element: HTMLElement) => {
 				}
 
 				if (
-					candidate.parentElement instanceof HTMLCanvasElement ||
+					(candidate.parentElement !== null &&
+						isSkippedSubtreeParent(candidate.parentElement)) ||
+					isHiddenInClosedDetails(candidate) ||
 					(candidate instanceof SVGElement &&
 						nonRenderedSvgTags.has(candidate.tagName))
 				) {
@@ -178,7 +206,9 @@ const contains3dTransform = (element: HTMLElement) => {
 
 			if (
 				candidate.parentElement instanceof SVGSVGElement ||
-				candidate.parentElement instanceof HTMLCanvasElement
+				(candidate.parentElement !== null &&
+					isSkippedSubtreeParent(candidate.parentElement)) ||
+				isHiddenInClosedDetails(candidate)
 			) {
 				return NodeFilter.FILTER_REJECT;
 			}
