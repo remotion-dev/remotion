@@ -73,4 +73,4 @@ This is a guide to the main documentation topics. Fetch the linked Markdown page
 - [Agent Skills](https://www.remotion.dev/docs/agents/skills.md)
 - [Plugins](https://www.remotion.dev/docs/agents/plugins.md)
 - [WebMCP](https://www.remotion.dev/docs/agents/webmcp.md)
-- [Skills-over-MCP](https://www.remotion.dev/docs/agents/skills-over-mcp.md)
+- [Skills over MCP](https://www.remotion.dev/docs/agents/skills-over-mcp.md)
