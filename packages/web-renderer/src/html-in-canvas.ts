@@ -51,11 +51,13 @@ export const setupHtmlInCanvas = ({
 	div,
 	width,
 	height,
+	pixelDensity,
 }: {
 	wrapper: HTMLDivElement;
 	div: HTMLDivElement;
 	width: number;
 	height: number;
+	pixelDensity: number;
 }): HtmlInCanvasContext | null => {
 	if (!supportsNativeHtmlInCanvas()) {
 		return null;
@@ -67,8 +69,8 @@ export const setupHtmlInCanvas = ({
 	layoutCanvas.setAttribute('content', 'drawable');
 	layoutCanvas.layoutSubtree = true;
 
-	layoutCanvas.width = width;
-	layoutCanvas.height = height;
+	layoutCanvas.width = Math.ceil(width * pixelDensity);
+	layoutCanvas.height = Math.ceil(height * pixelDensity);
 	layoutCanvas.style.position = 'absolute';
 	layoutCanvas.style.top = '0';
 	layoutCanvas.style.left = '0';
@@ -83,11 +85,13 @@ export const setupHtmlInCanvas = ({
 	const maybeCtx = layoutCanvas.getContext(
 		'2d',
 	) as Canvas2DWithDrawElement | null;
-	if (!maybeCtx || typeof maybeCtx.drawElementImage !== 'function') {
-		return null;
-	}
-
-	if (typeof layoutCanvas.requestPaint !== 'function') {
+	if (
+		!maybeCtx ||
+		typeof maybeCtx.drawElementImage !== 'function' ||
+		typeof layoutCanvas.requestPaint !== 'function'
+	) {
+		layoutCanvas.width = 0;
+		layoutCanvas.height = 0;
 		return null;
 	}
 
@@ -232,6 +236,8 @@ export const teardownHtmlInCanvas = ({
 }) => {
 	const {layoutCanvas, wasDrawable} = htmlInCanvasContext;
 	layoutCanvas.removeChild(div);
+	layoutCanvas.width = 0;
+	layoutCanvas.height = 0;
 	wrapper.removeChild(layoutCanvas);
 	wrapper.appendChild(div);
 	if (!wasDrawable) {

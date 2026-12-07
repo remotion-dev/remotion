@@ -621,7 +621,7 @@ export class MediaPlayer {
 		intent: MediaSeekIntent,
 	) => {
 		const nonce = this.nonceManager.createAsyncOperation();
-		this.videoIteratorManager?.cancelStaleEffect();
+		this.videoIteratorManager?.cancelStaleEffect(false);
 		const seek = this.seekPromiseChain.then(() =>
 			this.seekToDoNotCallDirectly(newTime, unloopedNewTime, nonce, intent),
 		);

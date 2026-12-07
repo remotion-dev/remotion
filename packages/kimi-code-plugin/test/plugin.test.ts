@@ -3,6 +3,7 @@ import {
 	existsSync,
 	lstatSync,
 	readdirSync,
+	realpathSync,
 	readFileSync,
 	statSync,
 } from 'node:fs';
@@ -32,6 +33,11 @@ const getFiles = ({
 			const file = path.join(directory, entry);
 			if (expectNoSymlinks) {
 				expect(lstatSync(file).isSymbolicLink()).toBe(false);
+			} else if (
+				lstatSync(file).isSymbolicLink() &&
+				statSync(file).isDirectory()
+			) {
+				return [];
 			}
 
 			if (statSync(file).isDirectory()) {
@@ -86,102 +92,25 @@ test('generated skills match the canonical skills', () => {
 	})
 		.filter((file) => !file.endsWith('.tsx'))
 		.map((file) => path.relative(canonicalSkillsRoot, file));
-	const embeddedSkillRoots = [
-		{
-			parentEntryFilename: 'REFERENCE.md',
-			rootParts: ['remotion-best-practices', 'remotion-markup'],
-		},
-		{
-			parentEntryFilename: 'SKILL.md',
-			rootParts: ['remotion-markup'],
-		},
-		{
-			parentEntryFilename: 'SKILL.md',
-			rootParts: ['remotion-best-practices'],
-		},
-	].map(({parentEntryFilename, rootParts}) => {
-		const root = path.join(canonicalSkillsRoot, ...rootParts);
-		return {
-			parentEntryFilename,
-			rootParts,
-			skillNames: getDirectories(root).filter((skillName) =>
-				existsSync(path.join(root, skillName, 'SKILL.md')),
-			),
-		};
-	});
-	const getGeneratedRelativeFile = (relativeFile: string) => {
-		const pathParts = relativeFile.split(path.sep);
-		for (const {rootParts, skillNames} of embeddedSkillRoots) {
-			const isWithinRoot = rootParts.every(
-				(part, index) => pathParts[index] === part,
-			);
-			if (
-				isWithinRoot &&
-				skillNames.includes(pathParts[rootParts.length] as string) &&
-				pathParts.at(-1) === 'SKILL.md'
-			) {
-				pathParts[pathParts.length - 1] = 'REFERENCE.md';
-				break;
-			}
-		}
-
-		return pathParts.join(path.sep);
-	};
 	const generatedFiles = getFiles({
 		directory: generatedSkillsRoot,
 		expectNoSymlinks: true,
 	}).map((file) => path.relative(generatedSkillsRoot, file));
 
-	expect(generatedFiles).toEqual(
-		canonicalFiles.map(getGeneratedRelativeFile).sort(),
-	);
+	expect(generatedFiles).toEqual(canonicalFiles.sort());
 
 	for (const relativeFile of canonicalFiles) {
 		const canonicalFile = path.join(canonicalSkillsRoot, relativeFile);
-		const generatedFile = path.join(
-			generatedSkillsRoot,
-			getGeneratedRelativeFile(relativeFile),
-		);
+		const generatedFile = path.join(generatedSkillsRoot, relativeFile);
 		if (relativeFile.endsWith('.md')) {
-			const pathParts = relativeFile.split(path.sep);
-			const canonicalContents = readFileSync(canonicalFile, 'utf-8');
-			let expectedContents = canonicalContents;
-			for (const {
-				parentEntryFilename,
-				rootParts,
-				skillNames,
-			} of embeddedSkillRoots) {
-				const isWithinRoot = rootParts.every(
-					(part, index) => pathParts[index] === part,
-				);
-				if (!isWithinRoot) {
-					continue;
-				}
-
-				const parentSkillName = rootParts.at(-1);
-				expectedContents = expectedContents
-					.replaceAll(
-						`../${parentSkillName}/SKILL.md`,
-						`../${parentEntryFilename}`,
-					)
-					.replaceAll(`../${parentSkillName}/`, '../');
-				if (parentSkillName === 'remotion-markup') {
-					expectedContents = expectedContents.replaceAll(
-						'../../../remotion-interactivity/SKILL.md',
-						'../../../../remotion-interactivity/SKILL.md',
-					);
-				}
-				for (const skillName of skillNames) {
-					expectedContents = expectedContents.replaceAll(
-						`${skillName}/SKILL.md`,
-						`${skillName}/REFERENCE.md`,
-					);
-				}
-			}
-			expectedContents = removeCrossSkillLinksFromMarkdown({
-				contents: expectedContents,
-				file: generatedFile,
-				skillRoot: path.join(generatedSkillsRoot, pathParts[0] as string),
+			const expectedContents = removeCrossSkillLinksFromMarkdown({
+				contents: readFileSync(canonicalFile, 'utf-8'),
+				file: canonicalFile,
+				skillRoot: path.join(
+					canonicalSkillsRoot,
+					relativeFile.split(path.sep)[0] as string,
+				),
+				resolveTarget: realpathSync,
 			});
 			expect(readFileSync(generatedFile, 'utf-8')).toBe(expectedContents);
 		} else {
@@ -190,14 +119,17 @@ test('generated skills match the canonical skills', () => {
 	}
 });
 
-test('maps is available from either standalone parent skill', () => {
+test('the router and markup load the shared maps skill', () => {
 	for (const parentSkill of ['remotion-best-practices', 'remotion-markup']) {
-		const parentRoot = path.join(generatedSkillsRoot, parentSkill);
-		expect(readFileSync(path.join(parentRoot, 'SKILL.md'), 'utf-8')).toContain(
-			'(./remotion-maps/REFERENCE.md)',
+		const parent = path.join(generatedSkillsRoot, parentSkill);
+		expect(readFileSync(path.join(parent, 'SKILL.md'), 'utf-8')).toContain(
+			'Remotion Maps (`remotion-maps` skill)',
 		);
-		expect(
-			existsSync(path.join(parentRoot, 'remotion-maps', 'REFERENCE.md')),
-		).toBe(true);
+		for (const skillName of getDirectories(generatedSkillsRoot)) {
+			expect(existsSync(path.join(parent, skillName))).toBe(false);
+		}
 	}
+	expect(
+		existsSync(path.join(generatedSkillsRoot, 'remotion-maps', 'SKILL.md')),
+	).toBe(true);
 });

@@ -38,7 +38,7 @@ export const ShortcutsDialog: React.FC = () => {
         <div className="grid max-h-[60vh] grid-cols-1 gap-x-8 gap-y-4 overflow-y-auto sm:grid-cols-2">
           {shortcutGroups.map((group) => (
             <section key={group.title}>
-              <h3 className="text-muted-foreground mb-2 text-[11px] font-semibold tracking-wide uppercase">
+              <h3 className="text-muted-foreground mb-2 text-[11px] font-medium">
                 {group.title}
               </h3>
               <ul className="flex flex-col gap-1.5">

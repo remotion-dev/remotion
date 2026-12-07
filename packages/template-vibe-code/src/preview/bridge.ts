@@ -19,6 +19,7 @@ import type {
   WebRendererQuality,
   WebRendererVideoCodec,
 } from "@remotion/web-renderer";
+import type { SourceVersionTracker } from "./source-versions";
 
 export type PreviewZoom = "fit" | number;
 
@@ -88,6 +89,8 @@ export type PreviewRenderResult = {
 
 export type PreviewHost = {
   readonly controller: CanvasController;
+  /** Keeps the selection and the overrides in step with the mounted build. */
+  readonly sourceVersions: SourceVersionTracker;
   applyBundle: (
     bundle: BrowserBundle,
     applySourceTransition: () => void,

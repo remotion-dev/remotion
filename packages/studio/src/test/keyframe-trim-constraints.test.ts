@@ -657,53 +657,88 @@ test.each([
 	}
 });
 
-test('trimming an ancestor preserves the duration of a fixed-length descendant', () => {
-	const fixture = makeFixture(
-		'[10, 21, durationInFrames - 18, durationInFrames - 8]',
-		'child',
-		90,
-	);
-	prepareSource(fixture);
-	fixture.sequences[0] = {
-		...fixture.sequences[0],
-		parent: 'outer',
-		from: 10,
-		duration: 45,
-		sequencePlaybackRate: 2,
-	};
-	fixture.sequences.unshift(
-		makeSequence({
-			id: 'outer',
-			parent: null,
-			duration: 200,
-			contextDuration: 1000,
-			runtime: {durationInFrames: 200},
-		}),
-	);
-	fixture.mappings.outer = {
-		...fixture.mappings.parent,
-		absolutePath: '/trim-test/outer.tsx',
-	};
-	fixture.propStatuses[
-		Internals.makeSequencePropsSubscriptionKey(fixture.mappings.outer)
-	] = {
-		canUpdate: true,
-		durationDependentKeyframes: null,
-		effects: [],
-		props: {
-			durationInFrames: {
-				status: 'static',
-				codeValue: 200,
-				keyframeDisplayOffsetAdjustment: null,
+test.each([
+	['', undefined, 40, 227],
+	['durationInFrames={Infinity}', Infinity, 40, 227],
+	['durationInFrames={90}', 90, 1, 1000],
+	['durationInFrames={getDuration()}', Infinity, 200, 200],
+] as const)(
+	'trimming an ancestor through a sequence with %s',
+	(durationProp, runtimeDuration, minimum, maximum) => {
+		const fixture = makeFixture(
+			'[10, 21, durationInFrames - 18, 210]',
+			'child',
+			200,
+		);
+		const parentPath = fixture.mappings.parent;
+		fixture.files[parentPath.absolutePath] = `import {Sequence} from 'remotion';
+export const App = ({offset, getDuration}) => <Sequence from={offset} trimBefore={7} playbackRate={2} ${durationProp}><Content /></Sequence>;`;
+		const project = {rootDir: '/trim-test', files: fixture.files};
+		const parent = getNodes({project, filePath: parentPath.absolutePath})[0];
+		fixture.mappings.parent = {
+			...parentPath,
+			nodePath: parent.nodePath,
+			sequenceKeys: ['from', 'durationInFrames', 'trimBefore', 'playbackRate'],
+		};
+		const status = getNodeProps({
+			project,
+			node: parent,
+			keys: fixture.mappings.parent.sequenceKeys,
+			effectKeys: [],
+		});
+		// The Studio receives source prop statuses over JSON, runtime values locally.
+		fixture.propStatuses[
+			Internals.makeSequencePropsSubscriptionKey(fixture.mappings.parent)
+		] = JSON.parse(JSON.stringify(status));
+		prepareSource(fixture);
+		fixture.sequences[0] = {
+			...makeSequence({
+				id: 'parent',
+				parent: 'outer',
+				duration: runtimeDuration === 90 ? 45 : 190,
+				contextDuration: 200,
+				runtime: {durationInFrames: runtimeDuration},
+			}),
+			from: 10,
+			trimBefore: 7,
+			sequencePlaybackRate: 2,
+		};
+		fixture.sequences[1].controls!.videoConfigValues = config(
+			runtimeDuration === 90 ? 90 : 200,
+		);
+		fixture.sequences.unshift({
+			...makeSequence({
+				id: 'outer',
+				parent: null,
+				duration: 200,
+				contextDuration: 1000,
+				runtime: {durationInFrames: 200, trimBefore: 5},
+			}),
+			trimBefore: 5,
+		});
+		fixture.mappings.outer = {
+			...parentPath,
+			absolutePath: '/trim-test/outer.tsx',
+		};
+		fixture.propStatuses[
+			Internals.makeSequencePropsSubscriptionKey(fixture.mappings.outer)
+		] = {
+			canUpdate: true,
+			durationDependentKeyframes: null,
+			effects: [],
+			props: {
+				durationInFrames: {
+					status: 'static',
+					codeValue: 200,
+					keyframeDisplayOffsetAdjustment: null,
+				},
 			},
-		},
-	};
-	const targets = getTargets(fixture, fixture.propStatuses, 'outer');
-	expect(
-		getTimelineSequenceDurationDragChanges({targets, deltaFrames: -1000})[0]
-			.value,
-	).toBe(1);
-});
+		};
+		const targets = getTargets(fixture, fixture.propStatuses, 'outer');
+		expect(targets[0].minimumDuration).toBe(minimum);
+		expect(targets[0].maximumDuration).toBe(maximum);
+	},
+);
 
 test('trims synchronously while affected source loads and refreshes cached constraints after changes', async () => {
 	const fixture = makeFixture(

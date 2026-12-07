@@ -9,20 +9,12 @@ import {
 } from "lucide-react";
 import type { editor } from "monaco-editor";
 import { getWorker } from "monaco-jsx-syntax-highlight";
-import dynamic from "next/dynamic";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { getFileName, getMonacoLanguage } from "../model/project";
 import { useEditor } from "../state/editor-context";
 
-const MonacoEditor = dynamic(() => import("@monaco-editor/react"), {
-  ssr: false,
-  loading: () => (
-    <div className="text-muted-foreground flex h-full items-center justify-center text-xs">
-      Loading editor…
-    </div>
-  ),
-});
+const MonacoEditor = React.lazy(() => import("@monaco-editor/react"));
 
 const locationPattern =
   /((?:src\/)?[\w./-]+\.(?:tsx|ts|jsx|js)):(\d+)(?::(\d+))?/;
@@ -89,11 +81,9 @@ const useProblems = (): Problem[] => {
 
 export const CodePanel: React.FC = () => {
   const { state, actions } = useEditor();
-  const { activeFile, openFiles, files, savedFiles, revealRequest } = state;
+  const { activeFile, openFiles, files, revealRequest } = state;
   const monacoRef = useRef<Monaco | null>(null);
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
-  const saveRef = useRef(actions.save);
-  saveRef.current = actions.save;
   const problems = useProblems();
   const [problemsOpen, setProblemsOpen] = useState(true);
 
@@ -113,6 +103,41 @@ export const CodePanel: React.FC = () => {
     }, 50);
     return () => window.clearTimeout(timeout);
   }, [activeFile, revealRequest]);
+
+  useEffect(
+    () =>
+      actions.subscribeToOutsideChanges((changedFiles, nextFiles) => {
+        const monaco = monacoRef.current;
+        const instance = editorRef.current;
+        if (!monaco) {
+          return;
+        }
+
+        for (const filePath of changedFiles) {
+          const model = monaco.editor.getModel(monaco.Uri.parse(filePath));
+          if (!model) {
+            continue;
+          }
+
+          if (!(filePath in nextFiles)) {
+            model.dispose();
+            continue;
+          }
+
+          if (model.getValue() === nextFiles[filePath]) {
+            continue;
+          }
+
+          const viewState =
+            instance?.getModel() === model ? instance?.saveViewState() : null;
+          model.setValue(nextFiles[filePath]);
+          if (viewState) {
+            instance?.restoreViewState(viewState);
+          }
+        }
+      }),
+    [actions],
+  );
 
   // Show compiler diagnostics inline.
   useEffect(() => {
@@ -169,10 +194,6 @@ export const CodePanel: React.FC = () => {
     ts.typescriptDefaults.setDiagnosticsOptions({
       noSemanticValidation: true,
       noSyntaxValidation: false,
-    });
-
-    instance.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
-      void saveRef.current();
     });
 
     const workerUrl = URL.createObjectURL(
@@ -268,7 +289,6 @@ export const CodePanel: React.FC = () => {
       >
         {openFiles.map((filePath) => {
           const active = filePath === activeFile;
-          const dirty = files[filePath] !== savedFiles[filePath];
           return (
             <div
               key={filePath}
@@ -287,25 +307,17 @@ export const CodePanel: React.FC = () => {
                 }
               }}
             >
-              <span className="font-mono">{getFileName(filePath)}</span>
+              <span>{getFileName(filePath)}</span>
               <button
                 type="button"
                 aria-label={`Close ${getFileName(filePath)}`}
-                className={cn(
-                  "hover:bg-accent flex size-4 items-center justify-center rounded-sm",
-                  dirty ? "text-warning" : "opacity-0 group-hover:opacity-100",
-                )}
+                className="hover:bg-accent flex size-4 items-center justify-center rounded-sm opacity-0 group-hover:opacity-100"
                 onClick={(event) => {
                   event.stopPropagation();
                   actions.closeFile(filePath);
                 }}
               >
-                {dirty ? (
-                  <span className="bg-warning group-hover:hidden size-1.5 rounded-full" />
-                ) : null}
-                <XIcon
-                  className={cn("size-3", dirty && "hidden group-hover:block")}
-                />
+                <XIcon className="size-3" />
               </button>
             </div>
           );
@@ -313,72 +325,80 @@ export const CodePanel: React.FC = () => {
       </div>
       <div className="relative min-h-0 flex-1">
         {activeFile ? (
-          <MonacoEditor
-            key="editor"
-            height="100%"
-            path={activeFile}
-            language={getMonacoLanguage(activeFile)}
-            value={files[activeFile] ?? ""}
-            theme="remotion-dark-plus"
-            beforeMount={(monaco) => {
-              monaco.editor.defineTheme("remotion-dark-plus", {
-                base: "vs-dark",
-                inherit: true,
-                rules: [
-                  { token: "", foreground: "D4D4D4" },
-                  { token: "identifier", foreground: "9CDCFE" },
-                  { token: "type.identifier", foreground: "4EC9B0" },
-                  { token: "keyword", foreground: "569CD6" },
-                  { token: "keyword.control", foreground: "C586C0" },
-                  { token: "string", foreground: "CE9178" },
-                  { token: "number", foreground: "B5CEA8" },
-                  { token: "comment", foreground: "6A9955" },
-                  { token: "delimiter", foreground: "D4D4D4" },
-                  { token: "function", foreground: "DCDCAA" },
-                  { token: "tag", foreground: "569CD6" },
-                  { token: "attribute.name", foreground: "9CDCFE" },
-                  { token: "attribute.value", foreground: "CE9178" },
-                  { token: "regexp", foreground: "D16969" },
-                ],
-                colors: {
-                  "editor.background": "#131414",
-                  "editorGutter.background": "#131414",
-                  "editor.foreground": "#D4D4D4",
-                  "editorLineNumber.foreground": "#858585",
-                  "editorLineNumber.activeForeground": "#C6C6C6",
-                  "editor.lineHighlightBorder": "#282828",
-                  "editor.selectionBackground": "#264F78",
-                },
-              });
-            }}
-            onMount={handleMount}
-            onChange={(value) => {
-              if (typeof value === "string") {
-                actions.editFile(activeFile, value);
-              }
-            }}
-            options={{
-              minimap: { enabled: false },
-              fontSize: 12.5,
-              lineNumbers: "on",
-              scrollBeyondLastLine: false,
-              automaticLayout: true,
-              tabSize: 2,
-              wordWrap: "off",
-              padding: { top: 12 },
-              glyphMargin: false,
-              lineNumbersMinChars: 3,
-              folding: true,
-              renderLineHighlight: "line",
-              smoothScrolling: true,
-              cursorBlinking: "smooth",
-              fontFamily:
-                "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
-              fontLigatures: true,
-              bracketPairColorization: { enabled: true },
-              stickyScroll: { enabled: false },
-            }}
-          />
+          <Suspense
+            fallback={
+              <div className="text-muted-foreground flex h-full items-center justify-center text-xs">
+                Loading editor…
+              </div>
+            }
+          >
+            <MonacoEditor
+              key="editor"
+              height="100%"
+              path={activeFile}
+              language={getMonacoLanguage(activeFile)}
+              value={files[activeFile] ?? ""}
+              theme="remotion-dark-plus"
+              beforeMount={(monaco) => {
+                monaco.editor.defineTheme("remotion-dark-plus", {
+                  base: "vs-dark",
+                  inherit: true,
+                  rules: [
+                    { token: "", foreground: "D4D4D4" },
+                    { token: "identifier", foreground: "9CDCFE" },
+                    { token: "type.identifier", foreground: "4EC9B0" },
+                    { token: "keyword", foreground: "569CD6" },
+                    { token: "keyword.control", foreground: "C586C0" },
+                    { token: "string", foreground: "CE9178" },
+                    { token: "number", foreground: "B5CEA8" },
+                    { token: "comment", foreground: "6A9955" },
+                    { token: "delimiter", foreground: "D4D4D4" },
+                    { token: "function", foreground: "DCDCAA" },
+                    { token: "tag", foreground: "569CD6" },
+                    { token: "attribute.name", foreground: "9CDCFE" },
+                    { token: "attribute.value", foreground: "CE9178" },
+                    { token: "regexp", foreground: "D16969" },
+                  ],
+                  colors: {
+                    "editor.background": "#131414",
+                    "editorGutter.background": "#131414",
+                    "editor.foreground": "#D4D4D4",
+                    "editorLineNumber.foreground": "#858585",
+                    "editorLineNumber.activeForeground": "#C6C6C6",
+                    "editor.lineHighlightBorder": "#282828",
+                    "editor.selectionBackground": "#264F78",
+                  },
+                });
+              }}
+              onMount={handleMount}
+              onChange={(value) => {
+                if (typeof value === "string") {
+                  actions.editFile(activeFile, value);
+                }
+              }}
+              options={{
+                minimap: { enabled: false },
+                fontSize: 12.5,
+                lineNumbers: "on",
+                scrollBeyondLastLine: false,
+                automaticLayout: true,
+                tabSize: 2,
+                wordWrap: "off",
+                padding: { top: 12 },
+                glyphMargin: false,
+                lineNumbersMinChars: 3,
+                folding: true,
+                renderLineHighlight: "line",
+                smoothScrolling: true,
+                cursorBlinking: "smooth",
+                fontFamily:
+                  "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+                fontLigatures: true,
+                bracketPairColorization: { enabled: true },
+                stickyScroll: { enabled: false },
+              }}
+            />
+          </Suspense>
         ) : (
           <div className="text-muted-foreground flex h-full items-center justify-center text-xs">
             Open a file from the sidebar to start editing.
@@ -424,7 +444,7 @@ export const CodePanel: React.FC = () => {
                 >
                   <span
                     className={cn(
-                      "mt-0.5 shrink-0 rounded px-1 py-px text-[9px] font-semibold tracking-wide uppercase",
+                      "mt-0.5 shrink-0 rounded px-1 py-px text-[10px] font-medium",
                       problem.kind === "warning"
                         ? "bg-warning/15 text-warning"
                         : "bg-destructive/15 text-destructive-foreground",

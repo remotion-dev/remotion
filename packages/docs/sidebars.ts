@@ -1218,14 +1218,14 @@ const sidebars: SidebarsConfig = {
 					items: [
 						'agents/claude-code-plugin',
 						'agents/codex-plugin',
-						'agents/cursor-plugin',
+						'agents/grok-build-plugin',
 						'agents/github-copilot-plugin',
 						'agents/kimi-code-plugin',
 					],
 				},
-				'agents/mcp',
 				'agents/webmcp',
 				'ai/chatbot',
+				'agents/skills-over-mcp',
 			],
 		},
 		{
@@ -1837,6 +1837,7 @@ const sidebars: SidebarsConfig = {
 			collapsed: true,
 			items: [
 				'license/pricing',
+				'license/enterprise',
 				{
 					type: 'link',
 					href: '/license/quiz',
@@ -1845,7 +1846,9 @@ const sidebars: SidebarsConfig = {
 				'license/faq',
 				'telemetry',
 				'license/automatic-billing',
+				'license/resellers',
 				'terms',
+				'license/mcp',
 			],
 		},
 		{

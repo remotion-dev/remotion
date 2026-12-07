@@ -177,29 +177,26 @@ export const getNodeReference = (
   return { filePath: absolutePath, nodePath };
 };
 
-/**
- * How the props of a sequence are written in the source, for the Canvas to
- * decide what can be moved. `null` when the sequence has no source node or the
- * file cannot be analyzed.
- */
 export const getSequencePropStatuses = ({
   project,
-  nodePathInfo,
+  node,
   keys,
   videoConfig,
 }: {
   project: CodemodProject;
-  nodePathInfo: SequenceNodePathInfo;
+  node: NodeReference | null;
   keys: readonly string[];
   videoConfig: VideoConfigValues;
 }): Record<string, CanUpdateSequencePropStatus> | null => {
-  const node = getNodeReference({ type: "sequence", nodePathInfo });
   if (!node) {
     return null;
   }
 
   try {
-    return Internals.evaluateSourcePropStatuses(getNodeProps({ project, node, keys: [...keys] }).props, nodePathInfo.sequenceSubscriptionKey.videoConfigValues ?? videoConfig);
+    return Internals.evaluateSourcePropStatuses(
+      getNodeProps({ project, node, keys: [...keys] }).props,
+      videoConfig,
+    );
   } catch {
     return null;
   }

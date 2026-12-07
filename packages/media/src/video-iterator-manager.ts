@@ -111,13 +111,16 @@ export const videoIteratorManager = async ({
 	let pendingEffectRun: {
 		state: EffectChainState;
 		runId: number;
+		effects: EffectDefinitionAndStack<unknown>[];
 		nonce: Nonce | null;
 	} | null = null;
 
-	const cancelStaleEffect = () => {
+	const cancelStaleEffect = (replaceEffects: boolean) => {
 		if (
 			pendingEffectRun &&
-			(destroyed || pendingEffectRun.nonce?.isStale()) &&
+			(destroyed ||
+				pendingEffectRun.nonce?.isStale() ||
+				(replaceEffects && pendingEffectRun.effects !== getEffects())) &&
 			pendingEffectRun.state.currentRunId === pendingEffectRun.runId
 		) {
 			pendingEffectRun.state.currentRunId++;
@@ -208,6 +211,7 @@ export const videoIteratorManager = async ({
 				const run = {
 					state: chainState,
 					runId: chainState.currentRunId + 1,
+					effects,
 					nonce,
 				};
 				pendingEffectRun = run;
@@ -220,11 +224,16 @@ export const videoIteratorManager = async ({
 						width: canvas.width,
 						height: canvas.height,
 					});
-					if (completed && pendingEffectRun === run) {
-						lastCompletedEffectPaint = {frame, effects, chainState};
+					if (
+						!completed ||
+						pendingEffectRun !== run ||
+						chainState.currentRunId !== run.runId
+					) {
+						return false;
 					}
 
-					return completed;
+					lastCompletedEffectPaint = {frame, effects, chainState};
+					return true;
 				} finally {
 					if (pendingEffectRun === run) {
 						pendingEffectRun = null;
@@ -249,12 +258,17 @@ export const videoIteratorManager = async ({
 		nonce: Nonce | null,
 	): Promise<boolean> => {
 		const painted = await paintFrame(frame, mediaTime, nonce);
-		if (!painted || destroyed || nonce?.isStale()) {
+		if (destroyed || nonce?.isStale()) {
 			return false;
 		}
 
 		lastDrawnFrame = frame;
 		lastDrawnMediaTime = mediaTime;
+		if (!painted) {
+			// The replacement redraw will use this decoded frame.
+			currentSeek = mediaTime;
+			return false;
+		}
 
 		framesRendered++;
 
@@ -299,6 +313,7 @@ export const videoIteratorManager = async ({
 			return;
 		}
 
+		framesRendered++;
 		drawDebugOverlay();
 		if (onCanvasUpdated !== null && canvas instanceof HTMLCanvasElement)
 			onCanvasUpdated(canvas);
@@ -581,7 +596,7 @@ export const videoIteratorManager = async ({
 			destroyed = true;
 			onCanvasUpdated = null;
 			releaseSink();
-			cancelStaleEffect();
+			cancelStaleEffect(false);
 			pendingEffectRun = null;
 			clearLastDrawnFrame();
 			prewarmedVideoIteratorCache.destroy();

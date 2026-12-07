@@ -1,6 +1,11 @@
 import type * as RspackBrowser from '@rspack/browser';
+import {getCompilerDiagnostic} from './errors';
 import {loadRspackBrowser} from './load-rspack';
-import type {BrowserBundlerProgress, VirtualProject} from './types';
+import type {
+	BrowserBundlerDiagnostic,
+	BrowserBundlerProgress,
+	VirtualProject,
+} from './types';
 import {
 	getVirtualProjectChanges,
 	getVirtualProjectFiles,
@@ -15,6 +20,7 @@ export type BrowserCompilerResult = {
 	bundle: string | null;
 	assets: {name: string; content: string}[];
 	errors: string[];
+	structuredErrors: BrowserBundlerDiagnostic[];
 	warnings: string[];
 	hash: string | undefined;
 	modules: Record<string, string>;
@@ -24,19 +30,6 @@ export type BrowserCompilerResult = {
 export type BrowserCompiler = {
 	compile: (project: BrowserCompilerProject) => Promise<BrowserCompilerResult>;
 	dispose: () => Promise<void>;
-};
-
-const problemToString = (problem: unknown): string => {
-	if (
-		typeof problem === 'object' &&
-		problem !== null &&
-		'message' in problem &&
-		typeof problem.message === 'string'
-	) {
-		return problem.message;
-	}
-
-	return String(problem);
 };
 
 // Rspack's WASM filesystem is global to a worker. Keep one compiler per worker.
@@ -132,7 +125,12 @@ export const createBrowserCompiler = async ({
 									timings: true,
 									warnings: true,
 								});
-								const errors = (json.errors ?? []).map(problemToString);
+								const structuredErrors = (json.errors ?? []).map(
+									getCompilerDiagnostic,
+								);
+								const errors = structuredErrors.map(
+									(diagnostic) => diagnostic.message,
+								);
 								resolve({
 									bundle:
 										errors.length === 0
@@ -150,7 +148,10 @@ export const createBrowserCompiler = async ({
 											content: String(source.source()),
 										})),
 									errors,
-									warnings: (json.warnings ?? []).map(problemToString),
+									structuredErrors,
+									warnings: (json.warnings ?? []).map(
+										(warning) => getCompilerDiagnostic(warning).message,
+									),
 									hash: json.hash,
 									modules: Object.fromEntries(
 										(json.modules ?? []).map((module, index) => [

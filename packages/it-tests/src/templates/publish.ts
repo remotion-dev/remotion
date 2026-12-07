@@ -220,12 +220,12 @@ const publishAgentPlugins = async () => {
 			skillsDir: path.join(agentPluginDir, 'skills'),
 		}),
 		publishBuiltAgentPlugin({
-			commitMessage: 'Update Cursor plugin',
+			commitMessage: 'Update Grok Build plugin',
 			filesToCopy: ['LICENSE', 'plugin.json', 'mcp.json', 'skills'],
 			manifestPaths: ['plugin.json'],
-			name: 'cursor-plugin',
+			name: 'grok-build-plugin',
 			readme: 'README.cursor.md',
-			repoName: 'cursor-plugin',
+			repoName: 'grok-build-plugin',
 			skillsDir: cursorSkillsDir,
 		}),
 	]);
@@ -308,6 +308,32 @@ const publishClaudeCodePlugin = async () => {
 	const defaultBranch = await $`git branch --show-current`
 		.cwd(workingDir)
 		.text();
+	const packageJson = JSON.parse(
+		readFileSync(path.join(claudeCodePluginDir, 'package.json'), 'utf-8'),
+	);
+	const versionTag = `v${packageJson.version}`;
+	const publishedVersion = JSON.parse(
+		readFileSync(
+			path.join(workingDir, '.claude-plugin', 'plugin.json'),
+			'utf-8',
+		),
+	).version;
+	if (Bun.semver.order(packageJson.version, publishedVersion) < 0) {
+		console.log(
+			`Claude Code plugin ${publishedVersion} is already newer than ${versionTag}`,
+		);
+		return;
+	}
+
+	const existingTag =
+		await $`git ls-remote --refs origin refs/tags/${versionTag}`
+			.cwd(workingDir)
+			.text();
+	if (existingTag.trim()) {
+		console.log(`Claude Code plugin ${versionTag} is already published`);
+		return;
+	}
+
 	const existingFilesInRepo = await $`git ls-files`.cwd(workingDir).quiet();
 	for (const file of existingFilesInRepo.stdout
 		.toString('utf-8')
@@ -324,9 +350,6 @@ const publishClaudeCodePlugin = async () => {
 		cpSync(src, dst, {recursive: true});
 	}
 
-	const packageJson = JSON.parse(
-		readFileSync(path.join(claudeCodePluginDir, 'package.json'), 'utf-8'),
-	);
 	const pluginJsonPath = path.join(workingDir, '.claude-plugin', 'plugin.json');
 	const pluginJson = JSON.parse(readFileSync(pluginJsonPath, 'utf-8'));
 	writeFileSync(
@@ -334,15 +357,16 @@ const publishClaudeCodePlugin = async () => {
 		`${JSON.stringify({...pluginJson, version: packageJson.version}, null, '\t')}\n`,
 	);
 
-	await $`git add .`.cwd(workingDir).nothrow();
+	await $`git add .`.cwd(workingDir);
 	const hasChanges = await $`git status --porcelain`.cwd(workingDir).text();
-	if (!hasChanges) {
-		console.log('No changes in claude-code-plugin');
-		return;
+	if (hasChanges) {
+		await $`git commit -m "Update Claude Code plugin"`.cwd(workingDir);
 	}
 
-	await $`git commit -m "Update Claude Code plugin"`.cwd(workingDir);
-	await $`git push origin ${defaultBranch.trim()}`.cwd(workingDir);
+	await $`git tag ${versionTag}`.cwd(workingDir);
+	await $`git push --atomic origin ${defaultBranch.trim()} refs/tags/${versionTag}`.cwd(
+		workingDir,
+	);
 };
 
 const publishKimiCodePlugin = async () => {

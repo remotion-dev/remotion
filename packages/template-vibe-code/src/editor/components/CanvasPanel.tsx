@@ -20,16 +20,9 @@ export const CanvasPanel: React.FC<{
         className="absolute inset-0 h-full w-full border-0"
       />
       {composition ? (
-        <div className="pointer-events-none absolute top-2 left-2 flex items-center gap-1.5 font-mono text-[10px] text-white/50">
-          <span className="rounded bg-black/50 px-1.5 py-0.5 backdrop-blur">
-            {composition.width}×{composition.height}
-          </span>
-          <span className="rounded bg-black/50 px-1.5 py-0.5 backdrop-blur">
-            {composition.fps} fps
-          </span>
-          <span className="rounded bg-black/50 px-1.5 py-0.5 backdrop-blur">
-            {composition.durationInFrames} frames
-          </span>
+        <div className="pointer-events-none absolute top-2 left-3 text-[11px] text-white/40 tabular-nums">
+          {composition.width}×{composition.height} · {composition.fps} fps ·{" "}
+          {composition.durationInFrames} frames
         </div>
       ) : null}
       {compile.type === "compiling" ? (

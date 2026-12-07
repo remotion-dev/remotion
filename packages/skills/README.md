@@ -4,7 +4,7 @@
 
 Remotion maintains a list of [Agent Skills](https://agentskills.io/home) that define best practices for working in Remotion projects.
 
-These skills are useful for AI agents like Claude Code, Codex, Cursor, Kimi Code and OpenCode. See the [list of supported agents](https://github.com/vercel-labs/skills#supported-agents).
+These skills are useful for AI agents like Claude Code, Codex, Grok Build, Kimi Code and OpenCode. See the [list of supported agents](https://github.com/vercel-labs/skills#supported-agents).
 
 In a Remotion project, install them by running:
 
@@ -64,7 +64,7 @@ Launch the Studio to see a preview of your video.
 
 ### `/remotion-render`
 
-Render a video or still, or [export an editable OpenTimelineIO timeline](/docs/opentimeline/export).
+Render a video or still, or [export an editable OpenTimelineIO timeline](https://www.remotion.dev/docs/opentimeline/export).
 
 > Example prompt: `/remotion-render`
 
@@ -110,7 +110,7 @@ Use this to look up current API references, component props, and package guides 
 
 ### `/remotion-license`<AvailableFrom v="4.0.540" />
 
-Find Remotion license information, FAQs, and terms. With the [Remotion MCP server](https://www.remotion.dev/docs/agents/mcp), you can also open Stripe Checkout for a license and manage project members and invitations.
+Find Remotion license information, FAQs, and terms. With the [Remotion MCP server](https://www.remotion.dev/docs/license/mcp), you can also create a project, open Stripe Checkout for a license, and manage project members and invitations.
 
 ### `/remotion-upgrade`
 

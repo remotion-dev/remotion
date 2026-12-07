@@ -1,7 +1,7 @@
 ---
 name: remotion-license
-description: Answer Remotion licensing questions, open checkout for a configured license, and manage project members and invitations.
-version: 4.0.548
+description: Answer Remotion licensing questions, create a project for checkout, open checkout for a configured license, and manage project members and invitations.
+version: 4.0.549
 ---
 
 # Remotion License
@@ -16,7 +16,11 @@ See [License & Pricing](https://www.remotion.dev/docs/license/pricing) to buy a 
 
 ## Use the Remotion MCP server
 
-For checkout or team management, call `list_projects` to find the requested project, the user's role, and the available billing periods. Let the user complete the client's OAuth sign-in prompt. Use the returned project ID for subsequent calls. If the MCP tools are unavailable, direct the user to the [Remotion Dashboard](https://www.remotion.dev/dashboard).
+For project creation, checkout, or team management, first call `list_projects` to find the requested project, the user's role, and the available billing periods. Let the user complete the client's OAuth sign-in prompt. For an existing project, use its `id` as `projectId` in subsequent calls. If the MCP tools are unavailable, direct the user to the [Remotion Dashboard](https://www.remotion.dev/dashboard).
+
+### Create a project
+
+If the user requests a new project, or there is no suitable project and the user agrees to create one, call `create_project`. Set `name` to the legal entity name supplied by the user (1–200 characters after trimming). For checkout, ask how the user intends to use Remotion if they haven't already said. Pass their description as `usagePurpose` (optional, 1–4,000 characters after trimming). The tool returns `projectId`, `name`, and `slug`. Pass the returned `projectId` to `buy_license`.
 
 ### Buy a license
 

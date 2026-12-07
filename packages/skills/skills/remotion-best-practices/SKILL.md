@@ -1,7 +1,7 @@
 ---
 name: remotion-best-practices
 description: Router for all Remotion skills
-version: 4.0.548
+version: 4.0.549
 ---
 
 ## Preserve user changes
@@ -46,7 +46,7 @@ New markup is editable in Studio by default. When writing or restructuring marku
 
 When creating or editing a video, you SHOULD open Studio once the project can run, so the user can preview changes and steer.
 
-### If you are using Cursor
+### If you are using Grok Build
 
 Run Studio without `--no-open` so it opens the browser automatically:
 

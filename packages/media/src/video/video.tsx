@@ -357,8 +357,9 @@ const VideoInner: React.FC<
 	const fallbackLogLevel = Internals.useLogLevel();
 	const mediaStartsAt = Internals.useMediaStartsAt();
 	const videoConfig = useVideoConfig();
-	const parentTrimBefore =
-		useContext(Internals.SequenceContext)?.trimBefore ?? 0;
+	const parentEnd =
+		useContext(Internals.SequenceContext)?.localFrameEnd ??
+		videoConfig.durationInFrames;
 	const effectiveTrimAfter = getMediaTrimAfter({
 		durationInFrames,
 		trimAfter,
@@ -373,7 +374,7 @@ const VideoInner: React.FC<
 	});
 	const sequenceDurationInFrames = Math.min(
 		videoSequenceDuration ?? Infinity,
-		Math.max(0, videoConfig.durationInFrames + parentTrimBefore - (from ?? 0)),
+		Math.max(0, parentEnd - (from ?? 0)),
 	);
 	const [mediaDurationInSeconds, setMediaDurationInSeconds] = useState<
 		number | null

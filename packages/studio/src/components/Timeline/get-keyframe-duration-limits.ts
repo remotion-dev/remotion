@@ -180,22 +180,6 @@ export const getKeyframeDurationLimits = ({
 				? Internals.getPropStatusesCtx(propStatuses, childPath)
 				: null;
 			const childConfig = child.controls?.videoConfigValues;
-			const hasDependentTiming = [
-				'from',
-				'durationInFrames',
-				'trimBefore',
-				'playbackRate',
-			].some((field) => {
-				const prop = childProps?.[field];
-				if (!prop) return false;
-				if (prop.status !== 'static') return true;
-				if (!prop.numericExpression || !childConfig) return false;
-				const coefficients = getDurationCoefficients(
-					prop.numericExpression,
-					childConfig,
-				);
-				return !coefficients || coefficients.factor !== 0;
-			});
 			const runtimeDuration =
 				child.controls?.runtimeValues.getSnapshot().durationInFrames;
 			const ownDuration =
@@ -205,6 +189,36 @@ export const getKeyframeDurationLimits = ({
 						  child.unclippedDuration === null
 						? Infinity
 						: child.unclippedDuration * child.sequencePlaybackRate;
+			const timingFields =
+				child.type === 'sequence'
+					? ['durationInFrames']
+					: ['from', 'durationInFrames', 'trimBefore', 'playbackRate'];
+			const hasDependentTiming = timingFields.some((field) => {
+				const prop = childProps?.[field];
+				if (!prop) {
+					return (
+						child.type === 'sequence' &&
+						(typeof runtimeDuration === 'number' ||
+							Number.isFinite(ownDuration))
+					);
+				}
+
+				if (prop.status !== 'static') {
+					return !(
+						field === 'durationInFrames' &&
+						prop.status === 'computed' &&
+						prop.isUnboundedDuration
+					);
+				}
+
+				if (!prop.numericExpression) return false;
+				if (!childConfig) return child.type === 'sequence';
+				const coefficients = getDurationCoefficients(
+					prop.numericExpression,
+					childConfig,
+				);
+				return !coefficients || coefficients.factor !== 0;
+			});
 			return {
 				child,
 				hasDependentTiming,
@@ -212,7 +226,7 @@ export const getKeyframeDurationLimits = ({
 				hasIndependentDuration:
 					childProps !== null &&
 					!hasDependentTiming &&
-					(child.type === 'sequence' || Number.isFinite(ownDuration)),
+					Number.isFinite(ownDuration),
 			};
 		});
 
@@ -222,7 +236,13 @@ export const getKeyframeDurationLimits = ({
 			continue;
 		}
 
-		for (const {child, hasDependentTiming, ownDuration} of childTimings) {
+		// An open-ended sequence inherits the duration even when it shifts,
+		// trims or scales its frame clock. Media keeps its source-clock bounds.
+		const timingBoundaries = childTimings.filter(
+			({child, hasDependentTiming}) =>
+				child.type !== 'sequence' || child.loopDisplay || hasDependentTiming,
+		);
+		for (const {child, hasDependentTiming, ownDuration} of timingBoundaries) {
 			if (child.loopDisplay || hasDependentTiming) {
 				locked = true;
 				// Partial loops and duration-dependent child timings are not affine
@@ -244,7 +264,7 @@ export const getKeyframeDurationLimits = ({
 				child.from + (maximum - trimBefore) / child.sequencePlaybackRate;
 		}
 
-		if (chain.length === 0) {
+		if (timingBoundaries.length === 0) {
 			const trimBefore = sequence.trimBefore ?? 0;
 			minimum += trimBefore;
 			maximum += trimBefore;
