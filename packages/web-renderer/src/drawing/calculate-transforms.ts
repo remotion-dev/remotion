@@ -198,10 +198,13 @@ const makeTransformResetter = (element: HTMLElement | SVGElement) => {
 
 	return (hasApplicableTransformCssValue: boolean, translate: string) => {
 		if (hasApplicableTransformCssValue) {
-			element.style.setProperty('transform', 'none', 'important');
+			element.style.setProperty(
+				'transform',
+				element instanceof HTMLElement ? 'translateX(0px)' : 'none',
+				'important',
+			);
 			element.style.setProperty('scale', 'none', 'important');
 			element.style.setProperty('rotate', 'none', 'important');
-			// Only drop Z, because X and Y are measured by getBoundingClientRect()
 			element.style.setProperty(
 				'translate',
 				splitAtTopLevel(translate.trim(), ' ')

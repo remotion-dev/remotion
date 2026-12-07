@@ -117,7 +117,8 @@ const contains3dTransform = (element: HTMLElement) => {
 			node instanceof HTMLCanvasElement ||
 			node instanceof HTMLVideoElement ||
 			node instanceof HTMLAudioElement ||
-			node instanceof HTMLIFrameElement
+			node instanceof HTMLIFrameElement ||
+			node instanceof HTMLEmbedElement
 		) {
 			return true;
 		}
@@ -136,6 +137,30 @@ const contains3dTransform = (element: HTMLElement) => {
 			candidate.tagName.toLowerCase() !== 'summary' ||
 			parent.querySelector(':scope > summary') !== candidate
 		);
+	};
+
+	let textRange: Range | null = null;
+	const hasRenderedBoxOrDirectText = (
+		node: HTMLElement | SVGElement,
+		style: CSSStyleDeclaration,
+	) => {
+		if (style.display !== 'contents') {
+			return node.getClientRects().length > 0;
+		}
+
+		for (const child of node.childNodes) {
+			if (!(child instanceof Text) || child.data.length === 0) {
+				continue;
+			}
+
+			textRange ??= document.createRange();
+			textRange.selectNodeContents(child);
+			if (textRange.getClientRects().length > 0) {
+				return true;
+			}
+		}
+
+		return false;
 	};
 
 	const hasVisibleRenderedSubtree = (root: HTMLElement | SVGElement) => {
@@ -178,7 +203,8 @@ const contains3dTransform = (element: HTMLElement) => {
 			if (
 				(descendant instanceof HTMLElement ||
 					descendant instanceof SVGElement) &&
-				isTargetVisible(descendant)
+				isTargetVisible(descendant) &&
+				hasRenderedBoxOrDirectText(descendant, readStyle(descendant))
 			) {
 				return true;
 			}
@@ -190,6 +216,7 @@ const contains3dTransform = (element: HTMLElement) => {
 	const checkCandidate = (node: Node) =>
 		(node instanceof HTMLElement || node instanceof SVGElement) &&
 		hasNode3dTransform(node, readStyle(node)) &&
+		node.getClientRects().length > 0 &&
 		hasVisibleRenderedSubtree(node);
 
 	if (checkCandidate(element)) {
