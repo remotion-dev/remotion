@@ -4249,6 +4249,15 @@ export const articles = [
 		slug: 'license/pricing',
 	},
 	{
+		id: 'license/resellers',
+		title: 'Resellers',
+		relativePath: 'docs/license/resellers.mdx',
+		compId: 'articles-docs-license-resellers',
+		crumb: 'License and terms',
+		noAi: false,
+		slug: 'license/resellers',
+	},
+	{
 		id: 'get-usage',
 		title: 'getUsage()',
 		relativePath: 'docs/licensing/get-usage.mdx',

@@ -1846,6 +1846,7 @@ const sidebars: SidebarsConfig = {
 				'license/faq',
 				'telemetry',
 				'license/automatic-billing',
+				'license/resellers',
 				'terms',
 				'license/mcp',
 			],
