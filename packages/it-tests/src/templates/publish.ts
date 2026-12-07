@@ -223,9 +223,9 @@ const publishAgentPlugins = async () => {
 			commitMessage: 'Update Grok Build plugin',
 			filesToCopy: ['LICENSE', 'plugin.json', 'mcp.json', 'skills'],
 			manifestPaths: ['plugin.json'],
-			name: 'cursor-plugin',
+			name: 'grok-build-plugin',
 			readme: 'README.cursor.md',
-			repoName: 'cursor-plugin',
+			repoName: 'grok-build-plugin',
 			skillsDir: cursorSkillsDir,
 		}),
 	]);

@@ -12,7 +12,7 @@ package is intended for clients such as GitHub Copilot and Grok Build. To instal
 Grok Build editor, clone this repository:
 
 ```bash
-git clone https://github.com/remotion-dev/cursor-plugin.git ~/.cursor/plugins/local/remotion
+git clone https://github.com/remotion-dev/grok-build-plugin.git ~/.cursor/plugins/local/remotion
 ```
 
 Restart the editor after installing the local plugin.
