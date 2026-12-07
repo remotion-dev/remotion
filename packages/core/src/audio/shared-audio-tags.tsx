@@ -427,19 +427,16 @@ export const SharedAudioContextProvider: React.FC<{
 	);
 
 	const startAudioSchedule = useCallback(() => {
-		if (
-			!ctxAndGain ||
-			!playbackRequested.current ||
-			audioContextIsPlayingEventually.current === ctxAndGain.audioContext
-		) {
+		if (!ctxAndGain || !playbackRequested.current) {
 			return;
 		}
 
-		audioContextIsPlayingEventually.current = ctxAndGain.audioContext;
-
-		playbackEnd.current = playbackEndOnResume.current?.() ?? null;
-		fadeStartedAt.current = ctxAndGain.audioContext.currentTime;
-		applyPlaybackGain();
+		if (audioContextIsPlayingEventually.current !== ctxAndGain.audioContext) {
+			audioContextIsPlayingEventually.current = ctxAndGain.audioContext;
+			playbackEnd.current = playbackEndOnResume.current?.() ?? null;
+			fadeStartedAt.current = ctxAndGain.audioContext.currentTime;
+			applyPlaybackGain();
+		}
 
 		const now = ctxAndGain.audioContext.currentTime;
 		nodesToResume.current.forEach((r, node) => {
@@ -467,7 +464,8 @@ export const SharedAudioContextProvider: React.FC<{
 		if (
 			audioContextIsPlayingEventually.current === ctxAndGain.audioContext &&
 			(audioContextMode !== 'keep-alive' ||
-				ctxAndGain.audioContext.state === 'running')
+				(ctxAndGain.audioContext.state === 'running' &&
+					nodesToResume.current.size === 0))
 		) {
 			return Promise.resolve();
 		}

@@ -248,6 +248,26 @@ test('keep-alive mode queues nodes scheduled while silenced', async () => {
 		expect(stale).toEqual([]);
 		expect(aligned).toEqual([3]);
 		subscription.remove();
+
+		// An OS interruption can queue nodes while the Player's schedule stays active.
+		const native = contexts[contexts.length - 1];
+		for (const alreadyRecovered of [false, true]) {
+			native.state = 'interrupted';
+			const started: number[] = [];
+			scheduleAt(value, makeNode(started), 4);
+			expect(started).toEqual([]);
+			if (alreadyRecovered) {
+				native.state = 'running';
+			}
+
+			const gainEvents = gainValues.length;
+			await value.resume();
+			await value.resume();
+			expect(started).toEqual([4]);
+			expect(gainValues.length).toBe(gainEvents);
+		}
+
+		await value.suspend();
 	});
 });
 
