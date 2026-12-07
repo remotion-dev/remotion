@@ -1,0 +1,380 @@
+import type { NodeReference } from "@remotion/codemods";
+import {
+  getCanvasSelectionItemKey,
+  type CanvasController,
+  type CanvasOverridesController,
+  type CanvasSelectionItem,
+  type CanvasSelectionSnapshot,
+  type CanvasSequenceNodePathRemapping,
+  type SequenceNodePathInfo,
+} from "@remotion/sdk";
+import { Internals } from "remotion";
+
+/** The name the editor gives to one version of the project files. */
+export type SourceVersion = string | number;
+
+export type SourceChange = {
+  /** The version the files have after the change. */
+  readonly version: SourceVersion;
+  /**
+   * How the change moved JSX nodes: the `nodePathRemappings` of a mutation of
+   * `@remotion/codemods`. Nodes that are not listed kept their path.
+   */
+  readonly nodePathRemappings: readonly CanvasSequenceNodePathRemapping[];
+  /**
+   * The files that were rewritten without remappings, such as by typing, an
+   * agent or a remote edit. Nothing is known about their nodes afterwards.
+   */
+  readonly rewrittenFiles: readonly string[];
+};
+
+export type CurrentNode =
+  | { readonly type: "ok"; readonly node: NodeReference }
+  /** A queued change removed the node. */
+  | { readonly type: "removed" }
+  /** The file was rewritten since the preview was compiled. */
+  | { readonly type: "unknown" };
+
+/**
+ * Bridges the gap between the files and the preview: an edit is written right
+ * away, but the canvas shows it only after the project was compiled again.
+ */
+export type SourceVersionTracker = {
+  /**
+   * The files changed while the preview still shows an older version. Call
+   * it once per change, in order.
+   *
+   * The selection at the version that is left is remembered. When the files
+   * return to a version, as after undo, name it like before to get its
+   * selection back once it is mounted.
+   */
+  readonly queueChange: (change: SourceChange) => void;
+  /**
+   * The preview shows `version` now. Call it when the Fast Refresh update of
+   * that version starts. The queued changes up to that version are applied
+   * to the registered node paths and the selection, and the overrides waiting
+   * for them are cleared.
+   *
+   * A version that was never queued is taken for the one the queued changes
+   * started from.
+   */
+  readonly setMounted: (version: SourceVersion) => void;
+  /**
+   * Where a node that the preview shows is in the newest version of the
+   * files, for editing it before the preview caught up.
+   */
+  readonly getCurrentNode: (node: NodeReference) => CurrentNode;
+  /**
+   * Registers the node paths with the Canvas. Items in files that were
+   * rewritten without remappings stay selected while their node path is
+   * among the registered ones.
+   */
+  readonly setSequenceNodePaths: CanvasController["setSequenceNodePaths"];
+  /** `controller.overrides`, plus a clear that waits for a version. */
+  readonly overrides: CanvasOverridesController & {
+    /**
+     * Remove every override of the sequence once the preview shows `version`
+     * or a later one, so the previewed value stays until the source that
+     * holds it is mounted. Clears right away when no change to `version` is
+     * queued. Setting or clearing an override of the sequence cancels this.
+     */
+    readonly clearAtSourceVersion: (
+      nodePathInfo: SequenceNodePathInfo,
+      version: SourceVersion,
+    ) => void;
+  };
+};
+
+const MAX_QUEUED_CHANGES = 500;
+const MAX_REMEMBERED_SELECTIONS = 1000;
+
+const itemsAreEqual = (
+  a: CanvasSelectionItem | null,
+  b: CanvasSelectionItem | null,
+) =>
+  a === null || b === null
+    ? a === b
+    : getCanvasSelectionItemKey(a) === getCanvasSelectionItemKey(b);
+
+const remapItem = (
+  item: CanvasSelectionItem,
+  remappings: readonly CanvasSequenceNodePathRemapping[],
+): CanvasSelectionItem | null => {
+  if (item.type === "guide") return item;
+  const key = item.nodePathInfo.sequenceSubscriptionKey;
+  const nodePath = JSON.stringify(key.nodePath);
+  const remapping = remappings.find(
+    (candidate) =>
+      candidate.filePath === key.absolutePath &&
+      candidate.oldNodePath !== null &&
+      JSON.stringify(candidate.oldNodePath) === nodePath,
+  );
+  if (!remapping || JSON.stringify(remapping.newNodePath) === nodePath) {
+    return item;
+  }
+
+  if (remapping.newNodePath === null) return null;
+  return {
+    ...item,
+    nodePathInfo: {
+      ...item.nodePathInfo,
+      sequenceSubscriptionKey: { ...key, nodePath: remapping.newNodePath },
+    },
+  };
+};
+
+const remapSelection = (
+  snapshot: CanvasSelectionSnapshot,
+  remappings: readonly CanvasSequenceNodePathRemapping[],
+): CanvasSelectionSnapshot => ({
+  selectedItems: snapshot.selectedItems
+    .map((item) => remapItem(item, remappings))
+    .filter((item): item is CanvasSelectionItem => item !== null),
+  anchor:
+    snapshot.anchor === null ? null : remapItem(snapshot.anchor, remappings),
+});
+
+export const createSourceVersionTracker = (
+  controller: CanvasController,
+): SourceVersionTracker => {
+  const { selection } = controller;
+  let mountedVersion: SourceVersion | null = null;
+  let changes: SourceChange[] = [];
+  const selectionsByVersion = new Map<SourceVersion, CanvasSelectionSnapshot>();
+  let pendingSelection: {
+    readonly version: SourceVersion;
+    readonly snapshot: CanvasSelectionSnapshot;
+    readonly confirmEveryFile: boolean;
+  } | null = null;
+  let unconfirmedSelection: {
+    readonly snapshot: CanvasSelectionSnapshot;
+    readonly files: ReadonlySet<string> | null;
+  } | null = null;
+  let overrideClears: {
+    readonly nodePathInfo: SequenceNodePathInfo;
+    readonly version: SourceVersion;
+  }[] = [];
+  let settingSelection = false;
+
+  selection.subscribe(() => {
+    if (!settingSelection) {
+      pendingSelection = null;
+      unconfirmedSelection = null;
+    }
+  });
+
+  const setSelection = (snapshot: CanvasSelectionSnapshot) => {
+    const previous = selection.getSnapshot();
+    if (
+      previous.selectedItems.length === snapshot.selectedItems.length &&
+      previous.selectedItems.every((item, index) =>
+        itemsAreEqual(item, snapshot.selectedItems[index]),
+      ) &&
+      itemsAreEqual(previous.anchor, snapshot.anchor)
+    ) {
+      return;
+    }
+
+    settingSelection = true;
+    try {
+      selection.setSnapshot(snapshot);
+    } finally {
+      settingSelection = false;
+    }
+  };
+
+  const cancelOverrideClear = (nodePathInfo: SequenceNodePathInfo) => {
+    const key = Internals.makeSequencePropsSubscriptionKey(
+      nodePathInfo.sequenceSubscriptionKey,
+    );
+    overrideClears = overrideClears.filter(
+      (entry) =>
+        Internals.makeSequencePropsSubscriptionKey(
+          entry.nodePathInfo.sequenceSubscriptionKey,
+        ) !== key,
+    );
+  };
+
+  return {
+    queueChange: (change) => {
+      let current = pendingSelection?.snapshot ?? null;
+      if (current === null) {
+        current = unconfirmedSelection?.snapshot ?? selection.getSnapshot();
+        for (const { nodePathRemappings } of changes) {
+          current = remapSelection(current, nodePathRemappings);
+        }
+      }
+
+      const currentVersion =
+        changes.length > 0
+          ? changes[changes.length - 1].version
+          : mountedVersion;
+      if (currentVersion !== null) {
+        selectionsByVersion.delete(currentVersion);
+        selectionsByVersion.set(currentVersion, current);
+        if (selectionsByVersion.size > MAX_REMEMBERED_SELECTIONS) {
+          const oldest = selectionsByVersion.keys().next();
+          if (!oldest.done) selectionsByVersion.delete(oldest.value);
+        }
+      }
+
+      const remembered = selectionsByVersion.get(change.version);
+      pendingSelection =
+        remembered === undefined
+          ? {
+              version: change.version,
+              snapshot: remapSelection(current, change.nodePathRemappings),
+              confirmEveryFile:
+                pendingSelection?.confirmEveryFile ??
+                (unconfirmedSelection !== null &&
+                  unconfirmedSelection.files === null),
+            }
+          : {
+              version: change.version,
+              snapshot: remembered,
+              confirmEveryFile: true,
+            };
+
+      changes.push(change);
+      if (changes.length > MAX_QUEUED_CHANGES) {
+        const [oldest, next, ...rest] = changes;
+        changes = [
+          {
+            version: next.version,
+            nodePathRemappings: next.nodePathRemappings,
+            rewrittenFiles: [
+              ...next.rewrittenFiles,
+              ...oldest.rewrittenFiles,
+              ...oldest.nodePathRemappings.map(({ filePath }) => filePath),
+            ],
+          },
+          ...rest,
+        ];
+      }
+    },
+    setMounted: (version) => {
+      let index = changes.length - 1;
+      while (index >= 0 && changes[index].version !== version) index--;
+      const mounted = changes.slice(0, index + 1);
+      changes = changes.slice(index + 1);
+      mountedVersion = version;
+      const rewrittenFiles = new Set(
+        mounted.flatMap((change) => change.rewrittenFiles),
+      );
+      for (const { nodePathRemappings } of mounted) {
+        settingSelection = true;
+        try {
+          controller.remapSequenceNodePaths(nodePathRemappings);
+        } finally {
+          settingSelection = false;
+        }
+
+        if (unconfirmedSelection !== null) {
+          unconfirmedSelection = {
+            snapshot: remapSelection(
+              unconfirmedSelection.snapshot,
+              nodePathRemappings,
+            ),
+            files: unconfirmedSelection.files,
+          };
+        }
+      }
+
+      const restored =
+        pendingSelection !== null && pendingSelection.version === version
+          ? pendingSelection
+          : null;
+      if (restored !== null || rewrittenFiles.size > 0) {
+        const files =
+          restored?.confirmEveryFile || unconfirmedSelection?.files === null
+            ? null
+            : new Set([
+                ...(unconfirmedSelection?.files ?? []),
+                ...rewrittenFiles,
+              ]);
+        const snapshot =
+          restored?.snapshot ??
+          unconfirmedSelection?.snapshot ??
+          selection.getSnapshot();
+        unconfirmedSelection =
+          files !== null && files.size === 0 ? null : { snapshot, files };
+        if (restored !== null) {
+          pendingSelection = null;
+          setSelection(snapshot);
+        }
+      }
+
+      const queuedVersions = new Set(changes.map((change) => change.version));
+      overrideClears = overrideClears.filter((entry) => {
+        if (queuedVersions.has(entry.version)) return true;
+        controller.overrides.clear(entry.nodePathInfo);
+        return false;
+      });
+    },
+    getCurrentNode: (node) => {
+      if (
+        changes.some((change) => change.rewrittenFiles.includes(node.filePath))
+      ) {
+        return { type: "unknown" };
+      }
+
+      let { nodePath } = node;
+      for (const change of changes) {
+        const current = JSON.stringify(nodePath);
+        const remapping = change.nodePathRemappings.find(
+          (candidate) =>
+            candidate.filePath === node.filePath &&
+            candidate.oldNodePath !== null &&
+            JSON.stringify(candidate.oldNodePath) === current,
+        );
+        if (!remapping) continue;
+        if (remapping.newNodePath === null) return { type: "removed" };
+        nodePath = remapping.newNodePath;
+      }
+
+      return { type: "ok", node: { filePath: node.filePath, nodePath } };
+    },
+    setSequenceNodePaths: (nodePaths) => {
+      controller.setSequenceNodePaths(nodePaths);
+      if (unconfirmedSelection === null) return;
+      const { snapshot, files } = unconfirmedSelection;
+      const registered = new Set(
+        Object.values(nodePaths).map(
+          (key) => `${key.absolutePath}:${JSON.stringify(key.nodePath)}`,
+        ),
+      );
+      const isMounted = (item: CanvasSelectionItem | null) => {
+        if (item === null || item.type === "guide") return true;
+        const { absolutePath, nodePath } =
+          item.nodePathInfo.sequenceSubscriptionKey;
+        return (
+          (files !== null && !files.has(absolutePath)) ||
+          registered.has(`${absolutePath}:${JSON.stringify(nodePath)}`)
+        );
+      };
+
+      setSelection({
+        selectedItems: snapshot.selectedItems.filter(isMounted),
+        anchor: isMounted(snapshot.anchor) ? snapshot.anchor : null,
+      });
+    },
+    overrides: {
+      set: (nodePathInfo, key, value) => {
+        cancelOverrideClear(nodePathInfo);
+        controller.overrides.set(nodePathInfo, key, value);
+      },
+      clear: (nodePathInfo) => {
+        cancelOverrideClear(nodePathInfo);
+        controller.overrides.clear(nodePathInfo);
+      },
+      clearAtSourceVersion: (nodePathInfo, version) => {
+        cancelOverrideClear(nodePathInfo);
+        if (changes.some((change) => change.version === version)) {
+          overrideClears.push({ nodePathInfo, version });
+        } else {
+          controller.overrides.clear(nodePathInfo);
+        }
+      },
+    },
+  };
+};

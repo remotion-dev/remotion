@@ -32,12 +32,12 @@ export const RendersPanel: React.FC = () => {
           className="border-border bg-background-elevated flex flex-col gap-2 rounded-md border p-2.5 text-xs"
         >
           <div className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 truncate font-mono">
+            <span className="min-w-0 flex-1 truncate">
               {job.fileName}
             </span>
             <span
               className={cn(
-                "shrink-0 rounded px-1.5 py-0.5 text-[9px] font-semibold tracking-wide uppercase",
+                "shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium",
                 job.status === "done" && "bg-success/15 text-success",
                 job.status === "rendering" && "bg-primary/15 text-primary",
                 job.status === "error" &&
