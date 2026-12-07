@@ -18,9 +18,7 @@ test('built plugin has valid metadata and distributable files', () => {
 
 	expect(manifest.version).toBe(packageJson.version);
 	expect(manifest.skills).toBe('./skills/');
-	expect(manifest.mcpServers).toEqual({
-		remotion: {type: 'http', url: 'https://remotion.dev/mcp'},
-	});
+	expect(manifest.mcpServers).toBeUndefined();
 	expect(manifest.icon).toBeUndefined();
 	const icon = readFileSync(
 		path.join(packageRoot, '.claude-plugin', 'icon.png'),
