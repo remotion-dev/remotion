@@ -32,8 +32,6 @@ The official [Remotion](https://www.remotion.dev/) Agent Plugin.
 
 Visit http://remotion.dev/skills for how to use Remotions Skills.
 
-[Privacy](https://www.remotion.dev/docs/privacy-4-0)
-
 ## Development
 
 This repository is generated from [`packages/claude-code-plugin`](https://github.com/remotion-dev/remotion/tree/main/packages/claude-code-plugin) and [`packages/skills`](https://github.com/remotion-dev/remotion/tree/main/packages/skills) in the Remotion monorepo. Changes made directly in this repository will be overwritten by the release pipeline. Report issues and contribute changes in [`remotion-dev/remotion`](https://github.com/remotion-dev/remotion).
