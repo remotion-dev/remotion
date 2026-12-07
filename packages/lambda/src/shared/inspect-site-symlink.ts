@@ -7,6 +7,20 @@ const formatRelativePath = (rootDir: string, entryPath: string): string => {
 	return path.relative(rootDir, entryPath).split(path.sep).join('/');
 };
 
+const getContextPhrases = (context: SymlinkErrorContext) => {
+	if (context === 'bundle') {
+		return {
+			subject: 'The bundle directory',
+			operation: 'by `deploySiteFromBundle()`',
+		};
+	}
+
+	return {
+		subject: 'The directory',
+		operation: 'when deploying a site',
+	};
+};
+
 const createDirectorySymlinkError = ({
 	context,
 	relative,
@@ -16,14 +30,9 @@ const createDirectorySymlinkError = ({
 	relative: string;
 	rootDir: string;
 }): Error => {
-	if (context === 'bundle') {
-		return new Error(
-			`The bundle directory ${rootDir} contains a symbolic link to a directory at ${relative}. Directory symbolic links are not supported by \`deploySiteFromBundle()\`.`,
-		);
-	}
-
+	const {subject, operation} = getContextPhrases(context);
 	return new Error(
-		`The directory ${rootDir} contains a symbolic link to a directory at ${relative}. Directory symbolic links are not supported when deploying a site.`,
+		`${subject} ${rootDir} contains a symbolic link to a directory at ${relative}. Directory symbolic links are not supported ${operation}.`,
 	);
 };
 
@@ -39,30 +48,17 @@ const mapSymlinkStatError = ({
 	rootDir: string;
 }): unknown => {
 	const code = (error as NodeJS.ErrnoException | null)?.code;
-	if (code === 'ENOENT') {
-		if (context === 'bundle') {
-			return new Error(
-				`The bundle directory ${rootDir} contains a broken symbolic link at ${relative}. Broken symbolic links are not supported by \`deploySiteFromBundle()\`.`,
-				{cause: error},
-			);
-		}
-
+	const {subject, operation} = getContextPhrases(context);
+	if (code === 'ENOENT' || code === 'ENOTDIR') {
 		return new Error(
-			`The directory ${rootDir} contains a broken symbolic link at ${relative}. Broken symbolic links are not supported when deploying a site.`,
+			`${subject} ${rootDir} contains a broken symbolic link at ${relative}. Broken symbolic links are not supported ${operation}.`,
 			{cause: error},
 		);
 	}
 
 	if (code === 'ELOOP') {
-		if (context === 'bundle') {
-			return new Error(
-				`The bundle directory ${rootDir} contains a symbolic link cycle at ${relative}. Symbolic link cycles are not supported by \`deploySiteFromBundle()\`.`,
-				{cause: error},
-			);
-		}
-
 		return new Error(
-			`The directory ${rootDir} contains a symbolic link cycle at ${relative}. Symbolic link cycles are not supported when deploying a site.`,
+			`${subject} ${rootDir} contains a symbolic link cycle at ${relative}. Symbolic link cycles are not supported ${operation}.`,
 			{cause: error},
 		);
 	}

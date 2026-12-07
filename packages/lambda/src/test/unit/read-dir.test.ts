@@ -115,6 +115,42 @@ test.skipIf(!canCreateFileSymlinks)(
 			fs.rmSync(brokenDir, {recursive: true, force: true});
 		}
 
+		const notDirBrokenDir = fs.mkdtempSync(
+			path.join(os.tmpdir(), 'read-dir-enotdir-'),
+		);
+		try {
+			const regularFile = path.join(notDirBrokenDir, 'file.txt');
+			fs.writeFileSync(regularFile, 'hello');
+			const nested = path.join(notDirBrokenDir, 'nested');
+			fs.mkdirSync(nested);
+			fs.symlinkSync(
+				path.join(regularFile, 'missing.txt'),
+				path.join(nested, 'through-file.txt'),
+				'file',
+			);
+			let caughtNotDir: unknown;
+			try {
+				readDirectory({
+					dir: notDirBrokenDir,
+					originalDir: notDirBrokenDir,
+					etags: {},
+					onProgress: () => {},
+				});
+			} catch (error) {
+				caughtNotDir = error;
+			}
+
+			expect(caughtNotDir).toBeInstanceOf(Error);
+			expect((caughtNotDir as Error).message).toBe(
+				`The directory ${notDirBrokenDir} contains a broken symbolic link at nested/through-file.txt. Broken symbolic links are not supported when deploying a site.`,
+			);
+			expect(['ENOENT', 'ENOTDIR']).toContain(
+				((caughtNotDir as Error).cause as NodeJS.ErrnoException)?.code ?? '',
+			);
+		} finally {
+			fs.rmSync(notDirBrokenDir, {recursive: true, force: true});
+		}
+
 		const cycleDir = fs.mkdtempSync(path.join(os.tmpdir(), 'read-dir-cycle-'));
 		try {
 			const nested = path.join(cycleDir, 'nested');

@@ -189,6 +189,45 @@ test.skipIf(!canCreateFileSymlinks)(
 				cause: expect.objectContaining({code: 'ENOENT'}),
 			});
 
+			const notDirBrokenDir = fs.mkdtempSync(
+				path.join(os.tmpdir(), 'upload-dir-enotdir-'),
+			);
+			temporaryDirectories.push(notDirBrokenDir);
+			const regularFile = path.join(notDirBrokenDir, 'file.txt');
+			fs.writeFileSync(regularFile, 'hello');
+			const notDirNested = path.join(notDirBrokenDir, 'nested');
+			fs.mkdirSync(notDirNested);
+			fs.symlinkSync(
+				path.join(regularFile, 'missing.txt'),
+				path.join(notDirNested, 'through-file.txt'),
+				'file',
+			);
+
+			let caughtNotDir: unknown;
+			try {
+				await uploadDir({
+					bucket: 'remotionlambda-testing',
+					region: 'us-east-1',
+					localDir: notDirBrokenDir,
+					keyPrefix: 'sites/my-site',
+					onProgress: () => undefined,
+					privacy: 'public',
+					toUpload: ['nested/through-file.txt'],
+					forcePathStyle: false,
+					requestHandler: null,
+				});
+			} catch (error) {
+				caughtNotDir = error;
+			}
+
+			expect(caughtNotDir).toBeInstanceOf(Error);
+			expect((caughtNotDir as Error).message).toBe(
+				`The directory ${notDirBrokenDir} contains a broken symbolic link at nested/through-file.txt. Broken symbolic links are not supported when deploying a site.`,
+			);
+			expect(['ENOENT', 'ENOTDIR']).toContain(
+				((caughtNotDir as Error).cause as NodeJS.ErrnoException)?.code ?? '',
+			);
+
 			const cycleDir = fs.mkdtempSync(
 				path.join(os.tmpdir(), 'upload-dir-cycle-'),
 			);
