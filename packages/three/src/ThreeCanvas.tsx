@@ -62,14 +62,20 @@ const Scale = ({
 const ManualFrameRenderer = ({onRendered}: ThreeCanvasFrameRendererProps) => {
 	const {advance, set, invalidate: threeInvalidate} = useThree();
 	const [originalInvalidate] = useState(() => threeInvalidate);
+	const {delayRender, continueRender} = useDelayRender();
 	const frame = useCurrentFrame();
+	const invalidateDelayHandle = useRef<number | null>(null);
 	const isAdvancingRef = useRef(false);
+	const isMountedRef = useRef(true);
 
-	const safeAdvance = useCallback(() => {
-		if (isAdvancingRef.current) {
-			return;
+	const clearPendingInvalidate = useCallback(() => {
+		if (invalidateDelayHandle.current !== null) {
+			continueRender(invalidateDelayHandle.current);
+			invalidateDelayHandle.current = null;
 		}
+	}, [continueRender]);
 
+	const runAdvance = useCallback(() => {
 		isAdvancingRef.current = true;
 		try {
 			advance(performance.now());
@@ -79,16 +85,50 @@ const ManualFrameRenderer = ({onRendered}: ThreeCanvasFrameRendererProps) => {
 	}, [advance]);
 
 	useLayoutEffect(() => {
-		set({invalidate: safeAdvance});
+		isMountedRef.current = true;
+
+		const scheduleInvalidate = () => {
+			if (isAdvancingRef.current || invalidateDelayHandle.current !== null) {
+				return;
+			}
+
+			const handle = delayRender('Waiting for invalidated R3F frame');
+			invalidateDelayHandle.current = handle;
+
+			queueMicrotask(() => {
+				if (invalidateDelayHandle.current !== handle || !isMountedRef.current) {
+					return;
+				}
+
+				invalidateDelayHandle.current = null;
+				try {
+					runAdvance();
+				} finally {
+					continueRender(handle);
+				}
+			});
+		};
+
+		set({invalidate: scheduleInvalidate});
 		return () => {
+			isMountedRef.current = false;
+			clearPendingInvalidate();
 			set({invalidate: originalInvalidate});
 		};
-	}, [safeAdvance, set, originalInvalidate]);
+	}, [
+		runAdvance,
+		set,
+		originalInvalidate,
+		delayRender,
+		continueRender,
+		clearPendingInvalidate,
+	]);
 
 	useEffect(() => {
-		safeAdvance();
+		clearPendingInvalidate();
+		runAdvance();
 		onRendered();
-	}, [frame, safeAdvance, onRendered]);
+	}, [frame, runAdvance, onRendered, clearPendingInvalidate]);
 
 	return null;
 };
