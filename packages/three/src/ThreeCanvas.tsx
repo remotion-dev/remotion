@@ -60,13 +60,35 @@ const Scale = ({
 };
 
 const ManualFrameRenderer = ({onRendered}: ThreeCanvasFrameRendererProps) => {
-	const {advance} = useThree();
+	const {advance, set, invalidate: threeInvalidate} = useThree();
+	const [originalInvalidate] = useState(() => threeInvalidate);
 	const frame = useCurrentFrame();
+	const isAdvancingRef = useRef(false);
+
+	const safeAdvance = useCallback(() => {
+		if (isAdvancingRef.current) {
+			return;
+		}
+
+		isAdvancingRef.current = true;
+		try {
+			advance(performance.now());
+		} finally {
+			isAdvancingRef.current = false;
+		}
+	}, [advance]);
+
+	useLayoutEffect(() => {
+		set({invalidate: safeAdvance});
+		return () => {
+			set({invalidate: originalInvalidate});
+		};
+	}, [safeAdvance, set, originalInvalidate]);
 
 	useEffect(() => {
-		advance(performance.now());
+		safeAdvance();
 		onRendered();
-	}, [frame, advance, onRendered]);
+	}, [frame, safeAdvance, onRendered]);
 
 	return null;
 };
@@ -174,10 +196,10 @@ const ThreeCanvasContent = (props: ThreeCanvasInternalsProps) => {
 			>
 				<Scale width={width} height={height} />
 				<Internals.RemotionContextProvider contexts={contexts}>
+					{children}
 					{isRendering && videoEnabled ? (
 						<FrameRenderer onRendered={handleRendered} />
 					) : null}
-					{children}
 				</Internals.RemotionContextProvider>
 			</Canvas>
 		</SuspenseLoader>
