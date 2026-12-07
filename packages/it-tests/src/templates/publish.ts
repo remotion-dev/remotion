@@ -220,12 +220,12 @@ const publishAgentPlugins = async () => {
 			skillsDir: path.join(agentPluginDir, 'skills'),
 		}),
 		publishBuiltAgentPlugin({
-			commitMessage: 'Update Cursor plugin',
+			commitMessage: 'Update Grok Build plugin',
 			filesToCopy: ['LICENSE', 'plugin.json', 'mcp.json', 'skills'],
 			manifestPaths: ['plugin.json'],
-			name: 'cursor-plugin',
+			name: 'grok-build-plugin',
 			readme: 'README.cursor.md',
-			repoName: 'cursor-plugin',
+			repoName: 'grok-build-plugin',
 			skillsDir: cursorSkillsDir,
 		}),
 	]);

@@ -1,0 +1,40 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-agents-grok-build-plugin.png
+crumb: 'Agents'
+title: Grok Build plugin
+---
+
+Remotion maintains a [plugin for Grok Build (formerly Cursor)](https://github.com/remotion-dev/grok-build-plugin).
+
+It can help you create and edit Remotion projects and includes [Remotion Agent Skills](/docs/agents/skills).
+
+## Installation
+
+[Install the Remotion plugin from the Grok Build Marketplace](https://cursor.com/marketplace/remotion).
+
+Alternatively, clone the plugin into the Grok Build editor’s local plugin directory:
+
+```bash title="Terminal"
+mkdir -p ~/.cursor/plugins/local
+git clone https://github.com/remotion-dev/grok-build-plugin.git ~/.cursor/plugins/local/remotion
+```
+
+Restart the editor or run **Developer: Reload Window** after installing the plugin.
+
+## Usage
+
+Ask Grok Build to create or edit a Remotion video. Grok Build automatically loads the relevant skills.
+
+To create a new video, you can also invoke the `remotion-create` skill directly:
+
+<SuggestedPrompt prompt="/remotion-create Make a promo video for a record store" />
+
+## See also
+
+- [Claude Code plugin](/docs/agents/claude-code-plugin)
+- [Codex plugin](/docs/agents/codex-plugin)
+- [GitHub Copilot plugin](/docs/agents/github-copilot-plugin)
+- [Kimi Code plugin](/docs/agents/kimi-code-plugin)
+- [Remotion Agent Skills](/docs/agents/skills)
+- [Make videos with coding agents](/docs/agents)
+- [Plugin source code](https://github.com/remotion-dev/grok-build-plugin)

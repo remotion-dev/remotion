@@ -1218,7 +1218,7 @@ const sidebars: SidebarsConfig = {
 					items: [
 						'agents/claude-code-plugin',
 						'agents/codex-plugin',
-						'agents/cursor-plugin',
+						'agents/grok-build-plugin',
 						'agents/github-copilot-plugin',
 						'agents/kimi-code-plugin',
 					],

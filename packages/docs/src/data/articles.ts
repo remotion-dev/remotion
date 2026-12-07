@@ -99,15 +99,6 @@ export const articles = [
 		slug: 'agents/codex-plugin',
 	},
 	{
-		id: 'agents/cursor-plugin',
-		title: 'Cursor plugin',
-		relativePath: 'docs/agents/cursor-plugin.mdx',
-		compId: 'articles-docs-agents-cursor-plugin',
-		crumb: 'Agents',
-		noAi: false,
-		slug: 'agents/cursor-plugin',
-	},
-	{
 		id: 'agents/github-copilot-plugin',
 		title: 'GitHub Copilot plugin',
 		relativePath: 'docs/agents/github-copilot-plugin.mdx',
@@ -115,6 +106,15 @@ export const articles = [
 		crumb: 'Agents',
 		noAi: false,
 		slug: 'agents/github-copilot-plugin',
+	},
+	{
+		id: 'agents/grok-build-plugin',
+		title: 'Grok Build plugin',
+		relativePath: 'docs/agents/grok-build-plugin.mdx',
+		compId: 'articles-docs-agents-grok-build-plugin',
+		crumb: 'Agents',
+		noAi: false,
+		slug: 'agents/grok-build-plugin',
 	},
 	{
 		id: 'agents/index',

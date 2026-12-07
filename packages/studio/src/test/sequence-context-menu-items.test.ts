@@ -221,7 +221,7 @@ test('sequence context menu adds frame copying and normalizes dividers', () => {
 
 test('sequence context menu shares alternate apps without repeating defaults', () => {
 	installTestWindow();
-	window.remotion_editorName = 'Cursor Editor';
+	window.remotion_editorName = 'Grok Build Editor';
 	window.remotion_gitSource = {
 		name: 'project',
 		org: 'example',
@@ -245,8 +245,8 @@ test('sequence context menu shares alternate apps without repeating defaults', (
 			installedCodingAgents: [
 				{
 					id: 'cursor',
-					name: 'Cursor',
-					nameWithType: 'Cursor Agent',
+					name: 'Grok Build',
+					nameWithType: 'Grok Build Agent',
 				},
 				{
 					id: 'claude-code',
@@ -267,8 +267,8 @@ test('sequence context menu shares alternate apps without repeating defaults', (
 			installedEditors: [
 				{
 					id: 'cursor',
-					name: 'Cursor',
-					nameWithType: 'Cursor Editor',
+					name: 'Grok Build',
+					nameWithType: 'Grok Build Editor',
 				},
 				{id: 'vscode', name: 'Code', nameWithType: 'Code'},
 			],
@@ -302,7 +302,7 @@ test('sequence context menu shares alternate apps without repeating defaults', (
 		'open-in-another-app',
 	]);
 	expect(items[0]?.type === 'item' ? items[0].label : null).toBe(
-		'Open in Cursor Editor',
+		'Open in Grok Build Editor',
 	);
 	const openIn = items.find((item) => item.id === 'open-in-another-app');
 	if (openIn?.type !== 'item' || openIn.subMenu === null) {
@@ -324,7 +324,7 @@ test('sequence context menu shares alternate apps without repeating defaults', (
 		(item) => item.id === 'open-in-coding-agent-cursor',
 	);
 	if (cursorAgent?.type !== 'item') {
-		throw new Error('Expected Cursor coding agent item');
+		throw new Error('Expected Grok Build coding agent item');
 	}
 
 	cursorAgent.onClick('open-in-coding-agent-cursor', null);
