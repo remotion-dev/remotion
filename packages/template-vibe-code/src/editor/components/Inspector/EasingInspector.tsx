@@ -176,7 +176,7 @@ const InterpolationSettings: React.FC<{ readonly prop: KeyframedProp }> = ({
 
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-muted-foreground-dim text-[10px] font-semibold tracking-wide uppercase">
+      <h3 className="text-muted-foreground text-[11px] font-medium">
         Interpolation
       </h3>
       {clamping ? (
@@ -326,7 +326,7 @@ export const EasingInspector: React.FC<{
         />
       </div>
       <section className="flex flex-col gap-2">
-        <h3 className="text-muted-foreground-dim text-[10px] font-semibold tracking-wide uppercase">
+        <h3 className="text-muted-foreground text-[11px] font-medium">
           Presets
         </h3>
         <div className="grid grid-cols-4 gap-1.5">
@@ -355,7 +355,7 @@ export const EasingInspector: React.FC<{
       </section>
       {easing.type === "bezier" ? (
         <section className="flex flex-col gap-2">
-          <h3 className="text-muted-foreground-dim text-[10px] font-semibold tracking-wide uppercase">
+          <h3 className="text-muted-foreground text-[11px] font-medium">
             Bezier
           </h3>
           <BezierFields
@@ -367,7 +367,7 @@ export const EasingInspector: React.FC<{
         </section>
       ) : easing.type === "spring" ? (
         <section className="flex flex-col gap-2">
-          <h3 className="text-muted-foreground-dim text-[10px] font-semibold tracking-wide uppercase">
+          <h3 className="text-muted-foreground text-[11px] font-medium">
             Spring
           </h3>
           <SpringFields

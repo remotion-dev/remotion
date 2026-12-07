@@ -1,11 +1,17 @@
+import type { BrowserBundlerDiagnostic } from "@remotion/browser-bundler";
+import type { ProjectDocumentSnapshot } from "@/document/project-document";
 import type { PreviewZoom } from "@/preview/bridge";
-import { filesAreEqual, type ProjectFiles } from "../model/project";
+import type { ProjectFiles } from "../model/project";
 
 export type CompileStatus =
   | { type: "booting"; message: string }
   | { type: "compiling" }
   | { type: "ready" }
-  | { type: "error"; message: string };
+  | {
+      type: "error";
+      message: string;
+      diagnostics: BrowserBundlerDiagnostic[];
+    };
 
 export type RenderJob = {
   id: string;
@@ -42,26 +48,27 @@ export type LayoutSettings = {
   showInspector: boolean;
   showCode: boolean;
   showTimeline: boolean;
+  showAgent: boolean;
   sidebarTab: "compositions" | "files";
   inspectorTab: "inspector" | "renders";
   sidebarWidth: number;
   inspectorWidth: number;
   codeWidth: number;
   timelineHeight: number;
+  agentWidth: number;
 };
 
 export type EditorState = {
   files: ProjectFiles;
   sourceRevision: number;
-  pendingSourceMutations: number;
+  canUndo: boolean;
+  canRedo: boolean;
+  pendingWrites: number;
+  writeError: string | null;
   // The files of the last bundle that was applied to the preview. The
   // mounted sequences report source locations from these files.
   appliedFiles: ProjectFiles | null;
-  savedFiles: ProjectFiles;
-  past: ProjectFiles[];
-  future: ProjectFiles[];
-  lastEditKey: string | null;
-  lastEditAt: number;
+  compiledRevision: number | null;
   openFiles: string[];
   activeFile: string | null;
   compositionId: string | null;
@@ -83,24 +90,14 @@ export type EditorState = {
 };
 
 export type EditorAction =
-  | {
-      type: "set-files";
-      files: ProjectFiles;
-      at: number;
-      // Consecutive edits with the same key within a short time are merged
-      // into a single undo step (e.g. typing).
-      coalesceKey: string | null;
-    }
-  | { type: "undo" }
-  | { type: "redo" }
-  | { type: "set-pending-source-mutations"; count: number }
-  | { type: "mark-saved"; files: ProjectFiles }
+  | { type: "set-document"; snapshot: ProjectDocumentSnapshot }
   | { type: "open-file"; filePath: string }
   | { type: "close-file"; filePath: string }
   | { type: "select-composition"; compositionId: string | null }
   | { type: "set-props-override"; props: Record<string, unknown> | null }
   | { type: "set-compile"; compile: CompileStatus }
   | { type: "set-applied-files"; files: ProjectFiles }
+  | { type: "set-compiled-revision"; revision: number }
   | { type: "set-warnings"; warnings: string[] }
   | { type: "set-runtime-error"; message: string | null }
   | { type: "set-playback"; patch: Partial<PlaybackSettings> }
@@ -118,26 +115,23 @@ export type EditorAction =
       column: number;
     };
 
-const MAX_HISTORY = 200;
-const COALESCE_WINDOW_MS = 1200;
 let noticeId = 0;
 
 export const createInitialState = ({
-  files,
+  snapshot,
   activeFile,
 }: {
-  files: ProjectFiles;
+  snapshot: ProjectDocumentSnapshot;
   activeFile: string | null;
 }): EditorState => ({
-  files,
-  sourceRevision: 0,
-  pendingSourceMutations: 0,
+  files: snapshot.files,
+  sourceRevision: snapshot.revision,
+  canUndo: snapshot.canUndo,
+  canRedo: snapshot.canRedo,
+  pendingWrites: snapshot.pendingWrites,
+  writeError: snapshot.writeError,
   appliedFiles: null,
-  savedFiles: files,
-  past: [],
-  future: [],
-  lastEditKey: null,
-  lastEditAt: 0,
+  compiledRevision: null,
   openFiles: activeFile ? [activeFile] : [],
   activeFile,
   compositionId: null,
@@ -157,14 +151,16 @@ export const createInitialState = ({
   layout: {
     showSidebar: true,
     showInspector: true,
-    showCode: true,
+    showCode: false,
     showTimeline: true,
+    showAgent: false,
     sidebarTab: "compositions",
     inspectorTab: "inspector",
     sidebarWidth: 232,
     inspectorWidth: 300,
     codeWidth: 520,
     timelineHeight: 260,
+    agentWidth: 340,
   },
   renders: [],
   notices: [],
@@ -177,74 +173,39 @@ export const editorReducer = (
   action: EditorAction,
 ): EditorState => {
   switch (action.type) {
-    case "set-files": {
-      if (filesAreEqual(state.files, action.files)) {
+    case "set-document": {
+      const { files, revision, canUndo, canRedo, pendingWrites, writeError } =
+        action.snapshot;
+      if (
+        files === state.files &&
+        revision === state.sourceRevision &&
+        canUndo === state.canUndo &&
+        canRedo === state.canRedo &&
+        pendingWrites === state.pendingWrites &&
+        writeError === state.writeError
+      ) {
         return state;
       }
 
-      const coalesce =
-        action.coalesceKey !== null &&
-        action.coalesceKey === state.lastEditKey &&
-        action.at - state.lastEditAt < COALESCE_WINDOW_MS;
-      const past = coalesce
-        ? state.past
-        : [...state.past, state.files].slice(-MAX_HISTORY);
-      const openFiles = state.openFiles.filter((file) => file in action.files);
+      const openFiles =
+        files === state.files
+          ? state.openFiles
+          : state.openFiles.filter((file) => file in files);
       return {
         ...state,
-        files: action.files,
-        sourceRevision: state.sourceRevision + 1,
-        past,
-        future: [],
-        lastEditKey: action.coalesceKey,
-        lastEditAt: action.at,
+        files,
+        sourceRevision: revision,
+        canUndo,
+        canRedo,
+        pendingWrites,
+        writeError,
         openFiles,
         activeFile:
-          state.activeFile && state.activeFile in action.files
+          state.activeFile && state.activeFile in files
             ? state.activeFile
             : (openFiles[0] ?? null),
       };
     }
-
-    case "undo": {
-      const previous = state.past.at(-1);
-      if (!previous) {
-        return state;
-      }
-
-      return {
-        ...state,
-        files: previous,
-        sourceRevision: state.sourceRevision + 1,
-        past: state.past.slice(0, -1),
-        future: [state.files, ...state.future],
-        lastEditKey: null,
-      };
-    }
-
-    case "redo": {
-      const [next, ...future] = state.future;
-      if (!next) {
-        return state;
-      }
-
-      return {
-        ...state,
-        files: next,
-        sourceRevision: state.sourceRevision + 1,
-        past: [...state.past, state.files],
-        future,
-        lastEditKey: null,
-      };
-    }
-
-    case "set-pending-source-mutations":
-      return state.pendingSourceMutations === action.count
-        ? state
-        : { ...state, pendingSourceMutations: action.count };
-
-    case "mark-saved":
-      return { ...state, savedFiles: action.files };
 
     case "open-file":
       return {
@@ -287,6 +248,9 @@ export const editorReducer = (
       return { ...state, compile: action.compile };
     case "set-applied-files":
       return { ...state, appliedFiles: action.files };
+
+    case "set-compiled-revision":
+      return { ...state, compiledRevision: action.revision };
 
     case "set-warnings":
       return { ...state, warnings: action.warnings };
@@ -356,7 +320,3 @@ export const editorReducer = (
       return state;
   }
 };
-
-export const hasUnsavedChanges = (state: EditorState) =>
-  state.pendingSourceMutations > 0 ||
-  !filesAreEqual(state.files, state.savedFiles);

@@ -291,7 +291,7 @@ const TrackRow = memo(function TrackRow({
           </span>
           {!layer.source ? (
             <span
-              className="text-muted-foreground-dim shrink-0 text-[9px] uppercase"
+              className="text-muted-foreground-dim shrink-0 text-[10px]"
               title="This layer has no source location, so it cannot be edited here."
             >
               no source
@@ -317,19 +317,19 @@ const TrackRow = memo(function TrackRow({
             tabIndex={-1}
             aria-label={`${label}: from frame ${from}, ${duration} frames`}
             className={cn(
-              "absolute top-[5px] flex h-[20px] items-center overflow-hidden rounded-[4px] border text-[10px] whitespace-nowrap select-none",
+              "absolute top-[5px] flex h-[20px] items-center overflow-hidden rounded-[4px] text-[10px] whitespace-nowrap select-none",
               editable
                 ? "cursor-grab active:cursor-grabbing"
                 : "cursor-default",
               selected
-                ? "border-selection bg-selection/70 text-white"
+                ? "bg-selection text-white"
                 : hovered
-                  ? "border-[#4b6383] bg-[#2f4160] text-white"
+                  ? "bg-white/15 text-white"
                   : sequence.type === "audio"
-                    ? "border-emerald-900 bg-emerald-950/80 text-emerald-100"
+                    ? "bg-emerald-400/15 text-emerald-100"
                     : sequence.type === "video" || sequence.type === "image"
-                      ? "border-violet-900 bg-violet-950/80 text-violet-100"
-                      : "border-[#334155] bg-[#1e293b] text-slate-200",
+                      ? "bg-violet-400/15 text-violet-100"
+                      : "bg-white/8 text-slate-200",
               isDragging && "opacity-80 ring-1 ring-white/40",
             )}
             style={{
@@ -1133,7 +1133,7 @@ export const Timeline: React.FC = () => {
         targets,
         pixelsPerFrame: pxPerFrame,
         durationInFrames,
-        overrides: host.controller.overrides,
+        overrides: host.sourceVersions.overrides,
         onDragStart: null,
         onDragMove: (delta) => setKeyframeDrag({ keys: dragKeys, delta }),
         onDragEnd: ({ changes, delta, dragged, released }) => {
@@ -1146,15 +1146,15 @@ export const Timeline: React.FC = () => {
             return;
           }
 
-          // The selection follows the moved keyframes.
-          actions.selectKeyframes(
-            keyframesToDrag.map((keyframe) => ({
-              ...keyframe,
-              frame: keyframe.frame + delta,
-            })),
-            null,
-          );
-          void actions.commitKeyframeChanges(changes, selectionBefore);
+          if (actions.commitKeyframeChanges(changes)) {
+            actions.selectKeyframes(
+              keyframesToDrag.map((keyframe) => ({
+                ...keyframe,
+                frame: keyframe.frame + delta,
+              })),
+              null,
+            );
+          }
         },
       });
     },
@@ -1192,18 +1192,7 @@ export const Timeline: React.FC = () => {
     <div className="flex h-full min-h-0 flex-col">
       <div className="border-border flex h-8 shrink-0 items-center gap-2 border-b px-3 text-xs">
         <span className="font-medium">Timeline</span>
-        <span className="text-muted-foreground">
-          {layers.length} layer{layers.length === 1 ? "" : "s"}
-          {selection.selectedItems.length > 0
-            ? ` · ${selection.selectedItems.length} selected`
-            : ""}
-        </span>
         <span className="flex-1" />
-        <span className="text-muted-foreground-dim hidden font-mono text-[10px] lg:inline">
-          Drag a layer to move it · drag its edges to trim · drag keyframes to
-          retime them · click between keyframes to edit the easing · ⌥ + scroll
-          to zoom
-        </span>
         <ToolbarButton
           size="icon-xs"
           label="Zoom out timeline"
@@ -1289,7 +1278,7 @@ export const Timeline: React.FC = () => {
               {ticks.map((tick) => (
                 <div
                   key={tick.frame}
-                  className="text-muted-foreground-dim absolute bottom-0 flex flex-col items-start font-mono text-[9px]"
+                  className="text-muted-foreground-dim absolute bottom-0 flex flex-col items-start text-[10px] tabular-nums"
                   style={{ left: tick.frame * pxPerFrame }}
                 >
                   <span className="translate-x-1 leading-none">

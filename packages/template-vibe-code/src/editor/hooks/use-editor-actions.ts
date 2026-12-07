@@ -9,8 +9,6 @@ import {
   type CanvasKeyframeChange,
   type CanvasKeyframeEasing,
   type CanvasSelectionInteraction,
-  type CanvasSelectionItem,
-  type CanvasSelectionSnapshot,
   type CanvasSequencePropChange,
   type SequenceNodePathInfo,
 } from "@remotion/sdk";
@@ -84,60 +82,24 @@ import {
 } from "../model/layers";
 import {
   filesAreEqual,
+  getChangedFiles,
   getFileName,
+  getSourceVersion,
+  keepSourceVersion,
   toCodemodProject,
   type ProjectFiles,
 } from "../model/project";
-import { BASE_PATH } from "@/lib/base-path";
+import type { ProjectDocument } from "@/document/project-document";
 import { resolveProjectPathInput } from "@/lib/project-paths";
 import type { PlaybackStore } from "./use-playback";
 import { getErrorMessage } from "./use-preview-host";
-import {
-  editorReducer,
-  type EditorAction,
-  type EditorState,
-  type RenderJob,
+import type {
+  EditorAction,
+  EditorState,
+  RenderJob,
 } from "../state/editor-store";
 
 const zoomLevels = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];
-
-type SelectionCheckpoint = {
-  compositionId: string;
-  snapshot: CanvasSelectionSnapshot;
-};
-
-const remapSelectionSnapshot = (
-  snapshot: CanvasSelectionSnapshot,
-  remappings: readonly NodePathRemapping[],
-): CanvasSelectionSnapshot => {
-  const remap = (
-    item: CanvasSelectionItem | null,
-  ): CanvasSelectionItem | null => {
-    if (item === null || item.type === "guide") return item;
-    const key = item.nodePathInfo.sequenceSubscriptionKey;
-    const mapping = remappings.find(
-      (entry) =>
-        entry.filePath === key.absolutePath &&
-        entry.oldNodePath !== null &&
-        JSON.stringify(entry.oldNodePath) === JSON.stringify(key.nodePath),
-    );
-    if (!mapping) return item;
-    if (mapping.newNodePath === null) return null;
-    return {
-      ...item,
-      nodePathInfo: {
-        ...item.nodePathInfo,
-        sequenceSubscriptionKey: { ...key, nodePath: mapping.newNodePath },
-      },
-    };
-  };
-  return {
-    selectedItems: snapshot.selectedItems
-      .map(remap)
-      .filter((item): item is CanvasSelectionItem => item !== null),
-    anchor: remap(snapshot.anchor),
-  };
-};
 
 type ActionContext = {
   state: EditorState;
@@ -156,60 +118,25 @@ type ActionContext = {
 
 export const useEditorActions = ({
   context,
+  document,
   dispatch,
   playback,
-  canSave,
 }: {
   context: ActionContext;
+  document: ProjectDocument;
   dispatch: React.Dispatch<EditorAction>;
   playback: PlaybackStore;
-  canSave: boolean;
 }) => {
   // Actions read the latest state through a ref so their identities stay
   // stable for keyboard shortcuts and memoized components.
   const ref = useRef(context);
   ref.current = context;
-  const sourceState = useRef(context.state);
-  if (context.state.sourceRevision >= sourceState.current.sourceRevision) {
-    sourceState.current = context.state;
-  }
-  const sourceGeneration = useRef(0);
-  const selectionCheckpoints = useRef(
-    new WeakMap<ProjectFiles, Map<string, CanvasSelectionSnapshot>>(),
-  );
-  const selectionFiles = useRef<ProjectFiles | null>(
-    context.state.appliedFiles,
-  );
-  const selectionSourceRevision = useRef<number | null>(
-    context.state.appliedFiles === context.state.files
-      ? context.state.sourceRevision
-      : null,
-  );
-  const userSelectionRevision = useRef(0);
-  const applyingSourceSelection = useRef(false);
-  const pendingSelection = useRef<{
-    files: ProjectFiles;
-    sourceRevision: number;
-    userSelectionRevision: number;
-    checkpoint: SelectionCheckpoint;
-  } | null>(null);
-  useEffect(
-    () =>
-      context.host?.controller.selection.subscribe(() => {
-        if (!applyingSourceSelection.current) userSelectionRevision.current++;
-      }),
-    [context.host],
-  );
-  const cancelPendingRef = useRef<(() => void) | null>(null);
-  useEffect(
-    () => () => {
-      sourceGeneration.current++;
-      cancelPendingRef.current?.();
-    },
-    [],
+  const sourceState = useRef(document.getSnapshot());
+  const outsideChangeListeners = useRef(
+    new Set<(changedFiles: readonly string[], files: ProjectFiles) => void>(),
   );
 
-  return useMemo(() => {
+  const { actions, onDocumentChange } = useMemo(() => {
     const notifyError = (error: unknown) => {
       dispatch({
         type: "notify",
@@ -222,392 +149,88 @@ export const useEditorActions = ({
     };
 
     const getProject = () => toCodemodProject(sourceState.current.files);
-    let sourceQueue = Promise.resolve();
-    const cancellationListeners = new Set<() => void>();
-    const cancelPending = () => {
-      pendingSelectionSnapshots.clear();
-      for (const listener of cancellationListeners) listener();
-    };
-    cancelPendingRef.current = cancelPending;
-    const waitForSourceTask = <T>(
-      operation: Promise<T>,
-      cancelledValue: T,
-    ): Promise<T> =>
-      new Promise<T>((resolve, reject) => {
-        const cancelSourceWait = () => {
-          cancellationListeners.delete(cancelSourceWait);
-          resolve(cancelledValue);
-        };
-        cancellationListeners.add(cancelSourceWait);
-        operation.then(
-          (value) => {
-            cancellationListeners.delete(cancelSourceWait);
-            resolve(value);
-          },
-          (error) => {
-            cancellationListeners.delete(cancelSourceWait);
-            reject(error);
-          },
-        );
-      });
-    let pendingMutations = 0;
-    const sourceRemappings: {
-      before: ProjectFiles;
-      after: ProjectFiles;
-      remappings: NodePathRemapping[];
-    }[] = [];
-    const pendingSelectionSnapshots = new Map<
-      symbol,
-      {
-        before: ReturnType<typeof captureSelection>;
-        after: ReturnType<typeof captureSelection>;
-      }
-    >();
-    const rememberSelection = (
-      files: ProjectFiles,
-      checkpoint: SelectionCheckpoint,
-    ) => {
-      const byComposition =
-        selectionCheckpoints.current.get(files) ??
-        new Map<string, CanvasSelectionSnapshot>();
-      byComposition.set(checkpoint.compositionId, checkpoint.snapshot);
-      selectionCheckpoints.current.set(files, byComposition);
-    };
-    const captureSelection = (snapshot: CanvasSelectionSnapshot | null) => {
-      const { host } = ref.current;
-      const compositionId = host?.getSnapshot().composition?.id;
-      if (!host || !compositionId) return null;
-      return {
-        files:
-          selectionFiles.current ??
-          ref.current.state.appliedFiles ??
-          sourceState.current.files,
-        checkpoint: {
-          compositionId,
-          snapshot: snapshot ?? host.controller.selection.getSnapshot(),
-        },
-      };
-    };
-    const selectionAtFiles = (
-      captured: ReturnType<typeof captureSelection>,
-      targetFiles: ProjectFiles,
-    ): SelectionCheckpoint | null => {
-      if (!captured) return null;
-      let { files, checkpoint } = captured;
-      if (files === targetFiles) return checkpoint;
-      for (const step of sourceRemappings) {
-        if (step.before !== files) continue;
-        checkpoint = {
-          ...checkpoint,
-          snapshot: remapSelectionSnapshot(
-            checkpoint.snapshot,
-            step.remappings,
-          ),
-        };
-        files = step.after;
-        if (files === targetFiles) return checkpoint;
-      }
-      return null;
-    };
-    const logicalSelection = () => {
-      const pending = pendingSelection.current;
-      if (
-        pending &&
-        pending.files === sourceState.current.files &&
-        pending.sourceRevision === sourceState.current.sourceRevision &&
-        pending.userSelectionRevision === userSelectionRevision.current &&
-        pending.checkpoint.compositionId === ref.current.state.compositionId
-      ) {
-        return pending.checkpoint;
-      }
-      return selectionAtFiles(
-        captureSelection(null),
-        sourceState.current.files,
-      );
-    };
-    const restoreSelection = (checkpoint: SelectionCheckpoint) => {
-      pendingSelection.current = {
-        files: sourceState.current.files,
-        sourceRevision: sourceState.current.sourceRevision,
-        userSelectionRevision: userSelectionRevision.current,
-        checkpoint,
-      };
-      const { host } = ref.current;
-      if (
-        host &&
-        selectionFiles.current === sourceState.current.files &&
-        checkpoint.compositionId === ref.current.state.compositionId &&
-        checkpoint.compositionId === host.getSnapshot().composition?.id
-      ) {
-        applyingSourceSelection.current = true;
-        try {
-          if (host.controller.selection.getSnapshot() !== checkpoint.snapshot)
-            host.controller.selection.setSnapshot(checkpoint.snapshot);
-          if (
-            selectionSourceRevision.current ===
-            sourceState.current.sourceRevision
-          )
-            pendingSelection.current = null;
-        } finally {
-          applyingSourceSelection.current = false;
-        }
-      }
-    };
-    const getSourceRemappings = (
-      previousFiles: ProjectFiles | null,
-      nextFiles: ProjectFiles,
-    ): NodePathRemapping[][] | null => {
-      if (previousFiles === null || filesAreEqual(previousFiles, nextFiles))
-        return [];
-      let files = previousFiles;
-      const groups: NodePathRemapping[][] = [];
-      for (const step of sourceRemappings) {
-        if (!filesAreEqual(files, step.before)) continue;
-        groups.push(step.remappings);
-        files = step.after;
-        if (filesAreEqual(files, nextFiles)) return groups;
-      }
-      return null;
-    };
-    const pendingPreviews = new Map<
-      string,
-      {
-        nodePathInfo: SequenceNodePathInfo;
-        token: symbol;
-        committed: boolean;
-      }
-    >();
-    const dispatchSource = (
-      action: Extract<EditorAction, { type: "set-files" | "undo" | "redo" }>,
-      invalidate: boolean,
-    ) => {
+    let committedRemappings: NodePathRemapping[] | null = null;
+
+    const onDocumentChange = () => {
       const previous = sourceState.current;
-      let checkpoint = invalidate ? logicalSelection() : null;
-      if (checkpoint) {
-        const sameItem = (
-          a: CanvasSelectionItem | null,
-          b: CanvasSelectionItem | null,
-        ) =>
-          a === null
-            ? b === null
-            : b !== null &&
-              getCanvasSelectionItemKey(a) === getCanvasSelectionItemKey(b);
-        for (const pending of [
-          ...pendingSelectionSnapshots.values(),
-        ].reverse()) {
-          const before = selectionAtFiles(pending.before, previous.files);
-          const after = selectionAtFiles(pending.after, previous.files);
-          if (
-            !before ||
-            !after ||
-            after.compositionId !== checkpoint.compositionId ||
-            after.snapshot.selectedItems.length !==
-              checkpoint.snapshot.selectedItems.length ||
-            !after.snapshot.selectedItems.every((item, index) =>
-              sameItem(item, checkpoint!.snapshot.selectedItems[index]),
-            ) ||
-            !sameItem(after.snapshot.anchor, checkpoint.snapshot.anchor)
-          )
-            break;
-          checkpoint = before;
+      const snapshot = document.getSnapshot();
+      sourceState.current = snapshot;
+      if (snapshot.revision !== previous.revision) {
+        for (const { before, after } of snapshot.rebased)
+          keepSourceVersion(before, after);
+        const changedFiles = getChangedFiles(previous.files, snapshot.files);
+        ref.current.host?.sourceVersions.queueChange({
+          version: getSourceVersion(snapshot.files),
+          nodePathRemappings: committedRemappings ?? [],
+          rewrittenFiles: committedRemappings === null ? changedFiles : [],
+        });
+        if (snapshot.origin === "outside") {
+          for (const listener of outsideChangeListeners.current)
+            listener(changedFiles, snapshot.files);
         }
       }
-      if (checkpoint) rememberSelection(previous.files, checkpoint);
-      if (invalidate) {
-        sourceGeneration.current++;
-        cancelPending();
-        sourceQueue = Promise.resolve();
-        pendingMutations = 0;
-        dispatch({ type: "set-pending-source-mutations", count: 0 });
-        sourceRemappings.length = 0;
-        for (const { nodePathInfo } of pendingPreviews.values()) {
-          ref.current.host?.controller.overrides.clear(nodePathInfo);
-        }
-        pendingPreviews.clear();
-      }
-      sourceState.current = editorReducer(sourceState.current, action);
-      if (invalidate && sourceState.current !== previous) {
-        const compositionId = ref.current.state.compositionId;
-        if (action.type === "set-files") {
-          pendingSelection.current = null;
-          if (compositionId)
-            rememberSelection(sourceState.current.files, {
-              compositionId,
-              snapshot: { selectedItems: [], anchor: null },
-            });
-        } else {
-          const snapshot = compositionId
-            ? selectionCheckpoints.current
-                .get(sourceState.current.files)
-                ?.get(compositionId)
-            : null;
-          pendingSelection.current =
-            snapshot && compositionId
-              ? {
-                  files: sourceState.current.files,
-                  sourceRevision: sourceState.current.sourceRevision,
-                  userSelectionRevision: userSelectionRevision.current,
-                  checkpoint: { compositionId, snapshot },
-                }
-              : null;
-        }
-      } else if (invalidate && checkpoint) {
-        restoreSelection(checkpoint);
-      }
-      dispatch(action);
+
+      dispatch({ type: "set-document", snapshot });
     };
 
-    /**
-     * Applies a codemod as one undoable edit. Node-path remappings of the
-     * result are handed to the Canvas, which applies them together with the
-     * Fast Refresh update of the compiled source, so the selection and the
-     * layer list keep pointing at the same elements.
-     */
+    const resolveNode = (node: NodeReference): NodeReference => {
+      const current =
+        ref.current.host?.sourceVersions.getCurrentNode(node) ?? null;
+      if (current === null) return node;
+      if (current.type === "unknown") {
+        throw new Error(
+          "The preview is still updating. Try this layer edit again when it is ready.",
+        );
+      }
+
+      if (current.type === "removed") {
+        throw new Error("This layer was removed by an earlier edit.");
+      }
+
+      return current.node;
+    };
+
     const applyCodemod = (
-      run: (
-        project: CodemodProject,
-        resolveNode: (node: NodeReference) => NodeReference,
-      ) =>
-        | Promise<CodemodResult | CodemodNodeResult>
-        | CodemodResult
-        | CodemodNodeResult,
-      {
-        onApplied,
-        selectionBefore,
-      }: {
-        onApplied?: (changed: boolean) => void;
-        selectionBefore: CanvasSelectionSnapshot | null;
-      } = { selectionBefore: null },
+      run: (project: CodemodProject) => CodemodResult | CodemodNodeResult,
     ) => {
-      const generation = sourceGeneration.current;
-      const beforeSelection = captureSelection(selectionBefore);
-      const afterSelection = captureSelection(null);
-      const selectionRevision = userSelectionRevision.current;
-      const selectionToken = Symbol();
-      pendingSelectionSnapshots.set(selectionToken, {
-        before: beforeSelection,
-        after: afterSelection,
-      });
-      const mountedFiles =
-        ref.current.state.appliedFiles ?? sourceState.current.files;
-      pendingMutations++;
-      dispatch({
-        type: "set-pending-source-mutations",
-        count: pendingMutations,
-      });
-      const operation = sourceQueue.then(async () => {
+      try {
+        const project = getProject();
+        const result = run(project);
+        const { files } = applyCodemodChanges(project, result.changes);
+        committedRemappings =
+          "nodePathRemappings" in result ? result.nodePathRemappings : [];
         try {
-          if (generation !== sourceGeneration.current) return false;
-          const project = getProject();
-          const resolveNode = (node: NodeReference): NodeReference => {
-            let files = mountedFiles;
-            let resolved = node;
-            for (const step of sourceRemappings) {
-              if (!filesAreEqual(files, step.before)) continue;
-              const remapping = step.remappings.find(
-                (entry) =>
-                  entry.filePath === resolved.filePath &&
-                  JSON.stringify(entry.oldNodePath) ===
-                    JSON.stringify(resolved.nodePath),
-              );
-              if (remapping?.newNodePath === null) {
-                throw new Error("This layer was removed by an earlier edit.");
-              }
-              if (remapping)
-                resolved = { ...resolved, nodePath: remapping.newNodePath! };
-              files = step.after;
-            }
-            if (!filesAreEqual(files, project.files)) {
-              throw new Error(
-                "The preview is still updating. Try this layer edit again when it is ready.",
-              );
-            }
-            return resolved;
-          };
-          const result = await run(project, resolveNode);
-          if (generation !== sourceGeneration.current) return false;
-          const { files } = applyCodemodChanges(project, result.changes);
-          const changed = !filesAreEqual(project.files, files);
-          const remappings =
-            "nodePathRemappings" in result ? result.nodePathRemappings : [];
-          const beforeCheckpoint = selectionAtFiles(
-            beforeSelection,
-            project.files,
-          );
-          const afterCheckpoint = selectionAtFiles(
-            afterSelection,
-            project.files,
-          );
-          if (changed && beforeCheckpoint)
-            rememberSelection(project.files, beforeCheckpoint);
-          const nextCheckpoint = afterCheckpoint
-            ? {
-                ...afterCheckpoint,
-                snapshot: remapSelectionSnapshot(
-                  afterCheckpoint.snapshot,
-                  remappings,
-                ),
-              }
-            : null;
-          if (changed && nextCheckpoint)
-            rememberSelection(files, nextCheckpoint);
-          dispatchSource(
-            { type: "set-files", files, coalesceKey: null, at: Date.now() },
-            false,
-          );
-          if (changed) {
-            pendingSelection.current = nextCheckpoint
-              ? {
-                  files,
-                  sourceRevision: sourceState.current.sourceRevision,
-                  userSelectionRevision: selectionRevision,
-                  checkpoint: nextCheckpoint,
-                }
-              : null;
-            sourceRemappings.push({
-              before: project.files,
-              after: files,
-              remappings,
-            });
-          }
-          onApplied?.(changed);
-          return true;
-        } catch (error) {
-          if (generation === sourceGeneration.current) {
-            if (
-              selectionBefore !== null &&
-              selectionRevision === userSelectionRevision.current &&
-              [...pendingSelectionSnapshots.keys()].at(-1) === selectionToken
-            ) {
-              const checkpoint = selectionAtFiles(
-                beforeSelection,
-                sourceState.current.files,
-              );
-              if (checkpoint) restoreSelection(checkpoint);
-            }
-            notifyError(error);
-          }
-          return false;
+          document.commit(files, { coalesceKey: null });
         } finally {
-          pendingSelectionSnapshots.delete(selectionToken);
-          if (generation === sourceGeneration.current) {
-            pendingMutations--;
-            dispatch({
-              type: "set-pending-source-mutations",
-              count: pendingMutations,
-            });
-          }
+          committedRemappings = null;
         }
-      });
-      sourceQueue = operation.then(() => undefined);
-      return waitForSourceTask(operation, false);
+
+        return true;
+      } catch (error) {
+        notifyError(error);
+        return false;
+      }
     };
 
-    const clearPreview = (layer: Layer, token: symbol | null) => {
-      const key = getCanvasSelectionItemKey(layer.selectionItem);
-      if (token !== null && pendingPreviews.get(key)?.token !== token) return;
-      pendingPreviews.delete(key);
-      ref.current.host?.controller.overrides.clear(layer.nodePathInfo);
+    const applyPreviewedCodemod = (
+      nodePathInfos: readonly SequenceNodePathInfo[],
+      run: (project: CodemodProject) => CodemodResult | CodemodNodeResult,
+    ) => {
+      const { revision } = sourceState.current;
+      const ok = applyCodemod(run);
+      const overrides = ref.current.host?.sourceVersions.overrides;
+      for (const nodePathInfo of nodePathInfos) {
+        if (sourceState.current.revision === revision) {
+          overrides?.clear(nodePathInfo);
+        } else {
+          overrides?.clearAtSourceVersion(
+            nodePathInfo,
+            getSourceVersion(sourceState.current.files),
+          );
+        }
+      }
+
+      return ok;
     };
 
     const getPlayer = () => playback.getPlayer();
@@ -644,7 +267,7 @@ export const useEditorActions = ({
           children: [getElement()],
         });
         return applyCodemod((project) =>
-          (addElement({
+          addElement({
             project,
             element: sequence,
             target: {
@@ -652,11 +275,11 @@ export const useEditorActions = ({
               compositionFile,
               compositionId: activeComposition.id,
             },
-          })),
+          }),
         );
       } catch (error) {
         notifyError(error);
-        return Promise.resolve(false);
+        return false;
       }
     };
 
@@ -673,7 +296,7 @@ export const useEditorActions = ({
     const groupNodeChanges = (
       changes: readonly (CanvasSequencePropChange | CanvasKeyframeChange)[],
     ) => {
-      const controller = ref.current.host?.controller;
+      const overrides = ref.current.host?.sourceVersions.overrides;
       const nodeChanges = new Map<string, NodeChange>();
       for (const change of changes) {
         const item = {
@@ -682,7 +305,7 @@ export const useEditorActions = ({
         };
         const node = getNodeReference(item);
         if (!node) {
-          controller?.overrides.clear(change.nodePathInfo);
+          overrides?.clear(change.nodePathInfo);
           continue;
         }
 
@@ -721,45 +344,23 @@ export const useEditorActions = ({
       return nodeChanges;
     };
 
-    /**
-     * Writes grouped node changes to the source in one undoable step. The
-     * canvas keeps previewing the values until `releasePreviews`.
-     */
-    const commitNodeChanges = async (
+    const commitNodeChanges = (
       nodeChanges: Map<string, NodeChange>,
-      selectionBefore: CanvasSelectionSnapshot | null,
       requireExistingKeyframes: boolean,
     ) => {
       if (nodeChanges.size === 0) {
         return false;
       }
 
-      const controller = ref.current.host?.controller;
       const videoConfig = {
         width: ref.current.compositionWidth,
         height: ref.current.compositionHeight,
         fps: ref.current.compositionFps,
         durationInFrames: ref.current.compositionDurationInFrames,
       };
-      const token = Symbol();
-      const release = () => {
-        for (const { nodePathInfo } of nodeChanges.values()) {
-          const key = getCanvasSelectionItemKey({
-            type: "sequence",
-            nodePathInfo,
-          });
-          if (pendingPreviews.get(key)?.token !== token) continue;
-          pendingPreviews.delete(key);
-          controller?.overrides.clear(nodePathInfo);
-        }
-      };
-
-      for (const [key, { nodePathInfo }] of nodeChanges) {
-        pendingPreviews.set(key, { nodePathInfo, token, committed: false });
-      }
-
-      const ok = await applyCodemod(
-        (project, resolveNode) => {
+      return applyPreviewedCodemod(
+        [...nodeChanges.values()].map(({ nodePathInfo }) => nodePathInfo),
+        (project) => {
           let current = project;
           const touched = new Set<string>();
           const remappings: NodePathRemapping[][] = [];
@@ -916,24 +517,7 @@ export const useEditorActions = ({
             nodePathRemappings: chainNodePathRemappings(remappings),
           };
         },
-        {
-          selectionBefore,
-          onApplied: (changed) => {
-            if (!changed) {
-              release();
-            } else {
-              for (const entry of pendingPreviews.values()) {
-                if (entry.token === token) entry.committed = true;
-              }
-            }
-          },
-        },
       );
-      if (!ok) {
-        release();
-      }
-
-      return ok;
     };
 
     /**
@@ -944,8 +528,8 @@ export const useEditorActions = ({
     const previewKeyframeChanges = (
       changes: readonly CanvasKeyframeChange[],
     ) => {
-      const controller = ref.current.host?.controller;
-      if (!controller) {
+      const overrides = ref.current.host?.sourceVersions.overrides;
+      if (!overrides) {
         return;
       }
 
@@ -980,12 +564,7 @@ export const useEditorActions = ({
           statuses.set(propKey, override.status);
         }
 
-        controller.overrides.set(change.nodePathInfo, change.key, override);
-        pendingPreviews.set(sequenceKey, {
-          nodePathInfo: change.nodePathInfo,
-          token: Symbol(),
-          committed: false,
-        });
+        overrides.set(change.nodePathInfo, change.key, override);
       }
     };
 
@@ -1003,71 +582,27 @@ export const useEditorActions = ({
       return getPlayer()?.getScale() ?? 1;
     };
 
-    return {
+    const actions = {
       notify,
       notifyError,
-      getSourceTransition: (
-        previousFiles: ProjectFiles | null,
-        nextFiles: ProjectFiles,
-        sourceRevision: number,
-      ): (() => void) => {
-        const groups = getSourceRemappings(previousFiles, nextFiles);
-        const requested = pendingSelection.current;
-        const restore =
-          requested?.files === nextFiles &&
-          requested.sourceRevision === sourceRevision
-            ? requested
-            : null;
-        const host = ref.current.host;
-        return () => {
-          if (!host || host !== ref.current.host) return;
-          applyingSourceSelection.current = true;
-          try {
-            if (groups === null) {
-              host.controller.selection.clear();
-              host.controller.setSequenceNodePaths({});
-            } else {
-              for (const group of groups)
-                host.controller.remapSequenceNodePaths(group);
-            }
-            selectionFiles.current = nextFiles;
-            selectionSourceRevision.current = sourceRevision;
-            if (
-              restore &&
-              pendingSelection.current === restore &&
-              sourceState.current.files === nextFiles &&
-              sourceState.current.sourceRevision === sourceRevision &&
-              restore.userSelectionRevision === userSelectionRevision.current &&
-              restore.checkpoint.compositionId ===
-                ref.current.state.compositionId &&
-              restore.checkpoint.compositionId ===
-                host.getSnapshot().composition?.id
-            ) {
-              host.controller.selection.setSnapshot(
-                restore.checkpoint.snapshot,
-              );
-              pendingSelection.current = null;
-            }
-          } finally {
-            applyingSourceSelection.current = false;
-          }
-        };
-      },
-
       // Files
       editFile: (filePath: string, contents: string) => {
-        dispatchSource(
-          {
-            type: "set-files",
-            files: { ...sourceState.current.files, [filePath]: contents },
-            coalesceKey: `edit:${filePath}`,
-            at: Date.now(),
-          },
-          true,
+        document.commit(
+          { ...sourceState.current.files, [filePath]: contents },
+          { coalesceKey: `edit:${filePath}` },
         );
       },
-      // File names are validated with the same rules as /api/project, so a
-      // single bad name cannot make every later save fail.
+      subscribeToOutsideChanges: (
+        listener: (
+          changedFiles: readonly string[],
+          files: ProjectFiles,
+        ) => void,
+      ) => {
+        outsideChangeListeners.current.add(listener);
+        return () => {
+          outsideChangeListeners.current.delete(listener);
+        };
+      },
       createFile: (input: string) => {
         const resolved = resolveProjectPathInput(input);
         if (resolved.error !== null) {
@@ -1091,14 +626,9 @@ export const ${componentName}: React.FC = () => {
 };
 `
           : "";
-        dispatchSource(
-          {
-            type: "set-files",
-            files: { ...sourceState.current.files, [filePath]: contents },
-            coalesceKey: null,
-            at: Date.now(),
-          },
-          true,
+        document.commit(
+          { ...sourceState.current.files, [filePath]: contents },
+          { coalesceKey: null },
         );
         dispatch({ type: "open-file", filePath });
       },
@@ -1112,10 +642,7 @@ export const ${componentName}: React.FC = () => {
 
         const files = { ...sourceState.current.files };
         delete files[filePath];
-        dispatchSource(
-          { type: "set-files", files, coalesceKey: null, at: Date.now() },
-          true,
-        );
+        document.commit(files, { coalesceKey: null });
       },
       renameFile: (filePath: string, input: string) => {
         if (filePath === ref.current.entryPoint) {
@@ -1147,86 +674,23 @@ export const ${componentName}: React.FC = () => {
           next[key === filePath ? nextPath : key] = value;
         }
 
-        dispatchSource(
-          { type: "set-files", files: next, coalesceKey: null, at: Date.now() },
-          true,
-        );
+        document.commit(next, { coalesceKey: null });
         dispatch({ type: "open-file", filePath: nextPath });
       },
       openFile: (filePath: string) => dispatch({ type: "open-file", filePath }),
       closeFile: (filePath: string) =>
         dispatch({ type: "close-file", filePath }),
-      save: async () => {
-        if (!canSave) {
-          notify("Saving to disk is only available in development.");
-          return;
-        }
-
-        if (pendingMutations > 0)
-          await waitForSourceTask(sourceQueue, undefined);
-        const { files } = sourceState.current;
-        const { savedFiles } = ref.current.state;
-        const deleted = Object.keys(savedFiles).filter(
-          (file) => !(file in files),
-        );
-        try {
-          const response = await fetch(`${BASE_PATH}/api/project`, {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ files, deleted }),
-          });
-          if (!response.ok) {
-            const body = (await response.json().catch(() => null)) as {
-              error?: string;
-            } | null;
-            throw new Error(body?.error ?? `Save failed (${response.status})`);
-          }
-
-          dispatch({ type: "mark-saved", files });
-          notify("Saved to src/remotion");
-        } catch (error) {
-          notifyError(error);
-        }
-      },
-      undo: () => {
-        const pending = pendingMutations;
-        dispatchSource(
-          pending > 0
-            ? {
-                type: "set-files",
-                files: sourceState.current.files,
-                coalesceKey: null,
-                at: Date.now(),
-              }
-            : { type: "undo" },
-          true,
-        );
-        if (pending > 1) notify(`Canceled ${pending} pending edits.`);
-      },
-      redo: () => {
-        const pending = pendingMutations;
-        dispatchSource(
-          pending > 0
-            ? {
-                type: "set-files",
-                files: sourceState.current.files,
-                coalesceKey: null,
-                at: Date.now(),
-              }
-            : { type: "redo" },
-          true,
-        );
-        if (pending > 1) notify(`Canceled ${pending} pending edits.`);
-      },
+      undo: () => document.undo(),
+      redo: () => document.redo(),
 
       // Layers. The selection follows the edited nodes through the node-path
       // remappings of each result.
       deleteNodes: (nodes: NodeReference[]) =>
-        applyCodemod((project, resolveNode) =>
+        applyCodemod((project) =>
           deleteNodesCodemod({ project, nodes: nodes.map(resolveNode) }),
         ),
       duplicateNodes: (nodes: NodeReference[]) =>
-        applyCodemod((project, resolveNode) =>
+        applyCodemod((project) =>
           duplicateNodesCodemod({ project, nodes: nodes.map(resolveNode) }),
         ),
       splitLayersAtPlayhead: (layers: Layer[]) => {
@@ -1252,7 +716,7 @@ export const ${componentName}: React.FC = () => {
             },
           ];
         });
-        return applyCodemod((project, resolveNode) => {
+        return applyCodemod((project) => {
           const uniqueSplits = new Map<string, (typeof splits)[number]>();
           for (const split of splits) {
             const key = JSON.stringify([
@@ -1277,7 +741,7 @@ export const ${componentName}: React.FC = () => {
         });
       },
       wrapNode: (node: NodeReference, wrapper: "Sequence" | "AbsoluteFill") =>
-        applyCodemod((project, resolveNode) =>
+        applyCodemod((project) =>
           wrapNode({
             project,
             node: resolveNode(node),
@@ -1322,7 +786,7 @@ export const ${componentName}: React.FC = () => {
         });
         if (nodesToMove.some((selectedNode) => selectedNode === null)) {
           notify("Selected clips must be unique JSX siblings to reorder.");
-          return Promise.resolve(false);
+          return false;
         }
 
         const moving = nodesToMove.length > 0 ? nodesToMove : [node];
@@ -1355,10 +819,10 @@ export const ${componentName}: React.FC = () => {
           ];
         if (selectedIndexes.some((index) => index === -1) || !target) {
           notify("This layer cannot be moved further.");
-          return Promise.resolve(false);
+          return false;
         }
 
-        return applyCodemod((project, resolveNode) =>
+        return applyCodemod((project) =>
           reorderNodesCodemod({
             project,
             nodes: (moving as NodeReference[]).map(resolveNode),
@@ -1372,7 +836,7 @@ export const ${componentName}: React.FC = () => {
         target: NodeReference,
         position: "before" | "after",
       ) =>
-        applyCodemod((project, resolveNode) =>
+        applyCodemod((project) =>
           reorderNodesCodemod({
             project,
             nodes: nodes.map(resolveNode),
@@ -1391,7 +855,7 @@ export const ${componentName}: React.FC = () => {
           fps: ref.current.compositionFps,
           durationInFrames: ref.current.compositionDurationInFrames,
         };
-        return applyCodemod((project, resolveNode) =>
+        return applyCodemod((project) =>
           updateNodeProps({
             project,
             node: resolveNode(node),
@@ -1406,45 +870,34 @@ export const ${componentName}: React.FC = () => {
        * while a value is being scrubbed. Commit them with `commitLayerProps`.
        */
       previewLayerProps: (layer: Layer, values: Record<string, unknown>) => {
-        const controller = ref.current.host?.controller;
-        if (!controller || layer.track.nodePathInfo === null) {
+        const overrides = ref.current.host?.sourceVersions.overrides;
+        if (!overrides || layer.track.nodePathInfo === null) {
           return;
         }
 
         for (const [key, value] of Object.entries(values)) {
-          controller.overrides.set(layer.nodePathInfo, key, {
+          overrides.set(layer.nodePathInfo, key, {
             type: "static",
             value,
           });
         }
-
-        pendingPreviews.set(getCanvasSelectionItemKey(layer.selectionItem), {
-          nodePathInfo: layer.nodePathInfo,
-          token: Symbol(),
-          committed: false,
-        });
       },
       /** Drops a preview without writing to the source. */
-      cancelLayerPreview: (layer: Layer) => clearPreview(layer, null),
+      cancelLayerPreview: (layer: Layer) => {
+        ref.current.host?.sourceVersions.overrides.clear(layer.nodePathInfo);
+      },
       /** Writes previewed values to the source and releases the preview. */
-      commitLayerProps: async (
+      commitLayerProps: (
         layer: Layer,
         updates: SequencePropUpdate[],
         schema: InteractivitySchema | null,
       ) => {
         const node = getNodeReference(layer.selectionItem);
         if (!node) {
-          clearPreview(layer, null);
+          ref.current.host?.sourceVersions.overrides.clear(layer.nodePathInfo);
           return false;
         }
 
-        const key = getCanvasSelectionItemKey(layer.selectionItem);
-        const token = pendingPreviews.get(key)?.token ?? Symbol();
-        pendingPreviews.set(key, {
-          nodePathInfo: layer.nodePathInfo,
-          token,
-          committed: false,
-        });
         const videoConfig = layer.track.sequence.controls
           ?.videoConfigValues ?? {
           width: ref.current.compositionWidth,
@@ -1452,53 +905,26 @@ export const ${componentName}: React.FC = () => {
           fps: ref.current.compositionFps,
           durationInFrames: ref.current.compositionDurationInFrames,
         };
-        const ok = await applyCodemod(
-          (project, resolveNode) =>
-            updateNodeProps({
-              project,
-              node: resolveNode(node),
-              updates,
-              schema: schema ?? undefined,
-              videoConfig,
-            }),
-          {
-            selectionBefore: null,
-            onApplied: (changed) => {
-              if (!changed) {
-                clearPreview(layer, token);
-              } else {
-                const entry = pendingPreviews.get(key);
-                if (entry?.token === token) entry.committed = true;
-              }
-            },
-          },
+        return applyPreviewedCodemod([layer.nodePathInfo], (project) =>
+          updateNodeProps({
+            project,
+            node: resolveNode(node),
+            updates,
+            schema: schema ?? undefined,
+            videoConfig,
+          }),
         );
-        if (!ok) {
-          clearPreview(layer, token);
-        }
-
-        return ok;
       },
-      /**
-       * Writes the values of a canvas gesture, such as dragging outlines, to
-       * the source. The canvas keeps previewing them until `releasePreviews`.
-       */
       commitSequencePropChanges: (
         changes: readonly CanvasSequencePropChange[],
-      ) => commitNodeChanges(groupNodeChanges(changes), null, false),
-      /**
-       * Adds, removes or moves keyframes in the source. Moved keyframes stay
-       * previewed on the canvas until `releasePreviews`.
-       */
-      commitKeyframeChanges: (
-        changes: readonly CanvasKeyframeChange[],
-        selectionBefore: CanvasSelectionSnapshot | null,
-      ) => commitNodeChanges(groupNodeChanges(changes), selectionBefore, false),
+      ) => commitNodeChanges(groupNodeChanges(changes), false),
+      commitKeyframeChanges: (changes: readonly CanvasKeyframeChange[]) =>
+        commitNodeChanges(groupNodeChanges(changes), false),
       commitKeyframeValue: (item: KeyframeSelectionItem, value: unknown) => {
         const prop = findKeyframedProp(ref.current.keyframedProps, item);
         if (!prop) {
           notify("The selected keyframe is no longer in the source.");
-          return Promise.resolve(false);
+          return false;
         }
         const change = getCanvasKeyframeValueChange({
           nodePathInfo: prop.layer.nodePathInfo,
@@ -1510,29 +936,30 @@ export const ${componentName}: React.FC = () => {
           value,
         });
         if (!change) {
-          clearPreview(prop.layer, null);
+          ref.current.host?.sourceVersions.overrides.clear(
+            prop.layer.nodePathInfo,
+          );
           if (value !== undefined)
             notify("This value cannot replace the selected keyframe.");
-          return Promise.resolve(false);
+          return false;
         }
         const previous = prop.propStatus.keyframes.find(
           ({ frame }) => frame === change.operation.frame,
         );
         if (previous?.value === change.operation.value) {
-          clearPreview(prop.layer, null);
-          return Promise.resolve(false);
+          ref.current.host?.sourceVersions.overrides.clear(
+            prop.layer.nodePathInfo,
+          );
+          return false;
         }
-        return commitNodeChanges(groupNodeChanges([change]), null, true);
+        return commitNodeChanges(groupNodeChanges([change]), true);
       },
       previewKeyframeChanges,
       /** Drops the previews of keyframe changes without writing them. */
       cancelKeyframePreviews: (changes: readonly CanvasKeyframeChange[]) => {
-        const controller = ref.current.host?.controller;
+        const overrides = ref.current.host?.sourceVersions.overrides;
         for (const { nodePathInfo } of changes) {
-          pendingPreviews.delete(
-            getCanvasSelectionItemKey({ type: "sequence", nodePathInfo }),
-          );
-          controller?.overrides.clear(nodePathInfo);
+          overrides?.clear(nodePathInfo);
         }
       },
       /**
@@ -1541,7 +968,7 @@ export const ${componentName}: React.FC = () => {
        */
       applyKeyframeChanges: (changes: readonly CanvasKeyframeChange[]) => {
         previewKeyframeChanges(changes);
-        return commitNodeChanges(groupNodeChanges(changes), null, false);
+        return commitNodeChanges(groupNodeChanges(changes), false);
       },
       /** Gives the easing segments the same easing. */
       applyEasing: (
@@ -1554,14 +981,14 @@ export const ${componentName}: React.FC = () => {
           easing,
         });
         previewKeyframeChanges(changes);
-        return commitNodeChanges(groupNodeChanges(changes), null, false);
+        return commitNodeChanges(groupNodeChanges(changes), false);
       },
       /** Removes the keyframes that are selected on the timeline. */
       deleteSelectedKeyframes: () => {
         const { host, keyframedProps, compositionDurationInFrames } =
           ref.current;
         if (!host) {
-          return Promise.resolve(false);
+          return false;
         }
 
         const layers = new Map<string, Layer>();
@@ -1593,19 +1020,17 @@ export const ${componentName}: React.FC = () => {
           return [change];
         });
         if (changes.length === 0) {
-          return Promise.resolve(false);
+          return false;
         }
 
-        const selectionBefore = host.controller.selection.getSnapshot();
-        // The layers of the removed keyframes stay selected.
-        host.controller.selection.setSelectedItems(
-          [...layers.values()].map((layer) => layer.selectionItem),
-        );
-        return commitNodeChanges(
-          groupNodeChanges(changes),
-          selectionBefore,
-          false,
-        );
+        const ok = commitNodeChanges(groupNodeChanges(changes), false);
+        if (ok) {
+          host.controller.selection.setSelectedItems(
+            [...layers.values()].map((layer) => layer.selectionItem),
+          );
+        }
+
+        return ok;
       },
       /**
        * Selects keyframes and easing segments. With an interaction, Shift
@@ -1643,27 +1068,8 @@ export const ${componentName}: React.FC = () => {
           ),
         );
       },
-      /** Called once the preview shows the committed source again. */
-      releasePreviews: () => {
-        const controller = ref.current.host?.controller;
-        for (const [key, entry] of pendingPreviews) {
-          if (!entry.committed) continue;
-          controller?.overrides.clear(entry.nodePathInfo);
-          pendingPreviews.delete(key);
-        }
-        if (
-          pendingMutations === 0 &&
-          ref.current.state.appliedFiles !== null &&
-          filesAreEqual(
-            ref.current.state.appliedFiles,
-            sourceState.current.files,
-          )
-        ) {
-          sourceRemappings.length = 0;
-        }
-      },
       renameNode: (node: NodeReference, name: string) =>
-        applyCodemod((project, resolveNode) =>
+        applyCodemod((project) =>
           updateNodeProps({
             project,
             node: resolveNode(node),
@@ -1722,7 +1128,6 @@ export const ${componentName}: React.FC = () => {
 
       // Compositions
       selectComposition: (compositionId: string) => {
-        pendingSelection.current = null;
         dispatch({ type: "select-composition", compositionId });
         ref.current.host?.controller.selection.clear();
       },
@@ -1732,7 +1137,7 @@ export const ${componentName}: React.FC = () => {
       ) => {
         const { compositionFile } = ref.current;
         if (!compositionFile) {
-          return Promise.resolve(false);
+          return false;
         }
 
         return applyCodemod((project) =>
@@ -1744,7 +1149,7 @@ export const ${componentName}: React.FC = () => {
           }),
         );
       },
-      renameComposition: async (compositionId: string, newId: string) => {
+      renameComposition: (compositionId: string, newId: string) => {
         const { compositionFile } = ref.current;
         if (
           !compositionFile ||
@@ -1754,7 +1159,7 @@ export const ${componentName}: React.FC = () => {
           return false;
         }
 
-        const ok = await applyCodemod((project) =>
+        const ok = applyCodemod((project) =>
           renameComposition({
             project,
             compositionFile,
@@ -1768,7 +1173,7 @@ export const ${componentName}: React.FC = () => {
 
         return ok;
       },
-      duplicateComposition: async (compositionId: string) => {
+      duplicateComposition: (compositionId: string) => {
         const { compositionFile, compositions } = ref.current;
         if (!compositionFile) {
           return false;
@@ -1780,7 +1185,7 @@ export const ${componentName}: React.FC = () => {
           newId = `${compositionId}Copy${counter++}`;
         }
 
-        const ok = await applyCodemod((project) =>
+        const ok = applyCodemod((project) =>
           duplicateComposition({
             project,
             compositionFile,
@@ -1794,7 +1199,7 @@ export const ${componentName}: React.FC = () => {
 
         return ok;
       },
-      deleteComposition: async (compositionId: string) => {
+      deleteComposition: (compositionId: string) => {
         const { compositionFile, compositions } = ref.current;
         if (!compositionFile) {
           return false;
@@ -1805,7 +1210,7 @@ export const ${componentName}: React.FC = () => {
           return false;
         }
 
-        const ok = await applyCodemod((project) =>
+        const ok = applyCodemod((project) =>
           deleteComposition({ project, compositionFile, compositionId }),
         );
         if (ok && ref.current.state.compositionId === compositionId) {
@@ -1820,7 +1225,7 @@ export const ${componentName}: React.FC = () => {
 
         return ok;
       },
-      addComposition: async (
+      addComposition: (
         compositionId: string,
         folder: FolderReference | null,
       ) => {
@@ -1870,49 +1275,46 @@ export const ${componentName}: React.FC = () => {
   );
 };
 `;
-        return applyCodemod(
-          (project) => {
-            if (componentFile in project.files)
-              throw new Error(`${componentFile} already exists.`);
-            const result = addComposition({
-              project: {
-                ...project,
-                files: { ...project.files, [componentFile]: componentSource },
-              },
-              compositionFile,
-              compositionId: id,
-              component: {
-                importName: componentName,
-                importPath: `./${componentName}`,
-              },
-              metadata: {
-                width: 1920,
-                height: 1080,
-                fps: 30,
-                durationInFrames: 150,
-              },
-              folder: folder ?? undefined,
-            });
-            return {
-              ...result,
-              changes: [
-                {
-                  filePath: componentFile,
-                  previousContents: null,
-                  nextContents: componentSource,
-                },
-                ...result.changes,
-              ],
-            };
-          },
-          {
-            selectionBefore: null,
-            onApplied: () => {
-              dispatch({ type: "select-composition", compositionId: id });
-              dispatch({ type: "open-file", filePath: componentFile });
+        const ok = applyCodemod((project) => {
+          if (componentFile in project.files)
+            throw new Error(`${componentFile} already exists.`);
+          const result = addComposition({
+            project: {
+              ...project,
+              files: { ...project.files, [componentFile]: componentSource },
             },
-          },
-        );
+            compositionFile,
+            compositionId: id,
+            component: {
+              importName: componentName,
+              importPath: `./${componentName}`,
+            },
+            metadata: {
+              width: 1920,
+              height: 1080,
+              fps: 30,
+              durationInFrames: 150,
+            },
+            folder: folder ?? undefined,
+          });
+          return {
+            ...result,
+            changes: [
+              {
+                filePath: componentFile,
+                previousContents: null,
+                nextContents: componentSource,
+              },
+              ...result.changes,
+            ],
+          };
+        });
+        if (ok) {
+          dispatch({ type: "select-composition", compositionId: id });
+          dispatch({ type: "open-file", filePath: componentFile });
+        }
+
+        return ok;
       },
       /**
        * Moves a composition or folder within the registration file: into a
@@ -1924,7 +1326,7 @@ export const ${componentName}: React.FC = () => {
       ) => {
         const { compositionFile } = ref.current;
         if (!compositionFile) {
-          return Promise.resolve(false);
+          return false;
         }
 
         return applyCodemod((project) =>
@@ -1946,7 +1348,7 @@ export const ${componentName}: React.FC = () => {
       addFolder: (name: string, parentName: string | null) => {
         const { compositionFile } = ref.current;
         if (!compositionFile || name.trim() === "") {
-          return Promise.resolve(false);
+          return false;
         }
 
         return applyCodemod((project) =>
@@ -1964,7 +1366,7 @@ export const ${componentName}: React.FC = () => {
           newName.trim() === "" ||
           newName.trim() === folder.name
         ) {
-          return Promise.resolve(false);
+          return false;
         }
 
         return applyCodemod((project) =>
@@ -1980,7 +1382,7 @@ export const ${componentName}: React.FC = () => {
       deleteFolder: (folder: FolderReference) => {
         const { compositionFile } = ref.current;
         if (!compositionFile) {
-          return Promise.resolve(false);
+          return false;
         }
 
         return applyCodemod((project) =>
@@ -1993,7 +1395,7 @@ export const ${componentName}: React.FC = () => {
       ) => {
         const { compositionFile } = ref.current;
         if (!compositionFile) {
-          return Promise.resolve(false);
+          return false;
         }
 
         return applyCodemod((project) =>
@@ -2151,6 +1553,11 @@ export const ${componentName}: React.FC = () => {
           type: "set-layout",
           patch: { showSidebar: !ref.current.state.layout.showSidebar },
         }),
+      toggleAgent: () =>
+        dispatch({
+          type: "set-layout",
+          patch: { showAgent: !ref.current.state.layout.showAgent },
+        }),
       toggleInspector: () =>
         dispatch({
           type: "set-layout",
@@ -2172,7 +1579,6 @@ export const ${componentName}: React.FC = () => {
       // Rendering
       startRender: async (request: PreviewRenderRequest) => {
         if (
-          pendingMutations > 0 ||
           ref.current.state.appliedFiles === null ||
           !filesAreEqual(
             sourceState.current.files,
@@ -2263,7 +1669,17 @@ export const ${componentName}: React.FC = () => {
         dispatch({ type: "remove-render", id });
       },
     };
-  }, [canSave, dispatch, playback]);
+
+    return { actions, onDocumentChange };
+  }, [dispatch, document, playback]);
+
+  useEffect(() => {
+    const unsubscribe = document.subscribe(onDocumentChange);
+    onDocumentChange();
+    return unsubscribe;
+  }, [document, onDocumentChange]);
+
+  return actions;
 };
 
 const renderControllers = new Map<string, AbortController>();

@@ -1,6 +1,7 @@
 "use client";
 
-import React from "react";
+import React, { Suspense, useRef, useSyncExternalStore } from "react";
+import { Spinner } from "@/components/ui/spinner";
 import { useEditor } from "../state/editor-context";
 import { CanvasPanel } from "./CanvasPanel";
 import { CodePanel } from "./CodePanel";
@@ -11,11 +12,42 @@ import { Timeline } from "./Timeline/Timeline";
 import { TopBar } from "./TopBar";
 import { Transport } from "./Transport";
 
+const MIN_PREVIEW_WIDTH = 360;
+
+const subscribeToResize = (onChange: () => void) => {
+  window.addEventListener("resize", onChange);
+  return () => window.removeEventListener("resize", onChange);
+};
+
 export const EditorLayout: React.FC<{
   readonly iframeRef: React.RefObject<HTMLIFrameElement | null>;
 }> = ({ iframeRef }) => {
-  const { state, dispatch } = useEditor();
-  const { layout } = state;
+  const { state, dispatch, agent, projects } = useEditor();
+  const windowWidth = useSyncExternalStore(
+    subscribeToResize,
+    () => window.innerWidth,
+    () => Number.POSITIVE_INFINITY,
+  );
+  const layout = { ...state.layout };
+  const used = () =>
+    MIN_PREVIEW_WIDTH +
+    (layout.showSidebar ? layout.sidebarWidth : 0) +
+    (layout.showCode ? layout.codeWidth : 0) +
+    (layout.showInspector ? layout.inspectorWidth : 0) +
+    (layout.showAgent && agent ? layout.agentWidth : 0);
+  for (const panel of [
+    "showSidebar",
+    "showInspector",
+    "showCode",
+    "showAgent",
+  ] as const) {
+    if (used() > windowWidth) {
+      layout[panel] = false;
+    }
+  }
+
+  const agentOpened = useRef(false);
+  agentOpened.current ||= state.layout.showAgent;
   const setLayout = (patch: Partial<typeof layout>) =>
     dispatch({ type: "set-layout", patch });
 
@@ -103,6 +135,39 @@ export const EditorLayout: React.FC<{
               style={{ width: layout.inspectorWidth }}
             >
               <InspectorPanel />
+            </aside>
+          </>
+        ) : null}
+        {agent && agentOpened.current ? (
+          <>
+            {layout.showAgent ? (
+              <ResizeHandle
+                axis="x"
+                value={layout.agentWidth}
+                min={280}
+                max={640}
+                invert
+                onChange={(agentWidth) => setLayout({ agentWidth })}
+              />
+            ) : null}
+            <aside
+              aria-label="Agent"
+              hidden={!layout.showAgent}
+              className="bg-background-panel flex shrink-0 flex-col [&[hidden]]:hidden"
+              style={{ width: layout.agentWidth }}
+            >
+              <Suspense
+                fallback={
+                  <div className="flex flex-1 items-center justify-center">
+                    <Spinner className="text-muted-foreground" />
+                  </div>
+                }
+              >
+                <agent.Panel
+                  tools={agent.tools}
+                  project={projects?.current ?? null}
+                />
+              </Suspense>
             </aside>
           </>
         ) : null}

@@ -116,7 +116,7 @@ const KeyframeControls: React.FC<{
         }
         onClick={() => {
           if (toggle.change !== null) {
-            void actions.commitKeyframeChanges([toggle.change], null);
+            actions.commitKeyframeChanges([toggle.change]);
           }
         }}
       >
@@ -193,7 +193,7 @@ const PropEditor: React.FC<{
   if (status?.status === "computed") {
     return (
       <FieldRow label={label} keyframe={null}>
-        <div className="text-muted-foreground-dim flex h-7 flex-1 items-center truncate font-mono text-[11px]">
+        <div className="text-muted-foreground-dim flex h-7 flex-1 items-center truncate text-[11px]">
           expression
         </div>
         <StatusBadge status="computed" />
@@ -300,25 +300,22 @@ const KeyframedPropEditor: React.FC<{
       return;
     }
 
-    const changed = await actions.commitKeyframeChanges(
-      [
-        {
-          nodePathInfo: layer.nodePathInfo,
-          key: fieldKey,
-          schema,
-          operation: {
-            type: "add",
-            frame: getCanvasKeyframeSourceFrame({
-              track: layer.track,
-              propStatus: status,
-              frame,
-            }),
-            value: next,
-          },
+    const changed = actions.commitKeyframeChanges([
+      {
+        nodePathInfo: layer.nodePathInfo,
+        key: fieldKey,
+        schema,
+        operation: {
+          type: "add",
+          frame: getCanvasKeyframeSourceFrame({
+            track: layer.track,
+            propStatus: status,
+            frame,
+          }),
+          value: next,
         },
-      ],
-      null,
-    );
+      },
+    ]);
     if (!changed) setEditorRevision((revision) => revision + 1);
   };
 
@@ -616,7 +613,6 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
         <FieldRow label={label} badge={badge} keyframe={keyframe}>
           <TextField
             ariaLabel={ariaLabel}
-            mono={field.type === "asset"}
             value={typeof codeValue === "string" ? codeValue : ""}
             placeholder={
               typeof schemaDefault === "string" ? schemaDefault : undefined
@@ -725,13 +721,13 @@ export const LayerInspector: React.FC<{ readonly layer: Layer }> = ({
     <div className="flex flex-col gap-4 p-3">
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
-          <span className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 font-mono text-[10px]">
+          <span className="text-muted-foreground text-[11px]">
             {source?.tagName ?? layer.track.sequence.type}
           </span>
           {source ? (
             <button
               type="button"
-              className="text-muted-foreground-dim hover:text-primary ml-auto truncate font-mono text-[10px]"
+              className="text-muted-foreground-dim hover:text-primary ml-auto truncate text-[11px] tabular-nums"
               onClick={() =>
                 actions.reveal(
                   source.filePath,
@@ -774,7 +770,7 @@ export const LayerInspector: React.FC<{ readonly layer: Layer }> = ({
       ) : null}
       {grouped.map(({ group, items }) => (
         <section key={group} className="flex flex-col gap-2">
-          <h3 className="text-muted-foreground-dim text-[10px] font-semibold tracking-wide uppercase">
+          <h3 className="text-muted-foreground text-[11px] font-medium">
             {fieldGroupLabels[group]}
           </h3>
           {items.map(({ key, field }) => (

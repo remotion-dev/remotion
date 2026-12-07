@@ -24,6 +24,7 @@ import type {
   PreviewKeyEvent,
   PreviewOptions,
 } from "./bridge";
+import { createSourceVersionTracker } from "./source-versions";
 
 type PreviewState = {
   root: React.FC | null;
@@ -245,6 +246,7 @@ export const createPreviewHost: CreatePreviewHost = ({
 
   const store = createPreviewStore();
   const controller = createCanvasController();
+  const sourceVersions = createSourceVersionTracker(controller);
   const runtime = createBrowserBundleRuntime();
   let disposed = false;
   let waiters: {
@@ -359,6 +361,38 @@ export const createPreviewHost: CreatePreviewHost = ({
   };
   window.addEventListener("keydown", keyListener);
 
+  const gestureWindows = [window, window.parent];
+  let pointerDown = false;
+  let releaseWaiters: (() => void)[] = [];
+  const onPointerDown = () => {
+    pointerDown = true;
+  };
+  const onPointerUpdate = (event: PointerEvent) => {
+    // Also a move without buttons: the release may have happened outside.
+    if (!pointerDown || event.buttons !== 0) {
+      return;
+    }
+
+    pointerDown = false;
+    window.setTimeout(() => {
+      if (pointerDown) {
+        return;
+      }
+
+      const waiters = releaseWaiters;
+      releaseWaiters = [];
+      for (const resolve of waiters) {
+        resolve();
+      }
+    });
+  };
+  for (const target of gestureWindows) {
+    target.addEventListener("pointerdown", onPointerDown, true);
+    target.addEventListener("pointerup", onPointerUpdate, true);
+    target.addEventListener("pointercancel", onPointerUpdate, true);
+    target.addEventListener("pointermove", onPointerUpdate, true);
+  }
+
   const dispose = () => {
     if (disposed) {
       return;
@@ -367,6 +401,17 @@ export const createPreviewHost: CreatePreviewHost = ({
     disposed = true;
     window.removeEventListener("pagehide", dispose);
     window.removeEventListener("keydown", keyListener);
+    for (const target of gestureWindows) {
+      target.removeEventListener("pointerdown", onPointerDown, true);
+      target.removeEventListener("pointerup", onPointerUpdate, true);
+      target.removeEventListener("pointercancel", onPointerUpdate, true);
+      target.removeEventListener("pointermove", onPointerUpdate, true);
+    }
+
+    for (const resolve of releaseWaiters) {
+      resolve();
+    }
+
     settleWaiters({
       type: "rejected",
       error: new Error("The preview was disposed."),
@@ -395,9 +440,17 @@ export const createPreviewHost: CreatePreviewHost = ({
 
   return {
     controller,
+    sourceVersions,
     applyBundle: async (bundle, applySourceTransition) => {
       if (disposed) {
         throw new Error("The preview was disposed.");
+      }
+
+      if (pointerDown) {
+        await new Promise<void>((resolve) => {
+          releaseWaiters.push(resolve);
+        });
+        if (disposed) throw new Error("The preview was disposed.");
       }
 
       let transitionApplied = false;
