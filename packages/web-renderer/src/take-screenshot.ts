@@ -6,6 +6,8 @@ import {
 	canApplyCssTransforms,
 	is2dMatrix,
 } from './drawing/calculate-transforms';
+import {parseBoxShadow} from './drawing/draw-box-shadow';
+import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
 import {containsUrlMaskImage} from './drawing/mask-image';
 import {isHiddenInComposition} from './drawing/process-node';
@@ -140,14 +142,7 @@ const contains3dTransform = (element: HTMLElement) => {
 	};
 
 	let textRange: Range | null = null;
-	const hasRenderedBoxOrDirectText = (
-		node: HTMLElement | SVGElement,
-		style: CSSStyleDeclaration,
-	) => {
-		if (style.display !== 'contents') {
-			return node.getClientRects().length > 0;
-		}
-
+	const hasRenderedDirectText = (node: Element) => {
 		for (const child of node.childNodes) {
 			if (!(child instanceof Text) || child.data.length === 0) {
 				continue;
@@ -155,20 +150,109 @@ const contains3dTransform = (element: HTMLElement) => {
 
 			textRange ??= document.createRange();
 			textRange.selectNodeContents(child);
-			if (textRange.getClientRects().length > 0) {
-				return true;
+			for (const rect of textRange.getClientRects()) {
+				if (rect.width > 0 && rect.height > 0) {
+					return true;
+				}
 			}
 		}
 
 		return false;
 	};
 
-	const hasVisibleRenderedSubtree = (root: HTMLElement | SVGElement) => {
-		if (isTargetVisible(root)) {
+	const clipsDescendantsToZero = (
+		rects: DOMRectList,
+		style: CSSStyleDeclaration,
+	) => {
+		let maxWidth = 0;
+		let maxHeight = 0;
+		for (const rect of rects) {
+			maxWidth = Math.max(maxWidth, rect.width);
+			maxHeight = Math.max(maxHeight, rect.height);
+		}
+
+		return (
+			(maxWidth <= 0 && style.overflowX !== 'visible') ||
+			(maxHeight <= 0 && style.overflowY !== 'visible')
+		);
+	};
+
+	const hasOwnPaintedContent = (
+		node: HTMLElement | SVGElement,
+		style: CSSStyleDeclaration,
+	) => {
+		if (style.display === 'contents') {
+			return hasRenderedDirectText(node);
+		}
+
+		const rects = node.getClientRects();
+		if (rects.length === 0) {
+			return false;
+		}
+
+		let maxWidth = 0;
+		let maxHeight = 0;
+		for (const rect of rects) {
+			if (rect.width > 0 && rect.height > 0) {
+				return true;
+			}
+
+			maxWidth = Math.max(maxWidth, rect.width);
+			maxHeight = Math.max(maxHeight, rect.height);
+		}
+
+		const outlineWidth = parseOutlineWidth(style.outlineWidth);
+		const outlineOutset =
+			outlineWidth + parseOutlineOffset(style.outlineOffset);
+		if (
+			outlineWidth > 0 &&
+			style.outlineStyle !== 'none' &&
+			style.outlineStyle !== 'hidden' &&
+			maxWidth + outlineOutset * 2 > 0 &&
+			maxHeight + outlineOutset * 2 > 0
+		) {
 			return true;
 		}
 
-		if (isSkippedSubtreeParent(root)) {
+		if (
+			parseBoxShadow(style.boxShadow).some(
+				(shadow) =>
+					!shadow.inset &&
+					maxWidth + shadow.spreadRadius * 2 > 0 &&
+					maxHeight + shadow.spreadRadius * 2 > 0,
+			)
+		) {
+			return true;
+		}
+
+		if (
+			node instanceof SVGElement &&
+			!(node instanceof SVGSVGElement) &&
+			style.stroke !== 'none' &&
+			(parseFloat(style.strokeWidth) || 0) > 0 &&
+			(maxWidth > 0 || maxHeight > 0)
+		) {
+			return true;
+		}
+
+		return !clipsDescendantsToZero(rects, style) && hasRenderedDirectText(node);
+	};
+
+	const hasVisibleRenderedSubtree = (root: HTMLElement | SVGElement) => {
+		const rootStyle = readStyle(root);
+		const rootRects = root.getClientRects();
+		if (rootRects.length === 0) {
+			return false;
+		}
+
+		if (isTargetVisible(root) && hasOwnPaintedContent(root, rootStyle)) {
+			return true;
+		}
+
+		if (
+			isSkippedSubtreeParent(root) ||
+			clipsDescendantsToZero(rootRects, rootStyle)
+		) {
 			return false;
 		}
 
@@ -204,7 +288,7 @@ const contains3dTransform = (element: HTMLElement) => {
 				(descendant instanceof HTMLElement ||
 					descendant instanceof SVGElement) &&
 				isTargetVisible(descendant) &&
-				hasRenderedBoxOrDirectText(descendant, readStyle(descendant))
+				hasOwnPaintedContent(descendant, readStyle(descendant))
 			) {
 				return true;
 			}
@@ -216,7 +300,6 @@ const contains3dTransform = (element: HTMLElement) => {
 	const checkCandidate = (node: Node) =>
 		(node instanceof HTMLElement || node instanceof SVGElement) &&
 		hasNode3dTransform(node, readStyle(node)) &&
-		node.getClientRects().length > 0 &&
 		hasVisibleRenderedSubtree(node);
 
 	if (checkCandidate(element)) {
