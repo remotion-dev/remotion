@@ -6,10 +6,11 @@ export const getHostRoutes = (hostname: string) =>
 		(route): route is RouteWithSrc =>
 			'src' in route &&
 			typeof route.src === 'string' &&
-			(route.has ?? []).every(
-				(condition) =>
-					condition.type !== 'host' ||
-					(typeof condition.value === 'string' &&
-						new RegExp(`^(?:${condition.value})$`).test(hostname)),
-			),
+			(!('has' in route) ||
+				(route.has ?? []).every(
+					(condition) =>
+						condition.type !== 'host' ||
+						(typeof condition.value === 'string' &&
+							new RegExp(`^(?:${condition.value})$`).test(hostname)),
+				)),
 	) ?? [];
