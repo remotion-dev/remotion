@@ -208,7 +208,6 @@ const publishAgentPlugins = async () => {
 			commitMessage: 'Update Codex plugin',
 			filesToCopy: [
 				'.codex-plugin',
-				'.mcp.json',
 				'assets',
 				'LICENSE',
 				'skills',
