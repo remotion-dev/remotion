@@ -14,7 +14,7 @@ import {LambdaClientInternals} from '@remotion/lambda-client';
 import {VERSION} from 'remotion/version';
 import {internalDeploySiteFromBundle} from '../../api/deploy-site-from-bundle';
 import {fakeAws, fakeAwsDefaults, useFakeAws} from '../mocks/fake-aws';
-import {resetMockStore} from '../mocks/mock-store';
+import {readMockS3File, resetMockStore} from '../mocks/mock-store';
 
 useFakeAws();
 
@@ -414,7 +414,7 @@ test('validates the local bundle before making an AWS request', async () => {
 });
 
 if (process.platform !== 'win32') {
-	test('uploads file symlinks and rejects directory symlinks before AWS requests', async () => {
+	test('uploads file symlinks and rejects directory, broken, and cyclic symlinks before AWS requests', async () => {
 		const externalDirectory = mkdtempSync(
 			path.join(os.tmpdir(), 'remotion-symlink-target-test-'),
 		);
@@ -423,33 +423,86 @@ if (process.platform !== 'win32') {
 		writeFileSync(externalFile, 'linked contents');
 
 		const fileLinkBundle = makeBundle({'bundle.js': 'bundle'});
-		symlinkSync(externalFile, path.join(fileLinkBundle, 'linked.txt'));
+		const directLink = path.join(fileLinkBundle, 'linked.txt');
+		symlinkSync(externalFile, directLink);
+		symlinkSync(directLink, path.join(fileLinkBundle, 'chained.txt'));
 		const bucketName = await makeBucket();
 		const result = await deployBundle({
 			bucketName,
 			bundleDir: fileLinkBundle,
 			siteName: 'from-bundle-file-link',
 		});
-		expect(result.stats.uploadedFiles).toBe(3);
+		expect(result.stats.uploadedFiles).toBe(4);
+		expect(
+			new TextDecoder().decode(
+				readMockS3File({
+					bucketName,
+					region: 'ap-northeast-1',
+					key: 'sites/from-bundle-file-link/chained.txt',
+				})?.content,
+			),
+		).toBe('linked contents');
 
-		const directoryLinkBundle = makeBundle({'bundle.js': 'bundle'});
-		symlinkSync(
-			externalDirectory,
-			path.join(directoryLinkBundle, 'linked-directory'),
-			'dir',
-		);
 		let awsCalls = 0;
 		fakeAws().getAccountId.mockImplementation(() => {
 			awsCalls++;
 			return Promise.resolve('123456789');
 		});
+
+		const directoryLinkBundle = makeBundle({'bundle.js': 'bundle'});
+		mkdirSync(path.join(directoryLinkBundle, 'nested'));
+		symlinkSync(
+			externalDirectory,
+			path.join(directoryLinkBundle, 'nested', 'linked-directory'),
+			'dir',
+		);
 		await expect(
 			deployBundle({
 				bucketName,
 				bundleDir: directoryLinkBundle,
 				siteName: 'from-bundle-directory-link',
 			}),
-		).rejects.toThrow('symbolic link to a directory');
+		).rejects.toThrow(
+			`The bundle directory ${directoryLinkBundle} contains a symbolic link to a directory at nested/linked-directory. Directory symbolic links are not supported by \`deploySiteFromBundle()\`.`,
+		);
+
+		const brokenLinkBundle = makeBundle({'bundle.js': 'bundle'});
+		mkdirSync(path.join(brokenLinkBundle, 'nested'));
+		symlinkSync(
+			path.join(externalDirectory, 'missing.txt'),
+			path.join(brokenLinkBundle, 'nested', 'broken.txt'),
+		);
+		await expect(
+			deployBundle({
+				bucketName,
+				bundleDir: brokenLinkBundle,
+				siteName: 'from-bundle-broken-link',
+			}),
+		).rejects.toMatchObject({
+			message: `The bundle directory ${brokenLinkBundle} contains a broken symbolic link at nested/broken.txt. Broken symbolic links are not supported by \`deploySiteFromBundle()\`.`,
+			cause: expect.objectContaining({code: 'ENOENT'}),
+		});
+
+		const cycleBundle = makeBundle({'bundle.js': 'bundle'});
+		const cycleNested = path.join(cycleBundle, 'nested');
+		mkdirSync(cycleNested);
+		const linkA = path.join(cycleNested, 'cycle-a');
+		const linkB = path.join(cycleNested, 'cycle-b');
+		symlinkSync(linkB, linkA);
+		symlinkSync(linkA, linkB);
+		await expect(
+			deployBundle({
+				bucketName,
+				bundleDir: cycleBundle,
+				siteName: 'from-bundle-cycle-link',
+			}),
+		).rejects.toMatchObject({
+			message: expect.stringContaining(
+				'Symbolic link cycles are not supported by `deploySiteFromBundle()`.',
+			),
+			cause: expect.objectContaining({code: 'ELOOP'}),
+		});
+
 		expect(awsCalls).toBe(0);
 	});
 }
