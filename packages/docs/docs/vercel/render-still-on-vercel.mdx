@@ -70,6 +70,18 @@ An object containing key-value pairs of environment variables which will be inje
 
 Allows you to set certain Chromium / Google Chrome flags. See: [Chromium flags](/docs/chromium-flags).
 
+#### `flags?`<AvailableFrom v="4.0.543" />
+
+<Options id="chromium-flags" />
+
+#### `features?`<AvailableFrom v="4.0.543" />
+
+<Options id="chromium-features" />
+
+#### `blinkFeatures?`<AvailableFrom v="4.0.543" />
+
+<Options id="chromium-blink-features" />
+
 ### `scale?`
 
 <Options id="scale" />
@@ -98,13 +110,17 @@ Allows you to set certain Chromium / Google Chrome flags. See: [Chromium flags](
 
 <Options id="offthreadvideo-video-threads" />
 
-### `licenseKey?`
+### ~~`licenseKey?`~~
 
-<Options id="license-key" />
+:::info Deprecated
+Stills now don't count against your render count anymore. You can remove this option now from still renders.
+:::
 
-### `isProduction?`<AvailableFrom v="4.0.540" />
+### ~~`isProduction?`~~<AvailableFrom v="4.0.540" />
 
-<Options id="is-production" />
+:::info Deprecated
+Stills now don't count against your render count anymore. You can remove this option now from still renders.
+:::
 
 ### `onProgress?`
 

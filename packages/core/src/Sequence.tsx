@@ -33,10 +33,7 @@ import {
 	sequenceSchemaWithoutFrom,
 } from './interactivity-schema.js';
 import {LoopContext, type LoopContextType} from './loop/loop-context.js';
-import {
-	resolveSequenceContentDuration,
-	resolveSequenceDuration,
-} from './resolve-sequence-duration.js';
+import {resolveSequenceDuration} from './resolve-sequence-duration.js';
 import type {RuntimeValueStore} from './runtime-value-store.js';
 import {
 	SequenceActivityContext,
@@ -71,6 +68,7 @@ import {usePremounting} from './use-premounting.js';
 import {useRemotionEnvironment} from './use-remotion-environment.js';
 import {useSequenceRegistration} from './use-sequence-registration.js';
 import {useVideoConfig} from './use-video-config.js';
+import {useVideo} from './use-video.js';
 import {withInteractivitySchema} from './with-interactivity-schema.js';
 
 const SeriesContentVisibilityContext = createContext(true);
@@ -176,6 +174,8 @@ export type SequencePropsWithoutDuration = {
 	 * @deprecated This prop has no effect. Remotion Studio discovers selection outlines automatically.
 	 */
 	readonly outlineRef?: React.RefObject<Element | null> | null;
+	/** The element to measure for this sequence's selection outline in Studio. */
+	readonly refForOutline?: React.RefObject<Element | null> | null;
 } & LayoutAndStyle;
 
 export type SequenceProps = {
@@ -210,7 +210,6 @@ const setSequenceWrapperRef = (
 };
 
 type SequenceTiming = {
-	readonly contentDurationInFrames: number;
 	readonly effectiveDurationInFrames: number;
 	readonly actualDurationInFrames: number;
 	readonly loopPeriod: number | null;
@@ -245,6 +244,7 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 		showInTimeline = true,
 		hidden = false,
 		controls,
+		refForOutline: outlineOverride = null,
 		_remotionInternalEffects,
 		_remotionInternalTimelineTrack: timelineTrackItem,
 		_remotionInternalLoopDisplay: loopDisplay,
@@ -267,6 +267,7 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 
 	const [id] = useState(() => String(Math.random()));
 	const parentSequence = useContext(SequenceContext);
+	const parentLoop = useContext(LoopContext);
 	const activityRequested = useContext(SequenceActivityContext);
 	const parentDormant = useContext(SequenceActivityDormantContext);
 	const activitySuspended = useContext(SequenceActivitySuspensionContext);
@@ -315,7 +316,6 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 	}
 
 	const {
-		contentDurationInFrames,
 		effectiveDurationInFrames,
 		actualDurationInFrames,
 		loopPeriod,
@@ -325,6 +325,12 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 		currentFrameRef,
 	} = timing;
 
+	const videoConfig = useVideoConfig();
+	const authoredDuration = durationInFrames ?? Infinity;
+	const isOpenEnded = authoredDuration === Infinity;
+	const contentDurationInFrames = isOpenEnded
+		? videoConfig.durationInFrames
+		: authoredDuration;
 	if (typeof contentDurationInFrames !== 'number') {
 		throw new TypeError(
 			`You passed to durationInFrames an argument of type ${typeof contentDurationInFrames}, but it must be a number.`,
@@ -379,7 +385,7 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 		);
 	}
 
-	if (loop && !Number.isFinite(contentDurationInFrames)) {
+	if (loop && !Number.isFinite(durationInFrames)) {
 		throw new Error(
 			'The "loop" prop of <Sequence /> requires a finite "durationInFrames" prop, because a <Sequence /> has no intrinsic duration.',
 		);
@@ -405,34 +411,25 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 		}
 	}
 
-	const videoConfig = useVideoConfig();
-
 	const loopOffset = loopPeriod === null ? 0 : loopIteration * loopPeriod;
 	const clockFrom = from + loopOffset;
 	const effectiveRelativeFrom = clockFrom - trimBefore / playbackRate;
 	const relativeFrom = effectiveRelativeFrom / parentPlaybackRate;
 	const absoluteFrom = (parentSequence?.absoluteFrom ?? 0) + relativeFrom;
-	// Inside a loop, the local clock ends after `durationInFrames`, except in a final
-	// iteration that the parent cuts short.
-	const localClockEnd =
-		loopPeriod === null
-			? actualDurationInFrames * playbackRate + trimBefore
-			: Math.min(loopPeriod, actualDurationInFrames - loopOffset) *
-					playbackRate +
-				trimBefore;
 	const sequenceRegistrationEnabled = useContext(SequenceRegistrationContext);
 	const canvasOutlinesEnabled = useContext(SequenceOutlineContext);
 	const shouldDiscoverOutline = env.isStudio || canvasOutlinesEnabled;
 	const automaticOutlineRef = useMemo(
 		() =>
-			shouldDiscoverOutline && layout === 'none'
+			shouldDiscoverOutline && layout === 'none' && outlineOverride === null
 				? SequenceOutlineInternals.createRef()
 				: null,
-		[shouldDiscoverOutline, layout],
+		[shouldDiscoverOutline, layout, outlineOverride],
 	);
 	const wrapperRefForOutline = useRef<HTMLDivElement | null>(null);
 	const refForOutline =
-		layout === 'none' ? automaticOutlineRef : wrapperRefForOutline;
+		outlineOverride ??
+		(layout === 'none' ? automaticOutlineRef : wrapperRefForOutline);
 
 	const premounting = useMemo(() => {
 		// || is intentional, ?? would not trigger on `false`
@@ -479,6 +476,14 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 	const cumulatedNegativeFrom =
 		(currentSequenceStart - firstFrame) * cumulativePlaybackRate;
 
+	// Media needs the exclusive end in its local clock, including any trim.
+	const parentEnd =
+		parentSequence?.localFrameEnd ?? videoConfig.durationInFrames;
+	const localFrameEnd =
+		trimBefore +
+		(isOpenEnded
+			? Math.max(0, parentEnd - from) * playbackRate
+			: authoredDuration);
 	const contextValue = useMemo((): SequenceContextType => {
 		return {
 			playbackRate: cumulativePlaybackRate,
@@ -486,7 +491,8 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 			cumulatedFrom,
 			relativeFrom,
 			cumulatedNegativeFrom,
-			durationInFrames: localClockEnd,
+			durationInFrames: contentDurationInFrames,
+			localFrameEnd,
 			parentFrom: parentSequence?.relativeFrom ?? 0,
 			id,
 			height: height ?? parentSequence?.height ?? null,
@@ -501,7 +507,8 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 		absoluteFrom,
 		relativeFrom,
 		cumulativePlaybackRate,
-		localClockEnd,
+		contentDurationInFrames,
+		localFrameEnd,
 		parentSequence,
 		id,
 		height,
@@ -864,10 +871,8 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 			<Freeze frame={freeze}>{content}</Freeze>
 		);
 	const loopedContent =
-		frozenContent === null || loopContextValue === null ? (
-			frozenContent
-		) : (
-			<LoopContext.Provider value={loopContextValue}>
+		frozenContent === null ? null : (
+			<LoopContext.Provider value={loopContextValue ?? parentLoop}>
 				{frozenContent}
 			</LoopContext.Provider>
 		);
@@ -1021,7 +1026,7 @@ const RegularSequenceRefForwardingFunction: React.ForwardRefRenderFunction<
 		trimBefore = 0,
 		playbackRate = 1,
 		loop = false,
-		durationInFrames,
+		durationInFrames = Infinity,
 		freeze,
 	} = props;
 	const parentSequence = useContext(SequenceContext);
@@ -1035,9 +1040,8 @@ const RegularSequenceRefForwardingFunction: React.ForwardRefRenderFunction<
 	const activityEnabled = activityRequested && env.isStudio && !env.isRendering;
 	const seriesContentVisible = useContext(SeriesContentVisibilityContext);
 	const videoConfig = useVideoConfig();
-	const contentDurationInFrames = resolveSequenceContentDuration({
-		durationInFrames,
-	});
+	const compositionDurationInFrames =
+		useVideo()?.durationInFrames ?? videoConfig.durationInFrames;
 	const absoluteFrame = useTimelinePosition();
 	const lastPlaybackRate = useRef({playbackRate, frame: absoluteFrame});
 	if (
@@ -1067,27 +1071,22 @@ const RegularSequenceRefForwardingFunction: React.ForwardRefRenderFunction<
 		playbackRate,
 		loop,
 	});
-	const windowRelativeFrom = from - trimBefore / playbackRate;
-
-	const parentSequenceDuration = parentSequence
-		? Math.min(
-				parentSequence.durationInFrames - windowRelativeFrom,
-				effectiveDurationInFrames,
-			)
-		: effectiveDurationInFrames;
-	const actualDurationInFrames = Math.max(
-		0,
-		Math.min(videoConfig.durationInFrames - from, parentSequenceDuration),
-	);
 
 	// A looped sequence repeats the child range selected by `durationInFrames`. Each
 	// iteration lasts `loopPeriod` parent frames and moves the clock origin,
 	// while the visible window stays at [from, from + effectiveDurationInFrames).
 	const frameInParent = (absoluteFrame - cumulatedFrom) * parentPlaybackRate;
 	const loopPeriod =
-		loop && Number.isFinite(contentDurationInFrames)
-			? contentDurationInFrames / playbackRate
+		loop && Number.isFinite(durationInFrames)
+			? durationInFrames / playbackRate
 			: null;
+	const actualDurationInFrames = Number.isFinite(effectiveDurationInFrames)
+		? effectiveDurationInFrames
+		: Math.max(
+				0,
+				(compositionDurationInFrames - cumulatedFrom) * parentPlaybackRate -
+					from,
+			);
 	let loopIteration = 0;
 	if (
 		loopPeriod !== null &&
@@ -1142,7 +1141,6 @@ const RegularSequenceRefForwardingFunction: React.ForwardRefRenderFunction<
 	const currentFrameRef = useRef(currentFrame);
 	const timing = useMemo(
 		(): SequenceTiming => ({
-			contentDurationInFrames,
 			effectiveDurationInFrames,
 			actualDurationInFrames,
 			loopPeriod,
@@ -1152,7 +1150,6 @@ const RegularSequenceRefForwardingFunction: React.ForwardRefRenderFunction<
 			currentFrameRef,
 		}),
 		[
-			contentDurationInFrames,
 			effectiveDurationInFrames,
 			actualDurationInFrames,
 			loopPeriod,

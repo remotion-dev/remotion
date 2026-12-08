@@ -1,4 +1,5 @@
 import type {InterpolateOutputOption} from './interpolate.js';
+import type {CanUpdateSequencePropStatusEasing} from './use-schema.js';
 
 export type HiddenFieldSchema = {
 	type: 'hidden';
@@ -221,6 +222,13 @@ export type CaptionsFieldSchema = {
 	keyframable: false;
 };
 
+export type TransitionEasingFieldSchema = {
+	type: 'transition-easing';
+	default: CanUpdateSequencePropStatusEasing;
+	description: string;
+	keyframable: false;
+};
+
 export type VisibleFieldSchema =
 	| NumberFieldSchema
 	| BooleanFieldSchema
@@ -239,6 +247,7 @@ export type VisibleFieldSchema =
 	| AssetFieldSchema
 	| ArrayFieldSchema
 	| CaptionsFieldSchema
+	| TransitionEasingFieldSchema
 	| EnumFieldSchema;
 
 export type InteractivitySchemaField = VisibleFieldSchema | HiddenFieldSchema;
@@ -262,7 +271,7 @@ export const transformSchema = {
 		type: 'transform-origin',
 		step: 1,
 		default: '50% 50%',
-		description: 'Transform origin',
+		description: 'Origin',
 	},
 	'style.translate': {
 		type: 'translate',
@@ -577,7 +586,6 @@ export const sequenceStyleSchema = {
 	...backgroundSchema,
 	...borderSchema,
 	...borderRadiusSchema,
-	...sequencePremountSchema,
 } as const satisfies InteractivitySchema;
 
 export const hiddenField: InteractivitySchemaField = {

@@ -1,0 +1,23 @@
+.mediaPreview {
+	background: var(--catalog-hover);
+}
+
+.iconPreview {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: var(--catalog-hover);
+	color: var(--ifm-font-color-base);
+}
+
+.iconPreview svg {
+	height: 48px;
+	overflow: visible;
+}
+
+.more {
+	margin: 48px 0 0;
+	color: var(--catalog-muted-color);
+	font-size: 0.875rem;
+	text-align: center;
+}

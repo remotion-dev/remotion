@@ -1,9 +1,15 @@
-import type {EventSourceEvent} from '@remotion/studio-shared';
-import React, {useCallback, useContext, useEffect, useState} from 'react';
+import React, {useCallback, useEffect} from 'react';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
-import {StudioServerConnectionCtx} from '../helpers/client-id';
-import {WHITE_ALPHA_80} from '../helpers/colors';
+import {LIGHT_TEXT} from '../helpers/colors';
+import {cancelActivePointerSessions} from '../helpers/escape-cancelable-pointer-session';
+import type {HistoryDirection} from '../helpers/source-history';
 import {getSourceMutationRevision} from '../helpers/source-mutation-queue';
+import {
+	getReplayTarget,
+	getStudioHistorySnapshot,
+	replayStudioHistory,
+	subscribeToStudioHistory,
+} from '../helpers/studio-history';
 import {pushUrl} from '../helpers/url-state';
 import {
 	areKeyboardShortcutsDisabled,
@@ -13,6 +19,7 @@ import {
 	useKeyboardShortcutAriaKeyShortcuts,
 	useKeyboardShortcutLabel,
 } from '../helpers/use-keyboard-shortcut-label';
+import {useSyncExternalStore} from '../helpers/use-sync-external-store';
 import {RedoIcon} from '../icons/redo';
 import {UndoIcon} from '../icons/undo';
 import {ActionTooltip} from './ActionTooltip';
@@ -25,69 +32,37 @@ const iconStyle: React.CSSProperties = {
 	height: 14,
 };
 
-export const UndoRedoButtons: React.FC = () => {
-	const [undoFile, setUndoFile] = useState<string | null>(null);
-	const [redoFile, setRedoFile] = useState<string | null>(null);
-	const {subscribeToEvent} = useContext(StudioServerConnectionCtx);
+export const UndoRedoButtons: React.FC<{readonly sourceAvailable: boolean}> = ({
+	sourceAvailable,
+}) => {
 	const keybindings = useKeybinding();
-
-	useEffect(() => {
-		const unsub = subscribeToEvent(
-			'undo-redo-stack-changed',
-			(event: EventSourceEvent) => {
-				if (event.type !== 'undo-redo-stack-changed') {
-					return;
-				}
-
-				setUndoFile(event.undoFile);
-				setRedoFile(event.redoFile);
-			},
-		);
-
-		return () => unsub();
-	}, [subscribeToEvent]);
-
-	const onUndo = useCallback(() => {
-		const browserStudioOperations = getBrowserStudioOperations();
-		const promise = browserStudioOperations
-			? browserStudioOperations.undo()
-			: callApi('/api/undo', {});
-		const revision = getSourceMutationRevision();
-		promise
-			.then((response) => {
-				if (
-					revision === getSourceMutationRevision() &&
-					response.success &&
-					response.route !== null
-				) {
-					pushUrl(response.route);
-				}
-			})
-			.catch(() => {
-				// Ignore errors
+	const replay = useCallback(
+		(direction: HistoryDirection) => {
+			cancelActivePointerSessions();
+			replayStudioHistory(direction, sourceAvailable, (expectedEntryId) => {
+				const browser = getBrowserStudioOperations();
+				const request = {expectedEntryId};
+				const promise = browser
+					? browser[direction](request)
+					: callApi(direction === 'undo' ? '/api/undo' : '/api/redo', request);
+				const revision = getSourceMutationRevision();
+				promise
+					.then((response) => {
+						if (
+							revision === getSourceMutationRevision() &&
+							response.success &&
+							response.route !== null
+						) {
+							pushUrl(response.route);
+						}
+					})
+					.catch(() => {});
 			});
-	}, []);
-
-	const onRedo = useCallback(() => {
-		const browserStudioOperations = getBrowserStudioOperations();
-		const promise = browserStudioOperations
-			? browserStudioOperations.redo()
-			: callApi('/api/redo', {});
-		const revision = getSourceMutationRevision();
-		promise
-			.then((response) => {
-				if (
-					revision === getSourceMutationRevision() &&
-					response.success &&
-					response.route !== null
-				) {
-					pushUrl(response.route);
-				}
-			})
-			.catch(() => {
-				// Ignore errors
-			});
-	}, []);
+		},
+		[sourceAvailable],
+	);
+	const onUndo = useCallback(() => replay('undo'), [replay]);
+	const onRedo = useCallback(() => replay('redo'), [replay]);
 
 	useEffect(() => {
 		// Visual controls such as the color picker commit edits while their popup
@@ -134,8 +109,13 @@ export const UndoRedoButtons: React.FC = () => {
 		return <RedoIcon style={iconStyle} color={color} />;
 	}, []);
 
-	const canUndo = undoFile !== null;
-	const canRedo = redoFile !== null;
+	const history = useSyncExternalStore(
+		subscribeToStudioHistory,
+		getStudioHistorySnapshot,
+		getStudioHistorySnapshot,
+	);
+	const canUndo = getReplayTarget(history, 'undo', sourceAvailable) !== null;
+	const canRedo = getReplayTarget(history, 'redo', sourceAvailable) !== null;
 
 	if (!canUndo && !canRedo) {
 		return null;
@@ -158,7 +138,7 @@ export const UndoRedoButtons: React.FC = () => {
 						shortcutsDisabled ? undefined : undoAriaShortcut || undefined
 					}
 					disabled={!canUndo}
-					unhoveredColor={WHITE_ALPHA_80}
+					unhoveredColor={LIGHT_TEXT}
 				/>
 			</ActionTooltip>
 			<ActionTooltip
@@ -176,7 +156,7 @@ export const UndoRedoButtons: React.FC = () => {
 						shortcutsDisabled ? undefined : redoAriaShortcut || undefined
 					}
 					disabled={!canRedo}
-					unhoveredColor={WHITE_ALPHA_80}
+					unhoveredColor={LIGHT_TEXT}
 				/>
 			</ActionTooltip>
 		</>

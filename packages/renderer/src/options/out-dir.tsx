@@ -5,25 +5,34 @@ const cliFlag = 'out-dir' as const;
 let currentOutDir: string | null = null;
 
 export const outDirOption = {
-	name: 'Output Directory',
+	name: 'Output directory',
 	addedIn: '4.0.426',
 	cliFlag,
 	description: () => {
 		return (
 			<>
-				Define the location of the resulting bundle. By default it is a folder
-				called <code>build</code>, adjacent to the{' '}
-				<a href="/docs/terminology/remotion-root">Remotion Root</a>.
+				Define the location of the resulting bundle. In the CLI, the default is
+				a folder called <code>build</code>, adjacent to the{' '}
+				<a href="/docs/terminology/remotion-root">Remotion Root</a>. In{' '}
+				<code>bundle()</code>, the default is a temporary directory.
 			</>
 		);
 	},
 	ssrName: 'outDir' as const,
 	docLink: 'https://www.remotion.dev/docs/options/out-dir',
 	getValue: ({commandLine}) => {
-		if (commandLine[cliFlag] !== undefined) {
+		const value = commandLine[cliFlag];
+		if (value !== undefined && value !== null) {
+			if (
+				(typeof value !== 'string' && typeof value !== 'number') ||
+				value === ''
+			) {
+				throw new Error('--out-dir expects a directory path.');
+			}
+
 			return {
 				source: 'cli',
-				value: commandLine[cliFlag] as string,
+				value: String(value),
 			};
 		}
 

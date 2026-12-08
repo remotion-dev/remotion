@@ -50,21 +50,3 @@ export const readProjectFiles = async (): Promise<Record<string, string>> => {
   await walk("");
   return files;
 };
-
-export const writeProjectFiles = async ({
-  files,
-  deleted,
-}: {
-  files: Record<string, string>;
-  deleted: string[];
-}) => {
-  for (const [filePath, contents] of Object.entries(files)) {
-    const absolute = resolveProjectPath(filePath);
-    await fs.mkdir(path.dirname(absolute), { recursive: true });
-    await fs.writeFile(absolute, contents, "utf8");
-  }
-
-  for (const filePath of deleted) {
-    await fs.rm(resolveProjectPath(filePath), { force: true });
-  }
-};

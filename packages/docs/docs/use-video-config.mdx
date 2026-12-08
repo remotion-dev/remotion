@@ -42,11 +42,9 @@ The frame rate of the composition, in frames per seconds.
 
 ### `durationInFrames`
 
-If inside a [`<Sequence>`](/docs/sequence), the end of the sequence in its local frame space.
+The hook returns the `durationInFrames` of the nearest enclosing [`<Sequence>`](/docs/sequence) with a finite duration. If none sets a finite duration, it returns the composition's duration.
 
-If not inside a [`<Sequence>`](/docs/sequence), the duration of the composition in frames.
-
-This accounts for [`playbackRate`](/docs/sequence#playbackrate) and [`trimBefore`](/docs/sequence#trimbefore). For example, a sequence visible for `40` parent frames with `playbackRate={2}` and `trimBefore={10}` returns `90`: `40 * 2 + 10`. Its children start at local frame `10` and unmount before local frame `90`.
+For example, inside a 30-frame sequence, a nested `<AbsoluteFill>` or `<Sequence from={5}>` still reports `30`. An explicit `durationInFrames={Infinity}` also inherits. A nested sequence with `durationInFrames={120}` reports `120`, even if its parent ends sooner.
 
 ### `id`
 
@@ -63,6 +61,22 @@ The props that were passed to the composition, after [all transformations](/docs
 ### `defaultCodec`<AvailableFrom v="4.0.54" />
 
 The default codec that is used for rendering this composition. Use [`calculateMetadata()`](/docs/calculate-metadata) to modify it.
+
+### `defaultOutName`<AvailableFrom v="4.0.268" />
+
+The default output name (without file extension) that is used for rendering this composition, or `null`. Use [`calculateMetadata()`](/docs/calculate-metadata) to modify it.
+
+### `defaultVideoImageFormat`<AvailableFrom v="4.0.316" />
+
+The default video image format that is used for rendering this composition, or `null`. Use [`calculateMetadata()`](/docs/calculate-metadata) to modify it.
+
+### `defaultPixelFormat`<AvailableFrom v="4.0.316" />
+
+The default pixel format that is used for rendering this composition, or `null`. Use [`calculateMetadata()`](/docs/calculate-metadata) to modify it.
+
+### `defaultProResProfile`<AvailableFrom v="4.0.367" />
+
+The default ProRes profile that is used for rendering this composition, or `null`. Use [`calculateMetadata()`](/docs/calculate-metadata) to modify it.
 
 ### `defaultSampleRate`<AvailableFrom v="4.0.448" />
 

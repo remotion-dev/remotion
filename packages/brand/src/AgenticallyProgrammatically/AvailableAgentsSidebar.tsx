@@ -155,8 +155,8 @@ const AvailableAgentsSidebarContent = () => {
 				style={{position: 'absolute', left: 64, top: 366}}
 			/>
 			<AgentAppRow
-				name="Cursor"
-				label="Cursor"
+				name="Grok Build"
+				label="Grok Build"
 				logoScale={1}
 				logo="https://remotion.media/agentically-programmatically/agent-icons/cursor-9e3c719d3e40.png"
 				style={{position: 'absolute', left: 64, top: 498}}

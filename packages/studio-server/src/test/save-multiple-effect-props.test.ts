@@ -12,8 +12,7 @@ import {saveMultipleEffectPropsHandler} from '../preview-server/routes/save-mult
 import {
 	clearUndoStackForTests,
 	getUndoStack,
-	popRedo,
-	popUndo,
+	replaySourceHistory,
 } from '../preview-server/undo-stack';
 import {lineColumnToNodePath} from './test-utils';
 
@@ -32,6 +31,7 @@ test('saveMultipleEffectProps batches selected effect resets into one undo entry
 		createFileWatcherRegistry(),
 	);
 	const cleanupLiveEvents = setLiveEventsListener({
+		getClientIds: () => [],
 		addNewClientListener: () => () => undefined,
 		closeConnections: () => Promise.resolve(),
 		router: () => Promise.resolve(),
@@ -125,13 +125,14 @@ export const Comp = () => {
 		expect(response.results).toHaveLength(2);
 		expect(getUndoStack()).toHaveLength(1);
 
-		expect(popUndo()).toEqual({
+		const entryId = getUndoStack().at(-1)!.id;
+		expect(replaySourceHistory('undo', entryId)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,
 		});
 		expect(readFileSync(filePath, 'utf-8')).toBe(input);
-		expect(popRedo()).toEqual({
+		expect(replaySourceHistory('redo', entryId)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,

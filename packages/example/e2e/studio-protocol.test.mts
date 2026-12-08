@@ -7,6 +7,10 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {expect, test} from '@playwright/test';
 import {remotionBin} from './constants.mts';
+import {nodeFetch} from './node-fetch.mts';
+
+// Failures here should surface instead of being retried away.
+test.describe.configure({retries: 0});
 
 const waitForUrl = async (url: string, process: ChildProcess) => {
 	const startedAt = Date.now();
@@ -16,7 +20,7 @@ const waitForUrl = async (url: string, process: ChildProcess) => {
 		}
 
 		try {
-			const response = await fetch(url);
+			const response = await nodeFetch(url, null);
 			if (response.ok) {
 				return;
 			}
@@ -133,7 +137,7 @@ const CloseupPlaceholder = () => {
 	const configFile = path.join(temporaryProject, 'remotion.config.ts');
 	fs.appendFileSync(
 		configFile,
-		`\nConfig.addElementLibrary({url: '${externalLibraryUrl}', displayName: 'External Elements'});\n`,
+		`\nConfig.addElementLibrary({url: 'https://www.remotion.dev/elements', displayName: 'Remotion Elements'});\nConfig.addElementLibrary({url: '${externalLibraryUrl}', displayName: 'External Elements'});\n`,
 	);
 	fs.rmSync(path.join(temporaryProject, 'node_modules'), {
 		force: true,
@@ -147,6 +151,12 @@ const CloseupPlaceholder = () => {
 
 	const studioPort = 3009;
 	const studioUrl = `http://localhost:${studioPort}`;
+	const discoverStudio = () =>
+		nodeFetch(`${studioUrl}/api/studio-protocol`, {
+			method: 'GET',
+			headers: {Origin: 'http://localhost:4000'},
+			body: null,
+		}).then((response) => response.json());
 	const studioProcess = spawn(
 		remotionBin,
 		[
@@ -286,16 +296,10 @@ const CloseupPlaceholder = () => {
 		await studioPage.bringToFront();
 		await studioPage.mouse.click(500, 300);
 		await expect
-			.poll(
-				() =>
-					fetch(`${studioUrl}/api/studio-protocol`, {
-						headers: {Origin: 'http://localhost:4000'},
-					}).then((response) => response.json()),
-				{
-					message: 'Studio should expose MyComp as an installable target',
-					timeout: 30_000,
-				},
-			)
+			.poll(discoverStudio, {
+				message: 'Studio should expose MyComp as an installable target',
+				timeout: 30_000,
+			})
 			.toMatchObject({
 				protocol: 'remotion-studio-protocol',
 				capabilities: [
@@ -696,6 +700,26 @@ const CloseupPlaceholder = () => {
 			),
 		).toContain('ProtocolElement as ProtocolElement2');
 
+		await expect(
+			studioPage
+				.locator('.remotion-studio-composition-container')
+				.getByText('Installed through protocol', {exact: true}),
+		).toHaveCount(2);
+		await expect
+			.poll(discoverStudio, {
+				message: 'Studio should expose MyComp after the previous install',
+				timeout: 30_000,
+			})
+			.toMatchObject({
+				capabilities: expect.arrayContaining([
+					expect.objectContaining({
+						type: 'install-element',
+						target: expect.objectContaining({
+							compositionId: 'MyComp',
+						}),
+					}),
+				]),
+			});
 		await senderPage.getByRole('button', {name: 'Install in Studio'}).click();
 		await newCompositionDialog
 			.getByRole('radio', {name: 'Replace existing'})
@@ -857,8 +881,10 @@ const CloseupPlaceholder = () => {
 		await expect(browseElements).toBeVisible();
 		await expect
 			.poll(() =>
-				fetch(`${studioUrl}/api/studio-protocol`, {
+				nodeFetch(`${studioUrl}/api/studio-protocol`, {
+					method: 'GET',
 					headers: {Origin: 'http://localhost:4000'},
+					body: null,
 				})
 					.then((response) => response.json())
 					.then(
@@ -976,10 +1002,9 @@ const CloseupPlaceholder = () => {
 	} catch (error) {
 		throw new Error(`${String(error)}\nTemporary Studio logs:\n${studioLogs}`);
 	} finally {
-		await Promise.race([
-			context.close().catch(() => undefined),
-			new Promise((resolve) => setTimeout(resolve, 1000)),
-		]);
+		// Closing disposes the request context before removing the browser context.
+		// Finish both before the next test starts tracing existing contexts.
+		await context.close().catch(() => undefined);
 		senderServer.closeAllConnections();
 		await new Promise<void>((resolve) => senderServer.close(() => resolve()));
 		if (studioProcess.exitCode === null) {

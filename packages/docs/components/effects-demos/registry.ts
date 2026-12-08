@@ -34,6 +34,7 @@ import {lensBlur} from '@remotion/effects/lens-blur';
 import {levels} from '@remotion/effects/levels';
 import {lightLeak} from '@remotion/effects/light-leak';
 import {lightTrail} from '@remotion/effects/light-trail';
+import {lightning} from '@remotion/effects/lightning';
 import {linearGradient} from '@remotion/effects/linear-gradient';
 import {linearGradientTint} from '@remotion/effects/linear-gradient-tint';
 import {linearProgressiveBlur} from '@remotion/effects/linear-progressive-blur';
@@ -42,6 +43,7 @@ import {lines} from '@remotion/effects/lines';
 import {liquidContours} from '@remotion/effects/liquid-contours';
 import {longShadows} from '@remotion/effects/long-shadows';
 import {lut} from '@remotion/effects/lut';
+import {magnify} from '@remotion/effects/magnify';
 import {mirror} from '@remotion/effects/mirror';
 import {noise} from '@remotion/effects/noise';
 import {noiseDisplacement} from '@remotion/effects/noise-displacement';
@@ -56,6 +58,7 @@ import {radialProgressivePixelate} from '@remotion/effects/radial-progressive-pi
 import {radialWipe} from '@remotion/effects/radial-wipe';
 import {rainFall} from '@remotion/effects/rain-fall';
 import {regionBlur} from '@remotion/effects/region-blur';
+import {repeatingLinearGradient} from '@remotion/effects/repeating-linear-gradient';
 import {rings} from '@remotion/effects/rings';
 import {roughenEdges} from '@remotion/effects/roughen-edges';
 import {saturation} from '@remotion/effects/saturation';
@@ -125,6 +128,7 @@ import {
 	EffectsLightTrailPreview,
 	LIGHT_TRAIL_PREVIEW_PARAMS,
 } from '../effects/effects-light-trail-preview';
+import {EffectsLightningPreview} from '../effects/effects-lightning-preview';
 import {EffectsLinearGradientPreview} from '../effects/effects-linear-gradient-preview';
 import {EffectsLinearGradientTintPreview} from '../effects/effects-linear-gradient-tint-preview';
 import {EffectsLinearProgressiveBlurPreview} from '../effects/effects-linear-progressive-blur-preview';
@@ -139,6 +143,7 @@ import {
 	EffectsLutPreview,
 	LUT_PREVIEW_CONTENT,
 } from '../effects/effects-lut-preview';
+import {EffectsMagnifyPreview} from '../effects/effects-magnify-preview';
 import {EffectsMirrorPreview} from '../effects/effects-mirror-preview';
 import {
 	EffectsNoiseDisplacementPreview,
@@ -166,6 +171,7 @@ import {EffectsRadialProgressivePixelatePreview} from '../effects/effects-radial
 import {EffectsRadialWipePreview} from '../effects/effects-radial-wipe-preview';
 import {EffectsRainFallPreview} from '../effects/effects-rain-fall-preview';
 import {EffectsRegionBlurPreview} from '../effects/effects-region-blur-preview';
+import {EffectsRepeatingLinearGradientPreview} from '../effects/effects-repeating-linear-gradient-preview';
 import {EffectsRingsPreview} from '../effects/effects-rings-preview';
 import {EffectsRoughenEdgesPreview} from '../effects/effects-roughen-edges-preview';
 import {EffectsSaturationPreview} from '../effects/effects-saturation-preview';
@@ -229,6 +235,14 @@ const shrinkwrapDemoSchema = {
 const cylinderDemoSchema = cylinder().definition.schema;
 
 export const effectsDemos: EffectsDemoType[] = [
+	{
+		...defaults,
+		id: 'effects-lightning',
+		effectName: 'lightning',
+		effectImportPath: '@remotion/effects/lightning',
+		comp: EffectsLightningPreview,
+		schema: lightning().definition.schema,
+	},
 	{
 		...defaults,
 		id: 'effects-rain-fall',
@@ -589,6 +603,14 @@ export const effectsDemos: EffectsDemoType[] = [
 	},
 	{
 		...defaults,
+		id: 'effects-repeating-linear-gradient',
+		effectName: 'repeatingLinearGradient',
+		effectImportPath: '@remotion/effects/repeating-linear-gradient',
+		comp: EffectsRepeatingLinearGradientPreview,
+		schema: repeatingLinearGradient().definition.schema,
+	},
+	{
+		...defaults,
 		id: 'effects-linear-gradient-tint',
 		effectName: 'linearGradientTint',
 		effectImportPath: '@remotion/effects/linear-gradient-tint',
@@ -790,6 +812,14 @@ export const effectsDemos: EffectsDemoType[] = [
 		effectImportPath: '@remotion/effects/barrel-distortion',
 		comp: EffectsBarrelDistortionPreview,
 		schema: barrelDistortion().definition.schema,
+	},
+	{
+		...defaults,
+		id: 'effects-magnify',
+		effectName: 'magnify',
+		effectImportPath: '@remotion/effects/magnify',
+		comp: EffectsMagnifyPreview,
+		schema: magnify().definition.schema,
 	},
 	{
 		...defaults,

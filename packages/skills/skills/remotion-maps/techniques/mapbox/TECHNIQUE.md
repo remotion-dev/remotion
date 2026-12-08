@@ -13,7 +13,7 @@ Use this technique only when the user has a Mapbox access token and wants Mapbox
 
 - Prefer `@turf/turf` for geospatial work. Do not hand-roll distance, great-circle, route slicing, or coordinate interpolation unless the user explicitly needs a custom non-geodesic effect.
 - Use GeoJSON sources and Mapbox layers for lines, markers, and labels. Avoid DOM `Marker` elements unless the user specifically asks for HTML markers.
-- Keep the live map camera static by default. Before moving it on every frame, read [moving-map stability](references/render-stability.md). Prefer a fixed map plate for satellite imagery, hillshade, or a modest 2D reframe.
+- Keep the live map camera static by default. Before moving it on every frame, read [moving-map stability](../maptiler/references/render-stability.md). Prefer a fixed map plate for satellite imagery, hillshade, or a modest 2D reframe.
 - Use a live per-frame camera only after rendering a short MP4 and checking for shimmer. This 2D technique does not provide genuine terrain, pitch, bearing, or banking.
 - Disable non-deterministic map behavior: `interactive: false`, `fadeDuration: 0`.
 - Drive animation from `useCurrentFrame()`; do not use CSS transitions or browser-timed animation.
@@ -60,15 +60,14 @@ Import the Mapbox CSS once in the component or an app-level stylesheet:
 import 'mapbox-gl/dist/mapbox-gl.css';
 ```
 
-Mapbox requires a public access token. Prefer passing it as an input prop or reading it from an environment variable that is available to the bundled Remotion code.
+Mapbox requires a public access token. Replace `YOUR_MAPBOX_ACCESS_TOKEN` in the examples with a public token for your Mapbox account.
 
 ```ts
-const mapboxAccessToken = process.env.REMOTION_MAPBOX_TOKEN;
-
-if (!mapboxAccessToken) {
-	throw new Error('Set REMOTION_MAPBOX_TOKEN to render Mapbox maps.');
-}
+const mapboxAccessToken = 'YOUR_MAPBOX_ACCESS_TOKEN';
 ```
+
+When using the Remotion CLI, environment variables prefixed with `REMOTION_` are passed to the composition.
+See the [environment variables documentation](https://www.remotion.dev/docs/env-variables).
 
 ## Basic map example
 
@@ -80,11 +79,7 @@ import 'mapbox-gl/dist/mapbox-gl.css';
 
 const zurich: [number, number] = [8.5417, 47.3769];
 
-const mapboxAccessToken = process.env.REMOTION_MAPBOX_TOKEN;
-
-if (!mapboxAccessToken) {
-	throw new Error('Set REMOTION_MAPBOX_TOKEN to render Mapbox maps.');
-}
+const mapboxAccessToken = 'YOUR_MAPBOX_ACCESS_TOKEN';
 
 export const MyComposition = () => {
 	const containerRef = useRef<HTMLDivElement>(null);
@@ -156,11 +151,7 @@ import 'mapbox-gl/dist/mapbox-gl.css';
 const zurich: [number, number] = [8.5417, 47.3769];
 const newYork: [number, number] = [-74.006, 40.7128];
 
-const mapboxAccessToken = process.env.REMOTION_MAPBOX_TOKEN;
-
-if (!mapboxAccessToken) {
-	throw new Error('Set REMOTION_MAPBOX_TOKEN to render Mapbox maps.');
-}
+const mapboxAccessToken = 'YOUR_MAPBOX_ACCESS_TOKEN';
 
 const greatCircleLine = (from: [number, number], to: [number, number]) => {
 	const route = turf.greatCircle(from, to, {npoints: 100});

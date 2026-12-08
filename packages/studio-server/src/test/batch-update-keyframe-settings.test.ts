@@ -13,8 +13,7 @@ import {batchUpdateKeyframeSettings} from '../preview-server/routes/batch-update
 import {
 	clearUndoStackForTests,
 	getUndoStack,
-	popRedo,
-	popUndo,
+	replaySourceHistory,
 } from '../preview-server/undo-stack';
 import {lineColumnToNodePath} from './test-utils';
 
@@ -40,12 +39,13 @@ const effectSchema = {
 	},
 } satisfies InteractivitySchema;
 
-test('batches sequence and effect easing changes into one undo entry', async () => {
+test('batches sequence and effect easing changes into one undo entry', () => {
 	clearUndoStackForTests();
 	const cleanupFileWatcher = setFileWatcherRegistry(
 		createFileWatcherRegistry(),
 	);
 	const cleanupLiveEvents = setLiveEventsListener({
+		getClientIds: () => [],
 		addNewClientListener: () => () => undefined,
 		closeConnections: () => Promise.resolve(),
 		router: () => Promise.resolve(),
@@ -73,7 +73,7 @@ test('batches sequence and effect easing changes into one undo entry', async () 
 		writeFileSync(sequenceFilePath, input);
 		writeFileSync(effectFilePath, input);
 
-		await batchUpdateKeyframeSettings({
+		batchUpdateKeyframeSettings({
 			sequenceKeyframes: [
 				{
 					fileName: sequenceFileName,
@@ -125,7 +125,8 @@ test('batches sequence and effect easing changes into one undo entry', async () 
 		expect(effectOutput).toContain('easing: [Easing.bezier(0.42, 0, 1, 1)]');
 		expect(getUndoStack()).toHaveLength(1);
 
-		expect(popUndo()).toEqual({
+		const entryId = getUndoStack().at(-1)!.id;
+		expect(replaySourceHistory('undo', entryId)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,
@@ -133,7 +134,7 @@ test('batches sequence and effect easing changes into one undo entry', async () 
 		expect(readFileSync(sequenceFilePath, 'utf-8')).toBe(input);
 		expect(readFileSync(effectFilePath, 'utf-8')).toBe(input);
 
-		expect(popRedo()).toEqual({
+		expect(replaySourceHistory('redo', entryId)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,

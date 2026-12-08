@@ -60,13 +60,15 @@ const extractAudioInternal = async ({
 	| 'unknown-container-format'
 	| 'network-error'
 > => {
+	using lease = mediaCache.sinkManager.acquireSink({
+		src,
+		logLevel,
+		credentials,
+		requestInit,
+		maxCacheSize,
+	});
 	const {getAudio, actualMatroskaTimestamps, isMatroska, getDuration} =
-		await mediaCache.sinkManager.getSink(
-			src,
-			logLevel,
-			credentials,
-			requestInit,
-		);
+		await lease.sink;
 
 	let mediaDurationInSeconds: number | null = null;
 	if (loop) {

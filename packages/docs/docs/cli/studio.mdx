@@ -39,7 +39,7 @@ Inline JSON string isn't supported on Windows shells because it removes the `"` 
 
 ### `--log`
 
-[Set the log level](/docs/config#setloglevel). Increase or decrease the amount of output. Acceptable values: `error`, `warn`, `info` (_default_), `verbose`
+<Options id="log" />
 
 ### `--port`
 
@@ -47,7 +47,7 @@ Inline JSON string isn't supported on Windows shells because it removes the `"` 
 
 ### `--public-dir`<AvailableFrom v="3.2.13" />
 
-<Options id="public-path" />
+<Options id="public-dir" />
 
 ### `--disable-keyboard-shortcuts`<AvailableFrom v="3.2.11" />
 
@@ -93,6 +93,14 @@ npx remotion studio --editor=cursor
 npx remotion studio --coding-agent=codex
 ```
 
+### `--double-click-action`<AvailableFrom v="4.0.546" />
+
+<Options id="double-click-action" />
+
+```sh title="Terminal"
+bunx remotion studio --double-click-action=open-in-agent --coding-agent=codex
+```
+
 ### `--rspack`<AvailableFrom v="4.0.502" />
 
 <Options id="rspack" />
@@ -109,18 +117,14 @@ npx remotion studio --coding-agent=codex
 
 <Options id="browser" />
 
-You can also configure the browser via environment variables for backwards compatibility:
-
-- `BROWSER` behaves like the `--browser` flag.
-- `BROWSER_ARGS` behaves like the `--browser-args` flag.
-- Setting `BROWSER=none` disables auto-opening of the browser (equivalent to `--no-open`).
+Setting `BROWSER=none` disables auto-opening of the browser, like [`--no-open`](#--no-open).
 
 ### `--browser-args`<AvailableFrom v="3.3.79" />
 
-A set of command line flags that should be passed to the browser. Pass them like this:
+<Options id="browser-args" />
 
-```sh
-npx remotion studio --browser-args="--disable-web-security"
+```sh title="Open Studio in an incognito Chrome window on macOS"
+bunx remotion studio --browser="/Applications/Google Chrome.app" --browser-args="--incognito"
 ```
 
 ### `--beep-on-finish`<AvailableFrom v="4.0.84" />
@@ -171,19 +175,23 @@ npx remotion studio --show-premounting=false
 npx remotion studio --number-of-shared-audio-tags=5
 ```
 
-### `--experimental-keep-audio-context-alive`<AvailableFrom v="4.0.508" />
+### `--audio-context-mode`<AvailableFrom v="4.0.549" />
 
-<ExperimentalBadge>
-  <p>We are currently testing this prop. We might either remove the functionality or rename the prop to a stable name.</p>
-</ExperimentalBadge>
+<Options id="audio-context-mode" cli />
 
-<Options id="experimental-keep-audio-context-alive" />
-
-```sh
-npx remotion studio --experimental-keep-audio-context-alive
+```sh title="Terminal"
+bunx remotion studio --audio-context-mode=keep-alive
 ```
 
-### `--preview-sample-rate`
+### `--audio-latency-hint`<AvailableFrom v="4.0.303" />
+
+<Options id="audio-latency-hint" />
+
+```sh
+npx remotion studio --audio-latency-hint=playback
+```
+
+### `--preview-sample-rate`<AvailableFrom v="4.0.470" />
 
 <Options id="preview-sample-rate" />
 
@@ -191,12 +199,12 @@ npx remotion studio --experimental-keep-audio-context-alive
 npx remotion studio --preview-sample-rate=44100
 ```
 
-### `--cross-site-isolation`<AvailableFrom v="4.0.364" />
+### `--cross-site-isolation`<AvailableFrom v="4.0.306" />
 
 [Enable Cross-Site Isolation in the Studio](/docs/config#setenablecrosssiteisolation).
 
 ```sh
-npx remotion studio --enable-cross-site-isolation
+npx remotion studio --cross-site-isolation
 ```
 
 ### `--disable-ask-ai`<AvailableFrom v="4.0.407" />
@@ -234,3 +242,31 @@ npx remotion studio --preserve-pitch-on-playback=false
 ### `--preferred-effect-backend`<AvailableFrom v="4.0.540" />
 
 <Options id="preferred-effect-backend" />
+
+### `--chromium-flags`<AvailableFrom v="4.0.543" />
+
+<Options id="chromium-flags" />
+
+### `--chromium-features`<AvailableFrom v="4.0.543" />
+
+<Options id="chromium-features" />
+
+### `--chromium-blink-features`<AvailableFrom v="4.0.543" />
+
+<Options id="chromium-blink-features" />
+
+### `--prores-bits-per-macroblock`<AvailableFrom v="4.0.543" />
+
+<Options id="prores-bits-per-macroblock" />
+
+### `--show-diagnostics`<AvailableFrom v="4.0.543" />
+
+<Options id="show-diagnostics" />
+
+### `--binaries-directory`<AvailableFrom v="4.0.120" />
+
+<Options id="binaries-directory" />
+
+### `--disable-git-source`<AvailableFrom v="4.0.182" />
+
+<Options id="disable-git-source" />

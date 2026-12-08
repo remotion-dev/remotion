@@ -14,12 +14,18 @@ export const mediaCacheSizeInBytesOption = {
 	cliFlag,
 	description: () => (
 		<>
-			Specify the memory budget for decoded media cached by{' '}
-			<code>&lt;Video&gt;</code> and <code>&lt;Audio&gt;</code> from{' '}
-			<code>@remotion/media</code>, in bytes. This value also determines the
-			maximum read cache size for each distinct media source. It is not a limit
-			on total memory usage. <br />
-			The default is half of the available system memory when the render starts.
+			Specify the per-render cache budget, in bytes, shared by{' '}
+			<a href="/docs/media/video">
+				<code>&lt;Video&gt;</code>
+			</a>{' '}
+			and{' '}
+			<a href="/docs/media/audio">
+				<code>&lt;Audio&gt;</code>
+			</a>{' '}
+			from <code>@remotion/media</code>. Active reads can temporarily exceed the
+			budget. <br />
+			The default is half the available system memory at the start of the
+			render, or 1.5 GB when that measurement is unavailable.
 		</>
 	),
 	ssrName: 'mediaCacheSizeInBytes' as const,

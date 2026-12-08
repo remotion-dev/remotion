@@ -314,7 +314,7 @@ export const AddLayerMenu: React.FC<{ readonly size?: "sm" | "xs" }> = ({
                 }}
               >
                 <LayersIcon /> {name}
-                <span className="text-muted-foreground-dim ml-auto font-mono text-[10px]">
+                <span className="text-muted-foreground-dim ml-auto text-[10px]">
                   {filePath.split("/").at(-1)}
                 </span>
               </DropdownMenuItem>

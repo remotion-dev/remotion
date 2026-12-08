@@ -67,12 +67,12 @@ export const CompositionInspector: React.FC = () => {
     <div className="flex flex-col gap-4 p-3">
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
-          <span className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 font-mono text-[10px]">
+          <span className="text-muted-foreground text-[11px]">
             {activeComposition.tagName}
           </span>
           <button
             type="button"
-            className="text-muted-foreground-dim hover:text-primary ml-auto truncate font-mono text-[10px]"
+            className="text-muted-foreground-dim hover:text-primary ml-auto truncate text-[11px] tabular-nums"
             onClick={() =>
               actions.reveal(
                 activeComposition.filePath,
@@ -124,7 +124,7 @@ export const CompositionInspector: React.FC = () => {
       </div>
 
       <section className="flex flex-col gap-2">
-        <h3 className="text-muted-foreground-dim text-[10px] font-semibold tracking-wide uppercase">
+        <h3 className="text-muted-foreground text-[11px] font-medium">
           Metadata
         </h3>
         {!metadataIsStatic ? (
@@ -199,7 +199,7 @@ export const CompositionInspector: React.FC = () => {
             </FieldRow>
             {activeComposition.durationInFrames !== null &&
             activeComposition.fps ? (
-              <div className="text-muted-foreground-dim -mt-1 pl-[96px] font-mono text-[10px]">
+              <div className="text-muted-foreground-dim -mt-1 pl-[96px] text-[10px] tabular-nums">
                 {(
                   activeComposition.durationInFrames / activeComposition.fps
                 ).toFixed(2)}
@@ -217,11 +217,11 @@ export const CompositionInspector: React.FC = () => {
 
       <section className="flex flex-col gap-2">
         <div className="flex items-center">
-          <h3 className="text-muted-foreground-dim text-[10px] font-semibold tracking-wide uppercase">
+          <h3 className="text-muted-foreground text-[11px] font-medium">
             Props
           </h3>
           {state.propsOverride ? (
-            <span className="bg-warning/15 text-warning ml-2 rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase">
+            <span className="text-warning ml-2 text-[10px] font-medium">
               unsaved override
             </span>
           ) : null}
@@ -266,11 +266,9 @@ export const CompositionInspector: React.FC = () => {
             onClick={() => {
               const parsed = parseDraft();
               if (parsed) {
-                void actions.setDefaultProps(id, parsed).then((ok) => {
-                  if (ok) {
-                    actions.setPropsOverride(null);
-                  }
-                });
+                if (actions.setDefaultProps(id, parsed)) {
+                  actions.setPropsOverride(null);
+                }
               }
             }}
           >

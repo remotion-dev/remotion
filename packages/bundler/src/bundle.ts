@@ -438,6 +438,7 @@ export const internalBundle = async (
 		renderDefaults: actualArgs.renderDefaults ?? undefined,
 		publicFolderExists: `${publicPath + (publicPath.endsWith('/') ? '' : '/')}public`,
 		fileSystemPlatform: null,
+		supportsNativeFilePicker: false,
 		gitSource: actualArgs.gitSource ?? null,
 		projectName: getProjectName({
 			gitSource: actualArgs.gitSource ?? null,
@@ -450,12 +451,14 @@ export const internalBundle = async (
 		logLevel: 'info',
 		mode: 'bundle',
 		audioLatencyHint: actualArgs.audioLatencyHint ?? 'playback',
-		experimentalKeepAudioContextAlive: false,
+		audioContextMode: 'suspend-when-idle',
 		sampleRate: actualArgs.renderDefaults?.sampleRate ?? 48000,
 		studioRuntimeConfig: {
+			doubleClickAction: null,
 			highContrast: null,
 			preferredEffectBackend: null,
 			preservePitchOnPlayback: true,
+			showDiagnostics: {value: false, source: 'config' as const},
 			showLayerFrameNumbers: false,
 			showPremounting: null,
 			defaultPremountInSeconds: null,

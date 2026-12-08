@@ -209,7 +209,10 @@ const validateEmbeddedSkills = () => {
 	return issues;
 };
 
-const issues = [...validateMarkdownLinks(), ...validateEmbeddedSkills()];
+const issues = validateMarkdownLinks();
+if (!process.argv.includes('--plugin')) {
+	issues.push(...validateEmbeddedSkills());
+}
 
 if (issues.length > 0) {
 	console.error(`Found ${issues.length} invalid skill link issue(s):`);

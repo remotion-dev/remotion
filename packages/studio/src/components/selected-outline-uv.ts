@@ -10,6 +10,7 @@ import type {
 	TSequence,
 } from 'remotion';
 import {Internals} from 'remotion';
+import {getProjectedEffectPropStatuses} from '../helpers/optimistic-effect-projection';
 import {
 	clamp,
 	type OutlinePoint,
@@ -29,6 +30,31 @@ export const {
 	getCanvasOutlinePoint: getUvHandlePosition,
 	getCanvasOutlineUv: getUvCoordinateForPoint,
 }: typeof CanvasInternals = CanvasInternals;
+
+export const getEffectUvOutline = (
+	outline: SelectedOutline,
+): SelectedOutline => {
+	const geometry = outline.effectGeometry;
+	const points = outline.uncroppedPoints ?? outline.points;
+	if (geometry === null) {
+		return points === outline.points ? outline : {...outline, points};
+	}
+
+	const {contentRect, width, height} = geometry;
+	return {
+		...outline,
+		points: CanvasInternals.cropCanvasOutlinePoints(points, {
+			left: contentRect.x / width,
+			top: contentRect.y / height,
+			right: 1 - (contentRect.x + contentRect.width) / width,
+			bottom: 1 - (contentRect.y + contentRect.height) / height,
+		}),
+		dimensions: {
+			width: contentRect.width,
+			height: contentRect.height,
+		},
+	};
+};
 
 export type UvCoordinate = readonly [number, number];
 
@@ -696,12 +722,15 @@ export const getSelectedUvHandles = ({
 	const handles: SelectedOutlineUvHandle[] = [];
 
 	for (const [effectIndex, selectedFields] of selectedEffects) {
-		const effect = sequence.effects[effectIndex];
+		const effect = Internals.OptimisticEffects.getItems(
+			nodePath,
+			sequence.effects,
+		)[effectIndex]?.definition;
 		if (!effect) {
 			continue;
 		}
 
-		const effectStatus = Internals.getEffectPropStatusesCtx({
+		const effectStatus = getProjectedEffectPropStatuses({
 			propStatuses,
 			nodePath,
 			effectIndex,

@@ -22,7 +22,9 @@ import type {
 	RenderJob,
 	StudioRuntimeConfig,
 } from '@remotion/studio-shared';
+import type {AudioContextMode} from 'remotion';
 import {detectRemotionServer} from '../detect-remotion-server';
+import {closeNativeFilePicker} from '../native-file-picker';
 import {handleRoutes} from '../routes';
 import type {QueueMethods} from './api-types';
 import {wdm} from './dev-middleware';
@@ -30,7 +32,7 @@ import {setupWebpackHmr} from './hot-middleware';
 import type {LiveEventsServer} from './live-events';
 import {makeLiveEventsRouter} from './live-events';
 import {clearNodePathCache} from './node-path-cache';
-import {getRedoStack, getUndoStack} from './undo-stack';
+import {getSourceHistorySnapshot} from './undo-stack';
 import {setWatchIgnoreNextChangePlugin} from './watch-ignore-next-change';
 
 export type StartServerResult =
@@ -70,7 +72,7 @@ export const startServer = async (options: {
 	binariesDirectory: string | null;
 	forceIPv4: boolean;
 	getAudioLatencyHint: () => AudioContextLatencyCategory | null;
-	getExperimentalKeepAudioContextAlive: () => boolean;
+	getAudioContextMode: () => AudioContextMode;
 	getPreviewSampleRate: () => number | null;
 	enableCrossSiteIsolation: boolean;
 	forceNew: boolean;
@@ -262,20 +264,10 @@ export const startServer = async (options: {
 			});
 		};
 
-		const liveEventsServer = makeLiveEventsRouter(options.logLevel, () => {
-			const undoStack = getUndoStack();
-			const redoStack = getRedoStack();
-			return {
-				undoFile:
-					undoStack.length > 0
-						? undoStack[undoStack.length - 1].filePath
-						: null,
-				redoFile:
-					redoStack.length > 0
-						? redoStack[redoStack.length - 1].filePath
-						: null,
-			};
-		});
+		const liveEventsServer = makeLiveEventsRouter(
+			options.logLevel,
+			getSourceHistorySnapshot,
+		);
 		setupWebpackHmr(compiler, options.logLevel, liveEventsServer);
 		compiler.hooks.done.tap('remotion-node-path-cache', () => {
 			clearNodePathCache();
@@ -315,8 +307,7 @@ export const startServer = async (options: {
 						gitSource: options.gitSource,
 						binariesDirectory: options.binariesDirectory,
 						getAudioLatencyHint: options.getAudioLatencyHint,
-						getExperimentalKeepAudioContextAlive:
-							options.getExperimentalKeepAudioContextAlive,
+						getAudioContextMode: options.getAudioContextMode,
 						getPreviewSampleRate: options.getPreviewSampleRate,
 						enableCrossSiteIsolation: options.enableCrossSiteIsolation,
 						getStudioRuntimeConfig: options.getStudioRuntimeConfig,
@@ -353,6 +344,7 @@ export const startServer = async (options: {
 			port: selectedPort,
 			liveEventsServer,
 			close: async () => {
+				closeNativeFilePicker();
 				server.closeAllConnections();
 				await Promise.all([
 					new Promise<void>((resolve) => {
@@ -369,6 +361,7 @@ export const startServer = async (options: {
 			},
 		};
 	} catch (error) {
+		closeNativeFilePicker();
 		server.closeAllConnections();
 		await Promise.all([
 			new Promise<void>((resolve) => {

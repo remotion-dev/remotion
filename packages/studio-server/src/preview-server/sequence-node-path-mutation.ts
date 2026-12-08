@@ -4,6 +4,7 @@ import type {
 	SequenceNodePathRemapping,
 } from '@remotion/studio-shared';
 import {getLiveEventsListener} from './live-events';
+import {validateSourceMutation} from './source-mutation-guard';
 
 const mutationSessionId = randomUUID();
 let mutationCounter = 0;
@@ -18,7 +19,7 @@ export const subscribeToSequenceNodePathMutations = (
 	};
 };
 
-export const broadcastSequenceNodePathMutation = (
+export const publishCommittedSequenceNodePathMutation = (
 	files: Array<{
 		absolutePath: string;
 		remappings: SequenceNodePathRemapping[];
@@ -43,4 +44,11 @@ export const broadcastSequenceNodePathMutation = (
 	}
 
 	return mutation;
+};
+
+export const broadcastSequenceNodePathMutation = (
+	...args: Parameters<typeof publishCommittedSequenceNodePathMutation>
+): SequenceNodePathMutation => {
+	validateSourceMutation();
+	return publishCommittedSequenceNodePathMutation(...args);
 };

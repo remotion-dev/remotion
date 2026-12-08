@@ -2,6 +2,7 @@ import {CliInternals} from '@remotion/cli';
 import {deleteFunction, LambdaClientInternals} from '@remotion/lambda-client';
 import type {LogLevel} from '@remotion/renderer';
 import {getFunctionInfo} from '../../../api/get-function-info';
+import type {LambdaCommandLine} from '../../args';
 import {getAwsRegion} from '../../get-aws-region';
 import {confirmCli} from '../../helpers/confirm';
 
@@ -10,10 +11,12 @@ const LEFT_COL = 16;
 
 export const functionsRmallCommand = async ({
 	logLevel,
+	commandLine,
 }: {
 	logLevel: LogLevel;
+	commandLine: LambdaCommandLine;
 }) => {
-	const region = getAwsRegion();
+	const region = getAwsRegion(commandLine);
 	const functions = await LambdaClientInternals.getFunctions({
 		region,
 		compatibleOnly: false,
@@ -21,7 +24,7 @@ export const functionsRmallCommand = async ({
 
 	for (const fun of functions) {
 		const infoOutput = CliInternals.createOverwriteableCliOutput({
-			quiet: CliInternals.quietFlagProvided(),
+			quiet: CliInternals.quietFlagProvided(commandLine),
 			cancelSignal: null,
 			// No browser logs
 			updatesDontOverwrite: false,
@@ -44,14 +47,12 @@ export const functionsRmallCommand = async ({
 			true,
 		);
 
-		if (
-			!(await confirmCli({delMessage: 'Delete? (Y/n)', allowForceFlag: true}))
-		) {
+		if (!(await confirmCli({delMessage: 'Delete? (Y/n)', commandLine}))) {
 			continue;
 		}
 
 		const output = CliInternals.createOverwriteableCliOutput({
-			quiet: CliInternals.quietFlagProvided(),
+			quiet: CliInternals.quietFlagProvided(commandLine),
 			cancelSignal: null,
 			updatesDontOverwrite: CliInternals.shouldUseNonOverlayingLogger({
 				logLevel,

@@ -45,11 +45,13 @@ import {
 	TIMELINE_LIST_ITEM_ROW_HEIGHT,
 } from '../../helpers/timeline-layout';
 import {useKeybinding} from '../../helpers/use-keybinding';
+import {useKeyboardShortcutLabel} from '../../helpers/use-keyboard-shortcut-label';
 import {
 	useRuntimeValue,
 	useRuntimeValueSelector,
 } from '../../helpers/use-runtime-values';
 import {SetSelectedModalContext} from '../../state/modals';
+import {getActiveStudioDialog} from '../../state/studio-dialog';
 import {useTimelineSequenceHover} from '../../state/timeline-sequence-hover';
 import {Transform3DModeStateContext} from '../../state/transform-3d-mode';
 import {CompositionOrStillIcon} from '../CompositionOrStillIcon';
@@ -75,7 +77,10 @@ import {
 	rotateFieldKey,
 } from '../selected-outline-types';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
+import {useAddEffect} from '../use-add-effect';
+import {canApplyEffects} from '../use-prepare-html-in-canvas-wrap';
 import {useSelectAsset} from '../use-select-asset';
+import {useSelectEffects} from '../use-select-effects';
 import {areSequenceNodesJsxSiblings} from './are-sequence-nodes-jsx-siblings';
 import {disableSequenceInteractivity} from './disable-sequence-interactivity';
 import {duplicateSequencesFromSource} from './duplicate-selected-timeline-item';
@@ -229,6 +234,7 @@ const TimelineSequenceLabelInner: React.FC<TimelineSequenceLabelProps> = ({
 					<Spacing x={0.5} />
 					{showChevron ? (
 						<TimelineExpandArrowButton
+							iconVariant="timeline"
 							isExpanded={isExpanded}
 							onClick={onToggleExpand}
 							label="track properties"
@@ -382,7 +388,6 @@ const TimelineSequenceItemInner: React.FC<{
 }) => {
 	const isPackedTrack = sequence.timelineTrack?.role === 'track';
 	const nodePath = nodePathInfo?.sequenceSubscriptionKey ?? null;
-	const pendingEffectDeletion = Internals.useOptimisticEffectDeletion(nodePath);
 	const calculateTimeline = useTimelineCalculator();
 	const sequencesRef = useContext(Internals.SequenceManagerRefContext);
 	const overrideIdToNodePathMappingsRef = useContext(
@@ -406,6 +411,10 @@ const TimelineSequenceItemInner: React.FC<{
 	const timelineRowsRef = useTimelineRowsRef();
 	const {setPropStatuses} = useContext(Internals.VisualModeSettersContext);
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
+	const selectEffects = useSelectEffects();
+	const addEffect = useAddEffect();
+	const rotateShortcut = useKeyboardShortcutLabel('selectRotateProp');
+	const effectsShortcut = useKeyboardShortcutLabel('selectEffects');
 	const {isHighestContext} = useKeybinding();
 	const selectAsset = useSelectAsset();
 	const getAssetContextMenu = useAssetTimelineContextMenu();
@@ -445,12 +454,11 @@ const TimelineSequenceItemInner: React.FC<{
 	const {
 		canConfigureApps,
 		canOpenInEditor,
-		canOpenSource,
+		getSequenceSourceDoubleClickHandler,
 		codingAgentInfo,
 		editorInfo,
 		openInCodingAgent,
 		openInEditor,
-		openSource,
 		originalLocation,
 	} = useOpenSequenceInApps(sequence, nodePath);
 
@@ -1203,9 +1211,10 @@ const TimelineSequenceItemInner: React.FC<{
 				return;
 			}
 
+			const onSourceDoubleClick = getSequenceSourceDoubleClickHandler();
 			const action = getSequenceDoubleClickAction({
 				button: e.button,
-				canOpenSource,
+				canOpenSource: onSourceDoubleClick !== null,
 				numberOfConnectedCompositions: connectedCompositions.length,
 				// The track list row reorders via native drag-and-drop, which
 				// already suppresses `dblclick` after a drag.
@@ -1230,19 +1239,16 @@ const TimelineSequenceItemInner: React.FC<{
 				return;
 			}
 
-			openSource();
+			onSourceDoubleClick?.();
 		},
 		[
-			canOpenSource,
+			getSequenceSourceDoubleClickHandler,
 			connectedCompositions,
-			openSource,
 			selectComposition,
 			sequence,
 			sequenceFrameOffset,
 		],
 	);
-	const canHandleSequenceDoubleClick =
-		connectedCompositions.length === 1 || canOpenSource;
 
 	const canRenameSelectedSequence =
 		canRenameThisSequence &&
@@ -1269,7 +1275,7 @@ const TimelineSequenceItemInner: React.FC<{
 		}
 
 		const onKeyDown = (e: KeyboardEvent) => {
-			if (!isHighestContext) {
+			if (!isHighestContext || getActiveStudioDialog() !== null) {
 				return;
 			}
 
@@ -1310,8 +1316,7 @@ const TimelineSequenceItemInner: React.FC<{
 	}, [canRenameThisSequence]);
 
 	const canAddEffect =
-		pendingEffectDeletion === null &&
-		nodePathInfo?.supportsEffects === true &&
+		canApplyEffects(sequence, nodePathInfo) &&
 		canMutateEffects &&
 		Boolean(validatedLocation?.source);
 	const canCrop = useRuntimeValueSelector({
@@ -1350,19 +1355,12 @@ const TimelineSequenceItemInner: React.FC<{
 			return;
 		}
 
-		setSelectedModal({
-			type: 'add-effect',
-			clientId: previewServerState.clientId,
-			fileName: validatedLocation.source,
-			nodePathInfo,
-			selectItems: currentSelection.current.selectItems,
-		});
+		selectEffects(nodePathInfo);
 	}, [
 		canAddEffect,
 		nodePathInfo,
 		previewServerState,
-		setSelectedModal,
-		currentSelection,
+		selectEffects,
 		validatedLocation?.source,
 	]);
 
@@ -1499,7 +1497,6 @@ const TimelineSequenceItemInner: React.FC<{
 						? () => {
 								setSelectedModal({
 									type: 'settings',
-									initialStudioPane: null,
 									initialTab: 'apps',
 									initialPublicLicenseKey:
 										window.remotion_renderDefaults?.publicLicenseKey ?? null,
@@ -1560,7 +1557,7 @@ const TimelineSequenceItemInner: React.FC<{
 												{
 													type: 'item' as const,
 													id: 'rotate',
-													keyHint: null,
+													keyHint: rotateShortcut,
 													label: isProgrammaticallyDuplicated
 														? 'Rotate all'
 														: 'Rotate',
@@ -1573,13 +1570,13 @@ const TimelineSequenceItemInner: React.FC<{
 												},
 											]
 										: []),
-									...(nodePathInfo?.supportsEffects
+									...(canApplyEffects(sequence, nodePathInfo)
 										? [
 												{
 													type: 'item' as const,
 													id: 'add-effect',
-													keyHint: null,
-													label: 'Add effect...',
+													keyHint: effectsShortcut,
+													label: 'Add effect',
 													leftItem: null,
 													disabled: !canAddEffect,
 													onClick: onAddEffect,
@@ -1611,6 +1608,7 @@ const TimelineSequenceItemInner: React.FC<{
 			disableInteractivityDisabled,
 			duplicateDisabled,
 			editorInfo,
+			effectsShortcut,
 			isProgrammaticallyDuplicated,
 			isPackedTrack,
 			keyframeDisplayOffset,
@@ -1637,6 +1635,7 @@ const TimelineSequenceItemInner: React.FC<{
 			previewInteractive,
 			previewServerState,
 			propStatusesForOverride,
+			rotateShortcut,
 			selectAsset,
 			selectable,
 			selected,
@@ -1654,7 +1653,7 @@ const TimelineSequenceItemInner: React.FC<{
 		canMutateEffects &&
 		nodePath !== null &&
 		validatedLocation !== null &&
-		sequence.controls?.supportsEffects === true;
+		canApplyEffects(sequence, nodePathInfo);
 
 	const sequenceReorderLineStyle = useMemo((): React.CSSProperties | null => {
 		if (sequenceDropIndicator !== 'before') {
@@ -1709,17 +1708,15 @@ const TimelineSequenceItemInner: React.FC<{
 
 			await addEffectFromDrop({
 				dataTransfer: e.dataTransfer,
-				fileName: validatedLocation.source,
 				nodePathInfo,
-				clientId: previewServerState.clientId,
-				selectItems: currentSelection.current.selectItems,
+				addEffect,
 			});
 		},
 		[
+			addEffect,
 			canDropEffect,
 			nodePathInfo,
 			previewServerState,
-			currentSelection,
 			validatedLocation,
 		],
 	);
@@ -1731,6 +1728,7 @@ const TimelineSequenceItemInner: React.FC<{
 				showVisibilityToggle ? (
 					<TimelineLayerEye
 						type={sequence.type === 'audio' ? 'speaker' : 'eye'}
+						displayName={timelineDisplayName || fallbackDisplayName}
 						hidden={isItemHidden}
 						onInvoked={canToggleVisibility ? onToggleVisibility : null}
 					/>
@@ -1751,9 +1749,7 @@ const TimelineSequenceItemInner: React.FC<{
 			onDragLeave={canDropEffect ? onEffectDragLeave : undefined}
 			onDragOver={canDropEffect ? onEffectDragOver : undefined}
 			onDrop={canDropEffect ? onEffectDrop : undefined}
-			onDoubleClick={
-				canHandleSequenceDoubleClick ? onSequenceDoubleClick : undefined
-			}
+			onDoubleClick={onSequenceDoubleClick}
 			onPointerEnter={onPointerEnter}
 			onPointerLeave={onPointerLeave}
 		>

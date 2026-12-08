@@ -17,6 +17,7 @@ import {
 } from './get-node-path-remappings';
 import {getNodeProps} from './get-node-props';
 import {findProjectFile} from './internals';
+import {isReferenced} from './is-referenced';
 import {
 	getNodeEditResult,
 	type NodeReference,
@@ -32,6 +33,7 @@ import {captureJsxAttributeSources, printJsxOpeningElement} from './print-jsx';
 import {recastLocToOffset} from './recast-loc-to-offset';
 import {getReadOnlySourceSnapshot} from './sequence-props-snapshot';
 import {ensureNamedImport, getImportedName} from './sequence-props/imports';
+import {getJsxComponentIdentity} from './sequence-props/jsx-component-identity';
 import {parseAst} from './sequence-props/parse-ast';
 import {
 	applySourceEdits,
@@ -67,84 +69,14 @@ type PrecompositionPlan = {
 	start: number;
 };
 
-const isReferenced = (
-	node: Node,
-	parent: Node,
-	grandparent?: Node,
-): boolean => {
-	switch (parent.type) {
-		case 'MemberExpression':
-		case 'OptionalMemberExpression':
-			return parent.property === node
-				? Boolean(parent.computed)
-				: parent.object === node;
-		case 'JSXMemberExpression':
-			return parent.object === node;
-		case 'VariableDeclarator':
-			return parent.init === node;
-		case 'ArrowFunctionExpression':
-			return parent.body === node;
-		case 'PrivateName':
-			return false;
-		case 'ClassMethod':
-		case 'ClassPrivateMethod':
-		case 'ObjectMethod':
-			return parent.key === node ? Boolean(parent.computed) : false;
-		case 'ObjectProperty':
-			return parent.key === node
-				? parent.computed
-				: grandparent?.type !== 'ObjectPattern';
-		case 'ClassProperty':
-		case 'ClassAccessorProperty':
-			return parent.key === node ? Boolean(parent.computed) : true;
-		case 'ClassPrivateProperty':
-			return parent.key !== node;
-		case 'ClassDeclaration':
-		case 'ClassExpression':
-			return parent.superClass === node;
-		case 'AssignmentExpression':
-		case 'AssignmentPattern':
-			return parent.right === node;
-		case 'LabeledStatement':
-		case 'CatchClause':
-		case 'RestElement':
-		case 'BreakStatement':
-		case 'ContinueStatement':
-		case 'FunctionDeclaration':
-		case 'FunctionExpression':
-		case 'ExportNamespaceSpecifier':
-		case 'ExportDefaultSpecifier':
-		case 'ImportDefaultSpecifier':
-		case 'ImportNamespaceSpecifier':
-		case 'ImportSpecifier':
-		case 'ImportAttribute':
-		case 'JSXAttribute':
-		case 'ObjectPattern':
-		case 'ArrayPattern':
-		case 'MetaProperty':
-			return false;
-		case 'ExportSpecifier':
-			return grandparent?.type === 'ExportNamedDeclaration' &&
-				grandparent.source
-				? false
-				: parent.local === node;
-		case 'ObjectTypeProperty':
-			return parent.key !== node;
-		case 'TSEnumMember':
-			return parent.id !== node;
-		case 'TSPropertySignature':
-			return parent.key === node ? Boolean(parent.computed) : true;
-		default:
-			return true;
-	}
-};
-
 const getPrecompositionPlan = ({
 	input,
 	nodePaths,
+	allowMediaParents,
 }: {
 	input: string;
 	nodePaths: SequenceNodePath[];
+	allowMediaParents: boolean;
 }): PrecompositionPlan => {
 	if (nodePaths.length === 0) {
 		throw new Error('Select at least one sequence to pre-compose');
@@ -446,7 +378,27 @@ const getPrecompositionPlan = ({
 						ancestor.scope.lookup(name.object.name)?.path.node ===
 							ast.program &&
 						name.property.name === 'Series'));
-			if (!transparent && !preservesSeriesChild) {
+			let parentRoot = name;
+			while (parentRoot.type === 'JSXMemberExpression') {
+				parentRoot = parentRoot.object;
+			}
+
+			const preservesMediaParent =
+				allowMediaParents &&
+				!(
+					parentRoot.type === 'JSXIdentifier' &&
+					ancestor.scope.lookup(parentRoot.name)?.path.node === ast.program &&
+					[
+						'dev.remotion.remotion.Series',
+						'dev.remotion.transitions.TransitionSeries',
+					].includes(
+						getJsxComponentIdentity({
+							ast,
+							jsxElement: ancestorNode.openingElement,
+						}) ?? '',
+					)
+				);
+			if (!transparent && !preservesSeriesChild && !preservesMediaParent) {
 				throw new Error('The JSX parent may depend on its direct children');
 			}
 
@@ -1502,6 +1454,25 @@ const getPrecompositionPlan = ({
 	};
 };
 
+export const canExtractJsxWithoutCapturedValues = ({
+	input,
+	nodePath,
+}: {
+	input: string;
+	nodePath: SequenceNodePath;
+}): boolean => {
+	try {
+		const {hookProps, derivedProps} = getPrecompositionPlan({
+			input,
+			nodePaths: [nodePath],
+			allowMediaParents: true,
+		});
+		return hookProps.length === 0 && derivedProps.length === 0;
+	} catch {
+		return false;
+	}
+};
+
 type PrecomposeOptions<Project extends CodemodProject> = {
 	project: Project;
 	nodes: NodeReference[];
@@ -1516,7 +1487,7 @@ export class PrecomposeNameError extends Error {
 	name = 'PrecomposeNameError';
 }
 
-const getRegistrationPathChanges = ({
+export const getRegistrationPathChanges = ({
 	before,
 	after,
 	compositionId,
@@ -1632,6 +1603,7 @@ export const precomposeJsxNodes = <Project extends CodemodProject>({
 	} = getPrecompositionPlan({
 		input,
 		nodePaths: nodes.map((node) => node.nodePath),
+		allowMediaParents: false,
 	});
 	const captured = captureJsxNodePaths(ast);
 	const registrationAst =

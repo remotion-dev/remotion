@@ -60,7 +60,7 @@ export const useCommonEffects = ({
 		if (playing && !isPlayerBuffering) {
 			mediaPlayer.play();
 		} else {
-			mediaPlayer.pause();
+			mediaPlayer.pause(mediaPlayerReady);
 		}
 	}, [
 		isPlayerBuffering,
@@ -104,17 +104,8 @@ export const useCommonEffects = ({
 		const mediaPlayer = mediaPlayerRef.current;
 		if (!mediaPlayer || !mediaPlayerReady) return;
 
-		mediaPlayer.setMuted(effectiveMuted);
-	}, [effectiveMuted, mediaPlayerReady, mediaPlayerRef]);
-
-	useLayoutEffect(() => {
-		const mediaPlayer = mediaPlayerRef.current;
-		if (!mediaPlayer || !mediaPlayerReady) {
-			return;
-		}
-
-		mediaPlayer.setVolume(userPreferredVolume);
-	}, [userPreferredVolume, mediaPlayerReady, mediaPlayerRef]);
+		mediaPlayer.setAudioState(effectiveMuted, userPreferredVolume);
+	}, [effectiveMuted, userPreferredVolume, mediaPlayerReady, mediaPlayerRef]);
 
 	useLayoutEffect(() => {
 		const mediaPlayer = mediaPlayerRef.current;
@@ -203,7 +194,9 @@ export const useCommonEffects = ({
 		mediaPlayer.setSequenceOffset(sequenceOffset, currentTimeRef.current);
 	}, [sequenceOffset, mediaPlayerReady, mediaPlayerRef, currentTimeRef]);
 
-	const {seek} = useContext(Internals.SetTimelineContext);
+	const {seek, isPlaying: isTimelinePlaying} = useContext(
+		Internals.SetTimelineContext,
+	);
 	const revision = seek?.revision.current ?? null;
 	const lastRequest = useRef<{
 		player: MediaPlayer;
@@ -238,7 +231,10 @@ export const useCommonEffects = ({
 			muted: effectiveMuted,
 		};
 		mediaPlayer
-			.seekTo(currentTime, revision === null ? null : {revision, playing})
+			.seekTo(
+				currentTime,
+				revision === null ? null : {revision, playing: isTimelinePlaying()},
+			)
 			.catch(() => {
 				// Might be disposed
 			});
@@ -254,7 +250,7 @@ export const useCommonEffects = ({
 		mediaPlayerReady,
 		label,
 		mediaPlayerRef,
-		playing,
+		isTimelinePlaying,
 		revision,
 	]);
 };

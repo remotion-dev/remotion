@@ -2,6 +2,7 @@ import {linearTiming, TransitionSeries} from '@remotion/transitions';
 import {linearBlur} from '@remotion/transitions/linear-blur';
 import React from 'react';
 import {AbsoluteFill, Img} from 'remotion';
+import {ThumbSceneA, ThumbSceneB} from './transition-thumb-scenes';
 
 const sceneStyle: React.CSSProperties = {
 	justifyContent: 'center',
@@ -25,12 +26,12 @@ const letterStyle: React.CSSProperties = {
 	textShadow: '0 4px 30px rgba(0, 0, 0, 0.55)',
 };
 
-const SceneA: React.FC<{readonly small: boolean}> = ({small}) => {
+const SceneA: React.FC = () => {
 	return (
 		<AbsoluteFill style={sceneStyle}>
 			<Img
 				crossOrigin="anonymous"
-				src={`https://remotion.media/transition-bg-blue${small ? '-small' : ''}.jpg`}
+				src="https://remotion.media/transition-bg-blue.jpg"
 				style={backgroundImageStyle}
 				alt=""
 			/>
@@ -39,12 +40,12 @@ const SceneA: React.FC<{readonly small: boolean}> = ({small}) => {
 	);
 };
 
-const SceneB: React.FC<{readonly small: boolean}> = ({small}) => {
+const SceneB: React.FC = () => {
 	return (
 		<AbsoluteFill style={sceneStyle}>
 			<Img
 				crossOrigin="anonymous"
-				src={`https://remotion.media/transition-bg-pink${small ? '-small' : ''}.jpg`}
+				src="https://remotion.media/transition-bg-pink.jpg"
 				style={backgroundImageStyle}
 				alt=""
 			/>
@@ -58,14 +59,14 @@ export const LinearBlurTransitionDoc: React.FC = () => {
 		<AbsoluteFill style={{containerType: 'size'}}>
 			<TransitionSeries>
 				<TransitionSeries.Sequence durationInFrames={60}>
-					<SceneA small={false} />
+					<SceneA />
 				</TransitionSeries.Sequence>
 				<TransitionSeries.Transition
 					presentation={linearBlur({})}
 					timing={linearTiming({durationInFrames: 30})}
 				/>
 				<TransitionSeries.Sequence durationInFrames={60}>
-					<SceneB small={false} />
+					<SceneB />
 				</TransitionSeries.Sequence>
 			</TransitionSeries>
 		</AbsoluteFill>
@@ -77,14 +78,14 @@ export const LinearBlurTransitionDocThumb: React.FC = () => {
 		<AbsoluteFill style={{containerType: 'size'}}>
 			<TransitionSeries>
 				<TransitionSeries.Sequence durationInFrames={30}>
-					<SceneA small />
+					<ThumbSceneA />
 				</TransitionSeries.Sequence>
 				<TransitionSeries.Transition
 					presentation={linearBlur({})}
 					timing={linearTiming({durationInFrames: 30})}
 				/>
 				<TransitionSeries.Sequence durationInFrames={60}>
-					<SceneB small />
+					<ThumbSceneB />
 				</TransitionSeries.Sequence>
 			</TransitionSeries>
 		</AbsoluteFill>

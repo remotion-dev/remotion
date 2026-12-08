@@ -2,6 +2,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type {ReadDir} from '../functions/types';
 import {getEtagOfFile} from './get-etag';
+import {statSiteSymlinkSync} from './inspect-site-symlink';
+import {toPosixPath} from './to-posix-path';
 
 // Function to recursively read a directory and return a list of files
 // with their etags and file names
@@ -17,8 +19,9 @@ export const readDirectory: ReadDir = ({
 		if (file.startsWith('.DS_Store')) continue;
 
 		const filePath = path.join(dir, file);
+		const stat = fs.lstatSync(filePath);
 
-		if (fs.lstatSync(filePath).isDirectory()) {
+		if (stat.isDirectory()) {
 			etags = {
 				...etags,
 				...readDirectory({
@@ -31,17 +34,14 @@ export const readDirectory: ReadDir = ({
 			continue;
 		}
 
-		const relative = path
-			.relative(originalDir, filePath)
-			.split(path.sep)
-			.join('/');
+		const relative = toPosixPath(path.relative(originalDir, filePath));
 
-		if (fs.lstatSync(filePath).isSymbolicLink()) {
-			if (fs.statSync(filePath).isDirectory()) {
-				throw new Error(
-					`The directory ${originalDir} contains a symbolic link to a directory at ${relative}. Directory symbolic links are not supported when deploying a site.`,
-				);
-			}
+		if (stat.isSymbolicLink()) {
+			statSiteSymlinkSync({
+				context: 'site',
+				entryPath: filePath,
+				rootDir: originalDir,
+			});
 
 			const realPath = fs.realpathSync(filePath);
 

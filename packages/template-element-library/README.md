@@ -1,6 +1,6 @@
 # Remotion Element Library
 
-Use this React Router and Tailwind CSS starter to publish [Remotion Elements](https://www.remotion.dev/elements). The starter includes a prerendered static website, an authoring Studio, and four editable examples. For published catalogs, see [third-party Element libraries](https://www.remotion.dev/elements/libraries).
+Use this React Router and Tailwind CSS starter to publish your own [Element Library](https://www.remotion.dev/docs/elements). The starter includes a prerendered static website, an authoring Studio, and four editable examples. For published catalogs, see [Element Libraries](https://www.remotion.dev/elements/libraries).
 
 ## Develop
 
@@ -35,7 +35,7 @@ Do these steps to add an Element:
 
 The detail page, preview renderer, and Studio use the same source files. The gallery uses rendered previews. It does not use live Players.
 
-See the [Element guidelines](https://www.remotion.dev/docs/elements), [interactivity documentation](https://www.remotion.dev/docs/studio/interactivity), and [library integration guide](https://www.remotion.dev/docs/elements/libraries) for layout, assets, dependencies, and installation requirements.
+See the [Element best practices](https://www.remotion.dev/docs/elements/creating), [interactivity documentation](https://www.remotion.dev/docs/studio/interactivity), and [library integration guide](https://www.remotion.dev/docs/elements/libraries) for layout, assets, dependencies, and installation requirements.
 
 ## Element lint rules
 
@@ -45,10 +45,11 @@ See the [Element guidelines](https://www.remotion.dev/docs/elements), [interacti
 - `elements/self-contained` (error): Keep each Element in one source file. Do not use relative imports, absolute paths, or project aliases such as `@/`, `~/`, and `#`. Package imports are allowed; declare their dependencies in the registry. Computed import paths that cannot be resolved statically are rejected.
 - `elements/no-global-styles` (error): Use styles on the Element's own nodes, not stylesheet imports, `<style>` tags, stylesheet links, or direct mutations of `document.body.style` and `document.documentElement.style`.
 - `elements/interactive-name` (warning): Give `Interactive.*` nodes and supported Remotion media and sequence layers an explicit, nonempty `name`. Dynamic names are allowed.
+- `elements/editable-text` (warning): Keep text editable in Studio. Write fixed text inline as the only child of an `Interactive` text node such as `<Interactive.Div>`. Text in a plain tag, text next to other children or JSX comments, and text from a constant or template literal are read-only in Studio. Text that comes from a prop of the Element, including text formatted around the prop, must have a field in the `Interactive.create()` schema of its component, for example a `string` field or `...Interactive.childrenSchema`. The rule does not check text from data, such as captions.
 
 For example, use `<Img name="Photo" src={src} />` in the Element and supply the photo URL in the registry. Do not use `<Img src="https://example.com/photo.jpg" />` inside the Element.
 
-These checks catch common static patterns, not every possible runtime dependency or side effect. They do not validate registry dependencies or prove that a dynamic asset comes from props. Check installation in a clean Remotion project and review the result in Studio.
+These checks catch common static patterns, not every possible runtime dependency or side effect. They do not validate registry dependencies or prove that a dynamic asset comes from props. `elements/editable-text` does not follow text into helper components or props that are destructured in the function body. Check installation in a clean Remotion project and review the result in Studio.
 
 ## Render and upload previews
 
@@ -102,13 +103,15 @@ npm run preview
 
 The default build prerenders all Element pages from the registry. Publish `build/client` to a static host. See the [React Router prerendering guide](https://reactrouter.com/how-to/pre-rendering) for static hosting and fallback routing.
 
-Serve the website with HTTPS. Allow embedding in Remotion Studio. See the library integration guide for embedding requirements.
+Serve the website with HTTPS. Don't prevent other sites from embedding it in an iframe, because Remotion Studio embeds Element Libraries in Browse Elements. See [Test the integration](https://www.remotion.dev/docs/elements/libraries#5-test-the-integration) in the library integration guide.
 
 ## Markdown and agent discovery
 
 Each page with Markdown has a `<link rel="alternate" type="text/markdown">` tag. The tag gives the Markdown URL.
 
 Agents can follow `/index.md` from the homepage to find every Element. They do not need to guess URLs or run JavaScript.
+
+Each Element's Markdown starts its installation steps with [`npx remotion elements use`](https://www.remotion.dev/docs/cli/elements/use) and the absolute URL of the Element page. The prerendered Markdown cannot detect your domain, so set `SITE_URL` when you build, for example `SITE_URL=https://elements.example.com npm run build`. Without it, the static Markdown tells agents to use the URL of the Element page. With SSR, the Markdown uses the request URL.
 
 `app/routes.ts` registers the Markdown resource routes. HTML-only pages do not need a Markdown route.
 

@@ -32,10 +32,13 @@ export const containsLayoutSubtreeCanvas = (element: HTMLElement): boolean => {
 	);
 };
 
+const NATIVE_PAINT_TIMEOUT_MS = 5_000;
+
 export type HtmlInCanvasContext = {
 	layoutCanvas: HTMLCanvasWithLayoutSubtree;
 	ctx: Canvas2DWithDrawElement;
 	wasDrawable: boolean;
+	paintTimedOut: boolean;
 };
 
 /**
@@ -48,11 +51,13 @@ export const setupHtmlInCanvas = ({
 	div,
 	width,
 	height,
+	pixelDensity,
 }: {
 	wrapper: HTMLDivElement;
 	div: HTMLDivElement;
 	width: number;
 	height: number;
+	pixelDensity: number;
 }): HtmlInCanvasContext | null => {
 	if (!supportsNativeHtmlInCanvas()) {
 		return null;
@@ -64,8 +69,8 @@ export const setupHtmlInCanvas = ({
 	layoutCanvas.setAttribute('content', 'drawable');
 	layoutCanvas.layoutSubtree = true;
 
-	layoutCanvas.width = width;
-	layoutCanvas.height = height;
+	layoutCanvas.width = Math.ceil(width * pixelDensity);
+	layoutCanvas.height = Math.ceil(height * pixelDensity);
 	layoutCanvas.style.position = 'absolute';
 	layoutCanvas.style.top = '0';
 	layoutCanvas.style.left = '0';
@@ -80,11 +85,13 @@ export const setupHtmlInCanvas = ({
 	const maybeCtx = layoutCanvas.getContext(
 		'2d',
 	) as Canvas2DWithDrawElement | null;
-	if (!maybeCtx || typeof maybeCtx.drawElementImage !== 'function') {
-		return null;
-	}
-
-	if (typeof layoutCanvas.requestPaint !== 'function') {
+	if (
+		!maybeCtx ||
+		typeof maybeCtx.drawElementImage !== 'function' ||
+		typeof layoutCanvas.requestPaint !== 'function'
+	) {
+		layoutCanvas.width = 0;
+		layoutCanvas.height = 0;
 		return null;
 	}
 
@@ -94,13 +101,15 @@ export const setupHtmlInCanvas = ({
 	layoutCanvas.appendChild(div);
 	wrapper.appendChild(layoutCanvas);
 
-	return {layoutCanvas, ctx: maybeCtx, wasDrawable};
+	return {layoutCanvas, ctx: maybeCtx, wasDrawable, paintTimedOut: false};
 };
 
 const waitForPaint = (
-	layoutCanvas: HTMLCanvasWithLayoutSubtree,
+	htmlInCanvasContext: HtmlInCanvasContext,
 	signal: AbortSignal | null,
+	timeoutInMilliseconds: number,
 ): Promise<void> => {
+	const {layoutCanvas} = htmlInCanvasContext;
 	return new Promise((resolve, reject) => {
 		let paintTimer: ReturnType<typeof setTimeout> | null = null;
 		let onPaint: () => void = () => undefined;
@@ -124,6 +133,10 @@ const waitForPaint = (
 			// so WebGL context eviction cannot destroy a texture layer during commit.
 			// Remove this workaround once the Chromium fix ships in supported Chrome versions.
 			// https://github.com/remotion-dev/remotion/issues/12293
+			if (paintTimer !== null) {
+				clearTimeout(paintTimer);
+			}
+
 			paintTimer = setTimeout(() => {
 				cleanup();
 				resolve();
@@ -137,6 +150,15 @@ const waitForPaint = (
 
 		layoutCanvas.addEventListener('paint', onPaint, {once: true});
 		signal?.addEventListener('abort', onAbort, {once: true});
+		paintTimer = setTimeout(() => {
+			cleanup();
+			htmlInCanvasContext.paintTimedOut = true;
+			reject(
+				new Error(
+					`Native canvas paint timed out after ${timeoutInMilliseconds}ms`,
+				),
+			);
+		}, timeoutInMilliseconds);
 		try {
 			layoutCanvas.requestPaint!();
 		} catch (error) {
@@ -159,12 +181,16 @@ export const drawWithHtmlInCanvas = async ({
 	scaledWidth,
 	scaledHeight,
 	signal,
+	transparent,
+	timeoutInMilliseconds,
 }: {
 	htmlInCanvasContext: HtmlInCanvasContext;
 	element: HTMLElement;
 	scaledWidth: number;
 	scaledHeight: number;
 	signal: AbortSignal | null;
+	transparent: boolean;
+	timeoutInMilliseconds: number | null;
 }): Promise<OffscreenCanvasRenderingContext2D> => {
 	const {ctx, layoutCanvas} = htmlInCanvasContext;
 
@@ -176,15 +202,23 @@ export const drawWithHtmlInCanvas = async ({
 		layoutCanvas.height = scaledHeight;
 	}
 
-	await waitForPaint(layoutCanvas, signal);
+	await waitForPaint(
+		htmlInCanvasContext,
+		signal,
+		timeoutInMilliseconds ?? NATIVE_PAINT_TIMEOUT_MS,
+	);
 
 	ctx.reset();
 	ctx.drawElementImage(element, 0, 0, scaledWidth, scaledHeight);
 
 	const offscreen = new OffscreenCanvas(scaledWidth, scaledHeight);
-	const offCtx = offscreen.getContext('2d');
+	const offCtx = offscreen.getContext('2d', {alpha: transparent});
 	if (!offCtx) {
 		throw new Error('Could not get offscreen context');
+	}
+
+	if (!transparent) {
+		offCtx.fillRect(0, 0, scaledWidth, scaledHeight);
 	}
 
 	offCtx.drawImage(layoutCanvas, 0, 0);
@@ -202,6 +236,8 @@ export const teardownHtmlInCanvas = ({
 }) => {
 	const {layoutCanvas, wasDrawable} = htmlInCanvasContext;
 	layoutCanvas.removeChild(div);
+	layoutCanvas.width = 0;
+	layoutCanvas.height = 0;
 	wrapper.removeChild(layoutCanvas);
 	wrapper.appendChild(div);
 	if (!wasDrawable) {

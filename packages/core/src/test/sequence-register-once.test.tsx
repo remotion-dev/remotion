@@ -470,22 +470,35 @@ test('Sequence registers its documentation link', () => {
 	);
 });
 
-test('Sequence registers its wrapper element for Studio outlines', () => {
+test('Sequence uses its wrapper for Studio outlines unless refForOutline is supplied', () => {
 	const registeredSequences: TSequence[] = [];
 	const ref = React.createRef<HTMLDivElement>();
+	const innerRef = React.createRef<HTMLSpanElement>();
 
-	render(
+	const renderSequence = (
+		refForOutline: React.RefObject<Element | null> | null,
+	) => (
 		<SequenceTestWrapper
 			onRegisterSequence={(sequence) => {
 				registeredSequences.push(sequence);
 			}}
 		>
-			<Sequence ref={ref}>hi</Sequence>
-		</SequenceTestWrapper>,
+			<Sequence ref={ref} refForOutline={refForOutline}>
+				<span ref={innerRef}>hi</span>
+			</Sequence>
+		</SequenceTestWrapper>
 	);
 
+	const {rerender} = render(renderSequence(null));
 	expect(registeredSequences[0]?.refForOutline?.current?.tagName).toBe('DIV');
 	expect(registeredSequences[0]?.refForOutline?.current).toBe(ref.current);
+
+	rerender(renderSequence(innerRef));
+	expect(registeredSequences.at(-1)?.refForOutline).toBe(innerRef);
+	expect(innerRef.current?.parentElement).toBe(ref.current);
+
+	rerender(renderSequence(null));
+	expect(registeredSequences.at(-1)?.refForOutline?.current).toBe(ref.current);
 });
 
 test('Sequence ignores outlineRef and outlines its wrapper', () => {
@@ -877,9 +890,9 @@ test('Named Img components keep the default documentation link', () => {
 	);
 });
 
-test('Img exposes non-keyframable premounting schema fields', () => {
-	expect(imgSchema.premountFor.keyframable).toBe(false);
-	expect(imgSchema.postmountFor.keyframable).toBe(false);
+test('Img does not expose premounting schema fields by default', () => {
+	expect(imgSchema).not.toHaveProperty('premountFor');
+	expect(imgSchema).not.toHaveProperty('postmountFor');
 });
 
 test('Img hides the image while premounted and postmounted', () => {
@@ -1035,9 +1048,9 @@ test('AnimatedImage registers an automatic Studio outline', () => {
 	).toEqual([]);
 });
 
-test('AnimatedImage exposes non-keyframable premounting schema fields', () => {
-	expect(animatedImageSchema.premountFor.keyframable).toBe(false);
-	expect(animatedImageSchema.postmountFor.keyframable).toBe(false);
+test('AnimatedImage does not expose premounting schema fields by default', () => {
+	expect(animatedImageSchema).not.toHaveProperty('premountFor');
+	expect(animatedImageSchema).not.toHaveProperty('postmountFor');
 });
 
 test('AnimatedImage applies crop props to its canvas', () => {

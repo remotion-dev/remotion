@@ -16,6 +16,7 @@ import {TableOfContents as LayoutUtilsTableOfContents} from '../../docs/layout-u
 import {TableOfContents as LicensingTableOfContents} from '../../docs/licensing/TableOfContents';
 import {TableOfContents as LightLeaksTableOfContents} from '../../docs/light-leaks/table-of-contents';
 import {TableOfContents as LottieTableOfContents} from '../../docs/lottie/table-of-contents';
+import {TableOfContents as LutsTableOfContents} from '../../docs/luts/table-of-contents';
 import {TableOfContents as MacCursorsTableOfContents} from '../../docs/mac-cursors/table-of-contents';
 import {TableOfContents as MediaParserTableOfContents} from '../../docs/media-parser/TableOfContents';
 import {TableOfContents as MediaUtilsTableOfContents} from '../../docs/media-utils/table-of-contents';
@@ -129,6 +130,9 @@ export const TableOfContents: React.FC = () => {
 			<h2>@remotion/lottie</h2>
 			<p>Include a Lottie animation in your video</p>
 			<LottieTableOfContents apisOnly />
+			<h2>@remotion/luts</h2>
+			<p>Color grade presets (LUTs)</p>
+			<LutsTableOfContents />
 			<h2>@remotion/mac-cursors</h2>
 			<p>Render macOS and custom CSS cursors.</p>
 			<MacCursorsTableOfContents />
@@ -138,7 +142,7 @@ export const TableOfContents: React.FC = () => {
 				videos.
 			</p>
 			<NewVideoTableOfContents />
-			<h2>@remotion/media-parser</h2>
+			<h2>@remotion/media-parser (deprecated)</h2>
 			<p>A pure JavaScript library for parsing video files</p>
 			<MediaParserTableOfContents />
 			<h2>@remotion/media-utils</h2>
@@ -204,7 +208,7 @@ export const TableOfContents: React.FC = () => {
 			<h2>@remotion/video-matting</h2>
 			<p>Separate video into base and foreground layers</p>
 			<VideoMattingTableOfContents />
-			<h2>@remotion/webcodecs</h2>
+			<h2>@remotion/webcodecs (deprecated)</h2>
 			<p>Converting media using WebCodecs</p>
 			<WebcodecsTableOfContents />
 			<h2>@remotion/whisper-webgpu</h2>

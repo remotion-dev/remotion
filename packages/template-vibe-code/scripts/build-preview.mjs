@@ -11,7 +11,7 @@
 //    transpiled) and works with both Turbopack and webpack.
 
 import { build } from "esbuild";
-import { copyFile, mkdir } from "node:fs/promises";
+import { copyFile, mkdir, realpath } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,6 +46,20 @@ await mkdir(compilerDir, { recursive: true });
 for (const asset of compilerAssets) {
   await copyFile(path.join(compilerDist, asset), path.join(compilerDir, asset));
 }
+
+// The binary belongs to a dependency of pi-codemode and is installed next to
+// it.
+await copyFile(
+  path.join(
+    await realpath(
+      fileURLToPath(
+        import.meta.resolve("@earendil-works/pi-codemode/portable"),
+      ),
+    ),
+    "../../../../quickjs-wasi/quickjs.wasm",
+  ),
+  path.join(compilerDir, "quickjs.wasm"),
+);
 
 console.log(
   `Built public/preview.js and public/compiler in ${Date.now() - start}ms`,

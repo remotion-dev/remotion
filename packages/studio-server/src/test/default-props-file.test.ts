@@ -161,6 +161,7 @@ test('saving default props only writes and undoes the registering file', async (
 		sendEventToClientId: () => true,
 		router: () => Promise.resolve(),
 		closeConnections: () => Promise.resolve(),
+		getClientIds: () => [],
 		addNewClientListener: () => () => undefined,
 	});
 	const handlerOptions = <T>(input: T) => ({
@@ -201,7 +202,9 @@ test('saving default props only writes and undoes the registering file', async (
 		expect(readFileSync(files.root, 'utf-8')).toBe(rootContents);
 		expect(readFileSync(files.other, 'utf-8')).toBe(otherContents);
 
-		const undoResponse = await undoHandler(handlerOptions({}));
+		const undoResponse = await undoHandler(
+			handlerOptions({expectedEntryId: getUndoStack().at(-1)!.id}),
+		);
 		expect(undoResponse.success).toBe(true);
 		expect(readFileSync(files.showcase, 'utf-8')).toBe(showcaseContents);
 		expect(readFileSync(files.root, 'utf-8')).toBe(rootContents);
@@ -228,6 +231,7 @@ test('keeps each client subscribed to its own default-props file', async () => {
 		},
 		router: () => Promise.resolve(),
 		closeConnections: () => Promise.resolve(),
+		getClientIds: () => [],
 		addNewClientListener: () => () => undefined,
 	});
 

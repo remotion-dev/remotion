@@ -43,7 +43,7 @@ Remotion is extensively documented over 1,200 pages.
 - Get Started
   - [Installation](https://remotion.dev/docs)
   - [Your first video](https://remotion.dev/docs/your-first-video)
-  - [Agent Skills](https://www.remotion.dev/docs/ai/skills)
+  - [Agent Skills](https://www.remotion.dev/docs/agents/skills)
   - [Templates](https://remotion.dev/templates)
 - Making videos
   - [Elements](https://remotion.dev/elements)
@@ -73,7 +73,7 @@ Remotion is extensively documented over 1,200 pages.
   - Follow us on [X](https://x.com/remotion), [YouTube](https://youtube.com/@remotion_dev), [Instagram](https://instagram.com/remotion), [LinkedIn](https://linkedin.com/company/remotion)
 - Commercial
   - [License](https://remotion.dev/license)
-  - [Store](https://remotion.pro/store)
+  - [Store](https://www.remotion.dev/store)
   - [About Remotion](https://remotion.dev/about)
   - [Showcase](https://remotion.dev/showcase)
 - Help

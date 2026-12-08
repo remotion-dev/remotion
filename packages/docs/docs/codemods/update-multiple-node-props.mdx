@@ -50,6 +50,8 @@ The [`NodeReference`](/docs/codemods#node-references) to edit, containing `fileP
 
 A non-empty record of prop values, such as `{from: 30, 'style.opacity': 0.5}`. A value of `undefined` removes a prop. Only one level of nested keys is supported. Computed props, including values potentially overridden by a spread, are rejected. Supply exactly one of `props` or `updates` for each edit.
 
+For transition nodes, the same [transition timing rules as `updateNodeProps()`](/docs/codemods/update-node-props#transition-timing) apply to both forms.
+
 #### updates?
 
 A non-empty array of [structured prop updates](/docs/codemods/update-node-props#updates) for edits that need default values or other update metadata. This form permits explicitly replacing computed prop values. Supply this instead of `props`.
@@ -70,13 +72,15 @@ If any edit fails, no updated project is returned and the input project remains 
 
 ## Return value
 
+Returns an object with the following properties.
+
 ### changes
 
 An array of `{filePath, previousContents, nextContents}` file changes. A `null` content value indicates a created or deleted file.
 
 ### nodePathRemappings
 
-An array of `{filePath, oldNodePath, newNodePath}` mappings. See [node references](/docs/codemods#node-references).
+An array of `{filePath, oldNodePath, newNodePath}` mappings. A `null` old path indicates an insertion; a `null` new path indicates removal. Apply these mappings to references from the input project. See [node references](/docs/codemods#node-references).
 
 ### updatedNodes
 
@@ -84,11 +88,15 @@ Updated node references in the same order as the requested edits.
 
 ### results
 
-Per-node edit details in the same order as the requested edits: `oldValueStrings`, `logLine`, `removedProps`, and `newNodePath`. See [`updateNodeProps()`](/docs/codemods/update-node-props).
+Per-node edit details in the same order as the requested edits: `oldValueStrings`, `removedProps`, `logLine`, and `newNodePath`. See [`updateNodeProps()`](/docs/codemods/update-node-props).
 
 ### formatted
 
 `true` when the operation succeeds.
+
+## Errors
+
+Throws when a reference cannot be resolved, a prop key is invalid, a `props` entry targets a computed prop, or the requested edit is unsupported. Failed edits leave the input project unchanged.
 
 ## Compatibility
 
@@ -98,3 +106,4 @@ Per-node edit details in the same order as the requested edits: `oldValueStrings
 
 - [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/codemods/src/update-node-props.ts)
 - [`@remotion/codemods`](/docs/codemods)
+- [`updateNodeProps()`](/docs/codemods/update-node-props)

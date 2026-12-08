@@ -11,7 +11,10 @@ import {
 	staticFileRef,
 	StudioProtocolInternals,
 } from '@remotion/studio-protocol';
+import type {BrowserStudioOperations} from '@remotion/studio-shared';
 import {strFromU8, unzipSync} from 'fflate';
+import {captureTrackDropFailureEvidence} from './track-drop-failure-evidence';
+import {isTrackDropPreviewAboveRuler} from './track-drop-paint-order';
 
 const localImagePath = fileURLToPath(
 	new URL('../../agent-plugin/assets/logo.png', import.meta.url),
@@ -29,9 +32,10 @@ const dropLocalFile = async ({
 	page: Page;
 	target: Locator;
 }) => {
+	await target.scrollIntoViewIfNeeded();
 	const box = await target.boundingBox();
 	if (box === null) {
-		throw new Error('Browser Studio drop target has no bounding box');
+		throw new Error('remotion.new drop target has no bounding box');
 	}
 
 	const client = await page.context().newCDPSession(page);
@@ -120,7 +124,7 @@ test('selects a composition inserted from the Add composition dialog', async ({
 	await expect(insertedComposition).toHaveCSS('opacity', '1');
 });
 
-test('loads Browser Studio, opens external links, and can add, delete, and duplicate', async ({
+test('loads remotion.new, opens external links, and can add, delete, and duplicate', async ({
 	page,
 }) => {
 	const pageErrors: Error[] = [];
@@ -250,9 +254,9 @@ test('loads Browser Studio, opens external links, and can add, delete, and dupli
 			await expect(
 				fileMenu.getByText('New folder...', {exact: true}),
 			).toBeVisible();
-			await expect(fileMenu.getByRole('separator')).toHaveCount(0, {
-				timeout: 1000,
-			});
+			await expect(
+				fileMenu.getByText('Import OpenTimeline...', {exact: true}),
+			).toBeVisible();
 			await expect(
 				studio.getByRole('button', {
 					name: 'Open in File Manager',
@@ -510,7 +514,7 @@ test('loads Browser Studio, opens external links, and can add, delete, and dupli
 	expect(studioApiRequests).toEqual([]);
 });
 
-test('loads Browser Studio from one immutable release artifact set', async ({
+test('loads remotion.new from one immutable release artifact set', async ({
 	page,
 }) => {
 	const releasePackageRequests: string[] = [];
@@ -646,7 +650,7 @@ export const Root = () => <Composition id="OpfsComp" component={OpfsComposition}
 
 	const studioFrame = page.frames().find((frame) => frame !== page.mainFrame());
 	if (!studioFrame) {
-		throw new Error('Could not find the Browser Studio frame');
+		throw new Error('Could not find the remotion.new frame');
 	}
 
 	const rangeResult = await studioFrame.evaluate(async () => {
@@ -662,11 +666,13 @@ export const Root = () => <Composition id="OpfsComp" component={OpfsComposition}
 	});
 	expect(rangeResult).toEqual({body: '<svg', status: 206});
 
-	await studioFrame.evaluate(async () => {
-		await window.remotion_browserStudio.writeStaticFile({
+	const temporaryHistoryEntryId = await studioFrame.evaluate(async () => {
+		const operations = window.remotion_browserStudio;
+		await operations.writeStaticFile({
 			contents: new TextEncoder().encode('temporary').buffer,
 			filePath: 'temporary.txt',
 		});
+		return operations.getSourceHistory().undo.at(-1)!.id;
 	});
 	await expect
 		.poll(() =>
@@ -688,10 +694,10 @@ export const Root = () => <Composition id="OpfsComp" component={OpfsComposition}
 					| undefined
 			)?.key,
 	);
-	await studioFrame.evaluate(async () => {
-		await window.remotion_browserStudio.undo();
-		await window.remotion_browserStudio.redo();
-	});
+	await studioFrame.evaluate(async (expectedEntryId) => {
+		await window.remotion_browserStudio.undo({expectedEntryId});
+		await window.remotion_browserStudio.redo({expectedEntryId});
+	}, temporaryHistoryEntryId);
 	await expect
 		.poll(() =>
 			page.evaluate(
@@ -704,13 +710,13 @@ export const Root = () => <Composition id="OpfsComp" component={OpfsComposition}
 			),
 		)
 		.toBe(temporaryKey);
-	await studioFrame.evaluate(async () => {
-		await window.remotion_browserStudio.undo();
+	await studioFrame.evaluate(async (expectedEntryId) => {
+		await window.remotion_browserStudio.undo({expectedEntryId});
 		await window.remotion_browserStudio.writeStaticFile({
 			contents: new TextEncoder().encode('kept').buffer,
 			filePath: 'kept.txt',
 		});
-	});
+	}, temporaryHistoryEntryId);
 	const retainedKeys = await page.evaluate(() => {
 		const publicFiles = window.__browserStudioProject.publicFiles as
 			| Record<string, {key?: string}>
@@ -724,7 +730,7 @@ export const Root = () => <Composition id="OpfsComp" component={OpfsComposition}
 				page.evaluate(async () => {
 					const storage = window.__browserStudioProject.publicFileStorage;
 					if (!storage) {
-						throw new Error('Expected Browser Studio project storage');
+						throw new Error('Expected remotion.new project storage');
 					}
 
 					const root = await navigator.storage.getDirectory();
@@ -810,9 +816,10 @@ export const Root = () => <Composition id="OpfsComp" component={OpfsComposition}
 	expect(remainingProjectDirectories).not.toContain(previousDirectoryName);
 });
 
-test('drops a local image onto the canvas and imports it into the virtual project', async ({
+test('drops assets onto canvas and Tracks and moves clips with undo and redo', async ({
 	page,
 }) => {
+	await page.setViewportSize({width: 1600, height: 1000});
 	const studioApiRequests: string[] = [];
 	page.on('request', (request) => {
 		const requestUrl = new URL(request.url());
@@ -873,13 +880,125 @@ test('drops a local image onto the canvas and imports it into the virtual projec
 			publicFileSize: expect.any(Number),
 		});
 
+	const timeline = studio.getByRole('region', {name: 'Timeline', exact: true});
+	const addTrack = async () => {
+		const box = await timeline.boundingBox();
+		if (!box) throw new Error('Timeline is not visible');
+		await timeline.click({
+			button: 'right',
+			position: {x: box.width - 30, y: box.height - 10},
+		});
+		await studio.getByRole('button', {name: 'Add Track', exact: true}).click();
+	};
+
+	await addTrack();
+	const track = studio.locator('[data-track-drop-target]').first();
+	await expect(track).toBeAttached();
+	const image = studio.locator(
+		'[data-timeline-marquee-item][aria-label="<CanvasImage>"]',
+	);
+	const imageBox = await image.boundingBox();
+	const trackBox = await track.boundingBox();
+	if (!imageBox || !trackBox) throw new Error('Expected an image and Track');
+	await page.mouse.move(
+		imageBox.x + Math.min(25, imageBox.width / 2),
+		imageBox.y + imageBox.height / 2,
+	);
+	await page.mouse.down();
+	await page.mouse.move(
+		imageBox.x + Math.min(25, imageBox.width / 2),
+		trackBox.y + trackBox.height / 2,
+		{steps: 10},
+	);
+	await page.mouse.up();
+	const readComposition = () =>
+		page.evaluate(
+			() => window.__browserStudioProject.files['/project/src/Composition.tsx'],
+		);
+	await expect
+		.poll(readComposition)
+		.toMatch(/<Track[\s>][\s\S]*<Sequence[\s>][\s\S]*<CanvasImage/);
+	await expect(
+		studio.getByText('Moving into Track...', {exact: true}),
+	).toBeHidden();
+	const movedSource = await readComposition();
+	const undoOrRedo = async (shortcut: string) => {
+		const refresh = studio
+			.locator('body')
+			.evaluate(
+				() =>
+					new Promise<void>((resolve) => {
+						window.addEventListener(
+							'remotion-react-refresh-finished',
+							() => resolve(),
+							{once: true},
+						);
+					}),
+			)
+			.catch((error: unknown) => {
+				if (
+					!(error instanceof Error) ||
+					!error.message.includes('Execution context was destroyed')
+				)
+					throw error;
+			});
+		await Promise.all([refresh, studio.locator('body').press(shortcut)]);
+		await expect(timeline).toBeVisible();
+	};
+
+	await undoOrRedo('ControlOrMeta+z');
+	await expect.poll(readComposition).not.toBe(movedSource);
+	await undoOrRedo('ControlOrMeta+Shift+z');
+	await expect.poll(readComposition).toBe(movedSource);
+	await expect(track).toBeVisible();
+	const movedImage = studio
+		.locator('[data-timeline-marquee-item][aria-label="<CanvasImage>"]')
+		.first();
+	const expandTrack = studio
+		.getByRole('button', {name: /Expand children of.*Track/})
+		.first();
+	await expect
+		.poll(
+			async () => {
+				const imageVisible = await movedImage.isVisible();
+				const expandVisible = await expandTrack.isVisible();
+				return imageVisible || expandVisible;
+			},
+			{timeout: 10_000},
+		)
+		.toBe(true);
+	if (await expandTrack.isVisible()) await expandTrack.click();
+	await expect(movedImage).toBeVisible({timeout: 10_000});
+	await dropLocalFile({filePath: localImagePath, page, target: track});
+	await expect(
+		studio.getByText(/Could not add asset: This item would overlap/),
+	).toBeVisible();
+	expect(await readComposition()).toBe(movedSource);
+	const firstTrackId = await track.getAttribute('data-track-drop-target');
+	await addTrack();
+	await expect
+		.poll(
+			async () =>
+				(await readComposition()).match(/<Track(?:\s|>)/g)?.length ?? 0,
+		)
+		.toBe(2);
+	await expect
+		.poll(() =>
+			studio
+				.locator('[data-track-drop-target]')
+				.last()
+				.getAttribute('data-track-drop-target'),
+		)
+		.not.toBe(firstTrackId);
+	const secondTrack = studio.locator('[data-track-drop-target]').last();
+	await expect(secondTrack).toBeVisible();
 	await dropLocalFile({
 		filePath: localVideoPath,
 		page,
-		target: canvas,
+		target: secondTrack,
 	});
 	await expect(
-		studio.getByRole('button', {name: 'framer.webm', exact: true}),
+		studio.getByRole('group', {name: 'framer.webm', exact: true}),
 	).toBeVisible();
 	await expect
 		.poll(() =>
@@ -890,6 +1009,111 @@ test('drops a local image onto the canvas and imports it into the virtual projec
 			),
 		)
 		.toBe(true);
+	const finalSource = await readComposition();
+	expect(finalSource.indexOf('staticFile("framer.webm")')).toBeLessThan(
+		finalSource.lastIndexOf('</Track>'),
+	);
+	await page.screenshot({path: test.info().outputPath('track-drop.png')});
+
+	await addTrack();
+	await studio.locator('body').evaluate(async () => {
+		for (let index = 0; index < 12; index++) {
+			const result =
+				await window.remotion_browserStudio.insertCompositionElement({
+					compositionFile: '/project/src/Composition.tsx',
+					compositionId: 'MyComp',
+					from: null,
+					track: null,
+					element: {
+						type: 'component',
+						componentName: 'Sequence',
+						importName: 'Sequence',
+						importPath: 'remotion',
+						props: [{name: 'name', value: `Filler ${index}`}],
+						position: null,
+					},
+				});
+			if (!result.success) throw new Error(result.reason);
+		}
+	});
+	await expect(
+		studio.getByRole('group', {name: 'Filler 11', exact: true}).last(),
+	).toBeVisible();
+	const scrollArea = timeline.locator('.__remotion-vertical-scrollbar').first();
+	await expect
+		.poll(() =>
+			scrollArea.evaluate(
+				(element) => element.scrollHeight - element.clientHeight,
+			),
+		)
+		.toBeGreaterThan(200);
+	await scrollArea.evaluate((element) => {
+		element.scrollTop = 0;
+	});
+	const source = studio.locator(
+		'[data-timeline-marquee-item][aria-label="Filler 0"]',
+	);
+	await expect(source).toBeInViewport();
+	const destination = studio.locator('[data-track-drop-target]').last();
+	await expect(destination).toBeInViewport();
+	const destinationBox = await destination.boundingBox();
+	const sourceBox = await source.boundingBox();
+	const timelineBox = await timeline.boundingBox();
+	const rulerBox = await timeline
+		.locator('[data-timeline-ruler]')
+		.boundingBox();
+	if (!destinationBox || !sourceBox || !timelineBox || !rulerBox)
+		throw new Error('Expected the source, destination and timeline');
+	const rulerBottom = rulerBox.y + rulerBox.height;
+	const sourceX = sourceBox.x + Math.min(25, sourceBox.width / 2);
+	const beforeRejectedDrop = await readComposition();
+	await page.mouse.move(sourceX, sourceBox.y + sourceBox.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(sourceX, destinationBox.y + destinationBox.height / 2, {
+		steps: 10,
+	});
+	const preview = destination.locator('[data-timeline-track-drop-preview]');
+	await expect(preview).toBeVisible({timeout: 10_000});
+	await scrollArea.evaluate(
+		(element, scrollTop) => {
+			element.scrollTop = scrollTop;
+		},
+		destinationBox.y - rulerBottom + 12,
+	);
+	await expect
+		.poll(() => destination.boundingBox().then((box) => box?.y ?? Infinity))
+		.toBeLessThan(rulerBottom);
+	const paintsOverRuler = await preview.evaluate(isTrackDropPreviewAboveRuler);
+	if (paintsOverRuler) {
+		try {
+			await captureTrackDropFailureEvidence({
+				page,
+				preview,
+				rulerBottom,
+				testInfo: test.info(),
+			});
+		} catch (error) {
+			await test
+				.info()
+				.attach('track-drop-evidence-error', {
+					body: String(error),
+					contentType: 'text/plain',
+				})
+				.catch(() => undefined);
+		}
+	}
+
+	expect(paintsOverRuler).toBe(false);
+	await page.screenshot({
+		path: test.info().outputPath('track-drop-clipped.png'),
+	});
+	await page.mouse.move(sourceX, rulerBottom - 2, {steps: 5});
+	await expect(preview).toHaveCount(0);
+	await page.mouse.up();
+	await expect(
+		studio.getByText('Moving into Track...', {exact: true}),
+	).toBeHidden();
+	expect(await readComposition()).toBe(beforeRejectedDrop);
 	expect(studioApiRequests).toEqual([]);
 });
 
@@ -956,6 +1180,123 @@ test('drops a local file into the virtual Assets folder', async ({page}) => {
 	expect(studioApiRequests).toEqual([]);
 });
 
+test('previews effects and chains edits while browser persistence is delayed', async ({
+	page,
+}) => {
+	await page.goto('/');
+	const studio = page.frameLocator('iframe');
+	await waitForBrowserStudioOperations(studio);
+	await studio.getByRole('button', {name: 'Add Solid', exact: true}).click();
+	await studio.getByRole('button', {name: 'Add effect', exact: true}).click();
+	await studio.getByPlaceholder('Search effects...').fill('brightness');
+	await expect(
+		studio.getByRole('img', {
+			name: 'brightness() on the selected element',
+			exact: true,
+		}),
+	).toBeVisible();
+	await studio
+		.getByRole('button', {name: 'Add brightness() effect', exact: true})
+		.click();
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					window.__browserStudioProject.files['/project/src/Composition.tsx'],
+			),
+		)
+		.toMatch(/effects=\{\[\s*brightness\(/);
+	await expect(
+		studio.getByRole('button', {name: 'Collapse brightness() section'}),
+	).toBeVisible();
+	const savedSource = await page.evaluate(
+		() => window.__browserStudioProject.files['/project/src/Composition.tsx'],
+	);
+	await studio.locator('body').evaluate(() => {
+		const studioWindow = window as typeof window & {
+			remotion_browserStudio: BrowserStudioOperations;
+			__releaseEffectPersistence: () => void;
+		};
+		const operations = studioWindow.remotion_browserStudio;
+		const {withHistoryId} = operations;
+		let first = true;
+		const gate = new Promise<void>((resolve) => {
+			studioWindow.__releaseEffectPersistence = resolve;
+		});
+		operations.withHistoryId = (id) => {
+			const scoped = withHistoryId(id);
+			if (!scoped.effects)
+				throw new Error('remotion.new effect editing is unavailable');
+			const {duplicateEffects} = scoped.effects;
+			scoped.effects.duplicateEffects = async (params) => {
+				if (first) {
+					first = false;
+					await gate;
+				}
+
+				return duplicateEffects(params);
+			};
+
+			return scoped;
+		};
+	});
+	const effects = studio.getByRole('region', {name: 'Effects', exact: true});
+	const brightness = effects.getByRole('group', {
+		name: 'brightness()',
+		exact: true,
+	});
+	try {
+		await brightness.click({button: 'right'});
+		await studio
+			.getByRole('button', {name: 'Duplicate', exact: true})
+			.last()
+			.click();
+		await expect(brightness).toHaveCount(2, {timeout: 1_000});
+		await page.keyboard.press('ControlOrMeta+d');
+		await expect(brightness).toHaveCount(3, {timeout: 1_000});
+		await page.keyboard.press('Backspace');
+		await expect(brightness).toHaveCount(2, {timeout: 1_000});
+		await studio.getByRole('button', {name: 'Add effect', exact: true}).click();
+		await studio.getByPlaceholder('Search effects...').fill('wave');
+		await studio
+			.getByRole('button', {name: 'Add wave() effect', exact: true})
+			.click();
+		const wave = effects.getByRole('group', {name: 'wave()', exact: true});
+		await expect(wave).toHaveCount(1, {timeout: 1_000});
+		expect(
+			await page.evaluate(
+				() =>
+					window.__browserStudioProject.files['/project/src/Composition.tsx'],
+			),
+		).toBe(savedSource);
+		await studio.locator('body').evaluate(() => {
+			(
+				window as typeof window & {__releaseEffectPersistence: () => void}
+			).__releaseEffectPersistence();
+		});
+		await expect
+			.poll(() =>
+				page.evaluate(() => {
+					const source =
+						window.__browserStudioProject.files['/project/src/Composition.tsx'];
+					return {
+						brightness: source.match(/brightness\(/g)?.length ?? 0,
+						wave: source.match(/wave\(/g)?.length ?? 0,
+					};
+				}),
+			)
+			.toEqual({brightness: 2, wave: 1});
+		await expect(brightness).toHaveCount(2);
+		await expect(wave).toHaveCount(1);
+	} finally {
+		await studio.locator('body').evaluate(() => {
+			(
+				window as typeof window & {__releaseEffectPersistence: () => void}
+			).__releaseEffectPersistence();
+		});
+	}
+});
+
 test('installs packages without a server API and preserves undo, redo, and HMR', async ({
 	page,
 }) => {
@@ -974,6 +1315,18 @@ test('installs packages without a server API and preserves undo, redo, and HMR',
 	const studio = page.frameLocator('iframe');
 	await expect(studio.locator('[data-compname="MyComp"]')).toBeVisible();
 	await waitForBrowserStudioOperations(studio);
+	const expandRightSidebar = studio.getByRole('button', {
+		name: 'Expand right sidebar',
+	});
+	if (await expandRightSidebar.isVisible()) await expandRightSidebar.click();
+	const solid = studio.locator(
+		'[data-timeline-marquee-item][aria-label="<Solid>"]',
+	);
+	await studio.getByRole('button', {name: 'Add Solid', exact: true}).click();
+	await expect(solid).toBeVisible();
+	await studio.getByRole('button', {name: 'Undo', exact: true}).click();
+	await expect(solid).toHaveCount(0);
+
 	await studio.locator('body').evaluate(() => {
 		(
 			window as typeof window & {
@@ -991,29 +1344,24 @@ test('installs packages without a server API and preserves undo, redo, and HMR',
 	await expect(
 		studio.getByText('Installed package successfully.'),
 	).toBeVisible();
-	await expect
-		.poll(() =>
-			page.evaluate(() => {
-				const browserWindow = window as typeof window & {
-					__browserStudioProject: {files: Record<string, string>};
-					__browserStudioRemotionVersion: string;
-				};
-				const packageJson = JSON.parse(
-					browserWindow.__browserStudioProject.files['/project/package.json'],
-				) as {dependencies: Record<string, string>};
-				return packageJson.dependencies['@remotion/google-fonts'];
-			}),
-		)
-		.toBe(
-			await page.evaluate(
-				() =>
-					(
-						window as typeof window & {
-							__browserStudioRemotionVersion: string;
-						}
-					).__browserStudioRemotionVersion,
-			),
-		);
+	const installedVersion = () =>
+		page.evaluate(() => {
+			const {__browserStudioProject} = window as typeof window & {
+				__browserStudioProject: {files: Record<string, string>};
+			};
+			const manifest = JSON.parse(
+				__browserStudioProject.files['/project/package.json'],
+			) as {
+				dependencies: Record<string, string>;
+			};
+			return manifest.dependencies['@remotion/google-fonts'];
+		});
+	const remotionVersion = await page.evaluate(
+		() =>
+			(window as typeof window & {__browserStudioRemotionVersion: string})
+				.__browserStudioRemotionVersion,
+	);
+	await expect.poll(installedVersion).toBe(remotionVersion);
 	expect(
 		await studio.locator('body').evaluate(
 			() =>
@@ -1026,34 +1374,12 @@ test('installs packages without a server API and preserves undo, redo, and HMR',
 	).toBe(true);
 
 	await studio.getByRole('button', {name: /^Done/}).click();
-	await page.keyboard.press('ControlOrMeta+Z');
-	await expect
-		.poll(() =>
-			page.evaluate(() => {
-				const browserWindow = window as typeof window & {
-					__browserStudioProject: {files: Record<string, string>};
-				};
-				const packageJson = JSON.parse(
-					browserWindow.__browserStudioProject.files['/project/package.json'],
-				) as {dependencies: Record<string, string>};
-				return packageJson.dependencies['@remotion/google-fonts'];
-			}),
-		)
-		.toBeUndefined();
-	await page.keyboard.press('ControlOrMeta+Shift+Z');
-	await expect
-		.poll(() =>
-			page.evaluate(() => {
-				const browserWindow = window as typeof window & {
-					__browserStudioProject: {files: Record<string, string>};
-				};
-				const packageJson = JSON.parse(
-					browserWindow.__browserStudioProject.files['/project/package.json'],
-				) as {dependencies: Record<string, string>};
-				return packageJson.dependencies['@remotion/google-fonts'];
-			}),
-		)
-		.toBeDefined();
+	await studio.getByRole('button', {name: 'Redo', exact: true}).click();
+	await expect(solid).toBeVisible();
+	expect(await installedVersion()).toBe(remotionVersion);
+	await studio.getByRole('button', {name: 'Undo', exact: true}).click();
+	await expect(solid).toHaveCount(0);
+	expect(await installedVersion()).toBe(remotionVersion);
 	expect(studioApiRequests).toEqual([]);
 });
 
@@ -1226,7 +1552,7 @@ test('drops and imports an Element payload with the deployment Remotion version'
 	await expect(canvas).toBeVisible();
 	const box = await canvas.boundingBox();
 	if (box === null) {
-		throw new Error('Browser Studio canvas has no bounding box');
+		throw new Error('remotion.new canvas has no bounding box');
 	}
 
 	const dataTransfer = await canvas.evaluateHandle(() => new DataTransfer());
@@ -1351,6 +1677,7 @@ export const BrowserElement = ({logoSrc}: {logoSrc: string}) => <>
 });
 
 test('confirms and imports an Element payload from the URL fragment', async ({
+	baseURL,
 	page,
 }) => {
 	const payload = createElementPayload({
@@ -1365,7 +1692,7 @@ test('confirms and imports an Element payload from the URL fragment', async ({
 export const LinkedElement = () => <Rect width={320} height={180} fill="red" />;`,
 	});
 	const url = StudioProtocolInternals.makeBrowserStudioUrl({
-		endpoint: 'http://127.0.0.1:62338/',
+		endpoint: new URL('/', baseURL).href,
 		payload,
 	});
 
@@ -1380,9 +1707,7 @@ export const LinkedElement = () => <Rect width={320} height={180} fill="red" />;
 		'📦 Install Linked Element - Remotion Studio',
 		{timeout: 5000},
 	);
-	await expect(
-		studio.getByText('Unverified Browser Studio link'),
-	).toBeVisible();
+	await expect(studio.getByText('Unverified remotion.new link')).toBeVisible();
 	await expect(studio.getByText('Linked Element')).toBeVisible();
 	await expect
 		.poll(() =>
@@ -1484,10 +1809,9 @@ test('reports inline SVG imports as unsupported without changing the project', a
 	await studio.getByRole('button', {name: /Import as inline/}).click();
 
 	await expect(
-		studio.getByText(
-			'Importing SVG markup is not supported in Browser Studio',
-			{exact: true},
-		),
+		studio.getByText('Importing SVG markup is not supported in remotion.new', {
+			exact: true,
+		}),
 	).toBeVisible();
 	const compositionAfter = await page.evaluate(() => {
 		const browserWindow = window as typeof window & {
@@ -1535,6 +1859,14 @@ test('clears hover backgrounds even if pointer leave events are lost', async ({
 		);
 	const getColor = (locator: ReturnType<typeof studio.locator>) =>
 		locator.evaluate((element) => window.getComputedStyle(element).color);
+	const lightText = await studio.locator('body').evaluate((body) => {
+		const probe = document.createElement('span');
+		probe.style.color = 'var(--remotion-studio-light-text)';
+		body.appendChild(probe);
+		const {color} = window.getComputedStyle(probe);
+		probe.remove();
+		return color;
+	});
 
 	await addSolid.hover();
 	await expect
@@ -1608,7 +1940,7 @@ test('clears hover backgrounds even if pointer leave events are lost', async ({
 	await assetActions.hover();
 	await expect.poll(() => getColor(assetActions)).toBe('rgb(255, 255, 255)');
 	await assetItem.hover({position: {x: 10, y: 10}});
-	await expect.poll(() => getColor(assetActions)).toBe('rgb(166, 167, 169)');
+	await expect.poll(() => getColor(assetActions)).toBe(lightText);
 	await neutralArea.hover();
 	await expect
 		.poll(() => getBackgroundColor(assetItem))
@@ -1616,20 +1948,23 @@ test('clears hover backgrounds even if pointer leave events are lost', async ({
 
 	await assetItem.click();
 	await studio.getByRole('button', {name: 'Compositions', exact: true}).click();
-	const compositionItem = studio.locator('[data-compname="MyComp"]');
+	const compositionLink = studio.locator('[data-compname="MyComp"]');
+	const compositionItem = studio
+		.locator('.__remotion-hover-group')
+		.filter({has: compositionLink});
 	await compositionItem.hover();
 	await expect
 		.poll(() => getBackgroundColor(compositionItem))
 		.toBe('rgba(255, 255, 255, 0.06)');
-	const compositionActions = compositionItem.locator('button').first();
+	const compositionActions = compositionItem.getByRole('button', {
+		name: 'More actions',
+	});
 	await compositionActions.hover();
 	await expect
 		.poll(() => getColor(compositionActions))
 		.toBe('rgb(255, 255, 255)');
 	await compositionItem.hover({position: {x: 10, y: 10}});
-	await expect
-		.poll(() => getColor(compositionActions))
-		.toBe('rgb(166, 167, 169)');
+	await expect.poll(() => getColor(compositionActions)).toBe(lightText);
 	await compositionActions.click();
 	await expect(studio.getByText('Copy ID', {exact: true})).toBeVisible();
 	await expect
@@ -1658,7 +1993,7 @@ test('clears hover backgrounds even if pointer leave events are lost', async ({
 	await expect
 		.poll(() => getBackgroundColor(compositionItem))
 		.toBe('rgba(0, 0, 0, 0)');
-	await compositionItem.click();
+	await compositionLink.click();
 	await expect(addSolid).toBeVisible();
 
 	await neutralArea.hover();

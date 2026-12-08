@@ -12,22 +12,36 @@ import {
 	loadEditorShowGuidesOption,
 	loadGuidesList,
 	persistEditorShowGuidesOption,
+	replaceGuide,
 } from '../state/editor-guides';
 
 export const ShowGuidesProvider: React.FC<{
 	readonly children: React.ReactNode;
 }> = ({children}) => {
-	const [guidesList, setGuidesList] = useState<Guide[]>(() => loadGuidesList());
-	const [draggingGuideId, setDraggingGuideId] = useState<string | null>(null);
-	const moveGuidePointerRef = useRef<((event: PointerEvent) => void) | null>(
-		null,
+	const [guidesList, setGuidesListState] = useState<Guide[]>(() =>
+		loadGuidesList(),
 	);
+	const guidesListRef = useRef(guidesList);
+	const setGuidesList = useCallback((update: (guides: Guide[]) => Guide[]) => {
+		const next = update(guidesListRef.current);
+		guidesListRef.current = next;
+		setGuidesListState(next);
+	}, []);
+	const cancelGuidePreview = useCallback(
+		(guideId: string) => {
+			const savedGuides = loadGuidesList();
+			const index = savedGuides.findIndex((guide) => guide.id === guideId);
+			setGuidesList((guides) =>
+				replaceGuide(guides, guideId, savedGuides[index] ?? null, index),
+			);
+		},
+		[setGuidesList],
+	);
+	const [draggingGuideId, setDraggingGuideId] = useState<string | null>(null);
 	const [hoveredGuideId, setHoveredGuideId] = useState<string | null>(null);
 	const [editorShowGuides, setEditorShowGuidesState] = useState(() =>
 		loadEditorShowGuidesOption(),
 	);
-	const shouldCreateGuideRef = useRef(false);
-	const shouldDeleteGuideRef = useRef(false);
 
 	const setEditorShowGuides = useCallback(
 		(newValue: (prevState: boolean) => boolean) => {
@@ -45,12 +59,11 @@ export const ShowGuidesProvider: React.FC<{
 			editorShowGuides,
 			setEditorShowGuides,
 			guidesList,
+			guidesListRef,
 			setGuidesList,
+			cancelGuidePreview,
 			draggingGuideId,
-			moveGuidePointerRef,
 			setDraggingGuideId,
-			shouldCreateGuideRef,
-			shouldDeleteGuideRef,
 			hoveredGuideId,
 			setHoveredGuideId,
 		};
@@ -58,6 +71,8 @@ export const ShowGuidesProvider: React.FC<{
 		editorShowGuides,
 		setEditorShowGuides,
 		guidesList,
+		setGuidesList,
+		cancelGuidePreview,
 		draggingGuideId,
 		hoveredGuideId,
 	]);

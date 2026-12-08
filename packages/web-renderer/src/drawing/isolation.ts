@@ -21,8 +21,12 @@ const willChangeStackingContextProperties = new Set([
 
 // https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_positioned_layout/Stacking_context#features_creating_stacking_contexts
 // Every stacking context is an isolated group for mix-blend-mode.
-const createsStackingContext = (element: Element) => {
+export const createsStackingContext = (element: Element) => {
 	const style = getComputedStyle(element);
+
+	// display: contents has no box, so its children participate directly in
+	// the ancestor's stacking context even if these properties are specified.
+	if (style.display === 'contents') return false;
 
 	if (style.zIndex !== 'auto') {
 		if (style.position !== 'static') {
@@ -53,8 +57,6 @@ const createsStackingContext = (element: Element) => {
 		getMaskImageValue(style) !== null ||
 		style.isolation === 'isolate' ||
 		style.mixBlendMode !== 'normal' ||
-		style.containerType === 'size' ||
-		style.containerType === 'inline-size' ||
 		/\b(paint|layout|strict|content)\b/.test(style.contain) ||
 		style.willChange
 			.split(',')
@@ -62,8 +64,20 @@ const createsStackingContext = (element: Element) => {
 	);
 };
 
-// An element with mix-blend-mode only blends with the content of the
-// nearest ancestor stacking context.
+// Grouping properties force the used value of transform-style to flat.
+// https://drafts.csswg.org/css-transforms-2/#grouping-property-values
+export const preserves3d = (style: CSSStyleDeclaration) =>
+	style.transformStyle === 'preserve-3d' &&
+	style.overflow === 'visible' &&
+	parseFloat(style.opacity) === 1 &&
+	style.filter === 'none' &&
+	style.clipPath === 'none' &&
+	getMaskImageValue(style) === null &&
+	style.mixBlendMode === 'normal' &&
+	style.isolation === 'auto';
+
+// Each layer already isolates its root. Descendants with partial opacity need
+// their own layer, as do stacking contexts containing a blending descendant.
 export const getElementsNeedingIsolation = ({
 	rootElement,
 	acceptNode,
@@ -80,7 +94,13 @@ export const getElementsNeedingIsolation = ({
 
 	while (treeWalker.nextNode()) {
 		const element = treeWalker.currentNode as Element;
-		if (getComputedStyle(element).mixBlendMode === 'normal') {
+		const style = getComputedStyle(element);
+		const opacity = parseFloat(style.opacity);
+		if (opacity > 0 && opacity < 1 && style.display !== 'contents') {
+			isolatedElements.add(element);
+		}
+
+		if (style.mixBlendMode === 'normal') {
 			continue;
 		}
 

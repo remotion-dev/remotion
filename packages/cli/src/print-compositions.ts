@@ -22,23 +22,22 @@ const max = (arr: number[]) => {
 export const printCompositions = (
 	compositions: VideoConfig[],
 	logLevel: LogLevel,
+	quiet = quietFlagProvided(),
 ) => {
-	if (!quietFlagProvided()) {
-		Log.info({indent: false, logLevel});
-		Log.info(
-			{indent: false, logLevel},
-			'The following compositions are available:',
-		);
-		Log.info({indent: false, logLevel});
-	}
-
-	if (quietFlagProvided()) {
+	if (quiet) {
 		Log.info(
 			{indent: false, logLevel},
 			compositions.map((c) => c.id).join(' '),
 		);
 		return;
 	}
+
+	Log.info({indent: false, logLevel});
+	Log.info(
+		{indent: false, logLevel},
+		'The following compositions are available:',
+	);
+	Log.info({indent: false, logLevel});
 
 	const firstColumnLength =
 		(max(compositions.map(({id}) => id.length)) as number) + 4;

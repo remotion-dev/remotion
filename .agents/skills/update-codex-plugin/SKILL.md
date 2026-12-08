@@ -12,11 +12,11 @@ Update the existing public Remotion plugin, whose identity is
 - Public listing: https://chatgpt.com/plugins/plugins~Plugin_efd07789186881918253a50acfc32762
 - Release source: https://github.com/remotion-dev/codex-plugin
 
-The monorepo release pipeline updates this GitHub repository but does not update
-the public directory. `codex plugin add` and marketplace upgrades manage local
-installations, not the public listing. Do not use the old `packages/codex-plugin`
-build directory, `openai/plugins`, or the portable `cursor-plugin` package for this
-upload.
+The monorepo release pipeline builds Codex skills from `packages/skills` through
+`packages/agent-plugin` and publishes them to this GitHub repository. Updating the
+public directory requires the upload and publication workflow below.
+`codex plugin add` and marketplace upgrades manage local installations.
+Use the released Codex package from this repository as the source for the upload.
 
 As checked on 2026-10-08, OpenAI documents a dashboard ZIP upload workflow, and
 the available CLI has no public-directory publishing command. Use browser tools
@@ -55,16 +55,21 @@ use a user-requested release, add `--version 4.0.534`. It requires `gh` and Pyth
 and creates a temporary staging directory and upload ZIP outside the checkout.
 It does not publish, install, or modify the monorepo.
 
-The helper uses the released package and preserves the published `interface`,
-assigned `id`, and OpenAI `extensions`, including referenced listing assets.
+The helper takes skills and the MCP server configuration from the tagged Codex
+package. It also accepts older skills-only ZIPs as the published baseline.
+It preserves the published `interface`, assigned `id`, and OpenAI `extensions`,
+including referenced listing assets.
 Inspect its JSON report, particularly `preserved_manifest_differences`. Keep
 those overrides for a skills update; change them only when the task includes a
 listing change. If the source package structure has changed incompatibly, adapt
 the helper before uploading instead of silently dropping components.
 
-Check the reported source commit, version, skill names, and ZIP path. The helper
-validates the staged manifest, skill layout, release versions, and preserved
-listing assets. With the monorepo dependencies installed, validate relative
+Check the reported source commit, version, skill names, and ZIP path. For an
+MCP-enabled release, `mcp_server_url` must be `https://remotion.dev/mcp`.
+The helper validates the manifest reference and the packaged HTTP configuration.
+It keeps the tagged package's OpenAI authentication metadata for OAuth discovery
+and dynamic client registration.
+With the monorepo dependencies installed, validate relative
 links in the staged skills from the monorepo root:
 
 ```bash

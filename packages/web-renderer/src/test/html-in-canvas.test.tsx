@@ -1,4 +1,6 @@
-import {Player} from '@remotion/player';
+import {Player, type PlayerRef} from '@remotion/player';
+import {createRef} from 'react';
+import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';
 import {HtmlInCanvas, Internals} from 'remotion';
 import {expect, test, vi} from 'vitest';
@@ -21,6 +23,10 @@ import {
 	htmlInCanvasFrameMatrix,
 	htmlInCanvasNestedFrames,
 } from './fixtures/html-in-canvas-frames';
+import {
+	htmlInCanvasResize,
+	htmlInCanvasResizeFrames,
+} from './fixtures/html-in-canvas-resize';
 import {
 	sceneAColor,
 	sceneBColor,
@@ -59,6 +65,93 @@ const countDifferentPixels = (a: Uint8ClampedArray, b: Uint8ClampedArray) => {
 	return different;
 };
 
+test('preserves the displayed frame while HtmlInCanvas resizes in preview', async (t) => {
+	if (!HtmlInCanvas.isSupported()) {
+		t.skip();
+		return;
+	}
+
+	const container = document.createElement('div');
+	document.body.appendChild(container);
+	const root = createRoot(container);
+	const playerRef = createRef<PlayerRef>();
+	const {component, width, height, fps, durationInFrames} = htmlInCanvasResize;
+
+	try {
+		flushSync(() => {
+			root.render(
+				<Player
+					ref={playerRef}
+					acknowledgeRemotionLicense
+					component={component}
+					compositionWidth={width}
+					compositionHeight={height}
+					fps={fps}
+					durationInFrames={durationInFrames}
+					style={{width, height}}
+				/>,
+			);
+		});
+		const canvas = container.querySelector('canvas')!;
+		const child = container.querySelector('[data-testid="resize-content"]');
+		expect(child).not.toBeNull();
+		const context = canvas.getContext('2d')!;
+
+		for (const [frame, size] of htmlInCanvasResizeFrames.entries()) {
+			const sample = 10 + size.growBounds;
+			if (frame > 0) {
+				flushSync(() => playerRef.current!.seekTo(frame));
+				expect(canvas.width).toBe(size.width + 2 * size.growBounds);
+				expect(canvas.height).toBe(size.height + 2 * size.growBounds);
+				expect(container.querySelector('canvas')).toBe(canvas);
+				expect(container.querySelector('[data-testid="resize-content"]')).toBe(
+					child,
+				);
+				expect(
+					Array.from(context.getImageData(sample, sample, 1, 1).data),
+					`previous image immediately after resizing at frame ${frame}`,
+				).toEqual([htmlInCanvasResizeFrames[frame - 1].red, 200, 40, 255]);
+				if (size.growBounds > htmlInCanvasResizeFrames[frame - 1].growBounds) {
+					expect(context.getImageData(0, sample, 1, 1).data[3]).toBe(0);
+				}
+			}
+
+			await vi.waitFor(() => {
+				expect(
+					Array.from(context.getImageData(sample, sample, 1, 1).data),
+					`completed paint at frame ${frame}`,
+				).toEqual([size.red, 200, 40, 255]);
+				// The wave moves the top edge down at x=48, measured from the child.
+				expect(
+					context.getImageData(size.growBounds + 48, size.growBounds + 3, 1, 1)
+						.data[3],
+				).toBe(0);
+				if (size.growBounds > 0) {
+					// The opposite crest paints into the padding above the child.
+					expect(
+						Array.from(
+							context.getImageData(
+								size.growBounds + 16,
+								size.growBounds - 4,
+								1,
+								1,
+							).data,
+						),
+					).toEqual([size.red, 200, 40, 255]);
+					expect(
+						Array.from(
+							context.getImageData(size.growBounds - 4, sample, 1, 1).data,
+						),
+					).toEqual([0, 0, 255, 255]);
+				}
+			});
+		}
+	} finally {
+		root.unmount();
+		container.remove();
+	}
+});
+
 test('can evict WebGL contexts after native capture without crashing', async (t) => {
 	if (!supportsNativeHtmlInCanvas()) {
 		t.skip();
@@ -87,6 +180,7 @@ test('can evict WebGL contexts after native capture without crashing', async (t)
 		div: element,
 		width: 100,
 		height: 100,
+		pixelDensity: 1,
 	})!;
 
 	try {
@@ -99,11 +193,13 @@ test('can evict WebGL contexts after native capture without crashing', async (t)
 			requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
 		});
 		const captured = await drawWithHtmlInCanvas({
+			transparent: true,
 			htmlInCanvasContext,
 			element,
 			scaledWidth: 100,
 			scaledHeight: 100,
 			signal: null,
+			timeoutInMilliseconds: null,
 		});
 		const lostBefore = contexts.filter((gl) => gl.isContextLost()).length;
 		// Without a task boundary in waitForPaint, this continuation still runs
@@ -387,6 +483,7 @@ for (const allowHtmlInCanvas of [false, true]) {
 				let frameCount = 0;
 				await renderMediaOnWeb({
 					...options,
+					transparent: true,
 					frameRange: [0, 2],
 					container: 'webm',
 					videoCodec: 'vp9',
@@ -546,6 +643,7 @@ test('does not create a nested HTML-in-canvas capture before Chrome 157', async 
 
 	try {
 		await createLayer({
+			transparent: true,
 			cutout: new DOMRect(0, 0, 10, 10),
 			element,
 			htmlInCanvasContext: {
@@ -554,6 +652,7 @@ test('does not create a nested HTML-in-canvas capture before Chrome 157', async 
 				},
 				layoutCanvas: outerLayoutCanvas,
 				wasDrawable: false,
+				paintTimedOut: false,
 			},
 			internalState,
 			logLevel: 'error',
@@ -561,6 +660,7 @@ test('does not create a nested HTML-in-canvas capture before Chrome 157', async 
 				outcome = newOutcome;
 			},
 			onlyBackgroundClipText: false,
+			onlyRoot: false,
 			scale: 1,
 			waitForPageResponsiveness: null,
 		});
@@ -660,5 +760,132 @@ test('keeps the DOM composer scaffold paintable', () => {
 		expect(getComputedStyle(scaffold.div).visibility).toBe('visible');
 	} finally {
 		scaffold[Symbol.dispose]();
+	}
+});
+
+test('scales and releases the HTML-in-canvas backing store across setup and teardown', () => {
+	const contextPrototype =
+		CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+			drawElementImage?: () => void;
+		};
+	const originalDrawElementImage = Object.getOwnPropertyDescriptor(
+		contextPrototype,
+		'drawElementImage',
+	);
+	const originalRequestPaint = Object.getOwnPropertyDescriptor(
+		HTMLCanvasElement.prototype,
+		'requestPaint',
+	);
+	Object.defineProperty(contextPrototype, 'drawElementImage', {
+		configurable: true,
+		value: () => undefined,
+	});
+	Object.defineProperty(HTMLCanvasElement.prototype, 'requestPaint', {
+		configurable: true,
+		value: () => undefined,
+	});
+
+	let scaffold: ReturnType<typeof createScaffold> | null = null;
+	const wrapper = document.createElement('div');
+	const div = document.createElement('div');
+	wrapper.appendChild(div);
+
+	try {
+		scaffold = createScaffold({
+			sampleRate: null,
+			Component: () => null,
+			audioEnabled: false,
+			defaultCodec: null,
+			defaultOutName: null,
+			delayRenderTimeoutInMilliseconds: 30_000,
+			durationInFrames: 1,
+			fps: 30,
+			height: 53,
+			id: 'html-in-canvas-scaffold-backing-store',
+			initialFrame: 0,
+			logLevel: 'error',
+			preferredEffectBackend: 'auto',
+			mediaCacheSizeInBytes: null,
+			pixelDensity: 0.25,
+			resolvedProps: {},
+			schema: null,
+			useHtmlInCanvas: true,
+			videoEnabled: false,
+			width: 101,
+		});
+
+		expect(scaffold.htmlInCanvasContext).not.toBeNull();
+		const {layoutCanvas} = scaffold.htmlInCanvasContext!;
+		expect([layoutCanvas.width, layoutCanvas.height]).toEqual([26, 14]);
+		expect([layoutCanvas.style.width, layoutCanvas.style.height]).toEqual([
+			'101px',
+			'53px',
+		]);
+
+		scaffold[Symbol.dispose]();
+		scaffold = null;
+		expect([layoutCanvas.width, layoutCanvas.height]).toEqual([0, 0]);
+		expect(layoutCanvas.isConnected).toBe(false);
+
+		Object.defineProperty(HTMLCanvasElement.prototype, 'requestPaint', {
+			configurable: true,
+			value: undefined,
+		});
+		const createdCanvases: HTMLCanvasElement[] = [];
+		const originalCreateElement = document.createElement.bind(document);
+		const createElementSpy = vi
+			.spyOn(document, 'createElement')
+			.mockImplementation(((
+				tagName: string,
+				options?: ElementCreationOptions,
+			) => {
+				const element = originalCreateElement(tagName, options);
+				if (tagName.toLowerCase() === 'canvas') {
+					createdCanvases.push(element as HTMLCanvasElement);
+				}
+
+				return element;
+			}) as typeof document.createElement);
+		try {
+			expect(
+				setupHtmlInCanvas({
+					wrapper,
+					div,
+					width: 200,
+					height: 100,
+					pixelDensity: 0.5,
+				}),
+			).toBeNull();
+		} finally {
+			createElementSpy.mockRestore();
+		}
+
+		const bailoutCanvas = createdCanvases.find((canvas) =>
+			canvas.hasAttribute('content'),
+		);
+		expect(bailoutCanvas).toBeDefined();
+		expect([bailoutCanvas!.width, bailoutCanvas!.height]).toEqual([0, 0]);
+	} finally {
+		scaffold?.[Symbol.dispose]();
+		wrapper.remove();
+		if (originalDrawElementImage) {
+			Object.defineProperty(
+				contextPrototype,
+				'drawElementImage',
+				originalDrawElementImage,
+			);
+		} else {
+			Reflect.deleteProperty(contextPrototype, 'drawElementImage');
+		}
+
+		if (originalRequestPaint) {
+			Object.defineProperty(
+				HTMLCanvasElement.prototype,
+				'requestPaint',
+				originalRequestPaint,
+			);
+		} else {
+			Reflect.deleteProperty(HTMLCanvasElement.prototype, 'requestPaint');
+		}
 	}
 });

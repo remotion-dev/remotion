@@ -9,7 +9,7 @@ import {
 } from '../file-watcher';
 import {setLiveEventsListener} from '../preview-server/live-events';
 import {splitSequencesHandler} from '../preview-server/routes/split-sequences';
-import {getUndoStack, popUndo} from '../preview-server/undo-stack';
+import {getUndoStack, replaySourceHistory} from '../preview-server/undo-stack';
 import {lineContainingToNodePath} from './test-utils';
 
 const wrap = (
@@ -69,6 +69,7 @@ test('splitSequencesHandler writes success and failure responses', async () => {
 		sendEventToClientId: () => true,
 		router: () => Promise.resolve(),
 		closeConnections: () => Promise.resolve(),
+		getClientIds: () => [],
 		addNewClientListener: () => () => undefined,
 	});
 
@@ -168,7 +169,7 @@ test('splitSequencesHandler writes success and failure responses', async () => {
 		).toMatchObject({oldJsxName: null, newJsxName: 'Track'});
 		expect(getUndoStack().length).toBe(1);
 
-		const undo = popUndo();
+		const undo = replaySourceHistory('undo', getUndoStack().at(-1)!.id);
 		expect(undo.success).toBe(true);
 		if (!undo.success || undo.nodePathMutation === null) {
 			throw new Error('Expected undo to include a node path mutation');

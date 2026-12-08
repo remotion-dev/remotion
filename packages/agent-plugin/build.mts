@@ -1,17 +1,14 @@
 import {
 	appendFileSync,
-	cpSync,
 	existsSync,
 	mkdirSync,
 	readFileSync,
-	readdirSync,
 	rmSync,
-	statSync,
 	writeFileSync,
 } from 'fs';
 import {join, resolve} from 'path';
 import {fileURLToPath} from 'url';
-import {prepareEmbeddedSkills} from '../skills/scripts/prepare-embedded-skills';
+import {copyPluginSkills} from '../skills/scripts/copy-plugin-skills';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const clientArgument = process.argv.find((argument) =>
@@ -34,21 +31,6 @@ if (existsSync(skillsOut)) {
 	rmSync(skillsOut, {recursive: true});
 }
 mkdirSync(skillsOut, {recursive: true});
-
-function copySkillDir(src: string, destName: string) {
-	const dest = join(skillsOut, destName);
-	cpSync(src, dest, {
-		recursive: true,
-		dereference: true,
-		filter: (source) => {
-			if (source.endsWith('.tsx')) {
-				return false;
-			}
-			return true;
-		},
-	});
-	console.log(`  Copied ${destName}`);
-}
 
 const addCodexOnlyInstructions = () => {
 	const remotionSkill = join(skillsOut, 'remotion-best-practices', 'SKILL.md');
@@ -87,7 +69,7 @@ const makeOpenPreviewClientSpecific = () => {
 	}
 
 	const currentInstructions = readFileSync(remotionSkill, 'utf8');
-	const browserSectionStart = '### If you are using Cursor';
+	const browserSectionStart = '### If you are using Grok Build';
 	const browserSectionEnd = '### More options';
 	const startIndex = currentInstructions.indexOf(browserSectionStart);
 	const endIndex = currentInstructions.indexOf(browserSectionEnd);
@@ -123,7 +105,7 @@ npx remotion studio
 
 This will start a long-running process and print the server URL for the preview.
 If the server is already started, it will print the URL and refocus the browser.
-Open the exact URL in the agent client's available browser, such as the integrated browser in GitHub Copilot (VS Code) or Cursor. Verify that Studio loads. If no browser tool is available, keep the preview server running and provide the URL to the user.
+Open the exact URL in the agent client's available browser, such as the integrated browser in GitHub Copilot (VS Code) or Grok Build. Verify that Studio loads. If no browser tool is available, keep the preview server running and provide the URL to the user.
 You can visit a specific composition by navigating to \`/[composition-id]\`, for example \`http://localhost:3000/MapAnimation\`.
 
 `;
@@ -138,19 +120,15 @@ You can visit a specific composition by navigating to \`/[composition-id]\`, for
 };
 
 console.log(
-	`Building ${client === 'codex' ? 'Codex' : 'Cursor'} plugin skills...\n`,
+	`Building ${client === 'codex' ? 'Codex' : 'Grok Build'} plugin skills...\n`,
 );
 
 if (existsSync(packagesSkillsDir)) {
-	const skillFolders = readdirSync(packagesSkillsDir).filter((f) =>
-		statSync(join(packagesSkillsDir, f)).isDirectory(),
+	copyPluginSkills(
+		packagesSkillsDir,
+		skillsOut,
+		(file) => !file.endsWith('.tsx'),
 	);
-
-	console.log(`From packages/skills/skills/ (${skillFolders.length} skills):`);
-	for (const folder of skillFolders) {
-		copySkillDir(join(packagesSkillsDir, folder), folder);
-	}
-	prepareEmbeddedSkills(skillsOut);
 	if (client === 'codex') {
 		addCodexOnlyInstructions();
 	}

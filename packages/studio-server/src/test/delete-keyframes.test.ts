@@ -12,8 +12,7 @@ import {deleteKeyframes} from '../preview-server/routes/delete-keyframes';
 import {
 	clearUndoStackForTests,
 	getUndoStack,
-	popRedo,
-	popUndo,
+	replaySourceHistory,
 } from '../preview-server/undo-stack';
 import {lineColumnToNodePath} from './test-utils';
 
@@ -34,11 +33,12 @@ export const Comp = () => {
 };
 `;
 
-test('deleteKeyframes batches sequence and effect deletes into one undo entry', async () => {
+test('deleteKeyframes batches sequence and effect deletes into one undo entry', () => {
 	const cleanupFileWatcher = setFileWatcherRegistry(
 		createFileWatcherRegistry(),
 	);
 	const cleanupLiveEvents = setLiveEventsListener({
+		getClientIds: () => [],
 		addNewClientListener: () => () => undefined,
 		closeConnections: () => Promise.resolve(),
 		router: () => Promise.resolve(),
@@ -59,7 +59,7 @@ test('deleteKeyframes batches sequence and effect deletes into one undo entry', 
 	try {
 		writeFileSync(filePath, input);
 
-		const results = await deleteKeyframes({
+		const results = deleteKeyframes({
 			sequenceKeyframes: [
 				{
 					fileName,
@@ -135,14 +135,15 @@ test('deleteKeyframes batches sequence and effect deletes into one undo entry', 
 		expect(output).toContain('amount: 0.6');
 		expect(getUndoStack()).toHaveLength(1);
 
-		expect(popUndo()).toEqual({
+		const entryId = getUndoStack().at(-1)!.id;
+		expect(replaySourceHistory('undo', entryId)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,
 		});
 		expect(readFileSync(filePath, 'utf-8')).toBe(input);
 
-		expect(popRedo()).toEqual({
+		expect(replaySourceHistory('redo', entryId)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,

@@ -5,7 +5,7 @@ const cliFlag = 'package-manager' as const;
 let currentPackageManager: string | null = null;
 
 export const packageManagerOption = {
-	name: 'Package Manager',
+	name: 'Package manager',
 	addedIn: '3.2.33',
 	cliFlag,
 	description: () => {
@@ -15,7 +15,8 @@ export const packageManagerOption = {
 				auto-detect the package manager based on your lockfile.
 				<br />
 				Acceptable values are <code>npm</code>, <code>yarn</code>,{' '}
-				<code>pnpm</code>, <code>bun</code> and <code>nub</code>.
+				<code>pnpm</code>, <code>bun</code>, <code>nub</code> and{' '}
+				<code>vlt</code>.
 			</>
 		);
 	},

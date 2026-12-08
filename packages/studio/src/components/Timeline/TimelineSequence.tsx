@@ -79,7 +79,6 @@ import {
 	TIMELINE_CHILD_TRANSITION_SEAM_Y,
 } from './get-timeline-scene-clip-path';
 import {getTimelineSequenceVisibleLayout} from './get-timeline-sequence-visible-layout';
-import {getTimelineTransitionNeighbors} from './get-timeline-transition-neighbors';
 import {getTimelineTrimHandleLayout} from './get-timeline-trim-handle-layout';
 import {getTimelineVolume} from './get-timeline-volume';
 import {getCurrentFrame} from './imperative-state';
@@ -173,6 +172,12 @@ const transitionHeight =
 	TIMELINE_PACKED_TRACK_HEIGHT - transitionVerticalInset * 2;
 const transitionIconWidth = Math.round(transitionHeight * 1.5);
 const minTransitionAreaWidth = transitionIconWidth + 8;
+const transitionCutout = {
+	top: transitionVerticalInset,
+	height: transitionHeight,
+	radius: 4,
+	minWidth: minTransitionAreaWidth,
+};
 
 type TimelineEdgeHighlightEdge = 'left' | 'right' | 'source-only';
 
@@ -464,12 +469,12 @@ const TimelineSequenceBar: React.FC<{
 					return;
 				}
 
-				if (fromCanUpdate) {
+				if (fromCanUpdate || nodePathInfo !== null) {
 					onMoveDragPointerDown(e);
 				}
 			}
 		},
-		[fromCanUpdate, onMoveDragPointerDown, onSelect],
+		[fromCanUpdate, nodePathInfo, onMoveDragPointerDown, onSelect],
 	);
 	const negativeStartEnd = negativeStart
 		? negativeStart.left + negativeStart.width
@@ -570,9 +575,11 @@ const TimelineSequenceBar: React.FC<{
 		Number(style.width) - selectionLeft - (selectionBounds?.width ?? 0),
 	);
 	const selectionWidth = Number(style.width) - selectionLeft - selectionRight;
+	const isTrackDropTarget =
+		s.controls?.componentIdentity === 'dev.remotion.remotion.Track';
 	const selectionShapes = useMemo(() => {
 		if (
-			!(selected || containsSelection) ||
+			!(selected || containsSelection || isTrackDropTarget) ||
 			isTransition ||
 			frameIncrement === null
 		) {
@@ -609,14 +616,7 @@ const TimelineSequenceBar: React.FC<{
 					seamY: packed
 						? Number(style.height) / 2
 						: TIMELINE_CHILD_TRANSITION_SEAM_Y,
-					transitionCutout: packed
-						? {
-								top: transitionVerticalInset,
-								height: transitionHeight,
-								radius: 4,
-								minWidth: minTransitionAreaWidth,
-							}
-						: null,
+					transitionCutout: packed ? transitionCutout : null,
 					cropHeight: Number(style.height),
 				},
 				true,
@@ -626,6 +626,7 @@ const TimelineSequenceBar: React.FC<{
 	}, [
 		containsSelection,
 		frameIncrement,
+		isTrackDropTarget,
 		isTransition,
 		isPackedClip,
 		inheritedSceneRange,
@@ -654,7 +655,7 @@ const TimelineSequenceBar: React.FC<{
 				seamY: isPackedClip
 					? Number(style.height) / 2
 					: TIMELINE_CHILD_TRANSITION_SEAM_Y,
-				transitionCutout: null,
+				transitionCutout: isPackedClip ? transitionCutout : null,
 				cropHeight: Number(style.height),
 			},
 			true,
@@ -1024,49 +1025,61 @@ const TimelineSequenceBar: React.FC<{
 						</div>
 					)}
 					{!isTransition &&
-					(selected || containsSelection) &&
+					(selected || containsSelection || isTrackDropTarget) &&
 					selectionBounds ? (
-						selectionShapes.length > 0 ? (
-							selectionShapes.map(({key, shape}) => (
-								<svg
-									key={key}
+						<div
+							aria-hidden="true"
+							data-track-drop-outline={isTrackDropTarget ? true : undefined}
+							style={{
+								borderRadius: 'inherit',
+								display:
+									selected || containsSelection
+										? 'contents'
+										: 'var(--remotion-track-drop-display, none)',
+							}}
+						>
+							{selectionShapes.length > 0 ? (
+								selectionShapes.map(({key, shape}) => (
+									<svg
+										key={key}
+										aria-hidden="true"
+										style={{
+											position: 'absolute',
+											left: selectionLeft,
+											top: 0,
+											width: selectionWidth,
+											height: Number(style.height),
+											clipPath: shape.clipPath,
+											overflow: 'hidden',
+											pointerEvents: 'none',
+										}}
+									>
+										<path
+											d={shape.path}
+											fill="none"
+											stroke={`var(--remotion-track-drop-color, ${WHITE})`}
+											// Half the stroke is clipped, matching the 2px inset outline.
+											strokeWidth={4}
+											strokeLinejoin="round"
+											vectorEffect="non-scaling-stroke"
+										/>
+									</svg>
+								))
+							) : (
+								<div
 									aria-hidden="true"
 									style={{
 										position: 'absolute',
+										inset: 0,
 										left: selectionLeft,
-										top: 0,
-										width: selectionWidth,
-										height: Number(style.height),
-										clipPath: shape.clipPath,
-										overflow: 'hidden',
+										right: selectionRight,
+										borderRadius: 'inherit',
+										boxShadow: `inset 0 0 0 2px var(--remotion-track-drop-color, ${WHITE})`,
 										pointerEvents: 'none',
 									}}
-								>
-									<path
-										d={shape.path}
-										fill="none"
-										stroke={WHITE}
-										// Half the stroke is clipped, matching the 2px inset outline.
-										strokeWidth={4}
-										strokeLinejoin="round"
-										vectorEffect="non-scaling-stroke"
-									/>
-								</svg>
-							))
-						) : (
-							<div
-								aria-hidden="true"
-								style={{
-									position: 'absolute',
-									inset: 0,
-									left: selectionLeft,
-									right: selectionRight,
-									borderRadius: 'inherit',
-									boxShadow: `inset 0 0 0 2px ${WHITE}`,
-									pointerEvents: 'none',
-								}}
-							/>
-						)
+								/>
+							)}
+						</div>
 					) : null}
 				</div>
 			)}
@@ -1135,10 +1148,6 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 	const calculateTimeline = useTimelineCalculator();
 	const sequencesRef = useContext(Internals.SequenceManagerRefContext);
 	const registryEntry = useTimelineSequenceRegistry(s.id);
-	const isTransitionInteraction =
-		isTransitionSeriesSequence(s) || s.timelineTrack?.role === 'transition';
-	const [transitionNeighbors, setTransitionNeighbors] =
-		useState<ReturnType<typeof getTimelineTransitionNeighbors>>(null);
 	const originalSequence = registryEntry?.sequence ?? null;
 	const overrideIdToNodePathMappingsRef = useContext(
 		OverrideIdToNodePathMappingsRefContext,
@@ -1156,20 +1165,10 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 				affectedNodePaths: [nodePath],
 			});
 		}
-
-		if (!isTransitionInteraction) return;
-		setTransitionNeighbors(
-			getTimelineTransitionNeighbors({
-				sequenceId: s.id,
-				sequences: sequencesRef.current,
-			}),
-		);
 	}, [
-		isTransitionInteraction,
 		nodePath,
 		overrideIdToNodePathMappingsRef,
 		propStatusesRef,
-		s.id,
 		sequencesRef,
 	]);
 
@@ -1206,14 +1205,8 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 		sequenceId: s.id,
 		enabled: isEdgeDragging,
 	});
-	const previousCascadingOverrideId =
-		registryEntry?.previousOverrideId ??
-		transitionNeighbors?.previous.controls?.overrideId ??
-		null;
-	const nextCascadingOverrideId =
-		registryEntry?.nextOverrideId ??
-		transitionNeighbors?.next.controls?.overrideId ??
-		null;
+	const previousCascadingOverrideId = registryEntry?.previousOverrideId ?? null;
+	const nextCascadingOverrideId = registryEntry?.nextOverrideId ?? null;
 	const previousTouchingSequence =
 		registryEntry?.previousTouchingSequence ?? null;
 	const nextTouchingSequence = registryEntry?.nextTouchingSequence ?? null;
@@ -1360,12 +1353,11 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 	const {
 		canConfigureApps,
 		canOpenInEditor,
-		canOpenSource,
+		getSequenceSourceDoubleClickHandler,
 		codingAgentInfo,
 		editorInfo,
 		openInCodingAgent,
 		openInEditor,
-		openSource,
 		originalLocation,
 	} = useOpenSequenceInApps(s, nodePath);
 	const validatedLocation = useMemo(() => {
@@ -1473,9 +1465,10 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 				return;
 			}
 
+			const onSourceDoubleClick = getSequenceSourceDoubleClickHandler();
 			const action = getSequenceDoubleClickAction({
 				button: e.button,
-				canOpenSource,
+				canOpenSource: onSourceDoubleClick !== null,
 				numberOfConnectedCompositions: connectedCompositions.length,
 				sequenceWasDragged:
 					dragAwareDoubleClick.consumePointerGestureWasDragged(),
@@ -1499,13 +1492,12 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 				return;
 			}
 
-			openSource();
+			onSourceDoubleClick?.();
 		},
 		[
-			canOpenSource,
+			getSequenceSourceDoubleClickHandler,
 			connectedCompositions,
 			dragAwareDoubleClick,
-			openSource,
 			s,
 			selectComposition,
 			sequenceFrameOffset,
@@ -1737,7 +1729,6 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 						? () => {
 								setSelectedModal({
 									type: 'settings',
-									initialStudioPane: null,
 									initialTab: 'apps',
 									initialPublicLicenseKey:
 										window.remotion_renderDefaults?.publicLicenseKey ?? null,
@@ -1917,6 +1908,8 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 				: null;
 			return Boolean(
 				path &&
+				!isTransitionSeriesSequence(sequence) &&
+				sequence.timelineTrack?.role !== 'transition' &&
 				!sequence.loopDisplay &&
 				isTimelineSequenceDurationDraggable(sequence) &&
 				sequence.frozenFrame === null &&
@@ -1931,10 +1924,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 		});
 	};
 
-	const rollingEnabled = canRoll(
-		transitionNeighbors?.previous ?? previousTouchingSequence,
-		transitionNeighbors?.next ?? s,
-	);
+	const rollingEnabled = canRoll(previousTouchingSequence, s);
 	const nextRollingEnabled = canRoll(s, nextTouchingSequence);
 	const captionSource = useMemo((): TimelineCaptionSource | null => {
 		const key = Object.entries(s.controls?.schema ?? {}).find(
@@ -2368,14 +2358,7 @@ const TimelineSequenceLayoutInner: React.FC<{
 					pixelsPerFrame: frameIncrement,
 					height: packed ? layerHeight : (sceneClipHeight ?? layerHeight),
 					seamY: packed ? layerHeight / 2 : TIMELINE_CHILD_TRANSITION_SEAM_Y,
-					transitionCutout: packed
-						? {
-								top: transitionVerticalInset,
-								height: transitionHeight,
-								radius: 4,
-								minWidth: minTransitionAreaWidth,
-							}
-						: null,
+					transitionCutout: packed ? transitionCutout : null,
 					cropHeight: layerHeight,
 				},
 				true,
@@ -2520,19 +2503,32 @@ const TimelineSequenceLayoutInner: React.FC<{
 		return trimOutline;
 	}
 
+	const incomingTransitionEnd = isTransitionClip
+		? (sceneRange?.transitionInEnd ?? null)
+		: null;
+	const transitionEndOffset =
+		incomingTransitionEnd === null
+			? null
+			: Math.round(incomingTransitionEnd * frameIncrement) -
+				visibleLayout.marginLeft;
+	const mediaStartVisible = visibleLayout.media?.offset === 0;
+	const leftTrimHandleVisible =
+		mediaStartVisible ||
+		(transitionEndOffset !== null &&
+			transitionEndOffset >= 0 &&
+			transitionEndOffset < visibleLayout.width);
 	const showLeftActions = Boolean(
 		(showLeftEdgeDragHandle ||
 			secondaryLeftEdgeAction ||
 			(s.timelineTrack?.role === 'transition' && rollingEnabled)) &&
-		(s.timelineTrack?.role === 'transition' ||
-			visibleLayout.media?.offset === 0) &&
+		(s.timelineTrack?.role === 'transition' || leftTrimHandleVisible) &&
 		nodePathInfo &&
 		validatedLocation,
 	);
 	const leftTrimEnabled =
 		s.timelineTrack?.role !== 'transition' &&
 		showLeftEdgeDragHandle &&
-		visibleLayout.media?.offset === 0;
+		leftTrimHandleVisible;
 	const showRightActions = Boolean(
 		s.timelineTrack?.role !== 'transition' &&
 		showRightEdgeDragHandle &&
@@ -2544,12 +2540,13 @@ const TimelineSequenceLayoutInner: React.FC<{
 	const leftEdgeOffset =
 		s.timelineTrack?.role === 'transition'
 			? 0
-			: (visibleLayout.media?.left ?? 0);
+			: (visibleLayout.media?.left ?? 0) - (visibleLayout.media?.offset ?? 0);
 	const rightEdgeOffset = transitionStartOffset ?? visibleLayout.width;
 	const trimHandleLayout = getTimelineTrimHandleLayout({
 		leftEdge: leftEdgeOffset,
+		incomingTransitionEnd: transitionEndOffset,
 		rightEdge: rightEdgeOffset,
-		rolling: showLeftActions && rollingEnabled,
+		rolling: showLeftActions && rollingEnabled && mediaStartVisible,
 		leftTrim: showLeftActions && leftTrimEnabled,
 		secondary: showLeftActions && secondaryLeftEdgeAction !== null,
 		rightTrim: showRightActions,
@@ -2615,9 +2612,7 @@ const TimelineSequenceLayoutInner: React.FC<{
 			connectedComposition={connectedCompositions[0] ?? null}
 			activeTrimEdge={activeTrimEdge}
 			isAtTrimLimit={isAtTrimLimit}
-			leftTrimHighlight={
-				visibleLayout.media?.offset === 0 ? visibleLayout.media : null
-			}
+			leftTrimHighlight={leftTrimHandleVisible ? visibleLayout.media : null}
 			displayDurationInFrames={displayDurationInFrames}
 			selectionBounds={visibleLayout.media}
 			premount={visibleLayout.premount}
@@ -2662,6 +2657,11 @@ const TimelineSequenceLayoutInner: React.FC<{
 								sourceTrimBlockedReason={sourceTrimBlockedReason}
 								handleLayout={trimHandleLayout}
 								edgeOffset={leftEdgeOffset}
+								incomingTransitionEnd={
+									trimHandleLayout.leftTrim === transitionEndOffset
+										? incomingTransitionEnd
+										: null
+								}
 								edgeMode={
 									isTransitionSeriesSequence(s) ? 'head-trim' : 'self-trim'
 								}

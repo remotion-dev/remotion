@@ -1,6 +1,7 @@
 import {
 	BufferTarget,
 	StreamTarget,
+	VideoSampleSource,
 	type MetadataTags,
 	type Quality,
 	type StreamTargetChunk,
@@ -22,10 +23,7 @@ import {getRealFrameRange, type FrameRange} from './frame-range';
 import {supportsNativeHtmlInCanvas} from './html-in-canvas';
 import type {InternalState} from './internal-state';
 import {makeInternalState} from './internal-state';
-import {
-	makeOutputWithCleanup,
-	makeVideoSampleSourceCleanup,
-} from './mediabunny-cleanups';
+import {makeOutputWithCleanup} from './mediabunny-cleanups';
 import type {
 	WebRendererAudioCodec,
 	WebRendererContainer,
@@ -48,7 +46,10 @@ import {
 	type WebRendererPageResponsiveness,
 } from './page-responsiveness';
 import type {CompositionCalculateMetadataOrExplicit} from './props-if-has-props';
-import {onlyOneMediaRenderAtATimeQueue} from './render-operations-queue';
+import {
+	onlyOneMediaRenderAtATimeQueue,
+	runWithRenderQueue,
+} from './render-operations-queue';
 import {resolveAudioCodec} from './resolve-audio-codec';
 import {sendUsageEvent} from './send-telemetry-event';
 import {createLayer, type HtmlInCanvasLayerOutcome} from './take-screenshot';
@@ -129,7 +130,7 @@ type OptionalRenderMediaOnWebOptions<Schema extends $ZodObject> = {
 	preferredEffectBackend: PreferredEffectBackend;
 	videoCodec: WebRendererVideoCodec | null;
 	audioCodec: WebRendererAudioCodec | null;
-	audioBitrate: number | WebRendererQuality;
+	audioBitrate: number | WebRendererQuality | Quality;
 	container: WebRendererContainer;
 	signal: AbortSignal | null;
 	onProgress: RenderMediaOnWebProgressCallback | null;
@@ -213,7 +214,10 @@ const internalRenderMediaOnWeb = async <
 
 	let htmlInCanvasLayerOutcomeReported = false;
 	const onHtmlInCanvasLayerOutcome = (outcome: HtmlInCanvasLayerOutcome) => {
-		if (htmlInCanvasLayerOutcomeReported) {
+		if (
+			htmlInCanvasLayerOutcomeReported &&
+			(outcome.native || !outcome.paintTimedOut)
+		) {
 			return;
 		}
 
@@ -318,6 +322,7 @@ const internalRenderMediaOnWeb = async <
 		compositionFps: composition.fps ?? null,
 		compositionHeight: composition.height ?? null,
 		compositionWidth: composition.width ?? null,
+		schema: schema ?? null,
 	});
 
 	const encodedDimensions = getEncodedDimensions({
@@ -500,9 +505,11 @@ const internalRenderMediaOnWeb = async <
 			throw new Error('renderMediaOnWeb() was cancelled');
 		}
 
-		using videoSampleSource =
+		// Output owns the attached tracks. Closing them during unwinding
+		// would start a normal flush before Output.cancel() can force-close them.
+		const videoSampleSource =
 			videoEnabled && codec
-				? makeVideoSampleSourceCleanup({
+				? new VideoSampleSource({
 						codec: codecToMediabunnyCodec(codec),
 						bitrate:
 							typeof videoBitrate === 'number'
@@ -524,6 +531,13 @@ const internalRenderMediaOnWeb = async <
 						latencyMode: 'quality',
 						keyFrameInterval: keyframeIntervalInSeconds,
 						alpha: transparent ? 'keep' : 'discard',
+						onEncoderConfig: () => {
+							// A crop can resume after a sibling audio add failed and canceled
+							// the output, before the first video encoder has been initialized.
+							if (outputWithCleanup.output.state === 'canceled') {
+								throw new Error('The output has been canceled.');
+							}
+						},
 					})
 				: null;
 
@@ -535,20 +549,17 @@ const internalRenderMediaOnWeb = async <
 		const recentFrameTimings: number[] = [];
 
 		if (videoSampleSource) {
-			outputWithCleanup.output.addVideoTrack(
-				videoSampleSource.videoSampleSource,
-				{
-					// 1 packet per frame, + 33% buffer
-					// https://mediabunny.dev/api/BaseTrackMetadata#maximumpacketcount
-					maximumPacketCount: Math.ceil(totalFrames * 1.33),
-					// Mediabunny passes this to `VideoEncoder` as `framerate` and uses it
-					// for the container timescale. Without it, Chromium assumes 30 fps.
-					frameRate: resolved.fps,
-				},
-			);
+			outputWithCleanup.output.addVideoTrack(videoSampleSource, {
+				// 1 packet per frame, + 33% buffer
+				// https://mediabunny.dev/api/BaseTrackMetadata#maximumpacketcount
+				maximumPacketCount: Math.ceil(totalFrames * 1.33),
+				// Mediabunny passes this to `VideoEncoder` as `framerate` and uses it
+				// for the container timescale. Without it, Chromium assumes 30 fps.
+				frameRate: resolved.fps,
+			});
 		}
 
-		using audioSampleSource = createAudioSampleSource({
+		const audioSampleSource = createAudioSampleSource({
 			muted,
 			codec: finalAudioCodec
 				? audioCodecToMediabunnyAudioCodec(finalAudioCodec)
@@ -557,18 +568,15 @@ const internalRenderMediaOnWeb = async <
 		});
 
 		if (audioSampleSource) {
-			outputWithCleanup.output.addAudioTrack(
-				audioSampleSource.audioSampleSource,
-				{
-					// ~1 packet per 10ms, + 33% buffer; short AAC renders
-					// need room for encoder flush packets beyond their duration.
-					// https://mediabunny.dev/api/BaseTrackMetadata#maximumpacketcount
-					maximumPacketCount: Math.max(
-						8,
-						Math.ceil(durationInSeconds * 100 * 1.33),
-					),
-				},
-			);
+			outputWithCleanup.output.addAudioTrack(audioSampleSource, {
+				// ~1 packet per 10ms, + 33% buffer; short AAC renders
+				// need room for encoder flush packets beyond their duration.
+				// https://mediabunny.dev/api/BaseTrackMetadata#maximumpacketcount
+				maximumPacketCount: Math.max(
+					8,
+					Math.ceil(durationInSeconds * 100 * 1.33),
+				),
+			});
 		}
 
 		await outputWithCleanup.output.start();
@@ -577,7 +585,11 @@ const internalRenderMediaOnWeb = async <
 			throw new Error('renderMediaOnWeb() was cancelled');
 		}
 
-		const audioMixer = createAudioMixer({fps: resolved.fps, sampleRate});
+		const audioMixer = createAudioMixer({
+			fps: resolved.fps,
+			sampleRate,
+			startFrame: realFrameRange[0],
+		});
 		const encodeReadyAudio = async () => {
 			if (!audioSampleSource) {
 				return;
@@ -586,7 +598,7 @@ const internalRenderMediaOnWeb = async <
 			let audio: AudioData | null;
 			while ((audio = audioMixer.getReadyAudio())) {
 				try {
-					await addAudioSample(audio, audioSampleSource.audioSampleSource);
+					await addAudioSample(audio, audioSampleSource);
 				} finally {
 					audio.close();
 				}
@@ -636,126 +648,149 @@ const internalRenderMediaOnWeb = async <
 			let frameToEncode: VideoFrame | null = null;
 			let layerCanvas: OffscreenCanvas | null = null;
 
-			if (videoEnabled) {
-				const createFrameStart = performance.now();
-				const layer = await createLayer({
-					element: div,
-					scale,
-					logLevel,
-					internalState,
-					onlyBackgroundClipText: false,
-					cutout: new DOMRect(0, 0, resolved.width, resolved.height),
-					htmlInCanvasContext,
-					onHtmlInCanvasLayerOutcome: htmlInCanvasContext
-						? onHtmlInCanvasLayerOutcome
-						: undefined,
-					waitForPageResponsiveness,
-				});
-				internalState.addCreateFrameTime(performance.now() - createFrameStart);
-				layerCanvas = layer.canvas;
+			try {
+				if (videoEnabled) {
+					const createFrameStart = performance.now();
+					const layer = await createLayer({
+						element: div,
+						transparent,
+						scale,
+						logLevel,
+						internalState,
+						onlyBackgroundClipText: false,
+						cutout: new DOMRect(0, 0, resolved.width, resolved.height),
+						htmlInCanvasContext,
+						onHtmlInCanvasLayerOutcome: htmlInCanvasContext
+							? onHtmlInCanvasLayerOutcome
+							: undefined,
+						waitForPageResponsiveness,
+						onlyRoot: false,
+					});
+					internalState.addCreateFrameTime(
+						performance.now() - createFrameStart,
+					);
+					layerCanvas = layer.canvas;
+					internalState.rasterImageLoaderState.finishFrame();
+
+					if (signal?.aborted) {
+						throw new Error('renderMediaOnWeb() was cancelled');
+					}
+
+					await waitForPageResponsiveness();
+
+					const videoFrame = new VideoFrame(layer.canvas, {
+						timestamp,
+					});
+
+					frameToEncode = videoFrame;
+					if (onFrame) {
+						const returnedFrame = await onFrame(videoFrame);
+						if (signal?.aborted) {
+							if (
+								returnedFrame instanceof VideoFrame &&
+								returnedFrame !== videoFrame
+							) {
+								returnedFrame.close();
+							}
+
+							throw new Error('renderMediaOnWeb() was cancelled');
+						}
+
+						frameToEncode = validateVideoFrame({
+							originalFrame: videoFrame,
+							returnedFrame,
+							expectedWidth: sourceDimensions.width,
+							expectedHeight: sourceDimensions.height,
+							expectedTimestamp: timestamp,
+						});
+						await waitForPageResponsiveness();
+					}
+				}
+
+				const now = Date.now();
+				const timeToRenderInMilliseconds = now - timeOfLastFrame;
+				timeOfLastFrame = now;
+
+				progress.renderedFrames++;
+				recentFrameTimings.push(timeToRenderInMilliseconds);
+				if (recentFrameTimings.length > MAX_RECENT_FRAME_TIMINGS) {
+					recentFrameTimings.shift();
+				}
+
+				const recentTimingsSum = recentFrameTimings.reduce(
+					(sum, time) => sum + time,
+					0,
+				);
+				const newAverage = recentTimingsSum / recentFrameTimings.length;
+				const remainingFrames = totalFrames - progress.renderedFrames;
+				renderEstimatedTime = Math.round(remainingFrames * newAverage);
+
+				throttledOnProgress?.(getProgressPayload());
+
+				const audioCombineStart = performance.now();
+				const assets = collectAssets.current!.collectAssets();
+				if (onArtifact) {
+					await artifactsHandler.handle({
+						imageData: layerCanvas,
+						frame,
+						assets,
+						onArtifact,
+					});
+				}
+
+				await waitForPageResponsiveness();
+
+				if (audioSampleSource) {
+					audioMixer.addFrame({
+						assets,
+						timestamp,
+						isLastFrame: frame === realFrameRange[1],
+					});
+				}
+
+				internalState.addAudioMixingTime(performance.now() - audioCombineStart);
+
+				await waitForPageResponsiveness();
+
+				const addSampleStart = performance.now();
+				const encodingPromises: Promise<void>[] = [];
+				if (frameToEncode && videoSampleSource) {
+					encodingPromises.push(
+						addVideoSampleAndCloseFrame(
+							frameToEncode,
+							videoSampleSource,
+							1 / resolved.fps,
+						),
+					);
+					// The pending add owns the frame even if the audio add rejects first.
+					frameToEncode = null;
+				}
+
+				encodingPromises.push(encodeReadyAudio());
+
+				await Promise.all(encodingPromises);
+				internalState.addAddSampleTime(performance.now() - addSampleStart);
+
+				progress.encodedFrames++;
+				if (progress.encodedFrames === totalFrames) {
+					doneIn = Date.now() - renderStart;
+				}
+
+				throttledOnProgress?.(getProgressPayload());
 
 				if (signal?.aborted) {
 					throw new Error('renderMediaOnWeb() was cancelled');
 				}
 
 				await waitForPageResponsiveness();
-
-				const videoFrame = new VideoFrame(layer.canvas, {
-					timestamp,
-				});
-
-				frameToEncode = videoFrame;
-				if (onFrame) {
-					const returnedFrame = await onFrame(videoFrame);
-					if (signal?.aborted) {
-						throw new Error('renderMediaOnWeb() was cancelled');
-					}
-
-					frameToEncode = validateVideoFrame({
-						originalFrame: videoFrame,
-						returnedFrame,
-						expectedWidth: sourceDimensions.width,
-						expectedHeight: sourceDimensions.height,
-						expectedTimestamp: timestamp,
-					});
-					await waitForPageResponsiveness();
+			} finally {
+				frameToEncode?.close();
+				if (layerCanvas) {
+					// Encoding and artifact handling are done with this frame's canvas.
+					layerCanvas.width = 0;
+					layerCanvas.height = 0;
 				}
 			}
-
-			const now = Date.now();
-			const timeToRenderInMilliseconds = now - timeOfLastFrame;
-			timeOfLastFrame = now;
-
-			progress.renderedFrames++;
-			recentFrameTimings.push(timeToRenderInMilliseconds);
-			if (recentFrameTimings.length > MAX_RECENT_FRAME_TIMINGS) {
-				recentFrameTimings.shift();
-			}
-
-			const recentTimingsSum = recentFrameTimings.reduce(
-				(sum, time) => sum + time,
-				0,
-			);
-			const newAverage = recentTimingsSum / recentFrameTimings.length;
-			const remainingFrames = totalFrames - progress.renderedFrames;
-			renderEstimatedTime = Math.round(remainingFrames * newAverage);
-
-			throttledOnProgress?.(getProgressPayload());
-
-			const audioCombineStart = performance.now();
-			const assets = collectAssets.current!.collectAssets();
-			if (onArtifact) {
-				await artifactsHandler.handle({
-					imageData: layerCanvas,
-					frame,
-					assets,
-					onArtifact,
-				});
-			}
-
-			await waitForPageResponsiveness();
-
-			if (audioSampleSource) {
-				audioMixer.addFrame({
-					assets,
-					timestamp,
-					isLastFrame: frame === realFrameRange[1],
-				});
-			}
-
-			internalState.addAudioMixingTime(performance.now() - audioCombineStart);
-
-			await waitForPageResponsiveness();
-
-			const addSampleStart = performance.now();
-			const encodingPromises: Promise<void>[] = [];
-			if (frameToEncode && videoSampleSource) {
-				encodingPromises.push(
-					addVideoSampleAndCloseFrame(
-						frameToEncode,
-						videoSampleSource.videoSampleSource,
-						1 / resolved.fps,
-					),
-				);
-			}
-
-			encodingPromises.push(encodeReadyAudio());
-
-			await Promise.all(encodingPromises);
-			internalState.addAddSampleTime(performance.now() - addSampleStart);
-
-			progress.encodedFrames++;
-			if (progress.encodedFrames === totalFrames) {
-				doneIn = Date.now() - renderStart;
-			}
-
-			throttledOnProgress?.(getProgressPayload());
-
-			if (signal?.aborted) {
-				throw new Error('renderMediaOnWeb() was cancelled');
-			}
-
-			await waitForPageResponsiveness();
 		}
 
 		// Call progress one final time to ensure final state is reported
@@ -763,8 +798,8 @@ const internalRenderMediaOnWeb = async <
 
 		await waitForPageResponsiveness();
 
-		videoSampleSource?.videoSampleSource.close();
-		audioSampleSource?.audioSampleSource.close();
+		videoSampleSource?.close();
+		audioSampleSource?.close();
 		await outputWithCleanup.output.finalize();
 
 		Internals.Log.verbose(
@@ -777,7 +812,6 @@ const internalRenderMediaOnWeb = async <
 				licenseKey: licenseKey ?? null,
 				succeeded: true,
 				apiName: 'renderMediaOnWeb',
-				isStill: false,
 				isProduction: isProduction ?? true,
 			});
 
@@ -795,7 +829,6 @@ const internalRenderMediaOnWeb = async <
 				licenseKey: licenseKey ?? null,
 				succeeded: true,
 				apiName: 'renderMediaOnWeb',
-				isStill: false,
 				isProduction: isProduction ?? true,
 			});
 
@@ -817,7 +850,6 @@ const internalRenderMediaOnWeb = async <
 			licenseKey: licenseKey ?? null,
 			succeeded: true,
 			apiName: 'renderMediaOnWeb',
-			isStill: false,
 			isProduction: isProduction ?? true,
 		});
 
@@ -839,7 +871,6 @@ const internalRenderMediaOnWeb = async <
 				succeeded: false,
 				licenseKey: licenseKey ?? null,
 				apiName: 'renderMediaOnWeb',
-				isStill: false,
 				isProduction: isProduction ?? true,
 			});
 		}
@@ -858,9 +889,12 @@ export const renderMediaOnWeb = <
 	const codec =
 		options.videoCodec ?? getDefaultVideoCodecForContainer(container) ?? null;
 
-	const render = onlyOneMediaRenderAtATimeQueue.ref
-		.catch(() => Promise.resolve())
-		.then(() =>
+	return runWithRenderQueue({
+		queue: onlyOneMediaRenderAtATimeQueue,
+		signal: options.signal ?? null,
+		createCancellationError: () =>
+			new Error('renderMediaOnWeb() was cancelled'),
+		render: () =>
 			internalRenderMediaOnWeb<Schema, Props>({
 				...options,
 				delayRenderTimeoutInMilliseconds:
@@ -893,13 +927,5 @@ export const renderMediaOnWeb = <
 				sampleRate: options.sampleRate ?? 48000,
 				metadata: options.metadata ?? null,
 			}),
-		);
-
-	// The queue only owns completion; callers own the result or rejection reason.
-	onlyOneMediaRenderAtATimeQueue.ref = render.then(
-		() => {},
-		() => {},
-	);
-
-	return render;
+	});
 };

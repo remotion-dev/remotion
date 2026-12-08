@@ -1,7 +1,9 @@
 import type {InsertCompositionElementRequest} from '@remotion/studio-shared';
 import React, {
+	createContext,
 	useCallback,
 	useContext,
+	useEffect,
 	useLayoutEffect,
 	useMemo,
 	useRef,
@@ -18,11 +20,11 @@ import {
 	getDuplicatedElementSelection,
 	subscribeToDuplicatedElementSelection,
 } from '../../helpers/duplicated-element-selection';
-import {usePendingEffectDeletions} from '../../helpers/effect-deletion-state';
 import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
 import {
 	clearInsertedElementSelection,
 	getInsertedElementSelection,
+	setInsertedElementSelectionBaselineGetter,
 	subscribeToInsertedElementSelection,
 	type PendingInsertedElementSelection,
 } from '../../helpers/inserted-element-selection';
@@ -30,16 +32,22 @@ import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled'
 import {useIsStill} from '../../helpers/is-current-selected-still';
 import {useCachedCompositionComponentInfo} from '../../helpers/open-in-editor';
 import {getStudioMaxTimelineTracks} from '../../helpers/studio-runtime-config';
+import {getTimelineSelectionRevision} from '../../helpers/timeline-selection-revision';
 import {useSyncExternalStore} from '../../helpers/use-sync-external-store';
+import {AudioLevelsContext} from '../../state/audio-levels';
+import {AUDIO_LEVELS_PANEL_WIDTH} from '../AudioLevels';
 import {callApi} from '../call-api';
 import {ContextMenu} from '../ContextMenu';
 import {importAssets, pickFilesToImport} from '../import-assets';
 import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
+import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {SplitterContainer} from '../Splitter/SplitterContainer';
+import {SplitterLayoutContext} from '../Splitter/SplitterContext';
 import {SplitterElement} from '../Splitter/SplitterElement';
 import {SplitterHandle} from '../Splitter/SplitterHandle';
+import {getCurrentFrame} from './imperative-state';
 import {reconcilePendingSequenceSplits} from './pending-sequence-splits';
 import {SequencePropsObserver} from './SequencePropsObserver';
 import {shouldShowTrackInTimeline} from './should-show-track-in-timeline';
@@ -71,6 +79,7 @@ import {TimelinePinchZoom} from './TimelinePinchZoom';
 import {TimelinePlayCursorSyncer} from './TimelinePlayCursorSyncer';
 import {TimelineScrollable} from './TimelineScrollable';
 import {
+	type TimelineSelection,
 	TimelineSelectableItemsProvider,
 	TimelineSelectAllKeybindings,
 	useCurrentTimelineSelectionStateAsRef,
@@ -87,11 +96,17 @@ import {TimelineTrackOverlapValidation} from './TimelineTrackOverlapValidation';
 import {TimelineTracks} from './TimelineTracks';
 import {TimelineVirtualizationProvider} from './TimelineVirtualization';
 import {TimelineWidthProvider} from './TimelineWidthProvider';
+import {
+	getTrackDropTarget,
+	insertElementIntoTimelineTrack,
+	type TrackDropTarget,
+} from './track-drop';
 import {useCompactSeries} from './use-compact-series';
 import {useResolvedStack} from './use-resolved-stack';
 import {useTimelineAssetDrop} from './use-timeline-asset-drop';
 
 const MIN_TIMELINE_LABELS_WIDTH = 240;
+const TimelineSplitterWidthContext = createContext<number | null>(null);
 
 const container: React.CSSProperties = {
 	minHeight: '100%',
@@ -107,18 +122,52 @@ const noop = () => undefined;
 const TimelineContextMenuArea: React.FC<{
 	readonly children: React.ReactNode;
 }> = ({children}) => {
+	const rowWidth = useContext(SplitterLayoutContext)?.width ?? null;
+	const {visible: audioLevelsVisible} = useContext(AudioLevelsContext);
+	const [scrollbarGutter, setScrollbarGutter] = useState(0);
+
+	useLayoutEffect(() => {
+		const element = timelineVerticalScroll.current;
+		if (!element) {
+			return;
+		}
+
+		setScrollbarGutter(element.offsetWidth - element.clientWidth);
+	}, [rowWidth]);
+
+	const splitterWidth =
+		rowWidth === null
+			? null
+			: Math.max(
+					0,
+					rowWidth -
+						scrollbarGutter -
+						(audioLevelsVisible ? AUDIO_LEVELS_PANEL_WIDTH : 0),
+				);
+
 	const assetDropFrame = useTimelineAssetDrop();
+	const calculateDropTracks = useTimelineCalculator();
+	const dropSequences = useContext(Internals.SequenceManagerRefContext);
+	const dropMappings = useContext(OverrideIdToNodePathMappingsRefContext);
+	const getDropTracks = useCallback(
+		() =>
+			calculateDropTracks({
+				sequences: dropSequences.current,
+				overrideIdsToNodePaths: dropMappings.current,
+			}).tracks,
+		[calculateDropTracks, dropSequences, dropMappings],
+	);
 	const {compositions, canvasContent} = useContext(
 		Internals.CompositionManager,
 	);
 	const videoConfig = Internals.useUnsafeVideoConfig();
-	const [isAddingSolid, setIsAddingSolid] = useState(false);
+	const [isAddingElement, setIsAddingElement] = useState(false);
 	const [isAddingAsset, setIsAddingAsset] = useState(false);
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const previewConnected = previewServerState.type === 'connected';
 	const previewInteractive = previewConnected && isStudioInteractivityEnabled();
 	const browserStudioOperations = getBrowserStudioOperations();
-	const browserStudioCanInsertSolid = browserStudioOperations !== null;
+	const browserStudioCanInsertElement = browserStudioOperations !== null;
 
 	const currentCompositionId =
 		canvasContent?.type === 'composition' ? canvasContent.compositionId : null;
@@ -146,13 +195,14 @@ const TimelineContextMenuArea: React.FC<{
 		compositionId: currentCompositionId,
 	});
 
-	const canInsertSolid =
-		(previewInteractive || browserStudioCanInsertSolid) &&
+	const canInsertElement =
+		(previewInteractive || browserStudioCanInsertElement) &&
+		(!window.remotion_isReadOnlyStudio || browserStudioCanInsertElement) &&
 		compositionComponentInfo?.canAddSequence === true &&
 		currentCompositionId !== null &&
 		compositionFile !== null &&
 		videoConfig !== null &&
-		!isAddingSolid;
+		!isAddingElement;
 
 	const canInsertAsset =
 		previewInteractive &&
@@ -162,112 +212,185 @@ const TimelineContextMenuArea: React.FC<{
 		compositionFile !== null &&
 		!isAddingAsset;
 
-	const insertSolid = useCallback(async () => {
-		if (
-			!canInsertSolid ||
-			currentCompositionId === null ||
-			compositionFile === null ||
-			videoConfig === null
-		) {
-			return;
-		}
-
-		setIsAddingSolid(true);
-		try {
-			const request: InsertCompositionElementRequest = {
-				compositionFile,
-				compositionId: currentCompositionId,
-				from: null,
-				element: {
-					type: 'solid',
-					width: videoConfig.width,
-					height: videoConfig.height,
-					position: null,
-				},
-			};
-			const result = browserStudioOperations
-				? await browserStudioOperations.insertCompositionElement(request)
-				: await callApi('/api/insert-composition-element', request);
-
-			if (result.success) {
+	const insertElement = useCallback(
+		async (type: 'solid' | 'track', target: TrackDropTarget | null) => {
+			if (
+				!canInsertElement ||
+				currentCompositionId === null ||
+				compositionFile === null ||
+				videoConfig === null
+			) {
 				return;
 			}
 
-			showNotification(result.reason, 4000);
-		} catch (err) {
-			showNotification((err as Error).message, 4000);
-		} finally {
-			setIsAddingSolid(false);
-		}
-	}, [
-		browserStudioOperations,
-		canInsertSolid,
-		compositionFile,
-		currentCompositionId,
-		videoConfig,
-	]);
+			setIsAddingElement(true);
+			const notification = showNotification(
+				type === 'track' ? 'Adding track...' : 'Adding solid...',
+				null,
+			);
+			try {
+				const request: InsertCompositionElementRequest = {
+					track: null,
+					compositionFile,
+					compositionId: currentCompositionId,
+					from: null,
+					element:
+						type === 'track'
+							? {type: 'track', position: null}
+							: {
+									type: 'solid',
+									width: videoConfig.width,
+									height: videoConfig.height,
+									position: null,
+								},
+				};
+				if (type === 'solid' && target) {
+					await insertElementIntoTimelineTrack({
+						target,
+						tracks: getDropTracks(),
+						element: request.element,
+						from: Math.max(getCurrentFrame(), target.track.sequence.from),
+						fps: videoConfig.fps,
+						compositionFile,
+						compositionId: currentCompositionId,
+					});
+					return;
+				}
 
-	const insertAsset = useCallback(async () => {
-		if (
-			!canInsertAsset ||
-			currentCompositionId === null ||
-			compositionFile === null ||
-			videoConfig === null
-		) {
-			return;
-		}
+				const result = browserStudioOperations
+					? await browserStudioOperations.insertCompositionElement(request)
+					: await callApi('/api/insert-composition-element', request);
 
-		const files = await pickFilesToImport();
-		if (files.length === 0) {
-			return;
-		}
+				if (result.success) {
+					return;
+				}
 
-		setIsAddingAsset(true);
-		try {
-			await importAssets({
-				files,
-				fps: videoConfig.fps,
-				compositionFile,
-				compositionId: currentCompositionId,
-				destinationDimensions: null,
-				dropPosition: null,
-				from: null,
-				preferCompositionStart: null,
-				svgImportMode: 'image',
-			});
-		} finally {
-			setIsAddingAsset(false);
-		}
-	}, [canInsertAsset, compositionFile, currentCompositionId, videoConfig]);
+				showNotification(result.reason, 4000);
+			} catch (err) {
+				showNotification((err as Error).message, 4000);
+			} finally {
+				notification.dismiss();
+				setIsAddingElement(false);
+			}
+		},
+		[
+			browserStudioOperations,
+			canInsertElement,
+			getDropTracks,
+			compositionFile,
+			currentCompositionId,
+			videoConfig,
+		],
+	);
 
-	const getContextMenuItems = useCallback((): ComboboxValue[] => {
-		return [
-			{
-				type: 'item',
-				id: 'insert-solid',
-				label: 'Add <Solid>',
-				value: 'insert-solid',
-				onClick: insertSolid,
-				keyHint: null,
-				leftItem: null,
-				subMenu: null,
-				quickSwitcherLabel: null,
-				disabled: !canInsertSolid,
-			},
-			{
-				type: 'item',
-				id: 'insert-asset',
-				label: 'Add asset',
-				value: 'insert-asset',
-				onClick: insertAsset,
-				keyHint: null,
-				leftItem: null,
-				subMenu: null,
-				quickSwitcherLabel: null,
-				disabled: !canInsertAsset,
-			},
-		];
-	}, [insertSolid, canInsertSolid, insertAsset, canInsertAsset]);
+	const insertAsset = useCallback(
+		async (target: TrackDropTarget | null) => {
+			if (
+				!canInsertAsset ||
+				currentCompositionId === null ||
+				compositionFile === null ||
+				videoConfig === null
+			) {
+				return;
+			}
+
+			const files = await pickFilesToImport();
+			if (files.length === 0) {
+				return;
+			}
+
+			setIsAddingAsset(true);
+			try {
+				await importAssets({
+					insert: target
+						? ({element}) =>
+								insertElementIntoTimelineTrack({
+									target,
+									tracks: getDropTracks(),
+									element,
+									from: Math.max(getCurrentFrame(), target.track.sequence.from),
+									fps: videoConfig.fps,
+									compositionFile,
+									compositionId: currentCompositionId,
+								})
+						: null,
+					files,
+					fps: videoConfig.fps,
+					compositionFile,
+					compositionId: currentCompositionId,
+					destinationDimensions: null,
+					dropPosition: null,
+					from: null,
+					preferCompositionStart: null,
+					svgImportMode: 'image',
+				});
+			} finally {
+				setIsAddingAsset(false);
+			}
+		},
+		[
+			canInsertAsset,
+			compositionFile,
+			currentCompositionId,
+			videoConfig,
+			getDropTracks,
+		],
+	);
+
+	const getContextMenuItems = useCallback(
+		(event: MouseEvent): ComboboxValue[] => {
+			const target = getTrackDropTarget(
+				event.clientX,
+				event.clientY,
+				getDropTracks(),
+			);
+			return [
+				{
+					type: 'item',
+					id: 'insert-track',
+					label: 'Add Track',
+					value: 'insert-track',
+					onClick: () => insertElement('track', null),
+					keyHint: null,
+					leftItem: null,
+					subMenu: null,
+					quickSwitcherLabel: null,
+					disabled: !canInsertElement,
+				},
+				{
+					type: 'item',
+					id: 'insert-solid',
+					label: 'Add Solid',
+					value: 'insert-solid',
+					onClick: () => insertElement('solid', target),
+					keyHint: null,
+					leftItem: null,
+					subMenu: null,
+					quickSwitcherLabel: null,
+					disabled: !canInsertElement,
+				},
+				{
+					type: 'item',
+					id: 'insert-asset',
+					label: 'Add asset',
+					value: 'insert-asset',
+					onClick: () => insertAsset(target),
+					keyHint: null,
+					leftItem: null,
+					subMenu: null,
+					quickSwitcherLabel: null,
+					disabled: !canInsertAsset,
+				},
+			];
+		},
+		[
+			insertElement,
+			canInsertElement,
+			insertAsset,
+			canInsertAsset,
+			getDropTracks,
+		],
+	);
 
 	return (
 		<ContextMenu
@@ -277,9 +400,63 @@ const TimelineContextMenuArea: React.FC<{
 			className={'css-reset ' + VERTICAL_SCROLLBAR_CLASSNAME}
 		>
 			<TimelineAssetDropFrameContext.Provider value={assetDropFrame}>
-				{children}
+				<TimelineSplitterWidthContext.Provider value={splitterWidth}>
+					{children}
+				</TimelineSplitterWidthContext.Provider>
 			</TimelineAssetDropFrameContext.Provider>
 		</ContextMenu>
+	);
+};
+
+const TimelineSplitter: React.FC<{readonly hasBeenCut: boolean}> = ({
+	hasBeenCut,
+}) => {
+	const width = useContext(TimelineSplitterWidthContext);
+
+	return (
+		<SplitterContainer
+			orientation="vertical"
+			width={width}
+			defaultFlex={0.2}
+			id="names-to-timeline"
+			maxFlex={0.5}
+			minFlex={0.15}
+			maxFlexerSize={null}
+			minFlexerSize={MIN_TIMELINE_LABELS_WIDTH}
+			maxAntiFlexerSize={null}
+			minAntiFlexerSize={null}
+		>
+			<TimelineWidthProvider>
+				<TimelinePinchZoom />
+				<SplitterElement type="flexer" sticky={<TimelineTimePlaceholders />}>
+					<TimelineList />
+				</SplitterElement>
+				<SplitterHandle
+					label="Timeline labels width"
+					onCollapse={noop}
+					onCollapseDuringDrag={null}
+					allowToCollapse="none"
+				/>
+				<SplitterElement
+					type="anti-flexer"
+					sticky={
+						<>
+							<TimelineTimeIndicators />
+							<TimelineSlider />
+						</>
+					}
+				>
+					<TimelineScrollable>
+						<TimelineTracks hasBeenCut={hasBeenCut} />
+						<TimelineInOutPointer />
+						<TimelineDragHandler />
+						{isStudioInteractivityEnabled() ? (
+							<TimelineInOutDragHandler />
+						) : null}
+					</TimelineScrollable>
+				</SplitterElement>
+			</TimelineWidthProvider>
+		</SplitterContainer>
 	);
 };
 
@@ -375,17 +552,15 @@ const TimelineInner: React.FC = () => {
 			structureTimeline,
 		};
 	}, [calculation, structureTimeline, timeline]);
-	const pendingEffectDeletions = usePendingEffectDeletions();
 	useLayoutEffect(() => {
-		if (pendingEffectDeletions.length === 0) return;
 		for (const track of timeline) {
 			if (track.nodePathInfo)
-				Internals.OptimisticEffectDeletion.reconcile(
+				Internals.OptimisticEffects.getItems(
 					track.nodePathInfo.sequenceSubscriptionKey,
 					track.sequence.effects,
 				);
 		}
-	}, [pendingEffectDeletions, timeline]);
+	}, [timeline]);
 	const durationInFrames = videoConfig?.durationInFrames ?? 0;
 
 	const activeFromDragOverrideKeys = Internals.useActiveFromDragOverrideKeys();
@@ -535,6 +710,16 @@ const TimelineInner: React.FC = () => {
 	} | null>(null);
 	const selectionBaselineRef = useRef({fastRefreshes, timeline});
 	selectionBaselineRef.current = {fastRefreshes, timeline};
+	useEffect(() => {
+		const getBaseline = () => ({
+			fastRefreshes: selectionBaselineRef.current.fastRefreshes,
+			existingSequenceIds: new Set(
+				selectionBaselineRef.current.timeline.map((track) => track.sequence.id),
+			),
+		});
+		setInsertedElementSelectionBaselineGetter(getBaseline);
+		return () => setInsertedElementSelectionBaselineGetter(null);
+	}, []);
 	const subscribeToPendingSelection = useCallback((listener: () => void) => {
 		return subscribeToInsertedElementSelection(() => {
 			const selection = getInsertedElementSelection();
@@ -543,12 +728,14 @@ const TimelineInner: React.FC = () => {
 				// already committed the inserted sequence by the next layout effect.
 				pendingSelectionStart.current = {
 					selection,
-					fastRefreshes: selectionBaselineRef.current.fastRefreshes,
-					existingSequenceIds: new Set(
-						selectionBaselineRef.current.timeline.map(
-							(track) => track.sequence.id,
+					...(selection.baseline ?? {
+						fastRefreshes: selectionBaselineRef.current.fastRefreshes,
+						existingSequenceIds: new Set(
+							selectionBaselineRef.current.timeline.map(
+								(track) => track.sequence.id,
+							),
 						),
-					),
+					}),
 				};
 			}
 
@@ -587,25 +774,48 @@ const TimelineInner: React.FC = () => {
 		}
 
 		const targetKeys = new Set(
-			duplicatedSelection.nodes.map((node) =>
-				JSON.stringify([node.absolutePath, node.nodePath]),
+			duplicatedSelection.nodes.map((node, index) =>
+				JSON.stringify([
+					node.absolutePath,
+					node.nodePath,
+					duplicatedSelection.effectIndices?.[index] ?? null,
+				]),
 			),
 		);
 		const foundKeys = new Set<string>();
-		const items = timeline.flatMap((track) => {
+		const items = timeline.flatMap((track): TimelineSelection[] => {
 			if (track.nodePathInfo === null) {
 				return [];
 			}
 
 			const {absolutePath, nodePath} =
 				track.nodePathInfo.sequenceSubscriptionKey;
-			const key = JSON.stringify([absolutePath, nodePath]);
-			if (!targetKeys.has(key)) {
-				return [];
+			if (duplicatedSelection.effectIndices === null) {
+				const key = JSON.stringify([absolutePath, nodePath, null]);
+				if (!targetKeys.has(key)) return [];
+				foundKeys.add(key);
+				return [{type: 'sequence', nodePathInfo: track.nodePathInfo}];
 			}
 
-			foundKeys.add(key);
-			return [{type: 'sequence' as const, nodePathInfo: track.nodePathInfo}];
+			const {nodePathInfo} = track;
+			return [...new Set(duplicatedSelection.effectIndices)].flatMap(
+				(effectIndex): TimelineSelection[] => {
+					const key = JSON.stringify([absolutePath, nodePath, effectIndex]);
+					if (!targetKeys.has(key) || !track.sequence.effects[effectIndex])
+						return [];
+					foundKeys.add(key);
+					return [
+						{
+							type: 'sequence-effect',
+							i: effectIndex,
+							nodePathInfo: {
+								...nodePathInfo,
+								auxiliaryKeys: ['effects', String(effectIndex)],
+							},
+						},
+					];
+				},
+			);
 		});
 		if (foundKeys.size !== targetKeys.size) {
 			return;
@@ -613,7 +823,10 @@ const TimelineInner: React.FC = () => {
 
 		cancelDuplicatedElementSelection(duplicatedSelection.request);
 		if (items.length > 0) {
-			currentSelection.current.selectItems(items, {reveal: true});
+			currentSelection.current.selectItems(items, {
+				reveal: true,
+				revealInInspector: duplicatedSelection.effectIndices !== null,
+			});
 		}
 	}, [
 		canvasContent,
@@ -626,6 +839,12 @@ const TimelineInner: React.FC = () => {
 	useLayoutEffect(() => {
 		if (pendingInsertedElementSelection === null) {
 			pendingSelectionStart.current = null;
+			return;
+		}
+
+		const {effect} = pendingInsertedElementSelection;
+		if (effect && effect.selectionRevision !== getTimelineSelectionRevision()) {
+			clearInsertedElementSelection(pendingInsertedElementSelection);
 			return;
 		}
 
@@ -643,12 +862,16 @@ const TimelineInner: React.FC = () => {
 		) {
 			pendingSelectionStart.current = {
 				selection: pendingInsertedElementSelection,
-				fastRefreshes,
-				existingSequenceIds: new Set(
-					timeline.map((track) => track.sequence.id),
-				),
+				...(pendingInsertedElementSelection.baseline ?? {
+					fastRefreshes,
+					existingSequenceIds: new Set(
+						timeline.map((track) => track.sequence.id),
+					),
+				}),
 			};
-			return;
+			if (pendingInsertedElementSelection.baseline === null) {
+				return;
+			}
 		}
 
 		if (pendingSelectionStart.current.fastRefreshes === fastRefreshes) {
@@ -684,9 +907,24 @@ const TimelineInner: React.FC = () => {
 			return;
 		}
 
+		const effectIndex = effect?.index ?? null;
+		if (effectIndex !== null && !insertedTrack.sequence.effects[effectIndex])
+			return;
+
 		currentSelection.current.selectItems(
-			[{type: 'sequence', nodePathInfo: insertedTrack.nodePathInfo}],
-			{reveal: true},
+			[
+				effectIndex === null
+					? {type: 'sequence', nodePathInfo: insertedTrack.nodePathInfo}
+					: {
+							type: 'sequence-effect',
+							i: effectIndex,
+							nodePathInfo: {
+								...insertedTrack.nodePathInfo,
+								auxiliaryKeys: ['effects', String(effectIndex)],
+							},
+						},
+			],
+			{reveal: true, revealInInspector: effectIndex !== null},
 		);
 		clearInsertedElementSelection(pendingInsertedElementSelection);
 		if (pendingInsertedElementSelection.notification !== null) {
@@ -792,50 +1030,7 @@ const TimelineInner: React.FC = () => {
 								{isStill ? (
 									<TimelineList />
 								) : (
-									<TimelineWidthProvider>
-										<TimelinePinchZoom />
-										<SplitterContainer
-											orientation="vertical"
-											defaultFlex={0.2}
-											id="names-to-timeline"
-											maxFlex={0.5}
-											minFlex={0.15}
-											maxFlexerSize={null}
-											minFlexerSize={MIN_TIMELINE_LABELS_WIDTH}
-											maxAntiFlexerSize={null}
-											minAntiFlexerSize={null}
-										>
-											<SplitterElement
-												type="flexer"
-												sticky={<TimelineTimePlaceholders />}
-											>
-												<TimelineList />
-											</SplitterElement>
-											<SplitterHandle
-												onCollapse={noop}
-												onCollapseDuringDrag={null}
-												allowToCollapse="none"
-											/>
-											<SplitterElement
-												type="anti-flexer"
-												sticky={
-													<>
-														<TimelineTimeIndicators />
-														<TimelineSlider />
-													</>
-												}
-											>
-												<TimelineScrollable>
-													<TimelineTracks hasBeenCut={hasBeenCut} />
-													<TimelineInOutPointer />
-													<TimelineDragHandler />
-													{isStudioInteractivityEnabled() ? (
-														<TimelineInOutDragHandler />
-													) : null}
-												</TimelineScrollable>
-											</SplitterElement>
-										</SplitterContainer>
-									</TimelineWidthProvider>
+									<TimelineSplitter hasBeenCut={hasBeenCut} />
 								)}
 							</TimelineHeightContainer>
 						</TimelineVirtualizationProvider>

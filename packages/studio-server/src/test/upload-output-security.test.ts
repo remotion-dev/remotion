@@ -16,6 +16,7 @@ import type {LiveEventsServer} from '../preview-server/live-events';
 import {handleRoutes} from '../routes';
 
 const makeLiveEventsServer = (): LiveEventsServer => ({
+	getClientIds: () => [],
 	addNewClientListener: () => () => undefined,
 	closeConnections: () => Promise.resolve(),
 	router: () => Promise.resolve(),
@@ -82,15 +83,17 @@ const requestWriteRoute = async ({
 		getDefaultEditor: () => null,
 		invalidateBundle: () => Promise.resolve(),
 		getEnvVariables: () => ({}),
-		getExperimentalKeepAudioContextAlive: () => false,
+		getAudioContextMode: () => 'suspend-when-idle',
 		getNumberOfAudioTags: () => 0,
 		getPreviewSampleRate: () => null,
 		getRenderDefaults: () => ({}) as RenderDefaults,
 		getRenderQueue: () => [],
 		getStudioRuntimeConfig: () => ({
+			doubleClickAction: null,
 			highContrast: null,
 			preferredEffectBackend: null,
 			preservePitchOnPlayback: true,
+			showDiagnostics: {value: false, source: 'config' as const},
 			showLayerFrameNumbers: false,
 			showPremounting: null,
 			defaultPremountInSeconds: null,

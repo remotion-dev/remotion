@@ -830,4 +830,99 @@ export const experts: Expert[] = [
 			</div>
 		),
 	},
+	{
+		slug: 'trung-nguyen',
+		name: 'Trung Nguyen',
+		image: '/img/freelancers/trung-nguyen.jpg',
+		website: 'https://www.youtube.com/@nguyentrungdevil13/shorts',
+		x: null,
+		github: 'devil131313',
+		linkedin: 'in/trungnguyen-video/',
+		email: 'misereremeideus1313@gmail.com',
+		videocall: null,
+		discord: null,
+		since: new Date('2026-11-12').getTime(),
+		description: (
+			<div>
+				I make short-form videos in code with Remotion and Claude Code: 3D
+				character and product animation, flat 2D explainers, UI animation for
+				launches, and podcast clips. For podcasts and talking heads, one command
+				handles transcription, retake and silence cuts, face-tracked 9:16
+				reframing and word-level captions. A QC step checks every frame and
+				listens back to each cut before delivery.{' '}
+				<a
+					target={'_blank'}
+					href="https://www.youtube.com/@nguyentrungdevil13/shorts"
+				>
+					See my samples
+				</a>
+				. My caption layer is open source:{' '}
+				<a
+					target={'_blank'}
+					href="https://github.com/devil131313/remotion-phrase-captions"
+				>
+					remotion-phrase-captions
+				</a>
+				.
+			</div>
+		),
+	},
+	{
+		slug: 'michael-aubry',
+		name: 'Michael Aubry',
+		image: '/img/freelancers/michael.png',
+		website: 'https://mja.sh',
+		x: 'michaelaubry',
+		github: 'bluematter',
+		linkedin: 'in/michael--aubry/',
+		email: 'michael@basedlabs.ai',
+		videocall: null,
+		discord: null,
+		since: new Date('2026-11-13').getTime(),
+		description: (
+			<div>
+				Co-founder and CTO of{' '}
+				<a target={'_blank'} href="https://wireflow.ai">
+					Wireflow
+				</a>
+				, an AI video platform whose editor is built on Remotion and renders on
+				Remotion Lambda. I build timeline editors over a scene graph, template
+				and motion block systems, Lambda rendering pipelines, still-frame
+				preview loops so an agent or a person can check a cut before a full
+				render, and AI video pipelines that assemble generated clips, voice,
+				captions and word timing into one render. Available for contract work.
+			</div>
+		),
+	},
+	{
+		slug: 'julien-maly',
+		name: 'Julien Maly',
+		image: '/img/freelancers/julien.png',
+		website: 'https://julienmaly.fr',
+		x: null,
+		github: null,
+		linkedin: 'in/julienmaly/',
+		email: 'julienmaly.pro@gmail.com',
+		videocall: 'https://calendly.com/julienmaly/30min',
+		discord: null,
+		since: new Date('2026-12-02').getTime(),
+		description: (
+			<div>
+				I edit videos and design motion graphics for agencies and brands. I
+				worked on Agence Major&apos;s Fnac × Samsung campaign, and my portfolio
+				includes videos for L&apos;Oréal Professionnel and Ferrero Rocher. I use
+				Remotion to build motion graphics and animated titles that stay
+				consistent across a whole series, delivered ready for the edit. I used
+				this workflow for LVMH&apos;s Career Compass series with Tran
+				Productions.{' '}
+				<a
+					target={'_blank'}
+					href="https://julienmaly.fr/motion-designer-freelance"
+				>
+					See my motion design work
+				</a>
+				.
+			</div>
+		),
+	},
 ];

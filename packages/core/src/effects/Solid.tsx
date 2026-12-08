@@ -22,7 +22,6 @@ import type {
 import {
 	backgroundSchema,
 	baseSchema,
-	premountSchema,
 	borderRadiusSchema,
 	borderSchema,
 	cropSchema,
@@ -30,11 +29,14 @@ import {
 	type InteractivitySchema,
 } from '../interactivity-schema.js';
 import {resolveSequenceDuration} from '../resolve-sequence-duration.js';
+import type {RuntimeValueStore} from '../runtime-value-store.js';
 import {SequenceContent} from '../sequence-activity-context.js';
 import {Sequence} from '../Sequence.js';
 import {useCropStyle} from '../use-crop-style.js';
-import {useDelayRender} from '../use-delay-render.js';
+import {useDelayRender, useReportRenderError} from '../use-delay-render.js';
+import {useVideoEnabled} from '../use-media-enabled.js';
 import {usePremounting} from '../use-premounting.js';
+import {useReleaseCanvas} from '../use-release-canvas.js';
 import type {VideoConfigValues} from '../video-config.js';
 import {withInteractivitySchema} from '../with-interactivity-schema.js';
 import type {EffectsProp, EffectsOutputSize} from './effect-types.js';
@@ -88,7 +90,6 @@ export type SolidProps = MandatoryProps &
 
 export const solidSchema = {
 	...baseSchema,
-	...premountSchema,
 	color: {
 		type: 'color',
 		default: 'transparent',
@@ -129,6 +130,7 @@ export const solidSchema = {
 const SolidInner: React.FC<
 	InnerSolidProps & {
 		readonly overrideId: string | null;
+		readonly runtimeValues: RuntimeValueStore | null;
 		readonly canvasProps: CanvasDomProps;
 		readonly reference: React.Ref<HTMLCanvasElement>;
 		readonly videoConfigValues: VideoConfigValues | null;
@@ -143,11 +145,13 @@ const SolidInner: React.FC<
 	style,
 	pixelDensity,
 	overrideId,
+	runtimeValues,
 	videoConfigValues,
 	reference,
 	canvasProps,
 }) => {
 	const {delayRender, continueRender, cancelRender} = useDelayRender();
+	const reportRenderError = useReportRenderError();
 
 	const resolvedPixelDensity = resolveSolidPixelDensity(pixelDensity);
 	const canvasWidth = Math.ceil(width * resolvedPixelDensity);
@@ -160,6 +164,7 @@ const SolidInner: React.FC<
 	const memoizedEffects = useMemoizedEffects({
 		effects,
 		overrideId: overrideId ?? null,
+		runtimeValues,
 		videoConfigValues,
 	});
 
@@ -175,6 +180,7 @@ const SolidInner: React.FC<
 	}, []);
 
 	const chainState = useEffectChainState(effectsOutputSize);
+	useReleaseCanvas(outputCanvas);
 
 	const canvasRef = useCallback(
 		(canvas: HTMLCanvasElement | null) => {
@@ -204,38 +210,43 @@ const SolidInner: React.FC<
 			};
 		}
 
-		const ctx = sourceCanvas.getContext('2d', {colorSpace: 'srgb'});
-		if (!ctx) {
-			cancelRender(
-				new Error('Failed to acquire 2D context for <Solid> source'),
-			);
-			return;
-		}
+		let cancelled = false;
+		try {
+			const ctx = sourceCanvas.getContext('2d', {colorSpace: 'srgb'});
+			if (!ctx) {
+				throw new Error('Failed to acquire 2D context for <Solid> source');
+			}
 
-		ctx.clearRect(0, 0, 1, 1);
-		if (color !== undefined) {
-			ctx.fillStyle = color;
-			ctx.fillRect(0, 0, 1, 1);
-		}
+			ctx.clearRect(0, 0, 1, 1);
+			if (color !== undefined) {
+				ctx.fillStyle = color;
+				ctx.fillRect(0, 0, 1, 1);
+			}
 
-		runEffectChain({
-			state: chainState.get(canvasWidth, canvasHeight)!,
-			source: sourceCanvas,
-			effects: memoizedEffects,
-			output: outputCanvas,
-			width: canvasWidth,
-			height: canvasHeight,
-		})
-			.then((completed) => {
-				if (completed) {
-					continueRender(handle);
-				}
+			runEffectChain({
+				state: chainState.get(canvasWidth, canvasHeight)!,
+				source: sourceCanvas,
+				effects: memoizedEffects,
+				output: outputCanvas,
+				width: canvasWidth,
+				height: canvasHeight,
 			})
-			.catch((err) => {
-				cancelRender(err);
-			});
+				.then((completed) => {
+					if (completed && !cancelled) {
+						continueRender(handle);
+					}
+				})
+				.catch((err) => {
+					if (!cancelled) reportRenderError(err);
+				});
+		} catch (error) {
+			// A synchronous setup failure happens before React can register cleanup.
+			continueRender(handle);
+			cancelRender(error);
+		}
 
 		return () => {
+			cancelled = true;
 			continueRender(handle);
 		};
 	}, [
@@ -248,6 +259,7 @@ const SolidInner: React.FC<
 		delayRender,
 		continueRender,
 		cancelRender,
+		reportRenderError,
 		memoizedEffects,
 	]);
 
@@ -313,9 +325,11 @@ const SolidOuter = forwardRef<
 		const memoizedEffectDefinitions = useMemoizedEffectDefinitions(effects);
 
 		const actualRef = useRef<HTMLCanvasElement | null>(null);
+		const videoEnabled = useVideoEnabled();
+		// No canvas is mounted during audio-only frames; it remounts afterwards.
 		useImperativeHandle(ref, () => {
-			return actualRef.current as HTMLCanvasElement;
-		}, []);
+			return (videoEnabled ? actualRef.current : null) as HTMLCanvasElement;
+		}, [videoEnabled]);
 		const {
 			effectivePremountFor,
 			effectivePostmountFor,
@@ -346,6 +360,10 @@ const SolidOuter = forwardRef<
 			style: premountingStyle,
 			componentName: '<Solid />',
 		});
+
+		if (!videoEnabled) {
+			return null;
+		}
 
 		return (
 			<Freeze
@@ -379,6 +397,7 @@ const SolidOuter = forwardRef<
 							reference={actualRef}
 							videoConfigValues={controls?.videoConfigValues ?? null}
 							overrideId={controls?.overrideId ?? null}
+							runtimeValues={controls?.runtimeValues ?? null}
 							color={color}
 							height={height}
 							width={width}

@@ -1,0 +1,53 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-luts-warm.png
+title: 'warm'
+crumb: '@remotion/luts'
+---
+
+# warm<AvailableFrom v="4.0.550" />
+
+import {LutDownload} from './LutDownload';
+import {LutPreview} from './LutPreview';
+
+<LutPreview name="warm" />
+
+The contents of a 3D `.cube` LUT with a warm color grade with a golden white balance and soft highlights.
+
+## Example
+
+```tsx twoslash title="MyComp.tsx"
+import {lut} from '@remotion/effects/lut';
+import {warm} from '@remotion/luts/warm';
+import {Video} from '@remotion/media';
+
+export const MyComp: React.FC = () => {
+  return (
+    <Video
+      src="https://remotion.media/video.mp4"
+      effects={[lut({content: warm})]}
+    />
+  );
+};
+```
+
+## URL
+
+```bash
+https://remotion.media/luts/warm.cube
+```
+
+<LutDownload name="warm" />
+
+## Format
+
+3D `.cube` LUT with `LUT_3D_SIZE 33`, made for Rec. 709 and sRGB footage.
+
+## License
+
+MIT
+
+## See also
+
+- [`cool`](/docs/luts/cool)
+- [`lut()`](/effects/lut)
+- [Browse all LUTs](/luts)

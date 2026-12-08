@@ -21,12 +21,21 @@ The following CLI commands accept this option:
 
 - [`remotion studio`](/docs/cli/studio)
 - [`remotion render`](/docs/cli/render)
+- [`remotion bundle`](/docs/cli/bundle)
 
 ## APIs that have this option
 
 The following APIs accept this option:
 
 - [`renderMedia()`](/docs/renderer/render-media#repro)
+
+## Config file
+
+```ts twoslash title="remotion.config.ts"
+import {Config} from '@remotion/cli/config';
+// ---cut---
+Config.setRepro(true);
+```
 
 ## See also
 

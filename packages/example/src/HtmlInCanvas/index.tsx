@@ -7,6 +7,11 @@ export {
 	BookFlipTransitionDocThumb,
 } from './book-flip-doc';
 export {
+	BouncingImagesMotionBlur,
+	bouncingImagesMotionBlurSchema,
+} from './bouncing-images';
+export {BouncingVideoMotionBlur} from './bouncing-video';
+export {
 	HtmlInCanvasChangingSize,
 	HtmlInCanvasChangingSize as HtmlInCanvasDemo,
 } from './changing-size';
@@ -45,6 +50,10 @@ export {HtmlInCanvasReactSvg} from './react-svg';
 export {RippleTransitionDoc, RippleTransitionDocThumb} from './ripple-doc';
 export {HtmlInCanvasScene} from './scene';
 export {SwapTransitionDoc, SwapTransitionDocThumb} from './swap-doc';
+export {
+	DreamyZoomTransitionDoc,
+	DreamyZoomTransitionDocThumb,
+} from './dreamy-zoom-doc';
 export {
 	ZoomBlurTransitionDoc,
 	ZoomBlurTransitionDocThumb,

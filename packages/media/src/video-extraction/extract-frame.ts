@@ -8,6 +8,7 @@ type ExtractFrameResult =
 			type: 'success';
 			frame: VideoFrame | null;
 			rotation: number;
+			flip: boolean;
 			durationInSeconds: number | null;
 	  }
 	| {type: 'cannot-decode'; durationInSeconds: number | null; error: Error}
@@ -45,13 +46,15 @@ const extractFrameInternal = async ({
 	requestInit,
 	mediaCache,
 }: ExtractFrameParams): Promise<ExtractFrameResult> => {
-	const sink = await mediaCache.sinkManager.getSink(
+	using lease = mediaCache.sinkManager.acquireSink({
 		src,
 		logLevel,
 		credentials,
 		requestInit,
-	);
+		maxCacheSize,
+	});
 
+	const sink = await lease.sink;
 	const [video, mediaDurationInSecondsRaw] = await Promise.all([
 		sink.getVideo(),
 		loop ? sink.getDuration() : Promise.resolve(null),
@@ -114,6 +117,7 @@ const extractFrameInternal = async ({
 			type: 'success',
 			frame: null,
 			rotation: 0,
+			flip: false,
 			durationInSeconds: await sink.getDuration(),
 		};
 	}
@@ -137,17 +141,17 @@ const extractFrameInternal = async ({
 				type: 'success',
 				frame: null,
 				rotation: 0,
+				flip: false,
 				durationInSeconds: await sink.getDuration(),
 			};
 		}
 
 		const frame = await keyframeBank.getFrameFromTimestamp(timeInSeconds, fps);
-		const rotation = frame?.rotation ?? 0;
-
 		return {
 			type: 'success',
 			frame: frame?.toVideoFrame() ?? null,
-			rotation,
+			rotation: frame?.rotation ?? 0,
+			flip: frame?.flip ?? false,
 			durationInSeconds: await sink.getDuration(),
 		};
 	} catch (err) {

@@ -14,6 +14,7 @@ import type {
 	DefaultCodingAgent,
 	DefaultEditor,
 	DeleteAfter,
+	DoubleClickAction,
 	FrameRange,
 	NumberOfGifLoops,
 	StillImageFormat,
@@ -23,7 +24,7 @@ import type {HardwareAccelerationOption} from '@remotion/renderer/client';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {StudioServerInternals} from '@remotion/studio-server';
 import type {StudioKeyboardShortcuts} from '@remotion/studio-shared';
-import type {PreferredEffectBackend} from 'remotion';
+import type {AudioContextMode, PreferredEffectBackend} from 'remotion';
 import {getBrowser} from './browser';
 import {
 	getBufferStateDelayInMilliseconds,
@@ -52,11 +53,6 @@ import {
 	setKeyboardShortcuts,
 } from './keyboard-shortcuts';
 import {getMetadata, resetMetadata, setMetadata} from './metadata';
-import {
-	getOutputLocation,
-	resetOutputLocation,
-	setOutputLocation,
-} from './output-location';
 import {
 	defaultBundlerOverrideFunction,
 	defaultOverrideFunction,
@@ -94,6 +90,9 @@ export type {
 };
 
 const {
+	chromiumFlagsOption,
+	chromiumFeaturesOption,
+	chromiumBlinkFeaturesOption,
 	allowHtmlInCanvasOption,
 	benchmarkConcurrenciesOption,
 	concurrencyOption,
@@ -140,8 +139,10 @@ const {
 	imageSequencePatternOption,
 	darkModeOption,
 	defaultCodingAgentOption,
+	doubleClickActionOption,
 	defaultEditorOption,
 	defaultPremountInSecondsOption,
+	showDiagnosticsOption,
 	showLayerFrameNumbersOption,
 	preservePitchOnPlaybackOption,
 	highContrastOption,
@@ -152,13 +153,14 @@ const {
 	keyboardShortcutsOption,
 	canvasTabsOption,
 	forceNewStudioOption,
-	experimentalKeepAudioContextAliveOption,
+	audioContextModeOption,
 	sequenceActivityLimitOption,
 	numberOfSharedAudioTagsOption,
 	ipv4Option,
 	pixelFormatOption,
 	browserExecutableOption,
 	everyNthFrameOption,
+	proResBitsPerMacroblockOption,
 	proResProfileOption,
 	stillImageFormatOption,
 	videoImageFormatOption,
@@ -179,6 +181,7 @@ const {
 	noOpenOption,
 	sampleRateOption,
 	previewSampleRateOption,
+	outputOption,
 } = BrowserSafeApis.options;
 
 declare global {
@@ -249,6 +252,7 @@ declare global {
 		 * @default true
 		 */
 		readonly setCanvasTabsEnabled: (enabled: boolean) => void;
+		readonly setShowDiagnostics: (enabled: boolean) => void;
 		/**
 		 * Allow the experimental HTML-in-canvas capture path in Studio client-side renders.
 		 * @default false
@@ -271,11 +275,10 @@ declare global {
 		 */
 		readonly setNumberOfSharedAudioTags: (numberOfAudioTags: number) => void;
 		/**
-		 * Keep the shared AudioContext running while the Remotion Studio is paused.
-		 * @param enabled Whether to keep the AudioContext alive.
-		 * @default false
+		 * Set how the shared AudioContext behaves while Studio playback is paused or buffering.
+		 * @default 'suspend-when-idle'
 		 */
-		readonly setExperimentalKeepAudioContextAlive: (enabled: boolean) => void;
+		readonly setAudioContextMode: (mode: AudioContextMode) => void;
 		/**
 		 * Enable Webpack polling instead of file system listeners for hot reloading in the Studio.
 		 * This is useful if you are using a remote directory or a virtual machine.
@@ -327,6 +330,13 @@ declare global {
 		 * Default: `30000`
 		 */
 		readonly setTimeoutInMilliseconds: (newPuppeteerTimeout: number) => void;
+		readonly setChromiumFlags: (
+			flags: Record<string, string | boolean>,
+		) => void;
+		readonly setChromiumFeatures: (features: Record<string, boolean>) => void;
+		readonly setChromiumBlinkFeatures: (
+			features: Record<string, boolean>,
+		) => void;
 		/**
 		 * Setting deciding whether to disable CORS and other Chrome security features.
 		 * Default: false
@@ -499,6 +509,8 @@ declare global {
 		 * Overrides the duration in frames of a composition
 		 */
 		readonly overrideDuration: (newDuration: number) => void;
+		readonly setProResBitsPerMacroblock: (value: number | null) => void;
+
 		/**
 		 * Set the ProRes profile.
 		 * This method is only valid if the codec has been set to 'prores'.
@@ -644,7 +656,7 @@ declare global {
 		readonly setImageSequencePattern: (pattern: string | null) => void;
 		/**
 		 * Set the public license key for your company license.
-		 * Obtain it from https://remotion.pro (License keys page)
+		 * Obtain it from https://www.remotion.dev/dashboard (License keys page)
 		 * Pass "free-license" if you are eligible for the free license.
 		 */
 		readonly setPublicLicenseKey: (key: string | null) => void;
@@ -700,6 +712,8 @@ type FlatConfig = RemotionConfigObject &
 		 * Set the coding agent used by Remotion Studio.
 		 */
 		setDefaultCodingAgent: (codingAgent: DefaultCodingAgent) => void;
+		/** Choose the source action for double-clicks in Remotion Studio. */
+		setDoubleClickAction: (action: DoubleClickAction) => void;
 		setDeleteAfter: (day: DeleteAfter | null) => void;
 		/**
 		 * Set whether S3 buckets should be allowed to expire.
@@ -837,14 +851,14 @@ export const Config: FlatConfig = {
 	setKeyboardShortcuts,
 	setInteractivityEnabled: interactivityOption.setConfig,
 	setPreservePitchOnPlayback: preservePitchOnPlaybackOption.setConfig,
+	setShowDiagnostics: showDiagnosticsOption.setConfig,
 	setCanvasTabsEnabled: canvasTabsOption.setConfig,
 	setSequenceActivityLimit: sequenceActivityLimitOption.setConfig,
 	setAllowHtmlInCanvasEnabled: allowHtmlInCanvasOption.setConfig,
 	setRspack: rspackOption.setConfig,
 	setExperimentalRspackEnabled: rspackOption.setConfig,
 	setNumberOfSharedAudioTags: numberOfSharedAudioTagsOption.setConfig,
-	setExperimentalKeepAudioContextAlive:
-		experimentalKeepAudioContextAliveOption.setConfig,
+	setAudioContextMode: audioContextModeOption.setConfig,
 	setWebpackPollingInMilliseconds: webpackPollOption.setConfig,
 	setShouldOpenBrowser: noOpenOption.setConfig,
 	setBufferStateDelayInMilliseconds,
@@ -863,6 +877,9 @@ export const Config: FlatConfig = {
 	setTimeoutInMilliseconds: delayRenderTimeoutInMillisecondsOption.setConfig,
 	setDelayRenderTimeoutInMilliseconds:
 		delayRenderTimeoutInMillisecondsOption.setConfig,
+	setChromiumFlags: chromiumFlagsOption.setConfig,
+	setChromiumFeatures: chromiumFeaturesOption.setConfig,
+	setChromiumBlinkFeatures: chromiumBlinkFeaturesOption.setConfig,
 	setChromiumDisableWebSecurity: disableWebSecurityOption.setConfig,
 	setChromiumIgnoreCertificateErrors: ignoreCertificateErrorsOption.setConfig,
 	setChromiumHeadlessMode: headlessOption.setConfig,
@@ -894,7 +911,7 @@ export const Config: FlatConfig = {
 	setNumberOfGifLoops: numberOfGifLoopsOption.setConfig,
 	setMuted: mutedOption.setConfig,
 	setEnforceAudioTrack: enforceAudioOption.setConfig,
-	setOutputLocation,
+	setOutputLocation: outputOption.setConfig,
 	setOverwriteOutput: overwriteOption.setConfig,
 	setChromeMode: chromeModeOption.setConfig,
 	setPixelFormat: pixelFormatOption.setConfig,
@@ -902,6 +919,7 @@ export const Config: FlatConfig = {
 	setCrf: crfOption.setConfig,
 	setGopSize: gopSizeOption.setConfig,
 	setImageSequence: imageSequenceOption.setConfig,
+	setProResBitsPerMacroblock: proResBitsPerMacroblockOption.setConfig,
 	setProResProfile: proResProfileOption.setConfig,
 	setX264Preset: x264Option.setConfig,
 	setAudioBitrate: audioBitrateOption.setConfig,
@@ -934,6 +952,7 @@ export const Config: FlatConfig = {
 	setAskAIEnabled: askAIOption.setConfig,
 	setPublicLicenseKey: publicLicenseKeyOption.setConfig,
 	setDefaultCodingAgent: defaultCodingAgentOption.setConfig,
+	setDoubleClickAction: doubleClickActionOption.setConfig,
 	setDefaultEditor: defaultEditorOption.setConfig,
 	setDefaultPremountInSeconds: defaultPremountInSecondsOption.setConfig,
 	setHighContrast: highContrastOption.setConfig,
@@ -1009,7 +1028,6 @@ const resetConfigOptions = () => {
 	resetEntryPoint();
 	resetFfmpegOverrideFunction();
 	resetMetadata();
-	resetOutputLocation();
 	resetBundlerOverrides();
 	resetPreviewServerPorts();
 	resetStillFrame();
@@ -1028,7 +1046,7 @@ export const ConfigInternals = {
 	getRspackOverrideFn,
 	getWebpackOverrideFn,
 	getWebpackCaching,
-	getOutputLocation,
+	getOutputLocation: outputOption.getConfigValue,
 	setStillFrame,
 	getMaxTimelineTracks: StudioServerInternals.getMaxTimelineTracks,
 	defaultOverrideFunction,

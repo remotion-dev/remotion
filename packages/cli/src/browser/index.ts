@@ -1,5 +1,6 @@
 import type {LogLevel} from '@remotion/renderer';
 import {chalk} from '../chalk';
+import type {CommandLineFor} from '../command-flags';
 import {Log} from '../log';
 import {ENSURE_COMMAND, ensureCommand} from './ensure';
 
@@ -27,9 +28,13 @@ const printHelp = (logLevel: LogLevel) => {
 	);
 };
 
-export const browserCommand = (args: string[], logLevel: LogLevel) => {
+export const browserCommand = (
+	args: string[],
+	logLevel: LogLevel,
+	commandLine: CommandLineFor<'browser ensure'>,
+) => {
 	if (args[0] === ENSURE_COMMAND) {
-		return ensureCommand(logLevel);
+		return ensureCommand(logLevel, commandLine);
 	}
 
 	printHelp(logLevel);

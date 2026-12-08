@@ -1,6 +1,6 @@
 interface:
   display_name: '/remotion-license'
-  short_description: 'Find Remotion licensing resources'
+  short_description: 'Look up licenses, open checkout, and manage a project team'
   icon_small: './assets/remotion-icon.svg'
   icon_large: './assets/remotion-icon.svg'
   brand_color: '#0B84F3'

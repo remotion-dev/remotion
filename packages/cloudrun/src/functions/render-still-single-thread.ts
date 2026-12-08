@@ -1,5 +1,6 @@
 import type * as ff from '@google-cloud/functions-framework';
 import {Storage} from '@google-cloud/storage';
+import {LicensingInternals} from '@remotion/licensing';
 import type {ChromiumOptions} from '@remotion/renderer';
 import {RenderInternals} from '@remotion/renderer';
 import {NoReactInternals} from 'remotion/no-react';
@@ -34,6 +35,13 @@ export const renderStillSingleThread = async (
 		);
 	}
 
+	LicensingInternals.logDeprecatedStillRenderLicenseKey({
+		licenseKey: body.licenseKey,
+		api: 'renderStillOnCloudrun()',
+		option: 'licenseKey',
+		logLevel: body.logLevel,
+	});
+
 	const renderId = body.renderIdOverride ?? randomHash({randomInTests: true});
 
 	try {
@@ -55,6 +63,9 @@ export const renderStillSingleThread = async (
 
 		const actualChromiumOptions: Required<ChromiumOptions> = {
 			...body.chromiumOptions,
+			flags: body.chromiumOptions?.flags ?? {},
+			features: body.chromiumOptions?.features ?? {},
+			blinkFeatures: body.chromiumOptions?.blinkFeatures ?? {},
 			darkMode: body.chromiumOptions?.darkMode ?? false,
 			disableWebSecurity: body.chromiumOptions?.disableWebSecurity ?? false,
 			headless: body.chromiumOptions?.headless ?? true,
@@ -115,8 +126,6 @@ export const renderStillSingleThread = async (
 			mediaCacheSizeInBytes: body.mediaCacheSizeInBytes,
 			preferredEffectBackend: body.preferredEffectBackend,
 			onLog: RenderInternals.defaultOnLog,
-			licenseKey: body.licenseKey,
-			isProduction: body.isProduction,
 		});
 		Log.info({indent: false, logLevel: body.logLevel}, 'Still rendered');
 

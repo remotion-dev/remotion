@@ -1,0 +1,53 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-luts-black-and-white.png
+title: 'blackAndWhite'
+crumb: '@remotion/luts'
+---
+
+# blackAndWhite<AvailableFrom v="4.0.550" />
+
+import {LutDownload} from './LutDownload';
+import {LutPreview} from './LutPreview';
+
+<LutPreview name="blackAndWhite" />
+
+The contents of a 3D `.cube` LUT with a contrasty black and white conversion.
+
+## Example
+
+```tsx twoslash title="MyComp.tsx"
+import {lut} from '@remotion/effects/lut';
+import {blackAndWhite} from '@remotion/luts/black-and-white';
+import {Video} from '@remotion/media';
+
+export const MyComp: React.FC = () => {
+  return (
+    <Video
+      src="https://remotion.media/video.mp4"
+      effects={[lut({content: blackAndWhite})]}
+    />
+  );
+};
+```
+
+## URL
+
+```bash
+https://remotion.media/luts/black-and-white.cube
+```
+
+<LutDownload name="blackAndWhite" />
+
+## Format
+
+3D `.cube` LUT with `LUT_3D_SIZE 33`, made for Rec. 709 and sRGB footage.
+
+## License
+
+MIT
+
+## See also
+
+- [`sepia`](/docs/luts/sepia)
+- [`lut()`](/effects/lut)
+- [Browse all LUTs](/luts)

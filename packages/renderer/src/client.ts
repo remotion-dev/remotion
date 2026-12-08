@@ -24,6 +24,11 @@ import {
 	validAudioCodecs,
 } from './options/audio-codec';
 import {validChromeModeOptions} from './options/chrome-mode';
+import {
+	cliBooleanOption,
+	cliNumberOption,
+	cliStringOption,
+} from './options/cli-only-option';
 import {DEFAULT_COLOR_SPACE, validColorSpaces} from './options/color-space';
 import {validOpenGlRenderers} from './options/gl';
 import {hardwareAccelerationOptions} from './options/hardware-acceleration';
@@ -50,6 +55,7 @@ export type {
 	CustomEditor,
 	DefaultEditor,
 } from './options/default-editor';
+export {doubleClickActions} from './options/double-click-action';
 export {HardwareAccelerationOption} from './options/hardware-acceleration';
 export {ProResProfile} from './options/prores-profile';
 
@@ -79,6 +85,9 @@ export const BrowserSafeApis = {
 	defaultCodecsForFileExtension,
 	validateOutputFilename,
 	options: allOptions,
+	cliBooleanOption,
+	cliNumberOption,
+	cliStringOption,
 	validColorSpaces,
 	optionsMap,
 	codecSupportsCrf,

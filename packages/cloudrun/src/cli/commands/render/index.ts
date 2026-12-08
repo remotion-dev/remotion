@@ -66,6 +66,7 @@ export const renderCommand = async (
 	remotionRoot: string,
 	logLevel: LogLevel,
 ) => {
+	const licenseKey = CliInternals.getLicenseKey();
 	const {
 		serveUrl,
 		cloudRunUrl,
@@ -184,6 +185,15 @@ export const renderCommand = async (
 	let composition: string = args[1];
 
 	const chromiumOptions: Required<ChromiumOptions> = {
+		flags: BrowserSafeApis.options.chromiumFlagsOption.getValue({
+			commandLine: CliInternals.parsedCli,
+		}).value,
+		features: BrowserSafeApis.options.chromiumFeaturesOption.getValue({
+			commandLine: CliInternals.parsedCli,
+		}).value,
+		blinkFeatures: BrowserSafeApis.options.chromiumBlinkFeaturesOption.getValue(
+			{commandLine: CliInternals.parsedCli},
+		).value,
 		disableWebSecurity,
 		enableMultiProcessOnLinux,
 		gl,
@@ -351,6 +361,10 @@ ${downloadName ? `		Downloaded File = ${downloadName}` : ''}
 	const gopSize = gopSizeOption.getValue({
 		commandLine: CliInternals.parsedCli,
 	}).value;
+	const proResBitsPerMacroblock =
+		BrowserSafeApis.options.proResBitsPerMacroblockOption.getValue({
+			commandLine: CliInternals.parsedCli,
+		}).value;
 	const jpegQuality = jpegQualityOption.getValue({
 		commandLine: CliInternals.parsedCli,
 	}).value;
@@ -403,6 +417,7 @@ ${downloadName ? `		Downloaded File = ${downloadName}` : ''}
 		proResProfile,
 		x264Preset,
 		gopSize,
+		proResBitsPerMacroblock,
 		disableSharedMemoryCapture,
 		crf: crf ?? undefined,
 		pixelFormat,
@@ -443,12 +458,11 @@ ${downloadName ? `		Downloaded File = ${downloadName}` : ''}
 		mediaCacheSizeInBytes,
 		preferredEffectBackend,
 		sampleRate,
-		licenseKey: BrowserSafeApis.options.licenseKeyOption.getValue({
-			commandLine: CliInternals.parsedCli,
-		}).value,
-		isProduction: BrowserSafeApis.options.isProductionOption.getValue({
-			commandLine: CliInternals.parsedCli,
-		}).value,
+		licenseKey,
+		isProduction:
+			BrowserSafeApis.options.isProductionOption.getValue({
+				commandLine: CliInternals.parsedCli,
+			}).value ?? false,
 	});
 
 	if (res.type === 'crash') {

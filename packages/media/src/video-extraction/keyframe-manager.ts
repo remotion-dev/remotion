@@ -17,11 +17,13 @@ import {type KeyframeBank, makeKeyframeBank} from './keyframe-bank';
 const RECENTLY_USED_REQUEST_COUNT = 50;
 
 export const makeKeyframeManager = ({
-	getTotalCacheStats,
+	trimIdleSources,
+	onSourceUnused,
 }: {
-	getTotalCacheStats: () => {count: number; totalSize: number};
+	trimIdleSources: (budget: number) => number;
+	onSourceUnused: (src: string) => void;
 }) => {
-	let sources: Record<string, KeyframeBank[]> = {};
+	const sources: Record<string, KeyframeBank[]> = {};
 	let disposed = false;
 
 	// How many times a bank has been requested for a given src, and at which
@@ -29,6 +31,15 @@ export const makeKeyframeManager = ({
 	// concurrently-mounted components are actively reading from.
 	let requestCountForSrc: Record<string, number> = {};
 	const lastRequestForBank = new WeakMap<KeyframeBank, number>();
+
+	const hasSource = (src: string) => (sources[src]?.length ?? 0) > 0;
+	const forgetSourceIfEmpty = (src: string) => {
+		if (sources[src]?.length === 0) {
+			delete sources[src];
+			delete requestCountForSrc[src];
+			onSourceUnused(src);
+		}
+	};
 
 	const addKeyframeBank = ({
 		src,
@@ -138,6 +149,7 @@ export const makeKeyframeManager = ({
 			'deleted oldest keyframe bank to stay under max cache size',
 		);
 		sources[src].splice(index, 1);
+		forgetSourceIfEmpty(src);
 		if (range) {
 			Internals.Log.verbose(
 				{logLevel, tag: '@remotion/media'},
@@ -152,11 +164,11 @@ export const makeKeyframeManager = ({
 		logLevel: LogLevel,
 		maxCacheSize: number,
 	) => {
-		let cacheStats = getTotalCacheStats();
+		let decodedSize = trimIdleSources(maxCacheSize);
 		let attempts = 0;
 		const maxAttempts = 3;
 
-		while (cacheStats.totalSize > maxCacheSize && attempts < maxAttempts) {
+		while (decodedSize > maxCacheSize && attempts < maxAttempts) {
 			const {finish} = deleteOldestKeyframeBank(logLevel);
 			if (finish) {
 				break;
@@ -165,19 +177,19 @@ export const makeKeyframeManager = ({
 			Internals.Log.verbose(
 				{logLevel, tag: '@remotion/media'},
 				'Deleted oldest keyframe bank to stay under max cache size',
-				(cacheStats.totalSize / 1024 / 1024).toFixed(1),
+				(decodedSize / 1024 / 1024).toFixed(1),
 				'out of',
 				(maxCacheSize / 1024 / 1024).toFixed(1),
 			);
 
-			cacheStats = getTotalCacheStats();
+			decodedSize = trimIdleSources(maxCacheSize);
 			attempts++;
 		}
 
-		if (cacheStats.totalSize > maxCacheSize && attempts >= maxAttempts) {
+		if (decodedSize > maxCacheSize && attempts >= maxAttempts) {
 			Internals.Log.warn(
 				{logLevel, tag: '@remotion/media'},
-				`Exceeded max cache size after ${maxAttempts} attempts. Remaining cache size: ${(cacheStats.totalSize / 1024 / 1024).toFixed(1)} MB, target was ${(maxCacheSize / 1024 / 1024).toFixed(1)} MB.`,
+				`Exceeded max cache size after ${maxAttempts} attempts. Remaining cache size: ${(decodedSize / 1024 / 1024).toFixed(1)} MB, target was ${(maxCacheSize / 1024 / 1024).toFixed(1)} MB.`,
 			);
 		}
 	};
@@ -245,6 +257,7 @@ export const makeKeyframeManager = ({
 		}
 
 		sources[src] = sources[src].filter((bank) => bank !== undefined);
+		forgetSourceIfEmpty(src);
 
 		logCacheStats(logLevel);
 	};
@@ -309,6 +322,7 @@ export const makeKeyframeManager = ({
 		// First delete it entirely
 		existingBank.prepareForDeletion(logLevel, 'already existed but evicted');
 		sources[src] = sources[src].filter((bank) => bank !== existingBank);
+		forgetSourceIfEmpty(src);
 
 		// Then refetch
 		const replacementKeybank = await makeKeyframeBank({
@@ -367,25 +381,32 @@ export const makeKeyframeManager = ({
 		});
 
 		if (keyframeBank) {
-			lastRequestForBank.set(keyframeBank, requestCountForSrc[src]);
+			lastRequestForBank.set(keyframeBank, requestCountForSrc[src] ?? 0);
 		}
 
 		return keyframeBank;
 	};
 
-	const clearAll = (logLevel: LogLevel) => {
-		const srcs = Object.keys(sources);
-		for (const src of srcs) {
-			const banks = sources[src];
-
-			for (const bank of banks) {
-				bank.prepareForDeletion(logLevel, 'clearAll');
-			}
-
-			sources[src] = [];
+	const clearSource = (src: string, logLevel: LogLevel) => {
+		const banks = sources[src];
+		if (!banks) {
+			return;
 		}
 
-		sources = {};
+		for (const bank of banks) {
+			bank.prepareForDeletion(logLevel, 'source cache evicted');
+		}
+
+		delete sources[src];
+		delete requestCountForSrc[src];
+		onSourceUnused(src);
+	};
+
+	const clearAll = (logLevel: LogLevel) => {
+		for (const src of Object.keys(sources)) {
+			clearSource(src, logLevel);
+		}
+
 		requestCountForSrc = {};
 	};
 
@@ -431,7 +452,9 @@ export const makeKeyframeManager = ({
 			);
 		},
 		getCacheStats,
+		hasSource,
 		clearAll,
+		clearSource,
 		dispose,
 	};
 };

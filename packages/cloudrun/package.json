@@ -3,11 +3,15 @@
 		"url": "https://github.com/remotion-dev/remotion/tree/main/packages/cloudrun"
 	},
 	"name": "@remotion/cloudrun",
-	"version": "4.0.541",
+	"license": "SEE LICENSE IN LICENSE.md",
+	"version": "4.0.549",
 	"description": "Render Remotion videos on Google Cloud Run",
 	"main": "dist/index.js",
+	"engines": {
+		"node": ">=22"
+	},
 	"scripts": {
-		"make": "tsc -d && cp src/shared/sa-permissions.json dist/shared/sa-permissions.json",
+		"make": "node ../.monorepo/tsrs.cjs -d && cp src/shared/sa-permissions.json dist/shared/sa-permissions.json",
 		"makeruntime": "bun build.ts",
 		"lint": "eslint src",
 		"test": "bun test src",
@@ -17,11 +21,12 @@
 		"@google-cloud/artifact-registry": "3.5.1",
 		"@google-cloud/functions-framework": "3.4.6",
 		"@google-cloud/run": "1.5.1",
-		"@google-cloud/storage": "7.21.0",
+		"@google-cloud/storage": "9.0.0",
 		"@google-cloud/resource-manager": "5.3.1",
 		"@google-cloud/logging": "11.2.0",
 		"@remotion/bundler": "workspace:*",
 		"@remotion/cli": "workspace:*",
+		"@remotion/licensing": "workspace:*",
 		"@remotion/renderer": "workspace:*",
 		"google-auth-library": "8.7.0",
 		"remotion": "workspace:*",
@@ -29,7 +34,6 @@
 	},
 	"devDependencies": {
 		"@remotion/compositor-linux-x64-gnu": "workspace:*",
-		"@types/minimist": "1.2.2",
 		"@remotion/eslint-config-internal": "workspace:*",
 		"eslint": "catalog:",
 		"@types/node": "catalog:",

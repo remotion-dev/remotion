@@ -12,6 +12,7 @@ import React, {
 import type {PreferredEffectBackend} from 'remotion';
 import type {
 	AnyZodObject,
+	AudioContextMode,
 	CompProps,
 	LogLevel,
 	PlaybackRateContextValue,
@@ -24,6 +25,7 @@ import {NoReactInternals} from 'remotion/no-react';
 import type {BrowserMediaControlsBehavior} from './browser-mediasession.js';
 import {PlayerEmitterProvider} from './EmitterProvider.js';
 import type {RenderMuteButton} from './MediaVolumeSlider.js';
+import {PlaybackRangeContext} from './playback-range-context.js';
 import {playerCssClassname} from './player-css-classname.js';
 import type {PlayerRef, RenderCustomControls} from './player-methods.js';
 import type {
@@ -112,7 +114,11 @@ export type PlayerProps<
 	readonly sampleRate?: number;
 	readonly volumePersistenceKey?: string;
 	readonly initialVolume?: number;
-	readonly _experimentalKeepAudioContextAlive?: boolean;
+	/**
+	 * Controls whether the AudioContext stays running between plays.
+	 * @default 'suspend-when-idle'
+	 */
+	readonly audioContextMode?: AudioContextMode;
 } & CompProps<Props> &
 	PropsIfHasProps<Schema, Props>;
 
@@ -211,7 +217,7 @@ const PlayerFn = <
 		sampleRate = 48000,
 		volumePersistenceKey,
 		initialVolume,
-		_experimentalKeepAudioContextAlive = false,
+		audioContextMode = 'suspend-when-idle',
 		...componentProps
 	}: PlayerProps<Schema, Props>,
 	ref: RefObject<PlayerRef>,
@@ -257,11 +263,18 @@ const PlayerFn = <
 		),
 	);
 
-	const component = Internals.useLazyComponent({
+	const {
+		component: resolvedComponent,
+		renderingOwner,
+		isReplacingComponent,
+	} = Internals.useLazyComponentWithOwner({
 		compProps: componentProps,
 		componentName: 'Player',
 		noSuspense: Boolean(noSuspense),
-	}) as LazyExoticComponent<ComponentType<unknown>>;
+	});
+	const component = resolvedComponent as LazyExoticComponent<
+		ComponentType<unknown>
+	>;
 
 	validateInitialFrame({initialFrame, durationInFrames});
 
@@ -518,6 +531,11 @@ const PlayerFn = <
 		}, [overrideInternalClassName]);
 	}
 
+	const playbackRange = useMemo(
+		() => ({inFrame: inFrame ?? null, outFrame: outFrame ?? null}),
+		[inFrame, outFrame],
+	);
+
 	const actualInputProps = useMemo(() => inputProps ?? {}, [inputProps]);
 
 	const browserMediaControlsBehavior: BrowserMediaControlsBehavior =
@@ -547,9 +565,7 @@ const PlayerFn = <
 					audioLatencyHint={audioLatencyHint}
 					preferredEffectBackend={preferredEffectBackend}
 					sampleRate={sampleRate}
-					_experimentalKeepAudioContextAlive={
-						_experimentalKeepAudioContextAlive
-					}
+					audioContextMode={audioContextMode}
 					volumePersistenceKey={volumePersistenceKey}
 					initialVolume={initialVolume}
 					inputProps={actualInputProps}
@@ -564,6 +580,8 @@ const PlayerFn = <
 							loop={Boolean(loop)}
 							controls={Boolean(controls)}
 							errorFallback={errorFallback}
+							renderingOwner={renderingOwner}
+							isReplacingComponent={isReplacingComponent}
 							style={style}
 							inputProps={actualInputProps}
 							allowFullscreen={Boolean(allowFullscreen)}
@@ -586,8 +604,6 @@ const PlayerFn = <
 								showPosterWhenBufferingAndPaused,
 							)}
 							renderPoster={renderPoster}
-							inFrame={inFrame ?? null}
-							outFrame={outFrame ?? null}
 							initiallyShowControls={initiallyShowControls ?? true}
 							renderFullscreen={renderFullscreenButton ?? null}
 							renderPlayPauseButton={renderPlayPauseButton ?? null}
@@ -614,20 +630,24 @@ const PlayerFn = <
 	);
 
 	return (
-		<Internals.DefaultPremountContext.Provider value={defaultPremountInSeconds}>
-			{onTimelineSequenceChange ? (
-				<Internals.SequenceRegistrationContext.Provider value>
-					<Internals.SequenceManagerProvider>
-						<TimelineSequenceObserverComponent
-							onTimelineSequenceChange={onTimelineSequenceChange}
-						/>
-						{player}
-					</Internals.SequenceManagerProvider>
-				</Internals.SequenceRegistrationContext.Provider>
-			) : (
-				player
-			)}
-		</Internals.DefaultPremountContext.Provider>
+		<PlaybackRangeContext.Provider value={playbackRange}>
+			<Internals.DefaultPremountContext.Provider
+				value={defaultPremountInSeconds}
+			>
+				{onTimelineSequenceChange ? (
+					<Internals.SequenceRegistrationContext.Provider value>
+						<Internals.SequenceManagerProvider>
+							<TimelineSequenceObserverComponent
+								onTimelineSequenceChange={onTimelineSequenceChange}
+							/>
+							{player}
+						</Internals.SequenceManagerProvider>
+					</Internals.SequenceRegistrationContext.Provider>
+				) : (
+					player
+				)}
+			</Internals.DefaultPremountContext.Provider>
+		</PlaybackRangeContext.Provider>
 	);
 };
 

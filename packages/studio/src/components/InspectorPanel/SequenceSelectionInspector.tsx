@@ -1,9 +1,13 @@
 import React, {useCallback, useContext, useMemo} from 'react';
 import {Internals} from 'remotion';
+import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
-import {useMediaMetadata} from '../../helpers/use-media-metadata';
+import {
+	getMediaDurationInFrames,
+	useMediaMetadata,
+} from '../../helpers/use-media-metadata';
 import {AudioIcon} from '../../icons/audio';
 import {BackgroundRemovalIcon} from '../../icons/background-removal';
 import {DuplicateIcon} from '../../icons/duplicate';
@@ -25,6 +29,10 @@ import {
 	duplicateSequencesFromSource,
 	useIsDuplicatingSequence,
 } from '../Timeline/duplicate-selected-timeline-item';
+import {
+	getCurrentDimensions,
+	getCurrentFps,
+} from '../Timeline/imperative-state';
 import {useIsSplittingSequence} from '../Timeline/pending-sequence-splits';
 import {
 	canSplitTimelineSequences,
@@ -32,12 +40,9 @@ import {
 	getTimelineSequenceSplitEligibility,
 	splitTimelineSequenceFromSource,
 } from '../Timeline/split-selected-timeline-item';
-import {
-	getTimelineSelectionKey,
-	type TimelineSelection,
-	useTimelineSelection,
-} from '../Timeline/TimelineSelection';
+import type {TimelineSelection} from '../Timeline/TimelineSelection';
 import {useDeleteTimelineItems} from '../Timeline/use-delete-timeline-items';
+import {useResolvedStack} from '../Timeline/use-resolved-stack';
 import {getSequenceFreezeFrameMenuItem} from '../Timeline/use-sequence-freeze-frame-menu-item';
 import {AlignmentControls} from './AlignmentControls';
 import {CollapsibleInspectorSection} from './CollapsibleInspectorSection';
@@ -180,6 +185,13 @@ const SequenceSourceQuickActions: React.FC<{
 			? track.sequence
 			: null;
 	const mediaMetadata = useMediaMetadata(mediaSequence?.src ?? null);
+	const {compositions, canvasContent} = useContext(
+		Internals.CompositionManager,
+	);
+	const compositionId =
+		canvasContent?.type === 'composition' ? canvasContent.compositionId : null;
+	const composition = compositions.find((item) => item.id === compositionId);
+	const compositionLocation = useResolvedStack(composition?.stack ?? null);
 	const transcriptionDisabledReason = sourceActionsDisabled
 		? 'Studio is read-only'
 		: selection.nodePathInfo.numberOfSequencesWithThisNodePath > 1
@@ -196,6 +208,12 @@ const SequenceSourceQuickActions: React.FC<{
 		}
 
 		const nodePath = selection.nodePathInfo.sequenceSubscriptionKey;
+		const compositionFile =
+			compositionLocation?.source ??
+			(compositionId
+				? getBrowserStudioOperations()?.getCompositionFile(compositionId)
+				: null);
+		const fps = getCurrentFps();
 		setSelectedModal({
 			type: 'transcribe',
 			captionStyle: null,
@@ -212,12 +230,34 @@ const SequenceSourceQuickActions: React.FC<{
 				durationInFrames: Number.isFinite(mediaSequence.duration)
 					? mediaSequence.duration
 					: null,
+				composition:
+					compositionFile &&
+					mediaMetadata &&
+					Number.isFinite(mediaMetadata.duration) &&
+					mediaMetadata.duration > 0
+						? {
+								fileName: compositionFile,
+								existingCompositionIds: compositions.map(({id}) => id),
+								metadata: {
+									...getCurrentDimensions(),
+									fps,
+									durationInFrames: getMediaDurationInFrames(
+										mediaMetadata.duration,
+										fps,
+									),
+								},
+							}
+						: null,
 			},
 		});
 	}, [
 		selection.nodePathInfo,
 		setSelectedModal,
 		mediaSequence,
+		mediaMetadata,
+		compositionLocation,
+		compositionId,
+		compositions,
 		transcriptionDisabledReason,
 	]);
 	const onRemoveBackground = useCallback(() => {
@@ -438,9 +478,9 @@ const SequenceSourceQuickActions: React.FC<{
 const SequenceExpandedInspector: React.FC<{
 	readonly track: TimelineTrackData;
 	readonly readOnlyStudio: boolean;
-}> = ({track, readOnlyStudio}) => {
+	readonly selection: SequenceSectionSelection;
+}> = ({track, readOnlyStudio, selection}) => {
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
-	const {selectedItems, selectItems} = useTimelineSelection();
 	const sourceLocation = useSequenceInspectorSourceLocation(track);
 	const {validatedLocation} = sourceLocation;
 	const sequenceSelection = useMemo((): Extract<
@@ -456,31 +496,6 @@ const SequenceExpandedInspector: React.FC<{
 			nodePathInfo: track.nodePathInfo,
 		};
 	}, [track.nodePathInfo]);
-	const sequenceSelected = useMemo(() => {
-		if (sequenceSelection === null || selectedItems.length !== 1) {
-			return false;
-		}
-
-		return (
-			getTimelineSelectionKey(selectedItems[0]) ===
-			getTimelineSelectionKey(sequenceSelection)
-		);
-	}, [selectedItems, sequenceSelection]);
-	const selectSequenceOnInspectorPointerDown = useCallback(
-		(event: React.PointerEvent<HTMLDivElement>) => {
-			if (event.button !== 0 || sequenceSelection === null) {
-				return;
-			}
-
-			event.stopPropagation();
-			if (sequenceSelected) {
-				return;
-			}
-
-			selectItems([sequenceSelection], {reveal: true});
-		},
-		[selectItems, sequenceSelected, sequenceSelection],
-	);
 
 	if (
 		previewServerState.type !== 'connected' &&
@@ -498,12 +513,8 @@ const SequenceExpandedInspector: React.FC<{
 	}
 
 	return (
-		<div
-			style={selectedContainer}
-			className={VERTICAL_SCROLLBAR_CLASSNAME}
-			onPointerDown={selectSequenceOnInspectorPointerDown}
-		>
-			<SequenceInspectorSections track={track} />
+		<div style={selectedContainer} className={VERTICAL_SCROLLBAR_CLASSNAME}>
+			<SequenceInspectorSections track={track} selection={selection} />
 			{validatedLocation ? (
 				<>
 					<InspectorSequenceSection
@@ -581,6 +592,10 @@ export const SequenceSelectionInspector: React.FC<{
 	}
 
 	return (
-		<SequenceExpandedInspector track={track} readOnlyStudio={readOnlyStudio} />
+		<SequenceExpandedInspector
+			track={track}
+			readOnlyStudio={readOnlyStudio}
+			selection={selection}
+		/>
 	);
 };

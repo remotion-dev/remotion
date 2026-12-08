@@ -44,8 +44,6 @@ export type MediaPlayerInitResult =
 export type MediaSeekIntent =
 	| {readonly revision: number; readonly playing: boolean}
 	// An internal resync after media configuration changes, not a timeline seek.
-	// Invalidate the satisfied revision so the next video request cannot be
-	// mistaken for continuous playback. This does not always restart the iterator.
 	| 'discontinuity'
 	| null;
 
@@ -68,12 +66,18 @@ export class MediaPlayer {
 
 	audioIteratorManager: AudioIteratorManager | null = null;
 	private muted = false;
-	private unsupportedAudioError: Error | null = null;
+	private volume = 1;
+	private audioInitialized = false;
+	private deferredAudioError: Error | null = null;
 	videoIteratorManager: VideoIteratorManager | null = null;
 
 	private playing = false;
-	private lastSeekIntent: MediaSeekIntent = null;
+	private isPremounting: boolean;
+	private isPostmounting: boolean;
+	private lastRequestedTime = 0;
+	private lastTimelineSeek: Exclude<MediaSeekIntent, 'discontinuity'> = null;
 	private satisfiedSeekRevision: number | null = null;
+	private seekRevision = 0;
 	private loop = false;
 	private fps: number;
 
@@ -91,6 +95,8 @@ export class MediaPlayer {
 	private onVideoFrameCallback: null | ((frame: CanvasImageSource) => void) =
 		null;
 
+	private onCanvasUpdated: ((canvas: HTMLCanvasElement) => void) | null = null;
+
 	private getEffects: () => EffectDefinitionAndStack<unknown>[];
 	private getEffectChainState: (
 		width: number,
@@ -98,6 +104,8 @@ export class MediaPlayer {
 	) => EffectChainState | null;
 
 	private maxCanvasSinkFrameSize: MaxCanvasSinkFrameSize | null;
+	private pauseWhenBuffering: boolean;
+	private catchUpOnStart: boolean;
 
 	private initializationPromise: Promise<MediaPlayerInitResult> | null = null;
 
@@ -133,6 +141,8 @@ export class MediaPlayer {
 		getEffects,
 		getEffectChainState,
 		maxCanvasSinkFrameSize,
+		pauseWhenBuffering,
+		catchUpOnStart,
 		onError,
 	}: {
 		canvas: HTMLCanvasElement | OffscreenCanvas | null;
@@ -164,6 +174,8 @@ export class MediaPlayer {
 			height: number,
 		) => EffectChainState | null;
 		maxCanvasSinkFrameSize: MaxCanvasSinkFrameSize | null;
+		pauseWhenBuffering: boolean;
+		catchUpOnStart: boolean | null;
 		onError: ((error: Error) => void) | null;
 	}) {
 		this.canvas = canvas ?? null;
@@ -179,15 +191,20 @@ export class MediaPlayer {
 		this.audioStreamIndex = audioStreamIndex;
 		this.fps = fps;
 		this.debugOverlay = debugOverlay;
+		this.pauseWhenBuffering = pauseWhenBuffering;
+		this.catchUpOnStart = catchUpOnStart ?? false;
 		this.premountAwareDelayPlayback = new PremountAwareDelayPlayback({
 			bufferState,
 			isPremounting,
 			isPostmounting,
+			pauseWhenBuffering,
 		});
 		this.sequenceDurationInFrames = durationInFrames;
 		this.nonceManager = makeNonceManager();
 		this.onVideoFrameCallback = onVideoFrameCallback;
 		this.playing = playing;
+		this.isPremounting = isPremounting;
+		this.isPostmounting = isPostmounting;
 		this.sequenceOffset = sequenceOffset;
 		// Reuse a shared, reference-counted Input per (src, credentials,
 		// requestInit) so mounting a new range does not re-parse the container or
@@ -251,13 +268,16 @@ export class MediaPlayer {
 		startTimeUnresolved: number,
 		initialMuted: boolean,
 		initialVolume: number,
+		initialTimelineRevision: number | null,
 	): Promise<MediaPlayerInitResult> {
 		this.muted = initialMuted;
-		const promise = this._initialize(
-			startTimeUnresolved,
-			initialMuted,
-			initialVolume,
-		);
+		this.volume = initialVolume;
+		this.lastRequestedTime = startTimeUnresolved;
+		this.lastTimelineSeek =
+			initialTimelineRevision === null
+				? null
+				: {revision: initialTimelineRevision, playing: this.playing};
+		const promise = this._initialize(startTimeUnresolved, this.seekRevision);
 		this.initializationPromise = promise;
 		this.seekPromiseChain = promise;
 		return promise;
@@ -297,10 +317,118 @@ export class MediaPlayer {
 		);
 	}
 
+	private async initializeAudio(): Promise<Extract<
+		MediaPlayerInitResult,
+		{type: 'cannot-decode' | 'no-tracks' | 'disposed'}
+	> | null> {
+		if (this.audioInitialized || this.muted || !this.sharedAudioContext) {
+			return null;
+		}
+
+		using _ =
+			this.volume > 0 ? this.delayPlaybackHandleIfNotPremounting() : null;
+		const [videoTrack, audioTracks] = await Promise.all([
+			this.input.getPrimaryVideoTrack(),
+			this.input.getAudioTracks(),
+		]);
+		if (this.isDisposalError()) {
+			return {type: 'disposed'};
+		}
+
+		if (this.muted) {
+			return null;
+		}
+
+		const audioTrack = await resolveAudioTrack({
+			videoTrack,
+			audioTracks,
+			audioStreamIndex: this.audioStreamIndex,
+		});
+		if (this.isDisposalError()) {
+			return {type: 'disposed'};
+		}
+
+		if (this.muted) {
+			return null;
+		}
+
+		if (!videoTrack && !audioTrack) {
+			return {type: 'no-tracks'};
+		}
+
+		if (!audioTrack) {
+			this.audioInitialized = true;
+			return null;
+		}
+
+		if (await audioTrack.isLive()) {
+			throw new Error(
+				'Live streams are not currently supported by Remotion. Sorry! Source: ' +
+					this.src,
+			);
+		}
+
+		if (await audioTrack.isRelativeToUnixEpoch()) {
+			throw new Error(
+				'Streams with UNIX timestamps are not currently supported by Remotion. Sorry! Source: ' +
+					this.src,
+			);
+		}
+
+		const canDecode = await audioTrack.canDecode();
+		if (this.isDisposalError()) {
+			return {type: 'disposed'};
+		}
+
+		if (this.muted) {
+			return null;
+		}
+
+		if (!canDecode) {
+			const error = new Error(
+				`Cannot decode audio track ${audioTrack.id} (${audioTrack.codec ?? 'unknown codec'}) in ${this.src}.`,
+			);
+			if (this.volume <= 0) {
+				this.audioInitialized = true;
+				this.deferredAudioError = error;
+				return null;
+			}
+
+			return {type: 'cannot-decode', error};
+		}
+
+		this.audioIteratorManager = audioIteratorManager({
+			audioTrack,
+			delayPlaybackHandleIfNotPremounting:
+				this.delayPlaybackHandleIfNotPremounting,
+			sharedAudioContext: this.sharedAudioContext,
+			getMediaEndTimestamp: () => this.getMediaEndTimestamp(),
+			getSequenceEndTimestamp: () => this.getSequenceEndTimestamp(),
+			getStartTime: () => this.getStartTime(),
+			getIsPlaying: () => this.playing,
+			initialMuted: this.muted,
+			initialVolume: this.volume,
+			toneFrequency: this.toneFrequency,
+			drawDebugOverlay: this.drawDebugOverlay,
+			onError: (error) => {
+				if (!this.muted && this.volume > 0) {
+					this.reportTerminalError(error);
+					return;
+				}
+
+				this.audioIteratorManager?.dispose();
+				this.audioIteratorManager = null;
+				this.deferredAudioError = error;
+			},
+			getSequenceDurationInSeconds: () => this.getSequenceDurationInSeconds(),
+		});
+		this.audioInitialized = true;
+		return null;
+	}
+
 	private async _initialize(
 		startTimeUnresolved: number,
-		initialMuted: boolean,
-		initialVolume: number,
+		seekRevision: number,
 	): Promise<MediaPlayerInitResult> {
 		using _ = this.delayPlaybackHandleIfNotPremounting();
 		try {
@@ -330,26 +458,15 @@ export class MediaPlayer {
 				return {type: 'unknown-container-format', error: err};
 			}
 
-			const [durationInSeconds, videoTrack, audioTracks] = await Promise.all([
+			const [durationInSeconds, videoTrack] = await Promise.all([
 				this.getDuration(),
 				this.input.getPrimaryVideoTrack(),
-				this.input.getAudioTracks(),
 			]);
 			if (this.isDisposalError()) {
 				return {type: 'disposed'};
 			}
 
 			this.totalDuration = durationInSeconds;
-
-			const audioTrack = await resolveAudioTrack({
-				videoTrack,
-				audioTracks,
-				audioStreamIndex: this.audioStreamIndex,
-			});
-
-			if (!videoTrack && !audioTrack) {
-				return {type: 'no-tracks'};
-			}
 
 			if (videoTrack && this.tagType === 'video') {
 				if (await videoTrack.isLive()) {
@@ -402,7 +519,13 @@ export class MediaPlayer {
 					getEffects: this.getEffects,
 					getEffectChainState: this.getEffectChainState,
 					maxCanvasSinkFrameSize: this.maxCanvasSinkFrameSize,
+					// Catching up moves forward; reverse playback keeps the normal path.
+					getCatchesUp: () =>
+						!this.pauseWhenBuffering &&
+						this.playbackRate * this.globalPlaybackRate > 0,
+					getIsPlaying: () => this.playing,
 				});
+				this.videoIteratorManager.setCanvasUpdateCallback(this.onCanvasUpdated);
 			}
 
 			if (this.isDisposalError()) {
@@ -415,60 +538,9 @@ export class MediaPlayer {
 				throw new Error(`should have asserted that the time is not null`);
 			}
 
-			if (audioTrack && this.sharedAudioContext) {
-				if (await audioTrack.isLive()) {
-					throw new Error(
-						'Live streams are not currently supported by Remotion. Sorry! Source: ' +
-							this.src,
-					);
-				}
-
-				if (await audioTrack.isRelativeToUnixEpoch()) {
-					throw new Error(
-						'Streams with UNIX timestamps are not currently supported by Remotion. Sorry! Source: ' +
-							this.src,
-					);
-				}
-
-				const canDecode = await audioTrack.canDecode();
-				if (!canDecode && !this.muted) {
-					return {
-						type: 'cannot-decode',
-						error: new Error(
-							`Cannot decode audio track ${audioTrack.id} (${audioTrack.codec ?? 'unknown codec'}) in ${this.src}.`,
-						),
-					};
-				}
-
-				if (this.isDisposalError()) {
-					return {type: 'disposed'};
-				}
-
-				if (canDecode) {
-					this.audioIteratorManager = audioIteratorManager({
-						audioTrack,
-						delayPlaybackHandleIfNotPremounting:
-							this.delayPlaybackHandleIfNotPremounting,
-						sharedAudioContext: this.sharedAudioContext,
-						getMediaEndTimestamp: () => this.getMediaEndTimestamp(),
-						getSequenceEndTimestamp: () => this.getSequenceEndTimestamp(),
-						getStartTime: () => this.getStartTime(),
-						getIsPlaying: () => this.playing,
-						initialMuted,
-						initialVolume,
-						toneFrequency: this.toneFrequency,
-						drawDebugOverlay: this.drawDebugOverlay,
-						onError: (error) => this.reportTerminalError(error),
-						getSequenceDurationInSeconds: () =>
-							this.getSequenceDurationInSeconds(),
-					});
-				} else {
-					// Muted video can draw without an audio decoder. Report the
-					// unavailable audio if the caller later requests sound.
-					this.unsupportedAudioError = new Error(
-						`Cannot decode audio for ${this.src}.`,
-					);
-				}
+			const audioResult = await this.initializeAudio();
+			if (audioResult) {
+				return audioResult;
 			}
 
 			const nonce = this.nonceManager.createAsyncOperation();
@@ -491,9 +563,15 @@ export class MediaPlayer {
 									this.sharedAudioContext!.audioContext.currentTime,
 							})
 						: Promise.resolve(),
-					this.videoIteratorManager
-						? this.videoIteratorManager.startVideoIterator(startTime, nonce)
-						: Promise.resolve(),
+					this.videoIteratorManager?.startVideoIterator({
+						time: startTime,
+						nonce,
+						seekRevision,
+						catchUp:
+							(this.playing || this.catchUpOnStart) &&
+							!this.pauseWhenBuffering &&
+							this.playbackRate * this.globalPlaybackRate > 0,
+					}),
 				]);
 			} catch (error) {
 				if (this.isDisposalError()) {
@@ -543,15 +621,12 @@ export class MediaPlayer {
 		intent: MediaSeekIntent,
 	) => {
 		const nonce = this.nonceManager.createAsyncOperation();
-		await this.seekPromiseChain;
-
-		this.seekPromiseChain = this.seekToDoNotCallDirectly(
-			newTime,
-			unloopedNewTime,
-			nonce,
-			intent,
+		this.videoIteratorManager?.cancelStaleEffect(false);
+		const seek = this.seekPromiseChain.then(() =>
+			this.seekToDoNotCallDirectly(newTime, unloopedNewTime, nonce, intent),
 		);
-		await this.seekPromiseChain;
+		this.seekPromiseChain = seek;
+		await seek;
 	};
 
 	public async seekTo(time: number, intent: MediaSeekIntent): Promise<void> {
@@ -565,10 +640,18 @@ export class MediaPlayer {
 			throw new Error(`should have asserted that the time is not null`);
 		}
 
-		this.lastSeekIntent = intent;
+		this.lastRequestedTime = time;
 		if (intent === 'discontinuity') {
-			// A mapping change may supersede a queued timeline request.
-			this.satisfiedSeekRevision = null;
+			this.seekRevision++;
+		} else {
+			if (
+				intent !== null &&
+				intent.revision !== this.lastTimelineSeek?.revision
+			) {
+				this.seekRevision++;
+			}
+
+			this.lastTimelineSeek = intent;
 		}
 
 		await this.seekToWithQueue(newTime, time, intent);
@@ -585,6 +668,23 @@ export class MediaPlayer {
 		}
 
 		try {
+			const audioResult = await this.initializeAudio();
+			if (audioResult) {
+				if (audioResult.type !== 'disposed') {
+					this.reportTerminalError(
+						audioResult.type === 'cannot-decode'
+							? audioResult.error
+							: new Error(`No video or audio tracks found for ${this.src}.`),
+					);
+				}
+
+				return;
+			}
+
+			if (nonce.isStale() || this.isDisposalError()) {
+				return;
+			}
+
 			await Promise.all([
 				this.videoIteratorManager?.seek({
 					newTime,
@@ -597,7 +697,8 @@ export class MediaPlayer {
 							? null
 							: intent !== 'discontinuity' &&
 								intent.playing &&
-								intent.revision === this.satisfiedSeekRevision,
+								this.seekRevision === this.satisfiedSeekRevision,
+					seekRevision: this.seekRevision,
 				}),
 				this.audioIteratorManager?.seek({
 					newTime,
@@ -620,7 +721,7 @@ export class MediaPlayer {
 			]);
 			// Superseded work must not consume an explicit seek boundary.
 			if (!nonce.isStale() && intent !== null && intent !== 'discontinuity') {
-				this.satisfiedSeekRevision = intent.revision;
+				this.satisfiedSeekRevision = this.seekRevision;
 			}
 		} catch (error) {
 			if (this.isDisposalError()) {
@@ -648,31 +749,45 @@ export class MediaPlayer {
 		return this.premountAwareDelayPlayback.createHandle();
 	};
 
-	public pause(): void {
+	public pause(mediaPlayerReady: boolean): void {
 		if (!this.playing) {
 			return;
 		}
 
 		this.playing = false;
 		this.drawDebugOverlay();
+		// During initialization the first ready seek supplies the latest time.
+		// Once ready, a same-frame pause needs its own seek while catching up.
+		if (mediaPlayerReady && this.videoIteratorManager?.isCatchingUp()) {
+			this.seekTo(this.lastRequestedTime, this.lastTimelineSeek).catch(
+				(error) => this.reportTerminalError(error),
+			);
+		}
 	}
 
-	public setMuted(muted: boolean): void {
+	public setAudioState(muted: boolean, volume: number): void {
+		const wasMuted = this.muted;
 		this.muted = muted;
-		if (!muted && this.unsupportedAudioError) {
-			this.reportTerminalError(this.unsupportedAudioError);
+		this.volume = volume;
+		this.audioIteratorManager?.setAudioState(muted, volume);
+
+		if (!muted && volume > 0 && this.deferredAudioError) {
+			const error = this.deferredAudioError;
+			this.deferredAudioError = null;
+			this.reportTerminalError(error);
 			return;
 		}
 
-		this.audioIteratorManager?.setMuted(muted);
-	}
-
-	public setVolume(volume: number): void {
-		if (!this.audioIteratorManager) {
-			return;
+		if (
+			wasMuted &&
+			!muted &&
+			!this.audioInitialized &&
+			this.sharedAudioContext
+		) {
+			this.seekTo(this.lastRequestedTime, this.lastTimelineSeek).catch(
+				(error) => this.reportTerminalError(error),
+			);
 		}
-
-		this.audioIteratorManager.setVolume(volume);
 	}
 
 	private getTrimmedTime(unloopedTimeInSeconds: number): number | null {
@@ -699,6 +814,29 @@ export class MediaPlayer {
 			this.trimAfter = trimAfter;
 			this.audioIteratorManager?.destroyIterator();
 			await this.seekTo(unloopedTimeInSeconds, 'discontinuity');
+		}
+	}
+
+	public setMaxCanvasSinkFrameSize(
+		size: MaxCanvasSinkFrameSize | null,
+		isTimelinePlaying: boolean,
+	): void {
+		if (
+			size?.width === this.maxCanvasSinkFrameSize?.width &&
+			size?.height === this.maxCanvasSinkFrameSize?.height
+		) {
+			return;
+		}
+
+		this.maxCanvasSinkFrameSize = size;
+		this.videoIteratorManager?.setMaxCanvasSinkFrameSize(
+			size,
+			!isTimelinePlaying,
+		);
+		if (!isTimelinePlaying) {
+			this.seekTo(this.lastRequestedTime, this.lastTimelineSeek).catch(
+				(error) => this.reportTerminalError(error),
+			);
 		}
 	}
 
@@ -759,12 +897,19 @@ export class MediaPlayer {
 		}
 	}
 
+	public setPauseWhenBuffering(pauseWhenBuffering: boolean): void {
+		this.pauseWhenBuffering = pauseWhenBuffering;
+		this.premountAwareDelayPlayback.setPauseWhenBuffering(pauseWhenBuffering);
+	}
+
 	public setIsPremounting(isPremounting: boolean): void {
+		this.isPremounting = isPremounting;
 		this.premountAwareDelayPlayback.setIsPremounting(isPremounting);
 		processNext();
 	}
 
 	public setIsPostmounting(isPostmounting: boolean): void {
+		this.isPostmounting = isPostmounting;
 		this.premountAwareDelayPlayback.setIsPostmounting(isPostmounting);
 		processNext();
 	}
@@ -817,7 +962,7 @@ export class MediaPlayer {
 		// Cancel pending paints before waiting for initialization to settle.
 		this.nonceManager.createAsyncOperation();
 		this.videoIteratorManager?.destroy();
-		this.audioIteratorManager?.destroyIterator();
+		this.audioIteratorManager?.dispose();
 		this.premountAwareDelayPlayback.dispose();
 		// Release before awaiting startup: disposing the last lease cancels a
 		// stalled read, while other players keep their shared Input alive.
@@ -833,7 +978,7 @@ export class MediaPlayer {
 		}
 
 		this.videoIteratorManager?.destroy();
-		this.audioIteratorManager?.destroyIterator();
+		this.audioIteratorManager?.dispose();
 	}
 
 	private getTargetTime = (
@@ -844,11 +989,12 @@ export class MediaPlayer {
 			throw new Error('Shared audio context not found');
 		}
 
-		const globalTime =
-			(currentTime - this.sharedAudioContext.audioSyncAnchor.value) *
-			this.globalPlaybackRate;
-
-		const timeInSeconds = globalTime - this.sequenceOffset;
+		const timeInSeconds =
+			this.playing || this.isPremounting || this.isPostmounting
+				? (currentTime - this.sharedAudioContext.audioSyncAnchor.value) *
+						this.globalPlaybackRate -
+					this.sequenceOffset
+				: this.lastRequestedTime;
 
 		// When looping, the audio iterator emits timestamps that continue
 		// monotonically across loop iterations, while the looped media time
@@ -946,8 +1092,23 @@ export class MediaPlayer {
 		this.onVideoFrameCallback = callback;
 	}
 
+	public setCanvasUpdateCallback(
+		callback: ((canvas: HTMLCanvasElement) => void) | null,
+	) {
+		this.onCanvasUpdated = callback;
+		this.videoIteratorManager?.setCanvasUpdateCallback(callback);
+	}
+
 	public async redrawVideoEffects(): Promise<void> {
-		await this.videoIteratorManager?.redrawCurrentFrame();
+		const nonce = this.nonceManager.getCurrentNonce();
+		// A seek can recycle the source canvas once the redraw finishes.
+		const redraw = this.seekPromiseChain.then(() => {
+			if (!nonce.isStale()) {
+				return this.videoIteratorManager?.redrawCurrentFrame();
+			}
+		});
+		this.seekPromiseChain = redraw.catch(() => undefined);
+		await redraw;
 	}
 
 	private drawDebugOverlay = () => {
@@ -987,12 +1148,10 @@ export class MediaPlayer {
 		// Re-anchoring is not navigation. Preserve the captured revision so an
 		// outstanding explicit seek still takes the restart path, but don't let
 		// an audio-clock pause turn ordinary video catch-up into a scrub.
-		const intent = this.lastSeekIntent;
+		const intent = this.lastTimelineSeek;
 		await this.seekTo(
 			unloopedTimeInSeconds,
-			intent !== null && intent !== 'discontinuity'
-				? {...intent, playing: true}
-				: intent,
+			intent === null ? null : {...intent, playing: true},
 		);
 	};
 }

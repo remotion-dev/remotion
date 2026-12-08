@@ -28,7 +28,7 @@ const videoSources: Record<string, string> = {
 };
 
 const imageSources: Record<string, string> = {
-	SDK: 'https://remotion.media/explore-remotion/sdk-code-dark-plus-2026-11-04-785159157fed.png',
+	SDK: 'https://remotion.media/explore-remotion/sdk-code-github-dark-bc9ec0a5370f.png',
 };
 
 export const ExploreSection: React.FC = () => {
@@ -102,7 +102,7 @@ export const ExploreSection: React.FC = () => {
 					},
 					{
 						title: 'Effects',
-						href: '/docs/effects',
+						href: '/effects',
 						description: '80 presets that apply to any Element, make your own',
 					},
 					{
@@ -112,13 +112,13 @@ export const ExploreSection: React.FC = () => {
 					},
 					{
 						title: 'Elements',
-						href: '/elements',
+						href: '/elements/libraries',
 						description: 'Building blocks from Remotion and third parties',
 					},
 					{
 						title: 'Color Correction',
 						href: '/docs/color-correction',
-						description: 'Exposure, contrast, levels, curves and LUTs',
+						description: 'Exposure, contrast, levels, curves and a LUT library',
 					},
 					{
 						title: 'Keyframes',
@@ -127,12 +127,12 @@ export const ExploreSection: React.FC = () => {
 					},
 					{
 						title: 'Background removal',
-						href: '/docs/video-matting',
+						href: '/docs/video-matting-guide',
 						description: 'Separate layers locally using WebGPU',
 					},
 					{
 						title: 'Agents',
-						href: '/docs/ai',
+						href: '/docs/agents',
 						description: 'Skills, Agent Plugins and WebMCP integration',
 					},
 					{

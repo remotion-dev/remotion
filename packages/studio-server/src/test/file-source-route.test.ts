@@ -52,6 +52,7 @@ const makeResponse = () => {
 };
 
 const noopLiveEventsServer: LiveEventsServer = {
+	getClientIds: () => [],
 	addNewClientListener: () => () => undefined,
 	closeConnections: () => Promise.resolve(),
 	router: () => Promise.resolve(),
@@ -73,7 +74,7 @@ test('serves file source from an origin-less GET request', async () => {
 			enableCrossSiteIsolation: false,
 			entryPoint: '',
 			getAudioLatencyHint: () => null,
-			getExperimentalKeepAudioContextAlive: () => false,
+			getAudioContextMode: () => 'suspend-when-idle',
 			getCurrentInputProps: () => ({}),
 			getDefaultCodingAgent: () => null,
 			getDefaultEditor: () => null,
@@ -84,9 +85,11 @@ test('serves file source from an origin-less GET request', async () => {
 			getNumberOfAudioTags: () => 0,
 			getPreviewSampleRate: () => null,
 			getStudioRuntimeConfig: () => ({
+				doubleClickAction: null,
 				highContrast: null,
 				preferredEffectBackend: null,
 				preservePitchOnPlayback: true,
+				showDiagnostics: {value: false, source: 'config' as const},
 				showLayerFrameNumbers: false,
 				showPremounting: null,
 				defaultPremountInSeconds: null,

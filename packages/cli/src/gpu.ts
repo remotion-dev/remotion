@@ -3,8 +3,9 @@ import {RenderInternals} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {defaultBrowserDownloadProgress} from './browser-download-bar';
 import {chalk} from './chalk';
+import type {CommandLineFor} from './command-flags';
 import {Log} from './log';
-import {parsedCli, quietFlagProvided} from './parsed-cli';
+import {quietFlagProvided} from './parsed-cli';
 
 export const GPU_COMMAND = 'gpu';
 
@@ -21,34 +22,37 @@ const {
 	ignoreCertificateErrorsOption,
 } = BrowserSafeApis.options;
 
-export const gpuCommand = async (logLevel: LogLevel) => {
+export const gpuCommand = async (
+	logLevel: LogLevel,
+	commandLine: CommandLineFor<'gpu'>,
+) => {
 	const browserExecutable = browserExecutableOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
-	const userAgent = userAgentOption.getValue({commandLine: parsedCli}).value;
+	const userAgent = userAgentOption.getValue({commandLine}).value;
 	const disableWebSecurity = disableWebSecurityOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const ignoreCertificateErrors = ignoreCertificateErrorsOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const enableMultiProcessOnLinux = enableMultiprocessOnLinuxOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
-	const gl = glOption.getValue({commandLine: parsedCli}).value;
+	const gl = glOption.getValue({commandLine}).value;
 	const puppeteerTimeout = delayRenderTimeoutInMillisecondsOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const headless = headlessOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const chromeMode = chromeModeOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
-	const darkMode = darkModeOption.getValue({commandLine: parsedCli}).value;
+	const darkMode = darkModeOption.getValue({commandLine}).value;
 
 	const onBrowserDownload = defaultBrowserDownloadProgress({
-		quiet: quietFlagProvided(),
+		quiet: quietFlagProvided(commandLine),
 		indent: false,
 		logLevel,
 		onProgress: () => undefined,
@@ -60,9 +64,19 @@ export const gpuCommand = async (logLevel: LogLevel) => {
 		logLevel,
 		onBrowserDownload,
 		chromeMode,
+		preferRequestedVersion: false,
 	});
 
 	const chromiumOptions: Required<ChromiumOptions> = {
+		flags: BrowserSafeApis.options.chromiumFlagsOption.getValue({
+			commandLine,
+		}).value,
+		features: BrowserSafeApis.options.chromiumFeaturesOption.getValue({
+			commandLine,
+		}).value,
+		blinkFeatures: BrowserSafeApis.options.chromiumBlinkFeaturesOption.getValue(
+			{commandLine},
+		).value,
 		disableWebSecurity,
 		enableMultiProcessOnLinux,
 		gl,
@@ -78,12 +92,7 @@ export const gpuCommand = async (logLevel: LogLevel) => {
 		logLevel,
 		chromiumOptions,
 		timeoutInMilliseconds: puppeteerTimeout,
-		onBrowserDownload: defaultBrowserDownloadProgress({
-			indent: false,
-			logLevel,
-			quiet: quietFlagProvided(),
-			onProgress: () => undefined,
-		}),
+		onBrowserDownload,
 		chromeMode,
 		onLog: RenderInternals.defaultOnLog,
 	});

@@ -1,14 +1,19 @@
+import type {BrowserStudioOperations} from '@remotion/studio-shared';
 import {
-	studioOperations,
-	type ApiRoutes,
-	type BrowserStudioOperations,
-} from '@remotion/studio-shared';
-import {enqueueStudioSourceMutation} from './enqueue-studio-source-mutation';
+	queuedStudioOperations,
+	enqueueStudioSourceMutation,
+	type StudioSourceRoutes,
+} from './enqueue-studio-source-mutation';
 import {withSequenceSourceRead} from './sequence-node-path-mutations';
+import {receiveSourceHistory} from './source-history';
 
 const queuedOperations = new WeakMap<object, object>();
 
-const withMutationQueue = <T extends object>(operations: T): T => {
+const withMutationQueue = <T extends object>(
+	operations: T,
+	root: BrowserStudioOperations,
+	group: 'effects' | 'keyframes' | null,
+): T => {
 	const existing = queuedOperations.get(operations);
 	if (existing) {
 		return existing as T;
@@ -19,7 +24,7 @@ const withMutationQueue = <T extends object>(operations: T): T => {
 		get(target, property, receiver) {
 			const value = Reflect.get(target, property, receiver);
 			if (property === 'effects' || property === 'keyframes') {
-				return value ? withMutationQueue(value) : value;
+				return value ? withMutationQueue(value, root, property) : value;
 			}
 
 			if (typeof property !== 'string' || typeof value !== 'function') {
@@ -38,20 +43,45 @@ const withMutationQueue = <T extends object>(operations: T): T => {
 						? 'duplicateEffect'
 						: property;
 			const endpoint =
-				`/api/${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}` as keyof ApiRoutes;
-			const queued = studioOperations[endpoint]?.mutatesSource
-				? (...args: unknown[]) =>
-						enqueueStudioSourceMutation(endpoint, args[0], (rebasedBody) =>
-							value.apply(target, [rebasedBody, ...args.slice(1)]),
-						)
-				: property === 'subscribeToSequenceProps'
-					? (...args: unknown[]) => {
-							return withSequenceSourceRead(
-								[(args[0] as {fileName: string}).fileName],
-								() => value.apply(target, args),
-							);
-						}
-					: value.bind(target);
+				`/api/${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}` as keyof StudioSourceRoutes;
+			const policy = queuedStudioOperations[endpoint]?.sourceAction;
+			const queued =
+				policy !== undefined && policy !== 'immediate'
+					? (
+							request: StudioSourceRoutes[typeof endpoint]['Request'],
+							...args: unknown[]
+						) =>
+							enqueueStudioSourceMutation(
+								endpoint,
+								request,
+								async (rebasedBody, _guard, id) => {
+									const scoped = id === null ? root : root.withHistoryId(id);
+									const scopedTarget = group === null ? scoped : scoped[group];
+									try {
+										return await Reflect.apply(
+											Reflect.get(scopedTarget, property),
+											scopedTarget,
+											[rebasedBody, ...args],
+										);
+									} finally {
+										receiveSourceHistory(root.getSourceHistory());
+									}
+								},
+							)
+					: property === 'subscribeToSequenceProps' ||
+						  property === 'updateSequencePropsSubscription'
+						? (...args: unknown[]) => {
+								return withSequenceSourceRead(
+									[
+										property === 'updateSequencePropsSubscription'
+											? (args[0] as {subscription: {fileName: string}})
+													.subscription.fileName
+											: (args[0] as {fileName: string}).fileName,
+									],
+									() => value.apply(target, args),
+								);
+							}
+						: value.bind(target);
 			methods.set(property, {original: value, queued});
 			return queued;
 		},
@@ -60,7 +90,7 @@ const withMutationQueue = <T extends object>(operations: T): T => {
 	return wrapped;
 };
 
-// Browser Studio may be hosted by a different studio-shared version, so this
+// remotion.new may be hosted by a different studio-shared version, so this
 // handshake intentionally has no shared runtime import.
 export const BROWSER_STUDIO_OPERATIONS_READY_EVENT =
 	'remotion-browser-studio-operations-ready';
@@ -72,7 +102,11 @@ export const getBrowserStudioOperations =
 		}
 
 		return window.remotion_browserStudio
-			? withMutationQueue(window.remotion_browserStudio)
+			? withMutationQueue(
+					window.remotion_browserStudio,
+					window.remotion_browserStudio,
+					null,
+				)
 			: null;
 	};
 

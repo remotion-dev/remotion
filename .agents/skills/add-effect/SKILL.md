@@ -22,23 +22,25 @@ Use this skill when adding a new effect to `@remotion/effects`.
 
 In the effect file:
 
-- Import `SequenceSchema` and `Internals` from `remotion`.
+- Import `InteractivitySchema` and `Internals` from `remotion`.
 - Use `const {createEffect, createWebGL2ContextError} = Internals;`.
 - Define defaults as `const` values.
-- Define a schema with `satisfies SequenceSchema`; these fields appear in Studio visual editing.
+- Define a schema with `satisfies InteractivitySchema` for Studio visual editing.
+- Every canvas position parameter (such as a center, origin, or endpoint) must use a normalized `[u, v]` tuple and one `type: 'uv-coordinate'` schema field. `[0, 0]` is the top-left corner and `[1, 1]` is the bottom-right. Convert to pixels or shader coordinates in the renderer.
+- For paired endpoints such as `origin` and `direction`, setting `visual: {type: 'line', to: 'direction'}` on `origin` connects their handles in Studio.
 - Export the params type.
 - Resolve defaults in a `resolve()` helper.
 - Validate params using helpers from:
   - `packages/effects/src/validate-effect-param.ts`
   - `packages/effects/src/color-utils.ts`
 - Throw `createWebGL2ContextError('<effect name> effect')` if WebGL2 cannot be acquired.
-- Set `documentationLink` to `https://www.remotion.dev/docs/effects/<slug>`.
+- Set `documentationLink` to `https://www.remotion.dev/effects/<slug>`.
 - Include every resolved parameter in `calculateKey()`.
 
 For WebGL2 effects, use this general structure:
 
 ```ts
-import type {SequenceSchema} from 'remotion';
+import type {InteractivitySchema} from 'remotion';
 import {Internals} from 'remotion';
 import {assertOptionalFiniteNumber, validateUnitInterval} from './color-utils.js';
 import {assertEffectParamsObject} from './validate-effect-param.js';
@@ -55,8 +57,9 @@ const myEffectSchema = {
 		step: 0.01,
 		default: DEFAULT_AMOUNT,
 		description: 'Amount',
+		hiddenFromList: false,
 	},
-} as const satisfies SequenceSchema;
+} as const satisfies InteractivitySchema;
 
 export type MyEffectParams = {
 	readonly amount?: number;
@@ -118,7 +121,7 @@ void main() {
 export const myEffect = createEffect<MyEffectParams, MyEffectState>({
 	type: 'remotion/my-effect',
 	label: 'My Effect',
-	documentationLink: 'https://www.remotion.dev/docs/effects/my-effect',
+	documentationLink: 'https://www.remotion.dev/effects/my-effect',
 	backend: 'webgl2',
 	calculateKey: (params) => {
 		const r = resolve(params);
@@ -205,11 +208,11 @@ bunx turbo make --filter="@remotion/effects"
 
 ## 5. Add docs
 
-Create `packages/docs/docs/effects/<effect-name>.mdx`.
+Create `packages/docs/effects/<effect-name>.mdx`.
 
 Follow existing effect pages:
 
-- Frontmatter: `slug`, `title`, `sidebar_label`, `crumb: '@remotion/effects'`.
+- Frontmatter: `title`, `sidebar_label`, `crumb: '@remotion/effects'`.
 - Add `image:` only after running `bun render-cards.ts`.
 - H1: `# effectName()<AvailableFrom v="..." />`.
 - Include `_Part of the [@remotion/effects](/docs/effects/api) package._`.
@@ -222,8 +225,7 @@ Follow existing effect pages:
 
 Update:
 
-- `packages/docs/sidebars.ts` — add `'effects/<effect-name>'` in alphabetical order.
-- `packages/docs/docs/effects/table-of-contents.tsx` — add a card in the right category.
+- Register the effect in `EFFECT_CATALOG` in `packages/studio-shared/src/effect-catalog.ts`. The library and sidebar both use its category.
 - `packages/docs/src/data/articles.ts` by running the card generator, not by hand.
 
 Use the `writing-docs` skill for documentation wording.

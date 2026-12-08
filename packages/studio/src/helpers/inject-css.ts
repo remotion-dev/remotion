@@ -7,14 +7,20 @@ import {
 	BLUE_HOVERED,
 	FOCUS_BOX_SHADOW,
 	SPLITTER_COLOR,
+	TEXT_SELECTION_BACKGROUND,
 	TRANSPARENT,
 	WHITE,
+	WHITE_ALPHA_25,
 } from './colors';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME, makeHoverableCSS} from './hoverable';
 import {prismVscDarkPlus} from './prism-vsc-dark-plus';
 
+const inspectorSectionTransitionDuration = 120;
+const inspectorSectionTransition = `${inspectorSectionTransitionDuration}ms cubic-bezier(0.16, 1, 0.3, 1)`;
+const easingGraphBackground = 'rgba(21, 21, 25, 0.32)';
+
 const makeDefaultGlobalCSS = () => {
-	const dragAreaFactor = 2;
+	const dragAreaFactor = 6;
 	const fromMiddle = 50 / dragAreaFactor;
 
 	return `
@@ -26,6 +32,14 @@ const makeDefaultGlobalCSS = () => {
     overscroll-behavior: none;
     /* Override Chakra UI position: relative on body */
     position: static !important;
+  }
+
+  dialog.__remotion-modal-dialog[open] {
+    display: flex;
+  }
+
+  dialog.__remotion-modal-dialog::backdrop {
+    background: transparent;
   }
 
   html.__remotion-slide-forward,
@@ -53,6 +67,79 @@ const makeDefaultGlobalCSS = () => {
     to { opacity: 1; transform: translateX(0); }
   }
 
+  .__remotion-inspector-section-title {
+    --remotion-disclosure-transition: transform ${inspectorSectionTransition};
+  }
+
+  .__remotion-inspector-viewport .__remotion-easing-graph {
+    anchor-name: --remotion-easing-graph;
+    background-color: ${easingGraphBackground};
+  }
+
+  @supports (height: anchor-size(height)) {
+    .__remotion-inspector-viewport:has(.__remotion-easing-graph) {
+      position: relative;
+      isolation: isolate;
+      overflow: clip;
+
+      > .__remotion-vertical-scrollbar {
+        /* Leave the native scrollbar gutter open to the background below. */
+        background-attachment: local;
+      }
+
+      &::after {
+        content: '';
+        position: absolute;
+        position-anchor: --remotion-easing-graph;
+        position-visibility: anchors-visible;
+        top: anchor(top);
+        left: anchor(right);
+        right: 0;
+        height: anchor-size(height);
+        background-color: ${easingGraphBackground};
+        pointer-events: none;
+        z-index: -1;
+      }
+    }
+  }
+
+  .__remotion-inspector-section-content {
+    transition: grid-template-rows ${inspectorSectionTransition}, opacity ${inspectorSectionTransition}, visibility 0s ${inspectorSectionTransitionDuration}ms;
+  }
+
+  .__remotion-inspector-section-clip {
+    mask-repeat: no-repeat;
+    -webkit-mask-repeat: no-repeat;
+    mask-size: 100% 100%;
+    -webkit-mask-size: 100% 100%;
+    transition: mask-size ${inspectorSectionTransition};
+  }
+
+  .__remotion-inspector-section-content[data-animating="true"] > .__remotion-inspector-section-clip {
+    mask-image: linear-gradient(to bottom, black calc(100% - 40px), transparent);
+    -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 40px), transparent);
+  }
+
+  .__remotion-inspector-section-content[data-expanded="true"] > .__remotion-inspector-section-clip {
+    mask-size: 100% calc(100% + 40px);
+    -webkit-mask-size: 100% calc(100% + 40px);
+  }
+
+  .__remotion-inspector-section-content[data-expanded="true"] {
+    transition-delay: 0s;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .__remotion-inspector-section-title {
+      --remotion-disclosure-transition: none;
+    }
+
+    .__remotion-inspector-section-content,
+    .__remotion-inspector-section-clip {
+      transition: none;
+    }
+  }
+
   .remotion-splitter,
   html[data-remotion-high-contrast] .remotion-splitter {
     user-select: none;
@@ -64,6 +151,14 @@ const makeDefaultGlobalCSS = () => {
       ${SPLITTER_COLOR} ${50 + fromMiddle}%,
       ${TRANSPARENT} ${50 + fromMiddle}%
     );
+  }
+
+  .remotion-preview-toolbar-splitter {
+    opacity: 0;
+  }
+
+  html[data-remotion-high-contrast] .remotion-preview-toolbar {
+    --remotion-preview-toolbar-line-color: ${SPLITTER_COLOR};
   }
 
   .remotion-splitter-horizontal {
@@ -111,6 +206,10 @@ const makeDefaultGlobalCSS = () => {
 
   .__remotion_color_swatch:focus {
     outline: none;
+  }
+
+  .__remotion-settings-search:focus-visible {
+    --remotion-settings-search-background: ${WHITE_ALPHA_25};
   }
 
 	  .__remotion_input_dragger:focus-visible {
@@ -182,8 +281,15 @@ const makeDefaultGlobalCSS = () => {
     color: ${BLUE_HOVERED} !important;
   }
 
-  .__remotion_input_dragger_input::selection {
-    background-color: #4E4E4E;
+  .css-reset::selection,
+  .css-reset *::selection,
+  pre[class*="language-"]::selection,
+  code[class*="language-"]::selection,
+  pre[class*="language-"] *::selection,
+  code[class*="language-"] *::selection {
+    background-color: ${TEXT_SELECTION_BACKGROUND};
+    color: ${WHITE};
+    text-shadow: none;
   }
 
   .${DEFAULT_PROPS_PATH_ACTIVE_CLASSNAME} span {

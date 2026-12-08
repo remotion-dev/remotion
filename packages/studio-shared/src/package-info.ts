@@ -106,6 +106,7 @@ const allPackages = [
 	'starburst',
 	'vercel',
 	'sfx',
+	'luts',
 	'effects',
 ] as const;
 
@@ -136,14 +137,14 @@ export const extraPackages: ExtraPackage[] = [
 	},
 	{
 		name: 'mediabunny',
-		version: '1.64.0',
+		version: '1.66.0',
 		description: 'Multimedia library used by Remotion',
 		docsUrl: 'https://www.remotion.dev/docs/mediabunny',
 		versionDocsUrl: 'https://www.remotion.dev/docs/mediabunny/version',
 	},
 	{
 		name: '@mediabunny/ac3',
-		version: '1.64.0',
+		version: '1.66.0',
 		description: 'AC-3 and E-AC-3 audio codec support for Mediabunny',
 		docsUrl: 'https://www.remotion.dev/docs/mediabunny/formats#ac-3-and-e-ac-3',
 		versionDocsUrl:
@@ -151,14 +152,14 @@ export const extraPackages: ExtraPackage[] = [
 	},
 	{
 		name: '@mediabunny/dts',
-		version: '1.64.0',
+		version: '1.66.0',
 		description: 'DTS audio codec support for Mediabunny',
 		docsUrl: 'https://www.remotion.dev/docs/mediabunny/formats#dts',
 		versionDocsUrl: 'https://www.remotion.dev/docs/mediabunny/formats#dts',
 	},
 	{
 		name: '@mediabunny/prores',
-		version: '1.64.0',
+		version: '1.66.0',
 		description: 'Apple ProRes decoder support for Mediabunny',
 		docsUrl: 'https://www.remotion.dev/docs/mediabunny/formats',
 		versionDocsUrl: 'https://www.remotion.dev/docs/mediabunny/formats',
@@ -198,7 +199,7 @@ export const descriptions: {[key in Pkgs]: string | null} = {
 	gsap: 'Use GSAP timelines in Remotion',
 	'media-utils': 'Utilities for working with media files',
 	lottie: 'Include Lottie animations in Remotion',
-	licensing: 'Manage your Remotion.pro license',
+	licensing: 'Manage your Remotion license',
 	'layout-utils': 'Utilities for working with layouts',
 	'rounded-text-box':
 		'Create a TikTok-like multiline text box SVG path with rounded corners',
@@ -284,6 +285,7 @@ export const descriptions: {[key in Pkgs]: string | null} = {
 	starburst: 'Starburst ray effect for Remotion',
 	vercel: 'Render Remotion videos on Vercel Sandbox',
 	sfx: 'Sound effect library',
+	luts: 'Color grade preset (LUT) library',
 	effects: 'Effects that can be applied to Remotion-based canvas components',
 };
 export const installableMap: {[key in Pkgs]: boolean} = {
@@ -409,6 +411,7 @@ export const installableMap: {[key in Pkgs]: boolean} = {
 	}),
 	vercel: true,
 	sfx: true,
+	luts: true,
 	effects: true,
 };
 
@@ -496,7 +499,7 @@ export const apiDocs: {[key in Pkgs]: string | null} = {
 	'skills-evals': null,
 	studio: 'https://www.remotion.dev/docs/studio/api',
 	'timeline-utils': null,
-	transitions: 'https://www.remotion.dev/transitions',
+	transitions: 'https://www.remotion.dev/docs/transitions',
 	'animated-emoji': 'https://www.remotion.dev/docs/animated-emoji',
 	webcodecs: 'https://remotion.dev/webcodecs',
 	convert: 'https://convert.remotion.dev',
@@ -520,5 +523,6 @@ export const apiDocs: {[key in Pkgs]: string | null} = {
 	starburst: 'https://www.remotion.dev/docs/starburst',
 	vercel: 'https://www.remotion.dev/docs/vercel/api',
 	sfx: 'https://www.remotion.dev/docs/sfx',
+	luts: 'https://www.remotion.dev/docs/luts',
 	effects: 'https://www.remotion.dev/docs/effects/api',
 };

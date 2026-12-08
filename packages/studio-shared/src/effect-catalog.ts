@@ -14,7 +14,7 @@ export type EffectCatalogCategory = {
 };
 
 export const getEffectDocumentationPath = (item: EffectCatalogItem) => {
-	return `/docs/effects/${item.id.slice('effects-'.length)}`;
+	return `/effects/${item.id.slice('effects-'.length)}`;
 };
 
 export const getEffectDocumentationLink = (item: EffectCatalogItem) => {
@@ -22,6 +22,10 @@ export const getEffectDocumentationLink = (item: EffectCatalogItem) => {
 };
 
 export const getEffectPreviewSource = (item: EffectCatalogItem) => {
+	if (item.id === 'effects-lightning') {
+		return `https://remotion.media/docs/effects/${item.id}-preview-v3.png`;
+	}
+
 	if (item.id === 'effects-evolve' || item.id === 'effects-rain-fall') {
 		return `https://remotion.media/docs/effects/${item.id}-preview-v2.png`;
 	}
@@ -289,6 +293,17 @@ export const EFFECT_CATALOG: readonly EffectCatalogItem[] = [
 		effect: {
 			name: 'linearGradientTint',
 			importPath: '@remotion/effects/linear-gradient-tint',
+			config: {},
+		},
+	},
+	{
+		id: 'effects-repeating-linear-gradient',
+		category: 'Color',
+		label: 'repeatingLinearGradient()',
+		description: 'Repeat a linear gradient in parallel bands',
+		effect: {
+			name: 'repeatingLinearGradient',
+			importPath: '@remotion/effects/repeating-linear-gradient',
 			config: {},
 		},
 	},
@@ -594,6 +609,17 @@ export const EFFECT_CATALOG: readonly EffectCatalogItem[] = [
 		effect: {
 			name: 'chromaticAberration',
 			importPath: '@remotion/effects/chromatic-aberration',
+			config: {},
+		},
+	},
+	{
+		id: 'effects-magnify',
+		category: 'Distort',
+		label: 'magnify()',
+		description: 'Magnify a circular or square area',
+		effect: {
+			name: 'magnify',
+			importPath: '@remotion/effects/magnify',
 			config: {},
 		},
 	},
@@ -928,6 +954,17 @@ export const EFFECT_CATALOG: readonly EffectCatalogItem[] = [
 		effect: {
 			name: 'vignette',
 			importPath: '@remotion/effects/vignette',
+			config: {},
+		},
+	},
+	{
+		id: 'effects-lightning',
+		category: 'Generate',
+		label: 'lightning()',
+		description: 'Forked lightning bolts with a colored glow',
+		effect: {
+			name: 'lightning',
+			importPath: '@remotion/effects/lightning',
 			config: {},
 		},
 	},

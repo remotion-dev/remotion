@@ -43,7 +43,6 @@ import {
 	HORIZONTAL_SCROLLBAR_CLASSNAME,
 	VERTICAL_SCROLLBAR_CLASSNAME,
 } from './Menu/is-menu-item';
-import {getPortal} from './Menu/portals';
 import {ModalButton} from './ModalButton';
 import {ModalContainer} from './ModalContainer';
 import {ModalFooterContainer} from './ModalFooter';
@@ -354,7 +353,7 @@ export const ElementInstallConfirmation: React.FC<{
 					height: config.height,
 					width: config.width,
 				};
-	const {currentZIndex} = useZIndex();
+	const {getPortal} = useZIndex();
 	const [mode, setMode] = useState<'current-composition' | 'new-composition'>(
 		currentPlan === null || request.source.type === 'browser-studio-link'
 			? 'new-composition'
@@ -496,6 +495,7 @@ export const ElementInstallConfirmation: React.FC<{
 	} = useCreateComposition({
 		asset: null,
 		canvasCapture: null,
+		openTimeline: null,
 		compositions,
 		durationInFrames: newCompositionValues.durationInFrames,
 		folderName: newCompositionValues.folder.folderName,
@@ -796,19 +796,20 @@ export const ElementInstallConfirmation: React.FC<{
 								selectedFolderStack === null ? null : folderSymbolicatedStack,
 						}
 					: null,
+			onInstalled:
+				mode === 'new-composition'
+					? () =>
+							selectComposition(
+								{
+									id: newCompositionId,
+									folderName: newCompositionValues.folder.folderName,
+									parentFolderName: newCompositionValues.folder.parentName,
+								},
+								true,
+							)
+					: null,
 		});
 		if (installed) {
-			if (mode === 'new-composition') {
-				selectComposition(
-					{
-						id: newCompositionId,
-						folderName: newCompositionValues.folder.folderName,
-						parentFolderName: newCompositionValues.folder.parentName,
-					},
-					true,
-				);
-			}
-
 			onClose();
 		} else {
 			setSubmitting(false);
@@ -935,6 +936,8 @@ export const ElementInstallConfirmation: React.FC<{
 							aria-label="New composition settings"
 						>
 							<NewCompositionFields
+								fixedFps={null}
+								fixedDuration={null}
 								compositionId={newCompositionId}
 								heightValidationMessage={heightValidationMessage}
 								inputRef={inputRef}
@@ -1112,6 +1115,6 @@ export const ElementInstallConfirmation: React.FC<{
 				</ModalFooterContainer>
 			</form>
 		</ModalContainer>,
-		getPortal(currentZIndex),
+		getPortal(),
 	);
 };

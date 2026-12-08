@@ -38,7 +38,7 @@ export const UpdateTime: React.FC<{
 
 	return (
 		<Internals.RemotionRootContexts
-			_experimentalKeepAudioContextAlive={false}
+			audioContextMode="suspend-when-idle"
 			audioEnabled={audioEnabled}
 			videoEnabled={videoEnabled}
 			logLevel={logLevel}

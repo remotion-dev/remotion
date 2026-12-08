@@ -4,6 +4,7 @@ import type {ComponentType, LazyExoticComponent} from 'react';
 import React, {useCallback, useMemo, useRef, useState} from 'react';
 import type {PreferredEffectBackend} from 'remotion';
 import type {
+	AudioContextMode,
 	CompositionManagerContext,
 	LoggingContextValue,
 	LogLevel,
@@ -38,7 +39,7 @@ export const SharedPlayerContexts: React.FC<{
 	readonly initialVolume?: number;
 	readonly inputProps: Record<string, unknown>;
 	readonly audioEnabled: boolean;
-	readonly _experimentalKeepAudioContextAlive: boolean;
+	readonly audioContextMode: AudioContextMode;
 }> = ({
 	children,
 	timelineContext,
@@ -59,7 +60,7 @@ export const SharedPlayerContexts: React.FC<{
 	initialVolume,
 	inputProps,
 	audioEnabled,
-	_experimentalKeepAudioContextAlive,
+	audioContextMode,
 }) => {
 	const persistVolumeToStorage = initialVolume === undefined;
 	const compositionManagerContext: CompositionManagerContext = useMemo(() => {
@@ -188,9 +189,7 @@ export const SharedPlayerContexts: React.FC<{
 																	audioLatencyHint={audioLatencyHint}
 																	audioEnabled={shouldCreateAudioContext}
 																	previewSampleRate={sampleRate}
-																	_experimentalKeepAudioContextAlive={
-																		_experimentalKeepAudioContextAlive
-																	}
+																	audioContextMode={audioContextMode}
 																>
 																	<Internals.SharedAudioTagsContextProvider
 																		numberOfAudioTags={numberOfSharedAudioTags}

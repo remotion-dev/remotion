@@ -1,3 +1,4 @@
+import {cpSync} from 'node:fs';
 import {build} from 'bun';
 
 if (process.env.NODE_ENV !== 'production') {
@@ -14,5 +15,7 @@ const [file] = output.outputs;
 const text = await file.text();
 
 await Bun.write('dist/esm/index.mjs', text);
+
+cpSync('../cli/vendor/minimist', 'dist/minimist', {recursive: true});
 
 export {};

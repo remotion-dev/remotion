@@ -1,6 +1,5 @@
 import React, {useCallback, useLayoutEffect, useRef} from 'react';
 import {
-	AbsoluteFill,
 	Internals,
 	Interactive,
 	Sequence,
@@ -221,11 +220,7 @@ const LightLeakCanvas: React.FC<{
 		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 	}, [frame, durationInFrames, seed, hueShift, width, height]);
 
-	return (
-		<AbsoluteFill>
-			<canvas ref={canvasRef} width={width} height={height} />
-		</AbsoluteFill>
-	);
+	return <canvas ref={canvasRef} width={width} height={height} />;
 };
 
 /*
@@ -252,7 +247,6 @@ export const lightLeakSchema: InteractivitySchema = {
 	...Interactive.backgroundSchema,
 	...Interactive.borderSchema,
 	...Interactive.borderRadiusSchema,
-	...Internals.premountSchema,
 } as const satisfies InteractivitySchema;
 
 const LightLeakInner: React.FC<
@@ -268,6 +262,7 @@ const LightLeakInner: React.FC<
 	...sequenceProps
 }) => {
 	const {durationInFrames: videoDuration} = useVideoConfig();
+	const videoEnabled = Internals.useVideoEnabled();
 	const resolvedDuration = durationInFrames ?? videoDuration;
 	if (typeof seed !== 'number' || !Number.isFinite(seed)) {
 		throw new TypeError(
@@ -287,6 +282,10 @@ const LightLeakInner: React.FC<
 		);
 	}
 
+	if (!videoEnabled) {
+		return null;
+	}
+
 	return (
 		<Sequence
 			durationInFrames={resolvedDuration}
@@ -302,7 +301,7 @@ const LightLeakInner: React.FC<
 };
 
 /**
- * @deprecated Use `lightLeak()` from `@remotion/effects/light-leak` instead: https://www.remotion.dev/docs/effects/light-leak
+ * @deprecated Use `lightLeak()` from `@remotion/effects/light-leak` instead: https://www.remotion.dev/effects/light-leak
  */
 export const LightLeak = Interactive.withSchema({
 	Component: LightLeakInner,

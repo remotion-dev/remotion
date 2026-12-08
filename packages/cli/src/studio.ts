@@ -4,15 +4,23 @@ import path from 'node:path';
 import type {LogLevel} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {StudioServerInternals} from '@remotion/studio-server';
-import type {StudioRuntimeConfig} from '@remotion/studio-shared';
+import type {
+	SourceFileVersion,
+	StudioRuntimeConfig,
+} from '@remotion/studio-shared';
 import {getConfigFileChangeMessage} from '@remotion/studio-shared';
 import {chalk} from './chalk';
+import type {CommandLineFor} from './command-flags';
 import {ConfigInternals} from './config';
 import {
 	classifyConfigFileChange,
 	makeConfigFileFingerprints,
 	type ConfigFileFingerprints,
 } from './config-file-change';
+import {
+	type ConfigReloadPending,
+	watchConfigFileForReloads,
+} from './config-reload';
 import {convertEntryPointToServeUrl} from './convert-entry-point-to-serve-url';
 import {parseRemotionSkillVersion} from './detect-outdated-remotion-skills';
 import {findEntryPoint} from './entry-point';
@@ -26,7 +34,6 @@ import {getGitSource} from './get-github-repository';
 import {getInputProps} from './get-input-props';
 import {getRenderDefaults} from './get-render-defaults';
 import {Log} from './log';
-import {parsedCli} from './parsed-cli';
 import {
 	addJob,
 	cancelJob,
@@ -48,7 +55,7 @@ const {
 	keyboardShortcutsOption,
 	canvasTabsOption,
 	forceNewStudioOption,
-	experimentalKeepAudioContextAliveOption,
+	audioContextModeOption,
 	sequenceActivityLimitOption,
 	numberOfSharedAudioTagsOption,
 	audioLatencyHintOption,
@@ -57,11 +64,14 @@ const {
 	webpackPollOption,
 	noOpenOption,
 	portOption,
+	browserArgsOption,
 	browserOption,
 	previewSampleRateOption,
 	defaultCodingAgentOption,
+	doubleClickActionOption,
 	defaultEditorOption,
 	defaultPremountInSecondsOption,
+	showDiagnosticsOption,
 	showLayerFrameNumbersOption,
 	preservePitchOnPlaybackOption,
 	highContrastOption,
@@ -75,12 +85,14 @@ export const studioCommand = async (
 	remotionRoot: string,
 	args: string[],
 	logLevel: LogLevel,
+	commandLine: CommandLineFor<'studio'>,
 ) => {
 	const {file, reason} = findEntryPoint({
 		args,
 		remotionRoot,
 		logLevel,
 		allowDirectory: false,
+		firstArgCanBeCompositionId: false,
 	});
 
 	Log.verbose(
@@ -144,7 +156,7 @@ export const studioCommand = async (
 	}
 
 	const desiredPort =
-		portOption.getValue({commandLine: parsedCli}).value ??
+		portOption.getValue({commandLine}).value ??
 		ConfigInternals.getStudioPort() ??
 		null;
 
@@ -155,15 +167,19 @@ export const studioCommand = async (
 	);
 
 	const configFile = getLoadedConfigFile();
-	let inputProps = getInputProps((newProps) => {
-		StudioServerInternals.waitForLiveEventsListener().then((listener) => {
-			inputProps = newProps;
-			listener.sendEventToClient({
-				type: 'new-input-props',
-				newProps,
+	let inputProps = getInputProps(
+		(newProps) => {
+			StudioServerInternals.waitForLiveEventsListener().then((listener) => {
+				inputProps = newProps;
+				listener.sendEventToClient({
+					type: 'new-input-props',
+					newProps,
+				});
 			});
-		});
-	}, logLevel);
+		},
+		logLevel,
+		commandLine,
+	);
 	let envVariables = getEnvironmentVariables(
 		(newEnvVariables) => {
 			StudioServerInternals.waitForLiveEventsListener().then((listener) => {
@@ -176,28 +192,29 @@ export const studioCommand = async (
 		},
 		logLevel,
 		false,
+		commandLine,
 	);
 
 	const binariesDirectory = binariesDirectoryOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 
 	const disableGitSource = disableGitSourceOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 
 	const relativePublicDir = publicDirOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const rendererPort = ConfigInternals.getRendererPortFromConfigFile();
 
 	const enableCrossSiteIsolation = enableCrossSiteIsolationOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 
 	const gitSource = getGitSource({remotionRoot, disableGitSource, logLevel});
 
-	const useRspack = rspackOption.getValue({commandLine: parsedCli}).value;
+	const useRspack = rspackOption.getValue({commandLine}).value;
 	const bundlerOverride = ConfigInternals.getBundlerOverrideFn();
 	const rspackOverride = ConfigInternals.getRspackOverrideFn();
 	const webpackOverride = ConfigInternals.getWebpackOverrideFn();
@@ -209,11 +226,11 @@ export const studioCommand = async (
 
 	const getStudioRuntimeConfig = (): StudioRuntimeConfig => {
 		const configuredEditor = defaultEditorOption.getValue({
-			commandLine: parsedCli,
+			commandLine,
 		}).value;
 
 		const sequenceActivityLimit = sequenceActivityLimitOption.getValue({
-			commandLine: parsedCli,
+			commandLine,
 		}).value;
 		const configuredSequenceActivityLimit =
 			sequenceActivityLimitOption.getConfigValue();
@@ -221,180 +238,187 @@ export const studioCommand = async (
 		return {
 			preferredEffectBackend:
 				BrowserSafeApis.options.preferredEffectBackendOption.getValue({
-					commandLine: parsedCli,
+					commandLine,
 				}).value,
 			maxTimelineTracks: ConfigInternals.getMaxTimelineTracks(),
 			defaultPremountInSeconds: defaultPremountInSecondsOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}).value,
-			highContrast: highContrastOption.getValue({commandLine: parsedCli}),
+			highContrast: highContrastOption.getValue({commandLine}),
+			doubleClickAction: doubleClickActionOption.getValue({
+				commandLine,
+			}),
 			showPremounting: showPremountingOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}).value,
 			preservePitchOnPlayback: preservePitchOnPlaybackOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}).value,
+			showDiagnostics: showDiagnosticsOption.getValue({commandLine}),
 			showLayerFrameNumbers: showLayerFrameNumbersOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}).value,
 			keyboardShortcuts: ConfigInternals.getKeyboardShortcuts(),
 			askAIEnabled: askAIOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}).value,
 			elementLibraries: ConfigInternals.getElementLibraries(),
 			sequenceActivityLimit:
 				sequenceActivityLimit === Infinity ? null : sequenceActivityLimit,
 			interactivityEnabled: interactivityOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}).value,
 			keyboardShortcutsEnabled: keyboardShortcutsOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}).value,
 			bufferStateDelayInMilliseconds:
 				ConfigInternals.getBufferStateDelayInMilliseconds(),
 			defaultCodingAgent: defaultCodingAgentOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}).value,
 			defaultEditor:
 				typeof configuredEditor === 'object' ? 'custom' : configuredEditor,
 			publicLicenseKey: publicLicenseKeyOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}).value,
 			canvasTabsEnabled: canvasTabsOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}).value,
-			configFileStudioSettings: {
-				highContrast: highContrastOption.getConfigValue(),
-				preservePitchOnPlayback: preservePitchOnPlaybackOption.getConfigValue(),
-				showLayerFrameNumbers: showLayerFrameNumbersOption.getConfigValue(),
-				showPremounting: showPremountingOption.getConfigValue(),
-				defaultPremountInSeconds:
-					defaultPremountInSecondsOption.getConfigValue(),
-				askAIEnabled: askAIOption.getConfigValue(),
-				audioLatencyHint: audioLatencyHintOption.getConfigValue(),
-				beepOnFinish: beepOnFinishOption.getConfigValue(),
-				enableCrossSiteIsolation:
-					enableCrossSiteIsolationOption.getConfigValue(),
-				sequenceActivityLimit:
-					configuredSequenceActivityLimit === Infinity
-						? null
-						: configuredSequenceActivityLimit,
-				interactivityEnabled: interactivityOption.getConfigValue(),
-				keyboardShortcutsEnabled: keyboardShortcutsOption.getConfigValue(),
-				logLevel: logLevelOption.getConfigValue(),
-				maxTimelineTracks:
-					StudioServerInternals.getConfiguredMaxTimelineTracks(),
-				numberOfSharedAudioTags: numberOfSharedAudioTagsOption.getConfigValue(),
-				rspack: rspackOption.getConfigValue(),
-				canvasTabsEnabled: canvasTabsOption.getConfigValue(),
-			},
+			configFileStudioSettings:
+				configFile === null
+					? null
+					: {
+							showDiagnostics: showDiagnosticsOption.getConfigValue(),
+							highContrast: highContrastOption.getConfigValue(),
+							doubleClickAction: doubleClickActionOption.getConfigValue(),
+							preservePitchOnPlayback:
+								preservePitchOnPlaybackOption.getConfigValue(),
+							showLayerFrameNumbers:
+								showLayerFrameNumbersOption.getConfigValue(),
+							showPremounting: showPremountingOption.getConfigValue(),
+							defaultPremountInSeconds:
+								defaultPremountInSecondsOption.getConfigValue(),
+							askAIEnabled: askAIOption.getConfigValue(),
+							audioLatencyHint: audioLatencyHintOption.getConfigValue(),
+							beepOnFinish: beepOnFinishOption.getConfigValue(),
+							enableCrossSiteIsolation:
+								enableCrossSiteIsolationOption.getConfigValue(),
+							sequenceActivityLimit:
+								configuredSequenceActivityLimit === Infinity
+									? null
+									: configuredSequenceActivityLimit,
+							interactivityEnabled: interactivityOption.getConfigValue(),
+							keyboardShortcutsEnabled:
+								keyboardShortcutsOption.getConfigValue(),
+							logLevel: logLevelOption.getConfigValue(),
+							maxTimelineTracks:
+								StudioServerInternals.getConfiguredMaxTimelineTracks(),
+							numberOfSharedAudioTags:
+								numberOfSharedAudioTagsOption.getConfigValue(),
+							rspack: rspackOption.getConfigValue(),
+							canvasTabsEnabled: canvasTabsOption.getConfigValue(),
+						},
 		};
 	};
 
 	const getNumberOfAudioTags = () =>
-		numberOfSharedAudioTagsOption.getValue({commandLine: parsedCli}).value;
+		numberOfSharedAudioTagsOption.getValue({commandLine}).value;
 	const getAudioLatencyHint = () =>
-		audioLatencyHintOption.getValue({commandLine: parsedCli}).value;
-	const getExperimentalKeepAudioContextAlive = () =>
-		experimentalKeepAudioContextAliveOption.getValue({
-			commandLine: parsedCli,
-		}).value;
+		audioLatencyHintOption.getValue({commandLine}).value;
+	const getAudioContextMode = () =>
+		audioContextModeOption.getValue({commandLine}).value;
 	const getPreviewSampleRate = () =>
-		previewSampleRateOption.getValue({commandLine: parsedCli}).value;
+		previewSampleRateOption.getValue({commandLine}).value;
 	const getDefaultCodingAgent = () =>
-		defaultCodingAgentOption.getValue({commandLine: parsedCli}).value;
+		defaultCodingAgentOption.getValue({commandLine}).value;
 	const getDefaultEditor = () =>
-		defaultEditorOption.getValue({commandLine: parsedCli}).value;
+		defaultEditorOption.getValue({commandLine}).value;
 
 	const startupConfigCode = getLoadedConfigFileCode();
 	if (configFile && startupConfigCode !== null) {
-		let isReloadingConfig = false;
 		let startupConfigFingerprints: ConfigFileFingerprints | null = null;
-		const sendConfigFileReloadError = (errorMessage: string) => {
+		const sendConfigFileReloadError = (
+			errorMessage: string,
+			sourceVersion: SourceFileVersion | null,
+		) => {
 			StudioServerInternals.waitForLiveEventsListener().then((listener) => {
 				listener.sendEventToClient({
 					type: 'config-file-reload-failed',
 					errorMessage,
+					sourceVersion,
 				});
 			});
 		};
 
-		StudioServerInternals.installFileWatcher({
-			file: configFile,
-			existenceOnly: false,
-			onChange: async (event) => {
-				if (isReloadingConfig) {
+		const runReload = async ({
+			originatorClientId,
+			sourceVersion,
+		}: ConfigReloadPending) => {
+			try {
+				const reloadResult = await reloadConfig({
+					commandLine,
+					resetConfigOptions: ConfigInternals.resetConfigOptions,
+					getConfigSnapshot: async (currentConfigCode) => {
+						startupConfigFingerprints ??=
+							makeConfigFileFingerprints(startupConfigCode);
+						const configFileChangeType = classifyConfigFileChange({
+							currentCode: currentConfigCode,
+							startupFingerprints: startupConfigFingerprints,
+						});
+
+						return {
+							changeType: configFileChangeType,
+							renderDefaults: getRenderDefaults(logLevel, commandLine, 'both'),
+							studioRuntimeConfig: getStudioRuntimeConfig(),
+							editorName: await StudioServerInternals.getEditorName({
+								getDefaultEditor,
+								logLevel,
+							}),
+						};
+					},
+				});
+				if (reloadResult.type === 'no-config') {
 					return;
 				}
 
-				isReloadingConfig = true;
-				try {
-					const reloadResult = await reloadConfig({
-						resetConfigOptions: ConfigInternals.resetConfigOptions,
-						getConfigSnapshot: async (currentConfigCode) => {
-							startupConfigFingerprints ??=
-								makeConfigFileFingerprints(startupConfigCode);
-							const configFileChangeType = classifyConfigFileChange({
-								currentCode: currentConfigCode,
-								startupFingerprints: startupConfigFingerprints,
-							});
-
-							return {
-								changeType: configFileChangeType,
-								renderDefaults: getRenderDefaults(logLevel),
-								studioRuntimeConfig: getStudioRuntimeConfig(),
-								editorName: await StudioServerInternals.getEditorName({
-									getDefaultEditor,
-									logLevel,
-								}),
-							};
-						},
-					});
-					if (reloadResult.type === 'no-config') {
-						return;
-					}
-
-					if (reloadResult.type === 'error') {
-						sendConfigFileReloadError(reloadResult.errorMessage);
-						return;
-					}
-
-					const {changeType, renderDefaults, studioRuntimeConfig, editorName} =
-						reloadResult.value;
-					const message = getConfigFileChangeMessage(changeType);
-
-					Log.info({indent: false, logLevel}, chalk.blue(message));
-					StudioServerInternals.waitForLiveEventsListener().then((listener) => {
-						listener.sendEventToClient({
-							type: 'config-file-changed',
-							changeType,
-							originatorClientId:
-								event.type === 'deleted'
-									? null
-									: (event.originatorClientId ?? null),
-							renderDefaults,
-							studioRuntimeConfig,
-							editorName,
-						});
-					});
-				} catch (error) {
-					const errorMessage =
-						error instanceof Error ? error.message : String(error);
-					Log.error({indent: false, logLevel: 'error'}, errorMessage);
-					sendConfigFileReloadError(errorMessage);
-				} finally {
-					isReloadingConfig = false;
+				if (reloadResult.type === 'error') {
+					sendConfigFileReloadError(reloadResult.errorMessage, sourceVersion);
+					return;
 				}
-			},
-		});
+
+				const {changeType, renderDefaults, studioRuntimeConfig, editorName} =
+					reloadResult.value;
+				const message = getConfigFileChangeMessage(changeType);
+
+				Log.info({indent: false, logLevel}, chalk.blue(message));
+				StudioServerInternals.waitForLiveEventsListener().then((listener) => {
+					listener.sendEventToClient({
+						type: 'config-file-changed',
+						changeType,
+						originatorClientId,
+						sourceVersion,
+						renderDefaults,
+						studioRuntimeConfig,
+						editorName,
+					});
+				});
+			} catch (error) {
+				const errorMessage =
+					error instanceof Error ? error.message : String(error);
+				Log.error({indent: false, logLevel: 'error'}, errorMessage);
+				sendConfigFileReloadError(errorMessage, sourceVersion);
+			}
+		};
+
+		watchConfigFileForReloads({configFile, reload: runReload});
 	}
 
 	const result = await StudioServerInternals.startStudio({
 		previewEntry: require.resolve('@remotion/studio/previewEntry'),
-		browserArgs: parsedCli['browser-args'],
-		browserFlag: browserOption.getValue({commandLine: parsedCli}).value ?? '',
+		browserArgs: browserArgsOption.getValue({commandLine}).value ?? '',
+		browserFlag: browserOption.getValue({commandLine}).value ?? '',
 		logLevel,
-		shouldOpenBrowser: !noOpenOption.getValue({commandLine: parsedCli}).value,
+		shouldOpenBrowser: !noOpenOption.getValue({commandLine}).value,
 		fullEntryPath,
 		getCurrentInputProps: () => inputProps,
 		getEnvVariables: () => envVariables,
@@ -404,8 +428,8 @@ export const studioCommand = async (
 		bundlerOverride,
 		rspackOverride,
 		webpackOverride,
-		poll: webpackPollOption.getValue({commandLine: parsedCli}).value,
-		getRenderDefaults: () => getRenderDefaults(logLevel),
+		poll: webpackPollOption.getValue({commandLine}).value,
+		getRenderDefaults: () => getRenderDefaults(logLevel, commandLine, 'both'),
 		getRenderQueue,
 		getNumberOfAudioTags,
 		queueMethods: {
@@ -413,6 +437,7 @@ export const studioCommand = async (
 				addJob({
 					...options,
 					fixedConfig: {
+						commandLine,
 						bundlerOverride,
 						publicDir: relativePublicDir,
 						rendererPort,
@@ -426,14 +451,14 @@ export const studioCommand = async (
 		},
 		gitSource,
 		binariesDirectory,
-		forceIPv4: ipv4Option.getValue({commandLine: parsedCli}).value,
+		forceIPv4: ipv4Option.getValue({commandLine}).value,
 		getAudioLatencyHint,
-		getExperimentalKeepAudioContextAlive,
+		getAudioContextMode,
 		getPreviewSampleRate,
 		getDefaultCodingAgent,
 		getDefaultEditor,
 		enableCrossSiteIsolation,
-		forceNew: forceNewStudioOption.getValue({commandLine: parsedCli}).value,
+		forceNew: forceNewStudioOption.getValue({commandLine}).value,
 		rspack: useRspack,
 		getStudioRuntimeConfig,
 		configFile,

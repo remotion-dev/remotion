@@ -4,8 +4,15 @@ import type {
 	ServerResponse,
 } from 'node:http';
 import type {LogLevel} from '@remotion/renderer';
-import type {EventSourceEvent} from '@remotion/studio-shared';
-import {getSourceVersionSessionId} from '../file-watcher';
+import type {
+	EventSourceEvent,
+	SourceHistorySnapshot,
+} from '@remotion/studio-shared';
+import {
+	getSourceVersionSessionId,
+	getFileWatcherRegistry,
+	subscribeToExternalSourceChanges,
+} from '../file-watcher';
 import {printServerReadyComment} from '../server-ready';
 import {unsubscribeClientDefaultPropsWatchers} from './default-props-watchers';
 import {unsubscribeClientFileExistenceWatchers} from './file-existence-watchers';
@@ -17,6 +24,7 @@ type Client = {
 };
 
 export type LiveEventsServer = {
+	getClientIds: () => string[];
 	sendEventToClient: (event: EventSourceEvent) => void;
 	sendEventToClientId: (clientId: string, event: EventSourceEvent) => boolean;
 	router: (request: IncomingMessage, response: ServerResponse) => Promise<void>;
@@ -47,14 +55,9 @@ export const clearPrintPortMessageTimeout = () => {
 	}
 };
 
-export type InitialUndoRedoState = {
-	undoFile: string | null;
-	redoFile: string | null;
-};
-
 export const makeLiveEventsRouter = (
 	logLevel: LogLevel,
-	getInitialUndoRedoState: () => InitialUndoRedoState,
+	getSourceHistorySnapshot: () => SourceHistorySnapshot,
 ): LiveEventsServer => {
 	let clients: Client[] = [];
 	let newClientListeners: (() => void)[] = [];
@@ -77,13 +80,11 @@ export const makeLiveEventsRouter = (
 		}
 
 		const clientId = String(Math.random());
-		const {undoFile, redoFile} = getInitialUndoRedoState();
 		response.write(
 			serializeMessage({
 				type: 'init',
 				clientId,
-				undoFile,
-				redoFile,
+				history: getSourceHistorySnapshot(),
 				sourceVersionSessionId: getSourceVersionSessionId(),
 			}),
 		);
@@ -92,6 +93,22 @@ export const makeLiveEventsRouter = (
 			id: clientId,
 			response,
 		};
+		const sessionId = getSourceVersionSessionId();
+		if (sessionId !== null) {
+			for (const [fileName, revision] of Object.entries(
+				getFileWatcherRegistry().getExternalSourceRevisions(),
+			)) {
+				response.write(
+					serializeMessage({
+						type: 'external-source-changed',
+						resetUndoHistory: false,
+						fileName,
+						sourceVersion: {sessionId, revision},
+					}),
+				);
+			}
+		}
+
 		clients.push(newClient);
 		newClientListeners.forEach((cb) => cb());
 		clearPrintPortMessageTimeout();
@@ -143,6 +160,7 @@ export const makeLiveEventsRouter = (
 	};
 
 	return {
+		getClientIds: () => clients.map((client) => client.id),
 		sendEventToClient,
 		sendEventToClientId,
 		router,
@@ -183,8 +201,19 @@ export const getLiveEventsListener = (): LiveEventsServer | null =>
 
 export const setLiveEventsListener = (listener: LiveEventsServer) => {
 	liveEventsListener = listener;
+	const unsubscribe = subscribeToExternalSourceChanges(
+		(fileName, sourceVersion) => {
+			listener.sendEventToClient({
+				type: 'external-source-changed',
+				resetUndoHistory: false,
+				fileName,
+				sourceVersion,
+			});
+		},
+	);
 	waiters.forEach((w) => w(listener));
 	return () => {
+		unsubscribe();
 		liveEventsListener = null;
 	};
 };

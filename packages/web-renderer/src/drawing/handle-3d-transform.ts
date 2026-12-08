@@ -29,6 +29,10 @@ export const getPrecomposeRectFor3DTransform = ({
 		secondRect: biggestPossiblePretransformRect,
 	});
 
+	if (preTransformRect.width <= 0 || preTransformRect.height <= 0) {
+		return null;
+	}
+
 	return preTransformRect;
 };
 

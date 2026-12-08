@@ -17,7 +17,7 @@ import {
 import {
 	clearUndoStackForTests,
 	getUndoStack,
-	popUndo,
+	replaySourceHistory,
 } from '../preview-server/undo-stack';
 import {lineColumnToNodePath} from './test-utils';
 
@@ -82,6 +82,7 @@ test('saveSequenceProps pastes a keyframed property into source', async () => {
 		createFileWatcherRegistry(),
 	);
 	const cleanupLiveEvents = setLiveEventsListener({
+		getClientIds: () => [],
 		addNewClientListener: () => () => undefined,
 		closeConnections: () => Promise.resolve(),
 		router: () => Promise.resolve(),
@@ -173,7 +174,7 @@ export const Comp = () => {
 		expect(completionLog).toMatch(/^\[\d+ms\] /);
 		expect(completionLog).toContain('Comp.tsx:4');
 		expect(getUndoStack()).toHaveLength(1);
-		expect(popUndo()).toEqual({
+		expect(replaySourceHistory('undo', getUndoStack().at(-1)!.id)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,
@@ -226,6 +227,7 @@ test('saveSequenceProps saves inline caption patches as an undoable source edit'
 		createFileWatcherRegistry(),
 	);
 	const cleanupLiveEvents = setLiveEventsListener({
+		getClientIds: () => [],
 		addNewClientListener: () => () => undefined,
 		closeConnections: () => Promise.resolve(),
 		router: () => Promise.resolve(),
@@ -315,7 +317,7 @@ test('saveSequenceProps saves inline caption patches as an undoable source edit'
 		expect(getUndoStack()).toHaveLength(1);
 		expect(getUndoStack()[0]?.suppressHmrOnFileRestore).toBe(false);
 
-		expect(popUndo()).toEqual({
+		expect(replaySourceHistory('undo', getUndoStack().at(-1)!.id)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,
@@ -335,6 +337,7 @@ test('saveSequenceProps batches sequence movement and keyframe movement into one
 		createFileWatcherRegistry(),
 	);
 	const cleanupLiveEvents = setLiveEventsListener({
+		getClientIds: () => [],
 		addNewClientListener: () => () => undefined,
 		closeConnections: () => Promise.resolve(),
 		router: () => Promise.resolve(),
@@ -428,7 +431,7 @@ export const Comp = () => {
 		expect(output).toContain('interpolate(frame, [10, 30], [0, 1])');
 		expect(getUndoStack()).toHaveLength(1);
 
-		expect(popUndo()).toEqual({
+		expect(replaySourceHistory('undo', getUndoStack().at(-1)!.id)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,
@@ -448,6 +451,7 @@ test('saveSequenceProps batches a static edit and added keyframes into one undo 
 		createFileWatcherRegistry(),
 	);
 	const cleanupLiveEvents = setLiveEventsListener({
+		getClientIds: () => [],
 		addNewClientListener: () => () => undefined,
 		closeConnections: () => Promise.resolve(),
 		router: () => Promise.resolve(),
@@ -547,7 +551,7 @@ export const Comp = () => {
 		expect(output).toContain("['3px 4px', '23px 44px']");
 		expect(getUndoStack()).toHaveLength(1);
 
-		expect(popUndo()).toEqual({
+		expect(replaySourceHistory('undo', getUndoStack().at(-1)!.id)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,

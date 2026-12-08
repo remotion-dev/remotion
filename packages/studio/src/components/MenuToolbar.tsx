@@ -49,10 +49,9 @@ export const MenuToolbar: React.FC<{
 	const [selected, setSelected] = useState<string | null>(null);
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const browserStudioOperations = getBrowserStudioOperations();
-	const canUndoAndRedo =
-		!readOnlyStudio ||
-		(previewServerState.type === 'connected' &&
-			browserStudioOperations !== null);
+	const sourceAvailable =
+		previewServerState.type === 'connected' &&
+		(!readOnlyStudio || browserStudioOperations !== null);
 	const showUpdates = canShowUpdates({
 		connectionStatus: previewServerState.type,
 		isBrowserStudio: browserStudioOperations !== null,
@@ -142,8 +141,12 @@ export const MenuToolbar: React.FC<{
 	}, [setSelected]);
 
 	const onPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-		// Prevent deselection of currently selected items
-		e.stopPropagation();
+		if (
+			e.target instanceof Element &&
+			e.target.closest('button, a, input, select, textarea, [role="button"]')
+		) {
+			e.stopPropagation();
+		}
 	}, []);
 
 	return (
@@ -215,7 +218,7 @@ export const MenuToolbar: React.FC<{
 			<MenuBuildIndicator mobileLayout={mobileLayout} />
 			<div style={flex} />
 			<div style={fixedWidthRight}>
-				{canUndoAndRedo ? <UndoRedoButtons /> : null}
+				<UndoRedoButtons sourceAvailable={sourceAvailable} />
 				<SettingsButton showUpdates={showUpdates} />
 				<SidebarCollapserControl side="right" />
 			</div>

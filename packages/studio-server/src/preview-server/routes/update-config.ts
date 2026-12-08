@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {defaultCodingAgentIds, defaultEditorIds} from '@remotion/renderer';
+import {doubleClickActions} from '@remotion/renderer/client';
 import {
 	configMethodLifecycles,
 	type ConfigUpdate,
@@ -12,6 +13,8 @@ import {
 } from '@remotion/studio-shared';
 import * as recast from 'recast';
 import {parseAst} from '../../codemods/parse-ast';
+import {reorderElementLibraries} from '../../codemods/reorder-element-libraries';
+import {updateElementLibrary} from '../../codemods/update-element-library';
 import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {getAvailableEditors} from '../../helpers/editor-registry';
 import type {ApiHandler} from '../api-types';
@@ -74,6 +77,38 @@ const validateUpdates = (updates: unknown): string | null => {
 		}
 
 		setters.add(setter);
+		if (type === 'update') {
+			if (
+				setter !== 'addElementLibrary' ||
+				updates.length !== 1 ||
+				normalizeHttpUrl(update.previousUrl) === null ||
+				typeof update.value !== 'object' ||
+				update.value === null ||
+				Array.isArray(update.value) ||
+				normalizeHttpUrl(update.value.url) === null ||
+				(update.value.displayName !== null &&
+					(typeof update.value.displayName !== 'string' ||
+						update.value.displayName.trim() === ''))
+			) {
+				return 'Updating an Element Library requires its previous URL, an HTTP or HTTPS URL, and a name or null.';
+			}
+
+			continue;
+		}
+
+		if (type === 'reorder') {
+			if (
+				setter !== 'addElementLibrary' ||
+				updates.length !== 1 ||
+				!Array.isArray(update.value) ||
+				update.value.some((url: unknown) => normalizeHttpUrl(url) === null)
+			) {
+				return 'Reordering Element Libraries requires a list of HTTP or HTTPS URLs.';
+			}
+
+			continue;
+		}
+
 		if (setter === 'addElementLibrary') {
 			if (type === 'delete') {
 				if (typeof update.value !== 'string') {
@@ -166,6 +201,21 @@ export const updateConfigFile = ({
 	readonly existingElementLibraryUrls: readonly string[];
 	readonly updates: ConfigUpdate[];
 }) => {
+	const edit = updates.find((update) => update.type === 'update');
+	if (edit?.type === 'update') {
+		return updateElementLibrary({
+			configContents,
+			previousUrl: edit.previousUrl,
+			...edit.value,
+			existingUrls: existingElementLibraryUrls,
+		});
+	}
+
+	const reorder = updates.find((update) => update.type === 'reorder');
+	if (reorder?.type === 'reorder') {
+		return reorderElementLibraries(configContents, reorder.value);
+	}
+
 	const setters = new Set(updates.map(({setter}) => setter));
 	const deletedElementLibraryValue = updates.find(
 		(update) =>
@@ -186,6 +236,27 @@ export const updateConfigFile = ({
 
 	let changed = false;
 	const ast = parseAst(configContents);
+	const lineTerminator = configContents.includes('\r\n') ? '\r\n' : '\n';
+	let configBinding = 'Config';
+	for (const statement of ast.program.body) {
+		if (
+			statement.type !== 'ImportDeclaration' ||
+			statement.source.value !== '@remotion/cli/config'
+		) {
+			continue;
+		}
+
+		for (const specifier of statement.specifiers ?? []) {
+			if (
+				specifier.type === 'ImportSpecifier' &&
+				specifier.imported.type === 'Identifier' &&
+				specifier.imported.name === 'Config'
+			) {
+				configBinding = specifier.local.name;
+			}
+		}
+	}
+
 	recast.types.visit(ast.program, {
 		visitExpressionStatement(path) {
 			const {expression} = path.node;
@@ -194,7 +265,7 @@ export const updateConfigFile = ({
 				expression.callee.type !== 'MemberExpression' ||
 				expression.callee.computed ||
 				expression.callee.object.type !== 'Identifier' ||
-				expression.callee.object.name !== 'Config' ||
+				expression.callee.object.name !== configBinding ||
 				expression.callee.property.type !== 'Identifier'
 			) {
 				this.traverse(path);
@@ -258,9 +329,9 @@ export const updateConfigFile = ({
 		},
 	});
 
-	let updatedConfig = recast.print(ast, {lineTerminator: '\n'}).code;
+	let updatedConfig = recast.print(ast, {lineTerminator}).code;
 	for (const update of updates) {
-		if (update.type === 'delete') {
+		if (update.type !== 'set') {
 			continue;
 		}
 
@@ -293,16 +364,17 @@ export const updateConfigFile = ({
 		const serializedValue = JSON.stringify(value)
 			.replaceAll('\u2028', '\\u2028')
 			.replaceAll('\u2029', '\\u2029');
-		const statement = parseAst(`Config.${setter}(${serializedValue});`).program
-			.body[0];
-		const separator = updatedConfig.endsWith('\n') ? '' : '\n';
+		const statement = parseAst(
+			`${configBinding}.${setter}(${serializedValue});`,
+		).program.body[0];
+		const separator = updatedConfig.endsWith('\n') ? '' : lineTerminator;
 		updatedConfig += `${separator}${
 			recast.prettyPrint(statement, {
-				lineTerminator: '\n',
+				lineTerminator,
 				quote: 'single',
 				useTabs: true,
 			}).code
-		}\n`;
+		}${lineTerminator}`;
 		changed = true;
 	}
 
@@ -333,7 +405,7 @@ export const updateConfigHandler = async ({
 	}
 
 	for (const update of input.updates) {
-		if (update.type === 'delete') {
+		if (update.type !== 'set') {
 			continue;
 		}
 
@@ -356,6 +428,16 @@ export const updateConfigHandler = async ({
 			return {
 				success: false,
 				reason: `Unknown coding agent: ${JSON.stringify(update.value)}`,
+			};
+		}
+
+		if (
+			update.setter === 'setDoubleClickAction' &&
+			!doubleClickActions.some(({value}) => value === update.value)
+		) {
+			return {
+				success: false,
+				reason: `Unknown double-click action: ${JSON.stringify(update.value)}`,
 			};
 		}
 
@@ -417,15 +499,15 @@ export const updateConfigHandler = async ({
 			};
 		}
 
-		return {success: true};
+		return {success: true, sourceVersion: null};
 	}
 
-	writeFileAndNotifyFileWatchers({
+	const sourceVersion = writeFileAndNotifyFileWatchers({
 		file: configFile,
 		content: updatedConfig,
 		originatorClientId: input.clientId,
 		metadata: null,
 	});
 
-	return {success: true};
+	return {success: true, sourceVersion};
 };

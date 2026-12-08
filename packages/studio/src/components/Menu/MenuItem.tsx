@@ -4,10 +4,14 @@ import React, {useCallback, useMemo, useRef} from 'react';
 import ReactDOM from 'react-dom';
 import {
 	WHITE,
-	WHITE_ALPHA_80,
+	LIGHT_TEXT,
 	getBackgroundFromHoverState,
 } from '../../helpers/colors';
-import {HOVERABLE_CLASS_NAME, hoverableStyle} from '../../helpers/hoverable';
+import {
+	FOCUS_VISIBLE_ONLY_CLASS_NAME,
+	HOVERABLE_CLASS_NAME,
+	hoverableStyle,
+} from '../../helpers/hoverable';
 import {
 	isPointerSessionRelease,
 	startCapturedPointerSession,
@@ -17,7 +21,6 @@ import {MENU_TOOLBAR_HEIGHT} from '../menu-toolbar-height';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {MenuContent} from '../NewComposition/MenuContent';
 import {MENU_INITIATOR_CLASSNAME, isMenuItem} from './is-menu-item';
-import {getPortal} from './portals';
 import {menuContainerTowardsBottom, outerPortal} from './styles';
 
 const MENU_ITEM_HEIGHT = 24;
@@ -87,7 +90,7 @@ export const MenuItem: React.FC<{
 		triggerOnWindowResize: true,
 		shouldApplyCssTransforms: true,
 	});
-	const {tabIndex, currentZIndex} = useZIndex();
+	const {tabIndex, getPortal} = useZIndex();
 
 	const containerStyle = useMemo((): React.CSSProperties => {
 		return {
@@ -101,7 +104,7 @@ export const MenuItem: React.FC<{
 					hovered: true,
 					selected,
 				}),
-				idleColor: selected ? WHITE : WHITE_ALPHA_80,
+				idleColor: selected ? WHITE : LIGHT_TEXT,
 				hoverColor: WHITE,
 			}),
 		};
@@ -198,7 +201,7 @@ export const MenuItem: React.FC<{
 				onClick={onClick}
 				style={containerStyle}
 				type="button"
-				className={`${MENU_INITIATOR_CLASSNAME} ${HOVERABLE_CLASS_NAME}`}
+				className={`${MENU_INITIATOR_CLASSNAME} ${HOVERABLE_CLASS_NAME} ${FOCUS_VISIBLE_ONLY_CLASS_NAME}`}
 			>
 				{itemName}
 			</button>
@@ -208,6 +211,7 @@ export const MenuItem: React.FC<{
 							<HigherZIndex onEscape={onItemQuit} onOutsideClick={onItemQuit}>
 								<div style={portalStyle} onPointerDown={onMenuPointerDown}>
 									<MenuContent
+										menuTrigger={ref.current}
 										onNextMenu={onPreviousMenu}
 										onPreviousMenu={onNextMenu}
 										values={menu.items}
@@ -220,7 +224,7 @@ export const MenuItem: React.FC<{
 								</div>
 							</HigherZIndex>
 						</div>,
-						getPortal(currentZIndex),
+						getPortal(),
 					)
 				: null}
 		</>

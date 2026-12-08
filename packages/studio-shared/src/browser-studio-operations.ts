@@ -47,12 +47,15 @@ import type {
 	MoveKeyframesRequest,
 	MoveKeyframesResponse,
 	MoveCompositionRequest,
+	CompositionMoveResponse,
 	MoveFolderRequest,
 	PasteEffectsRequest,
 	PasteEffectsResponse,
 	PrepareElementInstallRequest,
 	PrepareElementInstallResponse,
 	RedoResponse,
+	RedoRequest,
+	UndoRequest,
 	RenameCompositionRequest,
 	RenameFolderRequest,
 	RenameStaticFileRequest,
@@ -81,6 +84,7 @@ import type {
 	SubscribeToSequencePropsResponse,
 	UndoResponse,
 	UnsubscribeFromDefaultPropsRequest,
+	UpdateSequencePropsSubscriptionRequest,
 	UnsubscribeFromSequencePropsRequest,
 	UpdateDefaultPropsRequest,
 	UpdateDefaultPropsResponse,
@@ -91,7 +95,10 @@ import type {
 	UpdateSequenceKeyframeSettingsResponse,
 	UnwrapFolderRequest,
 } from './api-requests';
-import type {EventSourceEvent} from './event-source-event';
+import type {
+	EventSourceEvent,
+	SourceHistorySnapshot,
+} from './event-source-event';
 
 export type WriteStaticFileRequest = {
 	contents: string | ArrayBuffer;
@@ -160,6 +167,7 @@ export type BrowserStudioPackageInstallationOperations = {
 };
 
 export type BrowserStudioOperations = {
+	supportsOpenTimelineImport: boolean;
 	consumeInitialElement: () => {
 		element: InstallableElement;
 		sourceOrigin: string | null;
@@ -208,8 +216,8 @@ export type BrowserStudioOperations = {
 	) => Promise<InsertCompositionElementResponse>;
 	moveComposition: (
 		request: MoveCompositionRequest,
-	) => Promise<CompositionEditResponse>;
-	moveFolder: (request: MoveFolderRequest) => Promise<CompositionEditResponse>;
+	) => Promise<CompositionMoveResponse>;
+	moveFolder: (request: MoveFolderRequest) => Promise<CompositionMoveResponse>;
 	keyframes: BrowserStudioKeyframeOperations;
 	packageInstallation: BrowserStudioPackageInstallationOperations;
 	prepareElementInstall: (
@@ -227,7 +235,13 @@ export type BrowserStudioOperations = {
 	updateCompositionMetadata: (
 		request: UpdateCompositionMetadataRequest,
 	) => Promise<CompositionEditResponse>;
-	redo: () => Promise<RedoResponse>;
+	redo: (request: RedoRequest) => Promise<RedoResponse>;
+	getSourceHistory: () => SourceHistorySnapshot;
+	withHistoryId: (id: string) => BrowserStudioOperations;
+	discardRedoHistory: (request: {
+		sessionId: string;
+		expectedRevision: number;
+	}) => Promise<void>;
 	renameStaticFile: (
 		request: RenameStaticFileRequest,
 	) => Promise<RenameStaticFileResponse>;
@@ -252,11 +266,14 @@ export type BrowserStudioOperations = {
 	subscribeToDefaultProps: (
 		request: SubscribeToDefaultPropsRequest,
 	) => Promise<SubscribeToDefaultPropsResponse>;
+	updateSequencePropsSubscription?: (
+		request: UpdateSequencePropsSubscriptionRequest,
+	) => Promise<SubscribeToSequencePropsResponse>;
 	subscribeToSequenceProps: (
 		request: SubscribeToSequencePropsRequest,
 	) => Promise<SubscribeToSequencePropsResponse>;
 	subscribeToEvent: (listener: (event: EventSourceEvent) => void) => () => void;
-	undo: () => Promise<UndoResponse>;
+	undo: (request: UndoRequest) => Promise<UndoResponse>;
 	unsubscribeFromDefaultProps: (
 		request: UnsubscribeFromDefaultPropsRequest,
 	) => Promise<undefined>;

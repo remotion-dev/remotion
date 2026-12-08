@@ -4,9 +4,15 @@
 
 Remotion maintains a list of [Agent Skills](https://agentskills.io/home) that define best practices for working in Remotion projects.
 
-These skills are useful for AI agents like Claude Code, Codex, Kimi Code or Cursor.
+These skills are useful for AI agents like Claude Code, Codex, Grok Build, Kimi Code and OpenCode. See the [list of supported agents](https://github.com/vercel-labs/skills#supported-agents).
 
-You can install them by running:
+In a Remotion project, install them by running:
+
+```bash
+npx remotion skills add
+```
+
+If Remotion is not installed in your project, use the [`skills`](https://github.com/vercel-labs/skills) CLI instead:
 
 ```bash
 npx skills add remotion-dev/skills
@@ -18,13 +24,15 @@ Or install them with the GitHub CLI:
 gh skill install remotion-dev/skills
 ```
 
-You are also offered the option to add skills when you create a new Remotion project:
+When you create a new Remotion project, you are offered the option to add skills.
+
+Pass [`--skills`](https://www.remotion.dev/docs/cli/create-video#--skills) to install all skills without a prompt:
 
 ```bash
-bun create video
+npx create-video@latest --skills
 ```
 
-For more information, see the [Remotion Agent Skills documentation](https://www.remotion.dev/docs/ai/skills).
+For more information, see the [Remotion Agent Skills documentation](https://www.remotion.dev/docs/agents/skills).
 
 ## Available skills
 
@@ -56,7 +64,7 @@ Launch the Studio to see a preview of your video.
 
 ### `/remotion-render`
 
-Invoke a render into a video or a still.
+Render a video or still, or [export an editable OpenTimelineIO timeline](https://www.remotion.dev/docs/opentimeline/export).
 
 > Example prompt: `/remotion-render`
 
@@ -67,6 +75,14 @@ Best practices for creating map animations in Remotion.
 Use this for static maps, animated routes and markers, geographic explainers, Mapbox, MapLibre, MapTiler, GeoJSON, and 3D geographic flyovers with CesiumJS.
 
 > Example prompt: `/remotion-maps Animate a route from Los Angeles to New York and make the camera follow it.`
+
+### `/remotion-elements`
+
+Find, install and use Elements, reusable video components from Element libraries.
+
+Use this to add an Element from an Element page or library URL.
+
+> Example prompt: `/remotion-elements Add a lower third to my video.`
 
 ### `/remotion-captions`
 
@@ -94,7 +110,7 @@ Use this to look up current API references, component props, and package guides 
 
 ### `/remotion-license`<AvailableFrom v="4.0.540" />
 
-Find Remotion license information, FAQs, terms, and where to buy a license.
+Find Remotion license information, FAQs, and terms. With the [Remotion MCP server](https://www.remotion.dev/docs/license/mcp), you can also create a project, open Stripe Checkout for a license, and manage project members and invitations.
 
 ### `/remotion-upgrade`
 

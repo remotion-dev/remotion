@@ -3,6 +3,7 @@ import {
 	getMaxVideoCacheSize,
 	globalMediaCache,
 	keyframeManager,
+	makeMediaCache,
 } from '../caches';
 import {applyVolume} from '../convert-audiodata/apply-volume';
 import {extractFrameAndAudio} from '../extract-frame-and-audio';
@@ -123,7 +124,9 @@ test('Should manage the cache', async (t) => {
 		return;
 	}
 
-	keyframeManager.clearAll('info');
+	const mediaCache = makeMediaCache();
+	t.onTestFinished(() => mediaCache.dispose('info'));
+	const maxCacheSize = 32 * 1024 * 1024;
 
 	for (let i = 0; i < 50; i++) {
 		const result = await extractFrameAndAudio({
@@ -140,22 +143,33 @@ test('Should manage the cache', async (t) => {
 			trimAfter: undefined,
 			trimBefore: undefined,
 			fps: 30,
-			maxCacheSize: getMaxVideoCacheSize('info'),
+			maxCacheSize,
 			credentials: undefined,
-			mediaCache: globalMediaCache,
+			mediaCache,
 		});
-		if (result.type === 'success') {
-			result.frame?.close();
-		}
+		assert(result.type === 'success' && result.frame && result.audio);
+		result.frame.close();
+		expect(mediaCache.getTotalCacheStats().totalSize).toBeLessThanOrEqual(
+			maxCacheSize,
+		);
 	}
 
-	const cacheStats = keyframeManager.getCacheStats();
-	expect(cacheStats.count).toBe(50);
-	if (t.task.file.projectName === 'firefox') {
-		expect(cacheStats.totalSize).toBe(184320000);
-	} else {
-		expect(cacheStats.totalSize).toBe(69120000);
+	const videoStats = mediaCache.keyframeManager.getCacheStats();
+	const audioStats = mediaCache.audioManager.getCacheStats();
+	expect(mediaCache.getTotalCacheStats().totalSize).toBeGreaterThan(
+		videoStats.totalSize + audioStats.totalSize,
+	);
+	const firstClip = '/bigbuckbunny.mp4?i=0';
+	const lastClip = '/bigbuckbunny.mp4?i=49';
+	for (const manager of [mediaCache.keyframeManager, mediaCache.audioManager]) {
+		expect(manager.hasSource(firstClip)).toBe(false);
+		expect(manager.hasSource(lastClip)).toBe(true);
 	}
+
+	expect(videoStats.count).toBeLessThan(50);
+	const bytesPerFrame =
+		t.task.file.projectName === 'firefox' ? 3686400 : 1382400;
+	expect(videoStats.totalSize).toBe(videoStats.count * bytesPerFrame);
 });
 
 test('Should be apply volume correctly', async () => {

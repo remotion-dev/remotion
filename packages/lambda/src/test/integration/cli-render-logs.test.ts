@@ -5,7 +5,6 @@ import {
 	LambdaClientInternals,
 	ServerlessRoutines,
 } from '@remotion/lambda-client';
-import {parsedLambdaCli} from '../../cli/args';
 import {renderCommand} from '../../cli/commands/render/render';
 import {mockStartedRenderStream} from '../mocks/aws-clients';
 import {fakeAws, useFakeAws} from '../mocks/fake-aws';
@@ -13,29 +12,9 @@ import {doAfter, doBefore, getProcessWriteOutput} from './console-hooks';
 
 useFakeAws();
 
-const enableCancellationOption = CliInternals.parsedCli['enable-cancellation'];
-const originalFunctionName = parsedLambdaCli['function-name'];
-const originalRegion = parsedLambdaCli.region;
-const originalConcurrency = parsedLambdaCli.concurrency;
-const originalRendererFunctionName = parsedLambdaCli['renderer-function-name'];
+beforeEach(doBefore);
 
-beforeEach(() => {
-	doBefore();
-	CliInternals.parsedCli['enable-cancellation'] = false;
-	parsedLambdaCli['function-name'] = 'custom-function';
-	parsedLambdaCli.region = 'us-east-1';
-	parsedLambdaCli.concurrency = 1;
-	parsedLambdaCli['renderer-function-name'] = undefined;
-});
-
-afterEach(() => {
-	CliInternals.parsedCli['enable-cancellation'] = enableCancellationOption;
-	parsedLambdaCli['function-name'] = originalFunctionName;
-	parsedLambdaCli.region = originalRegion;
-	parsedLambdaCli.concurrency = originalConcurrency;
-	parsedLambdaCli['renderer-function-name'] = originalRendererFunctionName;
-	doAfter();
-});
+afterEach(doAfter);
 
 test('Uses an explicit function without discovery and only shows its main CloudWatch logs', async () => {
 	fakeAws().getFunctions.mockClear();
@@ -64,6 +43,11 @@ test('Uses an explicit function without discovery and only shows its main CloudW
 	});
 
 	renderCommand({
+		commandLine: {
+			'function-name': 'custom-function',
+			region: 'us-east-1',
+			concurrency: 1,
+		},
 		args: ['https://example.com', 'composition-id'],
 		remotionRoot: process.cwd(),
 		logLevel: 'verbose',

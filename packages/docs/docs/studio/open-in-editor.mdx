@@ -19,9 +19,7 @@ If no preference was set, Remotion will try to detect an already running editor.
 
 ### In the Studio
 
-In Remotion Studio, select `Configure default editor...` from the Remotion menu to choose from an installed editor. This also writes in the config file (see below).
-
-<img src="/img/configure-default-editor.png" alt="Configure default editor item in the Remotion menu" style={{width: '293px'}} />
+In Remotion Studio, select `Settings...` from the Remotion menu, open the `Apps` tab and choose an installed editor under `Default editor`. This also writes in the config file (see below).
 
 ### In the config file
 
@@ -93,6 +91,18 @@ At least one item must include `%TARGET_PATH%`. Remotion replaces these placehol
 | `%TARGET_PATH%`   | Absolute source file or project directory path. Windows editors launched through WSL receive a relative path. |
 | `%LINE_NUMBER%`   | One-based source line.                                                                                        |
 | `%COLUMN_NUMBER%` | One-based source column.                                                                                      |
+
+## Double-click action<AvailableFrom v="4.0.546" />
+
+By default, double-clicking something in Remotion Studio opens the item's source in the preferred code editor.
+To customize this, open Settings → Apps and choose a **Double-click action**:
+
+- **Open in coding agent** opens the preferred installed agent. Agents that accept a prompt receive the item's name and source location. Choose the coding agent in Settings → Apps.
+- **Copy context for agents** copies text such as `Title in src/Intro.tsx:24` to the clipboard.
+
+Some exceptions: 
+- Double-clicking a [connected composition](/docs/composing) opens its timeline.  
+- Double-clicking editable text on the canvas selects it in the Inspector.  
 
 ## See also
 

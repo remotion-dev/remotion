@@ -19,6 +19,7 @@ import type {
 } from 'remotion';
 import {Internals} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
+import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {TRANSPARENT} from '../../helpers/colors';
@@ -27,6 +28,7 @@ import type {
 	SequenceNodePathInfo,
 	TimelineTrackData,
 } from '../../helpers/get-timeline-sequence-sort-key';
+import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
 import {isPointerSessionRelease} from '../../helpers/pointer-session';
 import {startThresholdPointerSession} from '../../helpers/start-threshold-pointer-session';
 import {TIMELINE_PADDING} from '../../helpers/timeline-layout';
@@ -56,7 +58,7 @@ import {
 } from './get-keyframed-sequence-drag-targets';
 import {getTimelineSequenceNaturalDuration} from './get-timeline-sequence-natural-duration';
 import {
-	getMinimumSequenceDuration,
+	getTransitionSeriesDurationLimits,
 	getTrimPlaybackRate,
 	getEffectiveSequenceTimingValues,
 	getTimelineSequenceTimingLimits,
@@ -87,6 +89,7 @@ import {
 	TimelineTrimTooltip,
 	type TimelineTrimTooltipState,
 } from './TimelineTrimTooltip';
+import {createTrackMove} from './track-drop';
 
 const {sortItemsByCommitOrder} = CanvasInternals;
 
@@ -1118,14 +1121,17 @@ export const getTimelineSequenceDurationDragTargets = ({
 				timelineDurationInFrames,
 			});
 			const {minimumDuration} = timingLimits;
+			const visibleEnd = Math.min(
+				track.sequence.from + track.sequence.duration,
+				timelineDurationInFrames,
+			);
+			const visibleDuration =
+				(visibleEnd - track.cascadedStart) * track.keyframePlaybackRate;
 			const initialDuration = mediaDurationDragLimits
 				? mediaDurationDragLimits.initialDuration * track.keyframePlaybackRate
 				: originalSequence.autoDuration
-					? (track.sequence.from +
-							track.sequence.duration -
-							track.cascadedStart) *
-						track.keyframePlaybackRate
-					: originalSequence.duration;
+					? visibleDuration
+					: Math.min(originalSequence.duration, visibleDuration);
 			const naturalDuration = getTimelineSequenceNaturalDuration({
 				sequence: originalSequence,
 				sequences,
@@ -1388,6 +1394,8 @@ export const getTimelineSequenceLeftEdgeDragTargets = ({
 				typeof durationStatus.codeValue === 'number'
 					? durationStatus.codeValue
 					: runtimeValues.durationInFrames;
+			const hasExplicitDuration =
+				typeof runtimeDuration === 'number' && Number.isFinite(runtimeDuration);
 			// The handle is at the visible start, which can be later than the
 			// child's own start when an ancestor clips it. Include those hidden
 			// frames in the trim so the visible edge follows the pointer.
@@ -1412,9 +1420,6 @@ export const getTimelineSequenceLeftEdgeDragTargets = ({
 					(track.sequence.from - track.cascadedStart) *
 						track.keyframePlaybackRate,
 				);
-				const hasExplicitDuration =
-					typeof runtimeDuration === 'number' &&
-					Number.isFinite(runtimeDuration);
 				const visibleEnd =
 					(track.sequence.from +
 						track.sequence.duration -
@@ -1521,15 +1526,16 @@ export const getTimelineSequenceLeftEdgeDragTargets = ({
 				parentPlaybackRate: track.keyframePlaybackRate,
 				fileName: nodePath.absolutePath,
 				initialDuration:
-					(originalSequence.autoDuration
-						? (track.sequence.from +
-								track.sequence.duration -
+					(originalSequence.autoDuration || (trimsMedia && !hasExplicitDuration)
+						? (Math.min(
+								track.sequence.from + track.sequence.duration,
+								timelineDurationInFrames,
+							) -
 								track.cascadedStart) *
 							track.keyframePlaybackRate
-						: typeof runtimeDuration !== 'number' ||
-							  !Number.isFinite(runtimeDuration)
-							? originalSequence.duration
-							: runtimeDuration / playbackRate) - hiddenStartInParentFrames,
+						: hasExplicitDuration
+							? runtimeDuration / playbackRate
+							: originalSequence.duration) - hiddenStartInParentFrames,
 				initialFrom:
 					positionField === 'from'
 						? originalSequence.from + hiddenStartInParentFrames
@@ -1547,10 +1553,10 @@ export const getTimelineSequenceLeftEdgeDragTargets = ({
 								))
 							: (originalSequence.trimBefore ?? 0)) +
 					hiddenStartInParentFrames * playbackRate,
-				minimumDuration: getMinimumSequenceDuration({
+				minimumDuration: getTransitionSeriesDurationLimits({
 					sequence: originalSequence,
 					sequences,
-				}),
+				}).minimum,
 				nodePath,
 				playbackRate,
 				positionField,
@@ -1665,10 +1671,10 @@ export const getTimelineSequenceRollingEditTargets = ({
 				initialDuration: incoming.initialDuration,
 				initialFrom: 0,
 				initialTrimBefore: incoming.endField.trimBefore,
-				minimumDuration: getMinimumSequenceDuration({
+				minimumDuration: getTransitionSeriesDurationLimits({
 					sequence: next.sequence,
 					sequences,
-				}),
+				}).minimum,
 				nodePath: incoming.nodePath,
 				playbackRate: incoming.endField.playbackRate,
 				positionField: null,
@@ -2033,6 +2039,7 @@ const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
 	readonly rollingEnabled: boolean;
 	readonly handleLayout: ReturnType<typeof getTimelineTrimHandleLayout>;
 	readonly edgeOffset: number;
+	readonly incomingTransitionEnd: number | null;
 	readonly fillTarget: boolean;
 	readonly isTransitionSeries: boolean;
 	readonly onHoverEnd: () => void;
@@ -2062,6 +2069,7 @@ const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
 	rollingEnabled,
 	handleLayout,
 	edgeOffset,
+	incomingTransitionEnd,
 	fillTarget,
 	isTransitionSeries,
 	onHoverEnd,
@@ -2259,13 +2267,18 @@ const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
 			const {tracks} = calculateTimeline({sequences, overrideIdsToNodePaths});
 			const propStatuses = propStatusesRef.current;
 			const handleRect = captureTarget.getBoundingClientRect();
-			const initialEdgeClientX =
-				captureTarget.parentElement!.getBoundingClientRect().left +
-				(fillTarget
-					? captureTarget.parentElement!.getBoundingClientRect().width / 2
-					: edgeOffset);
+			const trimAtTransitionEnd =
+				mode === 'head-trim' && incomingTransitionEnd !== null;
+			const initialEdgeClientX = trimAtTransitionEnd
+				? handleRect.left
+				: captureTarget.parentElement!.getBoundingClientRect().left +
+					(fillTarget
+						? captureTarget.parentElement!.getBoundingClientRect().width / 2
+						: edgeOffset);
 			const initialEdgeClientY = handleRect.top;
-			const initialTimelineEdge = latestRef.current.initialEdgeFrame;
+			const initialTimelineEdge = trimAtTransitionEnd
+				? incomingTransitionEnd
+				: latestRef.current.initialEdgeFrame;
 
 			const getTargets = (statuses: PropStatuses) =>
 				canCalculateDelta && blockedReason === null
@@ -2711,6 +2724,7 @@ const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
 			windowWidth,
 			fillTarget,
 			edgeOffset,
+			incomingTransitionEnd,
 			isTransitionSeries,
 			edgeMode,
 			edgeBlockedReason,
@@ -2881,6 +2895,8 @@ export const useTimelineSequenceFromDrag = ({
 	const dragStateRef = useRef<{
 		preview: ReturnType<typeof createCanvasDragPreview>;
 		initialClientX: number;
+		initialClientY: number;
+		trackMove: ReturnType<typeof createTrackMove>;
 		latestDeltaFrames: number;
 		lastPreviewDeltaFrames: number;
 		didMove: boolean;
@@ -2930,6 +2946,16 @@ export const useTimelineSequenceFromDrag = ({
 			document.body.style.userSelect = '';
 			document.body.style.webkitUserSelect = '';
 			const {previewServerState: latestServerState} = latestRef.current;
+
+			if (dragState.trackMove?.active) {
+				dragState.preview.cancel();
+				if (commit && latestServerState.type === 'connected')
+					dragState.trackMove.commit().catch(() => undefined);
+				else dragState.trackMove.cancel();
+				return;
+			}
+
+			dragState.trackMove?.cancel();
 
 			const changes = getTimelineSequenceFromDragChanges({
 				targets: dragState.targets,
@@ -3015,7 +3041,13 @@ export const useTimelineSequenceFromDrag = ({
 
 	const onPointerDown = useCallback(
 		(e: React.PointerEvent<HTMLDivElement>) => {
-			if (e.button !== 0) {
+			if (
+				e.button !== 0 ||
+				!isStudioInteractivityEnabled() ||
+				latestRef.current.previewServerState.type !== 'connected' ||
+				(window.remotion_isReadOnlyStudio &&
+					getBrowserStudioOperations() === null)
+			) {
 				return;
 			}
 
@@ -3037,7 +3069,7 @@ export const useTimelineSequenceFromDrag = ({
 				sequences: sequencesRef.current,
 				overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
 			});
-			const targets = getTimelineSequenceFromDragTargets({
+			const timingTargets = getTimelineSequenceFromDragTargets({
 				tracks,
 				draggedNodePathInfo: latestNodePathInfo,
 				selectedItems: latestSelectedItems,
@@ -3045,7 +3077,35 @@ export const useTimelineSequenceFromDrag = ({
 				overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
 				propStatuses: propStatusesRef.current,
 			});
-			if (targets === null || targets.length === 0) {
+			const selectedSources = latestSelectedItems.filter(
+				(item) => item.type === 'sequence',
+			);
+			const sources = selectedSources.some(
+				(item) =>
+					getTimelineSequenceSelectionKey(item.nodePathInfo) ===
+					getTimelineSequenceSelectionKey(latestNodePathInfo),
+			)
+				? selectedSources.map(
+						(item) => item.nodePathInfo.sequenceSubscriptionKey,
+					)
+				: [latestNodePathInfo.sequenceSubscriptionKey];
+			const trackMove = createTrackMove({
+				snappingEnabled: latestRef.current.editorSnapping,
+				tracks,
+				sources: timingTargets?.length
+					? timingTargets.map((target) => target.nodePath)
+					: sources,
+				fps:
+					latestNodePathInfo.sequenceSubscriptionKey.videoConfigValues?.fps ??
+					30,
+				durationInFrames: timelineDurationInFrames,
+				clientId:
+					latestRef.current.previewServerState.type === 'connected'
+						? latestRef.current.previewServerState.clientId
+						: '',
+			});
+			const targets = timingTargets ?? [];
+			if (targets.length === 0 && trackMove === null) {
 				return;
 			}
 
@@ -3064,6 +3124,8 @@ export const useTimelineSequenceFromDrag = ({
 						],
 				}),
 				initialClientX: e.clientX,
+				initialClientY: e.clientY,
+				trackMove,
 				latestDeltaFrames: 0,
 				lastPreviewDeltaFrames: 0,
 				didMove: false,
@@ -3098,6 +3160,23 @@ export const useTimelineSequenceFromDrag = ({
 
 						const dx = moveEvent.clientX - dragState.initialClientX;
 						const pointerDeltaFrames = Math.round(dx / dragState.pxPerFrame);
+						if (
+							(dragState.trackMove?.active ||
+								Math.abs(moveEvent.clientY - dragState.initialClientY) > 6) &&
+							dragState.trackMove?.update(
+								moveEvent.clientX,
+								moveEvent.clientY,
+								pointerDeltaFrames,
+							)
+						) {
+							capturePointer();
+							dragState.didMove = true;
+							dragState.preview.cancel();
+							updateSnapFrameRef?.current(null);
+							return;
+						}
+
+						if (dragState.targets.length === 0) return;
 						const {deltaFrames, snapFrame} = getTimelineSequenceFromDragResult({
 							timelineDurationInFrames,
 							deltaFrames: pointerDeltaFrames,
@@ -3208,7 +3287,20 @@ export const useTimelineSequenceFromDrag = ({
 					},
 					onEnd: (reason, endEvent) => {
 						stopPointerSessionRef.current = null;
-						finishDrag(isPointerSessionRelease(reason, endEvent));
+						const released = isPointerSessionRelease(reason, endEvent);
+						const dragState = dragStateRef.current;
+						if (released && endEvent && dragState?.trackMove?.active) {
+							dragState.trackMove.update(
+								endEvent.clientX,
+								endEvent.clientY,
+								Math.round(
+									(endEvent.clientX - dragState.initialClientX) /
+										dragState.pxPerFrame,
+								),
+							);
+						}
+
+						finishDrag(released);
 					},
 				});
 		},

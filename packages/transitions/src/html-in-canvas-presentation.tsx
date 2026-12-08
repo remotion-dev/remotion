@@ -1,4 +1,11 @@
-import {useCallback, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {
+	useCallback,
+	useContext,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from 'react';
 import {
 	AbsoluteFill,
 	getHtmlInCanvasUnsupportedMessage,
@@ -26,6 +33,7 @@ const HtmlInCanvasPresentationWithSupport = <
 	onUnmount,
 	presentationProgress,
 	presentationDirection,
+	presentationDurationInFrames,
 	shader,
 	effects,
 	effectsOutputSize,
@@ -38,6 +46,10 @@ const HtmlInCanvasPresentationWithSupport = <
 }) => {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const outputCanvasRef = useRef<HTMLCanvasElement>(null);
+	const inheritedPremountInSeconds = useContext(
+		Internals.DefaultPremountContext,
+	);
+	const canPremount = useMemo(() => Internals.canPremountInHtmlInCanvas(), []);
 	const canvasSubtreeStyle: React.CSSProperties = useMemo(() => {
 		return {
 			width: '100%',
@@ -70,10 +82,13 @@ const HtmlInCanvasPresentationWithSupport = <
 
 	const passedPropsRef = useRef(passedProps);
 	passedPropsRef.current = passedProps;
+	const onUnmountRef = useRef(onUnmount);
+	onUnmountRef.current = onUnmount;
 
 	const memoizedEffects = Internals.useMemoizedEffects({
 		effects: effects ?? [],
 		overrideId: null,
+		runtimeValues: null,
 		videoConfigValues: null,
 	});
 
@@ -81,8 +96,14 @@ const HtmlInCanvasPresentationWithSupport = <
 	effectsRef.current = memoizedEffects;
 
 	const instanceRef = useRef<ReturnType<typeof shader> | null>(null);
+	const sequence = useContext(Internals.SequenceContext);
+	const premounting = Boolean(sequence?.premounting);
+	const inactive = premounting || Boolean(sequence?.postmounting);
+	const videoEnabled = Internals.useVideoEnabled();
+	// Audio-only frames keep the scenes mounted without capturing or drawing them.
 	const passThrough =
-		bothEnteringAndExiting && presentationDirection === 'exiting';
+		!videoEnabled ||
+		(bothEnteringAndExiting && presentationDirection === 'exiting');
 
 	useLayoutEffect(() => {
 		if (passThrough) {
@@ -120,7 +141,15 @@ const HtmlInCanvasPresentationWithSupport = <
 	}, [passThrough, shader, shaderCanvas]);
 
 	const chainState = Internals.useEffectChainState(effectsOutputSize);
-	const {delayRender, continueRender, cancelRender} = useDelayRender();
+	const {delayRender, continueRender} = useDelayRender();
+	const reportRenderError = Internals.useReportRenderError();
+	const pendingDrawReleases = useRef(new Set<() => void>());
+	useLayoutEffect(() => {
+		const releases = pendingDrawReleases.current;
+		return () => {
+			for (const release of Array.from(releases)) release();
+		};
+	}, [continueRender, delayRender, reportRenderError]);
 	const {isRendering} = useRemotionEnvironment();
 	const frame = useCurrentFrame();
 	// Like <HtmlInCanvas>, wait for a paint on every frame only while rendering.
@@ -138,7 +167,17 @@ const HtmlInCanvasPresentationWithSupport = <
 				throw new Error('Canvas not found');
 			}
 
-			const handle = delayRender('onPaint');
+			let handle: number | null = delayRender('onPaint');
+			const releaseDraw = () => {
+				if (handle !== null) {
+					continueRender(handle);
+					handle = null;
+				}
+
+				pendingDrawReleases.current.delete(releaseDraw);
+			};
+
+			pendingDrawReleases.current.add(releaseDraw);
 			try {
 				const clearOutput = () => {
 					const context = outputCanvas.getContext('2d');
@@ -152,7 +191,6 @@ const HtmlInCanvasPresentationWithSupport = <
 				if (!prevImage && !nextImage) {
 					instance.clear();
 					clearOutput();
-					continueRender(handle);
 					return;
 				}
 
@@ -162,7 +200,6 @@ const HtmlInCanvasPresentationWithSupport = <
 				if (width === 0 || height === 0) {
 					instance.clear();
 					clearOutput();
-					continueRender(handle);
 					return;
 				}
 
@@ -175,6 +212,8 @@ const HtmlInCanvasPresentationWithSupport = <
 					width,
 					height,
 					time: progress,
+					pixelRatio: width / (canvasRef.current?.clientWidth || width),
+					presentationDurationInFrames,
 					passedProps: passedPropsRef.current,
 				});
 
@@ -186,12 +225,20 @@ const HtmlInCanvasPresentationWithSupport = <
 					height,
 					output: outputCanvas,
 				});
-				continueRender(handle);
 			} catch (error) {
-				cancelRender(error);
+				reportRenderError(error);
+			} finally {
+				releaseDraw();
 			}
 		},
-		[cancelRender, chainState, continueRender, delayRender, shaderCanvas],
+		[
+			chainState,
+			continueRender,
+			delayRender,
+			presentationDurationInFrames,
+			reportRenderError,
+			shaderCanvas,
+		],
 	);
 
 	useLayoutEffect(() => {
@@ -245,7 +292,11 @@ const HtmlInCanvasPresentationWithSupport = <
 				elementImage.close();
 			}
 
-			onElementImage(captureCanvas, draw);
+			if (premounting) {
+				draw(captureCanvas, null, presentationProgress);
+			} else if (!inactive) {
+				onElementImage(captureCanvas, draw);
+			}
 		};
 
 		canvas.addEventListener('paint', onPaint);
@@ -253,7 +304,15 @@ const HtmlInCanvasPresentationWithSupport = <
 		return () => {
 			canvas.removeEventListener('paint', onPaint);
 		};
-	}, [onElementImage, presentationDirection, draw, passThrough]);
+	}, [
+		onElementImage,
+		presentationDirection,
+		presentationProgress,
+		draw,
+		passThrough,
+		inactive,
+		premounting,
+	]);
 
 	useLayoutEffect(() => {
 		if (passThrough) {
@@ -281,6 +340,9 @@ const HtmlInCanvasPresentationWithSupport = <
 		};
 	}, [
 		presentationProgress,
+		shader,
+		onElementImage,
+		inactive,
 		passThrough,
 		memoizedEffects,
 		chainState,
@@ -290,14 +352,14 @@ const HtmlInCanvasPresentationWithSupport = <
 	]);
 
 	useLayoutEffect(() => {
-		if (passThrough) {
+		if (passThrough || inactive) {
 			return;
 		}
 
 		return () => {
-			onUnmount();
+			onUnmountRef.current();
 		};
-	}, [onUnmount, passThrough]);
+	}, [passThrough, inactive]);
 
 	useLayoutEffect(() => {
 		if (passThrough) {
@@ -338,9 +400,18 @@ const HtmlInCanvasPresentationWithSupport = <
 
 	return (
 		<AbsoluteFill showInTimeline={false}>
-			<canvas ref={canvasRef} style={canvasSubtreeStyle}>
+			<canvas
+				ref={canvasRef}
+				style={{...canvasSubtreeStyle, visibility: 'hidden'}}
+			>
 				{/* Keep the drawable element mounted while async children load. */}
-				<div style={canvasSubtreeStyle}>{children}</div>
+				<Internals.DefaultPremountContext.Provider
+					value={canPremount ? inheritedPremountInSeconds : 0}
+				>
+					<div style={{...canvasSubtreeStyle, visibility: 'visible'}}>
+						{children}
+					</div>
+				</Internals.DefaultPremountContext.Provider>
 			</canvas>
 			<canvas ref={outputCanvasRef} style={outputCanvasStyle} />
 		</AbsoluteFill>
@@ -389,6 +460,10 @@ export type HtmlInCanvasShaderDrawParams<Props> = {
 	width: number;
 	height: number;
 	time: number;
+	/** Captured pixels per CSS pixel. */
+	pixelRatio: number;
+	/** Duration of the transition, independent of its current progress. */
+	presentationDurationInFrames: number;
 	passedProps: Props;
 };
 
@@ -431,6 +506,7 @@ export const makeHtmlInCanvasPresentation = <
 		return {
 			component: CompWithShader,
 			props,
+			canvas: shader,
 		};
 	};
 };

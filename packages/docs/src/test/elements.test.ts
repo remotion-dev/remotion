@@ -34,6 +34,10 @@ mock.module('@docusaurus/Link', () => ({
 		React.createElement('a', {...props, href: to}),
 }));
 
+mock.module('@docusaurus/useDocusaurusContext', () => ({
+	default: () => ({siteConfig: {url: 'https://www.remotion.dev'}}),
+}));
+
 const collectedAnchors = new Set<string>();
 mock.module('@docusaurus/useBrokenLinks', () => ({
 	default: () => ({
@@ -177,16 +181,18 @@ describe('Elements must follow the colocated single-file format', () => {
 	}
 });
 
+// Use the same MDX compiler as Docusaurus. It spans hundreds of modules, so
+// load it with the other imports instead of inside the test's timeout.
+const requireFromDocusaurus = createRequire(
+	require.resolve('@docusaurus/core/package.json'),
+);
+const requireFromMdxLoader = createRequire(
+	requireFromDocusaurus.resolve('@docusaurus/mdx-loader'),
+);
+const {evaluate} = requireFromMdxLoader('@mdx-js/mdx');
+
 describe('Element MDX pages', () => {
 	test('resolves each page definition through its real MDX expression', async () => {
-		// Use the same MDX compiler as Docusaurus.
-		const requireFromDocusaurus = createRequire(
-			require.resolve('@docusaurus/core/package.json'),
-		);
-		const requireFromMdxLoader = createRequire(
-			requireFromDocusaurus.resolve('@docusaurus/mdx-loader'),
-		);
-		const {evaluate} = requireFromMdxLoader('@mdx-js/mdx');
 		for (const element of productionElements) {
 			const source = readFileSync(element.mdxPath, 'utf8')
 				.replace(/^---[\s\S]*?---\s*/, '')
@@ -453,6 +459,7 @@ describe('Element Library', () => {
 				installAssets: false,
 			});
 
+			expect(payload.element).not.toHaveProperty('loopable');
 			expect(payload).toMatchObject({
 				type: 'remotion-element',
 				version: 1,
@@ -484,6 +491,7 @@ describe('Element Library', () => {
 					installAssets: true,
 				});
 				expect(assetPayload.version).toBe(2);
+				expect(assetPayload.element).not.toHaveProperty('loopable');
 				expect(assetPayload.element.assets).toEqual(definition.assets);
 				expect(assetPayload.element.initialProps).toEqual({
 					...definition.initialProps,

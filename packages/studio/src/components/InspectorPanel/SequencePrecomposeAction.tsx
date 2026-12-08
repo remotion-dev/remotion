@@ -78,19 +78,21 @@ export const SequencePrecomposeAction: React.FC<{
 			displayName,
 			line,
 		}));
-		const openRefactorModal = () => {
+		const openRefactorModal = (failureReason: string | null) => {
 			setSelectedModal({
 				type: 'precompose-refactor',
 				targets: modalTargets,
+				failureReason,
 			});
 		};
 
 		if (compositionFile === null || compositionId === null) {
-			openRefactorModal();
+			openRefactorModal(null);
 			return;
 		}
 
 		const request = {
+			mode: 'check' as const,
 			nodes,
 			compositionFile,
 			compositionId,
@@ -100,8 +102,6 @@ export const SequencePrecomposeAction: React.FC<{
 				fps: getCurrentFps(),
 				durationInFrames: getCurrentDuration(),
 			},
-			name: null,
-			dryRun: false,
 		};
 
 		const uniqueSourceNodes =
@@ -112,17 +112,17 @@ export const SequencePrecomposeAction: React.FC<{
 			new Set(nodes.map((node) => JSON.stringify(node))).size === nodes.length;
 
 		if (!uniqueSourceNodes) {
-			openRefactorModal();
+			openRefactorModal(null);
 			return;
 		}
 
 		if (nodes.some((node) => node.fileName !== nodes[0].fileName)) {
-			openRefactorModal();
+			openRefactorModal(null);
 			return;
 		}
 
 		setBusy(true);
-		precomposeJsxNodes({...request, dryRun: true})
+		precomposeJsxNodes(request)
 			.then((result) => {
 				if (!result.success) {
 					showNotification(result.reason, 4000);
@@ -130,7 +130,7 @@ export const SequencePrecomposeAction: React.FC<{
 				}
 
 				if (!result.canPrecompose || result.newCompositionId === null) {
-					openRefactorModal();
+					openRefactorModal(result.reason);
 					return;
 				}
 

@@ -1,7 +1,7 @@
 ---
 image: https://remotion.media/docs/generated/articles-docs-media-video.png
 title: '<Video>'
-crumb: 'API - @remotion/media'
+crumb: '@remotion/media'
 ---
 
 `<Video>` from `@remotion/media` is the recommended component for embedding videos in Remotion.
@@ -61,9 +61,15 @@ For more information on HLS support, see the [HLS documentation](/docs/hls).
 
 The URL of the video to be rendered. Can be a remote URL or a local file referenced with [`staticFile()`](/docs/staticfile).
 
+A remote URL must be [CORS-enabled](/docs/media/support#cors). Otherwise, a [fallback](/docs/media/fallback) to [`<OffthreadVideo>`](/docs/offthreadvideo) is attempted during server-side rendering.
+
 ### `effects?`<AvailableFrom v="4.0.464" />
 
 Apply [effects](/docs/effects/api) to the video frame after it has been drawn to the canvas.
+
+### `effectsOutputSize?`<AvailableFrom v="4.0.536" />
+
+An object with positive integer `width` and `height` values that sets the [effect resolution](/docs/effects/output-size). This does not change the layout or the output dimensions.
 
 ### `cropLeft?`<AvailableFrom v="4.0.500" />
 
@@ -128,7 +134,7 @@ CSS styles applied to the video while it is postmounted. These styles override t
 
 Will remove a portion of the video at the beginning (left side).
 
-In the following example, we assume that the [`fps`](/docs/composition#fps) of the composition is `30`.
+The following example assumes that the [`fps`](/docs/composition#fps) of the composition is `30`.
 
 By passing `trimBefore={60}`, the playback starts immediately, but with the first 2 seconds of the video trimmed away.  
 By passing `durationInFrames={60}`, the video plays for 60 source frames.
@@ -162,7 +168,7 @@ Removes a portion of the video at the end (right side). If `durationInFrames` en
 ### `volume?`
 
 Allows you to control the volume of the audio in it's entirety or frame by frame.  
-Read the page on [controlling volume and muting](/docs/audio/volume) to learn more.
+Read the page on [volume and muting](/docs/audio/volume) to learn more.
 
 The `volume` prop also accepts a `(frame: number) => number` callback, but this is no longer recommended. Use [`useCurrentFrame()`](/docs/use-current-frame) and [`interpolate()`](/docs/interpolate) to calculate a numeric volume instead.
 
@@ -310,6 +316,10 @@ export const MyComposition = () => {
 };
 ```
 
+### `className?`
+
+A CSS class name applied to the `<canvas>` element, or to the fallback element when [falling back](/docs/media/fallback).
+
 ### `objectFit?`<AvailableFrom v="4.0.442" />
 
 Controls how the video content is resized to fit the canvas element, similar to the CSS `object-fit` property on `<img>` elements.
@@ -365,7 +375,17 @@ export const MyComposition = () => {
 };
 ```
 
-Changing either limit recreates the preview player, so prefer a few fixed sizes over a value that changes on every resize. Passing a new object with the same limits does not recreate it.
+Changing a limit does not restart playback. While playing, the new size applies to the frames decoded from then on. While paused, the current frame is decoded again at the new size.
+
+### `pauseWhenBuffering?`<AvailableFrom v="4.0.548" />
+
+Whether the Player enters the [buffering state](/docs/player/buffer-state) while this video cannot show the current frame in Studio and Player previews. Default: `true`.
+
+If set to `false`, playback continues while the video loads. When the video falls behind playback, for example because it was mounted while playing or because playback jumped to a point between keyframes, it starts decoding at the playhead and keeps decoding forward as playback moves on, instead of starting over at each new frame. It draws nothing until it has caught up with playback, then continues in sync. A decoder that cannot decode faster than playback does not catch up and keeps showing its last frame.
+
+This is useful when something else covers the video until it is ready, such as a lower-resolution copy of the same footage. The prop can change while the video is mounted. Setting it back to `true` resumes buffering.
+
+Rendering is not affected.
 
 ### `loop?`
 
@@ -396,6 +416,10 @@ This prop only applies to [`volume`](#volume) callbacks, which are no longer rec
 When [`loop`](#loop) is enabled, `"repeat"` (default) resets the callback frame to `0` on each iteration, while `"extend"` keeps it increasing across iterations.
 
 It has no effect on numeric `volume` values, including `volume={interpolate(frame, ...)}`.
+
+### `logLevel?`
+
+<Options id="log" />
 
 ### `showInTimeline?`
 
@@ -458,7 +482,9 @@ export const MyComposition = () => {
 
 ### `requestInit?`<AvailableFrom v="4.0.465" />
 
-Passes [`RequestInit`](https://developer.mozilla.org/en-US/docs/Web/API/RequestInit) options to the `fetch()` requests made to retrieve the video data.
+Passes a subset of [`RequestInit`](https://developer.mozilla.org/en-US/docs/Web/API/RequestInit) options to the `fetch()` requests made to retrieve the video data: `cache`, `credentials`, `headers`, `integrity`, `mode`, `redirect`, `referrer` and `referrerPolicy`.
+
+`headers` accepts an object or an array of `[key, value]` tuples, but not a `Headers` instance.
 
 Set `cache` to `"no-store"` if a CDN or browser cache returns invalid range request responses.
 The value is captured when the component mounts; later updates to the prop are ignored, so passing an inline object is safe.
@@ -484,9 +510,9 @@ A `toneFrequency` of 0.5 would lower the pitch by half, and a `toneFrequency` of
 
 The value must stay constant for each audio or video asset. Animating or keyframing `toneFrequency` is not supported.
 
-Works during preview and server-side rendering. [Client-side rendering](/docs/client-side-rendering/) is supported from <AvailableFrom v="4.0.523" inline />.
+Works during preview and server-side rendering. [Client-side rendering](/docs/client-side-rendering/) is supported from v4.0.523.
 
-If the component [falls back to `<OffthreadVideo>`](/docs/media/fallback) during preview, pitch shifting is not applied.
+If the component [falls back to `<Html5Video>`](/docs/media/fallback) during preview, pitch shifting is not applied.
 
 ### `headless?`<AvailableFrom v="4.0.387" />
 
@@ -537,7 +563,7 @@ Maps to [`<OffthreadVideo />` -> `onAutoPlayError`](/docs/offthreadvideo#onautop
 #### `preservePitch?`<AvailableFrom v="4.0.463" />
 
 Maps to [`<OffthreadVideo />` -> `preservePitch`](/docs/offthreadvideo#preservepitch).  
-Only affects preview playback when falling back to [`<Html5Video>`](/docs/html5-video) or [`<OffthreadVideo>`](/docs/offthreadvideo).
+Takes precedence over [`preservePitch`](#preservepitch) when falling back to [`<Html5Video>`](/docs/html5-video) or [`<OffthreadVideo>`](/docs/offthreadvideo).
 
 ### `disallowFallbackToOffthreadVideo?`
 
@@ -552,6 +578,10 @@ When using [`@remotion/web-renderer`](/docs/web-renderer) for client-side render
 ### `debugOverlay?`
 
 Shows a debug overlay on the video. This is useful for debugging the video playback.
+
+### Inherited props
+
+`<Video>` inherits [`freeze`](/docs/sequence#freeze) (from v4.0.477) and [`hidden`](/docs/sequence#hidden) (from v4.0.463) from [`<Sequence>`](/docs/sequence).
 
 ## Compatibility
 

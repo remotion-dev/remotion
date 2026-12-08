@@ -137,11 +137,18 @@ const ThumbnailFn = <
 
 	useImperativeHandle(ref, () => rootRef.current as ThumbnailMethods, []);
 
-	const Component = Internals.useLazyComponent({
+	const {
+		component: resolvedComponent,
+		renderingOwner,
+		isReplacingComponent,
+	} = Internals.useLazyComponentWithOwner({
 		compProps: componentProps,
 		componentName: 'Thumbnail',
 		noSuspense: Boolean(noSuspense),
-	}) as LazyExoticComponent<ComponentType<unknown>>;
+	});
+	const Component = resolvedComponent as LazyExoticComponent<
+		ComponentType<unknown>
+	>;
 
 	const [emitter] = useState(() => new ThumbnailEmitter());
 
@@ -169,13 +176,15 @@ const ThumbnailFn = <
 					sampleRate={48000}
 					inputProps={passedInputProps}
 					audioEnabled={false}
-					_experimentalKeepAudioContextAlive={false}
+					audioContextMode="suspend-when-idle"
 				>
 					<ThumbnailEmitterContext.Provider value={emitter}>
 						<ThumbnailUI
 							ref={rootRef}
 							className={className}
 							errorFallback={errorFallback}
+							renderingOwner={renderingOwner}
+							isReplacingComponent={isReplacingComponent}
 							inputProps={passedInputProps}
 							renderLoading={renderLoading}
 							style={style}

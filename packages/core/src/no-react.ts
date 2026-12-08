@@ -1,3 +1,5 @@
+import {validateAudioContextMode} from './audio/audio-context-mode.js';
+export type {AudioContextMode} from './audio/audio-context-mode.js';
 import {validatePreferredEffectBackend} from './effects/validate-preferred-effect-backend.js';
 export type {PreferredEffectBackend} from './effects/effect-types.js';
 import type {
@@ -52,8 +54,10 @@ import {
 import {findPropsToDelete} from './find-props-to-delete';
 import {
 	fetchFontData,
+	getPendingFontLoads,
 	getRegisteredFontFaces,
 	registerFontFace,
+	startFontLoad,
 } from './font-face-registry';
 import {
 	deserializeJSONWithSpecialTypes,
@@ -68,6 +72,7 @@ import {truthy} from './truthy';
 import {ENABLE_V5_BREAKING_CHANGES} from './v5-flag';
 import {validateFrame} from './validate-frame';
 import {validateSelectedFrames} from './validate-selected-frames';
+import {validateArtifactFilename} from './validation/validate-artifact';
 import {validateCodec} from './validation/validate-default-codec';
 import {validateDefaultAndInputProps} from './validation/validate-default-props';
 import {validateDimension} from './validation/validate-dimensions';
@@ -77,6 +82,7 @@ import {getExpectedMediaFrameUncorrected} from './video/get-current-time';
 import {getOffthreadVideoSource} from './video/offthread-video-source';
 
 export const NoReactInternals = {
+	validateAudioContextMode,
 	validatePreferredEffectBackend,
 	DEFAULT_PREMOUNT_IN_SECONDS,
 	DEFAULT_STUDIO_PREMOUNT_IN_SECONDS,
@@ -92,6 +98,7 @@ export const NoReactInternals = {
 	validateDefaultAndInputProps,
 	validateFrame,
 	validateSelectedFrames,
+	validateArtifactFilename,
 	serializeJSONWithSpecialTypes,
 	bundleName: 'bundle.js',
 	bundleMapName: 'bundle.js.map',
@@ -118,4 +125,6 @@ export const NoReactInternals = {
 	getRegisteredFontFaces,
 	registerFontFace,
 	fetchFontData,
+	startFontLoad,
+	getPendingFontLoads,
 };

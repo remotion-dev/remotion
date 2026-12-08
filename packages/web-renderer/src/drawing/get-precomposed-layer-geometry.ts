@@ -1,3 +1,7 @@
+import {transformDOMRect} from './transform-rect-with-matrix';
+
+const MAX_LAYER_SIZE = 4096;
+
 export const getPrecomposedLayerGeometry = ({
 	precomposeRect,
 	totalMatrix,
@@ -11,8 +15,48 @@ export const getPrecomposedLayerGeometry = ({
 	scale: number;
 	is3DPrecomposition: boolean;
 }) => {
+	if (is3DPrecomposition) {
+		// Browsers rasterize a plane at the size it is projected to.
+		const {left, top, right, bottom, width, height} = precomposeRect;
+		const corners = [
+			[left, top],
+			[right, top],
+			[right, bottom],
+			[left, bottom],
+		].map(([x, y]) => totalMatrix.transformPoint({x, y}));
+		const magnification = corners.some((corner) => corner.w <= 0)
+			? Infinity
+			: Math.max(
+					...corners.map((corner, index) => {
+						const next = corners[(index + 1) % 4];
+						return (
+							Math.hypot(
+								next.x / next.w - corner.x / corner.w,
+								next.y / next.w - corner.y / corner.w,
+							) / (index % 2 === 0 ? width : height)
+						);
+					}),
+				);
+		return {
+			rect: precomposeRect,
+			drawRect: precomposeRect,
+			scale:
+				scale *
+				Math.max(
+					1,
+					Math.floor(
+						Math.min(
+							Math.round(magnification),
+							MAX_LAYER_SIZE / (Math.max(width, height) * scale),
+						),
+					),
+				),
+			pixelWidth: null,
+			pixelHeight: null,
+		};
+	}
+
 	if (
-		is3DPrecomposition ||
 		totalMatrix.b !== 0 ||
 		totalMatrix.c !== 0 ||
 		!(totalMatrix.a > 0) ||
@@ -20,6 +64,7 @@ export const getPrecomposedLayerGeometry = ({
 	) {
 		return {
 			rect: precomposeRect,
+			drawRect: precomposeRect,
 			scale,
 			pixelWidth: null,
 			pixelHeight: null,
@@ -49,14 +94,82 @@ export const getPrecomposedLayerGeometry = ({
 	const pixelWidth = deviceRight - deviceLeft;
 	const pixelHeight = deviceBottom - deviceTop;
 
+	const rect = new DOMRect(
+		(deviceLeft / scale - totalMatrix.e + parentRect.x) / totalMatrix.a,
+		(deviceTop / scale - totalMatrix.f + parentRect.y) / totalMatrix.d,
+		pixelWidth / layerScale,
+		pixelHeight / layerScale,
+	);
+
+	return {
+		rect,
+		drawRect: rect,
+		scale: layerScale,
+		pixelWidth,
+		pixelHeight,
+	};
+};
+
+// A filter can bring offscreen samples into view. For a plain opacity layer,
+// only the pixels sampled by the parent canvas need a backing store.
+export const getVisibleLayerGeometry = ({
+	layer,
+	totalMatrix,
+	parentRect,
+}: {
+	layer: ReturnType<typeof getPrecomposedLayerGeometry>;
+	totalMatrix: DOMMatrix;
+	parentRect: DOMRect;
+}) => {
+	const {rect, scale} = layer;
+	const visible = transformDOMRect({
+		rect: parentRect,
+		matrix: totalMatrix.inverse(),
+	});
+	const width = layer.pixelWidth ?? Math.ceil(rect.width * scale);
+	const height = layer.pixelHeight ?? Math.ceil(rect.height * scale);
+	const xPixelsPerUnit = width / rect.width;
+	const yPixelsPerUnit = height / rect.height;
+	// The uniform-scale path is already aligned to the destination device
+	// pixels. Other affine transforms resample the edges of the source image.
+	const padding = layer.pixelWidth === null ? 1 : 0;
+	const left = Math.max(
+		0,
+		Math.floor((visible.left - rect.left) * xPixelsPerUnit) - padding,
+	);
+	const top = Math.max(
+		0,
+		Math.floor((visible.top - rect.top) * yPixelsPerUnit) - padding,
+	);
+	const right = Math.min(
+		width,
+		Math.ceil((visible.right - rect.left) * xPixelsPerUnit) + padding,
+	);
+	const bottom = Math.min(
+		height,
+		Math.ceil((visible.bottom - rect.top) * yPixelsPerUnit) + padding,
+	);
+	// A singular transform has no drawable area and its inverse contains NaNs.
+	if (!(right > left && bottom > top)) return null;
+
+	const pixelWidth = right - left;
+	const pixelHeight = bottom - top;
+	// Anchor the capture to the original raster grid. At fractional export
+	// scales the full canvas is rounded up before drawImage maps it into rect.
 	return {
 		rect: new DOMRect(
-			(deviceLeft / scale - totalMatrix.e + parentRect.x) / totalMatrix.a,
-			(deviceTop / scale - totalMatrix.f + parentRect.y) / totalMatrix.d,
-			pixelWidth / layerScale,
-			pixelHeight / layerScale,
+			rect.left + left / scale,
+			rect.top + top / scale,
+			pixelWidth / scale,
+			pixelHeight / scale,
 		),
-		scale: layerScale,
+		drawRect: new DOMRect(
+			rect.left + left / xPixelsPerUnit,
+			rect.top + top / yPixelsPerUnit,
+			pixelWidth / xPixelsPerUnit,
+			pixelHeight / yPixelsPerUnit,
+		),
+		scale,
 		pixelWidth,
 		pixelHeight,
 	};

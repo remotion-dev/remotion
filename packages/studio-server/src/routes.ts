@@ -21,6 +21,8 @@ import type {
 import {RenderInternals} from '@remotion/renderer';
 import type {
 	ApiRoutes,
+	CopyRenderOutputToAssetRequest,
+	CopyRenderOutputToAssetResponse,
 	GitSource,
 	InstallPackageRequest,
 	InstallPackageResponse,
@@ -35,6 +37,7 @@ import {
 	getProjectName,
 	validateStudioArtifactFilename,
 } from '@remotion/studio-shared';
+import type {AudioContextMode} from 'remotion';
 import {Internals} from 'remotion';
 import {focusBrowserTab} from './better-opn';
 import {getCompletedClientRenders} from './client-render-queue';
@@ -45,6 +48,8 @@ import {
 	openFileForWritingWithoutSymlinks,
 } from './helpers/open-file-for-writing-without-symlinks';
 import {resolveOutputPath} from './helpers/resolve-output-path';
+import {resolveReadableOutputPath} from './helpers/resolve-readable-output-path';
+import {supportsNativeFilePicker} from './native-file-picker';
 import {allApiRoutes} from './preview-server/api-routes';
 import type {ApiHandler, QueueMethods} from './preview-server/api-types';
 import {getPackageManager} from './preview-server/get-package-manager';
@@ -53,6 +58,7 @@ import {handleRequest} from './preview-server/handler';
 import type {LiveEventsServer} from './preview-server/live-events';
 import {fetchFolder, getFiles} from './preview-server/public-folder';
 import {handleAppIcon} from './preview-server/routes/app-icon';
+import {copyRenderOutputToAssetHandler} from './preview-server/routes/copy-render-output-to-asset';
 import {handleInstallPackage} from './preview-server/routes/install-dependency';
 import {getEditorName} from './preview-server/routes/open-in-editor';
 import {updateConfigHandler} from './preview-server/routes/update-config';
@@ -127,7 +133,7 @@ const handleFallback = async ({
 	getRenderDefaults,
 	getNumberOfAudioTags,
 	getAudioLatencyHint,
-	getExperimentalKeepAudioContextAlive,
+	getAudioContextMode,
 	getPreviewSampleRate,
 	gitSource,
 	logLevel,
@@ -147,7 +153,7 @@ const handleFallback = async ({
 	getRenderDefaults: () => RenderDefaults;
 	getNumberOfAudioTags: () => number;
 	getAudioLatencyHint: () => AudioContextLatencyCategory | null;
-	getExperimentalKeepAudioContextAlive: () => boolean;
+	getAudioContextMode: () => AudioContextMode;
 	getPreviewSampleRate: () => number | null;
 	gitSource: GitSource | null;
 	logLevel: LogLevel;
@@ -156,6 +162,7 @@ const handleFallback = async ({
 	getDefaultEditor: () => DefaultEditor | null;
 }) => {
 	const acceptsHtml = (request.headers.accept ?? '').includes('text/html');
+	const nativeFilePickerSupported = supportsNativeFilePicker(request);
 	if (request.method === 'GET' && acceptsHtml) {
 		await reloadPreviouslySuppressedFiles();
 	}
@@ -222,6 +229,7 @@ const handleFallback = async ({
 			renderDefaults: getRenderDefaults(),
 			publicFolderExists: existsSync(publicDir) ? publicDir : null,
 			fileSystemPlatform: process.platform,
+			supportsNativeFilePicker: nativeFilePickerSupported,
 			gitSource,
 			projectName: getProjectName({
 				basename: path.basename,
@@ -234,7 +242,7 @@ const handleFallback = async ({
 			logLevel,
 			mode: 'dev',
 			audioLatencyHint: getAudioLatencyHint() ?? 'playback',
-			experimentalKeepAudioContextAlive: getExperimentalKeepAudioContextAlive(),
+			audioContextMode: getAudioContextMode(),
 			sampleRate: getPreviewSampleRate(),
 			studioRuntimeConfig: getStudioRuntimeConfig(),
 		}),
@@ -506,7 +514,7 @@ export const handleRoutes = ({
 	gitSource,
 	binariesDirectory,
 	getAudioLatencyHint,
-	getExperimentalKeepAudioContextAlive,
+	getAudioContextMode,
 	getPreviewSampleRate,
 	enableCrossSiteIsolation,
 	getStudioRuntimeConfig,
@@ -535,7 +543,7 @@ export const handleRoutes = ({
 	gitSource: GitSource | null;
 	binariesDirectory: string | null;
 	getAudioLatencyHint: () => AudioContextLatencyCategory | null;
-	getExperimentalKeepAudioContextAlive: () => boolean;
+	getAudioContextMode: () => AudioContextMode;
 	getPreviewSampleRate: () => number | null;
 	enableCrossSiteIsolation: boolean;
 	getStudioRuntimeConfig: () => StudioRuntimeConfig;
@@ -675,6 +683,27 @@ export const handleRoutes = ({
 		});
 	}
 
+	if (url.pathname === '/api/copy-render-output-to-asset') {
+		return handleRequest<
+			CopyRenderOutputToAssetRequest,
+			CopyRenderOutputToAssetResponse
+		>({
+			remotionRoot,
+			entryPoint,
+			handler: (params) =>
+				copyRenderOutputToAssetHandler({...params, getRenderQueue}),
+			request,
+			response,
+			logLevel,
+			methods,
+			binariesDirectory,
+			publicDir,
+			configFile,
+			getDefaultCodingAgent,
+			getDefaultEditor,
+		});
+	}
+
 	for (const [key, value] of Object.entries(allApiRoutes)) {
 		if (url.pathname === key) {
 			return handleRequest({
@@ -744,21 +773,12 @@ export const handleRoutes = ({
 			return Promise.resolve();
 		}
 
-		const filePath = path.resolve(remotionRoot, filename);
-		const outsideProject = !RenderInternals.isPathInside(
-			filePath,
+		const resolvedOutput = resolveReadableOutputPath({
 			remotionRoot,
-		);
-		const isCompletedOutput =
-			outsideProject &&
-			getRenderQueue().some(
-				(job) =>
-					job.status === 'done' &&
-					(job.type === 'video' || job.type === 'still') &&
-					!job.deletedOutputLocation &&
-					path.resolve(remotionRoot, job.outName) === filePath,
-			);
-		if (outsideProject && !isCompletedOutput) {
+			outputPath: filename,
+			getRenderQueue,
+		});
+		if (resolvedOutput === null) {
 			response.writeHead(404);
 			response.end('Output file not found');
 			return Promise.resolve();
@@ -766,10 +786,10 @@ export const handleRoutes = ({
 
 		return serveStatic({
 			root: remotionRoot,
-			path: filePath,
+			path: resolvedOutput.filePath,
 			req: request,
 			res: response,
-			allowOutsidePublicFolder: isCompletedOutput,
+			allowOutsidePublicFolder: resolvedOutput.allowOutsideProject,
 			allowRemotionConvertCors: false,
 		});
 	}
@@ -793,7 +813,7 @@ export const handleRoutes = ({
 		gitSource,
 		logLevel,
 		getAudioLatencyHint,
-		getExperimentalKeepAudioContextAlive,
+		getAudioContextMode,
 		getPreviewSampleRate,
 		enableCrossSiteIsolation,
 		getStudioRuntimeConfig,

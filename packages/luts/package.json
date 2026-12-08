@@ -1,0 +1,115 @@
+{
+	"name": "@remotion/luts",
+	"version": "4.0.549",
+	"description": "Color grade preset (LUT) library",
+	"main": "dist/index.js",
+	"types": "dist/index.d.ts",
+	"module": "dist/esm/index.mjs",
+	"repository": {
+		"url": "https://github.com/remotion-dev/remotion/tree/main/packages/luts"
+	},
+	"type": "module",
+	"scripts": {
+		"formatting": "oxfmt src --check",
+		"format": "oxfmt src",
+		"lint": "eslint src",
+		"watch": "bun generate.ts && node ../.monorepo/tsrs.cjs -w",
+		"make": "bun generate.ts && node ../.monorepo/tsrs.cjs && bun --env-file=../.env.bundle bundle.ts"
+	},
+	"author": "Jonny Burger <jonny@remotion.dev>",
+	"contributors": [],
+	"license": "MIT",
+	"bugs": {
+		"url": "https://github.com/remotion-dev/remotion/issues"
+	},
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"module": "./dist/esm/index.mjs",
+			"import": "./dist/esm/index.mjs"
+		},
+		"./black-and-white": {
+			"types": "./dist/generated/black-and-white.d.ts",
+			"module": "./dist/esm/black-and-white.mjs",
+			"import": "./dist/esm/black-and-white.mjs"
+		},
+		"./bleach-bypass": {
+			"types": "./dist/generated/bleach-bypass.d.ts",
+			"module": "./dist/esm/bleach-bypass.mjs",
+			"import": "./dist/esm/bleach-bypass.mjs"
+		},
+		"./cool": {
+			"types": "./dist/generated/cool.d.ts",
+			"module": "./dist/esm/cool.mjs",
+			"import": "./dist/esm/cool.mjs"
+		},
+		"./day-for-night": {
+			"types": "./dist/generated/day-for-night.d.ts",
+			"module": "./dist/esm/day-for-night.mjs",
+			"import": "./dist/esm/day-for-night.mjs"
+		},
+		"./film": {
+			"types": "./dist/generated/film.d.ts",
+			"module": "./dist/esm/film.mjs",
+			"import": "./dist/esm/film.mjs"
+		},
+		"./high-contrast": {
+			"types": "./dist/generated/high-contrast.d.ts",
+			"module": "./dist/esm/high-contrast.mjs",
+			"import": "./dist/esm/high-contrast.mjs"
+		},
+		"./matte": {
+			"types": "./dist/generated/matte.d.ts",
+			"module": "./dist/esm/matte.mjs",
+			"import": "./dist/esm/matte.mjs"
+		},
+		"./moody": {
+			"types": "./dist/generated/moody.d.ts",
+			"module": "./dist/esm/moody.mjs",
+			"import": "./dist/esm/moody.mjs"
+		},
+		"./sepia": {
+			"types": "./dist/generated/sepia.d.ts",
+			"module": "./dist/esm/sepia.mjs",
+			"import": "./dist/esm/sepia.mjs"
+		},
+		"./teal-orange": {
+			"types": "./dist/generated/teal-orange.d.ts",
+			"module": "./dist/esm/teal-orange.mjs",
+			"import": "./dist/esm/teal-orange.mjs"
+		},
+		"./vintage": {
+			"types": "./dist/generated/vintage.d.ts",
+			"module": "./dist/esm/vintage.mjs",
+			"import": "./dist/esm/vintage.mjs"
+		},
+		"./warm": {
+			"types": "./dist/generated/warm.d.ts",
+			"module": "./dist/esm/warm.mjs",
+			"import": "./dist/esm/warm.mjs"
+		},
+		"./package.json": "./package.json"
+	},
+	"devDependencies": {
+		"@remotion/eslint-config-internal": "workspace:*",
+		"eslint": "catalog:",
+		"typescript": "catalog:"
+	},
+	"keywords": [
+		"remotion",
+		"luts",
+		"color-grading"
+	],
+	"publishConfig": {
+		"access": "public"
+	},
+	"homepage": "https://www.remotion.dev/docs/luts",
+	"typesVersions": {
+		"*": {
+			"*": [
+				"dist/generated/*",
+				"*"
+			]
+		}
+	}
+}

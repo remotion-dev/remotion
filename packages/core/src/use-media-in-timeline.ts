@@ -51,7 +51,7 @@ export const useBasicMediaInTimeline = ({
 		playbackRate,
 		trimBefore,
 		trimAfter,
-		parentSequenceDurationInFrames: parentSequence?.durationInFrames ?? null,
+		parentSequenceDurationInFrames: parentSequence?.localFrameEnd ?? null,
 		loop,
 	});
 
@@ -126,7 +126,7 @@ export const useMediaInTimelineRegistration = ({
 		trimAfter: undefined,
 		trimBefore: undefined,
 		playbackRate,
-		sequenceDurationInFrames: durationInFrames,
+		sequenceDurationInFrames: parentSequence?.localFrameEnd ?? durationInFrames,
 		mediaStartsAt,
 		loop: false,
 		muted,

@@ -1,15 +1,23 @@
 import {routes, type VercelConfig} from '@vercel/config/v1';
+import {getTransformedRoutes} from '@vercel/routing-utils';
 
-// This deployment is independent of the existing remotion.pro production app.
-const accountMirrorOrigin =
-	'https://pro-git-codex-dev-account-mirror-preview-remotion.vercel.app';
-const accountMirrorHosts = [
+const accountOrigin = 'https://www.remotion.pro';
+const apexHost = {type: 'host' as const, value: 'remotion\\.dev'};
+const mcpPaths = [
+	'/mcp',
+	'/.well-known/oauth-protected-resource/mcp',
+	'/.well-known/oauth-authorization-server',
+];
+const accountHosts = [
 	{
 		type: 'host' as const,
 		value: '(?:www\\.)?remotion\\.dev|remotion(?:-[a-z0-9-]+)?\\.vercel\\.app',
 	},
 ];
-const accountMirrorPaths = [
+const accountPaths = [
+	'/pricing',
+	'/compliance',
+	'/compliance.md',
 	'/login',
 	'/dashboard',
 	'/dashboard/:path*',
@@ -25,6 +33,7 @@ const accountMirrorPaths = [
 	'/magic-link',
 	'/change-email',
 	'/api/:path*',
+	...mcpPaths,
 ];
 
 const browserStudioIsolationHeaders = [
@@ -37,20 +46,14 @@ const browserStudioAssetHeaders = [
 	...browserStudioIsolationHeaders,
 ];
 
-export const config: VercelConfig = {
-	// Vercel extracts these commands before evaluating this file; keep them literal
-	// and the dashboard Install Command in sync. Avoid its preinstalled Bun.
-	installCommand:
-		'bash -eo pipefail -c \'export BUN_INSTALL="$HOME/.bun-remotion-1.4.3"; test -x "$BUN_INSTALL/bin/bun" || curl -fsSL https://bun.com/install | bash -s bun-v1.4.3; ln -sf bun "$BUN_INSTALL/bin/bunx"; export PATH="$BUN_INSTALL/bin:$PATH"; bun install\'',
-	buildCommand:
-		'cd .. && PATH="$HOME/.bun-remotion-1.4.3/bin:$PATH" timeout 20m "$HOME/.bun-remotion-1.4.3/bin/bunx" turbo run build-docs --filter=docs --no-update-notifier --concurrency=2',
+const siteConfig: VercelConfig = {
 	headers: [
-		...accountMirrorPaths.map((source) =>
+		...accountPaths.map((source) =>
 			routes.header(
 				source,
 				[{key: 'Cache-Control', value: 'private, no-store'}],
 				{
-					has: accountMirrorHosts,
+					has: accountHosts,
 				},
 			),
 		),
@@ -60,6 +63,10 @@ export const config: VercelConfig = {
 			browserStudioAssetHeaders,
 		),
 		routes.header('/_raw/docs/(.*).md', [
+			{key: 'Content-Type', value: 'text/plain; charset=utf-8'},
+			{key: 'Vary', value: 'Accept'},
+		]),
+		routes.header('/_raw/effects/(.*).md', [
 			{key: 'Content-Type', value: 'text/plain; charset=utf-8'},
 			{key: 'Vary', value: 'Accept'},
 		]),
@@ -114,17 +121,18 @@ export const config: VercelConfig = {
 		]),
 	],
 	rewrites: [
-		// These existing endpoints require the production-only GitHub invite
-		// credential. Reuse them without copying it into the mirror deployment.
-		...['/api/github/invite', '/api/store/invite', '/api/store/redeem'].map(
-			(source) => ({
-				source,
-				destination: `https://www.remotion.pro${source}`,
-				has: accountMirrorHosts,
-			}),
-		),
+		...mcpPaths.map((source) => ({
+			source,
+			destination: `${accountOrigin}${source}`,
+			has: [apexHost],
+		})),
+		{
+			source: '/portal-sitemap.xml',
+			destination: `${accountOrigin}/sitemap.xml`,
+			has: accountHosts,
+		},
 		...[
-			...accountMirrorPaths,
+			...accountPaths,
 			'/_next/:path*',
 			'/animated-captions-og.png',
 			'/colorsandshapes-ogimage.png',
@@ -166,11 +174,41 @@ export const config: VercelConfig = {
 			'/wordmark.png',
 		].map((source) => ({
 			source,
-			destination: `${accountMirrorOrigin}${source}`,
-			has: accountMirrorHosts,
+			destination: `${accountOrigin}${source}`,
+			has: accountHosts,
 		})),
 	],
 	redirects: [
+		// Keep the MCP resource on its original host so clients preserve their
+		// Authorization header. The apex project domain must serve this deployment.
+		routes.redirect(
+			'/:path((?!mcp/?$|\\.well-known/oauth-protected-resource/mcp/?$|\\.well-known/oauth-authorization-server/?$).*)',
+			'https://www.remotion.dev/:path',
+			{permanent: true, has: [apexHost]},
+		),
+		...accountPaths
+			.filter((source) => source !== '/pricing')
+			.map((source) => {
+				const path = source.replace(/:path\*$/, ':path+');
+				return routes.redirect(`${path}/`, path, {
+					permanent: true,
+					has: accountHosts,
+				});
+			}),
+		routes.redirect('/sitemap', '/sitemap.xml', {permanent: true}),
+		...[
+			['/enterprise', '/docs/license/enterprise'],
+			['/resellers', '/docs/license/resellers'],
+			['/opentimeline', '/docs/opentimeline'],
+			['/docs/import-opentimeline', '/docs/opentimeline/import'],
+			['/docs/export-opentimeline', '/docs/opentimeline/export'],
+			['/docs/elements/why', '/docs/elements'],
+			['/docs/elements/finding', '/docs/elements/using'],
+		].flatMap(([source, destination]) => [
+			routes.redirect(source, destination, {permanent: true}),
+			routes.redirect(`${source}/`, destination, {permanent: true}),
+			routes.redirect(`${source}.md`, `${destination}.md`, {permanent: true}),
+		]),
 		routes.redirect(
 			'/docs/starburst',
 			'/elements/backgrounds/rotating-starburst',
@@ -219,12 +257,16 @@ export const config: VercelConfig = {
 		routes.redirect('/docs/audio/muting.md', '/docs/audio/volume.md#muting', {
 			permanent: true,
 		}),
-		routes.redirect('/docs/studio/creating-elements', '/docs/elements', {
-			permanent: true,
-		}),
-		routes.redirect('/docs/studio/creating-elements.md', '/docs/elements.md', {
-			permanent: true,
-		}),
+		routes.redirect(
+			'/docs/studio/creating-elements',
+			'/docs/elements/creating',
+			{permanent: true},
+		),
+		routes.redirect(
+			'/docs/studio/creating-elements.md',
+			'/docs/elements/creating.md',
+			{permanent: true},
+		),
 		routes.redirect(
 			'/docs/studio/element-libraries',
 			'/docs/elements/libraries',
@@ -272,10 +314,10 @@ export const config: VercelConfig = {
 			permanent: true,
 		}),
 		routes.redirect('/experimental_new', '/new', {permanent: true}),
-		routes.redirect('/elements/guidelines', '/docs/elements', {
+		routes.redirect('/elements/guidelines', '/docs/elements/creating', {
 			permanent: true,
 		}),
-		routes.redirect('/elements/guidelines.md', '/docs/elements.md', {
+		routes.redirect('/elements/guidelines.md', '/docs/elements/creating.md', {
 			permanent: true,
 		}),
 		routes.redirect('/elements/contributing', '/docs/contributing/elements', {
@@ -332,8 +374,10 @@ export const config: VercelConfig = {
 			'https://github.com/remotion-dev/remotion/blob/main/CODE-OF-CONDUCT.md',
 			{permanent: false},
 		),
-		routes.redirect('/license', '/docs/license/pricing', {permanent: false}),
-		routes.redirect('/pricing', '/docs/license/pricing', {permanent: false}),
+		...['/license', '/license/'].map((source) =>
+			routes.redirect(source, '/pricing', {permanent: false}),
+		),
+		routes.redirect('/pricing/', '/pricing', {permanent: true}),
 		routes.redirect('/timeout', '/docs/timeout', {permanent: false}),
 		routes.redirect('/html-in-canvas', '/docs/html-in-canvas', {
 			permanent: false,
@@ -355,7 +399,7 @@ export const config: VercelConfig = {
 			{permanent: false},
 		),
 		routes.redirect('/skia', '/docs/skia', {permanent: false}),
-		routes.redirect('/webmcp', '/docs/ai/webmcp', {permanent: false}),
+		routes.redirect('/webmcp', '/docs/agents/webmcp', {permanent: false}),
 		routes.redirect('/gif', '/docs/gif', {permanent: false}),
 		routes.redirect('/gsap', '/docs/gsap', {permanent: false}),
 		routes.redirect('/lottie', '/docs/lottie', {permanent: false}),
@@ -410,6 +454,9 @@ export const config: VercelConfig = {
 		),
 		routes.redirect('/support', '/docs/support', {permanent: true}),
 		routes.redirect('/webcodecs', '/docs/webcodecs', {permanent: true}),
+		routes.redirect('/video-matting', '/docs/video-matting-guide', {
+			permanent: true,
+		}),
 		routes.redirect(
 			'/docs/miscellaneous/parse-media-vs-get-video-metadata',
 			'/docs/mediabunny/metadata',
@@ -479,50 +526,38 @@ export const config: VercelConfig = {
 		routes.redirect('/links', 'https://linktr.ee/remotion', {
 			permanent: false,
 		}),
-		routes.redirect(
-			'/contributing',
-			'https://www.remotion.dev/docs/contributing',
-			{permanent: false},
-		),
-		routes.redirect('/resources', 'https://www.remotion.dev/docs/resources', {
+		routes.redirect('/contributing', '/docs/contributing', {permanent: false}),
+		routes.redirect('/resources', '/docs/resources', {
 			permanent: false,
 		}),
-		routes.redirect('/rive', 'https://www.remotion.dev/docs/rive', {
+		routes.redirect('/rive', '/docs/rive', {
 			permanent: false,
 		}),
-		routes.redirect('/zod-types', 'https://www.remotion.dev/docs/zod-types', {
+		routes.redirect('/zod-types', '/docs/zod-types', {
 			permanent: false,
 		}),
-		routes.redirect('/cloudrun', 'https://www.remotion.dev/docs/cloudrun', {
+		routes.redirect('/cloudrun', '/docs/cloudrun', {
 			permanent: false,
 		}),
-		routes.redirect(
-			'/layout-utils',
-			'https://www.remotion.dev/docs/layout-utils',
-			{permanent: false},
-		),
-		routes.redirect(
-			'/animation-utils',
-			'https://www.remotion.dev/docs/animation-utils',
-			{permanent: false},
-		),
-		routes.redirect('/get-help', 'https://www.remotion.dev/docs/get-help', {
+		routes.redirect('/layout-utils', '/docs/layout-utils', {permanent: false}),
+		routes.redirect('/animation-utils', '/docs/animation-utils', {
 			permanent: false,
 		}),
-		routes.redirect('/help', 'https://www.remotion.dev/docs/get-help', {
+		routes.redirect('/get-help', '/docs/get-help', {
 			permanent: false,
 		}),
-		routes.redirect(
-			'/ask-in-public',
-			'https://www.remotion.dev/docs/ask-in-public',
-			{permanent: false},
-		),
-		routes.redirect('/native', 'https://remotion.dev/docs/react-native', {
+		routes.redirect('/help', '/docs/get-help', {
+			permanent: false,
+		}),
+		routes.redirect('/ask-in-public', '/docs/ask-in-public', {
+			permanent: false,
+		}),
+		routes.redirect('/native', '/docs/react-native', {
 			permanent: false,
 		}),
 		routes.redirect(
 			'/docs/parametrized-rendering',
-			'https://www.remotion.dev/docs/parameterized-rendering',
+			'/docs/parameterized-rendering',
 			{permanent: false},
 		),
 		routes.redirect(
@@ -539,18 +574,14 @@ export const config: VercelConfig = {
 			permanent: false,
 		}),
 		routes.redirect('/bun', '/docs/bun', {permanent: false}),
-		routes.redirect('/transitions', '/docs/transitioning', {
-			permanent: false,
-		}),
-		routes.redirect('/effects', '/docs/effects', {permanent: false}),
 		routes.redirect('/color-correction', '/docs/color-correction', {
 			permanent: false,
 		}),
 		routes.redirect('/design-systems', '/docs/design-systems', {
 			permanent: false,
 		}),
-		routes.redirect('/skills', '/docs/ai/skills', {permanent: false}),
-		routes.redirect('/plugins', '/docs/ai/plugins', {permanent: false}),
+		routes.redirect('/skills', '/docs/agents/skills', {permanent: false}),
+		routes.redirect('/plugins', '/docs/agents/plugins', {permanent: false}),
 		routes.redirect(
 			'/codex',
 			'https://chatgpt.com/plugins/plugins~Plugin_efd07789186881918253a50acfc32762?open_in_codex',
@@ -565,6 +596,7 @@ export const config: VercelConfig = {
 			permanent: false,
 		}),
 		routes.redirect('/studio', '/docs/studio', {permanent: false}),
+		routes.redirect('/legal', '/docs/legal', {permanent: false}),
 		routes.redirect('/security', '/docs/security', {permanent: false}),
 		routes.redirect('/accessibility', '/docs/accessibility', {
 			permanent: false,
@@ -663,7 +695,7 @@ export const config: VercelConfig = {
 		),
 		routes.redirect(
 			'/discord-blue-badges',
-			'https://github.com/remotion-dev/business/issues/347',
+			'https://github.com/remotion-dev/sales/issues/1408#issuecomment-7218115955',
 			{permanent: false},
 		),
 		routes.redirect(
@@ -698,11 +730,19 @@ export const config: VercelConfig = {
 		routes.redirect('/terms.pdf', '/docs/terms.pdf', {permanent: true}),
 		routes.redirect('/privacy', '/docs/privacy', {permanent: true}),
 		routes.redirect('/privacy.pdf', '/docs/privacy.pdf', {permanent: true}),
+		routes.redirect('/terms-4-0', '/docs/terms-4-0', {permanent: true}),
+		routes.redirect('/terms-4-0.md', '/docs/terms-4-0.md', {permanent: true}),
+		routes.redirect('/privacy-4-0', '/docs/privacy-4-0', {permanent: true}),
+		routes.redirect('/privacy-4-0.md', '/docs/privacy-4-0.md', {
+			permanent: true,
+		}),
 		routes.redirect('/telemetry', '/docs/telemetry', {permanent: true}),
 		routes.redirect('/dpa', '/docs/dpa', {permanent: true}),
 		routes.redirect('/dpa.pdf', '/docs/dpa.pdf', {permanent: true}),
 		routes.redirect('/dpia', '/docs/dpia', {permanent: true}),
 		routes.redirect('/dpia.pdf', '/docs/dpia.pdf', {permanent: true}),
+		routes.redirect('/w8ben-e', '/docs/w8ben-e', {permanent: true}),
+		routes.redirect('/w9', '/docs/w8ben-e', {permanent: true}),
 		routes.redirect('/docs/license/terms', '/docs/terms', {permanent: true}),
 		routes.redirect('/docs/license/privacy', '/docs/privacy', {
 			permanent: true,
@@ -726,11 +766,53 @@ export const config: VercelConfig = {
 		),
 		routes.redirect(
 			'/docs/license/accessibility-statement-remotion-pro',
-			'/docs/accessibility/pro',
+			'/docs/accessibility/dev',
 			{permanent: true},
 		),
-		routes.redirect('/docs/ai/claude-code', '/docs/ai/coding-agents', {
-			permanent: false,
+		routes.redirect('/docs/accessibility/pro', '/docs/accessibility/dev', {
+			permanent: true,
 		}),
+		routes.redirect(
+			'/docs/accessibility/pro.md',
+			'/docs/accessibility/dev.md',
+			{permanent: true},
+		),
 	],
+};
+
+const {headers, redirects, rewrites, ...deploymentConfig} = siteConfig;
+const transformed = getTransformedRoutes({headers, redirects, rewrites});
+if (transformed.error) {
+	throw new Error(transformed.error.message);
+}
+
+export const config = {
+	// Vercel extracts these commands before evaluating this file; keep them literal
+	// and the dashboard Install Command in sync. Avoid its preinstalled Bun.
+	installCommand:
+		'bash -eo pipefail -c \'export BUN_INSTALL="$HOME/.bun-remotion-1.4.3"; test -x "$BUN_INSTALL/bin/bun" || curl -fsSL https://bun.com/install | bash -s bun-v1.4.3; ln -sf bun "$BUN_INSTALL/bin/bunx"; export PATH="$BUN_INSTALL/bin:$PATH"; bun install\'',
+	buildCommand:
+		'cd .. && PATH="$HOME/.bun-remotion-1.4.3/bin:$PATH" timeout 20m "$HOME/.bun-remotion-1.4.3/bin/bunx" turbo run build-docs --filter=docs --no-update-notifier --concurrency=2',
+	...deploymentConfig,
+	routes: transformed.routes?.map((route) =>
+		'dest' in route && route.dest?.startsWith(accountOrigin)
+			? {
+					...route,
+					transforms: [
+						{
+							type: 'request.headers',
+							op: 'set',
+							target: {key: 'x-remotion-public-origin'},
+							args: route.has?.some(
+								(condition) =>
+									condition.type === 'host' &&
+									condition.value === apexHost.value,
+							)
+								? 'https://remotion.dev'
+								: 'https://www.remotion.dev',
+						},
+					],
+				}
+			: route,
+	),
 };

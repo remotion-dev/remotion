@@ -344,7 +344,6 @@ export const starburstSchema: InteractivitySchema = {
 	...Interactive.backgroundSchema,
 	...Interactive.borderSchema,
 	...Interactive.borderRadiusSchema,
-	...Internals.premountSchema,
 };
 
 const StarburstInner: React.FC<
@@ -365,6 +364,7 @@ const StarburstInner: React.FC<
 	...sequenceProps
 }) => {
 	const {durationInFrames: videoDuration} = useVideoConfig();
+	const videoEnabled = Internals.useVideoEnabled();
 	const resolvedDuration = durationInFrames ?? videoDuration;
 
 	if (typeof rays !== 'number' || !Number.isFinite(rays)) {
@@ -413,6 +413,10 @@ const StarburstInner: React.FC<
 		);
 	}
 
+	if (!videoEnabled) {
+		return null;
+	}
+
 	return (
 		<Sequence
 			durationInFrames={resolvedDuration}
@@ -436,7 +440,7 @@ const StarburstInner: React.FC<
 };
 
 /**
- * @deprecated Use `starburst()` from `@remotion/effects/starburst` instead: https://www.remotion.dev/docs/effects/starburst
+ * @deprecated Use `starburst()` from `@remotion/effects/starburst` instead: https://www.remotion.dev/effects/starburst
  */
 export const Starburst = Interactive.withSchema({
 	Component: StarburstInner,

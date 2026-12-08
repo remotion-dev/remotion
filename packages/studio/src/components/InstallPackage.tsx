@@ -18,7 +18,6 @@ import {SetSelectedModalContext} from '../state/modals';
 import {Checkbox} from './Checkbox';
 import {InstallablePackageComp} from './InstallablePackage';
 import {Flex, Row} from './layout';
-import {VERTICAL_SCROLLBAR_CLASSNAME} from './Menu/is-menu-item';
 import {ModalButton} from './ModalButton';
 import {ModalFooterContainer} from './ModalFooter';
 import {markOptionalPackageInstalled} from './OptionalPackageModal';
@@ -28,7 +27,6 @@ const container: React.CSSProperties = {
 	flex: 1,
 	fontFamily: 'sans-serif',
 	minHeight: 0,
-	overflowY: 'auto',
 	padding: '16px 16px 0',
 };
 
@@ -162,7 +160,7 @@ export const InstallPackageSettings: React.FC<{
 
 	return (
 		<div style={settingsContainer}>
-			<div style={container} className={VERTICAL_SCROLLBAR_CLASSNAME}>
+			<div style={container}>
 				{state.type === 'done' ? (
 					<div style={text}>
 						Installed package{selectedPackages.length === 1 ? '' : 's'}{' '}
@@ -206,14 +204,16 @@ export const InstallPackageSettings: React.FC<{
 										index === packageCount - 1 ? lastPackageRow : packageRow
 									}
 								>
-									<Checkbox
-										checked={map[pkg]}
-										name={pkg}
-										onChange={() => {
-											setMap((prev) => ({...prev, [pkg]: !prev[pkg]}));
-										}}
-										disabled={!canSelectPackages || isInstalled}
-									/>
+									<label aria-label={pkg}>
+										<Checkbox
+											checked={map[pkg]}
+											name={pkg}
+											onChange={() => {
+												setMap((prev) => ({...prev, [pkg]: !prev[pkg]}));
+											}}
+											disabled={!canSelectPackages || isInstalled}
+										/>
+									</label>
 									<InstallablePackageComp
 										description={description}
 										isInstalled={isInstalled}
@@ -239,17 +239,19 @@ export const InstallPackageSettings: React.FC<{
 											: packageRow
 									}
 								>
-									<Checkbox
-										checked={map[extraPkg.name]}
-										name={extraPkg.name}
-										onChange={() => {
-											setMap((prev) => ({
-												...prev,
-												[extraPkg.name]: !prev[extraPkg.name],
-											}));
-										}}
-										disabled={!canSelectPackages || isInstalled}
-									/>
+									<label aria-label={extraPkg.name}>
+										<Checkbox
+											checked={map[extraPkg.name]}
+											name={extraPkg.name}
+											onChange={() => {
+												setMap((prev) => ({
+													...prev,
+													[extraPkg.name]: !prev[extraPkg.name],
+												}));
+											}}
+											disabled={!canSelectPackages || isInstalled}
+										/>
+									</label>
 									<InstallablePackageComp
 										description={extraPkg.description}
 										isInstalled={isInstalled}

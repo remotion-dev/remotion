@@ -9,7 +9,8 @@ import {
 } from './load-config';
 import type {PreparedConfigFile} from './load-config';
 import {Log} from './log';
-import {parsedCli} from './parsed-cli';
+import {parseCommandLine} from './parse-command-line';
+import {getParsedCli} from './parsed-cli';
 
 const {configOption, logLevelOption, rspackOption} = BrowserSafeApis.options;
 
@@ -20,8 +21,8 @@ let loadedConfigFile: PreparedConfigFile | null = null;
 export const getLoadedConfigFile = () => loadedConfigFile?.resolved ?? null;
 export const getLoadedConfigFileCode = () => loadedConfigFile?.code ?? null;
 
-const warnAboutBundlerOverride = () => {
-	const useRspack = rspackOption.getValue({commandLine: parsedCli}).value;
+const warnAboutBundlerOverride = (commandLine: Record<string, unknown>) => {
+	const useRspack = rspackOption.getValue({commandLine}).value;
 	const hasWebpackOverride =
 		ConfigInternals.getWebpackOverrideFn() !==
 		ConfigInternals.defaultOverrideFunction;
@@ -44,7 +45,7 @@ const warnAboutBundlerOverride = () => {
 	const ignoredOverride = useRspack
 		? 'overrideWebpackConfig'
 		: 'overrideRspackConfig';
-	const logLevel = logLevelOption.getValue({commandLine: parsedCli}).value;
+	const logLevel = logLevelOption.getValue({commandLine}).value;
 
 	Log.warn(
 		{indent: false, logLevel},
@@ -56,14 +57,16 @@ const loadInitialConfigFile = async (
 	remotionRoot: string,
 	configFileName: string,
 	isJavascript: boolean,
+	commandLine: Record<string, unknown>,
 ) => {
 	try {
 		const config = await loadConfigFile(
 			remotionRoot,
 			configFileName,
 			isJavascript,
+			commandLine,
 		);
-		warnAboutBundlerOverride();
+		warnAboutBundlerOverride(commandLine);
 		return config;
 	} catch (error) {
 		Log.error(
@@ -76,8 +79,9 @@ const loadInitialConfigFile = async (
 
 export const loadConfig = async (
 	remotionRoot: string,
+	commandLine: Record<string, unknown> = getParsedCli(),
 ): Promise<string | null> => {
-	const configFile = configOption.getValue({commandLine: parsedCli}).value;
+	const configFile = configOption.getValue({commandLine}).value;
 	if (configFile) {
 		const fullPath = path.resolve(process.cwd(), configFile);
 		if (!existsSync(fullPath)) {
@@ -92,6 +96,7 @@ export const loadConfig = async (
 			remotionRoot,
 			configFile,
 			fullPath.endsWith('.js'),
+			commandLine,
 		);
 		return loadedConfigFile.resolved;
 	}
@@ -106,6 +111,7 @@ export const loadConfig = async (
 			remotionRoot,
 			defaultConfigFileTypescript,
 			false,
+			commandLine,
 		);
 		return loadedConfigFile.resolved;
 	}
@@ -115,6 +121,7 @@ export const loadConfig = async (
 			remotionRoot,
 			defaultConfigFileJavascript,
 			true,
+			commandLine,
 		);
 		return loadedConfigFile.resolved;
 	}
@@ -137,9 +144,11 @@ const logConfigReloadError = (errorMessage: string) => {
 };
 
 export const reloadConfig = async <T>({
+	commandLine,
 	resetConfigOptions,
 	getConfigSnapshot,
 }: {
+	commandLine: Record<string, unknown>;
 	resetConfigOptions: () => void;
 	getConfigSnapshot: (configFileCode: string) => T | Promise<T>;
 }): Promise<ReloadConfigResult<T>> => {
@@ -162,16 +171,20 @@ export const reloadConfig = async <T>({
 		return {type: 'error', errorMessage};
 	}
 
-	resetConfigOptions();
+	const applyConfig = (config: PreparedConfigFile) => {
+		resetConfigOptions();
+		executeConfigFile(config, commandLine);
+		parseCommandLine(commandLine);
+	};
+
 	try {
-		executeConfigFile(nextConfigFile);
+		applyConfig(nextConfigFile);
 		const configSnapshot = await getConfigSnapshot(nextConfigFile.code);
-		warnAboutBundlerOverride();
+		warnAboutBundlerOverride(commandLine);
 		loadedConfigFile = nextConfigFile;
 		return {type: 'success', value: configSnapshot};
 	} catch (error) {
-		resetConfigOptions();
-		executeConfigFile(previousConfigFile);
+		applyConfig(previousConfigFile);
 		const errorMessage = error instanceof Error ? error.message : String(error);
 		logConfigReloadError(errorMessage);
 		return {type: 'error', errorMessage};

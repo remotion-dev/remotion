@@ -91,8 +91,8 @@ const PrecomposeNameModalLoaded: React.FC<{readonly state: State}> = ({
 		let succeeded = false;
 		precomposeJsxNodes({
 			...state.request,
+			mode: 'edit',
 			name: {compositionId, componentName},
-			dryRun: false,
 		})
 			.then((result) => {
 				if (!result.success) {
@@ -109,6 +109,7 @@ const PrecomposeNameModalLoaded: React.FC<{readonly state: State}> = ({
 					setSelectedModal({
 						type: 'precompose-refactor',
 						targets: state.refactorTargets,
+						failureReason: result.reason,
 					});
 					return;
 				}

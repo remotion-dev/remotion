@@ -1,4 +1,4 @@
-import type {InputFormat} from 'mediabunny';
+import type {InputAudioTrack, InputFormat, Source} from 'mediabunny';
 import {
 	ALL_FORMATS,
 	AudioSampleSink,
@@ -16,6 +16,7 @@ import {getDurationOrCompute} from '../get-duration-or-compute';
 import {resolveAudioTrack} from '../helpers/resolve-audio-track';
 import {isNetworkError} from '../is-type-of-error';
 import {getMaxSourceCacheSize} from '../max-cache-size';
+import {makeOfflineMediaFetch} from '../offline-media-fetch';
 import type {MediaRequestInit} from '../request-init';
 import {resolveRequestInit} from '../request-init';
 import {rememberActualMatroskaTimestamps} from './remember-actual-matroska-timestamps';
@@ -46,16 +47,28 @@ export type VideoSinkResult =
 	| 'unknown-container-format'
 	| 'network-error';
 
-export const makeSinks = (
-	src: string,
-	logLevel: LogLevel,
-	credentials: RequestCredentials | undefined,
-	requestInit?: MediaRequestInit,
-) => {
+export const makeSinks = ({
+	src,
+	logLevel,
+	credentials,
+	requestInit,
+	onOfflineWait,
+	onReadCacheBytesChanged,
+}: {
+	src: string;
+	logLevel: LogLevel;
+	credentials: RequestCredentials | undefined;
+	requestInit: MediaRequestInit | undefined;
+	onOfflineWait: ((waiting: boolean) => void) | null;
+	onReadCacheBytesChanged: ((change: number) => void) | null;
+}) => {
 	const resolvedRequestInit = resolveRequestInit({credentials, requestInit});
+	const recovery = makeOfflineMediaFetch(onOfflineWait);
+	const maxSourceCacheSize = getMaxSourceCacheSize(logLevel);
 	const input = new Input({
 		formats: ALL_FORMATS,
 		source: new UrlSource(src, {
+			fetchFn: recovery.fetchFn,
 			handleUnhandledError: (error) => {
 				Internals.Log.warn(
 					{logLevel, tag: '@remotion/media'},
@@ -63,10 +76,46 @@ export const makeSinks = (
 					error,
 				);
 			},
-			maxCacheSize: getMaxSourceCacheSize(logLevel),
+			maxCacheSize: maxSourceCacheSize,
 			...(resolvedRequestInit ? {requestInit: resolvedRequestInit} : undefined),
 		}),
 	});
+	let readCacheBytes = 0;
+	let disposed = false;
+	if (onReadCacheBytesChanged) {
+		const adjust = (change: number) => {
+			if (!disposed) {
+				readCacheBytes += change;
+				onReadCacheBytesChanged(change);
+			}
+		};
+
+		// Mediabunny owns the read cache. Bound the estimate for each resource by
+		// its existing limit and observe child sources as they load, including HLS.
+		const observed = new WeakSet<Source>();
+		const released = new FinalizationRegistry<{bytes: number}>(({bytes}) => {
+			adjust(-bytes);
+		});
+		input.on('source', ({source}) => {
+			if (observed.has(source)) {
+				return;
+			}
+
+			observed.add(source);
+			const estimate = {bytes: 0};
+			released.register(source, estimate);
+			source.on('read', ({start, end}) => {
+				const next = Math.min(maxSourceCacheSize, estimate.bytes + end - start);
+				const change = next - estimate.bytes;
+				if (change > 0) {
+					estimate.bytes = next;
+					adjust(change);
+				}
+			});
+		});
+	}
+
+	const releaseSinks: (() => void)[] = [];
 	const getSinks = async () => {
 		let format: InputFormat | null = null;
 		let formatDetectionError: Error | null = null;
@@ -120,6 +169,10 @@ export const makeSinks = (
 
 			const sampleSink = new VideoSampleSink(videoTrack);
 			const packetSink = new EncodedPacketSink(videoTrack);
+			releaseSinks.push(
+				Internals.registerMediabunnySink(input),
+				Internals.registerMediabunnySink(input),
+			);
 
 			// Try to get the keypacket at the requested timestamp.
 			// If it returns null (timestamp is before the first keypacket), fall back to the first packet.
@@ -152,11 +205,27 @@ export const makeSinks = (
 			return videoSinksPromise;
 		};
 
-		// audioSinksPromise is now a record indexed by audio track index
-		const audioSinksPromise: Record<
-			number,
-			Promise<AudioSinkResult> | undefined
+		const audioSinksPromise: Partial<
+			Record<number | 'default', Promise<AudioSinkResult>>
 		> = {};
+
+		const createAudioSinks = async (
+			audioTrack: InputAudioTrack,
+		): Promise<AudioSinkResult> => {
+			const canDecode = await audioTrack.canDecode();
+
+			if (!canDecode) {
+				return 'cannot-decode-audio';
+			}
+
+			const sampleSink = new AudioSampleSink(audioTrack);
+			releaseSinks.push(Internals.registerMediabunnySink(input));
+			return {
+				sampleSink,
+				sampleRate: await audioTrack.getSampleRate(),
+				numberOfChannels: await audioTrack.getNumberOfChannels(),
+			};
+		};
 
 		const getAudioSinks = async (
 			index: number | null,
@@ -184,21 +253,17 @@ export const makeSinks = (
 				return 'no-audio-track';
 			}
 
-			const canDecode = await audioTrack.canDecode();
-
-			if (!canDecode) {
-				return 'cannot-decode-audio';
+			if (index === null) {
+				const resolvedIndex = audioTracks.indexOf(audioTrack);
+				audioSinksPromise[resolvedIndex] ??= createAudioSinks(audioTrack);
+				return audioSinksPromise[resolvedIndex];
 			}
 
-			return {
-				sampleSink: new AudioSampleSink(audioTrack),
-				sampleRate: await audioTrack.getSampleRate(),
-				numberOfChannels: await audioTrack.getNumberOfChannels(),
-			};
+			return createAudioSinks(audioTrack);
 		};
 
 		const getAudioSinksPromise = (index: number | null) => {
-			const keyIndex = index === null ? -1 : index;
+			const keyIndex = index ?? 'default';
 			if (audioSinksPromise[keyIndex]) {
 				return audioSinksPromise[keyIndex];
 			}
@@ -221,7 +286,22 @@ export const makeSinks = (
 
 	return {
 		promise: getSinks(),
-		dispose: () => input.dispose(),
+		dispose: () => {
+			if (disposed) {
+				return;
+			}
+
+			disposed = true;
+			onReadCacheBytesChanged?.(-readCacheBytes);
+
+			recovery.dispose();
+			Internals.disposeMediabunnyInput(input, logLevel, '@remotion/media');
+			for (const release of releaseSinks) {
+				release();
+			}
+
+			releaseSinks.length = 0;
+		},
 	};
 };
 

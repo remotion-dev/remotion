@@ -1,7 +1,7 @@
 ---
 image: https://remotion.media/docs/generated/articles-docs-cli-browser-ensure.png
 title: npx remotion browser ensure
-crumb: '@remotion/cli'
+crumb: 'CLI Reference'
 sidebar_label: 'ensure'
 ---
 
@@ -13,11 +13,15 @@ Ensures that Remotion has a browser it can use for rendering.
 npx remotion browser ensure
 ```
 
-## Arguments
+## Flags
 
 ### `--browser-executable`
 
 <Options id="browser-executable" />
+
+### `--config`
+
+<Options id="config" />
 
 ### `--log`
 
@@ -27,8 +31,12 @@ npx remotion browser ensure
 
 <Options id="chrome-mode" />
 
+### `--quiet`, `-q`, `--q`
+
+Hide the interactive browser download progress bar.
+
 ## See also
 
-- [Source code for this command](https://github.com/remotion-dev/remotion/blob/main/packages/cli/src/browser/ensure.ts)
+- [Source code of this command](https://github.com/remotion-dev/remotion/blob/main/packages/cli/src/browser/ensure.ts)
 - [Chrome Headless Shell](/docs/miscellaneous/chrome-headless-shell)
 - [`ensureBrowser()`](/docs/renderer/ensure-browser)

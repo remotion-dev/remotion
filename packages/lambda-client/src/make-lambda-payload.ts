@@ -64,6 +64,7 @@ export type InnerRenderMediaOnLambdaInput = {
 	maxRetries: number;
 	framesPerLambda: number | null;
 	concurrency: number | null;
+	chunks: [number, number][] | null;
 	logLevel: LogLevel;
 	frameRange: SingleFrameRange | null;
 	outName: OutNameInput | null;
@@ -107,6 +108,7 @@ export const makeLambdaRenderMediaPayload = async ({
 	frameRange,
 	framesPerLambda,
 	concurrency,
+	chunks,
 	forceBucketName: bucketName,
 	codec,
 	output,
@@ -121,6 +123,7 @@ export const makeLambdaRenderMediaPayload = async ({
 	proResProfile,
 	x264Preset,
 	gopSize,
+	proResBitsPerMacroblock,
 	disableSharedMemoryCapture,
 	maxRetries,
 	privacy,
@@ -202,6 +205,7 @@ export const makeLambdaRenderMediaPayload = async ({
 		rendererFunctionName,
 		framesPerLambda,
 		concurrency,
+		chunks,
 		composition,
 		serveUrl,
 		inputProps: serialized,
@@ -214,6 +218,7 @@ export const makeLambdaRenderMediaPayload = async ({
 		proResProfile: proResProfile ?? null,
 		x264Preset,
 		gopSize,
+		proResBitsPerMacroblock,
 		disableSharedMemoryCapture,
 		jpegQuality,
 		maxRetries,
@@ -303,13 +308,11 @@ export const makeLambdaRenderStillPayload = async ({
 	offthreadVideoCacheSizeInBytes,
 	deleteAfter,
 	forcePathStyle,
-	licenseKey,
 	storageClass,
 	requestHandler,
 	offthreadVideoThreads,
 	mediaCacheSizeInBytes,
 	preferredEffectBackend,
-	isProduction,
 }: RenderStillOnLambdaNonNullInput): Promise<
 	ServerlessPayloads[ServerlessRoutines.still]
 > => {
@@ -361,11 +364,11 @@ export const makeLambdaRenderStillPayload = async ({
 		type: ServerlessRoutines.still,
 		streamed: getRendererFunctionTransport(region) === 'response-streaming',
 		forcePathStyle,
-		licenseKey: licenseKey ?? null,
+		licenseKey: null,
 		offthreadVideoThreads: offthreadVideoThreads ?? null,
 		mediaCacheSizeInBytes: mediaCacheSizeInBytes ?? null,
 		preferredEffectBackend: preferredEffectBackend ?? 'auto',
 		storageClass: storageClass ?? null,
-		isProduction,
+		isProduction: null,
 	};
 };

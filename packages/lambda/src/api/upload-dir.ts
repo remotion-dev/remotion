@@ -1,4 +1,3 @@
-import type {Dirent} from 'node:fs';
 import {createReadStream, promises as fs} from 'node:fs';
 import path from 'node:path';
 import {Upload} from '@aws-sdk/lib-storage';
@@ -10,8 +9,10 @@ import {
 } from '@remotion/lambda-client';
 import mimeTypes from 'mime-types';
 import type {UploadDirProgress} from '../functions/types';
+import {statSiteSymlink} from '../shared/inspect-site-symlink';
 import {makeS3Key} from '../shared/make-s3-key';
 import {multipartUploadPartSize} from '../shared/multipart-upload-part-size';
+import {toPosixPath} from '../shared/to-posix-path';
 import {waitForPromisesToFinish} from '../shared/wait-for-promises-to-finish';
 
 type FileInfo = {
@@ -32,35 +33,43 @@ async function getFiles(
 	const dirents = await fs.readdir(directory, {withFileTypes: true});
 	const _files = await Promise.all(
 		dirents
-			.map((dirent): [Dirent, string] => {
+			.filter((dirent) => !dirent.name.startsWith('.DS_Store'))
+			.map(async (dirent): Promise<FileInfo[]> => {
 				const res = path.resolve(directory, dirent.name);
-				return [dirent, res];
-			})
-			.filter(([dirent, res]) => {
-				const relative = path
-					.relative(originalDirectory, res)
-					.split(path.sep)
-					.join('/');
 				if (dirent.isDirectory()) {
-					return true;
+					return getFiles(res, originalDirectory, toUpload);
+				}
+
+				const relative = toPosixPath(path.relative(originalDirectory, res));
+				if (dirent.isSymbolicLink()) {
+					const symlinkStats = await statSiteSymlink({
+						context: 'site',
+						entryPath: res,
+						rootDir: originalDirectory,
+					});
+					if (!toUpload.includes(relative)) {
+						return [];
+					}
+
+					return [
+						{
+							name: res,
+							size: symlinkStats.size,
+						},
+					];
 				}
 
 				if (!toUpload.includes(relative)) {
-					return false;
+					return [];
 				}
 
-				return true;
-			})
-			.map(async ([dirent, res]) => {
 				const {size} = await fs.stat(res);
-				return dirent.isDirectory()
-					? getFiles(res, originalDirectory, toUpload)
-					: [
-							{
-								name: res,
-								size,
-							},
-						];
+				return [
+					{
+						name: res,
+						size,
+					},
+				];
 			}),
 	);
 	return _files.flat(1);

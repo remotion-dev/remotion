@@ -8,7 +8,6 @@ import {drawBorderRadius} from './draw-box-shadow';
 import {drawOutline} from './draw-outline';
 import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
-import {setOpacity} from './opacity';
 import {setOverflowHidden} from './overflow';
 import {setTransform} from './transform';
 
@@ -17,25 +16,27 @@ export const drawElement = async ({
 	computedStyle,
 	context,
 	draw,
-	opacity,
 	totalMatrix,
+	hasCssTransform,
 	parentRect,
 	logLevel,
 	element,
 	internalState,
 	scale,
+	hidden = false,
 }: {
 	rect: DOMRect;
 	computedStyle: CSSStyleDeclaration;
 	context: OffscreenCanvasRenderingContext2D;
-	opacity: number;
 	totalMatrix: DOMMatrix;
+	hasCssTransform: boolean;
 	draw: DrawFn;
 	parentRect: DOMRect;
 	logLevel: LogLevel;
 	element: HTMLElement | SVGElement;
 	internalState: InternalState;
 	scale: number;
+	hidden?: boolean;
 }) => {
 	const {backgroundImage, backgroundColor, backgroundClip} = computedStyle;
 	const borderRadius = parseBorderRadius({
@@ -54,12 +55,8 @@ export const drawElement = async ({
 	const finishClipPath = setClipPath({
 		ctx: context,
 		clipPath: computedStyle.clipPath,
+		element,
 		rect,
-	});
-
-	const finishOpacity = setOpacity({
-		ctx: context,
-		opacity,
 	});
 
 	const finishFilter = setFilter({
@@ -67,56 +64,80 @@ export const drawElement = async ({
 		filter: computedStyle.filter,
 	});
 
-	// Draw box shadow before border radius clip and background
-	drawBorderRadius({
-		ctx: context,
-		computedStyle,
-		rect,
-		borderRadius,
-		logLevel,
-	});
-	const finishBorderRadius = setBorderRadius({
-		ctx: context,
-		rect,
-		borderRadius,
-		forceClipEvenWhenZero: false,
-		computedStyle,
-		backgroundClip,
-	});
+	if (!hidden) {
+		// Draw box shadow before border radius clip and background
+		drawBorderRadius({
+			ctx: context,
+			computedStyle,
+			rect,
+			borderRadius,
+			inset: false,
+		});
+		let finishBorderRadius = setBorderRadius({
+			ctx: context,
+			rect,
+			borderRadius,
+			forceClipEvenWhenZero: false,
+			computedStyle,
+			backgroundClip,
+		});
 
-	await drawBackground({
-		backgroundImage,
-		context,
-		rect,
-		backgroundColor,
-		backgroundClip,
-		element,
-		logLevel,
-		internalState,
-		computedStyle,
-		offsetLeft: parentRect.left,
-		offsetTop: parentRect.top,
-		scale,
-	});
+		await drawBackground({
+			hasCssTransform,
+			backgroundImage,
+			context,
+			rect,
+			backgroundColor,
+			backgroundClip,
+			element,
+			logLevel,
+			internalState,
+			computedStyle,
+			offsetLeft: parentRect.left,
+			offsetTop: parentRect.top,
+			scale,
+		});
 
-	await draw({dimensions: rect, computedStyle, contextToDraw: context});
+		if (computedStyle.boxShadow.includes('inset')) {
+			finishBorderRadius();
 
-	finishBorderRadius();
+			drawBorderRadius({
+				ctx: context,
+				computedStyle,
+				rect,
+				borderRadius,
+				inset: true,
+			});
 
-	drawBorder({
-		ctx: context,
-		rect,
-		borderRadius,
-		computedStyle,
-	});
+			finishBorderRadius = setBorderRadius({
+				ctx: context,
+				rect,
+				borderRadius,
+				forceClipEvenWhenZero: false,
+				computedStyle,
+				backgroundClip,
+			});
+		}
 
-	// Drawing outline ignores overflow: hidden, finishing it and starting a new one for the outline
-	drawOutline({
-		ctx: context,
-		rect,
-		borderRadius,
-		computedStyle,
-	});
+		await draw({dimensions: rect, computedStyle, contextToDraw: context});
+
+		finishBorderRadius();
+
+		drawBorder({
+			ctx: context,
+			rect,
+			borderRadius,
+			computedStyle,
+		});
+
+		// Drawing outline ignores overflow: hidden, finishing it and starting a new one for the outline
+		drawOutline({
+			ctx: context,
+			rect,
+			borderRadius,
+			computedStyle,
+		});
+	}
 
 	const finishOverflowHidden = setOverflowHidden({
 		ctx: context,
@@ -131,11 +152,10 @@ export const drawElement = async ({
 
 	return {
 		cleanupAfterChildren: () => {
-			// overflow: hidden saves the canvas state after filter and opacity are set.
-			// Restore it first so it does not reapply those values after they are reset.
+			// overflow: hidden saves the canvas state after the filter is set.
+			// Restore it first so it does not reapply the filter after it is reset.
 			finishOverflowHidden();
 			finishFilter();
-			finishOpacity();
 			finishClipPath();
 		},
 	};

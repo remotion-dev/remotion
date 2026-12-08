@@ -16,9 +16,9 @@ import {
 } from '@remotion/lambda-client/constants';
 import type {LogLevel, LogOptions} from '@remotion/renderer';
 import {QUOTAS_COMMAND} from '.';
-import {forceFlagProvided} from '../../args';
+import type {LambdaCommandLine} from '../../args';
 import {getAwsRegion} from '../../get-aws-region';
-import {confirmCli} from '../../helpers/confirm';
+import {confirmCli, forceFlagProvided} from '../../helpers/confirm';
 import {quit} from '../../helpers/quit';
 import {Log} from '../../log';
 
@@ -38,8 +38,9 @@ const makeQuotaUrl = ({
 export async function quotasIncreaseCommand(
 	logLevel: LogLevel,
 	requestHandler: RequestHandler | null,
+	commandLine: LambdaCommandLine,
 ): Promise<void> {
-	const region = getAwsRegion();
+	const region = getAwsRegion(commandLine);
 	const {consoleDomain} = LambdaClientInternals.getAwsRegionMetadata(region);
 
 	const [concurrencyLimit, defaultConcurrencyLimit, changes] =
@@ -86,7 +87,7 @@ export async function quotasIncreaseCommand(
 	const concurrencyCurrent = concurrencyLimit.Quota?.Value as number;
 	const defaultConcurrency = defaultConcurrencyLimit.Quota?.Value as number;
 	const increaseRecommended = concurrencyCurrent <= defaultConcurrency;
-	if (!increaseRecommended && !forceFlagProvided) {
+	if (!increaseRecommended && !forceFlagProvided(commandLine)) {
 		Log.error(
 			{indent: false, logLevel},
 			`Current limit of ${concurrencyCurrent} is already increased over the default (${defaultConcurrency}).`,
@@ -113,7 +114,7 @@ export async function quotasIncreaseCommand(
 	);
 	if (
 		!(await confirmCli({
-			allowForceFlag: true,
+			commandLine,
 			delMessage: 'Send? (Y/n)',
 		}))
 	) {

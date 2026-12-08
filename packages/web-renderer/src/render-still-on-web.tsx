@@ -1,3 +1,4 @@
+import {LicensingInternals} from '@remotion/licensing';
 import type {PreferredEffectBackend} from 'remotion';
 import {
 	Internals,
@@ -8,17 +9,20 @@ import {NoReactInternals} from 'remotion/no-react';
 import type {$ZodObject} from 'zod/v4/core';
 import type {WebRendererOnArtifact} from './artifact';
 import {handleArtifacts} from './artifact';
+import {createBackgroundKeepalive} from './background-keepalive';
 import {checkForError, createScaffold} from './create-scaffold';
 import {supportsNativeHtmlInCanvas} from './html-in-canvas';
 import {makeInternalState} from './internal-state';
 import type {CompositionCalculateMetadataOrExplicit} from './props-if-has-props';
 import type {InputPropsIfHasProps} from './render-media-on-web';
-import {onlyOneStillRenderAtATimeQueue} from './render-operations-queue';
+import {
+	onlyOneStillRenderAtATimeQueue,
+	runWithRenderQueue,
+} from './render-operations-queue';
 import {
 	createRenderStillOnWebResult,
 	type RenderStillOnWebResult,
 } from './render-still-screenshot-task';
-import {sendUsageEvent} from './send-telemetry-event';
 import {createLayer, type HtmlInCanvasLayerOutcome} from './take-screenshot';
 import {validateScale} from './validate-scale';
 import {waitForReady} from './wait-for-ready';
@@ -46,10 +50,16 @@ type OptionalRenderImagesOnWebOptions<Schema extends $ZodObject> = {
 	preferredEffectBackend: PreferredEffectBackend;
 	signal: AbortSignal | null;
 	onArtifact: WebRendererOnArtifact | null;
-	licenseKey: string | null;
 	scale: number;
-	isProduction: boolean;
 	allowHtmlInCanvas: boolean;
+	transparent: boolean;
+};
+
+type DeprecatedRenderImagesOnWebOptions = {
+	/** @deprecated Still renders are included in every Remotion License and do not send usage telemetry. */
+	licenseKey?: string | null;
+	/** @deprecated Still renders are included in every Remotion License and do not send usage telemetry. */
+	isProduction?: boolean;
 };
 
 type InternalRenderImagesOnWebOptions<
@@ -67,6 +77,7 @@ export type RenderStillOnWebOptions<
 	Props extends Record<string, unknown>,
 > = MandatoryRenderStillOnWebOptions<Schema, Props> &
 	Partial<OptionalRenderImagesOnWebOptions<Schema>> &
+	DeprecatedRenderImagesOnWebOptions &
 	InputPropsIfHasProps<Schema, Props>;
 
 export type RenderFramesOnWebOptions<
@@ -77,6 +88,7 @@ export type RenderFramesOnWebOptions<
 } & {
 	composition: CompositionCalculateMetadataOrExplicit<Schema, Props>;
 } & Partial<OptionalRenderImagesOnWebOptions<Schema>> &
+	DeprecatedRenderImagesOnWebOptions &
 	InputPropsIfHasProps<Schema, Props>;
 
 async function internalRenderImagesOnWeb<
@@ -94,10 +106,9 @@ async function internalRenderImagesOnWeb<
 		composition,
 		signal,
 		onArtifact,
-		licenseKey,
 		scale,
-		isProduction,
 		allowHtmlInCanvas,
+		transparent,
 	}: InternalRenderImagesOnWebOptions<Schema, Props>,
 	apiName: 'renderStillOnWeb' | 'renderFramesOnWeb',
 ) {
@@ -130,6 +141,7 @@ async function internalRenderImagesOnWeb<
 		compositionFps: composition.fps ?? null,
 		compositionHeight: composition.height ?? null,
 		compositionWidth: composition.width ?? null,
+		schema: schema ?? null,
 	});
 
 	const frames =
@@ -206,6 +218,10 @@ async function internalRenderImagesOnWeb<
 	}
 
 	const artifactsHandler = handleArtifacts();
+	using keepalive = createBackgroundKeepalive({
+		fps: resolved.fps,
+		logLevel,
+	});
 	const waitForRenderReady = async () => {
 		await waitForReady({
 			timeoutInMilliseconds: delayRenderTimeoutInMilliseconds,
@@ -213,79 +229,59 @@ async function internalRenderImagesOnWeb<
 			signal,
 			apiName,
 			internalState: null,
-			keepalive: null,
+			keepalive,
 		});
 		checkForError(errorHolder);
 	};
 
-	try {
-		const results: RenderStillOnWebResult[] = [];
-		for (const [index, frame] of frames.entries()) {
-			if (signal?.aborted) {
-				throw new Error(`${apiName}() was cancelled`);
-			}
-
-			if (index > 0) {
-				timeUpdater.current!.update(frame);
-			}
-
-			await waitForRenderReady();
-
-			if (signal?.aborted) {
-				throw new Error(`${apiName}() was cancelled`);
-			}
-
-			const capturedFrame = await createLayer({
-				element: div,
-				scale,
-				logLevel,
-				internalState,
-				onlyBackgroundClipText: false,
-				cutout: new DOMRect(0, 0, resolved.width, resolved.height),
-				htmlInCanvasContext,
-				onHtmlInCanvasLayerOutcome: htmlInCanvasContext
-					? onHtmlInCanvasLayerOutcome
-					: undefined,
-				waitForPageResponsiveness: null,
-			});
-
-			const {canvas} = capturedFrame;
-
-			const assets = collectAssets.current!.collectAssets();
-			if (onArtifact) {
-				await artifactsHandler.handle({
-					imageData: canvas,
-					frame,
-					assets,
-					onArtifact,
-				});
-			}
-
-			results.push(createRenderStillOnWebResult({canvas, internalState}));
+	const results: RenderStillOnWebResult[] = [];
+	for (const [index, frame] of frames.entries()) {
+		if (signal?.aborted) {
+			throw new Error(`${apiName}() was cancelled`);
 		}
 
-		sendUsageEvent({
-			licenseKey: licenseKey ?? null,
-			succeeded: true,
-			apiName,
-			isStill: true,
-			isProduction,
+		if (index > 0) {
+			timeUpdater.current!.update(frame);
+		}
+
+		await waitForRenderReady();
+
+		if (signal?.aborted) {
+			throw new Error(`${apiName}() was cancelled`);
+		}
+
+		const capturedFrame = await createLayer({
+			element: div,
+			transparent,
+			scale,
+			logLevel,
+			internalState,
+			onlyBackgroundClipText: false,
+			cutout: new DOMRect(0, 0, resolved.width, resolved.height),
+			htmlInCanvasContext,
+			onHtmlInCanvasLayerOutcome: htmlInCanvasContext
+				? onHtmlInCanvasLayerOutcome
+				: undefined,
+			waitForPageResponsiveness: null,
+			onlyRoot: false,
 		});
 
-		return results;
-	} catch (err) {
-		if (!signal?.aborted) {
-			sendUsageEvent({
-				succeeded: false,
-				licenseKey: licenseKey ?? null,
-				apiName,
-				isStill: true,
-				isProduction,
+		const {canvas} = capturedFrame;
+
+		const assets = collectAssets.current!.collectAssets();
+		if (onArtifact) {
+			await artifactsHandler.handle({
+				imageData: canvas,
+				frame,
+				assets,
+				onArtifact,
 			});
 		}
 
-		throw err;
+		results.push(createRenderStillOnWebResult({canvas, internalState}));
 	}
+
+	return results;
 }
 
 const renderImagesOnWeb = <
@@ -295,37 +291,38 @@ const renderImagesOnWeb = <
 	options: RenderFramesOnWebOptions<Schema, Props>,
 	apiName: 'renderStillOnWeb' | 'renderFramesOnWeb',
 ): Promise<RenderStillOnWebResult[]> => {
-	const render = onlyOneStillRenderAtATimeQueue.ref
-		.catch(() => Promise.resolve())
-		.then(() =>
+	const logLevel =
+		options.logLevel ?? globalThis.window?.remotion_logLevel ?? 'info';
+	LicensingInternals.logDeprecatedStillRenderLicenseKey({
+		licenseKey: options.licenseKey ?? null,
+		api: `${apiName}()`,
+		option: 'licenseKey',
+		logLevel,
+	});
+
+	return runWithRenderQueue({
+		queue: onlyOneStillRenderAtATimeQueue,
+		signal: options.signal ?? null,
+		createCancellationError: () => new Error(`${apiName}() was cancelled`),
+		render: () =>
 			internalRenderImagesOnWeb<Schema, Props>(
 				{
 					...options,
 					delayRenderTimeoutInMilliseconds:
 						options.delayRenderTimeoutInMilliseconds ?? 30000,
-					logLevel: options.logLevel ?? window.remotion_logLevel ?? 'info',
+					logLevel,
 					schema: options.schema ?? undefined,
 					mediaCacheSizeInBytes: options.mediaCacheSizeInBytes ?? null,
 					preferredEffectBackend: options.preferredEffectBackend ?? 'auto',
 					signal: options.signal ?? null,
 					onArtifact: options.onArtifact ?? null,
-					// Must allow undefined to print warning
-					licenseKey: options.licenseKey ?? null,
 					scale: options.scale ?? 1,
-					isProduction: options.isProduction ?? true,
 					allowHtmlInCanvas: options.allowHtmlInCanvas ?? false,
+					transparent: options.transparent ?? true,
 				},
 				apiName,
 			),
-		);
-
-	// The queue only owns completion; callers own the result or rejection reason.
-	onlyOneStillRenderAtATimeQueue.ref = render.then(
-		() => {},
-		() => {},
-	);
-
-	return render;
+	});
 };
 
 export const renderStillOnWeb = <
