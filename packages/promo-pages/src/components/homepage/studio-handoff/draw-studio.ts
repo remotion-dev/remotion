@@ -145,6 +145,9 @@ const waveform = (
 	ctx.fill();
 };
 
+// Canvas filters are expensive to apply on every frame.
+const brightenedFilmstrips = new WeakMap<HTMLImageElement, HTMLCanvasElement>();
+
 export const drawStudio = (
 	ctx: CanvasRenderingContext2D,
 	{
@@ -661,6 +664,23 @@ export const drawStudio = (
 	const zoom = Math.max(1, width - 200 - 32) / DURATION;
 	const trackX = 216;
 	const filmstrip = assets.studioFilmstrip;
+	let brightenedFilmstrip = filmstrip
+		? brightenedFilmstrips.get(filmstrip)
+		: undefined;
+	if (filmstrip && !brightenedFilmstrip) {
+		brightenedFilmstrip = document.createElement('canvas');
+		brightenedFilmstrip.width = filmstrip.naturalWidth;
+		brightenedFilmstrip.height = filmstrip.naturalHeight;
+		const brightenedCtx = brightenedFilmstrip.getContext('2d');
+		if (brightenedCtx) {
+			// Undo the capture's 50% dimming against the dark timeline background.
+			brightenedCtx.filter = 'brightness(1.7) contrast(1.17647)';
+			brightenedCtx.drawImage(filmstrip, 0, 0);
+		}
+
+		brightenedFilmstrips.set(filmstrip, brightenedFilmstrip);
+	}
+
 	for (const chapter of [
 		{
 			from: 0,
@@ -796,18 +816,18 @@ export const drawStudio = (
 					52 * ROW_SCALE,
 				);
 			}
-		} else if (filmstrip && chapter.sourceLeft !== null) {
+		} else if (
+			filmstrip &&
+			brightenedFilmstrip &&
+			chapter.sourceLeft !== null
+		) {
 			// Crop only the actual video thumbnails; the surrounding UI is drawn above.
-			if (chapter.from !== 0) {
-				ctx.filter = 'brightness(1.7) contrast(1.17647)';
-			}
-
 			const sourceWidth = Math.min(
 				chapterWidth / ROW_SCALE,
 				filmstrip.naturalWidth - chapter.sourceLeft,
 			);
 			ctx.drawImage(
-				filmstrip,
+				chapter.from === 0 ? filmstrip : brightenedFilmstrip,
 				chapter.sourceLeft,
 				202,
 				sourceWidth,
@@ -822,7 +842,7 @@ export const drawStudio = (
 		ctx.restore();
 		ctx.save();
 		clip(ctx, chapterX, 196 * ROW_SCALE, chapterWidth, 40 * ROW_SCALE);
-		if (filmstrip) {
+		if (filmstrip && brightenedFilmstrip) {
 			// Preserve the actual speech waveform, including Intro's trimmed silence.
 			const sourceLeft = active
 				? 578 + 1932 * 0.75
@@ -834,13 +854,8 @@ export const drawStudio = (
 						? chapterWidth / ((zoom / 0.85) * ROW_SCALE)
 						: 1500;
 			ctx.globalAlpha *= chapter.from === 0 ? 0.5 : 1;
-			if (active) {
-				// Undo the capture's 50% dimming against the dark timeline background.
-				ctx.filter = 'brightness(1.7) contrast(1.17647)';
-			}
-
 			ctx.drawImage(
-				filmstrip,
+				active ? brightenedFilmstrip : filmstrip,
 				sourceLeft,
 				254,
 				sourceWidth,
