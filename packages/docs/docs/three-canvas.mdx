@@ -66,9 +66,11 @@ The height of the canvas in pixels. Required.
 
 ## `frameloop` behavior during rendering
 
-During rendering, `<ThreeCanvas>` overrides the `frameloop` prop to `'never'` regardless of what you pass. This means the Three.js scene will not re-render on its own — it is only re-rendered on demand via `advance()`.
+During rendering, `<ThreeCanvas>` overrides the `frameloop` prop to `'never'` regardless of what you pass. The scene is drawn right before the frame is captured, once all [`delayRender()`](/docs/delay-render) handles have been cleared.
 
-If you update textures asynchronously (e.g. from a [`<Video>`](/docs/media/video) `onVideoFrame` callback), you must call `advance(performance.now())` instead of `invalidate()` to synchronously re-render the scene before the frame is captured. See [Using a video as a texture](/docs/videos/as-threejs-texture) for a full example.
+Scene updates that finish while a `delayRender()` handle is open are therefore included. For example, a texture updated in the [`onVideoFrame`](/docs/media/video#onvideoframe) callback of a [`<Video>`](/docs/media/video) is drawn without calling `invalidate()` or `advance()`. See [Using a video as a texture](/docs/videos/as-threejs-texture) for a full example.
+
+Before v4.0.550, the scene was drawn before asynchronous updates had finished. On those versions, call `advance(performance.now())` after updating the scene.
 
 ## Note on `<Sequence>`
 

@@ -57,6 +57,7 @@ import * as CSSUtils from './default-css.js';
 import {OBJECTFIT_CONTAIN_CLASS_NAME} from './default-css.js';
 import {DefaultPremountContext} from './DefaultPremountContext.js';
 import {
+	addRenderReadyListener,
 	getDelayRenderSuspendedTime,
 	suspendDelayRenderTimeout,
 } from './delay-render.js';
@@ -398,6 +399,7 @@ export const Internals = {
 	MotionBlurContext,
 	useMotionBlurCanvas,
 	useReleaseCanvas,
+	addRenderReadyListener,
 	getDelayRenderSuspendedTime,
 	suspendDelayRenderTimeout,
 	bufferingDiagnostics,

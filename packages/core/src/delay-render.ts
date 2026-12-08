@@ -78,6 +78,22 @@ export const suspendDelayRenderTimeout = (
 
 const defaultTimeout = 30000;
 
+const renderReadyListeners = new WeakMap<DelayRenderScope, Set<() => void>>();
+
+// Internal: The listener runs synchronously whenever the last delayRender()
+// handle is cleared, right before the frame is marked as ready to be captured.
+export const addRenderReadyListener = (
+	scope: DelayRenderScope,
+	listener: () => void,
+): (() => void) => {
+	const listeners = renderReadyListeners.get(scope) ?? new Set<() => void>();
+	renderReadyListeners.set(scope, listeners);
+	listeners.add(listener);
+	return () => {
+		listeners.delete(listener);
+	};
+};
+
 export type DelayRenderOptions = {
 	timeoutInMilliseconds?: number;
 	retries?: number;
@@ -287,6 +303,16 @@ export const continueRenderInternal = ({
 		(h) => h !== handle,
 	);
 
+	if (
+		scope.remotion_delayRenderHandles.length > 0 ||
+		scope.remotion_cancelledError !== undefined
+	) {
+		return;
+	}
+
+	renderReadyListeners.get(scope)?.forEach((listener) => listener());
+
+	// A listener may have called delayRender() or cancelRender()
 	if (
 		scope.remotion_delayRenderHandles.length === 0 &&
 		scope.remotion_cancelledError === undefined
