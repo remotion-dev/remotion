@@ -8,6 +8,7 @@ import {
 } from './raster-image-loader';
 import {withScaffoldVisible} from './with-scaffold-visible';
 
+const variablePattern = /var\(\s*(--[\w-]+)/g;
 const computedStyleUrlPattern =
 	/url\((?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:\\.|[^)\\])*)\)/gi;
 
@@ -32,6 +33,7 @@ const alternatePaint = {
 	'stroke-dashoffset': '5px',
 	'clip-rule': 'evenodd',
 	'text-anchor': 'middle',
+	'dominant-baseline': 'central',
 	'font-family': 'monospace',
 	'font-size': '31px',
 	'font-style': 'italic',
@@ -137,12 +139,75 @@ const getFixedTemplatePaint = (source: SVGElement, elements: Element[]) => {
 	}
 };
 
+const collectReference = (
+	url: string,
+	element: Element,
+	resources: Set<SVGElement>,
+) => {
+	const id = getLocalSvgFragmentId(url, element);
+	if (id === null) return url;
+	const resource = getFragmentTarget(element, id);
+	if (resource instanceof SVGElement) resources.add(resource);
+	return '#' + encodeURIComponent(id);
+};
+
+const rebaseUrls = (
+	value: string,
+	element: Element,
+	resources: Set<SVGElement>,
+) =>
+	value.replace(computedStyleUrlPattern, (token) => {
+		const url = parseUrlFunction(token);
+		return url === null
+			? token
+			: `url("${collectReference(url, element, resources)}")`;
+	});
+
+const snapshotMaskStylesheet = (element: SVGStyleElement, copy: SVGElement) => {
+	const {sheet} = element;
+	if (!sheet) return;
+	const view = element.ownerDocument.defaultView!;
+	const media = sheet.media.mediaText;
+	if (media || copy.hasAttribute('media'))
+		copy.setAttribute(
+			'media',
+			!media || view.matchMedia(media).matches ? 'all' : 'not all',
+		);
+	const serialize = (rules: CSSRuleList) =>
+		Array.from(rules, (rule) => rule.cssText).join('\n');
+	let css = sheet.disabled ? '' : serialize(sheet.cssRules);
+	if (css.includes('@media')) {
+		// Edit a separate CSSOM so nested rules keep their selectors, layers and order.
+		const document = element.ownerDocument.implementation.createHTMLDocument();
+		const style = document.createElement('style');
+		style.textContent = css;
+		document.head.appendChild(style);
+		const freezeMedia = (rules: CSSRuleList) => {
+			for (const rule of rules) {
+				if (rule instanceof view.CSSMediaRule) {
+					rule.media.mediaText = view.matchMedia(rule.conditionText).matches
+						? 'all'
+						: 'not all';
+				}
+
+				if ('cssRules' in rule) freezeMedia(rule.cssRules as CSSRuleList);
+			}
+		};
+
+		freezeMedia(style.sheet!.cssRules);
+		css = serialize(style.sheet!.cssRules);
+	}
+
+	const text = element.textContent;
+	copy.textContent = css || (text?.trim() ? '/* Empty stylesheet. */' : text);
+};
+
 // Snapshot SVG presentation from the mounted tree: the serialized mask has neither its
 // surrounding SVG ancestors nor the page stylesheets that supplied these values.
 const cloneMaskResource = (
 	source: SVGElement,
 	resources: Set<SVGElement>,
-	nodes: Map<Element, SVGElement>,
+	nodes: Map<SVGElement, SVGElement>,
 	customProperties: Set<string>,
 ) =>
 	withScaffoldVisible(source, () => {
@@ -164,37 +229,15 @@ const cloneMaskResource = (
 			if (!(element instanceof SVGElement)) continue;
 			const paint = getComputedStyle(element);
 			const copy = copies[index] as SVGElement;
-			if (element instanceof SVGStyleElement && element.sheet) {
-				const text = element.textContent;
-				const rules = element.sheet.disabled
-					? ''
-					: Array.from(element.sheet.cssRules, (rule) => rule.cssText).join(
-							'\n',
-						);
-				copy.textContent =
-					rules || (text?.trim() ? '/* Empty stylesheet. */' : text);
-			}
+			if (element instanceof SVGStyleElement)
+				snapshotMaskStylesheet(element, copy);
 
 			nodes.set(element, copy);
-			const collectReference = (url: string) => {
-				const id = getLocalSvgFragmentId(url, element);
-				if (id === null) return url;
-				const resource = getFragmentTarget(element, id);
-				if (resource instanceof SVGElement && resource !== source)
-					resources.add(resource);
-				return '#' + encodeURIComponent(id);
-			};
-
-			const rebaseUrls = (value: string) =>
-				value.replace(computedStyleUrlPattern, (token) => {
-					const url = parseUrlFunction(token);
-					return url === null ? token : `url("${collectReference(url)}")`;
-				});
 			const href =
 				element.getAttribute('href') ??
 				element.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
 			if (href) {
-				const reference = collectReference(href);
+				const reference = collectReference(href, element, resources);
 				const isImage =
 					element instanceof SVGImageElement ||
 					element instanceof SVGFEImageElement;
@@ -216,11 +259,15 @@ const cloneMaskResource = (
 				const snapshot =
 					fixedPaint && authored?.includes('var(') ? authored : value;
 				if (snapshot === authored) {
-					for (const match of snapshot.matchAll(/var\(\s*(--[\w-]+)/g))
+					for (const match of snapshot.matchAll(variablePattern))
 						customProperties.add(match[1]);
 				}
 
-				copy.style.setProperty(property, rebaseUrls(snapshot), priority);
+				copy.style.setProperty(
+					property,
+					rebaseUrls(snapshot, element, resources),
+					priority,
+				);
 			};
 
 			for (const property of inheritedPaint) {
@@ -299,39 +346,49 @@ export const appendMaskResources = async (
 	// inside another resource, since their paint inherits from the instance.
 	const copies = new Map<SVGElement, SVGElement>();
 	const customProperties = new Set<string>();
-	const trees = new Map<SVGElement, Map<Element, SVGElement>>();
-	for (const resource of resources) {
-		const nodes = new Map<Element, SVGElement>();
-		copies.set(
-			resource,
-			cloneMaskResource(resource, resources, nodes, customProperties),
-		);
-		trees.set(resource, nodes);
-	}
+	const trees = new Map<SVGElement, Map<SVGElement, SVGElement>>();
+	// A custom property on a <use> can reference another resource, whose
+	// templates in turn can depend on more custom properties.
+	do {
+		for (const resource of resources) {
+			if (copies.has(resource)) continue;
+			const nodes = new Map<SVGElement, SVGElement>();
+			copies.set(
+				resource,
+				cloneMaskResource(resource, resources, nodes, customProperties),
+			);
+			trees.set(resource, nodes);
+		}
 
-	// Carry the inherited variables that are actually used by <use> templates.
-	// Let the browser cascade instance overrides through the cloned subtree.
-	if (customProperties.size) {
-		for (const [root, nodes] of trees) {
-			for (const [source, copy] of nodes) {
-				const style = getComputedStyle(source);
-				const parent =
-					source.parentElement && getComputedStyle(source.parentElement);
-				for (const property of customProperties) {
-					if (copy.style.getPropertyValue(property)) continue;
-					const value = style.getPropertyValue(property);
-					if (
-						value &&
-						((root === source && root instanceof SVGMaskElement) ||
-							value !== parent?.getPropertyValue(property) ||
-							hasLocalVariable(source, property, value))
-					) {
-						copy.style.setProperty(property, value);
+		for (const property of customProperties) {
+			for (const [root, nodes] of trees) {
+				for (const [source, copy] of nodes) {
+					let value = source.style.getPropertyValue(property);
+					if (value) {
+						for (const match of value.matchAll(variablePattern))
+							customProperties.add(match[1]);
+					} else {
+						value = getComputedStyle(source).getPropertyValue(property);
+						if (!value) continue;
+						const parent = source.parentElement;
+						if (
+							!(source === root && root instanceof SVGMaskElement) &&
+							parent &&
+							value === getComputedStyle(parent).getPropertyValue(property) &&
+							!hasLocalVariable(source, property, value)
+						)
+							continue;
 					}
+
+					copy.style.setProperty(
+						property,
+						rebaseUrls(value, source, resources),
+						source.style.getPropertyPriority(property),
+					);
 				}
 			}
 		}
-	}
+	} while (copies.size < resources.size);
 
 	const defsByViewport = new Map<SVGSVGElement | null, SVGDefsElement>();
 	const orderedCopies = Array.from(copies).sort(([a], [b]) =>
@@ -375,7 +432,9 @@ export const appendMaskResources = async (
 			authoredStyles: elements.map((el) =>
 				(originals.get(el) ?? el).getAttribute('style'),
 			),
-			authoredMedia: null,
+			authoredMedia: elements.map((el) =>
+				(originals.get(el) ?? el).getAttribute('media'),
+			),
 			authoredEmpty: null,
 		});
 	}
