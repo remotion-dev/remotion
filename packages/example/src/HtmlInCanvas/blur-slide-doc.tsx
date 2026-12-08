@@ -24,5 +24,20 @@ export const BlurSlideTransitionDoc: React.FC = () => {
 };
 
 export const BlurSlideTransitionDocThumb: React.FC = () => {
-	return null;
+	return (
+		<AbsoluteFill style={{containerType: 'size'}}>
+			<TransitionSeries>
+				<TransitionSeries.Sequence durationInFrames={30}>
+					<SceneA />
+				</TransitionSeries.Sequence>
+				<TransitionSeries.Transition
+					presentation={blurSlide()}
+					timing={linearTiming({durationInFrames: 30})}
+				/>
+				<TransitionSeries.Sequence durationInFrames={60}>
+					<SceneB />
+				</TransitionSeries.Sequence>
+			</TransitionSeries>
+		</AbsoluteFill>
+	);
 };
