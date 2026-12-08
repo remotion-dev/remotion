@@ -7,14 +7,86 @@ crumb: Captions
 
 # Transcribing audio
 
-Remotion maintains several options for transcribing audio to generate captions:
+You can transcribe video or audio in the [Studio](/docs/studio), with an agent, with the CLI, or in the browser.
 
-- **[`@remotion/whisper-webgpu`](/docs/whisper-webgpu) - Transcribe in the browser, Node.js or Bun using WebGPU**
-- [`@remotion/install-whisper-cpp`](/docs/install-whisper-cpp) - Transcribe audio locally on a server using [Whisper.cpp](https://github.com/ggerganov/whisper.cpp)
-- [`@remotion/openai-whisper`](/docs/openai-whisper) - Use the OpenAI Whisper API for cloud-based transcription
-- [`@remotion/elevenlabs`](/docs/elevenlabs) - Use the ElevenLabs Speech to Text API for cloud-based transcription
+## In the Studio
 
-## Comparison
+<Step>1</Step> Select a video or audio layer in the timeline. In the inspector on the right, scroll to <code>Actions</code> and click <code>Generate captions</code>.
+
+<svg
+  viewBox="1460 400 1100 810"
+  width={550}
+  height={405}
+  role="img"
+  aria-label="Generate captions highlighted under Actions in the inspector, with part of the video canvas on the left and the timeline below."
+  style={{maxWidth: '100%', height: 'auto', borderRadius: 'var(--ifm-global-radius)', marginBottom: 0}}
+>
+  <image
+    href="https://remotion.media/docs/captions/studio-style-walkthrough/generate-captions-inspector.png"
+    width={2560}
+    height={1210}
+  />
+  <path
+    d="M1460 400h1100v810H1460z M1962 706h570q8 0 8 8v40q0 8 -8 8h-570q-8 0 -8 -8v-40q0 -8 8 -8z"
+    fill="black"
+    fillOpacity={0.38}
+    fillRule="evenodd"
+  />
+</svg>
+
+<br/>
+<br/>
+
+<Step>2</Step> Optionally, change the default style in the <code>Styles</code> tab. See: [Styling captions](/docs/captions/styling).
+
+<img
+  src="https://remotion.media/docs/captions/studio-style-walkthrough/choose-caption-style-v2.png"
+  alt="The Styles tab selected between Transcribe and Models, with five caption styles displayed to its right."
+  width={760}
+  height={316}
+  loading="lazy"
+  style={{maxWidth: '100%', height: 'auto', borderRadius: 'var(--ifm-global-radius)'}}
+/>
+
+<br/>
+<br/>
+
+<Step>3</Step> Click <code>Generate captions</code> in the top-right of the dialog.
+
+<img
+  src="https://remotion.media/docs/captions/studio-style-walkthrough/generate-captions-dialog-v2.png"
+  alt="The blue Generate captions button in the transcription dialog."
+  width={147}
+  height={53}
+  loading="lazy"
+  style={{maxWidth: '100%', height: 'auto', borderRadius: 'var(--ifm-global-radius)'}}
+/>
+<br/>
+<br/>
+
+<Step>4</Step> A caption layer is added to the timeline adjacent to the video.
+
+<img
+  src="https://remotion.media/docs/captions/studio-editing/orange-caption-timeline-forest-selected.webp"
+  alt="An orange caption layer showing the transcribed words beneath the video clip in the Studio timeline."
+  width={772}
+  height={114}
+  loading="lazy"
+  style={{maxWidth: '100%', height: 'auto', borderRadius: 'var(--ifm-global-radius)'}}
+/>
+
+## Agentically
+
+Use the <Skill>/remotion-captions</Skill> skill to transcribe using an agent.
+
+<SuggestedPrompt prompt="/remotion-captions Add captions to the public/interview.mp4 video." />
+
+## Programmatically
+
+We recommend the [`@remotion/whisper-webgpu`](/docs/whisper-webgpu) package to transcribe programmatically.  
+It works in the browser, Node.js or Bun, it works offline, is free and can leverage the GPU using WebGPU.
+
+### Comparison
 
 |                        | [`@remotion/whisper-webgpu`](/docs/whisper-webgpu) | [`@remotion/install-whisper-cpp`](/docs/install-whisper-cpp) | [`@remotion/openai-whisper`](/docs/openai-whisper)                                    | [`@remotion/elevenlabs`](/docs/elevenlabs)                                               |
 | ---------------------- | -------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -28,7 +100,23 @@ Remotion maintains several options for transcribing audio to generate captions:
 
 All of these options can output captions in the [`Caption`](/docs/captions/caption) type format, which is recommended for use with Remotion.
 
+## With the CLI
+
+[`npx remotion whisper transcribe`](/docs/cli/whisper/transcribe) transcribes a local audio or video file.
+
+```bash title="Transcribe a file"
+npx remotion whisper transcribe public/interview.mp4
+```
+
+## On remotion.dev/transcribe
+
+Visit [remotion.dev/transcribe](https://www.remotion.dev/transcribe), which serves as a GUI for [`@remotion/whisper-webgpu`](/docs/whisper-webgpu), if you quickly want to one-off transcribe something.  
+Works locally, uses WebGPU, has no ads, and can be installed as a progressive web app.
+
 ## See also
 
+- [Styling captions](/docs/captions/styling) - Choose a caption style in the Studio
+- [Caption Elements](/elements/captions/) - Preset caption styles
+- [`npx remotion whisper transcribe`](/docs/cli/whisper/transcribe) - Transcribe a local file
 - [`Caption`](/docs/captions/caption) - The caption data structure
 - [`@remotion/captions`](/docs/captions/api) - Caption manipulation utilities
