@@ -6,11 +6,8 @@ title: '@remotion/luts'
 
 # @remotion/luts<AvailableFrom v="4.0.550" />
 
-Color grade presets for the [`lut()`](/effects/lut) effect.
-
-A LUT (lookup table) maps every input color to an output color. Applying one changes the mood of a video, for example by warming it up or by converting it to black and white.
-
-Each export is the content of a 3D `.cube` file as a string. The content ships with your project, so rendering does not fetch anything.
+[Color grade presets](/docs/color-correction) for the [`lut()`](/effects/lut) effect.  
+Each export is the content of a 3D `.cube` file as a string.
 
 import {TableOfContents} from './table-of-contents';
 
@@ -22,7 +19,7 @@ Pass an export to the `content` parameter of [`lut()`](/effects/lut).
 
 ```tsx twoslash title="MyComp.tsx"
 import {lut} from '@remotion/effects/lut';
-import {tealOrange} from '@remotion/luts';
+import {tealOrange} from '@remotion/luts/teal-orange';
 import {Video} from '@remotion/media';
 
 export const MyComp: React.FC = () => {
@@ -41,7 +38,7 @@ export const MyComp: React.FC = () => {
 
 ## Bundle size
 
-A LUT at `LUT_3D_SIZE 33` is about 850 kB of text. Every export is a plain string, so a bundler that tree-shakes can drop the LUTs you do not import. Import only the ones you use.
+Each preset contains 33 × 33 × 33 RGB values and adds about 863 kB of uncompressed text. Import a preset from its own entry point, such as `@remotion/luts/teal-orange`, to bundle only that LUT.
 
 ## Footage
 

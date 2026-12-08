@@ -134,7 +134,7 @@ exports the contents of each `.cube` file as a string:
 
 ```tsx
 import {lut} from '@remotion/effects/lut';
-import {tealOrange} from '@remotion/luts';
+import {tealOrange} from '@remotion/luts/teal-orange';
 import {Video} from '@remotion/media';
 import {staticFile} from 'remotion';
 
