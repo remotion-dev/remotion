@@ -49,11 +49,21 @@ Do not guess. If placement depends on props, conditionals or data that is fetche
 
 ## Step 2: Convert frames to OTIO time
 
-Every time value is a `RationalTime` with `rate` set to the composition `fps` and `value` set to a frame count:
+Represent composition frame counts as `RationalTime` values. Set `value` to the frame count and `rate` to the composition `fps`.
 
 ```json
 {"OTIO_SCHEMA": "RationalTime.1", "value": 90, "rate": 30}
 ```
+
+When the composition uses an NTSC rate, compute the quotient before serializing `rate` as a JSON number.
+
+| NTSC rate label | Rate to compute |
+| --------------- | --------------- |
+| 23.976          | `24000 / 1001`  |
+| 29.97           | `30000 / 1001`  |
+| 59.94           | `60000 / 1001`  |
+
+Use these quotients when the decimals are shorthand for NTSC rates. Preserve the configured `fps` for other rates.
 
 For each clip:
 
@@ -62,6 +72,14 @@ For each clip:
 - The position on the timeline is **not** stored on the clip. Children of a track are laid end to end, so insert a `Gap.1` before a clip that does not start where the previous one ended.
 
 If the source file has a different frame rate than the composition, the frame numbers still describe the same points in time, and Resolve conforms the media on import.
+
+### Timeline start timecode
+
+Set `global_start_time` to zero frames at the timeline rate unless the user specifies a start timecode. Convert a requested start label with OpenTimelineIO's `opentime.from_timecode(label, rate)` and write the resulting `RationalTime` to `global_start_time`. Keep track positions, source trims, and durations as calculated above.
+
+In OpenTimelineIO timecode strings, `HH:MM:SS;FF` selects drop-frame counting at 29.97 or 59.94 fps. `HH:MM:SS:FF` selects non-drop-frame counting, including at 23.976 fps. Drop-frame counting skips labels and preserves every frame. For example, at `30000 / 1001`, `01:00:00;00` maps to frame `107892` and `01:00:00:00` maps to frame `108000`.
+
+`global_start_time` stores the start frame and rate. Set the desired drop-frame or non-drop-frame display in the target editor. Verify the timeline frame rate and start label after import.
 
 ## Step 3: Preserve rendered output and audio fidelity
 
