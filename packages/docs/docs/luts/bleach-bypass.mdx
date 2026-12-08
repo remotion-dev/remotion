@@ -1,0 +1,53 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-luts-bleach-bypass.png
+title: 'bleachBypass'
+crumb: '@remotion/luts'
+---
+
+# bleachBypass<AvailableFrom v="4.0.550" />
+
+import {LutDownload} from './LutDownload';
+import {LutPreview} from './LutPreview';
+
+<LutPreview name="bleachBypass" />
+
+The contents of a 3D `.cube` LUT with a color grade with desaturated colors and harsh, silvery contrast.
+
+## Example
+
+```tsx twoslash title="MyComp.tsx"
+import {lut} from '@remotion/effects/lut';
+import {bleachBypass} from '@remotion/luts/bleach-bypass';
+import {Video} from '@remotion/media';
+
+export const MyComp: React.FC = () => {
+  return (
+    <Video
+      src="https://remotion.media/video.mp4"
+      effects={[lut({content: bleachBypass})]}
+    />
+  );
+};
+```
+
+## URL
+
+```bash
+https://remotion.media/luts/bleach-bypass.cube
+```
+
+<LutDownload name="bleachBypass" />
+
+## Format
+
+3D `.cube` LUT with `LUT_3D_SIZE 33`, made for Rec. 709 and sRGB footage.
+
+## License
+
+MIT
+
+## See also
+
+- [`highContrast`](/docs/luts/high-contrast)
+- [`lut()`](/effects/lut)
+- [Browse all LUTs](/luts)

@@ -118,7 +118,7 @@ export const ExploreSection: React.FC = () => {
 					{
 						title: 'Color Correction',
 						href: '/docs/color-correction',
-						description: 'Exposure, contrast, levels, curves and LUTs',
+						description: 'Exposure, contrast, levels, curves and a LUT library',
 					},
 					{
 						title: 'Keyframes',

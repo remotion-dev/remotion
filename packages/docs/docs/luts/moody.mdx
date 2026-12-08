@@ -1,0 +1,53 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-luts-moody.png
+title: 'moody'
+crumb: '@remotion/luts'
+---
+
+# moody<AvailableFrom v="4.0.550" />
+
+import {LutDownload} from './LutDownload';
+import {LutPreview} from './LutPreview';
+
+<LutPreview name="moody" />
+
+The contents of a 3D `.cube` LUT with a color grade with darker midtones and subdued greens and blues.
+
+## Example
+
+```tsx twoslash title="MyComp.tsx"
+import {lut} from '@remotion/effects/lut';
+import {moody} from '@remotion/luts/moody';
+import {Video} from '@remotion/media';
+
+export const MyComp: React.FC = () => {
+  return (
+    <Video
+      src="https://remotion.media/video.mp4"
+      effects={[lut({content: moody})]}
+    />
+  );
+};
+```
+
+## URL
+
+```bash
+https://remotion.media/luts/moody.cube
+```
+
+<LutDownload name="moody" />
+
+## Format
+
+3D `.cube` LUT with `LUT_3D_SIZE 33`, made for Rec. 709 and sRGB footage.
+
+## License
+
+MIT
+
+## See also
+
+- [`dayForNight`](/docs/luts/day-for-night)
+- [`lut()`](/effects/lut)
+- [Browse all LUTs](/luts)

@@ -603,6 +603,7 @@
         "@remotion/licensing": "workspace:*",
         "@remotion/light-leaks": "workspace:*",
         "@remotion/lottie": "workspace:*",
+        "@remotion/luts": "workspace:*",
         "@remotion/mac-cursors": "workspace:*",
         "@remotion/media": "workspace:*",
         "@remotion/media-parser": "workspace:*",
@@ -863,6 +864,7 @@
         "@remotion/layout-utils": "workspace:*",
         "@remotion/light-leaks": "workspace:*",
         "@remotion/lottie": "workspace:*",
+        "@remotion/luts": "workspace:*",
         "@remotion/mac-cursors": "workspace:*",
         "@remotion/maptiler": "workspace:*",
         "@remotion/media": "workspace:*",
@@ -1306,6 +1308,15 @@
         "lottie-web": "^5",
         "react": ">=16.8.0",
         "react-dom": ">=16.8.0",
+      },
+    },
+    "packages/luts": {
+      "name": "@remotion/luts",
+      "version": "4.0.549",
+      "devDependencies": {
+        "@remotion/eslint-config-internal": "workspace:*",
+        "eslint": "catalog:",
+        "typescript": "catalog:",
       },
     },
     "packages/mac-cursors": {
@@ -4670,6 +4681,8 @@
     "@remotion/light-leaks": ["@remotion/light-leaks@workspace:packages/light-leaks"],
 
     "@remotion/lottie": ["@remotion/lottie@workspace:packages/lottie"],
+
+    "@remotion/luts": ["@remotion/luts@workspace:packages/luts"],
 
     "@remotion/mac-cursors": ["@remotion/mac-cursors@workspace:packages/mac-cursors"],
 

@@ -1,0 +1,53 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-luts-high-contrast.png
+title: 'highContrast'
+crumb: '@remotion/luts'
+---
+
+# highContrast<AvailableFrom v="4.0.550" />
+
+import {LutDownload} from './LutDownload';
+import {LutPreview} from './LutPreview';
+
+<LutPreview name="highContrast" />
+
+The contents of a 3D `.cube` LUT with a punchy color grade with deep shadows, bright highlights and vivid colors.
+
+## Example
+
+```tsx twoslash title="MyComp.tsx"
+import {lut} from '@remotion/effects/lut';
+import {highContrast} from '@remotion/luts/high-contrast';
+import {Video} from '@remotion/media';
+
+export const MyComp: React.FC = () => {
+  return (
+    <Video
+      src="https://remotion.media/video.mp4"
+      effects={[lut({content: highContrast})]}
+    />
+  );
+};
+```
+
+## URL
+
+```bash
+https://remotion.media/luts/high-contrast.cube
+```
+
+<LutDownload name="highContrast" />
+
+## Format
+
+3D `.cube` LUT with `LUT_3D_SIZE 33`, made for Rec. 709 and sRGB footage.
+
+## License
+
+MIT
+
+## See also
+
+- [`bleachBypass`](/docs/luts/bleach-bypass)
+- [`lut()`](/effects/lut)
+- [Browse all LUTs](/luts)

@@ -62,6 +62,7 @@
 		"@remotion/rough-notation": "workspace:*",
 		"@remotion/starburst": "workspace:*",
 		"@remotion/lottie": "workspace:*",
+		"@remotion/luts": "workspace:*",
 		"@remotion/media": "workspace:*",
 		"@remotion/media-utils": "workspace:*",
 		"@remotion/motion-blur": "workspace:*",

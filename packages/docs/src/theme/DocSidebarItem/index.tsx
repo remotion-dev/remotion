@@ -49,6 +49,13 @@ const catalogRootIcons: Record<
 			<path d="M4 10.5v3M8 7.5v9M12 4.5v15M16 7.5v9M20 10.5v3" />
 		</svg>
 	),
+	luts: (props) => (
+		<svg {...lineIconProps} {...props}>
+			<circle cx="9" cy="9.5" r="5" />
+			<circle cx="15" cy="9.5" r="5" />
+			<circle cx="12" cy="14.5" r="5" />
+		</svg>
+	),
 };
 
 const CatalogSidebarRoot: React.FC<

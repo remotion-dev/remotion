@@ -124,10 +124,12 @@ receive the corrected footage.
 ## LUTs and combining effects
 
 A LUT (lookup table) maps input RGB colors to output colors. Use
-[`lut()`](https://www.remotion.dev/effects/lut) to apply a 3D `.cube` LUT.  
-Its `content` parameter takes the complete file contents as a string.
+[`lut()`](https://www.remotion.dev/effects/lut) to apply a 3D `.cube` LUT.
 
-This example uses a small warm LUT inline:
+### Inline LUT content
+
+The `content` parameter takes the complete file contents as a string. This
+example uses a small warm LUT inline:
 
 ```tsx
 import {colorCorrection} from '@remotion/effects/color-correction';
@@ -165,8 +167,7 @@ LUT_3D_SIZE 2
   to `256`, followed by exactly `size ** 3` RGB rows. 1D LUTs are unsupported.
 - Optional `TITLE`, `DOMAIN_MIN`, `DOMAIN_MAX`, blank lines, and `#` comments are
   supported. Other LUT formats need conversion before use.
-- `lut()` has no `src` or strength/amount parameter. Use `disabled: true` to
-  bypass it.
+- `lut()` has no strength/amount parameter. Use `disabled: true` to bypass it.
 
 ## Studio workflow
 

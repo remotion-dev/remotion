@@ -1,0 +1,53 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-luts-matte.png
+title: 'matte'
+crumb: '@remotion/luts'
+---
+
+# matte<AvailableFrom v="4.0.550" />
+
+import {LutDownload} from './LutDownload';
+import {LutPreview} from './LutPreview';
+
+<LutPreview name="matte" />
+
+The contents of a 3D `.cube` LUT with a faded color grade with lifted blacks and reduced saturation.
+
+## Example
+
+```tsx twoslash title="MyComp.tsx"
+import {lut} from '@remotion/effects/lut';
+import {matte} from '@remotion/luts/matte';
+import {Video} from '@remotion/media';
+
+export const MyComp: React.FC = () => {
+  return (
+    <Video
+      src="https://remotion.media/video.mp4"
+      effects={[lut({content: matte})]}
+    />
+  );
+};
+```
+
+## URL
+
+```bash
+https://remotion.media/luts/matte.cube
+```
+
+<LutDownload name="matte" />
+
+## Format
+
+3D `.cube` LUT with `LUT_3D_SIZE 33`, made for Rec. 709 and sRGB footage.
+
+## License
+
+MIT
+
+## See also
+
+- [`vintage`](/docs/luts/vintage)
+- [`lut()`](/effects/lut)
+- [Browse all LUTs](/luts)
