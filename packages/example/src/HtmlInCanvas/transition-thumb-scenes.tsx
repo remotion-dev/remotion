@@ -1,6 +1,11 @@
 import React from 'react';
 import {AbsoluteFill, Img} from 'remotion';
 
+/**
+ * A photo tinted to a single hue.
+ * The docs previews use the same treatment, so that the thumbnail of a
+ * transition and the transition itself look alike.
+ */
 const DuotonePhoto: React.FC<{
 	readonly src: string;
 	readonly tint: string;
@@ -25,7 +30,7 @@ const DuotonePhoto: React.FC<{
 	);
 };
 
-export const ThumbSceneA: React.FC = () => {
+export const SceneA: React.FC = () => {
 	return (
 		<DuotonePhoto
 			src="https://remotion.media/transition-bg-blue.jpg"
@@ -34,7 +39,7 @@ export const ThumbSceneA: React.FC = () => {
 	);
 };
 
-export const ThumbSceneB: React.FC = () => {
+export const SceneB: React.FC = () => {
 	return (
 		<DuotonePhoto
 			src="https://remotion.media/transition-bg-pink.jpg"
