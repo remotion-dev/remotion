@@ -5,10 +5,15 @@ import { CharacterAlignmentResponseModel } from "@elevenlabs/elevenlabs-js/api";
 import { IMAGE_HEIGHT, IMAGE_WIDTH } from "../src/lib/constants";
 
 let apiKey: string | null = null;
+let useOpenRouter = false;
 
-export const setApiKey = (key: string) => {
+export const setApiKey = (key: string, openRouter: boolean) => {
   apiKey = key;
+  useOpenRouter = openRouter;
 };
+
+const getBaseUrl = () =>
+  useOpenRouter ? "https://openrouter.ai/api/v1" : "https://api.openai.com/v1";
 
 export const openaiStructuredCompletion = async <T>(
   prompt: string,
@@ -16,14 +21,14 @@ export const openaiStructuredCompletion = async <T>(
 ): Promise<T> => {
   const jsonSchema = z.toJSONSchema(schema);
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetch(`${getBaseUrl()}/chat/completions`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: "gpt-4.1",
+      model: useOpenRouter ? "openai/gpt-4.1" : "gpt-4.1",
       messages: [{ role: "user", content: prompt }],
       response_format: {
         type: "json_schema",
@@ -41,7 +46,10 @@ export const openaiStructuredCompletion = async <T>(
     }),
   });
 
-  if (!res.ok) throw new Error(`OpenAI error: ${await res.text()}`);
+  if (!res.ok)
+    throw new Error(
+      `${useOpenRouter ? "OpenRouter" : "OpenAI"} error: ${await res.text()}`,
+    );
 
   const data = await res.json();
   const content = data.choices[0]?.message?.content;
@@ -73,18 +81,27 @@ export const generateAiImage = async ({
   let lastError: Error | null = null;
 
   while (attempt < maxRetries) {
-    const res = await fetch("https://api.openai.com/v1/images/generations", {
+    const res = await fetch(`${getBaseUrl()}/images/generations`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        model: "dall-e-3",
-        prompt,
-        size: `${IMAGE_WIDTH}x${IMAGE_HEIGHT}`,
-        response_format: "b64_json",
-      }),
+      body: JSON.stringify(
+        useOpenRouter
+          ? {
+              model: "openai/gpt-image-2",
+              prompt,
+              aspect_ratio: "9:16",
+              response_format: "b64_json",
+            }
+          : {
+              model: "dall-e-3",
+              prompt,
+              size: `${IMAGE_WIDTH}x${IMAGE_HEIGHT}`,
+              response_format: "b64_json",
+            },
+      ),
     });
 
     if (res.ok) {
@@ -96,7 +113,7 @@ export const generateAiImage = async ({
       return;
     } else {
       lastError = new Error(
-        `OpenAI error (attempt ${attempt + 1}): ${await res.text()}`,
+        `${useOpenRouter ? "OpenRouter" : "OpenAI"} error (attempt ${attempt + 1}): ${await res.text()}`,
       );
       attempt++;
       if (attempt < maxRetries) {
@@ -150,17 +167,54 @@ const saveBase64ToMp3 = (data: string, path: string) => {
   fs.writeFileSync(path, buffer as Uint8Array);
 };
 
+const OpenRouterTimedSpeech = z.object({
+  audio: z.string(),
+  characters: z.array(
+    z.object({ text: z.string(), start: z.number(), end: z.number() }),
+  ),
+});
+
 export const generateVoice = async (
   text: string,
   apiKey: string,
   path: string,
 ): Promise<CharacterAlignmentResponseModel> => {
+  const voiceId = "21m00Tcm4TlvDq8ikWAM";
+
+  if (useOpenRouter) {
+    const res = await fetch(`${getBaseUrl()}/audio/speech`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "elevenlabs/eleven-multilingual-v2",
+        input: text,
+        voice: voiceId,
+        response_format: "mp3",
+        timestamp_granularities: ["character"],
+      }),
+    });
+    if (!res.ok) throw new Error(`OpenRouter error: ${await res.text()}`);
+
+    const data = OpenRouterTimedSpeech.parse(await res.json());
+    if (!data.characters.length) {
+      throw new Error("OpenRouter response missing timestamps");
+    }
+
+    saveBase64ToMp3(data.audio, path);
+    return {
+      characters: data.characters.map((c) => c.text),
+      characterStartTimesSeconds: data.characters.map((c) => c.start),
+      characterEndTimesSeconds: data.characters.map((c) => c.end),
+    };
+  }
+
   const client = new ElevenLabsClient({
     environment: "https://api.elevenlabs.io",
     apiKey,
   });
-
-  const voiceId = "21m00Tcm4TlvDq8ikWAM";
 
   const data = await client.textToSpeech.convertWithTimestamps(voiceId, {
     text,
