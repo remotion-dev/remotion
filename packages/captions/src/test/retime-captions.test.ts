@@ -175,3 +175,65 @@ test('should preserve null timestampMs', () => {
 
 	expect(captions[0].timestampMs).toBeNull();
 });
+
+test('shiftCaptions should keep a zero-length caption at 0, so shifting by 0 is a no-op', () => {
+	const input = [
+		makeCaption('zero-length', 0, 0, {timestampMs: 0}),
+		makeCaption('a', 500, 1000),
+	];
+
+	expect(shiftCaptions({captions: input, offsetMs: 0}).captions).toEqual(input);
+});
+
+test('shiftCaptions should drop a zero-length caption shifted below 0', () => {
+	const {captions} = shiftCaptions({
+		captions: [makeCaption('zero-length', 0, 0, {timestampMs: 0})],
+		offsetMs: -1,
+	});
+
+	expect(captions).toEqual([]);
+});
+
+test('trimCaptions should keep a zero-length caption exactly at the window start', () => {
+	const {captions} = trimCaptions({
+		captions: [makeCaption('zero-length', 1000, 1000, {timestampMs: 1000})],
+		startMs: 1000,
+		endMs: 2000,
+	});
+
+	expect(captions).toEqual([
+		makeCaption('zero-length', 0, 0, {timestampMs: 0}),
+	]);
+});
+
+test('cutCaptions should move pageBreakAfter onto the last kept caption when dropping one', () => {
+	const {captions} = cutCaptions({
+		captions: [
+			makeCaption('Hello ', 0, 1000),
+			makeCaption('um', 1000, 2000, {pageBreakAfter: true}),
+			makeCaption(' world', 2000, 3000),
+		],
+		cutStartMs: 1000,
+		cutEndMs: 2000,
+	});
+
+	expect(captions).toEqual([
+		makeCaption('Hello ', 0, 1000, {pageBreakAfter: true}),
+		makeCaption(' world', 1000, 2000),
+	]);
+});
+
+test('trimCaptions should move pageBreakAfter onto the last kept caption when dropping one', () => {
+	const {captions} = trimCaptions({
+		captions: [
+			makeCaption('kept', 1500, 2000),
+			makeCaption('dropped', 3000, 4000, {pageBreakAfter: true}),
+		],
+		startMs: 1000,
+		endMs: 2500,
+	});
+
+	expect(captions).toEqual([
+		makeCaption('kept', 500, 1000, {pageBreakAfter: true}),
+	]);
+});

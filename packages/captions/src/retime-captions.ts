@@ -14,6 +14,17 @@ const clampTimestamp = (caption: Caption): Caption => {
 	};
 };
 
+// When a caption carrying `pageBreakAfter` is dropped, the break moves onto
+// the last kept caption before it, so downstream pagination (for example
+// `createTikTokStyleCaptions`) keeps the same page boundaries.
+const preservePageBreak = (kept: Caption[], dropped: Caption) => {
+	if (!dropped.pageBreakAfter || kept.length === 0) {
+		return;
+	}
+
+	kept[kept.length - 1] = {...kept[kept.length - 1], pageBreakAfter: true};
+};
+
 const validateCaptions = (captions: Caption[]) => {
 	for (const caption of captions) {
 		if (caption.startMs < 0 || caption.endMs < 0) {
@@ -43,7 +54,8 @@ export type ShiftCaptionsOutput = {
  * Shifts every caption by `offsetMs` (positive or negative), for example to
  * align captions with a `<Sequence>` that starts at an offset. Captions that
  * would end up entirely before zero are dropped; a caption that crosses zero
- * is clamped so it starts at 0.
+ * is clamped so it starts at 0. A zero-length caption sitting exactly at 0
+ * is kept, so shifting by 0 is a no-op.
  */
 export const shiftCaptions = ({
 	captions,
@@ -51,22 +63,29 @@ export const shiftCaptions = ({
 }: ShiftCaptionsInput): ShiftCaptionsOutput => {
 	validateCaptions(captions);
 
-	const shifted = captions
-		.map((caption) => {
-			const startMs = caption.startMs + offsetMs;
-			const endMs = caption.endMs + offsetMs;
+	const shifted: Caption[] = [];
 
-			return {
+	for (const caption of captions) {
+		const rawStart = caption.startMs + offsetMs;
+		const rawEnd = caption.endMs + offsetMs;
+
+		// Entirely before zero: ends below 0, or a caption with positive
+		// length that ends exactly at 0. A zero-length caption at 0 is kept.
+		if (rawEnd < 0 || (rawEnd === 0 && rawStart < 0)) {
+			preservePageBreak(shifted, caption);
+			continue;
+		}
+
+		shifted.push(
+			clampTimestamp({
 				...caption,
-				startMs: Math.max(startMs, 0),
-				endMs: Math.max(endMs, 0),
+				startMs: Math.max(rawStart, 0),
+				endMs: Math.max(rawEnd, 0),
 				timestampMs:
 					caption.timestampMs === null ? null : caption.timestampMs + offsetMs,
-			};
-		})
-		// Drop captions that ended up entirely before zero.
-		.filter((caption) => caption.endMs > 0)
-		.map(clampTimestamp);
+			}),
+		);
+	}
 
 	return {captions: shifted};
 };
@@ -85,7 +104,8 @@ export type TrimCaptionsOutput = {
  * Keeps the part of every caption that overlaps the window
  * [`startMs`, `endMs`), clamps captions at the window boundaries and rebases
  * the result to zero, like `trimBefore` / `trimAfter` on a `<Sequence>`.
- * Captions outside the window are dropped.
+ * Captions outside the window are dropped, except a zero-length caption
+ * sitting exactly at `startMs`, which is kept.
  */
 export const trimCaptions = ({
 	captions,
@@ -102,14 +122,24 @@ export const trimCaptions = ({
 		throw new Error(`endMs (${endMs}) must be greater than startMs (${startMs})`);
 	}
 
-	const trimmed = captions
-		// Keep captions that overlap the window.
-		.filter((caption) => caption.endMs > startMs && caption.startMs < endMs)
-		.map((caption) => {
-			const clampedStart = Math.max(caption.startMs, startMs);
-			const clampedEnd = Math.min(caption.endMs, endMs);
+	const trimmed: Caption[] = [];
 
-			return {
+	for (const caption of captions) {
+		const overlaps = caption.endMs > startMs && caption.startMs < endMs;
+		// A zero-length caption exactly at the window start is kept.
+		const keepAtWindowStart =
+			caption.startMs === caption.endMs && caption.endMs === startMs;
+
+		if (!overlaps && !keepAtWindowStart) {
+			preservePageBreak(trimmed, caption);
+			continue;
+		}
+
+		const clampedStart = Math.max(caption.startMs, startMs);
+		const clampedEnd = Math.min(caption.endMs, endMs);
+
+		trimmed.push(
+			clampTimestamp({
 				...caption,
 				// Rebase the window to zero.
 				startMs: clampedStart - startMs,
@@ -117,13 +147,11 @@ export const trimCaptions = ({
 				timestampMs:
 					caption.timestampMs === null
 						? null
-						: Math.min(
-								Math.max(caption.timestampMs, clampedStart),
-								clampedEnd,
-							) - startMs,
-			};
-		})
-		.map(clampTimestamp);
+						: Math.min(Math.max(caption.timestampMs, clampedStart), clampedEnd) -
+							startMs,
+			}),
+		);
+	}
 
 	return {captions: trimmed};
 };
@@ -190,6 +218,7 @@ export const cutCaptions = ({
 
 		if (caption.startMs >= cutStartMs && caption.endMs <= cutEndMs) {
 			// Entirely inside the cut: drop.
+			preservePageBreak(result, caption);
 			continue;
 		}
 

@@ -1,0 +1,74 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-captions-cut-captions.png
+title: cutCaptions()
+crumb: '@remotion/captions'
+---
+
+# cutCaptions()<AvailableFrom v="4.0.550"/>
+
+Removes a segment from the middle of a [`Caption`](/docs/captions/caption) array and ripples everything after it earlier, like cutting a filler segment out of a timeline.
+
+```tsx twoslash title="Example usage"
+import {cutCaptions, Caption} from '@remotion/captions';
+
+const captions: Caption[] = [
+  {
+    text: 'Hello',
+    startMs: 0,
+    endMs: 1000,
+    timestampMs: 500,
+    confidence: 1,
+  },
+  {
+    text: 'um',
+    startMs: 1000,
+    endMs: 2000,
+    timestampMs: 1500,
+    confidence: 1,
+  },
+  {
+    text: 'world',
+    startMs: 2000,
+    endMs: 3000,
+    timestampMs: 2500,
+    confidence: 1,
+  },
+];
+
+const cut = cutCaptions({captions, cutStartMs: 1000, cutEndMs: 2000});
+// "um" is dropped, "world" now runs from 1000 to 2000
+```
+
+## API
+
+### `captions`
+
+An array of [`Caption`](/docs/captions/caption) items. Captions with negative times, or with `endMs` before `startMs`, throw an error.
+
+### `cutStartMs`
+
+The start of the segment to remove in milliseconds. Must not be negative.
+
+### `cutEndMs`
+
+The end of the segment to remove in milliseconds. Must be greater than `cutStartMs`.
+
+The cut is half-open: captions entirely inside [`cutStartMs`, `cutEndMs`) are dropped, captions overlapping a cut boundary are clamped to it, and a caption spanning the whole cut is shortened by the cut duration. Everything after the cut is rippled earlier by the cut duration.
+
+`timestampMs` is transformed alongside `startMs` and `endMs` and clamped into each caption's range. If a dropped caption had `pageBreakAfter: true`, the marker moves onto the last kept caption before it, unless no caption is kept before it.
+
+## Return value
+
+An object with a `captions` property containing the [`Caption`](/docs/captions/caption) array after the cut.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs bun serverlessFunctions clientSideRendering serverSideRendering player studio />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/captions/src/retime-captions.ts)
+- [`shiftCaptions()`](/docs/captions/shift-captions)
+- [`trimCaptions()`](/docs/captions/trim-captions)
+- [`scaleCaptionSpeed()`](/docs/captions/scale-caption-speed)
+- [`@remotion/captions`](/docs/captions/api)

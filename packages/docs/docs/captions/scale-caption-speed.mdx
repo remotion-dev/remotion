@@ -1,0 +1,54 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-captions-scale-caption-speed.png
+title: scaleCaptionSpeed()
+crumb: '@remotion/captions'
+---
+
+# scaleCaptionSpeed()<AvailableFrom v="4.0.550"/>
+
+Scales caption times for a non-1x [`playbackRate`](/docs/player/player#playbackrate): a `factor` of 2 halves every timestamp, a `factor` of 0.5 doubles them.
+
+```tsx twoslash title="Example usage"
+import {scaleCaptionSpeed, Caption} from '@remotion/captions';
+
+const captions: Caption[] = [
+  {
+    text: 'Hello',
+    startMs: 0,
+    endMs: 1000,
+    timestampMs: 500,
+    confidence: 1,
+  },
+];
+
+const faster = scaleCaptionSpeed({captions, factor: 2});
+// faster.captions[0]: startMs 0, endMs 500
+```
+
+## API
+
+### `captions`
+
+An array of [`Caption`](/docs/captions/caption) items. Captions with negative times, or with `endMs` before `startMs`, throw an error.
+
+### `factor`
+
+The playback rate to scale by. Must be a positive finite number. Values greater than 1 shorten the caption times, values between 0 and 1 lengthen them.
+
+Times are rounded to whole milliseconds. `timestampMs` is scaled alongside `startMs` and `endMs` and clamped into each caption's range.
+
+## Return value
+
+An object with a `captions` property containing the scaled [`Caption`](/docs/captions/caption) array.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs bun serverlessFunctions clientSideRendering serverSideRendering player studio />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/captions/src/retime-captions.ts)
+- [`shiftCaptions()`](/docs/captions/shift-captions)
+- [`trimCaptions()`](/docs/captions/trim-captions)
+- [`cutCaptions()`](/docs/captions/cut-captions)
+- [`@remotion/captions`](/docs/captions/api)

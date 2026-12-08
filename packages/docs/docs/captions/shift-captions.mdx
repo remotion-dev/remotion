@@ -1,0 +1,56 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-captions-shift-captions.png
+title: shiftCaptions()
+crumb: '@remotion/captions'
+---
+
+# shiftCaptions()<AvailableFrom v="4.0.550"/>
+
+Shifts every caption in a [`Caption`](/docs/captions/caption) array by a signed millisecond offset, for example to align captions with a [`<Sequence>`](/docs/sequence) that starts at an offset.
+
+```tsx twoslash title="Example usage"
+import {shiftCaptions, Caption} from '@remotion/captions';
+
+const captions: Caption[] = [
+  {
+    text: 'Hello',
+    startMs: 0,
+    endMs: 1000,
+    timestampMs: 500,
+    confidence: 1,
+  },
+];
+
+const shifted = shiftCaptions({captions, offsetMs: 2000});
+// shifted.captions[0]: startMs 2000, endMs 3000
+```
+
+## API
+
+### `captions`
+
+An array of [`Caption`](/docs/captions/caption) items. Captions with negative times, or with `endMs` before `startMs`, throw an error.
+
+### `offsetMs`
+
+The amount to shift by, in milliseconds. May be negative.
+
+Captions that would end up entirely before zero are dropped. A caption that crosses zero is clamped so it starts at 0. A zero-length caption sitting exactly at 0 is kept, so shifting by 0 is a no-op.
+
+`timestampMs` is shifted alongside `startMs` and `endMs` and clamped into each caption's range. If a dropped caption had `pageBreakAfter: true`, the marker moves onto the last kept caption before it, unless no caption is kept before it.
+
+## Return value
+
+An object with a `captions` property containing the shifted [`Caption`](/docs/captions/caption) array.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs bun serverlessFunctions clientSideRendering serverSideRendering player studio />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/captions/src/retime-captions.ts)
+- [`trimCaptions()`](/docs/captions/trim-captions)
+- [`cutCaptions()`](/docs/captions/cut-captions)
+- [`scaleCaptionSpeed()`](/docs/captions/scale-caption-speed)
+- [`@remotion/captions`](/docs/captions/api)
