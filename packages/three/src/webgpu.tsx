@@ -137,7 +137,6 @@ export const ThreeWebGPUCanvas = forwardRef<
 			{...props}
 			gl={createWebGPURenderer}
 			FrameRenderer={WebGPUFrameRenderer}
-			advanceOnCreated={false}
 			documentationLink="https://www.remotion.dev/docs/three-webgpu-canvas"
 		/>
 	);

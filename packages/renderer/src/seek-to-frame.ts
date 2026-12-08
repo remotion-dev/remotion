@@ -225,6 +225,28 @@ export const seekToFrame = async ({
 	});
 	await waitForReady({page, timeoutInMilliseconds, frame, indent, logLevel});
 	if (videoEnabled) {
-		await page.evaluate('document.fonts.ready.then(() => true)');
+		const {value: ready} = await puppeteerEvaluateWithCatchAndTimeout<boolean>({
+			page,
+			frame,
+			timeoutInMilliseconds,
+			args: [],
+			pageFunction: async () => {
+				await document.fonts.ready;
+				window.remotion_beforeFrameCaptureCallbacks?.forEach((draw) => draw());
+				return (
+					window.remotion_renderReady &&
+					window.remotion_cancelledError === undefined
+				);
+			},
+		});
+		if (!ready) {
+			await waitForReady({
+				page,
+				timeoutInMilliseconds,
+				frame,
+				indent,
+				logLevel,
+			});
+		}
 	}
 };

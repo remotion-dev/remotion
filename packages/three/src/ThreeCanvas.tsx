@@ -2,6 +2,7 @@ import type {RootState} from '@react-three/fiber';
 import {Canvas, useThree} from '@react-three/fiber';
 import React, {
 	useCallback,
+	useContext,
 	useEffect,
 	useLayoutEffect,
 	useRef,
@@ -38,7 +39,6 @@ export type ThreeCanvasFrameRendererProps = {
 type ThreeCanvasInternalsProps = Omit<ThreeCanvasProps, 'ref'> & {
 	readonly canvasRef: React.Ref<HTMLCanvasElement>;
 	readonly FrameRenderer: React.ComponentType<ThreeCanvasFrameRendererProps>;
-	readonly advanceOnCreated: boolean;
 	readonly documentationLink: string;
 };
 
@@ -60,13 +60,43 @@ const Scale = ({
 };
 
 const ManualFrameRenderer = ({onRendered}: ThreeCanvasFrameRendererProps) => {
-	const {advance} = useThree();
+	const get = useThree((state) => state.get);
+	const scope = useContext(Internals.DelayRenderContextType) ?? window;
 	const frame = useCurrentFrame();
 
 	useEffect(() => {
-		advance(performance.now());
+		const callbacks = scope.remotion_beforeFrameCaptureCallbacks;
+		const state = get();
+		// A useFrame subscriber may release a delayRender handle in its first draw.
+		const advancedSubscribers =
+			state.internal.subscribers.length > 0
+				? new Set(state.internal.subscribers)
+				: null;
+		if (!callbacks || advancedSubscribers) {
+			state.advance(performance.now());
+		}
+
+		const draw = () => {
+			const current = get();
+			if (
+				advancedSubscribers &&
+				current.internal.priority === 0 &&
+				current.internal.subscribers.every((subscriber) =>
+					advancedSubscribers.has(subscriber),
+				)
+			) {
+				current.gl.render(current.scene, current.camera);
+			} else {
+				current.advance(performance.now());
+			}
+		};
+
+		callbacks?.add(draw);
 		onRendered();
-	}, [frame, advance, onRendered]);
+		return () => {
+			callbacks?.delete(draw);
+		};
+	}, [frame, get, onRendered, scope]);
 
 	return null;
 };
@@ -82,7 +112,6 @@ const ThreeCanvasContent = (props: ThreeCanvasInternalsProps) => {
 		frameloop,
 		onCreated,
 		FrameRenderer,
-		advanceOnCreated,
 		documentationLink: _,
 		...rest
 	} = props;
@@ -124,10 +153,6 @@ const ThreeCanvasContent = (props: ThreeCanvasInternalsProps) => {
 
 	const remotion_onCreated: typeof onCreated = useCallback(
 		(state: RootState) => {
-			if (isRendering && videoEnabled && advanceOnCreated) {
-				state.advance(performance.now());
-			}
-
 			created.current = true;
 			if (createdHold.current !== null) {
 				continueRender(createdHold.current);
@@ -136,11 +161,11 @@ const ThreeCanvasContent = (props: ThreeCanvasInternalsProps) => {
 
 			onCreated?.(state);
 		},
-		[onCreated, continueRender, isRendering, videoEnabled, advanceOnCreated],
+		[onCreated, continueRender],
 	);
 
 	useLayoutEffect(() => {
-		if (!isRendering || !videoEnabled || frame === 0) {
+		if (!isRendering || !videoEnabled) {
 			return;
 		}
 
@@ -174,10 +199,10 @@ const ThreeCanvasContent = (props: ThreeCanvasInternalsProps) => {
 			>
 				<Scale width={width} height={height} />
 				<Internals.RemotionContextProvider contexts={contexts}>
+					{children}
 					{isRendering && videoEnabled ? (
 						<FrameRenderer onRendered={handleRendered} />
 					) : null}
-					{children}
 				</Internals.RemotionContextProvider>
 			</Canvas>
 		</SuspenseLoader>
@@ -261,7 +286,6 @@ export const ThreeCanvas = React.forwardRef<
 			canvasRef={ref}
 			{...props}
 			FrameRenderer={ManualFrameRenderer}
-			advanceOnCreated
 			documentationLink="https://www.remotion.dev/docs/three-canvas"
 		/>
 	);

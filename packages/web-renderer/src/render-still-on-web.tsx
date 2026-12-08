@@ -25,7 +25,7 @@ import {
 } from './render-still-screenshot-task';
 import {createLayer, type HtmlInCanvasLayerOutcome} from './take-screenshot';
 import {validateScale} from './validate-scale';
-import {waitForReady} from './wait-for-ready';
+import {prepareFrameForCapture, waitForReady} from './wait-for-ready';
 
 export type {
 	RenderStillOnWebEncodeOptions,
@@ -244,7 +244,7 @@ async function internalRenderImagesOnWeb<
 			timeUpdater.current!.update(frame);
 		}
 
-		await waitForRenderReady();
+		await prepareFrameForCapture(delayRenderScope, waitForRenderReady);
 
 		if (signal?.aborted) {
 			throw new Error(`${apiName}() was cancelled`);

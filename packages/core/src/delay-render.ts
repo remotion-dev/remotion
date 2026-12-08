@@ -22,6 +22,7 @@ export {
 } from './delay-render-constants.js';
 
 export type DelayRenderScope = {
+	remotion_beforeFrameCaptureCallbacks?: Set<() => void>;
 	remotion_renderReady: boolean;
 	remotion_delayRenderTimeouts: {
 		[key: string]: {

@@ -57,7 +57,7 @@ import {createThrottledProgressCallback} from './throttle-progress';
 import {getEncodedDimensions} from './validate-dimensions';
 import {validateScale} from './validate-scale';
 import {validateVideoFrame, type OnFrameCallback} from './validate-video-frame';
-import {waitForReady} from './wait-for-ready';
+import {prepareFrameForCapture, waitForReady} from './wait-for-ready';
 import {cleanupStaleOpfsFiles, createWebFsTarget} from './web-fs-target';
 
 export type InputPropsIfHasProps<
@@ -635,7 +635,11 @@ const internalRenderMediaOnWeb = async <
 
 			timeUpdater.current?.update(frame);
 
-			await waitForRenderReady();
+			if (videoEnabled) {
+				await prepareFrameForCapture(delayRenderScope, waitForRenderReady);
+			} else {
+				await waitForRenderReady();
+			}
 
 			if (signal?.aborted) {
 				throw new Error('renderMediaOnWeb() was cancelled');

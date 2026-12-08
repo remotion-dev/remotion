@@ -264,6 +264,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	});
 
 	const delayRenderScope: DelayRenderScope = {
+		remotion_beforeFrameCaptureCallbacks: new Set(),
 		remotion_renderReady: true,
 		remotion_delayRenderTimeouts: {},
 		remotion_puppeteerTimeout: delayRenderTimeoutInMilliseconds,

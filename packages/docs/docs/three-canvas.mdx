@@ -66,9 +66,9 @@ The height of the canvas in pixels. Required.
 
 ## `frameloop` behavior during rendering
 
-During rendering, `<ThreeCanvas>` overrides the `frameloop` prop to `'never'` regardless of what you pass. This means the Three.js scene will not re-render on its own — it is only re-rendered on demand via `advance()`.
+During rendering, `<ThreeCanvas>` sets `frameloop="never"`. From v4.0.550, Remotion draws the scene after the frame's [`delayRender()`](/docs/delay-render) handles clear and before it captures the image. For custom async loaders, keep a handle open until the loaded object or texture has been applied to the scene.
 
-If you update textures asynchronously (e.g. from a [`<Video>`](/docs/media/video) `onVideoFrame` callback), you must call `advance(performance.now())` instead of `invalidate()` to synchronously re-render the scene before the frame is captured. See [Using a video as a texture](/docs/videos/as-threejs-texture) for a full example.
+When using [`<Video>`](/docs/media/video), update the texture inside [`onVideoFrame`](/docs/media/video#onvideoframe). On v4.0.549 and earlier, also call `advance(performance.now())` inside that callback during rendering. See [Using a video as a texture](/docs/videos/as-threejs-texture) for an example.
 
 ## Note on `<Sequence>`
 

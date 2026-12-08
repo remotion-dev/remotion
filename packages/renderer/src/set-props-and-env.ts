@@ -135,6 +135,7 @@ const innerSetPropsAndEnv = async ({
 			window.remotion_proxyPort = port;
 			window.remotion_audioEnabled = audEnabled;
 			window.remotion_videoEnabled = vidEnabled;
+			window.remotion_beforeFrameCaptureCallbacks = new Set();
 			window.remotion_logLevel = level;
 
 			window.alert = (message) => {
