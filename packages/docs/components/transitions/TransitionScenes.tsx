@@ -1,5 +1,6 @@
 import React from 'react';
 import {AbsoluteFill, Img} from 'remotion';
+import {TileSceneA, TileSceneB} from './TileScenes';
 
 const sceneStyle: React.CSSProperties = {
 	justifyContent: 'center',
@@ -24,10 +25,14 @@ const letterStyle: React.CSSProperties = {
 };
 
 export const SceneA: React.FC<{readonly small: boolean}> = ({small}) => {
+	if (small) {
+		return <TileSceneA />;
+	}
+
 	return (
 		<AbsoluteFill style={sceneStyle}>
 			<Img
-				src={`https://remotion.media/transition-bg-blue${small ? '-small' : ''}.jpg`}
+				src="https://remotion.media/transition-bg-blue.jpg"
 				crossOrigin="anonymous"
 				style={backgroundImageStyle}
 				alt=""
@@ -38,10 +43,14 @@ export const SceneA: React.FC<{readonly small: boolean}> = ({small}) => {
 };
 
 export const SceneB: React.FC<{readonly small: boolean}> = ({small}) => {
+	if (small) {
+		return <TileSceneB />;
+	}
+
 	return (
 		<AbsoluteFill style={sceneStyle}>
 			<Img
-				src={`https://remotion.media/transition-bg-pink${small ? '-small' : ''}.jpg`}
+				src="https://remotion.media/transition-bg-pink.jpg"
 				crossOrigin="anonymous"
 				style={backgroundImageStyle}
 				alt=""

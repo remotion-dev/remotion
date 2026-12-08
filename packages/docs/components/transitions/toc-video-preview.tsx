@@ -5,26 +5,28 @@ import {
 	presentationCompositionWidth,
 } from '../TableOfContents/transitions/presentations';
 
-export const CrosswarpTocPreview: React.FC = () => {
+export const TocVideoPreview: React.FC<{
+	readonly slug: string;
+	readonly stillTimeInSeconds: number;
+}> = ({slug, stillTimeInSeconds}) => {
 	const tileHeight = 60;
 	const tileWidth =
 		(tileHeight * presentationCompositionWidth) / presentationCompositionHeight;
-	const sharedStyle: React.CSSProperties = {
-		width: tileWidth,
-		height: tileHeight,
-		flex: 'none',
-		borderRadius: 6,
-		display: 'block',
-		objectFit: 'cover',
-	};
 
 	return (
 		<video
 			muted
 			playsInline
 			preload="auto"
-			src={staticFile('img/crosswarp-transition-thumb.mp4')}
-			style={sharedStyle}
+			src={`${staticFile(`img/${slug}-transition-thumb.mp4`)}#t=${stillTimeInSeconds}`}
+			style={{
+				width: tileWidth,
+				height: tileHeight,
+				flex: 'none',
+				borderRadius: 6,
+				display: 'block',
+				objectFit: 'cover',
+			}}
 			onPointerEnter={(event) => {
 				const video = event.currentTarget;
 				video.currentTime = 0;
@@ -33,7 +35,7 @@ export const CrosswarpTocPreview: React.FC = () => {
 			onPointerLeave={(event) => {
 				const video = event.currentTarget;
 				video.pause();
-				video.currentTime = 0;
+				video.currentTime = stillTimeInSeconds;
 			}}
 		/>
 	);
