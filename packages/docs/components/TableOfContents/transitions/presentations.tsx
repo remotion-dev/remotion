@@ -109,7 +109,7 @@ export const presentations: {
 		name: 'dissolve()',
 		description: 'Burn through the previous scene with a glowing edge',
 		htmlInCanvas: true,
-		preview: () => <TocVideoPreview slug="dissolve" stillTimeInSeconds={0.5} />,
+		preview: () => <TocVideoPreview slug="dissolve" stillTimeInSeconds={0.7} />,
 	},
 	{
 		slug: 'dreamy-zoom',
@@ -117,7 +117,7 @@ export const presentations: {
 		description: 'Zoom through a white flash with gentle rotation',
 		htmlInCanvas: true,
 		preview: () => (
-			<TocVideoPreview slug="dreamy-zoom" stillTimeInSeconds={0.7} />
+			<TocVideoPreview slug="dreamy-zoom" stillTimeInSeconds={0.8} />
 		),
 	},
 	{
