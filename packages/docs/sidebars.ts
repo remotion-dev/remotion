@@ -282,6 +282,7 @@ const sidebars: SidebarsConfig = {
 				'captions/parse-srt',
 				'captions/parse-vtt',
 				'captions/serialize-srt',
+				'captions/serialize-vtt',
 				'captions/create-tiktok-style-captions',
 			],
 		},
