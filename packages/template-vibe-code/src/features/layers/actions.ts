@@ -1,0 +1,350 @@
+import {
+  getCanvasSelectionItemKey,
+  getCanvasSequenceReorderSelection,
+  type CanvasSelectionInteraction,
+  type CanvasSequencePropChange,
+} from "@remotion/sdk";
+import {
+  addElement,
+  createElement,
+  deleteNodes as deleteNodesCodemod,
+  duplicateNodes as duplicateNodesCodemod,
+  reorderNodes as reorderNodesCodemod,
+  splitSequences,
+  updateNodeProps,
+  wrapNode,
+  type CodemodElement,
+  type NodeReference,
+  type SequencePropUpdate,
+} from "@remotion/codemods";
+import type { InteractivitySchema } from "remotion";
+import type { ActionCore } from "../editor/use-editor-actions";
+import { areSiblingNodes, getNodeReference, type Layer } from "./layers";
+import { commitNodeChanges } from "./node-changes";
+
+export const createLayerActions = (core: ActionCore) => {
+  const {
+    ref,
+    notify,
+    notifyError,
+    applyCodemod,
+    applyPreviewedCodemod,
+    resolveNode,
+    requireComposition,
+    currentFrame,
+  } = core;
+
+  const addElementAtPlayhead = (getElement: () => CodemodElement) => {
+    try {
+      const { activeComposition, compositionFile } = requireComposition();
+      const sequence = createElement({
+        component: "Sequence",
+        importPath: "remotion",
+        props: { from: currentFrame() },
+        children: [getElement()],
+      });
+      return applyCodemod((project) =>
+        addElement({
+          project,
+          element: sequence,
+          target: {
+            type: "composition",
+            compositionFile,
+            compositionId: activeComposition.id,
+          },
+        }),
+      );
+    } catch (error) {
+      notifyError(error);
+      return false;
+    }
+  };
+
+  return {
+    deleteNodes: (nodes: NodeReference[]) =>
+      applyCodemod((project) =>
+        deleteNodesCodemod({ project, nodes: nodes.map(resolveNode) }),
+      ),
+    duplicateNodes: (nodes: NodeReference[]) =>
+      applyCodemod((project) =>
+        duplicateNodesCodemod({ project, nodes: nodes.map(resolveNode) }),
+      ),
+    splitLayersAtPlayhead: (layers: Layer[]) => {
+      const frame = currentFrame();
+      const videoConfig = {
+        width: ref.current.compositionWidth,
+        height: ref.current.compositionHeight,
+        fps: ref.current.compositionFps,
+        durationInFrames: ref.current.compositionDurationInFrames,
+      };
+      const splits = layers.flatMap((layer) => {
+        const node = getNodeReference(layer.selectionItem);
+        if (!node) return [];
+        const { track } = layer;
+        return [
+          {
+            node,
+            frame:
+              track.localStart +
+              (frame - track.cascadedStart) * track.keyframePlaybackRate,
+            videoConfig:
+              track.sequence.controls?.videoConfigValues ?? videoConfig,
+          },
+        ];
+      });
+      return applyCodemod((project) => {
+        const uniqueSplits = new Map<string, (typeof splits)[number]>();
+        for (const split of splits) {
+          const key = JSON.stringify([
+            split.node.filePath,
+            split.node.nodePath,
+          ]);
+          const existing = uniqueSplits.get(key);
+          if (existing && existing.frame !== split.frame) {
+            throw new Error(
+              "Selected instances share source code but have different split points.",
+            );
+          }
+          uniqueSplits.set(key, split);
+        }
+        return splitSequences({
+          project,
+          splits: [...uniqueSplits.values()].map((split) => ({
+            ...split,
+            node: resolveNode(split.node),
+          })),
+        });
+      });
+    },
+    wrapNode: (node: NodeReference, wrapper: "Sequence" | "AbsoluteFill") =>
+      applyCodemod((project) =>
+        wrapNode({
+          project,
+          node: resolveNode(node),
+          wrapper: createElement({
+            component: wrapper,
+            importPath: "remotion",
+          }),
+        }),
+      ),
+    moveSelectedNodesOneStep: (
+      node: NodeReference,
+      direction: "up" | "down",
+    ) => {
+      const draggedLayer = ref.current.layers.find(
+        (layer) =>
+          layer.source?.filePath === node.filePath &&
+          JSON.stringify(layer.source.nodePath) ===
+            JSON.stringify(node.nodePath),
+      );
+      const selectedNodePathInfos = draggedLayer
+        ? getCanvasSequenceReorderSelection({
+            draggedItem: draggedLayer.selectionItem,
+            selectedItems:
+              ref.current.host?.controller.selection.getSnapshot()
+                .selectedItems ?? [],
+          })
+        : [];
+      const nodesToMove = selectedNodePathInfos.map((info) => {
+        const layer = ref.current.layers.find(
+          (candidate) =>
+            getCanvasSelectionItemKey(candidate.selectionItem) ===
+            getCanvasSelectionItemKey({
+              type: "sequence",
+              nodePathInfo: info,
+            }),
+        );
+        return layer?.source &&
+          info.numberOfSequencesWithThisNodePath === 1 &&
+          areSiblingNodes(layer.source, node)
+          ? layer.source
+          : null;
+      });
+      if (nodesToMove.some((selectedNode) => selectedNode === null)) {
+        notify("Selected clips must be unique JSX siblings to reorder.");
+        return false;
+      }
+
+      const moving = nodesToMove.length > 0 ? nodesToMove : [node];
+      const siblings = ref.current.layers
+        .map((layer) => layer.source)
+        .filter(
+          (source): source is NonNullable<typeof source> =>
+            source !== null && areSiblingNodes(source, node),
+        )
+        .filter(
+          (source, index, all) =>
+            all.findIndex(
+              (other) =>
+                JSON.stringify(other.nodePath) ===
+                JSON.stringify(source.nodePath),
+            ) === index,
+        );
+      const selectedIndexes = moving.map((selectedNode) =>
+        siblings.findIndex(
+          (sibling) =>
+            JSON.stringify(sibling.nodePath) ===
+            JSON.stringify(selectedNode!.nodePath),
+        ),
+      );
+      const target =
+        siblings[
+          direction === "up"
+            ? Math.min(...selectedIndexes) - 1
+            : Math.max(...selectedIndexes) + 1
+        ];
+      if (selectedIndexes.some((index) => index === -1) || !target) {
+        notify("This layer cannot be moved further.");
+        return false;
+      }
+
+      return applyCodemod((project) =>
+        reorderNodesCodemod({
+          project,
+          nodes: (moving as NodeReference[]).map(resolveNode),
+          target: resolveNode(target),
+          position: direction === "up" ? "before" : "after",
+        }),
+      );
+    },
+    reorderNodes: (
+      nodes: NodeReference[],
+      target: NodeReference,
+      position: "before" | "after",
+    ) =>
+      applyCodemod((project) =>
+        reorderNodesCodemod({
+          project,
+          nodes: nodes.map(resolveNode),
+          target: resolveNode(target),
+          position,
+        }),
+      ),
+    updateNodeProps: (
+      node: NodeReference,
+      updates: SequencePropUpdate[],
+      schema: InteractivitySchema | null,
+    ) => {
+      const videoConfig = {
+        width: ref.current.compositionWidth,
+        height: ref.current.compositionHeight,
+        fps: ref.current.compositionFps,
+        durationInFrames: ref.current.compositionDurationInFrames,
+      };
+      return applyCodemod((project) =>
+        updateNodeProps({
+          project,
+          node: resolveNode(node),
+          updates,
+          schema: schema ?? undefined,
+          videoConfig,
+        }),
+      );
+    },
+    previewLayerProps: (layer: Layer, values: Record<string, unknown>) => {
+      const overrides = ref.current.host?.sourceVersions.overrides;
+      if (!overrides || layer.track.nodePathInfo === null) {
+        return;
+      }
+
+      for (const [key, value] of Object.entries(values)) {
+        overrides.set(layer.nodePathInfo, key, {
+          type: "static",
+          value,
+        });
+      }
+    },
+    cancelLayerPreview: (layer: Layer) => {
+      ref.current.host?.sourceVersions.overrides.clear(layer.nodePathInfo);
+    },
+    commitLayerProps: (
+      layer: Layer,
+      updates: SequencePropUpdate[],
+      schema: InteractivitySchema | null,
+    ) => {
+      const node = getNodeReference(layer.selectionItem);
+      if (!node) {
+        ref.current.host?.sourceVersions.overrides.clear(layer.nodePathInfo);
+        return false;
+      }
+
+      const videoConfig = layer.track.sequence.controls?.videoConfigValues ?? {
+        width: ref.current.compositionWidth,
+        height: ref.current.compositionHeight,
+        fps: ref.current.compositionFps,
+        durationInFrames: ref.current.compositionDurationInFrames,
+      };
+      return applyPreviewedCodemod([layer.nodePathInfo], (project) =>
+        updateNodeProps({
+          project,
+          node: resolveNode(node),
+          updates,
+          schema: schema ?? undefined,
+          videoConfig,
+        }),
+      );
+    },
+    commitSequencePropChanges: (changes: readonly CanvasSequencePropChange[]) =>
+      commitNodeChanges(core, changes, false),
+    renameNode: (node: NodeReference, name: string) =>
+      applyCodemod((project) =>
+        updateNodeProps({
+          project,
+          node: resolveNode(node),
+          updates: [
+            {
+              key: "name",
+              value: name.trim() === "" ? undefined : name.trim(),
+              defaultValue: null,
+            },
+          ],
+        }),
+      ),
+    addSolid: () =>
+      addElementAtPlayhead(() =>
+        createElement({
+          component: "Solid",
+          importPath: "remotion",
+          props: {
+            width: ref.current.compositionWidth,
+            height: ref.current.compositionHeight,
+            color: "gray",
+            style: { position: "absolute" },
+          },
+        }),
+      ),
+    addMedia: (type: "image" | "video" | "audio", src: string) =>
+      addElementAtPlayhead(() =>
+        type === "image"
+          ? createElement({
+              component: "CanvasImage",
+              importPath: "remotion",
+              props: { src },
+            })
+          : createElement({
+              component: type === "video" ? "Video" : "Audio",
+              importPath: "@remotion/media",
+              props: { src },
+            }),
+      ),
+    addComponent: (importName: string, importPath: string) =>
+      addElementAtPlayhead(() =>
+        createElement({ component: importName, importPath }),
+      ),
+    selectLayer: (layer: Layer, interaction: CanvasSelectionInteraction) => {
+      const { host, layers } = ref.current;
+      host?.controller.selection.select(
+        layer.selectionItem,
+        interaction,
+        layers.map((item) => item.selectionItem),
+      );
+    },
+    selectAll: () => {
+      const { host, layers } = ref.current;
+      host?.controller.selection.setSelectedItems(
+        layers.map((layer) => layer.selectionItem),
+      );
+    },
+    clearSelection: () => ref.current.host?.controller.selection.clear(),
+  };
+};

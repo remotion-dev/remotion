@@ -26,14 +26,14 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-The starter project lives in `src/remotion`. It is a regular Remotion project:
+The initial state of a new project lives in `src/features/project/initial-state`. It is a regular Remotion project:
 
 ```bash
-npx remotion studio      # open the starter project in Remotion Studio
+npx remotion studio      # open the initial state in Remotion Studio
 npx remotion render      # render it with the CLI
 ```
 
-A new project in the editor starts as a copy of these files and is then kept in the storage of the browser, see [Where the files live](#where-the-files-live). Edits made in the editor are not written back to `src/remotion`, and later changes to `src/remotion` only reach projects that are created afterwards. `?host=memory` loads the files from `src/remotion` on every reload.
+A new project in the editor starts as a copy of these files, placed below `src/remotion` of the project, and is then kept in the storage of the browser, see [Where the files live](#where-the-files-live). Edits made in the editor are not written back to `src/features/project/initial-state`, and later changes to it only reach projects that are created afterwards. `?host=memory` loads the initial state on every reload.
 
 ## How it works
 
@@ -52,12 +52,11 @@ A new project in the editor starts as a copy of these files and is then kept in 
 ```
 
 - `src/app` – the Next.js App Router page, which picks the host.
-- `src/editor` – the editor UI. It takes a `document` and has no Next.js imports. `state/` holds the reducer (layout, playback settings, compile status), `hooks/` connect the preview iframe, the compiler and the player, `model/` contains the pure logic (composition parsing, layer ↔ source resolution, schemas) and `components/` the panels.
-- `src/document` – the project document: the files as the editor sees them, the undo history of the session and the queue of writes to the host.
-- `src/hosts` – the host adapters, see [Where the files live](#where-the-files-live).
-- `src/agent` – the tools that coding agents can call, their registration, and the agent panel of the web app.
-- `src/preview` – the code that runs inside the preview iframe. It is bundled separately by `scripts/build-preview.mjs` (esbuild) because Fast Refresh needs a development build of React, which Next.js does not ship to the browser. `bridge.ts` defines the API the editor uses to talk to the iframe. The same script copies the compiler worker and WebAssembly files to `public/compiler`.
-- `src/remotion` – the Remotion project.
+- `src/features` – one folder per feature, each with its components, state, actions and tests: `project`, `preview`, `layers`, `timeline`, `inspector`, `compositions`, `code-editor`, `playback`, `render`, `shortcuts` and `agent`. `editor` is the shell: layout, top bar, notices, and the store and actions that the features plug into. It takes a `document` and has no Next.js imports.
+- `src/features/project` – the project document (the files as the editor sees them, the undo history of the session and the queue of writes to the host), the host adapters and the initial state of a new project, see [Where the files live](#where-the-files-live).
+- `src/features/preview` – the code that runs inside the preview iframe. It is bundled separately by `scripts/build-preview.mjs` (esbuild) because Fast Refresh needs a development build of React, which Next.js does not ship to the browser. `bridge.ts` defines the API the editor uses to talk to the iframe. The same script copies the compiler worker and WebAssembly files to `public/compiler`.
+- `src/features/agent` – the tools that coding agents can call, their registration, and the agent panel of the web app.
+- `src/components` and `src/lib` – what several features share.
 
 ### Why an iframe?
 
@@ -71,7 +70,7 @@ The browser bundler compiles with WebAssembly and shared memory, which requires 
 
 The browser bundler records where every JSX element was written, and the Canvas exposes that location for each mounted sequence through [`getCanvasSequenceSourceLocation()`](https://www.remotion.dev/docs/sdk/get-canvas-sequence-source-location). The editor looks the location up in the compiled files with `getNodes()` and registers the resulting node paths with [`controller.setSequenceNodePaths()`](https://www.remotion.dev/docs/sdk/create-canvas-controller#setsequencenodepaths), so selection, the timeline and the inspector all refer to the same source node — also for elements rendered in a `.map()` loop. Elements created by dependencies have no source location and are shown but not editable.
 
-The preview is always a moment behind the files: an edit is written right away, but the canvas shows it only after the project was compiled again. `createSourceVersionTracker()` in `src/preview/source-versions.ts` bridges that gap on top of the Canvas controller. The editor gives every state of the files a version name (`getSourceVersion()` in `src/editor/model/project.ts`) and reports each change with `sourceVersions.queueChange()`: a codemod passes its `nodePathRemappings`, while typing, undo and changes made outside the editor name the files they rewrote. When a compiled bundle is applied, `sourceVersions.setMounted()` says which version the preview now shows, and the tracker applies the remappings up to it to the Canvas. In between, `sourceVersions.getCurrentNode()` translates a layer of the preview to its node in the current files, so a second edit can follow before the first one is compiled. The tracker also remembers the selection of every version, which is why undo and redo bring the selection back.
+The preview is always a moment behind the files: an edit is written right away, but the canvas shows it only after the project was compiled again. `createSourceVersionTracker()` in `src/features/preview/source-versions.ts` bridges that gap on top of the Canvas controller. The editor gives every state of the files a version name (`getSourceVersion()` in `src/features/project/project-files.ts`) and reports each change with `sourceVersions.queueChange()`: a codemod passes its `nodePathRemappings`, while typing, undo and changes made outside the editor name the files they rewrote. When a compiled bundle is applied, `sourceVersions.setMounted()` says which version the preview now shows, and the tracker applies the remappings up to it to the Canvas. In between, `sourceVersions.getCurrentNode()` translates a layer of the preview to its node in the current files, so a second edit can follow before the first one is compiled. The tracker also remembers the selection of every version, which is why undo and redo bring the selection back.
 
 ### Live previews
 
@@ -89,7 +88,7 @@ The lines between keyframes come from [`getCanvasKeyframeEasingSegments()`](http
 
 ## Where the files live
 
-The editor is controlled: it renders the files of a `ProjectDocument` (`src/document/project-document.ts`) and commits every edit to it. The document writes each change to a host and applies what the host reports back. A host is three functions (`src/hosts/types.ts`):
+The editor is controlled: it renders the files of a `ProjectDocument` (`src/features/project/project-document.ts`) and commits every edit to it. The document writes each change to a host and applies what the host reports back. A host is three functions (`src/features/project/hosts/types.ts`):
 
 ```ts
 type ProjectHost = {
@@ -101,18 +100,18 @@ type ProjectHost = {
 };
 ```
 
-Every write carries a revision per file. A host reports all changes of the files, including the echoes of the editor's own writes, and `reconcileSourceChanges()` in `src/document/source-files.ts` tells the two apart. An echo that arrives late, after a newer edit, does not bring the older contents back, also if another program changed the file in between. A change made by something else is applied without becoming an undo step, and the undo steps that touched the same file are dropped, so ⌘Z never reverts the edit of an agent.
+Every write carries a revision per file. A host reports all changes of the files, including the echoes of the editor's own writes, and `reconcileSourceChanges()` in `src/features/project/source-files.ts` tells the two apart. An echo that arrives late, after a newer edit, does not bring the older contents back, also if another program changed the file in between. A change made by something else is applied without becoming an undo step, and the undo steps that touched the same file are dropped, so ⌘Z never reverts the edit of an agent.
 
-`src/document/source-files.ts` holds the pure functions for this (`diffSourceFiles()`, `applySourceFileChanges()`, `recordSourceWrites()` and `reconcileSourceChanges()`). Together with the files, the undo history and the list of pending writes they are part of the template, where you can replace them.
+`src/features/project/source-files.ts` holds the pure functions for this (`diffSourceFiles()`, `applySourceFileChanges()`, `recordSourceWrites()` and `reconcileSourceChanges()`). Together with the files, the undo history and the list of pending writes they are part of the template, where you can replace them.
 
-| Host                         | File                                       | How to open it                                                                                                                                                                                                                   |
-| ---------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Browser storage              | `src/hosts/folder.ts` + `io-opfs.ts`       | The default of the web app. `?project=demo` picks the project, without it the project is called `default`. One folder per project in the origin private file system. Survives a reload; other tabs with the same project follow. |
-| Memory                       | `src/hosts/memory.ts`                      | `?host=memory` – edits are lost on reload.                                                                                                                                                                                       |
+| Host            | File                                                  | How to open it                                                                                                                                                                                                                   |
+| --------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Browser storage | `src/features/project/hosts/folder.ts` + `io-opfs.ts` | The default of the web app. `?project=demo` picks the project, without it the project is called `default`. One folder per project in the origin private file system. Survives a reload; other tabs with the same project follow. |
+| Memory          | `src/features/project/hosts/memory.ts`                | `?host=memory` – edits are lost on reload.                                                                                                                                                                                       |
 
 ### Projects in the browser
 
-Every visitor of the web app works on projects of their own, kept in the storage of their browser. Nothing is sent to a server. The menu next to the logo shows the open project and lists the others. “New project…” creates one from the starter files in `src/remotion`, and “Delete…” removes the open one after a confirmation. The project is part of the link (`?project=demo`), so a bookmark opens it again, in the same browser.
+Every visitor of the web app works on projects of their own, kept in the storage of their browser. Nothing is sent to a server. The menu next to the logo shows the open project and lists the others. “New project…” creates one from the initial state, and “Delete…” removes the open one after a confirmation. The project is part of the link (`?project=demo`), so a bookmark opens it again, in the same browser.
 
 If the browser does not offer the storage, as some do in private windows, the page says so and offers to continue with `?host=memory`.
 
@@ -122,7 +121,7 @@ To connect your own store, write a `ProjectHost` and pass `createProjectDocument
 
 ## Agent tools
 
-The editor offers tools that let an agent see what you see and change the files of the project. They are defined once in `src/agent/tools.ts`. The agent panel uses them, and in browsers that implement [WebMCP](https://github.com/webmachinelearning/webmcp) they are also registered on `document.modelContext`.
+The editor offers tools that let an agent see what you see and change the files of the project. They are defined once in `src/features/agent/tools.ts`. The agent panel uses them, and in browsers that implement [WebMCP](https://github.com/webmachinelearning/webmcp) they are also registered on `document.modelContext`.
 
 | Tool              | Does                                                                                                               |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -136,15 +135,15 @@ The editor offers tools that let an agent see what you see and change the files 
 | `edit_file`       | Replaces a piece of text that occurs exactly once in a file                                                        |
 | `delete_file`     | Deletes a file                                                                                                     |
 
-The first six are marked as read-only. The three that write only accept paths below `src/remotion`. They hand the change to the host like another program would (`writeOutside` in `src/hosts`), so it takes the same way as a change made by another program: the preview follows, the selection stays and the change is not an undo step. They answer once the editor has compiled the new files, with the compile and runtime errors, so an agent learns at once that it broke something.
+The first six are marked as read-only. The three that write only accept paths below `src/remotion`. They hand the change to the host like another program would (`writeOutside` in `src/features/project/hosts`), so it takes the same way as a change made by another program: the preview follows, the selection stays and the change is not an undo step. They answer once the editor has compiled the new files, with the compile and runtime errors, so an agent learns at once that it broke something.
 
 ## The agent panel
 
 The “Agent” button in the top bar of the web app opens a panel with an agent that runs inside the page. It is built on [pi](https://github.com/earendil-works/pi): `@earendil-works/pi-durable` runs the conversation and the tool calls, `@earendil-works/pi-ai` talks to the model provider. Both are loaded when the panel is opened first.
 
 1. Paste an [OpenRouter](https://openrouter.ai) API key and press “Connect”. The key is saved in the `localStorage` of the browser, so the panel reconnects after a reload. “End conversation and forget the key” deletes it. It is not sent anywhere except to OpenRouter, as a header of the requests the browser makes. Every script of the same origin can read it, including the project code that the preview runs. Those requests are billed to the account of the key.
-2. Pick a model. The list is the OpenRouter catalog that `@earendil-works/pi-ai` ships, with the Claude models first; not every account can use every model. The default is `openai/gpt-6.2-sol`, see `DEFAULT_AGENT_MODEL` in `src/agent/pi-session.ts`.
-3. Ask for a change. The agent calls the tools of `src/agent/tools.ts`, the same definitions that WebMCP offers, so its edits behave like the edits of any other agent: the preview follows, the selection stays and ⌘Z does not revert them. Tool calls show up as rows in the conversation. “Stop” ends the run.
+2. Pick a model. The list is the OpenRouter catalog that `@earendil-works/pi-ai` ships, with the Claude models first; not every account can use every model. The default is `openai/gpt-6.2-sol`, see `DEFAULT_AGENT_MODEL` in `src/features/agent/pi-session.ts`.
+3. Ask for a change. The agent calls the tools of `src/features/agent/tools.ts`, the same definitions that WebMCP offers, so its edits behave like the edits of any other agent: the preview follows, the selection stays and ⌘Z does not revert them. Tool calls show up as rows in the conversation. “Stop” ends the run.
 
 The agent also has pi's `codemode` tool: the model can write a JavaScript script that calls several of the tools above and returns only what it needs. The script runs in a QuickJS sandbox (WebAssembly) in the page, without access to the page, the network or the storage. `scripts/build-preview.mjs` copies the sandbox binary to `public/compiler/quickjs.wasm`.
 
@@ -152,7 +151,7 @@ The conversation of each project is stored in IndexedDB, so a reload continues i
 
 All models are called through OpenRouter's chat completions endpoint (`https://openrouter.ai/api/v1/chat/completions`), which accepts requests from a browser. pi would call the Claude models through OpenRouter's Anthropic-compatible endpoint instead, but that client sends headers that OpenRouter does not allow from another origin, so `pi-session.ts` moves those models to the chat completions endpoint.
 
-`src/agent/pi-session.ts` sets up the harness and turns its state into the rows of the conversation, and `src/agent/AgentPanel.tsx` is the panel. `<Editor>` gets the panel as the `agentPanel` prop, so that only a shell that wants the agent bundles pi. To use another provider, for example `anthropicProvider()` for the Anthropic API, change the provider in `pi-session.ts`; to let visitors use the agent without a key of their own, put a server between the page and the provider that adds the key.
+`src/features/agent/pi-session.ts` sets up the harness and turns its state into the rows of the conversation, and `src/features/agent/agent-panel.tsx` is the panel. `<Editor>` gets the panel as the `agentPanel` prop, so that only a shell that wants the agent bundles pi. To use another provider, for example `anthropicProvider()` for the Anthropic API, change the provider in `pi-session.ts`; to let visitors use the agent without a key of their own, put a server between the page and the provider that adds the key.
 
 ## Known limits
 
@@ -193,7 +192,7 @@ npx remotion upgrade
 
 `npm run build` creates a production build. Projects are kept in the storage of the visitor's browser.
 
-The compiler's Web Worker and WebAssembly binary are copied to `public/compiler` by `scripts/build-preview.mjs` and loaded from there (see `workerUrl` in `src/editor/hooks/use-compiler.ts`), so they do not go through the Next.js bundler and both Turbopack and webpack work. Turbopack still emits a second copy of them into `.next/static/media` because `@remotion/browser-bundler` references them as a fallback; `scripts/prune-compiler-duplicates.mjs` removes those 32 MB after `next build`.
+The compiler's Web Worker and WebAssembly binary are copied to `public/compiler` by `scripts/build-preview.mjs` and loaded from there (see `workerUrl` in `src/features/preview/use-compiler.ts`), so they do not go through the Next.js bundler and both Turbopack and webpack work. Turbopack still emits a second copy of them into `.next/static/media` because `@remotion/browser-bundler` references them as a fallback; `scripts/prune-compiler-duplicates.mjs` removes those 32 MB after `next build`.
 
 ### Static export
 
@@ -204,7 +203,7 @@ STATIC_EXPORT_BASE_PATH=/ npm run build          # served at the root
 STATIC_EXPORT_BASE_PATH=/editor npm run build    # served under /editor
 ```
 
-The starter project is embedded at build time, and projects are kept in the storage of the browser like in the Next.js app. Only the `*.static.tsx` route files in `src/app` are part of the export, so the page that reads the project from disk is left out. Serve the files with the `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers described below; `next.config.mjs` cannot set headers for a static export. This is how [sdk-demo.remotion.dev](https://sdk-demo.remotion.dev) is deployed.
+The initial state is embedded at build time, and projects are kept in the storage of the browser like in the Next.js app. Only the `*.static.tsx` route files in `src/app` are part of the export, so the page that reads the initial state from disk on every request is left out. Serve the files with the `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers described in [Cross-origin isolation](#cross-origin-isolation); `next.config.mjs` cannot set headers for a static export. This is how [sdk-demo.remotion.dev](https://sdk-demo.remotion.dev) is deployed.
 
 ## Docs
 

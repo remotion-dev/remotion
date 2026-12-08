@@ -1,0 +1,247 @@
+import {
+  getCanvasKeyframeChangeOverride,
+  getCanvasSelectionItemKey,
+  type CanvasKeyframeChange,
+  type CanvasSequencePropChange,
+  type SequenceNodePathInfo,
+} from "@remotion/sdk";
+import {
+  applyCodemodChanges,
+  getNodeProps,
+  updateMultipleNodeProps,
+  updateNodeKeyframes,
+  type CodemodNodeResult,
+  type NodeKeyframeUpdate,
+  type NodePathRemapping,
+  type NodePropChange,
+  type NodeReference,
+  type SequencePropUpdate,
+} from "@remotion/codemods";
+import type { InteractivitySchema } from "remotion";
+import { Internals } from "remotion";
+import type { ActionCore } from "../editor/use-editor-actions";
+import { chainNodePathRemappings, getNodeReference } from "./layers";
+
+type NodeChange = {
+  node: NodeReference;
+  nodePathInfo: SequenceNodePathInfo;
+  schema: InteractivitySchema;
+  updates: SequencePropUpdate[];
+  keyframes: NodeKeyframeUpdate[];
+};
+
+export const commitNodeChanges = (
+  core: ActionCore,
+  changes: readonly (CanvasSequencePropChange | CanvasKeyframeChange)[],
+  requireExistingKeyframes: boolean,
+) => {
+  const { ref, applyPreviewedCodemod, resolveNode } = core;
+  const overrides = ref.current.host?.sourceVersions.overrides;
+  const nodeChanges = new Map<string, NodeChange>();
+  for (const change of changes) {
+    const item = {
+      type: "sequence" as const,
+      nodePathInfo: change.nodePathInfo,
+    };
+    const node = getNodeReference(item);
+    if (!node) {
+      overrides?.clear(change.nodePathInfo);
+      continue;
+    }
+
+    const key = getCanvasSelectionItemKey(item);
+    const nodeChange = nodeChanges.get(key) ?? {
+      node,
+      nodePathInfo: change.nodePathInfo,
+      schema: change.schema,
+      updates: [],
+      keyframes: [],
+    };
+    nodeChanges.set(key, nodeChange);
+    if ("operation" in change) {
+      nodeChange.keyframes.push({
+        key: change.key,
+        operation: change.operation,
+      });
+    } else if (change.type === "keyframe") {
+      nodeChange.keyframes.push({
+        key: change.key,
+        operation: {
+          type: "add",
+          frame: change.frame,
+          value: change.value,
+        },
+      });
+    } else {
+      nodeChange.updates.push({
+        key: change.key,
+        value: change.value,
+        defaultValue: change.defaultValue,
+      });
+    }
+  }
+
+  if (nodeChanges.size === 0) {
+    return false;
+  }
+
+  const videoConfig = {
+    width: ref.current.compositionWidth,
+    height: ref.current.compositionHeight,
+    fps: ref.current.compositionFps,
+    durationInFrames: ref.current.compositionDurationInFrames,
+  };
+  return applyPreviewedCodemod(
+    [...nodeChanges.values()].map(({ nodePathInfo }) => nodePathInfo),
+    (project) => {
+      let current = project;
+      const touched = new Set<string>();
+      const remappings: NodePathRemapping[][] = [];
+      const collect = (result: CodemodNodeResult) => {
+        current = applyCodemodChanges(current, result.changes);
+        remappings.push(result.nodePathRemappings);
+        for (const change of result.changes) {
+          touched.add(change.filePath);
+        }
+      };
+
+      const staticChanges = [...nodeChanges.values()].filter(
+        ({ updates }) => updates.length > 0,
+      );
+      if (staticChanges.length > 0) {
+        collect(
+          updateMultipleNodeProps({
+            project: current,
+            changes: staticChanges.map(
+              ({ node, schema, updates, nodePathInfo }): NodePropChange => ({
+                node: resolveNode(node),
+                schema,
+                updates,
+                videoConfig:
+                  nodePathInfo.sequenceSubscriptionKey.videoConfigValues ??
+                  videoConfig,
+              }),
+            ),
+          }),
+        );
+      }
+
+      for (const {
+        node,
+        schema,
+        keyframes,
+        nodePathInfo,
+      } of nodeChanges.values()) {
+        if (keyframes.length > 0) {
+          const resolvedNode = resolveNode(node);
+          const config =
+            nodePathInfo.sequenceSubscriptionKey.videoConfigValues ??
+            videoConfig;
+          let updates = keyframes;
+          if (
+            requireExistingKeyframes ||
+            keyframes.some(({ operation }) => operation.type === "add")
+          ) {
+            const statuses = Internals.evaluateSourcePropStatuses(
+              getNodeProps({
+                project: current,
+                node: resolvedNode,
+                keys: keyframes.map(({ key }) => key),
+              }).props,
+              config,
+            );
+            const fields = Internals.getFlatSchemaWithAllKeys(schema);
+            updates = [];
+            for (const { key, operation: originalOperation } of keyframes) {
+              const status = statuses[key];
+              let operation = originalOperation;
+              if (
+                requireExistingKeyframes &&
+                (originalOperation.type !== "add" ||
+                  status?.status !== "keyframed" ||
+                  !status.keyframes.some(
+                    ({ frame }) => frame === originalOperation.frame,
+                  ))
+              ) {
+                throw new Error(
+                  "The selected keyframe changed. Select it again before editing its value.",
+                );
+              }
+              if (
+                operation.type === "add" &&
+                fields[key]?.type === "font-weight"
+              ) {
+                const value = operation.value;
+                operation = {
+                  ...operation,
+                  value:
+                    value === "normal"
+                      ? 400
+                      : value === "bold"
+                        ? 700
+                        : typeof value === "string" &&
+                            /^\d+(?:\.\d+)?$/.test(value)
+                          ? Number(value)
+                          : value,
+                };
+              }
+              const override = status
+                ? getCanvasKeyframeChangeOverride({
+                    propStatus: status,
+                    change: { nodePathInfo, key, schema, operation },
+                  })
+                : null;
+              if (
+                operation.type === "add" &&
+                (operation.value === undefined ||
+                  operation.value === null ||
+                  override?.type !== "keyframed" ||
+                  (override.status.interpolationFunction === "interpolatePaths"
+                    ? typeof operation.value !== "string"
+                    : Internals.interpolateKeyframedStatus({
+                        status: override.status,
+                        frame: operation.frame,
+                        forceSpringAllowTail: null,
+                      }) === null))
+              ) {
+                throw new Error(
+                  "This value cannot be interpolated with the other keyframes.",
+                );
+              }
+              if (override?.type === "keyframed") {
+                statuses[key] = override.status;
+              } else if (override?.type === "static") {
+                statuses[key] = {
+                  status: "static",
+                  codeValue: override.value,
+                  keyframeDisplayOffsetAdjustment: null,
+                };
+              }
+              updates.push({ key, operation });
+            }
+          }
+          collect(
+            updateNodeKeyframes({
+              project: current,
+              node: resolvedNode,
+              updates,
+              schema,
+              videoConfig: config,
+            }),
+          );
+        }
+      }
+
+      return {
+        changes: [...touched].flatMap((filePath) => {
+          const previousContents = project.files[filePath] ?? null;
+          const nextContents = current.files[filePath] ?? null;
+          return previousContents === nextContents
+            ? []
+            : [{ filePath, previousContents, nextContents }];
+        }),
+        nodePathRemappings: chainNodePathRemappings(remappings),
+      };
+    },
+  );
+};

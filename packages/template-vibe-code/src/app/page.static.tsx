@@ -1,11 +1,11 @@
-import { PROJECT_ENTRY_POINT } from "@/lib/project-paths";
-import { readProjectFiles } from "@/server/project-files";
-import { ProjectEditor } from "./ProjectEditor";
+import { PROJECT_ENTRY_POINT } from "../features/project/project-paths";
+import { readInitialState } from "../features/project/read-initial-state";
+import { ProjectEditor } from "./project-editor";
 
 export default async function Page() {
   return (
     <ProjectEditor
-      initialFiles={await readProjectFiles()}
+      initialState={await readInitialState()}
       entryPoint={PROJECT_ENTRY_POINT}
       search={null}
     />

@@ -15,10 +15,7 @@
     "jsx": "react-jsx",
     "noUnusedLocals": true,
     "plugins": [{ "name": "next" }],
-    "incremental": true,
-    "paths": {
-      "@/*": ["./src/*"]
-    }
+    "incremental": true
   },
   "include": [
     "next-env.d.ts",
@@ -27,10 +24,5 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],
-  "exclude": [
-    "node_modules",
-    "remotion.config.ts",
-    "scripts",
-    "out"
-  ]
+  "exclude": ["node_modules", "remotion.config.ts", "scripts", "out"]
 }

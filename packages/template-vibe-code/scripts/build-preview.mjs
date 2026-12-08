@@ -23,7 +23,7 @@ const require = createRequire(import.meta.url);
 const start = Date.now();
 await build({
   absWorkingDir: root,
-  entryPoints: ["src/preview/entry.ts"],
+  entryPoints: ["src/features/preview/entry.ts"],
   bundle: true,
   format: "iife",
   platform: "browser",
