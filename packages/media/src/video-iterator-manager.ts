@@ -330,6 +330,8 @@ export const videoIteratorManager = async ({
 
 	let catchUpTarget: {seekRevision: number; lastTime: number} | null = null;
 
+	let pendingStart: AbortController | null = null;
+	let scrubIdleTimer: ReturnType<typeof setTimeout> | undefined;
 	const startVideoIterator = async (
 		{time, nonce, seekRevision, catchUp}: IteratorStart,
 		retryReclaimed: boolean,
@@ -342,21 +344,31 @@ export const videoIteratorManager = async ({
 		using delayHandle = delayPlaybackHandleIfNotPremounting();
 		currentDelayHandle = delayHandle;
 
+		const controller = new AbortController();
+		pendingStart = controller;
+		const open = () =>
+			createVideoIterator(time, prewarmedVideoIteratorCache, controller.signal);
 		let iterator: VideoIterator;
 		try {
-			iterator = await createVideoIterator(time, prewarmedVideoIteratorCache);
+			try {
+				iterator = await open();
+			} catch (error) {
+				if (!retryReclaimed || !isCodecReclaimedError(error)) throw error;
+				prewarmedVideoIteratorCache.clear();
+				if (destroyed || nonce.isStale()) return;
+				iterator = await open();
+			}
 		} catch (error) {
-			if (!retryReclaimed || !isCodecReclaimedError(error)) {
-				throw error;
-			}
+			if (controller.signal.aborted) return;
+			throw error;
+		} finally {
+			clearTimeout(scrubIdleTimer);
+			pendingStart = null;
+		}
 
-			// A cached loop iterator can already be reclaimed before its first read.
-			prewarmedVideoIteratorCache.clear();
-			if (destroyed || nonce.isStale()) {
-				return;
-			}
-
-			iterator = await createVideoIterator(time, prewarmedVideoIteratorCache);
+		if (controller.signal.aborted) {
+			iterator.destroy();
+			return;
 		}
 
 		videoIteratorsCreated++;
@@ -585,6 +597,26 @@ export const videoIteratorManager = async ({
 		startVideoIterator: (options: IteratorStart) =>
 			startVideoIterator(options, true),
 		cancelStaleEffect,
+		cancelPendingFrameWait: (scrubbing: boolean) => {
+			const start = pendingStart;
+			if (start) {
+				clearTimeout(scrubIdleTimer);
+				if (scrubbing) {
+					// Let one first frame land while targets keep arriving. Once the
+					// playhead settles, a stalled start must yield to the final target.
+					scrubIdleTimer = setTimeout(() => start.abort(), 100);
+				} else {
+					start.abort();
+				}
+			}
+
+			if (videoFrameIterator?.isWaitingForFrame()) {
+				videoFrameIterator.destroy();
+				videoFrameIterator = null;
+				clearLastDrawnFrame();
+				currentSeek = null;
+			}
+		},
 		isCatchingUp: () => catchUpTarget !== null,
 		getVideoIteratorsCreated: () => videoIteratorsCreated,
 		seek,
@@ -594,6 +626,8 @@ export const videoIteratorManager = async ({
 			}
 
 			destroyed = true;
+			clearTimeout(scrubIdleTimer);
+			pendingStart?.abort();
 			onCanvasUpdated = null;
 			releaseSink();
 			cancelStaleEffect(false);
