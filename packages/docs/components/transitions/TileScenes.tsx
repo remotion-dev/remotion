@@ -1,7 +1,13 @@
 import React from 'react';
 import {AbsoluteFill, Img} from 'remotion';
 
-const DuotonePhoto: React.FC<{
+/**
+ * A photo tinted to a single hue.
+ * Keeping one hue per scene makes the outgoing and the incoming scene tell
+ * apart while they overlap in the middle of a transition, and it stops the
+ * photo from competing with the effect itself.
+ */
+export const DuotonePhoto: React.FC<{
 	readonly src: string;
 	readonly tint: string;
 }> = ({src, tint}) => {
@@ -22,23 +28,5 @@ const DuotonePhoto: React.FC<{
 			/>
 			<AbsoluteFill style={{backgroundColor: tint, mixBlendMode: 'color'}} />
 		</AbsoluteFill>
-	);
-};
-
-export const TileSceneA: React.FC = () => {
-	return (
-		<DuotonePhoto
-			src="https://remotion.media/transition-bg-blue.jpg"
-			tint="#d9742f"
-		/>
-	);
-};
-
-export const TileSceneB: React.FC = () => {
-	return (
-		<DuotonePhoto
-			src="https://remotion.media/transition-bg-pink.jpg"
-			tint="#3566c4"
-		/>
 	);
 };

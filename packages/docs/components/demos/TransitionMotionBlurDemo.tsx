@@ -15,7 +15,7 @@ export const TransitionMotionBlurLiveDemo: React.FC<{
 		<Sequence playbackRate={0.25}>
 			<TransitionSeries>
 				<TransitionSeries.Sequence durationInFrames={fps}>
-					<SceneA small={false} />
+					<SceneA />
 				</TransitionSeries.Sequence>
 				<TransitionSeries.Transition
 					presentation={slide({direction: 'from-left'})}
@@ -26,7 +26,7 @@ export const TransitionMotionBlurLiveDemo: React.FC<{
 					motionBlur={{shutterAngle, samples: 16}}
 				/>
 				<TransitionSeries.Sequence durationInFrames={fps}>
-					<SceneB small={false} />
+					<SceneB />
 				</TransitionSeries.Sequence>
 			</TransitionSeries>
 		</Sequence>

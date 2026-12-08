@@ -1,61 +1,25 @@
 import React from 'react';
-import {AbsoluteFill, Img} from 'remotion';
-import {TileSceneA, TileSceneB} from './TileScenes';
+import {DuotonePhoto} from './TileScenes';
 
-const sceneStyle: React.CSSProperties = {
-	justifyContent: 'center',
-	alignItems: 'center',
-	fontFamily: 'sans-serif',
-	fontWeight: 900,
-	color: 'white',
-	fontSize: 100,
-};
-
-const backgroundImageStyle: React.CSSProperties = {
-	position: 'absolute',
-	inset: 0,
-	width: '100%',
-	height: '100%',
-	objectFit: 'cover',
-};
-
-const letterStyle: React.CSSProperties = {
-	position: 'relative',
-	textShadow: '0 4px 30px rgba(0, 0, 0, 0.55)',
-};
-
-export const SceneA: React.FC<{readonly small: boolean}> = ({small}) => {
-	if (small) {
-		return <TileSceneA />;
-	}
-
+/**
+ * The two scenes of every transition. The catalog tiles, the presentations
+ * table of contents and the demo on a presentation page all render these, so
+ * that a presentation looks the same wherever it is previewed.
+ */
+export const SceneA: React.FC = () => {
 	return (
-		<AbsoluteFill style={sceneStyle}>
-			<Img
-				src="https://remotion.media/transition-bg-blue.jpg"
-				crossOrigin="anonymous"
-				style={backgroundImageStyle}
-				alt=""
-			/>
-			<div style={letterStyle}>A</div>
-		</AbsoluteFill>
+		<DuotonePhoto
+			src="https://remotion.media/transition-bg-blue.jpg"
+			tint="#d9742f"
+		/>
 	);
 };
 
-export const SceneB: React.FC<{readonly small: boolean}> = ({small}) => {
-	if (small) {
-		return <TileSceneB />;
-	}
-
+export const SceneB: React.FC = () => {
 	return (
-		<AbsoluteFill style={sceneStyle}>
-			<Img
-				src="https://remotion.media/transition-bg-pink.jpg"
-				crossOrigin="anonymous"
-				style={backgroundImageStyle}
-				alt=""
-			/>
-			<div style={letterStyle}>B</div>
-		</AbsoluteFill>
+		<DuotonePhoto
+			src="https://remotion.media/transition-bg-pink.jpg"
+			tint="#3566c4"
+		/>
 	);
 };
