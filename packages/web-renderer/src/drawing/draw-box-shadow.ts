@@ -1,3 +1,6 @@
+import type {LogLevel} from 'remotion';
+import {Internals} from 'remotion';
+import type {InternalState} from '../internal-state';
 import {
 	clampBorderRadius,
 	setBorderRadius,
@@ -37,12 +40,16 @@ export const drawBorderRadius = ({
 	borderRadius,
 	computedStyle,
 	inset,
+	logLevel,
+	internalState,
 }: {
 	ctx: OffscreenCanvasRenderingContext2D;
 	rect: DOMRect;
 	borderRadius: BorderRadiusCorners;
 	computedStyle: CSSStyleDeclaration;
 	inset: boolean;
+	logLevel: LogLevel;
+	internalState: InternalState;
 }) => {
 	const shadows = parseBoxShadow(computedStyle.boxShadow);
 
@@ -289,6 +296,14 @@ export const drawBorderRadius = ({
 			outerCanvasHeight > 16384 ||
 			outerCanvasWidth * outerCanvasHeight > 16_777_216
 		) {
+			if (!internalState.warnedAboutOversizedOuterShadow) {
+				internalState.warnedAboutOversizedOuterShadow = true;
+				Internals.Log.warn(
+					{logLevel, tag: '@remotion/web-renderer'},
+					`Skipping an outer box-shadow because its ${outerCanvasWidth}×${outerCanvasHeight} temporary canvas exceeds the limit of 16384 pixels per side or 16777216 pixels in total.`,
+				);
+			}
+
 			continue;
 		}
 

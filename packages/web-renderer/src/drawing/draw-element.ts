@@ -72,6 +72,8 @@ export const drawElement = async ({
 			rect,
 			borderRadius,
 			inset: false,
+			logLevel,
+			internalState,
 		});
 		let finishBorderRadius = setBorderRadius({
 			ctx: context,
@@ -107,6 +109,8 @@ export const drawElement = async ({
 				rect,
 				borderRadius,
 				inset: true,
+				logLevel,
+				internalState,
 			});
 
 			finishBorderRadius = setBorderRadius({

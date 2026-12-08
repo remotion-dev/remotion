@@ -43,6 +43,7 @@ export const makeInternalState = ({
 	});
 
 	return {
+		warnedAboutOversizedOuterShadow: false,
 		getDrawn3dPixels: () => drawnPrecomposedPixels,
 		getPrecomposedTiles: () => precomposedTextures,
 		addPrecompose: ({
