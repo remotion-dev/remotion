@@ -126,45 +126,6 @@ receive the corrected footage.
 A LUT (lookup table) maps input RGB colors to output colors. Use
 [`lut()`](https://www.remotion.dev/effects/lut) to apply a 3D `.cube` LUT.
 
-### Ready-made LUT library
-
-Prefer a LUT from the Remotion library (previews at
-https://www.remotion.dev/luts) over writing one by hand. `@remotion/luts`
-exports the contents of each `.cube` file as a string:
-
-```tsx
-import {lut} from '@remotion/effects/lut';
-import {tealOrange} from '@remotion/luts/teal-orange';
-import {Video} from '@remotion/media';
-import {staticFile} from 'remotion';
-
-export const GradedVideo = () => {
-  return (
-    <Video
-      src={staticFile('footage.mp4')}
-      effects={[lut({content: tealOrange})]}
-    />
-  );
-};
-```
-
-The following LUTs are available. They expect Rec. 709 / sRGB footage:
-
-- `warm` - golden white balance
-- `cool` - blue white balance
-- `tealOrange` - teal shadows, orange highlights
-- `film` - soft roll-off, muted greens
-- `matte` - lifted blacks, faded
-- `highContrast` - punchy and vivid
-- `blackAndWhite` - contrasty monochrome
-- `sepia` - brown-toned monochrome
-- `bleachBypass` - desaturated, harsh contrast
-- `dayForNight` - daylight to moonlit blue
-- `vintage` - faded warm tones
-- `moody` - darker, subdued greens and blues
-
-Each export is about 850 kB of text, so import only the LUTs that a video uses.
-
 ### Inline LUT content
 
 The `content` parameter takes the complete file contents as a string. This
