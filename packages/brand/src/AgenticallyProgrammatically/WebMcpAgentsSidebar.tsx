@@ -104,7 +104,7 @@ const WebMcpAgentsSidebarContent = () => {
 				style={{position: 'absolute', left: 64, top: 396}}
 			/>
 			<Interactive.Div
-				name="Fade Claude Code and Cursor"
+				name="Fade Claude Code and Grok Build"
 				style={{
 					position: 'absolute',
 					inset: 0,
@@ -123,8 +123,8 @@ const WebMcpAgentsSidebarContent = () => {
 					style={{position: 'absolute', left: 64, top: 528}}
 				/>
 				<AgentAppRow
-					name="Cursor"
-					label="Cursor"
+					name="Grok Build"
+					label="Grok Build"
 					logoScale={1}
 					logo="https://remotion.media/agentically-programmatically/agent-icons/cursor-9e3c719d3e40.png"
 					style={{position: 'absolute', left: 64, top: 660}}

@@ -1,6 +1,5 @@
 import fs from 'fs';
 import path from 'path';
-import {BrowserSafeApis} from '@remotion/renderer/client';
 import {getEffectDocumentationPath} from '@remotion/studio-shared';
 import {VERSION} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
@@ -14,6 +13,7 @@ import {
 	type ElementCategory,
 } from '../components/Elements/element-library-data';
 import {articles} from '../data/articles';
+import {documentedOptions} from '../documented-options';
 import {getElementMarkdownUrl} from './element-markdown';
 
 export type RawMarkdownComponentReplacement = {
@@ -283,9 +283,7 @@ const rawMarkdownComponentReplacements: readonly RawMarkdownComponentReplacement
 			componentName: 'Options',
 			render: ({attributes}) => {
 				const id = getStringAttribute({attributes, name: 'id'});
-				const option = Object.values(BrowserSafeApis.options).find(
-					(o) => o.id === id,
-				);
+				const option = documentedOptions.find((o) => o.id === id);
 				if (!option) {
 					throw new Error(`Unknown option in <Options>: ${id}`);
 				}

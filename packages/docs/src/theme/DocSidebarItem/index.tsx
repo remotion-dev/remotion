@@ -35,8 +35,7 @@ const catalogRootIcons: Record<
 	effects: StudioInternals.EffectsIcon,
 	transitions: (props) => (
 		<svg {...lineIconProps} {...props}>
-			<rect x="3.5" y="5" width="17" height="14" rx="2" />
-			<path d="M15.5 5v14M7 12h5.5M10.5 9.5 13 12l-2.5 2.5" />
+			<path d="M3.5 5.5 20.5 18.5v-13l-17 13Z" />
 		</svg>
 	),
 	templates: (props) => (

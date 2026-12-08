@@ -4,7 +4,8 @@ import {BINARY_NAME} from '@remotion/lambda-client/constants';
 import type {LogLevel} from '@remotion/renderer';
 import {RenderInternals} from '@remotion/renderer';
 import {ROLE_NAME} from '../api/iam-validation/suggested-policy';
-import {parsedLambdaCli} from './args';
+import type {LambdaCommandLine} from './args';
+import {lambdaCliMetadata} from './cli-metadata';
 import {
 	COMPOSITIONS_COMMAND,
 	compositionsCommand,
@@ -42,14 +43,23 @@ const requiresCredentials = (args: string[]) => {
 
 const matchCommand = ({
 	args,
+	commandLine,
 	remotionRoot,
 	logLevel,
 }: {
+	commandLine: LambdaCommandLine;
 	args: string[];
 	remotionRoot: string;
 	logLevel: LogLevel;
 }) => {
-	if (parsedLambdaCli.help || args.length === 0) {
+	if (
+		commandLine.help ||
+		args.length === 0 ||
+		(args.length === 1 &&
+			[FUNCTIONS_COMMAND, POLICIES_COMMAND, SITES_COMMAND].some(
+				(group) => group === args[0],
+			))
+	) {
 		printHelp(args, logLevel);
 		quit(0);
 	}
@@ -61,6 +71,7 @@ const matchCommand = ({
 	if (args[0] === RENDER_COMMAND) {
 		return renderCommand({
 			args: args.slice(1),
+			commandLine,
 			remotionRoot,
 			logLevel,
 		});
@@ -69,6 +80,7 @@ const matchCommand = ({
 	if (args[0] === STILL_COMMAND) {
 		return stillCommand({
 			args: args.slice(1),
+			commandLine,
 			remotionRoot,
 			logLevel,
 		});
@@ -77,6 +89,7 @@ const matchCommand = ({
 	if (args[0] === COMPOSITIONS_COMMAND) {
 		return compositionsCommand({
 			args: args.slice(1),
+			commandLine,
 			logLevel,
 		});
 	}
@@ -84,24 +97,25 @@ const matchCommand = ({
 	if (args[0] === FUNCTIONS_COMMAND) {
 		return functionsCommand({
 			args: args.slice(1),
+			commandLine,
 			logLevel,
 		});
 	}
 
 	if (args[0] === QUOTAS_COMMAND) {
-		return quotasCommand(args.slice(1), logLevel);
+		return quotasCommand(args.slice(1), logLevel, commandLine);
 	}
 
 	if (args[0] === POLICIES_COMMAND) {
-		return policiesCommand(args.slice(1), logLevel);
+		return policiesCommand(args.slice(1), logLevel, commandLine);
 	}
 
 	if (args[0] === REGIONS_COMMAND) {
-		return regionsCommand(logLevel);
+		return regionsCommand(logLevel, commandLine);
 	}
 
 	if (args[0] === SITES_COMMAND) {
-		return sitesCommand(args.slice(1), remotionRoot, logLevel);
+		return sitesCommand(args.slice(1), remotionRoot, logLevel, commandLine);
 	}
 
 	if (args[0] === 'upload') {
@@ -157,9 +171,11 @@ export const executeCommand = async (
 	args: string[],
 	remotionRoot: string,
 	logLevel: LogLevel,
+	commandLine: LambdaCommandLine,
 ) => {
 	try {
 		await matchCommand({
+			commandLine,
 			args,
 			remotionRoot,
 			logLevel,
@@ -171,11 +187,11 @@ export const executeCommand = async (
 				'The role defined for the function cannot be assumed by Lambda',
 			)
 		) {
-			if (parsedLambdaCli['custom-role-arn']) {
+			if (commandLine['custom-role-arn']) {
 				Log.error(
 					{indent: false, logLevel},
 					`
-	The role "${parsedLambdaCli['custom-role-arn']}" does not exist or has the wrong policy assigned to it. Do either:
+	The role "${commandLine['custom-role-arn']}" does not exist or has the wrong policy assigned to it. Do either:
 	- Remove the "--custom-role-arn" parameter and set up Remotion Lambda according to the setup guide
 	- Make sure the role has the same policy assigned as the one returned by "npx ${BINARY_NAME} ${POLICIES_COMMAND} ${ROLE_SUBCOMMAND}"
 	
@@ -279,7 +295,16 @@ AWS returned an error message "The security token included in the request is inv
 
 export const cli = async (logLevel: LogLevel) => {
 	const remotionRoot = RenderInternals.findRemotionRoot();
-	await CliInternals.initializeCli(remotionRoot);
+	const commandLine = CliInternals.parseCommandFlags<LambdaCommandLine>(
+		['lambda', ...process.argv.slice(2)],
+		lambdaCliMetadata,
+	)!;
+	await CliInternals.initializeCli(remotionRoot, commandLine);
 
-	await executeCommand(parsedLambdaCli._, remotionRoot, logLevel);
+	await executeCommand(
+		commandLine._.slice(1),
+		remotionRoot,
+		logLevel,
+		commandLine,
+	);
 };

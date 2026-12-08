@@ -3,6 +3,7 @@ import {apiKeyOption} from './api-key';
 import {askAIOption} from './ask-ai';
 import {audioBitrateOption} from './audio-bitrate';
 import {audioCodecOption} from './audio-codec';
+import {audioContextModeOption} from './audio-context-mode';
 import {beepOnFinishOption} from './beep-on-finish';
 import {benchmarkConcurrenciesOption} from './benchmark-concurrencies';
 import {binariesDirectoryOption} from './binaries-directory';
@@ -44,7 +45,6 @@ import {encodingMaxRateOption} from './encoding-max-rate';
 import {enforceAudioOption} from './enforce-audio';
 import {envFileOption} from './env-file';
 import {everyNthFrameOption} from './every-nth-frame';
-import {experimentalKeepAudioContextAliveOption} from './experimental-keep-audio-context-alive';
 import {folderExpiryOption} from './folder-expiry';
 import {forSeamlessAacConcatenationOption} from './for-seamless-aac-concatenation';
 import {forceNewStudioOption} from './force-new-studio';
@@ -120,6 +120,10 @@ import {videoCodecOption} from './video-codec';
 import {videoImageFormatOption} from './video-image-format';
 import {webhookCustomDataOption} from './webhook-custom-data';
 import {webpackPollOption} from './webpack-poll';
+import {whisperLanguageOption} from './whisper-language';
+import {whisperModelOption} from './whisper-model';
+import {whisperOutputOption} from './whisper-output';
+import {whisperRawOption} from './whisper-raw';
 import {x264Option} from './x264-preset';
 import {yesOption} from './yes';
 
@@ -218,7 +222,7 @@ export const allOptions = {
 	canvasTabsOption,
 	framesOption,
 	forceNewStudioOption,
-	experimentalKeepAudioContextAliveOption,
+	audioContextModeOption,
 	sequenceActivityLimitOption,
 	numberOfSharedAudioTagsOption,
 	ipv4Option,
@@ -246,6 +250,10 @@ export const allOptions = {
 	configOption,
 	browserArgsOption,
 	outputOption,
+	whisperOutputOption,
+	whisperRawOption,
+	whisperModelOption,
+	whisperLanguageOption,
 	browserOption,
 };
 

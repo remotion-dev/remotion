@@ -1,10 +1,16 @@
 type RasterImageResource = {image: ImageBitmap; blob: Blob};
 
+type CacheEntry = {
+	promise: Promise<RasterImageResource>;
+	usedThisFrame: boolean;
+};
+
 export type RasterImageLoaderState = {
-	cache: Map<string, Promise<RasterImageResource>>;
+	cache: Map<string, CacheEntry>;
 	images: Set<ImageBitmap>;
 	signal: AbortSignal | null;
 	timeoutInMilliseconds: number;
+	finishFrame: () => void;
 	[Symbol.dispose]: () => void;
 };
 
@@ -16,7 +22,7 @@ export const makeRasterImageLoaderState = ({
 	timeoutInMilliseconds: number;
 }): RasterImageLoaderState => {
 	const images = new Set<ImageBitmap>();
-	const cache = new Map<string, Promise<RasterImageResource>>();
+	const cache = new Map<string, CacheEntry>();
 	const owner = new AbortController();
 	const abort = () => owner.abort();
 	if (signal?.aborted) abort();
@@ -27,6 +33,22 @@ export const makeRasterImageLoaderState = ({
 		images,
 		signal: owner.signal,
 		timeoutInMilliseconds,
+		finishFrame: () => {
+			for (const [src, entry] of cache) {
+				if (entry.usedThisFrame) {
+					entry.usedThisFrame = false;
+					continue;
+				}
+
+				cache.delete(src);
+				entry.promise.then(
+					({image}) => {
+						if (images.delete(image)) image.close();
+					},
+					() => undefined,
+				);
+			}
+		},
 		[Symbol.dispose]: () => {
 			owner.abort();
 			signal?.removeEventListener('abort', abort);
@@ -159,12 +181,15 @@ const getRasterImageResource = ({
 }) => {
 	const cached = state.cache.get(src);
 	if (cached) {
-		return cached;
+		cached.usedThisFrame = true;
+		return cached.promise;
 	}
 
 	const promise = loadRasterImage({src, state, sourceProperty});
-	state.cache.set(src, promise);
-	promise.catch(() => state.cache.delete(src));
+	state.cache.set(src, {promise, usedThisFrame: true});
+	promise.catch(() => {
+		if (state.cache.get(src)?.promise === promise) state.cache.delete(src);
+	});
 	return promise;
 };
 

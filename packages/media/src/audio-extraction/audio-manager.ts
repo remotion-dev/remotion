@@ -78,10 +78,12 @@ export const makeAudioManager = ({
 	};
 
 	const deleteDuplicateIterators = (logLevel: LogLevel) => {
-		const seenKeys = new Set<string>();
+		const rangesBySink = new Map<AudioSampleSink, Set<string>>();
 		for (let i = 0; i < iterators.length; i++) {
 			const iterator = iterators[i];
-			const key = `${iterator.src}-${iterator.getOldestTimestamp()}-${iterator.getNewestTimestamp()}`;
+			const seenKeys =
+				rangesBySink.get(iterator.audioSampleSink) ?? new Set<string>();
+			const key = `${iterator.getOldestTimestamp()}-${iterator.getNewestTimestamp()}`;
 
 			if (seenKeys.has(key)) {
 				removeIterator(i);
@@ -93,6 +95,7 @@ export const makeAudioManager = ({
 			}
 
 			seenKeys.add(key);
+			rangesBySink.set(iterator.audioSampleSink, seenKeys);
 		}
 	};
 
@@ -135,7 +138,7 @@ export const makeAudioManager = ({
 
 		for (const iterator of iterators) {
 			if (
-				iterator.src === src &&
+				iterator.audioSampleSink === audioSampleSink &&
 				(await iterator.waitForCompletion()) &&
 				iterator.canSatisfyRequestedTime(timeInSeconds)
 			) {
@@ -146,7 +149,10 @@ export const makeAudioManager = ({
 		for (let i = iterators.length - 1; i >= 0; i--) {
 			const iterator = iterators[i];
 			// delete iterator with same starting timestamp as requested
-			if (iterator.src === src && iterator.startTimestamp === timeInSeconds) {
+			if (
+				iterator.audioSampleSink === audioSampleSink &&
+				iterator.startTimestamp === timeInSeconds
+			) {
 				removeIterator(i);
 			}
 		}

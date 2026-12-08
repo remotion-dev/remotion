@@ -2,7 +2,7 @@ import type {LogLevel} from '@remotion/renderer';
 import {RenderInternals} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {BROWSER_COMMAND} from './browser';
-import {commandFlags} from './command-flags';
+import {bareGroupFlags, commandFlags} from './command-flags';
 import {
 	type CommandHelpEntry,
 	type CommandHelpOption,
@@ -24,7 +24,10 @@ const flagSyntax: Readonly<Record<string, string>> = {
 	composition: '--composition <id>',
 	'display-name': '--display-name <name>',
 	element: '--element <slug>',
+	language: '--language <language>',
+	model: '--model <name>',
 	'root-file': '--root-file <path>',
+	'whisper-output': '--output <path>',
 	yes: '--yes, -y',
 };
 
@@ -66,7 +69,7 @@ const options = (
 		});
 		return {
 			...help,
-			flag: flagSyntax[flag] ?? help.flag,
+			flag: flagSyntax[rendererOption.id] ?? help.flag,
 			optionIds:
 				flag === 'image-format' && imageFormat === 'both'
 					? [
@@ -172,7 +175,7 @@ export const cliCommandHelp = [
 		args: ' <command>',
 		description: 'Ensure Remotion has a browser it can use for rendering.',
 		documentation: 'https://www.remotion.dev/docs/cli/browser',
-		options: [],
+		options: options(bareGroupFlags.browser),
 	},
 	{
 		path: [BROWSER_COMMAND, 'ensure'],
@@ -204,7 +207,7 @@ export const cliCommandHelp = [
 		args: ' <add | update>',
 		description: 'Install or update skills from remotion-dev/skills.',
 		documentation: 'https://www.remotion.dev/docs/cli/skills',
-		options: [],
+		options: options(bareGroupFlags.skills),
 	},
 	{
 		path: ['skills', 'add'],
@@ -229,24 +232,24 @@ export const cliCommandHelp = [
 	},
 	{
 		path: ['upgrade'],
-		args: '',
+		args: ' [-- <package-manager-args...>]',
 		description: 'Ensure Remotion is on the newest version.',
 		documentation: 'https://www.remotion.dev/docs/cli/upgrade',
-		options: options(['package-manager', 'version', 'skip-skills', 'log']),
+		options: options(commandFlags.upgrade),
 	},
 	{
 		path: ['add'],
-		args: ' <package-name...>',
+		args: ' <package-name...> [-- <package-manager-args...>]',
 		description: 'Add Remotion packages with the correct version.',
 		documentation: 'https://www.remotion.dev/docs/cli/add',
-		options: options(['package-manager', 'log']),
+		options: options(commandFlags.add),
 	},
 	{
 		path: [ELEMENTS_COMMAND],
 		args: ' <command>',
 		description: 'Add Element Libraries and install their Elements.',
 		documentation: 'https://www.remotion.dev/docs/cli/elements',
-		options: [],
+		options: options(bareGroupFlags.elements),
 	},
 	{
 		path: [ELEMENTS_COMMAND, USE_COMMAND],
@@ -280,7 +283,7 @@ export const cliCommandHelp = [
 		args: ' <command>',
 		description: 'Import Canvas Capture recordings.',
 		documentation: 'https://www.remotion.dev/docs/cli/canvas-capture',
-		options: [],
+		options: options(bareGroupFlags['canvas-capture']),
 	},
 	{
 		path: ['canvas-capture', 'import'],
@@ -298,7 +301,7 @@ export const cliCommandHelp = [
 		args: ' <command>',
 		description: 'Import OpenTimelineIO timelines.',
 		documentation: 'https://www.remotion.dev/docs/cli/open-timeline',
-		options: [],
+		options: options(bareGroupFlags['open-timeline']),
 	},
 	{
 		path: ['open-timeline', 'import'],
@@ -315,42 +318,28 @@ export const cliCommandHelp = [
 		args: ' <command>',
 		description: 'Transcribe media and manage local Whisper models.',
 		documentation: 'https://www.remotion.dev/docs/cli/whisper',
-		options: [],
+		options: options(bareGroupFlags.whisper),
 	},
 	{
 		path: ['whisper', 'transcribe'],
 		args: ' <media-file>',
 		description: 'Transcribe an audio or video file using Whisper.',
 		documentation: 'https://www.remotion.dev/docs/cli/whisper/transcribe',
-		options: [
+		options: options(
+			commandFlags['whisper transcribe'].flags,
 			{
-				flag: '--output <path>',
-				optionIds: [],
-				description:
+				output:
 					'JSON output path. Use - for stdout. Defaults to <media-name>-captions.json or <media-name>-transcript.json with --raw.',
-			},
-			{
-				flag: '--raw',
-				optionIds: [],
-				description:
-					'Write the Whisper result with text, word timestamps, and model.',
-			},
-			{
-				flag: '--model <name>',
-				optionIds: [],
-				description:
-					'Whisper model (default: small.en, or small with --language).',
-			},
-			{
-				flag: '--language <language>',
-				optionIds: [],
-				description:
+				raw: 'Write the Whisper result with text, word timestamps, and model.',
+				model: 'Whisper model (default: small.en, or small with --language).',
+				language:
 					'Spoken language name or code. Required for multilingual models.',
+				overwrite:
+					'Overwrite existing output files (default: true). Use --no-overwrite or --overwrite=false to keep an existing file.',
 			},
-			...options(['overwrite', 'binaries-directory', 'log', 'quiet'], {
-				overwrite: 'Overwrite existing output files (default: true).',
-			}),
-		],
+			null,
+			{output: BrowserSafeApis.options.whisperOutputOption},
+		),
 	},
 	{
 		path: ['whisper', 'install'],

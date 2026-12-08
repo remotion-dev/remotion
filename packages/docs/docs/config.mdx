@@ -1224,25 +1224,17 @@ Config.setAudioLatencyHint('interactive');
 
 The [`--audio-latency-hint`](/docs/options/audio-latency-hint) flag takes precedence over this option.
 
-## `setExperimentalKeepAudioContextAlive()`<AvailableFrom v="4.0.508" />
+## `setAudioContextMode()`<AvailableFrom v="4.0.549" />
 
-<ExperimentalBadge>
-  <p>We are currently testing this prop. We might either remove the functionality or rename the prop to a stable name.</p>
-</ExperimentalBadge>
-
-<Options id="experimental-keep-audio-context-alive" />
-<br />
-<br />
-
-Keeps the shared [`AudioContext`](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext) running while the Remotion Studio is paused. Pausing lowers the gain to zero rather than suspending the context, which can reduce latency when resuming playback.
+<Options id="audio-context-mode" />
 
 ```ts twoslash title="remotion.config.ts"
 import {Config} from '@remotion/cli/config';
 // ---cut---
-Config.setExperimentalKeepAudioContextAlive(true);
+Config.setAudioContextMode('keep-alive');
 ```
 
-Changing this option while the Studio is running reloads the page. The [`--experimental-keep-audio-context-alive`](/docs/options/experimental-keep-audio-context-alive) flag takes precedence over this option.
+Changing this option while the Studio is running reloads the page. The [`--audio-context-mode`](/docs/options/audio-context-mode) flag takes precedence over this option.
 
 ## `setEnableFolderExpiry()`<AvailableFrom v="4.0.32" />
 

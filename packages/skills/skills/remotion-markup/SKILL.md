@@ -1,7 +1,7 @@
 ---
 name: remotion-markup
 description: Content, animation and effects best practices
-version: 4.0.548
+version: 4.0.549
 ---
 
 This is guidance for writing Remotion React Markup.

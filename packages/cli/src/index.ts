@@ -66,17 +66,12 @@ import {
 	versionsCommand,
 } from './versions';
 import {whisperCommand} from './whisper';
-import {
-	parseWhisperTranscribeCommand,
-	transcribeCommand,
-} from './whisper/transcribe';
 
 const {packageManagerOption, skipSkillsOption, versionFlagOption} =
 	BrowserSafeApis.options;
 
 const runCli = async (
 	commandLine: (CommandLineOptions | CommandLineFor) & {_: string[]},
-	whisperTranscription: ReturnType<typeof parseWhisperTranscribeCommand>,
 ): Promise<string | null> => {
 	const [command, ...args] = commandLine._;
 	const helpPath =
@@ -87,11 +82,6 @@ const runCli = async (
 		printHelp('info', helpPath);
 		return null;
 	}
-
-	const packageManager =
-		command === 'add' || command === 'upgrade'
-			? packageManagerOption.getValue({commandLine}).value
-			: null;
 
 	const remotionRoot = RenderInternals.findRemotionRoot();
 	if (command !== VERSIONS_COMMAND) {
@@ -131,7 +121,7 @@ const runCli = async (
 		} else if (isStudio) {
 			await studioCommand(remotionRoot, args, logLevel, commandLine);
 		} else if (command === 'lambda') {
-			await lambdaCommand(remotionRoot, args, logLevel);
+			await lambdaCommand(remotionRoot, args, logLevel, commandLine);
 		} else if (command === 'cloudrun') {
 			await cloudrunCommand(remotionRoot, args, logLevel);
 		} else if (command === 'render') {
@@ -139,14 +129,6 @@ const runCli = async (
 		} else if (command === 'still') {
 			await still(remotionRoot, args, logLevel, commandLine);
 		} else if (command === 'whisper') {
-			if (whisperTranscription !== null) {
-				return await transcribeCommand({
-					remotionRoot,
-					commandLine: whisperTranscription,
-					logLevel,
-				});
-			}
-
 			return await whisperCommand({remotionRoot, args, commandLine, logLevel});
 		} else if (command === 'ffmpeg') {
 			ffmpegCommand(process.argv.slice(3), logLevel);
@@ -157,30 +139,29 @@ const runCli = async (
 		} else if (command === 'upgrade') {
 			await upgradeCommand({
 				remotionRoot,
-				packageManager: packageManager ?? undefined,
+				packageManager:
+					packageManagerOption.getValue({commandLine}).value ?? undefined,
 				version: versionFlagOption.getValue({commandLine}).value ?? undefined,
 				skipSkills: skipSkillsOption.getValue({commandLine}).value,
 				logLevel,
 				args,
 			});
 		} else if (command === 'add') {
-			if (args.length === 0) {
+			const flagIndex = args.findIndex((arg) => arg.startsWith('-'));
+			const packageNames = flagIndex === -1 ? args : args.slice(0, flagIndex);
+			if (packageNames.length === 0) {
 				throw new Error(
 					'Please specify at least one package name. Example: npx remotion add @remotion/transitions',
 				);
 			}
 
-			// Find where additional flags start (arguments starting with -)
-			const flagIndex = args.findIndex((arg) => arg.startsWith('-'));
-			const packageNames = flagIndex === -1 ? args : args.slice(0, flagIndex);
-			const additionalArgs = flagIndex === -1 ? [] : args.slice(flagIndex);
-
 			await addCommand({
 				remotionRoot,
-				packageManager: packageManager ?? undefined,
+				packageManager:
+					packageManagerOption.getValue({commandLine}).value ?? undefined,
 				packageNames,
 				logLevel,
-				args: additionalArgs,
+				args: flagIndex === -1 ? [] : args.slice(flagIndex),
 			});
 		} else if (command === 'skills') {
 			await skillsCommand(args, logLevel, {
@@ -231,11 +212,9 @@ const runCli = async (
 
 export const cli = async () => {
 	const argv = process.argv.slice(2);
-	const whisperTranscription = parseWhisperTranscribeCommand(argv);
 	let commandLine;
 	try {
-		commandLine =
-			whisperTranscription ?? parseCommandFlags(argv) ?? getParsedCli();
+		commandLine = parseCommandFlags(argv) ?? getParsedCli();
 	} catch (err) {
 		if (!(err instanceof CommandFlagError)) {
 			throw err;
@@ -246,7 +225,10 @@ export const cli = async () => {
 	}
 
 	const outputToStdout =
-		!commandLine.help && whisperTranscription?.output === '-';
+		!commandLine.help &&
+		commandLine._[0] === 'whisper' &&
+		commandLine._[1] === 'transcribe' &&
+		commandLine.output === '-';
 	const {stdout, stderr} = process;
 	const {write} = stdout;
 	if (outputToStdout) {
@@ -256,7 +238,7 @@ export const cli = async () => {
 
 	let result: string | null;
 	try {
-		result = await runCli(commandLine, whisperTranscription);
+		result = await runCli(commandLine);
 	} finally {
 		if (outputToStdout) {
 			stdout.write = write;
@@ -279,7 +261,10 @@ export const cli = async () => {
 	}
 };
 
+export type {CommandLineOptions as _InternalCommandLineOptions};
+
 export const CliInternals = {
+	parseCommandFlags,
 	importCanvasCapture,
 	createOverwriteableCliOutput,
 	chalk,

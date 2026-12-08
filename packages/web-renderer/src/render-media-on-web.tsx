@@ -130,7 +130,7 @@ type OptionalRenderMediaOnWebOptions<Schema extends $ZodObject> = {
 	preferredEffectBackend: PreferredEffectBackend;
 	videoCodec: WebRendererVideoCodec | null;
 	audioCodec: WebRendererAudioCodec | null;
-	audioBitrate: number | WebRendererQuality;
+	audioBitrate: number | WebRendererQuality | Quality;
 	container: WebRendererContainer;
 	signal: AbortSignal | null;
 	onProgress: RenderMediaOnWebProgressCallback | null;
@@ -670,6 +670,7 @@ const internalRenderMediaOnWeb = async <
 						performance.now() - createFrameStart,
 					);
 					layerCanvas = layer.canvas;
+					internalState.rasterImageLoaderState.finishFrame();
 
 					if (signal?.aborted) {
 						throw new Error('renderMediaOnWeb() was cancelled');

@@ -1,7 +1,7 @@
 import {afterEach, expect, spyOn, test} from 'bun:test';
 import {type ContextType, createRef, useContext, useEffect} from 'react';
 import {Html5Audio, Internals, useBufferState, useCurrentFrame} from 'remotion';
-import type {LogLevel} from 'remotion';
+import type {AudioContextMode, LogLevel} from 'remotion';
 import type {PlayerRef} from '../player-methods.js';
 import {Player} from '../Player.js';
 import {usePlayerMethods} from '../use-player-methods.js';
@@ -79,13 +79,10 @@ const AudioComposition = () => {
 	);
 };
 
-const playAndPause = async ({
-	_experimentalKeepAudioContextAlive,
+const playAndPause = async (
+	audioContextMode: AudioContextMode | undefined,
 	bufferAfterPlay = false,
-}: {
-	_experimentalKeepAudioContextAlive: boolean;
-	bufferAfterPlay?: boolean;
-}) => {
+) => {
 	const originalAudioContext = globalThis.AudioContext;
 	const originalRequestAnimationFrame = globalThis.requestAnimationFrame;
 	const originalCancelAnimationFrame = globalThis.cancelAnimationFrame;
@@ -119,7 +116,7 @@ const playAndPause = async ({
 				compositionWidth={1920}
 				compositionHeight={1080}
 				fps={30}
-				_experimentalKeepAudioContextAlive={_experimentalKeepAudioContextAlive}
+				audioContextMode={audioContextMode}
 			/>,
 		);
 
@@ -178,20 +175,19 @@ const playAndPause = async ({
 };
 
 test('Pausing suspends the AudioContext by default', async () => {
-	const {resumeCallsDuringPlay, suspendCallsDuringPause} = await playAndPause({
-		_experimentalKeepAudioContextAlive: false,
-	});
+	const {resumeCallsDuringPlay, suspendCallsDuringPause} =
+		await playAndPause(undefined);
 
 	expect(resumeCallsDuringPlay).toBe(1);
 	expect(suspendCallsDuringPause).toBe(1);
 });
 
-test('_experimentalKeepAudioContextAlive silences through the gain instead of suspending', async () => {
+test('keep-alive mode silences the gain on pause', async () => {
 	const {
 		resumeCallsDuringPlay,
 		suspendCallsDuringPause,
 		gainValuesDuringPause,
-	} = await playAndPause({_experimentalKeepAudioContextAlive: true});
+	} = await playAndPause('keep-alive');
 
 	// The context was already started on mount, so playing does not need to
 	// resume it again.
@@ -200,16 +196,13 @@ test('_experimentalKeepAudioContextAlive silences through the gain instead of su
 	expect(gainValuesDuringPause).toContain(0);
 });
 
-test('_experimentalKeepAudioContextAlive resumes immediately after buffering', async () => {
-	const {gainValuesDuringBufferResume} = await playAndPause({
-		_experimentalKeepAudioContextAlive: true,
-		bufferAfterPlay: true,
-	});
+test('keep-alive mode resumes immediately after buffering', async () => {
+	const {gainValuesDuringBufferResume} = await playAndPause('keep-alive', true);
 
 	expect(gainValuesDuringBufferResume).toContain(1);
 });
 
-const renderClockedPlayer = (keepAudioContextAlive: boolean) => {
+const renderClockedPlayer = (audioContextMode: AudioContextMode) => {
 	let now = 0;
 	let nextRaf = 0;
 	let delayedCommit: {frame: number; milliseconds: number} | null = null;
@@ -290,7 +283,7 @@ const renderClockedPlayer = (keepAudioContextAlive: boolean) => {
 		audioLatencyHint: 'playback' as AudioContextLatencyCategory,
 		logLevel: 'info' as LogLevel,
 		numberOfSharedAudioTags: 0,
-		_experimentalKeepAudioContextAlive: keepAudioContextAlive,
+		audioContextMode,
 	};
 	const view = render(<Player ref={player} {...props} />);
 
@@ -336,7 +329,7 @@ const renderClockedPlayer = (keepAudioContextAlive: boolean) => {
 };
 
 test('Keep-alive audio preserves its anchor across duration-only updates', () => {
-	const harness = renderClockedPlayer(true);
+	const harness = renderClockedPlayer('keep-alive');
 	try {
 		act(() => harness.player.current!.play());
 		act(() => harness.tick(50));
@@ -369,7 +362,7 @@ test.each([
 	{audioLatencyHint: 'interactive' as const},
 	{logLevel: 'warn' as const},
 ])('Keep-alive audio re-anchors to a replacement context: %j', (config) => {
-	const harness = renderClockedPlayer(true);
+	const harness = renderClockedPlayer('keep-alive');
 	try {
 		act(() => harness.player.current!.play());
 		act(() => harness.tick(100));
@@ -399,7 +392,7 @@ test.each([
 test.each(['pause', 'mute'] as const)(
 	'Keep-alive audio still re-anchors after a short %s',
 	(interruption) => {
-		const harness = renderClockedPlayer(true);
+		const harness = renderClockedPlayer('keep-alive');
 		try {
 			act(() => harness.player.current!.play());
 			act(() => harness.tick(50));
@@ -433,7 +426,7 @@ test.each([
 	{fps: 60, playbackRate: 1},
 	{fps: 30, playbackRate: 2},
 ])('Keep-alive audio re-anchors when its clock changes: %j', (config) => {
-	const harness = renderClockedPlayer(true);
+	const harness = renderClockedPlayer('keep-alive');
 	try {
 		act(() => harness.player.current!.play());
 		act(() => harness.tick(50));
@@ -451,7 +444,7 @@ test.each([
 });
 
 test('Keep-alive audio still corrects drift after buffering', () => {
-	const harness = renderClockedPlayer(true);
+	const harness = renderClockedPlayer('keep-alive');
 	try {
 		act(() => harness.player.current!.play());
 		act(() => harness.tick(50));
@@ -474,7 +467,7 @@ test('Keep-alive audio still corrects drift after buffering', () => {
 });
 
 test('Playback keeps its pace across repeated short buffering waits', () => {
-	const harness = renderClockedPlayer(true);
+	const harness = renderClockedPlayer('keep-alive');
 	try {
 		act(() => harness.player.current!.play());
 		let time = 0;
@@ -518,10 +511,10 @@ test('Playback keeps its pace across repeated short buffering waits', () => {
 	}
 });
 
-test.each([false, true])(
-	'Late frame commits preserve the audio clock while playback catches up (keep alive: %j)',
-	async (keepAlive) => {
-		const harness = renderClockedPlayer(keepAlive);
+test.each(['suspend-when-idle', 'keep-alive'] as const)(
+	'Late frame commits preserve the audio clock while playback catches up (%s)',
+	async (audioContextMode) => {
+		const harness = renderClockedPlayer(audioContextMode);
 		try {
 			act(() => harness.changeConfig({fps: 20}));
 			await act(async () => {
@@ -551,14 +544,14 @@ test.each([false, true])(
 );
 
 test.each([
-	{keepAlive: false, playbackRate: 1},
-	{keepAlive: true, playbackRate: 1},
-	{keepAlive: false, playbackRate: -1},
-	{keepAlive: true, playbackRate: -1},
-])(
+	{audioContextMode: 'suspend-when-idle', playbackRate: 1},
+	{audioContextMode: 'keep-alive', playbackRate: 1},
+	{audioContextMode: 'suspend-when-idle', playbackRate: -1},
+	{audioContextMode: 'keep-alive', playbackRate: -1},
+] as const)(
 	'Playback range jumps realign audio without looping: %j',
-	async ({keepAlive, playbackRate}) => {
-		const harness = renderClockedPlayer(keepAlive);
+	async ({audioContextMode, playbackRate}) => {
+		const harness = renderClockedPlayer(audioContextMode);
 		try {
 			act(() => harness.changeConfig({fps: 20, playbackRate}));
 			await act(async () => {
@@ -603,10 +596,10 @@ test.each([
 	},
 );
 
-test.each([false, true])(
-	'A late seek commit keeps the audio and visual clocks aligned (keep alive: %j)',
-	async (keepAlive) => {
-		const harness = renderClockedPlayer(keepAlive);
+test.each(['suspend-when-idle', 'keep-alive'] as const)(
+	'A late seek commit keeps the audio and visual clocks aligned (%s)',
+	async (audioContextMode) => {
+		const harness = renderClockedPlayer(audioContextMode);
 		try {
 			act(() => harness.changeConfig({fps: 20}));
 			await act(async () => {
@@ -632,10 +625,10 @@ test.each([false, true])(
 	},
 );
 
-test.each([false, true])(
-	'A delayed native recovery event keeps the audio and visual clocks aligned (keep alive: %j)',
-	async (keepAlive) => {
-		const harness = renderClockedPlayer(keepAlive);
+test.each(['suspend-when-idle', 'keep-alive'] as const)(
+	'A delayed native recovery event keeps the audio and visual clocks aligned (%s)',
+	async (audioContextMode) => {
+		const harness = renderClockedPlayer(audioContextMode);
 		try {
 			act(() => harness.changeConfig({fps: 20}));
 			await act(async () => {
@@ -661,14 +654,14 @@ test.each([false, true])(
 );
 
 test.each([
-	{keepAlive: false, boundary: 'seek'},
-	{keepAlive: true, boundary: 'seek'},
-	{keepAlive: false, boundary: 'loop'},
-	{keepAlive: true, boundary: 'loop'},
-])(
+	{audioContextMode: 'suspend-when-idle', boundary: 'seek'},
+	{audioContextMode: 'keep-alive', boundary: 'seek'},
+	{audioContextMode: 'suspend-when-idle', boundary: 'loop'},
+	{audioContextMode: 'keep-alive', boundary: 'loop'},
+] as const)(
 	'A same-frame boundary is not replayed by the next late commit: %j',
-	async ({keepAlive, boundary}) => {
-		const harness = renderClockedPlayer(keepAlive);
+	async ({audioContextMode, boundary}) => {
+		const harness = renderClockedPlayer(audioContextMode);
 		try {
 			act(() =>
 				harness.changeConfig({

@@ -7,7 +7,7 @@ import {BrowserSafeApis} from '@remotion/renderer/client';
 import {NoReactInternals} from 'remotion/no-react';
 import {LambdaInternals} from '../../../internals';
 import {validateSiteName} from '../../../shared/validate-site-name';
-import {parsedLambdaCli} from '../../args';
+import type {LambdaCommandLine} from '../../args';
 import {getAwsRegion} from '../../get-aws-region';
 import type {
 	BucketCreationProgress,
@@ -40,6 +40,7 @@ export const sitesCreateSubcommand = async (
 	args: string[],
 	remotionRoot: string,
 	logLevel: LogLevel,
+	commandLine: LambdaCommandLine,
 ) => {
 	const {file, reason} = CliInternals.findEntryPoint({
 		args,
@@ -71,13 +72,13 @@ export const sitesCreateSubcommand = async (
 		reason,
 	);
 
-	const desiredSiteName = parsedLambdaCli['site-name'] ?? undefined;
+	const desiredSiteName = commandLine['site-name'] ?? undefined;
 	if (desiredSiteName !== undefined) {
 		validateSiteName(desiredSiteName);
 	}
 
 	const progressBar = CliInternals.createOverwriteableCliOutput({
-		quiet: CliInternals.quietFlagProvided(),
+		quiet: CliInternals.quietFlagProvided(commandLine),
 		cancelSignal: null,
 		// No browser logs
 		updatesDontOverwrite: false,
@@ -126,19 +127,17 @@ export const sitesCreateSubcommand = async (
 
 	const bucketStart = Date.now();
 
-	const enableFolderExpiry = folderExpiryOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
-	const cliBucketName = parsedLambdaCli['force-bucket-name'] ?? null;
+	const enableFolderExpiry = folderExpiryOption.getValue({commandLine}).value;
+	const cliBucketName = commandLine['force-bucket-name'] ?? null;
 	const bucketName =
 		cliBucketName ??
 		(
 			await LambdaClientInternals.internalGetOrCreateBucket({
-				region: getAwsRegion(),
+				region: getAwsRegion(commandLine),
 				enableFolderExpiry,
 				customCredentials: null,
 				forcePathStyle: false,
-				skipPutAcl: parsedLambdaCli.privacy === 'no-acl',
+				skipPutAcl: commandLine.privacy === 'no-acl',
 				requestHandler: null,
 				logLevel,
 			})
@@ -150,16 +149,12 @@ export const sitesCreateSubcommand = async (
 	const bundleStart = Date.now();
 	let uploadStart = Date.now();
 
-	const publicDir = publicDirOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
+	const publicDir = publicDirOption.getValue({commandLine}).value;
 
 	const throwIfSiteExists = throwIfSiteExistsOption.getValue({
-		commandLine: CliInternals.parsedCli,
+		commandLine,
 	}).value;
-	const disableGitSource = disableGitSourceOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
+	const disableGitSource = disableGitSourceOption.getValue({commandLine}).value;
 
 	const gitSource = CliInternals.getGitSource({
 		remotionRoot,
@@ -167,11 +162,9 @@ export const sitesCreateSubcommand = async (
 		logLevel,
 	});
 
-	const askAIEnabled = askAIOption.getValue({
-		commandLine: CliInternals.parsedCli,
-	}).value;
+	const askAIEnabled = askAIOption.getValue({commandLine}).value;
 	const keyboardShortcutsEnabled = keyboardShortcutsOption.getValue({
-		commandLine: CliInternals.parsedCli,
+		commandLine,
 	}).value;
 
 	const {serveUrl, siteName, stats} = await LambdaInternals.internalDeploySite({
@@ -215,26 +208,23 @@ export const sitesCreateSubcommand = async (
 				updateProgress(false);
 			},
 			enableCaching: BrowserSafeApis.options.bundleCacheOption.getValue({
-				commandLine: CliInternals.parsedCli,
+				commandLine,
 			}).value,
-			rspack: rspackOption.getValue({
-				commandLine: CliInternals.parsedCli,
-			}).value,
+			rspack: rspackOption.getValue({commandLine}).value,
 			bundlerOverride: ConfigInternals.getBundlerOverrideFn(),
 			rspackOverride: ConfigInternals.getRspackOverrideFn(),
 			webpackOverride: ConfigInternals.getWebpackOverrideFn() ?? ((f) => f),
-			bypassBucketNameValidation: Boolean(parsedLambdaCli['force-bucket-name']),
+			bypassBucketNameValidation: Boolean(commandLine['force-bucket-name']),
 			askAIEnabled,
 			keyboardShortcutsEnabled,
 		},
-		region: getAwsRegion(),
-		privacy:
-			(parsedLambdaCli.privacy as Exclude<Privacy, 'private'>) ?? 'public',
+		region: getAwsRegion(commandLine),
+		privacy: (commandLine.privacy as Exclude<Privacy, 'private'>) ?? 'public',
 		gitSource,
 		indent: false,
 		logLevel,
 		throwIfSiteExists,
-		forcePathStyle: parsedLambdaCli['force-path-style'] ?? false,
+		forcePathStyle: commandLine['force-path-style'] ?? false,
 		requestHandler: null,
 	});
 

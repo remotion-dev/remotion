@@ -1,0 +1,51 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-agents-skills-over-mcp.png
+title: Skills over MCP
+crumb: 'Agents'
+---
+
+import styles from './skills-over-mcp.module.css';
+import {NotSupported, Supported} from '../../../promo-pages/src/components/SupportStatus';
+
+<ExperimentalBadge>
+  Skills over MCP is an experimental technology.
+</ExperimentalBadge>
+
+Remotion supports the [Skills over MCP](https://modelcontextprotocol.io/extensions/skills/overview) proposal and exposes Remotion's [Agent Skills](/docs/agents/skills) via MCP:
+
+```bash title="Remotion MCP endpoint"
+https://remotion.dev/mcp
+```
+
+Add the endpoint as a Streamable HTTP server, then ask your agent to use a skill such as <Skill>/remotion-create</Skill>.
+
+## Agent Skills are still our recommendation
+
+For now, we recommend that you just install [Agent Skills](/docs/agents/skills) directly instead.  
+You don't need an MCP for your agent to create videos with Remotion.
+
+Skills over MCP does not yet have enough support that we wanna recommend it.  
+As support becomes better, it might become our recommended way to use Remotion in the future.
+
+## Client compatibility
+
+As of December 7, 2026.
+
+<div className={styles.compatibility}>
+
+- <Supported /> [Claude](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers) (Beta).
+- <NotSupported /> ChatGPT
+- <NotSupported /> GitHub Copilot app
+- <NotSupported /> Grok Build
+- <Supported /> [GitHub Copilot in VS Code](https://techcommunity.microsoft.com/blog/azuredevcommunityblog/skills-over-mcp-are-now-available-in-vs-code/4574580)
+- <Supported /> [GitHub Copilot CLI](https://github.com/github/github-mcp-server/blob/main/docs/feature-flags.md#mcp-skills) (Experimental with `MCP_SKILLS=true`)
+- <NotSupported /> OpenCode
+- <NotSupported /> Kimi Code
+
+</div>
+
+See the [MCP working group's client list](https://github.com/modelcontextprotocol/ext-skills/blob/main/docs/implementations.md#hosts-including-agent-harnesses-ides-and-web-applications) for other clients.
+
+## See also
+
+- [MCP server for licensing](/docs/license/mcp)

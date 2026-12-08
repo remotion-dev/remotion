@@ -101,7 +101,7 @@ test('reset config options restores defaults before reloading config', async () 
 	Config.setLogLevel('verbose');
 	Config.setNumberOfSharedAudioTags(2);
 	Config.setRspack(true);
-	Config.setExperimentalKeepAudioContextAlive(true);
+	Config.setAudioContextMode('keep-alive');
 	Config.overrideBundlerConfig((config, {bundler}) => ({
 		...config,
 		name: `shared-${bundler}`,
@@ -180,10 +180,10 @@ test('reset config options restores defaults before reloading config', async () 
 	expect(BrowserSafeApis.options.rspackOption.getConfigValue()).toBe(true);
 	expect(StudioServerInternals.getConfiguredMaxTimelineTracks()).toBe(123);
 	expect(
-		BrowserSafeApis.options.experimentalKeepAudioContextAliveOption.getValue({
+		BrowserSafeApis.options.audioContextModeOption.getValue({
 			commandLine: {},
 		}).value,
-	).toBe(true);
+	).toBe('keep-alive');
 	const sharedWebpackConfig = await ConfigInternals.getBundlerOverrideFn()(
 		{mode: 'development'},
 		{bundler: 'webpack'},
@@ -273,10 +273,10 @@ test('reset config options restores defaults before reloading config', async () 
 	expect(BrowserSafeApis.options.rspackOption.getConfigValue()).toBeNull();
 	expect(StudioServerInternals.getConfiguredMaxTimelineTracks()).toBeNull();
 	expect(
-		BrowserSafeApis.options.experimentalKeepAudioContextAliveOption.getValue({
+		BrowserSafeApis.options.audioContextModeOption.getValue({
 			commandLine: {},
 		}).value,
-	).toBe(false);
+	).toBe('suspend-when-idle');
 	expect(
 		await ConfigInternals.getBundlerOverrideFn()(
 			{mode: 'development'},
@@ -324,7 +324,7 @@ test('CLI app flags take precedence over the configured defaults', () => {
 		executable: '/opt/acme/editor',
 		arguments: ['--goto', '%TARGET_PATH%:%LINE_NUMBER%:%COLUMN_NUMBER%'],
 	});
-	Config.setExperimentalKeepAudioContextAlive(false);
+	Config.setAudioContextMode('keep-alive');
 	Config.setPreservePitchOnPlayback(true);
 	Config.setPreferredEffectBackend('webgl2');
 	expect(
@@ -342,10 +342,10 @@ test('CLI app flags take precedence over the configured defaults', () => {
 	).toEqual({source: 'cli', value: false});
 
 	expect(
-		BrowserSafeApis.options.experimentalKeepAudioContextAliveOption.getValue({
-			commandLine: {'experimental-keep-audio-context-alive': true},
+		BrowserSafeApis.options.audioContextModeOption.getValue({
+			commandLine: {'audio-context-mode': 'suspend-when-idle'},
 		}),
-	).toEqual({source: 'cli', value: true});
+	).toEqual({source: 'cli', value: 'suspend-when-idle'});
 	expect(
 		BrowserSafeApis.options.defaultCodingAgentOption.getValue({
 			commandLine: {'coding-agent': 'cursor'},

@@ -669,7 +669,7 @@ export const BrowserStudio: React.FC<BrowserStudioProps> = ({
 					[BROWSER_STUDIO_TRANSFORMERS_PACKAGE]: transformersUrl,
 				},
 				audioLatencyHint: 'playback',
-				experimentalKeepAudioContextAlive: false,
+				audioContextMode: 'suspend-when-idle',
 				bundleScriptUrl,
 				bundleScriptType: useVendorBundle ? 'module' : undefined,
 				completedClientRenders: [],

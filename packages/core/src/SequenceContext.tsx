@@ -12,9 +12,10 @@ export type SequenceContextType = {
 	cumulatedNegativeFrom: number;
 	relativeFrom: number;
 	parentFrom: number;
-	/** Authored sequence length in frames, or the composition length. */
+	/** Nearest finite authored sequence length, or the composition length. */
 	durationInFrames: number;
-	trimBefore: number;
+	/** Exclusive end in this sequence’s local clock, for media playback. */
+	localFrameEnd: number;
 	id: string;
 	width: number | null;
 	height: number | null;

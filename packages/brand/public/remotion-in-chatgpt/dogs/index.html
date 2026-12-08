@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Introducing Acme for Dogs · Acme</title>
+  <style>
+    :root {
+      --ink: #191918;
+      --muted: #585855;
+      --rule: #e4e4df;
+      --type: Inter, "Helvetica Neue", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: #fff; font-family: var(--type); -webkit-font-smoothing: antialiased; }
+    a { color: inherit; }
+    a:focus-visible, button:focus-visible, input:focus-visible + .check { outline: 3px solid #366db6; outline-offset: 4px; }
+    button, input { font: inherit; }
+    .shell { width: min(calc(100% - 120px), 1240px); margin-inline: auto; }
+    header { border-bottom: 1px solid var(--rule); }
+    .masthead { height: 82px; display: flex; align-items: center; justify-content: space-between; }
+    .brand { display: inline-flex; align-items: center; gap: 9px; font-size: 31px; font-weight: 750; line-height: 1; text-decoration: none; }
+    .brand-mark { width: 34px; height: 32px; fill: currentColor; flex-shrink: 0; }
+    nav { display: flex; align-items: center; gap: 32px; font-size: 16px; }
+    nav a { text-decoration: none; }
+    nav a:hover, footer a:hover { text-decoration: underline; text-underline-offset: .25em; }
+    .jump { display: inline-flex; gap: 8px; align-items: center; }
+    .icon { width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    #announcement { scroll-margin-top: 24px; }
+    .hero { display: grid; grid-template-columns: 1.10338fr 1fr; gap: 72px; align-items: center; padding: 56px 0 116px; }
+    .meta { margin: 0; display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 500; }
+    .meta time { color: var(--muted); font-weight: 400; }
+    .meta .separator { height: 13px; width: 1px; background-color: #bcbcb6; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: clamp(58px, 5.95vw, 86px); line-height: 1.02; font-weight: 500; margin: 28px 0 25px; }
+    h1 span { display: block; white-space: nowrap; }
+    .lead { color: #474744; font-size: 24px; line-height: 1.4; max-width: 480px; text-wrap: pretty; }
+    .story-link { margin-top: 29px; display: inline-flex; align-items: center; gap: 12px; padding: 5px 0; border-bottom: 1px solid #989892; text-decoration: none; font-size: 16px; font-weight: 500; }
+    .story-link:hover { border-color: var(--ink); }
+    figure { margin: 0; }
+    .hero-photo { display: block; width: 100%; height: 516px; object-fit: cover; object-position: 50% 14%; border-radius: 18px; }
+    .overview { border-top: 1px solid var(--rule); padding: 58px 0 74px; }
+    .section-heading { display: grid; grid-template-columns: 1fr .92fr; align-items: start; gap: 72px; margin-bottom: 34px; }
+    h2 { font-size: clamp(40px, 3.95vw, 57px); font-weight: 500; line-height: 1.06; }
+    .section-heading p { max-width: 560px; font-size: 21px; line-height: 1.45; color: var(--muted); }
+    .stage { padding: 48px 58px; border-radius: 19px; background: #f4f3ef; }
+    .dashboard { max-width: 864px; margin-inline: auto; display: grid; grid-template-columns: minmax(265px, .84fr) minmax(0, 1.85fr); background: #fff; border-radius: 15px; border: 1px solid #deded7; box-shadow: 0 3px 14px #382c1610; overflow: hidden; }
+    .side { padding: 34px 22px; border-right: 1px solid var(--rule); }
+    .side h3 { font-size: 21px; font-weight: 600; line-height: 1.15; margin: 0 10px 32px; }
+    .small-title { font-size: 14px; color: var(--muted); margin: 0 10px 12px; }
+    .profiles { display: grid; gap: 5px; }
+    .profile { display: flex; align-items: center; gap: 13px; padding: 12px; border: 0; width: 100%; background: transparent; border-radius: 10px; text-align: left; cursor: pointer; color: var(--ink); }
+    .profile[aria-pressed="true"] { background: #f3f2ee; }
+    .profile:hover { background: #f8f7f4; }
+    .profile[aria-pressed="true"]:hover { background: #f0efeb; }
+    .profile-name { font-size: 18px; }
+    .profile .chevron { margin-left: auto; color: #51514c; opacity: 0; }
+    .profile[aria-pressed="true"] .chevron { opacity: 1; }
+    .avatar { display: inline-flex; flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%; align-items: center; justify-content: center; overflow: hidden; }
+    .avatar svg { width: 74%; height: 74%; fill: currentColor; }
+    .pip { background: #ffd9d2; color: #d75d48; }
+    .scout { background: #ffebc2; color: #d49326; }
+    .milo { background: #deebf3; color: #56809d; }
+    .settings { padding: 33px 37px 28px; }
+    .profile-heading { display: flex; align-items: center; gap: 14px; padding-bottom: 24px; border-bottom: 1px solid var(--rule); }
+    .profile-heading .avatar { width: 52px; height: 52px; }
+    .profile-heading h3 { font-size: 27px; font-weight: 550; }
+    .profile-heading p { color: var(--muted); font-size: 15px; line-height: 1.4; margin-top: 2px; }
+    .setting { display: flex; align-items: center; gap: 14px; padding: 21px 0; border-bottom: 1px solid var(--rule); }
+    .setting:last-of-type { border-bottom: 0; padding-bottom: 4px; }
+    .setting > svg { width: 21px; height: 21px; color: #53534f; stroke-width: 1.6; }
+    .setting-name { font-size: 18px; line-height: 1.25; }
+    .setting-detail { font-size: 14px; color: var(--muted); line-height: 1.4; margin-top: 3px; }
+    .control { cursor: pointer; margin-left: auto; position: relative; }
+    .control input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
+    .check { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid #afafa9; color: white; background: #fff; }
+    .check svg { width: 16px; height: 16px; visibility: hidden; stroke-width: 2.3; }
+    .control input:checked + .check { background: #315747; border-color: #315747; }
+    .control input:checked + .check svg { visibility: visible; }
+    .closing { padding: 0 0 75px; max-width: 790px; }
+    .closing h2 { font-size: 40px; margin-bottom: 18px; }
+    .closing p { font-size: 21px; line-height: 1.45; color: var(--muted); max-width: 700px; }
+    footer { border-top: 1px solid var(--rule); padding: 27px 0 34px; font-size: 13px; color: #62625e; }
+    footer .shell { display: flex; justify-content: space-between; gap: 20px; }
+    footer a { text-underline-offset: 3px; }
+    @media (max-width: 1050px) {
+      .shell { width: calc(100% - 76px); }
+      .hero { gap: 32px; }
+      .hero-photo { height: 440px; }
+      .stage { padding: 30px; }
+      .section-heading { gap: 42px; }
+    }
+    @media (max-width: 740px) {
+      .shell { width: calc(100% - 36px); }
+      .masthead { height: 64px; }
+      .brand { font-size: 26px; }
+      .brand-mark { width: 28px; height: 27px; }
+      nav { gap: 14px; font-size: 14px; }
+      nav > a:first-child { display: none; }
+      .hero { grid-template-columns: 1fr; padding: 42px 0 35px; gap: 30px; }
+      h1 { font-size: clamp(45px, 10vw, 68px); margin: 20px 0 16px; }
+      .lead { font-size: 20px; }
+      .story-link { margin-top: 16px; }
+      .meta { font-size: 14px; }
+      .hero-photo { height: clamp(220px, 72vw, 400px); border-radius: 12px; }
+      .overview { padding: 32px 0 38px; }
+      .section-heading { grid-template-columns: 1fr; gap: 14px; margin-bottom: 20px; }
+      .section-heading p, .closing p { font-size: 18px; }
+      .stage { padding: 12px; border-radius: 12px; }
+      .dashboard { grid-template-columns: 1fr; border-radius: 9px; }
+      .side, .settings { padding: 20px 16px; }
+      .side { border-right: 0; border-bottom: 1px solid var(--rule); }
+      .side h3 { margin: 0 0 18px; }
+      .small-title { margin-left: 0; }
+      .profiles { display: flex; gap: 4px; }
+      .profile { padding: 7px; gap: 5px; width: auto; }
+      .profile .avatar { width: 23px; height: 23px; }
+      .profile-name { font-size: 15px; }
+      .profile .chevron { display: none; }
+      .setting { gap: 9px; }
+      .setting-name { font-size: 16px; }
+      .closing { padding-bottom: 40px; }
+      .closing h2 { font-size: 30px; }
+      footer .shell { flex-direction: column; gap: 8px; }
+    }
+    @media (max-width: 350px) {
+      h1 { font-size: 38px; }
+      .profile { padding: 5px; gap: 4px; }
+      .profile .avatar { width: 20px; height: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0" style="position:absolute">
+    <symbol id="acme" viewBox="0 0 36 32"><path d="M14.8 1.5h6.8L9 28.5H1.8zM23 8.3l11.2 20.2H17.3l3.1-6.5h3.2l-3.3-7z"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 4v15m-6-6 6 6 6-6"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="paw" viewBox="0 0 32 32"><circle cx="7" cy="12" r="3.3"/><circle cx="13" cy="7.5" r="3.3"/><circle cx="21.2" cy="8.2" r="3.3"/><circle cx="26.4" cy="13.8" r="3.1"/><path d="M16.5 12.5c-3.8 0-5.3 5.1-8.5 7.9-4.5 4.1-.5 9.3 4.5 7.1 3.1-1.3 4.8-1.3 7.5.3 4.8 2.5 9.4-1.9 5.7-6.4-3.7-4.6-4.5-8.9-9.2-8.9Z"/></symbol>
+    <symbol id="bone" viewBox="0 0 32 32"><path d="M8.5 18.6l10-10c-2.2-4.4 3.4-8 6.3-4.1 1 1.4 1 2.8.6 3.7 1.2-.3 2.5-.2 3.8.8 3.6 3-1.1 8.2-4.9 5.5l-9.5 9.8c2.2 4.4-3.4 8-6.3 4.1-.9-1.4-1-2.9-.7-3.8-1 .3-2.5.1-3.7-.8-3.7-3 1.1-8.2 4.4-5.2Z"/></symbol>
+    <symbol id="ball" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><path d="M13 4c4 5 4 9 1 12s-2 8 2 13M23 7c-5 2-6 5-5 9s7 6 9 6" fill="none" stroke="#deebf3" stroke-width="2.2"/></symbol>
+    <symbol id="walk" viewBox="0 0 24 24"><path d="M8 21s-5-5.4-5-9a5 5 0 0 1 10 0c0 3.6-5 9-5 9Z"/><circle cx="8" cy="12" r="1.4"/><path d="M15 5h2a3 3 0 1 1 0 6h-1a3 3 0 0 0 0 6h5"/></symbol>
+    <symbol id="bowl" viewBox="0 0 24 24"><ellipse cx="12" cy="9" rx="7" ry="2.5"/><path d="M5 9 2.5 17a1 1 0 0 0 .9 1.3h17.2a1 1 0 0 0 .9-1.3L19 9"/></symbol>
+    <symbol id="care" viewBox="0 0 24 24"><path d="m3.8 15.8 7.8-7.8 4.7 4.7-7.8 7.8zM11.6 8l2.2-2.2 4.7 4.7-2.2 2.2M15.8 7.8l3.7-3.7M17.4 9.4l3.7-3.7M14.1 6.1l3.7-3.7"/></symbol>
+    <symbol id="done" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+  </svg>
+  <header>
+    <div class="shell masthead">
+      <a class="brand" href="#announcement" aria-label="Acme announcement"><svg class="brand-mark" aria-hidden="true"><use href="#acme"/></svg>Acme</a>
+      <nav aria-label="Page navigation"><a href="#announcement">Product updates</a><a class="jump" href="#overview">Dog care dashboard <svg class="icon" aria-hidden="true"><use href="#down"/></svg></a></nav>
+    </div>
+  </header>
+  <main class="shell">
+    <article>
+      <section class="hero" id="announcement" aria-labelledby="title">
+        <div>
+          <p class="meta">Product update <span class="separator" aria-hidden="true"></span><time datetime="2026-12-15">December 15, 2026</time></p>
+          <h1 id="title"><span>Introducing</span><span>Acme for Dogs</span></h1>
+          <p class="lead">Plan walks, log meals, and keep up with care for every dog in your pack.</p>
+          <a class="story-link" href="#overview">Explore the dashboard <svg class="icon" aria-hidden="true"><use href="#down"/></svg></a>
+        </div>
+        <figure><img class="hero-photo" width="1400" height="2100" src="https://remotion.media/chatgpt-promo/dogs/golden-retriever-9c5e5454495e.jpg" alt="A smiling golden retriever sitting against a pale blue studio backdrop."></figure>
+      </section>
+      <section class="overview" id="overview" aria-labelledby="overview-title">
+        <div class="section-heading">
+          <h2 id="overview-title">Your pack at a glance</h2>
+          <p>Each dog has a routine. Open a profile to check off a walk, log a meal, or see which care task comes next.</p>
+        </div>
+        <div class="stage">
+          <div class="dashboard" aria-label="Example dog care dashboard">
+            <div class="side">
+              <h3>Dog care dashboard</h3>
+              <p class="small-title">Your dogs</p>
+              <div class="profiles" aria-label="Example dog profiles">
+                <button type="button" class="profile" data-dog="Pip" aria-pressed="true"><span class="avatar pip"><svg aria-hidden="true"><use href="#paw"/></svg></span><span class="profile-name">Pip</span><svg class="icon chevron" aria-hidden="true"><use href="#next"/></svg></button>
+                <button type="button" class="profile" data-dog="Scout" aria-pressed="false"><span class="avatar scout"><svg aria-hidden="true"><use href="#bone"/></svg></span><span class="profile-name">Scout</span><svg class="icon chevron" aria-hidden="true"><use href="#next"/></svg></button>
+                <button type="button" class="profile" data-dog="Milo" aria-pressed="false"><span class="avatar milo"><svg aria-hidden="true"><use href="#ball"/></svg></span><span class="profile-name">Milo</span><svg class="icon chevron" aria-hidden="true"><use href="#next"/></svg></button>
+              </div>
+            </div>
+            <div class="settings">
+              <div class="profile-heading">
+                <span class="avatar pip" id="active-avatar"><svg aria-hidden="true"><use href="#paw"/></svg></span>
+                <div><h3 id="active-name">Pip</h3><p>Today’s routine</p></div>
+              </div>
+              <div class="setting">
+                <svg class="icon" aria-hidden="true"><use href="#walk"/></svg>
+                <div><p class="setting-name">Morning walk</p><p class="setting-detail">7:30 am · 25 minutes</p></div>
+                <label class="control"><input aria-label="Mark morning walk complete" type="checkbox" checked><span class="check"><svg class="icon" aria-hidden="true"><use href="#done"/></svg></span></label>
+              </div>
+              <div class="setting">
+                <svg class="icon" aria-hidden="true"><use href="#bowl"/></svg>
+                <div><p class="setting-name">Breakfast</p><p class="setting-detail">8:00 am · 1 cup of kibble</p></div>
+                <label class="control"><input aria-label="Mark breakfast complete" type="checkbox" checked><span class="check"><svg class="icon" aria-hidden="true"><use href="#done"/></svg></span></label>
+              </div>
+              <div class="setting">
+                <svg class="icon" aria-hidden="true"><use href="#care"/></svg>
+                <div><p class="setting-name">Daily care</p><p class="setting-detail">6:00 pm · Brush coat</p></div>
+                <label class="control"><input aria-label="Mark daily care complete" type="checkbox"><span class="check"><svg class="icon" aria-hidden="true"><use href="#done"/></svg></span></label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="closing" id="profiles">
+        <h2>One dog or a whole pack</h2>
+        <p>An early walk for Pip, a longer loop for Scout. Keep each dog’s schedule in one place, with a separate checklist for every profile.</p>
+      </section>
+    </article>
+  </main>
+  <footer><div class="shell"><span>© 2026 Acme</span><a href="https://unsplash.com/photos/a-golden-retriever-is-sitting-and-smiling-for-the-camera-CLhFS67ni1c">Photograph by Faber Leonardo on Unsplash</a></div></footer>
+  <script>
+    const profiles = {
+      Pip: { shape: 'paw', details: ['7:30 am · 25 minutes', '8:00 am · 1 cup of kibble', '6:00 pm · Brush coat'], done: [true, true, false] },
+      Scout: { shape: 'bone', details: ['8:00 am · 35 minutes', '8:45 am · 1½ cups of kibble', '7:00 pm · Brush teeth'], done: [true, false, false] },
+      Milo: { shape: 'ball', details: ['9:00 am · 15 minutes', '9:30 am · ½ cup of kibble', '5:30 pm · Check paws'], done: [false, false, false] }
+    };
+    let activeDog = 'Pip';
+    const checks = document.querySelectorAll('.control input');
+    const details = document.querySelectorAll('.setting-detail');
+    for (const button of document.querySelectorAll('.profile')) {
+      button.addEventListener('click', () => {
+        activeDog = button.dataset.dog;
+        const profile = profiles[activeDog];
+        document.querySelector('.profile[aria-pressed="true"]').setAttribute('aria-pressed', 'false');
+        button.setAttribute('aria-pressed', 'true');
+        document.querySelector('#active-name').textContent = activeDog;
+        document.querySelector('#active-avatar').className = 'avatar ' + activeDog.toLowerCase();
+        document.querySelector('#active-avatar use').setAttribute('href', '#' + profile.shape);
+        checks.forEach((check, index) => {
+          check.checked = profile.done[index];
+          details[index].textContent = profile.details[index];
+        });
+      });
+    }
+    checks.forEach((check, index) => {
+      check.addEventListener('change', () => { profiles[activeDog].done[index] = check.checked; });
+    });
+  </script>
+</body>
+</html>

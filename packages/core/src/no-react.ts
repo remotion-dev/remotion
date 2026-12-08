@@ -1,3 +1,5 @@
+import {validateAudioContextMode} from './audio/audio-context-mode.js';
+export type {AudioContextMode} from './audio/audio-context-mode.js';
 import {validatePreferredEffectBackend} from './effects/validate-preferred-effect-backend.js';
 export type {PreferredEffectBackend} from './effects/effect-types.js';
 import type {
@@ -80,6 +82,7 @@ import {getExpectedMediaFrameUncorrected} from './video/get-current-time';
 import {getOffthreadVideoSource} from './video/offthread-video-source';
 
 export const NoReactInternals = {
+	validateAudioContextMode,
 	validatePreferredEffectBackend,
 	DEFAULT_PREMOUNT_IN_SECONDS,
 	DEFAULT_STUDIO_PREMOUNT_IN_SECONDS,

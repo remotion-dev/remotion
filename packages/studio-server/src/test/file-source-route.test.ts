@@ -74,7 +74,7 @@ test('serves file source from an origin-less GET request', async () => {
 			enableCrossSiteIsolation: false,
 			entryPoint: '',
 			getAudioLatencyHint: () => null,
-			getExperimentalKeepAudioContextAlive: () => false,
+			getAudioContextMode: () => 'suspend-when-idle',
 			getCurrentInputProps: () => ({}),
 			getDefaultCodingAgent: () => null,
 			getDefaultEditor: () => null,

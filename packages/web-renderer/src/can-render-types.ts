@@ -41,6 +41,6 @@ export type CanRenderMediaOnWebOptions = {
 	transparent?: boolean;
 	muted?: boolean;
 	videoBitrate?: number | WebRendererQuality | Quality;
-	audioBitrate?: number | WebRendererQuality;
+	audioBitrate?: number | WebRendererQuality | Quality;
 	outputTarget?: WebRendererOutputTarget | null;
 };

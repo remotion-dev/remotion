@@ -197,6 +197,8 @@ const siteConfig: VercelConfig = {
 			}),
 		routes.redirect('/sitemap', '/sitemap.xml', {permanent: true}),
 		...[
+			['/enterprise', '/docs/license/enterprise'],
+			['/resellers', '/docs/license/resellers'],
 			['/opentimeline', '/docs/opentimeline'],
 			['/docs/import-opentimeline', '/docs/opentimeline/import'],
 			['/docs/export-opentimeline', '/docs/opentimeline/export'],
@@ -572,9 +574,6 @@ const siteConfig: VercelConfig = {
 			permanent: false,
 		}),
 		routes.redirect('/bun', '/docs/bun', {permanent: false}),
-		routes.redirect('/transitions', '/docs/transitioning', {
-			permanent: false,
-		}),
 		routes.redirect('/color-correction', '/docs/color-correction', {
 			permanent: false,
 		}),

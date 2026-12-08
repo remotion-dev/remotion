@@ -28,7 +28,7 @@ const WrapPreviewContext: React.FC<{
 					audioEnabled={false}
 					audioLatencyHint="playback"
 					previewSampleRate={null}
-					_experimentalKeepAudioContextAlive={false}
+					audioContextMode="suspend-when-idle"
 				>
 					{children}
 				</SharedAudioContextProvider>

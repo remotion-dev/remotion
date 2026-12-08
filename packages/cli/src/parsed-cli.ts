@@ -55,7 +55,7 @@ const {
 	publicLicenseKeyOption,
 	licenseKeyOption,
 	forceNewStudioOption,
-	experimentalKeepAudioContextAliveOption,
+	audioContextModeOption,
 	sequenceActivityLimitOption,
 	numberOfSharedAudioTagsOption,
 	ipv4Option,
@@ -123,6 +123,9 @@ const {
 	elementLibraryDisplayNameOption,
 	yesOption,
 	installedWhisperModelsOption,
+	whisperRawOption,
+	whisperModelOption,
+	whisperLanguageOption,
 }: typeof BrowserSafeApis.options = BrowserSafeApis.options;
 
 export type CommandLineOptions = {
@@ -137,6 +140,9 @@ export type CommandLineOptions = {
 	[installedWhisperModelsOption.cliFlag]: TypeOfOption<
 		typeof installedWhisperModelsOption
 	>;
+	[whisperRawOption.cliFlag]: TypeOfOption<typeof whisperRawOption>;
+	[whisperModelOption.cliFlag]: TypeOfOption<typeof whisperModelOption>;
+	[whisperLanguageOption.cliFlag]: TypeOfOption<typeof whisperLanguageOption>;
 	[binariesDirectoryOption.cliFlag]: TypeOfOption<
 		typeof binariesDirectoryOption
 	>;
@@ -208,9 +214,7 @@ export type CommandLineOptions = {
 	[numberOfSharedAudioTagsOption.cliFlag]: TypeOfOption<
 		typeof numberOfSharedAudioTagsOption
 	>;
-	[experimentalKeepAudioContextAliveOption.cliFlag]: TypeOfOption<
-		typeof experimentalKeepAudioContextAliveOption
-	> | null;
+	[audioContextModeOption.cliFlag]: TypeOfOption<typeof audioContextModeOption>;
 	[sequenceActivityLimitOption.cliFlag]: TypeOfOption<
 		typeof sequenceActivityLimitOption
 	>;
@@ -334,6 +338,7 @@ export type CommandLineOptions = {
 };
 
 export const StringFlags = [
+	audioContextModeOption.cliFlag,
 	outDirOption.cliFlag,
 ] satisfies (keyof CommandLineOptions)[];
 
@@ -369,7 +374,6 @@ export const BooleanFlags = [
 	reproOption.cliFlag,
 	isProductionOption.cliFlag,
 	forceNewStudioOption.cliFlag,
-	experimentalKeepAudioContextAliveOption.cliFlag,
 	bundleCacheOption.cliFlag,
 	rspackOption.cliFlag,
 	skipSkillsOption.cliFlag,
@@ -407,7 +411,6 @@ export const booleanDefaults = {
 	[reproOption.cliFlag]: null,
 	[isProductionOption.cliFlag]: null,
 	[forceNewStudioOption.cliFlag]: null,
-	[experimentalKeepAudioContextAliveOption.cliFlag]: null,
 	[mutedOption.cliFlag]: null,
 	[enableCancellationOption.cliFlag]: null,
 	[rspackOption.cliFlag]: null,
@@ -445,5 +448,7 @@ export const getParsedCli = (): CommandLineOptions & {_: string[]} => {
 };
 
 export const quietFlagProvided = (
-	commandLine: Pick<CommandLineOptions, 'quiet' | 'q'> = getParsedCli(),
-) => commandLine.quiet || commandLine.q;
+	commandLine: Partial<
+		Pick<CommandLineOptions, 'quiet' | 'q'>
+	> = getParsedCli(),
+) => Boolean(commandLine.quiet || commandLine.q);

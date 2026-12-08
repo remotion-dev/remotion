@@ -6,8 +6,8 @@
 
 // Setting STATIC_EXPORT_BASE_PATH (for example "/" or "/editor") exports the
 // editor as static files, with the starter project embedded at build time and
-// saving disabled. Only the *.static.tsx routes take part in the export, so the
-// page and the /api/project route that read the project from disk stay out.
+// projects kept in the storage of the browser. Only the *.static.tsx routes take part in the export, so the
+// page that reads the project from disk stays out.
 // Serve the exported files with the COOP/COEP headers yourself.
 const staticExportBasePath = process.env.STATIC_EXPORT_BASE_PATH;
 const basePath =
@@ -27,7 +27,6 @@ const nextConfig = {
         // The starter project in src/remotion is read from disk at request time.
         outputFileTracingIncludes: {
           "/": ["./src/remotion/**/*"],
-          "/api/project": ["./src/remotion/**/*"],
         },
         async headers() {
           return [

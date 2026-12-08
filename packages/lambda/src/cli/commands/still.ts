@@ -15,7 +15,7 @@ import {NoReactInternals} from 'remotion/no-react';
 import {internalDownloadMedia} from '../../api/download-media';
 import {validateOutputPath} from '../../shared/validate-output-path';
 import {validateMaxRetries} from '../../shared/validate-retries';
-import {parsedLambdaCli} from '../args';
+import type {LambdaCommandLine} from '../args';
 import {getAwsRegion} from '../get-aws-region';
 import {findFunctionName} from '../helpers/find-function-name';
 import {
@@ -52,7 +52,6 @@ const {
 } = BrowserSafeApis.options;
 
 const {
-	parsedCli,
 	determineFinalStillImageFormat,
 	chalk,
 	getCliOptions,
@@ -63,16 +62,18 @@ const {
 export {STILL_COMMAND} from './command-names';
 
 export const stillCommand = async ({
+	commandLine,
 	args,
 	remotionRoot,
 	logLevel,
 }: {
+	commandLine: LambdaCommandLine;
 	args: string[];
 	remotionRoot: string;
 	logLevel: LogLevel;
 }) => {
 	const licenseKey =
-		parsedLambdaCli[BrowserSafeApis.options.licenseKeyOption.cliFlag];
+		commandLine[BrowserSafeApis.options.licenseKeyOption.cliFlag];
 	LicensingInternals.logDeprecatedStillRenderLicenseKey({
 		licenseKey: typeof licenseKey === 'string' ? licenseKey : null,
 		api: 'remotion lambda still',
@@ -101,52 +102,48 @@ export const stillCommand = async ({
 		validateOutputPath({outputPath: downloadName, type: 'file'});
 	}
 
-	const {envVariables, inputProps, stillFrame} = getCliOptions({
-		isStill: true,
-		logLevel,
-		indent: false,
-	});
+	const {envVariables, inputProps, stillFrame} = getCliOptions(
+		{
+			isStill: true,
+			logLevel,
+			indent: false,
+		},
+		commandLine,
+	);
 
-	const height = overrideHeightOption.getValue({
-		commandLine: parsedCli,
-	}).value;
-	const width = overrideWidthOption.getValue({commandLine: parsedCli}).value;
-	const fps = overrideFpsOption.getValue({commandLine: parsedCli}).value;
-	const durationInFrames = overrideDurationOption.getValue({
-		commandLine: parsedCli,
-	}).value;
+	const height = overrideHeightOption.getValue({commandLine}).value;
+	const width = overrideWidthOption.getValue({commandLine}).value;
+	const fps = overrideFpsOption.getValue({commandLine}).value;
+	const durationInFrames = overrideDurationOption.getValue({commandLine}).value;
 
 	const browserExecutable = browserExecutableOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
-	const userAgent = userAgentOption.getValue({commandLine: parsedCli}).value;
+	const userAgent = userAgentOption.getValue({commandLine}).value;
 	const disableWebSecurity = disableWebSecurityOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const ignoreCertificateErrors = ignoreCertificateErrorsOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 
-	const region = getAwsRegion();
+	const region = getAwsRegion(commandLine);
 	let composition = args[1];
 
 	const enableMultiProcessOnLinux = enableMultiprocessOnLinuxOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
-	const gl = glOption.getValue({commandLine: parsedCli}).value;
-	const headless = headlessOption.getValue({
-		commandLine: parsedCli,
-	}).value;
-	const darkMode = darkModeOption.getValue({commandLine: parsedCli}).value;
+	const gl = glOption.getValue({commandLine}).value;
+	const headless = headlessOption.getValue({commandLine}).value;
+	const darkMode = darkModeOption.getValue({commandLine}).value;
 	const chromiumOptions: Required<ChromiumOptions> = {
-		flags: BrowserSafeApis.options.chromiumFlagsOption.getValue({
-			commandLine: parsedCli,
-		}).value,
+		flags: BrowserSafeApis.options.chromiumFlagsOption.getValue({commandLine})
+			.value,
 		features: BrowserSafeApis.options.chromiumFeaturesOption.getValue({
-			commandLine: parsedCli,
+			commandLine,
 		}).value,
 		blinkFeatures: BrowserSafeApis.options.chromiumBlinkFeaturesOption.getValue(
-			{commandLine: parsedCli},
+			{commandLine},
 		).value,
 		disableWebSecurity,
 		enableMultiProcessOnLinux,
@@ -158,25 +155,21 @@ export const stillCommand = async ({
 	};
 
 	const timeoutInMilliseconds = delayRenderTimeoutInMillisecondsOption.getValue(
-		{
-			commandLine: parsedCli,
-		},
+		{commandLine},
 	).value;
 	const offthreadVideoCacheSizeInBytes =
-		offthreadVideoCacheSizeInBytesOption.getValue({
-			commandLine: parsedCli,
-		}).value;
+		offthreadVideoCacheSizeInBytesOption.getValue({commandLine}).value;
 	const offthreadVideoThreads = offthreadVideoThreadsOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const binariesDirectory = binariesDirectoryOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const mediaCacheSizeInBytes = mediaCacheSizeInBytesOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const preferredEffectBackend = preferredEffectBackendOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 
 	if (!composition) {
@@ -193,10 +186,12 @@ export const stillCommand = async ({
 			);
 		}
 
+		const port =
+			ConfigInternals.getRendererPortFromConfigFileAndCliFlag(commandLine);
 		const server = await RenderInternals.prepareServer({
 			offthreadVideoThreads: 1,
 			indent: false,
-			port: ConfigInternals.getRendererPortFromConfigFileAndCliFlag(),
+			port,
 			remotionRoot,
 			logLevel,
 			webpackConfigOrServeUrl: serveUrl,
@@ -223,7 +218,7 @@ export const stillCommand = async ({
 					staticBase: null,
 					data: inputProps,
 				}).serializedString,
-			port: ConfigInternals.getRendererPortFromConfigFileAndCliFlag(),
+			port,
 			puppeteerInstance: undefined,
 			timeoutInMilliseconds,
 			height,
@@ -237,7 +232,7 @@ export const stillCommand = async ({
 			onBrowserDownload: CliInternals.defaultBrowserDownloadProgress({
 				indent,
 				logLevel,
-				quiet: CliInternals.quietFlagProvided(),
+				quiet: CliInternals.quietFlagProvided(commandLine),
 				onProgress: () => undefined,
 			}),
 			chromeMode: 'headless-shell',
@@ -247,25 +242,25 @@ export const stillCommand = async ({
 		composition = compositionId;
 	}
 
-	const outName = parsedLambdaCli['out-name'];
+	const outName = commandLine['out-name'];
 	const s3OutputProvider = getS3OutputProviderFromCli({
-		endpoint: parsedLambdaCli['s3-output-provider-endpoint'],
-		region: parsedLambdaCli['s3-output-provider-region'],
+		endpoint: commandLine['s3-output-provider-endpoint'],
+		region: commandLine['s3-output-provider-region'],
 		forcePathStyle:
-			parsedLambdaCli['s3-output-provider-force-path-style'] || undefined,
+			commandLine['s3-output-provider-force-path-style'] || undefined,
 	});
 	const resolvedOutName = makeOutNameWithCustomCredentials({
-		bucketName: parsedLambdaCli['force-bucket-name'],
+		bucketName: commandLine['force-bucket-name'],
 		key: outName,
 		s3OutputProvider,
 	});
 
-	const functionName = await findFunctionName({logLevel});
+	const functionName = await findFunctionName({logLevel, commandLine});
 
-	const maxRetries = parsedLambdaCli['max-retries'] ?? DEFAULT_MAX_RETRIES;
+	const maxRetries = commandLine['max-retries'] ?? DEFAULT_MAX_RETRIES;
 	validateMaxRetries(maxRetries);
 
-	const privacy = parsedLambdaCli.privacy ?? DEFAULT_OUTPUT_PRIVACY;
+	const privacy = commandLine.privacy ?? DEFAULT_OUTPUT_PRIVACY;
 	LambdaClientInternals.validatePrivacy(privacy, true);
 
 	const {stillImageFormatOption} = BrowserSafeApis.options;
@@ -274,9 +269,8 @@ export const stillCommand = async ({
 		determineFinalStillImageFormat({
 			downloadName,
 			outName: outName ?? null,
-			configuredImageFormat: stillImageFormatOption.getValue({
-				commandLine: parsedCli,
-			}).value,
+			configuredImageFormat: stillImageFormatOption.getValue({commandLine})
+				.value,
 			isLambda: true,
 			fromUi: null,
 		});
@@ -284,7 +278,7 @@ export const stillCommand = async ({
 	Log.info(
 		{indent: false, logLevel},
 		CliInternals.chalk.gray(
-			`Function: ${CliInternals.makeHyperlink({text: functionName, fallback: functionName, url: LambdaClientInternals.getLambdaFunctionUrl({region: getAwsRegion(), functionName})})}`,
+			`Function: ${CliInternals.makeHyperlink({text: functionName, fallback: functionName, url: LambdaClientInternals.getLambdaFunctionUrl({region, functionName})})}`,
 		),
 	);
 
@@ -295,13 +289,9 @@ export const stillCommand = async ({
 		),
 	);
 
-	const deleteAfter = parsedLambdaCli[deleteAfterOption.cliFlag];
-	const scale = scaleOption.getValue({
-		commandLine: parsedCli,
-	}).value;
-	const jpegQuality = jpegQualityOption.getValue({
-		commandLine: parsedCli,
-	}).value;
+	const deleteAfter = deleteAfterOption.getValue({commandLine}).value;
+	const scale = scaleOption.getValue({commandLine}).value;
+	const jpegQuality = jpegQualityOption.getValue({commandLine}).value;
 
 	const res = await LambdaClientInternals.internalRenderStillOnLambda({
 		functionName,
@@ -343,10 +333,10 @@ export const stillCommand = async ({
 			);
 		},
 		deleteAfter: deleteAfter ?? null,
-		storageClass: parsedLambdaCli['storage-class'] ?? null,
+		storageClass: commandLine['storage-class'] ?? null,
 		downloadBehavior: {type: 'play-in-browser'},
-		forceBucketName: parsedLambdaCli['force-bucket-name'] ?? null,
-		forcePathStyle: parsedLambdaCli['force-path-style'] ?? false,
+		forceBucketName: commandLine['force-bucket-name'] ?? null,
+		forcePathStyle: commandLine['force-path-style'] ?? false,
 		indent: false,
 		offthreadVideoCacheSizeInBytes,
 		offthreadVideoThreads: null,
@@ -357,13 +347,13 @@ export const stillCommand = async ({
 	Log.info(
 		{indent: false, logLevel},
 		CliInternals.chalk.gray(
-			`Render ID: ${CliInternals.makeHyperlink({text: res.renderId, fallback: res.renderId, url: LambdaClientInternals.getS3RenderUrl({bucketName: res.bucketName, renderId: res.renderId, region: getAwsRegion()})})}`,
+			`Render ID: ${CliInternals.makeHyperlink({text: res.renderId, fallback: res.renderId, url: LambdaClientInternals.getS3RenderUrl({bucketName: res.bucketName, renderId: res.renderId, region})})}`,
 		),
 	);
 	Log.info(
 		{indent: false, logLevel},
 		CliInternals.chalk.gray(
-			`Bucket: ${CliInternals.makeHyperlink({text: res.bucketName, fallback: res.bucketName, url: LambdaClientInternals.getS3BucketUrl({region: getAwsRegion(), bucketName: res.bucketName})})}`,
+			`Bucket: ${CliInternals.makeHyperlink({text: res.bucketName, fallback: res.bucketName, url: LambdaClientInternals.getS3BucketUrl({region, bucketName: res.bucketName})})}`,
 		),
 	);
 
@@ -399,7 +389,7 @@ export const stillCommand = async ({
 			region,
 			renderId: res.renderId,
 			logLevel,
-			forcePathStyle: parsedLambdaCli['force-path-style'],
+			forcePathStyle: commandLine['force-path-style'] ?? false,
 			signal: new AbortController().signal,
 			customCredentials: s3OutputProvider,
 			onProgress: () => undefined,

@@ -1,4 +1,15 @@
+import type minimist from '../vendor/minimist';
 import type {CommandLineOptions} from './parsed-cli';
+
+export type CommandFlagDefinition<Flag extends string> =
+	| readonly Flag[]
+	| {
+			flags: readonly Flag[];
+			stringFlags: readonly Flag[];
+			booleanFlags: readonly Flag[];
+			requiredTrailingOperands: number | null;
+			normalizeFlag: NonNullable<minimist.Opts['normalizeFlag']> | null;
+	  };
 
 const browserFlags = [
 	'browser-executable',
@@ -162,7 +173,7 @@ const studioFlags = [
 	'show-premounting',
 	'show-layer-frame-numbers',
 	'show-diagnostics',
-	'experimental-keep-audio-context-alive',
+	'audio-context-mode',
 	'preview-sample-rate',
 	'prores-bits-per-macroblock',
 	'disable-git-source',
@@ -172,7 +183,16 @@ const studioFlags = [
 	...renderDefaultFlags,
 ] as const;
 
-const configAndLogFlags = ['config', 'log'] as const;
+export const configAndLogFlags = ['config', 'log'] as const;
+
+export const bareGroupFlags = {
+	browser: configAndLogFlags,
+	'canvas-capture': configAndLogFlags,
+	elements: configAndLogFlags,
+	'open-timeline': configAndLogFlags,
+	skills: configAndLogFlags,
+	whisper: configAndLogFlags,
+} as const;
 
 const compositionImportFlags = [
 	'composition',
@@ -188,6 +208,8 @@ const compositionImportFlags = [
 
 export const commandFlags = {
 	help: [],
+	add: ['package-manager', ...configAndLogFlags],
+	upgrade: ['package-manager', 'version', 'skip-skills', ...configAndLogFlags],
 	versions: configAndLogFlags,
 	gpu: [
 		...configAndLogFlags,
@@ -223,6 +245,38 @@ export const commandFlags = {
 		'media-dir',
 		'binaries-directory',
 	],
+	'whisper transcribe': {
+		flags: [
+			'output',
+			'raw',
+			'model',
+			'language',
+			'overwrite',
+			'binaries-directory',
+			...configAndLogFlags,
+			'quiet',
+		],
+		stringFlags: ['output', 'model', 'language', 'binaries-directory'],
+		booleanFlags: ['raw'],
+		requiredTrailingOperands: 1,
+		normalizeFlag(argument, next) {
+			if (argument === '--output' && next === '-') {
+				return {argument: '--output=-', consumeNext: true};
+			}
+
+			if (
+				argument === '--no-overwrite' ||
+				argument.startsWith('--no-overwrite=')
+			) {
+				return {
+					argument: `--overwrite=${argument === '--no-overwrite=false'}`,
+					consumeNext: false,
+				};
+			}
+
+			return null;
+		},
+	},
 	'whisper ls': ['installed', ...configAndLogFlags],
 	'whisper install': [...configAndLogFlags, 'quiet'],
 	'whisper rm': configAndLogFlags,
@@ -267,9 +321,18 @@ export const commandFlags = {
 		...videoFlags,
 		...sharedFlags,
 	],
-} as const satisfies Record<string, readonly (keyof CommandLineOptions)[]>;
+} as const satisfies Record<
+	string,
+	CommandFlagDefinition<keyof CommandLineOptions>
+>;
+
+type FlagList<Definition> = Definition extends {flags: infer Flags}
+	? Flags
+	: Definition;
 
 export type CommandLineFor<
 	Command extends keyof typeof commandFlags = keyof typeof commandFlags,
-> = Partial<Pick<CommandLineOptions, (typeof commandFlags)[Command][number]>> &
+> = Partial<
+	Pick<CommandLineOptions, FlagList<(typeof commandFlags)[Command]>[number]>
+> &
 	Pick<CommandLineOptions, 'help' | 'quiet' | 'q'>;

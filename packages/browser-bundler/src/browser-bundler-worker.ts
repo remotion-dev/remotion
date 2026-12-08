@@ -221,6 +221,7 @@ module.hot.accept(${JSON.stringify(entryPoint)}, () => {
 					throw new BrowserBundlerError(
 						'Rspack compilation failed',
 						result.errors,
+						result.structuredErrors,
 					);
 				}
 

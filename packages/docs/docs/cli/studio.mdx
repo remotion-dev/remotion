@@ -175,16 +175,12 @@ npx remotion studio --show-premounting=false
 npx remotion studio --number-of-shared-audio-tags=5
 ```
 
-### `--experimental-keep-audio-context-alive`<AvailableFrom v="4.0.508" />
+### `--audio-context-mode`<AvailableFrom v="4.0.549" />
 
-<ExperimentalBadge>
-  <p>We are currently testing this prop. We might either remove the functionality or rename the prop to a stable name.</p>
-</ExperimentalBadge>
+<Options id="audio-context-mode" cli />
 
-<Options id="experimental-keep-audio-context-alive" />
-
-```sh
-npx remotion studio --experimental-keep-audio-context-alive
+```sh title="Terminal"
+bunx remotion studio --audio-context-mode=keep-alive
 ```
 
 ### `--audio-latency-hint`<AvailableFrom v="4.0.303" />

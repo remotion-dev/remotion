@@ -43,10 +43,13 @@ export const cliBooleanOption = <Flag extends string>(
 		},
 	}) satisfies AnyRemotionOption<boolean>;
 
-export const cliStringOption = <Flag extends string>(option: CliOption<Flag>) =>
+export const cliStringOption = <Flag extends string>(
+	option: CliOption<Flag>,
+	id: string = option.cliFlag,
+) =>
 	({
-		...cliOnlyOption(option, option.cliFlag),
-		type: null as string | null,
+		...cliOnlyOption(option, id),
+		type: '' as string | null,
 		getValue: ({commandLine}) => {
 			const value = commandLine[option.cliFlag];
 			if (value === undefined || value === null) {
@@ -62,3 +65,30 @@ export const cliStringOption = <Flag extends string>(option: CliOption<Flag>) =>
 			return {source: 'cli', value};
 		},
 	}) satisfies AnyRemotionOption<string | null>;
+
+export const cliNumberOption = <Flag extends string>(
+	option: CliOption<Flag>,
+	id: string = option.cliFlag,
+) =>
+	({
+		...cliOnlyOption(option, id),
+		type: 0 as number | null,
+		getValue: ({commandLine}) => {
+			const value = commandLine[option.cliFlag];
+			if (value === undefined || value === null) {
+				return {source: 'default', value: null};
+			}
+
+			const number =
+				typeof value === 'string' && value.trim() !== ''
+					? Number(value)
+					: value;
+			if (typeof number !== 'number' || !Number.isFinite(number)) {
+				throw new Error(
+					`--${option.cliFlag} must be passed once with a finite number.`,
+				);
+			}
+
+			return {source: 'cli', value: number};
+		},
+	}) satisfies AnyRemotionOption<number | null>;

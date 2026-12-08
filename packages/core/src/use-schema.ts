@@ -140,6 +140,8 @@ export type CanUpdateSequencePropStatusInterpolationFunction =
 
 export type CanUpdateSequencePropStatusComputed = {
 	status: 'computed';
+	/** An explicit global Infinity on durationInFrames inherits the parent duration. */
+	isUnboundedDuration?: true;
 };
 
 export type CanUpdateSequencePropStatusKeyframed<Numeric = number> = {

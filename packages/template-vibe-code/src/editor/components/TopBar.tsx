@@ -1,14 +1,14 @@
 "use client";
 
 import {
-  ClapperboardIcon,
   CodeIcon,
+  DownloadIcon,
   KeyboardIcon,
   PanelBottomIcon,
   PanelLeftIcon,
   PanelRightIcon,
   Redo2Icon,
-  SaveIcon,
+  MessageSquareIcon,
   Undo2Icon,
 } from "lucide-react";
 import React from "react";
@@ -25,9 +25,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { useEditor } from "../state/editor-context";
-import { hasUnsavedChanges } from "../state/editor-store";
+import { ProjectMenu } from "./ProjectMenu";
 
 export const ToolbarButton: React.FC<{
   readonly label: string;
@@ -65,7 +66,7 @@ export const ToolbarButton: React.FC<{
     <TooltipContent>
       {label}
       {shortcut ? (
-        <span className="text-muted-foreground ml-2 font-mono text-[10px]">
+        <span className="text-muted-foreground ml-2 text-[10px]">
           {shortcut}
         </span>
       ) : null}
@@ -75,32 +76,28 @@ export const ToolbarButton: React.FC<{
 
 const CompileStatus: React.FC = () => {
   const { state } = useEditor();
-  const { compile, runtimeError, warnings, pendingSourceMutations } = state;
+  const { compile, runtimeError, warnings } = state;
   const label =
-    pendingSourceMutations > 0
-      ? "Applying edits…"
-      : runtimeError !== null && compile.type === "ready"
-        ? "Runtime error"
-        : compile.type === "booting"
-          ? compile.message
-          : compile.type === "compiling"
-            ? "Compiling…"
-            : compile.type === "ready"
-              ? warnings.length > 0
-                ? `Ready · ${warnings.length} warning${warnings.length === 1 ? "" : "s"}`
-                : "Ready"
-              : "Compilation failed";
+    runtimeError !== null && compile.type === "ready"
+      ? "Runtime error"
+      : compile.type === "booting"
+        ? compile.message
+        : compile.type === "compiling"
+          ? "Compiling…"
+          : compile.type === "ready"
+            ? warnings.length > 0
+              ? `Ready · ${warnings.length} warning${warnings.length === 1 ? "" : "s"}`
+              : "Ready"
+            : "Compilation failed";
   const tone =
-    pendingSourceMutations > 0
-      ? "busy"
-      : compile.type === "error" ||
-          (runtimeError !== null && compile.type === "ready")
-        ? "error"
-        : compile.type === "ready"
-          ? warnings.length > 0
-            ? "warning"
-            : "ok"
-          : "busy";
+    compile.type === "error" ||
+    (runtimeError !== null && compile.type === "ready")
+      ? "error"
+      : compile.type === "ready"
+        ? warnings.length > 0
+          ? "warning"
+          : "ok"
+        : "busy";
 
   return (
     <div
@@ -110,7 +107,7 @@ const CompileStatus: React.FC = () => {
         "flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-[11px]",
         tone === "error" &&
           "border-destructive/40 bg-destructive/10 text-destructive-foreground",
-        tone === "ok" && "border-success/30 bg-success/10 text-success",
+        tone === "ok" && "sr-only",
         tone === "warning" && "border-warning/30 bg-warning/10 text-warning",
         tone === "busy" && "border-border bg-muted text-muted-foreground",
       )}
@@ -119,7 +116,6 @@ const CompileStatus: React.FC = () => {
         className={cn(
           "size-1.5 rounded-full",
           tone === "error" && "bg-destructive",
-          tone === "ok" && "bg-success",
           tone === "warning" && "bg-warning",
           tone === "busy" && "bg-muted-foreground animate-pulse",
         )}
@@ -130,20 +126,24 @@ const CompileStatus: React.FC = () => {
 };
 
 export const TopBar: React.FC = () => {
-  const { state, actions, compositions, activeComposition, canSave } =
-    useEditor();
-  const unsaved = hasUnsavedChanges(state);
-  const pending = state.pendingSourceMutations > 0;
+  const {
+    state,
+    dispatch,
+    actions,
+    compositions,
+    activeComposition,
+    projects,
+    agent,
+  } = useEditor();
+  const rendering = state.renders.find((job) => job.status === "rendering");
+  const lastRender = state.renders[0];
 
   return (
-    <header className="bg-background-elevated border-border flex h-11 shrink-0 items-center gap-2 border-b px-3">
-      <div className="flex items-center gap-2 pr-2">
-        <div className="bg-primary flex size-6 items-center justify-center rounded-md">
-          <ClapperboardIcon className="size-3.5 text-white" />
-        </div>
-        <span className="text-sm font-semibold tracking-tight">Vibe Code</span>
-      </div>
-      <div className="bg-border h-5 w-px" />
+    <header className="bg-background-elevated flex h-11 shrink-0 items-center gap-1 px-3">
+      <span className="pr-3 text-sm font-semibold tracking-tight whitespace-nowrap">
+        Vibe Code
+      </span>
+      {projects === null ? null : <ProjectMenu projects={projects} />}
       <Select
         value={activeComposition?.id ?? ""}
         onValueChange={(id) => actions.selectComposition(id)}
@@ -174,7 +174,7 @@ export const TopBar: React.FC = () => {
           label="Undo"
           shortcut="⌘Z"
           onClick={actions.undo}
-          disabled={state.past.length === 0 && !pending}
+          disabled={!state.canUndo}
         >
           <Undo2Icon />
         </ToolbarButton>
@@ -182,33 +182,25 @@ export const TopBar: React.FC = () => {
           label="Redo"
           shortcut="⌘⇧Z"
           onClick={actions.redo}
-          disabled={state.future.length === 0}
+          disabled={!state.canRedo}
         >
           <Redo2Icon />
         </ToolbarButton>
-        <ToolbarButton
-          label={
-            canSave
-              ? pending
-                ? "Save after edits finish"
-                : unsaved
-                  ? "Save to src/remotion"
-                  : "All changes saved"
-              : "Saving is only available in development"
-          }
-          shortcut="⌘S"
-          onClick={() => void actions.save()}
-          disabled={!canSave || (!unsaved && !pending)}
-          className="relative"
-        >
-          <SaveIcon />
-          {unsaved || pending ? (
-            <span className="bg-warning absolute top-1 right-1 size-1.5 rounded-full" />
-          ) : null}
-        </ToolbarButton>
+        {state.pendingWrites > 0 || state.writeError !== null ? (
+          <span
+            aria-live="polite"
+            className={cn(
+              "px-1.5 text-[11px]",
+              state.pendingWrites > 0
+                ? "text-muted-foreground"
+                : "text-destructive-foreground",
+            )}
+          >
+            {state.pendingWrites > 0 ? "Writing…" : "Not written"}
+          </span>
+        ) : null}
       </div>
-      <div className="bg-border mx-1 h-5 w-px" />
-      <div className="flex items-center gap-0.5">
+      <div className="ml-3 flex items-center gap-0.5">
         <ToolbarButton
           label="Toggle sidebar"
           shortcut="⌘B"
@@ -249,14 +241,52 @@ export const TopBar: React.FC = () => {
           <KeyboardIcon />
         </ToolbarButton>
       </div>
-      <div className="bg-border mx-1 h-5 w-px" />
-      <Button
-        size="sm"
-        onClick={() => actions.openDialog("render")}
-        disabled={!activeComposition || pending}
-      >
-        Render
-      </Button>
+      <div className="w-2" />
+      {agent ? (
+        <Button
+          size="sm"
+          variant={state.layout.showAgent ? "secondary" : "ghost"}
+          aria-pressed={state.layout.showAgent}
+          onClick={actions.toggleAgent}
+        >
+          <MessageSquareIcon />
+          Agent
+        </Button>
+      ) : null}
+      {rendering ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          className="tabular-nums"
+          onClick={() =>
+            dispatch({
+              type: "set-layout",
+              patch: { inspectorTab: "renders", showInspector: true },
+            })
+          }
+        >
+          <Spinner />
+          Rendering {Math.round(rendering.progress * 100)}%
+        </Button>
+      ) : (
+        <>
+          {lastRender?.status === "done" && lastRender.url ? (
+            <Button size="sm" variant="secondary" asChild>
+              <a href={lastRender.url} download={lastRender.fileName}>
+                <DownloadIcon />
+                Download
+              </a>
+            </Button>
+          ) : null}
+          <Button
+            size="sm"
+            onClick={() => actions.openDialog("render")}
+            disabled={!activeComposition}
+          >
+            Render
+          </Button>
+        </>
+      )}
     </header>
   );
 };

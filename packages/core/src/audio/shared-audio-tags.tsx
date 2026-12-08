@@ -13,6 +13,10 @@ import {Log} from '../log.js';
 import {playAndHandleNotAllowedError} from '../play-and-handle-not-allowed-error.js';
 import {useIsomorphicLayoutEffect} from '../use-isomorphic-layout-effect.js';
 import {useRemotionEnvironment} from '../use-remotion-environment.js';
+import {
+	type AudioContextMode,
+	validateAudioContextMode,
+} from './audio-context-mode.js';
 import type {SharedElementSourceNode} from './shared-element-source-node.js';
 import {makeSharedElementSourceNode} from './shared-element-source-node.js';
 import type {RemotionAudioContextState} from './use-audio-context.js';
@@ -91,7 +95,7 @@ type SharedAudioContextValue = {
 	suspend: () => Promise<void>;
 	getIsResumingAudioContext: () => Promise<AudioContextResumeResult> | null;
 	unscheduleAudioNode: (node: AudioBufferSourceNode) => boolean;
-	_experimentalKeepAudioContextAlive: boolean;
+	audioContextMode: AudioContextMode;
 };
 
 type SharedAudioTagsContextValue = {
@@ -184,13 +188,13 @@ export const SharedAudioContextProvider: React.FC<{
 	readonly audioLatencyHint: AudioContextLatencyCategory;
 	readonly audioEnabled: boolean;
 	readonly previewSampleRate: number | null;
-	readonly _experimentalKeepAudioContextAlive: boolean;
+	readonly audioContextMode: AudioContextMode;
 }> = ({
 	children,
 	audioLatencyHint,
 	audioEnabled,
 	previewSampleRate,
-	_experimentalKeepAudioContextAlive,
+	audioContextMode,
 }) => {
 	const logLevel = useLogLevel();
 	const env = useRemotionEnvironment();
@@ -204,17 +208,11 @@ export const SharedAudioContextProvider: React.FC<{
 	});
 	const audioContextIsPlayingEventually = useRef<AudioContext | null>(null);
 	const playbackRequested = useRef(false);
-	const initialExperimentalKeepAudioContextAlive = useRef(
-		_experimentalKeepAudioContextAlive,
-	);
+	validateAudioContextMode(audioContextMode);
+	const initialAudioContextMode = useRef(audioContextMode);
 
-	if (
-		initialExperimentalKeepAudioContextAlive.current !==
-		_experimentalKeepAudioContextAlive
-	) {
-		throw new Error(
-			'`_experimentalKeepAudioContextAlive` cannot be changed dynamically.',
-		);
+	if (initialAudioContextMode.current !== audioContextMode) {
+		throw new Error('`audioContextMode` cannot be changed dynamically.');
 	}
 
 	const isResuming = useRef<AudioContextResumeAttempt | null>(null);
@@ -277,14 +275,14 @@ export const SharedAudioContextProvider: React.FC<{
 				};
 			}
 
-			// With _experimentalKeepAudioContextAlive, the native context stays
+			// In keep-alive mode, the native context stays
 			// `running` while silenced, so the state alone does not reveal that playback
 			// is paused. Queue the node like the suspend path does, otherwise it
 			// would start right away at a stale position and become audible when
 			// the gain ramps back up.
 			const saveForLater =
 				shouldSaveForLater(currentState) ||
-				(_experimentalKeepAudioContextAlive &&
+				(audioContextMode === 'keep-alive' &&
 					audioContextIsPlayingEventually.current !== ctxAndGain.audioContext);
 
 			if (duration > 0) {
@@ -364,7 +362,7 @@ export const SharedAudioContextProvider: React.FC<{
 						reason: 'missed ' + Math.abs(offset).toFixed(2) + 's',
 					};
 		};
-	}, [ctxAndGain, _experimentalKeepAudioContextAlive, logLevel]);
+	}, [ctxAndGain, audioContextMode, logLevel]);
 
 	const playbackEnd = useRef<number | null>(null);
 	const playbackEndOnResume = useRef<(() => number | null) | null>(null);
@@ -429,14 +427,22 @@ export const SharedAudioContextProvider: React.FC<{
 		fadeStartedAt.current = ctxAndGain.audioContext.currentTime;
 		applyPlaybackGain();
 
+		const now = ctxAndGain.audioContext.currentTime;
 		nodesToResume.current.forEach((r, node) => {
-			node.start(r.scheduledTime, r.offset);
-			node.stop(r.scheduledTime + r.duration / node.playbackRate.value);
+			const playbackRate = node.playbackRate.value;
+			const late = Math.max(0, now - r.scheduledTime);
+			const remaining = r.duration - late * playbackRate;
+			if (remaining <= 0) {
+				return;
+			}
+
+			node.start(r.scheduledTime + late, r.offset + late * playbackRate);
+			node.stop(r.scheduledTime + r.duration / playbackRate);
 		});
 		nodesToResume.current.clear();
 
 		if (
-			_experimentalKeepAudioContextAlive &&
+			audioContextMode === 'keep-alive' &&
 			ctxAndGain.audioContext.state === 'running'
 		) {
 			// The context was never suspended, so there is nothing to wait for:
@@ -480,12 +486,7 @@ export const SharedAudioContextProvider: React.FC<{
 			// Already logged above; swallow to avoid unhandled rejection
 			// since callers (e.g. use-playback.ts) do not await this.
 		});
-	}, [
-		ctxAndGain,
-		_experimentalKeepAudioContextAlive,
-		logLevel,
-		applyPlaybackGain,
-	]);
+	}, [ctxAndGain, audioContextMode, logLevel, applyPlaybackGain]);
 
 	const resumeAsAutoPlay = useCallback(() => {
 		nextResumeIsAutoPlayAttempt.current = true;
@@ -511,7 +512,7 @@ export const SharedAudioContextProvider: React.FC<{
 
 		audioContextIsPlayingEventually.current = null;
 
-		if (_experimentalKeepAudioContextAlive) {
+		if (audioContextMode === 'keep-alive') {
 			// Silence through the gain instead of suspending, so the context
 			// clock keeps running and the next resume() is instant. Audio that
 			// is already scheduled plays out silently; resume() ramps the gain
@@ -535,16 +536,16 @@ export const SharedAudioContextProvider: React.FC<{
 				err,
 			);
 		});
-	}, [ctxAndGain, _experimentalKeepAudioContextAlive, logLevel]);
+	}, [ctxAndGain, audioContextMode, logLevel]);
 
-	// With _experimentalKeepAudioContextAlive, start the context as early as
+	// In keep-alive mode, start the context as early as
 	// possible so the first play never waits on the suspended→running transition. Where
 	// no autoplay restriction applies (e.g. Electron with
 	// `no-user-gesture-required`), the mount attempt succeeds immediately;
 	// in a browser the first user gesture starts it. suspend() never reaches
 	// the native context in this mode, so once running it stays running.
 	useIsomorphicLayoutEffect(() => {
-		if (!_experimentalKeepAudioContextAlive) {
+		if (audioContextMode !== 'keep-alive') {
 			return;
 		}
 
@@ -578,7 +579,7 @@ export const SharedAudioContextProvider: React.FC<{
 			window.removeEventListener('pointerdown', wake, {capture: true});
 			window.removeEventListener('keydown', wake, {capture: true});
 		};
-	}, [ctxAndGain, _experimentalKeepAudioContextAlive]);
+	}, [ctxAndGain, audioContextMode]);
 
 	const audioContextPending =
 		audioEnabled &&
@@ -602,7 +603,7 @@ export const SharedAudioContextProvider: React.FC<{
 			suspend,
 			getIsResumingAudioContext,
 			unscheduleAudioNode,
-			_experimentalKeepAudioContextAlive,
+			audioContextMode,
 		};
 	}, [
 		sampleRate,
@@ -617,7 +618,7 @@ export const SharedAudioContextProvider: React.FC<{
 		suspend,
 		getIsResumingAudioContext,
 		unscheduleAudioNode,
-		_experimentalKeepAudioContextAlive,
+		audioContextMode,
 	]);
 
 	useIsomorphicLayoutEffect(() => {

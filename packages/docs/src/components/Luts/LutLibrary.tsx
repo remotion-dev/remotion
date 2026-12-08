@@ -1,10 +1,6 @@
 import Link from '@docusaurus/Link';
 import React from 'react';
-import {
-	getLutPreview,
-	getLutSlug,
-	lutList,
-} from '../../../docs/luts/lut-list';
+import {getLutPreview, getLutSlug, lutList} from '../../../docs/luts/lut-list';
 import {CatalogHero} from '../Catalog/CatalogHero';
 import styles from '../Elements/ElementLibrary.module.css';
 import lutStyles from './LutLibrary.module.css';
