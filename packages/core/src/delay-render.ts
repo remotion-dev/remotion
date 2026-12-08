@@ -303,14 +303,15 @@ export const continueRenderInternal = ({
 		(h) => h !== handle,
 	);
 
+	// Only if this call cleared the last handle: Cleanups often call
+	// continueRender() again for a handle that was already cleared.
 	if (
-		scope.remotion_delayRenderHandles.length > 0 ||
-		scope.remotion_cancelledError !== undefined
+		handleExists &&
+		scope.remotion_delayRenderHandles.length === 0 &&
+		scope.remotion_cancelledError === undefined
 	) {
-		return;
+		renderReadyListeners.get(scope)?.forEach((listener) => listener());
 	}
-
-	renderReadyListeners.get(scope)?.forEach((listener) => listener());
 
 	// A listener may have called delayRender() or cancelRender()
 	if (

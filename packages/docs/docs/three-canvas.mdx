@@ -68,7 +68,9 @@ The height of the canvas in pixels. Required.
 
 During rendering, `<ThreeCanvas>` overrides the `frameloop` prop to `'never'` regardless of what you pass. The scene is drawn right before the frame is captured, once all [`delayRender()`](/docs/delay-render) handles have been cleared.
 
-Scene updates that finish while a `delayRender()` handle is open are therefore included. For example, a texture updated in the [`onVideoFrame`](/docs/media/video#onvideoframe) callback of a [`<Video>`](/docs/media/video) is drawn without calling `invalidate()` or `advance()`. See [Using a video as a texture](/docs/videos/as-threejs-texture) for a full example.
+Changes made directly to Three.js objects while a `delayRender()` handle is open are therefore included. For example, a texture updated in the [`onVideoFrame`](/docs/media/video#onvideoframe) callback of a [`<Video>`](/docs/media/video) is drawn without calling `invalidate()` or `advance()`. See [Using a video as a texture](/docs/videos/as-threejs-texture) for a full example.
+
+A React state update has not rendered yet if [`continueRender()`](/docs/continue-render) is called right after it, so the previous state may be drawn. Instead, call `continueRender()` in a `useEffect()` that runs after the update, in a component inside the `<ThreeCanvas>`.
 
 Before v4.0.550, the scene was drawn before asynchronous updates had finished. On those versions, call `advance(performance.now())` after updating the scene.
 
