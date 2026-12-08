@@ -60,8 +60,29 @@ const Scale = ({
 };
 
 const ManualFrameRenderer = ({onRendered}: ThreeCanvasFrameRendererProps) => {
-	const {advance} = useThree();
+	const {advance, get} = useThree();
+	const scope = React.useContext(Internals.DelayRenderContextType);
 	const frame = useCurrentFrame();
+
+	useLayoutEffect(() => {
+		const callbacks = (scope ?? window).remotion_beforeFrameCaptureCallbacks;
+		if (!callbacks) {
+			return;
+		}
+
+		const redraw = () => {
+			const {internal, gl, scene, camera} = get();
+			// A positive-priority useFrame callback owns the render pipeline.
+			if (internal.priority === 0) {
+				gl.render(scene, camera);
+			}
+		};
+
+		callbacks.add(redraw);
+		return () => {
+			callbacks.delete(redraw);
+		};
+	}, [get, scope]);
 
 	useEffect(() => {
 		advance(performance.now());

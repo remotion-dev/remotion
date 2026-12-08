@@ -127,3 +127,17 @@ export const waitForReady = ({
 
 	return promise;
 };
+
+export const prepareFrameForCapture = async (
+	scope: DelayRenderScope,
+	waitForRenderReady: () => Promise<void>,
+) => {
+	await waitForRenderReady();
+	scope.remotion_beforeFrameCaptureCallbacks?.forEach((draw) => draw());
+	if (
+		!scope.remotion_renderReady ||
+		scope.remotion_cancelledError !== undefined
+	) {
+		await waitForRenderReady();
+	}
+};

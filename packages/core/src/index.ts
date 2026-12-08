@@ -53,6 +53,7 @@ export type VideoConfigWithSerializedProps = Omit<
 
 declare global {
 	interface Window {
+		remotion_beforeFrameCaptureCallbacks: DelayRenderScope['remotion_beforeFrameCaptureCallbacks'];
 		remotion_renderReady: boolean;
 		remotion_delayRenderTimeouts: {
 			[key: string]: {
