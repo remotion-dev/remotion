@@ -1,5 +1,6 @@
 import {Internals} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
+import {getLocalSvgFragmentId, getFragmentTarget} from './local-svg-fragment';
 import {parseFontFamilies} from './parse-font-families';
 
 type RegisteredFontFace = ReturnType<
@@ -408,11 +409,19 @@ const getCachedCssFontFaces = (document: Document) => {
 
 export const getEmbeddedFontStyleForSvg = (
 	svg: SVGSVGElement,
+	textSources: Iterable<SVGElement> | null,
 ): EmbeddedFontStyle | null => {
-	const textElements = Array.from(
-		svg.querySelectorAll('text, foreignObject'),
-	).filter((element) => element.namespaceURI === 'http://www.w3.org/2000/svg');
-	if (textElements.length === 0) {
+	const textElements = new Set<Element>();
+	for (const source of textSources ?? [svg]) {
+		if (source.matches('text, tspan, textPath, foreignObject'))
+			textElements.add(source);
+		for (const element of source.querySelectorAll('text, foreignObject')) {
+			if (element.namespaceURI === 'http://www.w3.org/2000/svg')
+				textElements.add(element);
+		}
+	}
+
+	if (textElements.size === 0) {
 		return null;
 	}
 
@@ -437,6 +446,53 @@ export const getEmbeddedFontStyleForSvg = (
 	};
 
 	const usedFonts = new Map<string, EmbeddableFontFace>();
+	const collectFonts = (text: string, computedStyle: CSSStyleDeclaration) => {
+		for (const normalizedFamily of parseFontFamilies(
+			computedStyle.fontFamily,
+		)) {
+			if (!availableFamilies.has(normalizedFamily)) continue;
+			const familyFonts = getFamilyFonts(normalizedFamily);
+			const matchingFonts = familyFonts.filter((font) =>
+				descriptorsMatch(font, computedStyle),
+			);
+			const candidateFonts =
+				matchingFonts.length === 0 ? familyFonts : matchingFonts;
+
+			for (const font of candidateFonts) {
+				if (unicodeRangeSupportsText(font.unicodeRange, text)) {
+					usedFonts.set(font.key, font);
+				}
+			}
+		}
+	};
+
+	if (textSources) {
+		// A template inherits font selection from its <use> instance.
+		for (const source of textSources) {
+			const uses =
+				source instanceof SVGUseElement
+					? [source]
+					: source.querySelectorAll('use');
+			for (const use of uses) {
+				const pending = new Set<SVGUseElement>([use]);
+				const instanceStyle = getComputedStyle(use);
+				for (const reference of pending) {
+					const id = getLocalSvgFragmentId(reference.href.baseVal, reference);
+					const template =
+						id === null ? null : getFragmentTarget(reference, id);
+					if (!template) continue;
+					if (template.matches('text,tspan,textPath'))
+						collectFonts(template.textContent ?? '', instanceStyle);
+					for (const text of template.querySelectorAll('text'))
+						collectFonts(text.textContent ?? '', instanceStyle);
+					if (template instanceof SVGUseElement) pending.add(template);
+					for (const nested of template.querySelectorAll('use'))
+						pending.add(nested);
+				}
+			}
+		}
+	}
+
 	for (const textElement of textElements) {
 		const textNodeWalker = svg.ownerDocument.createTreeWalker(
 			textElement,
@@ -457,23 +513,7 @@ export const getEmbeddedFontStyleForSvg = (
 					parentElement,
 				);
 			computedStyleByElement.set(parentElement, computedStyle);
-			for (const normalizedFamily of parseFontFamilies(
-				computedStyle.fontFamily,
-			)) {
-				if (!availableFamilies.has(normalizedFamily)) continue;
-				const familyFonts = getFamilyFonts(normalizedFamily);
-				const matchingFonts = familyFonts.filter((font) =>
-					descriptorsMatch(font, computedStyle),
-				);
-				const candidateFonts =
-					matchingFonts.length === 0 ? familyFonts : matchingFonts;
-
-				for (const font of candidateFonts) {
-					if (unicodeRangeSupportsText(font.unicodeRange, text)) {
-						usedFonts.set(font.key, font);
-					}
-				}
-			}
+			collectFonts(text, computedStyle);
 		}
 	}
 

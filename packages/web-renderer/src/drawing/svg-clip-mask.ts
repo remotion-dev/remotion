@@ -1,4 +1,4 @@
-import {createNativeMaskSvg} from './native-mask-svg';
+import {appendResourceDefs, createNativeMaskSvg} from './native-mask-svg';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 import {withScaffoldVisible} from './with-scaffold-visible';
 
@@ -81,27 +81,7 @@ export const createSvgClipMask = ({
 
 	const defs = resource.ownerDocument.createElementNS(namespace, 'defs');
 	defs.appendChild(clip);
-	const ownerViewport = resource.ownerSVGElement;
-	if (ownerViewport) {
-		const resourceViewport = resource.ownerDocument.createElementNS(
-			namespace,
-			'svg',
-		);
-		withScaffoldVisible(resource, () => {
-			const style = getComputedStyle(ownerViewport);
-			resourceViewport.setAttribute('width', style.width);
-			resourceViewport.setAttribute('height', style.height);
-		});
-		for (const attribute of ['viewBox', 'preserveAspectRatio'] as const) {
-			const value = ownerViewport.getAttribute(attribute);
-			if (value !== null) resourceViewport.setAttribute(attribute, value);
-		}
+	appendResourceDefs(svg, defs, resource.ownerSVGElement);
 
-		resourceViewport.appendChild(defs);
-		svg.insertBefore(resourceViewport, svg.firstChild);
-	} else {
-		svg.insertBefore(defs, svg.firstChild);
-	}
-
-	return turnSvgIntoDrawable(svg);
+	return turnSvgIntoDrawable(svg, null);
 };

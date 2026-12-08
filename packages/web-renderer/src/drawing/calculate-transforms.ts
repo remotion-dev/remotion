@@ -321,7 +321,7 @@ export const calculateTransforms = ({
 			opacity = parseFloat(computedStyle.opacity);
 			const maskImageValue = getMaskImageValue(computedStyle);
 			maskImageInfo = maskImageValue
-				? parseMaskImage(maskImageValue, computedStyle)
+				? parseMaskImage(maskImageValue, computedStyle, element)
 				: null;
 
 			svgClip = getSvgClipForPrecompositing(computedStyle.clipPath, parent);
