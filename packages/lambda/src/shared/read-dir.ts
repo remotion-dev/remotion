@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import type {ReadDir} from '../functions/types';
 import {getEtagOfFile} from './get-etag';
 import {statSiteSymlinkSync} from './inspect-site-symlink';
+import {toPosixPath} from './to-posix-path';
 
 // Function to recursively read a directory and return a list of files
 // with their etags and file names
@@ -33,10 +34,7 @@ export const readDirectory: ReadDir = ({
 			continue;
 		}
 
-		const relative = path
-			.relative(originalDir, filePath)
-			.split(path.sep)
-			.join('/');
+		const relative = toPosixPath(path.relative(originalDir, filePath));
 
 		if (stat.isSymbolicLink()) {
 			statSiteSymlinkSync({

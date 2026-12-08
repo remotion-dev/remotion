@@ -52,6 +52,14 @@ ELEVENLABS_API_KEY=
 
 If you don't create an env file, you will be prompted for these variables when using CLI.
 
+**Use OpenRouter instead (optional)**
+
+Set `OPENROUTER_API_KEY` instead of the two keys above to run the story, images and voiceover through [OpenRouter](https://openrouter.ai) with one key. The voiceover still uses ElevenLabs (`elevenlabs/eleven-multilingual-v2`) and returns character timestamps, so subtitles stay synced to the speech.
+
+```
+OPENROUTER_API_KEY=
+```
+
 **Select voice**
 
 In [`generateVoice()`](cli/service.ts) replace the voice id from ElevenLabs with the one you like. You can use their API for this. Alternatively, you can open any voice on their website and extract the Voice ID from the url (id comes after `voiceId=`).

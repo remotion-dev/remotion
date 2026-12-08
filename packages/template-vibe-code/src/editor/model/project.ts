@@ -37,6 +37,31 @@ export const filesAreEqual = (a: ProjectFiles, b: ProjectFiles) => {
   return aKeys.every((key) => a[key] === b[key]);
 };
 
+const sourceVersions = new WeakMap<ProjectFiles, number>();
+let nextSourceVersion = 0;
+
+export const getSourceVersion = (files: ProjectFiles): number => {
+  let version = sourceVersions.get(files);
+  if (version === undefined) {
+    version = nextSourceVersion++;
+    sourceVersions.set(files, version);
+  }
+
+  return version;
+};
+
+export const keepSourceVersion = (
+  before: ProjectFiles,
+  after: ProjectFiles,
+) => {
+  sourceVersions.set(after, getSourceVersion(before));
+};
+
+export const getChangedFiles = (a: ProjectFiles, b: ProjectFiles) =>
+  [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(
+    (file) => a[file] !== b[file],
+  );
+
 export const getMonacoLanguage = (filePath: string) => {
   switch (getFileExtension(filePath)) {
     case "ts":

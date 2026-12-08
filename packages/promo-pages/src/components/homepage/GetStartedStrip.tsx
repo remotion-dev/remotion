@@ -46,7 +46,7 @@ export const GetStarted: React.FC = () => {
 								setManualCopy(true);
 							}
 						}}
-						title="Copy this prompt for ChatGPT, Claude, or Cursor"
+						title="Copy this prompt for ChatGPT, Claude, or Grok Build"
 					>
 						<PromptAgentLogos />
 						<span

@@ -15,7 +15,7 @@ export const CaptionEditCaptureComposition = () => {
 			}}
 		>
 			<Video
-				src="https://remotion.media/chatgpt-promo/captures/edit-caption-45dee09558a2.mp4"
+				src="https://remotion.media/chatgpt-promo/graded/edit-caption-0fcb2b8f16e8.mp4"
 				durationInFrames={302}
 				style={{
 					position: 'absolute',

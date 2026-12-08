@@ -286,40 +286,43 @@ export const drawBorderRadius = ({
 			newRight - newLeft,
 			newBottom - newTop,
 		);
-		const newCtx = newCanvas.getContext('2d');
-		if (!newCtx) throw new Error('Failed to get context');
+		try {
+			const newCtx = newCanvas.getContext('2d');
+			if (!newCtx) throw new Error('Failed to get context');
 
-		// Apply shadow properties to canvas
-		newCtx.shadowBlur = shadow.blurRadius;
-		newCtx.shadowColor = shadow.color;
-		newCtx.shadowOffsetX = shadow.offsetX + newCanvas.width * 2;
-		newCtx.shadowOffsetY = shadow.offsetY;
+			newCtx.shadowBlur = shadow.blurRadius;
+			newCtx.shadowColor = shadow.color;
+			newCtx.shadowOffsetX = shadow.offsetX + newCanvas.width * 2;
+			newCtx.shadowOffsetY = shadow.offsetY;
 
-		newCtx.fillStyle = 'black';
-		drawRoundedRectPath({
-			ctx: newCtx,
-			x: leftOffset - spread - newCanvas.width * 2,
-			y: topOffset - spread,
-			width,
-			height,
-			borderRadius: shadowRadius,
-		});
-		newCtx.fill();
+			newCtx.fillStyle = 'black';
+			drawRoundedRectPath({
+				ctx: newCtx,
+				x: leftOffset - spread - newCanvas.width * 2,
+				y: topOffset - spread,
+				width,
+				height,
+				borderRadius: shadowRadius,
+			});
+			newCtx.fill();
 
-		// Cut out the shape, leaving only shadow
-		newCtx.shadowColor = 'transparent';
-		newCtx.globalCompositeOperation = 'destination-out';
+			newCtx.shadowColor = 'transparent';
+			newCtx.globalCompositeOperation = 'destination-out';
 
-		drawRoundedRectPath({
-			ctx: newCtx,
-			x: leftOffset,
-			y: topOffset,
-			width: rect.width,
-			height: rect.height,
-			borderRadius,
-		});
-		newCtx.fill();
+			drawRoundedRectPath({
+				ctx: newCtx,
+				x: leftOffset,
+				y: topOffset,
+				width: rect.width,
+				height: rect.height,
+				borderRadius,
+			});
+			newCtx.fill();
 
-		ctx.drawImage(newCanvas, rect.left - leftOffset, rect.top - topOffset);
+			ctx.drawImage(newCanvas, rect.left - leftOffset, rect.top - topOffset);
+		} finally {
+			newCanvas.width = 0;
+			newCanvas.height = 0;
+		}
 	}
 };

@@ -12,6 +12,7 @@ import type {UploadDirProgress} from '../functions/types';
 import {statSiteSymlink} from '../shared/inspect-site-symlink';
 import {makeS3Key} from '../shared/make-s3-key';
 import {multipartUploadPartSize} from '../shared/multipart-upload-part-size';
+import {toPosixPath} from '../shared/to-posix-path';
 import {waitForPromisesToFinish} from '../shared/wait-for-promises-to-finish';
 
 type FileInfo = {
@@ -39,10 +40,7 @@ async function getFiles(
 					return getFiles(res, originalDirectory, toUpload);
 				}
 
-				const relative = path
-					.relative(originalDirectory, res)
-					.split(path.sep)
-					.join('/');
+				const relative = toPosixPath(path.relative(originalDirectory, res));
 				if (dirent.isSymbolicLink()) {
 					const symlinkStats = await statSiteSymlink({
 						context: 'site',

@@ -121,7 +121,7 @@ their other brand references now use the same hosted URLs. Original camera files
 in Movies remain untouched.
 
 AVAILABLE CODING AGENTS SIDEBAR
-Shot 08 shows the Studio logos for Codex, Claude Code, Cursor, and GitHub Copilot,
+Shot 08 shows the Studio logos for Codex, Claude Code, Grok Build, and GitHub Copilot,
 followed by Agent Plugin with a single blue Remotion triangle. Kimi is not listed.
 The panel uses the opening sidebar's 840px width and light background, with
 GT Planar Medium typography and 88px icons, without divider lines.

@@ -121,11 +121,11 @@ export const turnSvgIntoDrawable = (svg: SVGSVGElement) => {
 	// from the serialized SVG so they are not applied again inside its viewport.
 	svg.style.position = 'static';
 	svg.style.inset = 'auto';
-	svg.style.transform = 'none';
+	svg.style.setProperty('transform', 'none', 'important');
 	svg.style.setProperty('opacity', '1', 'important');
-	svg.style.translate = 'none';
-	svg.style.scale = 'none';
-	svg.style.rotate = 'none';
+	svg.style.setProperty('translate', 'none', 'important');
+	svg.style.setProperty('scale', 'none', 'important');
+	svg.style.setProperty('rotate', 'none', 'important');
 	svg.style.transformOrigin = '';
 	// Margins were already included in the positioning calculation,
 	// so we need to remove them to avoid double counting.

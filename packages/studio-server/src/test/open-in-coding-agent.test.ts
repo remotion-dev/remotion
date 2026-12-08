@@ -59,8 +59,8 @@ test('constructs macOS coding agent launch commands', () => {
 				applicationPath: '/Applications/Cursor.app',
 				id: 'cursor',
 				launchMode: 'direct',
-				name: 'Cursor',
-				nameWithType: 'Cursor Agent',
+				name: 'Grok Build',
+				nameWithType: 'Grok Build Agent',
 				platform: 'darwin',
 				terminal: null,
 			},
@@ -138,8 +138,8 @@ test('constructs Linux coding agent launch commands', () => {
 				applicationPath: '/usr/bin/cursor',
 				id: 'cursor',
 				launchMode: 'direct',
-				name: 'Cursor',
-				nameWithType: 'Cursor Agent',
+				name: 'Grok Build',
+				nameWithType: 'Grok Build Agent',
 				platform: 'linux',
 				terminal: null,
 			},
@@ -219,11 +219,11 @@ test('prefills editable macOS coding agents without submitting to Copilot', () =
 	expect(
 		getCodingAgentLaunchCommands({
 			codingAgent: {
-				applicationPath: '/Applications/Cursor.app',
+				applicationPath: '/Applications/Grok Build.app',
 				id: 'cursor',
 				launchMode: 'direct',
-				name: 'Cursor',
-				nameWithType: 'Cursor Agent',
+				name: 'Grok Build',
+				nameWithType: 'Grok Build Agent',
 				platform: 'darwin',
 				terminal: null,
 			},
@@ -232,7 +232,7 @@ test('prefills editable macOS coding agents without submitting to Copilot', () =
 		}),
 	).toEqual([
 		{
-			command: '/Applications/Cursor.app/Contents/Resources/app/bin/cursor',
+			command: '/Applications/Grok Build.app/Contents/Resources/app/bin/cursor',
 			args: ['--glass', '--suppress-popups-on-startup', projectPath],
 			cwd: null,
 			waitForExit: true,
