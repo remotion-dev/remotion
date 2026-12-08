@@ -38,16 +38,15 @@ export default [
       ...nextRecommendedRules,
     },
   },
-  // Remotion rules apply to the composition code only.
   {
-    files: ["src/remotion/**"],
+    files: ["src/features/project/initial-state/**"],
     ...remotion.flatPlugin,
     rules: {
       ...remotion.flatPlugin.rules,
     },
   },
   {
-    files: ["src/remotion/**"],
+    files: ["src/features/project/initial-state/**"],
     rules: {
       ...offNextRules,
     },

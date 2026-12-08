@@ -7,4 +7,4 @@ import { Config } from "@remotion/cli/config";
 
 Config.setRspack(true);
 Config.setVideoImageFormat("jpeg");
-Config.setEntryPoint("src/remotion/index.ts");
+Config.setEntryPoint("src/features/project/initial-state/index.ts");

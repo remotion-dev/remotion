@@ -12,10 +12,13 @@ test('SDK Canvas and vibe-code evaluate and write source expressions per instanc
 }) => {
 	test.setTimeout(180_000);
 	const template = path.resolve(exampleDir, '../template-vibe-code');
-	const rootFile = path.join(template, 'src/remotion/Root.tsx');
+	const rootFile = path.join(
+		template,
+		'src/features/project/initial-state/root.tsx',
+	);
 	const fixture = path.join(
 		template,
-		'src/remotion/SourceSubscriptionChurn.tsx',
+		'src/features/project/initial-state/SourceSubscriptionChurn.tsx',
 	);
 	const originalRoot = fs.readFileSync(rootFile, 'utf8');
 	const originalFixture = fs.existsSync(fixture)
