@@ -58,7 +58,7 @@ const hasVisibleSvgDescendant = (svg: SVGSVGElement): boolean => {
 // Respect stylesheet `visibility: visible` overrides first, then walk inline
 // `style.visibility` up to `rootElement` while retaining native SVG rendering
 // when an inline-hidden `<svg>` contains an explicitly visible descendant.
-const isHiddenInComposition = (
+export const isHiddenInComposition = (
 	element: HTMLElement | SVGElement,
 	rootElement: HTMLElement | SVGElement,
 	computedStyle: CSSStyleDeclaration,
