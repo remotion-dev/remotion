@@ -442,19 +442,6 @@ export const getBackgroundFill = async ({
 								: rect.height * shape.radiusY;
 					}
 
-					if (!(radiusX > 0 && radiusY > 0)) {
-						const resolvedStops = resolveColorStops(stops.colorStops, 1);
-						const finalColor = resolvedStops[resolvedStops.length - 1]?.color;
-						if (!finalColor) {
-							return null;
-						}
-
-						const solid = contextToDraw.createLinearGradient(0, 0, 1, 0);
-						solid.addColorStop(0, finalColor);
-						solid.addColorStop(1, finalColor);
-						return solid;
-					}
-
 					const positionedRect = new DOMRect(
 						rect.left - offsetLeft,
 						rect.top - offsetTop,
@@ -507,26 +494,33 @@ export const getBackgroundFill = async ({
 					const canvas = new OffscreenCanvas(width, height);
 					const ctx = canvas.getContext('2d');
 					if (!ctx) throw new Error('Could not get radial gradient context');
-					ctx.scale(width / crop.width, height / crop.height);
-					const centerX = positionedRect.left + cx;
-					const centerY = positionedRect.top + cy;
-					ctx.translate(centerX - crop.left, centerY - crop.top);
-					ctx.scale(radiusX, radiusY);
-					// Canvas radial gradients cannot start below radius 0.
-					const colorStops = resolveColorStops(stops.colorStops, radiusX).map(
-						(stop) => ({...stop, position: Math.max(0, stop.position)}),
-					);
-					const {end, toCanvasOffset} = getCanvasGradientRange(colorStops);
-					const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, end);
-					for (const stop of colorStops)
-						gradient.addColorStop(toCanvasOffset(stop.position), stop.color);
-					ctx.fillStyle = gradient;
-					ctx.fillRect(
-						(crop.left - centerX) / radiusX,
-						(crop.top - centerY) / radiusY,
-						crop.width / radiusX,
-						crop.height / radiusY,
-					);
+					if (radiusX === 0 || radiusY === 0) {
+						const finalStop = stops.colorStops[stops.colorStops.length - 1];
+						ctx.fillStyle = finalStop.color;
+						ctx.fillRect(0, 0, width, height);
+					} else {
+						ctx.scale(width / crop.width, height / crop.height);
+						const centerX = positionedRect.left + cx;
+						const centerY = positionedRect.top + cy;
+						ctx.translate(centerX - crop.left, centerY - crop.top);
+						ctx.scale(radiusX, radiusY);
+						// Canvas radial gradients cannot start below radius 0.
+						const colorStops = resolveColorStops(stops.colorStops, radiusX).map(
+							(stop) => ({...stop, position: Math.max(0, stop.position)}),
+						);
+						const {end, toCanvasOffset} = getCanvasGradientRange(colorStops);
+						const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, end);
+						for (const stop of colorStops)
+							gradient.addColorStop(toCanvasOffset(stop.position), stop.color);
+						ctx.fillStyle = gradient;
+						ctx.fillRect(
+							(crop.left - centerX) / radiusX,
+							(crop.top - centerY) / radiusY,
+							crop.width / radiusX,
+							crop.height / radiusY,
+						);
+					}
+
 					const pattern = contextToDraw.createPattern(canvas, 'no-repeat');
 					pattern?.setTransform(
 						new DOMMatrix()
