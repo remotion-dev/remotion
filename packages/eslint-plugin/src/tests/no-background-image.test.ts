@@ -28,5 +28,21 @@ ruleTester.run('no-background-image', rule, {
 				},
 			],
 		},
+		{
+			code: `const hi = {"background-image": "url()"}`,
+			errors: [
+				{
+					messageId: 'BackgroundImage',
+				},
+			],
+		},
+		{
+			code: `const hi = {'background-image': \`url($\{hithere\})\`}`,
+			errors: [
+				{
+					messageId: 'BackgroundImage',
+				},
+			],
+		},
 	],
 });
