@@ -4,13 +4,6 @@
 const MAX_SCALE_FACTOR = 100;
 
 const isScaleTooBig = (matrix: DOMMatrix) => {
-	// Under perspective, homogeneous deltas at (0, 0) ignore division by w:
-	// an off-axis plane rotated 90deg can have m11 = m12 = 0 (or m21 = m22 = 0)
-	// while still covering a large area on screen.
-	if (matrix.m14 !== 0 || matrix.m24 !== 0) {
-		return false;
-	}
-
 	const origin = new DOMPoint(0, 0).matrixTransform(matrix);
 	const unitX = new DOMPoint(1, 0).matrixTransform(matrix);
 	const unitY = new DOMPoint(0, 1).matrixTransform(matrix);
@@ -74,7 +67,11 @@ export function getPreTransformRect(
 	targetRect: DOMRect,
 	matrix: DOMMatrix,
 ): DOMRect | null {
-	if (isScaleTooBig(matrix)) {
+	const isProjective = matrix.m14 !== 0 || matrix.m24 !== 0;
+	// Under perspective, homogeneous deltas at (0, 0) ignore division by w:
+	// an off-axis plane rotated 90deg can have m11 = m12 = 0 (or m21 = m22 = 0)
+	// while still covering a large area on screen.
+	if (!isProjective && isScaleTooBig(matrix)) {
 		return null;
 	}
 
@@ -85,7 +82,6 @@ export function getPreTransformRect(
 		{x: targetRect.x, y: targetRect.y + targetRect.height},
 	];
 
-	const isProjective = matrix.m14 !== 0 || matrix.m24 !== 0;
 	if (isProjective) {
 		// Determinant of the 3x3 plane-to-screen homography; zero means the plane
 		// is genuinely edge-on (passes through the viewer) or collapsed to a line.

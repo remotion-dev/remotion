@@ -15,8 +15,8 @@ const ringColors = [
 	'#8822dd',
 ];
 
-const carouselRing = {
-	id: 'carousel-ring-transform-perspective',
+const makeCarouselRing = (id: string, turnDegrees: number) => ({
+	id,
 	width: 640,
 	height: 480,
 	fps: 30,
@@ -42,7 +42,7 @@ const carouselRing = {
 						width: 0,
 						height: 0,
 						transformStyle: 'preserve-3d',
-						transform: 'rotateY(0deg)',
+						transform: `rotateY(${turnDegrees}deg)`,
 					}}
 				>
 					{ringColors.map((backgroundColor, i) => (
@@ -63,57 +63,7 @@ const carouselRing = {
 			</div>
 		</AbsoluteFill>
 	),
-};
-
-const carouselRingMidTurn = {
-	id: 'carousel-ring-mid-turn',
-	width: 640,
-	height: 480,
-	fps: 30,
-	durationInFrames: 1,
-	component: () => (
-		<AbsoluteFill style={{backgroundColor: '#101820'}}>
-			<div
-				style={{
-					position: 'absolute',
-					left: 320,
-					top: 250,
-					width: 0,
-					height: 0,
-					transformStyle: 'preserve-3d',
-					transform: 'perspective(700px) translateZ(-120px) rotateX(-17deg)',
-				}}
-			>
-				<div
-					style={{
-						position: 'absolute',
-						left: 0,
-						top: 0,
-						width: 0,
-						height: 0,
-						transformStyle: 'preserve-3d',
-						transform: 'rotateY(-22.5deg)',
-					}}
-				>
-					{ringColors.map((backgroundColor, i) => (
-						<div
-							key={backgroundColor}
-							style={{
-								position: 'absolute',
-								left: -80,
-								top: -55,
-								width: 160,
-								height: 110,
-								backgroundColor,
-								transform: `rotateY(${i * 45}deg) translateZ(200px)`,
-							}}
-						/>
-					))}
-				</div>
-			</div>
-		</AbsoluteFill>
-	),
-};
+});
 
 const matrix3dTunnel = {
 	id: 'matrix3d-tunnel',
@@ -258,8 +208,8 @@ test(
 		}
 
 		for (const composition of [
-			carouselRing,
-			carouselRingMidTurn,
+			makeCarouselRing('carousel-ring-transform-perspective', 0),
+			makeCarouselRing('carousel-ring-mid-turn', -22.5),
 			matrix3dTunnel,
 			perspectiveParentVsTransform,
 			steepPlaneAtOrigin,
