@@ -102,8 +102,8 @@ export const findCompositionFile = (project: CodemodProject): string | null => {
   const candidates = Object.keys(project.files)
     .filter((filePath) => /\.(tsx|jsx)$/.test(filePath))
     .sort((a, b) => {
-      const aIsRoot = /Root\.(tsx|jsx)$/.test(a) ? 0 : 1;
-      const bIsRoot = /Root\.(tsx|jsx)$/.test(b) ? 0 : 1;
+      const aIsRoot = /root\.(tsx|jsx)$/i.test(a) ? 0 : 1;
+      const bIsRoot = /root\.(tsx|jsx)$/i.test(b) ? 0 : 1;
       return aIsRoot - bIsRoot || a.localeCompare(b);
     });
 

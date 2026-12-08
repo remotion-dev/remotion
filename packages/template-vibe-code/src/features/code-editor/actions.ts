@@ -25,12 +25,15 @@ export const createFileActions = (core: ActionCore) => {
         return;
       }
 
-      const componentName = getFileName(filePath)
+      const pascalCased = getFileName(filePath)
         .replace(/\.\w+$/, "")
-        .split(/[^A-Za-z0-9]+/)
+        .split(/[^\p{L}\p{N}_$]+/u)
         .filter(Boolean)
         .map((word) => word[0].toUpperCase() + word.slice(1))
         .join("");
+      const componentName = /^[\p{L}_$]/u.test(pascalCased)
+        ? pascalCased
+        : `Component${pascalCased}`;
       const contents = /\.(tsx|jsx)$/.test(filePath)
         ? `import React from "react";
 import { AbsoluteFill } from "remotion";
