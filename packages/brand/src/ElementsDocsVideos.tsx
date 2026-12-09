@@ -271,10 +271,18 @@ export const ElementsDocsInstall = ({panel}: VideoProps) => {
 				panel
 					? [
 							{frame: 0, x: 1220, y: 320, zoom: 0.82, rotateX: 8, rotateY: -10},
-							{frame: 89, x: 1270, y: 310, zoom: 0.9, rotateX: 7, rotateY: -4},
-							{frame: 90, x: 830, y: 480, zoom: 0.8, rotateX: 8, rotateY: 4},
-							{frame: 200, x: 810, y: 480, zoom: 0.76, rotateX: 7, rotateY: 7},
-							{frame: 379, x: 790, y: 470, zoom: 0.58, rotateX: 6, rotateY: 10},
+							{
+								frame: 114,
+								x: 1270,
+								y: 310,
+								zoom: 0.88,
+								rotateX: 7,
+								rotateY: -5,
+							},
+							{frame: 115, x: 830, y: 480, zoom: 0.8, rotateX: 8, rotateY: 4},
+							{frame: 196, x: 815, y: 480, zoom: 0.78, rotateX: 7, rotateY: 6},
+							{frame: 197, x: 790, y: 400, zoom: 0.54, rotateX: 7, rotateY: 6},
+							{frame: 379, x: 785, y: 395, zoom: 0.5, rotateX: 6, rotateY: 10},
 						]
 					: [
 							{frame: 0, x: 900, y: 400, zoom: 1.1, rotateX: 7, rotateY: -6},
@@ -286,23 +294,23 @@ export const ElementsDocsInstall = ({panel}: VideoProps) => {
 		>
 			<Cut
 				from={0}
-				durationInFrames={90}
-				sourceFrame={75}
+				durationInFrames={115}
+				sourceFrame={45}
 				name="Click Use in the library"
 			>
 				<ElementsBannerInstallSiteComposition />
 			</Cut>
 			<Cut
-				from={90}
-				durationInFrames={100}
-				sourceFrame={105}
+				from={115}
+				durationInFrames={82}
+				sourceFrame={110}
 				name="Confirm in Studio"
 			>
 				<ElementsBannerInstallStudioComposition />
 			</Cut>
 			<Cut
-				from={190}
-				durationInFrames={190}
+				from={197}
+				durationInFrames={183}
 				sourceFrame={480}
 				name="Installed Element plays"
 			>
@@ -319,17 +327,18 @@ export const ElementsDocsEdit = ({panel}: VideoProps) => {
 			camera={
 				panel
 					? [
-							{frame: 0, x: 1150, y: 330, zoom: 0.62, rotateX: 8, rotateY: -8},
-							{frame: 45, x: 1265, y: 300, zoom: 0.75, rotateX: 7, rotateY: -5},
+							{frame: 0, x: 700, y: 380, zoom: 0.5, rotateX: 8, rotateY: -8},
+							{frame: 95, x: 760, y: 380, zoom: 0.52, rotateX: 7, rotateY: -5},
 							{
-								frame: 185,
-								x: 1275,
-								y: 310,
-								zoom: 0.75,
+								frame: 140,
+								x: 1060,
+								y: 420,
+								zoom: 0.56,
 								rotateX: 7,
 								rotateY: -2,
 							},
-							{frame: 230, x: 800, y: 400, zoom: 0.52, rotateX: 7, rotateY: 4},
+							{frame: 205, x: 1060, y: 420, zoom: 0.57, rotateX: 7, rotateY: 0},
+							{frame: 240, x: 800, y: 400, zoom: 0.52, rotateX: 7, rotateY: 4},
 							{frame: 379, x: 790, y: 390, zoom: 0.5, rotateX: 6, rotateY: 8},
 						]
 					: [
