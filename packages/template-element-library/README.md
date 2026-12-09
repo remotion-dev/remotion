@@ -24,6 +24,8 @@ npm run render-previews
 npm run upload-previews
 npm run build
 npm run preview          # Serve the build locally
+npx remotion render      # Export a composition
+npx remotion upgrade     # Upgrade Remotion
 ```
 
 ## Deploy
