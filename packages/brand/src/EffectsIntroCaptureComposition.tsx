@@ -1,9 +1,11 @@
 import {MacOSCursor, resolveCursor} from '@remotion/mac-cursors';
 import {Video} from '@remotion/media';
+import {HtmlInCanvasMotionBlur} from '@remotion/motion-blur';
 import {
 	Easing,
 	Interactive,
 	interpolate,
+	Sequence,
 	useCurrentFrame,
 	useVideoConfig,
 } from 'remotion';
@@ -77,6 +79,46 @@ const EffectsIntroCaptureContent = ({
 					height: 1440,
 				}}
 			/>
+			{introEdit ? (
+				<svg
+					width={420}
+					height={340}
+					viewBox="0 0 420 340"
+					role="img"
+					aria-label="Any HTML"
+					style={{
+						position: 'absolute',
+						left: 452,
+						top: -252,
+						color: 'white',
+						pointerEvents: 'none',
+					}}
+				>
+					<path
+						d="M 210 236 Q 210 293 151 332 M 158 321 L 151 332 L 164 330"
+						fill="none"
+						stroke="currentColor"
+						strokeWidth={5}
+						strokeLinecap="round"
+						strokeLinejoin="round"
+					/>
+					<text
+						textAnchor="middle"
+						dominantBaseline="central"
+						fill="currentColor"
+						fontFamily="Effects GT Planar, sans-serif"
+						fontWeight={900}
+						fontSize={104}
+					>
+						<tspan x={210} y={50}>
+							Any
+						</tspan>
+						<tspan x={210} y={170}>
+							HTML
+						</tspan>
+					</text>
+				</svg>
+			) : null}
 			<MacOSCursor
 				cursor={cursor}
 				style={{
@@ -276,9 +318,13 @@ export const EffectsIntroCaptureComposition = Interactive.create({
 	},
 });
 
-export const EffectsRangeInputIntro = () => {
+const zoomStartFrame = 3;
+const zoomEndFrame = 33;
+
+const RangeInputIntroCamera = () => {
 	const frame = useCurrentFrame();
 	const {width} = useVideoConfig();
+	const pullback = Easing.inOut(Easing.sin);
 
 	return (
 		<div
@@ -300,12 +346,24 @@ export const EffectsRangeInputIntro = () => {
 				width={1616}
 				height={1440}
 				style={{
+					overflow: 'visible',
+					// Zoom around the center of the two-line label in capture coordinates.
+					transformOrigin: '662px -142px',
+					scale: interpolate(frame, [zoomStartFrame, zoomEndFrame], [3, 1], {
+						easing: pullback,
+						extrapolateLeft: 'clamp',
+						extrapolateRight: 'clamp',
+					}),
 					translate: interpolate(
 						frame,
-						[58, 91],
-						['-603px -162px', '-603px -924px'],
+						[zoomStartFrame, zoomEndFrame, 58, 91],
+						['-662px 142px', '-603px -162px', '-603px -162px', '-603px -924px'],
 						{
-							easing: Easing.bezier(0.42, 0, 0.35, 1),
+							easing: [
+								pullback,
+								Easing.linear,
+								Easing.bezier(0.42, 0, 0.35, 1),
+							],
 							extrapolateLeft: 'clamp',
 							extrapolateRight: 'clamp',
 						},
@@ -313,5 +371,27 @@ export const EffectsRangeInputIntro = () => {
 				}}
 			/>
 		</div>
+	);
+};
+
+export const EffectsRangeInputIntro = () => {
+	const frame = useCurrentFrame();
+	const {width, height} = useVideoConfig();
+
+	return (
+		<HtmlInCanvasMotionBlur
+			name="Opening zoom motion blur"
+			width={width}
+			height={height}
+			shutterAngle={240}
+			samples={8}
+			disabled={frame <= zoomStartFrame || frame >= zoomEndFrame}
+		>
+			<div style={{position: 'absolute', inset: 0, perspective: 1400}}>
+				<Sequence name="Screen tilt" style={{rotate: '0.88 -0.06 -0.46 18deg'}}>
+					<RangeInputIntroCamera />
+				</Sequence>
+			</div>
+		</HtmlInCanvasMotionBlur>
 	);
 };

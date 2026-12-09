@@ -1,5 +1,5 @@
 import {Composition, Folder} from 'remotion';
-import {ThreeDCheck} from './3DCheck';
+import {ThreeDCheckComposition} from './3DCheck';
 import {AgenticallyProgrammaticallyCompositions} from './AgenticallyProgrammatically/AgenticallyProgrammaticallyCompositions';
 import {AiPromptRecordingComposition} from './AiPromptRecordingComposition';
 import {AirDropFootage20261031} from './AirDropFootage20261031';
@@ -114,6 +114,12 @@ import {
 	zigzagLinearBlurShowcaseDurationInFrames,
 } from './effects/ZigzagLinearBlurShowcase';
 import {EffectsIntroCaptureComposition} from './EffectsIntroCaptureComposition';
+import {EffectsKeyframeCaptureComposition} from './EffectsKeyframeCaptureComposition';
+import {EffectsCombineCaptureComposition} from './EffectsCombineCaptureComposition';
+import {EffectsMissingEffectCaptureComposition} from './EffectsMissingEffectCaptureComposition';
+import {EffectsParameterCaptureComposition} from './EffectsParameterCaptureComposition';
+import {EffectsPresetCaptureComposition} from './EffectsPresetCaptureComposition';
+import {EffectsScatterCaptureComposition} from './EffectsScatterCaptureComposition';
 import {EffectsRecordingComposition} from './EffectsRecordingComposition';
 import {EmailSignature} from './EmailSignature';
 import {ExploreBackgroundRemovalRecording20261027Composition} from './ExploreBackgroundRemovalRecording20261027Composition';
@@ -354,6 +360,54 @@ export const RemotionRoot: React.FC = () => {
 					height={1440}
 				/>
 				<Composition
+					id="EffectsPresetCapture"
+					component={EffectsPresetCaptureComposition}
+					durationInFrames={305}
+					fps={30}
+					width={1884}
+					height={1440}
+				/>
+				<Composition
+					id="EffectsMissingEffectCapture"
+					component={EffectsMissingEffectCaptureComposition}
+					durationInFrames={371}
+					fps={30}
+					width={2174}
+					height={1440}
+				/>
+				<Composition
+					id="EffectsParameterCapture"
+					component={EffectsParameterCaptureComposition}
+					durationInFrames={209}
+					fps={30}
+					width={2166}
+					height={1440}
+				/>
+				<Composition
+					id="EffectsKeyframeCapture"
+					component={EffectsKeyframeCaptureComposition}
+					durationInFrames={249}
+					fps={30}
+					width={1716}
+					height={1440}
+				/>
+				<Composition
+					id="EffectsScatterCapture"
+					component={EffectsScatterCaptureComposition}
+					durationInFrames={814}
+					fps={30}
+					width={2300}
+					height={1440}
+				/>
+				<Composition
+					id="EffectsCombineCapture"
+					component={EffectsCombineCaptureComposition}
+					durationInFrames={376}
+					fps={30}
+					width={1896}
+					height={1440}
+				/>
+				<Composition
 					id="RangeInput"
 					component={RangeInputScene}
 					width={640}
@@ -366,9 +420,9 @@ export const RemotionRoot: React.FC = () => {
 					component={EffectsShort}
 					schema={effectsShortSchema}
 					defaultProps={{
-						format: 'portrait',
-						ending: 'Power Rangers',
-						rangersMusic: 'Inferadise + servo',
+						format: 'portrait' as const,
+						ending: 'Power Rangers' as const,
+						rangersMusic: 'Landed + servo' as const,
 					}}
 					calculateMetadata={({props}) => ({
 						width: props.format === 'portrait' ? 1080 : 1920,
@@ -634,7 +688,7 @@ export const RemotionRoot: React.FC = () => {
 				/>
 				<Composition
 					id="3DCheck"
-					component={ThreeDCheck}
+					component={ThreeDCheckComposition}
 					width={300}
 					height={300}
 					fps={30}
