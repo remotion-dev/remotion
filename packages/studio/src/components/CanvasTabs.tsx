@@ -37,7 +37,7 @@ import {
 } from '../helpers/url-state';
 import {watchRenderOutput} from '../helpers/watch-render-output';
 import {CompositionListContext} from '../state/composition-list';
-import {SetSelectedModalContext} from '../state/modals';
+import {SelectedModalContext, SetSelectedModalContext} from '../state/modals';
 import {useZIndex} from '../state/z-index';
 import {ActionTooltip} from './ActionTooltip';
 import {useAssetContextMenuItems} from './asset-context-menu';
@@ -586,9 +586,6 @@ const CanvasTab: React.FC<{
 					className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
 					tabIndex={tabIndex}
 					onClick={() => {
-						setSelectedModal((current) =>
-							current?.type === 'settings' ? null : current,
-						);
 						if (!selected) {
 							onSelect(tab, false);
 						}
@@ -653,7 +650,10 @@ const MemoizedCanvasTab = React.memo(CanvasTab);
 export const CanvasTabs: React.FC = React.memo(() => {
 	const experimentalNewLayout = getStudioExperimentalNewLayout();
 	const {studioRuntimeConfig} = useSettings();
-	const canvasTabsEnabled = studioRuntimeConfig?.canvasTabsEnabled ?? true;
+	const selectedModal = useContext(SelectedModalContext);
+	const showCanvasTabs =
+		(studioRuntimeConfig?.canvasTabsEnabled ?? true) &&
+		!(experimentalNewLayout && selectedModal?.type === 'settings');
 	const {
 		canvasContent,
 		compositions: registeredCompositions,
@@ -756,7 +756,7 @@ export const CanvasTabs: React.FC = React.memo(() => {
 		});
 		observer.observe(scrollable);
 		return () => observer.disconnect();
-	}, [activeTabKey, canvasTabsEnabled, experimentalNewLayout, tabs]);
+	}, [activeTabKey, showCanvasTabs, experimentalNewLayout, tabs]);
 
 	useEffect(() => {
 		if (canvasContent === null) {
@@ -1099,7 +1099,7 @@ export const CanvasTabs: React.FC = React.memo(() => {
 		[],
 	);
 
-	if (!canvasTabsEnabled || tabs.length === 0) {
+	if (!showCanvasTabs || tabs.length === 0) {
 		return null;
 	}
 
