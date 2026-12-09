@@ -13,6 +13,7 @@ import {restartStudio} from '../api/restart-studio';
 import {ShortcutHint} from '../error-overlay/remotion-overlay/ShortcutHint';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {SUBTLE_DIVIDER_BORDER, LIGHT_TEXT} from '../helpers/colors';
+import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {useKeybinding} from '../helpers/use-keybinding';
 import {SetSelectedModalContext} from '../state/modals';
 import {Checkbox} from './Checkbox';
@@ -266,7 +267,13 @@ export const InstallPackageSettings: React.FC<{
 			</div>
 			{footerContainer
 				? ReactDOM.createPortal(
-						<ModalFooterContainer style={footer}>
+						<ModalFooterContainer
+							style={
+								getStudioExperimentalNewLayout()
+									? {...footer, minWidth: 0}
+									: footer
+							}
+						>
 							<Row align="center">
 								{state.type === 'idle' ? (
 									<span

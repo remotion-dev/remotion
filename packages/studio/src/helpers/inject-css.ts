@@ -30,7 +30,7 @@ const makeDefaultGlobalCSS = () => {
 	const fromMiddle = 50 / dragAreaFactor;
 	const experimentalLayout = getStudioExperimentalNewLayout();
 	const darkScrollbarSurfaces =
-		':is(#remotion-explorer-panel, .__remotion-canvas-tabs, .__remotion-timeline-viewport)';
+		':is(#remotion-explorer-panel, .__remotion-settings-navigation, .__remotion-canvas-tabs, .__remotion-timeline-viewport)';
 
 	return `
 	  html {

@@ -188,8 +188,9 @@ export const StudioPanels: React.FC<{
 								</div>
 								{settingsPanel ? (
 									<div style={workspacePanel}>{settingsPanel}</div>
-								) : null}
-								<WorkspaceCorners />
+								) : (
+									<WorkspaceCorners />
+								)}
 							</div>
 						</ExplorerSplitter>
 					</div>
