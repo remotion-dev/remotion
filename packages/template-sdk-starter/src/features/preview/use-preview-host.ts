@@ -63,7 +63,7 @@ export const usePreviewHost = ({
       }
 
       loaded = true;
-      const initialize = iframe.contentWindow?.remotionVibeCodePreview;
+      const initialize = iframe.contentWindow?.remotionSdkStarterPreview;
       if (!initialize) {
         setError(
           "The preview bundle is missing. Run `npm run build-preview` and reload the page.",

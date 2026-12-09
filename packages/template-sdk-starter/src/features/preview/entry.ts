@@ -9,7 +9,7 @@ const initialize: Promise<CreatePreviewHost> = import("./runtime").then(
   ({ createPreviewHost }) => createPreviewHost,
 );
 
-window.remotionVibeCodePreview = initialize;
+window.remotionSdkStarterPreview = initialize;
 
 void initialize.catch((error: unknown) => {
   const message = document.createElement("p");

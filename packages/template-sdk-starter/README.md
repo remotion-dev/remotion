@@ -1,4 +1,4 @@
-# Vibe Code – a browser-based motion graphics editor
+# SDK Starter – a browser-based motion graphics editor
 
 A Remotion template that turns the browser into a motion graphics editor: write React code, watch it compile instantly, and edit the result on the canvas, in the timeline and in the inspector — no backend, no bundler process.
 

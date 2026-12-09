@@ -141,7 +141,7 @@ export const TopBar: React.FC = () => {
   return (
     <header className="bg-background-elevated flex h-11 shrink-0 items-center gap-1 px-3">
       <span className="pr-3 text-sm font-semibold tracking-tight whitespace-nowrap">
-        Vibe Code
+        SDK Starter
       </span>
       {projects === null ? null : <ProjectMenu projects={projects} />}
       <Select

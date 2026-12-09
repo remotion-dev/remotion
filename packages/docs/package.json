@@ -146,7 +146,7 @@
 		"react-dom": "catalog:",
 		"remotion": "workspace:*",
 		"shiki": "3.22.0",
-		"template-vibe-code": "workspace:*",
+		"template-sdk-starter": "workspace:*",
 		"three": "catalog:",
 		"typescript": "catalog:",
 		"uuid": "14.0.0",

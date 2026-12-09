@@ -1,10 +1,10 @@
 {
-	"name": "template-vibe-code",
+	"name": "template-sdk-starter",
 	"version": "4.0.549",
 	"description": "Browser-based motion graphics editor: code, preview and edit Remotion compositions live in the browser",
 	"private": true,
 	"repository": {
-		"url": "https://github.com/remotion-dev/remotion/tree/main/packages/template-vibe-code"
+		"url": "https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter"
 	},
 	"homepage": "https://www.remotion.dev",
 	"scripts": {
