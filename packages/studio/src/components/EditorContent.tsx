@@ -96,6 +96,7 @@ export const EditorContent: React.FC<{
 				<div style={{display: 'flex', flex: 1, minHeight: 0}}>
 					<div
 						ref={timelineViewportRef}
+						className="__remotion-timeline-viewport"
 						role="region"
 						aria-label="Timeline"
 						style={{

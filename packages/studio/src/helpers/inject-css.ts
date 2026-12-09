@@ -6,12 +6,16 @@ import {
 	BLUE,
 	BLUE_HOVERED,
 	FOCUS_BOX_SHADOW,
+	LIGHT_TEXT,
 	SPLITTER_COLOR,
 	TEXT_SELECTION_BACKGROUND,
 	TIMELINE_BACKGROUND_COLOR,
 	TRANSPARENT,
 	WHITE,
 	WHITE_ALPHA_25,
+	WHITE_ALPHA_40,
+	WHITE_ALPHA_50,
+	WHITE_ALPHA_70,
 } from './colors';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME, makeHoverableCSS} from './hoverable';
 import {prismVscDarkPlus} from './prism-vsc-dark-plus';
@@ -24,11 +28,14 @@ const easingGraphBackground = 'rgba(21, 21, 25, 0.32)';
 const makeDefaultGlobalCSS = () => {
 	const dragAreaFactor = 6;
 	const fromMiddle = 50 / dragAreaFactor;
+	const experimentalLayout = getStudioExperimentalNewLayout();
+	const darkScrollbarSurfaces =
+		':is(#remotion-explorer-panel, .__remotion-canvas-tabs, .__remotion-timeline-viewport)';
 
 	return `
 	  html {
 	    overscroll-behavior: none;
-	    ${getStudioExperimentalNewLayout() ? `--remotion-studio-divider-color: ${TIMELINE_BACKGROUND_COLOR};` : ''}
+	    ${experimentalLayout ? `--remotion-studio-divider-color: ${TIMELINE_BACKGROUND_COLOR};` : ''}
 	  }
 
   body {
@@ -309,7 +316,7 @@ const makeDefaultGlobalCSS = () => {
   }
 
   .__remotion-horizontal-scrollbar.__remotion-canvas-tabs::-webkit-scrollbar-track {
-    background-color: ${BACKGROUND};
+    background-color: var(--remotion-scrollbar-track, ${BACKGROUND});
   }
 
   @-moz-document url-prefix() {
@@ -319,10 +326,32 @@ const makeDefaultGlobalCSS = () => {
 
     .__remotion-horizontal-scrollbar.__remotion-canvas-tabs:hover {
       scrollbar-width: thin;
-      scrollbar-color: ${BLACK} ${BACKGROUND};
+      scrollbar-color: var(--remotion-scrollbar-thumb-hover, ${BLACK}) var(--remotion-scrollbar-track, ${BACKGROUND});
     }
   }
 
+  ${
+		experimentalLayout
+			? `
+    ${darkScrollbarSurfaces} {
+      --remotion-scrollbar-track: ${TRANSPARENT};
+      --remotion-scrollbar-thumb: ${WHITE_ALPHA_40};
+      --remotion-scrollbar-thumb-hover: ${WHITE_ALPHA_50};
+      --remotion-scrollbar-thumb-highlight: ${WHITE_ALPHA_70};
+    }
+
+    ${darkScrollbarSurfaces} :is(.__remotion-vertical-scrollbar, .__remotion-horizontal-scrollbar)::-webkit-scrollbar-track {
+      background-color: var(--remotion-scrollbar-track);
+    }
+
+    html[data-remotion-high-contrast] ${darkScrollbarSurfaces} {
+      --remotion-scrollbar-thumb: ${LIGHT_TEXT};
+      --remotion-scrollbar-thumb-hover: ${WHITE};
+      --remotion-scrollbar-thumb-highlight: ${WHITE};
+    }
+  `
+			: ''
+	}
   ${makeHoverableCSS()}
   `.trim();
 };
