@@ -41,7 +41,6 @@ import {
 	writeFileAndNotifyFileWatchers,
 } from './file-watcher';
 import {getLatestRemotionVersion} from './get-latest-remotion-version';
-import {getCommonJsConfigBinding} from './helpers/common-js-config-binding';
 import {
 	getInstalledDependencies,
 	getInstalledDependenciesWithVersions,
@@ -89,7 +88,6 @@ export {
 };
 
 export const StudioServerInternals = {
-	getCommonJsConfigBinding,
 	getProjectInfo,
 	prepareOpenTimelineImport,
 	startStudio,

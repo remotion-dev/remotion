@@ -1,5 +1,4 @@
 import {parse} from '@babel/parser';
-import {StudioServerInternals} from '@remotion/studio-server';
 import {
 	configMethodLifecycles as sharedConfigMethodLifecycles,
 	type ConfigFileChangeType,
@@ -63,10 +62,7 @@ const getStaticPropertyName = (node: unknown): string | null => {
 	return null;
 };
 
-const getConfigMethodName = (
-	node: unknown,
-	configBindings: Set<string>,
-): string | null => {
+const getConfigMethodName = (node: unknown): string | null => {
 	if (!node || typeof node !== 'object') {
 		return null;
 	}
@@ -103,9 +99,7 @@ const getConfigMethodName = (
 		name?: string;
 	};
 	if (
-		(configObject.type === 'Identifier' &&
-			configObject.name !== undefined &&
-			configBindings.has(configObject.name)) ||
+		(configObject.type === 'Identifier' && configObject.name === 'Config') ||
 		(configObject.type === 'MemberExpression' &&
 			getStaticPropertyName(configObject.property) === 'Config')
 	) {
@@ -159,19 +153,6 @@ const makeConfigFingerprint = ({
 	ignoredConfigMethods: Set<string>;
 }) => {
 	const ast = parse(code, {sourceType: 'unambiguous', attachComment: false});
-	const configBindings = new Set(['Config']);
-	for (const statement of ast.program.body) {
-		if (statement.type === 'VariableDeclaration') {
-			for (const declaration of statement.declarations) {
-				const name =
-					StudioServerInternals.getCommonJsConfigBinding(declaration);
-				if (name !== null) {
-					configBindings.add(name);
-				}
-			}
-		}
-	}
-
 	const omit = Symbol('omit');
 
 	const normalize = (value: unknown): unknown => {
@@ -190,10 +171,7 @@ const makeConfigFingerprint = ({
 			declarations?: unknown[];
 			expression?: unknown;
 		};
-		const expressionConfigMethodName = getConfigMethodName(
-			node.expression,
-			configBindings,
-		);
+		const expressionConfigMethodName = getConfigMethodName(node.expression);
 		if (
 			node.type === 'ExpressionStatement' &&
 			expressionConfigMethodName &&
@@ -210,7 +188,7 @@ const makeConfigFingerprint = ({
 			return omit;
 		}
 
-		const configMethodName = getConfigMethodName(value, configBindings);
+		const configMethodName = getConfigMethodName(value);
 		if (configMethodName && ignoredConfigMethods.has(configMethodName)) {
 			return {type: 'IgnoredConfigCall'};
 		}
