@@ -1,7 +1,6 @@
 import React, {
 	useCallback,
 	useContext,
-	useId,
 	useLayoutEffect,
 	useMemo,
 	useRef,
@@ -127,10 +126,11 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 
 	// Keep stacked clips distinct in the browser mixer and preserve the
 	// deterministic asset ID for server renders that span multiple threads.
-	const instanceId = useId();
-	const idPrefix = environment.isClientSideRendering
-		? `media-video-${instanceId}`
-		: 'media-video';
+	const [instanceId] = useState(() =>
+		environment.isClientSideRendering ? String(Math.random()) : null,
+	);
+	const idPrefix =
+		instanceId === null ? 'media-video' : `media-video-${instanceId}`;
 	const id = useMemo(
 		() =>
 			`${idPrefix}-${random(
