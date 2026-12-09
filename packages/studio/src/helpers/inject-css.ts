@@ -29,7 +29,7 @@ const makeDefaultGlobalCSS = () => {
 	const fromMiddle = 50 / dragAreaFactor;
 	const experimentalLayout = getStudioExperimentalNewLayout();
 	const darkScrollbarSurfaces =
-		':is(#remotion-explorer-panel, .__remotion-settings-navigation, .__remotion-canvas-tabs, .__remotion-timeline-viewport)';
+		':where(#remotion-explorer-panel, .__remotion-settings-navigation, .__remotion-canvas-tabs, .__remotion-timeline-viewport)';
 
 	return `
 	  html {
@@ -352,6 +352,15 @@ const makeDefaultGlobalCSS = () => {
       --remotion-scrollbar-thumb: ${LIGHT_TEXT};
       --remotion-scrollbar-thumb-hover: ${WHITE};
       --remotion-scrollbar-thumb-highlight: ${WHITE};
+    }
+
+    #remotion-explorer-panel {
+      --remotion-scrollbar-thumb: ${TRANSPARENT};
+      --remotion-scrollbar-thumb-highlight: var(--remotion-scrollbar-thumb-hover);
+    }
+
+    #remotion-explorer-panel:hover {
+      --remotion-scrollbar-thumb: var(--remotion-scrollbar-thumb-hover);
     }
   `
 			: ''
