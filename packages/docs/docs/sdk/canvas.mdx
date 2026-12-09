@@ -7,9 +7,9 @@ crumb: '@remotion/sdk'
 
 # &lt;Canvas&gt;<AvailableFrom v="4.0.527" />
 
-Renders a Remotion composition using [`<Player>`](/docs/player/player), registers its timeline tracks, and optionally overlays selection outlines that can be dragged to move elements.
+Turns the [`<Player>`](/docs/player/player) rendered inside it into an editing surface: it registers the timeline tracks of the composition and overlays selection outlines that can be dragged to move elements.
 
-Unlike a plain `<Player>`, the Canvas enables the interactivity of the mounted elements: each track exposes its [`controls`](/docs/sdk/create-canvas-controller#sequencecontrols) and the controller can [preview prop values](/docs/sdk/create-canvas-controller#optimisticvalues) without changing the source.
+The `<Player>` is rendered by your application, so its props, its ref and its layout stay under your control. Inside a Canvas, the interactivity of the mounted elements is enabled: each track exposes its [`controls`](/docs/sdk/create-canvas-controller#sequencecontrols) and the controller can [preview prop values](/docs/sdk/create-canvas-controller#optimisticvalues) without changing the source.
 
 :::warning
 
@@ -18,36 +18,54 @@ _Experimental API_: This package is not stable. Its public API may change withou
 :::
 
 ```tsx title="Preview.tsx"
+import {Player} from '@remotion/player';
 import {Canvas, useCanvasController} from '@remotion/sdk';
 import {Video} from './Video';
 
 export const Preview = () => {
   const controller = useCanvasController();
   return (
-    <Canvas
-      controller={controller}
-      showOutlines
-      component={Video}
-      compositionWidth={1920}
-      compositionHeight={1080}
-      durationInFrames={150}
-      fps={30}
-    />
+    <Canvas controller={controller}>
+      <Player
+        component={Video}
+        compositionWidth={1920}
+        compositionHeight={1080}
+        durationInFrames={150}
+        fps={30}
+      />
+    </Canvas>
   );
 };
 ```
 
 ## Props
 
-`CanvasProps` includes the [`<Player>` props](/docs/player/player) and the props below. `<Canvas>` forwards its ref to the Player.
+### children
+
+One [`<Player>`](/docs/player/player), directly or further down the tree. The Canvas renders no element itself.
+
+For an editor, the following `<Player>` props are a good starting point, since the defaults are made for viewers:
+
+```tsx
+<Player
+  controls={false}
+  clickToPlay={false}
+  doubleClickToFullscreen={false}
+  spaceKeyToPlayOrPause={false}
+  // ...
+/>
+```
 
 ### controller
 
 A [`CanvasController`](/docs/sdk/create-canvas-controller) shared with your timeline and selection UI. Keep it stable while the Canvas is mounted.
 
-### showOutlines?
+### interaction?
 
-Whether to draw hover and selection outlines over the composition. Default: `false`. When enabled, pointer events select outlines instead of reaching interactive controls inside the composition. Set it to `false` for an interaction mode that lets users operate those controls.
+What the pointer does on the composition. Default: `'select'`.
+
+- `'select'`: Hover and selection outlines are drawn over the composition. Pointer events select outlines instead of reaching interactive controls inside the composition.
+- `'interact'`: No outlines are drawn and users can operate the controls inside the composition.
 
 Clicking empty canvas space or pressing Escape while the overlay is focused clears selection. Shift-click selects a range; Command-click or Ctrl-click toggles an item.
 

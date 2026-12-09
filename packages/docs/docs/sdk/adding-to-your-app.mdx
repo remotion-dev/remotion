@@ -30,30 +30,31 @@ The SDK reads the composition that is mounted in the page and reports what the u
 
 ## Installation
 
-<Installation pkg="@remotion/sdk @remotion/codemods @remotion/browser-bundler" />
+<Installation pkg="@remotion/sdk @remotion/player @remotion/codemods @remotion/browser-bundler" />
 
 Keep all Remotion packages on the same version.
 
 ## Mount a composition
 
-[`<Canvas>`](/docs/sdk/canvas) takes the same props as [`<Player>`](/docs/player/player) and a controller.
+Render a [`<Player>`](/docs/player/player) and wrap it in a [`<Canvas>`](/docs/sdk/canvas), which takes a controller. Playback is controlled through the [ref of the `<Player>`](/docs/player/player#playerref).
 
 ```tsx title="Preview.tsx"
+import {Player} from '@remotion/player';
 import {Canvas, useCanvasController} from '@remotion/sdk';
 import {Video} from './Video';
 
 export const Preview = () => {
   const controller = useCanvasController();
   return (
-    <Canvas
-      controller={controller}
-      showOutlines
-      component={Video}
-      compositionWidth={1920}
-      compositionHeight={1080}
-      durationInFrames={150}
-      fps={30}
-    />
+    <Canvas controller={controller}>
+      <Player
+        component={Video}
+        compositionWidth={1920}
+        compositionHeight={1080}
+        durationInFrames={150}
+        fps={30}
+      />
+    </Canvas>
   );
 };
 ```

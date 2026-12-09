@@ -15,12 +15,17 @@ _Experimental API_: This package is not stable. Its public API may change withou
 :::
 
 ```tsx title="Preview.tsx"
+import {Player} from '@remotion/player';
 import {Canvas, useCanvasController} from '@remotion/sdk';
 import {Video} from './Video';
 
 export const Preview = () => {
   const controller = useCanvasController();
-  return <Canvas controller={controller} component={Video} compositionWidth={1920} compositionHeight={1080} durationInFrames={150} fps={30} />;
+  return (
+    <Canvas controller={controller}>
+      <Player component={Video} compositionWidth={1920} compositionHeight={1080} durationInFrames={150} fps={30} />
+    </Canvas>
+  );
 };
 ```
 

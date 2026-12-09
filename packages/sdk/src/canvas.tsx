@@ -1,14 +1,6 @@
-import type {PlayerProps, PlayerRef} from '@remotion/player';
-import {Player, PlayerInternals} from '@remotion/player';
-import type {RefObject} from 'react';
-import React, {
-	forwardRef,
-	useCallback,
-	useContext,
-	useEffect,
-	useMemo,
-} from 'react';
-import type {AnyZodObject, TSequence} from 'remotion';
+import {PlayerInternals} from '@remotion/player';
+import React, {useCallback, useContext, useEffect, useMemo} from 'react';
+import type {TSequence} from 'remotion';
 import {Internals} from 'remotion';
 import type {CanvasController} from './canvas-controller';
 import {getCanvasControllerInternals} from './canvas-controller';
@@ -22,13 +14,18 @@ import type {
 } from './sequence-props-change';
 import {useSyncExternalStore} from './use-sync-external-store';
 
-export type CanvasProps<
-	Schema extends AnyZodObject,
-	Props extends Record<string, unknown>,
-> = PlayerProps<Schema, Props> & {
+export type CanvasInteraction = 'select' | 'interact';
+
+export type CanvasProps = {
 	readonly controller: CanvasController;
-	/** Enable hover and selection on the composition. Defaults to false. */
-	readonly showOutlines?: boolean;
+	/** The `<Player>` to turn into an editing surface. */
+	readonly children: React.ReactNode;
+	/**
+	 * `'select'` draws hover and selection outlines and lets the pointer
+	 * select and move elements. `'interact'` hides the outlines and lets the
+	 * pointer reach the composition. Defaults to `'select'`.
+	 */
+	readonly interaction?: CanvasInteraction;
 	/** Use the same resolver for your layer list and canvas selection. */
 	readonly resolveSequenceNodePathInfo?: CanvasSequenceNodePathResolver;
 	/**
@@ -62,20 +59,15 @@ const CanvasVisualModeBridge: React.FC<{
 	return null;
 };
 
-const CanvasFn = <
-	Schema extends AnyZodObject,
-	Props extends Record<string, unknown>,
->(
-	{
-		controller,
-		showOutlines = false,
-		resolveSequenceNodePathInfo = getCanvasSequenceNodePathInfo,
-		onSequencePropsChange,
-		getSequencePropStatuses,
-		...playerProps
-	}: CanvasProps<Schema, Props>,
-	ref: RefObject<PlayerRef>,
-) => {
+export const Canvas: React.FC<CanvasProps> = ({
+	controller,
+	children,
+	interaction = 'select',
+	resolveSequenceNodePathInfo = getCanvasSequenceNodePathInfo,
+	onSequencePropsChange,
+	getSequencePropStatuses,
+}) => {
+	const showOutlines = interaction === 'select';
 	// Install before rendering the Player's sequence manager so it can use
 	// commit registration from its first render. Timeline order also needs the
 	// observer when outlines are hidden. Installation is idempotent and reads
@@ -138,37 +130,21 @@ const CanvasFn = <
 		],
 	);
 
-	return React.createElement(
-		Internals.EnableInteractivityProvider,
-		null,
-		React.createElement(
-			Internals.SequenceOutlineContext.Provider,
-			{value: showOutlines},
-			React.createElement(
-				Internals.OverrideIdsToNodePathsGettersContext.Provider,
-				{value: nodePathGetters},
-				React.createElement(
-					PlayerInternals.TimelineSequenceObserverContext.Provider,
-					{value: onTimelineSequenceChange},
-					React.createElement(
-						PlayerInternals.CanvasOverlayContext.Provider,
-						{value: overlay},
-						React.createElement(
-							Player as React.ComponentType,
-							{
-								...(playerProps as Record<string, unknown>),
-								ref,
-							} as Record<string, unknown>,
-						),
-					),
-				),
-			),
-		),
+	return (
+		<Internals.EnableInteractivityProvider>
+			<Internals.SequenceOutlineContext.Provider value={showOutlines}>
+				<Internals.OverrideIdsToNodePathsGettersContext.Provider
+					value={nodePathGetters}
+				>
+					<PlayerInternals.TimelineSequenceObserverContext.Provider
+						value={onTimelineSequenceChange}
+					>
+						<PlayerInternals.CanvasOverlayContext.Provider value={overlay}>
+							{children}
+						</PlayerInternals.CanvasOverlayContext.Provider>
+					</PlayerInternals.TimelineSequenceObserverContext.Provider>
+				</Internals.OverrideIdsToNodePathsGettersContext.Provider>
+			</Internals.SequenceOutlineContext.Provider>
+		</Internals.EnableInteractivityProvider>
 	);
 };
-
-const forward = forwardRef as <T, P = {}>(
-	render: (props: P, ref: React.RefObject<T>) => React.ReactElement | null,
-) => (props: P & React.RefAttributes<T>) => React.ReactElement | null;
-
-export const Canvas = forward(CanvasFn);

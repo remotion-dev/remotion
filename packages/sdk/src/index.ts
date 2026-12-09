@@ -2,7 +2,7 @@ import * as internals from './canvas-internals';
 
 export const CanvasInternals = internals;
 export {Canvas} from './canvas';
-export type {CanvasProps} from './canvas';
+export type {CanvasInteraction, CanvasProps} from './canvas';
 export {createCanvasController, useCanvasController} from './canvas-controller';
 export type {
 	CanvasController,
