@@ -40,11 +40,9 @@ export const Preview = () => {
 
 ## Props
 
-### children<AvailableFrom v="4.0.550" />
+### children
 
 One [`<Player>`](/docs/player/player), directly or further down the tree. The Canvas renders no element itself.
-
-Before v4.0.550, `<Canvas>` rendered the `<Player>` itself, accepted its props and forwarded its ref.
 
 For an editor, the following `<Player>` props are a good starting point, since the defaults are made for viewers:
 
@@ -62,14 +60,12 @@ For an editor, the following `<Player>` props are a good starting point, since t
 
 A [`CanvasController`](/docs/sdk/create-canvas-controller) shared with your timeline and selection UI. Keep it stable while the Canvas is mounted.
 
-### interaction?<AvailableFrom v="4.0.550" />
+### interaction?
 
 What the pointer does on the composition. Default: `'select'`.
 
 - `'select'`: Hover and selection outlines are drawn over the composition. Pointer events select outlines instead of reaching interactive controls inside the composition.
 - `'interact'`: No outlines are drawn and users can operate the controls inside the composition.
-
-Replaces `showOutlines`, which was `false` by default.
 
 Clicking empty canvas space or pressing Escape while the overlay is focused clears selection. Shift-click selects a range; Command-click or Ctrl-click toggles an item.
 
