@@ -2,6 +2,7 @@
 // stretcher: https://gist.github.com/Vanilagy/05f7901f4c4398356657e3a86c7aee05
 const REFERENCE_SAMPLE_RATE = 48_000;
 const REFERENCE_HOP_SIZE = 512;
+const SILENCE_LEVEL = 1 / 32768;
 
 type PlanarAudio = Float32Array[];
 
@@ -184,7 +185,12 @@ class StreamingTimeStretcher {
 			const correlation =
 				dotProduct /
 				(Math.sqrt(previousEnergy * candidateEnergy) || Number.EPSILON);
-			if (correlation > bestCorrelation) {
+			if (
+				correlation > bestCorrelation ||
+				(correlation === bestCorrelation &&
+					Math.abs(candidate - expectedPosition) <
+						Math.abs(bestPosition - expectedPosition))
+			) {
 				bestCorrelation = correlation;
 				bestPosition = candidate;
 			}
@@ -212,7 +218,12 @@ class StreamingTimeStretcher {
 			const correlation =
 				dotProduct /
 				(Math.sqrt(previousEnergy * candidateEnergy) || Number.EPSILON);
-			if (correlation > bestCorrelation) {
+			if (
+				correlation > bestCorrelation ||
+				(correlation === bestCorrelation &&
+					Math.abs(candidate - expectedPosition) <
+						Math.abs(bestPosition - expectedPosition))
+			) {
 				bestCorrelation = correlation;
 				bestPosition = candidate;
 			}
@@ -256,10 +267,39 @@ class StreamingTimeStretcher {
 				nextSynthesisPosition,
 			});
 
+			let outgoingPeak = 0;
+			let incomingPeak = 0;
 			for (let channel = 0; channel < this.numberOfChannels; channel++) {
 				for (let frame = 0; frame < this.hopSize; frame++) {
-					const fadeIn =
-						0.5 - 0.5 * Math.cos((Math.PI * (frame + 1)) / (this.hopSize + 1));
+					outgoingPeak = Math.max(
+						outgoingPeak,
+						Math.abs(this.output[channel][nextSynthesisPosition + frame]),
+					);
+					incomingPeak = Math.max(
+						incomingPeak,
+						Math.abs(this.input[channel][bestPosition + frame]),
+					);
+				}
+			}
+
+			// A full overlap can swallow a short sound when the other side is
+			// silent. Keep only a short fade at the splice to avoid a click.
+			const outgoingSilent = outgoingPeak <= SILENCE_LEVEL;
+			const incomingSilent = incomingPeak <= SILENCE_LEVEL;
+			const fadeLength =
+				outgoingSilent || incomingSilent
+					? Math.max(1, Math.round(this.hopSize / 32))
+					: this.hopSize;
+			const fadeStart =
+				incomingSilent && !outgoingSilent ? this.hopSize - fadeLength : 0;
+
+			for (let channel = 0; channel < this.numberOfChannels; channel++) {
+				for (let frame = 0; frame < this.hopSize; frame++) {
+					const fadePosition = Math.max(
+						0,
+						Math.min(1, (frame - fadeStart + 1) / (fadeLength + 1)),
+					);
+					const fadeIn = 0.5 - 0.5 * Math.cos(Math.PI * fadePosition);
 					const outputIndex = nextSynthesisPosition + frame;
 					this.output[channel][outputIndex] =
 						this.output[channel][outputIndex] * (1 - fadeIn) +
