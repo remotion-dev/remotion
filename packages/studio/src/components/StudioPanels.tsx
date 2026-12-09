@@ -1,5 +1,4 @@
 import React, {useCallback, useContext, useEffect} from 'react';
-import {TIMELINE_BACKGROUND_COLOR} from '../helpers/colors';
 import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {SelectedModalContext, SetSelectedModalContext} from '../state/modals';
 import {SidebarContext} from '../state/sidebar';
@@ -36,9 +35,6 @@ const picker: React.CSSProperties = {
 	display: 'grid',
 	gridTemplateRows: 'auto minmax(0, 1fr)',
 	width: ACTIVITY_BAR_WIDTH,
-	boxSizing: 'border-box',
-	paddingLeft: 4,
-	backgroundColor: TIMELINE_BACKGROUND_COLOR,
 	flexShrink: 0,
 };
 const editorColumn: React.CSSProperties = {...content, gridColumn: 2};
