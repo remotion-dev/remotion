@@ -168,6 +168,7 @@ const TopPanelInner: React.FC<{
 				leftSidebarOverlayOpen &&
 				selectedModal === null ? (
 					<MobilePanel
+						navigation={null}
 						readOnlyStudio={readOnlyStudio}
 						onClose={closeLeftSidebarOverlay}
 					/>
@@ -176,7 +177,10 @@ const TopPanelInner: React.FC<{
 					{experimentalLayout ? (
 						canvasAndInspector
 					) : (
-						<ExplorerSplitter readOnlyStudio={readOnlyStudio}>
+						<ExplorerSplitter
+							readOnlyStudio={readOnlyStudio}
+							hideSidebar={false}
+						>
 							{canvasAndInspector}
 						</ExplorerSplitter>
 					)}

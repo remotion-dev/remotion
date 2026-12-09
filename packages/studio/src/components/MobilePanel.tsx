@@ -8,7 +8,7 @@ import {
 import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {SidebarContext} from '../state/sidebar';
 import {HigherZIndex, useZIndex} from '../state/z-index';
-import {ACTIVITY_BAR_WIDTH, ActivityBar} from './ActivityBar';
+import {ACTIVITY_BAR_WIDTH} from './ActivityBar';
 import {ExplorerPanel} from './ExplorerPanel';
 import {MENU_TOOLBAR_HEIGHT} from './menu-toolbar-height';
 
@@ -18,6 +18,11 @@ const overlay: React.CSSProperties = {
 	left: 0,
 	right: 0,
 	height: `calc(100% - ${MENU_TOOLBAR_HEIGHT}px)`,
+};
+
+const fullHeightOverlay: React.CSSProperties = {
+	position: 'fixed',
+	inset: 0,
 };
 
 const panel: React.CSSProperties = {
@@ -34,6 +39,8 @@ const panel: React.CSSProperties = {
 
 const panelWithRail: React.CSSProperties = {
 	...panel,
+	top: 0,
+	height: '100%',
 	background: TIMELINE_BACKGROUND_COLOR,
 	width: `min(100%, ${290 + ACTIVITY_BAR_WIDTH}px)`,
 	display: 'flex',
@@ -42,9 +49,11 @@ const panelWithRail: React.CSSProperties = {
 export default function MobilePanel({
 	readOnlyStudio,
 	onClose,
+	navigation,
 }: {
 	readOnlyStudio: boolean;
 	onClose: () => void;
+	navigation: React.ReactNode;
 }) {
 	const {getPortal} = useZIndex();
 	const experimentalLayout = getStudioExperimentalNewLayout();
@@ -98,7 +107,11 @@ export default function MobilePanel({
 	);
 
 	return ReactDOM.createPortal(
-		<div style={overlay} className="css-reset" onPointerDown={onPointerDown}>
+		<div
+			style={experimentalLayout ? fullHeightOverlay : overlay}
+			className="css-reset"
+			onPointerDown={onPointerDown}
+		>
 			<HigherZIndex onEscape={onClose} onOutsideClick={onOutsideClick}>
 				<div
 					ref={panelRef}
@@ -111,7 +124,7 @@ export default function MobilePanel({
 					data-canvas-drop-occluder
 					style={experimentalLayout ? panelWithRail : panel}
 				>
-					{experimentalLayout ? <ActivityBar /> : null}
+					{navigation}
 					<ExplorerPanel
 						readOnlyStudio={readOnlyStudio}
 						onCompositionSelected={onClose}

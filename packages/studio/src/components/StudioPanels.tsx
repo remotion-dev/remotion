@@ -2,10 +2,11 @@ import React, {useCallback, useContext, useEffect} from 'react';
 import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {SelectedModalContext, SetSelectedModalContext} from '../state/modals';
 import {SidebarContext} from '../state/sidebar';
-import {HigherZIndex} from '../state/z-index';
+import {HigherZIndex, ZIndexContext} from '../state/z-index';
 import {ACTIVITY_BAR_WIDTH, ActivityBar} from './ActivityBar';
 import {ElementLibraryModal} from './ElementLibraryModal';
-import {MenuToolbar} from './MenuToolbar';
+import {ExplorerSplitter} from './ExplorerSplitter';
+import {MenuToolbar, StudioMenuButton} from './MenuToolbar';
 import MobilePanel from './MobilePanel';
 import {SettingsModal} from './SettingsModal';
 import {WorkspaceCorners} from './WorkspaceCorners';
@@ -13,9 +14,8 @@ import {WorkspaceCorners} from './WorkspaceCorners';
 const grid: React.CSSProperties = {
 	display: 'grid',
 	isolation: 'isolate',
-	gridTemplateAreas: '"toolbar toolbar" "picker workspace"',
 	gridTemplateColumns: `${ACTIVITY_BAR_WIDTH}px minmax(0, 1fr)`,
-	gridTemplateRows: 'auto minmax(0, 1fr)',
+	gridTemplateRows: 'minmax(0, 1fr)',
 	flex: 1,
 	minHeight: 0,
 };
@@ -31,20 +31,29 @@ const content: React.CSSProperties = {
 };
 
 const chrome: React.CSSProperties = {display: 'contents'};
-const toolbar: React.CSSProperties = {gridArea: 'toolbar'};
-const picker: React.CSSProperties = {gridArea: 'picker', display: 'flex'};
-
+const picker: React.CSSProperties = {
+	display: 'grid',
+	gridTemplateRows: 'auto minmax(0, 1fr)',
+	width: ACTIVITY_BAR_WIDTH,
+	flexShrink: 0,
+};
+const editorColumn: React.CSSProperties = {...content, gridColumn: 2};
 const workspace: React.CSSProperties = {
-	gridArea: 'workspace',
-	zIndex: 0,
+	display: 'grid',
+	gridTemplateRows: 'minmax(0, 1fr)',
+	gridTemplateColumns: 'minmax(0, 1fr)',
+	position: 'relative',
+	flex: 1,
 	minHeight: 0,
-	display: 'flex',
-	flexDirection: 'column',
-	minWidth: 0,
+};
+
+const workspacePanel: React.CSSProperties = {
+	...content,
+	gridArea: '1 / 1',
 };
 
 const hiddenWorkspace: React.CSSProperties = {
-	...workspace,
+	...workspacePanel,
 	// Keep the canvas measurable and hide even descendants with visibility: visible.
 	opacity: 0,
 	visibility: 'hidden',
@@ -55,6 +64,7 @@ export const StudioPanels: React.FC<{
 	readonly readOnlyStudio: boolean;
 }> = ({children, readOnlyStudio}) => {
 	const experimentalLayout = getStudioExperimentalNewLayout();
+	const editorZIndex = useContext(ZIndexContext);
 	const selectedModal = useContext(SelectedModalContext);
 	const {leftSidebarOverlayOpen, setLeftSidebarOverlayOpen} =
 		useContext(SidebarContext);
@@ -135,48 +145,55 @@ export const StudioPanels: React.FC<{
 		);
 	}
 
+	const navigation = (
+		<div style={picker}>
+			<StudioMenuButton readOnlyStudio={readOnlyStudio} />
+			<ActivityBar />
+		</div>
+	);
+
 	return (
-		<div style={grid}>
-			<HigherZIndex
-				disabled={settings === null}
-				containerStyle={chrome}
-				onEscape={dismiss}
-				onOutsideClick={null}
-			>
-				<div
-					style={toolbar}
-					inert={library !== null}
-					aria-hidden={library !== null}
-				>
-					<MenuToolbar readOnlyStudio={readOnlyStudio} />
-				</div>
-				<div
-					style={picker}
-					inert={library !== null}
-					aria-hidden={library !== null}
+		<>
+			<div style={grid} inert={library !== null} aria-hidden={library !== null}>
+				<HigherZIndex
+					disabled={settings === null}
+					containerStyle={chrome}
+					onEscape={dismiss}
+					onOutsideClick={null}
 				>
 					{leftSidebarOverlayOpen && selectedModal === null ? (
 						<MobilePanel
+							navigation={navigation}
 							readOnlyStudio={readOnlyStudio}
 							onClose={closeLeftSidebarOverlay}
 						/>
 					) : (
-						<ActivityBar />
+						navigation
 					)}
-				</div>
-				{settingsPanel ? (
-					<div style={{...workspace, position: 'relative'}}>
-						{settingsPanel}
-						<WorkspaceCorners />
+					<div style={editorColumn}>
+						<ExplorerSplitter
+							readOnlyStudio={readOnlyStudio}
+							hideSidebar={hideWorkspace}
+						>
+							<MenuToolbar readOnlyStudio={readOnlyStudio} />
+							<div style={workspace}>
+								<div
+									inert={hideWorkspace}
+									aria-hidden={hideWorkspace}
+									style={hideWorkspace ? hiddenWorkspace : workspacePanel}
+								>
+									<ZIndexContext.Provider value={editorZIndex}>
+										{children}
+									</ZIndexContext.Provider>
+								</div>
+								{settingsPanel ? (
+									<div style={workspacePanel}>{settingsPanel}</div>
+								) : null}
+								<WorkspaceCorners />
+							</div>
+						</ExplorerSplitter>
 					</div>
-				) : null}
-			</HigherZIndex>
-			<div
-				inert={hideWorkspace}
-				aria-hidden={hideWorkspace}
-				style={hideWorkspace ? hiddenWorkspace : workspace}
-			>
-				{children}
+				</HigherZIndex>
 			</div>
 			{libraryPanel === null ? null : (
 				<HigherZIndex
@@ -187,6 +204,6 @@ export const StudioPanels: React.FC<{
 					{libraryPanel}
 				</HigherZIndex>
 			)}
-		</div>
+		</>
 	);
 };

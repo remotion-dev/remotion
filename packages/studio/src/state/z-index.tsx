@@ -19,7 +19,7 @@ type ZIndex = {
 	currentIndex: number;
 };
 
-const ZIndexContext = createContext<ZIndex>({
+export const ZIndexContext = createContext<ZIndex>({
 	currentIndex: 0,
 });
 

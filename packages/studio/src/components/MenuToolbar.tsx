@@ -1,4 +1,3 @@
-import type {SetStateAction} from 'react';
 import React, {useCallback, useContext, useMemo, useState} from 'react';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {canShowUpdates} from '../helpers/can-show-updates';
@@ -10,6 +9,7 @@ import {
 	WHITE,
 } from '../helpers/colors';
 import {useMobileLayout} from '../helpers/mobile-layout';
+import {noop} from '../helpers/noop';
 import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {useToolbarMenuStructure} from '../helpers/use-menu-structure';
 import {CanvasTabs} from './CanvasTabs';
@@ -47,6 +47,7 @@ const classicRow: React.CSSProperties = {
 
 const experimentalRow: React.CSSProperties = {
 	...row,
+	paddingLeft: 0,
 	gap: 6,
 	backgroundColor: TIMELINE_BACKGROUND_COLOR,
 };
@@ -60,58 +61,42 @@ const menuItems: React.CSSProperties = {
 	height: 24,
 };
 
-export const MenuToolbar: React.FC<{
+export const StudioMenuButton: React.FC<{
 	readonly readOnlyStudio: boolean;
-}> = React.memo(({readOnlyStudio}) => {
+}> = ({readOnlyStudio}) => {
 	const [selected, setSelected] = useState<string | null>(null);
-	const {previewServerState} = useContext(StudioServerConnectionCtx);
-	const browserStudioOperations = getBrowserStudioOperations();
-	const sourceAvailable =
-		previewServerState.type === 'connected' &&
-		(!readOnlyStudio || browserStudioOperations !== null);
-	const showUpdates = canShowUpdates({
-		connectionStatus: previewServerState.type,
-		isBrowserStudio: browserStudioOperations !== null,
-		readOnlyStudio,
-	});
-
-	const mobileLayout = useMobileLayout();
-	const experimentalLayout = getStudioExperimentalNewLayout();
-
-	const fixedWidthRight: React.CSSProperties = useMemo(() => {
-		return {
-			...(mobileLayout
-				? {width: 'fit-content'}
-				: {
-						width: '330px',
-					}),
-			display: 'flex',
-			alignItems: 'center',
-			justifyContent: 'flex-end',
-		};
-	}, [mobileLayout]);
-
-	const fixedWidthLeft: React.CSSProperties = useMemo(() => {
-		return {
-			...(mobileLayout
-				? {minWidth: '0px'}
-				: {
-						minWidth: '330px',
-					}),
-			display: 'flex',
-			flexShrink: 0,
-			alignItems: 'center',
-			justifyContent: 'flex-start',
-		};
-	}, [mobileLayout]);
-
-	const itemClicked = useCallback(
-		(itemId: SetStateAction<string | null>) => {
-			setSelected(itemId);
-		},
-		[setSelected],
+	const closeMenu = useCallback(() => setSelected(null), []);
+	return (
+		<Row
+			className="css-reset"
+			align="center"
+			justify="center"
+			style={{
+				height: MENU_TOOLBAR_HEIGHT,
+				width: '100%',
+				flexShrink: 0,
+				backgroundColor: TIMELINE_BACKGROUND_COLOR,
+			}}
+		>
+			<MobileToolbarMenuItem
+				readOnlyStudio={readOnlyStudio}
+				closeMenu={closeMenu}
+				selected={selected !== null}
+				onItemSelected={setSelected}
+				onItemHovered={noop}
+				onItemQuit={closeMenu}
+				onPreviousMenu={noop}
+				onNextMenu={noop}
+			/>
+		</Row>
 	);
+};
 
+const ClassicToolbarMenus: React.FC<{
+	readonly readOnlyStudio: boolean;
+	readonly mobileLayout: boolean;
+}> = ({readOnlyStudio, mobileLayout}) => {
+	const [selected, setSelected] = useState<string | null>(null);
 	const itemHovered = useCallback(
 		(itemId: MenuId) => {
 			if (selected) {
@@ -158,27 +143,18 @@ export const MenuToolbar: React.FC<{
 		setSelected(null);
 	}, [setSelected]);
 
-	const onPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-		if (
-			e.target instanceof Element &&
-			e.target.closest('button, a, input, select, textarea, [role="button"]')
-		) {
-			e.stopPropagation();
-		}
-	}, []);
-
-	const menusElement = (
+	return (
 		<div style={menuItems}>
 			{structure.map((s) => {
 				const props = {
 					selected: selected === s.id,
-					onItemSelected: itemClicked,
+					onItemSelected: setSelected,
 					onItemHovered: itemHovered,
 					onItemQuit,
 					onPreviousMenu,
 					onNextMenu,
 				};
-				if (mobileLayout || experimentalLayout) {
+				if (mobileLayout) {
 					return (
 						<MobileToolbarMenuItem
 							key={s.id}
@@ -224,6 +200,60 @@ export const MenuToolbar: React.FC<{
 			})}
 		</div>
 	);
+};
+
+const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+	if (
+		e.target instanceof Element &&
+		e.target.closest('button, a, input, select, textarea, [role="button"]')
+	) {
+		e.stopPropagation();
+	}
+};
+
+export const MenuToolbar: React.FC<{
+	readonly readOnlyStudio: boolean;
+}> = React.memo(({readOnlyStudio}) => {
+	const {previewServerState} = useContext(StudioServerConnectionCtx);
+	const browserStudioOperations = getBrowserStudioOperations();
+	const sourceAvailable =
+		previewServerState.type === 'connected' &&
+		(!readOnlyStudio || browserStudioOperations !== null);
+	const showUpdates = canShowUpdates({
+		connectionStatus: previewServerState.type,
+		isBrowserStudio: browserStudioOperations !== null,
+		readOnlyStudio,
+	});
+
+	const mobileLayout = useMobileLayout();
+	const experimentalLayout = getStudioExperimentalNewLayout();
+
+	const fixedWidthRight: React.CSSProperties = useMemo(() => {
+		return {
+			...(mobileLayout
+				? {width: 'fit-content'}
+				: {
+						width: '330px',
+					}),
+			display: 'flex',
+			alignItems: 'center',
+			justifyContent: 'flex-end',
+		};
+	}, [mobileLayout]);
+
+	const fixedWidthLeft: React.CSSProperties = useMemo(() => {
+		return {
+			...(mobileLayout
+				? {minWidth: '0px'}
+				: {
+						minWidth: '330px',
+					}),
+			display: 'flex',
+			flexShrink: 0,
+			alignItems: 'center',
+			justifyContent: 'flex-start',
+		};
+	}, [mobileLayout]);
 
 	if (experimentalLayout) {
 		return (
@@ -233,7 +263,6 @@ export const MenuToolbar: React.FC<{
 				style={experimentalRow}
 				onPointerDown={onPointerDown}
 			>
-				{menusElement}
 				<div style={{flex: 1, minWidth: 0}}>
 					<CanvasTabs />
 				</div>
@@ -255,7 +284,10 @@ export const MenuToolbar: React.FC<{
 		>
 			<div style={fixedWidthLeft}>
 				<SidebarCollapserControl side="left" />
-				{menusElement}
+				<ClassicToolbarMenus
+					readOnlyStudio={readOnlyStudio}
+					mobileLayout={mobileLayout}
+				/>
 			</div>
 			{mobileLayout ? null : <div style={flex} />}
 			<MenuBuildIndicator mobileLayout={mobileLayout} />

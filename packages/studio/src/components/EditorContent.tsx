@@ -1,11 +1,9 @@
 import React, {useCallback, useContext} from 'react';
 import {Internals} from 'remotion';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {AudioLevelsContext} from '../state/audio-levels';
 import {Transform3DModeStateProvider} from '../state/transform-3d-mode';
 import {AudioLevels} from './AudioLevels';
 import {Diagnostics} from './Diagnostics';
-import {ExplorerSplitter} from './ExplorerSplitter';
 import {GlobalKeybindings} from './GlobalKeybindings';
 import {InitialCompositionLoader} from './InitialCompositionLoader';
 import {SplitterContainer} from './Splitter/SplitterContainer';
@@ -24,7 +22,6 @@ import {
 } from './Timeline/TimelineSelection';
 import {TimelineTickFormatProvider} from './Timeline/TimelineTickFormatProvider';
 import {WebMcp} from './WebMcp';
-import {WorkspaceCorners} from './WorkspaceCorners';
 
 const noop = () => undefined;
 
@@ -130,14 +127,7 @@ export const EditorContent: React.FC<{
 							<GlobalKeybindings />
 							<StudioPanels readOnlyStudio={readOnlyStudio}>
 								<TimelineKeyframeDragStateProvider>
-									{getStudioExperimentalNewLayout() ? (
-										<ExplorerSplitter readOnlyStudio={readOnlyStudio}>
-											{content}
-											<WorkspaceCorners />
-										</ExplorerSplitter>
-									) : (
-										content
-									)}
+									{content}
 								</TimelineKeyframeDragStateProvider>
 							</StudioPanels>
 						</StudioClearSelectionArea>
