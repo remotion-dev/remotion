@@ -133,8 +133,7 @@ export const settingsCatalog = {
 		description:
 			'Use a title bar with composition tabs and a sidebar with icons. Changing this setting reloads the page.',
 		keywords: 'interface navigation sidebar appearance',
-		documentation:
-			'https://www.remotion.dev/docs/config#setexperimentalnewlayout',
+		documentation: null,
 	},
 	showDiagnostics: {
 		tab: 'studio',

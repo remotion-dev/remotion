@@ -308,16 +308,6 @@ Config.setCanvasTabsEnabled(false);
 
 The [`--disable-canvas-tabs`](/docs/options/disable-canvas-tabs) flag takes precedence over this option.
 
-## `setExperimentalNewLayout()`<AvailableFrom v="4.0.550" />
-
-Enables the experimental Studio layout with composition tabs in the title bar and a left icon picker for Compositions, Assets, Renders, and Settings. Defaults to `false`. Reload the Studio page after editing the config file. The **Experimental new layout** toggle under **Settings → Studio → Development** saves the setting and reloads the page automatically.
-
-```ts twoslash title="remotion.config.ts"
-import {Config} from '@remotion/cli/config';
-// ---cut---
-Config.setExperimentalNewLayout(true);
-```
-
 ## `setSequenceActivityLimit()`<AvailableFrom v="4.0.536" />
 
 <Options id="sequence-activity-limit" />
