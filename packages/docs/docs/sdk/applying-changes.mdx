@@ -109,7 +109,7 @@ Typing in a code editor, an agent and a collaborator rewrite files without retur
 
 Compiling takes time. Until it finishes, the canvas shows the layers at their old node paths while the files already contain the new ones. A second edit in that time has to translate the node path of the layer through the remappings of the edits that are not mounted yet.
 
-[`template-vibe-code`](https://github.com/remotion-dev/remotion/tree/main/packages/template-vibe-code) does this in `createSourceVersionTracker()`. It gives every state of the files a version, queues the remappings of each change and applies them when the preview reports that version as mounted.
+[`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) does this in `createSourceVersionTracker()`. It gives every state of the files a version, queues the remappings of each change and applies them when the preview reports that version as mounted.
 
 ## See also
 
