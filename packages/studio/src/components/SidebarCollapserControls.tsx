@@ -1,6 +1,7 @@
 import React, {useCallback, useContext, useEffect} from 'react';
 import {LIGHT_TEXT} from '../helpers/colors';
 import {useMobileLayout} from '../helpers/mobile-layout';
+import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {useBreakpoint} from '../helpers/use-breakpoint';
 import {
 	areKeyboardShortcutsDisabled,
@@ -34,6 +35,8 @@ export const SidebarCollapserControl: React.FC<{
 	const {
 		leftSidebarOverlayOpen,
 		setLeftSidebarOverlayOpen,
+		selectedSidebarPanel,
+		toggleSidebarPanel,
 		rightSidebarTemporaryExpansion,
 		setRightSidebarTemporaryExpansion,
 		setSidebarCollapsedState,
@@ -41,6 +44,7 @@ export const SidebarCollapserControl: React.FC<{
 		sidebarCollapsedStateRight,
 		sidebarCollapsedDuringDrag,
 	} = useContext(SidebarContext);
+	const experimentalNewLayout = getStudioExperimentalNewLayout();
 	const keybindings = useKeybinding();
 	const isNarrowLayout = useBreakpoint(SIDEBAR_RESPONSIVE_BREAKPOINTS.right);
 	const mobileLayout = useMobileLayout();
@@ -51,6 +55,11 @@ export const SidebarCollapserControl: React.FC<{
 	const rightSidebarStatus = useResponsiveSidebarStatus('right');
 
 	const toggleLeft = useCallback(() => {
+		if (experimentalNewLayout) {
+			toggleSidebarPanel(selectedSidebarPanel);
+			return;
+		}
+
 		if (mobileLayout || leftSidebarOverlayOpen) {
 			setLeftSidebarOverlayOpen((open) => !open);
 			return;
@@ -67,6 +76,9 @@ export const SidebarCollapserControl: React.FC<{
 			right: null,
 		});
 	}, [
+		experimentalNewLayout,
+		selectedSidebarPanel,
+		toggleSidebarPanel,
 		leftSidebarOverlayOpen,
 		leftSidebarStatus,
 		mobileLayout,
@@ -104,7 +116,7 @@ export const SidebarCollapserControl: React.FC<{
 	]);
 
 	const toggleBoth = useCallback(() => {
-		if (mobileLayout || leftSidebarOverlayOpen) {
+		if (experimentalNewLayout || mobileLayout || leftSidebarOverlayOpen) {
 			if (leftSidebarStatus === rightSidebarStatus) {
 				toggleLeft();
 				toggleRight();
@@ -152,6 +164,7 @@ export const SidebarCollapserControl: React.FC<{
 			toggleLeft();
 		}
 	}, [
+		experimentalNewLayout,
 		isNarrowLayout,
 		leftSidebarOverlayOpen,
 		leftSidebarStatus,
@@ -187,29 +200,37 @@ export const SidebarCollapserControl: React.FC<{
 	]);
 
 	useEffect(() => {
-		if (side === 'left') {
-			const left = keybindings.registerKeybinding({
-				event: 'keydown',
-				action: 'toggleLeftSidebar',
-				callback: toggleLeft,
-				preventDefault: true,
-				triggerIfInputFieldFocused: false,
-				keepRegisteredWhenNotHighestContext: false,
-			});
+		if (side === 'right' && !experimentalNewLayout) {
+			return;
+		}
 
-			const zen = keybindings.registerKeybinding({
-				event: 'keydown',
-				action: 'toggleBothSidebars',
-				callback: toggleBoth,
-				preventDefault: true,
-				triggerIfInputFieldFocused: false,
-				keepRegisteredWhenNotHighestContext: false,
-			});
+		const left = keybindings.registerKeybinding({
+			event: 'keydown',
+			action: 'toggleLeftSidebar',
+			callback: toggleLeft,
+			preventDefault: true,
+			triggerIfInputFieldFocused: false,
+			keepRegisteredWhenNotHighestContext: false,
+		});
 
-			return () => {
-				left.unregister();
-				zen.unregister();
-			};
+		const zen = keybindings.registerKeybinding({
+			event: 'keydown',
+			action: 'toggleBothSidebars',
+			callback: toggleBoth,
+			preventDefault: true,
+			triggerIfInputFieldFocused: false,
+			keepRegisteredWhenNotHighestContext: false,
+		});
+
+		return () => {
+			left.unregister();
+			zen.unregister();
+		};
+	}, [experimentalNewLayout, keybindings, side, toggleBoth, toggleLeft]);
+
+	useEffect(() => {
+		if (side !== 'right') {
+			return;
 		}
 
 		const right = keybindings.registerKeybinding({
@@ -224,7 +245,7 @@ export const SidebarCollapserControl: React.FC<{
 		return () => {
 			right.unregister();
 		};
-	}, [keybindings, side, toggleBoth, toggleLeft, toggleRight]);
+	}, [keybindings, side, toggleRight]);
 
 	const action = side === 'left' ? 'toggleLeftSidebar' : 'toggleRightSidebar';
 	const shortcut = useKeyboardShortcutLabel(action);

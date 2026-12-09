@@ -12,7 +12,7 @@ import {installPackages} from '../api/install-package';
 import {restartStudio} from '../api/restart-studio';
 import {ShortcutHint} from '../error-overlay/remotion-overlay/ShortcutHint';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
-import {BORDER_WHITE_ALPHA_12, LIGHT_TEXT} from '../helpers/colors';
+import {SUBTLE_DIVIDER_BORDER, LIGHT_TEXT} from '../helpers/colors';
 import {useKeybinding} from '../helpers/use-keybinding';
 import {SetSelectedModalContext} from '../state/modals';
 import {Checkbox} from './Checkbox';
@@ -48,7 +48,7 @@ const footer: React.CSSProperties = {
 
 const packageRow: React.CSSProperties = {
 	alignItems: 'center',
-	borderBottom: BORDER_WHITE_ALPHA_12,
+	borderBottom: SUBTLE_DIVIDER_BORDER,
 	display: 'flex',
 	gap: 10,
 	minHeight: 52,

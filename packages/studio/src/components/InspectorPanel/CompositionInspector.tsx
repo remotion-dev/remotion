@@ -10,6 +10,7 @@ import React, {
 import type {_InternalTypes} from 'remotion';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
+import {getStudioExperimentalNewLayout} from '../../helpers/studio-runtime-config';
 import {CloudDownloadIcon} from '../../icons/cloud-download';
 import {FontFileIcon} from '../../icons/font';
 import {PicIcon} from '../../icons/frame';
@@ -19,7 +20,6 @@ import {FilmIcon} from '../../icons/video';
 import {VisualControlsContext} from '../../visual-controls/VisualControls';
 import {DefaultPropsEditor} from '../DefaultPropsEditor';
 import {useZodIfPossible, useZodTypesIfPossible} from '../get-zod-if-possible';
-import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
 import {ObserveDefaultPropsContext} from '../ObserveDefaultPropsContext';
 import {
 	type DataEditorMode,
@@ -55,7 +55,6 @@ import {
 	compositionDefaultPropsSection,
 	defaultPropsWarningContainer,
 	inspectorOverviewSection,
-	scrollableContainer,
 	sectionHeaderRow,
 } from './styles';
 import {useCompositionActions} from './use-composition-actions';
@@ -358,7 +357,7 @@ export const CompositionInspector: React.FC<{
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 
 	return (
-		<div style={scrollableContainer} className={VERTICAL_SCROLLBAR_CLASSNAME}>
+		<>
 			<div style={inspectorOverviewSection}>
 				<CompositionInspectorHeader />
 				<CollapsibleInspectorSection
@@ -380,8 +379,10 @@ export const CompositionInspector: React.FC<{
 				readOnlyStudio={readOnlyStudio}
 				setDefaultProps={setDefaultProps}
 			/>
-			<CompositionVisualControlsSection readOnlyStudio={readOnlyStudio} />
+			{getStudioExperimentalNewLayout() ? null : (
+				<CompositionVisualControlsSection readOnlyStudio={readOnlyStudio} />
+			)}
 			<CompositionActions />
-		</div>
+		</>
 	);
 };

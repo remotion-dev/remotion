@@ -57,6 +57,7 @@ export const configMethodLifecycles = {
 	setEnforceAudioTrack: 'runtime',
 	setEntryPoint: 'restart',
 	setEveryNthFrame: 'runtime',
+	setExperimentalNewLayout: 'reload',
 	setExperimentalRspackEnabled: 'restart',
 	setSequenceActivityLimit: 'runtime',
 	setForSeamlessAacConcatenation: 'runtime',

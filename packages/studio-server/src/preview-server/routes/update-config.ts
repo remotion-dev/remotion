@@ -1,4 +1,5 @@
 import {readFileSync} from 'node:fs';
+import * as t from '@babel/types';
 import {defaultCodingAgentIds, defaultEditorIds} from '@remotion/renderer';
 import {doubleClickActions} from '@remotion/renderer/client';
 import {
@@ -17,6 +18,7 @@ import {reorderElementLibraries} from '../../codemods/reorder-element-libraries'
 import {updateElementLibrary} from '../../codemods/update-element-library';
 import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {getAvailableEditors} from '../../helpers/editor-registry';
+import {insertImportDeclaration} from '../../helpers/imports';
 import type {ApiHandler} from '../api-types';
 
 const validSetterName = /^set[A-Z][A-Za-z0-9]*$/;
@@ -237,18 +239,45 @@ export const updateConfigFile = ({
 	let changed = false;
 	const ast = parseAst(configContents);
 	const lineTerminator = configContents.includes('\r\n') ? '\r\n' : '\n';
-	let configBinding = 'Config';
+	const writesLayout = updates.some(
+		(update) =>
+			update.type === 'set' && update.setter === 'setExperimentalNewLayout',
+	);
+	let configBinding: string | null = null;
 	for (const statement of ast.program.body) {
+		if (writesLayout && t.isVariableDeclaration(statement)) {
+			for (const {id, init} of statement.declarations) {
+				if (
+					t.isObjectPattern(id) &&
+					t.isCallExpression(init) &&
+					t.isIdentifier(init.callee, {name: 'require'}) &&
+					t.isStringLiteral(init.arguments[0], {
+						value: '@remotion/cli/config',
+					}) &&
+					id.properties.some(
+						(property) =>
+							t.isObjectProperty(property) &&
+							t.isIdentifier(property.key, {name: 'Config'}) &&
+							t.isIdentifier(property.value, {name: 'Config'}),
+					)
+				) {
+					configBinding = 'Config';
+				}
+			}
+		}
+
 		if (
 			statement.type !== 'ImportDeclaration' ||
+			statement.importKind === 'type' ||
 			statement.source.value !== '@remotion/cli/config'
 		) {
 			continue;
 		}
 
-		for (const specifier of statement.specifiers ?? []) {
+		for (const specifier of statement.specifiers) {
 			if (
 				specifier.type === 'ImportSpecifier' &&
+				specifier.importKind !== 'type' &&
 				specifier.imported.type === 'Identifier' &&
 				specifier.imported.name === 'Config'
 			) {
@@ -256,6 +285,26 @@ export const updateConfigFile = ({
 			}
 		}
 	}
+
+	if (configBinding === null && writesLayout) {
+		const {scope} = new recast.types.NodePath(ast.program);
+		let name = 'Config';
+		let suffix = 2;
+		while (scope.declares(name) || scope.declaresType(name)) {
+			name = `Config${suffix++}`;
+		}
+
+		insertImportDeclaration(
+			ast,
+			t.importDeclaration(
+				[t.importSpecifier(t.identifier(name), t.identifier('Config'))],
+				t.stringLiteral('@remotion/cli/config'),
+			),
+		);
+		configBinding = name;
+	}
+
+	configBinding ??= 'Config';
 
 	recast.types.visit(ast.program, {
 		visitExpressionStatement(path) {
@@ -319,7 +368,11 @@ export const updateConfigFile = ({
 				return;
 			}
 
-			if (setters.has(setter)) {
+			if (
+				setters.has(setter) &&
+				(setter !== 'setExperimentalNewLayout' ||
+					path.parent.node.type === 'Program')
+			) {
 				path.prune();
 				changed = true;
 				return false;
@@ -407,6 +460,16 @@ export const updateConfigHandler = async ({
 	for (const update of input.updates) {
 		if (update.type !== 'set') {
 			continue;
+		}
+
+		if (
+			update.setter === 'setExperimentalNewLayout' &&
+			typeof update.value !== 'boolean'
+		) {
+			return {
+				success: false,
+				reason: 'Config.setExperimentalNewLayout() expects a boolean.',
+			};
 		}
 
 		if (update.setter === 'setKeyboardShortcuts') {

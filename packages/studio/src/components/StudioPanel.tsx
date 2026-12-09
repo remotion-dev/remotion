@@ -1,6 +1,6 @@
 import React, {useCallback, useContext} from 'react';
 import {createPortal} from 'react-dom';
-import {BACKGROUND, BORDER_BLACK, WHITE} from '../helpers/colors';
+import {BACKGROUND, DIVIDER_BORDER, WHITE} from '../helpers/colors';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {ArrowLeft} from '../icons/keys';
 import {SetSelectedModalContext} from '../state/modals';
@@ -11,16 +11,27 @@ import {InlineAction} from './InlineAction';
 import {MENU_TOOLBAR_HEIGHT} from './menu-toolbar-height';
 
 const panel: React.CSSProperties = {
-	position: 'fixed',
-	top: 0,
-	left: 0,
-	right: 0,
-	bottom: 0,
 	display: 'flex',
 	flexDirection: 'column',
 	overflow: 'hidden',
 	backgroundColor: BACKGROUND,
 	color: WHITE,
+};
+
+const fullscreenPanel: React.CSSProperties = {
+	...panel,
+	position: 'fixed',
+	top: 0,
+	left: 0,
+	right: 0,
+	bottom: 0,
+};
+
+const workspacePanel: React.CSSProperties = {
+	...panel,
+	flex: 1,
+	minWidth: 0,
+	minHeight: 0,
 };
 
 const header: React.CSSProperties = {
@@ -29,7 +40,7 @@ const header: React.CSSProperties = {
 	flexShrink: 0,
 	height: MENU_TOOLBAR_HEIGHT,
 	paddingRight: 6,
-	borderBottom: BORDER_BLACK,
+	borderBottom: DIVIDER_BORDER,
 };
 
 const headerLeading: React.CSSProperties = {
@@ -61,13 +72,21 @@ const backButton: React.CSSProperties = {
 	cursor: 'default',
 };
 
-export const FullscreenPanel: React.FC<{
+export const StudioPanel: React.FC<{
+	readonly placement: 'workspace' | 'fullscreen';
 	readonly children: React.ReactNode;
 	readonly ariaLabel: string;
 	readonly headerContent: React.ReactNode;
 	readonly rightAction: React.ReactNode;
 	readonly sidebarWidth: number | null;
-}> = ({children, ariaLabel, headerContent, rightAction, sidebarWidth}) => {
+}> = ({
+	placement,
+	children,
+	ariaLabel,
+	headerContent,
+	rightAction,
+	sidebarWidth,
+}) => {
 	const {getPortal} = useZIndex();
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const goBack = useCallback(() => {
@@ -80,40 +99,44 @@ export const FullscreenPanel: React.FC<{
 		event.stopPropagation();
 	}, []);
 
-	return createPortal(
+	const content = (
 		<div
 			className="css-reset"
 			role="dialog"
 			aria-label={ariaLabel}
-			style={panel}
+			style={placement === 'fullscreen' ? fullscreenPanel : workspacePanel}
 			onPointerDown={onPointerDown}
 		>
-			<div style={header}>
-				<div style={{...headerLeading, width: sidebarWidth ?? undefined}}>
-					<ActionTooltip
-						label="Back to Studio"
-						shortcut={null}
-						delay={800}
-						dismissOnClick
-					>
-						<InlineAction
-							aria-label="Back to Studio"
-							className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
-							onClick={goBack}
-							renderAction={renderBackIcon}
-							style={backButton}
-							variant={null}
-						/>
-					</ActionTooltip>
-					{sidebarWidth !== null && sidebarWidth < 100 ? null : (
-						<div style={title}>{ariaLabel}</div>
-					)}
+			{placement === 'fullscreen' ? (
+				<div style={header}>
+					<div style={{...headerLeading, width: sidebarWidth ?? undefined}}>
+						<ActionTooltip
+							label="Back to Studio"
+							shortcut={null}
+							delay={800}
+							dismissOnClick
+						>
+							<InlineAction
+								aria-label="Back to Studio"
+								className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
+								onClick={goBack}
+								renderAction={renderBackIcon}
+								style={backButton}
+								variant={null}
+							/>
+						</ActionTooltip>
+						{sidebarWidth !== null && sidebarWidth < 100 ? null : (
+							<div style={title}>{ariaLabel}</div>
+						)}
+					</div>
+					<div style={headerContentStyle}>{headerContent}</div>
+					{rightAction}
 				</div>
-				<div style={headerContentStyle}>{headerContent}</div>
-				{rightAction}
-			</div>
+			) : null}
 			{children}
-		</div>,
-		getPortal(),
+		</div>
 	);
+	return placement === 'fullscreen'
+		? createPortal(content, getPortal())
+		: content;
 };

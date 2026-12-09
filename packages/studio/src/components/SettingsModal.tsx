@@ -18,6 +18,7 @@ import {
 	type SettingsTab,
 } from '../helpers/settings-tab-availability';
 import {getStudioAskAIEnabled} from '../helpers/studio-runtime-config';
+import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {useBreakpoint} from '../helpers/use-breakpoint';
 import {AppsIcon} from '../icons/apps';
 import {CloudDownloadIcon} from '../icons/cloud-download';
@@ -30,7 +31,6 @@ import {SkillsIcon} from '../icons/skills';
 import {FilmIcon} from '../icons/video';
 import {DefaultEditorSettings} from './ConfigureDefaultEditorModal';
 import {LicenseSettings} from './ConfigureLicenseModal';
-import {FullscreenPanel} from './FullscreenPanel';
 import {InstallPackageSettings} from './InstallPackage';
 import {KeyboardShortcutsSettings} from './KeyboardShortcutsSettings';
 import {VERTICAL_SCROLLBAR_CLASSNAME} from './Menu/is-menu-item';
@@ -54,6 +54,7 @@ import {useSettings} from './SettingsContext';
 import {SettingsModalFooter} from './SettingsModalFooter';
 import {SettingsSearch} from './SettingsSearch';
 import {SkillsSettings} from './SkillsSettings';
+import {StudioPanel} from './StudioPanel';
 import {StudioSettings} from './StudioSettings';
 import {compactTabBreakpoint, VerticalTab} from './Tabs/vertical';
 import {UpdatesSettings} from './UpdatesSettings';
@@ -313,7 +314,8 @@ export const SettingsModal: React.FC<{
 	}, [initialPublicLicenseKey, setPublicLicenseKey]);
 
 	return (
-		<FullscreenPanel
+		<StudioPanel
+			placement={getStudioExperimentalNewLayout() ? 'workspace' : 'fullscreen'}
 			ariaLabel="Settings"
 			headerContent={null}
 			rightAction={null}
@@ -575,6 +577,6 @@ export const SettingsModal: React.FC<{
 					<SettingsModalFooter showLicenseFaq={tab === 'license'} />
 				)}
 			</>
-		</FullscreenPanel>
+		</StudioPanel>
 	);
 };

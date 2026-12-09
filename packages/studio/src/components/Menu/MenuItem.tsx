@@ -16,6 +16,7 @@ import {
 	isPointerSessionRelease,
 	startCapturedPointerSession,
 } from '../../helpers/pointer-session';
+import {getStudioExperimentalNewLayout} from '../../helpers/studio-runtime-config';
 import {HigherZIndex, useZIndex} from '../../state/z-index';
 import {MENU_TOOLBAR_HEIGHT} from '../menu-toolbar-height';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
@@ -195,6 +196,7 @@ export const MenuItem: React.FC<{
 				ref={ref}
 				role="button"
 				aria-label={menu.ariaLabel ?? undefined}
+				aria-expanded={getStudioExperimentalNewLayout() ? selected : undefined}
 				tabIndex={tabIndex}
 				onPointerEnter={onPointerEnter}
 				onPointerDown={onPointerDown}

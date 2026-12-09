@@ -1,20 +1,26 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 import {BACKGROUND, SHADOW_BLACK} from '../helpers/colors';
+import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
+import {SidebarContext} from '../state/sidebar';
 import {HigherZIndex, useZIndex} from '../state/z-index';
+import {ACTIVITY_BAR_WIDTH, ActivityBar} from './ActivityBar';
+import {ExplorerPanel} from './ExplorerPanel';
 import {MENU_TOOLBAR_HEIGHT} from './menu-toolbar-height';
 
 const overlay: React.CSSProperties = {
 	position: 'fixed',
 	top: MENU_TOOLBAR_HEIGHT,
 	left: 0,
-	width: '100%',
+	right: 0,
 	height: `calc(100% - ${MENU_TOOLBAR_HEIGHT}px)`,
 };
 
 const panel: React.CSSProperties = {
 	position: 'fixed',
 	top: MENU_TOOLBAR_HEIGHT,
+	left: 0,
+	width: 'min(290px, calc(100% - 50px))',
 	height: `calc(100% - ${MENU_TOOLBAR_HEIGHT}px)`,
 	overflow: 'hidden',
 	outline: 'none',
@@ -22,21 +28,27 @@ const panel: React.CSSProperties = {
 	boxShadow: SHADOW_BLACK,
 };
 
-const sidebarWidth = 'min(290px, calc(100% - 50px))';
+const panelWithRail: React.CSSProperties = {
+	...panel,
+	width: `min(100%, ${290 + ACTIVITY_BAR_WIDTH}px)`,
+	display: 'flex',
+};
 
 export default function MobilePanel({
-	children,
+	readOnlyStudio,
 	onClose,
 }: {
-	children: React.ReactNode;
+	readOnlyStudio: boolean;
 	onClose: () => void;
 }) {
 	const {getPortal} = useZIndex();
+	const experimentalLayout = getStudioExperimentalNewLayout();
+	const {selectedSidebarPanel} = React.useContext(SidebarContext);
 	const panelRef = React.useRef<HTMLDivElement>(null);
 
 	React.useEffect(() => {
 		const panelElement = panelRef.current;
-		const trigger = document
+		const originalToggle = document
 			.querySelector('[data-sidebar-toggle="left"]')
 			?.closest('button');
 		panelElement?.focus();
@@ -46,10 +58,15 @@ export default function MobilePanel({
 				document.activeElement === document.body ||
 				panelElement?.contains(document.activeElement)
 			) {
+				const trigger = experimentalLayout
+					? document.querySelector<HTMLButtonElement>(
+							`button[data-sidebar-panel="${selectedSidebarPanel}"]`,
+						)
+					: originalToggle;
 				trigger?.focus();
 			}
 		};
-	}, []);
+	}, [experimentalLayout, selectedSidebarPanel]);
 
 	const onPointerDown = React.useCallback(
 		(event: React.PointerEvent<HTMLDivElement>) => {
@@ -60,18 +77,19 @@ export default function MobilePanel({
 
 	const onOutsideClick = React.useCallback(
 		(target: Node) => {
-			const element = target instanceof Element ? target : null;
-			const toggleSelector = '[data-sidebar-toggle="left"]';
-			if (
-				element?.closest(toggleSelector) ||
-				element?.closest('button')?.querySelector(toggleSelector)
-			) {
-				return;
+			if (!experimentalLayout && target instanceof Element) {
+				const toggleSelector = '[data-sidebar-toggle="left"]';
+				if (
+					target.closest(toggleSelector) ||
+					target.closest('button')?.querySelector(toggleSelector)
+				) {
+					return;
+				}
 			}
 
 			onClose();
 		},
-		[onClose],
+		[experimentalLayout, onClose],
 	);
 
 	return ReactDOM.createPortal(
@@ -80,17 +98,19 @@ export default function MobilePanel({
 				<div
 					ref={panelRef}
 					role="dialog"
-					aria-label="Composition browser"
-					aria-modal="true"
+					aria-label={
+						experimentalLayout ? selectedSidebarPanel : 'Composition browser'
+					}
+					aria-modal={experimentalLayout ? undefined : true}
 					tabIndex={-1}
 					data-canvas-drop-occluder
-					style={{
-						...panel,
-						width: sidebarWidth,
-						left: 0,
-					}}
+					style={experimentalLayout ? panelWithRail : panel}
 				>
-					{children}
+					{experimentalLayout ? <ActivityBar /> : null}
+					<ExplorerPanel
+						readOnlyStudio={readOnlyStudio}
+						onCompositionSelected={onClose}
+					/>
 				</div>
 			</HigherZIndex>
 		</div>,

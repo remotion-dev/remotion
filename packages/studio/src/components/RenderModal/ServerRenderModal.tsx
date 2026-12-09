@@ -38,6 +38,7 @@ import {
 import {copyText} from '../../helpers/copy-text';
 import {makeReadOnlyStudioRenderCommand} from '../../helpers/make-render-command';
 import {useRenderModalSections} from '../../helpers/render-modal-sections';
+import {getStudioExperimentalNewLayout} from '../../helpers/studio-runtime-config';
 import {useKeybinding} from '../../helpers/use-keybinding';
 import {AudioIcon} from '../../icons/audio';
 import {Checkmark} from '../../icons/Checkmark';
@@ -50,7 +51,6 @@ import {InputPropsIcon} from '../../icons/input-props';
 import {FilmIcon} from '../../icons/video';
 import type {ServerRenderRetrySettings} from '../../state/modals';
 import {SetSelectedModalContext} from '../../state/modals';
-import {SidebarContext} from '../../state/sidebar';
 import {Button} from '../Button';
 import {callApi} from '../call-api';
 import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
@@ -59,13 +59,12 @@ import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {DismissableModal} from '../NewComposition/DismissableModal';
 import {ValidationMessage} from '../NewComposition/ValidationMessage';
 import {showNotification} from '../Notifications/NotificationCenter';
-import {optionsSidebarTabs} from '../options-sidebar-tabs';
-import {persistSelectedOptionsSidebarPanel} from '../OptionsPanel';
 import {
 	addSequenceRenderJob,
 	addStillRenderJob,
 	addVideoRenderJob,
 } from '../RenderQueue/actions';
+import {useOpenRenderQueue} from '../RenderQueue/use-open-render-queue';
 import type {SegmentedControlItem} from '../SegmentedControl';
 import {SegmentedControl} from '../SegmentedControl';
 import {VerticalTab} from '../Tabs/vertical';
@@ -787,13 +786,32 @@ const RenderModal: React.FC<
 		[setDefaultOutName],
 	);
 
-	const {setSidebarCollapsedState} = useContext(SidebarContext);
+	const openRenderQueue = useOpenRenderQueue();
+	const onSubmit = useCallback(() => {
+		if (!getStudioExperimentalNewLayout()) {
+			openRenderQueue();
+		}
+
+		dispatchIfMounted({type: 'submit'});
+	}, [dispatchIfMounted, openRenderQueue]);
+
+	const onJobAdded = useCallback(() => {
+		if (getStudioExperimentalNewLayout()) {
+			openRenderQueue();
+		}
+
+		setSelectedModal(null);
+	}, [openRenderQueue, setSelectedModal]);
+
+	const onJobRejected = useCallback(
+		(err: Error) => {
+			dispatchIfMounted({type: 'reject', message: err.message});
+		},
+		[dispatchIfMounted],
+	);
 
 	const onClickStill = useCallback(() => {
-		setSidebarCollapsedState({left: null, right: 'expanded'});
-		persistSelectedOptionsSidebarPanel('renders');
-		optionsSidebarTabs.current?.selectRendersPanel();
-		dispatchIfMounted({type: 'submit'});
+		onSubmit();
 		addStillRenderJob({
 			compositionId: resolvedComposition.id,
 			outName,
@@ -815,15 +833,12 @@ const RenderModal: React.FC<
 			mediaCacheSizeInBytes,
 			preferredEffectBackend,
 		})
-			.then(() => {
-				setSelectedModal(null);
-			})
-			.catch((err: Error) => {
-				dispatchIfMounted({type: 'reject', message: err.message});
-			});
+			.then(onJobAdded)
+			.catch(onJobRejected);
 	}, [
-		setSidebarCollapsedState,
-		dispatchIfMounted,
+		onSubmit,
+		onJobAdded,
+		onJobRejected,
 		resolvedComposition.id,
 		outName,
 		stillImageFormat,
@@ -838,7 +853,6 @@ const RenderModal: React.FC<
 		offthreadVideoCacheSizeInBytes,
 		multiProcessOnLinux,
 		beepOnFinish,
-		setSelectedModal,
 		metadata,
 		chromeMode,
 		offthreadVideoThreads,
@@ -896,10 +910,7 @@ const RenderModal: React.FC<
 	}, [availablePixelFormats, userPreferredPixelFormat]);
 
 	const onClickVideo = useCallback(() => {
-		setSidebarCollapsedState({left: null, right: 'expanded'});
-		persistSelectedOptionsSidebarPanel('renders');
-		optionsSidebarTabs.current?.selectRendersPanel();
-		dispatchIfMounted({type: 'submit'});
+		onSubmit();
 		addVideoRenderJob({
 			compositionId: resolvedComposition.id,
 			outName,
@@ -952,15 +963,12 @@ const RenderModal: React.FC<
 			licenseKey: renderDefaults.publicLicenseKey,
 			prerenderTarget: null,
 		})
-			.then(() => {
-				setSelectedModal(null);
-			})
-			.catch((err: Error) => {
-				dispatchIfMounted({type: 'reject', message: err.message});
-			});
+			.then(onJobAdded)
+			.catch(onJobRejected);
 	}, [
-		setSidebarCollapsedState,
-		dispatchIfMounted,
+		onSubmit,
+		onJobAdded,
+		onJobRejected,
 		resolvedComposition.id,
 		outName,
 		videoImageFormat,
@@ -998,7 +1006,6 @@ const RenderModal: React.FC<
 		forSeamlessAacConcatenation,
 		gopSize,
 		effectiveSeparateAudioTo,
-		setSelectedModal,
 		metadata,
 		hardwareAcceleration,
 		chromeMode,
@@ -1010,10 +1017,7 @@ const RenderModal: React.FC<
 	]);
 
 	const onClickSequence = useCallback(() => {
-		setSidebarCollapsedState({left: null, right: 'expanded'});
-		persistSelectedOptionsSidebarPanel('renders');
-		optionsSidebarTabs.current?.selectRendersPanel();
-		dispatchIfMounted({type: 'submit'});
+		onSubmit();
 		addSequenceRenderJob({
 			compositionId: resolvedComposition.id,
 			outName,
@@ -1040,15 +1044,12 @@ const RenderModal: React.FC<
 			preferredEffectBackend,
 			licenseKey: renderDefaults.publicLicenseKey,
 		})
-			.then(() => {
-				setSelectedModal(null);
-			})
-			.catch((err: Error) => {
-				dispatchIfMounted({type: 'reject', message: err.message});
-			});
+			.then(onJobAdded)
+			.catch(onJobRejected);
 	}, [
-		setSidebarCollapsedState,
-		dispatchIfMounted,
+		onSubmit,
+		onJobAdded,
+		onJobRejected,
 		resolvedComposition.id,
 		outName,
 		sequenceImageFormat,
@@ -1067,7 +1068,6 @@ const RenderModal: React.FC<
 		multiProcessOnLinux,
 		beepOnFinish,
 		repro,
-		setSelectedModal,
 		metadata,
 		chromeMode,
 		offthreadVideoThreads,

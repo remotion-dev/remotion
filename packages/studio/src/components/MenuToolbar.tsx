@@ -3,9 +3,16 @@ import React, {useCallback, useContext, useMemo, useState} from 'react';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {canShowUpdates} from '../helpers/can-show-updates';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
-import {BACKGROUND, BORDER_BLACK, WHITE} from '../helpers/colors';
+import {
+	BACKGROUND,
+	BORDER_BLACK,
+	TIMELINE_BACKGROUND_COLOR,
+	WHITE,
+} from '../helpers/colors';
 import {useMobileLayout} from '../helpers/mobile-layout';
+import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {useToolbarMenuStructure} from '../helpers/use-menu-structure';
+import {CanvasTabs} from './CanvasTabs';
 import {Row} from './layout';
 import {MENU_TOOLBAR_HEIGHT} from './menu-toolbar-height';
 import type {MenuId} from './Menu/MenuItem';
@@ -25,13 +32,23 @@ const row: React.CSSProperties = {
 	flexDirection: 'row',
 	display: 'flex',
 	color: WHITE,
-	borderBottom: BORDER_BLACK,
 	boxSizing: 'border-box',
 	fontSize: 13,
 	height: MENU_TOOLBAR_HEIGHT,
 	paddingLeft: 6,
 	paddingRight: 6,
+};
+
+const classicRow: React.CSSProperties = {
+	...row,
+	borderBottom: BORDER_BLACK,
 	backgroundColor: BACKGROUND,
+};
+
+const experimentalRow: React.CSSProperties = {
+	...row,
+	gap: 6,
+	backgroundColor: TIMELINE_BACKGROUND_COLOR,
 };
 
 const flex: React.CSSProperties = {
@@ -59,6 +76,7 @@ export const MenuToolbar: React.FC<{
 	});
 
 	const mobileLayout = useMobileLayout();
+	const experimentalLayout = getStudioExperimentalNewLayout();
 
 	const fixedWidthRight: React.CSSProperties = useMemo(() => {
 		return {
@@ -149,70 +167,95 @@ export const MenuToolbar: React.FC<{
 		}
 	}, []);
 
+	const menusElement = (
+		<div style={menuItems}>
+			{structure.map((s) => {
+				const props = {
+					selected: selected === s.id,
+					onItemSelected: itemClicked,
+					onItemHovered: itemHovered,
+					onItemQuit,
+					onPreviousMenu,
+					onNextMenu,
+				};
+				if (mobileLayout || experimentalLayout) {
+					return (
+						<MobileToolbarMenuItem
+							key={s.id}
+							{...props}
+							closeMenu={closeMenu}
+							readOnlyStudio={readOnlyStudio}
+						/>
+					);
+				}
+
+				if (s.id === 'file') {
+					return (
+						<FileToolbarMenuItem
+							key={s.id}
+							{...props}
+							closeMenu={closeMenu}
+							readOnlyStudio={readOnlyStudio}
+						/>
+					);
+				}
+
+				if (s.id === 'composition') {
+					return (
+						<CompositionToolbarMenuItem
+							key={s.id}
+							{...props}
+							closeMenu={closeMenu}
+							readOnlyStudio={readOnlyStudio}
+						/>
+					);
+				}
+
+				return (
+					<MenuItem
+						key={s.id}
+						{...props}
+						id={s.id}
+						label={s.label}
+						menu={s}
+						leaveLeftPadding={s.leaveLeftPadding}
+					/>
+				);
+			})}
+		</div>
+	);
+
+	if (experimentalLayout) {
+		return (
+			<Row
+				align="center"
+				className="css-reset"
+				style={experimentalRow}
+				onPointerDown={onPointerDown}
+			>
+				{menusElement}
+				<div style={{flex: 1, minWidth: 0}}>
+					<CanvasTabs />
+				</div>
+				<div style={{display: 'flex', flexShrink: 0, alignItems: 'center'}}>
+					<UndoRedoButtons sourceAvailable={sourceAvailable} />
+					<MenuBuildIndicator mobileLayout={mobileLayout} />
+					<SidebarCollapserControl side="right" />
+				</div>
+			</Row>
+		);
+	}
+
 	return (
 		<Row
 			align="center"
 			className="css-reset"
-			style={row}
+			style={classicRow}
 			onPointerDown={onPointerDown}
 		>
 			<div style={fixedWidthLeft}>
 				<SidebarCollapserControl side="left" />
-				<div style={menuItems}>
-					{structure.map((s) => {
-						const props = {
-							selected: selected === s.id,
-							onItemSelected: itemClicked,
-							onItemHovered: itemHovered,
-							onItemQuit,
-							onPreviousMenu,
-							onNextMenu,
-						};
-						if (mobileLayout) {
-							return (
-								<MobileToolbarMenuItem
-									key={s.id}
-									{...props}
-									closeMenu={closeMenu}
-									readOnlyStudio={readOnlyStudio}
-								/>
-							);
-						}
-
-						if (s.id === 'file') {
-							return (
-								<FileToolbarMenuItem
-									key={s.id}
-									{...props}
-									closeMenu={closeMenu}
-									readOnlyStudio={readOnlyStudio}
-								/>
-							);
-						}
-
-						if (s.id === 'composition') {
-							return (
-								<CompositionToolbarMenuItem
-									key={s.id}
-									{...props}
-									closeMenu={closeMenu}
-									readOnlyStudio={readOnlyStudio}
-								/>
-							);
-						}
-
-						return (
-							<MenuItem
-								key={s.id}
-								{...props}
-								id={s.id}
-								label={s.label}
-								menu={s}
-								leaveLeftPadding={s.leaveLeftPadding}
-							/>
-						);
-					})}
-				</div>
+				{menusElement}
 			</div>
 			{mobileLayout ? null : <div style={flex} />}
 			<MenuBuildIndicator mobileLayout={mobileLayout} />

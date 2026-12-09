@@ -8,12 +8,14 @@ import {
 	FOCUS_BOX_SHADOW,
 	SPLITTER_COLOR,
 	TEXT_SELECTION_BACKGROUND,
+	TIMELINE_BACKGROUND_COLOR,
 	TRANSPARENT,
 	WHITE,
 	WHITE_ALPHA_25,
 } from './colors';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME, makeHoverableCSS} from './hoverable';
 import {prismVscDarkPlus} from './prism-vsc-dark-plus';
+import {getStudioExperimentalNewLayout} from './studio-runtime-config';
 
 const inspectorSectionTransitionDuration = 120;
 const inspectorSectionTransition = `${inspectorSectionTransitionDuration}ms cubic-bezier(0.16, 1, 0.3, 1)`;
@@ -26,6 +28,7 @@ const makeDefaultGlobalCSS = () => {
 	return `
 	  html {
 	    overscroll-behavior: none;
+	    ${getStudioExperimentalNewLayout() ? `--remotion-studio-divider-color: ${TIMELINE_BACKGROUND_COLOR};` : ''}
 	  }
 
   body {

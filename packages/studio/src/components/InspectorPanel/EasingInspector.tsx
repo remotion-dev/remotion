@@ -13,7 +13,6 @@ import {
 import {useRuntimeValues} from '../../helpers/use-runtime-values';
 import {Plus} from '../../icons/plus';
 import {renderFrame} from '../../state/render-frame';
-import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
 import {
 	callAddEffectKeyframe,
 	callAddSequenceKeyframe,
@@ -41,8 +40,8 @@ import {
 import {getEasingSelectionFromCurrentKeyframes} from './easing-inspector-selection';
 import {KeyframeEasingNavigator} from './KeyframeEasingNavigator';
 import {KeyframeSettings} from './KeyframeSettings';
+import {SelectedInspectorBody} from './SelectedInspectorBody';
 import {SequenceInspectorSections} from './SequenceInspectorHeader';
-import {selectedContainer} from './styles';
 import {useTrackForSelection} from './use-track-for-selection';
 
 type EasingInspectorDetails = {
@@ -369,7 +368,7 @@ export const EasingInspector: React.FC<{
 	}
 
 	return (
-		<div style={selectedContainer} className={VERTICAL_SCROLLBAR_CLASSNAME}>
+		<SelectedInspectorBody>
 			<SequenceInspectorSections track={track} selection={null} />
 			<EasingEditor
 				key={getTimelineSelectionKey(currentEasingSelection)}
@@ -391,6 +390,6 @@ export const EasingInspector: React.FC<{
 					</InspectorQuickAction>
 				</InspectorQuickActionsSection>
 			) : null}
-		</div>
+		</SelectedInspectorBody>
 	);
 };

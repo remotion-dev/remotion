@@ -1,5 +1,6 @@
 import React, {useCallback, useContext, useEffect, useMemo} from 'react';
 import {Internals} from 'remotion';
+import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {useBreakpoint} from '../helpers/use-breakpoint';
 import {
 	SIDEBAR_RESPONSIVE_BREAKPOINTS,
@@ -53,6 +54,8 @@ const TopPanelInner: React.FC<{
 	readonly drawRef: React.Ref<HTMLDivElement>;
 	readonly bufferStateDelayInMilliseconds: number;
 }> = ({readOnlyStudio, onMounted, drawRef, bufferStateDelayInMilliseconds}) => {
+	const experimentalLayout = getStudioExperimentalNewLayout();
+	const selectedModal = useContext(SelectedModalContext);
 	const {
 		leftSidebarOverlayOpen,
 		setLeftSidebarOverlayOpen,
@@ -62,7 +65,6 @@ const TopPanelInner: React.FC<{
 		setSidebarCollapsedDuringDrag,
 		sidebarCollapsedStateRight,
 	} = useContext(SidebarContext);
-	const selectedModal = useContext(SelectedModalContext);
 	const rulersAreVisible = useIsRulerVisible();
 	const isNarrowLayout = useBreakpoint(SIDEBAR_RESPONSIVE_BREAKPOINTS.right);
 
@@ -92,10 +94,10 @@ const TopPanelInner: React.FC<{
 	}, [setLeftSidebarOverlayOpen]);
 
 	useEffect(() => {
-		if (selectedModal !== null) {
+		if (!experimentalLayout && selectedModal !== null) {
 			closeLeftSidebarOverlay();
 		}
-	}, [closeLeftSidebarOverlay, selectedModal]);
+	}, [closeLeftSidebarOverlay, experimentalLayout, selectedModal]);
 
 	const onCollapseLeft = useCallback(() => {
 		setSidebarCollapsedState({left: 'collapsed', right: null});
@@ -130,14 +132,13 @@ const TopPanelInner: React.FC<{
 			readOnlyStudio={readOnlyStudio}
 		>
 			<div style={container}>
-				{leftSidebarOverlayOpen && selectedModal === null ? (
-					<MobilePanel onClose={closeLeftSidebarOverlay}>
-						<ExplorerPanel
-							readOnlyStudio={readOnlyStudio}
-							initialPanel="compositions"
-							onCompositionSelected={closeLeftSidebarOverlay}
-						/>
-					</MobilePanel>
+				{!experimentalLayout &&
+				leftSidebarOverlayOpen &&
+				selectedModal === null ? (
+					<MobilePanel
+						readOnlyStudio={readOnlyStudio}
+						onClose={closeLeftSidebarOverlay}
+					/>
 				) : null}
 				<div style={row}>
 					<SplitterContainer
@@ -156,7 +157,6 @@ const TopPanelInner: React.FC<{
 							<SplitterElement sticky={null} type="flexer">
 								<ExplorerPanel
 									readOnlyStudio={readOnlyStudio}
-									initialPanel={null}
 									onCompositionSelected={null}
 								/>
 							</SplitterElement>
@@ -184,7 +184,7 @@ const TopPanelInner: React.FC<{
 							>
 								<SplitterElement sticky={null} type="flexer">
 									<div style={canvasPanel}>
-										<CanvasTabs />
+										{experimentalLayout ? null : <CanvasTabs />}
 										<div ref={drawRef} style={canvasContainerStyle}>
 											<CanvasIfSizeIsAvailable />
 											<FullscreenControls />
