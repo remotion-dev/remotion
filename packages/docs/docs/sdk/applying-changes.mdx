@@ -27,7 +27,7 @@ The optimistic value stays until step 5, so that the canvas does not show the ol
 
 | Gesture                          | Reported by                                                                      | Type                       |
 | -------------------------------- | -------------------------------------------------------------------------------- | -------------------------- |
-| Moving a layer on the canvas     | [`onSequencePropsChange`](/docs/sdk/canvas#onsequencepropschange) of `<Canvas>`  | `CanvasSequencePropChange` |
+| Moving a layer on the canvas     | [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) of `<Canvas>`          | `CanvasSequencePropChange` |
 | Dragging keyframes in a timeline | [`startCanvasKeyframeDrag()`](/docs/sdk/start-canvas-keyframe-drag)              | `CanvasKeyframeChange`     |
 | Adding or removing a keyframe    | [`getCanvasKeyframeToggle()`](/docs/sdk/get-canvas-keyframe-toggle)              | `CanvasKeyframeChange`     |
 | Changing an easing               | [`getCanvasKeyframeEasingChange()`](/docs/sdk/get-canvas-keyframe-easing-change) | `CanvasKeyframeChange`     |
@@ -62,7 +62,7 @@ declare const commit: (project: CodemodProject) => Promise<void>;
 // ---cut---
 import {applyCodemodChanges, updateNodeProps} from '@remotion/codemods';
 
-export const onSequencePropsChange = async (changes: readonly CanvasSequencePropChange[]) => {
+export const onChangeCommitted = async (changes: readonly CanvasSequencePropChange[]) => {
   let project = getProject();
   for (const change of changes) {
     if (change.type !== 'static') {

@@ -34,7 +34,7 @@ export type CanvasProps = {
 	 * gesture ends. Persist the full batch as one undoable edit. The values
 	 * stay previewed through `controller.optimisticValues` until you clear them.
 	 */
-	readonly onSequencePropsChange?: CanvasSequencePropsChangeHandler;
+	readonly onChangeCommitted?: CanvasSequencePropsChangeHandler;
 	/**
 	 * How the props of a sequence are written in the source. Computed values
 	 * cannot be moved, keyframed values receive a keyframe at the current frame.
@@ -64,7 +64,7 @@ export const Canvas: React.FC<CanvasProps> = ({
 	children,
 	interaction = 'select',
 	resolveSequenceNodePathInfo = getCanvasSequenceNodePathInfo,
-	onSequencePropsChange,
+	onChangeCommitted,
 	getSequencePropStatuses,
 }) => {
 	const showOutlines = interaction === 'select';
@@ -115,7 +115,7 @@ export const Canvas: React.FC<CanvasProps> = ({
 					<CanvasOutlineOverlay
 						controller={controller}
 						resolveSequenceNodePathInfo={resolveSequenceNodePathInfo}
-						onSequencePropsChange={onSequencePropsChange ?? null}
+						onChangeCommitted={onChangeCommitted ?? null}
 						getSequencePropStatuses={getSequencePropStatuses ?? null}
 					/>
 				) : null}
@@ -124,7 +124,7 @@ export const Canvas: React.FC<CanvasProps> = ({
 		[
 			controller,
 			getSequencePropStatuses,
-			onSequencePropsChange,
+			onChangeCommitted,
 			resolveSequenceNodePathInfo,
 			showOutlines,
 		],

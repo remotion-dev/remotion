@@ -59,6 +59,8 @@ export const Preview = () => {
 };
 ```
 
+This example imports `Video` from the application, so it is compiled together with it. In an editor, the component comes from the project of the user instead. [`@remotion/browser-bundler`](/docs/browser-bundler) compiles it in the browser and reports the component to pass to the `<Player>`, see [Compiling projects](/docs/sdk/compiling-projects). The preview of `template-sdk-starter` does this in [`runtime.tsx`](https://github.com/remotion-dev/remotion/blob/main/packages/template-sdk-starter/src/features/preview/runtime.tsx).
+
 ## Build panels from the controller
 
 The [controller](/docs/sdk/create-canvas-controller) is the shared state of the editor. Pass the same one to the Canvas and to your panels.
@@ -128,7 +130,7 @@ controller.timeline.subscribe(linkLayers);
 
 ## Write changes to source code
 
-The SDK does not change files. The Canvas previews a gesture with [`controller.optimisticValues`](/docs/sdk/create-canvas-controller#optimisticvalues) and reports it once it ends, for example through [`onSequencePropsChange`](/docs/sdk/canvas#onsequencepropschange).
+The SDK does not change files. The Canvas previews a gesture with [`controller.optimisticValues`](/docs/sdk/create-canvas-controller#optimisticvalues) and reports it once it ends, for example through [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted).
 
 Your application passes the change and the current source to a function of [`@remotion/codemods`](/docs/codemods), which returns the new contents of the files that changed.
 
@@ -148,7 +150,7 @@ declare const compile: (files: Record<string, string>) => Promise<void>;
 // ---cut---
 import {applyCodemodChanges, updateNodeProps} from '@remotion/codemods';
 
-export const onSequencePropsChange = async ([change]: readonly CanvasSequencePropChange[]) => {
+export const onChangeCommitted = async ([change]: readonly CanvasSequencePropChange[]) => {
   const project = {rootDir: '/', files};
   const {absolutePath, nodePath} = change.nodePathInfo.sequenceSubscriptionKey;
 

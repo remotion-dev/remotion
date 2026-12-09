@@ -555,12 +555,12 @@ export const CanvasOutlineOverlay = React.memo(
 	({
 		controller,
 		resolveSequenceNodePathInfo,
-		onSequencePropsChange,
+		onChangeCommitted,
 		getSequencePropStatuses,
 	}: {
 		readonly controller: CanvasController;
 		readonly resolveSequenceNodePathInfo: CanvasSequenceNodePathResolver;
-		readonly onSequencePropsChange: CanvasSequencePropsChangeHandler | null;
+		readonly onChangeCommitted: CanvasSequencePropsChangeHandler | null;
 		readonly getSequencePropStatuses: CanvasSequencePropStatusResolver | null;
 	}) => {
 		const containerRef = useRef<SVGSVGElement | null>(null);
@@ -664,7 +664,7 @@ export const CanvasOutlineOverlay = React.memo(
 		// keep a stable editing object.
 		const latestRef = useRef({
 			selectableOutlines,
-			onSequencePropsChange,
+			onChangeCommitted,
 			getSequencePropStatuses,
 			compositionWidth,
 			compositionHeight,
@@ -673,7 +673,7 @@ export const CanvasOutlineOverlay = React.memo(
 		useLayoutEffect(() => {
 			latestRef.current = {
 				selectableOutlines,
-				onSequencePropsChange,
+				onChangeCommitted,
 				getSequencePropStatuses,
 				compositionWidth,
 				compositionHeight,
@@ -684,14 +684,14 @@ export const CanvasOutlineOverlay = React.memo(
 			compositionWidth,
 			getDragOverrides,
 			getSequencePropStatuses,
-			onSequencePropsChange,
+			onChangeCommitted,
 			selectableOutlines,
 		]);
 		const measuredRef = useRef<MeasuredOutlines>({
 			targets: [],
 			outlinesByKey: new Map(),
 		});
-		const editingEnabled = onSequencePropsChange !== null;
+		const editingEnabled = onChangeCommitted !== null;
 		const editing = useMemo((): OverlayEditing => {
 			const getLatestOptimisticValues: GetDragOverrides = (nodePath) =>
 				latestRef.current.getDragOverrides(nodePath);
@@ -770,7 +770,7 @@ export const CanvasOutlineOverlay = React.memo(
 				},
 				onSnapPointsChange: setSnapPoints,
 				commitChanges: (changes, session) => {
-					const handler = latestRef.current.onSequencePropsChange;
+					const handler = latestRef.current.onChangeCommitted;
 					if (handler === null) {
 						clearCanvasOutlineOptimisticValues({
 							clearDragOverrides,

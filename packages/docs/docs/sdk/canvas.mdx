@@ -69,7 +69,7 @@ What the pointer does on the composition. Default: `'select'`.
 
 Clicking empty canvas space or pressing Escape while the overlay is focused clears selection. Shift-click selects a range; Command-click or Ctrl-click toggles an item.
 
-### onSequencePropsChange?<AvailableFrom v="4.0.530" />
+### onChangeCommitted?<AvailableFrom v="4.0.550" />
 
 Enables moving elements on the canvas. Dragging a selected outline moves each movable selected element; the arrow keys nudge the selection by one pixel, ten with Shift, while the overlay is focused. Shift locks a drag to the dominant axis. The moved elements snap to the edges and the center of the composition, unless Command or Ctrl is held.
 
@@ -83,7 +83,7 @@ import type {CanvasController, CanvasSequencePropChange} from '@remotion/sdk';
 declare const controller: CanvasController;
 declare const persist: (changes: readonly CanvasSequencePropChange[]) => Promise<void>;
 // ---cut---
-export const onSequencePropsChange = async (changes: readonly CanvasSequencePropChange[]) => {
+export const onChangeCommitted = async (changes: readonly CanvasSequencePropChange[]) => {
   await persist(changes);
   for (const change of changes) {
     controller.optimisticValues.clear(change.nodePathInfo);
