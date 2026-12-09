@@ -55,7 +55,7 @@ export const isCanvasKeyframablePropStatus = ({
 
 /**
  * The value a prop has at a frame of its source clock, including an active
- * drag override. Static props return their code value, keyframed props the
+ * optimistic value. Static props return their code value, keyframed props the
  * interpolated value. `null` when the source has no value, e.g. a computed
  * prop or a static prop that is not set and has no default.
  */

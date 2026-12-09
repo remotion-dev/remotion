@@ -51,7 +51,7 @@ const {
 	canMoveCanvasKeyframes,
 	getBoundedKeyframeDragDelta,
 	getCanvasKeyframeMove,
-	getMovedCanvasKeyframeOverride,
+	getMovedCanvasKeyframeOptimisticValue,
 } = CanvasInternals;
 
 type TimelineKeyframeDragTargetBase = {
@@ -414,7 +414,10 @@ const applyDragOverrides = ({
 	for (const group of groupTargets(targets)) {
 		const [first] = group;
 		if (!first) continue;
-		const value = getMovedCanvasKeyframeOverride({targets: group, delta});
+		const value = getMovedCanvasKeyframeOptimisticValue({
+			targets: group,
+			delta,
+		});
 		if (first.type === 'sequence')
 			sequenceUpdates.push({
 				nodePath: first.nodePath,

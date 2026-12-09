@@ -2213,7 +2213,7 @@ const sidebars: SidebarsConfig = {
 				'sdk/get-canvas-keyframe-easing-change',
 				'sdk/get-canvas-keyframe-settings',
 				'sdk/get-canvas-keyframe-settings-change',
-				'sdk/get-canvas-keyframe-change-override',
+				'sdk/get-canvas-keyframe-change-optimistic-value',
 				'sdk/get-canvas-prop-value-at-frame',
 				'sdk/get-canvas-keyframe-source-frame',
 				'sdk/get-canvas-keyframe-display-frame',

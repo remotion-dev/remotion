@@ -2,7 +2,7 @@ import type { NodeReference } from "@remotion/codemods";
 import {
   getCanvasSelectionItemKey,
   type CanvasController,
-  type CanvasOverridesController,
+  type CanvasOptimisticValuesController,
   type CanvasSelectionItem,
   type CanvasSelectionSnapshot,
   type CanvasSequenceNodePathRemapping,
@@ -52,7 +52,7 @@ export type SourceVersionTracker = {
   /**
    * The preview shows `version` now. Call it when the Fast Refresh update of
    * that version starts. The queued changes up to that version are applied
-   * to the registered node paths and the selection, and the overrides waiting
+   * to the registered node paths and the selection, and the optimistic values waiting
    * for them are cleared.
    *
    * A version that was never queued is taken for the one the queued changes
@@ -70,13 +70,13 @@ export type SourceVersionTracker = {
    * among the registered ones.
    */
   readonly setSequenceNodePaths: CanvasController["setSequenceNodePaths"];
-  /** `controller.overrides`, plus a clear that waits for a version. */
-  readonly overrides: CanvasOverridesController & {
+  /** `controller.optimisticValues`, plus a clear that waits for a version. */
+  readonly optimisticValues: CanvasOptimisticValuesController & {
     /**
-     * Remove every override of the sequence once the preview shows `version`
+     * Remove every optimistic value of the sequence once the preview shows `version`
      * or a later one, so the previewed value stays until the source that
      * holds it is mounted. Clears right away when no change to `version` is
-     * queued. Setting or clearing an override of the sequence cancels this.
+     * queued. Setting or clearing an optimistic value of the sequence cancels this.
      */
     readonly clearAtSourceVersion: (
       nodePathInfo: SequenceNodePathInfo,
@@ -150,7 +150,7 @@ export const createSourceVersionTracker = (
     readonly snapshot: CanvasSelectionSnapshot;
     readonly files: ReadonlySet<string> | null;
   } | null = null;
-  let overrideClears: {
+  let optimisticValueClears: {
     readonly nodePathInfo: SequenceNodePathInfo;
     readonly version: SourceVersion;
   }[] = [];
@@ -183,11 +183,11 @@ export const createSourceVersionTracker = (
     }
   };
 
-  const cancelOverrideClear = (nodePathInfo: SequenceNodePathInfo) => {
+  const cancelOptimisticValueClear = (nodePathInfo: SequenceNodePathInfo) => {
     const key = Internals.makeSequencePropsSubscriptionKey(
       nodePathInfo.sequenceSubscriptionKey,
     );
-    overrideClears = overrideClears.filter(
+    optimisticValueClears = optimisticValueClears.filter(
       (entry) =>
         Internals.makeSequencePropsSubscriptionKey(
           entry.nodePathInfo.sequenceSubscriptionKey,
@@ -305,9 +305,9 @@ export const createSourceVersionTracker = (
       }
 
       const queuedVersions = new Set(changes.map((change) => change.version));
-      overrideClears = overrideClears.filter((entry) => {
+      optimisticValueClears = optimisticValueClears.filter((entry) => {
         if (queuedVersions.has(entry.version)) return true;
-        controller.overrides.clear(entry.nodePathInfo);
+        controller.optimisticValues.clear(entry.nodePathInfo);
         return false;
       });
     },
@@ -358,21 +358,21 @@ export const createSourceVersionTracker = (
         anchor: isMounted(snapshot.anchor) ? snapshot.anchor : null,
       });
     },
-    overrides: {
+    optimisticValues: {
       set: (nodePathInfo, key, value) => {
-        cancelOverrideClear(nodePathInfo);
-        controller.overrides.set(nodePathInfo, key, value);
+        cancelOptimisticValueClear(nodePathInfo);
+        controller.optimisticValues.set(nodePathInfo, key, value);
       },
       clear: (nodePathInfo) => {
-        cancelOverrideClear(nodePathInfo);
-        controller.overrides.clear(nodePathInfo);
+        cancelOptimisticValueClear(nodePathInfo);
+        controller.optimisticValues.clear(nodePathInfo);
       },
       clearAtSourceVersion: (nodePathInfo, version) => {
-        cancelOverrideClear(nodePathInfo);
+        cancelOptimisticValueClear(nodePathInfo);
         if (changes.some((change) => change.version === version)) {
-          overrideClears.push({ nodePathInfo, version });
+          optimisticValueClears.push({ nodePathInfo, version });
         } else {
-          controller.overrides.clear(nodePathInfo);
+          controller.optimisticValues.clear(nodePathInfo);
         }
       },
     },

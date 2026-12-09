@@ -19,7 +19,7 @@ export type CanvasSelectableOutline = {
 	readonly key: string;
 	/** The identity used for selection and hover, from the resolver. */
 	readonly nodePathInfo: SequenceNodePathInfo;
-	/** The source node registered with `setSequenceNodePaths()`, which overrides require. */
+	/** The source node registered with `setSequenceNodePaths()`, which optimistic values require. */
 	readonly registeredNodePathInfo: SequenceNodePathInfo | null;
 	readonly sequence: TSequence;
 };

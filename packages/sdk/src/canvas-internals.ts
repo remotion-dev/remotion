@@ -108,7 +108,7 @@ export {
 	canMoveCanvasKeyframes,
 	getBoundedKeyframeDragDelta,
 	getCanvasKeyframeMove,
-	getMovedCanvasKeyframeOverride,
+	getMovedCanvasKeyframeOptimisticValue,
 	getMovedCanvasKeyframeStatus,
 } from './keyframe-move';
 export type {CanvasKeyframeMoveTarget} from './keyframe-move';
@@ -139,7 +139,7 @@ export {
 	applyCanvasOutlineTranslateDelta,
 	canvasOutlineDragThresholdPx,
 	canvasTranslateFieldKey,
-	clearCanvasOutlineDragOverrides,
+	clearCanvasOutlineOptimisticValues,
 	createCanvasOutlineTranslateSession,
 	getCanvasOutlineNudgeDelta,
 	getCanvasOutlineNudgeDeltas,
@@ -161,5 +161,5 @@ export type {
 	CanvasOutlineTranslatePropStatus,
 	CanvasOutlineTranslateSession,
 	CanvasOutlineTranslateTarget,
-	SetCanvasDragOverrides,
+	SetCanvasOptimisticValues,
 } from './outline-translate-drag';

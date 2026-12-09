@@ -90,8 +90,8 @@ export const TableOfContents: React.FC = () => {
 					<strong>getCanvasKeyframeSettingsChange()</strong>
 					<div>Write the interpolation options of a keyframed prop</div>
 				</TOCItem>
-				<TOCItem link="/docs/sdk/get-canvas-keyframe-change-override">
-					<strong>getCanvasKeyframeChangeOverride()</strong>
+				<TOCItem link="/docs/sdk/get-canvas-keyframe-change-optimistic-value">
+					<strong>getCanvasKeyframeChangeOptimisticValue()</strong>
 					<div>Show a keyframe change before the source is updated</div>
 				</TOCItem>
 				<TOCItem link="/docs/sdk/get-canvas-prop-value-at-frame">

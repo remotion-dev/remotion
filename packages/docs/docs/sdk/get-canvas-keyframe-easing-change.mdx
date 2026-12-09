@@ -89,7 +89,7 @@ The new `CanvasKeyframeEasing`: `{type: 'linear'}`, `{type: 'step1'}` for a hold
 
 A `CanvasKeyframeChange` whose `operation` is `{type: 'easing', segmentIndex, easing}`, or `null` when the prop is not keyframed, its easing cannot be edited or the segment does not exist. Persist it with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes) like the changes of [`getCanvasKeyframeToggle()`](/docs/sdk/get-canvas-keyframe-toggle#change).
 
-To show the easing on the canvas before the source is updated, for example while a bezier handle is being dragged, pass the change to [`getCanvasKeyframeChangeOverride()`](/docs/sdk/get-canvas-keyframe-change-override).
+To show the easing on the canvas before the source is updated, for example while a bezier handle is being dragged, pass the change to [`getCanvasKeyframeChangeOptimisticValue()`](/docs/sdk/get-canvas-keyframe-change-optimistic-value).
 
 ## Presets
 
@@ -102,6 +102,6 @@ To show the easing on the canvas before the source is updated, for example while
 ## See also
 
 - [`getCanvasKeyframeEasingSegments()`](/docs/sdk/get-canvas-keyframe-easing-segments)
-- [`getCanvasKeyframeChangeOverride()`](/docs/sdk/get-canvas-keyframe-change-override)
+- [`getCanvasKeyframeChangeOptimisticValue()`](/docs/sdk/get-canvas-keyframe-change-optimistic-value)
 - [`getCanvasKeyframeSettingsChange()`](/docs/sdk/get-canvas-keyframe-settings-change)
 - [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)
