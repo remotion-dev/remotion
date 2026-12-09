@@ -1,4 +1,5 @@
 import type {SettingsTab} from '../helpers/settings-tab-availability';
+import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 
 export type SettingDefinition = {
 	readonly tab: SettingsTab;
@@ -23,7 +24,11 @@ export const settingsCatalog = {
 		tab: 'studio',
 		section: 'Interface',
 		name: 'Composition Tabs',
-		description: 'Show a tab interface above the canvas.',
+		get description() {
+			return getStudioExperimentalNewLayout()
+				? 'Show open compositions and assets as tabs in the title bar.'
+				: 'Show a tab interface above the canvas.';
+		},
 		keywords: 'canvas navigation',
 		documentation: null,
 	},
@@ -119,6 +124,15 @@ export const settingsCatalog = {
 		name: 'Log level',
 		description: 'Verbosity of console output.',
 		keywords: 'logging debug console verbosity',
+		documentation: null,
+	},
+	experimentalNewLayout: {
+		tab: 'studio',
+		section: 'Development',
+		name: 'Experimental new layout',
+		description:
+			'Use a title bar with composition tabs and a sidebar with icons. Changing this setting reloads the page.',
+		keywords: 'interface navigation sidebar appearance',
 		documentation: null,
 	},
 	showDiagnostics: {

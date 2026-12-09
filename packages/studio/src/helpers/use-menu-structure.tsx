@@ -48,7 +48,10 @@ import {useMobileLayout} from './mobile-layout';
 import {openInEditor, preloadCompositionComponentInfo} from './open-in-editor';
 import {pickColor} from './pick-color';
 import {canEditStudioConfig} from './settings-tab-availability';
-import {getStudioAskAIEnabled} from './studio-runtime-config';
+import {
+	getStudioAskAIEnabled,
+	getStudioExperimentalNewLayout,
+} from './studio-runtime-config';
 import {areKeyboardShortcutsDisabled} from './use-keybinding';
 import {useKeyboardShortcutLabel} from './use-keyboard-shortcut-label';
 
@@ -414,12 +417,14 @@ const useMenuStructureBase = ({
 	currentComposition,
 	resolvedCompositionLocation,
 	buildCompositionMenu,
+	placement,
 }: {
 	closeMenu: () => void;
 	readOnlyStudio: boolean;
 	currentComposition: _InternalTypes['AnyComposition'] | null;
 	resolvedCompositionLocation: ResolvedStackLocation | null;
 	buildCompositionMenu: boolean;
+	placement: 'toolbar' | 'quick-switcher';
 }) => {
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const {checkerboard, setCheckerboard} = useContext(CheckerboardContext);
@@ -480,6 +485,9 @@ const useMenuStructureBase = ({
 	);
 
 	const mobileLayout = useMobileLayout();
+	const compactMenu = getStudioExperimentalNewLayout()
+		? placement === 'toolbar'
+		: mobileLayout;
 	const structure = useMemo((): Structure => {
 		let struct: Structure = [
 			{
@@ -1164,7 +1172,7 @@ const useMenuStructureBase = ({
 				],
 			},
 		].filter(Internals.truthy);
-		if (mobileLayout) {
+		if (compactMenu) {
 			struct = [
 				{
 					...struct[0],
@@ -1212,7 +1220,7 @@ const useMenuStructureBase = ({
 		audioLevelsMenuItem,
 		isFullscreenSupported,
 		remotion_packageManager,
-		mobileLayout,
+		compactMenu,
 		newCompositionShortcut,
 		defaultEditorId,
 		defaultEditorName,
@@ -1252,6 +1260,7 @@ const useMenuStructureBase = ({
 export const useMenuStructure = (
 	closeMenu: () => void,
 	readOnlyStudio: boolean,
+	placement: 'toolbar' | 'quick-switcher',
 ) => {
 	const {currentComposition, resolvedCompositionLocation} =
 		useCurrentCompositionMenuData();
@@ -1261,6 +1270,7 @@ export const useMenuStructure = (
 		currentComposition,
 		resolvedCompositionLocation,
 		buildCompositionMenu: true,
+		placement,
 	});
 };
 
@@ -1274,6 +1284,7 @@ export const useToolbarMenuStructure = (
 		currentComposition: null,
 		resolvedCompositionLocation: null,
 		buildCompositionMenu: false,
+		placement: 'toolbar',
 	});
 
 const getItemLabel = (item: SelectionItem) => {

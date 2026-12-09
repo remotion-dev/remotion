@@ -281,6 +281,7 @@ export const studioCommand = async (
 			publicLicenseKey: publicLicenseKeyOption.getValue({
 				commandLine,
 			}).value,
+			experimentalNewLayout: ConfigInternals.getExperimentalNewLayout(),
 			canvasTabsEnabled: canvasTabsOption.getValue({
 				commandLine,
 			}).value,
@@ -316,6 +317,8 @@ export const studioCommand = async (
 							numberOfSharedAudioTags:
 								numberOfSharedAudioTagsOption.getConfigValue(),
 							rspack: rspackOption.getConfigValue(),
+							experimentalNewLayout:
+								ConfigInternals.getConfiguredExperimentalNewLayout(),
 							canvasTabsEnabled: canvasTabsOption.getConfigValue(),
 						},
 		};

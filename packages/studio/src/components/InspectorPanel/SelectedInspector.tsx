@@ -1,6 +1,7 @@
 import React, {useLayoutEffect, useRef, useState} from 'react';
 import {startSlideViewTransition} from '../../helpers/slide-view-transition';
 import {EffectPicker} from '../EffectPicker';
+import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
 import {
 	getTimelineSequenceSelectionKey,
 	type TimelineSelection,
@@ -11,7 +12,7 @@ import {GuideInspector} from './GuideInspector';
 import {isSequenceSectionSelection} from './inspector-selection';
 import {KeyframeInspector} from './KeyframeInspector';
 import {SequenceSelectionInspector} from './SequenceSelectionInspector';
-import {container} from './styles';
+import {container, selectedContainer} from './styles';
 
 const SelectedInspectorContent: React.FC<{
 	readonly selection: TimelineSelection;
@@ -46,9 +47,10 @@ const SelectedInspectorContent: React.FC<{
 });
 
 export const SelectedInspector: React.FC<{
+	readonly heading: React.ReactElement | null;
 	readonly selection: TimelineSelection;
 	readonly readOnlyStudio: boolean;
-}> = ({selection, readOnlyStudio}) => {
+}> = ({heading, selection, readOnlyStudio}) => {
 	const panel = useRef<HTMLDivElement>(null);
 	const transition = useRef<(() => void) | null>(null);
 	const [displayedSelection, setDisplayedSelection] = useState(selection);
@@ -100,16 +102,40 @@ export const SelectedInspector: React.FC<{
 		}
 	}, [selection]);
 
+	const content = (
+		<SelectedInspectorContent
+			selection={displayedSelection}
+			readOnlyStudio={readOnlyStudio}
+		/>
+	);
+
 	return (
 		<div
 			ref={panel}
 			style={container}
 			className="__remotion-inspector-viewport"
 		>
-			<SelectedInspectorContent
-				selection={displayedSelection}
-				readOnlyStudio={readOnlyStudio}
-			/>
+			{heading === null ? (
+				content
+			) : (
+				<div
+					key={
+						isSequenceSectionSelection(displayedSelection) &&
+						displayedSelection.type !== 'sequence-all-effects'
+							? 'sequence'
+							: displayedSelection.type
+					}
+					style={
+						displayedSelection.type === 'sequence-all-effects'
+							? container
+							: selectedContainer
+					}
+					className={VERTICAL_SCROLLBAR_CLASSNAME}
+				>
+					{heading}
+					{content}
+				</div>
+			)}
 		</div>
 	);
 };

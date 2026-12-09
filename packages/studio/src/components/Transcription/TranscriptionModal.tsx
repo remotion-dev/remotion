@@ -25,7 +25,6 @@ import {ModelsIcon} from '../../icons/models';
 import {TranscriptionIcon} from '../../icons/transcription';
 import type {TranscriptionModalState} from '../../state/modals';
 import {SetSelectedModalContext} from '../../state/modals';
-import {SidebarContext} from '../../state/sidebar';
 import {Button} from '../Button';
 import {Checkbox} from '../Checkbox';
 import {ElementLibraryFrame} from '../ElementLibraryFrame';
@@ -41,8 +40,6 @@ import {DismissableModal} from '../NewComposition/DismissableModal';
 import {RemotionInput} from '../NewComposition/RemInput';
 import {ValidationMessage} from '../NewComposition/ValidationMessage';
 import {showNotification} from '../Notifications/NotificationCenter';
-import {optionsSidebarTabs} from '../options-sidebar-tabs';
-import {persistSelectedOptionsSidebarPanel} from '../OptionsPanel';
 import {InfoBubble} from '../RenderModal/InfoBubble';
 import {input, label, optionRow, rightRow} from '../RenderModal/layout';
 import {NumberSetting} from '../RenderModal/NumberSetting';
@@ -61,6 +58,7 @@ import {
 import {RenderModalHr} from '../RenderModal/RenderModalHr';
 import {openInFileExplorer} from '../RenderQueue/actions';
 import {RenderQueueContext} from '../RenderQueue/context';
+import {useOpenRenderQueue} from '../RenderQueue/use-open-render-queue';
 import {useSettings} from '../SettingsContext';
 import {VerticalTab} from '../Tabs/vertical';
 import {useModelCacheStatus} from '../use-model-cache-status';
@@ -797,7 +795,7 @@ export const TranscriptionModal: React.FC<TranscriptionModalState> = ({
 	);
 	const {addCaptionJob, captionJobs} = useContext(RenderQueueContext);
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
-	const {setSidebarCollapsedState} = useContext(SidebarContext);
+	const openRenderQueue = useOpenRenderQueue();
 	const staticFiles = useStaticFiles();
 
 	useEffect(() => {
@@ -910,9 +908,7 @@ export const TranscriptionModal: React.FC<TranscriptionModalState> = ({
 			repetitionPenalty,
 			noRepeatNgramSize,
 		});
-		setSidebarCollapsedState({left: null, right: 'expanded'});
-		persistSelectedOptionsSidebarPanel('renders');
-		optionsSidebarTabs.current?.selectRendersPanel();
+		openRenderQueue();
 		setSelectedModal(null);
 	}, [
 		addCaptionJob,
@@ -933,7 +929,7 @@ export const TranscriptionModal: React.FC<TranscriptionModalState> = ({
 		selectedModel,
 		selectedTask,
 		setSelectedModal,
-		setSidebarCollapsedState,
+		openRenderQueue,
 		strideLengthInSeconds,
 		temperature,
 		topK,

@@ -64,6 +64,7 @@ import {
 	isPointerSessionRelease,
 	startCapturedPointerSession,
 } from '../../helpers/pointer-session';
+import {getStudioExperimentalNewLayout} from '../../helpers/studio-runtime-config';
 import {
 	buildTimelineTree,
 	flattenVisibleTreeNodes,
@@ -1526,7 +1527,10 @@ export const TimelineSelectionProvider: React.FC<{
 			invalidateDuplicatedElementSelection();
 			advanceTimelineSelectionRevision();
 
-			selectOptionsSidebarInspectorPanel();
+			if (!getStudioExperimentalNewLayout()) {
+				selectOptionsSidebarInspectorPanel();
+			}
+
 			expandParentsForSelectionItem(item);
 			if (options.reveal) {
 				requestRevealSelectionItem(item);
@@ -1569,7 +1573,7 @@ export const TimelineSelectionProvider: React.FC<{
 			invalidateDuplicatedElementSelection();
 			advanceTimelineSelectionRevision();
 
-			if (items.length > 0) {
+			if (items.length > 0 && !getStudioExperimentalNewLayout()) {
 				selectOptionsSidebarInspectorPanel();
 			}
 

@@ -32,7 +32,6 @@ import {
 	type SchemaFieldInfo,
 } from '../../helpers/timeline-layout';
 import {useRuntimeValues} from '../../helpers/use-runtime-values';
-import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
 import {InputDragger} from '../NewComposition/InputDragger';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {useDeleteKeyframes} from '../Timeline/call-delete-keyframe';
@@ -62,13 +61,13 @@ import {
 } from './common';
 import {clampInspectorKeyframeDisplayFrame} from './keyframe-inspector-frame';
 import {KeyframeEasingNavigator} from './KeyframeEasingNavigator';
+import {SelectedInspectorBody} from './SelectedInspectorBody';
 import {SequenceInspectorSections} from './SequenceInspectorHeader';
 import {
 	detailsBeforeInlineAction,
 	detailsWithInlineAction,
 	keyframeEditorRow,
 	keyframeEditorValue,
-	selectedContainer,
 } from './styles';
 import {useTrackForSelection} from './use-track-for-selection';
 
@@ -591,7 +590,7 @@ export const KeyframeInspector: React.FC<{
 	}
 
 	return (
-		<div style={selectedContainer} className={VERTICAL_SCROLLBAR_CLASSNAME}>
+		<SelectedInspectorBody>
 			<SequenceInspectorSections track={track} selection={null} />
 			<InspectorBackAction
 				disabled={parentSelection === null}
@@ -675,6 +674,6 @@ export const KeyframeInspector: React.FC<{
 					</InspectorQuickAction>
 				</InspectorQuickActionsSection>
 			</div>
-		</div>
+		</SelectedInspectorBody>
 	);
 };

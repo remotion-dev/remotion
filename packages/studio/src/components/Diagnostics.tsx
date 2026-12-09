@@ -3,7 +3,7 @@ import {createPortal} from 'react-dom';
 import {Internals} from 'remotion';
 import {
 	BACKGROUND,
-	BORDER_BLACK,
+	DIVIDER_BORDER,
 	LIGHT_TEXT,
 	LINE_COLOR,
 	WHITE,
@@ -160,7 +160,7 @@ const DiagnosticsWindow: React.FC = () => {
 					width: '100%',
 					padding: '10px 14px',
 					border: 'none',
-					borderBottom: BORDER_BLACK,
+					borderBottom: DIVIDER_BORDER,
 					backgroundColor: BACKGROUND,
 					cursor: 'default',
 					touchAction: 'none',

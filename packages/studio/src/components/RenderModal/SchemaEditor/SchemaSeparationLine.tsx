@@ -1,5 +1,6 @@
 import React, {useCallback, useMemo, useState} from 'react';
 import {
+	getDividerColor,
 	BACKGROUND,
 	LIGHT_TEXT,
 	LINE_COLOR,
@@ -19,7 +20,7 @@ import {getArrayElement} from './zod-schema-type';
 export const VERTICAL_GUIDE_HEIGHT = 24;
 
 const line: React.CSSProperties = {
-	borderBottom: '1px solid ' + LINE_COLOR,
+	borderBottom: `1px solid ${getDividerColor(LINE_COLOR)}`,
 };
 
 export const SchemaSeparationLine: React.FC = () => {
@@ -27,7 +28,7 @@ export const SchemaSeparationLine: React.FC = () => {
 };
 
 const arraySeparationLine: React.CSSProperties = {
-	borderBottom: '1px solid ' + LINE_COLOR,
+	borderBottom: `1px solid ${getDividerColor(LINE_COLOR)}`,
 	marginTop: -VERTICAL_GUIDE_HEIGHT / 2,
 	pointerEvents: 'none',
 	width: '100%',

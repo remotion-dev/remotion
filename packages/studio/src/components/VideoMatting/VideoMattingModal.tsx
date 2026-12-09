@@ -19,7 +19,6 @@ import {GearIcon} from '../../icons/gear';
 import {ModelsIcon} from '../../icons/models';
 import type {VideoMattingModalState} from '../../state/modals';
 import {SetSelectedModalContext} from '../../state/modals';
-import {SidebarContext} from '../../state/sidebar';
 import {Button} from '../Button';
 import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
 import {ModalHeader} from '../ModalHeader';
@@ -27,8 +26,6 @@ import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {Combobox} from '../NewComposition/ComboBox';
 import {DismissableModal} from '../NewComposition/DismissableModal';
 import {ValidationMessage} from '../NewComposition/ValidationMessage';
-import {optionsSidebarTabs} from '../options-sidebar-tabs';
-import {persistSelectedOptionsSidebarPanel} from '../OptionsPanel';
 import {
 	getDefaultOutputBaseName,
 	validatePublicOutputName,
@@ -49,6 +46,7 @@ import {
 import {RenderModalHr} from '../RenderModal/RenderModalHr';
 import {RenderModalOutputName} from '../RenderModal/RenderModalOutputName';
 import {RenderQueueContext} from '../RenderQueue/context';
+import {useOpenRenderQueue} from '../RenderQueue/use-open-render-queue';
 import {VerticalTab} from '../Tabs/vertical';
 import {useModelCacheStatus} from '../use-model-cache-status';
 import {useStaticFiles} from '../use-static-files';
@@ -133,7 +131,7 @@ export const VideoMattingModal: React.FC<VideoMattingModalState> = ({
 	const staticFiles = useStaticFiles();
 	const {addVideoMattingJob, videoMattingJobs} = useContext(RenderQueueContext);
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
-	const {setSidebarCollapsedState} = useContext(SidebarContext);
+	const openRenderQueue = useOpenRenderQueue();
 
 	useEffect(() => {
 		let cancelled = false;
@@ -225,9 +223,7 @@ export const VideoMattingModal: React.FC<VideoMattingModalState> = ({
 			videoBitrate,
 			target,
 		});
-		setSidebarCollapsedState({left: null, right: 'expanded'});
-		persistSelectedOptionsSidebarPanel('renders');
-		optionsSidebarTabs.current?.selectRendersPanel();
+		openRenderQueue();
 		setSelectedModal(null);
 	}, [
 		addVideoMattingJob,
@@ -237,7 +233,7 @@ export const VideoMattingModal: React.FC<VideoMattingModalState> = ({
 		outName,
 		model,
 		setSelectedModal,
-		setSidebarCollapsedState,
+		openRenderQueue,
 		src,
 		target,
 		videoBitrate,
