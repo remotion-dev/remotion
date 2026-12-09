@@ -232,7 +232,7 @@ const titleBarTabStyle: React.CSSProperties = {
 	borderRadius: WORKSPACE_CORNER_RADIUS,
 	display: 'flex',
 	alignItems: 'center',
-	padding: '0 23px 0 10px',
+	padding: '0 23px 0 8px',
 	textAlign: 'left',
 	cursor: 'default',
 	userSelect: 'none',
