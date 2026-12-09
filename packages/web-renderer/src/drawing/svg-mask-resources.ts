@@ -8,6 +8,7 @@ import {
 } from './raster-image-loader';
 import {
 	captureSvgTemplateStyle,
+	sourceRelativeLength,
 	svgVariablePattern,
 	type SvgTemplateStyle,
 } from './svg-template-css';
@@ -15,6 +16,52 @@ import {withScaffoldVisible} from './with-scaffold-visible';
 
 const computedStyleUrlPattern =
 	/url\((?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:\\.|[^)\\])*)\)/gi;
+
+// Preserve quoted text, URLs and identifiers while converting CSS dimensions.
+const variableTokens = new RegExp(
+	[
+		computedStyleUrlPattern.source,
+		/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\*[\s\S]*?\*\//.source,
+		sourceRelativeLength.source,
+		/(?:--|#|-?[a-z_\u0080-\uFFFF]|\\.)(?:[\w\u0080-\uFFFF-]|\\.)*/.source,
+	].join('|'),
+	'gi',
+);
+
+// Unregistered custom properties retain their CSS tokens. Measure page-relative
+// units beside the mounted instance, leaving em and percentages for the template.
+const resolveUseVariableLengths = (use: SVGUseElement, value: string) => {
+	if (!sourceRelativeLength.test(value)) return null;
+	const probe = use.ownerDocument.createElementNS(
+		'http://www.w3.org/2000/svg',
+		'rect',
+	);
+	probe.style.cssText = 'all:initial!important;display:none!important';
+	const scales = new Map<string, number>();
+	try {
+		const resolved = value.replace(
+			variableTokens,
+			(token, amount: string | undefined, unit: string | undefined) => {
+				if (!unit || !amount || !CSS.supports('width', `100${unit}`))
+					return token;
+				if (!probe.parentNode) use.parentNode!.appendChild(probe);
+				let scale = scales.get(unit);
+				if (scale === undefined) {
+					probe.style.setProperty('width', `100${unit}`, 'important');
+					const {width} = getComputedStyle(probe);
+					if (!width.endsWith('px')) return token;
+					scale = parseFloat(width) / 100;
+					scales.set(unit, scale);
+				}
+
+				return `${Number(amount) * scale}px`;
+			},
+		);
+		return resolved === value ? null : resolved;
+	} finally {
+		probe.remove();
+	}
+};
 
 // Compatibility path for stylesheets that cannot be replayed in the SVG.
 // A template referenced by <use> inherits from the instance. Perturbing its
@@ -70,6 +117,7 @@ const geometryProperties = [
 const templateProperties = new Set<string>([
 	...inheritedPaint,
 	...geometryProperties,
+	'marker',
 ]);
 const getFixedTemplatePaint = (source: SVGElement, elements: Element[]) => {
 	const parent = source.parentElement;
@@ -427,7 +475,14 @@ export const appendMaskResources = async (
 				}
 
 				for (const [source, copy] of nodes) {
-					let value = source.style.getPropertyValue(property);
+					const resolved =
+						!templateStyles.has(root) && source instanceof SVGUseElement
+							? resolveUseVariableLengths(
+									source,
+									getComputedStyle(source).getPropertyValue(property),
+								)
+							: null;
+					let value = resolved ?? source.style.getPropertyValue(property);
 					if (value) {
 						for (const match of value.matchAll(svgVariablePattern))
 							customProperties.add(match[1]);

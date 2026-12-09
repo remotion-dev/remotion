@@ -7,8 +7,29 @@ export type SvgTemplateStyle = {
 };
 
 // Root-font, viewport and container units would resolve against the capture SVG.
-const sourceRelativeLength =
-	/[.\d](?:r(?:em|ex|ch|cap|ic|lh)|[sld]?v(?:w|h|min|max|i|b)|cq(?:w|h|i|b|min|max))\b/i;
+export const sourceRelativeLength =
+	/([+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?)(r(?:em|ex|ch|cap|ic|lh)|[sld]?v(?:w|h|min|max|i|b)|cq(?:w|h|i|b|min|max))(?![\w-])/i;
+
+const templateStyleNames = (
+	style: CSSStyleDeclaration,
+	properties: ReadonlySet<string>,
+) => {
+	const names = Array.from(style).filter(
+		(name) => properties.has(name) || name.startsWith('--'),
+	);
+	// CSSOM exposes empty longhands for marker: var(...). The shorthand still
+	// contains the authored expression and must participate in URL discovery.
+	if (style.getPropertyValue('marker').includes('var('))
+		return [
+			'marker',
+			...names.filter(
+				(name) =>
+					name !== 'marker' &&
+					(!name.startsWith('marker-') || style.getPropertyValue(name)),
+			),
+		];
+	return names;
+};
 
 // The SVG image can cascade authored declarations on each <use> instance.
 // Return null when copying a sheet would lose its source selector context.
@@ -47,6 +68,7 @@ export const captureSvgTemplateStyle = ({
 				return null;
 	}
 
+	const registered = new Set<string>();
 	const references = new Set<SVGElement>();
 	const variables = new Set<string>();
 	const variableValues = new Map<string, Set<string>>();
@@ -84,12 +106,8 @@ export const captureSvgTemplateStyle = ({
 			if (rule instanceof CSSStyleRule) {
 				// Nested selectors can match outside their parent's subject.
 				if (rule.cssRules?.length) return null;
-				const names = Array.from(rule.style).filter(
-					(name) => properties.has(name) || name.startsWith('--'),
-				);
-				const reset =
-					rule.style.getPropertyValue('all') ||
-					rule.style.getPropertyValue('font').includes('var(');
+				const names = templateStyleNames(rule.style, properties);
+				const reset = rule.style.getPropertyValue('all');
 				if (!names.length && !reset) continue;
 				const selectors: string[] = [];
 				for (const selector of splitAtTopLevel(rule.selectorText, ',')) {
@@ -117,7 +135,7 @@ export const captureSvgTemplateStyle = ({
 				declarations.cssText = '';
 				for (const name of names) {
 					const value = rule.style.getPropertyValue(name);
-					if (sourceRelativeLength.test(value)) return null;
+					if (!value || sourceRelativeLength.test(value)) return null;
 					declarations.setProperty(
 						name,
 						snapshotValue(name, value, rule.parentStyleSheet?.href ?? null),
@@ -150,11 +168,14 @@ export const captureSvgTemplateStyle = ({
 				rule instanceof view.CSSLayerStatementRule
 			) {
 				css += rule.cssText;
+			} else if (view.CSSPropertyRule && rule instanceof view.CSSPropertyRule) {
+				registered.add(rule.name);
 			} else if (
 				rule instanceof CSSImportRule ||
-				('cssRules' in rule && !(rule instanceof CSSKeyframesRule)) ||
-				rule instanceof CSSNamespaceRule ||
-				(view.CSSPropertyRule && rule instanceof view.CSSPropertyRule)
+				('cssRules' in rule &&
+					!(rule instanceof CSSKeyframesRule) &&
+					!(rule instanceof CSSPageRule)) ||
+				rule instanceof CSSNamespaceRule
 			) {
 				return null;
 			}
@@ -196,8 +217,7 @@ export const captureSvgTemplateStyle = ({
 			if (rebased !== value) copy.setAttribute(name, rebased);
 		}
 
-		for (const name of element.style) {
-			if (!properties.has(name) && !name.startsWith('--')) continue;
+		for (const name of templateStyleNames(element.style, properties)) {
 			const value = element.style.getPropertyValue(name);
 			const rebased = snapshotValue(name, value, null);
 			if (rebased !== value)
@@ -206,6 +226,16 @@ export const captureSvgTemplateStyle = ({
 					rebased,
 					element.style.getPropertyPriority(name),
 				);
+		}
+	}
+
+	// Registered properties may have a typed initial value or disable inheritance.
+	// Keep the mounted snapshot when a template actually consumes one.
+	for (const variable of variables) {
+		if (registered.has(variable)) return null;
+		for (const value of variableValues.get(variable) ?? []) {
+			for (const match of value.matchAll(svgVariablePattern))
+				variables.add(match[1]);
 		}
 	}
 
