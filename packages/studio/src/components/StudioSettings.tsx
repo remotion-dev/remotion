@@ -605,17 +605,13 @@ export const StudioSettings: React.FC = () => {
 				<div style={rightRow}>
 					<Checkbox
 						inputId="remotion-setting-experimentalNewLayout-control"
-						checked={
-							settings.experimentalNewLayout ??
-							studioRuntimeConfig.experimentalNewLayout ??
-							false
-						}
+						checked={settings.experimentalNewLayout === true}
 						name={settingsCatalog.experimentalNewLayout.name}
 						onChange={(event) =>
 							changeSetting(
 								'experimentalNewLayout',
 								'setExperimentalNewLayout',
-								event.target.checked,
+								event.target.checked ? true : null,
 							)
 						}
 					/>

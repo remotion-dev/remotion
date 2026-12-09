@@ -240,22 +240,26 @@ export const updateConfigFile = ({
 	let changed = false;
 	const ast = parseAst(configContents);
 	const lineTerminator = configContents.includes('\r\n') ? '\r\n' : '\n';
-	const writesLayout = updates.some(
-		(update) =>
-			update.type === 'set' && update.setter === 'setExperimentalNewLayout',
+	const layoutUpdate = updates.find(
+		(update) => update.setter === 'setExperimentalNewLayout',
 	);
+	const layoutBindings = new Set<string>();
 	let configBinding: string | null = null;
 	let commonJsBinding: string | null = null;
 	for (const statement of ast.program.body) {
-		if (writesLayout && t.isVariableDeclaration(statement)) {
+		if (layoutUpdate && t.isVariableDeclaration(statement)) {
 			for (const declaration of statement.declarations) {
-				commonJsBinding ??= getCommonJsConfigBinding(declaration);
+				const name = getCommonJsConfigBinding(declaration);
+				if (name !== null) {
+					commonJsBinding ??= name;
+					layoutBindings.add(name);
+				}
 			}
 		}
 
 		if (
 			statement.type !== 'ImportDeclaration' ||
-			(writesLayout && statement.importKind === 'type') ||
+			(layoutUpdate && statement.importKind === 'type') ||
 			statement.source.value !== '@remotion/cli/config'
 		) {
 			continue;
@@ -264,17 +268,18 @@ export const updateConfigFile = ({
 		for (const specifier of statement.specifiers) {
 			if (
 				specifier.type === 'ImportSpecifier' &&
-				(!writesLayout || specifier.importKind !== 'type') &&
+				(!layoutUpdate || specifier.importKind !== 'type') &&
 				specifier.imported.type === 'Identifier' &&
 				specifier.imported.name === 'Config'
 			) {
 				configBinding = specifier.local.name;
+				layoutBindings.add(configBinding);
 			}
 		}
 	}
 
 	configBinding ??= commonJsBinding;
-	if (configBinding === null && writesLayout) {
+	if (configBinding === null && layoutUpdate?.type === 'set') {
 		const {scope} = new recast.types.NodePath(ast.program);
 		let name = 'Config';
 		let suffix = 2;
@@ -302,7 +307,6 @@ export const updateConfigFile = ({
 				expression.callee.type !== 'MemberExpression' ||
 				expression.callee.computed ||
 				expression.callee.object.type !== 'Identifier' ||
-				expression.callee.object.name !== configBinding ||
 				expression.callee.property.type !== 'Identifier'
 			) {
 				this.traverse(path);
@@ -310,6 +314,25 @@ export const updateConfigFile = ({
 			}
 
 			const setter = expression.callee.property.name;
+			const binding = expression.callee.object.name;
+			const deletesLayout =
+				layoutUpdate?.type === 'delete' && setter === layoutUpdate.setter;
+			if (deletesLayout) {
+				const scope = path.scope.lookup(binding);
+				if (
+					!layoutBindings.has(binding) ||
+					scope?.path.node !== ast.program ||
+					(path.parent.node.type !== 'Program' &&
+						scope.getBindings()[binding].length !== 1)
+				) {
+					this.traverse(path);
+					return;
+				}
+			} else if (binding !== configBinding) {
+				this.traverse(path);
+				return;
+			}
+
 			if (setter === 'addElementLibrary') {
 				const argument = expression.arguments[0];
 				if (argument?.type === 'ObjectExpression') {
@@ -359,9 +382,16 @@ export const updateConfigFile = ({
 			if (
 				setters.has(setter) &&
 				(setter !== 'setExperimentalNewLayout' ||
+					deletesLayout ||
 					path.parent.node.type === 'Program')
 			) {
-				path.prune();
+				if (deletesLayout && !Array.isArray(path.parentPath.value)) {
+					// Preserve the surrounding condition or loop body.
+					path.replace(t.blockStatement([]));
+				} else {
+					path.prune();
+				}
+
 				changed = true;
 				return false;
 			}
