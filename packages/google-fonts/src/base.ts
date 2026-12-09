@@ -252,7 +252,10 @@ export const loadFonts = (
 						continueRender(handle);
 					},
 				);
-				promise.then(fontLoad.finish, fontLoad.fail);
+				promise.then(fontLoad.finish, (error: unknown) => {
+					fontLoad.fail(error);
+					continueRender(handle);
+				});
 				previousAdded = promise.catch(() => undefined);
 				loadedFonts[fontKey] = promise;
 				promises.push(promise);
@@ -416,7 +419,10 @@ export const loadVariableFonts = (
 				continueRender(handle);
 			},
 		);
-		promise.then(fontLoad.finish, fontLoad.fail);
+		promise.then(fontLoad.finish, (error: unknown) => {
+			fontLoad.fail(error);
+			continueRender(handle);
+		});
 		previousAdded = promise.catch(() => undefined);
 		loadedFonts[fontKey] = promise;
 		promises.push(promise);
