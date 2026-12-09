@@ -5,7 +5,7 @@ import {
 	removeKeyframeFromPropStatus,
 } from '@remotion/studio-shared';
 import type {CanUpdateSequencePropStatus, DragOverrideValue} from 'remotion';
-import type {CanvasKeyframeChange} from './keyframes';
+import type {EditorKeyframeChange} from './keyframes';
 
 /**
  * Shows a keyframe change on the canvas before the source is updated: how the
@@ -13,12 +13,12 @@ import type {CanvasKeyframeChange} from './keyframes';
  * `null` when the operation does not apply to the prop, for example an
  * easing of a prop that is not keyframed.
  */
-export const getCanvasKeyframeChangeOptimisticValue = ({
+export const getEditorKeyframeChangeOptimisticValue = ({
 	propStatus,
 	change,
 }: {
 	readonly propStatus: CanUpdateSequencePropStatus;
-	readonly change: CanvasKeyframeChange;
+	readonly change: EditorKeyframeChange;
 }): DragOverrideValue | null => {
 	const {operation} = change;
 	if (operation.type === 'add') {

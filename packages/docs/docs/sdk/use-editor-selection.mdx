@@ -1,0 +1,53 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-use-editor-selection.png
+title: useEditorSelection()
+crumb: '@remotion/sdk'
+---
+
+# useEditorSelection()<AvailableFrom v="4.0.527" />
+
+Subscribes a React component to a canvas selection controller.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```tsx title="SelectionCount.tsx"
+import {useEditorSelection, type EditorController} from '@remotion/sdk';
+
+export const SelectionCount = ({controller}: {controller: EditorController}) => {
+  const {selectedItems} = useEditorSelection(controller.selection);
+  return <span>{selectedItems.length} selected</span>;
+};
+```
+
+## Parameter
+
+### controller
+
+A `EditorSelectionController`, usually `controller.selection` from [`useEditorController()`](/docs/sdk/use-editor-controller).
+
+## Return value
+
+A `EditorSelectionSnapshot` with the following properties.
+
+### selectedItems
+
+A readonly array of `EditorSelectionItem` values. An item has a `type` discriminator. The `sequence` variant contains `nodePathInfo`; other variants represent a sequence property, effect, keyframe, easing segment, or guide. Use [`getEditorSelectionItemKey()`](/docs/sdk/get-editor-selection-item-key) to compare items by identity.
+
+### anchor
+
+The `EditorSelectionItem` used as the starting point for a subsequent Shift selection, or `null` when there is no anchor.
+
+The controller's `select()` method accepts `shiftKey`, `toggleKey`, and the ordered selectable items. See [`createEditorController()`](/docs/sdk/create-editor-controller#select).
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`createEditorController()`](/docs/sdk/create-editor-controller)
+- [`getEditorSelectionItemKey()`](/docs/sdk/get-editor-selection-item-key)

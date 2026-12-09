@@ -1,6 +1,6 @@
 "use client";
 
-import { getCanvasSelectionItemKey, useCanvasSelection } from "@remotion/sdk";
+import { getEditorSelectionItemKey, useEditorSelection } from "@remotion/sdk";
 import React, { useMemo } from "react";
 import { Button } from "../../components/ui/button";
 import {
@@ -25,15 +25,15 @@ import { RendersPanel } from "../render/renders-panel";
 
 const SelectionInspector: React.FC = () => {
   const { host, layers, actions } = useEditor();
-  const selection = useCanvasSelection(
+  const selection = useEditorSelection(
     host?.controller.selection ?? fallbackSelectionController,
   );
   const selectedLayers = useMemo(() => {
     const keys = new Set(
-      selection.selectedItems.map(getCanvasSelectionItemKey),
+      selection.selectedItems.map(getEditorSelectionItemKey),
     );
     return layers.filter((layer) =>
-      keys.has(getCanvasSelectionItemKey(layer.selectionItem)),
+      keys.has(getEditorSelectionItemKey(layer.selectionItem)),
     );
   }, [layers, selection.selectedItems]);
   const selectedEasings = getSelectedEasings(selection.selectedItems);
@@ -42,7 +42,7 @@ const SelectionInspector: React.FC = () => {
   if (selectedKeyframes.length > 0) {
     return (
       <KeyframeInspector
-        key={selectedKeyframes.map(getCanvasSelectionItemKey).join("\n")}
+        key={selectedKeyframes.map(getEditorSelectionItemKey).join("\n")}
         items={selectedKeyframes}
         easingCount={selectedEasings.length}
       />
@@ -52,7 +52,7 @@ const SelectionInspector: React.FC = () => {
   if (selectedEasings.length > 0) {
     return (
       <EasingInspector
-        key={selectedEasings.map(getCanvasSelectionItemKey).join("\n")}
+        key={selectedEasings.map(getEditorSelectionItemKey).join("\n")}
         items={selectedEasings}
       />
     );
@@ -65,7 +65,7 @@ const SelectionInspector: React.FC = () => {
   if (selectedLayers.length === 1) {
     return (
       <LayerInspector
-        key={getCanvasSelectionItemKey(selectedLayers[0].selectionItem)}
+        key={getEditorSelectionItemKey(selectedLayers[0].selectionItem)}
         layer={selectedLayers[0]}
       />
     );

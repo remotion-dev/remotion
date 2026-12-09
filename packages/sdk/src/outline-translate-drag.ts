@@ -8,11 +8,11 @@ import type {
 } from 'remotion';
 import {Internals} from 'remotion';
 import {getKeyframeLocalFrame, getKeyframeSourceFrame} from './keyframe-frames';
-import type {CanvasOutline} from './outline-geometry';
+import type {EditorOutline} from './outline-geometry';
 import {
-	findCanvasOutlineSnap,
-	type CanvasOutlineSnapPoint,
-	type CanvasOutlineSnapTarget,
+	findEditorOutlineSnap,
+	type EditorOutlineSnapPoint,
+	type EditorOutlineSnapTarget,
 } from './outline-snap';
 import {
 	isPointerSessionRelease,
@@ -20,15 +20,15 @@ import {
 } from './pointer-session';
 import {parseTranslateWithUnits, serializeTranslate} from './translate-value';
 
-export const canvasTranslateFieldKey = 'style.translate';
-export const canvasOutlineDragThresholdPx = 4;
+export const editorTranslateFieldKey = 'style.translate';
+export const editorOutlineDragThresholdPx = 4;
 
-export type CanvasOutlineTranslatePropStatus =
+export type EditorOutlineTranslatePropStatus =
 	| CanUpdateSequencePropStatusStatic
 	| CanUpdateSequencePropStatusKeyframed;
 
 /** A sequence whose `style.translate` is moved by a drag or a keyboard nudge. */
-export type CanvasOutlineTranslateTarget = {
+export type EditorOutlineTranslateTarget = {
 	readonly nodePath: SequencePropsSubscriptionKey;
 	readonly schema: InteractivitySchema;
 	readonly fieldDefault: string | undefined;
@@ -37,15 +37,15 @@ export type CanvasOutlineTranslateTarget = {
 	 * is unknown: the movement then starts from the runtime value and results
 	 * in a static value.
 	 */
-	readonly propStatus: CanvasOutlineTranslatePropStatus | null;
+	readonly propStatus: EditorOutlineTranslatePropStatus | null;
 	/** The translate prop of the mounted element, the origin when `propStatus` is null. */
 	readonly runtimeValue: unknown;
 	readonly keyframeDisplayOffset: number;
 	readonly keyframePlaybackRate: number;
 };
 
-export type CanvasOutlineTranslateDragState<
-	Target extends CanvasOutlineTranslateTarget = CanvasOutlineTranslateTarget,
+export type EditorOutlineTranslateDragState<
+	Target extends EditorOutlineTranslateTarget = EditorOutlineTranslateTarget,
 > = {
 	readonly defaultValue: string | null;
 	readonly key: string;
@@ -56,7 +56,7 @@ export type CanvasOutlineTranslateDragState<
 	readonly target: Target;
 };
 
-export type CanvasOutlineStaticDragChange = {
+export type EditorOutlineStaticDragChange = {
 	readonly type: 'static';
 	readonly fileName: string;
 	readonly nodePath: SequencePropsSubscriptionKey;
@@ -66,7 +66,7 @@ export type CanvasOutlineStaticDragChange = {
 	readonly schema: InteractivitySchema;
 };
 
-export type CanvasOutlineKeyframedDragChange = {
+export type EditorOutlineKeyframedDragChange = {
 	readonly type: 'keyframed';
 	readonly fileName: string;
 	readonly nodePath: SequencePropsSubscriptionKey;
@@ -76,12 +76,12 @@ export type CanvasOutlineKeyframedDragChange = {
 	readonly schema: InteractivitySchema;
 };
 
-export type CanvasOutlineDragChange =
-	| CanvasOutlineStaticDragChange
-	| CanvasOutlineKeyframedDragChange;
+export type EditorOutlineDragChange =
+	| EditorOutlineStaticDragChange
+	| EditorOutlineKeyframedDragChange;
 
-export const getCanvasOutlineTranslateDragStates = <
-	Target extends CanvasOutlineTranslateTarget,
+export const getEditorOutlineTranslateDragStates = <
+	Target extends EditorOutlineTranslateTarget,
 >({
 	dragTargets,
 	getDragOverrides,
@@ -90,10 +90,10 @@ export const getCanvasOutlineTranslateDragStates = <
 	readonly dragTargets: readonly Target[];
 	readonly getDragOverrides: GetDragOverrides;
 	readonly timelinePosition: number;
-}): CanvasOutlineTranslateDragState<Target>[] => {
+}): EditorOutlineTranslateDragState<Target>[] => {
 	return dragTargets.flatMap((target) => {
 		const dragOverrideValue = (getDragOverrides(target.nodePath) ?? {})[
-			canvasTranslateFieldKey
+			editorTranslateFieldKey
 		];
 		const sourceFrame = getKeyframeSourceFrame({
 			displayFrame: timelinePosition,
@@ -143,12 +143,12 @@ export const getCanvasOutlineTranslateDragStates = <
 	});
 };
 
-export const getCanvasOutlineTranslateDragValues = ({
+export const getEditorOutlineTranslateDragValues = ({
 	dragStates,
 	deltaX,
 	deltaY,
 }: {
-	readonly dragStates: readonly CanvasOutlineTranslateDragState[];
+	readonly dragStates: readonly EditorOutlineTranslateDragState[];
 	readonly deltaX: number;
 	readonly deltaY: number;
 }): Map<string, string> => {
@@ -164,7 +164,7 @@ export const getCanvasOutlineTranslateDragValues = ({
 	);
 };
 
-export const applyCanvasOutlineDragAxisLock = ({
+export const applyEditorOutlineDragAxisLock = ({
 	deltaX,
 	deltaY,
 	axisLocked,
@@ -184,24 +184,24 @@ export const applyCanvasOutlineDragAxisLock = ({
 	return {deltaX: 0, deltaY};
 };
 
-export const isCanvasOutlineDragPastThreshold = ({
+export const isEditorOutlineDragPastThreshold = ({
 	deltaX,
 	deltaY,
 }: {
 	readonly deltaX: number;
 	readonly deltaY: number;
 }) => {
-	return Math.hypot(deltaX, deltaY) >= canvasOutlineDragThresholdPx;
+	return Math.hypot(deltaX, deltaY) >= editorOutlineDragThresholdPx;
 };
 
-export const getCanvasOutlineTranslateDragChanges = ({
+export const getEditorOutlineTranslateDragChanges = ({
 	dragStates,
 	lastValues,
 }: {
-	readonly dragStates: readonly CanvasOutlineTranslateDragState[];
+	readonly dragStates: readonly EditorOutlineTranslateDragState[];
 	readonly lastValues: ReadonlyMap<string, string>;
-}): CanvasOutlineDragChange[] => {
-	const changes: CanvasOutlineDragChange[] = [];
+}): EditorOutlineDragChange[] => {
+	const changes: EditorOutlineDragChange[] = [];
 
 	for (const dragState of dragStates) {
 		const value = lastValues.get(dragState.key);
@@ -224,7 +224,7 @@ export const getCanvasOutlineTranslateDragChanges = ({
 				type: 'keyframed',
 				fileName: dragState.target.nodePath.absolutePath,
 				nodePath: dragState.target.nodePath,
-				fieldKey: canvasTranslateFieldKey,
+				fieldKey: editorTranslateFieldKey,
 				sourceFrame: dragState.sourceFrame,
 				value,
 				schema: dragState.target.schema,
@@ -251,7 +251,7 @@ export const getCanvasOutlineTranslateDragChanges = ({
 			type: 'static',
 			fileName: dragState.target.nodePath.absolutePath,
 			nodePath: dragState.target.nodePath,
-			fieldKey: canvasTranslateFieldKey,
+			fieldKey: editorTranslateFieldKey,
 			value,
 			defaultValue: dragState.defaultValue,
 			schema: dragState.target.schema,
@@ -261,7 +261,7 @@ export const getCanvasOutlineTranslateDragChanges = ({
 	return changes;
 };
 
-export const clearCanvasOutlineOptimisticValues = ({
+export const clearEditorOutlineOptimisticValues = ({
 	clearDragOverrides,
 	dragStates,
 }: {
@@ -275,11 +275,11 @@ export const clearCanvasOutlineOptimisticValues = ({
 	}
 };
 
-export type CanvasOutlineNudgeDirection = 'left' | 'right' | 'up' | 'down';
+export type EditorOutlineNudgeDirection = 'left' | 'right' | 'up' | 'down';
 
-export const getCanvasOutlineNudgeDirection = (
+export const getEditorOutlineNudgeDirection = (
 	key: string,
-): CanvasOutlineNudgeDirection | null => {
+): EditorOutlineNudgeDirection | null => {
 	if (key === 'ArrowLeft') {
 		return 'left';
 	}
@@ -299,18 +299,18 @@ export const getCanvasOutlineNudgeDirection = (
 	return null;
 };
 
-export const getCanvasOutlineNudgeDelta = ({
+export const getEditorOutlineNudgeDelta = ({
 	direction,
 	shiftKey,
 }: {
-	readonly direction: CanvasOutlineNudgeDirection;
+	readonly direction: EditorOutlineNudgeDirection;
 	readonly shiftKey: boolean;
 }) => {
 	const increment = shiftKey ? 10 : 1;
 	return direction === 'left' || direction === 'up' ? -increment : increment;
 };
 
-export const getCanvasOutlineNudgeDeltas = ({
+export const getEditorOutlineNudgeDeltas = ({
 	deltaX,
 	deltaY,
 	direction,
@@ -318,10 +318,10 @@ export const getCanvasOutlineNudgeDeltas = ({
 }: {
 	readonly deltaX: number;
 	readonly deltaY: number;
-	readonly direction: CanvasOutlineNudgeDirection;
+	readonly direction: EditorOutlineNudgeDirection;
 	readonly shiftKey: boolean;
 }) => {
-	const delta = getCanvasOutlineNudgeDelta({direction, shiftKey});
+	const delta = getEditorOutlineNudgeDelta({direction, shiftKey});
 
 	if (direction === 'left' || direction === 'right') {
 		return {deltaX: deltaX + delta, deltaY};
@@ -331,47 +331,47 @@ export const getCanvasOutlineNudgeDeltas = ({
 };
 
 /** The accumulated movement of one drag or one run of keyboard nudges. */
-export type CanvasOutlineTranslateSession<
-	Target extends CanvasOutlineTranslateTarget = CanvasOutlineTranslateTarget,
+export type EditorOutlineTranslateSession<
+	Target extends EditorOutlineTranslateTarget = EditorOutlineTranslateTarget,
 > = {
-	readonly dragStates: readonly CanvasOutlineTranslateDragState<Target>[];
+	readonly dragStates: readonly EditorOutlineTranslateDragState<Target>[];
 	deltaX: number;
 	deltaY: number;
 	lastValues: ReadonlyMap<string, string>;
 };
 
-export const createCanvasOutlineTranslateSession = <
-	Target extends CanvasOutlineTranslateTarget,
+export const createEditorOutlineTranslateSession = <
+	Target extends EditorOutlineTranslateTarget,
 >(
-	dragStates: readonly CanvasOutlineTranslateDragState<Target>[],
-): CanvasOutlineTranslateSession<Target> => ({
+	dragStates: readonly EditorOutlineTranslateDragState<Target>[],
+): EditorOutlineTranslateSession<Target> => ({
 	dragStates,
 	deltaX: 0,
 	deltaY: 0,
 	lastValues: new Map(),
 });
 
-export type SetCanvasOptimisticValues = (
+export type SetEditorOptimisticValues = (
 	nodePath: SequencePropsSubscriptionKey,
 	key: string,
 	value: DragOverrideValue,
 ) => void;
 
 /** Moves every sequence of the session and previews them as optimistic values. */
-export const applyCanvasOutlineTranslateDelta = ({
+export const applyEditorOutlineTranslateDelta = ({
 	session,
 	deltaX,
 	deltaY,
 	setDragOverrides,
 }: {
-	readonly session: CanvasOutlineTranslateSession;
+	readonly session: EditorOutlineTranslateSession;
 	readonly deltaX: number;
 	readonly deltaY: number;
-	readonly setDragOverrides: SetCanvasOptimisticValues;
+	readonly setDragOverrides: SetEditorOptimisticValues;
 }) => {
 	session.deltaX = deltaX;
 	session.deltaY = deltaY;
-	session.lastValues = getCanvasOutlineTranslateDragValues({
+	session.lastValues = getEditorOutlineTranslateDragValues({
 		dragStates: session.dragStates,
 		deltaX,
 		deltaY,
@@ -385,7 +385,7 @@ export const applyCanvasOutlineTranslateDelta = ({
 		const {propStatus} = dragState.target;
 		setDragOverrides(
 			dragState.target.nodePath,
-			canvasTranslateFieldKey,
+			editorTranslateFieldKey,
 			propStatus?.status === 'keyframed'
 				? Internals.makeKeyframedDragOverride({
 						status: propStatus,
@@ -397,40 +397,40 @@ export const applyCanvasOutlineTranslateDelta = ({
 	}
 };
 
-export type CanvasOutlineTranslateDragSnapping = {
+export type EditorOutlineTranslateDragSnapping = {
 	/** The outlines being moved, in overlay pixels. */
-	readonly outlines: readonly CanvasOutline[];
-	readonly getTargets: () => readonly CanvasOutlineSnapTarget[];
+	readonly outlines: readonly EditorOutline[];
+	readonly getTargets: () => readonly EditorOutlineSnapTarget[];
 	readonly onSnapPointsChange: (
-		snapPoints: readonly CanvasOutlineSnapPoint[],
+		snapPoints: readonly EditorOutlineSnapPoint[],
 	) => void;
 	/** Whether holding Command or Ctrl while dragging bypasses snapping. */
 	readonly modifierDisablesSnapping: boolean;
 };
 
-export type CanvasOutlineTranslateDragEnd<
-	Target extends CanvasOutlineTranslateTarget,
+export type EditorOutlineTranslateDragEnd<
+	Target extends EditorOutlineTranslateTarget,
 > = {
 	/**
 	 * The values that differ from the source. Empty when the pointer did not
 	 * move past the drag threshold or returned to the start; the optimistic values
 	 * are cleared in that case. Otherwise, persist the changes and clear the
-	 * optimistic values with `clearCanvasOutlineOptimisticValues()`.
+	 * optimistic values with `clearEditorOutlineOptimisticValues()`.
 	 */
-	readonly changes: readonly CanvasOutlineDragChange[];
+	readonly changes: readonly EditorOutlineDragChange[];
 	readonly dragged: boolean;
 	/** False when the gesture was cancelled, e.g. by the window losing focus. */
 	readonly released: boolean;
-	readonly session: CanvasOutlineTranslateSession<Target>;
+	readonly session: EditorOutlineTranslateSession<Target>;
 };
 
 /**
  * Moves the sequences of the drag states with the pointer. Shift locks the
- * dominant axis, the movement starts after `canvasOutlineDragThresholdPx`.
+ * dominant axis, the movement starts after `editorOutlineDragThresholdPx`.
  * Returns a function that cancels the gesture.
  */
-export const startCanvasOutlineTranslateDrag = <
-	Target extends CanvasOutlineTranslateTarget,
+export const startEditorOutlineTranslateDrag = <
+	Target extends EditorOutlineTranslateTarget,
 >({
 	event,
 	captureTarget,
@@ -447,16 +447,16 @@ export const startCanvasOutlineTranslateDrag = <
 		'button' | 'pointerId' | 'clientX' | 'clientY' | 'metaKey' | 'ctrlKey'
 	>;
 	readonly captureTarget: Element;
-	readonly dragStates: readonly CanvasOutlineTranslateDragState<Target>[];
+	readonly dragStates: readonly EditorOutlineTranslateDragState<Target>[];
 	/** Overlay pixels per composition pixel. */
 	readonly scale: number;
-	readonly snapping: CanvasOutlineTranslateDragSnapping | null;
-	readonly setDragOverrides: SetCanvasOptimisticValues;
+	readonly snapping: EditorOutlineTranslateDragSnapping | null;
+	readonly setDragOverrides: SetEditorOptimisticValues;
 	readonly clearDragOverrides: (nodePath: SequencePropsSubscriptionKey) => void;
 	readonly onDragStart: () => void;
-	readonly onDragEnd: (end: CanvasOutlineTranslateDragEnd<Target>) => void;
+	readonly onDragEnd: (end: EditorOutlineTranslateDragEnd<Target>) => void;
 }): (() => void) => {
-	const session = createCanvasOutlineTranslateSession(dragStates);
+	const session = createEditorOutlineTranslateSession(dragStates);
 	const startPointerX = event.clientX;
 	const startPointerY = event.clientY;
 	let currentPointerX = startPointerX;
@@ -466,14 +466,14 @@ export const startCanvasOutlineTranslateDrag = <
 	let snappingDisabled =
 		snapping?.modifierDisablesSnapping === true &&
 		(event.metaKey || event.ctrlKey);
-	let snapTargets: readonly CanvasOutlineSnapTarget[] | null = null;
+	let snapTargets: readonly EditorOutlineSnapTarget[] | null = null;
 
 	const update = () => {
 		const screenDeltaX = currentPointerX - startPointerX;
 		const screenDeltaY = currentPointerY - startPointerY;
 		if (!dragStarted) {
 			if (
-				!isCanvasOutlineDragPastThreshold({
+				!isEditorOutlineDragPastThreshold({
 					deltaX: screenDeltaX,
 					deltaY: screenDeltaY,
 				})
@@ -490,7 +490,7 @@ export const startCanvasOutlineTranslateDrag = <
 				? 'horizontal'
 				: 'vertical'
 			: null;
-		let {deltaX, deltaY} = applyCanvasOutlineDragAxisLock({
+		let {deltaX, deltaY} = applyEditorOutlineDragAxisLock({
 			deltaX: screenDeltaX / scale,
 			deltaY: screenDeltaY / scale,
 			axisLocked,
@@ -498,7 +498,7 @@ export const startCanvasOutlineTranslateDrag = <
 
 		if (snapping !== null && !snappingDisabled) {
 			snapTargets ??= snapping.getTargets();
-			const snapResult = findCanvasOutlineSnap({
+			const snapResult = findEditorOutlineSnap({
 				allowX: axisLockedDirection !== 'vertical',
 				allowY: axisLockedDirection !== 'horizontal',
 				deltaX,
@@ -514,7 +514,7 @@ export const startCanvasOutlineTranslateDrag = <
 			snapping?.onSnapPointsChange([]);
 		}
 
-		applyCanvasOutlineTranslateDelta({
+		applyEditorOutlineTranslateDelta({
 			session,
 			deltaX,
 			deltaY,
@@ -556,12 +556,12 @@ export const startCanvasOutlineTranslateDrag = <
 				snapping?.onSnapPointsChange([]);
 			}
 
-			const changes = getCanvasOutlineTranslateDragChanges({
+			const changes = getEditorOutlineTranslateDragChanges({
 				dragStates: session.dragStates,
 				lastValues: session.lastValues,
 			});
 			if (changes.length === 0) {
-				clearCanvasOutlineOptimisticValues({
+				clearEditorOutlineOptimisticValues({
 					clearDragOverrides,
 					dragStates: session.dragStates,
 				});

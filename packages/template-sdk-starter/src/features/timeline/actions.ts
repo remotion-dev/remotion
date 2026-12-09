@@ -1,11 +1,11 @@
 import {
-  getCanvasKeyframeChangeOptimisticValue,
-  getCanvasKeyframeToggle,
-  getCanvasKeyframeValueChange,
-  getCanvasSelectionItemKey,
-  type CanvasKeyframeChange,
-  type CanvasKeyframeEasing,
-  type CanvasSelectionInteraction,
+  getEditorKeyframeChangeOptimisticValue,
+  getEditorKeyframeToggle,
+  getEditorKeyframeValueChange,
+  getEditorSelectionItemKey,
+  type EditorKeyframeChange,
+  type EditorKeyframeEasing,
+  type EditorSelectionInteraction,
 } from "@remotion/sdk";
 import type { CanUpdateSequencePropStatus } from "remotion";
 import type { ActionCore } from "../editor/use-editor-actions";
@@ -24,7 +24,7 @@ import {
 export const createKeyframeActions = (core: ActionCore) => {
   const { ref, notify } = core;
 
-  const previewKeyframeChanges = (changes: readonly CanvasKeyframeChange[]) => {
+  const previewKeyframeChanges = (changes: readonly EditorKeyframeChange[]) => {
     const optimisticValues = ref.current.host?.sourceVersions.optimisticValues;
     if (!optimisticValues) {
       return;
@@ -32,7 +32,7 @@ export const createKeyframeActions = (core: ActionCore) => {
 
     const statuses = new Map<string, CanUpdateSequencePropStatus>();
     for (const change of changes) {
-      const sequenceKey = getCanvasSelectionItemKey({
+      const sequenceKey = getEditorSelectionItemKey({
         type: "sequence",
         nodePathInfo: change.nodePathInfo,
       });
@@ -42,13 +42,13 @@ export const createKeyframeActions = (core: ActionCore) => {
         ref.current.keyframedProps.find(
           (prop) =>
             prop.key === change.key &&
-            getCanvasSelectionItemKey(prop.layer.selectionItem) === sequenceKey,
+            getEditorSelectionItemKey(prop.layer.selectionItem) === sequenceKey,
         )?.propStatus;
       if (!propStatus) {
         continue;
       }
 
-      const optimisticValue = getCanvasKeyframeChangeOptimisticValue({
+      const optimisticValue = getEditorKeyframeChangeOptimisticValue({
         propStatus,
         change,
       });
@@ -65,7 +65,7 @@ export const createKeyframeActions = (core: ActionCore) => {
   };
 
   return {
-    commitKeyframeChanges: (changes: readonly CanvasKeyframeChange[]) =>
+    commitKeyframeChanges: (changes: readonly EditorKeyframeChange[]) =>
       commitNodeChanges(core, changes, false),
     commitKeyframeValue: (item: KeyframeSelectionItem, value: unknown) => {
       const prop = findKeyframedProp(ref.current.keyframedProps, item);
@@ -73,7 +73,7 @@ export const createKeyframeActions = (core: ActionCore) => {
         notify("The selected keyframe is no longer in the source.");
         return false;
       }
-      const change = getCanvasKeyframeValueChange({
+      const change = getEditorKeyframeValueChange({
         nodePathInfo: prop.layer.nodePathInfo,
         track: prop.layer.track,
         schema: prop.schema,
@@ -102,20 +102,20 @@ export const createKeyframeActions = (core: ActionCore) => {
       return commitNodeChanges(core, [change], true);
     },
     previewKeyframeChanges,
-    cancelKeyframePreviews: (changes: readonly CanvasKeyframeChange[]) => {
+    cancelKeyframePreviews: (changes: readonly EditorKeyframeChange[]) => {
       const optimisticValues =
         ref.current.host?.sourceVersions.optimisticValues;
       for (const { nodePathInfo } of changes) {
         optimisticValues?.clear(nodePathInfo);
       }
     },
-    applyKeyframeChanges: (changes: readonly CanvasKeyframeChange[]) => {
+    applyKeyframeChanges: (changes: readonly EditorKeyframeChange[]) => {
       previewKeyframeChanges(changes);
       return commitNodeChanges(core, changes, false);
     },
     applyEasing: (
       items: readonly EasingSelectionItem[],
-      easing: CanvasKeyframeEasing,
+      easing: EditorKeyframeEasing,
     ) => {
       const changes = getEasingChanges({
         items,
@@ -134,13 +134,13 @@ export const createKeyframeActions = (core: ActionCore) => {
       const layers = new Map<string, Layer>();
       const changes = getSelectedKeyframes(
         host.controller.selection.getSnapshot().selectedItems,
-      ).flatMap((item): CanvasKeyframeChange[] => {
+      ).flatMap((item): EditorKeyframeChange[] => {
         const prop = findKeyframedProp(keyframedProps, item);
         if (!prop) {
           return [];
         }
 
-        const { change } = getCanvasKeyframeToggle({
+        const { change } = getEditorKeyframeToggle({
           nodePathInfo: prop.layer.nodePathInfo,
           track: prop.layer.track,
           schema: prop.schema,
@@ -154,7 +154,7 @@ export const createKeyframeActions = (core: ActionCore) => {
         }
 
         layers.set(
-          getCanvasSelectionItemKey(prop.layer.selectionItem),
+          getEditorSelectionItemKey(prop.layer.selectionItem),
           prop.layer,
         );
         return [change];
@@ -174,7 +174,7 @@ export const createKeyframeActions = (core: ActionCore) => {
     },
     selectKeyframes: (
       items: readonly (KeyframeSelectionItem | EasingSelectionItem)[],
-      interaction: CanvasSelectionInteraction | null,
+      interaction: EditorSelectionInteraction | null,
     ) => {
       const { host, keyframedProps } = ref.current;
       if (!host) {

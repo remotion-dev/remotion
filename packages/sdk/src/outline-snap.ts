@@ -1,10 +1,10 @@
-import type {CanvasOutline} from './outline-geometry';
+import type {EditorOutline} from './outline-geometry';
 
-export const canvasOutlineSnapThresholdPx = 10;
+export const editorOutlineSnapThresholdPx = 10;
 
-export type CanvasOutlineSnapAxis = 'x' | 'y';
+export type EditorOutlineSnapAxis = 'x' | 'y';
 
-export type CanvasOutlineSnapTargetType =
+export type EditorOutlineSnapTargetType =
 	| 'canvas-left'
 	| 'canvas-right'
 	| 'canvas-top'
@@ -14,20 +14,20 @@ export type CanvasOutlineSnapTargetType =
 	| 'guide-vertical'
 	| 'guide-horizontal';
 
-export type CanvasOutlineSnapTarget = {
-	readonly axis: CanvasOutlineSnapAxis;
+export type EditorOutlineSnapTarget = {
+	readonly axis: EditorOutlineSnapAxis;
 	readonly position: number;
-	readonly type: CanvasOutlineSnapTargetType;
+	readonly type: EditorOutlineSnapTargetType;
 };
 
 /** A host-defined line in composition pixels that outlines snap to. */
-export type CanvasOutlineSnapGuide = {
+export type EditorOutlineSnapGuide = {
 	readonly orientation: 'horizontal' | 'vertical';
 	readonly position: number;
 	readonly show: boolean;
 };
 
-export type CanvasOutlineSnapEdge =
+export type EditorOutlineSnapEdge =
 	| 'left'
 	| 'right'
 	| 'center-x'
@@ -35,34 +35,34 @@ export type CanvasOutlineSnapEdge =
 	| 'bottom'
 	| 'center-y';
 
-export type CanvasOutlineSnapPoint = {
+export type EditorOutlineSnapPoint = {
 	readonly distance: number;
-	readonly edge: CanvasOutlineSnapEdge;
-	readonly target: CanvasOutlineSnapTarget;
+	readonly edge: EditorOutlineSnapEdge;
+	readonly target: EditorOutlineSnapTarget;
 };
 
-export type CanvasOutlineSnapResult = {
-	readonly activeSnapPoints: readonly CanvasOutlineSnapPoint[];
+export type EditorOutlineSnapResult = {
+	readonly activeSnapPoints: readonly EditorOutlineSnapPoint[];
 	readonly snapOffsetX: number | null;
 	readonly snapOffsetY: number | null;
 };
 
 type EdgeCheck = {
-	readonly edge: CanvasOutlineSnapEdge;
+	readonly edge: EditorOutlineSnapEdge;
 	readonly position: number;
 };
 
 const EPSILON = 0.000001;
 
-export const getCanvasOutlineSnapTargets = ({
+export const getEditorOutlineSnapTargets = ({
 	compositionHeight,
 	compositionWidth,
 	guides,
 }: {
 	readonly compositionHeight: number;
 	readonly compositionWidth: number;
-	readonly guides: readonly CanvasOutlineSnapGuide[];
-}): readonly CanvasOutlineSnapTarget[] => {
+	readonly guides: readonly EditorOutlineSnapGuide[];
+}): readonly EditorOutlineSnapTarget[] => {
 	return [
 		{axis: 'x', position: 0, type: 'canvas-left'},
 		{
@@ -78,7 +78,7 @@ export const getCanvasOutlineSnapTargets = ({
 			type: 'canvas-vertical-center',
 		},
 		{axis: 'y', position: compositionHeight, type: 'canvas-bottom'},
-		...guides.flatMap((guide): CanvasOutlineSnapTarget[] => {
+		...guides.flatMap((guide): EditorOutlineSnapTarget[] => {
 			if (!guide.show) {
 				return [];
 			}
@@ -101,8 +101,8 @@ export const getCanvasOutlineSnapTargets = ({
 };
 
 const canSnapEdgeToTarget = (
-	edge: CanvasOutlineSnapEdge,
-	target: CanvasOutlineSnapTarget,
+	edge: EditorOutlineSnapEdge,
+	target: EditorOutlineSnapTarget,
 ): boolean => {
 	if (target.type === 'canvas-horizontal-center') {
 		return edge === 'center-x';
@@ -133,16 +133,16 @@ const findBestSnapForAxis = ({
 	threshold,
 }: {
 	readonly edges: readonly EdgeCheck[];
-	readonly targets: readonly CanvasOutlineSnapTarget[];
+	readonly targets: readonly EditorOutlineSnapTarget[];
 	readonly threshold: number;
 }): {
 	readonly offset: number;
-	readonly snapPoint: CanvasOutlineSnapPoint;
+	readonly snapPoint: EditorOutlineSnapPoint;
 } | null => {
 	let bestDistance = Infinity;
 	let bestSnaps: {
 		readonly offset: number;
-		readonly snapPoint: CanvasOutlineSnapPoint;
+		readonly snapPoint: EditorOutlineSnapPoint;
 	}[] = [];
 
 	for (const target of targets) {
@@ -191,7 +191,7 @@ const findBestSnapForAxis = ({
  * them by the delta. Outlines are in overlay pixels, deltas and the result in
  * composition pixels.
  */
-export const findCanvasOutlineSnap = ({
+export const findEditorOutlineSnap = ({
 	allowX,
 	allowY,
 	deltaX,
@@ -204,10 +204,10 @@ export const findCanvasOutlineSnap = ({
 	readonly allowY: boolean;
 	readonly deltaX: number;
 	readonly deltaY: number;
-	readonly outlines: readonly CanvasOutline[];
+	readonly outlines: readonly EditorOutline[];
 	readonly scale: number;
-	readonly targets: readonly CanvasOutlineSnapTarget[];
-}): CanvasOutlineSnapResult => {
+	readonly targets: readonly EditorOutlineSnapTarget[];
+}): EditorOutlineSnapResult => {
 	if (outlines.length === 0) {
 		return {
 			activeSnapPoints: [],
@@ -221,7 +221,7 @@ export const findCanvasOutlineSnap = ({
 	const right = Math.max(...points.map((point) => point.x)) / scale + deltaX;
 	const top = Math.min(...points.map((point) => point.y)) / scale + deltaY;
 	const bottom = Math.max(...points.map((point) => point.y)) / scale + deltaY;
-	const threshold = canvasOutlineSnapThresholdPx / scale;
+	const threshold = editorOutlineSnapThresholdPx / scale;
 	const snapX = allowX
 		? findBestSnapForAxis({
 				edges: [

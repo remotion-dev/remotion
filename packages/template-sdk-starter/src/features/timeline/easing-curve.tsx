@@ -1,4 +1,4 @@
-import type { CanvasKeyframeEasing } from "@remotion/sdk";
+import type { EditorKeyframeEasing } from "@remotion/sdk";
 import React, { useMemo } from "react";
 import { Easing } from "remotion";
 import { cn } from "../../lib/utils";
@@ -10,7 +10,7 @@ const Y_MAX = 1.45;
 const SAMPLES = 48;
 
 const getEasingFunction = (
-  easing: CanvasKeyframeEasing,
+  easing: EditorKeyframeEasing,
 ): ((progress: number) => number) => {
   switch (easing.type) {
     case "linear":
@@ -36,7 +36,7 @@ const getEasingFunction = (
 };
 
 const getEasingPath = (
-  easing: CanvasKeyframeEasing,
+  easing: EditorKeyframeEasing,
   width: number,
   height: number,
   padding: number,
@@ -59,7 +59,7 @@ const getEasingPath = (
 };
 
 export const EasingCurve: React.FC<{
-  readonly easing: CanvasKeyframeEasing;
+  readonly easing: EditorKeyframeEasing;
   readonly width: number;
   readonly height: number;
   readonly className?: string;

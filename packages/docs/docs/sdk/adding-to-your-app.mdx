@@ -19,7 +19,7 @@ The SDK reads the composition that is mounted in the page and reports what the u
 
 | Part                                                       | Owner                                                |
 | ---------------------------------------------------------- | ---------------------------------------------------- |
-| Canvas, outlines, selection, hover, dragging               | [`@remotion/sdk`](/docs/sdk/api)                     |
+| Outlines, selection, hover, dragging                       | [`@remotion/sdk`](/docs/sdk/api)                     |
 | The mounted layers with their timing, props and keyframes  | [`@remotion/sdk`](/docs/sdk/api)                     |
 | Turning a change into new source code                      | [`@remotion/codemods`](/docs/codemods)               |
 | Compiling the source code                                  | [`@remotion/browser-bundler`](/docs/browser-bundler) |
@@ -36,17 +36,17 @@ Keep all Remotion packages on the same version.
 
 ## Mount a composition
 
-Render a [`<Player>`](/docs/player/player) and wrap it in a [`<Canvas>`](/docs/sdk/canvas), which takes a controller. Playback is controlled through the [ref of the `<Player>`](/docs/player/player#playerref).
+Render a [`<Player>`](/docs/player/player) and wrap it in a [`<EditorProvider>`](/docs/sdk/editor-provider), which takes a controller. Playback is controlled through the [ref of the `<Player>`](/docs/player/player#playerref).
 
 ```tsx title="Preview.tsx"
 import {Player} from '@remotion/player';
-import {Canvas, useCanvasController} from '@remotion/sdk';
+import {EditorProvider, useEditorController} from '@remotion/sdk';
 import {Video} from './Video';
 
 export const Preview = () => {
-  const controller = useCanvasController();
+  const controller = useEditorController();
   return (
-    <Canvas controller={controller}>
+    <EditorProvider controller={controller}>
       <Player
         component={Video}
         compositionWidth={1920}
@@ -54,37 +54,37 @@ export const Preview = () => {
         durationInFrames={150}
         fps={30}
       />
-    </Canvas>
+    </EditorProvider>
   );
 };
 ```
 
 ## Build panels from the controller
 
-The [controller](/docs/sdk/create-canvas-controller) is the shared state of the editor. Pass the same one to the Canvas and to your panels.
+The [controller](/docs/sdk/create-editor-controller) is the shared state of the editor. Pass the same one to the `<EditorProvider>` and to your panels.
 
-- [`controller.timeline`](/docs/sdk/create-canvas-controller#timeline) lists the mounted layers.
-- [`controller.selection`](/docs/sdk/create-canvas-controller#selection) and [`controller.hover`](/docs/sdk/create-canvas-controller#hover) stay in sync between the canvas and the panels.
-- [`sequence.controls`](/docs/sdk/create-canvas-controller#sequencecontrols) holds the schema and the current prop values of a layer, for an inspector.
+- [`controller.timeline`](/docs/sdk/create-editor-controller#timeline) lists the mounted layers.
+- [`controller.selection`](/docs/sdk/create-editor-controller#selection) and [`controller.hover`](/docs/sdk/create-editor-controller#hover) stay in sync between the canvas and the panels.
+- [`sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols) holds the schema and the current prop values of a layer, for an inspector.
 
 See the [basic example](/docs/sdk/api#basic-example) for a layer list.
 
 ## Link layers to source code
 
-To edit a layer, the editor has to know which JSX element in which file it came from. Register that for every mounted layer with [`controller.setSequenceNodePaths()`](/docs/sdk/create-canvas-controller#setsequencenodepaths).
+To edit a layer, the editor has to know which JSX element in which file it came from. Register that for every mounted layer with [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths).
 
-[`@remotion/browser-bundler`](/docs/browser-bundler) records where every JSX element was written, and [`getCanvasSequenceSourceLocation()`](/docs/sdk/get-canvas-sequence-source-location) returns the file, line and column of each layer.
+[`@remotion/browser-bundler`](/docs/browser-bundler) records where every JSX element was written, and [`getEditorSequenceSourceLocation()`](/docs/sdk/get-editor-sequence-source-location) returns the file, line and column of each layer.
 
 This example looks up the JSX element of every layer with [`getNodes()`](/docs/codemods/get-nodes) and registers it. `files` are the source files that the preview was compiled from.
 
 ```ts twoslash title="link-layers.ts"
 // @moduleResolution: bundler
-import type {CanvasController} from '@remotion/sdk';
-declare const controller: CanvasController;
+import type {EditorController} from '@remotion/sdk';
+declare const controller: EditorController;
 declare const files: Record<string, string>;
 // ---cut---
 import {getNodes} from '@remotion/codemods';
-import {getCanvasSequenceSourceLocation} from '@remotion/sdk';
+import {getEditorSequenceSourceLocation} from '@remotion/sdk';
 import type {SequencePropsSubscriptionKey} from 'remotion';
 
 export const linkLayers = () => {
@@ -92,7 +92,7 @@ export const linkLayers = () => {
 
   for (const track of controller.timeline.getSnapshot()) {
     const controls = track.sequence.controls;
-    const location = getCanvasSequenceSourceLocation(track);
+    const location = getEditorSequenceSourceLocation(track);
     if (!controls || !location) {
       continue;
     }
@@ -128,11 +128,11 @@ controller.timeline.subscribe(linkLayers);
 
 ## Write changes to source code
 
-The SDK does not change files. The Canvas previews a gesture with [`controller.optimisticValues`](/docs/sdk/create-canvas-controller#optimisticvalues) and reports it once it ends, for example through [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted).
+The SDK does not change files. The `<EditorProvider>` previews a gesture with [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues) and reports it once it ends, for example through [`onChangeCommitted`](/docs/sdk/editor-provider#onchangecommitted).
 
 Your application passes the change and the current source to a function of [`@remotion/codemods`](/docs/codemods), which returns the new contents of the files that changed.
 
-For example, the user drags a title 40 pixels to the right. The Canvas reports a change with the key `style.translate` and the value `'40px 0px'`, and [`updateNodeProps()`](/docs/codemods/update-node-props) writes it into the JSX element:
+For example, the user drags a title 40 pixels to the right. The `<EditorProvider>` reports a change with the key `style.translate` and the value `'40px 0px'`, and [`updateNodeProps()`](/docs/codemods/update-node-props) writes it into the JSX element:
 
 ```diff title="src/Video.tsx"
 - <Title style={{position: 'absolute'}} />
@@ -141,14 +141,14 @@ For example, the user drags a title 40 pixels to the right. The Canvas reports a
 
 ```tsx twoslash title="on-sequence-props-change.ts"
 // @moduleResolution: bundler
-import type {CanvasController, CanvasSequencePropChange} from '@remotion/sdk';
-declare const controller: CanvasController;
+import type {EditorController, EditorSequencePropChange} from '@remotion/sdk';
+declare const controller: EditorController;
 declare let files: Record<string, string>;
 declare const compile: (files: Record<string, string>) => Promise<void>;
 // ---cut---
 import {applyCodemodChanges, updateNodeProps} from '@remotion/codemods';
 
-export const onChangeCommitted = async ([change]: readonly CanvasSequencePropChange[]) => {
+export const onChangeCommitted = async ([change]: readonly EditorSequencePropChange[]) => {
   const project = {rootDir: '/', files};
   const {absolutePath, nodePath} = change.nodePathInfo.sequenceSubscriptionKey;
 

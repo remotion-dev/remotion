@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import {
 	Internals,
 	type DragOverrideValue,
@@ -11,7 +11,7 @@ import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-pr
 import type {TimelineTreeNode} from '../../helpers/timeline-layout';
 import {getTimelineKeyframes} from './get-timeline-keyframes';
 
-const {canEditKeyframeEasing} = CanvasInternals;
+const {canEditKeyframeEasing} = EditorInternals;
 
 const hasOverride = (
 	overrides: Record<string, DragOverrideValue>,

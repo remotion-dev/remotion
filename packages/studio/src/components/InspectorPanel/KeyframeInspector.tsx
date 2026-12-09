@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import {
 	canMoveKeyframesWithoutCollisions,
 	moveKeyframesInPropStatus,
@@ -71,7 +71,7 @@ import {
 } from './styles';
 import {useTrackForSelection} from './use-track-for-selection';
 
-const {canEditKeyframeEasing} = CanvasInternals;
+const {canEditKeyframeEasing} = EditorInternals;
 
 type KeyframeEditorDetails =
 	| {

@@ -15,7 +15,7 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 ## Steps of an edit
 
-<Step>1</Step> The user drags a layer. The Canvas previews the new value with [`controller.optimisticValues`](/docs/sdk/create-canvas-controller#optimisticvalues). The source is unchanged. <br />
+<Step>1</Step> The user drags a layer. The `<EditorProvider>` previews the new value with [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues). The source is unchanged. <br />
 <Step>2</Step> The gesture ends. The SDK reports a change with the layer, the prop and the new value. <br />
 <Step>3</Step> A codemod takes the current files and the change, and returns the new contents of the files that changed. <br />
 <Step>4</Step> The application [stores](/docs/sdk/storing-projects) the files and [compiles](/docs/sdk/compiling-projects) them. <br />
@@ -25,12 +25,12 @@ The optimistic value stays until step 5, so that the canvas does not show the ol
 
 ## Where the SDK reports changes
 
-| Gesture                          | Reported by                                                                      | Type                       |
-| -------------------------------- | -------------------------------------------------------------------------------- | -------------------------- |
-| Moving a layer on the canvas     | [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) of `<Canvas>`          | `CanvasSequencePropChange` |
-| Dragging keyframes in a timeline | [`startCanvasKeyframeDrag()`](/docs/sdk/start-canvas-keyframe-drag)              | `CanvasKeyframeChange`     |
-| Adding or removing a keyframe    | [`getCanvasKeyframeToggle()`](/docs/sdk/get-canvas-keyframe-toggle)              | `CanvasKeyframeChange`     |
-| Changing an easing               | [`getCanvasKeyframeEasingChange()`](/docs/sdk/get-canvas-keyframe-easing-change) | `CanvasKeyframeChange`     |
+| Gesture                          | Reported by                                                                              | Type                       |
+| -------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------- |
+| Moving a layer on the canvas     | [`onChangeCommitted`](/docs/sdk/editor-provider#onchangecommitted) of `<EditorProvider>` | `EditorSequencePropChange` |
+| Dragging keyframes in a timeline | [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag)                      | `EditorKeyframeChange`     |
+| Adding or removing a keyframe    | [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle)                      | `EditorKeyframeChange`     |
+| Changing an easing               | [`getEditorKeyframeEasingChange()`](/docs/sdk/get-editor-keyframe-easing-change)         | `EditorKeyframeChange`     |
 
 Controls that your application renders, such as an inspector field or a trim handle, do not go through the SDK. They set the optimistic value while the value is dragged and call a codemod when the gesture ends.
 
@@ -38,9 +38,9 @@ Controls that your application renders, such as an inspector field or a trim han
 
 | Change                                             | Codemod                                                                                                                                                    |
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CanvasSequencePropChange` with `type: 'static'`   | [`updateNodeProps()`](/docs/codemods/update-node-props)                                                                                                    |
-| `CanvasSequencePropChange` with `type: 'keyframe'` | [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)                                                                                            |
-| `CanvasKeyframeChange`                             | [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)                                                                                            |
+| `EditorSequencePropChange` with `type: 'static'`   | [`updateNodeProps()`](/docs/codemods/update-node-props)                                                                                                    |
+| `EditorSequencePropChange` with `type: 'keyframe'` | [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)                                                                                            |
+| `EditorKeyframeChange`                             | [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)                                                                                            |
 | Reordering layers                                  | [`reorderNodes()`](/docs/codemods/reorder-nodes)                                                                                                           |
 | Deleting, duplicating, splitting                   | [`deleteNodes()`](/docs/codemods/delete-nodes), [`duplicateNodes()`](/docs/codemods/duplicate-nodes), [`splitSequences()`](/docs/codemods/split-sequences) |
 
@@ -54,15 +54,15 @@ This handler writes the static changes of a move. `commit()` is your function th
 
 ```tsx twoslash title="on-sequence-props-change.ts"
 // @moduleResolution: bundler
-import type {CanvasController, CanvasSequencePropChange} from '@remotion/sdk';
+import type {EditorController, EditorSequencePropChange} from '@remotion/sdk';
 import type {CodemodProject} from '@remotion/codemods';
-declare const controller: CanvasController;
+declare const controller: EditorController;
 declare const getProject: () => CodemodProject;
 declare const commit: (project: CodemodProject) => Promise<void>;
 // ---cut---
 import {applyCodemodChanges, updateNodeProps} from '@remotion/codemods';
 
-export const onChangeCommitted = async (changes: readonly CanvasSequencePropChange[]) => {
+export const onChangeCommitted = async (changes: readonly EditorSequencePropChange[]) => {
   let project = getProject();
   for (const change of changes) {
     if (change.type !== 'static') {
@@ -99,11 +99,11 @@ The files that changed, each with `filePath`, `previousContents` and `nextConten
 
 How the edit moved JSX elements. Deleting a layer shifts the node paths of its later siblings, for example.
 
-Pass them to [`controller.queueSequenceNodePathRemappings()`](/docs/sdk/create-canvas-controller#queuesequencenodepathremappings) when applying the edit. The selection then follows the layers to their new paths at the moment the new code is mounted.
+Pass them to [`controller.queueSequenceNodePathRemappings()`](/docs/sdk/create-editor-controller#queuesequencenodepathremappings) when applying the edit. The selection then follows the layers to their new paths at the moment the new code is mounted.
 
 ## Edits that are not codemods
 
-Typing in a code editor, an agent and a collaborator rewrite files without returning remappings. After compiling such a change, look up the JSX element of every layer again and call [`controller.setSequenceNodePaths()`](/docs/sdk/create-canvas-controller#setsequencenodepaths). A selected layer whose node path still exists stays selected.
+Typing in a code editor, an agent and a collaborator rewrite files without returning remappings. After compiling such a change, look up the JSX element of every layer again and call [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths). A selected layer whose node path still exists stays selected.
 
 ## Edits while the preview is behind
 
@@ -116,4 +116,4 @@ Compiling takes time. Until it finishes, the canvas shows the layers at their ol
 - [Storing projects](/docs/sdk/storing-projects)
 - [Compiling projects](/docs/sdk/compiling-projects)
 - [`@remotion/codemods`](/docs/codemods)
-- [`controller.optimisticValues`](/docs/sdk/create-canvas-controller#optimisticvalues)
+- [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues)

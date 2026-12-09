@@ -5,19 +5,19 @@ import {
 } from './get-box-quads-polyfill-internals.js';
 import {getBoxQuadsPonyfill} from './get-box-quads-ponyfill';
 import type {
-	CanvasOutline,
-	CanvasOutlinePoint,
-	CanvasOutlinePath,
-	CanvasOutlineTarget,
+	EditorOutline,
+	EditorOutlinePoint,
+	EditorOutlinePath,
+	EditorOutlineTarget,
 } from './outline-geometry';
-import {getCanvasOutlinePoint} from './outline-geometry';
-import {getCanvasOutlineNodes} from './outline-nodes';
+import {getEditorOutlinePoint} from './outline-geometry';
+import {getEditorOutlineNodes} from './outline-nodes';
 
 const rectToPoints = (
 	elementRect: DOMRect,
 	contentRoot: HTMLElement,
 	rootRect: DOMRect,
-): CanvasOutline['points'] => {
+): EditorOutline['points'] => {
 	const scaleX = rootRect.width / contentRoot.offsetWidth;
 	const scaleY = rootRect.height / contentRoot.offsetHeight;
 	const left = (elementRect.left - rootRect.left) / scaleX;
@@ -50,8 +50,8 @@ export const getTransformedSvgViewportPoints = ({
 	readonly viewport: SvgViewport;
 	readonly ctm: SvgScreenCtm;
 	readonly containerRect: Pick<DOMRect, 'left' | 'top'>;
-}): CanvasOutline['points'] => {
-	const transformPoint = (x: number, y: number): CanvasOutlinePoint => ({
+}): EditorOutline['points'] => {
+	const transformPoint = (x: number, y: number): EditorOutlinePoint => ({
 		x: ctm.a * x + ctm.c * y + ctm.e - containerRect.left,
 		y: ctm.b * x + ctm.d * y + ctm.f - containerRect.top,
 	});
@@ -69,7 +69,7 @@ export const getTransformedSvgViewportPoints = ({
 	];
 };
 
-const quadToPoints = (quad: DOMQuad): CanvasOutline['points'] => {
+const quadToPoints = (quad: DOMQuad): EditorOutline['points'] => {
 	return [
 		{x: quad.p1.x, y: quad.p1.y},
 		{x: quad.p2.x, y: quad.p2.y},
@@ -155,7 +155,7 @@ const getSvgElementCompositionMatrix = (
 const getSvgSvgElementOutlinePoints = (
 	element: SVGSVGElement,
 	contentRoot: HTMLElement,
-): CanvasOutline['points'] | null => {
+): EditorOutline['points'] | null => {
 	const viewport = getSvgSvgElementViewport(element);
 	if (viewport.width === 0 && viewport.height === 0) {
 		return null;
@@ -261,7 +261,7 @@ const getPathOutline = ({
 }: {
 	readonly element: SVGPathElement;
 	readonly contentRoot: HTMLElement;
-}): CanvasOutlinePath | null => {
+}): EditorOutlinePath | null => {
 	const d = element.getAttribute('d');
 	if (d === null || d === '') {
 		return null;
@@ -292,7 +292,7 @@ const getElementOutlinePoints = (
 	elementRect: DOMRect,
 	contentRoot: HTMLElement,
 	rootRect: DOMRect,
-): CanvasOutline['points'] | null => {
+): EditorOutline['points'] | null => {
 	if (elementRect.width === 0 && elementRect.height === 0) {
 		return null;
 	}
@@ -316,10 +316,10 @@ const getElementOutlinePoints = (
 	return quadToPoints(quad);
 };
 
-export const cropCanvasOutlinePoints = (
-	points: CanvasOutline['points'],
-	crop: CanvasOutlineTarget['crop'],
-): CanvasOutline['points'] => {
+export const cropEditorOutlinePoints = (
+	points: EditorOutline['points'],
+	crop: EditorOutlineTarget['crop'],
+): EditorOutline['points'] => {
 	if (
 		crop.left === 0 &&
 		crop.right === 0 &&
@@ -334,10 +334,10 @@ export const cropCanvasOutlinePoints = (
 	const bottom = 1 - crop.bottom;
 
 	return [
-		getCanvasOutlinePoint(points, [left, top]),
-		getCanvasOutlinePoint(points, [right, top]),
-		getCanvasOutlinePoint(points, [right, bottom]),
-		getCanvasOutlinePoint(points, [left, bottom]),
+		getEditorOutlinePoint(points, [left, top]),
+		getEditorOutlinePoint(points, [right, top]),
+		getEditorOutlinePoint(points, [right, bottom]),
+		getEditorOutlinePoint(points, [left, bottom]),
 	];
 };
 
@@ -345,26 +345,26 @@ export const cropCanvasOutlinePoints = (
  * Measures a batch in composition pixels at scale 1. Shared ancestor transforms
  * are cached only within this measurement batch.
  */
-export const measureCanvasOutlineTargets = (
+export const measureEditorOutlineTargets = (
 	contentRoot: HTMLElement,
-	targets: readonly CanvasOutlineTarget[],
-): CanvasOutline[] => {
+	targets: readonly EditorOutlineTarget[],
+): EditorOutline[] => {
 	resetBoxQuadsCache();
 	const rootRect = contentRoot.getBoundingClientRect();
-	const outlines: CanvasOutline[] = [];
+	const outlines: EditorOutline[] = [];
 	if (rootRect.width === 0 || rootRect.height === 0) {
 		return outlines;
 	}
 
 	const geometry = new Map<
 		Element | Text,
-		| (Pick<CanvasOutline, 'dimensions' | 'path'> & {
-				uncroppedPoints: CanvasOutline['points'];
+		| (Pick<EditorOutline, 'dimensions' | 'path'> & {
+				uncroppedPoints: EditorOutline['points'];
 		  })
 		| null
 	>();
 	for (const target of targets) {
-		const nodes = getCanvasOutlineNodes(target.ref);
+		const nodes = getEditorOutlineNodes(target.ref);
 		let left = Infinity;
 		let top = Infinity;
 		let right = -Infinity;
@@ -473,7 +473,7 @@ export const measureCanvasOutlineTargets = (
 		}
 
 		if (measurableNodes.length !== 1 || measurableNodes[0].nodeType !== 1) {
-			const groupPoints: CanvasOutline['points'] = [
+			const groupPoints: EditorOutline['points'] = [
 				{x: left, y: top},
 				{x: right, y: top},
 				{x: right, y: bottom},
@@ -500,7 +500,7 @@ export const measureCanvasOutlineTargets = (
 			effectGeometry:
 				Internals.effectCanvasGeometries.get(measurableNodes[0]) ?? null,
 			key: target.key,
-			points: cropCanvasOutlinePoints(
+			points: cropEditorOutlinePoints(
 				elementGeometry.uncroppedPoints,
 				target.crop,
 			),
@@ -510,9 +510,9 @@ export const measureCanvasOutlineTargets = (
 	return outlines;
 };
 
-export const canvasOutlinesAreEqual = (
-	a: readonly CanvasOutline[],
-	b: readonly CanvasOutline[],
+export const editorOutlinesAreEqual = (
+	a: readonly EditorOutline[],
+	b: readonly EditorOutline[],
 ): boolean => {
 	if (a.length !== b.length) {
 		return false;

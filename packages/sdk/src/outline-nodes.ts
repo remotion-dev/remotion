@@ -2,7 +2,7 @@ import type {RefObject} from 'react';
 import {Internals} from 'remotion';
 
 /** Resolve boxless DOM roots without adding a wrapper to the composition. */
-export const getCanvasOutlineNodes = (
+export const getEditorOutlineNodes = (
 	ref: RefObject<Element | null>,
 ): readonly (Element | Text)[] => {
 	const automaticNodes = Internals.SequenceOutlineInternals.getNodes(ref);

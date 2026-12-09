@@ -1,0 +1,57 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-keyframe-display-frame.png
+title: getEditorKeyframeDisplayFrame()
+crumb: '@remotion/sdk'
+---
+
+# getEditorKeyframeDisplayFrame()<AvailableFrom v="4.0.530" />
+
+Converts a frame of a prop's `interpolate()` expression to a composition frame. It is the inverse of [`getEditorKeyframeSourceFrame()`](/docs/sdk/get-editor-keyframe-source-frame).
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="seek-to-keyframe.ts"
+// @moduleResolution: bundler
+import {getEditorKeyframeDisplayFrame, type TimelineTrackData} from '@remotion/sdk';
+import type {CanUpdateSequencePropStatus} from 'remotion';
+declare const track: TimelineTrackData;
+declare const propStatus: CanUpdateSequencePropStatus;
+declare const seek: (frame: number) => void;
+// ---cut---
+export const seekToKeyframe = (sourceFrame: number) => {
+  seek(getEditorKeyframeDisplayFrame({track, propStatus, sourceFrame}));
+};
+```
+
+## Parameters
+
+An object with the following properties:
+
+### track
+
+The `TimelineTrackData` of the sequence from [`controller.timeline`](/docs/sdk/create-editor-controller#timeline). Only `keyframeDisplayOffset` and `keyframePlaybackRate` are read.
+
+### propStatus
+
+How the prop is written in the source, as the `props` of [`getNodeProps()`](/docs/codemods/get-node-props) report it, or `null`.
+
+### sourceFrame
+
+A frame in the clock of the interpolation, for example the `frame` of a keyframe in a `'keyframed'` prop status.
+
+## Return value
+
+The composition frame at which the keyframe applies. It may be fractional when the sequence has a `playbackRate`.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`getEditorKeyframeSourceFrame()`](/docs/sdk/get-editor-keyframe-source-frame)
+- [`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes)

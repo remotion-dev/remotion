@@ -1,11 +1,11 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import React, {useLayoutEffect, useState} from 'react';
 import {
 	selectedOutlineSnapIndicatorColor,
 	type SelectedOutlineSnapPoint,
 } from './selected-outline-snap';
 
-const {CanvasOutlineSnapLines} = CanvasInternals;
+const {EditorOutlineSnapLines} = EditorInternals;
 
 export type UpdateSelectedOutlineSnapPoints = (
 	snapPoints: readonly SelectedOutlineSnapPoint[],
@@ -18,7 +18,7 @@ export const SelectedOutlineSnapLines: React.FC<{
 	readonly snapPoints: readonly SelectedOutlineSnapPoint[];
 }> = ({compositionHeight, compositionWidth, scale, snapPoints}) => {
 	return (
-		<CanvasOutlineSnapLines
+		<EditorOutlineSnapLines
 			compositionHeight={compositionHeight}
 			compositionWidth={compositionWidth}
 			scale={scale}

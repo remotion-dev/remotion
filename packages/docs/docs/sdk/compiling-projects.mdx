@@ -4,7 +4,7 @@ title: Compiling projects
 crumb: SDK
 ---
 
-The [`<Player>`](/docs/player/player) inside a [`<Canvas>`](/docs/sdk/canvas) renders a React component. [`@remotion/browser-bundler`](/docs/browser-bundler) turns the [source files of a project](/docs/sdk/storing-projects) into that component. It compiles the files in a Web Worker in the browser of the user and does not use a server.
+The [`<Player>`](/docs/player/player) inside a [`<EditorProvider>`](/docs/sdk/editor-provider) renders a React component. [`@remotion/browser-bundler`](/docs/browser-bundler) turns the [source files of a project](/docs/sdk/storing-projects) into that component. It compiles the files in a Web Worker in the browser of the user and does not use a server.
 
 :::warning
 
@@ -45,11 +45,11 @@ export const compile = (files: Record<string, string>) => {
 
 `applyBundle()` is the function of the preview that calls [`runtime.applyBundle()`](/docs/browser-bundler/create-browser-bundle-runtime). The queue applies every bundle in order, which Fast Refresh requires. The returned promise resolves once the preview shows the new code.
 
-In the preview, pass the component that [`createBrowserCompositionObserver()`](/docs/browser-bundler/create-browser-composition-observer) reports to the `<Player>` inside `<Canvas>`.
+In the preview, pass the component that [`createBrowserCompositionObserver()`](/docs/browser-bundler/create-browser-composition-observer) reports to the `<Player>` inside `<EditorProvider>`.
 
 ## Source locations
 
-Bundles compiled this way record the file, line and column of every JSX element. [`getCanvasSequenceSourceLocation()`](/docs/sdk/get-canvas-sequence-source-location) returns it for each mounted layer, which is what links a layer to the code that an edit has to change.
+Bundles compiled this way record the file, line and column of every JSX element. [`getEditorSequenceSourceLocation()`](/docs/sdk/get-editor-sequence-source-location) returns it for each mounted layer, which is what links a layer to the code that an edit has to change.
 
 ## Dependencies and assets
 

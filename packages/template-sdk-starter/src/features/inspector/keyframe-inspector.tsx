@@ -1,10 +1,10 @@
 "use client";
 
 import {
-  getCanvasKeyframeSourceFrame,
-  getCanvasKeyframeValueChange,
-  getCanvasSelectionItemKey,
-  type CanvasKeyframeChange,
+  getEditorKeyframeSourceFrame,
+  getEditorKeyframeValueChange,
+  getEditorSelectionItemKey,
+  type EditorKeyframeChange,
 } from "@remotion/sdk";
 import React, { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
@@ -25,7 +25,7 @@ export const KeyframeInspector: React.FC<{
 }> = ({ items, easingCount }) => {
   const { keyframedProps, actions } = useEditor();
   const [editorRevision, setEditorRevision] = useState(0);
-  const previewRef = useRef<CanvasKeyframeChange | null>(null);
+  const previewRef = useRef<EditorKeyframeChange | null>(null);
   useEffect(
     () => () => {
       if (previewRef.current)
@@ -47,7 +47,7 @@ export const KeyframeInspector: React.FC<{
   const item = items[0];
   const prop = findKeyframedProp(keyframedProps, item);
   const sourceFrame = prop
-    ? getCanvasKeyframeSourceFrame({
+    ? getEditorKeyframeSourceFrame({
         track: prop.layer.track,
         propStatus: prop.propStatus,
         frame: item.frame,
@@ -85,7 +85,7 @@ export const KeyframeInspector: React.FC<{
             {items.map((selected) => {
               const target = findKeyframedProp(keyframedProps, selected);
               return (
-                <li key={getCanvasSelectionItemKey(selected)}>
+                <li key={getEditorSelectionItemKey(selected)}>
                   {target
                     ? `${getLayerLabel(target.layer)} · ${getFieldLabel(target.key, target.field)}`
                     : "Keyframe"}{" "}
@@ -123,7 +123,7 @@ export const KeyframeInspector: React.FC<{
               keyframe={undefined}
               onCommit={(value) => void commit(value)}
               onPreview={(values) => {
-                const change = getCanvasKeyframeValueChange({
+                const change = getEditorKeyframeValueChange({
                   nodePathInfo: prop.layer.nodePathInfo,
                   track: prop.layer.track,
                   schema: prop.schema,

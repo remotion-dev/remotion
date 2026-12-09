@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import {stringifySequenceSubscriptionKey} from '@remotion/studio-shared';
 import React, {
 	useCallback,
@@ -91,7 +91,7 @@ import {
 } from './TimelineTrimTooltip';
 import {createTrackMove} from './track-drop';
 
-const {sortItemsByCommitOrder} = CanvasInternals;
+const {sortItemsByCommitOrder} = EditorInternals;
 
 const timelineSequenceEdgeDragThresholdPx = 4;
 export const timelineSequenceFromDragSnapThresholdPx = 10;

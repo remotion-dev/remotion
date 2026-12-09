@@ -1,9 +1,9 @@
 import type { BrowserBundle } from "@remotion/browser-bundler";
 import type { BrowserComposition } from "@remotion/browser-bundler/runtime";
 import type {
-  CanvasController,
-  CanvasSequencePropChange,
-  CanvasSequencePropStatusResolver,
+  EditorController,
+  EditorSequencePropChange,
+  EditorSequencePropStatusResolver,
 } from "@remotion/sdk";
 import type { PlayerRef } from "@remotion/player";
 import type {
@@ -81,7 +81,7 @@ export type PreviewRenderResult = {
 };
 
 export type PreviewHost = {
-  readonly controller: CanvasController;
+  readonly controller: EditorController;
   readonly sourceVersions: SourceVersionTracker;
   applyBundle: (
     bundle: BrowserBundle,
@@ -110,8 +110,8 @@ export type PreviewHost = {
 export type CreatePreviewHost = (callbacks: {
   onError: (message: string) => void;
   onKeyDown: (event: PreviewKeyEvent) => boolean;
-  onChangeCommitted: (changes: readonly CanvasSequencePropChange[]) => void;
-  getSequencePropStatuses: CanvasSequencePropStatusResolver;
+  onChangeCommitted: (changes: readonly EditorSequencePropChange[]) => void;
+  getSequencePropStatuses: EditorSequencePropStatusResolver;
 }) => PreviewHost;
 
 declare global {

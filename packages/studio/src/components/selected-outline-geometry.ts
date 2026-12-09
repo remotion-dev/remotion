@@ -1,8 +1,8 @@
-import type {CanvasOutlinePoint as OutlinePoint} from '@remotion/sdk';
+import type {EditorOutlinePoint as OutlinePoint} from '@remotion/sdk';
 
 export type {
-	CanvasOutline as SelectedOutline,
-	CanvasOutlinePoint as OutlinePoint,
+	EditorOutline as SelectedOutline,
+	EditorOutlinePoint as OutlinePoint,
 } from '@remotion/sdk';
 
 export const clamp = (value: number, min: number, max: number): number => {

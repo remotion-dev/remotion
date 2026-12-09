@@ -1,5 +1,5 @@
 import type {DefaultCodingAgent} from '@remotion/renderer';
-import {getCanvasSequenceReorderInsertionIndex} from '@remotion/sdk';
+import {getEditorSequenceReorderInsertionIndex} from '@remotion/sdk';
 import type {EditorPickerId} from '@remotion/studio-shared';
 import React, {
 	createContext,
@@ -641,7 +641,7 @@ export const TimelineEffectItem: React.FC<{
 			const rect = e.currentTarget.getBoundingClientRect();
 			const before = forceBefore || e.clientY < rect.top + rect.height / 2;
 			const insertionIndex = before ? effectIndex : effectIndex + 1;
-			const toIndex = getCanvasSequenceReorderInsertionIndex({
+			const toIndex = getEditorSequenceReorderInsertionIndex({
 				sourceIndexes: dragData.effectIndices,
 				targetIndex: effectIndex,
 				position: before ? 'before' : 'after',

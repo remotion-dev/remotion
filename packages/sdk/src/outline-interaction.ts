@@ -1,7 +1,7 @@
-import type {CanvasSelectionInteraction} from './selection';
+import type {EditorSelectionInteraction} from './selection';
 
-export type CanvasOutlinePointerDownDecision = {
-	readonly interaction: CanvasSelectionInteraction;
+export type EditorOutlinePointerDownDecision = {
+	readonly interaction: EditorSelectionInteraction;
 	readonly temporaryTranslate: boolean;
 	readonly shouldUpdateSelection: boolean;
 	readonly deferSelection: boolean;
@@ -9,7 +9,7 @@ export type CanvasOutlinePointerDownDecision = {
 	readonly pointerInsideSelectedOutline: boolean;
 };
 
-export const getCanvasOutlineSelectionInteraction = ({
+export const getEditorOutlineSelectionInteraction = ({
 	shiftKey,
 	metaKey,
 	ctrlKey,
@@ -17,7 +17,7 @@ export const getCanvasOutlineSelectionInteraction = ({
 	readonly shiftKey: boolean;
 	readonly metaKey: boolean;
 	readonly ctrlKey: boolean;
-}): CanvasSelectionInteraction => ({
+}): EditorSelectionInteraction => ({
 	shiftKey,
 	toggleKey: metaKey || ctrlKey,
 });
@@ -27,7 +27,7 @@ export const getCanvasOutlineSelectionInteraction = ({
  * Hosts with dragging defer the selection until pointer release when requested;
  * hosts without dragging can apply every requested selection immediately.
  */
-export const handleCanvasOutlinePointerDown = ({
+export const handleEditorOutlinePointerDown = ({
 	event,
 	polygon,
 	hasTarget,
@@ -53,7 +53,7 @@ export const handleCanvasOutlinePointerDown = ({
 	readonly containsSelection: boolean;
 	readonly translateWithCommandKey: boolean;
 	readonly isMac: boolean;
-}): CanvasOutlinePointerDownDecision | null => {
+}): EditorOutlinePointerDownDecision | null => {
 	if (event.button !== 0 || !hasTarget) {
 		return null;
 	}
@@ -67,7 +67,7 @@ export const handleCanvasOutlinePointerDown = ({
 		(isMac ? event.metaKey : event.ctrlKey);
 	const interaction = temporaryTranslate
 		? {shiftKey: false, toggleKey: false}
-		: getCanvasOutlineSelectionInteraction(event);
+		: getEditorOutlineSelectionInteraction(event);
 	const shouldUpdateSelection =
 		!selected || interaction.shiftKey || interaction.toggleKey;
 	const ownerSvg = polygon?.ownerSVGElement;

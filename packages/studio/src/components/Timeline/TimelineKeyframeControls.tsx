@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo} from 'react';
 import type {
 	CanUpdateSequencePropStatus,
@@ -56,12 +56,12 @@ import {
 } from './TimelineSelection';
 
 const {
-	getCanvasKeyframeValueToAdd,
+	getEditorKeyframeValueToAdd,
 	getNextKeyframeDisplayFrame,
 	getPreviousKeyframeDisplayFrame,
 	hasKeyframeAtSourceFrame,
-	isCanvasKeyframablePropStatus,
-} = CanvasInternals;
+	isEditorKeyframablePropStatus,
+} = EditorInternals;
 
 const NAV_BUTTON_SIZE = 14;
 const INSPECTOR_NAV_BUTTON_WIDTH = NAV_BUTTON_SIZE / 2;
@@ -345,7 +345,7 @@ const getAddChange = (
 	target: KeyframeControlTarget,
 ): AddSequenceKeyframeChange | AddEffectKeyframeChange | null => {
 	if (
-		!isCanvasKeyframablePropStatus({
+		!isEditorKeyframablePropStatus({
 			propStatus: target.propStatus,
 			schema: target.schema,
 			key: target.fieldKey,
@@ -355,7 +355,7 @@ const getAddChange = (
 		return null;
 	}
 
-	const value = getCanvasKeyframeValueToAdd({
+	const value = getEditorKeyframeValueToAdd({
 		propStatus: target.propStatus,
 		schema: target.schema,
 		key: target.fieldKey,
@@ -578,7 +578,7 @@ export const TimelineKeyframeControls: React.FC<{
 		selected: propertySelected,
 	});
 
-	const canAddKeyframe = isCanvasKeyframablePropStatus({
+	const canAddKeyframe = isEditorKeyframablePropStatus({
 		propStatus,
 		schema,
 		key: fieldKey,

@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 
 export type {KeyframeSourceFrame} from '@remotion/sdk';
 
@@ -9,4 +9,4 @@ export const {
 	getKeyframeSourceFrame,
 	getTimelineKeyframes,
 	resolveKeyframeSourceFrame,
-}: typeof CanvasInternals = CanvasInternals;
+}: typeof EditorInternals = EditorInternals;
