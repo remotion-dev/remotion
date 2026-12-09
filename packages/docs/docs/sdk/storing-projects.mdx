@@ -1,0 +1,106 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-storing-projects.png
+title: Storing projects
+crumb: SDK
+---
+
+Storing projects is the task of your application. The SDK does not load or save anything, and it has no API for it. Your application decides where the source code of a project lives. That can be the browser or a server.
+
+This page states what the SDK packages expect, and then shows how [`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) stores projects as an example.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## What the SDK packages expect
+
+A project is a set of source files. In code, it is a `Record<string, string>` that maps file paths to their contents.
+
+```ts title="A project"
+const files: Record<string, string> = {
+  'src/index.ts': `import {registerRoot} from 'remotion';
+import {Root} from './Root';
+registerRoot(Root);`,
+  'src/Root.tsx': `...`,
+  'src/Video.tsx': `...`,
+};
+```
+
+The SDK has no project format of its own. Unlike the [Editor Starter](/docs/editor-starter), which keeps the state of a video as JSON, the source code is the only state, so saving the files saves the project.
+
+[`@remotion/codemods`](/docs/codemods#project-model) takes this object as `files` to edit the project, and [`@remotion/browser-bundler`](/docs/browser-bundler/create-browser-bundler#virtualproject) takes it to compile the project. Written to disk, the files are a regular Remotion project.
+
+Media is not part of the files. Upload it to your own storage and reference it in the code by URL.
+
+## Example: `template-sdk-starter`
+
+The rest of this page describes one way to store projects. None of it is an API of the SDK. The code is part of the template, and you can change it or replace it with what your application already has.
+
+### Files in memory
+
+The user has to see an edit immediately, but a store may be slow or remote. The editor therefore renders from a copy of the files in memory and commits every edit to that copy first. It writes to the store in the background.
+
+In the template, this copy is the `ProjectDocument`. It also holds the undo history and the queue of writes that the store has not confirmed yet.
+
+### The store
+
+The editor accesses the store through three functions:
+
+```ts title="hosts/types.ts"
+type SourceFiles = Readonly<Record<string, string>>;
+
+type SourceFileEdit = {
+  path: string;
+  // `null` deletes the file
+  contents: string | null;
+};
+
+type ProjectHost = {
+  load(): Promise<SourceFiles>;
+  write(changes: readonly (SourceFileEdit & {revision: number})[]): Promise<void>;
+  subscribe(
+    listener: (changes: readonly (SourceFileEdit & {revision: number | null})[]) => void,
+  ): () => void;
+};
+```
+
+#### load()
+
+Returns all files of the project.
+
+#### write()
+
+Stores the new contents of the files that changed. Every change carries a `revision`, a number that the editor increases with each write of that file.
+
+#### subscribe()
+
+Reports every change of the files, including the ones that the editor wrote itself. The store reports a change that the editor wrote with its `revision`, and any other change with `null`.
+
+### Changes from elsewhere
+
+An agent, another tab, a collaborator or a server process may change the files while the editor is open. These changes reach the editor through `subscribe()`.
+
+The store also reports the writes of the editor itself. The editor recognizes them by their `revision` and skips them. Any other change replaces the file in memory, and the preview updates. If the editor has an unsaved edit of the same file, the change from elsewhere wins.
+
+A change from elsewhere is not part of the undo history. The editor also removes the earlier edits of the same file from the history, so that an undo does not revert what somebody else did.
+
+### Collaboration
+
+The editor writes whole files, and the store reports whole files. If two people edit the same file at the same time, the store has to merge the two versions, for example with a sync engine that merges text. The editor receives the merged file through `subscribe()` like any other change from elsewhere.
+
+### Included stores
+
+| Store           | Persists | Notes                                                                                 |
+| --------------- | -------- | ------------------------------------------------------------------------------------- |
+| Browser storage | Yes      | The default. One folder per project in the origin private file system of the browser. |
+| Memory          | No       | For demos and tests.                                                                  |
+
+To connect a backend, implement the three functions against it and pass the result to `createProjectDocument()` of the template.
+
+## See also
+
+- [Adding the SDK to your app](/docs/sdk/adding-to-your-app)
+- [`@remotion/codemods`](/docs/codemods)
+- [`@remotion/browser-bundler`](/docs/browser-bundler)

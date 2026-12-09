@@ -1,0 +1,185 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-adding-to-your-app.png
+title: Adding the SDK to your app
+sidebar_label: Adding to your app
+crumb: SDK
+---
+
+The Remotion SDK adds visual editing of Remotion code to a React application. It provides a canvas with selectable and draggable layers, and the data for a timeline and an inspector.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## Who owns what
+
+The SDK reads the composition that is mounted in the page and reports what the user does to it. It does not hold the project, store it or compile it.
+
+| Part                                                       | Owner                                                |
+| ---------------------------------------------------------- | ---------------------------------------------------- |
+| Canvas, outlines, selection, hover, dragging               | [`@remotion/sdk`](/docs/sdk/api)                     |
+| The mounted layers with their timing, props and keyframes  | [`@remotion/sdk`](/docs/sdk/api)                     |
+| Turning a change into new source code                      | [`@remotion/codemods`](/docs/codemods)               |
+| Compiling the source code                                  | [`@remotion/browser-bundler`](/docs/browser-bundler) |
+| Timeline, inspector and other panels                       | Your application                                     |
+| Storing the source files, undo, collaboration, agent tools | Your application                                     |
+
+[`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) implements the parts that belong to the application and can be used as a starting point.
+
+## Installation
+
+<Installation pkg="@remotion/sdk @remotion/codemods @remotion/browser-bundler" />
+
+Keep all Remotion packages on the same version.
+
+## Mount a composition
+
+[`<Canvas>`](/docs/sdk/canvas) takes the same props as [`<Player>`](/docs/player/player) and a controller.
+
+```tsx title="Preview.tsx"
+import {Canvas, useCanvasController} from '@remotion/sdk';
+import {Video} from './Video';
+
+export const Preview = () => {
+  const controller = useCanvasController();
+  return (
+    <Canvas
+      controller={controller}
+      showOutlines
+      component={Video}
+      compositionWidth={1920}
+      compositionHeight={1080}
+      durationInFrames={150}
+      fps={30}
+    />
+  );
+};
+```
+
+## Build panels from the controller
+
+The [controller](/docs/sdk/create-canvas-controller) is the shared state of the editor. Pass the same one to the Canvas and to your panels.
+
+- [`controller.timeline`](/docs/sdk/create-canvas-controller#timeline) lists the mounted layers.
+- [`controller.selection`](/docs/sdk/create-canvas-controller#selection) and [`controller.hover`](/docs/sdk/create-canvas-controller#hover) stay in sync between the canvas and the panels.
+- [`sequence.controls`](/docs/sdk/create-canvas-controller#sequencecontrols) holds the schema and the current prop values of a layer, for an inspector.
+
+See the [basic example](/docs/sdk/api#basic-example) for a layer list.
+
+## Link layers to source code
+
+To edit a layer, the editor has to know which JSX element in which file it came from. Register that for every mounted layer with [`controller.setSequenceNodePaths()`](/docs/sdk/create-canvas-controller#setsequencenodepaths).
+
+[`@remotion/browser-bundler`](/docs/browser-bundler) records where every JSX element was written, and [`getCanvasSequenceSourceLocation()`](/docs/sdk/get-canvas-sequence-source-location) returns the file, line and column of each layer.
+
+This example looks up the JSX element of every layer with [`getNodes()`](/docs/codemods/get-nodes) and registers it. `files` are the source files that the preview was compiled from.
+
+```ts twoslash title="link-layers.ts"
+// @moduleResolution: bundler
+import type {CanvasController} from '@remotion/sdk';
+declare const controller: CanvasController;
+declare const files: Record<string, string>;
+// ---cut---
+import {getNodes} from '@remotion/codemods';
+import {getCanvasSequenceSourceLocation} from '@remotion/sdk';
+import type {SequencePropsSubscriptionKey} from 'remotion';
+
+export const linkLayers = () => {
+  const nodePaths: Record<string, SequencePropsSubscriptionKey> = {};
+
+  for (const track of controller.timeline.getSnapshot()) {
+    const controls = track.sequence.controls;
+    const location = getCanvasSequenceSourceLocation(track);
+    if (!controls || !location) {
+      continue;
+    }
+
+    // Find the JSX element at this line and column
+    const node = getNodes({
+      project: {rootDir: '/', files},
+      filePath: location.fileName,
+    }).find(
+      (n) =>
+        n.location?.line === location.line &&
+        n.location.column === location.column,
+    );
+    if (!node) {
+      continue;
+    }
+
+    nodePaths[controls.overrideId] = {
+      absolutePath: node.filePath,
+      nodePath: node.nodePath,
+      sequenceKeys: [],
+      effectKeys: [],
+      videoConfigValues: controls.videoConfigValues ?? null,
+    };
+  }
+
+  controller.setSequenceNodePaths(nodePaths);
+};
+
+// Run it whenever the mounted layers change
+controller.timeline.subscribe(linkLayers);
+```
+
+## Write changes to source code
+
+The SDK does not change files. The Canvas previews a gesture with [`controller.optimisticValues`](/docs/sdk/create-canvas-controller#optimisticvalues) and reports it once it ends, for example through [`onSequencePropsChange`](/docs/sdk/canvas#onsequencepropschange).
+
+Your application passes the change and the current source to a function of [`@remotion/codemods`](/docs/codemods), which returns the new contents of the files that changed.
+
+For example, the user drags a title 40 pixels to the right. The Canvas reports a change with the key `style.translate` and the value `'40px 0px'`, and [`updateNodeProps()`](/docs/codemods/update-node-props) writes it into the JSX element:
+
+```diff title="src/Video.tsx"
+- <Title style={{position: 'absolute'}} />
++ <Title style={{position: 'absolute', translate: '40px 0px'}} />
+```
+
+```tsx twoslash title="on-sequence-props-change.ts"
+// @moduleResolution: bundler
+import type {CanvasController, CanvasSequencePropChange} from '@remotion/sdk';
+declare const controller: CanvasController;
+declare let files: Record<string, string>;
+declare const compile: (files: Record<string, string>) => Promise<void>;
+// ---cut---
+import {applyCodemodChanges, updateNodeProps} from '@remotion/codemods';
+
+export const onSequencePropsChange = async ([change]: readonly CanvasSequencePropChange[]) => {
+  const project = {rootDir: '/', files};
+  const {absolutePath, nodePath} = change.nodePathInfo.sequenceSubscriptionKey;
+
+  // 1. Turn the change into new file contents
+  const result = updateNodeProps({
+    project,
+    node: {filePath: absolutePath, nodePath},
+    updates: [{key: change.key, value: change.value, defaultValue: null}],
+  });
+  files = applyCodemodChanges(project, result.changes).files;
+
+  // 2. Compile the new files and wait until the canvas shows them
+  await compile(files);
+
+  // 3. Remove the preview of the gesture
+  controller.optimisticValues.clear(change.nodePathInfo);
+};
+```
+
+`files` is the variable that holds the source files of the open project. `compile()` is the function from [Compiling projects](/docs/sdk/compiling-projects) that runs the bundler and applies the bundle.
+
+The example handles one static change. [Turning changes into code](/docs/sdk/applying-changes) covers several changes at once, keyframes and undo.
+
+## Store user projects
+
+Your application decides where the source files of a project live. [Storing projects](/docs/sdk/storing-projects) shows an example.
+
+## See also
+
+- [Storing projects](/docs/sdk/storing-projects)
+- [Compiling projects](/docs/sdk/compiling-projects)
+- [Turning changes into code](/docs/sdk/applying-changes)
+- [`@remotion/sdk`](/docs/sdk/api)
+- [`@remotion/codemods`](/docs/codemods)
+- [`@remotion/browser-bundler`](/docs/browser-bundler)

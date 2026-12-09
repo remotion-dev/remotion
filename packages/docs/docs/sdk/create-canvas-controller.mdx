@@ -101,17 +101,17 @@ Selected items whose node was removed leave the selection, other selected items 
 
 `remapSequenceNodePaths(remappings)` applies the remappings of one edit right away instead of queueing them. Use it when you swap the mounted tree yourself, in the same task as the swap.
 
-### overrides<AvailableFrom v="4.0.530" />
+### optimisticValues<AvailableFrom v="4.0.530" />
 
-Preview prop values on mounted sequences without changing the source. Overrides are applied to sequences that have a `nodePathInfo`, so register node paths first. They are kept while the composition stays mounted and are not persisted; write the final value to the source, for example with [`updateNodeProps()`](/docs/codemods/update-node-props), and clear the override once the update has been applied.
+Preview prop values on mounted sequences without changing the source. Before v4.0.550, this property was named `overrides`. Optimistic values are applied to sequences that have a `nodePathInfo`, so register node paths first. They are kept while the composition stays mounted and are not persisted; write the final value to the source, for example with [`updateNodeProps()`](/docs/codemods/update-node-props), and clear the optimistic value once the update has been applied.
 
-The Canvas sets overrides itself while an outline is being [moved](/docs/sdk/canvas#onsequencepropschange), and [`startCanvasKeyframeDrag()`](/docs/sdk/start-canvas-keyframe-drag) sets them while keyframes are dragged. Both leave them in place for you to clear after persisting. [`getCanvasKeyframeChangeOverride()`](/docs/sdk/get-canvas-keyframe-change-override) computes the value that previews any other keyframe change, such as a new easing.
+The Canvas sets optimistic values itself while an outline is being [moved](/docs/sdk/canvas#onsequencepropschange), and [`startCanvasKeyframeDrag()`](/docs/sdk/start-canvas-keyframe-drag) sets them while keyframes are dragged. Both leave them in place for you to clear after persisting. [`getCanvasKeyframeChangeOptimisticValue()`](/docs/sdk/get-canvas-keyframe-change-optimistic-value) computes the value that previews any other keyframe change, such as a new easing.
 
 #### set()
 
-`set(nodePathInfo, key, value)` overrides one prop of the sequence identified by `nodePathInfo`, a `SequenceNodePathInfo` from a track or a selection item. `key` is a key of the element's interactivity schema in dot notation, such as `'style.translate'`, `'from'` or `'durationInFrames'`.
+`set(nodePathInfo, key, value)` sets an optimistic value for one prop of the sequence identified by `nodePathInfo`, a `SequenceNodePathInfo` from a track or a selection item. `key` is a key of the element's interactivity schema in dot notation, such as `'style.translate'`, `'from'` or `'durationInFrames'`.
 
-`value` is either `{type: 'static', value}` to show a fixed value, or `{type: 'keyframed', status}` where `status` is a keyframed prop status as returned by [`getNodeProps()`](/docs/codemods/get-node-props) with the keyframes you want to preview. A keyframed override is evaluated at the current frame.
+`value` is either `{type: 'static', value}` to show a fixed value, or `{type: 'keyframed', status}` where `status` is a keyframed prop status as returned by [`getNodeProps()`](/docs/codemods/get-node-props) with the keyframes you want to preview. A keyframed optimistic value is evaluated at the current frame.
 
 ```tsx twoslash title="Scrubbing a value"
 // @moduleResolution: bundler
@@ -121,7 +121,7 @@ declare const nodePathInfo: SequenceNodePathInfo;
 declare const persist: (value: number) => Promise<void>;
 // ---cut---
 export const onScrub = (value: number) => {
-  controller.overrides.set(nodePathInfo, 'style.opacity', {
+  controller.optimisticValues.set(nodePathInfo, 'style.opacity', {
     type: 'static',
     value,
   });
@@ -129,15 +129,15 @@ export const onScrub = (value: number) => {
 
 export const onScrubEnd = async (value: number) => {
   await persist(value);
-  controller.overrides.clear(nodePathInfo);
+  controller.optimisticValues.clear(nodePathInfo);
 };
 ```
 
-The `runtimeValues` of the track keep reporting the values from the source while an override is active.
+The `runtimeValues` of the track keep reporting the values from the source while an optimistic value is active.
 
 #### clear()
 
-`clear(nodePathInfo)` removes every override of the sequence.
+`clear(nodePathInfo)` removes every optimistic value of the sequence.
 
 ## Compatibility
 

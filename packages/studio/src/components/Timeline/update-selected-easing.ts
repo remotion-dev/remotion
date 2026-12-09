@@ -1,6 +1,6 @@
 import {
 	CanvasInternals,
-	getCanvasKeyframeChangeOverride,
+	getCanvasKeyframeChangeOptimisticValue,
 	type CanvasKeyframeEasing,
 } from '@remotion/sdk';
 import type {
@@ -194,7 +194,7 @@ export const makeEasingDragOverride = ({
 	readonly update: SelectedEasingUpdate;
 	readonly easing: TimelineEasingValue;
 }): DragOverrideValue | null => {
-	return getCanvasKeyframeChangeOverride({
+	return getCanvasKeyframeChangeOptimisticValue({
 		propStatus: update.propStatus,
 		change: {
 			nodePathInfo: update.nodePathInfo,

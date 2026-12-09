@@ -17,7 +17,7 @@ _Experimental API_: This package is not stable. Its public API may change withou
 ```ts twoslash title="set-keyframe-opacity.ts"
 // @moduleResolution: bundler
 import {
-  getCanvasKeyframeChangeOverride,
+  getCanvasKeyframeChangeOptimisticValue,
   getCanvasKeyframeValueChange,
   type CanvasController,
   type CanvasKeyframe,
@@ -53,9 +53,9 @@ export const setKeyframeOpacity = async (value: number) => {
     return;
   }
 
-  const override = getCanvasKeyframeChangeOverride({propStatus, change});
-  if (override !== null) {
-    controller.overrides.set(change.nodePathInfo, change.key, override);
+  const optimisticValue = getCanvasKeyframeChangeOptimisticValue({propStatus, change});
+  if (optimisticValue !== null) {
+    controller.optimisticValues.set(change.nodePathInfo, change.key, optimisticValue);
   }
 
   try {
@@ -68,12 +68,12 @@ export const setKeyframeOpacity = async (value: number) => {
     });
     await applyProjectAndWaitForPreview(applyCodemodChanges(project, result.changes));
   } finally {
-    controller.overrides.clear(change.nodePathInfo);
+    controller.optimisticValues.clear(change.nodePathInfo);
   }
 };
 ```
 
-`selectedKeyframe` comes from [`getCanvasKeyframes()`](/docs/sdk/get-canvas-keyframes). Your editor implements `applyProjectAndWaitForPreview()` to apply the updated files and wait until the composition renders them. Keep the override until then; clear it if persistence fails.
+`selectedKeyframe` comes from [`getCanvasKeyframes()`](/docs/sdk/get-canvas-keyframes). Your editor implements `applyProjectAndWaitForPreview()` to apply the updated files and wait until the composition renders them. Keep the optimistic value until then; clear it if persistence fails.
 
 ## Parameters
 
@@ -113,7 +113,7 @@ A `CanvasKeyframeChange` whose `operation` is `{type: 'add', frame, value}`. The
 
 Returns `null` when the prop cannot be keyframed, no keyframe exists at the supplied frame, or the replacement is `null`, `undefined`, or unsupported. Values for [`interpolate()`](/docs/interpolate) and [`interpolateColors()`](/docs/interpolate-colors) are checked for compatibility with the interpolation. Values for [`interpolatePaths()`](/docs/paths/interpolate-paths) must be strings; SVG path data is not validated.
 
-Pass the change to [`getCanvasKeyframeChangeOverride()`](/docs/sdk/get-canvas-keyframe-change-override) for an immediate preview, and persist it with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes), as in the example above.
+Pass the change to [`getCanvasKeyframeChangeOptimisticValue()`](/docs/sdk/get-canvas-keyframe-change-optimistic-value) for an immediate preview, and persist it with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes), as in the example above.
 
 ## Compatibility
 
@@ -123,5 +123,5 @@ Pass the change to [`getCanvasKeyframeChangeOverride()`](/docs/sdk/get-canvas-ke
 
 - [`getCanvasKeyframes()`](/docs/sdk/get-canvas-keyframes)
 - [`getCanvasKeyframeToggle()`](/docs/sdk/get-canvas-keyframe-toggle)
-- [`getCanvasKeyframeChangeOverride()`](/docs/sdk/get-canvas-keyframe-change-override)
+- [`getCanvasKeyframeChangeOptimisticValue()`](/docs/sdk/get-canvas-keyframe-change-optimistic-value)
 - [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)

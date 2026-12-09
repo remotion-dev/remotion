@@ -104,7 +104,7 @@ const siteConfig: VercelConfig = {
 		...['/new', '/new/', '/new.html', '/new/index.html'].map((source) =>
 			routes.header(source, [{key: 'Cache-Control', value: 'no-store'}]),
 		),
-		// The Vibe Code editor compiles with the browser bundler, which needs
+		// The SDK Starter editor compiles with the browser bundler, which needs
 		// cross-origin isolation for the editor, its preview iframe and the
 		// compiler worker.
 		routes.header('/experimental_sdk(.*)', browserStudioIsolationHeaders),
@@ -204,6 +204,10 @@ const siteConfig: VercelConfig = {
 			['/docs/export-opentimeline', '/docs/opentimeline/export'],
 			['/docs/elements/why', '/docs/elements'],
 			['/docs/elements/finding', '/docs/elements/using'],
+			[
+				'/docs/sdk/get-canvas-keyframe-change-override',
+				'/docs/sdk/get-canvas-keyframe-change-optimistic-value',
+			],
 		].flatMap(([source, destination]) => [
 			routes.redirect(source, destination, {permanent: true}),
 			routes.redirect(`${source}/`, destination, {permanent: true}),

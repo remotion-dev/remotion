@@ -2175,6 +2175,17 @@ const sidebars: SidebarsConfig = {
 	sdkSidebar: [
 		{
 			type: 'category',
+			label: 'Guides',
+			collapsed: false,
+			items: [
+				'sdk/adding-to-your-app',
+				'sdk/storing-projects',
+				'sdk/compiling-projects',
+				'sdk/applying-changes',
+			],
+		},
+		{
+			type: 'category',
 			label: '@remotion/sdk',
 			link: {
 				type: 'doc',
@@ -2202,7 +2213,7 @@ const sidebars: SidebarsConfig = {
 				'sdk/get-canvas-keyframe-easing-change',
 				'sdk/get-canvas-keyframe-settings',
 				'sdk/get-canvas-keyframe-settings-change',
-				'sdk/get-canvas-keyframe-change-override',
+				'sdk/get-canvas-keyframe-change-optimistic-value',
 				'sdk/get-canvas-prop-value-at-frame',
 				'sdk/get-canvas-keyframe-source-frame',
 				'sdk/get-canvas-keyframe-display-frame',

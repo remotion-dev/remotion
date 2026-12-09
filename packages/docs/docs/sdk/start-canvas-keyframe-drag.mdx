@@ -6,7 +6,7 @@ crumb: '@remotion/sdk'
 
 # startCanvasKeyframeDrag()<AvailableFrom v="4.0.530" />
 
-Moves keyframes along the timeline with the pointer. Call it from the `pointerdown` handler of a keyframe marker. While the pointer moves, the new positions are previewed on the canvas through [`controller.overrides`](/docs/sdk/create-canvas-controller#overrides); when it is released, the resulting moves are reported for you to persist.
+Moves keyframes along the timeline with the pointer. Call it from the `pointerdown` handler of a keyframe marker. While the pointer moves, the new positions are previewed on the canvas through [`controller.optimisticValues`](/docs/sdk/create-canvas-controller#optimisticvalues); when it is released, the resulting moves are reported for you to persist.
 
 :::warning
 
@@ -39,7 +39,7 @@ export const KeyframeMarker = () => {
           targets: [target],
           pixelsPerFrame,
           durationInFrames,
-          overrides: controller.overrides,
+          optimisticValues: controller.optimisticValues,
           onDragStart: null,
           onDragMove: null,
           onDragEnd: ({changes}) => {
@@ -76,7 +76,7 @@ The keyframes to move, as `CanvasKeyframeDragTarget` objects. Dragging one marke
 
 #### nodePathInfo
 
-The `SequenceNodePathInfo` of the sequence the keyframe belongs to. The overrides are set on it.
+The `SequenceNodePathInfo` of the sequence the keyframe belongs to. The optimistic values are set on it.
 
 #### track
 
@@ -106,9 +106,9 @@ The width of one composition frame on your timeline.
 
 The duration of the composition, which bounds the movement.
 
-### overrides
+### optimisticValues
 
-The [`overrides`](/docs/sdk/create-canvas-controller#overrides) of the `CanvasController` that previews the composition.
+The [`optimisticValues`](/docs/sdk/create-canvas-controller#optimisticvalues) of the `CanvasController` that previews the composition. Before v4.0.550, this option was named `overrides`.
 
 ### onDragStart
 
@@ -124,9 +124,9 @@ Called when the pointer is released or the gesture is cancelled, with a `CanvasK
 
 #### changes
 
-One `CanvasKeyframeChange` per prop whose keyframes moved, with a `{type: 'move', moves}` operation in the frame clock of the interpolation. Persist them with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes) and clear the overrides of each `nodePathInfo` once the update has been applied; until then, the canvas keeps showing the moved keyframes.
+One `CanvasKeyframeChange` per prop whose keyframes moved, with a `{type: 'move', moves}` operation in the frame clock of the interpolation. Persist them with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes) and clear the optimistic values of each `nodePathInfo` once the update has been applied; until then, the canvas keeps showing the moved keyframes.
 
-The array is empty when the pointer did not move past the threshold, returned to the start, the move cannot be applied or the gesture was cancelled. The overrides are cleared in that case.
+The array is empty when the pointer did not move past the threshold, returned to the start, the move cannot be applied or the gesture was cancelled. The optimistic values are cleared in that case.
 
 #### delta
 
