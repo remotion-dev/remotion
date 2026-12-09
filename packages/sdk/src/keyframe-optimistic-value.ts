@@ -9,11 +9,11 @@ import type {CanvasKeyframeChange} from './keyframes';
 
 /**
  * Shows a keyframe change on the canvas before the source is updated: how the
- * prop is written after the operation, for `controller.overrides.set()`.
+ * prop is written after the operation, for `controller.optimisticValues.set()`.
  * `null` when the operation does not apply to the prop, for example an
  * easing of a prop that is not keyframed.
  */
-export const getCanvasKeyframeChangeOverride = ({
+export const getCanvasKeyframeChangeOptimisticValue = ({
 	propStatus,
 	change,
 }: {

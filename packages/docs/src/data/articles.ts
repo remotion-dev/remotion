@@ -8022,13 +8022,13 @@ export const articles = [
 		slug: 'sdk/create-canvas-selection-controller',
 	},
 	{
-		id: 'sdk/get-canvas-keyframe-change-override',
-		title: 'getCanvasKeyframeChangeOverride()',
-		relativePath: 'docs/sdk/get-canvas-keyframe-change-override.mdx',
-		compId: 'articles-docs-sdk-get-canvas-keyframe-change-override',
+		id: 'sdk/get-canvas-keyframe-change-optimistic-value',
+		title: 'getCanvasKeyframeChangeOptimisticValue()',
+		relativePath: 'docs/sdk/get-canvas-keyframe-change-optimistic-value.mdx',
+		compId: 'articles-docs-sdk-get-canvas-keyframe-change-optimistic-value',
 		crumb: '@remotion/sdk',
 		noAi: false,
-		slug: 'sdk/get-canvas-keyframe-change-override',
+		slug: 'sdk/get-canvas-keyframe-change-optimistic-value',
 	},
 	{
 		id: 'sdk/get-canvas-keyframe-display-frame',

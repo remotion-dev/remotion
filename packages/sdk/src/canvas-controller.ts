@@ -27,14 +27,14 @@ type VisualModeSetters = React.ContextType<
 	typeof Internals.VisualModeSettersContext
 >;
 
-export type CanvasOverridesController = {
+export type CanvasOptimisticValuesController = {
 	/** Preview a prop value on the mounted sequence without changing the source. */
 	readonly set: (
 		nodePathInfo: SequenceNodePathInfo,
 		key: string,
 		value: DragOverrideValue,
 	) => void;
-	/** Remove every override of the sequence. */
+	/** Remove every optimistic value of the sequence. */
 	readonly clear: (nodePathInfo: SequenceNodePathInfo) => void;
 };
 
@@ -45,7 +45,7 @@ export type CanvasController = {
 	};
 	readonly selection: CanvasSelectionController;
 	readonly hover: CanvasHoverController;
-	readonly overrides: CanvasOverridesController;
+	readonly optimisticValues: CanvasOptimisticValuesController;
 	/**
 	 * Map `track.sequence.controls.overrideId` values to the source nodes the
 	 * sequences were mounted from. Populates `nodePathInfo` on the timeline.
@@ -182,7 +182,7 @@ export const createCanvasController = (): CanvasController => {
 		},
 		selection,
 		hover,
-		overrides: {
+		optimisticValues: {
 			set: (nodePathInfo, key, value) => {
 				visualModeSetters?.setDragOverrides(
 					nodePathInfo.sequenceSubscriptionKey,

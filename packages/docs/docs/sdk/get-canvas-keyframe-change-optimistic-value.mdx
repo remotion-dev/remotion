@@ -1,12 +1,14 @@
 ---
-image: https://remotion.media/docs/generated/articles-docs-sdk-get-canvas-keyframe-change-override.png
-title: getCanvasKeyframeChangeOverride()
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-canvas-keyframe-change-optimistic-value.png
+title: getCanvasKeyframeChangeOptimisticValue()
 crumb: '@remotion/sdk'
 ---
 
-# getCanvasKeyframeChangeOverride()<AvailableFrom v="4.0.530" />
+# getCanvasKeyframeChangeOptimisticValue()<AvailableFrom v="4.0.530" />
 
-Shows a keyframe change on the canvas before the source is updated. It returns how the prop is written after the change, as a value for [`controller.overrides`](/docs/sdk/create-canvas-controller#overrides). Use it to preview an easing while its curve is being dragged, or to apply a preset without waiting for the bundler.
+Shows a keyframe change on the canvas before the source is updated. It returns how the prop is written after the change, as a value for [`controller.optimisticValues`](/docs/sdk/create-canvas-controller#optimisticvalues). Use it to preview an easing while its curve is being dragged, or to apply a preset without waiting for the bundler.
+
+Before v4.0.550, this function was named `getCanvasKeyframeChangeOverride()`.
 
 :::warning
 
@@ -17,7 +19,7 @@ _Experimental API_: This package is not stable. Its public API may change withou
 ```tsx twoslash title="apply-change.ts"
 // @moduleResolution: bundler
 import {
-  getCanvasKeyframeChangeOverride,
+  getCanvasKeyframeChangeOptimisticValue,
   type CanvasController,
   type CanvasKeyframeChange,
 } from '@remotion/sdk';
@@ -27,17 +29,17 @@ declare const propStatus: CanUpdateSequencePropStatus;
 declare const persist: (change: CanvasKeyframeChange) => Promise<void>;
 // ---cut---
 export const applyChange = async (change: CanvasKeyframeChange) => {
-  const override = getCanvasKeyframeChangeOverride({propStatus, change});
-  if (override) {
-    controller.overrides.set(change.nodePathInfo, change.key, override);
+  const optimisticValue = getCanvasKeyframeChangeOptimisticValue({propStatus, change});
+  if (optimisticValue) {
+    controller.optimisticValues.set(change.nodePathInfo, change.key, optimisticValue);
   }
 
   await persist(change);
-  controller.overrides.clear(change.nodePathInfo);
+  controller.optimisticValues.clear(change.nodePathInfo);
 };
 ```
 
-Clear the override once the composition renders the updated source. Until then, the canvas shows the change even though the source has not caught up, like after [`startCanvasKeyframeDrag()`](/docs/sdk/start-canvas-keyframe-drag).
+Clear the optimistic value once the composition renders the updated source. Until then, the canvas shows the change even though the source has not caught up, like after [`startCanvasKeyframeDrag()`](/docs/sdk/start-canvas-keyframe-drag).
 
 ## Parameters
 
@@ -61,6 +63,6 @@ A `DragOverrideValue`: `{type: 'keyframed', status}` with the keyframed status a
 
 ## See also
 
-- [`controller.overrides`](/docs/sdk/create-canvas-controller#overrides)
+- [`controller.optimisticValues`](/docs/sdk/create-canvas-controller#optimisticvalues)
 - [`getCanvasKeyframeEasingChange()`](/docs/sdk/get-canvas-keyframe-easing-change)
 - [`getCanvasKeyframeSettingsChange()`](/docs/sdk/get-canvas-keyframe-settings-change)

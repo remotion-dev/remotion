@@ -3,13 +3,13 @@ import type {
 	InteractivitySchema,
 } from 'remotion';
 import {Internals} from 'remotion';
-import type {CanvasOverridesController} from './canvas-controller';
+import type {CanvasOptimisticValuesController} from './canvas-controller';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import {
 	canMoveCanvasKeyframes,
 	getBoundedKeyframeDragDelta,
 	getCanvasKeyframeMoves,
-	getMovedCanvasKeyframeOverride,
+	getMovedCanvasKeyframeOptimisticValue,
 	type CanvasKeyframeMoveTarget,
 } from './keyframe-move';
 import type {CanvasKeyframeChange, CanvasKeyframeTrack} from './keyframes';
@@ -36,8 +36,8 @@ export type CanvasKeyframeDragEnd = {
 	/**
 	 * One move per prop whose keyframes changed position. Empty when the
 	 * pointer did not move past the drag threshold, returned to the start,
-	 * or the move cannot be applied; the overrides are cleared in that case.
-	 * Otherwise, persist the changes and clear the overrides of every
+	 * or the move cannot be applied; the optimistic values are cleared in that case.
+	 * Otherwise, persist the changes and clear the optimistic values of every
 	 * `nodePathInfo` afterwards.
 	 */
 	readonly changes: readonly CanvasKeyframeChange[];
@@ -96,7 +96,7 @@ const groupCanvasKeyframeDragTargets = (
 
 /**
  * Moves keyframes along the timeline with the pointer. The moved positions
- * are previewed through `overrides` and reported once the pointer is
+ * are previewed through `optimisticValues` and reported once the pointer is
  * released. Returns a function that cancels the gesture.
  */
 export const startCanvasKeyframeDrag = ({
@@ -105,7 +105,7 @@ export const startCanvasKeyframeDrag = ({
 	targets,
 	pixelsPerFrame,
 	durationInFrames,
-	overrides,
+	optimisticValues,
 	onDragStart,
 	onDragMove,
 	onDragEnd,
@@ -116,7 +116,7 @@ export const startCanvasKeyframeDrag = ({
 	/** The width of one composition frame on the timeline. */
 	readonly pixelsPerFrame: number;
 	readonly durationInFrames: number;
-	readonly overrides: CanvasOverridesController;
+	readonly optimisticValues: CanvasOptimisticValuesController;
 	readonly onDragStart: (() => void) | null;
 	/** Called with the previewed movement in composition frames whenever it changes. */
 	readonly onDragMove: ((delta: number) => void) | null;
@@ -129,14 +129,14 @@ export const startCanvasKeyframeDrag = ({
 	let lastDelta = 0;
 	let previewed = false;
 
-	const clearOverrides = () => {
+	const clearOptimisticValues = () => {
 		if (!previewed) {
 			return;
 		}
 
 		previewed = false;
 		for (const group of groups) {
-			overrides.clear(group.nodePathInfo);
+			optimisticValues.clear(group.nodePathInfo);
 		}
 	};
 
@@ -177,17 +177,20 @@ export const startCanvasKeyframeDrag = ({
 			// A move that cannot be applied shows the keyframes at their original
 			// positions until the pointer moves on.
 			if (!canMove(delta)) {
-				clearOverrides();
+				clearOptimisticValues();
 				onDragMove?.(0);
 				return;
 			}
 
 			previewed = true;
 			for (const group of groups) {
-				overrides.set(
+				optimisticValues.set(
 					group.nodePathInfo,
 					group.key,
-					getMovedCanvasKeyframeOverride({targets: group.targets, delta}),
+					getMovedCanvasKeyframeOptimisticValue({
+						targets: group.targets,
+						delta,
+					}),
 				);
 			}
 
@@ -198,7 +201,7 @@ export const startCanvasKeyframeDrag = ({
 			const moved =
 				dragged && released && lastDelta !== 0 && canMove(lastDelta);
 			if (!moved) {
-				clearOverrides();
+				clearOptimisticValues();
 				onDragEnd({changes: [], delta: 0, dragged, released});
 				return;
 			}

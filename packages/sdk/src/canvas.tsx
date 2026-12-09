@@ -32,7 +32,7 @@ export type CanvasProps = {
 	 * Enables moving selected outlines by dragging them or pressing the arrow
 	 * keys. Called once with all static and keyframed prop changes when a
 	 * gesture ends. Persist the full batch as one undoable edit. The values
-	 * stay previewed through `controller.overrides` until you clear them.
+	 * stay previewed through `controller.optimisticValues` until you clear them.
 	 */
 	readonly onSequencePropsChange?: CanvasSequencePropsChangeHandler;
 	/**
@@ -44,7 +44,7 @@ export type CanvasProps = {
 };
 
 // Rendered inside the Player so the controller can reach the Visual Mode
-// override setters of the mounted composition.
+// optimistic value setters of the mounted composition.
 const CanvasVisualModeBridge: React.FC<{
 	readonly controller: CanvasController;
 }> = ({controller}) => {
