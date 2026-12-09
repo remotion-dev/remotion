@@ -44,6 +44,8 @@ Controls that your application renders, such as an inspector field or a trim han
 | Reordering layers                                  | [`reorderNodes()`](/docs/codemods/reorder-nodes)                                                                                                           |
 | Deleting, duplicating, splitting                   | [`deleteNodes()`](/docs/codemods/delete-nodes), [`duplicateNodes()`](/docs/codemods/duplicate-nodes), [`splitSequences()`](/docs/codemods/split-sequences) |
 
+`@remotion/codemods` calls a JSX element in the source a node, and its position in the file a node path.
+
 Every change carries a `nodePathInfo`. Its `sequenceSubscriptionKey` holds the `absolutePath` and `nodePath` of the JSX element, which is the [node reference](/docs/codemods#node-references) that the codemods expect.
 
 ## Example
@@ -101,7 +103,7 @@ Pass them to [`controller.queueSequenceNodePathRemappings()`](/docs/sdk/create-c
 
 ## Edits that are not codemods
 
-Typing in a code editor, an agent and a collaborator rewrite files without returning remappings. After compiling such a change, look up the source node of every layer again and call [`controller.setSequenceNodePaths()`](/docs/sdk/create-canvas-controller#setsequencenodepaths). A selected layer whose node path still exists stays selected.
+Typing in a code editor, an agent and a collaborator rewrite files without returning remappings. After compiling such a change, look up the JSX element of every layer again and call [`controller.setSequenceNodePaths()`](/docs/sdk/create-canvas-controller#setsequencenodepaths). A selected layer whose node path still exists stays selected.
 
 ## Edits while the preview is behind
 
