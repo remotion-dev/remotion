@@ -11,7 +11,7 @@ It can help you create and edit Remotion projects and includes [Remotion Agent S
 
 MiniMax Code loads local plugins from the `plugins` directory under its data directory, which is `~/.minimax` by default or the directory set in `MINIMAX_DATA_DIR`.
 
-<Step>1</Step> Clone the Remotion repository and assemble the plugin. The build copies the Remotion Agent Skills into the plugin directory.
+<Step>1</Step> Clone the Remotion repository and assemble the plugin. The build copies the Remotion Agent Skills into the plugin directory and requires [Bun](https://bun.com/).
 
 ```bash title="Terminal"
 git clone --depth=1 --filter=blob:none --sparse https://github.com/remotion-dev/remotion.git
@@ -23,8 +23,8 @@ bun packages/minimax-code-plugin/build.mts
 <Step>2</Step> Copy the plugin into the local plugins directory. Name the directory `remotion`, the same as the `name` in `.minimax-plugin/plugin.json`.
 
 ```bash title="Terminal"
-mkdir -p ~/.minimax/plugins/remotion
-cp -R packages/minimax-code-plugin/.minimax-plugin packages/minimax-code-plugin/icon.png packages/minimax-code-plugin/remotion.mcp.json packages/minimax-code-plugin/skills ~/.minimax/plugins/remotion/
+mkdir -p "${MINIMAX_DATA_DIR:-$HOME/.minimax}/plugins/remotion"
+cp -R packages/minimax-code-plugin/.minimax-plugin packages/minimax-code-plugin/icon.png packages/minimax-code-plugin/remotion.mcp.json packages/minimax-code-plugin/skills "${MINIMAX_DATA_DIR:-$HOME/.minimax}/plugins/remotion/"
 ```
 
 <Step>3</Step> Check that MiniMax Code lists the plugin as installed and enabled.
