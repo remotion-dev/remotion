@@ -1243,6 +1243,7 @@ const sidebars: SidebarsConfig = {
 						'agents/grok-build-plugin',
 						'agents/github-copilot-plugin',
 						'agents/kimi-code-plugin',
+						'agents/minimax-code-plugin',
 					],
 				},
 				'agents/webmcp',

@@ -1,0 +1,33 @@
+{
+	"schemaVersion": 1,
+	"name": "remotion",
+	"displayName": "Remotion",
+	"version": "4.0.549",
+	"description": "Remotion video creation skills — best practices, animations, audio, captions, 3D, and more for building programmatic videos with React.",
+	"author": "Remotion",
+	"icon": "icon.png",
+	"category": "Code",
+	"exampleQueries": [
+		"Create an animated chart with 5 bars",
+		"Make a promo video for a record store",
+		"Add captions to my video"
+	],
+	"apps": [],
+	"mcpServers": ["remotion.mcp.json"],
+	"skills": [
+		"skills/remotion-best-practices/SKILL.md",
+		"skills/remotion-captions/SKILL.md",
+		"skills/remotion-create/SKILL.md",
+		"skills/remotion-docs/SKILL.md",
+		"skills/remotion-elements/SKILL.md",
+		"skills/remotion-interactivity/SKILL.md",
+		"skills/remotion-license/SKILL.md",
+		"skills/remotion-maps/SKILL.md",
+		"skills/remotion-markup/SKILL.md",
+		"skills/remotion-multimedia/SKILL.md",
+		"skills/remotion-render/SKILL.md",
+		"skills/remotion-saas/SKILL.md",
+		"skills/remotion-studio/SKILL.md",
+		"skills/remotion-upgrade/SKILL.md"
+	]
+}
