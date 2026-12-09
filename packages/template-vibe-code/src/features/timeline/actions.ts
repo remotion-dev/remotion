@@ -103,7 +103,8 @@ export const createKeyframeActions = (core: ActionCore) => {
     },
     previewKeyframeChanges,
     cancelKeyframePreviews: (changes: readonly CanvasKeyframeChange[]) => {
-      const optimisticValues = ref.current.host?.sourceVersions.optimisticValues;
+      const optimisticValues =
+        ref.current.host?.sourceVersions.optimisticValues;
       for (const { nodePathInfo } of changes) {
         optimisticValues?.clear(nodePathInfo);
       }

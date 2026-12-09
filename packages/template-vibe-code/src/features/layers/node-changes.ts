@@ -196,7 +196,8 @@ export const commitNodeChanges = (
                 (operation.value === undefined ||
                   operation.value === null ||
                   optimisticValue?.type !== "keyframed" ||
-                  (optimisticValue.status.interpolationFunction === "interpolatePaths"
+                  (optimisticValue.status.interpolationFunction ===
+                  "interpolatePaths"
                     ? typeof operation.value !== "string"
                     : Internals.interpolateKeyframedStatus({
                         status: optimisticValue.status,

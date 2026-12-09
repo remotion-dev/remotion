@@ -242,7 +242,8 @@ export const createLayerActions = (core: ActionCore) => {
       );
     },
     previewLayerProps: (layer: Layer, values: Record<string, unknown>) => {
-      const optimisticValues = ref.current.host?.sourceVersions.optimisticValues;
+      const optimisticValues =
+        ref.current.host?.sourceVersions.optimisticValues;
       if (!optimisticValues || layer.track.nodePathInfo === null) {
         return;
       }
@@ -255,7 +256,9 @@ export const createLayerActions = (core: ActionCore) => {
       }
     },
     cancelLayerPreview: (layer: Layer) => {
-      ref.current.host?.sourceVersions.optimisticValues.clear(layer.nodePathInfo);
+      ref.current.host?.sourceVersions.optimisticValues.clear(
+        layer.nodePathInfo,
+      );
     },
     commitLayerProps: (
       layer: Layer,
@@ -264,7 +267,9 @@ export const createLayerActions = (core: ActionCore) => {
     ) => {
       const node = getNodeReference(layer.selectionItem);
       if (!node) {
-        ref.current.host?.sourceVersions.optimisticValues.clear(layer.nodePathInfo);
+        ref.current.host?.sourceVersions.optimisticValues.clear(
+          layer.nodePathInfo,
+        );
         return false;
       }
 

@@ -174,7 +174,8 @@ export const useEditorActions = ({
     ) => {
       const { revision } = sourceState.current;
       const ok = applyCodemod(run);
-      const optimisticValues = ref.current.host?.sourceVersions.optimisticValues;
+      const optimisticValues =
+        ref.current.host?.sourceVersions.optimisticValues;
       for (const nodePathInfo of nodePathInfos) {
         if (sourceState.current.revision === revision) {
           optimisticValues?.clear(nodePathInfo);
