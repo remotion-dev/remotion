@@ -40,6 +40,7 @@ const shouldForceAnchorChange = (newState: RemotionAudioContextState) => {
 type PlaybackClock = {
 	compositionId: string;
 	startedTime: number;
+	lastElapsedTime: number;
 	framesAdvanced: number;
 	frame: number;
 	seekRevision: number | null;
@@ -362,6 +363,7 @@ export const usePlayback = ({
 			? {
 					compositionId,
 					startedTime: performance.now(),
+					lastElapsedTime: 0,
 					framesAdvanced: 0,
 					frame: getCurrentFrame(),
 					seekRevision: seek?.revision.current ?? null,
@@ -416,7 +418,7 @@ export const usePlayback = ({
 			unsubscribeBuffering = null;
 		};
 
-		const callback = () => {
+		const callback = (timestamp = performance.now()) => {
 			reqAnimFrameCall = null;
 			if (hasBeenStopped || waitingSince !== null) {
 				return;
@@ -436,7 +438,13 @@ export const usePlayback = ({
 				sharedAudioContext?.resume?.();
 			}
 
-			const time = performance.now() - clock.startedTime;
+			// RAF timestamps avoid callback execution jitter. A background timer
+			// can run later than the next RAF's timestamp, so never go backwards.
+			const time = Math.max(
+				clock.lastElapsedTime,
+				timestamp - clock.startedTime,
+			);
+			clock.lastElapsedTime = time;
 			const actualLastFrame = outFrame ?? durationInFrames - 1;
 			const actualFirstFrame = inFrame ?? 0;
 
@@ -582,6 +590,7 @@ export const usePlayback = ({
 
 		const unsubscribeSeek = seek?.subscribe(() => {
 			clock.startedTime = performance.now();
+			clock.lastElapsedTime = 0;
 			clock.framesAdvanced = 0;
 			if (waitingSince !== null) {
 				waitingSince = clock.startedTime;
