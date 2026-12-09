@@ -54,11 +54,7 @@ import {CompositionContextButton} from './CompositionContextButton';
 import {CompositionOrStillIcon} from './CompositionOrStillIcon';
 import {ContextMenu} from './ContextMenu';
 import {getFolderMenuItems} from './folder-menu-items';
-import {
-	COMPACT_CONTROL_ROW_HEIGHT,
-	EXPLORER_CONTENT_PADDING_LEFT,
-	Row,
-} from './layout';
+import {COMPACT_CONTROL_ROW_HEIGHT, Row} from './layout';
 import {moveCompositionOrFolder} from './move-composition-or-folder';
 import type {ComboboxValue} from './NewComposition/ComboBox';
 import {SidebarRenderButton} from './SidebarRenderButton';
@@ -368,10 +364,7 @@ export const CompositionSelectorItem: React.FC<{
 	}, [selected]);
 
 	const controlStyle = useMemo((): React.CSSProperties => {
-		return {
-			...rowControlStyle,
-			paddingLeft: `calc(${EXPLORER_CONTENT_PADDING_LEFT} + ${level * 11}px)`,
-		};
+		return {...rowControlStyle, paddingLeft: 12 + level * 11};
 	}, [level]);
 
 	const reorderLineStyle = useMemo((): React.CSSProperties | null => {
