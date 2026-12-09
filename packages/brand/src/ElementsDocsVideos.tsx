@@ -3,7 +3,6 @@ import type {ReactNode} from 'react';
 import {
 	AbsoluteFill,
 	Easing,
-	Img,
 	interpolate,
 	Sequence,
 	useCurrentFrame,
@@ -133,9 +132,9 @@ export const ElementsDocsLibraries = ({panel}: VideoProps) => {
 			camera={
 				panel
 					? [
-							{frame: 0, x: 400, y: 340, zoom: 0.7, rotateX: 8, rotateY: 10},
-							{frame: 190, x: 440, y: 350, zoom: 0.74, rotateX: 6, rotateY: -4},
-							{frame: 379, x: 400, y: 340, zoom: 0.7, rotateX: 8, rotateY: 10},
+							{frame: 0, x: 480, y: 400, zoom: 0.58, rotateX: 8, rotateY: 10},
+							{frame: 190, x: 520, y: 410, zoom: 0.62, rotateX: 6, rotateY: -4},
+							{frame: 379, x: 480, y: 400, zoom: 0.58, rotateX: 8, rotateY: 10},
 						]
 					: [
 							{frame: 0, x: 720, y: 400, zoom: 1.02, rotateX: 7, rotateY: -6},
@@ -144,13 +143,34 @@ export const ElementsDocsLibraries = ({panel}: VideoProps) => {
 						]
 			}
 		>
-			<Img
-				src={'https://remotion.media/docs/elements/source/lib-remotion.png'}
-				style={LIBRARY_FRAME}
-			/>
+			<Sequence from={294} layout="none" name="Remotion Elements">
+				<Video
+					src={
+						'https://remotion.media/docs/elements/source/lib-remotion-scroll.mp4'
+					}
+					muted
+					style={LIBRARY_FRAME}
+				/>
+			</Sequence>
+			<Sequence
+				durationInFrames={82}
+				layout="none"
+				name="Remotion Elements, continued"
+			>
+				<Video
+					src={
+						'https://remotion.media/docs/elements/source/lib-remotion-scroll.mp4'
+					}
+					muted
+					trimBefore={86}
+					style={LIBRARY_FRAME}
+				/>
+			</Sequence>
 			<Sequence from={82} durationInFrames={212} layout="none" name="Remocn">
 				<Video
-					src={'https://remotion.media/docs/elements/source/lib-remocn.mp4'}
+					src={
+						'https://remotion.media/docs/elements/source/lib-remocn-scroll.mp4'
+					}
 					muted
 					style={LIBRARY_FRAME}
 				/>
