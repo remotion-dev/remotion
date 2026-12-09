@@ -141,7 +141,7 @@ class StreamingTimeStretcher {
 
 		this.inputLength += length;
 		this.totalInputFrames += length;
-		this.process();
+		this.process(null);
 		return this.drainFinalizedOutput();
 	}
 
@@ -221,7 +221,7 @@ class StreamingTimeStretcher {
 		return bestPosition;
 	}
 
-	private process(targetLength: number | null = null) {
+	private process(targetLength: number | null) {
 		if (!this.initialized) {
 			if (
 				targetLength === null &&
