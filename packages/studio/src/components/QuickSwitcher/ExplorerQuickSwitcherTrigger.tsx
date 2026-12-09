@@ -21,8 +21,8 @@ import type {ExplorerSidebarPanel} from '../ExplorerPanelRef';
 import {InlineAction, type RenderInlineAction} from '../InlineAction';
 import {InlineDropdown} from '../InlineDropdown';
 import {staticSectionTitle} from '../InspectorPanel/styles';
-import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from '../InspectorPanelLayout';
 import {KeyboardShortcutLabel} from '../KeyboardShortcutLabel';
+import {EXPLORER_CONTENT_PADDING_LEFT} from '../layout';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 
 const quickSwitcherArea: React.CSSProperties = {
@@ -35,7 +35,7 @@ const quickSwitcherArea: React.CSSProperties = {
 
 const sectionHeaderArea: React.CSSProperties = {
 	...quickSwitcherArea,
-	paddingLeft: INSPECTOR_PANEL_HORIZONTAL_PADDING,
+	paddingLeft: EXPLORER_CONTENT_PADDING_LEFT,
 };
 
 const quickSwitcherTrigger: React.CSSProperties = {

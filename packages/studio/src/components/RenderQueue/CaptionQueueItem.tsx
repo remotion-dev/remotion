@@ -15,7 +15,7 @@ import {pushUrl} from '../../helpers/url-state';
 import {ActionTooltip} from '../ActionTooltip';
 import type {RenderInlineAction} from '../InlineAction';
 import {InlineAction} from '../InlineAction';
-import {Row, Spacing} from '../layout';
+import {EXPLORER_CONTENT_PADDING_LEFT, Row, Spacing} from '../layout';
 import {useSelectAsset} from '../use-select-asset';
 import type {CaptionJob} from './caption-job-types';
 import {
@@ -35,6 +35,7 @@ import {SuccessIcon} from './SuccessIcon';
 
 const container: React.CSSProperties = {
 	padding: 12,
+	paddingLeft: EXPLORER_CONTENT_PADDING_LEFT,
 	display: 'flex',
 	flexDirection: 'row',
 	paddingBottom: 10,

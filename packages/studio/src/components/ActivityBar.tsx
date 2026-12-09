@@ -22,7 +22,7 @@ import {InlineAction, type RenderInlineAction} from './InlineAction';
 import {RenderQueueContext} from './RenderQueue/context';
 import {useUpdateStatus} from './UpdateStatusContext';
 
-export const ACTIVITY_BAR_WIDTH = 44;
+export const ACTIVITY_BAR_WIDTH = 40;
 
 const rail: React.CSSProperties = {
 	position: 'relative',
