@@ -10,6 +10,7 @@ type PendingAudioFrame = {
 };
 
 type PitchShiftState = {
+	toneFrequency: number;
 	shifter: StreamingPitchShifter;
 	pending: {frame: PendingAudioFrame; written: number}[];
 };
@@ -25,7 +26,6 @@ export const createAudioMixer = ({
 	sampleRate: number;
 	startFrame: number;
 }) => {
-	const toneFrequencies = new Map<string, number>();
 	const shifters = new Map<string, PitchShiftState>();
 	const pendingFrames: PendingAudioFrame[] = [];
 	let frameIndex = startFrame;
@@ -92,17 +92,14 @@ export const createAudioMixer = ({
 			pendingFrames.push(frame);
 
 			for (const asset of inlineAudio) {
-				const previousFrequency = toneFrequencies.get(asset.id);
-				if (
-					previousFrequency !== undefined &&
-					previousFrequency !== asset.toneFrequency
-				) {
-					throw new Error(
-						`toneFrequency must be the same across the entire audio, got ${asset.toneFrequency}, but before it was ${previousFrequency}`,
-					);
+				let state = shifters.get(asset.id);
+				if (state && state.toneFrequency !== asset.toneFrequency) {
+					// Drain the old pitch into its pending frames before mixing this one.
+					mixShiftedOutput(state, state.shifter.finalize());
+					shifters.delete(asset.id);
+					state = undefined;
 				}
 
-				toneFrequencies.set(asset.id, asset.toneFrequency);
 				if (asset.toneFrequency === 1) {
 					for (
 						let i = 0;
@@ -115,9 +112,9 @@ export const createAudioMixer = ({
 					continue;
 				}
 
-				let state = shifters.get(asset.id);
 				if (!state) {
 					state = {
+						toneFrequency: asset.toneFrequency,
 						shifter: new StreamingPitchShifter({
 							numberOfChannels: TARGET_NUMBER_OF_CHANNELS,
 							sampleRate,

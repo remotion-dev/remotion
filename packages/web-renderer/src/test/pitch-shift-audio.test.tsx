@@ -142,35 +142,78 @@ test.each([48000, 44100])(
 	},
 );
 
-test('rejects changing toneFrequency, including after a silent gap', async () => {
+test('preserves changing pitch and timing, including across a silent gap', async () => {
 	const src = makeToneWav();
-	for (const initialFrequency of [1, 0.75]) {
+	const sampleRate = 48000;
+	const fps = 30;
+	const durationInFrames = 36;
+
+	for (const silentGap of [false, true]) {
 		const Component: React.FC = () => {
 			const frame = useCurrentFrame();
+			const pitch = [1, 1.25, 0.75, 1][Math.floor(frame / 9)];
 			return (
 				<Audio
 					src={src}
-					muted={frame === 1}
-					toneFrequency={frame < 2 ? initialFrequency : 1.5}
+					loop
+					muted={silentGap && frame === 27}
+					toneFrequency={pitch}
 				/>
 			);
 		};
 
-		await expect(
-			renderMediaOnWeb({
-				licenseKey: 'free-license',
-				composition: {
-					...pitchShiftAudio,
-					component: Component,
-					durationInFrames: 3,
-					calculateMetadata: null,
-				},
-				container: 'wav',
-				outputTarget: 'arraybuffer',
-			}),
-		).rejects.toThrow(
-			`toneFrequency must be the same across the entire audio, got 1.5, but before it was ${initialFrequency}`,
-		);
+		const result = await renderMediaOnWeb({
+			licenseKey: 'free-license',
+			composition: {
+				...pitchShiftAudio,
+				component: Component,
+				durationInFrames,
+				calculateMetadata: null,
+			},
+			container: 'wav',
+			outputTarget: 'arraybuffer',
+			sampleRate,
+		});
+		using input = new Input({
+			formats: ALL_FORMATS,
+			source: new BlobSource(await result.getBlob()),
+		});
+		const track = await input.getPrimaryAudioTrack();
+		const audio = new Float32Array((durationInFrames * sampleRate) / fps);
+		let offset = 0;
+		for await (const {buffer, timestamp} of new AudioBufferSink(
+			track!,
+		).buffers()) {
+			expect(timestamp).toBeCloseTo(offset / sampleRate, 5);
+			audio.set(buffer.getChannelData(0), offset);
+			offset += buffer.length;
+		}
+
+		expect(offset).toBe(audio.length);
+		for (const [start, frequency] of [
+			[0, 440],
+			[0.3, 550],
+			[0.6, 330],
+			[0.9, 440],
+		] as const) {
+			const range: [number, number] = [start + 0.08, start + 0.22];
+			expect(amplitudeAt(audio, sampleRate, range, frequency)).toBeGreaterThan(
+				0.18,
+			);
+			for (const other of [440, 550, 330].filter(
+				(value) => value !== frequency,
+			)) {
+				expect(amplitudeAt(audio, sampleRate, range, other)).toBeLessThan(0.04);
+			}
+		}
+
+		if (silentGap) {
+			const from = (27 * sampleRate) / fps;
+			const to = (28 * sampleRate) / fps;
+			expect(audio.subarray(from, to).every((sample) => sample === 0)).toBe(
+				true,
+			);
+		}
 	}
 });
 
