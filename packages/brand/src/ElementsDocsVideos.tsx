@@ -169,7 +169,7 @@ export const ElementsDocsLibraries = ({panel}: VideoProps) => {
 			<Sequence from={82} durationInFrames={212} layout="none" name="Remocn">
 				<Video
 					src={
-						'https://remotion.media/docs/elements/source/lib-remocn-scroll.mp4'
+						'https://remotion.media/docs/elements/source/lib-remocn-titles.mp4'
 					}
 					muted
 					style={LIBRARY_FRAME}
