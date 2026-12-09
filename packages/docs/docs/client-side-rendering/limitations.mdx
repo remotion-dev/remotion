@@ -15,6 +15,12 @@ It is not feasible to support all CSS properties and factors affecting the visua
 If the optional [HTML-in-canvas capture](/docs/client-side-rendering/html-in-canvas) mode is active, these CSS limitations don't apply because a full screenshot is taken instead.
 :::
 
+## Audio sequence start times
+
+Browser exports evaluate the composition at video frame boundaries. If an audio sequence starts between frames, the first evaluation can see the clip after its source has already started. To preserve an opening sound, place the start on a whole output frame.
+
+For example, at 30 fps, `<Sequence from={0.5}>` can skip a 10 ms sound at the start of its source. `<Sequence from={1}>` starts the source at the first sample one output frame into the composition. A child starting at frame 1 in a 2× parent also starts halfway through an output frame. Use child frame 2 to align that start.
+
 ## Supported CSS styles
 
 ### Positioning and layouting properties
