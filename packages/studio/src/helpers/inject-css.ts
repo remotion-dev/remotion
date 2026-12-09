@@ -12,6 +12,7 @@ import {
 	TIMELINE_BACKGROUND_COLOR,
 	TRANSPARENT,
 	WHITE,
+	WHITE_ALPHA_15,
 	WHITE_ALPHA_25,
 	WHITE_ALPHA_35,
 	WHITE_ALPHA_50,
@@ -311,7 +312,7 @@ const makeDefaultGlobalCSS = () => {
   }
 
   .__remotion-horizontal-scrollbar.__remotion-canvas-tabs:hover::-webkit-scrollbar {
-    height: 6px;
+    height: ${experimentalLayout ? 5 : 6}px;
   }
 
   .__remotion-horizontal-scrollbar.__remotion-canvas-tabs::-webkit-scrollbar-track {
@@ -337,6 +338,16 @@ const makeDefaultGlobalCSS = () => {
       --remotion-scrollbar-thumb: ${WHITE_ALPHA_25};
       --remotion-scrollbar-thumb-hover: ${WHITE_ALPHA_35};
       --remotion-scrollbar-thumb-highlight: ${WHITE_ALPHA_50};
+    }
+
+    :where(#remotion-explorer-panel, .__remotion-canvas-tabs) {
+      --remotion-scrollbar-thumb: ${WHITE_ALPHA_15};
+      --remotion-scrollbar-thumb-hover: ${WHITE_ALPHA_25};
+      --remotion-scrollbar-thumb-highlight: ${WHITE_ALPHA_35};
+    }
+
+    #remotion-explorer-panel .__remotion-vertical-scrollbar::-webkit-scrollbar {
+      width: 5px;
     }
 
     ${darkScrollbarSurfaces} :is(.__remotion-vertical-scrollbar, .__remotion-horizontal-scrollbar)::-webkit-scrollbar-track {
