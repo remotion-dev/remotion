@@ -51,6 +51,7 @@ import {ContextMenu} from './ContextMenu';
 import {isSupportedDropEvent} from './drop-handler-data';
 import {useSelectComposition} from './InitialCompositionLoader';
 import {InlineAction} from './InlineAction';
+import {WORKSPACE_CORNER_RADIUS} from './layout';
 import {MENU_TOOLBAR_HEIGHT} from './menu-toolbar-height';
 import {HORIZONTAL_SCROLLBAR_CLASSNAME} from './Menu/is-menu-item';
 import {CancelIcon} from './NewComposition/CancelButton';
@@ -193,7 +194,7 @@ const canvasContainer: React.CSSProperties = {
 const titleBarTabsStyle: React.CSSProperties = {
 	justifyContent: 'flex-start',
 	gap: 4,
-	padding: '3px 2px',
+	padding: '3px 2px 3px 0',
 };
 
 const tabWrapperStyle: React.CSSProperties = {
@@ -228,7 +229,7 @@ const tabStyle: React.CSSProperties = {
 const titleBarTabStyle: React.CSSProperties = {
 	...tabStyle,
 	border: 'none',
-	borderRadius: 3,
+	borderRadius: WORKSPACE_CORNER_RADIUS,
 	display: 'flex',
 	alignItems: 'center',
 	padding: '0 23px 0 10px',
