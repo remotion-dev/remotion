@@ -12,6 +12,7 @@ import type {
 	VolumeProp,
 } from 'remotion';
 import type {MediaOnError} from '../on-error';
+import type {PlaybackRateSchedule} from '../playback-rate-schedule';
 import type {MediaRequestInit} from '../request-init';
 
 export type MediaErrorEvent = {
@@ -129,4 +130,7 @@ export type VideoProps = MandatoryVideoProps &
 	NativeVideoProps &
 	InteractiveBaseProps &
 	InteractiveCropProps &
-	InteractivePremountProps;
+	InteractivePremountProps & {
+		/** Fixed-rate segments on the parent timeline, applied on top of playbackRate. */
+		playbackRateSchedule?: PlaybackRateSchedule;
+	};

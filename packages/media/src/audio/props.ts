@@ -6,6 +6,7 @@ import type {
 	VolumeProp,
 } from 'remotion';
 import type {MediaOnError} from '../on-error';
+import type {PlaybackRateSchedule} from '../playback-rate-schedule';
 import type {MediaRequestInit} from '../request-init';
 
 export type FallbackHtml5AudioProps = {
@@ -27,6 +28,8 @@ export type AudioProps = {
 	volume?: VolumeProp;
 	loopVolumeCurveBehavior?: LoopVolumeCurveBehavior;
 	playbackRate?: number;
+	/** Fixed-rate segments on the parent timeline, applied on top of playbackRate. */
+	playbackRateSchedule?: PlaybackRateSchedule;
 	/** Keep the original pitch when changing playback speed. Default: false. */
 	preservePitch?: boolean;
 	muted?: boolean;

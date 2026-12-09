@@ -211,25 +211,25 @@ Changing `playbackRate` also changes the audio pitch by default. Pass [`preserve
 
 For browser exports, keep `playbackRate` constant on each mounted clip. If the same clip switches from 1× to 1.5× at frame 30, the new rate is applied to all 30 elapsed frames. The source jumps from frame 30 to frame 45.
 
-Use `<PlaybackRateSequence>` to describe fixed-rate segments on the parent timeline. It starts each segment at the source frame reached by the previous segment. At 30 fps, this example switches speed at one second and starts the second segment at source frame 30.
+Set `playbackRateSchedule` to a list of fixed-rate segments on the parent timeline. Each segment starts at the source frame reached by the previous segment. At 30 fps, this example switches speed at one second and starts the second segment at source frame 30.
 
 ```tsx twoslash title="Change speed without skipping source audio"
 import {Audio} from '@remotion/media';
-import {PlaybackRateSequence, staticFile} from 'remotion';
+import {staticFile} from 'remotion';
 
 export const MyComposition = () => (
-  <PlaybackRateSequence
-    segments={[
+  <Audio
+    src={staticFile('audio.wav')}
+    preservePitch
+    playbackRateSchedule={[
       {durationInFrames: 30, playbackRate: 1},
       {durationInFrames: 30, playbackRate: 1.5},
     ]}
-  >
-    <Audio src={staticFile('audio.wav')} preservePitch />
-  </PlaybackRateSequence>
+  />
 );
 ```
 
-Use whole, positive parent-frame durations and positive playback rates. The segments share source time and each mounts its own copy of the child. The source position is calculated from the schedule, so a range export can start after a speed change.
+Use whole, positive parent-frame durations and positive playback rates. The source position is calculated from the schedule, so a range export can start after a speed change. A segment's rate is multiplied by the clip's `playbackRate` if provided.
 
 ### `loop?`
 

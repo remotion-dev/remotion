@@ -9,6 +9,7 @@ import {
 	type SequenceControls,
 	type InteractivitySchema,
 } from 'remotion';
+import {PlaybackRateSegments} from '../playback-rate-schedule';
 import {getLoopDisplay} from '../show-in-timeline';
 import {validateToneFrequency} from '../validate-tone-frequency';
 import {
@@ -69,8 +70,8 @@ export const audioSchema: InteractivitySchema = {
 	loop: {type: 'boolean', default: false, description: 'Loop'},
 } as const satisfies InteractivitySchema;
 
-const AudioInner: React.FC<
-	AudioProps & {
+const AudioWithConstantPlaybackRate: React.FC<
+	Omit<AudioProps, 'playbackRateSchedule'> & {
 		readonly controls: SequenceControls | undefined;
 	}
 > = (props) => {
@@ -246,6 +247,23 @@ const AudioInner: React.FC<
 				</Internals.SequenceContent>
 			</Sequence>
 		</Freeze>
+	);
+};
+
+const AudioInner: React.FC<
+	AudioProps & {readonly controls: SequenceControls | undefined}
+> = ({playbackRateSchedule, ...props}) => {
+	if (playbackRateSchedule === undefined) {
+		return <AudioWithConstantPlaybackRate {...props} />;
+	}
+
+	return (
+		<PlaybackRateSegments
+			from={props.from ?? 0}
+			schedule={playbackRateSchedule}
+		>
+			<AudioWithConstantPlaybackRate {...props} from={0} />
+		</PlaybackRateSegments>
 	);
 };
 

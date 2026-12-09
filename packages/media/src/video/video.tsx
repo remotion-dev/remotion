@@ -11,6 +11,7 @@ import {
 } from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 import {getSharedInputCacheKey} from '../get-shared-input';
+import {PlaybackRateSegments} from '../playback-rate-schedule';
 import {getLoopDisplay} from '../show-in-timeline';
 import {validateToneFrequency} from '../validate-tone-frequency';
 import {
@@ -297,8 +298,8 @@ const InnerVideo: React.FC<
 	);
 };
 
-const VideoInner: React.FC<
-	VideoProps & {
+const VideoWithConstantPlaybackRate: React.FC<
+	Omit<VideoProps, 'playbackRateSchedule'> & {
 		readonly controls: SequenceControls | undefined;
 	}
 > = ({
@@ -534,6 +535,23 @@ const VideoInner: React.FC<
 				</Internals.SequenceContent>
 			</Sequence>
 		</Freeze>
+	);
+};
+
+const VideoInner: React.FC<
+	VideoProps & {readonly controls: SequenceControls | undefined}
+> = ({playbackRateSchedule, ...props}) => {
+	if (playbackRateSchedule === undefined) {
+		return <VideoWithConstantPlaybackRate {...props} />;
+	}
+
+	return (
+		<PlaybackRateSegments
+			from={props.from ?? 0}
+			schedule={playbackRateSchedule}
+		>
+			<VideoWithConstantPlaybackRate {...props} from={0} />
+		</PlaybackRateSegments>
 	);
 };
 
