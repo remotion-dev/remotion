@@ -1,4 +1,5 @@
 import {createRef} from 'react';
+import {PlaybackRateReplayContext} from './playback-rate-replay-context.js';
 import {getAbsoluteSrc} from './absolute-src.js';
 import {AbsoluteFillElement} from './AbsoluteFillElement.js';
 import {getAnimatedImageDurationInSeconds} from './animated-image/get-duration-in-seconds.js';
@@ -395,6 +396,7 @@ const compositionSelectorRef = createRef<{
 // Mark them as Internals so use don't assume this is public
 // API and are less likely to use it
 export const Internals = {
+	PlaybackRateReplayContext,
 	MotionBlurContext,
 	useMotionBlurCanvas,
 	useReleaseCanvas,

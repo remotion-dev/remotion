@@ -15,6 +15,7 @@ export const UpdateTime: React.FC<{
 	readonly logLevel: LogLevel;
 	readonly compId: string;
 	readonly initialFrame: number;
+	readonly playbackRateReplayFrom: number | null;
 	readonly timeUpdater: React.RefObject<TimeUpdaterRef | null>;
 }> = ({
 	children,
@@ -24,6 +25,7 @@ export const UpdateTime: React.FC<{
 	logLevel,
 	compId,
 	initialFrame,
+	playbackRateReplayFrom,
 	timeUpdater,
 }) => {
 	const [frame, setFrame] = useState(initialFrame);
@@ -49,7 +51,15 @@ export const UpdateTime: React.FC<{
 				[compId]: frame,
 			}}
 		>
-			{children}
+			<Internals.PlaybackRateReplayContext.Provider
+				value={
+					playbackRateReplayFrom === null
+						? null
+						: frame < playbackRateReplayFrom
+				}
+			>
+				{children}
+			</Internals.PlaybackRateReplayContext.Provider>
 		</Internals.RemotionRootContexts>
 	);
 };

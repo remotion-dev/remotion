@@ -151,6 +151,7 @@ type OptionalRenderMediaOnWebOptions<Schema extends $ZodObject> = {
 	sampleRate: number;
 	allowHtmlInCanvas: boolean;
 	metadata: MetadataTags | null;
+	__prototypePlaybackRateReplay: boolean;
 };
 
 export type RenderMediaOnWebOptions<
@@ -204,6 +205,7 @@ const internalRenderMediaOnWeb = async <
 	sampleRate,
 	allowHtmlInCanvas,
 	metadata,
+	__prototypePlaybackRateReplay,
 }: InternalRenderMediaOnWebOptions<
 	Schema,
 	Props
@@ -395,6 +397,9 @@ const internalRenderMediaOnWeb = async <
 		useHtmlInCanvas: allowHtmlInCanvas,
 		pixelDensity: scale,
 		sampleRate,
+		playbackRateReplayFrom: __prototypePlaybackRateReplay
+			? realFrameRange[0]
+			: null,
 	});
 
 	const {
@@ -500,6 +505,21 @@ const internalRenderMediaOnWeb = async <
 		}
 
 		await waitForRenderReady();
+
+		if (__prototypePlaybackRateReplay && realFrameRange[0] > 0) {
+			const replayStarted = performance.now();
+			// Frame zero was already evaluated by the scaffold.
+			for (let frame = 1; frame < realFrameRange[0]; frame++) {
+				timeUpdater.current?.update(frame);
+				await waitForRenderReady();
+				await waitForPageResponsiveness();
+			}
+
+			performance.measure('playback-rate-prefix-replay', {
+				start: replayStarted,
+				end: performance.now(),
+			});
+		}
 
 		if (signal?.aborted) {
 			throw new Error('renderMediaOnWeb() was cancelled');
@@ -926,6 +946,8 @@ export const renderMediaOnWeb = <
 				allowHtmlInCanvas: options.allowHtmlInCanvas ?? false,
 				sampleRate: options.sampleRate ?? 48000,
 				metadata: options.metadata ?? null,
+				__prototypePlaybackRateReplay:
+					options.__prototypePlaybackRateReplay ?? false,
 			}),
 	});
 };

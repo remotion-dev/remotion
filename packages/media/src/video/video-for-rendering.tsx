@@ -25,6 +25,7 @@ import {
 } from 'remotion';
 import {useMaxMediaCacheSize, useRenderMediaCache} from '../caches';
 import {applyVolume} from '../convert-audiodata/apply-volume';
+import {usePlaybackRateReplay} from '../use-playback-rate-replay';
 import {frameForVolumeProp} from '../looped-frame';
 import {type MediaOnError, callOnErrorAndResolve} from '../on-error';
 import {ProResDecoderNotEnabledError} from '../prores-error';
@@ -185,13 +186,21 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	const effectChainState = Internals.useEffectChainState(effectsOutputSize);
 
 	const [error, setError] = useState<Error | null>(null);
+	const {clock, replaying} = usePlaybackRateReplay({
+		absoluteFrame,
+		localFrame: frame,
+		sequenceRate: sequencePlaybackRate,
+		rate: playbackRate,
+		src,
+		trimBefore: trimBeforeValue,
+	});
 
 	if (error) {
 		throw error;
 	}
 
 	useLayoutEffect(() => {
-		if (!videoEnabled && !shouldUseAudio) {
+		if (replaying || (!videoEnabled && !shouldUseAudio)) {
 			return;
 		}
 
@@ -211,7 +220,9 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 			);
 		}
 
-		const timestamp = frame / sequencePlaybackRate / fps;
+		const timestamp = clock.current
+			? clock.current.sourceFrame / (playbackRate * sequencePlaybackRate * fps)
+			: frame / sequencePlaybackRate / fps;
 		const durationInSeconds = 1 / fps;
 
 		let cancelled = false;
@@ -491,6 +502,8 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 		loop,
 		loopVolumeCurveBehavior,
 		shouldUseAudio,
+		clock,
+		replaying,
 		onVideoFrame,
 		onCanvasUpdated,
 		playbackRate,

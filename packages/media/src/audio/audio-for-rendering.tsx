@@ -13,6 +13,7 @@ import {applyVolume} from '../convert-audiodata/apply-volume';
 import {frameForVolumeProp} from '../looped-frame';
 import {callOnErrorAndResolve} from '../on-error';
 import {extractFrameViaBroadcastChannel} from '../video-extraction/extract-frame-via-broadcast-channel';
+import {usePlaybackRateReplay} from '../use-playback-rate-replay';
 import type {AudioProps} from './props';
 
 export const AudioForRendering: React.FC<AudioProps> = ({
@@ -99,14 +100,25 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 		volume: null,
 		audioEnabled,
 	});
+	const {clock, replaying} = usePlaybackRateReplay({
+		absoluteFrame,
+		localFrame: frame,
+		sequenceRate: sequencePlaybackRate,
+		rate: playbackRate ?? 1,
+		src,
+		trimBefore,
+	});
 
 	useLayoutEffect(() => {
-		const timestamp = frame / sequencePlaybackRate / fps;
-		const durationInSeconds = 1 / fps;
-
-		if (!shouldUseAudio) {
+		if (replaying || !shouldUseAudio) {
 			return;
 		}
+
+		const timestamp = clock.current
+			? clock.current.sourceFrame /
+				((playbackRate ?? 1) * sequencePlaybackRate * fps)
+			: frame / sequencePlaybackRate / fps;
+		const durationInSeconds = 1 / fps;
 
 		if (replaceWithHtml5Audio) {
 			return;
@@ -303,6 +315,8 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 		loop,
 		loopVolumeCurveBehavior,
 		shouldUseAudio,
+		clock,
+		replaying,
 		playbackRate,
 		sequencePlaybackRate,
 		registerRenderAsset,

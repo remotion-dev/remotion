@@ -167,6 +167,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	useHtmlInCanvas,
 	pixelDensity,
 	sampleRate,
+	playbackRateReplayFrom = null,
 }: {
 	width: number;
 	height: number;
@@ -188,6 +189,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	useHtmlInCanvas: boolean;
 	pixelDensity: number;
 	sampleRate: number | null;
+	playbackRateReplayFrom?: number | null;
 }): {
 	delayRenderScope: DelayRenderScope;
 	div: HTMLDivElement;
@@ -354,6 +356,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 												logLevel={logLevel}
 												compId={id}
 												initialFrame={initialFrame}
+												playbackRateReplayFrom={playbackRateReplayFrom}
 												timeUpdater={timeUpdater}
 											>
 												<Internals.CanUseRemotionHooks.Provider value>
