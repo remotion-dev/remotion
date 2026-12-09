@@ -27,8 +27,6 @@ export const ACTIVITY_BAR_WIDTH = 40;
 const rail: React.CSSProperties = {
 	position: 'relative',
 	zIndex: 1,
-	width: ACTIVITY_BAR_WIDTH,
-	flexShrink: 0,
 	display: 'flex',
 	flexDirection: 'column',
 	alignItems: 'center',
