@@ -193,7 +193,7 @@ const canvasContainer: React.CSSProperties = {
 
 const titleBarTabsStyle: React.CSSProperties = {
 	justifyContent: 'flex-start',
-	gap: 4,
+	gap: 3,
 	padding: '3px 2px 3px 0',
 };
 
