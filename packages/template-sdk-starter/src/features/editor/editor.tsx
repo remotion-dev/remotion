@@ -153,12 +153,12 @@ export const Editor: React.FC<{
     (event: PreviewKeyEvent) => shortcutHandlerRef.current(event),
     [],
   );
-  const sequencePropsChangeHandlerRef = useRef<
+  const changeCommittedHandlerRef = useRef<
     (changes: readonly CanvasSequencePropChange[]) => void
   >(() => undefined);
-  const onPreviewSequencePropsChange = useCallback(
+  const onPreviewChangeCommitted = useCallback(
     (changes: readonly CanvasSequencePropChange[]) =>
-      sequencePropsChangeHandlerRef.current(changes),
+      changeCommittedHandlerRef.current(changes),
     [],
   );
   const sequencePropStatusResolverRef =
@@ -174,7 +174,7 @@ export const Editor: React.FC<{
     iframeRef,
     onError: onPreviewError,
     onKeyDown: onPreviewKeyDown,
-    onSequencePropsChange: onPreviewSequencePropsChange,
+    onChangeCommitted: onPreviewChangeCommitted,
     getSequencePropStatuses: getPreviewSequencePropStatuses,
   });
   const playback = usePlaybackStore({ host, onError: onPreviewError });
@@ -319,7 +319,7 @@ export const Editor: React.FC<{
     playback,
     context: { state, host, layers, compositions, fps: compositionFps },
   });
-  sequencePropsChangeHandlerRef.current = (changes) => {
+  changeCommittedHandlerRef.current = (changes) => {
     void actions.commitSequencePropChanges(changes);
   };
   sequencePropStatusResolverRef.current = (nodePathInfo, keys) => {

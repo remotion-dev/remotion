@@ -110,7 +110,7 @@ export type PreviewHost = {
 export type CreatePreviewHost = (callbacks: {
   onError: (message: string) => void;
   onKeyDown: (event: PreviewKeyEvent) => boolean;
-  onSequencePropsChange: (changes: readonly CanvasSequencePropChange[]) => void;
+  onChangeCommitted: (changes: readonly CanvasSequencePropChange[]) => void;
   getSequencePropStatuses: CanvasSequencePropStatusResolver;
 }) => PreviewHost;
 

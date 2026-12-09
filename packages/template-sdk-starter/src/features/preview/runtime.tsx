@@ -87,13 +87,13 @@ const PreviewApp: React.FC<{
   readonly store: PreviewStore;
   readonly controller: ReturnType<typeof createCanvasController>;
   readonly onReady: (revision: number) => void;
-  readonly onSequencePropsChange: CanvasSequencePropsChangeHandler;
+  readonly onChangeCommitted: CanvasSequencePropsChangeHandler;
   readonly getSequencePropStatuses: CanvasSequencePropStatusResolver;
 }> = ({
   store,
   controller,
   onReady,
-  onSequencePropsChange,
+  onChangeCommitted,
   getSequencePropStatuses,
 }) => {
   const state = useSyncExternalStore(
@@ -174,7 +174,7 @@ const PreviewApp: React.FC<{
           key={composition.id}
           controller={controller}
           interaction={options.showOutlines ? "select" : "interact"}
-          onSequencePropsChange={onSequencePropsChange}
+          onChangeCommitted={onChangeCommitted}
           getSequencePropStatuses={getSequencePropStatuses}
         >
           <Player
@@ -240,7 +240,7 @@ const isEditableTarget = (target: EventTarget | null) =>
 export const createPreviewHost: CreatePreviewHost = ({
   onError,
   onKeyDown,
-  onSequencePropsChange,
+  onChangeCommitted,
   getSequencePropStatuses,
 }) => {
   const container = document.getElementById("preview-root");
@@ -304,7 +304,7 @@ export const createPreviewHost: CreatePreviewHost = ({
       store={store}
       controller={controller}
       onReady={onReady}
-      onSequencePropsChange={onSequencePropsChange}
+      onChangeCommitted={onChangeCommitted}
       getSequencePropStatuses={getSequencePropStatuses}
     />,
   );

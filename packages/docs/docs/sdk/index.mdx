@@ -136,7 +136,7 @@ The Canvas exposes the [`controls`](/docs/sdk/create-canvas-controller#sequencec
 
 While a value is being dragged, [`controller.optimisticValues`](/docs/sdk/create-canvas-controller#optimisticvalues) previews it on the canvas immediately. Persist the final value when the gesture ends, then clear the optimistic value.
 
-Pass [`onSequencePropsChange`](/docs/sdk/canvas#onsequencepropschange) to `<Canvas>` to let users move elements by dragging their outlines or pressing the arrow keys. The Canvas previews the movement itself and reports the final `style.translate` values to the callback. With [`getSequencePropStatuses`](/docs/sdk/canvas#getsequencepropstatuses), it respects how the source is written: computed values cannot be moved and keyframed values receive a keyframe.
+Pass [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) to `<Canvas>` to let users move elements by dragging their outlines or pressing the arrow keys. The Canvas previews the movement itself and reports the final `style.translate` values to the callback. With [`getSequencePropStatuses`](/docs/sdk/canvas#getsequencepropstatuses), it respects how the source is written: computed values cannot be moved and keyframed values receive a keyframe.
 
 ## Keyframes<AvailableFrom v="4.0.530" />
 

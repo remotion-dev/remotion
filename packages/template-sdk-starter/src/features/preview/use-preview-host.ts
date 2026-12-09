@@ -15,24 +15,24 @@ export const usePreviewHost = ({
   iframeRef,
   onError,
   onKeyDown,
-  onSequencePropsChange,
+  onChangeCommitted,
   getSequencePropStatuses,
 }: {
   iframeRef: React.RefObject<HTMLIFrameElement | null>;
   onError: (message: string) => void;
   onKeyDown: (event: PreviewKeyEvent) => boolean;
-  onSequencePropsChange: (changes: readonly CanvasSequencePropChange[]) => void;
+  onChangeCommitted: (changes: readonly CanvasSequencePropChange[]) => void;
   getSequencePropStatuses: CanvasSequencePropStatusResolver;
 }) => {
   const [host, setHost] = useState<PreviewHost | null>(null);
   const [error, setError] = useState<string | null>(null);
   const onErrorRef = useRef(onError);
   const onKeyDownRef = useRef(onKeyDown);
-  const onSequencePropsChangeRef = useRef(onSequencePropsChange);
+  const onChangeCommittedRef = useRef(onChangeCommitted);
   const getSequencePropStatusesRef = useRef(getSequencePropStatuses);
   onErrorRef.current = onError;
   onKeyDownRef.current = onKeyDown;
-  onSequencePropsChangeRef.current = onSequencePropsChange;
+  onChangeCommittedRef.current = onChangeCommitted;
   getSequencePropStatusesRef.current = getSequencePropStatuses;
 
   useEffect(() => {
@@ -80,8 +80,8 @@ export const usePreviewHost = ({
           created = createPreviewHost({
             onError: (message) => onErrorRef.current(message),
             onKeyDown: (event) => onKeyDownRef.current(event),
-            onSequencePropsChange: (changes) =>
-              onSequencePropsChangeRef.current(changes),
+            onChangeCommitted: (changes) =>
+              onChangeCommittedRef.current(changes),
             getSequencePropStatuses: (nodePathInfo, keys) =>
               getSequencePropStatusesRef.current(nodePathInfo, keys),
           });
