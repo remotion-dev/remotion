@@ -2175,6 +2175,17 @@ const sidebars: SidebarsConfig = {
 	sdkSidebar: [
 		{
 			type: 'category',
+			label: 'Guides',
+			collapsed: false,
+			items: [
+				'sdk/adding-to-your-app',
+				'sdk/storing-projects',
+				'sdk/compiling-projects',
+				'sdk/applying-changes',
+			],
+		},
+		{
+			type: 'category',
 			label: '@remotion/sdk',
 			link: {
 				type: 'doc',
