@@ -211,26 +211,25 @@ Changing `playbackRate` also changes the audio pitch by default. Pass [`preserve
 
 For browser exports, keep `playbackRate` constant on each mounted clip. If the same clip switches from 1× to 1.5× at frame 30, the new rate is applied to all 30 elapsed frames. The source jumps from frame 30 to frame 45.
 
-Use two sequences and set the second clip's `trimBefore` to the source frame where the previous segment ended. At 30 fps, this example switches speed at one second and starts the second segment at source frame 30.
+Use `<PlaybackRateSequence>` to describe fixed-rate segments on the parent timeline. It starts each segment at the source frame reached by the previous segment. At 30 fps, this example switches speed at one second and starts the second segment at source frame 30.
 
 ```tsx twoslash title="Change speed without skipping source audio"
 import {Audio} from '@remotion/media';
-import {Sequence, staticFile} from 'remotion';
+import {PlaybackRateSequence, staticFile} from 'remotion';
 
-export const MyComposition = () => {
-  const src = staticFile('audio.wav');
-  return (
-    <>
-      <Sequence durationInFrames={30}>
-        <Audio src={src} preservePitch />
-      </Sequence>
-      <Sequence from={30} durationInFrames={30}>
-        <Audio src={src} trimBefore={30} playbackRate={1.5} preservePitch />
-      </Sequence>
-    </>
-  );
-};
+export const MyComposition = () => (
+  <PlaybackRateSequence
+    segments={[
+      {durationInFrames: 30, playbackRate: 1},
+      {durationInFrames: 30, playbackRate: 1.5},
+    ]}
+  >
+    <Audio src={staticFile('audio.wav')} preservePitch />
+  </PlaybackRateSequence>
+);
 ```
+
+Use whole, positive parent-frame durations and positive playback rates. The segments share source time and each mounts its own copy of the child. The source position is calculated from the schedule, so a range export can start after a speed change.
 
 ### `loop?`
 
@@ -268,7 +267,7 @@ export const MyComposition = () => (
 
 The default retains the existing behavior of the Mediabunny and WebCodecs path: for example, `playbackRate={2}` doubles the pitch. Set `preservePitch={true}` to change speed without changing pitch. If you already compensate for speed with `toneFrequency`, remove that compensation when enabling `preservePitch` to avoid applying it twice.
 
-[`toneFrequency`](#tonefrequency) remains an independent pitch multiplier. For example, `toneFrequency={0.8}` lowers the pitch by 20% even when preserving pitch at a different speed. Keep `preservePitch` and the authored playback speed constant for each asset during rendering.
+[`toneFrequency`](#tonefrequency) remains an independent pitch multiplier. For example, `toneFrequency={0.8}` lowers the pitch by 20% even when preserving pitch at a different speed. Keep `preservePitch` and the authored playback speed constant on each mounted clip during rendering. See [Changing speed at a cut](#changing-speed-at-a-cut) for a scheduled change.
 
 This prop controls speed changes authored in the composition. Pitch preservation for the Studio's viewing speed is controlled separately by [the Studio setting](/docs/options/preserve-pitch-on-playback), which defaults to `true`. In the [`<Player>`](/docs/player/player), use [its `preservePitch` prop](/docs/player/player#preservepitch), which defaults to `false`.
 

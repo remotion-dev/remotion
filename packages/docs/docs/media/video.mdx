@@ -260,6 +260,8 @@ Playing a video in reverse is not supported.
 Changing `playbackRate` also changes the audio pitch by default. Pass [`preservePitch={true}`](#preservepitch) to preserve the original pitch.
 :::
 
+Use [`<PlaybackRateSequence>`](/docs/media/audio#changing-speed-at-a-cut) to change speed at a cut while keeping the video and its audio on the same source clock.
+
 ### `preservePitch?`<AvailableFrom v="4.0.538" />
 
 Preserves the audio pitch when changing [`playbackRate`](#playbackrate), including playback speed inherited from parent [`<Sequence>`](/docs/sequence#playbackrate) components. Defaults to `false`. Applies during preview, [server-side rendering](/docs/ssr), and [client-side rendering](/docs/client-side-rendering).

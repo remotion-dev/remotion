@@ -262,6 +262,10 @@ export {
 	type SequencePropsWithoutDuration,
 } from './Sequence.js';
 export {Series} from './series/index.js';
+export {
+	PlaybackRateSequence,
+	type PlaybackRateSequenceProps,
+} from './PlaybackRateSequence.js';
 export * from './spring/index.js';
 export {staticFile} from './static-file.js';
 export * from './Still.js';
