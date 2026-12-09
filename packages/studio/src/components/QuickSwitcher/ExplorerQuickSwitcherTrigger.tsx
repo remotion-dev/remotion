@@ -1,10 +1,5 @@
 import React, {useCallback, useContext} from 'react';
-import {
-	DIVIDER_BORDER,
-	LIGHT_TEXT,
-	WHITE,
-	WHITE_ALPHA_06,
-} from '../../helpers/colors';
+import {LIGHT_TEXT, WHITE, WHITE_ALPHA_06} from '../../helpers/colors';
 import {
 	FOCUS_VISIBLE_ONLY_CLASS_NAME,
 	HOVERABLE_CLASS_NAME,
@@ -17,26 +12,12 @@ import {EllipsisIcon} from '../../icons/ellipsis';
 import {SearchIcon} from '../../icons/search';
 import {SetSelectedModalContext} from '../../state/modals';
 import {ActionTooltip} from '../ActionTooltip';
+import {ExplorerPanelHeader} from '../ExplorerPanelHeader';
 import type {ExplorerSidebarPanel} from '../ExplorerPanelRef';
 import {InlineAction, type RenderInlineAction} from '../InlineAction';
 import {InlineDropdown} from '../InlineDropdown';
-import {staticSectionTitle} from '../InspectorPanel/styles';
 import {KeyboardShortcutLabel} from '../KeyboardShortcutLabel';
-import {EXPLORER_CONTENT_PADDING_LEFT} from '../layout';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
-
-const quickSwitcherArea: React.CSSProperties = {
-	padding: '4px 4px 4px 8px',
-	borderBottom: DIVIDER_BORDER,
-	display: 'flex',
-	alignItems: 'center',
-	gap: 4,
-};
-
-const sectionHeaderArea: React.CSSProperties = {
-	...quickSwitcherArea,
-	paddingLeft: EXPLORER_CONTENT_PADDING_LEFT,
-};
 
 const quickSwitcherTrigger: React.CSSProperties = {
 	borderRadius: 4,
@@ -98,30 +79,25 @@ export const ExplorerQuickSwitcherTrigger: React.FC<{
 		? null
 		: quickSwitcherShortcut;
 
-	return (
-		<div style={experimentalLayout ? sectionHeaderArea : quickSwitcherArea}>
+	const actions = (
+		<>
 			{experimentalLayout ? (
-				<>
-					<h2 style={staticSectionTitle}>
-						{mode === 'assets' ? 'Assets' : 'Compositions'}
-					</h2>
-					<ActionTooltip
-						label={searchLabel}
-						shortcut={shortcut}
-						delay={800}
-						dismissOnClick
-					>
-						<InlineAction
-							variant={null}
-							aria-label={searchLabel}
-							onClick={openQuickSwitcher}
-							className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
-							renderAction={(color) => (
-								<SearchIcon color={color} width={16} height={16} />
-							)}
-						/>
-					</ActionTooltip>
-				</>
+				<ActionTooltip
+					label={searchLabel}
+					shortcut={shortcut}
+					delay={800}
+					dismissOnClick
+				>
+					<InlineAction
+						variant={null}
+						aria-label={searchLabel}
+						onClick={openQuickSwitcher}
+						className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
+						renderAction={(color) => (
+							<SearchIcon color={color} width={16} height={16} />
+						)}
+					/>
+				</ActionTooltip>
 			) : (
 				<button
 					type="button"
@@ -150,6 +126,18 @@ export const ExplorerQuickSwitcherTrigger: React.FC<{
 					className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
 				/>
 			</ActionTooltip>
-		</div>
+		</>
+	);
+	return (
+		<ExplorerPanelHeader
+			title={
+				experimentalLayout
+					? mode === 'assets'
+						? 'Assets'
+						: 'Compositions'
+					: null
+			}
+			actions={actions}
+		/>
 	);
 };

@@ -13,6 +13,7 @@ import {SidebarContext} from '../state/sidebar';
 import {AssetSelector} from './AssetSelector';
 import {CompositionSelector} from './CompositionSelector';
 import {CompSelectorRef} from './CompSelectorRef';
+import {ExplorerPanelHeader} from './ExplorerPanelHeader';
 import {
 	explorerSidebarTabs,
 	type ExplorerSidebarPanel,
@@ -150,6 +151,7 @@ export const ExplorerPanel: React.FC<{
 						}}
 						onDragEnd={() => setDraggingOutput(false)}
 					>
+						<ExplorerPanelHeader title="Renders" actions={null} />
 						<RenderQueue />
 					</div>
 				) : null}
