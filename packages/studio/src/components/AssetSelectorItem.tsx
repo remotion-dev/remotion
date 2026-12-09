@@ -55,12 +55,7 @@ import {getAssetElementFromPath} from './import-assets';
 import type {RenderInlineAction} from './InlineAction';
 import {InlineAction} from './InlineAction';
 import {InlineDropdown} from './InlineDropdown';
-import {
-	COMPACT_CONTROL_ROW_HEIGHT,
-	EXPLORER_CONTENT_PADDING_LEFT,
-	Row,
-	Spacing,
-} from './layout';
+import {COMPACT_CONTROL_ROW_HEIGHT, Row, Spacing} from './layout';
 import type {ComboboxValue} from './NewComposition/ComboBox';
 import {showNotification} from './Notifications/NotificationCenter';
 import {openInFileExplorer} from './RenderQueue/actions';
@@ -265,7 +260,7 @@ const AssetFolderItem: React.FC<{
 	const folderStyle: React.CSSProperties = useMemo(() => {
 		return {
 			...itemStyle,
-			paddingLeft: `calc(${EXPLORER_CONTENT_PADDING_LEFT} + ${(level - 1) * 11}px)`,
+			paddingLeft: 12 + (level - 1) * 11,
 			...hoverableStyle({
 				idleBackground: TRANSPARENT,
 				hoverBackground: WHITE_ALPHA_06,
@@ -613,7 +608,7 @@ const AssetSelectorItem: React.FC<{
 				idleColor: selected ? WHITE : LIGHT_TEXT,
 				hoverColor: WHITE,
 			}),
-			paddingLeft: `calc(${EXPLORER_CONTENT_PADDING_LEFT} + ${level * 11}px)`,
+			paddingLeft: 12 + level * 11,
 		};
 	}, [level, selected]);
 
