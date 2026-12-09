@@ -117,6 +117,7 @@ import {EffectsIntroCaptureComposition} from './EffectsIntroCaptureComposition';
 import {EffectsRecordingComposition} from './EffectsRecordingComposition';
 import {ElementsBannerDragSiteComposition} from './ElementsBannerDragSiteComposition';
 import {ElementsBannerDragStudioComposition} from './ElementsBannerDragStudioComposition';
+import {ElementsBannerEditStudioComposition} from './ElementsBannerEditStudioComposition';
 import {ElementsBannerInstallSiteComposition} from './ElementsBannerInstallSiteComposition';
 import {ElementsBannerInstallStudioComposition} from './ElementsBannerInstallStudioComposition';
 import {ElementsBannerLibsStudioComposition} from './ElementsBannerLibsStudioComposition';
@@ -129,6 +130,8 @@ import {
 	ELEMENTS_DOCS_VIDEO_WIDTH,
 	ElementsDocsDrag,
 	elementsDocsDragDuration,
+	ElementsDocsEdit,
+	elementsDocsEditDuration,
 	ElementsDocsInstall,
 	elementsDocsInstallDuration,
 	ElementsDocsLibraries,
@@ -2370,6 +2373,15 @@ export const RemotionRoot: React.FC = () => {
 				height={ELEMENTS_DOCS_VIDEO_HEIGHT}
 			/>
 			<Composition
+				id="ElementsDocsEdit"
+				component={ElementsDocsEdit}
+				defaultProps={{panel: false}}
+				durationInFrames={elementsDocsEditDuration}
+				fps={60}
+				width={ELEMENTS_DOCS_VIDEO_WIDTH}
+				height={ELEMENTS_DOCS_VIDEO_HEIGHT}
+			/>
+			<Composition
 				id="ElementsDocsInstall"
 				component={ElementsDocsInstall}
 				defaultProps={{panel: false}}
@@ -2390,6 +2402,14 @@ export const RemotionRoot: React.FC = () => {
 				id="ElementsBannerDragStudio"
 				component={ElementsBannerDragStudioComposition}
 				durationInFrames={858}
+				fps={60}
+				width={1600}
+				height={932}
+			/>
+			<Composition
+				id="ElementsBannerEditStudio"
+				component={ElementsBannerEditStudioComposition}
+				durationInFrames={380}
 				fps={60}
 				width={1600}
 				height={932}

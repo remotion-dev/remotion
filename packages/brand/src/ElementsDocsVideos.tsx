@@ -9,6 +9,7 @@ import {
 } from 'remotion';
 import {ElementsBannerDragSiteComposition} from './ElementsBannerDragSiteComposition';
 import {ElementsBannerDragStudioComposition} from './ElementsBannerDragStudioComposition';
+import {ElementsBannerEditStudioComposition} from './ElementsBannerEditStudioComposition';
 import {ElementsBannerInstallSiteComposition} from './ElementsBannerInstallSiteComposition';
 import {ElementsBannerInstallStudioComposition} from './ElementsBannerInstallStudioComposition';
 import {ElementsBannerLibsStudioComposition} from './ElementsBannerLibsStudioComposition';
@@ -18,6 +19,7 @@ export const ELEMENTS_DOCS_VIDEO_HEIGHT = 720;
 export const elementsDocsLibrariesDuration = 330;
 export const elementsDocsDragDuration = 380;
 export const elementsDocsInstallDuration = 320;
+export const elementsDocsEditDuration = 380;
 export const ELEMENTS_DOCS_BANNER_WIDTH = 1440;
 export const ELEMENTS_DOCS_BANNER_HEIGHT = 480;
 export const elementsDocsBannerDuration = 380;
@@ -146,7 +148,7 @@ export const ElementsDocsLibraries = ({panel}: VideoProps) => {
 			<Sequence from={294} layout="none" name="Remotion Elements">
 				<Video
 					src={
-						'https://remotion.media/docs/elements/source/lib-remotion-scroll.mp4'
+						'https://remotion.media/docs/elements/source/lib-remotion-scroll-60.mp4'
 					}
 					muted
 					style={LIBRARY_FRAME}
@@ -159,7 +161,7 @@ export const ElementsDocsLibraries = ({panel}: VideoProps) => {
 			>
 				<Video
 					src={
-						'https://remotion.media/docs/elements/source/lib-remotion-scroll.mp4'
+						'https://remotion.media/docs/elements/source/lib-remotion-scroll-60.mp4'
 					}
 					muted
 					trimBefore={86}
@@ -169,7 +171,7 @@ export const ElementsDocsLibraries = ({panel}: VideoProps) => {
 			<Sequence from={82} durationInFrames={212} layout="none" name="Remocn">
 				<Video
 					src={
-						'https://remotion.media/docs/elements/source/lib-remocn-titles.mp4'
+						'https://remotion.media/docs/elements/source/lib-remocn-titles-60.mp4'
 					}
 					muted
 					style={LIBRARY_FRAME}
@@ -310,10 +312,44 @@ export const ElementsDocsInstall = ({panel}: VideoProps) => {
 	);
 };
 
+export const ElementsDocsEdit = ({panel}: VideoProps) => {
+	return (
+		<Stage
+			panel={panel}
+			camera={
+				panel
+					? [
+							{frame: 0, x: 1150, y: 330, zoom: 0.62, rotateX: 8, rotateY: -8},
+							{frame: 45, x: 1265, y: 300, zoom: 0.75, rotateX: 7, rotateY: -5},
+							{
+								frame: 185,
+								x: 1275,
+								y: 310,
+								zoom: 0.75,
+								rotateX: 7,
+								rotateY: -2,
+							},
+							{frame: 230, x: 800, y: 400, zoom: 0.52, rotateX: 7, rotateY: 4},
+							{frame: 379, x: 790, y: 390, zoom: 0.5, rotateX: 6, rotateY: 8},
+						]
+					: [
+							{frame: 0, x: 900, y: 400, zoom: 1.0, rotateX: 7, rotateY: -6},
+							{frame: 45, x: 1040, y: 380, zoom: 1.1, rotateX: 7, rotateY: -4},
+							{frame: 185, x: 1040, y: 380, zoom: 1.1, rotateX: 7, rotateY: -2},
+							{frame: 230, x: 800, y: 420, zoom: 1.0, rotateX: 7, rotateY: 3},
+							{frame: 379, x: 780, y: 420, zoom: 1.02, rotateX: 6, rotateY: 7},
+						]
+			}
+		>
+			<ElementsBannerEditStudioComposition />
+		</Stage>
+	);
+};
+
 export const ElementsDocsBanner = () => {
 	return (
 		<AbsoluteFill style={{backgroundColor: '#14181a'}}>
-			{[ElementsDocsDrag, ElementsDocsInstall, ElementsDocsLibraries].map(
+			{[ElementsDocsInstall, ElementsDocsEdit, ElementsDocsLibraries].map(
 				(Panel, index) => (
 					<div
 						key={Panel.name}
