@@ -10,6 +10,7 @@ import {
 	isPointerSessionRelease,
 	startCapturedPointerSession,
 } from '../../helpers/pointer-session';
+import {getStudioExperimentalNewLayout} from '../../helpers/studio-runtime-config';
 import {useZIndex} from '../../state/z-index';
 import {
 	forceSpecificCursor,
@@ -32,6 +33,11 @@ const collapsedContainer: React.CSSProperties = {
 
 const containerColumn: React.CSSProperties = {
 	width: SPLITTER_HANDLE_SIZE,
+};
+
+const fullHeightSidebarHandle: React.CSSProperties = {
+	...containerColumn,
+	zIndex: 1,
 };
 
 export const SplitterHandle: React.FC<{
@@ -336,7 +342,10 @@ export const SplitterHandle: React.FC<{
 					? collapsedContainer
 					: context.orientation === 'horizontal'
 						? containerRow
-						: containerColumn
+						: context.id === 'sidebar-to-preview' &&
+							  getStudioExperimentalNewLayout()
+							? fullHeightSidebarHandle
+							: containerColumn
 			}
 		/>
 	);

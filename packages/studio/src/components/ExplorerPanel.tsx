@@ -6,7 +6,7 @@ import React, {
 	useRef,
 	useState,
 } from 'react';
-import {BACKGROUND} from '../helpers/colors';
+import {BACKGROUND, TIMELINE_BACKGROUND_COLOR} from '../helpers/colors';
 import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {isAssetUploadDragEvent} from '../helpers/use-asset-drag-events';
 import {SidebarContext} from '../state/sidebar';
@@ -29,12 +29,13 @@ const container: React.CSSProperties = {
 	flex: 1,
 };
 
-const activityPanel: React.CSSProperties = {
+const activityPanel = {
 	...container,
 	position: 'relative',
 	minHeight: 0,
+	'--remotion-studio-background': TIMELINE_BACKGROUND_COLOR,
 	backgroundColor: BACKGROUND,
-};
+} as React.CSSProperties;
 
 const renderQueue: React.CSSProperties = {
 	display: 'flex',

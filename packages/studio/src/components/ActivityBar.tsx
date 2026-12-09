@@ -4,7 +4,6 @@ import {
 	LIGHT_TEXT,
 	PRIMARY_BUTTON_BACKGROUND,
 	TIMELINE_BACKGROUND_COLOR,
-	TRANSPARENT,
 	WARNING_COLOR,
 	WHITE,
 	WHITE_ALPHA_08,
@@ -36,26 +35,6 @@ const rail: React.CSSProperties = {
 	gap: 2,
 	padding: '4px 0',
 	backgroundColor: TIMELINE_BACKGROUND_COLOR,
-};
-
-const workspaceCornerRadius = 6;
-const workspaceCorner: React.CSSProperties = {
-	position: 'absolute',
-	left: '100%',
-	width: workspaceCornerRadius,
-	height: workspaceCornerRadius,
-	pointerEvents: 'none',
-};
-const cornerColors = `${TRANSPARENT} ${workspaceCornerRadius - 0.5}px, ${TIMELINE_BACKGROUND_COLOR} ${workspaceCornerRadius}px`;
-const topCorner: React.CSSProperties = {
-	...workspaceCorner,
-	top: 0,
-	backgroundImage: `radial-gradient(circle at bottom right, ${cornerColors})`,
-};
-const bottomCorner: React.CSSProperties = {
-	...workspaceCorner,
-	bottom: 0,
-	backgroundImage: `radial-gradient(circle at top right, ${cornerColors})`,
 };
 
 const button: React.CSSProperties = {
@@ -203,8 +182,6 @@ export const ActivityBar: React.FC = () => {
 			style={rail}
 			onPointerDown={(event) => event.stopPropagation()}
 		>
-			<span aria-hidden style={topCorner} />
-			<span aria-hidden style={bottomCorner} />
 			{activities.map(({panel, label, renderIcon}) => {
 				const selected = activePanel === panel;
 				const detail = details[panel];

@@ -8,6 +8,7 @@ import {ElementLibraryModal} from './ElementLibraryModal';
 import {MenuToolbar} from './MenuToolbar';
 import MobilePanel from './MobilePanel';
 import {SettingsModal} from './SettingsModal';
+import {WorkspaceCorners} from './WorkspaceCorners';
 
 const grid: React.CSSProperties = {
 	display: 'grid',
@@ -163,7 +164,12 @@ export const StudioPanels: React.FC<{
 						<ActivityBar />
 					)}
 				</div>
-				{settingsPanel ? <div style={workspace}>{settingsPanel}</div> : null}
+				{settingsPanel ? (
+					<div style={{...workspace, position: 'relative'}}>
+						{settingsPanel}
+						<WorkspaceCorners />
+					</div>
+				) : null}
 			</HigherZIndex>
 			<div
 				inert={hideWorkspace}

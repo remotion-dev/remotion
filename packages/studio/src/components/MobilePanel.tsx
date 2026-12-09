@@ -1,6 +1,10 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
-import {BACKGROUND, SHADOW_BLACK} from '../helpers/colors';
+import {
+	BACKGROUND,
+	SHADOW_BLACK,
+	TIMELINE_BACKGROUND_COLOR,
+} from '../helpers/colors';
 import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {SidebarContext} from '../state/sidebar';
 import {HigherZIndex, useZIndex} from '../state/z-index';
@@ -30,6 +34,7 @@ const panel: React.CSSProperties = {
 
 const panelWithRail: React.CSSProperties = {
 	...panel,
+	background: TIMELINE_BACKGROUND_COLOR,
 	width: `min(100%, ${290 + ACTIVITY_BAR_WIDTH}px)`,
 	display: 'flex',
 };

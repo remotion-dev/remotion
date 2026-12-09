@@ -13,7 +13,7 @@ import {CanvasIfSizeIsAvailable} from './CanvasIfSizeIsAvailable';
 import {CanvasTabs} from './CanvasTabs';
 import {TitleUpdater} from './CurrentCompositionSideEffects';
 import {useIsRulerVisible} from './EditorRuler/use-is-ruler-visible';
-import {ExplorerPanel} from './ExplorerPanel';
+import {ExplorerSplitter, MAX_SIDEBAR_WIDTH} from './ExplorerSplitter';
 import {FullscreenControls} from './FullscreenControls';
 import MobilePanel from './MobilePanel';
 import {ObserveDefaultProps} from './ObserveDefaultPropsContext';
@@ -45,7 +45,6 @@ const canvasPanel: React.CSSProperties = {
 	minHeight: 0,
 };
 
-const MAX_SIDEBAR_WIDTH = 350;
 const MIN_SIDEBAR_WIDTH = 250;
 
 const TopPanelInner: React.FC<{
@@ -70,7 +69,6 @@ const TopPanelInner: React.FC<{
 
 	const {canvasContent} = useContext(Internals.CompositionManager);
 
-	const actualStateLeft = useResponsiveSidebarStatus('left');
 	const actualStateRight = useResponsiveSidebarStatus('right');
 	useEffect(() => {
 		onMounted();
@@ -99,10 +97,6 @@ const TopPanelInner: React.FC<{
 		}
 	}, [closeLeftSidebarOverlay, experimentalLayout, selectedModal]);
 
-	const onCollapseLeft = useCallback(() => {
-		setSidebarCollapsedState({left: 'collapsed', right: null});
-	}, [setSidebarCollapsedState]);
-
 	const onCollapseRight = useCallback(() => {
 		if (
 			isNarrowLayout &&
@@ -121,6 +115,44 @@ const TopPanelInner: React.FC<{
 		setSidebarCollapsedState,
 		sidebarCollapsedStateRight,
 	]);
+
+	const canvasAndInspector = (
+		<SplitterContainer
+			width={null}
+			minFlex={0.5}
+			maxFlex={0.8}
+			defaultFlex={0.7}
+			maxFlexerSize={null}
+			minFlexerSize={null}
+			maxAntiFlexerSize={MAX_SIDEBAR_WIDTH}
+			minAntiFlexerSize={MIN_SIDEBAR_WIDTH}
+			id="canvas-to-right-sidebar"
+			orientation="vertical"
+		>
+			<SplitterElement sticky={null} type="flexer">
+				<div style={canvasPanel}>
+					{experimentalLayout ? null : <CanvasTabs />}
+					<div ref={drawRef} style={canvasContainerStyle}>
+						<CanvasIfSizeIsAvailable />
+						<FullscreenControls />
+					</div>
+				</div>
+			</SplitterElement>
+			{actualStateRight === 'expanded' ? (
+				<SplitterHandle
+					label="Preview area width"
+					allowToCollapse="right"
+					onCollapse={onCollapseRight}
+					onCollapseDuringDrag={setSidebarCollapsedDuringDrag}
+				/>
+			) : null}
+			{actualStateRight === 'expanded' ? (
+				<SplitterElement sticky={null} type="anti-flexer">
+					<OptionsPanel readOnlyStudio={readOnlyStudio} />
+				</SplitterElement>
+			) : null}
+		</SplitterContainer>
+	);
 
 	return (
 		<ObserveDefaultProps
@@ -141,72 +173,13 @@ const TopPanelInner: React.FC<{
 					/>
 				) : null}
 				<div style={row}>
-					<SplitterContainer
-						width={null}
-						minFlex={0.15}
-						maxFlex={0.4}
-						defaultFlex={0.2}
-						maxFlexerSize={MAX_SIDEBAR_WIDTH}
-						minFlexerSize={null}
-						maxAntiFlexerSize={null}
-						minAntiFlexerSize={null}
-						id="sidebar-to-preview"
-						orientation="vertical"
-					>
-						{actualStateLeft === 'expanded' && !leftSidebarOverlayOpen ? (
-							<SplitterElement sticky={null} type="flexer">
-								<ExplorerPanel
-									readOnlyStudio={readOnlyStudio}
-									onCompositionSelected={null}
-								/>
-							</SplitterElement>
-						) : null}
-						{actualStateLeft === 'expanded' && !leftSidebarOverlayOpen ? (
-							<SplitterHandle
-								label="Left sidebar width"
-								allowToCollapse="left"
-								onCollapse={onCollapseLeft}
-								onCollapseDuringDrag={setSidebarCollapsedDuringDrag}
-							/>
-						) : null}
-						<SplitterElement sticky={null} type="anti-flexer">
-							<SplitterContainer
-								width={null}
-								minFlex={0.5}
-								maxFlex={0.8}
-								defaultFlex={0.7}
-								maxFlexerSize={null}
-								minFlexerSize={null}
-								maxAntiFlexerSize={MAX_SIDEBAR_WIDTH}
-								minAntiFlexerSize={MIN_SIDEBAR_WIDTH}
-								id="canvas-to-right-sidebar"
-								orientation="vertical"
-							>
-								<SplitterElement sticky={null} type="flexer">
-									<div style={canvasPanel}>
-										{experimentalLayout ? null : <CanvasTabs />}
-										<div ref={drawRef} style={canvasContainerStyle}>
-											<CanvasIfSizeIsAvailable />
-											<FullscreenControls />
-										</div>
-									</div>
-								</SplitterElement>
-								{actualStateRight === 'expanded' ? (
-									<SplitterHandle
-										label="Preview area width"
-										allowToCollapse="right"
-										onCollapse={onCollapseRight}
-										onCollapseDuringDrag={setSidebarCollapsedDuringDrag}
-									/>
-								) : null}
-								{actualStateRight === 'expanded' ? (
-									<SplitterElement sticky={null} type="anti-flexer">
-										<OptionsPanel readOnlyStudio={readOnlyStudio} />
-									</SplitterElement>
-								) : null}
-							</SplitterContainer>
-						</SplitterElement>
-					</SplitterContainer>
+					{experimentalLayout ? (
+						canvasAndInspector
+					) : (
+						<ExplorerSplitter readOnlyStudio={readOnlyStudio}>
+							{canvasAndInspector}
+						</ExplorerSplitter>
+					)}
 				</div>
 				<PreviewToolbar
 					bufferStateDelayInMilliseconds={bufferStateDelayInMilliseconds}
