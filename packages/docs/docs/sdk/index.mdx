@@ -20,13 +20,14 @@ _Experimental API_: This package is not stable. Its public API may change withou
 
 <Installation pkg="@remotion/sdk" />
 
-`@remotion/sdk` depends on [`@remotion/player`](/docs/player/installation). If you import from `@remotion/player` directly, for example the `PlayerRef` type for the `<Canvas>` ref, install it as well. Keep the Remotion packages on the same version.
+[`<Canvas>`](/docs/sdk/canvas) wraps a [`<Player>`](/docs/player/player), so install [`@remotion/player`](/docs/player/installation) as well. Keep the Remotion packages on the same version.
 
 ## Basic example
 
-Pass the same controller to [`<Canvas>`](/docs/sdk/canvas) and your layer list. `showOutlines` enables hover and selection on the composition.
+Wrap the `<Player>` in a [`<Canvas>`](/docs/sdk/canvas) and pass the same controller to it and your layer list. Hover and selection on the composition are enabled by default.
 
 ```tsx title="Editor.tsx"
+import {Player} from '@remotion/player';
 import {
   Canvas,
   getCanvasSelectionItemKey,
@@ -92,15 +93,15 @@ export const Editor = () => {
 
   return (
     <>
-      <Canvas
-        controller={controller}
-        showOutlines
-        component={Video}
-        compositionWidth={1920}
-        compositionHeight={1080}
-        durationInFrames={150}
-        fps={30}
-      />
+      <Canvas controller={controller}>
+        <Player
+          component={Video}
+          compositionWidth={1920}
+          compositionHeight={1080}
+          durationInFrames={150}
+          fps={30}
+        />
+      </Canvas>
       <div>
         {tracks.map((track) => (
           <Layer

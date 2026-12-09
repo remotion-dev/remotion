@@ -9,7 +9,7 @@ import {
   type CanvasSequencePropsChangeHandler,
   type CanvasSequencePropStatusResolver,
 } from "@remotion/sdk";
-import type { PlayerRef } from "@remotion/player";
+import { Player, type PlayerRef } from "@remotion/player";
 import {
   canRenderMediaOnWeb,
   renderMediaOnWeb,
@@ -158,6 +158,8 @@ const PreviewApp: React.FC<{
                 inset: 20,
               }
             : {
+                // Grows with the composition, so every edge can be scrolled to.
+                width: "max-content",
                 minWidth: "100%",
                 minHeight: "100%",
                 display: "flex",
@@ -170,56 +172,59 @@ const PreviewApp: React.FC<{
       >
         <Canvas
           key={composition.id}
-          ref={setPlayer}
           controller={controller}
-          showOutlines={options.showOutlines}
+          interaction={options.showOutlines ? "select" : "interact"}
           onSequencePropsChange={onSequencePropsChange}
           getSequencePropStatuses={getSequencePropStatuses}
-          component={composition.component}
-          inputProps={composition.props}
-          compositionWidth={composition.width}
-          compositionHeight={composition.height}
-          fps={composition.fps}
-          durationInFrames={composition.durationInFrames}
-          controls={false}
-          loop={options.loop}
-          playbackRate={options.playbackRate}
-          inFrame={options.inFrame}
-          outFrame={options.outFrame}
-          spaceKeyToPlayOrPause={false}
-          clickToPlay={false}
-          doubleClickToFullscreen={false}
-          acknowledgeRemotionLicense
-          errorFallback={({ error }) => (
-            <div
-              role="alert"
-              style={{
-                position: "absolute",
-                inset: 0,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                padding: 32,
-                color: "#fca5a5",
-                backgroundColor: "#1a0f12",
-                fontFamily: "monospace",
-                fontSize: 14,
-                whiteSpace: "pre-wrap",
-              }}
-            >
-              {error.message}
-            </div>
-          )}
-          style={
-            fit
-              ? { width: "100%", height: "100%" }
-              : {
-                  width: composition.width * zoom,
-                  height: composition.height * zoom,
-                  flexShrink: 0,
-                }
-          }
-        />
+        >
+          <Player
+            ref={setPlayer}
+            component={composition.component}
+            inputProps={composition.props}
+            compositionWidth={composition.width}
+            compositionHeight={composition.height}
+            fps={composition.fps}
+            durationInFrames={composition.durationInFrames}
+            controls={false}
+            loop={options.loop}
+            playbackRate={options.playbackRate}
+            inFrame={options.inFrame}
+            outFrame={options.outFrame}
+            spaceKeyToPlayOrPause={false}
+            clickToPlay={false}
+            doubleClickToFullscreen={false}
+            acknowledgeRemotionLicense
+            errorFallback={({ error }) => (
+              <div
+                role="alert"
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  padding: 32,
+                  color: "#fca5a5",
+                  backgroundColor: "#1a0f12",
+                  fontFamily: "monospace",
+                  fontSize: 14,
+                  whiteSpace: "pre-wrap",
+                }}
+              >
+                {error.message}
+              </div>
+            )}
+            style={
+              fit
+                ? { width: "100%", height: "100%" }
+                : {
+                    width: composition.width * zoom,
+                    height: composition.height * zoom,
+                    flexShrink: 0,
+                  }
+            }
+          />
+        </Canvas>
       </div>
     </div>
   );
