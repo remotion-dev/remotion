@@ -49,7 +49,7 @@ export const openBrowserStorageIO = async (
     );
   }
 
-  const channelName = `remotion-vibe-code:${project}`;
+  const channelName = `remotion-sdk-starter:${project}`;
   // A channel does not receive its own messages. A second one lets this tab
   // hear its writes as well, like a watcher of a folder would.
   const sender = new BroadcastChannel(channelName);

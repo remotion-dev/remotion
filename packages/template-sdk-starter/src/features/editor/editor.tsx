@@ -47,7 +47,7 @@ const noopSubscribe = () => () => {};
 
 declare global {
   interface Window {
-    remotionVibeCodeEditor?: { files: ProjectFiles };
+    remotionSdkStarterEditor?: { files: ProjectFiles };
   }
 }
 
@@ -290,9 +290,9 @@ export const Editor: React.FC<{
       return;
     }
 
-    window.remotionVibeCodeEditor = { files: state.files };
+    window.remotionSdkStarterEditor = { files: state.files };
     return () => {
-      delete window.remotionVibeCodeEditor;
+      delete window.remotionSdkStarterEditor;
     };
   }, [state.files]);
 

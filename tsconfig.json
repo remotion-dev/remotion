@@ -196,7 +196,7 @@
 			"path": "./packages/template-prompt-to-motion-graphics"
 		},
 		{
-			"path": "./packages/template-vibe-code"
+			"path": "./packages/template-sdk-starter"
 		},
 		{
 			"path": "./packages/template-stargazer"

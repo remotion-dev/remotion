@@ -7,11 +7,11 @@ import {nodeFetch} from './node-fetch.mts';
 
 test.use({viewport: {width: 1920, height: 1200}});
 
-test('SDK Canvas and vibe-code evaluate and write source expressions per instance', async ({
+test('SDK Canvas and SDK Starter evaluate and write source expressions per instance', async ({
 	page,
 }) => {
 	test.setTimeout(180_000);
-	const template = path.resolve(exampleDir, '../template-vibe-code');
+	const template = path.resolve(exampleDir, '../template-sdk-starter');
 	const rootFile = path.join(
 		template,
 		'src/features/project/initial-state/root.tsx',
@@ -66,7 +66,7 @@ export const RemotionRoot = () => <Composition id="SourceSubscriptionChurn" comp
 						return false;
 					}
 				},
-				{timeout: 90_000, message: 'Vibe-code dev server should start'},
+				{timeout: 90_000, message: 'SDK Starter dev server should start'},
 			)
 			.toBe(true);
 		await page.goto('http://localhost:3124');
@@ -141,9 +141,9 @@ export const RemotionRoot = () => <Composition id="SourceSubscriptionChurn" comp
 				page.evaluate(() => {
 					const {files} = (
 						window as unknown as {
-							remotionVibeCodeEditor: {files: Record<string, string>};
+							remotionSdkStarterEditor: {files: Record<string, string>};
 						}
-					).remotionVibeCodeEditor;
+					).remotionSdkStarterEditor;
 					return Object.entries(files).find(([file]) =>
 						file.endsWith('SourceSubscriptionChurn.tsx'),
 					)?.[1];
@@ -154,7 +154,7 @@ export const RemotionRoot = () => <Composition id="SourceSubscriptionChurn" comp
 			errors.filter((error) => /maximum update depth/i.test(error)),
 		).toEqual([]);
 	} catch (error) {
-		await test.info().attach('vibe-code-server.log', {
+		await test.info().attach('sdk-starter-server.log', {
 			body: serverLogs,
 			contentType: 'text/plain',
 		});
