@@ -148,7 +148,7 @@ export const ElementsDocsLibraries = ({panel}: VideoProps) => {
 			<Sequence from={294} layout="none" name="Remotion Elements">
 				<Video
 					src={
-						'https://remotion.media/docs/elements/source/lib-remotion-scroll-60.mp4'
+						'https://remotion.media/docs/elements/source/lib-remotion-catalog.mp4'
 					}
 					muted
 					style={LIBRARY_FRAME}
@@ -161,7 +161,7 @@ export const ElementsDocsLibraries = ({panel}: VideoProps) => {
 			>
 				<Video
 					src={
-						'https://remotion.media/docs/elements/source/lib-remotion-scroll-60.mp4'
+						'https://remotion.media/docs/elements/source/lib-remotion-catalog.mp4'
 					}
 					muted
 					trimBefore={86}
