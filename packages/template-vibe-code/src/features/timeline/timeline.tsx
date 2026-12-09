@@ -1117,7 +1117,7 @@ export const Timeline: React.FC = () => {
         targets,
         pixelsPerFrame: pxPerFrame,
         durationInFrames,
-        overrides: host.sourceVersions.overrides,
+        optimisticValues: host.sourceVersions.optimisticValues,
         onDragStart: null,
         onDragMove: (delta) => setKeyframeDrag({ keys: dragKeys, delta }),
         onDragEnd: ({ changes, delta, dragged, released }) => {

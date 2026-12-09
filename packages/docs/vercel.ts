@@ -204,6 +204,10 @@ const siteConfig: VercelConfig = {
 			['/docs/export-opentimeline', '/docs/opentimeline/export'],
 			['/docs/elements/why', '/docs/elements'],
 			['/docs/elements/finding', '/docs/elements/using'],
+			[
+				'/docs/sdk/get-canvas-keyframe-change-override',
+				'/docs/sdk/get-canvas-keyframe-change-optimistic-value',
+			],
 		].flatMap(([source, destination]) => [
 			routes.redirect(source, destination, {permanent: true}),
 			routes.redirect(`${source}/`, destination, {permanent: true}),

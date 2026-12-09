@@ -6,7 +6,7 @@ export type {CanvasProps} from './canvas';
 export {createCanvasController, useCanvasController} from './canvas-controller';
 export type {
 	CanvasController,
-	CanvasOverridesController,
+	CanvasOptimisticValuesController,
 } from './canvas-controller';
 export type {CanvasSequenceNodePathRemapping} from './sequence-node-path-remapping';
 export {
@@ -79,7 +79,7 @@ export {
 	getCanvasKeyframeSettingsChange,
 } from './keyframe-settings';
 export type {CanvasKeyframeSettings} from './keyframe-settings';
-export {getCanvasKeyframeChangeOverride} from './keyframe-override';
+export {getCanvasKeyframeChangeOptimisticValue} from './keyframe-optimistic-value';
 export {startCanvasKeyframeDrag} from './keyframe-drag';
 export type {
 	CanvasKeyframeDragEnd,
@@ -123,5 +123,5 @@ export type {
 	CanvasOutlineTranslatePropStatus,
 	CanvasOutlineTranslateSession,
 	CanvasOutlineTranslateTarget,
-	SetCanvasDragOverrides,
+	SetCanvasOptimisticValues,
 } from './canvas-internals';

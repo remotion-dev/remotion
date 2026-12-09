@@ -127,7 +127,7 @@ controller.timeline.subscribe(linkLayers);
 
 ## Write changes to source code
 
-The SDK does not change files. The Canvas previews a gesture with [`controller.overrides`](/docs/sdk/create-canvas-controller#overrides) and reports it once it ends, for example through [`onSequencePropsChange`](/docs/sdk/canvas#onsequencepropschange).
+The SDK does not change files. The Canvas previews a gesture with [`controller.optimisticValues`](/docs/sdk/create-canvas-controller#optimisticvalues) and reports it once it ends, for example through [`onSequencePropsChange`](/docs/sdk/canvas#onsequencepropschange).
 
 Your application passes the change and the current source to a function of [`@remotion/codemods`](/docs/codemods), which returns the new contents of the files that changed.
 
@@ -163,7 +163,7 @@ export const onSequencePropsChange = async ([change]: readonly CanvasSequencePro
   await compile(files);
 
   // 3. Remove the preview of the gesture
-  controller.overrides.clear(change.nodePathInfo);
+  controller.optimisticValues.clear(change.nodePathInfo);
 };
 ```
 

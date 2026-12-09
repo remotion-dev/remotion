@@ -131,8 +131,8 @@ export const getMovedCanvasKeyframeStatus = ({
 	return moved;
 };
 
-/** Previews moved keyframes through a drag override. */
-export const getMovedCanvasKeyframeOverride = ({
+/** Previews moved keyframes as an optimistic value. */
+export const getMovedCanvasKeyframeOptimisticValue = ({
 	targets,
 	delta,
 }: {

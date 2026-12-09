@@ -1,5 +1,5 @@
 import {
-  getCanvasKeyframeChangeOverride,
+  getCanvasKeyframeChangeOptimisticValue,
   getCanvasSelectionItemKey,
   type CanvasKeyframeChange,
   type CanvasSequencePropChange,
@@ -36,7 +36,7 @@ export const commitNodeChanges = (
   requireExistingKeyframes: boolean,
 ) => {
   const { ref, applyPreviewedCodemod, resolveNode } = core;
-  const overrides = ref.current.host?.sourceVersions.overrides;
+  const optimisticValues = ref.current.host?.sourceVersions.optimisticValues;
   const nodeChanges = new Map<string, NodeChange>();
   for (const change of changes) {
     const item = {
@@ -45,7 +45,7 @@ export const commitNodeChanges = (
     };
     const node = getNodeReference(item);
     if (!node) {
-      overrides?.clear(change.nodePathInfo);
+      optimisticValues?.clear(change.nodePathInfo);
       continue;
     }
 
@@ -185,8 +185,8 @@ export const commitNodeChanges = (
                           : value,
                 };
               }
-              const override = status
-                ? getCanvasKeyframeChangeOverride({
+              const optimisticValue = status
+                ? getCanvasKeyframeChangeOptimisticValue({
                     propStatus: status,
                     change: { nodePathInfo, key, schema, operation },
                   })
@@ -195,11 +195,11 @@ export const commitNodeChanges = (
                 operation.type === "add" &&
                 (operation.value === undefined ||
                   operation.value === null ||
-                  override?.type !== "keyframed" ||
-                  (override.status.interpolationFunction === "interpolatePaths"
+                  optimisticValue?.type !== "keyframed" ||
+                  (optimisticValue.status.interpolationFunction === "interpolatePaths"
                     ? typeof operation.value !== "string"
                     : Internals.interpolateKeyframedStatus({
-                        status: override.status,
+                        status: optimisticValue.status,
                         frame: operation.frame,
                         forceSpringAllowTail: null,
                       }) === null))
@@ -208,12 +208,12 @@ export const commitNodeChanges = (
                   "This value cannot be interpolated with the other keyframes.",
                 );
               }
-              if (override?.type === "keyframed") {
-                statuses[key] = override.status;
-              } else if (override?.type === "static") {
+              if (optimisticValue?.type === "keyframed") {
+                statuses[key] = optimisticValue.status;
+              } else if (optimisticValue?.type === "static") {
                 statuses[key] = {
                   status: "static",
-                  codeValue: override.value,
+                  codeValue: optimisticValue.value,
                   keyframeDisplayOffsetAdjustment: null,
                 };
               }

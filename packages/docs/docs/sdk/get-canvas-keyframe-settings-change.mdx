@@ -81,7 +81,7 @@ The `CanvasKeyframeSettings` to write. Take the object returned by [`getCanvasKe
 
 ## Return value
 
-A `CanvasKeyframeChange` whose `operation` is `{type: 'settings', clamping, posterize, output}`. Persist it with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes) like the changes of [`getCanvasKeyframeToggle()`](/docs/sdk/get-canvas-keyframe-toggle#change), and pass it to [`getCanvasKeyframeChangeOverride()`](/docs/sdk/get-canvas-keyframe-change-override) to show the result on the canvas right away.
+A `CanvasKeyframeChange` whose `operation` is `{type: 'settings', clamping, posterize, output}`. Persist it with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes) like the changes of [`getCanvasKeyframeToggle()`](/docs/sdk/get-canvas-keyframe-toggle#change), and pass it to [`getCanvasKeyframeChangeOptimisticValue()`](/docs/sdk/get-canvas-keyframe-change-optimistic-value) to show the result on the canvas right away.
 
 ## Compatibility
 

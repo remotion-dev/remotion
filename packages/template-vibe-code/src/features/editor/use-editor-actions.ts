@@ -174,12 +174,12 @@ export const useEditorActions = ({
     ) => {
       const { revision } = sourceState.current;
       const ok = applyCodemod(run);
-      const overrides = ref.current.host?.sourceVersions.overrides;
+      const optimisticValues = ref.current.host?.sourceVersions.optimisticValues;
       for (const nodePathInfo of nodePathInfos) {
         if (sourceState.current.revision === revision) {
-          overrides?.clear(nodePathInfo);
+          optimisticValues?.clear(nodePathInfo);
         } else {
-          overrides?.clearAtSourceVersion(
+          optimisticValues?.clearAtSourceVersion(
             nodePathInfo,
             getSourceVersion(sourceState.current.files),
           );

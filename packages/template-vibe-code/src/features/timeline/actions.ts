@@ -1,5 +1,5 @@
 import {
-  getCanvasKeyframeChangeOverride,
+  getCanvasKeyframeChangeOptimisticValue,
   getCanvasKeyframeToggle,
   getCanvasKeyframeValueChange,
   getCanvasSelectionItemKey,
@@ -25,8 +25,8 @@ export const createKeyframeActions = (core: ActionCore) => {
   const { ref, notify } = core;
 
   const previewKeyframeChanges = (changes: readonly CanvasKeyframeChange[]) => {
-    const overrides = ref.current.host?.sourceVersions.overrides;
-    if (!overrides) {
+    const optimisticValues = ref.current.host?.sourceVersions.optimisticValues;
+    if (!optimisticValues) {
       return;
     }
 
@@ -48,19 +48,19 @@ export const createKeyframeActions = (core: ActionCore) => {
         continue;
       }
 
-      const override = getCanvasKeyframeChangeOverride({
+      const optimisticValue = getCanvasKeyframeChangeOptimisticValue({
         propStatus,
         change,
       });
-      if (override === null) {
+      if (optimisticValue === null) {
         continue;
       }
 
-      if (override.type === "keyframed") {
-        statuses.set(propKey, override.status);
+      if (optimisticValue.type === "keyframed") {
+        statuses.set(propKey, optimisticValue.status);
       }
 
-      overrides.set(change.nodePathInfo, change.key, override);
+      optimisticValues.set(change.nodePathInfo, change.key, optimisticValue);
     }
   };
 
@@ -83,7 +83,7 @@ export const createKeyframeActions = (core: ActionCore) => {
         value,
       });
       if (!change) {
-        ref.current.host?.sourceVersions.overrides.clear(
+        ref.current.host?.sourceVersions.optimisticValues.clear(
           prop.layer.nodePathInfo,
         );
         if (value !== undefined)
@@ -94,7 +94,7 @@ export const createKeyframeActions = (core: ActionCore) => {
         ({ frame }) => frame === change.operation.frame,
       );
       if (previous?.value === change.operation.value) {
-        ref.current.host?.sourceVersions.overrides.clear(
+        ref.current.host?.sourceVersions.optimisticValues.clear(
           prop.layer.nodePathInfo,
         );
         return false;
@@ -103,9 +103,9 @@ export const createKeyframeActions = (core: ActionCore) => {
     },
     previewKeyframeChanges,
     cancelKeyframePreviews: (changes: readonly CanvasKeyframeChange[]) => {
-      const overrides = ref.current.host?.sourceVersions.overrides;
+      const optimisticValues = ref.current.host?.sourceVersions.optimisticValues;
       for (const { nodePathInfo } of changes) {
-        overrides?.clear(nodePathInfo);
+        optimisticValues?.clear(nodePathInfo);
       }
     },
     applyKeyframeChanges: (changes: readonly CanvasKeyframeChange[]) => {

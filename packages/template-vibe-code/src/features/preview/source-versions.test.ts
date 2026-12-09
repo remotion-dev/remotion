@@ -71,7 +71,7 @@ const setup = () => {
   const canvas = createCanvasController();
   const controller: CanvasController = {
     ...canvas,
-    overrides: {
+    optimisticValues: {
       set: () => undefined,
       clear: (nodePathInfo) => {
         cleared.push(nodePathInfo.sequenceSubscriptionKey.nodePath);
@@ -419,7 +419,7 @@ test("a version that was never queued keeps the queued changes", () => {
   expect(selectedPaths(controller)).toEqual([`${file}:1`]);
 });
 
-test("an override is cleared when its version or a later one is mounted", () => {
+test("an optimistic value is cleared when its version or a later one is mounted", () => {
   const { tracker, cleared } = setup();
   tracker.setMounted(1);
   tracker.queueChange({
@@ -437,8 +437,8 @@ test("an override is cleared when its version or a later one is mounted", () => 
     nodePathRemappings: [],
     rewrittenFiles: [],
   });
-  tracker.overrides.clearAtSourceVersion(info(file, path(0)), 2);
-  tracker.overrides.clearAtSourceVersion(info(file, path(1)), 4);
+  tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 2);
+  tracker.optimisticValues.clearAtSourceVersion(info(file, path(1)), 4);
   expect(cleared).toEqual([]);
 
   tracker.setMounted(3);
@@ -447,14 +447,14 @@ test("an override is cleared when its version or a later one is mounted", () => 
   expect(cleared).toEqual([path(0), path(1)]);
 });
 
-test("an override of a version that is not queued is cleared right away", () => {
+test("an optimistic value of a version that is not queued is cleared right away", () => {
   const { tracker, cleared } = setup();
   tracker.setMounted(1);
-  tracker.overrides.clearAtSourceVersion(info(file, path(0)), 1);
+  tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 1);
   expect(cleared).toEqual([path(0)]);
 });
 
-test("previewing a sequence again keeps its override when the older edit is mounted", () => {
+test("previewing a sequence again keeps its optimistic value when the older edit is mounted", () => {
   const { tracker, cleared } = setup();
   tracker.setMounted(1);
   tracker.queueChange({
@@ -462,8 +462,8 @@ test("previewing a sequence again keeps its override when the older edit is moun
     nodePathRemappings: [],
     rewrittenFiles: [],
   });
-  tracker.overrides.clearAtSourceVersion(info(file, path(0)), 2);
-  tracker.overrides.set(info(file, path(0)), "style.opacity", {
+  tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 2);
+  tracker.optimisticValues.set(info(file, path(0)), "style.opacity", {
     type: "static",
     value: 0.5,
   });
