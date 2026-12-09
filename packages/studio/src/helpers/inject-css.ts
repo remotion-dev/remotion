@@ -13,9 +13,8 @@ import {
 	TRANSPARENT,
 	WHITE,
 	WHITE_ALPHA_25,
-	WHITE_ALPHA_40,
+	WHITE_ALPHA_35,
 	WHITE_ALPHA_50,
-	WHITE_ALPHA_70,
 } from './colors';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME, makeHoverableCSS} from './hoverable';
 import {prismVscDarkPlus} from './prism-vsc-dark-plus';
@@ -335,13 +334,18 @@ const makeDefaultGlobalCSS = () => {
 			? `
     ${darkScrollbarSurfaces} {
       --remotion-scrollbar-track: ${TRANSPARENT};
-      --remotion-scrollbar-thumb: ${WHITE_ALPHA_40};
-      --remotion-scrollbar-thumb-hover: ${WHITE_ALPHA_50};
-      --remotion-scrollbar-thumb-highlight: ${WHITE_ALPHA_70};
+      --remotion-scrollbar-thumb: ${WHITE_ALPHA_25};
+      --remotion-scrollbar-thumb-hover: ${WHITE_ALPHA_35};
+      --remotion-scrollbar-thumb-highlight: ${WHITE_ALPHA_50};
     }
 
     ${darkScrollbarSurfaces} :is(.__remotion-vertical-scrollbar, .__remotion-horizontal-scrollbar)::-webkit-scrollbar-track {
       background-color: var(--remotion-scrollbar-track);
+    }
+
+    ${darkScrollbarSurfaces}::-webkit-scrollbar-thumb,
+    ${darkScrollbarSurfaces} :is(.__remotion-vertical-scrollbar, .__remotion-horizontal-scrollbar)::-webkit-scrollbar-thumb {
+      border-radius: 3px;
     }
 
     html[data-remotion-high-contrast] ${darkScrollbarSurfaces} {
