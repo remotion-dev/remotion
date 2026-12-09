@@ -103,7 +103,7 @@ Selected items whose node was removed leave the selection, other selected items 
 
 ### optimisticValues<AvailableFrom v="4.0.530" />
 
-Preview prop values on mounted sequences without changing the source. Before v4.0.550, this property was named `overrides`. Optimistic values are applied to sequences that have a `nodePathInfo`, so register node paths first. They are kept while the composition stays mounted and are not persisted; write the final value to the source, for example with [`updateNodeProps()`](/docs/codemods/update-node-props), and clear the optimistic value once the update has been applied.
+Preview prop values on mounted sequences without changing the source. Optimistic values are applied to sequences that have a `nodePathInfo`, so register node paths first. They are kept while the composition stays mounted and are not persisted; write the final value to the source, for example with [`updateNodeProps()`](/docs/codemods/update-node-props), and clear the optimistic value once the update has been applied.
 
 The Canvas sets optimistic values itself while an outline is being [moved](/docs/sdk/canvas#onsequencepropschange), and [`startCanvasKeyframeDrag()`](/docs/sdk/start-canvas-keyframe-drag) sets them while keyframes are dragged. Both leave them in place for you to clear after persisting. [`getCanvasKeyframeChangeOptimisticValue()`](/docs/sdk/get-canvas-keyframe-change-optimistic-value) computes the value that previews any other keyframe change, such as a new easing.
 
