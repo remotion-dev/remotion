@@ -31,7 +31,7 @@ const AgentPanel = React.lazy(() => import("../features/agent/agent-panel"));
 
 declare global {
   interface Window {
-    remotionVibeCodeHost?: {
+    remotionSdkStarterHost?: {
       load: () => Promise<ProjectFiles>;
       applyOutsideFiles: (files: ProjectFiles) => Promise<void>;
       received: { path: string; revision: number | null }[];
@@ -157,14 +157,14 @@ export const ProjectEditor: React.FC<{
         ...changes.map(({ path, revision }) => ({ path, revision })),
       );
     });
-    window.remotionVibeCodeHost = {
+    window.remotionSdkStarterHost = {
       load: async () => ({ ...(await host.load()) }),
       applyOutsideFiles,
       received,
     };
     return () => {
       unsubscribe();
-      delete window.remotionVibeCodeHost;
+      delete window.remotionSdkStarterHost;
     };
   }, [session]);
 

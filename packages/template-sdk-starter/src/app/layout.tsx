@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "../../styles/global.css";
 
 export const metadata: Metadata = {
-  title: "Vibe Code - Remotion",
+  title: "SDK Starter - Remotion",
   description:
     "A browser-based motion graphics editor built with Remotion. Code, preview and edit compositions live.",
 };

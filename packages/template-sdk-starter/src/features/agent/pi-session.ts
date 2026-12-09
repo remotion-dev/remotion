@@ -304,7 +304,7 @@ export const openAgentSession = async ({
       registry,
       // Whom the provider attributes the requests to; pi itself otherwise.
       identity: {
-        attribution: { name: "Vibe Code", url: window.location.origin },
+        attribution: { name: "SDK Starter", url: window.location.origin },
       },
     },
     context,

@@ -116,6 +116,6 @@ export type CreatePreviewHost = (callbacks: {
 
 declare global {
   interface Window {
-    remotionVibeCodePreview: Promise<CreatePreviewHost> | null;
+    remotionSdkStarterPreview: Promise<CreatePreviewHost> | null;
   }
 }
