@@ -358,6 +358,7 @@ export const studioCommand = async (
 			sourceVersion,
 		}: ConfigReloadPending) => {
 			try {
+				const previousLayout = ConfigInternals.getExperimentalNewLayout();
 				const reloadResult = await reloadConfig({
 					commandLine,
 					resetConfigOptions: ConfigInternals.resetConfigOptions,
@@ -367,6 +368,8 @@ export const studioCommand = async (
 						const configFileChangeType = classifyConfigFileChange({
 							currentCode: currentConfigCode,
 							startupFingerprints: startupConfigFingerprints,
+							experimentalLayoutChanged:
+								previousLayout !== ConfigInternals.getExperimentalNewLayout(),
 						});
 
 						return {

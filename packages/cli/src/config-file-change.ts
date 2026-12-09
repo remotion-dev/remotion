@@ -1,4 +1,5 @@
 import {parse} from '@babel/parser';
+import {StudioServerInternals} from '@remotion/studio-server';
 import {
 	configMethodLifecycles as sharedConfigMethodLifecycles,
 	type ConfigFileChangeType,
@@ -34,6 +35,9 @@ const getConfigMethodsWithLifecycle = (lifecycle: ConfigFileChangeType) => {
 };
 
 const runtimeConfigMethods = getConfigMethodsWithLifecycle('runtime');
+// Studio compares the effective layout across reloads so explicitly selecting
+// the default layout doesn't affect later config change notifications.
+runtimeConfigMethods.add('setExperimentalNewLayout');
 const reloadConfigMethods = getConfigMethodsWithLifecycle('reload');
 
 const ignoredAstProperties = new Set([
@@ -62,7 +66,10 @@ const getStaticPropertyName = (node: unknown): string | null => {
 	return null;
 };
 
-const getConfigMethodName = (node: unknown): string | null => {
+const getConfigMethodName = (
+	node: unknown,
+	commonJsConfigBindings: Set<string>,
+): string | null => {
 	if (!node || typeof node !== 'object') {
 		return null;
 	}
@@ -99,7 +106,11 @@ const getConfigMethodName = (node: unknown): string | null => {
 		name?: string;
 	};
 	if (
-		(configObject.type === 'Identifier' && configObject.name === 'Config') ||
+		(configObject.type === 'Identifier' &&
+			(configObject.name === 'Config' ||
+				(methodName === 'setExperimentalNewLayout' &&
+					configObject.name !== undefined &&
+					commonJsConfigBindings.has(configObject.name)))) ||
 		(configObject.type === 'MemberExpression' &&
 			getStaticPropertyName(configObject.property) === 'Config')
 	) {
@@ -153,6 +164,19 @@ const makeConfigFingerprint = ({
 	ignoredConfigMethods: Set<string>;
 }) => {
 	const ast = parse(code, {sourceType: 'unambiguous', attachComment: false});
+	const commonJsConfigBindings = new Set<string>();
+	for (const statement of ast.program.body) {
+		if (statement.type === 'VariableDeclaration') {
+			for (const declaration of statement.declarations) {
+				const name =
+					StudioServerInternals.getCommonJsConfigBinding(declaration);
+				if (name !== null) {
+					commonJsConfigBindings.add(name);
+				}
+			}
+		}
+	}
+
 	const omit = Symbol('omit');
 
 	const normalize = (value: unknown): unknown => {
@@ -171,7 +195,10 @@ const makeConfigFingerprint = ({
 			declarations?: unknown[];
 			expression?: unknown;
 		};
-		const expressionConfigMethodName = getConfigMethodName(node.expression);
+		const expressionConfigMethodName = getConfigMethodName(
+			node.expression,
+			commonJsConfigBindings,
+		);
 		if (
 			node.type === 'ExpressionStatement' &&
 			expressionConfigMethodName &&
@@ -188,7 +215,7 @@ const makeConfigFingerprint = ({
 			return omit;
 		}
 
-		const configMethodName = getConfigMethodName(value);
+		const configMethodName = getConfigMethodName(value, commonJsConfigBindings);
 		if (configMethodName && ignoredConfigMethods.has(configMethodName)) {
 			return {type: 'IgnoredConfigCall'};
 		}
@@ -229,16 +256,21 @@ export const makeConfigFileFingerprints = (
 export const classifyConfigFileChange = ({
 	currentCode,
 	startupFingerprints,
+	experimentalLayoutChanged,
 }: {
 	currentCode: string;
 	startupFingerprints: ConfigFileFingerprints;
+	experimentalLayoutChanged: boolean;
 }): ConfigFileChangeType => {
 	const currentFingerprints = makeConfigFileFingerprints(currentCode);
 	if (currentFingerprints.restart !== startupFingerprints.restart) {
 		return 'restart';
 	}
 
-	if (currentFingerprints.reload !== startupFingerprints.reload) {
+	if (
+		experimentalLayoutChanged ||
+		currentFingerprints.reload !== startupFingerprints.reload
+	) {
 		return 'reload';
 	}
 

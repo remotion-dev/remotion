@@ -17,6 +17,7 @@ ${body}
 const classify = (startupCode: string, currentCode: string) => {
 	return classifyConfigFileChange({
 		currentCode,
+		experimentalLayoutChanged: false,
 		startupFingerprints: makeConfigFileFingerprints(startupCode),
 	});
 };
@@ -97,6 +98,7 @@ test('compares changes to the original startup config', () => {
 
 	expect(
 		classifyConfigFileChange({
+			experimentalLayoutChanged: false,
 			currentCode: prepare(
 				'import_config.Config.setNumberOfSharedAudioTags(5);',
 			),
@@ -105,6 +107,7 @@ test('compares changes to the original startup config', () => {
 	).toBe('reload');
 	expect(
 		classifyConfigFileChange({
+			experimentalLayoutChanged: false,
 			currentCode: startup,
 			startupFingerprints,
 		}),
@@ -137,6 +140,7 @@ test('classifies prepared config code', async () => {
 
 		expect(
 			classifyConfigFileChange({
+				experimentalLayoutChanged: false,
 				currentCode: current.code,
 				startupFingerprints: makeConfigFileFingerprints(startup.code),
 			}),

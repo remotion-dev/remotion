@@ -17,6 +17,7 @@ import {parseAst} from '../../codemods/parse-ast';
 import {reorderElementLibraries} from '../../codemods/reorder-element-libraries';
 import {updateElementLibrary} from '../../codemods/update-element-library';
 import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
+import {getCommonJsConfigBinding} from '../../helpers/common-js-config-binding';
 import {getAvailableEditors} from '../../helpers/editor-registry';
 import {insertImportDeclaration} from '../../helpers/imports';
 import type {ApiHandler} from '../api-types';
@@ -244,31 +245,17 @@ export const updateConfigFile = ({
 			update.type === 'set' && update.setter === 'setExperimentalNewLayout',
 	);
 	let configBinding: string | null = null;
+	let commonJsBinding: string | null = null;
 	for (const statement of ast.program.body) {
 		if (writesLayout && t.isVariableDeclaration(statement)) {
-			for (const {id, init} of statement.declarations) {
-				if (
-					t.isObjectPattern(id) &&
-					t.isCallExpression(init) &&
-					t.isIdentifier(init.callee, {name: 'require'}) &&
-					t.isStringLiteral(init.arguments[0], {
-						value: '@remotion/cli/config',
-					}) &&
-					id.properties.some(
-						(property) =>
-							t.isObjectProperty(property) &&
-							t.isIdentifier(property.key, {name: 'Config'}) &&
-							t.isIdentifier(property.value, {name: 'Config'}),
-					)
-				) {
-					configBinding = 'Config';
-				}
+			for (const declaration of statement.declarations) {
+				commonJsBinding ??= getCommonJsConfigBinding(declaration);
 			}
 		}
 
 		if (
 			statement.type !== 'ImportDeclaration' ||
-			statement.importKind === 'type' ||
+			(writesLayout && statement.importKind === 'type') ||
 			statement.source.value !== '@remotion/cli/config'
 		) {
 			continue;
@@ -277,7 +264,7 @@ export const updateConfigFile = ({
 		for (const specifier of statement.specifiers) {
 			if (
 				specifier.type === 'ImportSpecifier' &&
-				specifier.importKind !== 'type' &&
+				(!writesLayout || specifier.importKind !== 'type') &&
 				specifier.imported.type === 'Identifier' &&
 				specifier.imported.name === 'Config'
 			) {
@@ -286,6 +273,7 @@ export const updateConfigFile = ({
 		}
 	}
 
+	configBinding ??= commonJsBinding;
 	if (configBinding === null && writesLayout) {
 		const {scope} = new recast.types.NodePath(ast.program);
 		let name = 'Config';
