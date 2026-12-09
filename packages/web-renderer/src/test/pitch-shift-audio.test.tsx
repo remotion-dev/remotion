@@ -43,9 +43,27 @@ test.each([48000, 44100])(
 			},
 		};
 		let mountedPreview = false;
+		const src = makeToneWav();
+		const PitchShiftAudio = pitchShiftAudio.component;
+		const Component: React.FC = () => (
+			<>
+				<PitchShiftAudio />
+				<Sequence durationInFrames={30}>
+					<Audio
+						src={src}
+						toneFrequency={1.25}
+						volume={(frame) => (frame >= 18 && frame < 27 ? 0.4 : 0)}
+					/>
+				</Sequence>
+			</>
+		);
 		const result = await renderMediaOnWeb({
 			licenseKey: 'free-license',
-			composition: {...pitchShiftAudio, calculateMetadata: null},
+			composition: {
+				...pitchShiftAudio,
+				component: Component,
+				calculateMetadata: null,
+			},
 			container: 'wav',
 			outputTarget: 'arraybuffer',
 			sampleRate,
@@ -113,6 +131,9 @@ test.each([48000, 44100])(
 			expect(
 				amplitudeAt(audio, sampleRate, [0.65, 0.85], higher),
 			).toBeGreaterThan(0.15);
+			expect(
+				amplitudeAt(audio, sampleRate, [0.65, 0.85], sourceFrequency * 1.25),
+			).toBeGreaterThan(0.08);
 			expect(
 				amplitudeAt(audio, sampleRate, [1.1, 1.3], higher),
 			).toBeGreaterThan(0.15);
@@ -183,7 +204,12 @@ test('renders a partial frame range with video and pitch shifts Video audio', as
 	});
 	const src = URL.createObjectURL(await renderedVideo.getBlob());
 	try {
-		const Component: React.FC = () => <Video src={src} toneFrequency={0.8} />;
+		const Component: React.FC = () => (
+			<>
+				<Video src={src} toneFrequency={0.8} />
+				<Video src={src} toneFrequency={1.25} volume={0.5} />
+			</>
+		);
 		const result = await renderMediaOnWeb({
 			licenseKey: 'free-license',
 			composition: {
@@ -217,6 +243,9 @@ test('renders a partial frame range with video and pitch shifts Video audio', as
 		expect(
 			amplitudeAt(audio, 48000, [0.65, 0.85], 440 * 1.5 * 0.8),
 		).toBeGreaterThan(0.1);
+		expect(
+			amplitudeAt(audio, 48000, [0.2, 0.4], 440 * 0.75 * 1.25),
+		).toBeGreaterThan(0.05);
 	} finally {
 		URL.revokeObjectURL(src);
 	}

@@ -1,6 +1,7 @@
 import React, {
 	useCallback,
 	useContext,
+	useId,
 	useLayoutEffect,
 	useMemo,
 	useRef,
@@ -122,15 +123,21 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	const startInVideo = sequenceContext
 		? sequenceContext.cumulatedFrom + sequenceContext.relativeFrom
 		: 0;
+	const environment = useRemotionEnvironment();
 
-	// Generate a string that's as unique as possible for this asset
-	// but at the same time the same on all threads
+	// Keep stacked clips distinct in the browser mixer and preserve the
+	// deterministic asset ID for server renders that span multiple threads.
+	const instanceId = useId();
+	const idPrefix = environment.isClientSideRendering
+		? `media-video-${instanceId}`
+		: 'media-video';
 	const id = useMemo(
 		() =>
-			`media-video-${random(
+			`${idPrefix}-${random(
 				src,
 			)}-${sequenceContext?.cumulatedFrom}-${sequenceContext?.relativeFrom}-${sequenceContext?.durationInFrames}`,
 		[
+			idPrefix,
 			src,
 			sequenceContext?.cumulatedFrom,
 			sequenceContext?.relativeFrom,
@@ -138,7 +145,6 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 		],
 	);
 
-	const environment = useRemotionEnvironment();
 	const {delayRender, continueRender, cancelRender} = useDelayRender();
 
 	const canvasRef = useRef<HTMLCanvasElement>(null);

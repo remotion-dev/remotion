@@ -1,5 +1,5 @@
 import type React from 'react';
-import {useContext, useLayoutEffect, useMemo, useState} from 'react';
+import {useContext, useId, useLayoutEffect, useMemo, useState} from 'react';
 import {
 	Html5Audio,
 	Internals,
@@ -74,14 +74,19 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 		? sequenceContext.cumulatedFrom + sequenceContext.relativeFrom
 		: 0;
 
-	// Generate a string that's as unique as possible for this asset
-	// but at the same time the same on all threads
+	// Keep stacked clips distinct in the browser mixer and preserve the
+	// deterministic asset ID for server renders that span multiple threads.
+	const instanceId = useId();
+	const idPrefix = environment.isClientSideRendering
+		? `media-audio-${instanceId}`
+		: 'media-audio';
 	const id = useMemo(
 		() =>
-			`media-audio-${random(
+			`${idPrefix}-${random(
 				src,
 			)}-${sequenceContext?.cumulatedFrom}-${sequenceContext?.relativeFrom}-${sequenceContext?.durationInFrames}`,
 		[
+			idPrefix,
 			src,
 			sequenceContext?.cumulatedFrom,
 			sequenceContext?.relativeFrom,
