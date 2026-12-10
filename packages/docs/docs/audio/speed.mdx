@@ -44,7 +44,7 @@ export const MyComposition = () => {
 </TabItem>
 </Tabs>
 
-Keep `playbackRate` constant for each clip. From v4.0.550, changing it over time throws an error. To use a different speed for each section, see [Different segments at different speeds](/docs/videos/different-segments-at-different-speeds).
+Keep `playbackRate` constant for each clip. To use a different speed for each section, see [Different segments at different speeds](/docs/videos/different-segments-at-different-speeds).
 The [Changing speed over time](/docs/videos/accelerated-video) recipe uses `<OffthreadVideo>` and has separate compatibility requirements.
 
 ## Preserving pitch<AvailableFrom v="4.0.538" />
@@ -79,7 +79,7 @@ export const MyComposition = () => {
 </TabItem>
 </Tabs>
 
-This works during preview, server-side rendering and client-side rendering. Keep `preservePitch` constant for each asset. From v4.0.550, changing it over time throws an error.
+This works during preview, server-side rendering and client-side rendering. Keep `preservePitch` constant for each asset during rendering.
 For native media components and fallback behavior, see [Choosing a media component](/docs/video-tags).
 
 To adjust pitch independently, see [Pitch](/docs/audio/pitch).
