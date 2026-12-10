@@ -2182,6 +2182,8 @@ const sidebars: SidebarsConfig = {
 				'sdk/storing-projects',
 				'sdk/compiling-projects',
 				'sdk/applying-changes',
+				'sdk/keyframes',
+				'sdk/dragging-elements',
 			],
 		},
 		{

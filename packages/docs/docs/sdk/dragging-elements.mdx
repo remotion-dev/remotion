@@ -1,0 +1,127 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-dragging-elements.png
+title: Dragging elements
+crumb: SDK
+---
+
+[`<Canvas>`](/docs/sdk/canvas) from `@remotion/sdk` lets users move elements of the composition with the pointer and the arrow keys. It runs the gesture and previews the new position. Your application writes the result into the source code with [`@remotion/codemods`](/docs/codemods) and then clears the preview.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## What is built
+
+Dragging a selected outline on the canvas moves the element by changing its `style.translate` prop. While the overlay is focused, the arrow keys move the selection by one pixel, or ten with Shift. Holding Shift during a drag locks the movement to one axis. Moved elements snap to the edges and the center of the composition, unless Command or Ctrl is held.
+
+The steps below add moving to an editor that already renders a `<Canvas>`, as shown in [Adding to your app](/docs/sdk/adding-to-your-app).
+
+## Step 1: Pass `onChangeCommitted`
+
+Without the [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) prop, outlines can be selected but not moved. Passing it turns moving on.
+
+```tsx title="Preview.tsx"
+<Canvas controller={controller} onChangeCommitted={onChangeCommitted}>
+  <Player {...playerProps} />
+</Canvas>
+```
+
+During the gesture, the `<Canvas>` previews the new value through [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues). The source code is unchanged. When the gesture ends with a changed value, the callback is called once with an `EditorSequencePropChange` for every moved element. Store all changes of one call as one undo step, so that one undo restores every moved element.
+
+## Step 2: Write the new position into the source
+
+A change with `type: 'static'` is written with [`updateNodeProps()`](/docs/codemods/update-node-props). Afterwards, store and compile the files as described in [Turning changes into code](/docs/sdk/applying-changes).
+
+```ts title="on-change-committed.ts"
+import {applyCodemodChanges, updateNodeProps} from '@remotion/codemods';
+import type {EditorSequencePropChange} from '@remotion/sdk';
+
+export const onChangeCommitted = async (changes: readonly EditorSequencePropChange[]) => {
+  let project = getProject();
+  for (const change of changes) {
+    if (change.type !== 'static') {
+      continue;
+    }
+
+    const {absolutePath, nodePath} = change.nodePathInfo.sequenceSubscriptionKey;
+    const result = updateNodeProps({
+      project,
+      node: {filePath: absolutePath, nodePath},
+      updates: [{key: change.key, value: change.value, defaultValue: change.defaultValue}],
+    });
+    project = applyCodemodChanges(project, result.changes);
+  }
+
+  // Your function: stores and compiles the files, resolves once the new code is mounted
+  await commit(project);
+  for (const change of changes) {
+    controller.optimisticValues.clear(change.nodePathInfo);
+  }
+};
+```
+
+The optimistic values are cleared after the new code is mounted. Until they are cleared, the canvas keeps showing the new position, so the element does not jump back while the code compiles.
+
+## Step 3: Add keyframes to animated positions
+
+Without more information, the `<Canvas>` starts every move from the value that the mounted element renders and reports a static change. This also happens for a position that the source animates with [`interpolate()`](/docs/interpolate) or computes from other values.
+
+Pass [`getSequencePropStatuses`](/docs/sdk/canvas#getsequencepropstatuses) so that the `<Canvas>` knows how `style.translate` is written in the source. [`getNodeProps()`](/docs/codemods/get-node-props) reads it from the files:
+
+```tsx title="Preview.tsx"
+import {getNodeProps} from '@remotion/codemods';
+import type {EditorSequencePropStatusResolver} from '@remotion/sdk';
+
+const getSequencePropStatuses: EditorSequencePropStatusResolver = (nodePathInfo, keys) => {
+  const {absolutePath, nodePath} = nodePathInfo.sequenceSubscriptionKey;
+  return getNodeProps({
+    project: getProject(),
+    node: {filePath: absolutePath, nodePath},
+    keys: [...keys],
+  }).props;
+};
+
+<Canvas controller={controller} onChangeCommitted={onChangeCommitted} getSequencePropStatuses={getSequencePropStatuses}>
+  <Player {...playerProps} />
+</Canvas>;
+```
+
+Now a computed position cannot be moved: the outline is selected but does not follow the pointer. A position animated with `interpolate()` is moved by adding a keyframe at the current frame, and the change arrives with `type: 'keyframe'` and a `frame`. Write it with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes) in the loop of step 2:
+
+```ts title="on-change-committed.ts"
+import {updateNodeKeyframes} from '@remotion/codemods';
+
+// Inside the loop, before skipping non-static changes
+if (change.type === 'keyframe') {
+  const result = updateNodeKeyframes({
+    project,
+    node: {filePath: absolutePath, nodePath},
+    updates: [{key: change.key, operation: {type: 'add', frame: change.frame, value: change.value}}],
+    schema: change.schema,
+  });
+  project = applyCodemodChanges(project, result.changes);
+}
+```
+
+## Which elements move
+
+An element moves if all of the following apply:
+
+- It has a `style.translate` control. Remotion components with transform controls have one, such as [`<AbsoluteFill>`](/docs/absolute-fill) and [`<Img>`](/docs/img).
+- Its source node is registered with [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths).
+- Its translation is in pixels. An element with a percentage translation stays where it is, while other selected elements still move.
+
+With [`interaction="interact"`](/docs/sdk/canvas#interaction), the `<Canvas>` draws no outlines, so nothing can be dragged.
+
+The `<Canvas>` only moves elements. It draws no handles for resizing, rotating or cropping, and it does not drag items in a timeline. Your application implements these with its own controls and writes the result with a codemod.
+
+## See also
+
+- [`<Canvas>`](/docs/sdk/canvas)
+- [Turning changes into code](/docs/sdk/applying-changes)
+- [`updateNodeProps()`](/docs/codemods/update-node-props)
+- [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)
+- [`getNodeProps()`](/docs/codemods/get-node-props)
+- [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues)
