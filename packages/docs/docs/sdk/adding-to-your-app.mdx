@@ -34,25 +34,45 @@ The SDK reads the composition that is mounted in the page and reports what the u
 
 Keep all Remotion packages on the same version.
 
+## Hold the project files
+
+A project is a `Record<string, string>` that maps file paths to their contents. The examples on this page call it `files`.
+
+[Storing projects](/docs/sdk/storing-projects) describes the format and shows one way to load and save it.
+
+## Compile the project
+
+The video is not a component of your application. [`@remotion/browser-bundler`](/docs/browser-bundler) compiles `files` in the browser, and [`createBrowserCompositionObserver()`](/docs/browser-bundler/create-browser-composition-observer) reports the component of a composition together with its props and dimensions.
+
+The compiled code runs in a preview document: a same-origin iframe that uses a development build of React. The rest of the editor stays in the parent page.
+
+[Compiling projects](/docs/sdk/compiling-projects) covers the setup and the `compile()` function that the examples below call.
+
 ## Mount a composition
 
-Render a [`<Player>`](/docs/player/player) and wrap it in a [`<Canvas>`](/docs/sdk/canvas), which takes a controller. Playback is controlled through the [ref of the `<Player>`](/docs/player/player#playerref).
+In the preview document, render a [`<Player>`](/docs/player/player) with the reported composition and wrap it in a [`<Canvas>`](/docs/sdk/canvas), which takes a controller.
+
+Create the controller in the preview document with [`createCanvasController()`](/docs/sdk/create-canvas-controller) and hand it to the parent page. Both documents have the same origin, so they share the object.
 
 ```tsx title="Preview.tsx"
+import type {BrowserComposition} from '@remotion/browser-bundler/runtime';
 import {Player} from '@remotion/player';
-import {Canvas, useCanvasController} from '@remotion/sdk';
-import {Video} from './Video';
+import {Canvas, type CanvasController} from '@remotion/sdk';
 
-export const Preview = () => {
-  const controller = useCanvasController();
+export const Preview: React.FC<{
+  readonly controller: CanvasController;
+  // Reported by `createBrowserCompositionObserver()`
+  readonly composition: BrowserComposition;
+}> = ({controller, composition}) => {
   return (
     <Canvas controller={controller}>
       <Player
-        component={Video}
-        compositionWidth={1920}
-        compositionHeight={1080}
-        durationInFrames={150}
-        fps={30}
+        component={composition.component}
+        inputProps={composition.props}
+        compositionWidth={composition.width}
+        compositionHeight={composition.height}
+        durationInFrames={composition.durationInFrames}
+        fps={composition.fps}
       />
     </Canvas>
   );
@@ -69,13 +89,15 @@ The [controller](/docs/sdk/create-canvas-controller) is the shared state of the 
 
 See the [basic example](/docs/sdk/api#basic-example) for a layer list.
 
+Playback is not part of the controller. A transport bar uses the [ref of the `<Player>`](/docs/player/player#playerref).
+
 ## Link layers to source code
 
 To edit a layer, the editor has to know which JSX element in which file it came from. Register that for every mounted layer with [`controller.setSequenceNodePaths()`](/docs/sdk/create-canvas-controller#setsequencenodepaths).
 
 [`@remotion/browser-bundler`](/docs/browser-bundler) records where every JSX element was written, and [`getCanvasSequenceSourceLocation()`](/docs/sdk/get-canvas-sequence-source-location) returns the file, line and column of each layer.
 
-This example looks up the JSX element of every layer with [`getNodes()`](/docs/codemods/get-nodes) and registers it. `files` are the source files that the preview was compiled from.
+This example looks up the JSX element of every layer with [`getNodes()`](/docs/codemods/get-nodes) and registers it.
 
 ```ts twoslash title="link-layers.ts"
 // @moduleResolution: bundler
@@ -128,7 +150,7 @@ controller.timeline.subscribe(linkLayers);
 
 ## Write changes to source code
 
-The SDK does not change files. The Canvas previews a gesture with [`controller.optimisticValues`](/docs/sdk/create-canvas-controller#optimisticvalues) and reports it once it ends, for example through [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted).
+The Canvas previews a gesture with [`controller.optimisticValues`](/docs/sdk/create-canvas-controller#optimisticvalues) and reports it once it ends, for example through [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted).
 
 Your application passes the change and the current source to a function of [`@remotion/codemods`](/docs/codemods), which returns the new contents of the files that changed.
 
@@ -139,7 +161,7 @@ For example, the user drags a title 40 pixels to the right. The Canvas reports a
 + <Title style={{position: 'absolute', translate: '40px 0px'}} />
 ```
 
-```tsx twoslash title="on-sequence-props-change.ts"
+```tsx twoslash title="on-change-committed.ts"
 // @moduleResolution: bundler
 import type {CanvasController, CanvasSequencePropChange} from '@remotion/sdk';
 declare const controller: CanvasController;
@@ -168,13 +190,7 @@ export const onChangeCommitted = async ([change]: readonly CanvasSequencePropCha
 };
 ```
 
-`files` is the variable that holds the source files of the open project. `compile()` is the function from [Compiling projects](/docs/sdk/compiling-projects) that runs the bundler and applies the bundle.
-
 The example handles one static change. [Turning changes into code](/docs/sdk/applying-changes) covers several changes at once, keyframes and undo.
-
-## Store user projects
-
-Your application decides where the source files of a project live. [Storing projects](/docs/sdk/storing-projects) shows an example.
 
 ## See also
 
