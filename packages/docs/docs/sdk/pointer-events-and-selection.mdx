@@ -19,6 +19,8 @@ The [`interaction`](/docs/sdk/canvas#interaction) prop of `<Canvas>` decides who
 - `'select'` (default): A transparent overlay element is placed over the composition. It receives all pointer events, so buttons or inputs inside the composition do not react.
 - `'interact'`: The overlay is removed. Pointer events reach the composition and nothing can be selected on the canvas.
 
+The overlay is needed because a composition is regular React markup. Its elements may handle clicks themselves, and a layer is not always a single DOM element. The overlay keeps a click from triggering the composition and resolves it against the measured [outlines](/docs/sdk/outlines) instead.
+
 ## Clicking on the canvas
 
 In `'select'` mode, a click with the primary button selects the element under the pointer. Other buttons are ignored.
