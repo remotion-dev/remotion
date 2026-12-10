@@ -1,0 +1,106 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-layers.png
+title: Layers
+crumb: SDK
+---
+
+The SDK reports the mounted layers of a composition as a flat, ordered list in [`controller.timeline`](/docs/sdk/create-editor-controller#timeline), with one `TimelineTrackData` per layer. Your application decides which layers to show, how to group them into tracks, which actions a layer offers and where it can be dropped. [`@remotion/codemods`](/docs/codemods) throws for an edit that is not possible.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## Which elements are layers
+
+Every sequence that is mounted inside the [`<Canvas>`](/docs/sdk/canvas) is a layer:
+
+- [`<Sequence>`](/docs/sequence) and components built on it, such as [`<Series.Sequence>`](/docs/series), [`<Track>`](/docs/track) and [`<Loop>`](/docs/loop)
+- [`<Video>`](/docs/media/video), [`<Audio>`](/docs/media/audio) and [`<Img>`](/docs/img)
+- Components wrapped with [`Interactive.create()`](/docs/interactive-create)
+
+A component that renders none of these does not appear in the list.
+
+The list also contains sequences with `showInTimeline: false`, for example the inner wrappers of some media elements, and sequences with a `duration` of `0`. Filter them out for a list of visible layers:
+
+```ts title="visible-layers.ts"
+const layers = controller.timeline.getSnapshot().filter((track) => track.sequence.showInTimeline && track.sequence.duration > 0);
+```
+
+## Types of layers
+
+`track.sequence.type` is one of `'sequence'`, `'audio'`, `'video'` or `'image'`. Audio and video layers also carry `src`, `muted` and `playbackRate`. Image layers carry `src`.
+
+There are no custom layer types. A component wrapped with `Interactive.create()` reports as a `'sequence'`. Its `sequence.controls.componentName` tells it apart from other sequences.
+
+Use `sequence.displayName` as the label of a layer. It can be an empty string.
+
+## Order and nesting
+
+The list follows the order of the JSX. Each layer comes directly after its parent, and later siblings are painted above earlier ones.
+
+`track.sequence.parent` is the `sequence.id` of the parent layer, or `null`. `track.depth` is the nesting level. A parent with `showInTimeline: false` does not add to the depth of its children.
+
+The SDK does not group layers into tracks. The simplest layer list renders one row per entry and indents it by `depth`.
+
+## Identifying a layer
+
+`track.sequence.id` belongs to the mounted instance and changes when the element remounts. `sequence.displayName` is a label, not an identity.
+
+The stable identity of a layer is the JSX element it was created from. Your application registers it with [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths), as shown in [Link layers to source code](/docs/sdk/adding-to-your-app#link-layers-to-source-code). The track then carries it in `nodePathInfo`. Until then, `nodePathInfo` is `null`.
+
+Several layers can come from one JSX element, for example in a `.map()` loop. They share the element, and `nodePathInfo.index` numbers them from `0` to `nodePathInfo.numberOfSequencesWithThisNodePath - 1`.
+
+To key a layer in React or in a map, pass it to [`getEditorSelectionItemKey()`](/docs/sdk/get-editor-selection-item-key):
+
+```ts title="layer-key.ts"
+import {getEditorSelectionItemKey, getEditorSequenceNodePathInfo} from '@remotion/sdk';
+
+const key = getEditorSelectionItemKey({
+  type: 'sequence',
+  nodePathInfo: getEditorSequenceNodePathInfo(track),
+});
+```
+
+Before the JSX element is registered, [`getEditorSequenceNodePathInfo()`](/docs/sdk/get-editor-sequence-node-path-info) falls back to the mounted instance, and the key changes on remount.
+
+## What a layer allows
+
+The SDK reports no flags such as "trimmable" or "movable". Your application decides from the data of the track:
+
+- `nodePathInfo` is `null`: no JSX element is registered, so no codemod can edit the layer.
+- `sequence.controls` is `null`: the layer has no editable props.
+- `sequence.controls.schema` lists the editable props. Moving and trimming a layer in time edits `from` and `durationInFrames`, so both have to be in the schema.
+- `nodePathInfo.supportsEffects` tells whether effects can be added.
+
+This check from [`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) decides whether a layer can be moved, trimmed and split in its timeline. It is template code, not SDK API:
+
+```ts title="template-sdk-starter/src/features/inspector/schemas.ts"
+export const hasTimingProps = (schema: InteractivitySchema | null) => schema !== null && 'from' in schema && 'durationInFrames' in schema;
+```
+
+If an edit is not possible in the source, the codemod throws and the project stays unchanged.
+
+## Reordering layers
+
+Reordering moves JSX elements in the source. Three functions take part:
+
+- [`getEditorSequenceReorderSelection()`](/docs/sdk/get-editor-sequence-reorder-selection) returns the layers that move when a drag starts: the whole selection if the dragged layer is selected, otherwise the dragged layer.
+- [`getEditorSequenceReorderInsertionIndex()`](/docs/sdk/get-editor-sequence-reorder-insertion-index) returns the index among the siblings where the layers land, or `null` if the drop changes nothing.
+- [`reorderNodes()`](/docs/codemods/reorder-nodes) writes the move. With `position: 'before'` or `'after'`, the moved elements and the target must be direct JSX siblings in the same file. With `position: 'inside'`, they move into a `<Track>` in the same file and are wrapped in a `<Sequence>` with the given timing.
+
+The SDK does not list valid drop targets. Your application compares the node paths of the layers to find siblings, and `reorderNodes()` throws for a target that is not valid. `template-sdk-starter` does this in its `areSiblingNodes()` function and only reorders layers whose `numberOfSequencesWithThisNodePath` is `1`.
+
+Moving a layer in time is not a reorder. It changes the `from` prop, as described in [Turning changes into code](/docs/sdk/applying-changes).
+
+## See also
+
+- [Adding the SDK to your app](/docs/sdk/adding-to-your-app)
+- [`controller.timeline`](/docs/sdk/create-editor-controller#timeline)
+- [Turning changes into code](/docs/sdk/applying-changes)
+- [`getEditorSequenceReorderSelection()`](/docs/sdk/get-editor-sequence-reorder-selection)
+- [`getEditorSequenceReorderInsertionIndex()`](/docs/sdk/get-editor-sequence-reorder-insertion-index)
+- [`reorderNodes()`](/docs/codemods/reorder-nodes)
+- [`Interactive.create()`](/docs/interactive-create)
+- [`<Track>`](/docs/track)
