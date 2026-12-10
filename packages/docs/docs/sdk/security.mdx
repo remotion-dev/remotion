@@ -5,9 +5,7 @@ sidebar_label: Security
 crumb: SDK
 ---
 
-Securing the code of a project is the task of your application. The SDK packages execute project code as trusted code. They have no sandbox and no isolation mode.
-
-This matters as soon as a user opens a project that somebody else wrote: another user, a template or an agent.
+Isolating project code from the rest of your application is the task of your application. The SDK packages execute project code as trusted code. They have no sandbox and no isolation mode.
 
 :::warning
 
@@ -17,15 +15,15 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 ## Where the code runs
 
-[`@remotion/browser-bundler`](/docs/browser-bundler) compiles the project in a Web Worker. Compiling does not execute the project. npm imports are fetched from esm.sh during compilation and become part of the bundle.
+[`@remotion/browser-bundler`](/docs/browser-bundler) compiles the project in a Web Worker. Compiling does not execute the project. npm imports become part of the bundle.
 
-The runtime in the preview document then evaluates the bundle with `Function`. With Fast Refresh, it loads every update as a script from a `blob:` URL.
+[`createBrowserBundleRuntime()`](/docs/browser-bundler/create-browser-bundle-runtime), called in the preview document, then evaluates the bundle with `Function`.
 
 ## What the code can reach
 
 The project code and its dependencies run with the privileges of the preview document. They can read and change its DOM, read its cookies and storage, and make network requests from its origin.
 
-In [`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter), the preview is an iframe without a `sandbox` attribute, on the same origin as the editor. The project code can therefore also reach the editor through `window.parent`, and the storage of the origin. In the template, that storage holds the other projects of the user and the API key of the agent panel. The template uses an iframe because the preview needs a development build of React, not for isolation.
+In [`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter), the preview is an iframe without a `sandbox` attribute, on the same origin as the editor. The project code can therefore also reach the editor through `window.parent`, and the storage of the origin. In the template, that storage holds the other projects of the user and the API key that the user enters in the template's AI agent panel.
 
 Whoever can put code into a project acts as every user who opens it. Code that an agent writes is in the same position.
 
@@ -37,13 +35,13 @@ The parent page can use these objects only if it has the same origin as the prev
 
 ## Headers
 
-[`createBrowserBundler()`](/docs/browser-bundler/create-browser-bundler) throws unless the page that calls it is cross-origin isolated, see [Browser setup](/docs/browser-bundler#browser-setup).
+[`createBrowserBundler()`](/docs/browser-bundler/create-browser-bundler) throws unless the page that calls it is cross-origin isolated, see [Browser setup](/docs/browser-bundler#browser-setup). Only that page is checked: the runtime in the preview document evaluates the bundle without this requirement. The template sends the headers on both the editor and `preview.html`.
 
-A Content Security Policy has to allow `'unsafe-eval'` and, with Fast Refresh, `blob:` scripts in the preview document. In the page that compiles, it has to allow workers, WebAssembly and requests to esm.sh, see [Trusted code only](/docs/browser-bundler#trusted-code-only). The template sends no Content Security Policy.
+A Content Security Policy has to allow `'unsafe-eval'` and, with [`enableFastRefresh`](/docs/browser-bundler/create-browser-bundler#enablefastrefresh) (off by default), `blob:` scripts in the preview document. In the page that compiles, it has to allow workers, WebAssembly and requests to esm.sh, see [Trusted code only](/docs/browser-bundler#trusted-code-only). The template sends no Content Security Policy.
 
 ## Dependencies
 
-The compiler fetches code only from `https://esm.sh/` and the origin of the page. React, React DOM and `remotion` are shared with the host, and `@remotion/*` packages use the version of `remotion`.
+The compiler fetches code only from the public [esm.sh](https://esm.sh) CDN and the origin of the page. React, React DOM and `remotion` are not fetched: the project uses the copies that the preview document loads. `@remotion/*` packages are fetched at the version of `remotion`.
 
 Every other package resolves to `latest`, so the code that runs can change without a file of the project changing. Pin versions with [`dependencyVersions`](/docs/browser-bundler/create-browser-bundler#dependencyversions). There is no allowlist of packages and no integrity check.
 
