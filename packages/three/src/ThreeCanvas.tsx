@@ -8,12 +8,10 @@ import React, {
 	useState,
 } from 'react';
 import {
-	Freeze,
 	Interactive,
 	Internals,
 	type InteractiveBaseProps,
 	type InteractivePremountProps,
-	type SequenceControls,
 	useCurrentFrame,
 	useDelayRender,
 	useRemotionEnvironment,
@@ -36,7 +34,12 @@ export type ThreeCanvasFrameRendererProps = {
 	readonly onRendered: () => void;
 };
 
-type ThreeCanvasContentProps = Omit<ThreeCanvasProps, 'ref'> & {
+type CanvasProps = Omit<
+	ThreeCanvasProps,
+	keyof InteractiveBaseProps | keyof InteractivePremountProps | 'ref'
+>;
+
+type ThreeCanvasContentProps = CanvasProps & {
 	readonly canvasRef: React.Ref<HTMLCanvasElement>;
 	readonly FrameRenderer: React.ComponentType<ThreeCanvasFrameRendererProps>;
 	readonly advanceOnCreated: boolean;
@@ -183,76 +186,6 @@ const ThreeCanvasContent = (props: ThreeCanvasContentProps) => {
 	);
 };
 
-const ThreeCanvasInternals = ({
-	controls,
-	documentationLink,
-	from,
-	durationInFrames,
-	trimBefore,
-	playbackRate,
-	loop,
-	freeze,
-	hidden,
-	name,
-	showInTimeline,
-	premountFor,
-	postmountFor,
-	styleWhilePremounted,
-	styleWhilePostmounted,
-	style,
-	...props
-}: ThreeCanvasContentProps & {
-	readonly controls: SequenceControls | undefined;
-	readonly documentationLink: string;
-}) => {
-	const {
-		effectivePremountFor,
-		effectivePostmountFor,
-		freezeFrame,
-		isPremountingOrPostmounting,
-		premountingActive,
-		postmountingActive,
-		premountingStyle,
-	} = Internals.usePremounting({
-		from: from ?? 0,
-		durationInFrames: Internals.resolveSequenceDuration({
-			durationInFrames,
-			playbackRate,
-			loop,
-		}),
-		premountFor: premountFor ?? null,
-		postmountFor: postmountFor ?? null,
-		style: style ?? null,
-		styleWhilePremounted: styleWhilePremounted ?? null,
-		styleWhilePostmounted: styleWhilePostmounted ?? null,
-		hideWhilePremounted: 'opacity',
-	});
-	return (
-		<Freeze frame={freezeFrame} active={isPremountingOrPostmounting}>
-			<Internals.SequenceWithoutSchema
-				controls={controls}
-				layout="none"
-				from={from}
-				durationInFrames={durationInFrames}
-				trimBefore={trimBefore}
-				playbackRate={playbackRate}
-				loop={loop}
-				freeze={freeze}
-				hidden={hidden}
-				name={name ?? '<ThreeCanvas>'}
-				_remotionInternalDocumentationLink={documentationLink}
-				showInTimeline={showInTimeline ?? false}
-				_remotionInternalPremountDisplay={effectivePremountFor || null}
-				_remotionInternalPostmountDisplay={effectivePostmountFor || null}
-				_remotionInternalIsPremounting={premountingActive}
-				_remotionInternalIsPostmounting={postmountingActive}
-			>
-				<ThreeCanvasContent {...props} style={premountingStyle ?? undefined} />
-			</Internals.SequenceWithoutSchema>
-		</Freeze>
-	);
-};
-
 export const createThreeCanvas = <Props extends ThreeCanvasProps>({
 	displayName,
 	componentIdentity,
@@ -268,31 +201,30 @@ export const createThreeCanvas = <Props extends ThreeCanvasProps>({
 }) => {
 	type PublicProps = React.PropsWithoutRef<Props> &
 		React.RefAttributes<HTMLCanvasElement>;
-	const Inner = React.forwardRef<
-		HTMLCanvasElement,
-		ThreeCanvasProps & {readonly controls: SequenceControls | undefined}
-	>((props, ref) => (
-		<ThreeCanvasInternals
-			{...props}
-			canvasRef={ref}
-			gl={gl ?? props.gl}
-			FrameRenderer={FrameRenderer}
-			advanceOnCreated={advanceOnCreated}
-			documentationLink={documentationLink}
-		/>
-	));
-	const Wrapped = Interactive.withSchema<
-		typeof Internals.baseSchema,
-		PublicProps
-	>({
+	const Inner = React.forwardRef<HTMLCanvasElement, CanvasProps>(
+		(props, ref) => (
+			<ThreeCanvasContent
+				{...props}
+				canvasRef={ref}
+				gl={gl ?? props.gl}
+				FrameRenderer={FrameRenderer}
+				advanceOnCreated={advanceOnCreated}
+			/>
+		),
+	);
+	const Wrapped: React.FC<PublicProps> = Interactive.create({
 		Component: Inner,
+		layout: 'none',
 		componentName: `<${displayName}>`,
 		componentIdentity,
-		schema: Internals.baseSchema,
-		supportsEffects: false,
-	}) as React.ForwardRefExoticComponent<PublicProps>;
+		_remotionInternalSequenceDefaults: {
+			name: '<ThreeCanvas>',
+			showInTimeline: false,
+			_remotionInternalDocumentationLink: documentationLink,
+		},
+	});
 	Wrapped.displayName = displayName;
-	return Wrapped;
+	return Wrapped as React.ForwardRefExoticComponent<PublicProps>;
 };
 
 /*

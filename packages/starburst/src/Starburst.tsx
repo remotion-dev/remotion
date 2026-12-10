@@ -384,6 +384,10 @@ const StarburstElement = Interactive.create({
 	componentName: '<Starburst>',
 	componentIdentity: 'dev.remotion.starburst.Starburst',
 	schema: starburstSchema,
+	_remotionInternalSequenceDefaults: {
+		_remotionInternalDocumentationLink:
+			'https://www.remotion.dev/docs/starburst/starburst',
+	},
 });
 
 /**
@@ -403,11 +407,7 @@ export const Starburst: React.FC<StarburstProps> = ({
 	const elementProps = {
 		...props,
 		durationInFrames: durationInFrames ?? videoDuration,
-		_remotionInternalSequenceProps: {
-			className,
-			_remotionInternalDocumentationLink:
-				'https://www.remotion.dev/docs/starburst/starburst',
-		},
+		_remotionInternalClassName: className,
 	};
 
 	return <StarburstElement {...elementProps} />;

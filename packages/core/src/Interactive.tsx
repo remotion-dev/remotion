@@ -281,12 +281,21 @@ type ComponentAcceptingStyle<
 		? unknown
 		: never);
 
+type InternalSequenceDefaults = {
+	/** @internal */
+	readonly _remotionInternalSequenceDefaults?: Pick<
+		SequenceProps,
+		'name' | 'showInTimeline' | '_remotionInternalDocumentationLink'
+	>;
+};
+
 type WithSchemaOptions<
 	Options extends {schema: InteractivitySchema; componentName: string},
 	WithDefaults extends boolean,
 > = WithDefaults extends true
 	? Omit<Options, 'schema' | 'componentName' | 'wrapInSequence'> &
-			Partial<Pick<Options, 'schema' | 'componentName'>>
+			Partial<Pick<Options, 'schema' | 'componentName'>> &
+			InternalSequenceDefaults
 	: Options;
 
 type WithSequence<WithDefaults extends boolean> = {
@@ -356,12 +365,13 @@ type WithSchema = WithSequence<false> & {
 type WithSchemaImplementationOptions = Omit<
 	WithInteractivitySchemaOptions<InteractivitySchema, object>,
 	'Component' | 'supportsEffects'
-> & {
-	readonly Component: React.ComponentType<object>;
-	readonly supportsEffects?: boolean;
-	readonly wrapInSequence?: false | true;
-	readonly layout?: 'none' | 'absolute-fill';
-};
+> &
+	InternalSequenceDefaults & {
+		readonly Component: React.ComponentType<object>;
+		readonly supportsEffects?: boolean;
+		readonly wrapInSequence?: false | true;
+		readonly layout?: 'none' | 'absolute-fill';
+	};
 
 const withSchema: WithSchema = (untypedOptions: unknown) => {
 	const options = untypedOptions as WithSchemaImplementationOptions;
@@ -381,6 +391,7 @@ const withSchema: WithSchema = (untypedOptions: unknown) => {
 		componentName,
 		schema,
 		wrapInSequence: _,
+		_remotionInternalSequenceDefaults: sequenceDefaults,
 		layout = 'none',
 		...rest
 	} = options;
@@ -431,15 +442,11 @@ const withSchema: WithSchema = (untypedOptions: unknown) => {
 			cropTop,
 			cropBottom,
 			style,
-			_remotionInternalSequenceProps,
+			_remotionInternalClassName,
 			...componentPropsWithoutCropping
 		} = componentProps as InteractiveCropProps & {
 			readonly style?: React.CSSProperties;
-			readonly _remotionInternalSequenceProps?: Pick<
-				AbsoluteFillLayout,
-				'className'
-			> &
-				Pick<SequenceProps, '_remotionInternalDocumentationLink'>;
+			readonly _remotionInternalClassName?: string;
 			readonly [key: string]: unknown;
 		};
 		const {
@@ -484,7 +491,7 @@ const withSchema: WithSchema = (untypedOptions: unknown) => {
 						? {
 								width,
 								height,
-								className: _remotionInternalSequenceProps?.className,
+								className: _remotionInternalClassName,
 								style: {overflow: 'hidden', ...croppedStyle},
 								ref: ref as React.ForwardedRef<HTMLDivElement>,
 							}
@@ -496,12 +503,16 @@ const withSchema: WithSchema = (untypedOptions: unknown) => {
 					loop={loop}
 					freeze={freeze}
 					hidden={hidden}
-					name={name ?? componentName}
+					name={name ?? sequenceDefaults?.name ?? componentName}
 					_remotionInternalDocumentationLink={
-						_remotionInternalSequenceProps?._remotionInternalDocumentationLink ??
+						sequenceDefaults?._remotionInternalDocumentationLink ??
 						'https://www.remotion.dev/docs/interactive-create'
 					}
-					showInTimeline={isCurrentComposition ? false : showInTimeline}
+					showInTimeline={
+						isCurrentComposition
+							? false
+							: (showInTimeline ?? sequenceDefaults?.showInTimeline)
+					}
 					controls={controls}
 					_remotionInternalPremountDisplay={effectivePremountFor || null}
 					_remotionInternalPostmountDisplay={effectivePostmountFor || null}
