@@ -14,33 +14,49 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 ## Previewing a value
 
-Set the value with [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues) while the user changes it. Clear it once the changed code is mounted.
+Set the value with [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues) in the control that the user changes, for example a slider in your inspector. Clear it once the changed code is mounted.
 
-```ts twoslash title="preview-opacity.ts"
+```tsx twoslash title="opacity-slider.tsx"
 // @moduleResolution: bundler
-import type {EditorController, TimelineTrackData} from '@remotion/sdk';
-declare const controller: EditorController;
+import type {TimelineTrackData} from '@remotion/sdk';
 declare const saveOpacity: (track: TimelineTrackData, value: number) => Promise<void>;
 // ---cut---
-// While the user drags a slider
-export const previewOpacity = (track: TimelineTrackData, value: number) => {
-  if (track.nodePathInfo) {
-    controller.optimisticValues.set(track.nodePathInfo, 'style.opacity', {type: 'static', value});
-  }
-};
+import type {EditorController} from '@remotion/sdk';
+import React from 'react';
 
-// When the user releases it
-export const commitOpacity = async (track: TimelineTrackData, value: number) => {
-  // Writes the source and resolves once the new code is mounted
-  await saveOpacity(track, value);
-
-  if (track.nodePathInfo) {
-    controller.optimisticValues.clear(track.nodePathInfo);
+export const OpacitySlider: React.FC<{
+  controller: EditorController;
+  track: TimelineTrackData;
+}> = ({controller, track}) => {
+  const {nodePathInfo} = track;
+  if (!nodePathInfo) {
+    return null;
   }
+
+  return (
+    <input
+      type="range"
+      min={0}
+      max={1}
+      step={0.01}
+      // While the user drags: preview
+      onChange={(e) => {
+        controller.optimisticValues.set(nodePathInfo, 'style.opacity', {
+          type: 'static',
+          value: Number(e.currentTarget.value),
+        });
+      }}
+      // When the user releases: save, then clear
+      onPointerUp={async (e) => {
+        await saveOpacity(track, Number(e.currentTarget.value));
+        controller.optimisticValues.clear(nodePathInfo);
+      }}
+    />
+  );
 };
 ```
 
-[Editing properties](/docs/sdk/editing-properties#step-3-preview-and-save-the-value) shows the part that writes the source.
+`controller` is the one that is passed to `<Canvas>`. `saveOpacity()` is a function of your application that writes the source and resolves once the new code is mounted. [Editing properties](/docs/sdk/editing-properties#step-3-preview-and-save-the-value) shows how to write it.
 
 If the value is cleared before the new code is mounted, the canvas shows the old value for a moment. If saving fails or the user cancels, clear right away.
 
