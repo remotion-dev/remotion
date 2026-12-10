@@ -281,21 +281,13 @@ type ComponentAcceptingStyle<
 		? unknown
 		: never);
 
-type InternalSequenceDefaults = {
-	/** @internal */
-	readonly _remotionInternalSequenceDefaults?: Pick<
-		SequenceProps,
-		'name' | 'showInTimeline' | '_remotionInternalDocumentationLink'
-	>;
-};
-
 type WithSchemaOptions<
 	Options extends {schema: InteractivitySchema; componentName: string},
 	WithDefaults extends boolean,
 > = WithDefaults extends true
 	? Omit<Options, 'schema' | 'componentName' | 'wrapInSequence'> &
 			Partial<Pick<Options, 'schema' | 'componentName'>> &
-			InternalSequenceDefaults
+			Pick<SequenceProps, '_remotionInternalDocumentationLink'>
 	: Options;
 
 type WithSequence<WithDefaults extends boolean> = {
@@ -366,7 +358,7 @@ type WithSchemaImplementationOptions = Omit<
 	WithInteractivitySchemaOptions<InteractivitySchema, object>,
 	'Component' | 'supportsEffects'
 > &
-	InternalSequenceDefaults & {
+	Pick<SequenceProps, '_remotionInternalDocumentationLink'> & {
 		readonly Component: React.ComponentType<object>;
 		readonly supportsEffects?: boolean;
 		readonly wrapInSequence?: false | true;
@@ -391,7 +383,7 @@ const withSchema: WithSchema = (untypedOptions: unknown) => {
 		componentName,
 		schema,
 		wrapInSequence: _,
-		_remotionInternalSequenceDefaults: sequenceDefaults,
+		_remotionInternalDocumentationLink: documentationLink,
 		layout = 'none',
 		...rest
 	} = options;
@@ -500,16 +492,12 @@ const withSchema: WithSchema = (untypedOptions: unknown) => {
 					loop={loop}
 					freeze={freeze}
 					hidden={hidden}
-					name={name ?? sequenceDefaults?.name ?? componentName}
+					name={name ?? componentName}
 					_remotionInternalDocumentationLink={
-						sequenceDefaults?._remotionInternalDocumentationLink ??
+						documentationLink ??
 						'https://www.remotion.dev/docs/interactive-create'
 					}
-					showInTimeline={
-						isCurrentComposition
-							? false
-							: (showInTimeline ?? sequenceDefaults?.showInTimeline)
-					}
+					showInTimeline={isCurrentComposition ? false : showInTimeline}
 					controls={controls}
 					_remotionInternalPremountDisplay={effectivePremountFor || null}
 					_remotionInternalPostmountDisplay={effectivePostmountFor || null}

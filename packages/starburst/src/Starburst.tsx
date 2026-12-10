@@ -391,10 +391,8 @@ const StarburstElement = Interactive.create({
 	componentName: '<Starburst>',
 	componentIdentity: 'dev.remotion.starburst.Starburst',
 	schema: starburstSchema,
-	_remotionInternalSequenceDefaults: {
-		_remotionInternalDocumentationLink:
-			'https://www.remotion.dev/docs/starburst/starburst',
-	},
+	_remotionInternalDocumentationLink:
+		'https://www.remotion.dev/docs/starburst/starburst',
 });
 
 /**
