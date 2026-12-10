@@ -43,4 +43,12 @@ export const elementLibraries = [
 		displayName: 'snapcn',
 		markdownIndexUrl: 'https://snapcn.dev/llms-components.txt',
 	},
+	{
+		bannerUrl: 'https://banger-elements.dev/brand/banger-elements-banner.png',
+		browseUrl: 'https://banger-elements.dev',
+		captionStylesUrl: null,
+		libraryUrl: 'https://banger-elements.dev',
+		displayName: 'Banger Elements',
+		markdownIndexUrl: 'https://banger-elements.dev/llms.txt',
+	},
 ] as const satisfies readonly ElementLibraryEntry[];
