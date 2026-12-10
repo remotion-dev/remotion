@@ -50,7 +50,9 @@ In the template, this copy is the `ProjectDocument`. It also holds the undo hist
 
 ### The store
 
-The `ProjectDocument` accesses the store through three functions. The agent tools need a fourth one, `writeOutside()`:
+The `ProjectDocument` accesses the store through three functions. Code that changes files without going through the `ProjectDocument` needs a fourth one, `writeOutside()`. In the template, these are the tools that let an AI agent edit the project.
+
+In the code of the template, a store is called a host:
 
 ```ts title="hosts/types.ts"
 type SourceFiles = Readonly<Record<string, string>>;
@@ -82,11 +84,11 @@ Stores the new contents of the files that changed. Every change carries a `revis
 
 #### subscribe()
 
-Reports every change of the files, including the ones that the editor wrote itself. The store reports a change that the editor wrote with its `revision`, and any other change with `null`.
+Reports every change of the files, including the ones that the editor wrote itself. The store reports a change that this editor wrote with its `revision`. It reports any other change with `null`, also if an editor in another tab wrote it.
 
 #### writeOutside()
 
-Stores a change that does not come from the `ProjectDocument`. The agent tools write files with it. The change has no `revision`, so the store reports it through `subscribe()` with `null`, and it reaches the copy in memory as a [change from elsewhere](#changes-from-elsewhere).
+Stores a change that does not come from the `ProjectDocument`. The tools of the agent write files with it. The change has no `revision`, so the store reports it through `subscribe()` with `null`, and it reaches the copy in memory as a [change from elsewhere](#changes-from-elsewhere).
 
 ### Changes from elsewhere
 
@@ -124,7 +126,9 @@ The template does not call [`navigator.storage.persist()`](https://developer.moz
 
 ### Connecting a backend
 
-Implement the three functions and `writeOutside()` against it, create the document with `createProjectDocument(host, await host.load())`, and pass the document and `host.writeOutside` to `<Editor>`. In the template, the store is chosen in `getHostFromQuery()` in `src/features/project/hosts/index.ts`.
+To store projects on a backend, implement `load()`, `write()`, `subscribe()` and `writeOutside()` against it. Then create the document with `createProjectDocument(host, await host.load())` and pass it to the `<Editor>` component of the template as `document`, together with `host.writeOutside` as `writeOutside`.
+
+The template does this for its own stores in `src/app/project-editor.tsx`. It chooses the store in `getHostFromQuery()` in `src/features/project/hosts/index.ts`.
 
 ## See also
 
