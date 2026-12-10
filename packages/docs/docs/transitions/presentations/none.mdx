@@ -15,11 +15,11 @@ Instead, you control the visual effect by using the [`useTransitionProgress()`](
 
 ```tsx twoslash title="NoneTransition.tsx"
 // @filename: TransitionScenes.tsx
-export declare const SceneA: React.FC;
-export declare const SceneB: React.FC;
+export declare const BuildingScene: React.FC;
+export declare const LandscapeScene: React.FC;
 // @filename: NoneTransition.tsx
 // ---cut---
-import { SceneA, SceneB } from "./TransitionScenes";
+import { BuildingScene, LandscapeScene } from "./TransitionScenes";
 import { linearTiming, TransitionSeries } from "@remotion/transitions";
 import { none } from "@remotion/transitions/none";
 
@@ -27,14 +27,14 @@ const BasicTransition = () => {
   return (
     <TransitionSeries>
       <TransitionSeries.Sequence durationInFrames={40}>
-        <SceneA />
+        <BuildingScene />
       </TransitionSeries.Sequence>
       <TransitionSeries.Transition
         presentation={none()}
         timing={linearTiming({ durationInFrames: 30 })}
       />
       <TransitionSeries.Sequence durationInFrames={60}>
-        <SceneB />
+        <LandscapeScene />
       </TransitionSeries.Sequence>
     </TransitionSeries>
   );

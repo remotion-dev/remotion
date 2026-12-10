@@ -29,7 +29,7 @@ import {
 	presentationCompositionWidth,
 } from '../TableOfContents/transitions/presentations';
 import {customPresentation} from './custom-transition';
-import {SceneA, SceneB} from './TransitionScenes';
+import {BuildingScene, LandscapeScene} from './TransitionScenes';
 
 const defaultFirstSceneDurationInFrames = 60;
 
@@ -62,14 +62,14 @@ export const SampleTransition: React.FC<{
 	return (
 		<TransitionSeries>
 			<TransitionSeries.Sequence durationInFrames={firstSceneDuration}>
-				<SceneA />
+				<BuildingScene />
 			</TransitionSeries.Sequence>
 			<TransitionSeries.Transition
 				presentation={effect}
 				timing={transition ?? defaultTransitionTiming(durationRestThreshold)}
 			/>
 			<TransitionSeries.Sequence durationInFrames={secondSceneDuration}>
-				<SceneB />
+				<LandscapeScene />
 			</TransitionSeries.Sequence>
 		</TransitionSeries>
 	);

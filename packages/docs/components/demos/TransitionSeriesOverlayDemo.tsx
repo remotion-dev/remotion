@@ -1,7 +1,7 @@
 import {LightLeak} from '@remotion/light-leaks';
 import {TransitionSeries} from '@remotion/transitions';
 import React from 'react';
-import {SceneA, SceneB} from '../transitions/TransitionScenes';
+import {BuildingScene, LandscapeScene} from '../transitions/TransitionScenes';
 
 export const TransitionSeriesOverlayDemoComp: React.FC<{
 	readonly overlayDuration: number;
@@ -10,7 +10,7 @@ export const TransitionSeriesOverlayDemoComp: React.FC<{
 	return (
 		<TransitionSeries>
 			<TransitionSeries.Sequence durationInFrames={60}>
-				<SceneA />
+				<BuildingScene />
 			</TransitionSeries.Sequence>
 			<TransitionSeries.Overlay
 				durationInFrames={overlayDuration}
@@ -19,7 +19,7 @@ export const TransitionSeriesOverlayDemoComp: React.FC<{
 				<LightLeak />
 			</TransitionSeries.Overlay>
 			<TransitionSeries.Sequence durationInFrames={60}>
-				<SceneB />
+				<LandscapeScene />
 			</TransitionSeries.Sequence>
 		</TransitionSeries>
 	);

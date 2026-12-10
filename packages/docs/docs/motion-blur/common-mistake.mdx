@@ -19,14 +19,14 @@ export const MyComp = () => {
       <CameraMotionBlur>
         <AbsoluteFill
           style={{
-            backgroundColor: 'red',
+            backgroundColor: '#3566c4',
             justifyContent: 'center',
             alignItems: 'center',
             color: 'white',
             fontSize: frame,
           }}
         >
-          A
+          Motion
         </AbsoluteFill>
       </CameraMotionBlur>
     </>
@@ -40,20 +40,20 @@ You can fix this by extracting the animation into a separate component:
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 import {CameraMotionBlur} from '@remotion/motion-blur';
 
-const A: React.FC = () => {
+const AnimatedText: React.FC = () => {
   const frame = useCurrentFrame();
 
   return (
     <AbsoluteFill
       style={{
-        backgroundColor: 'red',
+        backgroundColor: '#3566c4',
         justifyContent: 'center',
         alignItems: 'center',
         color: 'white',
         fontSize: frame,
       }}
     >
-      A
+      Motion
     </AbsoluteFill>
   );
 };
@@ -62,7 +62,7 @@ export const MyComp = () => {
   return (
     <>
       <CameraMotionBlur>
-        <A />
+        <AnimatedText />
       </CameraMotionBlur>
     </>
   );

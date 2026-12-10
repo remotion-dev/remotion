@@ -2,21 +2,21 @@ import {linearTiming, TransitionSeries} from '@remotion/transitions';
 import {ripple} from '@remotion/transitions/ripple';
 import React from 'react';
 import {AbsoluteFill} from 'remotion';
-import {SceneA, SceneB} from './transition-scenes';
+import {BuildingScene, LandscapeScene} from '../Transitions/TransitionScenes';
 
 export const RippleTransitionDoc: React.FC = () => {
 	return (
 		<AbsoluteFill style={{containerType: 'size'}}>
 			<TransitionSeries>
 				<TransitionSeries.Sequence durationInFrames={60}>
-					<SceneA />
+					<BuildingScene />
 				</TransitionSeries.Sequence>
 				<TransitionSeries.Transition
 					presentation={ripple({})}
 					timing={linearTiming({durationInFrames: 30})}
 				/>
 				<TransitionSeries.Sequence durationInFrames={60}>
-					<SceneB />
+					<LandscapeScene />
 				</TransitionSeries.Sequence>
 			</TransitionSeries>
 		</AbsoluteFill>
@@ -28,14 +28,14 @@ export const RippleTransitionDocThumb: React.FC = () => {
 		<AbsoluteFill style={{containerType: 'size'}}>
 			<TransitionSeries>
 				<TransitionSeries.Sequence durationInFrames={30}>
-					<SceneA />
+					<BuildingScene />
 				</TransitionSeries.Sequence>
 				<TransitionSeries.Transition
 					presentation={ripple({})}
 					timing={linearTiming({durationInFrames: 30})}
 				/>
 				<TransitionSeries.Sequence durationInFrames={60}>
-					<SceneB />
+					<LandscapeScene />
 				</TransitionSeries.Sequence>
 			</TransitionSeries>
 		</AbsoluteFill>

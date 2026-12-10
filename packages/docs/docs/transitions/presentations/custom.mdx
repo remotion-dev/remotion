@@ -158,8 +158,8 @@ Example usage:
 
 ```tsx twoslash title="MyComp.tsx"
 // @filename: TransitionScenes.tsx
-export declare const SceneA: React.FC;
-export declare const SceneB: React.FC;
+export declare const BuildingScene: React.FC;
+export declare const LandscapeScene: React.FC;
 // @filename: MyComp.tsx
 import {springTiming, TransitionSeries} from '@remotion/transitions';
 import {useVideoConfig} from 'remotion';
@@ -185,14 +185,14 @@ const StarPresentation: React.FC<
 > = ({children, presentationDirection, presentationProgress, passedProps}) =>
   null;
 // ---cut---
-import {SceneA, SceneB} from './TransitionScenes';
+import {BuildingScene, LandscapeScene} from './TransitionScenes';
 export const MyComp: React.FC = () => {
   const {width, height} = useVideoConfig();
 
   return (
     <TransitionSeries>
       <TransitionSeries.Sequence durationInFrames={70}>
-        <SceneA />
+        <BuildingScene />
       </TransitionSeries.Sequence>
       <TransitionSeries.Transition
         presentation={customPresentation({width, height})}
@@ -205,7 +205,7 @@ export const MyComp: React.FC = () => {
         })}
       />
       <TransitionSeries.Sequence durationInFrames={60}>
-        <SceneB />
+        <LandscapeScene />
       </TransitionSeries.Sequence>
     </TransitionSeries>
   );

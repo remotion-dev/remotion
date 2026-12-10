@@ -87,8 +87,8 @@ You may use a custom timing like any other timing by calling it and passing it t
 
 ```tsx twoslash title="using-custom-timing.tsx" {16}
 // @filename: TransitionScenes.tsx
-export declare const SceneA: React.FC;
-export declare const SceneB: React.FC;
+export declare const BuildingScene: React.FC;
+export declare const LandscapeScene: React.FC;
 // @filename: using-custom-timing.tsx
 import { TransitionPresentation } from "@remotion/transitions";
 
@@ -110,7 +110,7 @@ const customTiming = (options: { pauseDuration: number }): TransitionTiming => {
 };
 
 // ---cut---
-import { SceneA, SceneB } from "./TransitionScenes";
+import { BuildingScene, LandscapeScene } from "./TransitionScenes";
 import { TransitionSeries } from "@remotion/transitions";
 import { slide } from "@remotion/transitions/slide";
 import { useVideoConfig } from "remotion";
@@ -121,14 +121,14 @@ export const CustomTransition: React.FC = () => {
   return (
     <TransitionSeries>
       <TransitionSeries.Sequence durationInFrames={80}>
-        <SceneA />
+        <BuildingScene />
       </TransitionSeries.Sequence>
       <TransitionSeries.Transition
         presentation={slide({ direction: "from-left" })}
         timing={customTiming({ pauseDuration: 10 })}
       />
       <TransitionSeries.Sequence durationInFrames={200}>
-        <SceneB />
+        <LandscapeScene />
       </TransitionSeries.Sequence>
     </TransitionSeries>
   );

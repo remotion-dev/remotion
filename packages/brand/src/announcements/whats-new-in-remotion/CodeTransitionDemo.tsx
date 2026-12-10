@@ -12,10 +12,10 @@ import { LightLeak } from "@remotion/light-leaks";
 
 <TransitionSeries>
   <TransitionSeries.Sequence durationInFrames={60}>
-    <SceneA />
+    <BuildingScene />
   </TransitionSeries.Sequence>
   <TransitionSeries.Sequence durationInFrames={60}>
-    <SceneB />
+    <LandscapeScene />
   </TransitionSeries.Sequence>
 </TransitionSeries>
 `.trim();
@@ -25,13 +25,13 @@ import { LightLeak } from "@remotion/light-leaks";
 
 <TransitionSeries>
   <TransitionSeries.Sequence durationInFrames={60}>
-    <SceneA />
+    <BuildingScene />
   </TransitionSeries.Sequence>
   <TransitionSeries.Overlay durationInFrames={15}>
     <LightLeak seed={4} />
   </TransitionSeries.Overlay>
   <TransitionSeries.Sequence durationInFrames={60}>
-    <SceneB />
+    <LandscapeScene />
   </TransitionSeries.Sequence>
 </TransitionSeries>
 `.trim();

@@ -2,21 +2,21 @@ import {linearTiming, TransitionSeries} from '@remotion/transitions';
 import {swap} from '@remotion/transitions/swap';
 import React from 'react';
 import {AbsoluteFill} from 'remotion';
-import {SceneA, SceneB} from './TransitionScenes';
+import {BuildingScene, LandscapeScene} from './TransitionScenes';
 
 export const SwapTransitionPreview: React.FC = () => {
 	return (
 		<AbsoluteFill style={{containerType: 'size'}}>
 			<TransitionSeries>
 				<TransitionSeries.Sequence durationInFrames={60}>
-					<SceneA />
+					<BuildingScene />
 				</TransitionSeries.Sequence>
 				<TransitionSeries.Transition
 					presentation={swap({})}
 					timing={linearTiming({durationInFrames: 30})}
 				/>
 				<TransitionSeries.Sequence durationInFrames={60}>
-					<SceneB />
+					<LandscapeScene />
 				</TransitionSeries.Sequence>
 			</TransitionSeries>
 		</AbsoluteFill>

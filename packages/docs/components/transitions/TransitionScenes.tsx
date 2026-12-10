@@ -1,25 +1,26 @@
 import React from 'react';
-import {DuotonePhoto} from './DuotonePhoto';
+import {Img} from 'remotion';
 
-/**
- * The two scenes of every transition. The catalog tiles, the presentations
- * table of contents and the demo on a presentation page all render these, so
- * that a presentation looks the same wherever it is previewed.
- */
-export const SceneA: React.FC = () => {
-	return (
-		<DuotonePhoto
-			src="https://remotion.media/transition-bg-blue.jpg"
-			tint="#d9742f"
-		/>
-	);
+const photoStyle: React.CSSProperties = {
+	width: '100%',
+	height: '100%',
+	objectFit: 'cover',
 };
 
-export const SceneB: React.FC = () => {
-	return (
-		<DuotonePhoto
-			src="https://remotion.media/transition-bg-pink.jpg"
-			tint="#3566c4"
-		/>
-	);
-};
+export const BuildingScene: React.FC = () => (
+	<Img
+		alt="Blue building"
+		crossOrigin="anonymous"
+		src="https://remotion.media/transitions/blue-building-e770c8714b1c.jpg"
+		style={photoStyle}
+	/>
+);
+
+export const LandscapeScene: React.FC = () => (
+	<Img
+		alt="Pink landscape"
+		crossOrigin="anonymous"
+		src="https://remotion.media/transitions/pink-landscape-e8c0d42d20bf.jpg"
+		style={photoStyle}
+	/>
+);

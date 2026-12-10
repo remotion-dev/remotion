@@ -14,11 +14,11 @@ A presentation where the outgoing scene zooms out and rotates while the incoming
 
 ```tsx twoslash title="ZoomBlurTransition.tsx"
 // @filename: TransitionScenes.tsx
-export declare const SceneA: React.FC;
-export declare const SceneB: React.FC;
+export declare const BuildingScene: React.FC;
+export declare const LandscapeScene: React.FC;
 // @filename: ZoomBlurTransition.tsx
 // ---cut---
-import {SceneA, SceneB} from './TransitionScenes';
+import {BuildingScene, LandscapeScene} from './TransitionScenes';
 import {linearTiming, TransitionSeries} from '@remotion/transitions';
 import {zoomBlur} from '@remotion/transitions/zoom-blur';
 
@@ -26,14 +26,14 @@ const BasicTransition = () => {
   return (
     <TransitionSeries>
       <TransitionSeries.Sequence durationInFrames={40}>
-        <SceneA />
+        <BuildingScene />
       </TransitionSeries.Sequence>
       <TransitionSeries.Transition
         presentation={zoomBlur({})}
         timing={linearTiming({durationInFrames: 30})}
       />
       <TransitionSeries.Sequence durationInFrames={60}>
-        <SceneB />
+        <LandscapeScene />
       </TransitionSeries.Sequence>
     </TransitionSeries>
   );

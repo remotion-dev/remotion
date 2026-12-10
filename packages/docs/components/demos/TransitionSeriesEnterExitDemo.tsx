@@ -3,7 +3,7 @@ import {fade} from '@remotion/transitions/fade';
 import {slide} from '@remotion/transitions/slide';
 import {wipe} from '@remotion/transitions/wipe';
 import React from 'react';
-import {SceneA} from '../transitions/TransitionScenes';
+import {BuildingScene} from '../transitions/TransitionScenes';
 
 const presentations = {
 	fade: () => fade(),
@@ -21,7 +21,7 @@ export const TransitionSeriesEnterExitDemoComp: React.FC<{
 	return (
 		<TransitionSeries>
 			<TransitionSeries.Sequence durationInFrames={40}>
-				<SceneA />
+				<BuildingScene />
 			</TransitionSeries.Sequence>
 			<TransitionSeries.Transition
 				timing={linearTiming({durationInFrames: 20})}

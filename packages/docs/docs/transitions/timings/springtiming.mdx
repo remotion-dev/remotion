@@ -8,11 +8,11 @@ A timing function for [`<TransitionSeries>`](/docs/transitions/transitionseries)
 
 ```tsx twoslash title="SlideTransition.tsx"
 // @filename: TransitionScenes.tsx
-export declare const SceneA: React.FC;
-export declare const SceneB: React.FC;
+export declare const BuildingScene: React.FC;
+export declare const LandscapeScene: React.FC;
 // @filename: SlideTransition.tsx
 // ---cut---
-import {SceneA, SceneB} from './TransitionScenes';
+import {BuildingScene, LandscapeScene} from './TransitionScenes';
 import {springTiming, TransitionSeries} from '@remotion/transitions';
 import {slide} from '@remotion/transitions/slide';
 
@@ -20,7 +20,7 @@ const BasicTransition = () => {
   return (
     <TransitionSeries>
       <TransitionSeries.Sequence durationInFrames={40}>
-        <SceneA />
+        <BuildingScene />
       </TransitionSeries.Sequence>
       <TransitionSeries.Transition
         presentation={slide()}
@@ -33,7 +33,7 @@ const BasicTransition = () => {
         })}
       />
       <TransitionSeries.Sequence durationInFrames={60}>
-        <SceneB />
+        <LandscapeScene />
       </TransitionSeries.Sequence>
     </TransitionSeries>
   );

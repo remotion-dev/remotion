@@ -151,29 +151,13 @@ const PolaroidPicturesInner: React.FC = () => {
 					<Img
 						name="Photo 1"
 						alt=""
-						src="https://remotion.media/transition-bg-blue.jpg"
+						src="https://remotion.media/transitions/blue-building-e770c8714b1c.jpg"
 						style={{
 							height: '100%',
 							objectFit: 'cover',
 							width: '100%',
 						}}
 					/>
-					<div
-						style={{
-							alignItems: 'center',
-							color: 'white',
-							display: 'flex',
-							fontFamily: 'sans-serif',
-							fontSize: 160,
-							fontWeight: 900,
-							inset: 0,
-							justifyContent: 'center',
-							position: 'absolute',
-							textShadow: '0 4px 30px rgba(0, 0, 0, 0.55)',
-						}}
-					>
-						A
-					</div>
 				</div>
 				<Interactive.Div
 					name="Photo 1 caption"
@@ -191,7 +175,7 @@ const PolaroidPicturesInner: React.FC = () => {
 						textAlign: 'center',
 					}}
 				>
-					scene A
+					the building
 				</Interactive.Div>
 			</Interactive.Div>
 
@@ -302,29 +286,13 @@ const PolaroidPicturesInner: React.FC = () => {
 					<Img
 						name="Photo 2"
 						alt=""
-						src="https://remotion.media/transition-bg-pink.jpg"
+						src="https://remotion.media/transitions/pink-landscape-e8c0d42d20bf.jpg"
 						style={{
 							height: '100%',
 							objectFit: 'cover',
 							width: '100%',
 						}}
 					/>
-					<div
-						style={{
-							alignItems: 'center',
-							color: 'white',
-							display: 'flex',
-							fontFamily: 'sans-serif',
-							fontSize: 160,
-							fontWeight: 900,
-							inset: 0,
-							justifyContent: 'center',
-							position: 'absolute',
-							textShadow: '0 4px 30px rgba(0, 0, 0, 0.55)',
-						}}
-					>
-						B
-					</div>
 				</div>
 				<Interactive.Div
 					name="Photo 2 caption"
@@ -342,7 +310,7 @@ const PolaroidPicturesInner: React.FC = () => {
 						textAlign: 'center',
 					}}
 				>
-					scene B
+					the landscape
 				</Interactive.Div>
 			</Interactive.Div>
 
@@ -453,30 +421,16 @@ const PolaroidPicturesInner: React.FC = () => {
 					<Img
 						name="Photo 3"
 						alt=""
-						src="https://remotion.media/transition-bg-blue.jpg"
+						src="https://remotion.media/transitions/blue-building-e770c8714b1c.jpg"
 						style={{
-							filter: 'hue-rotate(-65deg)',
+							objectPosition: 'right center',
+							transform: 'scale(1.3)',
+							transformOrigin: 'right center',
 							height: '100%',
 							objectFit: 'cover',
 							width: '100%',
 						}}
 					/>
-					<div
-						style={{
-							alignItems: 'center',
-							color: 'white',
-							display: 'flex',
-							fontFamily: 'sans-serif',
-							fontSize: 160,
-							fontWeight: 900,
-							inset: 0,
-							justifyContent: 'center',
-							position: 'absolute',
-							textShadow: '0 4px 30px rgba(0, 0, 0, 0.55)',
-						}}
-					>
-						C
-					</div>
 				</div>
 				<Interactive.Div
 					name="Photo 3 caption"
@@ -494,7 +448,7 @@ const PolaroidPicturesInner: React.FC = () => {
 						textAlign: 'center',
 					}}
 				>
-					scene C
+					building detail
 				</Interactive.Div>
 			</Interactive.Div>
 		</AbsoluteFill>

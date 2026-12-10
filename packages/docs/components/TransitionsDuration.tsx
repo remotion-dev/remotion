@@ -5,7 +5,7 @@ export const TransitionsDuration: React.FC = () => {
 		<svg
 			viewBox="0 0 600 150"
 			role="img"
-			aria-label="The orange building runs from frame 0 to 40. The blue landscape runs from frame 10 to 70. Both scenes are visible between frames 10 and 40."
+			aria-label="The blue building runs from frame 0 to 40. The pink landscape runs from frame 10 to 70. Both scenes are visible between frames 10 and 40."
 			style={{width: '100%', maxWidth: 600, display: 'block'}}
 		>
 			{[0, 10, 40, 70].map((frame) => (
@@ -28,13 +28,13 @@ export const TransitionsDuration: React.FC = () => {
 					/>
 				</g>
 			))}
-			<rect x={20} y={36} width={320} height={40} rx={5} fill="#d9742f" />
-			<text x={32} y={62} fill="black">
-				Orange building
+			<rect x={20} y={36} width={320} height={40} rx={5} fill="#3566c4" />
+			<text x={32} y={62} fill="white">
+				Blue building
 			</text>
-			<rect x={100} y={83} width={480} height={40} rx={5} fill="#3566c4" />
-			<text x={112} y={109} fill="white">
-				Blue landscape
+			<rect x={100} y={83} width={480} height={40} rx={5} fill="#e578ad" />
+			<text x={112} y={109} fill="black">
+				Pink landscape
 			</text>
 		</svg>
 	);

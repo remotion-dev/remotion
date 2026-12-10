@@ -14,11 +14,11 @@ A presentation where both the entering and exiting scene rotate with 3D perspect
 
 ```tsx twoslash title="CubeTransition.tsx"
 // @filename: TransitionScenes.tsx
-export declare const SceneA: React.FC;
-export declare const SceneB: React.FC;
+export declare const BuildingScene: React.FC;
+export declare const LandscapeScene: React.FC;
 // @filename: CubeTransition.tsx
 // ---cut---
-import { SceneA, SceneB } from "./TransitionScenes";
+import { BuildingScene, LandscapeScene } from "./TransitionScenes";
 import { linearTiming, TransitionSeries } from "@remotion/transitions";
 import { cube } from "@remotion/transitions/cube";
 
@@ -26,14 +26,14 @@ const BasicTransition = () => {
   return (
     <TransitionSeries>
       <TransitionSeries.Sequence durationInFrames={40}>
-        <SceneA />
+        <BuildingScene />
       </TransitionSeries.Sequence>
       <TransitionSeries.Transition
         presentation={cube({ direction: "from-left" })}
         timing={linearTiming({ durationInFrames: 30 })}
       />
       <TransitionSeries.Sequence durationInFrames={60}>
-        <SceneB />
+        <LandscapeScene />
       </TransitionSeries.Sequence>
     </TransitionSeries>
   );

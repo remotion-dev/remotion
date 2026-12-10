@@ -202,7 +202,7 @@ import {TrackAudioIntrinsicDurationRepro} from './TrackAudioIntrinsicDurationRep
 import {AudioTransition} from './Transitions/AudioTransition';
 import {
 	BasicTransition,
-	BasicTransitionSceneB,
+	LandscapeWithProgress,
 } from './Transitions/BasicTransition';
 import {CustomTransition} from './Transitions/CustomTransition';
 import {
@@ -2589,8 +2589,8 @@ export const Index: React.FC = () => {
 					width={1920}
 				/>
 				<Composition
-					id="transition-scene-b"
-					component={BasicTransitionSceneB}
+					id="transition-landscape"
+					component={LandscapeWithProgress}
 					fps={30}
 					height={1080}
 					durationInFrames={30}
