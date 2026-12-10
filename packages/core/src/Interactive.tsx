@@ -442,11 +442,9 @@ const withSchema: WithSchema = (untypedOptions: unknown) => {
 			cropTop,
 			cropBottom,
 			style,
-			_remotionInternalClassName,
 			...componentPropsWithoutCropping
 		} = componentProps as InteractiveCropProps & {
 			readonly style?: React.CSSProperties;
-			readonly _remotionInternalClassName?: string;
 			readonly [key: string]: unknown;
 		};
 		const {
@@ -491,7 +489,6 @@ const withSchema: WithSchema = (untypedOptions: unknown) => {
 						? {
 								width,
 								height,
-								className: _remotionInternalClassName,
 								style: {overflow: 'hidden', ...croppedStyle},
 								ref: ref as React.ForwardedRef<HTMLDivElement>,
 							}

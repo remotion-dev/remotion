@@ -4,7 +4,6 @@ import {
 	Interactive,
 	useDelayRender,
 	useVideoConfig,
-	type AbsoluteFillLayout,
 	type InteractiveBaseProps,
 	type InteractivePremountProps,
 	type InteractiveTransformProps,
@@ -14,6 +13,7 @@ import {
 import {colorToRgb} from './color-to-rgb';
 
 type StarburstCanvasProps = {
+	readonly className?: string;
 	readonly rays: number;
 	readonly colors: readonly string[];
 	readonly rotation?: number;
@@ -27,7 +27,6 @@ export type StarburstProps = InteractiveBaseProps &
 	InteractiveTransformProps &
 	InteractivePremountProps &
 	Pick<SequenceProps, 'width' | 'height'> &
-	Pick<AbsoluteFillLayout, 'className'> &
 	StarburstCanvasProps;
 
 const VERTEX_SHADER = `
@@ -103,6 +102,7 @@ type GlContext = {
 };
 
 const StarburstCanvas: React.FC<StarburstCanvasProps> = ({
+	className,
 	rays,
 	colors,
 	rotation = 0,
@@ -300,7 +300,14 @@ const StarburstCanvas: React.FC<StarburstCanvasProps> = ({
 		);
 	}
 
-	return <canvas ref={canvasRef} width={width} height={height} />;
+	return (
+		<canvas
+			ref={canvasRef}
+			className={className}
+			width={width}
+			height={height}
+		/>
+	);
 };
 
 /*
@@ -395,7 +402,6 @@ const StarburstElement = Interactive.create({
  */
 export const Starburst: React.FC<StarburstProps> = ({
 	durationInFrames,
-	className,
 	...props
 }) => {
 	const {durationInFrames: videoDuration} = useVideoConfig();
@@ -404,13 +410,12 @@ export const Starburst: React.FC<StarburstProps> = ({
 		return null;
 	}
 
-	const elementProps = {
-		...props,
-		durationInFrames: durationInFrames ?? videoDuration,
-		_remotionInternalClassName: className,
-	};
-
-	return <StarburstElement {...elementProps} />;
+	return (
+		<StarburstElement
+			{...props}
+			durationInFrames={durationInFrames ?? videoDuration}
+		/>
+	);
 };
 
 Internals.addSequenceStackTraces(Starburst);
