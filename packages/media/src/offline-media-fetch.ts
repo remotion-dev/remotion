@@ -1,16 +1,37 @@
 const FETCH_PROGRESS_STALL_MS = 5000;
 
-const isRemoteHttpUrl = (url: Parameters<typeof fetch>[0]): boolean => {
-	if (typeof url === 'string') {
-		return /^https?:/i.test(url);
+const isRemoteHttpUrl = (
+	url: Parameters<typeof fetch>[0],
+	responseUrl?: string,
+): boolean => {
+	if (responseUrl) {
+		return /^https?:/i.test(responseUrl);
 	}
 
-	if (url instanceof URL) {
-		return url.protocol === 'http:' || url.protocol === 'https:';
+	const rawUrl =
+		typeof url === 'string'
+			? url
+			: url instanceof URL
+				? url.href
+				: typeof Request !== 'undefined' && url instanceof Request
+					? url.url
+					: null;
+
+	if (!rawUrl) {
+		return false;
 	}
 
-	if (typeof Request !== 'undefined' && url instanceof Request) {
-		return /^https?:/i.test(url.url);
+	if (/^https?:/i.test(rawUrl)) {
+		return true;
+	}
+
+	if (typeof location !== 'undefined' && location.href) {
+		try {
+			const resolved = new URL(rawUrl, location.href);
+			return resolved.protocol === 'http:' || resolved.protocol === 'https:';
+		} catch {
+			return false;
+		}
 	}
 
 	return false;
@@ -152,7 +173,7 @@ export const makeOfflineMediaFetch = (
 
 					try {
 						const response = await fetch(url, {...init, signal});
-						return isRemoteHttpUrl(url)
+						return isRemoteHttpUrl(url, response.url)
 							? trackResponseProgress(response, onWaitChanged, lifetime.signal)
 							: response;
 					} catch (error) {

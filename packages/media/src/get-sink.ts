@@ -28,7 +28,7 @@ export const makeSinkManager = ({
 	getDecodedCacheSize,
 	hasDecodedSource,
 }: {
-	onOfflineWait: (waiting: boolean) => void;
+	onOfflineWait: (src: string, waiting: boolean) => void;
 	onEvictSource: (src: string, logLevel: LogLevel) => void;
 	getDecodedCacheSize: () => number;
 	hasDecodedSource: (src: string) => boolean;
@@ -146,7 +146,7 @@ export const makeSinkManager = ({
 					logLevel,
 					credentials,
 					requestInit: normalizedRequestInit,
-					onOfflineWait,
+					onOfflineWait: (waiting) => onOfflineWait(src, waiting),
 					onReadCacheBytesChanged: (change) => {
 						readCacheBytes += change;
 						if (source.leases === 0 && change > 0 && !trimScheduled) {

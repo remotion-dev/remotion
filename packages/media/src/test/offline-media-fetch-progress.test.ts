@@ -1,14 +1,17 @@
+import {Internals} from 'remotion';
 import {afterEach, expect, test, vi} from 'vitest';
+import {makeMediaCache} from '../caches';
 import {makeOfflineMediaFetch} from '../offline-media-fetch';
 
 afterEach(() => {
+	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 	vi.useRealTimers();
 });
 
 test('suspends timeout while remote HTTP response bytes are arriving and preserves response.url', async () => {
 	const events: boolean[] = [];
-	const mockFetch = vi.fn(async (url: Parameters<typeof fetch>[0]) => {
+	const mockFetch = vi.fn((url: Parameters<typeof fetch>[0]) => {
 		const body = new ReadableStream<Uint8Array>({
 			async start(controller) {
 				controller.enqueue(new Uint8Array([1, 2, 3]));
@@ -19,11 +22,11 @@ test('suspends timeout while remote HTTP response bytes are arriving and preserv
 				controller.close();
 			},
 		});
-		const res = new Response(body, {status: 206});
-		Object.defineProperty(res, 'url', {
+		const response = new Response(body, {status: 206});
+		Object.defineProperty(response, 'url', {
 			value: `${String(url)}?redirected=1`,
 		});
-		return res;
+		return Promise.resolve(response);
 	});
 	vi.stubGlobal('fetch', mockFetch);
 
@@ -37,11 +40,36 @@ test('suspends timeout while remote HTTP response bytes are arriving and preserv
 	expect(events).toEqual([true, false]);
 });
 
+test('tracks progress for relative and protocol-relative HTTP URLs', async () => {
+	const events: boolean[] = [];
+	vi.stubGlobal(
+		'fetch',
+		vi.fn((url: Parameters<typeof fetch>[0]) => {
+			const response = new Response(new Uint8Array([1, 2, 3]), {status: 200});
+			Object.defineProperty(response, 'url', {
+				value: new URL(String(url), 'https://example.com/app/').href,
+			});
+			return Promise.resolve(response);
+		}),
+	);
+
+	const {fetchFn} = makeOfflineMediaFetch((waiting) => {
+		events.push(waiting);
+	});
+	const relativeRes = await fetchFn('/video.mp4');
+	await relativeRes.arrayBuffer();
+	const protoRelativeRes = await fetchFn('//cdn.example.com/video.mp4');
+	await protoRelativeRes.arrayBuffer();
+	expect(events).toEqual([true, false, true, false]);
+});
+
 test('does not suspend timeout for blob URLs', async () => {
 	const events: boolean[] = [];
 	vi.stubGlobal(
 		'fetch',
-		vi.fn(async () => new Response(new Uint8Array([1, 2, 3]), {status: 200})),
+		vi.fn(() =>
+			Promise.resolve(new Response(new Uint8Array([1, 2, 3]), {status: 200})),
+		),
 	);
 
 	const {fetchFn} = makeOfflineMediaFetch((waiting) => {
@@ -57,8 +85,8 @@ test('resumes timeout after 5s with no incoming bytes (stall watchdog)', async (
 	const events: boolean[] = [];
 	vi.stubGlobal(
 		'fetch',
-		vi.fn(
-			async () =>
+		vi.fn(() =>
+			Promise.resolve(
 				new Response(
 					new ReadableStream<Uint8Array>({
 						start(controller) {
@@ -67,6 +95,7 @@ test('resumes timeout after 5s with no incoming bytes (stall watchdog)', async (
 					}),
 					{status: 206},
 				),
+			),
 		),
 	);
 
@@ -87,8 +116,8 @@ test('clears active wait immediately when sink is disposed mid-stream', async ()
 	const events: boolean[] = [];
 	vi.stubGlobal(
 		'fetch',
-		vi.fn(
-			async () =>
+		vi.fn(() =>
+			Promise.resolve(
 				new Response(
 					new ReadableStream<Uint8Array>({
 						start(controller) {
@@ -97,6 +126,7 @@ test('clears active wait immediately when sink is disposed mid-stream', async ()
 					}),
 					{status: 206},
 				),
+			),
 		),
 	);
 
@@ -111,4 +141,82 @@ test('clears active wait immediately when sink is disposed mid-stream', async ()
 	dispose();
 	expect(events).toEqual([true, false]);
 	await reader.cancel();
+});
+
+test('scopes progress suspension to render handles waiting on the same source', async () => {
+	vi.useFakeTimers();
+	const resumedHandles: number[] = [];
+	const suspendedHandles: number[] = [];
+	vi.spyOn(Internals, 'suspendDelayRenderTimeout').mockImplementation(
+		(_scope, handle) => {
+			suspendedHandles.push(handle);
+			return () => {
+				resumedHandles.push(handle);
+			};
+		},
+	);
+
+	const controllers = new Map<
+		string,
+		ReadableStreamDefaultController<Uint8Array>
+	>();
+	vi.stubGlobal(
+		'fetch',
+		vi.fn((url: Parameters<typeof fetch>[0]) => {
+			const src = String(url);
+			const body = new ReadableStream<Uint8Array>({
+				start(controller) {
+					controllers.set(src, controller);
+					controller.enqueue(new Uint8Array([1]));
+				},
+			});
+			return Promise.resolve(new Response(body, {status: 206}));
+		}),
+	);
+
+	const mediaCache = makeMediaCache();
+	const scope = {} as Parameters<typeof mediaCache.trackRenderHandle>[0];
+	const stopA = mediaCache.trackRenderHandle(
+		scope,
+		1,
+		'https://example.com/a.mp4',
+	);
+	const stopB = mediaCache.trackRenderHandle(
+		scope,
+		2,
+		'https://example.com/b.mp4',
+	);
+
+	const leaseA = mediaCache.sinkManager.acquireSink({
+		src: 'https://example.com/a.mp4',
+		logLevel: 'error',
+		credentials: undefined,
+		requestInit: undefined,
+		maxCacheSize: Infinity,
+	});
+	const leaseB = mediaCache.sinkManager.acquireSink({
+		src: 'https://example.com/b.mp4',
+		logLevel: 'error',
+		credentials: undefined,
+		requestInit: undefined,
+		maxCacheSize: Infinity,
+	});
+
+	await vi.advanceTimersByTimeAsync(0);
+	expect(suspendedHandles).toEqual([1, 2]);
+	expect(resumedHandles).toEqual([]);
+
+	// Keep A making progress past 5s while B stalls
+	await vi.advanceTimersByTimeAsync(3000);
+	controllers.get('https://example.com/a.mp4')?.enqueue(new Uint8Array([2]));
+	await vi.advanceTimersByTimeAsync(2500);
+
+	// B's handle should resume after 5s of no bytes, while A stays suspended
+	expect(resumedHandles).toEqual([2]);
+
+	stopA();
+	stopB();
+	leaseA[Symbol.dispose]();
+	leaseB[Symbol.dispose]();
+	mediaCache.dispose('error');
 });
