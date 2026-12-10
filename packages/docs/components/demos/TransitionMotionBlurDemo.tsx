@@ -42,7 +42,7 @@ export const TransitionMotionBlurDocsDemo: React.FC = () => {
 
 	if (branch === 'fallback') {
 		return (
-			<HtmlInCanvasDocsVideoFallback src="img/transition-motion-blur.mp4" />
+			<HtmlInCanvasDocsVideoFallback src="https://remotion.media/transitions/previews/transition-motion-blur-ec59e8979149.mp4" />
 		);
 	}
 

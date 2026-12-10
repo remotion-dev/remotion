@@ -12,7 +12,9 @@ export const ZoomBlurDocsDemo: React.FC = () => {
 	}
 
 	if (branch === 'fallback') {
-		return <HtmlInCanvasDocsVideoFallback src="img/zoom-blur-transition.mp4" />;
+		return (
+			<HtmlInCanvasDocsVideoFallback src="https://remotion.media/transitions/previews/zoom-blur-transition-ee01e4c3d2e1.mp4" />
+		);
 	}
 
 	return <ZoomBlurTransitionPreview />;
