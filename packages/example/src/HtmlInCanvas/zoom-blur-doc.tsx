@@ -2,7 +2,7 @@ import {linearTiming, TransitionSeries} from '@remotion/transitions';
 import {zoomBlur} from '@remotion/transitions/zoom-blur';
 import React from 'react';
 import {AbsoluteFill} from 'remotion';
-import {SceneA, SceneB} from './transition-thumb-scenes';
+import {SceneA, SceneB} from './transition-scenes';
 
 export const ZoomBlurTransitionDoc: React.FC = () => {
 	return (

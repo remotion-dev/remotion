@@ -2,7 +2,7 @@ import {linearTiming, TransitionSeries} from '@remotion/transitions';
 import {crossZoom} from '@remotion/transitions/cross-zoom';
 import React from 'react';
 import {AbsoluteFill} from 'remotion';
-import {SceneA, SceneB} from './transition-thumb-scenes';
+import {SceneA, SceneB} from './transition-scenes';
 
 export const CrossZoomTransitionDoc: React.FC = () => {
 	return (

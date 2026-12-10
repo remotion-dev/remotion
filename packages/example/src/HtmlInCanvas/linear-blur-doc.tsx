@@ -2,7 +2,7 @@ import {linearTiming, TransitionSeries} from '@remotion/transitions';
 import {linearBlur} from '@remotion/transitions/linear-blur';
 import React from 'react';
 import {AbsoluteFill} from 'remotion';
-import {SceneA, SceneB} from './transition-thumb-scenes';
+import {SceneA, SceneB} from './transition-scenes';
 
 export const LinearBlurTransitionDoc: React.FC = () => {
 	return (

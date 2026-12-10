@@ -2,7 +2,7 @@ import {linearTiming, TransitionSeries} from '@remotion/transitions';
 import {bookFlip} from '@remotion/transitions/book-flip';
 import React from 'react';
 import {AbsoluteFill} from 'remotion';
-import {SceneA, SceneB} from './transition-thumb-scenes';
+import {SceneA, SceneB} from './transition-scenes';
 
 export const BookFlipTransitionDoc: React.FC = () => {
 	return (

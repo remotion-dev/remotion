@@ -2,7 +2,7 @@ import {linearTiming, TransitionSeries} from '@remotion/transitions';
 import {zoomInOut} from '@remotion/transitions/zoom-in-out';
 import React from 'react';
 import {AbsoluteFill} from 'remotion';
-import {SceneA, SceneB} from './transition-thumb-scenes';
+import {SceneA, SceneB} from './transition-scenes';
 
 export const ZoomInOutTransitionDoc: React.FC = () => {
 	return (

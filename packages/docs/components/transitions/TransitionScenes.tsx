@@ -1,5 +1,5 @@
 import React from 'react';
-import {DuotonePhoto} from './TileScenes';
+import {DuotonePhoto} from './DuotonePhoto';
 
 /**
  * The two scenes of every transition. The catalog tiles, the presentations
