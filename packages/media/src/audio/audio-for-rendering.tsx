@@ -9,6 +9,7 @@ import {
 } from 'remotion';
 import {useMaxMediaCacheSize, useRenderMediaCache} from '../caches';
 import {applyVolume} from '../convert-audiodata/apply-volume';
+import {getAudioRenderDuration} from '../get-audio-render-duration';
 import {frameForVolumeProp} from '../looped-frame';
 import {callOnErrorAndResolve} from '../on-error';
 import {useRenderAssetId} from '../use-render-asset-id';
@@ -81,6 +82,11 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 	const delayRenderScope = useContext(Internals.DelayRenderContextType);
 
 	const audioEnabled = Internals.useAudioEnabled();
+	const durationInSeconds = getAudioRenderDuration({
+		fps,
+		frame,
+		sequence: sequenceContext,
+	});
 	const {isMutedForPlayback, shouldUseAudio} = Internals.useMediaAudioState({
 		muted: muted ?? false,
 		volume: null,
@@ -89,7 +95,6 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 
 	useLayoutEffect(() => {
 		const timestamp = frame / sequencePlaybackRate / fps;
-		const durationInSeconds = 1 / fps;
 
 		if (!shouldUseAudio) {
 			return;
@@ -292,6 +297,7 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 		shouldUseAudio,
 		playbackRate,
 		sequencePlaybackRate,
+		durationInSeconds,
 		registerRenderAsset,
 		src,
 		startInVideo,

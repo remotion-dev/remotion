@@ -481,9 +481,10 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 		parentSequence?.localFrameEnd ?? videoConfig.durationInFrames;
 	const localFrameEnd =
 		trimBefore +
-		(isOpenEnded
-			? Math.max(0, parentEnd - from) * playbackRate
-			: authoredDuration);
+		Math.min(
+			authoredDuration,
+			Math.max(0, parentEnd - clockFrom) * playbackRate,
+		);
 	const contextValue = useMemo((): SequenceContextType => {
 		return {
 			playbackRate: cumulativePlaybackRate,
