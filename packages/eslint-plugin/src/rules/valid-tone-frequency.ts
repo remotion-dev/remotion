@@ -87,13 +87,21 @@ export default createRule<Options, MessageIds>({
 				}
 
 				seen.add(variable);
-				// Covers initializers, destructuring, default values and reassignments.
-				// Parameters and imports have no value that can be followed.
+				// Only a value that is assigned as a whole is followed. A destructured
+				// value is a part of an object, of which only another part may depend
+				// on the frame. Parameters and imports have no value to follow.
 				return (
-					variable.references.some(
-						(reference) =>
-							reference.writeExpr && dependsOnFrame(reference.writeExpr, seen),
-					) ||
+					variable.references.some((reference) => {
+						const {parent} = reference.identifier;
+						return (
+							reference.writeExpr &&
+							((parent?.type === 'VariableDeclarator' &&
+								parent.init === reference.writeExpr) ||
+								(parent?.type === 'AssignmentExpression' &&
+									parent.left === reference.identifier)) &&
+							dependsOnFrame(reference.writeExpr, seen)
+						);
+					}) ||
 					variable.defs.some(
 						(definition) =>
 							definition.node.type === 'FunctionDeclaration' &&
@@ -102,7 +110,21 @@ export default createRule<Options, MessageIds>({
 				);
 			}
 
+			// For the same reason, the object of a property is not followed.
+			if (node.type === 'MemberExpression') {
+				return node.computed && dependsOnFrame(node.property, seen);
+			}
+
 			return (sourceCode.visitorKeys[node.type] ?? []).some((key) => {
+				// A function may use the frame for something else than its return value.
+				if (
+					node.type === 'CallExpression' &&
+					key === 'callee' &&
+					node.callee.type === 'Identifier'
+				) {
+					return false;
+				}
+
 				const child = (node as unknown as Record<string, unknown>)[key];
 				return (Array.isArray(child) ? child : [child]).some(
 					(item) =>
