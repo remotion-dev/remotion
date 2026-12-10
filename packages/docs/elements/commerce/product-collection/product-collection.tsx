@@ -17,14 +17,12 @@ loadFont('normal', {
 type ProductCardProps = {
 	readonly count: number;
 	readonly index: number;
-	readonly label: string;
 	readonly scrollPosition: number;
 };
 
 const ProductCard: React.FC<ProductCardProps> = ({
 	count,
 	index,
-	label,
 	scrollPosition,
 }) => {
 	const frame = useCurrentFrame();
@@ -90,20 +88,12 @@ const ProductCard: React.FC<ProductCardProps> = ({
 				}}
 			>
 				<Interactive.Div
-					name="Card label"
+					name="Card photo"
 					style={{
-						alignItems: 'center',
-						color: '#ffffff',
 						display: 'flex',
-						fontFamily: 'sans-serif',
-						fontSize: 160,
-						fontWeight: 900,
 						height: '100%',
-						justifyContent: 'center',
-						letterSpacing: -8,
 						overflow: 'hidden',
 						position: 'relative',
-						textShadow: '0 4px 30px rgba(0, 0, 0, 0.55)',
 					}}
 				>
 					<Img
@@ -112,18 +102,17 @@ const ProductCard: React.FC<ProductCardProps> = ({
 						showInTimeline={false}
 						src={
 							index === 1
-								? 'https://remotion.media/transition-bg-pink.jpg'
-								: 'https://remotion.media/transition-bg-blue.jpg'
+								? 'https://remotion.media/transitions/pink-landscape-e8c0d42d20bf.jpg'
+								: 'https://remotion.media/transitions/blue-building-e770c8714b1c.jpg'
 						}
 						style={{
-							filter: index === 2 ? 'hue-rotate(-65deg)' : 'none',
+							objectPosition: index === 2 ? 'right center' : 'center',
 							height: '100%',
 							objectFit: 'cover',
 							position: 'absolute',
 							width: '100%',
 						}}
 					/>
-					<div style={{position: 'relative'}}>{label}</div>
 				</Interactive.Div>
 			</div>
 		</div>
@@ -202,24 +191,9 @@ const ProductCollectionInner: React.FC = () => {
 				willChange: 'transform, opacity',
 			}}
 		>
-			<ProductCard
-				count={count}
-				index={0}
-				label="A"
-				scrollPosition={scrollPosition}
-			/>
-			<ProductCard
-				count={count}
-				index={1}
-				label="B"
-				scrollPosition={scrollPosition}
-			/>
-			<ProductCard
-				count={count}
-				index={2}
-				label="C"
-				scrollPosition={scrollPosition}
-			/>
+			<ProductCard count={count} index={0} scrollPosition={scrollPosition} />
+			<ProductCard count={count} index={1} scrollPosition={scrollPosition} />
+			<ProductCard count={count} index={2} scrollPosition={scrollPosition} />
 		</Interactive.Div>
 	);
 };

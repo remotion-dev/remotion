@@ -60,13 +60,13 @@ import {TransitionSeries} from '@remotion/transitions';
 
 <TransitionSeries>
   <TransitionSeries.Sequence durationInFrames={60}>
-    <SceneA />
+    <BuildingScene />
   </TransitionSeries.Sequence>
   <TransitionSeries.Overlay durationInFrames={30}>
     <LightLeakOverlay />
   </TransitionSeries.Overlay>
   <TransitionSeries.Sequence durationInFrames={60}>
-    <SceneB />
+    <LandscapeScene />
   </TransitionSeries.Sequence>
 </TransitionSeries>;
 ```

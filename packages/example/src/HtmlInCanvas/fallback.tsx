@@ -4,6 +4,7 @@ import {linearTiming, TransitionSeries} from '@remotion/transitions';
 import {zoomBlur} from '@remotion/transitions/zoom-blur';
 import React from 'react';
 import {AbsoluteFill, HtmlInCanvas, useCurrentFrame} from 'remotion';
+import {BuildingScene, LandscapeScene} from '../Transitions/TransitionScenes';
 
 const MovingCard: React.FC = () => {
 	const frame = useCurrentFrame();
@@ -98,32 +99,14 @@ export const HtmlInCanvasFallbackExample: React.FC = () => {
 					>
 						<TransitionSeries>
 							<TransitionSeries.Sequence durationInFrames={120}>
-								<AbsoluteFill
-									style={{
-										background: '#164e63',
-										justifyContent: 'center',
-										alignItems: 'center',
-										fontSize: 36,
-									}}
-								>
-									Scene A
-								</AbsoluteFill>
+								<BuildingScene />
 							</TransitionSeries.Sequence>
 							<TransitionSeries.Transition
 								presentation={zoomBlur({})}
 								timing={linearTiming({durationInFrames: 60})}
 							/>
 							<TransitionSeries.Sequence durationInFrames={120}>
-								<AbsoluteFill
-									style={{
-										background: '#5b214e',
-										justifyContent: 'center',
-										alignItems: 'center',
-										fontSize: 36,
-									}}
-								>
-									Scene B
-								</AbsoluteFill>
+								<LandscapeScene />
 							</TransitionSeries.Sequence>
 						</TransitionSeries>
 					</div>

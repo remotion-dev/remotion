@@ -8049,6 +8049,15 @@ export const articles = [
 		slug: 'sdk/create-editor-selection-controller',
 	},
 	{
+		id: 'sdk/dependencies',
+		title: 'Dependencies',
+		relativePath: 'docs/sdk/dependencies.mdx',
+		compId: 'articles-docs-sdk-dependencies',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/dependencies',
+	},
+	{
 		id: 'sdk/dragging-elements',
 		title: 'Dragging elements',
 		relativePath: 'docs/sdk/dragging-elements.mdx',

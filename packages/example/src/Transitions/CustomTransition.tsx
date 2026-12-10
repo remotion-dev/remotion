@@ -15,7 +15,7 @@ import {
 	spring,
 	useVideoConfig,
 } from 'remotion';
-import {Letter} from './BasicTransition';
+import {LandscapeWithProgress, SceneWithProgress} from './BasicTransition';
 
 type CustomPresentationProps = {
 	shape: 'star' | 'circle';
@@ -118,14 +118,14 @@ export const CustomTransition: React.FC = () => {
 	return (
 		<TransitionSeries>
 			<TransitionSeries.Sequence durationInFrames={80}>
-				<Letter color="orange">A</Letter>
+				<SceneWithProgress scene="building" />
 			</TransitionSeries.Sequence>
 			<TransitionSeries.Transition
 				presentation={customTransition({shape: 'star', width, height})}
 				timing={customTiming({pauseDuration: 10})}
 			/>
 			<TransitionSeries.Sequence durationInFrames={200}>
-				<Letter color="pink">B</Letter>
+				<LandscapeWithProgress />
 			</TransitionSeries.Sequence>
 		</TransitionSeries>
 	);
