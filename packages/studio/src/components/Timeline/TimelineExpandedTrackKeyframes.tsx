@@ -45,6 +45,8 @@ const areTimelineExpandedTrackKeyframesPropsEqual = (
 	return (
 		first.keyframeDisplayOffset === second.keyframeDisplayOffset &&
 		first.keyframePlaybackRate === second.keyframePlaybackRate &&
+		first.sequence.controls?.volumeCallbackTiming ===
+			second.sequence.controls?.volumeCallbackTiming &&
 		first.sequence.controls?.schema === second.sequence.controls?.schema &&
 		first.sequence.controls?.runtimeValues ===
 			second.sequence.controls?.runtimeValues &&

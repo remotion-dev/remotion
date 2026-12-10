@@ -21,6 +21,7 @@ import type {
 	TSequence,
 } from 'remotion';
 import type {GetIsExpanded} from '../components/ExpandedTracksProvider';
+import type {VolumeCallbackTiming} from '../components/Timeline/volume-callback-clock';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import {
 	projectEffectSequence,
@@ -87,6 +88,7 @@ export type TimelineTreeNode =
 			readonly label: string;
 			readonly field: AnySchemaFieldInfo | null;
 			readonly runtimeValueStore: RuntimeValueStore | null;
+			readonly volumeCallbackTiming: VolumeCallbackTiming | null;
 	  };
 
 export const buildTimelineTree = ({
@@ -154,6 +156,10 @@ export const buildTimelineTree = ({
 				},
 				label: f.description ?? f.key,
 				field: f,
+				volumeCallbackTiming:
+					f.key === 'volume'
+						? (sequence.controls?.volumeCallbackTiming ?? null)
+						: null,
 				runtimeValueStore: sequence.controls!.runtimeValues,
 			});
 		}
@@ -219,6 +225,7 @@ export const buildTimelineTree = ({
 								},
 								label: f.description ?? f.key,
 								field: f,
+								volumeCallbackTiming: null,
 								runtimeValueStore: sequence.effectRuntimeValues?.[i] ?? null,
 							}),
 						),

@@ -17,6 +17,7 @@ import {
 	getKeyframeSourceFrame,
 } from './get-timeline-keyframes';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
+import {getStudioSequencePropStatus} from './volume-callback-clock';
 
 type SelectedKeyframeDeletion =
 	| ({type: 'sequence'} & DeleteSequenceKeyframeChange)
@@ -29,7 +30,10 @@ const getValueWhenLastKeyframeDeleted = ({
 	propStatus: CanUpdateSequencePropStatus | null | undefined;
 	playheadSourceFrame: number;
 }): unknown | null => {
-	if (propStatus?.status !== 'keyframed') {
+	if (
+		propStatus?.status !== 'keyframed' ||
+		!Number.isFinite(playheadSourceFrame)
+	) {
 		return null;
 	}
 
@@ -124,10 +128,12 @@ const getSelectedKeyframeDeletion = ({
 		};
 	}
 
-	const sequencePropStatus = Internals.getPropStatusesCtx(
+	const sequencePropStatus = getStudioSequencePropStatus(
 		propStatuses,
 		nodePath,
-	)?.[field.fieldKey];
+		field.fieldKey,
+		sequence.controls.volumeCallbackTiming ?? null,
+	);
 	const keyframeDisplayOffset = getKeyframeDisplayOffset({
 		propStatus: sequencePropStatus ?? null,
 		keyframeDisplayOffset: track?.keyframeDisplayOffset ?? 0,
@@ -139,12 +145,13 @@ const getSelectedKeyframeDeletion = ({
 		keyframePlaybackRate: track?.keyframePlaybackRate ?? 1,
 		propStatus: sequencePropStatus ?? null,
 	});
-	const playheadSourceFrame =
-		(timelinePosition - keyframeDisplayOffset) *
-		getKeyframePlaybackRate(
-			sequencePropStatus,
-			track?.keyframePlaybackRate ?? 1,
-		);
+	const playheadSourceFrame = getKeyframeSourceFrame({
+		displayFrame: timelinePosition,
+		propStatus: sequencePropStatus,
+		keyframeDisplayOffset,
+		keyframePlaybackRate: track?.keyframePlaybackRate ?? 1,
+	});
+	if (!Number.isFinite(sourceFrame)) return null;
 	const sequenceValueWhenLastKeyframeDeleted = getValueWhenLastKeyframeDeleted({
 		propStatus: sequencePropStatus ?? null,
 		playheadSourceFrame,
@@ -191,6 +198,20 @@ export const deleteSelectedKeyframes = ({
 		)
 		.filter(
 			(deletion): deletion is SelectedKeyframeDeletion => deletion !== null,
+		)
+		.filter(
+			(deletion, i, all) =>
+				all.findIndex(
+					(item) =>
+						item.type === deletion.type &&
+						(item.type !== 'effect' ||
+							deletion.type !== 'effect' ||
+							item.effectIndex === deletion.effectIndex) &&
+						Internals.makeSequencePropsSubscriptionKey(item.nodePath) ===
+							Internals.makeSequencePropsSubscriptionKey(deletion.nodePath) &&
+						item.fieldKey === deletion.fieldKey &&
+						item.sourceFrame === deletion.sourceFrame,
+				) === i,
 		);
 
 	if (deletions.length === 0) {

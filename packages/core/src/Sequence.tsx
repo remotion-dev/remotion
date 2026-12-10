@@ -9,6 +9,10 @@ import React, {
 } from 'react';
 import {AbsoluteFillElement} from './AbsoluteFillElement.js';
 import {
+	StudioSequenceTimingContext,
+	type StudioSequenceTiming,
+} from './audio/volume-callback-timing.js';
+import {
 	withCommittedMetadata,
 	type CommittedMetadata,
 } from './committed-metadata.js';
@@ -164,6 +168,10 @@ export type SequencePropsWithoutDuration = {
 		| {
 				type: 'video' | 'audio';
 				data: BasicMediaInTimelineReturnType;
+				volumeCallback: {
+					behavior: 'extend' | 'repeat';
+					loopPeriod: number | null;
+				} | null;
 		  }
 		| {
 				type: 'image';
@@ -649,6 +657,74 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 			)?.runtimeValues ?? null,
 		[_remotionInternalEffects],
 	);
+	const timingParent = useContext(StudioSequenceTimingContext);
+	const isLoopComponent = loopDisplay !== undefined && !isMedia;
+	const timingFrom = isLoopComponent
+		? from + (loopDisplay?.startOffset ?? 0)
+		: from;
+	const timingDuration =
+		isLoopComponent && loopDisplay
+			? loopDisplay.durationInFrames * loopDisplay.numberOfTimes
+			: effectiveDurationInFrames;
+	const timingPeriod = isLoopComponent
+		? (loopDisplay?.durationInFrames ?? null)
+		: loopPeriod;
+	const studioTiming = useMemo(
+		(): StudioSequenceTiming | null =>
+			env.isStudio
+				? {
+						type: 'sequence',
+						parent: timingParent,
+						from: timingFrom,
+						duration: timingDuration,
+						rate: playbackRate,
+						trimBefore,
+						loopPeriod: timingPeriod,
+						isLoopComponent,
+					}
+				: null,
+		[
+			env.isStudio,
+			timingParent,
+			timingFrom,
+			timingDuration,
+			playbackRate,
+			trimBefore,
+			timingPeriod,
+			isLoopComponent,
+		],
+	);
+	const compositionDuration =
+		useVideo()?.durationInFrames ?? videoConfig.durationInFrames;
+	const volumeBehavior =
+		isMedia && isMedia.type !== 'image'
+			? (isMedia.volumeCallback?.behavior ?? null)
+			: null;
+	const mediaLoopPeriod =
+		isMedia && isMedia.type !== 'image'
+			? (isMedia.volumeCallback?.loopPeriod ?? null)
+			: null;
+	const volumeCallbackTiming = useMemo(
+		() =>
+			studioTiming && volumeBehavior
+				? {
+						sequence:
+							typeof freeze === 'number'
+								? {type: 'freeze' as const, frame: freeze, parent: studioTiming}
+								: studioTiming,
+						compositionDuration,
+						behavior: volumeBehavior,
+						mediaLoopPeriod,
+					}
+				: null,
+		[
+			studioTiming,
+			volumeBehavior,
+			compositionDuration,
+			mediaLoopPeriod,
+			freeze,
+		],
+	);
 	const registrationControls =
 		useMemo((): SequenceRegistrationControls | null => {
 			if (
@@ -664,6 +740,7 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 			}
 
 			return {
+				volumeCallbackTiming,
 				schema: controlsSchema,
 				runtimeValues: controlsRuntimeValues,
 				overrideId: controlsOverrideId,
@@ -673,6 +750,7 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 				videoConfigValues: controlsVideoConfigValues,
 			};
 		}, [
+			volumeCallbackTiming,
 			controlsComponentIdentity,
 			controlsComponentName,
 			controlsVideoConfigValues,
@@ -874,7 +952,13 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 	const loopedContent =
 		frozenContent === null ? null : (
 			<LoopContext.Provider value={loopContextValue ?? parentLoop}>
-				{frozenContent}
+				{studioTiming ? (
+					<StudioSequenceTimingContext.Provider value={studioTiming}>
+						{frozenContent}
+					</StudioSequenceTimingContext.Provider>
+				) : (
+					frozenContent
+				)}
 			</LoopContext.Provider>
 		);
 

@@ -69,6 +69,7 @@ const areTimelineTreeLayoutsEqual = (
 		}
 
 		return (
+			firstNode.volumeCallbackTiming === secondNode.volumeCallbackTiming &&
 			firstNode.field.kind === secondNode.field.kind &&
 			firstNode.field.key === secondNode.field.key &&
 			firstNode.field.typeName === secondNode.field.typeName &&

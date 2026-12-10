@@ -1,6 +1,7 @@
 import type {ComponentType, LazyExoticComponent} from 'react';
 import React from 'react';
 import type {AnyZodObject} from './any-zod-type.js';
+import type {VolumeCallbackTiming} from './audio/volume-callback-timing.js';
 import type {CalculateMetadataFunction} from './Composition.js';
 import type {DownloadBehavior} from './download-behavior.js';
 import type {EffectDefinition} from './effects/effect-types.js';
@@ -108,6 +109,7 @@ export type LoopDisplay = {
 export type JsxComponentIdentity = string;
 
 export type SequenceRegistrationControls = {
+	readonly volumeCallbackTiming?: VolumeCallbackTiming | null;
 	schema: InteractivitySchema;
 	runtimeValues: RuntimeValueStore;
 	videoConfigValues: VideoConfigValues | null;

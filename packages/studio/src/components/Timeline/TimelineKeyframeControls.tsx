@@ -39,7 +39,6 @@ import {
 } from './call-delete-keyframe';
 import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {
-	getKeyframePlaybackRate,
 	getKeyframeDisplayOffset,
 	getKeyframeSourceFrame,
 	getTimelineKeyframes,
@@ -54,6 +53,7 @@ import {
 	useTimelineSelection,
 	type TimelineSelection,
 } from './TimelineSelection';
+import {getStudioSequencePropStatus} from './volume-callback-clock';
 
 const {
 	getEditorKeyframeValueToAdd,
@@ -244,12 +244,12 @@ const resolveKeyframeControlTarget = ({
 
 	const nodePath = nodePathInfo.sequenceSubscriptionKey;
 	if (fieldNode.field.kind === 'sequence-field') {
-		const sequencePropStatuses = Internals.getPropStatusesCtx(
+		const sequenceSelectedPropStatus = getStudioSequencePropStatus(
 			propStatuses,
 			nodePath,
+			fieldNode.field.key,
+			track.sequence.controls.volumeCallbackTiming ?? null,
 		);
-		const sequenceSelectedPropStatus =
-			sequencePropStatuses?.[fieldNode.field.key] ?? null;
 		if (sequenceSelectedPropStatus === null) {
 			return null;
 		}
@@ -584,6 +584,7 @@ export const TimelineKeyframeControls: React.FC<{
 		key: fieldKey,
 	});
 	const canToggleKeyframe =
+		Number.isFinite(jsxFrame) &&
 		canUseKeyframeOperations() &&
 		propStatus.status !== 'computed' &&
 		(hasKeyframeAtCurrentFrame || canAddKeyframe);
@@ -655,6 +656,7 @@ export const TimelineKeyframeControls: React.FC<{
 				schema,
 				effectIndex,
 			};
+			if (!Number.isFinite(clickedTarget.sourceFrame)) return;
 			const hasKeyframe = hasTargetKeyframeAtCurrentFrame(clickedTarget);
 			if (!hasKeyframe && !canAddKeyframe) {
 				return;
@@ -682,7 +684,9 @@ export const TimelineKeyframeControls: React.FC<{
 						getEffectDragOverrides,
 						timelinePosition: currentFrame,
 					});
-					return target === null ? [] : [target];
+					return target === null || !Number.isFinite(target.sourceFrame)
+						? []
+						: [target];
 				},
 			);
 
@@ -748,13 +752,7 @@ export const TimelineKeyframeControls: React.FC<{
 					addChanges.map(({target}) => ({
 						type: 'keyframe' as const,
 						nodePathInfo: target.nodePathInfo,
-						frame:
-							target.sourceFrame /
-								getKeyframePlaybackRate(
-									target.propStatus,
-									target.keyframePlaybackRate,
-								) +
-							target.keyframeDisplayOffset,
+						frame: currentFrame,
 					})),
 					{reveal: true},
 				);

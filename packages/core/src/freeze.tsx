@@ -1,5 +1,9 @@
 import React, {createContext, useContext, useMemo} from 'react';
 import {
+	StudioSequenceTimingContext,
+	type StudioSequenceTiming,
+} from './audio/volume-callback-timing.js';
+import {
 	SequenceActivityDormantContext,
 	SequenceActivityTimelineContext,
 } from './sequence-activity-context.js';
@@ -9,6 +13,7 @@ import {useTimelineContext} from './timeline-position-state.js';
 import type {TimelineContextValue} from './TimelineContext.js';
 import {TimelineContext} from './TimelineContext.js';
 import {useCurrentFrame} from './use-current-frame.js';
+import {useRemotionEnvironment} from './use-remotion-environment.js';
 import {useVideoConfig} from './use-video-config.js';
 
 type FreezeProps = {
@@ -113,6 +118,17 @@ export const Freeze: React.FC<FreezeProps> = ({
 			localFrameEnd: Math.max(sequenceContext.localFrameEnd, frameToFreeze + 1),
 		};
 	}, [sequenceContext, isActive, frameToFreeze]);
+	const {isStudio} = useRemotionEnvironment();
+	const hasStudioFreeze =
+		isStudio && Boolean(isActive) && !_remotionInternalIsPremounting;
+	const timingParent = useContext(StudioSequenceTimingContext);
+	const timing = useMemo(
+		(): StudioSequenceTiming | null =>
+			hasStudioFreeze
+				? {type: 'freeze', frame: frameToFreeze, parent: timingParent}
+				: timingParent,
+		[timingParent, hasStudioFreeze, frameToFreeze],
+	);
 	const providedTimeline = isActive ? frozenTimelineValue : timelineContext;
 
 	return (
@@ -127,7 +143,13 @@ export const Freeze: React.FC<FreezeProps> = ({
 					value={activityDormant ? providedTimeline : null}
 				>
 					<SequenceContext.Provider value={newSequenceContext}>
-						{children}
+						{hasStudioFreeze ? (
+							<StudioSequenceTimingContext.Provider value={timing}>
+								{children}
+							</StudioSequenceTimingContext.Provider>
+						) : (
+							children
+						)}
 					</SequenceContext.Provider>
 				</SequenceActivityTimelineContext.Provider>
 			</TimelineContext.Provider>

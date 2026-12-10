@@ -15,6 +15,8 @@ import {
 import type {RemotionAudioContextState} from './audio/use-audio-context.js';
 import {
 	useFrameForVolumeProp,
+	getRepeatedVolumeFrame,
+	getExtendedVolumeFrameOffset,
 	useMediaStartsAt,
 } from './audio/use-audio-frame.js';
 import {useMediaAudioState} from './audio/use-media-audio-state.js';
@@ -109,6 +111,7 @@ import {
 import {
 	evaluateSourceNumericValue,
 	evaluateSourcePropStatuses,
+	evaluateSourcePropStatusesWithCallbacks,
 } from './evaluate-source-expressions.js';
 import {findPropsToDelete} from './find-props-to-delete.js';
 import {
@@ -416,6 +419,7 @@ export const Internals = {
 	DefaultPremountContext,
 	evaluateSourceNumericValue,
 	evaluateSourcePropStatuses,
+	evaluateSourcePropStatusesWithCallbacks,
 	AbsoluteFillElement,
 	MaxMediaCacheSizeContext,
 	disposeMediabunnyInput,
@@ -428,6 +432,8 @@ export const Internals = {
 	createRuntimeValueStore,
 	useUnsafeVideoConfig,
 	useFrameForVolumeProp,
+	getRepeatedVolumeFrame,
+	getExtendedVolumeFrameOffset,
 	useTimelinePosition: TimelinePosition.useTimelinePosition,
 	useAbsoluteTimelinePosition: TimelinePosition.useAbsoluteTimelinePosition,
 	useIsInsideFreeze: TimelinePosition.useIsInsideFreeze,

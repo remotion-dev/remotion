@@ -24,6 +24,7 @@ import type {
 	TimelineEasingSelection,
 	TimelineSelection,
 } from './TimelineSelection';
+import {getStudioSequencePropStatus} from './volume-callback-clock';
 
 const {canEditKeyframeEasing, getKeyframeSegmentEasing, getSchemaField} =
 	EditorInternals;
@@ -92,10 +93,12 @@ export const getSelectedEasingUpdate = ({
 			return null;
 		}
 
-		const sequencePropStatus = Internals.getPropStatusesCtx(
+		const sequencePropStatus = getStudioSequencePropStatus(
 			propStatuses,
 			nodePath,
-		)?.[field.fieldKey];
+			field.fieldKey,
+			sequence.controls.volumeCallbackTiming ?? null,
+		);
 		if (
 			sequencePropStatus?.status !== 'keyframed' ||
 			!canEditKeyframeEasing({

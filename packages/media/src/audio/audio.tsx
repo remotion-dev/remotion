@@ -9,7 +9,7 @@ import {
 	type SequenceControls,
 	type InteractivitySchema,
 } from 'remotion';
-import {getLoopDisplay} from '../show-in-timeline';
+import {getLoopDisplay, getMediaLoopPeriod} from '../show-in-timeline';
 import {validateToneFrequency} from '../validate-tone-frequency';
 import {
 	getMediaTrimAfter,
@@ -129,34 +129,37 @@ const AudioInner: React.FC<
 		muted: props.muted ?? false,
 	});
 
+	const volumeBehavior =
+		typeof props.volume === 'function'
+			? (props.loopVolumeCurveBehavior ?? 'repeat')
+			: null;
+	const volumeLoopPeriod = getMediaLoopPeriod({
+		loop: props.loop ?? false,
+		mediaDurationInSeconds,
+		compFps: videoConfig.fps,
+		trimBefore: props.trimBefore,
+		trimAfter: effectiveTrimAfter,
+		playbackRate: props.playbackRate ?? 1,
+	});
 	const loopDisplay = useMemo(
 		() =>
 			getLoopDisplay({
-				loop: props.loop ?? false,
+				loopPeriod: volumeLoopPeriod,
 				mediaDurationInSeconds,
-				playbackRate: props.playbackRate ?? 1,
-				trimAfter: effectiveTrimAfter,
-				trimBefore: props.trimBefore,
 				sequenceDurationInFrames,
-				compFps: videoConfig.fps,
 			}),
-		[
-			props.loop,
-			mediaDurationInSeconds,
-			props.playbackRate,
-			effectiveTrimAfter,
-			props.trimBefore,
-			sequenceDurationInFrames,
-			videoConfig.fps,
-		],
+		[volumeLoopPeriod, mediaDurationInSeconds, sequenceDurationInFrames],
 	);
-
 	const isMedia = useMemo(
 		() => ({
 			type: 'audio' as const,
 			data: basicInfo,
+			volumeCallback:
+				volumeBehavior === null
+					? null
+					: {behavior: volumeBehavior, loopPeriod: volumeLoopPeriod},
 		}),
-		[basicInfo],
+		[basicInfo, volumeBehavior, volumeLoopPeriod],
 	);
 	const {
 		effectivePostmountFor,

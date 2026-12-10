@@ -60,7 +60,8 @@ export const useTimelineSequenceHasExpandableContent = ({
 		const sourceKey = stringifySequenceExpandedRowKey(nodePath);
 		if (
 			(optimisticEffects?.items.length ?? sequence.effects.length) > 0 ||
-			selectedSourceKeys.has(sourceKey)
+			selectedSourceKeys.has(sourceKey) ||
+			sequence.controls?.volumeCallbackTiming
 		) {
 			return true;
 		}
@@ -77,6 +78,7 @@ export const useTimelineSequenceHasExpandableContent = ({
 		getDragOverrides,
 		nodePathInfo,
 		selectedSourceKeys,
+		sequence.controls?.volumeCallbackTiming,
 		sequence.effects.length,
 		optimisticEffects,
 		visualModePropStatuses,
