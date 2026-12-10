@@ -9,10 +9,11 @@ import React, {
 } from 'react';
 import {
 	Freeze,
-	Sequence,
+	Interactive,
 	Internals,
 	type InteractiveBaseProps,
 	type InteractivePremountProps,
+	type SequenceControls,
 	useCurrentFrame,
 	useDelayRender,
 	useRemotionEnvironment,
@@ -35,11 +36,10 @@ export type ThreeCanvasFrameRendererProps = {
 	readonly onRendered: () => void;
 };
 
-type ThreeCanvasInternalsProps = Omit<ThreeCanvasProps, 'ref'> & {
+type ThreeCanvasContentProps = Omit<ThreeCanvasProps, 'ref'> & {
 	readonly canvasRef: React.Ref<HTMLCanvasElement>;
 	readonly FrameRenderer: React.ComponentType<ThreeCanvasFrameRendererProps>;
 	readonly advanceOnCreated: boolean;
-	readonly documentationLink: string;
 };
 
 const Scale = ({
@@ -71,7 +71,7 @@ const ManualFrameRenderer = ({onRendered}: ThreeCanvasFrameRendererProps) => {
 	return null;
 };
 
-const ThreeCanvasContent = (props: ThreeCanvasInternalsProps) => {
+const ThreeCanvasContent = (props: ThreeCanvasContentProps) => {
 	const {
 		children,
 		width,
@@ -83,7 +83,6 @@ const ThreeCanvasContent = (props: ThreeCanvasInternalsProps) => {
 		onCreated,
 		FrameRenderer,
 		advanceOnCreated,
-		documentationLink: _,
 		...rest
 	} = props;
 	const {isRendering} = useRemotionEnvironment();
@@ -184,7 +183,9 @@ const ThreeCanvasContent = (props: ThreeCanvasInternalsProps) => {
 	);
 };
 
-export const ThreeCanvasInternals = ({
+const ThreeCanvasInternals = ({
+	controls,
+	documentationLink,
 	from,
 	durationInFrames,
 	trimBefore,
@@ -200,7 +201,10 @@ export const ThreeCanvasInternals = ({
 	styleWhilePostmounted,
 	style,
 	...props
-}: ThreeCanvasInternalsProps) => {
+}: ThreeCanvasContentProps & {
+	readonly controls: SequenceControls | undefined;
+	readonly documentationLink: string;
+}) => {
 	const {
 		effectivePremountFor,
 		effectivePostmountFor,
@@ -225,7 +229,8 @@ export const ThreeCanvasInternals = ({
 	});
 	return (
 		<Freeze frame={freezeFrame} active={isPremountingOrPostmounting}>
-			<Sequence
+			<Internals.SequenceWithoutSchema
+				controls={controls}
 				layout="none"
 				from={from}
 				durationInFrames={durationInFrames}
@@ -235,7 +240,7 @@ export const ThreeCanvasInternals = ({
 				freeze={freeze}
 				hidden={hidden}
 				name={name ?? '<ThreeCanvas>'}
-				_remotionInternalDocumentationLink={props.documentationLink}
+				_remotionInternalDocumentationLink={documentationLink}
 				showInTimeline={showInTimeline ?? false}
 				_remotionInternalPremountDisplay={effectivePremountFor || null}
 				_remotionInternalPostmountDisplay={effectivePostmountFor || null}
@@ -243,27 +248,62 @@ export const ThreeCanvasInternals = ({
 				_remotionInternalIsPostmounting={postmountingActive}
 			>
 				<ThreeCanvasContent {...props} style={premountingStyle ?? undefined} />
-			</Sequence>
+			</Internals.SequenceWithoutSchema>
 		</Freeze>
 	);
+};
+
+export const createThreeCanvas = <Props extends ThreeCanvasProps>({
+	displayName,
+	componentIdentity,
+	FrameRenderer,
+	advanceOnCreated,
+	documentationLink,
+	gl,
+}: Pick<ThreeCanvasContentProps, 'FrameRenderer' | 'advanceOnCreated'> & {
+	readonly documentationLink: string;
+	readonly displayName: string;
+	readonly componentIdentity: string;
+	readonly gl: NonNullable<ThreeCanvasProps['gl']> | null;
+}) => {
+	type PublicProps = React.PropsWithoutRef<Props> &
+		React.RefAttributes<HTMLCanvasElement>;
+	const Inner = React.forwardRef<
+		HTMLCanvasElement,
+		ThreeCanvasProps & {readonly controls: SequenceControls | undefined}
+	>((props, ref) => (
+		<ThreeCanvasInternals
+			{...props}
+			canvasRef={ref}
+			gl={gl ?? props.gl}
+			FrameRenderer={FrameRenderer}
+			advanceOnCreated={advanceOnCreated}
+			documentationLink={documentationLink}
+		/>
+	));
+	const Wrapped = Interactive.withSchema<
+		typeof Internals.baseSchema,
+		PublicProps
+	>({
+		Component: Inner,
+		componentName: `<${displayName}>`,
+		componentIdentity,
+		schema: Internals.baseSchema,
+		supportsEffects: false,
+	}) as React.ForwardRefExoticComponent<PublicProps>;
+	Wrapped.displayName = displayName;
+	return Wrapped;
 };
 
 /*
  * @description A wrapper for React Three Fiber's <Canvas /> which synchronizes with Remotion's useCurrentFrame().
  * @see [Documentation](https://www.remotion.dev/docs/three-canvas)
  */
-export const ThreeCanvas = React.forwardRef<
-	HTMLCanvasElement,
-	ThreeCanvasProps
->((props, ref) => {
-	return (
-		<ThreeCanvasInternals
-			canvasRef={ref}
-			{...props}
-			FrameRenderer={ManualFrameRenderer}
-			advanceOnCreated
-			documentationLink="https://www.remotion.dev/docs/three-canvas"
-		/>
-	);
+export const ThreeCanvas = createThreeCanvas<ThreeCanvasProps>({
+	displayName: 'ThreeCanvas',
+	componentIdentity: 'dev.remotion.three.ThreeCanvas',
+	FrameRenderer: ManualFrameRenderer,
+	advanceOnCreated: true,
+	documentationLink: 'https://www.remotion.dev/docs/three-canvas',
+	gl: null,
 });
-ThreeCanvas.displayName = 'ThreeCanvas';

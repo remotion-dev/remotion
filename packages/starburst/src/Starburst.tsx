@@ -1,6 +1,5 @@
 import React, {useCallback, useLayoutEffect, useRef} from 'react';
 import {
-	AbsoluteFill,
 	Internals,
 	Interactive,
 	Sequence,
@@ -263,9 +262,9 @@ const StarburstCanvas: React.FC<{
 	]);
 
 	return (
-		<AbsoluteFill>
+		<Internals.AbsoluteFillElement>
 			<canvas ref={canvasRef} width={width} height={height} />
-		</AbsoluteFill>
+		</Internals.AbsoluteFillElement>
 	);
 };
 
