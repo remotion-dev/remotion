@@ -739,6 +739,15 @@ export const articles = [
 		slug: 'captions/serialize-srt',
 	},
 	{
+		id: 'captions/serialize-vtt',
+		title: 'serializeVtt()',
+		relativePath: 'docs/captions/serialize-vtt.mdx',
+		compId: 'articles-docs-captions-serialize-vtt',
+		crumb: '@remotion/captions',
+		noAi: false,
+		slug: 'captions/serialize-vtt',
+	},
+	{
 		id: 'captions/styling',
 		title: 'Styling captions',
 		relativePath: 'docs/captions/styling.mdx',
@@ -8218,6 +8227,15 @@ export const articles = [
 		crumb: 'SDK',
 		noAi: false,
 		slug: 'sdk/pointer-events-and-selection',
+	},
+	{
+		id: 'sdk/source-mapping',
+		title: 'Mapping layers to source code',
+		relativePath: 'docs/sdk/source-mapping.mdx',
+		compId: 'articles-docs-sdk-source-mapping',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/source-mapping',
 	},
 	{
 		id: 'sdk/start-editor-keyframe-drag',

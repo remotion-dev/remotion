@@ -281,7 +281,5 @@ export const outlineContainer: React.CSSProperties = {
 	overflow: 'visible',
 };
 
-export const emptyContextMenuValues: readonly ComboboxValue[] = [];
-
 export type SelectedOutlineKeyboardNudgeSession =
 	CanvasOutlineTranslateSession<SelectedOutlineDragTarget>;
