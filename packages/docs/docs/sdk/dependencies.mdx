@@ -4,7 +4,7 @@ title: Dependencies
 crumb: SDK
 ---
 
-There is no install step. While it [compiles a project](/docs/sdk/compiling-projects), [`@remotion/browser-bundler`](/docs/browser-bundler) fetches every npm package that a project file imports from [esm.sh](https://esm.sh). The application does not install anything. Adding the import to a project file is enough.
+Packages that the project files import need no install step. While it [compiles a project](/docs/sdk/compiling-projects), [`@remotion/browser-bundler`](/docs/browser-bundler) fetches every npm package that a project file imports from [esm.sh](https://esm.sh). Adding the import to a project file is enough.
 
 :::warning
 
@@ -22,18 +22,15 @@ export const MyVideo = () => {
 
 The next compile fetches `@remotion/media` and includes it in the bundle. Subpath imports such as `@remotion/google-fonts/Inter` work the same way.
 
-## Packages shared with the page
-
-`react`, `react-dom` and `remotion` are not fetched. The bundle uses the copies of the page that runs it, and the fetched packages are built to use those copies as well. The versions of React and Remotion are therefore the ones that the application installs.
-
 ## Which version is fetched
 
-- `@remotion/*` packages get the Remotion version that `@remotion/browser-bundler` was built with. Keep `@remotion/browser-bundler` on the same version as `remotion`.
-- Every other package gets `latest`, unless it is pinned.
+- `react`, `react-dom` and `remotion` are not fetched. The project and every fetched package use the copies that the application loads in the preview document, so their versions are the ones that the application installs.
+- `@remotion/*` packages that are not pinned get the version of `remotion`. By default, that is the Remotion version that `@remotion/browser-bundler` was built with. Keep `@remotion/browser-bundler` on the same version as `remotion`, otherwise the fetched `@remotion/*` packages run against a different version of `remotion` than their own.
+- Every other package that is not pinned gets the latest version on npm. A new release of the package can change the project without any edit to its files.
 
 ## Pinning versions
 
-Pass [`dependencyVersions`](/docs/browser-bundler/create-browser-bundler#dependencyversions) to [`createBrowserBundler()`](/docs/browser-bundler/create-browser-bundler):
+Pass [`dependencyVersions`](/docs/browser-bundler/create-browser-bundler#dependencyversions) to the [`createBrowserBundler()`](/docs/browser-bundler/create-browser-bundler) call from [Compiling projects](/docs/sdk/compiling-projects#setup):
 
 ```ts title="compile.ts"
 import {createBrowserBundler} from '@remotion/browser-bundler';
@@ -46,7 +43,7 @@ const bundler = createBrowserBundler({
 });
 ```
 
-The pins apply for the lifetime of the bundler. To change a pin, call `dispose()` on the bundler and create a new one.
+The pins apply for the lifetime of the bundler. To change a pin, call `dispose()` on the bundler and create a new one. A preview runtime does not accept bundles from a new bundler, so also create a new runtime with [`createBrowserBundleRuntime()`](/docs/browser-bundler/create-browser-bundle-runtime) and compile the project again.
 
 ## Removing a package
 
@@ -57,6 +54,8 @@ The SDK keeps no list of installed packages. If the editor needs one, the applic
 ## Limitations
 
 Only packages that run in the browser and that esm.sh can serve can be imported. `createBrowserBundler()` has no option to fetch packages from another source.
+
+Compiling a project that imports packages needs network access to esm.sh from the browser of the user. If a package cannot be fetched, the compile fails and `bundle()` rejects with the error.
 
 ## See also
 
