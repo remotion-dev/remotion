@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import type {CanvasContent, PreviewSize, PreviewSizeCtx} from 'remotion';
 import {Internals} from 'remotion';
+import {moveRecordKey} from '../helpers/move-record-key';
 import {EditorZoomGesturesContext} from './editor-zoom-gestures';
 
 const key = 'remotion.previewSizeMap';
@@ -88,13 +89,11 @@ export const PreviewSizeProvider: React.FC<{
 	const movePreviewSize = useCallback(
 		({from, to}: {from: CanvasContent; to: CanvasContent}) => {
 			setSizes((prevSizes) => {
-				const fromKey = getPreviewSizeKey(from);
-				const {[fromKey]: moved, ...newSizes} = prevSizes;
-				if (!moved) {
-					return prevSizes;
-				}
-
-				newSizes[getPreviewSizeKey(to)] = moved;
+				const newSizes = moveRecordKey(
+					prevSizes,
+					getPreviewSizeKey(from),
+					getPreviewSizeKey(to),
+				);
 				localStorage.setItem(key, JSON.stringify(newSizes));
 				return newSizes;
 			});
