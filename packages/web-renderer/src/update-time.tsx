@@ -26,6 +26,9 @@ export const UpdateTime: React.FC<{
 	initialFrame,
 	timeUpdater,
 }) => {
+	const renderResources = React.useContext(
+		Internals.RenderResourceManagerContext,
+	);
 	const [frame, setFrame] = useState(initialFrame);
 
 	useImperativeHandle(timeUpdater, () => ({
@@ -33,6 +36,7 @@ export const UpdateTime: React.FC<{
 			flushSync(() => {
 				setFrame(f);
 			});
+			renderResources?.onFrameCommit();
 		},
 	}));
 

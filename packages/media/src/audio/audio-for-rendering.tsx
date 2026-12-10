@@ -78,7 +78,7 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 	const id = useRenderAssetId('audio', src, toneFrequency ?? 1);
 
 	const maxCacheSize = useMaxMediaCacheSize(logLevel);
-	const mediaCache = useRenderMediaCache(logLevel);
+	const mediaCache = useRenderMediaCache(logLevel, src);
 	const delayRenderScope = useContext(Internals.DelayRenderContextType);
 
 	const audioEnabled = Internals.useAudioEnabled();
