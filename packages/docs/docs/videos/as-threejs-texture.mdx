@@ -72,7 +72,7 @@ export const RemotionMediaVideoTexture: React.FC = () => {
 ### Notes
 
 - By using the [`headless`](/docs/media/video#headless) prop, nothing will be returned by the `<Video>` tag, so it can be mounted within a [`<ThreeCanvas>`](/docs/three-canvas) without affecting the rendering.
-- From v4.0.550, calling `invalidate()` after updating the texture requests a draw before Remotion captures the frame. Before v4.0.550, call `advance(performance.now())` inside [`onVideoFrame`](/docs/media/video#onvideoframe) during rendering, otherwise a previous video frame is shown.
+- From v4.0.550, call `invalidate()` from React Three Fiber’s `useThree()` after updating the texture in [`onVideoFrame`](/docs/media/video#onvideoframe). This requests a draw before Remotion captures the frame.
 - During preview, `invalidate()` also updates the texture when using `frameloop="demand"`.
 
 ## Examples

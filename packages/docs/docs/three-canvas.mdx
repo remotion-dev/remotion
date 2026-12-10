@@ -72,7 +72,7 @@ From v4.0.550, React Three Fiber can also request a draw when the scene changes,
 
 Each requested draw runs the normal React Three Fiber pipeline, including `useFrame()` subscribers and postprocessing. A late scene change can therefore run these callbacks again for the same Remotion frame. Use [`useCurrentFrame()`](/docs/use-current-frame) for frame-based animation.
 
-Before v4.0.550, call `advance(performance.now())` during rendering after an asynchronous change. See [Using a video as a texture](/docs/videos/as-threejs-texture) for an example.
+See [Using a video as a texture](/docs/videos/as-threejs-texture) for an example of calling `invalidate()` after a video frame is decoded.
 
 ## Note on `<Sequence>`
 
