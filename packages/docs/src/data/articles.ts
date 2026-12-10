@@ -8031,6 +8031,15 @@ export const articles = [
 		slug: 'sdk/create-editor-selection-controller',
 	},
 	{
+		id: 'sdk/dragging-elements',
+		title: 'Dragging elements',
+		relativePath: 'docs/sdk/dragging-elements.mdx',
+		compId: 'articles-docs-sdk-dragging-elements',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/dragging-elements',
+	},
+	{
 		id: 'sdk/get-editor-keyframe-change-optimistic-value',
 		title: 'getEditorKeyframeChangeOptimisticValue()',
 		relativePath: 'docs/sdk/get-editor-keyframe-change-optimistic-value.mdx',
