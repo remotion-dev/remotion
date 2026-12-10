@@ -4,9 +4,7 @@ title: Concurrent edits
 crumb: SDK
 ---
 
-The user, an AI agent and other parts of your platform may change the same project at the same time. Your application decides what happens then. The SDK packages have no API to sync, lock or merge edits. The source files are the only state of a project, and every writer changes them.
-
-The SDK packages protect against one case. [`applyCodemodChanges()`](/docs/codemods/apply-codemod-changes) compares every file that a codemod changes with the contents that the codemod read. If the file in `project` differs, it throws `Source changed before applying codemod` and changes nothing. A codemod result computed on older files therefore cannot overwrite a newer edit.
+The user, an AI agent and other parts of your platform may change the same project at the same time. The SDK has no API to sync, lock or merge edits. Your application decides what happens.
 
 :::warning
 
@@ -14,39 +12,33 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 :::
 
-## Example: `template-sdk-starter`
+## What the SDK prevents
 
-The rest of this page describes how [`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) handles concurrent edits. None of it is an API of the SDK. The code is part of the template.
+A codemod result that was computed on older files cannot overwrite a newer edit. [`applyCodemodChanges()`](/docs/codemods/apply-codemod-changes) compares every file it changes with the contents that the codemod read. If a file differs, it throws `Source changed before applying codemod` and changes nothing.
 
-The editor of the template renders from one copy of the files in memory. It knows two kinds of writes:
+## What the template does
 
-- Edits in the editor: the canvas, the timeline, the inspector and the code editor. They change the copy in memory, and the editor then writes them to the [store](/docs/sdk/storing-projects#the-store), the template's object with `load()`, `write()` and `subscribe()` that keeps the files.
-- Changes from elsewhere: the agent, another tab, a collaborator or a server process. The store reports the changed files to the editor through `subscribe()`.
+[`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) shows one way to handle the rest. This is code of the template, not an API of the SDK.
 
-### Who wins
+| Situation                                                   | Outcome                                                                                                   |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Two writers change the same file                            | The version that the [store](/docs/sdk/storing-projects#the-store) reports last wins. Text is not merged. |
+| A change arrives from elsewhere while the user edits a file | It replaces the file in the editor. Recent edits of the user to that file can be lost.                    |
+| The user presses undo after a change from elsewhere         | Undo does not revert the change of somebody else.                                                         |
+| The user edits a layer while the preview recompiles         | The edit is rejected with a message to try again.                                                         |
 
-The unit is a whole file. Text is not merged. When a change from elsewhere and an edit in the editor touch the same file, the version that the store reports last wins.
+To keep the edits of two people to one file, the store has to merge the two versions. See [Collaboration](/docs/sdk/storing-projects#collaboration).
 
-A change from elsewhere replaces the file in the editor. The user's most recent edits to that file can be lost if the store reports the other change after them.
+## Edits of an AI agent
 
-A change from elsewhere is not an undo step. Undo goes back no further than the user's last edit of the changed file, so it never reverts somebody else's change.
+The agent of the template writes through the store, so the outcomes above apply to it. Its file tools are defined in the template:
 
-To keep the edits of two people in one file, the store has to merge the two versions and report the merged file. See [Collaboration](/docs/sdk/storing-projects#collaboration).
-
-### Agents
-
-The template includes an AI agent that writes through the store, so the rules above apply to its edits. It changes the project with file tools that are defined in the template, not in the SDK:
-
-- `read_file` returns the contents of a file as the editor has it, including edits that are not stored yet.
+- `read_file` returns a file as the editor has it, including edits that are not stored yet.
 - `edit_file` replaces one piece of text. It fails if the text no longer occurs in the file, for example because the user changed it.
 - `write_file` replaces the whole file. An edit that the user made after the agent last read the file is lost.
-
-### Layers after a rewrite
-
-After typing in the code editor or a change from elsewhere, the preview recompiles. Until it has, a layer edit in a changed file fails with "The preview is still updating. Try this layer edit again when it is ready." Afterwards the selection follows the layers. See [Edits that are not codemods](/docs/sdk/applying-changes#edits-that-are-not-codemods).
 
 ## See also
 
 - [Storing projects](/docs/sdk/storing-projects)
 - [Turning changes into code](/docs/sdk/applying-changes)
-- [`@remotion/codemods`](/docs/codemods)
+- [`applyCodemodChanges()`](/docs/codemods/apply-codemod-changes)
