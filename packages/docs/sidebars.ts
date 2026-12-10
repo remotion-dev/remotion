@@ -2185,6 +2185,7 @@ const sidebars: SidebarsConfig = {
 				'sdk/outlines',
 				'sdk/dragging-elements',
 				'sdk/adding-elements',
+				'sdk/editing-properties',
 			],
 		},
 		{
