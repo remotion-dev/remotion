@@ -1742,10 +1742,9 @@ export const WebMcp: FC = () => {
 								if (outlineStack !== null) {
 									let promise = contextByStack.get(outlineStack);
 									if (!promise) {
-										promise = getOriginalLocationFromStack(
-											outlineStack,
-											'sequence',
-										).catch(() => null);
+										promise = getOriginalLocationFromStack(outlineStack).catch(
+											() => null,
+										);
 										contextByStack.set(outlineStack, promise);
 									}
 

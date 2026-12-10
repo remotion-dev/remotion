@@ -65,8 +65,7 @@ export const UndoRedoButtons: React.FC<{readonly sourceAvailable: boolean}> = ({
 	const onRedo = useCallback(() => replay('redo'), [replay]);
 
 	useEffect(() => {
-		// Visual controls such as the color picker commit edits while their popup
-		// remains open. Keep undo and redo available in that higher z-index context.
+		// Color pickers commit edits while their popup remains open. Keep undo and redo available in that higher z-index context.
 		const undo = keybindings.registerKeybinding({
 			event: 'keydown',
 			action: 'undo',

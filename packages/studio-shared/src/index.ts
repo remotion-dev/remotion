@@ -25,8 +25,6 @@ export {
 	AddSequenceKeyframeRequest,
 	AddSequenceKeyframeResponse,
 	ApiRoutes,
-	ApplyVisualControlRequest,
-	ApplyVisualControlResponse,
 	BatchUpdateEffectKeyframeSettings,
 	BatchUpdateKeyframeSettingsRequest,
 	BatchUpdateKeyframeSettingsResponse,
