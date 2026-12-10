@@ -16,20 +16,20 @@ _Experimental API_: This package is not stable. Its public API may change withou
 
 ```tsx title="Preview.tsx"
 import {Player} from '@remotion/player';
-import {EditorProvider, useEditorController} from '@remotion/sdk';
+import {Canvas, useEditorController} from '@remotion/sdk';
 import {Video} from './Video';
 
 export const Preview = () => {
   const controller = useEditorController();
   return (
-    <EditorProvider controller={controller}>
+    <Canvas controller={controller}>
       <Player component={Video} compositionWidth={1920} compositionHeight={1080} durationInFrames={150} fps={30} />
-    </EditorProvider>
+    </Canvas>
   );
 };
 ```
 
-The hook takes no arguments. Share its returned controller with your layer list and other editor controls. Mount one `<EditorProvider>` per controller: the `<EditorProvider>` owns that controller's timeline snapshot and clears it on unmount.
+The hook takes no arguments. Share its returned controller with your layer list and other editor controls. Mount one `<Canvas>` per controller: the `<Canvas>` owns that controller's timeline snapshot and clears it on unmount.
 
 ## Compatibility
 
@@ -38,4 +38,4 @@ The hook takes no arguments. Share its returned controller with your layer list 
 ## See also
 
 - [`createEditorController()`](/docs/sdk/create-editor-controller)
-- [`<EditorProvider>`](/docs/sdk/editor-provider)
+- [`<Canvas>`](/docs/sdk/canvas)

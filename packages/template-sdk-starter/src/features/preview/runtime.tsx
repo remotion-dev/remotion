@@ -4,7 +4,7 @@ import {
   type BrowserComposition,
 } from "@remotion/browser-bundler/runtime";
 import {
-  EditorProvider,
+  Canvas,
   createEditorController,
   type EditorSequencePropsChangeHandler,
   type EditorSequencePropStatusResolver,
@@ -170,7 +170,7 @@ const PreviewApp: React.FC<{
               }
         }
       >
-        <EditorProvider
+        <Canvas
           key={composition.id}
           controller={controller}
           interaction={options.showOutlines ? "select" : "interact"}
@@ -224,7 +224,7 @@ const PreviewApp: React.FC<{
                   }
             }
           />
-        </EditorProvider>
+        </Canvas>
       </div>
     </div>
   );

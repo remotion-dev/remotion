@@ -1,5 +1,5 @@
 import {PlayerInternals} from '@remotion/player';
-import {EditorInternals, type EditorOutlineNudgeDirection} from '@remotion/sdk';
+import {EditorInternals, type CanvasOutlineNudgeDirection} from '@remotion/sdk';
 import type React from 'react';
 import {useCallback, useContext, useEffect, useRef} from 'react';
 import {Internals} from 'remotion';
@@ -20,12 +20,12 @@ import {saveSequencePropsWithResult} from './Timeline/save-sequence-prop';
 import {ensureFrameIsInViewport} from './Timeline/timeline-scroll-logic';
 
 const {
-	applyEditorOutlineTranslateDelta,
-	createEditorOutlineTranslateSession,
-	getEditorOutlineNudgeDeltas,
-	getEditorOutlineNudgeDirection,
-	getEditorOutlineTranslateDragChanges,
-	getEditorOutlineTranslateDragStates,
+	applyCanvasOutlineTranslateDelta,
+	createCanvasOutlineTranslateSession,
+	getCanvasOutlineNudgeDeltas,
+	getCanvasOutlineNudgeDirection,
+	getCanvasOutlineTranslateDragChanges,
+	getCanvasOutlineTranslateDragStates,
 } = EditorInternals;
 
 export const SelectedOutlineKeyboardControls: React.FC<{
@@ -60,7 +60,7 @@ export const SelectedOutlineKeyboardControls: React.FC<{
 		const preview = previewRef.current;
 		previewRef.current = null;
 		if (preview === null) return;
-		const changes = getEditorOutlineTranslateDragChanges({
+		const changes = getCanvasOutlineTranslateDragChanges({
 			dragStates: session.dragStates,
 			lastValues: session.lastValues,
 		});
@@ -135,7 +135,7 @@ export const SelectedOutlineKeyboardControls: React.FC<{
 	}, []);
 
 	const seekWithArrowKey = useCallback(
-		(event: KeyboardEvent, direction: EditorOutlineNudgeDirection) => {
+		(event: KeyboardEvent, direction: CanvasOutlineNudgeDirection) => {
 			if (direction === 'up' || direction === 'down') {
 				return;
 			}
@@ -200,7 +200,7 @@ export const SelectedOutlineKeyboardControls: React.FC<{
 
 	const onArrowKeyDown = useCallback(
 		(event: KeyboardEvent) => {
-			const direction = getEditorOutlineNudgeDirection(event.key);
+			const direction = getCanvasOutlineNudgeDirection(event.key);
 
 			if (direction === null) {
 				return;
@@ -265,8 +265,8 @@ export const SelectedOutlineKeyboardControls: React.FC<{
 
 			const activeSession =
 				keyboardNudgeSessionRef.current ??
-				createEditorOutlineTranslateSession(
-					getEditorOutlineTranslateDragStates({
+				createCanvasOutlineTranslateSession(
+					getCanvasOutlineTranslateDragStates({
 						dragTargets: allDragTargets,
 						getDragOverrides: dragOverridesRef.current.getDragOverrides,
 						timelinePosition: getCurrentFrame(),
@@ -286,9 +286,9 @@ export const SelectedOutlineKeyboardControls: React.FC<{
 						],
 				});
 			previewRef.current = preview;
-			applyEditorOutlineTranslateDelta({
+			applyCanvasOutlineTranslateDelta({
 				session: activeSession,
-				...getEditorOutlineNudgeDeltas({
+				...getCanvasOutlineNudgeDeltas({
 					deltaX: activeSession.deltaX,
 					deltaY: activeSession.deltaY,
 					direction,
@@ -310,7 +310,7 @@ export const SelectedOutlineKeyboardControls: React.FC<{
 
 	const onArrowKeyUp = useCallback(
 		(event: KeyboardEvent) => {
-			const direction = getEditorOutlineNudgeDirection(event.key);
+			const direction = getCanvasOutlineNudgeDirection(event.key);
 
 			if (direction === null || keyboardNudgeSessionRef.current === null) {
 				return;

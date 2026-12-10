@@ -1,15 +1,15 @@
 ---
-image: https://remotion.media/docs/generated/articles-docs-sdk-editor-provider.png
-title: '<EditorProvider>'
-slug: /sdk/editor-provider
+image: https://remotion.media/docs/generated/articles-docs-sdk-canvas.png
+title: '<Canvas>'
+slug: /sdk/canvas
 crumb: '@remotion/sdk'
 ---
 
-# &lt;EditorProvider&gt;<AvailableFrom v="4.0.527" />
+# &lt;Canvas&gt;<AvailableFrom v="4.0.527" />
 
 Turns the [`<Player>`](/docs/player/player) rendered inside it into an editing surface: it registers the timeline tracks of the composition and overlays selection outlines that can be dragged to move elements.
 
-The `<Player>` is rendered by your application, so its props, its ref and its layout stay under your control. Inside an `<EditorProvider>`, the interactivity of the mounted elements is enabled: each track exposes its [`controls`](/docs/sdk/create-editor-controller#sequencecontrols) and the controller can [preview prop values](/docs/sdk/create-editor-controller#optimisticvalues) without changing the source.
+The `<Player>` is rendered by your application, so its props, its ref and its layout stay under your control. Inside a `<Canvas>`, the interactivity of the mounted elements is enabled: each track exposes its [`controls`](/docs/sdk/create-editor-controller#sequencecontrols) and the controller can [preview prop values](/docs/sdk/create-editor-controller#optimisticvalues) without changing the source.
 
 :::warning
 
@@ -19,13 +19,13 @@ _Experimental API_: This package is not stable. Its public API may change withou
 
 ```tsx title="Preview.tsx"
 import {Player} from '@remotion/player';
-import {EditorProvider, useEditorController} from '@remotion/sdk';
+import {Canvas, useEditorController} from '@remotion/sdk';
 import {Video} from './Video';
 
 export const Preview = () => {
   const controller = useEditorController();
   return (
-    <EditorProvider controller={controller}>
+    <Canvas controller={controller}>
       <Player
         component={Video}
         compositionWidth={1920}
@@ -33,7 +33,7 @@ export const Preview = () => {
         durationInFrames={150}
         fps={30}
       />
-    </EditorProvider>
+    </Canvas>
   );
 };
 ```
@@ -42,7 +42,7 @@ export const Preview = () => {
 
 ### children
 
-One [`<Player>`](/docs/player/player), directly or further down the tree. The `<EditorProvider>` renders no element itself.
+One [`<Player>`](/docs/player/player), directly or further down the tree. The `<Canvas>` renders no element itself.
 
 For an editor, the following `<Player>` props are a good starting point, since the defaults are made for viewers:
 
@@ -58,7 +58,7 @@ For an editor, the following `<Player>` props are a good starting point, since t
 
 ### controller
 
-A [`EditorController`](/docs/sdk/create-editor-controller) shared with your timeline and selection UI. Keep it stable while the `<EditorProvider>` is mounted.
+A [`EditorController`](/docs/sdk/create-editor-controller) shared with your timeline and selection UI. Keep it stable while the `<Canvas>` is mounted.
 
 ### interaction?
 

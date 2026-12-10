@@ -1,11 +1,11 @@
 import React from 'react';
-import type {EditorOutlineSnapPoint} from './outline-snap';
+import type {CanvasOutlineSnapPoint} from './outline-snap';
 
-export const EditorOutlineSnapLines: React.FC<{
+export const CanvasOutlineSnapLines: React.FC<{
 	readonly compositionHeight: number;
 	readonly compositionWidth: number;
 	readonly scale: number;
-	readonly snapPoints: readonly EditorOutlineSnapPoint[];
+	readonly snapPoints: readonly CanvasOutlineSnapPoint[];
 	readonly color: string;
 }> = ({compositionHeight, compositionWidth, scale, snapPoints, color}) => {
 	if (snapPoints.length === 0) {

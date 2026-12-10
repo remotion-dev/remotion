@@ -6,14 +6,14 @@ import type {
 } from 'remotion';
 import {Internals} from 'remotion';
 import {
-	applyEditorOutlineDragAxisLock,
-	editorOutlineDragThresholdPx,
-	getEditorOutlineNudgeDelta,
-	getEditorOutlineNudgeDeltas,
-	getEditorOutlineTranslateDragChanges,
-	getEditorOutlineTranslateDragValues,
-	isEditorOutlineDragPastThreshold,
-	type EditorOutlineTranslateDragState,
+	applyCanvasOutlineDragAxisLock,
+	canvasOutlineDragThresholdPx,
+	getCanvasOutlineNudgeDelta,
+	getCanvasOutlineNudgeDeltas,
+	getCanvasOutlineTranslateDragChanges,
+	getCanvasOutlineTranslateDragValues,
+	isCanvasOutlineDragPastThreshold,
+	type CanvasOutlineTranslateDragState,
 } from '../outline-translate-drag';
 
 const makeKey = (nodePath: SequenceNodePath): SequencePropsSubscriptionKey => ({
@@ -73,9 +73,9 @@ test('outline dragging applies the same delta to all selected sequences', () => 
 				schema,
 			},
 		},
-	] satisfies EditorOutlineTranslateDragState[];
+	] satisfies CanvasOutlineTranslateDragState[];
 
-	const lastValues = getEditorOutlineTranslateDragValues({
+	const lastValues = getCanvasOutlineTranslateDragValues({
 		dragStates,
 		deltaX: 7.333333,
 		deltaY: -4.666667,
@@ -84,7 +84,7 @@ test('outline dragging applies the same delta to all selected sequences', () => 
 	expect(lastValues.get(dragStates[0].key)).toBe('17.3px 15.3px 30px');
 	expect(lastValues.get(dragStates[1].key)).toBe('2.3px -1.7px');
 	expect(
-		getEditorOutlineTranslateDragChanges({
+		getCanvasOutlineTranslateDragChanges({
 			dragStates,
 			lastValues,
 		}),
@@ -112,21 +112,21 @@ test('outline dragging applies the same delta to all selected sequences', () => 
 
 test('outline dragging can lock movement to the dominant axis', () => {
 	expect(
-		applyEditorOutlineDragAxisLock({
+		applyCanvasOutlineDragAxisLock({
 			deltaX: 12,
 			deltaY: 7,
 			axisLocked: true,
 		}),
 	).toEqual({deltaX: 12, deltaY: 0});
 	expect(
-		applyEditorOutlineDragAxisLock({
+		applyCanvasOutlineDragAxisLock({
 			deltaX: 12,
 			deltaY: 13,
 			axisLocked: true,
 		}),
 	).toEqual({deltaX: 0, deltaY: 13});
 	expect(
-		applyEditorOutlineDragAxisLock({
+		applyCanvasOutlineDragAxisLock({
 			deltaX: 12,
 			deltaY: 13,
 			axisLocked: false,
@@ -161,28 +161,28 @@ test('outline keyboard nudging moves by one or ten pixels', () => {
 				schema,
 			},
 		},
-	] satisfies EditorOutlineTranslateDragState[];
+	] satisfies CanvasOutlineTranslateDragState[];
 
 	expect(
-		getEditorOutlineNudgeDelta({
+		getCanvasOutlineNudgeDelta({
 			direction: 'left',
 			shiftKey: false,
 		}),
 	).toBe(-1);
 	expect(
-		getEditorOutlineNudgeDelta({
+		getCanvasOutlineNudgeDelta({
 			direction: 'right',
 			shiftKey: true,
 		}),
 	).toBe(10);
 	expect(
-		getEditorOutlineNudgeDelta({
+		getCanvasOutlineNudgeDelta({
 			direction: 'up',
 			shiftKey: false,
 		}),
 	).toBe(-1);
 	expect(
-		getEditorOutlineNudgeDelta({
+		getCanvasOutlineNudgeDelta({
 			direction: 'down',
 			shiftKey: true,
 		}),
@@ -197,7 +197,7 @@ test('outline keyboard nudging moves by one or ten pixels', () => {
 	}[];
 	const finalDeltas = accumulatedDeltas.reduce(
 		(deltas, keyPress) =>
-			getEditorOutlineNudgeDeltas({
+			getCanvasOutlineNudgeDeltas({
 				...deltas,
 				direction: keyPress.direction,
 				shiftKey: keyPress.shiftKey,
@@ -207,9 +207,9 @@ test('outline keyboard nudging moves by one or ten pixels', () => {
 
 	expect(finalDeltas).toEqual({deltaX: 2, deltaY: 10});
 
-	const horizontalLastValues = getEditorOutlineTranslateDragValues({
+	const horizontalLastValues = getCanvasOutlineTranslateDragValues({
 		dragStates,
-		deltaX: getEditorOutlineNudgeDelta({
+		deltaX: getCanvasOutlineNudgeDelta({
 			direction: 'right',
 			shiftKey: true,
 		}),
@@ -218,7 +218,7 @@ test('outline keyboard nudging moves by one or ten pixels', () => {
 
 	expect(horizontalLastValues.get(dragStates[0].key)).toBe('20px 20px');
 	expect(
-		getEditorOutlineTranslateDragChanges({
+		getCanvasOutlineTranslateDragChanges({
 			dragStates,
 			lastValues: horizontalLastValues,
 		}),
@@ -234,10 +234,10 @@ test('outline keyboard nudging moves by one or ten pixels', () => {
 		},
 	]);
 
-	const verticalLastValues = getEditorOutlineTranslateDragValues({
+	const verticalLastValues = getCanvasOutlineTranslateDragValues({
 		dragStates,
 		deltaX: 0,
-		deltaY: getEditorOutlineNudgeDelta({
+		deltaY: getCanvasOutlineNudgeDelta({
 			direction: 'down',
 			shiftKey: true,
 		}),
@@ -245,7 +245,7 @@ test('outline keyboard nudging moves by one or ten pixels', () => {
 
 	expect(verticalLastValues.get(dragStates[0].key)).toBe('10px 30px');
 	expect(
-		getEditorOutlineTranslateDragChanges({
+		getCanvasOutlineTranslateDragChanges({
 			dragStates,
 			lastValues: verticalLastValues,
 		}),
@@ -264,19 +264,19 @@ test('outline keyboard nudging moves by one or ten pixels', () => {
 
 test('outline dragging starts after a screen pixel threshold', () => {
 	expect(
-		isEditorOutlineDragPastThreshold({
-			deltaX: editorOutlineDragThresholdPx - 0.1,
+		isCanvasOutlineDragPastThreshold({
+			deltaX: canvasOutlineDragThresholdPx - 0.1,
 			deltaY: 0,
 		}),
 	).toBe(false);
 	expect(
-		isEditorOutlineDragPastThreshold({
-			deltaX: editorOutlineDragThresholdPx,
+		isCanvasOutlineDragPastThreshold({
+			deltaX: canvasOutlineDragThresholdPx,
 			deltaY: 0,
 		}),
 	).toBe(true);
 	expect(
-		isEditorOutlineDragPastThreshold({
+		isCanvasOutlineDragPastThreshold({
 			deltaX: 3,
 			deltaY: 3,
 		}),
@@ -318,9 +318,9 @@ test('outline dragging keyframed translate adds a keyframe at the source frame',
 				schema,
 			},
 		},
-	] satisfies EditorOutlineTranslateDragState[];
+	] satisfies CanvasOutlineTranslateDragState[];
 
-	const lastValues = getEditorOutlineTranslateDragValues({
+	const lastValues = getCanvasOutlineTranslateDragValues({
 		dragStates,
 		deltaX: 7,
 		deltaY: -4,
@@ -328,7 +328,7 @@ test('outline dragging keyframed translate adds a keyframe at the source frame',
 
 	expect(lastValues.get(dragStates[0].key)).toBe('57px 21px 15px');
 	expect(
-		getEditorOutlineTranslateDragChanges({
+		getCanvasOutlineTranslateDragChanges({
 			dragStates,
 			lastValues,
 		}),
@@ -344,7 +344,7 @@ test('outline dragging keyframed translate adds a keyframe at the source frame',
 		},
 	]);
 	expect(
-		getEditorOutlineTranslateDragChanges({
+		getCanvasOutlineTranslateDragChanges({
 			dragStates,
 			lastValues: new Map([[dragStates[0].key, '50px 25px 15px']]),
 		}),

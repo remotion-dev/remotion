@@ -27,8 +27,8 @@ import {
 } from './Timeline/timeline-field-utils';
 
 export const {
-	getEditorOutlinePoint: getUvHandlePosition,
-	getEditorOutlineUv: getUvCoordinateForPoint,
+	getCanvasOutlinePoint: getUvHandlePosition,
+	getCanvasOutlineUv: getUvCoordinateForPoint,
 }: typeof EditorInternals = EditorInternals;
 
 export const getEffectUvOutline = (
@@ -43,7 +43,7 @@ export const getEffectUvOutline = (
 	const {contentRect, width, height} = geometry;
 	return {
 		...outline,
-		points: EditorInternals.cropEditorOutlinePoints(points, {
+		points: EditorInternals.cropCanvasOutlinePoints(points, {
 			left: contentRect.x / width,
 			top: contentRect.y / height,
 			right: 1 - (contentRect.x + contentRect.width) / width,

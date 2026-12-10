@@ -208,7 +208,6 @@ const siteConfig: VercelConfig = {
 				'/docs/sdk/get-canvas-keyframe-change-override',
 				'/docs/sdk/get-editor-keyframe-change-optimistic-value',
 			],
-			['/docs/sdk/canvas', '/docs/sdk/editor-provider'],
 			[
 				'/docs/sdk/create-canvas-controller',
 				'/docs/sdk/create-editor-controller',

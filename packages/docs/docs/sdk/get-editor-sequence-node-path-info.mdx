@@ -6,7 +6,7 @@ crumb: '@remotion/sdk'
 
 # getEditorSequenceNodePathInfo()<AvailableFrom v="4.0.527" />
 
-Returns the selection identity for a timeline track. This is the default resolver used by [`<EditorProvider>`](/docs/sdk/editor-provider).
+Returns the selection identity for a timeline track. This is the default resolver used by [`<Canvas>`](/docs/sdk/canvas).
 
 :::warning
 
@@ -59,7 +59,7 @@ Whether the sequence's registered controls support effects.
 
 ## Custom source identity
 
-For an editor that knows which source file and JSX node produced each track, pass a `EditorSequenceNodePathResolver` to `<EditorProvider>` and use it to construct layer selection items. The resolver receives `(track, index)` and may return `null` to exclude a track from selection. A stable source identity keeps selection attached to source code after a composition remount.
+For an editor that knows which source file and JSX node produced each track, pass a `EditorSequenceNodePathResolver` to `<Canvas>` and use it to construct layer selection items. The resolver receives `(track, index)` and may return `null` to exclude a track from selection. A stable source identity keeps selection attached to source code after a composition remount.
 
 ## Compatibility
 
@@ -67,5 +67,5 @@ For an editor that knows which source file and JSX node produced each track, pas
 
 ## See also
 
-- [`<EditorProvider>`](/docs/sdk/editor-provider)
+- [`<Canvas>`](/docs/sdk/canvas)
 - [`getEditorSelectionItemKey()`](/docs/sdk/get-editor-selection-item-key)

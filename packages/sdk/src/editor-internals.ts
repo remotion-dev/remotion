@@ -6,53 +6,53 @@ export {
 export {createTimelineCalculator} from './calculate-timeline';
 export {useIsEditorSequenceHovered} from './hover';
 export type {
-	EditorOutline,
-	EditorOutlinePoint,
-	EditorOutlineUv,
-	EditorOutlineCrop,
-	EditorOutlineMatrix,
-	EditorOutlinePath,
-	EditorOutlineTarget,
+	CanvasOutline,
+	CanvasOutlinePoint,
+	CanvasOutlineUv,
+	CanvasOutlineCrop,
+	CanvasOutlineMatrix,
+	CanvasOutlinePath,
+	CanvasOutlineTarget,
 } from './outline-geometry';
 export {
-	getEditorOutlinePoint,
-	getEditorOutlineUv,
-	scaleEditorOutline,
+	getCanvasOutlinePoint,
+	getCanvasOutlineUv,
+	scaleCanvasOutline,
 } from './outline-geometry';
 export {
-	measureEditorOutlineTargets,
-	cropEditorOutlinePoints,
-	editorOutlinesAreEqual,
+	measureCanvasOutlineTargets,
+	cropCanvasOutlinePoints,
+	canvasOutlinesAreEqual,
 	getTransformedSvgViewportPoints,
 } from './outline-measurement';
-export {orderEditorOutlinesForRendering} from './outline-order';
+export {orderCanvasOutlinesForRendering} from './outline-order';
 export type {
-	EditorOutlineOrderTarget,
-	EditorOutlineSequenceParent,
+	CanvasOutlineOrderTarget,
+	CanvasOutlineSequenceParent,
 } from './outline-order';
-export {useEditorOutlineMeasurements} from './use-editor-outline-measurements';
-export {useEditorOutlines} from './use-editor-outlines';
-export type {EditorOutlineRenderTarget} from './use-editor-outlines';
-export {EditorOutlinePolygon} from './editor-outline-polygon';
-export type {EditorOutlinePolygonProps} from './editor-outline-polygon';
+export {useCanvasOutlineMeasurements} from './use-canvas-outline-measurements';
+export {useCanvasOutlines} from './use-canvas-outlines';
+export type {CanvasOutlineRenderTarget} from './use-canvas-outlines';
+export {CanvasOutlinePolygon} from './canvas-outline-polygon';
+export type {CanvasOutlinePolygonProps} from './canvas-outline-polygon';
 export {
-	getEditorOutlineSelectionInteraction,
-	handleEditorOutlinePointerDown,
+	getCanvasOutlineSelectionInteraction,
+	handleCanvasOutlinePointerDown,
 } from './outline-interaction';
-export type {EditorOutlinePointerDownDecision} from './outline-interaction';
+export type {CanvasOutlinePointerDownDecision} from './outline-interaction';
 export {
-	createEditorOutlineLayoutTargetLookup,
-	getEditorActiveOutlineTargets,
-	getEditorOutlineActivity,
-	getEditorOutlineLayoutTargets,
-	getEditorSelectableOutlines,
+	createCanvasOutlineLayoutTargetLookup,
+	getCanvasActiveOutlineTargets,
+	getCanvasOutlineActivity,
+	getCanvasOutlineLayoutTargets,
+	getCanvasSelectableOutlines,
 	getEditorSelectedSequenceKeys,
 	getEditorSequenceKeysContainingSelection,
-	getEditorVisibleOutlineTargets,
+	getCanvasVisibleOutlineTargets,
 } from './outline-targets';
 export type {
-	EditorSelectableOutline,
-	EditorOutlineLayoutTarget,
+	CanvasSelectableOutline,
+	CanvasOutlineLayoutTarget,
 } from './outline-targets';
 export {getConnectedCompositions} from './get-connected-compositions';
 export {getParentSequencePlaybackRate} from './get-sequence-visible-range';
@@ -120,46 +120,46 @@ export {
 } from './keyframe-easing';
 export type {KeyframeSegment} from './keyframe-easing';
 export {
-	editorOutlineSnapThresholdPx,
-	findEditorOutlineSnap,
-	getEditorOutlineSnapTargets,
+	canvasOutlineSnapThresholdPx,
+	findCanvasOutlineSnap,
+	getCanvasOutlineSnapTargets,
 } from './outline-snap';
 export type {
-	EditorOutlineSnapAxis,
-	EditorOutlineSnapEdge,
-	EditorOutlineSnapGuide,
-	EditorOutlineSnapPoint,
-	EditorOutlineSnapResult,
-	EditorOutlineSnapTarget,
-	EditorOutlineSnapTargetType,
+	CanvasOutlineSnapAxis,
+	CanvasOutlineSnapEdge,
+	CanvasOutlineSnapGuide,
+	CanvasOutlineSnapPoint,
+	CanvasOutlineSnapResult,
+	CanvasOutlineSnapTarget,
+	CanvasOutlineSnapTargetType,
 } from './outline-snap';
-export {EditorOutlineSnapLines} from './editor-outline-snap-lines';
+export {CanvasOutlineSnapLines} from './canvas-outline-snap-lines';
 export {
-	applyEditorOutlineDragAxisLock,
-	applyEditorOutlineTranslateDelta,
-	editorOutlineDragThresholdPx,
+	applyCanvasOutlineDragAxisLock,
+	applyCanvasOutlineTranslateDelta,
+	canvasOutlineDragThresholdPx,
 	editorTranslateFieldKey,
-	clearEditorOutlineOptimisticValues,
-	createEditorOutlineTranslateSession,
-	getEditorOutlineNudgeDelta,
-	getEditorOutlineNudgeDeltas,
-	getEditorOutlineNudgeDirection,
-	getEditorOutlineTranslateDragChanges,
-	getEditorOutlineTranslateDragStates,
-	getEditorOutlineTranslateDragValues,
-	isEditorOutlineDragPastThreshold,
-	startEditorOutlineTranslateDrag,
+	clearCanvasOutlineOptimisticValues,
+	createCanvasOutlineTranslateSession,
+	getCanvasOutlineNudgeDelta,
+	getCanvasOutlineNudgeDeltas,
+	getCanvasOutlineNudgeDirection,
+	getCanvasOutlineTranslateDragChanges,
+	getCanvasOutlineTranslateDragStates,
+	getCanvasOutlineTranslateDragValues,
+	isCanvasOutlineDragPastThreshold,
+	startCanvasOutlineTranslateDrag,
 } from './outline-translate-drag';
 export type {
-	EditorOutlineDragChange,
-	EditorOutlineKeyframedDragChange,
-	EditorOutlineNudgeDirection,
-	EditorOutlineStaticDragChange,
-	EditorOutlineTranslateDragEnd,
-	EditorOutlineTranslateDragSnapping,
-	EditorOutlineTranslateDragState,
-	EditorOutlineTranslatePropStatus,
-	EditorOutlineTranslateSession,
-	EditorOutlineTranslateTarget,
+	CanvasOutlineDragChange,
+	CanvasOutlineKeyframedDragChange,
+	CanvasOutlineNudgeDirection,
+	CanvasOutlineStaticDragChange,
+	CanvasOutlineTranslateDragEnd,
+	CanvasOutlineTranslateDragSnapping,
+	CanvasOutlineTranslateDragState,
+	CanvasOutlineTranslatePropStatus,
+	CanvasOutlineTranslateSession,
+	CanvasOutlineTranslateTarget,
 	SetEditorOptimisticValues,
 } from './outline-translate-drag';

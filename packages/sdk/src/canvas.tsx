@@ -2,9 +2,9 @@ import {PlayerInternals} from '@remotion/player';
 import React, {useCallback, useContext, useEffect, useMemo} from 'react';
 import type {TSequence} from 'remotion';
 import {Internals} from 'remotion';
+import {CanvasOutlineOverlay} from './canvas-outline-overlay';
 import type {EditorController} from './editor-controller';
 import {getEditorControllerInternals} from './editor-controller';
-import {EditorOutlineOverlay} from './editor-outline-overlay';
 import {installReactCommitObserver} from './react-commit-adapter';
 import type {EditorSequenceNodePathResolver} from './sequence-node-path';
 import {getEditorSequenceNodePathInfo} from './sequence-node-path';
@@ -14,9 +14,9 @@ import type {
 } from './sequence-props-change';
 import {useSyncExternalStore} from './use-sync-external-store';
 
-export type EditorInteraction = 'select' | 'interact';
+export type CanvasInteraction = 'select' | 'interact';
 
-export type EditorProviderProps = {
+export type CanvasProps = {
 	readonly controller: EditorController;
 	/** The `<Player>` to turn into an editing surface. */
 	readonly children: React.ReactNode;
@@ -25,7 +25,7 @@ export type EditorProviderProps = {
 	 * select and move elements. `'interact'` hides the outlines and lets the
 	 * pointer reach the composition. Defaults to `'select'`.
 	 */
-	readonly interaction?: EditorInteraction;
+	readonly interaction?: CanvasInteraction;
 	/** Use the same resolver for your layer list and canvas selection. */
 	readonly resolveSequenceNodePathInfo?: EditorSequenceNodePathResolver;
 	/**
@@ -59,7 +59,7 @@ const EditorVisualModeBridge: React.FC<{
 	return null;
 };
 
-export const EditorProvider: React.FC<EditorProviderProps> = ({
+export const Canvas: React.FC<CanvasProps> = ({
 	controller,
 	children,
 	interaction = 'select',
@@ -112,7 +112,7 @@ export const EditorProvider: React.FC<EditorProviderProps> = ({
 			<>
 				<EditorVisualModeBridge controller={controller} />
 				{showOutlines ? (
-					<EditorOutlineOverlay
+					<CanvasOutlineOverlay
 						controller={controller}
 						resolveSequenceNodePathInfo={resolveSequenceNodePathInfo}
 						onChangeCommitted={onChangeCommitted ?? null}

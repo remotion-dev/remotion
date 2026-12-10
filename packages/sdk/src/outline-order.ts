@@ -1,7 +1,7 @@
-import type {EditorOutline} from './outline-geometry';
+import type {CanvasOutline} from './outline-geometry';
 
-export type EditorOutlineOrderTarget = {
-	readonly sequence: EditorOutlineSequenceParent & {
+export type CanvasOutlineOrderTarget = {
+	readonly sequence: CanvasOutlineSequenceParent & {
 		readonly controls?: {readonly componentIdentity: string | null} | null;
 	};
 	readonly selected: boolean;
@@ -13,8 +13,8 @@ const outlineAreaEqualityTolerance = 0.5;
 const outlineBoundsOverlapTolerance = 0.5;
 
 const outlinePointsAreEquivalent = (
-	a: EditorOutline['points'][number],
-	b: EditorOutline['points'][number],
+	a: CanvasOutline['points'][number],
+	b: CanvasOutline['points'][number],
 ) => {
 	return (
 		Math.abs(a.x - b.x) <= outlinePointEqualityTolerance &&
@@ -23,8 +23,8 @@ const outlinePointsAreEquivalent = (
 };
 
 const outlinesHaveEquivalentHitArea = (
-	a: EditorOutline,
-	b: EditorOutline,
+	a: CanvasOutline,
+	b: CanvasOutline,
 ): boolean => {
 	if (a.points.length !== b.points.length) {
 		return false;
@@ -47,7 +47,7 @@ const outlinesHaveEquivalentHitArea = (
 	return false;
 };
 
-const getOutlineHitArea = (outline: EditorOutline): number => {
+const getOutlineHitArea = (outline: CanvasOutline): number => {
 	let area = 0;
 
 	for (let i = 0; i < outline.points.length; i++) {
@@ -59,7 +59,7 @@ const getOutlineHitArea = (outline: EditorOutline): number => {
 	return Math.abs(area) / 2;
 };
 
-const getOutlineBounds = (outline: EditorOutline) => {
+const getOutlineBounds = (outline: CanvasOutline) => {
 	const xs = outline.points.map((point) => point.x);
 	const ys = outline.points.map((point) => point.y);
 
@@ -83,12 +83,12 @@ const outlineBoundsOverlap = (
 	);
 };
 
-export type EditorOutlineSequenceParent = {
+export type CanvasOutlineSequenceParent = {
 	readonly id: string;
 	readonly parent: string | null;
 };
 
-const getSequenceId = (target: EditorOutlineOrderTarget | undefined) => {
+const getSequenceId = (target: CanvasOutlineOrderTarget | undefined) => {
 	return target?.sequence?.id ?? null;
 };
 
@@ -96,8 +96,8 @@ const getParentBySequenceId = ({
 	sequences,
 	targetsByKey,
 }: {
-	readonly sequences: readonly EditorOutlineSequenceParent[];
-	readonly targetsByKey: ReadonlyMap<string, EditorOutlineOrderTarget>;
+	readonly sequences: readonly CanvasOutlineSequenceParent[];
+	readonly targetsByKey: ReadonlyMap<string, CanvasOutlineOrderTarget>;
 }) => {
 	const parentBySequenceId = new Map<string, string | null>();
 
@@ -120,8 +120,8 @@ const isAncestorTarget = ({
 	descendant,
 	parentBySequenceId,
 }: {
-	readonly ancestor: EditorOutlineOrderTarget;
-	readonly descendant: EditorOutlineOrderTarget;
+	readonly ancestor: CanvasOutlineOrderTarget;
+	readonly descendant: CanvasOutlineOrderTarget;
 	readonly parentBySequenceId: ReadonlyMap<string, string | null>;
 }): boolean => {
 	const ancestorId = getSequenceId(ancestor);
@@ -146,10 +146,10 @@ const orderOutlineGroup = ({
 	parentBySequenceId,
 	targetsByKey,
 }: {
-	readonly outlines: readonly EditorOutline[];
+	readonly outlines: readonly CanvasOutline[];
 	readonly parentBySequenceId: ReadonlyMap<string, string | null>;
-	readonly targetsByKey: ReadonlyMap<string, EditorOutlineOrderTarget>;
-}): readonly EditorOutline[] => {
+	readonly targetsByKey: ReadonlyMap<string, CanvasOutlineOrderTarget>;
+}): readonly CanvasOutline[] => {
 	const incomingEdges = new Map<string, Set<string>>();
 	const outgoingEdges = new Map<string, Set<string>>();
 	const outlinesByKey = new Map(
@@ -189,8 +189,8 @@ const orderOutlineGroup = ({
 	};
 
 	const addEdge = (
-		before: EditorOutline,
-		after: EditorOutline,
+		before: CanvasOutline,
+		after: CanvasOutline,
 		options: {readonly skipIfCycle: boolean} | null,
 	) => {
 		if (before.key === after.key) {
@@ -226,9 +226,9 @@ const orderOutlineGroup = ({
 		descendantContainsSelection,
 		equivalentHitArea,
 	}: {
-		readonly ancestor: EditorOutline;
+		readonly ancestor: CanvasOutline;
 		readonly ancestorIsSeries: boolean;
-		readonly descendant: EditorOutline;
+		readonly descendant: CanvasOutline;
 		readonly descendantContainsSelection: boolean;
 		readonly equivalentHitArea: boolean;
 	}) => {
@@ -246,7 +246,7 @@ const orderOutlineGroup = ({
 		}
 	};
 
-	const outlineBySequenceId = new Map<string, EditorOutline>();
+	const outlineBySequenceId = new Map<string, CanvasOutline>();
 	for (const outline of outlines) {
 		const sequenceId = getSequenceId(targetsByKey.get(outline.key));
 		if (sequenceId !== null) {
@@ -342,9 +342,9 @@ const orderOutlineGroup = ({
 
 	const emitted = new Set<string>();
 	const visiting = new Set<string>();
-	const ordered: EditorOutline[] = [];
+	const ordered: CanvasOutline[] = [];
 
-	const visit = (outline: EditorOutline) => {
+	const visit = (outline: CanvasOutline) => {
 		if (emitted.has(outline.key)) {
 			return;
 		}
@@ -376,15 +376,15 @@ const orderOutlineGroup = ({
 };
 
 /** Orders quads from back to front while preserving access to nested targets. */
-export const orderEditorOutlinesForRendering = ({
+export const orderCanvasOutlinesForRendering = ({
 	outlines,
 	sequences,
 	targetsByKey,
 }: {
-	readonly outlines: readonly EditorOutline[];
-	readonly sequences: readonly EditorOutlineSequenceParent[];
-	readonly targetsByKey: ReadonlyMap<string, EditorOutlineOrderTarget>;
-}): readonly EditorOutline[] => {
+	readonly outlines: readonly CanvasOutline[];
+	readonly sequences: readonly CanvasOutlineSequenceParent[];
+	readonly targetsByKey: ReadonlyMap<string, CanvasOutlineOrderTarget>;
+}): readonly CanvasOutline[] => {
 	const parentBySequenceId = getParentBySequenceId({sequences, targetsByKey});
 
 	return orderOutlineGroup({

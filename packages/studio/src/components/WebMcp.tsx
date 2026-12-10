@@ -1692,7 +1692,7 @@ export const WebMcp: FC = () => {
 
 						const currentFrame = getCurrentFrame();
 						const selectableOutlines =
-							EditorInternals.getEditorSelectableOutlines({
+							EditorInternals.getCanvasSelectableOutlines({
 								tracks: calculateTimeline({
 									sequences: sequencesRef.current,
 									overrideIdsToNodePaths:

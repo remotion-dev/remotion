@@ -1,10 +1,10 @@
 import {expect, test} from 'bun:test';
-import type {EditorOutline} from '../outline-geometry';
+import type {CanvasOutline} from '../outline-geometry';
 import {
-	findEditorOutlineSnap,
-	getEditorOutlineSnapTargets,
-	type EditorOutlineSnapGuide,
-	type EditorOutlineSnapTarget,
+	findCanvasOutlineSnap,
+	getCanvasOutlineSnapTargets,
+	type CanvasOutlineSnapGuide,
+	type CanvasOutlineSnapTarget,
 } from '../outline-snap';
 
 const makeOutline = ({
@@ -19,7 +19,7 @@ const makeOutline = ({
 	readonly scale?: number;
 	readonly top: number;
 	readonly width: number;
-}): EditorOutline => {
+}): CanvasOutline => {
 	const right = left + width;
 	const bottom = top + height;
 
@@ -39,9 +39,9 @@ const makeOutline = ({
 };
 
 const getTargets = (
-	guides: readonly EditorOutlineSnapGuide[] = [],
-): readonly EditorOutlineSnapTarget[] => {
-	return getEditorOutlineSnapTargets({
+	guides: readonly CanvasOutlineSnapGuide[] = [],
+): readonly CanvasOutlineSnapTarget[] => {
+	return getCanvasOutlineSnapTargets({
 		compositionHeight: 600,
 		compositionWidth: 1000,
 		guides,
@@ -49,7 +49,7 @@ const getTargets = (
 };
 
 test('outlines snap to the horizontal and vertical canvas center', () => {
-	const result = findEditorOutlineSnap({
+	const result = findCanvasOutlineSnap({
 		allowX: true,
 		allowY: true,
 		deltaX: 0,
@@ -68,7 +68,7 @@ test('outlines snap to the horizontal and vertical canvas center', () => {
 });
 
 test('outlines snap their edges to canvas edges', () => {
-	const result = findEditorOutlineSnap({
+	const result = findCanvasOutlineSnap({
 		allowX: true,
 		allowY: true,
 		deltaX: 0,
@@ -87,7 +87,7 @@ test('outlines snap their edges to canvas edges', () => {
 });
 
 test('snap threshold is measured in screen pixels', () => {
-	const result = findEditorOutlineSnap({
+	const result = findCanvasOutlineSnap({
 		allowX: true,
 		allowY: true,
 		deltaX: 0,
@@ -107,11 +107,11 @@ test('snap threshold is measured in screen pixels', () => {
 });
 
 test('visible guides become snap targets for item edges and centers', () => {
-	const guides: EditorOutlineSnapGuide[] = [
+	const guides: CanvasOutlineSnapGuide[] = [
 		{orientation: 'vertical', position: 300, show: true},
 		{orientation: 'horizontal', position: 240, show: false},
 	];
-	const result = findEditorOutlineSnap({
+	const result = findCanvasOutlineSnap({
 		allowX: true,
 		allowY: true,
 		deltaX: 0,
@@ -129,7 +129,7 @@ test('visible guides become snap targets for item edges and centers', () => {
 });
 
 test('axis lock prevents snapping along the locked axis', () => {
-	const result = findEditorOutlineSnap({
+	const result = findCanvasOutlineSnap({
 		allowX: false,
 		allowY: true,
 		deltaX: 0,
@@ -147,7 +147,7 @@ test('axis lock prevents snapping along the locked axis', () => {
 });
 
 test('full-canvas selections prefer center snap when edges tie', () => {
-	const result = findEditorOutlineSnap({
+	const result = findCanvasOutlineSnap({
 		allowX: true,
 		allowY: true,
 		deltaX: 0,

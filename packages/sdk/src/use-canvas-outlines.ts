@@ -2,26 +2,26 @@ import {useEffect, useLayoutEffect, useMemo, useRef} from 'react';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import type {EditorHoverController} from './hover';
 import {useEditorHover} from './hover';
-import type {EditorOutlineTarget} from './outline-geometry';
+import type {CanvasOutlineTarget} from './outline-geometry';
 import type {
-	EditorOutlineOrderTarget,
-	EditorOutlineSequenceParent,
+	CanvasOutlineOrderTarget,
+	CanvasOutlineSequenceParent,
 } from './outline-order';
-import {orderEditorOutlinesForRendering} from './outline-order';
+import {orderCanvasOutlinesForRendering} from './outline-order';
 import {timelineSequenceNodePathToKey} from './timeline-sequence-node-path-to-key';
-import {useEditorOutlineMeasurements} from './use-editor-outline-measurements';
+import {useCanvasOutlineMeasurements} from './use-canvas-outline-measurements';
 
-export type EditorOutlineRenderTarget = Omit<
-	EditorOutlineTarget,
+export type CanvasOutlineRenderTarget = Omit<
+	CanvasOutlineTarget,
 	'includeOutsideContainer'
 > &
-	EditorOutlineOrderTarget & {
+	CanvasOutlineOrderTarget & {
 		readonly nodePathInfo: SequenceNodePathInfo;
 		readonly showSelectedOutline: boolean;
 	};
 
 /** Measure and order a host's outline targets without subscribing to playback. */
-export const useEditorOutlines = <Target extends EditorOutlineRenderTarget>({
+export const useCanvasOutlines = <Target extends CanvasOutlineRenderTarget>({
 	contentRoot,
 	targets,
 	sequences,
@@ -30,7 +30,7 @@ export const useEditorOutlines = <Target extends EditorOutlineRenderTarget>({
 }: {
 	readonly contentRoot: HTMLElement;
 	readonly targets: readonly Target[];
-	readonly sequences: readonly EditorOutlineSequenceParent[];
+	readonly sequences: readonly CanvasOutlineSequenceParent[];
 	readonly hoverController: EditorHoverController;
 	readonly freezeOrder: boolean;
 }) => {
@@ -52,7 +52,7 @@ export const useEditorOutlines = <Target extends EditorOutlineRenderTarget>({
 			})),
 		[hoveredTimelineNodePathKey, targets],
 	);
-	const outlines = useEditorOutlineMeasurements({
+	const outlines = useCanvasOutlineMeasurements({
 		contentRoot,
 		targets: measurementTargets,
 	});
@@ -61,11 +61,11 @@ export const useEditorOutlines = <Target extends EditorOutlineRenderTarget>({
 		[targets],
 	);
 	const previousOrderInputsRef = useRef<{
-		readonly sequences: readonly EditorOutlineSequenceParent[];
-		readonly targets: readonly (EditorOutlineOrderTarget & {
+		readonly sequences: readonly CanvasOutlineSequenceParent[];
+		readonly targets: readonly (CanvasOutlineOrderTarget & {
 			readonly key: string;
 		})[];
-		readonly targetsByKey: ReadonlyMap<string, EditorOutlineOrderTarget>;
+		readonly targetsByKey: ReadonlyMap<string, CanvasOutlineOrderTarget>;
 	} | null>(null);
 	const orderInputs = useMemo(() => {
 		const previous = previousOrderInputsRef.current;
@@ -127,7 +127,7 @@ export const useEditorOutlines = <Target extends EditorOutlineRenderTarget>({
 	// overlap checks.
 	const outlinesForRendering = useMemo(() => {
 		if (!freezeOrder || renderingOrderRef.current.length === 0) {
-			const ordered = orderEditorOutlinesForRendering({
+			const ordered = orderCanvasOutlinesForRendering({
 				outlines,
 				sequences: orderInputs.sequences,
 				targetsByKey: orderInputs.targetsByKey,

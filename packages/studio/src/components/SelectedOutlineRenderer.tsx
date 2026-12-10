@@ -37,7 +37,7 @@ import type {
 	TimelineSelectionInteraction,
 } from './Timeline/TimelineSelection';
 
-const {useEditorOutlines, scaleEditorOutline} = EditorInternals;
+const {useCanvasOutlines, scaleCanvasOutline} = EditorInternals;
 
 const outlineContainer: React.CSSProperties = {
 	position: 'absolute',
@@ -120,7 +120,7 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 		outlinesByKey,
 		targetsByKey,
 		hoveredNodePathKey,
-	} = useEditorOutlines({
+	} = useCanvasOutlines({
 		contentRoot: Internals.portalNode(),
 		targets: outlineTargets,
 		sequences,
@@ -187,7 +187,7 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 				const outline = outlinesByKeyRef.current.get(target.key);
 				return outline === undefined
 					? []
-					: [scaleEditorOutline(outline, scaleRef.current)];
+					: [scaleCanvasOutline(outline, scaleRef.current)];
 			}),
 		[getLatestOutlineTargetByKey],
 	);
@@ -259,7 +259,7 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 					getAllDragOutlines={getAllDragOutlines}
 					getAllDragTargets={getAllDragTargets}
 					getLatestTargetByKey={getLatestOutlineTargetByKey}
-					outline={scaleEditorOutline(outline, scale)}
+					outline={scaleCanvasOutline(outline, scale)}
 					onDraggingChange={onDraggingChange}
 					onSnapPointsChange={onSnapPointsChange}
 					onSelect={onSelect}
@@ -276,7 +276,7 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 				return outline.path !== null && pathDrag !== null ? (
 					<SelectedOutlinePathPoints
 						key={`${outline.key}-path-points`}
-						outline={scaleEditorOutline(outline, scale)}
+						outline={scaleCanvasOutline(outline, scale)}
 						pathDrag={pathDrag}
 						onDraggingChange={onDraggingChange}
 					/>
@@ -295,14 +295,14 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 					onContextMenuOpenChange={onContextMenuOpenChange}
 					onDraggingChange={onDraggingChange}
 					onSelect={onSelect}
-					outline={scaleEditorOutline(outline, scale)}
+					outline={scaleCanvasOutline(outline, scale)}
 				/>
 			))}
 			{/* Keep UV controls above every transparent outline polygon so SVG hit-testing reaches the handles first. */}
 			{outlinesForUvHandles.map((outline) => (
 				<SelectedOutlineUvHandleConnectionLayer
 					key={`${outline.key}-uv-connection-lines`}
-					outline={scaleEditorOutline(outline, scale)}
+					outline={scaleCanvasOutline(outline, scale)}
 					layoutTarget={targetsByKey.get(outline.key)}
 				/>
 			))}
@@ -311,7 +311,7 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 					key={`${outline.key}-uv-handles`}
 					onDraggingChange={onDraggingChange}
 					onSelect={onSelect}
-					outline={scaleEditorOutline(outline, scale)}
+					outline={scaleCanvasOutline(outline, scale)}
 					layoutTarget={targetsByKey.get(outline.key)}
 				/>
 			))}
@@ -319,7 +319,7 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 			{outlinesForTransformOrigin.map((outline) => (
 				<SelectedOutlineTransformOriginHandle
 					key={`${outline.key}-transform-origin`}
-					outline={scaleEditorOutline(outline, scale)}
+					outline={scaleCanvasOutline(outline, scale)}
 					onDraggingChange={onDraggingChange}
 					getLatestTargetByKey={getLatestOutlineTargetByKey}
 					layoutTarget={targetsByKey.get(outline.key)}

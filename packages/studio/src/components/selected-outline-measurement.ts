@@ -20,12 +20,12 @@ import {
 } from './Timeline/transform-origin-utils';
 
 export const {
-	getEditorOutlineSelectionInteraction: getOutlineSelectionInteraction,
+	getCanvasOutlineSelectionInteraction: getOutlineSelectionInteraction,
 	getEditorSelectedSequenceKeys: getSelectedSequenceKeys,
 	getEditorSequenceKeysContainingSelection: getSequenceKeysContainingSelection,
-	cropEditorOutlinePoints: cropOutlinePoints,
+	cropCanvasOutlinePoints: cropOutlinePoints,
 	getTransformedSvgViewportPoints,
-	measureEditorOutlineTargets: measureOutlineTargets,
+	measureCanvasOutlineTargets: measureOutlineTargets,
 }: typeof EditorInternals = EditorInternals;
 
 export const pointToString = (point: OutlinePoint) => `${point.x},${point.y}`;

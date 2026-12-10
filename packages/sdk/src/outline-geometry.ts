@@ -1,12 +1,12 @@
 import type {Internals} from 'remotion';
 
-export type EditorOutlinePoint = {
+export type CanvasOutlinePoint = {
 	readonly x: number;
 	readonly y: number;
 };
 
 /** Measured geometry uses composition pixels at scale 1, relative to its root. */
-export type EditorOutline = {
+export type CanvasOutline = {
 	readonly key: string;
 	/** The processing dimensions and original element rectangle in effect coordinates. */
 	readonly effectGeometry: NonNullable<
@@ -18,17 +18,17 @@ export type EditorOutline = {
 	} | null;
 	readonly uncroppedPoints:
 		| readonly [
-				EditorOutlinePoint,
-				EditorOutlinePoint,
-				EditorOutlinePoint,
-				EditorOutlinePoint,
+				CanvasOutlinePoint,
+				CanvasOutlinePoint,
+				CanvasOutlinePoint,
+				CanvasOutlinePoint,
 		  ]
 		| null;
 	readonly points: readonly [
-		EditorOutlinePoint,
-		EditorOutlinePoint,
-		EditorOutlinePoint,
-		EditorOutlinePoint,
+		CanvasOutlinePoint,
+		CanvasOutlinePoint,
+		CanvasOutlinePoint,
+		CanvasOutlinePoint,
 	];
 	/**
 	 * The SVG geometry of a path element, in the same space as
@@ -36,11 +36,11 @@ export type EditorOutline = {
 	 * full geometry. Null for non-path elements, or when the geometry cannot
 	 * be read.
 	 */
-	readonly path: EditorOutlinePath | null;
+	readonly path: CanvasOutlinePath | null;
 };
 
 /** Affine transform mapping SVG user units into the outline's coordinate space. */
-export type EditorOutlineMatrix = {
+export type CanvasOutlineMatrix = {
 	readonly a: number;
 	readonly b: number;
 	readonly c: number;
@@ -50,21 +50,21 @@ export type EditorOutlineMatrix = {
 };
 
 /** The exact geometry of an SVG path element, without sampling. */
-export type EditorOutlinePath = {
+export type CanvasOutlinePath = {
 	readonly d: string;
-	readonly matrix: EditorOutlineMatrix;
+	readonly matrix: CanvasOutlineMatrix;
 };
 
 /** Converts outline coordinates without changing the element's local dimensions. */
-export const scaleEditorOutline = (
-	outline: EditorOutline,
+export const scaleCanvasOutline = (
+	outline: CanvasOutline,
 	scale: number,
-): EditorOutline => {
+): CanvasOutline => {
 	if (scale === 1) {
 		return outline;
 	}
 
-	const scalePoint = (point: EditorOutlinePoint): EditorOutlinePoint => ({
+	const scalePoint = (point: CanvasOutlinePoint): CanvasOutlinePoint => ({
 		x: point.x * scale,
 		y: point.y * scale,
 	});
@@ -73,7 +73,7 @@ export const scaleEditorOutline = (
 		tr,
 		br,
 		bl,
-	]: EditorOutline['points']): EditorOutline['points'] => [
+	]: CanvasOutline['points']): CanvasOutline['points'] => [
 		scalePoint(tl),
 		scalePoint(tr),
 		scalePoint(br),
@@ -111,22 +111,22 @@ const mix = (from: number, to: number, progress: number): number => {
 };
 
 const mixPoint = (
-	from: EditorOutlinePoint,
-	to: EditorOutlinePoint,
+	from: CanvasOutlinePoint,
+	to: CanvasOutlinePoint,
 	progress: number,
-): EditorOutlinePoint => {
+): CanvasOutlinePoint => {
 	return {
 		x: mix(from.x, to.x, progress),
 		y: mix(from.y, to.y, progress),
 	};
 };
 
-export type EditorOutlineUv = readonly [number, number];
+export type CanvasOutlineUv = readonly [number, number];
 
 const getBilinearUvHandlePosition = (
-	points: EditorOutline['points'],
-	uv: EditorOutlineUv,
-): EditorOutlinePoint => {
+	points: CanvasOutline['points'],
+	uv: CanvasOutlineUv,
+): CanvasOutlinePoint => {
 	const [tl, tr, br, bl] = points;
 	const top = mixPoint(tl, tr, uv[0]);
 	const bottom = mixPoint(bl, br, uv[0]);
@@ -147,7 +147,7 @@ type ProjectiveTransform = {
 const projectiveEpsilon = 0.000001;
 
 const getProjectiveTransform = (
-	points: EditorOutline['points'],
+	points: CanvasOutline['points'],
 ): ProjectiveTransform | null => {
 	const [tl, tr, br, bl] = points;
 	const dx1 = tr.x - br.x;
@@ -183,8 +183,8 @@ const getProjectiveTransform = (
 
 const applyProjectiveTransform = (
 	transform: ProjectiveTransform,
-	uv: EditorOutlineUv,
-): EditorOutlinePoint => {
+	uv: CanvasOutlineUv,
+): CanvasOutlinePoint => {
 	const denominator = transform.g * uv[0] + transform.h * uv[1] + 1;
 	return {
 		x: (transform.a * uv[0] + transform.b * uv[1] + transform.c) / denominator,
@@ -193,10 +193,10 @@ const applyProjectiveTransform = (
 };
 
 /** Maps normalized coordinates onto a quad, including perspective transforms. */
-export const getEditorOutlinePoint = (
-	points: EditorOutline['points'],
-	uv: EditorOutlineUv,
-): EditorOutlinePoint => {
+export const getCanvasOutlinePoint = (
+	points: CanvasOutline['points'],
+	uv: CanvasOutlineUv,
+): CanvasOutlinePoint => {
 	const transform = getProjectiveTransform(points);
 	return transform === null
 		? getBilinearUvHandlePosition(points, uv)
@@ -204,16 +204,16 @@ export const getEditorOutlinePoint = (
 };
 
 const vectorBetween = (
-	from: EditorOutlinePoint,
-	to: EditorOutlinePoint,
-): EditorOutlinePoint => {
+	from: CanvasOutlinePoint,
+	to: CanvasOutlinePoint,
+): CanvasOutlinePoint => {
 	return {x: to.x - from.x, y: to.y - from.y};
 };
 
 const getBilinearUvCoordinateForPoint = (
-	points: EditorOutline['points'],
-	point: EditorOutlinePoint,
-): EditorOutlineUv => {
+	points: CanvasOutline['points'],
+	point: CanvasOutlinePoint,
+): CanvasOutlineUv => {
 	const [tl, tr, br, bl] = points;
 	let u = 0.5;
 	let v = 0.5;
@@ -244,10 +244,10 @@ const getBilinearUvCoordinateForPoint = (
 };
 
 /** Maps a point back to normalized coordinates within an outline quad. */
-export const getEditorOutlineUv = (
-	points: EditorOutline['points'],
-	point: EditorOutlinePoint,
-): EditorOutlineUv => {
+export const getCanvasOutlineUv = (
+	points: CanvasOutline['points'],
+	point: CanvasOutlinePoint,
+): CanvasOutlineUv => {
 	const transform = getProjectiveTransform(points);
 	if (transform === null) {
 		return getBilinearUvCoordinateForPoint(points, point);
@@ -283,16 +283,16 @@ export const getEditorOutlineUv = (
 };
 
 /** The fraction cropped from each edge of the original element. */
-export type EditorOutlineCrop = {
+export type CanvasOutlineCrop = {
 	readonly left: number;
 	readonly right: number;
 	readonly top: number;
 	readonly bottom: number;
 };
 
-export type EditorOutlineTarget = {
+export type CanvasOutlineTarget = {
 	readonly key: string;
 	readonly ref: React.RefObject<Element | null>;
-	readonly crop: EditorOutlineCrop;
+	readonly crop: CanvasOutlineCrop;
 	readonly includeOutsideContainer: boolean;
 };

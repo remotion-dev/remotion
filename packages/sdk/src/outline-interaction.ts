@@ -1,6 +1,6 @@
 import type {EditorSelectionInteraction} from './selection';
 
-export type EditorOutlinePointerDownDecision = {
+export type CanvasOutlinePointerDownDecision = {
 	readonly interaction: EditorSelectionInteraction;
 	readonly temporaryTranslate: boolean;
 	readonly shouldUpdateSelection: boolean;
@@ -9,7 +9,7 @@ export type EditorOutlinePointerDownDecision = {
 	readonly pointerInsideSelectedOutline: boolean;
 };
 
-export const getEditorOutlineSelectionInteraction = ({
+export const getCanvasOutlineSelectionInteraction = ({
 	shiftKey,
 	metaKey,
 	ctrlKey,
@@ -27,7 +27,7 @@ export const getEditorOutlineSelectionInteraction = ({
  * Hosts with dragging defer the selection until pointer release when requested;
  * hosts without dragging can apply every requested selection immediately.
  */
-export const handleEditorOutlinePointerDown = ({
+export const handleCanvasOutlinePointerDown = ({
 	event,
 	polygon,
 	hasTarget,
@@ -53,7 +53,7 @@ export const handleEditorOutlinePointerDown = ({
 	readonly containsSelection: boolean;
 	readonly translateWithCommandKey: boolean;
 	readonly isMac: boolean;
-}): EditorOutlinePointerDownDecision | null => {
+}): CanvasOutlinePointerDownDecision | null => {
 	if (event.button !== 0 || !hasTarget) {
 		return null;
 	}
@@ -67,7 +67,7 @@ export const handleEditorOutlinePointerDown = ({
 		(isMac ? event.metaKey : event.ctrlKey);
 	const interaction = temporaryTranslate
 		? {shiftKey: false, toggleKey: false}
-		: getEditorOutlineSelectionInteraction(event);
+		: getCanvasOutlineSelectionInteraction(event);
 	const shouldUpdateSelection =
 		!selected || interaction.shiftKey || interaction.toggleKey;
 	const ownerSvg = polygon?.ownerSVGElement;

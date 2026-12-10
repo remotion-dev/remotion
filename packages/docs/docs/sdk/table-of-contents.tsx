@@ -6,8 +6,8 @@ export const TableOfContents: React.FC = () => {
 	return (
 		<div>
 			<Grid>
-				<TOCItem link="/docs/sdk/editor-provider">
-					<strong>{'<EditorProvider>'}</strong>
+				<TOCItem link="/docs/sdk/canvas">
+					<strong>{'<Canvas>'}</strong>
 					<div>Preview a composition with selectable, movable outlines</div>
 				</TOCItem>
 				<TOCItem link="/docs/sdk/create-editor-controller">

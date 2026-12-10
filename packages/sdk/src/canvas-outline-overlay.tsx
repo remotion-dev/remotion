@@ -10,43 +10,43 @@ import React, {
 	useState,
 } from 'react';
 import {Internals, type GetDragOverrides, type TSequence} from 'remotion';
+import {CanvasOutlinePolygon} from './canvas-outline-polygon';
+import {CanvasOutlineSnapLines} from './canvas-outline-snap-lines';
 import type {EditorController} from './editor-controller';
-import {EditorOutlinePolygon} from './editor-outline-polygon';
-import {EditorOutlineSnapLines} from './editor-outline-snap-lines';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import {useEditorHover, useEditorSequenceHover} from './hover';
 import {getKeyframeDisplayOffset} from './keyframe-frames';
-import type {EditorOutline} from './outline-geometry';
-import {scaleEditorOutline} from './outline-geometry';
-import {handleEditorOutlinePointerDown} from './outline-interaction';
+import type {CanvasOutline} from './outline-geometry';
+import {scaleCanvasOutline} from './outline-geometry';
+import {handleCanvasOutlinePointerDown} from './outline-interaction';
 import {
-	getEditorOutlineSnapTargets,
-	type EditorOutlineSnapPoint,
+	getCanvasOutlineSnapTargets,
+	type CanvasOutlineSnapPoint,
 } from './outline-snap';
 import {
-	getEditorActiveOutlineTargets,
-	getEditorOutlineActivity,
-	getEditorOutlineLayoutTargets,
-	getEditorSelectableOutlines,
+	getCanvasActiveOutlineTargets,
+	getCanvasOutlineActivity,
+	getCanvasOutlineLayoutTargets,
+	getCanvasSelectableOutlines,
 	getEditorSelectedSequenceKeys,
 	getEditorSequenceKeysContainingSelection,
-	getEditorVisibleOutlineTargets,
-	type EditorOutlineLayoutTarget,
-	type EditorSelectableOutline,
+	getCanvasVisibleOutlineTargets,
+	type CanvasOutlineLayoutTarget,
+	type CanvasSelectableOutline,
 } from './outline-targets';
 import {
-	applyEditorOutlineTranslateDelta,
+	applyCanvasOutlineTranslateDelta,
 	editorTranslateFieldKey,
-	clearEditorOutlineOptimisticValues,
-	createEditorOutlineTranslateSession,
-	getEditorOutlineNudgeDeltas,
-	getEditorOutlineNudgeDirection,
-	getEditorOutlineTranslateDragChanges,
-	getEditorOutlineTranslateDragStates,
-	startEditorOutlineTranslateDrag,
-	type EditorOutlineDragChange,
-	type EditorOutlineTranslateSession,
-	type EditorOutlineTranslateTarget,
+	clearCanvasOutlineOptimisticValues,
+	createCanvasOutlineTranslateSession,
+	getCanvasOutlineNudgeDeltas,
+	getCanvasOutlineNudgeDirection,
+	getCanvasOutlineTranslateDragChanges,
+	getCanvasOutlineTranslateDragStates,
+	startCanvasOutlineTranslateDrag,
+	type CanvasOutlineDragChange,
+	type CanvasOutlineTranslateSession,
+	type CanvasOutlineTranslateTarget,
 } from './outline-translate-drag';
 import {
 	getEditorSequenceSelectionKey,
@@ -60,7 +60,7 @@ import type {
 	EditorSequencePropStatusResolver,
 } from './sequence-props-change';
 import {timelineSequenceNodePathToKey} from './timeline-sequence-node-path-to-key';
-import {useEditorOutlines} from './use-editor-outlines';
+import {useCanvasOutlines} from './use-canvas-outlines';
 import {useEditorRuntimeValueSnapshots} from './use-runtime-value-snapshots';
 import {useSyncExternalStore} from './use-sync-external-store';
 
@@ -75,7 +75,7 @@ const overlayStyle: React.CSSProperties = {
 	outline: 'none',
 };
 
-type OverlayTranslateTarget = EditorOutlineTranslateTarget & {
+type OverlayTranslateTarget = CanvasOutlineTranslateTarget & {
 	readonly nodePathInfo: SequenceNodePathInfo;
 };
 
@@ -85,7 +85,7 @@ const getOverlayTranslateTarget = ({
 	getPropStatuses,
 	frame,
 }: {
-	readonly selectableOutline: EditorSelectableOutline;
+	readonly selectableOutline: CanvasSelectableOutline;
 	readonly getDragOverrides: GetDragOverrides;
 	readonly getPropStatuses: EditorSequencePropStatusResolver | null;
 	readonly frame: number;
@@ -155,8 +155,8 @@ const getOverlayTranslateTarget = ({
 };
 
 const toSequencePropChanges = (
-	changes: readonly EditorOutlineDragChange[],
-	session: EditorOutlineTranslateSession<OverlayTranslateTarget>,
+	changes: readonly CanvasOutlineDragChange[],
+	session: CanvasOutlineTranslateSession<OverlayTranslateTarget>,
 ): EditorSequencePropChange[] => {
 	const targetsByKey = new Map(
 		session.dragStates.map((dragState) => [dragState.key, dragState.target]),
@@ -184,8 +184,8 @@ const toSequencePropChanges = (
 };
 
 type MeasuredOutlines = {
-	readonly targets: readonly EditorOutlineLayoutTarget[];
-	readonly outlinesByKey: ReadonlyMap<string, EditorOutline>;
+	readonly targets: readonly CanvasOutlineLayoutTarget[];
+	readonly outlinesByKey: ReadonlyMap<string, CanvasOutline>;
 };
 
 // Shared by every outline of the overlay; stable so outlines only re-render
@@ -202,23 +202,23 @@ type OverlayEditing = {
 		typeof Internals.VisualModeSettersContext
 	>['clearDragOverrides'];
 	readonly getTranslateTarget: (
-		selectableOutline: EditorSelectableOutline,
+		selectableOutline: CanvasSelectableOutline,
 	) => OverlayTranslateTarget | null;
 	/** The selected sources, including instances outside the current frame. */
 	readonly getSelectedTranslateTargets: () => OverlayTranslateTarget[];
-	readonly getSelectedOutlines: () => readonly EditorOutline[];
-	readonly getSnapTargets: () => ReturnType<typeof getEditorOutlineSnapTargets>;
+	readonly getSelectedOutlines: () => readonly CanvasOutline[];
+	readonly getSnapTargets: () => ReturnType<typeof getCanvasOutlineSnapTargets>;
 	readonly onDraggingChange: (dragging: boolean) => void;
 	readonly onSnapPointsChange: (
-		snapPoints: readonly EditorOutlineSnapPoint[],
+		snapPoints: readonly CanvasOutlineSnapPoint[],
 	) => void;
 	readonly commitChanges: (
-		changes: readonly EditorOutlineDragChange[],
-		session: EditorOutlineTranslateSession<OverlayTranslateTarget>,
+		changes: readonly CanvasOutlineDragChange[],
+		session: CanvasOutlineTranslateSession<OverlayTranslateTarget>,
 	) => void;
 };
 
-const EditorOutlineElement = React.memo(
+const CanvasOutlineElement = React.memo(
 	({
 		controller,
 		containerRef,
@@ -230,8 +230,8 @@ const EditorOutlineElement = React.memo(
 	}: {
 		readonly controller: EditorController;
 		readonly containerRef: RefObject<SVGSVGElement | null>;
-		readonly outline: EditorOutline;
-		readonly target: EditorOutlineLayoutTarget;
+		readonly outline: CanvasOutline;
+		readonly target: CanvasOutlineLayoutTarget;
 		readonly selectableItems: readonly EditorSelectionItem[];
 		readonly dragging: boolean;
 		readonly editing: OverlayEditing;
@@ -253,7 +253,7 @@ const EditorOutlineElement = React.memo(
 		);
 		const onPointerDown = useCallback(
 			(event: React.PointerEvent<SVGPolygonElement>) => {
-				const decision = handleEditorOutlinePointerDown({
+				const decision = handleCanvasOutlinePointerDown({
 					event,
 					polygon: event.currentTarget,
 					hasTarget: true,
@@ -304,7 +304,7 @@ const EditorOutlineElement = React.memo(
 					return;
 				}
 
-				const dragStates = getEditorOutlineTranslateDragStates({
+				const dragStates = getCanvasOutlineTranslateDragStates({
 					dragTargets,
 					getDragOverrides: editing.getDragOverrides,
 					timelinePosition: editing.getCurrentFrame(),
@@ -317,7 +317,7 @@ const EditorOutlineElement = React.memo(
 					return;
 				}
 
-				startEditorOutlineTranslateDrag({
+				startCanvasOutlineTranslateDrag({
 					event,
 					captureTarget: event.currentTarget,
 					dragStates,
@@ -364,7 +364,7 @@ const EditorOutlineElement = React.memo(
 			],
 		);
 		return (
-			<EditorOutlinePolygon
+			<CanvasOutlinePolygon
 				outline={outline}
 				directlySelected={target.selected}
 				data-selected={target.selected}
@@ -382,7 +382,7 @@ const EditorOutlineElement = React.memo(
 
 // Only this leaf subscribes to the frame. An idle, unselected editor does not
 // measure its composition or render its layer list on every playback frame.
-const ActiveEditorOutlines = React.memo(
+const ActiveCanvasOutlines = React.memo(
 	({
 		controller,
 		containerRef,
@@ -400,7 +400,7 @@ const ActiveEditorOutlines = React.memo(
 		readonly containerRef: RefObject<SVGSVGElement | null>;
 		readonly contentRoot: HTMLElement;
 		readonly scale: number;
-		readonly selectableOutlines: readonly EditorSelectableOutline[];
+		readonly selectableOutlines: readonly CanvasSelectableOutline[];
 		readonly sequences: readonly TSequence[];
 		readonly selectableItems: readonly EditorSelectionItem[];
 		readonly measureAll: boolean;
@@ -426,7 +426,7 @@ const ActiveEditorOutlines = React.memo(
 			hover?.source === 'timeline' ? hover.nodePathKey : null;
 		const activeLayers = useMemo(
 			() =>
-				getEditorActiveOutlineTargets({
+				getCanvasActiveOutlineTargets({
 					targets: selectableOutlines,
 					selectedSequenceKeys,
 					sequenceKeysContainingSelection,
@@ -465,8 +465,8 @@ const ActiveEditorOutlines = React.memo(
 		// re-measures the outlines after each preview.
 		const targets = useMemo(
 			() =>
-				getEditorOutlineLayoutTargets({
-					selectableOutlines: getEditorVisibleOutlineTargets({
+				getCanvasOutlineLayoutTargets({
+					selectableOutlines: getCanvasVisibleOutlineTargets({
 						targets: activeLayers,
 						timelinePosition: frame,
 					}),
@@ -519,7 +519,7 @@ const ActiveEditorOutlines = React.memo(
 			],
 		);
 		const {outlinesForRendering, outlinesByKey, targetsByKey} =
-			useEditorOutlines({
+			useCanvasOutlines({
 				contentRoot,
 				targets,
 				sequences,
@@ -534,11 +534,11 @@ const ActiveEditorOutlines = React.memo(
 				{outlinesForRendering.map((outline) => {
 					const target = targetsByKey.get(outline.key);
 					return target ? (
-						<EditorOutlineElement
+						<CanvasOutlineElement
 							key={outline.key}
 							controller={controller}
 							containerRef={containerRef}
-							outline={scaleEditorOutline(outline, scale)}
+							outline={scaleCanvasOutline(outline, scale)}
 							target={target}
 							selectableItems={selectableItems}
 							dragging={dragging}
@@ -551,7 +551,7 @@ const ActiveEditorOutlines = React.memo(
 	},
 );
 
-export const EditorOutlineOverlay = React.memo(
+export const CanvasOutlineOverlay = React.memo(
 	({
 		controller,
 		resolveSequenceNodePathInfo,
@@ -576,7 +576,7 @@ export const EditorOutlineOverlay = React.memo(
 		const [dragScale, setDragScale] = useState<number | null>(null);
 		const dragging = dragScale !== null;
 		const [snapPoints, setSnapPoints] = useState<
-			readonly EditorOutlineSnapPoint[]
+			readonly CanvasOutlineSnapPoint[]
 		>([]);
 		const tracks = useSyncExternalStore(
 			controller.timeline.subscribe,
@@ -609,7 +609,7 @@ export const EditorOutlineOverlay = React.memo(
 		);
 		const selectableOutlines = useMemo(
 			() =>
-				getEditorSelectableOutlines({
+				getCanvasSelectableOutlines({
 					tracks: resolvedTracks,
 					timelinePosition: null,
 					resolveSequenceNodePathInfo: null,
@@ -695,7 +695,7 @@ export const EditorOutlineOverlay = React.memo(
 		const editing = useMemo((): OverlayEditing => {
 			const getLatestOptimisticValues: GetDragOverrides = (nodePath) =>
 				latestRef.current.getDragOverrides(nodePath);
-			const getTranslateTarget = (selectableOutline: EditorSelectableOutline) =>
+			const getTranslateTarget = (selectableOutline: CanvasSelectableOutline) =>
 				getOverlayTranslateTarget({
 					selectableOutline,
 					getDragOverrides: getLatestOptimisticValues,
@@ -756,11 +756,11 @@ export const EditorOutlineOverlay = React.memo(
 						const outline = outlinesByKey.get(target.key);
 						return outline === undefined
 							? []
-							: [scaleEditorOutline(outline, scale)];
+							: [scaleCanvasOutline(outline, scale)];
 					});
 				},
 				getSnapTargets: () =>
-					getEditorOutlineSnapTargets({
+					getCanvasOutlineSnapTargets({
 						compositionWidth: latestRef.current.compositionWidth,
 						compositionHeight: latestRef.current.compositionHeight,
 						guides: [],
@@ -772,7 +772,7 @@ export const EditorOutlineOverlay = React.memo(
 				commitChanges: (changes, session) => {
 					const handler = latestRef.current.onChangeCommitted;
 					if (handler === null) {
-						clearEditorOutlineOptimisticValues({
+						clearCanvasOutlineOptimisticValues({
 							clearDragOverrides,
 							dragStates: session.dragStates,
 						});
@@ -793,7 +793,7 @@ export const EditorOutlineOverlay = React.memo(
 		// Arrow keys nudge the selection by one pixel, ten with Shift. The
 		// values are committed when the key is released.
 		const nudgeSessionRef =
-			useRef<EditorOutlineTranslateSession<OverlayTranslateTarget> | null>(
+			useRef<CanvasOutlineTranslateSession<OverlayTranslateTarget> | null>(
 				null,
 			);
 		const finishNudge = useCallback(() => {
@@ -803,12 +803,12 @@ export const EditorOutlineOverlay = React.memo(
 			}
 
 			nudgeSessionRef.current = null;
-			const changes = getEditorOutlineTranslateDragChanges({
+			const changes = getCanvasOutlineTranslateDragChanges({
 				dragStates: session.dragStates,
 				lastValues: session.lastValues,
 			});
 			if (changes.length === 0) {
-				clearEditorOutlineOptimisticValues({
+				clearCanvasOutlineOptimisticValues({
 					clearDragOverrides,
 					dragStates: session.dragStates,
 				});
@@ -827,7 +827,7 @@ export const EditorOutlineOverlay = React.memo(
 					return;
 				}
 
-				const direction = getEditorOutlineNudgeDirection(event.key);
+				const direction = getCanvasOutlineNudgeDirection(event.key);
 				if (
 					direction === null ||
 					event.altKey ||
@@ -842,14 +842,14 @@ export const EditorOutlineOverlay = React.memo(
 					nudgeSessionRef.current ??
 					(() => {
 						const dragTargets = editing.getSelectedTranslateTargets();
-						const dragStates = getEditorOutlineTranslateDragStates({
+						const dragStates = getCanvasOutlineTranslateDragStates({
 							dragTargets,
 							getDragOverrides: editing.getDragOverrides,
 							timelinePosition: editing.getCurrentFrame(),
 						});
 						return dragStates.length === 0
 							? null
-							: createEditorOutlineTranslateSession(dragStates);
+							: createCanvasOutlineTranslateSession(dragStates);
 					})();
 				if (session === null) {
 					return;
@@ -858,9 +858,9 @@ export const EditorOutlineOverlay = React.memo(
 				event.preventDefault();
 				event.stopPropagation();
 				nudgeSessionRef.current = session;
-				applyEditorOutlineTranslateDelta({
+				applyCanvasOutlineTranslateDelta({
 					session,
-					...getEditorOutlineNudgeDeltas({
+					...getCanvasOutlineNudgeDeltas({
 						deltaX: session.deltaX,
 						deltaY: session.deltaY,
 						direction,
@@ -874,7 +874,7 @@ export const EditorOutlineOverlay = React.memo(
 		const onKeyUp = useCallback(
 			(event: React.KeyboardEvent<SVGSVGElement>) => {
 				if (
-					getEditorOutlineNudgeDirection(event.key) === null ||
+					getCanvasOutlineNudgeDirection(event.key) === null ||
 					nudgeSessionRef.current === null
 				) {
 					return;
@@ -887,7 +887,7 @@ export const EditorOutlineOverlay = React.memo(
 			[finishNudge],
 		);
 
-		const {measurementActive, measureAllOutlines} = getEditorOutlineActivity({
+		const {measurementActive, measureAllOutlines} = getCanvasOutlineActivity({
 			canvasHovered: hovered,
 			dragging,
 			contextMenuOpen: false,
@@ -928,7 +928,7 @@ export const EditorOutlineOverlay = React.memo(
 				{measurementActive &&
 				container !== null &&
 				canvasContent?.rootRef.current ? (
-					<ActiveEditorOutlines
+					<ActiveCanvasOutlines
 						controller={controller}
 						containerRef={containerRef}
 						contentRoot={canvasContent.rootRef.current}
@@ -943,7 +943,7 @@ export const EditorOutlineOverlay = React.memo(
 					/>
 				) : null}
 				{dragScale === null ? null : (
-					<EditorOutlineSnapLines
+					<CanvasOutlineSnapLines
 						compositionHeight={compositionHeight}
 						compositionWidth={compositionWidth}
 						scale={dragScale}

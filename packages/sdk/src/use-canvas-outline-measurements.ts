@@ -1,29 +1,29 @@
 import {useCallback, useLayoutEffect, useRef, useState} from 'react';
 import {Internals} from 'remotion';
-import type {EditorOutline, EditorOutlineTarget} from './outline-geometry';
+import type {CanvasOutline, CanvasOutlineTarget} from './outline-geometry';
 import {
-	editorOutlinesAreEqual,
-	measureEditorOutlineTargets,
+	canvasOutlinesAreEqual,
+	measureCanvasOutlineTargets,
 } from './outline-measurement';
-import {getEditorOutlineNodes} from './outline-nodes';
+import {getCanvasOutlineNodes} from './outline-nodes';
 
-export const useEditorOutlineMeasurements = ({
+export const useCanvasOutlineMeasurements = ({
 	contentRoot,
 	targets,
 }: {
 	/** Observe composition mutations separately from the host's zoom and pan. */
 	readonly contentRoot: HTMLElement;
-	readonly targets: readonly EditorOutlineTarget[];
-}): readonly EditorOutline[] => {
+	readonly targets: readonly CanvasOutlineTarget[];
+}): readonly CanvasOutline[] => {
 	// Derived targets can change identity on every render. Keep only geometry in
 	// state so measuring in a layout effect cannot cause an update loop.
-	const [outlines, setOutlines] = useState<readonly EditorOutline[]>([]);
+	const [outlines, setOutlines] = useState<readonly CanvasOutline[]>([]);
 	const outlinesRef = useRef(outlines);
 	const latestUpdateRef = useRef<() => void>(() => undefined);
 	const resizeObserverRef = useRef<ResizeObserver | null>(null);
 	const observedElementsRef = useRef<ReadonlySet<Element>>(new Set());
 	const measuredNodesRef = useRef(
-		new Map<EditorOutlineTarget['ref'], readonly (Element | Text)[] | null>(),
+		new Map<CanvasOutlineTarget['ref'], readonly (Element | Text)[] | null>(),
 	);
 	const updateOutlines = useCallback(() => {
 		if (targets.length === 0) {
@@ -45,7 +45,7 @@ export const useEditorOutlineMeasurements = ({
 			nextObservedElements.add(contentRoot);
 
 			for (const target of targets) {
-				for (const node of getEditorOutlineNodes(target.ref)) {
+				for (const node of getCanvasOutlineNodes(target.ref)) {
 					const element =
 						node.nodeType === 1 ? (node as Element) : node.parentElement;
 					if (element !== null) {
@@ -69,14 +69,14 @@ export const useEditorOutlineMeasurements = ({
 			observedElementsRef.current = nextObservedElements;
 		}
 
-		const nextOutlines = measureEditorOutlineTargets(contentRoot, targets);
+		const nextOutlines = measureCanvasOutlineTargets(contentRoot, targets);
 		measuredNodesRef.current = new Map(
 			targets.map((target) => [
 				target.ref,
 				Internals.SequenceOutlineInternals.getNodes(target.ref),
 			]),
 		);
-		if (editorOutlinesAreEqual(outlinesRef.current, nextOutlines)) {
+		if (canvasOutlinesAreEqual(outlinesRef.current, nextOutlines)) {
 			return;
 		}
 

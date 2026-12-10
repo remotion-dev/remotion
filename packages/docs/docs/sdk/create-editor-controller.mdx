@@ -6,7 +6,7 @@ crumb: '@remotion/sdk'
 
 # createEditorController()<AvailableFrom v="4.0.527" />
 
-Creates a `EditorController` to share between [`<EditorProvider>`](/docs/sdk/editor-provider) and your editor UI. In React components, [`useEditorController()`](/docs/sdk/use-editor-controller) keeps one controller across renders.
+Creates a `EditorController` to share between [`<Canvas>`](/docs/sdk/canvas) and your editor UI. In React components, [`useEditorController()`](/docs/sdk/use-editor-controller) keeps one controller across renders.
 
 :::warning
 
@@ -26,13 +26,13 @@ The function takes no arguments.
 
 ### timeline
 
-An external store of `readonly TimelineTrackData[]`. Subscribe with `timeline.subscribe(listener)` and read with `timeline.getSnapshot()`. In React, pass both to `useSyncExternalStore()` as shown in the [overview](/docs/sdk/api#basic-example). Tracks are populated while the composition is mounted and cleared when `<EditorProvider>` unmounts.
+An external store of `readonly TimelineTrackData[]`. Subscribe with `timeline.subscribe(listener)` and read with `timeline.getSnapshot()`. In React, pass both to `useSyncExternalStore()` as shown in the [overview](/docs/sdk/api#basic-example). Tracks are populated while the composition is mounted and cleared when `<Canvas>` unmounts.
 
 Each track includes `sequence` registration data, `depth`, `nodePathInfo`, and timing fields such as `cascadedStart`, `localStart`, `keyframeDisplayOffset`, `keyframePlaybackRate`, and `sequenceFrameOffset`. The sequence's `from` and `duration` are its visible timeline range. `nodePathInfo` is `null` until a source identity is registered with [`setSequenceNodePaths()`](#setsequencenodepaths).
 
 #### sequence.controls<AvailableFrom v="4.0.529" />
 
-The interactivity data of the mounted element, or `null` for elements that do not register any. The `<EditorProvider>` populates it for built-in elements and for components wrapped with [`Interactive.create()`](/docs/interactive-create).
+The interactivity data of the mounted element, or `null` for elements that do not register any. The `<Canvas>` populates it for built-in elements and for components wrapped with [`Interactive.create()`](/docs/interactive-create).
 
 `schema` is the element's interactivity schema, describing the editable props, their types, ranges and defaults. `runtimeValues` is a store of the current prop values in dot notation, for example `style.opacity`; read it with `getSnapshot()` and `subscribe()`. `supportsEffects` tells whether effects can be added to the element, `componentIdentity` identifies the component and `overrideId` identifies the JSX element the sequence was created from. Sequences rendered from the same element, for example in a `.map()` loop, share an `overrideId`.
 
@@ -62,7 +62,7 @@ A `EditorHoverController` with `getSnapshot()`, `subscribe(listener)`, `setHover
 
 ### setSequenceNodePaths()<AvailableFrom v="4.0.530" />
 
-`setSequenceNodePaths(nodePaths)` tells the `<EditorProvider>` which source node each mounted sequence was created from. `nodePaths` is a `Record<string, SequencePropsSubscriptionKey>` keyed by `track.sequence.controls.overrideId`. Import the `SequencePropsSubscriptionKey` type from `remotion`; its `absolutePath` and `nodePath` identify the JSX node, as returned by [`getNodes()`](/docs/codemods/get-nodes). Pass empty arrays for `sequenceKeys` and `effectKeys`, and `track.sequence.controls.videoConfigValues` or `null` for `videoConfigValues`.
+`setSequenceNodePaths(nodePaths)` tells the `<Canvas>` which source node each mounted sequence was created from. `nodePaths` is a `Record<string, SequencePropsSubscriptionKey>` keyed by `track.sequence.controls.overrideId`. Import the `SequencePropsSubscriptionKey` type from `remotion`; its `absolutePath` and `nodePath` identify the JSX node, as returned by [`getNodes()`](/docs/codemods/get-nodes). Pass empty arrays for `sequenceKeys` and `effectKeys`, and `track.sequence.controls.videoConfigValues` or `null` for `videoConfigValues`.
 
 Afterwards, the affected tracks carry a `nodePathInfo` with that `sequenceSubscriptionKey`. Tracks rendered from the same source node are numbered through `index` and `numberOfSequencesWithThisNodePath`. [`getEditorSequenceNodePathInfo()`](/docs/sdk/get-editor-sequence-node-path-info) returns the registered identity, so selection and hover stay attached to the source node across remounts.
 
@@ -70,9 +70,9 @@ Passing an unchanged mapping is a no-op, so the function may be called from a `t
 
 ### queueSequenceNodePathRemappings()<AvailableFrom v="4.0.531" />
 
-`queueSequenceNodePathRemappings(remappings)` hands the `<EditorProvider>` the `nodePathRemappings` that a mutation of [`@remotion/codemods`](/docs/codemods#node-references) returned. `remappings` is an array of `{filePath, oldNodePath, newNodePath}` entries, where `filePath` matches the `absolutePath` of the registered node paths. A `null` old path is an insertion, a `null` new path a removal.
+`queueSequenceNodePathRemappings(remappings)` hands the `<Canvas>` the `nodePathRemappings` that a mutation of [`@remotion/codemods`](/docs/codemods#node-references) returned. `remappings` is an array of `{filePath, oldNodePath, newNodePath}` entries, where `filePath` matches the `absolutePath` of the registered node paths. A `null` old path is an insertion, a `null` new path a removal.
 
-Queue the remappings when you apply the edit to your project. The `<EditorProvider>` commits them when the next Fast Refresh update starts, immediately before React commits the refreshed tree, so the registered node paths and the [selection](#selection) never pair the new elements with the old paths. Studio's bundler, remotion.new and [`createBrowserBundleRuntime()`](/docs/browser-bundler/create-browser-bundle-runtime#applybundle) dispatch that event. Call `queueSequenceNodePathRemappings()` once per edit; the remappings of one edit are not chained with each other, only with those of earlier edits.
+Queue the remappings when you apply the edit to your project. The `<Canvas>` commits them when the next Fast Refresh update starts, immediately before React commits the refreshed tree, so the registered node paths and the [selection](#selection) never pair the new elements with the old paths. Studio's bundler, remotion.new and [`createBrowserBundleRuntime()`](/docs/browser-bundler/create-browser-bundle-runtime#applybundle) dispatch that event. Call `queueSequenceNodePathRemappings()` once per edit; the remappings of one edit are not chained with each other, only with those of earlier edits.
 
 ```tsx twoslash title="Applying an edit"
 // @moduleResolution: bundler
@@ -105,7 +105,7 @@ Selected items whose node was removed leave the selection, other selected items 
 
 Preview prop values on mounted sequences without changing the source. Optimistic values are applied to sequences that have a `nodePathInfo`, so register node paths first. They are kept while the composition stays mounted and are not persisted; write the final value to the source, for example with [`updateNodeProps()`](/docs/codemods/update-node-props), and clear the optimistic value once the update has been applied.
 
-The `<EditorProvider>` sets optimistic values itself while an outline is being [moved](/docs/sdk/editor-provider#onchangecommitted), and [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag) sets them while keyframes are dragged. Both leave them in place for you to clear after persisting. [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value) computes the value that previews any other keyframe change, such as a new easing.
+The `<Canvas>` sets optimistic values itself while an outline is being [moved](/docs/sdk/canvas#onchangecommitted), and [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag) sets them while keyframes are dragged. Both leave them in place for you to clear after persisting. [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value) computes the value that previews any other keyframe change, such as a new easing.
 
 #### set()
 
@@ -145,7 +145,7 @@ The `runtimeValues` of the track keep reporting the values from the source while
 
 ## See also
 
-- [`<EditorProvider>`](/docs/sdk/editor-provider)
+- [`<Canvas>`](/docs/sdk/canvas)
 - [`useEditorController()`](/docs/sdk/use-editor-controller)
 - [`useEditorSelection()`](/docs/sdk/use-editor-selection)
 - [`getEditorSequenceSourceLocation()`](/docs/sdk/get-editor-sequence-source-location)

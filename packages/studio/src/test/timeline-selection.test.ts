@@ -4280,7 +4280,7 @@ test('Canvas outline hit targets render nested sequences above parents', () => {
 	const refForOutline = {current: null};
 	const parentNodePathInfo = makeNodePathInfo(['body', 0], []);
 	const childNodePathInfo = makeNodePathInfo(['body', 0, 'children', 0], []);
-	const outlines = EditorInternals.getEditorSelectableOutlines({
+	const outlines = EditorInternals.getCanvasSelectableOutlines({
 		timelinePosition: 0,
 		tracks: calculate({
 			sequences: [
@@ -4327,7 +4327,7 @@ test('Canvas outlines exclude descendants of connected compositions', () => {
 	const connectedComposition = {
 		componentFromProps: ConnectedChild,
 	} as unknown as _InternalTypes['AnyComposition'];
-	const outlines = EditorInternals.getEditorSelectableOutlines({
+	const outlines = EditorInternals.getCanvasSelectableOutlines({
 		timelinePosition: 0,
 		tracks: calculate({
 			compositions: [connectedComposition],
@@ -4966,7 +4966,7 @@ test('Canvas outline hit targets exclude sequences hidden from the timeline', ()
 	const hiddenNodePathInfo = makeNodePathInfo(['body', 0], []);
 	const visibleNodePathInfo = makeNodePathInfo(['body', 1], []);
 	const childNodePathInfo = makeNodePathInfo(['body', 0, 'children', 0], []);
-	const outlines = EditorInternals.getEditorSelectableOutlines({
+	const outlines = EditorInternals.getCanvasSelectableOutlines({
 		timelinePosition: 0,
 		tracks: calculate({
 			sequences: [
@@ -5015,7 +5015,7 @@ test('Canvas outline hit targets exclude premounted and postmounted sequences', 
 	const premountedNodePathInfo = makeNodePathInfo(['body', 0], []);
 	const activeNodePathInfo = makeNodePathInfo(['body', 1], []);
 	const postmountedNodePathInfo = makeNodePathInfo(['body', 2], []);
-	const outlines = EditorInternals.getEditorSelectableOutlines({
+	const outlines = EditorInternals.getCanvasSelectableOutlines({
 		timelinePosition: 10,
 		tracks: calculate({
 			sequences: [

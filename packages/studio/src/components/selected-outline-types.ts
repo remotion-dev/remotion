@@ -1,12 +1,12 @@
 import {
 	EditorInternals,
-	type EditorOutlineCrop,
-	type EditorOutlineLayoutTarget,
-	type EditorOutlineTranslateDragState,
-	type EditorOutlineTranslatePropStatus,
-	type EditorOutlineTranslateSession,
-	type EditorOutlineTranslateTarget,
-	type EditorSelectableOutline,
+	type CanvasOutlineCrop,
+	type CanvasOutlineLayoutTarget,
+	type CanvasOutlineTranslateDragState,
+	type CanvasOutlineTranslatePropStatus,
+	type CanvasOutlineTranslateSession,
+	type CanvasOutlineTranslateTarget,
+	type CanvasSelectableOutline,
 } from '@remotion/sdk';
 import {
 	Internals,
@@ -28,13 +28,13 @@ export type SelectedOutlineContextMenuOpenHandler = () =>
 	| SelectedOutlineContextMenuOpenResult
 	| Promise<SelectedOutlineContextMenuOpenResult>;
 
-export type SelectedOutlineLayoutTarget = EditorOutlineLayoutTarget & {
+export type SelectedOutlineLayoutTarget = CanvasOutlineLayoutTarget & {
 	readonly selectedForCrop: boolean;
 	readonly selectedForRotation: boolean;
 	readonly selectedForTransformOrigin: boolean;
 	readonly selectedForUvHandles: boolean;
 	readonly transformOriginValue: string;
-	readonly crop: EditorOutlineCrop;
+	readonly crop: CanvasOutlineCrop;
 };
 
 export type SelectedOutlineTarget = SelectedOutlineLayoutTarget & {
@@ -135,8 +135,8 @@ export type SelectedOutlineCropDragTarget = {
 
 // The Studio knows how every translate prop is written, so the source status
 // is always available and the changes are saved through its connected client.
-export type SelectedOutlineDragTarget = EditorOutlineTranslateTarget & {
-	readonly propStatus: EditorOutlineTranslatePropStatus;
+export type SelectedOutlineDragTarget = CanvasOutlineTranslateTarget & {
+	readonly propStatus: CanvasOutlineTranslatePropStatus;
 	readonly clientId: string;
 };
 
@@ -243,7 +243,7 @@ export type SelectedOutlineRotationDragTarget = {
 };
 
 export type SelectedOutlineDragState =
-	EditorOutlineTranslateDragState<SelectedOutlineDragTarget>;
+	CanvasOutlineTranslateDragState<SelectedOutlineDragTarget>;
 
 export type SelectedOutlineScaleDragState = {
 	readonly defaultValue: string | null;
@@ -265,7 +265,7 @@ export type SelectedOutlineRotationDragState = {
 	readonly target: SelectedOutlineRotationDragTarget;
 };
 
-export type SequenceWithSelectedOutline = EditorSelectableOutline;
+export type SequenceWithSelectedOutline = CanvasSelectableOutline;
 
 export const {
 	editorTranslateFieldKey: translateFieldKey,
@@ -284,4 +284,4 @@ export const outlineContainer: React.CSSProperties = {
 export const emptyContextMenuValues: readonly ComboboxValue[] = [];
 
 export type SelectedOutlineKeyboardNudgeSession =
-	EditorOutlineTranslateSession<SelectedOutlineDragTarget>;
+	CanvasOutlineTranslateSession<SelectedOutlineDragTarget>;

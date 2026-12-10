@@ -69,12 +69,12 @@ import {
 import {propStatusHas3DTransformValue} from './Timeline/transform-3d-mode';
 
 const {
-	createEditorOutlineLayoutTargetLookup,
-	getEditorSelectableOutlines,
-	getEditorVisibleOutlineTargets,
-	getEditorActiveOutlineTargets,
-	getEditorOutlineActivity,
-	getEditorOutlineLayoutTargets,
+	createCanvasOutlineLayoutTargetLookup,
+	getCanvasSelectableOutlines,
+	getCanvasVisibleOutlineTargets,
+	getCanvasActiveOutlineTargets,
+	getCanvasOutlineActivity,
+	getCanvasOutlineLayoutTargets,
 } = EditorInternals;
 
 export {orderOutlinesForRendering};
@@ -192,12 +192,12 @@ const getCropDragFields = ({
 };
 
 type SelectableOutlines = Readonly<
-	ReturnType<typeof getEditorSelectableOutlines>
+	ReturnType<typeof getCanvasSelectableOutlines>
 >;
 
 type CalculateOutlineTargetsOptions = {
 	readonly getCanvasLayoutTargets:
-		| (() => ReturnType<typeof getEditorOutlineLayoutTargets>)
+		| (() => ReturnType<typeof getCanvasOutlineLayoutTargets>)
 		| null;
 	readonly mode: 'controls' | 'layout';
 	readonly runtimeValuesByStore: ReadonlyMap<
@@ -276,7 +276,7 @@ const calculateOutlineTargets = ({
 
 	const canvasLayoutTargets =
 		getCanvasLayoutTargets === null
-			? getEditorOutlineLayoutTargets({
+			? getCanvasOutlineLayoutTargets({
 					selectableOutlines,
 					selectedSequenceKeys,
 					sequenceKeysContainingSelection,
@@ -784,7 +784,7 @@ const ActiveSelectedOutlineOverlayUnmemoized: React.FC<
 	}, [getSelectableOutlines]);
 	const activeOutlineCandidates = useMemo(
 		() =>
-			getEditorActiveOutlineTargets({
+			getCanvasActiveOutlineTargets({
 				targets: selectableOutlines,
 				selectedSequenceKeys,
 				sequenceKeysContainingSelection,
@@ -803,8 +803,8 @@ const ActiveSelectedOutlineOverlayUnmemoized: React.FC<
 		() =>
 			// A selected instance outside the current frame must not activate its
 			// visible siblings. Recheck only the cached active sources after visibility.
-			getEditorActiveOutlineTargets({
-				targets: getEditorVisibleOutlineTargets({
+			getCanvasActiveOutlineTargets({
+				targets: getCanvasVisibleOutlineTargets({
 					targets: activeOutlineCandidates,
 					timelinePosition,
 				}),
@@ -947,7 +947,7 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 		// Resolve source identities once per sequence snapshot, on first demand.
 		// Playback only filters the cached candidates by their visible range.
 		let selectableOutlines: ReturnType<
-			typeof getEditorSelectableOutlines
+			typeof getCanvasSelectableOutlines
 		> | null = null;
 		return (timelinePosition: number | null) => {
 			if (
@@ -959,7 +959,7 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 				return [];
 			}
 
-			selectableOutlines ??= getEditorSelectableOutlines({
+			selectableOutlines ??= getCanvasSelectableOutlines({
 				tracks: calculateTimeline({
 					sequences,
 					overrideIdsToNodePaths: overrideIdToNodePathMappings,
@@ -970,7 +970,7 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 			});
 			return timelinePosition === null
 				? selectableOutlines
-				: getEditorVisibleOutlineTargets({
+				: getCanvasVisibleOutlineTargets({
 						targets: selectableOutlines,
 						timelinePosition,
 					});
@@ -1020,7 +1020,7 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 
 			return timelinePosition === null
 				? candidates
-				: getEditorVisibleOutlineTargets({
+				: getCanvasVisibleOutlineTargets({
 						targets: candidates,
 						timelinePosition,
 					});
@@ -1072,7 +1072,7 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 	const getSelectableOutlinesRef = useRef(getSelectableOutlines);
 	const selectableOutlinesCacheRef = useRef<{
 		readonly getSelectableOutlines: typeof getSelectableOutlines;
-		readonly selectableOutlines: ReturnType<typeof getEditorSelectableOutlines>;
+		readonly selectableOutlines: ReturnType<typeof getCanvasSelectableOutlines>;
 		readonly timelinePosition: number;
 	} | null>(null);
 	useLayoutEffect(() => {
@@ -1102,7 +1102,7 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 	const getLatestOutlineTargetByKey = useMemo(() => {
 		let cachedOutlines: SelectableOutlines | null = null;
 		let cachedLookup: ReturnType<
-			typeof createEditorOutlineLayoutTargetLookup
+			typeof createCanvasOutlineLayoutTargetLookup
 		> | null = null;
 		return (key: string) => {
 			const timelinePosition = getCurrentFrame();
@@ -1111,7 +1111,7 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 				getCanvasLayoutTargets: () => {
 					// Share only source metadata; controls below still read live values.
 					if (cachedOutlines !== selectableOutlines || cachedLookup === null) {
-						cachedLookup = createEditorOutlineLayoutTargetLookup({
+						cachedLookup = createCanvasOutlineLayoutTargetLookup({
 							selectableOutlines,
 							selectedSequenceKeys,
 							sequenceKeysContainingSelection,
@@ -1214,7 +1214,7 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 		[selectItem],
 	);
 	const {measurementActive, measureAllOutlines, hoveredTimelineNodePathKey} =
-		getEditorOutlineActivity({
+		getCanvasOutlineActivity({
 			canvasHovered,
 			dragging: draggingOutline,
 			contextMenuOpen: canvasContextMenuOpen,

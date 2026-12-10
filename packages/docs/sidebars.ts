@@ -2192,7 +2192,7 @@ const sidebars: SidebarsConfig = {
 				id: 'sdk/index',
 			},
 			items: [
-				'sdk/editor-provider',
+				'sdk/canvas',
 				'sdk/create-editor-controller',
 				'sdk/use-editor-controller',
 				'sdk/create-editor-selection-controller',

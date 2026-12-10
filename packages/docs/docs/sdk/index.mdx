@@ -20,16 +20,16 @@ _Experimental API_: This package is not stable. Its public API may change withou
 
 <Installation pkg="@remotion/sdk" />
 
-[`<EditorProvider>`](/docs/sdk/editor-provider) wraps a [`<Player>`](/docs/player/player), so install [`@remotion/player`](/docs/player/installation) as well. Keep the Remotion packages on the same version.
+[`<Canvas>`](/docs/sdk/canvas) wraps a [`<Player>`](/docs/player/player), so install [`@remotion/player`](/docs/player/installation) as well. Keep the Remotion packages on the same version.
 
 ## Basic example
 
-Wrap the `<Player>` in a [`<EditorProvider>`](/docs/sdk/editor-provider) and pass the same controller to it and your layer list. Hover and selection on the composition are enabled by default.
+Wrap the `<Player>` in a [`<Canvas>`](/docs/sdk/canvas) and pass the same controller to it and your layer list. Hover and selection on the composition are enabled by default.
 
 ```tsx title="Editor.tsx"
 import {Player} from '@remotion/player';
 import {
-  EditorProvider,
+  Canvas,
   getEditorSelectionItemKey,
   getEditorSequenceNodePathInfo,
   useEditorController,
@@ -93,7 +93,7 @@ export const Editor = () => {
 
   return (
     <>
-      <EditorProvider controller={controller}>
+      <Canvas controller={controller}>
         <Player
           component={Video}
           compositionWidth={1920}
@@ -101,7 +101,7 @@ export const Editor = () => {
           durationInFrames={150}
           fps={30}
         />
-      </EditorProvider>
+      </Canvas>
       <div>
         {tracks.map((track) => (
           <Layer
@@ -118,7 +118,7 @@ export const Editor = () => {
 };
 ```
 
-The timeline contains registered [`<Sequence>`](/docs/sequence) and other sequence tracks from the mounted composition. The `<EditorProvider>` does not edit source files or provide timeline controls; your interface owns those actions.
+The timeline contains registered [`<Sequence>`](/docs/sequence) and other sequence tracks from the mounted composition. The `<Canvas>` does not edit source files or provide timeline controls; your interface owns those actions.
 
 For a timeline reorder gesture, [`getEditorSequenceReorderSelection()`](/docs/sdk/get-editor-sequence-reorder-selection) chooses the dragged sequence group. [`getEditorSequenceReorderInsertionIndex()`](/docs/sdk/get-editor-sequence-reorder-insertion-index) identifies valid drop positions. Persist the result with [`reorderNodes()`](/docs/codemods/reorder-nodes).
 
@@ -126,17 +126,17 @@ For a timeline reorder gesture, [`getEditorSequenceReorderSelection()`](/docs/sd
 
 The built-in [`getEditorSequenceNodePathInfo()`](/docs/sdk/get-editor-sequence-node-path-info) uses a source identity when available. Otherwise it falls back to a mounted sequence ID, which can change after a remount.
 
-If your editor has the source code, register the source node of each sequence with [`setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths). For projects compiled with [`@remotion/browser-bundler`](/docs/browser-bundler), [`getEditorSequenceSourceLocation()`](/docs/sdk/get-editor-sequence-source-location) returns the file and position of each sequence's JSX element, which [`getNodes()`](/docs/codemods/get-nodes) maps to a node path. Alternatively, pass a custom `resolveSequenceNodePathInfo` to `<EditorProvider>` and use the same resolver for layer items. Return `null` for tracks that should not be selectable.
+If your editor has the source code, register the source node of each sequence with [`setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths). For projects compiled with [`@remotion/browser-bundler`](/docs/browser-bundler), [`getEditorSequenceSourceLocation()`](/docs/sdk/get-editor-sequence-source-location) returns the file and position of each sequence's JSX element, which [`getNodes()`](/docs/codemods/get-nodes) maps to a node path. Alternatively, pass a custom `resolveSequenceNodePathInfo` to `<Canvas>` and use the same resolver for layer items. Return `null` for tracks that should not be selectable.
 
 An outline requires a registered DOM element. A `<Sequence layout="none">` has no outline of its own.
 
 ## Editing
 
-The `<EditorProvider>` exposes the [`controls`](/docs/sdk/create-editor-controller#sequencecontrols) of each mounted element: its interactivity schema and current prop values. Use them to build an inspector, and write changes to the source with [`@remotion/codemods`](/docs/codemods).
+The `<Canvas>` exposes the [`controls`](/docs/sdk/create-editor-controller#sequencecontrols) of each mounted element: its interactivity schema and current prop values. Use them to build an inspector, and write changes to the source with [`@remotion/codemods`](/docs/codemods).
 
 While a value is being dragged, [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues) previews it on the canvas immediately. Persist the final value when the gesture ends, then clear the optimistic value.
 
-Pass [`onChangeCommitted`](/docs/sdk/editor-provider#onchangecommitted) to `<EditorProvider>` to let users move elements by dragging their outlines or pressing the arrow keys. The `<EditorProvider>` previews the movement itself and reports the final `style.translate` values to the callback. With [`getSequencePropStatuses`](/docs/sdk/editor-provider#getsequencepropstatuses), it respects how the source is written: computed values cannot be moved and keyframed values receive a keyframe.
+Pass [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) to `<Canvas>` to let users move elements by dragging their outlines or pressing the arrow keys. The `<Canvas>` previews the movement itself and reports the final `style.translate` values to the callback. With [`getSequencePropStatuses`](/docs/sdk/canvas#getsequencepropstatuses), it respects how the source is written: computed values cannot be moved and keyframed values receive a keyframe.
 
 ## Keyframes<AvailableFrom v="4.0.530" />
 

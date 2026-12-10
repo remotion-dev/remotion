@@ -52,10 +52,10 @@ import {useAddEffect} from './use-add-effect';
 import {canApplyEffects} from './use-prepare-html-in-canvas-wrap';
 
 const {
-	EditorOutlinePolygon,
-	getEditorOutlineTranslateDragStates,
-	handleEditorOutlinePointerDown,
-	startEditorOutlineTranslateDrag,
+	CanvasOutlinePolygon,
+	getCanvasOutlineTranslateDragStates,
+	handleCanvasOutlinePointerDown,
+	startCanvasOutlineTranslateDrag,
 } = EditorInternals;
 
 export const SELECTED_OUTLINE_KEY_ATTR =
@@ -182,7 +182,7 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 	const onPointerDown = React.useCallback(
 		(event: React.PointerEvent<SVGPolygonElement>) => {
 			const target = getTarget();
-			const decision = handleEditorOutlinePointerDown({
+			const decision = handleCanvasOutlinePointerDown({
 				event,
 				polygon: polygonRef.current,
 				hasTarget: target !== undefined,
@@ -251,10 +251,10 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 					],
 			});
 			stopPointerSessionRef.current = startEscapeCancelableSession((onEnd) =>
-				startEditorOutlineTranslateDrag({
+				startCanvasOutlineTranslateDrag({
 					event,
 					captureTarget: event.currentTarget,
-					dragStates: getEditorOutlineTranslateDragStates({
+					dragStates: getCanvasOutlineTranslateDragStates({
 						dragTargets,
 						getDragOverrides: dragOverridesRef.current.getDragOverrides,
 						timelinePosition: getCurrentFrame(),
@@ -485,7 +485,7 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 	);
 
 	return (
-		<EditorOutlinePolygon
+		<CanvasOutlinePolygon
 			ref={polygonRef}
 			{...{
 				[PREVENT_CLEAR_SELECTION_ON_POINTER_DOWN_ATTR]: 'true',

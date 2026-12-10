@@ -36,17 +36,17 @@ Keep all Remotion packages on the same version.
 
 ## Mount a composition
 
-Render a [`<Player>`](/docs/player/player) and wrap it in a [`<EditorProvider>`](/docs/sdk/editor-provider), which takes a controller. Playback is controlled through the [ref of the `<Player>`](/docs/player/player#playerref).
+Render a [`<Player>`](/docs/player/player) and wrap it in a [`<Canvas>`](/docs/sdk/canvas), which takes a controller. Playback is controlled through the [ref of the `<Player>`](/docs/player/player#playerref).
 
 ```tsx title="Preview.tsx"
 import {Player} from '@remotion/player';
-import {EditorProvider, useEditorController} from '@remotion/sdk';
+import {Canvas, useEditorController} from '@remotion/sdk';
 import {Video} from './Video';
 
 export const Preview = () => {
   const controller = useEditorController();
   return (
-    <EditorProvider controller={controller}>
+    <Canvas controller={controller}>
       <Player
         component={Video}
         compositionWidth={1920}
@@ -54,14 +54,14 @@ export const Preview = () => {
         durationInFrames={150}
         fps={30}
       />
-    </EditorProvider>
+    </Canvas>
   );
 };
 ```
 
 ## Build panels from the controller
 
-The [controller](/docs/sdk/create-editor-controller) is the shared state of the editor. Pass the same one to the `<EditorProvider>` and to your panels.
+The [controller](/docs/sdk/create-editor-controller) is the shared state of the editor. Pass the same one to the `<Canvas>` and to your panels.
 
 - [`controller.timeline`](/docs/sdk/create-editor-controller#timeline) lists the mounted layers.
 - [`controller.selection`](/docs/sdk/create-editor-controller#selection) and [`controller.hover`](/docs/sdk/create-editor-controller#hover) stay in sync between the canvas and the panels.
@@ -128,11 +128,11 @@ controller.timeline.subscribe(linkLayers);
 
 ## Write changes to source code
 
-The SDK does not change files. The `<EditorProvider>` previews a gesture with [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues) and reports it once it ends, for example through [`onChangeCommitted`](/docs/sdk/editor-provider#onchangecommitted).
+The SDK does not change files. The `<Canvas>` previews a gesture with [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues) and reports it once it ends, for example through [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted).
 
 Your application passes the change and the current source to a function of [`@remotion/codemods`](/docs/codemods), which returns the new contents of the files that changed.
 
-For example, the user drags a title 40 pixels to the right. The `<EditorProvider>` reports a change with the key `style.translate` and the value `'40px 0px'`, and [`updateNodeProps()`](/docs/codemods/update-node-props) writes it into the JSX element:
+For example, the user drags a title 40 pixels to the right. The `<Canvas>` reports a change with the key `style.translate` and the value `'40px 0px'`, and [`updateNodeProps()`](/docs/codemods/update-node-props) writes it into the JSX element:
 
 ```diff title="src/Video.tsx"
 - <Title style={{position: 'absolute'}} />

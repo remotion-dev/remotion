@@ -1,4 +1,4 @@
 import {EditorInternals} from '@remotion/sdk';
 export const {
-	orderEditorOutlinesForRendering: orderOutlinesForRendering,
+	orderCanvasOutlinesForRendering: orderOutlinesForRendering,
 }: typeof EditorInternals = EditorInternals;

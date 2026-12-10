@@ -5,7 +5,7 @@ import {
 	type SelectedOutlineSnapPoint,
 } from './selected-outline-snap';
 
-const {EditorOutlineSnapLines} = EditorInternals;
+const {CanvasOutlineSnapLines} = EditorInternals;
 
 export type UpdateSelectedOutlineSnapPoints = (
 	snapPoints: readonly SelectedOutlineSnapPoint[],
@@ -18,7 +18,7 @@ export const SelectedOutlineSnapLines: React.FC<{
 	readonly snapPoints: readonly SelectedOutlineSnapPoint[];
 }> = ({compositionHeight, compositionWidth, scale, snapPoints}) => {
 	return (
-		<EditorOutlineSnapLines
+		<CanvasOutlineSnapLines
 			compositionHeight={compositionHeight}
 			compositionWidth={compositionWidth}
 			scale={scale}

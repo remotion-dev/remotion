@@ -7977,13 +7977,13 @@ export const articles = [
 		slug: 'sdk/applying-changes',
 	},
 	{
-		id: 'sdk/editor-provider',
-		title: '<EditorProvider>',
-		relativePath: 'docs/sdk/editor-provider.mdx',
-		compId: 'articles-docs-sdk-editor-provider',
+		id: 'sdk/canvas',
+		title: '<Canvas>',
+		relativePath: 'docs/sdk/canvas.mdx',
+		compId: 'articles-docs-sdk-canvas',
 		crumb: '@remotion/sdk',
 		noAi: false,
-		slug: 'sdk/editor-provider',
+		slug: 'sdk/canvas',
 	},
 	{
 		id: 'sdk/compiling-projects',

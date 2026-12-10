@@ -3,7 +3,7 @@ import {Player} from '@remotion/player';
 import {cleanup, render, waitFor} from '@testing-library/react';
 import React from 'react';
 import {Sequence} from 'remotion';
-import {EditorProvider, createEditorController} from '../index';
+import {Canvas, createEditorController} from '../index';
 
 afterEach(() => {
 	cleanup();
@@ -31,7 +31,7 @@ test('publishes the live timeline from the Player composition', async () => {
 	});
 
 	const view = render(
-		<EditorProvider controller={controller}>
+		<Canvas controller={controller}>
 			<Player
 				component={Composition}
 				inputProps={{showNestedSequence: false}}
@@ -44,7 +44,7 @@ test('publishes the live timeline from the Player composition', async () => {
 				initiallyMuted
 				acknowledgeRemotionLicense
 			/>
-		</EditorProvider>,
+		</Canvas>,
 	);
 
 	await waitFor(() => {
@@ -56,7 +56,7 @@ test('publishes the live timeline from the Player composition', async () => {
 	});
 
 	view.rerender(
-		<EditorProvider controller={controller}>
+		<Canvas controller={controller}>
 			<Player
 				component={Composition}
 				inputProps={{showNestedSequence: true}}
@@ -69,7 +69,7 @@ test('publishes the live timeline from the Player composition', async () => {
 				initiallyMuted
 				acknowledgeRemotionLicense
 			/>
-		</EditorProvider>,
+		</Canvas>,
 	);
 
 	await waitFor(() => {

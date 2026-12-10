@@ -1,5 +1,5 @@
 import {
-  EditorProvider,
+  Canvas,
   createEditorController,
   getEditorKeyframes,
 } from '@remotion/sdk';

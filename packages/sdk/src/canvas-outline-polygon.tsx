@@ -1,7 +1,7 @@
 import React, {forwardRef, memo, useCallback, useMemo} from 'react';
-import type {EditorOutline} from './outline-geometry';
+import type {CanvasOutline} from './outline-geometry';
 
-export type EditorOutlinePolygonProps = Omit<
+export type CanvasOutlinePolygonProps = Omit<
 	React.SVGProps<SVGPolygonElement>,
 	| 'ref'
 	| 'children'
@@ -15,7 +15,7 @@ export type EditorOutlinePolygonProps = Omit<
 	| 'onPointerEnter'
 	| 'onPointerLeave'
 > & {
-	readonly outline: EditorOutline;
+	readonly outline: CanvasOutline;
 	readonly directlySelected: boolean;
 	readonly dragging: boolean;
 	readonly visible: boolean;
@@ -26,8 +26,8 @@ export type EditorOutlinePolygonProps = Omit<
 };
 
 /** Shared outline geometry and hover behavior, with editing handlers supplied by the host. */
-export const EditorOutlinePolygon = memo(
-	forwardRef<SVGPolygonElement, EditorOutlinePolygonProps>(
+export const CanvasOutlinePolygon = memo(
+	forwardRef<SVGPolygonElement, CanvasOutlinePolygonProps>(
 		(
 			{
 				outline,

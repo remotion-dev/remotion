@@ -1,8 +1,8 @@
 import {
 	EditorInternals,
-	type EditorOutlineDragChange,
-	type EditorOutlineKeyframedDragChange,
-	type EditorOutlineStaticDragChange,
+	type CanvasOutlineDragChange,
+	type CanvasOutlineKeyframedDragChange,
+	type CanvasOutlineStaticDragChange,
 } from '@remotion/sdk';
 import type {
 	CanUpdateSequencePropStatus,
@@ -99,14 +99,14 @@ export const getSelectedOutlineActiveSchema = ({
 // Moving outlines is shared with @remotion/sdk; the Studio adds scale,
 // rotation, crop and transform-origin editing on top.
 export const {
-	isEditorOutlineDragPastThreshold: isSelectedOutlineDragPastThreshold,
-	clearEditorOutlineOptimisticValues: clearSelectedOutlineDragOverrides,
+	isCanvasOutlineDragPastThreshold: isSelectedOutlineDragPastThreshold,
+	clearCanvasOutlineOptimisticValues: clearSelectedOutlineDragOverrides,
 }: typeof EditorInternals = EditorInternals;
 
-export type SelectedOutlineStaticDragChange = EditorOutlineStaticDragChange;
+export type SelectedOutlineStaticDragChange = CanvasOutlineStaticDragChange;
 export type SelectedOutlineKeyframedDragChange =
-	EditorOutlineKeyframedDragChange;
-export type SelectedOutlineDragChange = EditorOutlineDragChange;
+	CanvasOutlineKeyframedDragChange;
+export type SelectedOutlineDragChange = CanvasOutlineDragChange;
 
 export type SelectedOutlineCropValues = Record<
 	SelectedOutlineCropFieldKey,
