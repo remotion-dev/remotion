@@ -85,10 +85,10 @@ class PlanarAudioQueue {
 class StreamingTimeStretcher {
 	private readonly numberOfChannels: number;
 	private readonly factor: number;
-	private readonly hopSize: number;
-	private readonly windowSize: number;
-	private readonly searchRadius: number;
-	private readonly analysisHop: number;
+	private hopSize: number;
+	private windowSize: number;
+	private searchRadius: number;
+	private analysisHop: number;
 	private input: PlanarAudio;
 	private inputLength = 0;
 	private output: PlanarAudio;
@@ -141,7 +141,7 @@ class StreamingTimeStretcher {
 
 		this.inputLength += length;
 		this.totalInputFrames += length;
-		this.process();
+		this.process(null);
 		return this.drainFinalizedOutput();
 	}
 
@@ -221,9 +221,12 @@ class StreamingTimeStretcher {
 		return bestPosition;
 	}
 
-	private process() {
+	private process(targetLength: number | null) {
 		if (!this.initialized) {
-			if (this.inputLength < this.windowSize + this.searchRadius) {
+			if (
+				targetLength === null &&
+				this.inputLength < this.windowSize + this.searchRadius
+			) {
 				return;
 			}
 
@@ -240,8 +243,11 @@ class StreamingTimeStretcher {
 		while (true) {
 			const expectedPosition = this.analysisPosition + this.analysisHop;
 			if (
-				expectedPosition + this.searchRadius + this.windowSize >
-				this.inputLength
+				targetLength !== null
+					? this.totalOutputFrames + this.synthesisPosition + this.hopSize >=
+						targetLength
+					: expectedPosition + this.searchRadius + this.windowSize >
+						this.inputLength
 			) {
 				break;
 			}
@@ -252,7 +258,10 @@ class StreamingTimeStretcher {
 				requiredLength: nextSynthesisPosition + this.windowSize,
 			});
 			const bestPosition = this.findBestAnalysisPosition({
-				expectedPosition,
+				expectedPosition:
+					targetLength !== null
+						? Math.min(expectedPosition, this.inputLength - this.windowSize)
+						: expectedPosition,
 				nextSynthesisPosition,
 			});
 
@@ -323,36 +332,27 @@ class StreamingTimeStretcher {
 
 		this.finalized = true;
 		const targetLength = Math.round(this.totalInputFrames * this.factor);
-		const padding = makePlanarAudio(
-			this.numberOfChannels,
-			this.windowSize + this.searchRadius * 2,
+		if (this.inputLength < 2) {
+			return this.input.map((channel) =>
+				new Float32Array(targetLength).fill(channel[0]),
+			);
+		}
+
+		if (!this.initialized && this.inputLength < this.windowSize) {
+			// Leave real samples available for the overlap search on short clips.
+			this.hopSize = Math.max(1, Math.floor(this.inputLength / 4));
+			this.windowSize = this.hopSize * 2;
+			this.searchRadius = this.hopSize;
+			this.analysisHop = this.hopSize / this.factor;
+		}
+
+		// Finish the requested length using real analysis windows. Zero padding
+		// here can become part of the signal, muting the tail of short clips.
+		const remaining = Math.max(0, targetLength - this.totalOutputFrames);
+		this.process(targetLength);
+		return this.drainFinalizedOutput().map((channel) =>
+			channel.subarray(0, remaining),
 		);
-		this.input = ensurePlanarCapacity({
-			buffers: this.input,
-			requiredLength: this.inputLength + padding[0].length,
-		});
-		for (let channel = 0; channel < this.numberOfChannels; channel++) {
-			this.input[channel].set(padding[channel], this.inputLength);
-		}
-
-		this.inputLength += padding[0].length;
-		this.process();
-		const finalized = this.drainFinalizedOutput();
-		const remaining = Math.max(
-			0,
-			targetLength - this.totalOutputFrames + finalized[0].length,
-		);
-
-		if (finalized[0].length >= remaining) {
-			return finalized.map((channel) => channel.slice(0, remaining));
-		}
-
-		const result = makePlanarAudio(this.numberOfChannels, remaining);
-		for (let channel = 0; channel < this.numberOfChannels; channel++) {
-			result[channel].set(finalized[channel]);
-		}
-
-		return result;
 	}
 }
 
