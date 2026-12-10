@@ -4,7 +4,7 @@ title: Transitions
 crumb: SDK
 ---
 
-Transitions are [`<TransitionSeries>`](/docs/transitions/transitionseries) from `@remotion/transitions`, written in the project's code. Projects import `@remotion/transitions` like any other dependency, see [Dependencies and assets](/docs/sdk/compiling-projects#dependencies-and-assets). The SDK has no transition API of its own. It reports each transition as a timeline track, and [`@remotion/codemods`](/docs/codemods) edits its timing.
+A transition is a [`<TransitionSeries.Transition>`](/docs/transitions/transitionseries) in the code of the project. The SDK has no transition API of its own. It reports each transition as a timeline track, and [`@remotion/codemods`](/docs/codemods) changes its duration and easing.
 
 :::warning
 
@@ -12,35 +12,50 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 :::
 
-## In the timeline
+## Showing transitions in a timeline
 
-Each `<TransitionSeries.Transition>` with a duration above 0 is a track in [`controller.timeline`](/docs/sdk/create-editor-controller#timeline). It covers the frames where the two scenes overlap.
+Each transition with a duration above 0 is a track in [`controller.timeline`](/docs/sdk/create-editor-controller#timeline). The track covers the frames in which the two scenes overlap.
 
-Transition tracks can be found by [`sequence.controls.componentIdentity`](/docs/sdk/create-editor-controller#sequencecontrols). Their `schema` has the editable fields `durationInFrames` and `easing`.
-
-```ts title="get-transitions.ts"
-const transitions = controller.timeline.getSnapshot().filter((track) => track.sequence.controls?.componentIdentity === 'dev.remotion.transitions.TransitionSeries.Transition');
+```ts twoslash title="get-transitions.ts"
+// @moduleResolution: bundler
+import type {EditorController} from '@remotion/sdk';
+declare const controller: EditorController;
+// ---cut---
+const transitions = controller.timeline.getSnapshot().filter((track) => {
+  return track.sequence.controls?.componentIdentity === 'dev.remotion.transitions.TransitionSeries.Transition';
+});
 ```
 
-## Editing transitions
+How a transition is drawn between its two clips is up to your timeline.
 
-[`getEditorSequenceSourceLocation()`](/docs/sdk/get-editor-sequence-source-location) returns the location of the `<TransitionSeries.Transition>` element, so [linking layers to source code](/docs/sdk/adding-to-your-app#link-layers-to-source-code) also links transitions.
+## Changing the duration or easing
 
-[`updateNodeProps()`](/docs/codemods/update-node-props#transition-timing) writes a new duration or easing into the transition's `linearTiming()` call:
+Pass `durationInFrames` or `easing` to [`updateNodeProps()`](/docs/codemods/update-node-props#transition-timing). It requires a transition that is [linked to its source](/docs/sdk/adding-to-your-app#link-layers-to-source-code).
 
-```ts title="set-transition-duration.ts"
+```ts twoslash title="set-transition-duration.ts"
+// @moduleResolution: bundler
+import type {CodemodProject} from '@remotion/codemods';
+import type {TimelineTrackData} from '@remotion/sdk';
+declare const getProject: () => CodemodProject;
+declare const commit: (project: CodemodProject) => Promise<void>;
+// ---cut---
 import {applyCodemodChanges, updateNodeProps} from '@remotion/codemods';
 
-// `nodePaths` is the record that linking layers built
-const {absolutePath, nodePath} = nodePaths[track.sequence.controls.overrideId];
+export const setTransitionDuration = async (track: TimelineTrackData, durationInFrames: number) => {
+  if (!track.nodePathInfo) {
+    return;
+  }
 
-const project = {rootDir: '/', files};
-const result = updateNodeProps({
-  project,
-  node: {filePath: absolutePath, nodePath},
-  props: {durationInFrames: 20},
-});
-files = applyCodemodChanges(project, result.changes).files;
+  const project = getProject();
+  const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
+  const result = updateNodeProps({
+    project,
+    node: {filePath: absolutePath, nodePath},
+    props: {durationInFrames},
+  });
+
+  await commit(applyCodemodChanges(project, result.changes));
+};
 ```
 
 ```diff title="src/Video.tsx"
@@ -51,25 +66,22 @@ files = applyCodemodChanges(project, result.changes).files;
   />
 ```
 
-Then compile the new files as in [Write changes to source code](/docs/sdk/adding-to-your-app#write-changes-to-source-code).
+`getProject()` and `commit()` are functions of your application, as in [Turning changes into code](/docs/sdk/applying-changes#example).
 
-`updateNodeProps()` only changes a duration or easing that is written inline in a [`linearTiming()`](/docs/transitions/timings/lineartiming) call. It rejects transitions that use [`springTiming()`](/docs/transitions/timings/springtiming) or a custom timing, and an easing that is stored in a variable. To check this before an edit, call [`getNodeProps()`](/docs/codemods/get-node-props#transition-timing) with `keys: ['durationInFrames', 'easing']`: an option that cannot be changed has `status: 'computed'`.
+## Transitions that cannot be edited
 
-[`deleteNodes()`](/docs/codemods/delete-nodes) on a `<TransitionSeries.Sequence>` also removes the `<TransitionSeries.Transition>` and [`<TransitionSeries.Overlay>`](/docs/transitions/transitionseries#transitionseriesoverlay) elements that would be left without a neighboring scene.
+Only a duration or easing that is written inline in a [`linearTiming()`](/docs/transitions/timings/lineartiming) call can be changed. `updateNodeProps()` throws for a transition with [`springTiming()`](/docs/transitions/timings/springtiming), a custom timing or an easing that is stored in a variable.
+
+To disable the field beforehand, call [`getNodeProps()`](/docs/codemods/get-node-props#transition-timing) with `keys: ['durationInFrames', 'easing']`. An option that cannot be changed has `status: 'computed'`.
 
 ## What your application builds
 
-The SDK and the codemods do not:
-
-- draw a transition between the clips it connects. The track has its own range, and your timeline decides how to show it.
-- limit a transition's duration to the length of the neighboring scenes. A transition that is longer than one of its scenes throws an error when the composition renders.
-- add a transition between two scenes or change its presentation. Your application edits the source for this.
+- Adding a transition between two scenes and changing its presentation. Your application edits the source for this.
+- Limiting the duration. A transition that is longer than one of its scenes throws an error when the composition renders.
 
 ## See also
 
 - [`<TransitionSeries>`](/docs/transitions/transitionseries)
-- [`linearTiming()`](/docs/transitions/timings/lineartiming)
-- [`getNodeProps()`](/docs/codemods/get-node-props)
 - [`updateNodeProps()`](/docs/codemods/update-node-props)
-- [`controller.timeline`](/docs/sdk/create-editor-controller#timeline)
-- [Adding the SDK to your app](/docs/sdk/adding-to-your-app)
+- [`getNodeProps()`](/docs/codemods/get-node-props)
+- [Editing properties](/docs/sdk/editing-properties)
