@@ -219,7 +219,7 @@ const AudioInner: React.FC<
 				_remotionInternalIsPremounting={premountingActive}
 				_remotionInternalIsPostmounting={postmountingActive}
 				name={name ?? '<Audio>'}
-				_remotionInternalDocumentationLink="https://www.remotion.dev/docs/media/audio"
+				documentationLink="https://www.remotion.dev/docs/media/audio"
 				controls={controls}
 				_remotionInternalLoopDisplay={loopDisplay}
 				showInTimeline={showInTimeline ?? true}
