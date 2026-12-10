@@ -1,0 +1,79 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-transitions.png
+title: Transitions
+crumb: SDK
+---
+
+Transitions are [`<TransitionSeries>`](/docs/transitions/transitionseries) from `@remotion/transitions`, written in the project's code. The SDK has no transition API of its own. It reports each transition as a timeline track, [`@remotion/codemods`](/docs/codemods) edits its timing, and your application draws it in its timeline.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## Using transitions in a project
+
+A project file can import `@remotion/transitions` without the package being installed in your application. [`@remotion/browser-bundler`](/docs/browser-bundler) resolves it through esm.sh at the same version as `remotion`, see [Dependencies and assets](/docs/sdk/compiling-projects#dependencies-and-assets).
+
+## In the timeline
+
+Each `<TransitionSeries.Transition>` with a duration above 0 is a track named `<TS.Transition>` under the series. It covers the frames where the two scenes overlap.
+
+Its [`sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols) belong to the `<TransitionSeries.Transition>` element: `componentIdentity` is `'dev.remotion.transitions.TransitionSeries.Transition'`, and `schema` has `durationInFrames` and `easing`.
+
+```ts title="get-transitions.ts"
+const transitions = controller.timeline.getSnapshot().filter((track) => track.sequence.controls?.componentIdentity === 'dev.remotion.transitions.TransitionSeries.Transition');
+```
+
+[`getEditorSequenceSourceLocation()`](/docs/sdk/get-editor-sequence-source-location) returns the location of the `<TransitionSeries.Transition>` element, so [linking layers to source code](/docs/sdk/adding-to-your-app#link-layers-to-source-code) also links transitions.
+
+## On the canvas
+
+A click inside a `<TransitionSeries>` selects the scene that is visible, not the series.
+
+## Editing the timing
+
+With `keys: ['durationInFrames', 'easing']`, [`getNodeProps()`](/docs/codemods/get-node-props#transition-timing) reports both values as static only for an inline [`linearTiming()`](/docs/transitions/timings/lineartiming) call. With [`springTiming()`](/docs/transitions/timings/springtiming) or a custom timing, they are computed.
+
+[`updateNodeProps()`](/docs/codemods/update-node-props#transition-timing) writes a new duration or easing into that `linearTiming()` call:
+
+```ts title="set-transition-duration.ts"
+import {updateNodeProps} from '@remotion/codemods';
+
+// `track` is a transition track that has been linked to source code
+const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
+
+const result = updateNodeProps({
+  project: {rootDir: '/', files},
+  node: {filePath: absolutePath, nodePath},
+  props: {durationInFrames: 20},
+});
+```
+
+```diff title="src/Video.tsx"
+  <TransitionSeries.Transition
+    presentation={fade()}
+-   timing={linearTiming({durationInFrames: 30})}
++   timing={linearTiming({durationInFrames: 20})}
+  />
+```
+
+[`deleteNodes()`](/docs/codemods/delete-nodes) on a `<TransitionSeries.Sequence>` also removes the transitions and overlays that would be left without a neighboring scene.
+
+## What your application builds
+
+The SDK and the codemods do not:
+
+- draw a transition between the clips it connects. The track has its own range, and your timeline decides how to show it.
+- limit a transition's duration to the length of the neighboring scenes. A transition that is longer than one of its scenes throws an error when the composition renders.
+- add a transition between two scenes or change its presentation. Your application edits the source for this.
+
+## See also
+
+- [`<TransitionSeries>`](/docs/transitions/transitionseries)
+- [`linearTiming()`](/docs/transitions/timings/lineartiming)
+- [`getNodeProps()`](/docs/codemods/get-node-props)
+- [`updateNodeProps()`](/docs/codemods/update-node-props)
+- [`controller.timeline`](/docs/sdk/create-editor-controller#timeline)
+- [Adding the SDK to your app](/docs/sdk/adding-to-your-app)

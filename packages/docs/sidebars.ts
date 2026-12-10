@@ -2191,6 +2191,7 @@ const sidebars: SidebarsConfig = {
 				'sdk/pointer-events-and-selection',
 				'sdk/dependencies',
 				'sdk/concurrent-edits',
+				'sdk/transitions',
 			],
 		},
 		{
