@@ -122,7 +122,7 @@ A page reload resets them. The files are still there after a reload if the store
 
 Browser storage keeps the files in one browser, for the origin that serves the editor. `?project=<name>` selects the project, and the default name is `default`. Other tabs that have the same project open receive each write through `subscribe()`.
 
-The template does not call [`navigator.storage.persist()`](https://developer.mozilla.org/en-US/docs/Web/API/StorageManager/persist), so the browser treats the files as best-effort data. It may delete them when storage runs low, and clearing the site data deletes them as well.
+The browser may delete these files when storage runs low, and clearing the site data deletes them as well. Projects that must not get lost belong on [a backend](#connecting-a-backend).
 
 ### Connecting a backend
 
