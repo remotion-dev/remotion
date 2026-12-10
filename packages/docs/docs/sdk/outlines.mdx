@@ -1,0 +1,72 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-outlines.png
+title: Outlines
+crumb: SDK
+---
+
+The [`<Canvas>`](/docs/sdk/canvas) of `@remotion/sdk` draws and measures the outlines on the composition. Your application does not render them. An outline is the shape over an element that the pointer hovers, selects and drags.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## How they are drawn
+
+The `<Canvas>` places an SVG overlay inside the [`<Player>`](/docs/player/player), above the composition. The overlay draws one outline per element.
+
+The [`interaction`](/docs/sdk/canvas#interaction) prop of `<Canvas>` turns the overlay on or off:
+
+- `'select'` (default): Outlines are drawn and the pointer selects elements.
+- `'interact'`: No overlay is rendered and the pointer reaches the composition.
+
+The color and the stroke of the outlines are fixed. There is no prop to restyle the outlines or to render them yourself.
+
+## When an outline is visible
+
+An outline is shown when one of these is true:
+
+- The element is selected. If the same JSX element is mounted several times, every instance is outlined.
+- The pointer hovers the element on the canvas.
+- Your application reports a hover for the element from a layer list, with [`useEditorSequenceHover()`](/docs/sdk/use-editor-sequence-hover) and the source `'timeline'`.
+
+```tsx title="LayerRow.tsx"
+const {onPointerEnter, onPointerLeave} = useEditorSequenceHover(controller.hover, nodePathInfo, 'timeline');
+```
+
+Only sequences that are active at the current frame are outlined.
+
+## How they are measured
+
+`remotion` tells which DOM element belongs to each [`<Sequence>`](/docs/sequence). `@remotion/sdk` measures that element relative to the composition, including CSS transforms. A rotated element gets a rotated outline.
+
+The outlines follow animations and values previewed with [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues), and they scale with the `<Player>`.
+
+## Which element is outlined
+
+By default, the outline of a `<Sequence>` is its wrapper element. For a `<Sequence layout="none">`, which has no wrapper, it is the bounding box of the top-level elements inside it.
+
+To outline a specific element, pass a ref to it as [`refForOutline`](/docs/sequence#refforoutline):
+
+```tsx title="MyVideo.tsx"
+const canvasRef = useRef<HTMLCanvasElement>(null);
+
+return (
+  <Sequence layout="none" refForOutline={canvasRef}>
+    <div>
+      <canvas ref={canvasRef} width={420} height={112} />
+    </div>
+  </Sequence>
+);
+```
+
+A sequence gets no outline if it has [`showInTimeline={false}`](/docs/sequence#showintimeline) or if the [`resolveSequenceNodePathInfo`](/docs/sdk/canvas#resolvesequencenodepathinfo) of `<Canvas>` returns `null` for its track.
+
+## See also
+
+- [`<Canvas>`](/docs/sdk/canvas)
+- [`useEditorSequenceHover()`](/docs/sdk/use-editor-sequence-hover)
+- [`useEditorSelection()`](/docs/sdk/use-editor-selection)
+- [`<Sequence>`](/docs/sequence)
+- [SDK overview](/docs/sdk/api)
