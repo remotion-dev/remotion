@@ -325,39 +325,6 @@ export const CheckerboardIcon: React.FC<StudioIconProps> = (props) => {
 	);
 };
 
-export const OutlineIcon: React.FC<StudioIconProps> = (props) => {
-	return (
-		<SvgIcon viewBox="0 0 512 512" {...props}>
-			<path
-				d="M64 64H448V448H64V64Z"
-				fill="none"
-				stroke="currentColor"
-				strokeWidth="36"
-			/>
-			{[
-				[16, 16],
-				[400, 16],
-				[16, 400],
-				[400, 400],
-			].map(([x, y]) => {
-				return (
-					<rect
-						key={`${x}-${y}`}
-						x={x}
-						y={y}
-						width="96"
-						height="96"
-						rx="24"
-						fill="#1f2428"
-						stroke="currentColor"
-						strokeWidth="32"
-					/>
-				);
-			})}
-		</SvgIcon>
-	);
-};
-
 export const MagnetIcon: React.FC<StudioIconProps> = (props) => {
 	return (
 		<SvgIcon viewBox="0 0 18 18" {...props}>
