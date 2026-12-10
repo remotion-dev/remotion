@@ -4,9 +4,7 @@ title: Optimistic updates
 crumb: SDK
 ---
 
-An optimistic update shows a new prop value on the mounted composition before the edited source code is compiled. The SDK shows the value through [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues). Your application writes the value to the source and clears the preview afterwards.
-
-[Applying changes](/docs/sdk/applying-changes) describes the full flow of an edit.
+An optimistic update shows a new prop value on the mounted composition before the edited source code is compiled. The SDK shows the value through [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues). Your application writes the value to the source and clears the preview after the new code is mounted, as described in [Applying changes](/docs/sdk/applying-changes).
 
 :::warning
 
@@ -19,36 +17,26 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 A call to `controller.optimisticValues.set(nodePathInfo, key, value)` shows up on the canvas if:
 
 - A [`<Canvas>`](/docs/sdk/canvas) wraps the `<Player>`. Without it, `set()` and `clear()` do nothing.
-- The node path of the element is registered with [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths).
-- `key` is a key of the element's interactivity schema in dot notation, such as `'style.opacity'`.
-- `value` is `{type: 'static', value}` or `{type: 'keyframed', status}`. A keyframed value is evaluated at the current frame.
+- The node path of the element is registered with [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths). Afterwards, the tracks and selection items of the element carry the `nodePathInfo` to pass.
 
-The preview does not check how the prop is written in the source. It also shows values that a codemod cannot write, for example for a prop whose value is computed. [`getSequencePropStatuses`](/docs/sdk/canvas#getsequencepropstatuses) only decides whether a move on the canvas starts.
+The preview does not check how the prop is written in the source. It also shows values that a codemod cannot write, for example for a prop whose value is computed.
 
 ## What cannot be previewed
 
-Adding, deleting, duplicating, reordering and splitting elements have no optimistic update. Before the new code is mounted, there is no element to address. The same applies to the parameters of effects, because the controller only takes props of a sequence.
-
-These changes appear once the new code is mounted.
+Adding, deleting, duplicating, reordering and splitting elements, and changing the parameters of [effects](/docs/effects/api), have no optimistic update. These changes appear only after the new code is mounted.
 
 ## Who sets and clears the values
 
-| Source                                                                                              | Sets the value              | Clears the value                                                                 |
-| --------------------------------------------------------------------------------------------------- | --------------------------- | -------------------------------------------------------------------------------- |
-| Moving or nudging an outline in `<Canvas>`                                                          | Yes                         | When the gesture ends without a change, or when no `onChangeCommitted` is passed |
-| [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag)                                 | Yes                         | When the drag is cancelled, did not move or cannot be applied                    |
-| [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value) | No, it only returns a value | No                                                                               |
-| Controls of your application, such as an inspector field or a trim handle                           | Your application            | Your application                                                                 |
+| Source                                                                                              | Sets the value              | Clears the value                                              |
+| --------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------- |
+| Moving or nudging an outline in `<Canvas>`                                                          | Yes                         | When the gesture ends without a change                        |
+| [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag)                                 | Yes                         | When the drag is cancelled, did not move or cannot be applied |
+| [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value) | No, it only returns a value | No                                                            |
+| Controls of your application, such as an inspector field or a trim handle                           | Your application            | Your application                                              |
 
-In all other cases, the values stay until your application clears them.
+If the codemod fails or changes nothing, clear right away so that the preview returns to the value from the source.
 
-## Clearing
-
-`clear(nodePathInfo)` removes every optimistic value of one sequence.
-
-Clear after the new code is mounted, so that the canvas does not fall back to the old value in between. If the codemod fails or changes nothing, clear right away so that the preview returns to the value from the source.
-
-[`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) does this with `clearAtSourceVersion()` in its `createSourceVersionTracker()`. This is template code, not SDK API. It defers the clear until the preview reports the version of the files that contains the edit.
+[`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) defers the clear with `clearAtSourceVersion()` in its `createSourceVersionTracker()`. This is template code, not SDK API. The template numbers each version of the project files, and the clear runs once the preview mounts the version that contains the edit.
 
 ## See also
 
