@@ -4,13 +4,17 @@ title: Dependencies
 crumb: SDK
 ---
 
-Packages that the project files import need no install step. While it [compiles a project](/docs/sdk/compiling-projects), [`@remotion/browser-bundler`](/docs/browser-bundler) fetches every npm package that a project file imports from [esm.sh](https://esm.sh). Adding the import to a project file is enough.
+A project can import npm packages without an install step. When the project is [compiled](/docs/sdk/compiling-projects), [`@remotion/browser-bundler`](/docs/browser-bundler) fetches every imported package from [esm.sh](https://esm.sh).
 
 :::warning
 
 _Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
 
 :::
+
+## Adding a package
+
+Import the package in a project file. The next compile fetches it and includes it in the bundle.
 
 ```tsx title="src/Video.tsx"
 import {Video} from '@remotion/media';
@@ -20,19 +24,24 @@ export const MyVideo = () => {
 };
 ```
 
-The next compile fetches `@remotion/media` and includes it in the bundle. Subpath imports such as `@remotion/google-fonts/Inter` work the same way.
+Only packages that run in the browser and that esm.sh serves can be imported.
 
-## Which version is fetched
+## Which version is used
 
-- `react`, `react-dom` and `remotion` are not fetched. The project and every fetched package use the copies that the application loads in the preview document, so their versions are the ones that the application installs.
-- `@remotion/*` packages that are not pinned get the version of `remotion`. By default, that is the Remotion version that `@remotion/browser-bundler` was built with. Keep `@remotion/browser-bundler` on the same version as `remotion`, otherwise the fetched `@remotion/*` packages run against a different version of `remotion` than their own.
-- Every other package that is not pinned gets the latest version on npm. A new release of the package can change the project without any edit to its files.
+| Package                          | Version                                                              |
+| -------------------------------- | -------------------------------------------------------------------- |
+| `react`, `react-dom`, `remotion` | The ones installed in your application. They are not fetched.        |
+| `@remotion/*`                    | The Remotion version that `@remotion/browser-bundler` was built with |
+| Any other package                | The latest version on npm, unless it is pinned                       |
 
-## Pinning versions
+Keep `@remotion/browser-bundler` on the same version as `remotion`, so that the fetched `@remotion/*` packages match the `remotion` of your application.
 
-Pass [`dependencyVersions`](/docs/browser-bundler/create-browser-bundler#dependencyversions) to the [`createBrowserBundler()`](/docs/browser-bundler/create-browser-bundler) call from [Compiling projects](/docs/sdk/compiling-projects#setup):
+## Pinning a version
 
-```ts title="compile.ts"
+A package that is not pinned may change with a new release, without any edit to the project. To pin it, pass [`dependencyVersions`](/docs/browser-bundler/create-browser-bundler#dependencyversions) when [creating the bundler](/docs/sdk/compiling-projects#setup):
+
+```ts twoslash title="compile.ts"
+// @moduleResolution: bundler
 import {createBrowserBundler} from '@remotion/browser-bundler';
 
 const bundler = createBrowserBundler({
@@ -43,23 +52,18 @@ const bundler = createBrowserBundler({
 });
 ```
 
-The pins apply for the lifetime of the bundler. To change a pin, call `dispose()` on the bundler and create a new one. A preview runtime does not accept bundles from a new bundler, so also create a new runtime with [`createBrowserBundleRuntime()`](/docs/browser-bundler/create-browser-bundle-runtime) and compile the project again.
-
 ## Removing a package
 
 Delete the import from the project files. The next compile no longer includes the package.
 
-The SDK keeps no list of installed packages. If the editor needs one, the application stores it, for example next to the [project files](/docs/sdk/storing-projects).
+The SDK keeps no list of installed packages. An editor that shows one stores it itself, for example next to the [project files](/docs/sdk/storing-projects).
 
-## Limitations
+## Without network access
 
-Only packages that run in the browser and that esm.sh can serve can be imported. `createBrowserBundler()` has no option to fetch packages from another source.
-
-Compiling a project that imports packages needs network access to esm.sh from the browser of the user. If a package cannot be fetched, the compile fails and `bundle()` rejects with the error.
+Compiling a project that imports packages needs access to esm.sh from the browser of the user. If a package cannot be fetched, `bundle()` rejects with the error. Packages cannot be fetched from another source.
 
 ## See also
 
 - [Compiling projects](/docs/sdk/compiling-projects)
 - [`createBrowserBundler()`](/docs/browser-bundler/create-browser-bundler)
 - [`@remotion/browser-bundler` dependencies](/docs/browser-bundler#dependencies)
-- [Storing projects](/docs/sdk/storing-projects)
