@@ -2196,6 +2196,8 @@ const sidebars: SidebarsConfig = {
 				'sdk/optimistic-updates',
 				'sdk/selectable-items',
 				'sdk/assets',
+				'sdk/undo-redo',
+				'sdk/compositions',
 			],
 		},
 		{
