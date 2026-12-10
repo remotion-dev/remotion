@@ -2,10 +2,29 @@ import {colorCorrection} from '@remotion/effects/color-correction';
 import {loadFont} from '@remotion/fonts';
 import {Audio, Video} from '@remotion/media';
 import {TransitionSeries} from '@remotion/transitions';
-import {Sequence, staticFile} from 'remotion';
+import type {ReactNode} from 'react';
+import {
+	Easing,
+	Freeze,
+	Img,
+	interpolate,
+	Sequence,
+	staticFile,
+	useCurrentFrame,
+	useVideoConfig,
+} from 'remotion';
 import {z} from 'zod';
+import {CodeBRoll} from '../announcements/whats-new-in-remotion/CodeBRoll';
 import {BasicCaptions} from '../basic-captions';
+import {ChatGPTPrompt} from '../ChatGPTPrompt';
+import {EffectsCombineCaptureComposition} from '../EffectsCombineCaptureComposition';
 import {EffectsRangeInputIntro} from '../EffectsIntroCaptureComposition';
+import {EffectsKeyframeCaptureComposition} from '../EffectsKeyframeCaptureComposition';
+import {EffectsMissingEffectCloseup} from '../EffectsMissingEffectCaptureComposition';
+import {EffectsParameterCaptureCloseup} from '../EffectsParameterCaptureComposition';
+import {EffectsPresetCaptureComposition} from '../EffectsPresetCaptureComposition';
+import {EffectsScatterCaptureComposition} from '../EffectsScatterCaptureComposition';
+import {EXPLORE_CAMERA_ANGLE} from '../HomepageAssets/ExploreRemotion/camera-angle';
 import {EffectsBackendsSlide} from './EffectsBackendsSlide';
 import {EffectsPowerRangers} from './EffectsPowerRangers';
 import {EffectsRangersMusic, rangersMusicSchema} from './EffectsRangersMusic';
@@ -18,6 +37,18 @@ loadFont({
 	weight: '500',
 });
 
+loadFont({
+	family: 'Effects GT Planar',
+	url: staticFile('GT Planar/GT-Planar-Bold.woff2'),
+	weight: '700',
+});
+
+loadFont({
+	family: 'Effects GT Planar',
+	url: staticFile('GT Planar/GT-Planar-Black.woff2'),
+	weight: '900',
+});
+
 export const effectsShortSchema = z.object({
 	format: z.enum(['portrait', 'landscape']).describe('Video format'),
 	ending: z
@@ -26,12 +57,111 @@ export const effectsShortSchema = z.object({
 	rangersMusic: rangersMusicSchema,
 });
 
+const EffectsCatalogPan = () => {
+	const frame = useCurrentFrame();
+	const {width, height, durationInFrames} = useVideoConfig();
+	return (
+		<Img
+			name="Shatter to Fractal Noise"
+			src={
+				'https://remotion.media/effects-promo-2026-11-27/effects-library-shatter-to-fractal-noise-8f3c293ed61e.webp'
+			}
+			alt="Dark-mode Remotion Effects library, from Shatter to Fractal Noise"
+			style={{
+				position: 'absolute',
+				top: 0,
+				left: 0,
+				width: '100%',
+				height: 'auto',
+				translate: `0 ${interpolate(
+					frame,
+					[5, durationInFrames - 7],
+					[0, height - (width * 1163) / 742],
+					{
+						easing: Easing.bezier(0.35, 0, 0.65, 1),
+						extrapolateLeft: 'clamp',
+						extrapolateRight: 'clamp',
+					},
+				)}px`,
+			}}
+		/>
+	);
+};
+
+const CodeFocusFade = ({children}: {readonly children: ReactNode}) => {
+	const frame = useCurrentFrame();
+	const style = {
+		inset: 0,
+		position: 'absolute' as const,
+		'--unfocused-code-opacity': interpolate(frame, [14, 32], [1, 0.18], {
+			easing: Easing.inOut(Easing.ease),
+			extrapolateLeft: 'clamp',
+			extrapolateRight: 'clamp',
+		}),
+	};
+
+	return (
+		<div style={style}>
+			<Freeze frame={20}>{children}</Freeze>
+		</div>
+	);
+};
+
+const MetallicSliderWipe = () => {
+	const frame = useCurrentFrame();
+	// The slider spans 33–68% of the full-resolution still.
+	const feather = 1.25;
+	const edge = interpolate(frame, [6, 26], [32.75 - feather, 68.25 + feather], {
+		easing: Easing.bezier(0.42, 0, 0.58, 1),
+		extrapolateLeft: 'clamp',
+		extrapolateRight: 'clamp',
+	});
+
+	return (
+		<div
+			style={{
+				position: 'absolute',
+				left: '50%',
+				top: '45%',
+				width: '244%',
+				aspectRatio: '16 / 9',
+				rotate: '0.8 -0.45 -0.35 16deg',
+				translate: '-50% -50%',
+			}}
+		>
+			<Img
+				name="Metallic slider"
+				src={
+					'https://remotion.media/effects-promo-2026-11-27/metallic-slider-600bce09fa30.png'
+				}
+				alt="Metallic slider on dark woven fabric"
+				style={{width: '100%', height: '100%'}}
+			/>
+			<Img
+				name="Original slider"
+				src={
+					'https://remotion.media/effects-promo-2026-11-27/native-slider-overlay-8193310b5906.png'
+				}
+				alt="Original blue range input"
+				style={{
+					position: 'absolute',
+					inset: 0,
+					width: '100%',
+					height: '100%',
+					maskImage: `linear-gradient(90deg, transparent ${edge - feather}%, black ${edge + feather}%)`,
+				}}
+			/>
+		</div>
+	);
+};
+
 export const EffectsShort = ({
 	format,
 	ending,
 	rangersMusic,
 }: z.infer<typeof effectsShortSchema>) => {
 	const portrait = format === 'portrait';
+	const {fps} = useVideoConfig();
 
 	return (
 		<div
@@ -92,15 +222,9 @@ export const EffectsShort = ({
 							top: 0,
 							overflow: 'hidden',
 							backgroundColor: 'black',
-							perspective: 1400,
 						}}
 					>
-						<Sequence
-							name="Screen tilt"
-							style={{rotate: '0.88 -0.06 -0.46 18deg'}}
-						>
-							<EffectsRangeInputIntro />
-						</Sequence>
+						<EffectsRangeInputIntro />
 					</Sequence>
 					<BasicCaptions
 						name="1 - Captions"
@@ -257,6 +381,29 @@ export const EffectsShort = ({
 						name="2 - Dialogue"
 						src="https://remotion.media/effects-promo-2026-11-27/effect2-auphonic-fe954ce8dbd3.flac"
 					/>
+					<Sequence
+						name="Preset hover capture"
+						from={80}
+						durationInFrames={138}
+						width={portrait ? 1080 : 960}
+						height={portrait ? 960 : 1080}
+						style={{overflow: 'hidden', backgroundColor: 'black'}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								right: portrait ? -24 : 0,
+								top: '50%',
+								width: 1884,
+								height: 1440,
+								translate: '0 -50%',
+								scale: (portrait ? 960 : 1080) / 1440,
+								transformOrigin: 'right center',
+							}}
+						>
+							<EffectsPresetCaptureComposition />
+						</div>
+					</Sequence>
 					<BasicCaptions
 						name="2 - Captions"
 						width={portrait ? 1040 : 1200}
@@ -413,6 +560,76 @@ export const EffectsShort = ({
 						name="3 - Dialogue"
 						src="https://remotion.media/effects-promo-2026-11-27/effect3-auphonic-9b5ee882f7d9.flac"
 					/>
+					<Sequence
+						name="Push in on the effects list"
+						from={94}
+						durationInFrames={46}
+						width={portrait ? 1080 : 960}
+						height={portrait ? 960 : 1080}
+						style={{
+							left: 0,
+							top: 0,
+							overflow: 'hidden',
+							backgroundColor: '#1f2428',
+							perspective: 1400,
+						}}
+					>
+						<EffectsMissingEffectCloseup portrait={portrait} />
+					</Sequence>
+					<Sequence
+						name="Vibe code the metallic slider"
+						from={140}
+						durationInFrames={60}
+						width={portrait ? 1080 : 960}
+						height={portrait ? 960 : 1080}
+						style={{
+							left: 0,
+							top: 0,
+							overflow: 'hidden',
+							backgroundColor: '#0d0d0d',
+						}}
+					>
+						<ChatGPTPrompt
+							name="Metallic slider prompt"
+							theme="dark"
+							prompt={
+								'apply an effect that turns this into a metallic slider like on an old iPhone\n"Range input in src/effects/RangeInputScene.tsx:118"'
+							}
+							pluginName=""
+							projectName="brand"
+							isInitialPrompt={false}
+							heading=""
+							typingStartFrame={0}
+							typingDurationInFrames={0}
+							showCaret
+							showTools
+							style={{
+								position: 'absolute',
+								left: '50%',
+								top: '44%',
+								width: 1180,
+								translate: '-50% -50%',
+								rotate: EXPLORE_CAMERA_ANGLE,
+								scale: portrait ? 0.84 : 0.75,
+							}}
+						/>
+					</Sequence>
+					<Sequence
+						name="Reveal the metallic slider"
+						from={200}
+						durationInFrames={35}
+						width={portrait ? 1080 : 960}
+						height={portrait ? 960 : 1080}
+						style={{
+							left: 0,
+							top: 0,
+							overflow: 'hidden',
+							backgroundColor: '#1f2428',
+							perspective: 1400,
+						}}
+					>
+						<MetallicSliderWipe />
+					</Sequence>
 					<BasicCaptions
 						name="3 - Captions"
 						width={portrait ? 1040 : 1200}
@@ -609,12 +826,115 @@ export const EffectsShort = ({
 					<EffectsShaderGallery
 						name="Shadertoy"
 						from={126}
-						durationInFrames={39}
+						durationInFrames={54}
 						width={portrait ? 1080 : 960}
 						height={portrait ? 960 : 1080}
 						gallery="Shadertoy"
 						style={{left: 0, top: 0}}
 					/>
+					<Sequence
+						name="Apply the effect agentically"
+						from={6 * fps}
+						durationInFrames={Math.ceil(1.38 * fps)}
+						width={portrait ? 1080 : 960}
+						height={portrait ? 960 : 1080}
+						style={{
+							left: 0,
+							top: 0,
+							overflow: 'hidden',
+							backgroundColor: '#060708',
+						}}
+					>
+						<ChatGPTPrompt
+							name="Ask the agent to apply the effect"
+							theme="dark"
+							pluginName=""
+							projectName="brand"
+							isInitialPrompt={false}
+							heading=""
+							prompt="/remotion-markup apply a metal effect to the slider"
+							typingStartFrame={0}
+							typingDurationInFrames={0}
+							showCaret
+							showTools
+							style={{
+								position: 'absolute',
+								left: '50%',
+								top: '44%',
+								width: 1180,
+								translate: '-50% -50%',
+								rotate: EXPLORE_CAMERA_ANGLE,
+								scale: portrait ? 0.84 : 0.75,
+							}}
+						/>
+					</Sequence>
+					<Sequence
+						name="Drag the Scatter control"
+						from={222}
+						trimBefore={656}
+						durationInFrames={92}
+						playbackRate={2}
+						width={portrait ? 1080 : 960}
+						height={portrait ? 960 : 1080}
+						style={{left: 0, top: 0, overflow: 'hidden'}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								left: '50%',
+								top: '50%',
+								width: 2300,
+								height: 1440,
+								translate: '-1170px -699px',
+								transformOrigin: '1170px 699px',
+								scale: portrait ? 0.97 : 0.95,
+							}}
+						>
+							<EffectsScatterCaptureComposition />
+						</div>
+					</Sequence>
+					<Sequence
+						name="Apply the metallic slider programmatically"
+						from={268}
+						durationInFrames={41}
+						width={portrait ? 1080 : 960}
+						height={portrait ? 960 : 1080}
+						style={{
+							left: 0,
+							top: 0,
+							overflow: 'hidden',
+							backgroundColor: '#24292e',
+						}}
+					>
+						<Freeze frame={20}>
+							<CodeBRoll
+								name="Range input source"
+								width={1040}
+								height={960}
+								code={`import {HtmlInCanvas} from 'remotion';
+import {
+  metallicSlider,
+} from './metallic-slider';
+
+<HtmlInCanvas
+  width={224} height={32}
+  effects={[metallicSlider({
+    mix: 1,
+    reflectionPerspective: -294,
+  })]}
+>
+  <input type="range" />
+</HtmlInCanvas>`}
+								style={{
+									left: '53%',
+									top: portrait ? '48%' : '45%',
+									translate: '-50% -50%',
+									rotate: EXPLORE_CAMERA_ANGLE,
+									scale: portrait ? 1.1 : 0.98,
+								}}
+							/>
+						</Freeze>
+					</Sequence>
 					<BasicCaptions
 						name="4 - Captions"
 						width={portrait ? 1040 : 1200}
@@ -839,7 +1159,47 @@ export const EffectsShort = ({
 						src="https://remotion.media/effects-promo-2026-11-27/effect5-auphonic-18af99532d13.flac"
 					/>
 					<Sequence
-						name="Supported Effect Backends"
+						name="Adjust reflection perspective"
+						from={63}
+						trimBefore={65}
+						durationInFrames={59}
+						width={portrait ? 1080 : 960}
+						height={portrait ? 960 : 1080}
+						style={{
+							left: 0,
+							top: 0,
+							overflow: 'hidden',
+							backgroundColor: 'black',
+						}}
+					>
+						<EffectsParameterCaptureCloseup />
+					</Sequence>
+					<Sequence
+						name="Drag the reflection keyframe left and right"
+						from={122}
+						trimBefore={Math.round(3.2 * fps)}
+						durationInFrames={2 * fps}
+						playbackRate={5 / 3}
+						width={portrait ? 1080 : 960}
+						height={portrait ? 960 : 1080}
+						style={{left: 0, top: 0, overflow: 'hidden'}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								top: 0,
+								right: 0,
+								width: 1716,
+								height: 1440,
+								transformOrigin: 'top right',
+								scale: (portrait ? 960 : 1080) / 1440,
+							}}
+						>
+							<EffectsKeyframeCaptureComposition />
+						</div>
+					</Sequence>
+					<Sequence
+						name="It's just..."
 						from={158}
 						durationInFrames={66}
 						width={portrait ? 1080 : 960}
@@ -1003,6 +1363,101 @@ export const EffectsShort = ({
 						name="6 - Dialogue"
 						src="https://remotion.media/effects-promo-2026-11-27/effect6-auphonic-e1dfa4d22d5a.flac"
 					/>
+					<Sequence
+						name="Combine effects by dragging hue() below Metallic slider"
+						from={94}
+						durationInFrames={55}
+						width={portrait ? 1080 : 960}
+						height={portrait ? 960 : 1080}
+						style={{
+							left: 0,
+							top: 0,
+							overflow: 'hidden',
+							backgroundColor: '#1e2226',
+							perspective: 1400,
+						}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								left: '6%',
+								top: '21%',
+								width: 1680,
+								height: 780,
+								overflow: 'hidden',
+								transformOrigin: 'top left',
+								rotate: '0.8 -0.45 -0.35 16deg',
+								scale: portrait ? 0.8 : 0.72,
+							}}
+						>
+							<Sequence
+								name="Reorder the two effects"
+								trimBefore={235}
+								playbackRate={1.6}
+								width={1896}
+								height={1440}
+								style={{left: -200, top: -170}}
+							>
+								<EffectsCombineCaptureComposition />
+							</Sequence>
+						</div>
+					</Sequence>
+					<Sequence
+						name="Nest a paper card inside a progressive blur"
+						from={Math.round(4.98 * fps)}
+						durationInFrames={Math.round(3.82 * fps)}
+						width={portrait ? 1080 : 960}
+						height={portrait ? 960 : 1080}
+						style={{
+							left: 0,
+							top: 0,
+							overflow: 'hidden',
+							backgroundColor: '#24292e',
+						}}
+					>
+						<CodeFocusFade>
+							<CodeBRoll
+								name="Nested HtmlInCanvas source"
+								width={1040}
+								height={960}
+								code={`<HtmlInCanvas
+  width={640} height={360}
+  // !focus(1:3)
+  effects={[linearProgressiveBlur({
+    endBlur: 16,
+  })]}
+>
+  <Interactive.Div style={{scale: 0.85}}>
+    <HtmlInCanvas
+      width={480} height={240}
+      style={{translate: '80px 60px'}}
+      // !focus
+      effects={[paper({})]}
+    >
+      <h1>Field notes</h1>
+    </HtmlInCanvas>
+  </Interactive.Div>
+</HtmlInCanvas>`}
+								style={{
+									left: '50%',
+									top: '46%',
+									translate: '-50% -50%',
+									rotate: EXPLORE_CAMERA_ANGLE,
+									scale: portrait ? 0.97 : 0.86,
+								}}
+							/>
+						</CodeFocusFade>
+					</Sequence>
+					<Sequence
+						name="Apply effects to any element"
+						from={Math.round(8.8 * fps)}
+						durationInFrames={Math.round(4.16 * fps)}
+						width={portrait ? 1080 : 960}
+						height={portrait ? 960 : 1080}
+						style={{left: 0, top: 0, overflow: 'hidden'}}
+					>
+						<EffectsCatalogPan />
+					</Sequence>
 					{ending === 'Power Rangers' ? (
 						<Sequence
 							name="Power Rangers"
@@ -1020,7 +1475,7 @@ export const EffectsShort = ({
 							name="HTML and Canvas"
 							from={389}
 							durationInFrames={90}
-							playbackRate={0.72}
+							playbackRate={90 / 226}
 							width={portrait ? 1080 : 960}
 							height={portrait ? 960 : 1080}
 							style={{left: 0, top: 0, overflow: 'hidden'}}

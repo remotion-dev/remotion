@@ -1,6 +1,10 @@
 import {type Size} from '@remotion/player';
 import React, {useMemo} from 'react';
-import {BACKGROUND, WHITE_ALPHA_15} from '../../helpers/colors';
+import {
+	getDividerColor,
+	BACKGROUND,
+	WHITE_ALPHA_15,
+} from '../../helpers/colors';
 import {getRulerPoints, getRulerScaleRange} from '../../helpers/editor-ruler';
 import type {AssetMetadata} from '../../helpers/get-asset-metadata';
 import type {Dimensions} from '../../helpers/is-current-selected-still';
@@ -17,7 +21,7 @@ const originBlockStyles: React.CSSProperties = {
 	position: 'absolute',
 	top: 0,
 	left: 0,
-	boxShadow: `inset -1px -1px 0 ${WHITE_ALPHA_15}`,
+	boxShadow: `inset -1px -1px 0 ${getDividerColor(WHITE_ALPHA_15)}`,
 	width: `${RULER_WIDTH}px`,
 	height: `${RULER_WIDTH}px`,
 	background: BACKGROUND,

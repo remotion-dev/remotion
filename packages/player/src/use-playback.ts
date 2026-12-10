@@ -418,7 +418,7 @@ export const usePlayback = ({
 
 		const callback = () => {
 			reqAnimFrameCall = null;
-			if (hasBeenStopped) {
+			if (hasBeenStopped || waitingSince !== null) {
 				return;
 			}
 
@@ -548,7 +548,7 @@ export const usePlayback = ({
 
 					unsubscribeBuffering?.();
 					unsubscribeBuffering = null;
-					if (hasBeenStopped) {
+					if (hasBeenStopped || !isPlaying()) {
 						return;
 					}
 
@@ -589,7 +589,12 @@ export const usePlayback = ({
 		});
 
 		const unsubscribeBufferingStart = subscribeBuffering((state) => {
-			if (state.buffering && waitingSince === null && !hasBeenStopped) {
+			if (
+				state.buffering &&
+				waitingSince === null &&
+				!hasBeenStopped &&
+				isPlaying()
+			) {
 				cancelQueuedFrame();
 				queueNextFrame();
 			}

@@ -1,5 +1,4 @@
 import {
-	Easing,
 	Img,
 	Interactive,
 	interpolate,
@@ -49,6 +48,11 @@ const EffectsShaderGalleryContent = ({
 		(planeHeight + height * 0.38) / imageRatio,
 	);
 	const scrollDistance = planeWidth * imageRatio - planeHeight;
+	// Ken Burns: slow linear push-in with a slight upward drift
+	const progress = interpolate(frame, [0, durationInFrames - 1], [0, 1], {
+		extrapolateLeft: 'clamp',
+		extrapolateRight: 'clamp',
+	});
 
 	return (
 		<div
@@ -77,16 +81,9 @@ const EffectsShaderGalleryContent = ({
 					style={{
 						display: 'block',
 						width: '100%',
-						translate: `0px ${interpolate(
-							frame,
-							[2, Math.max(3, durationInFrames - 3)],
-							[0, -scrollDistance],
-							{
-								easing: Easing.bezier(0.38, 0, 0.35, 1),
-								extrapolateLeft: 'clamp',
-								extrapolateRight: 'clamp',
-							},
-						)}px`,
+						transformOrigin: '50% 0%',
+						translate: `0px ${-scrollDistance * 0.2 - height * 0.03 * progress}px`,
+						scale: 1 + 0.07 * progress,
 					}}
 				/>
 			</div>

@@ -1481,7 +1481,7 @@ const HtmlInCanvasInner = forwardRef<
 					layout="none"
 					durationInFrames={durationInFrames}
 					name={name ?? '<HtmlInCanvas>'}
-					_remotionInternalDocumentationLink="https://www.remotion.dev/docs/remotion/html-in-canvas"
+					documentationLink="https://www.remotion.dev/docs/remotion/html-in-canvas"
 					controls={controls}
 					_remotionInternalEffects={memoizedEffectDefinitions}
 					{...sequenceProps}

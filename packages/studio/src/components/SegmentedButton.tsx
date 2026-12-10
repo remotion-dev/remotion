@@ -15,6 +15,7 @@ import {
 } from '../helpers/hoverable';
 import {useMobileLayout} from '../helpers/mobile-layout';
 import {noop} from '../helpers/noop';
+import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {Checkmark} from '../icons/Checkmark';
 import {HigherZIndex, useZIndex} from '../state/z-index';
 import {ActionTooltip} from './ActionTooltip';
@@ -201,6 +202,7 @@ const SegmentedButtonMenu: React.FC<{
 	const ref = useRef<HTMLButtonElement>(null);
 	const {getPortal, tabIndex} = useZIndex();
 	const isMobileLayout = useMobileLayout();
+	const experimentalNewLayout = getStudioExperimentalNewLayout();
 	const size = PlayerInternals.useElementSize(ref, {
 		triggerOnWindowResize: true,
 		shouldApplyCssTransforms: true,
@@ -291,9 +293,16 @@ const SegmentedButtonMenu: React.FC<{
 				? {left: size.left}
 				: canOpenOnLeft
 					? {right: size.windowSize.width - size.left - size.width}
-					: {left: 0}),
+					: {left: experimentalNewLayout ? 4 : 0}),
 		};
-	}, [isMobileLayout, opened, size, spaceToBottom, spaceToTop]);
+	}, [
+		experimentalNewLayout,
+		isMobileLayout,
+		opened,
+		size,
+		spaceToBottom,
+		spaceToTop,
+	]);
 
 	const style = useMemo((): React.CSSProperties => {
 		return {

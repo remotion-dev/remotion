@@ -1,3 +1,3 @@
-import {CanvasInternals} from '@remotion/sdk';
-export const {getConnectedCompositions}: typeof CanvasInternals =
-	CanvasInternals;
+import {EditorInternals} from '@remotion/sdk';
+export const {getConnectedCompositions}: typeof EditorInternals =
+	EditorInternals;

@@ -7,9 +7,7 @@ export const TRANSPARENT = 'var(--remotion-studio-transparent)';
 export const CURRENT_COLOR = 'var(--remotion-studio-current-color)';
 export const CURRENT_COLOR_LOWERCASE = 'var(--remotion-studio-current-color)';
 export const WHITE_HEX = 'var(--remotion-studio-white)';
-export const WHITE_FULL_HEX = 'var(--remotion-studio-white)';
 export const BLACK_HEX = 'var(--remotion-studio-black)';
-export const BLACK_FULL_HEX = 'var(--remotion-studio-black)';
 
 export const BACKGROUND = 'var(--remotion-studio-background)';
 export const BACKGROUND_HEX = 'var(--remotion-studio-background)';
@@ -65,13 +63,17 @@ export const BLUE_DISABLED = 'var(--remotion-studio-blue-disabled)';
 export const UNSELECTED_GUIDE = 'var(--remotion-studio-unselected-guide)';
 export const SELECTED_GUIDE = 'var(--remotion-studio-selected-guide)';
 export const LINE_COLOR = 'var(--remotion-studio-line-color)';
-export const SPLITTER_COLOR = 'var(--remotion-studio-splitter-color)';
-export const TIMELINE_TRACK_SEPARATOR =
-	'var(--remotion-studio-timeline-track-separator)';
+// The experimental layout uses one divider color. Each fallback preserves the classic theme.
+export const getDividerColor = (classicColor: string) =>
+	`var(--remotion-studio-divider-color, ${classicColor})`;
+export const SPLITTER_COLOR = getDividerColor(
+	'var(--remotion-studio-splitter-color)',
+);
+export const TIMELINE_TRACK_SEPARATOR = getDividerColor(
+	'var(--remotion-studio-timeline-track-separator)',
+);
 
 export const LIGHT_GRAY = 'var(--remotion-studio-light-gray)';
-export const KEYBOARD_SHORTCUT_KEY_COLOR =
-	'var(--remotion-studio-keyboard-shortcut-key-color)';
 export const NOTIFICATION_BACKGROUND =
 	'var(--remotion-studio-notification-background)';
 export const RENDER_STATUS_BACKGROUND =
@@ -109,8 +111,6 @@ export const TIMELINE_MARQUEE_BLUE_ALPHA_16 =
 	'var(--remotion-studio-timeline-marquee-blue-alpha-16)';
 export const TIMELINE_MARQUEE_BLUE_ALPHA_75 =
 	'var(--remotion-studio-timeline-marquee-blue-alpha-75)';
-export const EASING_SELECTED_BACKGROUND =
-	'var(--remotion-studio-easing-selected-background)';
 export const INFO_BLUE_BACKGROUND =
 	'var(--remotion-studio-info-blue-background)';
 
@@ -147,12 +147,11 @@ export const PRISM_LINE_HIGHLIGHT_BACKGROUND =
 export const PRISM_LINE_HIGHLIGHT_BORDER_COLOR =
 	'var(--remotion-studio-prism-line-highlight-border-color)';
 
+export const DIVIDER_BORDER = `1px solid ${getDividerColor(BLACK)}`;
+export const SUBTLE_DIVIDER_BORDER = `1px solid ${getDividerColor(WHITE_ALPHA_12)}`;
 export const BORDER_BLACK = `1px solid ${BLACK_HEX}`;
-export const BORDER_WHITE = `1px solid ${WHITE_HEX}`;
 export const BORDER_WHITE_2PX = `2px solid ${WHITE_HEX}`;
-export const BORDER_CURRENT_COLOR = `1px solid ${CURRENT_COLOR}`;
 export const BORDER_TRANSPARENT_2PX = `2px solid ${TRANSPARENT}`;
-export const BORDER_BLACK_ALPHA_50 = `1px solid ${BLACK_ALPHA_50}`;
 export const BORDER_BLACK_ALPHA_60 = `1px solid ${BLACK_ALPHA_60}`;
 export const BORDER_WHITE_ALPHA_12 = `1px solid ${WHITE_ALPHA_12}`;
 export const BORDER_WHITE_ALPHA_20 = `1px solid ${WHITE_ALPHA_20}`;

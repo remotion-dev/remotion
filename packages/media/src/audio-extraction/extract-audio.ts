@@ -122,7 +122,11 @@ const extractAudioInternal = async ({
 		}
 
 		const audioDataArray: UnresampledPcmS16AudioData[] = [];
-		let remainingDurationInSeconds = durationInSeconds;
+		let remainingDurationInSeconds =
+			!loop && trimAfter !== undefined
+				? Math.min(durationInSeconds, loopEndInSeconds - timeInSeconds)
+				: durationInSeconds;
+		const trimmedTailInSeconds = durationInSeconds - remainingDurationInSeconds;
 		let segmentStartInSeconds = timeInSeconds;
 		let pendingSilenceInSeconds = 0;
 		const appendSilence = (
@@ -287,11 +291,11 @@ const extractAudioInternal = async ({
 			return {data: null, durationInSeconds: mediaDurationInSeconds};
 		}
 
-		if (loop && pendingSilenceInSeconds > 0) {
+		if (trimmedTailInSeconds > 0 || (loop && pendingSilenceInSeconds > 0)) {
 			const {numberOfChannels, sampleRate: sourceSampleRate} =
 				audioDataArray[0];
 			appendSilence(
-				pendingSilenceInSeconds,
+				trimmedTailInSeconds + pendingSilenceInSeconds,
 				numberOfChannels,
 				sourceSampleRate,
 			);

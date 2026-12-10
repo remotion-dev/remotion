@@ -1,35 +1,22 @@
-import {getRemotionEnvironment} from 'remotion';
-import {useSyncExternalStore} from '../helpers/use-sync-external-store';
-import {visualControlStore} from '../visual-controls/visual-control-store';
-import {
-	visualControlRef,
-	type VisualControlRef,
-} from '../visual-controls/VisualControls';
+import type {AnyZodSchema} from '../components/RenderModal/SchemaEditor/zod-schema-type';
+
+let warned = false;
 
 /**
- * @deprecated Remotion Studio now has integrated interactivity for most components, and we will further develop this interactivity rather than visual controls.
+ * @deprecated Use the value directly. Visual Controls have been removed from the Studio.
  */
-export const visualControl: VisualControlRef['globalVisualControl'] = (
-	key,
-	value,
-	schema,
-) => {
-	// Subscribe to store changes so the calling component
-	// re-renders when a visual control value is edited in the sidebar.
-	// eslint-disable-next-line react-hooks/rules-of-hooks
-	useSyncExternalStore(
-		visualControlStore.subscribe,
-		visualControlStore.getSnapshot,
-		visualControlStore.getSnapshot,
-	);
-
-	if (getRemotionEnvironment().isRendering) {
-		return value;
+export const visualControl = <T>(
+	_key: string,
+	value: T,
+	_schema?: AnyZodSchema,
+): T => {
+	if (!warned) {
+		warned = true;
+		// eslint-disable-next-line no-console
+		console.warn(
+			'visualControl() is deprecated and returns its value unchanged. Replace the call with its second argument.',
+		);
 	}
 
-	if (!visualControlRef.current) {
-		return value;
-	}
-
-	return visualControlRef.current.globalVisualControl(key, value, schema);
+	return value;
 };

@@ -1,5 +1,5 @@
 import React, {useCallback, useContext} from 'react';
-import {BORDER_BLACK, WHITE} from '../helpers/colors';
+import {DIVIDER_BORDER, WHITE} from '../helpers/colors';
 import {SetSelectedModalContext} from '../state/modals';
 import {Flex} from './layout';
 import {CancelButton} from './NewComposition/CancelButton';
@@ -10,7 +10,7 @@ const container: React.CSSProperties = {
 	alignItems: 'center',
 	padding: '12px 16px',
 	width: '100%',
-	borderBottom: BORDER_BLACK,
+	borderBottom: DIVIDER_BORDER,
 };
 
 const titleStyle: React.CSSProperties = {

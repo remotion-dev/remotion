@@ -1,0 +1,57 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-use-editor-hover.png
+title: useEditorHover()
+crumb: '@remotion/sdk'
+---
+
+# useEditorHover()<AvailableFrom v="4.0.527" />
+
+Subscribes to the current hovered sequence in a React component.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```tsx title="HoverStatus.tsx"
+import {useEditorHover, type EditorController} from '@remotion/sdk';
+
+export const HoverStatus = ({controller}: {controller: EditorController}) => {
+  const hover = useEditorHover(controller.hover);
+  return <span>{hover ? `Hover from ${hover.source}` : 'No hover'}</span>;
+};
+```
+
+## Parameter
+
+### controller
+
+A `EditorHoverController`, usually `controller.hover` from [`useEditorController()`](/docs/sdk/use-editor-controller).
+
+## Return value
+
+A `EditorHover` object or `null`.
+
+### key
+
+The identity of the hovered mounted sequence instance.
+
+### nodePathKey
+
+The source node identity shared by instances of that source node.
+
+### source
+
+`'canvas'` or `'timeline'`, indicating which surface set the hover.
+
+For a single layer row, use [`useEditorSequenceHover()`](/docs/sdk/use-editor-sequence-hover) instead. It returns a boolean and pointer handlers for that row.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`useEditorSequenceHover()`](/docs/sdk/use-editor-sequence-hover)
+- [`createEditorController()`](/docs/sdk/create-editor-controller)

@@ -1,6 +1,9 @@
 import type {HTMLAttributes} from 'react';
 import React, {useMemo} from 'react';
 
+export const EXPLORER_CONTENT_PADDING_LEFT =
+	'var(--remotion-studio-explorer-padding-left, 12px)';
+export const WORKSPACE_CORNER_RADIUS = 5;
 export const SPACING_UNIT = 8;
 export const COMPACT_CONTROL_ROW_HEIGHT = 28;
 export const COMPACT_INLINE_ROW_HEIGHT = 22;

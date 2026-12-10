@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import {BLACK, WHITE} from '../helpers/colors';
 import {studioCssVariables} from '../helpers/studio-css-variables';
 import type {OutlinePoint, SelectedOutline} from './selected-outline-geometry';
@@ -21,14 +21,12 @@ import {
 
 export const {
 	getCanvasOutlineSelectionInteraction: getOutlineSelectionInteraction,
-	getCanvasSelectedSequenceKeys: getSelectedSequenceKeys,
-	getCanvasSequenceKeysContainingSelection: getSequenceKeysContainingSelection,
+	getEditorSelectedSequenceKeys: getSelectedSequenceKeys,
+	getEditorSequenceKeysContainingSelection: getSequenceKeysContainingSelection,
 	cropCanvasOutlinePoints: cropOutlinePoints,
 	getTransformedSvgViewportPoints,
 	measureCanvasOutlineTargets: measureOutlineTargets,
-}: typeof CanvasInternals = CanvasInternals;
-
-export const pointToString = (point: OutlinePoint) => `${point.x},${point.y}`;
+}: typeof EditorInternals = EditorInternals;
 
 export const midpoint = (
 	from: OutlinePoint,

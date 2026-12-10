@@ -42,7 +42,7 @@ for (const kind of ['foreign', 'svg', 'foreign-object'] as const)
 		} else svg.appendChild(text);
 		document.body.appendChild(svg);
 		try {
-			const embedded = getEmbeddedFontStyleForSvg(svg);
+			const embedded = getEmbeddedFontStyleForSvg(svg, null);
 			if (kind === 'foreign') expect(embedded).toBeNull();
 			else expect(embedded).not.toBeNull();
 		} finally {

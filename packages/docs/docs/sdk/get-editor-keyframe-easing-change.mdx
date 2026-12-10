@@ -1,0 +1,107 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-keyframe-easing-change.png
+title: getEditorKeyframeEasingChange()
+crumb: '@remotion/sdk'
+---
+
+# getEditorKeyframeEasingChange()<AvailableFrom v="4.0.530" />
+
+Returns the change that sets the easing between two adjacent keyframes of a prop. Use it to build an easing picker for a selected segment.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```tsx twoslash title="EasingPicker.tsx"
+// @moduleResolution: bundler
+import {
+  editorKeyframeEasingPresets,
+  getEditorKeyframeEasingChange,
+  type EditorKeyframeChange,
+  type SequenceNodePathInfo,
+} from '@remotion/sdk';
+import type {CanUpdateSequencePropStatus, InteractivitySchema} from 'remotion';
+declare const nodePathInfo: SequenceNodePathInfo;
+declare const schema: InteractivitySchema;
+declare const propStatus: CanUpdateSequencePropStatus;
+declare const segmentIndex: number;
+declare const persist: (change: EditorKeyframeChange) => void;
+// ---cut---
+export const EasingPicker = () => {
+  return (
+    <>
+      {editorKeyframeEasingPresets.map((preset) => (
+        <button
+          key={preset.id}
+          onClick={() => {
+            const change = getEditorKeyframeEasingChange({
+              nodePathInfo,
+              schema,
+              key: 'style.opacity',
+              propStatus,
+              segmentIndex,
+              easing: preset.easing,
+            });
+            if (change) {
+              persist(change);
+            }
+          }}
+        >
+          {preset.label}
+        </button>
+      ))}
+    </>
+  );
+};
+```
+
+## Parameters
+
+An object with the following properties:
+
+### nodePathInfo
+
+The `SequenceNodePathInfo` of the sequence, from a track or a selection item. It is passed through to the returned change.
+
+### schema
+
+The interactivity schema of the element, from [`track.sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols).
+
+### key
+
+The schema key of the prop in dot notation, for example `'style.opacity'`.
+
+### propStatus
+
+How the prop is written in the source, as the `props` of [`getNodeProps()`](/docs/codemods/get-node-props) report it.
+
+### segmentIndex
+
+The segment to change, as reported by [`getEditorKeyframeEasingSegments()`](/docs/sdk/get-editor-keyframe-easing-segments).
+
+### easing
+
+The new `EditorKeyframeEasing`: `{type: 'linear'}`, `{type: 'step1'}` for a hold until the next keyframe, `{type: 'bezier', x1, y1, x2, y2}` or `{type: 'spring', damping, mass, stiffness, overshootClamping, allowTail, durationRestThreshold}`. They are written as [`Easing.linear`](/docs/easing), `Easing.step1`, `Easing.bezier()` and `Easing.spring()`.
+
+## Return value
+
+A `EditorKeyframeChange` whose `operation` is `{type: 'easing', segmentIndex, easing}`, or `null` when the prop is not keyframed, its easing cannot be edited or the segment does not exist. Persist it with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes) like the changes of [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle#change).
+
+To show the easing on the canvas before the source is updated, for example while a bezier handle is being dragged, pass the change to [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value).
+
+## Presets
+
+`editorKeyframeEasingPresets` lists the easings the [Remotion Studio](/docs/studio) offers, starting with linear: ease in, ease out, ease in-out, hold and three springs. Each `EditorKeyframeEasingPreset` has an `id`, a `label` and an `easing`.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`getEditorKeyframeEasingSegments()`](/docs/sdk/get-editor-keyframe-easing-segments)
+- [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value)
+- [`getEditorKeyframeSettingsChange()`](/docs/sdk/get-editor-keyframe-settings-change)
+- [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)

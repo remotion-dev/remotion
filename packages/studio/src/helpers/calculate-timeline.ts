@@ -1,9 +1,9 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import {useContext, useMemo, type ContextType} from 'react';
 import {Internals} from 'remotion';
 
 type TimelineCalculator = ReturnType<
-	typeof CanvasInternals.createTimelineCalculator
+	typeof EditorInternals.createTimelineCalculator
 >;
 type TimelineInput = Parameters<TimelineCalculator>[0];
 type Compositions = NonNullable<TimelineInput['compositions']>;
@@ -53,7 +53,7 @@ export const useTimelineCalculator = (): TimelineCalculator => {
 
 			let calculator = byVisibility.get(showConnectedCompositionChildren);
 			if (!calculator) {
-				calculator = CanvasInternals.createTimelineCalculator();
+				calculator = EditorInternals.createTimelineCalculator();
 				byVisibility.set(showConnectedCompositionChildren, calculator);
 			}
 

@@ -6,19 +6,19 @@ import type {
 } from 'remotion';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import type {
-	CanvasKeyframeChange,
-	CanvasKeyframeClamping,
-	CanvasKeyframeOperation,
+	EditorKeyframeChange,
+	EditorKeyframeClamping,
+	EditorKeyframeOperation,
 } from './keyframes';
 
 /** The interpolation options of a keyframed prop that an editor can change. */
-export type CanvasKeyframeSettings = {
+export type EditorKeyframeSettings = {
 	/**
 	 * How the prop extrapolates before the first and after the last keyframe.
 	 * `null` when the interpolation function has no extrapolation options, as
 	 * `interpolateColors()` does not.
 	 */
-	readonly clamping: CanvasKeyframeClamping | null;
+	readonly clamping: EditorKeyframeClamping | null;
 	/**
 	 * The extrapolation types the prop accepts; `interpolatePaths()` cannot use
 	 * `identity`. Empty when `clamping` is `null`.
@@ -41,9 +41,9 @@ const extrapolateTypes = [
 ] as const satisfies readonly ExtrapolateType[];
 
 /** Reads the interpolation options of a keyframed prop. */
-export const getCanvasKeyframeSettings = (
+export const getEditorKeyframeSettings = (
 	propStatus: CanUpdateSequencePropStatusKeyframed,
-): CanvasKeyframeSettings => {
+): EditorKeyframeSettings => {
 	const {interpolationFunction} = propStatus;
 	const hasClamping =
 		interpolationFunction === 'interpolate' ||
@@ -62,9 +62,9 @@ export const getCanvasKeyframeSettings = (
 
 /**
  * The change that writes the interpolation options of a keyframed prop. Pass
- * the settings of `getCanvasKeyframeSettings()` with the values you changed.
+ * the settings of `getEditorKeyframeSettings()` with the values you changed.
  */
-export const getCanvasKeyframeSettingsChange = ({
+export const getEditorKeyframeSettingsChange = ({
 	nodePathInfo,
 	schema,
 	key,
@@ -75,11 +75,11 @@ export const getCanvasKeyframeSettingsChange = ({
 	readonly schema: InteractivitySchema;
 	readonly key: string;
 	readonly propStatus: CanUpdateSequencePropStatusKeyframed;
-	readonly settings: CanvasKeyframeSettings;
-}): CanvasKeyframeChange<
-	Extract<CanvasKeyframeOperation, {readonly type: 'settings'}>
+	readonly settings: EditorKeyframeSettings;
+}): EditorKeyframeChange<
+	Extract<EditorKeyframeOperation, {readonly type: 'settings'}>
 > => {
-	const current = getCanvasKeyframeSettings(propStatus);
+	const current = getEditorKeyframeSettings(propStatus);
 
 	return {
 		nodePathInfo,

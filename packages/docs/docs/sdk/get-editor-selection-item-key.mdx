@@ -1,0 +1,49 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-selection-item-key.png
+title: getEditorSelectionItemKey()
+crumb: '@remotion/sdk'
+---
+
+# getEditorSelectionItemKey()<AvailableFrom v="4.0.527" />
+
+Returns an identity string for a `EditorSelectionItem`. Use it to compare selection items from different snapshots or construct React list keys.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts title="is-selected.ts"
+import {
+  getEditorSelectionItemKey,
+  type EditorSelectionItem,
+  type EditorSelectionSnapshot,
+} from '@remotion/sdk';
+
+export const isSelected = (
+  item: EditorSelectionItem,
+  selection: EditorSelectionSnapshot,
+) => selection.selectedItems.some(
+  (selected) => getEditorSelectionItemKey(selected) === getEditorSelectionItemKey(item),
+);
+```
+
+## Parameter
+
+### item
+
+A `EditorSelectionItem`, such as `{type: 'sequence', nodePathInfo}`. Other item types can represent a property, effect, keyframe, easing segment, or guide.
+
+## Return value
+
+A string that is equal for items with the same selection identity. Treat its format as opaque; it may change while the package is experimental. If an item's `nodePathInfo` uses the fallback mounted sequence ID from [`getEditorSequenceNodePathInfo()`](/docs/sdk/get-editor-sequence-node-path-info), its key can change after a remount.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`useEditorSelection()`](/docs/sdk/use-editor-selection)
+- [`getEditorSequenceNodePathInfo()`](/docs/sdk/get-editor-sequence-node-path-info)

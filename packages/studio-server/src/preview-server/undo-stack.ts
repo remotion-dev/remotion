@@ -9,8 +9,6 @@ import type {
 	UndoRedoNavigation,
 	UndoResponse,
 } from '@remotion/studio-shared';
-import {parseAst} from '../codemods/parse-ast';
-import {readVisualControlValues} from '../codemods/read-visual-control-values';
 import {
 	installFileWatcher,
 	getSourceVersionSessionId,
@@ -19,7 +17,7 @@ import {
 	writeFileAndNotifyFileWatchers,
 } from '../file-watcher';
 import {formatLogFileLocation} from './format-log-file-location';
-import {getLiveEventsListener, waitForLiveEventsListener} from './live-events';
+import {getLiveEventsListener} from './live-events';
 import {finishHistoryAfterSourceWrite} from './routes/source-file-write-queue';
 import {publishCommittedSequenceNodePathMutation} from './sequence-node-path-mutation';
 import {
@@ -52,7 +50,6 @@ const shouldSkipSequencePropsUpdate = (
 };
 
 export type UndoEntryType =
-	| 'visual-control'
 	| 'default-props'
 	| 'sequence-props'
 	| 'effect-props'
@@ -415,23 +412,6 @@ function cleanupWatchers() {
 	}
 }
 
-function emitVisualControlChanges(fileContents: string) {
-	try {
-		const ast = parseAst(fileContents);
-		const values = readVisualControlValues(ast);
-		if (values.length > 0) {
-			waitForLiveEventsListener().then((listener) => {
-				listener.sendEventToClient({
-					type: 'visual-control-values-changed',
-					values,
-				});
-			});
-		}
-	} catch {
-		// File might not contain visual controls or might not be parseable
-	}
-}
-
 function logFileAction(action: string, filePath: string, logLine: number) {
 	const locationLabel =
 		storedRemotionRoot !== null
@@ -617,12 +597,6 @@ export function replaySourceHistory(
 		entry.filePath,
 		entry.logLine,
 	);
-	if (entry.entryType === 'visual-control') {
-		for (const snapshot of entry.snapshots) {
-			const value = snapshot[contents];
-			if (value !== null) emitVisualControlChanges(value);
-		}
-	}
 
 	broadcastState();
 	return {

@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import {isValidPackageName} from '@remotion/studio-shared';
 import {
 	useContext,
@@ -1692,7 +1692,7 @@ export const WebMcp: FC = () => {
 
 						const currentFrame = getCurrentFrame();
 						const selectableOutlines =
-							CanvasInternals.getCanvasSelectableOutlines({
+							EditorInternals.getCanvasSelectableOutlines({
 								tracks: calculateTimeline({
 									sequences: sequencesRef.current,
 									overrideIdsToNodePaths:
@@ -1742,10 +1742,9 @@ export const WebMcp: FC = () => {
 								if (outlineStack !== null) {
 									let promise = contextByStack.get(outlineStack);
 									if (!promise) {
-										promise = getOriginalLocationFromStack(
-											outlineStack,
-											'sequence',
-										).catch(() => null);
+										promise = getOriginalLocationFromStack(outlineStack).catch(
+											() => null,
+										);
 										contextByStack.set(outlineStack, promise);
 									}
 

@@ -12,12 +12,6 @@ export const exampleDir = path.resolve(
 
 export const rootFile = path.join(exampleDir, 'src', 'E2eTestRoot.tsx');
 export const e2eEntryPoint = path.join(exampleDir, 'src', 'e2e-test-entry.ts');
-export const visualControlsFile = path.join(
-	exampleDir,
-	'src',
-	'VisualControls',
-	'index.tsx',
-);
 export const effectKeyframeE2eFile = path.join(
 	exampleDir,
 	'src',
@@ -56,10 +50,6 @@ export const LOGS_FILE = path.join(
 export const ORIGINAL_CONTENT_FILE = path.join(
 	os.tmpdir(),
 	'remotion-e2e-original-e2e-test-root.tsx',
-);
-export const ORIGINAL_VISUAL_CONTROLS_FILE = path.join(
-	os.tmpdir(),
-	'remotion-e2e-original-visual-controls.tsx',
 );
 export const ORIGINAL_EFFECT_KEYFRAME_E2E_FILE = path.join(
 	os.tmpdir(),

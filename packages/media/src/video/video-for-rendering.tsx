@@ -17,7 +17,6 @@ import type {
 import {
 	Internals,
 	Loop,
-	random,
 	useCurrentFrame,
 	useDelayRender,
 	useRemotionEnvironment,
@@ -25,10 +24,12 @@ import {
 } from 'remotion';
 import {useMaxMediaCacheSize, useRenderMediaCache} from '../caches';
 import {applyVolume} from '../convert-audiodata/apply-volume';
+import {getAudioRenderDuration} from '../get-audio-render-duration';
 import {frameForVolumeProp} from '../looped-frame';
 import {type MediaOnError, callOnErrorAndResolve} from '../on-error';
 import {ProResDecoderNotEnabledError} from '../prores-error';
 import type {MediaRequestInit} from '../request-init';
+import {useRenderAssetId} from '../use-render-asset-id';
 import {extractFrameViaBroadcastChannel} from '../video-extraction/extract-frame-via-broadcast-channel';
 import type {
 	FallbackOffthreadVideoProps,
@@ -123,22 +124,14 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 		? sequenceContext.cumulatedFrom + sequenceContext.relativeFrom
 		: 0;
 
-	// Generate a string that's as unique as possible for this asset
-	// but at the same time the same on all threads
-	const id = useMemo(
-		() =>
-			`media-video-${random(
-				src,
-			)}-${sequenceContext?.cumulatedFrom}-${sequenceContext?.relativeFrom}-${sequenceContext?.durationInFrames}`,
-		[
-			src,
-			sequenceContext?.cumulatedFrom,
-			sequenceContext?.relativeFrom,
-			sequenceContext?.durationInFrames,
-		],
-	);
+	const id = useRenderAssetId('video', src, toneFrequency);
 
 	const environment = useRemotionEnvironment();
+	const durationInSeconds = getAudioRenderDuration({
+		fps,
+		frame,
+		sequence: sequenceContext,
+	});
 	const {delayRender, continueRender, cancelRender} = useDelayRender();
 
 	const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -212,7 +205,6 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 		}
 
 		const timestamp = frame / sequencePlaybackRate / fps;
-		const durationInSeconds = 1 / fps;
 
 		let cancelled = false;
 		const newHandle = delayRender(
@@ -495,6 +487,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 		onCanvasUpdated,
 		playbackRate,
 		sequencePlaybackRate,
+		durationInSeconds,
 		registerRenderAsset,
 		src,
 		startInVideo,

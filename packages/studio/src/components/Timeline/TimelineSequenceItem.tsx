@@ -1,6 +1,6 @@
 import {
-	getCanvasSequenceReorderInsertionIndex,
-	getCanvasSequenceReorderSelection,
+	getEditorSequenceReorderInsertionIndex,
+	getEditorSequenceReorderSelection,
 } from '@remotion/sdk';
 import {type ReorderSequencePosition} from '@remotion/studio-shared';
 import React, {
@@ -670,7 +670,7 @@ const TimelineSequenceItemInner: React.FC<{
 
 			const rect = element.getBoundingClientRect();
 			const before = clientY < rect.top + rect.height / 2;
-			const insertionIndex = getCanvasSequenceReorderInsertionIndex({
+			const insertionIndex = getEditorSequenceReorderInsertionIndex({
 				sourceIndexes: dragData.siblingIndexes,
 				targetIndex: siblingIndex,
 				position: before ? 'before' : 'after',
@@ -790,7 +790,7 @@ const TimelineSequenceItemInner: React.FC<{
 
 			stopPointerSession.current?.();
 
-			const selectedNodePathInfos = getCanvasSequenceReorderSelection({
+			const selectedNodePathInfos = getEditorSequenceReorderSelection({
 				draggedItem: {type: 'sequence', nodePathInfo},
 				selectedItems,
 			});
@@ -1517,7 +1517,7 @@ const TimelineSequenceItemInner: React.FC<{
 									type: 'item' as const,
 									id: 'rename-sequence',
 									keyHint: null,
-									label: 'Rename...',
+									label: 'Rename',
 									leftItem: null,
 									disabled: !canRenameThisSequence,
 									onClick: () => {

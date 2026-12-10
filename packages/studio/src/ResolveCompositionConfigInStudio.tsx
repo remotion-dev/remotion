@@ -13,7 +13,6 @@ import {
 	type AnyZodObject,
 	type VideoConfig,
 } from 'remotion';
-import {FastRefreshContext} from './fast-refresh-context';
 
 type VideoConfigState =
 	| {
@@ -54,12 +53,6 @@ export const ResolveCompositionConfigInStudio: React.FC<
 	const {compositions, canvasContent, currentCompositionMetadata} = useContext(
 		Internals.CompositionManager,
 	);
-	const {fastRefreshes, manualRefreshes} = useContext(FastRefreshContext);
-
-	// don't do anything, this component should should re-render if the value changes
-	if (manualRefreshes) {
-		/** */
-	}
 
 	const selectedComposition = useMemo(() => {
 		return compositions.find(
@@ -354,16 +347,7 @@ export const ResolveCompositionConfigInStudio: React.FC<
 	const canResolve =
 		selectedComposition && Boolean(selectedComposition.calculateMetadata);
 
-	const shouldIgnoreUpdate =
-		typeof window !== 'undefined' &&
-		window.remotion_ignoreFastRefreshUpdate &&
-		fastRefreshes <= window.remotion_ignoreFastRefreshUpdate;
-
 	useEffect(() => {
-		if (shouldIgnoreUpdate) {
-			return;
-		}
-
 		if (canResolve) {
 			const controller = doResolution({
 				calculateMetadata: selectedComposition.calculateMetadata,
@@ -394,7 +378,6 @@ export const ResolveCompositionConfigInStudio: React.FC<
 		selectedComposition?.id,
 		selectedComposition?.schema,
 		selectedComposition?.width,
-		shouldIgnoreUpdate,
 	]);
 
 	useEffect(() => {

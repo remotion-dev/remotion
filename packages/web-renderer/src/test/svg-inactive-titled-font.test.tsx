@@ -50,7 +50,7 @@ test('invalidates the earlier titled font carrier cache when viewport media chan
 		try {
 			canvas
 				.getContext('2d')!
-				.drawImage(await turnSvgIntoDrawable(element), 0, 0);
+				.drawImage(await turnSvgIntoDrawable(element, null), 0, 0);
 			return await canvas.convertToBlob({type: 'image/png'});
 		} finally {
 			canvas.width = 0;

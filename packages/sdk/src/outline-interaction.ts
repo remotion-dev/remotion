@@ -1,7 +1,7 @@
-import type {CanvasSelectionInteraction} from './selection';
+import type {EditorSelectionInteraction} from './selection';
 
 export type CanvasOutlinePointerDownDecision = {
-	readonly interaction: CanvasSelectionInteraction;
+	readonly interaction: EditorSelectionInteraction;
 	readonly temporaryTranslate: boolean;
 	readonly shouldUpdateSelection: boolean;
 	readonly deferSelection: boolean;
@@ -17,7 +17,7 @@ export const getCanvasOutlineSelectionInteraction = ({
 	readonly shiftKey: boolean;
 	readonly metaKey: boolean;
 	readonly ctrlKey: boolean;
-}): CanvasSelectionInteraction => ({
+}): EditorSelectionInteraction => ({
 	shiftKey,
 	toggleKey: metaKey || ctrlKey,
 });

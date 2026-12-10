@@ -149,23 +149,6 @@ export const InvalidDefaultProps: React.FC<{
 	);
 };
 
-export const InvalidSchema: React.FC<{
-	zodValidationResult: ZodSafeParseResult;
-}> = ({zodValidationResult}) => {
-	return (
-		<div style={errorContainer}>
-			<div style={errorExplanation}>The data does not satisfy the schema:</div>
-			<Spacing y={1} block />
-			<ZodErrorMessages
-				zodValidationResult={zodValidationResult}
-				viewTab="schema"
-			/>
-			<Spacing y={1} block />
-			<div style={errorExplanation}>Fix the schema using the JSON editor.</div>
-		</div>
-	);
-};
-
 export const TopLevelZodValue: React.FC<{
 	readonly typeReceived: string;
 	readonly mode?: SchemaErrorMode;
