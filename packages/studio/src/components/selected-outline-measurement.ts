@@ -28,8 +28,6 @@ export const {
 	measureCanvasOutlineTargets: measureOutlineTargets,
 }: typeof EditorInternals = EditorInternals;
 
-export const pointToString = (point: OutlinePoint) => `${point.x},${point.y}`;
-
 export const midpoint = (
 	from: OutlinePoint,
 	to: OutlinePoint,

@@ -739,6 +739,15 @@ export const articles = [
 		slug: 'captions/serialize-srt',
 	},
 	{
+		id: 'captions/serialize-vtt',
+		title: 'serializeVtt()',
+		relativePath: 'docs/captions/serialize-vtt.mdx',
+		compId: 'articles-docs-captions-serialize-vtt',
+		crumb: '@remotion/captions',
+		noAi: false,
+		slug: 'captions/serialize-vtt',
+	},
+	{
 		id: 'captions/styling',
 		title: 'Styling captions',
 		relativePath: 'docs/captions/styling.mdx',
@@ -8020,6 +8029,15 @@ export const articles = [
 		crumb: '@remotion/sdk',
 		noAi: false,
 		slug: 'sdk/create-editor-selection-controller',
+	},
+	{
+		id: 'sdk/dragging-elements',
+		title: 'Dragging elements',
+		relativePath: 'docs/sdk/dragging-elements.mdx',
+		compId: 'articles-docs-sdk-dragging-elements',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/dragging-elements',
 	},
 	{
 		id: 'sdk/get-editor-keyframe-change-optimistic-value',
