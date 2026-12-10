@@ -16,6 +16,10 @@ export type CanvasImageCanvasProps = Omit<
 	'children' | 'height' | 'onError' | 'width'
 >;
 
+export type CanvasImagePrivateProps = {
+	readonly _remotionInternalDocumentationLink?: string;
+};
+
 export type CanvasImageProps = CanvasImageSequenceProps &
 	CanvasImageCanvasProps & {
 		readonly src: string;
@@ -33,8 +37,6 @@ export type CanvasImageProps = CanvasImageSequenceProps &
 		readonly maxRetries?: number;
 		readonly delayRenderRetries?: number;
 		readonly delayRenderTimeoutInMilliseconds?: number;
-		/** URL opened by the documentation button in the Studio inspector. */
-		readonly documentationLink?: string;
 		/**
 		 * @deprecated For internal use only.
 		 */
