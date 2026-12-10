@@ -30,7 +30,7 @@ registerRoot(Root);`,
 
 The SDK has no project format of its own and no function that serializes or deserializes a project. Unlike the [Editor Starter](/docs/editor-starter), which keeps the state of a video as JSON, the source code is the only state, so saving the files saves the project.
 
-[`@remotion/codemods`](/docs/codemods#project-model) takes this object as `files` to edit the project, and [`@remotion/browser-bundler`](/docs/browser-bundler/create-browser-bundler#virtualproject) takes it to compile the project. Each package needs one more field next to `files`: `rootDir` for the codemods and `entryPoint` for the bundler. Both are passed on every call and are not part of what has to be stored.
+[`@remotion/codemods`](/docs/codemods#project-model) takes this object as `files` to edit the project, and [`@remotion/browser-bundler`](/docs/browser-bundler/create-browser-bundler#virtualproject) takes it to compile the project.
 
 Neither package writes files. A codemod returns the changed files, and the application stores them.
 
@@ -94,7 +94,11 @@ An agent, another tab, a collaborator or a server process may change the files w
 
 The store also reports the writes of the editor itself. The editor recognizes them by their `revision` and skips them. Any other change replaces the file in memory, and the preview updates. If the editor has an unsaved edit of the same file, the change from elsewhere wins.
 
-A change from elsewhere is not part of the undo history. The editor also drops the undo history up to and including its last edit of that file, which includes older edits of other files, and the redo steps from the first one that touches the file. An undo therefore does not revert what somebody else did, and the undo steps that remain keep the change from elsewhere.
+A change from elsewhere is not part of the undo history. The editor also drops the undo history up to and including its last edit of that file, so that an undo does not revert what somebody else did.
+
+### Collaboration
+
+The editor writes whole files, and the store reports whole files. If two people edit the same file at the same time, the store has to merge the two versions, for example with a sync engine that merges text. The editor receives the merged file through `subscribe()` like any other change from elsewhere.
 
 ### What is not saved
 
@@ -107,10 +111,6 @@ A change from elsewhere is not part of the undo history. The editor also drops t
 
 A page reload resets them. The files are still there after a reload if the store persists them.
 
-### Collaboration
-
-The editor writes whole files, and the store reports whole files. If two people edit the same file at the same time, the store has to merge the two versions, for example with a sync engine that merges text. The editor receives the merged file through `subscribe()` like any other change from elsewhere.
-
 ### Included stores
 
 | Store           | Persists | Notes                                                                                 |
@@ -118,19 +118,13 @@ The editor writes whole files, and the store reports whole files. If two people 
 | Browser storage | Yes      | The default. One folder per project in the origin private file system of the browser. |
 | Memory          | No       | For demos and tests. Selected with `?host=memory`.                                    |
 
-No store of the template writes to a server, a disk or a database.
-
 Browser storage keeps the files in one browser, for the origin that serves the editor. `?project=<name>` selects the project, and the default name is `default`. Other tabs that have the same project open receive each write through `subscribe()`.
 
 The template does not call [`navigator.storage.persist()`](https://developer.mozilla.org/en-US/docs/Web/API/StorageManager/persist), so the browser treats the files as best-effort data. It may delete them when storage runs low, and clearing the site data deletes them as well.
 
-To connect a backend, implement the three functions and `writeOutside()` against it, create the document with `createProjectDocument(host, await host.load())`, and pass the document and `host.writeOutside` to `<Editor>`. In the template, the store is chosen in `getHostFromQuery()` in `src/features/project/hosts/index.ts`.
+### Connecting a backend
 
-### Project layout
-
-The template expects the entry point at `src/remotion/index.ts`. The code editor refuses to delete or rename this file, and a project in browser storage without it does not open. The agent tools and changes from elsewhere are not restricted in this way.
-
-The code editor and the agent create files only below `src/remotion`, with the extension `.ts`, `.tsx`, `.js`, `.jsx`, `.css` or `.json`. These paths are constants of the template and not a rule of the SDK packages. `load()` does not filter by them: every file that the store returns is read as text and passed to the compiler.
+Implement the three functions and `writeOutside()` against it, create the document with `createProjectDocument(host, await host.load())`, and pass the document and `host.writeOutside` to `<Editor>`. In the template, the store is chosen in `getHostFromQuery()` in `src/features/project/hosts/index.ts`.
 
 ## See also
 
