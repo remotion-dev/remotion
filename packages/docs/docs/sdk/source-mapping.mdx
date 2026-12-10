@@ -1,0 +1,82 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-source-mapping.png
+title: Mapping layers to source code
+sidebar_label: Source mapping
+crumb: SDK
+---
+
+To edit a layer, the editor has to know which JSX element in which file rendered it. Three parts work together to find out:
+
+<Step>1</Step> [`@remotion/browser-bundler`](/docs/browser-bundler) records the file, line and column where each JSX element was written. <br />
+<Step>2</Step> [`getEditorSequenceSourceLocation()`](/docs/sdk/get-editor-sequence-source-location) from `@remotion/sdk` returns that location for a mounted layer. <br />
+<Step>3</Step> Your application looks up the JSX element at that location with [`getNodes()`](/docs/codemods/get-nodes) from [`@remotion/codemods`](/docs/codemods) and registers it with [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths).
+
+Source maps are not involved. The location is attached to each element when the compiled code runs.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## How a location is recorded
+
+A bundler created with [`createBrowserBundler({enableFastRefresh: true})`](/docs/browser-bundler/create-browser-bundler#enablefastrefresh) compiles JSX in development mode. Each JSX element in the compiled code carries the file, line and column where it was written.
+
+When [`createBrowserBundleRuntime()`](/docs/browser-bundler/create-browser-bundle-runtime) runs the bundle, it attaches this location to Remotion's built-in components, such as [`<Sequence>`](/docs/sequence), and to components wrapped with [`Interactive.create()`](/docs/interactive-create).
+
+```tsx title="src/Video.tsx"
+export const Video = () => {
+  return (
+    <AbsoluteFill>
+      <Sequence durationInFrames={60}>
+        <Title />
+      </Sequence>
+    </AbsoluteFill>
+  );
+};
+```
+
+For the `<Sequence>` in this file, `getEditorSequenceSourceLocation()` returns:
+
+```ts
+{fileName: '/src/Video.tsx', line: 4, column: 6}
+```
+
+`fileName` is the path as the bundler saw it. `line` is 1-based and `column` is 0-based, which matches the `location` of the nodes that `getNodes()` returns.
+
+## From location to node path
+
+[Adding to your app](/docs/sdk/adding-to-your-app#link-layers-to-source-code) shows how to look up the node of each layer and register it.
+
+Until a layer is registered, its `track.nodePathInfo` is `null`. [`getEditorSequenceNodePathInfo()`](/docs/sdk/get-editor-sequence-node-path-info) then returns an identity of the mounted instance instead of a node path. That identity changes when the layer remounts, and codemods cannot use it.
+
+[`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) resolves the node paths again on every change of the timeline. When no node on the line matches the column, the template code takes the last JSX element on that line.
+
+## Keeping the mapping current
+
+A location reflects the code that is currently mounted. After each bundle is applied, call `getEditorSequenceSourceLocation()` again instead of caching its result.
+
+- After an edit made with a codemod, pass its `nodePathRemappings` to [`controller.queueSequenceNodePathRemappings()`](/docs/sdk/create-editor-controller#queuesequencenodepathremappings).
+- After an edit from a code editor or an agent, look up the node of every layer again and call `controller.setSequenceNodePaths()`.
+
+[Turning changes into code](/docs/sdk/applying-changes) describes both cases.
+
+## When a layer has no location
+
+In these cases `getEditorSequenceSourceLocation()` returns `null`, and the layer cannot be linked to its source:
+
+- The bundler was created without `enableFastRefresh: true`.
+- The bundle was executed with [`loadBrowserBundle()`](/docs/browser-bundler/load-browser-bundle) instead of `createBrowserBundleRuntime()`.
+- The layer was rendered by a dependency resolved over HTTP. Only the project's own JSX carries locations.
+
+The location of a plain component such as `<Title />` is not recorded. A layer that it renders points to the JSX element inside the file of `Title`, not to the place where `<Title />` is used. Wrap the component with `Interactive.create()` to make the place of use its location.
+
+## See also
+
+- [`getEditorSequenceSourceLocation()`](/docs/sdk/get-editor-sequence-source-location)
+- [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths)
+- [`getNodes()`](/docs/codemods/get-nodes)
+- [Compiling projects](/docs/sdk/compiling-projects)
+- [Turning changes into code](/docs/sdk/applying-changes)
+- [`createBrowserBundleRuntime()` source locations](/docs/browser-bundler/create-browser-bundle-runtime#source-locations)
