@@ -4,7 +4,7 @@ title: Adding captions
 crumb: SDK
 ---
 
-`@remotion/sdk` has no caption API. Captions are generated in the browser with [`@remotion/whisper-webgpu`](/docs/whisper-webgpu) and written into the source code with [`@remotion/codemods`](/docs/codemods). The [editor controller](/docs/sdk/create-editor-controller) provides the caption data to show in a timeline.
+`@remotion/sdk` has no caption API. Captions are generated in the browser with [`@remotion/whisper-webgpu`](/docs/whisper-webgpu) and written into the source code with [`@remotion/codemods`](/docs/codemods). Remotion Studio's caption generation uses the same two packages. The [editor controller](/docs/sdk/create-editor-controller) provides the caption data to show in a timeline.
 
 :::warning
 
@@ -18,7 +18,7 @@ This page builds a "Generate captions" action for a video or audio layer, a way 
 
 ### Step 1: Transcribe a media layer
 
-[`<Video>`](/docs/media/video) and [`<Audio>`](/docs/media/audio) declare `src` in their [interactivity schema](/docs/interactivity-schema). The current value is in the `runtimeValues` of the layer's [track](/docs/sdk/create-editor-controller#timeline).
+[`<Video>`](/docs/media/video) and [`<Audio>`](/docs/media/audio) from `@remotion/media` declare `src` in their [interactivity schema](/docs/interactivity-schema). The current value is in the `runtimeValues` of the layer's [track](/docs/sdk/create-editor-controller#timeline).
 
 ```ts title="transcribe-track.ts"
 import type {TimelineTrackData} from '@remotion/sdk';
@@ -48,10 +48,15 @@ The result is an array of [`Caption`](/docs/captions/caption) objects with times
 
 ### Step 2: Insert the captions into the source
 
-[`insertBasicCaptions()`](/docs/codemods/insert-basic-captions) adds a captions layer for the media layer. Pass the media layer's node reference from its `nodePathInfo`, as on [Turning changes into code](/docs/sdk/applying-changes). `nodePathInfo` is `null` until the layer is [linked to its JSX element](/docs/sdk/adding-to-your-app#link-layers-to-source-code).
+[`insertBasicCaptions()`](/docs/codemods/insert-basic-captions) adds a captions layer for the media layer. It takes the media layer's node reference, built from the `nodePathInfo` of its track. This is the same object that `onChangeCommitted` reports. It is `null` until the layer is [linked to its JSX element](/docs/sdk/adding-to-your-app#link-layers-to-source-code).
 
 ```ts title="add-captions.ts"
 import {applyCodemodChanges, insertBasicCaptions} from '@remotion/codemods';
+
+// `project` holds the stored files, `captions` is the result of Step 1
+if (track.nodePathInfo === null) {
+  throw new Error('The layer is not linked to source code');
+}
 
 const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
 const result = insertBasicCaptions({
@@ -61,14 +66,17 @@ const result = insertBasicCaptions({
   composition: null,
   importPath: null,
 });
+controller.queueSequenceNodePathRemappings(result.nodePathRemappings);
 const nextProject = applyCodemodChanges(project, result.changes);
 ```
 
-The node has to be a `<Video>`, `<Audio>` or `<OffthreadVideo>` imported from `remotion` or `@remotion/media`. Otherwise the codemod throws.
+With `composition: null`, the codemod does not register a [composition](/docs/codemods/insert-basic-captions#composition) for the generated component.
 
-With `importPath: null`, the result also contains a `basic-captions.element.tsx` file next to the media file, which renders the captions. It imports `@remotion/captions`. [`@remotion/browser-bundler`](/docs/browser-bundler) loads `@remotion/*` packages at the version of `remotion`, so the project compiles without adding a dependency.
+If the media element has none of the props `ref`, `loop`, `freeze`, `trimAfter`, `startFrom` and `endAt`, and does not depend on local values, the codemod replaces it with a new `CaptionedVideo` or `CaptionedAudio` component at the end of the file. That component renders the media and the captions, and keeps the timing props of the media. Otherwise the captions element is inserted next to the media with the media's timing props copied.
 
-Store and compile `nextProject`, and pass `result.nodePathRemappings` to [`controller.queueSequenceNodePathRemappings()`](/docs/sdk/create-editor-controller#queuesequencenodepathremappings). The captions appear as a new layer.
+Either way, node paths in the file change, the media layer's included. [`controller.queueSequenceNodePathRemappings()`](/docs/sdk/create-editor-controller#queuesequencenodepathremappings) keeps existing layer links pointing at the right JSX elements. Call it before the compiled code is applied, then [store](/docs/sdk/storing-projects) and [compile](/docs/sdk/compiling-projects) `nextProject.files`. The captions appear as a new layer.
+
+With `importPath: null`, the media file imports `BasicCaptions` from a `basic-captions.element.tsx` next to it. If that file is not in the project yet, the result contains it. If the name is taken by another file, a numbered name such as `basic-captions-2.element.tsx` is used. The file imports `@remotion/captions`. Projects compiled with [`@remotion/browser-bundler`](/docs/browser-bundler) do not need to add it as a dependency.
 
 ### Step 3: Use your own caption style
 
@@ -81,7 +89,7 @@ import {Interactive, type InteractiveTransformProps} from 'remotion';
 
 const MyCaptionsInner: React.FC<InteractiveTransformProps & {readonly captions: Caption[]}> = ({captions, style}) => {
   // Render the caption at the current time
-  return null;
+  return <div style={{position: 'absolute', ...style}}>{/* ... */}</div>;
 };
 
 export const MyCaptions = Interactive.create({
@@ -90,7 +98,7 @@ export const MyCaptions = Interactive.create({
 });
 ```
 
-The file has to be in the project files before the codemod runs. The codemod does not write it. Then pass `element` and the `importPath` that the media file uses to import it:
+The codemod does not write this file. Add it to the project files before calling it, then pass `element` and the `importPath` that the media file uses to import it:
 
 ```ts title="add-captions.ts"
 const result = insertBasicCaptions({
@@ -106,9 +114,9 @@ const result = insertBasicCaptions({
 });
 ```
 
-The codemod sets `captions` and the timing props. It positions the component at the bottom center with `style`. Keys in `initialProps.style` override that position.
+The codemod sets `captions` and passes a `style` that places the component at the bottom center. Keys in `initialProps.style` override that position. The `style` only takes effect if the component spreads it onto an absolutely positioned element, as above.
 
-A caption style from [Remotion Elements](/docs/elements) works the same way. The application adds the source of the Element to the project files.
+A caption style from [Remotion Elements](/docs/elements) works the same way. The SDK does not fetch Elements: the application adds the Element's file to the project files and passes its component name and import path as above.
 
 ### Step 4: Show and edit the transcript
 
@@ -137,19 +145,29 @@ export const getTranscript = (track: TimelineTrackData, fps: number) => {
 };
 ```
 
-To save an edit, call [`updateInlineCaptionPatches()`](/docs/codemods/update-inline-caption-patches) with the node reference of the captions layer. It works on an inline `captions={[...]}` array, which is what `insertBasicCaptions()` writes.
+To save an edit, call [`updateInlineCaptionPatches()`](/docs/codemods/update-inline-caption-patches) with the captions layer's node reference, built from its track's `nodePathInfo` as in Step 2. It works on an inline `captions={[...]}` array, which is what `insertBasicCaptions()` writes.
 
 ```ts title="edit-caption.ts"
-import {updateInlineCaptionPatches} from '@remotion/codemods';
+import {applyCodemodChanges, updateInlineCaptionPatches} from '@remotion/codemods';
 
+// `captions` is the array read from `runtimeValues` in getTranscript()
+// `absolutePath` and `nodePath` come from the captions track
 const result = updateInlineCaptionPatches({
   project,
-  node: captionsNode,
-  patches: [{index: 3, before: {...captions[3], pageBreakAfter: captions[3].pageBreakAfter ?? null}, changes: {text: ' world'}, insertAfter: null}],
+  node: {filePath: absolutePath, nodePath},
+  patches: [
+    {
+      index: 3,
+      before: {...captions[3], pageBreakAfter: captions[3].pageBreakAfter ?? null},
+      changes: {text: ' world'},
+      insertAfter: null,
+    },
+  ],
 });
+const nextProject = applyCodemodChanges(project, result.changes);
 ```
 
-`before` is the caption as the editor last showed it. If the source has a different value, for example because another edit changed it, the call throws and the project stays unchanged. `insertAfter` splits a caption by inserting a new one after it.
+`before` is the caption as the editor last showed it, with `pageBreakAfter` set to `null` when it is absent. If the source has a different value, for example because another edit changed it, the call throws and the project stays unchanged. Queue `result.nodePathRemappings`, store and compile as in Step 2.
 
 ## See also
 
