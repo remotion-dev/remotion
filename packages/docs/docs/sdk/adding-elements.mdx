@@ -4,9 +4,7 @@ title: Adding elements
 crumb: SDK
 ---
 
-The SDK reports gestures on layers that already exist. It has no function for adding a layer. To add one, your application inserts a JSX element into the source code with [`addElement()`](/docs/codemods/add-element) from [`@remotion/codemods`](/docs/codemods) and applies the result like any other [change](/docs/sdk/applying-changes).
-
-Unlike a move or a keyframe drag, no gesture of the SDK starts the edit. Your application starts it from its own UI, such as a button or a menu.
+The SDK reports gestures on layers that already exist. It has no function for adding a layer. To add one, your application inserts a JSX element into the source code with [`addElement()`](/docs/codemods/add-element) from [`@remotion/codemods`](/docs/codemods) and applies the result like any other [change](/docs/sdk/applying-changes). Your application starts the edit from its own UI, such as a button or a menu.
 
 :::warning
 
@@ -18,7 +16,7 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 This page builds an action that adds a video to the open composition, starting at the playhead.
 
-[`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) has the same action as `addElementAtPlayhead()` in `src/features/layers/actions.ts`. It is template code, not an API of the SDK. Its "Add layer" menu uses it to add a solid, an image, a video, an audio or a component of the project.
+[`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) has the same action as `addElementAtPlayhead()` in `src/features/layers/actions.ts`. It is template code, not an API of the SDK.
 
 ### Step 1: Describe the element
 
@@ -61,35 +59,39 @@ const result = addElement({
 });
 ```
 
-`frame` is the frame of the playhead in your application. `compositionFile` is the file that registers the [`<Composition>`](/docs/composition), and `compositionId` is its `id`.
+`project` is `{rootDir: '/', files}`, as in [Write changes to source code](/docs/sdk/adding-to-your-app#write-changes-to-source-code). `frame` is the frame of the playhead in your application, for example from [`playerRef.getCurrentFrame()`](/docs/player/player#getcurrentframe). `compositionFile` is the file that registers the [`<Composition>`](/docs/composition), and `compositionId` is its `id`.
 
-The codemod finds the component of the composition, also if it is in another file, and appends the element after the existing content that the component returns. The new layer therefore renders on top of the other layers.
+The element is appended after the existing content of the composition's component, so the new layer renders on top of the other layers.
 
 ### Step 3: Apply the result
 
-`addElement()` does not write anything. Like the other codemods, it returns `changes` and `nodePathRemappings`. Apply them the same way as a [committed change](/docs/sdk/applying-changes#example):
+Apply the changes as in the [example](/docs/sdk/applying-changes#example) and queue the remappings as described under [`nodePathRemappings`](/docs/sdk/applying-changes#nodepathremappings):
 
 ```ts title="add-video.ts"
 import {applyCodemodChanges} from '@remotion/codemods';
 
-const nextProject = applyCodemodChanges(project, result.changes);
+files = applyCodemodChanges(project, result.changes).files;
 controller.queueSequenceNodePathRemappings(result.nodePathRemappings);
-await commit(nextProject);
+await compile(files);
 ```
 
-`commit()` is your function that stores the files, compiles them and resolves once the new code is mounted. The new layer then appears in [`controller.timeline`](/docs/sdk/create-editor-controller#timeline). It is linked to its JSX element by [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths), like every other layer.
-
-The result also has `insertedNode`, the `filePath` and `nodePath` of the inserted `<Sequence>`. It is a [node reference](/docs/codemods#node-references) that other codemods accept.
+`compile()` is the function from [Compiling projects](/docs/sdk/compiling-projects). Once the new code is mounted, the new layer appears in [`controller.timeline`](/docs/sdk/create-editor-controller#timeline).
 
 ### Step 4: Disable the action where it cannot work
 
 The component of a composition does not always accept new content. If it returns a `<ThreeCanvas>`, for example, `addElement()` throws `Cannot insert JSX element into this composition component`.
 
-[`resolveCompositionComponent()`](/docs/codemods/resolve-composition-component) returns [`canAddContent`](/docs/codemods/resolve-composition-component#canaddcontent) for a composition. Call it with the same `project`, `compositionFile` and `compositionId` and disable the action if it is `false`.
+[`resolveCompositionComponent()`](/docs/codemods/resolve-composition-component) returns [`canAddContent`](/docs/codemods/resolve-composition-component#canaddcontent) for a composition. Call it with the same `project`, `compositionFile` and `compositionId`. Disable the action if `canAddContent` is `false` or if the call throws, for example because the component does not end with a single `return` statement.
 
 ## Other places to insert
 
-Instead of a composition, the `target` of `addElement()` can be a JSX element of the project. With `inside`, `before` or `after` and a node reference, for example one from [`getNodes()`](/docs/codemods/get-nodes), the element is inserted as its last child or next to it. See [`addElement()`](/docs/codemods/add-element) for all targets.
+Instead of a composition, the `target` of `addElement()` can be a JSX element of the project. With `inside`, `before` or `after` and a node reference, for example one from [`getNodes()`](/docs/codemods/get-nodes), the element is inserted as its last child or next to it:
+
+```ts title="add-video.ts"
+target: {type: 'inside', node: {filePath, nodePath}}
+```
+
+See [`addElement()`](/docs/codemods/add-element) for all targets.
 
 ## See also
 
