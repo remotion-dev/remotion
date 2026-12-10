@@ -51,14 +51,10 @@ console.log(
 );
 
 process.stdout.write("Ensuring bucket... ");
-const { bucketName, alreadyExisted: bucketAlreadyExisted } =
-  await getOrCreateBucket({
-    region: REGION,
-  });
-console.log(
-  bucketName,
-  bucketAlreadyExisted ? "(already existed)" : "(created)",
-);
+const bucketName =
+  process.env.REMOTION_BUCKET_NAME ||
+  (await getOrCreateBucket({ region: REGION })).bucketName;
+console.log(bucketName);
 
 process.stdout.write("Deploying site... ");
 const { siteName } = await deploySite({
@@ -72,7 +68,7 @@ const { siteName } = await deploySite({
 console.log(siteName);
 
 console.log();
-console.log("You now have everything you need to render videos!");
+console.log(`Set REMOTION_BUCKET_NAME=${bucketName} in your app environment.`);
 console.log("Re-run this command when:");
 console.log("  1) you changed the video template");
 console.log("  2) you changed config.mjs");
