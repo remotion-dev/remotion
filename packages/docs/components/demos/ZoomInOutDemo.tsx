@@ -13,7 +13,7 @@ export const ZoomInOutDocsDemo: React.FC = () => {
 
 	if (branch === 'fallback') {
 		return (
-			<HtmlInCanvasDocsVideoFallback src="img/zoom-in-out-transition.mp4" />
+			<HtmlInCanvasDocsVideoFallback src="https://remotion.media/transitions/previews/zoom-in-out-transition-66251bd8db62.mp4" />
 		);
 	}
 

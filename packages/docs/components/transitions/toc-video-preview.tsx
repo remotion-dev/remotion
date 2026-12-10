@@ -1,14 +1,13 @@
 import React from 'react';
-import {staticFile} from 'remotion';
 import {
 	presentationCompositionHeight,
 	presentationCompositionWidth,
 } from '../TableOfContents/transitions/presentations';
 
 export const TocVideoPreview: React.FC<{
-	readonly slug: string;
+	readonly src: string;
 	readonly stillTimeInSeconds: number;
-}> = ({slug, stillTimeInSeconds}) => {
+}> = ({src, stillTimeInSeconds}) => {
 	const tileHeight = 60;
 	const tileWidth =
 		(tileHeight * presentationCompositionWidth) / presentationCompositionHeight;
@@ -18,7 +17,7 @@ export const TocVideoPreview: React.FC<{
 			muted
 			playsInline
 			preload="auto"
-			src={`${staticFile(`img/${slug}-transition-thumb.mp4`)}#t=${stillTimeInSeconds}`}
+			src={`${src}#t=${stillTimeInSeconds}`}
 			style={{
 				width: tileWidth,
 				height: tileHeight,
