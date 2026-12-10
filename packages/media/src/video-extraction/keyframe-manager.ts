@@ -16,6 +16,14 @@ import {type KeyframeBank, makeKeyframeBank} from './keyframe-bank';
 // least-recently-used banks whenever the cache exceeds its budget.
 const RECENTLY_USED_REQUEST_COUNT = 50;
 
+// Hardware video decoders have a platform session-count ceiling (e.g. macOS
+// AppleAVD allows ~256 concurrent VTDecompressionSessions across the process
+// before failing with OSStatus -12913 / WebCodecs EncodingError). Because each
+// bank retains only 1-2 decoded frames, a byte-only cache budget can still
+// hold hundreds of open banks for finished clips. Cap concurrent open banks so
+// idle finished-clip decoders are closed before opening new ones.
+const MAX_OPEN_KEYFRAME_BANKS = 24;
+
 export const makeKeyframeManager = ({
 	trimIdleSources,
 	onSourceUnused,
@@ -134,7 +142,19 @@ export const makeKeyframeManager = ({
 		return {mostInThePastBank, numberOfBanks};
 	};
 
-	const deleteOldestKeyframeBank = (logLevel: LogLevel): {finish: boolean} => {
+	const getOpenBankCount = () => {
+		let count = 0;
+		for (const src in sources) {
+			count += sources[src].length;
+		}
+
+		return count;
+	};
+
+	const deleteOldestKeyframeBank = async (
+		logLevel: LogLevel,
+		reason = 'deleted oldest keyframe bank to stay under max cache size',
+	): Promise<{finish: boolean}> => {
 		const {mostInThePastBank, numberOfBanks} =
 			getTheKeyframeBankMostInThePast();
 
@@ -144,12 +164,10 @@ export const makeKeyframeManager = ({
 
 		const {bank, src, index} = mostInThePastBank;
 		const range = bank.getRangeOfTimestamps();
-		const {framesDeleted} = bank.prepareForDeletion(
-			logLevel,
-			'deleted oldest keyframe bank to stay under max cache size',
-		);
 		sources[src].splice(index, 1);
 		forgetSourceIfEmpty(src);
+		const {framesDeleted, closed} = bank.prepareForDeletion(logLevel, reason);
+		await closed;
 		if (range) {
 			Internals.Log.verbose(
 				{logLevel, tag: '@remotion/media'},
@@ -160,7 +178,7 @@ export const makeKeyframeManager = ({
 		return {finish: false};
 	};
 
-	const ensureToStayUnderMaxCacheSize = (
+	const ensureToStayUnderMaxCacheSize = async (
 		logLevel: LogLevel,
 		maxCacheSize: number,
 	) => {
@@ -169,7 +187,7 @@ export const makeKeyframeManager = ({
 		const maxAttempts = 3;
 
 		while (decodedSize > maxCacheSize && attempts < maxAttempts) {
-			const {finish} = deleteOldestKeyframeBank(logLevel);
+			const {finish} = await deleteOldestKeyframeBank(logLevel);
 			if (finish) {
 				break;
 			}
@@ -194,7 +212,19 @@ export const makeKeyframeManager = ({
 		}
 	};
 
-	const clearKeyframeBanksBeforeTime = ({
+	const ensureUnderMaxOpenBanks = async (logLevel: LogLevel) => {
+		while (getOpenBankCount() >= MAX_OPEN_KEYFRAME_BANKS) {
+			const {finish} = await deleteOldestKeyframeBank(
+				logLevel,
+				'deleted oldest keyframe bank to stay under max open decoder cap',
+			);
+			if (finish) {
+				break;
+			}
+		}
+	};
+
+	const clearKeyframeBanksBeforeTime = async ({
 		timestampInSeconds,
 		src,
 		logLevel,
@@ -213,6 +243,7 @@ export const makeKeyframeManager = ({
 
 		const banks = sources[src];
 		const currentRequest = requestCountForSrc[src] ?? 0;
+		const closedPromises: Promise<void>[] = [];
 
 		for (const bank of banks) {
 			// Decoding happens after the manager hands out a bank and therefore
@@ -238,10 +269,11 @@ export const makeKeyframeManager = ({
 			}
 
 			if (range.lastTimestamp < threshold) {
-				bank.prepareForDeletion(
+				const {closed} = bank.prepareForDeletion(
 					logLevel,
 					'cleared before threshold ' + threshold,
 				);
+				closedPromises.push(closed);
 				Internals.Log.verbose(
 					{logLevel, tag: '@remotion/media'},
 					`[Video] Cleared frames for src ${src} from ${range.firstTimestamp}sec to ${range.lastTimestamp}sec`,
@@ -258,6 +290,10 @@ export const makeKeyframeManager = ({
 
 		sources[src] = sources[src].filter((bank) => bank !== undefined);
 		forgetSourceIfEmpty(src);
+
+		if (closedPromises.length > 0) {
+			await Promise.all(closedPromises);
+		}
 
 		logCacheStats(logLevel);
 	};
@@ -285,6 +321,11 @@ export const makeKeyframeManager = ({
 
 		// Bank does not yet exist, we need to fetch
 		if (!existingBank) {
+			await ensureUnderMaxOpenBanks(logLevel);
+			if (disposed) {
+				return null;
+			}
+
 			Internals.Log.trace(
 				{logLevel, tag: '@remotion/media'},
 				`Creating new keyframe bank for src ${src} at timestamp ${timestamp}`,
@@ -319,10 +360,17 @@ export const makeKeyframeManager = ({
 		);
 
 		// Bank exists but frames have already been evicted!
-		// First delete it entirely
-		existingBank.prepareForDeletion(logLevel, 'already existed but evicted');
+		// First delete it entirely and wait for its decoder iterator to close.
+		const {closed} = existingBank.prepareForDeletion(
+			logLevel,
+			'already existed but evicted',
+		);
 		sources[src] = sources[src].filter((bank) => bank !== existingBank);
 		forgetSourceIfEmpty(src);
+		await closed;
+		if (disposed) {
+			return null;
+		}
 
 		// Then refetch
 		const replacementKeybank = await makeKeyframeBank({
@@ -363,9 +411,9 @@ export const makeKeyframeManager = ({
 
 		requestCountForSrc[src] = (requestCountForSrc[src] ?? 0) + 1;
 
-		ensureToStayUnderMaxCacheSize(logLevel, maxCacheSize);
+		await ensureToStayUnderMaxCacheSize(logLevel, maxCacheSize);
 
-		clearKeyframeBanksBeforeTime({
+		await clearKeyframeBanksBeforeTime({
 			timestampInSeconds: timestamp,
 			src,
 			logLevel,

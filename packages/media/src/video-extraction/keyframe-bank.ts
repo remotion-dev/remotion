@@ -24,7 +24,7 @@ export type KeyframeBank = {
 	prepareForDeletion: (
 		logLevel: LogLevel,
 		reason: string,
-	) => {framesDeleted: number};
+	) => {framesDeleted: number; closed: Promise<void>};
 	deleteFramesBeforeTimestamp: ({
 		logLevel,
 		timestampInSeconds,
@@ -377,6 +377,15 @@ export const makeKeyframeBank = async ({
 		};
 	};
 
+	let closePromise: Promise<void> | null = null;
+	const closeSampleIterator = () => {
+		closePromise ??= sampleIterator.return().then(
+			() => undefined,
+			() => undefined,
+		);
+		return closePromise;
+	};
+
 	const prepareForDeletion = (logLevel: LogLevel, reason: string) => {
 		deleted = true;
 		const range = getRangeOfTimestamps();
@@ -400,10 +409,10 @@ export const makeKeyframeBank = async ({
 
 		// Cleanup frames that have been extracted that might not have been retrieved yet
 		// Must be called after closing the frames
-		sampleIterator.return().catch(() => undefined);
+		const closed = closeSampleIterator();
 
 		frameTimestamps.length = 0;
-		return {framesDeleted};
+		return {framesDeleted, closed};
 	};
 
 	const canSatisfyTimestamp = (timestamp: number) => {
