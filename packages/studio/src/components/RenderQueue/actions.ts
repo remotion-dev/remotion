@@ -489,10 +489,6 @@ export const getReleaseNotes = (
 	return callApi('/api/release-notes', {currentVersion, latestVersion}, signal);
 };
 
-export const getProjectInfo = (signal: AbortSignal) => {
-	return callApi('/api/project-info', {}, signal);
-};
-
 export const callUpdateDefaultPropsApi = (
 	compositionId: string,
 	defaultProps: Record<string, unknown>,
