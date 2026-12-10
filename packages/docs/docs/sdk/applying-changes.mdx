@@ -66,9 +66,15 @@ Every change carries a `nodePathInfo`. Its `sequenceSubscriptionKey` holds the `
 
 This handler writes the static changes of a move. `getProject()` is your function that returns the current files as `{rootDir: '/', files}`. `commit()` is your function that stores the files, compiles them and resolves once the new code is mounted.
 
-```tsx title="on-sequence-props-change.ts"
+```tsx twoslash title="on-sequence-props-change.ts"
+// @moduleResolution: bundler
+import type {EditorController, EditorSequencePropChange} from '@remotion/sdk';
+import type {CodemodProject} from '@remotion/codemods';
+declare const controller: EditorController;
+declare const getProject: () => CodemodProject;
+declare const commit: (project: CodemodProject) => Promise<void>;
+// ---cut---
 import {applyCodemodChanges, updateNodeProps} from '@remotion/codemods';
-import type {EditorSequencePropChange} from '@remotion/sdk';
 
 export const onChangeCommitted = async (changes: readonly EditorSequencePropChange[]) => {
   let project = getProject();
