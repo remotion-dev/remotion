@@ -9,9 +9,8 @@ To edit a layer, the editor has to know which JSX element in which file rendered
 
 <Step>1</Step> [`@remotion/browser-bundler`](/docs/browser-bundler) records the file, line and column where each JSX element was written. <br />
 <Step>2</Step> [`getEditorSequenceSourceLocation()`](/docs/sdk/get-editor-sequence-source-location) from `@remotion/sdk` returns that location for a mounted layer. <br />
-<Step>3</Step> Your application looks up the JSX element at that location with [`getNodes()`](/docs/codemods/get-nodes) from [`@remotion/codemods`](/docs/codemods) and registers it with [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths).
-
-Source maps are not involved. The location is attached to each element when the compiled code runs.
+<Step>3</Step> Your application looks up the JSX element at that location with [`getNodes()`](/docs/codemods/get-nodes) from [`@remotion/codemods`](/docs/codemods) and registers it with [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths), as shown in
+[Adding to your app](/docs/sdk/adding-to-your-app#link-layers-to-source-code).
 
 :::warning
 
@@ -21,11 +20,14 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 ## How a location is recorded
 
-A bundler created with [`createBrowserBundler({enableFastRefresh: true})`](/docs/browser-bundler/create-browser-bundler#enablefastrefresh) compiles JSX in development mode. Each JSX element in the compiled code carries the file, line and column where it was written.
+Source maps are not involved. A bundler created with [`createBrowserBundler({enableFastRefresh: true})`](/docs/browser-bundler/create-browser-bundler#enablefastrefresh) compiles JSX in development mode, so each JSX element in the compiled code carries the file, line and column where it was written. When [`createBrowserBundleRuntime()`](/docs/browser-bundler/create-browser-bundle-runtime) runs the bundle, it attaches this location to Remotion's built-in components, such as [`<Sequence>`](/docs/sequence), and to components wrapped with [`Interactive.create()`](/docs/interactive-create).
 
-When [`createBrowserBundleRuntime()`](/docs/browser-bundler/create-browser-bundle-runtime) runs the bundle, it attaches this location to Remotion's built-in components, such as [`<Sequence>`](/docs/sequence), and to components wrapped with [`Interactive.create()`](/docs/interactive-create).
+The setup in [Compiling projects](/docs/sdk/compiling-projects) uses both.
 
 ```tsx title="src/Video.tsx"
+import {AbsoluteFill, Sequence} from 'remotion';
+import {Title} from './Title';
+
 export const Video = () => {
   return (
     <AbsoluteFill>
@@ -40,37 +42,25 @@ export const Video = () => {
 For the `<Sequence>` in this file, `getEditorSequenceSourceLocation()` returns:
 
 ```ts
-{fileName: '/src/Video.tsx', line: 4, column: 6}
+{fileName: '/src/Video.tsx', line: 7, column: 6}
 ```
 
-`fileName` is the path as the bundler saw it. `line` is 1-based and `column` is 0-based, which matches the `location` of the nodes that `getNodes()` returns.
+Pass `fileName` as the `filePath` of `getNodes()` and compare `line` and `column` with each node's `location`. No conversion is needed.
 
-## From location to node path
-
-[Adding to your app](/docs/sdk/adding-to-your-app#link-layers-to-source-code) shows how to look up the node of each layer and register it.
-
-Until a layer is registered, its `track.nodePathInfo` is `null`. [`getEditorSequenceNodePathInfo()`](/docs/sdk/get-editor-sequence-node-path-info) then returns an identity of the mounted instance instead of a node path. That identity changes when the layer remounts, and codemods cannot use it.
-
-[`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) resolves the node paths again on every change of the timeline. When no node on the line matches the column, the template code takes the last JSX element on that line.
+The location of a plain component such as `<Title />` is not recorded. A layer that it renders points to the JSX element inside the file of `Title`, not to the place where `<Title />` is used. Wrap the component with `Interactive.create()` to give it its own layer. That layer's location is the place where it is used. Layers rendered inside the component still point to the file of `Title`.
 
 ## Keeping the mapping current
 
-A location reflects the code that is currently mounted. After each bundle is applied, call `getEditorSequenceSourceLocation()` again instead of caching its result.
+Locations change when code moves. After each bundle is applied, look up the node of every layer again and call `controller.setSequenceNodePaths()` instead of caching. [Turning changes into code](/docs/sdk/applying-changes#nodepathremappings) describes how codemod edits keep the selection on the moved layers.
 
-- After an edit made with a codemod, pass its `nodePathRemappings` to [`controller.queueSequenceNodePathRemappings()`](/docs/sdk/create-editor-controller#queuesequencenodepathremappings).
-- After an edit from a code editor or an agent, look up the node of every layer again and call `controller.setSequenceNodePaths()`.
-
-[Turning changes into code](/docs/sdk/applying-changes) describes both cases.
+Until a layer is registered, changes to it cannot be turned into code.
 
 ## When a layer has no location
 
 In these cases `getEditorSequenceSourceLocation()` returns `null`, and the layer cannot be linked to its source:
 
-- The bundler was created without `enableFastRefresh: true`.
-- The bundle was executed with [`loadBrowserBundle()`](/docs/browser-bundler/load-browser-bundle) instead of `createBrowserBundleRuntime()`.
-- The layer was rendered by a dependency resolved over HTTP. Only the project's own JSX carries locations.
-
-The location of a plain component such as `<Title />` is not recorded. A layer that it renders points to the JSX element inside the file of `Title`, not to the place where `<Title />` is used. Wrap the component with `Interactive.create()` to make the place of use its location.
+- The bundler was created without `enableFastRefresh: true`, so the bundle was executed with [`loadBrowserBundle()`](/docs/browser-bundler/load-browser-bundle). `createBrowserBundleRuntime()` only accepts Fast Refresh bundles.
+- The layer was rendered by an npm package, which the bundler loads from [esm.sh](https://esm.sh) instead of compiling it. Only JSX in the project's own files carries locations.
 
 ## See also
 
