@@ -1,7 +1,8 @@
 import type {SymbolicatedStackFrame} from '@remotion/studio-shared';
-import {useCallback, useMemo} from 'react';
+import {useCallback, useContext, useMemo} from 'react';
 import type {_InternalTypes} from 'remotion';
 import {renameComposition as renameCompositionApi} from '../components/RenderQueue/actions';
+import {MovePreviewSizeContext} from '../state/preview-size';
 import {slugifyName} from './slugify-name';
 import {getRoute, pushUrl} from './url-state';
 import {validateCompositionName} from './validate-new-comp-data';
@@ -36,6 +37,8 @@ export const useRenameComposition = ({
 
 	const valid = validationMessage === null && currentId !== compositionId;
 
+	const movePreviewSize = useContext(MovePreviewSizeContext);
+
 	const renameComposition = useCallback(
 		async ({
 			newCompositionId,
@@ -61,12 +64,16 @@ export const useRenameComposition = ({
 			);
 
 			if (result.success) {
+				movePreviewSize({
+					from: {type: 'composition', compositionId: currentId},
+					to: {type: 'composition', compositionId: nextCompositionId},
+				});
 				pushUrl(`/${nextCompositionId}`);
 			}
 
 			return result;
 		},
-		[currentId],
+		[currentId, movePreviewSize],
 	);
 
 	return {

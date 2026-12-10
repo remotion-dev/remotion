@@ -1,4 +1,5 @@
 import React, {
+	createContext,
 	useCallback,
 	useContext,
 	useLayoutEffect,
@@ -6,7 +7,7 @@ import React, {
 	useRef,
 	useState,
 } from 'react';
-import type {PreviewSize, PreviewSizeCtx} from 'remotion';
+import type {CanvasContent, PreviewSize, PreviewSizeCtx} from 'remotion';
 import {Internals} from 'remotion';
 import {EditorZoomGesturesContext} from './editor-zoom-gestures';
 
@@ -28,6 +29,25 @@ const loadPreviewSizes = (): Record<string, PreviewSize> => {
 	return item ? JSON.parse(item) : {};
 };
 
+// Each composition and asset remembers its own zoom and pan.
+// Anything that was not visited yet opens in "Fit".
+const getPreviewSizeKey = (canvasContent: CanvasContent | null) => {
+	return canvasContent?.type === 'composition'
+		? `composition:${canvasContent.compositionId}`
+		: canvasContent?.type === 'asset'
+			? `asset:${canvasContent.asset}`
+			: canvasContent?.type === 'output'
+				? `output:${canvasContent.path}`
+				: canvasContent?.type === 'output-blob'
+					? `output-blob:${canvasContent.displayName}`
+					: fallbackKey;
+};
+
+// Call when a composition or asset was renamed, so it keeps its zoom and pan.
+export const MovePreviewSizeContext = createContext<
+	(options: {from: CanvasContent; to: CanvasContent}) => void
+>(() => undefined);
+
 export const PreviewSizeProvider: React.FC<{
 	readonly children: React.ReactNode;
 }> = ({children}) => {
@@ -40,18 +60,7 @@ export const PreviewSizeProvider: React.FC<{
 	});
 
 	const {canvasContent} = useContext(Internals.CompositionManager);
-	// Each composition and asset remembers its own zoom and pan.
-	// Anything that was not visited yet opens in "Fit".
-	const sizeKey =
-		canvasContent?.type === 'composition'
-			? `composition:${canvasContent.compositionId}`
-			: canvasContent?.type === 'asset'
-				? `asset:${canvasContent.asset}`
-				: canvasContent?.type === 'output'
-					? `output:${canvasContent.path}`
-					: canvasContent?.type === 'output-blob'
-						? `output-blob:${canvasContent.displayName}`
-						: fallbackKey;
+	const sizeKey = getPreviewSizeKey(canvasContent);
 	const sizeKeyRef = useRef(sizeKey);
 	useLayoutEffect(() => {
 		sizeKeyRef.current = sizeKey;
@@ -69,6 +78,23 @@ export const PreviewSizeProvider: React.FC<{
 						prevSizes[sizeKeyRef.current] ?? defaultPreviewSize,
 					),
 				};
+				localStorage.setItem(key, JSON.stringify(newSizes));
+				return newSizes;
+			});
+		},
+		[],
+	);
+
+	const movePreviewSize = useCallback(
+		({from, to}: {from: CanvasContent; to: CanvasContent}) => {
+			setSizes((prevSizes) => {
+				const fromKey = getPreviewSizeKey(from);
+				const {[fromKey]: moved, ...newSizes} = prevSizes;
+				if (!moved) {
+					return prevSizes;
+				}
+
+				newSizes[getPreviewSizeKey(to)] = moved;
 				localStorage.setItem(key, JSON.stringify(newSizes));
 				return newSizes;
 			});
@@ -95,7 +121,9 @@ export const PreviewSizeProvider: React.FC<{
 
 	return (
 		<Internals.PreviewSizeContext.Provider value={previewSizeCtx}>
-			{children}
+			<MovePreviewSizeContext.Provider value={movePreviewSize}>
+				{children}
+			</MovePreviewSizeContext.Provider>
 		</Internals.PreviewSizeContext.Provider>
 	);
 };
