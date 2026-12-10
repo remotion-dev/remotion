@@ -45,16 +45,16 @@ Every other edit has no SDK type, from an inspector field for a static prop or a
 
 A move has `type: 'keyframe'` when the prop is animated with keyframes in the source, and `type: 'static'` otherwise.
 
-| Edit                                               | Codemod                                                                                                       |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `EditorSequencePropChange` with `type: 'static'`   | [`updateNodeProps()`](/docs/codemods/update-node-props)                                                       |
-| `EditorSequencePropChange` with `type: 'keyframe'` | [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)                                               |
-| `EditorKeyframeChange`                             | [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)                                               |
-| Inserting an element or captions                   | [`addElement()`](/docs/codemods/add-element), [`insertBasicCaptions()`](/docs/codemods/insert-basic-captions) |
-| Reordering layers                                  | [`reorderNodes()`](/docs/codemods/reorder-nodes)                                                              |
-| Deleting layers                                    | [`deleteNodes()`](/docs/codemods/delete-nodes)                                                                |
-| Duplicating layers                                 | [`duplicateNodes()`](/docs/codemods/duplicate-nodes)                                                          |
-| Splitting layers                                   | [`splitSequences()`](/docs/codemods/split-sequences)                                                          |
+| Edit                                                          | Codemod                                                                                                       |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `EditorSequencePropChange` with `type: 'static'`              | [`updateNodeProps()`](/docs/codemods/update-node-props)                                                       |
+| `EditorSequencePropChange` with `type: 'keyframe'`            | [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)                                               |
+| `EditorKeyframeChange`                                        | [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)                                               |
+| [Inserting an element](/docs/sdk/adding-elements) or captions | [`addElement()`](/docs/codemods/add-element), [`insertBasicCaptions()`](/docs/codemods/insert-basic-captions) |
+| Reordering layers                                             | [`reorderNodes()`](/docs/codemods/reorder-nodes)                                                              |
+| Deleting layers                                               | [`deleteNodes()`](/docs/codemods/delete-nodes)                                                                |
+| Duplicating layers                                            | [`duplicateNodes()`](/docs/codemods/duplicate-nodes)                                                          |
+| Splitting layers                                              | [`splitSequences()`](/docs/codemods/split-sequences)                                                          |
 
 Other codemods, for example for effects, compositions and folders, are listed in [`@remotion/codemods`](/docs/codemods).
 
