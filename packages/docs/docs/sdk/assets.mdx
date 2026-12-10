@@ -1,0 +1,73 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-assets.png
+title: Assets
+crumb: SDK
+---
+
+Images, videos and audio are not part of a project. The SDK has no asset storage, upload or library. Your application hosts the media, and the source code references it by URL in the `src` prop of an element.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## No `public/` folder
+
+A project is a set of text files, see [Storing projects](/docs/sdk/storing-projects). It has no `public/` folder.
+
+[`staticFile('logo.png')`](/docs/staticfile) returns `/logo.png`, a path on the origin that serves the editor. Neither the SDK nor [`@remotion/browser-bundler`](/docs/browser-bundler#public-assets) serves a file there.
+
+## Referencing media by URL
+
+Put the URL of the hosted file in the `src` prop:
+
+```tsx title="src/Video.tsx"
+import {AbsoluteFill, CanvasImage} from 'remotion';
+import {Audio, Video} from '@remotion/media';
+
+export const MyVideo: React.FC = () => {
+  return (
+    <AbsoluteFill>
+      <Video src="https://example.com/clip.mp4" />
+      <CanvasImage src="https://example.com/logo.png" />
+      <Audio src="https://example.com/music.mp3" />
+    </AbsoluteFill>
+  );
+};
+```
+
+[`<CanvasImage>`](/docs/canvasimage), [`<Video>`](/docs/media/video) and [`<Audio>`](/docs/media/audio) load media with CORS. The server that hosts the media must send CORS headers that allow the origin of the editor, otherwise the media does not load. Rendering in the browser fetches the same URLs.
+
+## Listing the media of a composition
+
+The tracks of [`controller.timeline`](/docs/sdk/create-editor-controller#timeline) carry the media of each layer. For an image, video or audio layer, `sequence.type` is `'image'`, `'video'` or `'audio'`, and `sequence.src` is its URL.
+
+```ts title="list-media.ts"
+import type {EditorController} from '@remotion/sdk';
+
+export const listMedia = (controller: EditorController) => {
+  return controller.timeline.getSnapshot().flatMap(({sequence}) => {
+    return sequence.type === 'sequence' ? [] : [{type: sequence.type, src: sequence.src}];
+  });
+};
+```
+
+This lists the media of the mounted composition only. Files that the user uploaded but no layer uses are only in the list of your application.
+
+## Observing changes
+
+A media reference is part of the source code, so it changes when a file changes. Your application sees that change in its own store.
+
+For the mounted composition, `controller.timeline.subscribe()` calls its listener when the layers change, including their `src`. Nothing observes the hosted file itself, for example when it is replaced or deleted on the server.
+
+## Example: `template-sdk-starter`
+
+This is template code, not an API of the SDK. The "Add layer" menu of [`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) asks for the URL of an image, video or audio file and inserts a `<CanvasImage>`, `<Video>` or `<Audio>` element with it. The inspector edits `src` as a text field.
+
+## See also
+
+- [Storing projects](/docs/sdk/storing-projects)
+- [Compiling projects](/docs/sdk/compiling-projects)
+- [`createEditorController()`](/docs/sdk/create-editor-controller#timeline)
+- [`@remotion/browser-bundler`](/docs/browser-bundler)
