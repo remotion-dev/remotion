@@ -13,9 +13,9 @@ const DIVIDER_WIDTH = 15;
 const SlideToSplitScreenInner: React.FC = () => {
 	const frame = useCurrentFrame();
 	const {height, width} = useVideoConfig();
-	const bPanelWidth = width * 0.4;
-	const aPanelWidth = width - bPanelWidth - DIVIDER_WIDTH;
-	const aShift = (width - aPanelWidth) / 2;
+	const landscapePanelWidth = width * 0.4;
+	const buildingPanelWidth = width - landscapePanelWidth - DIVIDER_WIDTH;
+	const buildingShift = (width - buildingPanelWidth) / 2;
 	const splitProgress = interpolate(frame, [20, 52, 98, 130], [0, 1, 1, 0], {
 		easing: [
 			Easing.bezier(0.65, 0, 0.35, 1),
@@ -35,31 +35,28 @@ const SlideToSplitScreenInner: React.FC = () => {
 					overflow: 'hidden',
 					position: 'absolute',
 					top: 0,
-					width: interpolate(splitProgress, [0, 1], [width, aPanelWidth]),
+					width: interpolate(
+						splitProgress,
+						[0, 1],
+						[width, buildingPanelWidth],
+					),
 				}}
 			>
 				<Interactive.Div
-					name="Scene A"
+					name="Building"
 					style={{
-						alignItems: 'center',
-						color: '#ffffff',
 						display: 'flex',
-						fontFamily: 'sans-serif',
-						fontSize: 240,
-						fontWeight: 900,
 						height,
-						justifyContent: 'center',
 						position: 'absolute',
-						textShadow: '0 4px 30px rgba(0, 0, 0, 0.55)',
-						translate: `${-aShift * splitProgress}px 0px`,
+						translate: `${-buildingShift * splitProgress}px 0px`,
 						width,
 						willChange: 'transform',
 					}}
 				>
 					<Img
 						alt=""
-						name="Scene A background"
-						src="https://remotion.media/transition-bg-blue.jpg"
+						name="Building background"
+						src="https://remotion.media/transitions/blue-building-e770c8714b1c.jpg"
 						style={{
 							height: '100%',
 							objectFit: 'cover',
@@ -67,7 +64,6 @@ const SlideToSplitScreenInner: React.FC = () => {
 							width: '100%',
 						}}
 					/>
-					<div style={{position: 'relative'}}>A</div>
 				</Interactive.Div>
 			</div>
 
@@ -78,8 +74,8 @@ const SlideToSplitScreenInner: React.FC = () => {
 					position: 'absolute',
 					right: 0,
 					top: 0,
-					translate: `${(1 - splitProgress) * (bPanelWidth + DIVIDER_WIDTH)}px 0px`,
-					width: bPanelWidth + DIVIDER_WIDTH,
+					translate: `${(1 - splitProgress) * (landscapePanelWidth + DIVIDER_WIDTH)}px 0px`,
+					width: landscapePanelWidth + DIVIDER_WIDTH,
 					willChange: 'transform',
 				}}
 			>
@@ -92,25 +88,18 @@ const SlideToSplitScreenInner: React.FC = () => {
 					}}
 				/>
 				<Interactive.Div
-					name="Scene B"
+					name="Landscape"
 					style={{
-						alignItems: 'center',
-						color: '#ffffff',
 						display: 'flex',
-						fontFamily: 'sans-serif',
-						fontSize: 240,
-						fontWeight: 900,
 						height,
-						justifyContent: 'center',
 						position: 'relative',
-						textShadow: '0 4px 30px rgba(0, 0, 0, 0.55)',
-						width: bPanelWidth,
+						width: landscapePanelWidth,
 					}}
 				>
 					<Img
 						alt=""
-						name="Scene B background"
-						src="https://remotion.media/transition-bg-pink.jpg"
+						name="Landscape background"
+						src="https://remotion.media/transitions/pink-landscape-e8c0d42d20bf.jpg"
 						style={{
 							height: '100%',
 							objectFit: 'cover',
@@ -118,7 +107,6 @@ const SlideToSplitScreenInner: React.FC = () => {
 							width: '100%',
 						}}
 					/>
-					<div style={{position: 'relative'}}>B</div>
 				</Interactive.Div>
 			</div>
 		</>

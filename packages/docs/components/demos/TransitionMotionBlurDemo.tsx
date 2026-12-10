@@ -1,8 +1,8 @@
 import {linearTiming, TransitionSeries} from '@remotion/transitions';
 import {slide} from '@remotion/transitions/slide';
 import React from 'react';
-import {AbsoluteFill, Easing, Sequence, useVideoConfig} from 'remotion';
-import {SceneA, SceneB} from '../transitions/TransitionScenes';
+import {Easing, Sequence, useVideoConfig} from 'remotion';
+import {BuildingScene, LandscapeScene} from '../transitions/TransitionScenes';
 import {HtmlInCanvasDocsVideoFallback} from './HtmlInCanvasDocsVideoFallback';
 import {useHtmlInCanvasDocsDemoBranch} from './useHtmlInCanvasDocsDemoBranch';
 
@@ -15,7 +15,7 @@ export const TransitionMotionBlurLiveDemo: React.FC<{
 		<Sequence playbackRate={0.25}>
 			<TransitionSeries>
 				<TransitionSeries.Sequence durationInFrames={fps}>
-					<SceneA small={false} />
+					<BuildingScene />
 				</TransitionSeries.Sequence>
 				<TransitionSeries.Transition
 					presentation={slide({direction: 'from-left'})}
@@ -26,7 +26,7 @@ export const TransitionMotionBlurLiveDemo: React.FC<{
 					motionBlur={{shutterAngle, samples: 16}}
 				/>
 				<TransitionSeries.Sequence durationInFrames={fps}>
-					<SceneB small={false} />
+					<LandscapeScene />
 				</TransitionSeries.Sequence>
 			</TransitionSeries>
 		</Sequence>
@@ -37,12 +37,12 @@ export const TransitionMotionBlurDocsDemo: React.FC = () => {
 	const branch = useHtmlInCanvasDocsDemoBranch();
 
 	if (branch === 'pending') {
-		return <AbsoluteFill style={{backgroundColor: '#0b84f3'}} />;
+		return <BuildingScene />;
 	}
 
 	if (branch === 'fallback') {
 		return (
-			<HtmlInCanvasDocsVideoFallback src="https://remotion.media/docs/motion-blur/transition-ea826b4c7b39.mp4" />
+			<HtmlInCanvasDocsVideoFallback src="https://remotion.media/transitions/previews/transition-motion-blur-ec59e8979149.mp4" />
 		);
 	}
 

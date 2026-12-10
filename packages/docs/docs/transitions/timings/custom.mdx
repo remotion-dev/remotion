@@ -86,6 +86,10 @@ A [`spring()`](/docs/spring) animation by default goes from 0 to 1, which is why
 You may use a custom timing like any other timing by calling it and passing it to the `timing` prop of [`<TransitionSeries.Transition>`](/docs/transitions/transitionseries#transitionseriestransition).
 
 ```tsx twoslash title="using-custom-timing.tsx" {16}
+// @filename: TransitionScenes.tsx
+export declare const BuildingScene: React.FC;
+export declare const LandscapeScene: React.FC;
+// @filename: using-custom-timing.tsx
 import { TransitionPresentation } from "@remotion/transitions";
 
 const SlidePresentation: React.FC = () => null;
@@ -95,11 +99,6 @@ const customTransition = (
 ): TransitionPresentation<CustomPresentationProps> => {
   return { component: SlidePresentation, props };
 };
-
-const Letter: React.FC<{
-  children: React.ReactNode;
-  color: string;
-}> = () => null;
 
 import type { TransitionTiming } from "@remotion/transitions";
 
@@ -111,7 +110,7 @@ const customTiming = (options: { pauseDuration: number }): TransitionTiming => {
 };
 
 // ---cut---
-
+import { BuildingScene, LandscapeScene } from "./TransitionScenes";
 import { TransitionSeries } from "@remotion/transitions";
 import { slide } from "@remotion/transitions/slide";
 import { useVideoConfig } from "remotion";
@@ -122,14 +121,14 @@ export const CustomTransition: React.FC = () => {
   return (
     <TransitionSeries>
       <TransitionSeries.Sequence durationInFrames={80}>
-        <Letter color="orange">A</Letter>
+        <BuildingScene />
       </TransitionSeries.Sequence>
       <TransitionSeries.Transition
         presentation={slide({ direction: "from-left" })}
         timing={customTiming({ pauseDuration: 10 })}
       />
       <TransitionSeries.Sequence durationInFrames={200}>
-        <Letter color="pink">B</Letter>
+        <LandscapeScene />
       </TransitionSeries.Sequence>
     </TransitionSeries>
   );

@@ -13,7 +13,7 @@ export const LinearBlurDocsDemo: React.FC = () => {
 
 	if (branch === 'fallback') {
 		return (
-			<HtmlInCanvasDocsVideoFallback src="img/linear-blur-transition.mp4" />
+			<HtmlInCanvasDocsVideoFallback src="https://remotion.media/transitions/previews/linear-blur-transition-377883af5e28.mp4" />
 		);
 	}
 
