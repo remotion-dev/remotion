@@ -4,7 +4,9 @@ title: Outlines
 crumb: SDK
 ---
 
-An outline is the frame around a layer on the canvas that shows which layer is hovered or selected. Each [`<Sequence>`](/docs/sequence) is a layer. The [`<Canvas>`](/docs/sdk/canvas) of `@remotion/sdk` measures and draws the outlines, and the application does not render them. Their color and stroke are fixed, and no prop lets the application restyle or replace them.
+An outline is the frame around a layer on the canvas that shows which layer is hovered or selected. A layer is a [`<Sequence>`](/docs/sequence) or a component that renders one, such as the [`<Interactive.*>`](/docs/interactive) elements and components made with [`Interactive.create()`](/docs/interactive-create).
+
+The [`<Canvas>`](/docs/sdk/canvas) of `@remotion/sdk` measures and draws the outlines, and the application does not render them. Their color and stroke are fixed, and no prop lets the application restyle or replace them.
 
 :::warning
 
