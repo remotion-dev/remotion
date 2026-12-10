@@ -2188,6 +2188,7 @@ const sidebars: SidebarsConfig = {
 				'sdk/adding-elements',
 				'sdk/editing-properties',
 				'sdk/source-mapping',
+				'sdk/pointer-events-and-selection',
 			],
 		},
 		{

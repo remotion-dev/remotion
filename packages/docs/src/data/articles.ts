@@ -8220,6 +8220,15 @@ export const articles = [
 		slug: 'sdk/outlines',
 	},
 	{
+		id: 'sdk/pointer-events-and-selection',
+		title: 'Pointer events and selection',
+		relativePath: 'docs/sdk/pointer-events-and-selection.mdx',
+		compId: 'articles-docs-sdk-pointer-events-and-selection',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/pointer-events-and-selection',
+	},
+	{
 		id: 'sdk/source-mapping',
 		title: 'Mapping layers to source code',
 		relativePath: 'docs/sdk/source-mapping.mdx',
