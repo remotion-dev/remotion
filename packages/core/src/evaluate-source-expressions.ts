@@ -55,14 +55,16 @@ const evaluatedProps = new WeakMap<
 >();
 
 /** Resolve at the consumer, never in the shared source subscription cache. */
-export const evaluateSourcePropStatuses = (
+const resolveSourcePropStatuses = (
 	props: Record<string, CanUpdateSequencePropSource>,
 	config: VideoConfigValues | null,
+	includeCallbacks: boolean,
 ): Record<string, CanUpdateSequencePropStatus> => {
 	const configKey =
-		config === null
+		(includeCallbacks ? 'callback:' : '') +
+		(config === null
 			? ''
-			: `${config.durationInFrames}:${config.fps}:${config.width}:${config.height}`;
+			: `${config.durationInFrames}:${config.fps}:${config.width}:${config.height}`);
 	const cached =
 		evaluatedProps.get(props) ??
 		new Map<string, Record<string, CanUpdateSequencePropStatus>>();
@@ -78,6 +80,7 @@ export const evaluateSourcePropStatuses = (
 				// Callback keyframes require the mounted media's clock. Consumers with
 				// only a video config must use the original callback at runtime.
 				if (
+					!includeCallbacks &&
 					status.status === 'keyframed' &&
 					status.keyframeSyntax === 'frame-callback'
 				) {
@@ -152,3 +155,13 @@ export const evaluateSourcePropStatuses = (
 	evaluatedProps.set(props, cached);
 	return result;
 };
+
+export const evaluateSourcePropStatuses = (
+	props: Record<string, CanUpdateSequencePropSource>,
+	config: VideoConfigValues | null,
+) => resolveSourcePropStatuses(props, config, false);
+
+export const evaluateSourcePropStatusesWithCallbacks = (
+	props: Record<string, CanUpdateSequencePropSource>,
+	config: VideoConfigValues | null,
+) => resolveSourcePropStatuses(props, config, true);

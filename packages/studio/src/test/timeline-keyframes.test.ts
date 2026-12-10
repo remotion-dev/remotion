@@ -129,6 +129,7 @@ const makeSequenceFieldNode = (key: string): TimelineTreeNode => ({
 		group: getSchemaFieldGroup(key),
 	},
 	runtimeValueStore: null,
+	volumeKeyframeRanges: null,
 });
 
 const makeEffectFieldNode = (
@@ -158,6 +159,7 @@ const makeEffectFieldNode = (
 		group: getSchemaFieldGroup(key),
 	},
 	runtimeValueStore: null,
+	volumeKeyframeRanges: null,
 });
 
 const makePropStatuses = (

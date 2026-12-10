@@ -155,8 +155,9 @@ const AudioInner: React.FC<
 		() => ({
 			type: 'audio' as const,
 			data: basicInfo,
+			loopVolumeCurveBehavior: props.loopVolumeCurveBehavior ?? 'repeat',
 		}),
-		[basicInfo],
+		[basicInfo, props.loopVolumeCurveBehavior],
 	);
 	const {
 		effectivePostmountFor,

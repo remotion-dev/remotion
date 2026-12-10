@@ -418,8 +418,9 @@ const VideoInner: React.FC<
 		() => ({
 			type: 'video' as const,
 			data: basicInfo,
+			loopVolumeCurveBehavior: loopVolumeCurveBehavior ?? 'repeat',
 		}),
-		[basicInfo],
+		[basicInfo, loopVolumeCurveBehavior],
 	);
 
 	const memoizedEffects = Internals.useMemoizedEffects({

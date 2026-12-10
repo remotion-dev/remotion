@@ -16,7 +16,7 @@ export const updateSourcePropStatus = ({
 	videoConfigValues: VideoConfigValues | null;
 	update: (status: CanUpdateSequencePropStatus) => CanUpdateSequencePropStatus;
 }): CanUpdateSequencePropSource => {
-	const evaluated = NoReactInternals.evaluateSourcePropStatuses(
+	const evaluated = NoReactInternals.evaluateSourcePropStatusesWithCallbacks(
 		{value: source},
 		videoConfigValues,
 	).value;

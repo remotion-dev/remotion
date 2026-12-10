@@ -109,6 +109,7 @@ import {
 import {
 	evaluateSourceNumericValue,
 	evaluateSourcePropStatuses,
+	evaluateSourcePropStatusesWithCallbacks,
 } from './evaluate-source-expressions.js';
 import {findPropsToDelete} from './find-props-to-delete.js';
 import {
@@ -416,6 +417,7 @@ export const Internals = {
 	DefaultPremountContext,
 	evaluateSourceNumericValue,
 	evaluateSourcePropStatuses,
+	evaluateSourcePropStatusesWithCallbacks,
 	AbsoluteFillElement,
 	MaxMediaCacheSizeContext,
 	disposeMediabunnyInput,
