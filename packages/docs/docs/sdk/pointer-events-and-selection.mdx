@@ -16,16 +16,10 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 The [`interaction`](/docs/sdk/canvas#interaction) prop of `<Canvas>` decides who receives pointer events on the composition.
 
-- `'select'` (default): A transparent layer is placed over the composition. It receives all pointer events, so buttons or inputs inside the composition do not react.
-- `'interact'`: The layer is removed. Pointer events reach the composition and nothing can be selected on the canvas.
+- `'select'` (default): A transparent overlay element is placed over the composition. It receives all pointer events, so buttons or inputs inside the composition do not react.
+- `'interact'`: The overlay is removed. Pointer events reach the composition and nothing can be selected on the canvas.
 
-[`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) switches between both with a toggle in its UI:
-
-```tsx title="Template code: runtime.tsx"
-<Canvas controller={controller} interaction={options.showOutlines ? 'select' : 'interact'}>
-  <Player /* ... */ />
-</Canvas>
-```
+The prop can be switched at runtime, for example with a toolbar toggle.
 
 ## Clicking on the canvas
 
@@ -33,45 +27,43 @@ In `'select'` mode, a click with the primary button selects the element under th
 
 - The whole box of an element can be clicked, including transparent pixels.
 - Clicking empty space clears the selection. Pressing Escape clears it while the canvas has focus.
-- A track for which [`resolveSequenceNodePathInfo`](/docs/sdk/canvas#resolvesequencenodepathinfo) returns `null` cannot be clicked.
 
-If [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) is passed, pressing and dragging moves the element. A press inside the outline of a selected element moves the whole selection. The element under the pointer is selected on release only if the pointer did not move.
+If [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) is passed and the selected elements can be moved, a press inside a selected outline keeps the current selection so that it can be dragged. The element under the pointer is selected on release if the pointer did not move.
 
 ## Overlapping elements
 
-When elements overlap, the SDK decides which one receives the click:
+When elements overlap, the SDK decides which one receives the click. Parent and child refer to how sequences are nested in the composition:
 
 - A child is above its parent.
 - If a child has the same outline as its parent, the parent receives the click. The child receives it instead if the child is selected, or if the parent is a [`<Series>`](/docs/series) or [`<TransitionSeries>`](/docs/transitions/transitionseries).
 - For elements that are not nested in each other, the smaller one is above the larger one.
 
-The order follows the sequence tree and the size of the elements, not the CSS `z-index` with which they are painted.
+The order follows this nesting and the size of the elements, not the CSS `z-index` with which they are painted. `<Canvas>` has no prop to intercept a click on the composition or to change which overlapping element receives it.
 
 ## Modifier keys
 
 - Click: Selects only the clicked element.
-- Shift-click: Selects the range from the last clicked element to the clicked element, in the order of the timeline tracks.
+- Shift-click: Selects the range from the last element clicked without Shift to the clicked element, in the order of the timeline tracks. Shift-clicking again changes the end of the range, not its start.
 - Command-click or Ctrl-click: Adds the element to the selection or removes it. Both keys work on every platform.
-
-A click with a modifier key does not start a move.
 
 ## Selecting in your own panels
 
-The SDK does not listen to clicks outside the canvas. Pass the modifier keys and the list of selectable items, in the order they are displayed, to `controller.selection.select()`. The SDK computes the range or toggle from them.
+Pass the clicked item, the modifier keys and the list of selectable items, in the order they are displayed, to `controller.selection.select()`. The SDK computes the range or toggle from them. A layer is selected as an item of type `'sequence'`, built from a track of `controller.timeline.getSnapshot()`:
 
 ```tsx title="layer-list.tsx"
-<button onClick={(event) => controller.selection.select(item, {shiftKey: event.shiftKey, toggleKey: event.metaKey || event.ctrlKey}, items)}>{label}</button>
+const items: EditorSelectionItem[] = tracks.map((track) => ({
+  type: 'sequence',
+  nodePathInfo: getEditorSequenceNodePathInfo(track),
+}));
+
+const onClick = (event: React.MouseEvent, index: number) => {
+  controller.selection.select(items[index], {shiftKey: event.shiftKey, toggleKey: event.metaKey || event.ctrlKey}, items);
+};
 ```
 
-For actions that are not clicks, set the selection directly. For example, "Select all" calls [`setSelectedItems()`](/docs/sdk/create-editor-selection-controller#setselecteditems) with all items, and switching to another composition calls [`clear()`](/docs/sdk/create-editor-selection-controller#clear).
+Actions that are not clicks set the selection directly. For example, "Select all" calls [`setSelectedItems()`](/docs/sdk/create-editor-selection-controller#setselecteditems) with all items. The SDK does not clear the selection when the application switches compositions; call [`clear()`](/docs/sdk/create-editor-selection-controller#clear) there.
 
 The [SDK overview](/docs/sdk/api) contains a complete layer list with this handler.
-
-## What cannot be changed
-
-`<Canvas>` has no prop to intercept a click on the composition or to change which overlapping element receives it.
-
-To react to a selection change, subscribe with [`useEditorSelection()`](/docs/sdk/use-editor-selection) and replace the selection with [`setSnapshot()`](/docs/sdk/create-editor-selection-controller#setsnapshot) if needed. To let the composition handle pointer events itself, use `interaction="interact"`.
 
 ## See also
 
