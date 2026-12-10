@@ -22,6 +22,8 @@ const defaultPreviewSize: PreviewSize = {
 };
 
 const loadPreviewSizes = (): Record<string, PreviewSize> => {
+	// Previously, one zoom and pan was shared by all compositions.
+	localStorage.removeItem('remotion.previewSize');
 	const item = localStorage.getItem(key);
 	return item ? JSON.parse(item) : {};
 };
@@ -47,7 +49,9 @@ export const PreviewSizeProvider: React.FC<{
 				? `asset:${canvasContent.asset}`
 				: canvasContent?.type === 'output'
 					? `output:${canvasContent.path}`
-					: fallbackKey;
+					: canvasContent?.type === 'output-blob'
+						? `output-blob:${canvasContent.displayName}`
+						: fallbackKey;
 	const sizeKeyRef = useRef(sizeKey);
 	useLayoutEffect(() => {
 		sizeKeyRef.current = sizeKey;
