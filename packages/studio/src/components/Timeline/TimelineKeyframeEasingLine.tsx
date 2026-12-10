@@ -182,10 +182,7 @@ const TimelineKeyframeEasingLineInteraction: React.FC<
 						field === null || stack === null
 							? null
 							: async () => {
-									const location = await getOriginalLocationFromStack(
-										stack,
-										'sequence',
-									);
+									const location = await getOriginalLocationFromStack(stack);
 									return formatContextForAgents({
 										location,
 										name: `${field.type === 'effect' ? 'Effect property' : 'Property'} "${field.fieldKey}", easing from frame ${fromFrame} to ${toFrame}`,

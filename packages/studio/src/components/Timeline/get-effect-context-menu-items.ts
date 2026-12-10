@@ -70,10 +70,9 @@ export const getEffectsContextForAgents = async ({
 				return null;
 			}
 
-			const location = await getOriginalLocationFromStack(
-				stack,
-				'sequence',
-			).catch(() => null);
+			const location = await getOriginalLocationFromStack(stack).catch(
+				() => null,
+			);
 			if (!location?.source || !location.line) {
 				return null;
 			}

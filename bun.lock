@@ -845,7 +845,6 @@
         "@react-three/drei": "10.0.7",
         "@react-three/fiber": "catalog:",
         "@remotion/animated-emoji": "workspace:*",
-        "@remotion/animation-utils": "workspace:*",
         "@remotion/babel-loader": "workspace:*",
         "@remotion/bundler": "workspace:*",
         "@remotion/captions": "workspace:*",

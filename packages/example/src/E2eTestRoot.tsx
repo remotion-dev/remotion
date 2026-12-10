@@ -24,7 +24,6 @@ import {SchemaTest, schemaTestSchema} from './SchemaTest';
 import {SequencePlaybackRateE2e} from './SequencePlaybackRateE2e';
 import {SourceSubscriptionChurn} from './SourceSubscriptionChurn';
 import {TimelineNegativeFromResize} from './TimelineNegativeFromResize';
-import {VisualControls} from './VisualControls';
 import {VisualMode3D} from './VisualMode3D';
 import {AffineFrameClock} from './VisualModeTests/AffineFrameClock';
 import {FontWeightControls} from './VisualModeTests/FontWeightControls';
@@ -140,24 +139,14 @@ export const E2eTestRoot: React.FC = () => {
 				width={1920}
 				height={1080}
 			/>
-			<Folder name="visual-controls">
-				<Composition
-					id="visual-controls"
-					component={VisualControls}
-					width={1920}
-					height={2400}
-					fps={30}
-					durationInFrames={900}
-				/>
-				<Composition
-					id="effect-keyframe-e2e"
-					component={EffectKeyframeE2e}
-					width={1920}
-					height={1080}
-					fps={30}
-					durationInFrames={90}
-				/>
-			</Folder>
+			<Composition
+				id="effect-keyframe-e2e"
+				component={EffectKeyframeE2e}
+				width={1920}
+				height={1080}
+				fps={30}
+				durationInFrames={90}
+			/>
 			<Composition
 				id="package-absolute-fill"
 				component={LightLeakExample}

@@ -29,7 +29,7 @@ export const useResolveStackAndReactToChange = (
 	sequenceIdentity: string,
 ) => {
 	const {subscribeToEvent} = useContext(StudioServerConnectionCtx);
-	const {fastRefreshes} = useContext(FastRefreshContext);
+	const fastRefreshes = useContext(FastRefreshContext);
 	const [stackState, setStackState] = useState(() => ({
 		stack: getStack(),
 		preferMappedNodePath: true,
