@@ -2201,6 +2201,8 @@ const sidebars: SidebarsConfig = {
 				'sdk/moving-and-trimming',
 				'sdk/fonts',
 				'sdk/undo-redo',
+				'sdk/move-and-trim-limits',
+				'sdk/captions',
 			],
 		},
 		{
