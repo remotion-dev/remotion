@@ -41,7 +41,7 @@ const VolumeHoldCurve: React.FC = () => {
 					bottom: 48,
 				}}
 				volume={(f) =>
-					interpolate(f, [187, 188], [1, 0], {
+					interpolate(f, [177, 198], [1, 0], {
 						extrapolateLeft: 'clamp',
 						extrapolateRight: 'clamp',
 						easing: [Easing.step1],
@@ -55,7 +55,7 @@ const VolumeHoldCurve: React.FC = () => {
 				loopVolumeCurveBehavior="extend"
 				durationInFrames={300}
 				volume={(f) =>
-					interpolate(f, [0, 60, 120, 180, 240], [1, 0.25, 1, 1, 0], {
+					interpolate(f, [0, 75, 120, 180, 240], [1, 0.25, 1, 1, 0], {
 						extrapolateLeft: 'clamp',
 						extrapolateRight: 'clamp',
 						easing: [
