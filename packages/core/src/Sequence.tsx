@@ -479,17 +479,12 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 	// Media needs the exclusive end in its local clock, including any trim.
 	const parentEnd =
 		parentSequence?.localFrameEnd ?? videoConfig.durationInFrames;
-	const sequenceFrameEnd = isOpenEnded
-		? Math.max(0, parentEnd - from) * playbackRate
-		: authoredDuration;
 	const localFrameEnd =
 		trimBefore +
-		(env.isRendering
-			? Math.min(
-					sequenceFrameEnd,
-					Math.max(0, parentEnd - clockFrom) * playbackRate,
-				)
-			: sequenceFrameEnd);
+		Math.min(
+			authoredDuration,
+			Math.max(0, parentEnd - clockFrom) * playbackRate,
+		);
 	const contextValue = useMemo((): SequenceContextType => {
 		return {
 			playbackRate: cumulativePlaybackRate,
