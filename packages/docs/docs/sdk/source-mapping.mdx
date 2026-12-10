@@ -22,7 +22,7 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 Source maps are not involved. A bundler created with [`createBrowserBundler({enableFastRefresh: true})`](/docs/browser-bundler/create-browser-bundler#enablefastrefresh) compiles JSX in development mode, so each JSX element in the compiled code carries the file, line and column where it was written. When [`createBrowserBundleRuntime()`](/docs/browser-bundler/create-browser-bundle-runtime) runs the bundle, it attaches this location to Remotion's built-in components, such as [`<Sequence>`](/docs/sequence), and to components wrapped with [`Interactive.create()`](/docs/interactive-create).
 
-The setup in [Compiling projects](/docs/sdk/compiling-projects) uses both.
+The setup in [Compiling projects](/docs/sdk/compiling-projects) creates the bundler and the runtime this way.
 
 ```tsx title="src/Video.tsx"
 import {AbsoluteFill, Sequence} from 'remotion';

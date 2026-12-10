@@ -8175,6 +8175,15 @@ export const articles = [
 		slug: 'sdk/api',
 	},
 	{
+		id: 'sdk/source-mapping',
+		title: 'Mapping layers to source code',
+		relativePath: 'docs/sdk/source-mapping.mdx',
+		compId: 'articles-docs-sdk-source-mapping',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/source-mapping',
+	},
+	{
 		id: 'sdk/start-editor-keyframe-drag',
 		title: 'startEditorKeyframeDrag()',
 		relativePath: 'docs/sdk/start-editor-keyframe-drag.mdx',
