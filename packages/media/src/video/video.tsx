@@ -13,6 +13,7 @@ import {NoReactInternals} from 'remotion/no-react';
 import {getSharedInputCacheKey} from '../get-shared-input';
 import {getLoopDisplay} from '../show-in-timeline';
 import {validateToneFrequency} from '../validate-tone-frequency';
+import {volumeField} from '../volume-field';
 import {
 	getMediaTrimAfter,
 	getVideoSequenceDuration,
@@ -38,15 +39,7 @@ export const videoSchema: InteractivitySchema = {
 	},
 	...Internals.baseSchema,
 	trimAfter: Internals.trimAfterField,
-	volume: {
-		type: 'number',
-		min: 0,
-		max: 20,
-		step: 0.01,
-		default: 1,
-		description: 'Volume',
-		hiddenFromList: false,
-	},
+	volume: volumeField,
 	playbackRate: {
 		type: 'number',
 		min: 0.1,

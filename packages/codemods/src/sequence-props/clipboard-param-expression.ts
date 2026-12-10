@@ -31,7 +31,8 @@ export const getRequiredRemotionImportsForClipboardParams = (
 			continue;
 		}
 
-		requiredImports.add('useCurrentFrame');
+		if (param.keyframeSyntax !== 'frame-callback')
+			requiredImports.add('useCurrentFrame');
 		requiredImports.add(param.interpolationFunction);
 		if (param.easing.some((easing) => easing.type !== 'linear')) {
 			requiredImports.add('Easing');
@@ -147,8 +148,14 @@ export const makeClipboardParamExpression = ({
 		throw new Error('Cannot paste property: invalid easing metadata');
 	}
 
+	let frameName = localNames.frameName ?? 'frame';
+	if (param.keyframeSyntax === 'frame-callback') {
+		frameName = 'f';
+		while (Object.values(localNames).includes(frameName)) frameName += '_';
+	}
+
 	const args: ExpressionKind[] = [
-		b.identifier(localNames.frameName ?? 'frame') as ExpressionKind,
+		b.identifier(frameName) as ExpressionKind,
 		b.arrayExpression(
 			param.keyframes.map((keyframe) =>
 				parseValueExpression(keyframe.frame),
@@ -165,10 +172,16 @@ export const makeClipboardParamExpression = ({
 		args.push(options as ExpressionKind);
 	}
 
-	return b.callExpression(
+	const call = b.callExpression(
 		b.identifier(
 			localNames[param.interpolationFunction] ?? param.interpolationFunction,
 		),
 		args as never,
-	) as ExpressionKind;
+	);
+	return param.keyframeSyntax === 'frame-callback'
+		? (b.arrowFunctionExpression(
+				[b.identifier(frameName)],
+				call,
+			) as ExpressionKind)
+		: (call as ExpressionKind);
 };

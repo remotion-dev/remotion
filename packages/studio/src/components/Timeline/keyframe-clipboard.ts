@@ -1,4 +1,5 @@
 import type {
+	AddKeyframesRequest,
 	KeyframeClipboardData,
 	KeyframeClipboardFieldType,
 } from '@remotion/studio-shared';
@@ -17,12 +18,17 @@ import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-k
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {
-	getKeyframePlaybackRate,
-	getKeyframeDisplayOffset,
-	getKeyframeSourceFrame,
+	getTimelineKeyframes,
+	getEasingSegmentIndex,
+	getVolumeKeyframeAtDisplayFrame,
 } from './get-timeline-keyframes';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
 import type {TimelineSelection} from './TimelineSelection';
+import {
+	getCallbackTiming,
+	getStudioSequencePropStatus,
+	getTrackVolumeKeyframeRanges,
+} from './volume-callback-keyframes';
 
 type KeyframeFieldIdentity =
 	| {readonly type: 'sequence'; readonly fieldKey: string}
@@ -118,10 +124,12 @@ const resolveKeyframeField = ({
 			return null;
 		}
 
-		const sequencePropStatus = Internals.getPropStatusesCtx(
+		const sequencePropStatus = getStudioSequencePropStatus(
 			propStatuses,
 			nodePath,
-		)?.[identity.fieldKey];
+			identity.fieldKey,
+			getTrackVolumeKeyframeRanges(track.sequence),
+		);
 		if (!sequencePropStatus || sequencePropStatus.status === 'computed') {
 			return null;
 		}
@@ -187,7 +195,10 @@ const areResolvedFieldsEqual = (
 		return false;
 	}
 
-	if (first.identity.type !== second.identity.type) {
+	if (
+		first.sequenceId !== second.sequenceId ||
+		first.identity.type !== second.identity.type
+	) {
 		return false;
 	}
 
@@ -251,72 +262,37 @@ export const getKeyframeClipboardDataFromSelections = ({
 		return null;
 	}
 
-	const keyframes: {readonly frame: number; readonly value: unknown}[] = [];
-	for (const {selection} of resolvedFields) {
-		const sourceFrame = getKeyframeSourceFrame({
-			displayFrame: selection.frame,
-			keyframeDisplayOffset: getKeyframeDisplayOffset({
-				propStatus: keyframedPropStatus,
-				keyframeDisplayOffset: firstResolved.keyframeDisplayOffset,
-				keyframePlaybackRate: firstResolved.keyframePlaybackRate,
-			}),
-			keyframePlaybackRate: firstResolved.keyframePlaybackRate,
-			propStatus: keyframedPropStatus,
-		});
-		const keyframe = keyframedPropStatus.keyframes.find(
-			(item) => item.frame === sourceFrame,
-		);
-		if (
-			keyframe === undefined ||
-			JSON.stringify(keyframe.value) === undefined
-		) {
-			return null;
-		}
-
-		keyframes.push({frame: sourceFrame, value: keyframe.value});
-	}
-
-	keyframes.sort((first, second) => first.frame - second.frame);
-	const firstFrame = keyframes[0]?.frame;
-	if (firstFrame === undefined) {
-		return null;
-	}
-
-	const keyframeIndexes = keyframes.map((keyframe) =>
-		keyframedPropStatus.keyframes.findIndex(
-			(item) => item.frame === keyframe.frame,
-		),
+	const projected = getTimelineKeyframes(
+		keyframedPropStatus,
+		firstResolved.keyframeDisplayOffset,
+		firstResolved.keyframePlaybackRate,
 	);
+	const selectedFrames = new Set(
+		keyframeSelections.map((selection) => selection.frame),
+	);
+	const first = projected.findIndex((point) => selectedFrames.has(point.frame));
+	if (first < 0) return null;
+	const points = projected.slice(first, first + selectedFrames.size);
 	if (
-		keyframeIndexes.some(
-			(index, position) =>
-				index === -1 ||
-				(position > 0 && index !== keyframeIndexes[position - 1] + 1),
-		)
-	) {
+		points.length !== selectedFrames.size ||
+		points.some((point) => !selectedFrames.has(point.frame))
+	)
 		return null;
-	}
-
-	const firstKeyframeIndex = keyframeIndexes[0];
-	const lastKeyframeIndex = keyframeIndexes.at(-1);
-	if (firstKeyframeIndex === undefined || lastKeyframeIndex === undefined) {
-		return null;
-	}
-
-	for (const easingSelection of easingSelections) {
-		const resolved = resolveKeyframeField({
-			selection: easingSelection,
-			tracks,
-			propStatuses,
-		});
+	const segmentIndexes = points
+		.slice(1)
+		.map((point, index) =>
+			getEasingSegmentIndex(points[index], point, first + index),
+		);
+	for (const selection of easingSelections) {
+		const field = resolveKeyframeField({selection, tracks, propStatuses});
 		if (
-			resolved === null ||
-			!areResolvedFieldsEqual(firstResolved, resolved) ||
-			easingSelection.segmentIndex < firstKeyframeIndex ||
-			easingSelection.segmentIndex >= lastKeyframeIndex
-		) {
+			!field ||
+			!areResolvedFieldsEqual(firstResolved, field) ||
+			!segmentIndexes.includes(selection.segmentIndex) ||
+			!selectedFrames.has(selection.fromFrame) ||
+			!selectedFrames.has(selection.toFrame)
+		)
 			return null;
-		}
 	}
 
 	return {
@@ -328,20 +304,15 @@ export const getKeyframeClipboardDataFromSelections = ({
 			type: firstResolved.identity.type,
 			fieldKey: firstResolved.identity.fieldKey,
 		},
-		keyframes: keyframes.map((keyframe) => {
-			return {
-				frameOffset:
-					(keyframe.frame - firstFrame) /
-					getKeyframePlaybackRate(
-						firstResolved.propStatus,
-						firstResolved.keyframePlaybackRate,
-					),
-				value: keyframe.value,
-			};
-		}),
-		easing: keyframeIndexes.slice(0, -1).map((index) => {
-			return keyframedPropStatus.easing[index] ?? LINEAR_KEYFRAME_EASING;
-		}),
+		keyframes: points.map((point) => ({
+			frameOffset: point.frame - points[0].frame,
+			value: point.value,
+		})),
+		easing: segmentIndexes.map((index) =>
+			index === null
+				? LINEAR_KEYFRAME_EASING
+				: (keyframedPropStatus.easing[index] ?? LINEAR_KEYFRAME_EASING),
+		),
 	};
 };
 
@@ -353,6 +324,9 @@ export type PasteKeyframeTarget =
 			readonly nodePath: SequencePropsSubscriptionKey;
 			readonly fieldKey: string;
 			readonly effectIndex: number | null;
+			readonly callbackRanges: NonNullable<
+				AddKeyframesRequest['paste']
+			>['callbackRanges'];
 			readonly keyframeDisplayOffset: number;
 			readonly keyframePlaybackRate: number;
 			readonly keyframes: readonly {
@@ -476,8 +450,64 @@ export const getPasteKeyframeTarget = ({
 		return {type: 'incompatible'};
 	}
 
+	const ranges =
+		resolved.propStatus.status === 'keyframed'
+			? getCallbackTiming(resolved.propStatus)?.()
+			: null;
+	const callbackRanges: {startIndex: number; frames: number[]}[] | null = ranges
+		? []
+		: null;
+	if (ranges && callbackRanges && resolved.propStatus.status === 'keyframed') {
+		let lastSegment: (typeof ranges)[number] | null = null;
+		for (const [index, point] of keyframes.entries()) {
+			const position = getVolumeKeyframeAtDisplayFrame(
+				point.displayFrame,
+				ranges,
+				resolved.propStatus,
+			);
+			if (!position) return {type: 'incompatible'};
+			const {frame, segment} = position;
+			if (segment !== lastSegment || segment.rate === 0) {
+				callbackRanges.push({startIndex: index, frames: []});
+				lastSegment = segment;
+			}
+
+			callbackRanges[callbackRanges.length - 1].frames.push(frame);
+		}
+
+		// Each loop occurrence writes to the same authored curve. Check that
+		// overlapping runs prescribe the same points and outgoing easings.
+		const values = new Map<number, unknown>();
+		const edges = new Map<number, {end: number; easing: string}>();
+		for (const run of callbackRanges) {
+			for (const [i, frame] of run.frames.entries()) {
+				const index = run.startIndex + i;
+				if (values.has(frame) && values.get(frame) !== keyframes[index].value)
+					return {type: 'incompatible'};
+				values.set(frame, keyframes[index].value);
+				const end = run.frames[i + 1];
+				if (end === undefined) continue;
+				const easing = JSON.stringify(payload.easing[index]);
+				const previous = edges.get(frame);
+				if (previous && (previous.end !== end || previous.easing !== easing))
+					return {type: 'incompatible'};
+				edges.set(frame, {end, easing});
+			}
+		}
+
+		const frames = [...values.keys()].sort((a, b) => a - b);
+		if (
+			frames.some(
+				(frame, i) =>
+					edges.has(frame) && edges.get(frame)!.end !== frames[i + 1],
+			)
+		)
+			return {type: 'incompatible'};
+	}
+
 	return {
 		type: 'valid',
+		callbackRanges,
 		sequenceId: resolved.sequenceId,
 		fileName: resolved.fileName,
 		nodePath: resolved.nodePath,

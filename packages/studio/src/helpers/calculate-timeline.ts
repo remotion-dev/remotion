@@ -32,7 +32,7 @@ const createStudioTimelineCalculator = (): TimelineCalculator => {
 			const media = track.sequence;
 			if (
 				(media.type !== 'audio' && media.type !== 'video') ||
-				!media.controls ||
+				(!media.controls && typeof media.runtimeVolume !== 'function') ||
 				!media.loopVolumeCurveBehavior
 			)
 				return track;

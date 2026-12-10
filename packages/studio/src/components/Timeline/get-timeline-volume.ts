@@ -1,4 +1,4 @@
-import type {CanUpdateSequencePropStatusKeyframed} from 'remotion';
+import type {CanUpdateSequencePropStatusKeyframed, VolumeProp} from 'remotion';
 import {Internals} from 'remotion';
 import {
 	getKeyframeDisplayOffset,
@@ -18,22 +18,26 @@ export type TimelineVolume =
 	  };
 
 export const getTimelineVolume = ({
-	status,
+	volume,
 	volumeKeyframeRanges,
 	displayDurationInFrames,
 	firstDisplayFrame,
 	keyframeDisplayOffset,
 	keyframePlaybackRate,
 }: {
-	readonly status: CanUpdateSequencePropStatusKeyframed | null;
+	readonly volume: CanUpdateSequencePropStatusKeyframed | VolumeProp | null;
 	readonly volumeKeyframeRanges: VolumeKeyframeRanges | null;
 	readonly displayDurationInFrames: number;
 	readonly firstDisplayFrame: number;
 	readonly keyframeDisplayOffset: number;
 	readonly keyframePlaybackRate: number;
 }): TimelineVolume => {
-	if (status === null) {
-		return {type: 'constant', value: 1};
+	if (volume === null || typeof volume === 'number') {
+		return {
+			type: 'constant',
+			value:
+				volume === null || !Number.isFinite(volume) ? 1 : Math.max(0, volume),
+		};
 	}
 
 	if (
@@ -43,8 +47,10 @@ export const getTimelineVolume = ({
 		return {type: 'sampled', samples: []};
 	}
 
+	const status = typeof volume === 'function' ? null : volume;
 	const ranges =
-		status.keyframeSyntax === 'frame-callback' && volumeKeyframeRanges
+		(status === null || status.keyframeSyntax === 'frame-callback') &&
+		volumeKeyframeRanges
 			? volumeKeyframeRanges()
 			: null;
 	const continuous =
@@ -64,15 +70,19 @@ export const getTimelineVolume = ({
 	const resolvedPlaybackRate = continuous
 		? continuous.rate
 		: getKeyframePlaybackRate(status, keyframePlaybackRate);
-	const evaluateVolume = Internals.prepareNumericKeyframedStatus({
-		forceSpringAllowTail: null,
-		status,
-	});
+	const evaluateVolume =
+		typeof volume === 'function'
+			? volume
+			: Internals.prepareNumericKeyframedStatus({
+					forceSpringAllowTail: null,
+					status: volume,
+				});
 	if (evaluateVolume === null) {
 		return {type: 'constant', value: 1};
 	}
 
 	if (
+		status !== null &&
 		(ranges === null || continuous !== null) &&
 		status.easing.every((easing) => easing.type === 'linear') &&
 		status.posterize === undefined &&

@@ -13,6 +13,7 @@ import type {
 } from './runtime-value-store.js';
 import type {TimelineTrackItem} from './timeline-track-context.js';
 import type {VideoConfigValues} from './video-config.js';
+import type {VolumeProp} from './volume-prop.js';
 
 export type TComposition<
 	Schema extends AnyZodObject,
@@ -85,6 +86,7 @@ type EnhancedTSequenceData =
 			playbackRate: number;
 			frozenMediaFrame: number | null;
 			loopVolumeCurveBehavior?: LoopVolumeCurveBehavior;
+			runtimeVolume?: VolumeProp;
 	  }
 	| {
 			type: 'video';
@@ -95,6 +97,7 @@ type EnhancedTSequenceData =
 			playbackRate: number;
 			frozenMediaFrame: number | null;
 			loopVolumeCurveBehavior?: LoopVolumeCurveBehavior;
+			runtimeVolume?: VolumeProp;
 	  }
 	| {
 			type: 'image';

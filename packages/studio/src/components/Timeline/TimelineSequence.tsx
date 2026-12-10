@@ -1389,6 +1389,8 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 	}, [propStatuses, nodePath]);
 	const volumeDragOverride = dragOverrides.volume;
 	const volumeKeyframeRanges = getTrackVolumeKeyframeRanges(s);
+	const nativeVolume =
+		s.type === 'audio' || s.type === 'video' ? s.runtimeVolume : undefined;
 	const waveformVolume = useMemo(() => {
 		if (volumeDragOverride?.type === 'static') {
 			return typeof volumeDragOverride.value === 'number'
@@ -1399,6 +1401,8 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 		if (volumeDragOverride?.type === 'keyframed') {
 			return volumeDragOverride.status;
 		}
+
+		if (nativeVolume !== undefined) return nativeVolume;
 
 		const volumeStatus = nodePath
 			? getStudioSequencePropStatus(
@@ -1415,7 +1419,13 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 		}
 
 		return volumeStatus?.status === 'keyframed' ? volumeStatus : null;
-	}, [nodePath, propStatuses, volumeDragOverride, volumeKeyframeRanges]);
+	}, [
+		nativeVolume,
+		nodePath,
+		propStatuses,
+		volumeDragOverride,
+		volumeKeyframeRanges,
+	]);
 	const durationCanUpdate = Boolean(
 		isStudioInteractivityEnabled() &&
 		propStatusesForOverride?.durationInFrames?.status === 'static',
@@ -2169,12 +2179,8 @@ const TimelineSequenceLayoutInner: React.FC<{
 			return {type: 'constant' as const, value: 1};
 		}
 
-		if (typeof waveformVolume === 'number' && Number.isFinite(waveformVolume)) {
-			return {type: 'constant' as const, value: Math.max(0, waveformVolume)};
-		}
-
 		return getTimelineVolume({
-			status: typeof waveformVolume === 'number' ? null : waveformVolume,
+			volume: waveformVolume,
 			volumeKeyframeRanges,
 			displayDurationInFrames,
 			firstDisplayFrame: s.from + (s.loopDisplay?.startOffset ?? 0),

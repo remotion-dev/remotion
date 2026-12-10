@@ -17,6 +17,7 @@ import {TimelineTrackContext} from './timeline-track-context.js';
 import {useRemotionEnvironment} from './use-remotion-environment.js';
 import {useSequenceRegistration} from './use-sequence-registration.js';
 import {useVideoConfig} from './use-video-config.js';
+import type {VolumeProp} from './volume-prop.js';
 
 const EMPTY_EFFECTS = [] as const;
 
@@ -87,6 +88,7 @@ export const useMediaInTimelineRegistration = ({
 	premountDisplay,
 	postmountDisplay,
 	loopDisplay,
+	volume,
 	loopVolumeCurveBehavior,
 	documentationLink,
 	muted,
@@ -101,6 +103,7 @@ export const useMediaInTimelineRegistration = ({
 	premountDisplay: number | null;
 	postmountDisplay: number | null;
 	loopDisplay: LoopDisplay | undefined;
+	volume: VolumeProp;
 	loopVolumeCurveBehavior: LoopVolumeCurveBehavior;
 	documentationLink: string | null;
 	muted: boolean;
@@ -165,6 +168,7 @@ export const useMediaInTimelineRegistration = ({
 			startMediaFrom: mediaTrimBefore,
 			mediaFrameAtSequenceZero: mediaTrimBefore * (1 - playbackRate),
 			loopDisplay,
+			...(isStudio ? {runtimeVolume: volume} : {}),
 			loopVolumeCurveBehavior,
 			playbackRate,
 			sequencePlaybackRate: 1,
@@ -191,6 +195,8 @@ export const useMediaInTimelineRegistration = ({
 		premountDisplay,
 		postmountDisplay,
 		loopDisplay,
+		isStudio,
+		volume,
 		loopVolumeCurveBehavior,
 		documentationLink,
 		finalDisplayName,
