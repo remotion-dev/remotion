@@ -3,7 +3,11 @@ import {useState} from 'react';
 import {Sequence} from 'remotion';
 
 // A stereo tone with distinguishable channels, without codec or network variance.
-export const makeToneWav = () => {
+export const makeToneWav = (
+	sampleAt = (frame: number, channel: number) =>
+		Math.sin((frame / 48000) * (channel === 0 ? 440 : 660) * Math.PI * 2) *
+		10000,
+) => {
 	const sampleRate = 48000;
 	const data = new ArrayBuffer(44 + sampleRate * 4);
 	const view = new DataView(data);
@@ -31,11 +35,7 @@ export const makeToneWav = () => {
 		for (let channel = 0; channel < 2; channel++) {
 			view.setInt16(
 				44 + frame * 4 + channel * 2,
-				Math.round(
-					Math.sin(
-						(frame / sampleRate) * (channel === 0 ? 440 : 660) * Math.PI * 2,
-					) * 10000,
-				),
+				Math.round(sampleAt(frame, channel)),
 				true,
 			);
 		}

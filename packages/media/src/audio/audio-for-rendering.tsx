@@ -1,5 +1,5 @@
 import type React from 'react';
-import {useContext, useLayoutEffect, useMemo, useState} from 'react';
+import {useContext, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {
 	Html5Audio,
 	Internals,
@@ -93,7 +93,26 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 	const mediaCache = useRenderMediaCache(logLevel);
 	const delayRenderScope = useContext(Internals.DelayRenderContextType);
 
+	const firstRenderedFrame = useRef<number | null>(null);
 	const audioEnabled = Internals.useAudioEnabled();
+	const mediaPlaybackRate = (playbackRate ?? 1) * sequencePlaybackRate;
+	const effectivePitch =
+		(toneFrequency ?? 1) / (preservePitch ? mediaPlaybackRate : 1);
+	// The clock origin may precede the visible start because of a trim or parent.
+	const visibleStart =
+		startInVideo -
+		(sequenceContext?.cumulatedNegativeFrom ?? 0) / sequencePlaybackRate;
+	const entranceGap = absoluteFrame - visibleStart;
+	const precedingDuration =
+		environment.isClientSideRendering &&
+		effectivePitch === 1 &&
+		entranceGap > 0.000001 &&
+		entranceGap < 1
+			? entranceGap / fps
+			: 0;
+	const precedingSampleOffset =
+		Math.round((visibleStart * sampleRate) / fps) -
+		Math.round(((absoluteFrame - 1) * sampleRate) / fps);
 	const {isMutedForPlayback, shouldUseAudio} = Internals.useMediaAudioState({
 		muted: muted ?? false,
 		volume: null,
@@ -101,6 +120,9 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 	});
 
 	useLayoutEffect(() => {
+		// Recover the mount's opening. A later loop iteration or retime can
+		// also move the visible clock, but isn't a new mount.
+		firstRenderedFrame.current ??= absoluteFrame;
 		const timestamp = frame / sequencePlaybackRate / fps;
 		const durationInSeconds = 1 / fps;
 
@@ -123,12 +145,12 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 				? mediaCache.trackRenderHandle(delayRenderScope, newHandle)
 				: () => {};
 
-		extractFrameViaBroadcastChannel({
+		const request = {
 			sampleRate,
 			src,
 			timeInSeconds: timestamp,
 			durationInSeconds,
-			playbackRate: (playbackRate ?? 1) * sequencePlaybackRate,
+			playbackRate: mediaPlaybackRate,
 			logLevel,
 			includeAudio: shouldUseAudio,
 			includeVideo: false,
@@ -142,8 +164,9 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 			credentials,
 			requestInit: initialRequestInit,
 			mediaCache,
-		})
-			.then((result) => {
+		};
+		extractFrameViaBroadcastChannel(request)
+			.then(async (result) => {
 				if (cancelled || mediaCache.isDisposed()) {
 					return;
 				}
@@ -252,6 +275,25 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 				Internals.warnAboutTooHighVolume(volume);
 
 				if (audio && volume > 0) {
+					const prefix =
+						precedingDuration > 0 &&
+						firstRenderedFrame.current === absoluteFrame
+							? await extractFrameViaBroadcastChannel({
+									...request,
+									timeInSeconds: Math.max(0, timestamp - precedingDuration),
+									durationInSeconds: precedingDuration,
+								})
+							: null;
+					if (cancelled || mediaCache.isDisposed()) {
+						return;
+					}
+
+					const precedingAudio =
+						prefix?.type === 'success' ? prefix.audio?.data : undefined;
+					if (precedingAudio) {
+						applyVolume(precedingAudio, volume);
+					}
+
 					applyVolume(audio.data, volume);
 					registerRenderAsset({
 						type: 'inline-audio',
@@ -263,9 +305,10 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 						startInVideo,
 						timestamp: audio.timestamp,
 						duration: audio.durationInMicroSeconds,
-						toneFrequency:
-							(toneFrequency ?? 1) /
-							(preservePitch ? (playbackRate ?? 1) * sequencePlaybackRate : 1),
+						toneFrequency: effectivePitch,
+						precedingAudio: precedingAudio
+							? {startSample: precedingSampleOffset, data: precedingAudio}
+							: undefined,
 					});
 				}
 
@@ -305,6 +348,10 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 		shouldUseAudio,
 		playbackRate,
 		sequencePlaybackRate,
+		effectivePitch,
+		mediaPlaybackRate,
+		precedingDuration,
+		precedingSampleOffset,
 		registerRenderAsset,
 		src,
 		startInVideo,
@@ -312,8 +359,6 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 		unregisterRenderAsset,
 		volumeProp,
 		audioStreamIndex,
-		toneFrequency,
-		preservePitch,
 		trimAfter,
 		trimBefore,
 		replaceWithHtml5Audio,

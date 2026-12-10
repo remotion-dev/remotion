@@ -174,6 +174,7 @@ export type InlineAudioAsset = {
 	type: 'inline-audio';
 	id: string;
 	audio: Int16Array | number[];
+	precedingAudio?: {startSample: number; data: Int16Array};
 	frame: number;
 	startInVideo: number | null;
 	timestamp: number;

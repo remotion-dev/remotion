@@ -29,6 +29,8 @@ export const createAudioMixer = ({
 	const shifters = new Map<string, PitchShiftState>();
 	const pendingFrames: PendingAudioFrame[] = [];
 	let frameIndex = startFrame;
+	let lastFrame: PendingAudioFrame | undefined;
+	let finished = false;
 
 	const mixShiftedOutput = (state: PitchShiftState, output: Float32Array[]) => {
 		let offset = 0;
@@ -89,9 +91,25 @@ export const createAudioMixer = ({
 				mixed: new Float64Array(numberOfFrames * TARGET_NUMBER_OF_CHANNELS),
 				pendingAssets: 0,
 			};
+			// A clip first seen on the next integer frame may contribute to this mix.
+			const previousFrame = lastFrame;
+			lastFrame = frame;
+			finished = isLastFrame;
 			pendingFrames.push(frame);
 
 			for (const asset of inlineAudio) {
+				if (asset.precedingAudio && previousFrame) {
+					const {startSample, data} = asset.precedingAudio;
+					const offset = startSample * TARGET_NUMBER_OF_CHANNELS;
+					for (
+						let i = 0;
+						i < data.length && offset + i < previousFrame.mixed.length;
+						i++
+					) {
+						previousFrame.mixed[offset + i] += data[i];
+					}
+				}
+
 				const previousFrequency = toneFrequencies.get(asset.id);
 				if (
 					previousFrequency !== undefined &&
@@ -156,7 +174,11 @@ export const createAudioMixer = ({
 		},
 		getReadyAudio: (): AudioData | null => {
 			const frame = pendingFrames[0];
-			if (!frame || frame.pendingAssets > 0) {
+			if (
+				!frame ||
+				frame.pendingAssets > 0 ||
+				(!finished && frame === lastFrame)
+			) {
 				return null;
 			}
 

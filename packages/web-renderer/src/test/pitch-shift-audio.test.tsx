@@ -337,3 +337,51 @@ test.each([true, undefined])(
 		}
 	},
 );
+
+test.each([false, true])(
+	'recovers a fractional audio entrance with nested timing %s',
+	async (nested) => {
+		const src = makeToneWav((frame) =>
+			frame < 480 ? Math.sin((2 * Math.PI * 800 * frame) / 48000) * 8000 : 0,
+		);
+		const component = nested
+			? () => (
+					<Sequence playbackRate={2}>
+						<Sequence from={1}>
+							<Audio src={src} preservePitch={false} />
+						</Sequence>
+					</Sequence>
+				)
+			: () => (
+					<Sequence from={0.5}>
+						<Audio src={src} />
+					</Sequence>
+				);
+		const result = await renderMediaOnWeb({
+			licenseKey: 'free-license',
+			composition: {
+				...pitchShiftAudio,
+				component,
+				calculateMetadata: null,
+				durationInFrames: 8,
+			},
+			container: 'wav',
+			audioCodec: 'pcm-s16',
+		});
+		const context = new OfflineAudioContext(1, 12800, 48000);
+		const audio = (
+			await context.decodeAudioData(
+				await (await result.getBlob()).arrayBuffer(),
+			)
+		).getChannelData(0);
+		expect(audio.subarray(0, 800).every((sample) => sample === 0)).toBe(true);
+		expect(
+			amplitudeAt(
+				audio,
+				48000,
+				[800 / 48000, (nested ? 1040 : 1280) / 48000],
+				nested ? 1600 : 800,
+			),
+		).toBeGreaterThan(0.2);
+	},
+);
