@@ -110,6 +110,7 @@ const presetLabelStyle: React.CSSProperties = {
 	cursor: 'default',
 	justifyContent: 'flex-start',
 	minWidth: 0,
+	opacity: 1,
 	width: 'auto',
 };
 

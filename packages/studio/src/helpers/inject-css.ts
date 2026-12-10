@@ -277,7 +277,12 @@ const makeDefaultGlobalCSS = () => {
 	    position: relative;
 	  }
 
-	.__remotion_input_dragger:hover > span:first-child {
+	.__remotion_input_dragger[aria-disabled="true"] > span,
+	.__remotion_input_dragger_input:disabled {
+    opacity: 0.5;
+  }
+
+	.__remotion_input_dragger:not([aria-disabled="true"]):hover > span:first-child {
     color: ${BLUE_HOVERED} !important;
   }
 
