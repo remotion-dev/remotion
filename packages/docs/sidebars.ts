@@ -2192,6 +2192,7 @@ const sidebars: SidebarsConfig = {
 				'sdk/dependencies',
 				'sdk/concurrent-edits',
 				'sdk/transitions',
+				'sdk/optimistic-updates',
 			],
 		},
 		{
