@@ -2200,6 +2200,7 @@ const sidebars: SidebarsConfig = {
 				'sdk/layers',
 				'sdk/fonts',
 				'sdk/undo-redo',
+				'sdk/move-and-trim-limits',
 			],
 		},
 		{

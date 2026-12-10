@@ -1,0 +1,92 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-move-and-trim-limits.png
+title: Limits for moving and trimming
+sidebar_label: Move and trim limits
+crumb: SDK
+---
+
+The SDK does not compute how far a layer can be moved or trimmed. A trim handle or a move gesture in a timeline is a control that your application renders, so it [does not go through the SDK](/docs/sdk/applying-changes#where-the-sdk-reports-changes). Your application clamps the value before it sets the optimistic value and calls the codemod.
+
+The data for the limits comes from [`controller.timeline`](/docs/sdk/create-editor-controller#timeline), from the composition and from the media files.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## Where the limits come from
+
+Each entry of `controller.timeline` is a track. `track.sequence.from` and `track.sequence.duration` are the visible range of the layer in composition frames.
+
+### Composition edge
+
+The `durationInFrames` of the composition. A layer ends at or before it.
+
+### Parent edge
+
+`track.parentVisibleStart` and `track.parentVisibleEnd` are the visible range of the parent layer, in composition frames. For a layer at the top level, `parentVisibleStart` is `0` and `parentVisibleEnd` is `null`.
+
+### Adjacent clip
+
+`track.sequence.timelineTrack` identifies the [`<Track>`](/docs/track) that a layer is placed on. Other tracks with the same `timelineTrack.id` and `timelineTrack.role` set to `'clip'` are the clips on the same row. Their `sequence.from` and `sequence.duration` give the range they occupy.
+
+### End of the media
+
+The SDK does not know how long a video or audio file is. For tracks where `sequence.type` is `'video'` or `'audio'`, read the duration of `sequence.src` yourself, for example with [`computeDuration()` of Mediabunny](/docs/mediabunny/metadata).
+
+Multiply the duration in seconds by the `fps` of the composition to get the length of the media in frames. `trimBefore` plus `durationInFrames` multiplied by the `playbackRate` of the layer does not exceed it.
+
+## Example
+
+This function returns how many composition frames a clip can be moved to the left and to the right.
+
+```ts title="get-move-range.ts"
+import type {TimelineTrackData} from '@remotion/sdk';
+
+export const getMoveRange = (track: TimelineTrackData, tracks: readonly TimelineTrackData[], compositionDurationInFrames: number) => {
+  const start = track.sequence.from;
+  const end = start + track.sequence.duration;
+
+  let earliestStart = track.parentVisibleStart;
+  let latestEnd = Math.min(compositionDurationInFrames, track.parentVisibleEnd ?? Infinity);
+
+  const row = track.sequence.timelineTrack;
+  if (row?.role === 'clip') {
+    for (const other of tracks) {
+      const otherRow = other.sequence.timelineTrack;
+      if (other.sequence.id === track.sequence.id || otherRow?.id !== row.id || otherRow.role !== 'clip' || other.sequence.duration <= 0) {
+        continue;
+      }
+
+      if (other.sequence.from < start) {
+        earliestStart = Math.max(earliestStart, other.sequence.from + other.sequence.duration);
+      } else {
+        latestEnd = Math.min(latestEnd, other.sequence.from);
+      }
+    }
+  }
+
+  return {
+    minDelta: earliestStart - start,
+    maxDelta: latestEnd - end,
+  };
+};
+```
+
+The same bounds apply to trimming: the start of a clip stays at or after `earliestStart`, and its end at or before `latestEnd`.
+
+## Units
+
+The ranges in `controller.timeline` are in composition frames. The `from` prop of a layer is in the frames of its parent, which may play at a different rate. Multiply a delta in composition frames by `track.keyframePlaybackRate` before adding it to `from`.
+
+## Overlapping clips
+
+Nothing in the SDK rejects two clips that overlap on the same `<Track>`. Whether a move stops at the neighbouring clip is decided by your application.
+
+## See also
+
+- [Turning changes into code](/docs/sdk/applying-changes)
+- [`controller.timeline`](/docs/sdk/create-editor-controller#timeline)
+- [`<Track>`](/docs/track)
+- [Getting metadata from a video](/docs/mediabunny/metadata)
