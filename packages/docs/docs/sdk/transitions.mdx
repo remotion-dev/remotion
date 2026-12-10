@@ -1,0 +1,87 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-transitions.png
+title: Transitions
+crumb: SDK
+---
+
+A transition is a [`<TransitionSeries.Transition>`](/docs/transitions/transitionseries) in the code of the project. The SDK has no transition API of its own. It reports each transition as a timeline track, and [`@remotion/codemods`](/docs/codemods) changes its duration and easing.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## Showing transitions in a timeline
+
+Each transition with a duration above 0 is a track in [`controller.timeline`](/docs/sdk/create-editor-controller#timeline). The track covers the frames in which the two scenes overlap.
+
+```ts twoslash title="get-transitions.ts"
+// @moduleResolution: bundler
+import type {EditorController} from '@remotion/sdk';
+declare const controller: EditorController;
+// ---cut---
+const transitions = controller.timeline.getSnapshot().filter((track) => {
+  return track.sequence.controls?.componentIdentity === 'dev.remotion.transitions.TransitionSeries.Transition';
+});
+```
+
+How a transition is drawn between its two clips is up to your timeline.
+
+## Changing the duration or easing
+
+Pass `durationInFrames` or `easing` to [`updateNodeProps()`](/docs/codemods/update-node-props#transition-timing). It requires a transition that is [linked to its source](/docs/sdk/adding-to-your-app#link-layers-to-source-code).
+
+```ts twoslash title="set-transition-duration.ts"
+// @moduleResolution: bundler
+import type {CodemodProject} from '@remotion/codemods';
+import type {TimelineTrackData} from '@remotion/sdk';
+declare const getProject: () => CodemodProject;
+declare const commit: (project: CodemodProject) => Promise<void>;
+// ---cut---
+import {applyCodemodChanges, updateNodeProps} from '@remotion/codemods';
+
+export const setTransitionDuration = async (track: TimelineTrackData, durationInFrames: number) => {
+  if (!track.nodePathInfo) {
+    return;
+  }
+
+  const project = getProject();
+  const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
+  const result = updateNodeProps({
+    project,
+    node: {filePath: absolutePath, nodePath},
+    props: {durationInFrames},
+  });
+
+  await commit(applyCodemodChanges(project, result.changes));
+};
+```
+
+```diff title="src/Video.tsx"
+  <TransitionSeries.Transition
+    presentation={fade()}
+-   timing={linearTiming({durationInFrames: 30})}
++   timing={linearTiming({durationInFrames: 20})}
+  />
+```
+
+`getProject()` and `commit()` are functions of your application, as in [Turning changes into code](/docs/sdk/applying-changes#example).
+
+## Transitions that cannot be edited
+
+Only a duration or easing that is written inline in a [`linearTiming()`](/docs/transitions/timings/lineartiming) call can be changed. `updateNodeProps()` throws for a transition with [`springTiming()`](/docs/transitions/timings/springtiming), a custom timing or an easing that is stored in a variable.
+
+To disable the field beforehand, call [`getNodeProps()`](/docs/codemods/get-node-props#transition-timing) with `keys: ['durationInFrames', 'easing']`. An option that cannot be changed has `status: 'computed'`.
+
+## What your application builds
+
+- Adding a transition between two scenes and changing its presentation. Your application edits the source for this.
+- Limiting the duration. A transition that is longer than one of its scenes throws an error when the composition renders.
+
+## See also
+
+- [`<TransitionSeries>`](/docs/transitions/transitionseries)
+- [`updateNodeProps()`](/docs/codemods/update-node-props)
+- [`getNodeProps()`](/docs/codemods/get-node-props)
+- [Editing properties](/docs/sdk/editing-properties)

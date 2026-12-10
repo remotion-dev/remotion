@@ -8274,6 +8274,15 @@ export const articles = [
 		slug: 'sdk/storing-projects',
 	},
 	{
+		id: 'sdk/transitions',
+		title: 'Transitions',
+		relativePath: 'docs/sdk/transitions.mdx',
+		compId: 'articles-docs-sdk-transitions',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/transitions',
+	},
+	{
 		id: 'sdk/use-editor-controller',
 		title: 'useEditorController()',
 		relativePath: 'docs/sdk/use-editor-controller.mdx',
