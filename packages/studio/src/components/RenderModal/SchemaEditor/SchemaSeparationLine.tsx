@@ -19,14 +19,6 @@ import {getArrayElement} from './zod-schema-type';
 
 export const VERTICAL_GUIDE_HEIGHT = 24;
 
-const line: React.CSSProperties = {
-	borderBottom: `1px solid ${getDividerColor(LINE_COLOR)}`,
-};
-
-export const SchemaSeparationLine: React.FC = () => {
-	return <div style={line} />;
-};
-
 const arraySeparationLine: React.CSSProperties = {
 	borderBottom: `1px solid ${getDividerColor(LINE_COLOR)}`,
 	marginTop: -VERTICAL_GUIDE_HEIGHT / 2,

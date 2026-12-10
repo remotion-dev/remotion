@@ -693,7 +693,7 @@ const TimelineInner: React.FC = () => {
 		canvasContent?.type === 'composition' ? canvasContent.compositionId : null,
 		compactSeries,
 	);
-	const {fastRefreshes} = useContext(FastRefreshContext);
+	const fastRefreshes = useContext(FastRefreshContext);
 	useLayoutEffect(() => {
 		reconcilePendingSequenceSplits({
 			tracks: timeline,
