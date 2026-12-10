@@ -173,7 +173,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	});
 
 	const maxCacheSize = useMaxMediaCacheSize(logLevel);
-	const mediaCache = useRenderMediaCache(logLevel);
+	const mediaCache = useRenderMediaCache(logLevel, src);
 	const delayRenderScope = useContext(Internals.DelayRenderContextType);
 	const effectChainState = Internals.useEffectChainState(effectsOutputSize);
 

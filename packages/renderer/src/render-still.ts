@@ -292,6 +292,7 @@ const innerRenderStill = async ({
 		logLevel,
 		onServeUrlVisited: () => undefined,
 		isMainTab: true,
+		mediaExtractionGroup: null,
 		mediaCacheSizeInBytes,
 		preferredEffectBackend,
 		initialMemoryAvailable: getAvailableMemory(logLevel),
