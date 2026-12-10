@@ -2193,6 +2193,8 @@ const sidebars: SidebarsConfig = {
 				'sdk/concurrent-edits',
 				'sdk/transitions',
 				'sdk/optimistic-updates',
+				'sdk/snapping',
+				'sdk/selectable-items',
 			],
 		},
 		{
