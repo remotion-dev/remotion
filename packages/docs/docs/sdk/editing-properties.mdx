@@ -5,7 +5,7 @@ sidebar_label: Editing properties
 crumb: SDK
 ---
 
-The SDK reports which props an element has, with their types and defaults. It does not render an inspector. Your application renders the fields, and [`@remotion/codemods`](/docs/codemods) writes the new values into the source code.
+The SDK reports which props an element has, with their types and defaults. It does not render an inspector. Your application renders the fields, computes the source change with [`@remotion/codemods`](/docs/codemods) and stores the changed files.
 
 :::warning
 
@@ -15,11 +15,11 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 ## Example
 
-This page builds a color field for a selected [`<Solid>`](/docs/solid). The field previews the color while the user picks it and writes the `color` prop of the `<Solid>` when the picker closes. `<Solid>` calls its fill `color`.
+[`<Solid>`](/docs/solid) calls its fill `color`. This page builds a color field for the track of a `<Solid>`. The field previews the color while the user picks it and writes the `color` prop when the picker closes.
 
 ## Step 1: List the editable props
 
-Every track of [`controller.timeline`](/docs/sdk/create-editor-controller#timeline) has [`sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols). Its `schema` describes the editable props of the element. Fields with `type: 'hidden'` are not meant to be shown.
+Every track of [`controller.timeline`](/docs/sdk/create-editor-controller#timeline) has [`sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols). Its `schema` describes the editable props of the element. Fields with `type: 'hidden'` are not meant to be shown. An `enum` field has a schema per variant in `field.variants`. List the fields of the selected variant as well.
 
 ```ts title="get-fields.ts"
 import type {TimelineTrackData} from '@remotion/sdk';
@@ -38,9 +38,9 @@ export const getFields = (track: TimelineTrackData) => {
 
 For a `<Solid>`, the list contains the key `color` with `type: 'color'` and `default: 'transparent'`. The [field types](/docs/interactivity-schema#field-types) are listed on the `InteractivitySchema` page.
 
-## Step 2: Read how the prop is written
+## Step 2: Read the prop's status in the source
 
-The schema does not say whether the source sets a prop, or how. [`getNodeProps()`](/docs/codemods/get-node-props) reads that from the source. The [node reference](/docs/codemods#node-references) comes from the `nodePathInfo` of the track, which is `null` until the layer is [linked to its source](/docs/sdk/adding-to-your-app#link-layers-to-source-code).
+The schema does not say whether the source sets a prop, or how. [`getNodeProps()`](/docs/codemods/get-node-props) reads that from the source. The [node reference](/docs/codemods#node-references) comes from the `nodePathInfo` of the track. It is `null` until the layer is [linked to its source](/docs/sdk/adding-to-your-app#link-layers-to-source-code). After that, its `sequenceSubscriptionKey` is the object registered for the layer with `controller.setSequenceNodePaths()`.
 
 ```ts title="get-color-status.ts"
 import {getNodeProps, type CodemodProject} from '@remotion/codemods';
@@ -61,24 +61,24 @@ export const getColorStatus = (project: CodemodProject, track: TimelineTrackData
 };
 ```
 
-Each prop has one of three statuses:
+The `status` field of `props.color` has one of three values:
 
-- `static`: `codeValue` is the value in the source. `undefined` means that the prop is not set, so the field shows the `default` of the schema.
+- `static`: `codeValue` is the value in the source. `undefined` means that the prop is not set, so the field shows the `default` of the schema. The exception is a number derived from the video config, for example `width * 0.5`: its `codeValue` is `undefined` and it has a `numericExpression` field.
 - `computed`: the value is an expression that cannot be edited. Show it read-only.
 - `keyframed`: the value is animated. See [step 4](#step-4-edit-animated-props).
 
-## Step 3: Preview and write the value
+## Step 3: Preview and save the value
 
-Render a control for each `field.type`, for example `<input type="color">` for `color`. While the value changes, preview it with [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues). When the change is committed, write it with [`updateNodeProps()`](/docs/codemods/update-node-props).
+Render a control for each `field.type`. While the value changes, preview it with [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues). If the user cancels, call `controller.optimisticValues.clear(track.nodePathInfo)` without saving. When the change is committed, write it with [`updateNodeProps()`](/docs/codemods/update-node-props).
 
-`commit()` is your function that stores the files, compiles them and resolves once the new code is mounted, as on [Turning changes into code](/docs/sdk/applying-changes#example).
+`getProject()` and `commit()` are your functions, as on [Turning changes into code](/docs/sdk/applying-changes#example). `getProject()` returns the current `{rootDir, files}`. `commit()` stores the `files` of the updated project, compiles them and resolves once the new code is mounted.
 
 ```ts title="color-field.ts"
 import {applyCodemodChanges, updateNodeProps, type CodemodProject} from '@remotion/codemods';
 import type {EditorController, TimelineTrackData} from '@remotion/sdk';
 
 declare const controller: EditorController;
-declare const getProject: () => CodemodProject;
+declare const getProject: () => CodemodProject; // {rootDir, files}
 declare const commit: (project: CodemodProject) => Promise<void>;
 
 // While the picker is open
@@ -114,15 +114,17 @@ export const commitColor = async (track: TimelineTrackData, value: string) => {
 };
 ```
 
-With `defaultValue`, the codemod removes the prop when the new value equals the default. Picking `transparent` for a `<Solid>` removes `color` from the source.
+With `defaultValue`, the codemod removes the prop when the new value equals the default. Writing `transparent` to a `<Solid>` removes `color` from the source. To reset a field, pass `value: undefined` with `defaultValue: null`. This also removes the prop.
 
-To reset a field, pass `value: undefined` with `defaultValue: null`. This removes the prop. If the user cancels, call `controller.optimisticValues.clear()` without writing.
+With `schema`, the codemod removes the props of the previous variant when an `enum` field changes its variant.
 
 ## Step 4: Edit animated props
 
 For a `keyframed` prop, a static value from `updateNodeProps()` would replace the animation.
 
-Show the value at the playhead with [`getEditorPropValueAtFrame()`](/docs/sdk/get-editor-prop-value-at-frame). To write a new value, add a keyframe with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes) and the operation `{type: 'add', frame, value}`. [`getEditorKeyframeSourceFrame()`](/docs/sdk/get-editor-keyframe-source-frame) converts the playhead to the `frame` of that operation.
+Show the value at the playhead with [`getEditorPropValueAtFrame()`](/docs/sdk/get-editor-prop-value-at-frame). To write a new value, add a keyframe with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes) and the operation `{type: 'add', frame, value}`. The keyframes of a nested or trimmed sequence are shifted on the composition timeline, and a `playbackRate` stretches them. [`getEditorKeyframeSourceFrame()`](/docs/sdk/get-editor-keyframe-source-frame) converts the playhead, a composition frame from the [ref of the `<Player>`](/docs/player/player#playerref), to the `frame` of that operation.
+
+`getEditorPropValueAtFrame()` and `getEditorKeyframeSourceFrame()` take a status whose frames are numbers. If `getNodeProps()` reports a keyframe frame as an expression of the video config, for example `durationInFrames - 30`, the application has to resolve it to a number first.
 
 ## See also
 
