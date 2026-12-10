@@ -198,7 +198,7 @@ export const getFolderMenuItems = ({
 		{
 			id: 'rename-folder',
 			keyHint: null,
-			label: `Rename`,
+			label: `Rename...`,
 			leftItem: null,
 			onClick: () => {
 				closeMenu();
