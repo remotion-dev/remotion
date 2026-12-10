@@ -1,4 +1,5 @@
 import React, {useLayoutEffect, useState} from 'react';
+import {createPortal} from 'react-dom';
 import {Internals} from 'remotion';
 import {MENU_TOOLBAR_HEIGHT} from '../../components/menu-toolbar-height';
 import {SettingsProvider} from '../../components/SettingsContext';
@@ -12,7 +13,9 @@ import {
 import {ErrorLoader} from './ErrorLoader';
 
 const BACKGROUND_COLOR = BACKGROUND_HEX;
-export const Overlay: React.FC = () => {
+export const Overlay: React.FC<{readonly canvas: HTMLDivElement | null}> = ({
+	canvas,
+}) => {
 	const [errors, setErrors] = useState(getRuntimeErrors);
 
 	useLayoutEffect(() => {
@@ -29,7 +32,7 @@ export const Overlay: React.FC = () => {
 		return null;
 	}
 
-	return (
+	const overlay = (
 		<PreviewServerConnection>
 			<SettingsProvider>
 				<KeybindingContextProvider>
@@ -38,8 +41,8 @@ export const Overlay: React.FC = () => {
 							backgroundColor: BACKGROUND_COLOR,
 							overflow: 'auto',
 							color: WHITE,
-							top: MENU_TOOLBAR_HEIGHT,
-							height: `calc(100% - ${MENU_TOOLBAR_HEIGHT}px)`,
+							top: canvas ? 0 : MENU_TOOLBAR_HEIGHT,
+							height: canvas ? '100%' : `calc(100% - ${MENU_TOOLBAR_HEIGHT}px)`,
 						}}
 					>
 						{errors.map(({error: err}, i) => {
@@ -60,4 +63,6 @@ export const Overlay: React.FC = () => {
 			</SettingsProvider>
 		</PreviewServerConnection>
 	);
+
+	return canvas ? createPortal(overlay, canvas) : overlay;
 };
