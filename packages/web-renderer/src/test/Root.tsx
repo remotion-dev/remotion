@@ -154,6 +154,7 @@ import {
 } from './fixtures/mask-image-url-math-size';
 import {maskImageUrlPosition} from './fixtures/mask-image-url-position';
 import {maskImageUrlSizing} from './fixtures/mask-image-url-sizing';
+import {mediaSourceLifetime} from './fixtures/media-source-lifetime';
 import {
 	mixBlendModeAllModes,
 	mixBlendModeGroups,
@@ -368,6 +369,7 @@ export const Root: React.FC = () => {
 			<Composition {...htmlInCanvasResize} />
 			<Composition {...objectFit} />
 			<Composition {...offlineRecovery} />
+			<Composition {...mediaSourceLifetime} />
 			<Composition {...backgroundImageUrl} />
 			<Composition {...backgroundImageContain} />
 			<Composition {...backgroundImageSpace} />

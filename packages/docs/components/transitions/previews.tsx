@@ -29,7 +29,7 @@ import {
 	presentationCompositionWidth,
 } from '../TableOfContents/transitions/presentations';
 import {customPresentation} from './custom-transition';
-import {SceneA, SceneB} from './TransitionScenes';
+import {BuildingScene, LandscapeScene} from './TransitionScenes';
 
 const defaultFirstSceneDurationInFrames = 60;
 
@@ -46,14 +46,12 @@ export const SampleTransition: React.FC<{
 	readonly effect: TransitionPresentation<Record<string, unknown>>;
 	readonly durationRestThreshold: number;
 	readonly transition?: TransitionTiming;
-	readonly small?: boolean;
 	readonly firstSceneDurationInFrames: number | null;
 	readonly secondSceneDurationInFrames: number | null;
 }> = ({
 	durationRestThreshold,
 	effect,
 	transition,
-	small = false,
 	firstSceneDurationInFrames,
 	secondSceneDurationInFrames,
 }) => {
@@ -64,14 +62,14 @@ export const SampleTransition: React.FC<{
 	return (
 		<TransitionSeries>
 			<TransitionSeries.Sequence durationInFrames={firstSceneDuration}>
-				<SceneA small={small} />
+				<BuildingScene />
 			</TransitionSeries.Sequence>
 			<TransitionSeries.Transition
 				presentation={effect}
 				timing={transition ?? defaultTransitionTiming(durationRestThreshold)}
 			/>
 			<TransitionSeries.Sequence durationInFrames={secondSceneDuration}>
-				<SceneB small={small} />
+				<LandscapeScene />
 			</TransitionSeries.Sequence>
 		</TransitionSeries>
 	);
@@ -336,7 +334,6 @@ export const PresentationPreview: React.FC<{
 				durationRestThreshold,
 				firstSceneDurationInFrames,
 				secondSceneDurationInFrames,
-				small: true,
 				transition: timing,
 			}}
 		/>

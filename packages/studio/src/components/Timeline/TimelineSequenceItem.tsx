@@ -1520,7 +1520,7 @@ const TimelineSequenceItemInner: React.FC<{
 									type: 'item' as const,
 									id: 'rename-sequence',
 									keyHint: null,
-									label: 'Rename...',
+									label: 'Rename',
 									leftItem: null,
 									disabled: !canRenameThisSequence,
 									onClick: () => {

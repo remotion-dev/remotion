@@ -20,6 +20,7 @@ import {
 	clampTimelineZoom,
 	getTimelineZoom,
 } from '../helpers/get-timeline-max-zoom';
+import {moveRecordKey} from '../helpers/move-record-key';
 
 export type TimelineSetZoomOptions = {
 	anchorFrame: number | null;
@@ -49,11 +50,13 @@ export const TimelineZoomActiveContext = createContext(false);
 export const TimelineZoomImperativeContext = createContext<
 	Pick<TimelineZoomContextValue, 'setZoom'> & {
 		getZoom: (videoId: string) => number | null;
+		moveZoom: (from: string, to: string) => void;
 		beginZoom: () => void;
 		endZoom: () => void;
 	}
 >({
 	getZoom: () => null,
+	moveZoom: () => undefined,
 	beginZoom: () => undefined,
 	endZoom: () => undefined,
 	setZoom: () => {
@@ -165,6 +168,9 @@ export const TimelineZoomContext: React.FC<{
 	const imperativeValue = useMemo(() => {
 		return {
 			getZoom: (videoId: string) => zoomRef.current[videoId] ?? null,
+			// The composition was renamed and keeps its zoom.
+			moveZoom: (from: string, to: string) =>
+				setZoomState((prevZoomMap) => moveRecordKey(prevZoomMap, from, to)),
 			setZoom,
 			beginZoom,
 			endZoom,

@@ -43,7 +43,11 @@ import {useReleaseCanvas} from '../use-release-canvas.js';
 import {withInteractivitySchema} from '../with-interactivity-schema.js';
 import type {LoadedImage} from './canvas-image-load-state.js';
 import {canvasImageLoadReducer} from './canvas-image-load-state.js';
-import type {CanvasImageCanvasProps, CanvasImageProps} from './props.js';
+import type {
+	CanvasImageCanvasProps,
+	CanvasImagePrivateProps,
+	CanvasImageProps,
+} from './props.js';
 
 export const canvasImageSchema = {
 	src: {
@@ -540,9 +544,10 @@ CanvasImageContent.displayName = 'CanvasImageContent';
 
 const CanvasImageInner = forwardRef<
 	HTMLCanvasElement,
-	CanvasImageProps & {
-		readonly controls: SequenceControls | undefined;
-	}
+	CanvasImageProps &
+		CanvasImagePrivateProps & {
+			readonly controls: SequenceControls | undefined;
+		}
 >(
 	(
 		{
@@ -578,7 +583,8 @@ const CanvasImageInner = forwardRef<
 			cropTop,
 			cropBottom,
 			controls,
-			_remotionInternalDocumentationLink,
+			_remotionInternalDocumentationLink:
+				documentationLink = 'https://www.remotion.dev/docs/canvasimage',
 			_remotionInternalCropComponentName,
 			...canvasProps
 		},
@@ -655,10 +661,7 @@ const CanvasImageInner = forwardRef<
 					hidden={hidden}
 					showInTimeline={showInTimeline ?? true}
 					name={name ?? '<CanvasImage>'}
-					_remotionInternalDocumentationLink={
-						_remotionInternalDocumentationLink ??
-						'https://www.remotion.dev/docs/canvasimage'
-					}
+					documentationLink={documentationLink}
 					controls={controls}
 					_remotionInternalEffects={memoizedEffectDefinitions}
 					_remotionInternalIsMedia={isMedia}
@@ -701,7 +704,10 @@ const CanvasImageInner = forwardRef<
  * @description Renders a static image to a `<canvas>` and applies Remotion effects.
  * @see [Documentation](https://www.remotion.dev/docs/canvasimage)
  */
-export const CanvasImage = withInteractivitySchema({
+export const CanvasImage = withInteractivitySchema<
+	typeof canvasImageSchema,
+	CanvasImageProps & React.RefAttributes<HTMLCanvasElement>
+>({
 	Component: CanvasImageInner,
 	componentName: '<CanvasImage>',
 	componentIdentity: 'dev.remotion.remotion.CanvasImage',

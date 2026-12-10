@@ -459,7 +459,7 @@ test('Sequence registers its documentation link', () => {
 				registeredSequences.push(sequence);
 			}}
 		>
-			<Sequence _remotionInternalDocumentationLink="https://www.remotion.dev/docs/img">
+			<Sequence documentationLink="https://www.remotion.dev/docs/img">
 				hi
 			</Sequence>
 		</SequenceTestWrapper>,

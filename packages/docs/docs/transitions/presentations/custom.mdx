@@ -157,8 +157,12 @@ const StarPresentation: React.FC<
 Example usage:
 
 ```tsx twoslash title="MyComp.tsx"
+// @filename: TransitionScenes.tsx
+export declare const BuildingScene: React.FC;
+export declare const LandscapeScene: React.FC;
+// @filename: MyComp.tsx
 import {springTiming, TransitionSeries} from '@remotion/transitions';
-import {AbsoluteFill, useVideoConfig} from 'remotion';
+import {useVideoConfig} from 'remotion';
 
 import type {
   TransitionPresentation,
@@ -180,22 +184,15 @@ const StarPresentation: React.FC<
   TransitionPresentationComponentProps<CustomPresentationProps>
 > = ({children, presentationDirection, presentationProgress, passedProps}) =>
   null;
-
-export const Letter: React.FC<{
-  children: React.ReactNode;
-  color: string;
-}> = ({children, color}) => {
-  return <AbsoluteFill style={{}}>{children}</AbsoluteFill>;
-};
-
 // ---cut---
+import {BuildingScene, LandscapeScene} from './TransitionScenes';
 export const MyComp: React.FC = () => {
   const {width, height} = useVideoConfig();
 
   return (
     <TransitionSeries>
       <TransitionSeries.Sequence durationInFrames={70}>
-        <Letter color="orange">A</Letter>
+        <BuildingScene />
       </TransitionSeries.Sequence>
       <TransitionSeries.Transition
         presentation={customPresentation({width, height})}
@@ -208,7 +205,7 @@ export const MyComp: React.FC = () => {
         })}
       />
       <TransitionSeries.Sequence durationInFrames={60}>
-        <Letter color="pink">B</Letter>
+        <LandscapeScene />
       </TransitionSeries.Sequence>
     </TransitionSeries>
   );

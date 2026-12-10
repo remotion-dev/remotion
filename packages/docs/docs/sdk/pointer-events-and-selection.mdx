@@ -1,0 +1,104 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-pointer-events-and-selection.png
+title: Pointer events and selection
+crumb: SDK
+---
+
+This page describes how a person selects elements in an editor built on the SDK, and which parts your application adds.
+
+On the canvas, [`<Canvas>`](/docs/sdk/canvas) handles all of it. In your own panels, such as a layer list or a timeline, your application passes the click to [`controller.selection.select()`](/docs/sdk/create-editor-selection-controller#select), which applies the same rules.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## Selecting an element
+
+A click selects the element under the pointer. This is the default behavior of `<Canvas>`, [`interaction="select"`](/docs/sdk/canvas#interaction).
+
+- The whole box of an element can be clicked, including its transparent pixels.
+- A click on empty space clears the selection. So does Escape while the canvas has focus.
+- Only the primary mouse button selects.
+
+If [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) is passed, a press inside an element that is already selected does not change the selection, so that the selection [can be dragged](/docs/sdk/dragging-elements).
+
+## Selecting one of several overlapping elements
+
+When elements overlap, a click selects the most specific one:
+
+- An element nested in another one is selected before its parent.
+- If the nested element is exactly as large as its parent, the parent is selected. The nested element can be selected in a layer list or timeline. The children of a [`<Series>`](/docs/series) or [`<TransitionSeries>`](/docs/transitions/transitionseries) are an exception: they are selected directly.
+- Of two elements that are not nested in each other, the smaller one is selected.
+
+This order does not follow the CSS `z-index`. `<Canvas>` has no prop to change it or to intercept a click.
+
+## Selecting several elements
+
+- Shift-click selects the range from the last element clicked without Shift to the clicked element, in the order of the timeline tracks.
+- Command-click or Ctrl-click adds an element to the selection or removes it.
+
+Only items of the same type can be selected together, for example only layers or only keyframes. There are two exceptions:
+
+- Props of a sequence and props of an effect
+- Keyframes and easing segments, the curves between two keyframes
+
+A guide is always selected alone.
+
+Marquee selection, select-all and editing a property of several items at once are not part of the SDK. Your application builds them.
+
+## Using the composition instead of selecting
+
+The [`interaction`](/docs/sdk/canvas#interaction) prop of `<Canvas>` switches between selecting and using the composition:
+
+| Value                | Outlines | A click                                   |
+| -------------------- | -------- | ----------------------------------------- |
+| `'select'` (default) | Shown    | Selects. It never reaches the content.    |
+| `'interact'`         | Hidden   | Reaches the content. Nothing is selected. |
+
+## Selecting from a layer list or timeline
+
+For a panel to select like the canvas, pass the clicked item, the modifier keys and the items of the panel in the order they are displayed:
+
+```tsx twoslash title="layer-list.tsx"
+// @moduleResolution: bundler
+import React from 'react';
+import {getEditorSequenceNodePathInfo} from '@remotion/sdk';
+import type {EditorController, EditorSelectionItem, TimelineTrackData} from '@remotion/sdk';
+declare const controller: EditorController;
+declare const tracks: readonly TimelineTrackData[];
+// ---cut---
+const items: EditorSelectionItem[] = tracks.map((track) => ({
+  type: 'sequence',
+  nodePathInfo: getEditorSequenceNodePathInfo(track),
+}));
+
+const onClick = (event: React.MouseEvent, index: number) => {
+  controller.selection.select(items[index], {shiftKey: event.shiftKey, toggleKey: event.metaKey || event.ctrlKey}, items);
+};
+```
+
+For "Select all", call [`setSelectedItems()`](/docs/sdk/create-editor-selection-controller#setselecteditems) with all items. When the application switches to another composition, call [`clear()`](/docs/sdk/create-editor-selection-controller#clear). The SDK does not clear the selection by itself.
+
+The [SDK overview](/docs/sdk/api) contains a complete layer list with this handler.
+
+## Acting on the selection
+
+| Action                              | API                                                                                                                                                                        |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Moving on the canvas                | [`<Canvas>`](/docs/sdk/dragging-elements) moves all selected elements together.                                                                                            |
+| Reordering in a timeline            | [`getEditorSequenceReorderSelection()`](/docs/sdk/get-editor-sequence-reorder-selection) returns all selected sequences if the dragged one is among them.                  |
+| Moving keyframes                    | [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag) takes a list of keyframes.                                                                             |
+| Duplicating, splitting and deleting | [`duplicateNodes()`](/docs/codemods/duplicate-nodes), [`splitSequences()`](/docs/codemods/split-sequences) and [`deleteNodes()`](/docs/codemods/delete-nodes) take a list. |
+
+## Keeping the selection after an edit
+
+An edit can change the node path of a layer. Pass the remappings of the codemod to [`queueSequenceNodePathRemappings()`](/docs/sdk/create-editor-controller#queuesequencenodepathremappings). Selected items then follow their layer, and items whose layer was removed leave the selection.
+
+## See also
+
+- [`<Canvas>`](/docs/sdk/canvas)
+- [`createEditorSelectionController()`](/docs/sdk/create-editor-selection-controller)
+- [`useEditorSelection()`](/docs/sdk/use-editor-selection)
+- [Outlines](/docs/sdk/outlines)

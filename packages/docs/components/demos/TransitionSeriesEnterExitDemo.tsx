@@ -3,25 +3,7 @@ import {fade} from '@remotion/transitions/fade';
 import {slide} from '@remotion/transitions/slide';
 import {wipe} from '@remotion/transitions/wipe';
 import React from 'react';
-import {AbsoluteFill} from 'remotion';
-
-const Scene: React.FC = () => {
-	return (
-		<AbsoluteFill
-			style={{
-				justifyContent: 'center',
-				alignItems: 'center',
-				backgroundColor: '#0b84f3',
-				fontFamily: 'sans-serif',
-				fontWeight: 900,
-				color: 'white',
-				fontSize: 100,
-			}}
-		>
-			A
-		</AbsoluteFill>
-	);
-};
+import {BuildingScene} from '../transitions/TransitionScenes';
 
 const presentations = {
 	fade: () => fade(),
@@ -39,7 +21,7 @@ export const TransitionSeriesEnterExitDemoComp: React.FC<{
 	return (
 		<TransitionSeries>
 			<TransitionSeries.Sequence durationInFrames={40}>
-				<Scene />
+				<BuildingScene />
 			</TransitionSeries.Sequence>
 			<TransitionSeries.Transition
 				timing={linearTiming({durationInFrames: 20})}

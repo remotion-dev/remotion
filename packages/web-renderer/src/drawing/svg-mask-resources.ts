@@ -6,12 +6,64 @@ import {
 	getSvgImageDataUrl,
 	type RasterImageLoaderState,
 } from './raster-image-loader';
+import {
+	captureSvgTemplateStyle,
+	sourceRelativeLength,
+	svgVariablePattern,
+	type SvgTemplateStyle,
+} from './svg-template-css';
 import {withScaffoldVisible} from './with-scaffold-visible';
 
-const variablePattern = /var\(\s*(--[\w-]+)/g;
 const computedStyleUrlPattern =
 	/url\((?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:\\.|[^)\\])*)\)/gi;
 
+// Preserve quoted text, URLs and identifiers while converting CSS dimensions.
+const variableTokens = new RegExp(
+	[
+		computedStyleUrlPattern.source,
+		/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\*[\s\S]*?\*\//.source,
+		sourceRelativeLength.source,
+		/(?:--|#|-?[a-z_\u0080-\uFFFF]|\\.)(?:[\w\u0080-\uFFFF-]|\\.)*/.source,
+	].join('|'),
+	'gi',
+);
+
+// Unregistered custom properties retain their CSS tokens. Measure page-relative
+// units beside the mounted instance, leaving em and percentages for the template.
+const resolveUseVariableLengths = (use: SVGUseElement, value: string) => {
+	if (!sourceRelativeLength.test(value)) return null;
+	const probe = use.ownerDocument.createElementNS(
+		'http://www.w3.org/2000/svg',
+		'rect',
+	);
+	probe.style.cssText = 'all:initial!important;display:none!important';
+	const scales = new Map<string, number>();
+	try {
+		const resolved = value.replace(
+			variableTokens,
+			(token, amount: string | undefined, unit: string | undefined) => {
+				if (!unit || !amount || !CSS.supports('width', `100${unit}`))
+					return token;
+				if (!probe.parentNode) use.parentNode!.appendChild(probe);
+				let scale = scales.get(unit);
+				if (scale === undefined) {
+					probe.style.setProperty('width', `100${unit}`, 'important');
+					const {width} = getComputedStyle(probe);
+					if (!width.endsWith('px')) return token;
+					scale = parseFloat(width) / 100;
+					scales.set(unit, scale);
+				}
+
+				return `${Number(amount) * scale}px`;
+			},
+		);
+		return resolved === value ? null : resolved;
+	} finally {
+		probe.remove();
+	}
+};
+
+// Compatibility path for stylesheets that cannot be replayed in the SVG.
 // A template referenced by <use> inherits from the instance. Perturbing its
 // original parent's inherited values distinguishes a locally styled node
 // from one that merely has the same computed color as its original parent.
@@ -50,6 +102,23 @@ const alternatePaint = {
 const inheritedPaint = Object.keys(
 	alternatePaint,
 ) as (keyof typeof alternatePaint)[];
+const geometryProperties = [
+	'd',
+	'x',
+	'y',
+	'width',
+	'height',
+	'cx',
+	'cy',
+	'r',
+	'rx',
+	'ry',
+];
+const templateProperties = new Set<string>([
+	...inheritedPaint,
+	...geometryProperties,
+	'marker',
+]);
 const getFixedTemplatePaint = (source: SVGElement, elements: Element[]) => {
 	const parent = source.parentElement;
 	if (!(parent instanceof SVGElement || parent instanceof HTMLElement))
@@ -142,25 +211,36 @@ const getFixedTemplatePaint = (source: SVGElement, elements: Element[]) => {
 const collectReference = (
 	url: string,
 	element: Element,
-	resources: Set<SVGElement>,
+	resources: Set<SVGElement> | null,
 ) => {
 	const id = getLocalSvgFragmentId(url, element);
 	if (id === null) return url;
-	const resource = getFragmentTarget(element, id);
-	if (resource instanceof SVGElement) resources.add(resource);
+	if (resources) {
+		const resource = getFragmentTarget(element, id);
+		if (resource instanceof SVGElement) resources.add(resource);
+	}
+
 	return '#' + encodeURIComponent(id);
 };
 
 const rebaseUrls = (
 	value: string,
 	element: Element,
-	resources: Set<SVGElement>,
+	resources: Set<SVGElement> | null,
+	baseUrl: string | null,
 ) =>
 	value.replace(computedStyleUrlPattern, (token) => {
-		const url = parseUrlFunction(token);
-		return url === null
-			? token
-			: `url("${collectReference(url, element, resources)}")`;
+		let url = parseUrlFunction(token);
+		if (url === null) return token;
+		if (baseUrl && !url.startsWith('#')) {
+			try {
+				url = new URL(url, baseUrl).href;
+			} catch {
+				return token;
+			}
+		}
+
+		return `url("${collectReference(url, element, resources)}")`;
 	});
 
 const snapshotMaskStylesheet = (element: SVGStyleElement, copy: SVGElement) => {
@@ -204,12 +284,19 @@ const snapshotMaskStylesheet = (element: SVGStyleElement, copy: SVGElement) => {
 
 // Snapshot SVG presentation from the mounted tree: the serialized mask has neither its
 // surrounding SVG ancestors nor the page stylesheets that supplied these values.
-const cloneMaskResource = (
-	source: SVGElement,
-	resources: Set<SVGElement>,
-	nodes: Map<SVGElement, SVGElement>,
-	customProperties: Set<string>,
-) =>
+const cloneMaskResource = ({
+	source,
+	resources,
+	nodes,
+	customProperties,
+	templateStyles,
+}: {
+	source: SVGElement;
+	resources: Set<SVGElement>;
+	nodes: Map<SVGElement, SVGElement>;
+	customProperties: Set<string>;
+	templateStyles: Map<SVGElement, SvgTemplateStyle | null>;
+}) =>
 	withScaffoldVisible(source, () => {
 		const clone = source.cloneNode(true) as SVGElement;
 		const standaloneResource =
@@ -221,9 +308,23 @@ const cloneMaskResource = (
 			source instanceof SVGGradientElement;
 		const originals = [source, ...source.querySelectorAll('*')];
 		const copies = [clone, ...clone.querySelectorAll('*')];
-		const fixedPaint = standaloneResource
+		const templateStyle = standaloneResource
 			? null
-			: getFixedTemplatePaint(source, originals);
+			: captureSvgTemplateStyle({
+					source,
+					originals,
+					copies,
+					properties: templateProperties,
+					resources,
+					customProperties,
+					rebaseUrls: (value, references, baseUrl) =>
+						rebaseUrls(value, source, references, baseUrl),
+				});
+		if (!standaloneResource) templateStyles.set(source, templateStyle);
+		const fixedPaint =
+			standaloneResource || templateStyle
+				? null
+				: getFixedTemplatePaint(source, originals);
 		for (let index = 0; index < originals.length; index++) {
 			const element = originals[index];
 			if (!(element instanceof SVGElement)) continue;
@@ -259,23 +360,25 @@ const cloneMaskResource = (
 				const snapshot =
 					fixedPaint && authored?.includes('var(') ? authored : value;
 				if (snapshot === authored) {
-					for (const match of snapshot.matchAll(variablePattern))
+					for (const match of snapshot.matchAll(svgVariablePattern))
 						customProperties.add(match[1]);
 				}
 
 				copy.style.setProperty(
 					property,
-					rebaseUrls(snapshot, element, resources),
+					rebaseUrls(snapshot, element, resources, null),
 					priority,
 				);
 			};
 
-			for (const property of inheritedPaint) {
-				const value = fixedPaint
-					? fixedPaint[index].get(property)
-					: paint.getPropertyValue(property);
-				if (value === undefined) continue;
-				snapshotProperty(property, value);
+			if (!templateStyle) {
+				for (const property of inheritedPaint) {
+					const value = fixedPaint
+						? fixedPaint[index].get(property)
+						: paint.getPropertyValue(property);
+					if (value === undefined) continue;
+					snapshotProperty(property, value);
+				}
 			}
 
 			for (const property of [
@@ -303,16 +406,7 @@ const cloneMaskResource = (
 				'translate',
 				'rotate',
 				'scale',
-				'd',
-				'x',
-				'y',
-				'width',
-				'height',
-				'cx',
-				'cy',
-				'r',
-				'rx',
-				'ry',
+				...(templateStyle ? [] : geometryProperties),
 				'vector-effect',
 				'display',
 			]) {
@@ -346,6 +440,7 @@ export const appendMaskResources = async (
 	// inside another resource, since their paint inherits from the instance.
 	const copies = new Map<SVGElement, SVGElement>();
 	const customProperties = new Set<string>();
+	const templateStyles = new Map<SVGElement, SvgTemplateStyle | null>();
 	const trees = new Map<SVGElement, Map<SVGElement, SVGElement>>();
 	// A custom property on a <use> can reference another resource, whose
 	// templates in turn can depend on more custom properties.
@@ -355,34 +450,61 @@ export const appendMaskResources = async (
 			const nodes = new Map<SVGElement, SVGElement>();
 			copies.set(
 				resource,
-				cloneMaskResource(resource, resources, nodes, customProperties),
+				cloneMaskResource({
+					source: resource,
+					resources,
+					nodes,
+					customProperties,
+					templateStyles,
+				}),
 			);
 			trees.set(resource, nodes);
 		}
 
 		for (const property of customProperties) {
 			for (const [root, nodes] of trees) {
+				const template = templateStyles.get(root);
+				if (template) {
+					for (const value of template.variables.get(property) ?? []) {
+						rebaseUrls(value, root, resources, null);
+						for (const match of value.matchAll(svgVariablePattern))
+							customProperties.add(match[1]);
+					}
+
+					continue;
+				}
+
 				for (const [source, copy] of nodes) {
-					let value = source.style.getPropertyValue(property);
+					const resolved =
+						!templateStyles.has(root) && source instanceof SVGUseElement
+							? resolveUseVariableLengths(
+									source,
+									getComputedStyle(source).getPropertyValue(property),
+								)
+							: null;
+					let value = resolved ?? source.style.getPropertyValue(property);
 					if (value) {
-						for (const match of value.matchAll(variablePattern))
+						for (const match of value.matchAll(svgVariablePattern))
 							customProperties.add(match[1]);
 					} else {
 						value = getComputedStyle(source).getPropertyValue(property);
 						if (!value) continue;
 						const parent = source.parentElement;
 						if (
-							!(source === root && root instanceof SVGMaskElement) &&
+							!(source === root && !templateStyles.has(root)) &&
 							parent &&
 							value === getComputedStyle(parent).getPropertyValue(property) &&
-							!hasLocalVariable(source, property, value)
+							!(
+								templateStyles.has(root) &&
+								hasLocalVariable(source, property, value)
+							)
 						)
 							continue;
 					}
 
 					copy.style.setProperty(
 						property,
-						rebaseUrls(value, source, resources),
+						rebaseUrls(value, source, resources, null),
 						source.style.getPropertyPriority(property),
 					);
 				}
@@ -420,7 +542,17 @@ export const appendMaskResources = async (
 		defs.append(copy);
 	}
 
-	if (svg.querySelector('defs style')) {
+	for (const template of templateStyles.values()) {
+		if (!template?.css) continue;
+		const style = svg.ownerDocument.createElementNS(
+			'http://www.w3.org/2000/svg',
+			'style',
+		);
+		style.textContent = template.css;
+		svg.appendChild(style);
+	}
+
+	if (svg.querySelector('style')) {
 		const originals = new Map<SVGElement, Element>();
 		for (const tree of trees.values()) {
 			for (const [source, copy] of tree) originals.set(copy, source);
