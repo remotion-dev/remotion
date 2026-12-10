@@ -1223,7 +1223,6 @@ test('Video media registration accounts for its own negative from', () => {
 				durationInFrames={50}
 				_remotionInternalIsMedia={{
 					type: 'video',
-					volumeCallback: null,
 					data: makeMediaInTimelineData({startMediaFrom: 5}),
 				}}
 			/>
@@ -1252,7 +1251,6 @@ test('Video media registration keeps trimBefore at sequence frame zero', () => {
 				durationInFrames={47}
 				_remotionInternalIsMedia={{
 					type: 'video',
-					volumeCallback: null,
 					data: makeMediaInTimelineData({startMediaFrom: 31}),
 				}}
 			/>
@@ -1275,7 +1273,6 @@ test('Video media registration keeps trimBefore at sequence frame zero', () => {
 				durationInFrames={47}
 				_remotionInternalIsMedia={{
 					type: 'video',
-					volumeCallback: null,
 					data: makeMediaInTimelineData({startMediaFrom: 41}),
 				}}
 			/>
@@ -1305,7 +1302,6 @@ test('Video media registration accounts for Sequence trimBefore', () => {
 				durationInFrames={50}
 				_remotionInternalIsMedia={{
 					type: 'video',
-					volumeCallback: null,
 					data: makeMediaInTimelineData({startMediaFrom: 5}),
 				}}
 			/>
@@ -1335,7 +1331,6 @@ test('Video media registration stores frozen media frame', () => {
 				freeze={12}
 				_remotionInternalIsMedia={{
 					type: 'video',
-					volumeCallback: null,
 					data: makeMediaInTimelineData({
 						startMediaFrom: 5,
 						playbackRate: 2,
@@ -1370,7 +1365,6 @@ test('Video media registration keeps frozen frame sequence-local for negative fr
 				freeze={12}
 				_remotionInternalIsMedia={{
 					type: 'video',
-					volumeCallback: null,
 					data: makeMediaInTimelineData({startMediaFrom: 5}),
 				}}
 			/>

@@ -39,7 +39,7 @@ import {callMoveKeyframes} from '../Timeline/call-move-keyframe';
 import {finishKeyframePreview} from '../Timeline/finish-keyframe-preview';
 import {
 	getKeyframeDisplayOffset,
-	getTimelineKeyframes,
+	getKeyframePlaybackRate,
 	getKeyframeSourceFrame,
 } from '../Timeline/get-timeline-keyframes';
 import {parseKeyframeFieldFromNodePath} from '../Timeline/parse-keyframe-field-from-node-path';
@@ -52,7 +52,6 @@ import {
 } from '../Timeline/TimelineSelection';
 import {TimelineSequenceKeyframedValue} from '../Timeline/TimelineSequencePropItem';
 import {useSequencePropPreview} from '../Timeline/use-sequence-prop-preview';
-import {getStudioSequencePropStatus} from '../Timeline/volume-callback-clock';
 import {
 	InspectorBackAction,
 	InspectorDetailRow,
@@ -214,12 +213,10 @@ export const KeyframeInspector: React.FC<{
 				sequenceFields?.find(
 					(candidate) => candidate.key === keyframeField.fieldKey,
 				) ?? null;
-			const sequencePropStatus = getStudioSequencePropStatus(
-				propStatuses,
-				nodePath,
-				keyframeField.fieldKey,
-				track.sequence.controls.volumeCallbackTiming ?? null,
-			);
+			const sequencePropStatus =
+				Internals.getPropStatusesCtx(propStatuses, nodePath)?.[
+					keyframeField.fieldKey
+				] ?? null;
 
 			if (!sequenceField || sequencePropStatus?.status !== 'keyframed') {
 				return null;
@@ -402,11 +399,7 @@ export const KeyframeInspector: React.FC<{
 				keyframePlaybackRate: details.keyframePlaybackRate,
 				propStatus: details.propStatus,
 			});
-			if (
-				!Number.isFinite(toFrame) ||
-				displayFrame === selection.frame ||
-				toFrame === details.sourceFrame
-			) {
+			if (displayFrame === selection.frame || toFrame === details.sourceFrame) {
 				cancelFrameEdit();
 				return;
 			}
@@ -446,11 +439,7 @@ export const KeyframeInspector: React.FC<{
 				keyframePlaybackRate: details.keyframePlaybackRate,
 				propStatus: details.propStatus,
 			});
-			if (
-				!Number.isFinite(toFrame) ||
-				displayFrame === selection.frame ||
-				toFrame === details.sourceFrame
-			) {
+			if (displayFrame === selection.frame || toFrame === details.sourceFrame) {
 				cancelFrameEdit();
 				return;
 			}
@@ -616,11 +605,16 @@ export const KeyframeInspector: React.FC<{
 					field: details.field.fieldSchema,
 					propStatus: details.propStatus,
 				})}
-				keyframes={getTimelineKeyframes(
-					details.propStatus,
-					track.keyframeDisplayOffset,
-					details.keyframePlaybackRate,
-				)}
+				keyframes={details.propStatus.keyframes.map((keyframe) => ({
+					...keyframe,
+					frame:
+						keyframe.frame /
+							getKeyframePlaybackRate(
+								details.propStatus,
+								details.keyframePlaybackRate,
+							) +
+						details.keyframeDisplayOffset,
+				}))}
 				nodePathInfo={selection.nodePathInfo}
 			/>
 			<div style={detailsWithInlineAction}>

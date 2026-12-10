@@ -1,5 +1,4 @@
 import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
-import {getEasingSegmentIndex} from '../Timeline/get-timeline-keyframes';
 import type {TimelineSelection} from '../Timeline/TimelineSelection';
 
 export type KeyframeNavigatorItem = {
@@ -37,11 +36,7 @@ export const getKeyframeEasingNavigatorItems = ({
 			},
 		};
 		const nextKeyframe = keyframes[index + 1];
-		const segmentIndex =
-			includeEasings && nextKeyframe
-				? getEasingSegmentIndex(keyframe, nextKeyframe, index)
-				: null;
-		if (segmentIndex === null) {
+		if (!includeEasings || !nextKeyframe) {
 			return [keyframeItem];
 		}
 
@@ -54,7 +49,7 @@ export const getKeyframeEasingNavigatorItems = ({
 					nodePathInfo,
 					fromFrame: keyframe.frame,
 					toFrame: nextKeyframe.frame,
-					segmentIndex,
+					segmentIndex: index,
 				},
 			},
 		];

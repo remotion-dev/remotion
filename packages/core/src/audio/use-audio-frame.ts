@@ -13,20 +13,6 @@ export const useMediaStartsAt = () => {
 
 export type LoopVolumeCurveBehavior = 'repeat' | 'extend';
 
-export const getExtendedVolumeFrameOffset = (
-	durationInFrames: number,
-	iteration: number,
-	mediaClockRate: number,
-	loopClockRate: number,
-) => (durationInFrames * iteration * mediaClockRate) / loopClockRate;
-
-// A clipped first cycle starts at zero. Later cycles reset at source boundaries.
-export const getRepeatedVolumeFrame = (
-	frame: number,
-	startsAt: number,
-	frameInLoop: number,
-) => Math.max(0, Math.min(frame + startsAt, frameInLoop));
-
 /**
  * When passing a function as the prop for `volume`,
  * we calculate the way more intuitive value for currentFrame
@@ -46,11 +32,9 @@ export const useFrameForVolumeProp = (behavior: LoopVolumeCurveBehavior) => {
 	return (
 		frame +
 		startsAt +
-		getExtendedVolumeFrameOffset(
-			loop.durationInFrames,
-			loop.iteration,
-			sequenceContext?.playbackRate ?? 1,
-			loopTimeline?.playbackRate ?? 1,
-		)
+		(loop.durationInFrames *
+			loop.iteration *
+			(sequenceContext?.playbackRate ?? 1)) /
+			(loopTimeline?.playbackRate ?? 1)
 	);
 };

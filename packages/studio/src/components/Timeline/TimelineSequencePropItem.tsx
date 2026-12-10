@@ -63,10 +63,6 @@ import {useClampSequenceTimingValue} from './use-clamp-sequence-timing-value';
 import {usePlaybackRatePreview} from './use-playback-rate-preview';
 import {useSequencePropPreview} from './use-sequence-prop-preview';
 import {useTimelinePropertySource} from './use-timeline-property-source';
-import {
-	getStudioSequencePropStatus,
-	type VolumeCallbackTiming,
-} from './volume-callback-clock';
 
 const fieldRowBase: React.CSSProperties = {};
 
@@ -685,7 +681,6 @@ const TimelineComputedSequencePropValue: React.FC<{
 };
 
 export const TimelineSequencePropItem: React.FC<{
-	readonly volumeCallbackTiming: VolumeCallbackTiming | null;
 	readonly field: SchemaFieldInfo;
 	readonly validatedLocation: CodePosition;
 	readonly rowDepth: number;
@@ -697,7 +692,6 @@ export const TimelineSequencePropItem: React.FC<{
 	readonly keyframeControlsMode: TimelineKeyframeControlsMode;
 	readonly runtimeValueStore: RuntimeValueStore | null;
 }> = ({
-	volumeCallbackTiming,
 	field,
 	validatedLocation,
 	rowDepth,
@@ -736,16 +730,11 @@ export const TimelineSequencePropItem: React.FC<{
 	);
 	const containsSelection = useTimelineRowContainsSelection(nodePathInfo);
 	const transform3DMode = useContext(Transform3DModeContext);
-	const propStatus = useMemo(
-		() =>
-			getStudioSequencePropStatus(
-				visualModePropStatuses,
-				nodePath,
-				field.key,
-				volumeCallbackTiming,
-			),
-		[visualModePropStatuses, nodePath, field.key, volumeCallbackTiming],
+	const propStatusesForOverride = Internals.getPropStatusesCtx(
+		visualModePropStatuses,
+		nodePath,
 	);
+	const propStatus = propStatusesForOverride?.[field.key] ?? null;
 
 	const dragOverrideValue = useMemo(() => {
 		return (getDragOverrides(nodePath) ?? {})[field.key];

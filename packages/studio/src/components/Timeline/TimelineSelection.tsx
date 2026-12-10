@@ -97,7 +97,6 @@ import {
 	getNodeKeyframes,
 } from './get-node-keyframes';
 import {getParentTimelineSelection} from './get-parent-timeline-selection';
-import {getKeyframeSegments} from './get-timeline-keyframes';
 import {getCurrentFrame} from './imperative-state';
 import {
 	filterTimelineExpandedTree,
@@ -119,6 +118,7 @@ const {
 	EMPTY_CANVAS_SELECTION,
 	getEditorSelectionAfterInteraction,
 	getEditorSequenceSelectionKey,
+	getKeyframeSegments,
 	useEditorSelectionController,
 } = EditorInternals;
 

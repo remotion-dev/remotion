@@ -19,9 +19,7 @@ import {
 } from '../Timeline/call-add-keyframe';
 import {EasingEditor} from '../Timeline/EasingEditorModal';
 import {
-	getKeyframeSourceFrame,
-	getKeyframeLocalFrame,
-	getTimelineKeyframes,
+	getKeyframePlaybackRate,
 	getKeyframeDisplayOffset,
 } from '../Timeline/get-timeline-keyframes';
 import {
@@ -33,7 +31,6 @@ import {
 	getSelectedEasingUpdate,
 	type EasingSelection,
 } from '../Timeline/update-selected-easing';
-import {getCallbackTiming} from '../Timeline/volume-callback-clock';
 import {
 	InspectorQuickActionsSection,
 	InspectorBackAction,
@@ -195,7 +192,6 @@ export const EasingInspector: React.FC<{
 			return null;
 		}
 
-		if (getCallbackTiming(easingUpdate.propStatus)) return selection;
 		return getEasingSelectionFromCurrentKeyframes({
 			keyframeDisplayOffset: track.keyframeDisplayOffset,
 			keyframePlaybackRate: track.keyframePlaybackRate,
@@ -203,7 +199,7 @@ export const EasingInspector: React.FC<{
 			propStatus: easingUpdate.propStatus,
 			segmentIndex: easingUpdate.segmentIndex,
 		});
-	}, [easingUpdate, selection, track]);
+	}, [easingUpdate, selection.nodePathInfo, track]);
 	const easingKeyframeDisplayOffset =
 		easingUpdate === null || track === null
 			? 0
@@ -259,18 +255,19 @@ export const EasingInspector: React.FC<{
 				return;
 			}
 
-			const sourceFrame = getKeyframeSourceFrame({
-				displayFrame: timelinePosition,
-				propStatus: easingUpdate.propStatus,
-				keyframeDisplayOffset: easingKeyframeDisplayOffset,
-				keyframePlaybackRate: track.keyframePlaybackRate,
-			});
-			if (!Number.isFinite(sourceFrame)) return;
+			const sourceFrame =
+				(timelinePosition - easingKeyframeDisplayOffset) *
+				getKeyframePlaybackRate(
+					easingUpdate.propStatus,
+					track.keyframePlaybackRate,
+				);
 			const value = Internals.getEffectiveVisualModeValue({
 				propStatus: easingUpdate.propStatus,
 				dragOverrideValue: easingDetails.dragOverrideValue,
 				defaultValue: easingDetails.defaultValue,
-				frame: getKeyframeLocalFrame(sourceFrame, easingUpdate.propStatus),
+				frame:
+					(timelinePosition - track.keyframeDisplayOffset) *
+					track.keyframePlaybackRate,
 				shouldResortToDefaultValueIfUndefined: true,
 			});
 			const keyframeSelection = {
@@ -334,11 +331,16 @@ export const EasingInspector: React.FC<{
 					<KeyframeEasingNavigator
 						currentSelection={currentEasingSelection ?? selection}
 						includeEasings
-						keyframes={getTimelineKeyframes(
-							easingUpdate.propStatus,
-							track.keyframeDisplayOffset,
-							track.keyframePlaybackRate,
-						)}
+						keyframes={easingUpdate.propStatus.keyframes.map((keyframe) => ({
+							...keyframe,
+							frame:
+								keyframe.frame /
+									getKeyframePlaybackRate(
+										easingUpdate.propStatus,
+										track.keyframePlaybackRate,
+									) +
+								easingKeyframeDisplayOffset,
+						}))}
 						nodePathInfo={selection.nodePathInfo}
 					/>
 				)}
@@ -352,6 +354,7 @@ export const EasingInspector: React.FC<{
 			parentSelection,
 			selection,
 			track,
+			easingKeyframeDisplayOffset,
 		],
 	);
 

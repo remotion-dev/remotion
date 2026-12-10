@@ -10,7 +10,6 @@ import type {
 import {
 	evaluateSourceNumericValue,
 	evaluateSourcePropStatuses,
-	evaluateSourcePropStatusesWithCallbacks,
 } from './evaluate-source-expressions.js';
 import {DEFAULT_SEQUENCE_ACTIVITY_LIMIT} from './sequence-activity-defaults.js';
 export type {ArtifactAsset, InlineAudioAsset} from './CompositionManager';
@@ -91,7 +90,6 @@ export const NoReactInternals = {
 	validateDefaultPremountInSeconds,
 	evaluateSourceNumericValue,
 	evaluateSourcePropStatuses,
-	evaluateSourcePropStatusesWithCallbacks,
 	processColor,
 	truthy,
 	validateFps,

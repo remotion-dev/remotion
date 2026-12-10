@@ -11,7 +11,7 @@ import {
 } from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 import {getSharedInputCacheKey} from '../get-shared-input';
-import {getLoopDisplay, getMediaLoopPeriod} from '../show-in-timeline';
+import {getLoopDisplay} from '../show-in-timeline';
 import {validateToneFrequency} from '../validate-tone-frequency';
 import {
 	getMediaTrimAfter,
@@ -392,35 +392,34 @@ const VideoInner: React.FC<
 		muted: muted ?? false,
 	});
 
-	const volumeBehavior =
-		typeof volume === 'function' ? (loopVolumeCurveBehavior ?? 'repeat') : null;
-	const volumeLoopPeriod = getMediaLoopPeriod({
-		loop: loop ?? false,
-		mediaDurationInSeconds,
-		compFps: videoConfig.fps,
-		trimBefore,
-		trimAfter: effectiveTrimAfter,
-		playbackRate: playbackRate ?? 1,
-	});
 	const loopDisplay = useMemo(
 		() =>
 			getLoopDisplay({
-				loopPeriod: volumeLoopPeriod,
+				loop: loop ?? false,
 				mediaDurationInSeconds,
+				playbackRate: playbackRate ?? 1,
+				trimAfter: effectiveTrimAfter,
+				trimBefore,
 				sequenceDurationInFrames,
+				compFps: videoConfig.fps,
 			}),
-		[volumeLoopPeriod, mediaDurationInSeconds, sequenceDurationInFrames],
+		[
+			loop,
+			mediaDurationInSeconds,
+			playbackRate,
+			effectiveTrimAfter,
+			trimBefore,
+			sequenceDurationInFrames,
+			videoConfig.fps,
+		],
 	);
+
 	const isMedia = useMemo(
 		() => ({
 			type: 'video' as const,
 			data: basicInfo,
-			volumeCallback:
-				volumeBehavior === null
-					? null
-					: {behavior: volumeBehavior, loopPeriod: volumeLoopPeriod},
 		}),
-		[basicInfo, volumeBehavior, volumeLoopPeriod],
+		[basicInfo],
 	);
 
 	const memoizedEffects = Internals.useMemoizedEffects({

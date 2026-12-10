@@ -1,4 +1,4 @@
-import {Internals, type LoopVolumeCurveBehavior} from 'remotion';
+import type {LoopVolumeCurveBehavior} from 'remotion';
 import {getTimeInSeconds} from './get-time-in-seconds';
 
 export const frameForVolumeProp = ({
@@ -42,5 +42,7 @@ export const frameForVolumeProp = ({
 		ifNoMediaDuration: 'infinity',
 	})!;
 	const frameInLoop = (sourceTime * fps - (trimBefore ?? 0)) / playbackRate;
-	return Internals.getRepeatedVolumeFrame(frame, startsAt, frameInLoop);
+	// A clipped first cycle starts its callback at zero, then later cycles reset
+	// at the same source boundaries as the video and audio.
+	return Math.max(0, Math.min(frame + startsAt, frameInLoop));
 };

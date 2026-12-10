@@ -2319,29 +2319,10 @@ export const updateSequenceKeyframesAst = ({
 					: null,
 		});
 		oldValueStrings.push(recast.print(prop.expression).code);
-		let inner = prop.expression;
-		const assertions = [];
-		while (inner.type === 'TSAsExpression') {
-			assertions.push(inner);
-			inner = inner.expression;
-		}
-
-		const callback = inner.type === 'ArrowFunctionExpression' ? inner : null;
-		if (
-			callback !== null &&
-			(getComputedStatus(callback, ast, videoConfigIdentifierValues).status !==
-				'keyframed' ||
-				callback.body.type !== 'CallExpression')
-		) {
-			throw new Error('Cannot edit keyframes in a computed callback');
-		}
-
-		const inputExpression =
-			callback === null ? prop.expression : (callback.body as Expression);
 		const {expression: nextExpression, introduced} = applyKeyframeOperation({
 			ast,
 			jsxPath,
-			expression: inputExpression,
+			expression: prop.expression,
 			key: update.key,
 			operation: update.operation,
 			schema: schema ?? null,
@@ -2354,22 +2335,11 @@ export const updateSequenceKeyframesAst = ({
 			jsxPath,
 		});
 
-		let updatedExpression = nextExpression;
-		if (callback && nextExpression.type === 'CallExpression') {
-			updatedExpression = {...callback, body: nextExpression} as ExpressionKind;
-			for (const assertion of assertions.reverse()) {
-				updatedExpression = {
-					...assertion,
-					expression: updatedExpression,
-				} as ExpressionKind;
-			}
-		}
-
-		newValueStrings.push(recast.print(updatedExpression).code);
+		newValueStrings.push(recast.print(nextExpression).code);
 		if (
 			shouldRemovePropAfterKeyframeOperation({
 				ast,
-				expression: inputExpression,
+				expression: prop.expression,
 				key: update.key,
 				operation: update.operation,
 				schema: schema ?? null,
@@ -2378,7 +2348,7 @@ export const updateSequenceKeyframesAst = ({
 		) {
 			prop.remove();
 		} else {
-			prop.setExpression(updatedExpression);
+			prop.setExpression(nextExpression);
 		}
 
 		if (introduced.needsEasingImport) {
