@@ -6,10 +6,7 @@ crumb: SDK
 
 The user, an AI agent and other parts of your platform may change the same project at the same time. Your application decides what happens then. The SDK packages have no API to sync, lock or merge edits. The source files are the only state of a project, and every writer changes them.
 
-The SDK packages are involved in two places:
-
-- [`applyCodemodChanges()`](/docs/codemods/apply-codemod-changes) throws `Source changed before applying codemod` if a file changed since the codemod ran, instead of overwriting the newer contents.
-- After a rewrite that comes without node path remappings, [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths) receives the node paths of the layers, looked up again in the new code.
+The SDK packages protect against one case. [`applyCodemodChanges()`](/docs/codemods/apply-codemod-changes) compares every file that a codemod changes with the contents that the codemod read. If the file in `project` differs, it throws `Source changed before applying codemod` and changes nothing. A codemod result computed on older files therefore cannot overwrite a newer edit.
 
 :::warning
 
@@ -23,36 +20,30 @@ The rest of this page describes how [`template-sdk-starter`](https://github.com/
 
 The editor of the template renders from one copy of the files in memory. It knows two kinds of writes:
 
-- Edits in the editor: the canvas, the timeline, the inspector and the code editor. They change the copy in memory, and the editor then writes them to the [store](/docs/sdk/storing-projects#the-store).
-- Changes from elsewhere: the agent, another tab, a collaborator or a server process. They reach the editor through `subscribe()` of the store.
+- Edits in the editor: the canvas, the timeline, the inspector and the code editor. They change the copy in memory, and the editor then writes them to the [store](/docs/sdk/storing-projects#the-store), the template's object with `load()`, `write()` and `subscribe()` that keeps the files.
+- Changes from elsewhere: the agent, another tab, a collaborator or a server process. The store reports the changed files to the editor through `subscribe()`.
 
 ### Who wins
 
-The unit is a whole file. Text is not merged. The editor shows the version of a file that the store reported last.
+The unit is a whole file. Text is not merged. When a change from elsewhere and an edit in the editor touch the same file, the version that the store reports last wins.
 
-A change from elsewhere replaces the file in memory. Edits of that file that the editor has not sent to the store yet are dropped. An edit that the editor has already sent is not dropped. If the store confirms it after the change from elsewhere, the editor shows that edit again.
+A change from elsewhere replaces the file in the editor. The user's most recent edits to that file can be lost if the store reports the other change after them.
+
+A change from elsewhere is not an undo step. Undo goes back no further than the user's last edit of the changed file, so it never reverts somebody else's change.
 
 To keep the edits of two people in one file, the store has to merge the two versions and report the merged file. See [Collaboration](/docs/sdk/storing-projects#collaboration).
 
 ### Agents
 
-The agent of the template edits the files with tools:
+The template includes an AI agent that writes through the store, so the rules above apply to its edits. It changes the project with file tools that are defined in the template, not in the SDK:
 
 - `read_file` returns the contents of a file as the editor has it, including edits that are not stored yet.
 - `edit_file` replaces one piece of text. It fails if the text no longer occurs in the file, for example because the user changed it.
 - `write_file` replaces the whole file. An edit that the user made after the agent last read the file is lost.
 
-The agent writes through the store, so its writes arrive in the editor as changes from elsewhere.
-
-### Undo
-
-A change from elsewhere is not an undo step. The editor removes the undo history up to its last edit of the changed file and applies the change to the remaining steps. An undo therefore does not revert what somebody else did.
-
 ### Layers after a rewrite
 
-Typing in the code editor and changes from elsewhere come without node path remappings. After such a change, the preview recompiles. Until the new code is mounted, a layer edit in a rewritten file fails with "The preview is still updating. Try this layer edit again when it is ready."
-
-Once the new code is mounted, the template looks up the node path of every layer and calls [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths). A selected layer whose node path still exists stays selected. See [Edits that are not codemods](/docs/sdk/applying-changes#edits-that-are-not-codemods).
+After typing in the code editor or a change from elsewhere, the preview recompiles. Until it has, a layer edit in a changed file fails with "The preview is still updating. Try this layer edit again when it is ready." Afterwards the selection follows the layers. See [Edits that are not codemods](/docs/sdk/applying-changes#edits-that-are-not-codemods).
 
 ## See also
 
