@@ -5,6 +5,7 @@ import {Internals} from 'remotion';
 import {getKeysToExpand} from '../helpers/create-folder-tree';
 import type {ExpandedFoldersState} from '../helpers/persist-open-folders';
 import {persistExpandedFolders} from '../helpers/persist-open-folders';
+import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {
 	closedAllCanvasTabsStorageKey,
 	getNavigationWindow,
@@ -16,6 +17,7 @@ import {
 	compositionListRenderedRef,
 } from '../state/composition-list';
 import {FolderContext} from '../state/folders';
+import {SidebarContext} from '../state/sidebar';
 import {explorerSidebarTabs} from './ExplorerPanelRef';
 import {deriveCanvasContentFromUrl} from './load-canvas-content-from-url';
 import {useSelectAsset} from './use-select-asset';
@@ -30,6 +32,8 @@ export const selectCompositionWhenReady = (id: string) => {
 };
 
 export const useSelectComposition = () => {
+	const {selectedSidebarPanel, setSelectedSidebarPanel} =
+		useContext(SidebarContext);
 	const {setCompositionFoldersExpanded} = useContext(FolderContext);
 	const {setCanvasContent} = useContext(Internals.CompositionSetters);
 	// A supplied frame is explicit navigation (for example, opening a nested
@@ -49,7 +53,12 @@ export const useSelectComposition = () => {
 				pushUrl(`/${c.id}`);
 			}
 
-			explorerSidebarTabs.current?.selectCompositionPanel();
+			if (!getStudioExperimentalNewLayout()) {
+				explorerSidebarTabs.current?.selectCompositionPanel();
+			} else if (selectedSidebarPanel === 'assets') {
+				setSelectedSidebarPanel('compositions');
+			}
+
 			if (frame !== null) {
 				seekFrame((current) => ({...current, [c.id]: frame}));
 			}
@@ -74,7 +83,13 @@ export const useSelectComposition = () => {
 				});
 			}
 		},
-		[setCanvasContent, setCompositionFoldersExpanded, seekFrame],
+		[
+			setCanvasContent,
+			setCompositionFoldersExpanded,
+			seekFrame,
+			selectedSidebarPanel,
+			setSelectedSidebarPanel,
+		],
 	);
 };
 

@@ -33,7 +33,6 @@ import {useUpdateGuidePosition} from '../EditorGuides/use-update-guide-position'
 import {InlineAction} from '../InlineAction';
 import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from '../InspectorPanelLayout';
 import {COMPACT_CONTROL_ROW_HEIGHT} from '../layout';
-import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {InputDragger} from '../NewComposition/InputDragger';
 import {PREVENT_CLEAR_SELECTION_ON_POINTER_DOWN_ATTR} from '../Timeline/should-clear-selection-on-pointer-down';
@@ -48,7 +47,8 @@ import {
 	InspectorSectionBody,
 	InspectorSectionHeader,
 } from './common';
-import {detailLabel, selectedContainer} from './styles';
+import {SelectedInspectorBody} from './SelectedInspectorBody';
+import {detailLabel} from './styles';
 import {useInspectorSectionExpanded} from './use-inspector-section-expanded';
 
 const GuideInspectorRow: React.FC<{
@@ -346,7 +346,7 @@ export const GuideInspector: React.FC<{
 		return <InspectorMessage>Guide unavailable</InspectorMessage>;
 
 	return (
-		<div style={selectedContainer} className={VERTICAL_SCROLLBAR_CLASSNAME}>
+		<SelectedInspectorBody>
 			{sections.map(({orientation, guides}) => (
 				<GuideInspectorSection
 					key={orientation}
@@ -412,6 +412,6 @@ export const GuideInspector: React.FC<{
 					</div>
 				</GuideInspectorSection>
 			))}
-		</div>
+		</SelectedInspectorBody>
 	);
 };

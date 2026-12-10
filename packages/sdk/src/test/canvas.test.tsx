@@ -1,8 +1,9 @@
 import {afterEach, expect, test} from 'bun:test';
+import {Player} from '@remotion/player';
 import {cleanup, render, waitFor} from '@testing-library/react';
 import React from 'react';
 import {Sequence} from 'remotion';
-import {Canvas, createCanvasController} from '../index';
+import {Canvas, createEditorController} from '../index';
 
 afterEach(() => {
 	cleanup();
@@ -23,26 +24,27 @@ const Composition: React.FC<{
 };
 
 test('publishes the live timeline from the Player composition', async () => {
-	const controller = createCanvasController();
+	const controller = createEditorController();
 	let updates = 0;
 	const unsubscribe = controller.timeline.subscribe(() => {
 		updates++;
 	});
 
 	const view = render(
-		<Canvas
-			controller={controller}
-			component={Composition}
-			inputProps={{showNestedSequence: false}}
-			durationInFrames={100}
-			compositionWidth={1920}
-			compositionHeight={1080}
-			fps={30}
-			initialFrame={10}
-			numberOfSharedAudioTags={0}
-			initiallyMuted
-			acknowledgeRemotionLicense
-		/>,
+		<Canvas controller={controller}>
+			<Player
+				component={Composition}
+				inputProps={{showNestedSequence: false}}
+				durationInFrames={100}
+				compositionWidth={1920}
+				compositionHeight={1080}
+				fps={30}
+				initialFrame={10}
+				numberOfSharedAudioTags={0}
+				initiallyMuted
+				acknowledgeRemotionLicense
+			/>
+		</Canvas>,
 	);
 
 	await waitFor(() => {
@@ -54,19 +56,20 @@ test('publishes the live timeline from the Player composition', async () => {
 	});
 
 	view.rerender(
-		<Canvas
-			controller={controller}
-			component={Composition}
-			inputProps={{showNestedSequence: true}}
-			durationInFrames={100}
-			compositionWidth={1920}
-			compositionHeight={1080}
-			fps={30}
-			initialFrame={10}
-			numberOfSharedAudioTags={0}
-			initiallyMuted
-			acknowledgeRemotionLicense
-		/>,
+		<Canvas controller={controller}>
+			<Player
+				component={Composition}
+				inputProps={{showNestedSequence: true}}
+				durationInFrames={100}
+				compositionWidth={1920}
+				compositionHeight={1080}
+				fps={30}
+				initialFrame={10}
+				numberOfSharedAudioTags={0}
+				initiallyMuted
+				acknowledgeRemotionLicense
+			/>
+		</Canvas>,
 	);
 
 	await waitFor(() => {

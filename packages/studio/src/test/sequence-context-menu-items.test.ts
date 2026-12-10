@@ -66,7 +66,7 @@ const renameSequenceItem: ComboboxValue = {
 	type: 'item',
 	id: 'rename-sequence',
 	keyHint: null,
-	label: 'Rename...',
+	label: 'Rename',
 	leftItem: null,
 	disabled: false,
 	onClick: () => undefined,

@@ -82,6 +82,8 @@ export const loadStudioHandoffAssets = (
 		});
 };
 
+type StudioHandoffPanel = 'editor' | 'codex' | 'studio';
+
 const frames = new WeakMap<
 	HTMLCanvasElement,
 	{
@@ -89,6 +91,7 @@ const frames = new WeakMap<
 		width: number;
 		height: number;
 		key: string;
+		panels: Partial<Record<StudioHandoffPanel, HTMLCanvasElement>>;
 	}
 >();
 
@@ -107,58 +110,105 @@ export const drawStudioHandoff = (
 		layout ?? getStudioHandoffFrame(time).layout;
 	const studioWidth = 1340 - 673 * responsivenessProgress;
 	// Holds make up half the loop. Keep the already drawn frame until geometry,
-	// assets or output resolution changes, without allocating panel-sized textures.
+	// assets or output resolution changes.
 	const key = `${responsivenessProgress}:${studioLeft}:${editorLeft}`;
 	const previous = frames.get(canvas);
-	if (
-		previous?.key === key &&
-		previous.assets === assets &&
+	const reusable =
+		previous?.assets === assets &&
 		previous.width === canvas.width &&
-		previous.height === canvas.height
-	) {
+		previous.height === canvas.height;
+	if (reusable && previous.key === key) {
 		return;
 	}
+
+	const panels = reusable ? previous.panels : {};
+	// Fit the whole device border horizontally; the bottom remains cropped.
+	const deviceWidth = 1390;
+	const scaleX = canvas.width / deviceWidth;
+	const scaleY =
+		(canvas.height / STUDIO_HANDOFF_HEIGHT) *
+		(STUDIO_HANDOFF_WIDTH / deviceWidth);
+	const drawPanel = (
+		panel: StudioHandoffPanel | null,
+		left: number,
+		width: number,
+		draw: (panelCtx: CanvasRenderingContext2D) => void,
+	) => {
+		if (left >= 1352 || left + width <= 0) {
+			return;
+		}
+
+		// drawImage() resamples a bitmap placed at a fractional device pixel.
+		const x = Math.round((19 + left) * scaleX);
+		const y = Math.round(25 * scaleY);
+		let bitmap = panel ? panels[panel] : null;
+		if (panel && !bitmap) {
+			bitmap = document.createElement('canvas');
+			bitmap.width = Math.ceil(width * scaleX);
+			bitmap.height = Math.ceil(748 * scaleY);
+			const bitmapCtx = bitmap.getContext('2d');
+			if (bitmapCtx) {
+				bitmapCtx.scale(scaleX, scaleY);
+				draw(bitmapCtx);
+				panels[panel] = bitmap;
+			} else {
+				bitmap = null;
+			}
+		}
+
+		ctx.save();
+		if (bitmap) {
+			ctx.resetTransform();
+			ctx.drawImage(bitmap, x, y);
+		} else {
+			ctx.setTransform(scaleX, 0, 0, scaleY, x, y);
+			draw(ctx);
+		}
+
+		ctx.restore();
+	};
 
 	ctx.resetTransform();
 	ctx.clearRect(0, 0, canvas.width, canvas.height);
 	ctx.save();
-	ctx.scale(
-		canvas.width / STUDIO_HANDOFF_WIDTH,
-		canvas.height / STUDIO_HANDOFF_HEIGHT,
-	);
-	// Fit the whole device border horizontally; the bottom remains cropped.
-	const deviceWidth = 1390;
-	const deviceScale = STUDIO_HANDOFF_WIDTH / deviceWidth;
-	ctx.scale(deviceScale, deviceScale);
+	ctx.scale(scaleX, scaleY);
 	roundedRect(ctx, 0.5, 0.5, deviceWidth - 1, 797, 30, '#101114', '#35373d');
 	ctx.translate(19, 19);
 	roundedRect(ctx, 0, 0, 1352, 760, 12, null);
 	ctx.clip();
-	ctx.save();
-	ctx.translate(editorLeft, 6);
-	drawEditor(ctx);
-	ctx.restore();
-	ctx.save();
-	ctx.translate(codexLeft, 6);
-	drawCodex(ctx, assets);
-	ctx.restore();
-	ctx.save();
-	ctx.translate(studioLeft, 6);
-	roundedRect(ctx, 0, 0, studioWidth, 748, 6, null);
-	ctx.clip();
-	drawStudio(ctx, {width: studioWidth, responsivenessProgress, assets});
-	roundedRect(
-		ctx,
-		0.5,
-		0.5,
-		studioWidth - 1,
-		747,
-		6,
-		null,
-		'#454545',
-		667 / 720,
+	drawPanel('editor', editorLeft, 667, drawEditor);
+	drawPanel('codex', codexLeft, 667, (panelCtx) => drawCodex(panelCtx, assets));
+	drawPanel(
+		responsivenessProgress === 1 ? 'studio' : null,
+		studioLeft,
+		studioWidth,
+		(panelCtx) => {
+			roundedRect(panelCtx, 0, 0, studioWidth, 748, 6, null);
+			panelCtx.clip();
+			drawStudio(panelCtx, {
+				width: studioWidth,
+				responsivenessProgress,
+				assets,
+			});
+			roundedRect(
+				panelCtx,
+				0.5,
+				0.5,
+				studioWidth - 1,
+				747,
+				6,
+				null,
+				'#454545',
+				667 / 720,
+			);
+		},
 	);
 	ctx.restore();
-	ctx.restore();
-	frames.set(canvas, {assets, width: canvas.width, height: canvas.height, key});
+	frames.set(canvas, {
+		assets,
+		width: canvas.width,
+		height: canvas.height,
+		key,
+		panels,
+	});
 };

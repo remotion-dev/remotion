@@ -7,39 +7,68 @@ import {CompositionInspector} from './InspectorPanel/CompositionInspector';
 import {getSameSequenceInspectorSelection} from './InspectorPanel/inspector-selection';
 import {MultiSequenceInspector} from './InspectorPanel/MultiSequenceInspector';
 import {SelectedInspector} from './InspectorPanel/SelectedInspector';
-import {container} from './InspectorPanel/styles';
+import {container, scrollableContainer} from './InspectorPanel/styles';
+import {VERTICAL_SCROLLBAR_CLASSNAME} from './Menu/is-menu-item';
 import type {UpdaterFunction} from './RenderModal/SchemaEditor/ZodSwitch';
 import type {TimelineSelection} from './Timeline/TimelineSelection';
 
 export const InspectorPanel: React.FC<{
 	readonly composition: _InternalTypes['AnyComposition'] | null;
 	readonly currentDefaultProps: Record<string, unknown>;
+	readonly heading: React.ReactElement | null;
 	readonly readOnlyStudio: boolean;
 	readonly selectedItems: readonly TimelineSelection[];
 	readonly setDefaultProps: UpdaterFunction<Record<string, unknown>>;
 }> = ({
 	composition,
 	currentDefaultProps,
+	heading,
 	readOnlyStudio,
 	selectedItems,
 	setDefaultProps,
 }) => {
 	const {canvasContent} = useContext(Internals.CompositionManager);
-	const sameSequenceInspectorSelection = useMemo(
-		() => getSameSequenceInspectorSelection(selectedItems),
+	const selection = useMemo(
+		() =>
+			selectedItems.length === 1
+				? selectedItems[0]
+				: getSameSequenceInspectorSelection(selectedItems),
 		[selectedItems],
 	);
 
-	if (selectedItems.length === 0) {
-		if (canvasContent?.type === 'asset') {
-			return <AssetInspector readOnlyStudio={readOnlyStudio} />;
-		}
-
-		if (composition === null) {
-			return <div style={container} />;
-		}
-
+	if (selection !== null) {
 		return (
+			<SelectedInspector
+				heading={heading}
+				selection={selection}
+				readOnlyStudio={readOnlyStudio}
+			/>
+		);
+	}
+
+	let content: React.ReactNode = null;
+	if (selectedItems.length > 0) {
+		if (selectedItems.every((item) => item.type === 'sequence')) {
+			content = (
+				<MultiSequenceInspector
+					selections={selectedItems}
+					readOnlyStudio={readOnlyStudio}
+				/>
+			);
+		} else {
+			content = (
+				<InspectorMessage>
+					{selectedItems.length} items selected
+				</InspectorMessage>
+			);
+			if (heading === null) {
+				return <div style={container}>{content}</div>;
+			}
+		}
+	} else if (canvasContent?.type === 'asset') {
+		content = <AssetInspector readOnlyStudio={readOnlyStudio} />;
+	} else if (composition !== null) {
+		content = (
 			<CompositionInspector
 				composition={composition}
 				currentDefaultProps={currentDefaultProps}
@@ -47,42 +76,28 @@ export const InspectorPanel: React.FC<{
 				setDefaultProps={setDefaultProps}
 			/>
 		);
+	} else if (heading === null) {
+		return <div style={container} />;
 	}
 
-	if (selectedItems.length > 1) {
-		if (sameSequenceInspectorSelection) {
-			return (
-				<SelectedInspector
-					selection={sameSequenceInspectorSelection}
-					readOnlyStudio={readOnlyStudio}
-				/>
-			);
-		}
+	const scrollableContent = (
+		<div
+			key={selectedItems.length > 0 ? 'selection' : canvasContent?.type}
+			style={scrollableContainer}
+			className={VERTICAL_SCROLLBAR_CLASSNAME}
+		>
+			{heading}
+			{content}
+		</div>
+	);
 
-		if (selectedItems.every((item) => item.type === 'sequence')) {
-			return (
-				<div style={container} className="__remotion-inspector-viewport">
-					<MultiSequenceInspector
-						selections={selectedItems}
-						readOnlyStudio={readOnlyStudio}
-					/>
-				</div>
-			);
-		}
-
-		return (
-			<div style={container}>
-				<InspectorMessage>
-					{selectedItems.length} items selected
-				</InspectorMessage>
-			</div>
-		);
+	if (heading === null && selectedItems.length === 0) {
+		return scrollableContent;
 	}
 
 	return (
-		<SelectedInspector
-			selection={selectedItems[0]}
-			readOnlyStudio={readOnlyStudio}
-		/>
+		<div style={container} className="__remotion-inspector-viewport">
+			{scrollableContent}
+		</div>
 	);
 };

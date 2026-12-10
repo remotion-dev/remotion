@@ -68,7 +68,7 @@ export const SequencePropsObserver = ({
 	const {setOverrideIdToNodePath} = useContext(
 		Internals.OverrideIdsToNodePathsSettersContext,
 	);
-	const {fastRefreshes} = useContext(FastRefreshContext);
+	const fastRefreshes = useContext(FastRefreshContext);
 	const [fastRefreshStarts, setFastRefreshStarts] = useState(0);
 	const [sourceOnlyMutations, setSourceOnlyMutations] = useState(0);
 	const lastRefresh = useRef<{started: number; completed: number} | null>(null);

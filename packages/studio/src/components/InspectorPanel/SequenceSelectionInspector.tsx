@@ -21,7 +21,6 @@ import {
 	hasSequenceControls,
 	InspectorSequenceSection,
 } from '../InspectorSequenceSection';
-import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {getMediaFileName} from '../public-output-name';
 import {splitVideoFromAudio} from '../split-video-from-audio-api';
@@ -56,6 +55,7 @@ import {
 import {useConnectedCompositions} from './ConnectedCompositionsSection';
 import type {SequenceSectionSelection} from './inspector-selection';
 import {PrerenderedVideoActions} from './PrerenderedVideoActions';
+import {SelectedInspectorBody} from './SelectedInspectorBody';
 import {
 	SequenceInspectorSections,
 	useSequenceInspectorSourceLocation,
@@ -64,7 +64,6 @@ import {SequencePrecomposeAction} from './SequencePrecomposeAction';
 import {SequencePrerenderAction} from './SequencePrerenderAction';
 import {SequenceUnwrapAction} from './SequenceUnwrapAction';
 import {SequenceWrapAction} from './SequenceWrapAction';
-import {selectedContainer} from './styles';
 import {useTrackForSelection} from './use-track-for-selection';
 
 const SplitSequenceQuickAction: React.FC<{
@@ -513,7 +512,7 @@ const SequenceExpandedInspector: React.FC<{
 	}
 
 	return (
-		<div style={selectedContainer} className={VERTICAL_SCROLLBAR_CLASSNAME}>
+		<SelectedInspectorBody>
 			<SequenceInspectorSections track={track} selection={selection} />
 			{validatedLocation ? (
 				<>
@@ -577,7 +576,7 @@ const SequenceExpandedInspector: React.FC<{
 					</CollapsibleInspectorSection>
 				</>
 			)}
-		</div>
+		</SelectedInspectorBody>
 	);
 };
 

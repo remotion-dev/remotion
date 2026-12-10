@@ -1,34 +1,33 @@
 import React, {useCallback, useLayoutEffect, useRef} from 'react';
 import {
-	AbsoluteFill,
 	Internals,
 	Interactive,
-	Sequence,
 	useDelayRender,
 	useVideoConfig,
-	type AbsoluteFillLayout,
 	type InteractiveBaseProps,
 	type InteractivePremountProps,
 	type InteractiveTransformProps,
-	type SequenceControls,
 	type SequenceProps,
 	type InteractivitySchema,
 } from 'remotion';
 import {colorToRgb} from './color-to-rgb';
 
+type StarburstCanvasProps = {
+	readonly className?: string;
+	readonly rays: number;
+	readonly colors: readonly string[];
+	readonly rotation?: number;
+	readonly smoothness?: number;
+	readonly vignette?: number;
+	readonly originOffsetX?: number;
+	readonly originOffsetY?: number;
+};
+
 export type StarburstProps = InteractiveBaseProps &
 	InteractiveTransformProps &
 	InteractivePremountProps &
 	Pick<SequenceProps, 'width' | 'height'> &
-	Pick<AbsoluteFillLayout, 'className'> & {
-		readonly rays: number;
-		readonly colors: readonly string[];
-		readonly rotation?: number;
-		readonly smoothness?: number;
-		readonly vignette?: number;
-		readonly originOffsetX?: number;
-		readonly originOffsetY?: number;
-	};
+	StarburstCanvasProps;
 
 const VERTEX_SHADER = `
 attribute vec2 position;
@@ -102,22 +101,15 @@ type GlContext = {
 	colorTexture: WebGLTexture;
 };
 
-const StarburstCanvas: React.FC<{
-	readonly rays: number;
-	readonly colors: readonly string[];
-	readonly rotation: number;
-	readonly smoothness: number;
-	readonly vignette: number;
-	readonly originOffsetX: number;
-	readonly originOffsetY: number;
-}> = ({
+const StarburstCanvas: React.FC<StarburstCanvasProps> = ({
+	className,
 	rays,
 	colors,
-	rotation,
-	smoothness,
-	vignette,
-	originOffsetX,
-	originOffsetY,
+	rotation = 0,
+	smoothness = 0,
+	vignette = 1,
+	originOffsetX = 0,
+	originOffsetY = 0,
 }) => {
 	const {width, height} = useVideoConfig();
 	const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -262,10 +254,59 @@ const StarburstCanvas: React.FC<{
 		height,
 	]);
 
+	if (typeof rays !== 'number' || !Number.isFinite(rays)) {
+		throw new TypeError(
+			`"rays" must be a finite number, but got ${JSON.stringify(rays)}`,
+		);
+	}
+
+	if (rays < 2 || rays > 100) {
+		throw new RangeError(`"rays" must be between 2 and 100, but got ${rays}`);
+	}
+
+	if (!Array.isArray(colors) || colors.length < 2) {
+		throw new TypeError(
+			`"colors" must be an array with at least 2 colors, but got ${JSON.stringify(colors)}`,
+		);
+	}
+
+	if (typeof rotation !== 'number' || !Number.isFinite(rotation)) {
+		throw new TypeError(
+			`"rotation" must be a finite number, but got ${JSON.stringify(rotation)}`,
+		);
+	}
+
+	if (typeof smoothness !== 'number' || !Number.isFinite(smoothness)) {
+		throw new TypeError(
+			`"smoothness" must be a finite number, but got ${JSON.stringify(smoothness)}`,
+		);
+	}
+
+	if (smoothness < 0 || smoothness > 1) {
+		throw new RangeError(
+			`"smoothness" must be between 0 and 1, but got ${smoothness}`,
+		);
+	}
+
+	if (typeof vignette !== 'number' || !Number.isFinite(vignette)) {
+		throw new TypeError(
+			`"vignette" must be a finite number, but got ${JSON.stringify(vignette)}`,
+		);
+	}
+
+	if (vignette < 0 || vignette > 1) {
+		throw new RangeError(
+			`"vignette" must be between 0 and 1, but got ${vignette}`,
+		);
+	}
+
 	return (
-		<AbsoluteFill>
-			<canvas ref={canvasRef} width={width} height={height} />
-		</AbsoluteFill>
+		<canvas
+			ref={canvasRef}
+			className={className}
+			width={width}
+			height={height}
+		/>
 	);
 };
 
@@ -274,7 +315,6 @@ const StarburstCanvas: React.FC<{
  * @see [Documentation](https://www.remotion.dev/docs/starburst/starburst)
  */
 export const starburstSchema: InteractivitySchema = {
-	...Internals.baseSchema,
 	rays: {
 		type: 'number',
 		min: 2,
@@ -340,114 +380,40 @@ export const starburstSchema: InteractivitySchema = {
 		description: 'Origin Offset Y',
 		hiddenFromList: false,
 	},
-	...Internals.transformSchema,
 	...Interactive.backgroundSchema,
 	...Interactive.borderSchema,
 	...Interactive.borderRadiusSchema,
 };
 
-const StarburstInner: React.FC<
-	StarburstProps & {
-		readonly controls: SequenceControls | undefined;
-	}
-> = ({
-	rays,
-	colors,
-	rotation = 0,
-	smoothness = 0,
-	vignette = 1,
-	originOffsetX = 0,
-	originOffsetY = 0,
+const StarburstElement = Interactive.create({
+	Component: StarburstCanvas,
+	layout: 'absolute-fill',
+	componentName: '<Starburst>',
+	componentIdentity: 'dev.remotion.starburst.Starburst',
+	schema: starburstSchema,
+	documentationLink: 'https://www.remotion.dev/docs/starburst/starburst',
+});
+
+/**
+ * @deprecated Use `starburst()` from `@remotion/effects/starburst` instead: https://www.remotion.dev/effects/starburst
+ */
+export const Starburst: React.FC<StarburstProps> = ({
 	durationInFrames,
-	style,
-	controls,
-	...sequenceProps
+	...props
 }) => {
 	const {durationInFrames: videoDuration} = useVideoConfig();
 	const videoEnabled = Internals.useVideoEnabled();
-	const resolvedDuration = durationInFrames ?? videoDuration;
-
-	if (typeof rays !== 'number' || !Number.isFinite(rays)) {
-		throw new TypeError(
-			`"rays" must be a finite number, but got ${JSON.stringify(rays)}`,
-		);
-	}
-
-	if (rays < 2 || rays > 100) {
-		throw new RangeError(`"rays" must be between 2 and 100, but got ${rays}`);
-	}
-
-	if (!Array.isArray(colors) || colors.length < 2) {
-		throw new TypeError(
-			`"colors" must be an array with at least 2 colors, but got ${JSON.stringify(colors)}`,
-		);
-	}
-
-	if (typeof rotation !== 'number' || !Number.isFinite(rotation)) {
-		throw new TypeError(
-			`"rotation" must be a finite number, but got ${JSON.stringify(rotation)}`,
-		);
-	}
-
-	if (typeof smoothness !== 'number' || !Number.isFinite(smoothness)) {
-		throw new TypeError(
-			`"smoothness" must be a finite number, but got ${JSON.stringify(smoothness)}`,
-		);
-	}
-
-	if (smoothness < 0 || smoothness > 1) {
-		throw new RangeError(
-			`"smoothness" must be between 0 and 1, but got ${smoothness}`,
-		);
-	}
-
-	if (typeof vignette !== 'number' || !Number.isFinite(vignette)) {
-		throw new TypeError(
-			`"vignette" must be a finite number, but got ${JSON.stringify(vignette)}`,
-		);
-	}
-
-	if (vignette < 0 || vignette > 1) {
-		throw new RangeError(
-			`"vignette" must be between 0 and 1, but got ${vignette}`,
-		);
-	}
-
 	if (!videoEnabled) {
 		return null;
 	}
 
 	return (
-		<Sequence
-			durationInFrames={resolvedDuration}
-			name="<Starburst>"
-			_remotionInternalDocumentationLink="https://www.remotion.dev/docs/starburst/starburst"
-			controls={controls}
-			{...sequenceProps}
-			style={style}
-		>
-			<StarburstCanvas
-				rays={rays}
-				colors={colors}
-				rotation={rotation}
-				smoothness={smoothness}
-				vignette={vignette}
-				originOffsetX={originOffsetX}
-				originOffsetY={originOffsetY}
-			/>
-		</Sequence>
+		<StarburstElement
+			{...props}
+			durationInFrames={durationInFrames ?? videoDuration}
+		/>
 	);
 };
 
-/**
- * @deprecated Use `starburst()` from `@remotion/effects/starburst` instead: https://www.remotion.dev/effects/starburst
- */
-export const Starburst = Interactive.withSchema({
-	Component: StarburstInner,
-	componentName: '<Starburst>',
-	componentIdentity: 'dev.remotion.starburst.Starburst',
-	schema: starburstSchema,
-	supportsEffects: false,
-});
-
+Internals.addSequenceStackTraces(Starburst);
 Starburst.displayName = 'Starburst';

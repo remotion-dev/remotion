@@ -1,4 +1,4 @@
-import {canvasKeyframeEasingPresets} from '@remotion/sdk';
+import {editorKeyframeEasingPresets} from '@remotion/sdk';
 import {
 	isKeyframeEasing,
 	LINEAR_KEYFRAME_EASING,
@@ -17,7 +17,7 @@ import {areEasingsEqual, EasingCurveEditor} from './EasingEditorModal';
 
 export const getTransitionEasingLabel = (value: unknown): string => {
 	const easing = isKeyframeEasing(value) ? value : LINEAR_KEYFRAME_EASING;
-	const preset = canvasKeyframeEasingPresets.find((item) =>
+	const preset = editorKeyframeEasingPresets.find((item) =>
 		areEasingsEqual(easing, item.easing),
 	);
 	return preset?.label ?? (easing.type === 'spring' ? 'Spring' : 'Bézier');

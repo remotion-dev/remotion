@@ -52,6 +52,7 @@ const CircleInner: React.FC<CircleProps> = ({radius = 80, color = '#0b84ff', sty
 export const Circle = Interactive.create({
   Component: CircleInner,
   schema: circleSchema,
+  documentationLink: 'https://example.com/docs/circle',
 });
 ```
 
@@ -75,6 +76,10 @@ With `layout: 'absolute-fill'`, the wrapper applies styles to a full-size contai
 ### `componentName?`
 
 The component name used by Studio and in validation messages. Defaults to the `displayName` of `Component`, or its function name with an `Inner` suffix removed, or `'Component'`.
+
+### `documentationLink?`<AvailableFrom v="4.0.550" />
+
+The URL that Studio opens when someone clicks the documentation button in the inspector for this component. Defaults to the `Interactive.create()` documentation.
 
 ### `schema?`
 

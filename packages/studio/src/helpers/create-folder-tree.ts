@@ -1,9 +1,9 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import type {_InternalTypes, StaticFile, TFolder} from 'remotion';
 import type {CompositionSelectorItemType} from '../components/CompositionSelectorItem';
 import {openFolderKey} from './persist-open-folders';
 
-const {sortItemsByCommitOrder} = CanvasInternals;
+const {sortItemsByCommitOrder} = EditorInternals;
 
 export type AssetFolder = {
 	name: string;

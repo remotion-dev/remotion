@@ -1,6 +1,6 @@
 import {expect, test} from 'bun:test';
 import {CodemodsInternals, getNodeProps, getNodes} from '@remotion/codemods';
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import type {EventSourceEvent} from '@remotion/studio-shared';
 import {waitFor} from '@testing-library/react';
 import type {
@@ -162,7 +162,7 @@ const getTargets = (
 	propStatuses: PropStatuses,
 	id: string,
 ) => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const {tracks} = calculate({
 		sequences: fixture.sequences,
 		overrideIdsToNodePaths: fixture.mappings,
@@ -196,7 +196,7 @@ const makeSourceOnlyFixture = ({
 	parentPlaybackRate: number;
 	range: string;
 }) => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const fixture = makeFixture(range, 'child', 120);
 	// A declared source out-point bounds these unit tests without fetching media.
 	const runtime = {
@@ -334,7 +334,7 @@ test.each([
 		maximumTrim: 60,
 	},
 ])('source-only trims preserve the visible range: %j', (testCase) => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const {fixture, targets, mediaTrack} = makeSourceOnlyFixture({
 		...testCase,
 		range: '[0, 1]',
@@ -439,7 +439,7 @@ test.each([
 );
 
 test('source-only edits do not replace an animated trimBefore', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const {fixture} = makeSourceOnlyFixture({
 		trimBefore: 20,
 		explicitDuration: true,
@@ -546,7 +546,7 @@ test.each([
 	'dev.remotion.remotion.Series.Sequence',
 	'dev.remotion.transitions.TransitionSeries.Sequence',
 ])('left-edge trims respect keyframe bounds for %s', (componentIdentity) => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	for (const {
 		range,
 		deltaFrames,

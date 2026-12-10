@@ -1,4 +1,4 @@
-import {canvasKeyframeEasingPresets} from '@remotion/sdk';
+import {editorKeyframeEasingPresets} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo, useRef} from 'react';
 import {Internals, useVideoConfig} from 'remotion';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
@@ -182,10 +182,7 @@ const TimelineKeyframeEasingLineInteraction: React.FC<
 						field === null || stack === null
 							? null
 							: async () => {
-									const location = await getOriginalLocationFromStack(
-										stack,
-										'sequence',
-									);
+									const location = await getOriginalLocationFromStack(stack);
 									return formatContextForAgents({
 										location,
 										name: `${field.type === 'effect' ? 'Effect property' : 'Property'} "${field.fieldKey}", easing from frame ${fromFrame} to ${toFrame}`,
@@ -197,7 +194,7 @@ const TimelineKeyframeEasingLineInteraction: React.FC<
 					type: 'divider',
 					id: 'copy-context-for-agents-divider',
 				},
-				...canvasKeyframeEasingPresets.map((preset) => ({
+				...editorKeyframeEasingPresets.map((preset) => ({
 					type: 'item' as const,
 					id: preset.id,
 					keyHint: null,

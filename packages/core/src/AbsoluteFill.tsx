@@ -117,7 +117,7 @@ const AbsoluteFillWithTiming: React.FC<
 				showInTimeline={showInTimeline ?? true}
 				controls={controls}
 				_remotionInternalStack={stack}
-				_remotionInternalDocumentationLink="https://www.remotion.dev/docs/absolute-fill"
+				documentationLink="https://www.remotion.dev/docs/absolute-fill"
 				_remotionInternalPremountDisplay={effectivePremountFor || null}
 				_remotionInternalPostmountDisplay={effectivePostmountFor || null}
 				_remotionInternalIsPremounting={premountingActive}

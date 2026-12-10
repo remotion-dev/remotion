@@ -1,33 +1,23 @@
 import React, {useCallback, useContext} from 'react';
-import {
-	BLACK_HEX,
-	LIGHT_TEXT,
-	WHITE,
-	WHITE_ALPHA_06,
-} from '../../helpers/colors';
+import {LIGHT_TEXT, WHITE, WHITE_ALPHA_06} from '../../helpers/colors';
 import {
 	FOCUS_VISIBLE_ONLY_CLASS_NAME,
 	HOVERABLE_CLASS_NAME,
 	hoverableStyle,
 } from '../../helpers/hoverable';
+import {getStudioExperimentalNewLayout} from '../../helpers/studio-runtime-config';
 import {areKeyboardShortcutsDisabled} from '../../helpers/use-keybinding';
 import {useKeyboardShortcutLabel} from '../../helpers/use-keyboard-shortcut-label';
 import {EllipsisIcon} from '../../icons/ellipsis';
+import {SearchIcon} from '../../icons/search';
 import {SetSelectedModalContext} from '../../state/modals';
 import {ActionTooltip} from '../ActionTooltip';
-import type {RenderInlineAction} from '../InlineAction';
+import {ExplorerPanelHeader} from '../ExplorerPanelHeader';
+import type {ExplorerSidebarPanel} from '../ExplorerPanelRef';
+import {InlineAction, type RenderInlineAction} from '../InlineAction';
 import {InlineDropdown} from '../InlineDropdown';
 import {KeyboardShortcutLabel} from '../KeyboardShortcutLabel';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
-import type {QuickSwitcherMode} from './NoResults';
-
-const quickSwitcherArea: React.CSSProperties = {
-	padding: '4px 4px 4px 8px',
-	borderBottom: `1px solid ${BLACK_HEX}`,
-	display: 'flex',
-	alignItems: 'center',
-	gap: 4,
-};
 
 const quickSwitcherTrigger: React.CSSProperties = {
 	borderRadius: 4,
@@ -50,23 +40,23 @@ const quickSwitcherTrigger: React.CSSProperties = {
 	}),
 };
 
+const shortcutLabel: React.CSSProperties = {
+	fontSize: 11,
+	opacity: 'var(--remotion-studio-explorer-shortcut-opacity)',
+};
+
 const ellipsisSvgProps: React.SVGProps<SVGSVGElement> = {
 	style: {
 		height: 12,
 	},
 };
 
-const shortcutLabel: React.CSSProperties = {
-	fontSize: 11,
-	opacity: 'var(--remotion-studio-explorer-shortcut-opacity)',
-};
-
 export const ExplorerQuickSwitcherTrigger: React.FC<{
-	readonly mode: QuickSwitcherMode;
-	readonly showShortcut: boolean;
+	readonly mode: ExplorerSidebarPanel;
 	readonly tabIndex: number;
 	readonly getActions: () => ComboboxValue[];
-}> = ({mode, showShortcut, tabIndex, getActions}) => {
+}> = ({mode, tabIndex, getActions}) => {
+	const experimentalLayout = getStudioExperimentalNewLayout();
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 
 	const openQuickSwitcher = useCallback(() => {
@@ -83,27 +73,45 @@ export const ExplorerQuickSwitcherTrigger: React.FC<{
 	}, []);
 	const moreActionsTitle =
 		mode === 'assets' ? 'More asset actions' : 'More composition actions';
+	const searchLabel = `Search ${mode}`;
 	const quickSwitcherShortcut = useKeyboardShortcutLabel('quickSwitcher');
+	const shortcut = areKeyboardShortcutsDisabled()
+		? null
+		: quickSwitcherShortcut;
 
-	return (
-		<div style={quickSwitcherArea}>
-			<button
-				type="button"
-				style={quickSwitcherTrigger}
-				onClick={openQuickSwitcher}
-				tabIndex={tabIndex}
-				className={`${HOVERABLE_CLASS_NAME} ${FOCUS_VISIBLE_ONLY_CLASS_NAME}`}
-			>
-				Search...
-				{showShortcut &&
-				!areKeyboardShortcutsDisabled() &&
-				quickSwitcherShortcut !== '' ? (
-					<KeyboardShortcutLabel
-						shortcut={quickSwitcherShortcut}
-						style={shortcutLabel}
+	const actions = (
+		<>
+			{experimentalLayout ? (
+				<ActionTooltip
+					label={searchLabel}
+					shortcut={shortcut}
+					delay={800}
+					dismissOnClick
+				>
+					<InlineAction
+						variant={null}
+						aria-label={searchLabel}
+						onClick={openQuickSwitcher}
+						className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
+						renderAction={(color) => (
+							<SearchIcon color={color} width={16} height={16} />
+						)}
 					/>
-				) : null}
-			</button>
+				</ActionTooltip>
+			) : (
+				<button
+					type="button"
+					style={quickSwitcherTrigger}
+					onClick={openQuickSwitcher}
+					tabIndex={tabIndex}
+					className={`${HOVERABLE_CLASS_NAME} ${FOCUS_VISIBLE_ONLY_CLASS_NAME}`}
+				>
+					Search...
+					{shortcut ? (
+						<KeyboardShortcutLabel shortcut={shortcut} style={shortcutLabel} />
+					) : null}
+				</button>
+			)}
 			<ActionTooltip
 				label="More actions"
 				shortcut={null}
@@ -118,6 +126,18 @@ export const ExplorerQuickSwitcherTrigger: React.FC<{
 					className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
 				/>
 			</ActionTooltip>
-		</div>
+		</>
+	);
+	return (
+		<ExplorerPanelHeader
+			title={
+				experimentalLayout
+					? mode === 'assets'
+						? 'Assets'
+						: 'Compositions'
+					: null
+			}
+			actions={actions}
+		/>
 	);
 };

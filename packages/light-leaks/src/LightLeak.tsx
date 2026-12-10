@@ -290,7 +290,7 @@ const LightLeakInner: React.FC<
 		<Sequence
 			durationInFrames={resolvedDuration}
 			name="<LightLeak>"
-			_remotionInternalDocumentationLink="https://www.remotion.dev/docs/light-leaks/light-leak"
+			documentationLink="https://www.remotion.dev/docs/light-leaks/light-leak"
 			controls={controls}
 			{...sequenceProps}
 			style={style}

@@ -4,14 +4,14 @@ import type {
 	SequencePropsSubscriptionKey,
 } from 'remotion';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
-import type {CanvasSelectionItem, CanvasSelectionSnapshot} from './selection';
+import type {EditorSelectionItem, EditorSelectionSnapshot} from './selection';
 
 /**
  * How a source edit moved a JSX node, as returned by the mutations of
  * `@remotion/codemods` in `nodePathRemappings`. A `null` old path is an
  * insertion, a `null` new path a removal.
  */
-export type CanvasSequenceNodePathRemapping = {
+export type EditorSequenceNodePathRemapping = {
 	/** The edited file, matching `absolutePath` of the registered node paths. */
 	readonly filePath: string;
 	readonly oldNodePath: SequenceNodePath | null;
@@ -20,7 +20,7 @@ export type CanvasSequenceNodePathRemapping = {
 
 const findRemapping = (
 	key: SequencePropsSubscriptionKey,
-	remappings: readonly CanvasSequenceNodePathRemapping[],
+	remappings: readonly EditorSequenceNodePathRemapping[],
 ) => {
 	const nodePath = JSON.stringify(key.nodePath);
 	return (
@@ -39,7 +39,7 @@ const findRemapping = (
  */
 export const remapSequenceNodePathInfo = (
 	nodePathInfo: SequenceNodePathInfo,
-	remappings: readonly CanvasSequenceNodePathRemapping[],
+	remappings: readonly EditorSequenceNodePathRemapping[],
 ): SequenceNodePathInfo | null => {
 	const remapping = findRemapping(
 		nodePathInfo.sequenceSubscriptionKey,
@@ -74,7 +74,7 @@ export const remapSequenceNodePathInfo = (
  */
 export const remapOverrideIdToNodePaths = (
 	nodePaths: OverrideIdToNodePaths,
-	remappings: readonly CanvasSequenceNodePathRemapping[],
+	remappings: readonly EditorSequenceNodePathRemapping[],
 ): OverrideIdToNodePaths | null => {
 	let changed = false;
 	const next: OverrideIdToNodePaths = {};
@@ -102,9 +102,9 @@ export const remapOverrideIdToNodePaths = (
 };
 
 const remapSelectionItem = (
-	item: CanvasSelectionItem,
-	remappings: readonly CanvasSequenceNodePathRemapping[],
-): CanvasSelectionItem | null => {
+	item: EditorSelectionItem,
+	remappings: readonly EditorSequenceNodePathRemapping[],
+): EditorSelectionItem | null => {
 	if (item.type === 'guide') {
 		return item;
 	}
@@ -118,13 +118,13 @@ const remapSelectionItem = (
 };
 
 /** The selection after the edit, or `null` when no item was affected. */
-export const remapCanvasSelection = (
-	snapshot: CanvasSelectionSnapshot,
-	remappings: readonly CanvasSequenceNodePathRemapping[],
-): CanvasSelectionSnapshot | null => {
+export const remapEditorSelection = (
+	snapshot: EditorSelectionSnapshot,
+	remappings: readonly EditorSequenceNodePathRemapping[],
+): EditorSelectionSnapshot | null => {
 	const selectedItems = snapshot.selectedItems
 		.map((item) => remapSelectionItem(item, remappings))
-		.filter((item): item is CanvasSelectionItem => item !== null);
+		.filter((item): item is EditorSelectionItem => item !== null);
 	const anchor =
 		snapshot.anchor === null
 			? null

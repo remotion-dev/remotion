@@ -1,11 +1,11 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import React, {useLayoutEffect, useState} from 'react';
 import {
 	selectedOutlineSnapIndicatorColor,
 	type SelectedOutlineSnapPoint,
 } from './selected-outline-snap';
 
-const {CanvasOutlineSnapLines} = CanvasInternals;
+const {CanvasOutlineSnapLines} = EditorInternals;
 
 export type UpdateSelectedOutlineSnapPoints = (
 	snapPoints: readonly SelectedOutlineSnapPoint[],

@@ -1,5 +1,6 @@
 import type React from 'react';
 import {
+	getDividerColor,
 	BACKGROUND,
 	INTERACTIVE_TEXT,
 	LIGHT_TEXT,
@@ -37,7 +38,7 @@ export const inspectorOverviewSection: React.CSSProperties = {
 };
 
 export const sequenceHeaderDivider: React.CSSProperties = {
-	backgroundColor: LINE_COLOR,
+	backgroundColor: getDividerColor(LINE_COLOR),
 	flexShrink: 0,
 	height: 1,
 	margin: '4px 0',
@@ -61,23 +62,27 @@ export const inspectorSectionBody: React.CSSProperties = {
 	paddingBottom: 8,
 };
 
-export const sequenceHeaderSubtitle: React.CSSProperties = {
-	alignSelf: 'flex-start',
-	backgroundColor: BACKGROUND,
-	border: 'none',
-	color: LIGHT_TEXT,
-	display: 'inline-flex',
-	fontFamily: 'sans-serif',
+export const sectionTitle: React.CSSProperties = {
+	display: 'block',
+	flex: 1,
+	fontFamily: 'Arial, Helvetica, sans-serif',
 	fontSize: 12,
-	lineHeight: '18px',
+	fontWeight: 'bold',
+	lineHeight: '16px',
 	margin: 0,
-	maxWidth: '100%',
 	minWidth: 0,
 	overflow: 'hidden',
-	padding: 0,
+	padding: '4px 0',
 	textAlign: 'left',
 	textOverflow: 'ellipsis',
+	userSelect: 'none',
+	WebkitUserSelect: 'none',
 	whiteSpace: 'nowrap',
+};
+
+export const staticSectionTitle: React.CSSProperties = {
+	...sectionTitle,
+	color: WHITE_ALPHA_40,
 };
 
 export const sectionHeaderRow: React.CSSProperties = {

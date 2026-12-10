@@ -1,0 +1,66 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-compiling-projects.png
+title: Compiling projects
+crumb: SDK
+---
+
+The [`<Player>`](/docs/player/player) inside a [`<Canvas>`](/docs/sdk/canvas) renders a React component. [`@remotion/browser-bundler`](/docs/browser-bundler) turns the [source files of a project](/docs/sdk/storing-projects) into that component. It compiles the files in a Web Worker in the browser of the user and does not use a server.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## Setup
+
+<Step>1</Step> Serve the application with the [cross-origin isolation headers](/docs/browser-bundler#browser-setup).<br />
+<Step>2</Step> Render the preview in an iframe that uses a development build of React, see [Preview setup](/docs/browser-bundler/create-browser-bundle-runtime#preview-setup). <br />
+<Step>3</Step> Create one bundler with [`enableFastRefresh`](/docs/browser-bundler/create-browser-bundler#enablefastrefresh) and keep it for the whole session.<br />
+<Step>4</Step> When the files change, compile all of them again and pass the bundle to the preview.
+
+```ts twoslash title="compile.ts"
+// @moduleResolution: bundler
+import type {BrowserBundle} from '@remotion/browser-bundler';
+declare const applyBundle: (bundle: BrowserBundle) => Promise<void>;
+declare const showError: (error: unknown) => void;
+// ---cut---
+import {createBrowserBundler} from '@remotion/browser-bundler';
+
+const bundler = createBrowserBundler({enableFastRefresh: true});
+let queue: Promise<void> = Promise.resolve();
+
+export const compile = (files: Record<string, string>) => {
+  queue = queue
+    .then(async () => {
+      const bundle = await bundler.bundle({
+        project: {entryPoint: 'src/index.ts', files},
+      });
+      await applyBundle(bundle);
+    })
+    .catch(showError);
+  return queue;
+};
+```
+
+`applyBundle()` is the function of the preview that calls [`runtime.applyBundle()`](/docs/browser-bundler/create-browser-bundle-runtime). The queue applies every bundle in order, which Fast Refresh requires. The returned promise resolves once the preview shows the new code.
+
+In the preview, pass the component that [`createBrowserCompositionObserver()`](/docs/browser-bundler/create-browser-composition-observer) reports to the `<Player>` inside `<Canvas>`.
+
+## Source locations
+
+Bundles compiled this way record the file, line and column of every JSX element. [`getEditorSequenceSourceLocation()`](/docs/sdk/get-editor-sequence-source-location) returns it for each mounted layer, which is what links a layer to the code that an edit has to change.
+
+## Dependencies and assets
+
+The bundler resolves npm imports through [esm.sh](https://esm.sh), see [Dependencies](/docs/browser-bundler#dependencies). There is no `public/` folder. Reference media by URL.
+
+## Running code of your users
+
+The compiled code runs with the privileges of the page that executes it. Neither the runtime nor a same-origin iframe is a sandbox, see [Trusted code only](/docs/browser-bundler#trusted-code-only).
+
+## See also
+
+- [Storing projects](/docs/sdk/storing-projects)
+- [`@remotion/browser-bundler`](/docs/browser-bundler)
+- [`createBrowserBundleRuntime()`](/docs/browser-bundler/create-browser-bundle-runtime)

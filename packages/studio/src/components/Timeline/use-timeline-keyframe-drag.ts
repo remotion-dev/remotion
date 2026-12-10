@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import type React from 'react';
 import {useCallback, useContext} from 'react';
 import type {
@@ -48,11 +48,11 @@ import {TimelineWidthContext} from './TimelineWidthProvider';
 import {useSequencePropPreview} from './use-sequence-prop-preview';
 
 const {
-	canMoveCanvasKeyframes,
+	canMoveEditorKeyframes,
 	getBoundedKeyframeDragDelta,
-	getCanvasKeyframeMove,
-	getMovedCanvasKeyframeOverride,
-} = CanvasInternals;
+	getEditorKeyframeMove,
+	getMovedEditorKeyframeOptimisticValue,
+} = EditorInternals;
 
 type TimelineKeyframeDragTargetBase = {
 	readonly displayFrame: number;
@@ -385,7 +385,7 @@ const canMoveTimelineKeyframeDragTargets = ({
 	readonly delta: number;
 }) =>
 	groupTargets(targets).every((group) =>
-		canMoveCanvasKeyframes({targets: group, delta}),
+		canMoveEditorKeyframes({targets: group, delta}),
 	);
 
 const applyDragOverrides = ({
@@ -414,7 +414,10 @@ const applyDragOverrides = ({
 	for (const group of groupTargets(targets)) {
 		const [first] = group;
 		if (!first) continue;
-		const value = getMovedCanvasKeyframeOverride({targets: group, delta});
+		const value = getMovedEditorKeyframeOptimisticValue({
+			targets: group,
+			delta,
+		});
 		if (first.type === 'sequence')
 			sequenceUpdates.push({
 				nodePath: first.nodePath,
@@ -482,7 +485,7 @@ const saveKeyframeDrag = ({
 				fileName: target.fileName,
 				nodePath: target.nodePath,
 				fieldKey: target.fieldKey,
-				...getCanvasKeyframeMove(target, delta),
+				...getEditorKeyframeMove(target, delta),
 				schema: target.schema,
 			})),
 		effectKeyframes: currentTargets
@@ -495,7 +498,7 @@ const saveKeyframeDrag = ({
 				nodePath: target.nodePath,
 				effectIndex: target.effectIndex,
 				fieldKey: target.fieldKey,
-				...getCanvasKeyframeMove(target, delta),
+				...getEditorKeyframeMove(target, delta),
 				schema: target.schema,
 			})),
 		setPropStatuses: preview.setPropStatuses,

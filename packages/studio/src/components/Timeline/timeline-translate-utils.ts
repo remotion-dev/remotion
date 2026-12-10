@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 
 export type {
 	ParsedTranslate,
@@ -11,4 +11,4 @@ export const {
 	parseTranslateWithUnits,
 	serializeTranslate,
 	serializeTranslateWithUnits,
-}: typeof CanvasInternals = CanvasInternals;
+}: typeof EditorInternals = EditorInternals;

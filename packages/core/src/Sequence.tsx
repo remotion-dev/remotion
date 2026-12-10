@@ -110,6 +110,8 @@ export type SequencePropsWithoutDuration = {
 	readonly loop?: boolean;
 	readonly freeze?: number | null;
 	readonly name?: string;
+	/** URL opened by the documentation button in the Studio inspector. */
+	readonly documentationLink?: string;
 	readonly showInTimeline?: boolean;
 	readonly hidden?: boolean;
 	readonly controls?: SequenceControls;
@@ -137,10 +139,6 @@ export type SequencePropsWithoutDuration = {
 	 * @deprecated For internal use only.
 	 */
 	readonly _remotionInternalStack?: string;
-	/**
-	 * @deprecated For internal use only.
-	 */
-	readonly _remotionInternalDocumentationLink?: string;
 	/**
 	 * @deprecated For internal use only.
 	 */
@@ -251,7 +249,7 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 		_remotionInternalStack: stack,
 		_remotionInternalSingleChildComponent: childComponentOverride,
 		_remotionInternalSingleChildren: authoredChildrenOverride,
-		_remotionInternalDocumentationLink: documentationLink,
+		documentationLink,
 		_remotionInternalPremountDisplay: premountDisplay,
 		_remotionInternalPostmountDisplay: postmountDisplay,
 		_remotionInternalIsMedia: isMedia,
@@ -481,9 +479,10 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 		parentSequence?.localFrameEnd ?? videoConfig.durationInFrames;
 	const localFrameEnd =
 		trimBefore +
-		(isOpenEnded
-			? Math.max(0, parentEnd - from) * playbackRate
-			: authoredDuration);
+		Math.min(
+			authoredDuration,
+			Math.max(0, parentEnd - clockFrom) * playbackRate,
+		);
 	const contextValue = useMemo((): SequenceContextType => {
 		return {
 			playbackRate: cumulativePlaybackRate,

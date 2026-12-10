@@ -409,7 +409,6 @@ export const CompositionSelector: React.FC<{
 			/>
 			<ExplorerQuickSwitcherTrigger
 				mode="compositions"
-				showShortcut
 				tabIndex={tabIndex}
 				getActions={getRootContextMenuItems}
 			/>

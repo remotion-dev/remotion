@@ -104,7 +104,7 @@ const siteConfig: VercelConfig = {
 		...['/new', '/new/', '/new.html', '/new/index.html'].map((source) =>
 			routes.header(source, [{key: 'Cache-Control', value: 'no-store'}]),
 		),
-		// The Vibe Code editor compiles with the browser bundler, which needs
+		// The SDK Starter editor compiles with the browser bundler, which needs
 		// cross-origin isolation for the editor, its preview iframe and the
 		// compiler worker.
 		routes.header('/experimental_sdk(.*)', browserStudioIsolationHeaders),
@@ -204,6 +204,94 @@ const siteConfig: VercelConfig = {
 			['/docs/export-opentimeline', '/docs/opentimeline/export'],
 			['/docs/elements/why', '/docs/elements'],
 			['/docs/elements/finding', '/docs/elements/using'],
+			[
+				'/docs/sdk/get-canvas-keyframe-change-override',
+				'/docs/sdk/get-editor-keyframe-change-optimistic-value',
+			],
+			[
+				'/docs/sdk/create-canvas-controller',
+				'/docs/sdk/create-editor-controller',
+			],
+			[
+				'/docs/sdk/create-canvas-hover-controller',
+				'/docs/sdk/create-editor-hover-controller',
+			],
+			[
+				'/docs/sdk/create-canvas-selection-controller',
+				'/docs/sdk/create-editor-selection-controller',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-change-optimistic-value',
+				'/docs/sdk/get-editor-keyframe-change-optimistic-value',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-display-frame',
+				'/docs/sdk/get-editor-keyframe-display-frame',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-easing-change',
+				'/docs/sdk/get-editor-keyframe-easing-change',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-easing-segments',
+				'/docs/sdk/get-editor-keyframe-easing-segments',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-settings-change',
+				'/docs/sdk/get-editor-keyframe-settings-change',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-settings',
+				'/docs/sdk/get-editor-keyframe-settings',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-source-frame',
+				'/docs/sdk/get-editor-keyframe-source-frame',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-toggle',
+				'/docs/sdk/get-editor-keyframe-toggle',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-value-change',
+				'/docs/sdk/get-editor-keyframe-value-change',
+			],
+			['/docs/sdk/get-canvas-keyframes', '/docs/sdk/get-editor-keyframes'],
+			[
+				'/docs/sdk/get-canvas-prop-value-at-frame',
+				'/docs/sdk/get-editor-prop-value-at-frame',
+			],
+			[
+				'/docs/sdk/get-canvas-selection-item-key',
+				'/docs/sdk/get-editor-selection-item-key',
+			],
+			[
+				'/docs/sdk/get-canvas-sequence-node-path-info',
+				'/docs/sdk/get-editor-sequence-node-path-info',
+			],
+			[
+				'/docs/sdk/get-canvas-sequence-reorder-insertion-index',
+				'/docs/sdk/get-editor-sequence-reorder-insertion-index',
+			],
+			[
+				'/docs/sdk/get-canvas-sequence-reorder-selection',
+				'/docs/sdk/get-editor-sequence-reorder-selection',
+			],
+			[
+				'/docs/sdk/get-canvas-sequence-source-location',
+				'/docs/sdk/get-editor-sequence-source-location',
+			],
+			[
+				'/docs/sdk/start-canvas-keyframe-drag',
+				'/docs/sdk/start-editor-keyframe-drag',
+			],
+			['/docs/sdk/use-canvas-controller', '/docs/sdk/use-editor-controller'],
+			['/docs/sdk/use-canvas-hover', '/docs/sdk/use-editor-hover'],
+			['/docs/sdk/use-canvas-selection', '/docs/sdk/use-editor-selection'],
+			[
+				'/docs/sdk/use-canvas-sequence-hover',
+				'/docs/sdk/use-editor-sequence-hover',
+			],
 		].flatMap(([source, destination]) => [
 			routes.redirect(source, destination, {permanent: true}),
 			routes.redirect(`${source}/`, destination, {permanent: true}),
@@ -786,6 +874,26 @@ if (transformed.error) {
 	throw new Error(transformed.error.message);
 }
 
+transformed.routes?.unshift({
+	src: '^/mcp/?$',
+	methods: ['GET'],
+	has: accountHosts,
+	missing: [
+		{
+			type: 'header',
+			key: 'accept',
+			value:
+				'.*[tT][eE][xX][tT]/[eE][vV][eE][nN][tT]-[sS][tT][rR][eE][aA][mM].*',
+		},
+	],
+	status: 307,
+	headers: {
+		Location: 'https://www.remotion.dev/docs/license/mcp',
+		'Cache-Control': 'private, no-store',
+		Vary: 'Accept',
+	},
+});
+
 export const config = {
 	// Vercel extracts these commands before evaluating this file; keep them literal
 	// and the dashboard Install Command in sync. Avoid its preinstalled Bun.
@@ -803,13 +911,15 @@ export const config = {
 							type: 'request.headers',
 							op: 'set',
 							target: {key: 'x-remotion-public-origin'},
-							args: route.has?.some(
-								(condition) =>
-									condition.type === 'host' &&
-									condition.value === apexHost.value,
-							)
-								? 'https://remotion.dev'
-								: 'https://www.remotion.dev',
+							args:
+								'has' in route &&
+								route.has?.some(
+									(condition) =>
+										condition.type === 'host' &&
+										condition.value === apexHost.value,
+								)
+									? 'https://remotion.dev'
+									: 'https://www.remotion.dev',
 						},
 					],
 				}

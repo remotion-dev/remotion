@@ -7,27 +7,57 @@ import type {PrewarmedVideoIteratorCache} from '../prewarm-iterator-for-looping'
 export const createVideoIterator = async (
 	timeToSeek: number,
 	cache: Pick<PrewarmedVideoIteratorCache, 'makeIteratorOrUsePrewarmed'>,
+	startSignal: AbortSignal | null = null,
 ) => {
 	let destroyed = false;
 	const iterator = cache.makeIteratorOrUsePrewarmed(timeToSeek);
 	let iteratorEnded = false;
 
-	const firstAwait = iterator.next();
-	let initialFrame: WrappedCanvas | null;
+	let cancelWait: (() => void) | null = null;
+	const waitForFrame = (read: () => Promise<WrappedCanvas | null>) =>
+		new Promise<WrappedCanvas | null>((resolve, reject) => {
+			cancelWait = () => resolve(null);
+			read().then(
+				(frame) => {
+					cancelWait = null;
+					if (destroyed) {
+						releaseStableFrame(frame);
+						resolve(null);
+					} else {
+						resolve(frame);
+					}
+				},
+				(error: unknown) => {
+					cancelWait = null;
+					reject(error);
+				},
+			);
+		});
+
+	const abortStart = () => {
+		destroyed = true;
+		cancelWait?.();
+	};
+
+	let initialFrame: WrappedCanvas | null = null;
 	try {
+		startSignal?.throwIfAborted();
+		startSignal?.addEventListener('abort', abortStart);
+		const first = iterator.next();
 		initialFrame =
-			firstAwait && firstAwait.type === 'ready'
-				? firstAwait.frame
-				: await firstAwait.wait();
+			first.type === 'ready' ? first.frame : await waitForFrame(first.wait);
+		startSignal?.throwIfAborted();
 	} catch (error) {
-		// Nothing references this iterator yet, so release its decoder before
-		// the caller creates a replacement.
-		await iterator.closeIterator().catch(() => undefined);
+		releaseStableFrame(initialFrame);
+		const closed = iterator.closeIterator().catch(() => undefined);
+		// A generator can queue return() behind its pending next().
+		if (!startSignal?.aborted) await closed;
 		throw error;
+	} finally {
+		startSignal?.removeEventListener('abort', abortStart);
 	}
 
 	let lastReturnedFrame = initialFrame;
-
 	let peekedFrame: WrappedCanvas | null = null;
 
 	const setLastReturnedFrame = (frame: WrappedCanvas) => {
@@ -73,7 +103,7 @@ export const createVideoIterator = async (
 
 		return {
 			type: 'pending' as const,
-			wait: next.wait,
+			wait: () => waitForFrame(next.wait),
 		};
 	};
 
@@ -136,7 +166,7 @@ export const createVideoIterator = async (
 			return {
 				type: 'need-to-wait-for-it' as const,
 				waitPromise: async () => {
-					const res = await next.wait();
+					const res = await waitForFrame(next.wait);
 					if (res) {
 						setLastReturnedFrame(res);
 					} else {
@@ -162,6 +192,8 @@ export const createVideoIterator = async (
 
 	const destroy = () => {
 		destroyed = true;
+		cancelWait?.();
+		cancelWait = null;
 		releaseStableFrame(lastReturnedFrame);
 		if (peekedFrame !== lastReturnedFrame) {
 			releaseStableFrame(peekedFrame);
@@ -347,6 +379,7 @@ export const createVideoIterator = async (
 
 	return {
 		destroy,
+		isWaitingForFrame: () => cancelWait !== null,
 		initialFrame,
 		isDestroyed: () => {
 			return destroyed;

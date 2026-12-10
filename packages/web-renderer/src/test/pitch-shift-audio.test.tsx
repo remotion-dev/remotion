@@ -169,7 +169,9 @@ test('rejects changing toneFrequency, including after a silent gap', async () =>
 				outputTarget: 'arraybuffer',
 			}),
 		).rejects.toThrow(
-			`toneFrequency must be the same across the entire audio, got 1.5, but before it was ${initialFrequency}`,
+			new Error(
+				`toneFrequency must be the same across the entire audio, got 1.5, but before it was ${initialFrequency}`,
+			),
 		);
 	}
 });

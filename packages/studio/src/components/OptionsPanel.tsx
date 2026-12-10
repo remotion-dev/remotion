@@ -11,15 +11,18 @@ import {BACKGROUND} from '../helpers/colors';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {useMobileLayout} from '../helpers/mobile-layout';
 import {resolvedStackToSymbolicated} from '../helpers/resolved-stack-to-symbolicated';
+import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {ActionTooltip} from './ActionTooltip';
 import {useZodIfPossible, useZodTypesIfPossible} from './get-zod-if-possible';
 import {InlineAction} from './InlineAction';
 import {InspectorPanel} from './InspectorPanel';
+import {InspectorSectionHeader} from './InspectorPanel/common';
 import {
 	getSameSequenceInspectorSelection,
 	isSequenceSectionSelection,
 	type SequenceSectionSelection,
 } from './InspectorPanel/inspector-selection';
+import {sectionHeaderRow, staticSectionTitle} from './InspectorPanel/styles';
 import {useTrackForSelection} from './InspectorPanel/use-track-for-selection';
 import {showNotification} from './Notifications/NotificationCenter';
 import {optionsSidebarTabs} from './options-sidebar-tabs';
@@ -104,11 +107,12 @@ const SequenceInspectorTitle: React.FC<{
 	readonly selection: SequenceSectionSelection;
 }> = ({selection}) => {
 	const track = useTrackForSelection(selection);
-	return (
-		<span style={inspectorTitleLabelStyle}>
-			{track?.sequence.controls?.componentName ?? '<Sequence>'}
-		</span>
-	);
+	const name = track?.sequence.controls?.componentName ?? '<Sequence>';
+	if (getStudioExperimentalNewLayout()) {
+		return name;
+	}
+
+	return <span style={inspectorTitleLabelStyle}>{name}</span>;
 };
 
 export const persistSelectedOptionsSidebarPanel = (
@@ -122,6 +126,7 @@ export const OptionsPanel: React.FC<{
 }> = ({readOnlyStudio}) => {
 	const {props, updateProps} = useContext(Internals.EditorPropsContext);
 
+	const experimentalNewLayout = getStudioExperimentalNewLayout();
 	const isMobileLayout = useMobileLayout();
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();
 
@@ -137,24 +142,30 @@ export const OptionsPanel: React.FC<{
 		[isMobileLayout],
 	);
 
-	const [panel, setPanel] = useState<OptionsSidebarPanel>(getSelectedPanel);
+	const [panel, setPanel] = useState<OptionsSidebarPanel>(() =>
+		experimentalNewLayout ? 'inspector' : getSelectedPanel(),
+	);
 	const onRendersSelected = useCallback(() => {
 		setPanel('renders');
 		persistSelectedOptionsSidebarPanel('renders');
 	}, []);
 
-	useImperativeHandle(optionsSidebarTabs, () => {
-		return {
-			selectInspectorPanel: () => {
-				setPanel('inspector');
-				persistSelectedOptionsSidebarPanel('inspector');
-			},
-			selectRendersPanel: () => {
-				setPanel('renders');
-				persistSelectedOptionsSidebarPanel('renders');
-			},
-		};
-	}, []);
+	useImperativeHandle(
+		experimentalNewLayout ? null : optionsSidebarTabs,
+		() => {
+			return {
+				selectInspectorPanel: () => {
+					setPanel('inspector');
+					persistSelectedOptionsSidebarPanel('inspector');
+				},
+				selectRendersPanel: () => {
+					setPanel('renders');
+					persistSelectedOptionsSidebarPanel('renders');
+				},
+			};
+		},
+		[],
+	);
 
 	const {compositions, canvasContent} = useContext(
 		Internals.CompositionManager,
@@ -199,7 +210,8 @@ export const OptionsPanel: React.FC<{
 			? selectedItems[0]
 			: null;
 	const canStepBackOnInspectorClick =
-		panel === 'inspector' && effectsSelection === null;
+		(experimentalNewLayout || panel === 'inspector') &&
+		effectsSelection === null;
 	const onInspectorSelected = useCallback(
 		(event: React.MouseEvent<HTMLDivElement>) => {
 			if (
@@ -429,6 +441,76 @@ export const OptionsPanel: React.FC<{
 		[canStepBackOnInspectorClick, currentSelection],
 	);
 
+	const backButton =
+		effectsSelection === null ? null : (
+			<ActionTooltip
+				label="Back to inspector"
+				shortcut={null}
+				delay={800}
+				dismissOnClick
+			>
+				<InlineAction
+					aria-label="Back to inspector"
+					className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
+					onClick={onEffectsBack}
+					style={inspectorBackStyle}
+					variant="compact"
+					renderAction={(color) => (
+						<svg
+							aria-hidden="true"
+							viewBox="0 0 8 12"
+							style={inspectorBackIcon}
+						>
+							<path
+								d="M6 1L2 6L6 11"
+								fill="none"
+								stroke={color}
+								strokeLinecap="round"
+								strokeLinejoin="round"
+								strokeWidth="1.5"
+							/>
+						</svg>
+					)}
+				/>
+			</ActionTooltip>
+		);
+	const resetButton = hasLocalModifications ? (
+		<SchemaResetButton onClick={resetToOriginal} />
+	) : null;
+	const inspector = (
+		<InspectorPanel
+			composition={composition}
+			currentDefaultProps={currentDefaultProps}
+			heading={
+				experimentalNewLayout ? (
+					<InspectorSectionHeader>
+						<div style={sectionHeaderRow}>
+							{backButton}
+							<h2 style={staticSectionTitle}>{inspectorTitle}</h2>
+							{resetButton}
+						</div>
+					</InspectorSectionHeader>
+				) : null
+			}
+			readOnlyStudio={readOnlyStudio}
+			selectedItems={selectedItems}
+			setDefaultProps={setDefaultProps}
+		/>
+	);
+
+	if (experimentalNewLayout) {
+		return (
+			<div
+				style={container}
+				className="css-reset"
+				data-remotion-inspector-background
+				onPointerDown={onPointerDown}
+			>
+				{inspector}
+			</div>
+		);
+	}
+
 	return (
 		<div style={container} className="css-reset" onPointerDown={onPointerDown}>
 			<div style={tabsContainer}>
@@ -439,43 +521,10 @@ export const OptionsPanel: React.FC<{
 						style={{justifyContent: 'space-between', minWidth: 0}}
 					>
 						<span style={inspectorTitleStyle}>
-							{effectsSelection === null ? null : (
-								<ActionTooltip
-									label="Back to inspector"
-									shortcut={null}
-									delay={800}
-									dismissOnClick
-								>
-									<InlineAction
-										aria-label="Back to inspector"
-										className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
-										onClick={onEffectsBack}
-										style={inspectorBackStyle}
-										variant="compact"
-										renderAction={(color) => (
-											<svg
-												aria-hidden="true"
-												viewBox="0 0 8 12"
-												style={inspectorBackIcon}
-											>
-												<path
-													d="M6 1L2 6L6 11"
-													fill="none"
-													stroke={color}
-													strokeLinecap="round"
-													strokeLinejoin="round"
-													strokeWidth="1.5"
-												/>
-											</svg>
-										)}
-									/>
-								</ActionTooltip>
-							)}
+							{backButton}
 							{inspectorTitle}
 						</span>
-						{hasLocalModifications ? (
-							<SchemaResetButton onClick={resetToOriginal} />
-						) : null}
+						{resetButton}
 					</Tab>
 					<RendersTab
 						onClick={onRendersSelected}
@@ -484,17 +533,8 @@ export const OptionsPanel: React.FC<{
 				</Tabs>
 			</div>
 			{panel === 'inspector' ? (
-				<div
-					style={inspectorContainer}
-					{...{[INSPECTOR_BACKGROUND_ATTRIBUTE]: 'true'}}
-				>
-					<InspectorPanel
-						composition={composition}
-						currentDefaultProps={currentDefaultProps}
-						readOnlyStudio={readOnlyStudio}
-						selectedItems={selectedItems}
-						setDefaultProps={setDefaultProps}
-					/>
+				<div style={inspectorContainer} data-remotion-inspector-background>
+					{inspector}
 				</div>
 			) : (
 				<RenderQueue />

@@ -12,7 +12,13 @@ test.each(['remotion.dev', 'www.remotion.dev'])(
 			const routes = getHostRoutes(hostname).filter((route) =>
 				new RegExp(route.src).test(path),
 			);
-			expect(routes.some((route) => route.status)).toBe(false);
+			const method = path === '/mcp' ? 'POST' : 'GET';
+			expect(
+				routes.some(
+					(route) =>
+						route.status && (!route.methods || route.methods.includes(method)),
+				),
+			).toBe(false);
 			const rewrite = routes.find((route) => route.dest);
 			expect(rewrite?.dest?.split('?')[0]).toBe(
 				`https://www.remotion.pro${path}`,

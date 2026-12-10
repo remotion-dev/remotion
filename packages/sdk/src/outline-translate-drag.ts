@@ -20,7 +20,7 @@ import {
 } from './pointer-session';
 import {parseTranslateWithUnits, serializeTranslate} from './translate-value';
 
-export const canvasTranslateFieldKey = 'style.translate';
+export const editorTranslateFieldKey = 'style.translate';
 export const canvasOutlineDragThresholdPx = 4;
 
 export type CanvasOutlineTranslatePropStatus =
@@ -93,7 +93,7 @@ export const getCanvasOutlineTranslateDragStates = <
 }): CanvasOutlineTranslateDragState<Target>[] => {
 	return dragTargets.flatMap((target) => {
 		const dragOverrideValue = (getDragOverrides(target.nodePath) ?? {})[
-			canvasTranslateFieldKey
+			editorTranslateFieldKey
 		];
 		const sourceFrame = getKeyframeSourceFrame({
 			displayFrame: timelinePosition,
@@ -103,13 +103,13 @@ export const getCanvasOutlineTranslateDragStates = <
 		});
 		let effectiveValue: unknown;
 		if (target.propStatus === null) {
-			const dragOverride = Internals.resolveDragOverrideValue({
+			const optimisticValue = Internals.resolveDragOverrideValue({
 				dragOverrideValue,
 				frame: sourceFrame,
 			});
 			effectiveValue =
-				dragOverride.type === 'resolved'
-					? dragOverride.value
+				optimisticValue.type === 'resolved'
+					? optimisticValue.value
 					: (target.runtimeValue ?? target.fieldDefault);
 		} else {
 			effectiveValue = Internals.getEffectiveVisualModeValue({
@@ -224,7 +224,7 @@ export const getCanvasOutlineTranslateDragChanges = ({
 				type: 'keyframed',
 				fileName: dragState.target.nodePath.absolutePath,
 				nodePath: dragState.target.nodePath,
-				fieldKey: canvasTranslateFieldKey,
+				fieldKey: editorTranslateFieldKey,
 				sourceFrame: dragState.sourceFrame,
 				value,
 				schema: dragState.target.schema,
@@ -251,7 +251,7 @@ export const getCanvasOutlineTranslateDragChanges = ({
 			type: 'static',
 			fileName: dragState.target.nodePath.absolutePath,
 			nodePath: dragState.target.nodePath,
-			fieldKey: canvasTranslateFieldKey,
+			fieldKey: editorTranslateFieldKey,
 			value,
 			defaultValue: dragState.defaultValue,
 			schema: dragState.target.schema,
@@ -261,7 +261,7 @@ export const getCanvasOutlineTranslateDragChanges = ({
 	return changes;
 };
 
-export const clearCanvasOutlineDragOverrides = ({
+export const clearCanvasOutlineOptimisticValues = ({
 	clearDragOverrides,
 	dragStates,
 }: {
@@ -351,13 +351,13 @@ export const createCanvasOutlineTranslateSession = <
 	lastValues: new Map(),
 });
 
-export type SetCanvasDragOverrides = (
+export type SetEditorOptimisticValues = (
 	nodePath: SequencePropsSubscriptionKey,
 	key: string,
 	value: DragOverrideValue,
 ) => void;
 
-/** Moves every sequence of the session and previews the values through overrides. */
+/** Moves every sequence of the session and previews them as optimistic values. */
 export const applyCanvasOutlineTranslateDelta = ({
 	session,
 	deltaX,
@@ -367,7 +367,7 @@ export const applyCanvasOutlineTranslateDelta = ({
 	readonly session: CanvasOutlineTranslateSession;
 	readonly deltaX: number;
 	readonly deltaY: number;
-	readonly setDragOverrides: SetCanvasDragOverrides;
+	readonly setDragOverrides: SetEditorOptimisticValues;
 }) => {
 	session.deltaX = deltaX;
 	session.deltaY = deltaY;
@@ -385,7 +385,7 @@ export const applyCanvasOutlineTranslateDelta = ({
 		const {propStatus} = dragState.target;
 		setDragOverrides(
 			dragState.target.nodePath,
-			canvasTranslateFieldKey,
+			editorTranslateFieldKey,
 			propStatus?.status === 'keyframed'
 				? Internals.makeKeyframedDragOverride({
 						status: propStatus,
@@ -413,9 +413,9 @@ export type CanvasOutlineTranslateDragEnd<
 > = {
 	/**
 	 * The values that differ from the source. Empty when the pointer did not
-	 * move past the drag threshold or returned to the start; the overrides
+	 * move past the drag threshold or returned to the start; the optimistic values
 	 * are cleared in that case. Otherwise, persist the changes and clear the
-	 * overrides with `clearCanvasOutlineDragOverrides()`.
+	 * optimistic values with `clearCanvasOutlineOptimisticValues()`.
 	 */
 	readonly changes: readonly CanvasOutlineDragChange[];
 	readonly dragged: boolean;
@@ -451,7 +451,7 @@ export const startCanvasOutlineTranslateDrag = <
 	/** Overlay pixels per composition pixel. */
 	readonly scale: number;
 	readonly snapping: CanvasOutlineTranslateDragSnapping | null;
-	readonly setDragOverrides: SetCanvasDragOverrides;
+	readonly setDragOverrides: SetEditorOptimisticValues;
 	readonly clearDragOverrides: (nodePath: SequencePropsSubscriptionKey) => void;
 	readonly onDragStart: () => void;
 	readonly onDragEnd: (end: CanvasOutlineTranslateDragEnd<Target>) => void;
@@ -561,7 +561,7 @@ export const startCanvasOutlineTranslateDrag = <
 				lastValues: session.lastValues,
 			});
 			if (changes.length === 0) {
-				clearCanvasOutlineDragOverrides({
+				clearCanvasOutlineOptimisticValues({
 					clearDragOverrides,
 					dragStates: session.dragStates,
 				});

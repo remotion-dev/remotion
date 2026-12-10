@@ -28,7 +28,6 @@ import {ElementInstallConfirmation} from './ElementInstallConfirmation';
 import {ElementLibraryDialog} from './ElementLibraryDialog';
 import {ElementLibraryFrame} from './ElementLibraryFrame';
 import {ElementLibraryIcon} from './ElementLibraryIcon';
-import {FullscreenPanel} from './FullscreenPanel';
 import {VERTICAL_SCROLLBAR_CLASSNAME} from './Menu/is-menu-item';
 import {MenuDivider} from './Menu/MenuDivider';
 import type {ComboboxValue} from './NewComposition/ComboBox';
@@ -39,6 +38,7 @@ import {
 	leftSidebar,
 } from './RenderModal/render-modals';
 import {useSettings} from './SettingsContext';
+import {StudioPanel} from './StudioPanel';
 import {VerticalTab} from './Tabs/vertical';
 
 const sidebar: React.CSSProperties = {
@@ -215,7 +215,8 @@ export const ElementLibraryModal: React.FC<{
 	};
 
 	return (
-		<FullscreenPanel
+		<StudioPanel
+			placement="fullscreen"
 			ariaLabel="Elements"
 			headerContent={
 				<div style={urlBar}>
@@ -449,6 +450,6 @@ export const ElementLibraryModal: React.FC<{
 						<ConfirmationDialog state={confirmationState} />,
 						getPortal(),
 					)}
-		</FullscreenPanel>
+		</StudioPanel>
 	);
 };

@@ -1,4 +1,5 @@
 import {parseLengthPercentage, splitAtTopLevel} from './background-image-rect';
+import {getLocalSvgFragmentId, getFragmentTarget} from './local-svg-fragment';
 
 type GradientMaskImageInfo = {
 	type: 'gradient';
@@ -13,7 +14,10 @@ export type UrlMaskImageInfo = {
 	maskPosition: string;
 };
 
-type SingleMaskImageInfo = GradientMaskImageInfo | UrlMaskImageInfo;
+type SingleMaskImageInfo =
+	| GradientMaskImageInfo
+	| UrlMaskImageInfo
+	| {type: 'svg-mask'; resource: SVGMaskElement | null};
 type MaskLayerStyle = Pick<
 	CSSStyleDeclaration,
 	| 'maskComposite'
@@ -230,11 +234,21 @@ const parseSingleMaskImage = (
 	maskImageValue: string,
 	computedStyle: CSSStyleDeclaration,
 	layer: number,
+	element: Element,
 ): SingleMaskImageInfo => {
 	const url = parseUrlFunction(maskImageValue);
 	if (url !== null) {
 		if (!url) {
 			throw new Error('mask-image: url() must contain a URL');
+		}
+
+		const id = getLocalSvgFragmentId(url, element);
+		if (id !== null) {
+			const resource = getFragmentTarget(element, id);
+			return {
+				type: 'svg-mask',
+				resource: resource instanceof SVGMaskElement ? resource : null,
+			};
 		}
 
 		return {
@@ -262,10 +276,13 @@ const parseSingleMaskImage = (
 export const parseMaskImage = (
 	value: string,
 	computedStyle: CSSStyleDeclaration,
+	element: Element,
 ): MaskImageInfo | null => {
 	const images = splitAtTopLevel(value, ',');
 	const layers = images.map((image, index) =>
-		image === 'none' ? null : parseSingleMaskImage(image, computedStyle, index),
+		image === 'none'
+			? null
+			: parseSingleMaskImage(image, computedStyle, index, element),
 	);
 	if (layers.length === 1 && layers[0]?.type === 'url') return layers[0];
 	if (!CSS.supports('mask-composite', computedStyle.maskComposite)) {

@@ -29,11 +29,7 @@ import type {
 	SequencePropsSubscriptionKey,
 	VideoConfigValues,
 } from 'remotion';
-import type {
-	CompositionDestination,
-	NewCompositionOptions,
-	VisualControlChange,
-} from './codemods';
+import type {CompositionDestination, NewCompositionOptions} from './codemods';
 import type {
 	EffectClipboardParam,
 	EffectClipboardPasteType,
@@ -324,15 +320,6 @@ export type UpdateDefaultPropsRequest = {
 	defaultProps: string;
 	enumPaths: EnumPath[];
 	symbolicatedStack: SymbolicatedStackFrame | null;
-};
-
-export type ApplyVisualControlRequest = {
-	fileName: string;
-	changes: VisualControlChange[];
-};
-
-export type ApplyVisualControlResponse = {
-	success: true;
 };
 
 export type UpdateDefaultPropsResponse =
@@ -1828,10 +1815,6 @@ export const studioOperations = {
 	'/api/update-default-props': new StudioOperation<
 		UpdateDefaultPropsRequest,
 		UpdateDefaultPropsResponse
-	>('edit'),
-	'/api/apply-visual-control-change': new StudioOperation<
-		ApplyVisualControlRequest,
-		ApplyVisualControlResponse
 	>('edit'),
 	'/api/subscribe-to-default-props': new StudioOperation<
 		SubscribeToDefaultPropsRequest,

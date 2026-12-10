@@ -20,6 +20,7 @@ export type TrackProps = Omit<
 	| 'cropRight'
 	| 'cropTop'
 	| 'cropBottom'
+	| 'documentationLink'
 	| `_remotionInternal${string}`
 	| 'outlineRef'
 	| 'refForOutline'
@@ -42,7 +43,7 @@ const trackSchema = {
 // Sequence props, layout defaults, and interactivity schemas.
 export type TrackWithoutSchemaProps = Omit<
 	SequenceProps,
-	keyof AbsoluteFillLayout
+	keyof AbsoluteFillLayout | 'documentationLink'
 > &
 	(
 		| (AbsoluteFillLayout & {layout: 'absolute-fill'})
@@ -51,19 +52,16 @@ export type TrackWithoutSchemaProps = Omit<
 		  })
 	);
 
-export const TrackWithoutSchema: React.FC<TrackWithoutSchemaProps> = ({
-	name = 'Track',
-	children,
-	layout = 'none',
-	...props
-}) => {
+export const TrackWithoutSchema: React.FC<
+	TrackWithoutSchemaProps & Pick<SequenceProps, 'documentationLink'>
+> = ({name = 'Track', children, layout = 'none', ...props}) => {
 	const [id] = useState(() => String(Math.random()));
 	const value = useMemo(() => ({id, name}), [id, name]);
 
 	return (
 		<TimelineTrackContext.Provider value={value}>
 			<SequenceWithoutSchema
-				_remotionInternalDocumentationLink="https://www.remotion.dev/docs/track"
+				documentationLink="https://www.remotion.dev/docs/track"
 				{...props}
 				name={name}
 				layout={layout}

@@ -1,13 +1,24 @@
-import {useCallback, useImperativeHandle, useRef, useState} from 'react';
-import {BACKGROUND} from '../helpers/colors';
+import React, {
+	useCallback,
+	useContext,
+	useEffect,
+	useImperativeHandle,
+	useRef,
+	useState,
+} from 'react';
+import {BACKGROUND, TIMELINE_BACKGROUND_COLOR} from '../helpers/colors';
+import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {isAssetUploadDragEvent} from '../helpers/use-asset-drag-events';
+import {SidebarContext} from '../state/sidebar';
 import {AssetSelector} from './AssetSelector';
 import {CompositionSelector} from './CompositionSelector';
 import {CompSelectorRef} from './CompSelectorRef';
+import {ExplorerPanelHeader} from './ExplorerPanelHeader';
 import {
 	explorerSidebarTabs,
 	type ExplorerSidebarPanel,
 } from './ExplorerPanelRef';
+import {RenderQueue} from './RenderQueue';
 import {Tab, Tabs} from './Tabs';
 
 const container: React.CSSProperties = {
@@ -19,119 +30,131 @@ const container: React.CSSProperties = {
 	flex: 1,
 };
 
-const localStorageKey = 'remotion.sidebarPanel';
-
-const getSelectedPanel = (): ExplorerSidebarPanel => {
-	const panel = localStorage.getItem(localStorageKey);
-	if (panel === 'assets') {
-		return 'assets';
-	}
-
-	return 'compositions';
-};
-
-const tabsContainer: React.CSSProperties = {
+const activityPanel = {
+	...container,
+	position: 'relative',
+	minHeight: 0,
+	'--remotion-studio-background': TIMELINE_BACKGROUND_COLOR,
+	'--remotion-studio-explorer-padding-left': '0px',
 	backgroundColor: BACKGROUND,
+} as React.CSSProperties;
+
+const renderQueue: React.CSSProperties = {
+	display: 'flex',
+	flexDirection: 'column',
+	flex: 1,
+	minHeight: 0,
 };
 
-const persistSelectedOptionsSidebarPanel = (panel: ExplorerSidebarPanel) => {
-	localStorage.setItem(localStorageKey, panel);
+const draggingQueue: React.CSSProperties = {
+	...renderQueue,
+	position: 'absolute',
+	inset: 0,
+	opacity: 0,
+	pointerEvents: 'none',
 };
 
 export const ExplorerPanel: React.FC<{
-	readOnlyStudio: boolean;
-	initialPanel: ExplorerSidebarPanel | null;
-	onCompositionSelected: (() => void) | null;
-}> = ({readOnlyStudio, initialPanel, onCompositionSelected}) => {
-	const [panel, setPanel] = useState<ExplorerSidebarPanel>(
-		() => initialPanel ?? getSelectedPanel(),
+	readonly readOnlyStudio: boolean;
+	readonly onCompositionSelected: (() => void) | null;
+}> = ({readOnlyStudio, onCompositionSelected}) => {
+	const experimentalLayout = getStudioExperimentalNewLayout();
+	const {selectedSidebarPanel, leftSidebarOverlayOpen} =
+		useContext(SidebarContext);
+	const [explorerPanel, setExplorerPanel] = useState<ExplorerSidebarPanel>(() =>
+		!leftSidebarOverlayOpen &&
+		window.localStorage.getItem('remotion.sidebarPanel') === 'assets'
+			? 'assets'
+			: 'compositions',
 	);
+	const selectExplorerPanel = useCallback((selection: ExplorerSidebarPanel) => {
+		setExplorerPanel(selection);
+		window.localStorage.setItem('remotion.sidebarPanel', selection);
+	}, []);
+	useImperativeHandle(
+		experimentalLayout ? null : explorerSidebarTabs,
+		() => ({
+			getSelectedPanel: () => explorerPanel,
+			selectAssetsPanel: () => selectExplorerPanel('assets'),
+			selectCompositionPanel: () => selectExplorerPanel('compositions'),
+		}),
+		[explorerPanel, selectExplorerPanel],
+	);
+
 	const assetTabFocusTimer = useRef<number | null>(null);
-	const onCompositionsSelected = useCallback(() => {
-		setPanel('compositions');
-		persistSelectedOptionsSidebarPanel('compositions');
+	const cancelAssetHover = useCallback(() => {
+		if (assetTabFocusTimer.current !== null) {
+			window.clearTimeout(assetTabFocusTimer.current);
+			assetTabFocusTimer.current = null;
+		}
 	}, []);
+	useEffect(() => cancelAssetHover, [cancelAssetHover]);
 
-	const onAssetsSelected = useCallback(() => {
-		setPanel('assets');
-		persistSelectedOptionsSidebarPanel('assets');
-	}, []);
-	const onAssetDragEnter = useCallback(
-		(event: React.DragEvent<HTMLDivElement>) => {
-			if (
-				isAssetUploadDragEvent(event) &&
-				assetTabFocusTimer.current === null
-			) {
-				assetTabFocusTimer.current = window.setTimeout(() => {
-					onAssetsSelected();
-					assetTabFocusTimer.current = null;
-				}, 500);
-			}
-		},
-		[onAssetsSelected],
-	);
-	const onAssetDragLeave = useCallback(
-		(event: React.DragEvent<HTMLDivElement>) => {
-			if (
-				isAssetUploadDragEvent(event) &&
-				assetTabFocusTimer.current !== null
-			) {
-				window.clearTimeout(assetTabFocusTimer.current);
-				assetTabFocusTimer.current = null;
-			}
-		},
-		[],
-	);
-
-	useImperativeHandle(explorerSidebarTabs, () => {
-		return {
-			getSelectedPanel: () => panel,
-			selectAssetsPanel: () => {
-				setPanel('assets');
-				persistSelectedOptionsSidebarPanel('assets');
-			},
-			selectCompositionPanel: () => {
-				setPanel('compositions');
-				persistSelectedOptionsSidebarPanel('compositions');
-			},
-		};
-	}, [panel]);
-
-	const onPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-		// Prevent deselection of currently selected items
-		e.stopPropagation();
-	}, []);
+	const [draggingOutput, setDraggingOutput] = useState(false);
+	const panel = experimentalLayout ? selectedSidebarPanel : explorerPanel;
+	const showQueue = panel === 'renders';
 
 	return (
 		<CompSelectorRef>
 			<div
-				style={container}
+				id={experimentalLayout ? 'remotion-explorer-panel' : undefined}
+				role={experimentalLayout ? 'region' : undefined}
+				aria-label={experimentalLayout ? panel : undefined}
+				style={experimentalLayout ? activityPanel : container}
 				className="css-reset"
-				onPointerDown={onPointerDown}
+				onPointerDown={(event) => event.stopPropagation()}
 			>
-				<div style={tabsContainer}>
-					<Tabs>
+				{experimentalLayout ? null : (
+					<Tabs style={{backgroundColor: BACKGROUND}}>
 						<Tab
 							selected={panel === 'compositions'}
-							onClick={onCompositionsSelected}
+							onClick={() => selectExplorerPanel('compositions')}
 						>
 							Compositions
 						</Tab>
 						<Tab
 							selected={panel === 'assets'}
-							onClick={onAssetsSelected}
-							onDragEnter={onAssetDragEnter}
-							onDragLeave={onAssetDragLeave}
+							onClick={() => selectExplorerPanel('assets')}
+							onDragEnter={(event) => {
+								if (
+									isAssetUploadDragEvent(event) &&
+									assetTabFocusTimer.current === null
+								) {
+									assetTabFocusTimer.current = window.setTimeout(() => {
+										selectExplorerPanel('assets');
+										assetTabFocusTimer.current = null;
+									}, 500);
+								}
+							}}
+							onDragLeave={(event) => {
+								if (isAssetUploadDragEvent(event)) cancelAssetHover();
+							}}
 						>
 							Assets
 						</Tab>
 					</Tabs>
-				</div>
+				)}
 				{panel === 'compositions' ? (
 					<CompositionSelector onCompositionSelected={onCompositionSelected} />
-				) : (
+				) : null}
+				{panel === 'assets' ? (
 					<AssetSelector readOnlyStudio={readOnlyStudio} />
-				)}
+				) : null}
+				{/* Keep the native drag source mounted when hovering the Assets icon. */}
+				{showQueue || draggingOutput ? (
+					<div
+						style={showQueue ? renderQueue : draggingQueue}
+						aria-hidden={!showQueue}
+						inert={!showQueue}
+						onDragStart={(event) => {
+							if (!event.defaultPrevented) setDraggingOutput(true);
+						}}
+						onDragEnd={() => setDraggingOutput(false)}
+					>
+						<ExplorerPanelHeader title="Renders" actions={null} />
+						<RenderQueue />
+					</div>
+				) : null}
 			</div>
 		</CompSelectorRef>
 	);

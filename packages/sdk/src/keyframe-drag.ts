@@ -3,28 +3,28 @@ import type {
 	InteractivitySchema,
 } from 'remotion';
 import {Internals} from 'remotion';
-import type {CanvasOverridesController} from './canvas-controller';
+import type {EditorOptimisticValuesController} from './editor-controller';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import {
-	canMoveCanvasKeyframes,
+	canMoveEditorKeyframes,
 	getBoundedKeyframeDragDelta,
-	getCanvasKeyframeMoves,
-	getMovedCanvasKeyframeOverride,
-	type CanvasKeyframeMoveTarget,
+	getEditorKeyframeMoves,
+	getMovedEditorKeyframeOptimisticValue,
+	type EditorKeyframeMoveTarget,
 } from './keyframe-move';
-import type {CanvasKeyframeChange, CanvasKeyframeTrack} from './keyframes';
-import {getCanvasKeyframeSourceFrame} from './keyframes';
+import type {EditorKeyframeChange, EditorKeyframeTrack} from './keyframes';
+import {getEditorKeyframeSourceFrame} from './keyframes';
 import {
 	isPointerSessionRelease,
 	startCapturedPointerSession,
 } from './pointer-session';
 
-export const canvasKeyframeDragThresholdPx = 3;
+export const editorKeyframeDragThresholdPx = 3;
 
 /** A keyframe that a timeline drag moves. */
-export type CanvasKeyframeDragTarget = {
+export type EditorKeyframeDragTarget = {
 	readonly nodePathInfo: SequenceNodePathInfo;
-	readonly track: CanvasKeyframeTrack;
+	readonly track: EditorKeyframeTrack;
 	readonly schema: InteractivitySchema;
 	readonly key: string;
 	readonly propStatus: CanUpdateSequencePropStatusKeyframed;
@@ -32,15 +32,15 @@ export type CanvasKeyframeDragTarget = {
 	readonly frame: number;
 };
 
-export type CanvasKeyframeDragEnd = {
+export type EditorKeyframeDragEnd = {
 	/**
 	 * One move per prop whose keyframes changed position. Empty when the
 	 * pointer did not move past the drag threshold, returned to the start,
-	 * or the move cannot be applied; the overrides are cleared in that case.
-	 * Otherwise, persist the changes and clear the overrides of every
+	 * or the move cannot be applied; the optimistic values are cleared in that case.
+	 * Otherwise, persist the changes and clear the optimistic values of every
 	 * `nodePathInfo` afterwards.
 	 */
-	readonly changes: readonly CanvasKeyframeChange[];
+	readonly changes: readonly EditorKeyframeChange[];
 	/** How far the keyframes moved, in composition frames. */
 	readonly delta: number;
 	readonly dragged: boolean;
@@ -52,15 +52,15 @@ type DragGroup = {
 	readonly nodePathInfo: SequenceNodePathInfo;
 	readonly schema: InteractivitySchema;
 	readonly key: string;
-	readonly targets: CanvasKeyframeMoveTarget[];
+	readonly targets: EditorKeyframeMoveTarget[];
 };
 
-const groupCanvasKeyframeDragTargets = (
-	targets: readonly CanvasKeyframeDragTarget[],
+const groupEditorKeyframeDragTargets = (
+	targets: readonly EditorKeyframeDragTarget[],
 ): DragGroup[] => {
 	const groups = new Map<string, DragGroup>();
 	for (const target of targets) {
-		const sourceFrame = getCanvasKeyframeSourceFrame({
+		const sourceFrame = getEditorKeyframeSourceFrame({
 			track: target.track,
 			propStatus: target.propStatus,
 			frame: target.frame,
@@ -96,53 +96,53 @@ const groupCanvasKeyframeDragTargets = (
 
 /**
  * Moves keyframes along the timeline with the pointer. The moved positions
- * are previewed through `overrides` and reported once the pointer is
+ * are previewed through `optimisticValues` and reported once the pointer is
  * released. Returns a function that cancels the gesture.
  */
-export const startCanvasKeyframeDrag = ({
+export const startEditorKeyframeDrag = ({
 	event,
 	captureTarget,
 	targets,
 	pixelsPerFrame,
 	durationInFrames,
-	overrides,
+	optimisticValues,
 	onDragStart,
 	onDragMove,
 	onDragEnd,
 }: {
 	readonly event: Pick<PointerEvent, 'button' | 'pointerId' | 'clientX'>;
 	readonly captureTarget: Element;
-	readonly targets: readonly CanvasKeyframeDragTarget[];
+	readonly targets: readonly EditorKeyframeDragTarget[];
 	/** The width of one composition frame on the timeline. */
 	readonly pixelsPerFrame: number;
 	readonly durationInFrames: number;
-	readonly overrides: CanvasOverridesController;
+	readonly optimisticValues: EditorOptimisticValuesController;
 	readonly onDragStart: (() => void) | null;
 	/** Called with the previewed movement in composition frames whenever it changes. */
 	readonly onDragMove: ((delta: number) => void) | null;
-	readonly onDragEnd: (end: CanvasKeyframeDragEnd) => void;
+	readonly onDragEnd: (end: EditorKeyframeDragEnd) => void;
 }): (() => void) => {
-	const groups = groupCanvasKeyframeDragTargets(targets);
+	const groups = groupEditorKeyframeDragTargets(targets);
 	const moveTargets = groups.flatMap((group) => group.targets);
 	const startClientX = event.clientX;
 	let dragged = false;
 	let lastDelta = 0;
 	let previewed = false;
 
-	const clearOverrides = () => {
+	const clearOptimisticValues = () => {
 		if (!previewed) {
 			return;
 		}
 
 		previewed = false;
 		for (const group of groups) {
-			overrides.clear(group.nodePathInfo);
+			optimisticValues.clear(group.nodePathInfo);
 		}
 	};
 
 	const canMove = (delta: number) =>
 		groups.every((group) =>
-			canMoveCanvasKeyframes({targets: group.targets, delta}),
+			canMoveEditorKeyframes({targets: group.targets, delta}),
 		);
 
 	return startCapturedPointerSession({
@@ -150,7 +150,7 @@ export const startCanvasKeyframeDrag = ({
 		captureTarget,
 		onMove: (moveEvent) => {
 			const clientXDelta = moveEvent.clientX - startClientX;
-			if (!dragged && Math.abs(clientXDelta) < canvasKeyframeDragThresholdPx) {
+			if (!dragged && Math.abs(clientXDelta) < editorKeyframeDragThresholdPx) {
 				return;
 			}
 
@@ -177,17 +177,20 @@ export const startCanvasKeyframeDrag = ({
 			// A move that cannot be applied shows the keyframes at their original
 			// positions until the pointer moves on.
 			if (!canMove(delta)) {
-				clearOverrides();
+				clearOptimisticValues();
 				onDragMove?.(0);
 				return;
 			}
 
 			previewed = true;
 			for (const group of groups) {
-				overrides.set(
+				optimisticValues.set(
 					group.nodePathInfo,
 					group.key,
-					getMovedCanvasKeyframeOverride({targets: group.targets, delta}),
+					getMovedEditorKeyframeOptimisticValue({
+						targets: group.targets,
+						delta,
+					}),
 				);
 			}
 
@@ -198,20 +201,20 @@ export const startCanvasKeyframeDrag = ({
 			const moved =
 				dragged && released && lastDelta !== 0 && canMove(lastDelta);
 			if (!moved) {
-				clearOverrides();
+				clearOptimisticValues();
 				onDragEnd({changes: [], delta: 0, dragged, released});
 				return;
 			}
 
 			onDragEnd({
 				changes: groups.map(
-					(group): CanvasKeyframeChange => ({
+					(group): EditorKeyframeChange => ({
 						nodePathInfo: group.nodePathInfo,
 						key: group.key,
 						schema: group.schema,
 						operation: {
 							type: 'move',
-							moves: getCanvasKeyframeMoves(group.targets, lastDelta),
+							moves: getEditorKeyframeMoves(group.targets, lastDelta),
 						},
 					}),
 				),

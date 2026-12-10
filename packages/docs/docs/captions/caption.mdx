@@ -21,7 +21,7 @@ By using this standard data structure, you can use many APIs from Remotion that 
 - Layouting: Creating pages using [`createTikTokStyleCaptions()`](/docs/captions/create-tiktok-style-captions) or [`fillTextBox()`](/docs/layout-utils/fill-text-box)
 - [Editing](/docs/captions/editing): Edit captions interactively in the Studio
 - [Styling](/docs/captions/styling): Use existing caption [style presets](/elements/#element-category-captions)
-- Serializing: To a `.srt` file using [`serializeSrt()`](/docs/captions/serialize-srt)
+- Serializing: To a `.srt` file using [`serializeSrt()`](/docs/captions/serialize-srt) or a `.vtt` file using [`serializeVtt()`](/docs/captions/serialize-vtt)
 - Agent-readiness: The <Skill>/remotion-captions</Skill> skill is designed around this type.
 
 ## Fields
@@ -65,7 +65,7 @@ _boolean_
 
 When `true`, forces a page break after this caption.
 
-[`createTikTokStyleCaptions()`](/docs/captions/create-tiktok-style-captions) ends the current page after this caption, so the next caption starts a new page. [`serializeSrt()`](/docs/captions/serialize-srt) starts a new subtitle cue.
+[`createTikTokStyleCaptions()`](/docs/captions/create-tiktok-style-captions) ends the current page after this caption, so the next caption starts a new page. [`serializeSrt()`](/docs/captions/serialize-srt) and [`serializeVtt()`](/docs/captions/serialize-vtt) start a new subtitle cue.
 
 This field does not change caption timing. When it is `false` or omitted, page breaks are determined automatically.
 

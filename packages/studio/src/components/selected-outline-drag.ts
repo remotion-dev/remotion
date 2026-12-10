@@ -1,5 +1,5 @@
 import {
-	CanvasInternals,
+	EditorInternals,
 	type CanvasOutlineDragChange,
 	type CanvasOutlineKeyframedDragChange,
 	type CanvasOutlineStaticDragChange,
@@ -100,8 +100,8 @@ export const getSelectedOutlineActiveSchema = ({
 // rotation, crop and transform-origin editing on top.
 export const {
 	isCanvasOutlineDragPastThreshold: isSelectedOutlineDragPastThreshold,
-	clearCanvasOutlineDragOverrides: clearSelectedOutlineDragOverrides,
-}: typeof CanvasInternals = CanvasInternals;
+	clearCanvasOutlineOptimisticValues: clearSelectedOutlineDragOverrides,
+}: typeof EditorInternals = EditorInternals;
 
 export type SelectedOutlineStaticDragChange = CanvasOutlineStaticDragChange;
 export type SelectedOutlineKeyframedDragChange =

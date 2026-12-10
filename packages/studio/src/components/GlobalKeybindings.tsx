@@ -8,6 +8,7 @@ import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {getPreviewFileType} from '../helpers/get-preview-file-type';
 import {pickColor} from '../helpers/pick-color';
 import {getStudioAskAIEnabled} from '../helpers/studio-runtime-config';
+import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {timelineNodePathInfoToKey} from '../helpers/timeline-node-path-key';
 import {useKeybinding} from '../helpers/use-keybinding';
 import {CheckerboardContext} from '../state/checkerboard';
@@ -17,6 +18,7 @@ import {EditorShowPixelGridContext} from '../state/editor-pixel-grid';
 import {EditorShowRulersContext} from '../state/editor-rulers';
 import {EditorSnappingContext} from '../state/editor-snapping';
 import {SetSelectedModalContext} from '../state/modals';
+import {SidebarContext} from '../state/sidebar';
 import {Transform3DModeStateContext} from '../state/transform-3d-mode';
 import {askAiModalRef} from './AskAiModal';
 import {useCompositionNavigation} from './CompositionSelector';
@@ -46,6 +48,7 @@ const hasOwnProperty = (obj: object, key: string) =>
 export const GlobalKeybindings: React.FC = () => {
 	const calculateTimeline = useTimelineCalculator();
 	const keybindings = useKeybinding();
+	const {selectedSidebarPanel} = useContext(SidebarContext);
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const {setCheckerboard} = useContext(CheckerboardContext);
@@ -222,12 +225,12 @@ export const GlobalKeybindings: React.FC = () => {
 			event: 'keydown',
 			action: 'quickSwitcher',
 			callback: () => {
+				const panel = getStudioExperimentalNewLayout()
+					? selectedSidebarPanel
+					: explorerSidebarTabs.current?.getSelectedPanel();
 				setSelectedModal({
 					type: 'quick-switcher',
-					mode:
-						explorerSidebarTabs.current?.getSelectedPanel() === 'assets'
-							? 'assets'
-							: 'compositions',
+					mode: panel === 'assets' ? 'assets' : 'compositions',
 					invocationTimestamp: Date.now(),
 					assetSelection: null,
 					compositionSelection: null,
@@ -404,6 +407,7 @@ export const GlobalKeybindings: React.FC = () => {
 		keybindings,
 		openRenderModal,
 		selectSequenceProp,
+		selectedSidebarPanel,
 		setCheckerboard,
 		setEditorSnapping,
 		setSelectedModal,
