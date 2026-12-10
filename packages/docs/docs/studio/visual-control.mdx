@@ -10,9 +10,9 @@ crumb: '@remotion/studio'
 Starting in v4.0.550, `visualControl(key, value, schema?)` returns `value` unchanged in every environment and logs a warning on the first call. The Visual Controls section has been removed from the Studio.
 :::
 
-Replace each call with its second argument. For example, replace `visualControl('rotation', 180)` with `180`. You can also remove the optional schema and the `visualControl` import.
-
-To edit composition props in the Studio, use the [Props Editor](/docs/visual-editing). To make HTML or SVG elements editable in the preview, use [`Interactive`](/docs/interactive).
+This feature was removed, never making it to stable. `visualControl` now simply passes through the value you give it.  
+Remove `visualControl()` calls from your code.  
+To make HTML or SVG elements editable in the preview, use [`Interactive`](/docs/interactive).
 
 ## See also
 
