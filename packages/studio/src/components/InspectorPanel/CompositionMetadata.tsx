@@ -42,9 +42,6 @@ import {detailLabel, detailRow, detailsContainer} from './styles';
 
 const compositionMetadataContainer: React.CSSProperties = {
 	...detailsContainer,
-	columnGap: 12,
-	display: 'grid',
-	gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
 	paddingBottom: 4,
 	paddingTop: 0,
 };
