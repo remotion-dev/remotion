@@ -1,0 +1,78 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-multi-selection.png
+title: Multi-selection
+crumb: SDK
+---
+
+The SDK selects several items at once. [`controller.selection`](/docs/sdk/create-editor-controller#selection) holds an ordered list of `selectedItems` and one `anchor`. The [`<Canvas>`](/docs/sdk/canvas) and every panel of your application that calls `select()` change the same selection.
+
+Marquee (rubber-band) selection, select-all and editing a property of several items at once are not part of the SDK. Your application builds them.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## What a click does
+
+[`select(item, {shiftKey, toggleKey}, allSelectableItems)`](/docs/sdk/create-editor-selection-controller#select) applies a click:
+
+- A plain click replaces the selection with the clicked item and makes it the anchor.
+- With `shiftKey`, the items from the anchor to the clicked item are selected. Only items of the same type as the clicked item count, in the order of `allSelectableItems`. The anchor stays.
+- With `toggleKey`, the clicked item is added or removed. Selected items of an incompatible type are dropped.
+
+Items are compatible when they have the same type. In addition, a prop of a sequence can be selected together with a prop of an effect, and a keyframe together with an easing segment. A guide is always selected alone.
+
+## Range selection in a timeline or layer list
+
+Pass the items in the order in which they appear on screen as `allSelectableItems`, and map Command and Ctrl to `toggleKey`. This is how [`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) selects a layer in its timeline:
+
+```tsx title="timeline.tsx (template code, simplified)"
+const select = (event: React.MouseEvent) =>
+  controller.selection.select(
+    layer.selectionItem,
+    {shiftKey: event.shiftKey, toggleKey: event.metaKey || event.ctrlKey},
+    layers.map((item) => item.selectionItem),
+  );
+```
+
+If the anchor or the clicked item is not in `allSelectableItems`, Shift-click selects only the clicked item.
+
+## On the canvas
+
+The `<Canvas>` draws an outline around every selected element.
+
+- Shift-click selects a range of layers in the order of the timeline tracks. Command-click or Ctrl-click toggles a layer.
+- A click with Shift, Command or Ctrl only changes the selection. It does not start a drag.
+- If [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) is set, dragging a selected outline moves all movable selected elements, and the arrow keys nudge them. An element that is rendered several times from the same JSX element moves once.
+- Pressing inside a selected outline also drags the whole selection. If the pointer does not move, the pressed layer is selected on release.
+- Escape or a click on empty canvas space clears the selection.
+
+## Setting the selection from code
+
+[`setSelectedItems(items)`](/docs/sdk/create-editor-selection-controller#setselecteditems) replaces the selection and makes the last item the anchor. Use it for select-all or to select the result of an operation. The template selects every layer on Command+A or Ctrl+A:
+
+```tsx title="actions.ts (template code, simplified)"
+controller.selection.setSelectedItems(layers.map((layer) => layer.selectionItem));
+```
+
+[`setSnapshot()`](/docs/sdk/create-editor-selection-controller#setsnapshot) replaces both the items and the anchor, for example to restore a saved selection.
+
+## Acting on several items
+
+Two SDK functions take a multi-selection:
+
+- [`getEditorSequenceReorderSelection()`](/docs/sdk/get-editor-sequence-reorder-selection) returns all selected sequences when a timeline drag starts on one of them.
+- [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag) moves a list of keyframes together.
+
+Deleting, duplicating and editing a property of several items are done by your application with [`@remotion/codemods`](/docs/codemods). The template duplicates, splits and deletes all selected layers with [`duplicateNodes()`](/docs/codemods/duplicate-nodes), [`splitSequences()`](/docs/codemods/split-sequences) and [`deleteNodes()`](/docs/codemods/delete-nodes).
+
+## See also
+
+- [`createEditorSelectionController()`](/docs/sdk/create-editor-selection-controller)
+- [`useEditorSelection()`](/docs/sdk/use-editor-selection)
+- [`getEditorSelectionItemKey()`](/docs/sdk/get-editor-selection-item-key)
+- [`<Canvas>`](/docs/sdk/canvas)
+- [`getEditorSequenceReorderSelection()`](/docs/sdk/get-editor-sequence-reorder-selection)
+- [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag)
