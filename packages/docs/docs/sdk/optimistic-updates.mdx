@@ -14,7 +14,9 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 ## Previewing a value
 
-Set the value with [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues) in the control that the user changes, for example a slider in your inspector. Clear it once the changed code is mounted.
+For gestures on the canvas, `<Canvas>` sets the value itself and reports the change through [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted). `<Canvas>` does not know about the controls of your application, such as a slider in your inspector. There, set the value with [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues) while the user changes it.
+
+In both cases, clear the value once the changed code is mounted.
 
 ```tsx twoslash title="opacity-slider.tsx"
 // @moduleResolution: bundler
