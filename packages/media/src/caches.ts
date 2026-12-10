@@ -198,7 +198,7 @@ export const useRenderMediaCache = (
 				return;
 			}
 
-			mediaSources.claimSource?.(src);
+			mediaSources.claimSource(src);
 		}
 
 		return cache.mountSource(src);

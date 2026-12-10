@@ -48,7 +48,7 @@ test('the main tab waits for the last worker using a media source', async () => 
 				}
 			},
 		};
-		worker.claimSource!(src);
+		worker.claimSource(src);
 		await claimed.promise;
 
 		mainMounted = true;

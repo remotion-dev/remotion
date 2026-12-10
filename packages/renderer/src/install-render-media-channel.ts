@@ -1,3 +1,5 @@
+import type {_InternalTypes} from 'remotion';
+
 // Executed in each Chromium document before the composition bundle loads.
 export const installRenderMediaChannel = (
 	groupId: string,
@@ -9,9 +11,9 @@ export const installRenderMediaChannel = (
 		return;
 	}
 
-	const mediaSources: NonNullable<Window['remotion_renderMediaSources']> = {
+	const mediaSources: _InternalTypes['RenderMediaSources'] = {
 		cache: null,
-		claimSource: null,
+		claimSource: () => {},
 		onFrameReady: () => mediaSources.cache?.flushMountedSources(),
 	};
 	window.remotion_renderMediaSources = mediaSources;

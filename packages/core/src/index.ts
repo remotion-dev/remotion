@@ -51,6 +51,16 @@ export type VideoConfigWithSerializedProps = Omit<
 	serializedResolvedPropsWithCustomSchema: string;
 };
 
+type RenderMediaSources = {
+	cache: {
+		flushMountedSources: () => void;
+		takeMountedSources: () => {mounted: string[]; released: string[]} | null;
+		setSourceMountedByRenderTabs: (src: string, mounted: boolean) => void;
+	} | null;
+	claimSource: (src: string) => void;
+	onFrameReady: () => void;
+};
+
 declare global {
 	interface Window {
 		remotion_renderReady: boolean;
@@ -102,23 +112,7 @@ declare global {
 		) => void;
 		remotion_puppeteerTimeout: number;
 		remotion_broadcastChannel: BroadcastChannel | undefined;
-		remotion_renderMediaSources:
-			| {
-					cache: {
-						flushMountedSources: () => void;
-						takeMountedSources: () => {
-							mounted: string[];
-							released: string[];
-						} | null;
-						setSourceMountedByRenderTabs: (
-							src: string,
-							mounted: boolean,
-						) => void;
-					} | null;
-					claimSource: ((src: string) => void) | null;
-					onFrameReady: () => void;
-			  }
-			| undefined;
+		remotion_renderMediaSources: RenderMediaSources | undefined;
 		remotion_inputProps: string;
 		remotion_envVariables: string;
 		remotion_isMainTab: boolean;
@@ -367,6 +361,7 @@ addSequenceStackTraces(Composition);
 addSequenceStackTraces(Folder);
 
 export type _InternalTypes = {
+	RenderMediaSources: RenderMediaSources;
 	AnyComposition: AnyComposition;
 	TFolder: TFolder;
 	BundleCompositionState: BundleCompositionState;
