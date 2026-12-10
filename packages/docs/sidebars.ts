@@ -2196,6 +2196,10 @@ const sidebars: SidebarsConfig = {
 				'sdk/selectable-items',
 				'sdk/assets',
 				'sdk/compositions',
+				'sdk/parameterization',
+				'sdk/fonts',
+				'sdk/layers',
+				'sdk/effects',
 			],
 		},
 		{
