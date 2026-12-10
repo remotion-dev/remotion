@@ -25,6 +25,8 @@ A `toneFrequency` of 0.5 would lower the pitch by half, and a `toneFrequency` of
 
 The value must stay constant for each audio or video asset. Animating or keyframing `toneFrequency` is not supported.
 
+From v4.0.550, `<Audio>` and `<Video>` from `@remotion/media` throw an error if the value changes over time. The `@remotion/valid-tone-frequency` rule of [`@remotion/eslint-plugin`](/docs/eslint-plugin) reports values that depend on [`useCurrentFrame()`](/docs/use-current-frame).
+
 <Tabs groupId="media-type">
 <TabItem value="video" label="Video">
 

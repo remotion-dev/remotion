@@ -207,6 +207,8 @@ Playing audio in reverse is not supported.
 Changing `playbackRate` also changes the audio pitch by default. Pass [`preservePitch={true}`](#preservepitch) to preserve the original pitch.
 :::
 
+The value must not change over time. From v4.0.550, changing it over time, for example based on [`useCurrentFrame()`](/docs/use-current-frame), throws an error. To use a different speed for each section, see [Different segments at different speeds](/docs/videos/different-segments-at-different-speeds).
+
 ### `loop?`
 
 Makes the audio loop indefinitely.
@@ -228,6 +230,8 @@ When [`loop`](#loop) is enabled, `"repeat"` (default) resets the callback frame 
 
 It has no effect on numeric `volume` values, including `volume={interpolate(frame, ...)}`.
 
+The value must not change over time. From v4.0.550, changing it over time throws an error.
+
 ### `preservePitch?`<AvailableFrom v="4.0.538" />
 
 Preserves the audio pitch when changing [`playbackRate`](#playbackrate), including playback speed inherited from parent [`<Sequence>`](/docs/sequence#playbackrate) components. Defaults to `false`. Applies during preview, [server-side rendering](/docs/ssr), and [client-side rendering](/docs/client-side-rendering).
@@ -243,7 +247,7 @@ export const MyComposition = () => (
 
 The default retains the existing behavior of the Mediabunny and WebCodecs path: for example, `playbackRate={2}` doubles the pitch. Set `preservePitch={true}` to change speed without changing pitch. If you already compensate for speed with `toneFrequency`, remove that compensation when enabling `preservePitch` to avoid applying it twice.
 
-[`toneFrequency`](#tonefrequency) remains an independent pitch multiplier. For example, `toneFrequency={0.8}` lowers the pitch by 20% even when preserving pitch at a different speed. Keep `preservePitch` and the authored playback speed constant for each asset during rendering.
+[`toneFrequency`](#tonefrequency) remains an independent pitch multiplier. For example, `toneFrequency={0.8}` lowers the pitch by 20% even when preserving pitch at a different speed. Keep `preservePitch` and the authored playback speed constant for each asset. From v4.0.550, changing `preservePitch` over time throws an error.
 
 This prop controls speed changes authored in the composition. Pitch preservation for the Studio's viewing speed is controlled separately by [the Studio setting](/docs/options/preserve-pitch-on-playback), which defaults to `true`. In the [`<Player>`](/docs/player/player), use [its `preservePitch` prop](/docs/player/player#preservepitch), which defaults to `false`.
 
@@ -350,7 +354,7 @@ Accepts a number between `0.01` and `2`, where `1` represents the original pitch
 
 A `toneFrequency` of 0.5 would lower the pitch by half, and a `toneFrequency` of `1.5` would increase the pitch by 50%.
 
-The value must stay constant for each audio or video asset. Animating or keyframing `toneFrequency` is not supported.
+The value must stay constant for each audio or video asset. Animating or keyframing `toneFrequency` is not supported. From v4.0.550, changing it over time throws an error.
 
 Works during preview and server-side rendering. [Client-side rendering](/docs/client-side-rendering/) is supported from v4.0.523.
 
