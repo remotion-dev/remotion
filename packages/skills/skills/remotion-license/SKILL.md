@@ -58,10 +58,18 @@ If Remotion MCP is installed:
 
 ### Add license keys to the project
 
-After a license has been purchased, the license public key should be added to the project:
+After a license has been purchased, add its public key to the project's `remotion.config.ts`. Replace the placeholder below with the returned `publicLicenseKey`.
 
 ```tsx
 Config.setPublicLicenseKey('rm_pub_...');
 ```
 
-If the Remotion MCP server is installed, then use the `get_license_keys` tool and write the public key in plaintext to `remotion.config.ts`.
+#### Remotion MCP server
+
+Call `list_projects` to find the intended project, then call `get_license_keys` with its `id` as `projectId`.
+
+#### Through a browser
+
+Open the [Remotion Dashboard](https://www.remotion.dev/dashboard) in a WebMCP-capable browser and sign in as described above. Call the tab's `list_projects` to find the intended project, then call `get_license_keys` with its `projectSlug`.
+
+Both tools return `publicLicenseKey` and `licenseKeysPageUrl`. If the public key is `null`, leave the config as it is and direct the user to the returned page. For server-side rendering, the user can copy their private key from that page into their server environment.
