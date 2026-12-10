@@ -4,7 +4,7 @@ title: Optimistic updates
 crumb: SDK
 ---
 
-An optimistic update shows a new prop value on the mounted composition before the edited source code is compiled. The SDK shows the value through [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues). Your application writes the value to the source and clears the preview after the new code is mounted, as described in [Applying changes](/docs/sdk/applying-changes).
+An edit only shows on the canvas after the changed code is compiled and mounted. An optimistic update shows the new value of a prop right away, so that a drag or a color picker does not lag behind.
 
 :::warning
 
@@ -12,36 +12,61 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 :::
 
-## When a value can be previewed
+## Previewing a value
 
-A call to `controller.optimisticValues.set(nodePathInfo, key, value)` shows up on the canvas if:
+Set the value with [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues) while the user changes it. Clear it once the changed code is mounted.
 
-- A [`<Canvas>`](/docs/sdk/canvas) wraps the `<Player>`. Without it, `set()` and `clear()` do nothing.
-- The node path of the element is registered with [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths). Afterwards, the tracks and selection items of the element carry the `nodePathInfo` to pass.
+```ts twoslash title="preview-opacity.ts"
+// @moduleResolution: bundler
+import type {EditorController, TimelineTrackData} from '@remotion/sdk';
+declare const controller: EditorController;
+declare const saveOpacity: (track: TimelineTrackData, value: number) => Promise<void>;
+// ---cut---
+// While the user drags a slider
+export const previewOpacity = (track: TimelineTrackData, value: number) => {
+  if (track.nodePathInfo) {
+    controller.optimisticValues.set(track.nodePathInfo, 'style.opacity', {type: 'static', value});
+  }
+};
 
-The preview does not check how the prop is written in the source. It also shows values that a codemod cannot write, for example for a prop whose value is computed.
+// When the user releases it
+export const commitOpacity = async (track: TimelineTrackData, value: number) => {
+  // Writes the source and resolves once the new code is mounted
+  await saveOpacity(track, value);
+
+  if (track.nodePathInfo) {
+    controller.optimisticValues.clear(track.nodePathInfo);
+  }
+};
+```
+
+[Editing properties](/docs/sdk/editing-properties#step-3-preview-and-save-the-value) shows the part that writes the source.
+
+If the value is cleared before the new code is mounted, the canvas shows the old value for a moment. If saving fails or the user cancels, clear right away.
+
+## If nothing shows
+
+`set()` has no effect unless:
+
+- A [`<Canvas>`](/docs/sdk/canvas) wraps the `<Player>`.
+- The layer is [linked to its source](/docs/sdk/adding-to-your-app#link-layers-to-source-code). Only then does a track have a `nodePathInfo`.
+
+## What the SDK previews by itself
+
+| Gesture                                                                                     | Sets the value | Your application clears it                                      |
+| ------------------------------------------------------------------------------------------- | -------------- | --------------------------------------------------------------- |
+| Moving or nudging an element on the `<Canvas>`                                              | Yes            | After [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) |
+| Dragging keyframes with [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag) | Yes            | After the change is saved                                       |
+| Everything else, such as an inspector field or a trim handle                                | No             | Yes                                                             |
+
+If a gesture ends without a change, the SDK clears the value itself.
 
 ## What cannot be previewed
 
-Adding, deleting, duplicating, reordering and splitting elements, and changing the parameters of [effects](/docs/effects/api), have no optimistic update. These changes appear only after the new code is mounted.
-
-## Who sets and clears the values
-
-| Source                                                                                              | Sets the value              | Clears the value                                              |
-| --------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------- |
-| Moving or nudging an outline in `<Canvas>`                                                          | Yes                         | When the gesture ends without a change                        |
-| [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag)                                 | Yes                         | When the drag is cancelled, did not move or cannot be applied |
-| [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value) | No, it only returns a value | No                                                            |
-| Controls of your application, such as an inspector field or a trim handle                           | Your application            | Your application                                              |
-
-If the codemod fails or changes nothing, clear right away so that the preview returns to the value from the source.
-
-[`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) defers the clear with `clearAtSourceVersion()` in its `createSourceVersionTracker()`. This is template code, not SDK API. The template numbers each version of the project files, and the clear runs once the preview mounts the version that contains the edit.
+Adding, deleting, duplicating, reordering and splitting layers and changing the parameters of [effects](/docs/effects/api) show only after the new code is mounted.
 
 ## See also
 
-- [Applying changes](/docs/sdk/applying-changes)
+- [Turning changes into code](/docs/sdk/applying-changes)
+- [Editing properties](/docs/sdk/editing-properties)
 - [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues)
-- [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) of `<Canvas>`
-- [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag)
-- [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value)
