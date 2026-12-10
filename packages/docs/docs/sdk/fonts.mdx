@@ -1,0 +1,158 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-fonts.png
+title: Fonts
+crumb: SDK
+---
+
+The SDK has no font picker and loads no fonts. Your application builds the picker from [`@remotion/google-fonts`](/docs/google-fonts), [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues) and [`updateNodeProps()`](/docs/codemods/update-node-props).
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+This page builds a picker for the font of a layer. It previews a font on the canvas and saves it together with the code that loads it, so that the compiled video shows the same font.
+
+## Installation
+
+Install `@remotion/google-fonts` in your application, on the same version as the other Remotion packages:
+
+<Installation pkg="@remotion/google-fonts" />
+
+## Step 1: Find font fields
+
+[`sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols) of a track holds the [interactivity schema](/docs/interactivity-schema) of the layer. A field with [`type: 'font-family'`](/docs/interactivity-schema#font-family) takes a CSS font family string. Show the font picker for these fields.
+
+[`<AbsoluteFill>`](/docs/absolute-fill) and text elements of [`<Interactive>`](/docs/interactive) such as `<Interactive.Div>` have such a field under the key `style.fontFamily`.
+
+```ts title="font-fields.ts"
+const fontKeys = Object.entries(track.sequence.controls?.schema ?? {})
+  .filter(([, field]) => field.type === 'font-family')
+  .map(([key]) => key);
+```
+
+Font family fields are not keyframable. The value is the same for the whole duration of the layer.
+
+## Step 2: List fonts
+
+[`getAvailableFonts()`](/docs/google-fonts/get-available-fonts) returns the `fontFamily` and `importName` of every Google Font. That is enough to render the list.
+
+The metadata of a font is only downloaded when its `load()` function is called. Call it for the font that is hovered or chosen, not for the whole list. `load()` uses a dynamic `import()`, so `@remotion/google-fonts` has to be bundled as an ES module.
+
+[`getInfo()`](/docs/google-fonts/get-info) of the loaded module lists the styles, weights and subsets of the font. `loadFont()` downloads the files of the weights and subsets that it is given, and of all of them if none are given. This example picks one style, all of its weights and one subset:
+
+```ts title="get-font-selection.ts"
+import {getAvailableFonts} from '@remotion/google-fonts';
+
+export type Font = ReturnType<typeof getAvailableFonts>[number];
+
+export const getFontSelection = async (font: Font) => {
+  const loaded = await font.load();
+  const info = loaded.getInfo();
+
+  const style = 'normal' in info.fonts ? 'normal' : Object.keys(info.fonts)[0];
+  const weights = Object.keys(info.fonts[style]);
+  const subsets = info.subsets.includes('latin') ? ['latin'] : [info.subsets[0]];
+
+  return {loaded, style, weights, subsets};
+};
+```
+
+The list of [`getAvailableFonts()`](/docs/google-fonts/get-available-fonts) is part of your bundle. [Build a Google Font picker](/docs/font-picker) has shorter lists of the most popular fonts.
+
+## Step 3: Preview the font
+
+The composition runs in the preview iframe, not in the page of the picker. A font loaded into the page of the picker is not available to the composition, and the canvas shows a fallback font.
+
+Pass the document of the iframe to `loadFont()`, then show the font with an optimistic value:
+
+```ts title="preview-font.ts"
+import {getFontSelection, type Font} from './get-font-selection';
+
+export const previewFont = async (font: Font) => {
+  const {loaded, style, weights, subsets} = await getFontSelection(font);
+
+  await loaded
+    .loadFont(style, {
+      weights,
+      subsets,
+      document: iframe.contentDocument!,
+    })
+    .waitUntilDone();
+
+  controller.optimisticValues.set(track.nodePathInfo!, 'style.fontFamily', {
+    type: 'static',
+    value: font.fontFamily,
+  });
+};
+
+export const cancelPreview = () => {
+  controller.optimisticValues.clear(track.nodePathInfo!);
+};
+```
+
+The source is unchanged. Call `cancelPreview()` when the picker closes without a choice.
+
+## Step 4: Save the font
+
+Pass the font to [`updateNodeProps()`](/docs/codemods/update-node-props) with the [`googleFont`](/docs/codemods/update-node-props#googlefont) option:
+
+```ts title="save-font.ts"
+import {applyCodemodChanges, updateNodeProps} from '@remotion/codemods';
+import {getFontSelection, type Font} from './get-font-selection';
+
+export const saveFont = async (font: Font) => {
+  const {style, weights, subsets} = await getFontSelection(font);
+  const project = {rootDir: '/', files};
+  const {absolutePath, nodePath} = track.nodePathInfo!.sequenceSubscriptionKey;
+
+  const result = updateNodeProps({
+    project,
+    node: {filePath: absolutePath, nodePath},
+    updates: [
+      {
+        key: 'style.fontFamily',
+        value: font.fontFamily,
+        defaultValue: null,
+        googleFont: {
+          fontFamily: font.fontFamily,
+          importName: font.importName,
+          style,
+          weights,
+          subsets,
+        },
+      },
+    ],
+  });
+  files = applyCodemodChanges(project, result.changes).files;
+
+  // Store and compile the files, wait until the canvas shows them
+  await commit(files);
+  controller.optimisticValues.clear(track.nodePathInfo!);
+};
+```
+
+Besides the prop, the codemod adds the import of the font and a call that loads it:
+
+```tsx title="src/Video.tsx"
+import {loadFont as loadRoboto} from '@remotion/google-fonts/Roboto';
+
+loadRoboto('normal', {
+  weights: ['100', '200', '300', '400', '500', '600', '700', '800', '900'],
+  subsets: ['latin'],
+});
+```
+
+When the user picks another font, the codemod removes the call and the import that it generated for the previous font, unless the file still uses that font.
+
+The compiled project resolves `@remotion/google-fonts/Roboto` like other [npm imports](/docs/sdk/compiling-projects#dependencies-and-assets). Clear the optimistic value only after the new code is mounted, as described in [Turning changes into code](/docs/sdk/applying-changes).
+
+## See also
+
+- [Build a Google Font picker](/docs/font-picker)
+- [`loadFont()`](/docs/google-fonts/load-font)
+- [`updateNodeProps()`](/docs/codemods/update-node-props)
+- [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues)
+- [Interactivity schema: `font-family`](/docs/interactivity-schema#font-family)
+- [Turning changes into code](/docs/sdk/applying-changes)
