@@ -7968,6 +7968,15 @@ export const articles = [
 		slug: 'sdk',
 	},
 	{
+		id: 'sdk/adding-elements',
+		title: 'Adding elements',
+		relativePath: 'docs/sdk/adding-elements.mdx',
+		compId: 'articles-docs-sdk-adding-elements',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/adding-elements',
+	},
+	{
 		id: 'sdk/adding-to-your-app',
 		title: 'Adding the SDK to your app',
 		relativePath: 'docs/sdk/adding-to-your-app.mdx',
