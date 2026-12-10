@@ -5,9 +5,9 @@ sidebar_label: Compositions
 crumb: SDK
 ---
 
-The SDK mounts one composition at a time and has no API that lists compositions. Your application reads the list from the source code of the Root file, the file that registers the [`<Composition>`](/docs/composition) and [`<Still>`](/docs/still) elements, and changes it with [`@remotion/codemods`](/docs/codemods).
+The SDK mounts one composition at a time and has no API that lists compositions. Your application reads the list from the source code of the Root file, the file that registers the [`<Composition>`](/docs/composition) and [`<Still>`](/docs/still) elements, and changes it with [`@remotion/codemods`](/docs/codemods). Folders are Remotion's [`<Folder>`](/docs/folder) elements in the same file; the SDK has no folder model of its own.
 
-This page builds a compositions panel: a tree of compositions and folders, where clicking a composition mounts it and the user can move compositions between folders.
+This page builds a compositions panel: a tree of compositions and folders, where clicking a composition mounts it and the user can rearrange compositions and folders.
 
 :::warning
 
@@ -19,6 +19,8 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 [`getNodes()`](/docs/codemods/get-nodes) returns every JSX element of a file. Keep the elements whose `componentIdentity` is a composition, a still or a [`<Folder>`](/docs/folder), and read their props with [`getNodeProps()`](/docs/codemods/get-node-props).
 
+`componentIdentity` is resolved from the import of the element, for example `dev.remotion.remotion.Composition` for `Composition` from `remotion`, so renamed imports still match. It is `null` for elements that are not imported from a Remotion package.
+
 This function is shortened from [`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter). It is template code, not SDK API.
 
 ```ts title="get-registrations.ts"
@@ -29,35 +31,38 @@ const identities = ['dev.remotion.remotion.Composition', 'dev.remotion.remotion.
 export const getRegistrations = (project: CodemodProject, rootFile: string) => {
   return getNodes({project, filePath: rootFile})
     .filter((node) => identities.includes(node.componentIdentity ?? ''))
-    .map((node) => {
+    .flatMap((node) => {
       const isFolder = node.componentIdentity === 'dev.remotion.remotion.Folder';
-      const {props} = getNodeProps({
-        project,
-        node,
-        keys: isFolder ? ['name'] : ['id', 'width', 'height', 'fps', 'durationInFrames'],
-      });
       const key = isFolder ? 'name' : 'id';
+      const {props} = getNodeProps({project, node, keys: [key]});
       const value = props[key];
+      // 'static' means the prop is written as a literal; codeValue holds its value
+      if (value?.status !== 'static' || typeof value.codeValue !== 'string') {
+        return [];
+      }
 
-      return {
-        type: isFolder ? 'folder' : 'composition',
-        name: value?.status === 'static' ? value.codeValue : null,
-        nodePath: node.nodePath,
-        parentNodePath: node.parentNodePath,
-      };
+      return [
+        {
+          type: isFolder ? 'folder' : 'composition',
+          name: value.codeValue,
+          nodePath: node.nodePath,
+          parentNodePath: node.parentNodePath,
+        },
+      ];
     });
 };
 ```
 
-`parentNodePath` is the `nodePath` of the enclosing element. Follow it up to the closest folder to build the tree.
+Only values written as literals can be read. The template leaves out compositions and folders whose `id` or `name` is computed.
 
-Only values written as literals can be read. A composition whose `id` is computed has no name and the template leaves it out of the list. A computed `width` or `fps` reads as `null` in the template.
+A `nodePath` is an array; the template compares two of them with `JSON.stringify()`. `parentNodePath` is the `nodePath` of the closest enclosing element, which can be an element that is not in this list. Follow it up through all nodes from `getNodes()` to the closest folder to build the tree, and join the names of the enclosing folders with `/`, outermost first, to get each folder's `parentName`, which the move functions below take.
 
 ## Mount the selected composition
 
 The compiled Root file only registers the compositions. To show one, pass the compiled root and the ID of the selected composition to `observer.update()` of [`createBrowserCompositionObserver()`](/docs/browser-bundler/create-browser-composition-observer):
 
 ```ts title="preview.ts"
+// observer: created once with createBrowserCompositionObserver()
 observer.update({
   root,
   compositionId: selectedId,
@@ -65,15 +70,15 @@ observer.update({
 });
 ```
 
-`onChange` reports this one composition with its component, props and dimensions, which go into the `<Player>` inside the [`<Canvas>`](/docs/sdk/canvas). If no composition has this ID, or two compositions share it, `onError` is called.
+When the user selects another composition, call `observer.update()` again with the new ID. `inputProps: {}` keeps the default props of the composition.
+
+`onChange` reports this one composition with its component, props and dimensions, which go into the `<Player>` inside the [`<Canvas>`](/docs/sdk/canvas). If the Root file registers an ID twice, or no composition has the selected ID, `onError` is called and nothing mounts.
 
 [Compiling projects](/docs/sdk/compiling-projects) shows where `root` comes from, and [Mount a composition](/docs/sdk/adding-to-your-app#mount-a-composition) shows the `<Player>`.
 
-When the user selects another composition, call `observer.update()` again with the new ID. The template selects the first composition of the list when none is selected.
+## Rearrange compositions and folders
 
-## Move compositions into folders
-
-Folders are the [`<Folder>`](/docs/folder) elements in the Root file. The codemods identify a folder by its `name` and `parentName`, the slash-separated path of the folders around it, or `null` at the top level:
+The codemods identify a folder by its `name` and its `parentName` from the list above, or `null` at the top level:
 
 ```tsx title="src/Root.tsx"
 <Folder name="Social">
@@ -84,15 +89,12 @@ Folders are the [`<Folder>`](/docs/folder) elements in the Root file. The codemo
 </Folder>
 ```
 
-[`moveComposition()`](/docs/codemods/move-composition) and [`moveFolder()`](/docs/codemods/move-folder) move an item to a destination:
-
-- `{type: 'root'}`: to the top level.
-- `{type: 'folder', folder: {name, parentName}}`: into a folder.
-- `{type: 'before' | 'after', target}`: next to a composition (`{type: 'composition', compositionId}`) or a folder (`{type: 'folder', name, parentName}`).
+[`moveComposition()`](/docs/codemods/move-composition) and [`moveFolder()`](/docs/codemods/move-folder) move an item to the top level, into a folder, or before or after another composition or folder.
 
 ```ts title="move-to-folder.ts"
 import {applyCodemodChanges, moveComposition} from '@remotion/codemods';
 
+// project: {rootDir: '/', files}, as in Adding the SDK to your app
 const result = moveComposition({
   project,
   compositionFile: 'src/Root.tsx',
@@ -104,9 +106,9 @@ const next = applyCodemodChanges(project, result.changes);
 
 Store and compile the result as on [Turning changes into code](/docs/sdk/applying-changes). [`addFolder()`](/docs/codemods/add-folder) creates a new folder the same way.
 
-A move to the current parent returns no changes. These moves throw and leave the project unchanged:
+These moves throw and leave the project unchanged:
 
-- The composition, folder or target is not written directly inside another JSX element or fragment, for example because it is returned from a `.map()` callback or a function.
+- The moved composition or folder, or the `before`/`after` target, is not written directly inside another JSX element or fragment, for example because it is returned from a `.map()` callback.
 - A folder is moved into itself or into one of its subfolders.
 - The destination already has a folder with the same name.
 
@@ -115,10 +117,4 @@ A move to the current parent returns no changes. These moves throw and leave the
 - [Adding the SDK to your app](/docs/sdk/adding-to-your-app)
 - [Compiling projects](/docs/sdk/compiling-projects)
 - [Turning changes into code](/docs/sdk/applying-changes)
-- [`createBrowserCompositionObserver()`](/docs/browser-bundler/create-browser-composition-observer)
-- [`getNodes()`](/docs/codemods/get-nodes)
-- [`getNodeProps()`](/docs/codemods/get-node-props)
-- [`moveComposition()`](/docs/codemods/move-composition)
-- [`moveFolder()`](/docs/codemods/move-folder)
-- [`addFolder()`](/docs/codemods/add-folder)
 - [`<Folder>`](/docs/folder)
