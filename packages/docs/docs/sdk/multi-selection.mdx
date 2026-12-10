@@ -4,9 +4,9 @@ title: Multi-selection
 crumb: SDK
 ---
 
-The SDK selects several items at once. [`controller.selection`](/docs/sdk/create-editor-controller#selection) holds an ordered list of `selectedItems` and one `anchor`, the item that a Shift-click extends a range from. The [`<Canvas>`](/docs/sdk/canvas) and every panel of your application that calls `select()` change the same selection.
+Several items can be selected at once. [`controller.selection`](/docs/sdk/create-editor-controller#selection) holds the list, and the [`<Canvas>`](/docs/sdk/canvas) and the panels of your application change the same one.
 
-Marquee (rubber-band) selection, select-all and editing a property of several items at once are not part of the SDK. Your application builds them.
+Marquee selection, select-all and editing a property of several items at once are not part of the SDK. Your application builds them.
 
 :::warning
 
@@ -14,68 +14,55 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 :::
 
-## What a click does
+## Selecting several items
 
-A selection item has a `type`: a layer (`sequence`), a prop of a sequence, all effects of a sequence, one effect or a prop of it, a keyframe, an easing segment (the curve between two keyframes), or a guide.
+Shift-click selects a range and Command-click or Ctrl-click toggles an item, on the canvas and in every panel that calls `select()`. [Pointer events and selection](/docs/sdk/pointer-events-and-selection#modifier-keys) describes both.
 
-[`select(item, {shiftKey, toggleKey}, allSelectableItems)`](/docs/sdk/create-editor-selection-controller#select) applies a click:
+## What can be selected together
 
-- A plain click replaces the selection with the clicked item and makes it the anchor.
-- With `shiftKey`, the items from the anchor to the clicked item are selected, counting only items of the clicked type in the order of `allSelectableItems`. If the anchor has another type, the last selected item of the clicked type becomes the anchor. If there is none, Shift-click acts like a plain click.
-- With `toggleKey`, the clicked item is added or removed, and selected items that cannot be selected together with it are dropped. Only items of the same type can be selected together, plus props of a sequence with props of an effect, and keyframes with easing segments.
+Only items of the same type can be selected together, with two exceptions:
 
-A click on a guide always selects the guide alone.
+- Props of a sequence and props of an effect
+- Keyframes and easing segments, the curves between two keyframes
 
-## Calling select() from a timeline or layer list
-
-Pass the items in the order in which they appear on screen as `allSelectableItems`, and map Command and Ctrl to `toggleKey`. This is how [`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) selects a layer in its timeline. Each of its `layers` wraps one track of [`controller.timeline`](/docs/sdk/create-editor-controller#timeline), and its `selectionItem` is `{type: 'sequence', nodePathInfo: getEditorSequenceNodePathInfo(track)}` (see [`getEditorSequenceNodePathInfo()`](/docs/sdk/get-editor-sequence-node-path-info)).
-
-```tsx title="Template code, simplified"
-const select = (event: React.MouseEvent) =>
-  controller.selection.select(
-    layer.selectionItem,
-    {shiftKey: event.shiftKey, toggleKey: event.metaKey || event.ctrlKey},
-    layers.map((item) => item.selectionItem),
-  );
-```
-
-If the anchor or the clicked item is not in `allSelectableItems`, Shift-click selects only the clicked item.
-
-## On the canvas
-
-With the default [`interaction='select'`](/docs/sdk/canvas#interaction), the `<Canvas>` draws an outline around every selected element.
-
-- Shift-click selects a range of layers in the order of the timeline tracks. Command-click or Ctrl-click toggles a layer.
-- A click with Shift, Command or Ctrl only changes the selection. It does not start a drag.
-- If [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) is set, dragging inside any selected outline moves all selected elements, and while the canvas overlay is focused, the arrow keys nudge them. An element whose `style.translate` [`getSequencePropStatuses`](/docs/sdk/canvas#getsequencepropstatuses) reports as computed stays in place.
-- Escape (while the canvas overlay is focused) or a click on empty canvas space clears the selection.
+Command-click or Ctrl-click on an item of another type removes the items that cannot be selected together with it. A guide is always selected alone.
 
 ## Setting the selection from code
 
-[`setSelectedItems(items)`](/docs/sdk/create-editor-selection-controller#setselecteditems) replaces the selection and makes the last item the anchor. The template selects every layer on Command+A or Ctrl+A:
+[`setSelectedItems()`](/docs/sdk/create-editor-selection-controller#setselecteditems) replaces the selection. A "Select all" command passes every layer:
 
-```tsx title="Template code, simplified"
-controller.selection.setSelectedItems(layers.map((layer) => layer.selectionItem));
+```tsx twoslash title="select-all.ts"
+// @moduleResolution: bundler
+import type {EditorController, TimelineTrackData} from '@remotion/sdk';
+declare const controller: EditorController;
+declare const tracks: readonly TimelineTrackData[];
+// ---cut---
+import {getEditorSequenceNodePathInfo} from '@remotion/sdk';
+
+controller.selection.setSelectedItems(
+  tracks.map((track) => ({
+    type: 'sequence',
+    nodePathInfo: getEditorSequenceNodePathInfo(track),
+  })),
+);
 ```
-
-[`setSnapshot()`](/docs/sdk/create-editor-selection-controller#setsnapshot) replaces both the items and the anchor, for example to restore a saved selection.
 
 ## Acting on several items
 
-Two SDK functions take a multi-selection:
+| Action                              | API                                                                                                                                                                        |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Moving on the canvas                | [`<Canvas>`](/docs/sdk/dragging-elements) moves all selected elements together.                                                                                            |
+| Reordering in a timeline            | [`getEditorSequenceReorderSelection()`](/docs/sdk/get-editor-sequence-reorder-selection) returns all selected sequences if the dragged one is among them.                  |
+| Moving keyframes                    | [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag) takes a list of keyframes.                                                                             |
+| Duplicating, splitting and deleting | [`duplicateNodes()`](/docs/codemods/duplicate-nodes), [`splitSequences()`](/docs/codemods/split-sequences) and [`deleteNodes()`](/docs/codemods/delete-nodes) take a list. |
 
-- [`getEditorSequenceReorderSelection()`](/docs/sdk/get-editor-sequence-reorder-selection) returns all selected sequences when a timeline drag starts on one of them and the selection contains only sequences. Otherwise it returns only the dragged sequence.
-- [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag) moves a list of keyframes together.
+## After an edit
 
-The template duplicates, splits and deletes all selected layers with [`duplicateNodes()`](/docs/codemods/duplicate-nodes), [`splitSequences()`](/docs/codemods/split-sequences) and [`deleteNodes()`](/docs/codemods/delete-nodes) from [`@remotion/codemods`](/docs/codemods).
-
-Selected items refer to sequences by node path. When the remappings of an edit are passed to [`queueSequenceNodePathRemappings()`](/docs/sdk/create-editor-controller#queuesequencenodepathremappings) or [`remapSequenceNodePaths()`](/docs/sdk/create-editor-controller#remapsequencenodepaths), selected items follow their node to its new path, and items whose node was removed leave the selection.
+An edit can change the node path of a layer. Pass the remappings of the codemod to [`queueSequenceNodePathRemappings()`](/docs/sdk/create-editor-controller#queuesequencenodepathremappings). Selected items then follow their layer, and items whose layer was removed leave the selection.
 
 ## See also
 
+- [Pointer events and selection](/docs/sdk/pointer-events-and-selection)
 - [`createEditorSelectionController()`](/docs/sdk/create-editor-selection-controller)
 - [`useEditorSelection()`](/docs/sdk/use-editor-selection)
-- [`getEditorSelectionItemKey()`](/docs/sdk/get-editor-selection-item-key)
-- [`<Canvas>`](/docs/sdk/canvas)
 - [`getEditorSequenceReorderSelection()`](/docs/sdk/get-editor-sequence-reorder-selection)
-- [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag)

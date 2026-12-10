@@ -8211,6 +8211,15 @@ export const articles = [
 		slug: 'sdk/api',
 	},
 	{
+		id: 'sdk/multi-selection',
+		title: 'Multi-selection',
+		relativePath: 'docs/sdk/multi-selection.mdx',
+		compId: 'articles-docs-sdk-multi-selection',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/multi-selection',
+	},
+	{
 		id: 'sdk/outlines',
 		title: 'Outlines',
 		relativePath: 'docs/sdk/outlines.mdx',
