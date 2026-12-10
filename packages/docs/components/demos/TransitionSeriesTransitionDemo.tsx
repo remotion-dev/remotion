@@ -3,61 +3,7 @@ import {fade} from '@remotion/transitions/fade';
 import {slide} from '@remotion/transitions/slide';
 import {wipe} from '@remotion/transitions/wipe';
 import React from 'react';
-import {AbsoluteFill} from 'remotion';
-
-const SceneA: React.FC = () => {
-	return (
-		<AbsoluteFill
-			style={{
-				justifyContent: 'center',
-				alignItems: 'center',
-				backgroundColor: '#0b84f3',
-				fontFamily: 'sans-serif',
-				fontWeight: 900,
-				color: 'white',
-				fontSize: 100,
-			}}
-		>
-			A
-		</AbsoluteFill>
-	);
-};
-
-const SceneB: React.FC = () => {
-	return (
-		<AbsoluteFill
-			style={{
-				justifyContent: 'center',
-				alignItems: 'center',
-				backgroundColor: 'pink',
-				fontFamily: 'sans-serif',
-				fontWeight: 900,
-				color: 'white',
-				fontSize: 100,
-			}}
-		>
-			B
-		</AbsoluteFill>
-	);
-};
-
-const SceneC: React.FC = () => {
-	return (
-		<AbsoluteFill
-			style={{
-				justifyContent: 'center',
-				alignItems: 'center',
-				backgroundColor: '#2ecc71',
-				fontFamily: 'sans-serif',
-				fontWeight: 900,
-				color: 'white',
-				fontSize: 100,
-			}}
-		>
-			C
-		</AbsoluteFill>
-	);
-};
+import {SceneA, SceneB} from '../transitions/TransitionScenes';
 
 const presentations = {
 	fade: () => fade(),
@@ -90,7 +36,7 @@ export const TransitionSeriesTransitionDemoComp: React.FC<{
 				presentation={getPresentation()}
 			/>
 			<TransitionSeries.Sequence durationInFrames={60}>
-				<SceneC />
+				<SceneA />
 			</TransitionSeries.Sequence>
 		</TransitionSeries>
 	);

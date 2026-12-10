@@ -1,7 +1,7 @@
 import {linearTiming, TransitionSeries} from '@remotion/transitions';
 import {slide} from '@remotion/transitions/slide';
 import React from 'react';
-import {AbsoluteFill, Easing, Sequence, useVideoConfig} from 'remotion';
+import {Easing, Sequence, useVideoConfig} from 'remotion';
 import {SceneA, SceneB} from '../transitions/TransitionScenes';
 import {HtmlInCanvasDocsVideoFallback} from './HtmlInCanvasDocsVideoFallback';
 import {useHtmlInCanvasDocsDemoBranch} from './useHtmlInCanvasDocsDemoBranch';
@@ -37,12 +37,12 @@ export const TransitionMotionBlurDocsDemo: React.FC = () => {
 	const branch = useHtmlInCanvasDocsDemoBranch();
 
 	if (branch === 'pending') {
-		return <AbsoluteFill style={{backgroundColor: '#0b84f3'}} />;
+		return <SceneA />;
 	}
 
 	if (branch === 'fallback') {
 		return (
-			<HtmlInCanvasDocsVideoFallback src="https://remotion.media/docs/motion-blur/transition-ea826b4c7b39.mp4" />
+			<HtmlInCanvasDocsVideoFallback src="img/transition-motion-blur.mp4" />
 		);
 	}
 
