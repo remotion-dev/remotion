@@ -17,7 +17,6 @@ import type {
 import {
 	Internals,
 	Loop,
-	random,
 	useCurrentFrame,
 	useDelayRender,
 	useRemotionEnvironment,
@@ -29,6 +28,7 @@ import {frameForVolumeProp} from '../looped-frame';
 import {type MediaOnError, callOnErrorAndResolve} from '../on-error';
 import {ProResDecoderNotEnabledError} from '../prores-error';
 import type {MediaRequestInit} from '../request-init';
+import {useRenderAssetId} from '../use-render-asset-id';
 import {extractFrameViaBroadcastChannel} from '../video-extraction/extract-frame-via-broadcast-channel';
 import type {
 	FallbackOffthreadVideoProps,
@@ -123,20 +123,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 		? sequenceContext.cumulatedFrom + sequenceContext.relativeFrom
 		: 0;
 
-	// Generate a string that's as unique as possible for this asset
-	// but at the same time the same on all threads
-	const id = useMemo(
-		() =>
-			`media-video-${random(
-				src,
-			)}-${sequenceContext?.cumulatedFrom}-${sequenceContext?.relativeFrom}-${sequenceContext?.durationInFrames}`,
-		[
-			src,
-			sequenceContext?.cumulatedFrom,
-			sequenceContext?.relativeFrom,
-			sequenceContext?.durationInFrames,
-		],
-	);
+	const id = useRenderAssetId('video', src, toneFrequency);
 
 	const environment = useRemotionEnvironment();
 	const {delayRender, continueRender, cancelRender} = useDelayRender();
