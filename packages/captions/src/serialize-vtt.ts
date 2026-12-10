@@ -4,25 +4,6 @@ import {
 	splitCaptionLinesIntoCues,
 } from './serialize-helpers';
 
-const escapeVttCueText = (text: string) => {
-	return text
-		.replace(/\r\n/g, '\n')
-		.replace(/\r/g, '\n')
-		.replace(/^\n+|\n+$/g, '')
-		.replace(/\n{2,}/g, '\n')
-		.replace(/[&<>]/g, (char) => {
-			if (char === '&') {
-				return '&amp;';
-			}
-
-			if (char === '<') {
-				return '&lt;';
-			}
-
-			return '&gt;';
-		});
-};
-
 export type SerializeVttInput = {
 	lines: Caption[][];
 };
@@ -30,22 +11,20 @@ export type SerializeVttInput = {
 export const serializeVtt = ({lines}: SerializeVttInput): string => {
 	const cues = splitCaptionLinesIntoCues(lines);
 
-	if (cues.length === 0) {
-		return 'WEBVTT';
-	}
-
 	const formattedCues = cues.map((cue) => {
 		const firstTimestamp = cue[0].startMs;
 		const lastTimestamp = cue[cue.length - 1].endMs;
 		const timing = formatCueTimestamp(firstTimestamp, lastTimestamp, '.');
-		const text = escapeVttCueText(cue.map((caption) => caption.text).join(''));
+		const text = cue
+			.map((caption) => caption.text)
+			.join('')
+			.replace(/&/g, '&amp;')
+			.replace(/</g, '&lt;')
+			.replace(/>/g, '&gt;')
+			.replace(/\r\n|[\r\n]/g, '&#10;');
 
-		if (text === '') {
-			return timing;
-		}
-
-		return `${timing}\n${text}`;
+		return `${timing}\n${text}\n`;
 	});
 
-	return `WEBVTT\n\n${formattedCues.join('\n\n')}`;
+	return `WEBVTT\n\n${formattedCues.join('\n')}`;
 };

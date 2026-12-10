@@ -38,7 +38,8 @@ const serialized = serializeVtt({lines});
 Welcome to the Example WebVTT File!
 
 00:00:03.000 --> 00:00:06.000
-This is a demonstration of WebVTT subtitles.`
+This is a demonstration of WebVTT subtitles.
+`
 */
 ```
 
@@ -64,9 +65,9 @@ Arrays with no items are ignored.
 
 ## Behavior
 
-- Output starts with the `WEBVTT` header. When no cues are present, `"WEBVTT"` is returned.
+- Output starts with the `WEBVTT` header. An empty file contains just `"WEBVTT\n\n"`. Each cue ends with a newline.
 - Cue text escapes `&`, `<`, and `>` as `&amp;`, `&lt;`, and `&gt;` so literal markup, character references, and `-->` arrows are preserved when read back with [`parseVtt()`](/docs/captions/parse-vtt) or an HTML `<track>` element.
-- Line endings are normalized to `\n` and consecutive blank lines inside a cue are collapsed so a cue is not split prematurely.
+- Line endings in cue text are normalized to `\n` and written as `&#10;`. This preserves blank lines inside a cue and keeps leading and trailing line breaks.
 
 ## Return value
 

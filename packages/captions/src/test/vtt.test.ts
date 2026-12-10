@@ -305,7 +305,8 @@ test('Should serialize captions to WebVTT and round-trip with parseVtt', () => {
 Welcome to the Example WebVTT File!
 
 00:00:03.000 --> 00:00:06.000
-This is a demonstration of WebVTT subtitles.`;
+This is a demonstration of WebVTT subtitles.
+`;
 
 	const {captions} = parseVtt({input: expected});
 	const serialized = serializeVtt({lines: captions.map((c) => [c])});
@@ -315,8 +316,8 @@ This is a demonstration of WebVTT subtitles.`;
 });
 
 test('Should return WEBVTT header when given no cues', () => {
-	expect(serializeVtt({lines: []})).toBe('WEBVTT');
-	expect(serializeVtt({lines: [[], []]})).toBe('WEBVTT');
+	expect(serializeVtt({lines: []})).toBe('WEBVTT\n\n');
+	expect(serializeVtt({lines: [[], []]})).toBe('WEBVTT\n\n');
 	expect(parseVtt({input: serializeVtt({lines: []})}).captions).toEqual([]);
 });
 
@@ -343,7 +344,7 @@ test('Should concatenate multiple captions in a cue without adding spaces', () =
 	});
 
 	expect(serialized).toBe(
-		'WEBVTT\n\n00:00:01.001 --> 00:00:02.003\nHello world!',
+		'WEBVTT\n\n00:00:01.001 --> 00:00:02.003\nHello world!\n',
 	);
 	expect(parseVtt({input: serialized}).captions).toEqual([
 		{
@@ -369,7 +370,7 @@ test('Should start a new WebVTT cue after a forced page break', () => {
 					pageBreakAfter: true,
 				},
 				{
-					text: 'Second line',
+					text: ' Second line',
 					startMs: 500,
 					endMs: 1000,
 					timestampMs: 750,
@@ -380,7 +381,7 @@ test('Should start a new WebVTT cue after a forced page break', () => {
 	});
 
 	expect(serialized).toBe(
-		'WEBVTT\n\n00:00:00.000 --> 00:00:00.500\nFirst line\n\n00:00:00.500 --> 00:00:01.000\nSecond line',
+		'WEBVTT\n\n00:00:00.000 --> 00:00:00.500\nFirst line\n\n00:00:00.500 --> 00:00:01.000\n Second line\n',
 	);
 	expect(parseVtt({input: serialized}).captions).toEqual([
 		{
@@ -391,7 +392,7 @@ test('Should start a new WebVTT cue after a forced page break', () => {
 			confidence: 1,
 		},
 		{
-			text: 'Second line',
+			text: ' Second line',
 			startMs: 500,
 			endMs: 1000,
 			timestampMs: 750,
@@ -416,7 +417,7 @@ test('Should preserve exact milliseconds and hour-scale timestamps', () => {
 	});
 
 	expect(serialized).toBe(
-		'WEBVTT\n\n01:00:01.001 --> 01:01:02.999\nOne hour in',
+		'WEBVTT\n\n01:00:01.001 --> 01:01:02.999\nOne hour in\n',
 	);
 	expect(parseVtt({input: serialized}).captions[0]).toMatchObject({
 		startMs: 3601001,
@@ -469,11 +470,11 @@ test('Normalizes CRLF and prevents blank lines from splitting a WebVTT cue', () 
 	});
 
 	expect(serialized).toBe(
-		'WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nFirst line\nSecond line',
+		'WEBVTT\n\n00:00:00.000 --> 00:00:01.000\n&#10;First line&#10;&#10;Second line&#10;\n',
 	);
 	expect(parseVtt({input: serialized}).captions).toEqual([
 		{
-			text: 'First line\nSecond line',
+			text: '\nFirst line\n\nSecond line\n',
 			startMs: 0,
 			endMs: 1000,
 			timestampMs: 500,
