@@ -2186,6 +2186,7 @@ const sidebars: SidebarsConfig = {
 				'sdk/dragging-elements',
 				'sdk/adding-elements',
 				'sdk/editing-properties',
+				'sdk/pointer-events-and-selection',
 			],
 		},
 		{
