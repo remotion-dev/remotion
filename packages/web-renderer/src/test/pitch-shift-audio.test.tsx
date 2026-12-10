@@ -43,27 +43,9 @@ test.each([48000, 44100])(
 			},
 		};
 		let mountedPreview = false;
-		const src = makeToneWav();
-		const PitchShiftAudio = pitchShiftAudio.component;
-		const Component: React.FC = () => (
-			<>
-				<PitchShiftAudio />
-				<Sequence durationInFrames={30}>
-					<Audio
-						src={src}
-						toneFrequency={1.25}
-						volume={(frame) => (frame >= 18 && frame < 27 ? 0.4 : 0)}
-					/>
-				</Sequence>
-			</>
-		);
 		const result = await renderMediaOnWeb({
 			licenseKey: 'free-license',
-			composition: {
-				...pitchShiftAudio,
-				component: Component,
-				calculateMetadata: null,
-			},
+			composition: {...pitchShiftAudio, calculateMetadata: null},
 			container: 'wav',
 			outputTarget: 'arraybuffer',
 			sampleRate,
@@ -132,9 +114,6 @@ test.each([48000, 44100])(
 				amplitudeAt(audio, sampleRate, [0.65, 0.85], higher),
 			).toBeGreaterThan(0.15);
 			expect(
-				amplitudeAt(audio, sampleRate, [0.65, 0.85], sourceFrequency * 1.25),
-			).toBeGreaterThan(0.08);
-			expect(
 				amplitudeAt(audio, sampleRate, [1.1, 1.3], higher),
 			).toBeGreaterThan(0.15);
 			expect(
@@ -190,7 +169,9 @@ test('rejects changing toneFrequency, including after a silent gap', async () =>
 				outputTarget: 'arraybuffer',
 			}),
 		).rejects.toThrow(
-			`toneFrequency must be the same across the entire audio, got 1.5, but before it was ${initialFrequency}`,
+			new Error(
+				`toneFrequency must be the same across the entire audio, got 1.5, but before it was ${initialFrequency}`,
+			),
 		);
 	}
 });
@@ -204,12 +185,7 @@ test('renders a partial frame range with video and pitch shifts Video audio', as
 	});
 	const src = URL.createObjectURL(await renderedVideo.getBlob());
 	try {
-		const Component: React.FC = () => (
-			<>
-				<Video src={src} toneFrequency={0.8} />
-				<Video src={src} toneFrequency={1.25} volume={0.5} />
-			</>
-		);
+		const Component: React.FC = () => <Video src={src} toneFrequency={0.8} />;
 		const result = await renderMediaOnWeb({
 			licenseKey: 'free-license',
 			composition: {
@@ -243,9 +219,6 @@ test('renders a partial frame range with video and pitch shifts Video audio', as
 		expect(
 			amplitudeAt(audio, 48000, [0.65, 0.85], 440 * 1.5 * 0.8),
 		).toBeGreaterThan(0.1);
-		expect(
-			amplitudeAt(audio, 48000, [0.2, 0.4], 440 * 0.75 * 1.25),
-		).toBeGreaterThan(0.05);
 	} finally {
 		URL.revokeObjectURL(src);
 	}

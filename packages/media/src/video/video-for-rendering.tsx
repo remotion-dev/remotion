@@ -17,7 +17,6 @@ import type {
 import {
 	Internals,
 	Loop,
-	random,
 	useCurrentFrame,
 	useDelayRender,
 	useRemotionEnvironment,
@@ -29,6 +28,7 @@ import {frameForVolumeProp} from '../looped-frame';
 import {type MediaOnError, callOnErrorAndResolve} from '../on-error';
 import {ProResDecoderNotEnabledError} from '../prores-error';
 import type {MediaRequestInit} from '../request-init';
+import {useRenderAssetId} from '../use-render-asset-id';
 import {extractFrameViaBroadcastChannel} from '../video-extraction/extract-frame-via-broadcast-channel';
 import type {
 	FallbackOffthreadVideoProps,
@@ -122,29 +122,10 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	const startInVideo = sequenceContext
 		? sequenceContext.cumulatedFrom + sequenceContext.relativeFrom
 		: 0;
+
+	const id = useRenderAssetId('video', src, toneFrequency);
+
 	const environment = useRemotionEnvironment();
-
-	// Keep stacked clips distinct in the browser mixer and preserve the
-	// deterministic asset ID for server renders that span multiple threads.
-	const [instanceId] = useState(() =>
-		environment.isClientSideRendering ? String(Math.random()) : null,
-	);
-	const idPrefix =
-		instanceId === null ? 'media-video' : `media-video-${instanceId}`;
-	const id = useMemo(
-		() =>
-			`${idPrefix}-${random(
-				src,
-			)}-${sequenceContext?.cumulatedFrom}-${sequenceContext?.relativeFrom}-${sequenceContext?.durationInFrames}`,
-		[
-			idPrefix,
-			src,
-			sequenceContext?.cumulatedFrom,
-			sequenceContext?.relativeFrom,
-			sequenceContext?.durationInFrames,
-		],
-	);
-
 	const {delayRender, continueRender, cancelRender} = useDelayRender();
 
 	const canvasRef = useRef<HTMLCanvasElement>(null);
