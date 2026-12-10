@@ -22,7 +22,7 @@ Install `@remotion/google-fonts` in your application, on the same version as the
 
 ## Step 1: Find font fields
 
-[`sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols) of a track holds the [interactivity schema](/docs/interactivity-schema) of the layer. A field with [`type: 'font-family'`](/docs/interactivity-schema#font-family) takes a CSS font family string. Show the font picker for these fields.
+A track is one entry of `controller.timeline.getSnapshot()`, for example the selected layer. Its [`sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols) holds the [interactivity schema](/docs/interactivity-schema) of the layer. A field with [`type: 'font-family'`](/docs/interactivity-schema#font-family) takes a CSS font family string. Show the font picker for these fields.
 
 [`<AbsoluteFill>`](/docs/absolute-fill) and text elements of [`<Interactive>`](/docs/interactive) such as `<Interactive.Div>` have such a field under the key `style.fontFamily`.
 
@@ -32,15 +32,13 @@ const fontKeys = Object.entries(track.sequence.controls?.schema ?? {})
   .map(([key]) => key);
 ```
 
-Font family fields are not keyframable. The value is the same for the whole duration of the layer.
-
 ## Step 2: List fonts
 
-[`getAvailableFonts()`](/docs/google-fonts/get-available-fonts) returns the `fontFamily` and `importName` of every Google Font. That is enough to render the list.
+[`getAvailableFonts()`](/docs/google-fonts/get-available-fonts) returns the `fontFamily` and `importName` of every Google Font. That is enough to render the list. The list of every Google Font is included in the application bundle. For a smaller bundle, use the shorter lists of popular fonts in [Build a Google Font picker](/docs/font-picker).
 
-The metadata of a font is only downloaded when its `load()` function is called. Call it for the font that is hovered or chosen, not for the whole list. `load()` uses a dynamic `import()`, so `@remotion/google-fonts` has to be bundled as an ES module.
+The metadata of a font is only downloaded when its `load()` function is called. Call it for the font that is hovered or chosen, not for the whole list.
 
-[`getInfo()`](/docs/google-fonts/get-info) of the loaded module lists the styles, weights and subsets of the font. `loadFont()` downloads the files of the weights and subsets that it is given, and of all of them if none are given. This example picks one style, all of its weights and one subset:
+[`getInfo()`](/docs/google-fonts/get-info) of the loaded module lists the styles, weights and subsets of the font. `loadFont()` downloads the files of the weights and subsets that it is given, and of all of them if none are given. Each weight and subset is a separate download, so pass only the ones the layer uses. This example picks one style, one weight and one subset:
 
 ```ts title="get-font-selection.ts"
 import {getAvailableFonts} from '@remotion/google-fonts';
@@ -52,20 +50,20 @@ export const getFontSelection = async (font: Font) => {
   const info = loaded.getInfo();
 
   const style = 'normal' in info.fonts ? 'normal' : Object.keys(info.fonts)[0];
-  const weights = Object.keys(info.fonts[style]);
+  const weights = '400' in info.fonts[style] ? ['400'] : [Object.keys(info.fonts[style])[0]];
   const subsets = info.subsets.includes('latin') ? ['latin'] : [info.subsets[0]];
 
   return {loaded, style, weights, subsets};
 };
 ```
 
-The list of [`getAvailableFonts()`](/docs/google-fonts/get-available-fonts) is part of your bundle. [Build a Google Font picker](/docs/font-picker) has shorter lists of the most popular fonts.
-
 ## Step 3: Preview the font
 
 The composition runs in the preview iframe, not in the page of the picker. A font loaded into the page of the picker is not available to the composition, and the canvas shows a fallback font.
 
-Pass the document of the iframe to `loadFont()`, then show the font with an optimistic value:
+`track.nodePathInfo` is set once the layer has been linked to its JSX element with [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths), as in [Adding the SDK to your app](/docs/sdk/adding-to-your-app). It is `null` for layers that are not linked.
+
+Pass the document of the iframe to `loadFont()`, then show the font with an optimistic value. Font family fields are not keyframable, so the value is static:
 
 ```ts title="preview-font.ts"
 import {getFontSelection, type Font} from './get-font-selection';
@@ -77,6 +75,7 @@ export const previewFont = async (font: Font) => {
     .loadFont(style, {
       weights,
       subsets,
+      // The <iframe> element of the preview document
       document: iframe.contentDocument!,
     })
     .waitUntilDone();
@@ -127,8 +126,8 @@ export const saveFont = async (font: Font) => {
   });
   files = applyCodemodChanges(project, result.changes).files;
 
-  // Store and compile the files, wait until the canvas shows them
-  await commit(files);
+  // Compile the new files and wait until the canvas shows them
+  await compile(files);
   controller.optimisticValues.clear(track.nodePathInfo!);
 };
 ```
@@ -138,15 +137,16 @@ Besides the prop, the codemod adds the import of the font and a call that loads 
 ```tsx title="src/Video.tsx"
 import {loadFont as loadRoboto} from '@remotion/google-fonts/Roboto';
 
+// Remotion Studio generated Google Font loading
 loadRoboto('normal', {
-  weights: ['100', '200', '300', '400', '500', '600', '700', '800', '900'],
+  weights: ['400'],
   subsets: ['latin'],
 });
 ```
 
-When the user picks another font, the codemod removes the call and the import that it generated for the previous font, unless the file still uses that font.
+The compiled project resolves `@remotion/google-fonts/Roboto` like other [npm imports](/docs/sdk/compiling-projects#dependencies-and-assets).
 
-The compiled project resolves `@remotion/google-fonts/Roboto` like other [npm imports](/docs/sdk/compiling-projects#dependencies-and-assets). Clear the optimistic value only after the new code is mounted, as described in [Turning changes into code](/docs/sdk/applying-changes).
+When the user picks another font, the codemod removes the `loadFont()` call that carries this comment for the previous font, and its import if nothing else uses it, unless the file still uses that font. A call without the comment is never removed.
 
 ## See also
 
