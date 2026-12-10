@@ -7968,6 +7968,15 @@ export const articles = [
 		slug: 'sdk',
 	},
 	{
+		id: 'sdk/adding-elements',
+		title: 'Adding elements',
+		relativePath: 'docs/sdk/adding-elements.mdx',
+		compId: 'articles-docs-sdk-adding-elements',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/adding-elements',
+	},
+	{
 		id: 'sdk/adding-to-your-app',
 		title: 'Adding the SDK to your app',
 		relativePath: 'docs/sdk/adding-to-your-app.mdx',
@@ -8038,6 +8047,15 @@ export const articles = [
 		crumb: 'SDK',
 		noAi: false,
 		slug: 'sdk/dragging-elements',
+	},
+	{
+		id: 'sdk/editing-properties',
+		title: 'Editing the properties of an element',
+		relativePath: 'docs/sdk/editing-properties.mdx',
+		compId: 'articles-docs-sdk-editing-properties',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/editing-properties',
 	},
 	{
 		id: 'sdk/get-editor-keyframe-change-optimistic-value',
