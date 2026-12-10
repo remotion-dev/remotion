@@ -1,3 +1,119 @@
+const FETCH_PROGRESS_STALL_MS = 5000;
+
+const isRemoteHttpUrl = (url: Parameters<typeof fetch>[0]): boolean => {
+	if (typeof url === 'string') {
+		return /^https?:/i.test(url);
+	}
+
+	if (url instanceof URL) {
+		return url.protocol === 'http:' || url.protocol === 'https:';
+	}
+
+	if (typeof Request !== 'undefined' && url instanceof Request) {
+		return /^https?:/i.test(url.url);
+	}
+
+	return false;
+};
+
+const trackResponseProgress = (
+	response: Response,
+	onWaitChanged: ((waiting: boolean) => void) | null,
+	lifetimeSignal: AbortSignal,
+): Response => {
+	if (!onWaitChanged || !response.ok || !response.body) {
+		return response;
+	}
+
+	const reader = response.body.getReader();
+	let active = false;
+	let stallTimer: ReturnType<typeof setTimeout> | null = null;
+
+	const markIdle = () => {
+		if (stallTimer !== null) {
+			clearTimeout(stallTimer);
+			stallTimer = null;
+		}
+
+		if (active) {
+			active = false;
+			onWaitChanged(false);
+		}
+	};
+
+	const markActive = () => {
+		if (lifetimeSignal.aborted) {
+			return;
+		}
+
+		if (!active) {
+			active = true;
+			onWaitChanged(true);
+		}
+
+		if (stallTimer !== null) {
+			clearTimeout(stallTimer);
+		}
+
+		stallTimer = setTimeout(markIdle, FETCH_PROGRESS_STALL_MS);
+	};
+
+	const onDispose = () => markIdle();
+	lifetimeSignal.addEventListener('abort', onDispose, {once: true});
+
+	const finish = () => {
+		lifetimeSignal.removeEventListener('abort', onDispose);
+		markIdle();
+	};
+
+	const body = new ReadableStream<Uint8Array>({
+		async pull(controller) {
+			try {
+				const {done, value} = await reader.read();
+				if (done) {
+					finish();
+					controller.close();
+					return;
+				}
+
+				if (value && value.byteLength > 0) {
+					markActive();
+				}
+
+				controller.enqueue(value);
+			} catch (error) {
+				finish();
+				controller.error(error);
+			}
+		},
+		cancel(reason) {
+			finish();
+			return reader.cancel(reason);
+		},
+	});
+
+	const wrapped = new Response(body, {
+		status: response.status,
+		statusText: response.statusText,
+		headers: response.headers,
+	});
+	if (response.url) {
+		Object.defineProperty(wrapped, 'url', {
+			value: response.url,
+			configurable: true,
+		});
+	}
+
+	if (response.redirected) {
+		Object.defineProperty(wrapped, 'redirected', {
+			value: response.redirected,
+			configurable: true,
+		});
+	}
+
+	return wrapped;
+};
+
 export const makeOfflineMediaFetch = (
 	onWaitChanged: ((waiting: boolean) => void) | null,
 ) => {
@@ -35,7 +151,10 @@ export const makeOfflineMediaFetch = (
 					}
 
 					try {
-						return await fetch(url, {...init, signal});
+						const response = await fetch(url, {...init, signal});
+						return isRemoteHttpUrl(url)
+							? trackResponseProgress(response, onWaitChanged, lifetime.signal)
+							: response;
 					} catch (error) {
 						if (
 							!(error instanceof TypeError) ||
