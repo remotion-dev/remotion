@@ -6,15 +6,34 @@ version: 4.0.549
 
 # Remotion License
 
-For questions about Remotion licensing, read the relevant resource.
+Remotion's [License](https://www.remotion.dev/docs/license.md) says: Remotion is free to use for individuals and organizations with a headcount of up to 3 people.
 
-- [License](https://www.remotion.dev/docs/license.md)
+## Questions about our license
+
+To help the user about questions about Remotion's license, refer to:
+
 - [License FAQ](https://www.remotion.dev/docs/license/faq.md)
 - [Terms and Conditions](https://www.remotion.dev/docs/terms.md)
+- [5.0 changes](https://www.remotion.dev/docs/license/5-0-changes.md)
 
-See [License & Pricing](https://www.remotion.dev/docs/license/pricing) to compare plans.
+See [License & Pricing](https://www.remotion.dev/docs/license/pricing) to buy a license.
 
-## Buy a license in the browser with WebMCP
+## Buy a license
+
+You can help the user buy a license if you have assessed that you deemed they need one and they agree to proceed with the purchase.
+
+### Remotion MCP server
+
+We expose a streaming HTTP Remotion MCP server: https://remotion.dev/mcp.  
+If the Remotion MCP server is available, you can help the user buy a license through it. For this, https://www.remotion.dev/docs/license/mcp.md.
+
+MCP checkout is available for projects with the standard billing setup of a new project. Use `monthly` for the billing period. For projects with grandfathered or custom pricing, automatic billing, or a linked Stripe customer or subscription (including a canceled subscription), share the project Plan page link returned by `buy_license`.
+
+Use the requested Creator seats, Automators selection, and render packs. One pack covers 1,000 renders per month. For Player-only use, enable Automators and select zero packs. Set `enterprise` when the user requests an Enterprise license at standard pricing. If the project has no saved usage description, ask how the user intends to use Remotion and pass it as `usagePurpose`.
+
+Show the [license terms](https://www.remotion.dev/docs/terms-4-0) before calling `buy_license`. Set `acceptedTerms` to `true` only after the user agrees. The client may offer to open Stripe Checkout directly. Otherwise, present the returned `checkoutUrl` so the user can review the price and complete payment in their browser.
+
+### Through a browser
 
 Navigate to the [Remotion Dashboard](https://www.remotion.dev/dashboard) in a WebMCP-capable browser. Use the tools exposed by that tab.
 
@@ -25,27 +44,24 @@ Navigate to the [Remotion Dashboard](https://www.remotion.dev/dashboard) in a We
 5. To proceed with the purchase, call `start_license_checkout` in the same tab with `projectSlug` and the returned `previewId`. Include the user's `usagePurpose` if the project has no saved description. If the preview is stale, repeat the preview and review the new quote. The user accepts the terms in the browser and completes payment in Stripe Checkout.
 6. After Stripe returns to the dashboard, call `get_license` with `projectSlug` to verify the license is active before reporting a successful purchase.
 
-## Use the Remotion MCP server
+### After buying a license
 
-If using the Remotion MCP server, let the user complete the client's OAuth sign-in prompt. First call the server's `list_projects` to find the requested project and the user's role. For an existing project, use its `id` as `projectId` in subsequent server calls. If the server tools are unavailable, use the dashboard flow above.
+#### Add team members using Remotion MCP
 
-### Create a project
+If Remotion MCP is installed:
 
-If the user requests a new project, or there is no suitable project and the user agrees to create one, call `create_project`. Set `name` to the legal entity name supplied by the user (1–200 characters after trimming). For checkout, ask how the user intends to use Remotion if they haven't already said. Pass their description as `usagePurpose` (optional, 1–4,000 characters after trimming). The tool returns `projectId`, `name`, and `slug`. Pass the returned `projectId` to `buy_license`.
-
-### Buy a license
-
-MCP checkout is available for projects with the standard billing setup of a new project. Use `monthly` for the billing period. For projects with grandfathered or custom pricing, automatic billing, or a linked Stripe customer or subscription (including a canceled subscription), share the project Plan page link returned by `buy_license`.
-
-Use the requested Creator seats, Automators selection, and render packs. One pack covers 1,000 renders per month. For Player-only use, enable Automators and select zero packs. Set `enterprise` when the user requests an Enterprise license at standard pricing. If the project has no saved usage description, ask how the user intends to use Remotion and pass it as `usagePurpose`.
-
-Show the [license terms](https://www.remotion.dev/docs/terms-4-0) before calling `buy_license`. Set `acceptedTerms` to `true` only after the user agrees. The client may offer to open Stripe Checkout directly. Otherwise, present the returned `checkoutUrl` so the user can review the price and complete payment in their browser.
-
-### Manage a team
-
-Use `list_team_members` to find active members and pending invitations for the project.
-
+- Use `list_team_members` to find active members and pending invitations for the project.
 - To invite someone, call `invite_team_member` with their email and requested role. Members can invite a `MEMBER`. Owners can invite a `MEMBER` or an `OWNER`.
 - To change a member's role, call `update_team_member_role` with their `userId` and the new role. This requires a project owner.
 - To remove a member or leave the project, call `remove_team_member` with the member's `userId`. Removing someone else requires a project owner. The project must retain at least one owner.
 - To revoke a pending invitation, call `revoke_team_invitation` with the invited email address. This requires a project owner.
+
+### Add license keys to the project
+
+After a license has been purchased, the license public key should be added to the project:
+
+```tsx
+Config.setPublicLicenseKey('rm_pub_...');
+```
+
+If the Remotion MCP server is installed, then use the `get_license_keys` tool and write the public key in plaintext to `remotion.config.ts`.
