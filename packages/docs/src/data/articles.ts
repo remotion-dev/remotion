@@ -739,6 +739,15 @@ export const articles = [
 		slug: 'captions/serialize-srt',
 	},
 	{
+		id: 'captions/serialize-vtt',
+		title: 'serializeVtt()',
+		relativePath: 'docs/captions/serialize-vtt.mdx',
+		compId: 'articles-docs-captions-serialize-vtt',
+		crumb: '@remotion/captions',
+		noAi: false,
+		slug: 'captions/serialize-vtt',
+	},
+	{
 		id: 'captions/styling',
 		title: 'Styling captions',
 		relativePath: 'docs/captions/styling.mdx',
