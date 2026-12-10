@@ -16,13 +16,13 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 ## Selecting an element
 
-A click selects the element under the pointer.
+A click selects the element under the pointer. This is the default behavior of `<Canvas>`, [`interaction="select"`](/docs/sdk/canvas#interaction).
 
 - The whole box of an element can be clicked, including its transparent pixels.
 - A click on empty space clears the selection. So does Escape while the canvas has focus.
 - Only the primary mouse button selects.
 
-A press inside an element that is already selected does not change the selection, so that the selection [can be dragged](/docs/sdk/dragging-elements).
+If [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) is passed, a press inside an element that is already selected does not change the selection, so that the selection [can be dragged](/docs/sdk/dragging-elements).
 
 ## Selecting one of several overlapping elements
 
@@ -32,7 +32,7 @@ When elements overlap, a click selects the most specific one:
 - If the nested element is exactly as large as its parent, the parent is selected. The nested element can be selected in a layer list or timeline. The children of a [`<Series>`](/docs/series) or [`<TransitionSeries>`](/docs/transitions/transitionseries) are an exception: they are selected directly.
 - Of two elements that are not nested in each other, the smaller one is selected.
 
-This order does not follow the CSS `z-index`, and it cannot be changed.
+This order does not follow the CSS `z-index`. `<Canvas>` has no prop to change it or to intercept a click.
 
 ## Selecting several elements
 
@@ -50,7 +50,12 @@ Marquee selection, select-all and editing a property of several items at once ar
 
 ## Using the composition instead of selecting
 
-By default, a click never reaches the content of the composition. With [`interaction="interact"`](/docs/sdk/canvas#interaction), no outlines are shown, nothing can be selected on the canvas and pointer events reach the composition.
+The [`interaction`](/docs/sdk/canvas#interaction) prop of `<Canvas>` switches between selecting and using the composition:
+
+| Value                | Outlines | A click                                   |
+| -------------------- | -------- | ----------------------------------------- |
+| `'select'` (default) | Shown    | Selects. It never reaches the content.    |
+| `'interact'`         | Hidden   | Reaches the content. Nothing is selected. |
 
 ## Selecting from a layer list or timeline
 
