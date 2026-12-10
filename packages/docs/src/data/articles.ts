@@ -8229,6 +8229,15 @@ export const articles = [
 		slug: 'sdk/api',
 	},
 	{
+		id: 'sdk/optimistic-updates',
+		title: 'Optimistic updates',
+		relativePath: 'docs/sdk/optimistic-updates.mdx',
+		compId: 'articles-docs-sdk-optimistic-updates',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/optimistic-updates',
+	},
+	{
 		id: 'sdk/outlines',
 		title: 'Outlines',
 		relativePath: 'docs/sdk/outlines.mdx',
