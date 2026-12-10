@@ -98,7 +98,7 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 	const durationInSeconds = getAudioRenderDuration({
 		fps,
 		frame,
-		sequence: environment.isClientSideRendering ? sequenceContext : null,
+		sequence: sequenceContext,
 	});
 	const {isMutedForPlayback, shouldUseAudio} = Internals.useMediaAudioState({
 		muted: muted ?? false,

@@ -484,7 +484,7 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 		: authoredDuration;
 	const localFrameEnd =
 		trimBefore +
-		(env.isClientSideRendering
+		(env.isRendering
 			? Math.min(
 					sequenceFrameEnd,
 					Math.max(0, parentEnd - clockFrom) * playbackRate,

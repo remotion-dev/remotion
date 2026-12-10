@@ -143,7 +143,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	const durationInSeconds = getAudioRenderDuration({
 		fps,
 		frame,
-		sequence: environment.isClientSideRendering ? sequenceContext : null,
+		sequence: sequenceContext,
 	});
 	const {delayRender, continueRender, cancelRender} = useDelayRender();
 
