@@ -4,9 +4,7 @@ title: Selectable items
 crumb: SDK
 ---
 
-The selection of the editor is stored in [`controller.selection`](/docs/sdk/create-editor-controller#selection), the selection store of the editor controller. It holds a list of `EditorSelectionItem` values, a type exported by `@remotion/sdk`.
-
-The SDK's [`<Canvas>`](/docs/sdk/canvas) only creates items that select a whole sequence. Items for props, keyframes and easing segments are created by your application, for example by its timeline or inspector, and passed to [`controller.selection.select()`](/docs/sdk/create-editor-controller#select) or [`setSelectedItems()`](/docs/sdk/create-editor-controller#setselecteditems).
+This page lists what can be selected in an editor built on the SDK. [Pointer events and selection](/docs/sdk/pointer-events-and-selection) describes how a person selects.
 
 :::warning
 
@@ -14,59 +12,54 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 :::
 
-## Item types
+## What can be selected
 
-Every item has a `type`. Every type except `guide` also has the `nodePathInfo` of the sequence it belongs to. A `nodePathInfo` identifies the JSX element that a sequence was created from, as registered with [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths). [`getEditorSequenceNodePathInfo()`](/docs/sdk/get-editor-sequence-node-path-info) returns it for a timeline track.
+The selection is a list of items. Every item has a `type`:
 
-| `type`                 | Other fields                           | Selects                                |
-| ---------------------- | -------------------------------------- | -------------------------------------- |
-| `sequence`             |                                        | A sequence                             |
-| `sequence-prop`        | `key`                                  | A prop of a sequence                   |
-| `sequence-all-effects` |                                        | All effects of a sequence              |
-| `sequence-effect`      | `i`                                    | The effect at index `i`                |
-| `sequence-effect-prop` | `i`, `key`                             | A prop of the effect at index `i`      |
-| `keyframe`             | `frame`                                | The keyframe at `frame`                |
-| `easing`               | `fromFrame`, `toFrame`, `segmentIndex` | The easing between two keyframes       |
-| `guide`                | `guideId`                              | A guide line drawn by your application |
+| `type`                 | Selects                           | Other fields                           |
+| ---------------------- | --------------------------------- | -------------------------------------- |
+| `sequence`             | A layer                           |                                        |
+| `sequence-prop`        | A prop of a layer                 | `key`                                  |
+| `keyframe`             | A keyframe                        | `frame`                                |
+| `easing`               | The curve between two keyframes   | `fromFrame`, `toFrame`, `segmentIndex` |
+| `sequence-all-effects` | All effects of a layer            |                                        |
+| `sequence-effect`      | The effect at index `i`           | `i`                                    |
+| `sequence-effect-prop` | A prop of the effect at index `i` | `i`, `key`                             |
+| `guide`                | A guide                           | `guideId`                              |
 
-`EditorSelectionItem` is a closed union, so the selection cannot hold other entities such as captions or assets. Keep their selection in your application's own state, next to `controller.selection`.
+Every item except a `guide` also has the `nodePathInfo` of its layer.
 
-`select()` keeps items of different types together only for `sequence-prop` with `sequence-effect-prop`, and `keyframe` with `easing`. Selecting an item of another type replaces the selection, and selecting a `guide` always replaces it. `setSelectedItems()` stores any combination.
+A click on the [`<Canvas>`](/docs/sdk/canvas) only selects layers. The other items are selected by the panels of your application, for example a keyframe in your timeline, with [`controller.selection.select()`](/docs/sdk/create-editor-selection-controller#select).
 
-While any item other than a `guide` is selected, `<Canvas>` draws the outline of the sequence that contains it as selected. Dragging on the canvas or pressing the arrow keys moves that sequence. `<Canvas>` does not draw guides.
+While an item of a layer is selected, for example one of its keyframes, the canvas shows the outline of that layer as selected.
 
-## Sequences
+## Making a layer unselectable
 
-`<Canvas>` makes a sequence selectable when its [`resolveSequenceNodePathInfo`](/docs/sdk/canvas#resolvesequencenodepathinfo) prop returns an identity for it. By default, that is the identity from [`getEditorSequenceNodePathInfo()`](/docs/sdk/get-editor-sequence-node-path-info). Return `null` from the resolver to make a sequence unselectable. Sequences hidden from the timeline are not selectable.
+Return `null` for the layer from [`resolveSequenceNodePathInfo`](/docs/sdk/canvas#resolvesequencenodepathinfo) of `<Canvas>`. Layers that are hidden from the timeline are not selectable either.
 
-Clicking a sequence on the canvas selects `{type: 'sequence', nodePathInfo}`. When several sequences come from the same JSX element, for example in a `.map()` loop, the item uses the `nodePathInfo` of the first one (the lowest `index`).
+## Selecting a keyframe
 
-## Keyframes and easing segments
+A keyframe item needs a `nodePathInfo` that is specific to its prop. Otherwise the keyframes of two props of one layer at the same frame count as the same item. Add the key of the prop to `auxiliaryKeys`:
 
-Give each prop's keyframe row its own `nodePathInfo` by adding `auxiliaryKeys` to the identity of its sequence. Without that, keyframes of two props of the same sequence at the same frame count as one item and are selected together. The SDK does not interpret the values of `auxiliaryKeys`; they only have to differ between the props of a sequence.
-
-```ts title="keyframes.ts (adapted from the template-sdk-starter)"
+```ts twoslash title="keyframe-item.ts"
+// @moduleResolution: bundler
 import type {EditorSelectionItem, SequenceNodePathInfo} from '@remotion/sdk';
 
-const getKeyframedPropNodePathInfo = (sequenceNodePathInfo: SequenceNodePathInfo, key: string): SequenceNodePathInfo => ({
-  ...sequenceNodePathInfo,
-  auxiliaryKeys: ['controls', key],
-});
-
-const getKeyframeSelectionItem = (sequenceNodePathInfo: SequenceNodePathInfo, key: string, frame: number): EditorSelectionItem => ({
+export const getKeyframeItem = (nodePathInfo: SequenceNodePathInfo, key: string, frame: number): EditorSelectionItem => ({
   type: 'keyframe',
-  nodePathInfo: getKeyframedPropNodePathInfo(sequenceNodePathInfo, key),
+  nodePathInfo: {...nodePathInfo, auxiliaryKeys: ['controls', key]},
   frame,
 });
 ```
 
-An `easing` item takes its `fromFrame`, `toFrame` and `segmentIndex` from a segment returned by [`getEditorKeyframeEasingSegments()`](/docs/sdk/get-editor-keyframe-easing-segments), with the same `nodePathInfo` as the keyframes of that prop.
+An `easing` item uses the same `nodePathInfo` and takes its other fields from a segment of [`getEditorKeyframeEasingSegments()`](/docs/sdk/get-editor-keyframe-easing-segments).
+
+## Selecting something else
+
+The item types cannot be extended. To select other things, such as captions or assets, keep their selection in the state of your application.
 
 ## See also
 
-- [`createEditorController()`](/docs/sdk/create-editor-controller#selection)
-- [`useEditorSelection()`](/docs/sdk/use-editor-selection)
+- [Pointer events and selection](/docs/sdk/pointer-events-and-selection)
+- [`createEditorSelectionController()`](/docs/sdk/create-editor-selection-controller)
 - [`getEditorSelectionItemKey()`](/docs/sdk/get-editor-selection-item-key)
-- [`getEditorSequenceNodePathInfo()`](/docs/sdk/get-editor-sequence-node-path-info)
-- [`<Canvas>`](/docs/sdk/canvas)
-- [`getEditorKeyframeEasingSegments()`](/docs/sdk/get-editor-keyframe-easing-segments)
