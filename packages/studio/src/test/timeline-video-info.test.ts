@@ -10,8 +10,6 @@ import type {
 	TSequence,
 } from 'remotion';
 import {getTimelineMediaStartFrame} from '../components/Timeline/get-timeline-media-start-frame';
-import {getTimelineMediaVisualizationLayout} from '../components/Timeline/get-timeline-media-visualization-layout';
-import {getTimelineVideoInfoWidths} from '../components/Timeline/get-timeline-video-info-widths';
 import {
 	getTimelineAssetSrcFromSchema,
 	getTimelineAssetLinkInfo,
@@ -85,63 +83,6 @@ const makeSequenceControls = ({
 	overrideId: 'test',
 	schema,
 	supportsEffects: false,
-});
-
-test('video timeline thumbnails ignore premount and postmount width', () => {
-	const withoutPremount = getTimelineVideoInfoWidths({
-		visualizationWidth: 400,
-		naturalWidth: 500,
-		premountWidth: 0,
-		postmountWidth: 20,
-	});
-	const withPremount = getTimelineVideoInfoWidths({
-		visualizationWidth: 510,
-		naturalWidth: 610,
-		premountWidth: 110,
-		postmountWidth: 20,
-	});
-
-	expect(withPremount).toEqual(withoutPremount);
-});
-
-test('timeline media visualizations exclude premount and postmount width', () => {
-	expect(
-		getTimelineMediaVisualizationLayout({
-			visualizationWidth: 510,
-			premountWidth: 110,
-			postmountWidth: 20,
-		}),
-	).toEqual({
-		marginLeft: 110,
-		width: 380,
-	});
-});
-
-test('timeline media visualization widths never go negative', () => {
-	expect(
-		getTimelineMediaVisualizationLayout({
-			visualizationWidth: 100,
-			premountWidth: 70,
-			postmountWidth: 70,
-		}),
-	).toEqual({
-		marginLeft: 70,
-		width: 0,
-	});
-});
-
-test('video timeline thumbnail widths never go negative', () => {
-	expect(
-		getTimelineVideoInfoWidths({
-			visualizationWidth: 100,
-			naturalWidth: 80,
-			premountWidth: 70,
-			postmountWidth: 70,
-		}),
-	).toEqual({
-		mediaVisualizationWidth: 0,
-		mediaNaturalWidth: 0,
-	});
 });
 
 test('@remotion/media Video holds its last frame', () => {

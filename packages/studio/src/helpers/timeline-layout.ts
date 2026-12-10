@@ -12,10 +12,10 @@ import {
 	type SequenceControls,
 	type SaveSequencePropSourceEdit,
 } from '@remotion/studio-shared';
-import {Internals} from 'remotion';
 import type {
 	GetDragOverrides,
 	GetEffectDragOverrides,
+	Internals,
 	InteractivitySchema as InteractivitySchemaShape,
 	RuntimeValueStore,
 	TSequence,
@@ -47,10 +47,7 @@ export type {
 };
 
 export const TIMELINE_PADDING = 16;
-export const TIMELINE_BORDER = 1;
 export const TIMELINE_ITEM_BORDER_BOTTOM = 1;
-
-export const TIMELINE_TRACK_EXPANDED_HEIGHT = 100;
 
 export const TREE_GROUP_ROW_HEIGHT = 22;
 export const EXPANDED_SECTION_PADDING_RIGHT = 10;
@@ -271,46 +268,6 @@ export const getTreeRowHeight = (node: TimelineTreeNode): number => {
 	}
 
 	return TREE_GROUP_ROW_HEIGHT;
-};
-
-export const getExpandedTrackHeight = ({
-	sequence,
-	nodePathInfo,
-	getIsExpanded,
-	propStatuses,
-}: {
-	sequence: TSequence;
-	nodePathInfo: SequenceNodePathInfo;
-	getIsExpanded: GetIsExpanded;
-	propStatuses: PropStatuses;
-}): number => {
-	const tree = buildTimelineTree({
-		optimisticEffects: Internals.OptimisticEffects.get(
-			nodePathInfo.sequenceSubscriptionKey,
-		),
-		sequence,
-		nodePathInfo,
-		// We assume that no drag overrides can change the timeline layout
-		getDragOverrides: () => ({}),
-		getEffectDragOverrides: () => ({}),
-		propStatuses,
-		includeTextContent: false,
-		includeSourceControls: false,
-		includeInspectorOnlyFields: false,
-		runtimeValues: null,
-	});
-	const flat = flattenVisibleTreeNodes({nodes: tree, getIsExpanded});
-
-	if (flat.length === 0) {
-		return TIMELINE_TRACK_EXPANDED_HEIGHT;
-	}
-
-	const totalRowsHeight = flat.reduce(
-		(sum, {node}) => sum + getTreeRowHeight(node),
-		0,
-	);
-	const separators = Math.max(0, flat.length - 1);
-	return totalRowsHeight + separators;
 };
 
 export const TIMELINE_LAYER_FILMSTRIP_HEIGHT = 26;
