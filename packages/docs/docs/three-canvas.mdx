@@ -66,13 +66,13 @@ The height of the canvas in pixels. Required.
 
 ## `frameloop` behavior during rendering
 
-During rendering, `<ThreeCanvas>` overrides the `frameloop` prop to `'never'` regardless of what you pass. The scene is drawn right before the frame is captured, once all [`delayRender()`](/docs/delay-render) handles have been cleared.
+During rendering, `<ThreeCanvas>` sets `frameloop="never"` and draws after its children commit each Remotion frame. A [`useFrame()`](https://r3f.docs.pmnd.rs/api/hooks#useframe) callback can release a [`delayRender()`](/docs/delay-render) handle during that draw.
 
-Changes made directly to Three.js objects while a `delayRender()` handle is open are therefore included. For example, a texture updated in the [`onVideoFrame`](/docs/media/video#onvideoframe) callback of a [`<Video>`](/docs/media/video) is drawn without calling `invalidate()` or `advance()`. See [Using a video as a texture](/docs/videos/as-threejs-texture) for a full example.
+From v4.0.550, React Three Fiber can also request a draw when the scene changes, for example when a model mounts after loading. If you change a Three.js object directly in an asynchronous callback, call `invalidate()` from `useThree()` after the change and before releasing your render handle. For a React state update, release the handle in an effect after the new state commits.
 
-A React state update has not rendered yet if [`continueRender()`](/docs/continue-render) is called right after it, so the previous state may be drawn. Instead, call `continueRender()` in a `useEffect()` that runs after the update, in a component inside the `<ThreeCanvas>`.
+Each requested draw runs the normal React Three Fiber pipeline, including `useFrame()` subscribers and postprocessing. A late scene change can therefore run these callbacks again for the same Remotion frame. Use [`useCurrentFrame()`](/docs/use-current-frame) for frame-based animation.
 
-Before v4.0.550, the scene was drawn before asynchronous updates had finished. On those versions, call `advance(performance.now())` after updating the scene.
+Before v4.0.550, call `advance(performance.now())` during rendering after an asynchronous change. See [Using a video as a texture](/docs/videos/as-threejs-texture) for an example.
 
 ## Note on `<Sequence>`
 

@@ -2,7 +2,6 @@ import type {RootState} from '@react-three/fiber';
 import {Canvas, useThree} from '@react-three/fiber';
 import React, {
 	useCallback,
-	useContext,
 	useEffect,
 	useLayoutEffect,
 	useRef,
@@ -33,6 +32,8 @@ export type ThreeCanvasProps = Omit<
 	};
 
 export type ThreeCanvasFrameRendererProps = {
+	readonly children: React.ReactNode;
+	readonly onSceneCreated: ((state: RootState) => void) | null;
 	readonly onRendered: () => void;
 };
 
@@ -59,32 +60,89 @@ const Scale = ({
 	return null;
 };
 
-const ManualFrameRenderer = ({onRendered}: ThreeCanvasFrameRendererProps) => {
-	const {advance} = useThree();
+const ManualFrameRenderer = ({
+	children,
+	onSceneCreated,
+	onRendered,
+}: ThreeCanvasFrameRendererProps) => {
+	const {advance, get, set} = useThree();
 	const frame = useCurrentFrame();
-	const {cancelRender} = useDelayRender();
-	const delayRenderScope =
-		useContext(Internals.DelayRenderContextType) ?? window;
+	const {delayRender, continueRender, cancelRender} = useDelayRender();
+	const notified = useRef(false);
+	const [initialized, setInitialized] = useState(false);
+	const pending = useRef<number | null>(null);
+	const drawing = useRef(false);
+	const awaitingFrameEffect = useRef(true);
 
-	// Draw the scene once all delayRender() handles are cleared, right before the
-	// frame is captured, so updates that finish after this commit are included
-	// (e.g. a texture drawn from an asynchronously decoded video frame).
-	// Must be registered before the effect below releases the frame's handle.
-	useEffect(() => {
-		return Internals.addRenderReadyListener(delayRenderScope, () => {
-			try {
-				advance(performance.now());
-			} catch (err) {
-				cancelRender(err);
+	const draw = useCallback(() => {
+		const handle = pending.current;
+		pending.current = null;
+		drawing.current = true;
+		try {
+			advance(performance.now());
+		} catch (error) {
+			cancelRender(error);
+		} finally {
+			drawing.current = false;
+			if (handle !== null) {
+				continueRender(handle);
 			}
-		});
-	}, [advance, cancelRender, delayRenderScope]);
+		}
+	}, [advance, cancelRender, continueRender]);
+
+	useLayoutEffect(() => {
+		awaitingFrameEffect.current = true;
+	}, [frame]);
+
+	useLayoutEffect(() => {
+		const originalInvalidate = get().invalidate;
+		let mounted = true;
+		const invalidate = () => {
+			if (!mounted || drawing.current || pending.current !== null) {
+				return;
+			}
+
+			const handle = delayRender('Waiting for an invalidated Three.js scene');
+			pending.current = handle;
+			queueMicrotask(() => {
+				if (pending.current === handle && !awaitingFrameEffect.current) {
+					draw();
+				}
+			});
+		};
+
+		set({invalidate});
+		setInitialized(true);
+
+		return () => {
+			mounted = false;
+			set({invalidate: originalInvalidate});
+			if (pending.current !== null) {
+				continueRender(pending.current);
+				pending.current = null;
+			}
+		};
+	}, [continueRender, delayRender, draw, get, set]);
+
+	useLayoutEffect(() => {
+		if (initialized && !notified.current) {
+			notified.current = true;
+			onSceneCreated?.(get());
+		}
+	}, [get, initialized, onSceneCreated]);
 
 	useEffect(() => {
-		onRendered();
-	}, [frame, onRendered]);
+		if (!initialized) {
+			return;
+		}
 
-	return null;
+		awaitingFrameEffect.current = false;
+		draw();
+		onRendered();
+	}, [frame, draw, initialized, onRendered]);
+
+	// Children can capture invalidate in their first render.
+	return initialized ? children : null;
 };
 
 const ThreeCanvasContent = (props: ThreeCanvasInternalsProps) => {
@@ -137,6 +195,9 @@ const ThreeCanvasContent = (props: ThreeCanvasInternalsProps) => {
 		...style,
 	};
 
+	const deferOnCreated =
+		isRendering && videoEnabled && FrameRenderer === ManualFrameRenderer;
+
 	const remotion_onCreated: typeof onCreated = useCallback(
 		(state: RootState) => {
 			created.current = true;
@@ -145,9 +206,11 @@ const ThreeCanvasContent = (props: ThreeCanvasInternalsProps) => {
 				createdHold.current = null;
 			}
 
-			onCreated?.(state);
+			if (!deferOnCreated) {
+				onCreated?.(state);
+			}
 		},
-		[onCreated, continueRender],
+		[deferOnCreated, onCreated, continueRender],
 	);
 
 	// The frame must not be captured before R3F has committed it
@@ -186,11 +249,16 @@ const ThreeCanvasContent = (props: ThreeCanvasInternalsProps) => {
 			>
 				<Scale width={width} height={height} />
 				<Internals.RemotionContextProvider contexts={contexts}>
-					{children}
-					{/* After the children, so its effects run after theirs */}
 					{isRendering && videoEnabled ? (
-						<FrameRenderer onRendered={handleRendered} />
-					) : null}
+						<FrameRenderer
+							onRendered={handleRendered}
+							onSceneCreated={deferOnCreated ? (onCreated ?? null) : null}
+						>
+							{children}
+						</FrameRenderer>
+					) : (
+						children
+					)}
 				</Internals.RemotionContextProvider>
 			</Canvas>
 		</SuspenseLoader>

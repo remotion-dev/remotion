@@ -28,7 +28,6 @@ const Inner: React.FC = () => {
 		(frame: CanvasImageSource) => {
 			canvasStuff.context.drawImage(frame, 0, 0, videoWidth, videoHeight);
 			canvasStuff.texture.needsUpdate = true;
-			// Only needed if frameloop='demand' is passed to <ThreeCanvas>
 			invalidate();
 		},
 		[canvasStuff.context, canvasStuff.texture, invalidate],

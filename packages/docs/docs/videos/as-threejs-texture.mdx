@@ -42,7 +42,6 @@ const Inner: React.FC = () => {
     (frame: CanvasImageSource) => {
       canvasStuff.context.drawImage(frame, 0, 0, videoWidth, videoHeight);
       canvasStuff.texture.needsUpdate = true;
-      // Only needed if frameloop='demand' is passed to <ThreeCanvas>
       invalidate();
     },
     [canvasStuff.context, canvasStuff.texture, invalidate],
@@ -73,8 +72,8 @@ export const RemotionMediaVideoTexture: React.FC = () => {
 ### Notes
 
 - By using the [`headless`](/docs/media/video#headless) prop, nothing will be returned by the `<Video>` tag, so it can be mounted within a [`<ThreeCanvas>`](/docs/three-canvas) without affecting the rendering.
-- During rendering, [`<ThreeCanvas>`](/docs/three-canvas) draws the scene after the video frame has been extracted, right before the frame is captured. Before v4.0.550, call `advance(performance.now())` inside [`onVideoFrame`](/docs/media/video#onvideoframe) during rendering, otherwise a previous video frame is shown.
-- During preview, the frame loop runs continuously and picks up the updated texture.
+- From v4.0.550, calling `invalidate()` after updating the texture requests a draw before Remotion captures the frame. Before v4.0.550, call `advance(performance.now())` inside [`onVideoFrame`](/docs/media/video#onvideoframe) during rendering, otherwise a previous video frame is shown.
+- During preview, `invalidate()` also updates the texture when using `frameloop="demand"`.
 
 ## Examples
 
