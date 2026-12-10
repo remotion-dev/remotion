@@ -128,7 +128,7 @@ The built-in [`getEditorSequenceNodePathInfo()`](/docs/sdk/get-editor-sequence-n
 
 If your editor has the source code, register the source node of each sequence with [`setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths). For projects compiled with [`@remotion/browser-bundler`](/docs/browser-bundler), [`getEditorSequenceSourceLocation()`](/docs/sdk/get-editor-sequence-source-location) returns the file and position of each sequence's JSX element, which [`getNodes()`](/docs/codemods/get-nodes) maps to a node path. Alternatively, pass a custom `resolveSequenceNodePathInfo` to `<Canvas>` and use the same resolver for layer items. Return `null` for tracks that should not be selectable.
 
-An outline requires a registered DOM element. A `<Sequence layout="none">` has no outline of its own.
+[Outlines](/docs/sdk/outlines) describes which elements get an outline and how it is measured.
 
 ## Editing
 

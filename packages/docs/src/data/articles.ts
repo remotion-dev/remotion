@@ -8175,6 +8175,15 @@ export const articles = [
 		slug: 'sdk/api',
 	},
 	{
+		id: 'sdk/outlines',
+		title: 'Outlines',
+		relativePath: 'docs/sdk/outlines.mdx',
+		compId: 'articles-docs-sdk-outlines',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/outlines',
+	},
+	{
 		id: 'sdk/start-editor-keyframe-drag',
 		title: 'startEditorKeyframeDrag()',
 		relativePath: 'docs/sdk/start-editor-keyframe-drag.mdx',
