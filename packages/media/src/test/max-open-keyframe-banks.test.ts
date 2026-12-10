@@ -12,7 +12,7 @@ const makeSample = (timestamp: number) => {
 	});
 };
 
-test('caps open keyframe banks and awaits iterator close before opening the next bank', async () => {
+test('evicts stale finished-clip banks and awaits iterator close before opening the next bank', async () => {
 	const cache = makeMediaCache();
 	let liveIterators = 0;
 	let maxLiveIterators = 0;
@@ -29,8 +29,9 @@ test('caps open keyframe banks and awaits iterator close before opening the next
 			}
 
 			try {
-				yield makeSample(0);
-				yield makeSample(1 / 30);
+				for (let frame = 0; frame < 10; frame++) {
+					yield makeSample(frame / 30);
+				}
 			} finally {
 				// Delay the first eviction to prove the next bank waits for close
 				// before opening a new decoder iterator.
@@ -50,32 +51,69 @@ test('caps open keyframe banks and awaits iterator close before opening the next
 	const sinks = Array.from({length: 30}, (_, i) => makeSink(i));
 
 	try {
+		// Sequential timeline: each clip plays for 5 frames before moving to the next.
+		// By the time clip 24 opens, clip 0 has been idle for 120+ global requests and is evicted.
 		for (let i = 0; i < 30; i++) {
-			await cache.keyframeManager.requestKeyframeBank({
-				timestamp: 0,
-				videoSampleSink: sinks[i],
-				timeResolution: 30,
-				src: `clip-${i}.mp4`,
-				logLevel: 'error',
-				maxCacheSize: 512 * 1024 * 1024,
-				fps: 30,
-			});
+			for (let frame = 0; frame < 5; frame++) {
+				await cache.keyframeManager.requestKeyframeBank({
+					timestamp: frame / 30,
+					videoSampleSink: sinks[i],
+					timeResolution: 30,
+					src: `clip-${i}.mp4`,
+					logLevel: 'error',
+					maxCacheSize: 512 * 1024 * 1024,
+					fps: 30,
+				});
+			}
 		}
 
 		expect(maxLiveIterators).toBe(24);
 		expect(closedCount).toBe(6);
+	} finally {
+		cache.dispose('error');
+	}
+});
 
-		// Reusing an already-open bank must not trigger eviction.
-		await cache.keyframeManager.requestKeyframeBank({
-			timestamp: 0,
-			videoSampleSink: sinks[29],
-			timeResolution: 30,
-			src: 'clip-29.mp4',
-			logLevel: 'error',
-			maxCacheSize: 512 * 1024 * 1024,
-			fps: 30,
-		});
-		expect(closedCount).toBe(6);
+test('does not thrash a 30-clip video wall active across consecutive frames', async () => {
+	const cache = makeMediaCache();
+	const opensPerClip = Array.from({length: 30}, () => 0);
+
+	const makeSink = (id: number): VideoSampleSink => ({
+		getSample() {
+			return Promise.reject(new Error('Not implemented'));
+		},
+		async *samples() {
+			opensPerClip[id]++;
+			for (let frame = 0; frame < 10; frame++) {
+				yield makeSample(frame / 30);
+			}
+		},
+		async *samplesAtTimestamps() {
+			yield* [];
+		},
+	});
+
+	const sinks = Array.from({length: 30}, (_, i) => makeSink(i));
+
+	try {
+		for (let frame = 0; frame < 5; frame++) {
+			for (let i = 0; i < 30; i++) {
+				const bank = await cache.keyframeManager.requestKeyframeBank({
+					timestamp: frame / 30,
+					videoSampleSink: sinks[i],
+					timeResolution: 30,
+					src: `wall-${i}.mp4`,
+					logLevel: 'error',
+					maxCacheSize: 512 * 1024 * 1024,
+					fps: 30,
+				});
+				expect(bank).not.toBeNull();
+				await bank!.getFrameFromTimestamp(frame / 30, 30);
+			}
+		}
+
+		// Every clip in the 30-tile wall should have opened exactly once across all 5 frames.
+		expect(opensPerClip.every((count) => count === 1)).toBe(true);
 	} finally {
 		cache.dispose('error');
 	}

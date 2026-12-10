@@ -20,9 +20,17 @@ const RECENTLY_USED_REQUEST_COUNT = 50;
 // AppleAVD allows ~256 concurrent VTDecompressionSessions across the process
 // before failing with OSStatus -12913 / WebCodecs EncodingError). Because each
 // bank retains only 1-2 decoded frames, a byte-only cache budget can still
-// hold hundreds of open banks for finished clips. Cap concurrent open banks so
-// idle finished-clip decoders are closed before opening new ones.
-const MAX_OPEN_KEYFRAME_BANKS = 24;
+// hold hundreds of open banks for finished clips.
+//
+// Two-tier eviction avoids thrashing active video walls while still closing
+// finished clips and bounding total open decoders:
+// - Above SOFT_OPEN_KEYFRAME_BANKS, evict banks that have gone stale (not
+//   requested within max(RECENTLY_USED_REQUEST_COUNT, openBanks * 2) global
+//   requests), so finished clips close while active 25+ tile walls stay warm.
+// - Above MAX_OPEN_KEYFRAME_BANKS, evict the oldest idle bank unconditionally
+//   so extreme stacks still stay well below macOS's ~256-session limit.
+const SOFT_OPEN_KEYFRAME_BANKS = 24;
+const MAX_OPEN_KEYFRAME_BANKS = 128;
 
 export const makeKeyframeManager = ({
 	trimIdleSources,
@@ -39,6 +47,8 @@ export const makeKeyframeManager = ({
 	// concurrently-mounted components are actively reading from.
 	let requestCountForSrc: Record<string, number> = {};
 	const lastRequestForBank = new WeakMap<KeyframeBank, number>();
+	let globalRequestCount = 0;
+	const lastGlobalRequestForBank = new WeakMap<KeyframeBank, number>();
 
 	const hasSource = (src: string) => (sources[src]?.length ?? 0) > 0;
 	const forgetSourceIfEmpty = (src: string) => {
@@ -213,10 +223,38 @@ export const makeKeyframeManager = ({
 	};
 
 	const ensureUnderMaxOpenBanks = async (logLevel: LogLevel) => {
+		// Hard ceiling: always stay below platform hardware-decoder session limits.
 		while (getOpenBankCount() >= MAX_OPEN_KEYFRAME_BANKS) {
 			const {finish} = await deleteOldestKeyframeBank(
 				logLevel,
 				'deleted oldest keyframe bank to stay under max open decoder cap',
+			);
+			if (finish) {
+				break;
+			}
+		}
+
+		// Soft cap: evict stale finished-clip banks without thrashing active video walls.
+		while (getOpenBankCount() >= SOFT_OPEN_KEYFRAME_BANKS) {
+			const {mostInThePastBank, numberOfBanks} =
+				getTheKeyframeBankMostInThePast();
+			if (numberOfBanks < 2 || mostInThePastBank === null) {
+				break;
+			}
+
+			const lastGlobalRequest =
+				lastGlobalRequestForBank.get(mostInThePastBank.bank) ?? 0;
+			const staleWindow = Math.max(
+				RECENTLY_USED_REQUEST_COUNT,
+				numberOfBanks * 2,
+			);
+			if (globalRequestCount - lastGlobalRequest <= staleWindow) {
+				break;
+			}
+
+			const {finish} = await deleteOldestKeyframeBank(
+				logLevel,
+				'deleted stale keyframe bank to stay under soft open decoder cap',
 			);
 			if (finish) {
 				break;
@@ -410,6 +448,7 @@ export const makeKeyframeManager = ({
 		}
 
 		requestCountForSrc[src] = (requestCountForSrc[src] ?? 0) + 1;
+		globalRequestCount++;
 
 		await ensureToStayUnderMaxCacheSize(logLevel, maxCacheSize);
 
@@ -430,6 +469,7 @@ export const makeKeyframeManager = ({
 
 		if (keyframeBank) {
 			lastRequestForBank.set(keyframeBank, requestCountForSrc[src] ?? 0);
+			lastGlobalRequestForBank.set(keyframeBank, globalRequestCount);
 		}
 
 		return keyframeBank;
@@ -456,6 +496,7 @@ export const makeKeyframeManager = ({
 		}
 
 		requestCountForSrc = {};
+		globalRequestCount = 0;
 	};
 
 	const dispose = (logLevel: LogLevel) => {
