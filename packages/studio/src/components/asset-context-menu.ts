@@ -141,7 +141,7 @@ export const getAssetContextMenuItems = ({
 		{
 			id: 'rename-asset',
 			keyHint: null,
-			label: 'Rename...',
+			label: 'Rename',
 			leftItem: null,
 			onClick: renameAsset,
 			quickSwitcherLabel: 'Rename asset...',

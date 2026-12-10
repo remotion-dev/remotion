@@ -432,7 +432,7 @@ export const getCompositionMenuItems = ({
 			? {
 					id: 'rename',
 					keyHint: null,
-					label: `Rename...`,
+					label: `Rename`,
 					leftItem: null,
 					onClick: () => {
 						if (!composition) {
