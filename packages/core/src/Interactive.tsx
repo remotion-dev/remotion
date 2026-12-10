@@ -431,9 +431,15 @@ const withSchema: WithSchema = (untypedOptions: unknown) => {
 			cropTop,
 			cropBottom,
 			style,
+			_remotionInternalSequenceProps,
 			...componentPropsWithoutCropping
 		} = componentProps as InteractiveCropProps & {
 			readonly style?: React.CSSProperties;
+			readonly _remotionInternalSequenceProps?: Pick<
+				AbsoluteFillLayout,
+				'className'
+			> &
+				Pick<SequenceProps, '_remotionInternalDocumentationLink'>;
 			readonly [key: string]: unknown;
 		};
 		const {
@@ -478,6 +484,7 @@ const withSchema: WithSchema = (untypedOptions: unknown) => {
 						? {
 								width,
 								height,
+								className: _remotionInternalSequenceProps?.className,
 								style: {overflow: 'hidden', ...croppedStyle},
 								ref: ref as React.ForwardedRef<HTMLDivElement>,
 							}
@@ -490,7 +497,10 @@ const withSchema: WithSchema = (untypedOptions: unknown) => {
 					freeze={freeze}
 					hidden={hidden}
 					name={name ?? componentName}
-					_remotionInternalDocumentationLink="https://www.remotion.dev/docs/interactive-create"
+					_remotionInternalDocumentationLink={
+						_remotionInternalSequenceProps?._remotionInternalDocumentationLink ??
+						'https://www.remotion.dev/docs/interactive-create'
+					}
 					showInTimeline={isCurrentComposition ? false : showInTimeline}
 					controls={controls}
 					_remotionInternalPremountDisplay={effectivePremountFor || null}
