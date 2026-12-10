@@ -1,10 +1,10 @@
 ---
-image: https://remotion.media/docs/generated/articles-docs-sdk-get-canvas-sequence-node-path-info.png
-title: getCanvasSequenceNodePathInfo()
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-sequence-node-path-info.png
+title: getEditorSequenceNodePathInfo()
 crumb: '@remotion/sdk'
 ---
 
-# getCanvasSequenceNodePathInfo()<AvailableFrom v="4.0.527" />
+# getEditorSequenceNodePathInfo()<AvailableFrom v="4.0.527" />
 
 Returns the selection identity for a timeline track. This is the default resolver used by [`<Canvas>`](/docs/sdk/canvas).
 
@@ -16,14 +16,14 @@ _Experimental API_: This package is not stable. Its public API may change withou
 
 ```ts title="selection-item.ts"
 import {
-  getCanvasSequenceNodePathInfo,
-  type CanvasSelectionItem,
+  getEditorSequenceNodePathInfo,
+  type EditorSelectionItem,
   type TimelineTrackData,
 } from '@remotion/sdk';
 
-export const getItem = (track: TimelineTrackData): CanvasSelectionItem => ({
+export const getItem = (track: TimelineTrackData): EditorSelectionItem => ({
   type: 'sequence',
-  nodePathInfo: getCanvasSequenceNodePathInfo(track),
+  nodePathInfo: getEditorSequenceNodePathInfo(track),
 });
 ```
 
@@ -31,7 +31,7 @@ export const getItem = (track: TimelineTrackData): CanvasSelectionItem => ({
 
 ### track
 
-A `TimelineTrackData` from [`controller.timeline`](/docs/sdk/create-canvas-controller#timeline).
+A `TimelineTrackData` from [`controller.timeline`](/docs/sdk/create-editor-controller#timeline).
 
 ## Return value
 
@@ -59,7 +59,7 @@ Whether the sequence's registered controls support effects.
 
 ## Custom source identity
 
-For an editor that knows which source file and JSX node produced each track, pass a `CanvasSequenceNodePathResolver` to `<Canvas>` and use it to construct layer selection items. The resolver receives `(track, index)` and may return `null` to exclude a track from selection. A stable source identity keeps selection attached to source code after a composition remount.
+For an editor that knows which source file and JSX node produced each track, pass a `EditorSequenceNodePathResolver` to `<Canvas>` and use it to construct layer selection items. The resolver receives `(track, index)` and may return `null` to exclude a track from selection. A stable source identity keeps selection attached to source code after a composition remount.
 
 ## Compatibility
 
@@ -68,4 +68,4 @@ For an editor that knows which source file and JSX node produced each track, pas
 ## See also
 
 - [`<Canvas>`](/docs/sdk/canvas)
-- [`getCanvasSelectionItemKey()`](/docs/sdk/get-canvas-selection-item-key)
+- [`getEditorSelectionItemKey()`](/docs/sdk/get-editor-selection-item-key)

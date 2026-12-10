@@ -1,8 +1,8 @@
 import {
-  getCanvasSelectionItemKey,
-  getCanvasSequenceReorderSelection,
-  type CanvasSelectionInteraction,
-  type CanvasSequencePropChange,
+  getEditorSelectionItemKey,
+  getEditorSequenceReorderSelection,
+  type EditorSelectionInteraction,
+  type EditorSequencePropChange,
 } from "@remotion/sdk";
 import {
   addElement,
@@ -138,7 +138,7 @@ export const createLayerActions = (core: ActionCore) => {
             JSON.stringify(node.nodePath),
       );
       const selectedNodePathInfos = draggedLayer
-        ? getCanvasSequenceReorderSelection({
+        ? getEditorSequenceReorderSelection({
             draggedItem: draggedLayer.selectionItem,
             selectedItems:
               ref.current.host?.controller.selection.getSnapshot()
@@ -148,8 +148,8 @@ export const createLayerActions = (core: ActionCore) => {
       const nodesToMove = selectedNodePathInfos.map((info) => {
         const layer = ref.current.layers.find(
           (candidate) =>
-            getCanvasSelectionItemKey(candidate.selectionItem) ===
-            getCanvasSelectionItemKey({
+            getEditorSelectionItemKey(candidate.selectionItem) ===
+            getEditorSelectionItemKey({
               type: "sequence",
               nodePathInfo: info,
             }),
@@ -289,7 +289,7 @@ export const createLayerActions = (core: ActionCore) => {
         }),
       );
     },
-    commitSequencePropChanges: (changes: readonly CanvasSequencePropChange[]) =>
+    commitSequencePropChanges: (changes: readonly EditorSequencePropChange[]) =>
       commitNodeChanges(core, changes, false),
     renameNode: (node: NodeReference, name: string) =>
       applyCodemod((project) =>
@@ -336,7 +336,7 @@ export const createLayerActions = (core: ActionCore) => {
       addElementAtPlayhead(() =>
         createElement({ component: importName, importPath }),
       ),
-    selectLayer: (layer: Layer, interaction: CanvasSelectionInteraction) => {
+    selectLayer: (layer: Layer, interaction: EditorSelectionInteraction) => {
       const { host, layers } = ref.current;
       host?.controller.selection.select(
         layer.selectionItem,

@@ -206,7 +206,91 @@ const siteConfig: VercelConfig = {
 			['/docs/elements/finding', '/docs/elements/using'],
 			[
 				'/docs/sdk/get-canvas-keyframe-change-override',
+				'/docs/sdk/get-editor-keyframe-change-optimistic-value',
+			],
+			[
+				'/docs/sdk/create-canvas-controller',
+				'/docs/sdk/create-editor-controller',
+			],
+			[
+				'/docs/sdk/create-canvas-hover-controller',
+				'/docs/sdk/create-editor-hover-controller',
+			],
+			[
+				'/docs/sdk/create-canvas-selection-controller',
+				'/docs/sdk/create-editor-selection-controller',
+			],
+			[
 				'/docs/sdk/get-canvas-keyframe-change-optimistic-value',
+				'/docs/sdk/get-editor-keyframe-change-optimistic-value',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-display-frame',
+				'/docs/sdk/get-editor-keyframe-display-frame',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-easing-change',
+				'/docs/sdk/get-editor-keyframe-easing-change',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-easing-segments',
+				'/docs/sdk/get-editor-keyframe-easing-segments',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-settings-change',
+				'/docs/sdk/get-editor-keyframe-settings-change',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-settings',
+				'/docs/sdk/get-editor-keyframe-settings',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-source-frame',
+				'/docs/sdk/get-editor-keyframe-source-frame',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-toggle',
+				'/docs/sdk/get-editor-keyframe-toggle',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-value-change',
+				'/docs/sdk/get-editor-keyframe-value-change',
+			],
+			['/docs/sdk/get-canvas-keyframes', '/docs/sdk/get-editor-keyframes'],
+			[
+				'/docs/sdk/get-canvas-prop-value-at-frame',
+				'/docs/sdk/get-editor-prop-value-at-frame',
+			],
+			[
+				'/docs/sdk/get-canvas-selection-item-key',
+				'/docs/sdk/get-editor-selection-item-key',
+			],
+			[
+				'/docs/sdk/get-canvas-sequence-node-path-info',
+				'/docs/sdk/get-editor-sequence-node-path-info',
+			],
+			[
+				'/docs/sdk/get-canvas-sequence-reorder-insertion-index',
+				'/docs/sdk/get-editor-sequence-reorder-insertion-index',
+			],
+			[
+				'/docs/sdk/get-canvas-sequence-reorder-selection',
+				'/docs/sdk/get-editor-sequence-reorder-selection',
+			],
+			[
+				'/docs/sdk/get-canvas-sequence-source-location',
+				'/docs/sdk/get-editor-sequence-source-location',
+			],
+			[
+				'/docs/sdk/start-canvas-keyframe-drag',
+				'/docs/sdk/start-editor-keyframe-drag',
+			],
+			['/docs/sdk/use-canvas-controller', '/docs/sdk/use-editor-controller'],
+			['/docs/sdk/use-canvas-hover', '/docs/sdk/use-editor-hover'],
+			['/docs/sdk/use-canvas-selection', '/docs/sdk/use-editor-selection'],
+			[
+				'/docs/sdk/use-canvas-sequence-hover',
+				'/docs/sdk/use-editor-sequence-hover',
 			],
 		].flatMap(([source, destination]) => [
 			routes.redirect(source, destination, {permanent: true}),

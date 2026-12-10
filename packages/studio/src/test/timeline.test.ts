@@ -1,5 +1,5 @@
 import {expect, test} from 'bun:test';
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import type {_InternalTypes, TSequence} from 'remotion';
 import {getTimelineMediaStartFrame} from '../components/Timeline/get-timeline-media-start-frame';
 
@@ -34,7 +34,7 @@ const withoutKeyframeDisplayOffset = <
 	);
 
 test('Should calculate timeline with no sequences', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const calculated = calculate({
 		overrideIdsToNodePaths: {},
 		sequences: [],
@@ -43,7 +43,7 @@ test('Should calculate timeline with no sequences', () => {
 });
 
 test('Should calculate a basic timeline', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const calculated = calculate({
 		overrideIdsToNodePaths: {},
 		sequences: [
@@ -106,7 +106,7 @@ test('Should calculate a basic timeline', () => {
 });
 
 test('Should follow order of nesting', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const calculated = calculate({
 		overrideIdsToNodePaths: {},
 		sequences: [
@@ -221,7 +221,7 @@ test('Should follow order of nesting', () => {
 });
 
 test('Should inherit loop display from parent for media tracks', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const calculated = calculate({
 		overrideIdsToNodePaths: {},
 		sequences: [
@@ -294,7 +294,7 @@ test('Should inherit loop display from parent for media tracks', () => {
 });
 
 test('Should calculate sequence frame offset for negative from values', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const calculated = calculate({
 		overrideIdsToNodePaths: {},
 		sequences: [
@@ -330,7 +330,7 @@ test('Should calculate sequence frame offset for negative from values', () => {
 });
 
 test('Should calculate sequence frame offset for trimBefore values', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const calculated = calculate({
 		overrideIdsToNodePaths: {},
 		sequences: [
@@ -365,7 +365,7 @@ test('Should calculate sequence frame offset for trimBefore values', () => {
 });
 
 test('Should account for a parent Sequence trimBefore in video thumbnails', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const calculated = calculate({
 		overrideIdsToNodePaths: {},
 		sequences: [
@@ -440,7 +440,7 @@ test('Should account for a parent Sequence trimBefore in video thumbnails', () =
 });
 
 test('Should hide descendants of sequences with connected compositions', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const LinkedChild = () => null;
 	const makeSequence = ({
 		id,

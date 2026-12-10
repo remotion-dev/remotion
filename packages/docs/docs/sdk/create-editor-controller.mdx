@@ -1,12 +1,12 @@
 ---
-image: https://remotion.media/docs/generated/articles-docs-sdk-create-canvas-controller.png
-title: createCanvasController()
+image: https://remotion.media/docs/generated/articles-docs-sdk-create-editor-controller.png
+title: createEditorController()
 crumb: '@remotion/sdk'
 ---
 
-# createCanvasController()<AvailableFrom v="4.0.527" />
+# createEditorController()<AvailableFrom v="4.0.527" />
 
-Creates a `CanvasController` to share between [`<Canvas>`](/docs/sdk/canvas) and your editor UI. In React components, [`useCanvasController()`](/docs/sdk/use-canvas-controller) keeps one controller across renders.
+Creates a `EditorController` to share between [`<Canvas>`](/docs/sdk/canvas) and your editor UI. In React components, [`useEditorController()`](/docs/sdk/use-editor-controller) keeps one controller across renders.
 
 :::warning
 
@@ -15,9 +15,9 @@ _Experimental API_: This package is not stable. Its public API may change withou
 :::
 
 ```ts title="controller.ts"
-import {createCanvasController} from '@remotion/sdk';
+import {createEditorController} from '@remotion/sdk';
 
-export const controller = createCanvasController();
+export const controller = createEditorController();
 ```
 
 The function takes no arguments.
@@ -38,7 +38,7 @@ The interactivity data of the mounted element, or `null` for elements that do no
 
 ### selection
 
-A `CanvasSelectionController` with `getSnapshot()` and `subscribe(listener)` for reading selection. Use [`useCanvasSelection()`](/docs/sdk/use-canvas-selection) in React.
+A `EditorSelectionController` with `getSnapshot()` and `subscribe(listener)` for reading selection. Use [`useEditorSelection()`](/docs/sdk/use-editor-selection) in React.
 
 #### select()
 
@@ -58,32 +58,32 @@ A `CanvasSelectionController` with `getSnapshot()` and `subscribe(listener)` for
 
 ### hover
 
-A `CanvasHoverController` with `getSnapshot()`, `subscribe(listener)`, `setHoveredSequence(valueOrUpdater)`, and `clear(source)`. Use [`useCanvasSequenceHover()`](/docs/sdk/use-canvas-sequence-hover) for a layer row or [`useCanvasHover()`](/docs/sdk/use-canvas-hover) to read the current hover. `clear('canvas')` or `clear('timeline')` only clears hover from that source; `clear(null)` clears either source.
+A `EditorHoverController` with `getSnapshot()`, `subscribe(listener)`, `setHoveredSequence(valueOrUpdater)`, and `clear(source)`. Use [`useEditorSequenceHover()`](/docs/sdk/use-editor-sequence-hover) for a layer row or [`useEditorHover()`](/docs/sdk/use-editor-hover) to read the current hover. `clear('canvas')` or `clear('timeline')` only clears hover from that source; `clear(null)` clears either source.
 
 ### setSequenceNodePaths()<AvailableFrom v="4.0.530" />
 
-`setSequenceNodePaths(nodePaths)` tells the Canvas which source node each mounted sequence was created from. `nodePaths` is a `Record<string, SequencePropsSubscriptionKey>` keyed by `track.sequence.controls.overrideId`. Import the `SequencePropsSubscriptionKey` type from `remotion`; its `absolutePath` and `nodePath` identify the JSX node, as returned by [`getNodes()`](/docs/codemods/get-nodes). Pass empty arrays for `sequenceKeys` and `effectKeys`, and `track.sequence.controls.videoConfigValues` or `null` for `videoConfigValues`.
+`setSequenceNodePaths(nodePaths)` tells the `<Canvas>` which source node each mounted sequence was created from. `nodePaths` is a `Record<string, SequencePropsSubscriptionKey>` keyed by `track.sequence.controls.overrideId`. Import the `SequencePropsSubscriptionKey` type from `remotion`; its `absolutePath` and `nodePath` identify the JSX node, as returned by [`getNodes()`](/docs/codemods/get-nodes). Pass empty arrays for `sequenceKeys` and `effectKeys`, and `track.sequence.controls.videoConfigValues` or `null` for `videoConfigValues`.
 
-Afterwards, the affected tracks carry a `nodePathInfo` with that `sequenceSubscriptionKey`. Tracks rendered from the same source node are numbered through `index` and `numberOfSequencesWithThisNodePath`. [`getCanvasSequenceNodePathInfo()`](/docs/sdk/get-canvas-sequence-node-path-info) returns the registered identity, so selection and hover stay attached to the source node across remounts.
+Afterwards, the affected tracks carry a `nodePathInfo` with that `sequenceSubscriptionKey`. Tracks rendered from the same source node are numbered through `index` and `numberOfSequencesWithThisNodePath`. [`getEditorSequenceNodePathInfo()`](/docs/sdk/get-editor-sequence-node-path-info) returns the registered identity, so selection and hover stay attached to the source node across remounts.
 
-Passing an unchanged mapping is a no-op, so the function may be called from a `timeline` subscription. Call it again after the source changed. [`getCanvasSequenceSourceLocation()`](/docs/sdk/get-canvas-sequence-source-location) shows how to derive the mapping from the compiled source locations.
+Passing an unchanged mapping is a no-op, so the function may be called from a `timeline` subscription. Call it again after the source changed. [`getEditorSequenceSourceLocation()`](/docs/sdk/get-editor-sequence-source-location) shows how to derive the mapping from the compiled source locations.
 
 ### queueSequenceNodePathRemappings()<AvailableFrom v="4.0.531" />
 
-`queueSequenceNodePathRemappings(remappings)` hands the Canvas the `nodePathRemappings` that a mutation of [`@remotion/codemods`](/docs/codemods#node-references) returned. `remappings` is an array of `{filePath, oldNodePath, newNodePath}` entries, where `filePath` matches the `absolutePath` of the registered node paths. A `null` old path is an insertion, a `null` new path a removal.
+`queueSequenceNodePathRemappings(remappings)` hands the `<Canvas>` the `nodePathRemappings` that a mutation of [`@remotion/codemods`](/docs/codemods#node-references) returned. `remappings` is an array of `{filePath, oldNodePath, newNodePath}` entries, where `filePath` matches the `absolutePath` of the registered node paths. A `null` old path is an insertion, a `null` new path a removal.
 
-Queue the remappings when you apply the edit to your project. The Canvas commits them when the next Fast Refresh update starts, immediately before React commits the refreshed tree, so the registered node paths and the [selection](#selection) never pair the new elements with the old paths. Studio's bundler, remotion.new and [`createBrowserBundleRuntime()`](/docs/browser-bundler/create-browser-bundle-runtime#applybundle) dispatch that event. Call `queueSequenceNodePathRemappings()` once per edit; the remappings of one edit are not chained with each other, only with those of earlier edits.
+Queue the remappings when you apply the edit to your project. The `<Canvas>` commits them when the next Fast Refresh update starts, immediately before React commits the refreshed tree, so the registered node paths and the [selection](#selection) never pair the new elements with the old paths. Studio's bundler, remotion.new and [`createBrowserBundleRuntime()`](/docs/browser-bundler/create-browser-bundle-runtime#applybundle) dispatch that event. Call `queueSequenceNodePathRemappings()` once per edit; the remappings of one edit are not chained with each other, only with those of earlier edits.
 
 ```tsx twoslash title="Applying an edit"
 // @moduleResolution: bundler
-import type {CanvasController} from '@remotion/sdk';
+import type {EditorController} from '@remotion/sdk';
 import {
   applyCodemodChanges,
   deleteNodes,
   type CodemodProject,
   type NodeReference,
 } from '@remotion/codemods';
-declare const controller: CanvasController;
+declare const controller: EditorController;
 declare const project: CodemodProject;
 declare const nodes: NodeReference[];
 declare const compile: (project: CodemodProject) => void;
@@ -105,7 +105,7 @@ Selected items whose node was removed leave the selection, other selected items 
 
 Preview prop values on mounted sequences without changing the source. Optimistic values are applied to sequences that have a `nodePathInfo`, so register node paths first. They are kept while the composition stays mounted and are not persisted; write the final value to the source, for example with [`updateNodeProps()`](/docs/codemods/update-node-props), and clear the optimistic value once the update has been applied.
 
-The Canvas sets optimistic values itself while an outline is being [moved](/docs/sdk/canvas#onchangecommitted), and [`startCanvasKeyframeDrag()`](/docs/sdk/start-canvas-keyframe-drag) sets them while keyframes are dragged. Both leave them in place for you to clear after persisting. [`getCanvasKeyframeChangeOptimisticValue()`](/docs/sdk/get-canvas-keyframe-change-optimistic-value) computes the value that previews any other keyframe change, such as a new easing.
+The `<Canvas>` sets optimistic values itself while an outline is being [moved](/docs/sdk/canvas#onchangecommitted), and [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag) sets them while keyframes are dragged. Both leave them in place for you to clear after persisting. [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value) computes the value that previews any other keyframe change, such as a new easing.
 
 #### set()
 
@@ -115,8 +115,8 @@ The Canvas sets optimistic values itself while an outline is being [moved](/docs
 
 ```tsx twoslash title="Scrubbing a value"
 // @moduleResolution: bundler
-import type {CanvasController, SequenceNodePathInfo} from '@remotion/sdk';
-declare const controller: CanvasController;
+import type {EditorController, SequenceNodePathInfo} from '@remotion/sdk';
+declare const controller: EditorController;
 declare const nodePathInfo: SequenceNodePathInfo;
 declare const persist: (value: number) => Promise<void>;
 // ---cut---
@@ -146,6 +146,6 @@ The `runtimeValues` of the track keep reporting the values from the source while
 ## See also
 
 - [`<Canvas>`](/docs/sdk/canvas)
-- [`useCanvasController()`](/docs/sdk/use-canvas-controller)
-- [`useCanvasSelection()`](/docs/sdk/use-canvas-selection)
-- [`getCanvasSequenceSourceLocation()`](/docs/sdk/get-canvas-sequence-source-location)
+- [`useEditorController()`](/docs/sdk/use-editor-controller)
+- [`useEditorSelection()`](/docs/sdk/use-editor-selection)
+- [`getEditorSequenceSourceLocation()`](/docs/sdk/get-editor-sequence-source-location)

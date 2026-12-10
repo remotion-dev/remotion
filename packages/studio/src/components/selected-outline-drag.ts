@@ -1,5 +1,5 @@
 import {
-	CanvasInternals,
+	EditorInternals,
 	type CanvasOutlineDragChange,
 	type CanvasOutlineKeyframedDragChange,
 	type CanvasOutlineStaticDragChange,
@@ -101,7 +101,7 @@ export const getSelectedOutlineActiveSchema = ({
 export const {
 	isCanvasOutlineDragPastThreshold: isSelectedOutlineDragPastThreshold,
 	clearCanvasOutlineOptimisticValues: clearSelectedOutlineDragOverrides,
-}: typeof CanvasInternals = CanvasInternals;
+}: typeof EditorInternals = EditorInternals;
 
 export type SelectedOutlineStaticDragChange = CanvasOutlineStaticDragChange;
 export type SelectedOutlineKeyframedDragChange =

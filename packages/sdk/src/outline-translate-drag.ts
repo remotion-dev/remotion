@@ -20,7 +20,7 @@ import {
 } from './pointer-session';
 import {parseTranslateWithUnits, serializeTranslate} from './translate-value';
 
-export const canvasTranslateFieldKey = 'style.translate';
+export const editorTranslateFieldKey = 'style.translate';
 export const canvasOutlineDragThresholdPx = 4;
 
 export type CanvasOutlineTranslatePropStatus =
@@ -93,7 +93,7 @@ export const getCanvasOutlineTranslateDragStates = <
 }): CanvasOutlineTranslateDragState<Target>[] => {
 	return dragTargets.flatMap((target) => {
 		const dragOverrideValue = (getDragOverrides(target.nodePath) ?? {})[
-			canvasTranslateFieldKey
+			editorTranslateFieldKey
 		];
 		const sourceFrame = getKeyframeSourceFrame({
 			displayFrame: timelinePosition,
@@ -224,7 +224,7 @@ export const getCanvasOutlineTranslateDragChanges = ({
 				type: 'keyframed',
 				fileName: dragState.target.nodePath.absolutePath,
 				nodePath: dragState.target.nodePath,
-				fieldKey: canvasTranslateFieldKey,
+				fieldKey: editorTranslateFieldKey,
 				sourceFrame: dragState.sourceFrame,
 				value,
 				schema: dragState.target.schema,
@@ -251,7 +251,7 @@ export const getCanvasOutlineTranslateDragChanges = ({
 			type: 'static',
 			fileName: dragState.target.nodePath.absolutePath,
 			nodePath: dragState.target.nodePath,
-			fieldKey: canvasTranslateFieldKey,
+			fieldKey: editorTranslateFieldKey,
 			value,
 			defaultValue: dragState.defaultValue,
 			schema: dragState.target.schema,
@@ -351,7 +351,7 @@ export const createCanvasOutlineTranslateSession = <
 	lastValues: new Map(),
 });
 
-export type SetCanvasOptimisticValues = (
+export type SetEditorOptimisticValues = (
 	nodePath: SequencePropsSubscriptionKey,
 	key: string,
 	value: DragOverrideValue,
@@ -367,7 +367,7 @@ export const applyCanvasOutlineTranslateDelta = ({
 	readonly session: CanvasOutlineTranslateSession;
 	readonly deltaX: number;
 	readonly deltaY: number;
-	readonly setDragOverrides: SetCanvasOptimisticValues;
+	readonly setDragOverrides: SetEditorOptimisticValues;
 }) => {
 	session.deltaX = deltaX;
 	session.deltaY = deltaY;
@@ -385,7 +385,7 @@ export const applyCanvasOutlineTranslateDelta = ({
 		const {propStatus} = dragState.target;
 		setDragOverrides(
 			dragState.target.nodePath,
-			canvasTranslateFieldKey,
+			editorTranslateFieldKey,
 			propStatus?.status === 'keyframed'
 				? Internals.makeKeyframedDragOverride({
 						status: propStatus,
@@ -451,7 +451,7 @@ export const startCanvasOutlineTranslateDrag = <
 	/** Overlay pixels per composition pixel. */
 	readonly scale: number;
 	readonly snapping: CanvasOutlineTranslateDragSnapping | null;
-	readonly setDragOverrides: SetCanvasOptimisticValues;
+	readonly setDragOverrides: SetEditorOptimisticValues;
 	readonly clearDragOverrides: (nodePath: SequencePropsSubscriptionKey) => void;
 	readonly onDragStart: () => void;
 	readonly onDragEnd: (end: CanvasOutlineTranslateDragEnd<Target>) => void;

@@ -12,22 +12,22 @@ import type {
 	SequenceNodePathInfo,
 	TimelineTrackData,
 } from './get-timeline-sequence-sort-key';
-import {createCanvasHoverController, type CanvasHoverController} from './hover';
+import {createEditorHoverController, type EditorHoverController} from './hover';
 import {
-	createCanvasSelectionController,
-	type CanvasSelectionController,
+	createEditorSelectionController,
+	type EditorSelectionController,
 } from './selection';
 import {
-	remapCanvasSelection,
+	remapEditorSelection,
 	remapOverrideIdToNodePaths,
-	type CanvasSequenceNodePathRemapping,
+	type EditorSequenceNodePathRemapping,
 } from './sequence-node-path-remapping';
 
 type VisualModeSetters = React.ContextType<
 	typeof Internals.VisualModeSettersContext
 >;
 
-export type CanvasOptimisticValuesController = {
+export type EditorOptimisticValuesController = {
 	/** Preview a prop value on the mounted sequence without changing the source. */
 	readonly set: (
 		nodePathInfo: SequenceNodePathInfo,
@@ -38,14 +38,14 @@ export type CanvasOptimisticValuesController = {
 	readonly clear: (nodePathInfo: SequenceNodePathInfo) => void;
 };
 
-export type CanvasController = {
+export type EditorController = {
 	readonly timeline: {
 		readonly getSnapshot: () => readonly TimelineTrackData[];
 		readonly subscribe: (listener: () => void) => () => void;
 	};
-	readonly selection: CanvasSelectionController;
-	readonly hover: CanvasHoverController;
-	readonly optimisticValues: CanvasOptimisticValuesController;
+	readonly selection: EditorSelectionController;
+	readonly hover: EditorHoverController;
+	readonly optimisticValues: EditorOptimisticValuesController;
 	/**
 	 * Map `track.sequence.controls.overrideId` values to the source nodes the
 	 * sequences were mounted from. Populates `nodePathInfo` on the timeline.
@@ -60,18 +60,18 @@ export type CanvasController = {
 	 * new elements with the old paths.
 	 */
 	readonly queueSequenceNodePathRemappings: (
-		remappings: readonly CanvasSequenceNodePathRemapping[],
+		remappings: readonly EditorSequenceNodePathRemapping[],
 	) => void;
 	/**
 	 * Apply the remappings of one source edit to the registered node paths and
 	 * the selection right away, for hosts that swap the mounted tree themselves.
 	 */
 	readonly remapSequenceNodePaths: (
-		remappings: readonly CanvasSequenceNodePathRemapping[],
+		remappings: readonly EditorSequenceNodePathRemapping[],
 	) => void;
 };
 
-type CanvasControllerInternals = {
+type EditorControllerInternals = {
 	readonly setSequences: (sequences: TSequence[]) => void;
 	readonly clear: () => void;
 	readonly nodePaths: {
@@ -83,8 +83,8 @@ type CanvasControllerInternals = {
 };
 
 const controllerInternals = new WeakMap<
-	CanvasController,
-	CanvasControllerInternals
+	EditorController,
+	EditorControllerInternals
 >();
 
 const nodePathsAreEqual = (
@@ -107,7 +107,7 @@ const nodePathsAreEqual = (
 	});
 };
 
-export const createCanvasController = (): CanvasController => {
+export const createEditorController = (): EditorController => {
 	const calculateTimeline = createTimelineCalculator();
 	let timelineSnapshot: readonly TimelineTrackData[] = [];
 	let sequences: TSequence[] = [];
@@ -115,7 +115,7 @@ export const createCanvasController = (): CanvasController => {
 	let visualModeSetters: VisualModeSetters | null = null;
 	// One entry per source edit: the remappings of an edit must not be chained
 	// with each other, only with those of earlier edits.
-	let queuedRemappings: (readonly CanvasSequenceNodePathRemapping[])[] = [];
+	let queuedRemappings: (readonly EditorSequenceNodePathRemapping[])[] = [];
 	const timelineListeners = new Set<() => void>();
 	const nodePathListeners = new Set<() => void>();
 
@@ -146,10 +146,10 @@ export const createCanvasController = (): CanvasController => {
 		recalculateTimeline();
 	};
 
-	const selection = createCanvasSelectionController();
-	const hover = createCanvasHoverController();
+	const selection = createEditorSelectionController();
+	const hover = createEditorHoverController();
 	const remapSequenceNodePaths = (
-		remappings: readonly CanvasSequenceNodePathRemapping[],
+		remappings: readonly EditorSequenceNodePathRemapping[],
 	) => {
 		if (remappings.length === 0) {
 			return;
@@ -160,7 +160,7 @@ export const createCanvasController = (): CanvasController => {
 			setNodePaths(nextNodePaths);
 		}
 
-		const nextSelection = remapCanvasSelection(
+		const nextSelection = remapEditorSelection(
 			selection.getSnapshot(),
 			remappings,
 		);
@@ -172,7 +172,7 @@ export const createCanvasController = (): CanvasController => {
 		hover.clear(null);
 	};
 
-	const controller: CanvasController = {
+	const controller: EditorController = {
 		timeline: {
 			getSnapshot: () => timelineSnapshot,
 			subscribe: (listener) => {
@@ -243,17 +243,17 @@ export const createCanvasController = (): CanvasController => {
 	return controller;
 };
 
-export const useCanvasController = (): CanvasController => {
-	const [controller] = useState(createCanvasController);
+export const useEditorController = (): EditorController => {
+	const [controller] = useState(createEditorController);
 	return controller;
 };
 
-export const getCanvasControllerInternals = (
-	controller: CanvasController,
-): CanvasControllerInternals => {
+export const getEditorControllerInternals = (
+	controller: EditorController,
+): EditorControllerInternals => {
 	const internals = controllerInternals.get(controller);
 	if (!internals) {
-		throw new Error('Invalid Canvas controller');
+		throw new Error('Invalid editor controller');
 	}
 
 	return internals;

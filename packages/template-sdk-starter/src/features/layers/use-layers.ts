@@ -27,7 +27,7 @@ export const useLayers = ({
       return;
     }
 
-    // Registering node paths republishes the timeline. The Canvas ignores an
+    // Registering node paths republishes the timeline. The controller ignores an
     // unchanged mapping, so the resulting update does not loop.
     host.sourceVersions.setSequenceNodePaths(
       resolveSequenceNodePaths(tracks, compiledProject),

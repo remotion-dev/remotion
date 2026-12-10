@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 
 export type {PointerSessionEndReason} from '@remotion/sdk';
 
@@ -7,4 +7,4 @@ export const {
 	observePointerRelease,
 	startCapturedPointerSession,
 	startDeferredCapturedPointerSession,
-}: typeof CanvasInternals = CanvasInternals;
+}: typeof EditorInternals = EditorInternals;

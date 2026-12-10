@@ -1,5 +1,5 @@
 import {afterEach, expect, test} from 'bun:test';
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import {
 	getLoopDisplaySegments,
 	sliceVisibleWaveformPeaks,
@@ -356,7 +356,7 @@ test('remote asset URLs split before the filename for middle ellipsis', () => {
 });
 
 test('filmstrips and waveform peaks follow nested sequence rates and trims', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const outer: TSequence = {
 		controls: null,
 		displayName: 'outer',

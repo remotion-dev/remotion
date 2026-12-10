@@ -1,8 +1,8 @@
 import { Internals } from "remotion";
 import {
-  getCanvasSequenceNodePathInfo,
-  getCanvasSequenceSourceLocation,
-  type CanvasSelectionItem,
+  getEditorSequenceNodePathInfo,
+  getEditorSequenceSourceLocation,
+  type EditorSelectionItem,
   type SequenceNodePathInfo,
   type TimelineTrackData,
 } from "@remotion/sdk";
@@ -24,7 +24,7 @@ export type Layer = {
   track: TimelineTrackData;
   source: CodemodNode | null;
   nodePathInfo: SequenceNodePathInfo;
-  selectionItem: Extract<CanvasSelectionItem, { type: "sequence" }>;
+  selectionItem: Extract<EditorSelectionItem, { type: "sequence" }>;
 };
 
 const getJsxNodesSafe = (
@@ -61,7 +61,7 @@ export const resolveSequenceNodePaths = (
       continue;
     }
 
-    const location = getCanvasSequenceSourceLocation(track);
+    const location = getEditorSequenceSourceLocation(track);
     if (!location) {
       continue;
     }
@@ -102,7 +102,7 @@ export const buildLayers = (
   const cache = new Map<string, CodemodNode[]>();
 
   return tracks.map((track): Layer => {
-    const nodePathInfo = getCanvasSequenceNodePathInfo(track);
+    const nodePathInfo = getEditorSequenceNodePathInfo(track);
     const key = track.nodePathInfo?.sequenceSubscriptionKey ?? null;
     const source = key
       ? (getJsxNodesSafe(project, key.absolutePath, cache).find((node) =>
@@ -146,7 +146,7 @@ export const chainNodePathRemappings = (
   }, []);
 
 export const getNodeReference = (
-  item: CanvasSelectionItem,
+  item: EditorSelectionItem,
 ): NodeReference | null => {
   if (item.type === "guide") {
     return null;

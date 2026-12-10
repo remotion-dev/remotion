@@ -2,22 +2,22 @@ import {PlayerInternals} from '@remotion/player';
 import React, {useCallback, useContext, useEffect, useMemo} from 'react';
 import type {TSequence} from 'remotion';
 import {Internals} from 'remotion';
-import type {CanvasController} from './canvas-controller';
-import {getCanvasControllerInternals} from './canvas-controller';
 import {CanvasOutlineOverlay} from './canvas-outline-overlay';
+import type {EditorController} from './editor-controller';
+import {getEditorControllerInternals} from './editor-controller';
 import {installReactCommitObserver} from './react-commit-adapter';
-import type {CanvasSequenceNodePathResolver} from './sequence-node-path';
-import {getCanvasSequenceNodePathInfo} from './sequence-node-path';
+import type {EditorSequenceNodePathResolver} from './sequence-node-path';
+import {getEditorSequenceNodePathInfo} from './sequence-node-path';
 import type {
-	CanvasSequencePropsChangeHandler,
-	CanvasSequencePropStatusResolver,
+	EditorSequencePropsChangeHandler,
+	EditorSequencePropStatusResolver,
 } from './sequence-props-change';
 import {useSyncExternalStore} from './use-sync-external-store';
 
 export type CanvasInteraction = 'select' | 'interact';
 
 export type CanvasProps = {
-	readonly controller: CanvasController;
+	readonly controller: EditorController;
 	/** The `<Player>` to turn into an editing surface. */
 	readonly children: React.ReactNode;
 	/**
@@ -27,29 +27,29 @@ export type CanvasProps = {
 	 */
 	readonly interaction?: CanvasInteraction;
 	/** Use the same resolver for your layer list and canvas selection. */
-	readonly resolveSequenceNodePathInfo?: CanvasSequenceNodePathResolver;
+	readonly resolveSequenceNodePathInfo?: EditorSequenceNodePathResolver;
 	/**
 	 * Enables moving selected outlines by dragging them or pressing the arrow
 	 * keys. Called once with all static and keyframed prop changes when a
 	 * gesture ends. Persist the full batch as one undoable edit. The values
 	 * stay previewed through `controller.optimisticValues` until you clear them.
 	 */
-	readonly onChangeCommitted?: CanvasSequencePropsChangeHandler;
+	readonly onChangeCommitted?: EditorSequencePropsChangeHandler;
 	/**
 	 * How the props of a sequence are written in the source. Computed values
 	 * cannot be moved, keyframed values receive a keyframe at the current frame.
 	 * Without it, every value is treated as a static value.
 	 */
-	readonly getSequencePropStatuses?: CanvasSequencePropStatusResolver;
+	readonly getSequencePropStatuses?: EditorSequencePropStatusResolver;
 };
 
 // Rendered inside the Player so the controller can reach the Visual Mode
 // optimistic value setters of the mounted composition.
-const CanvasVisualModeBridge: React.FC<{
-	readonly controller: CanvasController;
+const EditorVisualModeBridge: React.FC<{
+	readonly controller: EditorController;
 }> = ({controller}) => {
 	const setters = useContext(Internals.VisualModeSettersContext);
-	const internals = getCanvasControllerInternals(controller);
+	const internals = getEditorControllerInternals(controller);
 
 	useEffect(() => {
 		internals.setVisualModeSetters(setters);
@@ -63,7 +63,7 @@ export const Canvas: React.FC<CanvasProps> = ({
 	controller,
 	children,
 	interaction = 'select',
-	resolveSequenceNodePathInfo = getCanvasSequenceNodePathInfo,
+	resolveSequenceNodePathInfo = getEditorSequenceNodePathInfo,
 	onChangeCommitted,
 	getSequencePropStatuses,
 }) => {
@@ -76,7 +76,7 @@ export const Canvas: React.FC<CanvasProps> = ({
 		installReactCommitObserver(window);
 	}
 
-	const internals = getCanvasControllerInternals(controller);
+	const internals = getEditorControllerInternals(controller);
 	const onTimelineSequenceChange = useCallback(
 		(sequences: TSequence[]) => internals.setSequences(sequences),
 		[internals],
@@ -110,7 +110,7 @@ export const Canvas: React.FC<CanvasProps> = ({
 	const overlay = useMemo(
 		() => (
 			<>
-				<CanvasVisualModeBridge controller={controller} />
+				<EditorVisualModeBridge controller={controller} />
 				{showOutlines ? (
 					<CanvasOutlineOverlay
 						controller={controller}

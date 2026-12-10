@@ -3,16 +3,16 @@
 import { Internals } from "remotion";
 
 import {
-  canvasKeyframeEasingPresets,
-  getCanvasSelectionItemKey,
-  getCanvasSequenceReorderInsertionIndex,
-  getCanvasSequenceReorderSelection,
-  startCanvasKeyframeDrag,
-  useCanvasSelection,
-  useCanvasSequenceHover,
-  type CanvasKeyframeDragTarget,
-  type CanvasKeyframeEasingSegment,
-  type CanvasSelectionInteraction,
+  editorKeyframeEasingPresets,
+  getEditorSelectionItemKey,
+  getEditorSequenceReorderInsertionIndex,
+  getEditorSequenceReorderSelection,
+  startEditorKeyframeDrag,
+  useEditorSelection,
+  useEditorSequenceHover,
+  type EditorKeyframeDragTarget,
+  type EditorKeyframeEasingSegment,
+  type EditorSelectionInteraction,
 } from "@remotion/sdk";
 import { getNodeProps } from "@remotion/codemods";
 import type { NodeReference } from "@remotion/codemods";
@@ -198,7 +198,7 @@ const TrackRow = memo(function TrackRow({
   readonly onDragEndLabel: () => void;
 }) {
   const { host, actions } = useEditor();
-  const { hovered, onPointerEnter, onPointerLeave } = useCanvasSequenceHover(
+  const { hovered, onPointerEnter, onPointerLeave } = useEditorSequenceHover(
     host!.controller.hover,
     layer.nodePathInfo,
     "timeline",
@@ -377,7 +377,7 @@ const TrackRow = memo(function TrackRow({
 
 const EasingSegment: React.FC<{
   readonly prop: KeyframedProp;
-  readonly segment: CanvasKeyframeEasingSegment;
+  readonly segment: EditorKeyframeEasingSegment;
   readonly label: string;
   readonly pxPerFrame: number;
   readonly selectedKeys: ReadonlySet<string>;
@@ -385,10 +385,10 @@ const EasingSegment: React.FC<{
 }> = ({ prop, segment, label, pxPerFrame, selectedKeys, keyframeDrag }) => {
   const { host, actions } = useEditor();
   const item = getEasingSelectionItem(prop, segment);
-  const selected = selectedKeys.has(getCanvasSelectionItemKey(item));
+  const selected = selectedKeys.has(getEditorSelectionItemKey(item));
   const shift = (frame: number) =>
     keyframeDrag?.keys.has(
-      getCanvasSelectionItemKey(getKeyframeSelectionItem(prop, frame)),
+      getEditorSelectionItemKey(getKeyframeSelectionItem(prop, frame)),
     )
       ? frame + keyframeDrag.delta
       : frame;
@@ -434,7 +434,7 @@ const EasingSegment: React.FC<{
         onCloseAutoFocus={(event) => event.preventDefault()}
         className="min-w-[160px]"
       >
-        {canvasKeyframeEasingPresets.map((preset) => (
+        {editorKeyframeEasingPresets.map((preset) => (
           <ContextMenuItem
             key={preset.id}
             onSelect={() => {
@@ -480,7 +480,7 @@ const KeyframeRow = memo(function KeyframeRow({
   const { actions } = useEditor();
   const label = getFieldLabel(prop.key, prop.field);
   const layerSelected = selectedKeys.has(
-    getCanvasSelectionItemKey(prop.layer.selectionItem),
+    getEditorSelectionItemKey(prop.layer.selectionItem),
   );
 
   return (
@@ -520,7 +520,7 @@ const KeyframeRow = memo(function KeyframeRow({
             return null;
           }
 
-          const itemKey = getCanvasSelectionItemKey(
+          const itemKey = getEditorSelectionItemKey(
             getKeyframeSelectionItem(prop, keyframe.frame),
           );
           const dragging = keyframeDrag?.keys.has(itemKey) === true;
@@ -601,30 +601,30 @@ export const Timeline: React.FC = () => {
     return () => observer.disconnect();
   }, []);
 
-  const selection = useCanvasSelection(
+  const selection = useEditorSelection(
     host?.controller.selection ?? fallbackSelectionController,
   );
   const selectedKeys = useMemo(
-    () => new Set(selection.selectedItems.map(getCanvasSelectionItemKey)),
+    () => new Set(selection.selectedItems.map(getEditorSelectionItemKey)),
     [selection.selectedItems],
   );
   const keyframedPropsByLayer = useMemo(() => {
     const byLayer = new Map<string, KeyframedProp[]>();
     for (const prop of keyframedProps) {
-      const key = getCanvasSelectionItemKey(prop.layer.selectionItem);
+      const key = getEditorSelectionItemKey(prop.layer.selectionItem);
       byLayer.set(key, [...(byLayer.get(key) ?? []), prop]);
     }
 
     return byLayer;
   }, [keyframedProps]);
   const getVisibleKeyframeRows = (layer: Layer): KeyframedProp[] => {
-    const key = getCanvasSelectionItemKey(layer.selectionItem);
+    const key = getEditorSelectionItemKey(layer.selectionItem);
     return collapsedLayers.has(key)
       ? []
       : (keyframedPropsByLayer.get(key) ?? []);
   };
   const toggleKeyframeRows = useCallback((layer: Layer) => {
-    const key = getCanvasSelectionItemKey(layer.selectionItem);
+    const key = getEditorSelectionItemKey(layer.selectionItem);
     setCollapsedLayers((current) => {
       const next = new Set(current);
       if (next.has(key)) {
@@ -644,15 +644,15 @@ export const Timeline: React.FC = () => {
         return;
       }
 
-      const selected = getCanvasSequenceReorderSelection({
+      const selected = getEditorSequenceReorderSelection({
         draggedItem: layer.selectionItem,
         selectedItems: host.controller.selection.getSnapshot().selectedItems,
       });
       const sourceLayers = selected.map((info) =>
         layers.find(
           (candidate) =>
-            getCanvasSelectionItemKey(candidate.selectionItem) ===
-            getCanvasSelectionItemKey({ type: "sequence", nodePathInfo: info }),
+            getEditorSelectionItemKey(candidate.selectionItem) ===
+            getEditorSelectionItemKey({ type: "sequence", nodePathInfo: info }),
         ),
       );
       if (
@@ -733,7 +733,7 @@ export const Timeline: React.FC = () => {
       setReorderDrag({
         nodes: nodes as NodeReference[],
         sourceKeys: sourceLayers.map((sourceLayer) =>
-          getCanvasSelectionItemKey(sourceLayer!.selectionItem),
+          getEditorSelectionItemKey(sourceLayer!.selectionItem),
         ),
         targetId: null,
         position: null,
@@ -766,7 +766,7 @@ export const Timeline: React.FC = () => {
           : "after";
       if (
         sourceIndexes.some((index) => index === -1) ||
-        getCanvasSequenceReorderInsertionIndex({
+        getEditorSequenceReorderInsertionIndex({
           sourceIndexes,
           targetIndex,
           position,
@@ -1068,18 +1068,18 @@ export const Timeline: React.FC = () => {
 
       event.preventDefault();
       event.stopPropagation();
-      const interaction: CanvasSelectionInteraction = {
+      const interaction: EditorSelectionInteraction = {
         shiftKey: event.shiftKey,
         toggleKey: event.metaKey || event.ctrlKey,
       };
       const item = getKeyframeSelectionItem(prop, frame);
-      const itemKey = getCanvasSelectionItemKey(item);
+      const itemKey = getEditorSelectionItemKey(item);
       const selectionBefore = host.controller.selection.getSnapshot();
       const selectedKeyframes = getSelectedKeyframes(
         selectionBefore.selectedItems,
       );
       const selected = selectedKeyframes.some(
-        (keyframe) => getCanvasSelectionItemKey(keyframe) === itemKey,
+        (keyframe) => getEditorSelectionItemKey(keyframe) === itemKey,
       );
       const modifier = interaction.shiftKey || interaction.toggleKey;
       const dragExistingSelection = selected && !modifier;
@@ -1093,7 +1093,7 @@ export const Timeline: React.FC = () => {
           ? selectedKeyframes
           : [item];
       const targets = keyframesToDrag.flatMap(
-        (keyframe): CanvasKeyframeDragTarget[] => {
+        (keyframe): EditorKeyframeDragTarget[] => {
           const target = findKeyframedProp(keyframedPropsRef.current, keyframe);
           return target
             ? [
@@ -1109,9 +1109,9 @@ export const Timeline: React.FC = () => {
             : [];
         },
       );
-      const dragKeys = new Set(keyframesToDrag.map(getCanvasSelectionItemKey));
+      const dragKeys = new Set(keyframesToDrag.map(getEditorSelectionItemKey));
 
-      startCanvasKeyframeDrag({
+      startEditorKeyframeDrag({
         event,
         captureTarget: event.currentTarget,
         targets,
@@ -1312,7 +1312,7 @@ export const Timeline: React.FC = () => {
             </div>
           ) : null}
           {layers.map((layer, index) => {
-            const layerKey = getCanvasSelectionItemKey(layer.selectionItem);
+            const layerKey = getEditorSelectionItemKey(layer.selectionItem);
             const hasKeyframeRows = keyframedPropsByLayer.has(layerKey);
             return (
               <React.Fragment key={layerKey}>

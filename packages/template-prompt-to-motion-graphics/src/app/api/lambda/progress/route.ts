@@ -3,7 +3,13 @@ import {
   getRenderProgress,
   speculateFunctionName,
 } from "@remotion/lambda/client";
-import { DISK, RAM, REGION, TIMEOUT } from "../../../../../config.mjs";
+import {
+  DISK,
+  getRenderBucketName,
+  RAM,
+  REGION,
+  TIMEOUT,
+} from "../../../../../config.mjs";
 import { ProgressRequest, ProgressResponse } from "../../../../../types/schema";
 import { executeApi } from "../../../../helpers/api-response";
 
@@ -11,7 +17,7 @@ export const POST = executeApi<ProgressResponse, typeof ProgressRequest>(
   ProgressRequest,
   async (req, body) => {
     const renderProgress = await getRenderProgress({
-      bucketName: body.bucketName,
+      bucketName: getRenderBucketName(),
       functionName: speculateFunctionName({
         diskSizeInMb: DISK,
         memorySizeInMb: RAM,

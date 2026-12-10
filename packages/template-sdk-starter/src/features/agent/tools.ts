@@ -1,6 +1,6 @@
 import {
-  getCanvasSelectionItemKey,
-  getCanvasSequenceSourceLocation,
+  getEditorSelectionItemKey,
+  getEditorSequenceSourceLocation,
 } from "@remotion/sdk";
 import type { SourceFileEdit } from "../project/source-files";
 import type { PlaybackStore } from "../playback/use-playback";
@@ -51,7 +51,7 @@ const json = (value: unknown): AgentToolResult => ({
 const toProjectPath = (file: string) => file.replace(/^\//, "");
 
 const describeLayer = (layer: Layer) => {
-  const location = getCanvasSequenceSourceLocation(layer.track);
+  const location = getEditorSequenceSourceLocation(layer.track);
   const { sequence, depth } = layer.track;
   return {
     sequenceId: sequence.id,
@@ -186,13 +186,13 @@ export const createAgentTools = (
           items: (host?.controller.selection.getSnapshot().selectedItems ?? [])
             .filter((item) => item.type !== "guide")
             .map((item) => {
-              const key = getCanvasSelectionItemKey({
+              const key = getEditorSelectionItemKey({
                 type: "sequence",
                 nodePathInfo: item.nodePathInfo,
               });
               const layer = layers.find(
                 (candidate) =>
-                  getCanvasSelectionItemKey(candidate.selectionItem) === key,
+                  getEditorSelectionItemKey(candidate.selectionItem) === key,
               );
               return {
                 type: item.type,

@@ -1,12 +1,12 @@
 ---
-image: https://remotion.media/docs/generated/articles-docs-sdk-create-canvas-selection-controller.png
-title: createCanvasSelectionController()
+image: https://remotion.media/docs/generated/articles-docs-sdk-create-editor-selection-controller.png
+title: createEditorSelectionController()
 crumb: '@remotion/sdk'
 ---
 
-# createCanvasSelectionController()<AvailableFrom v="4.0.527" />
+# createEditorSelectionController()<AvailableFrom v="4.0.527" />
 
-Creates a standalone `CanvasSelectionController`. [`createCanvasController()`](/docs/sdk/create-canvas-controller) already creates one at `controller.selection`; use this function when selection has a separate lifetime.
+Creates a standalone `EditorSelectionController`. [`createEditorController()`](/docs/sdk/create-editor-controller) already creates one at `controller.selection`; use this function when selection has a separate lifetime.
 
 :::warning
 
@@ -15,13 +15,13 @@ _Experimental API_: This package is not stable. Its public API may change withou
 :::
 
 ```ts title="selection.ts"
-import {createCanvasSelectionController} from '@remotion/sdk';
+import {createEditorSelectionController} from '@remotion/sdk';
 
-export const selection = createCanvasSelectionController();
+export const selection = createEditorSelectionController();
 selection.setSelectedItems([]);
 ```
 
-The function takes no arguments. The initial snapshot is `{selectedItems: [], anchor: null}`. Read and subscribe to it with [`useCanvasSelection()`](/docs/sdk/use-canvas-selection), or use `getSnapshot()` and `subscribe(listener)` outside React.
+The function takes no arguments. The initial snapshot is `{selectedItems: [], anchor: null}`. Read and subscribe to it with [`useEditorSelection()`](/docs/sdk/use-editor-selection), or use `getSnapshot()` and `subscribe(listener)` outside React.
 
 ## Methods
 
@@ -43,7 +43,7 @@ The function takes no arguments. The initial snapshot is `{selectedItems: [], an
 
 ### getSnapshot()
 
-Returns the current `CanvasSelectionSnapshot`.
+Returns the current `EditorSelectionSnapshot`.
 
 ### subscribe()
 
@@ -55,5 +55,5 @@ Returns the current `CanvasSelectionSnapshot`.
 
 ## See also
 
-- [`useCanvasSelection()`](/docs/sdk/use-canvas-selection)
-- [`createCanvasController()`](/docs/sdk/create-canvas-controller)
+- [`useEditorSelection()`](/docs/sdk/use-editor-selection)
+- [`createEditorController()`](/docs/sdk/create-editor-controller)

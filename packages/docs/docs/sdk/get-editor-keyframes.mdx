@@ -1,10 +1,10 @@
 ---
-image: https://remotion.media/docs/generated/articles-docs-sdk-get-canvas-keyframes.png
-title: getCanvasKeyframes()
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-keyframes.png
+title: getEditorKeyframes()
 crumb: '@remotion/sdk'
 ---
 
-# getCanvasKeyframes()<AvailableFrom v="4.0.530" />
+# getEditorKeyframes()<AvailableFrom v="4.0.530" />
 
 Places the keyframes of a prop on the composition timeline. Use it to draw keyframe markers in a timeline row.
 
@@ -16,14 +16,14 @@ _Experimental API_: This package is not stable. Its public API may change withou
 
 ```tsx twoslash title="KeyframeRow.tsx"
 // @moduleResolution: bundler
-import {getCanvasKeyframes, type TimelineTrackData} from '@remotion/sdk';
+import {getEditorKeyframes, type TimelineTrackData} from '@remotion/sdk';
 import type {CanUpdateSequencePropStatus} from 'remotion';
 declare const track: TimelineTrackData;
 declare const propStatus: CanUpdateSequencePropStatus;
 declare const pixelsPerFrame: number;
 // ---cut---
 export const KeyframeRow = () => {
-  const keyframes = getCanvasKeyframes({track, propStatus});
+  const keyframes = getEditorKeyframes({track, propStatus});
   return (
     <div style={{position: 'relative'}}>
       {keyframes.map((keyframe) => (
@@ -47,7 +47,7 @@ An object with the following properties:
 
 ### track
 
-The `TimelineTrackData` of the sequence from [`controller.timeline`](/docs/sdk/create-canvas-controller#timeline). Only `keyframeDisplayOffset` and `keyframePlaybackRate` are read.
+The `TimelineTrackData` of the sequence from [`controller.timeline`](/docs/sdk/create-editor-controller#timeline). Only `keyframeDisplayOffset` and `keyframePlaybackRate` are read.
 
 ### propStatus
 
@@ -55,7 +55,7 @@ How the prop is written in the source, as the `props` of [`getNodeProps()`](/doc
 
 ## Return value
 
-An array of `CanvasKeyframe` objects with `frame` in composition frames and `value`, ordered like the keyframes of the source. Frames may be fractional or lie outside the composition.
+An array of `EditorKeyframe` objects with `frame` in composition frames and `value`, ordered like the keyframes of the source. Frames may be fractional or lie outside the composition.
 
 ## Compatibility
 
@@ -63,7 +63,7 @@ An array of `CanvasKeyframe` objects with `frame` in composition frames and `val
 
 ## See also
 
-- [`getCanvasKeyframeToggle()`](/docs/sdk/get-canvas-keyframe-toggle)
-- [`getCanvasKeyframeValueChange()`](/docs/sdk/get-canvas-keyframe-value-change)
-- [`startCanvasKeyframeDrag()`](/docs/sdk/start-canvas-keyframe-drag)
-- [`getCanvasKeyframeSourceFrame()`](/docs/sdk/get-canvas-keyframe-source-frame)
+- [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle)
+- [`getEditorKeyframeValueChange()`](/docs/sdk/get-editor-keyframe-value-change)
+- [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag)
+- [`getEditorKeyframeSourceFrame()`](/docs/sdk/get-editor-keyframe-source-frame)

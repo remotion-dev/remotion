@@ -1,10 +1,10 @@
 ---
-image: https://remotion.media/docs/generated/articles-docs-sdk-get-canvas-keyframe-source-frame.png
-title: getCanvasKeyframeSourceFrame()
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-keyframe-source-frame.png
+title: getEditorKeyframeSourceFrame()
 crumb: '@remotion/sdk'
 ---
 
-# getCanvasKeyframeSourceFrame()<AvailableFrom v="4.0.530" />
+# getEditorKeyframeSourceFrame()<AvailableFrom v="4.0.530" />
 
 Converts a composition frame to the frame clock of a prop's `interpolate()` expression, in which keyframe operations are expressed.
 
@@ -17,8 +17,8 @@ _Experimental API_: This package is not stable. Its public API may change withou
 ```ts twoslash title="add-keyframe-at-playhead.ts"
 // @moduleResolution: bundler
 import {
-  getCanvasKeyframeSourceFrame,
-  type CanvasKeyframeChange,
+  getEditorKeyframeSourceFrame,
+  type EditorKeyframeChange,
   type SequenceNodePathInfo,
   type TimelineTrackData,
 } from '@remotion/sdk';
@@ -29,19 +29,19 @@ declare const schema: InteractivitySchema;
 declare const propStatus: CanUpdateSequencePropStatus;
 declare const playhead: number;
 // ---cut---
-export const setOpacityAtPlayhead = (value: number): CanvasKeyframeChange => ({
+export const setOpacityAtPlayhead = (value: number): EditorKeyframeChange => ({
   nodePathInfo,
   key: 'style.opacity',
   schema,
   operation: {
     type: 'add',
-    frame: getCanvasKeyframeSourceFrame({track, propStatus, frame: playhead}),
+    frame: getEditorKeyframeSourceFrame({track, propStatus, frame: playhead}),
     value,
   },
 });
 ```
 
-The keyframes of a nested or trimmed sequence are shifted on the composition timeline, and a `playbackRate` stretches them. `getCanvasKeyframeToggle()` and `startCanvasKeyframeDrag()` perform this conversion themselves; use this function when you construct a `CanvasKeyframeChange` yourself, for example to write a value edited in an inspector as a keyframe at the playhead.
+The keyframes of a nested or trimmed sequence are shifted on the composition timeline, and a `playbackRate` stretches them. `getEditorKeyframeToggle()` and `startEditorKeyframeDrag()` perform this conversion themselves; use this function when you construct a `EditorKeyframeChange` yourself, for example to write a value edited in an inspector as a keyframe at the playhead.
 
 ## Parameters
 
@@ -49,7 +49,7 @@ An object with the following properties:
 
 ### track
 
-The `TimelineTrackData` of the sequence from [`controller.timeline`](/docs/sdk/create-canvas-controller#timeline). Only `keyframeDisplayOffset` and `keyframePlaybackRate` are read.
+The `TimelineTrackData` of the sequence from [`controller.timeline`](/docs/sdk/create-editor-controller#timeline). Only `keyframeDisplayOffset` and `keyframePlaybackRate` are read.
 
 ### propStatus
 
@@ -69,6 +69,6 @@ The frame in the clock of the interpolation. Pass it as `frame` of an `add` or `
 
 ## See also
 
-- [`getCanvasKeyframeDisplayFrame()`](/docs/sdk/get-canvas-keyframe-display-frame)
-- [`getCanvasKeyframes()`](/docs/sdk/get-canvas-keyframes)
-- [`getCanvasKeyframeToggle()`](/docs/sdk/get-canvas-keyframe-toggle)
+- [`getEditorKeyframeDisplayFrame()`](/docs/sdk/get-editor-keyframe-display-frame)
+- [`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes)
+- [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle)

@@ -1,12 +1,12 @@
 ---
-image: https://remotion.media/docs/generated/articles-docs-sdk-get-canvas-sequence-source-location.png
-title: getCanvasSequenceSourceLocation()
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-sequence-source-location.png
+title: getEditorSequenceSourceLocation()
 crumb: '@remotion/sdk'
 ---
 
-# getCanvasSequenceSourceLocation()<AvailableFrom v="4.0.530" />
+# getEditorSequenceSourceLocation()<AvailableFrom v="4.0.530" />
 
-Returns where the JSX element of a timeline track was written, if the bundler recorded it. Use it to look up the source node of a mounted sequence, for example with [`getNodes()`](/docs/codemods/get-nodes) from [`@remotion/codemods`](/docs/codemods), and pass the result to [`controller.setSequenceNodePaths()`](/docs/sdk/create-canvas-controller#setsequencenodepaths).
+Returns where the JSX element of a timeline track was written, if the bundler recorded it. Use it to look up the source node of a mounted sequence, for example with [`getNodes()`](/docs/codemods/get-nodes) from [`@remotion/codemods`](/docs/codemods), and pass the result to [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths).
 
 :::warning
 
@@ -16,12 +16,12 @@ _Experimental API_: This package is not stable. Its public API may change withou
 
 ```ts twoslash title="resolve-node-paths.ts"
 // @moduleResolution: bundler
-import type {CanvasController} from '@remotion/sdk';
+import type {EditorController} from '@remotion/sdk';
 import type {CodemodProject} from '@remotion/codemods';
-declare const controller: CanvasController;
+declare const controller: EditorController;
 declare const project: CodemodProject;
 // ---cut---
-import {getCanvasSequenceSourceLocation} from '@remotion/sdk';
+import {getEditorSequenceSourceLocation} from '@remotion/sdk';
 import {getNodes} from '@remotion/codemods';
 import type {SequencePropsSubscriptionKey} from 'remotion';
 
@@ -29,7 +29,7 @@ export const resolveNodePaths = () => {
   const nodePaths: Record<string, SequencePropsSubscriptionKey> = {};
   for (const track of controller.timeline.getSnapshot()) {
     const overrideId = track.sequence.controls?.overrideId;
-    const location = getCanvasSequenceSourceLocation(track);
+    const location = getEditorSequenceSourceLocation(track);
     if (!overrideId || !location) {
       continue;
     }
@@ -62,11 +62,11 @@ The function reads the mounted sequence's current location. After applying a Fas
 
 ### track
 
-A `TimelineTrackData` from [`controller.timeline`](/docs/sdk/create-canvas-controller#timeline).
+A `TimelineTrackData` from [`controller.timeline`](/docs/sdk/create-editor-controller#timeline).
 
 ## Return value
 
-A `CanvasSequenceSourceLocation`, or `null` if the location is unknown.
+A `EditorSequenceSourceLocation`, or `null` if the location is unknown.
 
 ### fileName
 
@@ -86,6 +86,6 @@ The 0-based column of the JSX element. This matches the `location` of [`getNodes
 
 ## See also
 
-- [`createCanvasController()`](/docs/sdk/create-canvas-controller)
-- [`getCanvasSequenceNodePathInfo()`](/docs/sdk/get-canvas-sequence-node-path-info)
+- [`createEditorController()`](/docs/sdk/create-editor-controller)
+- [`getEditorSequenceNodePathInfo()`](/docs/sdk/get-editor-sequence-node-path-info)
 - [`getNodes()`](/docs/codemods/get-nodes)

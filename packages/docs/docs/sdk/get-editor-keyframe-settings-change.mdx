@@ -1,10 +1,10 @@
 ---
-image: https://remotion.media/docs/generated/articles-docs-sdk-get-canvas-keyframe-settings-change.png
-title: getCanvasKeyframeSettingsChange()
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-keyframe-settings-change.png
+title: getEditorKeyframeSettingsChange()
 crumb: '@remotion/sdk'
 ---
 
-# getCanvasKeyframeSettingsChange()<AvailableFrom v="4.0.530" />
+# getEditorKeyframeSettingsChange()<AvailableFrom v="4.0.530" />
 
 Returns the change that writes the [`interpolate()`](/docs/interpolate) options of a keyframed prop: the extrapolation, the `output` mode and `posterize`.
 
@@ -17,9 +17,9 @@ _Experimental API_: This package is not stable. Its public API may change withou
 ```tsx twoslash title="PosterizeField.tsx"
 // @moduleResolution: bundler
 import {
-  getCanvasKeyframeSettings,
-  getCanvasKeyframeSettingsChange,
-  type CanvasKeyframeChange,
+  getEditorKeyframeSettings,
+  getEditorKeyframeSettingsChange,
+  type EditorKeyframeChange,
   type SequenceNodePathInfo,
 } from '@remotion/sdk';
 import type {
@@ -29,10 +29,10 @@ import type {
 declare const nodePathInfo: SequenceNodePathInfo;
 declare const schema: InteractivitySchema;
 declare const propStatus: CanUpdateSequencePropStatusKeyframed;
-declare const persist: (change: CanvasKeyframeChange) => void;
+declare const persist: (change: EditorKeyframeChange) => void;
 // ---cut---
 export const PosterizeField = () => {
-  const settings = getCanvasKeyframeSettings(propStatus);
+  const settings = getEditorKeyframeSettings(propStatus);
   return (
     <input
       type="number"
@@ -41,7 +41,7 @@ export const PosterizeField = () => {
       onChange={(event) => {
         const posterize = Number(event.target.value);
         persist(
-          getCanvasKeyframeSettingsChange({
+          getEditorKeyframeSettingsChange({
             nodePathInfo,
             schema,
             key: 'style.opacity',
@@ -65,7 +65,7 @@ The `SequenceNodePathInfo` of the sequence, from a track or a selection item. It
 
 ### schema
 
-The interactivity schema of the element, from [`track.sequence.controls`](/docs/sdk/create-canvas-controller#sequencecontrols).
+The interactivity schema of the element, from [`track.sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols).
 
 ### key
 
@@ -77,11 +77,11 @@ The `'keyframed'` prop status of the prop, as the `props` of [`getNodeProps()`](
 
 ### settings
 
-The `CanvasKeyframeSettings` to write. Take the object returned by [`getCanvasKeyframeSettings()`](/docs/sdk/get-canvas-keyframe-settings) and replace the values that changed. Options the interpolation function does not have are left as they are, and a `posterize` of `null` or `0` removes the option. Only offer the `extrapolateTypes` of the settings: `interpolatePaths()` rejects `'identity'`.
+The `EditorKeyframeSettings` to write. Take the object returned by [`getEditorKeyframeSettings()`](/docs/sdk/get-editor-keyframe-settings) and replace the values that changed. Options the interpolation function does not have are left as they are, and a `posterize` of `null` or `0` removes the option. Only offer the `extrapolateTypes` of the settings: `interpolatePaths()` rejects `'identity'`.
 
 ## Return value
 
-A `CanvasKeyframeChange` whose `operation` is `{type: 'settings', clamping, posterize, output}`. Persist it with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes) like the changes of [`getCanvasKeyframeToggle()`](/docs/sdk/get-canvas-keyframe-toggle#change), and pass it to [`getCanvasKeyframeChangeOptimisticValue()`](/docs/sdk/get-canvas-keyframe-change-optimistic-value) to show the result on the canvas right away.
+A `EditorKeyframeChange` whose `operation` is `{type: 'settings', clamping, posterize, output}`. Persist it with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes) like the changes of [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle#change), and pass it to [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value) to show the result on the canvas right away.
 
 ## Compatibility
 
@@ -89,6 +89,6 @@ A `CanvasKeyframeChange` whose `operation` is `{type: 'settings', clamping, post
 
 ## See also
 
-- [`getCanvasKeyframeSettings()`](/docs/sdk/get-canvas-keyframe-settings)
-- [`getCanvasKeyframeEasingChange()`](/docs/sdk/get-canvas-keyframe-easing-change)
+- [`getEditorKeyframeSettings()`](/docs/sdk/get-editor-keyframe-settings)
+- [`getEditorKeyframeEasingChange()`](/docs/sdk/get-editor-keyframe-easing-change)
 - [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)

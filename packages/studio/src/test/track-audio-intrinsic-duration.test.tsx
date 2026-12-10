@@ -1,7 +1,7 @@
 import {expect, test} from 'bun:test';
 import {Audio} from '@remotion/media';
 import {Player, PlayerInternals} from '@remotion/player';
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import {act, cleanup, render, waitFor} from '@testing-library/react';
 import {useMemo, useState} from 'react';
 import {Internals, Track, type TSequence} from 'remotion';
@@ -69,7 +69,7 @@ test('Track validates intrinsic audio durations after shared metadata resolves',
 			</Track>
 		</Internals.EnableInteractivityProvider>
 	);
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	let registered: TSequence[] = [];
 	const Harness = ({secondFrom}: {readonly secondFrom: number}) => {
 		const [sequences, setSequences] = useState<TSequence[]>([]);

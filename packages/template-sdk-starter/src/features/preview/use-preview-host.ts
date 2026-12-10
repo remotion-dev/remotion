@@ -1,8 +1,8 @@
 "use client";
 
 import type {
-  CanvasSequencePropChange,
-  CanvasSequencePropStatusResolver,
+  EditorSequencePropChange,
+  EditorSequencePropStatusResolver,
 } from "@remotion/sdk";
 import { useEffect, useRef, useState } from "react";
 import { BASE_PATH } from "../../lib/base-path";
@@ -21,8 +21,8 @@ export const usePreviewHost = ({
   iframeRef: React.RefObject<HTMLIFrameElement | null>;
   onError: (message: string) => void;
   onKeyDown: (event: PreviewKeyEvent) => boolean;
-  onChangeCommitted: (changes: readonly CanvasSequencePropChange[]) => void;
-  getSequencePropStatuses: CanvasSequencePropStatusResolver;
+  onChangeCommitted: (changes: readonly EditorSequencePropChange[]) => void;
+  getSequencePropStatuses: EditorSequencePropStatusResolver;
 }) => {
   const [host, setHost] = useState<PreviewHost | null>(null);
   const [error, setError] = useState<string | null>(null);

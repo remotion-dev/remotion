@@ -1,4 +1,4 @@
-import {canvasKeyframeEasingPresets} from '@remotion/sdk';
+import {editorKeyframeEasingPresets} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo, useRef} from 'react';
 import {Internals, useVideoConfig} from 'remotion';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
@@ -197,7 +197,7 @@ const TimelineKeyframeEasingLineInteraction: React.FC<
 					type: 'divider',
 					id: 'copy-context-for-agents-divider',
 				},
-				...canvasKeyframeEasingPresets.map((preset) => ({
+				...editorKeyframeEasingPresets.map((preset) => ({
 					type: 'item' as const,
 					id: preset.id,
 					keyHint: null,

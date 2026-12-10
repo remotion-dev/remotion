@@ -1,6 +1,6 @@
 "use client";
 
-import { getCanvasSelectionItemKey } from "@remotion/sdk";
+import { getEditorSelectionItemKey } from "@remotion/sdk";
 import { useCallback, useEffect, useRef } from "react";
 import type { PreviewHost, PreviewKeyEvent } from "../preview/bridge";
 import type { CompositionInfo } from "../compositions/compositions";
@@ -334,10 +334,10 @@ const getSelectedLayers = (host: PreviewHost | null, layers: Layer[]) => {
   const selectedKeys = new Set(
     host.controller.selection
       .getSnapshot()
-      .selectedItems.map(getCanvasSelectionItemKey),
+      .selectedItems.map(getEditorSelectionItemKey),
   );
   return layers.filter((layer) =>
-    selectedKeys.has(getCanvasSelectionItemKey(layer.selectionItem)),
+    selectedKeys.has(getEditorSelectionItemKey(layer.selectionItem)),
   );
 };
 

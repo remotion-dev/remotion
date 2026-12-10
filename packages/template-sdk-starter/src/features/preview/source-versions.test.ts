@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import {
-  createCanvasController,
-  type CanvasController,
-  type CanvasSelectionItem,
-  type CanvasSequenceNodePathRemapping,
+  createEditorController,
+  type EditorController,
+  type EditorSelectionItem,
+  type EditorSequenceNodePathRemapping,
   type SequenceNodePathInfo,
 } from "@remotion/sdk";
 import type { SequenceNodePath, SequencePropsSubscriptionKey } from "remotion";
@@ -43,12 +43,12 @@ const info = (
 const item = (
   filePath: string,
   nodePath: SequenceNodePath,
-): CanvasSelectionItem => ({
+): EditorSelectionItem => ({
   type: "sequence",
   nodePathInfo: info(filePath, nodePath),
 });
 
-const selectedPaths = (controller: CanvasController) =>
+const selectedPaths = (controller: EditorController) =>
   controller.selection.getSnapshot().selectedItems.map((selected) => {
     if (selected.type === "guide") {
       throw new Error("Unexpected guide");
@@ -67,9 +67,9 @@ const move = (from: number | null, to: number | null) => ({
 
 const setup = () => {
   const cleared: SequenceNodePath[] = [];
-  const remapped: (readonly CanvasSequenceNodePathRemapping[])[] = [];
-  const canvas = createCanvasController();
-  const controller: CanvasController = {
+  const remapped: (readonly EditorSequenceNodePathRemapping[])[] = [];
+  const canvas = createEditorController();
+  const controller: EditorController = {
     ...canvas,
     optimisticValues: {
       set: () => undefined,

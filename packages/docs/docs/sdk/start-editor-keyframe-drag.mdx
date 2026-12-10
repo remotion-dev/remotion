@@ -1,12 +1,12 @@
 ---
-image: https://remotion.media/docs/generated/articles-docs-sdk-start-canvas-keyframe-drag.png
-title: startCanvasKeyframeDrag()
+image: https://remotion.media/docs/generated/articles-docs-sdk-start-editor-keyframe-drag.png
+title: startEditorKeyframeDrag()
 crumb: '@remotion/sdk'
 ---
 
-# startCanvasKeyframeDrag()<AvailableFrom v="4.0.530" />
+# startEditorKeyframeDrag()<AvailableFrom v="4.0.530" />
 
-Moves keyframes along the timeline with the pointer. Call it from the `pointerdown` handler of a keyframe marker. While the pointer moves, the new positions are previewed on the canvas through [`controller.optimisticValues`](/docs/sdk/create-canvas-controller#optimisticvalues); when it is released, the resulting moves are reported for you to persist.
+Moves keyframes along the timeline with the pointer. Call it from the `pointerdown` handler of a keyframe marker. While the pointer moves, the new positions are previewed on the canvas through [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues); when it is released, the resulting moves are reported for you to persist.
 
 :::warning
 
@@ -17,23 +17,23 @@ _Experimental API_: This package is not stable. Its public API may change withou
 ```tsx twoslash title="KeyframeMarker.tsx"
 // @moduleResolution: bundler
 import {
-  startCanvasKeyframeDrag,
-  type CanvasController,
-  type CanvasKeyframeChange,
-  type CanvasKeyframeDragTarget,
+  startEditorKeyframeDrag,
+  type EditorController,
+  type EditorKeyframeChange,
+  type EditorKeyframeDragTarget,
 } from '@remotion/sdk';
-declare const controller: CanvasController;
-declare const target: CanvasKeyframeDragTarget;
+declare const controller: EditorController;
+declare const target: EditorKeyframeDragTarget;
 declare const pixelsPerFrame: number;
 declare const durationInFrames: number;
-declare const persist: (changes: readonly CanvasKeyframeChange[]) => void;
+declare const persist: (changes: readonly EditorKeyframeChange[]) => void;
 // ---cut---
 export const KeyframeMarker = () => {
   return (
     <button
       style={{position: 'absolute', left: target.frame * pixelsPerFrame}}
       onPointerDown={(event) => {
-        startCanvasKeyframeDrag({
+        startEditorKeyframeDrag({
           event,
           captureTarget: event.currentTarget,
           targets: [target],
@@ -72,7 +72,7 @@ The element that captures the pointer for the duration of the gesture, usually t
 
 ### targets
 
-The keyframes to move, as `CanvasKeyframeDragTarget` objects. Dragging one marker of a multi-selection should pass every selected keyframe.
+The keyframes to move, as `EditorKeyframeDragTarget` objects. Dragging one marker of a multi-selection should pass every selected keyframe.
 
 #### nodePathInfo
 
@@ -96,7 +96,7 @@ The `'keyframed'` prop status of the prop, as the `props` of [`getNodeProps()`](
 
 #### frame
 
-The composition frame of the keyframe, as returned by [`getCanvasKeyframes()`](/docs/sdk/get-canvas-keyframes). Targets that do not correspond to a keyframe of the prop are ignored.
+The composition frame of the keyframe, as returned by [`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes). Targets that do not correspond to a keyframe of the prop are ignored.
 
 ### pixelsPerFrame
 
@@ -108,7 +108,7 @@ The duration of the composition, which bounds the movement.
 
 ### optimisticValues
 
-The [`optimisticValues`](/docs/sdk/create-canvas-controller#optimisticvalues) of the `CanvasController` that previews the composition.
+The [`optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues) of the `EditorController` that previews the composition.
 
 ### onDragStart
 
@@ -120,11 +120,11 @@ Called with the previewed movement in composition frames whenever it changes, or
 
 ### onDragEnd
 
-Called when the pointer is released or the gesture is cancelled, with a `CanvasKeyframeDragEnd` object.
+Called when the pointer is released or the gesture is cancelled, with a `EditorKeyframeDragEnd` object.
 
 #### changes
 
-One `CanvasKeyframeChange` per prop whose keyframes moved, with a `{type: 'move', moves}` operation in the frame clock of the interpolation. Persist them with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes) and clear the optimistic values of each `nodePathInfo` once the update has been applied; until then, the canvas keeps showing the moved keyframes.
+One `EditorKeyframeChange` per prop whose keyframes moved, with a `{type: 'move', moves}` operation in the frame clock of the interpolation. Persist them with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes) and clear the optimistic values of each `nodePathInfo` once the update has been applied; until then, the canvas keeps showing the moved keyframes.
 
 The array is empty when the pointer did not move past the threshold, returned to the start, the move cannot be applied or the gesture was cancelled. The optimistic values are cleared in that case.
 
@@ -150,6 +150,6 @@ A function that cancels the gesture.
 
 ## See also
 
-- [`getCanvasKeyframes()`](/docs/sdk/get-canvas-keyframes)
-- [`getCanvasKeyframeToggle()`](/docs/sdk/get-canvas-keyframe-toggle)
-- [`createCanvasController()`](/docs/sdk/create-canvas-controller)
+- [`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes)
+- [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle)
+- [`createEditorController()`](/docs/sdk/create-editor-controller)

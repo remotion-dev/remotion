@@ -3,9 +3,9 @@
 import { Internals } from "remotion";
 
 import {
-  getCanvasKeyframeSourceFrame,
-  getCanvasKeyframeToggle,
-  getCanvasPropValueAtFrame,
+  getEditorKeyframeSourceFrame,
+  getEditorKeyframeToggle,
+  getEditorPropValueAtFrame,
 } from "@remotion/sdk";
 import { getNodeProps, type SequencePropUpdate } from "@remotion/codemods";
 import { ChevronLeftIcon, ChevronRightIcon, RotateCcwIcon } from "lucide-react";
@@ -62,7 +62,7 @@ const KeyframeControls: React.FC<{
 }> = ({ layer, fieldKey, schema, status }) => {
   const { actions, playback, composition } = useEditor();
   const frame = usePlaybackFrame(playback);
-  const toggle = getCanvasKeyframeToggle({
+  const toggle = getEditorKeyframeToggle({
     nodePathInfo: layer.nodePathInfo,
     track: layer.track,
     schema,
@@ -271,7 +271,7 @@ const KeyframedPropEditor: React.FC<{
 }) => {
   const { actions, playback } = useEditor();
   const frame = usePlaybackFrame(playback);
-  const value = getCanvasPropValueAtFrame({
+  const value = getEditorPropValueAtFrame({
     track: layer.track,
     schema,
     key: fieldKey,
@@ -293,7 +293,7 @@ const KeyframedPropEditor: React.FC<{
         schema,
         operation: {
           type: "add",
-          frame: getCanvasKeyframeSourceFrame({
+          frame: getEditorKeyframeSourceFrame({
             track: layer.track,
             propStatus: status,
             frame,

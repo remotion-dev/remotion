@@ -1,10 +1,10 @@
-// Shared with Remotion Studio through CanvasInternals on the package root.
+// Shared with Remotion Studio through EditorInternals on the package root.
 export {
 	collectReactCommit,
 	installReactCommitObserver,
 } from './react-commit-adapter';
 export {createTimelineCalculator} from './calculate-timeline';
-export {useIsCanvasSequenceHovered} from './hover';
+export {useIsEditorSequenceHovered} from './hover';
 export type {
 	CanvasOutline,
 	CanvasOutlinePoint,
@@ -46,8 +46,8 @@ export {
 	getCanvasOutlineActivity,
 	getCanvasOutlineLayoutTargets,
 	getCanvasSelectableOutlines,
-	getCanvasSelectedSequenceKeys,
-	getCanvasSequenceKeysContainingSelection,
+	getEditorSelectedSequenceKeys,
+	getEditorSequenceKeysContainingSelection,
 	getCanvasVisibleOutlineTargets,
 } from './outline-targets';
 export type {
@@ -59,13 +59,13 @@ export {getParentSequencePlaybackRate} from './get-sequence-visible-range';
 export type {TimelineLoopDisplay} from './get-timeline-sequence-sort-key';
 export {
 	EMPTY_CANVAS_SELECTION,
-	getCanvasSelectionAfterInteraction,
-	getCanvasSequenceSelectionKey,
-	useCanvasSelectionController,
+	getEditorSelectionAfterInteraction,
+	getEditorSequenceSelectionKey,
+	useEditorSelectionController,
 } from './selection';
 export {sortItemsByCommitOrder} from './sort-by-commit-order';
 export {timelineSequenceNodePathToKey} from './timeline-sequence-node-path-to-key';
-export {useCanvasRuntimeValueSnapshots} from './use-runtime-value-snapshots';
+export {useEditorRuntimeValueSnapshots} from './use-runtime-value-snapshots';
 export {
 	isPointerSessionRelease,
 	observePointerRelease,
@@ -99,19 +99,19 @@ export {
 	hasKeyframeAtSourceFrame,
 } from './keyframe-navigation';
 export {
-	getCanvasKeyframeValueAtSourceFrame,
-	getCanvasKeyframeValueToAdd,
-	isCanvasKeyframablePropStatus,
+	getEditorKeyframeValueAtSourceFrame,
+	getEditorKeyframeValueToAdd,
+	isEditorKeyframablePropStatus,
 	normalizeFontWeightForKeyframe,
 } from './keyframe-value';
 export {
-	canMoveCanvasKeyframes,
+	canMoveEditorKeyframes,
 	getBoundedKeyframeDragDelta,
-	getCanvasKeyframeMove,
-	getMovedCanvasKeyframeOptimisticValue,
-	getMovedCanvasKeyframeStatus,
+	getEditorKeyframeMove,
+	getMovedEditorKeyframeOptimisticValue,
+	getMovedEditorKeyframeStatus,
 } from './keyframe-move';
-export type {CanvasKeyframeMoveTarget} from './keyframe-move';
+export type {EditorKeyframeMoveTarget} from './keyframe-move';
 export {getSchemaField} from './keyframes';
 export {
 	canEditKeyframeEasing,
@@ -138,7 +138,7 @@ export {
 	applyCanvasOutlineDragAxisLock,
 	applyCanvasOutlineTranslateDelta,
 	canvasOutlineDragThresholdPx,
-	canvasTranslateFieldKey,
+	editorTranslateFieldKey,
 	clearCanvasOutlineOptimisticValues,
 	createCanvasOutlineTranslateSession,
 	getCanvasOutlineNudgeDelta,
@@ -161,5 +161,5 @@ export type {
 	CanvasOutlineTranslatePropStatus,
 	CanvasOutlineTranslateSession,
 	CanvasOutlineTranslateTarget,
-	SetCanvasOptimisticValues,
+	SetEditorOptimisticValues,
 } from './outline-translate-drag';

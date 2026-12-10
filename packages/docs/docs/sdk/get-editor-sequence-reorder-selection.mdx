@@ -1,10 +1,10 @@
 ---
-image: https://remotion.media/docs/generated/articles-docs-sdk-get-canvas-sequence-reorder-selection.png
-title: getCanvasSequenceReorderSelection()
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-sequence-reorder-selection.png
+title: getEditorSequenceReorderSelection()
 crumb: '@remotion/sdk'
 ---
 
-# getCanvasSequenceReorderSelection()<AvailableFrom v="4.0.533" />
+# getEditorSequenceReorderSelection()<AvailableFrom v="4.0.533" />
 
 Returns the sequences to move when a timeline drag starts. Dragging a selected sequence moves the entire sequence selection. Dragging an unselected sequence moves only that sequence.
 
@@ -17,14 +17,14 @@ _Experimental API_: This package is not stable. Its public API may change withou
 ```ts twoslash title="get-reorder-selection.ts"
 // @moduleResolution: bundler
 import {
-  getCanvasSequenceReorderSelection,
-  type CanvasSelectionItem,
+  getEditorSequenceReorderSelection,
+  type EditorSelectionItem,
 } from '@remotion/sdk';
 
-declare const draggedItem: Extract<CanvasSelectionItem, {type: 'sequence'}>;
-declare const selectedItems: CanvasSelectionItem[];
+declare const draggedItem: Extract<EditorSelectionItem, {type: 'sequence'}>;
+declare const selectedItems: EditorSelectionItem[];
 
-const nodePathInfos = getCanvasSequenceReorderSelection({
+const nodePathInfos = getEditorSequenceReorderSelection({
   draggedItem,
   selectedItems,
 });
@@ -52,6 +52,6 @@ An array of `SequenceNodePathInfo` values to move.
 
 ## See also
 
-- [`getCanvasSequenceReorderInsertionIndex()`](/docs/sdk/get-canvas-sequence-reorder-insertion-index)
-- [`getCanvasSelectionItemKey()`](/docs/sdk/get-canvas-selection-item-key)
+- [`getEditorSequenceReorderInsertionIndex()`](/docs/sdk/get-editor-sequence-reorder-insertion-index)
+- [`getEditorSelectionItemKey()`](/docs/sdk/get-editor-selection-item-key)
 - [`reorderNodes()`](/docs/codemods/reorder-nodes)

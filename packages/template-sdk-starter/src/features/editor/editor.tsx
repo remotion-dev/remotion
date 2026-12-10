@@ -1,8 +1,8 @@
 "use client";
 
 import type {
-  CanvasSequencePropChange,
-  CanvasSequencePropStatusResolver,
+  EditorSequencePropChange,
+  EditorSequencePropStatusResolver,
 } from "@remotion/sdk";
 import { resolveCompositionComponent } from "@remotion/codemods";
 import type { SourceFileEdit } from "../project/source-files";
@@ -154,17 +154,17 @@ export const Editor: React.FC<{
     [],
   );
   const changeCommittedHandlerRef = useRef<
-    (changes: readonly CanvasSequencePropChange[]) => void
+    (changes: readonly EditorSequencePropChange[]) => void
   >(() => undefined);
   const onPreviewChangeCommitted = useCallback(
-    (changes: readonly CanvasSequencePropChange[]) =>
+    (changes: readonly EditorSequencePropChange[]) =>
       changeCommittedHandlerRef.current(changes),
     [],
   );
   const sequencePropStatusResolverRef =
-    useRef<CanvasSequencePropStatusResolver>(() => null);
+    useRef<EditorSequencePropStatusResolver>(() => null);
   const getPreviewSequencePropStatuses =
-    useCallback<CanvasSequencePropStatusResolver>(
+    useCallback<EditorSequencePropStatusResolver>(
       (nodePathInfo, keys) =>
         sequencePropStatusResolverRef.current(nodePathInfo, keys),
       [],

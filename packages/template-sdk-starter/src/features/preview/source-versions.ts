@@ -1,11 +1,11 @@
 import type { NodeReference } from "@remotion/codemods";
 import {
-  getCanvasSelectionItemKey,
-  type CanvasController,
-  type CanvasOptimisticValuesController,
-  type CanvasSelectionItem,
-  type CanvasSelectionSnapshot,
-  type CanvasSequenceNodePathRemapping,
+  getEditorSelectionItemKey,
+  type EditorController,
+  type EditorOptimisticValuesController,
+  type EditorSelectionItem,
+  type EditorSelectionSnapshot,
+  type EditorSequenceNodePathRemapping,
   type SequenceNodePathInfo,
 } from "@remotion/sdk";
 import { Internals } from "remotion";
@@ -20,7 +20,7 @@ export type SourceChange = {
    * How the change moved JSX nodes: the `nodePathRemappings` of a mutation of
    * `@remotion/codemods`. Nodes that are not listed kept their path.
    */
-  readonly nodePathRemappings: readonly CanvasSequenceNodePathRemapping[];
+  readonly nodePathRemappings: readonly EditorSequenceNodePathRemapping[];
   /**
    * The files that were rewritten without remappings, such as by typing, an
    * agent or a remote edit. Nothing is known about their nodes afterwards.
@@ -65,13 +65,13 @@ export type SourceVersionTracker = {
    */
   readonly getCurrentNode: (node: NodeReference) => CurrentNode;
   /**
-   * Registers the node paths with the Canvas. Items in files that were
+   * Registers the node paths with the controller. Items in files that were
    * rewritten without remappings stay selected while their node path is
    * among the registered ones.
    */
-  readonly setSequenceNodePaths: CanvasController["setSequenceNodePaths"];
+  readonly setSequenceNodePaths: EditorController["setSequenceNodePaths"];
   /** `controller.optimisticValues`, plus a clear that waits for a version. */
-  readonly optimisticValues: CanvasOptimisticValuesController & {
+  readonly optimisticValues: EditorOptimisticValuesController & {
     /**
      * Remove every optimistic value of the sequence once the preview shows `version`
      * or a later one, so the previewed value stays until the source that
@@ -89,17 +89,17 @@ const MAX_QUEUED_CHANGES = 500;
 const MAX_REMEMBERED_SELECTIONS = 1000;
 
 const itemsAreEqual = (
-  a: CanvasSelectionItem | null,
-  b: CanvasSelectionItem | null,
+  a: EditorSelectionItem | null,
+  b: EditorSelectionItem | null,
 ) =>
   a === null || b === null
     ? a === b
-    : getCanvasSelectionItemKey(a) === getCanvasSelectionItemKey(b);
+    : getEditorSelectionItemKey(a) === getEditorSelectionItemKey(b);
 
 const remapItem = (
-  item: CanvasSelectionItem,
-  remappings: readonly CanvasSequenceNodePathRemapping[],
-): CanvasSelectionItem | null => {
+  item: EditorSelectionItem,
+  remappings: readonly EditorSequenceNodePathRemapping[],
+): EditorSelectionItem | null => {
   if (item.type === "guide") return item;
   const key = item.nodePathInfo.sequenceSubscriptionKey;
   const nodePath = JSON.stringify(key.nodePath);
@@ -124,30 +124,30 @@ const remapItem = (
 };
 
 const remapSelection = (
-  snapshot: CanvasSelectionSnapshot,
-  remappings: readonly CanvasSequenceNodePathRemapping[],
-): CanvasSelectionSnapshot => ({
+  snapshot: EditorSelectionSnapshot,
+  remappings: readonly EditorSequenceNodePathRemapping[],
+): EditorSelectionSnapshot => ({
   selectedItems: snapshot.selectedItems
     .map((item) => remapItem(item, remappings))
-    .filter((item): item is CanvasSelectionItem => item !== null),
+    .filter((item): item is EditorSelectionItem => item !== null),
   anchor:
     snapshot.anchor === null ? null : remapItem(snapshot.anchor, remappings),
 });
 
 export const createSourceVersionTracker = (
-  controller: CanvasController,
+  controller: EditorController,
 ): SourceVersionTracker => {
   const { selection } = controller;
   let mountedVersion: SourceVersion | null = null;
   let changes: SourceChange[] = [];
-  const selectionsByVersion = new Map<SourceVersion, CanvasSelectionSnapshot>();
+  const selectionsByVersion = new Map<SourceVersion, EditorSelectionSnapshot>();
   let pendingSelection: {
     readonly version: SourceVersion;
-    readonly snapshot: CanvasSelectionSnapshot;
+    readonly snapshot: EditorSelectionSnapshot;
     readonly confirmEveryFile: boolean;
   } | null = null;
   let unconfirmedSelection: {
-    readonly snapshot: CanvasSelectionSnapshot;
+    readonly snapshot: EditorSelectionSnapshot;
     readonly files: ReadonlySet<string> | null;
   } | null = null;
   let optimisticValueClears: {
@@ -163,7 +163,7 @@ export const createSourceVersionTracker = (
     }
   });
 
-  const setSelection = (snapshot: CanvasSelectionSnapshot) => {
+  const setSelection = (snapshot: EditorSelectionSnapshot) => {
     const previous = selection.getSnapshot();
     if (
       previous.selectedItems.length === snapshot.selectedItems.length &&
@@ -343,7 +343,7 @@ export const createSourceVersionTracker = (
           (key) => `${key.absolutePath}:${JSON.stringify(key.nodePath)}`,
         ),
       );
-      const isMounted = (item: CanvasSelectionItem | null) => {
+      const isMounted = (item: EditorSelectionItem | null) => {
         if (item === null || item.type === "guide") return true;
         const { absolutePath, nodePath } =
           item.nodePathInfo.sequenceSubscriptionKey;
