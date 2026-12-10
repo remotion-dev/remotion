@@ -16,7 +16,7 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 A project is a set of text files, see [Storing projects](/docs/sdk/storing-projects). It has no `public/` folder.
 
-[`staticFile('logo.png')`](/docs/staticfile) returns `/logo.png`, a path on the origin that serves the editor. Neither the SDK nor [`@remotion/browser-bundler`](/docs/browser-bundler#public-assets) serves a file there.
+[`staticFile('logo.png')`](/docs/staticfile) loads only if your application serves `logo.png` at the root of the editor's origin. Neither the SDK nor [`@remotion/browser-bundler`](/docs/browser-bundler#public-assets) serves files there. Use a full URL instead.
 
 ## Referencing media by URL
 
@@ -37,11 +37,13 @@ export const MyVideo: React.FC = () => {
 };
 ```
 
-[`<CanvasImage>`](/docs/canvasimage), [`<Video>`](/docs/media/video) and [`<Audio>`](/docs/media/audio) load media with CORS. The server that hosts the media must send CORS headers that allow the origin of the editor, otherwise the media does not load. Rendering in the browser fetches the same URLs.
+[`<Img>`](/docs/img) also works and appears as an `'image'` layer.
+
+[`<CanvasImage>`](/docs/canvasimage) loads images with CORS, and [`<Video>`](/docs/media/video) and [`<Audio>`](/docs/media/audio) fetch media with CORS. Without CORS headers that allow the origin of the editor, `<CanvasImage>` does not load. `<Video>` and `<Audio>` fall back to a native media element in the preview, unless `disallowFallbackToOffthreadVideo` or `disallowFallbackToHtml5Audio` is set. [Rendering in the browser](/docs/client-side-rendering) fetches the same URLs and fails.
 
 ## Listing the media of a composition
 
-The tracks of [`controller.timeline`](/docs/sdk/create-editor-controller#timeline) carry the media of each layer. For an image, video or audio layer, `sequence.type` is `'image'`, `'video'` or `'audio'`, and `sequence.src` is its URL.
+The tracks of [`controller.timeline`](/docs/sdk/create-editor-controller#timeline) carry the media of each layer. For an image, video or audio layer, `sequence.type` is `'image'`, `'video'` or `'audio'`, and `sequence.src` is its URL. Every other layer has the type `'sequence'` and no `src`.
 
 ```ts title="list-media.ts"
 import type {EditorController} from '@remotion/sdk';
@@ -53,17 +55,17 @@ export const listMedia = (controller: EditorController) => {
 };
 ```
 
-This lists the media of the mounted composition only. Files that the user uploaded but no layer uses are only in the list of your application.
+This lists the media that is mounted at the current frame of the mounted composition. Media nested in a [`<Sequence>`](/docs/sequence) that is not active at the current frame is not in the snapshot, and neither is media that your application hosts but no layer references. To list every media reference, read the `src` props from the source files of your application.
 
 ## Observing changes
 
-A media reference is part of the source code, so it changes when a file changes. Your application sees that change in its own store.
+Changes to a `src` are edits to the source files, which your application writes to its store, see [Storing projects](/docs/sdk/storing-projects).
 
-For the mounted composition, `controller.timeline.subscribe()` calls its listener when the layers change, including their `src`. Nothing observes the hosted file itself, for example when it is replaced or deleted on the server.
+For the mounted composition, `controller.timeline.subscribe()` calls its listener when the layers change, including their `src`, and when layers mount or unmount as the frame changes. Nothing observes the hosted file itself, for example when it is replaced or deleted on the server.
 
 ## Example: `template-sdk-starter`
 
-This is template code, not an API of the SDK. The "Add layer" menu of [`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) asks for the URL of an image, video or audio file and inserts a `<CanvasImage>`, `<Video>` or `<Audio>` element with it. The inspector edits `src` as a text field.
+In [`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) (template code, not SDK API), the "Add layer" menu asks for the URL of an image, video or audio file and inserts a `<CanvasImage>`, `<Video>` or `<Audio>` element with it.
 
 ## See also
 
