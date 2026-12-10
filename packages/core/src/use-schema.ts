@@ -146,6 +146,7 @@ export type CanUpdateSequencePropStatusComputed = {
 
 export type CanUpdateSequencePropStatusKeyframed<Numeric = number> = {
 	status: 'keyframed';
+	readonly keyframeSyntax: 'expression' | 'frame-callback';
 	interpolationFunction: CanUpdateSequencePropStatusInterpolationFunction;
 	/**
 	 * Subtracted after applying keyframePlaybackRateAdjustment to the controlled

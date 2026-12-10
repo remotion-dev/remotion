@@ -299,6 +299,7 @@ test('outline dragging keyframed translate adds a keyframe at the source frame',
 			target: {
 				propStatus: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [

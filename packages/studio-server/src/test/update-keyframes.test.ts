@@ -67,6 +67,7 @@ export const Example: React.FC = () => {
 	});
 	expect(status.props['style.rotate']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: 0,
 		keyframes: [
 			{frame: 30, value: '0deg'},
@@ -133,6 +134,7 @@ export const Example: React.FC = () => {
 		)['style.scale'],
 	).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		keyframes: [
 			{frame: 0, value: 2},
@@ -188,6 +190,7 @@ export const Example: React.FC = () => {
 		)['style.opacity'],
 	).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		keyframes: [
 			{frame: 1, value: 0.35},
@@ -238,6 +241,7 @@ export const Example: React.FC = () => {
 		)['style.opacity'],
 	).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		keyframes: [
 			{frame: 0, value: 0.35},
@@ -281,6 +285,7 @@ export const Example: React.FC = () => {
 		})['style.opacity'],
 	).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframes: [
 			{frame: 0, value: 0.35},
 			{frame: 389, value: 1},
@@ -757,6 +762,7 @@ export const Example: React.FC = () => {
 	});
 	expect(status.props['style.scale']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: 0,
 		easing: [{type: 'step1'}],
 	});
@@ -1359,6 +1365,7 @@ export const Example: React.FC = () => {
 	});
 	expect(status.props['style.translate']).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: 0,
 		interpolationFunction: 'interpolate',
 		keyframes: [{frame: 44, value: '100px 20px'}],
@@ -1535,6 +1542,7 @@ export default CenteredSolid;
 	});
 	expect(status.props.width).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: 0,
 		interpolationFunction: 'interpolate',
 		keyframes: [{frame: 11, value: 240}],

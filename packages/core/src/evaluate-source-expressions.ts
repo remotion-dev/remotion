@@ -75,6 +75,15 @@ export const evaluateSourcePropStatuses = (
 					return [key, status];
 				}
 
+				// Callback keyframes require the mounted media's clock. Consumers with
+				// only a video config must use the original callback at runtime.
+				if (
+					status.status === 'keyframed' &&
+					status.keyframeSyntax === 'frame-callback'
+				) {
+					return [key, {status: 'computed'}];
+				}
+
 				const adjustment =
 					status.keyframeDisplayOffsetAdjustment === null
 						? null
@@ -127,7 +136,15 @@ export const evaluateSourcePropStatuses = (
 					return [key, {status: 'computed'}];
 				}
 
-				return [key, {...status, ...timing, keyframes}];
+				return [
+					key,
+					{
+						...status,
+						keyframeSyntax: status.keyframeSyntax ?? 'expression',
+						...timing,
+						keyframes,
+					},
+				];
 			}),
 		);
 	cached.set(configKey, result);
