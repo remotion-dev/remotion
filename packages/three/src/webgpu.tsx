@@ -22,7 +22,10 @@ const waitForGpu = async (renderer: WebGPURendererWithDevice) => {
 	await renderer.backend?.device?.queue?.onSubmittedWorkDone();
 };
 
-const WebGPUFrameRenderer = ({onRendered}: ThreeCanvasFrameRendererProps) => {
+const WebGPUFrameRenderer = ({
+	children,
+	onRendered,
+}: ThreeCanvasFrameRendererProps) => {
 	const {advance, camera, gl, scene} = useThree();
 	const frame = useCurrentFrame();
 	const {cancelRender, continueRender, delayRender} = useDelayRender();
@@ -99,7 +102,7 @@ const WebGPUFrameRenderer = ({onRendered}: ThreeCanvasFrameRendererProps) => {
 		scene,
 	]);
 
-	return null;
+	return children;
 };
 
 type RendererFactoryProps = Parameters<
@@ -130,7 +133,6 @@ export type ThreeWebGPUCanvasProps = Omit<ThreeCanvasProps, 'gl'>;
 export const ThreeWebGPUCanvas = Interactive.create({
 	Component: createThreeCanvasContent({
 		FrameRenderer: WebGPUFrameRenderer,
-		advanceOnCreated: false,
 		gl: createWebGPURenderer,
 	}),
 	componentName: '<ThreeWebGPUCanvas>',

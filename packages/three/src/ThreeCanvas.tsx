@@ -31,6 +31,8 @@ export type ThreeCanvasProps = Omit<
 	};
 
 export type ThreeCanvasFrameRendererProps = {
+	readonly children: React.ReactNode;
+	readonly onSceneCreated: ((state: RootState) => void) | null;
 	readonly onRendered: () => void;
 };
 
@@ -56,25 +58,96 @@ const Scale = ({
 	return null;
 };
 
-const ManualFrameRenderer = ({onRendered}: ThreeCanvasFrameRendererProps) => {
-	const {advance} = useThree();
+const ManualFrameRenderer = ({
+	children,
+	onSceneCreated,
+	onRendered,
+}: ThreeCanvasFrameRendererProps) => {
+	const {advance, get, set} = useThree();
 	const frame = useCurrentFrame();
+	const {delayRender, continueRender, cancelRender} = useDelayRender();
+	const notified = useRef(false);
+	const [initialized, setInitialized] = useState(false);
+	const pending = useRef<number | null>(null);
+	const drawing = useRef(false);
+	const awaitingFrameEffect = useRef(true);
+
+	const draw = useCallback(() => {
+		const handle = pending.current;
+		pending.current = null;
+		drawing.current = true;
+		try {
+			advance(performance.now());
+		} catch (error) {
+			cancelRender(error);
+		} finally {
+			drawing.current = false;
+			if (handle !== null) {
+				continueRender(handle);
+			}
+		}
+	}, [advance, cancelRender, continueRender]);
+
+	useLayoutEffect(() => {
+		awaitingFrameEffect.current = true;
+	}, [frame]);
+
+	useLayoutEffect(() => {
+		const originalInvalidate = get().invalidate;
+		let mounted = true;
+		const invalidate = () => {
+			if (!mounted || drawing.current || pending.current !== null) {
+				return;
+			}
+
+			const handle = delayRender('Waiting for an invalidated Three.js scene');
+			pending.current = handle;
+			queueMicrotask(() => {
+				if (pending.current === handle && !awaitingFrameEffect.current) {
+					draw();
+				}
+			});
+		};
+
+		set({invalidate});
+		setInitialized(true);
+
+		return () => {
+			mounted = false;
+			set({invalidate: originalInvalidate});
+			if (pending.current !== null) {
+				continueRender(pending.current);
+				pending.current = null;
+			}
+		};
+	}, [continueRender, delayRender, draw, get, set]);
+
+	useLayoutEffect(() => {
+		if (initialized && !notified.current) {
+			notified.current = true;
+			onSceneCreated?.(get());
+		}
+	}, [get, initialized, onSceneCreated]);
 
 	useEffect(() => {
-		advance(performance.now());
-		onRendered();
-	}, [frame, advance, onRendered]);
+		if (!initialized) {
+			return;
+		}
 
-	return null;
+		awaitingFrameEffect.current = false;
+		draw();
+		onRendered();
+	}, [frame, draw, initialized, onRendered]);
+
+	// Children can capture invalidate in their first render.
+	return initialized ? children : null;
 };
 
 export const createThreeCanvasContent = ({
 	FrameRenderer,
-	advanceOnCreated,
 	gl,
 }: {
 	readonly FrameRenderer: React.ComponentType<ThreeCanvasFrameRendererProps>;
-	readonly advanceOnCreated: boolean;
 	readonly gl: NonNullable<ThreeCanvasProps['gl']> | null;
 }) =>
 	React.forwardRef<HTMLCanvasElement, CanvasProps>((props, ref) => {
@@ -125,25 +198,27 @@ export const createThreeCanvasContent = ({
 			...style,
 		};
 
+		const deferOnCreated =
+			isRendering && videoEnabled && FrameRenderer === ManualFrameRenderer;
+
 		const remotion_onCreated: typeof onCreated = useCallback(
 			(state: RootState) => {
-				if (isRendering && videoEnabled && advanceOnCreated) {
-					state.advance(performance.now());
-				}
-
 				created.current = true;
 				if (createdHold.current !== null) {
 					continueRender(createdHold.current);
 					createdHold.current = null;
 				}
 
-				onCreated?.(state);
+				if (!deferOnCreated) {
+					onCreated?.(state);
+				}
 			},
-			[onCreated, continueRender, isRendering, videoEnabled],
+			[deferOnCreated, onCreated, continueRender],
 		);
 
+		// The frame must not be captured before R3F has committed it
 		useLayoutEffect(() => {
-			if (!isRendering || !videoEnabled || frame === 0) {
+			if (!isRendering || !videoEnabled) {
 				return;
 			}
 
@@ -179,9 +254,15 @@ export const createThreeCanvasContent = ({
 					<Scale width={width} height={height} />
 					<Internals.RemotionContextProvider contexts={contexts}>
 						{isRendering && videoEnabled ? (
-							<FrameRenderer onRendered={handleRendered} />
-						) : null}
-						{children}
+							<FrameRenderer
+								onRendered={handleRendered}
+								onSceneCreated={deferOnCreated ? (onCreated ?? null) : null}
+							>
+								{children}
+							</FrameRenderer>
+						) : (
+							children
+						)}
 					</Internals.RemotionContextProvider>
 				</Canvas>
 			</SuspenseLoader>
@@ -195,7 +276,6 @@ export const createThreeCanvasContent = ({
 export const ThreeCanvas = Interactive.create({
 	Component: createThreeCanvasContent({
 		FrameRenderer: ManualFrameRenderer,
-		advanceOnCreated: true,
 		gl: null,
 	}),
 	componentName: '<ThreeCanvas>',
