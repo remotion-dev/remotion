@@ -21,7 +21,8 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 Every track of [`controller.timeline`](/docs/sdk/create-editor-controller#timeline) has [`sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols). Its `schema` describes the editable props of the element. Fields with `type: 'hidden'` are not meant to be shown. An `enum` field has a schema per variant in `field.variants`. List the fields of the selected variant as well.
 
-```ts title="get-fields.ts"
+```ts twoslash title="get-fields.ts"
+// @moduleResolution: bundler
 import type {TimelineTrackData} from '@remotion/sdk';
 
 export const getFields = (track: TimelineTrackData) => {
@@ -42,7 +43,8 @@ For a `<Solid>`, the list contains the key `color` with `type: 'color'` and `def
 
 The schema does not say whether the source sets a prop, or how. [`getNodeProps()`](/docs/codemods/get-node-props) reads that from the source. The [node reference](/docs/codemods#node-references) comes from the `nodePathInfo` of the track. It is `null` until the layer is [linked to its source](/docs/sdk/adding-to-your-app#link-layers-to-source-code). After that, its `sequenceSubscriptionKey` is the object registered for the layer with `controller.setSequenceNodePaths()`.
 
-```ts title="get-color-status.ts"
+```ts twoslash title="get-color-status.ts"
+// @moduleResolution: bundler
 import {getNodeProps, type CodemodProject} from '@remotion/codemods';
 import type {TimelineTrackData} from '@remotion/sdk';
 
@@ -65,7 +67,7 @@ The `status` field of `props.color` has one of three values:
 
 - `static`: `codeValue` is the value in the source. `undefined` means that the prop is not set, so the field shows the `default` of the schema. The exception is a number derived from the video config, for example `width * 0.5`: its `codeValue` is `undefined` and it has a `numericExpression` field.
 - `computed`: the value is an expression that cannot be edited. Show it read-only.
-- `keyframed`: the value is animated. See [step 4](#step-4-edit-animated-props).
+- `keyframed`: the value is animated. Show it read-only as well: a static value from `updateNodeProps()` would replace the animation.
 
 ## Step 3: Preview and save the value
 
@@ -73,13 +75,16 @@ Render a control for each `field.type`. While the value changes, preview it with
 
 `getProject()` and `commit()` are your functions, as on [Turning changes into code](/docs/sdk/applying-changes#example). `getProject()` returns the current `{rootDir, files}`. `commit()` stores the `files` of the updated project, compiles them and resolves once the new code is mounted.
 
-```ts title="color-field.ts"
-import {applyCodemodChanges, updateNodeProps, type CodemodProject} from '@remotion/codemods';
-import type {EditorController, TimelineTrackData} from '@remotion/sdk';
-
+```ts twoslash title="color-field.ts"
+// @moduleResolution: bundler
+import type {EditorController} from '@remotion/sdk';
+import type {CodemodProject} from '@remotion/codemods';
 declare const controller: EditorController;
-declare const getProject: () => CodemodProject; // {rootDir, files}
+declare const getProject: () => CodemodProject;
 declare const commit: (project: CodemodProject) => Promise<void>;
+// ---cut---
+import {applyCodemodChanges, updateNodeProps} from '@remotion/codemods';
+import type {TimelineTrackData} from '@remotion/sdk';
 
 // While the picker is open
 export const previewColor = (track: TimelineTrackData, value: string) => {
@@ -118,14 +123,6 @@ With `defaultValue`, the codemod removes the prop when the new value equals the 
 
 With `schema`, the codemod removes the props of the previous variant when an `enum` field changes its variant.
 
-## Step 4: Edit animated props
-
-For a `keyframed` prop, a static value from `updateNodeProps()` would replace the animation.
-
-Show the value at the playhead with [`getEditorPropValueAtFrame()`](/docs/sdk/get-editor-prop-value-at-frame). To write a new value, add a keyframe with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes) and the operation `{type: 'add', frame, value}`. The keyframes of a nested or trimmed sequence are shifted on the composition timeline, and a `playbackRate` stretches them. [`getEditorKeyframeSourceFrame()`](/docs/sdk/get-editor-keyframe-source-frame) converts the playhead, a composition frame from the [ref of the `<Player>`](/docs/player/player#playerref), to the `frame` of that operation.
-
-`getEditorPropValueAtFrame()` and `getEditorKeyframeSourceFrame()` take a status whose frames are numbers. If `getNodeProps()` reports a keyframe frame as an expression of the video config, for example `durationInFrames - 30`, the application has to resolve it to a number first.
-
 ## See also
 
 - [Turning changes into code](/docs/sdk/applying-changes)
@@ -134,6 +131,4 @@ Show the value at the playhead with [`getEditorPropValueAtFrame()`](/docs/sdk/ge
 - [`Interactive.create()`](/docs/interactive-create)
 - [`getNodeProps()`](/docs/codemods/get-node-props)
 - [`updateNodeProps()`](/docs/codemods/update-node-props)
-- [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)
-- [`getEditorPropValueAtFrame()`](/docs/sdk/get-editor-prop-value-at-frame)
 - [`layer-inspector.tsx`](https://github.com/remotion-dev/remotion/blob/main/packages/template-sdk-starter/src/features/inspector/layer-inspector.tsx) in `template-sdk-starter`, an inspector built this way

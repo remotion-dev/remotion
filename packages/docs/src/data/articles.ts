@@ -8040,6 +8040,15 @@ export const articles = [
 		slug: 'sdk/dragging-elements',
 	},
 	{
+		id: 'sdk/editing-properties',
+		title: 'Editing the properties of an element',
+		relativePath: 'docs/sdk/editing-properties.mdx',
+		compId: 'articles-docs-sdk-editing-properties',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/editing-properties',
+	},
+	{
 		id: 'sdk/get-editor-keyframe-change-optimistic-value',
 		title: 'getEditorKeyframeChangeOptimisticValue()',
 		relativePath: 'docs/sdk/get-editor-keyframe-change-optimistic-value.mdx',
