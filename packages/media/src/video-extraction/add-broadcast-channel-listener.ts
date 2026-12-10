@@ -89,11 +89,15 @@ export const addBroadcastChannelListener = () => {
 		return;
 	}
 
-	window.remotion_renderMediaSources = {
-		flushMountedSources: globalMediaCache.flushMountedSources,
-		takeMountedSources: globalMediaCache.takeMountedSources,
-		setSourceMountedByRenderTabs: globalMediaCache.setSourceMountedByRenderTabs,
-	};
+	if (window.remotion_renderMediaSources) {
+		window.remotion_renderMediaSources.cache = {
+			flushMountedSources: globalMediaCache.flushMountedSources,
+			takeMountedSources: globalMediaCache.takeMountedSources,
+			setSourceMountedByRenderTabs:
+				globalMediaCache.setSourceMountedByRenderTabs,
+		};
+	}
+
 	if (!window.remotion_isMainTab) {
 		return;
 	}

@@ -104,16 +104,21 @@ declare global {
 		remotion_broadcastChannel: BroadcastChannel | undefined;
 		remotion_renderMediaSources:
 			| {
-					flushMountedSources: () => void;
-					takeMountedSources: () => {
-						mounted: string[];
-						released: string[];
+					cache: {
+						flushMountedSources: () => void;
+						takeMountedSources: () => {
+							mounted: string[];
+							released: string[];
+						} | null;
+						setSourceMountedByRenderTabs: (
+							src: string,
+							mounted: boolean,
+						) => void;
 					} | null;
-					setSourceMountedByRenderTabs: (src: string, mounted: boolean) => void;
+					claimSource: ((src: string) => void) | null;
+					onFrameReady: () => void;
 			  }
 			| undefined;
-		remotion_claimMediaSource: ((src: string) => void) | undefined;
-		remotion_reportMountedMediaSources: (() => void) | undefined;
 		remotion_inputProps: string;
 		remotion_envVariables: string;
 		remotion_isMainTab: boolean;

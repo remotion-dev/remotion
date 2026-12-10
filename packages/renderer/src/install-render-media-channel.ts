@@ -9,11 +9,13 @@ export const installRenderMediaChannel = (
 		return;
 	}
 
+	const mediaSources: NonNullable<Window['remotion_renderMediaSources']> = {
+		cache: null,
+		claimSource: null,
+		onFrameReady: () => mediaSources.cache?.flushMountedSources(),
+	};
+	window.remotion_renderMediaSources = mediaSources;
 	if (tabCount === 1) {
-		window.remotion_reportMountedMediaSources = () => {
-			window.remotion_renderMediaSources?.flushMountedSources();
-		};
-
 		return;
 	}
 
@@ -47,10 +49,7 @@ export const installRenderMediaChannel = (
 		}
 
 		for (const src of current) {
-			window.remotion_renderMediaSources?.setSourceMountedByRenderTabs(
-				src,
-				true,
-			);
+			mediaSources.cache?.setSourceMountedByRenderTabs(src, true);
 		}
 
 		// A replacement main tab must hear from every worker before evicting.
@@ -63,10 +62,7 @@ export const installRenderMediaChannel = (
 				sources.has(src),
 			);
 			if (!mounted) {
-				window.remotion_renderMediaSources?.setSourceMountedByRenderTabs(
-					src,
-					false,
-				);
+				mediaSources.cache?.setSourceMountedByRenderTabs(src, false);
 			}
 		}
 
@@ -106,7 +102,7 @@ export const installRenderMediaChannel = (
 		// Pin new sources before sending extraction requests. Defer releases
 		// until frame-ready so adjacent tags can hand off the same source.
 		let claimScheduled = false;
-		window.remotion_claimMediaSource = (src) => {
+		mediaSources.claimSource = (src) => {
 			lastSources ??= new Set();
 			if (lastSources.has(src)) {
 				return;
@@ -123,8 +119,8 @@ export const installRenderMediaChannel = (
 		};
 	}
 
-	window.remotion_reportMountedMediaSources = () => {
-		const snapshot = window.remotion_renderMediaSources?.takeMountedSources();
+	mediaSources.onFrameReady = () => {
+		const snapshot = mediaSources.cache?.takeMountedSources();
 		if (!snapshot && lastSources !== null) {
 			return;
 		}

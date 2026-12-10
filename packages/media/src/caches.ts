@@ -192,15 +192,13 @@ export const useRenderMediaCache = (
 			},
 		}) ?? globalMediaCache;
 	React.useLayoutEffect(() => {
-		if (
-			cache === globalMediaCache &&
-			!window.remotion_reportMountedMediaSources
-		) {
-			return;
-		}
-
 		if (cache === globalMediaCache) {
-			window.remotion_claimMediaSource?.(src);
+			const mediaSources = window.remotion_renderMediaSources;
+			if (!mediaSources) {
+				return;
+			}
+
+			mediaSources.claimSource?.(src);
 		}
 
 		return cache.mountSource(src);

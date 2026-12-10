@@ -26,14 +26,14 @@ test('the main tab waits for the last worker using a media source', async () => 
 	};
 
 	try {
-		const main = openTab(0);
-		const worker = openTab(1);
+		const main = openTab(0).remotion_renderMediaSources!;
+		const worker = openTab(1).remotion_renderMediaSources!;
 		const src = 'shared.webm';
 		const claimed = Promise.withResolvers<void>();
 		const evicted = Promise.withResolvers<void>();
 		const evictions: string[] = [];
 		let mainMounted = false;
-		main.remotion_renderMediaSources = {
+		main.cache = {
 			takeMountedSources: () => ({
 				mounted: mainMounted ? [src] : [],
 				released: mainMounted ? [] : [src],
@@ -48,21 +48,21 @@ test('the main tab waits for the last worker using a media source', async () => 
 				}
 			},
 		};
-		worker.remotion_claimMediaSource!(src);
+		worker.claimSource!(src);
 		await claimed.promise;
 
 		mainMounted = true;
-		main.remotion_reportMountedMediaSources!();
+		main.onFrameReady();
 		mainMounted = false;
-		main.remotion_reportMountedMediaSources!();
+		main.onFrameReady();
 		expect(evictions).toEqual([]);
 
-		worker.remotion_renderMediaSources = {
+		worker.cache = {
 			takeMountedSources: () => ({mounted: [], released: [src]}),
 			flushMountedSources: () => {},
 			setSourceMountedByRenderTabs: () => {},
 		};
-		worker.remotion_reportMountedMediaSources!();
+		worker.onFrameReady();
 		await evicted.promise;
 		expect(evictions).toEqual([src]);
 	} finally {

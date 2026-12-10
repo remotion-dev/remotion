@@ -225,7 +225,7 @@ export const seekToFrame = async ({
 	});
 	await waitForReady({page, timeoutInMilliseconds, frame, indent, logLevel});
 	await page.evaluate((waitForFonts: boolean) => {
-		window.remotion_reportMountedMediaSources?.();
+		window.remotion_renderMediaSources?.onFrameReady();
 		return waitForFonts ? document.fonts.ready.then(() => true) : true;
 	}, videoEnabled);
 };
