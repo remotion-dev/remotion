@@ -2190,6 +2190,7 @@ const sidebars: SidebarsConfig = {
 				'sdk/source-mapping',
 				'sdk/pointer-events-and-selection',
 				'sdk/dependencies',
+				'sdk/concurrent-edits',
 			],
 		},
 		{

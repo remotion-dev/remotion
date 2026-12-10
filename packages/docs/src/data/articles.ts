@@ -8013,6 +8013,15 @@ export const articles = [
 		slug: 'sdk/compiling-projects',
 	},
 	{
+		id: 'sdk/concurrent-edits',
+		title: 'Concurrent edits',
+		relativePath: 'docs/sdk/concurrent-edits.mdx',
+		compId: 'articles-docs-sdk-concurrent-edits',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/concurrent-edits',
+	},
+	{
 		id: 'sdk/create-editor-controller',
 		title: 'createEditorController()',
 		relativePath: 'docs/sdk/create-editor-controller.mdx',
