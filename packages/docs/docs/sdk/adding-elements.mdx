@@ -22,7 +22,8 @@ This page builds an action that adds a video to the open composition, starting a
 
 [`createElement()`](/docs/codemods/create-element) describes the JSX element to insert:
 
-```ts title="add-video.ts"
+```ts twoslash title="add-video.ts"
+// @moduleResolution: bundler
 import {createElement} from '@remotion/codemods';
 
 const video = createElement({
@@ -40,7 +41,13 @@ The codemod does not download media and does not install packages. The `src` mus
 
 The element alone starts at frame 0. To start it at the playhead, wrap it in a [`<Sequence>`](/docs/sequence) and insert the sequence into the composition:
 
-```ts title="add-video.ts"
+```ts twoslash title="add-video.ts"
+// @moduleResolution: bundler
+import type {CodemodElement, CodemodProject} from '@remotion/codemods';
+declare const video: CodemodElement;
+declare const project: CodemodProject;
+declare const frame: number;
+// ---cut---
 import {addElement, createElement} from '@remotion/codemods';
 
 const result = addElement({
@@ -67,7 +74,18 @@ The element is appended after the existing content of the composition's componen
 
 Apply the changes as in the [example](/docs/sdk/applying-changes#example) and queue the remappings as described under [`nodePathRemappings`](/docs/sdk/applying-changes#nodepathremappings):
 
-```ts title="add-video.ts"
+```ts twoslash title="add-video.ts"
+// @moduleResolution: bundler
+// @module: esnext
+// @target: es2022
+import type {addElement, CodemodProject} from '@remotion/codemods';
+import type {EditorController} from '@remotion/sdk';
+declare const controller: EditorController;
+declare const project: CodemodProject;
+declare const result: ReturnType<typeof addElement>;
+declare let files: Record<string, string>;
+declare const compile: (files: Record<string, string>) => Promise<void>;
+// ---cut---
 import {applyCodemodChanges} from '@remotion/codemods';
 
 files = applyCodemodChanges(project, result.changes).files;
