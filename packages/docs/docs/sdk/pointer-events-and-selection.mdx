@@ -44,6 +44,19 @@ The order follows this nesting and the size of the elements, not the CSS `z-inde
 - Shift-click: Selects the range from the last element clicked without Shift to the clicked element, in the order of the timeline tracks. Shift-clicking again changes the end of the range, not its start.
 - Command-click or Ctrl-click: Adds the element to the selection or removes it. Both keys work on every platform.
 
+## Selecting several items
+
+The selection is always a list. A single selected layer is a list with one item, and there is no separate mode or API for selecting several items.
+
+Only items of the same type can be selected together, with two exceptions:
+
+- Props of a sequence and props of an effect
+- Keyframes and easing segments, the curves between two keyframes
+
+Command-click or Ctrl-click on an item of another type removes the items that cannot be selected together with it. A guide is always selected alone.
+
+Marquee selection, select-all and editing a property of several items at once are not part of the SDK. Your application builds them.
+
 ## Selecting in your own panels
 
 Pass the clicked item, the modifier keys and the list of selectable items, in the order they are displayed, to `controller.selection.select()`. The SDK computes the range or toggle from them. A layer is selected as an item of type `'sequence'`, built from a track of `controller.timeline.getSnapshot()`:
@@ -69,6 +82,19 @@ const onClick = (event: React.MouseEvent, index: number) => {
 Actions that are not clicks set the selection directly. For example, "Select all" calls [`setSelectedItems()`](/docs/sdk/create-editor-selection-controller#setselecteditems) with all items. The SDK does not clear the selection when the application switches compositions; call [`clear()`](/docs/sdk/create-editor-selection-controller#clear) there.
 
 The [SDK overview](/docs/sdk/api) contains a complete layer list with this handler.
+
+## Acting on several items
+
+| Action                              | API                                                                                                                                                                        |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Moving on the canvas                | [`<Canvas>`](/docs/sdk/dragging-elements) moves all selected elements together.                                                                                            |
+| Reordering in a timeline            | [`getEditorSequenceReorderSelection()`](/docs/sdk/get-editor-sequence-reorder-selection) returns all selected sequences if the dragged one is among them.                  |
+| Moving keyframes                    | [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag) takes a list of keyframes.                                                                             |
+| Duplicating, splitting and deleting | [`duplicateNodes()`](/docs/codemods/duplicate-nodes), [`splitSequences()`](/docs/codemods/split-sequences) and [`deleteNodes()`](/docs/codemods/delete-nodes) take a list. |
+
+## After an edit
+
+An edit can change the node path of a layer. Pass the remappings of the codemod to [`queueSequenceNodePathRemappings()`](/docs/sdk/create-editor-controller#queuesequencenodepathremappings). Selected items then follow their layer, and items whose layer was removed leave the selection.
 
 ## See also
 
