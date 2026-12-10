@@ -526,7 +526,7 @@ const NativeImgInner: React.FC<NativeImgInnerProps> = ({
 				loop={loop}
 				durationInFrames={durationInFrames}
 				freeze={freeze}
-				_remotionInternalDocumentationLink="https://www.remotion.dev/docs/img"
+				documentationLink="https://www.remotion.dev/docs/img"
 				_remotionInternalIsMedia={isMedia}
 				_remotionInternalPremountDisplay={effectivePremountFor || null}
 				_remotionInternalPostmountDisplay={effectivePostmountFor || null}
@@ -864,7 +864,7 @@ const ImgWithPreview: React.FC<
 			hidden={hidden}
 			name={name ?? '<Img>'}
 			showInTimeline={showInTimeline}
-			_remotionInternalDocumentationLink="https://www.remotion.dev/docs/img"
+			documentationLink="https://www.remotion.dev/docs/img"
 			_remotionInternalCropComponentName="<Img />"
 			controls={controls}
 			{...canvasProps}

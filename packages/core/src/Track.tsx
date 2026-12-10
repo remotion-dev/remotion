@@ -63,7 +63,7 @@ export const TrackWithoutSchema: React.FC<TrackWithoutSchemaProps> = ({
 	return (
 		<TimelineTrackContext.Provider value={value}>
 			<SequenceWithoutSchema
-				_remotionInternalDocumentationLink="https://www.remotion.dev/docs/track"
+				documentationLink="https://www.remotion.dev/docs/track"
 				{...props}
 				name={name}
 				layout={layout}

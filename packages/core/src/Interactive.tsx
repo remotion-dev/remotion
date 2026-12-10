@@ -287,7 +287,7 @@ type WithSchemaOptions<
 > = WithDefaults extends true
 	? Omit<Options, 'schema' | 'componentName' | 'wrapInSequence'> &
 			Partial<Pick<Options, 'schema' | 'componentName'>> &
-			Pick<SequenceProps, '_remotionInternalDocumentationLink'>
+			Pick<SequenceProps, 'documentationLink'>
 	: Options;
 
 type WithSequence<WithDefaults extends boolean> = {
@@ -358,7 +358,7 @@ type WithSchemaImplementationOptions = Omit<
 	WithInteractivitySchemaOptions<InteractivitySchema, object>,
 	'Component' | 'supportsEffects'
 > &
-	Pick<SequenceProps, '_remotionInternalDocumentationLink'> & {
+	Pick<SequenceProps, 'documentationLink'> & {
 		readonly Component: React.ComponentType<object>;
 		readonly supportsEffects?: boolean;
 		readonly wrapInSequence?: false | true;
@@ -383,7 +383,7 @@ const withSchema: WithSchema = (untypedOptions: unknown) => {
 		componentName,
 		schema,
 		wrapInSequence: _,
-		_remotionInternalDocumentationLink: documentationLink,
+		documentationLink,
 		layout = 'none',
 		...rest
 	} = options;
@@ -493,7 +493,7 @@ const withSchema: WithSchema = (untypedOptions: unknown) => {
 					freeze={freeze}
 					hidden={hidden}
 					name={name ?? componentName}
-					_remotionInternalDocumentationLink={
+					documentationLink={
 						documentationLink ??
 						'https://www.remotion.dev/docs/interactive-create'
 					}
@@ -651,7 +651,7 @@ const makeInteractiveElement = <Tag extends InteractiveTag>(
 					name={name ?? displayName}
 					showInTimeline={showInTimeline ?? true}
 					controls={controls}
-					_remotionInternalDocumentationLink="https://www.remotion.dev/docs/interactive"
+					documentationLink="https://www.remotion.dev/docs/interactive"
 					_remotionInternalPremountDisplay={effectivePremountFor || null}
 					_remotionInternalPostmountDisplay={effectivePostmountFor || null}
 					_remotionInternalIsPremounting={premountingActive}

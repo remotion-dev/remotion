@@ -33,10 +33,8 @@ export type CanvasImageProps = CanvasImageSequenceProps &
 		readonly maxRetries?: number;
 		readonly delayRenderRetries?: number;
 		readonly delayRenderTimeoutInMilliseconds?: number;
-		/**
-		 * @deprecated For internal use only.
-		 */
-		readonly _remotionInternalDocumentationLink?: string;
+		/** URL opened by the documentation button in the Studio inspector. */
+		readonly documentationLink?: string;
 		/**
 		 * @deprecated For internal use only.
 		 */

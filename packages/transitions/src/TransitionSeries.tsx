@@ -395,7 +395,7 @@ const TransitionSeriesChildren: FC<{readonly children: React.ReactNode}> = ({
 					role: 'overlay',
 					seriesOffset: null,
 				}}
-				_remotionInternalDocumentationLink="https://www.remotion.dev/docs/transitions/transitionseries"
+				documentationLink="https://www.remotion.dev/docs/transitions/transitionseries"
 				controls={info.controls ?? undefined}
 				hidden={info.hidden}
 				layout="absolute-fill"
@@ -678,7 +678,7 @@ const TransitionSeriesChildren: FC<{readonly children: React.ReactNode}> = ({
 									role: 'transition',
 									seriesOffset: null,
 								}}
-								_remotionInternalDocumentationLink="https://www.remotion.dev/docs/transitions/transitionseries"
+								documentationLink="https://www.remotion.dev/docs/transitions/transitionseries"
 								controls={prev.controls ?? undefined}
 								layout="none"
 							/>
@@ -898,7 +898,7 @@ const TransitionSeriesChildren: FC<{readonly children: React.ReactNode}> = ({
 								durationInFrames={durationInFramesProp}
 								{...propsForSequence}
 								name={passedProps.name || '<TS.Sequence>'}
-								_remotionInternalDocumentationLink="https://www.remotion.dev/docs/transitions/transitionseries"
+								documentationLink="https://www.remotion.dev/docs/transitions/transitionseries"
 								controls={controls ?? undefined}
 							>
 								<UppercaseNextPresentation
@@ -1001,7 +1001,7 @@ const TransitionSeriesChildren: FC<{readonly children: React.ReactNode}> = ({
 								durationInFrames={durationInFramesProp}
 								{...propsForSequence}
 								name={passedProps.name || '<TS.Sequence>'}
-								_remotionInternalDocumentationLink="https://www.remotion.dev/docs/transitions/transitionseries"
+								documentationLink="https://www.remotion.dev/docs/transitions/transitionseries"
 								controls={controls ?? undefined}
 							>
 								<UppercasePrevPresentation
@@ -1051,7 +1051,7 @@ const TransitionSeriesChildren: FC<{readonly children: React.ReactNode}> = ({
 								durationInFrames={durationInFramesProp}
 								{...propsForSequence}
 								name={passedProps.name || '<TS.Sequence>'}
-								_remotionInternalDocumentationLink="https://www.remotion.dev/docs/transitions/transitionseries"
+								documentationLink="https://www.remotion.dev/docs/transitions/transitionseries"
 								controls={controls ?? undefined}
 							>
 								<UppercaseNextPresentation
@@ -1086,7 +1086,7 @@ const TransitionSeriesChildren: FC<{readonly children: React.ReactNode}> = ({
 							durationInFrames={durationInFramesProp}
 							{...propsForSequence}
 							name={passedProps.name || '<TS.Sequence>'}
-							_remotionInternalDocumentationLink="https://www.remotion.dev/docs/transitions/transitionseries"
+							documentationLink="https://www.remotion.dev/docs/transitions/transitionseries"
 							controls={controls ?? undefined}
 						>
 							{sequenceChildren}
@@ -1157,7 +1157,7 @@ const TransitionSeriesInner: FC<SequenceProps> = (props) => {
 
 	return (
 		<TrackWithoutSchema
-			_remotionInternalDocumentationLink="https://www.remotion.dev/docs/transitions/transitionseries"
+			documentationLink="https://www.remotion.dev/docs/transitions/transitionseries"
 			{...trackProps}
 			name={displayName}
 			controls={controls ?? undefined}

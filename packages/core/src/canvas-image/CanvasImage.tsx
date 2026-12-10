@@ -578,7 +578,7 @@ const CanvasImageInner = forwardRef<
 			cropTop,
 			cropBottom,
 			controls,
-			_remotionInternalDocumentationLink,
+			documentationLink,
 			_remotionInternalCropComponentName,
 			...canvasProps
 		},
@@ -655,9 +655,8 @@ const CanvasImageInner = forwardRef<
 					hidden={hidden}
 					showInTimeline={showInTimeline ?? true}
 					name={name ?? '<CanvasImage>'}
-					_remotionInternalDocumentationLink={
-						_remotionInternalDocumentationLink ??
-						'https://www.remotion.dev/docs/canvasimage'
+					documentationLink={
+						documentationLink ?? 'https://www.remotion.dev/docs/canvasimage'
 					}
 					controls={controls}
 					_remotionInternalEffects={memoizedEffectDefinitions}

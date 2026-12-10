@@ -217,7 +217,7 @@ export const createThreeCanvas = <Props extends ThreeCanvasProps>({
 		layout: 'none',
 		componentName: `<${displayName}>`,
 		componentIdentity,
-		_remotionInternalDocumentationLink: documentationLink,
+		documentationLink,
 	});
 	Wrapped.displayName = displayName;
 	return Wrapped as React.ForwardRefExoticComponent<PublicProps>;
