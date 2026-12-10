@@ -1,8 +1,8 @@
 import {
-  getCanvasKeyframeChangeOptimisticValue,
-  getCanvasSelectionItemKey,
-  type CanvasKeyframeChange,
-  type CanvasSequencePropChange,
+  getEditorKeyframeChangeOptimisticValue,
+  getEditorSelectionItemKey,
+  type EditorKeyframeChange,
+  type EditorSequencePropChange,
   type SequenceNodePathInfo,
 } from "@remotion/sdk";
 import {
@@ -32,7 +32,7 @@ type NodeChange = {
 
 export const commitNodeChanges = (
   core: ActionCore,
-  changes: readonly (CanvasSequencePropChange | CanvasKeyframeChange)[],
+  changes: readonly (EditorSequencePropChange | EditorKeyframeChange)[],
   requireExistingKeyframes: boolean,
 ) => {
   const { ref, applyPreviewedCodemod, resolveNode } = core;
@@ -49,7 +49,7 @@ export const commitNodeChanges = (
       continue;
     }
 
-    const key = getCanvasSelectionItemKey(item);
+    const key = getEditorSelectionItemKey(item);
     const nodeChange = nodeChanges.get(key) ?? {
       node,
       nodePathInfo: change.nodePathInfo,
@@ -186,7 +186,7 @@ export const commitNodeChanges = (
                 };
               }
               const optimisticValue = status
-                ? getCanvasKeyframeChangeOptimisticValue({
+                ? getEditorKeyframeChangeOptimisticValue({
                     propStatus: status,
                     change: { nodePathInfo, key, schema, operation },
                   })

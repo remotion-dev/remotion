@@ -1,89 +1,89 @@
-import * as internals from './canvas-internals';
+import * as internals from './editor-internals';
 
-export const CanvasInternals = internals;
+export const EditorInternals = internals;
 export {Canvas} from './canvas';
 export type {CanvasInteraction, CanvasProps} from './canvas';
-export {createCanvasController, useCanvasController} from './canvas-controller';
+export {createEditorController, useEditorController} from './editor-controller';
 export type {
-	CanvasController,
-	CanvasOptimisticValuesController,
-} from './canvas-controller';
-export type {CanvasSequenceNodePathRemapping} from './sequence-node-path-remapping';
+	EditorController,
+	EditorOptimisticValuesController,
+} from './editor-controller';
+export type {EditorSequenceNodePathRemapping} from './sequence-node-path-remapping';
 export {
-	createCanvasHoverController,
-	useCanvasHover,
-	useCanvasSequenceHover,
+	createEditorHoverController,
+	useEditorHover,
+	useEditorSequenceHover,
 } from './hover';
-export type {CanvasHover, CanvasHoverController} from './hover';
+export type {EditorHover, EditorHoverController} from './hover';
 export {
-	getCanvasSequenceNodePathInfo,
-	getCanvasSequenceSourceLocation,
+	getEditorSequenceNodePathInfo,
+	getEditorSequenceSourceLocation,
 } from './sequence-node-path';
 export type {
-	CanvasSequenceNodePathResolver,
-	CanvasSequenceSourceLocation,
+	EditorSequenceNodePathResolver,
+	EditorSequenceSourceLocation,
 } from './sequence-node-path';
 export {
-	createCanvasSelectionController,
-	getCanvasSelectionItemKey,
-	useCanvasSelection,
+	createEditorSelectionController,
+	getEditorSelectionItemKey,
+	useEditorSelection,
 } from './selection';
 export type {
-	CanvasSelectionController,
-	CanvasSelectionItem,
-	CanvasSelectionInteraction,
-	CanvasSelectionSnapshot,
+	EditorSelectionController,
+	EditorSelectionItem,
+	EditorSelectionInteraction,
+	EditorSelectionSnapshot,
 } from './selection';
 export {
-	getCanvasSequenceReorderInsertionIndex,
-	getCanvasSequenceReorderSelection,
+	getEditorSequenceReorderInsertionIndex,
+	getEditorSequenceReorderSelection,
 } from './sequence-reorder';
 export type {
 	SequenceNodePathInfo,
 	TimelineTrackData,
 } from './get-timeline-sequence-sort-key';
 export type {
-	CanvasSequencePropChange,
-	CanvasSequencePropsChangeHandler,
-	CanvasSequencePropStatusResolver,
+	EditorSequencePropChange,
+	EditorSequencePropsChangeHandler,
+	EditorSequencePropStatusResolver,
 } from './sequence-props-change';
 export {
-	getCanvasKeyframeDisplayFrame,
-	getCanvasKeyframes,
-	getCanvasKeyframeSourceFrame,
-	getCanvasKeyframeToggle,
-	getCanvasKeyframeValueChange,
-	getCanvasPropValueAtFrame,
+	getEditorKeyframeDisplayFrame,
+	getEditorKeyframes,
+	getEditorKeyframeSourceFrame,
+	getEditorKeyframeToggle,
+	getEditorKeyframeValueChange,
+	getEditorPropValueAtFrame,
 } from './keyframes';
 export type {
-	CanvasKeyframe,
-	CanvasKeyframeChange,
-	CanvasKeyframeClamping,
-	CanvasKeyframeEasing,
-	CanvasKeyframeOperation,
-	CanvasKeyframeToggle,
-	CanvasKeyframeTrack,
+	EditorKeyframe,
+	EditorKeyframeChange,
+	EditorKeyframeClamping,
+	EditorKeyframeEasing,
+	EditorKeyframeOperation,
+	EditorKeyframeToggle,
+	EditorKeyframeTrack,
 } from './keyframes';
-export type {CanvasKeyframeMove} from './keyframe-move';
+export type {EditorKeyframeMove} from './keyframe-move';
 export {
-	canvasKeyframeEasingPresets,
-	getCanvasKeyframeEasingChange,
-	getCanvasKeyframeEasingSegments,
+	editorKeyframeEasingPresets,
+	getEditorKeyframeEasingChange,
+	getEditorKeyframeEasingSegments,
 } from './keyframe-easing';
 export type {
-	CanvasKeyframeEasingPreset,
-	CanvasKeyframeEasingSegment,
+	EditorKeyframeEasingPreset,
+	EditorKeyframeEasingSegment,
 } from './keyframe-easing';
 export {
-	getCanvasKeyframeSettings,
-	getCanvasKeyframeSettingsChange,
+	getEditorKeyframeSettings,
+	getEditorKeyframeSettingsChange,
 } from './keyframe-settings';
-export type {CanvasKeyframeSettings} from './keyframe-settings';
-export {getCanvasKeyframeChangeOptimisticValue} from './keyframe-optimistic-value';
-export {startCanvasKeyframeDrag} from './keyframe-drag';
+export type {EditorKeyframeSettings} from './keyframe-settings';
+export {getEditorKeyframeChangeOptimisticValue} from './keyframe-optimistic-value';
+export {startEditorKeyframeDrag} from './keyframe-drag';
 export type {
-	CanvasKeyframeDragEnd,
-	CanvasKeyframeDragTarget,
+	EditorKeyframeDragEnd,
+	EditorKeyframeDragTarget,
 } from './keyframe-drag';
 export type {
 	CanvasOutline,
@@ -123,5 +123,5 @@ export type {
 	CanvasOutlineTranslatePropStatus,
 	CanvasOutlineTranslateSession,
 	CanvasOutlineTranslateTarget,
-	SetCanvasOptimisticValues,
-} from './canvas-internals';
+	SetEditorOptimisticValues,
+} from './editor-internals';

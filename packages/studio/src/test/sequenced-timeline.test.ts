@@ -1,5 +1,5 @@
 import {expect, test} from 'bun:test';
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import type {TSequence} from 'remotion';
 
 const getStack = () => null;
@@ -33,7 +33,7 @@ const withoutKeyframeDisplayOffset = <
 	);
 
 test('Should calculate sequences correctly', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const timeline = calculate({
 		sequences,
 		overrideIdsToNodePaths: {},

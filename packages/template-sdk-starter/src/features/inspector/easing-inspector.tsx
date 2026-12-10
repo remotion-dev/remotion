@@ -1,11 +1,11 @@
 "use client";
 
 import {
-  canvasKeyframeEasingPresets,
-  getCanvasKeyframeSettings,
-  getCanvasKeyframeSettingsChange,
-  type CanvasKeyframeEasing,
-  type CanvasKeyframeSettings,
+  editorKeyframeEasingPresets,
+  getEditorKeyframeSettings,
+  getEditorKeyframeSettingsChange,
+  type EditorKeyframeEasing,
+  type EditorKeyframeSettings,
 } from "@remotion/sdk";
 import { ChevronLeftIcon } from "lucide-react";
 import React, { useState } from "react";
@@ -23,12 +23,12 @@ import { useEditor } from "../editor/editor-context";
 import { EasingCurve } from "../timeline/easing-curve";
 import { BooleanField, FieldRow, NumberField, SelectField } from "./fields";
 
-type BezierEasing = Extract<CanvasKeyframeEasing, { type: "bezier" }>;
-type SpringEasing = Extract<CanvasKeyframeEasing, { type: "spring" }>;
+type BezierEasing = Extract<EditorKeyframeEasing, { type: "bezier" }>;
+type SpringEasing = Extract<EditorKeyframeEasing, { type: "spring" }>;
 
 export const areEasingsEqual = (
-  first: CanvasKeyframeEasing,
-  second: CanvasKeyframeEasing,
+  first: EditorKeyframeEasing,
+  second: EditorKeyframeEasing,
 ): boolean => {
   switch (first.type) {
     case "linear":
@@ -60,7 +60,7 @@ export const areEasingsEqual = (
   }
 };
 
-type EasingFieldsProps<Easing extends CanvasKeyframeEasing> = {
+type EasingFieldsProps<Easing extends EditorKeyframeEasing> = {
   readonly easing: Easing;
   readonly onPreview: (easing: Easing) => void;
   readonly onCommit: (easing: Easing) => void;
@@ -154,11 +154,11 @@ const InterpolationSettings: React.FC<{ readonly prop: KeyframedProp }> = ({
   prop,
 }) => {
   const { actions } = useEditor();
-  const settings = getCanvasKeyframeSettings(prop.propStatus);
+  const settings = getEditorKeyframeSettings(prop.propStatus);
   const { clamping } = settings;
-  const apply = (next: CanvasKeyframeSettings) => {
+  const apply = (next: EditorKeyframeSettings) => {
     void actions.applyKeyframeChanges([
-      getCanvasKeyframeSettingsChange({
+      getEditorKeyframeSettingsChange({
         nodePathInfo: prop.layer.nodePathInfo,
         schema: prop.schema,
         key: prop.key,
@@ -250,7 +250,7 @@ export const EasingInspector: React.FC<{
   readonly items: readonly EasingSelectionItem[];
 }> = ({ items }) => {
   const { keyframedProps, actions } = useEditor();
-  const [draft, setDraft] = useState<CanvasKeyframeEasing | null>(null);
+  const [draft, setDraft] = useState<EditorKeyframeEasing | null>(null);
   const targets = items.flatMap((item) => {
     const prop = findKeyframedProp(keyframedProps, item);
     const segment = prop?.easingSegments.find(
@@ -269,13 +269,13 @@ export const EasingInspector: React.FC<{
 
   const { prop, segment } = first;
   const easing = draft ?? segment.easing;
-  const changesFor = (next: CanvasKeyframeEasing) =>
+  const changesFor = (next: EditorKeyframeEasing) =>
     getEasingChanges({ items, keyframedProps, easing: next });
-  const preview = (next: CanvasKeyframeEasing) => {
+  const preview = (next: EditorKeyframeEasing) => {
     setDraft(next);
     actions.previewKeyframeChanges(changesFor(next));
   };
-  const commit = (next: CanvasKeyframeEasing) => {
+  const commit = (next: EditorKeyframeEasing) => {
     setDraft(null);
     void actions.applyEasing(items, next);
   };
@@ -322,7 +322,7 @@ export const EasingInspector: React.FC<{
           Presets
         </h3>
         <div className="grid grid-cols-4 gap-1.5">
-          {canvasKeyframeEasingPresets.map((preset) => {
+          {editorKeyframeEasingPresets.map((preset) => {
             const selected = areEasingsEqual(easing, preset.easing);
             return (
               <button

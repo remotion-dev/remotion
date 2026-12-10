@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import {Internals} from 'remotion';
 import {startErrorOverlay} from './error-overlay/entry-basic';
 import {addErrorToOverlay} from './error-overlay/runtime-error-store';
@@ -27,7 +27,7 @@ export const initializeStudioPreview = () => {
 		return;
 	}
 
-	CanvasInternals.installReactCommitObserver(window);
+	EditorInternals.installReactCommitObserver(window);
 	applyStudioHighContrast(
 		window.remotion_studioConfig?.highContrast?.value ?? false,
 	);

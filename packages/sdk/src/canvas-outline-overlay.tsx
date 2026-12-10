@@ -10,11 +10,11 @@ import React, {
 	useState,
 } from 'react';
 import {Internals, type GetDragOverrides, type TSequence} from 'remotion';
-import type {CanvasController} from './canvas-controller';
 import {CanvasOutlinePolygon} from './canvas-outline-polygon';
 import {CanvasOutlineSnapLines} from './canvas-outline-snap-lines';
+import type {EditorController} from './editor-controller';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
-import {useCanvasHover, useCanvasSequenceHover} from './hover';
+import {useEditorHover, useEditorSequenceHover} from './hover';
 import {getKeyframeDisplayOffset} from './keyframe-frames';
 import type {CanvasOutline} from './outline-geometry';
 import {scaleCanvasOutline} from './outline-geometry';
@@ -28,15 +28,15 @@ import {
 	getCanvasOutlineActivity,
 	getCanvasOutlineLayoutTargets,
 	getCanvasSelectableOutlines,
-	getCanvasSelectedSequenceKeys,
-	getCanvasSequenceKeysContainingSelection,
+	getEditorSelectedSequenceKeys,
+	getEditorSequenceKeysContainingSelection,
 	getCanvasVisibleOutlineTargets,
 	type CanvasOutlineLayoutTarget,
 	type CanvasSelectableOutline,
 } from './outline-targets';
 import {
 	applyCanvasOutlineTranslateDelta,
-	canvasTranslateFieldKey,
+	editorTranslateFieldKey,
 	clearCanvasOutlineOptimisticValues,
 	createCanvasOutlineTranslateSession,
 	getCanvasOutlineNudgeDeltas,
@@ -49,19 +49,19 @@ import {
 	type CanvasOutlineTranslateTarget,
 } from './outline-translate-drag';
 import {
-	getCanvasSequenceSelectionKey,
-	useCanvasSelection,
-	type CanvasSelectionItem,
+	getEditorSequenceSelectionKey,
+	useEditorSelection,
+	type EditorSelectionItem,
 } from './selection';
-import type {CanvasSequenceNodePathResolver} from './sequence-node-path';
+import type {EditorSequenceNodePathResolver} from './sequence-node-path';
 import type {
-	CanvasSequencePropChange,
-	CanvasSequencePropsChangeHandler,
-	CanvasSequencePropStatusResolver,
+	EditorSequencePropChange,
+	EditorSequencePropsChangeHandler,
+	EditorSequencePropStatusResolver,
 } from './sequence-props-change';
 import {timelineSequenceNodePathToKey} from './timeline-sequence-node-path-to-key';
 import {useCanvasOutlines} from './use-canvas-outlines';
-import {useCanvasRuntimeValueSnapshots} from './use-runtime-value-snapshots';
+import {useEditorRuntimeValueSnapshots} from './use-runtime-value-snapshots';
 import {useSyncExternalStore} from './use-sync-external-store';
 
 const OUTLINE_COLOR = '#0b84f3';
@@ -87,7 +87,7 @@ const getOverlayTranslateTarget = ({
 }: {
 	readonly selectableOutline: CanvasSelectableOutline;
 	readonly getDragOverrides: GetDragOverrides;
-	readonly getPropStatuses: CanvasSequencePropStatusResolver | null;
+	readonly getPropStatuses: EditorSequencePropStatusResolver | null;
 	readonly frame: number;
 }): OverlayTranslateTarget | null => {
 	const {registeredNodePathInfo, sequence} = selectableOutline;
@@ -99,7 +99,7 @@ const getOverlayTranslateTarget = ({
 	// The host knows the source: a computed value cannot be moved and a
 	// keyframed one is moved by inserting a keyframe.
 	const sourcePropStatuses =
-		getPropStatuses?.(registeredNodePathInfo, [canvasTranslateFieldKey]) ??
+		getPropStatuses?.(registeredNodePathInfo, [editorTranslateFieldKey]) ??
 		null;
 	const propStatuses =
 		sourcePropStatuses === null
@@ -108,7 +108,7 @@ const getOverlayTranslateTarget = ({
 					sourcePropStatuses,
 					controls.videoConfigValues,
 				);
-	const propStatus = propStatuses?.[canvasTranslateFieldKey] ?? null;
+	const propStatus = propStatuses?.[editorTranslateFieldKey] ?? null;
 	if (
 		propStatus !== null &&
 		propStatus.status !== 'static' &&
@@ -133,7 +133,7 @@ const getOverlayTranslateTarget = ({
 	const field = Internals.flattenActiveSchema(
 		controls.schema,
 		(key) => merged[key],
-	)[canvasTranslateFieldKey];
+	)[editorTranslateFieldKey];
 	if (field?.type !== 'translate') {
 		return null;
 	}
@@ -144,7 +144,7 @@ const getOverlayTranslateTarget = ({
 		schema: controls.schema,
 		fieldDefault: field.default,
 		propStatus,
-		runtimeValue: runtimeValues[canvasTranslateFieldKey],
+		runtimeValue: runtimeValues[editorTranslateFieldKey],
 		keyframeDisplayOffset: getKeyframeDisplayOffset({
 			propStatus,
 			keyframeDisplayOffset: selectableOutline.keyframeDisplayOffset,
@@ -157,11 +157,11 @@ const getOverlayTranslateTarget = ({
 const toSequencePropChanges = (
 	changes: readonly CanvasOutlineDragChange[],
 	session: CanvasOutlineTranslateSession<OverlayTranslateTarget>,
-): CanvasSequencePropChange[] => {
+): EditorSequencePropChange[] => {
 	const targetsByKey = new Map(
 		session.dragStates.map((dragState) => [dragState.key, dragState.target]),
 	);
-	return changes.flatMap((change): CanvasSequencePropChange[] => {
+	return changes.flatMap((change): EditorSequencePropChange[] => {
 		const target = targetsByKey.get(
 			Internals.makeSequencePropsSubscriptionKey(change.nodePath),
 		);
@@ -228,15 +228,15 @@ const CanvasOutlineElement = React.memo(
 		dragging,
 		editing,
 	}: {
-		readonly controller: CanvasController;
+		readonly controller: EditorController;
 		readonly containerRef: RefObject<SVGSVGElement | null>;
 		readonly outline: CanvasOutline;
 		readonly target: CanvasOutlineLayoutTarget;
-		readonly selectableItems: readonly CanvasSelectionItem[];
+		readonly selectableItems: readonly EditorSelectionItem[];
 		readonly dragging: boolean;
 		readonly editing: OverlayEditing;
 	}) => {
-		const {hovered, onPointerEnter, onPointerLeave} = useCanvasSequenceHover(
+		const {hovered, onPointerEnter, onPointerLeave} = useEditorSequenceHover(
 			controller.hover,
 			target.nodePathInfo,
 			'canvas',
@@ -380,7 +380,7 @@ const CanvasOutlineElement = React.memo(
 	},
 );
 
-// Only this leaf subscribes to the frame. An idle, unselected Canvas does not
+// Only this leaf subscribes to the frame. An idle, unselected editor does not
 // measure its composition or render its layer list on every playback frame.
 const ActiveCanvasOutlines = React.memo(
 	({
@@ -396,30 +396,30 @@ const ActiveCanvasOutlines = React.memo(
 		editing,
 		measuredRef,
 	}: {
-		readonly controller: CanvasController;
+		readonly controller: EditorController;
 		readonly containerRef: RefObject<SVGSVGElement | null>;
 		readonly contentRoot: HTMLElement;
 		readonly scale: number;
 		readonly selectableOutlines: readonly CanvasSelectableOutline[];
 		readonly sequences: readonly TSequence[];
-		readonly selectableItems: readonly CanvasSelectionItem[];
+		readonly selectableItems: readonly EditorSelectionItem[];
 		readonly measureAll: boolean;
 		readonly dragging: boolean;
 		readonly editing: OverlayEditing;
 		readonly measuredRef: React.MutableRefObject<MeasuredOutlines>;
 	}) => {
 		const frame = Internals.Timeline.useTimelinePosition();
-		const {selectedItems} = useCanvasSelection(controller.selection);
-		const hover = useCanvasHover(controller.hover);
+		const {selectedItems} = useEditorSelection(controller.selection);
+		const hover = useEditorHover(controller.hover);
 		const {getDragOverrides} = useContext(
 			Internals.VisualModeDragOverridesContext,
 		);
 		const selectedSequenceKeys = useMemo(
-			() => getCanvasSelectedSequenceKeys(selectedItems),
+			() => getEditorSelectedSequenceKeys(selectedItems),
 			[selectedItems],
 		);
 		const sequenceKeysContainingSelection = useMemo(
-			() => getCanvasSequenceKeysContainingSelection(selectedItems),
+			() => getEditorSequenceKeysContainingSelection(selectedItems),
 			[selectedItems],
 		);
 		const hoveredTimelineNodePathKey =
@@ -450,7 +450,7 @@ const ActiveCanvasOutlines = React.memo(
 				),
 			[activeLayers],
 		);
-		const runtimeSnapshots = useCanvasRuntimeValueSnapshots(runtimeControls);
+		const runtimeSnapshots = useEditorRuntimeValueSnapshots(runtimeControls);
 		const valuesByStore = useMemo(
 			() =>
 				new Map(
@@ -558,10 +558,10 @@ export const CanvasOutlineOverlay = React.memo(
 		onChangeCommitted,
 		getSequencePropStatuses,
 	}: {
-		readonly controller: CanvasController;
-		readonly resolveSequenceNodePathInfo: CanvasSequenceNodePathResolver;
-		readonly onChangeCommitted: CanvasSequencePropsChangeHandler | null;
-		readonly getSequencePropStatuses: CanvasSequencePropStatusResolver | null;
+		readonly controller: EditorController;
+		readonly resolveSequenceNodePathInfo: EditorSequenceNodePathResolver;
+		readonly onChangeCommitted: EditorSequencePropsChangeHandler | null;
+		readonly getSequencePropStatuses: EditorSequencePropStatusResolver | null;
 	}) => {
 		const containerRef = useRef<SVGSVGElement | null>(null);
 		const canvasContent = useContext(PlayerInternals.CanvasContentContext);
@@ -583,8 +583,8 @@ export const CanvasOutlineOverlay = React.memo(
 			controller.timeline.getSnapshot,
 			controller.timeline.getSnapshot,
 		);
-		const selection = useCanvasSelection(controller.selection);
-		const hover = useCanvasHover(controller.hover);
+		const selection = useEditorSelection(controller.selection);
+		const hover = useEditorHover(controller.hover);
 		const videoConfig = Internals.useUnsafeVideoConfig();
 		const compositionWidth = videoConfig?.width ?? 1;
 		const compositionHeight = videoConfig?.height ?? 1;
@@ -618,7 +618,7 @@ export const CanvasOutlineOverlay = React.memo(
 		);
 		const selectableItems = useMemo(
 			() =>
-				resolvedTracks.flatMap(({nodePathInfo}): CanvasSelectionItem[] =>
+				resolvedTracks.flatMap(({nodePathInfo}): EditorSelectionItem[] =>
 					nodePathInfo === null || nodePathInfo.auxiliaryKeys.length !== 0
 						? []
 						: [{type: 'sequence', nodePathInfo}],
@@ -638,7 +638,7 @@ export const CanvasOutlineOverlay = React.memo(
 							? timelineSequenceNodePathToKey(
 									item.nodePathInfo.sequenceSubscriptionKey,
 								) === current.nodePathKey
-							: getCanvasSequenceSelectionKey(item.nodePathInfo) ===
+							: getEditorSequenceSelectionKey(item.nodePathInfo) ===
 								current.key),
 				)
 					? current
@@ -716,7 +716,7 @@ export const CanvasOutlineOverlay = React.memo(
 				clearDragOverrides,
 				getTranslateTarget,
 				getSelectedTranslateTargets: () => {
-					const selectedKeys = getCanvasSequenceKeysContainingSelection(
+					const selectedKeys = getEditorSequenceKeysContainingSelection(
 						controller.selection.getSnapshot().selectedItems,
 					);
 					// Instances of one source node share a value; move it once.

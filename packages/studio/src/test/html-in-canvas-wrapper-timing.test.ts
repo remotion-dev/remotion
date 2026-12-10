@@ -1,5 +1,5 @@
 import {expect, test} from 'bun:test';
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import type {SequencePropsSubscriptionKey, TSequence} from 'remotion';
 import {getHtmlInCanvasWrapperTiming} from '../components/InspectorPanel/get-html-in-canvas-wrapper-timing';
 import {makeRuntimeValueStore} from './make-runtime-value-store';
@@ -63,7 +63,7 @@ const makeSequence = ({
 });
 
 test('converts nested playback and trim into the parent clock', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const nestedTracks = calculate({
 		sequences: [
 			makeSequence({
@@ -95,7 +95,7 @@ test('converts nested playback and trim into the parent clock', () => {
 });
 
 test('clips wrapper timing to the parent visible range', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const parentClippedTracks = calculate({
 		sequences: [
 			makeSequence({

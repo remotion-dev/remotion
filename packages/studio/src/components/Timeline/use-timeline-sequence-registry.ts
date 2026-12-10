@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import {useCallback, useContext, type ContextType} from 'react';
 import type {TSequence} from 'remotion';
 import {Internals} from 'remotion';
@@ -239,7 +239,7 @@ export const useTimelineSequenceRegistry = (sequenceId: string) => {
 		const adjacentById = new Map<string, SequenceAdjacency>();
 		for (const byIdentity of siblingsByParent.values()) {
 			for (const siblings of byIdentity.values()) {
-				const sorted = CanvasInternals.sortItemsByCommitOrder(
+				const sorted = EditorInternals.sortItemsByCommitOrder(
 					siblings,
 					(sequence) => sequence.timelineOrder,
 				);

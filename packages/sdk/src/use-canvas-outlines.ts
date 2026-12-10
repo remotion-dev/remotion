@@ -1,7 +1,7 @@
 import {useEffect, useLayoutEffect, useMemo, useRef} from 'react';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
-import type {CanvasHoverController} from './hover';
-import {useCanvasHover} from './hover';
+import type {EditorHoverController} from './hover';
+import {useEditorHover} from './hover';
 import type {CanvasOutlineTarget} from './outline-geometry';
 import type {
 	CanvasOutlineOrderTarget,
@@ -31,10 +31,10 @@ export const useCanvasOutlines = <Target extends CanvasOutlineRenderTarget>({
 	readonly contentRoot: HTMLElement;
 	readonly targets: readonly Target[];
 	readonly sequences: readonly CanvasOutlineSequenceParent[];
-	readonly hoverController: CanvasHoverController;
+	readonly hoverController: EditorHoverController;
 	readonly freezeOrder: boolean;
 }) => {
-	const hover = useCanvasHover(hoverController);
+	const hover = useEditorHover(hoverController);
 	const hoveredNodePathKey = hover?.nodePathKey ?? null;
 	const hoveredTimelineNodePathKey =
 		hover?.source === 'timeline' ? hoveredNodePathKey : null;

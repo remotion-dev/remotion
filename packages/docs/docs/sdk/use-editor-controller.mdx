@@ -1,12 +1,12 @@
 ---
-image: https://remotion.media/docs/generated/articles-docs-sdk-use-canvas-controller.png
-title: useCanvasController()
+image: https://remotion.media/docs/generated/articles-docs-sdk-use-editor-controller.png
+title: useEditorController()
 crumb: '@remotion/sdk'
 ---
 
-# useCanvasController()<AvailableFrom v="4.0.527" />
+# useEditorController()<AvailableFrom v="4.0.527" />
 
-Creates one [`CanvasController`](/docs/sdk/create-canvas-controller) for a React component and returns the same object on later renders.
+Creates one [`EditorController`](/docs/sdk/create-editor-controller) for a React component and returns the same object on later renders.
 
 :::warning
 
@@ -16,11 +16,11 @@ _Experimental API_: This package is not stable. Its public API may change withou
 
 ```tsx title="Preview.tsx"
 import {Player} from '@remotion/player';
-import {Canvas, useCanvasController} from '@remotion/sdk';
+import {Canvas, useEditorController} from '@remotion/sdk';
 import {Video} from './Video';
 
 export const Preview = () => {
-  const controller = useCanvasController();
+  const controller = useEditorController();
   return (
     <Canvas controller={controller}>
       <Player component={Video} compositionWidth={1920} compositionHeight={1080} durationInFrames={150} fps={30} />
@@ -29,7 +29,7 @@ export const Preview = () => {
 };
 ```
 
-The hook takes no arguments. Share its returned controller with your layer list and other editor controls. Mount one `<Canvas>` per controller: the Canvas owns that controller's timeline snapshot and clears it on unmount.
+The hook takes no arguments. Share its returned controller with your layer list and other editor controls. Mount one `<Canvas>` per controller: the `<Canvas>` owns that controller's timeline snapshot and clears it on unmount.
 
 ## Compatibility
 
@@ -37,5 +37,5 @@ The hook takes no arguments. Share its returned controller with your layer list 
 
 ## See also
 
-- [`createCanvasController()`](/docs/sdk/create-canvas-controller)
+- [`createEditorController()`](/docs/sdk/create-editor-controller)
 - [`<Canvas>`](/docs/sdk/canvas)

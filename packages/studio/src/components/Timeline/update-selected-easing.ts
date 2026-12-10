@@ -1,7 +1,7 @@
 import {
-	CanvasInternals,
-	getCanvasKeyframeChangeOptimisticValue,
-	type CanvasKeyframeEasing,
+	EditorInternals,
+	getEditorKeyframeChangeOptimisticValue,
+	type EditorKeyframeEasing,
 } from '@remotion/sdk';
 import type {
 	CanUpdateSequencePropStatusKeyframed,
@@ -26,10 +26,10 @@ import type {
 } from './TimelineSelection';
 
 const {canEditKeyframeEasing, getKeyframeSegmentEasing, getSchemaField} =
-	CanvasInternals;
+	EditorInternals;
 
 export type EasingSelection = TimelineEasingSelection;
-export type TimelineEasingValue = CanvasKeyframeEasing;
+export type TimelineEasingValue = EditorKeyframeEasing;
 export type SelectedEasingUpdate =
 	| {
 			readonly type: 'sequence';
@@ -194,7 +194,7 @@ export const makeEasingDragOverride = ({
 	readonly update: SelectedEasingUpdate;
 	readonly easing: TimelineEasingValue;
 }): DragOverrideValue | null => {
-	return getCanvasKeyframeChangeOptimisticValue({
+	return getEditorKeyframeChangeOptimisticValue({
 		propStatus: update.propStatus,
 		change: {
 			nodePathInfo: update.nodePathInfo,

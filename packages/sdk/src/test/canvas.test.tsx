@@ -3,7 +3,7 @@ import {Player} from '@remotion/player';
 import {cleanup, render, waitFor} from '@testing-library/react';
 import React from 'react';
 import {Sequence} from 'remotion';
-import {Canvas, createCanvasController} from '../index';
+import {Canvas, createEditorController} from '../index';
 
 afterEach(() => {
 	cleanup();
@@ -24,7 +24,7 @@ const Composition: React.FC<{
 };
 
 test('publishes the live timeline from the Player composition', async () => {
-	const controller = createCanvasController();
+	const controller = createEditorController();
 	let updates = 0;
 	const unsubscribe = controller.timeline.subscribe(() => {
 		updates++;

@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import {isValidPackageName} from '@remotion/studio-shared';
 import {
 	useContext,
@@ -1692,7 +1692,7 @@ export const WebMcp: FC = () => {
 
 						const currentFrame = getCurrentFrame();
 						const selectableOutlines =
-							CanvasInternals.getCanvasSelectableOutlines({
+							EditorInternals.getCanvasSelectableOutlines({
 								tracks: calculateTimeline({
 									sequences: sequencesRef.current,
 									overrideIdsToNodePaths:

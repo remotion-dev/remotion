@@ -1,5 +1,5 @@
 import {PlayerInternals} from '@remotion/player';
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import React, {
 	useCallback,
 	useContext,
@@ -75,7 +75,7 @@ const {
 	getCanvasActiveOutlineTargets,
 	getCanvasOutlineActivity,
 	getCanvasOutlineLayoutTargets,
-} = CanvasInternals;
+} = EditorInternals;
 
 export {orderOutlinesForRendering};
 

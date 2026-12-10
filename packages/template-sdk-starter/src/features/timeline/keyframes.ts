@@ -1,14 +1,14 @@
 import { Internals, type CanUpdateSequencePropStatus } from "remotion";
 import {
-  getCanvasKeyframeEasingChange,
-  getCanvasKeyframeEasingSegments,
-  getCanvasKeyframes,
-  getCanvasSelectionItemKey,
-  type CanvasKeyframe,
-  type CanvasKeyframeChange,
-  type CanvasKeyframeEasing,
-  type CanvasKeyframeEasingSegment,
-  type CanvasSelectionItem,
+  getEditorKeyframeEasingChange,
+  getEditorKeyframeEasingSegments,
+  getEditorKeyframes,
+  getEditorSelectionItemKey,
+  type EditorKeyframe,
+  type EditorKeyframeChange,
+  type EditorKeyframeEasing,
+  type EditorKeyframeEasingSegment,
+  type EditorSelectionItem,
   type SequenceNodePathInfo,
 } from "@remotion/sdk";
 import { getNodeProps, type CodemodProject } from "@remotion/codemods";
@@ -27,23 +27,23 @@ export type KeyframedProp = {
   field: InteractivitySchemaField;
   schema: InteractivitySchema;
   propStatus: CanUpdateSequencePropStatusKeyframed;
-  keyframes: CanvasKeyframe[];
-  easingSegments: CanvasKeyframeEasingSegment[];
+  keyframes: EditorKeyframe[];
+  easingSegments: EditorKeyframeEasingSegment[];
   nodePathInfo: SequenceNodePathInfo;
 };
 
 export type KeyframeSelectionItem = Extract<
-  CanvasSelectionItem,
+  EditorSelectionItem,
   { type: "keyframe" }
 >;
 
 export type EasingSelectionItem = Extract<
-  CanvasSelectionItem,
+  EditorSelectionItem,
   { type: "easing" }
 >;
 
 /**
- * The selection identity of a prop's keyframe row. The Canvas keeps keyframe
+ * The selection identity of a prop's keyframe row. The controller keeps keyframe
  * selection items under the sequence with the schema key as auxiliary path,
  * like the Remotion Studio does.
  */
@@ -66,7 +66,7 @@ export const getKeyframeSelectionItem = (
 
 export const getEasingSelectionItem = (
   prop: Pick<KeyframedProp, "nodePathInfo">,
-  segment: CanvasKeyframeEasingSegment,
+  segment: EditorKeyframeEasingSegment,
 ): EasingSelectionItem => ({
   type: "easing",
   nodePathInfo: prop.nodePathInfo,
@@ -76,7 +76,7 @@ export const getEasingSelectionItem = (
 });
 
 const getKeyframedPropKey = (prop: Pick<KeyframedProp, "nodePathInfo">) =>
-  getCanvasSelectionItemKey({
+  getEditorSelectionItemKey({
     type: "sequence-prop",
     nodePathInfo: prop.nodePathInfo,
     key: prop.nodePathInfo.auxiliaryKeys.slice(1).join("."),
@@ -127,8 +127,8 @@ export const getKeyframedProps = ({
           field,
           schema,
           propStatus,
-          keyframes: getCanvasKeyframes({ track: layer.track, propStatus }),
-          easingSegments: getCanvasKeyframeEasingSegments({
+          keyframes: getEditorKeyframes({ track: layer.track, propStatus }),
+          easingSegments: getEditorKeyframeEasingSegments({
             track: layer.track,
             schema,
             key,
@@ -142,14 +142,14 @@ export const getKeyframedProps = ({
 };
 
 export const getSelectedKeyframes = (
-  selectedItems: readonly CanvasSelectionItem[],
+  selectedItems: readonly EditorSelectionItem[],
 ): KeyframeSelectionItem[] =>
   selectedItems.filter(
     (item): item is KeyframeSelectionItem => item.type === "keyframe",
   );
 
 export const getSelectedEasings = (
-  selectedItems: readonly CanvasSelectionItem[],
+  selectedItems: readonly EditorSelectionItem[],
 ): EasingSelectionItem[] =>
   selectedItems.filter(
     (item): item is EasingSelectionItem => item.type === "easing",
@@ -170,13 +170,13 @@ export const getEasingChanges = ({
 }: {
   items: readonly EasingSelectionItem[];
   keyframedProps: readonly KeyframedProp[];
-  easing: CanvasKeyframeEasing;
-}): CanvasKeyframeChange[] =>
+  easing: EditorKeyframeEasing;
+}): EditorKeyframeChange[] =>
   items.flatMap((item) => {
     const prop = findKeyframedProp(keyframedProps, item);
     const change =
       prop &&
-      getCanvasKeyframeEasingChange({
+      getEditorKeyframeEasingChange({
         nodePathInfo: prop.layer.nodePathInfo,
         schema: prop.schema,
         key: prop.key,

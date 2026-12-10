@@ -1,10 +1,10 @@
 ---
-image: https://remotion.media/docs/generated/articles-docs-sdk-use-canvas-hover.png
-title: useCanvasHover()
+image: https://remotion.media/docs/generated/articles-docs-sdk-use-editor-hover.png
+title: useEditorHover()
 crumb: '@remotion/sdk'
 ---
 
-# useCanvasHover()<AvailableFrom v="4.0.527" />
+# useEditorHover()<AvailableFrom v="4.0.527" />
 
 Subscribes to the current hovered sequence in a React component.
 
@@ -15,10 +15,10 @@ _Experimental API_: This package is not stable. Its public API may change withou
 :::
 
 ```tsx title="HoverStatus.tsx"
-import {useCanvasHover, type CanvasController} from '@remotion/sdk';
+import {useEditorHover, type EditorController} from '@remotion/sdk';
 
-export const HoverStatus = ({controller}: {controller: CanvasController}) => {
-  const hover = useCanvasHover(controller.hover);
+export const HoverStatus = ({controller}: {controller: EditorController}) => {
+  const hover = useEditorHover(controller.hover);
   return <span>{hover ? `Hover from ${hover.source}` : 'No hover'}</span>;
 };
 ```
@@ -27,11 +27,11 @@ export const HoverStatus = ({controller}: {controller: CanvasController}) => {
 
 ### controller
 
-A `CanvasHoverController`, usually `controller.hover` from [`useCanvasController()`](/docs/sdk/use-canvas-controller).
+A `EditorHoverController`, usually `controller.hover` from [`useEditorController()`](/docs/sdk/use-editor-controller).
 
 ## Return value
 
-A `CanvasHover` object or `null`.
+A `EditorHover` object or `null`.
 
 ### key
 
@@ -45,7 +45,7 @@ The source node identity shared by instances of that source node.
 
 `'canvas'` or `'timeline'`, indicating which surface set the hover.
 
-For a single layer row, use [`useCanvasSequenceHover()`](/docs/sdk/use-canvas-sequence-hover) instead. It returns a boolean and pointer handlers for that row.
+For a single layer row, use [`useEditorSequenceHover()`](/docs/sdk/use-editor-sequence-hover) instead. It returns a boolean and pointer handlers for that row.
 
 ## Compatibility
 
@@ -53,5 +53,5 @@ For a single layer row, use [`useCanvasSequenceHover()`](/docs/sdk/use-canvas-se
 
 ## See also
 
-- [`useCanvasSequenceHover()`](/docs/sdk/use-canvas-sequence-hover)
-- [`createCanvasController()`](/docs/sdk/create-canvas-controller)
+- [`useEditorSequenceHover()`](/docs/sdk/use-editor-sequence-hover)
+- [`createEditorController()`](/docs/sdk/create-editor-controller)

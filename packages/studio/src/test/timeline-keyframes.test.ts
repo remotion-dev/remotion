@@ -1,5 +1,5 @@
 import {expect, test} from 'bun:test';
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import type {
 	CanUpdateSequencePropStatusKeyframed,
 	SequencePropsSubscriptionKey,
@@ -183,7 +183,7 @@ const makePropStatuses = (
 });
 
 test('keyframe display offsets follow the parent sequence context', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const timeline = calculate({
 		sequences: [
 			makeSequence({
@@ -274,7 +274,7 @@ test('keyframe display offsets follow the parent sequence context', () => {
 });
 
 test('keyframes retain their source frames across nested rates and trimmed clocks', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const nodePath = makeNodePath('child');
 	const timeline = calculate({
 		sequences: [
@@ -355,7 +355,7 @@ test('keyframes retain their source frames across nested rates and trimmed clock
 });
 
 test('track lookup survives effect key changes', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const sequences = [
 		makeSequence({
 			id: 'sequence',
@@ -391,7 +391,7 @@ test('track lookup survives effect key changes', () => {
 });
 
 test('keyframe display offsets account for parent trimBefore', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const timeline = calculate({
 		sequences: [
 			makeSequence({
@@ -440,7 +440,7 @@ test('keyframe display offsets account for parent trimBefore', () => {
 });
 
 test('keyframe display offsets respect the useCurrentFrame coordinate space', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const timeline = calculate({
 		sequences: [
 			makeSequence({

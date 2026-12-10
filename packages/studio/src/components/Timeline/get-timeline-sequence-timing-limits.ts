@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import type {
 	CanUpdateSequencePropStatus,
 	PropStatuses,
@@ -13,7 +13,7 @@ import {
 	getTimelineTrimLimitReason,
 	type TimelineTrimLimitReason,
 } from './timeline-trim-limit-reason';
-const {sortItemsByCommitOrder} = CanvasInternals;
+const {sortItemsByCommitOrder} = EditorInternals;
 const isTransitionSeriesTransition = (sequence: TSequence | undefined) =>
 	sequence?.controls?.componentIdentity ===
 	'dev.remotion.transitions.TransitionSeries.Transition';

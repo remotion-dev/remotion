@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import type {TSequence} from 'remotion';
 
 export const getTimelineTransitionNeighbors = ({
@@ -10,7 +10,7 @@ export const getTimelineTransitionNeighbors = ({
 }): {readonly previous: TSequence; readonly next: TSequence} | null => {
 	const sequence = sequences.find((item) => item.id === sequenceId);
 	if (!sequence?.timelineTrack) return null;
-	const siblings = CanvasInternals.sortItemsByCommitOrder(
+	const siblings = EditorInternals.sortItemsByCommitOrder(
 		sequences.filter(
 			(item) =>
 				item.parent === sequence.parent &&

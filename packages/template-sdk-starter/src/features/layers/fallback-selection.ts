@@ -1,3 +1,3 @@
-import { createCanvasSelectionController } from "@remotion/sdk";
+import { createEditorSelectionController } from "@remotion/sdk";
 
-export const fallbackSelectionController = createCanvasSelectionController();
+export const fallbackSelectionController = createEditorSelectionController();

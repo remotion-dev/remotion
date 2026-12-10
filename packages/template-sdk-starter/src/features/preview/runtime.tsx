@@ -5,9 +5,9 @@ import {
 } from "@remotion/browser-bundler/runtime";
 import {
   Canvas,
-  createCanvasController,
-  type CanvasSequencePropsChangeHandler,
-  type CanvasSequencePropStatusResolver,
+  createEditorController,
+  type EditorSequencePropsChangeHandler,
+  type EditorSequencePropStatusResolver,
 } from "@remotion/sdk";
 import { Player, type PlayerRef } from "@remotion/player";
 import {
@@ -85,10 +85,10 @@ const checkerboard =
 
 const PreviewApp: React.FC<{
   readonly store: PreviewStore;
-  readonly controller: ReturnType<typeof createCanvasController>;
+  readonly controller: ReturnType<typeof createEditorController>;
   readonly onReady: (revision: number) => void;
-  readonly onChangeCommitted: CanvasSequencePropsChangeHandler;
-  readonly getSequencePropStatuses: CanvasSequencePropStatusResolver;
+  readonly onChangeCommitted: EditorSequencePropsChangeHandler;
+  readonly getSequencePropStatuses: EditorSequencePropStatusResolver;
 }> = ({
   store,
   controller,
@@ -249,7 +249,7 @@ export const createPreviewHost: CreatePreviewHost = ({
   }
 
   const store = createPreviewStore();
-  const controller = createCanvasController();
+  const controller = createEditorController();
   const sourceVersions = createSourceVersionTracker(controller);
   const runtime = createBrowserBundleRuntime();
   let disposed = false;

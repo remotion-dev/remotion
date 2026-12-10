@@ -1,4 +1,4 @@
-import {getCanvasSequenceReorderSelection} from '@remotion/sdk';
+import {getEditorSequenceReorderSelection} from '@remotion/sdk';
 import type {ReorderSequencePosition} from '@remotion/studio-shared';
 import {useCallback, useContext, useEffect, useRef, useState} from 'react';
 import {Internals} from 'remotion';
@@ -79,7 +79,7 @@ export const useSeriesReorder = (
 					item.sequence.controls?.componentIdentity ===
 						'dev.remotion.remotion.Series.Sequence',
 			);
-			const sourceInfos = getCanvasSequenceReorderSelection({
+			const sourceInfos = getEditorSequenceReorderSelection({
 				draggedItem: {type: 'sequence', nodePathInfo: draggedItem.nodePathInfo},
 				selectedItems: currentSelection.current.selectedItems,
 			});

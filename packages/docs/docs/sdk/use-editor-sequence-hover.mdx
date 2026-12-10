@@ -1,10 +1,10 @@
 ---
-image: https://remotion.media/docs/generated/articles-docs-sdk-use-canvas-sequence-hover.png
-title: useCanvasSequenceHover()
+image: https://remotion.media/docs/generated/articles-docs-sdk-use-editor-sequence-hover.png
+title: useEditorSequenceHover()
 crumb: '@remotion/sdk'
 ---
 
-# useCanvasSequenceHover()<AvailableFrom v="4.0.527" />
+# useEditorSequenceHover()<AvailableFrom v="4.0.527" />
 
 Connects one layer row to the shared canvas hover state.
 
@@ -16,19 +16,19 @@ _Experimental API_: This package is not stable. Its public API may change withou
 
 ```tsx title="LayerRow.tsx"
 import {
-  useCanvasSequenceHover,
-  type CanvasController,
+  useEditorSequenceHover,
+  type EditorController,
   type TimelineTrackData,
-  getCanvasSequenceNodePathInfo,
+  getEditorSequenceNodePathInfo,
 } from '@remotion/sdk';
 
 export const LayerRow = ({controller, track}: {
-  controller: CanvasController;
+  controller: EditorController;
   track: TimelineTrackData;
 }) => {
-  const {hovered, onPointerEnter, onPointerLeave} = useCanvasSequenceHover(
+  const {hovered, onPointerEnter, onPointerLeave} = useEditorSequenceHover(
     controller.hover,
-    getCanvasSequenceNodePathInfo(track),
+    getEditorSequenceNodePathInfo(track),
     'timeline',
   );
   return (
@@ -49,11 +49,11 @@ export const LayerRow = ({controller, track}: {
 
 ### controller
 
-The `CanvasHoverController`, normally `controller.hover` from [`useCanvasController()`](/docs/sdk/use-canvas-controller).
+The `EditorHoverController`, normally `controller.hover` from [`useEditorController()`](/docs/sdk/use-editor-controller).
 
 ### nodePathInfo
 
-The track's `SequenceNodePathInfo`, or `null` for a row that cannot be hovered. Resolve it with [`getCanvasSequenceNodePathInfo()`](/docs/sdk/get-canvas-sequence-node-path-info) or the same custom resolver passed to [`<Canvas>`](/docs/sdk/canvas#resolvesequencenodepathinfo).
+The track's `SequenceNodePathInfo`, or `null` for a row that cannot be hovered. Resolve it with [`getEditorSequenceNodePathInfo()`](/docs/sdk/get-editor-sequence-node-path-info) or the same custom resolver passed to [`<Canvas>`](/docs/sdk/canvas#resolvesequencenodepathinfo).
 
 ### source
 
@@ -79,5 +79,5 @@ Call when the pointer leaves the row or it loses focus. It clears hover only if 
 
 ## See also
 
-- [`useCanvasHover()`](/docs/sdk/use-canvas-hover)
+- [`useEditorHover()`](/docs/sdk/use-editor-hover)
 - [`<Canvas>`](/docs/sdk/canvas)
