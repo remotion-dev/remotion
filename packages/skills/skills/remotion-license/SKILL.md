@@ -12,11 +12,22 @@ For questions about Remotion licensing, read the relevant resource.
 - [License FAQ](https://www.remotion.dev/docs/license/faq.md)
 - [Terms and Conditions](https://www.remotion.dev/docs/terms.md)
 
-See [License & Pricing](https://www.remotion.dev/docs/license/pricing) to buy a license.
+See [License & Pricing](https://www.remotion.dev/docs/license/pricing) to compare plans.
+
+## Buy a license in the browser with WebMCP
+
+Navigate to the [Remotion Dashboard](https://www.remotion.dev/dashboard) in a WebMCP-capable browser. Use the tools exposed by that tab.
+
+1. If redirected to sign in, call `request_email_sign_in` with the user's `email`. This also works for new accounts. Ask the user to open the emailed link in the same browser. For Google or GitHub, let the user sign in with the corresponding button. Continue on the signed-in dashboard.
+2. Call `list_projects` and select the user's intended project. If they need a new project, call `create_project` with their legal entity's `name`. Use the returned `projectSlug` for the following calls.
+3. Call `preview_license_plan` with `projectSlug` and the requested plan options. Use `creatorSeats` for the number of people using Remotion for Creators, `automators` for apps and automation, and `renderPacks` for prepaid packs of 1,000 monthly renders. For Player-only use, pass `automators: true` and `renderPacks: 0`. Set `enterprise` or `period` when requested.
+4. When the preview returns `operation: "checkout"`, show the user the proposed configuration, `proposedUsd`, billing `period`, and `termsUrl`. If it returns `"update"`, the project already has a subscription. Report that to the user before making any change.
+5. To proceed with the purchase, call `start_license_checkout` in the same tab with `projectSlug` and the returned `previewId`. Include the user's `usagePurpose` if the project has no saved description. If the preview is stale, repeat the preview and review the new quote. The user accepts the terms in the browser and completes payment in Stripe Checkout.
+6. After Stripe returns to the dashboard, call `get_license` with `projectSlug` to verify the license is active before reporting a successful purchase.
 
 ## Use the Remotion MCP server
 
-For project creation, checkout, or team management, first call `list_projects` to find the requested project, the user's role, and the available billing periods. Let the user complete the client's OAuth sign-in prompt. For an existing project, use its `id` as `projectId` in subsequent calls. If the MCP tools are unavailable, direct the user to the [Remotion Dashboard](https://www.remotion.dev/dashboard).
+If using the Remotion MCP server, let the user complete the client's OAuth sign-in prompt. First call the server's `list_projects` to find the requested project and the user's role. For an existing project, use its `id` as `projectId` in subsequent server calls. If the server tools are unavailable, use the dashboard flow above.
 
 ### Create a project
 
