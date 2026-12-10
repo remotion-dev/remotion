@@ -19,8 +19,6 @@ The [`interaction`](/docs/sdk/canvas#interaction) prop of `<Canvas>` decides who
 - `'select'` (default): A transparent overlay element is placed over the composition. It receives all pointer events, so buttons or inputs inside the composition do not react.
 - `'interact'`: The overlay is removed. Pointer events reach the composition and nothing can be selected on the canvas.
 
-The prop can be switched at runtime, for example with a toolbar toggle.
-
 ## Clicking on the canvas
 
 In `'select'` mode, a click with the primary button selects the element under the pointer. Other buttons are ignored.
@@ -50,7 +48,14 @@ The order follows this nesting and the size of the elements, not the CSS `z-inde
 
 Pass the clicked item, the modifier keys and the list of selectable items, in the order they are displayed, to `controller.selection.select()`. The SDK computes the range or toggle from them. A layer is selected as an item of type `'sequence'`, built from a track of `controller.timeline.getSnapshot()`:
 
-```tsx title="layer-list.tsx"
+```tsx twoslash title="layer-list.tsx"
+// @moduleResolution: bundler
+import React from 'react';
+import {getEditorSequenceNodePathInfo} from '@remotion/sdk';
+import type {EditorController, EditorSelectionItem, TimelineTrackData} from '@remotion/sdk';
+declare const controller: EditorController;
+declare const tracks: readonly TimelineTrackData[];
+// ---cut---
 const items: EditorSelectionItem[] = tracks.map((track) => ({
   type: 'sequence',
   nodePathInfo: getEditorSequenceNodePathInfo(track),
