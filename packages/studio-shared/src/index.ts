@@ -460,7 +460,6 @@ export {
 	getStylePropertyLonghandKeys,
 } from './style-property-relations';
 
-export type {VisualControlChange} from './codemods';
 export {
 	addKeyframeToPropStatus,
 	optimisticAddEffectKeyframe,

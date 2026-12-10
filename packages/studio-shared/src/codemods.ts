@@ -1,12 +1,4 @@
 import type {CanvasCaptureData} from './canvas-capture';
-import type {EnumPath} from './stringify-default-props';
-
-export type VisualControlChange = {
-	id: string;
-	newValueSerialized: string;
-	newValueIsUndefined: boolean;
-	enumPaths: EnumPath[];
-};
 
 export type NewCompositionAsset = {
 	type: 'audio' | 'image' | 'video';
