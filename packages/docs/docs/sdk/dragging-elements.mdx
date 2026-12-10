@@ -44,7 +44,14 @@ When the gesture ends with a changed value, the callback is called once with an 
 
 A change with `type: 'static'` is written with [`updateNodeProps()`](/docs/codemods/update-node-props), as in [Turning changes into code](/docs/sdk/applying-changes):
 
-```ts title="on-change-committed.ts"
+```ts twoslash title="on-change-committed.ts"
+// @moduleResolution: bundler
+import type {EditorController} from '@remotion/sdk';
+import type {CodemodProject} from '@remotion/codemods';
+declare const controller: EditorController;
+declare const getProject: () => CodemodProject;
+declare const commit: (project: CodemodProject) => Promise<void>;
+// ---cut---
 import {applyCodemodChanges, updateNodeProps} from '@remotion/codemods';
 import type {EditorSequencePropChange} from '@remotion/sdk';
 
@@ -83,7 +90,18 @@ Without [`getSequencePropStatuses`](/docs/sdk/canvas#getsequencepropstatuses), e
 
 Pass `getSequencePropStatuses` so that the `<Canvas>` knows how `style.translate` is written in the source. [`getNodeProps()`](/docs/codemods/get-node-props) reads it from the files:
 
-```tsx title="Preview.tsx"
+```tsx twoslash title="Preview.tsx"
+// @moduleResolution: bundler
+import React from 'react';
+import {Player} from '@remotion/player';
+import {Canvas} from '@remotion/sdk';
+import type {EditorController, EditorSequencePropChange} from '@remotion/sdk';
+import type {CodemodProject} from '@remotion/codemods';
+declare const controller: EditorController;
+declare const getProject: () => CodemodProject;
+declare const onChangeCommitted: (changes: readonly EditorSequencePropChange[]) => void;
+declare const playerProps: React.ComponentProps<typeof Player>;
+// ---cut---
 import {getNodeProps} from '@remotion/codemods';
 import type {EditorSequencePropStatusResolver} from '@remotion/sdk';
 
@@ -112,7 +130,13 @@ Any other expression, such as a template string built from a variable, is comput
 
 Write keyframe changes with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes). The loop of step 2 becomes:
 
-```ts title="on-change-committed.ts"
+```ts twoslash title="on-change-committed.ts"
+// @moduleResolution: bundler
+import type {EditorSequencePropChange} from '@remotion/sdk';
+import type {CodemodProject} from '@remotion/codemods';
+declare const changes: readonly EditorSequencePropChange[];
+declare let project: CodemodProject;
+// ---cut---
 import {applyCodemodChanges, updateNodeKeyframes, updateNodeProps} from '@remotion/codemods';
 
 for (const change of changes) {
