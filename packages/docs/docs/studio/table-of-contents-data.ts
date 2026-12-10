@@ -82,6 +82,6 @@ export const studioTableOfContents = [
 	{
 		link: '/docs/studio/visual-control',
 		label: 'visualControl()',
-		description: 'Create a control in the right sidebar of the Studio',
+		description: 'Deprecated. Returns the supplied value.',
 	},
 ] as const;

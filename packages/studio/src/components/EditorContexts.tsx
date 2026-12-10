@@ -7,7 +7,6 @@ import {HighestZIndexProvider} from '../state/highest-z-index';
 import {KeybindingContextProvider} from '../state/keybindings';
 import {PreviewSizeProvider} from '../state/preview-size';
 import {SidebarContextProvider} from '../state/sidebar';
-import {VisualControlsProvider} from '../visual-controls/VisualControls';
 import {CheckerboardProvider} from './CheckerboardProvider';
 import {ExpandedTracksProvider} from './ExpandedTracksProvider';
 import {ZodProvider} from './get-zod-if-possible';
@@ -24,7 +23,6 @@ import {ShowOutlinesProvider} from './ShowOutlinesProvider';
 import {ShowPixelGridProvider} from './ShowPixelGridProvider';
 import {ShowRulersProvider} from './ShowRulersProvider';
 import {SnappingProvider} from './SnappingProvider';
-import {VisualControlsUndoSync} from './VisualControls/VisualControlsUndoSync';
 import {ZoomGesturesProvider} from './ZoomGesturesProvider';
 
 export const EditorContexts: React.FC<{
@@ -32,57 +30,54 @@ export const EditorContexts: React.FC<{
 }> = ({children}) => {
 	return (
 		<ZodProvider>
-			<VisualControlsProvider>
-				<PreviewServerConnection>
-					<SettingsProvider>
-						<VisualControlsUndoSync />
-						<RenderQueueContextProvider>
-							<ClientRenderQueueProcessor />
-							<CaptionQueueProcessorLoader />
-							<VideoMattingQueueProcessorLoader />
-							<KeybindingContextProvider>
-								<CheckerboardProvider>
-									<ZoomGesturesProvider>
-										<ShowPixelGridProvider>
-											<ShowRulersProvider>
-												<ShowGuidesProvider>
-													<ShowOutlinesProvider>
-														<SnappingProvider>
-															<PreviewSizeProvider>
-																<ModalsProvider>
-																	<MediaVolumeProvider>
-																		<PlayerInternals.PlayerEmitterProvider
-																			currentPlaybackRate={null}
-																		>
-																			<SidebarContextProvider>
-																				<FolderContextProvider>
-																					<HighestZIndexProvider>
-																						<SetTimelineInOutProvider>
-																							<ExpandedTracksProvider>
-																								<AudioLevelsProvider>
-																									{children}
-																								</AudioLevelsProvider>
-																							</ExpandedTracksProvider>
-																						</SetTimelineInOutProvider>
-																					</HighestZIndexProvider>
-																				</FolderContextProvider>
-																			</SidebarContextProvider>
-																		</PlayerInternals.PlayerEmitterProvider>
-																	</MediaVolumeProvider>
-																</ModalsProvider>
-															</PreviewSizeProvider>
-														</SnappingProvider>
-													</ShowOutlinesProvider>
-												</ShowGuidesProvider>
-											</ShowRulersProvider>
-										</ShowPixelGridProvider>
-									</ZoomGesturesProvider>
-								</CheckerboardProvider>
-							</KeybindingContextProvider>
-						</RenderQueueContextProvider>
-					</SettingsProvider>
-				</PreviewServerConnection>
-			</VisualControlsProvider>
+			<PreviewServerConnection>
+				<SettingsProvider>
+					<RenderQueueContextProvider>
+						<ClientRenderQueueProcessor />
+						<CaptionQueueProcessorLoader />
+						<VideoMattingQueueProcessorLoader />
+						<KeybindingContextProvider>
+							<CheckerboardProvider>
+								<ZoomGesturesProvider>
+									<ShowPixelGridProvider>
+										<ShowRulersProvider>
+											<ShowGuidesProvider>
+												<ShowOutlinesProvider>
+													<SnappingProvider>
+														<PreviewSizeProvider>
+															<ModalsProvider>
+																<MediaVolumeProvider>
+																	<PlayerInternals.PlayerEmitterProvider
+																		currentPlaybackRate={null}
+																	>
+																		<SidebarContextProvider>
+																			<FolderContextProvider>
+																				<HighestZIndexProvider>
+																					<SetTimelineInOutProvider>
+																						<ExpandedTracksProvider>
+																							<AudioLevelsProvider>
+																								{children}
+																							</AudioLevelsProvider>
+																						</ExpandedTracksProvider>
+																					</SetTimelineInOutProvider>
+																				</HighestZIndexProvider>
+																			</FolderContextProvider>
+																		</SidebarContextProvider>
+																	</PlayerInternals.PlayerEmitterProvider>
+																</MediaVolumeProvider>
+															</ModalsProvider>
+														</PreviewSizeProvider>
+													</SnappingProvider>
+												</ShowOutlinesProvider>
+											</ShowGuidesProvider>
+										</ShowRulersProvider>
+									</ShowPixelGridProvider>
+								</ZoomGesturesProvider>
+							</CheckerboardProvider>
+						</KeybindingContextProvider>
+					</RenderQueueContextProvider>
+				</SettingsProvider>
+			</PreviewServerConnection>
 		</ZodProvider>
 	);
 };

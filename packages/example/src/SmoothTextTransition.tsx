@@ -1,4 +1,3 @@
-import {visualControl} from '@remotion/studio';
 import {
 	AbsoluteFill,
 	Composition,
@@ -41,7 +40,7 @@ const Comp: React.FC = () => {
 						willChange: 'transform',
 					}}
 				>
-					{visualControl('text', 'hi there')}
+					hi there
 				</div>
 			</div>
 		</AbsoluteFill>

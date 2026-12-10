@@ -25,8 +25,6 @@ export {
 	AddSequenceKeyframeRequest,
 	AddSequenceKeyframeResponse,
 	ApiRoutes,
-	ApplyVisualControlRequest,
-	ApplyVisualControlResponse,
 	BatchUpdateEffectKeyframeSettings,
 	BatchUpdateKeyframeSettingsRequest,
 	BatchUpdateKeyframeSettingsResponse,
@@ -462,7 +460,6 @@ export {
 	getStylePropertyLonghandKeys,
 } from './style-property-relations';
 
-export type {VisualControlChange} from './codemods';
 export {
 	addKeyframeToPropStatus,
 	optimisticAddEffectKeyframe,
