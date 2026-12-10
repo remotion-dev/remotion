@@ -12,9 +12,9 @@ import {
 } from '@testing-library/react';
 import React, {createRef, useEffect, useState} from 'react';
 import {Composition, Internals, useCurrentFrame} from 'remotion';
+import {createBrowserCompositionObserver} from '../create-browser-composition-observer.js';
 import {
 	createBrowserBundleRuntime,
-	createBrowserCompositionObserver,
 	getBrowserComposition,
 	loadBrowserBundle,
 	type BrowserComposition,
@@ -398,9 +398,13 @@ test('Fast Refresh runtime owns its preview document and reports mode and dispos
 		globalThis,
 		'require',
 	);
-	const runtime = createBrowserBundleRuntime();
+	const callbacks = {
+		onCompositionChange: () => undefined,
+		onCompositionError: () => undefined,
+	};
+	const runtime = createBrowserBundleRuntime(callbacks);
 	try {
-		expect(() => createBrowserBundleRuntime()).toThrow(
+		expect(() => createBrowserBundleRuntime(callbacks)).toThrow(
 			'Only one Fast Refresh runtime',
 		);
 		await expect(runtime.applyBundle(bundle)).rejects.toThrow(
@@ -428,7 +432,7 @@ test('Fast Refresh runtime owns its preview document and reports mode and dispos
 	expect(Object.getOwnPropertyDescriptor(globalThis, 'require')).toEqual(
 		originalRequire,
 	);
-	const replacement = createBrowserBundleRuntime();
+	const replacement = createBrowserBundleRuntime(callbacks);
 	replacement.dispose();
 });
 
