@@ -121,6 +121,28 @@ import {EffectsParameterCaptureComposition} from './EffectsParameterCaptureCompo
 import {EffectsPresetCaptureComposition} from './EffectsPresetCaptureComposition';
 import {EffectsScatterCaptureComposition} from './EffectsScatterCaptureComposition';
 import {EffectsRecordingComposition} from './EffectsRecordingComposition';
+import {ElementsBannerDragSiteComposition} from './ElementsBannerDragSiteComposition';
+import {ElementsBannerDragStudioComposition} from './ElementsBannerDragStudioComposition';
+import {ElementsBannerEditStudioComposition} from './ElementsBannerEditStudioComposition';
+import {ElementsBannerInstallSiteComposition} from './ElementsBannerInstallSiteComposition';
+import {ElementsBannerInstallStudioComposition} from './ElementsBannerInstallStudioComposition';
+import {ElementsBannerLibsStudioComposition} from './ElementsBannerLibsStudioComposition';
+import {
+	ELEMENTS_DOCS_BANNER_HEIGHT,
+	ELEMENTS_DOCS_BANNER_WIDTH,
+	ElementsDocsBanner,
+	elementsDocsBannerDuration,
+	ELEMENTS_DOCS_VIDEO_HEIGHT,
+	ELEMENTS_DOCS_VIDEO_WIDTH,
+	ElementsDocsDrag,
+	elementsDocsDragDuration,
+	ElementsDocsEdit,
+	elementsDocsEditDuration,
+	ElementsDocsInstall,
+	elementsDocsInstallDuration,
+	ElementsDocsLibraries,
+	elementsDocsLibrariesDuration,
+} from './ElementsDocsVideos';
 import {EmailSignature} from './EmailSignature';
 import {ExploreBackgroundRemovalRecording20261027Composition} from './ExploreBackgroundRemovalRecording20261027Composition';
 import {ExploreBuildingRecording20261028Composition} from './ExploreBuildingRecording20261028Composition';
@@ -2377,6 +2399,98 @@ export const RemotionRoot: React.FC = () => {
 				fps={30}
 				width={1920}
 				height={1080}
+			/>
+			<Composition
+				id="ElementsDocsBanner"
+				component={ElementsDocsBanner}
+				durationInFrames={elementsDocsBannerDuration}
+				fps={60}
+				width={ELEMENTS_DOCS_BANNER_WIDTH}
+				height={ELEMENTS_DOCS_BANNER_HEIGHT}
+			/>
+			<Composition
+				id="ElementsDocsLibraries"
+				component={ElementsDocsLibraries}
+				defaultProps={{panel: false}}
+				durationInFrames={elementsDocsLibrariesDuration}
+				fps={60}
+				width={ELEMENTS_DOCS_VIDEO_WIDTH}
+				height={ELEMENTS_DOCS_VIDEO_HEIGHT}
+			/>
+			<Composition
+				id="ElementsDocsDrag"
+				component={ElementsDocsDrag}
+				defaultProps={{panel: false}}
+				durationInFrames={elementsDocsDragDuration}
+				fps={60}
+				width={ELEMENTS_DOCS_VIDEO_WIDTH}
+				height={ELEMENTS_DOCS_VIDEO_HEIGHT}
+			/>
+			<Composition
+				id="ElementsDocsEdit"
+				component={ElementsDocsEdit}
+				defaultProps={{panel: false}}
+				durationInFrames={elementsDocsEditDuration}
+				fps={60}
+				width={ELEMENTS_DOCS_VIDEO_WIDTH}
+				height={ELEMENTS_DOCS_VIDEO_HEIGHT}
+			/>
+			<Composition
+				id="ElementsDocsInstall"
+				component={ElementsDocsInstall}
+				defaultProps={{panel: false}}
+				durationInFrames={elementsDocsInstallDuration}
+				fps={60}
+				width={ELEMENTS_DOCS_VIDEO_WIDTH}
+				height={ELEMENTS_DOCS_VIDEO_HEIGHT}
+			/>
+			<Composition
+				id="ElementsBannerDragSite"
+				component={ElementsBannerDragSiteComposition}
+				durationInFrames={286}
+				fps={60}
+				width={1600}
+				height={932}
+			/>
+			<Composition
+				id="ElementsBannerDragStudio"
+				component={ElementsBannerDragStudioComposition}
+				durationInFrames={858}
+				fps={60}
+				width={1600}
+				height={932}
+			/>
+			<Composition
+				id="ElementsBannerEditStudio"
+				component={ElementsBannerEditStudioComposition}
+				durationInFrames={380}
+				fps={60}
+				width={1600}
+				height={932}
+			/>
+			<Composition
+				id="ElementsBannerInstallSite"
+				component={ElementsBannerInstallSiteComposition}
+				durationInFrames={294}
+				fps={60}
+				width={1600}
+				height={932}
+			/>
+			<Composition
+				id="ElementsBannerInstallStudio"
+				component={ElementsBannerInstallStudioComposition}
+				durationInFrames={738}
+				fps={60}
+				width={1600}
+				height={932}
+			/>
+			<Composition
+				id="ElementsBannerLibsStudio"
+				component={ElementsBannerLibsStudioComposition}
+				durationInFrames={648}
+				fps={60}
+				width={1600}
+				height={932}
 			/>
 		</>
 	);
