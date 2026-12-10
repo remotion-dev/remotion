@@ -1,5 +1,5 @@
 import type {TSESLint, TSESTree} from '@typescript-eslint/utils';
-import {ESLintUtils} from '@typescript-eslint/utils';
+import {ASTUtils, ESLintUtils} from '@typescript-eslint/utils';
 
 const createRule = ESLintUtils.RuleCreator(() => {
 	return 'https://www.remotion.dev/docs/audio/pitch';
@@ -65,10 +65,113 @@ export default createRule<Options, MessageIds>({
 			return variables.get(identifier) ?? null;
 		};
 
+		const resolveExpression = (node: TSESTree.Node) => {
+			const followed = new Set<TSESTree.Node>();
+			while (!followed.has(node)) {
+				followed.add(node);
+				if (
+					node.type === 'TSAsExpression' ||
+					node.type === 'TSNonNullExpression' ||
+					node.type === 'TSTypeAssertion' ||
+					(node.type as string) === 'TSSatisfiesExpression'
+				) {
+					node = (node as TSESTree.TSAsExpression).expression;
+					continue;
+				}
+
+				if (node.type !== 'Identifier') {
+					break;
+				}
+				const variable = getVariable(node);
+				const def = variable?.defs[0];
+				if (
+					def?.type === 'FunctionName' &&
+					def.node.type === 'FunctionDeclaration'
+				) {
+					return def.node;
+				}
+				if (
+					def?.type !== 'Variable' ||
+					def.node.id.type !== 'Identifier' ||
+					!def.node.init ||
+					variable?.references.some((ref) => ref.isWrite() && !ref.init)
+				) {
+					break;
+				}
+				node = def.node.init;
+			}
+			return node;
+		};
+
+		// Compare expressions in their lexical scope so a shadowed identifier
+		// cannot acquire the identity of a key in an outer scope.
+		const sameExpression = (left: TSESTree.Node, right: TSESTree.Node) => {
+			const a = resolveExpression(left);
+			const b = resolveExpression(right);
+			if (a === b) {
+				return true;
+			}
+			if (a.type !== b.type) {
+				return false;
+			}
+			if (a.type === 'Identifier' && b.type === 'Identifier') {
+				return getVariable(a) !== null && getVariable(a) === getVariable(b);
+			}
+
+			const scope = sourceCode.scopeManager?.globalScope;
+			return Boolean(
+				scope &&
+				ASTUtils.getInnermostScope(scope, a) ===
+					ASTUtils.getInnermostScope(scope, b) &&
+				sourceCode
+					.getTokens(a)
+					.map((t) => t.value)
+					.join(' ') ===
+					sourceCode
+						.getTokens(b)
+						.map((t) => t.value)
+						.join(' '),
+			);
+		};
+
 		const dependsOnFrame = (
 			node: TSESTree.Node,
 			seen: Set<TSESLint.Scope.Variable>,
+			clipKeys: readonly TSESTree.Node[],
 		): boolean => {
+			if (clipKeys.some((key) => sameExpression(node, key))) {
+				return false;
+			}
+
+			// Distinct React keys mount separate clips. The branch which selects
+			// the key stays fixed within that clip, but either pitch may still ramp.
+			if (
+				node.type === 'ConditionalExpression' &&
+				clipKeys.some((key) => {
+					if (
+						key.type !== 'ConditionalExpression' ||
+						!sameExpression(key.test, node.test)
+					) {
+						return false;
+					}
+					const first = resolveExpression(key.consequent);
+					const second = resolveExpression(key.alternate);
+					const firstKey = ASTUtils.getStringIfConstant(first);
+					const secondKey = ASTUtils.getStringIfConstant(second);
+					if (firstKey !== null && secondKey !== null) {
+						return firstKey !== secondKey;
+					}
+					// The key values may come from props or imports. Defer to the
+					// mounted clip when we cannot establish they are the same key.
+					return !sameExpression(first, second);
+				})
+			) {
+				return (
+					dependsOnFrame(node.consequent, seen, clipKeys) ||
+					dependsOnFrame(node.alternate, seen, clipKeys)
+				);
+			}
+
 			if (
 				node.type === 'CallExpression' &&
 				((node.callee.type === 'Identifier' &&
@@ -99,20 +202,20 @@ export default createRule<Options, MessageIds>({
 								parent.init === reference.writeExpr) ||
 								(parent?.type === 'AssignmentExpression' &&
 									parent.left === reference.identifier)) &&
-							dependsOnFrame(reference.writeExpr, seen)
+							dependsOnFrame(reference.writeExpr, seen, clipKeys)
 						);
 					}) ||
 					variable.defs.some(
 						(definition) =>
 							definition.node.type === 'FunctionDeclaration' &&
-							dependsOnFrame(definition.node, seen),
+							dependsOnFrame(definition.node, seen, clipKeys),
 					)
 				);
 			}
 
 			// For the same reason, the object of a property is not followed.
 			if (node.type === 'MemberExpression') {
-				return node.computed && dependsOnFrame(node.property, seen);
+				return node.computed && dependsOnFrame(node.property, seen, clipKeys);
 			}
 
 			return (sourceCode.visitorKeys[node.type] ?? []).some((key) => {
@@ -130,7 +233,7 @@ export default createRule<Options, MessageIds>({
 					(item) =>
 						item !== null &&
 						typeof item === 'object' &&
-						dependsOnFrame(item as TSESTree.Node, seen),
+						dependsOnFrame(item as TSESTree.Node, seen, clipKeys),
 				);
 			});
 		};
@@ -142,51 +245,73 @@ export default createRule<Options, MessageIds>({
 				}
 
 				const {parent, value} = node;
+				if (!parent || parent.type !== 'JSXOpeningElement') {
+					return;
+				}
+
+				const scope = sourceCode.scopeManager?.globalScope;
+				const tag = parent.name;
+				const binding = tag.type === 'JSXMemberExpression' ? tag.object : tag;
+				if (!scope || binding.type !== 'JSXIdentifier') {
+					return;
+				}
+
+				const variable = ASTUtils.findVariable(
+					ASTUtils.getInnermostScope(scope, parent),
+					binding.name,
+				);
+				const definition = variable?.defs[0];
 				if (
-					!parent ||
-					parent.type !== 'JSXOpeningElement' ||
-					parent.name.type !== 'JSXIdentifier' ||
-					!mediaTags.has(parent.name.name)
+					definition?.type !== 'ImportBinding' ||
+					definition.parent.type !== 'ImportDeclaration' ||
+					(definition.parent.source.value !== 'remotion' &&
+						definition.parent.source.value !== '@remotion/media')
 				) {
 					return;
+				}
+				const imported = definition.node;
+				const name =
+					imported.type === 'ImportSpecifier' && tag.type === 'JSXIdentifier'
+						? imported.imported.name
+						: imported.type === 'ImportNamespaceSpecifier' &&
+							  tag.type === 'JSXMemberExpression'
+							? tag.property.name
+							: null;
+				if (name === null || !mediaTags.has(name)) {
+					return;
+				}
+
+				const clipKeys: TSESTree.Node[] = [];
+				for (
+					let ancestor: TSESTree.Node | undefined = parent.parent;
+					ancestor;
+					ancestor = ancestor.parent
+				) {
+					if (ancestor.type !== 'JSXElement') {
+						continue;
+					}
+					const key = ancestor.openingElement.attributes.find(
+						(attr) => attr.type === 'JSXAttribute' && attr.name.name === 'key',
+					);
+					if (
+						key?.type !== 'JSXAttribute' ||
+						key.value?.type !== 'JSXExpressionContainer'
+					) {
+						continue;
+					}
+					clipKeys.push(resolveExpression(key.value.expression));
 				}
 
 				if (
 					!value ||
 					value.type !== 'JSXExpressionContainer' ||
 					value.expression.type === 'JSXEmptyExpression' ||
-					!dependsOnFrame(value.expression, new Set())
+					!dependsOnFrame(value.expression, new Set(), clipKeys)
 				) {
 					return;
 				}
 
-				// Follow references to tell a callback from a value.
-				let expression: TSESTree.Node = value.expression;
-				const followed = new Set<TSESTree.Node>();
-				while (!followed.has(expression)) {
-					followed.add(expression);
-					if (
-						expression.type === 'TSAsExpression' ||
-						expression.type === 'TSNonNullExpression' ||
-						expression.type === 'TSTypeAssertion' ||
-						(expression.type as string) === 'TSSatisfiesExpression'
-					) {
-						expression = (expression as TSESTree.TSAsExpression).expression;
-					} else if (expression.type === 'Identifier') {
-						const definitions: TSESLint.Scope.Definition[] =
-							getVariable(expression)?.defs ?? [];
-						const definition = definitions.length === 1 ? definitions[0] : null;
-						if (definition?.node.type === 'FunctionDeclaration') {
-							expression = definition.node;
-						} else if (
-							definition?.node.type === 'VariableDeclarator' &&
-							definition.node.id.type === 'Identifier' &&
-							definition.node.init
-						) {
-							expression = definition.node.init;
-						}
-					}
-				}
+				const expression = resolveExpression(value.expression);
 
 				context.report({
 					messageId:

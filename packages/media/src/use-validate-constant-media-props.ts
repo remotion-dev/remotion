@@ -1,4 +1,4 @@
-import {useLayoutEffect, useRef} from 'react';
+import {useContext, useLayoutEffect, useRef, type RefObject} from 'react';
 import type {LoopVolumeCurveBehavior} from 'remotion';
 import {Internals, useRemotionEnvironment} from 'remotion';
 
@@ -19,13 +19,18 @@ const constantMediaProps = [
 const MAX_TRACKED_MEDIA = 100;
 const MAX_TRACKED_FRAMES = 1000;
 
+type PreviewHistory = Map<
+	string,
+	{values: Map<number, string>; confirmations: number}
+>;
+
 // In a preview, props may also change because they get edited.
 // Remember per media which values a frame was entered with. Only if the same
 // frames lead to the same values again, the change is driven by the frame.
-// Not React state, because media gets unmounted while it is not playing.
-const framesEnteredWithChange = new Map<
-	string,
-	{values: Map<number, string>; confirmations: number}
+// The frame ref belongs to one timeline and survives media unmounts.
+const previewHistory = new WeakMap<
+	RefObject<Record<string, number>>,
+	PreviewHistory
 >();
 
 export const useValidateConstantMediaProps = ({
@@ -39,6 +44,7 @@ export const useValidateConstantMediaProps = ({
 }) => {
 	const {isRendering} = useRemotionEnvironment();
 	const frame = Internals.useTimelinePosition();
+	const {frameRef} = useContext(Internals.SetTimelineContext);
 	const committed = useRef<{
 		frame: number;
 		src: string;
@@ -55,7 +61,7 @@ export const useValidateConstantMediaProps = ({
 				null);
 
 	if (previous !== null && changedProp !== null) {
-		const tracked = framesEnteredWithChange.get(mediaId);
+		const tracked = previewHistory.get(frameRef)?.get(mediaId);
 		if (
 			isRendering ||
 			(tracked !== undefined &&
@@ -80,7 +86,8 @@ export const useValidateConstantMediaProps = ({
 			before !== null &&
 			constantMediaProps.some((key) => before.props[key] !== props[key]);
 		const frameChanged = before !== null && before.frame !== frame;
-		const tracked = framesEnteredWithChange.get(mediaId);
+		const history = previewHistory.get(frameRef);
+		const tracked = history?.get(mediaId);
 		const enteredWith = tracked?.values.get(frame);
 		if (tracked && changed && frameChanged && enteredWith === values) {
 			tracked.confirmations++;
@@ -92,11 +99,16 @@ export const useValidateConstantMediaProps = ({
 			(changed && !frameChanged) ||
 			(enteredWith !== undefined && enteredWith !== values)
 		) {
-			framesEnteredWithChange.delete(mediaId);
+			history?.delete(mediaId);
 		}
 
 		if (!changed || !frameChanged) {
 			return;
+		}
+
+		const framesEnteredWithChange: PreviewHistory = history ?? new Map();
+		if (!history) {
+			previewHistory.set(frameRef, framesEnteredWithChange);
 		}
 
 		const entry = framesEnteredWithChange.get(mediaId) ?? {
