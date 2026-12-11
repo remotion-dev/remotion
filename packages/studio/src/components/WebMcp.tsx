@@ -544,11 +544,12 @@ export const WebMcp: FC = () => {
 					compositions: compositionsRef.current,
 					showConnectedCompositionChildren: compactSeriesRef.current,
 				}).tracks,
-			).map(({frame, name, color, track}) => ({
+			).map(({frame, durationInFrames, name, color, track}) => ({
 				nodePathInfo: track.nodePathInfo,
 				marker: {
 					markerId: track.sequence.id,
 					frame,
+					durationInFrames,
 					name,
 					color,
 					stack: track.sequence.getStack(),
@@ -2651,7 +2652,7 @@ export const WebMcp: FC = () => {
 					name: 'get_markers',
 					title: 'Get Studio markers',
 					description:
-						'Read the <Marker> elements mounted in the current Remotion Studio composition, ordered by frame. Markers annotate a frame of the timeline, for example with a review comment or a TODO, and render nothing. pendingMarkers lists markers that are being added and have not mounted yet. Markers outside the composition duration are returned, but not shown in the timeline.',
+						'Read the <Marker> elements mounted in the current Remotion Studio composition, ordered by frame. Markers annotate a frame or range of frames, for example with a review comment or a TODO, and render nothing. pendingMarkers lists markers that are being added and have not mounted yet. Markers entirely outside the composition duration are returned, but not shown in the timeline.',
 					inputSchema: {
 						type: 'object',
 						properties: {},
@@ -2665,8 +2666,9 @@ export const WebMcp: FC = () => {
 							markers: getCurrentMarkers().map(({marker}) => marker),
 							pendingMarkers: getPendingMarkers()
 								.filter((pending) => pending.compositionId === compositionId)
-								.map(({frame, name, color}) => ({
+								.map(({frame, durationInFrames, name, color}) => ({
 									frame,
+									durationInFrames,
 									name,
 									color: color ?? Internals.DEFAULT_MARKER_COLOR,
 								})),
@@ -2748,6 +2750,13 @@ export const WebMcp: FC = () => {
 								description:
 									'The zero-based composition frame to mark. null uses the current frame.',
 							},
+							durationInFrames: {
+								type: 'integer',
+								minimum: 1,
+								default: 1,
+								description:
+									'The number of frames to mark, including the start frame.',
+							},
 							name: {
 								type: ['string', 'null'],
 								description:
@@ -2763,7 +2772,7 @@ export const WebMcp: FC = () => {
 						additionalProperties: false,
 					},
 					annotations: {readOnlyHint: false},
-					execute: async ({frame, name, color}) => {
+					execute: async ({frame, durationInFrames = 1, name, color}) => {
 						if (
 							frame !== null &&
 							(typeof frame !== 'number' ||
@@ -2771,6 +2780,14 @@ export const WebMcp: FC = () => {
 								frame < 0)
 						) {
 							throw new Error('frame must be a non-negative integer or null.');
+						}
+
+						if (
+							typeof durationInFrames !== 'number' ||
+							!Number.isInteger(durationInFrames) ||
+							durationInFrames < 1
+						) {
+							throw new Error('durationInFrames must be a positive integer.');
 						}
 
 						if (name !== null && typeof name !== 'string') {
@@ -2791,6 +2808,7 @@ export const WebMcp: FC = () => {
 
 						const marker = {
 							frame: frame ?? getCurrentFrame(),
+							durationInFrames,
 							name: name || null,
 							color,
 						};

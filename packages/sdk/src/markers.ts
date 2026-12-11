@@ -3,6 +3,8 @@ import type {TimelineTrackData} from './get-timeline-sequence-sort-key';
 export type EditorMarker = {
 	/** In composition frames. May be fractional or lie outside the composition. */
 	readonly frame: number;
+	/** In frames of the enclosing sequence, before its playback rate is applied. */
+	readonly durationInFrames: number;
 	readonly name: string | null;
 	readonly color: string;
 	/** The timeline track that the `<Marker>` registered. */
@@ -19,6 +21,7 @@ export const getEditorMarkers = (
 		if (marker) {
 			markers.push({
 				frame: track.cascadedStart,
+				durationInFrames: marker.durationInFrames,
 				name: displayName === '' ? null : displayName,
 				color: marker.color,
 				track,

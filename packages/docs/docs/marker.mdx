@@ -8,7 +8,7 @@ crumb: 'API'
 # &lt;Marker&gt;<AvailableFrom v="4.0.550" />
 
 `<Marker>` places a marker on the timeline ruler of the [Remotion Studio](/docs/studio).  
-Use it to annotate a point in time, for example with a review comment or a TODO.  
+Use it to annotate a frame or a range of frames, for example with a review comment or a TODO.
 A marker renders nothing and does not affect the rendered video.
 
 ## Example
@@ -20,13 +20,13 @@ export const MyVideo = () => {
   return (
     <AbsoluteFill>
       <Marker frame={45} name="Fix typo" />
-      <Marker frame={120} name="Trim this pause" color="#ff3b30" />
+      <Marker frame={120} durationInFrames={30} name="Trim this pause" color="#ff3b30" />
     </AbsoluteFill>
   );
 };
 ```
 
-This example marks frame 45 and frame 120. The second marker is red.
+This example marks frame 45 and places a red marker across frames 120 through 149.
 
 <img src="/img/studio-markers.png" alt="Three markers on the timeline ruler of the Remotion Studio. One marker is selected and shown in the inspector." width={960} height={540} style={{width: '100%', height: 'auto'}} />
 
@@ -43,13 +43,17 @@ A marker that lies outside of the duration of the composition is not displayed.
 
 A marker is displayed while it is mounted. Place it at the top level of your composition to always display it.
 
+### `durationInFrames?`
+
+How many frames the marker covers, including its start frame. Must be a positive integer. Defaults to `1`. Longer markers appear as a translucent band in the marker’s color, with a flag at each end. The playback rate of an enclosing sequence scales the range on the composition timeline.
+
 ### `name?`
 
-A label that is displayed next to the marker.
+The name shown in the tooltip when hovering over the marker.
 
 ### `color?`
 
-The color of the marker. Accepts any CSS color. Defaults to `#f5a623`.
+The color of the marker. Accepts any CSS color. Defaults to `#0b84f3`.
 
 ## Compatibility
 

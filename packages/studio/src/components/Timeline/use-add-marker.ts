@@ -58,10 +58,12 @@ export const useAddMarker = () => {
 	const addMarker = useCallback(
 		async ({
 			frame,
+			durationInFrames,
 			name,
 			color,
 		}: {
 			readonly frame: number;
+			readonly durationInFrames: number;
 			readonly name: string | null;
 			readonly color: string | null;
 		}): Promise<{success: true} | {success: false; reason: string}> => {
@@ -82,6 +84,7 @@ export const useAddMarker = () => {
 				pending = {
 					compositionId,
 					frame,
+					durationInFrames,
 					name,
 					color,
 					existingMarkerIds: new Set(
@@ -118,7 +121,13 @@ export const useAddMarker = () => {
 					compositionFile,
 					compositionId,
 					from: frame,
-					element: {type: 'marker', name, color, position: null},
+					element: {
+						type: 'marker',
+						durationInFrames,
+						name,
+						color,
+						position: null,
+					},
 				};
 				const result = browserStudioOperations
 					? await browserStudioOperations.insertCompositionElement(request)

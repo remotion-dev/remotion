@@ -3,44 +3,26 @@ import type {EditorMarker} from '@remotion/sdk';
 export type PendingMarker = {
 	readonly compositionId: string;
 	readonly frame: number;
+	readonly durationInFrames: number;
 	readonly name: string | null;
 	readonly color: string | null;
 	readonly existingMarkerIds: Set<string>;
 };
 
 let pendingMarkers: readonly PendingMarker[] = [];
-const listeners = new Set<() => void>();
-
-const publish = (next: readonly PendingMarker[]) => {
-	pendingMarkers = next;
-	for (const listener of listeners) {
-		listener();
-	}
-};
 
 export const getPendingMarkers = () => pendingMarkers;
 
-export const subscribeToPendingMarkers = (listener: () => void) => {
-	listeners.add(listener);
-	return () => {
-		listeners.delete(listener);
-	};
-};
-
 export const addPendingMarker = (marker: PendingMarker) => {
-	publish([...pendingMarkers, marker]);
+	pendingMarkers = [...pendingMarkers, marker];
 };
 
 export const removePendingMarker = (marker: PendingMarker) => {
-	if (pendingMarkers.includes(marker)) {
-		publish(pendingMarkers.filter((pending) => pending !== marker));
-	}
+	pendingMarkers = pendingMarkers.filter((pending) => pending !== marker);
 };
 
 export const clearPendingMarkers = () => {
-	if (pendingMarkers.length > 0) {
-		publish([]);
-	}
+	pendingMarkers = [];
 };
 
 export const reconcilePendingMarkers = (
@@ -56,6 +38,7 @@ export const reconcilePendingMarkers = (
 		const inserted = markers.find(
 			(marker) =>
 				marker.frame === pending.frame &&
+				marker.durationInFrames === pending.durationInFrames &&
 				!pending.existingMarkerIds.has(marker.track.sequence.id),
 		);
 		if (!inserted) {
@@ -68,7 +51,5 @@ export const reconcilePendingMarkers = (
 		}
 	}
 
-	if (remaining.length !== pendingMarkers.length) {
-		publish(remaining);
-	}
+	pendingMarkers = remaining;
 };

@@ -6,6 +6,7 @@ import {
 	startCapturedPointerSession,
 } from '../../helpers/pointer-session';
 import {
+	defaultInOutValue,
 	useTimelineInOutFramePosition,
 	useTimelineSetInOutFramePosition,
 } from '../../state/in-out';
@@ -16,7 +17,6 @@ import {
 	stopForcingSpecificCursor,
 } from '../ForceSpecificCursor';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
-import {defaultInOutValue} from '../TimelineInOutToggle';
 import {scrollableRef} from './timeline-refs';
 import {getFrameFromX} from './timeline-scroll-logic';
 import {inMarkerAreaRef, outMarkerAreaRef} from './TimelineInOutPointer';

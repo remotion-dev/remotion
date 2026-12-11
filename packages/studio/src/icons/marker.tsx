@@ -5,9 +5,9 @@ export const MarkerIcon: React.FC<
 	Omit<SVGProps<SVGSVGElement>, 'color'> & {readonly color: string}
 > = ({color, ...props}) => {
 	return (
-		<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" {...props}>
+		<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18" {...props}>
 			<path
-				d="M4.5 1.5h7a1 1 0 0 1 1 1v6.9L8 14.5 3.5 9.4V2.5a1 1 0 0 1 1-1Z"
+				d="M2 1.5h14a1.5 1.5 0 0 1 1.5 1.5v6q0 1.5-1.2 2.35L9 16.5l-7.3-5.15Q0.5 10.5 0.5 9V3A1.5 1.5 0 0 1 2 1.5Z"
 				fill="none"
 				stroke={color}
 				strokeWidth="1"

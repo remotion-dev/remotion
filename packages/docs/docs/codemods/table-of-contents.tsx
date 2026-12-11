@@ -224,7 +224,9 @@ export const TableOfContents: React.FC = () => {
 			</TOCItem>
 			<TOCItem link="/docs/codemods/update-marker">
 				<strong>updateMarker()</strong>
-				<div>Changes the frame, name, or color of a &lt;Marker&gt;.</div>
+				<div>
+					Changes the frame, duration, name, or color of a &lt;Marker&gt;.
+				</div>
 			</TOCItem>
 			<TOCItem link="/docs/codemods/update-multiple-node-props">
 				<strong>updateMultipleNodeProps()</strong>

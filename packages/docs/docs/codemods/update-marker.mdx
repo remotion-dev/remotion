@@ -6,7 +6,7 @@ crumb: '@remotion/codemods'
 
 # updateMarker()<AvailableFrom v="4.0.550" />
 
-Changes the frame, name or color of a [`<Marker>`](/docs/marker).
+Changes the frame, duration, name or color of a [`<Marker>`](/docs/marker).
 
 :::warning
 
@@ -48,6 +48,10 @@ A [`NodeReference`](/docs/codemods#node-references) of a `<Marker>`, obtained fr
 
 The new [`frame`](/docs/marker#frame). Must be a finite number. Omit it to keep the current frame.
 
+### durationInFrames?
+
+The new duration in frames. Use a positive integer, or pass `null` to restore the default of one frame. Omit it to keep the current duration.
+
 ### name?
 
 The new [`name`](/docs/marker#name). Pass `null` to remove the prop. Omit it to keep the current name.
@@ -56,7 +60,7 @@ The new [`name`](/docs/marker#name). Pass `null` to remove the prop. Omit it to 
 
 The new [`color`](/docs/marker#color). Must not be an empty string. Pass `null` to remove the prop. Omit it to keep the current color.
 
-At least one of `frame`, `name` and `color` must be specified.
+At least one of `frame`, `durationInFrames`, `name` and `color` must be specified.
 
 ### prettierConfigOverride?
 

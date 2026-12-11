@@ -1310,6 +1310,7 @@ export type InsertableCompositionElement =
 	  }
 	| {
 			type: 'marker';
+			durationInFrames?: number | null;
 			name: string | null;
 			color: string | null;
 			position: null;

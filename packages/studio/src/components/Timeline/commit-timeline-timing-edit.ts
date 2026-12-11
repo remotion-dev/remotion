@@ -9,6 +9,7 @@ import {
 type TimingOperation =
 	| 'move'
 	| 'move-marker'
+	| 'resize-marker'
 	| 'trim-start'
 	| 'trim-end'
 	| 'slip-source';
@@ -108,14 +109,14 @@ export const commitTimelineTimingEdit = async ({
 	} catch (error) {
 		preview.fail();
 		const cause = error instanceof Error ? error.message : String(error);
-		const action =
-			operation === 'move'
-				? 'move clip'
-				: operation === 'move-marker'
-					? 'move marker'
-					: operation === 'slip-source'
-						? 'adjust source start'
-						: 'resize clip';
+		const action = {
+			move: 'move clip',
+			'move-marker': 'move marker',
+			'resize-marker': 'resize marker',
+			'trim-start': 'resize clip',
+			'trim-end': 'resize clip',
+			'slip-source': 'adjust source start',
+		}[operation];
 		const reason =
 			/^(Failed to fetch|fetch failed|NetworkError when attempting to fetch resource\.?)$/i.test(
 				cause,

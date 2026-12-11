@@ -147,7 +147,12 @@ const CompositionActions: React.FC = () => {
 					<InspectorQuickAction
 						disabled={!canAddMarker}
 						onClick={() =>
-							addMarker({frame: getCurrentFrame(), name: null, color: null})
+							addMarker({
+								frame: getCurrentFrame(),
+								durationInFrames: 1,
+								name: null,
+								color: null,
+							})
 						}
 						renderIcon={(color) => (
 							<MarkerIcon color={color} style={inspectorActionIconStyle} />

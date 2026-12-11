@@ -137,7 +137,10 @@ export type TSequence = {
 	/** Full scene duration in the parent clock, before container clipping. */
 	readonly unclippedDuration?: number | null;
 	/** Set by `<Marker>`: a point in time shown on the timeline ruler, not a clip. */
-	readonly marker?: {readonly color: string} | null;
+	readonly marker?: {
+		readonly color: string;
+		readonly durationInFrames: number;
+	} | null;
 	id: string;
 	displayName: string;
 	documentationLink: string | null;

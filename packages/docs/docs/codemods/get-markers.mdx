@@ -60,6 +60,10 @@ The [`frame`](/docs/marker#frame) prop if it is a number literal, otherwise `nul
 A frame that is calculated in code is reported as `null`. Use [`getNodeProps()`](/docs/codemods/get-node-props) to inspect it.  
 The frame of a marker inside a [`<Sequence>`](/docs/sequence) is relative to the start of that sequence.
 
+### durationInFrames
+
+The duration if it is a number literal, `1` if the prop is omitted, or `null` if it is computed.
+
 ### name
 
 The [`name`](/docs/marker#name) prop if it is a string literal, otherwise `null`.

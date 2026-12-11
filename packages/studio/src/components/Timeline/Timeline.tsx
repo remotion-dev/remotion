@@ -34,10 +34,10 @@ import {useIsStill} from '../../helpers/is-current-selected-still';
 import {useCachedCompositionComponentInfo} from '../../helpers/open-in-editor';
 import {getStudioMaxTimelineTracks} from '../../helpers/studio-runtime-config';
 import {getTimelineSelectionRevision} from '../../helpers/timeline-selection-revision';
-import {areKeyboardShortcutsDisabled} from '../../helpers/use-keybinding';
 import {useKeyboardShortcutLabel} from '../../helpers/use-keyboard-shortcut-label';
 import {useSyncExternalStore} from '../../helpers/use-sync-external-store';
 import {AudioLevelsContext} from '../../state/audio-levels';
+import {useToggleTimelineInOutPoint} from '../../state/in-out';
 import {AUDIO_LEVELS_PANEL_WIDTH} from '../AudioLevels';
 import {callApi} from '../call-api';
 import {ContextMenu} from '../ContextMenu';
@@ -346,6 +346,9 @@ const TimelineContextMenuArea: React.FC<{
 
 	const {canShowAddMarker, canAddMarker, addMarker} = useAddMarker();
 	const addMarkerShortcut = useKeyboardShortcutLabel('addMarker');
+	const inPointShortcut = useKeyboardShortcutLabel('setInPoint');
+	const outPointShortcut = useKeyboardShortcutLabel('setOutPoint');
+	const togglePoint = useToggleTimelineInOutPoint();
 
 	const getContextMenuItems = useCallback(
 		(event: MouseEvent): ComboboxValue[] => {
@@ -370,35 +373,9 @@ const TimelineContextMenuArea: React.FC<{
 							extrapolate: 'clamp',
 						})
 					: null;
+			const showPlaybackPoints =
+				videoConfig !== null && videoConfig.durationInFrames > 1;
 			return [
-				...(canShowAddMarker
-					? [
-							{
-								type: 'item' as const,
-								id: 'insert-marker',
-								label:
-									rulerFrame === null
-										? 'Add Marker at Playhead'
-										: 'Add Marker Here',
-								value: 'insert-marker',
-								onClick: () =>
-									addMarker({
-										frame: rulerFrame ?? getCurrentFrame(),
-										name: null,
-										color: null,
-									}),
-								keyHint:
-									rulerFrame === null && !areKeyboardShortcutsDisabled()
-										? addMarkerShortcut || null
-										: null,
-								leftItem: null,
-								subMenu: null,
-								quickSwitcherLabel: null,
-								disabled: !canAddMarker,
-							},
-							{type: 'divider' as const, id: 'insert-marker-divider'},
-						]
-					: []),
 				{
 					type: 'item',
 					id: 'insert-track',
@@ -435,6 +412,59 @@ const TimelineContextMenuArea: React.FC<{
 					quickSwitcherLabel: null,
 					disabled: !canInsertAsset,
 				},
+				...(showPlaybackPoints || canShowAddMarker
+					? [{type: 'divider' as const, id: 'timeline-points-divider'}]
+					: []),
+				...(showPlaybackPoints
+					? (
+							[
+								{
+									point: 'inFrame',
+									label: 'In Point',
+									shortcut: inPointShortcut,
+								},
+								{
+									point: 'outFrame',
+									label: 'Out Point',
+									shortcut: outPointShortcut,
+								},
+							] as const
+						).map(({point, label, shortcut}) => ({
+							type: 'item' as const,
+							id: point,
+							value: point,
+							label,
+							onClick: () =>
+								togglePoint(point, rulerFrame ?? getCurrentFrame()),
+							keyHint: shortcut || null,
+							leftItem: null,
+							subMenu: null,
+							quickSwitcherLabel: null,
+						}))
+					: []),
+				...(canShowAddMarker
+					? [
+							{
+								type: 'item' as const,
+								id: 'insert-marker',
+								label:
+									rulerFrame === null ? 'Add Marker at Playhead' : 'Add marker',
+								value: 'insert-marker',
+								onClick: () =>
+									addMarker({
+										frame: rulerFrame ?? getCurrentFrame(),
+										durationInFrames: 1,
+										name: null,
+										color: null,
+									}),
+								keyHint: addMarkerShortcut || null,
+								leftItem: null,
+								subMenu: null,
+								quickSwitcherLabel: null,
+								disabled: !canAddMarker,
+							},
+						]
+					: []),
 			];
 		},
 		[
@@ -445,6 +475,9 @@ const TimelineContextMenuArea: React.FC<{
 			getDropTracks,
 			addMarker,
 			addMarkerShortcut,
+			inPointShortcut,
+			outPointShortcut,
+			togglePoint,
 			canAddMarker,
 			canShowAddMarker,
 			videoConfig,

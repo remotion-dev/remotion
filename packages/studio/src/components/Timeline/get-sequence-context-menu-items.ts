@@ -12,6 +12,7 @@ import {getVisibleAnnotationTarget} from '../../helpers/request-codex-annotation
 import {getSequenceAnnotationMetadata} from '../../helpers/sequence-annotation';
 import {getAnnotateWithChatGPTMenuItems} from '../get-annotate-with-chatgpt-menu-item';
 import {getSourceContextMenuItems} from '../get-source-context-menu-items';
+import {getPrimaryKeyboardShortcutLabel} from '../keyboard-shortcuts';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
@@ -172,7 +173,7 @@ export const getMultiSequenceContextMenuItems = ({
 		{
 			type: 'item',
 			id: 'delete-selected-sequences',
-			keyHint: null,
+			keyHint: getPrimaryKeyboardShortcutLabel('deleteSelection'),
 			label: `Delete ${selectedItemCount} items`,
 			leftItem: null,
 			disabled: deleteDisabled,
@@ -418,7 +419,7 @@ export const getSequenceContextMenuItems = (
 			? {
 					type: 'item' as const,
 					id: 'delete-sequence',
-					keyHint: null,
+					keyHint: getPrimaryKeyboardShortcutLabel('deleteSelection'),
 					label: isProgrammaticallyDuplicated ? 'Delete all' : 'Delete',
 					leftItem: null,
 					disabled: deleteDisabled,

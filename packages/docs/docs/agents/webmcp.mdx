@@ -550,7 +550,7 @@ Returns the timeline sequences mounted for the current composition, including th
   currentContent: CurrentContent | null;
   pendingTimingEdits: Array<{
     id: number;
-    operation: 'move' | 'move-marker' | 'trim-start' | 'trim-end' | 'slip-source';
+    operation: 'move' | 'move-marker' | 'resize-marker' | 'trim-start' | 'trim-end' | 'slip-source';
     nodes: Array<{
       absolutePath: string;
       nodePath: Array<string | number>;
@@ -613,7 +613,7 @@ An identifier for the pending request within the current Studio tab.
 
 ##### `operation`
 
-`move`, `trim-start`, `trim-end`, or `slip-source`. From v4.0.550, `move-marker` reports [markers](#get_markers) being moved along the ruler.
+Clip edits report `move`, `trim-start`, `trim-end`, or `slip-source`. [Marker](#get_markers) edits report `move-marker` when moving a marker along the ruler and `resize-marker` when dragging a range edge.
 
 ##### `nodes`
 
@@ -1430,7 +1430,7 @@ If the guide is selected, selection moves to the next guide in the same orientat
 
 ### `get_markers`<AvailableFrom v="4.0.550" />
 
-Returns the [`<Marker>`](/docs/marker) elements mounted in the current composition, ordered by frame. Markers annotate a frame of the timeline, for example with a review comment or a TODO. Available in all four Studio modes. Both lists are empty when no composition is open.
+Returns the [`<Marker>`](/docs/marker) elements mounted in the current composition, ordered by frame. Markers annotate a frame or a range of frames, for example with a review comment or a TODO. Available in all four Studio modes. Both lists are empty when no composition is open.
 
 ```ts title="Input"
 {
@@ -1443,6 +1443,7 @@ Returns the [`<Marker>`](/docs/marker) elements mounted in the current compositi
   markers: Array<{
     markerId: string;
     frame: number;
+    durationInFrames: number;
     name: string | null;
     color: string;
     stack: string | null;
@@ -1451,6 +1452,7 @@ Returns the [`<Marker>`](/docs/marker) elements mounted in the current compositi
   }>;
   pendingMarkers: Array<{
     frame: number;
+    durationInFrames: number;
     name: string | null;
     color: string;
   }>;
@@ -1459,7 +1461,7 @@ Returns the [`<Marker>`](/docs/marker) elements mounted in the current compositi
 
 #### `markers`
 
-The mounted markers. Markers outside of the composition's duration are included, but not shown in the timeline.
+The mounted markers, including markers whose entire range falls outside the composition. The ruler shows the portion of each range that overlaps the composition.
 
 ##### `markerId`
 
@@ -1468,6 +1470,10 @@ The identifier to pass to `select_marker` and `remove_marker`. A marker gets a n
 ##### `frame`
 
 The marked frame in composition frames. For a marker inside a sequence, the start of that sequence is added.
+
+##### `durationInFrames`
+
+The number of frames the marker covers in its enclosing sequence.
 
 ##### `name`
 
@@ -1522,6 +1528,7 @@ Requires a composition with more than one frame and source editing in a connecte
 ```ts title="Input"
 {
   frame: number | null;
+  durationInFrames?: number;
   name: string | null;
   color: string | null;
 }
@@ -1531,13 +1538,17 @@ Requires a composition with more than one frame and source editing in a connecte
 
 Required. A non-negative integer below the composition's duration. `null` marks the current frame.
 
+#### `durationInFrames`
+
+A positive integer counting the frames to mark, including the start frame. Defaults to `1`.
+
 #### `name`
 
 Required. A label such as a review comment or a TODO. `null` or an empty string adds an unnamed marker.
 
 #### `color`
 
-Required. A CSS color. `null` uses the default color `#f5a623`.
+Required. A CSS color. `null` uses the default color `#0b84f3`.
 
 ```ts title="Output"
 {
@@ -1547,6 +1558,7 @@ Required. A CSS color. `null` uses the default color `#f5a623`.
   }
   marker: {
     frame: number;
+    durationInFrames: number;
     name: string | null;
     color: string;
   }

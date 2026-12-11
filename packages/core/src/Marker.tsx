@@ -9,20 +9,25 @@ import {
 	addSequenceStackTraces,
 	getStackForControls,
 } from './enable-sequence-stack-traces.js';
-import type {InteractivitySchema} from './interactivity-schema.js';
+import {
+	sequenceTimingSchema,
+	type InteractivitySchema,
+} from './interactivity-schema.js';
 import {SequenceContext} from './SequenceContext.js';
 import {SequenceRegistrationContext} from './SequenceManager.js';
 import {useRemotionEnvironment} from './use-remotion-environment.js';
 import {useSequenceRegistration} from './use-sequence-registration.js';
+import {validateDurationInFrames} from './validation/validate-duration-in-frames.js';
 import {withInteractivitySchema} from './with-interactivity-schema.js';
 
 export type MarkerProps = {
 	readonly frame: number;
+	readonly durationInFrames?: number;
 	readonly name?: string;
 	readonly color?: string;
 };
 
-export const DEFAULT_MARKER_COLOR = '#f5a623';
+export const DEFAULT_MARKER_COLOR = '#0b84f3';
 
 const markerSchema = {
 	frame: {
@@ -33,6 +38,7 @@ const markerSchema = {
 		hiddenFromList: false,
 		keyframable: false,
 	},
+	durationInFrames: {...sequenceTimingSchema.durationInFrames, default: 1},
 	color: {
 		type: 'color',
 		default: DEFAULT_MARKER_COLOR,
@@ -45,12 +51,17 @@ const EMPTY_EFFECTS: readonly EffectDefinition<unknown>[] = [];
 
 const MarkerWithoutSchema: React.FC<
 	MarkerProps & {readonly controls: SequenceControls | undefined}
-> = ({frame, name, color, controls}) => {
+> = ({frame, durationInFrames = 1, name, color, controls}) => {
 	if (typeof frame !== 'number' || !Number.isFinite(frame)) {
 		throw new TypeError(
 			`The "frame" prop of <Marker /> must be a finite number, but got ${JSON.stringify(frame)}.`,
 		);
 	}
+
+	validateDurationInFrames(durationInFrames, {
+		component: 'of <Marker />',
+		allowFloats: false,
+	});
 
 	if (name !== undefined && typeof name !== 'string') {
 		throw new TypeError(
@@ -74,10 +85,10 @@ const MarkerWithoutSchema: React.FC<
 		const stack = controls ? getStackForControls(controls) : null;
 		const sequence: TSequence = {
 			type: 'sequence',
-			marker: {color: color ?? DEFAULT_MARKER_COLOR},
+			marker: {color: color ?? DEFAULT_MARKER_COLOR, durationInFrames},
 			id,
 			from: frame,
-			duration: 0,
+			duration: durationInFrames,
 			sequencePlaybackRate: 1,
 			trimBefore: null,
 			displayName: name ?? '',
@@ -107,7 +118,7 @@ const MarkerWithoutSchema: React.FC<
 			frozenFrame: null,
 		};
 		return () => sequence;
-	}, [color, controls, frame, id, name, parentId]);
+	}, [color, controls, durationInFrames, frame, id, name, parentId]);
 
 	const registration = useSequenceRegistration({
 		getSequence:

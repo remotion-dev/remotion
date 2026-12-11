@@ -19,10 +19,10 @@ import {
 	TimelineInPointer,
 	TimelineOutPointer,
 } from '../icons/timelineInOutPointer';
-import type {InOutValue, TimelineInOutContextValue} from '../state/in-out';
 import {
 	useTimelineInOutFramePosition,
 	useTimelineSetInOutFramePosition,
+	useToggleTimelineInOutPoint,
 } from '../state/in-out';
 import {ActionTooltip} from './ActionTooltip';
 import {ControlButton} from './ControlButton';
@@ -42,8 +42,6 @@ export const inOutHandles = createRef<{
 	clearMarks: () => void;
 }>();
 
-export const defaultInOutValue: InOutValue = {inFrame: null, outFrame: null};
-
 export const TimelineInOutPointToggle: React.FC = () => {
 	const inShortcut = useKeyboardShortcutLabel('setInPoint');
 	const outShortcut = useKeyboardShortcutLabel('setOutPoint');
@@ -51,6 +49,7 @@ export const TimelineInOutPointToggle: React.FC = () => {
 	const outAriaShortcut = useKeyboardShortcutAriaKeyShortcuts('setOutPoint');
 	const shortcutsDisabled = areKeyboardShortcutsDisabled();
 	const {inFrame, outFrame} = useTimelineInOutFramePosition();
+	const togglePoint = useToggleTimelineInOutPoint();
 	const {setInAndOutFrames} = useTimelineSetInOutFramePosition();
 	const videoConfig = Internals.useUnsafeVideoConfig();
 	const keybindings = useKeybinding();
@@ -77,168 +76,16 @@ export const TimelineInOutPointToggle: React.FC = () => {
 
 	const onInMark = useCallback(
 		(e: KeyboardEvent | React.MouseEvent | null) => {
-			if (!videoConfig) {
-				return null;
-			}
-
-			if (e?.shiftKey) {
-				setInAndOutFrames((prev) => {
-					return {
-						...prev,
-						[videoConfig.id]: {
-							...(prev[videoConfig.id] ?? defaultInOutValue),
-							inFrame: null,
-						},
-					};
-				});
-				return null;
-			}
-
-			setInAndOutFrames((prev): TimelineInOutContextValue => {
-				const prevOut = prev[videoConfig.id]?.outFrame;
-				const biggestPossible =
-					prevOut === undefined || prevOut === null ? Infinity : prevOut - 1;
-				const selected = Math.min(getCurrentFrame(), biggestPossible);
-
-				if (selected === 0) {
-					return {
-						...prev,
-						[videoConfig.id]: {
-							...(prev[videoConfig.id] ?? defaultInOutValue),
-							inFrame: null,
-						},
-					};
-				}
-
-				const prevIn = prev[videoConfig.id]?.inFrame;
-				if (prevIn !== null && prevIn !== undefined) {
-					// Disable if already at this position
-					if (prevIn === selected) {
-						return {
-							...prev,
-							[videoConfig.id]: {
-								...(prev[videoConfig.id] ?? defaultInOutValue),
-								inFrame: null,
-							},
-						};
-					}
-				}
-
-				return {
-					...prev,
-					[videoConfig.id]: {
-						...(prev[videoConfig.id] ?? defaultInOutValue),
-						inFrame: selected,
-					},
-				};
-			});
+			togglePoint('inFrame', e?.shiftKey ? null : getCurrentFrame());
 		},
-		[getCurrentFrame, setInAndOutFrames, videoConfig],
-	);
-
-	const clearInMark = useCallback(
-		(e: React.MouseEvent) => {
-			if (!videoConfig) {
-				return null;
-			}
-
-			e.preventDefault();
-
-			setInAndOutFrames((f) => {
-				return {
-					...f,
-					[videoConfig.id]: {
-						...(f[videoConfig.id] ?? defaultInOutValue),
-						inFrame: null,
-					},
-				};
-			});
-		},
-		[setInAndOutFrames, videoConfig],
-	);
-
-	const clearOutMark = useCallback(
-		(e: React.MouseEvent | null) => {
-			if (!videoConfig) {
-				return null;
-			}
-
-			e?.preventDefault();
-
-			setInAndOutFrames((f) => {
-				return {
-					...f,
-					[videoConfig.id]: {
-						...(f[videoConfig.id] ?? defaultInOutValue),
-						outFrame: null,
-					},
-				};
-			});
-		},
-		[setInAndOutFrames, videoConfig],
+		[getCurrentFrame, togglePoint],
 	);
 
 	const onOutMark = useCallback(
 		(e: KeyboardEvent | React.MouseEvent | null) => {
-			if (!videoConfig) {
-				return null;
-			}
-
-			if (e?.shiftKey) {
-				setInAndOutFrames((f) => {
-					return {
-						...f,
-						[videoConfig.id]: {
-							...(f[videoConfig.id] ?? defaultInOutValue),
-							outFrame: null,
-						},
-					};
-				});
-				return;
-			}
-
-			setInAndOutFrames((prev) => {
-				const prevInFrame = prev[videoConfig.id]?.inFrame;
-				const smallestPossible =
-					prevInFrame === null || prevInFrame === undefined
-						? -Infinity
-						: prevInFrame + 1;
-				const selected = Math.max(getCurrentFrame(), smallestPossible);
-
-				if (selected === videoConfig.durationInFrames - 1) {
-					return {
-						...prev,
-						[videoConfig.id]: {
-							...(prev[videoConfig.id] ?? defaultInOutValue),
-							outFrame: null,
-						},
-					};
-				}
-
-				const prevOut = prev[videoConfig.id]?.outFrame;
-
-				if (prevOut !== null && prevOut !== undefined) {
-					if (prevOut === selected) {
-						return {
-							...prev,
-							[videoConfig.id]: {
-								...(prev[videoConfig.id] ?? defaultInOutValue),
-								outFrame: null,
-							},
-						};
-					}
-				}
-
-				return {
-					...prev,
-					[videoConfig.id]: {
-						...(prev[videoConfig.id] ?? defaultInOutValue),
-						outFrame: selected,
-					},
-				};
-			});
+			togglePoint('outFrame', e?.shiftKey ? null : getCurrentFrame());
 		},
-		[getCurrentFrame, setInAndOutFrames, videoConfig],
+		[getCurrentFrame, togglePoint],
 	);
 
 	const confId = videoConfig?.id;
@@ -315,7 +162,10 @@ export const TimelineInOutPointToggle: React.FC = () => {
 					}
 					style={buttonStyle}
 					onClick={onInMark}
-					onContextMenu={clearInMark}
+					onContextMenu={(event) => {
+						event.preventDefault();
+						togglePoint('inFrame', null);
+					}}
 					disabled={!videoConfig || isFirstFrame}
 				>
 					{(color) => (
@@ -340,7 +190,10 @@ export const TimelineInOutPointToggle: React.FC = () => {
 					}
 					style={buttonStyle}
 					onClick={onOutMark}
-					onContextMenu={clearOutMark}
+					onContextMenu={(event) => {
+						event.preventDefault();
+						togglePoint('outFrame', null);
+					}}
 					disabled={!videoConfig || isLastFrame}
 				>
 					{(color) => (

@@ -6,6 +6,7 @@ import type {NodeReference} from './node-references';
 
 export type CodemodMarker = NodeReference & {
 	frame: number | null;
+	durationInFrames: number | null;
 	name: string | null;
 	color: string | null;
 	location: {line: number; column: number} | null;
@@ -53,15 +54,24 @@ export const getMarkers = ({
 		const {props} = getNodeProps({
 			project,
 			node,
-			keys: ['frame', 'name', 'color'],
+			keys: ['frame', 'durationInFrames', 'name', 'color'],
 		});
-		const [frame, name, color] = [props.frame, props.name, props.color].map(
-			(prop) => (prop?.status === 'static' ? prop.codeValue : null),
-		);
+		const [frame, duration, name, color] = [
+			props.frame,
+			props.durationInFrames,
+			props.name,
+			props.color,
+		].map((prop) => (prop?.status === 'static' ? prop.codeValue : null));
 		return {
 			filePath: node.filePath,
 			nodePath: node.nodePath,
 			frame: typeof frame === 'number' ? frame : null,
+			durationInFrames:
+				duration === undefined
+					? 1
+					: typeof duration === 'number'
+						? duration
+						: null,
 			name: typeof name === 'string' ? name : null,
 			color: typeof color === 'string' ? color : null,
 			location: node.location,

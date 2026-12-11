@@ -54,6 +54,45 @@ const toCodemodValue = (value: unknown): CodemodValue => {
 	return value as CodemodValue;
 };
 
+export const createMarkerElement = ({
+	frame,
+	durationInFrames,
+	name,
+	color,
+}: {
+	frame: number;
+	durationInFrames: number;
+	name: string | null;
+	color: string | null;
+}) => {
+	if (typeof frame !== 'number' || !Number.isFinite(frame)) {
+		throw new Error('frame must be a finite number');
+	}
+
+	if (!Number.isInteger(durationInFrames) || durationInFrames < 1) {
+		throw new Error('durationInFrames must be a positive integer');
+	}
+
+	if (name !== null && typeof name !== 'string') {
+		throw new Error('name must be a string or null');
+	}
+
+	if (color !== null && (typeof color !== 'string' || color.trim() === '')) {
+		throw new Error('color must be a non-empty string or null');
+	}
+
+	return createElement({
+		component: 'Marker',
+		importPath: 'remotion',
+		props: {
+			frame,
+			...(durationInFrames === 1 ? {} : {durationInFrames}),
+			...(name === null ? {} : {name}),
+			...(color === null ? {} : {color}),
+		},
+	});
+};
+
 /**
  * Translates a Studio insertion request for text, a solid, asset, component or
  * marker into an element for `addElement()`. SVG markup and compositions keep using
@@ -106,14 +145,11 @@ export const createElementFromInsertable = ({
 			props: from === null ? {} : {from},
 		});
 	} else if (element.type === 'marker') {
-		inner = createElement({
-			component: 'Marker',
-			importPath: 'remotion',
-			props: {
-				frame: from ?? 0,
-				...(element.name === null ? {} : {name: element.name}),
-				...(element.color === null ? {} : {color: element.color}),
-			},
+		inner = createMarkerElement({
+			frame: from ?? 0,
+			durationInFrames: element.durationInFrames ?? 1,
+			name: element.name,
+			color: element.color,
 		});
 	} else if (element.type === 'solid') {
 		inner = createElement({

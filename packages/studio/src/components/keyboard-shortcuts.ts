@@ -35,7 +35,7 @@ export const defaultKeyboardShortcuts: Record<
 	readonly StudioKeyboardShortcut[]
 > = {
 	playPause: [{key: 'Space'}],
-	toggleMute: [{key: 'm', shift: false}],
+	toggleMute: [],
 	toggleLoop: [{key: 'l', shift: true}],
 	jumpToBeginning: [{key: 'a'}],
 	jumpToEnd: [{key: 'e'}],
@@ -64,7 +64,7 @@ export const defaultKeyboardShortcuts: Record<
 	setInPoint: [{key: 'i'}],
 	setOutPoint: [{key: 'o', shift: false}],
 	clearInOutPoints: [{key: 'x'}],
-	addMarker: [{key: 'b'}],
+	addMarker: [{key: 'm', shift: false}],
 	zoomIn: [{key: '+', shift: true}, {key: '+'}],
 	zoomOut: [{key: '-'}],
 	resetZoom: [{key: '0'}],
@@ -348,6 +348,13 @@ export const getKeyboardShortcutLabel = (
 	getKeyboardShortcutsForAction(action)
 		.map((value) => formatKeyboardShortcut(value).join('+'))
 		.join(' / ');
+
+export const getPrimaryKeyboardShortcutLabel = (
+	action: StudioKeyboardShortcutAction,
+): string | null => {
+	const [primary] = getKeyboardShortcutsForAction(action);
+	return primary ? formatKeyboardShortcut(primary).join('+') : null;
+};
 
 export const getKeyboardShortcutAriaKeyShortcuts = (
 	action: StudioKeyboardShortcutAction,

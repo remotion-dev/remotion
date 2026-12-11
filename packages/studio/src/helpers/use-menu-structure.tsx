@@ -4,7 +4,7 @@ import type {ResolvedStackLocation, _InternalTypes} from 'remotion';
 import {Internals} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 import {restartStudio} from '../api/restart-studio';
-import {addMarkerHandle} from '../components/AddMarkerButton';
+import {addMarkerHandle} from '../components/AddMarkerShortcut';
 import {askAiModalRef} from '../components/AskAiModal';
 import {callApi} from '../components/call-api';
 import {getCompositionMenuItems} from '../components/composition-menu-items';

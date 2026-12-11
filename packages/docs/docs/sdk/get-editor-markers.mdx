@@ -63,6 +63,10 @@ An array of `EditorMarker` objects, ordered by frame. Each entry has the followi
 
 The marked frame in composition frames. The start of an enclosing [`<Sequence>`](/docs/sequence) is added. May be fractional or lie outside the composition.
 
+### durationInFrames
+
+The duration in frames of the enclosing sequence, before applying its playback rate. Defaults to `1`.
+
 ### name
 
 The [`name`](/docs/marker#name) of the marker, or `null` if it has none.
@@ -80,7 +84,7 @@ To edit it, pass its file and node path to [`updateMarker()`](/docs/codemods/upd
 
 ## Markers in a layer list
 
-A marker is part of [`controller.timeline`](/docs/sdk/create-editor-controller#timeline) like other tracks. It has a duration of `0` and `sequence.showInTimeline` is `false`.  
+A marker is part of [`controller.timeline`](/docs/sdk/create-editor-controller#timeline) like other tracks. Its `sequence.showInTimeline` is `false`.
 Skip tracks where `sequence.marker` is set when you list layers.
 
 ## Compatibility

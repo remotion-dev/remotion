@@ -7,6 +7,7 @@ export type UpdateMarkerOptions<Project extends CodemodProject> = {
 	project: Project;
 	marker: NodeReference;
 	frame?: number;
+	durationInFrames?: number | null;
 	name?: string | null;
 	color?: string | null;
 	prettierConfigOverride?: Record<string, unknown> | null;
@@ -16,6 +17,7 @@ export const updateMarker = <Project extends CodemodProject>({
 	project,
 	marker,
 	frame,
+	durationInFrames,
 	name,
 	color,
 	prettierConfigOverride,
@@ -25,6 +27,14 @@ export const updateMarker = <Project extends CodemodProject>({
 		(typeof frame !== 'number' || !Number.isFinite(frame))
 	) {
 		throw new Error('frame must be a finite number');
+	}
+
+	if (
+		durationInFrames !== undefined &&
+		durationInFrames !== null &&
+		(!Number.isInteger(durationInFrames) || durationInFrames < 1)
+	) {
+		throw new Error('durationInFrames must be a positive integer or null');
 	}
 
 	if (name !== undefined && name !== null && typeof name !== 'string') {
@@ -39,8 +49,15 @@ export const updateMarker = <Project extends CodemodProject>({
 		throw new Error('color must be a non-empty string or null');
 	}
 
-	if (frame === undefined && name === undefined && color === undefined) {
-		throw new Error('Expected at least one of frame, name or color');
+	if (
+		frame === undefined &&
+		durationInFrames === undefined &&
+		name === undefined &&
+		color === undefined
+	) {
+		throw new Error(
+			'Expected at least one of frame, durationInFrames, name or color',
+		);
 	}
 
 	assertMarkers({project, markers: [marker]});
@@ -49,6 +66,9 @@ export const updateMarker = <Project extends CodemodProject>({
 		node: marker,
 		props: {
 			...(frame === undefined ? {} : {frame}),
+			...(durationInFrames === undefined
+				? {}
+				: {durationInFrames: durationInFrames ?? undefined}),
 			...(name === undefined ? {} : {name: name ?? undefined}),
 			...(color === undefined ? {} : {color: color ?? undefined}),
 		},

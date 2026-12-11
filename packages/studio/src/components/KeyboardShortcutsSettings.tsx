@@ -359,7 +359,7 @@ export const KeyboardShortcutsSettings: React.FC<{
 														},
 													]
 												: []),
-											...(configuredShortcuts[shortcut.actionId] !== null
+											...(shortcutValues.length > 0
 												? [
 														{
 															id: 'disable-shortcut',
