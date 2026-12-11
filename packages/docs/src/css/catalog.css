@@ -5,7 +5,6 @@
 	--catalog-muted-color: #59616d;
 	--catalog-divider: rgb(17 24 39 / 10%);
 	--catalog-hover: rgb(17 24 39 / 4%);
-	--catalog-selected: rgb(17 24 39 / 8%);
 	--catalog-category-indent: 30px;
 	--doc-sidebar-width: 254px;
 	--ifm-background-color: var(--catalog-background);
@@ -19,7 +18,6 @@
 	--catalog-muted-color: #afb5bf;
 	--catalog-divider: rgb(255 255 255 / 10%);
 	--catalog-hover: rgb(255 255 255 / 6%);
-	--catalog-selected: rgb(255 255 255 / 10%);
 }
 
 .catalog-layout main {
@@ -71,7 +69,7 @@
 
 .catalog-sidebar-root > .menu__list {
 	margin: 8px 0 0;
-	padding-left: 0;
+	padding-left: var(--catalog-category-indent);
 }
 
 .catalog-sidebar-root .menu__list-item {
@@ -88,19 +86,10 @@
 	color: var(--ifm-font-color-base);
 }
 
-.catalog-layout .menu .elements-sidebar-category > .menu__link {
-	margin-left: var(--catalog-category-indent);
-}
-
-.catalog-layout .menu .elements-sidebar-category > .menu__link:hover {
+.catalog-sidebar-root > .menu__list > .menu__list-item > .menu__link:hover,
+.catalog-sidebar-root > .menu__list > .menu__list-item > .menu__link--active {
+	background: var(--catalog-hover);
 	color: var(--ifm-font-color-base);
-}
-
-.catalog-layout .menu .elements-sidebar-category > .menu__link--active {
-	background: var(--catalog-selected);
-	box-shadow: inset 3px 0 0 var(--ifm-color-primary);
-	color: var(--ifm-font-color-base);
-	font-weight: 500;
 }
 
 @media (max-width: 996px) {
