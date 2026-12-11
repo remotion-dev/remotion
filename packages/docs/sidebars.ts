@@ -2170,7 +2170,6 @@ const sidebars: SidebarsConfig = {
 				'browser-bundler/load-browser-bundle',
 				'browser-bundler/create-browser-bundle-runtime',
 				'browser-bundler/get-browser-composition',
-				'browser-bundler/create-browser-composition-observer',
 			],
 		},
 	],
