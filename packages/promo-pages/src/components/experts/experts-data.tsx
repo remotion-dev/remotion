@@ -252,7 +252,11 @@ export const experts: Expert[] = [
 				<a target={'_blank'} href="https://kommerz-videos.com/">
 					KOMMERZ
 				</a>
-				, a Zürich ad video studio built on Remotion. Get in touch!
+				, a Zürich ad video studio built on Remotion.{' '}
+				<a target={'_blank'} href="https://cal.com/rayblock">
+					Book a call
+				</a>
+				.
 			</div>
 		),
 	},
