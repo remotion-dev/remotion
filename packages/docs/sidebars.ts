@@ -2196,6 +2196,7 @@ const sidebars: SidebarsConfig = {
 				'sdk/optimistic-updates',
 				'sdk/selectable-items',
 				'sdk/assets',
+				'sdk/compositions',
 			],
 		},
 		{
