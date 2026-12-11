@@ -2195,6 +2195,7 @@ const sidebars: SidebarsConfig = {
 				'sdk/transitions',
 				'sdk/optimistic-updates',
 				'sdk/selectable-items',
+				'sdk/assets',
 			],
 		},
 		{

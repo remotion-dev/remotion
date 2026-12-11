@@ -8004,6 +8004,15 @@ export const articles = [
 		slug: 'sdk/applying-changes',
 	},
 	{
+		id: 'sdk/assets',
+		title: 'Assets',
+		relativePath: 'docs/sdk/assets.mdx',
+		compId: 'articles-docs-sdk-assets',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/assets',
+	},
+	{
 		id: 'sdk/canvas',
 		title: '<Canvas>',
 		relativePath: 'docs/sdk/canvas.mdx',
