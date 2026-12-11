@@ -44,6 +44,26 @@ const getReferencedTemplates = (svg: SVGSVGElement) => {
 	return templates;
 };
 
+// WebKit serializes `border-radius` together with `corner-shape` as `corner`
+// shorthands, which it cannot parse while `CSSCornersShorthandEnabled` is off.
+// Returns the style attribute with the declarations that would get lost
+// appended, or `null` if parsing the attribute again loses nothing.
+const getRepairedStyle = (element: Element) => {
+	const style = element.getAttribute('style');
+	if (!style?.includes('corner') || !('style' in element)) return null;
+	const declarations = element.style as CSSStyleDeclaration;
+	const reparsed = element.ownerDocument.createElement('div').style;
+	reparsed.cssText = style;
+	const parsed = new Set(reparsed);
+	const lost = Array.from(declarations)
+		.filter((property) => !parsed.has(property))
+		.map(
+			(property) =>
+				`${property}: ${declarations.getPropertyValue(property)}${declarations.getPropertyPriority(property) ? ' !important' : ''};`,
+		);
+	return lost.length === 0 ? null : [style, ...lost].join(' ');
+};
+
 const drawableBySvg = new WeakMap<
 	SVGSVGElement,
 	{
@@ -106,7 +126,8 @@ export const turnSvgIntoDrawable = (
 		child.child.style.setProperty('opacity', child.opacity, 'important');
 	}
 
-	const originalStyle = svg.getAttribute('style');
+	// Restoring the attribute makes the browser parse it again.
+	const originalStyle = getRepairedStyle(svg) ?? svg.getAttribute('style');
 	const originalWidth = svg.getAttribute('width');
 	const originalHeight = svg.getAttribute('height');
 	const needsExplicitDimensions =
@@ -138,6 +159,11 @@ export const turnSvgIntoDrawable = (
 	svg.style.marginBottom = '0';
 	svg.style.fill = fill;
 	svg.style.color = color;
+	// The image document only sees the style attributes, not the parsed styles.
+	const repairedStyles = [svg, ...svg.querySelectorAll('[style]')].map(
+		getRepairedStyle,
+	);
+	const hasRepairedStyles = repairedStyles.some((style) => style !== null);
 	// CSSStyleSheet.disabled is runtime state and is not serialized as markup.
 	// Neutralize rules only in a clone, preserving nodes for structural selectors.
 	const styles = svg.querySelectorAll('style');
@@ -147,9 +173,22 @@ export const turnSvgIntoDrawable = (
 	// External stylesheet rules disappear when the SVG becomes an image.
 	// Preserve resolved font selection without mutating mounted text elements.
 	const svgForSerialization =
-		textStyles.length === 0 && embeddedFontStyle === null && !hasDisabledStyles
+		textStyles.length === 0 &&
+		embeddedFontStyle === null &&
+		!hasDisabledStyles &&
+		!hasRepairedStyles
 			? svg
 			: (svg.cloneNode(true) as SVGSVGElement);
+	if (hasRepairedStyles) {
+		[
+			svgForSerialization,
+			...svgForSerialization.querySelectorAll('[style]'),
+		].forEach((element, index) => {
+			const style = repairedStyles[index];
+			if (style !== null) element.setAttribute('style', style);
+		});
+	}
+
 	if (hasDisabledStyles) {
 		const clonedStyles = svgForSerialization.querySelectorAll('style');
 		for (let i = 0; i < styles.length; i++) {
