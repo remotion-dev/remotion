@@ -33,7 +33,6 @@ import {
 	staticFile,
 	useCurrentFrame,
 	useDelayRender,
-	Marker,
 } from 'remotion';
 
 export const COMMITTED_HOLDS_WIDTH = 1280;
@@ -397,33 +396,29 @@ const Panel = () => {
 export const CommittedRenderHolds = () => {
 	const frame = useCurrentFrame();
 	return (
-		<>
-			<AbsoluteFill
-				style={{background: '#0b1020', fontFamily: 'Arial, sans-serif'}}
+		<AbsoluteFill
+			style={{background: '#0b1020', fontFamily: 'Arial, sans-serif'}}
+		>
+			<div
+				style={{
+					position: 'absolute',
+					left: 20,
+					top: 20,
+					color: 'white',
+					fontSize: 26,
+				}}
 			>
-				<div
-					style={{
-						position: 'absolute',
-						left: 20,
-						top: 20,
-						color: 'white',
-						fontSize: 26,
-					}}
+				Committed render holds · frame {frame} · mount at 6 / 30 / 54
+			</div>
+			{COMMITTED_HOLDS_MOUNTS.map((from) => (
+				<Sequence
+					key={from}
+					from={from}
+					durationInFrames={COMMITTED_HOLDS_VISIBLE_DURATION}
 				>
-					Committed render holds · frame {frame} · mount at 6 / 30 / 54
-				</div>
-				{COMMITTED_HOLDS_MOUNTS.map((from) => (
-					<Sequence
-						key={from}
-						from={from}
-						durationInFrames={COMMITTED_HOLDS_VISIBLE_DURATION}
-					>
-						<SuspendedPanel />
-					</Sequence>
-				))}
-			</AbsoluteFill>
-			<Marker from={54} color={'#887047'} />
-			<Marker from={22} />
-		</>
+					<SuspendedPanel />
+				</Sequence>
+			))}
+		</AbsoluteFill>
 	);
 };
