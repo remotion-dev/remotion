@@ -5,9 +5,7 @@ sidebar_label: Move and trim limits
 crumb: SDK
 ---
 
-The SDK does not compute how far a layer can be moved or trimmed. A trim handle or a move gesture in a timeline is a control that your application renders, so it [does not go through the SDK](/docs/sdk/applying-changes#where-the-sdk-reports-changes). Your application clamps the value before it previews it with [`controller.optimisticValues.set()`](/docs/sdk/create-editor-controller#set) and writes it with a codemod such as [`updateNodeProps()`](/docs/codemods/update-node-props).
-
-A move changes the `from` prop of the layer. Trimming the end changes `durationInFrames`. Trimming the start changes `from` and `durationInFrames`, and `trimBefore` of a video or audio layer.
+The SDK does not stop a user from moving or trimming a layer too far, for example past the end of the composition or beyond the end of a video file. In a timeline, the move and trim handles are controls of your application, so your application limits the value before it previews and saves it.
 
 :::warning
 
@@ -15,72 +13,64 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 :::
 
+## What moving and trimming change
+
+| Gesture              | Props that change                                                         |
+| -------------------- | ------------------------------------------------------------------------- |
+| Move a layer in time | `from`                                                                    |
+| Trim the end         | `durationInFrames`                                                        |
+| Trim the start       | `from` and `durationInFrames`, and `trimBefore` of a video or audio layer |
+
+Save them with [`updateNodeProps()`](/docs/codemods/update-node-props), as on [Turning changes into code](/docs/sdk/applying-changes).
+
 ## Where the limits come from
 
-[`controller.timeline.getSnapshot()`](/docs/sdk/create-editor-controller#timeline) returns one entry per mounted layer, of type `TimelineTrackData` and called `track` below. This is separate from the [`<Track>`](/docs/track) component, which groups layers into a row. `track.sequence.from` and `track.sequence.duration` are the visible range of the layer in composition frames.
+A [layer](/docs/sdk/layers) is called `track` below. `track.sequence.from` and `track.sequence.duration` are the frames of the composition in which it is visible.
 
-- Composition edge: a layer ends at or before the `durationInFrames` of the composition.
-- Parent edge: a layer stays within `track.parentVisibleStart` and `track.parentVisibleEnd`, the visible range of its parent in composition frames. For a layer at the top level, `parentVisibleStart` is `0` and `parentVisibleEnd` is `null`.
-- Adjacent clip: a clip on a `<Track>` stays between its neighbours on that row. The SDK does not reject overlapping clips, so a move stops at a neighbour only if your application clamps it.
-
-`track.sequence.timelineTrack` is unset unless the layer is inside a `<Track>`, [`<Series>`](/docs/series) or [`<TransitionSeries>`](/docs/transitions/transitionseries). Its `id` identifies the row. The row is a `<Track>` if an entry with the same `timelineTrack.id` has `timelineTrack.role` set to `'track'` and `sequence.controls?.componentIdentity` set to `'dev.remotion.remotion.Track'`. Entries with that `id` and the role `'clip'` are the clips on the row. `<Series>` and `<TransitionSeries>` position their clips themselves, so their clips are not clamped against each other.
-
-## Start and end of the media
-
-The SDK does not know how long a video or audio file is. For entries where `sequence.type` is `'video'` or `'audio'`, read the duration of `sequence.src` yourself, for example with [`computeDuration()` of Mediabunny](/docs/mediabunny/metadata), and multiply it by the `fps` of the composition.
-
-Clamp the props of the layer so that `trimBefore + durationInFrames` stays at or below that number, and `trimBefore` at or above `0`. Read the props from `track.sequence.controls.runtimeValues`. An unset `trimBefore` is `0`. The `durationInFrames` of a video or audio layer counts frames of the media, so the layer is visible for `durationInFrames / playbackRate` frames.
-
-This limit does not apply when the layer has `loop` set.
+| Limit                               | Where to read it                                                                                                          |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| The composition                     | `0` and the `durationInFrames` of the composition                                                                         |
+| The enclosing layer                 | `track.parentVisibleStart` and `track.parentVisibleEnd`. For a layer at the top level they are `0` and `null`.            |
+| The neighbours in the same row      | The layers with the same `track.sequence.timelineTrack.id`, see [Rows of a timeline](/docs/sdk/layers#rows-of-a-timeline) |
+| The length of a video or audio file | Not known to the SDK, see [below](#the-length-of-the-media)                                                               |
 
 ## Example
 
-This function returns the earliest start and the latest end of a clip in composition frames, and how far it can be moved to the left and to the right.
+This function returns how many frames a layer can be moved to the left and to the right, limited by the composition and the enclosing layer:
 
-```ts title="get-move-range.ts"
+```ts twoslash title="get-move-range.ts"
+// @moduleResolution: bundler
 import type {TimelineTrackData} from '@remotion/sdk';
 
-export const getMoveRange = (track: TimelineTrackData, tracks: readonly TimelineTrackData[], compositionDurationInFrames: number) => {
+export const getMoveRange = (track: TimelineTrackData, compositionDurationInFrames: number) => {
   const start = track.sequence.from;
   const end = start + track.sequence.duration;
 
-  let earliestStart = track.parentVisibleStart;
-  let latestEnd = Math.min(compositionDurationInFrames, track.parentVisibleEnd ?? Infinity);
-
-  const row = track.sequence.timelineTrack;
-  const isOnTrack = row?.role === 'clip' && tracks.some((item) => item.sequence.timelineTrack?.id === row.id && item.sequence.timelineTrack.role === 'track' && item.sequence.controls?.componentIdentity === 'dev.remotion.remotion.Track');
-
-  if (isOnTrack) {
-    for (const other of tracks) {
-      const otherRow = other.sequence.timelineTrack;
-      if (other.sequence.id === track.sequence.id || otherRow?.id !== row.id || otherRow.role !== 'clip' || (!other.sequence.showInTimeline && other.sequence.type === 'sequence') || other.sequence.duration <= 0) {
-        continue;
-      }
-
-      if (other.sequence.from < start) {
-        earliestStart = Math.max(earliestStart, other.sequence.from + other.sequence.duration);
-      } else {
-        latestEnd = Math.min(latestEnd, other.sequence.from);
-      }
-    }
-  }
+  const earliestStart = track.parentVisibleStart;
+  const latestEnd = Math.min(compositionDurationInFrames, track.parentVisibleEnd ?? Infinity);
 
   return {
-    earliestStart,
-    latestEnd,
     minDelta: earliestStart - start,
     maxDelta: latestEnd - end,
   };
 };
 ```
 
-`tracks` is the snapshot of `controller.timeline`. The same bounds apply to trimming: the start of a clip stays at or after `earliestStart`, and its end at or before `latestEnd`.
+Clamp the distance of the drag to this range before previewing it with an [optimistic value](/docs/sdk/optimistic-updates) and before saving it.
 
-The bounds are in composition frames. A parent with a `playbackRate` other than `1` changes how many of its frames fit in one composition frame, and `track.keyframePlaybackRate` is the combined rate of all parents. Multiply a delta in composition frames by it before adding it to `from` or `durationInFrames`. If the layer has a `playbackRate` of its own, its `durationInFrames` counts its own frames, so multiply the delta for `durationInFrames` by that rate too.
+- The same bounds apply to trimming: the start of a layer stays at or after `earliestStart`, its end at or before `latestEnd`.
+- To stop a layer at its neighbours, also limit the range by the end of the layer before it and the start of the layer after it in the same row. The SDK does not do this.
+- The range is in frames of the composition. If the layer or a layer around it has a `playbackRate` other than `1`, one frame of the composition is not one frame of the layer, and the distance has to be converted.
+
+## The length of the media
+
+A video or audio layer cannot show more than its file contains, but the SDK does not know how long the file is. Read the duration of `track.sequence.src` yourself, for example with [Mediabunny](/docs/mediabunny/metadata), and multiply it by the frame rate of the composition.
+
+Then keep `trimBefore + durationInFrames` at or below this number of frames, and `trimBefore` at or above `0`. This limit does not apply to a layer that loops.
 
 ## See also
 
+- [Layers](/docs/sdk/layers)
 - [Turning changes into code](/docs/sdk/applying-changes)
-- [`controller.timeline`](/docs/sdk/create-editor-controller#timeline)
-- [`<Track>`](/docs/track)
+- [Optimistic updates](/docs/sdk/optimistic-updates)
 - [Getting metadata from a video](/docs/mediabunny/metadata)
