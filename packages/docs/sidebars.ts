@@ -2197,6 +2197,7 @@ const sidebars: SidebarsConfig = {
 				'sdk/assets',
 				'sdk/compositions',
 				'sdk/fonts',
+				'sdk/undo-redo',
 			],
 		},
 		{
