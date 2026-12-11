@@ -6,7 +6,7 @@ crumb: SDK
 
 [`controller.timeline`](/docs/sdk/create-editor-controller#timeline) reports the layers of the composition as a flat, ordered list. An application builds its layer list or timeline from it: it decides which layers to show, how to arrange them, and which actions each layer offers.
 
-One entry of the list is a `TimelineTrackData`. Despite the name, it is one layer and not a row of a timeline.
+One entry of the list has the type `TimelineTrackData`. Despite the name, it is one layer and not a row of a timeline. The code examples on this page call it `track`.
 
 :::warning
 
@@ -46,9 +46,21 @@ The list follows the order of the JSX. A layer is followed by the layers nested 
 
 - `track.depth` is the nesting level, for indenting a nested layer.
 - `track.sequence.parent` is the `sequence.id` of the enclosing layer, or `null`.
-- `track.sequence.timelineTrack` is set for layers inside a [`<Track>`](/docs/track) and has the `id` and `name` of that `<Track>`.
 
-The SDK does not arrange layers in the rows of a timeline. To place several layers in one row, group them by `timelineTrack.id`.
+## Rows of a timeline
+
+The SDK does not arrange layers in the rows of a timeline. Your application decides which layers share a row.
+
+The code of a composition can say which layers belong in one row by wrapping them in a [`<Track>`](/docs/track), a component of Remotion:
+
+```tsx title="src/Video.tsx"
+<Track name="Scenes">
+  <Video src="https://example.com/intro.mp4" durationInFrames={60} />
+  <Video src="https://example.com/outro.mp4" from={60} durationInFrames={90} />
+</Track>
+```
+
+Both videos are layers. Each one has `track.sequence.timelineTrack` set, with the `id` and the `name` of the `<Track>`. To show them in one row labeled "Scenes", group the layers by `timelineTrack.id`. A layer outside a `<Track>` has no `timelineTrack`.
 
 ## Identifying a layer
 
