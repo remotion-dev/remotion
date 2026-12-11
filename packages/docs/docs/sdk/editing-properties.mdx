@@ -1,0 +1,123 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-editing-properties.png
+title: Editing the properties of an element
+sidebar_label: Editing properties
+crumb: SDK
+---
+
+The SDK reports which props a layer has. It does not render an inspector. Your application renders the fields and writes the new value into the source code with [`@remotion/codemods`](/docs/codemods).
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+This page builds a color field for a [`<Solid>`](/docs/solid).
+
+## Step 1: List the editable props
+
+Every track of [`controller.timeline`](/docs/sdk/create-editor-controller#timeline) describes its editable props in [`sequence.controls.schema`](/docs/sdk/create-editor-controller#sequencecontrols).
+
+```ts twoslash title="get-fields.ts"
+// @moduleResolution: bundler
+import type {TimelineTrackData} from '@remotion/sdk';
+
+export const getFields = (track: TimelineTrackData) => {
+  const controls = track.sequence.controls;
+  if (!controls) {
+    return [];
+  }
+
+  return Object.entries(controls.schema).filter(([, field]) => field.type !== 'hidden');
+};
+```
+
+For a `<Solid>`, the list contains `color` with `type: 'color'` and `default: 'transparent'`. Render one control per [field type](/docs/interactivity-schema#field-types).
+
+`controls` is `null` for a component that has no schema. Wrap a custom component with [`Interactive.create()`](/docs/interactive-create) to give it one.
+
+## Step 2: Read the current value
+
+The schema does not contain the value that is written in the source. [`getNodeProps()`](/docs/codemods/get-node-props) reads it. It requires a layer that is [linked to its source](/docs/sdk/adding-to-your-app#link-layers-to-source-code).
+
+```ts twoslash title="get-color-status.ts"
+// @moduleResolution: bundler
+import {getNodeProps, type CodemodProject} from '@remotion/codemods';
+import type {TimelineTrackData} from '@remotion/sdk';
+
+export const getColorStatus = (project: CodemodProject, track: TimelineTrackData) => {
+  if (!track.nodePathInfo) {
+    return null;
+  }
+
+  const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
+  const {props} = getNodeProps({
+    project,
+    node: {filePath: absolutePath, nodePath},
+    keys: ['color'],
+  });
+  return props.color;
+};
+```
+
+The `status` of the result decides what the field shows:
+
+| `status`    | Meaning                                                         | Field                                                  |
+| ----------- | --------------------------------------------------------------- | ------------------------------------------------------ |
+| `static`    | `codeValue` is the value in the source, or `undefined` if unset | Editable. Show the `default` if unset.                 |
+| `computed`  | The value is an expression                                      | Read-only                                              |
+| `keyframed` | The value is animated                                           | Read-only. A static value would replace the animation. |
+
+## Step 3: Preview and save the value
+
+While the user picks a color, preview it with [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues). When the picker closes, write it with [`updateNodeProps()`](/docs/codemods/update-node-props).
+
+```ts twoslash title="color-field.ts"
+// @moduleResolution: bundler
+import type {EditorController} from '@remotion/sdk';
+import type {CodemodProject} from '@remotion/codemods';
+declare const controller: EditorController;
+declare const getProject: () => CodemodProject;
+declare const commit: (project: CodemodProject) => Promise<void>;
+// ---cut---
+import {applyCodemodChanges, updateNodeProps} from '@remotion/codemods';
+import type {TimelineTrackData} from '@remotion/sdk';
+
+export const previewColor = (track: TimelineTrackData, value: string) => {
+  if (track.nodePathInfo) {
+    controller.optimisticValues.set(track.nodePathInfo, 'color', {type: 'static', value});
+  }
+};
+
+export const commitColor = async (track: TimelineTrackData, value: string) => {
+  if (!track.nodePathInfo) {
+    return;
+  }
+
+  const project = getProject();
+  const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
+  const result = updateNodeProps({
+    project,
+    node: {filePath: absolutePath, nodePath},
+    updates: [{key: 'color', value, defaultValue: 'transparent'}],
+  });
+
+  await commit(applyCodemodChanges(project, result.changes));
+  controller.optimisticValues.clear(track.nodePathInfo);
+};
+```
+
+`getProject()` and `commit()` are functions of your application, as in [Turning changes into code](/docs/sdk/applying-changes#example).
+
+`defaultValue` is the `default` of the field. When the new value equals it, the codemod removes the prop from the source.
+
+If the user cancels, call `controller.optimisticValues.clear()` without saving.
+
+## See also
+
+- [Turning changes into code](/docs/sdk/applying-changes)
+- [`InteractivitySchema`](/docs/interactivity-schema)
+- [`getNodeProps()`](/docs/codemods/get-node-props)
+- [`updateNodeProps()`](/docs/codemods/update-node-props)
+- [`layer-inspector.tsx`](https://github.com/remotion-dev/remotion/blob/main/packages/template-sdk-starter/src/features/inspector/layer-inspector.tsx) in `template-sdk-starter`, an inspector built this way

@@ -1,4 +1,3 @@
-import {EditorInternals} from '@remotion/sdk';
 import React, {useContext} from 'react';
 import {areSequenceNodePathInfosEqual} from '../../helpers/are-sequence-node-path-infos-equal';
 import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
@@ -6,6 +5,7 @@ import {
 	TIMELINE_ITEM_BORDER_BOTTOM,
 	TIMELINE_PADDING,
 } from '../../helpers/timeline-layout';
+import {getKeyframeSegments} from './get-timeline-keyframes';
 import type {getTimelineKeyframes} from './get-timeline-keyframes';
 import {TimelineKeyframeDiamond} from './TimelineKeyframeDiamond';
 import {TimelineKeyframeEasingLine} from './TimelineKeyframeEasingLine';
@@ -15,8 +15,6 @@ import {
 	useTimelineRowHighlightBackground,
 } from './TimelineSelection';
 import {TimelineWidthContext} from './TimelineWidthProvider';
-
-const {getKeyframeSegments} = EditorInternals;
 
 const rowClipper: React.CSSProperties = {
 	boxSizing: 'border-box',
@@ -111,9 +109,19 @@ const areTimelineExpandedKeyframeRowPropsEqual = (
 		return false;
 	}
 
-	return prevProps.keyframes.every(
-		(keyframe, index) => keyframe.frame === nextProps.keyframes[index].frame,
-	);
+	return prevProps.keyframes.every((keyframe, index) => {
+		const next = nextProps.keyframes[index];
+		return (
+			keyframe.frame === next.frame &&
+			((!('sourceIndex' in keyframe) && !('sourceIndex' in next)) ||
+				('sourceIndex' in keyframe &&
+					'sourceIndex' in next &&
+					keyframe.sourceIndex === next.sourceIndex &&
+					'clockSegment' in keyframe &&
+					'clockSegment' in next &&
+					keyframe.clockSegment === next.clockSegment))
+		);
+	});
 };
 
 export const TimelineExpandedKeyframeRow = React.memo(

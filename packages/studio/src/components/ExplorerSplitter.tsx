@@ -12,7 +12,8 @@ export const ExplorerSplitter: React.FC<{
 	readonly readOnlyStudio: boolean;
 	readonly hideSidebar: boolean;
 	readonly children: React.ReactNode;
-}> = ({readOnlyStudio, hideSidebar, children}) => {
+	readonly header: React.ReactNode;
+}> = ({readOnlyStudio, hideSidebar, header, children}) => {
 	const {
 		leftSidebarOverlayOpen,
 		setSidebarCollapsedState,
@@ -27,6 +28,7 @@ export const ExplorerSplitter: React.FC<{
 
 	return (
 		<SplitterContainer
+			header={header}
 			width={null}
 			minFlex={0.15}
 			maxFlex={0.4}

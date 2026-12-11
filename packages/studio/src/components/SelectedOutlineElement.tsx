@@ -158,10 +158,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 
 			let originalLocation: ResolvedStackLocation | null = null;
 			try {
-				originalLocation = await getOriginalLocationFromStack(
-					stack,
-					'sequence',
-				);
+				originalLocation = await getOriginalLocationFromStack(stack);
 			} catch (err) {
 				showNotification((err as Error).message, 2000);
 			}

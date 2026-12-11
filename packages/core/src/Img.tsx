@@ -12,6 +12,7 @@ import type {ImageFit} from './calculate-image-fit.js';
 import {CanvasImage} from './canvas-image/index.js';
 import type {
 	CanvasImageCanvasProps,
+	CanvasImagePrivateProps,
 	CanvasImageProps,
 } from './canvas-image/props.js';
 import type {SequenceControls} from './CompositionManager.js';
@@ -526,7 +527,7 @@ const NativeImgInner: React.FC<NativeImgInnerProps> = ({
 				loop={loop}
 				durationInFrames={durationInFrames}
 				freeze={freeze}
-				_remotionInternalDocumentationLink="https://www.remotion.dev/docs/img"
+				documentationLink="https://www.remotion.dev/docs/img"
 				_remotionInternalIsMedia={isMedia}
 				_remotionInternalPremountDisplay={effectivePremountFor || null}
 				_remotionInternalPostmountDisplay={effectivePostmountFor || null}
@@ -546,9 +547,10 @@ const NativeImgInner: React.FC<NativeImgInnerProps> = ({
 };
 
 const CanvasImageWithPrivateProps = CanvasImage as React.ComponentType<
-	CanvasImageProps & {
-		readonly controls?: SequenceControls | undefined;
-	}
+	CanvasImageProps &
+		CanvasImagePrivateProps & {
+			readonly controls?: SequenceControls | undefined;
+		}
 >;
 
 export const imgSchema = {

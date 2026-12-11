@@ -415,6 +415,7 @@ const TimelineSplitter: React.FC<{readonly hasBeenCut: boolean}> = ({
 
 	return (
 		<SplitterContainer
+			header={null}
 			orientation="vertical"
 			width={width}
 			defaultFlex={0.2}
@@ -693,7 +694,7 @@ const TimelineInner: React.FC = () => {
 		canvasContent?.type === 'composition' ? canvasContent.compositionId : null,
 		compactSeries,
 	);
-	const {fastRefreshes} = useContext(FastRefreshContext);
+	const fastRefreshes = useContext(FastRefreshContext);
 	useLayoutEffect(() => {
 		reconcilePendingSequenceSplits({
 			tracks: timeline,

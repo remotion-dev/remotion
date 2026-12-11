@@ -115,6 +115,7 @@ test('computeEffectPropStatus reports keyframes for inline interpolated effect p
 
 	expect(result.props.amount).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -148,6 +149,7 @@ test('computeEffectPropStatus reports output for inline interpolated effect prop
 
 	expect(result.props.amount).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [

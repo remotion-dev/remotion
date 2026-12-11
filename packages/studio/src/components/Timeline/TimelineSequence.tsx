@@ -156,6 +156,10 @@ import {
 	useTimelineSequenceNaturalDuration,
 	useTimelineSequenceRegistry,
 } from './use-timeline-sequence-registry';
+import {
+	getStudioSequencePropStatus,
+	getTrackVolumeKeyframeRanges,
+} from './volume-callback-keyframes';
 
 const NEGATIVE_START_BORDER_WIDTH = 1;
 const EDGE_DRAG_HIGHLIGHT_WIDTH = 12;
@@ -1384,6 +1388,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			: undefined;
 	}, [propStatuses, nodePath]);
 	const volumeDragOverride = dragOverrides.volume;
+	const volumeKeyframeRanges = getTrackVolumeKeyframeRanges(s);
 	const waveformVolume = useMemo(() => {
 		if (volumeDragOverride?.type === 'static') {
 			return typeof volumeDragOverride.value === 'number'
@@ -1395,7 +1400,14 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			return volumeDragOverride.status;
 		}
 
-		const volumeStatus = propStatusesForOverride?.volume;
+		const volumeStatus = nodePath
+			? getStudioSequencePropStatus(
+					propStatuses,
+					nodePath,
+					'volume',
+					volumeKeyframeRanges,
+				)
+			: null;
 		if (volumeStatus?.status === 'static') {
 			return typeof volumeStatus.codeValue === 'number'
 				? volumeStatus.codeValue
@@ -1403,7 +1415,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 		}
 
 		return volumeStatus?.status === 'keyframed' ? volumeStatus : null;
-	}, [propStatusesForOverride?.volume, volumeDragOverride]);
+	}, [nodePath, propStatuses, volumeDragOverride, volumeKeyframeRanges]);
 	const durationCanUpdate = Boolean(
 		isStudioInteractivityEnabled() &&
 		propStatusesForOverride?.durationInFrames?.status === 'static',
@@ -2150,18 +2162,15 @@ const TimelineSequenceLayoutInner: React.FC<{
 	]);
 	const mediaVisible =
 		isMedia && visibleLayout !== null && visibleLayout.media !== null;
+	const volumeKeyframeRanges = getTrackVolumeKeyframeRanges(s);
 	const timelineVolume = useMemo(() => {
-		// Hidden clips keep their source state mounted, but do not need a waveform.
 		if (!mediaVisible) {
 			return {type: 'constant' as const, value: 1};
 		}
 
-		if (typeof waveformVolume === 'number' && Number.isFinite(waveformVolume)) {
-			return {type: 'constant' as const, value: Math.max(0, waveformVolume)};
-		}
-
 		return getTimelineVolume({
-			status: typeof waveformVolume === 'number' ? null : waveformVolume,
+			volume: waveformVolume,
+			volumeKeyframeRanges,
 			displayDurationInFrames,
 			firstDisplayFrame: s.from + (s.loopDisplay?.startOffset ?? 0),
 			keyframeDisplayOffset,
@@ -2174,6 +2183,7 @@ const TimelineSequenceLayoutInner: React.FC<{
 		mediaVisible,
 		s.from,
 		s.loopDisplay?.startOffset,
+		volumeKeyframeRanges,
 		waveformVolume,
 	]);
 	const mediaVisualizationStyle = useMemo((): React.CSSProperties => {

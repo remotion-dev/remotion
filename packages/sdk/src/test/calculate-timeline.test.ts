@@ -1,6 +1,7 @@
 import {expect, test} from 'bun:test';
 import type {TSequence} from 'remotion';
 import {createTimelineCalculator} from '../calculate-timeline';
+import {getTrackVolumeKeyframeRanges} from '../volume-keyframe-ranges';
 
 const makeSequence = ({
 	id,
@@ -132,6 +133,7 @@ test('retimed nested tracks use composition geometry and local media clocks', ()
 		playbackRate: 0.5,
 		mediaFrameAtSequenceZero: 5,
 		startMediaFrom: 5,
+		loopVolumeCurveBehavior: 'repeat',
 		frozenMediaFrame: null,
 		muted: false,
 		loopDisplay: {durationInFrames: 30, startOffset: 0, numberOfTimes: 6},
@@ -162,4 +164,11 @@ test('retimed nested tracks use composition geometry and local media clocks', ()
 		mediaTrack.sequence.playbackRate * mediaTrack.sequence.sequencePlaybackRate,
 	).toBe(1.5);
 	expect(mediaTrack.sequence).not.toHaveProperty('volume');
+	const getRanges = getTrackVolumeKeyframeRanges(mediaTrack.sequence)!;
+	const ranges = getRanges();
+	expect(ranges.map(({source}) => source)).toEqual([0, 0, 0, 0, 0]);
+	expect(ranges[0].from).toBe(26);
+	expect(ranges[0].end).toBeCloseTo(26 + (30 - 8) / 3);
+	expect(ranges[0].rate).toBe(3);
+	expect(getRanges()).toBe(ranges);
 });

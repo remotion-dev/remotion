@@ -24,11 +24,13 @@ import {
 } from 'remotion';
 import {useMaxMediaCacheSize, useRenderMediaCache} from '../caches';
 import {applyVolume} from '../convert-audiodata/apply-volume';
+import {getAudioRenderDuration} from '../get-audio-render-duration';
 import {frameForVolumeProp} from '../looped-frame';
 import {type MediaOnError, callOnErrorAndResolve} from '../on-error';
 import {ProResDecoderNotEnabledError} from '../prores-error';
 import type {MediaRequestInit} from '../request-init';
 import {useRenderAssetId} from '../use-render-asset-id';
+import {useValidateConstantMediaProps} from '../use-validate-constant-media-props';
 import {extractFrameViaBroadcastChannel} from '../video-extraction/extract-frame-via-broadcast-channel';
 import type {
 	FallbackOffthreadVideoProps,
@@ -111,6 +113,16 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	const sampleRate = audioContext?.sampleRate ?? 48000;
 	const frame = useCurrentFrame();
 	const absoluteFrame = Internals.useTimelinePosition();
+	useValidateConstantMediaProps({
+		component: 'Video',
+		src,
+		props: {
+			playbackRate,
+			toneFrequency,
+			preservePitch,
+			loopVolumeCurveBehavior,
+		},
+	});
 
 	const {fps} = useVideoConfig();
 	const {registerRenderAsset, unregisterRenderAsset} = useContext(
@@ -126,6 +138,11 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	const id = useRenderAssetId('video', src, toneFrequency);
 
 	const environment = useRemotionEnvironment();
+	const durationInSeconds = getAudioRenderDuration({
+		fps,
+		frame,
+		sequence: sequenceContext,
+	});
 	const {delayRender, continueRender, cancelRender} = useDelayRender();
 
 	const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -167,7 +184,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	});
 
 	const maxCacheSize = useMaxMediaCacheSize(logLevel);
-	const mediaCache = useRenderMediaCache(logLevel);
+	const mediaCache = useRenderMediaCache(logLevel, src);
 	const delayRenderScope = useContext(Internals.DelayRenderContextType);
 	const effectChainState = Internals.useEffectChainState(effectsOutputSize);
 
@@ -199,7 +216,6 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 		}
 
 		const timestamp = frame / sequencePlaybackRate / fps;
-		const durationInSeconds = 1 / fps;
 
 		let cancelled = false;
 		const newHandle = delayRender(
@@ -482,6 +498,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 		onCanvasUpdated,
 		playbackRate,
 		sequencePlaybackRate,
+		durationInSeconds,
 		registerRenderAsset,
 		src,
 		startInVideo,

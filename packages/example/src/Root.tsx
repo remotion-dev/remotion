@@ -202,7 +202,7 @@ import {TrackAudioIntrinsicDurationRepro} from './TrackAudioIntrinsicDurationRep
 import {AudioTransition} from './Transitions/AudioTransition';
 import {
 	BasicTransition,
-	BasicTransitionSceneB,
+	LandscapeWithProgress,
 } from './Transitions/BasicTransition';
 import {CustomTransition} from './Transitions/CustomTransition';
 import {
@@ -360,7 +360,6 @@ import {NewVideoBufferStateComp} from './VideoInterruptedByForeignBuffer';
 import {VideoTestingPlayback} from './VideoTesting/playback';
 import {VideoTestingTrim} from './VideoTesting/trim';
 import {RemotionMediaVideoTexture} from './VideoTexture';
-import {VisualControls} from './VisualControls';
 import {AffineFrameClock} from './VisualModeTests/AffineFrameClock';
 import {ConstantMultiplication} from './VisualModeTests/ConstantMultiplication';
 import {FastUpdates} from './VisualModeTests/FastUpdates';
@@ -2589,8 +2588,8 @@ export const Index: React.FC = () => {
 					width={1920}
 				/>
 				<Composition
-					id="transition-scene-b"
-					component={BasicTransitionSceneB}
+					id="transition-landscape"
+					component={LandscapeWithProgress}
 					fps={30}
 					height={1080}
 					durationInFrames={30}
@@ -2903,16 +2902,6 @@ export const Index: React.FC = () => {
 					component={VoiceVisualization}
 					width={1080}
 					height={1080}
-					fps={30}
-					durationInFrames={900}
-				/>
-			</Folder>
-			<Folder name="visual-controls">
-				<Composition
-					id="visual-controls"
-					component={VisualControls}
-					width={1920}
-					height={2400}
 					fps={30}
 					durationInFrames={900}
 				/>

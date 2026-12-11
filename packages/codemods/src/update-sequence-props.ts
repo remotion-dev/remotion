@@ -248,7 +248,11 @@ const prepareClipboardParamSourceEdits = ({
 		const animatedNodes = new Set(
 			changes
 				.filter(({updates}) =>
-					updates.some((update) => update.clipboardParam?.type === 'keyframed'),
+					updates.some(
+						(update) =>
+							update.clipboardParam?.type === 'keyframed' &&
+							update.clipboardParam.keyframeSyntax !== 'frame-callback',
+					),
 				)
 				.map(({jsxElement}) => jsxElement),
 		);

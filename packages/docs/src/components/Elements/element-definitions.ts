@@ -564,10 +564,10 @@ const elementImplementations = [
 		preview: {
 			previewLayout: 'composition',
 			posterUrl:
-				'https://remotion.media/elements/commerce-product-collection-preview.png',
+				'https://remotion.media/elements/commerce-product-collection-preview-ace2f794-9ae7-48e6-a86f-2f66f4ee528d.png',
 			backgroundTheme: 'light',
 			videoUrl:
-				'https://remotion.media/elements/commerce-product-collection-preview.mp4',
+				'https://remotion.media/elements/commerce-product-collection-preview-ace2f794-9ae7-48e6-a86f-2f66f4ee528d.mp4',
 		},
 		safeArea: 30,
 		initialProps: null,
@@ -834,10 +834,10 @@ const elementImplementations = [
 		preview: {
 			previewLayout: 'composition',
 			posterUrl:
-				'https://remotion.media/elements/layouts-picture-in-picture-transition-preview.png',
+				'https://remotion.media/elements/layouts-picture-in-picture-transition-preview-2877d8da-6822-4996-8127-8dd439c0e4b3.png',
 			backgroundTheme: 'light',
 			videoUrl:
-				'https://remotion.media/elements/layouts-picture-in-picture-transition-preview.mp4',
+				'https://remotion.media/elements/layouts-picture-in-picture-transition-preview-2877d8da-6822-4996-8127-8dd439c0e4b3.mp4',
 		},
 		safeArea: 0,
 		initialProps: null,
@@ -861,10 +861,10 @@ const elementImplementations = [
 		preview: {
 			previewLayout: 'composition',
 			posterUrl:
-				'https://remotion.media/elements/layouts-slide-to-split-screen-preview.png',
+				'https://remotion.media/elements/layouts-slide-to-split-screen-preview-f6ac34cb-17dd-4948-8017-cc145c216149.png',
 			backgroundTheme: 'light',
 			videoUrl:
-				'https://remotion.media/elements/layouts-slide-to-split-screen-preview.mp4',
+				'https://remotion.media/elements/layouts-slide-to-split-screen-preview-f6ac34cb-17dd-4948-8017-cc145c216149.mp4',
 		},
 		safeArea: 0,
 		initialProps: null,
@@ -1137,10 +1137,10 @@ const elementImplementations = [
 		preview: {
 			previewLayout: 'composition',
 			posterUrl:
-				'https://remotion.media/elements/storytelling-polaroid-pictures-preview.png',
+				'https://remotion.media/elements/storytelling-polaroid-pictures-preview-05772bb0-e91e-42f2-9c29-4beda92c78cb.png',
 			backgroundTheme: 'light',
 			videoUrl:
-				'https://remotion.media/elements/storytelling-polaroid-pictures-preview.mp4',
+				'https://remotion.media/elements/storytelling-polaroid-pictures-preview-05772bb0-e91e-42f2-9c29-4beda92c78cb.mp4',
 		},
 		safeArea: 220,
 		initialProps: null,

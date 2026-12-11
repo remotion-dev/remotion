@@ -4,6 +4,7 @@ import {
 	getKeyframeDisplayOffset,
 	getKeyframePlaybackRate,
 } from './get-timeline-keyframes';
+import type {VolumeKeyframeRanges} from './volume-callback-keyframes';
 
 export type TimelineVolume =
 	| {readonly type: 'constant'; readonly value: number}
@@ -17,20 +18,26 @@ export type TimelineVolume =
 	  };
 
 export const getTimelineVolume = ({
-	status,
+	volume,
+	volumeKeyframeRanges,
 	displayDurationInFrames,
 	firstDisplayFrame,
 	keyframeDisplayOffset,
 	keyframePlaybackRate,
 }: {
-	readonly status: CanUpdateSequencePropStatusKeyframed | null;
+	readonly volume: CanUpdateSequencePropStatusKeyframed | number | null;
+	readonly volumeKeyframeRanges: VolumeKeyframeRanges | null;
 	readonly displayDurationInFrames: number;
 	readonly firstDisplayFrame: number;
 	readonly keyframeDisplayOffset: number;
 	readonly keyframePlaybackRate: number;
 }): TimelineVolume => {
-	if (status === null) {
-		return {type: 'constant', value: 1};
+	if (volume === null || typeof volume === 'number') {
+		return {
+			type: 'constant',
+			value:
+				volume === null || !Number.isFinite(volume) ? 1 : Math.max(0, volume),
+		};
 	}
 
 	if (
@@ -40,31 +47,44 @@ export const getTimelineVolume = ({
 		return {type: 'sampled', samples: []};
 	}
 
-	const resolvedDisplayOffset = getKeyframeDisplayOffset({
-		propStatus: status,
-		keyframeDisplayOffset,
-		keyframePlaybackRate,
-	});
-	const resolvedPlaybackRate = getKeyframePlaybackRate(
-		status,
-		keyframePlaybackRate,
-	);
+	const ranges =
+		volume.keyframeSyntax === 'frame-callback' && volumeKeyframeRanges
+			? volumeKeyframeRanges()
+			: null;
+	const continuous =
+		ranges?.length === 1 &&
+		ranges[0].rate > 0 &&
+		ranges[0].from <= firstDisplayFrame &&
+		ranges[0].end >= firstDisplayFrame + displayDurationInFrames
+			? ranges[0]
+			: null;
+	const resolvedDisplayOffset = continuous
+		? continuous.from - continuous.source / continuous.rate
+		: getKeyframeDisplayOffset({
+				propStatus: volume,
+				keyframeDisplayOffset,
+				keyframePlaybackRate,
+			});
+	const resolvedPlaybackRate = continuous
+		? continuous.rate
+		: getKeyframePlaybackRate(volume, keyframePlaybackRate);
 	const evaluateVolume = Internals.prepareNumericKeyframedStatus({
 		forceSpringAllowTail: null,
-		status,
+		status: volume,
 	});
 	if (evaluateVolume === null) {
 		return {type: 'constant', value: 1};
 	}
 
 	if (
-		status.easing.every((easing) => easing.type === 'linear') &&
-		status.posterize === undefined &&
-		(status.output === undefined || status.output === 'linear') &&
-		status.clamping.left !== 'identity' &&
-		status.clamping.right !== 'identity' &&
-		status.clamping.left !== 'wrap' &&
-		status.clamping.right !== 'wrap' &&
+		(ranges === null || continuous !== null) &&
+		volume.easing.every((easing) => easing.type === 'linear') &&
+		volume.posterize === undefined &&
+		(volume.output === undefined || volume.output === 'linear') &&
+		volume.clamping.left !== 'identity' &&
+		volume.clamping.right !== 'identity' &&
+		volume.clamping.left !== 'wrap' &&
+		volume.clamping.right !== 'wrap' &&
 		Number.isFinite(resolvedPlaybackRate) &&
 		resolvedPlaybackRate > 0
 	) {
@@ -72,7 +92,7 @@ export const getTimelineVolume = ({
 		// keyframe positions even when playback rate puts them between frames.
 		const frames = [
 			0,
-			...status.keyframes
+			...volume.keyframes
 				.map(
 					(keyframe) =>
 						keyframe.frame / resolvedPlaybackRate +
@@ -113,11 +133,23 @@ export const getTimelineVolume = ({
 	}
 
 	const curve: number[] = [];
+	let rangeIndex = 0;
 	for (let index = 0; index < Math.ceil(displayDurationInFrames); index++) {
-		const value = evaluateVolume(
-			(firstDisplayFrame + index - resolvedDisplayOffset) *
-				resolvedPlaybackRate,
-		);
+		const frame = firstDisplayFrame + index;
+		let sourceFrame = (frame - resolvedDisplayOffset) * resolvedPlaybackRate;
+		if (ranges !== null) {
+			while (rangeIndex < ranges.length && frame >= ranges[rangeIndex].end)
+				rangeIndex++;
+			const range = ranges[rangeIndex];
+			if (!range || frame < range.from) {
+				curve.push(0);
+				continue;
+			}
+
+			sourceFrame = range.source + (frame - range.from) * range.rate;
+		}
+
+		const value = evaluateVolume(sourceFrame);
 		if (value === null || !Number.isFinite(value)) {
 			return {type: 'constant', value: 1};
 		}

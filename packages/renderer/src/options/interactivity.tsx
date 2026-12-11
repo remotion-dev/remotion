@@ -13,8 +13,8 @@ export const interactivityOption = {
 		<>
 			Enable or disable interactive editing in the Remotion Studio. When
 			disabled, the Studio keeps previewing and source navigation available, but
-			disables preview outlines, the sequence inspector, visual controls,
-			timeline selection and timeline editing gestures.
+			disables preview outlines, the sequence inspector, timeline selection and
+			timeline editing gestures.
 		</>
 	),
 	ssrName: null,

@@ -10,6 +10,7 @@ test('render resources are shared within one render and isolated between renders
 		key: 'resource',
 		create: () => ({
 			resource: {render: 'first'},
+			onFrameCommit: null,
 			dispose: () => disposeCounts.first++,
 		}),
 	});
@@ -23,6 +24,7 @@ test('render resources are shared within one render and isolated between renders
 		key: 'resource',
 		create: () => ({
 			resource: {render: 'second'},
+			onFrameCommit: null,
 			dispose: () => disposeCounts.second++,
 		}),
 	});
@@ -38,7 +40,11 @@ test('render resources are shared within one render and isolated between renders
 	expect(() =>
 		firstManager.getOrCreateResource({
 			key: 'after-dispose',
-			create: () => ({resource: {}, dispose: () => undefined}),
+			create: () => ({
+				resource: {},
+				onFrameCommit: null,
+				dispose: () => undefined,
+			}),
 		}),
 	).toThrow('Render resource manager has already been disposed');
 

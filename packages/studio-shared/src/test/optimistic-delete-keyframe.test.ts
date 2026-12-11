@@ -14,6 +14,7 @@ test('optimisticDeleteSequenceKeyframe removes the matching keyframe and an easi
 		props: {
 			'style.opacity': {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [
@@ -60,6 +61,7 @@ test('optimisticDeleteSequenceKeyframe preserves the left segment easing when re
 		props: {
 			'style.opacity': {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [
@@ -110,6 +112,7 @@ test('optimisticDeleteSequenceKeyframe converts the last keyframe to a static va
 		props: {
 			width: {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: 5,
 				interpolationFunction: 'interpolate',
 				keyframes: [{frame: 12, value: 320}],
@@ -147,6 +150,7 @@ test('optimisticDeleteSequenceKeyframe is a no-op when no keyframe matches', () 
 		props: {
 			'style.opacity': {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [{frame: 0, value: 0}],
@@ -194,6 +198,7 @@ test('optimisticDeleteSequenceKeyframes deletes multiple keyframes in one pass',
 		props: {
 			width: {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [
@@ -239,6 +244,7 @@ test('optimisticDeleteSequenceKeyframes uses the playhead value when deleting al
 		props: {
 			width: {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [
@@ -292,6 +298,7 @@ test('optimisticDeleteEffectKeyframe removes the matching keyframe on the target
 				props: {
 					amount: {
 						status: 'keyframed',
+						keyframeSyntax: 'expression',
 						keyframeDisplayOffsetAdjustment: null,
 						interpolationFunction: 'interpolate',
 						keyframes: [
@@ -348,6 +355,7 @@ test('optimisticDeleteEffectKeyframe converts the last keyframe on the target ef
 				props: {
 					amount: {
 						status: 'keyframed',
+						keyframeSyntax: 'expression',
 						keyframeDisplayOffsetAdjustment: null,
 						interpolationFunction: 'interpolate',
 						keyframes: [{frame: 40, value: 0.6}],
@@ -418,6 +426,7 @@ test('optimisticDeleteEffectKeyframes deletes multiple keyframes in one pass', (
 				props: {
 					amount: {
 						status: 'keyframed',
+						keyframeSyntax: 'expression',
 						keyframeDisplayOffsetAdjustment: null,
 						interpolationFunction: 'interpolate',
 						keyframes: [
@@ -476,6 +485,7 @@ test('optimisticDeleteEffectKeyframes uses the playhead value when deleting all 
 				props: {
 					amount: {
 						status: 'keyframed',
+						keyframeSyntax: 'expression',
 						keyframeDisplayOffsetAdjustment: null,
 						interpolationFunction: 'interpolate',
 						keyframes: [

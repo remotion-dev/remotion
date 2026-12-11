@@ -17,25 +17,6 @@ export async function navigateToSchemaTest(page: Page): Promise<void> {
 	await subscriptionPromise;
 }
 
-export async function navigateToVisualControls(page: Page): Promise<void> {
-	await page.goto(`${STUDIO_URL}/visual-controls`);
-	await expect(page).toHaveURL(/visual-controls/, {timeout: 10_000});
-}
-
-export async function openVisualControlsPanel(page: Page): Promise<void> {
-	await navigateToVisualControls(page);
-	await expect(page.getByText('Visual Controls', {exact: true})).toBeVisible({
-		timeout: 15_000,
-	});
-
-	// Wait for the source map to resolve — the header shows "Loading..."
-	// until it's done, then shows the file name.
-	await page.waitForFunction(
-		() => !document.body.innerText.includes('Loading...'),
-		{timeout: 15_000},
-	);
-}
-
 export const stripAnsi = (s: string) =>
 	// eslint-disable-next-line no-control-regex
 	s.replace(/\x1b\[[0-9;]*m/g, '').replace(/\]8;;[^\x1b]*\x1b\\/g, '');

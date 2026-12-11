@@ -3,22 +3,12 @@ import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {SelectedModalContext, SetSelectedModalContext} from '../state/modals';
 import {SidebarContext} from '../state/sidebar';
 import {HigherZIndex, ZIndexContext} from '../state/z-index';
-import {ACTIVITY_BAR_WIDTH, ActivityBar} from './ActivityBar';
 import {ElementLibraryModal} from './ElementLibraryModal';
 import {ExplorerSplitter} from './ExplorerSplitter';
-import {MenuToolbar, StudioMenuButton} from './MenuToolbar';
+import {MenuToolbar} from './MenuToolbar';
 import MobilePanel from './MobilePanel';
 import {SettingsModal} from './SettingsModal';
 import {WorkspaceCorners} from './WorkspaceCorners';
-
-const grid: React.CSSProperties = {
-	display: 'grid',
-	isolation: 'isolate',
-	gridTemplateColumns: `${ACTIVITY_BAR_WIDTH}px minmax(0, 1fr)`,
-	gridTemplateRows: 'minmax(0, 1fr)',
-	flex: 1,
-	minHeight: 0,
-};
 
 const classicToolbar: React.CSSProperties = {flexShrink: 0};
 const hiddenToolbar: React.CSSProperties = {visibility: 'hidden'};
@@ -31,13 +21,6 @@ const content: React.CSSProperties = {
 };
 
 const chrome: React.CSSProperties = {display: 'contents'};
-const picker: React.CSSProperties = {
-	display: 'grid',
-	gridTemplateRows: 'auto minmax(0, 1fr)',
-	width: ACTIVITY_BAR_WIDTH,
-	flexShrink: 0,
-};
-const editorColumn: React.CSSProperties = {...content, gridColumn: 2};
 const workspace: React.CSSProperties = {
 	display: 'grid',
 	gridTemplateRows: 'minmax(0, 1fr)',
@@ -145,55 +128,47 @@ export const StudioPanels: React.FC<{
 		);
 	}
 
-	const navigation = (
-		<div style={picker}>
-			<StudioMenuButton readOnlyStudio={readOnlyStudio} />
-			<ActivityBar />
-		</div>
-	);
-
 	return (
 		<>
-			<div style={grid} inert={library !== null} aria-hidden={library !== null}>
+			<div
+				style={content}
+				inert={library !== null}
+				aria-hidden={library !== null}
+			>
 				<HigherZIndex
-					disabled={settings === null}
+					disabled={settings === null && !leftSidebarOverlayOpen}
 					containerStyle={chrome}
-					onEscape={dismiss}
+					onEscape={settings ? dismiss : closeLeftSidebarOverlay}
 					onOutsideClick={null}
 				>
 					{leftSidebarOverlayOpen && selectedModal === null ? (
 						<MobilePanel
-							navigation={navigation}
 							readOnlyStudio={readOnlyStudio}
 							onClose={closeLeftSidebarOverlay}
 						/>
-					) : (
-						navigation
-					)}
-					<div style={editorColumn}>
-						<ExplorerSplitter
-							readOnlyStudio={readOnlyStudio}
-							hideSidebar={hideWorkspace}
-						>
-							<MenuToolbar readOnlyStudio={readOnlyStudio} />
-							<div style={workspace}>
-								<div
-									inert={hideWorkspace}
-									aria-hidden={hideWorkspace}
-									style={hideWorkspace ? hiddenWorkspace : workspacePanel}
-								>
-									<ZIndexContext.Provider value={editorZIndex}>
-										{children}
-									</ZIndexContext.Provider>
-								</div>
-								{settingsPanel ? (
-									<div style={workspacePanel}>{settingsPanel}</div>
-								) : (
-									<WorkspaceCorners />
-								)}
+					) : null}
+					<ExplorerSplitter
+						header={<MenuToolbar readOnlyStudio={readOnlyStudio} />}
+						readOnlyStudio={readOnlyStudio}
+						hideSidebar={hideWorkspace}
+					>
+						<div style={workspace}>
+							<div
+								inert={hideWorkspace}
+								aria-hidden={hideWorkspace}
+								style={hideWorkspace ? hiddenWorkspace : workspacePanel}
+							>
+								<ZIndexContext.Provider value={editorZIndex}>
+									{children}
+								</ZIndexContext.Provider>
 							</div>
-						</ExplorerSplitter>
-					</div>
+							{settingsPanel ? (
+								<div style={workspacePanel}>{settingsPanel}</div>
+							) : (
+								<WorkspaceCorners />
+							)}
+						</div>
+					</ExplorerSplitter>
 				</HigherZIndex>
 			</div>
 			{libraryPanel === null ? null : (

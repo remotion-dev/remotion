@@ -197,9 +197,9 @@ export const RemotionRoot: React.FC = () => {
 			<Composition
 				id="transition-motion-blur-demo"
 				component={TransitionMotionBlurLiveDemo}
-				defaultProps={{shutterAngle: 1000}}
-				durationInFrames={640}
-				fps={120}
+				defaultProps={{shutterAngle: 180}}
+				durationInFrames={160}
+				fps={30}
 				width={540}
 				height={280}
 			/>

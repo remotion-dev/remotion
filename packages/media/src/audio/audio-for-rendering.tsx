@@ -9,9 +9,11 @@ import {
 } from 'remotion';
 import {useMaxMediaCacheSize, useRenderMediaCache} from '../caches';
 import {applyVolume} from '../convert-audiodata/apply-volume';
+import {getAudioRenderDuration} from '../get-audio-render-duration';
 import {frameForVolumeProp} from '../looped-frame';
 import {callOnErrorAndResolve} from '../on-error';
 import {useRenderAssetId} from '../use-render-asset-id';
+import {useValidateConstantMediaProps} from '../use-validate-constant-media-props';
 import {extractFrameViaBroadcastChannel} from '../video-extraction/extract-frame-via-broadcast-channel';
 import type {AudioProps} from './props';
 
@@ -45,6 +47,16 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 	const logLevel = overriddenLogLevel ?? defaultLogLevel;
 	const frame = useCurrentFrame();
 	const absoluteFrame = Internals.useTimelinePosition();
+	useValidateConstantMediaProps({
+		component: 'Audio',
+		src,
+		props: {
+			playbackRate: playbackRate ?? 1,
+			toneFrequency: toneFrequency ?? 1,
+			preservePitch: preservePitch ?? null,
+			loopVolumeCurveBehavior: loopVolumeCurveBehavior ?? 'repeat',
+		},
+	});
 
 	const videoConfig = Internals.useUnsafeVideoConfig();
 	const {registerRenderAsset, unregisterRenderAsset} = useContext(
@@ -77,10 +89,15 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 	const id = useRenderAssetId('audio', src, toneFrequency ?? 1);
 
 	const maxCacheSize = useMaxMediaCacheSize(logLevel);
-	const mediaCache = useRenderMediaCache(logLevel);
+	const mediaCache = useRenderMediaCache(logLevel, src);
 	const delayRenderScope = useContext(Internals.DelayRenderContextType);
 
 	const audioEnabled = Internals.useAudioEnabled();
+	const durationInSeconds = getAudioRenderDuration({
+		fps,
+		frame,
+		sequence: sequenceContext,
+	});
 	const {isMutedForPlayback, shouldUseAudio} = Internals.useMediaAudioState({
 		muted: muted ?? false,
 		volume: null,
@@ -89,7 +106,6 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 
 	useLayoutEffect(() => {
 		const timestamp = frame / sequencePlaybackRate / fps;
-		const durationInSeconds = 1 / fps;
 
 		if (!shouldUseAudio) {
 			return;
@@ -292,6 +308,7 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 		shouldUseAudio,
 		playbackRate,
 		sequencePlaybackRate,
+		durationInSeconds,
 		registerRenderAsset,
 		src,
 		startInVideo,

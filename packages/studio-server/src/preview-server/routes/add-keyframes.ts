@@ -14,7 +14,6 @@ import {captureJsxNodePaths} from '../../codemods/get-node-path-remappings';
 import {
 	updateEffectKeyframes,
 	updateSequenceKeyframes,
-	type SourceKeyframeUpdate,
 } from '../../codemods/update-keyframes/update-keyframes';
 import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {resolveFileInsideProject} from '../../helpers/resolve-file-inside-project';
@@ -86,38 +85,6 @@ const groupBy = <T>(items: T[], getKey: (item: T) => string): T[][] => {
 	}
 
 	return [...groups.values()];
-};
-
-const getUpdates = (
-	keyframes: readonly Pick<AddSequenceKeyframe, 'key' | 'frame' | 'value'>[],
-	paste: AddKeyframesRequest['paste'],
-): SourceKeyframeUpdate[] => {
-	if (paste !== null) {
-		return [
-			{
-				key: keyframes[0].key,
-				operation: {
-					type: 'paste',
-					keyframeDisplayOffset: paste.keyframeDisplayOffset,
-					keyframePlaybackRate: paste.keyframePlaybackRate,
-					easing: paste.easing,
-					keyframes: keyframes.map((keyframe) => ({
-						displayFrame: keyframe.frame,
-						value: JSON.parse(keyframe.value),
-					})),
-				},
-			},
-		];
-	}
-
-	return keyframes.map((keyframe) => ({
-		key: keyframe.key,
-		operation: {
-			type: 'add',
-			frame: keyframe.frame,
-			value: JSON.parse(keyframe.value),
-		},
-	}));
 };
 
 const getBatchDescription = ({
@@ -294,7 +261,10 @@ export const addKeyframes = ({
 				nodePath: currentPathFor(firstSequenceKeyframe.nodePath.nodePath),
 				schema: firstSequenceKeyframe.schema,
 				videoConfigValues: firstSequenceKeyframe.nodePath.videoConfigValues,
-				updates: getUpdates(keyframeGroup, paste),
+				updates: CodemodsInternals.getKeyframeUpdatesForAddRequest(
+					keyframeGroup,
+					paste,
+				),
 			});
 			output = result.output;
 			targets.push({
@@ -340,7 +310,10 @@ export const addKeyframes = ({
 				schema: firstEffectKeyframe.schema,
 				videoConfigValues:
 					firstEffectKeyframe.sequenceNodePath.videoConfigValues,
-				updates: getUpdates(keyframeGroup, paste),
+				updates: CodemodsInternals.getKeyframeUpdatesForAddRequest(
+					keyframeGroup,
+					paste,
+				),
 			});
 			output = result.output;
 			targets.push({

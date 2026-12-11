@@ -40,6 +40,7 @@ export const TimelineKeyframedValue: React.FC<{
 	scaleLockNodePath,
 }) => {
 	const computedValue = useMemo(() => {
+		if (!Number.isFinite(sourceFrame)) return null;
 		const raw = Internals.interpolateKeyframedStatus({
 			forceSpringAllowTail: false,
 			frame: sourceFrame,

@@ -71,7 +71,7 @@ export const useResolvedStack = (
 		if (!inFlight.has(stack)) {
 			inFlight.add(stack);
 
-			getOriginalLocationFromStack(stack, 'sequence')
+			getOriginalLocationFromStack(stack)
 				.then((frame) => {
 					resolvedCache.set(stack, frame);
 					updateResolvedStackTrace(stack, frame);

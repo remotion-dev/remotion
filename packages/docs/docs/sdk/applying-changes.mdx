@@ -15,7 +15,7 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 ## Steps of an edit
 
-<Step>1</Step> The user drags a layer. The `<Canvas>` previews the new value with [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues). The source is unchanged. <br />
+<Step>1</Step> The user drags a layer. The `<Canvas>` sets the new value in [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues). The component of the layer reads it and renders with it in place of the prop from the code. The source is unchanged. <br />
 <Step>2</Step> The gesture ends. The SDK reports a change with the layer, the prop and the new value. <br />
 <Step>3</Step> A codemod takes the current files and the change, and returns the new contents of the files that changed. <br />
 <Step>4</Step> The application [stores](/docs/sdk/storing-projects) the files and [compiles](/docs/sdk/compiling-projects) them. <br />
@@ -25,32 +25,46 @@ The optimistic value stays until step 5, so that the canvas does not show the ol
 
 ## Where the SDK reports changes
 
-| Gesture                          | Reported by                                                                              | Type                       |
-| -------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------- |
-| Moving a layer on the canvas     | [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) of `<Canvas>` | `EditorSequencePropChange` |
-| Dragging keyframes in a timeline | [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag)                      | `EditorKeyframeChange`     |
-| Adding or removing a keyframe    | [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle)                      | `EditorKeyframeChange`     |
-| Changing an easing               | [`getEditorKeyframeEasingChange()`](/docs/sdk/get-editor-keyframe-easing-change)         | `EditorKeyframeChange`     |
+The SDK reports two types of changes, and both edit the props of one layer.
 
-Controls that your application renders, such as an inspector field or a trim handle, do not go through the SDK. They set the optimistic value while the value is dragged and call a codemod when the gesture ends.
+| Gesture                                                                   | Reported by                                                                                  | Type                       |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------- |
+| Moving a layer on the canvas (drag or arrow keys, `style.translate` only) | [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) of `<Canvas>`                      | `EditorSequencePropChange` |
+| Dragging keyframes in a timeline                                          | [`onDragEnd`](/docs/sdk/start-editor-keyframe-drag#ondragend) of `startEditorKeyframeDrag()` | `EditorKeyframeChange`     |
+
+The keyframe controls of the application, such as a button that adds a keyframe or a field for its value, build an `EditorKeyframeChange` with SDK functions and apply it like a reported change:
+
+- [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle) adds or removes a keyframe.
+- [`getEditorKeyframeValueChange()`](/docs/sdk/get-editor-keyframe-value-change) changes the value of a keyframe.
+- [`getEditorKeyframeEasingChange()`](/docs/sdk/get-editor-keyframe-easing-change) changes an easing.
+- [`getEditorKeyframeSettingsChange()`](/docs/sdk/get-editor-keyframe-settings-change) changes extrapolation, output or posterize.
+
+Every other edit has no SDK type, from an inspector field for a static prop or a trim handle to inserting, deleting or reordering layers. The application calls the codemod itself. A control that drags a value previews it with [`controller.optimisticValues.set()`](/docs/sdk/create-editor-controller#optimisticvalues) until the gesture ends.
 
 ## Which codemod to call
 
-| Change                                             | Codemod                                                                                                                                                    |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `EditorSequencePropChange` with `type: 'static'`   | [`updateNodeProps()`](/docs/codemods/update-node-props)                                                                                                    |
-| `EditorSequencePropChange` with `type: 'keyframe'` | [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)                                                                                            |
-| `EditorKeyframeChange`                             | [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)                                                                                            |
-| Reordering layers                                  | [`reorderNodes()`](/docs/codemods/reorder-nodes)                                                                                                           |
-| Deleting, duplicating, splitting                   | [`deleteNodes()`](/docs/codemods/delete-nodes), [`duplicateNodes()`](/docs/codemods/duplicate-nodes), [`splitSequences()`](/docs/codemods/split-sequences) |
+A move has `type: 'keyframe'` when the prop is animated with keyframes in the source, and `type: 'static'` otherwise.
+
+| Edit                                                          | Codemod                                                                                                       |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `EditorSequencePropChange` with `type: 'static'`              | [`updateNodeProps()`](/docs/codemods/update-node-props)                                                       |
+| `EditorSequencePropChange` with `type: 'keyframe'`            | [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)                                               |
+| `EditorKeyframeChange`                                        | [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)                                               |
+| [Inserting an element](/docs/sdk/adding-elements) or captions | [`addElement()`](/docs/codemods/add-element), [`insertBasicCaptions()`](/docs/codemods/insert-basic-captions) |
+| Reordering layers                                             | [`reorderNodes()`](/docs/codemods/reorder-nodes)                                                              |
+| Deleting layers                                               | [`deleteNodes()`](/docs/codemods/delete-nodes)                                                                |
+| Duplicating layers                                            | [`duplicateNodes()`](/docs/codemods/duplicate-nodes)                                                          |
+| Splitting layers                                              | [`splitSequences()`](/docs/codemods/split-sequences)                                                          |
+
+Other codemods, for example for effects, compositions and folders, are listed in [`@remotion/codemods`](/docs/codemods).
+
+## Example
 
 `@remotion/codemods` calls a JSX element in the source a node, and its position in the file a node path.
 
 Every change carries a `nodePathInfo`. Its `sequenceSubscriptionKey` holds the `absolutePath` and `nodePath` of the JSX element, which is the [node reference](/docs/codemods#node-references) that the codemods expect.
 
-## Example
-
-This handler writes the static changes of a move. `commit()` is your function that stores the files, compiles them and resolves once the new code is mounted.
+This handler writes the static changes of a move. `getProject()` is your function that returns the current files as `{rootDir: '/', files}`. `commit()` is your function that stores the files, compiles them and resolves once the new code is mounted.
 
 ```tsx twoslash title="on-sequence-props-change.ts"
 // @moduleResolution: bundler
@@ -73,6 +87,7 @@ export const onChangeCommitted = async (changes: readonly EditorSequencePropChan
     const result = updateNodeProps({
       project,
       node: {filePath: absolutePath, nodePath},
+      // defaultValue lets the codemod remove the prop when the value equals the default
       updates: [{key: change.key, value: change.value, defaultValue: change.defaultValue}],
     });
     project = applyCodemodChanges(project, result.changes);
@@ -85,11 +100,11 @@ export const onChangeCommitted = async (changes: readonly EditorSequencePropChan
 };
 ```
 
-All changes of one gesture arrive together. Store them as one undo step.
+All changes of one gesture arrive in one call. The SDK keeps no undo history, so the application stores them as one undo step of its own.
 
 ## What a codemod returns
 
-A codemod does not write anything. It returns a result with two fields:
+A codemod does not write anything. It returns a result with these fields:
 
 ### changes
 
@@ -99,11 +114,17 @@ The files that changed, each with `filePath`, `previousContents` and `nextConten
 
 How the edit moved JSX elements. Deleting a layer shifts the node paths of its later siblings, for example.
 
-Pass them to [`controller.queueSequenceNodePathRemappings()`](/docs/sdk/create-editor-controller#queuesequencenodepathremappings) when applying the edit. The selection then follows the layers to their new paths at the moment the new code is mounted.
+Pass them to [`controller.queueSequenceNodePathRemappings()`](/docs/sdk/create-editor-controller#queuesequencenodepathremappings) before compiling the new files. The selection then follows the layers to their new paths at the moment the new code is mounted.
+
+### insertedNode
+
+Codemods that insert an element, such as [`addElement()`](/docs/codemods/add-element), also return the node reference of the new element. The application can use it to select the new layer. Codemods that insert several elements, such as [`duplicateNodes()`](/docs/codemods/duplicate-nodes), return `insertedNodes` instead.
 
 ## Edits that are not codemods
 
-Typing in a code editor, an agent and a collaborator rewrite files without returning remappings. After compiling such a change, look up the JSX element of every layer again and call [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths). A selected layer whose node path still exists stays selected.
+Edits made outside a codemod, such as typing in a code editor, return no remappings. After compiling such an edit, derive the node paths again as shown in [`getEditorSequenceSourceLocation()`](/docs/sdk/get-editor-sequence-source-location) and pass them to [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths).
+
+`setSequenceNodePaths()` does not change the selection. The application removes selected layers whose node path no longer exists itself.
 
 ## Edits while the preview is behind
 

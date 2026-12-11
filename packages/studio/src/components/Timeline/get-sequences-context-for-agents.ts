@@ -25,10 +25,9 @@ export const getSequencesContextForAgents = async ({
 				return null;
 			}
 
-			const location = await getOriginalLocationFromStack(
-				stack,
-				'sequence',
-			).catch(() => null);
+			const location = await getOriginalLocationFromStack(stack).catch(
+				() => null,
+			);
 
 			return formatContextForAgents({
 				location,

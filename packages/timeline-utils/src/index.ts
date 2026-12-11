@@ -60,10 +60,12 @@ export {
 	getDurationOfOneFrame,
 	getSlotsToExtract,
 } from './render-frame-strip';
+export type {GetTimestampInSeconds} from './render-frame-strip';
 export {renderFrameStripToCanvas} from './render-frame-strip-to-canvas';
 export {renderAnimatedImageFrameStrip} from './render-animated-image-frame-strip';
 export type {RenderAnimatedImageFrameStripOptions} from './render-animated-image-frame-strip';
 export type {RenderFrameStripToCanvasOptions} from './render-frame-strip-to-canvas';
 export {resizeVideoFrame} from './resize-video-frame';
+export {accumulatePlaybackRates, getSpeedRampPosition} from './speed-ramp';
 
 export {formatAverageAudioVolume} from './format-average-audio-volume';

@@ -5,6 +5,7 @@ import type {
 } from './get-timeline-sequence-sort-key';
 import {sortItemsByCommitOrder} from './sort-by-commit-order';
 import {timelineSequenceNodePathToKey} from './timeline-sequence-node-path-to-key';
+import {getVolumeKeyframeRanges} from './volume-keyframe-ranges';
 
 type SequenceTiming = {
 	parentPlaybackRate: number;
@@ -298,7 +299,7 @@ const calculateTimelineState = (
 		const connectedCompositions =
 			connectedCompositionsBySequenceId.get(sequence.id) ?? [];
 
-		return {
+		const track: TimelineTrackData = {
 			...(connectedCompositions.length > 0 ? {connectedCompositions} : {}),
 			sequence: {
 				...sequence,
@@ -341,6 +342,27 @@ const calculateTimelineState = (
 					}
 				: null,
 		};
+		if (sequence.type !== 'audio' && sequence.type !== 'video') return track;
+
+		const ancestors: TSequence[] = [sequence];
+		let parentId = sequence.parent;
+		while (parentId !== null) {
+			const parent = sequencesById.get(parentId)!;
+			ancestors.push(parent);
+			parentId = parent.parent;
+		}
+
+		ancestors.reverse();
+
+		let ranges: ReturnType<typeof getVolumeKeyframeRanges> | null = null;
+		const media = {
+			...track.sequence,
+			volumeKeyframeRanges: () => {
+				ranges ??= getVolumeKeyframeRanges(track, ancestors);
+				return ranges;
+			},
+		};
+		return {...track, sequence: media};
 	};
 
 	const tracks = timelineSequences.map(getTrack);
@@ -477,6 +499,16 @@ const calculateTimelineState = (
 						oldLoop.mediaOffsetInFrames !== loop.mediaOffsetInFrames))
 			) {
 				return track;
+			}
+
+			// A nested loop can change the callback clock without changing the clip's visible geometry.
+			if (track.sequence.type === 'audio' || track.sequence.type === 'video') {
+				let parentId = track.sequence.parent;
+				while (parentId !== null) {
+					const parent = sequencesById.get(parentId)!;
+					if (previousSequencesById.get(parentId) !== parent) return track;
+					parentId = parent.parent;
+				}
 			}
 
 			return oldTrack;

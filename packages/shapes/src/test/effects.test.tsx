@@ -24,7 +24,7 @@ type SequenceCall = {
 	readonly name: string | undefined;
 	readonly showInTimeline: boolean | undefined;
 	readonly controls: unknown;
-	readonly _remotionInternalDocumentationLink: string | undefined;
+	readonly documentationLink: string | undefined;
 	readonly _remotionInternalEffects: unknown;
 };
 
@@ -251,8 +251,7 @@ test('Should render a shape with effects in HtmlInCanvas', async () => {
 	expect(sequenceCalls[0]).toMatchObject({
 		layout: 'none',
 		name: '<Circle>',
-		_remotionInternalDocumentationLink:
-			'https://www.remotion.dev/docs/shapes/circle',
+		documentationLink: 'https://www.remotion.dev/docs/shapes/circle',
 		_remotionInternalEffects: effectDefinitions,
 	});
 });
@@ -284,8 +283,7 @@ test('Should keep rendering SVG directly with no effects', async () => {
 		layout: 'none',
 		name: '<Circle>',
 		showInTimeline: false,
-		_remotionInternalDocumentationLink:
-			'https://www.remotion.dev/docs/shapes/circle',
+		documentationLink: 'https://www.remotion.dev/docs/shapes/circle',
 	});
 });
 
@@ -308,7 +306,7 @@ test('Should keep the documentation link if a custom name is passed', async () =
 	render(<Circle radius={100} name="Custom circle" />);
 
 	expect(sequenceCalls[0].name).toBe('Custom circle');
-	expect(sequenceCalls[0]._remotionInternalDocumentationLink).toBe(
+	expect(sequenceCalls[0].documentationLink).toBe(
 		'https://www.remotion.dev/docs/shapes/circle',
 	);
 });

@@ -85,14 +85,20 @@ const emitReadiness = (channel: BroadcastChannel) => {
 };
 
 export const addBroadcastChannelListener = () => {
-	// Doesn't exist in studio
-	if (
-		!(
-			typeof window !== 'undefined' &&
-			window.remotion_broadcastChannel &&
-			window.remotion_isMainTab
-		)
-	) {
+	if (typeof window === 'undefined' || !window.remotion_broadcastChannel) {
+		return;
+	}
+
+	if (window.remotion_renderMediaSources) {
+		window.remotion_renderMediaSources.cache = {
+			flushMountedSources: globalMediaCache.flushMountedSources,
+			takeMountedSources: globalMediaCache.takeMountedSources,
+			setSourceMountedByRenderTabs:
+				globalMediaCache.setSourceMountedByRenderTabs,
+		};
+	}
+
+	if (!window.remotion_isMainTab) {
 		return;
 	}
 

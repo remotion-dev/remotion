@@ -1410,10 +1410,12 @@ export const Comp = () => {
 	]);
 	expect(moved.results[0].props['style.opacity']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframes: [{frame: 0}, {frame: 6}, {frame: 20}],
 	});
 	expect(moved.results[1].props.amount).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframes: [{frame: 0}, {frame: 12}, {frame: 20}],
 	});
 
@@ -1484,10 +1486,12 @@ export const Comp = () => {
 	});
 	expect(deleted.results[0].props['style.opacity']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframes: [{frame: 0}, {frame: 20}],
 	});
 	expect(deleted.results[1].props.amount).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframes: [{frame: 0}, {frame: 20}],
 	});
 

@@ -36,7 +36,7 @@ export const TimelineTrackOverlapValidation: React.FC<{
 	durationInFrames: number;
 	fps: number;
 }> = React.memo(({timeline, durationInFrames, fps}) => {
-	const {fastRefreshes} = useContext(FastRefreshContext);
+	const fastRefreshes = useContext(FastRefreshContext);
 	const [mediaMetadata, setMediaMetadata] = useState<
 		ReadonlyMap<string, MediaMetadata | null>
 	>(() => new Map());

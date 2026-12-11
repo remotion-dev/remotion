@@ -25,11 +25,16 @@ import {getTransitionEasingLabel} from '../Timeline/TimelineTransitionEasingFiel
 import {useClampSequenceTimingValue} from '../Timeline/use-clamp-sequence-timing-value';
 import {useSequencePropPreview} from '../Timeline/use-sequence-prop-preview';
 import {useTimelineFieldEdit} from '../Timeline/use-timeline-field-edit';
+import {
+	getStudioSequencePropStatus,
+	type VolumeKeyframeRanges,
+} from '../Timeline/volume-callback-keyframes';
 import {MultiSequenceNumberField} from './MultiSequenceNumberField';
 
 export type MultiSequenceTarget = {
 	readonly nodePath: SequencePropsSubscriptionKey;
 	readonly controls: NonNullable<TSequence['controls']>;
+	readonly volumeKeyframeRanges: VolumeKeyframeRanges | null;
 };
 
 export const MultiSequenceField: React.FC<{
@@ -49,9 +54,13 @@ export const MultiSequenceField: React.FC<{
 	const {markEdit, finishEdit} = useTimelineFieldEdit();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const [editingMixed, setEditingMixed] = useState(false);
-	const statuses = targets.map(
-		(target) =>
-			Internals.getPropStatusesCtx(propStatuses, target.nodePath)?.[field.key],
+	const statuses = targets.map((target) =>
+		getStudioSequencePropStatus(
+			propStatuses,
+			target.nodePath,
+			field.key,
+			target.volumeKeyframeRanges,
+		),
 	);
 	const inherited = statuses.map(
 		(status) =>

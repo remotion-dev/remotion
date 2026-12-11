@@ -34,6 +34,7 @@ export const makePage = async ({
 	serializedResolvedPropsWithCustomSchema,
 	pageIndex,
 	isMainTab,
+	mediaExtractionGroup,
 	mediaCacheSizeInBytes,
 	preferredEffectBackend,
 	onLog,
@@ -60,6 +61,7 @@ export const makePage = async ({
 	serializedResolvedPropsWithCustomSchema: string;
 	pageIndex: number;
 	isMainTab: boolean;
+	mediaExtractionGroup: {id: string; tabCount: number};
 	mediaCacheSizeInBytes: number | null;
 	preferredEffectBackend: PreferredEffectBackend;
 	onLog: OnLog;
@@ -92,6 +94,7 @@ export const makePage = async ({
 		logLevel,
 		onServeUrlVisited: () => undefined,
 		isMainTab,
+		mediaExtractionGroup,
 		mediaCacheSizeInBytes,
 		preferredEffectBackend,
 		initialMemoryAvailable: getAvailableMemory(logLevel),
