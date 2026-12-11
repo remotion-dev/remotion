@@ -8102,6 +8102,15 @@ export const articles = [
 		slug: 'sdk/effects',
 	},
 	{
+		id: 'sdk/fonts',
+		title: 'Fonts',
+		relativePath: 'docs/sdk/fonts.mdx',
+		compId: 'articles-docs-sdk-fonts',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/fonts',
+	},
+	{
 		id: 'sdk/get-editor-keyframe-change-optimistic-value',
 		title: 'getEditorKeyframeChangeOptimisticValue()',
 		relativePath: 'docs/sdk/get-editor-keyframe-change-optimistic-value.mdx',
@@ -8255,6 +8264,15 @@ export const articles = [
 		slug: 'sdk/api',
 	},
 	{
+		id: 'sdk/layers',
+		title: 'Layers',
+		relativePath: 'docs/sdk/layers.mdx',
+		compId: 'articles-docs-sdk-layers',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/layers',
+	},
+	{
 		id: 'sdk/optimistic-updates',
 		title: 'Optimistic updates',
 		relativePath: 'docs/sdk/optimistic-updates.mdx',
@@ -8325,6 +8343,15 @@ export const articles = [
 		crumb: 'SDK',
 		noAi: false,
 		slug: 'sdk/transitions',
+	},
+	{
+		id: 'sdk/undo-redo',
+		title: 'Undo and redo',
+		relativePath: 'docs/sdk/undo-redo.mdx',
+		compId: 'articles-docs-sdk-undo-redo',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/undo-redo',
 	},
 	{
 		id: 'sdk/use-editor-controller',
