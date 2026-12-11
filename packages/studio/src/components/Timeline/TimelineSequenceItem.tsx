@@ -134,6 +134,7 @@ import {useOpenSequenceInApps} from './use-open-sequence-in-apps';
 import {useRenameSequence} from './use-rename-sequence';
 import {getSequenceFreezeFrameMenuItem} from './use-sequence-freeze-frame-menu-item';
 import {useTimelineSequenceHasExpandableContent} from './use-timeline-expanded-tree';
+import {getTrackVolumeKeyframeRanges} from './volume-callback-keyframes';
 
 const labelContainerStyle: React.CSSProperties = {
 	alignItems: 'center',
@@ -264,6 +265,8 @@ const TimelineSequenceLabel = React.memo(
 		first.onCancelEditing === second.onCancelEditing &&
 		first.onSaveName === second.onSaveName &&
 		first.numberOfHiddenDuplicates === second.numberOfHiddenDuplicates &&
+		getTrackVolumeKeyframeRanges(first.sequence) ===
+			getTrackVolumeKeyframeRanges(second.sequence) &&
 		first.sequence.controls?.schema === second.sequence.controls?.schema &&
 		first.sequence.controls?.runtimeValues ===
 			second.sequence.controls?.runtimeValues &&

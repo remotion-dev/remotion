@@ -259,7 +259,7 @@ declare global {
 		 */
 		readonly setCanvasTabsEnabled: (enabled: boolean) => void;
 		/**
-		 * Enable the experimental Studio layout with a sidebar icon picker and tabs in the title bar.
+		 * Enable the experimental Studio layout with sidebar controls and canvas tabs in the menu bar.
 		 * @default false
 		 */
 		readonly setExperimentalNewLayout: (enabled: boolean) => void;

@@ -475,6 +475,7 @@ const TimelineSplitter: React.FC<{
 
 	return (
 		<SplitterContainer
+			header={null}
 			orientation="vertical"
 			width={width}
 			defaultFlex={0.2}

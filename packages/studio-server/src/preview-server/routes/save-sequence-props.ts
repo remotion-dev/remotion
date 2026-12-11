@@ -96,7 +96,8 @@ const stringifySequencePropSourceEdit = (
 		return stringifySequencePropEditValue(sourceEdit.param.value);
 	}
 
-	return `${sourceEdit.param.interpolationFunction}(frame, ${JSON.stringify(
+	const callback = sourceEdit.param.keyframeSyntax === 'frame-callback';
+	return `${callback ? 'f => ' : ''}${sourceEdit.param.interpolationFunction}(${callback ? 'f' : 'frame'}, ${JSON.stringify(
 		sourceEdit.param.keyframes.map((keyframe) => keyframe.frame),
 	)}, ${JSON.stringify(
 		sourceEdit.param.keyframes.map((keyframe) => keyframe.value),

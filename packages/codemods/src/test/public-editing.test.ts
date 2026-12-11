@@ -126,6 +126,7 @@ test('discover, inspect, edit, animate, and remove JSX through the public API', 
 		}).props['style.opacity'],
 	).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframes: [
 			{frame: 0, value: 0},
 			{frame: 30, value: 1},

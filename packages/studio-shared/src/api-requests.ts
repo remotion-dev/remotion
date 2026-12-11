@@ -940,6 +940,12 @@ export type AddKeyframesRequest = {
 	sequenceKeyframes: AddSequenceKeyframe[];
 	effectKeyframes: AddEffectKeyframe[];
 	paste: {
+		callbackRanges:
+			| readonly {
+					readonly startIndex: number;
+					readonly frames: readonly number[];
+			  }[]
+			| null;
 		keyframeDisplayOffset: number;
 		keyframePlaybackRate: number;
 		easing: KeyframeEasing[];

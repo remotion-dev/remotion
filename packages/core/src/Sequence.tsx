@@ -8,6 +8,7 @@ import React, {
 	useState,
 } from 'react';
 import {AbsoluteFillElement} from './AbsoluteFillElement.js';
+import type {LoopVolumeCurveBehavior} from './audio/use-audio-frame.js';
 import {
 	withCommittedMetadata,
 	type CommittedMetadata,
@@ -162,6 +163,7 @@ export type SequencePropsWithoutDuration = {
 		| {
 				type: 'video' | 'audio';
 				data: BasicMediaInTimelineReturnType;
+				loopVolumeCurveBehavior: LoopVolumeCurveBehavior;
 		  }
 		| {
 				type: 'image';
@@ -726,6 +728,7 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 			return {
 				...trackRegistration,
 				type: isMedia.type,
+				loopVolumeCurveBehavior: isMedia.loopVolumeCurveBehavior,
 				sequencePlaybackRate: playbackRate,
 				controls: registrationControls,
 				effects: _remotionInternalEffects ?? EMPTY_EFFECTS,

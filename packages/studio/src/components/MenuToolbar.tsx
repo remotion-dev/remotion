@@ -12,6 +12,7 @@ import {useMobileLayout} from '../helpers/mobile-layout';
 import {noop} from '../helpers/noop';
 import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {useToolbarMenuStructure} from '../helpers/use-menu-structure';
+import {useResponsiveSidebarStatus} from '../helpers/use-responsive-sidebar-status';
 import {CanvasTabs} from './CanvasTabs';
 import {Row} from './layout';
 import {MENU_TOOLBAR_HEIGHT} from './menu-toolbar-height';
@@ -20,6 +21,9 @@ import {MenuItem} from './Menu/MenuItem';
 import {MenuBuildIndicator} from './MenuBuildIndicator';
 import {SettingsButton} from './SettingsButton';
 import {SidebarCollapserControl} from './SidebarCollapserControls';
+import {SidebarPanelButtons} from './SidebarPanelButtons';
+import {SplitterContext} from './Splitter/SplitterContext';
+import {SPLITTER_HANDLE_SIZE} from './Splitter/SplitterHandle';
 import {
 	CompositionToolbarMenuItem,
 	FileToolbarMenuItem,
@@ -48,7 +52,7 @@ const classicRow: React.CSSProperties = {
 const experimentalRow: React.CSSProperties = {
 	...row,
 	paddingLeft: 0,
-	gap: 6,
+	flexShrink: 0,
 	backgroundColor: TIMELINE_BACKGROUND_COLOR,
 };
 
@@ -61,19 +65,31 @@ const menuItems: React.CSSProperties = {
 	height: 24,
 };
 
-export const StudioMenuButton: React.FC<{
+const StudioNavigation: React.FC<{
 	readonly readOnlyStudio: boolean;
-}> = ({readOnlyStudio}) => {
+	readonly showUpdates: boolean;
+}> = ({readOnlyStudio, showUpdates}) => {
+	const {position, collapsedDuringDrag} = useContext(SplitterContext);
+	const leftSidebarStatus = useResponsiveSidebarStatus('left');
 	const [selected, setSelected] = useState<string | null>(null);
 	const closeMenu = useCallback(() => setSelected(null), []);
 	return (
-		<Row
+		<nav
+			aria-label="Studio navigation"
 			className="css-reset"
-			align="center"
-			justify="center"
 			style={{
+				display: 'flex',
+				alignItems: 'center',
+				gap: 2,
 				height: MENU_TOOLBAR_HEIGHT,
-				width: '100%',
+				width:
+					leftSidebarStatus === 'expanded' &&
+					collapsedDuringDrag !== 'left' &&
+					position
+						? position.positionInPixels + SPLITTER_HANDLE_SIZE
+						: undefined,
+				minWidth: 'max-content',
+				padding: '0 6px',
 				flexShrink: 0,
 				backgroundColor: TIMELINE_BACKGROUND_COLOR,
 			}}
@@ -88,7 +104,8 @@ export const StudioMenuButton: React.FC<{
 				onPreviousMenu={noop}
 				onNextMenu={noop}
 			/>
-		</Row>
+			<SidebarPanelButtons showUpdates={showUpdates} />
+		</nav>
 	);
 };
 
@@ -263,6 +280,10 @@ export const MenuToolbar: React.FC<{
 				style={experimentalRow}
 				onPointerDown={onPointerDown}
 			>
+				<StudioNavigation
+					readOnlyStudio={readOnlyStudio}
+					showUpdates={showUpdates}
+				/>
 				<div style={{flex: 1, minWidth: 0}}>
 					<CanvasTabs />
 				</div>

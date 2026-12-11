@@ -35,7 +35,6 @@ const activityPanel = {
 	position: 'relative',
 	minHeight: 0,
 	'--remotion-studio-background': TIMELINE_BACKGROUND_COLOR,
-	'--remotion-studio-explorer-padding-left': '0px',
 	backgroundColor: BACKGROUND,
 } as React.CSSProperties;
 

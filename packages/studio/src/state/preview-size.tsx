@@ -1,33 +1,58 @@
-import React, {useCallback, useContext, useMemo, useState} from 'react';
-import type {PreviewSize, PreviewSizeCtx} from 'remotion';
+import React, {
+	createContext,
+	useCallback,
+	useContext,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from 'react';
+import type {CanvasContent, PreviewSize, PreviewSizeCtx} from 'remotion';
 import {Internals} from 'remotion';
+import {moveRecordKey} from '../helpers/move-record-key';
 import {EditorZoomGesturesContext} from './editor-zoom-gestures';
 
-const key = 'remotion.previewSize';
+const key = 'remotion.previewSizeMap';
+const fallbackKey = 'other';
 
-const persistPreviewSizeOption = (option: PreviewSize) => {
-	localStorage.setItem(key, JSON.stringify(option));
+const defaultPreviewSize: PreviewSize = {
+	size: 'auto',
+	translation: {
+		x: 0,
+		y: 0,
+	},
 };
 
-const loadPreviewSizeOption = (): PreviewSize => {
+const loadPreviewSizes = (): Record<string, PreviewSize> => {
+	// Previously, one zoom and pan was shared by all compositions.
+	localStorage.removeItem('remotion.previewSize');
 	const item = localStorage.getItem(key);
-	if (item === null) {
-		return {
-			size: 'auto',
-			translation: {
-				x: 0,
-				y: 0,
-			},
-		};
-	}
-
-	return JSON.parse(item) as PreviewSize;
+	return item ? JSON.parse(item) : {};
 };
+
+// Each composition and asset remembers its own zoom and pan.
+// Anything that was not visited yet opens in "Fit".
+const getPreviewSizeKey = (canvasContent: CanvasContent | null) => {
+	return canvasContent?.type === 'composition'
+		? `composition:${canvasContent.compositionId}`
+		: canvasContent?.type === 'asset'
+			? `asset:${canvasContent.asset}`
+			: canvasContent?.type === 'output'
+				? `output:${canvasContent.path}`
+				: canvasContent?.type === 'output-blob'
+					? `output-blob:${canvasContent.displayName}`
+					: fallbackKey;
+};
+
+// Call when a composition or asset was renamed, so it keeps its zoom and pan.
+export const MovePreviewSizeContext = createContext<
+	(options: {from: CanvasContent; to: CanvasContent}) => void
+>(() => undefined);
 
 export const PreviewSizeProvider: React.FC<{
 	readonly children: React.ReactNode;
 }> = ({children}) => {
-	const [size, setSizeState] = useState(() => loadPreviewSizeOption());
+	const [sizes, setSizes] = useState(() => loadPreviewSizes());
 	const [translation, setTranslation] = useState(() => {
 		return {
 			x: 0,
@@ -35,14 +60,42 @@ export const PreviewSizeProvider: React.FC<{
 		};
 	});
 
+	const {canvasContent} = useContext(Internals.CompositionManager);
+	const sizeKey = getPreviewSizeKey(canvasContent);
+	const sizeKeyRef = useRef(sizeKey);
+	useLayoutEffect(() => {
+		sizeKeyRef.current = sizeKey;
+	}, [sizeKey]);
+	const size = sizes[sizeKey] ?? defaultPreviewSize;
+
 	const {editorZoomGestures} = useContext(EditorZoomGesturesContext);
 
 	const setSize = useCallback(
 		(newValue: (prevState: PreviewSize) => PreviewSize) => {
-			setSizeState((prevState) => {
-				const newVal = newValue(prevState);
-				persistPreviewSizeOption(newVal);
-				return newVal;
+			setSizes((prevSizes) => {
+				const newSizes = {
+					...prevSizes,
+					[sizeKeyRef.current]: newValue(
+						prevSizes[sizeKeyRef.current] ?? defaultPreviewSize,
+					),
+				};
+				localStorage.setItem(key, JSON.stringify(newSizes));
+				return newSizes;
+			});
+		},
+		[],
+	);
+
+	const movePreviewSize = useCallback(
+		({from, to}: {from: CanvasContent; to: CanvasContent}) => {
+			setSizes((prevSizes) => {
+				const newSizes = moveRecordKey(
+					prevSizes,
+					getPreviewSizeKey(from),
+					getPreviewSizeKey(to),
+				);
+				localStorage.setItem(key, JSON.stringify(newSizes));
+				return newSizes;
 			});
 		},
 		[],
@@ -67,7 +120,9 @@ export const PreviewSizeProvider: React.FC<{
 
 	return (
 		<Internals.PreviewSizeContext.Provider value={previewSizeCtx}>
-			{children}
+			<MovePreviewSizeContext.Provider value={movePreviewSize}>
+				{children}
+			</MovePreviewSizeContext.Provider>
 		</Internals.PreviewSizeContext.Provider>
 	);
 };

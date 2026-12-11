@@ -157,6 +157,10 @@ export const drawElement = async ({
 			finishOverflowHidden();
 			finishFilter();
 			finishClipPath();
+			// Both clips save the canvas state while this element's transform is
+			// set, so restoring them brings it back. Reset it again, because masks
+			// and clip paths are drawn onto the finished layer in canvas pixels.
+			finishTransform();
 		},
 	};
 };

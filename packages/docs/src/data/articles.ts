@@ -135,6 +135,15 @@ export const articles = [
 		slug: 'agents/kimi-code-plugin',
 	},
 	{
+		id: 'agents/minimax-code-plugin',
+		title: 'MiniMax Code plugin',
+		relativePath: 'docs/agents/minimax-code-plugin.mdx',
+		compId: 'articles-docs-agents-minimax-code-plugin',
+		crumb: 'Agents',
+		noAi: false,
+		slug: 'agents/minimax-code-plugin',
+	},
+	{
 		id: 'agents/plugins',
 		title: 'Plugins',
 		relativePath: 'docs/agents/plugins.mdx',
@@ -466,16 +475,6 @@ export const articles = [
 		crumb: '@remotion/browser-bundler',
 		noAi: false,
 		slug: 'browser-bundler/create-browser-bundler',
-	},
-	{
-		id: 'browser-bundler/create-browser-composition-observer',
-		title: 'createBrowserCompositionObserver()',
-		relativePath:
-			'docs/browser-bundler/create-browser-composition-observer.mdx',
-		compId: 'articles-docs-browser-bundler-create-browser-composition-observer',
-		crumb: '@remotion/browser-bundler',
-		noAi: false,
-		slug: 'browser-bundler/create-browser-composition-observer',
 	},
 	{
 		id: 'browser-bundler/get-browser-composition',
@@ -8040,6 +8039,15 @@ export const articles = [
 		slug: 'sdk/applying-changes',
 	},
 	{
+		id: 'sdk/assets',
+		title: 'Assets',
+		relativePath: 'docs/sdk/assets.mdx',
+		compId: 'articles-docs-sdk-assets',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/assets',
+	},
+	{
 		id: 'sdk/canvas',
 		title: '<Canvas>',
 		relativePath: 'docs/sdk/canvas.mdx',
@@ -8056,6 +8064,15 @@ export const articles = [
 		crumb: 'SDK',
 		noAi: false,
 		slug: 'sdk/compiling-projects',
+	},
+	{
+		id: 'sdk/compositions',
+		title: 'Listing and organizing compositions',
+		relativePath: 'docs/sdk/compositions.mdx',
+		compId: 'articles-docs-sdk-compositions',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/compositions',
 	},
 	{
 		id: 'sdk/concurrent-edits',
@@ -8283,6 +8300,15 @@ export const articles = [
 		slug: 'sdk/api',
 	},
 	{
+		id: 'sdk/optimistic-updates',
+		title: 'Optimistic updates',
+		relativePath: 'docs/sdk/optimistic-updates.mdx',
+		compId: 'articles-docs-sdk-optimistic-updates',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/optimistic-updates',
+	},
+	{
 		id: 'sdk/outlines',
 		title: 'Outlines',
 		relativePath: 'docs/sdk/outlines.mdx',
@@ -8299,6 +8325,15 @@ export const articles = [
 		crumb: 'SDK',
 		noAi: false,
 		slug: 'sdk/pointer-events-and-selection',
+	},
+	{
+		id: 'sdk/selectable-items',
+		title: 'Selectable items',
+		relativePath: 'docs/sdk/selectable-items.mdx',
+		compId: 'articles-docs-sdk-selectable-items',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/selectable-items',
 	},
 	{
 		id: 'sdk/source-mapping',

@@ -11,13 +11,16 @@ import {Internals} from 'remotion';
 import type {BrowserComposition} from './get-browser-composition';
 
 export type BrowserCompositionSelection = {
-	readonly root: React.FC;
 	readonly compositionId: string;
 	readonly inputProps: Record<string, unknown>;
 };
 
-export type BrowserCompositionObserver = {
-	update: (selection: BrowserCompositionSelection) => void;
+type ObservedSelection = BrowserCompositionSelection & {
+	readonly root: React.FC;
+};
+
+type BrowserCompositionObserver = {
+	update: (selection: ObservedSelection) => void;
 	dispose: () => void;
 };
 
@@ -167,7 +170,7 @@ const ObserveMetadata: React.FC<{
 };
 
 const ObserveComposition: React.FC<
-	BrowserCompositionSelection & {
+	ObservedSelection & {
 		readonly revision: number;
 		readonly onChange: (
 			composition: BrowserComposition,

@@ -6,9 +6,10 @@ import {
 	maskImage,
 	maskImageTransformedVisibility,
 	maskImageCulledDescendants,
+	maskImageOverflowHidden,
 } from './fixtures/mask-image';
 import {captureNativeReference, compareNativePixels} from './native-reference';
-import {testImage} from './utils';
+import {testCompositions, testImage} from './utils';
 
 test('should render mask-image', async () => {
 	await page.viewport(700, 300);
@@ -37,6 +38,15 @@ test('should render mask-image (scaled)', async () => {
 	).blob({format: 'png'});
 
 	await testImage({blob, testId: 'mask-image-scaled', threshold: 0.02});
+});
+
+test('applies masks and SVG clips untransformed when the subtree has overflow: hidden', async () => {
+	await testCompositions({
+		cases: [{composition: maskImageOverflowHidden, frame: 0}],
+		columns: 1,
+		testId: 'mask-image-overflow-hidden',
+		scale: 2,
+	});
 });
 
 test('retains masked groups transformed into the viewport', async () => {

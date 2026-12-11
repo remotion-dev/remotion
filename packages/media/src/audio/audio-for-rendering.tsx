@@ -13,6 +13,7 @@ import {getAudioRenderDuration} from '../get-audio-render-duration';
 import {frameForVolumeProp} from '../looped-frame';
 import {callOnErrorAndResolve} from '../on-error';
 import {useRenderAssetId} from '../use-render-asset-id';
+import {useValidateConstantMediaProps} from '../use-validate-constant-media-props';
 import {extractFrameViaBroadcastChannel} from '../video-extraction/extract-frame-via-broadcast-channel';
 import type {AudioProps} from './props';
 
@@ -46,6 +47,16 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 	const logLevel = overriddenLogLevel ?? defaultLogLevel;
 	const frame = useCurrentFrame();
 	const absoluteFrame = Internals.useTimelinePosition();
+	useValidateConstantMediaProps({
+		component: 'Audio',
+		src,
+		props: {
+			playbackRate: playbackRate ?? 1,
+			toneFrequency: toneFrequency ?? 1,
+			preservePitch: preservePitch ?? null,
+			loopVolumeCurveBehavior: loopVolumeCurveBehavior ?? 'repeat',
+		},
+	});
 
 	const videoConfig = Internals.useUnsafeVideoConfig();
 	const {registerRenderAsset, unregisterRenderAsset} = useContext(
@@ -78,7 +89,7 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 	const id = useRenderAssetId('audio', src, toneFrequency ?? 1);
 
 	const maxCacheSize = useMaxMediaCacheSize(logLevel);
-	const mediaCache = useRenderMediaCache(logLevel);
+	const mediaCache = useRenderMediaCache(logLevel, src);
 	const delayRenderScope = useContext(Internals.DelayRenderContextType);
 
 	const audioEnabled = Internals.useAudioEnabled();

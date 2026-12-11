@@ -2488,35 +2488,6 @@ const createBoundBrowserStudioOperations = (
 				});
 			}
 
-			const getUpdates = (
-				points: readonly {key: string; frame: number; value: string}[],
-			): SourceKeyframeUpdate[] => {
-				if (paste !== null) {
-					return [
-						{
-							key: points[0].key,
-							operation: {
-								type: 'paste',
-								...paste,
-								keyframes: points.map((point) => ({
-									displayFrame: point.frame,
-									value: JSON.parse(point.value),
-								})),
-							},
-						},
-					];
-				}
-
-				return points.map((point) => ({
-					key: point.key,
-					operation: {
-						type: 'add',
-						frame: point.frame,
-						value: JSON.parse(point.value),
-					},
-				}));
-			};
-
 			const sequences =
 				paste === null
 					? sequenceKeyframes.map((point) => [point])
@@ -2535,14 +2506,20 @@ const createBoundBrowserStudioOperations = (
 					fileName: points[0].fileName,
 					nodePath: points[0].nodePath,
 					schema: points[0].schema,
-					updates: getUpdates(points),
+					updates: CodemodsInternals.getKeyframeUpdatesForAddRequest(
+						points,
+						paste,
+					),
 				})),
 				effectMutations: effects.map((points) => ({
 					fileName: points[0].fileName,
 					sequenceNodePath: points[0].sequenceNodePath,
 					effectIndex: points[0].effectIndex,
 					schema: points[0].schema,
-					updates: getUpdates(points),
+					updates: CodemodsInternals.getKeyframeUpdatesForAddRequest(
+						points,
+						paste,
+					),
 				})),
 			});
 			return {

@@ -169,9 +169,7 @@ test('rejects changing toneFrequency, including after a silent gap', async () =>
 				outputTarget: 'arraybuffer',
 			}),
 		).rejects.toThrow(
-			new Error(
-				`toneFrequency must be the same across the entire audio, got 1.5, but before it was ${initialFrequency}`,
-			),
+			`The \`toneFrequency\` prop of <Audio> must not change over time, but it changed from ${initialFrequency} to 1.5 between frame 1 and frame 2. See: https://www.remotion.dev/docs/media/audio#tonefrequency`,
 		);
 	}
 });

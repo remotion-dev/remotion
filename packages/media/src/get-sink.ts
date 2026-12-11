@@ -37,6 +37,7 @@ export const makeSinkManager = ({
 		leases: number;
 		logLevel: LogLevel;
 		closeWhenIdle: boolean;
+		unmounted: boolean;
 		sinks: Map<string, ReturnType<typeof makeSinks>>;
 	};
 
@@ -92,6 +93,17 @@ export const makeSinkManager = ({
 	return {
 		getReadCacheBytes: () => readCacheBytes,
 		releaseUnusedSource,
+		setSourceMounted(src: string, mounted: boolean) {
+			const source = sources.get(src);
+			if (!source) {
+				return;
+			}
+
+			source.unmounted = !mounted;
+			if (source.unmounted && source.leases === 0) {
+				closeSource(src, source);
+			}
+		},
 		trimIdleSources,
 		acquireSink({
 			src,
@@ -119,6 +131,7 @@ export const makeSinkManager = ({
 			const source: Source = sources.get(src) ?? {
 				leases: 0,
 				closeWhenIdle: false,
+				unmounted: false,
 				sinks: new Map(),
 				logLevel,
 			};
@@ -166,7 +179,9 @@ export const makeSinkManager = ({
 					released = true;
 					source.leases--;
 					if (source.leases === 0) {
-						if (source.closeWhenIdle) {
+						if (source.unmounted) {
+							closeSource(src, source);
+						} else if (source.closeWhenIdle) {
 							source.closeWhenIdle = false;
 							releaseUnusedSource(src);
 						}

@@ -1215,7 +1215,7 @@ Identifies the open canvas content. Server outputs report their path; local brow
 
 `currentFrame` follows the selected composition's playhead. Media assets and rendered outputs report their own preview frame from v4.0.541. A still image or a preview that is still loading returns `0`.
 
-Returns source-code context when exactly one supported timeline item is selected. `currentSelection` is `null` when there is no selection, multiple items are selected, a guide is selected or the source location cannot be resolved. `selectedSequence` identifies the owning sequence when a property, effect or keyframe is selected. It is `null` for a selected marker.
+Returns source-code context when exactly one supported timeline item is selected. For a keyframe or easing, this includes its timeline frame or frame range. For callback volume curves, it also includes the corresponding frame or range in the callback. `currentSelection` is `null` when there is no selection, multiple items are selected, a guide is selected or the source location cannot be resolved. `selectedSequence` identifies the owning sequence when a property, effect or keyframe is selected. It is `null` for a selected marker.
 
 ```ts title="Input"
 {
@@ -1272,6 +1272,7 @@ type SelectedTimelineItem =
       fieldKey: string | null;
       effectIndex: number | null;
       frame: number;
+      callbackFrame: number | null;
     }
   | {
       type: 'easing';
@@ -1280,11 +1281,13 @@ type SelectedTimelineItem =
       effectIndex: number | null;
       fromFrame: number;
       toFrame: number;
+      fromCallbackFrame: number | null;
+      toCallbackFrame: number | null;
       segmentIndex: number;
     };
 ```
 
-Keyframes and easing segments on a sequence property have a `null` `effectIndex`. Studio returns a `null` `fieldKey` when it cannot identify the property.
+Keyframes and easing segments on a sequence property have a `null` `effectIndex`. Studio returns a `null` `fieldKey` when it cannot identify the property. For callback volume curves, the callback frame fields identify the authored keyframe or easing for each selected occurrence. They are `null` when no callback frame is available.
 
 ### `get_guides`
 

@@ -260,6 +260,8 @@ Playing a video in reverse is not supported.
 Changing `playbackRate` also changes the audio pitch by default. Pass [`preservePitch={true}`](#preservepitch) to preserve the original pitch.
 :::
 
+The value must not change over time.
+
 ### `preservePitch?`<AvailableFrom v="4.0.538" />
 
 Preserves the audio pitch when changing [`playbackRate`](#playbackrate), including playback speed inherited from parent [`<Sequence>`](/docs/sequence#playbackrate) components. Defaults to `false`. Applies during preview, [server-side rendering](/docs/ssr), and [client-side rendering](/docs/client-side-rendering).
@@ -416,6 +418,8 @@ This prop only applies to [`volume`](#volume) callbacks, which are no longer rec
 When [`loop`](#loop) is enabled, `"repeat"` (default) resets the callback frame to `0` on each iteration, while `"extend"` keeps it increasing across iterations.
 
 It has no effect on numeric `volume` values, including `volume={interpolate(frame, ...)}`.
+
+The value must not change over time.
 
 ### `logLevel?`
 

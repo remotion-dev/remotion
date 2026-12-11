@@ -160,6 +160,17 @@ for (const change of changes) {
 }
 ```
 
+## Snapping
+
+While an element is dragged, `<Canvas>` snaps it to the composition and draws the snap lines. Your application writes no code for it.
+
+- The edges of the dragged element snap to the edges of the composition, and its center snaps to the center. If several elements are dragged, their common bounding box snaps.
+- An edge snaps when it is within 10 pixels on screen of its target.
+- Holding Command or Ctrl during the drag turns snapping off.
+- Moving with the arrow keys does not snap.
+
+Elements do not snap to each other. `<Canvas>` has no prop to turn snapping off, change the distance, add snap targets or restyle the lines.
+
 ## See also
 
 - [`<Canvas>`](/docs/sdk/canvas)
