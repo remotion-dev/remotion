@@ -8093,6 +8093,15 @@ export const articles = [
 		slug: 'sdk/editing-properties',
 	},
 	{
+		id: 'sdk/fonts',
+		title: 'Fonts',
+		relativePath: 'docs/sdk/fonts.mdx',
+		compId: 'articles-docs-sdk-fonts',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/fonts',
+	},
+	{
 		id: 'sdk/get-editor-keyframe-change-optimistic-value',
 		title: 'getEditorKeyframeChangeOptimisticValue()',
 		relativePath: 'docs/sdk/get-editor-keyframe-change-optimistic-value.mdx',
@@ -8244,6 +8253,15 @@ export const articles = [
 		crumb: '@remotion/sdk',
 		noAi: false,
 		slug: 'sdk/api',
+	},
+	{
+		id: 'sdk/layers',
+		title: 'Layers',
+		relativePath: 'docs/sdk/layers.mdx',
+		compId: 'articles-docs-sdk-layers',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/layers',
 	},
 	{
 		id: 'sdk/optimistic-updates',

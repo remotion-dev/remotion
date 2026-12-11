@@ -1,0 +1,152 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-fonts.png
+title: Fonts
+crumb: SDK
+---
+
+The SDK has no font picker and loads no fonts. An application builds a picker from three parts: [`@remotion/google-fonts`](/docs/google-fonts) lists and loads the fonts, an [optimistic value](/docs/sdk/optimistic-updates) previews a font, and [`updateNodeProps()`](/docs/codemods/update-node-props) saves it.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## Installation
+
+Install `@remotion/google-fonts` in your application, on the same version as the other Remotion packages:
+
+<Installation pkg="@remotion/google-fonts" />
+
+## Which layers have a font
+
+The font of a layer is its prop `style.fontFamily`. [`<AbsoluteFill>`](/docs/absolute-fill) and the text elements of [`<Interactive>`](/docs/interactive), such as `<Interactive.Div>`, have it.
+
+In the schema of a layer, this field has the type [`font-family`](/docs/interactivity-schema#font-family). Show the font picker for fields of this type. [Editing properties](/docs/sdk/editing-properties#step-1-list-the-editable-props) shows how to list the fields.
+
+## Listing the fonts
+
+[`getAvailableFonts()`](/docs/google-fonts/get-available-fonts) returns the `fontFamily` and `importName` of every Google Font, which is enough to render a list. It adds the list of all fonts to the bundle of your application. [Build a Google Font picker](/docs/font-picker) has shorter lists.
+
+No font file is downloaded for the list. A font is downloaded when it is previewed or used.
+
+## Previewing a font
+
+The composition runs in the [preview document](/docs/sdk/adding-to-your-app#compile-the-project), a same-origin iframe, not in the page of the picker. Load the font into this document, then show it with an optimistic value:
+
+```ts twoslash title="preview-font.ts"
+// @moduleResolution: bundler
+import type {EditorController, TimelineTrackData} from '@remotion/sdk';
+declare const controller: EditorController;
+declare const track: TimelineTrackData;
+declare const iframe: HTMLIFrameElement;
+// ---cut---
+import {getAvailableFonts} from '@remotion/google-fonts';
+
+type Font = ReturnType<typeof getAvailableFonts>[number];
+
+export const previewFont = async (font: Font) => {
+  if (!track.nodePathInfo || !iframe.contentDocument) {
+    return;
+  }
+
+  const loaded = await font.load();
+  await loaded
+    .loadFont('normal', {
+      weights: ['400'],
+      subsets: ['latin'],
+      document: iframe.contentDocument,
+    })
+    .waitUntilDone();
+
+  controller.optimisticValues.set(track.nodePathInfo, 'style.fontFamily', {
+    type: 'static',
+    value: font.fontFamily,
+  });
+};
+```
+
+- `iframe` is the element of the preview document. Without the `document` option, the font is loaded into the page of the picker and the canvas shows a fallback font.
+- The example loads the regular weight and the Latin subset. Not every font has them. [`getInfo()`](/docs/google-fonts/get-info) of the loaded font lists its styles, weights and subsets.
+- Each weight and subset is a separate download. Load only the ones that the layer uses.
+
+If the picker closes without a choice, remove the preview with `controller.optimisticValues.clear()`.
+
+## Saving a font
+
+Pass the font to [`updateNodeProps()`](/docs/codemods/update-node-props) with the [`googleFont`](/docs/codemods/update-node-props#googlefont) option. Besides setting the prop, the codemod then adds the code that loads the font, so that the rendered video uses it too.
+
+```ts twoslash title="save-font.ts"
+// @moduleResolution: bundler
+import type {CodemodProject} from '@remotion/codemods';
+import type {EditorController, TimelineTrackData} from '@remotion/sdk';
+declare const controller: EditorController;
+declare const track: TimelineTrackData;
+declare const getProject: () => CodemodProject;
+declare const commit: (project: CodemodProject) => Promise<void>;
+// ---cut---
+import {applyCodemodChanges, updateNodeProps} from '@remotion/codemods';
+import {getAvailableFonts} from '@remotion/google-fonts';
+
+type Font = ReturnType<typeof getAvailableFonts>[number];
+
+export const saveFont = async (font: Font) => {
+  if (!track.nodePathInfo) {
+    return;
+  }
+
+  const project = getProject();
+  const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
+  const result = updateNodeProps({
+    project,
+    node: {filePath: absolutePath, nodePath},
+    updates: [
+      {
+        key: 'style.fontFamily',
+        value: font.fontFamily,
+        defaultValue: null,
+        googleFont: {
+          fontFamily: font.fontFamily,
+          importName: font.importName,
+          style: 'normal',
+          weights: ['400'],
+          subsets: ['latin'],
+        },
+      },
+    ],
+  });
+
+  await commit(applyCodemodChanges(project, result.changes));
+  controller.optimisticValues.clear(track.nodePathInfo);
+};
+```
+
+`getProject()` and `commit()` are functions of your application, as in [Turning changes into code](/docs/sdk/applying-changes#example).
+
+The codemod adds this code to the file of the layer:
+
+```tsx title="src/Video.tsx"
+import {loadFont as loadRoboto} from '@remotion/google-fonts/Roboto';
+
+// Remotion Studio generated Google Font loading
+loadRoboto('normal', {
+  weights: ['400'],
+  subsets: ['latin'],
+});
+```
+
+The project gets `@remotion/google-fonts` like its other [dependencies](/docs/sdk/dependencies), without an installation step.
+
+When the user picks another font, the codemod removes the loading code that it added for the previous one, unless the file still uses that font. A `loadFont()` call without the comment is never removed.
+
+## Other fonts
+
+The `googleFont` option is the only way for a codemod to add the loading code of a font. For a font from another source, such as a file that the user uploaded, your application has to write the loading code into the project itself.
+
+## See also
+
+- [Build a Google Font picker](/docs/font-picker)
+- [`loadFont()`](/docs/google-fonts/load-font)
+- [Editing properties](/docs/sdk/editing-properties)
+- [Optimistic updates](/docs/sdk/optimistic-updates)
+- [Turning changes into code](/docs/sdk/applying-changes)
