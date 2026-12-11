@@ -411,6 +411,9 @@ test('Fast Refresh runtime owns its preview document and reports mode and dispos
 			'enableFastRefresh: true',
 		);
 		expect(() =>
+			runtime.selectComposition({compositionId: 'Demo', inputProps: {}}),
+		).toThrow('Apply a bundle before selecting a composition.');
+		expect(() =>
 			loadBrowserBundle({
 				bundle: {
 					...bundle,
@@ -428,6 +431,9 @@ test('Fast Refresh runtime owns its preview document and reports mode and dispos
 	}
 
 	await expect(runtime.applyBundle(bundle)).rejects.toThrow('was disposed');
+	expect(() =>
+		runtime.selectComposition({compositionId: 'Demo', inputProps: {}}),
+	).toThrow('was disposed');
 	runtime.dispose();
 	expect(Object.getOwnPropertyDescriptor(globalThis, 'require')).toEqual(
 		originalRequire,
