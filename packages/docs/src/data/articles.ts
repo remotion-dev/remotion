@@ -8093,6 +8093,15 @@ export const articles = [
 		slug: 'sdk/editing-properties',
 	},
 	{
+		id: 'sdk/effects',
+		title: 'Effects',
+		relativePath: 'docs/sdk/effects.mdx',
+		compId: 'articles-docs-sdk-effects',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/effects',
+	},
+	{
 		id: 'sdk/fonts',
 		title: 'Fonts',
 		relativePath: 'docs/sdk/fonts.mdx',
