@@ -148,6 +148,7 @@ const CompositionActions: React.FC = () => {
 						disabled={!canAddMarker}
 						onClick={() =>
 							addMarker({
+								rulerPreviewId: null,
 								frame: getCurrentFrame(),
 								durationInFrames: 1,
 								name: null,

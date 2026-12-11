@@ -2835,7 +2835,10 @@ export const WebMcp: FC = () => {
 							);
 						}
 
-						const result = await addMarkerRef.current(marker);
+						const result = await addMarkerRef.current({
+							...marker,
+							rulerPreviewId: null,
+						});
 						if (!result.success) {
 							throw new Error(result.reason);
 						}

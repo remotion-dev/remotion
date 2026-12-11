@@ -61,8 +61,7 @@ import {
 	addTimelineDisplayGroups,
 	type TimelineTrackWithDisplayGroup,
 } from './timeline-display-groups';
-import {scrollableRef, timelineVerticalScroll} from './timeline-refs';
-import {getFrameFromX, getTimelineContentWidth} from './timeline-scroll-logic';
+import {timelineVerticalScroll} from './timeline-refs';
 import {
 	filterTimelineTrackContents,
 	getTimelineDisplayRows,
@@ -84,7 +83,6 @@ import {TimelinePinchZoom} from './TimelinePinchZoom';
 import {TimelinePlayCursorSyncer} from './TimelinePlayCursorSyncer';
 import {TimelineScrollable} from './TimelineScrollable';
 import {
-	TIMELINE_SCRUBBER_ATTR,
 	type TimelineSelection,
 	TimelineSelectableItemsProvider,
 	TimelineSelectAllKeybindings,
@@ -111,6 +109,11 @@ import {useAddMarker} from './use-add-marker';
 import {useCompactSeries} from './use-compact-series';
 import {useResolvedStack} from './use-resolved-stack';
 import {useTimelineAssetDrop} from './use-timeline-asset-drop';
+import {
+	getTimelineRulerFrame,
+	TimelineRulerGestureContext,
+	useTimelineRulerGesture,
+} from './use-timeline-ruler-gesture';
 
 const MIN_TIMELINE_LABELS_WIDTH = 240;
 const TimelineSplitterWidthContext = createContext<number | null>(null);
@@ -345,158 +348,137 @@ const TimelineContextMenuArea: React.FC<{
 	);
 
 	const {canShowAddMarker, canAddMarker, addMarker} = useAddMarker();
+	const rulerGesture = useTimelineRulerGesture({
+		compositionId: currentCompositionId,
+		durationInFrames: videoConfig?.durationInFrames ?? null,
+		canAddMarker,
+		addMarker,
+	});
 	const addMarkerShortcut = useKeyboardShortcutLabel('addMarker');
 	const inPointShortcut = useKeyboardShortcutLabel('setInPoint');
 	const outPointShortcut = useKeyboardShortcutLabel('setOutPoint');
 	const togglePoint = useToggleTimelineInOutPoint();
 
-	const getContextMenuItems = useCallback(
-		(event: MouseEvent): ComboboxValue[] => {
-			const target = getTrackDropTarget(
-				event.clientX,
-				event.clientY,
-				getDropTracks(),
-			);
-			const scrollable = scrollableRef.current;
-			const rulerFrame =
-				videoConfig !== null &&
-				scrollable !== null &&
-				event.target instanceof Element &&
-				event.target.closest(`[${TIMELINE_SCRUBBER_ATTR}]`) !== null
-					? getFrameFromX({
-							clientX:
-								event.clientX +
-								scrollable.scrollLeft -
-								scrollable.getBoundingClientRect().left,
-							durationInFrames: videoConfig.durationInFrames,
-							width: getTimelineContentWidth(),
-							extrapolate: 'clamp',
-						})
-					: null;
-			const showPlaybackPoints =
-				videoConfig !== null && videoConfig.durationInFrames > 1;
-			return [
-				{
+	const getRulerMenuItems = (frame: number): ComboboxValue[] => {
+		const items: ComboboxValue[] = [];
+		if (videoConfig !== null && videoConfig.durationInFrames > 1) {
+			for (const [point, label, shortcut] of [
+				['inFrame', 'In Point', inPointShortcut],
+				['outFrame', 'Out Point', outPointShortcut],
+			] as const) {
+				items.push({
 					type: 'item',
-					id: 'insert-track',
-					label: 'Add Track',
-					value: 'insert-track',
-					onClick: () => insertElement('track', null),
-					keyHint: null,
+					id: point,
+					value: point,
+					label,
+					onClick: () => togglePoint(point, frame),
+					keyHint: shortcut || null,
 					leftItem: null,
 					subMenu: null,
 					quickSwitcherLabel: null,
-					disabled: !canInsertElement,
-				},
-				{
-					type: 'item',
-					id: 'insert-solid',
-					label: 'Add Solid',
-					value: 'insert-solid',
-					onClick: () => insertElement('solid', target),
-					keyHint: null,
-					leftItem: null,
-					subMenu: null,
-					quickSwitcherLabel: null,
-					disabled: !canInsertElement,
-				},
-				{
-					type: 'item',
-					id: 'insert-asset',
-					label: 'Add asset',
-					value: 'insert-asset',
-					onClick: () => insertAsset(target),
-					keyHint: null,
-					leftItem: null,
-					subMenu: null,
-					quickSwitcherLabel: null,
-					disabled: !canInsertAsset,
-				},
-				...(showPlaybackPoints || canShowAddMarker
-					? [{type: 'divider' as const, id: 'timeline-points-divider'}]
-					: []),
-				...(showPlaybackPoints
-					? (
-							[
-								{
-									point: 'inFrame',
-									label: 'In Point',
-									shortcut: inPointShortcut,
-								},
-								{
-									point: 'outFrame',
-									label: 'Out Point',
-									shortcut: outPointShortcut,
-								},
-							] as const
-						).map(({point, label, shortcut}) => ({
-							type: 'item' as const,
-							id: point,
-							value: point,
-							label,
-							onClick: () =>
-								togglePoint(point, rulerFrame ?? getCurrentFrame()),
-							keyHint: shortcut || null,
-							leftItem: null,
-							subMenu: null,
-							quickSwitcherLabel: null,
-						}))
-					: []),
-				...(canShowAddMarker
-					? [
-							{
-								type: 'item' as const,
-								id: 'insert-marker',
-								label:
-									rulerFrame === null ? 'Add Marker at Playhead' : 'Add marker',
-								value: 'insert-marker',
-								onClick: () =>
-									addMarker({
-										frame: rulerFrame ?? getCurrentFrame(),
-										durationInFrames: 1,
-										name: null,
-										children: null,
-										color: null,
-									}),
-								keyHint: addMarkerShortcut || null,
-								leftItem: null,
-								subMenu: null,
-								quickSwitcherLabel: null,
-								disabled: !canAddMarker,
-							},
-						]
-					: []),
-			];
-		},
-		[
-			insertElement,
-			canInsertElement,
-			insertAsset,
-			canInsertAsset,
-			getDropTracks,
-			addMarker,
-			addMarkerShortcut,
-			inPointShortcut,
-			outPointShortcut,
-			togglePoint,
-			canAddMarker,
-			canShowAddMarker,
-			videoConfig,
-		],
-	);
+				});
+			}
+		}
+
+		if (canShowAddMarker) {
+			items.push({
+				type: 'item',
+				id: 'insert-marker',
+				label: 'Add marker',
+				value: 'insert-marker',
+				onClick: () =>
+					addMarker({
+						rulerPreviewId: null,
+						frame,
+						durationInFrames: 1,
+						name: null,
+						children: null,
+						color: null,
+					}),
+				keyHint: addMarkerShortcut || null,
+				leftItem: null,
+				subMenu: null,
+				quickSwitcherLabel: null,
+				disabled: !canAddMarker,
+			});
+		}
+
+		return items;
+	};
+
+	const getBackgroundMenuItems = (event: MouseEvent): ComboboxValue[] => {
+		const target = getTrackDropTarget(
+			event.clientX,
+			event.clientY,
+			getDropTracks(),
+		);
+		return [
+			{
+				type: 'item',
+				id: 'insert-track',
+				label: 'Add Track',
+				value: 'insert-track',
+				onClick: () => insertElement('track', null),
+				keyHint: null,
+				leftItem: null,
+				subMenu: null,
+				quickSwitcherLabel: null,
+				disabled: !canInsertElement,
+			},
+			{
+				type: 'item',
+				id: 'insert-solid',
+				label: 'Add Solid',
+				value: 'insert-solid',
+				onClick: () => insertElement('solid', target),
+				keyHint: null,
+				leftItem: null,
+				subMenu: null,
+				quickSwitcherLabel: null,
+				disabled: !canInsertElement,
+			},
+			{
+				type: 'item',
+				id: 'insert-asset',
+				label: 'Add asset',
+				value: 'insert-asset',
+				onClick: () => insertAsset(target),
+				keyHint: null,
+				leftItem: null,
+				subMenu: null,
+				quickSwitcherLabel: null,
+				disabled: !canInsertAsset,
+			},
+		];
+	};
+
+	const getContextMenuItems = async (event: MouseEvent) => {
+		const frame = getTimelineRulerFrame(
+			event,
+			videoConfig?.durationInFrames ?? null,
+			getCurrentFrame(),
+		);
+		if (!(await rulerGesture.context.shouldOpenMenu(event))) return false;
+		return frame === null
+			? getBackgroundMenuItems(event)
+			: getRulerMenuItems(frame);
+	};
 
 	return (
 		<ContextMenu
 			ref={timelineVerticalScroll}
 			getItems={getContextMenuItems}
+			onPointerDown={rulerGesture.onPointerDown}
 			style={container}
 			className={'css-reset ' + VERTICAL_SCROLLBAR_CLASSNAME}
 		>
-			<TimelineAssetDropFrameContext.Provider value={assetDropFrame}>
-				<TimelineSplitterWidthContext.Provider value={splitterWidth}>
-					{children}
-				</TimelineSplitterWidthContext.Provider>
-			</TimelineAssetDropFrameContext.Provider>
+			<TimelineRulerGestureContext.Provider value={rulerGesture.context}>
+				<TimelineAssetDropFrameContext.Provider value={assetDropFrame}>
+					<TimelineSplitterWidthContext.Provider value={splitterWidth}>
+						{children}
+					</TimelineSplitterWidthContext.Provider>
+				</TimelineAssetDropFrameContext.Provider>
+			</TimelineRulerGestureContext.Provider>
 		</ContextMenu>
 	);
 };

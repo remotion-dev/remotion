@@ -1,6 +1,7 @@
 import type {EditorMarker} from '@remotion/sdk';
 
 export type PendingMarker = {
+	readonly rulerPreviewId: number | null;
 	readonly compositionId: string;
 	readonly frame: number;
 	readonly durationInFrames: number;
@@ -11,19 +12,32 @@ export type PendingMarker = {
 };
 
 let pendingMarkers: readonly PendingMarker[] = [];
+const listeners = new Set<() => void>();
 
 export const getPendingMarkers = () => pendingMarkers;
 
+export const subscribeToPendingMarkers = (listener: () => void) => {
+	listeners.add(listener);
+	return () => listeners.delete(listener);
+};
+
+const setPendingMarkers = (markers: readonly PendingMarker[]) => {
+	pendingMarkers = markers;
+	for (const listener of listeners) listener();
+};
+
 export const addPendingMarker = (marker: PendingMarker) => {
-	pendingMarkers = [...pendingMarkers, marker];
+	setPendingMarkers([...pendingMarkers, marker]);
 };
 
 export const removePendingMarker = (marker: PendingMarker) => {
-	pendingMarkers = pendingMarkers.filter((pending) => pending !== marker);
+	if (pendingMarkers.includes(marker)) {
+		setPendingMarkers(pendingMarkers.filter((pending) => pending !== marker));
+	}
 };
 
 export const clearPendingMarkers = () => {
-	pendingMarkers = [];
+	if (pendingMarkers.length > 0) setPendingMarkers([]);
 };
 
 export const reconcilePendingMarkers = (
@@ -52,5 +66,5 @@ export const reconcilePendingMarkers = (
 		}
 	}
 
-	pendingMarkers = remaining;
+	if (remaining.length !== pendingMarkers.length) setPendingMarkers(remaining);
 };

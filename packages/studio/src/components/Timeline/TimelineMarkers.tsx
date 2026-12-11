@@ -23,6 +23,7 @@ import {noop} from '../../helpers/noop';
 import {isPointerSessionRelease} from '../../helpers/pointer-session';
 import {startThresholdPointerSession} from '../../helpers/start-threshold-pointer-session';
 import {TIMELINE_PADDING} from '../../helpers/timeline-layout';
+import {useSyncExternalStore} from '../../helpers/use-sync-external-store';
 import {Checkmark} from '../../icons/Checkmark';
 import {renderFrame} from '../../state/render-frame';
 import {ActionTooltip} from '../ActionTooltip';
@@ -33,7 +34,11 @@ import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {commitTimelineTimingEdit} from './commit-timeline-timing-edit';
-import {reconcilePendingMarkers} from './pending-markers';
+import {
+	getPendingMarkers,
+	reconcilePendingMarkers,
+	subscribeToPendingMarkers,
+} from './pending-markers';
 import {
 	saveSequencePropsWithResult,
 	type SaveSequencePropChange,
@@ -48,6 +53,7 @@ import {
 import {TIMELINE_TIME_INDICATOR_HEIGHT} from './TimelineTimeIndicators';
 import {TimelineWidthContext} from './TimelineWidthProvider';
 import {useDeleteTimelineItems} from './use-delete-timeline-items';
+import {TimelineRulerGestureContext} from './use-timeline-ruler-gesture';
 
 const FLAG_WIDTH = 15;
 const FLAG_HEIGHT = 15;
@@ -197,6 +203,7 @@ const TimelineMarkerFlag = React.memo<{
 	readonly durationInFrames: number;
 	readonly timelineWidth: number;
 	readonly layerRef: React.RefObject<HTMLDivElement | null>;
+	readonly shouldOpenMenu: (event: MouseEvent) => boolean | Promise<boolean>;
 }>(
 	({
 		track,
@@ -210,6 +217,7 @@ const TimelineMarkerFlag = React.memo<{
 		durationInFrames,
 		timelineWidth,
 		layerRef,
+		shouldOpenMenu,
 	}) => {
 		const ref = useRef<HTMLButtonElement>(null);
 		const {onSelect, selectable, selected, selectedItems, selectionItem} =
@@ -736,7 +744,12 @@ const TimelineMarkerFlag = React.memo<{
 						/>
 					</button>
 				</ActionTooltip>
-				<ContextMenuForTarget triggerRef={ref} getItems={getContextMenuItems} />
+				<ContextMenuForTarget
+					triggerRef={ref}
+					getItems={async (event) =>
+						(await shouldOpenMenu(event)) ? getContextMenuItems() : false
+					}
+				/>
 			</>
 		);
 	},
@@ -745,6 +758,12 @@ const TimelineMarkerFlag = React.memo<{
 export const TimelineMarkers: React.FC<{
 	readonly markers: readonly EditorMarker[];
 }> = ({markers}) => {
+	const {preview, shouldOpenMenu} = useContext(TimelineRulerGestureContext);
+	const pendingMarkers = useSyncExternalStore(
+		subscribeToPendingMarkers,
+		getPendingMarkers,
+		getPendingMarkers,
+	);
 	const videoConfig = Internals.useUnsafeVideoConfig();
 	const timelineWidth = useContext(TimelineWidthContext);
 	const layerRef = useRef<HTMLDivElement>(null);
@@ -814,6 +833,16 @@ export const TimelineMarkers: React.FC<{
 			? getLeft(markerFlag.endFrame) - getLeft(markerFlag.frame)
 			: 0;
 
+	const previews = [
+		...pendingMarkers.filter(
+			(marker) =>
+				marker.compositionId === compositionId &&
+				marker.rulerPreviewId !== null &&
+				marker.rulerPreviewId !== preview?.rulerPreviewId,
+		),
+		...(preview ? [preview] : []),
+	];
+
 	return (
 		<div style={container}>
 			<div ref={layerRef} style={layer}>
@@ -833,10 +862,39 @@ export const TimelineMarkers: React.FC<{
 								durationInFrames={durationInFrames}
 								timelineWidth={timelineWidth}
 								layerRef={layerRef}
+								shouldOpenMenu={shouldOpenMenu}
 							/>
 						)),
 					)}
 				</TimelineSelectionOrderProvider>
+				{previews.flatMap((range) =>
+					getMarkerFlags(
+						range.frame,
+						range.durationInFrames,
+						1,
+						durationInFrames,
+					).map((markerFlag) => (
+						<div
+							key={`${range.rulerPreviewId}-${markerFlag.edge}`}
+							aria-hidden
+							style={{
+								position: 'absolute',
+								top: 0,
+								left:
+									getLeft(markerFlag.frame) -
+									flagShapes[markerFlag.edge].offset,
+								display: 'flex',
+							}}
+						>
+							<MarkerGlyph
+								edge={markerFlag.edge}
+								color={Internals.DEFAULT_MARKER_COLOR}
+								selected
+								rangeWidth={getRangeWidth(markerFlag)}
+							/>
+						</div>
+					)),
+				)}
 			</div>
 		</div>
 	);

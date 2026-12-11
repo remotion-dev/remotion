@@ -62,12 +62,14 @@ export const useAddMarker = () => {
 			name,
 			children,
 			color,
+			rulerPreviewId,
 		}: {
 			readonly frame: number;
 			readonly durationInFrames: number;
 			readonly name: string | null;
 			readonly children: string | null;
 			readonly color: string | null;
+			readonly rulerPreviewId: number | null;
 		}): Promise<{success: true} | {success: false; reason: string}> => {
 			let pending: PendingMarker | null = null;
 			try {
@@ -84,6 +86,7 @@ export const useAddMarker = () => {
 				}
 
 				pending = {
+					rulerPreviewId,
 					compositionId,
 					frame,
 					durationInFrames,
