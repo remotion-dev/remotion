@@ -2196,6 +2196,7 @@ const sidebars: SidebarsConfig = {
 				'sdk/selectable-items',
 				'sdk/assets',
 				'sdk/compositions',
+				'sdk/undo-redo',
 			],
 		},
 		{
