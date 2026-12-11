@@ -8364,12 +8364,21 @@ export const articles = [
 	},
 	{
 		id: 'sdk/pointer-events-and-selection',
-		title: 'Pointer events and selection',
+		title: 'Selection and pointer events',
 		relativePath: 'docs/sdk/pointer-events-and-selection.mdx',
 		compId: 'articles-docs-sdk-pointer-events-and-selection',
 		crumb: 'SDK',
 		noAi: false,
 		slug: 'sdk/pointer-events-and-selection',
+	},
+	{
+		id: 'sdk/security',
+		title: 'Security of project code',
+		relativePath: 'docs/sdk/security.mdx',
+		compId: 'articles-docs-sdk-security',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/security',
 	},
 	{
 		id: 'sdk/selectable-items',

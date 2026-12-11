@@ -2204,6 +2204,7 @@ const sidebars: SidebarsConfig = {
 				'sdk/captions',
 				'sdk/fonts',
 				'sdk/undo-redo',
+				'sdk/security',
 			],
 		},
 		{

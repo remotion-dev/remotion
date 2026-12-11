@@ -1,0 +1,73 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-security.png
+title: Security of project code
+sidebar_label: Security
+crumb: SDK
+---
+
+A project is code, and the SDK packages run it in the browser as trusted code. They have no sandbox and no isolation mode. Whether this is safe depends on who can write the code of a project and on what the page that runs it can reach. Securing this is the task of your application.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+:::note
+
+We are still working on the security model of the SDK, and nothing about it is final. This page describes how the packages behave today.
+
+:::
+
+## What project code can reach
+
+The code of a project and its dependencies run with the privileges of the preview document. They can:
+
+- read and change its DOM
+- read the cookies and the storage of its origin
+- make network requests from its origin
+- reach the editor through `window.parent`, if the preview is an iframe on the same origin as the editor
+
+[`@remotion/browser-bundler`](/docs/browser-bundler) compiles a project in a Web Worker without running it. The code runs when [`createBrowserBundleRuntime()`](/docs/browser-bundler/create-browser-bundle-runtime) evaluates the bundle in the preview document, using `Function`.
+
+## Who writes the code
+
+If only the user themselves can write the code of their project, the code can do nothing that the user could not do in the developer tools of the browser.
+
+This changes as soon as a project can contain code of somebody else, for example through a shared project, a template or a collaborator. Whoever can put code into a project acts as every user who opens it. Code that an AI agent writes is in the same position.
+
+## Example: `template-sdk-starter`
+
+In [`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter), the preview is an iframe without a `sandbox` attribute, on the same origin as the editor. The storage of this origin holds the other projects of the user and the API key that the user enters in the AI agent panel. The code of an opened project can read both.
+
+## Isolating the preview
+
+To keep project code away from the editor, the preview has to run on another origin or in an iframe with the `sandbox` attribute. The SDK does not support this by itself:
+
+- [`<Canvas>`](/docs/sdk/canvas) and [`<Player>`](/docs/player/player) render in the same document as the project code.
+- The [controller](/docs/sdk/create-editor-controller) and the [`PlayerRef`](/docs/player/player#playerref) are objects with functions and subscriptions. The editor can only use them if it has the same origin as the preview.
+- No SDK package sends messages between frames.
+
+For an isolated preview, your application has to build its own message protocol between the editor and the preview document.
+
+## Dependencies
+
+A project can import any package that the public [esm.sh](https://esm.sh) CDN serves, and the code of the package runs like the code of the project. See [Dependencies](/docs/sdk/dependencies) for how versions are chosen.
+
+- A package without a pinned version resolves to `latest`, so the code that runs can change without a change of the project. Pin versions with [`dependencyVersions`](/docs/browser-bundler/create-browser-bundler#dependencyversions).
+- There is no allowlist of packages and no integrity check.
+- The compiler fetches code only from esm.sh and from the origin of the page.
+
+## Headers
+
+- **Cross-origin isolation:** [`createBrowserBundler()`](/docs/browser-bundler/create-browser-bundler) throws unless the page that calls it is cross-origin isolated, see [Browser setup](/docs/browser-bundler#browser-setup). The preview document is not checked.
+- **Content Security Policy:** A policy cannot block the evaluation of project code, because the preview document needs `'unsafe-eval'` for it. With [`enableFastRefresh`](/docs/browser-bundler/create-browser-bundler#enablefastrefresh), it also needs `blob:` scripts. The page that compiles needs workers, WebAssembly and requests to esm.sh, see [Trusted code only](/docs/browser-bundler#trusted-code-only).
+
+The template sends the headers for cross-origin isolation and no Content Security Policy.
+
+## See also
+
+- [Compiling projects](/docs/sdk/compiling-projects)
+- [Dependencies](/docs/sdk/dependencies)
+- [`@remotion/browser-bundler`](/docs/browser-bundler)
+- [Storing projects](/docs/sdk/storing-projects)

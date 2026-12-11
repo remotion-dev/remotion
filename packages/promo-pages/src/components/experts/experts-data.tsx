@@ -235,8 +235,8 @@ export const experts: Expert[] = [
 		slug: 'ray-lotmar',
 		name: 'Ray Lotmar',
 		image: '/img/freelancers/ray.jpeg',
-		website: null,
-		x: 'romrif',
+		website: 'https://kommerz-videos.com/',
+		x: 'ray_blocked',
 		github: 'rayBlock',
 		linkedin: 'in/raymond-lotmar/',
 		email: 'ray@blocklab.ch',
@@ -248,13 +248,15 @@ export const experts: Expert[] = [
 		since: new Date('2023-01-30').getTime(),
 		description: (
 			<div>
-				I made{' '}
-				<a target={'_blank'} href="https://www.romrif.com/">
-					Romrif
+				Available for work: Remotion videos, video apps and websites. I run{' '}
+				<a target={'_blank'} href="https://kommerz-videos.com/">
+					KOMMERZ
 				</a>
-				!<br />I build Websites & Videos with Remotion. I{"'"}m alway interested
-				in the latest Tech and love building stuff. Feel free to contact me - I
-				{"'"}m available for hire.
+				, a Zürich ad video studio built on Remotion.{' '}
+				<a target={'_blank'} href="https://cal.com/rayblock">
+					Book a call
+				</a>
+				.
 			</div>
 		),
 	},
