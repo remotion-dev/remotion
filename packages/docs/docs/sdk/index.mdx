@@ -6,7 +6,7 @@ crumb: '@remotion/sdk'
 slug: /sdk/api
 ---
 
-# @remotion/sdk<AvailableFrom v="4.0.527" />
+# @remotion/sdk
 
 Build a composition preview and layer list for a Remotion authoring interface. The package combines [`<Player>`](/docs/player/player) playback with registered sequence data, selection, and synchronized hover.
 
@@ -138,7 +138,7 @@ While a value is being dragged, [`controller.optimisticValues`](/docs/sdk/create
 
 Pass [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) to `<Canvas>` to let users move elements by dragging their outlines or pressing the arrow keys. The `<Canvas>` previews the movement itself and reports the final `style.translate` values to the callback. With [`getSequencePropStatuses`](/docs/sdk/canvas#getsequencepropstatuses), it respects how the source is written: computed values cannot be moved and keyframed values receive a keyframe.
 
-## Keyframes<AvailableFrom v="4.0.530" />
+## Keyframes
 
 Props animated with `interpolate()` are reported as `keyframed` by [`getNodeProps()`](/docs/codemods/get-node-props). The package converts between the frame clock of the interpolation and the composition timeline, so a timeline can show and edit those keyframes like the Remotion Studio does.
 

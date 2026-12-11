@@ -15,6 +15,8 @@ export {
 	useEditorSequenceHover,
 } from './hover';
 export type {EditorHover, EditorHoverController} from './hover';
+export {getEditorMarkers} from './markers';
+export type {EditorMarker} from './markers';
 export {
 	getEditorSequenceNodePathInfo,
 	getEditorSequenceSourceLocation,

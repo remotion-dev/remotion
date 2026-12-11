@@ -200,6 +200,7 @@ const siteConfig: VercelConfig = {
 			['/enterprise', '/docs/license/enterprise'],
 			['/resellers', '/docs/license/resellers'],
 			['/opentimeline', '/docs/opentimeline'],
+			['/markers', '/docs/studio/markers'],
 			['/docs/import-opentimeline', '/docs/opentimeline/import'],
 			['/docs/export-opentimeline', '/docs/opentimeline/export'],
 			['/docs/elements/why', '/docs/elements'],

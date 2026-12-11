@@ -4,7 +4,7 @@ title: createEditorController()
 crumb: '@remotion/sdk'
 ---
 
-# createEditorController()<AvailableFrom v="4.0.527" />
+# createEditorController()
 
 Creates a `EditorController` to share between [`<Canvas>`](/docs/sdk/canvas) and your editor UI. In React components, [`useEditorController()`](/docs/sdk/use-editor-controller) keeps one controller across renders.
 
@@ -30,7 +30,7 @@ An external store of `readonly TimelineTrackData[]`. Subscribe with `timeline.su
 
 Each track includes `sequence` registration data, `depth`, `nodePathInfo`, and timing fields such as `cascadedStart`, `localStart`, `keyframeDisplayOffset`, `keyframePlaybackRate`, and `sequenceFrameOffset`. The sequence's `from` and `duration` are its visible timeline range. `nodePathInfo` is `null` until a source identity is registered with [`setSequenceNodePaths()`](#setsequencenodepaths).
 
-#### sequence.controls<AvailableFrom v="4.0.529" />
+#### sequence.controls
 
 The interactivity data of the mounted element, or `null` for elements that do not register any. The `<Canvas>` populates it for built-in elements and for components wrapped with [`Interactive.create()`](/docs/interactive-create).
 
@@ -60,7 +60,7 @@ A `EditorSelectionController` with `getSnapshot()` and `subscribe(listener)` for
 
 A `EditorHoverController` with `getSnapshot()`, `subscribe(listener)`, `setHoveredSequence(valueOrUpdater)`, and `clear(source)`. Use [`useEditorSequenceHover()`](/docs/sdk/use-editor-sequence-hover) for a layer row or [`useEditorHover()`](/docs/sdk/use-editor-hover) to read the current hover. `clear('canvas')` or `clear('timeline')` only clears hover from that source; `clear(null)` clears either source.
 
-### setSequenceNodePaths()<AvailableFrom v="4.0.530" />
+### setSequenceNodePaths()
 
 `setSequenceNodePaths(nodePaths)` tells the `<Canvas>` which source node each mounted sequence was created from. `nodePaths` is a `Record<string, SequencePropsSubscriptionKey>` keyed by `track.sequence.controls.overrideId`. Import the `SequencePropsSubscriptionKey` type from `remotion`; its `absolutePath` and `nodePath` identify the JSX node, as returned by [`getNodes()`](/docs/codemods/get-nodes). Pass empty arrays for `sequenceKeys` and `effectKeys`, and `track.sequence.controls.videoConfigValues` or `null` for `videoConfigValues`.
 
@@ -68,7 +68,7 @@ Afterwards, the affected tracks carry a `nodePathInfo` with that `sequenceSubscr
 
 Passing an unchanged mapping is a no-op, so the function may be called from a `timeline` subscription. Call it again after the source changed. [`getEditorSequenceSourceLocation()`](/docs/sdk/get-editor-sequence-source-location) shows how to derive the mapping from the compiled source locations.
 
-### queueSequenceNodePathRemappings()<AvailableFrom v="4.0.531" />
+### queueSequenceNodePathRemappings()
 
 `queueSequenceNodePathRemappings(remappings)` hands the `<Canvas>` the `nodePathRemappings` that a mutation of [`@remotion/codemods`](/docs/codemods#node-references) returned. `remappings` is an array of `{filePath, oldNodePath, newNodePath}` entries, where `filePath` matches the `absolutePath` of the registered node paths. A `null` old path is an insertion, a `null` new path a removal.
 
@@ -97,11 +97,11 @@ export const removeNodes = async () => {
 
 Selected items whose node was removed leave the selection, other selected items follow their node to its new path. Override IDs belong to mounted instances, which Fast Refresh keeps at paths that still exist after the edit; a registered node path therefore only follows its node when its old path disappeared. Hover is cleared. Registering the resolved mapping again with [`setSequenceNodePaths()`](#setsequencenodepaths) after the compilation confirms the result and covers edits that produced no remappings.
 
-### remapSequenceNodePaths()<AvailableFrom v="4.0.531" />
+### remapSequenceNodePaths()
 
 `remapSequenceNodePaths(remappings)` applies the remappings of one edit right away instead of queueing them. Use it when you swap the mounted tree yourself, in the same task as the swap.
 
-### optimisticValues<AvailableFrom v="4.0.530" />
+### optimisticValues
 
 Preview prop values on mounted sequences without changing the source. Optimistic values are applied to sequences that have a `nodePathInfo`, so register node paths first. They are kept while the composition stays mounted and are not persisted; write the final value to the source, for example with [`updateNodeProps()`](/docs/codemods/update-node-props), and clear the optimistic value once the update has been applied.
 

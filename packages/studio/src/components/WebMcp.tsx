@@ -1,4 +1,4 @@
-import {EditorInternals} from '@remotion/sdk';
+import {EditorInternals, getEditorMarkers} from '@remotion/sdk';
 import {isValidPackageName} from '@remotion/studio-shared';
 import {
 	useContext,
@@ -54,6 +54,7 @@ import {
 	getBufferingEvents,
 	useRevealBufferingHandle,
 } from './buffering-diagnostics';
+import {deleteNodes} from './delete-nodes-api';
 import {useCommitGuide} from './EditorGuides/use-commit-guide';
 import {useRemoveGuide} from './EditorGuides/use-remove-guide';
 import {useUpdateGuidePosition} from './EditorGuides/use-update-guide-position';
@@ -89,6 +90,7 @@ import {
 } from './Timeline/get-keyframe-context-name';
 import {getCurrentFrame} from './Timeline/imperative-state';
 import {parseKeyframeFieldFromNodePath} from './Timeline/parse-keyframe-field-from-node-path';
+import {getMarkerId, getOptimisticMarkers} from './Timeline/pending-markers';
 import {
 	getPendingSequenceSplits,
 	isSequenceSplitPending,
@@ -97,10 +99,12 @@ import {shouldShowTrackInTimeline} from './Timeline/should-show-track-in-timelin
 import {scrollableRef} from './Timeline/timeline-refs';
 import {
 	getTimelineSelectionFromNodePathInfo,
+	getTimelineSelectionKey,
 	useCurrentTimelineSelectionStateAsRef,
 	useTimelineSelection,
 } from './Timeline/TimelineSelection';
 import {getOriginalLocationFromStack} from './Timeline/TimelineStack/get-stack';
+import {useAddMarker} from './Timeline/use-add-marker';
 import {useCompactSeries} from './Timeline/use-compact-series';
 import {useSequenceSourceLocation} from './Timeline/use-sequence-source-location';
 import {
@@ -271,7 +275,7 @@ const WebMcpSelectionSync: FC<{
 		}
 
 		let name: string | null;
-		if (selectedItem.type === 'sequence') {
+		if (selectedItem.type === 'sequence' || selectedItem.type === 'marker') {
 			name =
 				track.sequence.displayName ||
 				track.sequence.controls?.componentName ||
@@ -298,7 +302,9 @@ const WebMcpSelectionSync: FC<{
 	};
 
 	selectedSequenceRef.current =
-		track === null ? null : serializeSequence(track);
+		track === null || selectedItem?.type === 'marker'
+			? null
+			: serializeSequence(track);
 
 	return null;
 };
@@ -330,6 +336,9 @@ export const WebMcp: FC = () => {
 	const commitGuide = useCommitGuide();
 	const removeGuide = useRemoveGuide();
 	const updateGuidePosition = useUpdateGuidePosition();
+	const {addMarker} = useAddMarker();
+	const addMarkerRef = useRef(addMarker);
+	addMarkerRef.current = addMarker;
 	const getCurrentSelectionRef = useRef<() => string | null>(() => null);
 	const selectedSequenceRef = useRef<WebMcpSequence | null>(null);
 	const {canvasContent, compositions, folders} = useContext(
@@ -518,6 +527,100 @@ export const WebMcp: FC = () => {
 								),
 							},
 				);
+		};
+
+		const getCurrentMarkers = () => {
+			const compositionId = currentCompositionRef.current;
+			if (compositionId === null) {
+				return [];
+			}
+
+			const selectedKeys = new Set(
+				timelineSelectionRef.current.selectedItems.map(getTimelineSelectionKey),
+			);
+			const mounted =
+				resolvedCompositionRef.current === null
+					? []
+					: getEditorMarkers(
+							calculateTimeline({
+								sequences: sequencesRef.current,
+								overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
+								compositions: compositionsRef.current,
+								showConnectedCompositionChildren: compactSeriesRef.current,
+							}).tracks,
+						);
+			const deletions = Internals.OptimisticSequenceDeletion.getSnapshot();
+			return getOptimisticMarkers(compositionId, mounted).flatMap(
+				({track, ...marker}) => {
+					const nodePathInfo = track?.nodePathInfo ?? null;
+					if (
+						Internals.OptimisticSequenceDeletion.isDeleted(
+							nodePathInfo?.sequenceSubscriptionKey ?? null,
+							deletions,
+						)
+					) {
+						return [];
+					}
+
+					return [
+						{
+							nodePathInfo,
+							marker: {
+								...marker,
+								stack: track?.sequence.getStack() ?? null,
+								selectable: nodePathInfo !== null,
+								selected:
+									nodePathInfo !== null &&
+									selectedKeys.has(
+										getTimelineSelectionKey({type: 'marker', nodePathInfo}),
+									),
+							},
+						},
+					];
+				},
+			);
+		};
+
+		const removeMarkers = async (
+			markers: ReturnType<typeof getCurrentMarkers>,
+		) => {
+			const nodePathInfos = new Map(
+				markers.flatMap(({nodePathInfo}) =>
+					nodePathInfo === null
+						? []
+						: [
+								[
+									getTimelineSelectionKey({type: 'marker', nodePathInfo}),
+									nodePathInfo,
+								] as const,
+							],
+				),
+			);
+			if (nodePathInfos.size === 0) {
+				return [];
+			}
+
+			const result = await deleteNodes({
+				nodes: [...nodePathInfos.values()].map(({sequenceSubscriptionKey}) => ({
+					fileName: sequenceSubscriptionKey.absolutePath,
+					nodePath: sequenceSubscriptionKey.nodePath,
+				})),
+			});
+			if (!result.success) {
+				throw new Error(result.reason);
+			}
+
+			const {selectedItems, selectItems} = timelineSelectionRef.current;
+			const remainingItems = selectedItems.filter(
+				(item) => !nodePathInfos.has(getTimelineSelectionKey(item)),
+			);
+			if (remainingItems.length !== selectedItems.length) {
+				selectItems(remainingItems);
+			}
+
+			return markers.flatMap(({marker, nodePathInfo}) =>
+				nodePathInfo === null ? [] : [marker.markerId],
+			);
 		};
 
 		Promise.all([
@@ -2193,6 +2296,12 @@ export const WebMcp: FC = () => {
 									case 'sequence':
 									case 'sequence-all-effects':
 										return {type: item.type, sequenceId};
+									case 'marker':
+										return {
+											type: item.type,
+											markerId:
+												sequenceId === null ? null : getMarkerId(sequenceId),
+										};
 									case 'sequence-prop':
 										return {type: item.type, sequenceId, fieldKey: item.key};
 									case 'sequence-effect':
@@ -2553,6 +2662,302 @@ export const WebMcp: FC = () => {
 							guideId,
 							removed: true,
 						});
+					},
+				},
+				{signal: controller.signal},
+			),
+			modelContext.registerTool(
+				{
+					name: 'get_markers',
+					title: 'Get Studio markers',
+					description:
+						'Read the current composition’s markers in frame order. The list reflects additions and removals immediately and includes markers outside the composition duration.',
+					inputSchema: {
+						type: 'object',
+						properties: {},
+						additionalProperties: false,
+					},
+					annotations: {readOnlyHint: true},
+					execute: () => {
+						return Promise.resolve({
+							currentContent: currentContentRef.current,
+							markers: getCurrentMarkers().map(({marker}) => marker),
+						});
+					},
+				},
+				{signal: controller.signal},
+			),
+			modelContext.registerTool(
+				{
+					name: 'select_marker',
+					title: 'Select Studio marker',
+					description:
+						'Select one marker from the current composition and show it in the inspector. Replaces the selection; null clears it. Does not move the playhead. Available wherever Studio selection is enabled.',
+					inputSchema: {
+						type: 'object',
+						properties: {
+							markerId: {
+								type: ['string', 'null'],
+								minLength: 1,
+								description: 'The marker ID returned by get_markers.',
+							},
+						},
+						required: ['markerId'],
+						additionalProperties: false,
+					},
+					annotations: {readOnlyHint: false},
+					execute: ({markerId}) => {
+						if (
+							markerId !== null &&
+							(typeof markerId !== 'string' || markerId.length === 0)
+						) {
+							throw new Error('markerId must be a non-empty string or null.');
+						}
+
+						if (currentCompositionRef.current === null) {
+							throw new Error('No composition is currently selected.');
+						}
+
+						if (!timelineSelectionRef.current.canSelect) {
+							throw new Error('Studio marker selection is unavailable.');
+						}
+
+						const nodePathInfo =
+							markerId === null
+								? null
+								: (getCurrentMarkers().find(
+										({marker}) => marker.markerId === markerId,
+									)?.nodePathInfo ?? null);
+						if (markerId !== null && nodePathInfo === null) {
+							throw new Error(
+								`Marker ${markerId} not found in the current composition, or its source is unavailable.`,
+							);
+						}
+
+						timelineSelectionRef.current.selectItems(
+							nodePathInfo === null ? [] : [{type: 'marker', nodePathInfo}],
+						);
+						return Promise.resolve({
+							currentContent: currentContentRef.current,
+							selectedMarkerId: markerId,
+						});
+					},
+				},
+				{signal: controller.signal},
+			),
+			modelContext.registerTool(
+				{
+					name: 'add_marker',
+					title: 'Add Studio marker',
+					description:
+						'Add a <Marker> to the current composition using the Studio action. get_markers shows the new marker immediately. Success means the marker was saved to source.',
+					inputSchema: {
+						type: 'object',
+						properties: {
+							from: {
+								type: ['integer', 'null'],
+								minimum: 0,
+								description:
+									'The zero-based composition frame to mark. null uses the current frame.',
+							},
+							durationInFrames: {
+								type: 'integer',
+								minimum: 1,
+								default: 1,
+								description:
+									'The number of frames to mark, including the start frame.',
+							},
+							name: {
+								type: ['string', 'null'],
+								description:
+									'The marker name in the inspector. null adds an unnamed marker.',
+							},
+							children: {
+								type: ['string', 'null'],
+								description: 'The note shown in the marker tooltip.',
+							},
+							color: {
+								type: ['string', 'null'],
+								description:
+									'A CSS color for the marker. null uses the default color.',
+							},
+						},
+						required: ['from', 'name', 'color'],
+						additionalProperties: false,
+					},
+					annotations: {readOnlyHint: false},
+					execute: async ({
+						from,
+						durationInFrames = 1,
+						name,
+						children = null,
+						color,
+					}) => {
+						if (
+							from !== null &&
+							(typeof from !== 'number' || !Number.isInteger(from) || from < 0)
+						) {
+							throw new Error('from must be a non-negative integer or null.');
+						}
+
+						if (
+							typeof durationInFrames !== 'number' ||
+							!Number.isInteger(durationInFrames) ||
+							durationInFrames < 1
+						) {
+							throw new Error('durationInFrames must be a positive integer.');
+						}
+
+						if (name !== null && typeof name !== 'string') {
+							throw new Error('name must be a string or null.');
+						}
+
+						if (children !== null && typeof children !== 'string') {
+							throw new Error('children must be a string or null.');
+						}
+
+						if (
+							color !== null &&
+							(typeof color !== 'string' || color.length === 0)
+						) {
+							throw new Error('color must be a non-empty string or null.');
+						}
+
+						const composition = resolvedCompositionRef.current;
+						if (composition === null) {
+							throw new Error('No composition is currently selected.');
+						}
+
+						const marker = {
+							from: from ?? getCurrentFrame(),
+							durationInFrames,
+							name: name || null,
+							children: children || null,
+							color,
+						};
+						if (marker.from >= composition.durationInFrames) {
+							throw new Error(
+								`from must be less than the composition duration of ${composition.durationInFrames} frames.`,
+							);
+						}
+
+						const result = await addMarkerRef.current({
+							...marker,
+							rulerPreviewId: null,
+						});
+						if (!result.success) {
+							throw new Error(result.reason);
+						}
+
+						return {
+							currentContent: currentContentRef.current,
+							marker: {
+								...marker,
+								color: color ?? Internals.DEFAULT_MARKER_COLOR,
+							},
+						};
+					},
+				},
+				{signal: controller.signal},
+			),
+			modelContext.registerTool(
+				{
+					name: 'remove_marker',
+					title: 'Remove Studio marker',
+					description:
+						'Delete the <Marker> element of a marker from the source using the same action as the Studio interface. Requires source editing to be available. A marker element that is rendered multiple times, for example in a loop, is removed with all of its instances. Success means the deletion was saved.',
+					inputSchema: {
+						type: 'object',
+						properties: {
+							markerId: {
+								type: 'string',
+								minLength: 1,
+								description: 'The marker ID returned by get_markers.',
+							},
+						},
+						required: ['markerId'],
+						additionalProperties: false,
+					},
+					annotations: {readOnlyHint: false},
+					execute: async ({markerId}) => {
+						if (typeof markerId !== 'string' || markerId.length === 0) {
+							throw new Error('markerId must be a non-empty string.');
+						}
+
+						if (currentCompositionRef.current === null) {
+							throw new Error('No composition is currently selected.');
+						}
+
+						if (
+							!timelineSelectionRef.current.canSelect ||
+							!isStudioInteractivityEnabled()
+						) {
+							throw new Error('Studio source editing is unavailable.');
+						}
+
+						const markers = getCurrentMarkers();
+						const target = markers.find(
+							({marker}) => marker.markerId === markerId,
+						);
+						if (!target) {
+							throw new Error(
+								`Marker ${markerId} not found in the current composition.`,
+							);
+						}
+
+						const {nodePathInfo} = target;
+						if (nodePathInfo === null) {
+							throw new Error(
+								`The source for marker ${markerId} is unavailable.`,
+							);
+						}
+
+						const key = getTimelineSelectionKey({type: 'marker', nodePathInfo});
+						return {
+							currentContent: currentContentRef.current,
+							removedMarkerIds: await removeMarkers(
+								markers.filter(
+									(candidate) =>
+										candidate.nodePathInfo !== null &&
+										getTimelineSelectionKey({
+											type: 'marker',
+											nodePathInfo: candidate.nodePathInfo,
+										}) === key,
+								),
+							),
+						};
+					},
+				},
+				{signal: controller.signal},
+			),
+			modelContext.registerTool(
+				{
+					name: 'clear_markers',
+					title: 'Clear Studio markers',
+					description:
+						'Delete every <Marker> element mounted in the current Remotion Studio composition from the source in one undoable edit. Requires source editing to be available. Success means the deletions were saved.',
+					inputSchema: {
+						type: 'object',
+						properties: {},
+						additionalProperties: false,
+					},
+					annotations: {readOnlyHint: false},
+					execute: async () => {
+						if (currentCompositionRef.current === null) {
+							throw new Error('No composition is currently selected.');
+						}
+
+						if (
+							!timelineSelectionRef.current.canSelect ||
+							!isStudioInteractivityEnabled()
+						) {
+							throw new Error('Studio source editing is unavailable.');
+						}
+
+						return {
+							currentContent: currentContentRef.current,
+							removedMarkerIds: await removeMarkers(getCurrentMarkers()),
+						};
 					},
 				},
 				{signal: controller.signal},

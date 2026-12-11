@@ -249,6 +249,7 @@ export {
 } from './interpolate-colors.js';
 export type {LogLevel} from './log.js';
 export {Loop} from './loop/index.js';
+export {Marker, type MarkerProps} from './Marker.js';
 export {
 	assertValidInterpolateEasingOption,
 	assertValidInterpolatePosterizeOption,

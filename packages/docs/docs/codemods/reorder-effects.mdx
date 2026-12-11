@@ -4,7 +4,7 @@ title: 'reorderEffects()'
 crumb: '@remotion/codemods'
 ---
 
-# reorderEffects()<AvailableFrom v="4.0.544" />
+# reorderEffects()
 
 Moves one or more effects as a group within the same inline `effects` array. The moved effects keep their source order, regardless of the order passed in `effects`.
 
@@ -32,7 +32,7 @@ console.log(result);
 
 All effects must belong to the same JSX node. Effect order changes the order of application. Other effects' indices may shift.
 
-From v4.0.544, this function returns its result synchronously and throws errors immediately.
+This function returns its result synchronously and throws errors immediately.
 
 ## Options
 
@@ -64,15 +64,11 @@ An array of `{filePath, oldNodePath, newNodePath}` mappings. A `null` old path i
 
 ### updatedEffects
 
-The moved effect references with their new indices, in the order passed in `effects`.
+The moved effect references with their new indices, in the order passed in `effects`. To move one effect, pass `effects: [effect]` and read `result.updatedEffects[0]`.
 
 ### editDetails
 
 The source location and combined effect label for the edit.
-
-## Migrating from `reorderEffect()`
-
-From v4.0.544, `reorderEffects()` replaces `reorderEffect()`. To move one effect, pass `effects: [effect]` and read `result.updatedEffects[0]` instead of `result.updatedEffect`.
 
 ## Errors
 

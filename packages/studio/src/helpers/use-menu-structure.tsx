@@ -4,6 +4,7 @@ import type {ResolvedStackLocation, _InternalTypes} from 'remotion';
 import {Internals} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 import {restartStudio} from '../api/restart-studio';
+import {addMarkerHandle} from '../components/AddMarkerShortcut';
 import {askAiModalRef} from '../components/AskAiModal';
 import {callApi} from '../components/call-api';
 import {getCompositionMenuItems} from '../components/composition-menu-items';
@@ -44,6 +45,7 @@ import {CURRENT_COLOR} from './colors';
 import {getFileManagerName} from './get-file-manager-name';
 import {getGitMenuItem} from './get-git-menu-item';
 import {getNativeFilePickerPosition} from './get-native-file-picker-position';
+import {isStudioInteractivityEnabled} from './interactivity-enabled';
 import {useMobileLayout} from './mobile-layout';
 import {openInEditor, preloadCompositionComponentInfo} from './open-in-editor';
 import {pickColor} from './pick-color';
@@ -455,6 +457,7 @@ const useMenuStructureBase = ({
 	const setInPointShortcut = useKeyboardShortcutLabel('setInPoint');
 	const setOutPointShortcut = useKeyboardShortcutLabel('setOutPoint');
 	const clearInOutPointsShortcut = useKeyboardShortcutLabel('clearInOutPoints');
+	const addMarkerShortcut = useKeyboardShortcutLabel('addMarker');
 	const goToFrameShortcut = useKeyboardShortcutLabel('goToFrame');
 	const renderShortcut = useKeyboardShortcutLabel('render');
 	const askAIShortcut = useKeyboardShortcutLabel('askAI');
@@ -884,6 +887,24 @@ const useMenuStructureBase = ({
 						value: 'clear-marks',
 						quickSwitcherLabel: 'Timeline: Clear In and Out Mark',
 					},
+					isStudioInteractivityEnabled() || browserStudioOperations !== null
+						? {
+								id: 'add-marker',
+								keyHint: keyboardShortcutsDisabled
+									? null
+									: addMarkerShortcut || null,
+								label: 'Add Marker',
+								leftItem: null,
+								onClick: () => {
+									closeMenu();
+									addMarkerHandle.current?.addMarkerAtPlayhead();
+								},
+								subMenu: null,
+								type: 'item' as const,
+								value: 'add-marker',
+								quickSwitcherLabel: 'Timeline: Add Marker',
+							}
+						: null,
 					{
 						id: 'goto-time',
 						keyHint: keyboardShortcutsDisabled
@@ -1232,6 +1253,7 @@ const useMenuStructureBase = ({
 		checkerboardShortcut,
 		pixelGridShortcut,
 		clearInOutPointsShortcut,
+		addMarkerShortcut,
 		goToFrameShortcut,
 		quickSwitcherShortcut,
 		renderShortcut,

@@ -173,6 +173,7 @@ export const useMediaInTimelineRegistration = ({
 			postmountDisplay,
 			controls: null,
 			effects: EMPTY_EFFECTS,
+			marker: null,
 			refForOutline: automaticOutlineRef,
 			isInsideSeries: false,
 			frozenFrame: null,

@@ -1,6 +1,7 @@
 import {expect, test} from 'bun:test';
 import type {TSequence} from 'remotion';
 import {createTimelineCalculator} from '../calculate-timeline';
+import {getEditorMarkers} from '../markers';
 import {getTrackVolumeKeyframeRanges} from '../volume-keyframe-ranges';
 
 const makeSequence = ({
@@ -28,6 +29,7 @@ const makeSequence = ({
 	parent,
 	postmountDisplay: null,
 	premountDisplay: null,
+	marker: null,
 	refForOutline: null,
 	showInTimeline: true,
 	timelineOrder: null,
@@ -86,6 +88,27 @@ test('normalizes nesting and visible starts', () => {
 			parentVisibleStart: 20,
 			parentVisibleEnd: 120,
 		},
+	]);
+});
+
+test('resolves a nested marker start while retaining its authored offset for editing', () => {
+	const {tracks} = createTimelineCalculator()({
+		overrideIdsToNodePaths: {},
+		sequences: [
+			{
+				...makeSequence({id: 'parent', parent: null, from: 100}),
+				trimBefore: 10,
+				sequencePlaybackRate: 2,
+			},
+			{
+				...makeSequence({id: 'marker', parent: 'parent', from: 30}),
+				duration: 20,
+				marker: {durationInFrames: 20, color: 'blue', children: null},
+			},
+		],
+	});
+	expect(getEditorMarkers(tracks)).toMatchObject([
+		{from: 110, track: {localStart: 30, keyframePlaybackRate: 2}},
 	]);
 });
 

@@ -4,7 +4,7 @@ title: getEditorSelectionItemKey()
 crumb: '@remotion/sdk'
 ---
 
-# getEditorSelectionItemKey()<AvailableFrom v="4.0.527" />
+# getEditorSelectionItemKey()
 
 Returns an identity string for a `EditorSelectionItem`. Use it to compare selection items from different snapshots or construct React list keys.
 
@@ -33,7 +33,7 @@ export const isSelected = (
 
 ### item
 
-A `EditorSelectionItem`, such as `{type: 'sequence', nodePathInfo}`. Other item types can represent a property, effect, keyframe, easing segment, or guide.
+A `EditorSelectionItem`, such as `{type: 'sequence', nodePathInfo}`. Other item types can represent a property, effect, keyframe, easing segment, guide, or [marker](/docs/sdk/get-editor-markers).
 
 ## Return value
 

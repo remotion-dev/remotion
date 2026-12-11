@@ -33,6 +33,7 @@ export const canApplyEffects = (
 ) =>
 	nodePathInfo !== null &&
 	sequence.type !== 'audio' &&
+	!sequence.marker &&
 	sequence.timelineTrack?.role !== 'transition';
 
 const occupiesOwnLines = (element: HTMLElement) => {

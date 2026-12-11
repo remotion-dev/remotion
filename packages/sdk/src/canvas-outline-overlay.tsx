@@ -892,7 +892,7 @@ export const CanvasOutlineOverlay = React.memo(
 			dragging,
 			contextMenuOpen: false,
 			hasSelection: selection.selectedItems.some(
-				(item) => item.type !== 'guide',
+				(item) => item.type !== 'guide' && item.type !== 'marker',
 			),
 			hoveredSequence: hover,
 		});

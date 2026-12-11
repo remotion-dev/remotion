@@ -18,6 +18,7 @@ import {
 import {useMobileLayout} from '../helpers/mobile-layout';
 import {TIMELINE_PADDING} from '../helpers/timeline-layout';
 import {loadLoopOption, loopSetterRef} from '../state/loop';
+import {AddMarkerShortcut} from './AddMarkerShortcut';
 import {CheckboardToggle} from './CheckboardToggle';
 import {FpsCounter} from './FpsCounter';
 import {FullScreenToggle} from './FullscreenToggle';
@@ -235,6 +236,7 @@ export const PreviewToolbar: React.FC<{
 					<PreviewToolbarControl>
 						<TimelineInOutPointToggle />
 					</PreviewToolbarControl>
+					<AddMarkerShortcut />
 					<Spacing x={3} />
 					{playPause}
 					<Spacing x={3} />

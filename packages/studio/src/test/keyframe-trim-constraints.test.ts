@@ -55,6 +55,7 @@ const makeSequence = ({
 	getStack: () => null,
 	premountDisplay: null,
 	postmountDisplay: null,
+	marker: null,
 	refForOutline: null,
 	effects: [],
 	effectRuntimeValues: null,

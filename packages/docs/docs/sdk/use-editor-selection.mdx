@@ -4,7 +4,7 @@ title: useEditorSelection()
 crumb: '@remotion/sdk'
 ---
 
-# useEditorSelection()<AvailableFrom v="4.0.527" />
+# useEditorSelection()
 
 Subscribes a React component to a canvas selection controller.
 
@@ -35,7 +35,7 @@ A `EditorSelectionSnapshot` with the following properties.
 
 ### selectedItems
 
-A readonly array of `EditorSelectionItem` values. An item has a `type` discriminator. The `sequence` variant contains `nodePathInfo`; other variants represent a sequence property, effect, keyframe, easing segment, or guide. Use [`getEditorSelectionItemKey()`](/docs/sdk/get-editor-selection-item-key) to compare items by identity.
+A readonly array of `EditorSelectionItem` values. An item has a `type` discriminator. The `sequence` variant contains `nodePathInfo`; other variants represent a sequence property, effect, keyframe, easing segment, guide, or [marker](/docs/sdk/get-editor-markers). Use [`getEditorSelectionItemKey()`](/docs/sdk/get-editor-selection-item-key) to compare items by identity.
 
 ### anchor
 

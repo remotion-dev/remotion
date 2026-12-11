@@ -13,7 +13,7 @@ You can also press <kbd>?</kbd> to open this tab.
 | Action ID                       | Default                                    | Action                                                            |
 | ------------------------------- | ------------------------------------------ | ----------------------------------------------------------------- |
 | `playPause`                     | `Space`                                    | Play or pause                                                     |
-| `toggleMute`                    | `M`                                        | Mute or unmute preview audio                                      |
+| `toggleMute`                    | Unassigned                                 | Mute or unmute preview audio                                      |
 | `toggleLoop`                    | `Shift+L`                                  | Enable or disable looping                                         |
 | `jumpToBeginning`               | `A`                                        | Jump to the beginning                                             |
 | `jumpToEnd`                     | `E`                                        | Jump to the end unless the same key selects Effects               |
@@ -42,6 +42,7 @@ You can also press <kbd>?</kbd> to open this tab.
 | `setInPoint`                    | `I`                                        | Set the playback In Point                                         |
 | `setOutPoint`                   | `O`                                        | Set the playback Out Point                                        |
 | `clearInOutPoints`              | `X`                                        | Clear the playback In and Out Points                              |
+| `addMarker`                     | `M`                                        | Add a marker at the playhead                                      |
 | `zoomIn`                        | `+`                                        | Zoom into the preview                                             |
 | `zoomOut`                       | `-`                                        | Zoom out of the preview                                           |
 | `resetZoom`                     | `0`                                        | Reset the preview zoom                                            |
@@ -81,7 +82,7 @@ Press <kbd>Tab</kbd> to navigate between controls and <kbd>Enter</kbd> to activa
 
 ## Rendered-output previews<AvailableFrom v="4.0.540" />
 
-Ready audio and video output previews, including local browser renders, support <kbd>Space</kbd>, <kbd>K</kbd> and <kbd>L</kbd> for playback; arrow keys, <kbd>A</kbd> and <kbd>E</kbd> for seeking; <kbd>&lt;</kbd> and <kbd>&gt;</kbd> for speed; <kbd>M</kbd> for mute; and <kbd>Shift+L</kbd> for looping. The corresponding customized shortcuts also apply.
+In rendered audio and video previews, including local browser renders, use <kbd>Space</kbd>, <kbd>K</kbd> and <kbd>L</kbd> for playback, the arrow keys, <kbd>A</kbd> and <kbd>E</kbd> for seeking, <kbd>&lt;</kbd> and <kbd>&gt;</kbd> for playback speed, and <kbd>Shift+L</kbd> for looping. Custom shortcuts also apply here, including any shortcut you assign to mute or unmute preview audio.
 
 <kbd>Shift</kbd> with an arrow seeks one second, and <kbd>Alt</kbd> with an arrow seeks to the beginning or end. While playing, <kbd>Enter</kbd> pauses and returns to where playback started. Rendered outputs do not support reverse playback with <kbd>J</kbd>.
 
@@ -93,7 +94,7 @@ Use [`Config.setKeyboardShortcutsEnabled(false)`](/docs/config#setkeyboardshortc
 
 ## Customizing shortcuts<AvailableFrom v="4.0.523" />
 
-Select a shortcut in the settings and press a new key combination.
+In **Settings → Shortcuts**, select the key combination or **Unassigned** next to an action and press the keys you want to use.
 
 The Studio writes the override to `remotion.config.ts` using [`Config.setKeyboardShortcuts()`](/docs/config#setkeyboardshortcuts).
 

@@ -61,7 +61,7 @@ export const getSelectedTimelineExpandedKeys = (
 	const rowKeys = new Set<string>();
 	const sourceKeys = new Set<string>();
 	selectedItems.forEach((item) => {
-		if (item.type === 'guide') {
+		if (item.type === 'guide' || item.type === 'marker') {
 			return;
 		}
 

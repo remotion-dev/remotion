@@ -5,7 +5,7 @@ title: '@remotion/browser-bundler'
 crumb: '@remotion/browser-bundler'
 ---
 
-# @remotion/browser-bundler<AvailableFrom v="4.0.527" />
+# @remotion/browser-bundler
 
 Compile a virtual Remotion project in the browser and use a registered [composition](/docs/composition) in your own UI, such as a [`<Player>`](/docs/player/player).
 
@@ -75,7 +75,7 @@ export default nextConfig;
 
 If other pages are served without these headers, use full-page navigation when entering or leaving this route. Next.js client-side navigation does not change the current document's cross-origin isolation. A normal `<a>` link performs a full-page navigation.
 
-#### Serving the compiler as static files<AvailableFrom v="4.0.529" />
+#### Serving the compiler as static files
 
 The recommended setup works with Turbopack and webpack, in the App Router and the Pages Router: copy the compiler assets into `public/` and point [`workerUrl`](/docs/browser-bundler/create-browser-bundler#workerurl) at them. The worker resolves its WebAssembly binary and supporting worker relative to its own URL, so the Next.js bundler does not process them.
 

@@ -59,6 +59,7 @@ const makeSequence = (
 			componentIdentity: null,
 			componentName: 'Sequence',
 		},
+		marker: null,
 		refForOutline: null,
 		effects: [],
 		effectRuntimeValues: null,

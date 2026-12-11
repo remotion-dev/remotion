@@ -1,0 +1,98 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-codemods-get-markers.png
+title: 'getMarkers()'
+crumb: '@remotion/codemods'
+---
+
+# getMarkers()
+
+Lists the [`<Marker>`](/docs/marker) elements of a project file in source order.
+
+:::warning
+
+_Draft API_: This API is experimental and may change.
+
+:::
+
+```ts twoslash title="get-markers.ts"
+import {getMarkers, type CodemodProject} from '@remotion/codemods';
+
+declare const project: CodemodProject;
+
+const markers = getMarkers({
+  project,
+  filePath: 'src/Video.tsx',
+});
+
+for (const marker of markers) {
+  console.log(marker.from, marker.children);
+}
+```
+
+This inspects source without executing it. A marker rendered multiple times, for example inside `.map()`, is listed once. Markers imported under another name are recognized.
+
+## Options
+
+### project
+
+An in-memory [`CodemodProject`](/docs/codemods#project-model). The input project is not mutated.
+
+### filePath
+
+The project-relative or absolute source file path.
+
+## Return value
+
+Returns an array of `CodemodMarker` objects. Each entry is a [node reference](/docs/codemods#node-references) with the following properties.
+
+### filePath
+
+The matching key in `project.files`.
+
+### nodePath
+
+An opaque path identifying the `<Marker>` in the current source snapshot.
+
+### from
+
+The [`from`](/docs/marker#from) prop if it is a number literal, otherwise `null`.
+
+A frame that is calculated in code is reported as `null`. Use [`getNodeProps()`](/docs/codemods/get-node-props) to inspect it.  
+The frame of a marker inside a [`<Sequence>`](/docs/sequence) is relative to the start of that sequence.
+
+### durationInFrames
+
+The duration if it is a number literal, `1` if the prop is omitted, or `null` if it is computed.
+
+### name
+
+The [`name`](/docs/marker#name) prop if it is a string literal, otherwise `null`.
+
+### children
+
+The marker’s [text note](/docs/marker#children) if it is a static string. Empty and computed notes return `null`.
+
+### color
+
+The [`color`](/docs/marker#color) prop if it is a string literal, otherwise `null`.
+
+### location
+
+The opening tag's `{line, column}` location, or `null`. Lines are one-based; columns are zero-based.
+
+## Errors
+
+Throws when the file is not in the project or its source cannot be parsed.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs bun serverlessFunctions clientSideRendering serverSideRendering player studio />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/codemods/src/get-markers.ts)
+- [`<Marker>`](/docs/marker)
+- [`addMarker()`](/docs/codemods/add-marker)
+- [`updateMarker()`](/docs/codemods/update-marker)
+- [`deleteMarkers()`](/docs/codemods/delete-markers)
+- [`getNodes()`](/docs/codemods/get-nodes)

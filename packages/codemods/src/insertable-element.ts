@@ -54,10 +54,56 @@ const toCodemodValue = (value: unknown): CodemodValue => {
 	return value as CodemodValue;
 };
 
+export const createMarkerElement = ({
+	from,
+	durationInFrames,
+	name,
+	children,
+	color,
+}: {
+	from: number;
+	durationInFrames: number;
+	name: string | null;
+	children: string | null;
+	color: string | null;
+}) => {
+	if (typeof from !== 'number' || !Number.isFinite(from)) {
+		throw new Error('from must be a finite number');
+	}
+
+	if (!Number.isInteger(durationInFrames) || durationInFrames < 1) {
+		throw new Error('durationInFrames must be a positive integer');
+	}
+
+	if (name !== null && typeof name !== 'string') {
+		throw new Error('name must be a string or null');
+	}
+
+	if (children !== null && typeof children !== 'string') {
+		throw new Error('children must be a string or null');
+	}
+
+	if (color !== null && (typeof color !== 'string' || color.trim() === '')) {
+		throw new Error('color must be a non-empty string or null');
+	}
+
+	return createElement({
+		component: 'Marker',
+		importPath: 'remotion',
+		children: children ? [children] : [],
+		props: {
+			from,
+			...(durationInFrames === 1 ? {} : {durationInFrames}),
+			...(name === null ? {} : {name}),
+			...(color === null ? {} : {color}),
+		},
+	});
+};
+
 /**
- * Translates a Studio insertion request for text, a solid, asset or component into
- * an element for `addElement()`. SVG markup and compositions keep using the
- * dedicated insertion pipeline.
+ * Translates a Studio insertion request for text, a solid, asset, component or
+ * marker into an element for `addElement()`. SVG markup and compositions keep using
+ * the dedicated insertion pipeline.
  */
 export const createElementFromInsertable = ({
 	element,
@@ -104,6 +150,14 @@ export const createElementFromInsertable = ({
 			component: 'Track',
 			importPath: 'remotion',
 			props: from === null ? {} : {from},
+		});
+	} else if (element.type === 'marker') {
+		inner = createMarkerElement({
+			from: from ?? 0,
+			durationInFrames: element.durationInFrames ?? 1,
+			name: element.name,
+			children: element.children,
+			color: element.color,
 		});
 	} else if (element.type === 'solid') {
 		inner = createElement({

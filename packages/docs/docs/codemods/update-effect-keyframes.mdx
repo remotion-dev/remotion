@@ -4,7 +4,7 @@ title: 'updateEffectKeyframes()'
 crumb: '@remotion/codemods'
 ---
 
-# updateEffectKeyframes()<AvailableFrom v="4.0.528" />
+# updateEffectKeyframes()
 
 Adds, removes, moves, or configures keyframes on an effect property.
 
@@ -36,7 +36,7 @@ The effect must be a call in an inline effects array with a supported configurat
 
 Creating an animation that needs a new [`useCurrentFrame()`](/docs/use-current-frame) hook requires an enclosing function. Existing supported interpolation expressions can be edited outside functions. Static effect prop edits outside functions remain supported by [`updateEffectProps()`](/docs/codemods/update-effect-props).
 
-From v4.0.544, this function returns its result synchronously and throws errors immediately.
+This function returns its result synchronously and throws errors immediately.
 
 ## Options
 

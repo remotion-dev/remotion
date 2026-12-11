@@ -1,0 +1,93 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-markers.png
+title: Markers
+crumb: SDK
+---
+
+A [`<Marker>`](/docs/marker) marks a frame or range in the composition and can carry a note. An SDK editor reads markers from its mounted composition, draws them on its timeline ruler, and saves edits to the JSX with [`@remotion/codemods`](/docs/codemods).
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## Showing markers on the timeline
+
+Subscribe to the same [`controller.timeline`](/docs/sdk/create-editor-controller#timeline) that supplies the layer list. [`getEditorMarkers()`](/docs/sdk/get-editor-markers) returns the markers in frame order.
+
+```ts twoslash title="use-markers.ts"
+// @moduleResolution: bundler
+import {getEditorMarkers, type EditorController} from '@remotion/sdk';
+import {useSyncExternalStore} from 'react';
+
+export const useMarkers = (controller: EditorController) => {
+  const tracks = useSyncExternalStore(
+    controller.timeline.subscribe,
+    controller.timeline.getSnapshot,
+    controller.timeline.getSnapshot,
+  );
+  return getEditorMarkers(tracks);
+};
+```
+
+Place each marker at its `from` position in composition frames. Use its `color` for the flag and its `children` for the tooltip. For a marker longer than one frame, draw the end at `from + (durationInFrames - 1) / track.keyframePlaybackRate`. This puts the end flag on the last marked frame, including when an enclosing sequence changes the playback rate.
+
+The timeline snapshot contains marker tracks alongside [layers](/docs/sdk/layers). Filtering the layer list by `track.sequence.showInTimeline` leaves markers on the ruler.
+
+## Selecting a marker
+
+After [linking the marker to its source code](/docs/sdk/source-mapping), its `track.nodePathInfo` identifies the `<Marker>` node. For a single selection, pass `[{type: 'marker', nodePathInfo}]` to [`controller.selection.setSelectedItems()`](/docs/sdk/create-editor-selection-controller#setselecteditems). For Shift and Command/Ctrl clicks, pass the ordered list of selectable marker items to [`controller.selection.select()`](/docs/sdk/create-editor-selection-controller#select).
+
+A marker with a `null` `nodePathInfo` can still be displayed on the ruler. Wait for the source mapping before offering edits to that marker.
+
+## Saving marker edits
+
+- Use [`addMarker()`](/docs/codemods/add-marker) to insert a marker. A marker added at the top level of the composition can use the playhead frame as its `from` value.
+- Use [`updateMarker()`](/docs/codemods/update-marker) to change the start, duration, name, note or color. For a nested marker, `from` in the codemod is relative to the enclosing sequence.
+- Use [`deleteMarkers()`](/docs/codemods/delete-markers) to remove the selected markers.
+
+This example saves a note. `getProject()` reads the current project files and `commit()` saves and recompiles them, as described in [Turning changes into code](/docs/sdk/applying-changes#example).
+
+```ts twoslash title="save-marker-note.ts"
+// @moduleResolution: bundler
+import type {CodemodProject} from '@remotion/codemods';
+import type {EditorController} from '@remotion/sdk';
+declare const controller: EditorController;
+declare const getProject: () => CodemodProject;
+declare const commit: (project: CodemodProject) => Promise<void>;
+// ---cut---
+import {applyCodemodChanges, updateMarker} from '@remotion/codemods';
+import type {EditorMarker} from '@remotion/sdk';
+
+export const saveMarkerNote = async (marker: EditorMarker, note: string) => {
+  if (marker.track.nodePathInfo === null) {
+    return;
+  }
+
+  const {absolutePath, nodePath} = marker.track.nodePathInfo.sequenceSubscriptionKey;
+  const project = getProject();
+  const result = updateMarker({
+    project,
+    marker: {filePath: absolutePath, nodePath},
+    from: undefined,
+    durationInFrames: undefined,
+    name: undefined,
+    children: note,
+    color: undefined,
+    prettierConfigOverride: null,
+  });
+
+  const nextProject = applyCodemodChanges(project, result.changes);
+  controller.queueSequenceNodePathRemappings(result.nodePathRemappings);
+  await commit(nextProject);
+};
+```
+
+[`getMarkers()`](/docs/codemods/get-markers) can read markers directly from a source file when the composition is closed.
+
+## See also
+
+- [`<Marker>`](/docs/marker)
+- [`getEditorMarkers()`](/docs/sdk/get-editor-markers)
+- [Markers in the Studio](/docs/studio/markers)

@@ -113,14 +113,14 @@ import {
 	ZigzagLinearBlurShowcase,
 	zigzagLinearBlurShowcaseDurationInFrames,
 } from './effects/ZigzagLinearBlurShowcase';
+import {EffectsCombineCaptureComposition} from './EffectsCombineCaptureComposition';
 import {EffectsIntroCaptureComposition} from './EffectsIntroCaptureComposition';
 import {EffectsKeyframeCaptureComposition} from './EffectsKeyframeCaptureComposition';
-import {EffectsCombineCaptureComposition} from './EffectsCombineCaptureComposition';
 import {EffectsMissingEffectCaptureComposition} from './EffectsMissingEffectCaptureComposition';
 import {EffectsParameterCaptureComposition} from './EffectsParameterCaptureComposition';
 import {EffectsPresetCaptureComposition} from './EffectsPresetCaptureComposition';
-import {EffectsScatterCaptureComposition} from './EffectsScatterCaptureComposition';
 import {EffectsRecordingComposition} from './EffectsRecordingComposition';
+import {EffectsScatterCaptureComposition} from './EffectsScatterCaptureComposition';
 import {ElementsBannerDragSiteComposition} from './ElementsBannerDragSiteComposition';
 import {ElementsBannerDragStudioComposition} from './ElementsBannerDragStudioComposition';
 import {ElementsBannerEditStudioComposition} from './ElementsBannerEditStudioComposition';
@@ -303,6 +303,7 @@ import {
 	StudioHomepageTransitions,
 } from './StudioHomepageShots';
 import {StudioLevelsComposition} from './StudioLevelsComposition';
+import {StudioMarkerCompositions} from './StudioMarkers/StudioMarkerCompositions';
 import {StudioMusicTrackStill} from './StudioMusicTrackStill';
 import {StudioPlaybackRateComposition} from './StudioPlaybackRateComposition';
 import {StudioRenderClickComposition} from './StudioRenderClickComposition';
@@ -1467,6 +1468,7 @@ export const RemotionRoot: React.FC = () => {
 					width={3200}
 					height={520}
 				/>
+				<StudioMarkerCompositions />
 			</Folder>
 			<Folder name="Aura">
 				<Composition

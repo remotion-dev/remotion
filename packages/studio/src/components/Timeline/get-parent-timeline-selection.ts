@@ -4,7 +4,11 @@ import type {TimelineSelection} from './TimelineSelection';
 export const getParentTimelineSelection = (
 	item: TimelineSelection,
 ): TimelineSelection | null => {
-	if (item.type === 'sequence' || item.type === 'guide') {
+	if (
+		item.type === 'sequence' ||
+		item.type === 'guide' ||
+		item.type === 'marker'
+	) {
 		return null;
 	}
 

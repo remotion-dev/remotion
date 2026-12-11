@@ -1,5 +1,5 @@
 import {parsePath} from '@remotion/paths';
-import React, {useCallback, useRef, useState} from 'react';
+import React, {useCallback, useLayoutEffect, useRef, useState} from 'react';
 import type {
 	CanUpdateSequencePropStatusStatic,
 	SequencePropsSubscriptionKey,
@@ -83,6 +83,13 @@ export const TimelineTextContentField: React.FC<{
 		draftRef.current.value = currentValue;
 	}
 
+	useLayoutEffect(() => {
+		const input = inputRef.current;
+		if (input && !draftRef.current.dirty && input.value !== currentValue) {
+			input.value = currentValue;
+		}
+	}, [currentValue]);
+
 	const commitPending = useCallback(() => {
 		if (!draftRef.current.dirty) {
 			return false;
@@ -117,12 +124,14 @@ export const TimelineTextContentField: React.FC<{
 		return true;
 	}, [field.typeName]);
 
+	useLayoutEffect(() => {
+		return () => {
+			commitPending();
+		};
+	}, [commitPending]);
+
 	const setInputRef = useCallback(
 		(element: HTMLTextAreaElement | null) => {
-			if (element === null && inputRef.current !== null) {
-				commitPending();
-			}
-
 			inputRef.current = element;
 			registerFocusInspectorFieldElement({
 				element,
@@ -173,7 +182,6 @@ export const TimelineTextContentField: React.FC<{
 
 	return (
 		<RemTextarea
-			key={String(propStatus.codeValue ?? '')}
 			ref={setInputRef}
 			indentWithTab={false}
 			status={valid ? 'ok' : 'error'}

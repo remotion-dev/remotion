@@ -12,6 +12,7 @@ import {getCurrentDuration, getCurrentFrame} from './imperative-state';
 import {scrollableRef, timelineVerticalScroll} from './timeline-refs';
 import {
 	getFrameIncrementFromWidth,
+	getPlayheadSnapOffset,
 	getTimelineContentWidth,
 	viewportClientXToScrollContentX,
 } from './timeline-scroll-logic';
@@ -22,9 +23,6 @@ import {
  * 0.1 step after rounding in `clampTimelineZoom` (0.005 was too small at 1x).
  */
 const ZOOM_WHEEL_SENSITIVITY = 0.06;
-
-// A zoom gesture that starts this close to the playhead zooms around the playhead.
-const PLAYHEAD_SNAP_DISTANCE = 8;
 
 // Moving the mouse further than this ends a Cmd/Ctrl + wheel zoom gesture.
 const WHEEL_GESTURE_MOVE_TOLERANCE = 3;
@@ -55,10 +53,14 @@ const getZoomAnchor = (
 		getTimelineContentWidth(),
 	);
 	const playheadFrame = getCurrentFrame();
-	const playheadX = TIMELINE_PADDING + playheadFrame * frameIncrement;
+	const offsetFromPointer = getPlayheadSnapOffset({
+		contentX,
+		playheadFrame,
+		frameIncrement,
+	});
 
-	if (Math.abs(playheadX - contentX) <= PLAYHEAD_SNAP_DISTANCE) {
-		return {frame: playheadFrame, offsetFromPointer: playheadX - contentX};
+	if (offsetFromPointer !== null) {
+		return {frame: playheadFrame, offsetFromPointer};
 	}
 
 	return {
