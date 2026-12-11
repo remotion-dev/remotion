@@ -89,12 +89,14 @@ An agent, another tab or a collaborator may change a file while the editor is op
 
 The template avoids this. A [change from elsewhere](/docs/sdk/storing-projects#changes-from-elsewhere) is not a step, and the template drops the steps up to and including its own last edit of that file.
 
-## What is not kept
+## Limits of this history
 
-- The history of the template is in memory. It is empty after a reload or after opening another project.
-- A new edit clears the steps that could be redone.
+These limits apply to the history above and to the one of the template, which works the same way:
+
+- The history is in memory. After a reload, no step can be undone.
+- A new edit removes the steps that could be redone.
 - A step is a version of the files and has no description. To show a label such as "Undo move", store one with each step.
-- Only source files are part of the history. The selection and other state of the application are not.
+- The history contains only source files. An undo does not restore the selection or other state of your application.
 
 ## See also
 
