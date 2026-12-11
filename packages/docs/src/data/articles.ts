@@ -8336,6 +8336,15 @@ export const articles = [
 		slug: 'sdk/layers',
 	},
 	{
+		id: 'sdk/markers',
+		title: 'Markers',
+		relativePath: 'docs/sdk/markers.mdx',
+		compId: 'articles-docs-sdk-markers',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/markers',
+	},
+	{
 		id: 'sdk/moving-and-trimming',
 		title: 'Moving and trimming layers',
 		relativePath: 'docs/sdk/moving-and-trimming.mdx',

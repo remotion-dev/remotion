@@ -2201,6 +2201,7 @@ const sidebars: SidebarsConfig = {
 				'sdk/effects',
 				'sdk/layers',
 				'sdk/moving-and-trimming',
+				'sdk/markers',
 				'sdk/captions',
 				'sdk/fonts',
 				'sdk/undo-redo',
