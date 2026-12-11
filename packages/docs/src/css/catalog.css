@@ -5,7 +5,6 @@
 	--catalog-muted-color: #59616d;
 	--catalog-divider: rgb(17 24 39 / 10%);
 	--catalog-hover: rgb(17 24 39 / 4%);
-	--catalog-selected: rgb(17 24 39 / 10%);
 	--catalog-category-indent: 30px;
 	--doc-sidebar-width: 254px;
 	--ifm-background-color: var(--catalog-background);
@@ -19,7 +18,6 @@
 	--catalog-muted-color: #afb5bf;
 	--catalog-divider: rgb(255 255 255 / 10%);
 	--catalog-hover: rgb(255 255 255 / 6%);
-	--catalog-selected: rgb(255 255 255 / 12%);
 }
 
 .catalog-layout main {
@@ -84,18 +82,15 @@
 }
 
 .catalog-sidebar-root > .menu__link--active {
-	background: transparent;
 	color: var(--ifm-font-color-base);
 }
 
-.catalog-sidebar-root > .menu__list > .menu__list-item > .menu__link:hover:not(.menu__link--active) {
+.catalog-sidebar-root
+	> .menu__list
+	> .menu__list-item
+	> .menu__link:hover:not(.menu__link--active) {
 	background: var(--catalog-hover);
 	color: var(--ifm-font-color-base);
-}
-
-.catalog-sidebar-root > .menu__list > .menu__list-item > .menu__link--active {
-	background: var(--catalog-selected);
-	color: var(--ifm-color-primary);
 }
 
 @media (max-width: 996px) {
