@@ -179,3 +179,7 @@ bunx turbo run lint test --filter='@remotion/studio'
 Include affected packages and existing browser regression tests when the change
 crosses those boundaries. Follow [writing-tests](../writing-tests/SKILL.md) when
 adding or changing tests.
+
+## No backwards compatibility for internal structures
+
+See [nullable-new-params](../nullable-new-params/SKILL.md) for guidance on handling new parameters in internal structures.

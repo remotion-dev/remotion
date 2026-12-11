@@ -123,6 +123,7 @@ const pluginManifestPaths = [
 	path.join('agent-plugin', '.codex-plugin', 'plugin.json'),
 	path.join('claude-code-plugin', '.claude-plugin', 'plugin.json'),
 	path.join('kimi-code-plugin', '.kimi-plugin', 'plugin.json'),
+	path.join('minimax-code-plugin', '.minimax-plugin', 'plugin.json'),
 ];
 for (const pluginManifestPath of pluginManifestPaths) {
 	const manifestPath = path.join(process.cwd(), 'packages', pluginManifestPath);
