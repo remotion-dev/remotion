@@ -42,7 +42,7 @@ A project is a `Record<string, string>` that maps file paths to their contents. 
 
 ## Compile the project
 
-The video is not a component of your application. [`@remotion/browser-bundler`](/docs/browser-bundler) compiles `files` in the browser, and [`createBrowserCompositionObserver()`](/docs/browser-bundler/create-browser-composition-observer) reports the component of a composition together with its props and dimensions.
+The video is not a component of your application. [`@remotion/browser-bundler`](/docs/browser-bundler) compiles `files` in the browser, and [`createBrowserBundleRuntime()`](/docs/browser-bundler/create-browser-bundle-runtime) reports the component of a composition together with its props and dimensions.
 
 The compiled code runs in a preview document: a same-origin iframe that uses a development build of React. The rest of the editor stays in the parent page.
 
@@ -61,7 +61,7 @@ import {Canvas, type EditorController} from '@remotion/sdk';
 
 export const Preview: React.FC<{
   readonly controller: EditorController;
-  // Reported by `createBrowserCompositionObserver()`
+  // Reported by `createBrowserBundleRuntime()`
   readonly composition: BrowserComposition;
 }> = ({controller, composition}) => {
   return (

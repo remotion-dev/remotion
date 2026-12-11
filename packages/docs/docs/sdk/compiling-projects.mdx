@@ -45,7 +45,7 @@ export const compile = (files: Record<string, string>) => {
 
 `applyBundle()` is the function of the preview that calls [`runtime.applyBundle()`](/docs/browser-bundler/create-browser-bundle-runtime). The queue applies every bundle in order, which Fast Refresh requires. The returned promise resolves once the preview shows the new code.
 
-In the preview, pass the component that [`createBrowserCompositionObserver()`](/docs/browser-bundler/create-browser-composition-observer) reports to the `<Player>` inside `<Canvas>`.
+In the preview, pass the component that [`onCompositionChange`](/docs/browser-bundler/create-browser-bundle-runtime#oncompositionchange) reports to the `<Player>` inside `<Canvas>`.
 
 ## Source locations
 

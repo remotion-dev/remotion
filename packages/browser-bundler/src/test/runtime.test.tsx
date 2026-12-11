@@ -12,9 +12,9 @@ import {
 } from '@testing-library/react';
 import React, {createRef, useEffect, useState} from 'react';
 import {Composition, Internals, useCurrentFrame} from 'remotion';
+import {createBrowserCompositionObserver} from '../create-browser-composition-observer.js';
 import {
 	createBrowserBundleRuntime,
-	createBrowserCompositionObserver,
 	getBrowserComposition,
 	loadBrowserBundle,
 	type BrowserComposition,
@@ -398,14 +398,21 @@ test('Fast Refresh runtime owns its preview document and reports mode and dispos
 		globalThis,
 		'require',
 	);
-	const runtime = createBrowserBundleRuntime();
+	const callbacks = {
+		onCompositionChange: () => undefined,
+		onCompositionError: () => undefined,
+	};
+	const runtime = createBrowserBundleRuntime(callbacks);
 	try {
-		expect(() => createBrowserBundleRuntime()).toThrow(
+		expect(() => createBrowserBundleRuntime(callbacks)).toThrow(
 			'Only one Fast Refresh runtime',
 		);
 		await expect(runtime.applyBundle(bundle)).rejects.toThrow(
 			'enableFastRefresh: true',
 		);
+		expect(() =>
+			runtime.selectComposition({compositionId: 'Demo', inputProps: {}}),
+		).toThrow('Apply a bundle before selecting a composition.');
 		expect(() =>
 			loadBrowserBundle({
 				bundle: {
@@ -424,11 +431,14 @@ test('Fast Refresh runtime owns its preview document and reports mode and dispos
 	}
 
 	await expect(runtime.applyBundle(bundle)).rejects.toThrow('was disposed');
+	expect(() =>
+		runtime.selectComposition({compositionId: 'Demo', inputProps: {}}),
+	).toThrow('was disposed');
 	runtime.dispose();
 	expect(Object.getOwnPropertyDescriptor(globalThis, 'require')).toEqual(
 		originalRequire,
 	);
-	const replacement = createBrowserBundleRuntime();
+	const replacement = createBrowserBundleRuntime(callbacks);
 	replacement.dispose();
 });
 
