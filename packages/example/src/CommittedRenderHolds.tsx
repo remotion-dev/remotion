@@ -422,8 +422,8 @@ export const CommittedRenderHolds = () => {
 					</Sequence>
 				))}
 			</AbsoluteFill>
-			<Marker frame={54} color={'#887047'} />
-			<Marker frame={22} />
+			<Marker from={54} color={'#887047'} />
+			<Marker from={22} />
 		</>
 	);
 };

@@ -22,7 +22,7 @@ import {validateDurationInFrames} from './validation/validate-duration-in-frames
 import {withInteractivitySchema} from './with-interactivity-schema.js';
 
 export type MarkerProps = {
-	readonly frame: number;
+	readonly from: number;
 	readonly durationInFrames?: number;
 	readonly name?: string;
 	readonly children?: string;
@@ -32,14 +32,7 @@ export type MarkerProps = {
 export const DEFAULT_MARKER_COLOR = '#0b84f3';
 
 const markerSchema = {
-	frame: {
-		type: 'number',
-		default: undefined,
-		step: 1,
-		description: 'Frame',
-		hiddenFromList: false,
-		keyframable: false,
-	},
+	from: {...sequenceTimingSchema.from, default: undefined},
 	durationInFrames: {...sequenceTimingSchema.durationInFrames, default: 1},
 	...childrenSchema,
 	color: {
@@ -54,10 +47,10 @@ const EMPTY_EFFECTS: readonly EffectDefinition<unknown>[] = [];
 
 const MarkerWithoutSchema: React.FC<
 	MarkerProps & {readonly controls: SequenceControls | undefined}
-> = ({frame, durationInFrames = 1, name, children, color, controls}) => {
-	if (typeof frame !== 'number' || !Number.isFinite(frame)) {
+> = ({from, durationInFrames = 1, name, children, color, controls}) => {
+	if (typeof from !== 'number' || !Number.isFinite(from)) {
 		throw new TypeError(
-			`The "frame" prop of <Marker /> must be a finite number, but got ${JSON.stringify(frame)}.`,
+			`The "from" prop of <Marker /> must be a finite number, but got ${JSON.stringify(from)}.`,
 		);
 	}
 
@@ -98,7 +91,7 @@ const MarkerWithoutSchema: React.FC<
 				children: children || null,
 			},
 			id,
-			from: frame,
+			from,
 			duration: durationInFrames,
 			sequencePlaybackRate: 1,
 			trimBefore: null,
@@ -129,7 +122,7 @@ const MarkerWithoutSchema: React.FC<
 			frozenFrame: null,
 		};
 		return () => sequence;
-	}, [children, color, controls, durationInFrames, frame, id, name, parentId]);
+	}, [children, color, controls, durationInFrames, from, id, name, parentId]);
 
 	const registration = useSequenceRegistration({
 		getSequence:

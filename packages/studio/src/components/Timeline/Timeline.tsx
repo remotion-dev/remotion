@@ -389,7 +389,7 @@ const TimelineContextMenuArea: React.FC<{
 				onClick: () =>
 					addMarker({
 						rulerPreviewId: null,
-						frame,
+						from: frame,
 						durationInFrames: 1,
 						name: null,
 						children: null,

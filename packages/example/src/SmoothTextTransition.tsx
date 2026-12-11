@@ -46,7 +46,7 @@ const Comp: React.FC = () => {
 					</div>
 				</div>
 			</AbsoluteFill>
-			<Marker frame={38} />
+			<Marker from={38} />
 		</>
 	);
 };

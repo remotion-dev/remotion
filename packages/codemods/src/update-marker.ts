@@ -6,7 +6,7 @@ import {updateNodeProps} from './update-node-props';
 export type UpdateMarkerOptions<Project extends CodemodProject> = {
 	project: Project;
 	marker: NodeReference;
-	frame?: number;
+	from?: number;
 	durationInFrames?: number | null;
 	name?: string | null;
 	children?: string | null;
@@ -17,7 +17,7 @@ export type UpdateMarkerOptions<Project extends CodemodProject> = {
 export const updateMarker = <Project extends CodemodProject>({
 	project,
 	marker,
-	frame,
+	from,
 	durationInFrames,
 	name,
 	children,
@@ -25,10 +25,10 @@ export const updateMarker = <Project extends CodemodProject>({
 	prettierConfigOverride,
 }: UpdateMarkerOptions<Project>) => {
 	if (
-		frame !== undefined &&
-		(typeof frame !== 'number' || !Number.isFinite(frame))
+		from !== undefined &&
+		(typeof from !== 'number' || !Number.isFinite(from))
 	) {
-		throw new Error('frame must be a finite number');
+		throw new Error('from must be a finite number');
 	}
 
 	if (
@@ -60,14 +60,14 @@ export const updateMarker = <Project extends CodemodProject>({
 	}
 
 	if (
-		frame === undefined &&
+		from === undefined &&
 		durationInFrames === undefined &&
 		name === undefined &&
 		children === undefined &&
 		color === undefined
 	) {
 		throw new Error(
-			'Expected at least one of frame, durationInFrames, name, children or color',
+			'Expected at least one of from, durationInFrames, name, children or color',
 		);
 	}
 
@@ -76,7 +76,7 @@ export const updateMarker = <Project extends CodemodProject>({
 		project,
 		node: marker,
 		props: {
-			...(frame === undefined ? {} : {frame}),
+			...(from === undefined ? {} : {from}),
 			...(durationInFrames === undefined
 				? {}
 				: {durationInFrames: durationInFrames ?? undefined}),

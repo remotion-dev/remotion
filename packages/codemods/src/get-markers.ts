@@ -5,7 +5,7 @@ import {findProjectFile} from './internals';
 import type {NodeReference} from './node-references';
 
 export type CodemodMarker = NodeReference & {
-	frame: number | null;
+	from: number | null;
 	durationInFrames: number | null;
 	name: string | null;
 	children: string | null;
@@ -55,10 +55,10 @@ export const getMarkers = ({
 		const {props} = getNodeProps({
 			project,
 			node,
-			keys: ['frame', 'durationInFrames', 'name', 'children', 'color'],
+			keys: ['from', 'durationInFrames', 'name', 'children', 'color'],
 		});
-		const [frame, duration, name, children, color] = [
-			props.frame,
+		const [from, duration, name, children, color] = [
+			props.from,
 			props.durationInFrames,
 			props.name,
 			props.children,
@@ -67,7 +67,7 @@ export const getMarkers = ({
 		return {
 			filePath: node.filePath,
 			nodePath: node.nodePath,
-			frame: typeof frame === 'number' ? frame : null,
+			from: typeof from === 'number' ? from : null,
 			durationInFrames:
 				duration === undefined
 					? 1

@@ -4,7 +4,7 @@ title: 'updateNodeProps()'
 crumb: '@remotion/codemods'
 ---
 
-# updateNodeProps()<AvailableFrom v="4.0.530" />
+# updateNodeProps()
 
 Updates node props, nested object properties, and supported text children.
 
@@ -45,7 +45,7 @@ A [`NodeReference`](/docs/codemods#node-references) from [`getNodes()`](/docs/co
 
 A non-empty record of new values, such as `{from: 30, 'style.opacity': 0.5}`. A value of `undefined` removes the prop or nested property. Only one level of nested keys is supported. Use `children` to replace static text. Use [`staticFileValue()`](/docs/codemods/static-file-value) to write a [`staticFile()`](/docs/staticfile) call. Provide exactly one of `props` or `updates`.
 
-#### Transition timing<AvailableFrom v="4.0.548" />
+#### Transition timing
 
 For a [`<TransitionSeries.Transition>`](/docs/transitions/transitionseries#transitionseriestransition) node, `props: {durationInFrames: 20, easing: {type: 'step1'}}` writes `durationInFrames: 20` and `easing: Easing.step1` inside the existing [`linearTiming()`](/docs/transitions/timings/lineartiming) call. Either option can be updated on its own.
 

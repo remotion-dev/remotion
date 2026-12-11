@@ -32,7 +32,7 @@ crumb: '@remotion/my-package'
 
 **Use headings for all fields**: When documenting API options or return values, each property should be its own heading. Use `###` for top-level properties and `####` for nested properties within an options object. Do not use bullet points for individual fields.
 
-**Version indicators**: If an API, feature, parameter, or behavior was added in a specific version, add `<AvailableFrom>` to the heading of the page, section, or field where the reader first needs to know it. For example: `# prefetch()<AvailableFrom v="4.0.0" />`. Only use `<AvailableFrom>` in headings; in prose, lists and tables, write the version as plain text, for example "From v4.0.540, ...".
+**Version indicators**: For unreleased experimental APIs, describe the current behavior without version badges or “From v…” notes. This applies to the SDK (including `<Canvas>`), codemods, Browser Bundler, and Canvas Capture. For released APIs, add `<AvailableFrom>` to the heading where the reader first needs to know when a feature, parameter, or behavior was added. For example: `# prefetch()<AvailableFrom v="4.0.0" />`. Only use `<AvailableFrom>` in headings; in prose, lists and tables, write the version as plain text, for example "From v4.0.540, ...".
 
 **Compatibility tables**: API pages should ideally include a `## Compatibility` section with `<CompatibilityTable>` before `## See also`.
 
@@ -247,7 +247,7 @@ To replace an existing card, pass `--overwrite=<composition-id>`.
 
 When asked to audit or streamline docs, scan for:
 
-- Missing `<AvailableFrom>` indicators for APIs, features, options, parameters, or behaviors introduced in a specific version
+- Missing `<AvailableFrom>` indicators for released APIs, features, options, parameters, or behaviors introduced in a specific version
 - API names that are not formatted as code spans or linked to their docs page
 - Function and hook references missing `()`
 - API pages that should have a `## Compatibility` section with `<CompatibilityTable>`

@@ -18,6 +18,10 @@ import {
 } from '../../helpers/colors';
 import {getXPositionOfItemInTimelineImperatively} from '../../helpers/get-left-of-timeline-slider';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../../helpers/hoverable';
+import {
+	getInsertedElementSelection,
+	subscribeToInsertedElementSelection,
+} from '../../helpers/inserted-element-selection';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
 import {noop} from '../../helpers/noop';
 import {isPointerSessionRelease} from '../../helpers/pointer-session';
@@ -35,7 +39,8 @@ import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {commitTimelineTimingEdit} from './commit-timeline-timing-edit';
 import {
-	getPendingMarkers,
+	finishDrawnMarkerSelection,
+	getMarkerInsertions,
 	reconcilePendingMarkers,
 	subscribeToPendingMarkers,
 } from './pending-markers';
@@ -204,6 +209,7 @@ const TimelineMarkerFlag = React.memo<{
 	readonly timelineWidth: number;
 	readonly layerRef: React.RefObject<HTMLDivElement | null>;
 	readonly shouldOpenMenu: (event: MouseEvent) => boolean | Promise<boolean>;
+	readonly awaitingSelection: boolean;
 }>(
 	({
 		track,
@@ -218,10 +224,15 @@ const TimelineMarkerFlag = React.memo<{
 		timelineWidth,
 		layerRef,
 		shouldOpenMenu,
+		awaitingSelection,
 	}) => {
 		const ref = useRef<HTMLButtonElement>(null);
 		const {onSelect, selectable, selected, selectedItems, selectionItem} =
 			useTimelineMarkerSelection(track.nodePathInfo);
+		useLayoutEffect(() => {
+			if (awaitingSelection && selected)
+				finishDrawnMarkerSelection(track.sequence.id);
+		}, [awaitingSelection, selected, track.sequence.id]);
 		const deleteTimelineItems = useDeleteTimelineItems();
 		const calculateTimeline = useTimelineCalculator();
 		const {previewServerState} = useContext(StudioServerConnectionCtx);
@@ -301,7 +312,7 @@ const TimelineMarkerFlag = React.memo<{
 						const statuses = propStatusesRef.current[key];
 						if (
 							!statuses?.canUpdate ||
-							(mode !== 'end' && statuses.props.frame?.status !== 'static') ||
+							(mode !== 'end' && statuses.props.from?.status !== 'static') ||
 							(mode !== 'move' &&
 								statuses.props.durationInFrames?.status !== 'static')
 						) {
@@ -310,14 +321,14 @@ const TimelineMarkerFlag = React.memo<{
 
 						const playbackRate = marker.track.keyframePlaybackRate;
 						const endFrame = getMarkerEndFrame(
-							marker.frame,
+							marker.from,
 							marker.durationInFrames,
 							playbackRate,
 						);
 						const minLocalDelta =
 							mode === 'end'
 								? 1 - marker.durationInFrames
-								: Math.min(0, Math.ceil(-marker.frame * playbackRate));
+								: Math.min(0, Math.ceil(-marker.from * playbackRate));
 						const maxLocalDelta =
 							mode === 'start'
 								? marker.durationInFrames - 1
@@ -355,7 +366,7 @@ const TimelineMarkerFlag = React.memo<{
 						const changes = [];
 						if (mode !== 'end') {
 							changes.push({
-								fieldKey: 'frame',
+								fieldKey: 'from',
 								value: target.initialFrame + localDelta,
 								defaultValue: null,
 							});
@@ -739,7 +750,7 @@ const TimelineMarkerFlag = React.memo<{
 						<MarkerGlyph
 							edge={edge}
 							color={color}
-							selected={selected}
+							selected={selected || awaitingSelection}
 							rangeWidth={rangeWidth}
 						/>
 					</button>
@@ -759,10 +770,15 @@ export const TimelineMarkers: React.FC<{
 	readonly markers: readonly EditorMarker[];
 }> = ({markers}) => {
 	const {preview, shouldOpenMenu} = useContext(TimelineRulerGestureContext);
-	const pendingMarkers = useSyncExternalStore(
+	const insertions = useSyncExternalStore(
 		subscribeToPendingMarkers,
-		getPendingMarkers,
-		getPendingMarkers,
+		getMarkerInsertions,
+		getMarkerInsertions,
+	);
+	const selection = useSyncExternalStore(
+		subscribeToInsertedElementSelection,
+		getInsertedElementSelection,
+		getInsertedElementSelection,
 	);
 	const videoConfig = Internals.useUnsafeVideoConfig();
 	const timelineWidth = useContext(TimelineWidthContext);
@@ -772,15 +788,15 @@ export const TimelineMarkers: React.FC<{
 
 	useLayoutEffect(() => {
 		if (compositionId !== null) {
-			reconcilePendingMarkers(compositionId, markers);
+			reconcilePendingMarkers(compositionId, markers, selection);
 		}
-	}, [compositionId, markers]);
+	}, [compositionId, insertions, markers, selection]);
 
 	const visibleMarkers = useMemo(
 		() =>
 			markers.flatMap((marker) => {
 				const flags = getMarkerFlags(
-					marker.frame,
+					marker.from,
 					marker.durationInFrames,
 					marker.track.keyframePlaybackRate,
 					durationInFrames,
@@ -834,14 +850,19 @@ export const TimelineMarkers: React.FC<{
 			: 0;
 
 	const previews = [
-		...pendingMarkers.filter(
-			(marker) =>
-				marker.compositionId === compositionId &&
-				marker.rulerPreviewId !== null &&
-				marker.rulerPreviewId !== preview?.rulerPreviewId,
+		...insertions.flatMap(({marker, mountedSequenceId}) =>
+			mountedSequenceId === null &&
+			marker.compositionId === compositionId &&
+			marker.rulerPreviewId !== null &&
+			marker.rulerPreviewId !== preview?.rulerPreviewId
+				? [marker]
+				: [],
 		),
 		...(preview ? [preview] : []),
 	];
+	const awaitingSelection = new Set(
+		insertions.map((entry) => entry.mountedSequenceId),
+	);
 
 	return (
 		<div style={container}>
@@ -863,13 +884,16 @@ export const TimelineMarkers: React.FC<{
 								timelineWidth={timelineWidth}
 								layerRef={layerRef}
 								shouldOpenMenu={shouldOpenMenu}
+								awaitingSelection={awaitingSelection.has(
+									marker.track.sequence.id,
+								)}
 							/>
 						)),
 					)}
 				</TimelineSelectionOrderProvider>
 				{previews.flatMap((range) =>
 					getMarkerFlags(
-						range.frame,
+						range.from,
 						range.durationInFrames,
 						1,
 						durationInFrames,

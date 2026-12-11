@@ -84,17 +84,26 @@ test('round-trips a marker range and restores the one-frame default', () => {
 	const added = addMarker({
 		project: original,
 		target: compositionTarget,
-		frame: 15,
+		from: 15,
 		durationInFrames: 10,
+		name: null,
+		children: null,
+		color: null,
+		prettierConfigOverride: null,
 	});
 	const project = applyCodemodChanges(original, added.changes);
 	const [marker] = getMarkers({project, filePath});
-	expect(marker).toMatchObject({frame: 15, durationInFrames: 10});
+	expect(marker).toMatchObject({from: 15, durationInFrames: 10});
 	expect(() => updateMarker({project, marker, durationInFrames: 0})).toThrow();
-	const reset = updateMarker({project, marker, durationInFrames: null});
+	const reset = updateMarker({
+		project,
+		marker,
+		from: 19,
+		durationInFrames: null,
+	});
 	const singleFrame = applyCodemodChanges(project, reset.changes);
 	expect(getMarkers({project: singleFrame, filePath})[0]).toMatchObject({
-		frame: 15,
+		from: 19,
 		durationInFrames: 1,
 	});
 });

@@ -2,7 +2,7 @@ import type {TimelineTrackData} from './get-timeline-sequence-sort-key';
 
 export type EditorMarker = {
 	/** In composition frames. May be fractional or lie outside the composition. */
-	readonly frame: number;
+	readonly from: number;
 	/** In frames of the enclosing sequence, before its playback rate is applied. */
 	readonly durationInFrames: number;
 	readonly name: string | null;
@@ -21,7 +21,7 @@ export const getEditorMarkers = (
 		const {marker, displayName} = track.sequence;
 		if (marker) {
 			markers.push({
-				frame: track.cascadedStart,
+				from: track.cascadedStart,
 				durationInFrames: marker.durationInFrames,
 				name: displayName === '' ? null : displayName,
 				children: marker.children,
@@ -31,5 +31,5 @@ export const getEditorMarkers = (
 		}
 	}
 
-	return markers.sort((a, b) => a.frame - b.frame);
+	return markers.sort((a, b) => a.from - b.from);
 };

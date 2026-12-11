@@ -90,7 +90,7 @@ import {
 } from './Timeline/get-keyframe-context-name';
 import {getCurrentFrame} from './Timeline/imperative-state';
 import {parseKeyframeFieldFromNodePath} from './Timeline/parse-keyframe-field-from-node-path';
-import {getPendingMarkers} from './Timeline/pending-markers';
+import {getMarkerId, getOptimisticMarkers} from './Timeline/pending-markers';
 import {
 	getPendingSequenceSplits,
 	isSequenceSplitPending,
@@ -530,41 +530,55 @@ export const WebMcp: FC = () => {
 		};
 
 		const getCurrentMarkers = () => {
-			if (resolvedCompositionRef.current === null) {
+			const compositionId = currentCompositionRef.current;
+			if (compositionId === null) {
 				return [];
 			}
 
 			const selectedKeys = new Set(
 				timelineSelectionRef.current.selectedItems.map(getTimelineSelectionKey),
 			);
-			return getEditorMarkers(
-				calculateTimeline({
-					sequences: sequencesRef.current,
-					overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
-					compositions: compositionsRef.current,
-					showConnectedCompositionChildren: compactSeriesRef.current,
-				}).tracks,
-			).map(({frame, durationInFrames, name, children, color, track}) => ({
-				nodePathInfo: track.nodePathInfo,
-				marker: {
-					markerId: track.sequence.id,
-					frame,
-					durationInFrames,
-					name,
-					children,
-					color,
-					stack: track.sequence.getStack(),
-					selectable: track.nodePathInfo !== null,
-					selected:
-						track.nodePathInfo !== null &&
-						selectedKeys.has(
-							getTimelineSelectionKey({
-								type: 'marker',
-								nodePathInfo: track.nodePathInfo,
-							}),
-						),
+			const mounted =
+				resolvedCompositionRef.current === null
+					? []
+					: getEditorMarkers(
+							calculateTimeline({
+								sequences: sequencesRef.current,
+								overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
+								compositions: compositionsRef.current,
+								showConnectedCompositionChildren: compactSeriesRef.current,
+							}).tracks,
+						);
+			const deletions = Internals.OptimisticSequenceDeletion.getSnapshot();
+			return getOptimisticMarkers(compositionId, mounted).flatMap(
+				({track, ...marker}) => {
+					const nodePathInfo = track?.nodePathInfo ?? null;
+					if (
+						Internals.OptimisticSequenceDeletion.isDeleted(
+							nodePathInfo?.sequenceSubscriptionKey ?? null,
+							deletions,
+						)
+					) {
+						return [];
+					}
+
+					return [
+						{
+							nodePathInfo,
+							marker: {
+								...marker,
+								stack: track?.sequence.getStack() ?? null,
+								selectable: nodePathInfo !== null,
+								selected:
+									nodePathInfo !== null &&
+									selectedKeys.has(
+										getTimelineSelectionKey({type: 'marker', nodePathInfo}),
+									),
+							},
+						},
+					];
 				},
-			}));
+			);
 		};
 
 		const removeMarkers = async (
@@ -2283,7 +2297,11 @@ export const WebMcp: FC = () => {
 									case 'sequence-all-effects':
 										return {type: item.type, sequenceId};
 									case 'marker':
-										return {type: item.type, markerId: sequenceId};
+										return {
+											type: item.type,
+											markerId:
+												sequenceId === null ? null : getMarkerId(sequenceId),
+										};
 									case 'sequence-prop':
 										return {type: item.type, sequenceId, fieldKey: item.key};
 									case 'sequence-effect':
@@ -2653,7 +2671,7 @@ export const WebMcp: FC = () => {
 					name: 'get_markers',
 					title: 'Get Studio markers',
 					description:
-						'Read the <Marker> elements mounted in the current Remotion Studio composition, ordered by frame. Markers annotate a frame or range of frames, for example with a review comment or a TODO, and render nothing. pendingMarkers lists markers that are being added and have not mounted yet. Markers entirely outside the composition duration are returned, but not shown in the timeline.',
+						'Read the current composition’s markers in frame order. The list reflects additions and removals immediately and includes markers outside the composition duration.',
 					inputSchema: {
 						type: 'object',
 						properties: {},
@@ -2661,19 +2679,9 @@ export const WebMcp: FC = () => {
 					},
 					annotations: {readOnlyHint: true},
 					execute: () => {
-						const compositionId = currentCompositionRef.current;
 						return Promise.resolve({
 							currentContent: currentContentRef.current,
 							markers: getCurrentMarkers().map(({marker}) => marker),
-							pendingMarkers: getPendingMarkers()
-								.filter((pending) => pending.compositionId === compositionId)
-								.map(({frame, durationInFrames, name, children, color}) => ({
-									frame,
-									durationInFrames,
-									name,
-									children,
-									color: color ?? Internals.DEFAULT_MARKER_COLOR,
-								})),
 						});
 					},
 				},
@@ -2742,11 +2750,11 @@ export const WebMcp: FC = () => {
 					name: 'add_marker',
 					title: 'Add Studio marker',
 					description:
-						'Add a <Marker> element to the source of the current Remotion Studio composition using the same action as the Studio interface. Requires source editing to be available. Success means the marker was saved; it is listed in pendingMarkers of get_markers until the preview refreshes. Once mounted, the new marker replaces the selection.',
+						'Add a <Marker> to the current composition using the Studio action. get_markers shows the new marker immediately. Success means the marker was saved to source.',
 					inputSchema: {
 						type: 'object',
 						properties: {
-							frame: {
+							from: {
 								type: ['integer', 'null'],
 								minimum: 0,
 								description:
@@ -2774,24 +2782,22 @@ export const WebMcp: FC = () => {
 									'A CSS color for the marker. null uses the default color.',
 							},
 						},
-						required: ['frame', 'name', 'color'],
+						required: ['from', 'name', 'color'],
 						additionalProperties: false,
 					},
 					annotations: {readOnlyHint: false},
 					execute: async ({
-						frame,
+						from,
 						durationInFrames = 1,
 						name,
 						children = null,
 						color,
 					}) => {
 						if (
-							frame !== null &&
-							(typeof frame !== 'number' ||
-								!Number.isInteger(frame) ||
-								frame < 0)
+							from !== null &&
+							(typeof from !== 'number' || !Number.isInteger(from) || from < 0)
 						) {
-							throw new Error('frame must be a non-negative integer or null.');
+							throw new Error('from must be a non-negative integer or null.');
 						}
 
 						if (
@@ -2823,15 +2829,15 @@ export const WebMcp: FC = () => {
 						}
 
 						const marker = {
-							frame: frame ?? getCurrentFrame(),
+							from: from ?? getCurrentFrame(),
 							durationInFrames,
 							name: name || null,
 							children: children || null,
 							color,
 						};
-						if (marker.frame >= composition.durationInFrames) {
+						if (marker.from >= composition.durationInFrames) {
 							throw new Error(
-								`frame must be less than the composition duration of ${composition.durationInFrames} frames.`,
+								`from must be less than the composition duration of ${composition.durationInFrames} frames.`,
 							);
 						}
 

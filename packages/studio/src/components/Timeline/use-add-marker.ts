@@ -12,6 +12,7 @@ import {
 import {callApi} from '../call-api';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {
+	acknowledgeDrawnMarker,
 	addPendingMarker,
 	removePendingMarker,
 	type PendingMarker,
@@ -57,14 +58,14 @@ export const useAddMarker = () => {
 
 	const addMarker = useCallback(
 		async ({
-			frame,
+			from,
 			durationInFrames,
 			name,
 			children,
 			color,
 			rulerPreviewId,
 		}: {
-			readonly frame: number;
+			readonly from: number;
 			readonly durationInFrames: number;
 			readonly name: string | null;
 			readonly children: string | null;
@@ -86,9 +87,10 @@ export const useAddMarker = () => {
 				}
 
 				pending = {
+					markerId: String(Math.random()),
 					rulerPreviewId,
 					compositionId,
-					frame,
+					from,
 					durationInFrames,
 					name,
 					children,
@@ -126,7 +128,7 @@ export const useAddMarker = () => {
 					track: null,
 					compositionFile,
 					compositionId,
-					from: frame,
+					from,
 					element: {
 						type: 'marker',
 						durationInFrames,
@@ -141,6 +143,10 @@ export const useAddMarker = () => {
 					: await callApi('/api/insert-composition-element', request);
 				if (!result.success) {
 					throw new Error(result.reason);
+				}
+
+				if (rulerPreviewId !== null) {
+					acknowledgeDrawnMarker(pending, result.insertedNodePath);
 				}
 
 				return {success: true};

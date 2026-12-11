@@ -15,7 +15,7 @@ export const AddMarkerShortcut: React.FC = () => {
 	const onAddMarker = useCallback(() => {
 		addMarker({
 			rulerPreviewId: null,
-			frame: getCurrentFrame(),
+			from: getCurrentFrame(),
 			durationInFrames: 1,
 			name: null,
 			children: null,

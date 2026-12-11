@@ -55,20 +55,20 @@ const toCodemodValue = (value: unknown): CodemodValue => {
 };
 
 export const createMarkerElement = ({
-	frame,
+	from,
 	durationInFrames,
 	name,
 	children,
 	color,
 }: {
-	frame: number;
+	from: number;
 	durationInFrames: number;
 	name: string | null;
 	children: string | null;
 	color: string | null;
 }) => {
-	if (typeof frame !== 'number' || !Number.isFinite(frame)) {
-		throw new Error('frame must be a finite number');
+	if (typeof from !== 'number' || !Number.isFinite(from)) {
+		throw new Error('from must be a finite number');
 	}
 
 	if (!Number.isInteger(durationInFrames) || durationInFrames < 1) {
@@ -92,7 +92,7 @@ export const createMarkerElement = ({
 		importPath: 'remotion',
 		children: children ? [children] : [],
 		props: {
-			frame,
+			from,
 			...(durationInFrames === 1 ? {} : {durationInFrames}),
 			...(name === null ? {} : {name}),
 			...(color === null ? {} : {color}),
@@ -153,7 +153,7 @@ export const createElementFromInsertable = ({
 		});
 	} else if (element.type === 'marker') {
 		inner = createMarkerElement({
-			frame: from ?? 0,
+			from: from ?? 0,
 			durationInFrames: element.durationInFrames ?? 1,
 			name: element.name,
 			children: element.children ?? null,

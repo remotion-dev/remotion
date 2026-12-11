@@ -23,7 +23,7 @@ import {
 import type {useAddMarker} from './use-add-marker';
 
 type MarkerRange = {
-	frame: number;
+	from: number;
 	durationInFrames: number;
 	rulerPreviewId: number;
 };
@@ -146,7 +146,7 @@ export const useTimelineRulerGesture = ({
 
 		const getRange = (end: number): MarkerRange => ({
 			rulerPreviewId,
-			frame: Math.min(start, end),
+			from: Math.min(start, end),
 			durationInFrames: Math.abs(start - end) + 1,
 		});
 		const scrub = () => {
