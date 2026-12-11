@@ -1,7 +1,5 @@
 "use client";
 
-import { Internals } from "remotion";
-
 import {
   editorKeyframeEasingPresets,
   getEditorSelectionItemKey,
@@ -13,6 +11,7 @@ import {
   type EditorKeyframeDragTarget,
   type EditorKeyframeEasingSegment,
   type EditorSelectionInteraction,
+  getEditorPropStatuses,
 } from "@remotion/sdk";
 import { getNodeProps } from "@remotion/codemods";
 import type { NodeReference } from "@remotion/codemods";
@@ -881,14 +880,14 @@ export const Timeline: React.FC = () => {
       let blocked: string | null = null;
       if (node) {
         try {
-          const props = Internals.evaluateSourcePropStatuses(
-            getNodeProps({
+          const props = getEditorPropStatuses({
+            props: getNodeProps({
               project,
               node,
               keys: ["from", "durationInFrames", "trimBefore"],
             }).props,
-            sequence.controls?.videoConfigValues ?? null,
-          );
+            videoConfig: sequence.controls?.videoConfigValues ?? null,
+          });
           const fromStatus = props.from;
           const durationStatus = props.durationInFrames;
           const trimBeforeStatus = props.trimBefore;

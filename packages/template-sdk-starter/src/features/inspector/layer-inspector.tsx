@@ -1,11 +1,10 @@
 "use client";
 
-import { Internals } from "remotion";
-
 import {
   getEditorKeyframeSourceFrame,
   getEditorKeyframeToggle,
   getEditorPropValueAtFrame,
+  getEditorPropStatuses,
 } from "@remotion/sdk";
 import { getNodeProps, type SequencePropUpdate } from "@remotion/codemods";
 import { ChevronLeftIcon, ChevronRightIcon, RotateCcwIcon } from "lucide-react";
@@ -632,14 +631,17 @@ export const LayerInspector: React.FC<{ readonly layer: Layer }> = ({
     const keys = visible.map(({ key }) => key);
     let props: Record<string, CanUpdateSequencePropStatus> | null = null;
     try {
-      props = Internals.evaluateSourcePropStatuses(
-        getNodeProps({
+      props = getEditorPropStatuses({
+        props: getNodeProps({
           project,
           node,
           keys,
         }).props,
-        layer.track.sequence.controls?.videoConfigValues ?? composition ?? null,
-      );
+        videoConfig:
+          layer.track.sequence.controls?.videoConfigValues ??
+          composition ??
+          null,
+      });
     } catch {
       return { fields: visible, statuses: null };
     }
@@ -655,16 +657,17 @@ export const LayerInspector: React.FC<{ readonly layer: Layer }> = ({
       if (variantFields.length > 0) {
         visible = [...visible, ...variantFields];
         try {
-          const extra = Internals.evaluateSourcePropStatuses(
-            getNodeProps({
+          const extra = getEditorPropStatuses({
+            props: getNodeProps({
               project,
               node,
               keys: variantFields.map((item) => item.key),
             }).props,
-            layer.track.sequence.controls?.videoConfigValues ??
+            videoConfig:
+              layer.track.sequence.controls?.videoConfigValues ??
               composition ??
               null,
-          );
+          });
           props = { ...props, ...extra };
         } catch {
           // Leave the variant fields without status.

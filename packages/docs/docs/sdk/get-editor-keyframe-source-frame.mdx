@@ -53,7 +53,7 @@ The `TimelineTrackData` of the sequence from [`controller.timeline`](/docs/sdk/c
 
 ### propStatus
 
-How the prop is written in the source, as the `props` of [`getNodeProps()`](/docs/codemods/get-node-props) report it, or `null`. A keyframed status resolves rounding errors of the conversion to the existing keyframe frame, so an edit at a displayed keyframe hits that keyframe.
+How the prop is written in the source, as [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses) returns it, or `null`. A keyframed status resolves rounding errors of the conversion to the existing keyframe frame, so an edit at a displayed keyframe hits that keyframe.
 
 ### frame
 

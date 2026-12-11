@@ -1,10 +1,10 @@
-import { Internals } from "remotion";
 import {
   getEditorSequenceNodePathInfo,
   getEditorSequenceSourceLocation,
   type EditorSelectionItem,
   type SequenceNodePathInfo,
   type TimelineTrackData,
+  getEditorPropStatuses,
 } from "@remotion/sdk";
 import {
   getNodeProps,
@@ -176,10 +176,10 @@ export const getSequencePropStatuses = ({
   }
 
   try {
-    return Internals.evaluateSourcePropStatuses(
-      getNodeProps({ project, node, keys: [...keys] }).props,
+    return getEditorPropStatuses({
+      props: getNodeProps({ project, node, keys: [...keys] }).props,
       videoConfig,
-    );
+    });
   } catch {
     return null;
   }
