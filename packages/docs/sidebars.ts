@@ -2198,6 +2198,7 @@ const sidebars: SidebarsConfig = {
 				'sdk/compositions',
 				'sdk/effects',
 				'sdk/layers',
+				'sdk/moving-and-trimming',
 				'sdk/fonts',
 				'sdk/undo-redo',
 			],

@@ -8273,6 +8273,15 @@ export const articles = [
 		slug: 'sdk/layers',
 	},
 	{
+		id: 'sdk/moving-and-trimming',
+		title: 'Moving and trimming layers',
+		relativePath: 'docs/sdk/moving-and-trimming.mdx',
+		compId: 'articles-docs-sdk-moving-and-trimming',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/moving-and-trimming',
+	},
+	{
 		id: 'sdk/optimistic-updates',
 		title: 'Optimistic updates',
 		relativePath: 'docs/sdk/optimistic-updates.mdx',
