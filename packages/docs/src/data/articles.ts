@@ -8031,6 +8031,15 @@ export const articles = [
 		slug: 'sdk/compiling-projects',
 	},
 	{
+		id: 'sdk/compositions',
+		title: 'Listing and organizing compositions',
+		relativePath: 'docs/sdk/compositions.mdx',
+		compId: 'articles-docs-sdk-compositions',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/compositions',
+	},
+	{
 		id: 'sdk/concurrent-edits',
 		title: 'Concurrent edits',
 		relativePath: 'docs/sdk/concurrent-edits.mdx',
