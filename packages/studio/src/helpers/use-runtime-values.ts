@@ -48,15 +48,8 @@ export const useRuntimeValueSelector = <T>({
 	controls: SequenceRegistrationControls | null;
 	selector: (values: Readonly<Record<string, unknown>>) => T;
 	isEqual?: (first: T, second: T) => boolean;
-}): T =>
-	useRuntimeStoreSelector(controls?.runtimeValues ?? null, selector, isEqual);
-
-export const useRuntimeStoreSelector = <T>(
-	runtimeStore: RuntimeValueStore | null,
-	selector: (values: Readonly<Record<string, unknown>>) => T,
-	isEqual: (first: T, second: T) => boolean,
-): T => {
-	const store = runtimeStore ?? EMPTY_RUNTIME_VALUE_STORE;
+}): T => {
+	const store = controls?.runtimeValues ?? EMPTY_RUNTIME_VALUE_STORE;
 	const selectedStore = useMemo(() => {
 		let lastSource = store.getSnapshot();
 		let lastSelection = selector(lastSource);

@@ -1,4 +1,4 @@
-import type {CanUpdateSequencePropStatusKeyframed, VolumeProp} from 'remotion';
+import type {CanUpdateSequencePropStatusKeyframed} from 'remotion';
 import {Internals} from 'remotion';
 import {
 	getKeyframeDisplayOffset,
@@ -17,30 +17,6 @@ export type TimelineVolume =
 			}[];
 	  };
 
-export const equalTimelineVolume = (
-	a: TimelineVolume,
-	b: TimelineVolume,
-): boolean => {
-	if (a === b) return true;
-	if (a.type === 'constant' && b.type === 'constant')
-		return a.value === b.value;
-	if (a.type === 'sampled' && b.type === 'sampled') {
-		return (
-			a.samples.length === b.samples.length &&
-			a.samples.every((v, i) => v === b.samples[i])
-		);
-	}
-
-	return (
-		a.type === 'linear' &&
-		b.type === 'linear' &&
-		a.points.length === b.points.length &&
-		a.points.every(
-			(p, i) => p.frame === b.points[i].frame && p.value === b.points[i].value,
-		)
-	);
-};
-
 export const getTimelineVolume = ({
 	volume,
 	volumeKeyframeRanges,
@@ -49,7 +25,7 @@ export const getTimelineVolume = ({
 	keyframeDisplayOffset,
 	keyframePlaybackRate,
 }: {
-	readonly volume: CanUpdateSequencePropStatusKeyframed | VolumeProp | null;
+	readonly volume: CanUpdateSequencePropStatusKeyframed | number | null;
 	readonly volumeKeyframeRanges: VolumeKeyframeRanges | null;
 	readonly displayDurationInFrames: number;
 	readonly firstDisplayFrame: number;
@@ -71,10 +47,8 @@ export const getTimelineVolume = ({
 		return {type: 'sampled', samples: []};
 	}
 
-	const status = typeof volume === 'function' ? null : volume;
 	const ranges =
-		(status === null || status.keyframeSyntax === 'frame-callback') &&
-		volumeKeyframeRanges
+		volume.keyframeSyntax === 'frame-callback' && volumeKeyframeRanges
 			? volumeKeyframeRanges()
 			: null;
 	const continuous =
@@ -87,34 +61,30 @@ export const getTimelineVolume = ({
 	const resolvedDisplayOffset = continuous
 		? continuous.from - continuous.source / continuous.rate
 		: getKeyframeDisplayOffset({
-				propStatus: status,
+				propStatus: volume,
 				keyframeDisplayOffset,
 				keyframePlaybackRate,
 			});
 	const resolvedPlaybackRate = continuous
 		? continuous.rate
-		: getKeyframePlaybackRate(status, keyframePlaybackRate);
-	const evaluateVolume =
-		typeof volume === 'function'
-			? volume
-			: Internals.prepareNumericKeyframedStatus({
-					forceSpringAllowTail: null,
-					status: volume,
-				});
+		: getKeyframePlaybackRate(volume, keyframePlaybackRate);
+	const evaluateVolume = Internals.prepareNumericKeyframedStatus({
+		forceSpringAllowTail: null,
+		status: volume,
+	});
 	if (evaluateVolume === null) {
 		return {type: 'constant', value: 1};
 	}
 
 	if (
-		status !== null &&
 		(ranges === null || continuous !== null) &&
-		status.easing.every((easing) => easing.type === 'linear') &&
-		status.posterize === undefined &&
-		(status.output === undefined || status.output === 'linear') &&
-		status.clamping.left !== 'identity' &&
-		status.clamping.right !== 'identity' &&
-		status.clamping.left !== 'wrap' &&
-		status.clamping.right !== 'wrap' &&
+		volume.easing.every((easing) => easing.type === 'linear') &&
+		volume.posterize === undefined &&
+		(volume.output === undefined || volume.output === 'linear') &&
+		volume.clamping.left !== 'identity' &&
+		volume.clamping.right !== 'identity' &&
+		volume.clamping.left !== 'wrap' &&
+		volume.clamping.right !== 'wrap' &&
 		Number.isFinite(resolvedPlaybackRate) &&
 		resolvedPlaybackRate > 0
 	) {
@@ -122,7 +92,7 @@ export const getTimelineVolume = ({
 		// keyframe positions even when playback rate puts them between frames.
 		const frames = [
 			0,
-			...status.keyframes
+			...volume.keyframes
 				.map(
 					(keyframe) =>
 						keyframe.frame / resolvedPlaybackRate +

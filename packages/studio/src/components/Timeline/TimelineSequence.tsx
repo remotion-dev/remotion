@@ -13,7 +13,6 @@ import type {
 	_InternalTypes,
 	SequencePropsSubscriptionKey,
 	TSequence,
-	VolumeProp,
 } from 'remotion';
 import {Internals} from 'remotion';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
@@ -52,10 +51,7 @@ import {
 	TIMELINE_PADDING,
 } from '../../helpers/timeline-layout';
 import {useMediaMetadata} from '../../helpers/use-media-metadata';
-import {
-	useRuntimeStoreSelector,
-	useRuntimeValueSelector,
-} from '../../helpers/use-runtime-values';
+import {useRuntimeValueSelector} from '../../helpers/use-runtime-values';
 import {SnowflakeIcon} from '../../icons/snowflake';
 import {SetSelectedModalContext} from '../../state/modals';
 import {TimelineZoomActiveContext} from '../../state/timeline-zoom';
@@ -84,7 +80,7 @@ import {
 } from './get-timeline-scene-clip-path';
 import {getTimelineSequenceVisibleLayout} from './get-timeline-sequence-visible-layout';
 import {getTimelineTrimHandleLayout} from './get-timeline-trim-handle-layout';
-import {equalTimelineVolume, getTimelineVolume} from './get-timeline-volume';
+import {getTimelineVolume} from './get-timeline-volume';
 import {getCurrentFrame} from './imperative-state';
 import {LoopedTimelineIndicator} from './LoopedTimelineIndicators';
 import {isSequenceSplitPending} from './pending-sequence-splits';
@@ -2167,42 +2163,29 @@ const TimelineSequenceLayoutInner: React.FC<{
 	const mediaVisible =
 		isMedia && visibleLayout !== null && visibleLayout.media !== null;
 	const volumeKeyframeRanges = getTrackVolumeKeyframeRanges(s);
-	const selectTimelineVolume = useCallback(
-		(values: Readonly<Record<string, unknown>>) => {
-			// Hidden clips keep their source state mounted, but do not need a waveform.
-			if (!mediaVisible) {
-				return {type: 'constant' as const, value: 1};
-			}
+	const timelineVolume = useMemo(() => {
+		if (!mediaVisible) {
+			return {type: 'constant' as const, value: 1};
+		}
 
-			return getTimelineVolume({
-				volume:
-					waveformVolume ?? (values.volume as VolumeProp | undefined) ?? null,
-				volumeKeyframeRanges,
-				displayDurationInFrames,
-				firstDisplayFrame: s.from + (s.loopDisplay?.startOffset ?? 0),
-				keyframeDisplayOffset,
-				keyframePlaybackRate,
-			});
-		},
-		[
+		return getTimelineVolume({
+			volume: waveformVolume,
+			volumeKeyframeRanges,
 			displayDurationInFrames,
+			firstDisplayFrame: s.from + (s.loopDisplay?.startOffset ?? 0),
 			keyframeDisplayOffset,
 			keyframePlaybackRate,
-			mediaVisible,
-			s.from,
-			s.loopDisplay?.startOffset,
-			volumeKeyframeRanges,
-			waveformVolume,
-		],
-	);
-
-	const timelineVolume = useRuntimeStoreSelector(
-		mediaVisible && (s.type === 'audio' || s.type === 'video')
-			? s.runtimeVolume
-			: null,
-		selectTimelineVolume,
-		equalTimelineVolume,
-	);
+		});
+	}, [
+		displayDurationInFrames,
+		keyframeDisplayOffset,
+		keyframePlaybackRate,
+		mediaVisible,
+		s.from,
+		s.loopDisplay?.startOffset,
+		volumeKeyframeRanges,
+		waveformVolume,
+	]);
 	const mediaVisualizationStyle = useMemo((): React.CSSProperties => {
 		return {
 			width: visibleLayout?.media?.width ?? 0,

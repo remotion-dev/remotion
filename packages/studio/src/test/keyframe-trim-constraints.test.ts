@@ -222,7 +222,6 @@ export const App = () => <Video from={0} trimBefore={${trimBefore}} trimAfter={3
 		muted: true,
 		mediaFrameAtSequenceZero: null,
 		loopVolumeCurveBehavior: 'repeat',
-		runtimeVolume: null,
 		frozenMediaFrame: null,
 		playbackRate,
 		startMediaFrom: trimBefore,

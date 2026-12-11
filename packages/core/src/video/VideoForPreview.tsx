@@ -362,7 +362,6 @@ const VideoForPreviewRefForwardingFunction: React.ForwardRefRenderFunction<
 	}, [_remotionInternalStack]);
 
 	const {automaticOutlineRef, registration} = useMediaInTimelineRegistration({
-		volume: volume ?? 1,
 		loopVolumeCurveBehavior: loopVolumeCurveBehavior ?? 'repeat',
 		mediaType: 'video',
 		src,

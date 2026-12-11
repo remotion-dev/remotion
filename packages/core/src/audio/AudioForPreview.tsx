@@ -254,7 +254,6 @@ const AudioForPreviewRefForwardingFunction: React.ForwardRefRenderFunction<
 	}, [_remotionInternalStack]);
 
 	const {registration} = useMediaInTimelineRegistration({
-		volume: volume ?? 1,
 		loopVolumeCurveBehavior: loopVolumeCurveBehavior ?? 'repeat',
 		src,
 		mediaType: 'audio',

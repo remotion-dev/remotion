@@ -729,7 +729,6 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 				...trackRegistration,
 				type: isMedia.type,
 				loopVolumeCurveBehavior: isMedia.loopVolumeCurveBehavior,
-				runtimeVolume: null,
 				sequencePlaybackRate: playbackRate,
 				controls: registrationControls,
 				effects: _remotionInternalEffects ?? EMPTY_EFFECTS,

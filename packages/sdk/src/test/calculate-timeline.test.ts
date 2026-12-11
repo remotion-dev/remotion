@@ -134,7 +134,6 @@ test('retimed nested tracks use composition geometry and local media clocks', ()
 		mediaFrameAtSequenceZero: 5,
 		startMediaFrom: 5,
 		loopVolumeCurveBehavior: 'repeat',
-		runtimeVolume: null,
 		frozenMediaFrame: null,
 		muted: false,
 		loopDisplay: {durationInFrames: 30, startOffset: 0, numberOfTimes: 6},

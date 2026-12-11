@@ -67,7 +67,6 @@ test('useMediaInTimeline registers muted changes and unregisters the sequence', 
 	const {rerender, unmount} = renderHook(
 		({muted}: {readonly muted: boolean}) =>
 			useMediaInTimelineRegistration({
-				volume: 1,
 				loopVolumeCurveBehavior: 'repeat',
 				src: 'test',
 				mediaType: 'audio',
@@ -121,7 +120,6 @@ test('useMediaInTimeline keeps documentation links for custom display names', ()
 	const {result} = renderHook(
 		() =>
 			useMediaInTimelineRegistration({
-				volume: 1,
 				loopVolumeCurveBehavior: 'repeat',
 				src: 'test.mp4',
 				mediaType: 'video',
