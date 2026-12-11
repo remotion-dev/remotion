@@ -1,7 +1,6 @@
 import {EditorInternals} from '@remotion/sdk';
 import {useContext, useMemo, type ContextType} from 'react';
-import {Internals, type TSequence} from 'remotion';
-import {getVolumeKeyframeRanges} from '../components/Timeline/volume-callback-keyframes';
+import {Internals} from 'remotion';
 
 type TimelineCalculator = ReturnType<
 	typeof EditorInternals.createTimelineCalculator
@@ -13,60 +12,6 @@ const calculatorsByRegistry = new WeakMap<
 	NonNullable<ContextType<typeof Internals.SequenceRegistryContext>>,
 	TimelineCalculator
 >();
-
-const createStudioTimelineCalculator = (): TimelineCalculator => {
-	const calculateTracks = EditorInternals.createTimelineCalculator();
-	type Result = ReturnType<TimelineCalculator>;
-	type Track = Result['tracks'][number];
-	let lastResult: Result | null = null;
-	let projected: Result | null = null;
-	const mediaTracks = new WeakMap<
-		Track,
-		{ancestors: TSequence[]; track: Track}
-	>();
-	return (options) => {
-		const result = calculateTracks(options);
-		if (lastResult === result && projected) return projected;
-		const byId = new Map(options.sequences.map((s) => [s.id, s]));
-		const tracks = result.tracks.map((track) => {
-			const media = track.sequence;
-			if (
-				(media.type !== 'audio' && media.type !== 'video') ||
-				(!media.controls && media.runtimeVolume === null)
-			)
-				return track;
-			const ancestors: TSequence[] = [];
-			for (
-				let sequence = byId.get(media.id);
-				sequence;
-				sequence =
-					sequence.parent === null ? undefined : byId.get(sequence.parent)
-			)
-				ancestors.unshift(sequence);
-			const cached = mediaTracks.get(track);
-			if (
-				cached &&
-				cached.ancestors.length === ancestors.length &&
-				ancestors.every((s, i) => s === cached.ancestors[i])
-			)
-				return cached.track;
-			let ranges: ReturnType<typeof getVolumeKeyframeRanges> | null = null;
-			const projectedMedia = {
-				...media,
-				volumeKeyframeRanges: () => {
-					ranges ??= getVolumeKeyframeRanges(track, ancestors);
-					return ranges;
-				},
-			};
-			const projectedTrack = {...track, sequence: projectedMedia};
-			mediaTracks.set(track, {ancestors, track: projectedTrack});
-			return projectedTrack;
-		});
-		lastResult = result;
-		projected = {...result, tracks};
-		return projected;
-	};
-};
 
 export const useTimelineCalculator = (): TimelineCalculator => {
 	const registry = useContext(Internals.SequenceRegistryContext);
@@ -108,7 +53,7 @@ export const useTimelineCalculator = (): TimelineCalculator => {
 
 			let calculator = byVisibility.get(showConnectedCompositionChildren);
 			if (!calculator) {
-				calculator = createStudioTimelineCalculator();
+				calculator = EditorInternals.createTimelineCalculator();
 				byVisibility.set(showConnectedCompositionChildren, calculator);
 			}
 

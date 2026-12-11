@@ -1,4 +1,5 @@
 import {validateAudioContextMode} from './audio/audio-context-mode.js';
+import {getLoopDisplaySegments} from './get-loop-display-segments.js';
 export type {AudioContextMode} from './audio/audio-context-mode.js';
 import {validatePreferredEffectBackend} from './effects/validate-preferred-effect-backend.js';
 export type {PreferredEffectBackend} from './effects/effect-types.js';
@@ -83,6 +84,7 @@ import {getExpectedMediaFrameUncorrected} from './video/get-current-time';
 import {getOffthreadVideoSource} from './video/offthread-video-source';
 
 export const NoReactInternals = {
+	getLoopDisplaySegments,
 	validateAudioContextMode,
 	validatePreferredEffectBackend,
 	DEFAULT_PREMOUNT_IN_SECONDS,

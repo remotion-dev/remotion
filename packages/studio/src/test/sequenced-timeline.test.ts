@@ -39,7 +39,7 @@ test('Should calculate sequences correctly', () => {
 		overrideIdsToNodePaths: {},
 	}).tracks;
 
-	expect(withoutKeyframeDisplayOffset(timeline)).toEqual([
+	const expected = [
 		{
 			nodePathInfo: null,
 			parentVisibleStart: 0,
@@ -162,6 +162,7 @@ test('Should calculate sequences correctly', () => {
 			parentVisibleEnd: 486,
 			sequence: {
 				type: 'video',
+				volumeKeyframeRanges: expect.any(Function),
 				src: 'http://localhost:5000/codep1-2.mp4',
 				id: '0.640722264073593',
 				duration: 486,
@@ -229,6 +230,7 @@ test('Should calculate sequences correctly', () => {
 			sequence: {
 				loopDisplay: undefined,
 				type: 'video',
+				volumeKeyframeRanges: expect.any(Function),
 				src: 'http://localhost:5000/screen3.mp4',
 				id: '0.5529201074994525',
 				duration: 486,
@@ -259,7 +261,8 @@ test('Should calculate sequences correctly', () => {
 			},
 			depth: 3,
 		},
-	]);
+	] as const;
+	expect(withoutKeyframeDisplayOffset(timeline)).toEqual([...expected]);
 });
 
 const sequences: TSequence[] = [
