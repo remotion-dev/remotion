@@ -77,8 +77,7 @@ export const ensureMaxCharactersPerLine = ({
 
 		if (
 			currentSegment.length > 0 &&
-			(filledCharactersInLine + countCharacters(w.text) >
-				maxCharsPerLine ||
+			(filledCharactersInLine + countCharacters(w.text) > maxCharsPerLine ||
 				preventOrphanWord)
 		) {
 			segments.push(currentSegment);
