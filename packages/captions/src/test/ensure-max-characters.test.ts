@@ -174,10 +174,7 @@ test('Counts grapheme clusters, not UTF-16 code units (Bengali)', () => {
 	});
 
 	expect(segments).toHaveLength(1);
-	expect(segments[0].map((word) => word.text)).toEqual([
-		' বাংলাদেশ',
-		' আমি',
-	]);
+	expect(segments[0].map((word) => word.text)).toEqual([' বাংলাদেশ', ' আমি']);
 });
 
 test('Counts emoji sequences as one character', () => {
