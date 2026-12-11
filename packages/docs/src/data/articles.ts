@@ -8012,6 +8012,15 @@ export const articles = [
 		slug: 'sdk/canvas',
 	},
 	{
+		id: 'sdk/captions',
+		title: 'Captions',
+		relativePath: 'docs/sdk/captions.mdx',
+		compId: 'articles-docs-sdk-captions',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/captions',
+	},
+	{
 		id: 'sdk/compiling-projects',
 		title: 'Compiling projects',
 		relativePath: 'docs/sdk/compiling-projects.mdx',
