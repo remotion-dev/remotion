@@ -295,6 +295,7 @@ const makeTimelineSequence = ({
 			componentIdentity,
 			componentName: '<Sequence>',
 		},
+		marker: null,
 		refForOutline,
 		isInsideSeries,
 		effects,

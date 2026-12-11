@@ -156,7 +156,7 @@ export const createElementFromInsertable = ({
 			from: from ?? 0,
 			durationInFrames: element.durationInFrames ?? 1,
 			name: element.name,
-			children: element.children ?? null,
+			children: element.children,
 			color: element.color,
 		});
 	} else if (element.type === 'solid') {

@@ -6,12 +6,12 @@ import {updateNodeProps} from './update-node-props';
 export type UpdateMarkerOptions<Project extends CodemodProject> = {
 	project: Project;
 	marker: NodeReference;
-	from?: number;
-	durationInFrames?: number | null;
-	name?: string | null;
-	children?: string | null;
-	color?: string | null;
-	prettierConfigOverride?: Record<string, unknown> | null;
+	from: number | undefined;
+	durationInFrames: number | null | undefined;
+	name: string | null | undefined;
+	children: string | null | undefined;
+	color: string | null | undefined;
+	prettierConfigOverride: Record<string, unknown> | null;
 };
 
 export const updateMarker = <Project extends CodemodProject>({

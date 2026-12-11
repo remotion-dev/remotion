@@ -86,7 +86,7 @@ test('round-trips a marker range and restores the one-frame default', () => {
 		target: compositionTarget,
 		from: 15,
 		durationInFrames: 10,
-		name: null,
+		name: 'Intro',
 		children: null,
 		color: null,
 		prettierConfigOverride: null,
@@ -94,17 +94,23 @@ test('round-trips a marker range and restores the one-frame default', () => {
 	const project = applyCodemodChanges(original, added.changes);
 	const [marker] = getMarkers({project, filePath});
 	expect(marker).toMatchObject({from: 15, durationInFrames: 10});
-	expect(() => updateMarker({project, marker, durationInFrames: 0})).toThrow();
-	const reset = updateMarker({
+	const update = {
 		project,
 		marker,
 		from: 19,
 		durationInFrames: null,
-	});
+		name: undefined,
+		children: undefined,
+		color: undefined,
+		prettierConfigOverride: null,
+	};
+	expect(() => updateMarker({...update, durationInFrames: 0})).toThrow();
+	const reset = updateMarker(update);
 	const singleFrame = applyCodemodChanges(project, reset.changes);
 	expect(getMarkers({project: singleFrame, filePath})[0]).toMatchObject({
 		from: 19,
 		durationInFrames: 1,
+		name: 'Intro',
 	});
 });
 

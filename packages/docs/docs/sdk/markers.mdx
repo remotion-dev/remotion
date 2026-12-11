@@ -70,7 +70,12 @@ export const saveMarkerNote = async (marker: EditorMarker, note: string) => {
   const result = updateMarker({
     project,
     marker: {filePath: absolutePath, nodePath},
+    from: undefined,
+    durationInFrames: undefined,
+    name: undefined,
     children: note,
+    color: undefined,
+    prettierConfigOverride: null,
   });
 
   const nextProject = applyCodemodChanges(project, result.changes);

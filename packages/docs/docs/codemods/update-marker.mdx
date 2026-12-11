@@ -25,8 +25,11 @@ const result = updateMarker({
   project,
   marker,
   from: 60,
+  durationInFrames: undefined,
+  name: undefined,
   children: 'Resolved',
   color: null,
+  prettierConfigOverride: null,
 });
 
 console.log(result.changes);
@@ -36,6 +39,8 @@ This example moves the first marker of the file to frame 60, updates its note an
 
 ## Options
 
+Pass all options explicitly. Use `undefined` for each marker property you want to keep. Provide a new value or a supported `null` reset for at least one marker property.
+
 ### project
 
 An in-memory [`CodemodProject`](/docs/codemods#project-model). The input project is not mutated.
@@ -44,31 +49,29 @@ An in-memory [`CodemodProject`](/docs/codemods#project-model). The input project
 
 A [`NodeReference`](/docs/codemods#node-references) of a `<Marker>`, obtained from [`getMarkers()`](/docs/codemods/get-markers) or [`addMarker()`](/docs/codemods/add-marker). It contains `filePath` and `nodePath`.
 
-### from?
+### from
 
 The marker’s new [start frame](/docs/marker#from), relative to its enclosing sequence. Must be a finite number.
 
-### durationInFrames?
+### durationInFrames
 
-The new duration in frames. Use a positive integer, or pass `null` to restore the default of one frame. Omit it to keep the current duration.
+The new duration in frames. Use a positive integer, or pass `null` to restore the default of one frame.
 
-### name?
+### name
 
-The new [`name`](/docs/marker#name). Pass `null` to remove the prop. Omit it to keep the current name.
+The new [`name`](/docs/marker#name). Pass `null` to remove the prop.
 
-### children?
+### children
 
-The new [text note](/docs/marker#children). Pass `null` to clear the note or omit this option to keep it.
+The new [text note](/docs/marker#children). Pass `null` to clear the note.
 
-### color?
+### color
 
-The new [`color`](/docs/marker#color). Must not be an empty string. Pass `null` to remove the prop. Omit it to keep the current color.
+The new [`color`](/docs/marker#color). Use a non-empty string or pass `null` to remove the prop.
 
-Specify at least one of `from`, `durationInFrames`, `name`, `children` and `color`.
+### prettierConfigOverride
 
-### prettierConfigOverride?
-
-Formatting options for generated source. Defaults to `null`, which follows the existing source style.
+Formatting options for generated source. Pass `null` to follow the existing source style.
 
 ## Return value
 
