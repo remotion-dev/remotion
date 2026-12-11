@@ -155,11 +155,10 @@ test('Preserves a forced page break on the final split word', () => {
 
 test('Counts grapheme clusters, not UTF-16 code units (Bengali)', () => {
 	// "বাংলাদেশ" is 8 UTF-16 code units but 4 grapheme clusters,
-	// "আমি" is 3 code units but 2 graphemes. With the leading spaces
-	// added by splitWords, with a leading space per word the line is
-	// (1 + 4) + (1 + 2) = 8 perceived characters, so it fits in
-	// maxCharsPerLine: 8 as one segment. Counting text.length
-	// would give 13 and split it in two.
+	// "আমি" is 3 code units but 2 graphemes. With the leading space
+	// splitWords adds per word, the line is (1 + 4) + (1 + 2) = 8
+	// perceived characters, so it fits in maxCharsPerLine: 8 as one
+	// segment. Counting text.length would give 13 and split it.
 	const caption: Caption = {
 		text: 'বাংলাদেশ আমি',
 		startMs: 0,
