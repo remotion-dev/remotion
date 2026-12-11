@@ -8273,13 +8273,13 @@ export const articles = [
 		slug: 'sdk/layers',
 	},
 	{
-		id: 'sdk/move-and-trim-limits',
-		title: 'Limits for moving and trimming',
-		relativePath: 'docs/sdk/move-and-trim-limits.mdx',
-		compId: 'articles-docs-sdk-move-and-trim-limits',
+		id: 'sdk/moving-and-trimming',
+		title: 'Moving and trimming layers',
+		relativePath: 'docs/sdk/moving-and-trimming.mdx',
+		compId: 'articles-docs-sdk-moving-and-trimming',
 		crumb: 'SDK',
 		noAi: false,
-		slug: 'sdk/move-and-trim-limits',
+		slug: 'sdk/moving-and-trimming',
 	},
 	{
 		id: 'sdk/optimistic-updates',
