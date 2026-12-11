@@ -26,6 +26,7 @@ const containerRow: React.CSSProperties = {
 	flexDirection: 'row',
 	flex: 1,
 	height: '100%',
+	minHeight: 0,
 	width: '100%',
 };
 

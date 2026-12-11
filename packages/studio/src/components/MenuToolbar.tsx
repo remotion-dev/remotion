@@ -12,6 +12,7 @@ import {useMobileLayout} from '../helpers/mobile-layout';
 import {noop} from '../helpers/noop';
 import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {useToolbarMenuStructure} from '../helpers/use-menu-structure';
+import {useResponsiveSidebarStatus} from '../helpers/use-responsive-sidebar-status';
 import {CanvasTabs} from './CanvasTabs';
 import {Row} from './layout';
 import {MENU_TOOLBAR_HEIGHT} from './menu-toolbar-height';
@@ -65,10 +66,10 @@ const menuItems: React.CSSProperties = {
 };
 
 const StudioNavigation: React.FC<{
-	readonly mobileLayout: boolean;
 	readonly readOnlyStudio: boolean;
-}> = ({readOnlyStudio, mobileLayout}) => {
-	const {position} = useContext(SplitterContext);
+}> = ({readOnlyStudio}) => {
+	const {position, collapsedDuringDrag} = useContext(SplitterContext);
+	const leftSidebarStatus = useResponsiveSidebarStatus('left');
 	const [selected, setSelected] = useState<string | null>(null);
 	const closeMenu = useCallback(() => setSelected(null), []);
 	return (
@@ -78,9 +79,11 @@ const StudioNavigation: React.FC<{
 			style={{
 				height: MENU_TOOLBAR_HEIGHT,
 				width:
-					mobileLayout || !position
-						? undefined
-						: position.positionInPixels + SPLITTER_HANDLE_SIZE,
+					leftSidebarStatus === 'expanded' &&
+					collapsedDuringDrag !== 'left' &&
+					position
+						? position.positionInPixels + SPLITTER_HANDLE_SIZE
+						: undefined,
 				minWidth: 'max-content',
 				padding: '0 6px',
 				gap: 6,
@@ -274,10 +277,7 @@ export const MenuToolbar: React.FC<{
 				style={experimentalRow}
 				onPointerDown={onPointerDown}
 			>
-				<StudioNavigation
-					readOnlyStudio={readOnlyStudio}
-					mobileLayout={mobileLayout}
-				/>
+				<StudioNavigation readOnlyStudio={readOnlyStudio} />
 				<div style={{flex: 1, minWidth: 0}}>
 					<CanvasTabs />
 				</div>
