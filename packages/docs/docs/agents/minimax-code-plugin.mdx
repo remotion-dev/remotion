@@ -3,7 +3,7 @@ crumb: 'Agents'
 title: MiniMax Code plugin
 ---
 
-Remotion maintains a plugin for [MiniMax Code](https://agent.minimax.io) in [`packages/minimax-code-plugin`](https://github.com/remotion-dev/remotion/tree/main/packages/minimax-code-plugin).
+Remotion maintains a [plugin for MiniMax Code](https://github.com/remotion-dev/minimax-code-plugin).
 
 It can help you create and edit Remotion projects and includes [Remotion Agent Skills](/docs/agents/skills).
 
@@ -11,26 +11,25 @@ It can help you create and edit Remotion projects and includes [Remotion Agent S
 
 MiniMax Code loads local plugins from the `plugins` directory under its data directory, which is `~/.minimax` by default or the directory set in `MINIMAX_DATA_DIR`.
 
-<Step>1</Step> Clone the Remotion repository and assemble the plugin. The build copies the Remotion Agent Skills into the plugin directory and requires [Bun](https://bun.com/).
+<Step>1</Step> Clone the plugin into the `remotion` directory. If you previously copied the plugin there by hand, move that copy outside the `plugins` directory first.
 
 ```bash title="Terminal"
-git clone --depth=1 --filter=blob:none --sparse https://github.com/remotion-dev/remotion.git
-cd remotion
-git sparse-checkout set packages/minimax-code-plugin packages/skills
-bun packages/minimax-code-plugin/build.mts
+mkdir -p "${MINIMAX_DATA_DIR:-$HOME/.minimax}/plugins"
+git clone https://github.com/remotion-dev/minimax-code-plugin.git "${MINIMAX_DATA_DIR:-$HOME/.minimax}/plugins/remotion"
 ```
 
-<Step>2</Step> Copy the plugin into the local plugins directory. Name the directory `remotion`, the same as the `name` in `.minimax-plugin/plugin.json`.
-
-```bash title="Terminal"
-mkdir -p "${MINIMAX_DATA_DIR:-$HOME/.minimax}/plugins/remotion"
-cp -R packages/minimax-code-plugin/.minimax-plugin packages/minimax-code-plugin/icon.png packages/minimax-code-plugin/remotion.mcp.json packages/minimax-code-plugin/skills "${MINIMAX_DATA_DIR:-$HOME/.minimax}/plugins/remotion/"
-```
-
-<Step>3</Step> Check that MiniMax Code lists the plugin as installed and enabled.
+<Step>2</Step> Check that MiniMax Code lists `remotion@local` as enabled.
 
 ```bash title="Terminal"
 mcode plugin list
+```
+
+## Updating
+
+Remotion publishes the built plugin to GitHub on each release. To update your local installation, pull the latest version.
+
+```bash title="Terminal"
+git -C "${MINIMAX_DATA_DIR:-$HOME/.minimax}/plugins/remotion" pull --ff-only
 ```
 
 ## Usage
