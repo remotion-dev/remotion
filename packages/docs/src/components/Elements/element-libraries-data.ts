@@ -44,7 +44,8 @@ export const elementLibraries = [
 		markdownIndexUrl: 'https://snapcn.dev/llms-components.txt',
 	},
 	{
-		bannerUrl: 'https://banger-elements.dev/brand/banger-elements-banner.png',
+		bannerUrl:
+			'https://remotion.media/elements/third-party-libraries/banger-elements.png',
 		browseUrl: 'https://banger-elements.dev',
 		captionStylesUrl: null,
 		libraryUrl: 'https://banger-elements.dev',
