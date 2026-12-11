@@ -15,6 +15,7 @@ import {
 	getMediaTrimAfter,
 	getVideoSequenceDuration,
 } from '../video/get-video-sequence-duration';
+import {volumeField} from '../volume-field';
 import {AudioForPreview} from './audio-for-preview';
 import {AudioForRendering} from './audio-for-rendering';
 import type {AudioProps} from './props';
@@ -31,15 +32,7 @@ export const audioSchema: InteractivitySchema = {
 	},
 	...Internals.baseSchema,
 	trimAfter: Internals.trimAfterField,
-	volume: {
-		type: 'number',
-		min: 0,
-		max: 20,
-		step: 0.01,
-		default: 1,
-		description: 'Volume',
-		hiddenFromList: false,
-	},
+	volume: volumeField,
 	playbackRate: {
 		type: 'number',
 		min: 0.1,
@@ -155,8 +148,9 @@ const AudioInner: React.FC<
 		() => ({
 			type: 'audio' as const,
 			data: basicInfo,
+			loopVolumeCurveBehavior: props.loopVolumeCurveBehavior ?? 'repeat',
 		}),
-		[basicInfo],
+		[basicInfo, props.loopVolumeCurveBehavior],
 	);
 	const {
 		effectivePostmountFor,

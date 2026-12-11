@@ -727,6 +727,7 @@ test('animated paste and duplication preserve keyframes through settlement', asy
 	await pasted.prepare();
 	const expected = {
 		status: 'keyframed' as const,
+		keyframeSyntax: 'expression' as const,
 		interpolationFunction: param.interpolationFunction,
 		keyframes: param.keyframes,
 		easing: param.easing,

@@ -11,6 +11,7 @@ const previous: CanUpdateSequencePropsResponse = {
 	props: {
 		scale: {
 			status: 'keyframed',
+			keyframeSyntax: 'expression',
 			keyframeDisplayOffsetAdjustment: null,
 			interpolationFunction: 'interpolate',
 			keyframes: [
@@ -33,6 +34,7 @@ const previous: CanUpdateSequencePropsResponse = {
 			props: {
 				amount: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [

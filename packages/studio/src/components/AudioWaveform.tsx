@@ -152,6 +152,8 @@ const AudioWaveformInner: React.FC<{
 				(displayOffsetInFrames + loopDisplayOffsetInFrames) * peaksPerFrame,
 			displayDuration: displayDurationInFrames * peaksPerFrame,
 			loop,
+			// Media cannot change its playback rate over time yet.
+			speedRamp: null,
 		};
 	}, [
 		displayDurationInFrames,

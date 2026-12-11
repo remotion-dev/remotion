@@ -14,6 +14,10 @@ import type {
 	ObjectProperty,
 	StringLiteral,
 } from '@babel/types';
+import type {
+	AddSequenceKeyframe,
+	AddKeyframesRequest,
+} from '@remotion/studio-shared';
 import {
 	getKeyframeInterpolationFunction,
 	getKeyframeInterpolationFunctionForSchemaField,
@@ -386,6 +390,7 @@ export type SourceKeyframeUpdate = {
 		| KeyframeOperation
 		| {
 				type: 'paste';
+				callbackFrames: readonly number[] | null;
 				keyframes: {displayFrame: number; value: unknown}[];
 				keyframeDisplayOffset: number;
 				keyframePlaybackRate: number;
@@ -393,11 +398,66 @@ export type SourceKeyframeUpdate = {
 		  };
 };
 
+export const getKeyframeUpdatesForAddRequest = (
+	keyframes: readonly Pick<AddSequenceKeyframe, 'key' | 'frame' | 'value'>[],
+	paste: AddKeyframesRequest['paste'],
+): SourceKeyframeUpdate[] => {
+	if (paste !== null) {
+		if (paste.callbackRanges) {
+			let start = 0;
+			for (const run of paste.callbackRanges) {
+				if (run.startIndex !== start || run.frames.length === 0)
+					throw new Error('Invalid callback keyframe range');
+				start += run.frames.length;
+			}
+
+			if (start !== keyframes.length)
+				throw new Error('Callback ranges must cover every pasted keyframe');
+		}
+
+		const runs = paste.callbackRanges ?? [{startIndex: 0, frames: null}];
+		return runs.map(({startIndex, frames}) => {
+			const points =
+				frames === null
+					? keyframes
+					: keyframes.slice(startIndex, startIndex + frames.length);
+			return {
+				key: points[0].key,
+				operation: {
+					type: 'paste',
+					callbackFrames: frames,
+					keyframeDisplayOffset: paste.keyframeDisplayOffset,
+					keyframePlaybackRate: paste.keyframePlaybackRate,
+					easing: paste.easing.slice(
+						startIndex,
+						startIndex + points.length - 1,
+					),
+					keyframes: points.map((point) => ({
+						displayFrame: point.frame,
+						value: JSON.parse(point.value),
+					})),
+				},
+			};
+		});
+	}
+
+	return keyframes.map((keyframe) => ({
+		key: keyframe.key,
+		operation: {
+			type: 'add',
+			frame: keyframe.frame,
+			value: JSON.parse(keyframe.value),
+		},
+	}));
+};
+
 const validateSourceKeyframeUpdates = (updates: SourceKeyframeUpdate[]) => {
 	for (const {operation} of updates) {
 		if (operation.type !== 'paste') continue;
 		if (
 			operation.keyframes.length === 0 ||
+			(operation.callbackFrames &&
+				operation.callbackFrames.length !== operation.keyframes.length) ||
 			!Array.isArray(operation.easing) ||
 			operation.easing.length !== operation.keyframes.length - 1 ||
 			!operation.easing.every(isKeyframeEasing) ||
@@ -1597,72 +1657,82 @@ const applyKeyframeOperation = ({
 			ast,
 			videoConfigValues,
 		);
-		const status = existing
-			? getComputedStatus(expression, ast, videoConfigValues)
-			: null;
-		if (status !== null && status.status !== 'keyframed') {
-			throw new Error('Cannot paste keyframes onto a computed expression');
-		}
-
-		const clock =
-			existing === null
-				? getDefaultFrameDisplayOffsetAdjustment({
-						jsxPath,
-						ast,
-						videoConfigValues,
-					})
-				: getCurrentFrameDisplayOffsetAdjustment({
-						node: existing.input as Expression,
-						ast,
-						videoConfigValues,
-					});
-		if (clock === null || ('canKeyframe' in clock && !clock.canKeyframe)) {
-			throw new Error(
-				'Cannot determine the source clock for pasting keyframes',
-			);
-		}
-
-		const adjustment = NoReactInternals.evaluateSourceNumericValue(
-			clock.adjustment,
-			null,
-		);
-		const playbackRate =
-			operation.keyframePlaybackRate *
-			NoReactInternals.evaluateSourceNumericValue(
-				clock.playbackRateAdjustment,
-				null,
-			);
-		if (
-			!Number.isFinite(adjustment) ||
-			!Number.isFinite(playbackRate) ||
-			playbackRate <= 0
-		) {
-			throw new Error(
-				'Cannot determine the source clock for pasting keyframes',
-			);
-		}
-
-		const displayOffset =
-			operation.keyframeDisplayOffset + adjustment / playbackRate;
-		const keyframes = operation.keyframes.map(({displayFrame, value}) => {
-			if (!Number.isFinite(displayFrame)) {
-				throw new Error('Cannot paste a keyframe at a non-finite frame');
+		const {callbackFrames = null} = operation;
+		let keyframes: {frame: number; value: unknown}[];
+		if (callbackFrames !== null) {
+			keyframes = operation.keyframes.map(({value}, index) => ({
+				value,
+				frame: callbackFrames[index],
+			}));
+		} else {
+			const status = existing
+				? getComputedStatus(expression, ast, videoConfigValues)
+				: null;
+			if (status !== null && status.status !== 'keyframed') {
+				throw new Error('Cannot paste keyframes onto a computed expression');
 			}
 
-			const frame = (displayFrame - displayOffset) * playbackRate;
-			const tolerance =
-				Number.EPSILON *
-				Math.max(1, Math.abs(displayFrame), Math.abs(displayOffset)) *
-				playbackRate *
-				8;
-			const matching = existing?.keyframes
-				.filter((keyframe) => Math.abs(keyframe.frame - frame) <= tolerance)
-				.sort(
-					(left, right) =>
-						Math.abs(left.frame - frame) - Math.abs(right.frame - frame),
-				)[0];
-			return {frame: matching?.frame ?? frame, value};
-		});
+			const clock =
+				existing === null
+					? getDefaultFrameDisplayOffsetAdjustment({
+							jsxPath,
+							ast,
+							videoConfigValues,
+						})
+					: getCurrentFrameDisplayOffsetAdjustment({
+							node: existing.input as Expression,
+							ast,
+							videoConfigValues,
+						});
+			if (clock === null || ('canKeyframe' in clock && !clock.canKeyframe)) {
+				throw new Error(
+					'Cannot determine the source clock for pasting keyframes',
+				);
+			}
+
+			const adjustment = NoReactInternals.evaluateSourceNumericValue(
+				clock.adjustment,
+				null,
+			);
+			const playbackRate =
+				operation.keyframePlaybackRate *
+				NoReactInternals.evaluateSourceNumericValue(
+					clock.playbackRateAdjustment,
+					null,
+				);
+			if (
+				!Number.isFinite(adjustment) ||
+				!Number.isFinite(playbackRate) ||
+				playbackRate <= 0
+			) {
+				throw new Error(
+					'Cannot determine the source clock for pasting keyframes',
+				);
+			}
+
+			const displayOffset =
+				operation.keyframeDisplayOffset + adjustment / playbackRate;
+			keyframes = operation.keyframes.map(({displayFrame, value}) => {
+				if (!Number.isFinite(displayFrame)) {
+					throw new Error('Cannot paste a keyframe at a non-finite frame');
+				}
+
+				const frame = (displayFrame - displayOffset) * playbackRate;
+				const tolerance =
+					Number.EPSILON *
+					Math.max(1, Math.abs(displayFrame), Math.abs(displayOffset)) *
+					playbackRate *
+					8;
+				const matching = existing?.keyframes
+					.filter((keyframe) => Math.abs(keyframe.frame - frame) <= tolerance)
+					.sort(
+						(left, right) =>
+							Math.abs(left.frame - frame) - Math.abs(right.frame - frame),
+					)[0];
+				return {frame: matching?.frame ?? frame, value};
+			});
+		}
+
 		if (
 			keyframes.some(
 				(keyframe, index) =>
@@ -2319,10 +2389,38 @@ export const updateSequenceKeyframesAst = ({
 					: null,
 		});
 		oldValueStrings.push(recast.print(prop.expression).code);
+		let inner = prop.expression;
+		const assertions = [];
+		while (inner.type === 'TSAsExpression') {
+			assertions.push(inner);
+			inner = inner.expression;
+		}
+
+		const callback = inner.type === 'ArrowFunctionExpression' ? inner : null;
+		if (
+			callback !== null &&
+			(getComputedStatus(callback, ast, videoConfigIdentifierValues).status !==
+				'keyframed' ||
+				callback.body.type !== 'CallExpression')
+		) {
+			throw new Error('Cannot edit keyframes in a computed callback');
+		}
+
+		if (
+			update.operation.type === 'paste' &&
+			(callback !== null) !== Array.isArray(update.operation.callbackFrames)
+		) {
+			throw new Error(
+				'The keyframe syntax changed before the paste could be applied',
+			);
+		}
+
+		const inputExpression =
+			callback === null ? prop.expression : (callback.body as Expression);
 		const {expression: nextExpression, introduced} = applyKeyframeOperation({
 			ast,
 			jsxPath,
-			expression: prop.expression,
+			expression: inputExpression,
 			key: update.key,
 			operation: update.operation,
 			schema: schema ?? null,
@@ -2335,11 +2433,22 @@ export const updateSequenceKeyframesAst = ({
 			jsxPath,
 		});
 
-		newValueStrings.push(recast.print(nextExpression).code);
+		let updatedExpression = nextExpression;
+		if (callback && nextExpression.type === 'CallExpression') {
+			updatedExpression = {...callback, body: nextExpression} as ExpressionKind;
+			for (const assertion of assertions.reverse()) {
+				updatedExpression = {
+					...assertion,
+					expression: updatedExpression,
+				} as ExpressionKind;
+			}
+		}
+
+		newValueStrings.push(recast.print(updatedExpression).code);
 		if (
 			shouldRemovePropAfterKeyframeOperation({
 				ast,
-				expression: prop.expression,
+				expression: inputExpression,
 				key: update.key,
 				operation: update.operation,
 				schema: schema ?? null,
@@ -2348,7 +2457,7 @@ export const updateSequenceKeyframesAst = ({
 		) {
 			prop.remove();
 		} else {
-			prop.setExpression(nextExpression);
+			prop.setExpression(updatedExpression);
 		}
 
 		if (introduced.needsEasingImport) {

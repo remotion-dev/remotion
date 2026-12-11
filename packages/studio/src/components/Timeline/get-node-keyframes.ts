@@ -1,6 +1,5 @@
 import {EditorInternals} from '@remotion/sdk';
 import {
-	Internals,
 	type DragOverrideValue,
 	type GetDragOverrides,
 	type GetEffectDragOverrides,
@@ -10,6 +9,7 @@ import {
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import type {TimelineTreeNode} from '../../helpers/timeline-layout';
 import {getTimelineKeyframes} from './get-timeline-keyframes';
+import {getStudioSequencePropStatus} from './volume-callback-keyframes';
 
 const {canEditKeyframeEasing} = EditorInternals;
 
@@ -34,8 +34,15 @@ const withDragOverrideKeyframe = ({
 	hasDragOverride: boolean;
 }): ReturnType<typeof getTimelineKeyframes> => {
 	if (dragOverrideValue?.type === 'keyframed') {
+		const preview =
+			propStatus?.status === 'keyframed' && 'volumeKeyframeRanges' in propStatus
+				? {
+						...dragOverrideValue.status,
+						volumeKeyframeRanges: propStatus.volumeKeyframeRanges,
+					}
+				: dragOverrideValue.status;
 		return getTimelineKeyframes(
-			dragOverrideValue.status,
+			preview,
 			keyframeDisplayOffset,
 			keyframePlaybackRate,
 		);
@@ -96,9 +103,12 @@ export const getNodeKeyframes = ({
 	if (node.field.kind === 'sequence-field') {
 		const dragOverrides = getDragOverrides(nodePath);
 		return withDragOverrideKeyframe({
-			propStatus: Internals.getPropStatusesCtx(propStatuses, nodePath)?.[
-				node.field.key
-			],
+			propStatus: getStudioSequencePropStatus(
+				propStatuses,
+				nodePath,
+				node.field.key,
+				node.volumeKeyframeRanges,
+			),
 			keyframeDisplayOffset,
 			keyframePlaybackRate,
 			timelinePosition,
@@ -154,8 +164,12 @@ export const getNodeHasKeyframes = ({
 		}
 
 		return (
-			Internals.getPropStatusesCtx(propStatuses, nodePath)?.[node.field.key]
-				?.status === 'keyframed'
+			getStudioSequencePropStatus(
+				propStatuses,
+				nodePath,
+				node.field.key,
+				node.volumeKeyframeRanges,
+			)?.status === 'keyframed'
 		);
 	}
 
@@ -196,9 +210,12 @@ export const getNodeCanEditEasing = ({
 	if (node.field.kind === 'sequence-field') {
 		return canEditKeyframeEasing({
 			field: node.field.fieldSchema,
-			propStatus: Internals.getPropStatusesCtx(propStatuses, nodePath)?.[
-				node.field.key
-			],
+			propStatus: getStudioSequencePropStatus(
+				propStatuses,
+				nodePath,
+				node.field.key,
+				node.volumeKeyframeRanges,
+			),
 		});
 	}
 

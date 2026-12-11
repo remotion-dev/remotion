@@ -1025,6 +1025,7 @@ export const getComputedStatus = (
 
 	return {
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		interpolationFunction: interpolation.interpolationFunction,
 		keyframeDisplayOffsetAdjustment:
 			interpolation.keyframeDisplayOffsetAdjustment,

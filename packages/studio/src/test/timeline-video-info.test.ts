@@ -343,6 +343,7 @@ test('filmstrips and waveform peaks follow nested sequence rates and trims', () 
 		playbackRate: 0.5,
 		mediaFrameAtSequenceZero: 5,
 		startMediaFrom: 5,
+		loopVolumeCurveBehavior: 'repeat',
 		frozenMediaFrame: null,
 		muted: false,
 	};

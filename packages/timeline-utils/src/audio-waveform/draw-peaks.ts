@@ -1,3 +1,4 @@
+import {getSpeedRampPosition} from '../speed-ramp';
 import {parseColor} from './parse-color';
 import {getWaveformMaxima, getWaveformMaximum} from './waveform-maxima';
 
@@ -14,6 +15,11 @@ export type WaveformDrawRange = {
 	readonly displayStart: number;
 	readonly displayDuration: number;
 	readonly loop: boolean;
+	// Set if the playback rate changes over time: The distance from
+	// `sourceStart` at the start of each output frame, as accumulated by
+	// `accumulatePlaybackRates()`. `displayStart` and `displayDuration` are
+	// then counted in output frames instead.
+	readonly speedRamp: ArrayLike<number> | null;
 };
 
 const getVolumeAtBar = ({
@@ -87,11 +93,7 @@ export const drawBars = ({
 	const numBars = width;
 	const fullScaleHalfBar = (height * WAVEFORM_HEIGHT_SCALE) / 2;
 	const maxima = getWaveformMaxima(peaks, null);
-	const peaksPerPixel = range.displayDuration / width;
-	// Preserve the original shape when individual peaks are resolved. Fade into
-	// maxima over one to two peaks per pixel so zooming has no hard mode switch.
-	const maximumMix = Math.max(0, Math.min(1, peaksPerPixel - 1));
-	const maximumWeight = maximumMix * maximumMix * (3 - 2 * maximumMix);
+	const displayPerPixel = range.displayDuration / width;
 	const sourceEnd = range.sourceStart + range.sourceDuration;
 	const firstSourcePeak = Math.max(
 		0,
@@ -135,12 +137,25 @@ export const drawBars = ({
 		// Sample the exact source-time interval covered by this bitmap column.
 		// Rounding the visible source slice and stretching it across the canvas
 		// would change this mapping when a clip is trimmed or virtualized.
-		const from =
+		let from =
 			range.displayStart +
-			Math.max(0, Math.min(width, x - horizontalOffset)) * peaksPerPixel;
-		const to =
+			Math.max(0, Math.min(width, x - horizontalOffset)) * displayPerPixel;
+		let to =
 			range.displayStart +
-			Math.max(0, Math.min(width, x + 1 - horizontalOffset)) * peaksPerPixel;
+			Math.max(0, Math.min(width, x + 1 - horizontalOffset)) * displayPerPixel;
+		if (range.speedRamp !== null) {
+			from = getSpeedRampPosition({positions: range.speedRamp, frame: from});
+			to = getSpeedRampPosition({positions: range.speedRamp, frame: to});
+		}
+
+		// Preserve the original shape when individual peaks are resolved. Fade into
+		// maxima over one to two peaks per pixel so zooming has no hard mode switch.
+		// With a speed ramp, each column covers a different number of peaks.
+		const maximumMix = Math.max(
+			0,
+			Math.min(1, (range.speedRamp === null ? displayPerPixel : to - from) - 1),
+		);
+		const maximumWeight = maximumMix * maximumMix * (3 - 2 * maximumMix);
 		let peak = 0;
 		if (to > from && range.loop && range.sourceDuration > 0) {
 			const duration = to - from;

@@ -397,6 +397,7 @@ export const Filmstrip: React.FC<{
 			devicePixelRatio: window.devicePixelRatio,
 			horizontalOffset: 0,
 			signal: controller.signal,
+			getTimestampInSeconds: null,
 		}).catch(() => undefined);
 
 		return () => {

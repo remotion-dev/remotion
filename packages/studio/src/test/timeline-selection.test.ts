@@ -808,6 +808,7 @@ test('copying a keyframed effect creates a structured snapshot', () => {
 					props: {
 						intensity: {
 							status: 'keyframed',
+							keyframeSyntax: 'expression',
 							keyframeDisplayOffsetAdjustment: null,
 							interpolationFunction: 'interpolate',
 							keyframes: [
@@ -908,6 +909,7 @@ test('copying a selected effect prop creates an effect prop payload', () => {
 					props: {
 						intensity: {
 							status: 'keyframed',
+							keyframeSyntax: 'expression',
 							keyframeDisplayOffsetAdjustment: null,
 							interpolationFunction: 'interpolate',
 							keyframes: [
@@ -971,6 +973,7 @@ test('copying selected keyframes preserves their frame deltas', () => {
 			props: {
 				opacity: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [
@@ -1101,6 +1104,7 @@ test('copies a keyframed sequence prop between components with matching schemas'
 			props: {
 				'style.rotate': {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [
@@ -1197,6 +1201,7 @@ test('copying selected keyframes requires one property', () => {
 			props: {
 				opacity: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [{frame: 10, value: 0.4}],
@@ -1207,6 +1212,7 @@ test('copying selected keyframes requires one property', () => {
 				},
 				otherOpacity: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [{frame: 30, value: 2}],
@@ -1288,6 +1294,7 @@ test('pasting keyframes targets one selected property at the playhead', () => {
 		nodePath,
 		fieldKey: 'opacity',
 		effectIndex: null,
+		callbackRanges: null,
 		sequenceId: 'sequence',
 		keyframeDisplayOffset: 0,
 		keyframePlaybackRate: 1,
@@ -1314,6 +1321,7 @@ test('pasting keyframes prepares display-clock values and copied easing', () => 
 			props: {
 				opacity: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [
@@ -1366,6 +1374,7 @@ test('pasting keyframes prepares display-clock values and copied easing', () => 
 		nodePath,
 		fieldKey: 'opacity',
 		effectIndex: null,
+		callbackRanges: null,
 		sequenceId: 'sequence',
 		keyframeDisplayOffset: 0,
 		keyframePlaybackRate: 1,
@@ -1455,6 +1464,7 @@ test('copying a selected sequence easing creates an easing payload', () => {
 			props: {
 				opacity: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [
@@ -1521,6 +1531,7 @@ test('copying a selected effect easing creates an easing payload', () => {
 					props: {
 						intensity: {
 							status: 'keyframed',
+							keyframeSyntax: 'expression',
 							keyframeDisplayOffsetAdjustment: null,
 							interpolationFunction: 'interpolateColors',
 							keyframes: [
@@ -2354,6 +2365,7 @@ test('Looping timeline items cannot be resized or split', () => {
 		startMediaFrom: 0,
 		mediaFrameAtSequenceZero: 0,
 		playbackRate: 1,
+		loopVolumeCurveBehavior: 'repeat',
 		frozenMediaFrame: null,
 	} satisfies TSequence;
 	const sequences = [loopedVideo];
@@ -2852,6 +2864,7 @@ test('Timeline duration drag is blocked if one selected sequence duration is key
 		props: {
 			durationInFrames: {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [{frame: 0, value: 15}],
@@ -3608,6 +3621,7 @@ test('Timeline from drag moves all owned sequence keyframes by the same delta', 
 			},
 			'style.translate': {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [
@@ -3621,6 +3635,7 @@ test('Timeline from drag moves all owned sequence keyframes by the same delta', 
 			},
 			opacity: {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [
@@ -3687,6 +3702,7 @@ test('Timeline from drag moves only descendant keyframes tied to an outer frame 
 	const propStatuses = makeFromPropStatuses([parentNodePath]);
 	const keyframedColorStatus = {
 		status: 'keyframed' as const,
+		keyframeSyntax: 'expression' as const,
 		interpolationFunction: 'interpolateColors' as const,
 		keyframes: [
 			{frame: 0, value: '#0b84f3'},
@@ -3817,6 +3833,7 @@ test('Timeline from drag moves owned effect keyframes by the same delta', () => 
 				props: {
 					intensity: {
 						status: 'keyframed',
+						keyframeSyntax: 'expression',
 						keyframeDisplayOffsetAdjustment: null,
 						interpolationFunction: 'interpolate',
 						keyframes: [
@@ -5278,6 +5295,7 @@ test('Crop handle changes preserve static and keyframed field behavior', () => {
 				fieldSchema: schema.cropRight,
 				propStatus: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [
@@ -5454,6 +5472,7 @@ test('Crop leaves custom, keyframed and computed transform origins alone', () =>
 				defaultValue: '50% 50%',
 				propStatus: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [{frame: 0, value: '23.5% 41.5%'}],
@@ -5559,6 +5578,7 @@ const makeTransformOriginDragTarget = ({
 	originPropStatus: originKeyframed
 		? {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [
@@ -5584,6 +5604,7 @@ const makeTransformOriginDragTarget = ({
 	translatePropStatus: translateKeyframed
 		? {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [
@@ -6701,6 +6722,7 @@ test('UV handles are requested for keyframed selected effect props', () => {
 					props: {
 						position: {
 							status: 'keyframed',
+							keyframeSyntax: 'expression',
 							keyframeDisplayOffsetAdjustment: null,
 							interpolationFunction: 'interpolate',
 							keyframes: [
@@ -6934,6 +6956,7 @@ test('Derived selectable timeline items follow expanded timeline order', () => {
 			props: {
 				opacity: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [
@@ -7235,6 +7258,7 @@ test('Backspace reset targets selected keyframed sequence props', () => {
 			props: {
 				opacity: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [
@@ -7334,6 +7358,7 @@ test('Backspace reset targets flattened built-in keyframed sequence style props'
 			props: {
 				'style.opacity': {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [
@@ -7397,6 +7422,7 @@ test('Backspace reset skips keyframed sequence props without defaults', () => {
 			props: {
 				opacity: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [
@@ -7964,6 +7990,7 @@ test('Selected outline corner dragging keyframed rotation adds a keyframe at the
 				clientId: 'client',
 				propStatus: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [
@@ -8480,6 +8507,7 @@ test('Backspace reset targets selected keyframed effect props', () => {
 					props: {
 						intensity: {
 							status: 'keyframed',
+							keyframeSyntax: 'expression',
 							keyframeDisplayOffsetAdjustment: null,
 							interpolationFunction: 'interpolate',
 							keyframes: [
@@ -8557,6 +8585,7 @@ test('Backspace reset skips keyframed effect props without defaults', () => {
 					props: {
 						intensity: {
 							status: 'keyframed',
+							keyframeSyntax: 'expression',
 							keyframeDisplayOffsetAdjustment: null,
 							interpolationFunction: 'interpolate',
 							keyframes: [
@@ -8962,6 +8991,7 @@ test('Deleting all selected keyframes preserves the value at the playhead', asyn
 			props: {
 				opacity: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [
@@ -9958,6 +9988,7 @@ test('pending effect copies expose their schema and keyframes before source refr
 					props: {
 						amount: {
 							status: 'keyframed',
+							keyframeSyntax: 'expression',
 							keyframeDisplayOffsetAdjustment: null,
 							interpolationFunction: 'interpolate',
 							keyframes: [

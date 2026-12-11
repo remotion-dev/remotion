@@ -221,6 +221,7 @@ export const App = () => <Video from={0} trimBefore={${trimBefore}} trimAfter={3
 		src: 'source-only-fixture.mp4',
 		muted: true,
 		mediaFrameAtSequenceZero: null,
+		loopVolumeCurveBehavior: 'repeat',
 		frozenMediaFrame: null,
 		playbackRate,
 		startMediaFrom: trimBefore,

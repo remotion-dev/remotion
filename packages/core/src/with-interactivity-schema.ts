@@ -12,11 +12,11 @@ import type {
 	SequenceControls,
 } from './CompositionManager.js';
 import {deleteNestedKey} from './delete-nested-key.js';
-import {getPropStatusesForSequenceStatus} from './effects/use-memoized-effects.js';
 import {
 	getStackForControls,
 	setStackForControls,
 } from './enable-sequence-stack-traces.js';
+import {evaluateSourcePropStatusesWithCallbacks} from './evaluate-source-expressions.js';
 import {
 	flattenActiveSchema,
 	getFlatSchemaWithAllKeys,
@@ -351,15 +351,23 @@ export const withInteractivitySchema = <
 		const sequenceStatus = usePropStatusForNodePath(nodePath);
 		// eslint-disable-next-line react-hooks/rules-of-hooks
 		const propStatus = useMemo(
-			() => getPropStatusesForSequenceStatus(sequenceStatus, videoConfigValues),
+			() =>
+				sequenceStatus?.canUpdate
+					? evaluateSourcePropStatusesWithCallbacks(
+							sequenceStatus.props,
+							videoConfigValues,
+						)
+					: undefined,
 			[sequenceStatus, videoConfigValues],
 		);
 		// Runtime props already update through their owner. Only overrides with
 		// keyframes need this wrapper to subscribe to the advancing clock.
 		const needsFrame = flatKeys.some(
 			(key) =>
-				propStatus?.[key]?.status === 'keyframed' ||
-				dragOverrides[key]?.type === 'keyframed',
+				(propStatus?.[key]?.status === 'keyframed' &&
+					propStatus[key].keyframeSyntax === 'expression') ||
+				(dragOverrides[key]?.type === 'keyframed' &&
+					dragOverrides[key].status.keyframeSyntax !== 'frame-callback'),
 		);
 		// eslint-disable-next-line react-hooks/rules-of-hooks
 		const frame = useCurrentFrameWithOptionalSubscription(needsFrame);
