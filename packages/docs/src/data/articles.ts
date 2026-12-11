@@ -8318,6 +8318,15 @@ export const articles = [
 		slug: 'sdk/pointer-events-and-selection',
 	},
 	{
+		id: 'sdk/security',
+		title: 'Running code of your users',
+		relativePath: 'docs/sdk/security.mdx',
+		compId: 'articles-docs-sdk-security',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/security',
+	},
+	{
 		id: 'sdk/selectable-items',
 		title: 'Selectable items',
 		relativePath: 'docs/sdk/selectable-items.mdx',
