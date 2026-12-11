@@ -2198,6 +2198,12 @@ const sidebars: SidebarsConfig = {
 				'sdk/selectable-items',
 				'sdk/assets',
 				'sdk/compositions',
+				'sdk/effects',
+				'sdk/layers',
+				'sdk/moving-and-trimming',
+				'sdk/captions',
+				'sdk/fonts',
+				'sdk/undo-redo',
 			],
 		},
 		{

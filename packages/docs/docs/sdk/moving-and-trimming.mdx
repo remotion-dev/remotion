@@ -1,0 +1,128 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-moving-and-trimming.png
+title: Moving and trimming layers
+sidebar_label: Moving and trimming
+crumb: SDK
+---
+
+In a timeline, a user moves a layer to another time and trims its start or its end. The SDK has no timeline component and does not report these gestures. Your application renders the layer and its handles, and turns a drag into a change of props.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## What each gesture changes
+
+| Gesture              | Props that change                                                         |
+| -------------------- | ------------------------------------------------------------------------- |
+| Move a layer in time | `from`                                                                    |
+| Trim the end         | `durationInFrames`                                                        |
+| Trim the start       | `from` and `durationInFrames`, and `trimBefore` of a video or audio layer |
+
+Trimming the start of a video by 10 frames adds 10 to `from` and to `trimBefore`, and subtracts 10 from `durationInFrames`. The video then starts later, and skips the part that was trimmed away.
+
+## Previewing and saving a move
+
+While the user drags, show the new position with an [optimistic value](/docs/sdk/optimistic-updates). When the user releases, save it with [`updateNodeProps()`](/docs/codemods/update-node-props).
+
+```ts twoslash title="move-layer.ts"
+// @moduleResolution: bundler
+import type {CodemodProject} from '@remotion/codemods';
+import type {EditorController, TimelineTrackData} from '@remotion/sdk';
+declare const controller: EditorController;
+declare const getProject: () => CodemodProject;
+declare const commit: (project: CodemodProject) => Promise<void>;
+// ---cut---
+import {applyCodemodChanges, updateNodeProps} from '@remotion/codemods';
+
+// `from` is the current value of the prop, `deltaFrames` the distance of the drag
+export const previewMove = (track: TimelineTrackData, from: number, deltaFrames: number) => {
+  if (!track.nodePathInfo) {
+    return;
+  }
+
+  controller.optimisticValues.set(track.nodePathInfo, 'from', {
+    type: 'static',
+    value: from + deltaFrames,
+  });
+};
+
+export const saveMove = async (track: TimelineTrackData, from: number, deltaFrames: number) => {
+  if (!track.nodePathInfo) {
+    return;
+  }
+
+  const project = getProject();
+  const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
+  const result = updateNodeProps({
+    project,
+    node: {filePath: absolutePath, nodePath},
+    updates: [{key: 'from', value: from + deltaFrames, defaultValue: 0}],
+  });
+
+  await commit(applyCodemodChanges(project, result.changes));
+  controller.optimisticValues.clear(track.nodePathInfo);
+};
+```
+
+`getProject()` and `commit()` are functions of your application, as in [Turning changes into code](/docs/sdk/applying-changes#example). [Editing properties](/docs/sdk/editing-properties#step-2-read-the-current-value) shows how to read the current value of a prop.
+
+A trim works the same way with the props of the table above. Pass all props of one gesture in one `updates` array, so that it is one change of the source code and one [undo step](/docs/sdk/undo-redo).
+
+## Layers that cannot be moved or trimmed
+
+Do not offer the gesture in these cases, see [Which actions a layer allows](/docs/sdk/layers#which-actions-a-layer-allows):
+
+- The layer is not linked to its source code.
+- `from` and `durationInFrames` are not in the schema of the layer.
+- The prop is computed in the source code, for example `from={offset * 2}`. `updateNodeProps()` cannot change it, and the user has to edit the code.
+
+## Limits
+
+The SDK does not stop a user from moving or trimming a layer too far, for example past the end of the composition. Limit the distance of the drag before previewing and saving it.
+
+| Limit                               | Where to read it                                                                                                          |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| The composition                     | `0` and the `durationInFrames` of the composition                                                                         |
+| The enclosing layer                 | `track.parentVisibleStart` and `track.parentVisibleEnd`. For a layer at the top level they are `0` and `null`.            |
+| The neighbours in the same row      | The layers with the same `track.sequence.timelineTrack.id`, see [Rows of a timeline](/docs/sdk/layers#rows-of-a-timeline) |
+| The length of a video or audio file | Not known to the SDK, see [below](#the-length-of-the-media)                                                               |
+
+This function returns how many frames a layer can be moved to the left and to the right, limited by the composition and the enclosing layer. `track.sequence.from` and `track.sequence.duration` are the frames of the composition in which the layer is visible.
+
+```ts twoslash title="get-move-range.ts"
+// @moduleResolution: bundler
+import type {TimelineTrackData} from '@remotion/sdk';
+
+export const getMoveRange = (track: TimelineTrackData, compositionDurationInFrames: number) => {
+  const start = track.sequence.from;
+  const end = start + track.sequence.duration;
+
+  const earliestStart = track.parentVisibleStart;
+  const latestEnd = Math.min(compositionDurationInFrames, track.parentVisibleEnd ?? Infinity);
+
+  return {
+    minDelta: earliestStart - start,
+    maxDelta: latestEnd - end,
+  };
+};
+```
+
+- The same bounds apply to trimming: the start of a layer stays at or after `earliestStart`, its end at or before `latestEnd`.
+- To stop a layer at its neighbours, also limit the range by the end of the layer before it and the start of the layer after it in the same row.
+- The range is in frames of the composition. If the layer or a layer around it has a `playbackRate` other than `1`, one frame of the composition is not one frame of the layer, and the distance has to be converted.
+
+### The length of the media
+
+A video or audio layer cannot show more than its file contains, but the SDK does not know how long the file is. Read the duration of `track.sequence.src` yourself, for example with [Mediabunny](/docs/mediabunny/metadata), and multiply it by the frame rate of the composition.
+
+Then keep `trimBefore + durationInFrames` at or below this number of frames, and `trimBefore` at or above `0`. This limit does not apply to a layer that loops.
+
+## See also
+
+- [Layers](/docs/sdk/layers)
+- [Turning changes into code](/docs/sdk/applying-changes)
+- [Optimistic updates](/docs/sdk/optimistic-updates)
+- [Getting metadata from a video](/docs/mediabunny/metadata)

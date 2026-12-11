@@ -73,6 +73,46 @@ Store and compile the result as on [Turning changes into code](/docs/sdk/applyin
 
 After the composition that is shown gets renamed or deleted, its ID is not registered anymore. Call `selectComposition()` with an ID that exists.
 
+## Editing the props of a composition
+
+The props of a composition are the `defaultProps` of its `<Composition>`. [`onCompositionChange`](/docs/browser-bundler/create-browser-bundle-runtime#oncompositionchange) of the bundle runtime reports them as `defaultProps`. Fill the controls from this field and not from `props`, which also contains the input props and the result of [`calculateMetadata()`](/docs/calculate-metadata).
+
+To preview a draft without changing the code, pass it as `inputProps`. Input props override the default props. To save it, call [`setCompositionDefaultProps()`](/docs/codemods/set-composition-default-props).
+
+```ts twoslash title="composition-props.ts"
+// @moduleResolution: bundler
+import type {BrowserBundleRuntime} from '@remotion/browser-bundler/runtime';
+import type {CodemodProject} from '@remotion/codemods';
+declare const runtime: BrowserBundleRuntime;
+declare const getProject: () => CodemodProject;
+declare const commit: (project: CodemodProject) => Promise<void>;
+// ---cut---
+import {applyCodemodChanges, setCompositionDefaultProps} from '@remotion/codemods';
+
+export const previewProps = (draft: Record<string, string | number>) => {
+  runtime.selectComposition({compositionId: 'Intro', inputProps: draft});
+};
+
+export const saveProps = async (draft: Record<string, string | number>) => {
+  const project = getProject();
+  const result = setCompositionDefaultProps({
+    project,
+    compositionFile: 'src/Root.tsx',
+    compositionId: 'Intro',
+    defaultProps: draft,
+  });
+  await commit(applyCodemodChanges(project, result.changes));
+};
+```
+
+`getProject()` and `commit()` are functions of your application, as in [Turning changes into code](/docs/sdk/applying-changes#example).
+
+- `defaultProps` replaces the whole object. A key that is left out is removed from the code.
+- After the new code is mounted, call `selectComposition()` with `inputProps: {}`. Otherwise the draft keeps overriding the saved props.
+- `setCompositionDefaultProps()` throws if the `defaultProps` in the code are computed.
+
+The [schema](/docs/schemas) of a composition is not reported to the application, so typed controls cannot be generated from it. [`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) edits the props as JSON in a text field.
+
 ## Organizing compositions in folders
 
 Folders are the [`<Folder>`](/docs/folder) elements of the Root file. The SDK has no folder model of its own.
