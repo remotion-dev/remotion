@@ -72,6 +72,7 @@ export const EditorContent: React.FC<{
 
 	const content = (
 		<SplitterContainer
+			header={null}
 			orientation="horizontal"
 			width={null}
 			id="top-to-bottom"

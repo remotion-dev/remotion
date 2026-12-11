@@ -20,6 +20,9 @@ import {MenuItem} from './Menu/MenuItem';
 import {MenuBuildIndicator} from './MenuBuildIndicator';
 import {SettingsButton} from './SettingsButton';
 import {SidebarCollapserControl} from './SidebarCollapserControls';
+import {SidebarPanelButtons} from './SidebarPanelButtons';
+import {SplitterContext} from './Splitter/SplitterContext';
+import {SPLITTER_HANDLE_SIZE} from './Splitter/SplitterHandle';
 import {
 	CompositionToolbarMenuItem,
 	FileToolbarMenuItem,
@@ -48,7 +51,7 @@ const classicRow: React.CSSProperties = {
 const experimentalRow: React.CSSProperties = {
 	...row,
 	paddingLeft: 0,
-	gap: 6,
+	flexShrink: 0,
 	backgroundColor: TIMELINE_BACKGROUND_COLOR,
 };
 
@@ -61,19 +64,26 @@ const menuItems: React.CSSProperties = {
 	height: 24,
 };
 
-export const StudioMenuButton: React.FC<{
+const StudioNavigation: React.FC<{
+	readonly mobileLayout: boolean;
 	readonly readOnlyStudio: boolean;
-}> = ({readOnlyStudio}) => {
+}> = ({readOnlyStudio, mobileLayout}) => {
+	const {position} = useContext(SplitterContext);
 	const [selected, setSelected] = useState<string | null>(null);
 	const closeMenu = useCallback(() => setSelected(null), []);
 	return (
 		<Row
 			className="css-reset"
 			align="center"
-			justify="center"
 			style={{
 				height: MENU_TOOLBAR_HEIGHT,
-				width: '100%',
+				width:
+					mobileLayout || !position
+						? undefined
+						: position.positionInPixels + SPLITTER_HANDLE_SIZE,
+				minWidth: 'max-content',
+				padding: '0 6px',
+				gap: 6,
 				flexShrink: 0,
 				backgroundColor: TIMELINE_BACKGROUND_COLOR,
 			}}
@@ -88,6 +98,7 @@ export const StudioMenuButton: React.FC<{
 				onPreviousMenu={noop}
 				onNextMenu={noop}
 			/>
+			<SidebarPanelButtons />
 		</Row>
 	);
 };
@@ -263,12 +274,17 @@ export const MenuToolbar: React.FC<{
 				style={experimentalRow}
 				onPointerDown={onPointerDown}
 			>
+				<StudioNavigation
+					readOnlyStudio={readOnlyStudio}
+					mobileLayout={mobileLayout}
+				/>
 				<div style={{flex: 1, minWidth: 0}}>
 					<CanvasTabs />
 				</div>
 				<div style={{display: 'flex', flexShrink: 0, alignItems: 'center'}}>
 					<UndoRedoButtons sourceAvailable={sourceAvailable} />
 					<MenuBuildIndicator mobileLayout={mobileLayout} />
+					<SettingsButton showUpdates={showUpdates} />
 					<SidebarCollapserControl side="right" />
 				</div>
 			</Row>

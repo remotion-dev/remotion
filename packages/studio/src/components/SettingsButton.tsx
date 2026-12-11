@@ -3,8 +3,9 @@ import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {LIGHT_TEXT, WARNING_COLOR} from '../helpers/colors';
 import {canEditStudioConfig} from '../helpers/settings-tab-availability';
+import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {GearIcon} from '../icons/gear';
-import {SetSelectedModalContext} from '../state/modals';
+import {SelectedModalContext, SetSelectedModalContext} from '../state/modals';
 import {ActionTooltip} from './ActionTooltip';
 import type {RenderInlineAction} from './InlineAction';
 import {InlineAction} from './InlineAction';
@@ -13,6 +14,8 @@ import {useUpdateStatus} from './UpdateStatusContext';
 export const SettingsButton: React.FC<{
 	readonly showUpdates: boolean;
 }> = ({showUpdates}) => {
+	const experimentalLayout = getStudioExperimentalNewLayout();
+	const settingsOpen = useContext(SelectedModalContext)?.type === 'settings';
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const {info, knownBugs} = useUpdateStatus();
@@ -30,6 +33,11 @@ export const SettingsButton: React.FC<{
 	});
 
 	const openModal = useCallback(() => {
+		if (experimentalLayout && settingsOpen) {
+			setSelectedModal(null);
+			return;
+		}
+
 		setSelectedModal({
 			type: 'settings',
 			initialTab: updateAvailable
@@ -40,7 +48,13 @@ export const SettingsButton: React.FC<{
 			initialPublicLicenseKey:
 				window.remotion_renderDefaults?.publicLicenseKey ?? null,
 		});
-	}, [canEditConfig, setSelectedModal, updateAvailable]);
+	}, [
+		canEditConfig,
+		experimentalLayout,
+		settingsOpen,
+		setSelectedModal,
+		updateAvailable,
+	]);
 
 	const renderGearIcon: RenderInlineAction = useCallback((color) => {
 		return <GearIcon color={color} width={16} height={16} />;
@@ -79,7 +93,12 @@ export const SettingsButton: React.FC<{
 				onClick={openModal}
 				renderAction={updateAvailable ? renderUpdateIcon : renderGearIcon}
 				unhoveredColor={hasBugfixesAvailable ? WARNING_COLOR : LIGHT_TEXT}
-				aria-label={label}
+				aria-label={experimentalLayout ? 'Settings' : label}
+				aria-description={
+					experimentalLayout && updateAvailable ? label : undefined
+				}
+				aria-haspopup={experimentalLayout ? 'dialog' : undefined}
+				aria-expanded={experimentalLayout ? settingsOpen : undefined}
 			/>
 		</ActionTooltip>
 	);

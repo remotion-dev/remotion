@@ -48,10 +48,12 @@ export const SplitterContainer: React.FC<{
 	readonly id: string;
 	readonly defaultFlex: number;
 	readonly children: React.ReactNode;
+	readonly header: React.ReactNode;
 }> = ({
 	orientation,
 	width: knownWidth,
 	children,
+	header,
 	defaultFlex,
 	maxFlex,
 	minFlex,
@@ -235,6 +237,7 @@ export const SplitterContainer: React.FC<{
 	return (
 		<SplitterLayoutContext.Provider value={layout}>
 			<SplitterContext.Provider value={value}>
+				{header}
 				<div
 					ref={ref}
 					style={orientation === 'horizontal' ? containerColumn : containerRow}
