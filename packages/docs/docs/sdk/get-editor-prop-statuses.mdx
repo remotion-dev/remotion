@@ -59,7 +59,11 @@ Pass the values of the composition that the sequence is rendered in. `track.sequ
 
 An object with one `CanUpdateSequencePropStatus` per key of `props`.
 
-A prop gets the status `'computed'` if an expression does not evaluate to a finite number, or if the frames of its keyframes are not ascending. This is the case for an expression that refers to the video config while `videoConfig` is `null`.
+A prop gets the status `'computed'` in these cases:
+
+- An expression does not evaluate to a finite number. This is the case for an expression that refers to the video config while `videoConfig` is `null`.
+- The frames of its keyframes are not ascending.
+- The prop is animated with a callback that receives the frame, such as `volume={(f) => interpolate(f, [0, 30], [0, 1])}`. Those keyframes follow the clock of the media and cannot be placed with a video config alone.
 
 ## Compatibility
 
