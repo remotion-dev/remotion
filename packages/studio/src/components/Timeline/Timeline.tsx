@@ -455,6 +455,7 @@ const TimelineContextMenuArea: React.FC<{
 										frame: rulerFrame ?? getCurrentFrame(),
 										durationInFrames: 1,
 										name: null,
+										children: null,
 										color: null,
 									}),
 								keyHint: addMarkerShortcut || null,

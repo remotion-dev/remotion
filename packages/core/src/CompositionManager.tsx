@@ -140,6 +140,7 @@ export type TSequence = {
 	readonly marker?: {
 		readonly color: string;
 		readonly durationInFrames: number;
+		readonly children: string | null;
 	} | null;
 	id: string;
 	displayName: string;

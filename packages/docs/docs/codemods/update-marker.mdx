@@ -6,7 +6,7 @@ crumb: '@remotion/codemods'
 
 # updateMarker()<AvailableFrom v="4.0.550" />
 
-Changes the frame, duration, name or color of a [`<Marker>`](/docs/marker).
+Changes the frame, duration, name, note or color of a [`<Marker>`](/docs/marker).
 
 :::warning
 
@@ -25,14 +25,14 @@ const result = updateMarker({
   project,
   marker,
   frame: 60,
-  name: 'Resolved',
+  children: 'Resolved',
   color: null,
 });
 
 console.log(result.changes);
 ```
 
-This example moves the first marker of the file to frame 60, renames it and removes its `color` prop.
+This example moves the first marker of the file to frame 60, updates its note and removes its `color` prop.
 
 ## Options
 
@@ -56,11 +56,15 @@ The new duration in frames. Use a positive integer, or pass `null` to restore th
 
 The new [`name`](/docs/marker#name). Pass `null` to remove the prop. Omit it to keep the current name.
 
+### children?
+
+The new [text note](/docs/marker#children). Pass `null` to clear the note or omit this option to keep it.
+
 ### color?
 
 The new [`color`](/docs/marker#color). Must not be an empty string. Pass `null` to remove the prop. Omit it to keep the current color.
 
-At least one of `frame`, `durationInFrames`, `name` and `color` must be specified.
+Specify at least one of `frame`, `durationInFrames`, `name`, `children` and `color`.
 
 ### prettierConfigOverride?
 

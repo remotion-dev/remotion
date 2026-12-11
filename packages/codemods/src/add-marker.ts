@@ -8,6 +8,7 @@ export type AddMarkerOptions<Project extends CodemodProject> = {
 	frame: number;
 	durationInFrames?: number;
 	name?: string | null;
+	children?: string | null;
 	color?: string | null;
 	target: Exclude<AddElementTarget, {type: 'track'}>;
 	prettierConfigOverride?: Record<string, unknown> | null;
@@ -18,6 +19,7 @@ export const addMarker = <Project extends CodemodProject>({
 	frame,
 	durationInFrames = 1,
 	name = null,
+	children = null,
 	color = null,
 	target,
 	prettierConfigOverride = null,
@@ -26,5 +28,11 @@ export const addMarker = <Project extends CodemodProject>({
 		project,
 		target,
 		prettierConfigOverride,
-		element: createMarkerElement({frame, durationInFrames, name, color}),
+		element: createMarkerElement({
+			frame,
+			durationInFrames,
+			name,
+			children,
+			color,
+		}),
 	});

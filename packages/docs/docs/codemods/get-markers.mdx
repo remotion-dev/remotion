@@ -25,7 +25,7 @@ const markers = getMarkers({
 });
 
 for (const marker of markers) {
-  console.log(marker.frame, marker.name);
+  console.log(marker.frame, marker.children);
 }
 ```
 
@@ -67,6 +67,10 @@ The duration if it is a number literal, `1` if the prop is omitted, or `null` if
 ### name
 
 The [`name`](/docs/marker#name) prop if it is a string literal, otherwise `null`.
+
+### children
+
+The marker’s [text note](/docs/marker#children) if it is a static string. Empty and computed notes return `null`.
 
 ### color
 

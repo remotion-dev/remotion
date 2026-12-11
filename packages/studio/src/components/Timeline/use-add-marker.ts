@@ -60,11 +60,13 @@ export const useAddMarker = () => {
 			frame,
 			durationInFrames,
 			name,
+			children,
 			color,
 		}: {
 			readonly frame: number;
 			readonly durationInFrames: number;
 			readonly name: string | null;
+			readonly children: string | null;
 			readonly color: string | null;
 		}): Promise<{success: true} | {success: false; reason: string}> => {
 			let pending: PendingMarker | null = null;
@@ -86,6 +88,7 @@ export const useAddMarker = () => {
 					frame,
 					durationInFrames,
 					name,
+					children,
 					color,
 					existingMarkerIds: new Set(
 						sequencesRef.current.flatMap((sequence) =>
@@ -125,6 +128,7 @@ export const useAddMarker = () => {
 						type: 'marker',
 						durationInFrames,
 						name,
+						children,
 						color,
 						position: null,
 					},

@@ -10,7 +10,12 @@ import {Internals} from 'remotion';
 import {seek} from '../../api/seek';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
-import {BLACK, BLACK_ALPHA_60, TRANSPARENT, WHITE} from '../../helpers/colors';
+import {
+	BLACK,
+	TIMELINE_BACKGROUND_COLOR,
+	TRANSPARENT,
+	WHITE,
+} from '../../helpers/colors';
 import {getXPositionOfItemInTimelineImperatively} from '../../helpers/get-left-of-timeline-slider';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../../helpers/hoverable';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
@@ -171,7 +176,7 @@ const MarkerGlyph: React.FC<{
 				<path
 					d={shape.path}
 					fill={color}
-					stroke={selected ? WHITE : BLACK_ALPHA_60}
+					stroke={selected ? WHITE : TIMELINE_BACKGROUND_COLOR}
 					strokeLinejoin="round"
 					strokeWidth={1}
 				/>
@@ -184,7 +189,7 @@ const TimelineMarkerFlag = React.memo<{
 	readonly track: EditorMarker['track'];
 	readonly frame: number;
 	readonly edge: MarkerFlag['edge'];
-	readonly name: string | null;
+	readonly note: string | null;
 	readonly color: string;
 	readonly left: number;
 	readonly rangeWidth: number;
@@ -197,7 +202,7 @@ const TimelineMarkerFlag = React.memo<{
 		track,
 		frame,
 		edge,
-		name,
+		note,
 		color,
 		left,
 		rangeWidth,
@@ -700,7 +705,7 @@ const TimelineMarkerFlag = React.memo<{
 		return (
 			<>
 				<ActionTooltip
-					label={`${name ?? 'Marker'}\n${time}`}
+					label={`${note ?? 'Marker'}\n${time}`}
 					shortcut={null}
 					delay={500}
 					dismissOnClick
@@ -715,7 +720,7 @@ const TimelineMarkerFlag = React.memo<{
 						ref={ref}
 						type="button"
 						aria-label={`${selectable ? 'Select' : 'Go to'} marker${
-							name ? ` ${name}` : ''
+							note ? ` ${note}` : ''
 						}${edge === 'point' ? '' : ' ' + edge} at ${time}`}
 						className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
 						style={flag}
@@ -820,7 +825,7 @@ export const TimelineMarkers: React.FC<{
 								track={marker.track}
 								frame={markerFlag.frame}
 								edge={markerFlag.edge}
-								name={marker.name}
+								note={marker.children}
 								color={marker.color}
 								left={getLeft(markerFlag.frame)}
 								rangeWidth={getRangeWidth(markerFlag)}

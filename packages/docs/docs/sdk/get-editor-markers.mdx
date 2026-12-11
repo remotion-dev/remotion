@@ -33,6 +33,7 @@ export const MarkerLayer = () => {
       {getEditorMarkers(tracks).map((marker) => (
         <div
           key={marker.track.sequence.id}
+          title={marker.children ?? undefined}
           style={{
             position: 'absolute',
             left: marker.frame * pixelsPerFrame,
@@ -70,6 +71,10 @@ The duration in frames of the enclosing sequence, before applying its playback r
 ### name
 
 The [`name`](/docs/marker#name) of the marker, or `null` if it has none.
+
+### children
+
+The [text note](/docs/marker#children) shown in Studio, or `null` for an empty marker.
 
 ### color
 

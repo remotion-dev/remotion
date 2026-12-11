@@ -4,6 +4,7 @@ import {
 	addEffect,
 	addElement,
 	addFolder,
+	addMarker,
 	applyCodemodChanges,
 	createElement,
 	deleteComposition,
@@ -13,6 +14,7 @@ import {
 	duplicateComposition,
 	duplicateEffects,
 	duplicateNodes,
+	getMarkers,
 	getNodeProps,
 	getNodes,
 	moveComposition,
@@ -29,6 +31,7 @@ import {
 	updateCompositionMetadata,
 	updateEffectKeyframes,
 	updateEffectProps,
+	updateMarker,
 	updateNodeKeyframes,
 	updateNodeProps,
 	updateMultipleNodeProps,
@@ -75,6 +78,26 @@ const findNode = (
 	if (!node) throw new Error(`No ${tagName} in ${sourceFile}`);
 	return node;
 };
+
+test('round-trips a marker range and restores the one-frame default', () => {
+	const original = makeProject();
+	const added = addMarker({
+		project: original,
+		target: compositionTarget,
+		frame: 15,
+		durationInFrames: 10,
+	});
+	const project = applyCodemodChanges(original, added.changes);
+	const [marker] = getMarkers({project, filePath});
+	expect(marker).toMatchObject({frame: 15, durationInFrames: 10});
+	expect(() => updateMarker({project, marker, durationInFrames: 0})).toThrow();
+	const reset = updateMarker({project, marker, durationInFrames: null});
+	const singleFrame = applyCodemodChanges(project, reset.changes);
+	expect(getMarkers({project: singleFrame, filePath})[0]).toMatchObject({
+		frame: 15,
+		durationInFrames: 1,
+	});
+});
 
 test('discover, inspect, edit, animate, and remove JSX through the public API', () => {
 	const project = makeProject();

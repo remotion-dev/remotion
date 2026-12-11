@@ -10,6 +10,7 @@ import {
 	getStackForControls,
 } from './enable-sequence-stack-traces.js';
 import {
+	childrenSchema,
 	sequenceTimingSchema,
 	type InteractivitySchema,
 } from './interactivity-schema.js';
@@ -24,6 +25,7 @@ export type MarkerProps = {
 	readonly frame: number;
 	readonly durationInFrames?: number;
 	readonly name?: string;
+	readonly children?: string;
 	readonly color?: string;
 };
 
@@ -39,6 +41,7 @@ const markerSchema = {
 		keyframable: false,
 	},
 	durationInFrames: {...sequenceTimingSchema.durationInFrames, default: 1},
+	...childrenSchema,
 	color: {
 		type: 'color',
 		default: DEFAULT_MARKER_COLOR,
@@ -51,7 +54,7 @@ const EMPTY_EFFECTS: readonly EffectDefinition<unknown>[] = [];
 
 const MarkerWithoutSchema: React.FC<
 	MarkerProps & {readonly controls: SequenceControls | undefined}
-> = ({frame, durationInFrames = 1, name, color, controls}) => {
+> = ({frame, durationInFrames = 1, name, children, color, controls}) => {
 	if (typeof frame !== 'number' || !Number.isFinite(frame)) {
 		throw new TypeError(
 			`The "frame" prop of <Marker /> must be a finite number, but got ${JSON.stringify(frame)}.`,
@@ -67,6 +70,10 @@ const MarkerWithoutSchema: React.FC<
 		throw new TypeError(
 			`The "name" prop of <Marker /> must be a string, but got ${JSON.stringify(name)}.`,
 		);
+	}
+
+	if (children !== undefined && typeof children !== 'string') {
+		throw new TypeError('The children of <Marker> must be a string.');
 	}
 
 	if (color !== undefined && typeof color !== 'string') {
@@ -85,7 +92,11 @@ const MarkerWithoutSchema: React.FC<
 		const stack = controls ? getStackForControls(controls) : null;
 		const sequence: TSequence = {
 			type: 'sequence',
-			marker: {color: color ?? DEFAULT_MARKER_COLOR, durationInFrames},
+			marker: {
+				color: color ?? DEFAULT_MARKER_COLOR,
+				durationInFrames,
+				children: children || null,
+			},
 			id,
 			from: frame,
 			duration: durationInFrames,
@@ -118,7 +129,7 @@ const MarkerWithoutSchema: React.FC<
 			frozenFrame: null,
 		};
 		return () => sequence;
-	}, [color, controls, durationInFrames, frame, id, name, parentId]);
+	}, [children, color, controls, durationInFrames, frame, id, name, parentId]);
 
 	const registration = useSequenceRegistration({
 		getSequence:

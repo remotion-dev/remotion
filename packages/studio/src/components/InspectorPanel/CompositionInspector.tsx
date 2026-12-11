@@ -151,6 +151,7 @@ const CompositionActions: React.FC = () => {
 								frame: getCurrentFrame(),
 								durationInFrames: 1,
 								name: null,
+								children: null,
 								color: null,
 							})
 						}

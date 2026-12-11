@@ -9,6 +9,7 @@ export type UpdateMarkerOptions<Project extends CodemodProject> = {
 	frame?: number;
 	durationInFrames?: number | null;
 	name?: string | null;
+	children?: string | null;
 	color?: string | null;
 	prettierConfigOverride?: Record<string, unknown> | null;
 };
@@ -19,6 +20,7 @@ export const updateMarker = <Project extends CodemodProject>({
 	frame,
 	durationInFrames,
 	name,
+	children,
 	color,
 	prettierConfigOverride,
 }: UpdateMarkerOptions<Project>) => {
@@ -42,6 +44,14 @@ export const updateMarker = <Project extends CodemodProject>({
 	}
 
 	if (
+		children !== undefined &&
+		children !== null &&
+		typeof children !== 'string'
+	) {
+		throw new Error('children must be a string or null');
+	}
+
+	if (
 		color !== undefined &&
 		color !== null &&
 		(typeof color !== 'string' || color.trim() === '')
@@ -53,10 +63,11 @@ export const updateMarker = <Project extends CodemodProject>({
 		frame === undefined &&
 		durationInFrames === undefined &&
 		name === undefined &&
+		children === undefined &&
 		color === undefined
 	) {
 		throw new Error(
-			'Expected at least one of frame, durationInFrames, name or color',
+			'Expected at least one of frame, durationInFrames, name, children or color',
 		);
 	}
 
@@ -70,6 +81,7 @@ export const updateMarker = <Project extends CodemodProject>({
 				? {}
 				: {durationInFrames: durationInFrames ?? undefined}),
 			...(name === undefined ? {} : {name: name ?? undefined}),
+			...(children === undefined ? {} : {children: children ?? ''}),
 			...(color === undefined ? {} : {color: color ?? undefined}),
 		},
 		prettierConfigOverride,

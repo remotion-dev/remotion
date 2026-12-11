@@ -544,13 +544,14 @@ export const WebMcp: FC = () => {
 					compositions: compositionsRef.current,
 					showConnectedCompositionChildren: compactSeriesRef.current,
 				}).tracks,
-			).map(({frame, durationInFrames, name, color, track}) => ({
+			).map(({frame, durationInFrames, name, children, color, track}) => ({
 				nodePathInfo: track.nodePathInfo,
 				marker: {
 					markerId: track.sequence.id,
 					frame,
 					durationInFrames,
 					name,
+					children,
 					color,
 					stack: track.sequence.getStack(),
 					selectable: track.nodePathInfo !== null,
@@ -2666,10 +2667,11 @@ export const WebMcp: FC = () => {
 							markers: getCurrentMarkers().map(({marker}) => marker),
 							pendingMarkers: getPendingMarkers()
 								.filter((pending) => pending.compositionId === compositionId)
-								.map(({frame, durationInFrames, name, color}) => ({
+								.map(({frame, durationInFrames, name, children, color}) => ({
 									frame,
 									durationInFrames,
 									name,
+									children,
 									color: color ?? Internals.DEFAULT_MARKER_COLOR,
 								})),
 						});
@@ -2760,7 +2762,11 @@ export const WebMcp: FC = () => {
 							name: {
 								type: ['string', 'null'],
 								description:
-									'A label for the marker, such as a review comment or a TODO. null adds an unnamed marker.',
+									'The marker name in the inspector. null adds an unnamed marker.',
+							},
+							children: {
+								type: ['string', 'null'],
+								description: 'The note shown in the marker tooltip.',
 							},
 							color: {
 								type: ['string', 'null'],
@@ -2772,7 +2778,13 @@ export const WebMcp: FC = () => {
 						additionalProperties: false,
 					},
 					annotations: {readOnlyHint: false},
-					execute: async ({frame, durationInFrames = 1, name, color}) => {
+					execute: async ({
+						frame,
+						durationInFrames = 1,
+						name,
+						children = null,
+						color,
+					}) => {
 						if (
 							frame !== null &&
 							(typeof frame !== 'number' ||
@@ -2794,6 +2806,10 @@ export const WebMcp: FC = () => {
 							throw new Error('name must be a string or null.');
 						}
 
+						if (children !== null && typeof children !== 'string') {
+							throw new Error('children must be a string or null.');
+						}
+
 						if (
 							color !== null &&
 							(typeof color !== 'string' || color.length === 0)
@@ -2810,6 +2826,7 @@ export const WebMcp: FC = () => {
 							frame: frame ?? getCurrentFrame(),
 							durationInFrames,
 							name: name || null,
+							children: children || null,
 							color,
 						};
 						if (marker.frame >= composition.durationInFrames) {

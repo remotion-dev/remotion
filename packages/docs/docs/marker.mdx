@@ -19,8 +19,10 @@ import {AbsoluteFill, Marker} from 'remotion';
 export const MyVideo = () => {
   return (
     <AbsoluteFill>
-      <Marker frame={45} name="Fix typo" />
-      <Marker frame={120} durationInFrames={30} name="Trim this pause" color="#ff3b30" />
+      <Marker frame={45}>Fix typo</Marker>
+      <Marker frame={120} durationInFrames={30} color="#ff3b30">
+        Trim this pause
+      </Marker>
     </AbsoluteFill>
   );
 };
@@ -49,7 +51,11 @@ How many frames the marker covers, including its start frame. Must be a positive
 
 ### `name?`
 
-The name shown in the tooltip when hovering over the marker.
+The marker name shown at the top of the Studio inspector.
+
+### `children?`
+
+The text note shown above the timecode in the marker tooltip. Pass a string as the JSX children and edit it in the inspector’s **Text** field.
 
 ### `color?`
 

@@ -8,6 +8,7 @@ export type CodemodMarker = NodeReference & {
 	frame: number | null;
 	durationInFrames: number | null;
 	name: string | null;
+	children: string | null;
 	color: string | null;
 	location: {line: number; column: number} | null;
 };
@@ -54,12 +55,13 @@ export const getMarkers = ({
 		const {props} = getNodeProps({
 			project,
 			node,
-			keys: ['frame', 'durationInFrames', 'name', 'color'],
+			keys: ['frame', 'durationInFrames', 'name', 'children', 'color'],
 		});
-		const [frame, duration, name, color] = [
+		const [frame, duration, name, children, color] = [
 			props.frame,
 			props.durationInFrames,
 			props.name,
+			props.children,
 			props.color,
 		].map((prop) => (prop?.status === 'static' ? prop.codeValue : null));
 		return {
@@ -73,6 +75,8 @@ export const getMarkers = ({
 						? duration
 						: null,
 			name: typeof name === 'string' ? name : null,
+			children:
+				typeof children === 'string' && children !== '' ? children : null,
 			color: typeof color === 'string' ? color : null,
 			location: node.location,
 		};

@@ -1445,6 +1445,7 @@ Returns the [`<Marker>`](/docs/marker) elements mounted in the current compositi
     frame: number;
     durationInFrames: number;
     name: string | null;
+    children: string | null;
     color: string;
     stack: string | null;
     selectable: boolean;
@@ -1454,6 +1455,7 @@ Returns the [`<Marker>`](/docs/marker) elements mounted in the current compositi
     frame: number;
     durationInFrames: number;
     name: string | null;
+    children: string | null;
     color: string;
   }>;
 }
@@ -1478,6 +1480,10 @@ The number of frames the marker covers in its enclosing sequence.
 ##### `name`
 
 The label of the marker, or `null` if it has none.
+
+##### `children`
+
+The text note shown in the marker tooltip, or `null` if it has none.
 
 ##### `color`
 
@@ -1530,6 +1536,7 @@ Requires a composition with more than one frame and source editing in a connecte
   frame: number | null;
   durationInFrames?: number;
   name: string | null;
+  children?: string | null;
   color: string | null;
 }
 ```
@@ -1544,7 +1551,11 @@ A positive integer counting the frames to mark, including the start frame. Defau
 
 #### `name`
 
-Required. A label such as a review comment or a TODO. `null` or an empty string adds an unnamed marker.
+Required. The marker name in the inspector. Pass `null` or an empty string for an unnamed marker.
+
+#### `children`
+
+The note to show in the tooltip, such as a review comment or a TODO. Omit it or pass `null` for an empty note.
 
 #### `color`
 
@@ -1560,6 +1571,7 @@ Required. A CSS color. `null` uses the default color `#0b84f3`.
     frame: number;
     durationInFrames: number;
     name: string | null;
+    children: string | null;
     color: string;
   }
 }
@@ -1836,7 +1848,7 @@ You can ask a browser agent:
 - "List the guides in the current composition."
 - "Hide the guides."
 - "Add a vertical guide at 640 pixels."
-- "Add a marker named 'Fix typo' at the current frame."
+- "Add a marker at the current frame with the note 'Fix typo'."
 - "Work through the markers in the timeline and remove each one once it is resolved."
 - "Mute the preview."
 - "Turn off looping for the audio asset preview."

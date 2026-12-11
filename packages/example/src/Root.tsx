@@ -22,10 +22,7 @@ import {NativeBufferState} from './BufferState/Simple';
 import {NativeBufferStateForVideo} from './BufferState/Video';
 import {CancelRender} from './CancelRender';
 import {CaptionLeftEdgeTrimRepro} from './CaptionLeftEdgeTrimRepro';
-import {
-	CAPTIONS_DURATION_IN_FRAMES,
-	CAPTIONS_HEIGHT,
-} from './CaptionsTester/AnimatedCaptions';
+import {CAPTIONS_HEIGHT} from './CaptionsTester/AnimatedCaptions';
 import {AnimatedCaptionsComposition} from './CaptionsTester/AnimatedCaptionsComposition';
 import {ClassSerialization} from './ClassSerialization';
 import {ColorInterpolation} from './ColorInterpolation';
@@ -551,7 +548,7 @@ export const Index: React.FC = () => {
 			<Composition
 				id="captions-tester"
 				component={AnimatedCaptionsComposition}
-				durationInFrames={CAPTIONS_DURATION_IN_FRAMES}
+				durationInFrames={504}
 				fps={30}
 				width={1080}
 				height={CAPTIONS_HEIGHT}

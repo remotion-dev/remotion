@@ -6,6 +6,7 @@ export type EditorMarker = {
 	/** In frames of the enclosing sequence, before its playback rate is applied. */
 	readonly durationInFrames: number;
 	readonly name: string | null;
+	readonly children: string | null;
 	readonly color: string;
 	/** The timeline track that the `<Marker>` registered. */
 	readonly track: TimelineTrackData;
@@ -23,6 +24,7 @@ export const getEditorMarkers = (
 				frame: track.cascadedStart,
 				durationInFrames: marker.durationInFrames,
 				name: displayName === '' ? null : displayName,
+				children: marker.children,
 				color: marker.color,
 				track,
 			});

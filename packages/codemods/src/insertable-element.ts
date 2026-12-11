@@ -58,11 +58,13 @@ export const createMarkerElement = ({
 	frame,
 	durationInFrames,
 	name,
+	children,
 	color,
 }: {
 	frame: number;
 	durationInFrames: number;
 	name: string | null;
+	children: string | null;
 	color: string | null;
 }) => {
 	if (typeof frame !== 'number' || !Number.isFinite(frame)) {
@@ -77,6 +79,10 @@ export const createMarkerElement = ({
 		throw new Error('name must be a string or null');
 	}
 
+	if (children !== null && typeof children !== 'string') {
+		throw new Error('children must be a string or null');
+	}
+
 	if (color !== null && (typeof color !== 'string' || color.trim() === '')) {
 		throw new Error('color must be a non-empty string or null');
 	}
@@ -84,6 +90,7 @@ export const createMarkerElement = ({
 	return createElement({
 		component: 'Marker',
 		importPath: 'remotion',
+		children: children ? [children] : [],
 		props: {
 			frame,
 			...(durationInFrames === 1 ? {} : {durationInFrames}),
@@ -149,6 +156,7 @@ export const createElementFromInsertable = ({
 			frame: from ?? 0,
 			durationInFrames: element.durationInFrames ?? 1,
 			name: element.name,
+			children: element.children ?? null,
 			color: element.color,
 		});
 	} else if (element.type === 'solid') {

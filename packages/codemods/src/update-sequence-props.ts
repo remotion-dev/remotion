@@ -333,6 +333,14 @@ const updateJsxTextContent = ({
 		);
 	}
 
+	if (jsxElement.openingElement.selfClosing && nextValue !== '') {
+		jsxElement.openingElement.selfClosing = false;
+		jsxElement.closingElement = {
+			type: 'JSXClosingElement',
+			name: jsxElement.openingElement.name,
+		};
+	}
+
 	const canRepresentAsJsxText =
 		staticTextContent.kind === 'jsx-text' &&
 		!nextValue.includes('\n') &&

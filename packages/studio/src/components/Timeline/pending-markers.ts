@@ -5,6 +5,7 @@ export type PendingMarker = {
 	readonly frame: number;
 	readonly durationInFrames: number;
 	readonly name: string | null;
+	readonly children: string | null;
 	readonly color: string | null;
 	readonly existingMarkerIds: Set<string>;
 };

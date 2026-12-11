@@ -22,7 +22,7 @@ declare const project: CodemodProject;
 const result = addMarker({
   project,
   frame: 45,
-  name: 'Fix typo',
+  children: 'Fix typo',
   target: {
     type: 'composition',
     compositionFile: 'src/Root.tsx',
@@ -34,7 +34,7 @@ console.log(result.changes);
 console.log(result.insertedNode);
 ```
 
-This example appends `<Marker frame={45} name="Fix typo" />` to the component of `MyComposition`.
+This example appends `<Marker frame={45}>Fix typo</Marker>` to the component of `MyComposition`.
 
 ## Options
 
@@ -53,6 +53,10 @@ The number of frames to mark, including `frame`. Must be a positive integer. Def
 ### name?
 
 The [`name`](/docs/marker#name) of the marker. Defaults to `null`, which omits the prop.
+
+### children?
+
+The [text note](/docs/marker#children) to place inside the marker. Defaults to `null`.
 
 ### color?
 
