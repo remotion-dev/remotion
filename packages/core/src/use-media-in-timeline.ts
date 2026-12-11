@@ -168,7 +168,7 @@ export const useMediaInTimelineRegistration = ({
 			startMediaFrom: mediaTrimBefore,
 			mediaFrameAtSequenceZero: mediaTrimBefore * (1 - playbackRate),
 			loopDisplay,
-			...(isStudio ? {runtimeVolume: volume} : {}),
+			runtimeVolume: isStudio ? volume : null,
 			loopVolumeCurveBehavior,
 			playbackRate,
 			sequencePlaybackRate: 1,

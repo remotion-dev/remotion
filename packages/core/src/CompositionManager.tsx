@@ -85,8 +85,8 @@ type EnhancedTSequenceData =
 			mediaFrameAtSequenceZero: number | null;
 			playbackRate: number;
 			frozenMediaFrame: number | null;
-			loopVolumeCurveBehavior?: LoopVolumeCurveBehavior;
-			runtimeVolume?: VolumeProp;
+			loopVolumeCurveBehavior: LoopVolumeCurveBehavior;
+			runtimeVolume: VolumeProp | null;
 	  }
 	| {
 			type: 'video';
@@ -96,8 +96,8 @@ type EnhancedTSequenceData =
 			mediaFrameAtSequenceZero: number | null;
 			playbackRate: number;
 			frozenMediaFrame: number | null;
-			loopVolumeCurveBehavior?: LoopVolumeCurveBehavior;
-			runtimeVolume?: VolumeProp;
+			loopVolumeCurveBehavior: LoopVolumeCurveBehavior;
+			runtimeVolume: VolumeProp | null;
 	  }
 	| {
 			type: 'image';

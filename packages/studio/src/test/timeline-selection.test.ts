@@ -2365,6 +2365,8 @@ test('Looping timeline items cannot be resized or split', () => {
 		startMediaFrom: 0,
 		mediaFrameAtSequenceZero: 0,
 		playbackRate: 1,
+		loopVolumeCurveBehavior: 'repeat',
+		runtimeVolume: null,
 		frozenMediaFrame: null,
 	} satisfies TSequence;
 	const sequences = [loopedVideo];

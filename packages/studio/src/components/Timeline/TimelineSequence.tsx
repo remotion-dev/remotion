@@ -1390,7 +1390,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 	const volumeDragOverride = dragOverrides.volume;
 	const volumeKeyframeRanges = getTrackVolumeKeyframeRanges(s);
 	const nativeVolume =
-		s.type === 'audio' || s.type === 'video' ? s.runtimeVolume : undefined;
+		s.type === 'audio' || s.type === 'video' ? s.runtimeVolume : null;
 	const waveformVolume = useMemo(() => {
 		if (volumeDragOverride?.type === 'static') {
 			return typeof volumeDragOverride.value === 'number'
@@ -1402,7 +1402,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			return volumeDragOverride.status;
 		}
 
-		if (nativeVolume !== undefined) return nativeVolume;
+		if (nativeVolume !== null) return nativeVolume;
 
 		const volumeStatus = nodePath
 			? getStudioSequencePropStatus(
