@@ -201,51 +201,56 @@ const PlaybackComposition = () => {
 	);
 };
 
-test('Playback follows RAF timestamps rather than callback execution jitter, and catches up after a stall', () => {
-	const clock = mockPlaybackClock();
-	const player = createRef<PlayerRef>();
-	try {
-		const view = render(
-			<Player
-				ref={player}
-				component={PlaybackComposition}
-				durationInFrames={1000}
-				compositionWidth={320}
-				compositionHeight={180}
-				fps={60}
-				initiallyMuted
-				numberOfSharedAudioTags={0}
-			/>,
-		);
-		clock.setTime(0.5);
-		act(() => player.current!.play());
-		// A fresh anchor can postdate the display timestamp of its first RAF.
-		act(() => clock.tick(0, 0.8));
-		expect(player.current!.getCurrentFrame()).toBe(0);
-		for (let i = 1; i <= 600; i++) {
-			const timestamp = Math.round((i * 10000) / 60) / 10;
-			act(() => clock.tick(timestamp, timestamp + (i % 2 ? 0.8 : 0.2)));
-			expect(player.current!.getCurrentFrame()).toBe(i - 1);
-			expect(view.getByText(`Frame ${i - 1}`)).toBeTruthy();
+test.each([1, 2])(
+	'Playback at rate %p follows rounded RAF timestamps and catches up after a stall',
+	(playbackRate) => {
+		const clock = mockPlaybackClock();
+		const player = createRef<PlayerRef>();
+		try {
+			const view = render(
+				<Player
+					ref={player}
+					component={PlaybackComposition}
+					durationInFrames={2000}
+					compositionWidth={320}
+					compositionHeight={180}
+					fps={60}
+					playbackRate={playbackRate}
+					initiallyMuted
+					numberOfSharedAudioTags={0}
+				/>,
+			);
+			clock.setTime(0.5);
+			act(() => player.current!.play());
+			// A fresh anchor can postdate the display timestamp of its first RAF.
+			act(() => clock.tick(0, 0.8));
+			expect(player.current!.getCurrentFrame()).toBe(0);
+			for (let i = 1; i <= 600; i++) {
+				const timestamp = Math.round((i * 10000) / 60) / 10;
+				const delay = playbackRate === 1 ? (i % 2 ? 0.8 : 0.2) : i % 2 ? 7 : 9;
+				act(() => clock.tick(timestamp, timestamp + delay));
+				expect(player.current!.getCurrentFrame()).toBe(i * playbackRate - 1);
+				expect(view.getByText(`Frame ${i * playbackRate - 1}`)).toBeTruthy();
+			}
+
+			act(() => clock.tick(10016.7, 10250.8));
+			expect(player.current!.getCurrentFrame()).toBe(615 * playbackRate);
+
+			clock.setTime(10300);
+			act(() => player.current!.seekTo(0));
+			for (let i = 1; i <= 60; i++) {
+				const timestamp = 10300 + Math.round((i * 10000) / 60) / 10;
+				act(() => clock.tick(timestamp, timestamp + 0.4));
+				expect(player.current!.getCurrentFrame()).toBe(i * playbackRate);
+			}
+
+			expect(view.getByText(`Frame ${60 * playbackRate}`)).toBeTruthy();
+		} finally {
+			cleanup();
+			clock.restore();
 		}
-
-		act(() => clock.tick(10016.7, 10250.8));
-		expect(player.current!.getCurrentFrame()).toBe(615);
-
-		clock.setTime(10300);
-		act(() => player.current!.seekTo(0));
-		for (let i = 1; i <= 60; i++) {
-			const timestamp = 10300 + Math.round((i * 10000) / 60) / 10;
-			act(() => clock.tick(timestamp, timestamp + 0.4));
-			expect(player.current!.getCurrentFrame()).toBe(i);
-		}
-
-		expect(view.getByText('Frame 60')).toBeTruthy();
-	} finally {
-		cleanup();
-		clock.restore();
-	}
-});
+	},
+);
 
 test.each([1, -1])(
 	'Playback at rate %p does not reverse when a timer is followed by an older RAF timestamp',

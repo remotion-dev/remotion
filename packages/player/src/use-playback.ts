@@ -10,7 +10,8 @@ import {useIsBackgrounded} from './is-backgrounded.js';
 import {setGlobalTimeAnchor} from './set-global-time-anchor.js';
 import {type UsePlayerMethods, usePlayerMethods} from './use-player-methods.js';
 
-const rafTimestampToleranceMs = 0.1;
+const rafTimestampToleranceMs = 0.25;
+const maxRefreshIntervalMs = 50;
 
 const shouldForceAnchorChange = (newState: RemotionAudioContextState) => {
 	if (newState === 'closed') {
@@ -42,6 +43,7 @@ const shouldForceAnchorChange = (newState: RemotionAudioContextState) => {
 type PlaybackClock = {
 	compositionId: string;
 	startedTime: number;
+	lastRefreshTime: number | null;
 	elapsedFramesAtLastAdvance: number;
 	frame: number;
 	seekRevision: number | null;
@@ -53,8 +55,18 @@ const getElapsedFrames = (clock: PlaybackClock, refreshTime: number | null) => {
 	const now = performance.now();
 	const frameDuration = 1000 / clock.fps / Math.abs(clock.playbackRate);
 	const previous = clock.elapsedFramesAtLastAdvance;
-	// An earlier RAF callback can block this one for whole playback frames.
-	if (refreshTime === null || now - refreshTime >= frameDuration) {
+	if (refreshTime === null) {
+		return Math.max(previous, (now - clock.startedTime) / frameDuration);
+	}
+
+	// Callback lateness is measured in display refreshes, independent of playback speed.
+	const previousRefresh = clock.lastRefreshTime;
+	clock.lastRefreshTime = refreshTime;
+	const refreshInterval =
+		previousRefresh === null || refreshTime <= previousRefresh
+			? 1000 / 60
+			: Math.min(refreshTime - previousRefresh, maxRefreshIntervalMs);
+	if (now - refreshTime >= refreshInterval) {
 		return Math.max(previous, (now - clock.startedTime) / frameDuration);
 	}
 
@@ -384,6 +396,7 @@ export const usePlayback = ({
 			? {
 					compositionId,
 					startedTime: performance.now(),
+					lastRefreshTime: null,
 					elapsedFramesAtLastAdvance: 0,
 					frame: getCurrentFrame(),
 					seekRevision: seek?.revision.current ?? null,
