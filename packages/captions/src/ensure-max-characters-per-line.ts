@@ -1,5 +1,27 @@
 import type {Caption} from './caption';
 
+// Count user-perceived characters (grapheme clusters), not UTF-16 code
+// units. Scripts like Bengali combine several code units into one
+// visible character ("বাংলাদেশ" is 8 code units but 4 graphemes), and
+// emoji can be longer still, so `text.length` breaks lines too early.
+const segmenter =
+	typeof Intl !== 'undefined' && 'Segmenter' in Intl
+		? new Intl.Segmenter(undefined, {granularity: 'grapheme'})
+		: null;
+
+const countCharacters = (text: string): number => {
+	if (segmenter === null) {
+		return [...text].length;
+	}
+
+	let count = 0;
+	for (const _segment of segmenter.segment(text)) {
+		count++;
+	}
+
+	return count;
+};
+
 const splitWords = (inputCaptions: Caption[]): Caption[] => {
 	const captions: Caption[] = [];
 
@@ -45,7 +67,7 @@ export const ensureMaxCharactersPerLine = ({
 		const w = splitted[i] as Caption;
 		const remainingWords = splitted.slice(i + 1);
 		const filledCharactersInLine = currentSegment
-			.map((s) => s.text.length)
+			.map((s) => countCharacters(s.text))
 			.reduce((a, b) => a + b, 0);
 
 		const preventOrphanWord =
@@ -55,7 +77,8 @@ export const ensureMaxCharactersPerLine = ({
 
 		if (
 			currentSegment.length > 0 &&
-			(filledCharactersInLine + w.text.length > maxCharsPerLine ||
+			(filledCharactersInLine + countCharacters(w.text) >
+				maxCharsPerLine ||
 				preventOrphanWord)
 		) {
 			segments.push(currentSegment);
