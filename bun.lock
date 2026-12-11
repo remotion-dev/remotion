@@ -1410,6 +1410,15 @@
         "react-dom": ">=16.8.0",
       },
     },
+    "packages/minimax-code-plugin": {
+      "name": "@remotion/minimax-code-plugin",
+      "version": "4.0.549",
+      "devDependencies": {
+        "@remotion/eslint-config-internal": "workspace:*",
+        "eslint": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "packages/motion-blur": {
       "name": "@remotion/motion-blur",
       "version": "4.0.549",
@@ -4692,6 +4701,8 @@
     "@remotion/media-parser": ["@remotion/media-parser@workspace:packages/media-parser"],
 
     "@remotion/media-utils": ["@remotion/media-utils@workspace:packages/media-utils"],
+
+    "@remotion/minimax-code-plugin": ["@remotion/minimax-code-plugin@workspace:packages/minimax-code-plugin"],
 
     "@remotion/motion-blur": ["@remotion/motion-blur@workspace:packages/motion-blur"],
 

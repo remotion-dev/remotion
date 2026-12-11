@@ -135,6 +135,15 @@ export const articles = [
 		slug: 'agents/kimi-code-plugin',
 	},
 	{
+		id: 'agents/minimax-code-plugin',
+		title: 'MiniMax Code plugin',
+		relativePath: 'docs/agents/minimax-code-plugin.mdx',
+		compId: 'articles-docs-agents-minimax-code-plugin',
+		crumb: 'Agents',
+		noAi: false,
+		slug: 'agents/minimax-code-plugin',
+	},
+	{
 		id: 'agents/plugins',
 		title: 'Plugins',
 		relativePath: 'docs/agents/plugins.mdx',
