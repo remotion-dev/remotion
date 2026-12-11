@@ -49,6 +49,7 @@ import {
 import {TimelineKeyframedValue} from './TimelineKeyframedValue';
 import {TimelineLayerEyeSpacer} from './TimelineLayerEye';
 import {TimelineRowChrome} from './TimelineRowChrome';
+import {TimelineRowLayoutContext} from './TimelineRowLayoutContext';
 import {
 	TimelineFieldValue,
 	TimelineNonEditableStatus,
@@ -723,8 +724,9 @@ export const TimelineSequencePropItem: React.FC<{
 			previewServerConnected: previewServerState.type === 'connected',
 			property: field.key,
 		});
+	const {selectable: rowsSelectable} = useContext(TimelineRowLayoutContext);
 	const selection = useTimelineRowSelection(
-		nodePathInfo,
+		rowsSelectable ? nodePathInfo : null,
 		keyframeControlsMode === 'timeline' &&
 			field.typeName === 'transition-easing',
 	);

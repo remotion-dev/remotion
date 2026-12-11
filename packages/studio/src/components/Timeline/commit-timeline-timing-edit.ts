@@ -6,7 +6,12 @@ import {
 	type SaveSequencePropChange,
 } from './save-sequence-prop';
 
-type TimingOperation = 'move' | 'trim-start' | 'trim-end' | 'slip-source';
+type TimingOperation =
+	| 'move'
+	| 'move-marker'
+	| 'trim-start'
+	| 'trim-end'
+	| 'slip-source';
 type PendingTimingEdit = {
 	id: number;
 	operation: TimingOperation;
@@ -106,9 +111,11 @@ export const commitTimelineTimingEdit = async ({
 		const action =
 			operation === 'move'
 				? 'move clip'
-				: operation === 'slip-source'
-					? 'adjust source start'
-					: 'resize clip';
+				: operation === 'move-marker'
+					? 'move marker'
+					: operation === 'slip-source'
+						? 'adjust source start'
+						: 'resize clip';
 		const reason =
 			/^(Failed to fetch|fetch failed|NetworkError when attempting to fetch resource\.?)$/i.test(
 				cause,

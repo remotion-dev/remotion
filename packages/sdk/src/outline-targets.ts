@@ -111,7 +111,7 @@ export const getEditorSequenceKeysContainingSelection = (
 ): Set<string> => {
 	return new Set(
 		selectedItems
-			.filter((item) => item.type !== 'guide')
+			.filter((item) => item.type !== 'guide' && item.type !== 'marker')
 			.map((item) => getEditorSequenceSelectionKey(item.nodePathInfo)),
 	);
 };

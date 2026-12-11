@@ -1,3 +1,4 @@
+import {getEditorMarkers, type EditorMarker} from '@remotion/sdk';
 import type {InsertCompositionElementRequest} from '@remotion/studio-shared';
 import React, {
 	createContext,
@@ -33,6 +34,8 @@ import {useIsStill} from '../../helpers/is-current-selected-still';
 import {useCachedCompositionComponentInfo} from '../../helpers/open-in-editor';
 import {getStudioMaxTimelineTracks} from '../../helpers/studio-runtime-config';
 import {getTimelineSelectionRevision} from '../../helpers/timeline-selection-revision';
+import {areKeyboardShortcutsDisabled} from '../../helpers/use-keybinding';
+import {useKeyboardShortcutLabel} from '../../helpers/use-keyboard-shortcut-label';
 import {useSyncExternalStore} from '../../helpers/use-sync-external-store';
 import {AudioLevelsContext} from '../../state/audio-levels';
 import {AUDIO_LEVELS_PANEL_WIDTH} from '../AudioLevels';
@@ -58,7 +61,8 @@ import {
 	addTimelineDisplayGroups,
 	type TimelineTrackWithDisplayGroup,
 } from './timeline-display-groups';
-import {timelineVerticalScroll} from './timeline-refs';
+import {scrollableRef, timelineVerticalScroll} from './timeline-refs';
+import {getFrameFromX, getTimelineContentWidth} from './timeline-scroll-logic';
 import {
 	filterTimelineTrackContents,
 	getTimelineDisplayRows,
@@ -75,10 +79,12 @@ import {
 	useTimelineLayerChildren,
 } from './TimelineLayerChildren';
 import {TimelineList} from './TimelineList';
+import {TimelineMarkers} from './TimelineMarkers';
 import {TimelinePinchZoom} from './TimelinePinchZoom';
 import {TimelinePlayCursorSyncer} from './TimelinePlayCursorSyncer';
 import {TimelineScrollable} from './TimelineScrollable';
 import {
+	TIMELINE_SCRUBBER_ATTR,
 	type TimelineSelection,
 	TimelineSelectableItemsProvider,
 	TimelineSelectAllKeybindings,
@@ -101,6 +107,7 @@ import {
 	insertElementIntoTimelineTrack,
 	type TrackDropTarget,
 } from './track-drop';
+import {useAddMarker} from './use-add-marker';
 import {useCompactSeries} from './use-compact-series';
 import {useResolvedStack} from './use-resolved-stack';
 import {useTimelineAssetDrop} from './use-timeline-asset-drop';
@@ -337,6 +344,9 @@ const TimelineContextMenuArea: React.FC<{
 		],
 	);
 
+	const {canShowAddMarker, canAddMarker, addMarker} = useAddMarker();
+	const addMarkerShortcut = useKeyboardShortcutLabel('addMarker');
+
 	const getContextMenuItems = useCallback(
 		(event: MouseEvent): ComboboxValue[] => {
 			const target = getTrackDropTarget(
@@ -344,7 +354,51 @@ const TimelineContextMenuArea: React.FC<{
 				event.clientY,
 				getDropTracks(),
 			);
+			const scrollable = scrollableRef.current;
+			const rulerFrame =
+				videoConfig !== null &&
+				scrollable !== null &&
+				event.target instanceof Element &&
+				event.target.closest(`[${TIMELINE_SCRUBBER_ATTR}]`) !== null
+					? getFrameFromX({
+							clientX:
+								event.clientX +
+								scrollable.scrollLeft -
+								scrollable.getBoundingClientRect().left,
+							durationInFrames: videoConfig.durationInFrames,
+							width: getTimelineContentWidth(),
+							extrapolate: 'clamp',
+						})
+					: null;
 			return [
+				...(canShowAddMarker
+					? [
+							{
+								type: 'item' as const,
+								id: 'insert-marker',
+								label:
+									rulerFrame === null
+										? 'Add Marker at Playhead'
+										: 'Add Marker Here',
+								value: 'insert-marker',
+								onClick: () =>
+									addMarker({
+										frame: rulerFrame ?? getCurrentFrame(),
+										name: null,
+										color: null,
+									}),
+								keyHint:
+									rulerFrame === null && !areKeyboardShortcutsDisabled()
+										? addMarkerShortcut || null
+										: null,
+								leftItem: null,
+								subMenu: null,
+								quickSwitcherLabel: null,
+								disabled: !canAddMarker,
+							},
+							{type: 'divider' as const, id: 'insert-marker-divider'},
+						]
+					: []),
 				{
 					type: 'item',
 					id: 'insert-track',
@@ -389,6 +443,11 @@ const TimelineContextMenuArea: React.FC<{
 			insertAsset,
 			canInsertAsset,
 			getDropTracks,
+			addMarker,
+			addMarkerShortcut,
+			canAddMarker,
+			canShowAddMarker,
+			videoConfig,
 		],
 	);
 
@@ -408,9 +467,10 @@ const TimelineContextMenuArea: React.FC<{
 	);
 };
 
-const TimelineSplitter: React.FC<{readonly hasBeenCut: boolean}> = ({
-	hasBeenCut,
-}) => {
+const TimelineSplitter: React.FC<{
+	readonly hasBeenCut: boolean;
+	readonly markers: readonly EditorMarker[];
+}> = ({hasBeenCut, markers}) => {
 	const width = useContext(TimelineSplitterWidthContext);
 
 	return (
@@ -442,6 +502,7 @@ const TimelineSplitter: React.FC<{readonly hasBeenCut: boolean}> = ({
 					sticky={
 						<>
 							<TimelineTimeIndicators />
+							<TimelineMarkers markers={markers} />
 							<TimelineSlider />
 						</>
 					}
@@ -562,6 +623,7 @@ const TimelineInner: React.FC = () => {
 		}
 	}, [timeline]);
 	const durationInFrames = videoConfig?.durationInFrames ?? 0;
+	const markers = useMemo(() => getEditorMarkers(timeline), [timeline]);
 
 	const activeFromDragOverrideKeys = Internals.useActiveFromDragOverrideKeys();
 	const filtered = useMemo(() => {
@@ -914,7 +976,10 @@ const TimelineInner: React.FC = () => {
 		currentSelection.current.selectItems(
 			[
 				effectIndex === null
-					? {type: 'sequence', nodePathInfo: insertedTrack.nodePathInfo}
+					? {
+							type: insertedTrack.sequence.marker ? 'marker' : 'sequence',
+							nodePathInfo: insertedTrack.nodePathInfo,
+						}
 					: {
 							type: 'sequence-effect',
 							i: effectIndex,
@@ -1030,7 +1095,7 @@ const TimelineInner: React.FC = () => {
 								{isStill ? (
 									<TimelineList />
 								) : (
-									<TimelineSplitter hasBeenCut={hasBeenCut} />
+									<TimelineSplitter hasBeenCut={hasBeenCut} markers={markers} />
 								)}
 							</TimelineHeightContainer>
 						</TimelineVirtualizationProvider>

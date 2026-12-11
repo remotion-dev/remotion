@@ -70,6 +70,7 @@ import {EffectReorderTargetsProvider} from './Timeline/TimelineEffectItem';
 import {TimelineExpandedRow} from './Timeline/TimelineExpandedRow';
 import {
 	INSPECTOR_TIMELINE_ROW_LAYOUT,
+	MARKER_INSPECTOR_ROW_LAYOUT,
 	TimelineRowLayoutContext,
 } from './Timeline/TimelineRowLayoutContext';
 import {
@@ -1161,7 +1162,11 @@ export const InspectorSequenceSection: React.FC<{
 		return (
 			<TimelineRowLayoutContext.Provider
 				key={timelineNodePathInfoToStableKey(node.nodePathInfo)}
-				value={INSPECTOR_TIMELINE_ROW_LAYOUT}
+				value={
+					sequence.marker
+						? MARKER_INSPECTOR_ROW_LAYOUT
+						: INSPECTOR_TIMELINE_ROW_LAYOUT
+				}
 			>
 				<TimelineExpandedRow
 					node={node}

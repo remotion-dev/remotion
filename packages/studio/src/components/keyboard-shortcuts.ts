@@ -64,6 +64,7 @@ export const defaultKeyboardShortcuts: Record<
 	setInPoint: [{key: 'i'}],
 	setOutPoint: [{key: 'o', shift: false}],
 	clearInOutPoints: [{key: 'x'}],
+	addMarker: [{key: 'b'}],
 	zoomIn: [{key: '+', shift: true}, {key: '+'}],
 	zoomOut: [{key: '-'}],
 	resetZoom: [{key: '0'}],
@@ -170,6 +171,10 @@ export const keyboardShortcutGroups: readonly KeyboardShortcutGroup[] = [
 			shortcut('Set Out Point', 'setOutPoint'),
 			shortcut('Clear In/Out Points', 'clearInOutPoints'),
 		],
+	},
+	{
+		name: 'Markers',
+		shortcuts: [shortcut('Add marker at playhead', 'addMarker')],
 	},
 	{
 		name: 'Zoom',

@@ -12,6 +12,10 @@ export type EditorSelectionItem =
 			readonly nodePathInfo: SequenceNodePathInfo;
 	  }
 	| {
+			readonly type: 'marker';
+			readonly nodePathInfo: SequenceNodePathInfo;
+	  }
+	| {
 			readonly type: 'sequence-prop';
 			readonly nodePathInfo: SequenceNodePathInfo;
 			readonly key: string;
@@ -80,6 +84,8 @@ export const getEditorSelectionItemKey = (
 			return `guide.${item.guideId}`;
 		case 'sequence':
 			return `${getEditorSequenceSelectionKey(item.nodePathInfo)}.sequence`;
+		case 'marker':
+			return `${getEditorSequenceSelectionKey(item.nodePathInfo)}.marker`;
 		case 'sequence-prop':
 			return `${getEditorSequenceSelectionKey(
 				item.nodePathInfo,

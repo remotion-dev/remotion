@@ -1,0 +1,62 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-marker.png
+id: marker
+title: '<Marker>'
+crumb: 'API'
+---
+
+# &lt;Marker&gt;<AvailableFrom v="4.0.550" />
+
+`<Marker>` places a marker on the timeline ruler of the [Remotion Studio](/docs/studio).  
+Use it to annotate a point in time, for example with a review comment or a TODO.  
+A marker renders nothing and does not affect the rendered video.
+
+## Example
+
+```tsx twoslash title="MyVideo.tsx"
+import {AbsoluteFill, Marker} from 'remotion';
+
+export const MyVideo = () => {
+  return (
+    <AbsoluteFill>
+      <Marker frame={45} name="Fix typo" />
+      <Marker frame={120} name="Trim this pause" color="#ff3b30" />
+    </AbsoluteFill>
+  );
+};
+```
+
+This example marks frame 45 and frame 120. The second marker is red.
+
+<img src="/img/studio-markers.png" alt="Three markers on the timeline ruler of the Remotion Studio. One marker is selected and shown in the inspector." width={960} height={540} style={{width: '100%', height: 'auto'}} />
+
+You can also [add, move and delete markers in the Studio](/docs/studio/markers).
+
+## Props
+
+### `frame`
+
+The frame to mark. Must be a finite number.
+
+Inside a [`<Sequence>`](/docs/sequence), the frame is relative to the start of that sequence, like the value of [`useCurrentFrame()`](/docs/use-current-frame).  
+A marker that lies outside of the duration of the composition is not displayed.
+
+A marker is displayed while it is mounted. Place it at the top level of your composition to always display it.
+
+### `name?`
+
+A label that is displayed next to the marker.
+
+### `color?`
+
+The color of the marker. Accepts any CSS color. Defaults to `#f5a623`.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering serverSideRendering player studio hideServers />
+
+## See also
+
+- [Source code for this component](https://github.com/remotion-dev/remotion/blob/main/packages/core/src/Marker.tsx)
+- [Markers in the Studio](/docs/studio/markers)
+- [`<Sequence>`](/docs/sequence)

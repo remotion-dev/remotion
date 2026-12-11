@@ -55,9 +55,9 @@ const toCodemodValue = (value: unknown): CodemodValue => {
 };
 
 /**
- * Translates a Studio insertion request for text, a solid, asset or component into
- * an element for `addElement()`. SVG markup and compositions keep using the
- * dedicated insertion pipeline.
+ * Translates a Studio insertion request for text, a solid, asset, component or
+ * marker into an element for `addElement()`. SVG markup and compositions keep using
+ * the dedicated insertion pipeline.
  */
 export const createElementFromInsertable = ({
 	element,
@@ -104,6 +104,16 @@ export const createElementFromInsertable = ({
 			component: 'Track',
 			importPath: 'remotion',
 			props: from === null ? {} : {from},
+		});
+	} else if (element.type === 'marker') {
+		inner = createElement({
+			component: 'Marker',
+			importPath: 'remotion',
+			props: {
+				frame: from ?? 0,
+				...(element.name === null ? {} : {name: element.name}),
+				...(element.color === null ? {} : {color: element.color}),
+			},
 		});
 	} else if (element.type === 'solid') {
 		inner = createElement({

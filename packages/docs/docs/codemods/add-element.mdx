@@ -80,7 +80,7 @@ An in-memory [`CodemodProject`](/docs/codemods#project-model). The input project
 
 The element to insert, created with [`createElement()`](/docs/codemods/create-element), or an `AddElementDescriptor` (from v4.0.544).
 
-Descriptors support `solid`, `text`, `asset`, `component`, `track`, `svg`, and `composition` types. SVG and composition descriptors require a `composition` target.
+Descriptors support `solid`, `text`, `asset`, `component`, `track`, `marker`, `svg`, and `composition` types. SVG and composition descriptors require a `composition` target.
 
 ```ts twoslash title="add-asset.ts"
 import {addElement, type CodemodProject} from '@remotion/codemods';
@@ -99,11 +99,11 @@ const result = addElement({
 
 #### type
 
-The descriptor kind. Use `'asset'` for media, `'component'` for a named component import, `'solid'` for a gray rectangle, `'text'` for editable text, or `'track'` for an empty Track. `'svg'` converts SVG markup; `'composition'` inserts another registered composition.
+The descriptor kind. Use `'asset'` for media, `'component'` for a named component import, `'solid'` for a gray rectangle, `'text'` for editable text, or `'track'` for an empty Track. `'svg'` converts SVG markup; `'composition'` inserts another registered composition. From v4.0.550, `'marker'` inserts a [`<Marker>`](/docs/marker), like [`addMarker()`](/docs/codemods/add-marker).
 
 #### position
 
-An `{x, y}` canvas position, or `null`. Empty Track descriptors require `null`.
+An `{x, y}` canvas position, or `null`. Empty Track and marker descriptors require `null`.
 
 #### assetType
 
@@ -143,7 +143,11 @@ The font size for a text descriptor.
 
 #### color
 
-The CSS text color.
+The CSS text color. For a marker descriptor, the color of the marker or `null`.
+
+#### name
+
+The label of a marker descriptor, or `null`.
 
 #### componentName
 
@@ -213,7 +217,7 @@ A [file-backed source environment](/docs/codemods#file-backed-sources) to use in
 
 ### from?<AvailableFrom v="4.0.544" />
 
-Start frame for an element descriptor. Must be a nonnegative integer. Defaults to `null`. A Solid gets a Sequence wrapper; other descriptors receive their timing through their supported props.
+Start frame for an element descriptor. Must be a nonnegative integer. Defaults to `null`. A Solid gets a Sequence wrapper; other descriptors receive their timing through their supported props. A marker descriptor uses it as its `frame`, or `0` if `null`.
 
 ### wrapInSequence?<AvailableFrom v="4.0.544" />
 

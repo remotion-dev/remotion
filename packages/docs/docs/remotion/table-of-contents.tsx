@@ -126,6 +126,10 @@ export const TableOfContents: React.FC = () => {
 					<strong>{'<Loop>'}</strong>
 					<div>Play some content repeatedly</div>
 				</TOCItem>
+				<TOCItem link="/docs/marker">
+					<strong>{'<Marker>'}</strong>
+					<div>Annotate a frame on the Studio timeline</div>
+				</TOCItem>
 				<TOCItem link="/docs/measure-spring">
 					<strong>measureSpring()</strong>
 					<div>Determine the duration of a spring</div>

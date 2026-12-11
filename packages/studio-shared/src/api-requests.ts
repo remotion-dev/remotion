@@ -1303,6 +1303,12 @@ export type InsertableCompositionElement =
 			position: null;
 	  }
 	| {
+			type: 'marker';
+			name: string | null;
+			color: string | null;
+			position: null;
+	  }
+	| {
 			type: 'text';
 			text: string;
 			fontSize: number;

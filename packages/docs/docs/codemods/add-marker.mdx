@@ -1,0 +1,98 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-codemods-add-marker.png
+title: 'addMarker()'
+crumb: '@remotion/codemods'
+---
+
+# addMarker()<AvailableFrom v="4.0.550" />
+
+Inserts a [`<Marker>`](/docs/marker) into a composition component or relative to an existing node, and adds its import.
+
+:::warning
+
+_Draft API_: This API is experimental and may change.
+
+:::
+
+```ts twoslash title="add-marker.ts"
+import {addMarker, type CodemodProject} from '@remotion/codemods';
+
+declare const project: CodemodProject;
+
+const result = addMarker({
+  project,
+  frame: 45,
+  name: 'Fix typo',
+  target: {
+    type: 'composition',
+    compositionFile: 'src/Root.tsx',
+    compositionId: 'MyComposition',
+  },
+});
+
+console.log(result.changes);
+console.log(result.insertedNode);
+```
+
+This example appends `<Marker frame={45} name="Fix typo" />` to the component of `MyComposition`.
+
+## Options
+
+### project
+
+An in-memory [`CodemodProject`](/docs/codemods#project-model). The input project is not mutated.
+
+### frame
+
+The [`frame`](/docs/marker#frame) to mark. Must be a finite number.
+
+### name?
+
+The [`name`](/docs/marker#name) of the marker. Defaults to `null`, which omits the prop.
+
+### color?
+
+The [`color`](/docs/marker#color) of the marker. Must not be an empty string. Defaults to `null`, which omits the prop.
+
+### target
+
+Where to insert the marker. Accepts the `composition`, `component`, `inside`, `before` and `after` targets of [`addElement()`](/docs/codemods/add-element#target).
+
+A marker inserted `inside` a [`<Sequence>`](/docs/sequence) is relative to the start of that sequence.
+
+### prettierConfigOverride?
+
+Formatting options for generated source. Defaults to `null`, which follows the existing source style.
+
+## Return value
+
+An object with the following properties.
+
+### changes
+
+An array of `{filePath, previousContents, nextContents}` file changes.
+
+### nodePathRemappings
+
+An array of `{filePath, oldNodePath, newNodePath}` mappings. A `null` old path indicates an insertion. See [node references](/docs/codemods#node-references).
+
+### insertedNode
+
+The reference of the inserted `<Marker>`. Pass it to [`updateMarker()`](/docs/codemods/update-marker) or [`deleteMarkers()`](/docs/codemods/delete-markers).
+
+## Errors
+
+Throws when an option is invalid, the target cannot be resolved, or the composition component cannot receive content. Failed edits leave the input project unchanged.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs bun serverlessFunctions clientSideRendering serverSideRendering player studio />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/codemods/src/add-marker.ts)
+- [`<Marker>`](/docs/marker)
+- [`getMarkers()`](/docs/codemods/get-markers)
+- [`updateMarker()`](/docs/codemods/update-marker)
+- [`deleteMarkers()`](/docs/codemods/delete-markers)
+- [`addElement()`](/docs/codemods/add-element)
