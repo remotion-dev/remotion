@@ -83,6 +83,10 @@ import {
 	isSequenceDuplicationPending,
 } from './Timeline/duplicate-selected-timeline-item';
 import {createTrackLookupForNodePathInfo} from './Timeline/find-track-for-node-path-info';
+import {
+	getKeyframeContextName,
+	getSelectionCallbackRange,
+} from './Timeline/get-keyframe-context-name';
 import {getCurrentFrame} from './Timeline/imperative-state';
 import {parseKeyframeFieldFromNodePath} from './Timeline/parse-keyframe-field-from-node-path';
 import {
@@ -227,9 +231,9 @@ const resolveAssetPath = ({
 };
 
 const WebMcpSelectionSync: FC<{
-	readonly currentSelectionRef: MutableRefObject<string | null>;
+	readonly getCurrentSelectionRef: MutableRefObject<() => string | null>;
 	readonly selectedSequenceRef: MutableRefObject<WebMcpSequence | null>;
-}> = ({currentSelectionRef, selectedSequenceRef}) => {
+}> = ({getCurrentSelectionRef, selectedSequenceRef}) => {
 	const {selectedItems} = useTimelineSelection();
 	const selectedItem = selectedItems.length === 1 ? selectedItems[0] : null;
 	const sourceTrack = useTrackForSelection(selectedItem);
@@ -255,7 +259,8 @@ const WebMcpSelectionSync: FC<{
 	);
 	const currentStack = track?.sequence.getStack() ?? null;
 	const currentResolvedLocation = stack === currentStack ? location : null;
-	const currentSelection = useMemo(() => {
+	const propStatuses = useContext(Internals.VisualModePropStatusesRefContext);
+	getCurrentSelectionRef.current = () => {
 		if (
 			selectedItems.length !== 1 ||
 			selectedItem === null ||
@@ -282,15 +287,7 @@ const WebMcpSelectionSync: FC<{
 		} else if (selectedItem.type === 'sequence-effect-prop') {
 			name = `Effect property "${selectedItem.key}"`;
 		} else {
-			const field = parseKeyframeFieldFromNodePath(
-				selectedItem.nodePathInfo.auxiliaryKeys,
-			);
-			name =
-				field?.type === 'sequence'
-					? `Property "${field.fieldKey}"`
-					: field?.type === 'effect'
-						? `Effect property "${field.fieldKey}"`
-						: null;
+			name = getKeyframeContextName(selectedItem, track, propStatuses.current);
 		}
 
 		return formatContextForAgents({
@@ -298,8 +295,8 @@ const WebMcpSelectionSync: FC<{
 			name,
 			root: window.remotion_cwd,
 		});
-	}, [currentResolvedLocation, selectedItem, selectedItems.length, track]);
-	currentSelectionRef.current = currentSelection;
+	};
+
 	selectedSequenceRef.current =
 		track === null ? null : serializeSequence(track);
 
@@ -333,7 +330,7 @@ export const WebMcp: FC = () => {
 	const commitGuide = useCommitGuide();
 	const removeGuide = useRemoveGuide();
 	const updateGuidePosition = useUpdateGuidePosition();
-	const currentSelectionRef = useRef<string | null>(null);
+	const getCurrentSelectionRef = useRef<() => string | null>(() => null);
 	const selectedSequenceRef = useRef<WebMcpSequence | null>(null);
 	const {canvasContent, compositions, folders} = useContext(
 		Internals.CompositionManager,
@@ -2180,7 +2177,7 @@ export const WebMcp: FC = () => {
 								target?.type === 'timeline'
 									? getCurrentFrame()
 									: (target?.state.frame ?? 0),
-							currentSelection: currentSelectionRef.current,
+							currentSelection: getCurrentSelectionRef.current(),
 							currentContent: currentContentRef.current,
 							selectionType:
 								selectedItems.length === 1 ? selectedItems[0].type : null,
@@ -2190,8 +2187,8 @@ export const WebMcp: FC = () => {
 									return {type: item.type, guideId: item.guideId};
 								}
 
-								const sequenceId =
-									findTrack(item.nodePathInfo)?.sequence.id ?? null;
+								const track = findTrack(item.nodePathInfo);
+								const sequenceId = track?.sequence.id ?? null;
 								switch (item.type) {
 									case 'sequence':
 									case 'sequence-all-effects':
@@ -2211,6 +2208,14 @@ export const WebMcp: FC = () => {
 										const field = parseKeyframeFieldFromNodePath(
 											item.nodePathInfo.auxiliaryKeys,
 										);
+										const range = track
+											? getSelectionCallbackRange(
+													item,
+													track,
+													field,
+													propStatusesRef.current,
+												)
+											: null;
 										const fieldKey = field?.fieldKey ?? null;
 										const effectIndex =
 											field?.type === 'effect' ? field.effectIndex : null;
@@ -2221,6 +2226,7 @@ export const WebMcp: FC = () => {
 													fieldKey,
 													effectIndex,
 													frame: item.frame,
+													callbackFrame: range?.from ?? null,
 												}
 											: {
 													type: item.type,
@@ -2229,6 +2235,8 @@ export const WebMcp: FC = () => {
 													effectIndex,
 													fromFrame: item.fromFrame,
 													toFrame: item.toFrame,
+													fromCallbackFrame: range?.from ?? null,
+													toCallbackFrame: range?.to ?? null,
 													segmentIndex: item.segmentIndex,
 												};
 									}
@@ -3010,7 +3018,7 @@ export const WebMcp: FC = () => {
 
 	return (
 		<WebMcpSelectionSync
-			currentSelectionRef={currentSelectionRef}
+			getCurrentSelectionRef={getCurrentSelectionRef}
 			selectedSequenceRef={selectedSequenceRef}
 		/>
 	);

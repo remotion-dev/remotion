@@ -32,7 +32,7 @@ const createStudioTimelineCalculator = (): TimelineCalculator => {
 			const media = track.sequence;
 			if (
 				(media.type !== 'audio' && media.type !== 'video') ||
-				(!media.controls && typeof media.runtimeVolume !== 'function')
+				(!media.controls && media.runtimeVolume === null)
 			)
 				return track;
 			const ancestors: TSequence[] = [];

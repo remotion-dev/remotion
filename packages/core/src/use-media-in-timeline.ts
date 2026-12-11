@@ -1,4 +1,4 @@
-import {useCallback, useContext, useMemo} from 'react';
+import {useCallback, useContext, useMemo, useState} from 'react';
 import {
 	Html5MediaTrimContext,
 	type LoopVolumeCurveBehavior,
@@ -7,6 +7,7 @@ import {
 import type {LoopDisplay, TSequence} from './CompositionManager.js';
 import {getAssetDisplayName} from './get-asset-file-name.js';
 import {getTimelineDuration} from './get-timeline-duration.js';
+import {createRuntimeValueStore} from './runtime-value-store.js';
 import {
 	SequenceOutlineContext,
 	SequenceOutlineInternals,
@@ -14,6 +15,7 @@ import {
 import {SequenceContext} from './SequenceContext.js';
 import {SequenceRegistrationContext} from './SequenceManager.js';
 import {TimelineTrackContext} from './timeline-track-context.js';
+import {useIsomorphicLayoutEffect} from './use-isomorphic-layout-effect.js';
 import {useRemotionEnvironment} from './use-remotion-environment.js';
 import {useSequenceRegistration} from './use-sequence-registration.js';
 import {useVideoConfig} from './use-video-config.js';
@@ -116,6 +118,12 @@ export const useMediaInTimelineRegistration = ({
 	const mediaStartsAt = useMediaStartsAt();
 	const canvasOutlinesEnabled = useContext(SequenceOutlineContext);
 	const {isStudio} = useRemotionEnvironment();
+	const [volumeStore] = useState(() => createRuntimeValueStore({volume}));
+	useIsomorphicLayoutEffect(() => {
+		if (isStudio && volumeStore.store.getSnapshot().volume !== volume) {
+			volumeStore.setSnapshot({volume});
+		}
+	}, [isStudio, volume, volumeStore]);
 	const stack = getStack();
 	const getStackForRegistration = useCallback(() => stack, [stack]);
 	const automaticOutlineRef = useMemo(
@@ -168,7 +176,7 @@ export const useMediaInTimelineRegistration = ({
 			startMediaFrom: mediaTrimBefore,
 			mediaFrameAtSequenceZero: mediaTrimBefore * (1 - playbackRate),
 			loopDisplay,
-			runtimeVolume: isStudio ? volume : null,
+			runtimeVolume: isStudio ? volumeStore.store : null,
 			loopVolumeCurveBehavior,
 			playbackRate,
 			sequencePlaybackRate: 1,
@@ -196,7 +204,7 @@ export const useMediaInTimelineRegistration = ({
 		postmountDisplay,
 		loopDisplay,
 		isStudio,
-		volume,
+		volumeStore,
 		loopVolumeCurveBehavior,
 		documentationLink,
 		finalDisplayName,

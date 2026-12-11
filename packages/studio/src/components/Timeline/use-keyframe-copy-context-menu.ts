@@ -4,8 +4,7 @@ import {formatContextForAgents} from '../../helpers/format-file-location';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {createTrackLookupForNodePathInfo} from './find-track-for-node-path-info';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
-import {getVolumeKeyframeAtDisplayFrame} from './get-timeline-keyframes';
-import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
+import {getKeyframeContextName} from './get-keyframe-context-name';
 import {useTimelineKeyframeTracksRef} from './TimelineKeyframeTracksContext';
 import {
 	getTimelineSelectionKey,
@@ -13,10 +12,6 @@ import {
 	type useTimelineKeyframeSelection,
 } from './TimelineSelection';
 import {getOriginalLocationFromStack} from './TimelineStack/get-stack';
-import {
-	getStudioSequencePropStatus,
-	getTrackVolumeKeyframeRanges,
-} from './volume-callback-keyframes';
 
 export const useKeyframeCopyContextMenu = ({
 	onSelect,
@@ -54,51 +49,11 @@ export const useKeyframeCopyContextMenu = ({
 					return [];
 				}
 
-				const field = parseKeyframeFieldFromNodePath(
-					item.nodePathInfo.auxiliaryKeys,
-				);
 				const track = findTrack(item.nodePathInfo);
 				const stack = track?.sequence.getStack();
-				if (!field || !track || !stack) {
-					return [];
-				}
-
-				const property =
-					field.type === 'effect' ? 'Effect property' : 'Property';
-				let timing =
-					item.type === 'keyframe'
-						? `keyframe at frame ${item.frame}`
-						: `easing from frame ${item.fromFrame} to ${item.toFrame}`;
-				if (field.type === 'sequence' && field.fieldKey === 'volume') {
-					const ranges = getTrackVolumeKeyframeRanges(track.sequence);
-					const status = getStudioSequencePropStatus(
-						propStatuses.current,
-						item.nodePathInfo.sequenceSubscriptionKey,
-						field.fieldKey,
-						ranges,
-					);
-					if (
-						ranges &&
-						status?.status === 'keyframed' &&
-						status.keyframeSyntax === 'frame-callback'
-					) {
-						if (item.type === 'keyframe') {
-							const point = getVolumeKeyframeAtDisplayFrame(
-								item.frame,
-								ranges(),
-								status,
-							);
-							if (point) timing += ` (callback frame ${point.frame})`;
-						} else {
-							const from = status.keyframes[item.segmentIndex];
-							const to = status.keyframes[item.segmentIndex + 1];
-							if (from && to)
-								timing += ` (callback frames ${from.frame} to ${to.frame})`;
-						}
-					}
-				}
-
-				return [{name: `${property} "${field.fieldKey}", ${timing}`, stack}];
+				if (!track || !stack) return [];
+				const name = getKeyframeContextName(item, track, propStatuses.current);
+				return name ? [{name, stack}] : [];
 			});
 
 			const getContext = async () => {

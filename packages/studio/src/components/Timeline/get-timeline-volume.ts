@@ -17,6 +17,30 @@ export type TimelineVolume =
 			}[];
 	  };
 
+export const equalTimelineVolume = (
+	a: TimelineVolume,
+	b: TimelineVolume,
+): boolean => {
+	if (a === b) return true;
+	if (a.type === 'constant' && b.type === 'constant')
+		return a.value === b.value;
+	if (a.type === 'sampled' && b.type === 'sampled') {
+		return (
+			a.samples.length === b.samples.length &&
+			a.samples.every((v, i) => v === b.samples[i])
+		);
+	}
+
+	return (
+		a.type === 'linear' &&
+		b.type === 'linear' &&
+		a.points.length === b.points.length &&
+		a.points.every(
+			(p, i) => p.frame === b.points[i].frame && p.value === b.points[i].value,
+		)
+	);
+};
+
 export const getTimelineVolume = ({
 	volume,
 	volumeKeyframeRanges,

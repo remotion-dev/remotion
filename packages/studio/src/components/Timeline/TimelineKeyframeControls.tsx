@@ -607,7 +607,7 @@ export const TimelineKeyframeControls: React.FC<{
 	);
 
 	const onPrevious = useCallback(
-		(e: React.PointerEvent<HTMLButtonElement>) => {
+		(e: React.SyntheticEvent<HTMLButtonElement>) => {
 			e.stopPropagation();
 			if (previousDisplayFrame !== null) {
 				seekToDisplayFrame(previousDisplayFrame, 'fit-left');
@@ -617,7 +617,7 @@ export const TimelineKeyframeControls: React.FC<{
 	);
 
 	const onNext = useCallback(
-		(e: React.PointerEvent<HTMLButtonElement>) => {
+		(e: React.SyntheticEvent<HTMLButtonElement>) => {
 			e.stopPropagation();
 			if (nextDisplayFrame !== null) {
 				seekToDisplayFrame(nextDisplayFrame, 'fit-right');
@@ -627,7 +627,7 @@ export const TimelineKeyframeControls: React.FC<{
 	);
 
 	const onToggleKeyframe = useCallback(
-		async (e: React.PointerEvent<HTMLButtonElement>) => {
+		async (e: React.SyntheticEvent<HTMLButtonElement>) => {
 			e.stopPropagation();
 			if (
 				!clientId ||
@@ -786,9 +786,42 @@ export const TimelineKeyframeControls: React.FC<{
 		],
 	);
 
-	const previousDisabled = previousDisplayFrame === null;
-	const nextDisabled = nextDisplayFrame === null;
+	return (
+		<KeyframeButtons
+			mode={mode}
+			previousDisabled={previousDisplayFrame === null}
+			nextDisabled={nextDisplayFrame === null}
+			showNavigationButtons={showNavigationButtons}
+			toggleDisabled={!canToggleKeyframe || !clientId}
+			hasKeyframeAtCurrentFrame={hasKeyframeAtCurrentFrame}
+			onPrevious={onPrevious}
+			onNext={onNext}
+			onToggleKeyframe={onToggleKeyframe}
+		/>
+	);
+};
 
+const KeyframeButtonsUnmemoized = ({
+	mode,
+	previousDisabled,
+	nextDisabled,
+	showNavigationButtons,
+	toggleDisabled,
+	hasKeyframeAtCurrentFrame,
+	onPrevious,
+	onNext,
+	onToggleKeyframe,
+}: {
+	readonly mode: TimelineKeyframeControlsMode;
+	readonly previousDisabled: boolean;
+	readonly nextDisabled: boolean;
+	readonly showNavigationButtons: boolean;
+	readonly toggleDisabled: boolean;
+	readonly hasKeyframeAtCurrentFrame: boolean;
+	readonly onPrevious: React.ReactEventHandler<HTMLButtonElement>;
+	readonly onNext: React.ReactEventHandler<HTMLButtonElement>;
+	readonly onToggleKeyframe: React.ReactEventHandler<HTMLButtonElement>;
+}) => {
 	const previousStyle = useMemo(
 		(): React.CSSProperties => ({
 			...navButtonStyle,
@@ -812,9 +845,9 @@ export const TimelineKeyframeControls: React.FC<{
 	const diamondStyle = useMemo(
 		(): React.CSSProperties => ({
 			...diamondButtonStyle,
-			opacity: canToggleKeyframe && clientId ? 1 : 0.35,
+			opacity: toggleDisabled ? 0.35 : 1,
 		}),
-		[canToggleKeyframe, clientId],
+		[toggleDisabled],
 	);
 
 	const diamondColor = hasKeyframeAtCurrentFrame ? BLUE : LIGHT_TEXT;
@@ -844,6 +877,9 @@ export const TimelineKeyframeControls: React.FC<{
 					style={previousStyle}
 					disabled={previousDisabled}
 					onPointerDown={previousDisabled ? undefined : onPrevious}
+					onClick={(event) => {
+						if (event.detail === 0) onPrevious(event);
+					}}
 					aria-label="Previous keyframe"
 				>
 					<svg width="14" height="14" viewBox="0 0 10 10" style={svgStyle}>
@@ -863,10 +899,11 @@ export const TimelineKeyframeControls: React.FC<{
 					className={
 						mode === 'inspector' ? FOCUS_VISIBLE_ONLY_CLASS_NAME : undefined
 					}
-					disabled={!canToggleKeyframe || !clientId}
-					onPointerDown={
-						canToggleKeyframe && clientId ? onToggleKeyframe : undefined
-					}
+					disabled={toggleDisabled}
+					onPointerDown={toggleDisabled ? undefined : onToggleKeyframe}
+					onClick={(event) => {
+						if (event.detail === 0) onToggleKeyframe(event);
+					}}
 					aria-label={toggleKeyframeLabel}
 				>
 					<TimelineKeyframeDiamondIcon color={diamondColor} size={12} />
@@ -886,6 +923,9 @@ export const TimelineKeyframeControls: React.FC<{
 					style={nextStyle}
 					disabled={nextDisabled}
 					onPointerDown={nextDisabled ? undefined : onNext}
+					onClick={(event) => {
+						if (event.detail === 0) onNext(event);
+					}}
 					aria-label="Next keyframe"
 				>
 					<svg width="14" height="14" viewBox="0 0 10 10" style={svgStyle}>
@@ -896,3 +936,5 @@ export const TimelineKeyframeControls: React.FC<{
 		</div>
 	);
 };
+
+const KeyframeButtons = React.memo(KeyframeButtonsUnmemoized);
