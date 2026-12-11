@@ -8319,7 +8319,7 @@ export const articles = [
 	},
 	{
 		id: 'sdk/security',
-		title: 'Running code of your users',
+		title: 'Security of project code',
 		relativePath: 'docs/sdk/security.mdx',
 		compId: 'articles-docs-sdk-security',
 		crumb: 'SDK',
