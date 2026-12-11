@@ -8265,6 +8265,15 @@ export const articles = [
 		slug: 'sdk/pointer-events-and-selection',
 	},
 	{
+		id: 'sdk/selectable-items',
+		title: 'Selectable items',
+		relativePath: 'docs/sdk/selectable-items.mdx',
+		compId: 'articles-docs-sdk-selectable-items',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/selectable-items',
+	},
+	{
 		id: 'sdk/source-mapping',
 		title: 'Mapping layers to source code',
 		relativePath: 'docs/sdk/source-mapping.mdx',
