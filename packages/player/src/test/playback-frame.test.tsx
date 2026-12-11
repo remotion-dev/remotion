@@ -223,15 +223,24 @@ test('Playback follows RAF timestamps rather than callback execution jitter, and
 		act(() => clock.tick(0, 0.8));
 		expect(player.current!.getCurrentFrame()).toBe(0);
 		for (let i = 1; i <= 600; i++) {
-			const timestamp = (i * 1000) / 60;
+			const timestamp = Math.round((i * 10000) / 60) / 10;
 			act(() => clock.tick(timestamp, timestamp + (i % 2 ? 0.8 : 0.2)));
 			expect(player.current!.getCurrentFrame()).toBe(i - 1);
 			expect(view.getByText(`Frame ${i - 1}`)).toBeTruthy();
 		}
 
-		act(() => clock.tick(10250, 10250.8));
-		expect(player.current!.getCurrentFrame()).toBe(614);
-		expect(view.getByText('Frame 614')).toBeTruthy();
+		act(() => clock.tick(10016.7, 10250.8));
+		expect(player.current!.getCurrentFrame()).toBe(615);
+
+		clock.setTime(10300);
+		act(() => player.current!.seekTo(0));
+		for (let i = 1; i <= 60; i++) {
+			const timestamp = 10300 + Math.round((i * 10000) / 60) / 10;
+			act(() => clock.tick(timestamp, timestamp + 0.4));
+			expect(player.current!.getCurrentFrame()).toBe(i);
+		}
+
+		expect(view.getByText('Frame 60')).toBeTruthy();
 	} finally {
 		cleanup();
 		clock.restore();
@@ -421,7 +430,7 @@ test('Buffering before a delayed endpoint callback holds playback and resumes fr
 		act(() => clock.tick(1034));
 		expect(view.getByText('Frame 29')).toBeTruthy();
 		expect(player.current!.isPlaying()).toBe(true);
-		act(() => clock.tick(1067));
+		act(() => clock.tick(1040, 1290));
 		expect(view.getByText('Frame 29')).toBeTruthy();
 		expect(player.current!.isPlaying()).toBe(false);
 		expect(ended).toHaveBeenCalledTimes(1);
