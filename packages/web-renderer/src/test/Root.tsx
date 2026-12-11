@@ -123,6 +123,7 @@ import {
 	maskImage,
 	maskImageTransformedVisibility,
 	maskImageCulledDescendants,
+	maskImageOverflowHidden,
 } from './fixtures/mask-image';
 import {
 	maskImageLayers,
@@ -477,6 +478,7 @@ export const Root: React.FC = () => {
 				<Composition {...maskImage} />
 				<Composition {...maskImageTransformedVisibility} />
 				<Composition {...maskImageCulledDescendants} />
+				<Composition {...maskImageOverflowHidden} />
 				<Composition {...mixBlendModeAllModes} />
 				<Composition {...mixBlendModeGroups} />
 				<Composition {...maskImageUrl} />
