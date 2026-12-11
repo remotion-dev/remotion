@@ -6,81 +6,66 @@ crumb: 'Remotion Studio'
 
 # Markers<AvailableFrom v="4.0.550" />
 
-Markers annotate a frame or a range of frames on the timeline of the [Remotion Studio](/docs/studio).
-Use them for review comments and TODOs, or to queue up tasks for an agent.
+You can add markers to the timeline to keep notes of what's happening at a specific time.  
+Agents and other people you share your Remotion project with can see markers too.
 
-<img src="/img/studio-markers.png" alt="Three markers on the timeline ruler of the Remotion Studio. One marker is selected and shown in the inspector." width={960} height={540} style={{width: '100%', height: 'auto'}} />
-
-Each marker is a [`<Marker>`](/docs/marker) element in your code. Markers are not part of the rendered video.
+Markers are also saved to your codebase as [`<Marker>`](/docs/marker) elements.
 
 ## Add a marker
 
-Move the playhead to the frame that you want to mark. Then do one of the following:
+Move the playhead to the frame that you want to mark.  
+Then press <kbd>M</kbd>, or right-click on the timeline ticks to add a marker.
 
-- Press <kbd>M</kbd>.
-- Select <strong>View</strong> → <strong>Add Marker</strong> in the menu.
-- Select <strong>Add marker</strong> in the <strong>Actions</strong> section of the inspector. This section is shown while nothing is selected.
+## Colors
 
-To mark another frame, right-click the timeline ruler at that frame and release to open the menu. Select <strong>Add marker</strong>. The menu shows the current [keyboard shortcuts](/docs/studio/shortcuts) for <strong>In Point</strong>, <strong>Out Point</strong> and <strong>Add marker</strong>. Pressing a shortcut applies the action at the playhead.
+You can give markers different colors.  
+To quickly change a color, right-click a marker and select one of the presets.  
+In the Inspector of a marker, you can also give it an arbitrary color.
 
-To draw a range, hold the right mouse button on an empty part of the ruler and drag left or right. The playhead follows the pointer and the ruler previews the range. Release to save both endpoints as one marker, or press <kbd>Esc</kbd> to discard the preview.
+## Multi-selection
 
-<img src="/img/studio-markers-add.png" alt="The timeline ruler’s context menu with In Point and Out Point above Add marker." width={960} height={300} style={{width: '100%', height: 'auto'}} />
+In the [Studio](/docs/studio), hold <kbd>Shift</kbd> or <kbd>Cmd/Ctrl</kbd> while clicking to select multiple markers.  
+You can move and delete multiple markers at once.
 
-The Studio adds a `<Marker>` to the component of the composition and selects the new marker.
+## Range markers
 
-## Edit a marker
+By default, a marker is positioned at a specific time in a timeline.  
+You can give a marker also a duration, so it spans a range in your timeline.
 
-Hover over a marker to see its note and timecode. Click it to select it in the inspector. The playhead stays at its current frame.
+To convert a marker to a range marker, right-click it and select "Convert to range".  
+You can then drag either end.
 
-- Edit **Text** to leave a note, such as a review comment. Studio saves the note as the marker’s JSX children.
-- Change <strong>Frame</strong> to mark a different frame.
-- Set <strong>Duration</strong> to the number of frames to mark. A one-frame marker appears as a single flag. For a longer marker, a translucent band connects the flags at its first and last frames.
-- To extend a one-frame marker by one frame, right-click it and choose <strong>Convert to range</strong>. You can then drag either edge to resize it.
-- Right-click a marker and choose a preset from <strong>Color</strong>. To color several markers together, select them first and right-click one of them. For a custom color, use <strong>Color</strong> in the inspector.
+## Drawing a range marker
 
-## Move and resize markers
-
-Drag a one-frame marker to change its `frame`. For a range, where you drag determines what changes.
-
-- Drag the left edge to change `frame` and `durationInFrames` together. The last marked frame stays fixed.
-- Drag the right edge to change `durationInFrames`. The first marked frame stays fixed.
-- Drag the band between the edges to move the whole range and preserve its duration.
-
-Dragging either edge down to a single frame turns the range into a point marker.
-
-Hold <kbd>Shift</kbd> or <kbd>Cmd/Ctrl</kbd> while clicking to select multiple markers. Drag a selected point or band to move them together. Dragging an edge resizes that marker alone. Press <kbd>Esc</kbd> while dragging to cancel.
-
-Studio can drag a marker only when the props that gesture changes are static values in your code.
-
-## Delete markers
-
-Select one or more markers and press <kbd>Backspace</kbd>.  
-You can also right-click a marker and choose <strong>Delete</strong>, or select <strong>Delete</strong> in the inspector.
+Right-click the timeline ticks and drag to set a range marker.  
+If the start point is close to the playhead, it is magnetic to it, so place the playhead first for precision.  
+As you drag, you also seek, so you can also precisely find the end point. Release the mouse at your desired end point.
 
 ## Undo
 
-Each change is saved to your code. Press <kbd>Cmd/Ctrl</kbd>+<kbd>Z</kbd> to undo it.
+Since each change is saved to your code, regular undo and redo rules apply.  
+Press <kbd>Cmd/Ctrl</kbd>+<kbd>Z</kbd> to undo it.
 
-## Work through markers with an agent
+## Agentically
 
-Markers are code, so a coding agent can read them and remove them once they are resolved.  
-Leave markers where something needs to change, then ask the agent to work through them:
+Agents have 2 ways to see markers:
 
-<SuggestedPrompt prompt="Work through the markers in my composition one by one. Remove each marker once it is resolved." />
+- By seeing them in the code as [`<Marker>`](/docs/marker) instances
+- If you agent supports it, they can get a list through [WebMCP](/docs/agents/webmcp).
 
-An agent that controls the Studio through [WebMCP](/docs/agents/webmcp) can use [`get_markers`](/docs/agents/webmcp#get_markers), [`add_marker`](/docs/agents/webmcp#add_marker), [`select_marker`](/docs/agents/webmcp#select_marker), [`remove_marker`](/docs/agents/webmcp#remove_marker) and [`clear_markers`](/docs/agents/webmcp#clear_markers).
+This is useful because you can leave multiple markers and ask your agent to remove them in a loop
 
-## Edit markers programmatically
+<SuggestedPrompt prompt="/remotion-best-practices Keep resolving my comments until no markers are left" />
 
-- [`addMarker()`](/docs/codemods/add-marker), [`getMarkers()`](/docs/codemods/get-markers), [`updateMarker()`](/docs/codemods/update-marker) and [`deleteMarkers()`](/docs/codemods/delete-markers) from `@remotion/codemods` edit the markers in source code.
-- [`getEditorMarkers()`](/docs/sdk/get-editor-markers) from `@remotion/sdk` lists the markers of a mounted composition in a custom editor.
+## Programmatically
 
-## Availability
+Each marker is just a [`<Marker>`](/docs/marker) instance in the code.  
+You can define the time, duration, color and content of a marker in the code.  
+The props should have hardcoded values, otherwise interactivity in the Studio may be disabled.
 
-Stills have no timeline ruler, so markers are not shown for them.
+## SDK
 
-Adding, moving, resizing and deleting markers changes your code. These actions are unavailable while the Studio server is disconnected and in a [read-only Studio](/docs/studio/deploy-static). Existing markers stay visible.
+Our [SDK](/docs/sdk) can also get markers through [`getEditorMarkers()`](/docs/sdk/get-editor-markers) and edit them through [`addMarker()`](/docs/codemods/add-marker), [`getMarkers()`](/docs/codemods/get-markers), [`updateMarker()`](/docs/codemods/update-marker) and [`deleteMarkers()`](/docs/codemods/delete-markers) from `@remotion/codemods`.
 
 ## See also
 

@@ -24,7 +24,7 @@ const [marker] = getMarkers({project, filePath: 'src/Video.tsx'});
 const result = updateMarker({
   project,
   marker,
-  frame: 60,
+  from: 60,
   children: 'Resolved',
   color: null,
 });
@@ -44,9 +44,9 @@ An in-memory [`CodemodProject`](/docs/codemods#project-model). The input project
 
 A [`NodeReference`](/docs/codemods#node-references) of a `<Marker>`, obtained from [`getMarkers()`](/docs/codemods/get-markers) or [`addMarker()`](/docs/codemods/add-marker). It contains `filePath` and `nodePath`.
 
-### frame?
+### from?
 
-The new [`frame`](/docs/marker#frame). Must be a finite number. Omit it to keep the current frame.
+The marker’s new [start frame](/docs/marker#from), relative to its enclosing sequence. Must be a finite number.
 
 ### durationInFrames?
 
@@ -64,7 +64,7 @@ The new [text note](/docs/marker#children). Pass `null` to clear the note or omi
 
 The new [`color`](/docs/marker#color). Must not be an empty string. Pass `null` to remove the prop. Omit it to keep the current color.
 
-Specify at least one of `frame`, `durationInFrames`, `name`, `children` and `color`.
+Specify at least one of `from`, `durationInFrames`, `name`, `children` and `color`.
 
 ### prettierConfigOverride?
 

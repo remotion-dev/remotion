@@ -1430,7 +1430,7 @@ If the guide is selected, selection moves to the next guide in the same orientat
 
 ### `get_markers`<AvailableFrom v="4.0.550" />
 
-Returns the [`<Marker>`](/docs/marker) elements mounted in the current composition, ordered by frame. Markers annotate a frame or a range of frames, for example with a review comment or a TODO. Available in all four Studio modes. Both lists are empty when no composition is open.
+Returns the current composition’s [markers](/docs/marker), ordered by start frame. Additions and removals appear immediately. If an edit fails, the list reflects the rollback. Available in all four Studio modes. The list is empty when no composition is open.
 
 ```ts title="Input"
 {
@@ -1442,7 +1442,7 @@ Returns the [`<Marker>`](/docs/marker) elements mounted in the current compositi
   currentContent: CurrentContent | null;
   markers: Array<{
     markerId: string;
-    frame: number;
+    from: number;
     durationInFrames: number;
     name: string | null;
     children: string | null;
@@ -1451,25 +1451,18 @@ Returns the [`<Marker>`](/docs/marker) elements mounted in the current compositi
     selectable: boolean;
     selected: boolean;
   }>;
-  pendingMarkers: Array<{
-    frame: number;
-    durationInFrames: number;
-    name: string | null;
-    children: string | null;
-    color: string;
-  }>;
 }
 ```
 
 #### `markers`
 
-The mounted markers, including markers whose entire range falls outside the composition. The ruler shows the portion of each range that overlaps the composition.
+Includes markers whose entire range falls outside the composition. The ruler shows the portion of each range that overlaps the composition.
 
 ##### `markerId`
 
-The identifier to pass to `select_marker` and `remove_marker`. A marker gets a new ID when it remounts, so read the markers again after an edit.
+The identifier to pass to `select_marker` and `remove_marker` once `selectable` is true. A newly added marker keeps its ID when it first appears on the ruler. A later remount can give it a new ID.
 
-##### `frame`
+##### `from`
 
 The marked frame in composition frames. For a marker inside a sequence, the start of that sequence is added.
 
@@ -1501,10 +1494,6 @@ Whether the source of the marker is known. Only selectable markers can be select
 
 Whether the marker is part of the current selection.
 
-#### `pendingMarkers`
-
-Markers that are being added through `add_marker` or the Studio interface and have not mounted yet. A marker leaves this list once it appears in `markers`, or when adding it failed.
-
 ### `select_marker`<AvailableFrom v="4.0.550" />
 
 Selects one marker from the current composition and shows it in the inspector. Replaces the current selection; `null` clears it. The playhead does not move. Available in regular, read-only deployed, and remotion.new when selection is enabled. A detached regular Studio cannot change selection. An unknown marker ID or a marker that is not `selectable` causes an error before the selection changes. Read [`get_selection`](#get_selection) or [`get_markers`](#get_markers) to inspect the result.
@@ -1533,7 +1522,7 @@ Requires a composition with more than one frame and source editing in a connecte
 
 ```ts title="Input"
 {
-  frame: number | null;
+  from: number | null;
   durationInFrames?: number;
   name: string | null;
   children?: string | null;
@@ -1541,7 +1530,7 @@ Requires a composition with more than one frame and source editing in a connecte
 }
 ```
 
-#### `frame`
+#### `from`
 
 Required. A non-negative integer below the composition's duration. `null` marks the current frame.
 
@@ -1568,7 +1557,7 @@ Required. A CSS color. `null` uses the default color `#0b84f3`.
     compositionId: string;
   }
   marker: {
-    frame: number;
+    from: number;
     durationInFrames: number;
     name: string | null;
     children: string | null;
@@ -1577,7 +1566,7 @@ Required. A CSS color. `null` uses the default color `#0b84f3`.
 }
 ```
 
-The output means that the marker was saved to source. It is listed in `pendingMarkers` of `get_markers` until the preview refreshes, and in `markers` afterwards. Once mounted, the new marker replaces the selection. Switching to another composition before that prevents the selection.
+The output means that the marker was saved to source. [`get_markers`](#get_markers) includes it as soon as the edit begins. Studio selects it when its source is available and the same composition is still open.
 
 Invalid inputs cause an error before anything changes. If the marker cannot be added, the tool returns the reason as an error and Studio shows the same notification as for its own action.
 

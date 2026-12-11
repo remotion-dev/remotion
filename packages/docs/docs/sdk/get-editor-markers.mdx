@@ -36,7 +36,7 @@ export const MarkerLayer = () => {
           title={marker.children ?? undefined}
           style={{
             position: 'absolute',
-            left: marker.frame * pixelsPerFrame,
+            left: marker.from * pixelsPerFrame,
             color: marker.color,
           }}
         >
@@ -60,9 +60,9 @@ The `TimelineTrackData[]` of [`controller.timeline`](/docs/sdk/create-editor-con
 
 An array of `EditorMarker` objects, ordered by frame. Each entry has the following properties.
 
-### frame
+### from
 
-The marked frame in composition frames. The start of an enclosing [`<Sequence>`](/docs/sequence) is added. May be fractional or lie outside the composition.
+The marker’s start in composition frames, including offsets, trims and playback rates of enclosing [sequences](/docs/sequence). It may be fractional or lie outside the composition.
 
 ### durationInFrames
 

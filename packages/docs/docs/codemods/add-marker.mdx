@@ -21,8 +21,12 @@ declare const project: CodemodProject;
 
 const result = addMarker({
   project,
-  frame: 45,
+  from: 45,
+  durationInFrames: null,
+  name: null,
   children: 'Fix typo',
+  color: null,
+  prettierConfigOverride: null,
   target: {
     type: 'composition',
     compositionFile: 'src/Root.tsx',
@@ -34,7 +38,7 @@ console.log(result.changes);
 console.log(result.insertedNode);
 ```
 
-This example appends `<Marker frame={45}>Fix typo</Marker>` to the component of `MyComposition`.
+This example appends `<Marker from={45}>Fix typo</Marker>` to the component of `MyComposition`.
 
 ## Options
 
@@ -42,25 +46,25 @@ This example appends `<Marker frame={45}>Fix typo</Marker>` to the component of 
 
 An in-memory [`CodemodProject`](/docs/codemods#project-model). The input project is not mutated.
 
-### frame
+### from
 
-The [`frame`](/docs/marker#frame) to mark. Must be a finite number.
+The marker’s [start frame](/docs/marker#from), relative to its enclosing sequence. Must be a finite number.
 
-### durationInFrames?
+### durationInFrames
 
-The number of frames to mark, including `frame`. Must be a positive integer. Defaults to `1`.
+The number of frames to mark, including `from`. Pass a positive integer, or `null` for a one-frame marker.
 
-### name?
+### name
 
-The [`name`](/docs/marker#name) of the marker. Defaults to `null`, which omits the prop.
+The [`name`](/docs/marker#name) of the marker. Pass `null` to omit the prop.
 
-### children?
+### children
 
-The [text note](/docs/marker#children) to place inside the marker. Defaults to `null`.
+The [text note](/docs/marker#children) to place inside the marker. Pass `null` for a marker without a note.
 
-### color?
+### color
 
-The [`color`](/docs/marker#color) of the marker. Must not be an empty string. Defaults to `null`, which omits the prop.
+The [`color`](/docs/marker#color) of the marker. Pass a non-empty string, or `null` to use the default marker color.
 
 ### target
 
@@ -68,9 +72,9 @@ Where to insert the marker. Accepts the `composition`, `component`, `inside`, `b
 
 A marker inserted `inside` a [`<Sequence>`](/docs/sequence) is relative to the start of that sequence.
 
-### prettierConfigOverride?
+### prettierConfigOverride
 
-Formatting options for generated source. Defaults to `null`, which follows the existing source style.
+Formatting options for generated source. Pass `null` to follow the existing source style.
 
 ## Return value
 

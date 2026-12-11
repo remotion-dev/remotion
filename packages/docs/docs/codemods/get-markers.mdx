@@ -25,7 +25,7 @@ const markers = getMarkers({
 });
 
 for (const marker of markers) {
-  console.log(marker.frame, marker.children);
+  console.log(marker.from, marker.children);
 }
 ```
 
@@ -53,9 +53,9 @@ The matching key in `project.files`.
 
 An opaque path identifying the `<Marker>` in the current source snapshot.
 
-### frame
+### from
 
-The [`frame`](/docs/marker#frame) prop if it is a number literal, otherwise `null`.
+The [`from`](/docs/marker#from) prop if it is a number literal, otherwise `null`.
 
 A frame that is calculated in code is reported as `null`. Use [`getNodeProps()`](/docs/codemods/get-node-props) to inspect it.  
 The frame of a marker inside a [`<Sequence>`](/docs/sequence) is relative to the start of that sequence.

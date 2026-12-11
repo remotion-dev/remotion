@@ -7,9 +7,10 @@ crumb: 'API'
 
 # &lt;Marker&gt;<AvailableFrom v="4.0.550" />
 
-`<Marker>` places a marker on the timeline ruler of the [Remotion Studio](/docs/studio).  
-Use it to annotate a frame or a range of frames, for example with a review comment or a TODO.
-A marker renders nothing and does not affect the rendered video.
+`<Marker>` places a [marker](/docs/studio/markers) on the timeline.  
+It can be visualized in the [Remotion Studio](/docs/studio) and in the [SDK](/docs/sdk).
+
+Agents can also see markers and can work on them.
 
 ## Example
 
@@ -19,8 +20,8 @@ import {AbsoluteFill, Marker} from 'remotion';
 export const MyVideo = () => {
   return (
     <AbsoluteFill>
-      <Marker frame={45}>Fix typo</Marker>
-      <Marker frame={120} durationInFrames={30} color="#ff3b30">
+      <Marker from={45}>Fix typo</Marker>
+      <Marker from={120} durationInFrames={30} color="#ff3b30">
         Trim this pause
       </Marker>
     </AbsoluteFill>
@@ -28,34 +29,26 @@ export const MyVideo = () => {
 };
 ```
 
-This example marks frame 45 and places a red marker across frames 120 through 149.
-
-<img src="/img/studio-markers.png" alt="Three markers on the timeline ruler of the Remotion Studio. One marker is selected and shown in the inspector." width={960} height={540} style={{width: '100%', height: 'auto'}} />
-
-You can also [add, move and delete markers in the Studio](/docs/studio/markers).
-
 ## Props
 
-### `frame`
+### `from`
 
-The frame to mark. Must be a finite number.
+The frame where the marker starts. Must be a finite number.
 
 Inside a [`<Sequence>`](/docs/sequence), the frame is relative to the start of that sequence, like the value of [`useCurrentFrame()`](/docs/use-current-frame).  
 A marker that lies outside of the duration of the composition is not displayed.
 
-A marker is displayed while it is mounted. Place it at the top level of your composition to always display it.
-
 ### `durationInFrames?`
 
-How many frames the marker covers, including its start frame. Must be a positive integer. Defaults to `1`. Longer markers appear as a translucent band in the marker’s color, with a flag at each end. The playback rate of an enclosing sequence scales the range on the composition timeline.
+How many frames the marker covers, including its start frame. Must be a positive integer. Defaults to `1`.
 
 ### `name?`
 
-The marker name shown at the top of the Studio inspector.
+The display name for the marker, shown in the inspector.
 
 ### `children?`
 
-The text note shown above the timecode in the marker tooltip. Pass a string as the JSX children and edit it in the inspector’s **Text** field.
+The text note shown in the tooltip.
 
 ### `color?`
 
