@@ -1,11 +1,16 @@
 ---
 image: https://remotion.media/docs/generated/articles-docs-sdk-effects.png
-title: Adding an effects panel
-sidebar_label: Effects
+title: Effects
 crumb: SDK
 ---
 
-An effect, such as `blur()` from `@remotion/effects`, is placed in the inline `effects` array of a [component that accepts effects](/docs/effects/api), such as `<Img effects={[blur({radius: 8})]} />`. The SDK shows which effects are mounted on a layer. [`@remotion/codemods`](/docs/codemods) writes changes to them into the source code.
+An [effect](/docs/effects), such as a blur, changes the pixels of a layer. In the source code, it is an entry of the `effects` prop of the layer:
+
+```tsx title="src/Video.tsx"
+<Img src="https://example.com/photo.png" effects={[blur({radius: 8})]} />
+```
+
+The SDK reports the effects of each layer, and [`@remotion/codemods`](/docs/codemods) changes them. The SDK has no effects panel and no list of the effects that exist. An application builds both.
 
 :::warning
 
@@ -13,127 +18,130 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 :::
 
-## What is built
+## Showing the effects of a layer
 
-A panel for the selected layer. It lists the effects of the layer with their current values, adds an effect, and changes, reorders and deletes effects.
+Every entry of [`controller.timeline`](/docs/sdk/create-editor-controller#timeline) has the effects of its layer:
 
-## Step 1: Show the effects of a layer
+| Field                                | Contents                                                 |
+| ------------------------------------ | -------------------------------------------------------- |
+| `track.sequence.effects`             | The effects in order, each with a `label` and a `schema` |
+| `track.sequence.effectRuntimeValues` | One store per effect with its current values, or `null`  |
 
-Every track of [`controller.timeline`](/docs/sdk/create-editor-controller#timeline) carries the mounted effects of its layer:
-
-- `track.sequence.effects` lists the effects in order. Each has a `label` and a `schema`.
-- `track.sequence.effectRuntimeValues[i]` is a store with the current values of the effect at the same index. Read it with `getSnapshot()` and listen with `subscribe()`. `effectRuntimeValues` can be `null`.
-- `track.nodePathInfo.supportsEffects` says whether the layer renders effects. `nodePathInfo` is set once the layer is linked to its JSX element with [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths), and is `null` before that.
-
-```tsx title="effects-panel.tsx"
+```tsx twoslash title="effects-list.tsx"
+// @moduleResolution: bundler
 import type {TimelineTrackData} from '@remotion/sdk';
-
-export const EffectsPanel: React.FC<{track: TimelineTrackData}> = ({track}) => {
+import React from 'react';
+// ---cut---
+export const EffectsList: React.FC<{track: TimelineTrackData}> = ({track}) => {
   const {effects, effectRuntimeValues} = track.sequence;
 
   return (
     <ul>
-      {effects.map((effect, i) => (
-        <li key={i}>
-          {effect.label}
-          <EffectFields schema={effect.schema} store={effectRuntimeValues?.[i] ?? null} />
-        </li>
-      ))}
+      {effects.map((effect, i) => {
+        const values = effectRuntimeValues?.[i]?.getSnapshot() ?? {};
+        return (
+          <li key={i}>
+            {effect.label}: {JSON.stringify(values)}
+          </li>
+        );
+      })}
     </ul>
   );
 };
 ```
 
-The `schema` of an effect has the same shape as `sequence.controls.schema`, so the same field components can render the props of a layer and of an effect. `EffectFields` stands for those components.
+The `schema` of an effect has the same shape as the schema of a layer, so the fields from [Editing properties](/docs/sdk/editing-properties) can show the parameters of an effect as well.
 
-## Step 2: Add an effect
+## Adding an effect
 
-The SDK has no list of available effects and no preview images for them. The application keeps its own list, with the name of the export, the import path and default props of each effect.
+[`addEffect()`](/docs/codemods/add-effect) appends an effect to the `effects` prop of a layer and adds its import:
 
-`files` is the project as in [Adding the SDK to your app](/docs/sdk/adding-to-your-app). The snippets below reuse `project`, `absolutePath` and `nodePath`.
+```ts twoslash title="add-blur.ts"
+// @moduleResolution: bundler
+import type {CodemodProject} from '@remotion/codemods';
+import type {TimelineTrackData} from '@remotion/sdk';
+declare const track: TimelineTrackData;
+declare const getProject: () => CodemodProject;
+declare const commit: (project: CodemodProject) => Promise<void>;
+// ---cut---
+import {addEffect, applyCodemodChanges} from '@remotion/codemods';
 
-[`addEffect()`](/docs/codemods/add-effect) appends the effect to the `effects` array of the layer and adds the import:
+export const addBlur = async () => {
+  if (!track.nodePathInfo) {
+    return;
+  }
 
-```ts title="add-blur.ts"
-import {addEffect} from '@remotion/codemods';
+  const project = getProject();
+  const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
+  const result = addEffect({
+    project,
+    node: {filePath: absolutePath, nodePath},
+    importName: 'blur',
+    importPath: '@remotion/effects/blur',
+    props: {radius: 8},
+    wrapInHtmlInCanvas: null,
+  });
 
-if (track.nodePathInfo === null) {
-  throw new Error('The layer is not linked to its JSX element');
-}
-
-const project = {rootDir: '/', files};
-const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
-
-const result = addEffect({
-  project,
-  node: {filePath: absolutePath, nodePath},
-  importName: 'blur',
-  importPath: '@remotion/effects/blur',
-  props: {radius: 8},
-  wrapInHtmlInCanvas: null,
-});
+  await commit(applyCodemodChanges(project, result.changes));
+};
 ```
 
-A layer whose `nodePathInfo.supportsEffects` is `false` does not render effects. For such a layer, pass an object as `wrapInHtmlInCanvas` instead of `null`. The layer is then wrapped in [`<HtmlInCanvas>`](/docs/remotion/html-in-canvas) and the effect is applied to the wrapper. `from` and `durationInFrames` set when the wrapper is shown, and `trimBefore` is passed to it as a prop. `measuredSize` is the rendered size of the element as `{width, height, display, verticalAlign}`. It is used only when the element has no `width` and `height` props in the source. In that case `addEffect()` throws if it is `null`.
+`getProject()` and `commit()` are functions of your application, as in [Turning changes into code](/docs/sdk/applying-changes#example).
 
-Loading the effect needs no install step. At the next compile, [`@remotion/browser-bundler`](/docs/browser-bundler) fetches the new import from the network, and loads `@remotion/*` packages at the same version as `remotion`.
+- **Which effects to offer:** Your application keeps its own list, with the `importName`, the `importPath` and the default `props` of each effect. [`@remotion/effects`](/docs/effects/api) lists the effects of Remotion.
+- **Installing:** The project gets the package of the effect like its other [dependencies](/docs/sdk/dependencies), without an installation step.
+- **Layers that cannot show effects:** If `track.nodePathInfo.supportsEffects` is `false`, pass an object as `wrapInHtmlInCanvas`. The codemod then wraps the layer in an [`<HtmlInCanvas>`](/docs/remotion/html-in-canvas) and applies the effect to the wrapper. See [`addEffect()`](/docs/codemods/add-effect) for its fields.
 
-Store and compile the result as in [Turning changes into code](/docs/sdk/applying-changes). Once the new code is mounted, the effect appears on the canvas and in `track.sequence.effects`.
+## Changing, reordering and deleting effects
 
-## Step 3: Edit, reorder and delete effects
+| Outcome                                | Codemod                                                             |
+| -------------------------------------- | ------------------------------------------------------------------- |
+| Change a parameter                     | [`updateEffectProps()`](/docs/codemods/update-effect-props)         |
+| Add or change keyframes of a parameter | [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes) |
+| Move an effect to another position     | [`reorderEffects()`](/docs/codemods/reorder-effects)                |
+| Delete an effect                       | [`deleteEffects()`](/docs/codemods/delete-effects)                  |
 
-Effects can only be edited in an array that is written inline. For an array such as `effects={myEffects}`, the codemods throw, including `addEffect()`.
+These codemods address an effect by its layer and its position in the `effects` prop:
 
-Each prop of an effect can be written in the source as a literal, as keyframes, or as an expression. [`getNodeProps()`](/docs/codemods/get-node-props) reads this. Its `effects` field has one entry per effect:
-
-- An entry with `canUpdate: false` cannot be edited. The codemods throw for it.
-- An entry with `canUpdate: true` has a status per prop: `static`, `keyframed` or `computed`. A `computed` prop cannot be edited, and `updateEffectProps()` throws for it.
-
-```ts title="effect-statuses.ts"
-import {getNodeProps} from '@remotion/codemods';
-
-const {effects} = getNodeProps({
-  project,
-  node: {filePath: absolutePath, nodePath},
-  keys: [], // Props of the layer. Only its effects are needed here.
-});
-```
-
-These codemods address an effect with an `EffectReference`: the [node reference](/docs/codemods#node-references) of the layer (`{filePath, nodePath}`) plus the `effectIndex` of the effect. `effectIndex` is the position of the effect in the `effects` array in the source. If the array holds only effect calls, it is the same as the index in `track.sequence.effects`.
-
-| Action                           | Codemod                                                             |
-| -------------------------------- | ------------------------------------------------------------------- |
-| Change a value                   | [`updateEffectProps()`](/docs/codemods/update-effect-props)         |
-| Add or change keyframes          | [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes) |
-| Move effects to another position | [`reorderEffects()`](/docs/codemods/reorder-effects)                |
-| Delete effects                   | [`deleteEffects()`](/docs/codemods/delete-effects)                  |
-
-```ts title="update-radius.ts"
+```ts twoslash title="update-radius.ts"
+// @moduleResolution: bundler
+import type {CodemodProject} from '@remotion/codemods';
+import type {TimelineTrackData} from '@remotion/sdk';
+declare const track: TimelineTrackData;
+declare const project: CodemodProject;
+// ---cut---
 import {updateEffectProps} from '@remotion/codemods';
 
-const result = updateEffectProps({
-  project,
-  effect: {filePath: absolutePath, nodePath, effectIndex: 0},
-  props: {radius: 12},
-});
+if (track.nodePathInfo) {
+  const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
+  const result = updateEffectProps({
+    project,
+    effect: {filePath: absolutePath, nodePath, effectIndex: 0},
+    props: {radius: 12},
+  });
+}
 ```
 
-The canvas shows a changed effect value only once the compiled code is mounted. [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues) previews props of layers, not values of effects, and the SDK reports no changes to effects.
+A change of an effect shows on the canvas only after the new code is mounted. An [optimistic value](/docs/sdk/optimistic-updates) cannot preview a parameter of an effect.
 
-## Custom effects
+## Effects that cannot be edited
 
-An effect written with [`createEffect()`](/docs/create-effect) in the project appears in `track.sequence.effects` with its schema and values, like an effect of `@remotion/effects`. `updateEffectProps()`, `updateEffectKeyframes()`, `reorderEffects()` and `deleteEffects()` edit it.
+The codemods throw and change nothing in these cases:
 
-`addEffect()` throws for import paths other than `@remotion/effects/*`, `@remotion/light-leaks` and `@remotion/starburst`. To insert a custom effect, the application writes it into the source by other means, for example a code editor or an agent.
+- The `effects` prop is not an array that is written inline, for example `effects={myEffects}`.
+- The parameter is computed, meaning its value cannot be read from the source code.
 
-See [Make your own effect](/docs/effects/custom).
+[`getNodeProps()`](/docs/codemods/get-node-props) reports both ahead of time. Its `effects` field has one entry per effect, with `canUpdate` and the status of each parameter.
+
+## Effects of your own
+
+An effect made with [`createEffect()`](/docs/create-effect) is reported like any other effect, and the codemods of the table above change it.
+
+`addEffect()` only adds effects from `@remotion/effects`, `@remotion/light-leaks` and `@remotion/starburst`, and throws for any other `importPath`. To add an effect of your own, your application has to write it into the source code itself.
 
 ## See also
 
-- [Turning changes into code](/docs/sdk/applying-changes)
-- [Compiling projects](/docs/sdk/compiling-projects)
+- [Effects](/docs/effects)
 - [`@remotion/effects`](/docs/effects/api)
-- [`createEffect()`](/docs/create-effect)
-- [`addEffect()`](/docs/codemods/add-effect)
-- [`getNodeProps()`](/docs/codemods/get-node-props)
-- [`<HtmlInCanvas>`](/docs/remotion/html-in-canvas)
+- [Make your own effect](/docs/effects/custom)
+- [Turning changes into code](/docs/sdk/applying-changes)
