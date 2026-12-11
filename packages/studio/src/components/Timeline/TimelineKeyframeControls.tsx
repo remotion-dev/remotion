@@ -857,6 +857,13 @@ const KeyframeButtonsUnmemoized = ({
 
 	return (
 		<div
+			onPointerDownCapture={(event) => {
+				if (event.button !== 0) return;
+				// Pointer activation leaves Space available to the Studio playhead.
+				event.preventDefault();
+				const active = event.currentTarget.ownerDocument.activeElement;
+				if (active instanceof HTMLElement) active.blur();
+			}}
 			style={
 				mode === 'inspector'
 					? inspectorControlsContainerStyle
