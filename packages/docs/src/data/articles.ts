@@ -8246,6 +8246,15 @@ export const articles = [
 		slug: 'sdk/api',
 	},
 	{
+		id: 'sdk/layers',
+		title: 'Layers',
+		relativePath: 'docs/sdk/layers.mdx',
+		compId: 'articles-docs-sdk-layers',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/layers',
+	},
+	{
 		id: 'sdk/optimistic-updates',
 		title: 'Optimistic updates',
 		relativePath: 'docs/sdk/optimistic-updates.mdx',
