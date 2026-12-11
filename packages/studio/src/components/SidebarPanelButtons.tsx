@@ -17,18 +17,14 @@ import {SelectedModalContext, SetSelectedModalContext} from '../state/modals';
 import {SidebarContext, type SidebarPanel} from '../state/sidebar';
 import {ActionTooltip} from './ActionTooltip';
 import {InlineAction, type RenderInlineAction} from './InlineAction';
+import {navigationIconButtonStyle} from './layout';
+import {QuickSwitcherButton} from './QuickSwitcher/QuickSwitcherButton';
 import {RenderQueueContext} from './RenderQueue/context';
-
-const navigation: React.CSSProperties = {
-	display: 'flex',
-	alignItems: 'center',
-	gap: 2,
-	flexShrink: 0,
-};
+import {SettingsButton} from './SettingsButton';
 
 const button: React.CSSProperties = {
+	...navigationIconButtonStyle,
 	position: 'relative',
-	width: 28,
 	height: 24,
 	borderRadius: 4,
 };
@@ -83,7 +79,9 @@ const panels: readonly {
 	},
 ];
 
-export const SidebarPanelButtons: React.FC = () => {
+export const SidebarPanelButtons: React.FC<{
+	readonly showUpdates: boolean;
+}> = ({showUpdates}) => {
 	const {
 		selectedSidebarPanel,
 		leftSidebarOverlayOpen,
@@ -133,12 +131,11 @@ export const SidebarPanelButtons: React.FC = () => {
 	};
 
 	return (
-		<nav
-			aria-label="Studio sidebar"
-			className="css-reset"
-			style={navigation}
-			onPointerDown={(event) => event.stopPropagation()}
-		>
+		<>
+			<QuickSwitcherButton
+				variant="toolbar"
+				mode={selectedSidebarPanel === 'assets' ? 'assets' : 'compositions'}
+			/>
 			{panels.map(({panel, label, renderIcon}) => {
 				const selected = activePanel === panel;
 				const detail =
@@ -195,6 +192,7 @@ export const SidebarPanelButtons: React.FC = () => {
 					</ActionTooltip>
 				);
 			})}
-		</nav>
+			<SettingsButton showUpdates={showUpdates} />
+		</>
 	);
 };

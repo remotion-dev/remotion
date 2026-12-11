@@ -67,16 +67,20 @@ const menuItems: React.CSSProperties = {
 
 const StudioNavigation: React.FC<{
 	readonly readOnlyStudio: boolean;
-}> = ({readOnlyStudio}) => {
+	readonly showUpdates: boolean;
+}> = ({readOnlyStudio, showUpdates}) => {
 	const {position, collapsedDuringDrag} = useContext(SplitterContext);
 	const leftSidebarStatus = useResponsiveSidebarStatus('left');
 	const [selected, setSelected] = useState<string | null>(null);
 	const closeMenu = useCallback(() => setSelected(null), []);
 	return (
-		<Row
+		<nav
+			aria-label="Studio navigation"
 			className="css-reset"
-			align="center"
 			style={{
+				display: 'flex',
+				alignItems: 'center',
+				gap: 2,
 				height: MENU_TOOLBAR_HEIGHT,
 				width:
 					leftSidebarStatus === 'expanded' &&
@@ -86,7 +90,6 @@ const StudioNavigation: React.FC<{
 						: undefined,
 				minWidth: 'max-content',
 				padding: '0 6px',
-				gap: 6,
 				flexShrink: 0,
 				backgroundColor: TIMELINE_BACKGROUND_COLOR,
 			}}
@@ -101,8 +104,8 @@ const StudioNavigation: React.FC<{
 				onPreviousMenu={noop}
 				onNextMenu={noop}
 			/>
-			<SidebarPanelButtons />
-		</Row>
+			<SidebarPanelButtons showUpdates={showUpdates} />
+		</nav>
 	);
 };
 
@@ -277,14 +280,16 @@ export const MenuToolbar: React.FC<{
 				style={experimentalRow}
 				onPointerDown={onPointerDown}
 			>
-				<StudioNavigation readOnlyStudio={readOnlyStudio} />
+				<StudioNavigation
+					readOnlyStudio={readOnlyStudio}
+					showUpdates={showUpdates}
+				/>
 				<div style={{flex: 1, minWidth: 0}}>
 					<CanvasTabs />
 				</div>
 				<div style={{display: 'flex', flexShrink: 0, alignItems: 'center'}}>
 					<UndoRedoButtons sourceAvailable={sourceAvailable} />
 					<MenuBuildIndicator mobileLayout={mobileLayout} />
-					<SettingsButton showUpdates={showUpdates} />
 					<SidebarCollapserControl side="right" />
 				</div>
 			</Row>

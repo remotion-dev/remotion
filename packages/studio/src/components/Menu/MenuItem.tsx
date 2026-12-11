@@ -18,6 +18,7 @@ import {
 } from '../../helpers/pointer-session';
 import {getStudioExperimentalNewLayout} from '../../helpers/studio-runtime-config';
 import {HigherZIndex, useZIndex} from '../../state/z-index';
+import {navigationIconButtonStyle} from '../layout';
 import {MENU_TOOLBAR_HEIGHT} from '../menu-toolbar-height';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {MenuContent} from '../NewComposition/MenuContent';
@@ -34,11 +35,8 @@ const container: React.CSSProperties = {
 	fontSize: 13,
 	height: MENU_ITEM_HEIGHT,
 	justifyContent: 'center',
-	paddingLeft: 8,
-	paddingRight: 8,
+	padding: '0 8px',
 	cursor: 'default',
-	paddingTop: 0,
-	paddingBottom: 0,
 	userSelect: 'none',
 	WebkitUserSelect: 'none',
 	border: 'none',
@@ -92,10 +90,14 @@ export const MenuItem: React.FC<{
 		shouldApplyCssTransforms: true,
 	});
 	const {tabIndex, getPortal} = useZIndex();
+	const experimentalLayout = getStudioExperimentalNewLayout();
 
 	const containerStyle = useMemo((): React.CSSProperties => {
 		return {
 			...container,
+			...(experimentalLayout && id === 'remotion'
+				? navigationIconButtonStyle
+				: null),
 			...hoverableStyle({
 				idleBackground: getBackgroundFromHoverState({
 					hovered: false,
@@ -109,7 +111,7 @@ export const MenuItem: React.FC<{
 				hoverColor: WHITE,
 			}),
 		};
-	}, [selected]);
+	}, [experimentalLayout, id, selected]);
 
 	const portalStyle = useMemo((): React.CSSProperties | null => {
 		if (!selected || !size) {
@@ -196,7 +198,7 @@ export const MenuItem: React.FC<{
 				ref={ref}
 				role="button"
 				aria-label={menu.ariaLabel ?? undefined}
-				aria-expanded={getStudioExperimentalNewLayout() ? selected : undefined}
+				aria-expanded={experimentalLayout ? selected : undefined}
 				tabIndex={tabIndex}
 				onPointerEnter={onPointerEnter}
 				onPointerDown={onPointerDown}

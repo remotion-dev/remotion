@@ -9,6 +9,7 @@ import {SelectedModalContext, SetSelectedModalContext} from '../state/modals';
 import {ActionTooltip} from './ActionTooltip';
 import type {RenderInlineAction} from './InlineAction';
 import {InlineAction} from './InlineAction';
+import {navigationIconButtonStyle} from './layout';
 import {useUpdateStatus} from './UpdateStatusContext';
 
 export const SettingsButton: React.FC<{
@@ -90,6 +91,7 @@ export const SettingsButton: React.FC<{
 		<ActionTooltip label={label} shortcut={null} delay={800} dismissOnClick>
 			<InlineAction
 				variant={null}
+				style={experimentalLayout ? navigationIconButtonStyle : undefined}
 				onClick={openModal}
 				renderAction={updateAvailable ? renderUpdateIcon : renderGearIcon}
 				unhoveredColor={hasBugfixesAvailable ? WARNING_COLOR : LIGHT_TEXT}
