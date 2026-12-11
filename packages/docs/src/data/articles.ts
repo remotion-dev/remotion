@@ -8310,7 +8310,7 @@ export const articles = [
 	},
 	{
 		id: 'sdk/pointer-events-and-selection',
-		title: 'Pointer events and selection',
+		title: 'Selection and pointer events',
 		relativePath: 'docs/sdk/pointer-events-and-selection.mdx',
 		compId: 'articles-docs-sdk-pointer-events-and-selection',
 		crumb: 'SDK',
