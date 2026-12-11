@@ -41,24 +41,21 @@ export const getCompositionIds = (project: CodemodProject, rootFile: string) => 
 
 ## Showing a composition
 
-To show a composition, pass its ID to `update()` of the [composition observer](/docs/browser-bundler/create-browser-composition-observer). Call it again with another ID when the user picks another composition.
+To show a composition, pass its ID to [`selectComposition()`](/docs/browser-bundler/create-browser-bundle-runtime#selectcomposition) of the bundle runtime. Call it again with another ID when the user picks another composition.
 
 ```ts twoslash title="show-composition.ts"
 // @moduleResolution: bundler
-import type {createBrowserCompositionObserver} from '@remotion/browser-bundler/runtime';
-import type React from 'react';
-declare const observer: ReturnType<typeof createBrowserCompositionObserver>;
-declare const root: React.FC;
+import type {BrowserBundleRuntime} from '@remotion/browser-bundler/runtime';
+declare const runtime: BrowserBundleRuntime;
 declare const selectedId: string;
 // ---cut---
-observer.update({
-  root,
+runtime.selectComposition({
   compositionId: selectedId,
   inputProps: {},
 });
 ```
 
-`onChange` reports the composition, which goes into the `<Player>` as in [Mount a composition](/docs/sdk/adding-to-your-app#mount-a-composition). If no composition has this ID, `onError` is called instead.
+[`onCompositionChange`](/docs/browser-bundler/create-browser-bundle-runtime#oncompositionchange) reports the composition, which goes into the `<Player>` as in [Mount a composition](/docs/sdk/adding-to-your-app#mount-a-composition). If no composition has this ID, [`onCompositionError`](/docs/browser-bundler/create-browser-bundle-runtime#oncompositionerror) is called instead.
 
 ## Adding, renaming and deleting compositions
 
@@ -74,7 +71,7 @@ Each of these is one codemod on the Root file:
 
 Store and compile the result as on [Turning changes into code](/docs/sdk/applying-changes).
 
-After the composition that is shown gets renamed or deleted, its ID is not registered anymore. Call `observer.update()` with an ID that exists.
+After the composition that is shown gets renamed or deleted, its ID is not registered anymore. Call `selectComposition()` with an ID that exists.
 
 ## Editing the props of a composition
 
