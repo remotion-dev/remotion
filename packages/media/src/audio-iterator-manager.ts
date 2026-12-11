@@ -144,8 +144,14 @@ export const audioIteratorManager = ({
 	};
 
 	const destroyIterator = () => {
-		audioBufferIterator?.destroy();
-		audioBufferIterator = null;
+		if (audioBufferIterator) {
+			audioBufferIterator.destroy();
+			audioBufferIterator = null;
+			// An outstanding read may never settle. Let sibling clips finish
+			// unmounting before the queue picks the next live iterator.
+			queueMicrotask(processNext);
+		}
+
 		// The anchor and seek describe this decoder's media timeline.
 		currentAnchor = null;
 		currentSeek = null;
@@ -691,7 +697,6 @@ export const audioIteratorManager = ({
 			gainNode.gain.value = muted ? 0 : currentVolume;
 			if (muteChanged && muted) {
 				destroyIterator();
-				processNext();
 			} else if (muteChanged) {
 				// An unmute at the same frame still needs a fresh iterator.
 				currentSeek = null;
