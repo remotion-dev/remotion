@@ -58,6 +58,10 @@ export const TableOfContents: React.FC = () => {
 					<strong>getEditorSequenceReorderInsertionIndex()</strong>
 					<div>Locate a group drop in the sibling list</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/get-editor-prop-statuses">
+					<strong>getEditorPropStatuses()</strong>
+					<div>Convert source props for the keyframe functions</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-keyframes">
 					<strong>getEditorKeyframes()</strong>
 					<div>Place the keyframes of a prop on the timeline</div>

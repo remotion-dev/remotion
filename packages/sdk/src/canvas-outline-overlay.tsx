@@ -48,6 +48,7 @@ import {
 	type CanvasOutlineTranslateSession,
 	type CanvasOutlineTranslateTarget,
 } from './outline-translate-drag';
+import {getEditorPropStatuses} from './prop-statuses';
 import {
 	getEditorSequenceSelectionKey,
 	useEditorSelection,
@@ -104,10 +105,10 @@ const getOverlayTranslateTarget = ({
 	const propStatuses =
 		sourcePropStatuses === null
 			? null
-			: Internals.evaluateSourcePropStatuses(
-					sourcePropStatuses,
-					controls.videoConfigValues,
-				);
+			: getEditorPropStatuses({
+					props: sourcePropStatuses,
+					videoConfig: controls.videoConfigValues,
+				});
 	const propStatus = propStatuses?.[editorTranslateFieldKey] ?? null;
 	if (
 		propStatus !== null &&

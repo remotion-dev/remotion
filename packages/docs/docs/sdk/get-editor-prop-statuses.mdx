@@ -1,0 +1,76 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-prop-statuses.png
+title: getEditorPropStatuses()
+crumb: '@remotion/sdk'
+---
+
+# getEditorPropStatuses()<AvailableFrom v="4.0.550" />
+
+Converts the props that [`getNodeProps()`](/docs/codemods/get-node-props) reports into the prop statuses that the keyframe functions of `@remotion/sdk` accept.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="get-prop-statuses.ts"
+// @moduleResolution: bundler
+import {getNodeProps, type CodemodProject} from '@remotion/codemods';
+import {getEditorKeyframes, getEditorPropStatuses, type TimelineTrackData} from '@remotion/sdk';
+
+export const getOpacityKeyframes = (project: CodemodProject, track: TimelineTrackData) => {
+  if (!track.nodePathInfo) {
+    return [];
+  }
+
+  const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
+  const {props} = getNodeProps({
+    project,
+    node: {filePath: absolutePath, nodePath},
+    keys: ['style.opacity'],
+  });
+  const propStatuses = getEditorPropStatuses({
+    props,
+    videoConfig: track.sequence.controls?.videoConfigValues ?? null,
+  });
+
+  return getEditorKeyframes({track, propStatus: propStatuses['style.opacity']});
+};
+```
+
+`getNodeProps()` reports numbers the way they are written in the source. A keyframe frame or a value may be an expression such as `fps * 2` or `durationInFrames - 30`. This function evaluates those expressions, so every frame and value is a number.
+
+## Parameters
+
+An object with the following properties:
+
+### props
+
+The `props` field of the return value of [`getNodeProps()`](/docs/codemods/get-node-props).
+
+### videoConfig
+
+An object with `fps`, `durationInFrames`, `width` and `height`, or `null`. Expressions that refer to the video config are evaluated with these values.
+
+Pass the values of the composition that the sequence is rendered in. `track.sequence.controls?.videoConfigValues` holds them for a sequence from [`controller.timeline`](/docs/sdk/create-editor-controller#timeline).
+
+## Return value
+
+An object with one `CanUpdateSequencePropStatus` per key of `props`.
+
+A prop gets the status `'computed'` in these cases:
+
+- An expression does not evaluate to a finite number. This is the case for an expression that refers to the video config while `videoConfig` is `null`.
+- The frames of its keyframes are not ascending.
+- The prop is animated with a callback that receives the frame, such as `volume={(f) => interpolate(f, [0, 30], [0, 1])}`. Those keyframes follow the clock of the media and cannot be placed with a video config alone.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`getNodeProps()`](/docs/codemods/get-node-props)
+- [`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes)
+- [`getEditorPropValueAtFrame()`](/docs/sdk/get-editor-prop-value-at-frame)
