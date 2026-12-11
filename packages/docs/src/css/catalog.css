@@ -5,6 +5,8 @@
 	--catalog-muted-color: #59616d;
 	--catalog-divider: rgb(17 24 39 / 10%);
 	--catalog-hover: rgb(17 24 39 / 4%);
+	--catalog-selected: rgb(17 24 39 / 8%);
+	--catalog-category-indent: 30px;
 	--doc-sidebar-width: 254px;
 	--ifm-background-color: var(--catalog-background);
 	--ifm-menu-color: var(--catalog-muted-color);
@@ -17,6 +19,7 @@
 	--catalog-muted-color: #afb5bf;
 	--catalog-divider: rgb(255 255 255 / 10%);
 	--catalog-hover: rgb(255 255 255 / 6%);
+	--catalog-selected: rgb(255 255 255 / 10%);
 }
 
 .catalog-layout main {
@@ -85,6 +88,21 @@
 	color: var(--ifm-font-color-base);
 }
 
+.catalog-layout .menu .elements-sidebar-category > .menu__link {
+	margin-left: var(--catalog-category-indent);
+}
+
+.catalog-layout .menu .elements-sidebar-category > .menu__link:hover {
+	color: var(--ifm-font-color-base);
+}
+
+.catalog-layout .menu .elements-sidebar-category > .menu__link--active {
+	background: var(--catalog-selected);
+	box-shadow: inset 3px 0 0 var(--ifm-color-primary);
+	color: var(--ifm-font-color-base);
+	font-weight: 500;
+}
+
 @media (max-width: 996px) {
 	.catalog-layout .menu {
 		padding: 16px;
@@ -109,6 +127,10 @@
 
 .catalog-layout:has(.studio-elements-embed) .menu {
 	padding: 16px 12px;
+}
+
+.studio-elements-embed {
+	--catalog-category-indent: 0px;
 }
 
 .studio-elements-embed .elements-sidebar-root > .menu__link {
