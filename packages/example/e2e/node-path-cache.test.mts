@@ -35,30 +35,8 @@ test.describe('node-path cache for stale source maps', () => {
 		await stopStudio();
 	});
 
-	// Regression test for the following scenario:
-	//
-	// 1. NewVideo.tsx has <Video> on line 22:
-	//
-	//      export const Component = () => {
-	//        return <Video src={src} />;      // line 22
-	//      };
-	//
-	// 2. The studio updates a prop via the API (suppressing the webpack rebuild).
-	//    Prettier then wraps the return in parentheses, shifting <Video> to line 23:
-	//
-	//      export const Component = () => {
-	//        return (
-	//          <Video src={src} style={{}} />  // now line 23
-	//        );
-	//      };
-	//
-	// 3. On reload, the stale source map still resolves to line 22, but the tag
-	//    is now on line 23. Without the node-path cache, subscribe-to-sequence-props
-	//    would fail because lineColumnToNodePath(ast, 22) finds nothing.
-	//
-	// The cache stores (fileName, line, column) → AST nodePath on first successful
-	// resolution. When the same stale coordinates are sent again, the cached
-	// nodePath is reused (and verified against the current AST).
+	// Studio source edits can suppress a rebuild, leaving the source map pointing
+	// to the old line after formatting moves the video tag.
 
 	test('subscribe-to-sequence-props recovers from stale line numbers and node paths', async () => {
 		const content = fs.readFileSync(newVideoFile, 'utf-8');
@@ -89,12 +67,9 @@ test.describe('node-path cache for stale source maps', () => {
 		assert(result1.status.canUpdate);
 		expect(result1.nodePath).toBeTruthy();
 
-		// 2. Simulate prettier wrapping the return in parentheses,
-		//    shifting <Video> down by one line.
-		const editedContent = content.replace(
-			`return ${videoTag};`,
-			`return (\n\t\t${videoTag}\n\t);`,
-		);
+		// 2. Shift <Video> down by one line, preserving its AST node path.
+		lines.splice(videoLineIndex, 0, '');
+		const editedContent = lines.join('\n');
 		expect(editedContent).not.toBe(content);
 		fs.writeFileSync(newVideoFile, editedContent);
 
@@ -161,8 +136,8 @@ test.describe('node-path cache for stale source maps', () => {
 
 		const staleNodePath = identityResult.nodePath.nodePath;
 		const wrappedInSequence = identityContent.replace(
-			`return ${videoTag};`,
-			`return (\n\t\t<Sequence>\n\t\t\t${videoTag}\n\t\t</Sequence>\n\t);`,
+			videoTag,
+			`<Sequence>\n\t\t\t${videoTag}\n\t\t</Sequence>`,
 		);
 		expect(wrappedInSequence).not.toBe(identityContent);
 		fs.writeFileSync(newVideoFile, wrappedInSequence);

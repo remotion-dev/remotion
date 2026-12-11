@@ -228,7 +228,7 @@ test('resolves through fallback re-export branch after cycle', async () => {
 	}
 });
 
-test('resolves a same-file composition component', () => {
+test('resolves a same-file composition component', async () => {
 	const location = resolveCompositionComponent({
 		remotionRoot,
 		compositionFile: 'src/NewVideo.tsx',
@@ -236,7 +236,13 @@ test('resolves a same-file composition component', () => {
 	});
 
 	expect(location.source).toBe(path.join('src', 'NewVideo.tsx'));
-	expect(location.line).toBe(22);
+	const source = await fs.readFile(
+		path.join(remotionRoot, location.source),
+		'utf8',
+	);
+	expect(source.split('\n')[location.line - 1]).toContain(
+		'export const Component =',
+	);
 	expect(location.canAddSequence).toBe(true);
 });
 
