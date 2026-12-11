@@ -8328,6 +8328,15 @@ export const articles = [
 		slug: 'sdk/transitions',
 	},
 	{
+		id: 'sdk/undo-redo',
+		title: 'Undo and redo',
+		relativePath: 'docs/sdk/undo-redo.mdx',
+		compId: 'articles-docs-sdk-undo-redo',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/undo-redo',
+	},
+	{
 		id: 'sdk/use-editor-controller',
 		title: 'useEditorController()',
 		relativePath: 'docs/sdk/use-editor-controller.mdx',

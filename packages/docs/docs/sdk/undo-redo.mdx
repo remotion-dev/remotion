@@ -4,7 +4,7 @@ title: Undo and redo
 crumb: SDK
 ---
 
-The SDK packages keep no undo history. The application keeps it, and decides what one step is.
+The SDK keeps no undo history. Every edit ends up as new source files, so the application keeps the history itself: a list of earlier versions of the files.
 
 :::warning
 
@@ -12,76 +12,93 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 :::
 
-## Example: `template-sdk-starter`
+## Keeping a history
 
-This page follows how [`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) adds undo and redo. None of the code below is an API of the SDK. It is part of the template, in `createProjectDocument()`, the copy of the files in memory described in [Storing projects](/docs/sdk/storing-projects#files-in-memory).
+The simplest history stores the files before each edit. Undo restores the last stored version, redo goes forward again.
 
-We'll start with recording one step per edit, then merge rapid edits, keep the canvas in sync after an undo and handle changes from elsewhere.
+```ts twoslash title="history.ts"
+type Files = Readonly<Record<string, string>>;
 
-### Step 1: Record one step per edit
+export const createHistory = (initial: Files) => {
+  let files = initial;
+  let past: Files[] = [];
+  let future: Files[] = [];
 
-Every edit goes through one function that receives the new files of the project:
+  return {
+    getFiles: () => files,
+    canUndo: () => past.length > 0,
+    canRedo: () => future.length > 0,
+    commit: (next: Files) => {
+      past = [...past, files];
+      future = [];
+      files = next;
+    },
+    undo: () => {
+      const previous = past[past.length - 1];
+      if (!previous) {
+        return;
+      }
 
-```ts title="project-document.ts (template code)"
-// The project files, as in Adding the SDK to your app
-type SourceFiles = Readonly<Record<string, string>>;
+      past = past.slice(0, -1);
+      future = [files, ...future];
+      files = previous;
+    },
+    redo: () => {
+      const [next, ...rest] = future;
+      if (!next) {
+        return;
+      }
 
-type ProjectDocument = {
-  getSnapshot(): {files: SourceFiles; canUndo: boolean; canRedo: boolean /* ... */};
-  commit(next: SourceFiles, edit: {coalesceKey: string | null}): void;
-  undo(): void;
-  redo(): void;
+      past = [...past, files];
+      future = rest;
+      files = next;
+    },
+  };
 };
 ```
 
-The history is two arrays of whole-file snapshots, `past` and `future`. `commit()` compares `next` with the current files and returns if nothing changed. Otherwise it pushes the current files onto `past` and empties `future`.
+After `commit()`, `undo()` and `redo()`, store and compile `getFiles()` like after any other edit. The preview then shows the restored version.
 
-`undo()` moves the current files onto `future` and restores the last entry of `past`. `redo()` does the opposite. Both write the files that changed to [the store](/docs/sdk/storing-projects#the-store) like any other edit. `canUndo` and `canRedo` of the snapshot enable the undo and redo buttons.
+[`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) keeps its history this way, in `src/features/project/project-document.ts`. It keeps the latest 200 steps.
 
-One gesture has to be one step. Apply all changes of an [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) call, or all changes of one codemod, to the files first, and call `commit()` once with the result. A single undo then reverts the whole gesture. In the handler from [Adding the SDK to your app](/docs/sdk/adding-to-your-app), `commit()` takes the place of the assignment to `files`:
+## One step per gesture
 
-```ts title="on-change-committed.ts"
-projectDocument.commit(applyCodemodChanges(project, result.changes).files, {coalesceKey: null});
+One undo should revert one action of the user. All changes of one gesture arrive in one [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) call, for example when several selected elements are moved. Apply all of them to the files first, then call `commit()` once.
+
+```ts twoslash title="on-change-committed.ts"
+// @moduleResolution: bundler
+import type {CodemodProject, updateNodeProps} from '@remotion/codemods';
+declare const history: {commit: (files: Readonly<Record<string, string>>) => void};
+declare const project: CodemodProject;
+declare const result: ReturnType<typeof updateNodeProps>;
+// ---cut---
+import {applyCodemodChanges} from '@remotion/codemods';
+
+history.commit(applyCodemodChanges(project, result.changes).files);
 ```
 
-The template listens to changes of the document and compiles its files after every change, so undo and redo update the preview as well.
+Typing in a code editor is the opposite case: every keystroke is an edit, and undo would revert one character at a time. The template merges edits of the same file that are less than 1.2 seconds apart into one step.
 
-Instead of snapshots, an application can also store the `changes` of each codemod and invert them to undo, as shown in [`applyCodemodChanges()`](/docs/codemods/apply-codemod-changes).
+## After an undo or redo
 
-### Step 2: Merge rapid edits
+An undo replaces whole files, so the layers on the canvas may no longer point to the right JSX elements. Treat it like an [edit that is not a codemod](/docs/sdk/applying-changes#edits-that-are-not-codemods): after compiling, derive the node paths again and pass them to [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths).
 
-Typing in a code editor commits on every keystroke. With one step per commit, undo would revert one character at a time.
+## Changes from elsewhere
 
-`coalesceKey` merges such edits. If a commit has the same non-null key as the previous one and comes within 1200 milliseconds of it, it does not push a new step. The template passes `edit:<filePath>` when typing in a file, and `null` for codemods and for creating, deleting or renaming a file, so that each of those is one step.
+An agent, another tab or a collaborator may change a file while the editor is open. An undo that restores an older version of this file would revert their change.
 
-### Step 3: Keep the canvas in sync after an undo
+The template avoids this. A [change from elsewhere](/docs/sdk/storing-projects#changes-from-elsewhere) is not a step, and the template drops the steps up to and including its own last edit of that file.
 
-After an undo or redo, the node paths registered with the controller may point to the wrong JSX elements. A codemod returns [node path remappings](/docs/sdk/applying-changes#nodepathremappings) that move each layer to its new node path, but an undo replaces whole files and has none.
+## What is not kept
 
-Handle an undo or redo like an [edit that is not a codemod](/docs/sdk/applying-changes#edits-that-are-not-codemods): after compiling, look up the JSX element of every layer again and call [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths).
-
-### Step 4: Handle changes from elsewhere
-
-An agent, another tab or a collaborator may change the files while the editor is open. These changes reach the document through `subscribe()` of the store, as described in [Changes from elsewhere](/docs/sdk/storing-projects#changes-from-elsewhere). Undoing past such a change would revert it.
-
-A change from elsewhere is therefore not a step. After it, undo stops before the most recent local edit to a file that was changed elsewhere, and redo stops before the first step that touches such a file. The steps that remain keep the change from elsewhere.
-
-## When the history is cleared
-
-The history of the template lives in memory only. It is empty after a reload or after opening another project, because the template creates a new document for every project it opens.
-
-`past` keeps the latest 200 steps. A new edit clears `future`, so nothing can be redone after it.
-
-## Showing the last change
-
-A step is a snapshot of whole files and carries no description. Inside `createProjectDocument()`, comparing the last entry of `past` with the current files gives the files that the next undo changes. After an undo or redo, the snapshot of the template has `origin` set to `"undo"` or `"redo"`, and `changedPaths` lists the files that it changed.
-
-The template does not show what the next undo reverts. A description such as "Undo move" requires the application to store its own label with each step.
+- The history of the template is in memory. It is empty after a reload or after opening another project.
+- A new edit clears the steps that could be redone.
+- A step is a version of the files and has no description. To show a label such as "Undo move", store one with each step.
+- Only source files are part of the history. The selection and other state of the application are not.
 
 ## See also
 
 - [Storing projects](/docs/sdk/storing-projects)
 - [Turning changes into code](/docs/sdk/applying-changes)
-- [`<Canvas>`](/docs/sdk/canvas)
+- [Concurrent edits](/docs/sdk/concurrent-edits)
 - [`applyCodemodChanges()`](/docs/codemods/apply-codemod-changes)
-- [`@remotion/codemods`](/docs/codemods)
