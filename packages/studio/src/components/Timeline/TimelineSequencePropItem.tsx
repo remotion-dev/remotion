@@ -123,6 +123,22 @@ const isResettableStatus = ({
 	return JSON.stringify(effectiveCodeValue) !== JSON.stringify(defaultValue);
 };
 
+const getSequenceFieldDefaultValue = ({
+	field,
+	defaultPremountInSeconds,
+	fps,
+}: {
+	readonly field: SchemaFieldInfo;
+	readonly defaultPremountInSeconds: number;
+	readonly fps: number | undefined;
+}): unknown => {
+	return field.key === 'premountFor' &&
+		field.fieldSchema.default === undefined &&
+		fps !== undefined
+		? Math.round(defaultPremountInSeconds * fps)
+		: field.fieldSchema.default;
+};
+
 const Value: React.FC<{
 	readonly field: SchemaFieldInfo;
 	readonly nodePath: SequencePropsSubscriptionKey;
@@ -212,12 +228,11 @@ const Value: React.FC<{
 	const effectiveValue = Internals.getEffectiveVisualModeValue({
 		propStatus,
 		dragOverrideValue,
-		defaultValue:
-			field.key === 'premountFor' &&
-			field.fieldSchema.default === undefined &&
-			fps !== undefined
-				? Math.round(defaultPremountInSeconds * fps)
-				: field.fieldSchema.default,
+		defaultValue: getSequenceFieldDefaultValue({
+			field,
+			defaultPremountInSeconds,
+			fps,
+		}),
 		shouldResortToDefaultValueIfUndefined: true,
 	});
 
@@ -757,6 +772,9 @@ export const TimelineSequencePropItem: React.FC<{
 	const dragOverrideValue = useMemo(() => {
 		return (getDragOverrides(nodePath) ?? {})[field.key];
 	}, [getDragOverrides, nodePath, field.key]);
+	const defaultPremountInSeconds = useContext(Internals.DefaultPremountContext);
+	const video = Internals.useVideo();
+	const fps = nodePath.videoConfigValues?.fps ?? video?.fps;
 
 	const keyframable =
 		!(propStatus?.status === 'static' && propStatus.canKeyframe === false) &&
@@ -917,7 +935,11 @@ export const TimelineSequencePropItem: React.FC<{
 						: getPropValueAtFrame({
 								propStatus,
 								dragOverrideValue,
-								defaultValue: field.fieldSchema.default,
+								defaultValue: getSequenceFieldDefaultValue({
+									field,
+									defaultPremountInSeconds,
+									fps,
+								}),
 								runtimeValue: runtimeValueStore?.getSnapshot()[field.key],
 								displayFrame: getCurrentFrame(),
 								keyframeDisplayOffset,
@@ -946,9 +968,10 @@ export const TimelineSequencePropItem: React.FC<{
 		];
 	}, [
 		canShowReset,
+		defaultPremountInSeconds,
 		dragOverrideValue,
-		field.fieldSchema.default,
-		field.key,
+		field,
+		fps,
 		getContextForAgents,
 		keyframeDisplayOffset,
 		keyframePlaybackRate,

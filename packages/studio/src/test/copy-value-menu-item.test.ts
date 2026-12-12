@@ -80,6 +80,15 @@ describe('getPropValueAtFrame()', () => {
 		).toBe(0.5);
 	});
 
+	test('applies the offset of keyframes that are shifted in code', () => {
+		expect(
+			at({
+				propStatus: {...keyframed, keyframeDisplayOffsetAdjustment: 10},
+				displayFrame: 15,
+			}),
+		).toBe(0.5);
+	});
+
 	test('returns the runtime value of a computed prop', () => {
 		expect(at({propStatus: {status: 'computed'}, runtimeValue: 'red'})).toBe(
 			'red',

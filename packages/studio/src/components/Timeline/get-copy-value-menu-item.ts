@@ -8,6 +8,7 @@ import {copyText} from '../../helpers/copy-text';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {
+	getKeyframeDisplayOffset,
 	getKeyframeLocalFrame,
 	getKeyframeSourceFrame,
 } from './get-timeline-keyframes';
@@ -37,7 +38,12 @@ export const getPropValueAtFrame = ({
 
 	const sourceFrame = getKeyframeSourceFrame({
 		displayFrame,
-		keyframeDisplayOffset,
+		// Shifted the same way as the frame the row displays.
+		keyframeDisplayOffset: getKeyframeDisplayOffset({
+			propStatus,
+			keyframeDisplayOffset,
+			keyframePlaybackRate,
+		}),
 		keyframePlaybackRate,
 		propStatus,
 	});
