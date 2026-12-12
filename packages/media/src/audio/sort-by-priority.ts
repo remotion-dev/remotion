@@ -12,9 +12,6 @@ export class StaleWaiterError extends Error {
 	}
 }
 
-// Overlap reads across clips without starting a read for every mounted clip.
-const CONCURRENCY = 6;
-
 const waiters: Waiter[] = [];
 const running = new Set<Waiter>();
 let horizonTimer: ReturnType<typeof setTimeout> | null = null;
@@ -29,10 +26,6 @@ export const processNext = (): void => {
 		if (waiter.getPriority() === null) {
 			running.delete(waiter);
 		}
-	}
-
-	if (running.size >= CONCURRENCY) {
-		return;
 	}
 
 	// Collect stale waiters first, remove them from the queue,
@@ -52,7 +45,7 @@ export const processNext = (): void => {
 	}
 
 	// A single timer or premount change can make several clips ready at once.
-	while (running.size < CONCURRENCY && waiters.length > 0) {
+	while (waiters.length > 0) {
 		let bestIndex = 0;
 		let bestPriority = waiters[0].getPriority();
 		if (bestPriority === null) {
@@ -85,7 +78,7 @@ export const processNext = (): void => {
 		const [next] = waiters.splice(bestIndex, 1);
 		running.add(next);
 
-		// A stale read can settle after another clip has taken its slot.
+		// Ignore results from reads that went stale while in flight.
 		next.fn().then(
 			(value) => {
 				if (running.delete(next)) {

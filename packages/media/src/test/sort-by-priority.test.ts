@@ -48,7 +48,7 @@ test('does not resolve a running waiter after it got cancelled for being stale',
 	expect(events).toEqual(['second done']);
 });
 
-test('runs the next waiter after a running waiter fails', async () => {
+test('other reads can finish before a pending read fails', async () => {
 	const events: string[] = [];
 	let rejectFirst: (error: Error) => void = () => {};
 
@@ -66,44 +66,26 @@ test('runs the next waiter after a running waiter fails', async () => {
 		},
 	});
 
-	// Occupy the other slots so the second read has to wait for the failure.
-	let otherReads = 0;
-	let release: () => void = () => {};
-	const pending = new Promise<void>((resolve) => {
-		release = resolve;
-	});
-	for (let i = 0; i < 5; i++) {
+	// Keep the first read pending while the other clips start together.
+	const clips = Array.from({length: 7}, (_, i) => String(i));
+	for (const clip of clips) {
 		waitForTurn({
 			getPriority: () => 0,
-			fn: () => {
-				otherReads++;
-				return pending;
+			fn: () => Promise.resolve(clip),
+			onDone: (value, next) => {
+				events.push(value);
+				next();
 			},
-			onDone: (_, next) => next(),
-			onError: (err) => {
-				throw err;
+			onError: () => {
+				events.push('unexpected error');
 			},
 		});
 	}
 
-	waitForTurn({
-		getPriority: () => 0,
-		fn: () => Promise.resolve('second'),
-		onDone: (_, next) => {
-			events.push('second done');
-			next();
-		},
-		onError: () => {
-			events.push('second error');
-		},
-	});
-
 	await Promise.resolve();
-	expect(otherReads).toBe(5);
-	expect(events).toEqual([]);
-	rejectFirst(new Error('read failed'));
-	await new Promise((resolve) => setTimeout(resolve, 0));
+	expect(events).toEqual(clips);
 
-	release();
-	expect(events).toEqual(['first error', 'second done']);
+	rejectFirst(new Error('read failed'));
+	await Promise.resolve();
+	expect(events).toEqual([...clips, 'first error']);
 });
