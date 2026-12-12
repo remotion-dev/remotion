@@ -2,7 +2,13 @@ import json
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from remotion_lambda.models import RenderMediaParams, ShouldDownload, Webhook
+from remotion_lambda.models import (
+    CustomCredentials,
+    OutNameInputObject,
+    RenderMediaParams,
+    ShouldDownload,
+    Webhook,
+)
 from remotion_lambda.remotionclient import RemotionClient
 from remotion_lambda.exception import RemotionInvalidArgumentException
 
@@ -52,6 +58,69 @@ class TestRemotionClient(TestCase):
             client.cancel_render_on_lambda('render-id', 'remotionlambda-test')
 
         s3_client.put_object.assert_not_called()
+
+    def test_out_name_object_is_serialized_in_camel_case(self):
+        render_params = RenderMediaParams(
+            composition="C",
+            out_name=OutNameInputObject(
+                bucketName="my-bucket",
+                key="out.mp4",
+                s3_output_provider=CustomCredentials(
+                    endpoint="https://example.r2.cloudflarestorage.com",
+                    access_key_id="KEY",
+                    secret_access_key="SECRET",
+                ),
+            ),
+        )
+
+        out_name = render_params.serialize_params()['outName']
+
+        self.assertEqual(out_name['bucketName'], 'my-bucket')
+        self.assertEqual(out_name['key'], 'out.mp4')
+        self.assertEqual(
+            out_name['s3OutputProvider'],
+            {
+                'accessKeyId': 'KEY',
+                'secretAccessKey': 'SECRET',
+                'region': None,
+                'endpoint': 'https://example.r2.cloudflarestorage.com',
+            },
+        )
+        self.assertNotIn('s3_output_provider', out_name)
+
+    def test_out_name_string_is_passed_through(self):
+        render_params = RenderMediaParams(
+            composition="C", out_name="out/hello.mp4"
+        )
+
+        self.assertEqual(
+            render_params.serialize_params()['outName'], "out/hello.mp4"
+        )
+
+    def test_out_name_object_reaches_the_payload_with_s3_output_provider(self):
+        client = RemotionClient(
+            region="us-east-1", serve_url="testbed", function_name="remotion-render"
+        )
+        payload = client.construct_render_request(
+            render_params=RenderMediaParams(
+                composition="C",
+                out_name=OutNameInputObject(
+                    bucketName="my-bucket",
+                    key="out.mp4",
+                    s3_output_provider=CustomCredentials(
+                        endpoint="https://example.r2.cloudflarestorage.com",
+                        access_key_id="KEY",
+                        secret_access_key="SECRET",
+                    ),
+                ),
+            ),
+            render_type="video-or-audio",
+        )
+
+        out_name = json.loads(payload)['outName']
+
+        self.assertEqual(out_name['s3OutputProvider']['accessKeyId'], 'KEY')
+        self.assertNotIn('s3_output_provider', out_name)
 
     @patch('remotion_lambda.models.VERSION', '5.0.0')
     def test_overwrite_defaults_to_true_in_v5(self):
