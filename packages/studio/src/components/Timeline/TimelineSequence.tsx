@@ -455,6 +455,12 @@ const TimelineSequenceBar: React.FC<{
 	const isTransition = s.timelineTrack?.role === 'transition';
 	const isPackedClip =
 		s.timelineTrack?.role === 'clip' && s.timelineTrack.seriesOffset !== null;
+	const showNestedSequenceLabel =
+		inheritedSceneRange !== null &&
+		s.type === 'sequence' &&
+		s.displayName.trim() !== '' &&
+		s.displayName !== s.controls?.componentName &&
+		!showLayerFrameNumbers;
 	useTimelineMarqueeSelectableItem(
 		selectionItem,
 		ref,
@@ -509,7 +515,7 @@ const TimelineSequenceBar: React.FC<{
 		(captionLabelBounds?.left ??
 			Math.max(labelOffset, negativeStartEnd + (premount?.width ?? 0)));
 	if (
-		isPackedClip &&
+		(isPackedClip || showNestedSequenceLabel) &&
 		sceneRange !== null &&
 		sceneRange.transitionInEnd !== null &&
 		frameIncrement !== null
@@ -523,7 +529,11 @@ const TimelineSequenceBar: React.FC<{
 		labelLeft = Math.max(labelLeft, afterTransition - Number(style.marginLeft));
 	}
 
-	if (isPackedClip && inheritedSceneRange !== null && frameIncrement !== null) {
+	if (
+		(isPackedClip || showNestedSequenceLabel) &&
+		inheritedSceneRange !== null &&
+		frameIncrement !== null
+	) {
 		const inheritedLeft =
 			Math.round(inheritedSceneRange.from * frameIncrement) +
 			Number(inheritedSceneRange.transitionInEnd !== null) -
@@ -815,7 +825,7 @@ const TimelineSequenceBar: React.FC<{
 
 			{children}
 
-			{(s.timelineTrack || captionRange) &&
+			{(s.timelineTrack || captionRange || showNestedSequenceLabel) &&
 			!isTransition &&
 			labelTextWidth >= MIN_TIMELINE_LABEL_WIDTH ? (
 				<div
