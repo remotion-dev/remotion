@@ -270,6 +270,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 						onError,
 						error: err,
 						disallowFallback: disallowFallbackToOffthreadVideo,
+						isRendering: true,
 						isClientSideRendering: environment.isClientSideRendering,
 						clientSideError,
 					});

@@ -160,6 +160,7 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 						onError,
 						error,
 						disallowFallback: disallowFallbackToHtml5Audio ?? false,
+						isRendering: true,
 						isClientSideRendering: environment.isClientSideRendering,
 						clientSideError,
 					});
