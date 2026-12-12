@@ -94,6 +94,8 @@ export const resampleAudioData = ({
 					i,
 				);
 			}
+
+			continue;
 		}
 
 		// The following formulas were taken from Mediabunnys audio resampler:
@@ -121,29 +123,49 @@ export const resampleAudioData = ({
 			destination[newFrameIndex * 2 + 1] = r2;
 		}
 
-		// 5.1 to Stereo: L + sqrt(1/2) * (C + SL), R + sqrt(1/2) * (C + SR)
-		else if (srcNumberOfChannels === 6) {
+		// AudioData only reports the channel count. Assume speaker order for
+		// 5.0, 5.1 and 7.1, skipping LFE at index 3 when present.
+		else if (
+			srcNumberOfChannels === 5 ||
+			srcNumberOfChannels === 6 ||
+			srcNumberOfChannels === 8
+		) {
 			const l = getSourceValues(start, end, 0);
 			const r = getSourceValues(start, end, 1);
 			const c = getSourceValues(start, end, 2);
-			const sl = getSourceValues(start, end, 4);
-			const sr = getSourceValues(start, end, 5);
+			const surround = srcNumberOfChannels === 5 ? 3 : 4;
+			const sl = getSourceValues(start, end, surround);
+			const sr = getSourceValues(start, end, surround + 1);
 
-			const sq = Math.sqrt(1 / 2);
-			const norm = 1 / (1 + sq + sq);
-			const l2 = (l + sq * (c + sl)) * norm;
-			const r2 = (r + sq * (c + sr)) * norm;
+			const sq = Math.SQRT1_2;
+			const hasSecondPair = srcNumberOfChannels === 8;
+			const norm = 1 / (1 + (hasSecondPair ? 3 : 2) * sq);
+			let left = l + sq * (c + sl);
+			let right = r + sq * (c + sr);
+			if (hasSecondPair) {
+				left += sq * getSourceValues(start, end, 6);
+				right += sq * getSourceValues(start, end, 7);
+			}
 
-			destination[newFrameIndex * 2 + 0] = clampToS16(l2);
-			destination[newFrameIndex * 2 + 1] = clampToS16(r2);
+			destination[newFrameIndex * 2] = clampToS16(left * norm);
+			destination[newFrameIndex * 2 + 1] = clampToS16(right * norm);
 		}
 
-		// Discrete fallback: direct mapping with zero-fill or drop
+		// Treat the third channel as center in 3.0. For unknown layouts,
+		// distribute all channels after left and right to both sides.
 		else {
-			for (let i = 0; i < srcNumberOfChannels; i++) {
-				destination[newFrameIndex * TARGET_NUMBER_OF_CHANNELS + i] =
-					getSourceValues(start, end, i);
+			let shared = 0;
+			for (let i = 2; i < srcNumberOfChannels; i++) {
+				shared += Math.SQRT1_2 * getSourceValues(start, end, i);
 			}
+
+			const norm = 1 / (1 + (srcNumberOfChannels - 2) * Math.SQRT1_2);
+			destination[newFrameIndex * 2] = clampToS16(
+				(getSourceValues(start, end, 0) + shared) * norm,
+			);
+			destination[newFrameIndex * 2 + 1] = clampToS16(
+				(getSourceValues(start, end, 1) + shared) * norm,
+			);
 		}
 	}
 };

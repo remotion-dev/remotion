@@ -23,7 +23,7 @@ import {
 	useVideoConfig,
 } from 'remotion';
 import {useMaxMediaCacheSize, useRenderMediaCache} from '../caches';
-import {applyVolume} from '../convert-audiodata/apply-volume';
+import {getAudioForRender} from '../convert-audiodata/apply-volume';
 import {getAudioRenderDuration} from '../get-audio-render-duration';
 import {frameForVolumeProp} from '../looped-frame';
 import {type MediaOnError, callOnErrorAndResolve} from '../on-error';
@@ -445,13 +445,14 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 				Internals.warnAboutTooHighVolume(volume);
 
 				if (audio && volume > 0) {
-					applyVolume(audio.data, volume);
 					registerRenderAsset({
 						type: 'inline-audio',
 						id,
-						audio: environment.isClientSideRendering
-							? audio.data
-							: Array.from(audio.data),
+						audio: getAudioForRender(
+							audio.data,
+							volume,
+							environment.isClientSideRendering,
+						),
 						frame: absoluteFrame,
 						startInVideo,
 						timestamp: audio.timestamp,
