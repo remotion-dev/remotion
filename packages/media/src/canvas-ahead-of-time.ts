@@ -13,6 +13,7 @@ const BUFFER_SIZE = 3;
 const releaseCanvas = Symbol('releaseCanvas');
 const drawSample = Symbol('drawSample');
 const effectSource = Symbol('effectSource');
+const sampleSize = Symbol('sampleSize');
 
 type EffectSourceOptions = {
 	width: number;
@@ -21,6 +22,7 @@ type EffectSourceOptions = {
 };
 
 type StableWrappedCanvas = WrappedCanvas & {
+	[sampleSize]: {width: number; height: number};
 	[releaseCanvas]: () => void;
 	[effectSource]: ((options: EffectSourceOptions) => CanvasImageSource) | null;
 	[drawSample]:
@@ -31,6 +33,10 @@ type StableWrappedCanvas = WrappedCanvas & {
 		  ) => void)
 		| null;
 };
+
+// Reading frame.canvas would allocate a canvas even for direct video sources.
+export const getStableFrameSize = (frame: WrappedCanvas) =>
+	(frame as Partial<StableWrappedCanvas>)[sampleSize] ?? frame.canvas;
 
 export const releaseStableFrame = (frame: WrappedCanvas | null) => {
 	(frame as Partial<StableWrappedCanvas> | null)?.[releaseCanvas]?.();
@@ -79,6 +85,7 @@ export const makeStableFramePool = () => {
 		let effectCanvas: OffscreenCanvas | null = null;
 		let retainedSource: CanvasImageSource | null = null;
 		const sampleFrame: StableWrappedCanvas = {
+			[sampleSize]: {width: frame.displayWidth, height: frame.displayHeight},
 			timestamp: frame.timestamp,
 			duration: frame.duration,
 			// Rotation and onVideoFrame can still request an owned canvas. Ordinary

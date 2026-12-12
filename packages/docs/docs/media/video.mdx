@@ -358,7 +358,9 @@ Sets the maximum size of frames output by [Mediabunny](/docs/mediabunny) in Stud
 
 For example, `{width: 960}` produces 960 × 540 frames from a 1920 × 1080 video. A 640 × 360 video stays at 640 × 360. Without this prop, Mediabunny outputs frames at the video's original size.
 
-The `<canvas>` keeps its original dimensions and scales the frames up when drawing them. [`effects`](#effects) run at the canvas dimensions, while [`onVideoFrame`](#onvideoframe) receives the frames output by Mediabunny.
+The `<canvas>` keeps its original dimensions. By default, [`effects`](#effects) run at the preview frame resolution before Remotion scales the result to the canvas. [`onVideoFrame`](#onvideoframe) receives the frame output by Mediabunny.
+
+Before v4.0.550, effects defaulted to the canvas resolution. For pixel-based effects such as pixelation, set [`effectsOutputSize`](#effectsoutputsize) to the original video dimensions to keep the same pixel scale in previews and renders.
 
 Smaller frames use less memory when a large video is shown small. The video is still decoded at full size, and rendering is not affected.
 
