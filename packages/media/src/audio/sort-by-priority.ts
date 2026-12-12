@@ -12,16 +12,12 @@ export class StaleWaiterError extends Error {
 	}
 }
 
-const CONCURRENCY = 1;
+// Overlap reads across clips without starting a read for every mounted clip.
+const CONCURRENCY = 6;
 
 const waiters: Waiter[] = [];
-let running = 0;
+const running = new Set<Waiter>();
 let horizonTimer: ReturnType<typeof setTimeout> | null = null;
-let runningEntry: {
-	waiter: Waiter;
-	cancel: () => void;
-	settle: () => void;
-} | null = null;
 
 export const processNext = (): void => {
 	if (horizonTimer !== null) {
@@ -29,14 +25,14 @@ export const processNext = (): void => {
 		horizonTimer = null;
 	}
 
-	if (running >= CONCURRENCY) {
-		if (runningEntry?.waiter.getPriority() === null) {
-			// Running entry went stale: free its slot so a fresh waiter can run
-			// instead of deadlocking behind work nobody needs anymore.
-			runningEntry.cancel();
-		} else {
-			return;
+	for (const waiter of running) {
+		if (waiter.getPriority() === null) {
+			running.delete(waiter);
 		}
+	}
+
+	if (running.size >= CONCURRENCY) {
+		return;
 	}
 
 	// Collect stale waiters first, remove them from the queue,
@@ -55,85 +51,55 @@ export const processNext = (): void => {
 		stale.onError(new StaleWaiterError());
 	}
 
-	if (waiters.length === 0) {
-		return;
-	}
-
-	let bestIndex = 0;
-	let bestPriority = waiters[0].getPriority();
-	if (bestPriority === null) {
-		throw new Error('Stale waiter should have been removed');
-	}
-
-	for (let i = 1; i < waiters.length; i++) {
-		const priority = waiters[i].getPriority();
-		if (priority === null) {
+	// A single timer or premount change can make several clips ready at once.
+	while (running.size < CONCURRENCY && waiters.length > 0) {
+		let bestIndex = 0;
+		let bestPriority = waiters[0].getPriority();
+		if (bestPriority === null) {
 			throw new Error('Stale waiter should have been removed');
 		}
 
-		if (priority < bestPriority) {
-			bestPriority = priority;
-			bestIndex = i;
+		for (let i = 1; i < waiters.length; i++) {
+			const priority = waiters[i].getPriority();
+			if (priority === null) {
+				throw new Error('Stale waiter should have been removed');
+			}
+
+			if (priority < bestPriority) {
+				bestPriority = priority;
+				bestIndex = i;
+			}
 		}
-	}
 
-	if (bestPriority > 2) {
-		// Wake when the closest waiter enters the scheduling horizon. Premounted
-		// content can stay frozen for longer than two seconds, so it may not get
-		// another frame update before becoming active.
-		horizonTimer = setTimeout(
-			processNext,
-			Math.max(1, Math.ceil((bestPriority - 2) * 1000)),
+		if (bestPriority > 2) {
+			// Wake when the closest waiter enters the scheduling horizon. Premounted
+			// content can stay frozen for longer than two seconds, so it may not get
+			// another frame update before becoming active.
+			horizonTimer = setTimeout(
+				processNext,
+				Math.max(1, Math.ceil((bestPriority - 2) * 1000)),
+			);
+			return;
+		}
+
+		const [next] = waiters.splice(bestIndex, 1);
+		running.add(next);
+
+		// A stale read can settle after another clip has taken its slot.
+		next.fn().then(
+			(value) => {
+				if (running.delete(next)) {
+					next.onDone(value, processNext);
+				}
+			},
+			(err) => {
+				if (running.delete(next)) {
+					next.onError(err);
+					processNext();
+				}
+			},
 		);
-		return;
 	}
-
-	const [next] = waiters.splice(bestIndex, 1);
-	running++;
-
-	let settled = false;
-	let cancelled = false;
-	const entry = {
-		waiter: next,
-		cancel: () => {
-			cancelled = true;
-			entry.settle();
-		},
-		settle: () => {
-			if (settled) {
-				return;
-			}
-
-			settled = true;
-			running--;
-			if (runningEntry === entry) {
-				runningEntry = null;
-			}
-		},
-	};
-	runningEntry = entry;
-
-	next.fn().then(
-		(value) => {
-			entry.settle();
-			if (cancelled) {
-				return;
-			}
-
-			next.onDone(value, processNext);
-		},
-		(err) => {
-			entry.settle();
-			if (cancelled) {
-				return;
-			}
-
-			next.onError(err);
-			// A failed read does not end playback when its clip can't be heard, so
-			// hand the slot to the next waiter.
-			processNext();
-		},
-	);
 };
 
 export const waitForTurn = <T>({
