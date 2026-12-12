@@ -123,7 +123,7 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 
 		const stopTracking =
 			environment.isClientSideRendering && delayRenderScope
-				? mediaCache.trackRenderHandle(delayRenderScope, newHandle)
+				? mediaCache.trackRenderHandle(delayRenderScope, newHandle, src)
 				: () => {};
 
 		extractFrameViaBroadcastChannel({

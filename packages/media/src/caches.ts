@@ -10,12 +10,13 @@ import {makeKeyframeManager} from './video-extraction/keyframe-manager';
 export const getSafeWindowOfMonotonicity = (fps: number) => (0.2 * 30) / fps;
 
 export const makeMediaCache = () => {
-	let offlineWaits = 0;
+	const activeWaitsBySource = new Map<string, number>();
 	const mountedSources = new Map<string, number>();
 	const changedSources = new Set<string>();
 	const renderHandles = new Set<{
 		scope: DelayRenderScope;
 		handle: number;
+		src: string;
 		resume: (() => void) | null;
 	}>();
 	const managers: {
@@ -49,15 +50,25 @@ export const makeMediaCache = () => {
 				managers.keyframeManager.clearSource(src, logLevel);
 				managers.audioManager.clearSource(src);
 			},
-			onOfflineWait: (waiting) => {
-				offlineWaits += waiting ? 1 : -1;
+			onOfflineWait: (src, waiting) => {
+				const next = (activeWaitsBySource.get(src) ?? 0) + (waiting ? 1 : -1);
+				if (next > 0) {
+					activeWaitsBySource.set(src, next);
+				} else {
+					activeWaitsBySource.delete(src);
+				}
+
 				for (const entry of renderHandles) {
-					if (offlineWaits > 0 && entry.resume === null) {
+					if (entry.src !== src) {
+						continue;
+					}
+
+					if (next > 0 && entry.resume === null) {
 						entry.resume = Internals.suspendDelayRenderTimeout(
 							entry.scope,
 							entry.handle,
 						);
-					} else if (offlineWaits === 0 && entry.resume !== null) {
+					} else if (next <= 0 && entry.resume !== null) {
 						entry.resume();
 						entry.resume = null;
 					}
@@ -116,12 +127,17 @@ export const makeMediaCache = () => {
 			changedSources.clear();
 			return {mounted: Array.from(mountedSources.keys()), released};
 		},
-		trackRenderHandle: (scope: DelayRenderScope, handle: number) => {
+		trackRenderHandle: (
+			scope: DelayRenderScope,
+			handle: number,
+			src: string,
+		) => {
 			const entry = {
 				scope,
 				handle,
+				src,
 				resume:
-					offlineWaits > 0
+					(activeWaitsBySource.get(src) ?? 0) > 0
 						? Internals.suspendDelayRenderTimeout(scope, handle)
 						: null,
 			};
