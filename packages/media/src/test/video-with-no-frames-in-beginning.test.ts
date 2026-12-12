@@ -130,7 +130,7 @@ test('same goes for audio', async () => {
 			return {
 				audioContext,
 				gainNode: audioContext.createGain(),
-				audioSyncAnchor: {value: 0},
+				audioSyncAnchor: {value: 0, advancing: null},
 				scheduleAudioNode: () => ({
 					type: 'started',
 					scheduledTime: 0,

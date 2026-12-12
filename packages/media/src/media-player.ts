@@ -1016,12 +1016,14 @@ export class MediaPlayer {
 			throw new Error('Shared audio context not found');
 		}
 
-		const timeInSeconds =
-			this.playing || this.isPremounting || this.isPostmounting
-				? (currentTime - this.sharedAudioContext.audioSyncAnchor.value) *
-						this.globalPlaybackRate -
-					this.sequenceOffset
-				: this.lastRequestedTime;
+		const clockIsAdvancing =
+			this.sharedAudioContext.audioSyncAnchor.advancing ??
+			(this.playing || this.isPremounting || this.isPostmounting);
+		const timeInSeconds = clockIsAdvancing
+			? (currentTime - this.sharedAudioContext.audioSyncAnchor.value) *
+					this.globalPlaybackRate -
+				this.sequenceOffset
+			: this.lastRequestedTime;
 
 		// When looping, the audio iterator emits timestamps that continue
 		// monotonically across loop iterations, while the looped media time
@@ -1063,10 +1065,8 @@ export class MediaPlayer {
 			throw new Error('Shared audio context not found');
 		}
 
-		const targetTime = this.getTargetTime(
-			mediaTimestamp,
-			this.sharedAudioContext.audioContext.currentTime,
-		);
+		const {currentTime} = this.sharedAudioContext.audioContext;
+		const targetTime = this.getTargetTime(mediaTimestamp, currentTime);
 		const combinedPlaybackRate = this.playbackRate * this.globalPlaybackRate;
 		if (targetTime === null) {
 			return {
@@ -1099,7 +1099,7 @@ export class MediaPlayer {
 			mediaTimestamp,
 			targetTime,
 			sequenceStartTime,
-			currentTime: this.sharedAudioContext.audioContext.currentTime,
+			currentTime,
 		});
 
 		return this.sharedAudioContext.scheduleAudioNode({

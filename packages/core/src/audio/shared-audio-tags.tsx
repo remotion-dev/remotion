@@ -81,11 +81,12 @@ type SharedAudioContextValue = {
 	audioContext: AudioContext | null;
 	getAudioContextState: () => RemotionAudioContextState | null;
 	gainNode: GainNode | null;
-	audioSyncAnchor: {value: number};
+	audioSyncAnchor: {value: number; advancing: boolean | null};
 	audioSyncAnchorEmitter: AudioSyncAnchorEmitter;
 	scheduleAudioNode: (
 		options: ScheduleAudioNodeOptions,
 	) => ScheduleAudioNodeResult;
+	startAudioSchedule: () => void;
 	resume: () => Promise<void>;
 	resumeAsAutoPlay: () => Promise<void>;
 	setPlaybackEnd: (
@@ -219,12 +220,26 @@ export const SharedAudioContextProvider: React.FC<{
 	const nextResumeAttemptId = useRef(0);
 	const nextResumeIsAutoPlayAttempt = useRef(false);
 
-	const audioSyncAnchor = useMemo(() => ({value: 0}), []);
+	// Only the keep-alive Player coordinates the release of queued nodes with its clock.
+	const audioSyncAnchor = useMemo<{value: number; advancing: boolean | null}>(
+		() => ({value: 0, advancing: null}),
+		[],
+	);
+
+	const nodesToResume = useRef<Map<AudioBufferSourceNode, NodeToResume>>(
+		new Map(),
+	);
 
 	const audioSyncAnchorListeners = useRef<AudioSyncAnchorListener[]>([]);
 	const audioSyncAnchorEmitter: AudioSyncAnchorEmitter = useMemo(() => {
 		return {
 			dispatch: (event) => {
+				// Async seeks may release their old nodes after this notification returns.
+				// Only nodes queued for the new clock may be started on resume.
+				if (audioSyncAnchor.advancing !== null) {
+					nodesToResume.current.clear();
+				}
+
 				audioSyncAnchorListeners.current.forEach((l) => l(event));
 			},
 			subscribe: (listener) => {
@@ -237,16 +252,12 @@ export const SharedAudioContextProvider: React.FC<{
 				};
 			},
 		};
-	}, []);
+	}, [audioSyncAnchor]);
 
 	const prevEndTimes = useRef<{
 		scheduledEndTime: number | null;
 		mediaEndTime: number | null;
 	}>({scheduledEndTime: null, mediaEndTime: null});
-
-	const nodesToResume = useRef<Map<AudioBufferSourceNode, NodeToResume>>(
-		new Map(),
-	);
 
 	const unscheduleAudioNode = useCallback((node: AudioBufferSourceNode) => {
 		return nodesToResume.current.delete(node);
@@ -283,7 +294,9 @@ export const SharedAudioContextProvider: React.FC<{
 			const saveForLater =
 				shouldSaveForLater(currentState) ||
 				(audioContextMode === 'keep-alive' &&
-					audioContextIsPlayingEventually.current !== ctxAndGain.audioContext);
+					(audioSyncAnchor.advancing === false ||
+						audioContextIsPlayingEventually.current !==
+							ctxAndGain.audioContext));
 
 			if (duration > 0) {
 				if (saveForLater) {
@@ -362,7 +375,7 @@ export const SharedAudioContextProvider: React.FC<{
 						reason: 'missed ' + Math.abs(offset).toFixed(2) + 's',
 					};
 		};
-	}, [ctxAndGain, audioContextMode, logLevel]);
+	}, [ctxAndGain, audioContextMode, logLevel, audioSyncAnchor]);
 
 	const playbackEnd = useRef<number | null>(null);
 	const playbackEndOnResume = useRef<(() => number | null) | null>(null);
@@ -377,7 +390,11 @@ export const SharedAudioContextProvider: React.FC<{
 		const fadeEnd = fadeStartedAt.current + 0.03;
 		const {gain} = ctxAndGain.gainNode;
 		gain.cancelScheduledValues(now);
-		if (!playbackRequested.current || (end !== null && end <= now)) {
+		if (
+			!playbackRequested.current ||
+			audioSyncAnchor.advancing === false ||
+			(end !== null && end <= now)
+		) {
 			gain.setValueAtTime(0, now);
 			return;
 		}
@@ -394,7 +411,7 @@ export const SharedAudioContextProvider: React.FC<{
 		if (end !== null) {
 			gain.setValueAtTime(0, end);
 		}
-	}, [ctxAndGain]);
+	}, [ctxAndGain, audioSyncAnchor]);
 
 	const setPlaybackEnd = useCallback(
 		(time: number | null, getEndOnResume: () => number | null) => {
@@ -409,23 +426,17 @@ export const SharedAudioContextProvider: React.FC<{
 		[applyPlaybackGain],
 	);
 
-	const resume = useCallback(() => {
-		playbackRequested.current = true;
-		if (!ctxAndGain) {
-			return Promise.resolve();
+	const startAudioSchedule = useCallback(() => {
+		if (!ctxAndGain || !playbackRequested.current) {
+			return;
 		}
 
-		const isAutoPlayAttempt = nextResumeIsAutoPlayAttempt.current;
-		nextResumeIsAutoPlayAttempt.current = false;
-		if (audioContextIsPlayingEventually.current === ctxAndGain.audioContext) {
-			return Promise.resolve();
+		if (audioContextIsPlayingEventually.current !== ctxAndGain.audioContext) {
+			audioContextIsPlayingEventually.current = ctxAndGain.audioContext;
+			playbackEnd.current = playbackEndOnResume.current?.() ?? null;
+			fadeStartedAt.current = ctxAndGain.audioContext.currentTime;
+			applyPlaybackGain();
 		}
-
-		audioContextIsPlayingEventually.current = ctxAndGain.audioContext;
-
-		playbackEnd.current = playbackEndOnResume.current?.() ?? null;
-		fadeStartedAt.current = ctxAndGain.audioContext.currentTime;
-		applyPlaybackGain();
 
 		const now = ctxAndGain.audioContext.currentTime;
 		nodesToResume.current.forEach((r, node) => {
@@ -440,6 +451,28 @@ export const SharedAudioContextProvider: React.FC<{
 			node.stop(r.scheduledTime + r.duration / playbackRate);
 		});
 		nodesToResume.current.clear();
+	}, [ctxAndGain, applyPlaybackGain]);
+
+	const resume = useCallback(() => {
+		playbackRequested.current = true;
+		if (!ctxAndGain) {
+			return Promise.resolve();
+		}
+
+		const isAutoPlayAttempt = nextResumeIsAutoPlayAttempt.current;
+		nextResumeIsAutoPlayAttempt.current = false;
+		if (
+			audioContextIsPlayingEventually.current === ctxAndGain.audioContext &&
+			(audioContextMode !== 'keep-alive' ||
+				(ctxAndGain.audioContext.state === 'running' &&
+					nodesToResume.current.size === 0))
+		) {
+			return Promise.resolve();
+		}
+
+		if (audioSyncAnchor.advancing !== false) {
+			startAudioSchedule();
+		}
 
 		if (
 			audioContextMode === 'keep-alive' &&
@@ -449,6 +482,15 @@ export const SharedAudioContextProvider: React.FC<{
 			// the resume-wait machinery, its timeout and the mute-on-failure
 			// path are not entered.
 			return Promise.resolve();
+		}
+
+		// A second request (for example shared audio tags on the same click)
+		// may wake the browser, but must preserve the original autoplay timeout.
+		if (
+			isResuming.current &&
+			!isResuming.current.abortController.signal.aborted
+		) {
+			return ctxAndGain.resume().catch(() => undefined);
 		}
 
 		const resumePromise = ctxAndGain.resume();
@@ -486,7 +528,13 @@ export const SharedAudioContextProvider: React.FC<{
 			// Already logged above; swallow to avoid unhandled rejection
 			// since callers (e.g. use-playback.ts) do not await this.
 		});
-	}, [ctxAndGain, audioContextMode, logLevel, applyPlaybackGain]);
+	}, [
+		ctxAndGain,
+		audioContextMode,
+		logLevel,
+		startAudioSchedule,
+		audioSyncAnchor,
+	]);
 
 	const resumeAsAutoPlay = useCallback(() => {
 		nextResumeIsAutoPlayAttempt.current = true;
@@ -499,6 +547,10 @@ export const SharedAudioContextProvider: React.FC<{
 
 	const suspend = useCallback(() => {
 		playbackRequested.current = false;
+		if (audioSyncAnchor.advancing !== null) {
+			audioSyncAnchor.advancing = false;
+		}
+
 		nextResumeIsAutoPlayAttempt.current = false;
 		isResuming.current?.abortController.abort();
 
@@ -536,7 +588,7 @@ export const SharedAudioContextProvider: React.FC<{
 				err,
 			);
 		});
-	}, [ctxAndGain, audioContextMode, logLevel]);
+	}, [ctxAndGain, audioContextMode, logLevel, audioSyncAnchor]);
 
 	// In keep-alive mode, start the context as early as
 	// possible so the first play never waits on the suspended→running transition. Where
@@ -598,6 +650,7 @@ export const SharedAudioContextProvider: React.FC<{
 			audioSyncAnchorEmitter,
 			scheduleAudioNode,
 			resume,
+			startAudioSchedule,
 			resumeAsAutoPlay,
 			setPlaybackEnd,
 			suspend,
@@ -613,6 +666,7 @@ export const SharedAudioContextProvider: React.FC<{
 		audioSyncAnchorEmitter,
 		scheduleAudioNode,
 		resume,
+		startAudioSchedule,
 		resumeAsAutoPlay,
 		setPlaybackEnd,
 		suspend,
