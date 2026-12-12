@@ -19,14 +19,14 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "remotion": "workspace:*",
-    "three": "0.178.0",
+    "three": "0.187.0",
     "zod": "4.6.7",
     "mediabunny": "1.66.0"
   },
   "devDependencies": {
     "@remotion/eslint-config-flat": "workspace:*",
     "@types/react": "19.3.0",
-    "@types/three": "0.170.0",
+    "@types/three": "0.187.0",
     "@types/web": "0.0.166",
     "eslint": "10.15.0",
     "prettier": "3.8.1",
