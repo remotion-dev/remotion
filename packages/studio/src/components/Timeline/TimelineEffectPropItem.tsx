@@ -27,10 +27,15 @@ import {useSettings} from '../SettingsContext';
 import {callAddEffectKeyframe} from './call-add-keyframe';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
 import {
+	getCopyValueMenuItem,
+	getPropValueAtFrame,
+} from './get-copy-value-menu-item';
+import {
 	getKeyframeLocalFrame,
 	getKeyframeDisplayOffset,
 	getKeyframeSourceFrame,
 } from './get-timeline-keyframes';
+import {getCurrentFrame} from './imperative-state';
 import {saveEffectProp} from './save-effect-prop';
 import {TimelineExpandArrowSpacer} from './TimelineExpandArrowButton';
 import {TimelineFieldRowContent} from './TimelineFieldRowContent';
@@ -594,6 +599,20 @@ export const TimelineEffectPropItem: React.FC<{
 		}
 
 		return [
+			getCopyValueMenuItem({
+				getValue: () =>
+					propStatus === null
+						? undefined
+						: getPropValueAtFrame({
+								propStatus,
+								dragOverrideValue,
+								defaultValue: field.fieldSchema.default,
+								runtimeValue: runtimeValueStore?.getSnapshot()[field.key],
+								displayFrame: getCurrentFrame(),
+								keyframeDisplayOffset,
+								keyframePlaybackRate,
+							}),
+			}),
 			getCopyContextForAgentsMenuItem({
 				contextForAgents: getContextForAgents,
 			}),
@@ -635,12 +654,18 @@ export const TimelineEffectPropItem: React.FC<{
 		];
 	}, [
 		canShowReset,
+		dragOverrideValue,
 		field.effectIndex,
+		field.fieldSchema.default,
 		field.key,
+		keyframeDisplayOffset,
+		keyframePlaybackRate,
 		markupSkillAvailable,
 		getContextForAgents,
 		nodePath,
 		onReset,
+		propStatus,
+		runtimeValueStore,
 		selection,
 		validatedLocation,
 	]);

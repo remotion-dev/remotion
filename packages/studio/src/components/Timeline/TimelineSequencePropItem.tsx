@@ -31,11 +31,16 @@ import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
+import {
+	getCopyValueMenuItem,
+	getPropValueAtFrame,
+} from './get-copy-value-menu-item';
 import {getSequencePropResetChanges} from './get-sequence-prop-reset-changes';
 import {
 	getKeyframeDisplayOffset,
 	getKeyframeSourceFrame,
 } from './get-timeline-keyframes';
+import {getCurrentFrame} from './imperative-state';
 import {saveSequencePropsWithResult} from './save-sequence-prop';
 import {isTimelineFieldStacked} from './timeline-field-row-layout';
 import {TimelineExpandArrowSpacer} from './TimelineExpandArrowButton';
@@ -905,6 +910,20 @@ export const TimelineSequencePropItem: React.FC<{
 		}
 
 		return [
+			getCopyValueMenuItem({
+				getValue: () =>
+					propStatus === null
+						? undefined
+						: getPropValueAtFrame({
+								propStatus,
+								dragOverrideValue,
+								defaultValue: field.fieldSchema.default,
+								runtimeValue: runtimeValueStore?.getSnapshot()[field.key],
+								displayFrame: getCurrentFrame(),
+								keyframeDisplayOffset,
+								keyframePlaybackRate,
+							}),
+			}),
 			getCopyContextForAgentsMenuItem({
 				contextForAgents: getContextForAgents,
 			}),
@@ -925,7 +944,19 @@ export const TimelineSequencePropItem: React.FC<{
 				value: 'reset-sequence-field',
 			},
 		];
-	}, [canShowReset, getContextForAgents, onReset, selection]);
+	}, [
+		canShowReset,
+		dragOverrideValue,
+		field.fieldSchema.default,
+		field.key,
+		getContextForAgents,
+		keyframeDisplayOffset,
+		keyframePlaybackRate,
+		onReset,
+		propStatus,
+		runtimeValueStore,
+		selection,
+	]);
 
 	if (propStatus === null) {
 		return null;
