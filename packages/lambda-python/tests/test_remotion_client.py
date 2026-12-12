@@ -1,7 +1,13 @@
 import json
 from tests.conftest import remotion_client, mock_s3_client, remotion_client_with_creds
 from remotion_lambda.remotionclient import RemotionClient
-from remotion_lambda.models import ( RenderType )
+from remotion_lambda.models import (
+    RenderType,
+    RenderMediaParams,
+    RenderStillParams,
+    OutNameInputObject,
+    CustomCredentials,
+)
 from remotion_lambda.exception import (
     RemotionException,
     RemotionInvalidArgumentException,
@@ -423,3 +429,66 @@ def test_invoke_lambda_Invalid_argument(
     assert excinfo.type == RemotionRenderingOutputError
     assert "Unexpected Lambda response format" in str(excinfo.value)
     mock_lambda_client.invoke.assert_called_once()
+
+
+@pytest.mark.parametrize("params_class,render_type", [
+    (RenderMediaParams, "video-or-audio"),
+    (RenderStillParams, "still"),
+])
+def test_out_name_object_is_serialized(remotion_client: RemotionClient, params_class, render_type):
+    out_name = OutNameInputObject(
+        bucketName="my-bucket",
+        key="out.mp4",
+        s3_output_provider=CustomCredentials(
+            endpoint="https://example.r2.cloudflarestorage.com",
+            access_key_id="KEY",
+            secret_access_key="SECRET",
+        ),
+    )
+    payload = json.loads(remotion_client.construct_render_request(
+        params_class(composition="C", out_name=out_name), render_type=render_type
+    ))
+
+    assert payload["outName"] == {
+        "bucketName": "my-bucket",
+        "key": "out.mp4",
+        "s3OutputProvider": {
+            "endpoint": "https://example.r2.cloudflarestorage.com",
+            "accessKeyId": "KEY",
+            "secretAccessKey": "SECRET",
+            "region": None,
+        },
+    }
+
+
+@pytest.mark.parametrize("params_class,render_type", [
+    (RenderMediaParams, "video-or-audio"),
+    (RenderStillParams, "still"),
+])
+def test_out_name_object_without_provider(remotion_client: RemotionClient, params_class, render_type):
+    payload = json.loads(remotion_client.construct_render_request(
+        params_class(
+            composition="C",
+            out_name=OutNameInputObject(bucketName="my-bucket", key="out.mp4"),
+        ),
+        render_type=render_type,
+    ))
+
+    assert payload["outName"] == {
+        "bucketName": "my-bucket",
+        "key": "out.mp4",
+        "s3OutputProvider": None,
+    }
+
+
+@pytest.mark.parametrize("params_class,render_type", [
+    (RenderMediaParams, "video-or-audio"),
+    (RenderStillParams, "still"),
+])
+@pytest.mark.parametrize("out_name", [None, "out.mp4"])
+def test_out_name_string_is_unchanged(remotion_client: RemotionClient, params_class, render_type, out_name):
+    payload = json.loads(remotion_client.construct_render_request(
+        params_class(composition="C", out_name=out_name), render_type=render_type
+    ))
+
+    assert payload["outName"] == out_name
