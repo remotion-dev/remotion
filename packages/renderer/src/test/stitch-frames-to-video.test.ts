@@ -205,6 +205,57 @@ test('Fast Start finalization stays off the public output path', async () => {
 });
 
 test(
+	'A failed stitch allows cleanup of the download map',
+	async () => {
+		const testDirectory = await fs.promises.mkdtemp(
+			path.join(os.tmpdir(), 'remotion-stitch-failure-test-'),
+		);
+		const downloadMap = makeDownloadMap(48000);
+		try {
+			// No frames are created, so FFmpeg quits with a non-zero code.
+			await expect(
+				stitchFramesToVideo({
+					assetsInfo: {
+						assets: [
+							{
+								frame: 0,
+								audioAndVideoAssets: [],
+								artifactAssets: [],
+								inlineAudioAssets: [],
+							},
+						],
+						chunkLengthInSeconds: 1,
+						downloadMap,
+						firstFrameIndex: 0,
+						forSeamlessAacConcatenation: false,
+						imageSequenceName: path.join(testDirectory, 'frame-%d.png'),
+						trimLeftOffset: 0,
+						trimRightOffset: 0,
+					},
+					codec: 'h264',
+					force: true,
+					fps: 1,
+					height: 128,
+					muted: true,
+					outputLocation: path.join(testDirectory, 'output.mp4'),
+					width: 128,
+				}),
+			).rejects.toThrow(/FFmpeg quit/);
+
+			expect(downloadMap.isPreventedFromCleanup()).toBe(false);
+
+			cleanDownloadMap(downloadMap);
+			expect(fs.existsSync(downloadMap.assetDir)).toBe(false);
+		} finally {
+			downloadMap.allowCleanup();
+			cleanDownloadMap(downloadMap);
+			await fs.promises.rm(testDirectory, {force: true, recursive: true});
+		}
+	},
+	{timeout: 15_000},
+);
+
+test(
 	'Fast Start is selected from the output container',
 	async () => {
 		const testDirectory = await fs.promises.mkdtemp(
