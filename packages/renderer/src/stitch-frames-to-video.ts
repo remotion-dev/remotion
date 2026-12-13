@@ -641,7 +641,9 @@ export const internalStitchFramesToVideo = (
 	options: InternalStitchFramesToVideoOptions,
 ): Promise<Buffer | null> => {
 	const remotionRoot = findRemotionRoot();
-	const task = innerStitchFramesToVideo(options, remotionRoot);
+	const task = innerStitchFramesToVideo(options, remotionRoot).finally(() => {
+		options.assetsInfo?.downloadMap.allowCleanup();
+	});
 
 	return Promise.race([
 		task,
