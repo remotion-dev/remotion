@@ -33,31 +33,35 @@ test('redeploying an unchanged nested asset does not upload or delete it under W
 	});
 });
 
-test('redeploying preserves backslashes that are filename characters', async () => {
-	const dir = mkdtempSync(path.join(tmpdir(), 'cloudrun-backslash-'));
-	try {
-		const filename = 'logo\\mark.png';
-		const absolutePath = path.join(dir, filename);
-		writeFileSync(absolutePath, 'logo-bytes');
-		const hash = await getEtagOfFile(absolutePath);
-		const prefix = 'sites/my-site';
-		const operations = await getStorageDiffOperations({
-			objects: [
-				{
-					name: `${prefix}/${filename}`,
-					metadata: {
-						md5Hash: Buffer.from(hash, 'hex').toString('base64'),
+// A backslash is a path separator on Windows, so this filename can only exist elsewhere.
+test.skipIf(process.platform === 'win32')(
+	'redeploying preserves backslashes that are filename characters',
+	async () => {
+		const dir = mkdtempSync(path.join(tmpdir(), 'cloudrun-backslash-'));
+		try {
+			const filename = 'logo\\mark.png';
+			const absolutePath = path.join(dir, filename);
+			writeFileSync(absolutePath, 'logo-bytes');
+			const hash = await getEtagOfFile(absolutePath);
+			const prefix = 'sites/my-site';
+			const operations = await getStorageDiffOperations({
+				objects: [
+					{
+						name: `${prefix}/${filename}`,
+						metadata: {
+							md5Hash: Buffer.from(hash, 'hex').toString('base64'),
+						},
 					},
-				},
-			] as File[],
-			bundle: dir,
-			prefix,
-		});
+				] as File[],
+				bundle: dir,
+				prefix,
+			});
 
-		expect(operations.toUpload).toEqual([]);
-		expect(operations.toDelete).toEqual([]);
-		expect(operations.existingCount).toBe(1);
-	} finally {
-		rmSync(dir, {recursive: true, force: true});
-	}
-});
+			expect(operations.toUpload).toEqual([]);
+			expect(operations.toDelete).toEqual([]);
+			expect(operations.existingCount).toBe(1);
+		} finally {
+			rmSync(dir, {recursive: true, force: true});
+		}
+	},
+);
