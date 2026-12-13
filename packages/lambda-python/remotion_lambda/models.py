@@ -101,6 +101,18 @@ class ChromiumOptions:
     user_agent: Optional[str] = None
     enable_multi_process_on_linux: Optional[bool] = None
 
+    def serialize_params(self) -> Dict:
+        """Serialize the Chromium options to the Lambda payload format."""
+        parameters = {
+            'ignoreCertificateErrors': self.ignore_certificate_errors,
+            'disableWebSecurity': self.disable_web_security,
+            'gl': self.gl,
+            'headless': self.headless,
+            'userAgent': self.user_agent,
+            'enableMultiProcessOnLinux': self.enable_multi_process_on_linux,
+        }
+        return {key: value for key, value in parameters.items() if value is not None}
+
 
 @dataclass
 class CustomCredentialsWithoutSensitiveData:
@@ -457,7 +469,11 @@ class RenderMediaParams:
             'sampleRate': self.sample_rate,
             'timeoutInMilliseconds': self.timeout_in_milliseconds,
             'chromiumOptions': (
-                self.chromium_options if self.chromium_options is not None else {}
+                self.chromium_options.serialize_params()
+                if isinstance(self.chromium_options, ChromiumOptions)
+                else self.chromium_options
+                if self.chromium_options is not None
+                else {}
             ),
             'scale': self.scale,
             'everyNthFrame': self.every_nth_frame,
@@ -682,7 +698,11 @@ class RenderStillParams:
                 else self.out_name
             ),
             'chromiumOptions': (
-                self.chromium_options if self.chromium_options is not None else {}
+                self.chromium_options.serialize_params()
+                if isinstance(self.chromium_options, ChromiumOptions)
+                else self.chromium_options
+                if self.chromium_options is not None
+                else {}
             ),
             'scale': self.scale,
             'downloadBehavior': self.download_behavior
