@@ -147,14 +147,6 @@ export const makeKeyframeBank = async ({
 		return (frames[timestamp] as VideoSample).duration ?? 0;
 	};
 
-	const getEstimatedDurationOfFrame = (timestamp: number) => {
-		return (
-			getMeasuredDurationOfFrame(timestamp) ??
-			(frames[timestamp] as VideoSample).duration ??
-			0
-		);
-	};
-
 	const deleteFrameAtTimestamp = (timestamp: number) => {
 		allocationSize -= getAllocationSize(frames[timestamp]);
 		frameTimestamps.splice(frameTimestamps.indexOf(timestamp), 1);
@@ -369,7 +361,8 @@ export const makeKeyframeBank = async ({
 
 		const firstTimestamp = frameTimestamps[0];
 		const lastTimestamp = frameTimestamps[frameTimestamps.length - 1]!;
-		const lastFrameDuration = getEstimatedDurationOfFrame(lastTimestamp);
+		const lastFrameDuration =
+			(frames[lastTimestamp] as VideoSample).duration ?? 0;
 
 		return {
 			firstTimestamp,
