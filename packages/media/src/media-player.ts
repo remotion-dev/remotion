@@ -717,7 +717,6 @@ export class MediaPlayer {
 					newTime,
 					nonce,
 					fps: this.fps,
-					playbackRate: this.playbackRate,
 					isPlaying: this.playing,
 					continuousPlayback:
 						intent === null

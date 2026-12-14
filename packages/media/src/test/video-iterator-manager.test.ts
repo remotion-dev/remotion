@@ -133,7 +133,6 @@ test('plays at a high playback rate without restarting the iterator', async () =
 				newTime: (frame * 3.75) / 30,
 				nonce: nonceManager.createAsyncOperation(),
 				fps: 30,
-				playbackRate: 3.75,
 				isPlaying: true,
 				continuousPlayback: null,
 				seekRevision: 0,
@@ -147,38 +146,32 @@ test('plays at a high playback rate without restarting the iterator', async () =
 	}
 });
 
-test('paused forward scrubs do not wait for pending frames', async () => {
-	const {videoTrack} = await prepare();
+test('preview keeps a decoder within a GOP and restarts for a later keyframe', async () => {
+	using input = new Input({
+		source: new UrlSource('/fractional-keyframe.mp4'),
+		formats: ALL_FORMATS,
+	});
+	const videoTrack = await input.getPrimaryVideoTrack();
+	if (!videoTrack) throw new Error('Expected a video track');
 	const manager = await makeManager(videoTrack, null, false, null);
 	const nonceManager = makeNonceManager();
 
 	try {
 		await startPausedAtZero(manager, nonceManager);
-		const iterator = manager.getVideoFrameIterator();
-		if (!iterator) {
-			throw new Error('Expected a video iterator');
-		}
-
-		let pendingFrameBehavior: 'wait' | 'restart-iterator' | null = null;
-		iterator.tryToSatisfySeek = (_time, options) => {
-			pendingFrameBehavior = options.pendingFrameBehavior;
-			return Promise.resolve({
-				type: 'not-satisfied' as const,
-				reason: 'test',
+		for (const [targetFrame, expectedIterators] of [
+			[35, 1],
+			[100, 2],
+		]) {
+			await manager.seek({
+				continuousPlayback: null,
+				newTime: (targetFrame * 1001) / 30000,
+				nonce: nonceManager.createAsyncOperation(),
+				fps: 30,
+				isPlaying: false,
+				seekRevision: 0,
 			});
-		};
-
-		await manager.seek({
-			continuousPlayback: null,
-			newTime: 0.1,
-			nonce: nonceManager.createAsyncOperation(),
-			fps: 30,
-			playbackRate: 4,
-			isPlaying: false,
-			seekRevision: 0,
-		});
-
-		expect(pendingFrameBehavior).toBe('restart-iterator');
+			expect(manager.getVideoIteratorsCreated()).toBe(expectedIterators);
+		}
 	} finally {
 		manager.destroy();
 	}
@@ -237,7 +230,6 @@ test('seek should not cause overlapping block/unblock cycles', async () => {
 		newTime: 5,
 		nonce: nonceManager.createAsyncOperation(),
 		fps: 30,
-		playbackRate: 1,
 		isPlaying: false,
 		seekRevision: 0,
 	});
@@ -246,7 +238,6 @@ test('seek should not cause overlapping block/unblock cycles', async () => {
 		newTime: 0,
 		nonce: nonceManager.createAsyncOperation(),
 		fps: 30,
-		playbackRate: 1,
 		isPlaying: false,
 		seekRevision: 0,
 	});
@@ -255,7 +246,6 @@ test('seek should not cause overlapping block/unblock cycles', async () => {
 		newTime: 8,
 		nonce: nonceManager.createAsyncOperation(),
 		fps: 30,
-		playbackRate: 1,
 		isPlaying: false,
 		seekRevision: 0,
 	});
@@ -321,7 +311,6 @@ test('rapid sequential seeks should not cause overlapping blocks', async () => {
 			newTime: time,
 			nonce: nonceManager.createAsyncOperation(),
 			fps: 30,
-			playbackRate: 1,
 			isPlaying: false,
 			seekRevision: 0,
 		});
@@ -383,7 +372,6 @@ test('same-time seeks without changed effects do not emit another frame', async 
 			newTime: 0,
 			nonce: nonceManager.createAsyncOperation(),
 			fps: 30,
-			playbackRate: 1,
 			isPlaying: false,
 			continuousPlayback: false,
 			seekRevision: 0,
@@ -420,7 +408,6 @@ test('recreates the iterator once when the decoder was reclaimed', async () => {
 			newTime: 1,
 			nonce: nonceManager.createAsyncOperation(),
 			fps: 30,
-			playbackRate: 1,
 			isPlaying: false,
 			seekRevision: 0,
 		});
@@ -458,7 +445,6 @@ test('does not recreate the iterator for quota errors that are not reclaims', as
 				newTime: 1,
 				nonce: nonceManager.createAsyncOperation(),
 				fps: 30,
-				playbackRate: 1,
 				isPlaying: false,
 				seekRevision: 0,
 			}),
@@ -493,7 +479,6 @@ test('a superseded seek leaves recreating a reclaimed decoder to the next seek',
 			newTime: 1,
 			nonce: nonceManager.createAsyncOperation(),
 			fps: 30,
-			playbackRate: 1,
 			isPlaying: false,
 			seekRevision: 0,
 		});
@@ -506,7 +491,6 @@ test('a superseded seek leaves recreating a reclaimed decoder to the next seek',
 			newTime: 2,
 			nonce: nonceManager.createAsyncOperation(),
 			fps: 30,
-			playbackRate: 1,
 			isPlaying: false,
 			seekRevision: 0,
 		});
@@ -528,7 +512,6 @@ const seekCatchingUp = (
 		newTime,
 		nonce: nonceManager.createAsyncOperation(),
 		fps: 30,
-		playbackRate: 1,
 		isPlaying,
 		continuousPlayback: null,
 		seekRevision,

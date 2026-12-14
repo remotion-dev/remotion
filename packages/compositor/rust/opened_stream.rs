@@ -1,6 +1,12 @@
 use std::{io::ErrorKind, time::SystemTime};
 
-use ffmpeg_next::{ffi::AVSEEK_FLAG_ANY, Rational};
+use ffmpeg_next::{
+    ffi::{
+        avformat_index_get_entries_count, avformat_index_get_entry,
+        avformat_index_get_entry_from_timestamp, AVSEEK_FLAG_ANY,
+    },
+    Rational,
+};
 use remotionffmpeg::{codec::Id, frame::Video, media::Type, Dictionary, StreamMut};
 extern crate ffmpeg_next as remotionffmpeg;
 use std::time::UNIX_EPOCH;
@@ -26,6 +32,7 @@ pub struct OpenedStream {
     pub original_src: String,
     pub input: remotionffmpeg::format::context::Input,
     pub last_position: Option<i64>,
+    last_packet_pts: Option<i64>,
     pub duration_or_zero: i64,
     pub duration_in_seconds: Option<f64>,
     pub reached_eof: bool,
@@ -57,7 +64,59 @@ pub fn get_time() -> u128 {
 
 const MAX_DIVERGING_SEEK: u8 = 3;
 
+pub struct IndexedSeekRange {
+    first_useful_keyframe: Option<i64>,
+    last_indexed_timestamp: i64,
+}
+
+impl IndexedSeekRange {
+    pub fn continue_through(&self) -> i64 {
+        self.first_useful_keyframe
+            .map_or(self.last_indexed_timestamp, |key| key - 1)
+    }
+
+    fn should_seek(&self, target: i64) -> Option<bool> {
+        if self.first_useful_keyframe.is_some_and(|key| key <= target) {
+            return Some(true);
+        }
+        (target <= self.last_indexed_timestamp).then_some(false)
+    }
+}
+
 impl OpenedStream {
+    pub fn indexed_seek_range(&mut self) -> Option<IndexedSeekRange> {
+        // FFmpeg demuxers may index DTS. A reordered keyframe can have a later PTS.
+        if self.video.has_b_frames() {
+            return None;
+        }
+        let after = self
+            .last_packet_pts
+            .or(self.last_position)
+            .unwrap_or(0)
+            .checked_add(1)?;
+        let mut stream = self.input.stream_mut(self.stream_index)?;
+        unsafe {
+            let stream = stream.as_mut_ptr();
+            let count = avformat_index_get_entries_count(stream);
+            let last_indexed_timestamp = avformat_index_get_entry(stream, count - 1)
+                .as_ref()?
+                .timestamp;
+            // Seeking only saves work if it skips at least one packet the decoder hasn't seen.
+            let next_packet =
+                avformat_index_get_entry_from_timestamp(stream, after, AVSEEK_FLAG_ANY)
+                    .as_ref()?
+                    .timestamp;
+            let first_useful_keyframe =
+                avformat_index_get_entry_from_timestamp(stream, next_packet.checked_add(1)?, 0)
+                    .as_ref()
+                    .map(|entry| entry.timestamp);
+            Some(IndexedSeekRange {
+                first_useful_keyframe,
+                last_indexed_timestamp,
+            })
+        }
+    }
+
     pub fn receive_frame(&mut self) -> Result<Option<Video>, ErrorWithBacktrace> {
         let mut frame = Video::empty();
 
@@ -163,9 +222,7 @@ impl OpenedStream {
     pub fn get_frame(
         &mut self,
         stream_index: usize,
-        time: f64,
         target_position: i64,
-        time_base: Rational,
         one_frame_in_time_base: i64,
         _threshold: i64,
         tone_mapped: bool,
@@ -179,14 +236,15 @@ impl OpenedStream {
             _ => self.duration_or_zero.min(target_position),
         };
 
-        let should_seek =
-        // Beyond the position in the video
-         target_position < self.last_position.unwrap_or(0)
-            ||
-            // Less than 3 seconds before the position we want to be
-            self.last_position.unwrap_or(0) < calc_position(time - 1.0, time_base)
-
-            ;
+        let last_position = self.last_position.unwrap_or(0);
+        let should_seek = target_position < last_position
+            || self
+                .indexed_seek_range()
+                .and_then(|range| range.should_seek(position_to_seek_to))
+                .unwrap_or_else(|| {
+                    target_position.saturating_sub(last_position)
+                        > calc_position(1.0, self.time_base)
+                });
 
         if should_seek {
             _print_verbose(&format!(
@@ -227,7 +285,8 @@ impl OpenedStream {
             }?;
 
             freshly_seeked = true;
-            self.last_position = None
+            self.last_position = None;
+            self.last_packet_pts = None;
         }
 
         let mut last_frame_received: Option<LastFrameInfo> = None;
@@ -303,6 +362,7 @@ impl OpenedStream {
                             .seek(self.stream_index as i32, 0, 0, 0, AVSEEK_FLAG_ANY)?;
                         freshly_seeked = true;
                         self.last_position = None;
+                        self.last_packet_pts = None;
                         stop_after_n_diverging_pts = None;
                         retried_from_start_after_empty_seek = true;
                         continue;
@@ -379,6 +439,9 @@ impl OpenedStream {
             // and we will get the error "Invalid data found when processing input"
             // but it'll still work!
             let res = self.video.send_packet(&packet);
+            if res.is_ok() {
+                self.last_packet_pts = packet.pts();
+            }
             if res.is_err() {
                 if res
                     .err()
@@ -679,6 +742,7 @@ pub fn open_stream(
         src: src.to_string(),
         input,
         last_position: None,
+        last_packet_pts: None,
         duration_or_zero,
         duration_in_seconds,
         reached_eof: false,

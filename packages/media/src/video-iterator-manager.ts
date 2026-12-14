@@ -1,5 +1,5 @@
 import type {InputVideoTrack, WrappedCanvas} from 'mediabunny';
-import {VideoSampleSink} from 'mediabunny';
+import {EncodedPacketSink, VideoSampleSink} from 'mediabunny';
 import type {
 	EffectChainState,
 	EffectDefinitionAndStack,
@@ -13,6 +13,7 @@ import {isCodecReclaimedError} from './is-type-of-error';
 import type {Nonce} from './nonce-manager';
 import {makePrewarmedVideoIteratorCache} from './prewarm-iterator-for-looping';
 import type {PreviewFrameResize} from './resize-preview-sample';
+import {shouldAdvanceVideoIterator} from './should-advance-video-iterator';
 import type {MaxCanvasSinkFrameSize} from './video/props';
 import {
 	createVideoIterator,
@@ -159,14 +160,17 @@ export const videoIteratorManager = async ({
 	};
 
 	const videoSink = new VideoSampleSink(videoTrack);
+	const packetSink = new EncodedPacketSink(videoTrack);
+	const timeResolution = await videoTrack.getTimeResolution();
 
 	const prewarmedVideoIteratorCache = makePrewarmedVideoIteratorCache(
 		videoSink,
-		await videoTrack.getTimeResolution(),
+		timeResolution,
 		getFrameSize,
 	);
 
-	const releaseSink = Internals.registerMediabunnySink(videoTrack.input);
+	const releaseSampleSink = Internals.registerMediabunnySink(videoTrack.input);
+	const releasePacketSink = Internals.registerMediabunnySink(videoTrack.input);
 
 	const paintFrame = async (
 		frame: WrappedCanvas,
@@ -400,7 +404,6 @@ export const videoIteratorManager = async ({
 		newTime,
 		nonce,
 		fps,
-		playbackRate,
 		isPlaying,
 		continuousPlayback,
 		seekRevision,
@@ -408,7 +411,6 @@ export const videoIteratorManager = async ({
 		newTime: number;
 		nonce: Nonce;
 		fps: number;
-		playbackRate: number;
 		isPlaying: boolean;
 		continuousPlayback: boolean | null;
 		seekRevision: number;
@@ -467,8 +469,6 @@ export const videoIteratorManager = async ({
 			return;
 		}
 
-		const previousTime = currentSeek;
-
 		if (!catchUpTarget && getIsLooping()) {
 			// If less than 1 second from the end away, we pre-warm a new iterator
 			if (getLoopSegmentMediaEndTimestamp() - newTime < 1) {
@@ -478,21 +478,8 @@ export const videoIteratorManager = async ({
 			}
 		}
 
-		const pendingFrameBehavior =
-			catchUpTarget ||
-			(previousTime !== null &&
-				newTime >= previousTime &&
-				(continuousPlayback ??
-					isSequentialMediaTimeAdvance({
-						previousTime,
-						newTime,
-						fps,
-						playbackRate,
-						isPlaying,
-					})))
-				? 'wait'
-				: 'restart-iterator';
 		const iterator = videoFrameIterator;
+		let checkedKeyframe = false;
 		const pending: {
 			handle: DelayPlaybackIfNotPremounting | null;
 			waitedSince: number | null;
@@ -503,7 +490,17 @@ export const videoIteratorManager = async ({
 		try {
 			const result = await iterator
 				.tryToSatisfySeek(newTime, {
-					pendingFrameBehavior,
+					pendingFrameBehavior: catchUpTarget
+						? 'wait'
+						: (bufferedUntil) => {
+								checkedKeyframe = true;
+								return shouldAdvanceVideoIterator({
+									packetSink,
+									timeResolution,
+									targetTimestamp: newTime,
+									bufferedUntil,
+								});
+							},
 					onWait: () => {
 						if (catchUpTarget) {
 							pending.waitedSince ??= performance.now();
@@ -552,6 +549,13 @@ export const videoIteratorManager = async ({
 			}
 
 			if (result.type === 'satisfied') {
+				if (catchUp && !continuousPlayback && checkedKeyframe) {
+					// A forward jump in the same GOP caught up on the existing decoder.
+					// Paint on the next tick, when we have the current playhead position.
+					catchUpTarget = {seekRevision, lastTime: newTime};
+					return;
+				}
+
 				if (
 					pending.waitedSince !== null &&
 					performance.now() - pending.waitedSince >= 1000 / fps
@@ -630,7 +634,8 @@ export const videoIteratorManager = async ({
 			clearTimeout(scrubIdleTimer);
 			pendingStart?.abort();
 			onCanvasUpdated = null;
-			releaseSink();
+			releaseSampleSink();
+			releasePacketSink();
 			cancelStaleEffect(false);
 			pendingEffectRun = null;
 			clearLastDrawnFrame();

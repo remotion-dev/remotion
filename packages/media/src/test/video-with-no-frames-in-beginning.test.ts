@@ -65,7 +65,6 @@ test('in preview, should properly buffer and draw frames', async (t) => {
 		continuousPlayback: null,
 		nonce: nonceManager.createAsyncOperation(),
 		fps: 30,
-		playbackRate: 1,
 		isPlaying: false,
 		seekRevision: 0,
 	});
@@ -74,7 +73,6 @@ test('in preview, should properly buffer and draw frames', async (t) => {
 		continuousPlayback: null,
 		nonce: nonceManager.createAsyncOperation(),
 		fps: 30,
-		playbackRate: 1,
 		isPlaying: false,
 		seekRevision: 0,
 	});
@@ -83,7 +81,6 @@ test('in preview, should properly buffer and draw frames', async (t) => {
 		continuousPlayback: null,
 		nonce: nonceManager.createAsyncOperation(),
 		fps: 30,
-		playbackRate: 1,
 		isPlaying: false,
 		seekRevision: 0,
 	});
@@ -96,13 +93,12 @@ test('in preview, should properly buffer and draw frames', async (t) => {
 		continuousPlayback: null,
 		nonce: nonceManager.createAsyncOperation(),
 		fps: 30,
-		playbackRate: 1,
 		isPlaying: false,
 		seekRevision: 0,
 	});
 
-	const iteratorsCreated2 = manager.getVideoIteratorsCreated();
-	expect(iteratorsCreated2).toBe(2);
+	// The 4.5s seek still uses the first keyframe, which starts at 4.045s.
+	expect(manager.getVideoIteratorsCreated()).toBe(1);
 
 	manager.destroy();
 });
