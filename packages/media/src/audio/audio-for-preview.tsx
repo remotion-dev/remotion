@@ -203,6 +203,15 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 	// source is still opening, before the normal gain updates take effect.
 	const audible = !mediaPlayerMuted && userPreferredVolume > 0;
 	useLayoutEffect(() => {
+		const player = mediaPlayerRef.current;
+		if (!player) return;
+		// initialize() has already read the initial props. Silence pending audio
+		// before releasing playback, including while track metadata is loading.
+		if (!mediaPlayerReady) {
+			player.setAudioState(mediaPlayerMuted, userPreferredVolume);
+		}
+	}, [mediaPlayerMuted, mediaPlayerReady, userPreferredVolume]);
+	useLayoutEffect(() => {
 		mediaPlayerRef.current?.setPauseWhenBuffering(audible);
 	}, [audible]);
 
