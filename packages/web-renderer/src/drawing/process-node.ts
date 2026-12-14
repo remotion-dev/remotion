@@ -388,7 +388,7 @@ export const processNode = async ({
 		if (precompositing.needs3DTransformViaWebGL) {
 			const t = handle3dTransform({
 				matrix: totalMatrix,
-				sourceRect: precomposeRect,
+				sourceRect: layerRect,
 				tempCanvas: drawable,
 				rectAfterTransforms,
 				internalState,
