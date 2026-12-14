@@ -211,7 +211,11 @@ export const applyWebGpuMultipass = ({
 	}
 
 	const output = state.context.getCurrentTexture();
-	if (link) link.outputTexture = output;
+	// Another effect may have reconfigured this pooled canvas since setup.
+	if (link && (output.usage & GPUTextureUsage.TEXTURE_BINDING) !== 0) {
+		link.outputTexture = output;
+	}
+
 	if (
 		r.auxiliary &&
 		(!auxiliarySource ||

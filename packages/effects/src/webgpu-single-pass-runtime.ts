@@ -542,7 +542,11 @@ export const applyWebGpuSinglePass = (
 		// Bridges to other backends, effect source observers and the chain's
 		// output still read the canvas, so it is always written.
 		const output = state.context.getCurrentTexture();
-		if (link) link.outputTexture = output;
+		// Another effect may have reconfigured this pooled canvas since setup.
+		if (link && (output.usage & GPUTextureUsage.TEXTURE_BINDING) !== 0) {
+			link.outputTexture = output;
+		}
+
 		draw(output.createView(), pipelineFor(canvasVariant, resources.format));
 		device.queue.submit([encoder.finish()]);
 	} finally {
