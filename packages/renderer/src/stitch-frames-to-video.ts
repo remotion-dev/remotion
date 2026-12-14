@@ -49,6 +49,7 @@ import {
 import {resolveHardwareAcceleration} from './probe-encoder';
 import {validateSelectedCodecAndProResCombination} from './prores-profile';
 import {getShouldRenderAudio} from './render-has-audio';
+import {succeedOrCancel} from './succeed-or-cancel';
 import {validateDimension, validateFps} from './validate';
 import {validateEvenDimensionsWithCodec} from './validate-even-dimensions-with-codec';
 import {validateBitrate} from './validate-videobitrate';
@@ -120,8 +121,6 @@ export type StitchFramesToVideoOptions = {
 	sampleRate?: number;
 } & Partial<ToOptions<typeof optionsMap.stitchFramesToVideo>>;
 
-type ReturnType = Promise<Buffer | null>;
-
 const innerStitchFramesToVideo = async (
 	{
 		assetsInfo,
@@ -162,7 +161,7 @@ const innerStitchFramesToVideo = async (
 		onLog,
 	}: InternalStitchFramesToVideoOptions,
 	remotionRoot: string,
-): Promise<ReturnType> => {
+): Promise<Buffer | null> => {
 	validateDimension(height, 'height', 'passed to `stitchFramesToVideo()`');
 	validateDimension(width, 'width', 'passed to `stitchFramesToVideo()`');
 	validateEvenDimensionsWithCodec({
@@ -541,6 +540,13 @@ const innerStitchFramesToVideo = async (
 	let ffmpegStderr = '';
 	let isFinished = false;
 
+	// The best-effort 'q' below can race FFmpeg exiting. Its exit status is
+	// authoritative even when the write fails. If spawning fails with EMFILE,
+	// there are no stdio streams and the 'error' listener below rejects.
+	task.stdin?.on('error', (error) => {
+		Log.verbose({indent, logLevel}, 'Could not send q to FFmpeg', error);
+	});
+
 	task.stderr?.on('data', (data: Buffer) => {
 		const str = data.toString();
 		ffmpegStderr += str;
@@ -564,6 +570,7 @@ const innerStitchFramesToVideo = async (
 	});
 
 	await new Promise<void>((resolve, reject) => {
+		task.once('error', reject);
 		task.once('close', (code, signal) => {
 			if (code === 0) {
 				resolve();
@@ -641,21 +648,12 @@ export const internalStitchFramesToVideo = (
 	options: InternalStitchFramesToVideoOptions,
 ): Promise<Buffer | null> => {
 	const remotionRoot = findRemotionRoot();
-	const task = innerStitchFramesToVideo(options, remotionRoot).finally(() => {
+	return innerStitchFramesToVideo(options, remotionRoot).finally(() => {
 		// Stitching prevents cleanup while it runs. Allow it again if stitching
 		// failed, so that the temporary directory still gets deleted.
 		// `assetsInfo` may be missing if the options failed validation.
 		options.assetsInfo?.downloadMap.allowCleanup();
 	});
-
-	return Promise.race([
-		task,
-		new Promise<Buffer | null>((_resolve, reject) => {
-			options.cancelSignal?.(() => {
-				reject(new Error(cancelErrorMessages.stitchFramesToVideo));
-			});
-		}),
-	]);
 };
 
 /*
@@ -696,7 +694,7 @@ export const stitchFramesToVideo = ({
 	hardwareAcceleration,
 	sampleRate,
 }: StitchFramesToVideoOptions): Promise<Buffer | null> => {
-	return internalStitchFramesToVideo({
+	const happyPath = internalStitchFramesToVideo({
 		assetsInfo,
 		audioBitrate: audioBitrate ?? null,
 		maxRate: maxRate ?? null,
@@ -733,5 +731,11 @@ export const stitchFramesToVideo = ({
 		hardwareAcceleration: hardwareAcceleration ?? 'disable',
 		sampleRate: sampleRate ?? 48000,
 		onLog: defaultOnLog,
+	});
+
+	return succeedOrCancel({
+		happyPath,
+		cancelSignal,
+		cancelMessage: cancelErrorMessages.stitchFramesToVideo,
 	});
 };

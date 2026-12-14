@@ -214,6 +214,14 @@ export const startCompositor = <T extends keyof CompositorCommand>({
 
 	let runningStatus: RunningStatus = {type: 'running'};
 
+	child.stdin.on('error', (err) => {
+		Log.verbose(
+			{indent, logLevel, tag: 'compositor'},
+			'Error writing to stdin',
+			err,
+		);
+	});
+
 	child.stdout.on('data', onData);
 
 	child.stderr.on('data', (data) => {
@@ -397,6 +405,7 @@ export const startCompositor = <T extends keyof CompositorCommand>({
 				};
 				child.stdin.write(JSON.stringify(composed) + '\n', (e) => {
 					if (e) {
+						waiters.delete(nonce);
 						_reject(e);
 					}
 				});
