@@ -7,9 +7,11 @@ import {
 
 export type {KeyframeSourceFrame} from '@remotion/sdk';
 export const {
+	getEasingSegmentIndex,
 	getKeyframeDisplayOffset,
 	getKeyframeLocalFrame,
 	getKeyframePlaybackRate,
+	getKeyframeSegments,
 	resolveKeyframeSourceFrame,
 }: typeof EditorInternals = EditorInternals;
 
@@ -54,32 +56,3 @@ export const getKeyframeSourceFrame: typeof EditorInternals.getKeyframeSourceFra
 				?.frame ?? NaN
 		);
 	};
-
-export const getEasingSegmentIndex = (
-	left: {frame: number},
-	right: {frame: number},
-	index: number,
-): number | null => {
-	if (!('sourceIndex' in left) || typeof left.sourceIndex !== 'number')
-		return index;
-	return 'clockSegment' in left &&
-		'clockSegment' in right &&
-		left.clockSegment === right.clockSegment &&
-		'sourceIndex' in right &&
-		right.sourceIndex === left.sourceIndex + 1
-		? left.sourceIndex
-		: null;
-};
-
-export const getKeyframeSegments: typeof EditorInternals.getKeyframeSegments = (
-	points,
-) =>
-	EditorInternals.getKeyframeSegments(points).flatMap((segment) => {
-		const index = segment.segmentIndex;
-		const segmentIndex = getEasingSegmentIndex(
-			points[index],
-			points[index + 1],
-			index,
-		);
-		return segmentIndex === null ? [] : [{...segment, segmentIndex}];
-	});

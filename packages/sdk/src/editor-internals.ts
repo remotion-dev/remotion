@@ -115,6 +115,7 @@ export type {EditorKeyframeMoveTarget} from './keyframe-move';
 export {getSchemaField} from './keyframes';
 export {
 	canEditKeyframeEasing,
+	getEasingSegmentIndex,
 	getKeyframeSegmentEasing,
 	getKeyframeSegments,
 } from './keyframe-easing';
