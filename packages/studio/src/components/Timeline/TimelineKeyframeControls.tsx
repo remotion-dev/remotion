@@ -1,4 +1,4 @@
-import {EditorInternals} from '@remotion/sdk';
+import {EditorInternals, getEditorKeyframes} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo} from 'react';
 import type {
 	CanUpdateSequencePropStatus,
@@ -41,7 +41,6 @@ import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {
 	getKeyframeDisplayOffset,
 	getKeyframeSourceFrame,
-	getTimelineKeyframes,
 } from './get-timeline-keyframes';
 import {getCurrentFrame} from './imperative-state';
 import {ensureFrameIsInViewport} from './timeline-scroll-logic';
@@ -524,11 +523,10 @@ export const TimelineKeyframeControls: React.FC<{
 	});
 	const keyframes = useMemo(
 		() =>
-			getTimelineKeyframes(
+			getEditorKeyframes({
+				track: {keyframeDisplayOffset, keyframePlaybackRate},
 				propStatus,
-				keyframeDisplayOffset,
-				keyframePlaybackRate,
-			),
+			}),
 		[propStatus, keyframeDisplayOffset, keyframePlaybackRate],
 	);
 

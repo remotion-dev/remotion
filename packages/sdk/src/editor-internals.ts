@@ -90,7 +90,6 @@ export {
 	getKeyframeLocalFrame,
 	getKeyframePlaybackRate,
 	getKeyframeSourceFrame,
-	getTimelineKeyframes,
 	resolveKeyframeSourceFrame,
 } from './keyframe-frames';
 export type {KeyframeSourceFrame} from './keyframe-frames';

@@ -55,36 +55,6 @@ export const getKeyframeSourceFrame: typeof EditorInternals.getKeyframeSourceFra
 		);
 	};
 
-export const getTimelineKeyframes: typeof EditorInternals.getTimelineKeyframes =
-	(status, offset, rate) => {
-		const timing = status?.status === 'keyframed' && getCallbackTiming(status);
-		if (!timing)
-			return EditorInternals.getTimelineKeyframes(status, offset, rate);
-		return timing().flatMap((segment, clockSegment) =>
-			status.keyframes.flatMap((point, sourceIndex) => {
-				const projectedFrame =
-					segment.rate === 0
-						? point.frame === segment.source
-							? segment.from
-							: NaN
-						: segment.from + (point.frame - segment.source) / segment.rate;
-				const epsilon = Math.min(
-					Number.EPSILON *
-						Math.max(1, Math.abs(segment.from), Math.abs(projectedFrame)) *
-						4,
-					(segment.end - segment.from) / 2,
-				);
-				const frame =
-					Math.abs(projectedFrame - segment.from) <= epsilon
-						? segment.from
-						: projectedFrame;
-				return frame >= segment.from && frame + epsilon < segment.end
-					? [{frame, value: point.value, clockSegment, sourceIndex}]
-					: [];
-			}),
-		);
-	};
-
 export const getEasingSegmentIndex = (
 	left: {frame: number},
 	right: {frame: number},
