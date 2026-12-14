@@ -1,4 +1,5 @@
 import {
+	areEditorSequenceNodesJsxSiblings,
 	getEditorSequenceReorderInsertionIndex,
 	getEditorSequenceReorderSelection,
 } from '@remotion/sdk';
@@ -81,7 +82,6 @@ import {useAddEffect} from '../use-add-effect';
 import {canApplyEffects} from '../use-prepare-html-in-canvas-wrap';
 import {useSelectAsset} from '../use-select-asset';
 import {useSelectEffects} from '../use-select-effects';
-import {areSequenceNodesJsxSiblings} from './are-sequence-nodes-jsx-siblings';
 import {disableSequenceInteractivity} from './disable-sequence-interactivity';
 import {duplicateSequencesFromSource} from './duplicate-selected-timeline-item';
 import {
@@ -657,7 +657,7 @@ const TimelineSequenceItemInner: React.FC<{
 				dragData.parentId !== parentId ||
 				dragData.fileName !== validatedLocation.source ||
 				dragData.sourceNodePaths.some(
-					(source) => !areSequenceNodesJsxSiblings(source, nodePath),
+					(source) => !areEditorSequenceNodesJsxSiblings(source, nodePath),
 				)
 			) {
 				return {

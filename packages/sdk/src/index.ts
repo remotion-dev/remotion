@@ -40,6 +40,7 @@ export {
 	getEditorSequenceReorderInsertionIndex,
 	getEditorSequenceReorderSelection,
 } from './sequence-reorder';
+export {areEditorSequenceNodesJsxSiblings} from './sequence-jsx-siblings';
 export type {
 	SequenceNodePathInfo,
 	TimelineTrackData,
