@@ -112,7 +112,20 @@ export const preserveSvgAttributeSelectors = ({
 		const headerSheet = new ownerWindow.CSSStyleSheet();
 		const rewritten = rewriteSvgStyleHeaders(text, (header) => {
 			headerSheet.replaceSync(`${namespaces}${header}{}`);
-			const rule = Array.from(headerSheet.cssRules).at(-1);
+			let rule = Array.from(headerSheet.cssRules).at(-1);
+			// A relative selector such as > text is only valid inside a style rule.
+			// Parse it there but retain the authored combinator in the output.
+			if (
+				!(rule instanceof ownerWindow.CSSStyleRule) &&
+				/^\s*[>+~]/.test(header)
+			) {
+				headerSheet.replaceSync(`${namespaces}*{${header}{}}`);
+				const parent = Array.from(headerSheet.cssRules).at(-1);
+				if (parent instanceof ownerWindow.CSSStyleRule) {
+					rule = parent.cssRules[0];
+				}
+			}
+
 			if (preserveMediaQueries && rule instanceof ownerWindow.CSSMediaRule) {
 				return `@media ${ownerWindow.matchMedia(rule.conditionText).matches ? 'all' : 'not all'} `;
 			}
@@ -132,7 +145,10 @@ export const preserveSvgAttributeSelectors = ({
 					return original?.values ? `[${prefix}${original.alias}` : match;
 				},
 			);
-			return selector === rule.selectorText ? header : selector;
+			if (selector === rule.selectorText) return header;
+			return /^\s*[>+~]/.test(header)
+				? selector.replace(/^&\s*/, '')
+				: selector;
 		});
 		if (rewritten !== text) {
 			style.textContent = rewritten;

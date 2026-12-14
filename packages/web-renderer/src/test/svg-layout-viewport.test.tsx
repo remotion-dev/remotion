@@ -405,3 +405,52 @@ test('preserves SVG viewport coordinates for native numeric forms and absolute u
 		0,
 	);
 });
+
+test('preserves a relative nested selector after adding inline font styles', () => {
+	const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+	svg.innerHTML =
+		'<style>g { > text:not([style]) { fill: lime; } }</style><g><text>Hi</text></g>';
+	document.body.appendChild(svg);
+	try {
+		const text = svg.querySelector('text')!;
+		const authoredStyles = [svg, ...svg.querySelectorAll('*')].map((el) =>
+			el.getAttribute('style'),
+		);
+		expect(getComputedStyle(text).fill).toBe('rgb(0, 255, 0)');
+		text.style.fontFamily = 'serif';
+		preserveSvgAttributeSelectors({
+			svg,
+			authoredStyles,
+			authoredEmpty: null,
+			authoredMedia: null,
+			authoredWidths: null,
+			authoredHeights: null,
+			preserveMediaQueries: true,
+		});
+		expect(getComputedStyle(text).fill).toBe('rgb(0, 255, 0)');
+	} finally {
+		svg.remove();
+	}
+});
+
+test('keeps an auto-height foreignObject wrapper indefinite after resizing', async () => {
+	const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+	svg.setAttribute('width', '320');
+	svg.setAttribute('height', '100');
+	svg.style.cssText = 'position:absolute;width:160px;height:50px';
+	svg.innerHTML =
+		'<foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="height:auto"><div style="height:10%;background:lime"><div style="height:200px"></div></div></div></foreignObject>';
+	document.body.appendChild(svg);
+	try {
+		const child = svg.querySelector('div > div')!;
+		expect(getComputedStyle(child).height).toBe('200px');
+		const canvas = new OffscreenCanvas(160, 50);
+		const ctx = canvas.getContext('2d')!;
+		ctx.drawImage(await turnSvgIntoDrawable(svg, null), 0, 0);
+		expect(Array.from(ctx.getImageData(30, 40, 1, 1).data)).toEqual([
+			0, 255, 0, 255,
+		]);
+	} finally {
+		svg.remove();
+	}
+});

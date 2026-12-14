@@ -125,7 +125,15 @@ export const turnSvgIntoDrawable = (
 					if (child.namespaceURI !== 'http://www.w3.org/1999/xhtml')
 						return null;
 					const computed = getComputedStyle(child);
-					return {width: computed.width, height: computed.height};
+					// Used pixel heights can come from auto. Freezing them makes
+					// percentage-height descendants resolve against a definite box.
+					const sizes = child.computedStyleMap?.();
+					const capture = (axis: 'width' | 'height') => {
+						const value = sizes?.get(axis)?.toString() ?? child.style[axis];
+						return value && value !== 'auto' ? computed[axis] : '';
+					};
+
+					return {width: capture('width'), height: capture('height')};
 				},
 			)
 		: null;
