@@ -51,34 +51,41 @@ const cubeFaces: [string, string][] = [
 	['black', 'rotateX(-90deg) translateZ(50px)'],
 ];
 
-const axisAlignedScenes: Record<string, React.ReactNode> = {
-	'fractional zoom keeps stripe edges sharp': (
-		<div style={preserve3d}>
+const stripedPlane = (transform: string) => (
+	<div
+		style={{
+			position: 'absolute',
+			left: 26,
+			top: 42,
+			width: 128,
+			height: 96,
+			backgroundColor: 'navy',
+			transform,
+		}}
+	>
+		{Array.from({length: 8}, (_, i) => (
 			<div
+				key={i}
 				style={{
 					position: 'absolute',
-					left: 26,
-					top: 42,
-					width: 128,
-					height: 96,
-					backgroundColor: 'navy',
-					transform: 'translateZ(1px) scale(1.25)',
+					left: i * 16,
+					top: 8,
+					width: 8,
+					height: 80,
+					backgroundColor: 'cyan',
 				}}
-			>
-				{Array.from({length: 8}, (_, i) => (
-					<div
-						key={i}
-						style={{
-							position: 'absolute',
-							left: i * 16,
-							top: 8,
-							width: 8,
-							height: 80,
-							backgroundColor: 'cyan',
-						}}
-					/>
-				))}
-			</div>
+			/>
+		))}
+	</div>
+);
+
+const axisAlignedScenes: Record<string, React.ReactNode> = {
+	'fractional zoom keeps stripe edges sharp': (
+		<div style={preserve3d}>{stripedPlane('translateZ(1px) scale(1.25)')}</div>
+	),
+	'perspective produces the same 1.25x zoom': (
+		<div style={{...preserve3d, perspective: 500}}>
+			{stripedPlane('translateZ(100px)')}
 		</div>
 	),
 	'nearer plane first in DOM': (
