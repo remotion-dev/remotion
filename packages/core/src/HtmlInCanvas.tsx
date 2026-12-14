@@ -1264,7 +1264,7 @@ const HtmlInCanvasContent = forwardRef<
 		// the forwarded ref, while the bitmap shares its grid cell.
 		const previewLayer: React.CSSProperties = {
 			gridArea: '1 / 1',
-			borderRadius: 'inherit',
+
 			objectFit: 'inherit',
 			objectPosition: 'inherit',
 			// Preserve the drawable's logical dimensions even at high pixel density.
@@ -1283,7 +1283,7 @@ const HtmlInCanvasContent = forwardRef<
 					ref={refOnOutput ? canvas2dRef : setPublicCanvasRef}
 					style={
 						customPreview
-							? {...previewLayer, visibility: 'hidden'}
+							? {...previewLayer, filter: 'opacity(0)'}
 							: paintTargetMode === 'copied'
 								? {
 										...canvasStyle,
@@ -1302,7 +1302,7 @@ const HtmlInCanvasContent = forwardRef<
 						<div
 							ref={divRef}
 							style={
-								paintTargetMode === 'copied'
+								paintTargetMode === 'copied' && !customPreview
 									? {...innerStyle, visibility: 'visible'}
 									: innerStyle
 							}
@@ -1333,6 +1333,9 @@ const HtmlInCanvasContent = forwardRef<
 					<div
 						style={{
 							...canvasStyle,
+							// Clip once at the content edge, accounting for borders and padding.
+							overflow: 'clip',
+							overflowClipMargin: 'content-box',
 							aspectRatio:
 								!canvasStyle.aspectRatio || canvasStyle.aspectRatio === 'auto'
 									? `${canvasWidth} / ${canvasHeight}`

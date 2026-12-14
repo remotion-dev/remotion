@@ -76,6 +76,9 @@ test.for([
 	'flex',
 	'transform',
 	'rounded',
+	'bordered',
+	'hidden',
+	'inherited hidden',
 	'auto height',
 	'auto width',
 ] as const)(
@@ -107,13 +110,17 @@ test.for([
 						style:
 							kind === 'transform'
 								? {transform: 'translate(24px, 8px) scale(0.8) rotate(10deg)'}
-								: kind === 'rounded'
-									? {borderRadius: 24}
-									: kind === 'auto height'
-										? {width: 320, height: 'auto'}
-										: kind === 'auto width'
-											? {width: 'auto', height: 144}
-											: null,
+								: kind === 'hidden'
+									? {visibility: 'hidden'}
+									: kind === 'bordered'
+										? {border: '12px solid black', borderRadius: 24}
+										: kind === 'rounded'
+											? {borderRadius: 24}
+											: kind === 'auto height'
+												? {width: 320, height: 'auto'}
+												: kind === 'auto width'
+													? {width: 'auto', height: 144}
+													: null,
 						onEvent: (event) => events.push(event),
 						onPainted: (canvas) => {
 							painted = readPixels(canvas, 160, 96);
@@ -124,8 +131,20 @@ test.for([
 			);
 			const visibleCanvas = () =>
 				Array.from(container.querySelectorAll('canvas')).find(
-					(canvas) => getComputedStyle(canvas).visibility !== 'hidden',
+					(canvas) => !canvas.hasAttribute('content'),
 				)!;
+			if (kind === 'hidden' || kind === 'inherited hidden') {
+				await vi.waitFor(() => expect(reportedHost.current).not.toBeNull());
+				if (kind === 'inherited hidden') container.style.visibility = 'hidden';
+				const b = reportedHost.current!.getBoundingClientRect();
+				const hiddenButton = container.querySelector('button')!;
+				expect(getComputedStyle(hiddenButton).visibility).toBe('hidden');
+				expect(document.elementFromPoint(b.left + 60, b.top + 40)).not.toBe(
+					hiddenButton,
+				);
+				return;
+			}
+
 			await vi.waitFor(() => {
 				expect(painted).not.toBeNull();
 				expect(
@@ -147,9 +166,16 @@ test.for([
 				expect(reportedHost.current!.getBoundingClientRect().toJSON()).toEqual(
 					bounds.toJSON(),
 				);
-				if (kind === 'rounded') {
-					for (const layer of [reportedHost.current!, visibleCanvas()])
-						expect(getComputedStyle(layer).borderTopLeftRadius).toBe('24px');
+				if (kind === 'rounded' || kind === 'bordered') {
+					// (5,5) lies outside a radius of 24 but inside a radius of 12.
+					const corner = document.elementFromPoint(
+						bounds.left + 5,
+						bounds.top + 5,
+					);
+					expect(corner === button).toBe(kind === 'bordered');
+					expect(
+						document.elementFromPoint(bounds.left + 1, bounds.top + 1),
+					).not.toBe(button);
 				}
 
 				if (kind === 'auto height' || kind === 'auto width') {
@@ -218,7 +244,7 @@ test('keeps custom preview children interactive at their painted position', asyn
 		);
 		const visibleCanvas = () =>
 			Array.from(container.querySelectorAll('canvas')).find(
-				(canvas) => getComputedStyle(canvas).visibility !== 'hidden',
+				(canvas) => !canvas.hasAttribute('content'),
 			)!;
 		await vi.waitFor(() => {
 			expect(painted).not.toBeNull();
@@ -595,7 +621,7 @@ for (const allowHtmlInCanvas of [false, true]) {
 				const root = createRoot(container);
 				const visibleCanvas = () =>
 					Array.from(container.querySelectorAll('canvas')).find(
-						(canvas) => getComputedStyle(canvas).visibility !== 'hidden',
+						(canvas) => !canvas.hasAttribute('content'),
 					) ?? null;
 				let painted: Uint8ClampedArray | null = null;
 				const onPainted = (canvas: OffscreenCanvas) => {

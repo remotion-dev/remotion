@@ -94,10 +94,10 @@ const FlowComponent: React.FC<
 					}}
 					style={{
 						position: 'absolute',
-						left: 20,
-						top: 20,
+						left: style?.borderRadius ? 0 : 20,
+						top: style?.borderRadius ? 0 : 20,
 						width: 80,
-						height: 40,
+						height: style?.borderRadius ? 60 : 40,
 						padding: 0,
 						border: 0,
 						background: clicked ? 'lime' : 'blue',
