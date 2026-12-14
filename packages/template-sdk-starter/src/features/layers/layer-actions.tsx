@@ -102,7 +102,7 @@ export const LayerContextMenu: React.FC<{
         </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem
-          disabled={!commands.allowed.canDuplicate}
+          disabled={!hasSource || !commands.allowed.canDuplicate}
           onSelect={commands.duplicate}
         >
           <CopyIcon /> Duplicate
@@ -130,14 +130,14 @@ export const LayerContextMenu: React.FC<{
         </ContextMenuSub>
         <ContextMenuSeparator />
         <ContextMenuItem
-          disabled={!commands.allowed.canReorder}
+          disabled={!hasSource || !commands.allowed.canReorder}
           onSelect={commands.moveUp}
         >
           <ArrowUpIcon /> Move up
           <ContextMenuShortcut>⌥↑</ContextMenuShortcut>
         </ContextMenuItem>
         <ContextMenuItem
-          disabled={!commands.allowed.canReorder}
+          disabled={!hasSource || !commands.allowed.canReorder}
           onSelect={commands.moveDown}
         >
           <ArrowDownIcon /> Move down
@@ -146,7 +146,7 @@ export const LayerContextMenu: React.FC<{
         <ContextMenuSeparator />
         <ContextMenuItem
           variant="destructive"
-          disabled={!commands.allowed.canDelete}
+          disabled={!hasSource || !commands.allowed.canDelete}
           onSelect={commands.remove}
         >
           <Trash2Icon /> Delete
@@ -178,7 +178,7 @@ export const LayerActionBar: React.FC<{ readonly layer: Layer }> = ({
         label="Duplicate"
         shortcut="⌘D"
         onClick={commands.duplicate}
-        disabled={!commands.allowed.canDuplicate}
+        disabled={!hasSource || !commands.allowed.canDuplicate}
       >
         <CopyIcon />
       </ToolbarButton>
@@ -217,7 +217,7 @@ export const LayerActionBar: React.FC<{ readonly layer: Layer }> = ({
         label="Move up"
         shortcut="⌥↑"
         onClick={commands.moveUp}
-        disabled={!commands.allowed.canReorder}
+        disabled={!hasSource || !commands.allowed.canReorder}
       >
         <ArrowUpIcon />
       </ToolbarButton>
@@ -226,7 +226,7 @@ export const LayerActionBar: React.FC<{ readonly layer: Layer }> = ({
         label="Move down"
         shortcut="⌥↓"
         onClick={commands.moveDown}
-        disabled={!commands.allowed.canReorder}
+        disabled={!hasSource || !commands.allowed.canReorder}
       >
         <ArrowDownIcon />
       </ToolbarButton>
@@ -236,7 +236,7 @@ export const LayerActionBar: React.FC<{ readonly layer: Layer }> = ({
         label="Delete"
         shortcut="⌫"
         onClick={commands.remove}
-        disabled={!commands.allowed.canDelete}
+        disabled={!hasSource || !commands.allowed.canDelete}
         className="hover:text-destructive-foreground"
       >
         <Trash2Icon />

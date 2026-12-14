@@ -207,10 +207,10 @@ const TrackRow = memo(function TrackRow({
   const { sequence, depth } = layer.track;
   const schema = getLayerSchema(layer);
   const editable = layer.source !== null && hasTimingProps(schema);
-  const { canReorder } = getEditorSequenceActions({
-    track: layer.track,
-    propStatuses: null,
-  });
+  const canReorder =
+    layer.source !== null &&
+    getEditorSequenceActions({ track: layer.track, propStatuses: null })
+      .canReorder;
   const isDragging = drag?.layerId === sequence.id;
   const { from, duration } = sequence;
   const label = getLayerLabel(layer);

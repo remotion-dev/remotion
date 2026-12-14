@@ -48,6 +48,8 @@ The statuses of the `from`, `durationInFrames` and `trimBefore` props of the JSX
 
 Pass the `props` that [`getNodeProps()`](/docs/codemods/get-node-props) returns. Pass `null` if the statuses are not known. `canMove`, `canTrimStart` and `canTrimEnd` are then `false`.
 
+They are also `false` if the layer is not [linked to its source code](/docs/sdk/source-mapping), or if `track.sequence.controls` is `null`.
+
 ## Return value
 
 An object with the following properties:
