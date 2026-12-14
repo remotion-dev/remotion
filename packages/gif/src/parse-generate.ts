@@ -15,6 +15,30 @@ const validateAndFix = (gif: ParsedGif) => {
 	}
 };
 
+type Rgba = [number, number, number, number];
+
+const TRANSPARENT: Rgba = [0, 0, 0, 0];
+
+// What "the background" is for a frame. A frame with a transparent color shows
+// what is behind the GIF, which is what browsers do. An opaque GIF uses its
+// background color from the global color table, as the GIF89a spec, FFmpeg and
+// Pillow do.
+const getBackground = (
+	gif: ParsedGif,
+	frame: ParsedFrameWithoutPatch,
+): Rgba => {
+	if (frame.transparentIndex !== -1 || !gif.lsd.gct.exists) {
+		return TRANSPARENT;
+	}
+
+	const color = gif.gct[gif.lsd.backgroundColorIndex];
+	if (!color) {
+		return TRANSPARENT;
+	}
+
+	return [color[0], color[1], color[2], 255];
+};
+
 const resetPixels = ({
 	typedArray,
 	dx,
@@ -22,6 +46,7 @@ const resetPixels = ({
 	width,
 	height,
 	gifWidth,
+	color,
 }: {
 	typedArray: Uint8ClampedArray;
 	dx: number;
@@ -29,16 +54,17 @@ const resetPixels = ({
 	width: number;
 	height: number;
 	gifWidth: number;
+	color: Rgba;
 }) => {
 	const offset = dy * gifWidth + dx;
 
 	for (let y = 0; y < height; y++) {
 		for (let x = 0; x < width; x++) {
 			const taPos = offset + y * gifWidth + x;
-			typedArray[taPos * 4] = 0;
-			typedArray[taPos * 4 + 1] = 0;
-			typedArray[taPos * 4 + 2] = 0;
-			typedArray[taPos * 4 + 3] = 0;
+			typedArray[taPos * 4] = color[0];
+			typedArray[taPos * 4 + 1] = color[1];
+			typedArray[taPos * 4 + 2] = color[2];
+			typedArray[taPos * 4 + 3] = color[3];
 		}
 	}
 };
@@ -98,13 +124,25 @@ export const parse = (
 			Promise.all([
 				decompressFrames(gif),
 				{width: gif.lsd.width, height: gif.lsd.height},
+				gif,
 			]),
 		)
-		.then(([frames, options]) => {
+		.then(([frames, options, gif]) => {
 			const readyFrames: Uint8ClampedArray[] = [];
 			const size = options.width * options.height * 4;
 
 			let canvas = new Uint8ClampedArray(size);
+			if (frames.length > 0) {
+				resetPixels({
+					typedArray: canvas,
+					dx: 0,
+					dy: 0,
+					width: options.width,
+					height: options.height,
+					gifWidth: options.width,
+					color: getBackground(gif, frames[0]),
+				});
+			}
 
 			for (let i = 0; i < frames.length; ++i) {
 				const frame = frames[i];
@@ -125,6 +163,7 @@ export const parse = (
 						width: frame.dims.width,
 						height: frame.dims.height,
 						gifWidth: options.width,
+						color: getBackground(gif, frame),
 					});
 				}
 				// Disposal type 3: The decoder should restore the canvas to its previous state before the current image was drawn

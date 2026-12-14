@@ -2,6 +2,7 @@ import {afterEach, expect, test} from 'bun:test';
 import {cleanup, render} from '@testing-library/react';
 import type {ReactNode} from 'react';
 import {AbsoluteFill} from '../AbsoluteFill.js';
+import {Interactive} from '../Interactive.js';
 import {Loop} from '../loop/index.js';
 import {Sequence} from '../Sequence.js';
 import {Series} from '../series/index.js';
@@ -45,7 +46,7 @@ const renderFrame = ({
 	);
 };
 
-test('durationInFrames reports the authored length', () => {
+test('durationInFrames reports the nearest authored length through nested sequences and wrappers', () => {
 	const content = (durationInFrames: number) => (
 		<Sequence
 			layout="none"
@@ -54,7 +55,13 @@ test('durationInFrames reports the authored length', () => {
 			playbackRate={2}
 			durationInFrames={durationInFrames}
 		>
-			<Clock label="clock" />
+			<Sequence layout="none" durationInFrames={Infinity}>
+				<AbsoluteFill>
+					<Interactive.Div>
+						<Clock label="clock" />
+					</Interactive.Div>
+				</AbsoluteFill>
+			</Sequence>
 		</Sequence>
 	);
 	const view = render(renderFrame({frame: 4, children: content(8)}));

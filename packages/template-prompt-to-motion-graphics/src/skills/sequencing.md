@@ -60,11 +60,11 @@ Use negative offset for overlapping sequences:
 ```tsx
 <TransitionSeries>
   <TransitionSeries.Sequence durationInFrames={60}>
-    <SceneA />
+    <BuildingScene />
   </TransitionSeries.Sequence>
   <TransitionSeries.Sequence offset={-15} durationInFrames={60}>
-    {/* Starts 15 frames before SceneA ends */}
-    <SceneB />
+    {/* Starts 15 frames before BuildingScene ends */}
+    <LandscapeScene />
   </TransitionSeries.Sequence>
 </TransitionSeries>
 ```

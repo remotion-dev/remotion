@@ -1,8 +1,15 @@
 import {
-	CanvasInternals,
+	EditorInternals,
 	type CanvasOutlineDragChange,
 	type CanvasOutlineKeyframedDragChange,
 	type CanvasOutlineStaticDragChange,
+	parseEditorTranslate,
+	serializeEditorTranslate,
+	serializeEditorRotation,
+	parseEditorScale,
+	serializeEditorScale,
+	type ParsedTranslate,
+	type ParsedRotation,
 } from '@remotion/sdk';
 import type {
 	CanUpdateSequencePropStatus,
@@ -11,7 +18,6 @@ import type {
 	InteractivitySchema,
 } from 'remotion';
 import {Internals} from 'remotion';
-import {NoReactInternals} from 'remotion/no-react';
 import {
 	clamp,
 	type OutlinePoint,
@@ -55,15 +61,7 @@ import {
 import {
 	parseCssRotationToDegrees,
 	parseCssRotationToEuler,
-	serializeCssRotation,
-	serializeCssRotationFromEuler,
-	type ParsedCssRotation,
 } from './Timeline/timeline-rotation-utils';
-import {
-	parseTranslate,
-	serializeTranslate,
-	type ParsedTranslate,
-} from './Timeline/timeline-translate-utils';
 import {getLinkedScale} from './Timeline/TimelineScaleField';
 import {
 	parseTransformOrigin,
@@ -100,8 +98,8 @@ export const getSelectedOutlineActiveSchema = ({
 // rotation, crop and transform-origin editing on top.
 export const {
 	isCanvasOutlineDragPastThreshold: isSelectedOutlineDragPastThreshold,
-	clearCanvasOutlineDragOverrides: clearSelectedOutlineDragOverrides,
-}: typeof CanvasInternals = CanvasInternals;
+	clearCanvasOutlineOptimisticValues: clearSelectedOutlineDragOverrides,
+}: typeof EditorInternals = EditorInternals;
 
 export type SelectedOutlineStaticDragChange = CanvasOutlineStaticDragChange;
 export type SelectedOutlineKeyframedDragChange =
@@ -406,8 +404,7 @@ export const getSelectedOutlineScaleDragStates = ({
 			frame: getKeyframeLocalFrame(sourceFrame, target.propStatus),
 			shouldResortToDefaultValueIfUndefined: true,
 		});
-		const [startX, startY, startZ] =
-			NoReactInternals.parseScaleValue(effectiveValue);
+		const [startX, startY, startZ] = parseEditorScale(effectiveValue);
 
 		return {
 			defaultValue:
@@ -459,10 +456,7 @@ export const getSelectedOutlineScaleDragValues = ({
 			const x = roundToDecimalPlaces(rawX, decimalPlaces);
 			const y = roundToDecimalPlaces(rawY, decimalPlaces);
 
-			return [
-				dragState.key,
-				NoReactInternals.serializeScaleValue([x, y, dragState.startZ]),
-			];
+			return [dragState.key, serializeEditorScale([x, y, dragState.startZ])];
 		}),
 	);
 };
@@ -483,7 +477,7 @@ export const getSelectedOutlineScaleDragChanges = ({
 		}
 
 		if (dragState.target.propStatus.status === 'keyframed') {
-			const startValue = NoReactInternals.serializeScaleValue([
+			const startValue = serializeEditorScale([
 				dragState.startX,
 				dragState.startY,
 				dragState.startZ,
@@ -596,7 +590,7 @@ export const getSelectedOutline3DRotationDragValues = ({
 
 			return [
 				dragState.key,
-				serializeCssRotationFromEuler({
+				EditorInternals.serializeRotationFromEuler({
 					rotation: [
 						startRotation[0] + rotationXDeltaDegrees,
 						startRotation[1] + rotationYDeltaDegrees,
@@ -626,7 +620,7 @@ export const getSelectedOutlineRotationDragValues = ({
 			if (dragState.target.transform3DMode) {
 				return [
 					dragState.key,
-					serializeCssRotationFromEuler({
+					EditorInternals.serializeRotationFromEuler({
 						rotation: [
 							startRotation[0],
 							startRotation[1],
@@ -639,7 +633,7 @@ export const getSelectedOutlineRotationDragValues = ({
 
 			return [
 				dragState.key,
-				serializeCssRotation(
+				serializeEditorRotation(
 					dragState.startDegrees + rotationDeltaDegrees,
 					decimalPlaces,
 				),
@@ -740,7 +734,7 @@ export const compensateTranslateForTransformOrigin = ({
 }: {
 	readonly startTranslate: readonly [number, number];
 	readonly deltaOrigin: readonly [number, number];
-	readonly rotation: ParsedCssRotation;
+	readonly rotation: ParsedRotation;
 	readonly scale: readonly [number, number, number];
 }): readonly [number, number] => {
 	const [rawAxisX, rawAxisY, rawAxisZ] = rotation.axis;
@@ -852,17 +846,17 @@ export const getSelectedOutlineTransformOriginDragChanges = ({
 		return {staticChanges, keyframedChanges};
 	}
 
-	const nextTranslate = parseTranslate(translate);
+	const nextTranslate = parseEditorTranslate(translate);
 	const deltaTranslateX = nextTranslate[0] - startTranslate[0];
 	const deltaTranslateY = nextTranslate[1] - startTranslate[1];
 	for (const keyframe of target.translatePropStatus.keyframes) {
-		const keyframeTranslate = parseTranslate(String(keyframe.value));
+		const keyframeTranslate = parseEditorTranslate(String(keyframe.value));
 		keyframedChanges.push({
 			fileName: target.nodePath.absolutePath,
 			nodePath: target.nodePath,
 			fieldKey: translateFieldKey,
 			sourceFrame: keyframe.frame,
-			value: serializeTranslate([
+			value: serializeEditorTranslate([
 				keyframeTranslate[0] + deltaTranslateX,
 				keyframeTranslate[1] + deltaTranslateY,
 				keyframeTranslate[2],

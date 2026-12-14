@@ -86,27 +86,28 @@ export const myPresentation = makeHtmlInCanvasPresentation(myShader);
 Use it like any other presentation:
 
 ```tsx twoslash title="MyComp.tsx"
+// @filename: TransitionScenes.tsx
+export declare const BuildingScene: React.FC;
+export declare const LandscapeScene: React.FC;
+// @filename: MyComp.tsx
 import type {TransitionPresentation} from '@remotion/transitions';
 declare const myPresentation: (props: {}) => TransitionPresentation<{}>;
 // ---cut---
+import {BuildingScene, LandscapeScene} from './TransitionScenes';
 import {linearTiming, TransitionSeries} from '@remotion/transitions';
-import {AbsoluteFill} from 'remotion';
-
-const SceneA: React.FC = () => <AbsoluteFill style={{backgroundColor: '#0b84f3'}} />;
-const SceneB: React.FC = () => <AbsoluteFill style={{backgroundColor: 'pink'}} />;
 
 export const MyComp: React.FC = () => {
   return (
     <TransitionSeries>
       <TransitionSeries.Sequence durationInFrames={60}>
-        <SceneA />
+        <BuildingScene />
       </TransitionSeries.Sequence>
       <TransitionSeries.Transition
         presentation={myPresentation({})}
         timing={linearTiming({durationInFrames: 30})}
       />
       <TransitionSeries.Sequence durationInFrames={60}>
-        <SceneB />
+        <LandscapeScene />
       </TransitionSeries.Sequence>
     </TransitionSeries>
   );

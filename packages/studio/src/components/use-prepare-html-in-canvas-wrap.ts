@@ -33,6 +33,7 @@ export const canApplyEffects = (
 ) =>
 	nodePathInfo !== null &&
 	sequence.type !== 'audio' &&
+	!sequence.marker &&
 	sequence.timelineTrack?.role !== 'transition';
 
 const occupiesOwnLines = (element: HTMLElement) => {
@@ -255,9 +256,7 @@ export const usePrepareHtmlInCanvasWrap = () => {
 				const stack = track.sequence.getStack();
 				const location =
 					sourceLocation ??
-					(stack
-						? await getOriginalLocationFromStack(stack, 'sequence')
-						: null);
+					(stack ? await getOriginalLocationFromStack(stack) : null);
 				if (!location?.source || location.line === null) {
 					throw new Error('Could not locate the element to wrap.');
 				}

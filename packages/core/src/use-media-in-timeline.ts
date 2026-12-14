@@ -1,6 +1,7 @@
 import {useCallback, useContext, useMemo} from 'react';
 import {
 	Html5MediaTrimContext,
+	type LoopVolumeCurveBehavior,
 	useMediaStartsAt,
 } from './audio/use-audio-frame.js';
 import type {LoopDisplay, TSequence} from './CompositionManager.js';
@@ -51,10 +52,7 @@ export const useBasicMediaInTimeline = ({
 		playbackRate,
 		trimBefore,
 		trimAfter,
-		parentSequenceDurationInFrames:
-			parentSequence === null
-				? null
-				: parentSequence.durationInFrames + parentSequence.trimBefore,
+		parentSequenceDurationInFrames: parentSequence?.localFrameEnd ?? null,
 		loop,
 	});
 
@@ -89,6 +87,7 @@ export const useMediaInTimelineRegistration = ({
 	premountDisplay,
 	postmountDisplay,
 	loopDisplay,
+	loopVolumeCurveBehavior,
 	documentationLink,
 	muted,
 }: {
@@ -102,6 +101,7 @@ export const useMediaInTimelineRegistration = ({
 	premountDisplay: number | null;
 	postmountDisplay: number | null;
 	loopDisplay: LoopDisplay | undefined;
+	loopVolumeCurveBehavior: LoopVolumeCurveBehavior;
 	documentationLink: string | null;
 	muted: boolean;
 }) => {
@@ -129,8 +129,7 @@ export const useMediaInTimelineRegistration = ({
 		trimAfter: undefined,
 		trimBefore: undefined,
 		playbackRate,
-		sequenceDurationInFrames:
-			durationInFrames + (parentSequence?.trimBefore ?? 0),
+		sequenceDurationInFrames: parentSequence?.localFrameEnd ?? durationInFrames,
 		mediaStartsAt,
 		loop: false,
 		muted,
@@ -166,6 +165,7 @@ export const useMediaInTimelineRegistration = ({
 			startMediaFrom: mediaTrimBefore,
 			mediaFrameAtSequenceZero: mediaTrimBefore * (1 - playbackRate),
 			loopDisplay,
+			loopVolumeCurveBehavior,
 			playbackRate,
 			sequencePlaybackRate: 1,
 			getStack: getStackForRegistration,
@@ -173,6 +173,7 @@ export const useMediaInTimelineRegistration = ({
 			postmountDisplay,
 			controls: null,
 			effects: EMPTY_EFFECTS,
+			marker: null,
 			refForOutline: automaticOutlineRef,
 			isInsideSeries: false,
 			frozenFrame: null,
@@ -191,6 +192,7 @@ export const useMediaInTimelineRegistration = ({
 		premountDisplay,
 		postmountDisplay,
 		loopDisplay,
+		loopVolumeCurveBehavior,
 		documentationLink,
 		finalDisplayName,
 		automaticOutlineRef,

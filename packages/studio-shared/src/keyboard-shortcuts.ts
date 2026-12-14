@@ -29,6 +29,7 @@ export const studioKeyboardShortcutActions = [
 	'setInPoint',
 	'setOutPoint',
 	'clearInOutPoints',
+	'addMarker',
 	'zoomIn',
 	'zoomOut',
 	'resetZoom',

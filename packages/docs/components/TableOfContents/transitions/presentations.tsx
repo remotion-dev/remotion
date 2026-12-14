@@ -9,19 +9,8 @@ import {pushCut} from '@remotion/transitions/push-cut';
 import {slide} from '@remotion/transitions/slide';
 import {wipe} from '@remotion/transitions/wipe';
 import React from 'react';
-import {BlurSlideTocPreview} from '../../transitions/blur-slide-toc-preview';
-import {BookFlipTocPreview} from '../../transitions/book-flip-toc-preview';
-import {CrossZoomTocPreview} from '../../transitions/cross-zoom-toc-preview';
-import {CrosswarpTocPreview} from '../../transitions/crosswarp-toc-preview';
-import {DissolveTocPreview} from '../../transitions/dissolve-toc-preview';
-import {DreamyZoomTocPreview} from '../../transitions/dreamy-zoom-toc-preview';
-import {FilmBurnTocPreview} from '../../transitions/film-burn-toc-preview';
-import {LinearBlurTocPreview} from '../../transitions/linear-blur-toc-preview';
 import {PresentationPreview} from '../../transitions/previews';
-import {RippleTocPreview} from '../../transitions/ripple-toc-preview';
-import {SwapTocPreview} from '../../transitions/swap-toc-preview';
-import {ZoomBlurTocPreview} from '../../transitions/zoom-blur-toc-preview';
-import {ZoomInOutTocPreview} from '../../transitions/zoom-in-out-toc-preview';
+import {TocVideoPreview} from '../../transitions/toc-video-preview';
 import {Grid} from '../Grid';
 import {HtmlInCanvasLabel} from '../html-in-canvas-label';
 import {TOCItem} from '../TOCItem';
@@ -47,14 +36,24 @@ export const presentations: {
 		name: 'blurSlide()',
 		description: 'Whip both scenes sideways with a motion blur',
 		htmlInCanvas: true,
-		preview: () => <BlurSlideTocPreview />,
+		preview: () => (
+			<TocVideoPreview
+				src="https://remotion.media/transitions/previews/blur-slide-transition-thumb-9b90dfb12cd2.mp4"
+				stillTimeInSeconds={0.5}
+			/>
+		),
 	},
 	{
 		slug: 'book-flip',
 		name: 'bookFlip()',
 		description: 'Turn the scenes like a shaded book page',
 		htmlInCanvas: true,
-		preview: () => <BookFlipTocPreview />,
+		preview: () => (
+			<TocVideoPreview
+				src="https://remotion.media/transitions/previews/book-flip-transition-thumb-966ac30e1168.mp4"
+				stillTimeInSeconds={0.5}
+			/>
+		),
 	},
 	{
 		slug: 'clock-wipe',
@@ -71,6 +70,7 @@ export const presentations: {
 				firstSceneDurationInFrames={null}
 				secondSceneDurationInFrames={null}
 				transition={null}
+				stillProgress={null}
 			/>
 		),
 	},
@@ -79,14 +79,24 @@ export const presentations: {
 		name: 'crosswarp()',
 		description: 'Warp both scenes across the x-axis and blend them',
 		htmlInCanvas: true,
-		preview: () => <CrosswarpTocPreview />,
+		preview: () => (
+			<TocVideoPreview
+				src="https://remotion.media/transitions/previews/crosswarp-transition-thumb-ec248ee158de.mp4"
+				stillTimeInSeconds={0.5}
+			/>
+		),
 	},
 	{
 		slug: 'cross-zoom',
 		name: 'crossZoom()',
 		description: 'Zoom both scenes through a moving center and blur',
 		htmlInCanvas: true,
-		preview: () => <CrossZoomTocPreview />,
+		preview: () => (
+			<TocVideoPreview
+				src="https://remotion.media/transitions/previews/cross-zoom-transition-thumb-0fb53f63a2d3.mp4"
+				stillTimeInSeconds={0.5}
+			/>
+		),
 	},
 	{
 		slug: 'cube',
@@ -102,6 +112,7 @@ export const presentations: {
 				firstSceneDurationInFrames={null}
 				secondSceneDurationInFrames={null}
 				transition={null}
+				stillProgress={null}
 			/>
 		),
 	},
@@ -110,14 +121,24 @@ export const presentations: {
 		name: 'dissolve()',
 		description: 'Burn through the previous scene with a glowing edge',
 		htmlInCanvas: true,
-		preview: () => <DissolveTocPreview />,
+		preview: () => (
+			<TocVideoPreview
+				src="https://remotion.media/transitions/previews/dissolve-transition-thumb-fa3919ebed8b.mp4"
+				stillTimeInSeconds={0.7}
+			/>
+		),
 	},
 	{
 		slug: 'dreamy-zoom',
 		name: 'dreamyZoom()',
 		description: 'Zoom through a white flash with gentle rotation',
 		htmlInCanvas: true,
-		preview: () => <DreamyZoomTocPreview />,
+		preview: () => (
+			<TocVideoPreview
+				src="https://remotion.media/transitions/previews/dreamy-zoom-transition-thumb-3c2e69b6bce5.mp4"
+				stillTimeInSeconds={0.8}
+			/>
+		),
 	},
 	{
 		slug: 'fade',
@@ -131,6 +152,7 @@ export const presentations: {
 				firstSceneDurationInFrames={null}
 				secondSceneDurationInFrames={null}
 				transition={null}
+				stillProgress={null}
 			/>
 		),
 	},
@@ -139,7 +161,12 @@ export const presentations: {
 		name: 'filmBurn()',
 		description: 'Burn through scenes with procedural glow and blur',
 		htmlInCanvas: true,
-		preview: () => <FilmBurnTocPreview />,
+		preview: () => (
+			<TocVideoPreview
+				src="https://remotion.media/transitions/previews/film-burn-transition-thumb-d6f84f680ff4.mp4"
+				stillTimeInSeconds={0.5}
+			/>
+		),
 	},
 	{
 		slug: 'flip',
@@ -153,6 +180,7 @@ export const presentations: {
 				firstSceneDurationInFrames={null}
 				secondSceneDurationInFrames={null}
 				transition={null}
+				stillProgress={0.3}
 			/>
 		),
 	},
@@ -171,6 +199,7 @@ export const presentations: {
 				firstSceneDurationInFrames={null}
 				secondSceneDurationInFrames={null}
 				transition={null}
+				stillProgress={null}
 			/>
 		),
 	},
@@ -179,7 +208,12 @@ export const presentations: {
 		name: 'linearBlur()',
 		description: 'Blend scenes with a directional multi-sample blur',
 		htmlInCanvas: true,
-		preview: () => <LinearBlurTocPreview />,
+		preview: () => (
+			<TocVideoPreview
+				src="https://remotion.media/transitions/previews/linear-blur-transition-thumb-b2edd9637fe4.mp4"
+				stillTimeInSeconds={0.5}
+			/>
+		),
 	},
 	{
 		slug: 'none',
@@ -193,6 +227,7 @@ export const presentations: {
 				firstSceneDurationInFrames={null}
 				secondSceneDurationInFrames={null}
 				transition={null}
+				stillProgress={null}
 			/>
 		),
 	},
@@ -208,6 +243,7 @@ export const presentations: {
 				firstSceneDurationInFrames={35}
 				secondSceneDurationInFrames={36}
 				transition={linearTiming({durationInFrames: 11})}
+				stillProgress={null}
 			/>
 		),
 	},
@@ -216,7 +252,12 @@ export const presentations: {
 		name: 'ripple()',
 		description: 'Ripple the outgoing scene with a sinusoidal wave',
 		htmlInCanvas: true,
-		preview: () => <RippleTocPreview />,
+		preview: () => (
+			<TocVideoPreview
+				src="https://remotion.media/transitions/previews/ripple-transition-thumb-814461b8df34.mp4"
+				stillTimeInSeconds={0.5}
+			/>
+		),
 	},
 	{
 		slug: 'slide',
@@ -230,6 +271,7 @@ export const presentations: {
 				firstSceneDurationInFrames={null}
 				secondSceneDurationInFrames={null}
 				transition={null}
+				stillProgress={null}
 			/>
 		),
 	},
@@ -238,7 +280,12 @@ export const presentations: {
 		name: 'swap()',
 		description: 'Swap scenes with perspective and reflections',
 		htmlInCanvas: true,
-		preview: () => <SwapTocPreview />,
+		preview: () => (
+			<TocVideoPreview
+				src="https://remotion.media/transitions/previews/swap-transition-thumb-549ff743a7bb.mp4"
+				stillTimeInSeconds={0.5}
+			/>
+		),
 	},
 	{
 		slug: 'wipe',
@@ -252,6 +299,7 @@ export const presentations: {
 				firstSceneDurationInFrames={null}
 				secondSceneDurationInFrames={null}
 				transition={null}
+				stillProgress={null}
 			/>
 		),
 	},
@@ -260,14 +308,24 @@ export const presentations: {
 		name: 'zoomBlur()',
 		description: 'Zoom and rotate scenes with a radial blur',
 		htmlInCanvas: true,
-		preview: () => <ZoomBlurTocPreview />,
+		preview: () => (
+			<TocVideoPreview
+				src="https://remotion.media/transitions/previews/zoom-blur-transition-thumb-7fa3b54d6b6c.mp4"
+				stillTimeInSeconds={0.5}
+			/>
+		),
 	},
 	{
 		slug: 'zoom-in-out',
 		name: 'zoomInOut()',
 		description: 'Zoom one scene in, crossfade, zoom the next out',
 		htmlInCanvas: true,
-		preview: () => <ZoomInOutTocPreview />,
+		preview: () => (
+			<TocVideoPreview
+				src="https://remotion.media/transitions/previews/zoom-in-out-transition-thumb-07677a07825e.mp4"
+				stillTimeInSeconds={0.35}
+			/>
+		),
 	},
 ];
 

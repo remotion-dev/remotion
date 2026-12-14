@@ -1,0 +1,90 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-license-mcp.png
+crumb: 'License and terms'
+title: MCP server
+---
+
+Remotion's MCP server allows you to manage your [Company License](/docs/license/pricing) using agents. It can:
+
+- buy you a license
+- upgrade, downgrade or cancel a license
+- add and remove team members from your project
+- get your project's public license key
+
+## You don't need our MCP for creating videos
+
+If you want to make videos using an agent, [see here](/docs).  
+You only need our [Agent Skills](/docs/agents/skills) which edit code directly on your computer.
+
+An MCP server is for connecting to a hosted service, but Remotion requires no login to make videos.  
+It works locally by editing code on your filesystem, for which no MCP is required.
+
+## Connect your agent
+
+Our MCP server is a Streamable HTTP server.
+
+```bash title="Remotion MCP endpoint"
+https://remotion.dev/mcp
+```
+
+Your agent should offer you to connect your Remotion Dashboard account through OAuth.  
+You must first create an account on [remotion.dev/login](https://remotion.dev/login) for this.
+
+## Available tools
+
+### `list_projects`
+
+Lists the projects you belong to, your role in each project, and the available billing periods.
+
+### `create_project`
+
+Creates a new project using your legal entity’s `name` and an optional `usagePurpose` describing how you intend to use Remotion.
+
+### `get_license_keys`
+
+Pass the `projectId` of a project you belong to. You can find its `id` with `list_projects`.
+
+- `publicLicenseKey` is the [public license key](/docs/options/public-license-key) for Remotion Studio and client-side rendering. It is `null` if the project has no public key.
+- `licenseKeysPageUrl` links to the project's License keys page. For server-side rendering, open this link and sign in to copy your private key.
+
+### `buy_license`
+
+Opens Stripe checkout allowing to buy a Company License. Parameters:
+
+- `projectId`: The project’s `id` from `list_projects` or `projectId` from `create_project`.
+- `creatorSeats`: Number of Creator seats. Use `0` for an Automators-only license.
+- `automators`: Set to `true` to enable Remotion for Automators.
+- `renderPacks`: Number of packs of 1,000 renders per month. For 2,000 renders, pass `2` and enable Automators. For Player-only use, enable Automators and pass `0`.
+- `enterprise`: Optional. Set to `true` for an Enterprise license at standard pricing. Defaults to `false`.
+- `acceptedTerms`: Must set to `true`, signaling you accept the [terms](/docs/terms-4-0).
+- `usagePurpose`: Describe how the project will use Remotion.
+
+For projects with grandfathered or custom pricing, automatic billing, or a linked Stripe customer or subscription (including a canceled subscription), the tool returns a link to the project’s Plan page.
+
+### `list_team_members`
+
+List members of a project.
+
+### `invite_team_member`
+
+Invites someone by email. Pass `projectId`, `email`, and `role` (either `MEMBER` or `OWNER`).
+
+### `update_team_member_role`
+
+Only owners can change a member's role.  
+Pass `projectId`, `userId`, and the new `role` (`MEMBER` or `OWNER`).  
+Before demoting the project's sole owner, promote another member to `OWNER`.
+
+### `remove_team_member`
+
+Project owners can remove a member by passing `projectId` and the member's `userId`.  
+Any member can leave by passing their own `userId`.  
+The sole owner must promote another member to `OWNER` before leaving.
+
+### `revoke_team_invitation`
+
+Project owners can cancel a pending invitation by passing `projectId` and the invited person's `email`.
+
+## See also
+
+- [Skills over MCP](/docs/agents/skills-over-mcp)

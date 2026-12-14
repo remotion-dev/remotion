@@ -1,6 +1,7 @@
 import type {ComponentType, LazyExoticComponent} from 'react';
 import React from 'react';
 import type {AnyZodObject} from './any-zod-type.js';
+import type {LoopVolumeCurveBehavior} from './audio/use-audio-frame.js';
 import type {CalculateMetadataFunction} from './Composition.js';
 import type {DownloadBehavior} from './download-behavior.js';
 import type {EffectDefinition} from './effects/effect-types.js';
@@ -83,6 +84,7 @@ type EnhancedTSequenceData =
 			mediaFrameAtSequenceZero: number | null;
 			playbackRate: number;
 			frozenMediaFrame: number | null;
+			loopVolumeCurveBehavior: LoopVolumeCurveBehavior;
 	  }
 	| {
 			type: 'video';
@@ -92,6 +94,7 @@ type EnhancedTSequenceData =
 			mediaFrameAtSequenceZero: number | null;
 			playbackRate: number;
 			frozenMediaFrame: number | null;
+			loopVolumeCurveBehavior: LoopVolumeCurveBehavior;
 	  }
 	| {
 			type: 'image';
@@ -133,6 +136,12 @@ export type TSequence = {
 	readonly canInferDuration?: boolean | null;
 	/** Full scene duration in the parent clock, before container clipping. */
 	readonly unclippedDuration?: number | null;
+	/** Set by `<Marker>`: a point in time shown on the timeline ruler, not a clip. */
+	readonly marker: {
+		readonly color: string;
+		readonly durationInFrames: number;
+		readonly children: string | null;
+	} | null;
 	id: string;
 	displayName: string;
 	documentationLink: string | null;

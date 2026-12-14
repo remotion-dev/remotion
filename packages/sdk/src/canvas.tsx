@@ -1,58 +1,55 @@
-import type {PlayerProps, PlayerRef} from '@remotion/player';
-import {Player, PlayerInternals} from '@remotion/player';
-import type {RefObject} from 'react';
-import React, {
-	forwardRef,
-	useCallback,
-	useContext,
-	useEffect,
-	useMemo,
-} from 'react';
-import type {AnyZodObject, TSequence} from 'remotion';
+import {PlayerInternals} from '@remotion/player';
+import React, {useCallback, useContext, useEffect, useMemo} from 'react';
+import type {TSequence} from 'remotion';
 import {Internals} from 'remotion';
-import type {CanvasController} from './canvas-controller';
-import {getCanvasControllerInternals} from './canvas-controller';
 import {CanvasOutlineOverlay} from './canvas-outline-overlay';
+import type {EditorController} from './editor-controller';
+import {getEditorControllerInternals} from './editor-controller';
 import {installReactCommitObserver} from './react-commit-adapter';
-import type {CanvasSequenceNodePathResolver} from './sequence-node-path';
-import {getCanvasSequenceNodePathInfo} from './sequence-node-path';
+import type {EditorSequenceNodePathResolver} from './sequence-node-path';
+import {getEditorSequenceNodePathInfo} from './sequence-node-path';
 import type {
-	CanvasSequencePropsChangeHandler,
-	CanvasSequencePropStatusResolver,
+	EditorSequencePropsChangeHandler,
+	EditorSequencePropStatusResolver,
 } from './sequence-props-change';
 import {useSyncExternalStore} from './use-sync-external-store';
 
-export type CanvasProps<
-	Schema extends AnyZodObject,
-	Props extends Record<string, unknown>,
-> = PlayerProps<Schema, Props> & {
-	readonly controller: CanvasController;
-	/** Enable hover and selection on the composition. Defaults to false. */
-	readonly showOutlines?: boolean;
+export type CanvasInteraction = 'select' | 'interact';
+
+export type CanvasProps = {
+	readonly controller: EditorController;
+	/** The `<Player>` to turn into an editing surface. */
+	readonly children: React.ReactNode;
+	/**
+	 * `'select'` draws hover and selection outlines and lets the pointer
+	 * select and move elements. `'interact'` hides the outlines and lets the
+	 * pointer reach the composition. Defaults to `'select'`.
+	 */
+	readonly interaction?: CanvasInteraction;
 	/** Use the same resolver for your layer list and canvas selection. */
-	readonly resolveSequenceNodePathInfo?: CanvasSequenceNodePathResolver;
+	readonly resolveSequenceNodePathInfo?: EditorSequenceNodePathResolver;
 	/**
 	 * Enables moving selected outlines by dragging them or pressing the arrow
 	 * keys. Called once with all static and keyframed prop changes when a
 	 * gesture ends. Persist the full batch as one undoable edit. The values
-	 * stay previewed through `controller.overrides` until you clear them.
+	 * stay previewed through `controller.optimisticValues` until you clear them.
 	 */
-	readonly onSequencePropsChange?: CanvasSequencePropsChangeHandler;
+	readonly onChangeCommitted?: EditorSequencePropsChangeHandler;
 	/**
 	 * How the props of a sequence are written in the source. Computed values
 	 * cannot be moved, keyframed values receive a keyframe at the current frame.
 	 * Without it, every value is treated as a static value.
 	 */
-	readonly getSequencePropStatuses?: CanvasSequencePropStatusResolver;
+	readonly getSequencePropStatuses?: EditorSequencePropStatusResolver;
 };
 
 // Rendered inside the Player so the controller can reach the Visual Mode
-// override setters of the mounted composition.
-const CanvasVisualModeBridge: React.FC<{
-	readonly controller: CanvasController;
+// optimistic value setters of the mounted composition.
+const EditorVisualModeBridge: React.FC<{
+	readonly controller: EditorController;
 }> = ({controller}) => {
 	const setters = useContext(Internals.VisualModeSettersContext);
-	const internals = getCanvasControllerInternals(controller);
+	const internals = getEditorControllerInternals(controller);
 
 	useEffect(() => {
 		internals.setVisualModeSetters(setters);
@@ -62,20 +59,15 @@ const CanvasVisualModeBridge: React.FC<{
 	return null;
 };
 
-const CanvasFn = <
-	Schema extends AnyZodObject,
-	Props extends Record<string, unknown>,
->(
-	{
-		controller,
-		showOutlines = false,
-		resolveSequenceNodePathInfo = getCanvasSequenceNodePathInfo,
-		onSequencePropsChange,
-		getSequencePropStatuses,
-		...playerProps
-	}: CanvasProps<Schema, Props>,
-	ref: RefObject<PlayerRef>,
-) => {
+export const Canvas: React.FC<CanvasProps> = ({
+	controller,
+	children,
+	interaction = 'select',
+	resolveSequenceNodePathInfo = getEditorSequenceNodePathInfo,
+	onChangeCommitted,
+	getSequencePropStatuses,
+}) => {
+	const showOutlines = interaction === 'select';
 	// Install before rendering the Player's sequence manager so it can use
 	// commit registration from its first render. Timeline order also needs the
 	// observer when outlines are hidden. Installation is idempotent and reads
@@ -84,7 +76,7 @@ const CanvasFn = <
 		installReactCommitObserver(window);
 	}
 
-	const internals = getCanvasControllerInternals(controller);
+	const internals = getEditorControllerInternals(controller);
 	const onTimelineSequenceChange = useCallback(
 		(sequences: TSequence[]) => internals.setSequences(sequences),
 		[internals],
@@ -118,12 +110,12 @@ const CanvasFn = <
 	const overlay = useMemo(
 		() => (
 			<>
-				<CanvasVisualModeBridge controller={controller} />
+				<EditorVisualModeBridge controller={controller} />
 				{showOutlines ? (
 					<CanvasOutlineOverlay
 						controller={controller}
 						resolveSequenceNodePathInfo={resolveSequenceNodePathInfo}
-						onSequencePropsChange={onSequencePropsChange ?? null}
+						onChangeCommitted={onChangeCommitted ?? null}
 						getSequencePropStatuses={getSequencePropStatuses ?? null}
 					/>
 				) : null}
@@ -132,43 +124,27 @@ const CanvasFn = <
 		[
 			controller,
 			getSequencePropStatuses,
-			onSequencePropsChange,
+			onChangeCommitted,
 			resolveSequenceNodePathInfo,
 			showOutlines,
 		],
 	);
 
-	return React.createElement(
-		Internals.EnableInteractivityProvider,
-		null,
-		React.createElement(
-			Internals.SequenceOutlineContext.Provider,
-			{value: showOutlines},
-			React.createElement(
-				Internals.OverrideIdsToNodePathsGettersContext.Provider,
-				{value: nodePathGetters},
-				React.createElement(
-					PlayerInternals.TimelineSequenceObserverContext.Provider,
-					{value: onTimelineSequenceChange},
-					React.createElement(
-						PlayerInternals.CanvasOverlayContext.Provider,
-						{value: overlay},
-						React.createElement(
-							Player as React.ComponentType,
-							{
-								...(playerProps as Record<string, unknown>),
-								ref,
-							} as Record<string, unknown>,
-						),
-					),
-				),
-			),
-		),
+	return (
+		<Internals.EnableInteractivityProvider>
+			<Internals.SequenceOutlineContext.Provider value={showOutlines}>
+				<Internals.OverrideIdsToNodePathsGettersContext.Provider
+					value={nodePathGetters}
+				>
+					<PlayerInternals.TimelineSequenceObserverContext.Provider
+						value={onTimelineSequenceChange}
+					>
+						<PlayerInternals.CanvasOverlayContext.Provider value={overlay}>
+							{children}
+						</PlayerInternals.CanvasOverlayContext.Provider>
+					</PlayerInternals.TimelineSequenceObserverContext.Provider>
+				</Internals.OverrideIdsToNodePathsGettersContext.Provider>
+			</Internals.SequenceOutlineContext.Provider>
+		</Internals.EnableInteractivityProvider>
 	);
 };
-
-const forward = forwardRef as <T, P = {}>(
-	render: (props: P, ref: React.RefObject<T>) => React.ReactElement | null,
-) => (props: P & React.RefAttributes<T>) => React.ReactElement | null;
-
-export const Canvas = forward(CanvasFn);

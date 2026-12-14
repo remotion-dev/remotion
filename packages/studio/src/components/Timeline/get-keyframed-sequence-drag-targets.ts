@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import type {
 	CanUpdateSequencePropStatusKeyframed,
 	InteractivitySchema,
@@ -9,7 +9,7 @@ import type {
 import {Internals} from 'remotion';
 import {projectEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 
-const {getParentSequencePlaybackRate} = CanvasInternals;
+const {getParentSequencePlaybackRate} = EditorInternals;
 
 export type TimelineSequenceKeyframeDragTarget = {
 	readonly parentPlaybackRate: number;

@@ -286,7 +286,8 @@ type WithSchemaOptions<
 	WithDefaults extends boolean,
 > = WithDefaults extends true
 	? Omit<Options, 'schema' | 'componentName' | 'wrapInSequence'> &
-			Partial<Pick<Options, 'schema' | 'componentName'>>
+			Partial<Pick<Options, 'schema' | 'componentName'>> &
+			Pick<SequenceProps, 'documentationLink'>
 	: Options;
 
 type WithSequence<WithDefaults extends boolean> = {
@@ -356,12 +357,13 @@ type WithSchema = WithSequence<false> & {
 type WithSchemaImplementationOptions = Omit<
 	WithInteractivitySchemaOptions<InteractivitySchema, object>,
 	'Component' | 'supportsEffects'
-> & {
-	readonly Component: React.ComponentType<object>;
-	readonly supportsEffects?: boolean;
-	readonly wrapInSequence?: false | true;
-	readonly layout?: 'none' | 'absolute-fill';
-};
+> &
+	Pick<SequenceProps, 'documentationLink'> & {
+		readonly Component: React.ComponentType<object>;
+		readonly supportsEffects?: boolean;
+		readonly wrapInSequence?: false | true;
+		readonly layout?: 'none' | 'absolute-fill';
+	};
 
 const withSchema: WithSchema = (untypedOptions: unknown) => {
 	const options = untypedOptions as WithSchemaImplementationOptions;
@@ -381,6 +383,7 @@ const withSchema: WithSchema = (untypedOptions: unknown) => {
 		componentName,
 		schema,
 		wrapInSequence: _,
+		documentationLink,
 		layout = 'none',
 		...rest
 	} = options;
@@ -490,7 +493,10 @@ const withSchema: WithSchema = (untypedOptions: unknown) => {
 					freeze={freeze}
 					hidden={hidden}
 					name={name ?? componentName}
-					_remotionInternalDocumentationLink="https://www.remotion.dev/docs/interactive-create"
+					documentationLink={
+						documentationLink ??
+						'https://www.remotion.dev/docs/interactive-create'
+					}
 					showInTimeline={isCurrentComposition ? false : showInTimeline}
 					controls={controls}
 					_remotionInternalPremountDisplay={effectivePremountFor || null}
@@ -645,7 +651,7 @@ const makeInteractiveElement = <Tag extends InteractiveTag>(
 					name={name ?? displayName}
 					showInTimeline={showInTimeline ?? true}
 					controls={controls}
-					_remotionInternalDocumentationLink="https://www.remotion.dev/docs/interactive"
+					documentationLink="https://www.remotion.dev/docs/interactive"
 					_remotionInternalPremountDisplay={effectivePremountFor || null}
 					_remotionInternalPostmountDisplay={effectivePostmountFor || null}
 					_remotionInternalIsPremounting={premountingActive}

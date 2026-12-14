@@ -29,7 +29,7 @@ import {
 
 export type RenderAnimatedImageFrameStripOptions = Omit<
 	RenderFrameStripToCanvasOptions,
-	'signal'
+	'signal' | 'getTimestampInSeconds'
 > & {
 	readonly signal: AbortSignal | null;
 	readonly requestInit: RequestInit | null;

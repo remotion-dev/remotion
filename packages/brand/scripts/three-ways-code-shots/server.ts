@@ -6,7 +6,7 @@ import {highlightCode} from '../github-dark';
 const packagesRoot = path.resolve(import.meta.dir, '../../..');
 const monacoRoot = path.join(
 	packagesRoot,
-	'template-vibe-code/node_modules/monaco-editor/min',
+	'template-sdk-starter/node_modules/monaco-editor/min',
 );
 const shots = {
 	content: {

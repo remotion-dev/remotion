@@ -123,7 +123,7 @@ export const CompositionToolbarMenuItem: React.FC<ToolbarMenuItemProps> =
 
 export const MobileToolbarMenuItem: React.FC<ToolbarMenuItemProps> = React.memo(
 	({closeMenu, readOnlyStudio, ...menuItemProps}) => {
-		const structure = useMenuStructure(closeMenu, readOnlyStudio);
+		const structure = useMenuStructure(closeMenu, readOnlyStudio, 'toolbar');
 		const menu = structure[0];
 
 		return (

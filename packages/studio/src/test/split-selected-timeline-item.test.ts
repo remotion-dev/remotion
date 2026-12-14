@@ -1,5 +1,5 @@
 import {expect, test} from 'bun:test';
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import type {
 	CanUpdateSequencePropStatus,
 	PropStatuses,
@@ -59,6 +59,7 @@ const makeSequence = (
 			componentIdentity: null,
 			componentName: 'Sequence',
 		},
+		marker: null,
 		refForOutline: null,
 		effects: [],
 		effectRuntimeValues: null,
@@ -231,7 +232,7 @@ test('splitSelectedTimelineItems splits the selected sequence at the playhead', 
 	const splitCalls: {nodePathInfo: SequenceNodePathInfo; splitFrame: number}[] =
 		[];
 
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const result = await splitSelectedTimelineItems({
 		selections: [{type: 'sequence', nodePathInfo}],
 		tracks: calculate({
@@ -263,7 +264,7 @@ test('splitSelectedTimelineItems batches multiple selected clips', async () => {
 	const splitCalls: {nodePathInfo: SequenceNodePathInfo; splitFrame: number}[] =
 		[];
 
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const result = await splitSelectedTimelineItems({
 		selections: [
 			{type: 'sequence', nodePathInfo: first},
@@ -302,7 +303,7 @@ test('splitSelectedTimelineItems skips ineligible clips and reports the partial 
 		[];
 	const notifications: string[] = [];
 
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const result = await splitSelectedTimelineItems({
 		selections: [
 			{type: 'sequence', nodePathInfo: eligible},

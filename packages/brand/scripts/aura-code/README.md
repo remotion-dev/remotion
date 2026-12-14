@@ -32,7 +32,7 @@ enables the feature for its isolated browser. To choose another executable:
 CHROME_EXECUTABLE='/path/to/chrome' bun packages/brand/scripts/aura-code/capture.ts
 ```
 
-The existing `template-vibe-code` Monaco dependency and `web-renderer` Playwright
+The existing `template-sdk-starter` Monaco dependency and `web-renderer` Playwright
 dependency are reused. No CDN, extension installation, or personal browser
 profile is needed.
 

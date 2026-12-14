@@ -1,5 +1,5 @@
 import type {DefaultCodingAgent} from '@remotion/renderer';
-import {getCanvasSequenceReorderInsertionIndex} from '@remotion/sdk';
+import {getEditorSequenceReorderInsertionIndex} from '@remotion/sdk';
 import type {EditorPickerId} from '@remotion/studio-shared';
 import React, {
 	createContext,
@@ -43,6 +43,7 @@ import type {GetIsExpanded} from '../ExpandedTracksProvider';
 import {getAnnotateWithChatGPTMenuItems} from '../get-annotate-with-chatgpt-menu-item';
 import {getSourceContextMenuItems} from '../get-source-context-menu-items';
 import {getSourceDoubleClickHandler} from '../get-source-double-click-handler';
+import {getPrimaryKeyboardShortcutLabel} from '../keyboard-shortcuts';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
@@ -528,7 +529,7 @@ export const TimelineEffectItem: React.FC<{
 		items.push({
 			type: 'item',
 			id: 'delete-effect',
-			keyHint: null,
+			keyHint: getPrimaryKeyboardShortcutLabel('deleteSelection'),
 			label: 'Delete',
 			leftItem: null,
 			disabled: deleteDisabled,
@@ -641,7 +642,7 @@ export const TimelineEffectItem: React.FC<{
 			const rect = e.currentTarget.getBoundingClientRect();
 			const before = forceBefore || e.clientY < rect.top + rect.height / 2;
 			const insertionIndex = before ? effectIndex : effectIndex + 1;
-			const toIndex = getCanvasSequenceReorderInsertionIndex({
+			const toIndex = getEditorSequenceReorderInsertionIndex({
 				sourceIndexes: dragData.effectIndices,
 				targetIndex: effectIndex,
 				position: before ? 'before' : 'after',

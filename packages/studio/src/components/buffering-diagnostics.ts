@@ -44,10 +44,9 @@ export const getBufferingEvents = async ({
 						owners: await Promise.all(
 							handle.owners.map(async (owner) => {
 								const location = owner.stack
-									? await getOriginalLocationFromStack(
-											owner.stack,
-											'sequence',
-										).catch(() => null)
+									? await getOriginalLocationFromStack(owner.stack).catch(
+											() => null,
+										)
 									: null;
 								const relative = getRelativeFileLocation({
 									location,

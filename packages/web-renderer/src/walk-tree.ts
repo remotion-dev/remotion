@@ -55,6 +55,28 @@ export const createPaintOrderTraversal = ({
 		preserves3d(getComputedStyle(node));
 
 	const orderedChildren = new WeakMap<Node, Node[] | null>();
+	const paintParents = new WeakMap<Node, Node>();
+	const collectBoxChildren = (parent: Node, children: Node[]): Node[] => {
+		for (const child of parent.childNodes) {
+			if (
+				!(child instanceof Element || child instanceof Text) ||
+				acceptNode(child) !== NodeFilter.FILTER_ACCEPT
+			)
+				continue;
+			if (
+				child instanceof HTMLElement &&
+				getComputedStyle(child).display === 'contents'
+			) {
+				// Boxless wrappers share their parent's paint group.
+				collectBoxChildren(child, children);
+			} else {
+				children.push(child);
+			}
+		}
+
+		return children;
+	};
+
 	const getChildren = (parent: Node): Node[] | null => {
 		if (orderedChildren.has(parent)) return orderedChildren.get(parent)!;
 		orderedChildren.set(parent, null);
@@ -63,13 +85,20 @@ export const createPaintOrderTraversal = ({
 			!(parent instanceof HTMLElement || parent instanceof SVGElement)
 		)
 			return null;
-		if (parent !== rootElement && !createsStackingContext(parent)) return null;
 		const style = getComputedStyle(parent);
 		const preserve3d = is3dContext(parent);
+		if (
+			parent !== rootElement &&
+			(style.display !== 'contents' || preserve3d) &&
+			!createsStackingContext(parent)
+		)
+			return null;
 		if (!preserve3d && style.perspective !== 'none') return null;
-		const children = Array.from(parent.childNodes).filter(
-			(node) => acceptNode(node) === NodeFilter.FILTER_ACCEPT,
-		);
+		const children = preserve3d
+			? Array.from(parent.childNodes).filter(
+					(node) => acceptNode(node) === NodeFilter.FILTER_ACCEPT,
+				)
+			: collectBoxChildren(parent, []);
 		const elements = children.filter(
 			(node): node is HTMLElement | SVGElement =>
 				node instanceof HTMLElement || node instanceof SVGElement,
@@ -105,6 +134,10 @@ export const createPaintOrderTraversal = ({
 			);
 		});
 		orderedChildren.set(parent, sorted);
+		for (const child of sorted) {
+			if (child.parentNode !== parent) paintParents.set(child, parent);
+		}
+
 		return sorted;
 	};
 
@@ -180,7 +213,8 @@ export const createPaintOrderTraversal = ({
 
 	const nextSibling = (): Node | null => {
 		if (treeWalker.currentNode === rootElement) return null;
-		const parent = treeWalker.currentNode.parentNode!;
+		const node = treeWalker.currentNode;
+		const parent = paintParents.get(node) ?? node.parentNode!;
 		const children = getChildren(parent);
 		if (children === null) return treeWalker.nextSibling();
 		const index = children.indexOf(treeWalker.currentNode);
@@ -208,7 +242,12 @@ export const createPaintOrderTraversal = ({
 			}
 
 			if (nextSibling()) return arrive();
-			if (!treeWalker.parentNode()) return false;
+			const parent = paintParents.get(treeWalker.currentNode);
+			if (parent) {
+				treeWalker.currentNode = parent;
+			} else if (!treeWalker.parentNode()) {
+				return false;
+			}
 		}
 	};
 
@@ -228,13 +267,16 @@ export const createPaintOrderTraversal = ({
 			}
 
 			const parent = treeWalker.currentNode;
-			if (treeWalker.firstChild()) {
-				const children = getChildren(parent);
-				if (children !== null) treeWalker.currentNode = children[0];
-				return arrive();
+			if (!treeWalker.firstChild()) return skipChildren();
+			const children = getChildren(parent);
+			if (children === null) return arrive();
+			if (children.length === 0) {
+				treeWalker.currentNode = parent;
+				return skipChildren();
 			}
 
-			return skipChildren();
+			treeWalker.currentNode = children[0];
+			return arrive();
 		},
 	};
 };

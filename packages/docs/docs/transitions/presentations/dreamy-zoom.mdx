@@ -13,28 +13,12 @@ A presentation that zooms and rotates through a white flash between scenes.
 ## Example
 
 ```tsx twoslash title="DreamyZoomTransition.tsx"
-import {AbsoluteFill} from 'remotion';
-
-const Letter: React.FC<{
-  children: React.ReactNode;
-  color: string;
-}> = ({children, color}) => {
-  return (
-    <AbsoluteFill
-      style={{
-        backgroundColor: color,
-        opacity: 0.9,
-        justifyContent: 'center',
-        alignItems: 'center',
-        fontSize: 200,
-        color: 'white',
-      }}
-    >
-      {children}
-    </AbsoluteFill>
-  );
-};
+// @filename: TransitionScenes.tsx
+export declare const BuildingScene: React.FC;
+export declare const LandscapeScene: React.FC;
+// @filename: DreamyZoomTransition.tsx
 // ---cut---
+import {BuildingScene, LandscapeScene} from './TransitionScenes';
 import {linearTiming, TransitionSeries} from '@remotion/transitions';
 import {dreamyZoom} from '@remotion/transitions/dreamy-zoom';
 
@@ -42,14 +26,14 @@ const BasicTransition = () => {
   return (
     <TransitionSeries>
       <TransitionSeries.Sequence durationInFrames={40}>
-        <Letter color="#0b84f3">A</Letter>
+        <BuildingScene />
       </TransitionSeries.Sequence>
       <TransitionSeries.Transition
         presentation={dreamyZoom({rotation: 6, scale: 1.2})}
         timing={linearTiming({durationInFrames: 30})}
       />
       <TransitionSeries.Sequence durationInFrames={60}>
-        <Letter color="pink">B</Letter>
+        <LandscapeScene />
       </TransitionSeries.Sequence>
     </TransitionSeries>
   );

@@ -1,0 +1,63 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-assets.png
+title: Assets
+crumb: SDK
+---
+
+Images, videos and audio are not part of a project. Your application hosts them, and the code of the project references them by URL. The SDK has no asset storage, upload or library.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## Using media in a project
+
+Put the URL of the hosted file in the `src` prop of an element:
+
+```tsx title="src/Video.tsx"
+import {AbsoluteFill, CanvasImage} from 'remotion';
+import {Audio, Video} from '@remotion/media';
+
+export const MyVideo: React.FC = () => {
+  return (
+    <AbsoluteFill>
+      <Video src="https://example.com/clip.mp4" />
+      <CanvasImage src="https://example.com/logo.png" />
+      <Audio src="https://example.com/music.mp3" />
+    </AbsoluteFill>
+  );
+};
+```
+
+The server that hosts the files has to send CORS headers that allow the origin of your editor. [`<CanvasImage>`](/docs/canvasimage), [`<Video>`](/docs/media/video) and [`<Audio>`](/docs/media/audio) load their media with CORS.
+
+## Files of the user
+
+A file from the device of a user has to be hosted before a project can use it, for example by uploading it to your storage and inserting its URL. A project has no `public/` folder, and [`staticFile()`](/docs/staticfile) does not resolve to a file of the project.
+
+[`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) has no upload. Its "Add layer" menu asks for a URL.
+
+## Listing the media of a composition
+
+Each track of [`controller.timeline`](/docs/sdk/create-editor-controller#timeline) that shows media has the `type` `'image'`, `'video'` or `'audio'` and a `src`:
+
+```ts twoslash title="list-media.ts"
+// @moduleResolution: bundler
+import type {EditorController} from '@remotion/sdk';
+
+export const listMedia = (controller: EditorController) => {
+  return controller.timeline.getSnapshot().flatMap(({sequence}) => {
+    return sequence.type === 'sequence' ? [] : [{type: sequence.type, src: sequence.src}];
+  });
+};
+```
+
+The list only contains media that is mounted at the current frame. For an asset library that shows every file, keep the list in your application.
+
+## See also
+
+- [Adding elements](/docs/sdk/adding-elements)
+- [Storing projects](/docs/sdk/storing-projects)
+- [`@remotion/browser-bundler`: Public assets](/docs/browser-bundler#public-assets)

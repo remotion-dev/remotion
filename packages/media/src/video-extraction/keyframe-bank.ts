@@ -40,14 +40,14 @@ export type KeyframeBank = {
 	};
 	getLastUsed: () => number;
 	isBusy: () => boolean;
-	canSatisfyTimestamp: (timestamp: number) => boolean;
+	getTimestampAvailability: (
+		timestamp: number,
+	) => 'available' | 'unavailable' | {bufferedUntil: number};
 	getRangeOfTimestamps: () => {
 		firstTimestamp: number;
 		lastTimestamp: number;
 	} | null;
 };
-
-const BIGGEST_ALLOWED_JUMP_FORWARD_SECONDS = 3;
 
 export const makeKeyframeBank = async ({
 	logLevel: parentLogLevel,
@@ -147,14 +147,6 @@ export const makeKeyframeBank = async ({
 		return (frames[timestamp] as VideoSample).duration ?? 0;
 	};
 
-	const getEstimatedDurationOfFrame = (timestamp: number) => {
-		return (
-			getMeasuredDurationOfFrame(timestamp) ??
-			(frames[timestamp] as VideoSample).duration ??
-			0
-		);
-	};
-
 	const deleteFrameAtTimestamp = (timestamp: number) => {
 		allocationSize -= getAllocationSize(frames[timestamp]);
 		frameTimestamps.splice(frameTimestamps.indexOf(timestamp), 1);
@@ -216,7 +208,18 @@ export const makeKeyframeBank = async ({
 			return true;
 		}
 
-		if (roundTo4Digits(lastFrameTimestamp) >= roundTo4Digits(timestamp)) {
+		const roundedLastTimestamp = roundTo4Digits(lastFrameTimestamp);
+		const roundedTimestamp = roundTo4Digits(timestamp);
+		if (roundedLastTimestamp > roundedTimestamp) {
+			return true;
+		}
+
+		// Some streams omit sample durations. Keep the next sample as lookahead
+		// so an adjacent keyframe can reuse this iterator.
+		if (
+			roundedLastTimestamp === roundedTimestamp &&
+			(hasReachedEndOfVideo || (lastFrame as VideoSample).duration > 0)
+		) {
 			return true;
 		}
 
@@ -369,7 +372,8 @@ export const makeKeyframeBank = async ({
 
 		const firstTimestamp = frameTimestamps[0];
 		const lastTimestamp = frameTimestamps[frameTimestamps.length - 1]!;
-		const lastFrameDuration = getEstimatedDurationOfFrame(lastTimestamp);
+		const lastFrameDuration =
+			(frames[lastTimestamp] as VideoSample).duration ?? 0;
 
 		return {
 			firstTimestamp,
@@ -406,16 +410,18 @@ export const makeKeyframeBank = async ({
 		return {framesDeleted};
 	};
 
-	const canSatisfyTimestamp = (timestamp: number) => {
+	const getTimestampAvailability: KeyframeBank['getTimestampAvailability'] = (
+		timestamp,
+	) => {
 		if (frameTimestamps.length === 0) {
-			return false;
+			return 'unavailable';
 		}
 
 		const roundedTimestamp = roundTo4Digits(timestamp);
 		const firstFrameTimestamp = roundTo4Digits(frameTimestamps[0]);
 		const range = getRangeOfTimestamps();
 		if (!range) {
-			return false;
+			return 'unavailable';
 		}
 
 		const lastFrameTimestamp = roundTo4Digits(
@@ -424,7 +430,7 @@ export const makeKeyframeBank = async ({
 		const lastFrameEndTimestamp = roundTo4Digits(range.lastTimestamp);
 
 		if (hasReachedEndOfVideo && roundedTimestamp > lastFrameTimestamp) {
-			return true;
+			return 'available';
 		}
 
 		if (roundedTimestamp < firstFrameTimestamp) {
@@ -434,17 +440,14 @@ export const makeKeyframeBank = async ({
 			const firstFrameDoesSatisfy =
 				firstFrameIsInitialFrame && timestamp >= initialTimestampRequest;
 
-			return firstFrameDoesSatisfy;
+			return firstFrameDoesSatisfy ? 'available' : 'unavailable';
 		}
 
-		if (
-			roundedTimestamp - BIGGEST_ALLOWED_JUMP_FORWARD_SECONDS >
-			lastFrameEndTimestamp
-		) {
-			return false;
+		if (roundedTimestamp <= lastFrameEndTimestamp) {
+			return 'available';
 		}
 
-		return true;
+		return {bufferedUntil: range.lastTimestamp};
 	};
 
 	const keyframeBank: KeyframeBank = {
@@ -469,7 +472,7 @@ export const makeKeyframeBank = async ({
 		getOpenFrameCount,
 		getLastUsed,
 		isBusy: () => pendingOperations > 0,
-		canSatisfyTimestamp,
+		getTimestampAvailability,
 		getRangeOfTimestamps,
 	};
 

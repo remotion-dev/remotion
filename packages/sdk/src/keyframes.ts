@@ -17,36 +17,36 @@ import {
 	getKeyframeSourceFrame,
 	getTimelineKeyframes,
 } from './keyframe-frames';
-import type {CanvasKeyframeMove} from './keyframe-move';
+import type {EditorKeyframeMove} from './keyframe-move';
 import {
 	getNextKeyframeDisplayFrame,
 	getPreviousKeyframeDisplayFrame,
 	hasKeyframeAtSourceFrame,
 } from './keyframe-navigation';
 import {
-	getCanvasKeyframeValueAtSourceFrame,
-	getCanvasKeyframeValueToAdd,
-	isCanvasKeyframablePropStatus,
+	getEditorKeyframeValueAtSourceFrame,
+	getEditorKeyframeValueToAdd,
+	isEditorKeyframablePropStatus,
 	normalizeFontWeightForKeyframe,
 } from './keyframe-value';
 
 /** The timing of a track that places its keyframes on the composition timeline. */
-export type CanvasKeyframeTrack = Pick<
+export type EditorKeyframeTrack = Pick<
 	TimelineTrackData,
 	'keyframeDisplayOffset' | 'keyframePlaybackRate'
 >;
 
 /** A keyframe of a prop, positioned in composition frames. */
-export type CanvasKeyframe = {
+export type EditorKeyframe = {
 	readonly frame: number;
 	readonly value: unknown;
 };
 
 /** The easing between two adjacent keyframes, as `interpolate()` accepts it. */
-export type CanvasKeyframeEasing = CanUpdateSequencePropStatusEasing;
+export type EditorKeyframeEasing = CanUpdateSequencePropStatusEasing;
 
 /** The `extrapolateLeft` and `extrapolateRight` options of an interpolation. */
-export type CanvasKeyframeClamping = {
+export type EditorKeyframeClamping = {
 	readonly left: ExtrapolateType;
 	readonly right: ExtrapolateType;
 };
@@ -55,7 +55,7 @@ export type CanvasKeyframeClamping = {
  * An edit of the keyframes of one prop. The frames are in the clock of the
  * interpolation, as `updateNodeKeyframes()` from @remotion/codemods expects.
  */
-export type CanvasKeyframeOperation =
+export type EditorKeyframeOperation =
 	| {
 			/** Adds a keyframe, or replaces the value of the keyframe at `frame`. */
 			readonly type: 'add';
@@ -70,24 +70,24 @@ export type CanvasKeyframeOperation =
 	  }
 	| {
 			readonly type: 'move';
-			readonly moves: CanvasKeyframeMove[];
+			readonly moves: EditorKeyframeMove[];
 	  }
 	| {
 			/** Sets the easing of the segment between two adjacent keyframes. */
 			readonly type: 'easing';
 			readonly segmentIndex: number;
-			readonly easing: CanvasKeyframeEasing;
+			readonly easing: EditorKeyframeEasing;
 	  }
 	| {
 			/** Writes the interpolation options. `undefined` leaves `clamping` and `output` unchanged and removes `posterize`. */
 			readonly type: 'settings';
-			readonly clamping: CanvasKeyframeClamping | undefined;
+			readonly clamping: EditorKeyframeClamping | undefined;
 			readonly posterize: number | undefined;
 			readonly output: InterpolateOutputOption | undefined;
 	  };
 
-export type CanvasKeyframeChange<
-	Operation extends CanvasKeyframeOperation = CanvasKeyframeOperation,
+export type EditorKeyframeChange<
+	Operation extends EditorKeyframeOperation = EditorKeyframeOperation,
 > = {
 	/** The registered source node of the sequence. */
 	readonly nodePathInfo: SequenceNodePathInfo;
@@ -99,13 +99,13 @@ export type CanvasKeyframeChange<
 };
 
 /** The keyframes of a prop, placed on the composition timeline. */
-export const getCanvasKeyframes = ({
+export const getEditorKeyframes = ({
 	track,
 	propStatus,
 }: {
-	readonly track: CanvasKeyframeTrack;
+	readonly track: EditorKeyframeTrack;
 	readonly propStatus: CanUpdateSequencePropStatus | null;
-}): CanvasKeyframe[] => {
+}): EditorKeyframe[] => {
 	return getTimelineKeyframes(
 		propStatus,
 		track.keyframeDisplayOffset,
@@ -117,12 +117,12 @@ export const getCanvasKeyframes = ({
  * Converts a composition frame to the frame clock of the prop's
  * interpolation, in which keyframe operations are expressed.
  */
-export const getCanvasKeyframeSourceFrame = ({
+export const getEditorKeyframeSourceFrame = ({
 	track,
 	propStatus,
 	frame,
 }: {
-	readonly track: CanvasKeyframeTrack;
+	readonly track: EditorKeyframeTrack;
 	readonly propStatus: CanUpdateSequencePropStatus | null;
 	readonly frame: number;
 }): number => {
@@ -139,12 +139,12 @@ export const getCanvasKeyframeSourceFrame = ({
 };
 
 /** Converts a frame of the prop's interpolation to a composition frame. */
-export const getCanvasKeyframeDisplayFrame = ({
+export const getEditorKeyframeDisplayFrame = ({
 	track,
 	propStatus,
 	sourceFrame,
 }: {
-	readonly track: CanvasKeyframeTrack;
+	readonly track: EditorKeyframeTrack;
 	readonly propStatus: CanUpdateSequencePropStatus | null;
 	readonly sourceFrame: number;
 }): number => {
@@ -170,7 +170,7 @@ export const getSchemaField = (
  * Replaces the stored value of an existing keyframe at a composition frame.
  * Returns `null` when the keyframe is missing or the value cannot be interpolated.
  */
-export const getCanvasKeyframeValueChange = ({
+export const getEditorKeyframeValueChange = ({
 	nodePathInfo,
 	track,
 	schema,
@@ -180,25 +180,25 @@ export const getCanvasKeyframeValueChange = ({
 	value,
 }: {
 	readonly nodePathInfo: SequenceNodePathInfo;
-	readonly track: CanvasKeyframeTrack;
+	readonly track: EditorKeyframeTrack;
 	readonly schema: InteractivitySchema;
 	readonly key: string;
 	readonly propStatus: CanUpdateSequencePropStatus | null;
 	readonly frame: number;
 	readonly value: unknown;
-}): CanvasKeyframeChange<
-	Extract<CanvasKeyframeOperation, {readonly type: 'add'}>
+}): EditorKeyframeChange<
+	Extract<EditorKeyframeOperation, {readonly type: 'add'}>
 > | null => {
 	if (
 		propStatus?.status !== 'keyframed' ||
 		value === undefined ||
 		value === null ||
-		!isCanvasKeyframablePropStatus({propStatus, schema, key})
+		!isEditorKeyframablePropStatus({propStatus, schema, key})
 	) {
 		return null;
 	}
 
-	const sourceFrame = getCanvasKeyframeSourceFrame({track, propStatus, frame});
+	const sourceFrame = getEditorKeyframeSourceFrame({track, propStatus, frame});
 	if (
 		!propStatus.keyframes.some((keyframe) => keyframe.frame === sourceFrame)
 	) {
@@ -255,28 +255,28 @@ const getSchemaFieldDefault = (
  * code value of a static prop, the interpolated value of a keyframed prop,
  * or the schema default when the prop is not set. `null` for computed props.
  */
-export const getCanvasPropValueAtFrame = ({
+export const getEditorPropValueAtFrame = ({
 	track,
 	schema,
 	key,
 	propStatus,
 	frame,
 }: {
-	readonly track: CanvasKeyframeTrack;
+	readonly track: EditorKeyframeTrack;
 	readonly schema: InteractivitySchema;
 	readonly key: string;
 	readonly propStatus: CanUpdateSequencePropStatus;
 	readonly frame: number;
 }): unknown | null => {
-	return getCanvasKeyframeValueAtSourceFrame({
+	return getEditorKeyframeValueAtSourceFrame({
 		propStatus,
-		sourceFrame: getCanvasKeyframeSourceFrame({track, propStatus, frame}),
+		sourceFrame: getEditorKeyframeSourceFrame({track, propStatus, frame}),
 		defaultValue: getSchemaFieldDefault(schema, key),
 		dragOverrideValue: undefined,
 	});
 };
 
-export type CanvasKeyframeToggle = {
+export type EditorKeyframeToggle = {
 	/** Whether keyframes can be added to the prop. */
 	readonly keyframable: boolean;
 	/** Whether the prop has a keyframe at the frame. */
@@ -289,11 +289,11 @@ export type CanvasKeyframeToggle = {
 	 * Removes the keyframe at the frame, or adds one with the value the prop
 	 * has there. `null` when the prop cannot be keyframed.
 	 */
-	readonly change: CanvasKeyframeChange | null;
+	readonly change: EditorKeyframeChange | null;
 };
 
 /** Describes the keyframe button of a prop at a composition frame. */
-export const getCanvasKeyframeToggle = ({
+export const getEditorKeyframeToggle = ({
 	nodePathInfo,
 	track,
 	schema,
@@ -303,22 +303,22 @@ export const getCanvasKeyframeToggle = ({
 	durationInFrames,
 }: {
 	readonly nodePathInfo: SequenceNodePathInfo;
-	readonly track: CanvasKeyframeTrack;
+	readonly track: EditorKeyframeTrack;
 	readonly schema: InteractivitySchema;
 	readonly key: string;
 	readonly propStatus: CanUpdateSequencePropStatus;
 	readonly frame: number;
 	readonly durationInFrames: number;
-}): CanvasKeyframeToggle => {
-	const keyframes = getCanvasKeyframes({track, propStatus});
-	const sourceFrame = getCanvasKeyframeSourceFrame({track, propStatus, frame});
+}): EditorKeyframeToggle => {
+	const keyframes = getEditorKeyframes({track, propStatus});
+	const sourceFrame = getEditorKeyframeSourceFrame({track, propStatus, frame});
 	const hasKeyframe =
 		propStatus.status === 'keyframed' &&
 		hasKeyframeAtSourceFrame(propStatus.keyframes, sourceFrame);
-	const keyframable = isCanvasKeyframablePropStatus({propStatus, schema, key});
+	const keyframable = isEditorKeyframablePropStatus({propStatus, schema, key});
 	const base = {nodePathInfo, key, schema};
 
-	let change: CanvasKeyframeChange | null = null;
+	let change: EditorKeyframeChange | null = null;
 	if (hasKeyframe) {
 		change = {
 			...base,
@@ -329,7 +329,7 @@ export const getCanvasKeyframeToggle = ({
 			},
 		};
 	} else if (keyframable) {
-		const value = getCanvasKeyframeValueToAdd({
+		const value = getEditorKeyframeValueToAdd({
 			propStatus,
 			schema,
 			key,

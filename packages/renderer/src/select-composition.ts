@@ -107,6 +107,7 @@ const innerSelectComposition = async ({
 		logLevel,
 		onServeUrlVisited,
 		isMainTab: true,
+		mediaExtractionGroup: null,
 		mediaCacheSizeInBytes,
 		preferredEffectBackend,
 		initialMemoryAvailable: getAvailableMemory(logLevel),

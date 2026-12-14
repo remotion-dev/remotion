@@ -173,12 +173,13 @@ export const EffectsPowerRangers = () => {
 			</TransitionSeries.Sequence>
 			<TransitionSeries.Sequence
 				name="Best of both worlds"
-				durationInFrames={50}
+				durationInFrames={33}
+				playbackRate={33 / 50}
 			>
 				<Video
 					name="Megazord reveal"
 					src="https://remotion.media/effects-promo-2026-11-27/power-rangers/megazord-ffd65d486661.mp4"
-					trimBefore={126}
+					trimBefore={143}
 					muted
 				/>
 			</TransitionSeries.Sequence>

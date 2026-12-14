@@ -130,6 +130,10 @@ test('serializes transcription modal settings into caption jobs', async () => {
 					>
 						<SidebarContext.Provider
 							value={{
+								selectedSidebarPanel: 'compositions',
+								setSelectedSidebarPanel: () => undefined,
+								openSidebarPanel: () => undefined,
+								toggleSidebarPanel: () => undefined,
 								leftSidebarOverlayOpen: false,
 								setLeftSidebarOverlayOpen: () => undefined,
 								rightSidebarTemporaryExpansion: false,

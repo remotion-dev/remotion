@@ -1,3 +1,8 @@
+import {
+	parseEditorScale,
+	parseEditorTranslateWithUnits,
+	serializeEditorTranslateWithUnits,
+} from '@remotion/sdk';
 import type {InteractivitySchemaField} from 'remotion';
 import {
 	formatTimelineNumber,
@@ -7,14 +12,9 @@ import {
 	roundToDecimalPlaces,
 } from './timeline-field-utils';
 import {parseCssRotationToDegrees} from './timeline-rotation-utils';
-import {
-	parseTranslateWithUnits,
-	serializeTranslateWithUnits,
-} from './timeline-translate-utils';
 import {parseTransformOrigin} from './transform-origin-utils';
 
 const DISPLAY_FALLBACK_DECIMAL_PLACES = 3;
-const DEFAULT_SCALE_VALUE: readonly [number, number, number] = [1, 1, 1];
 
 const getFiniteNumericValue = (value: unknown): number | null => {
 	if (typeof value !== 'number' && typeof value !== 'string') {
@@ -23,40 +23,6 @@ const getFiniteNumericValue = (value: unknown): number | null => {
 
 	const numericValue = Number(value);
 	return Number.isFinite(numericValue) ? numericValue : null;
-};
-
-const parseScaleStringForDisplay = (
-	value: string,
-): readonly [number, number, number] | null => {
-	const parts = value.trim().split(/\s+/);
-	if (parts.length < 1 || parts.length > 3 || parts[0] === '') {
-		return null;
-	}
-
-	const parsed = parts.map((part) => Number(part));
-	if (!parsed.every((part) => Number.isFinite(part))) {
-		return null;
-	}
-
-	const x = parsed[0];
-	const y = parsed[1] ?? x;
-	const z = parsed[2] ?? 1;
-
-	return [x, y, z];
-};
-
-const parseScaleValueForDisplay = (
-	value: unknown,
-): readonly [number, number, number] => {
-	if (typeof value === 'number') {
-		return Number.isFinite(value) ? [value, value, 1] : DEFAULT_SCALE_VALUE;
-	}
-
-	if (typeof value === 'string') {
-		return parseScaleStringForDisplay(value) ?? DEFAULT_SCALE_VALUE;
-	}
-
-	return DEFAULT_SCALE_VALUE;
 };
 
 const formatUnknownNumberForDisplay = (value: number): string => {
@@ -203,7 +169,7 @@ const formatScaleTimelineFieldValueForDisplay = ({
 			fixed: true,
 			value: part,
 		});
-	const [x, y, z] = parseScaleValueForDisplay(value);
+	const [x, y, z] = parseEditorScale(value);
 	const parts = x === y && z === 1 ? [x] : z === 1 ? [x, y] : [x, y, z];
 
 	return parts.map(formatScalePart).join(' ');
@@ -236,10 +202,10 @@ const formatTranslateTimelineFieldValueForDisplay = ({
 		return formatTranslateCoordinateForDisplay(numericValue, decimalPlaces);
 	}
 
-	const translate = parseTranslateWithUnits(String(value ?? '0px 0px'));
+	const translate = parseEditorTranslateWithUnits(String(value ?? '0px 0px'));
 	return translate === null
 		? null
-		: serializeTranslateWithUnits(translate, decimalPlaces);
+		: serializeEditorTranslateWithUnits(translate, decimalPlaces);
 };
 
 const formatTransformOriginAxisValueForDisplay = ({

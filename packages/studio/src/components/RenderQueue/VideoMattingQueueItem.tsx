@@ -11,7 +11,7 @@ import {ActionTooltip} from '../ActionTooltip';
 import type {RenderInlineAction} from '../InlineAction';
 import {InlineAction} from '../InlineAction';
 import {InlineDropdown} from '../InlineDropdown';
-import {Row, Spacing} from '../layout';
+import {EXPLORER_CONTENT_PADDING_LEFT, Row, Spacing} from '../layout';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {useSelectAsset} from '../use-select-asset';
 import {
@@ -33,6 +33,7 @@ const container: React.CSSProperties = {
 	marginBottom: 1,
 	marginLeft: 4,
 	padding: 12,
+	paddingLeft: EXPLORER_CONTENT_PADDING_LEFT,
 	paddingBottom: 10,
 	paddingRight: 4,
 	width: 'calc(100% - 4px)',

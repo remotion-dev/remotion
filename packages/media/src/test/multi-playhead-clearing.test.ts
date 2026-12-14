@@ -1,10 +1,22 @@
-import {VideoSample, type VideoSampleSink} from 'mediabunny';
+import {EncodedPacket, VideoSample, type VideoSampleSink} from 'mediabunny';
 import {expect, test} from 'vitest';
 // Importing `keyframe-manager` directly would hit the import cycle with
 // `caches.ts`, so use the singleton it exports.
 import {keyframeManager} from '../caches';
 
 const FPS = 10;
+
+const packetSink = {
+	getKeyPacket: (timestamp: number) =>
+		Promise.resolve(
+			new EncodedPacket(
+				new Uint8Array(),
+				'key',
+				Math.floor(timestamp),
+				1 / FPS,
+			),
+		),
+};
 
 const makeSample = (timestamp: number) => {
 	return new VideoSample(new Uint8Array(4), {
@@ -57,6 +69,7 @@ test('concurrent playheads on the same src do not clear each other`s banks', asy
 			const bank = await manager.requestKeyframeBank({
 				timestamp,
 				videoSampleSink: sink,
+				packetSink,
 				timeResolution: 1000,
 				src,
 				logLevel: 'error',
@@ -91,6 +104,7 @@ test('banks that are no longer being read still get cleared', async () => {
 		const bank = await manager.requestKeyframeBank({
 			timestamp,
 			videoSampleSink: sink,
+			packetSink,
 			timeResolution: 1000,
 			src,
 			logLevel: 'error',
@@ -156,6 +170,7 @@ test('a bank is not cleared while it is decoding a frame', async () => {
 		manager.requestKeyframeBank({
 			timestamp,
 			videoSampleSink: sink,
+			packetSink,
 			timeResolution: 1000,
 			src: 'same-video.mp4',
 			logLevel: 'error',

@@ -1,7 +1,9 @@
+import {getWiderRectAndExpand} from './drawing/clamp-rect-to-parent-bounds';
 import {parseBoxShadow} from './drawing/draw-box-shadow';
 import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
 import {parseFilterOutsets} from './drawing/filter-outsets';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
+import {parseTextShadow} from './drawing/text/parse-text-shadow';
 import {skipToNextNonDescendant} from './walk-tree';
 
 /**
@@ -57,6 +59,7 @@ export const getBiggestBoundingClientRect = (
 		element,
 		NodeFilter.SHOW_ELEMENT,
 	);
+	const range = document.createRange();
 	let mostLeft = Infinity;
 	let mostTop = Infinity;
 	let mostRight = -Infinity;
@@ -76,16 +79,30 @@ export const getBiggestBoundingClientRect = (
 			outlineOffset = 0;
 		}
 
-		const rect = (treeWalker.currentNode as Element).getBoundingClientRect();
+		const currentElement = treeWalker.currentNode as Element;
+		let rect = currentElement.getBoundingClientRect();
+		if (includePaintOutsets && computedStyle.overflow !== 'hidden') {
+			for (const child of currentElement.childNodes) {
+				if (!(child instanceof Text)) continue;
+				range.selectNodeContents(child);
+				const textRect = range.getBoundingClientRect();
+				if (textRect.width > 0 && textRect.height > 0) {
+					rect = getWiderRectAndExpand({firstRect: rect, secondRect: textRect});
+				}
+			}
+		}
 
 		// Calculate text overflow for elements with line-height < 1
 		const textOverflow = includePaintOutsets
 			? getTextOverflowForLineHeight(computedStyle)
 			: {top: 0, bottom: 0};
 
-		// Calculate box shadow extensions
+		// Include ink outside the element's layout box.
 		const shadows = includePaintOutsets
-			? parseBoxShadow(computedStyle.boxShadow)
+			? [
+					...parseBoxShadow(computedStyle.boxShadow),
+					...parseTextShadow(computedStyle.textShadow),
+				]
 			: [];
 		let shadowLeft = 0;
 		let shadowRight = 0;
@@ -93,7 +110,7 @@ export const getBiggestBoundingClientRect = (
 		let shadowBottom = 0;
 
 		for (const shadow of shadows) {
-			if (!shadow.inset) {
+			if (!('inset' in shadow && shadow.inset)) {
 				shadowLeft = Math.max(
 					shadowLeft,
 					Math.abs(Math.min(shadow.offsetX, 0)) +
@@ -201,6 +218,8 @@ export const getBiggestBoundingClientRect = (
 			if (!skipToNextNonDescendant(treeWalker)) {
 				break;
 			}
+
+			continue;
 		}
 
 		if (!treeWalker.nextNode()) {

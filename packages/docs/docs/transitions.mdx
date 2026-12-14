@@ -13,33 +13,19 @@ import { Timings } from "../components/TableOfContents/transitions/timings";
 
 The [`<TransitionSeries>`](/docs/transitions/transitionseries) component lets you animate between absolutely positioned scenes. Between any two sequences, you can place a [`<TransitionSeries.Transition>`](/docs/transitions/transitionseries#transitionseriestransition) or a [`<TransitionSeries.Overlay>`](/docs/transitions/transitionseries#transitionseriesoverlay).
 
+The examples use two scene components from [`TransitionScenes.tsx`](https://github.com/remotion-dev/remotion/blob/main/packages/example/src/Transitions/TransitionScenes.tsx). `BuildingScene` shows a blue building and `LandscapeScene` shows a pink landscape. Either component can be replaced with any scene.
+
 ## Transitions
 
 A transition animates from one scene to the next. During the transition, both scenes render simultaneously and the total duration is [shortened](/docs/transitions/transitionseries#duration-of-a-transitionseries).
 
 ```tsx twoslash title="SlideTransition.tsx"
-import { AbsoluteFill } from "remotion";
-
-const Letter: React.FC<{
-  children: React.ReactNode;
-  color: string;
-}> = ({ children, color }) => {
-  return (
-    <AbsoluteFill
-      style={{
-        backgroundColor: color,
-        opacity: 0.9,
-        justifyContent: "center",
-        alignItems: "center",
-        fontSize: 200,
-        color: "white",
-      }}
-    >
-      {children}
-    </AbsoluteFill>
-  );
-};
+// @filename: TransitionScenes.tsx
+export declare const BuildingScene: React.FC;
+export declare const LandscapeScene: React.FC;
+// @filename: SlideTransition.tsx
 // ---cut---
+import { BuildingScene, LandscapeScene } from "./TransitionScenes";
 import { linearTiming, TransitionSeries } from "@remotion/transitions";
 import { slide } from "@remotion/transitions/slide";
 
@@ -47,14 +33,14 @@ const BasicTransition = () => {
   return (
     <TransitionSeries>
       <TransitionSeries.Sequence durationInFrames={40}>
-        <Letter color="#0b84f3">A</Letter>
+        <BuildingScene />
       </TransitionSeries.Sequence>
       <TransitionSeries.Transition
         presentation={slide()}
         timing={linearTiming({ durationInFrames: 30 })}
       />
       <TransitionSeries.Sequence durationInFrames={60}>
-        <Letter color="pink">B</Letter>
+        <LandscapeScene />
       </TransitionSeries.Sequence>
     </TransitionSeries>
   );
@@ -71,8 +57,8 @@ You can also animate the entrance or exit of a scene by putting a transition fir
 
 ### Duration
 
-In the above example, `A` is visible for 40 frames, `B` for 60 frames and the duration of the transition is 30 frames.
-During this time, both slides are rendered. This means the total duration of the animation is `60 + 40 - 30 = 70`.
+In the above example, the blue building is visible for 40 frames and the pink landscape for 60 frames. The scenes overlap for 30 frames.
+The total duration is `40 + 60 - 30 = 70` frames.
 
 <TransitionsDuration />
 
@@ -89,10 +75,12 @@ This is useful for effects like [light leaks](/effects/light-leak), flashes, or 
 This example uses [`lightLeak()`](/effects/light-leak), which requires [`@remotion/effects`](/docs/effects/api) v4.0.500 or later.
 
 ```tsx twoslash title="OverlayExample.tsx"
-import {AbsoluteFill} from 'remotion';
-const Fill = ({color}: {color: string}) => <AbsoluteFill style={{backgroundColor: color}} />;
-
+// @filename: TransitionScenes.tsx
+export declare const BuildingScene: React.FC;
+export declare const LandscapeScene: React.FC;
+// @filename: OverlayExample.tsx
 // ---cut---
+import {BuildingScene, LandscapeScene} from './TransitionScenes';
 import {lightLeak} from '@remotion/effects/light-leak';
 import {TransitionSeries} from '@remotion/transitions';
 import {interpolate, Solid, useCurrentFrame, useVideoConfig} from 'remotion';
@@ -121,13 +109,13 @@ const OverlayExample = () => {
   return (
     <TransitionSeries>
       <TransitionSeries.Sequence durationInFrames={60}>
-        <Fill color="#0b84f3" />
+        <BuildingScene />
       </TransitionSeries.Sequence>
       <TransitionSeries.Overlay durationInFrames={20}>
         <LightLeakOverlay />
       </TransitionSeries.Overlay>
       <TransitionSeries.Sequence durationInFrames={60}>
-        <Fill color="pink" />
+        <LandscapeScene />
       </TransitionSeries.Sequence>
     </TransitionSeries>
   );

@@ -243,6 +243,13 @@ export const deleteSelectedTimelineItems = ({
 					.map((selection) => selection.nodePathInfo),
 				confirm,
 			);
+		case 'marker':
+			return deleteSequencesFromSource(
+				selections.flatMap((selection) =>
+					selection.type === 'marker' ? [selection.nodePathInfo] : [],
+				),
+				confirm,
+			);
 		case 'sequence-effect':
 		case 'sequence-all-effects': {
 			const targets = selections

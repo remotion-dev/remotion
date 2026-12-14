@@ -111,7 +111,7 @@ export const ExportConversation = () => {
 					}}
 				>
 					<Img
-						src="https://remotion.media/chatgpt-promo/promo/acme-for-dogs-poster-b5b8aaa9be45.jpg"
+						src="https://remotion.media/chatgpt-promo/graded/acme-for-dogs-poster-721bc50d5778.png"
 						alt="First frame of the exported Acme for Dogs video"
 						style={{width: '100%', aspectRatio: '16 / 9', display: 'block'}}
 					/>

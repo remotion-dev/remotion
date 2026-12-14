@@ -10,7 +10,11 @@ import React, {
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {canShowUpdates} from '../helpers/can-show-updates';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
-import {SELECTED_BACKGROUND, TRANSPARENT} from '../helpers/colors';
+import {
+	SELECTED_BACKGROUND,
+	TIMELINE_BACKGROUND_COLOR,
+	TRANSPARENT,
+} from '../helpers/colors';
 import {
 	canEditStudioConfig,
 	getAvailableSettingsTabs,
@@ -18,6 +22,7 @@ import {
 	type SettingsTab,
 } from '../helpers/settings-tab-availability';
 import {getStudioAskAIEnabled} from '../helpers/studio-runtime-config';
+import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {useBreakpoint} from '../helpers/use-breakpoint';
 import {AppsIcon} from '../icons/apps';
 import {CloudDownloadIcon} from '../icons/cloud-download';
@@ -30,7 +35,6 @@ import {SkillsIcon} from '../icons/skills';
 import {FilmIcon} from '../icons/video';
 import {DefaultEditorSettings} from './ConfigureDefaultEditorModal';
 import {LicenseSettings} from './ConfigureLicenseModal';
-import {FullscreenPanel} from './FullscreenPanel';
 import {InstallPackageSettings} from './InstallPackage';
 import {KeyboardShortcutsSettings} from './KeyboardShortcutsSettings';
 import {VERTICAL_SCROLLBAR_CLASSNAME} from './Menu/is-menu-item';
@@ -54,10 +58,12 @@ import {useSettings} from './SettingsContext';
 import {SettingsModalFooter} from './SettingsModalFooter';
 import {SettingsSearch} from './SettingsSearch';
 import {SkillsSettings} from './SkillsSettings';
+import {StudioPanel} from './StudioPanel';
 import {StudioSettings} from './StudioSettings';
 import {compactTabBreakpoint, VerticalTab} from './Tabs/vertical';
 import {UpdatesSettings} from './UpdatesSettings';
 import {useUpdateStatus} from './UpdateStatusContext';
+import {WorkspaceCorners} from './WorkspaceCorners';
 
 const hiddenPanel: React.CSSProperties = {
 	display: 'none',
@@ -81,6 +87,22 @@ const settingsOptionsPanel: React.CSSProperties = {
 const settingsLeftSidebar: React.CSSProperties = {
 	...leftSidebar,
 	paddingLeft: 8,
+};
+
+const workspaceSidebar: React.CSSProperties = {
+	...settingsLeftSidebar,
+	backgroundColor: TIMELINE_BACKGROUND_COLOR,
+	overflowY: 'auto',
+	scrollbarGutter: 'auto',
+};
+
+const workspaceDetails: React.CSSProperties = {
+	display: 'flex',
+	flexDirection: 'column',
+	flex: 1,
+	minWidth: 0,
+	minHeight: 0,
+	position: 'relative',
 };
 
 const settingsTab: React.CSSProperties = {
@@ -113,6 +135,7 @@ export const SettingsModal: React.FC<{
 	readonly initialPublicLicenseKey: string | null;
 }> = ({initialPublicLicenseKey, initialTab}) => {
 	const isCompact = useBreakpoint(compactTabBreakpoint);
+	const experimentalLayout = getStudioExperimentalNewLayout();
 	const {setPublicLicenseKey, renderDefaults, studioRuntimeConfig, revision} =
 		useSettings();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
@@ -312,8 +335,123 @@ export const SettingsModal: React.FC<{
 		setPublicLicenseKey(initialPublicLicenseKey);
 	}, [initialPublicLicenseKey, setPublicLicenseKey]);
 
+	const details = (
+		<>
+			{availableTabs.includes('packages') && openedTabs.includes('packages') ? (
+				<div
+					id={getSettingDomId('tab-packages')}
+					tabIndex={-1}
+					style={tab === 'packages' ? settingsPanel : hiddenPanel}
+					className={VERTICAL_SCROLLBAR_CLASSNAME}
+				>
+					<InstallPackageSettings
+						footerContainer={packagesFooterContainer}
+						packageManager={packageManager}
+					/>
+				</div>
+			) : null}
+			{availableTabs.includes('apps') && openedTabs.includes('apps') ? (
+				<div
+					style={tab === 'apps' ? settingsOptionsPanel : hiddenPanel}
+					id={getSettingDomId('tab-apps')}
+					tabIndex={-1}
+					className={VERTICAL_SCROLLBAR_CLASSNAME}
+				>
+					<DefaultEditorSettings />
+				</div>
+			) : null}
+			{availableTabs.includes('models') && openedTabs.includes('models') ? (
+				<div
+					style={tab === 'models' ? settingsOptionsPanel : hiddenPanel}
+					id={getSettingDomId('tab-models')}
+					tabIndex={-1}
+					className={VERTICAL_SCROLLBAR_CLASSNAME}
+				>
+					<ModelsSettings />
+				</div>
+			) : null}
+			{availableTabs.includes('license') && openedTabs.includes('license') ? (
+				<div
+					style={tab === 'license' ? settingsOptionsPanel : hiddenPanel}
+					id={getSettingDomId('tab-license')}
+					tabIndex={-1}
+					className={VERTICAL_SCROLLBAR_CLASSNAME}
+				>
+					<LicenseSettings />
+				</div>
+			) : null}
+			{availableTabs.includes('skills') && openedTabs.includes('skills') ? (
+				<div
+					style={tab === 'skills' ? settingsOptionsPanel : hiddenPanel}
+					id={getSettingDomId('tab-skills')}
+					tabIndex={-1}
+					className={VERTICAL_SCROLLBAR_CLASSNAME}
+				>
+					<SkillsSettings />
+				</div>
+			) : null}
+			{openedTabs.includes('shortcuts') ? (
+				<div
+					style={tab === 'shortcuts' ? settingsOptionsPanel : hiddenPanel}
+					id={getSettingDomId('tab-shortcuts')}
+					tabIndex={-1}
+					className={VERTICAL_SCROLLBAR_CLASSNAME}
+				>
+					<KeyboardShortcutsSettings
+						enabled={shortcutsEnabled}
+						setEnabled={setShortcutsEnabled}
+					/>
+				</div>
+			) : null}
+			{availableTabs.includes('rendering') &&
+			openedTabs.includes('rendering') ? (
+				<div
+					style={tab === 'rendering' ? settingsOptionsPanel : hiddenPanel}
+					id={getSettingDomId('tab-rendering')}
+					tabIndex={-1}
+					className={VERTICAL_SCROLLBAR_CLASSNAME}
+				>
+					<RenderingSettings
+						displayState={renderingState}
+						setDisplayState={setRenderingState}
+					/>
+				</div>
+			) : null}
+			{availableTabs.includes('studio') && openedTabs.includes('studio') ? (
+				<div
+					style={tab === 'studio' ? settingsOptionsPanel : hiddenPanel}
+					id={getSettingDomId('tab-studio')}
+					tabIndex={-1}
+					className={VERTICAL_SCROLLBAR_CLASSNAME}
+				>
+					<StudioSettings />
+				</div>
+			) : null}
+			{availableTabs.includes('updates') && openedTabs.includes('updates') ? (
+				<div
+					style={tab === 'updates' ? settingsOptionsPanel : hiddenPanel}
+					id={getSettingDomId('tab-updates')}
+					tabIndex={-1}
+					className={VERTICAL_SCROLLBAR_CLASSNAME}
+				>
+					<UpdatesSettings />
+				</div>
+			) : null}
+		</>
+	);
+	const footer =
+		tab === 'packages' ? (
+			<div ref={setPackagesFooterContainer} />
+		) : !canEditConfig ||
+		  tab === 'models' ||
+		  tab === 'updates' ||
+		  tab === 'skills' ? null : (
+			<SettingsModalFooter showLicenseFaq={tab === 'license'} />
+		);
+
 	return (
-		<FullscreenPanel
+		<StudioPanel
+			placement={experimentalLayout ? 'workspace' : 'fullscreen'}
 			ariaLabel="Settings"
 			headerContent={null}
 			rightAction={null}
@@ -321,7 +459,14 @@ export const SettingsModal: React.FC<{
 		>
 			<>
 				<div ref={panels} style={horizontalLayout}>
-					<div style={settingsLeftSidebar}>
+					<div
+						style={experimentalLayout ? workspaceSidebar : settingsLeftSidebar}
+						className={
+							experimentalLayout
+								? `__remotion-settings-navigation ${VERTICAL_SCROLLBAR_CLASSNAME}`
+								: undefined
+						}
+					>
 						{isCompact ? null : (
 							<SettingsSearch
 								entries={searchEntries}
@@ -462,119 +607,18 @@ export const SettingsModal: React.FC<{
 							</VerticalTab>
 						) : null}
 					</div>
-					{availableTabs.includes('packages') &&
-					openedTabs.includes('packages') ? (
-						<div
-							id={getSettingDomId('tab-packages')}
-							tabIndex={-1}
-							style={tab === 'packages' ? settingsPanel : hiddenPanel}
-							className={VERTICAL_SCROLLBAR_CLASSNAME}
-						>
-							<InstallPackageSettings
-								footerContainer={packagesFooterContainer}
-								packageManager={packageManager}
-							/>
+					{experimentalLayout ? (
+						<div style={workspaceDetails}>
+							{details}
+							{footer}
+							<WorkspaceCorners />
 						</div>
-					) : null}
-					{availableTabs.includes('apps') && openedTabs.includes('apps') ? (
-						<div
-							style={tab === 'apps' ? settingsOptionsPanel : hiddenPanel}
-							id={getSettingDomId('tab-apps')}
-							tabIndex={-1}
-							className={VERTICAL_SCROLLBAR_CLASSNAME}
-						>
-							<DefaultEditorSettings />
-						</div>
-					) : null}
-					{availableTabs.includes('models') && openedTabs.includes('models') ? (
-						<div
-							style={tab === 'models' ? settingsOptionsPanel : hiddenPanel}
-							id={getSettingDomId('tab-models')}
-							tabIndex={-1}
-							className={VERTICAL_SCROLLBAR_CLASSNAME}
-						>
-							<ModelsSettings />
-						</div>
-					) : null}
-					{availableTabs.includes('license') &&
-					openedTabs.includes('license') ? (
-						<div
-							style={tab === 'license' ? settingsOptionsPanel : hiddenPanel}
-							id={getSettingDomId('tab-license')}
-							tabIndex={-1}
-							className={VERTICAL_SCROLLBAR_CLASSNAME}
-						>
-							<LicenseSettings />
-						</div>
-					) : null}
-					{availableTabs.includes('skills') && openedTabs.includes('skills') ? (
-						<div
-							style={tab === 'skills' ? settingsOptionsPanel : hiddenPanel}
-							id={getSettingDomId('tab-skills')}
-							tabIndex={-1}
-							className={VERTICAL_SCROLLBAR_CLASSNAME}
-						>
-							<SkillsSettings />
-						</div>
-					) : null}
-					{openedTabs.includes('shortcuts') ? (
-						<div
-							style={tab === 'shortcuts' ? settingsOptionsPanel : hiddenPanel}
-							id={getSettingDomId('tab-shortcuts')}
-							tabIndex={-1}
-							className={VERTICAL_SCROLLBAR_CLASSNAME}
-						>
-							<KeyboardShortcutsSettings
-								enabled={shortcutsEnabled}
-								setEnabled={setShortcutsEnabled}
-							/>
-						</div>
-					) : null}
-					{availableTabs.includes('rendering') &&
-					openedTabs.includes('rendering') ? (
-						<div
-							style={tab === 'rendering' ? settingsOptionsPanel : hiddenPanel}
-							id={getSettingDomId('tab-rendering')}
-							tabIndex={-1}
-							className={VERTICAL_SCROLLBAR_CLASSNAME}
-						>
-							<RenderingSettings
-								displayState={renderingState}
-								setDisplayState={setRenderingState}
-							/>
-						</div>
-					) : null}
-					{availableTabs.includes('studio') && openedTabs.includes('studio') ? (
-						<div
-							style={tab === 'studio' ? settingsOptionsPanel : hiddenPanel}
-							id={getSettingDomId('tab-studio')}
-							tabIndex={-1}
-							className={VERTICAL_SCROLLBAR_CLASSNAME}
-						>
-							<StudioSettings />
-						</div>
-					) : null}
-					{availableTabs.includes('updates') &&
-					openedTabs.includes('updates') ? (
-						<div
-							style={tab === 'updates' ? settingsOptionsPanel : hiddenPanel}
-							id={getSettingDomId('tab-updates')}
-							tabIndex={-1}
-							className={VERTICAL_SCROLLBAR_CLASSNAME}
-						>
-							<UpdatesSettings />
-						</div>
-					) : null}
+					) : (
+						details
+					)}
 				</div>
-				{tab === 'packages' ? (
-					<div ref={setPackagesFooterContainer} />
-				) : !canEditConfig ||
-				  tab === 'models' ||
-				  tab === 'updates' ||
-				  tab === 'skills' ? null : (
-					<SettingsModalFooter showLicenseFaq={tab === 'license'} />
-				)}
+				{experimentalLayout ? null : footer}
 			</>
-		</FullscreenPanel>
+		</StudioPanel>
 	);
 };

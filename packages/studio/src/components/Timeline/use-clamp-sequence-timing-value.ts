@@ -1,12 +1,18 @@
+import {
+	EditorInternals,
+	type TimelineSequenceTimingLimits,
+} from '@remotion/sdk';
 import {stringifySequenceSubscriptionKey} from '@remotion/studio-shared';
 import {useCallback, useContext, useRef} from 'react';
 import type {SequencePropsSubscriptionKey} from 'remotion';
 import {Internals} from 'remotion';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
 import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import {getCachedMediaDurationInSeconds} from '../../helpers/use-media-metadata';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {getKeyframeTrimConstraints} from './get-keyframe-trim-constraints';
-import {getTimelineSequenceTimingLimits} from './get-timeline-sequence-timing-limits';
+
+const {getTimelineSequenceTimingLimits} = EditorInternals;
 
 const timelineLoopComponentIdentities = new Set([
 	'dev.remotion.media.Video',
@@ -23,9 +29,7 @@ export const useClampSequenceTimingValue = () => {
 	const sequencesRef = useContext(Internals.SequenceManagerRefContext);
 	const mappingsRef = useContext(OverrideIdToNodePathMappingsRefContext);
 	const video = Internals.useVideo();
-	const limitsRef = useRef(
-		new Map<string, ReturnType<typeof getTimelineSequenceTimingLimits>>(),
-	);
+	const limitsRef = useRef(new Map<string, TimelineSequenceTimingLimits>());
 	const tracksBySourceRef = useRef<{
 		tracks: readonly TimelineTrackData[];
 		bySource: Map<string, TimelineTrackData[]>;
@@ -64,6 +68,7 @@ export const useClampSequenceTimingValue = () => {
 				}
 
 				const limits = getTimelineSequenceTimingLimits({
+					getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
 					propStatuses: propStatusesRef.current,
 					movingSequenceIds: null,
 					track,
@@ -136,6 +141,7 @@ export const useClampSequenceTimingValue = () => {
 				const matching = tracksBySourceRef.current.bySource.get(key) ?? [];
 				for (const track of matching) {
 					const next = getTimelineSequenceTimingLimits({
+						getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
 						propStatuses,
 						movingSequenceIds: null,
 						track,

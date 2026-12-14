@@ -1,5 +1,5 @@
 import {beforeEach, expect, test} from 'bun:test';
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import type {RefObject} from 'react';
 import {
 	Internals,
@@ -81,7 +81,6 @@ import {
 } from '../components/Timeline/duplicate-selected-timeline-item';
 import {getKeyframedSequenceDragTargets} from '../components/Timeline/get-keyframed-sequence-drag-targets';
 import {getParentTimelineSelection} from '../components/Timeline/get-parent-timeline-selection';
-import {getTimelineSequenceTimingLimits} from '../components/Timeline/get-timeline-sequence-timing-limits';
 import {
 	getKeyframeClipboardDataFromSelections,
 	getPasteKeyframeTarget,
@@ -141,9 +140,6 @@ import {
 	getTimelineSequenceLeftEdgeDragChanges,
 	getTimelineSequenceLeftEdgeDragTargets,
 	getTimelineSequenceLeftEdgeDragValues,
-	isCascadingSequence,
-	isTimelineSequenceDurationDraggable,
-	isTimelineSequenceLeftEdgeDraggable,
 	timelineSequenceFromDragSnapThresholdPx,
 } from '../components/Timeline/TimelineSequenceRightEdgeDragHandle';
 import {
@@ -161,6 +157,7 @@ import {
 	getSequenceDoubleClickAction,
 } from '../helpers/get-sequence-double-click-action';
 import type {SequenceNodePathInfo} from '../helpers/get-timeline-sequence-sort-key';
+import {getCachedMediaDurationInSeconds} from '../helpers/use-media-metadata';
 import {
 	loadEditorShowOutlinesOption,
 	persistEditorShowOutlinesOption,
@@ -170,6 +167,12 @@ import {makeRuntimeValueStore} from './make-runtime-value-store';
 beforeEach(() => {
 	Internals.OptimisticEffects.clear();
 });
+
+const {
+	isCascadingSequence,
+	isTimelineSequenceDurationDraggable,
+	isTimelineSequenceLeftEdgeDraggable,
+} = EditorInternals;
 
 const makeKey = (
 	nodePath: SequenceNodePath,
@@ -295,6 +298,7 @@ const makeTimelineSequence = ({
 			componentIdentity,
 			componentName: '<Sequence>',
 		},
+		marker: null,
 		refForOutline,
 		isInsideSeries,
 		effects,
@@ -808,6 +812,7 @@ test('copying a keyframed effect creates a structured snapshot', () => {
 					props: {
 						intensity: {
 							status: 'keyframed',
+							keyframeSyntax: 'expression',
 							keyframeDisplayOffsetAdjustment: null,
 							interpolationFunction: 'interpolate',
 							keyframes: [
@@ -908,6 +913,7 @@ test('copying a selected effect prop creates an effect prop payload', () => {
 					props: {
 						intensity: {
 							status: 'keyframed',
+							keyframeSyntax: 'expression',
 							keyframeDisplayOffsetAdjustment: null,
 							interpolationFunction: 'interpolate',
 							keyframes: [
@@ -958,7 +964,7 @@ test('copying a selected effect prop creates an effect prop payload', () => {
 });
 
 test('copying selected keyframes preserves their frame deltas', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const nodePathInfo = makeNodePathInfo(['body', 0], ['controls', 'opacity']);
 	const nodePath = nodePathInfo.sequenceSubscriptionKey;
 	const schema = {
@@ -971,6 +977,7 @@ test('copying selected keyframes preserves their frame deltas', () => {
 			props: {
 				opacity: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [
@@ -1021,7 +1028,7 @@ test('copying selected keyframes preserves their frame deltas', () => {
 });
 
 test('pasting keyframes onto a sequence targets the copied property', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);
 	const nodePath = nodePathInfo.sequenceSubscriptionKey;
 	const schema = {
@@ -1080,7 +1087,7 @@ test('pasting keyframes onto a sequence targets the copied property', () => {
 });
 
 test('copies a keyframed sequence prop between components with matching schemas', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const sourceNodePathInfo = makeNodePathInfo(
 		['body', 0],
 		['controls', 'style.rotate'],
@@ -1101,6 +1108,7 @@ test('copies a keyframed sequence prop between components with matching schemas'
 			props: {
 				'style.rotate': {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [
@@ -1176,7 +1184,7 @@ test('copies a keyframed sequence prop between components with matching schemas'
 });
 
 test('copying selected keyframes requires one property', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const opacityNodePathInfo = makeNodePathInfo(
 		['body', 0],
 		['controls', 'opacity'],
@@ -1197,6 +1205,7 @@ test('copying selected keyframes requires one property', () => {
 			props: {
 				opacity: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [{frame: 10, value: 0.4}],
@@ -1207,6 +1216,7 @@ test('copying selected keyframes requires one property', () => {
 				},
 				otherOpacity: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [{frame: 30, value: 2}],
@@ -1236,7 +1246,7 @@ test('copying selected keyframes requires one property', () => {
 });
 
 test('pasting keyframes targets one selected property at the playhead', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const nodePathInfo = makeNodePathInfo(['body', 0], ['controls', 'opacity']);
 	const nodePath = nodePathInfo.sequenceSubscriptionKey;
 	const schema = {
@@ -1288,6 +1298,7 @@ test('pasting keyframes targets one selected property at the playhead', () => {
 		nodePath,
 		fieldKey: 'opacity',
 		effectIndex: null,
+		callbackRanges: null,
 		sequenceId: 'sequence',
 		keyframeDisplayOffset: 0,
 		keyframePlaybackRate: 1,
@@ -1301,7 +1312,7 @@ test('pasting keyframes targets one selected property at the playhead', () => {
 });
 
 test('pasting keyframes prepares display-clock values and copied easing', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const nodePathInfo = makeNodePathInfo(['body', 0], ['controls', 'opacity']);
 	const nodePath = nodePathInfo.sequenceSubscriptionKey;
 	const schema = {
@@ -1314,6 +1325,7 @@ test('pasting keyframes prepares display-clock values and copied easing', () => 
 			props: {
 				opacity: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [
@@ -1366,6 +1378,7 @@ test('pasting keyframes prepares display-clock values and copied easing', () => 
 		nodePath,
 		fieldKey: 'opacity',
 		effectIndex: null,
+		callbackRanges: null,
 		sequenceId: 'sequence',
 		keyframeDisplayOffset: 0,
 		keyframePlaybackRate: 1,
@@ -1379,7 +1392,7 @@ test('pasting keyframes prepares display-clock values and copied easing', () => 
 });
 
 test('pasting a keyframe rejects an incompatible property', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const nodePathInfo = makeNodePathInfo(
 		['body', 0],
 		['controls', 'background'],
@@ -1432,7 +1445,7 @@ test('pasting a keyframe rejects an incompatible property', () => {
 });
 
 test('copying a selected sequence easing creates an easing payload', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const opacityNodePathInfo = makeNodePathInfo(
 		['body', 0],
 		['controls', 'opacity'],
@@ -1455,6 +1468,7 @@ test('copying a selected sequence easing creates an easing payload', () => {
 			props: {
 				opacity: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [
@@ -1495,7 +1509,7 @@ test('copying a selected sequence easing creates an easing payload', () => {
 });
 
 test('copying a selected effect easing creates an easing payload', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const effectPropNodePathInfo = makeNodePathInfo(
 		['body', 0],
 		['effects', '0', 'intensity'],
@@ -1521,6 +1535,7 @@ test('copying a selected effect easing creates an easing payload', () => {
 					props: {
 						intensity: {
 							status: 'keyframed',
+							keyframeSyntax: 'expression',
 							keyframeDisplayOffsetAdjustment: null,
 							interpolationFunction: 'interpolateColors',
 							keyframes: [
@@ -1567,7 +1582,7 @@ test('copying a selected effect easing creates an easing payload', () => {
 });
 
 test('pasting an effect prop targets a matching selected effect', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const effectNodePathInfo = makeNodePathInfo(
 		['body', 0],
 		['effects', '1'],
@@ -1645,7 +1660,7 @@ test('pasting an effect prop targets a matching selected effect', () => {
 });
 
 test('pasting an effect prop targets multiple matching selected effects', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const firstNodePathInfo = makeNodePathInfo(
 		['body', 0],
 		['effects', '0'],
@@ -1763,7 +1778,7 @@ test('pasting an effect prop targets multiple matching selected effects', () => 
 });
 
 test('pasting an effect prop requires the same effect type and prop key', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const effectPropNodePathInfo = makeNodePathInfo(
 		['body', 0],
 		['effects', '0', 'opacity'],
@@ -1859,7 +1874,7 @@ test('pasting an effect prop requires the same effect type and prop key', () => 
 });
 
 test('Timeline duration drag applies the same delta to selected sequences', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const firstNodePathInfo = makeNodePathInfo(['body', 0], []);
 	const secondNodePathInfo = makeNodePathInfo(['body', 1], []);
@@ -1919,7 +1934,7 @@ test('Timeline duration drag applies the same delta to selected sequences', () =
 });
 
 test('Timeline duration drag clamps each selected media item to its asset end', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const firstNodePathInfo = makeNodePathInfo(['body', 0], []);
 	const secondNodePathInfo = makeNodePathInfo(['body', 1], []);
@@ -1995,7 +2010,7 @@ test('Timeline duration drag clamps each selected media item to its asset end', 
 });
 
 test('Timeline duration drag uses the declared duration for negative from values', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);
 	const sequences = [
@@ -2079,7 +2094,7 @@ test.each([
 		expectedDurationInFrames: 31,
 	},
 ])('Timeline duration drag retains one visible frame: $name', (scenario) => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const nodePathInfo = makeNodePathInfo(['body', 0, 'children', 0], []);
 	const nodePath = nodePathInfo.sequenceSubscriptionKey;
@@ -2145,7 +2160,7 @@ test.each([
 });
 
 test('Timeline duration drag clamps to the composition end', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);
 	const sequences = [
@@ -2183,7 +2198,7 @@ test('Timeline duration drag clamps to the composition end', () => {
 });
 
 test('Timeline duration drag supports interactive video clips', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);
 	const video = makeTimelineSequence({
 		schema: Internals.baseSchema,
@@ -2231,7 +2246,7 @@ test('Timeline duration drag supports interactive video clips', () => {
 });
 
 test('Timeline edge drags edit durationInFrames in the child clock', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);
 	const nodePath = nodePathInfo.sequenceSubscriptionKey;
 	const propStatuses: PropStatuses = {
@@ -2288,7 +2303,7 @@ test('Timeline edge drags edit durationInFrames in the child clock', () => {
 });
 
 test('Left edge trim preserves a recent right edge trim in the child clock', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);
 	const nodePath = nodePathInfo.sequenceSubscriptionKey;
 	const sequence = makeTimelineSequence({
@@ -2327,7 +2342,7 @@ test('Left edge trim preserves a recent right edge trim in the child clock', () 
 });
 
 test('Looping timeline items cannot be resized or split', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);
 	const loopedSequence = {
 		...makeTimelineSequence({
@@ -2354,6 +2369,7 @@ test('Looping timeline items cannot be resized or split', () => {
 		startMediaFrom: 0,
 		mediaFrameAtSequenceZero: 0,
 		playbackRate: 1,
+		loopVolumeCurveBehavior: 'repeat',
 		frozenMediaFrame: null,
 	} satisfies TSequence;
 	const sequences = [loopedVideo];
@@ -2437,7 +2453,7 @@ test('Implicit media can be shortened once its edge reaches the asset end', () =
 });
 
 test('Timeline duration drag clamps explicit audio and video to the asset end', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	for (const type of ['audio', 'video'] as const) {
 		const nodePathInfo = makeNodePathInfo(['body', type], []);
 		const nodePath = nodePathInfo.sequenceSubscriptionKey;
@@ -2477,7 +2493,7 @@ test('Timeline duration drag clamps explicit audio and video to the asset end', 
 });
 
 test('An overlong explicit Video can be shortened without snapping', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);
 	const nodePath = nodePathInfo.sequenceSubscriptionKey;
 	const sequences = [
@@ -2521,7 +2537,7 @@ test('An overlong explicit Video can be shortened without snapping', () => {
 });
 
 test('Timeline duration drag trims audio and video without an explicit duration', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	for (const type of ['audio', 'video'] as const) {
 		const nodePathInfo = makeNodePathInfo(['body', type], []);
 		const media = makeTimelineSequence({
@@ -2591,7 +2607,7 @@ test('Timeline duration drag trims audio and video without an explicit duration'
 });
 
 test('Timeline duration drag waits for an effective implicit media duration', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);
 	const nodePath = nodePathInfo.sequenceSubscriptionKey;
 	const sequences = [
@@ -2685,7 +2701,7 @@ test('Timeline duration drag clamps each selected sequence to one frame', () => 
 });
 
 test('TransitionSeries.Sequence resize clamps to adjacent transition durations', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const firstNodePathInfo = makeNodePathInfo(['body', 0], []);
 	const nodePathInfo = makeNodePathInfo(['body', 2], []);
@@ -2775,7 +2791,7 @@ test('TransitionSeries.Sequence resize clamps to adjacent transition durations',
 });
 
 test('Timeline duration drag is blocked if one selected sequence cannot update duration', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const firstNodePathInfo = makeNodePathInfo(['body', 0], []);
 	const secondNodePathInfo = makeNodePathInfo(['body', 1], []);
@@ -2833,7 +2849,7 @@ test('Timeline duration drag is blocked if one selected sequence cannot update d
 });
 
 test('Timeline duration drag is blocked if one selected sequence duration is keyframed', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const firstNodePathInfo = makeNodePathInfo(['body', 0], []);
 	const secondNodePathInfo = makeNodePathInfo(['body', 1], []);
@@ -2852,6 +2868,7 @@ test('Timeline duration drag is blocked if one selected sequence duration is key
 		props: {
 			durationInFrames: {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [{frame: 0, value: 15}],
@@ -2903,7 +2920,7 @@ test('Timeline duration drag is blocked if one selected sequence duration is key
 });
 
 test('Timeline duration drag ignores selection if dragged sequence is not selected', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const firstNodePathInfo = makeNodePathInfo(['body', 0], []);
 	const secondNodePathInfo = makeNodePathInfo(['body', 1], []);
@@ -2961,7 +2978,7 @@ test('Timeline duration drag ignores selection if dragged sequence is not select
 });
 
 test('Timeline left edge drag adjusts from, duration and trimBefore for selected sequences', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const firstNodePathInfo = makeNodePathInfo(['body', 0], []);
 	const secondNodePathInfo = makeNodePathInfo(['body', 1], []);
@@ -3027,7 +3044,7 @@ test.each([
 ])(
 	'left edge trimming uses the visible start of a clipped child: %j',
 	({durationInFrames, from, parentRate, childRate}) => {
-		const calculate = CanvasInternals.createTimelineCalculator();
+		const calculate = EditorInternals.createTimelineCalculator();
 		const schema = {} satisfies InteractivitySchema;
 		const nodePathInfo = makeNodePathInfo(['body', 0, 'children', 0], []);
 		const child = makeTimelineSequence({
@@ -3107,7 +3124,7 @@ test.each([
 );
 
 test('TransitionSeries.Sequence self-trim changes its duration and trimBefore', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);
 	const subscriptionKey = nodePathInfo.sequenceSubscriptionKey;
@@ -3171,7 +3188,7 @@ test('TransitionSeries.Sequence self-trim changes its duration and trimBefore', 
 });
 
 test('Series.Sequence self-trim changes its duration and trimBefore', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);
 	const subscriptionKey = nodePathInfo.sequenceSubscriptionKey;
@@ -3265,7 +3282,7 @@ test('Timeline left edge drag clamps trimBefore to the visible range', () => {
 });
 
 test('Timeline left edge drag scales media trimBefore by the runtime playbackRate', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const cases = [
 		{componentIdentity: 'dev.remotion.media.Video', type: 'video'},
@@ -3354,7 +3371,7 @@ test('Timeline left edge drag reaches exact zero with fractional playback rates'
 });
 
 test('Timeline left edge drag adjusts and clamps media trimBefore', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);
 	const sequences = [
@@ -3396,7 +3413,7 @@ test('Timeline left edge drag adjusts and clamps media trimBefore', () => {
 });
 
 test('Timeline left edge drag is blocked without timeline range props', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);
 	const sequences = [
@@ -3429,7 +3446,7 @@ test('Timeline left edge drag is blocked without timeline range props', () => {
 });
 
 test('Timeline left edge drag is blocked if trimBefore cannot update', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);
 
@@ -3458,7 +3475,7 @@ test('Timeline left edge drag is blocked if trimBefore cannot update', () => {
 });
 
 test('Timeline from drag applies the same delta to selected sequences', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const firstNodePathInfo = makeNodePathInfo(['body', 0], []);
 	const secondNodePathInfo = makeNodePathInfo(['body', 1], []);
@@ -3527,7 +3544,7 @@ test('Timeline from drag applies the same delta to selected sequences', () => {
 });
 
 test('Timeline from drag only moves selected sequences without selected ancestors', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const parentNodePathInfo = makeNodePathInfo(['body', 0], []);
 	const childNodePathInfo = makeNodePathInfo(['body', 0, 'children', 0], []);
@@ -3589,7 +3606,7 @@ test('Timeline from drag only moves selected sequences without selected ancestor
 });
 
 test('Timeline from drag moves all owned sequence keyframes by the same delta', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {
 		'style.translate': {type: 'translate', default: '0px 0px'},
 		opacity: {type: 'number', default: 1, hiddenFromList: false},
@@ -3608,6 +3625,7 @@ test('Timeline from drag moves all owned sequence keyframes by the same delta', 
 			},
 			'style.translate': {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [
@@ -3621,6 +3639,7 @@ test('Timeline from drag moves all owned sequence keyframes by the same delta', 
 			},
 			opacity: {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [
@@ -3673,7 +3692,7 @@ test('Timeline from drag moves all owned sequence keyframes by the same delta', 
 });
 
 test('Timeline from drag moves only descendant keyframes tied to an outer frame clock', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const parentNodePathInfo = makeNodePathInfo(['body', 0], []);
 	const parentNodePath = parentNodePathInfo.sequenceSubscriptionKey;
 	const outerFrameDescendantNodePath = makeNodePathInfo(
@@ -3687,6 +3706,7 @@ test('Timeline from drag moves only descendant keyframes tied to an outer frame 
 	const propStatuses = makeFromPropStatuses([parentNodePath]);
 	const keyframedColorStatus = {
 		status: 'keyframed' as const,
+		keyframeSyntax: 'expression' as const,
 		interpolationFunction: 'interpolateColors' as const,
 		keyframes: [
 			{frame: 0, value: '#0b84f3'},
@@ -3788,7 +3808,7 @@ test('Timeline from drag moves only descendant keyframes tied to an outer frame 
 });
 
 test('Timeline from drag moves owned effect keyframes by the same delta', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const effectSchema = {
 		intensity: {type: 'number', default: 0, hiddenFromList: false},
@@ -3817,6 +3837,7 @@ test('Timeline from drag moves owned effect keyframes by the same delta', () => 
 				props: {
 					intensity: {
 						status: 'keyframed',
+						keyframeSyntax: 'expression',
 						keyframeDisplayOffsetAdjustment: null,
 						interpolationFunction: 'interpolate',
 						keyframes: [
@@ -3949,7 +3970,7 @@ test('Timeline from drag does not snap nested sequences to the timeline start', 
 });
 
 test('Timeline from drag saves relative from for nested sequences', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const childNodePathInfo = makeNodePathInfo(['body', 1], []);
 	const sequences = [
@@ -3996,7 +4017,7 @@ test('Timeline from drag saves relative from for nested sequences', () => {
 });
 
 test('Timeline from drag is blocked if one selected sequence cannot update from', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const firstNodePathInfo = makeNodePathInfo(['body', 0], []);
 	const secondNodePathInfo = makeNodePathInfo(['body', 1], []);
@@ -4275,12 +4296,12 @@ test('Connected composition double-click respects frozen frames', () => {
 });
 
 test('Canvas outline hit targets render nested sequences above parents', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const refForOutline = {current: null};
 	const parentNodePathInfo = makeNodePathInfo(['body', 0], []);
 	const childNodePathInfo = makeNodePathInfo(['body', 0, 'children', 0], []);
-	const outlines = CanvasInternals.getCanvasSelectableOutlines({
+	const outlines = EditorInternals.getCanvasSelectableOutlines({
 		timelinePosition: 0,
 		tracks: calculate({
 			sequences: [
@@ -4313,7 +4334,7 @@ test('Canvas outline hit targets render nested sequences above parents', () => {
 });
 
 test('Canvas outlines exclude descendants of connected compositions', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const ConnectedChild = () => null;
 	const schema = {} satisfies InteractivitySchema;
 	const refForOutline = {current: null};
@@ -4327,7 +4348,7 @@ test('Canvas outlines exclude descendants of connected compositions', () => {
 	const connectedComposition = {
 		componentFromProps: ConnectedChild,
 	} as unknown as _InternalTypes['AnyComposition'];
-	const outlines = CanvasInternals.getCanvasSelectableOutlines({
+	const outlines = EditorInternals.getCanvasSelectableOutlines({
 		timelinePosition: 0,
 		tracks: calculate({
 			compositions: [connectedComposition],
@@ -4960,13 +4981,13 @@ test('Canvas outline rendering follows hidden intermediate ancestors', () => {
 });
 
 test('Canvas outline hit targets exclude sequences hidden from the timeline', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const refForOutline = {current: null};
 	const hiddenNodePathInfo = makeNodePathInfo(['body', 0], []);
 	const visibleNodePathInfo = makeNodePathInfo(['body', 1], []);
 	const childNodePathInfo = makeNodePathInfo(['body', 0, 'children', 0], []);
-	const outlines = CanvasInternals.getCanvasSelectableOutlines({
+	const outlines = EditorInternals.getCanvasSelectableOutlines({
 		timelinePosition: 0,
 		tracks: calculate({
 			sequences: [
@@ -5009,13 +5030,13 @@ test('Canvas outline hit targets exclude sequences hidden from the timeline', ()
 });
 
 test('Canvas outline hit targets exclude premounted and postmounted sequences', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const refForOutline = {current: null};
 	const premountedNodePathInfo = makeNodePathInfo(['body', 0], []);
 	const activeNodePathInfo = makeNodePathInfo(['body', 1], []);
 	const postmountedNodePathInfo = makeNodePathInfo(['body', 2], []);
-	const outlines = CanvasInternals.getCanvasSelectableOutlines({
+	const outlines = EditorInternals.getCanvasSelectableOutlines({
 		timelinePosition: 10,
 		tracks: calculate({
 			sequences: [
@@ -5278,6 +5299,7 @@ test('Crop handle changes preserve static and keyframed field behavior', () => {
 				fieldSchema: schema.cropRight,
 				propStatus: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [
@@ -5454,6 +5476,7 @@ test('Crop leaves custom, keyframed and computed transform origins alone', () =>
 				defaultValue: '50% 50%',
 				propStatus: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [{frame: 0, value: '23.5% 41.5%'}],
@@ -5559,6 +5582,7 @@ const makeTransformOriginDragTarget = ({
 	originPropStatus: originKeyframed
 		? {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [
@@ -5584,6 +5608,7 @@ const makeTransformOriginDragTarget = ({
 	translatePropStatus: translateKeyframed
 		? {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [
@@ -6701,6 +6726,7 @@ test('UV handles are requested for keyframed selected effect props', () => {
 					props: {
 						position: {
 							status: 'keyframed',
+							keyframeSyntax: 'expression',
 							keyframeDisplayOffsetAdjustment: null,
 							interpolationFunction: 'interpolate',
 							keyframes: [
@@ -6934,6 +6960,7 @@ test('Derived selectable timeline items follow expanded timeline order', () => {
 			props: {
 				opacity: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [
@@ -7052,7 +7079,7 @@ test('Cmd+D duplicates selected timeline sequence and effect rows', () => {
 });
 
 test('Backspace reset targets multiple selected sequence props', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {
 		opacity: {type: 'number', default: 1, hiddenFromList: false},
 		'style.rotate': {type: 'rotation-css', default: '0deg'},
@@ -7114,7 +7141,7 @@ test('Backspace reset targets multiple selected sequence props', () => {
 });
 
 test('Backspace reset targets stroke with the SVG default', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {
 		stroke: {type: 'color', default: 'none'},
 	} satisfies InteractivitySchema;
@@ -7167,7 +7194,7 @@ test('Backspace reset targets stroke with the SVG default', () => {
 });
 
 test('Backspace reset targets border radius with the CSS default', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const radiusNodePathInfo = makeNodePathInfo(
 		['body', 0],
 		['controls', 'style.borderRadius'],
@@ -7219,7 +7246,7 @@ test('Backspace reset targets border radius with the CSS default', () => {
 });
 
 test('Backspace reset targets selected keyframed sequence props', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {
 		opacity: {type: 'number', default: 1, hiddenFromList: false},
 	} satisfies InteractivitySchema;
@@ -7235,6 +7262,7 @@ test('Backspace reset targets selected keyframed sequence props', () => {
 			props: {
 				opacity: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [
@@ -7280,7 +7308,7 @@ test('Backspace reset targets selected keyframed sequence props', () => {
 });
 
 test('Backspace reset skips selected computed sequence props with defaults', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {
 		'style.scale': {type: 'scale', default: 1, max: 100},
 	} satisfies InteractivitySchema;
@@ -7321,7 +7349,7 @@ test('Backspace reset skips selected computed sequence props with defaults', () 
 });
 
 test('Backspace reset targets flattened built-in keyframed sequence style props', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const opacityNodePathInfo = makeNodePathInfo(
 		['body', 0],
 		['controls', 'style.opacity'],
@@ -7334,6 +7362,7 @@ test('Backspace reset targets flattened built-in keyframed sequence style props'
 			props: {
 				'style.opacity': {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [
@@ -7381,7 +7410,7 @@ test('Backspace reset targets flattened built-in keyframed sequence style props'
 });
 
 test('Backspace reset skips keyframed sequence props without defaults', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {
 		opacity: {type: 'number', default: undefined, hiddenFromList: false},
 	} satisfies InteractivitySchema;
@@ -7397,6 +7426,7 @@ test('Backspace reset skips keyframed sequence props without defaults', () => {
 			props: {
 				opacity: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [
@@ -7964,6 +7994,7 @@ test('Selected outline corner dragging keyframed rotation adds a keyframe at the
 				clientId: 'client',
 				propStatus: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [
@@ -8232,7 +8263,7 @@ test('Selected outline scale edge cursors follow rotated outlines', () => {
 });
 
 test('Backspace reset targets selected effect props', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const effectSchema = {
 		intensity: {type: 'number', default: 0, hiddenFromList: false},
@@ -8301,7 +8332,7 @@ test('Backspace reset targets selected effect props', () => {
 });
 
 test('Backspace reset targets active enum variant effect props', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const effectSchema = {
 		colorMode: {
@@ -8387,7 +8418,7 @@ test('Backspace reset targets active enum variant effect props', () => {
 });
 
 test('Backspace reset targets selected static blur radius with default', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const effectSchema = {
 		radius: {type: 'number', default: 40, hiddenFromList: false},
@@ -8456,7 +8487,7 @@ test('Backspace reset targets selected static blur radius with default', () => {
 });
 
 test('Backspace reset targets selected keyframed effect props', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const effectSchema = {
 		intensity: {type: 'number', default: 0, hiddenFromList: false},
@@ -8480,6 +8511,7 @@ test('Backspace reset targets selected keyframed effect props', () => {
 					props: {
 						intensity: {
 							status: 'keyframed',
+							keyframeSyntax: 'expression',
 							keyframeDisplayOffsetAdjustment: null,
 							interpolationFunction: 'interpolate',
 							keyframes: [
@@ -8533,7 +8565,7 @@ test('Backspace reset targets selected keyframed effect props', () => {
 });
 
 test('Backspace reset skips keyframed effect props without defaults', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {} satisfies InteractivitySchema;
 	const effectSchema = {
 		intensity: {type: 'number', default: undefined, hiddenFromList: false},
@@ -8557,6 +8589,7 @@ test('Backspace reset skips keyframed effect props without defaults', () => {
 					props: {
 						intensity: {
 							status: 'keyframed',
+							keyframeSyntax: 'expression',
 							keyframeDisplayOffsetAdjustment: null,
 							interpolationFunction: 'interpolate',
 							keyframes: [
@@ -8599,7 +8632,7 @@ test('Backspace reset skips keyframed effect props without defaults', () => {
 });
 
 test('Backspace reset targets mixed selected sequence and effect props', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {
 		opacity: {type: 'number', default: 1, hiddenFromList: false},
 	} satisfies InteractivitySchema;
@@ -8682,7 +8715,7 @@ test('Backspace reset targets mixed selected sequence and effect props', () => {
 });
 
 test('Backspace reset ignores incompatible mixed prop selections', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {
 		opacity: {type: 'number', default: 1, hiddenFromList: false},
 	} satisfies InteractivitySchema;
@@ -8866,7 +8899,7 @@ test('Deleting keyframes across properties selects each affected property once',
 });
 
 test('Deleting selected keyframes ignores selected easings', async () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {
 		opacity: {type: 'number', default: 1, hiddenFromList: false},
 	} satisfies InteractivitySchema;
@@ -8946,7 +8979,7 @@ test('Deleting selected keyframes ignores selected easings', async () => {
 });
 
 test('Deleting all selected keyframes preserves the value at the playhead', async () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {
 		opacity: {type: 'number', default: 1, hiddenFromList: false},
 	} satisfies InteractivitySchema;
@@ -8962,6 +8995,7 @@ test('Deleting all selected keyframes preserves the value at the playhead', asyn
 			props: {
 				opacity: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [
@@ -9720,7 +9754,7 @@ test.each([
 		expectedFrom: 50,
 	},
 ])('Timeline moves preserve existing ancestor clipping: $name', (scenario) => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const nodePathInfo = makeNodePathInfo(['body', 0, 'children', 0], []);
 	const nodePath = nodePathInfo.sequenceSubscriptionKey;
 	const parent = makeTimelineSequence({
@@ -9743,7 +9777,8 @@ test.each([
 	const overrideIdsToNodePaths = {child: nodePath};
 	const propStatuses = makeFromPropStatuses([nodePath]);
 	const {tracks} = calculate({sequences, overrideIdsToNodePaths});
-	const limits = getTimelineSequenceTimingLimits({
+	const limits = EditorInternals.getTimelineSequenceTimingLimits({
+		getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
 		track: tracks.find((t) => t.sequence.id === child.id)!,
 		tracks,
 		sequences,
@@ -9797,7 +9832,7 @@ test.each([
 ])(
 	'Timeline moves stop at Track neighbours after timing edits: %j',
 	({parentPlaybackRate, media}) => {
-		const calculate = CanvasInternals.createTimelineCalculator();
+		const calculate = EditorInternals.createTimelineCalculator();
 		const nodePathInfo = makeNodePathInfo(['body', 0, 'children', 1], []);
 		const nodePath = nodePathInfo.sequenceSubscriptionKey;
 		const parent = makeTimelineSequence({
@@ -9917,7 +9952,7 @@ test.each([
 );
 
 test('pending effect copies expose their schema and keyframes before source refresh', async () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {
 		amount: {type: 'number', default: 1, hiddenFromList: false},
 	} satisfies InteractivitySchema;
@@ -9958,6 +9993,7 @@ test('pending effect copies expose their schema and keyframes before source refr
 					props: {
 						amount: {
 							status: 'keyframed',
+							keyframeSyntax: 'expression',
 							keyframeDisplayOffsetAdjustment: null,
 							interpolationFunction: 'interpolate',
 							keyframes: [

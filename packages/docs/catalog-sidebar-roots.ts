@@ -3,7 +3,8 @@ export type CatalogRoot =
 	| 'effects'
 	| 'transitions'
 	| 'templates'
-	| 'sfx';
+	| 'sfx'
+	| 'luts';
 
 const roots: {id: CatalogRoot; label: string; href: string}[] = [
 	{id: 'elements', label: 'Elements', href: '/elements/'},
@@ -11,6 +12,7 @@ const roots: {id: CatalogRoot; label: string; href: string}[] = [
 	{id: 'transitions', label: 'Transitions', href: '/transitions/'},
 	{id: 'templates', label: 'Templates', href: '/templates/'},
 	{id: 'sfx', label: 'SFX', href: '/sfx/'},
+	{id: 'luts', label: 'LUTs', href: '/luts/'},
 ];
 
 export const catalogSidebarRoots = <T extends {className: string}>(

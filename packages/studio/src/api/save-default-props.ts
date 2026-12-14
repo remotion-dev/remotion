@@ -52,16 +52,14 @@ export const saveDefaultProps = async ({
 	const registrationLocation =
 		composition.stack === null || hasResolvedStack(composition.stack)
 			? getCachedResolvedStack(composition.stack)
-			: await getOriginalLocationFromStack(composition.stack, 'sequence').catch(
-					(error) => {
-						// eslint-disable-next-line no-console
-						console.warn(
-							`saveDefaultProps(): Could not determine which file registers "${compositionId}", falling back to the root file`,
-							error,
-						);
-						return null;
-					},
-				);
+			: await getOriginalLocationFromStack(composition.stack).catch((error) => {
+					// eslint-disable-next-line no-console
+					console.warn(
+						`saveDefaultProps(): Could not determine which file registers "${compositionId}", falling back to the root file`,
+						error,
+					);
+					return null;
+				});
 
 	const res = await callUpdateDefaultPropsApi(
 		compositionId,

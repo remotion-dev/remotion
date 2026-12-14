@@ -1,6 +1,6 @@
 import {Button, Card} from '@remotion/design';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {PricingCheckmark} from './homepage/PricingBulletPoint';
+import {Supported} from './SupportStatus';
 
 const FAQ = '/docs/license/faq';
 const CONTACT = '/contact';
@@ -415,7 +415,7 @@ export const LicenseQuiz: React.FC = () => {
 												}}
 											>
 												{selected ? (
-													<PricingCheckmark marginTop={0} />
+													<Supported />
 												) : (
 													<span
 														aria-hidden="true"

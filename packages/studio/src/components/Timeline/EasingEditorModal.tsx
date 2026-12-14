@@ -1,6 +1,6 @@
 import {
-	canvasKeyframeEasingPresets,
-	type CanvasKeyframeEasingPreset,
+	editorKeyframeEasingPresets,
+	type EditorKeyframeEasingPreset,
 } from '@remotion/sdk';
 import {HOLD_KEYFRAME_EASING} from '@remotion/studio-shared';
 import React, {
@@ -687,7 +687,7 @@ const EasingPresetButton: React.FC<{
 	readonly currentEasing: TimelineEasingValue;
 	readonly disabled: boolean;
 	readonly onClick: (easing: TimelineEasingValue) => void;
-	readonly preset: CanvasKeyframeEasingPreset;
+	readonly preset: EditorKeyframeEasingPreset;
 }> = ({currentEasing, disabled, onClick, preset}) => {
 	const selected = areEasingsEqual(currentEasing, preset.easing);
 	const [hovered, setHovered] = useState(false);
@@ -1130,7 +1130,7 @@ export const EasingCurveEditor: React.FC<{
 					renderHeader ? inspectorPresetButtonsWrapper : presetButtonsWrapper
 				}
 			>
-				{canvasKeyframeEasingPresets.map((preset) => (
+				{editorKeyframeEasingPresets.map((preset) => (
 					<EasingPresetButton
 						key={preset.id}
 						currentEasing={currentEasing}

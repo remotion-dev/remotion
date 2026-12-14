@@ -1,4 +1,5 @@
 import {AbsoluteFill} from 'remotion';
+import {rasterMask} from './mask-image-url-sizing';
 
 const Component: React.FC = () => {
 	return (
@@ -207,6 +208,64 @@ export const maskImageCulledDescendants = {
 	id: 'mask-image-culled-descendants',
 	width: 100,
 	height: 30,
+	fps: 30,
+	durationInFrames: 1,
+} as const;
+
+const leftHalf = 'linear-gradient(90deg, black 50%, transparent 50%)';
+const row: React.CSSProperties = {
+	width: 80,
+	height: 20,
+	backgroundColor: 'red',
+};
+
+// Only the left half of every row may be visible.
+const OverflowHidden = () => (
+	<AbsoluteFill style={{backgroundColor: 'white', padding: 10, gap: 10}}>
+		<svg width={0} height={0} style={{position: 'absolute'}}>
+			<clipPath
+				id="mask-image-overflow-hidden-clip"
+				clipPathUnits="userSpaceOnUse"
+			>
+				<rect x={0} y={0} width={40} height={20} />
+			</clipPath>
+		</svg>
+		<div style={{...row, overflow: 'hidden', maskImage: leftHalf}} />
+		<div
+			style={{
+				...row,
+				overflow: 'hidden',
+				maskImage: `url("${rasterMask}")`,
+				maskSize: '100% 100%',
+				maskRepeat: 'no-repeat',
+				maskPosition: '0 0',
+			}}
+		/>
+		<div
+			style={{
+				...row,
+				overflow: 'hidden',
+				clipPath: 'url(#mask-image-overflow-hidden-clip)',
+			}}
+		/>
+		<div style={{...row, maskImage: leftHalf}}>
+			<div
+				style={{
+					width: 10,
+					height: 10,
+					overflow: 'hidden',
+					transform: 'rotate(90deg)',
+				}}
+			/>
+		</div>
+	</AbsoluteFill>
+);
+
+export const maskImageOverflowHidden = {
+	component: OverflowHidden,
+	id: 'mask-image-overflow-hidden',
+	width: 100,
+	height: 130,
 	fps: 30,
 	durationInFrames: 1,
 } as const;

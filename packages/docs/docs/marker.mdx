@@ -1,0 +1,65 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-marker.png
+id: marker
+title: '<Marker>'
+crumb: 'API'
+---
+
+# &lt;Marker&gt;<AvailableFrom v="4.0.550" />
+
+`<Marker>` places a [marker](/docs/studio/markers) on the timeline.  
+It can be visualized in the [Remotion Studio](/docs/studio) and in the [SDK](/docs/sdk).
+
+Agents can also see markers and can work on them.
+
+## Example
+
+```tsx twoslash title="MyVideo.tsx"
+import {AbsoluteFill, Marker} from 'remotion';
+
+export const MyVideo = () => {
+  return (
+    <AbsoluteFill>
+      <Marker from={45}>Fix typo</Marker>
+      <Marker from={120} durationInFrames={30} color="#ff3b30">
+        Trim this pause
+      </Marker>
+    </AbsoluteFill>
+  );
+};
+```
+
+## Props
+
+### `from`
+
+The frame where the marker starts. Must be a finite number.
+
+Inside a [`<Sequence>`](/docs/sequence), the frame is relative to the start of that sequence, like the value of [`useCurrentFrame()`](/docs/use-current-frame).  
+A marker that lies outside of the duration of the composition is not displayed.
+
+### `durationInFrames?`
+
+How many frames the marker covers, including its start frame. Must be a positive integer. Defaults to `1`.
+
+### `name?`
+
+The display name for the marker, shown in the inspector.
+
+### `children?`
+
+The text note shown in the tooltip.
+
+### `color?`
+
+The color of the marker. Accepts any CSS color. Defaults to `#0b84f3`.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering serverSideRendering player studio hideServers />
+
+## See also
+
+- [Source code for this component](https://github.com/remotion-dev/remotion/blob/main/packages/core/src/Marker.tsx)
+- [Markers in the Studio](/docs/studio/markers)
+- [`<Sequence>`](/docs/sequence)

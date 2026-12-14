@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import React, {
 	useCallback,
 	useContext,
@@ -37,7 +37,7 @@ import type {
 	TimelineSelectionInteraction,
 } from './Timeline/TimelineSelection';
 
-const {useCanvasOutlines, scaleCanvasOutline} = CanvasInternals;
+const {useCanvasOutlines, scaleCanvasOutline} = EditorInternals;
 
 const outlineContainer: React.CSSProperties = {
 	position: 'absolute',

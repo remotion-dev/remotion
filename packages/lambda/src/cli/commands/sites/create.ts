@@ -216,6 +216,7 @@ export const sitesCreateSubcommand = async (
 			webpackOverride: ConfigInternals.getWebpackOverrideFn() ?? ((f) => f),
 			bypassBucketNameValidation: Boolean(commandLine['force-bucket-name']),
 			askAIEnabled,
+			experimentalNewLayout: ConfigInternals.getExperimentalNewLayout(),
 			keyboardShortcutsEnabled,
 		},
 		region: getAwsRegion(commandLine),

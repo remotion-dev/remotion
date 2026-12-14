@@ -1,6 +1,6 @@
+import {serializeEditorRotation} from '@remotion/sdk';
 import type {SchemaFieldInfo} from '../../helpers/timeline-layout';
 import {formatTimelineFieldValueForDisplay} from './timeline-field-display-utils';
-import {serializeCssRotation} from './timeline-rotation-utils';
 
 export const formatTimelineRotationFieldValue = ({
 	decimalPlaces,
@@ -17,7 +17,7 @@ export const formatTimelineRotationFieldValue = ({
 			fieldSchema.type === 'rotation-css' &&
 			typeof value === 'number' &&
 			Number.isFinite(value)
-				? serializeCssRotation(value, decimalPlaces)
+				? serializeEditorRotation(value, decimalPlaces)
 				: value,
 	});
 };

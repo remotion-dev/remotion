@@ -9,6 +9,7 @@ import {
 	type StudioOperationPolicy,
 } from '@remotion/studio-shared';
 import {Internals} from 'remotion';
+import {clearPendingMarkers} from '../components/Timeline/pending-markers';
 import {
 	clearPendingSequenceSplits,
 	supersedePendingSequenceSplits,
@@ -94,6 +95,7 @@ export const enqueueStudioSourceMutation = <
 	if (typeof action === 'object') {
 		invalidateDuplicatedElementSelection();
 		clearPendingSequenceSplits();
+		clearPendingMarkers();
 	}
 
 	const nodes =

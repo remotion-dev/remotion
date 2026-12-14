@@ -21,7 +21,6 @@ import {
 	hasSequenceControls,
 	InspectorSequenceSection,
 } from '../InspectorSequenceSection';
-import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {getMediaFileName} from '../public-output-name';
 import {splitVideoFromAudio} from '../split-video-from-audio-api';
@@ -56,6 +55,7 @@ import {
 import {useConnectedCompositions} from './ConnectedCompositionsSection';
 import type {SequenceSectionSelection} from './inspector-selection';
 import {PrerenderedVideoActions} from './PrerenderedVideoActions';
+import {SelectedInspectorBody} from './SelectedInspectorBody';
 import {
 	SequenceInspectorSections,
 	useSequenceInspectorSourceLocation,
@@ -64,7 +64,6 @@ import {SequencePrecomposeAction} from './SequencePrecomposeAction';
 import {SequencePrerenderAction} from './SequencePrerenderAction';
 import {SequenceUnwrapAction} from './SequenceUnwrapAction';
 import {SequenceWrapAction} from './SequenceWrapAction';
-import {selectedContainer} from './styles';
 import {useTrackForSelection} from './use-track-for-selection';
 
 const SplitSequenceQuickAction: React.FC<{
@@ -478,9 +477,12 @@ const SequenceSourceQuickActions: React.FC<{
 const SequenceExpandedInspector: React.FC<{
 	readonly track: TimelineTrackData;
 	readonly readOnlyStudio: boolean;
-	readonly selection: SequenceSectionSelection;
+	readonly selection:
+		| SequenceSectionSelection
+		| Extract<TimelineSelection, {type: 'marker'}>;
 }> = ({track, readOnlyStudio, selection}) => {
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
+	const deleteTimelineItems = useDeleteTimelineItems();
 	const sourceLocation = useSequenceInspectorSourceLocation(track);
 	const {validatedLocation} = sourceLocation;
 	const sequenceSelection = useMemo((): Extract<
@@ -512,9 +514,15 @@ const SequenceExpandedInspector: React.FC<{
 		return <InspectorMessage>Sequence inspector unavailable</InspectorMessage>;
 	}
 
+	const {nodePathInfo} = track;
+	const isMarker = Boolean(track.sequence.marker);
+
 	return (
-		<div style={selectedContainer} className={VERTICAL_SCROLLBAR_CLASSNAME}>
-			<SequenceInspectorSections track={track} selection={selection} />
+		<SelectedInspectorBody>
+			<SequenceInspectorSections
+				track={track}
+				selection={selection.type === 'marker' ? null : selection}
+			/>
 			{validatedLocation ? (
 				<>
 					<InspectorSequenceSection
@@ -531,21 +539,47 @@ const SequenceExpandedInspector: React.FC<{
 						bodyPaddingBottom={8}
 						collapsible
 						label="Actions"
-						sectionId="sequence-actions"
+						sectionId={isMarker ? 'marker-actions' : 'sequence-actions'}
 					>
 						<InspectorQuickActionsSection>
-							<SplitSequenceQuickAction
-								selection={sequenceSelection}
-								track={track}
-							/>
-							<SequenceSourceQuickActions
-								selection={sequenceSelection}
-								track={track}
-								validatedLocation={validatedLocation}
-							/>
+							{isMarker ? (
+								<InspectorQuickAction
+									disabled={
+										previewServerState.type !== 'connected' ||
+										!isStudioInteractivityEnabled()
+									}
+									iconContainerStyle={largeInspectorActionIconContainerStyle}
+									onClick={() =>
+										deleteTimelineItems([{type: 'marker', nodePathInfo}])
+									}
+									renderIcon={(color) => (
+										<TrashIcon
+											style={largeInspectorActionIconStyle}
+											color={color}
+											viewBox="-120 -96 688 688"
+										/>
+									)}
+								>
+									Delete
+								</InspectorQuickAction>
+							) : (
+								<>
+									<SplitSequenceQuickAction
+										selection={sequenceSelection}
+										track={track}
+									/>
+									<SequenceSourceQuickActions
+										selection={sequenceSelection}
+										track={track}
+										validatedLocation={validatedLocation}
+									/>
+								</>
+							)}
 						</InspectorQuickActionsSection>
 					</CollapsibleInspectorSection>
 				</>
+			) : isMarker ? (
+				<InspectorMessage>Source controls unavailable</InspectorMessage>
 			) : (
 				<>
 					<InspectorMessage>Source controls unavailable</InspectorMessage>
@@ -577,12 +611,14 @@ const SequenceExpandedInspector: React.FC<{
 					</CollapsibleInspectorSection>
 				</>
 			)}
-		</div>
+		</SelectedInspectorBody>
 	);
 };
 
 export const SequenceSelectionInspector: React.FC<{
-	readonly selection: SequenceSectionSelection;
+	readonly selection:
+		| SequenceSectionSelection
+		| Extract<TimelineSelection, {type: 'marker'}>;
 	readonly readOnlyStudio: boolean;
 }> = ({selection, readOnlyStudio}) => {
 	const track = useTrackForSelection(selection);

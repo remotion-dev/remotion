@@ -156,16 +156,16 @@ const codingAgentDefinitions = {
 		],
 	},
 	cursor: {
-		name: 'Cursor',
-		nameWithType: 'Cursor Agent',
+		name: 'Grok Build',
+		nameWithType: 'Grok Build Agent',
 		darwin: {
 			bundleIdentifiers: ['com.todesktop.230313mzl4w4u92'],
-			applicationNames: ['Cursor.app'],
+			applicationNames: ['Grok Build.app', 'Cursor.app'],
 		},
 		linux: [
 			{
 				paths: (context) => getLinuxCommandPaths(context, 'cursor'),
-				commands: ['cursor'],
+				commands: ['grok-build', 'cursor'],
 				launchMode: 'direct',
 			},
 			{
@@ -181,7 +181,12 @@ const codingAgentDefinitions = {
 			{
 				paths: (context) =>
 					getWindowsEnvironmentPaths(context, ['cursor', 'Cursor.exe']),
-				commands: ['Cursor.exe', 'cursor.cmd'],
+				commands: [
+					'grok-build.exe',
+					'grok-build.cmd',
+					'Cursor.exe',
+					'cursor.cmd',
+				],
 				launchMode: 'direct',
 			},
 			{
@@ -376,22 +381,28 @@ export const discoverAvailableCodingAgents = async (
 				],
 			);
 
-			for (const applicationPath of new Set([
-				...discoveredApplications,
-				...knownApplications,
-			])) {
-				if (context.pathExists(applicationPath)) {
-					installedCodingAgents.push({
-						applicationPath,
-						id,
-						launchMode: 'direct',
-						name: id === 'codex' ? 'ChatGPT' : definition.name,
-						nameWithType: id === 'codex' ? 'ChatGPT' : definition.nameWithType,
-						platform,
-						terminal: null,
-					});
-					break;
-				}
+			const appBundle = [...discoveredApplications, ...knownApplications].find(
+				(bundle) => context.pathExists(bundle),
+			);
+			const applicationPath =
+				appBundle ??
+				(id === 'cursor'
+					? findExecutable({
+							paths: [],
+							commands: ['grok-build', 'cursor'],
+							context,
+						})
+					: null);
+			if (applicationPath) {
+				installedCodingAgents.push({
+					applicationPath,
+					id,
+					launchMode: 'direct',
+					name: id === 'codex' ? 'ChatGPT' : definition.name,
+					nameWithType: id === 'codex' ? 'ChatGPT' : definition.nameWithType,
+					platform,
+					terminal: null,
+				});
 			}
 
 			continue;
@@ -486,10 +497,12 @@ export const getCodingAgentLaunchCommand = ({
 
 			case 'cursor':
 				return {
-					command: path.posix.join(
-						codingAgent.applicationPath,
-						'Contents/Resources/app/bin/cursor',
-					),
+					command: codingAgent.applicationPath.endsWith('.app')
+						? path.posix.join(
+								codingAgent.applicationPath,
+								'Contents/Resources/app/bin/cursor',
+							)
+						: codingAgent.applicationPath,
 					args: ['--glass', '--suppress-popups-on-startup', projectPath],
 					cwd: null,
 				};
@@ -685,12 +698,20 @@ export const launchCodingAgent = async ({
 	for (const {command, args, cwd, waitForExit} of commands) {
 		const success = await new Promise<boolean>((resolve) => {
 			try {
-				const child = spawn(command, args, {
+				const options = {
 					cwd: cwd ?? undefined,
 					detached: !waitForExit,
 					shell: false,
-					stdio: 'ignore',
-				});
+					stdio: 'ignore' as const,
+				};
+				const child =
+					process.platform === 'win32' && command.toLowerCase().endsWith('.cmd')
+						? RenderInternals.execa(command, args, {
+								...options,
+								cleanup: false,
+								reject: false,
+							})
+						: spawn(command, args, options);
 				child.once('error', (error) => {
 					RenderInternals.Log.error(
 						{indent: false, logLevel},

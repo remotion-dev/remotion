@@ -13,7 +13,6 @@
 	"include": ["src", "src/**/*.json"],
 	"references": [
 		{"path": "../animated-emoji"},
-		{"path": "../animation-utils"},
 		{"path": "../core"},
 		{"path": "../babel-loader"},
 		{"path": "../bundler"},
@@ -46,6 +45,7 @@
 		{"path": "../maptiler"},
 		{"path": "../starburst"},
 		{"path": "../sfx"},
+		{"path": "../luts"},
 		{"path": "../layout-utils"},
 		{"path": "../media"},
 		{"path": "../rounded-text-box"},
