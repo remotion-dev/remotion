@@ -120,7 +120,7 @@ export const Editor = () => {
 
 The timeline contains registered [`<Sequence>`](/docs/sequence) and other sequence tracks from the mounted composition. The `<Canvas>` does not edit source files or provide timeline controls; your interface owns those actions.
 
-For a timeline reorder gesture, [`getEditorSequenceReorderSelection()`](/docs/sdk/get-editor-sequence-reorder-selection) chooses the dragged sequence group. [`getEditorSequenceReorderInsertionIndex()`](/docs/sdk/get-editor-sequence-reorder-insertion-index) identifies valid drop positions. Persist the result with [`reorderNodes()`](/docs/codemods/reorder-nodes).
+For a timeline reorder gesture, [`getEditorSequenceReorderSelection()`](/docs/sdk/get-editor-sequence-reorder-selection) chooses the dragged sequence group. [`areEditorSequenceNodesJsxSiblings()`](/docs/sdk/are-editor-sequence-nodes-jsx-siblings) checks that a drop target is a sibling of the dragged sequences. [`getEditorSequenceReorderInsertionIndex()`](/docs/sdk/get-editor-sequence-reorder-insertion-index) identifies valid drop positions. Persist the result with [`reorderNodes()`](/docs/codemods/reorder-nodes).
 
 ## Selection identity
 

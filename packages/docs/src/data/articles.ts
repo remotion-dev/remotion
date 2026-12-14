@@ -8039,6 +8039,15 @@ export const articles = [
 		slug: 'sdk/applying-changes',
 	},
 	{
+		id: 'sdk/are-editor-sequence-nodes-jsx-siblings',
+		title: 'areEditorSequenceNodesJsxSiblings()',
+		relativePath: 'docs/sdk/are-editor-sequence-nodes-jsx-siblings.mdx',
+		compId: 'articles-docs-sdk-are-editor-sequence-nodes-jsx-siblings',
+		crumb: '@remotion/sdk',
+		noAi: false,
+		slug: 'sdk/are-editor-sequence-nodes-jsx-siblings',
+	},
+	{
 		id: 'sdk/assets',
 		title: 'Assets',
 		relativePath: 'docs/sdk/assets.mdx',

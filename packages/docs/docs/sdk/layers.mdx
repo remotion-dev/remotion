@@ -113,15 +113,16 @@ A codemod throws and leaves the project unchanged if an edit is not possible in 
 
 ## Reordering layers
 
-Reordering layers moves their JSX elements in the source code. Three functions take part:
+Reordering layers moves their JSX elements in the source code. Four functions take part:
 
 | Step                                                                                                                             | Function                                                                                            |
 | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | Find the layers that move when a drag starts: the selection if the dragged layer is part of it, otherwise only the dragged layer | [`getEditorSequenceReorderSelection()`](/docs/sdk/get-editor-sequence-reorder-selection)            |
+| Check that a drop target is a JSX sibling of the layers that move                                                                | [`areEditorSequenceNodesJsxSiblings()`](/docs/sdk/are-editor-sequence-nodes-jsx-siblings)           |
 | Find where the layers land among their siblings                                                                                  | [`getEditorSequenceReorderInsertionIndex()`](/docs/sdk/get-editor-sequence-reorder-insertion-index) |
 | Move the JSX elements                                                                                                            | [`reorderNodes()`](/docs/codemods/reorder-nodes)                                                    |
 
-The SDK does not list the places where a layer can be dropped. `reorderNodes()` throws for a target that is not valid. To place a layer before or after another one, both have to be siblings in the same file.
+The SDK does not list the places where a layer can be dropped. `reorderNodes()` throws for a target that is not valid. To place a layer before or after another one, both have to be siblings in the same file, which [`areEditorSequenceNodesJsxSiblings()`](/docs/sdk/are-editor-sequence-nodes-jsx-siblings) checks.
 
 Moving a layer in time is not a reorder. It changes the `from` prop, see [Turning changes into code](/docs/sdk/applying-changes).
 

@@ -42,6 +42,7 @@ export {
 } from './sequence-reorder';
 export {getEditorSequenceActions} from './sequence-actions';
 export type {EditorSequenceActions} from './sequence-actions';
+export {areEditorSequenceNodesJsxSiblings} from './sequence-jsx-siblings';
 export type {
 	SequenceNodePathInfo,
 	TimelineTrackData,

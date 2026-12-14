@@ -1,4 +1,5 @@
 import {
+  areEditorSequenceNodesJsxSiblings,
   getEditorSelectionItemKey,
   getEditorSequenceReorderSelection,
   type EditorSelectionInteraction,
@@ -19,7 +20,7 @@ import {
 } from "@remotion/codemods";
 import type { InteractivitySchema } from "remotion";
 import type { ActionCore } from "../editor/use-editor-actions";
-import { areSiblingNodes, getNodeReference, type Layer } from "./layers";
+import { getNodeReference, type Layer } from "./layers";
 import { commitNodeChanges } from "./node-changes";
 
 export const createLayerActions = (core: ActionCore) => {
@@ -137,6 +138,10 @@ export const createLayerActions = (core: ActionCore) => {
           JSON.stringify(layer.source.nodePath) ===
             JSON.stringify(node.nodePath),
       );
+      const nodeKey = {
+        absolutePath: node.filePath,
+        nodePath: node.nodePath,
+      };
       const selectedNodePathInfos = draggedLayer
         ? getEditorSequenceReorderSelection({
             draggedItem: draggedLayer.selectionItem,
@@ -156,7 +161,10 @@ export const createLayerActions = (core: ActionCore) => {
         );
         return layer?.source &&
           info.numberOfSequencesWithThisNodePath === 1 &&
-          areSiblingNodes(layer.source, node)
+          areEditorSequenceNodesJsxSiblings(
+            layer.nodePathInfo.sequenceSubscriptionKey,
+            nodeKey,
+          )
           ? layer.source
           : null;
       });
@@ -167,10 +175,15 @@ export const createLayerActions = (core: ActionCore) => {
 
       const moving = nodesToMove.length > 0 ? nodesToMove : [node];
       const siblings = ref.current.layers
+        .filter((layer) =>
+          areEditorSequenceNodesJsxSiblings(
+            layer.nodePathInfo.sequenceSubscriptionKey,
+            nodeKey,
+          ),
+        )
         .map((layer) => layer.source)
         .filter(
-          (source): source is NonNullable<typeof source> =>
-            source !== null && areSiblingNodes(source, node),
+          (source): source is NonNullable<typeof source> => source !== null,
         )
         .filter(
           (source, index, all) =>

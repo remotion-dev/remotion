@@ -62,6 +62,10 @@ export const TableOfContents: React.FC = () => {
 					<strong>getEditorSequenceReorderInsertionIndex()</strong>
 					<div>Locate a group drop in the sibling list</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/are-editor-sequence-nodes-jsx-siblings">
+					<strong>areEditorSequenceNodesJsxSiblings()</strong>
+					<div>Check whether two sequences are JSX siblings</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-markers">
 					<strong>getEditorMarkers()</strong>
 					<div>List the markers of the mounted composition</div>

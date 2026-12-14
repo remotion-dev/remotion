@@ -3,7 +3,6 @@ import os from 'node:os';
 import path from 'node:path';
 import {inspect} from 'node:util';
 import {LicensingInternals} from '@remotion/licensing';
-import type {ExecaChildProcess} from 'execa';
 import type {_InternalTypes} from 'remotion';
 import type {VideoConfig} from 'remotion/no-react';
 import {NoReactInternals} from 'remotion/no-react';
@@ -77,7 +76,6 @@ import {
 	isReproEnabled,
 } from './repro';
 import {internalStitchFramesToVideo} from './stitch-frames-to-video';
-import {succeedOrCancel} from './succeed-or-cancel';
 import type {OnStartData} from './types';
 import {validateFps} from './validate';
 import {validateEvenDimensionsWithCodec} from './validate-even-dimensions-with-codec';
@@ -227,8 +225,6 @@ export type RenderMediaOptions = Prettify<{
 	EitherApiKeyOrLicenseKey &
 	Partial<MoreRenderMediaOptions>;
 
-type Await<T> = T extends PromiseLike<infer U> ? U : T;
-
 type RenderMediaResult = {
 	buffer: Buffer | null;
 	slowestFrames: SlowFrame[];
@@ -368,14 +364,13 @@ const internalRenderMediaRaw = async ({
 	validateNumberOfGifLoops(numberOfGifLoops, codec);
 
 	let stitchStage: StitchingState = 'encoding';
-	let stitcherFfmpeg: ExecaChildProcess<string> | undefined;
-	let preStitcher: Await<ReturnType<typeof prespawnFfmpeg>> | null = null;
+	let preStitcher: ReturnType<typeof prespawnFfmpeg> | null = null;
 	let encodedFrames = 0;
 	let muxedFrames = 0;
 	let renderedFrames = 0;
 	let renderedDoneIn: number | null = null;
 	let encodedDoneIn: number | null = null;
-	let cancelled = false;
+	let renderError: Error | null = null;
 	let renderEstimatedTime = 0;
 	const recentFrameTimings: number[] = [];
 
@@ -529,7 +524,6 @@ const internalRenderMediaRaw = async ({
 	);
 	const framesToRender = getFramesToRender(realFrameRanges, everyNthFrame);
 	const totalFramesToRender = framesToRender.length;
-	const lastFrameToRender = framesToRender[framesToRender.length - 1];
 
 	Log.verbose(
 		{indent, logLevel, tag: 'renderMedia()'},
@@ -551,15 +545,26 @@ const internalRenderMediaRaw = async ({
 		});
 	};
 
-	const cancelRenderFrames = makeCancelSignal();
-	const cancelPrestitcher = makeCancelSignal();
-	const cancelStitcher = makeCancelSignal();
+	const renderCancellation = makeCancelSignal();
+	const cancel = (error: Error) => {
+		if (renderError) {
+			return;
+		}
 
-	cancelSignal?.(() => {
-		cancelRenderFrames.cancel();
-	});
+		renderError = error;
+		preStitcher?.abortInput(error);
+		renderCancellation.cancel();
+	};
 
-	const {waitForRightTimeOfFrameToBeInserted, setFrameToStitch, waitForFinish} =
+	cancelSignal?.(() => cancel(new Error(cancelErrorMessages.renderMedia)));
+
+	const throwIfCancelled = () => {
+		if (renderError) {
+			throw renderError;
+		}
+	};
+
+	const {waitForRightTimeOfFrameToBeInserted, setFrameToStitch} =
 		ensureFramesInOrder(framesToRender);
 
 	const fps = composition.fps / everyNthFrame;
@@ -568,10 +573,6 @@ const internalRenderMediaRaw = async ({
 
 	let preStitcherInputMode: 'encoded-image' | 'remotion-shared-memory' | null =
 		null;
-	let notifyPreStitcherStarted: () => void;
-	const preStitcherStarted = new Promise<void>((resolve) => {
-		notifyPreStitcherStarted = resolve;
-	});
 	const createPrestitcherIfNecessary = (
 		inputMode: 'encoded-image' | 'remotion-shared-memory',
 	) => {
@@ -591,7 +592,7 @@ const internalRenderMediaRaw = async ({
 				},
 				logLevel,
 				imageFormat,
-				signal: cancelPrestitcher.cancelSignal,
+				signal: renderCancellation.cancelSignal,
 				ffmpegOverride: ffmpegOverride ?? (({args}) => args),
 				videoBitrate,
 				encodingMaxRate,
@@ -611,8 +612,6 @@ const internalRenderMediaRaw = async ({
 						: null,
 			});
 			preStitcherInputMode = inputMode;
-			stitcherFfmpeg = preStitcher.task;
-			notifyPreStitcherStarted!();
 		}
 
 		if (preStitcherInputMode !== inputMode) {
@@ -620,26 +619,6 @@ const internalRenderMediaRaw = async ({
 				`Cannot mix ${inputMode} frames with ${preStitcherInputMode} FFmpeg input.`,
 			);
 		}
-	};
-
-	const waitForPrestitcherIfNecessary = async (): Promise<{
-		usesParallelEncoding: boolean;
-	}> => {
-		if (preEncodedFileLocation) {
-			await preStitcherStarted;
-		}
-
-		if (stitcherFfmpeg) {
-			await waitForFinish();
-			await preStitcher?.finishInput();
-			try {
-				await stitcherFfmpeg;
-			} catch {
-				throw new Error(preStitcher?.getLogs());
-			}
-		}
-
-		return {usesParallelEncoding: Boolean(stitcherFfmpeg)};
 	};
 
 	const mediaSupport = codecSupportsMedia(codec);
@@ -678,9 +657,10 @@ const internalRenderMediaRaw = async ({
 	let cleanupServerFn: (force: boolean) => Promise<unknown> = () =>
 		Promise.resolve(undefined);
 
-	const happyPath = new Promise<RenderMediaResult>((resolve, reject) => {
+	return new Promise<RenderMediaResult>((resolve, reject) => {
 		Promise.resolve()
 			.then(() => {
+				throwIfCancelled();
 				return makeOrReuseServer(
 					reusedServer,
 					{
@@ -705,8 +685,10 @@ const internalRenderMediaRaw = async ({
 			})
 			.then(({server, cleanupServer}) => {
 				cleanupServerFn = cleanupServer;
+				throwIfCancelled();
 				let timeOfLastFrame = Date.now();
-				const renderFramesProc = internalRenderFrames({
+
+				return internalRenderFrames({
 					composition,
 					onFrameUpdate: (
 						frame: number,
@@ -804,9 +786,7 @@ const internalRenderMediaRaw = async ({
 										await waitForRightTimeOfFrameToBeInserted(frame);
 									}
 
-									if (cancelled) {
-										return;
-									}
+									throwIfCancelled();
 
 									const id = startPerfMeasure('piping');
 									const exitStatus = preStitcher?.getExitStatus();
@@ -839,9 +819,10 @@ const internalRenderMediaRaw = async ({
 
 									handedToFfmpeg = true;
 									stopPerfMeasure(id);
-									setFrameToStitch(
-										framesToRender[frameIndex + 1] ?? lastFrameToRender + 1,
-									);
+									if (frameIndex + 1 < framesToRender.length) {
+										setFrameToStitch(framesToRender[frameIndex + 1]);
+									}
+
 									await writeResult.waitForAck;
 								} finally {
 									if (!handedToFfmpeg && isRemotionRawFrame(capturedFrame)) {
@@ -859,7 +840,7 @@ const internalRenderMediaRaw = async ({
 					scale,
 					browserExecutable,
 					port,
-					cancelSignal: cancelRenderFrames.cancelSignal,
+					cancelSignal: renderCancellation.cancelSignal,
 					muted: disableAudio,
 					logLevel,
 					indent,
@@ -882,17 +863,12 @@ const internalRenderMediaRaw = async ({
 					onLog,
 					sampleRate,
 				});
-
-				return renderFramesProc;
 			})
-			.then((renderFramesReturn) => {
-				return Promise.all([
-					renderFramesReturn,
-					waitForPrestitcherIfNecessary(),
-				]);
-			})
-			.then(async ([{assetsInfo}]) => {
+			.then(async ({assetsInfo}) => {
+				await preStitcher?.finishInput();
 				await remotionSharedMemory?.destroy();
+				throwIfCancelled();
+
 				renderedDoneIn = Date.now() - renderStart;
 
 				Log.verbose(
@@ -943,7 +919,7 @@ const internalRenderMediaRaw = async ({
 					onDownload,
 					numberOfGifLoops,
 					logLevel,
-					cancelSignal: cancelStitcher.cancelSignal,
+					cancelSignal: renderCancellation.cancelSignal,
 					muted: disableAudio,
 					enforceAudioTrack,
 					ffmpegOverride: ffmpegOverride ?? null,
@@ -963,6 +939,7 @@ const internalRenderMediaRaw = async ({
 				});
 			})
 			.then((buffer) => {
+				throwIfCancelled();
 				Log.verbose(
 					{indent, logLevel},
 					'Stitching done in',
@@ -978,9 +955,18 @@ const internalRenderMediaRaw = async ({
 						) || 'application/octet-stream',
 				};
 
+				const finish = () => {
+					if (renderError) {
+						reject(renderError);
+						return;
+					}
+
+					resolve(result);
+				};
+
 				const sendTelemetryAndResolve = () => {
 					if (licenseKey === null) {
-						resolve(result);
+						finish();
 						return;
 					}
 
@@ -1002,9 +988,7 @@ const internalRenderMediaRaw = async ({
 							);
 							Log.verbose({indent: true, logLevel}, inspect(err));
 						})
-						.finally(() => {
-							resolve(result);
-						});
+						.finally(finish);
 				};
 
 				if (isReproEnabled()) {
@@ -1025,52 +1009,14 @@ const internalRenderMediaRaw = async ({
 					sendTelemetryAndResolve();
 				}
 			})
-			.catch((err) => {
-				/**
-				 * When an error is thrown in renderFrames(...) (e.g., when delayRender() is used incorrectly), fs.unlinkSync(...) throws an error that the file is locked because ffmpeg is still running, and renderMedia returns it.
-				 * Therefore we first kill the FFMPEG process before deleting the file
-				 */
-				cancelled = true;
-				preStitcher?.abortInput(err as Error);
-				cancelRenderFrames.cancel();
-				cancelStitcher.cancel();
-				cancelPrestitcher.cancel();
-				if (stitcherFfmpeg !== undefined && stitcherFfmpeg.exitCode === null) {
-					const promise = new Promise<void>((res) => {
-						setTimeout(() => {
-							res();
-						}, 2000);
-						(stitcherFfmpeg as ExecaChildProcess<string>).on('close', res);
-					});
-
-					// An exception can happen here:
-					// https://discord.com/channels/809501355504959528/817306238811111454/1273184655348072468
-					try {
-						stitcherFfmpeg.kill();
-					} catch {
-						// Ignore
-					}
-
-					return promise.then(() => {
-						reject(err);
-					});
-				}
-
-				reject(err);
+			.catch(async (err) => {
+				cancel(err);
+				await preStitcher?.closed;
+				reject(renderError);
 			})
 			.finally(async () => {
 				await remotionSharedMemory?.dispose();
-				if (
-					preEncodedFileLocation !== null &&
-					fs.existsSync(preEncodedFileLocation)
-				) {
-					deleteDirectory(path.dirname(preEncodedFileLocation));
-				}
-
-				// Clean temporary image frames when rendering ends or fails
-				if (workingDir && fs.existsSync(workingDir)) {
-					deleteDirectory(workingDir);
-				}
+				deleteDirectory(workingDir);
 
 				cleanupServerFn?.(false).catch((err) => {
 					// Must prevent unhandled exception in cleanup function.
@@ -1078,12 +1024,6 @@ const internalRenderMediaRaw = async ({
 					Log.error({indent, logLevel}, 'Could not cleanup: ', err);
 				});
 			});
-	});
-
-	return succeedOrCancel({
-		happyPath,
-		cancelSignal,
-		cancelMessage: cancelErrorMessages.renderMedia,
 	});
 };
 

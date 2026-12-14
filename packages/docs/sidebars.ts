@@ -2230,6 +2230,7 @@ const sidebars: SidebarsConfig = {
 				'sdk/get-editor-sequence-actions',
 				'sdk/get-editor-sequence-reorder-selection',
 				'sdk/get-editor-sequence-reorder-insertion-index',
+				'sdk/are-editor-sequence-nodes-jsx-siblings',
 				'sdk/get-editor-markers',
 				'sdk/get-editor-keyframes',
 				'sdk/get-editor-keyframe-toggle',
