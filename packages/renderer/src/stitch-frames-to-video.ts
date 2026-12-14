@@ -541,8 +541,9 @@ const innerStitchFramesToVideo = async (
 	let isFinished = false;
 
 	// The best-effort 'q' below can race FFmpeg exiting. Its exit status is
-	// authoritative even when the write fails.
-	task.stdin.on('error', (error) => {
+	// authoritative even when the write fails. If spawning fails with EMFILE,
+	// there are no stdio streams and the 'error' listener below rejects.
+	task.stdin?.on('error', (error) => {
 		Log.verbose({indent, logLevel}, 'Could not send q to FFmpeg', error);
 	});
 
