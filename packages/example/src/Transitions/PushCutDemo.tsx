@@ -102,8 +102,8 @@ export const PushCutDemo: React.FC = () => {
 			<TransitionSeries>
 				<TransitionSeries.Sequence durationInFrames={SCENE_DURATION_IN_FRAMES}>
 					<GeneratedScene
-						accent="#ffb35c"
-						background="#17122b"
+						accent="#86b4ff"
+						background="#10254b"
 						eyebrow="Outgoing scene"
 						title="PUSH"
 					/>
@@ -129,8 +129,8 @@ export const PushCutDemo: React.FC = () => {
 					 */}
 					<Sequence from={OUTGOING_PUNCH_FRAMES}>
 						<GeneratedScene
-							accent="#7df6d0"
-							background="#082734"
+							accent="#ffb1d2"
+							background="#441a32"
 							eyebrow="Incoming scene"
 							reverse
 							title="CUT"

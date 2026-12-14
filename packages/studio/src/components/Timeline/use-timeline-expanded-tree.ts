@@ -21,6 +21,10 @@ import {
 	useTimelineSelection,
 } from './TimelineSelection';
 import {useTimelineStructureSelector} from './use-timeline-structure-selector';
+import {
+	getTrackVolumeKeyframeRanges,
+	getStudioSequencePropStatus,
+} from './volume-callback-keyframes';
 
 export const useTimelineSequenceHasExpandableContent = ({
 	sequence,
@@ -51,6 +55,7 @@ export const useTimelineSequenceHasExpandableContent = ({
 		() => getSelectedTimelineExpandedKeys(selectedItems),
 		[selectedItems],
 	);
+	const volumeKeyframeRanges = getTrackVolumeKeyframeRanges(sequence);
 	const canHaveExpandableContent = useMemo(() => {
 		if (nodePathInfo === null) {
 			return false;
@@ -60,7 +65,14 @@ export const useTimelineSequenceHasExpandableContent = ({
 		const sourceKey = stringifySequenceExpandedRowKey(nodePath);
 		if (
 			(optimisticEffects?.items.length ?? sequence.effects.length) > 0 ||
-			selectedSourceKeys.has(sourceKey)
+			selectedSourceKeys.has(sourceKey) ||
+			(volumeKeyframeRanges &&
+				getStudioSequencePropStatus(
+					visualModePropStatuses,
+					nodePath,
+					'volume',
+					volumeKeyframeRanges,
+				)?.status === 'keyframed')
 		) {
 			return true;
 		}
@@ -77,6 +89,7 @@ export const useTimelineSequenceHasExpandableContent = ({
 		getDragOverrides,
 		nodePathInfo,
 		selectedSourceKeys,
+		volumeKeyframeRanges,
 		sequence.effects.length,
 		optimisticEffects,
 		visualModePropStatuses,

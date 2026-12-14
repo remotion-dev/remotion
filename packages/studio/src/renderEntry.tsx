@@ -244,7 +244,7 @@ const CompositionRootContexts: React.FC<{
 			numberOfAudioTags={0}
 			audioLatencyHint={window.remotion_audioLatencyHint ?? 'playback'}
 			previewSampleRate={window.remotion_sampleRate}
-			_experimentalKeepAudioContextAlive={false}
+			audioContextMode="suspend-when-idle"
 		>
 			{children}
 		</Internals.RemotionRootContexts>
@@ -351,7 +351,7 @@ const renderContent = (Root: React.FC) => {
 					numberOfAudioTags={0}
 					audioLatencyHint={window.remotion_audioLatencyHint ?? 'playback'}
 					previewSampleRate={window.remotion_sampleRate}
-					_experimentalKeepAudioContextAlive={false}
+					audioContextMode="suspend-when-idle"
 				>
 					<Internals.RenderAssetManagerProvider collectAssets={null}>
 						<Root />

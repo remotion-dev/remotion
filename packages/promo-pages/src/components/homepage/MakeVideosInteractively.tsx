@@ -15,9 +15,7 @@ export const MakeVideosInteractively: React.FC<{
 }> = ({
 	title = (
 		<>
-			<span className="min-[900px]:text-[var(--make-videos-interactively-color,var(--subtitle))]">
-				Make videos
-			</span>{' '}
+			<span className="min-[900px]:text-[var(--subtitle)]">Make videos</span>{' '}
 			<br className="hidden min-[900px]:block" />
 			interactively
 		</>
@@ -26,7 +24,7 @@ export const MakeVideosInteractively: React.FC<{
 	showLinks = true,
 	links = [
 		{label: 'Studio', href: '/docs/studio'},
-		{label: 'Elements', href: '/elements'},
+		{label: 'Elements', href: '/elements/libraries'},
 	],
 	showVideo = true,
 	videoSrc = '/img/editing-vp9-chrome.webm',

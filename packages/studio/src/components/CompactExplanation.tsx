@@ -98,23 +98,3 @@ export const CompactExplanation = ({
 		</div>
 	);
 };
-
-export const CompactNotSetUp = ({
-	learnMoreAriaLabel,
-	learnMoreHref,
-	learnMoreTitle,
-}: {
-	readonly learnMoreAriaLabel: string;
-	readonly learnMoreHref: string;
-	readonly learnMoreTitle?: string;
-}) => {
-	return (
-		<CompactExplanation
-			learnMoreAriaLabel={learnMoreAriaLabel}
-			learnMoreHref={learnMoreHref}
-			learnMoreTitle={learnMoreTitle ?? 'Learn more'}
-		>
-			Not set up
-		</CompactExplanation>
-	);
-};

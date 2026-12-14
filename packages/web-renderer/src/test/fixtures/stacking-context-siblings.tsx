@@ -241,6 +241,7 @@ const StackingContextSiblings: React.FC = () => {
 			id: 'display-contents-control',
 			content: (
 				<>
+					<div style={box('blue', 1, true)} />
 					<div
 						style={{
 							display: 'contents',
@@ -249,9 +250,10 @@ const StackingContextSiblings: React.FC = () => {
 							isolation: 'isolate',
 						}}
 					>
-						<div style={box('red', 0)} />
+						<div style={{display: 'contents'}}>
+							<div style={box('red', 0)} />
+						</div>
 					</div>
-					<div style={box('blue', 1, true)} />
 				</>
 			),
 		},

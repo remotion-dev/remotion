@@ -37,6 +37,7 @@ const openPreview = async () => {
 	const cache = makePrewarmedVideoIteratorCache(
 		new VideoSampleSink(track),
 		await track.getTimeResolution(),
+		() => null,
 	);
 
 	return {input, cache};

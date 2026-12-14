@@ -72,6 +72,9 @@ const onFrameUpdate = (framesRendered: number, frame: number, timeToRenderInMill
 
 A `string` specifying the directory (absolute path) to which frames should be saved. Pass `null` to this option and use the `onFrameBuffer` callback instead to get a `Buffer` of the frame rather than to write it to any location.
 
+Files that are already in the directory it are not removed.  
+A directory is created if it does not exist.   
+
 ### `inputProps`
 
 [Input Props to pass to the selected composition of your video.](/docs/passing-props#passing-input-props-in-the-cli).  

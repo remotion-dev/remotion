@@ -1,0 +1,44 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-parse-editor-translate-with-units.png
+title: parseEditorTranslateWithUnits()
+crumb: '@remotion/sdk'
+---
+
+# parseEditorTranslateWithUnits()
+
+Parses a value of the CSS [`translate`](https://developer.mozilla.org/en-US/docs/Web/CSS/translate) property and keeps the unit of each coordinate. It is the inverse of [`serializeEditorTranslateWithUnits()`](/docs/sdk/serialize-editor-translate-with-units).
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="read-position.ts"
+// @moduleResolution: bundler
+import {parseEditorTranslateWithUnits} from '@remotion/sdk';
+
+const parsed = parseEditorTranslateWithUnits('50% 40px');
+console.log(parsed); // [{value: 50, unit: '%'}, {value: 40, unit: 'px'}, null]
+```
+
+## Parameter
+
+### value
+
+A string with one to three coordinates. The first two may be in `px` or `%`, the third only in `px`. A missing second coordinate is read as `0px`, and `0` may be written without a unit.
+
+## Return value
+
+A `ParsedTranslateWithUnits` tuple `[x, y, z]`, or `null` if the value cannot be parsed, for example because it uses `calc()` or another unit.
+
+`x` and `y` are objects with a `value` and a `unit` of `'px'` or `'%'`. `z` has the same shape with a `unit` of `'px'`, or is `null` if the value has no third coordinate.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`serializeEditorTranslateWithUnits()`](/docs/sdk/serialize-editor-translate-with-units)
+- [`parseEditorTranslate()`](/docs/sdk/parse-editor-translate)

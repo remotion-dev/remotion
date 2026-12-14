@@ -1,13 +1,23 @@
 import {afterEach, expect, spyOn, test} from 'bun:test';
-import fs, {existsSync, mkdtempSync, writeFileSync} from 'node:fs';
+import fs, {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	symlinkSync,
+	writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type {bundle, BundleOptions} from '@remotion/bundler';
 import {LambdaClientInternals} from '@remotion/lambda-client';
 import {internalDeleteSite} from '../../api/delete-site';
 import {internalDeploySite} from '../../api/deploy-site';
+import {readDirectory} from '../../shared/read-dir';
 import {fakeAws, useFakeAws} from '../mocks/fake-aws';
+import {readMockS3File} from '../mocks/mock-store';
 import {getDirFiles} from '../mocks/upload-dir';
+
+const realReadDirectory = readDirectory;
 
 useFakeAws();
 
@@ -671,3 +681,108 @@ test('Should retain deployment and cleanup errors if both fail', async () => {
 	expect((error as AggregateError).cause).toBe(deploymentError);
 	expect(existsSync(directory)).toBe(true);
 });
+
+if (process.platform !== 'win32') {
+	test('Should upload file symlinks and reject directory, broken, and cyclic symlinks while cleaning up the generated bundle', async () => {
+		fakeAws().readDirectory.mockImplementation(realReadDirectory);
+		const bucketName = await makeBucket();
+		const externalDir = mkdtempSync(
+			path.join(os.tmpdir(), 'remotion-deploy-site-symlink-target-'),
+		);
+		temporaryDirectories.push(externalDir);
+		const externalFile = path.join(externalDir, 'target.txt');
+		writeFileSync(externalFile, 'shared asset');
+
+		const validBundle = makeGeneratedBundle();
+		const directLink = path.join(validBundle, 'linked.txt');
+		symlinkSync(externalFile, directLink);
+		symlinkSync(directLink, path.join(validBundle, 'chained.txt'));
+		makeBundleSite({
+			directory: validBundle,
+			getBundle: () => Promise.resolve(validBundle),
+		});
+
+		const result = await deployGeneratedBundle({
+			bucketName,
+			siteName: 'deploy-site-file-symlink',
+		});
+		expect(result.stats.uploadedFiles).toBe(4);
+		expect(existsSync(validBundle)).toBe(false);
+		expect(existsSync(externalFile)).toBe(true);
+		expect(
+			new TextDecoder().decode(
+				readMockS3File({
+					bucketName,
+					region: 'ap-northeast-1',
+					key: 'sites/deploy-site-file-symlink/chained.txt',
+				})?.content,
+			),
+		).toBe('shared asset');
+
+		const directoryLinkBundle = makeGeneratedBundle();
+		mkdirSync(path.join(directoryLinkBundle, 'nested'));
+		symlinkSync(
+			externalDir,
+			path.join(directoryLinkBundle, 'nested', 'dir-link'),
+			'dir',
+		);
+		makeBundleSite({
+			directory: directoryLinkBundle,
+			getBundle: () => Promise.resolve(directoryLinkBundle),
+		});
+		await expect(
+			deployGeneratedBundle({
+				bucketName,
+				siteName: 'deploy-site-dir-symlink',
+			}),
+		).rejects.toThrow(
+			`The directory ${directoryLinkBundle} contains a symbolic link to a directory at nested/dir-link. Directory symbolic links are not supported when deploying a site.`,
+		);
+		expect(existsSync(directoryLinkBundle)).toBe(false);
+
+		const brokenLinkBundle = makeGeneratedBundle();
+		mkdirSync(path.join(brokenLinkBundle, 'nested'));
+		symlinkSync(
+			path.join(externalDir, 'missing.txt'),
+			path.join(brokenLinkBundle, 'nested', 'broken.txt'),
+		);
+		makeBundleSite({
+			directory: brokenLinkBundle,
+			getBundle: () => Promise.resolve(brokenLinkBundle),
+		});
+		await expect(
+			deployGeneratedBundle({
+				bucketName,
+				siteName: 'deploy-site-broken-symlink',
+			}),
+		).rejects.toMatchObject({
+			message: `The directory ${brokenLinkBundle} contains a broken symbolic link at nested/broken.txt. Broken symbolic links are not supported when deploying a site.`,
+			cause: expect.objectContaining({code: 'ENOENT'}),
+		});
+		expect(existsSync(brokenLinkBundle)).toBe(false);
+
+		const cycleBundle = makeGeneratedBundle();
+		const cycleNested = path.join(cycleBundle, 'nested');
+		mkdirSync(cycleNested);
+		const linkA = path.join(cycleNested, 'cycle-a');
+		const linkB = path.join(cycleNested, 'cycle-b');
+		symlinkSync(linkB, linkA);
+		symlinkSync(linkA, linkB);
+		makeBundleSite({
+			directory: cycleBundle,
+			getBundle: () => Promise.resolve(cycleBundle),
+		});
+		await expect(
+			deployGeneratedBundle({
+				bucketName,
+				siteName: 'deploy-site-cycle-symlink',
+			}),
+		).rejects.toMatchObject({
+			message: expect.stringContaining(
+				'Symbolic link cycles are not supported when deploying a site.',
+			),
+			cause: expect.objectContaining({code: 'ELOOP'}),
+		});
+		expect(existsSync(cycleBundle)).toBe(false);
+	});
+}

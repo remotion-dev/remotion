@@ -42,6 +42,7 @@ export const compose = async ({
 	onlyBackgroundClipText,
 	scale,
 	waitForPageResponsiveness,
+	onlyRoot,
 }: {
 	element: HTMLElement | SVGElement;
 	context: OffscreenCanvasRenderingContext2D;
@@ -51,6 +52,7 @@ export const compose = async ({
 	onlyBackgroundClipText: boolean;
 	scale: number;
 	waitForPageResponsiveness: (() => Promise<void>) | null;
+	onlyRoot: boolean;
 }) => {
 	const treeWalker = document.createTreeWalker(
 		element,
@@ -59,12 +61,6 @@ export const compose = async ({
 			: NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
 		getFilterFunction,
 	);
-	const {nextNode, skipChildren} = createPaintOrderTraversal({
-		treeWalker,
-		rootElement: element,
-		acceptNode: getFilterFunction,
-		onlyBackgroundClipText,
-	});
 	const transformStyleCache: TransformStyleCache = new WeakMap();
 	const isolatedElements = onlyBackgroundClipText
 		? new WeakSet<Element>()
@@ -72,6 +68,31 @@ export const compose = async ({
 				rootElement: element,
 				acceptNode: getFilterFunction,
 			});
+	if (onlyRoot) {
+		await walkOverNode({
+			node: element,
+			context,
+			logLevel,
+			parentRect,
+			internalState,
+			rootElement: element,
+			onlyBackgroundClipText,
+			scale,
+			waitForPageResponsiveness,
+			transformStyleCache,
+			isolatedElements,
+		});
+		return;
+	}
+
+	const {nextNode, skipChildren, takeEnteredPlane} = createPaintOrderTraversal({
+		treeWalker,
+		rootElement: element,
+		acceptNode: getFilterFunction,
+		onlyBackgroundClipText,
+		transformStyleCache,
+		isolatedElements,
+	});
 
 	// Skip to the first text node
 	if (onlyBackgroundClipText) {
@@ -82,10 +103,47 @@ export const compose = async ({
 	}
 
 	using treeWalkerClean = createTreeWalkerCleanupAfterChildren(treeWalker);
-	const {checkCleanUpAtBeginningOfIteration, addCleanup} = treeWalkerClean;
+	const {checkCleanUpAtBeginningOfIteration, cleanUpWithin, addCleanup} =
+		treeWalkerClean;
 
 	while (true) {
+		const plane = takeEnteredPlane();
+		if (plane) cleanUpWithin(plane.root);
 		checkCleanUpAtBeginningOfIteration();
+		if (plane && plane.clip.length > 0) {
+			const transform = context.getTransform();
+			context.save();
+			context.resetTransform();
+			for (const {from, to, inside} of plane.clip) {
+				const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+				const along = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+				const side =
+					(inside[0] - from[0]) * -along[1] + (inside[1] - from[1]) * along[0] >
+					0
+						? 1
+						: -1;
+				const across = [-along[1] * side, along[0] * side];
+				const seamOverlap = 0.5;
+				const x = (from[0] - parentRect.x) * scale - across[0] * seamOverlap;
+				const y = (from[1] - parentRect.y) * scale - across[1] * seamOverlap;
+				const far = 1e5;
+				context.beginPath();
+				context.moveTo(x - along[0] * far, y - along[1] * far);
+				context.lineTo(x + along[0] * far, y + along[1] * far);
+				context.lineTo(
+					x + (along[0] + across[0]) * far,
+					y + (along[1] + across[1]) * far,
+				);
+				context.lineTo(
+					x + (across[0] - along[0]) * far,
+					y + (across[1] - along[1]) * far,
+				);
+				context.clip();
+			}
+
+			context.setTransform(transform);
+			addCleanup(treeWalker.currentNode, () => context.restore());
+		}
 
 		const val = await walkOverNode({
 			node: treeWalker.currentNode,

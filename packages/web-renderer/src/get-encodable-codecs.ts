@@ -22,7 +22,7 @@ export type GetEncodableVideoCodecsOptions = {
 };
 
 export type GetEncodableAudioCodecsOptions = {
-	audioBitrate?: number | WebRendererQuality;
+	audioBitrate?: number | WebRendererQuality | Quality;
 };
 
 export const getEncodableVideoCodecs = async (

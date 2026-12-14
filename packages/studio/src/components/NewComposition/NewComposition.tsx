@@ -1,5 +1,5 @@
 import type * as Codemods from '@remotion/codemods';
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import {
 	getOpenTimelineFrameRate,
 	type PrepareOpenTimelineImportRequest,
@@ -57,7 +57,7 @@ import {NewCompDuration} from './NewCompDuration';
 import {RemotionInput} from './RemInput';
 import {ValidationMessage} from './ValidationMessage';
 
-const {sortItemsByCommitOrder} = CanvasInternals;
+const {sortItemsByCommitOrder} = EditorInternals;
 
 type ClientTimelineGenerator = typeof Codemods.generateOpenTimelineComposition;
 

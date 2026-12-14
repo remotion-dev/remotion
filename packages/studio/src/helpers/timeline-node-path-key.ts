@@ -1,10 +1,10 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import {stringifySequenceExpandedRowKey} from '@remotion/studio-shared';
 import {Internals} from 'remotion';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 
-export const {timelineSequenceNodePathToKey}: typeof CanvasInternals =
-	CanvasInternals;
+export const {timelineSequenceNodePathToKey}: typeof EditorInternals =
+	EditorInternals;
 
 export const timelineNodePathInfoToKey = (info: SequenceNodePathInfo): string =>
 	[

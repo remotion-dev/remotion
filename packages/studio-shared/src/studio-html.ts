@@ -1,4 +1,4 @@
-import type {LogLevel, StaticFile} from 'remotion';
+import type {AudioContextMode, LogLevel, StaticFile} from 'remotion';
 import {Internals, VERSION} from 'remotion';
 import type {GitSource} from './git-source';
 import type {PackageManager} from './package-manager';
@@ -28,7 +28,7 @@ export type StudioHtmlOptions = {
 	completedClientRenders?: unknown | null;
 	numberOfAudioTags: number;
 	audioLatencyHint: AudioContextLatencyCategory;
-	experimentalKeepAudioContextAlive: boolean;
+	audioContextMode: AudioContextMode;
 	sampleRate: number | null;
 	publicFiles: StaticFile[];
 	publicFolderExists: string | null;
@@ -74,7 +74,7 @@ export const studioHtml = ({
 	installedDependencies,
 	packageManager,
 	audioLatencyHint,
-	experimentalKeepAudioContextAlive,
+	audioContextMode,
 	sampleRate,
 	logLevel,
 	mode,
@@ -179,7 +179,7 @@ export const studioHtml = ({
 		${startupErrorHtml}
 		<script>window.remotion_numberOfAudioTags = ${numberOfAudioTags};</script>
 		<script>window.remotion_audioLatencyHint = "${audioLatencyHint}";</script>
-		<script>window.remotion_experimentalKeepAudioContextAlive = ${experimentalKeepAudioContextAlive};</script>
+		<script>window.remotion_audioContextMode = ${JSON.stringify(audioContextMode)};</script>
 		<script>window.remotion_sampleRate = window.remotion_sampleRate ?? ${sampleRate};</script>
 		<script>window.remotion_previewSampleRate = ${sampleRate};</script>
 		${mode === 'dev' ? `<script>window.remotion_logLevel = "${logLevel}";</script>` : ''}

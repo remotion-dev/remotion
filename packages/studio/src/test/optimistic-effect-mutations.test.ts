@@ -1,8 +1,10 @@
-import {afterEach, expect, test} from 'bun:test';
+import {afterEach, beforeEach, expect, test} from 'bun:test';
 import type {
+	ApiRoutes,
 	DeleteEffectRequest,
 	DuplicateEffectRequest,
 	SaveEffectPropsRequest,
+	UndoRequest,
 } from '@remotion/studio-shared';
 import {optimisticUpdateForEffectPropStatuses} from '@remotion/studio-shared';
 import type {
@@ -12,15 +14,18 @@ import type {
 	SequencePropsSubscriptionKey,
 } from 'remotion';
 import {Internals} from 'remotion';
-import {enqueueStudioSourceMutation} from '../helpers/enqueue-studio-source-mutation';
-import {
-	clearOptimisticEffectHistory,
-	getOptimisticEffectHistorySnapshot,
-} from '../helpers/optimistic-effect-mutations';
+import {enqueueStudioSourceMutation as enqueueSourceMutation} from '../helpers/enqueue-studio-source-mutation';
+import {clearOptimisticEffectHistory} from '../helpers/optimistic-effect-mutations';
 import {
 	attachOptimisticEffectPropHistory,
 	createOptimisticEffectPropUpdate,
 } from '../helpers/optimistic-effect-props';
+import {
+	getConfirmedSourceHistory,
+	getSourceHistoryView,
+	receiveSourceHistory,
+	startSourceHistorySession,
+} from '../helpers/source-history';
 import {waitForSourceMutationQueue} from '../helpers/source-mutation-queue';
 
 const nodePath: SequencePropsSubscriptionKey = {
@@ -54,8 +59,77 @@ const duplicate = (effectIndex: number): DuplicateEffectRequest => [
 	},
 ];
 
+const emptyHistory = {
+	revision: 0,
+	lastEditRevision: 0,
+	lastEditId: null,
+	undo: [],
+	redo: [],
+};
+beforeEach(() => {
+	startSourceHistorySession({...emptyHistory, sessionId: crypto.randomUUID()});
+});
+
+const enqueueStudioSourceMutation = <Endpoint extends keyof ApiRoutes, T>(
+	endpoint: Endpoint,
+	body: ApiRoutes[Endpoint]['Request'],
+	run: (rebasedBody: unknown) => Promise<T>,
+) =>
+	enqueueSourceMutation(
+		endpoint,
+		body,
+		async (rebasedBody, _guard, operationId) => {
+			const result = await run(rebasedBody);
+			if (operationId === null) return result;
+			const previous = getConfirmedSourceHistory();
+			const revision = previous.revision + 1;
+			if (endpoint === '/api/undo' || endpoint === '/api/redo') {
+				const from = endpoint === '/api/undo' ? 'undo' : 'redo';
+				const to = from === 'undo' ? 'redo' : 'undo';
+				const target = previous[from].at(-1);
+				if (
+					!target ||
+					target.id !== (rebasedBody as UndoRequest).expectedEntryId
+				) {
+					throw new Error(
+						'The requested history entry is no longer available.',
+					);
+				}
+
+				receiveSourceHistory({
+					...previous,
+					revision,
+					[from]: previous[from].slice(0, -1),
+					[to]: [...previous[to], {...target, order: revision, operationId}],
+				});
+			} else {
+				receiveSourceHistory({
+					...previous,
+					revision,
+					lastEditRevision: revision,
+					lastEditId: operationId,
+					undo: [
+						...previous.undo,
+						{id: operationId, operationId, order: revision},
+					],
+					redo: [],
+				});
+			}
+
+			return result;
+		},
+	);
+
+const replay = <T>(direction: 'undo' | 'redo', run: () => Promise<T>) =>
+	enqueueStudioSourceMutation(
+		direction === 'undo' ? '/api/undo' : '/api/redo',
+		{expectedEntryId: getSourceHistoryView()[direction].at(-1)!.id},
+		run,
+	);
+
 afterEach(async () => {
 	await waitForSourceMutationQueue();
+	startSourceHistorySession({...emptyHistory, sessionId: null});
 	clearOptimisticEffectHistory();
 	Internals.OptimisticEffects.clear();
 });
@@ -116,40 +190,28 @@ test('serializes effect identities through deletion, duplication, property edits
 			return {canUpdate: true};
 		},
 	);
-	const undoProperty = enqueueStudioSourceMutation(
-		'/api/undo',
-		{},
-		async () => {
-			calls.push('undo-property');
-			return {success: true, nodePathMutation: null};
-		},
-	);
+	const undoProperty = replay('undo', async () => {
+		calls.push('undo-property');
+		return {success: true, nodePathMutation: null};
+	});
 	expect(
 		Internals.OptimisticEffects.getItems(nodePath, null).map(
 			(item) => item.definition.label,
 		),
 	).toEqual(['duotone', 'duotone']);
-	const undoDuplicate = enqueueStudioSourceMutation(
-		'/api/undo',
-		{},
-		async () => {
-			calls.push('undo-duplicate');
-			return success('queue-undo');
-		},
-	);
+	const undoDuplicate = replay('undo', async () => {
+		calls.push('undo-duplicate');
+		return success('queue-undo');
+	});
 	expect(
 		Internals.OptimisticEffects.getItems(nodePath, null).map(
 			(item) => item.definition.label,
 		),
 	).toEqual(['duotone']);
-	const redoDuplicate = enqueueStudioSourceMutation(
-		'/api/redo',
-		{},
-		async () => {
-			calls.push('redo-duplicate');
-			return success('queue-redo');
-		},
-	);
+	const redoDuplicate = replay('redo', async () => {
+		calls.push('redo-duplicate');
+		return success('queue-redo');
+	});
 	expect(
 		Internals.OptimisticEffects.getItems(nodePath, null).map(
 			(item) => item.definition.label,
@@ -213,20 +275,12 @@ test('failed inserts cancel dependent edits and undo without cancelling independ
 			throw new Error('Dependent request must not reach the server');
 		},
 	);
-	const undoDependent = enqueueStudioSourceMutation(
-		'/api/undo',
-		{},
-		async () => {
-			throw new Error('Undo must not target an older successful server edit');
-		},
-	);
-	const redoDependent = enqueueStudioSourceMutation(
-		'/api/redo',
-		{},
-		async () => {
-			throw new Error('Redo must not target an unrelated server edit');
-		},
-	);
+	const undoDependent = replay('undo', async () => {
+		throw new Error('Undo must not target an older successful server edit');
+	});
+	const redoDependent = replay('redo', async () => {
+		throw new Error('Redo must not target an unrelated server edit');
+	});
 	const independent = enqueueStudioSourceMutation(
 		'/api/duplicate-effect',
 		duplicate(3),
@@ -256,12 +310,12 @@ test('failed inserts cancel dependent edits and undo without cancelling independ
 			(item) => item.definition.label,
 		),
 	).toEqual(['exposure', 'duotone', 'duotone']);
-	expect(getOptimisticEffectHistorySnapshot().canUndo).toBe(true);
+	expect(getSourceHistoryView().undo).toHaveLength(1);
 });
 
 test('no-op effect responses do not add a local undo entry', async () => {
 	Internals.OptimisticEffects.getItems(nodePath, [definition('exposure')]);
-	await enqueueStudioSourceMutation(
+	await enqueueSourceMutation(
 		'/api/reorder-effect',
 		{
 			fileName: nodePath.absolutePath,
@@ -272,8 +326,8 @@ test('no-op effect responses do not add a local undo entry', async () => {
 		},
 		async () => ({success: true, nodePathMutation: null}),
 	);
-	expect(getOptimisticEffectHistorySnapshot().canUndo).toBe(null);
-	expect(getOptimisticEffectHistorySnapshot().canRedo).toBe(null);
+	expect(getSourceHistoryView().undo).toHaveLength(0);
+	expect(getSourceHistoryView().redo).toHaveLength(0);
 	expect(
 		Internals.OptimisticEffects.getItems(nodePath, null).map(
 			(item) => item.definition.label,
@@ -308,10 +362,8 @@ test('undoing independent edits rebases over earlier failed insertions and delet
 				return success(`independent-${failedAction}`);
 			},
 		);
-		const undoIndependent = enqueueStudioSourceMutation(
-			'/api/undo',
-			{},
-			async () => success(`independent-undo-${failedAction}`),
+		const undoIndependent = replay('undo', async () =>
+			success(`independent-undo-${failedAction}`),
 		);
 		const results = Promise.allSettled([first, independent, undoIndependent]);
 		reject(new Error('Injected write failure'));
@@ -376,7 +428,7 @@ test('queued property undo stays visible when the earlier save response arrives'
 	const held = new Promise<void>((resolve) => {
 		release = resolve;
 	});
-	const request = attachOptimisticEffectPropHistory(
+	const request = attachOptimisticEffectPropHistory<SaveEffectPropsRequest>(
 		{
 			fileName: nodePath.absolutePath,
 			sequenceNodePath: nodePath,
@@ -410,7 +462,7 @@ test('queued property undo stays visible when the earlier save response arrives'
 			};
 		},
 	).then((response) => update.applyResponse(previous, response));
-	const undone = enqueueStudioSourceMutation('/api/undo', {}, async () => ({
+	const undone = replay('undo', async () => ({
 		success: true,
 		nodePathMutation: null,
 	}));
@@ -422,7 +474,7 @@ test('queued property undo stays visible when the earlier save response arrives'
 	expect(
 		Internals.OptimisticEffects.getPropStatuses(nodePath, item.id)?.amount,
 	).toMatchObject({status: 'static', codeValue: 1});
-	const redone = enqueueStudioSourceMutation('/api/redo', {}, async () => ({
+	const redone = replay('redo', async () => ({
 		success: true,
 		nodePathMutation: null,
 	}));
@@ -463,7 +515,7 @@ test('undo and redo rebase a group reorder without replaying an earlier failed m
 			return success('independent-reorder');
 		},
 	);
-	const undone = enqueueStudioSourceMutation('/api/undo', {}, async () =>
+	const undone = replay('undo', async () =>
 		success('independent-undo-reorder'),
 	);
 	const results = Promise.allSettled([failed, independent, undone]);
@@ -480,7 +532,7 @@ test('undo and redo rebase a group reorder without replaying an earlier failed m
 		'independent-reorder',
 		'independent-undo-reorder',
 	]);
-	const redone = enqueueStudioSourceMutation('/api/redo', {}, async () =>
+	const redone = replay('redo', async () =>
 		success('independent-redo-reorder'),
 	);
 	const expected = [original[2], original[0], original[1], original[3]].map(
@@ -534,7 +586,7 @@ test('external edits cancel only the affected file, including queued undo and la
 			},
 		);
 		const dependentResult = dependent.catch((error: Error) => error.message);
-		const undo = enqueueStudioSourceMutation('/api/undo', {}, () => {
+		const undo = replay('undo', () => {
 			calls.push('stale-undo');
 			return Promise.resolve(success('must-not-undo'));
 		});
@@ -588,25 +640,23 @@ test('external edits cancel only the affected file, including queued undo and la
 		expect(
 			Internals.OptimisticEffects.get(otherNode)?.persistedItems,
 		).toHaveLength(2);
-		const undone = enqueueStudioSourceMutation('/api/undo', {}, () =>
+		const undone = replay('undo', () =>
 			Promise.resolve(success('other-file-undo')),
 		);
 		expect(Internals.OptimisticEffects.getItems(otherNode, null)).toHaveLength(
 			1,
 		);
 		await undone;
-		await enqueueStudioSourceMutation('/api/redo', {}, () =>
-			Promise.resolve(success('other-file-redo')),
-		);
+		await replay('redo', () => Promise.resolve(success('other-file-redo')));
 		await enqueueStudioSourceMutation(
 			'/api/duplicate-effect',
 			duplicate(0),
 			() => Promise.resolve(success('new-primary-duplicate')),
 		);
-		await enqueueStudioSourceMutation('/api/undo', {}, () =>
+		await replay('undo', () =>
 			Promise.resolve(success('undo-primary-duplicate')),
 		);
-		await enqueueStudioSourceMutation('/api/undo', {}, () =>
+		await replay('undo', () =>
 			Promise.resolve(success('undo-other-duplicate')),
 		);
 		expect(Internals.OptimisticEffects.getItems(otherNode, null)).toHaveLength(
@@ -623,7 +673,7 @@ test('external edits cancel only the affected file, including queued undo and la
 		expect(Internals.OptimisticEffects.getItems(otherNode, null)).toHaveLength(
 			1,
 		);
-		const redoOther = enqueueStudioSourceMutation('/api/redo', {}, () =>
+		const redoOther = replay('redo', () =>
 			Promise.resolve(success('redo-unaffected-file')),
 		);
 		expect(Internals.OptimisticEffects.getItems(otherNode, null)).toHaveLength(
@@ -653,25 +703,31 @@ test('animated paste and duplication preserve keyframes through settlement', asy
 		output: 'linear' as const,
 		posterize: 2,
 	};
-	const pasted = captureOptimisticEffectMutation('/api/paste-effects', {
-		type: 'effects-additive',
-		targetSequenceNodePath: nodePath,
-		effects: [
-			{
-				callee: 'brightness',
-				importPath: '@remotion/effects/brightness',
-				params: {amount: param},
-			},
-		],
-		insertAtIndices: null,
-	});
+	const pasted = captureOptimisticEffectMutation(
+		'/api/paste-effects',
+		{
+			type: 'effects-additive',
+			targetSequenceNodePath: nodePath,
+			effects: [
+				{
+					callee: 'brightness',
+					importPath: '@remotion/effects/brightness',
+					params: {amount: param},
+				},
+			],
+			insertAtIndices: null,
+		},
+		'paste',
+	);
 	const copied = captureOptimisticEffectMutation(
 		'/api/duplicate-effect',
 		duplicate(0),
+		'duplicate',
 	);
 	await pasted.prepare();
 	const expected = {
 		status: 'keyframed' as const,
+		keyframeSyntax: 'expression' as const,
 		interpolationFunction: param.interpolationFunction,
 		keyframes: param.keyframes,
 		easing: param.easing,
@@ -726,4 +782,52 @@ test('animated paste and duplication preserve keyframes through settlement', asy
 		expect(read(index)).toMatchObject({props: {amount: expected}});
 	for (const item of Internals.OptimisticEffects.getItems(nodePath, null))
 		expect(item.propStatuses?.amount).toBeUndefined();
+});
+
+test('a pending pre-compose check keeps the redo stack available', async () => {
+	const request = {
+		nodes: [{fileName: nodePath.absolutePath, nodePath: nodePath.nodePath}],
+		compositionFile: '/project/Root.tsx',
+		compositionId: 'Main',
+		existingCompositionIds: ['Main'],
+		metadata: {width: 1280, height: 720, fps: 30, durationInFrames: 60},
+	};
+	await enqueueStudioSourceMutation(
+		'/api/precompose-jsx-nodes',
+		{...request, mode: 'edit', name: null},
+		() =>
+			Promise.resolve({
+				success: true,
+				canPrecompose: true,
+				nodePathMutation: null,
+			}),
+	);
+	await replay('undo', () =>
+		Promise.resolve({success: true, nodePathMutation: null}),
+	);
+	const [entry] = getSourceHistoryView().redo;
+	expect(entry).toBeDefined();
+
+	let release = () => {};
+	const held = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	const check = enqueueStudioSourceMutation(
+		'/api/precompose-jsx-nodes',
+		{...request, mode: 'check'},
+		async () => {
+			await held;
+			return {success: true, canPrecompose: true, nodePathMutation: null};
+		},
+	);
+	const pendingView = getSourceHistoryView();
+	const redone = replay('redo', () =>
+		Promise.resolve({success: true, nodePathMutation: null}),
+	);
+	release();
+	expect(pendingView.undo).toHaveLength(0);
+	expect(pendingView.redo.map(({id}) => id)).toEqual([entry.id]);
+	await Promise.all([check, redone]);
+	expect(getSourceHistoryView().undo.map(({id}) => id)).toEqual([entry.id]);
+	expect(getSourceHistoryView().redo).toHaveLength(0);
 });

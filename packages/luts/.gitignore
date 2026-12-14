@@ -1,0 +1,4 @@
+# The .cube files for the previews and the TypeScript modules in src/generated
+# are produced by generate.ts and are not committed.
+/generated
+/src/generated

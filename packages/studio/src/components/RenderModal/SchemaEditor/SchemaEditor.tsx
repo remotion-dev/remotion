@@ -1,7 +1,7 @@
 import React from 'react';
 import {useZodIfPossible} from '../../get-zod-if-possible';
 import {VERTICAL_SCROLLBAR_CLASSNAME} from '../../Menu/is-menu-item';
-import {getSchemaEditorRootInset} from './Fieldset';
+import {SCHEMA_EDITOR_FIELDSET_PADDING} from './Fieldset';
 import {TopLevelZodValue, type SchemaErrorMode} from './SchemaErrorMessages';
 import {defaultPropsEditorScrollableAreaRef} from './scroll-to-default-props-path';
 import type {AnyZodSchema} from './zod-schema-type';
@@ -33,7 +33,7 @@ const getContainerStyle = ({
 		return base;
 	}
 
-	const rootInset = getSchemaEditorRootInset(contentInset);
+	const rootInset = Math.max(0, contentInset - SCHEMA_EDITOR_FIELDSET_PADDING);
 
 	return {
 		...base,

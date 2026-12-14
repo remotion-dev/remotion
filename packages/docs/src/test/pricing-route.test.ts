@@ -1,12 +1,8 @@
 import {expect, test} from 'bun:test';
-import type {RouteWithSrc} from '@vercel/routing-utils';
 import middleware, {config as middlewareConfig} from '../../middleware';
-import {config} from '../../vercel';
+import {getHostRoutes} from './get-host-routes';
 
-const sourceRoutes = config.routes?.filter(
-	(route): route is RouteWithSrc =>
-		'src' in route && typeof route.src === 'string',
-);
+const sourceRoutes = getHostRoutes('www.remotion.dev');
 
 test.each(['/pricing', '/pricing/'])(
 	'%s bypasses documentation middleware redirects',

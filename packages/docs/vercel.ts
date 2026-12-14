@@ -2,6 +2,12 @@ import {routes, type VercelConfig} from '@vercel/config/v1';
 import {getTransformedRoutes} from '@vercel/routing-utils';
 
 const accountOrigin = 'https://www.remotion.pro';
+const apexHost = {type: 'host' as const, value: 'remotion\\.dev'};
+const mcpPaths = [
+	'/mcp',
+	'/.well-known/oauth-protected-resource/mcp',
+	'/.well-known/oauth-authorization-server',
+];
 const accountHosts = [
 	{
 		type: 'host' as const,
@@ -27,6 +33,7 @@ const accountPaths = [
 	'/magic-link',
 	'/change-email',
 	'/api/:path*',
+	...mcpPaths,
 ];
 
 const browserStudioIsolationHeaders = [
@@ -56,6 +63,10 @@ const siteConfig: VercelConfig = {
 			browserStudioAssetHeaders,
 		),
 		routes.header('/_raw/docs/(.*).md', [
+			{key: 'Content-Type', value: 'text/plain; charset=utf-8'},
+			{key: 'Vary', value: 'Accept'},
+		]),
+		routes.header('/_raw/effects/(.*).md', [
 			{key: 'Content-Type', value: 'text/plain; charset=utf-8'},
 			{key: 'Vary', value: 'Accept'},
 		]),
@@ -93,7 +104,7 @@ const siteConfig: VercelConfig = {
 		...['/new', '/new/', '/new.html', '/new/index.html'].map((source) =>
 			routes.header(source, [{key: 'Cache-Control', value: 'no-store'}]),
 		),
-		// The Vibe Code editor compiles with the browser bundler, which needs
+		// The SDK Starter editor compiles with the browser bundler, which needs
 		// cross-origin isolation for the editor, its preview iframe and the
 		// compiler worker.
 		routes.header('/experimental_sdk(.*)', browserStudioIsolationHeaders),
@@ -110,6 +121,11 @@ const siteConfig: VercelConfig = {
 		]),
 	],
 	rewrites: [
+		...mcpPaths.map((source) => ({
+			source,
+			destination: `${accountOrigin}${source}`,
+			has: [apexHost],
+		})),
 		{
 			source: '/portal-sitemap.xml',
 			destination: `${accountOrigin}/sitemap.xml`,
@@ -163,6 +179,13 @@ const siteConfig: VercelConfig = {
 		})),
 	],
 	redirects: [
+		// Keep the MCP resource on its original host so clients preserve their
+		// Authorization header. The apex project domain must serve this deployment.
+		routes.redirect(
+			'/:path((?!mcp/?$|\\.well-known/oauth-protected-resource/mcp/?$|\\.well-known/oauth-authorization-server/?$).*)',
+			'https://www.remotion.dev/:path',
+			{permanent: true, has: [apexHost]},
+		),
 		...accountPaths
 			.filter((source) => source !== '/pricing')
 			.map((source) => {
@@ -174,9 +197,106 @@ const siteConfig: VercelConfig = {
 			}),
 		routes.redirect('/sitemap', '/sitemap.xml', {permanent: true}),
 		...[
+			['/enterprise', '/docs/license/enterprise'],
+			['/resellers', '/docs/license/resellers'],
 			['/opentimeline', '/docs/opentimeline'],
+			['/markers', '/docs/studio/markers'],
 			['/docs/import-opentimeline', '/docs/opentimeline/import'],
 			['/docs/export-opentimeline', '/docs/opentimeline/export'],
+			['/docs/elements/why', '/docs/elements'],
+			['/docs/elements/finding', '/docs/elements/using'],
+			[
+				'/docs/sdk/get-canvas-keyframe-change-override',
+				'/docs/sdk/get-editor-keyframe-change-optimistic-value',
+			],
+			[
+				'/docs/sdk/create-canvas-controller',
+				'/docs/sdk/create-editor-controller',
+			],
+			[
+				'/docs/sdk/create-canvas-hover-controller',
+				'/docs/sdk/create-editor-hover-controller',
+			],
+			[
+				'/docs/sdk/create-canvas-selection-controller',
+				'/docs/sdk/create-editor-selection-controller',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-change-optimistic-value',
+				'/docs/sdk/get-editor-keyframe-change-optimistic-value',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-display-frame',
+				'/docs/sdk/get-editor-keyframe-display-frame',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-easing-change',
+				'/docs/sdk/get-editor-keyframe-easing-change',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-easing-segments',
+				'/docs/sdk/get-editor-keyframe-easing-segments',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-settings-change',
+				'/docs/sdk/get-editor-keyframe-settings-change',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-settings',
+				'/docs/sdk/get-editor-keyframe-settings',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-source-frame',
+				'/docs/sdk/get-editor-keyframe-source-frame',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-toggle',
+				'/docs/sdk/get-editor-keyframe-toggle',
+			],
+			[
+				'/docs/sdk/get-canvas-keyframe-value-change',
+				'/docs/sdk/get-editor-keyframe-value-change',
+			],
+			['/docs/sdk/get-canvas-keyframes', '/docs/sdk/get-editor-keyframes'],
+			[
+				'/docs/sdk/get-canvas-prop-value-at-frame',
+				'/docs/sdk/get-editor-prop-value-at-frame',
+			],
+			[
+				'/docs/sdk/get-canvas-selection-item-key',
+				'/docs/sdk/get-editor-selection-item-key',
+			],
+			[
+				'/docs/sdk/get-canvas-sequence-node-path-info',
+				'/docs/sdk/get-editor-sequence-node-path-info',
+			],
+			[
+				'/docs/sdk/get-canvas-sequence-reorder-insertion-index',
+				'/docs/sdk/get-editor-sequence-reorder-insertion-index',
+			],
+			[
+				'/docs/sdk/get-canvas-sequence-reorder-selection',
+				'/docs/sdk/get-editor-sequence-reorder-selection',
+			],
+			[
+				'/docs/sdk/get-canvas-sequence-source-location',
+				'/docs/sdk/get-editor-sequence-source-location',
+			],
+			[
+				'/docs/sdk/start-canvas-keyframe-drag',
+				'/docs/sdk/start-editor-keyframe-drag',
+			],
+			['/docs/sdk/use-canvas-controller', '/docs/sdk/use-editor-controller'],
+			[
+				'/docs/browser-bundler/create-browser-composition-observer',
+				'/docs/browser-bundler/create-browser-bundle-runtime',
+			],
+			['/docs/sdk/use-canvas-hover', '/docs/sdk/use-editor-hover'],
+			['/docs/sdk/use-canvas-selection', '/docs/sdk/use-editor-selection'],
+			[
+				'/docs/sdk/use-canvas-sequence-hover',
+				'/docs/sdk/use-editor-sequence-hover',
+			],
 		].flatMap(([source, destination]) => [
 			routes.redirect(source, destination, {permanent: true}),
 			routes.redirect(`${source}/`, destination, {permanent: true}),
@@ -230,12 +350,16 @@ const siteConfig: VercelConfig = {
 		routes.redirect('/docs/audio/muting.md', '/docs/audio/volume.md#muting', {
 			permanent: true,
 		}),
-		routes.redirect('/docs/studio/creating-elements', '/docs/elements', {
-			permanent: true,
-		}),
-		routes.redirect('/docs/studio/creating-elements.md', '/docs/elements.md', {
-			permanent: true,
-		}),
+		routes.redirect(
+			'/docs/studio/creating-elements',
+			'/docs/elements/creating',
+			{permanent: true},
+		),
+		routes.redirect(
+			'/docs/studio/creating-elements.md',
+			'/docs/elements/creating.md',
+			{permanent: true},
+		),
 		routes.redirect(
 			'/docs/studio/element-libraries',
 			'/docs/elements/libraries',
@@ -283,10 +407,10 @@ const siteConfig: VercelConfig = {
 			permanent: true,
 		}),
 		routes.redirect('/experimental_new', '/new', {permanent: true}),
-		routes.redirect('/elements/guidelines', '/docs/elements', {
+		routes.redirect('/elements/guidelines', '/docs/elements/creating', {
 			permanent: true,
 		}),
-		routes.redirect('/elements/guidelines.md', '/docs/elements.md', {
+		routes.redirect('/elements/guidelines.md', '/docs/elements/creating.md', {
 			permanent: true,
 		}),
 		routes.redirect('/elements/contributing', '/docs/contributing/elements', {
@@ -368,7 +492,7 @@ const siteConfig: VercelConfig = {
 			{permanent: false},
 		),
 		routes.redirect('/skia', '/docs/skia', {permanent: false}),
-		routes.redirect('/webmcp', '/docs/ai/webmcp', {permanent: false}),
+		routes.redirect('/webmcp', '/docs/agents/webmcp', {permanent: false}),
 		routes.redirect('/gif', '/docs/gif', {permanent: false}),
 		routes.redirect('/gsap', '/docs/gsap', {permanent: false}),
 		routes.redirect('/lottie', '/docs/lottie', {permanent: false}),
@@ -495,50 +619,38 @@ const siteConfig: VercelConfig = {
 		routes.redirect('/links', 'https://linktr.ee/remotion', {
 			permanent: false,
 		}),
-		routes.redirect(
-			'/contributing',
-			'https://www.remotion.dev/docs/contributing',
-			{permanent: false},
-		),
-		routes.redirect('/resources', 'https://www.remotion.dev/docs/resources', {
+		routes.redirect('/contributing', '/docs/contributing', {permanent: false}),
+		routes.redirect('/resources', '/docs/resources', {
 			permanent: false,
 		}),
-		routes.redirect('/rive', 'https://www.remotion.dev/docs/rive', {
+		routes.redirect('/rive', '/docs/rive', {
 			permanent: false,
 		}),
-		routes.redirect('/zod-types', 'https://www.remotion.dev/docs/zod-types', {
+		routes.redirect('/zod-types', '/docs/zod-types', {
 			permanent: false,
 		}),
-		routes.redirect('/cloudrun', 'https://www.remotion.dev/docs/cloudrun', {
+		routes.redirect('/cloudrun', '/docs/cloudrun', {
 			permanent: false,
 		}),
-		routes.redirect(
-			'/layout-utils',
-			'https://www.remotion.dev/docs/layout-utils',
-			{permanent: false},
-		),
-		routes.redirect(
-			'/animation-utils',
-			'https://www.remotion.dev/docs/animation-utils',
-			{permanent: false},
-		),
-		routes.redirect('/get-help', 'https://www.remotion.dev/docs/get-help', {
+		routes.redirect('/layout-utils', '/docs/layout-utils', {permanent: false}),
+		routes.redirect('/animation-utils', '/docs/animation-utils', {
 			permanent: false,
 		}),
-		routes.redirect('/help', 'https://www.remotion.dev/docs/get-help', {
+		routes.redirect('/get-help', '/docs/get-help', {
 			permanent: false,
 		}),
-		routes.redirect(
-			'/ask-in-public',
-			'https://www.remotion.dev/docs/ask-in-public',
-			{permanent: false},
-		),
-		routes.redirect('/native', 'https://remotion.dev/docs/react-native', {
+		routes.redirect('/help', '/docs/get-help', {
+			permanent: false,
+		}),
+		routes.redirect('/ask-in-public', '/docs/ask-in-public', {
+			permanent: false,
+		}),
+		routes.redirect('/native', '/docs/react-native', {
 			permanent: false,
 		}),
 		routes.redirect(
 			'/docs/parametrized-rendering',
-			'https://www.remotion.dev/docs/parameterized-rendering',
+			'/docs/parameterized-rendering',
 			{permanent: false},
 		),
 		routes.redirect(
@@ -555,18 +667,14 @@ const siteConfig: VercelConfig = {
 			permanent: false,
 		}),
 		routes.redirect('/bun', '/docs/bun', {permanent: false}),
-		routes.redirect('/transitions', '/docs/transitioning', {
-			permanent: false,
-		}),
-		routes.redirect('/effects', '/docs/effects', {permanent: false}),
 		routes.redirect('/color-correction', '/docs/color-correction', {
 			permanent: false,
 		}),
 		routes.redirect('/design-systems', '/docs/design-systems', {
 			permanent: false,
 		}),
-		routes.redirect('/skills', '/docs/ai/skills', {permanent: false}),
-		routes.redirect('/plugins', '/docs/ai/plugins', {permanent: false}),
+		routes.redirect('/skills', '/docs/agents/skills', {permanent: false}),
+		routes.redirect('/plugins', '/docs/agents/plugins', {permanent: false}),
 		routes.redirect(
 			'/codex',
 			'https://chatgpt.com/plugins/plugins~Plugin_efd07789186881918253a50acfc32762?open_in_codex',
@@ -680,7 +788,7 @@ const siteConfig: VercelConfig = {
 		),
 		routes.redirect(
 			'/discord-blue-badges',
-			'https://github.com/remotion-dev/business/issues/347',
+			'https://github.com/remotion-dev/sales/issues/1408#issuecomment-7218115955',
 			{permanent: false},
 		),
 		routes.redirect(
@@ -726,6 +834,8 @@ const siteConfig: VercelConfig = {
 		routes.redirect('/dpa.pdf', '/docs/dpa.pdf', {permanent: true}),
 		routes.redirect('/dpia', '/docs/dpia', {permanent: true}),
 		routes.redirect('/dpia.pdf', '/docs/dpia.pdf', {permanent: true}),
+		routes.redirect('/w8ben-e', '/docs/w8ben-e', {permanent: true}),
+		routes.redirect('/w9', '/docs/w8ben-e', {permanent: true}),
 		routes.redirect('/docs/license/terms', '/docs/terms', {permanent: true}),
 		routes.redirect('/docs/license/privacy', '/docs/privacy', {
 			permanent: true,
@@ -760,9 +870,6 @@ const siteConfig: VercelConfig = {
 			'/docs/accessibility/dev.md',
 			{permanent: true},
 		),
-		routes.redirect('/docs/ai/claude-code', '/docs/ai/coding-agents', {
-			permanent: false,
-		}),
 	],
 };
 
@@ -771,6 +878,26 @@ const transformed = getTransformedRoutes({headers, redirects, rewrites});
 if (transformed.error) {
 	throw new Error(transformed.error.message);
 }
+
+transformed.routes?.unshift({
+	src: '^/mcp/?$',
+	methods: ['GET'],
+	has: accountHosts,
+	missing: [
+		{
+			type: 'header',
+			key: 'accept',
+			value:
+				'.*[tT][eE][xX][tT]/[eE][vV][eE][nN][tT]-[sS][tT][rR][eE][aA][mM].*',
+		},
+	],
+	status: 307,
+	headers: {
+		Location: 'https://www.remotion.dev/docs/license/mcp',
+		'Cache-Control': 'private, no-store',
+		Vary: 'Accept',
+	},
+});
 
 export const config = {
 	// Vercel extracts these commands before evaluating this file; keep them literal
@@ -789,7 +916,15 @@ export const config = {
 							type: 'request.headers',
 							op: 'set',
 							target: {key: 'x-remotion-public-origin'},
-							args: 'https://www.remotion.dev',
+							args:
+								'has' in route &&
+								route.has?.some(
+									(condition) =>
+										condition.type === 'host' &&
+										condition.value === apexHost.value,
+								)
+									? 'https://remotion.dev'
+									: 'https://www.remotion.dev',
 						},
 					],
 				}

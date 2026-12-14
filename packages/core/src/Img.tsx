@@ -1,4 +1,5 @@
 import React, {
+	forwardRef,
 	useCallback,
 	useContext,
 	useLayoutEffect,
@@ -11,6 +12,7 @@ import type {ImageFit} from './calculate-image-fit.js';
 import {CanvasImage} from './canvas-image/index.js';
 import type {
 	CanvasImageCanvasProps,
+	CanvasImagePrivateProps,
 	CanvasImageProps,
 } from './canvas-image/props.js';
 import type {SequenceControls} from './CompositionManager.js';
@@ -86,8 +88,12 @@ type Expected = Omit<
 	'onError' | 'src' | 'crossOrigin' | 'ref' | 'hidden'
 >;
 
+type ImgPropsWithElementRef = Omit<ImgProps, 'ref'> & {
+	readonly elementRef: React.Ref<HTMLImageElement>;
+};
+
 type ImgContentProps = Omit<
-	ImgProps,
+	ImgPropsWithElementRef,
 	| 'hidden'
 	| 'name'
 	| 'showInTimeline'
@@ -207,8 +213,8 @@ const handleImageError = (
 	try {
 		cancelRender(`${failedMessage} Pass onError to handle the failure.`);
 	} catch {
-		// cancelRender() intentionally throws after storing the error in scope.
-		// In async image callbacks, we rely on the stored error for renderer propagation.
+		// cancelRender() always throws after notifying its Player/Thumbnail owner
+		// or storing the renderer error. This image callback relies on that report.
 	}
 };
 
@@ -327,7 +333,7 @@ const ImgContent: React.FC<ImgContentProps> = ({
 	onImageFrame,
 	crossOrigin,
 	decoding,
-	ref,
+	elementRef,
 	...props
 }) => {
 	const imageRef = useRef<HTMLImageElement>(null);
@@ -351,8 +357,8 @@ const ImgContent: React.FC<ImgContentProps> = ({
 	}
 
 	const imageCallbackRef = useMemo(
-		() => setImageRef.bind(null, imageRef, ref ?? null),
-		[ref],
+		() => setImageRef.bind(null, imageRef, elementRef),
+		[elementRef],
 	);
 
 	const actualSrc = usePreload(src as string);
@@ -435,7 +441,10 @@ const ImgContent: React.FC<ImgContentProps> = ({
 	);
 };
 
-type NativeImgInnerProps = Omit<ImgProps, 'effects' | 'effectsOutputSize'> & {
+type NativeImgInnerProps = Omit<
+	ImgPropsWithElementRef,
+	'effects' | 'effectsOutputSize'
+> & {
 	readonly controls: SequenceControls | undefined;
 };
 
@@ -518,7 +527,7 @@ const NativeImgInner: React.FC<NativeImgInnerProps> = ({
 				loop={loop}
 				durationInFrames={durationInFrames}
 				freeze={freeze}
-				_remotionInternalDocumentationLink="https://www.remotion.dev/docs/img"
+				documentationLink="https://www.remotion.dev/docs/img"
 				_remotionInternalIsMedia={isMedia}
 				_remotionInternalPremountDisplay={effectivePremountFor || null}
 				_remotionInternalPostmountDisplay={effectivePostmountFor || null}
@@ -538,9 +547,10 @@ const NativeImgInner: React.FC<NativeImgInnerProps> = ({
 };
 
 const CanvasImageWithPrivateProps = CanvasImage as React.ComponentType<
-	CanvasImageProps & {
-		readonly controls?: SequenceControls | undefined;
-	}
+	CanvasImageProps &
+		CanvasImagePrivateProps & {
+			readonly controls?: SequenceControls | undefined;
+		}
 >;
 
 export const imgSchema = {
@@ -589,7 +599,7 @@ const validateCanvasImageFallbackProps = ({
 	height,
 }: {
 	readonly props: Record<string, unknown>;
-	readonly ref: React.Ref<HTMLImageElement> | undefined;
+	readonly ref: React.Ref<HTMLImageElement>;
 	readonly width: ImgProps['width'];
 	readonly height: ImgProps['height'];
 }) => {
@@ -600,7 +610,7 @@ const validateCanvasImageFallbackProps = ({
 	}
 
 	const conflictingProps = getIncompatiblePropNames(props);
-	if (ref !== null && ref !== undefined) {
+	if (ref !== null) {
 		conflictingProps.unshift('ref');
 	}
 
@@ -634,13 +644,13 @@ const getFitFromObjectFit = (
 };
 
 const ImgWithPreview: React.FC<
-	ImgProps & {
+	ImgPropsWithElementRef & {
 		readonly controls: SequenceControls | undefined;
 	}
 > = ({
 	effects = [],
 	effectsOutputSize,
-	ref,
+	elementRef,
 	hidden,
 	name,
 	showInTimeline,
@@ -672,16 +682,9 @@ const ImgWithPreview: React.FC<
 }) => {
 	const shouldPauseWhenLoading = resolveV5Default(pauseWhenLoading);
 	const nativeImageRef = useRef<HTMLImageElement | null>(null);
-	const nativeRef = useCallback(
-		(image: HTMLImageElement | null) => {
-			nativeImageRef.current = image;
-			if (typeof ref === 'function') {
-				ref(image);
-			} else if (ref) {
-				ref.current = image;
-			}
-		},
-		[ref],
+	const nativeRef = useMemo(
+		() => setImageRef.bind(null, nativeImageRef, elementRef),
+		[elementRef],
 	);
 	const [nativePreview, setNativePreview] = useState<{
 		readonly source: string;
@@ -765,7 +768,7 @@ const ImgWithPreview: React.FC<
 		return (
 			<NativeImgInner
 				{...props}
-				ref={nativeRef}
+				elementRef={nativeRef}
 				hidden={hidden}
 				name={name}
 				showInTimeline={showInTimeline}
@@ -802,7 +805,7 @@ const ImgWithPreview: React.FC<
 	}
 
 	if (effects.length > 0) {
-		validateCanvasImageFallbackProps({props, ref, width, height});
+		validateCanvasImageFallbackProps({props, ref: elementRef, width, height});
 	}
 
 	const canvasWidth =
@@ -871,24 +874,26 @@ const ImgWithPreview: React.FC<
 	);
 };
 
-const ImgInner: React.FC<
-	ImgProps & {
+const ImgInner = forwardRef<
+	HTMLImageElement,
+	Omit<ImgProps, 'ref'> & {
 		readonly controls: SequenceControls | undefined;
 	}
-> = (props) => {
+>((props, ref) => {
 	const videoEnabled = useVideoEnabled();
 	if (videoEnabled === false) {
 		return null;
 	}
 
-	return <ImgWithPreview {...props} />;
-};
+	return <ImgWithPreview {...props} elementRef={ref} />;
+});
+ImgInner.displayName = 'ImgInner';
 
 /*
  * @description Works just like a regular HTML img tag. When you use the <Img> tag, Remotion will ensure that the image is loaded before rendering the frame.
  * @see [Documentation](https://remotion.dev/docs/img)
  */
-export const Img = withInteractivitySchema({
+export const Img = withInteractivitySchema<typeof imgSchema, ImgProps>({
 	Component: ImgInner,
 	componentName: '<Img>',
 	componentIdentity: 'dev.remotion.remotion.Img',

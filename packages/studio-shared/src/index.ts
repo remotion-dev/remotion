@@ -8,7 +8,7 @@ export {
 	getPortableDownloadFilename,
 	validateStudioArtifactFilename,
 } from './validate-studio-artifact-filename';
-export {studioOperations} from './api-requests';
+export {studioOperations, type StudioOperationPolicy} from './api-requests';
 export {splitAnsi, stripAnsi} from './ansi';
 export type {TerminalId} from './terminal';
 export type {GitClientId} from './git-client';
@@ -25,8 +25,6 @@ export {
 	AddSequenceKeyframeRequest,
 	AddSequenceKeyframeResponse,
 	ApiRoutes,
-	ApplyVisualControlRequest,
-	ApplyVisualControlResponse,
 	BatchUpdateEffectKeyframeSettings,
 	BatchUpdateKeyframeSettingsRequest,
 	BatchUpdateKeyframeSettingsResponse,
@@ -71,6 +69,7 @@ export {
 	DuplicateNodesRequest,
 	DuplicateNodesRequestItem,
 	DuplicateNodesResponse,
+	MeasuredCanvasSize,
 	NodeWrapper,
 	UnwrapNodeRequest,
 	UnwrapNodeResponse,
@@ -319,7 +318,11 @@ export {
 	type SequencePropClipboardData,
 	type SequencePropClipboardDataParseResult,
 } from './sequence-prop-clipboard-data';
-export {EventSourceEvent} from './event-source-event';
+export type {
+	EventSourceEvent,
+	SourceHistoryEntry,
+	SourceHistorySnapshot,
+} from './event-source-event';
 export {formatBytes} from './format-bytes';
 export {getAllSchemaKeys, getAssetSchemaKeys} from './get-all-keys';
 export {getDefaultOutLocation} from './get-default-out-name';
@@ -457,7 +460,6 @@ export {
 	getStylePropertyLonghandKeys,
 } from './style-property-relations';
 
-export type {VisualControlChange} from './codemods';
 export {
 	addKeyframeToPropStatus,
 	optimisticAddEffectKeyframe,

@@ -63,12 +63,8 @@ test('classifies changes that require a page reload', () => {
 	).toBe('reload');
 	expect(
 		classify(
-			prepare(
-				'import_config.Config.setExperimentalKeepAudioContextAlive(false);',
-			),
-			prepare(
-				'import_config.Config.setExperimentalKeepAudioContextAlive(true);',
-			),
+			prepare('import_config.Config.setAudioContextMode("suspend-when-idle");'),
+			prepare('import_config.Config.setAudioContextMode("keep-alive");'),
 		),
 	).toBe('reload');
 });

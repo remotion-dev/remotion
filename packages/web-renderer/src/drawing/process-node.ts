@@ -6,11 +6,17 @@ import {
 	calculateTransforms,
 	type TransformStyleCache,
 } from './calculate-transforms';
-import {getWiderRectAndExpand} from './clamp-rect-to-parent-bounds';
+import {
+	getNarrowerRect,
+	getWiderRectAndExpand,
+} from './clamp-rect-to-parent-bounds';
 import {doRectsIntersect} from './do-rects-intersect';
 import {drawElement} from './draw-element';
 import type {DrawFn} from './drawn-fn';
-import {getPrecomposedLayerGeometry} from './get-precomposed-layer-geometry';
+import {
+	getPrecomposedLayerGeometry,
+	getVisibleLayerGeometry,
+} from './get-precomposed-layer-geometry';
 import {
 	getPrecomposeRectFor3DTransform,
 	handle3dTransform,
@@ -26,6 +32,7 @@ import {
 	handleMask,
 	handleSvgClip,
 } from './handle-mask';
+import {preserves3d} from './isolation';
 import {setOpacity} from './opacity';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
@@ -35,6 +42,56 @@ import {transformDOMRect} from './transform-rect-with-matrix';
 export type ProcessNodeReturnValue =
 	| {type: 'continue'; cleanupAfterChildren: null | (() => void)}
 	| {type: 'skip-children'};
+
+const hasVisibleSvgDescendant = (svg: SVGSVGElement): boolean => {
+	for (const descendant of svg.querySelectorAll('*')) {
+		if (getComputedStyle(descendant).visibility === 'visible') {
+			return true;
+		}
+	}
+
+	return false;
+};
+
+// The render scaffold sits inside a `visibility: hidden` wrapper, so elements
+// without an explicit `visibility: visible` override compute as `"hidden"`.
+// Respect stylesheet `visibility: visible` overrides first, then walk inline
+// `style.visibility` up to `rootElement` while retaining native SVG rendering
+// when an inline-hidden `<svg>` contains an explicitly visible descendant.
+export const isHiddenInComposition = (
+	element: HTMLElement | SVGElement,
+	rootElement: HTMLElement | SVGElement,
+	computedStyle: CSSStyleDeclaration,
+): boolean => {
+	if (computedStyle.visibility === 'visible') {
+		return false;
+	}
+
+	let node: HTMLElement | SVGElement | null = element;
+	while (node) {
+		const value = node.style?.visibility;
+		if (value) {
+			const hidden = value === 'hidden' || value === 'collapse';
+			if (
+				hidden &&
+				element instanceof SVGSVGElement &&
+				hasVisibleSvgDescendant(element)
+			) {
+				return false;
+			}
+
+			return hidden;
+		}
+
+		if (node === rootElement) {
+			return false;
+		}
+
+		node = node.parentElement;
+	}
+
+	return false;
+};
 
 export const processNode = async ({
 	element,
@@ -61,6 +118,8 @@ export const processNode = async ({
 	transformStyleCache: TransformStyleCache;
 	isolatedElements: WeakSet<Element>;
 }): Promise<ProcessNodeReturnValue> => {
+	const preserve3d =
+		!isolatedElements.has(element) && preserves3d(getComputedStyle(element));
 	using transforms = calculateTransforms({
 		element,
 		rootElement,
@@ -70,18 +129,25 @@ export const processNode = async ({
 
 	const {opacity, computedStyle, totalMatrix, dimensions, precompositing} =
 		transforms;
-	if (opacity === 0) {
+	if (opacity === 0 && computedStyle.display !== 'contents') {
 		return {type: 'skip-children'};
 	}
 
-	// When backfaceVisibility is 'hidden', don't render if the element is rotated
-	// to show its backface. The backface is visible when the z-component of the
-	// transformed normal vector (0, 0, 1) is negative, which corresponds to m33 < 0.
-	if (computedStyle.backfaceVisibility === 'hidden' && totalMatrix.m33 < 0) {
+	// Browsers treat the back face as visible when the z component of the
+	// plane's transformed normal is negative, which also accounts for perspective.
+	if (
+		computedStyle.backfaceVisibility === 'hidden' &&
+		totalMatrix.inverse().m33 < 0
+	) {
 		return {type: 'skip-children'};
 	}
 
-	if (dimensions.width <= 0 || dimensions.height <= 0) {
+	// CSS flattens overflowing children into the plane of an empty element.
+	if (
+		(dimensions.width <= 0 || dimensions.height <= 0) &&
+		!precompositing.needsIsolation &&
+		(preserve3d || !precompositing.needs3DTransformViaWebGL)
+	) {
 		return {type: 'continue', cleanupAfterChildren: null};
 	}
 
@@ -93,6 +159,15 @@ export const processNode = async ({
 	);
 
 	if (precompositing.needsPrecompositing) {
+		// A singular 2D transform collapses the whole layer, even when its
+		// projected line lies inside the parent canvas.
+		if (
+			totalMatrix.is2D &&
+			totalMatrix.a * totalMatrix.d - totalMatrix.b * totalMatrix.c === 0
+		) {
+			return {type: 'skip-children'};
+		}
+
 		const start = Date.now();
 
 		let precomposeRect: DOMRect | null = null;
@@ -106,16 +181,16 @@ export const processNode = async ({
 				parentRect,
 				matrix: totalMatrix,
 			});
-			if (!tentativePrecomposeRect) {
+			if (tentativePrecomposeRect) {
+				precomposeRect = roundToExpandRect(
+					getWiderRectAndExpand({
+						firstRect: precomposeRect,
+						secondRect: tentativePrecomposeRect,
+					}),
+				);
+			} else if (!precompositing.needsFilterPrecompositing) {
 				return {type: 'continue', cleanupAfterChildren: null};
 			}
-
-			precomposeRect = roundToExpandRect(
-				getWiderRectAndExpand({
-					firstRect: precomposeRect,
-					secondRect: tentativePrecomposeRect,
-				}),
-			);
 		}
 
 		if (precompositing.needsFilterPrecompositing) {
@@ -145,7 +220,7 @@ export const processNode = async ({
 					secondRect: getBiggestBoundingClientRect(
 						element,
 						true,
-						precompositing.needsSvgClip !== null,
+						precompositing.needsSvgClip !== null || opacity < 1,
 					),
 				}),
 			);
@@ -159,9 +234,10 @@ export const processNode = async ({
 			return {type: 'continue', cleanupAfterChildren: null};
 		}
 
-		const visibleRect = totalMatrix.is2D
-			? transformDOMRect({rect: precomposeRect, matrix: totalMatrix})
-			: precomposeRect;
+		const visibleRect = transformDOMRect({
+			rect: precomposeRect,
+			matrix: totalMatrix,
+		});
 		if (!doRectsIntersect(visibleRect, parentRect)) {
 			return totalMatrix.is2D
 				? {type: 'skip-children'}
@@ -170,18 +246,44 @@ export const processNode = async ({
 
 		const is3DPrecomposition = precompositing.needs3DTransformViaWebGL;
 
-		const {
-			rect: layerRect,
-			scale: layerScale,
-			pixelWidth: layerPixelWidth,
-			pixelHeight: layerPixelHeight,
-		} = getPrecomposedLayerGeometry({
+		const fullLayer = getPrecomposedLayerGeometry({
 			precomposeRect,
 			totalMatrix,
 			parentRect,
 			scale,
 			is3DPrecomposition,
 		});
+
+		const clipToParent =
+			opacity < 1 &&
+			!is3DPrecomposition &&
+			!precompositing.needsFilterPrecompositing &&
+			!precompositing.needsMaskImage &&
+			!precompositing.needsSvgClip &&
+			(visibleRect.left < parentRect.left ||
+				visibleRect.top < parentRect.top ||
+				visibleRect.right > parentRect.right ||
+				visibleRect.bottom > parentRect.bottom);
+		const layer = clipToParent
+			? getVisibleLayerGeometry({
+					layer: fullLayer,
+					totalMatrix,
+					// The last device pixel can extend past the CSS cutout at a fractional scale.
+					parentRect: new DOMRect(
+						parentRect.x,
+						parentRect.y,
+						context.canvas.width / scale,
+						context.canvas.height / scale,
+					),
+				})
+			: fullLayer;
+		if (!layer) return {type: 'skip-children'};
+		const {
+			rect: layerRect,
+			scale: layerScale,
+			pixelWidth: layerPixelWidth,
+			pixelHeight: layerPixelHeight,
+		} = layer;
 
 		const tempContext = await createLayer({
 			transparent: true,
@@ -192,6 +294,7 @@ export const processNode = async ({
 			scale: layerScale,
 			onlyBackgroundClipText: false,
 			waitForPageResponsiveness,
+			onlyRoot: preserve3d,
 		});
 		if (waitForPageResponsiveness !== null) {
 			await waitForPageResponsiveness();
@@ -202,9 +305,9 @@ export const processNode = async ({
 		const rectAfterTransforms = roundToExpandRect(
 			scaleRect({
 				scale,
-				rect: transformDOMRect({
-					rect: precomposeRect,
-					matrix: totalMatrix,
+				rect: getNarrowerRect({
+					firstRect: visibleRect,
+					secondRect: parentRect,
 				}),
 			}),
 		);
@@ -264,6 +367,7 @@ export const processNode = async ({
 				maskRect: dimensions,
 				precomposeRect: layerRect,
 				tempContext,
+				scale: layerScale,
 			});
 		}
 
@@ -316,7 +420,7 @@ export const processNode = async ({
 
 		const destinationRect = is3DPrecomposition
 			? rectAfterTransforms
-			: layerRect;
+			: layer.drawRect;
 		const parentOffsetScale = is3DPrecomposition ? scale : 1;
 
 		const drawPrecomposedCanvas = () => {
@@ -338,9 +442,10 @@ export const processNode = async ({
 			context.globalCompositeOperation = precompositing.needsBlendMode;
 		}
 
-		const finishOpacity = needsGroup
-			? setOpacity({ctx: context, opacity})
-			: () => {};
+		const finishOpacity =
+			needsGroup || is3DPrecomposition
+				? setOpacity({ctx: context, opacity})
+				: () => {};
 
 		drawPrecomposedCanvas();
 
@@ -356,14 +461,16 @@ export const processNode = async ({
 				logLevel,
 				tag: '@remotion/web-renderer',
 			},
-			`Transforming element in 3D - canvas size: ${precomposeRect.width}x${precomposeRect.height} - compose: ${Date.now() - start}ms - helper canvas: ${drawable.width}x${drawable.height}`,
+			`Precomposed element - canvas size: ${layerRect.width}x${layerRect.height} - compose: ${Date.now() - start}ms - helper canvas: ${drawable.width}x${drawable.height}`,
 		);
 		internalState.addPrecompose({
-			canvasWidth: precomposeRect.width,
-			canvasHeight: precomposeRect.height,
+			canvasWidth: layerRect.width,
+			canvasHeight: layerRect.height,
 		});
 
-		return {type: 'skip-children'};
+		return preserve3d
+			? {type: 'continue', cleanupAfterChildren: null}
+			: {type: 'skip-children'};
 	}
 
 	const {cleanupAfterChildren} = await drawElement({
@@ -371,7 +478,6 @@ export const processNode = async ({
 		computedStyle,
 		context,
 		draw,
-		opacity,
 		totalMatrix,
 		hasCssTransform: transforms.hasCssTransform,
 		parentRect,
@@ -379,7 +485,17 @@ export const processNode = async ({
 		element,
 		internalState,
 		scale,
+		hidden: isHiddenInComposition(element, rootElement, computedStyle),
 	});
+
+	if (
+		element instanceof HTMLCanvasElement &&
+		(element as HTMLCanvasElement & {layoutSubtree?: boolean}).layoutSubtree ===
+			true
+	) {
+		cleanupAfterChildren?.();
+		return {type: 'skip-children'};
+	}
 
 	return {type: 'continue', cleanupAfterChildren};
 };

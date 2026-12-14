@@ -1,3 +1,4 @@
+import {getLocalSvgFragmentId} from './local-svg-fragment';
 type ClipPathNone = {type: 'none'};
 type ClipPathReference = {type: 'url'; source: string};
 type ClipPathPolygon = {
@@ -263,24 +264,8 @@ const getReferencedClipPath = (
 	source: string,
 	element: Element,
 ): SVGClipPathElement | null => {
-	let url: URL;
-	let id: string;
-	try {
-		url = new URL(source, element.ownerDocument.baseURI);
-		id = decodeURIComponent(url.hash.slice(1));
-	} catch {
-		// Malformed resource URLs do not resolve a clip in the browser.
-		return null;
-	}
-
-	const documentUrl = new URL(element.ownerDocument.URL);
-	if (
-		url.origin !== documentUrl.origin ||
-		url.pathname !== documentUrl.pathname ||
-		url.search !== documentUrl.search ||
-		!url.hash
-	)
-		return null;
+	const id = getLocalSvgFragmentId(source, element);
+	if (id === null) return null;
 	const resource = element.ownerDocument.getElementById(id);
 	if (!(resource instanceof SVGClipPathElement)) return null;
 	return resource;

@@ -2,7 +2,14 @@ import {expect, test} from 'bun:test';
 import {patchPackageJson} from '../patch-package-json';
 import type {PackageManager} from '../pkg-managers';
 
-const packageManagers: PackageManager[] = ['npm', 'pnpm', 'yarn', 'bun', 'nub'];
+const packageManagers: PackageManager[] = [
+	'npm',
+	'pnpm',
+	'yarn',
+	'bun',
+	'nub',
+	'vlt',
+];
 
 for (const packageManager of packageManagers) {
 	test(`Using ${packageManager} package manager provides the correct "packageManager" entry in package.json`, () => {

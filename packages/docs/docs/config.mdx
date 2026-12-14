@@ -207,7 +207,7 @@ The [`--log`](/docs/options/log) flag takes precedence over this option.
 
 ## `addElementLibrary()`<AvailableFrom v="4.0.517" />
 
-Adds a third-party Element Library to Remotion Studio from an externally hosted URL.
+Adds an Element Library to Remotion Studio from an externally hosted URL.
 
 ```ts twoslash title="remotion.config.ts"
 import {Config} from '@remotion/cli/config';
@@ -219,11 +219,11 @@ Config.addElementLibrary({
 });
 ```
 
-Call `addElementLibrary()` once for each third-party Element Library. The `displayName` property is optional. If it is omitted, the URL host and path are shown instead.
+Call `addElementLibrary()` once for each Element Library. The `displayName` property is optional. If it is omitted, the URL host and path are shown instead.
 
-The Browse Elements dropdown lists Remotion Elements and every configured library. All libraries open in an embedded Studio modal.
+Browse Elements lists every configured library in the order of the calls. All libraries open in an embedded Studio modal. [Remotion Elements](/elements) is a library like any other. To show it, add it with `url: 'https://www.remotion.dev/elements'`.
 
-Registering the Element Library does not install an individual Element's source code or dependencies. The URL must be an absolute HTTP or HTTPS URL. Remotion Elements remains available without adding it to the configuration.
+Registering the Element Library does not install an individual Element's source code or dependencies. The URL must be an absolute HTTP or HTTPS URL.
 
 ### captionStylesUrl?<AvailableFrom v="4.0.535" />
 
@@ -407,6 +407,18 @@ Config.setDefaultCodingAgent('codex');
 Available coding agents: `codex`, `cursor`, `copilot`, and `claude-code`.
 
 The [`--coding-agent`](/docs/options/coding-agent) flag takes precedence over this option.
+
+## `setDoubleClickAction()`<AvailableFrom v="4.0.546" />
+
+<Options id="double-click-action" />
+
+```ts twoslash title="remotion.config.ts"
+import {Config} from '@remotion/cli/config';
+// ---cut---
+Config.setDoubleClickAction('copy-context');
+```
+
+The [`--double-click-action`](/docs/options/double-click-action) flag takes precedence over this option.
 
 ## `setAllowHtmlInCanvasEnabled()`<AvailableFrom v="4.0.447" />
 
@@ -898,7 +910,7 @@ import {Config} from '@remotion/cli/config';
 Config.setOutputLocation('out/video.mp4');
 ```
 
-If you pass another argument to the render command, it will take precedence: `npx remotion render src/index.ts HelloWorld out/video.mp4`.
+A positional output path or the [`--output`](/docs/options/output) flag takes precedence over this option.
 
 ## `setOverwriteOutput()`
 
@@ -1212,25 +1224,17 @@ Config.setAudioLatencyHint('interactive');
 
 The [`--audio-latency-hint`](/docs/options/audio-latency-hint) flag takes precedence over this option.
 
-## `setExperimentalKeepAudioContextAlive()`<AvailableFrom v="4.0.508" />
+## `setAudioContextMode()`<AvailableFrom v="4.0.549" />
 
-<ExperimentalBadge>
-  <p>We are currently testing this prop. We might either remove the functionality or rename the prop to a stable name.</p>
-</ExperimentalBadge>
-
-<Options id="experimental-keep-audio-context-alive" />
-<br />
-<br />
-
-Keeps the shared [`AudioContext`](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext) running while the Remotion Studio is paused. Pausing lowers the gain to zero rather than suspending the context, which can reduce latency when resuming playback.
+<Options id="audio-context-mode" />
 
 ```ts twoslash title="remotion.config.ts"
 import {Config} from '@remotion/cli/config';
 // ---cut---
-Config.setExperimentalKeepAudioContextAlive(true);
+Config.setAudioContextMode('keep-alive');
 ```
 
-Changing this option while the Studio is running reloads the page. The [`--experimental-keep-audio-context-alive`](/docs/options/experimental-keep-audio-context-alive) flag takes precedence over this option.
+Changing this option while the Studio is running reloads the page. The [`--audio-context-mode`](/docs/options/audio-context-mode) flag takes precedence over this option.
 
 ## `setEnableFolderExpiry()`<AvailableFrom v="4.0.32" />
 
@@ -1458,7 +1462,7 @@ Before you use this hack, reach out to the Remotion team on [Discord](https://re
 ```ts twoslash title="remotion.config.ts"
 import {Config} from '@remotion/cli/config';
 // ---cut---
-Config.setPublicLicenseKey('your-license-key');
+Config.setPublicLicenseKey('rm_pub_...');
 ```
 
 The [`--public-license-key`](/docs/options/public-license-key) flag takes precedence over this option.

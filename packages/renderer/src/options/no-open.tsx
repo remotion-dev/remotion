@@ -18,11 +18,9 @@ export const noOpenOption = {
 	docLink: 'https://www.remotion.dev/docs/options/no-open',
 	type: false as boolean,
 	getValue: ({commandLine}) => {
-		// Minimist quirk: `--no-open` sets `open` to `false`.
-		// When no flag is passed, `open` is `undefined`.
-		const cliValue = (commandLine as Record<string, unknown>).open;
-		if (cliValue === false) {
-			return {value: true, source: 'cli'};
+		const cliValue = commandLine[cliFlag];
+		if (typeof cliValue === 'boolean') {
+			return {value: cliValue, source: 'cli'};
 		}
 
 		if (!shouldOpenBrowser) {

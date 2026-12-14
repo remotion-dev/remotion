@@ -1,4 +1,9 @@
-import {continueRender, delayRender} from 'remotion';
+import {
+	cancelRender,
+	continueRender,
+	delayRender,
+	getRemotionEnvironment,
+} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 import {resolveFontSubsetKeys} from './resolve-font-subsets';
 
@@ -70,6 +75,23 @@ const loadFontFaceOrTimeoutAfter20Seconds = (fontFace: FontFace) => {
 		}),
 		timeout.promise,
 	]);
+};
+
+const failFontLoad = (
+	fontLoad: ReturnType<typeof NoReactInternals.startFontLoad>,
+	handle: number,
+	error: unknown,
+) => {
+	fontLoad.fail(error);
+	if (getRemotionEnvironment().isRendering) {
+		try {
+			cancelRender(error);
+		} catch {
+			// The renderer sees the cancellation and the font promise already rejects.
+		}
+	}
+
+	continueRender(handle);
 };
 
 type FontLoadOptions = {
@@ -252,7 +274,9 @@ export const loadFonts = (
 						continueRender(handle);
 					},
 				);
-				promise.then(fontLoad.finish, fontLoad.fail);
+				promise.then(fontLoad.finish, (error: unknown) =>
+					failFontLoad(fontLoad, handle, error),
+				);
 				previousAdded = promise.catch(() => undefined);
 				loadedFonts[fontKey] = promise;
 				promises.push(promise);
@@ -416,7 +440,9 @@ export const loadVariableFonts = (
 				continueRender(handle);
 			},
 		);
-		promise.then(fontLoad.finish, fontLoad.fail);
+		promise.then(fontLoad.finish, (error: unknown) =>
+			failFontLoad(fontLoad, handle, error),
+		);
 		previousAdded = promise.catch(() => undefined);
 		loadedFonts[fontKey] = promise;
 		promises.push(promise);

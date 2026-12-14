@@ -63,10 +63,15 @@
 			"dependsOn": ["^make"]
 		},
 		"@remotion/example#teste2e": {
-			"dependsOn": ["^make", "template-vibe-code#make"]
+			"dependsOn": ["^make", "template-sdk-starter#make"]
 		},
 		"testwebrenderer": {
+			"cache": false,
 			"dependsOn": ["@remotion/web-renderer#make"]
+		},
+		"@remotion/react18-tests#testwebrenderer": {
+			"cache": false,
+			"dependsOn": ["^make"]
 		},
 		"testbrowserstudio": {
 			"dependsOn": ["@remotion/browser-studio#make"]
@@ -108,6 +113,17 @@
 			],
 			"outputLogs": "new-only"
 		},
+		"create-video#make": {
+			"dependsOn": ["^make"],
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/packages/.monorepo/builder.ts",
+				"$TURBO_ROOT$/packages/.monorepo/validate-exports.ts",
+				"$TURBO_ROOT$/packages/cli/vendor/minimist/**"
+			],
+			"outputs": ["dist"],
+			"outputLogs": "new-only"
+		},
 		"@remotion/example#bundle": {
 			"dependsOn": ["^make", "make"],
 			"outputs": ["build", "./node_modules/.cache"],
@@ -133,14 +149,14 @@
 			],
 			"inputs": [
 				"$TURBO_DEFAULT$",
-				"$TURBO_ROOT$/packages/template-vibe-code/next.config.mjs",
-				"$TURBO_ROOT$/packages/template-vibe-code/package.json",
-				"$TURBO_ROOT$/packages/template-vibe-code/postcss.config.mjs",
-				"$TURBO_ROOT$/packages/template-vibe-code/public/preview.html",
-				"$TURBO_ROOT$/packages/template-vibe-code/scripts/**",
-				"$TURBO_ROOT$/packages/template-vibe-code/src/**",
-				"$TURBO_ROOT$/packages/template-vibe-code/styles/**",
-				"$TURBO_ROOT$/packages/template-vibe-code/tsconfig.json"
+				"$TURBO_ROOT$/packages/template-sdk-starter/next.config.mjs",
+				"$TURBO_ROOT$/packages/template-sdk-starter/package.json",
+				"$TURBO_ROOT$/packages/template-sdk-starter/postcss.config.mjs",
+				"$TURBO_ROOT$/packages/template-sdk-starter/public/preview.html",
+				"$TURBO_ROOT$/packages/template-sdk-starter/scripts/**",
+				"$TURBO_ROOT$/packages/template-sdk-starter/src/**",
+				"$TURBO_ROOT$/packages/template-sdk-starter/styles/**",
+				"$TURBO_ROOT$/packages/template-sdk-starter/tsconfig.json"
 			],
 			"outputs": [
 				".docusaurus",

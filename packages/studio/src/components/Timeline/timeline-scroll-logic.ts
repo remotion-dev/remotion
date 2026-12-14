@@ -429,6 +429,21 @@ export const getFrameIncrementFromWidth = (
 	return getUsableTimelineWidth(width) / durationInFrames;
 };
 
+const PLAYHEAD_SNAP_DISTANCE = 8;
+
+export const getPlayheadSnapOffset = ({
+	contentX,
+	playheadFrame,
+	frameIncrement,
+}: {
+	contentX: number;
+	playheadFrame: number;
+	frameIncrement: number;
+}) => {
+	const offset = TIMELINE_PADDING + playheadFrame * frameIncrement - contentX;
+	return Math.abs(offset) <= PLAYHEAD_SNAP_DISTANCE ? offset : null;
+};
+
 const getUsableTimelineWidth = (width: number) => {
 	return Math.max(1, width - TIMELINE_PADDING * 2);
 };

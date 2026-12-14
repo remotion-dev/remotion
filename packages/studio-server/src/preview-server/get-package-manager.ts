@@ -37,6 +37,12 @@ export const lockFilePaths: LockfilePath[] = [
 		startCommand: 'nubx remotion studio',
 	},
 	{
+		path: 'vlt-lock.json',
+		manager: 'vlt',
+		installCommand: 'vlt install',
+		startCommand: 'vlx remotion studio',
+	},
+	{
 		path: 'bun.lock',
 		manager: 'bun',
 		installCommand: 'bun i',

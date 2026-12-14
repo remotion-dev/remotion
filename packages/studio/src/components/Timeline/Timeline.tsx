@@ -1,5 +1,7 @@
+import {getEditorMarkers, type EditorMarker} from '@remotion/sdk';
 import type {InsertCompositionElementRequest} from '@remotion/studio-shared';
 import React, {
+	createContext,
 	useCallback,
 	useContext,
 	useEffect,
@@ -31,7 +33,12 @@ import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled'
 import {useIsStill} from '../../helpers/is-current-selected-still';
 import {useCachedCompositionComponentInfo} from '../../helpers/open-in-editor';
 import {getStudioMaxTimelineTracks} from '../../helpers/studio-runtime-config';
+import {getTimelineSelectionRevision} from '../../helpers/timeline-selection-revision';
+import {useKeyboardShortcutLabel} from '../../helpers/use-keyboard-shortcut-label';
 import {useSyncExternalStore} from '../../helpers/use-sync-external-store';
+import {AudioLevelsContext} from '../../state/audio-levels';
+import {useToggleTimelineInOutPoint} from '../../state/in-out';
+import {AUDIO_LEVELS_PANEL_WIDTH} from '../AudioLevels';
 import {callApi} from '../call-api';
 import {ContextMenu} from '../ContextMenu';
 import {importAssets, pickFilesToImport} from '../import-assets';
@@ -40,6 +47,7 @@ import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {SplitterContainer} from '../Splitter/SplitterContainer';
+import {SplitterLayoutContext} from '../Splitter/SplitterContext';
 import {SplitterElement} from '../Splitter/SplitterElement';
 import {SplitterHandle} from '../Splitter/SplitterHandle';
 import {getCurrentFrame} from './imperative-state';
@@ -70,6 +78,7 @@ import {
 	useTimelineLayerChildren,
 } from './TimelineLayerChildren';
 import {TimelineList} from './TimelineList';
+import {TimelineMarkers} from './TimelineMarkers';
 import {TimelinePinchZoom} from './TimelinePinchZoom';
 import {TimelinePlayCursorSyncer} from './TimelinePlayCursorSyncer';
 import {TimelineScrollable} from './TimelineScrollable';
@@ -96,11 +105,18 @@ import {
 	insertElementIntoTimelineTrack,
 	type TrackDropTarget,
 } from './track-drop';
+import {useAddMarker} from './use-add-marker';
 import {useCompactSeries} from './use-compact-series';
 import {useResolvedStack} from './use-resolved-stack';
 import {useTimelineAssetDrop} from './use-timeline-asset-drop';
+import {
+	getTimelineRulerFrame,
+	TimelineRulerGestureContext,
+	useTimelineRulerGesture,
+} from './use-timeline-ruler-gesture';
 
 const MIN_TIMELINE_LABELS_WIDTH = 240;
+const TimelineSplitterWidthContext = createContext<number | null>(null);
 
 const container: React.CSSProperties = {
 	minHeight: '100%',
@@ -116,6 +132,29 @@ const noop = () => undefined;
 const TimelineContextMenuArea: React.FC<{
 	readonly children: React.ReactNode;
 }> = ({children}) => {
+	const rowWidth = useContext(SplitterLayoutContext)?.width ?? null;
+	const {visible: audioLevelsVisible} = useContext(AudioLevelsContext);
+	const [scrollbarGutter, setScrollbarGutter] = useState(0);
+
+	useLayoutEffect(() => {
+		const element = timelineVerticalScroll.current;
+		if (!element) {
+			return;
+		}
+
+		setScrollbarGutter(element.offsetWidth - element.clientWidth);
+	}, [rowWidth]);
+
+	const splitterWidth =
+		rowWidth === null
+			? null
+			: Math.max(
+					0,
+					rowWidth -
+						scrollbarGutter -
+						(audioLevelsVisible ? AUDIO_LEVELS_PANEL_WIDTH : 0),
+				);
+
 	const assetDropFrame = useTimelineAssetDrop();
 	const calculateDropTracks = useTimelineCalculator();
 	const dropSequences = useContext(Internals.SequenceManagerRefContext);
@@ -308,72 +347,194 @@ const TimelineContextMenuArea: React.FC<{
 		],
 	);
 
-	const getContextMenuItems = useCallback(
-		(event: MouseEvent): ComboboxValue[] => {
-			const target = getTrackDropTarget(
-				event.clientX,
-				event.clientY,
-				getDropTracks(),
-			);
-			return [
-				{
+	const {canShowAddMarker, canAddMarker, addMarker} = useAddMarker();
+	const rulerGesture = useTimelineRulerGesture({
+		compositionId: currentCompositionId,
+		durationInFrames: videoConfig?.durationInFrames ?? null,
+		canAddMarker,
+		addMarker,
+	});
+	const addMarkerShortcut = useKeyboardShortcutLabel('addMarker');
+	const inPointShortcut = useKeyboardShortcutLabel('setInPoint');
+	const outPointShortcut = useKeyboardShortcutLabel('setOutPoint');
+	const togglePoint = useToggleTimelineInOutPoint();
+
+	const getRulerMenuItems = (frame: number): ComboboxValue[] => {
+		const items: ComboboxValue[] = [];
+		if (videoConfig !== null && videoConfig.durationInFrames > 1) {
+			for (const [point, label, shortcut] of [
+				['inFrame', 'In Point', inPointShortcut],
+				['outFrame', 'Out Point', outPointShortcut],
+			] as const) {
+				items.push({
 					type: 'item',
-					id: 'insert-track',
-					label: 'Add Track',
-					value: 'insert-track',
-					onClick: () => insertElement('track', null),
-					keyHint: null,
+					id: point,
+					value: point,
+					label,
+					onClick: () => togglePoint(point, frame),
+					keyHint: shortcut || null,
 					leftItem: null,
 					subMenu: null,
 					quickSwitcherLabel: null,
-					disabled: !canInsertElement,
-				},
-				{
-					type: 'item',
-					id: 'insert-solid',
-					label: 'Add Solid',
-					value: 'insert-solid',
-					onClick: () => insertElement('solid', target),
-					keyHint: null,
-					leftItem: null,
-					subMenu: null,
-					quickSwitcherLabel: null,
-					disabled: !canInsertElement,
-				},
-				{
-					type: 'item',
-					id: 'insert-asset',
-					label: 'Add asset',
-					value: 'insert-asset',
-					onClick: () => insertAsset(target),
-					keyHint: null,
-					leftItem: null,
-					subMenu: null,
-					quickSwitcherLabel: null,
-					disabled: !canInsertAsset,
-				},
-			];
-		},
-		[
-			insertElement,
-			canInsertElement,
-			insertAsset,
-			canInsertAsset,
-			getDropTracks,
-		],
-	);
+				});
+			}
+		}
+
+		if (canShowAddMarker) {
+			items.push({
+				type: 'item',
+				id: 'insert-marker',
+				label: 'Add marker',
+				value: 'insert-marker',
+				onClick: () =>
+					addMarker({
+						rulerPreviewId: null,
+						from: frame,
+						durationInFrames: 1,
+						name: null,
+						children: null,
+						color: null,
+					}),
+				keyHint: addMarkerShortcut || null,
+				leftItem: null,
+				subMenu: null,
+				quickSwitcherLabel: null,
+				disabled: !canAddMarker,
+			});
+		}
+
+		return items;
+	};
+
+	const getBackgroundMenuItems = (event: MouseEvent): ComboboxValue[] => {
+		const target = getTrackDropTarget(
+			event.clientX,
+			event.clientY,
+			getDropTracks(),
+		);
+		return [
+			{
+				type: 'item',
+				id: 'insert-track',
+				label: 'Add Track',
+				value: 'insert-track',
+				onClick: () => insertElement('track', null),
+				keyHint: null,
+				leftItem: null,
+				subMenu: null,
+				quickSwitcherLabel: null,
+				disabled: !canInsertElement,
+			},
+			{
+				type: 'item',
+				id: 'insert-solid',
+				label: 'Add Solid',
+				value: 'insert-solid',
+				onClick: () => insertElement('solid', target),
+				keyHint: null,
+				leftItem: null,
+				subMenu: null,
+				quickSwitcherLabel: null,
+				disabled: !canInsertElement,
+			},
+			{
+				type: 'item',
+				id: 'insert-asset',
+				label: 'Add asset',
+				value: 'insert-asset',
+				onClick: () => insertAsset(target),
+				keyHint: null,
+				leftItem: null,
+				subMenu: null,
+				quickSwitcherLabel: null,
+				disabled: !canInsertAsset,
+			},
+		];
+	};
+
+	const getContextMenuItems = async (event: MouseEvent) => {
+		const frame = getTimelineRulerFrame(
+			event,
+			videoConfig?.durationInFrames ?? null,
+			getCurrentFrame(),
+		);
+		if (!(await rulerGesture.context.shouldOpenMenu(event))) return false;
+		return frame === null
+			? getBackgroundMenuItems(event)
+			: getRulerMenuItems(frame);
+	};
 
 	return (
 		<ContextMenu
 			ref={timelineVerticalScroll}
 			getItems={getContextMenuItems}
+			onPointerDown={rulerGesture.onPointerDown}
 			style={container}
 			className={'css-reset ' + VERTICAL_SCROLLBAR_CLASSNAME}
 		>
-			<TimelineAssetDropFrameContext.Provider value={assetDropFrame}>
-				{children}
-			</TimelineAssetDropFrameContext.Provider>
+			<TimelineRulerGestureContext.Provider value={rulerGesture.context}>
+				<TimelineAssetDropFrameContext.Provider value={assetDropFrame}>
+					<TimelineSplitterWidthContext.Provider value={splitterWidth}>
+						{children}
+					</TimelineSplitterWidthContext.Provider>
+				</TimelineAssetDropFrameContext.Provider>
+			</TimelineRulerGestureContext.Provider>
 		</ContextMenu>
+	);
+};
+
+const TimelineSplitter: React.FC<{
+	readonly hasBeenCut: boolean;
+	readonly markers: readonly EditorMarker[];
+}> = ({hasBeenCut, markers}) => {
+	const width = useContext(TimelineSplitterWidthContext);
+
+	return (
+		<SplitterContainer
+			header={null}
+			orientation="vertical"
+			width={width}
+			defaultFlex={0.2}
+			id="names-to-timeline"
+			maxFlex={0.5}
+			minFlex={0.15}
+			maxFlexerSize={null}
+			minFlexerSize={MIN_TIMELINE_LABELS_WIDTH}
+			maxAntiFlexerSize={null}
+			minAntiFlexerSize={null}
+		>
+			<TimelineWidthProvider>
+				<TimelinePinchZoom />
+				<SplitterElement type="flexer" sticky={<TimelineTimePlaceholders />}>
+					<TimelineList />
+				</SplitterElement>
+				<SplitterHandle
+					label="Timeline labels width"
+					onCollapse={noop}
+					onCollapseDuringDrag={null}
+					allowToCollapse="none"
+				/>
+				<SplitterElement
+					type="anti-flexer"
+					sticky={
+						<>
+							<TimelineTimeIndicators />
+							<TimelineMarkers markers={markers} />
+							<TimelineSlider />
+						</>
+					}
+				>
+					<TimelineScrollable>
+						<TimelineTracks hasBeenCut={hasBeenCut} />
+						<TimelineInOutPointer />
+						<TimelineDragHandler />
+						{isStudioInteractivityEnabled() ? (
+							<TimelineInOutDragHandler />
+						) : null}
+					</TimelineScrollable>
+				</SplitterElement>
+			</TimelineWidthProvider>
+		</SplitterContainer>
 	);
 };
 
@@ -479,6 +640,7 @@ const TimelineInner: React.FC = () => {
 		}
 	}, [timeline]);
 	const durationInFrames = videoConfig?.durationInFrames ?? 0;
+	const markers = useMemo(() => getEditorMarkers(timeline), [timeline]);
 
 	const activeFromDragOverrideKeys = Internals.useActiveFromDragOverrideKeys();
 	const filtered = useMemo(() => {
@@ -610,7 +772,7 @@ const TimelineInner: React.FC = () => {
 		canvasContent?.type === 'composition' ? canvasContent.compositionId : null,
 		compactSeries,
 	);
-	const {fastRefreshes} = useContext(FastRefreshContext);
+	const fastRefreshes = useContext(FastRefreshContext);
 	useLayoutEffect(() => {
 		reconcilePendingSequenceSplits({
 			tracks: timeline,
@@ -759,6 +921,12 @@ const TimelineInner: React.FC = () => {
 			return;
 		}
 
+		const {effect} = pendingInsertedElementSelection;
+		if (effect && effect.selectionRevision !== getTimelineSelectionRevision()) {
+			clearInsertedElementSelection(pendingInsertedElementSelection);
+			return;
+		}
+
 		const matchesInsertedNodePath = (track: TimelineTrackData) =>
 			pendingInsertedElementSelection.nodePath === null ||
 			(track.nodePathInfo !== null &&
@@ -818,9 +986,27 @@ const TimelineInner: React.FC = () => {
 			return;
 		}
 
+		const effectIndex = effect?.index ?? null;
+		if (effectIndex !== null && !insertedTrack.sequence.effects[effectIndex])
+			return;
+
 		currentSelection.current.selectItems(
-			[{type: 'sequence', nodePathInfo: insertedTrack.nodePathInfo}],
-			{reveal: true},
+			[
+				effectIndex === null
+					? {
+							type: insertedTrack.sequence.marker ? 'marker' : 'sequence',
+							nodePathInfo: insertedTrack.nodePathInfo,
+						}
+					: {
+							type: 'sequence-effect',
+							i: effectIndex,
+							nodePathInfo: {
+								...insertedTrack.nodePathInfo,
+								auxiliaryKeys: ['effects', String(effectIndex)],
+							},
+						},
+			],
+			{reveal: true, revealInInspector: effectIndex !== null},
 		);
 		clearInsertedElementSelection(pendingInsertedElementSelection);
 		if (pendingInsertedElementSelection.notification !== null) {
@@ -926,51 +1112,7 @@ const TimelineInner: React.FC = () => {
 								{isStill ? (
 									<TimelineList />
 								) : (
-									<TimelineWidthProvider>
-										<TimelinePinchZoom />
-										<SplitterContainer
-											orientation="vertical"
-											defaultFlex={0.2}
-											id="names-to-timeline"
-											maxFlex={0.5}
-											minFlex={0.15}
-											maxFlexerSize={null}
-											minFlexerSize={MIN_TIMELINE_LABELS_WIDTH}
-											maxAntiFlexerSize={null}
-											minAntiFlexerSize={null}
-										>
-											<SplitterElement
-												type="flexer"
-												sticky={<TimelineTimePlaceholders />}
-											>
-												<TimelineList />
-											</SplitterElement>
-											<SplitterHandle
-												label="Timeline labels width"
-												onCollapse={noop}
-												onCollapseDuringDrag={null}
-												allowToCollapse="none"
-											/>
-											<SplitterElement
-												type="anti-flexer"
-												sticky={
-													<>
-														<TimelineTimeIndicators />
-														<TimelineSlider />
-													</>
-												}
-											>
-												<TimelineScrollable>
-													<TimelineTracks hasBeenCut={hasBeenCut} />
-													<TimelineInOutPointer />
-													<TimelineDragHandler />
-													{isStudioInteractivityEnabled() ? (
-														<TimelineInOutDragHandler />
-													) : null}
-												</TimelineScrollable>
-											</SplitterElement>
-										</SplitterContainer>
-									</TimelineWidthProvider>
+									<TimelineSplitter hasBeenCut={hasBeenCut} markers={markers} />
 								)}
 							</TimelineHeightContainer>
 						</TimelineVirtualizationProvider>

@@ -1,11 +1,10 @@
 import {useCallback, useContext} from 'react';
-import {
-	EditorShowGuidesRefContext,
-	persistGuidesList,
-} from '../../state/editor-guides';
+import {EditorShowGuidesRefContext} from '../../state/editor-guides';
+import {useCommitGuide} from './use-commit-guide';
 
 export const useUpdateGuidePosition = () => {
 	const guidesRef = useContext(EditorShowGuidesRefContext);
+	const commitGuide = useCommitGuide();
 	return useCallback(
 		({
 			guideId,
@@ -16,16 +15,20 @@ export const useUpdateGuidePosition = () => {
 			position: number;
 			persist: boolean;
 		}) => {
-			guidesRef?.current.setGuidesList((guides) => {
-				const next = guides.map((guide) =>
-					guide.id === guideId
-						? {...guide, position: Math.round(position), show: true}
-						: guide,
+			const state = guidesRef?.current;
+			const guide = state?.guidesListRef.current.find(
+				(item) => item.id === guideId,
+			);
+			if (!state || !guide) return;
+			const next = {...guide, position: Math.round(position), show: true};
+			if (persist) {
+				commitGuide({guideId, guide: next, select: false});
+			} else {
+				state.setGuidesList((guides) =>
+					guides.map((item) => (item.id === guideId ? next : item)),
 				);
-				if (persist) persistGuidesList(next);
-				return next;
-			});
+			}
 		},
-		[guidesRef],
+		[commitGuide, guidesRef],
 	);
 };

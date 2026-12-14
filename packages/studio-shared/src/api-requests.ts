@@ -29,16 +29,13 @@ import type {
 	SequencePropsSubscriptionKey,
 	VideoConfigValues,
 } from 'remotion';
-import type {
-	CompositionDestination,
-	NewCompositionOptions,
-	VisualControlChange,
-} from './codemods';
+import type {CompositionDestination, NewCompositionOptions} from './codemods';
 import type {
 	EffectClipboardParam,
 	EffectClipboardPasteType,
 	EffectClipboardSnapshot,
 } from './effect-clipboard-data';
+import type {SourceHistorySnapshot} from './event-source-event';
 import type {GitClientId} from './git-client';
 import type {PackageManager} from './package-manager';
 import type {ProjectInfo} from './project-info';
@@ -190,14 +187,25 @@ export type CopyStillToClipboardRequest = {
 	binariesDirectory: string | null;
 };
 
+type StudioSourceAction =
+	| 'check'
+	| 'edit'
+	| {direction: 'undo' | 'redo'; expectedEntryId: string};
+
+export type StudioOperationPolicy<Request> =
+	| 'immediate'
+	| 'edit'
+	| ((request: Request) => StudioSourceAction);
+
 class StudioOperation<Request, Response> {
 	// Type-only fields keep request/response contracts on the operation definition.
 	declare readonly Request: Request;
 	declare readonly Response: Response;
-	readonly mutatesSource: boolean;
 
-	constructor({mutatesSource}: {mutatesSource: boolean}) {
-		this.mutatesSource = mutatesSource;
+	readonly sourceAction: StudioOperationPolicy<Request>;
+
+	constructor(sourceAction: StudioOperationPolicy<Request>) {
+		this.sourceAction = sourceAction;
 	}
 }
 
@@ -210,7 +218,6 @@ type AddRenderRequestDynamicFields =
 			scale: number;
 			logLevel: LogLevel;
 			chromeMode: ChromeMode;
-			licenseKey: string | null;
 	  }
 	| {
 			type: 'sequence';
@@ -313,15 +320,6 @@ export type UpdateDefaultPropsRequest = {
 	defaultProps: string;
 	enumPaths: EnumPath[];
 	symbolicatedStack: SymbolicatedStackFrame | null;
-};
-
-export type ApplyVisualControlRequest = {
-	fileName: string;
-	changes: VisualControlChange[];
-};
-
-export type ApplyVisualControlResponse = {
-	success: true;
 };
 
 export type UpdateDefaultPropsResponse =
@@ -724,7 +722,21 @@ export type SaveMultipleEffectPropsResponse = {
 	results: SaveMultipleEffectPropsResult[];
 };
 
+export type MeasuredCanvasSize = {
+	width: number;
+	height: number;
+	display: 'inline' | 'inline-block' | 'block';
+	verticalAlign: string | null;
+};
+
 export type AddEffectRequest = {
+	wrapInHtmlInCanvas: {
+		compositionId: string;
+		measuredSize: MeasuredCanvasSize | null;
+		from: number;
+		durationInFrames: number;
+		trimBefore: number;
+	} | null;
 	sequenceProps?: UpdateSequencePropsSubscriptionRequest[];
 	fileName: string;
 	sequenceNodePath: SequencePropsSubscriptionKey;
@@ -928,6 +940,12 @@ export type AddKeyframesRequest = {
 	sequenceKeyframes: AddSequenceKeyframe[];
 	effectKeyframes: AddEffectKeyframe[];
 	paste: {
+		callbackRanges:
+			| readonly {
+					readonly startIndex: number;
+					readonly frames: readonly number[];
+			  }[]
+			| null;
 		keyframeDisplayOffset: number;
 		keyframePlaybackRate: number;
 		easing: KeyframeEasing[];
@@ -1111,15 +1129,21 @@ export type NodeWrapper =
 
 export type WrapNodeRequest = {
 	fileName: string;
-	compositionId: string;
 	nodePath: SequenceNodePath;
-	wrapper: NodeWrapper | null;
-	timing: {
-		from: number;
-		durationInFrames: number;
-		trimBefore: number;
-	} | null;
-};
+} & (
+	| {mode: 'check'}
+	| {
+			mode: 'edit';
+			compositionId: string;
+			wrapper: NodeWrapper;
+			measuredSize: MeasuredCanvasSize | null;
+			timing: {
+				from: number;
+				durationInFrames: number;
+				trimBefore: number;
+			} | null;
+	  }
+);
 
 export type WrapNodeResponse =
 	| {
@@ -1132,10 +1156,8 @@ export type WrapNodeResponse =
 
 export type UnwrapNodeRequest = {
 	fileName: string;
-	compositionId: string;
 	nodePath: SequenceNodePath;
-	dryRun: boolean;
-};
+} & ({mode: 'check'} | {mode: 'edit'; compositionId: string});
 
 export type UnwrapNodeResponse =
 	| {
@@ -1161,9 +1183,10 @@ export type PrecomposeJsxNodesRequest = {
 		fps: number;
 		durationInFrames: number;
 	};
-	name: {compositionId: string; componentName: string} | null;
-	dryRun: boolean;
-};
+} & (
+	| {mode: 'check'}
+	| {mode: 'edit'; name: {compositionId: string; componentName: string} | null}
+);
 
 export type PrecomposeJsxNodesResponse =
 	| {
@@ -1224,6 +1247,16 @@ export type InsertBasicCaptionsRequest = {
 	fileName: string;
 	nodePath: SequenceNodePath;
 	durationInFrames: number | null;
+	composition: {
+		fileName: string;
+		existingCompositionIds: readonly string[];
+		metadata: {
+			width: number;
+			height: number;
+			fps: number;
+			durationInFrames: number;
+		};
+	} | null;
 	captions: {
 		text: string;
 		startMs: number;
@@ -1273,6 +1306,14 @@ export type RestorePrerenderedSceneResponse =
 export type InsertableCompositionElement =
 	| {
 			type: 'track';
+			position: null;
+	  }
+	| {
+			type: 'marker';
+			durationInFrames: number | null;
+			name: string | null;
+			children: string | null;
+			color: string | null;
 			position: null;
 	  }
 	| {
@@ -1620,7 +1661,7 @@ export type UpdateConfigRequest = {
 	updates: ConfigUpdate[];
 };
 export type UpdateConfigResponse =
-	| {success: true}
+	| {success: true; sourceVersion: SourceFileVersion | null}
 	| {success: false; reason: string};
 
 export type GetDefaultEditorInfoRequest = {
@@ -1678,6 +1719,7 @@ export type InstallPackageRequest = {
 export type InstallPackageResponse = {};
 
 export type UndoRequest = {
+	expectedEntryId: string;
 	sequenceProps?: UpdateSequencePropsSubscriptionRequest[];
 };
 export type UndoResponse =
@@ -1693,6 +1735,7 @@ export type UndoResponse =
 	  };
 
 export type RedoRequest = {
+	expectedEntryId: string;
 	sequenceProps?: UpdateSequencePropsSubscriptionRequest[];
 };
 export type RedoResponse =
@@ -1725,352 +1768,350 @@ export const studioOperations = {
 			chromiumOptions: RequiredChromiumOptions;
 		},
 		{supported: boolean}
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/invalidate-bundle': new StudioOperation<
 		Record<string, never>,
 		{didInvalidate: boolean}
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/composition-component-info': new StudioOperation<
 		CompositionComponentInfoRequest,
 		CompositionComponentInfoResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/cancel': new StudioOperation<CancelRenderRequest, CancelRenderResponse>(
-		{mutatesSource: false},
+		'immediate',
 	),
-	'/api/render': new StudioOperation<AddRenderRequest, undefined>({
-		mutatesSource: false,
-	}),
+	'/api/render': new StudioOperation<AddRenderRequest, undefined>('immediate'),
 	'/api/unsubscribe-from-file-existence': new StudioOperation<
 		UnsubscribeFromFileExistenceRequest,
 		undefined
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/subscribe-to-file-existence': new StudioOperation<
 		SubscribeToFileExistenceRequest,
 		SubscribeToFileExistenceResponse
-	>({mutatesSource: false}),
-	'/api/remove-render': new StudioOperation<RemoveRenderRequest, undefined>({
-		mutatesSource: false,
-	}),
+	>('immediate'),
+	'/api/remove-render': new StudioOperation<RemoveRenderRequest, undefined>(
+		'immediate',
+	),
 	'/api/open-in-editor': new StudioOperation<
 		OpenInEditorRequest,
 		OpenInEditorResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/open-in-coding-agent': new StudioOperation<
 		OpenInCodingAgentRequest,
 		OpenInCodingAgentResponse
-	>({mutatesSource: false}),
-	'/api/app-info': new StudioOperation<GetAppInfoRequest, GetAppInfoResponse>({
-		mutatesSource: false,
-	}),
+	>('immediate'),
+	'/api/app-info': new StudioOperation<GetAppInfoRequest, GetAppInfoResponse>(
+		'immediate',
+	),
 	'/api/find-in-file': new StudioOperation<
 		FindInFileRequest,
 		FindInFileResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/open-in-file-explorer': new StudioOperation<
 		OpenInFileExplorerRequest,
 		void
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/open-in-terminal': new StudioOperation<
 		OpenInTerminalRequest,
 		OpenInTerminalResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/open-in-git-client': new StudioOperation<
 		OpenInGitClientRequest,
 		OpenInGitClientResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/register-client-render': new StudioOperation<
 		CompletedClientRender,
 		void
-	>({mutatesSource: false}),
-	'/api/unregister-client-render': new StudioOperation<{id: string}, void>({
-		mutatesSource: false,
-	}),
+	>('immediate'),
+	'/api/unregister-client-render': new StudioOperation<{id: string}, void>(
+		'immediate',
+	),
 	'/api/update-default-props': new StudioOperation<
 		UpdateDefaultPropsRequest,
 		UpdateDefaultPropsResponse
-	>({mutatesSource: true}),
-	'/api/apply-visual-control-change': new StudioOperation<
-		ApplyVisualControlRequest,
-		ApplyVisualControlResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/subscribe-to-default-props': new StudioOperation<
 		SubscribeToDefaultPropsRequest,
 		SubscribeToDefaultPropsResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/unsubscribe-from-default-props': new StudioOperation<
 		UnsubscribeFromDefaultPropsRequest,
 		undefined
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/subscribe-to-sequence-props': new StudioOperation<
 		SubscribeToSequencePropsBatchRequest,
 		SubscribeToSequencePropsBatchResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/update-sequence-props-subscription': new StudioOperation<
 		UpdateSequencePropsSubscriptionBatchRequest,
 		SubscribeToSequencePropsBatchResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/unsubscribe-from-sequence-props': new StudioOperation<
 		UnsubscribeFromSequencePropsBatchRequest,
 		undefined
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/save-sequence-props': new StudioOperation<
 		SaveSequencePropsRequest,
 		SaveSequencePropsResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/save-effect-props': new StudioOperation<
 		SaveEffectPropsRequest,
 		SaveEffectPropsResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/save-multiple-effect-props': new StudioOperation<
 		SaveMultipleEffectPropsRequest,
 		SaveMultipleEffectPropsResponse
-	>({mutatesSource: true}),
-	'/api/add-effect': new StudioOperation<AddEffectRequest, AddEffectResponse>({
-		mutatesSource: true,
-	}),
+	>('edit'),
+	'/api/add-effect': new StudioOperation<AddEffectRequest, AddEffectResponse>(
+		'edit',
+	),
 	'/api/reorder-effect': new StudioOperation<
 		ReorderEffectRequest,
 		ReorderEffectResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/duplicate-effect': new StudioOperation<
 		DuplicateEffectRequest,
 		DuplicateEffectResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/reorder-sequence': new StudioOperation<
 		ReorderSequenceRequest,
 		ReorderSequenceResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/delete-keyframes': new StudioOperation<
 		DeleteKeyframesRequest,
 		DeleteKeyframesResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/move-keyframes': new StudioOperation<
 		MoveKeyframesRequest,
 		MoveKeyframesResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/add-sequence-keyframe': new StudioOperation<
 		AddSequenceKeyframeRequest,
 		AddSequenceKeyframeResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/add-effect-keyframe': new StudioOperation<
 		AddEffectKeyframeRequest,
 		AddEffectKeyframeResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/add-keyframes': new StudioOperation<
 		AddKeyframesRequest,
 		AddKeyframesResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/update-sequence-keyframe-settings': new StudioOperation<
 		UpdateSequenceKeyframeSettingsRequest,
 		UpdateSequenceKeyframeSettingsResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/update-effect-keyframe-settings': new StudioOperation<
 		UpdateEffectKeyframeSettingsRequest,
 		UpdateEffectKeyframeSettingsResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/batch-update-keyframe-settings': new StudioOperation<
 		BatchUpdateKeyframeSettingsRequest,
 		BatchUpdateKeyframeSettingsResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/delete-effect': new StudioOperation<
 		DeleteEffectRequest,
 		DeleteEffectResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/paste-effects': new StudioOperation<
 		PasteEffectsRequest,
 		PasteEffectsResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/delete-nodes': new StudioOperation<
 		DeleteNodesRequest,
 		DeleteNodesResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/duplicate-nodes': new StudioOperation<
 		DuplicateNodesRequest,
 		DuplicateNodesResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/precompose-jsx-nodes': new StudioOperation<
 		PrecomposeJsxNodesRequest,
 		PrecomposeJsxNodesResponse
-	>({mutatesSource: true}),
+	>(({mode}) => mode),
 	'/api/unwrap-node': new StudioOperation<
 		UnwrapNodeRequest,
 		UnwrapNodeResponse
-	>({mutatesSource: true}),
-	'/api/wrap-node': new StudioOperation<WrapNodeRequest, WrapNodeResponse>({
-		mutatesSource: true,
-	}),
+	>(({mode}) => mode),
+	'/api/wrap-node': new StudioOperation<WrapNodeRequest, WrapNodeResponse>(
+		({mode}) => mode,
+	),
 	'/api/split-sequences': new StudioOperation<
 		SplitSequencesRequest,
 		SplitSequencesResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/split-video-from-audio': new StudioOperation<
 		SplitVideoFromAudioRequest,
 		SplitVideoFromAudioResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/insert-basic-captions': new StudioOperation<
 		InsertBasicCaptionsRequest,
 		InsertBasicCaptionsResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/replace-video-source': new StudioOperation<
 		ReplaceVideoSourceRequest,
 		ReplaceVideoSourceResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/prerendered-scene-info': new StudioOperation<
 		PrerenderedSceneInfoRequest,
 		PrerenderedSceneInfoResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/restore-prerendered-scene': new StudioOperation<
 		RestorePrerenderedSceneRequest,
 		RestorePrerenderedSceneResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/insert-composition-element': new StudioOperation<
 		InsertCompositionElementRequest,
 		InsertCompositionElementResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/convert-figma-clipboard-to-svg': new StudioOperation<
 		ConvertFigmaClipboardToSvgRequest,
 		ConvertFigmaClipboardToSvgResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/insert-element': new StudioOperation<
 		InsertElementRequest,
 		InsertElementResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/prepare-element-install': new StudioOperation<
 		PrepareElementInstallRequest,
 		PrepareElementInstallResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/update-element-install-target': new StudioOperation<
 		UpdateElementInstallTargetRequest,
 		UpdateElementInstallTargetResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/download-remote-asset': new StudioOperation<
 		DownloadRemoteAssetRequest,
 		DownloadRemoteAssetResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/update-available': new StudioOperation<
 		UpdateAvailableRequest,
 		UpdateAvailableResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/release-notes': new StudioOperation<
 		GetReleaseNotesRequest,
 		GetReleaseNotesResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/remotion-skills-info': new StudioOperation<
 		GetRemotionSkillsInfoRequest,
 		GetRemotionSkillsInfoResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/install-remotion-skill': new StudioOperation<
 		InstallRemotionSkillRequest,
 		GetRemotionSkillsInfoResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/remove-remotion-skill': new StudioOperation<
 		RemoveRemotionSkillRequest,
 		GetRemotionSkillsInfoResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/upgrade-remotion-skill': new StudioOperation<
 		UpgradeRemotionSkillRequest,
 		GetRemotionSkillsInfoResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/open-remotion-skill': new StudioOperation<
 		OpenRemotionSkillRequest,
 		void
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/add-composition': new StudioOperation<
 		AddCompositionRequest,
 		CompositionEditResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/prepare-open-timeline-import': new StudioOperation<
 		PrepareOpenTimelineImportRequest,
 		PrepareOpenTimelineImportResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/pick-open-timeline': new StudioOperation<
 		PickOpenTimelineRequest,
 		PickOpenTimelineResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/duplicate-composition': new StudioOperation<
 		DuplicateCompositionRequest,
 		CompositionEditResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/rename-composition': new StudioOperation<
 		RenameCompositionRequest,
 		CompositionEditResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/update-composition-metadata': new StudioOperation<
 		UpdateCompositionMetadataRequest,
 		CompositionEditResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/delete-composition': new StudioOperation<
 		DeleteCompositionRequest,
 		CompositionEditResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/move-composition': new StudioOperation<
 		MoveCompositionRequest,
 		CompositionMoveResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/add-folder': new StudioOperation<
 		AddFolderRequest,
 		CompositionEditResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/rename-folder': new StudioOperation<
 		RenameFolderRequest,
 		CompositionEditResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/unwrap-folder': new StudioOperation<
 		UnwrapFolderRequest,
 		CompositionEditResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/move-folder': new StudioOperation<
 		MoveFolderRequest,
 		CompositionMoveResponse
-	>({mutatesSource: true}),
+	>('edit'),
 	'/api/project-info': new StudioOperation<
 		ProjectInfoRequest,
 		ProjectInfoResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/delete-static-file': new StudioOperation<
 		DeleteStaticFileRequest,
 		DeleteStaticFileResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/rename-static-file': new StudioOperation<
 		RenameStaticFileRequest,
 		RenameStaticFileResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/copy-render-output-to-asset': new StudioOperation<
 		CopyRenderOutputToAssetRequest,
 		CopyRenderOutputToAssetResponse
-	>({mutatesSource: false}),
-	'/api/upgrade-remotion': new StudioOperation<{version: string}, {}>({
-		mutatesSource: false,
-	}),
-	'/api/shutdown-studio': new StudioOperation<{}, ShutdownStudioResponse>({
-		mutatesSource: false,
-	}),
+	>('immediate'),
+	'/api/upgrade-remotion': new StudioOperation<{version: string}, {}>(
+		'immediate',
+	),
+	'/api/shutdown-studio': new StudioOperation<{}, ShutdownStudioResponse>(
+		'immediate',
+	),
 	'/api/restart-studio': new StudioOperation<
 		RestartStudioRequest,
 		RestartStudioResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/update-config': new StudioOperation<
 		UpdateConfigRequest,
 		UpdateConfigResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/element-library-favicon': new StudioOperation<
 		{url: string},
 		{head: string; url: string} | null
-	>({mutatesSource: false}),
+	>('immediate'),
 	'/api/install-package': new StudioOperation<
 		InstallPackageRequest,
 		InstallPackageResponse
-	>({mutatesSource: false}),
-	'/api/undo': new StudioOperation<UndoRequest, UndoResponse>({
-		mutatesSource: true,
-	}),
-	'/api/redo': new StudioOperation<RedoRequest, RedoResponse>({
-		mutatesSource: true,
-	}),
+	>('immediate'),
+	'/api/undo': new StudioOperation<UndoRequest, UndoResponse>(
+		({expectedEntryId}) => ({direction: 'undo', expectedEntryId}),
+	),
+	'/api/discard-redo-history': new StudioOperation<
+		{sessionId: string; expectedRevision: number},
+		SourceHistorySnapshot
+	>('immediate'),
+	'/api/redo': new StudioOperation<RedoRequest, RedoResponse>(
+		({expectedEntryId}) => ({direction: 'redo', expectedEntryId}),
+	),
 	'/api/log-studio-error': new StudioOperation<
 		LogStudioErrorRequest,
 		LogStudioErrorResponse
-	>({mutatesSource: false}),
+	>('immediate'),
 };
 
 export type ApiRoutes = {

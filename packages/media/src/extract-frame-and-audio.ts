@@ -46,13 +46,18 @@ export const extractFrameAndAudio = async ({
 }): Promise<ExtractFrameViaBroadcastChannelResult> => {
 	let extractedFrame: VideoFrame | null = null;
 	try {
-		if (includeVideo || includeAudio) {
-			const sink = await mediaCache.sinkManager.getSink(
-				src,
-				logLevel,
-				credentials,
-				requestInit,
-			);
+		using lease =
+			includeVideo || includeAudio
+				? mediaCache.sinkManager.acquireSink({
+						src,
+						logLevel,
+						credentials,
+						requestInit,
+						maxCacheSize,
+					})
+				: null;
+		if (lease) {
+			const sink = await lease.sink;
 			// Handle format detection before extraction, including duration reads for loops.
 			if (sink.formatDetectionError) {
 				return {

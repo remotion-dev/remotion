@@ -54,7 +54,9 @@ test.for(registeredCdataWrappers.map((wrapper) => ({wrapper})))(
 			const loaded = faces.map((face) => face.loaded);
 			const statuses = faces.map((face) => face.status);
 			const sheets = Array.from(document.styleSheets);
-			const styles = originals.map(getEmbeddedFontStyleForSvg);
+			const styles = originals.map((source) =>
+				getEmbeddedFontStyleForSvg(source, null),
+			);
 			expect(styles[0]).not.toBeNull();
 			for (const style of styles) {
 				expect(style).toBe(styles[0]);
@@ -63,8 +65,8 @@ test.for(registeredCdataWrappers.map((wrapper) => ({wrapper})))(
 
 			for (let index = 0; index < originals.length; index++) {
 				const element = originals[index];
-				const pending = turnSvgIntoDrawable(element);
-				expect(turnSvgIntoDrawable(element)).toBe(pending);
+				const pending = turnSvgIntoDrawable(element, null);
+				expect(turnSvgIntoDrawable(element, null)).toBe(pending);
 				await pending;
 				const leaf = document
 					.createTreeWalker(
@@ -74,11 +76,11 @@ test.for(registeredCdataWrappers.map((wrapper) => ({wrapper})))(
 					.nextNode() as CharacterData;
 				const content = leaf.data;
 				leaf.data = 'Wave';
-				const changed = turnSvgIntoDrawable(element);
+				const changed = turnSvgIntoDrawable(element, null);
 				expect(changed).not.toBe(pending);
 				await changed;
 				leaf.data = content;
-				const restored = turnSvgIntoDrawable(element);
+				const restored = turnSvgIntoDrawable(element, null);
 				expect(restored).not.toBe(changed);
 				await restored;
 				expect(new XMLSerializer().serializeToString(element)).toBe(

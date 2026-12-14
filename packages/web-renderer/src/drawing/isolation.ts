@@ -64,8 +64,20 @@ export const createsStackingContext = (element: Element) => {
 	);
 };
 
-// An element with mix-blend-mode only blends with the content of the
-// nearest ancestor stacking context.
+// Grouping properties force the used value of transform-style to flat.
+// https://drafts.csswg.org/css-transforms-2/#grouping-property-values
+export const preserves3d = (style: CSSStyleDeclaration) =>
+	style.transformStyle === 'preserve-3d' &&
+	style.overflow === 'visible' &&
+	parseFloat(style.opacity) === 1 &&
+	style.filter === 'none' &&
+	style.clipPath === 'none' &&
+	getMaskImageValue(style) === null &&
+	style.mixBlendMode === 'normal' &&
+	style.isolation === 'auto';
+
+// Each layer already isolates its root. Descendants with partial opacity need
+// their own layer, as do stacking contexts containing a blending descendant.
 export const getElementsNeedingIsolation = ({
 	rootElement,
 	acceptNode,
@@ -82,7 +94,13 @@ export const getElementsNeedingIsolation = ({
 
 	while (treeWalker.nextNode()) {
 		const element = treeWalker.currentNode as Element;
-		if (getComputedStyle(element).mixBlendMode === 'normal') {
+		const style = getComputedStyle(element);
+		const opacity = parseFloat(style.opacity);
+		if (opacity > 0 && opacity < 1 && style.display !== 'contents') {
+			isolatedElements.add(element);
+		}
+
+		if (style.mixBlendMode === 'normal') {
 			continue;
 		}
 

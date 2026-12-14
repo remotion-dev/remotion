@@ -12,6 +12,7 @@ import {
 	fillWithCachedFrames,
 	getSlotsToExtract,
 	WEBCODECS_TIMESCALE,
+	type GetTimestampInSeconds,
 } from './render-frame-strip';
 import {resizeVideoFrame} from './resize-video-frame';
 
@@ -28,6 +29,9 @@ export type RenderFrameStripToCanvasOptions = {
 	readonly devicePixelRatio: number;
 	readonly horizontalOffset: number;
 	readonly signal?: AbortSignal;
+	// For a playback rate that changes over time: `fromSeconds` and `toSeconds`
+	// are then display times, and this maps a display time to the media time.
+	readonly getTimestampInSeconds: GetTimestampInSeconds;
 };
 
 const getContext = (canvas: Canvas): Context => {
@@ -49,6 +53,7 @@ export const renderFrameStripToCanvas = async ({
 	devicePixelRatio,
 	horizontalOffset,
 	signal,
+	getTimestampInSeconds,
 }: RenderFrameStripToCanvasOptions): Promise<void> => {
 	const drawingWidth = Math.max(1, width);
 	const naturalWidth = Math.max(1, Math.ceil(width + horizontalOffset));
@@ -89,9 +94,12 @@ export const renderFrameStripToCanvas = async ({
 			devicePixelRatio,
 			frameHeight,
 			horizontalOffset,
+			getTimestampInSeconds,
 		});
 
-		if (getSlotsToExtract({filledSlots, src}).length === 0) {
+		if (
+			getSlotsToExtract({filledSlots, src, getTimestampInSeconds}).length === 0
+		) {
 			return;
 		}
 	}
@@ -115,9 +123,11 @@ export const renderFrameStripToCanvas = async ({
 				frameHeight,
 			});
 
-			return getSlotsToExtract({filledSlots, src}).map(
-				(timestamp) => timestamp / WEBCODECS_TIMESCALE,
-			);
+			return getSlotsToExtract({
+				filledSlots,
+				src,
+				getTimestampInSeconds,
+			}).map((timestamp) => timestamp / WEBCODECS_TIMESCALE);
 		},
 		onVideoSample: (sample) => {
 			let frame: VideoFrame | undefined;
@@ -161,6 +171,7 @@ export const renderFrameStripToCanvas = async ({
 					devicePixelRatio,
 					frameHeight,
 					horizontalOffset,
+					getTimestampInSeconds,
 				});
 			} catch (e) {
 				if (frame) {
@@ -188,5 +199,6 @@ export const renderFrameStripToCanvas = async ({
 		devicePixelRatio,
 		frameHeight,
 		horizontalOffset,
+		getTimestampInSeconds,
 	});
 };

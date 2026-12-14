@@ -1,8 +1,16 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {LIGHT_TEXT, WHITE_ALPHA_80} from '../helpers/colors';
+import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {InspectorOpenInEditor} from './InspectorOpenInEditor';
 import {Spacing} from './layout';
 import {Spinner} from './Spinner';
+
+const experimentalProject: React.CSSProperties = {
+	display: 'flex',
+	alignItems: 'center',
+	gap: 4,
+	flexShrink: 0,
+};
 
 const cwd: React.CSSProperties = {
 	fontSize: 13,
@@ -60,21 +68,42 @@ export const MenuBuildIndicator: React.FC<{
 		};
 	}, []);
 
+	const editorButton = (
+		<div style={openInEditor}>
+			<InspectorOpenInEditor
+				sourceTarget={null}
+				menuTrigger={null}
+				annotationName={null}
+				location={folderLocation}
+				locationType="folder"
+				showTooltips
+			/>
+		</div>
+	);
+
+	if (getStudioExperimentalNewLayout()) {
+		return (
+			<div
+				role="group"
+				style={experimentalProject}
+				aria-label={window.remotion_cwd}
+			>
+				{editorButton}
+				{isBuilding ? (
+					<div style={spinner}>
+						<Spinner duration={0.5} size={spinnerSize} color={LIGHT_TEXT} />
+					</div>
+				) : null}
+			</div>
+		);
+	}
+
 	return (
 		<div role="group" style={cwd} aria-label={window.remotion_cwd}>
 			<Spacing x={mobileLayout ? 1 : 2} />
 			{window.remotion_projectName}
 			<Spacing x={0.5} />
-			<div style={openInEditor}>
-				<InspectorOpenInEditor
-					sourceTarget={null}
-					menuTrigger={null}
-					annotationName={null}
-					location={folderLocation}
-					locationType="folder"
-					showTooltips
-				/>
-			</div>
+			{editorButton}
 			{mobileLayout ? null : <Spacing x={0.5} />}
 			{mobileLayout ? (
 				isBuilding ? (

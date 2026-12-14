@@ -92,6 +92,7 @@ export const SequencePrecomposeAction: React.FC<{
 		}
 
 		const request = {
+			mode: 'check' as const,
 			nodes,
 			compositionFile,
 			compositionId,
@@ -101,8 +102,6 @@ export const SequencePrecomposeAction: React.FC<{
 				fps: getCurrentFps(),
 				durationInFrames: getCurrentDuration(),
 			},
-			name: null,
-			dryRun: false,
 		};
 
 		const uniqueSourceNodes =
@@ -123,7 +122,7 @@ export const SequencePrecomposeAction: React.FC<{
 		}
 
 		setBusy(true);
-		precomposeJsxNodes({...request, dryRun: true})
+		precomposeJsxNodes(request)
 			.then((result) => {
 				if (!result.success) {
 					showNotification(result.reason, 4000);

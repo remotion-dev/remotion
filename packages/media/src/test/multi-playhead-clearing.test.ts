@@ -1,10 +1,22 @@
-import {VideoSample, type VideoSampleSink} from 'mediabunny';
+import {EncodedPacket, VideoSample, type VideoSampleSink} from 'mediabunny';
 import {expect, test} from 'vitest';
 // Importing `keyframe-manager` directly would hit the import cycle with
 // `caches.ts`, so use the singleton it exports.
 import {keyframeManager} from '../caches';
 
 const FPS = 10;
+
+const packetSink = {
+	getKeyPacket: (timestamp: number) =>
+		Promise.resolve(
+			new EncodedPacket(
+				new Uint8Array(),
+				'key',
+				Math.floor(timestamp),
+				1 / FPS,
+			),
+		),
+};
 
 const makeSample = (timestamp: number) => {
 	return new VideoSample(new Uint8Array(4), {
@@ -26,8 +38,9 @@ const makeSeekTrackingSink = () => {
 			return Promise.reject(new Error('Not implemented'));
 		},
 		async *samples(start = 0) {
-			seeks.push(start);
-			for (let i = Math.round(Math.floor(start) * FPS); ; i++) {
+			const keyframe = Math.floor(start);
+			seeks.push(keyframe);
+			for (let i = keyframe * FPS; ; i++) {
 				yield makeSample(i / FPS);
 			}
 		},
@@ -56,6 +69,7 @@ test('concurrent playheads on the same src do not clear each other`s banks', asy
 			const bank = await manager.requestKeyframeBank({
 				timestamp,
 				videoSampleSink: sink,
+				packetSink,
 				timeResolution: 1000,
 				src,
 				logLevel: 'error',
@@ -90,6 +104,7 @@ test('banks that are no longer being read still get cleared', async () => {
 		const bank = await manager.requestKeyframeBank({
 			timestamp,
 			videoSampleSink: sink,
+			packetSink,
 			timeResolution: 1000,
 			src,
 			logLevel: 'error',
@@ -135,10 +150,11 @@ test('a bank is not cleared while it is decoding a frame', async () => {
 			return Promise.reject(new Error('Not implemented'));
 		},
 		async *samples(start = 0) {
-			seeks.push(start);
-			for (let i = Math.round(Math.floor(start) * FPS); ; i++) {
+			const keyframe = Math.floor(start);
+			seeks.push(keyframe);
+			for (let i = keyframe * FPS; ; i++) {
 				const timestamp = i / FPS;
-				if (start === 0 && timestamp === 0.5) {
+				if (keyframe === 0 && timestamp === 0.5) {
 					decodingPaused();
 					await waitForResume;
 				}
@@ -154,6 +170,7 @@ test('a bank is not cleared while it is decoding a frame', async () => {
 		manager.requestKeyframeBank({
 			timestamp,
 			videoSampleSink: sink,
+			packetSink,
 			timeResolution: 1000,
 			src: 'same-video.mp4',
 			logLevel: 'error',

@@ -13,6 +13,7 @@ test('timeline keyframe controls visibility follows property selection or keyfra
 	};
 	const keyframedStatus: CanUpdateSequencePropStatus = {
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [{frame: 10, value: 1}],
@@ -68,6 +69,7 @@ test('keyframe navigation visibility follows property selection or keyframed sta
 	};
 	const keyframedStatus: CanUpdateSequencePropStatus = {
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [{frame: 10, value: 1}],

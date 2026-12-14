@@ -14,16 +14,17 @@ In order to decode a delta frame, the last keyframe and all the delta frames sin
 
 Due to Remotion's [multithreaded rendering and each frame being independent](/docs/flickering), it is not guaranteed that video frames are needed in their natural order.
 
-Decoded media is cached across all instances of [`<Video>`](/docs/media/video) and [`<Audio>`](/docs/media/audio).
-Therefore, the decoded media cache is per-render, not per tag.
+All instances of [`<Video>`](/docs/media/video) and [`<Audio>`](/docs/media/audio) share a cache budget per render.
+When the cache exceeds the budget, Remotion releases the least recently used idle sources first. Active reads can temporarily exceed the budget.
+Remotion closes a source’s reader once its cached media has been discarded and its active reads have finished. A later frame can reopen it.
 
 ## Default cache size
 
-By default, the decoded media cache may grow to up to 50% of the available system memory.
-A minimum of 500MB and a maximum of 20GB is enforced.
+When Remotion can measure the available system memory, the default is 50% of that memory at the start of the render, with a minimum of 500 MB and a maximum of 20 GB.
+When the measurement is unavailable, as in a standalone browser, the default is 1.5 GB.
 
 ## Customizing the cache size
 
-Use the [`mediaCacheSizeInBytes`](/docs/options/media-cache-size-in-bytes) option to customize the decoded media cache budget per render. The same value determines the read cache size for each source.
+Use the [`mediaCacheSizeInBytes`](/docs/options/media-cache-size-in-bytes) option to set the cache budget in bytes.
 
 In [Remotion Studio](/docs/studio), set the cache size under the "Advanced" tab.

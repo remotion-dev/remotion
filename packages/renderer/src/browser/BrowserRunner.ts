@@ -100,7 +100,7 @@ const userHasSignalListener = (signal: TerminationSignal) => {
 	);
 };
 
-const reraiseSignalIfAllBrowsersClosed = () => {
+const reraiseSignalIfReady = () => {
 	if (
 		signalState.receivedSignal === null ||
 		signalState.receivedSignal.userHandlesSignal
@@ -116,12 +116,41 @@ const reraiseSignalIfAllBrowsersClosed = () => {
 		return;
 	}
 
+	signalState.receivedSignal = null;
 	try {
 		process.kill(process.pid, signal);
 	} catch {
 		// Windows cannot raise SIGHUP
 		process.exit(signal === 'SIGHUP' ? 129 : 143);
 	}
+};
+
+export const registerTerminationSignalHandler = (
+	signal: TerminationSignal,
+	cleanup: () => void,
+) => {
+	const onSignal = () => {
+		signalState.receivedSignal = {
+			signal,
+			userHandlesSignal: userHasSignalListener(signal),
+		};
+		cleanup();
+	};
+
+	signalState.ownListeners.add(onSignal);
+	process.prependListener(signal, onSignal);
+	return {
+		alreadyReceived:
+			signalState.receivedSignal?.signal === signal &&
+			!signalState.receivedSignal.userHandlesSignal,
+		unregister: () => {
+			process.off(signal, onSignal);
+			signalState.ownListeners.delete(onSignal);
+			if (signalState.receivedSignal?.signal === signal) {
+				reraiseSignalIfReady();
+			}
+		},
+	};
 };
 
 export const makeBrowserRunner = async ({
@@ -177,7 +206,7 @@ export const makeBrowserRunner = async ({
 		transport = await NodeWebSocketTransport.create(browserWSEndpoint);
 	} catch (err) {
 		signalState.browsersLaunching--;
-		reraiseSignalIfAllBrowsersClosed();
+		reraiseSignalIfReady();
 		throw err;
 	}
 
@@ -230,10 +259,6 @@ export const makeBrowserRunner = async ({
 		}
 
 		deleteDirectory(userDataDir);
-
-		// Cleanup this listener last, as that makes sure the full callback runs. If we
-		// perform this earlier, then the previous function calls would not happen.
-		removeEventListeners(listeners);
 	};
 
 	let closePromise: Promise<void> | null = null;
@@ -275,7 +300,6 @@ export const makeBrowserRunner = async ({
 
 				deleteDirectory(userDataDir);
 				removeEventListeners(listeners);
-				reraiseSignalIfAllBrowsersClosed();
 			}
 		})();
 		return closePromise;
@@ -320,38 +344,25 @@ export const makeBrowserRunner = async ({
 			}
 		});
 	});
+	const cleanupOnExit = () => {
+		killProcess();
+		removeEventListeners(listeners);
+	};
 	const listeners: Array<() => void> = [
-		addEventListener(process, 'exit', killProcess),
+		addEventListener(process, 'exit', cleanupOnExit),
 	];
 	listeners.push(
 		addEventListener(process, 'SIGINT', () => {
-			killProcess();
+			cleanupOnExit();
 			process.exit(130);
 		}),
 	);
 
-	for (const signal of ['SIGTERM', 'SIGHUP'] as const) {
-		const onSignal = () => {
-			signalState.receivedSignal = {
-				signal,
-				userHandlesSignal: userHasSignalListener(signal),
-			};
-			closeProcess();
-		};
-
-		signalState.ownListeners.add(onSignal);
-		process.prependListener(signal, onSignal);
-		listeners.push(() => {
-			process.off(signal, onSignal);
-			signalState.ownListeners.delete(onSignal);
-		});
-	}
-
+	const sigterm = registerTerminationSignalHandler('SIGTERM', closeProcess);
+	const sighup = registerTerminationSignalHandler('SIGHUP', closeProcess);
+	listeners.push(sigterm.unregister, sighup.unregister);
 	signalState.browsersLaunching--;
-	if (
-		signalState.receivedSignal !== null &&
-		!signalState.receivedSignal.userHandlesSignal
-	) {
+	if (sigterm.alreadyReceived || sighup.alreadyReceived) {
 		closeProcess();
 	}
 

@@ -58,6 +58,7 @@ import {radialProgressivePixelate} from '@remotion/effects/radial-progressive-pi
 import {radialWipe} from '@remotion/effects/radial-wipe';
 import {rainFall} from '@remotion/effects/rain-fall';
 import {regionBlur} from '@remotion/effects/region-blur';
+import {repeatingLinearGradient} from '@remotion/effects/repeating-linear-gradient';
 import {rings} from '@remotion/effects/rings';
 import {roughenEdges} from '@remotion/effects/roughen-edges';
 import {saturation} from '@remotion/effects/saturation';
@@ -170,6 +171,7 @@ import {EffectsRadialProgressivePixelatePreview} from '../effects/effects-radial
 import {EffectsRadialWipePreview} from '../effects/effects-radial-wipe-preview';
 import {EffectsRainFallPreview} from '../effects/effects-rain-fall-preview';
 import {EffectsRegionBlurPreview} from '../effects/effects-region-blur-preview';
+import {EffectsRepeatingLinearGradientPreview} from '../effects/effects-repeating-linear-gradient-preview';
 import {EffectsRingsPreview} from '../effects/effects-rings-preview';
 import {EffectsRoughenEdgesPreview} from '../effects/effects-roughen-edges-preview';
 import {EffectsSaturationPreview} from '../effects/effects-saturation-preview';
@@ -598,6 +600,14 @@ export const effectsDemos: EffectsDemoType[] = [
 		effectImportPath: '@remotion/effects/linear-gradient',
 		comp: EffectsLinearGradientPreview,
 		schema: linearGradient().definition.schema,
+	},
+	{
+		...defaults,
+		id: 'effects-repeating-linear-gradient',
+		effectName: 'repeatingLinearGradient',
+		effectImportPath: '@remotion/effects/repeating-linear-gradient',
+		comp: EffectsRepeatingLinearGradientPreview,
+		schema: repeatingLinearGradient().definition.schema,
 	},
 	{
 		...defaults,

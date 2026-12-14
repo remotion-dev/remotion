@@ -1,14 +1,15 @@
-import type {EventSourceEvent} from '@remotion/studio-shared';
-import React, {useCallback, useContext, useEffect, useState} from 'react';
+import React, {useCallback, useEffect} from 'react';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
-import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {LIGHT_TEXT} from '../helpers/colors';
-import {
-	getOptimisticEffectHistorySnapshot,
-	subscribeToOptimisticEffectHistory,
-	clearOptimisticEffectHistoryIfIdle,
-} from '../helpers/optimistic-effect-mutations';
+import {cancelActivePointerSessions} from '../helpers/escape-cancelable-pointer-session';
+import type {HistoryDirection} from '../helpers/source-history';
 import {getSourceMutationRevision} from '../helpers/source-mutation-queue';
+import {
+	getReplayTarget,
+	getStudioHistorySnapshot,
+	replayStudioHistory,
+	subscribeToStudioHistory,
+} from '../helpers/studio-history';
 import {pushUrl} from '../helpers/url-state';
 import {
 	areKeyboardShortcutsDisabled,
@@ -31,75 +32,40 @@ const iconStyle: React.CSSProperties = {
 	height: 14,
 };
 
-export const UndoRedoButtons: React.FC = () => {
-	const [undoFile, setUndoFile] = useState<string | null>(null);
-	const [redoFile, setRedoFile] = useState<string | null>(null);
-	const {subscribeToEvent} = useContext(StudioServerConnectionCtx);
+export const UndoRedoButtons: React.FC<{readonly sourceAvailable: boolean}> = ({
+	sourceAvailable,
+}) => {
 	const keybindings = useKeybinding();
+	const replay = useCallback(
+		(direction: HistoryDirection) => {
+			cancelActivePointerSessions();
+			replayStudioHistory(direction, sourceAvailable, (expectedEntryId) => {
+				const browser = getBrowserStudioOperations();
+				const request = {expectedEntryId};
+				const promise = browser
+					? browser[direction](request)
+					: callApi(direction === 'undo' ? '/api/undo' : '/api/redo', request);
+				const revision = getSourceMutationRevision();
+				promise
+					.then((response) => {
+						if (
+							revision === getSourceMutationRevision() &&
+							response.success &&
+							response.route !== null
+						) {
+							pushUrl(response.route);
+						}
+					})
+					.catch(() => {});
+			});
+		},
+		[sourceAvailable],
+	);
+	const onUndo = useCallback(() => replay('undo'), [replay]);
+	const onRedo = useCallback(() => replay('redo'), [replay]);
 
 	useEffect(() => {
-		const unsub = subscribeToEvent(
-			'undo-redo-stack-changed',
-			(event: EventSourceEvent) => {
-				if (event.type !== 'undo-redo-stack-changed') {
-					return;
-				}
-
-				setUndoFile(event.undoFile);
-				setRedoFile(event.redoFile);
-				if (event.undoFile === null && event.redoFile === null)
-					clearOptimisticEffectHistoryIfIdle();
-			},
-		);
-
-		return () => unsub();
-	}, [subscribeToEvent]);
-
-	const onUndo = useCallback(() => {
-		const browserStudioOperations = getBrowserStudioOperations();
-		const promise = browserStudioOperations
-			? browserStudioOperations.undo()
-			: callApi('/api/undo', {});
-		const revision = getSourceMutationRevision();
-		promise
-			.then((response) => {
-				if (
-					revision === getSourceMutationRevision() &&
-					response.success &&
-					response.route !== null
-				) {
-					pushUrl(response.route);
-				}
-			})
-			.catch(() => {
-				// Ignore errors
-			});
-	}, []);
-
-	const onRedo = useCallback(() => {
-		const browserStudioOperations = getBrowserStudioOperations();
-		const promise = browserStudioOperations
-			? browserStudioOperations.redo()
-			: callApi('/api/redo', {});
-		const revision = getSourceMutationRevision();
-		promise
-			.then((response) => {
-				if (
-					revision === getSourceMutationRevision() &&
-					response.success &&
-					response.route !== null
-				) {
-					pushUrl(response.route);
-				}
-			})
-			.catch(() => {
-				// Ignore errors
-			});
-	}, []);
-
-	useEffect(() => {
-		// Visual controls such as the color picker commit edits while their popup
-		// remains open. Keep undo and redo available in that higher z-index context.
+		// Color pickers commit edits while their popup remains open. Keep undo and redo available in that higher z-index context.
 		const undo = keybindings.registerKeybinding({
 			event: 'keydown',
 			action: 'undo',
@@ -142,13 +108,13 @@ export const UndoRedoButtons: React.FC = () => {
 		return <RedoIcon style={iconStyle} color={color} />;
 	}, []);
 
-	const optimisticHistory = useSyncExternalStore(
-		subscribeToOptimisticEffectHistory,
-		getOptimisticEffectHistorySnapshot,
-		getOptimisticEffectHistorySnapshot,
+	const history = useSyncExternalStore(
+		subscribeToStudioHistory,
+		getStudioHistorySnapshot,
+		getStudioHistorySnapshot,
 	);
-	const canUndo = optimisticHistory.canUndo ?? undoFile !== null;
-	const canRedo = optimisticHistory.canRedo ?? redoFile !== null;
+	const canUndo = getReplayTarget(history, 'undo', sourceAvailable) !== null;
+	const canRedo = getReplayTarget(history, 'redo', sourceAvailable) !== null;
 
 	if (!canUndo && !canRedo) {
 		return null;

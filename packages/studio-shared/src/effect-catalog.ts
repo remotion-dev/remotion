@@ -14,7 +14,7 @@ export type EffectCatalogCategory = {
 };
 
 export const getEffectDocumentationPath = (item: EffectCatalogItem) => {
-	return `/docs/effects/${item.id.slice('effects-'.length)}`;
+	return `/effects/${item.id.slice('effects-'.length)}`;
 };
 
 export const getEffectDocumentationLink = (item: EffectCatalogItem) => {
@@ -293,6 +293,17 @@ export const EFFECT_CATALOG: readonly EffectCatalogItem[] = [
 		effect: {
 			name: 'linearGradientTint',
 			importPath: '@remotion/effects/linear-gradient-tint',
+			config: {},
+		},
+	},
+	{
+		id: 'effects-repeating-linear-gradient',
+		category: 'Color',
+		label: 'repeatingLinearGradient()',
+		description: 'Repeat a linear gradient in parallel bands',
+		effect: {
+			name: 'repeatingLinearGradient',
+			importPath: '@remotion/effects/repeating-linear-gradient',
 			config: {},
 		},
 	},

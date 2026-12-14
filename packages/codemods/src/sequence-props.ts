@@ -47,6 +47,11 @@ import {
 } from './sequence-props/jsx-component-identity';
 import {JsxElementNotFoundAtLocationError} from './sequence-props/jsx-element-not-found-at-location-error';
 import {getKeyframeInterpolationFunctionForCallee} from './sequence-props/keyframe-interpolation-function';
+import {
+	getLinearTimingDurationLiteral,
+	getLinearTimingEasing,
+	transitionComponentIdentity,
+} from './sequence-props/linear-timing-options';
 import {parseBorderRadiusShorthand} from './sequence-props/parse-border-radius-shorthand';
 import {parseKeyframeEasingExpression} from './sequence-props/parse-keyframe-easing-expression';
 import {getStaticNumericValue} from './sequence-props/static-numeric-value';
@@ -1141,6 +1146,7 @@ const getInterpolationKeyframes = (
 	videoConfigValues: VideoConfigIdentifierValues,
 ):
 	| {
+			keyframeSyntax: KeyframedPropStatus['keyframeSyntax'];
 			keyframes: PropKeyframes;
 			easing: PropEasing;
 			clamping: PropClamping;
@@ -1173,7 +1179,7 @@ const getInterpolationKeyframes = (
 			ast,
 			videoConfigValues,
 		);
-		if (!interpolation) {
+		if (!interpolation || interpolation.keyframeSyntax === 'frame-callback') {
 			return undefined;
 		}
 
@@ -1184,6 +1190,22 @@ const getInterpolationKeyframes = (
 				value: String(keyframe.value),
 			})),
 		};
+	}
+
+	let callbackParameter: string | null = null;
+	if (node.type === 'ArrowFunctionExpression') {
+		const [parameter] = node.params;
+		if (
+			node.async ||
+			node.params.length !== 1 ||
+			parameter.type !== 'Identifier' ||
+			node.body.type !== 'CallExpression'
+		) {
+			return undefined;
+		}
+
+		callbackParameter = parameter.name;
+		node = node.body;
 	}
 
 	if (node.type !== 'CallExpression') {
@@ -1217,11 +1239,21 @@ const getInterpolationKeyframes = (
 		return undefined;
 	}
 
-	const frameDisplayOffset = getCurrentFrameDisplayOffsetAdjustment({
-		node: frameArg as Expression,
-		ast,
-		videoConfigValues,
-	});
+	if (
+		callbackParameter !== null &&
+		(frameArg.type !== 'Identifier' || frameArg.name !== callbackParameter)
+	) {
+		return undefined;
+	}
+
+	const frameDisplayOffset =
+		callbackParameter === null
+			? getCurrentFrameDisplayOffsetAdjustment({
+					node: frameArg as Expression,
+					ast,
+					videoConfigValues,
+				})
+			: {hasEnclosingElement: false, adjustment: 0, playbackRateAdjustment: 1};
 	if (frameDisplayOffset === null) {
 		return undefined;
 	}
@@ -1275,6 +1307,8 @@ const getInterpolationKeyframes = (
 	}
 
 	return {
+		keyframeSyntax:
+			callbackParameter === null ? 'expression' : 'frame-callback',
 		interpolationFunction,
 		keyframes,
 		easing: metadata.easing,
@@ -1300,6 +1334,7 @@ export const getComputedStatus = (
 
 	return {
 		status: 'keyframed',
+		keyframeSyntax: interpolation.keyframeSyntax,
 		interpolationFunction: interpolation.interpolationFunction,
 		keyframeDisplayOffsetAdjustment:
 			interpolation.keyframeDisplayOffsetAdjustment,
@@ -1492,6 +1527,17 @@ const getPropsStatus = (
 			};
 			if (expression.type === 'JSXEmptyExpression') {
 				props[name] = computedStatus();
+				continue;
+			}
+
+			if (
+				name === 'durationInFrames' &&
+				expression.type === 'Identifier' &&
+				expression.name === 'Infinity' &&
+				findNodePath(ast, expression)?.scope.lookup('Infinity') === null
+			) {
+				// Keep the runtime value: JSON would serialize a static Infinity as null.
+				props[name] = {status: 'computed', isUnboundedDuration: true};
 				continue;
 			}
 
@@ -2314,10 +2360,11 @@ const computeSequencePropsStatusFromAstAndIdentifiers = ({
 		throw new JsxElementNotFoundAtLocationError();
 	}
 
+	const actualIdentity = getJsxComponentIdentity({ast, jsxElement});
 	if (
 		!jsxComponentIdentitiesMatch({
 			expected: componentIdentity,
-			actual: getJsxComponentIdentity({ast, jsxElement}),
+			actual: actualIdentity,
 		})
 	) {
 		throw new JsxElementIdentityMismatchError();
@@ -2331,6 +2378,26 @@ const computeSequencePropsStatusFromAstAndIdentifiers = ({
 		assetKeys,
 		videoConfigValues: videoConfigIdentifierValues,
 	});
+	if (
+		actualIdentity === transitionComponentIdentity &&
+		keys.includes('durationInFrames')
+	) {
+		const duration = getLinearTimingDurationLiteral(jsxPath);
+		filteredProps.durationInFrames = duration
+			? staticStatus(duration.value, null)
+			: computedStatus();
+	}
+
+	if (
+		actualIdentity === transitionComponentIdentity &&
+		keys.includes('easing')
+	) {
+		const option = getLinearTimingEasing(jsxPath);
+		filteredProps.easing = option
+			? staticStatus(option.easing, null)
+			: computedStatus();
+	}
+
 	const effectsStatuses = computeEffectsForJsx({
 		ast,
 		jsxElement,

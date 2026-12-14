@@ -1,7 +1,8 @@
 import React from 'react';
 
-type RenderResource = {
-	resource: unknown;
+type RenderResource<T> = {
+	resource: T;
+	onFrameCommit: (() => void) | null;
 	dispose: () => void;
 };
 
@@ -11,13 +12,14 @@ export type RenderResourceManager = {
 		create,
 	}: {
 		key: string;
-		create: () => {resource: T; dispose: () => void};
+		create: () => RenderResource<T>;
 	}) => T;
+	onFrameCommit: () => void;
 	dispose: () => void;
 };
 
 export const makeRenderResourceManager = (): RenderResourceManager => {
-	const resources = new Map<string, RenderResource>();
+	const resources = new Map<string, RenderResource<unknown>>();
 	let disposed = false;
 
 	return {
@@ -26,7 +28,7 @@ export const makeRenderResourceManager = (): RenderResourceManager => {
 			create,
 		}: {
 			key: string;
-			create: () => {resource: T; dispose: () => void};
+			create: () => RenderResource<T>;
 		}) => {
 			if (disposed) {
 				throw new Error('Render resource manager has already been disposed');
@@ -40,6 +42,11 @@ export const makeRenderResourceManager = (): RenderResourceManager => {
 			const created = create();
 			resources.set(key, created);
 			return created.resource;
+		},
+		onFrameCommit: () => {
+			for (const resource of resources.values()) {
+				resource.onFrameCommit?.();
+			}
 		},
 		dispose: () => {
 			if (disposed) {

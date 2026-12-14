@@ -64,6 +64,14 @@ You should use `npx remotion lambda compositions` if you cannot use [`npx remoti
 
 ## Flags
 
+### `--region`
+
+<Options id="region" cli />
+
+### `--function-name`
+
+<Options id="function-name" cli />
+
 ### `--props`
 
 <Options id="props" />
@@ -130,31 +138,17 @@ Only prints the composition IDs, separated by a space.
 
 ### `--force-bucket-name`<AvailableFrom v="3.3.42" />
 
-Specify a specific bucket name to be used. [This is not recommended](/docs/lambda/multiple-buckets), instead let Remotion discover the right bucket automatically.
+<Options id="force-bucket-name" cli />
+
+Remotion recommends [automatic bucket discovery](/docs/lambda/multiple-buckets).
 
 ### `--user-agent`<AvailableFrom v="3.3.83"/>
 
 Lets you set a custom user agent that the headless Chrome browser assumes.
 
-### `--media-cache-size-in-bytes`<AvailableFrom v="4.0.352"/>
-
-<Options id="media-cache-size-in-bytes" />
-
 ### `--preferred-effect-backend`<AvailableFrom v="4.0.540" />
 
 <Options id="preferred-effect-backend" />
-
-### `--offthreadvideo-cache-size-in-bytes`<AvailableFrom v="4.0.23"/>
-
-<Options id="offthreadvideo-cache-size-in-bytes" />
-
-### `--offthreadvideo-video-threads`<AvailableFrom v="4.0.261"/>
-
-<Options id="offthreadvideo-video-threads" />
-
-### `--force-path-style`<AvailableFrom v="4.0.202" />
-
-Passes `forcePathStyle` to the AWS S3 client.
 
 ## See also
 

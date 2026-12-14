@@ -18,12 +18,12 @@ export const getLoopDisplay = ({
 	playbackRate: number;
 	compFps: number;
 }): LoopDisplay | undefined => {
-	if (!loop || !mediaDurationInSeconds) {
+	if (!loop || (!mediaDurationInSeconds && trimAfter === undefined)) {
 		return undefined;
 	}
 
 	const durationInFrames = Internals.calculateMediaDuration({
-		mediaDurationInFrames: mediaDurationInSeconds * compFps,
+		mediaDurationInFrames: (mediaDurationInSeconds ?? Infinity) * compFps,
 		playbackRate,
 		trimAfter,
 		trimBefore,

@@ -223,6 +223,7 @@ test('unequal, keyframed, and computed radii cannot be converted', () => {
 		getBorderRadiusConversion({
 			'style.borderRadius': {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [{frame: 0, value: 0}],

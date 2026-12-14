@@ -79,7 +79,10 @@ export const installPackageDependencies = async ({
 		);
 	}
 
-	const additionalArgs = ['--ignore-scripts'];
+	// vlt skips lifecycle scripts by default, but has no --ignore-scripts flag.
+	const additionalArgs = [
+		manager.manager === 'vlt' ? '--allow-scripts=:not(*)' : '--ignore-scripts',
+	];
 	if (manager.manager === 'yarn') {
 		const version = execFileSync('yarn', ['--version'], {
 			...getPackageManagerSpawnOptions(),

@@ -92,6 +92,21 @@ const validateElement = (
 		return;
 	}
 
+	if (element.type === 'marker') {
+		if (element.name !== null && typeof element.name !== 'string') {
+			throw new Error('Marker name must be a string');
+		}
+
+		if (
+			element.color !== null &&
+			(typeof element.color !== 'string' || element.color.trim() === '')
+		) {
+			throw new Error('Marker color must be a non-empty string');
+		}
+
+		return;
+	}
+
 	if (element.type === 'solid') {
 		validateDimension('width', element.width);
 		validateDimension('height', element.height);
@@ -198,6 +213,10 @@ const validateElement = (
 const getElementLabel = (element: InsertableCompositionElement) => {
 	if (element.type === 'track') {
 		return '<Track>';
+	}
+
+	if (element.type === 'marker') {
+		return '<Marker>';
 	}
 
 	if (element.type === 'text') {

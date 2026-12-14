@@ -46,13 +46,15 @@ const extractFrameInternal = async ({
 	requestInit,
 	mediaCache,
 }: ExtractFrameParams): Promise<ExtractFrameResult> => {
-	const sink = await mediaCache.sinkManager.getSink(
+	using lease = mediaCache.sinkManager.acquireSink({
 		src,
 		logLevel,
 		credentials,
 		requestInit,
-	);
+		maxCacheSize,
+	});
 
+	const sink = await lease.sink;
 	const [video, mediaDurationInSecondsRaw] = await Promise.all([
 		sink.getVideo(),
 		loop ? sink.getDuration() : Promise.resolve(null),
@@ -126,6 +128,7 @@ const extractFrameInternal = async ({
 	try {
 		const keyframeBank = await mediaCache.keyframeManager.requestKeyframeBank({
 			videoSampleSink: video.sampleSink,
+			packetSink: video.packetSink,
 			timeResolution: video.timeResolution,
 			timestamp: timeInSeconds,
 			src,

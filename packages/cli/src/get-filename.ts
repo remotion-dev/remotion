@@ -1,9 +1,13 @@
 import type {LogLevel} from '@remotion/renderer';
 import {RenderInternals} from '@remotion/renderer';
 import {Log} from './log';
-import {getOutputLocation} from './user-passed-output-location';
+import {
+	getOutputLocation,
+	type OutputOptionValue,
+} from './user-passed-output-location';
 
 export const getOutputFilename = ({
+	output,
 	imageSequence,
 	compositionName,
 	compositionDefaultOutName,
@@ -13,6 +17,7 @@ export const getOutputFilename = ({
 	indent,
 	logLevel,
 }: {
+	output: OutputOptionValue;
 	imageSequence: boolean;
 	compositionName: string;
 	compositionDefaultOutName: string | null;
@@ -27,6 +32,7 @@ export const getOutputFilename = ({
 	}
 
 	const filename = getOutputLocation({
+		output,
 		compositionId: compositionName,
 		defaultExtension,
 		args,

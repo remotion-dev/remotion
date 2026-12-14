@@ -1,6 +1,7 @@
 import {PlayerInternals} from '@remotion/player';
 import React, {useCallback, useLayoutEffect, useMemo, useState} from 'react';
 import {Internals} from 'remotion';
+import {setErrorOverlayCanvas} from '../error-overlay/remotion-overlay';
 import {useStudioConfigRevision} from '../helpers/client-id';
 import {BACKGROUND} from '../helpers/colors';
 import {noop} from '../helpers/noop';
@@ -74,6 +75,7 @@ export const Editor: React.FC<{
 	// and useElementSize() can observe it. See GitHub issue #8098.
 	const setDrawRef = useCallback((node: HTMLDivElement | null) => {
 		drawRef.current = node;
+		setErrorOverlayCanvas(node);
 		setDrawElement(node);
 	}, []);
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import {BORDER_BLACK} from '../helpers/colors';
+import {DIVIDER_BORDER} from '../helpers/colors';
 
 const content: React.CSSProperties = {
 	padding: 12,
@@ -19,7 +19,7 @@ export const ModalFooterContainer: React.FC<{
 			style={{
 				...content,
 				...style,
-				borderTop: noBorder ? undefined : BORDER_BLACK,
+				borderTop: noBorder ? undefined : DIVIDER_BORDER,
 			}}
 		>
 			{children}

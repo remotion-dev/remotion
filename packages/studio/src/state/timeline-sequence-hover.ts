@@ -1,41 +1,31 @@
 import {
-	CanvasInternals,
-	createCanvasHoverController,
-	useCanvasHover,
-	useCanvasSequenceHover,
+	createEditorHoverController,
+	useEditorHover,
+	useEditorSequenceHover,
 } from '@remotion/sdk';
-import type {CanvasHover, CanvasHoverController} from '@remotion/sdk';
+import type {EditorHover, EditorHoverController} from '@remotion/sdk';
 import {createContext, useContext} from 'react';
 import type {SequenceNodePathInfo} from '../helpers/get-timeline-sequence-sort-key';
 
-const {useIsCanvasSequenceHovered} = CanvasInternals;
+export type TimelineSequenceHover = EditorHover;
 
-export type TimelineSequenceHover = CanvasHover;
-
-export const createTimelineSequenceHoverStore = createCanvasHoverController;
+export const createTimelineSequenceHoverStore = createEditorHoverController;
 
 export const TimelineSequenceHoverContext =
-	createContext<CanvasHoverController>(createTimelineSequenceHoverStore());
+	createContext<EditorHoverController>(createTimelineSequenceHoverStore());
 
 export const useTimelineSequenceHoverState = () => {
-	return useCanvasHover(useContext(TimelineSequenceHoverContext));
+	return useEditorHover(useContext(TimelineSequenceHoverContext));
 };
 
 export const useSetTimelineSequenceHover = () => {
 	return useContext(TimelineSequenceHoverContext).setHoveredSequence;
 };
 
-export const useIsTimelineSequenceHovered = (nodePathKey: string | null) => {
-	return useIsCanvasSequenceHovered(
-		useContext(TimelineSequenceHoverContext),
-		nodePathKey,
-	);
-};
-
 export const useTimelineSequenceHover = (
 	nodePathInfo: SequenceNodePathInfo | null,
 ) => {
-	return useCanvasSequenceHover(
+	return useEditorSequenceHover(
 		useContext(TimelineSequenceHoverContext),
 		nodePathInfo,
 		'timeline',

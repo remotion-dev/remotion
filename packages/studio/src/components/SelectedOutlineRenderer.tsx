@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import React, {
 	useCallback,
 	useContext,
@@ -18,6 +18,7 @@ import type {
 	SelectedOutlineLayoutTarget,
 	SelectedOutlineTarget,
 } from './selected-outline-types';
+import {getEffectUvOutline} from './selected-outline-uv';
 import {SelectedOutlineEditingHandles} from './SelectedOutlineEditingHandles';
 import {SelectedOutlineElement} from './SelectedOutlineElement';
 import {SelectedOutlinePathPoints} from './SelectedOutlinePathPoints';
@@ -36,7 +37,7 @@ import type {
 	TimelineSelectionInteraction,
 } from './Timeline/TimelineSelection';
 
-const {useCanvasOutlines, scaleCanvasOutline} = CanvasInternals;
+const {useCanvasOutlines, scaleCanvasOutline} = EditorInternals;
 
 const outlineContainer: React.CSSProperties = {
 	position: 'absolute',
@@ -147,7 +148,7 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 			}
 
 			if (target?.selectedForUvHandles === true) {
-				uvHandles.push(outline);
+				uvHandles.push(getEffectUvOutline(outline));
 			}
 
 			if (

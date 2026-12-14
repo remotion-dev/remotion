@@ -1,0 +1,105 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-markers.png
+title: getEditorMarkers()
+crumb: '@remotion/sdk'
+---
+
+# getEditorMarkers()
+
+Lists the [`<Marker>`](/docs/marker) elements of the mounted composition. Use it to draw markers on the ruler of a timeline.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```tsx twoslash title="MarkerLayer.tsx"
+// @moduleResolution: bundler
+import {getEditorMarkers, type EditorController} from '@remotion/sdk';
+import {useSyncExternalStore} from 'react';
+declare const controller: EditorController;
+declare const pixelsPerFrame: number;
+// ---cut---
+export const MarkerLayer = () => {
+  const tracks = useSyncExternalStore(
+    controller.timeline.subscribe,
+    controller.timeline.getSnapshot,
+    controller.timeline.getSnapshot,
+  );
+
+  return (
+    <div style={{position: 'relative'}}>
+      {getEditorMarkers(tracks).map((marker) => (
+        <div
+          key={marker.track.sequence.id}
+          title={marker.children ?? undefined}
+          style={{
+            position: 'absolute',
+            left: marker.from * pixelsPerFrame,
+            color: marker.color,
+          }}
+        >
+          ⚑ {marker.name}
+        </div>
+      ))}
+    </div>
+  );
+};
+```
+
+This example draws a flag for each marker at the position of its frame.
+
+## Parameter
+
+### tracks
+
+The `TimelineTrackData[]` of [`controller.timeline`](/docs/sdk/create-editor-controller#timeline).
+
+## Return value
+
+An array of `EditorMarker` objects, ordered by frame. Each entry has the following properties.
+
+### from
+
+The marker’s start in composition frames, including offsets, trims and playback rates of enclosing [sequences](/docs/sequence). It may be fractional or lie outside the composition.
+
+### durationInFrames
+
+The duration in frames of the enclosing sequence, before applying its playback rate. Defaults to `1`.
+
+### name
+
+The [`name`](/docs/marker#name) of the marker, or `null` if it has none.
+
+### children
+
+The [text note](/docs/marker#children) shown in Studio, or `null` for an empty marker.
+
+### color
+
+The [`color`](/docs/marker#color) of the marker. If none is set, the default color.
+
+### track
+
+The `TimelineTrackData` that the marker registered. Its `nodePathInfo` identifies the `<Marker>` in source code once [source identities are registered](/docs/sdk/create-editor-controller#setsequencenodepaths).
+
+To select a marker, pass `{type: 'marker', nodePathInfo}` to [`controller.selection.select()`](/docs/sdk/create-editor-controller#select).  
+To edit it, pass its file and node path to [`updateMarker()`](/docs/codemods/update-marker) or [`deleteMarkers()`](/docs/codemods/delete-markers).
+
+## Markers in a layer list
+
+A marker is part of [`controller.timeline`](/docs/sdk/create-editor-controller#timeline) like other tracks. Its `sequence.showInTimeline` is `false`.
+Skip tracks where `sequence.marker` is set when you list layers.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/markers.ts)
+- [Markers in an SDK editor](/docs/sdk/markers)
+- [`<Marker>`](/docs/marker)
+- [`createEditorController()`](/docs/sdk/create-editor-controller)
+- [`getEditorSelectionItemKey()`](/docs/sdk/get-editor-selection-item-key)

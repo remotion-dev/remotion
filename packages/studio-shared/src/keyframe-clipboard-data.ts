@@ -11,6 +11,7 @@ const KEYFRAME_CLIPBOARD_FIELD_TYPE_SUPPORT = {
 	array: false,
 	asset: false,
 	boolean: true,
+	'transition-easing': false,
 	'remotion-captions': false,
 	color: true,
 	enum: false,
@@ -95,7 +96,8 @@ const isKeyframeClipboardEntry = (
 ): value is KeyframeClipboardData['keyframes'][number] => {
 	return (
 		isRecord(value) &&
-		Number.isInteger(value.frameOffset) &&
+		typeof value.frameOffset === 'number' &&
+		Number.isFinite(value.frameOffset) &&
 		Object.hasOwn(value, 'value')
 	);
 };

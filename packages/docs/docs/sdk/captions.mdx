@@ -1,0 +1,178 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-captions.png
+title: Captions
+crumb: SDK
+---
+
+The SDK has no API for captions. An application generates them for a video or audio layer in the browser with [`@remotion/whisper-webgpu`](/docs/whisper-webgpu), and writes them into the source code with [`@remotion/codemods`](/docs/codemods). The captions are then a layer of their own.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## Generating captions for a layer
+
+Transcribe the media file of the layer. The result is an array of [`Caption`](/docs/captions/caption) objects, with times in milliseconds from the start of the media.
+
+```ts twoslash title="transcribe-layer.ts"
+// @moduleResolution: bundler
+import type {TimelineTrackData} from '@remotion/sdk';
+import {canUseWhisperWebGpu, downloadWhisperModel, resampleTo16Khz, toCaptions, transcribe} from '@remotion/whisper-webgpu';
+
+export const transcribeLayer = async (track: TimelineTrackData) => {
+  if (track.sequence.type !== 'video' && track.sequence.type !== 'audio') {
+    throw new Error('Only a video or audio layer can be transcribed');
+  }
+
+  const support = await canUseWhisperWebGpu();
+  if (!support.supported) {
+    throw new Error(support.detailedReason);
+  }
+
+  await downloadWhisperModel({model: 'small.en'});
+  const file = await (await fetch(track.sequence.src)).blob();
+  const channelWaveform = await resampleTo16Khz({file});
+  const transcription = await transcribe({channelWaveform, model: 'small.en', language: 'en'});
+
+  return toCaptions({whisperWebGpuOutput: transcription}).captions;
+};
+```
+
+The transcription runs on the device of the user and needs a browser with WebGPU. See [`transcribe()`](/docs/whisper-webgpu/transcribe) for other languages, progress and cancellation.
+
+## Adding the captions to the project
+
+[`insertBasicCaptions()`](/docs/codemods/insert-basic-captions) adds a captions layer for a video or audio layer:
+
+```ts twoslash title="add-captions.ts"
+// @moduleResolution: bundler
+import type {Caption} from '@remotion/captions';
+import type {CodemodProject} from '@remotion/codemods';
+import type {EditorController, TimelineTrackData} from '@remotion/sdk';
+declare const controller: EditorController;
+declare const getProject: () => CodemodProject;
+declare const commit: (project: CodemodProject) => Promise<void>;
+// ---cut---
+import {applyCodemodChanges, insertBasicCaptions} from '@remotion/codemods';
+
+export const addCaptions = async (track: TimelineTrackData, captions: Caption[]) => {
+  if (!track.nodePathInfo) {
+    return;
+  }
+
+  const project = getProject();
+  const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
+  const result = insertBasicCaptions({
+    project,
+    node: {filePath: absolutePath, nodePath},
+    captions,
+    composition: null,
+    importPath: null,
+  });
+
+  controller.queueSequenceNodePathRemappings(result.nodePathRemappings);
+  await commit(applyCodemodChanges(project, result.changes));
+};
+```
+
+`getProject()` and `commit()` are functions of your application, as in [Turning changes into code](/docs/sdk/applying-changes#example).
+
+- The captions are written into the source code as an array.
+- The codemod adds a file `basic-captions.element.tsx` to the project, unless it exists. It contains the component that renders the captions.
+- The codemod changes the JSX of the file, also around the video or audio. [`queueSequenceNodePathRemappings()`](/docs/sdk/create-editor-controller#queuesequencenodepathremappings) keeps the layers linked to the right elements.
+
+## Using your own caption style
+
+To render the captions with a component of your own, add its file to the project, then pass its name and import path:
+
+```ts twoslash title="add-styled-captions.ts"
+// @moduleResolution: bundler
+import type {Caption} from '@remotion/captions';
+import type {CodemodProject, NodeReference} from '@remotion/codemods';
+declare const project: CodemodProject;
+declare const node: NodeReference;
+declare const captions: Caption[];
+// ---cut---
+import {insertBasicCaptions} from '@remotion/codemods';
+
+const result = insertBasicCaptions({
+  project,
+  node,
+  captions,
+  composition: null,
+  importPath: './MyCaptions',
+  element: {
+    componentName: 'MyCaptions',
+    initialProps: {style: {bottom: 200}},
+  },
+});
+```
+
+The component takes a `captions` prop of the type `Caption[]` and declares it with [`Interactive.captionsSchema`](/docs/interactivity-schema#interactivecaptionsschema), so that an editor recognizes it as a captions layer.
+
+## Showing the captions of a layer
+
+A captions layer has a field of the type `remotion-captions` in its schema. The captions are the current value of this field:
+
+```ts twoslash title="get-captions.ts"
+// @moduleResolution: bundler
+import type {Caption} from '@remotion/captions';
+import type {TimelineTrackData} from '@remotion/sdk';
+
+export const getCaptions = (track: TimelineTrackData): Caption[] | null => {
+  const controls = track.sequence.controls;
+  if (!controls) {
+    return null;
+  }
+
+  const key = Object.keys(controls.schema).find((k) => controls.schema[k].type === 'remotion-captions');
+  if (key === undefined) {
+    return null;
+  }
+
+  const value = controls.runtimeValues.getSnapshot()[key];
+  return Array.isArray(value) ? value : [];
+};
+```
+
+The function returns `null` for a layer that is not a captions layer.
+
+## Editing a caption
+
+[`updateInlineCaptionPatches()`](/docs/codemods/update-inline-caption-patches) changes captions in the source code. `node` is the node of the captions layer, and `captions` is the result of `getCaptions()`:
+
+```ts twoslash title="edit-caption.ts"
+// @moduleResolution: bundler
+import type {Caption} from '@remotion/captions';
+import type {CodemodProject, NodeReference} from '@remotion/codemods';
+declare const project: CodemodProject;
+declare const node: NodeReference;
+declare const captions: Caption[];
+// ---cut---
+import {updateInlineCaptionPatches} from '@remotion/codemods';
+
+const caption = captions[3];
+const result = updateInlineCaptionPatches({
+  project,
+  node,
+  patches: [
+    {
+      index: 3,
+      before: {...caption, pageBreakAfter: caption.pageBreakAfter ?? null},
+      changes: {text: ' world'},
+      insertAfter: null,
+    },
+  ],
+});
+```
+
+`before` is the caption as your editor showed it. If the source code has a different caption at this index, for example because somebody else changed it, the codemod throws and changes nothing.
+
+## See also
+
+- [`@remotion/whisper-webgpu`](/docs/whisper-webgpu)
+- [`insertBasicCaptions()`](/docs/codemods/insert-basic-captions)
+- [`updateInlineCaptionPatches()`](/docs/codemods/update-inline-caption-patches)
+- [Turning changes into code](/docs/sdk/applying-changes)

@@ -48,10 +48,19 @@ export type BrowserBundlerWorkerRequest = {
 	enableFastRefresh: boolean;
 };
 
+/** `line` and `column` are 1-based and point into `file` as rspack saw it. */
+export type BrowserBundlerDiagnostic = {
+	message: string;
+	file: string | null;
+	line: number | null;
+	column: number | null;
+};
+
 export type SerializedCompilerError = {
 	message: string;
 	stack: string | null;
 	diagnostics: string[];
+	structuredDiagnostics: BrowserBundlerDiagnostic[];
 };
 
 export type BrowserBundlerWorkerResponse =
