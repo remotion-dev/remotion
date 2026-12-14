@@ -51,7 +51,18 @@ export const getPrecomposedLayerGeometry = ({
 			totalMatrix.a === totalMatrix.d &&
 			totalMatrix.a > totalMatrix.m44
 		) {
-			const zoom = totalMatrix.a / totalMatrix.m44;
+			const projectedZoom = totalMatrix.a / totalMatrix.m44;
+			// CSS matrix serialization can move a projected edge by a fraction
+			// of a pixel. Only recover the grid within 1/1000 of a device pixel
+			// on the longer axis and still require both dimensions to align.
+			const extent = Math.max(dimensions.width, dimensions.height) * scale;
+			const projected = extent * projectedZoom;
+			const zoom =
+				totalMatrix.m44 !== 1 &&
+				extent > 0 &&
+				Math.abs(projected - Math.round(projected)) < 0.001
+					? Math.round(projected) / extent
+					: projectedZoom;
 			const density = scale * zoom;
 			const offsetX = scale * (totalMatrix.e / totalMatrix.m44 - parentRect.x);
 			const offsetY = scale * (totalMatrix.f / totalMatrix.m44 - parentRect.y);

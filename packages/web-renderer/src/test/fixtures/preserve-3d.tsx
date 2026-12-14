@@ -88,6 +88,11 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 			{stripedPlane('translateZ(100px)')}
 		</div>
 	),
+	'perspective keeps stripes sharp across a rounded CSS matrix': (
+		<div style={{...preserve3d, perspective: 500}}>
+			{stripedPlane('translateZ(55.5555555556px)')}
+		</div>
+	),
 	'nearer plane first in DOM': (
 		<div style={preserve3d}>
 			<div style={box('red', {transform: 'translateZ(20px)'})} />
