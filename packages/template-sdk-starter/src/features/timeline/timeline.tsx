@@ -5,6 +5,7 @@ import { Internals } from "remotion";
 import {
   editorKeyframeEasingPresets,
   getEditorSelectionItemKey,
+  getEditorSequenceActions,
   getEditorSequenceReorderInsertionIndex,
   getEditorSequenceReorderSelection,
   startEditorKeyframeDrag,
@@ -206,6 +207,10 @@ const TrackRow = memo(function TrackRow({
   const { sequence, depth } = layer.track;
   const schema = getLayerSchema(layer);
   const editable = layer.source !== null && hasTimingProps(schema);
+  const { canReorder } = getEditorSequenceActions({
+    track: layer.track,
+    propStatuses: null,
+  });
   const isDragging = drag?.layerId === sequence.id;
   const { from, duration } = sequence;
   const label = getLayerLabel(layer);
@@ -231,11 +236,11 @@ const TrackRow = memo(function TrackRow({
         <div
           className={cn(
             "bg-background-panel border-border-dim sticky left-0 z-20 flex shrink-0 items-center gap-1.5 border-r border-b pr-2 text-xs",
-            layer.source && "cursor-grab",
+            canReorder && "cursor-grab",
             selected && "bg-[#141a2a]",
           )}
           style={{ width: LABEL_WIDTH, paddingLeft: 6 + depth * 14 }}
-          draggable={layer.source !== null}
+          draggable={canReorder}
           onDragStart={(event) => onDragStartLabel(event, layer)}
           onDragOver={(event) => onDragOverLabel(event, layer)}
           onDrop={(event) => onDropLabel(event, layer)}
@@ -892,15 +897,27 @@ export const Timeline: React.FC = () => {
           const fromStatus = props.from;
           const durationStatus = props.durationInFrames;
           const trimBeforeStatus = props.trimBefore;
-          if (fromStatus?.status === "computed" && mode !== "end") {
-            blocked = `The "from" prop of ${getLayerLabel(layer)} is computed. Edit it in the code instead.`;
-          } else if (durationStatus?.status === "computed" && mode !== "move") {
-            blocked = `The "durationInFrames" prop of ${getLayerLabel(layer)} is computed. Edit it in the code instead.`;
-          } else if (
-            trimBeforeStatus?.status === "computed" &&
-            mode === "start"
+          const allowed = getEditorSequenceActions({
+            track: layer.track,
+            propStatuses: props,
+          });
+          if (
+            !(mode === "move"
+              ? allowed.canMove
+              : mode === "start"
+                ? allowed.canTrimStart
+                : allowed.canTrimEnd)
           ) {
-            blocked = `The "trimBefore" prop of ${getLayerLabel(layer)} is computed. Edit it in the code instead.`;
+            const computedKey = (
+              mode === "move"
+                ? ["from"]
+                : mode === "end"
+                  ? ["durationInFrames"]
+                  : ["from", "durationInFrames", "trimBefore"]
+            ).find((key) => props[key]?.status === "computed");
+            blocked = computedKey
+              ? `The "${computedKey}" prop of ${getLayerLabel(layer)} is computed. Edit it in the code instead.`
+              : `${getLayerLabel(layer)} cannot be ${mode === "move" ? "moved" : "trimmed"} on the timeline.`;
           }
 
           if (

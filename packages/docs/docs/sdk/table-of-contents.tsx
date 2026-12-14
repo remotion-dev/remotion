@@ -50,6 +50,10 @@ export const TableOfContents: React.FC = () => {
 					<strong>getEditorSelectionItemKey()</strong>
 					<div>Compare selection items by identity</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/get-editor-sequence-actions">
+					<strong>getEditorSequenceActions()</strong>
+					<div>Find out which actions a layer allows</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-sequence-reorder-selection">
 					<strong>getEditorSequenceReorderSelection()</strong>
 					<div>Choose the sequence group when a drag starts</div>

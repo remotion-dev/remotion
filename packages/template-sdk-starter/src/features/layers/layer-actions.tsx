@@ -15,6 +15,7 @@ import {
   Trash2Icon,
   VideoIcon,
 } from "lucide-react";
+import { getEditorSequenceActions } from "@remotion/sdk";
 import React from "react";
 import { Button } from "../../components/ui/button";
 import {
@@ -49,6 +50,10 @@ export const useLayerCommands = (layer: Layer) => {
 
   return {
     node,
+    allowed: getEditorSequenceActions({
+      track: layer.track,
+      propStatuses: null,
+    }),
     canSplit: node !== null && hasTimingProps(schema),
     reveal: () => {
       if (source) {
@@ -96,7 +101,10 @@ export const LayerContextMenu: React.FC<{
           <CodeIcon /> Reveal in code
         </ContextMenuItem>
         <ContextMenuSeparator />
-        <ContextMenuItem disabled={!hasSource} onSelect={commands.duplicate}>
+        <ContextMenuItem
+          disabled={!commands.allowed.canDuplicate}
+          onSelect={commands.duplicate}
+        >
           <CopyIcon /> Duplicate
           <ContextMenuShortcut>⌘D</ContextMenuShortcut>
         </ContextMenuItem>
@@ -121,18 +129,24 @@ export const LayerContextMenu: React.FC<{
           </ContextMenuSubContent>
         </ContextMenuSub>
         <ContextMenuSeparator />
-        <ContextMenuItem disabled={!hasSource} onSelect={commands.moveUp}>
+        <ContextMenuItem
+          disabled={!commands.allowed.canReorder}
+          onSelect={commands.moveUp}
+        >
           <ArrowUpIcon /> Move up
           <ContextMenuShortcut>⌥↑</ContextMenuShortcut>
         </ContextMenuItem>
-        <ContextMenuItem disabled={!hasSource} onSelect={commands.moveDown}>
+        <ContextMenuItem
+          disabled={!commands.allowed.canReorder}
+          onSelect={commands.moveDown}
+        >
           <ArrowDownIcon /> Move down
           <ContextMenuShortcut>⌥↓</ContextMenuShortcut>
         </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem
           variant="destructive"
-          disabled={!hasSource}
+          disabled={!commands.allowed.canDelete}
           onSelect={commands.remove}
         >
           <Trash2Icon /> Delete
@@ -164,7 +178,7 @@ export const LayerActionBar: React.FC<{ readonly layer: Layer }> = ({
         label="Duplicate"
         shortcut="⌘D"
         onClick={commands.duplicate}
-        disabled={!hasSource}
+        disabled={!commands.allowed.canDuplicate}
       >
         <CopyIcon />
       </ToolbarButton>
@@ -203,7 +217,7 @@ export const LayerActionBar: React.FC<{ readonly layer: Layer }> = ({
         label="Move up"
         shortcut="⌥↑"
         onClick={commands.moveUp}
-        disabled={!hasSource}
+        disabled={!commands.allowed.canReorder}
       >
         <ArrowUpIcon />
       </ToolbarButton>
@@ -212,7 +226,7 @@ export const LayerActionBar: React.FC<{ readonly layer: Layer }> = ({
         label="Move down"
         shortcut="⌥↓"
         onClick={commands.moveDown}
-        disabled={!hasSource}
+        disabled={!commands.allowed.canReorder}
       >
         <ArrowDownIcon />
       </ToolbarButton>
@@ -222,7 +236,7 @@ export const LayerActionBar: React.FC<{ readonly layer: Layer }> = ({
         label="Delete"
         shortcut="⌫"
         onClick={commands.remove}
-        disabled={!hasSource}
+        disabled={!commands.allowed.canDelete}
         className="hover:text-destructive-foreground"
       >
         <Trash2Icon />

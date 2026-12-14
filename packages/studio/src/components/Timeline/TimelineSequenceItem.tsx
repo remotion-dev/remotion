@@ -1,4 +1,5 @@
 import {
+	getEditorSequenceActions,
 	getEditorSequenceReorderInsertionIndex,
 	getEditorSequenceReorderSelection,
 } from '@remotion/sdk';
@@ -500,7 +501,10 @@ const TimelineSequenceItemInner: React.FC<{
 		sequence.displayName === '' && connectedCompositions.length === 1
 			? connectedCompositions[0].id
 			: displayName;
-	const canDeleteFromSource = Boolean(nodePath && validatedLocation?.source);
+	const sequenceActions = getEditorSequenceActions({
+		track: {sequence, nodePathInfo},
+		propStatuses: null,
+	});
 	const nodePathKey = useMemo(
 		() =>
 			nodePath ? Internals.makeSequencePropsSubscriptionKey(nodePath) : null,
@@ -509,19 +513,22 @@ const TimelineSequenceItemInner: React.FC<{
 	const parentId = sequence.parent ?? null;
 	const canReorderSequence =
 		previewInteractive &&
-		Boolean(nodePath && nodePathKey && validatedLocation?.source) &&
-		nodePathInfo?.numberOfSequencesWithThisNodePath === 1;
+		Boolean(nodePathKey && validatedLocation?.source) &&
+		sequenceActions.canReorder;
 	const canHandleSequenceDrag = previewInteractive;
 	const confirm = useConfirmationDialog();
 
-	const deleteDisabled = useMemo(
-		() => !previewInteractive || !sequence.controls || !canDeleteFromSource,
-		[previewInteractive, sequence.controls, canDeleteFromSource],
-	);
+	const deleteDisabled =
+		!previewInteractive ||
+		!sequenceActions.canDelete ||
+		!validatedLocation?.source;
 
 	const isProgrammaticallyDuplicated =
 		(nodePathInfo?.numberOfSequencesWithThisNodePath ?? 1) > 1;
-	const duplicateDisabled = deleteDisabled || isProgrammaticallyDuplicated;
+	const duplicateDisabled =
+		!previewInteractive ||
+		!sequenceActions.canDuplicate ||
+		!validatedLocation?.source;
 	const disableInteractivityDisabled =
 		!previewInteractive ||
 		!sequence.showInTimeline ||

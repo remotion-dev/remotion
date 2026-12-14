@@ -4,7 +4,6 @@ import type {TSequence} from 'remotion';
 import {Internals} from 'remotion';
 import {useSyncExternalStore} from '../../helpers/use-sync-external-store';
 import {getTimelineSequenceNaturalDuration} from './get-timeline-sequence-natural-duration';
-import {isCascadingSequence} from './TimelineSequenceRightEdgeDragHandle';
 
 type SequenceRegistry = NonNullable<
 	ContextType<typeof Internals.SequenceRegistryContext>
@@ -225,7 +224,7 @@ export const useTimelineSequenceRegistry = (sequenceId: string) => {
 			const sequence = sequences[i];
 			indexById.set(sequence.id, i);
 			const identity = sequence.controls?.componentIdentity;
-			if (!identity || !isCascadingSequence(sequence)) {
+			if (!identity || !EditorInternals.isCascadingSequence(sequence)) {
 				continue;
 			}
 

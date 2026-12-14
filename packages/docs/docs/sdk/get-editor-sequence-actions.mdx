@@ -1,0 +1,79 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-sequence-actions.png
+title: getEditorSequenceActions()
+crumb: '@remotion/sdk'
+---
+
+# getEditorSequenceActions()
+
+Returns which actions a [layer](/docs/sdk/layers) allows: moving it in time, trimming, duplicating, deleting and reordering.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="layer-actions.ts"
+// @moduleResolution: bundler
+import type {CanUpdateSequencePropStatus} from 'remotion';
+import {getEditorSequenceActions, type TimelineTrackData} from '@remotion/sdk';
+
+declare const track: TimelineTrackData;
+declare const propStatuses: Record<string, CanUpdateSequencePropStatus> | null;
+
+const {canMove, canTrimStart, canTrimEnd, canDuplicate, canDelete, canReorder} = getEditorSequenceActions({track, propStatuses});
+```
+
+The function does not consider the state of the application, such as a read-only mode or a selection of several layers. A codemod can still throw if an edit is not possible in the source code.
+
+## Parameters
+
+### track
+
+A `TimelineTrackData` from [`controller.timeline`](/docs/sdk/create-editor-controller#timeline). Only `sequence` and `nodePathInfo` are read.
+
+### propStatuses
+
+The statuses of the `from`, `durationInFrames` and `trimBefore` props of the JSX element of the layer, keyed by prop name. They say whether a prop is a static value in the source code or computed.
+
+[`getNodeProps()`](/docs/codemods/get-node-props) reads the props from the source code. Pass `null` if the statuses are not known. `canMove`, `canTrimStart` and `canTrimEnd` are then `false`.
+
+## Return value
+
+An object with the following properties:
+
+### canMove
+
+Whether the layer can be moved in time by changing `from`. `false` for a layer inside a [`<Series>`](/docs/series) or a [`<TransitionSeries>`](/docs/transitions/transitionseries), for a [`<Track>`](/docs/track), and if `from` is not a static value.
+
+### canTrimStart
+
+Whether the start of the layer can be trimmed. `durationInFrames` and `trimBefore` have to be static values, and also `from`, unless the layer is a [`<Series.Sequence>`](/docs/series) or a [`<TransitionSeries.Sequence>`](/docs/transitions/transitionseries). `false` for a [`<Track>`](/docs/track).
+
+### canTrimEnd
+
+Whether the end of the layer can be trimmed by changing `durationInFrames`. `false` for a looped layer, for a [`<Track>`](/docs/track), and if `durationInFrames` is not a static value.
+
+### canDuplicate
+
+Whether the JSX element of the layer can be duplicated. `false` if the layer is not [linked to its source code](/docs/sdk/source-mapping), or if several layers come from the same JSX element.
+
+### canDelete
+
+Whether the JSX element of the layer can be deleted. `false` if the layer is not [linked to its source code](/docs/sdk/source-mapping). If several layers come from the same JSX element, deleting it removes all of them.
+
+### canReorder
+
+Whether the JSX element of the layer can be moved among its siblings. `false` if the layer is not [linked to its source code](/docs/sdk/source-mapping), or if several layers come from the same JSX element.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Layers](/docs/sdk/layers)
+- [Moving and trimming layers](/docs/sdk/moving-and-trimming)
+- [`getEditorSequenceReorderSelection()`](/docs/sdk/get-editor-sequence-reorder-selection)
+- [`getNodeProps()`](/docs/codemods/get-node-props)
