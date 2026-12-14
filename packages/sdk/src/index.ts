@@ -43,6 +43,8 @@ export {
 export {getEditorSequenceActions} from './sequence-actions';
 export type {EditorSequenceActions} from './sequence-actions';
 export {areEditorSequenceNodesJsxSiblings} from './sequence-jsx-siblings';
+export {getEditorSequenceTimingLimits} from './sequence-timing-limits';
+export type {EditorSequenceTimingLimits} from './sequence-timing-limits';
 export type {
 	SequenceNodePathInfo,
 	TimelineTrackData,
@@ -141,4 +143,6 @@ export type {
 	CanvasOutlineTranslateSession,
 	CanvasOutlineTranslateTarget,
 	SetEditorOptimisticValues,
+	TimelineSequenceTimingLimits,
+	TimelineTrimLimitReason,
 } from './editor-internals';

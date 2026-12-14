@@ -66,6 +66,10 @@ export const TableOfContents: React.FC = () => {
 					<strong>areEditorSequenceNodesJsxSiblings()</strong>
 					<div>Check whether two sequences are JSX siblings</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/get-editor-sequence-timing-limits">
+					<strong>getEditorSequenceTimingLimits()</strong>
+					<div>Get how far a layer can be moved and trimmed</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-markers">
 					<strong>getEditorMarkers()</strong>
 					<div>List the markers of the mounted composition</div>

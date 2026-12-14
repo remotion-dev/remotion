@@ -6,7 +6,7 @@ import {
 	type VideoConfigValues,
 } from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {TimelineTrackData} from './get-timeline-sequence-sort-key';
 import type {TimelineTrimLimitReason} from './timeline-trim-limit-reason';
 
 const getDurationCoefficients = (
