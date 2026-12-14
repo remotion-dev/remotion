@@ -70,7 +70,15 @@ const countDifferentPixels = (a: Uint8ClampedArray, b: Uint8ClampedArray) => {
 	return different;
 };
 
-test.for(['flow', 'ref', 'flex', 'transform'] as const)(
+test.for([
+	'flow',
+	'ref',
+	'flex',
+	'transform',
+	'rounded',
+	'auto height',
+	'auto width',
+] as const)(
 	'preserves custom preview %s semantics after a preceding sibling',
 	async (kind, t) => {
 		if (!supportsNativeHtmlInCanvas()) {
@@ -96,10 +104,16 @@ test.for(['flow', 'ref', 'flex', 'transform'] as const)(
 					inputProps={{
 						onHost: reportedHost,
 						flex: kind === 'flex',
-						transform:
+						style:
 							kind === 'transform'
-								? 'translate(24px, 8px) scale(0.8) rotate(10deg)'
-								: undefined,
+								? {transform: 'translate(24px, 8px) scale(0.8) rotate(10deg)'}
+								: kind === 'rounded'
+									? {borderRadius: 24}
+									: kind === 'auto height'
+										? {width: 320, height: 'auto'}
+										: kind === 'auto width'
+											? {width: 'auto', height: 144}
+											: null,
 						onEvent: (event) => events.push(event),
 						onPainted: (canvas) => {
 							painted = readPixels(canvas, 160, 96);
@@ -133,6 +147,16 @@ test.for(['flow', 'ref', 'flex', 'transform'] as const)(
 				expect(reportedHost.current!.getBoundingClientRect().toJSON()).toEqual(
 					bounds.toJSON(),
 				);
+				if (kind === 'rounded') {
+					for (const layer of [reportedHost.current!, visibleCanvas()])
+						expect(getComputedStyle(layer).borderTopLeftRadius).toBe('24px');
+				}
+				if (kind === 'auto height' || kind === 'auto width') {
+					expect([bounds.width, bounds.height]).toEqual(
+						kind === 'auto height' ? [320, 192] : [240, 144],
+					);
+					return;
+				}
 				expect(
 					document.elementFromPoint(bounds.left + 60, bounds.top + 40),
 				).toBe(button);

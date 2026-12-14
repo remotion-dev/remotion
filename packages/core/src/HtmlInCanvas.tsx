@@ -484,6 +484,7 @@ export const useHtmlInCanvasUnsupportedMessage = (): string | null => {
 };
 
 type HtmlInCanvasContentProps = {
+	readonly outlineRef: React.RefObject<HTMLCanvasElement | null>;
 	readonly growBounds: number;
 	readonly width: number;
 	readonly height: number;
@@ -517,6 +518,7 @@ const HtmlInCanvasContent = forwardRef<
 			controls,
 			style,
 			renderFrame,
+			outlineRef,
 		},
 		ref,
 	) => {
@@ -657,15 +659,16 @@ const HtmlInCanvasContent = forwardRef<
 				paintTargetMode === 'copied'
 					? outputCanvasRef.current
 					: canvas2dRef.current;
-			if (!visibleCanvas || effectGeometry === null) {
-				return;
-			}
-
-			effectCanvasGeometries.set(visibleCanvas, effectGeometry);
+			// Studio needs the presented pixels and their padding metadata.
+			// The public preview ref must still expose the drawable for hit testing.
+			outlineRef.current = visibleCanvas;
+			if (visibleCanvas && effectGeometry)
+				effectCanvasGeometries.set(visibleCanvas, effectGeometry);
 			return () => {
-				effectCanvasGeometries.delete(visibleCanvas);
+				outlineRef.current = null;
+				if (visibleCanvas) effectCanvasGeometries.delete(visibleCanvas);
 			};
-		}, [effectGeometry, paintTargetMode]);
+		}, [effectGeometry, paintTargetMode, outlineRef, customPreview]);
 
 		const memoizedEffects = useMemoizedEffects({
 			effects,
@@ -1261,6 +1264,9 @@ const HtmlInCanvasContent = forwardRef<
 		// the forwarded ref, while the bitmap shares its grid cell.
 		const previewLayer: React.CSSProperties = {
 			gridArea: '1 / 1',
+			borderRadius: 'inherit',
+			objectFit: 'inherit',
+			objectPosition: 'inherit',
 			// Preserve the drawable's logical dimensions even at high pixel density.
 			// Clamp to the shared cell when CSS resizes the preview.
 			width,
@@ -1327,6 +1333,10 @@ const HtmlInCanvasContent = forwardRef<
 					<div
 						style={{
 							...canvasStyle,
+							aspectRatio:
+								!canvasStyle.aspectRatio || canvasStyle.aspectRatio === 'auto'
+									? `${canvasWidth} / ${canvasHeight}`
+									: canvasStyle.aspectRatio,
 							display:
 								canvasStyle.display === 'none'
 									? 'none'
@@ -1421,18 +1431,6 @@ const HtmlInCanvasInner = forwardRef<
 			: HtmlInCanvasContent;
 		const memoizedEffectDefinitions = useMemoizedEffectDefinitions(effects);
 		const actualRef = useRef<HTMLCanvasElement | null>(null);
-		const setCanvasRef = useCallback(
-			(node: HTMLCanvasElement | null) => {
-				actualRef.current = node;
-				if (typeof ref === 'function') {
-					ref(node);
-				} else if (ref) {
-					(ref as React.RefObject<HTMLCanvasElement | null>).current = node;
-				}
-			},
-			[ref],
-		);
-
 		const {
 			effectivePremountFor,
 			effectivePostmountFor,
@@ -1470,7 +1468,8 @@ const HtmlInCanvasInner = forwardRef<
 		const paintHeight = height + padding * 2;
 		const content = (
 			<Content
-				ref={setCanvasRef}
+				ref={ref}
+				outlineRef={actualRef}
 				renderFrame={null}
 				width={paintWidth}
 				height={paintHeight}

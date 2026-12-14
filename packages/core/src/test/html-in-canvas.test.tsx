@@ -224,47 +224,61 @@ test('<HtmlInCanvas> remains visible with a negative offset', () => {
 	expect(queryByText('Still visible')).not.toBeNull();
 });
 
-test('<HtmlInCanvas> registers its grown canvas for outline selection', async () => {
-	const registeredSequences: TSequence[] = [];
-	const canvasRef = React.createRef<HTMLCanvasElement>();
+test.each([false, true])(
+	'<HtmlInCanvas> registers its grown canvas for outline selection (custom=%s)',
+	async (custom) => {
+		const registeredSequences: TSequence[] = [];
+		const canvasRef = React.createRef<HTMLCanvasElement>();
 
-	const {container} = render(
-		<SequenceTestWrapper
-			onRegisterSequence={(sequence) => {
-				registeredSequences.push(sequence);
-			}}
-		>
-			<HtmlInCanvas
-				ref={canvasRef}
-				width={120}
-				height={80}
-				growBounds={24}
-				effectsOutputSize={{width: 240, height: 240}}
+		const {container, unmount} = render(
+			<SequenceTestWrapper
+				onRegisterSequence={(sequence) => {
+					registeredSequences.push(sequence);
+				}}
 			>
-				<div>Test</div>
-			</HtmlInCanvas>
-		</SequenceTestWrapper>,
-	);
+				<HtmlInCanvas
+					ref={canvasRef}
+					width={120}
+					height={80}
+					growBounds={24}
+					onPaint={custom ? () => undefined : undefined}
+					effectsOutputSize={{width: 240, height: 240}}
+				>
+					<div>Test</div>
+				</HtmlInCanvas>
+			</SequenceTestWrapper>,
+		);
 
-	await waitFor(() => {
-		expect(registeredSequences.length).toBe(1);
-	});
+		await waitFor(() => {
+			expect(registeredSequences.length).toBe(1);
+		});
 
-	const canvas = container.querySelector('canvas');
-	assert(canvas);
-	expect(canvasRef.current).toBe(canvas);
-	expect(registeredSequences[0].refForOutline?.current).toBe(canvas);
-
-	const geometry = Internals.effectCanvasGeometries.get(canvas);
-	expect(geometry).toEqual({
-		width: 336,
-		height: 384,
-		contentRect: {x: 48, y: 72, width: 240, height: 240},
-	});
-	const snapshot = Internals.captureEffectPreviewSnapshot(canvas);
-	assert(snapshot);
-	expect(Internals.effectCanvasGeometries.get(snapshot)).toBe(geometry);
-});
+		const layers = Array.from(container.querySelectorAll('canvas'));
+		expect(layers).toHaveLength(custom ? 2 : 1);
+		const canvas = custom ? layers[1] : layers[0];
+		expect(canvasRef.current).toBe(layers[0]);
+		expect(registeredSequences[0].refForOutline?.current).toBe(canvas);
+		const geometry = Internals.effectCanvasGeometries.get(canvas);
+		expect(geometry).toEqual({
+			width: 336,
+			height: 384,
+			contentRect: {x: 48, y: 72, width: 240, height: 240},
+		});
+		// The DOM stub does not reflect canvas size attributes as properties.
+		if (custom) {
+			expect(canvas.getAttribute('width')).toBe('168');
+			expect(canvas.getAttribute('height')).toBe('128');
+			canvas.width = Number(canvas.getAttribute('width'));
+			canvas.height = Number(canvas.getAttribute('height'));
+		}
+		const snapshot = Internals.captureEffectPreviewSnapshot(canvas);
+		assert(snapshot);
+		expect(Internals.effectCanvasGeometries.get(snapshot)).toBe(geometry);
+		unmount();
+		for (const layer of layers)
+			expect(Internals.effectCanvasGeometries.has(layer)).toBe(false);
+	},
+);
 
 test('<HtmlInCanvas> renders internal capture siblings directly in the canvas', () => {
 	const {container} = render(

@@ -56,11 +56,11 @@ export const htmlInCanvasInteraction = {
 
 const FlowComponent: React.FC<
 	Props & {
-		readonly flex?: boolean;
-		readonly transform?: string;
+		readonly flex: boolean | null;
+		readonly style: React.CSSProperties | null;
 		readonly onHost: React.Ref<HTMLCanvasElement>;
 	}
-> = ({onEvent, onPainted, onHost, flex, transform}) => {
+> = ({onEvent, onPainted, onHost, flex, style}) => {
 	const [clicked, setClicked] = useState(false);
 	const onPaint: HtmlInCanvasOnPaint = useCallback(
 		({canvas, elementImage}) => {
@@ -81,7 +81,7 @@ const FlowComponent: React.FC<
 				width={160}
 				height={96}
 				pixelDensity={1}
-				style={{position: 'relative', top: 10, transform}}
+				style={{position: 'relative', top: 10, ...style}}
 				onPaint={onPaint}
 			>
 				<button
@@ -115,5 +115,11 @@ export const htmlInCanvasFlowInteraction = {
 	height: 300,
 	fps: 30,
 	durationInFrames: 1,
-	defaultProps: {onHost: null, onEvent: null, onPainted: null},
+	defaultProps: {
+		flex: null,
+		style: null,
+		onHost: null,
+		onEvent: null,
+		onPainted: null,
+	},
 } as const;
