@@ -60,6 +60,7 @@ const makeAudioPlayer = (
 						| 'bufferState'
 						| 'durationInFrames'
 						| 'playbackRate'
+						| 'globalPlaybackRate'
 						| 'pauseWhenBuffering'
 						| 'trimBefore'
 						| 'trimAfter'
@@ -80,7 +81,7 @@ const makeAudioPlayer = (
 		trimAfter: options?.trimAfter,
 		playbackRate: options?.playbackRate ?? 1,
 		toneFrequency: 1,
-		globalPlaybackRate: 1,
+		globalPlaybackRate: options?.globalPlaybackRate ?? 1,
 		audioStreamIndex: null,
 		fps: 30,
 		debugOverlay: false,
@@ -1145,12 +1146,13 @@ test.each(['audio', 'video'] as const)(
 );
 
 test.each([
+	{change: 'fps', trimAfter: 45, playbackRate: 1, loop: false, expected: 2},
 	{change: 'trim', trimAfter: 30, playbackRate: 1, loop: false, expected: 2},
 	{change: 'rate', trimAfter: 90, playbackRate: 2, loop: false, expected: 2},
 	{change: 'loop', trimAfter: 45, playbackRate: 1, loop: true, expected: 0.5},
 ])(
 	'startup seek uses the latest $change while metadata loads',
-	async ({trimAfter, playbackRate, loop, expected}) => {
+	async ({change, trimAfter, playbackRate, loop, expected}) => {
 		const player = makeAudioPlayer(null, null, 'video', {
 			src: '/bigbuckbunny.mp4',
 			trimAfter,
@@ -1162,9 +1164,11 @@ test.each([
 			const opening = player.initialize(0, true, 1, 0);
 			player.updateInitialVideoTime(2, 1, false, {
 				trimBefore: undefined,
-				trimAfter: loop ? 45 : 90,
+				trimAfter: loop || change === 'fps' ? 45 : 90,
 				playbackRate: 1,
 				toneFrequency: 1,
+				fps: change === 'fps' ? 15 : 30,
+				globalPlaybackRate: 1,
 				loop,
 			});
 			expect((await opening).type).toBe('success');
@@ -1189,6 +1193,8 @@ test('startup seek after the first read remains a discontinuity until applied', 
 			trimBefore: undefined,
 			playbackRate: 1,
 			toneFrequency: 1,
+			fps: 30,
+			globalPlaybackRate: 1,
 			loop: false,
 			trimAfter: undefined,
 		});
@@ -1196,6 +1202,8 @@ test('startup seek after the first read remains a discontinuity until applied', 
 			trimBefore: undefined,
 			playbackRate: 1,
 			toneFrequency: 1,
+			fps: 30,
+			globalPlaybackRate: 1,
 			loop: false,
 			trimAfter: undefined,
 		});
@@ -1208,53 +1216,63 @@ test('startup seek after the first read remains a discontinuity until applied', 
 	}
 });
 
-test('startup seek updates pitch before the first audio iterator starts', async () => {
-	const context = makeSharedAudioContext();
-	const player = makeAudioPlayer(context, null, 'video', {
-		src: '/bigbuckbunny.mp4',
-		playbackRate: 2,
-		pauseWhenBuffering: false,
-		canvas: null,
-		onVideoFrameCallback: null,
-	});
-	let pitch = 0.5;
-	const startAudioIterator = vi.fn(({playbackRate}: {playbackRate: number}) =>
-		Promise.resolve({playbackRate, pitch}),
-	);
-	// Hold the audio setup boundary so the iterator reflects the original rate.
-	const setup = vi
-		.spyOn(
-			player as unknown as {initializeAudio: () => Promise<null>},
-			'initializeAudio',
-		)
-		.mockImplementation(() => {
-			player.audioIteratorManager = {
-				setToneFrequency: (next: number) => {
-					pitch = next;
-				},
-				startAudioIterator,
-			} as never;
-			return Promise.resolve(null);
+test.each([
+	{playbackRate: 2, globalPlaybackRate: 1},
+	{playbackRate: 1, globalPlaybackRate: 2},
+])(
+	'startup seek updates pitch before the first audio iterator starts with %o',
+	async ({playbackRate, globalPlaybackRate}) => {
+		const context = makeSharedAudioContext();
+		const player = makeAudioPlayer(context, null, 'video', {
+			src: '/bigbuckbunny.mp4',
+			playbackRate,
+			globalPlaybackRate,
+			pauseWhenBuffering: false,
+			canvas: null,
+			onVideoFrameCallback: null,
 		});
-	try {
-		const opening = player.initialize(0, false, 1, 0);
-		player.updateInitialVideoTime(2, 1, true, {
-			trimBefore: undefined,
-			trimAfter: 90,
-			playbackRate: 1,
-			toneFrequency: 1,
-			loop: false,
-		});
-		expect((await opening).type).toBe('success');
-		expect(startAudioIterator).toHaveBeenCalledOnce();
-		expect(await startAudioIterator.mock.results[0].value).toEqual({
-			playbackRate: 1,
-			pitch: 1,
-		});
-	} finally {
-		setup.mockRestore();
-		player.audioIteratorManager = null;
-		await player.dispose();
-		await context.audioContext.close();
-	}
-});
+		let pitch = 0.5;
+		const startAudioIterator = vi.fn(
+			({playbackRate: rate}: {playbackRate: number}) =>
+				Promise.resolve({playbackRate: rate, pitch}),
+		);
+		// Hold the audio setup boundary so the iterator reflects the original rate.
+		const setup = vi
+			.spyOn(
+				player as unknown as {initializeAudio: () => Promise<null>},
+				'initializeAudio',
+			)
+			.mockImplementation(() => {
+				player.audioIteratorManager = {
+					setToneFrequency: (next: number) => {
+						pitch = next;
+					},
+					startAudioIterator,
+				} as never;
+				return Promise.resolve(null);
+			});
+		try {
+			const opening = player.initialize(0, false, 1, 0);
+			player.updateInitialVideoTime(2, 1, true, {
+				trimBefore: undefined,
+				trimAfter: 90,
+				playbackRate: 1,
+				toneFrequency: 1,
+				fps: 30,
+				globalPlaybackRate: 1,
+				loop: false,
+			});
+			expect((await opening).type).toBe('success');
+			expect(startAudioIterator).toHaveBeenCalledOnce();
+			expect(await startAudioIterator.mock.results[0].value).toEqual({
+				playbackRate: 1,
+				pitch: 1,
+			});
+		} finally {
+			setup.mockRestore();
+			player.audioIteratorManager = null;
+			await player.dispose();
+			await context.audioContext.close();
+		}
+	},
+);

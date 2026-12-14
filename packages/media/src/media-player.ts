@@ -50,6 +50,16 @@ export type MediaSeekIntent =
 	| 'discontinuity'
 	| null;
 
+type StartupTiming = {
+	readonly trimBefore: number | undefined;
+	readonly trimAfter: number | undefined;
+	readonly toneFrequency: number;
+	readonly playbackRate: number;
+	readonly globalPlaybackRate: number;
+	readonly fps: number;
+	readonly loop: boolean;
+};
+
 export class MediaPlayer {
 	private tagType: 'audio' | 'video';
 	private canvas: HTMLCanvasElement | OffscreenCanvas | null;
@@ -78,16 +88,13 @@ export class MediaPlayer {
 	private isPremounting: boolean;
 	private isPostmounting: boolean;
 	private lastRequestedTime = 0;
-	private initialVideoTarget: {
-		toneFrequency: number;
-		playbackRate: number;
-		loop: boolean;
-		time: number;
-		revision: number | null;
-		playing: boolean;
-		trimBefore: number | undefined;
-		trimAfter: number | undefined;
-	} | null = null;
+	private initialVideoTarget:
+		| (StartupTiming & {
+				readonly time: number;
+				readonly revision: number | null;
+				readonly playing: boolean;
+		  })
+		| null = null;
 
 	private lastTimelineSeek: Exclude<MediaSeekIntent, 'discontinuity'> = null;
 	private satisfiedSeekRevision = 0;
@@ -444,17 +451,13 @@ export class MediaPlayer {
 		time: number,
 		revision: number | null,
 		playing: boolean,
-		timing: {
-			readonly trimBefore: number | undefined;
-			readonly trimAfter: number | undefined;
-			readonly toneFrequency: number;
-			readonly playbackRate: number;
-			readonly loop: boolean;
-		},
+		timing: StartupTiming,
 	): void {
 		if (this.tagType !== 'video') return;
 		const previous = this.initialVideoTarget;
 		const current = previous ?? {
+			fps: this.fps,
+			globalPlaybackRate: this.globalPlaybackRate,
 			trimBefore: this.trimBefore,
 			trimAfter: this.trimAfter,
 			toneFrequency: this.toneFrequency,
@@ -462,6 +465,8 @@ export class MediaPlayer {
 			loop: this.loop,
 		};
 		const sameTiming =
+			current.globalPlaybackRate === timing.globalPlaybackRate &&
+			current.fps === timing.fps &&
 			current.trimBefore === timing.trimBefore &&
 			current.trimAfter === timing.trimAfter &&
 			current.playbackRate === timing.playbackRate &&
@@ -599,6 +604,8 @@ export class MediaPlayer {
 				this.toneFrequency = target.toneFrequency;
 				this.audioIteratorManager?.setToneFrequency(target.toneFrequency);
 				this.playbackRate = target.playbackRate;
+				this.globalPlaybackRate = target.globalPlaybackRate;
+				this.fps = target.fps;
 				this.loop = target.loop;
 				this.trimBefore = target.trimBefore;
 				this.trimAfter = target.trimAfter;
