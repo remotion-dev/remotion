@@ -1,3 +1,4 @@
+import {parseEditorTranslate, serializeEditorTranslate} from '@remotion/sdk';
 import React, {useRef, useState} from 'react';
 import {noop} from '../../helpers/noop';
 import type {
@@ -11,10 +12,6 @@ import {
 	getTimelineDisplayDecimalPlaces,
 	roundToDecimalPlaces,
 } from '../Timeline/timeline-field-utils';
-import {
-	parseTranslate,
-	serializeTranslate,
-} from '../Timeline/timeline-translate-utils';
 import {useTimelineFieldEdit} from '../Timeline/use-timeline-field-edit';
 
 const NumericAxis: React.FC<{
@@ -40,7 +37,9 @@ const NumericAxis: React.FC<{
 	const {markEdit, finishEdit} = useTimelineFieldEdit();
 	const initialValues = useRef<unknown[] | null>(null);
 	const coordinates = values.map((value) =>
-		axis === null ? Number(value) : (parseTranslate(String(value))[axis] ?? 0),
+		axis === null
+			? Number(value)
+			: (parseEditorTranslate(String(value))[axis] ?? 0),
 	);
 	const mixed =
 		forceMixed || coordinates.some((value) => value !== coordinates[0]);
@@ -57,10 +56,10 @@ const NumericAxis: React.FC<{
 		const first =
 			axis === null
 				? Number(baseline[0])
-				: (parseTranslate(String(baseline[0]))[axis] ?? 0);
+				: (parseEditorTranslate(String(baseline[0]))[axis] ?? 0);
 		return baseline.map((original) => {
 			const coordinatesForValue =
-				axis === null ? null : parseTranslate(String(original));
+				axis === null ? null : parseEditorTranslate(String(original));
 			const current =
 				coordinatesForValue === null || axis === null
 					? Number(original)
@@ -86,7 +85,7 @@ const NumericAxis: React.FC<{
 			}
 
 			const [x, y, z] = coordinatesForValue;
-			return serializeTranslate(
+			return serializeEditorTranslate(
 				[axis === 0 ? next : x, axis === 1 ? next : y, axis === 2 ? next : z],
 				decimalPlaces,
 			);
@@ -188,7 +187,9 @@ export const MultiSequenceNumberField: React.FC<{
 }> = (props) => {
 	const axes: (0 | 1 | 2 | null)[] =
 		props.field.typeName === 'translate'
-			? props.values.some((value) => parseTranslate(String(value))[2] !== null)
+			? props.values.some(
+					(value) => parseEditorTranslate(String(value))[2] !== null,
+				)
 				? [0, 1, 2]
 				: [0, 1]
 			: [null];

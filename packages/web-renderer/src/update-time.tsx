@@ -26,6 +26,9 @@ export const UpdateTime: React.FC<{
 	initialFrame,
 	timeUpdater,
 }) => {
+	const renderResources = React.useContext(
+		Internals.RenderResourceManagerContext,
+	);
 	const [frame, setFrame] = useState(initialFrame);
 
 	useImperativeHandle(timeUpdater, () => ({
@@ -33,12 +36,13 @@ export const UpdateTime: React.FC<{
 			flushSync(() => {
 				setFrame(f);
 			});
+			renderResources?.onFrameCommit();
 		},
 	}));
 
 	return (
 		<Internals.RemotionRootContexts
-			_experimentalKeepAudioContextAlive={false}
+			audioContextMode="suspend-when-idle"
 			audioEnabled={audioEnabled}
 			videoEnabled={videoEnabled}
 			logLevel={logLevel}

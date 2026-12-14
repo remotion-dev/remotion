@@ -4,7 +4,7 @@ title: 'reorderNodes()'
 crumb: '@remotion/codemods'
 ---
 
-# reorderNodes()<AvailableFrom v="4.0.533" />
+# reorderNodes()
 
 Moves one or more nodes as a group before or after a sibling, or inside a Track. The moved nodes keep their source order. For ordinary `<Sequence>` siblings, this changes stacking order. For `<Series.Sequence>` and `<TransitionSeries.Sequence>` siblings, it also changes their calculated timing.
 
@@ -34,7 +34,7 @@ console.log(result.changes);
 
 For before/after moves, all moved nodes and the target must be direct JSX siblings in the same file. A target in the moved group is invalid. The edit is atomic, so an invalid node leaves the input project unchanged.
 
-From v4.0.544, this function returns its result synchronously and throws errors immediately.
+This function returns its result synchronously and throws errors immediately.
 
 ## Options
 
@@ -52,9 +52,9 @@ The sibling node to position the group relative to, or the destination Track for
 
 ### position
 
-Either `'before'`, `'after'`, or `'inside'`. From v4.0.544, `'inside'` moves nodes into a Track and wraps each in a Sequence with the supplied timing. The nodes and Track must be in the same file and source scope.
+Either `'before'`, `'after'`, or `'inside'`. `'inside'` moves nodes into a Track and wraps each in a Sequence with the supplied timing. The nodes and Track must be in the same file and source scope.
 
-### timings<AvailableFrom v="4.0.544" />
+### timings
 
 Required when `position` is `'inside'`. One `NodeMoveTiming` object per input node, in input order. The timings stay attached to their nodes when they are sorted into source order.
 

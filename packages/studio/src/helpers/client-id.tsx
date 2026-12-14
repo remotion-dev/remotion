@@ -14,7 +14,10 @@ import {
 	type PreviewServerConnectionState,
 } from './preview-server-events';
 import {applyStudioHighContrast} from './studio-css-variables';
-import {getStudioDefaultPremountInSeconds} from './studio-runtime-config';
+import {
+	getStudioDefaultPremountInSeconds,
+	getStudioExperimentalNewLayout,
+} from './studio-runtime-config';
 import {reloadUrl} from './url-state';
 
 type Context = {
@@ -47,9 +50,6 @@ export const PreviewServerConnection: React.FC<{
 	readonly children: React.ReactNode;
 }> = ({children}) => {
 	const listeners = useRef<Listeners>([]);
-	const latestUndoRedoEvent = useRef<
-		Extract<EventSourceEvent, {type: 'undo-redo-stack-changed'}> | undefined
-	>(undefined);
 
 	const subscribeToEvent = useCallback(
 		(
@@ -57,9 +57,6 @@ export const PreviewServerConnection: React.FC<{
 			listener: (event: EventSourceEvent) => void,
 		) => {
 			listeners.current.push({type, listener});
-			if (type === 'undo-redo-stack-changed' && latestUndoRedoEvent.current) {
-				listener(latestUndoRedoEvent.current);
-			}
 
 			return () => {
 				listeners.current = listeners.current.filter(
@@ -79,6 +76,7 @@ export const PreviewServerConnection: React.FC<{
 	const clientId = useRef<string | null>(null);
 
 	useEffect(() => {
+		let configuredLayout = getStudioExperimentalNewLayout();
 		const handleEvent = (newEvent: EventSourceEvent) => {
 			if (
 				newEvent.type === 'new-input-props' ||
@@ -88,8 +86,21 @@ export const PreviewServerConnection: React.FC<{
 			}
 
 			if (newEvent.type === 'config-file-changed') {
+				const layout = getStudioExperimentalNewLayout();
+				const nextLayout =
+					newEvent.studioRuntimeConfig.experimentalNewLayout ?? false;
+				const layoutChanged = configuredLayout !== nextLayout;
+				configuredLayout = nextLayout;
+				const changeType =
+					newEvent.changeType === 'runtime' && layout !== nextLayout
+						? 'reload'
+						: newEvent.changeType;
 				window.remotion_renderDefaults = newEvent.renderDefaults;
-				window.remotion_studioConfig = newEvent.studioRuntimeConfig;
+				window.remotion_studioConfig = {
+					...newEvent.studioRuntimeConfig,
+					// The layout is selected when the page loads.
+					experimentalNewLayout: layout,
+				};
 				applyStudioHighContrast(
 					newEvent.studioRuntimeConfig.highContrast?.value ?? false,
 				);
@@ -98,15 +109,19 @@ export const PreviewServerConnection: React.FC<{
 				const isOwnConfigChange =
 					newEvent.originatorClientId !== null &&
 					newEvent.originatorClientId === clientId.current;
-				setRestartRequired(newEvent.changeType === 'restart');
+				setRestartRequired(changeType === 'restart');
 
 				const shouldShowNotification =
-					!isOwnConfigChange || newEvent.changeType === 'reload';
-				if (shouldShowNotification) {
-					showNotification(
-						getConfigFileChangeMessage(newEvent.changeType),
-						4000,
-					);
+					!isOwnConfigChange || changeType === 'reload';
+				if (
+					isOwnConfigChange &&
+					layoutChanged &&
+					layout !== nextLayout &&
+					changeType === 'reload'
+				) {
+					reloadUrl();
+				} else if (shouldShowNotification) {
+					showNotification(getConfigFileChangeMessage(changeType), 4000);
 				}
 			}
 
@@ -116,20 +131,6 @@ export const PreviewServerConnection: React.FC<{
 
 			if (newEvent.type === 'init') {
 				clientId.current = newEvent.clientId;
-				latestUndoRedoEvent.current = {
-					type: 'undo-redo-stack-changed',
-					undoFile: newEvent.undoFile,
-					redoFile: newEvent.redoFile,
-				};
-				listeners.current.forEach((l) => {
-					if (l.type === 'undo-redo-stack-changed') {
-						l.listener(latestUndoRedoEvent.current!);
-					}
-				});
-			}
-
-			if (newEvent.type === 'undo-redo-stack-changed') {
-				latestUndoRedoEvent.current = newEvent;
 			}
 
 			if (newEvent.type === 'render-queue-updated') {

@@ -2,11 +2,11 @@ import fs from 'fs';
 import path from 'path';
 import {$} from 'bun';
 
-// sdk-demo.remotion.dev hosts the Vibe Code template as a static
+// sdk-demo.remotion.dev hosts the SDK Starter template as a static
 // export, with the starter project embedded at build time. The template's
 // workspace dependencies are dependencies of the docs, so they are built.
 const basePath = '/experimental_sdk';
-const templateDir = path.join(__dirname, '../template-vibe-code');
+const templateDir = path.join(__dirname, '../template-sdk-starter');
 const outDir = path.join(templateDir, 'out');
 const destination = path.join(__dirname, 'build', basePath.slice(1));
 
@@ -22,4 +22,4 @@ if (!fs.existsSync(path.join(outDir, 'index.html'))) {
 fs.rmSync(destination, {recursive: true, force: true});
 fs.mkdirSync(path.dirname(destination), {recursive: true});
 fs.cpSync(outDir, destination, {recursive: true});
-console.log(`[docs build] Copied the Vibe Code editor to ${basePath}`);
+console.log(`[docs build] Copied the SDK Starter editor to ${basePath}`);

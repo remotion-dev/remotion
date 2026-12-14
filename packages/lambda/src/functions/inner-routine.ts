@@ -13,7 +13,6 @@ import type {RequestContext} from './handlers/renderer';
 import {rendererHandler} from './handlers/renderer';
 import {startHandler} from './handlers/start';
 import {stillHandler} from './handlers/still';
-import {deleteTmpDir} from './helpers/clean-tmpdir';
 import {getCurrentRegionInFunction} from './helpers/get-current-region';
 import {infoHandler} from './info';
 import {getWarm, setWarm} from './is-warm';
@@ -39,7 +38,6 @@ export const innerHandler = async ({
 		context.requestId,
 	);
 
-	await deleteTmpDir();
 	const isWarm = getWarm();
 	setWarm();
 

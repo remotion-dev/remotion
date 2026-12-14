@@ -1,12 +1,15 @@
 import type {
 	BuiltInEditor,
 	DefaultCodingAgent,
+	DoubleClickAction,
 	LogLevel,
 } from '@remotion/renderer';
 import type {PreferredEffectBackend} from 'remotion';
 import type {StudioKeyboardShortcuts} from './keyboard-shortcuts';
 
 export type ConfigFileStudioSettings = {
+	readonly experimentalNewLayout?: boolean | null;
+	readonly doubleClickAction: DoubleClickAction | null;
 	readonly showDiagnostics: boolean | null;
 	readonly highContrast: boolean | null;
 	readonly preservePitchOnPlayback: boolean | null;
@@ -34,6 +37,11 @@ export type StudioElementLibrary = {
 };
 
 export type StudioRuntimeConfig = {
+	readonly experimentalNewLayout?: boolean;
+	readonly doubleClickAction: {
+		readonly value: DoubleClickAction;
+		readonly source: 'cli' | 'config';
+	} | null;
 	readonly showDiagnostics: {
 		readonly value: boolean;
 		readonly source: 'cli' | 'config';

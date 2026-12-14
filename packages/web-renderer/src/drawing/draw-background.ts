@@ -90,6 +90,7 @@ export const drawBackground = async ({
 			scale,
 			onlyBackgroundClipText: true,
 			waitForPageResponsiveness: null,
+			onlyRoot: false,
 		});
 		onlyBackgroundClipText.setTransform(new DOMMatrix().scale(scale, scale));
 		element.style.backgroundClip = originalBackgroundClip;
@@ -180,10 +181,10 @@ export const drawBackground = async ({
 		(blendMode ||
 			contextToDraw !== context ||
 			(!isColorTransparent(backgroundColor) &&
-				(context.globalAlpha !== 1 ||
-					(typeof context.filter === 'string' && context.filter !== 'none'))))
+				typeof context.filter === 'string' &&
+				context.filter !== 'none'))
 	) {
-		// Blend inside the background group before applying element opacity, filters and text masks.
+		// Blend the background color and image before applying filters and text masks.
 		const backgroundCanvas = new OffscreenCanvas(
 			Math.ceil(boundingRect.width * scale),
 			Math.ceil(boundingRect.height * scale),

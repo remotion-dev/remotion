@@ -511,27 +511,20 @@ If you pass this prop, the Player **does not** read the starting volume from `lo
 />
 ```
 
-### `_experimentalKeepAudioContextAlive?`<AvailableFrom v="4.0.508" />
+### `audioContextMode?`<AvailableFrom v="4.0.549" />
 
-<ExperimentalBadge>
-<p>We are currently testing this prop. We might either remove the functionality or rename the prop to a stable name.</p>
-</ExperimentalBadge>
+Controls how the Player runs its [`AudioContext`](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext) between plays.
 
-Keeps the [`AudioContext`](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext) running while the Player is paused, instead of suspending it. Pausing lowers the gain to zero rather than stopping the context, so the next `play()` does not have to wait for the context to come back up.
+- `"suspend-when-idle"` (default) suspends the context when playback is paused, muted, or buffering. The Player resumes the context when playback needs audio again.
+- `"keep-alive"` keeps the context running and silences its output during those interruptions. This reduces the delay when resuming playback in applications such as video editors.
 
-This is meant for editor-style applications (video editors, DAW-like tools) that play and pause many times per session, where the delay of resuming the context on every play is noticeable. For a Player that is played a few times, leave this off.
-
-The context is started when the Player mounts if the browser's autoplay policy allows it, otherwise on the first click or key press. It is suspended again when the Player unmounts.
-
-The value cannot be changed after the Player mounts. Doing so throws an error.
-
-**Example:**
+With `"keep-alive"`, the Player attempts to start the context on mount. If the browser's autoplay policy blocks it, the Player retries on a pointer or keyboard interaction. Both modes close the context when the Player unmounts. Changing the mode after mount throws an error.
 
 ```tsx title="MyPlayer.tsx"
 <Player
   component={MyVideo}
   // ... other props
-  _experimentalKeepAudioContextAlive
+  audioContextMode="keep-alive"
 />
 ```
 

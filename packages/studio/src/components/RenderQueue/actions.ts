@@ -27,7 +27,6 @@ import type {
 	SymbolicatedStackFrame,
 	UnwrapFolderRequest,
 	UpdateCompositionMetadataRequest,
-	VisualControlChange,
 } from '@remotion/studio-shared';
 import type {PreferredEffectBackend} from 'remotion';
 import type {_InternalTypes} from 'remotion';
@@ -55,7 +54,6 @@ export const addStillRenderJob = ({
 	chromeMode,
 	mediaCacheSizeInBytes,
 	preferredEffectBackend,
-	licenseKey,
 }: {
 	compositionId: string;
 	outName: string;
@@ -76,7 +74,6 @@ export const addStillRenderJob = ({
 	chromeMode: ChromeMode;
 	mediaCacheSizeInBytes: number | null;
 	preferredEffectBackend: PreferredEffectBackend;
-	licenseKey: string | null;
 }) => {
 	return callApi('/api/render', {
 		compositionId,
@@ -104,7 +101,6 @@ export const addStillRenderJob = ({
 		chromeMode,
 		mediaCacheSizeInBytes,
 		preferredEffectBackend,
-		licenseKey,
 	});
 };
 
@@ -493,10 +489,6 @@ export const getReleaseNotes = (
 	return callApi('/api/release-notes', {currentVersion, latestVersion}, signal);
 };
 
-export const getProjectInfo = (signal: AbortSignal) => {
-	return callApi('/api/project-info', {}, signal);
-};
-
 export const callUpdateDefaultPropsApi = (
 	compositionId: string,
 	defaultProps: Record<string, unknown>,
@@ -519,17 +511,4 @@ export const callUpdateDefaultPropsApi = (
 	}
 
 	return callApi('/api/update-default-props', body);
-};
-
-export const applyVisualControlChange = ({
-	fileName,
-	changes,
-}: {
-	fileName: string;
-	changes: VisualControlChange[];
-}) => {
-	return callApi('/api/apply-visual-control-change', {
-		fileName,
-		changes,
-	});
 };

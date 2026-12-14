@@ -1,7 +1,7 @@
 import {expect, test} from 'bun:test';
 import {
-	createCanvasSelectionController,
-	type CanvasSelectionItem,
+	createEditorSelectionController,
+	type EditorSelectionItem,
 	type SequenceNodePathInfo,
 } from '../index';
 
@@ -23,31 +23,31 @@ const makeNodePathInfo = (
 });
 
 test('stores Studio-compatible heterogeneous multi-selection state', () => {
-	const controller = createCanvasSelectionController();
+	const controller = createEditorSelectionController();
 	let updates = 0;
 	const unsubscribe = controller.subscribe(() => {
 		updates++;
 	});
-	const sequences: CanvasSelectionItem[] = ['intro', 'title', 'outro'].map(
+	const sequences: EditorSelectionItem[] = ['intro', 'title', 'outro'].map(
 		(id) => ({type: 'sequence', nodePathInfo: makeNodePathInfo(id)}),
 	);
-	const sequenceProperty: CanvasSelectionItem = {
+	const sequenceProperty: EditorSelectionItem = {
 		type: 'sequence-prop',
 		nodePathInfo: makeNodePathInfo('intro', ['controls', 'style.opacity']),
 		key: 'style.opacity',
 	};
-	const effectProperty: CanvasSelectionItem = {
+	const effectProperty: EditorSelectionItem = {
 		type: 'sequence-effect-prop',
 		nodePathInfo: makeNodePathInfo('intro', ['effects', '0', 'radius']),
 		i: 0,
 		key: 'radius',
 	};
-	const keyframe: CanvasSelectionItem = {
+	const keyframe: EditorSelectionItem = {
 		type: 'keyframe',
 		nodePathInfo: makeNodePathInfo('intro', ['controls', 'style.opacity']),
 		frame: 0,
 	};
-	const easing: CanvasSelectionItem = {
+	const easing: EditorSelectionItem = {
 		type: 'easing',
 		nodePathInfo: makeNodePathInfo('intro', ['controls', 'style.opacity']),
 		fromFrame: 0,

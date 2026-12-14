@@ -1,10 +1,11 @@
 import {useEffect, useState} from 'react';
 
-export const useHoverState = (
+export const useControlsActivity = (
 	ref: React.RefObject<HTMLDivElement | null>,
 	hideControlsWhenPointerDoesntMove: boolean | number,
+	isFullscreen: boolean,
 ) => {
-	const [hovered, setHovered] = useState(false);
+	const [active, setActive] = useState(isFullscreen);
 
 	useEffect(() => {
 		const {current} = ref;
@@ -12,14 +13,13 @@ export const useHoverState = (
 			return;
 		}
 
-		let hoverTimeout: Timer;
-		const addHoverTimeout = () => {
+		let timeout: ReturnType<typeof setTimeout>;
+		const show = () => {
+			setActive(true);
 			if (hideControlsWhenPointerDoesntMove) {
-				clearTimeout(hoverTimeout);
-				hoverTimeout = setTimeout(
-					() => {
-						setHovered(false);
-					},
+				clearTimeout(timeout);
+				timeout = setTimeout(
+					() => setActive(false),
 					hideControlsWhenPointerDoesntMove === true
 						? 3000
 						: hideControlsWhenPointerDoesntMove,
@@ -27,31 +27,50 @@ export const useHoverState = (
 			}
 		};
 
-		const onHover = () => {
-			setHovered(true);
-			addHoverTimeout();
+		if (isFullscreen) {
+			show();
+			const {ownerDocument} = current;
+			ownerDocument.addEventListener('keydown', show, true);
+			current.addEventListener('focusin', show, true);
+			current.addEventListener('pointerdown', show, true);
+			current.addEventListener('pointermove', show, true);
+
+			return () => {
+				ownerDocument.removeEventListener('keydown', show, true);
+				current.removeEventListener('focusin', show, true);
+				current.removeEventListener('pointerdown', show, true);
+				current.removeEventListener('pointermove', show, true);
+				clearTimeout(timeout);
+			};
+		}
+
+		const hide = () => {
+			setActive(false);
+			clearTimeout(timeout);
 		};
 
-		const onLeave = () => {
-			setHovered(false);
-			clearTimeout(hoverTimeout);
-		};
+		if (current.matches(':hover')) {
+			show();
+		} else {
+			setActive(false);
+		}
 
-		const onMove = () => {
-			setHovered(true);
-			addHoverTimeout();
-		};
-
-		current.addEventListener('mouseenter', onHover);
-		current.addEventListener('mouseleave', onLeave);
-		current.addEventListener('mousemove', onMove);
+		current.addEventListener('mouseenter', show);
+		current.addEventListener('mouseleave', hide);
+		current.addEventListener('mousemove', show);
 
 		return () => {
-			current.removeEventListener('mouseenter', onHover);
-			current.removeEventListener('mouseleave', onLeave);
-			current.removeEventListener('mousemove', onMove);
-			clearTimeout(hoverTimeout);
+			current.removeEventListener('mouseenter', show);
+			current.removeEventListener('mouseleave', hide);
+			current.removeEventListener('mousemove', show);
+			clearTimeout(timeout);
 		};
-	}, [hideControlsWhenPointerDoesntMove, ref]);
-	return hovered;
+	}, [hideControlsWhenPointerDoesntMove, isFullscreen, ref]);
+
+	return active;
 };
+
+export const useHoverState = (
+	ref: React.RefObject<HTMLDivElement | null>,
+	hideControlsWhenPointerDoesntMove: boolean | number,
+) => useControlsActivity(ref, hideControlsWhenPointerDoesntMove, false);

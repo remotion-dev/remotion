@@ -7,6 +7,7 @@ import type {ExpressionKind} from 'ast-types/lib/gen/kinds';
 import * as recast from 'recast';
 import {parseValueExpression} from '../update-nested-prop';
 import {ensureOfficialNamedImport} from './imports';
+import {makeEasingExpression} from './make-easing-expression';
 
 const b = recast.types.builders;
 
@@ -30,7 +31,8 @@ export const getRequiredRemotionImportsForClipboardParams = (
 			continue;
 		}
 
-		requiredImports.add('useCurrentFrame');
+		if (param.keyframeSyntax !== 'frame-callback')
+			requiredImports.add('useCurrentFrame');
 		requiredImports.add(param.interpolationFunction);
 		if (param.easing.some((easing) => easing.type !== 'linear')) {
 			requiredImports.add('Easing');
@@ -59,84 +61,6 @@ export const ensureClipboardParamRemotionImports = ({
 	}
 
 	return localNames;
-};
-
-const makeEasingExpression = ({
-	easing,
-	easingLocalName,
-}: {
-	easing: EffectClipboardKeyframedParam['easing'][number];
-	easingLocalName: string;
-}): ExpressionKind => {
-	switch (easing.type) {
-		case 'linear':
-			return b.memberExpression(
-				b.identifier(easingLocalName),
-				b.identifier('linear'),
-			) as ExpressionKind;
-		case 'step1':
-			return b.memberExpression(
-				b.identifier(easingLocalName),
-				b.identifier('step1'),
-			) as ExpressionKind;
-		case 'spring':
-			return b.callExpression(
-				b.memberExpression(
-					b.identifier(easingLocalName),
-					b.identifier('spring'),
-				),
-				[
-					b.objectExpression([
-						b.objectProperty(
-							b.identifier('damping'),
-							parseValueExpression(easing.damping),
-						),
-						b.objectProperty(
-							b.identifier('mass'),
-							parseValueExpression(easing.mass),
-						),
-						b.objectProperty(
-							b.identifier('stiffness'),
-							parseValueExpression(easing.stiffness),
-						),
-						...(easing.allowTail === null
-							? []
-							: [
-									b.objectProperty(
-										b.identifier('allowTail'),
-										b.booleanLiteral(easing.allowTail),
-									),
-								]),
-						...(easing.durationRestThreshold === null
-							? []
-							: [
-									b.objectProperty(
-										b.identifier('durationRestThreshold'),
-										parseValueExpression(easing.durationRestThreshold),
-									),
-								]),
-						b.objectProperty(
-							b.identifier('overshootClamping'),
-							b.booleanLiteral(easing.overshootClamping),
-						),
-					]),
-				] as never,
-			) as ExpressionKind;
-		case 'bezier':
-			return b.callExpression(
-				b.memberExpression(
-					b.identifier(easingLocalName),
-					b.identifier('bezier'),
-				),
-				[easing.x1, easing.y1, easing.x2, easing.y2].map((value) =>
-					parseValueExpression(value),
-				) as never,
-			) as ExpressionKind;
-		default:
-			throw new Error(
-				`Unsupported easing: ${JSON.stringify(easing satisfies never)}`,
-			);
-	}
 };
 
 const makeOptionsExpression = ({
@@ -224,8 +148,14 @@ export const makeClipboardParamExpression = ({
 		throw new Error('Cannot paste property: invalid easing metadata');
 	}
 
+	let frameName = localNames.frameName ?? 'frame';
+	if (param.keyframeSyntax === 'frame-callback') {
+		frameName = 'f';
+		while (Object.values(localNames).includes(frameName)) frameName += '_';
+	}
+
 	const args: ExpressionKind[] = [
-		b.identifier(localNames.frameName ?? 'frame') as ExpressionKind,
+		b.identifier(frameName) as ExpressionKind,
 		b.arrayExpression(
 			param.keyframes.map((keyframe) =>
 				parseValueExpression(keyframe.frame),
@@ -242,10 +172,16 @@ export const makeClipboardParamExpression = ({
 		args.push(options as ExpressionKind);
 	}
 
-	return b.callExpression(
+	const call = b.callExpression(
 		b.identifier(
 			localNames[param.interpolationFunction] ?? param.interpolationFunction,
 		),
 		args as never,
-	) as ExpressionKind;
+	);
+	return param.keyframeSyntax === 'frame-callback'
+		? (b.arrowFunctionExpression(
+				[b.identifier(frameName)],
+				call,
+			) as ExpressionKind)
+		: (call as ExpressionKind);
 };

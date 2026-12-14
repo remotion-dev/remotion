@@ -303,6 +303,7 @@ test('optimisticAddSequenceKeyframe appends a keyframe to an existing interpolat
 		props: {
 			scale: {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [
@@ -350,6 +351,7 @@ test('optimisticAddSequenceKeyframe duplicates the easing for the split segment'
 		props: {
 			scale: {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [
@@ -400,6 +402,7 @@ test('optimisticAddSequenceKeyframe uses linear easing outside the keyframe rang
 		props: {
 			scale: {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [
@@ -445,6 +448,7 @@ test('optimisticAddSequenceKeyframe updates an existing keyframe at the same fra
 		props: {
 			scale: {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [
@@ -498,6 +502,7 @@ test('optimisticAddEffectKeyframe appends a keyframe on the target effect', () =
 				props: {
 					amount: {
 						status: 'keyframed',
+						keyframeSyntax: 'expression',
 						keyframeDisplayOffsetAdjustment: null,
 						interpolationFunction: 'interpolate',
 						keyframes: [{frame: 0, value: 0.2}],

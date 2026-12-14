@@ -1,6 +1,7 @@
 import {CliInternals} from '@remotion/cli';
 import {BINARY_NAME} from '@remotion/lambda-client/constants';
 import type {LogLevel} from '@remotion/renderer';
+import type {LambdaCommandLine} from '../../args';
 import {quit} from '../../helpers/quit';
 import {Log} from '../../log';
 import {POLICIES_COMMAND} from '../command-names';
@@ -52,17 +53,21 @@ const printPoliciesHelp = (logLevel: LogLevel) => {
 	);
 };
 
-export const policiesCommand = (args: string[], logLevel: LogLevel) => {
+export const policiesCommand = (
+	args: string[],
+	logLevel: LogLevel,
+	commandLine: LambdaCommandLine,
+) => {
 	if (args[0] === USER_SUBCOMMAND) {
-		return userSubcommand(logLevel);
+		return userSubcommand(logLevel, commandLine);
 	}
 
 	if (args[0] === ROLE_SUBCOMMAND) {
-		return roleSubcommand(logLevel);
+		return roleSubcommand(logLevel, commandLine);
 	}
 
 	if (args[0] === VALIDATE_SUBCOMMAND) {
-		return validateSubcommand(logLevel);
+		return validateSubcommand(logLevel, commandLine);
 	}
 
 	if (args[0]) {

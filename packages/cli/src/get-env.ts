@@ -8,7 +8,6 @@ import dotenv from 'dotenv';
 import {chalk} from './chalk';
 import {makeHyperlink} from './hyperlinks/make-link';
 import {Log} from './log';
-import {parsedCli} from './parsed-cli';
 
 const {envFileOption} = BrowserSafeApis.options;
 
@@ -134,11 +133,12 @@ export const getEnvironmentVariables = (
 	onUpdate: null | ((newProps: Record<string, string>) => void),
 	logLevel: LogLevel,
 	indent: boolean,
+	commandLine: Record<string, unknown>,
 ): Record<string, string> => {
 	const processEnv = getProcessEnv();
 
 	const {value: envFileValue, source: envFileSource} = envFileOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	});
 
 	const remotionRoot = RenderInternals.findRemotionRoot();

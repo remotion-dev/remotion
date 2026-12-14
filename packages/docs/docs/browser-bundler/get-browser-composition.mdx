@@ -4,7 +4,7 @@ title: getBrowserComposition()
 crumb: '@remotion/browser-bundler'
 ---
 
-# getBrowserComposition()<AvailableFrom v="4.0.527" />
+# getBrowserComposition()
 
 Selects a registered composition by ID and resolves its video configuration and props. Import it from `@remotion/browser-bundler/runtime`.
 
@@ -171,7 +171,7 @@ The promise rejects for a missing composition ID, invalid or duplicate registrat
 
 This function runs again on every call. Resolving a new bundle does not automatically update a Player; you decide when to replace its component, props, and configuration.
 
-For Fast Refresh, use [`createBrowserCompositionObserver()`](/docs/browser-bundler/create-browser-composition-observer) instead. It keeps the registration tree mounted between edits, preserving the component wrapper passed to the Player.
+For Fast Refresh, use [`selectComposition()`](/docs/browser-bundler/create-browser-bundle-runtime#selectcomposition) of the bundle runtime instead. It keeps the registration tree mounted between edits, preserving the component wrapper passed to the Player.
 
 ## Compatibility
 
@@ -183,7 +183,7 @@ The experimental workflow has only been tested in Chrome. Call this in a browser
 
 - [Overview and complete Player example](/docs/browser-bundler)
 - [`loadBrowserBundle()`](/docs/browser-bundler/load-browser-bundle)
-- [`createBrowserCompositionObserver()`](/docs/browser-bundler/create-browser-composition-observer)
+- [`createBrowserBundleRuntime()`](/docs/browser-bundler/create-browser-bundle-runtime)
 - [`<Composition>`](/docs/composition)
 - [`calculateMetadata()`](/docs/calculate-metadata)
 - [`<Player>`](/docs/player/player)

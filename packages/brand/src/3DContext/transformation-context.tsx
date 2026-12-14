@@ -158,7 +158,7 @@ const make3DTransform = <ValueKey extends string>({
 				name={name ?? componentName}
 				showInTimeline={showInTimeline ?? true}
 				controls={controls ?? undefined}
-				_remotionInternalDocumentationLink={transformDocumentationLink}
+				documentationLink={transformDocumentationLink}
 			>
 				<NewTransform transform={transform}>{children}</NewTransform>
 			</Sequence>

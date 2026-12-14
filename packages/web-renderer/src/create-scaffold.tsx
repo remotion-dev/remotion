@@ -237,7 +237,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	document.body.appendChild(wrapper);
 
 	const htmlInCanvasContext = useHtmlInCanvas
-		? setupHtmlInCanvas({wrapper, div, width, height})
+		? setupHtmlInCanvas({wrapper, div, width, height, pixelDensity})
 		: null;
 	const updateFallbackScaffoldVisibility = () => {
 		if (htmlInCanvasContext) {

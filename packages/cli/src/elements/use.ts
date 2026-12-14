@@ -3,37 +3,35 @@ import path from 'node:path';
 import type {LogLevel} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import type {StudioElementPayload} from '@remotion/studio-protocol';
-import {
-	ELEMENT_PAYLOAD_MIME_TYPE,
-	StudioProtocolInternals,
-} from '@remotion/studio-protocol';
+import {StudioProtocolInternals} from '@remotion/studio-protocol';
 import {StudioServerInternals} from '@remotion/studio-server';
 import {
 	getMissingPackageDependencies,
 	withRequiredAuxiliaryPackages,
 	type InstallableElement,
 } from '@remotion/studio-shared';
-import minimist from 'minimist';
 import {chalk} from '../chalk';
+import type {CommandLineFor} from '../command-flags';
 import {selectAsync} from '../composition-prompts';
 import {getProjectCompositions} from '../get-project-compositions';
 import {Log} from '../log';
 import {yesOrNo} from '../yes-or-no';
+import {fetchElementPage} from './fetch-element-page';
 
 export const USE_COMMAND = 'use';
 
 const PAYLOAD_DOCS_URL =
 	'https://www.remotion.dev/docs/studio-protocol/serialize-element-payload-for-html';
-const FETCH_TIMEOUT_IN_MILLISECONDS = 30_000;
-const MAX_PAGE_SIZE_IN_BYTES = 20 * 1024 * 1024;
 
 export const elementsUseCommand = async ({
 	remotionRoot,
-	argv,
+	args,
+	commandLine,
 	logLevel,
 }: {
 	remotionRoot: string;
-	argv: string[];
+	args: string[];
+	commandLine: CommandLineFor<'elements use'>;
 	logLevel: LogLevel;
 }) => {
 	const fail = (message: string): never => {
@@ -41,13 +39,7 @@ export const elementsUseCommand = async ({
 		process.exit(1);
 	};
 
-	const commandLine = minimist(argv, {
-		string: ['_', 'element', 'composition', 'public-dir', 'package-manager'],
-		boolean: ['yes', 'overwrite', 'dry-run'],
-		alias: {y: 'yes'},
-	});
-	// The first two positional arguments are `elements use`.
-	const [, , pageUrl, ...extraArgs] = commandLine._;
+	const [pageUrl, ...extraArgs] = args;
 	if (pageUrl === undefined || extraArgs.length > 0) {
 		return fail(
 			`Usage: npx remotion elements ${USE_COMMAND} <url> [--element <slug>] [--composition <id>] [--overwrite] [--public-dir <path>] [--yes]`,
@@ -65,45 +57,8 @@ export const elementsUseCommand = async ({
 		return fail(`"${pageUrl}" must be an http:// or https:// URL.`);
 	}
 
-	const fetchText = async (url: URL) => {
-		const controller = new AbortController();
-		const timeout = setTimeout(
-			() => controller.abort(),
-			FETCH_TIMEOUT_IN_MILLISECONDS,
-		);
-		let response: Awaited<ReturnType<typeof StudioServerInternals.httpGet>>;
-		try {
-			response = await StudioServerInternals.httpGet({
-				url,
-				headers: {
-					accept: `text/html, ${ELEMENT_PAYLOAD_MIME_TYPE}, application/json;q=0.9, */*;q=0.8`,
-				},
-				signal: controller.signal,
-				maxSize: MAX_PAGE_SIZE_IN_BYTES,
-				tooLargeMessage: `The response is larger than ${MAX_PAGE_SIZE_IN_BYTES / 1024 / 1024}MB.`,
-				maxRedirects: 10,
-				validateUrl: null,
-			});
-		} catch (err) {
-			return fail(
-				`Could not fetch ${url.href}: ${controller.signal.aborted ? `Timed out after ${FETCH_TIMEOUT_IN_MILLISECONDS / 1000} seconds.` : (err as Error).message}`,
-			);
-		} finally {
-			clearTimeout(timeout);
-		}
-
-		if (response.statusCode < 200 || response.statusCode >= 300) {
-			return fail(
-				`Could not fetch ${url.href}: The server responded with HTTP ${response.statusCode}.`,
-			);
-		}
-
-		return {
-			text: new TextDecoder().decode(response.body),
-			url: response.url,
-			isJson: /json/i.test(response.headers['content-type'] ?? ''),
-		};
-	};
+	const fetchText = (url: URL) =>
+		fetchElementPage(url).catch((err: Error) => fail(err.message));
 
 	const parseJsonPayload = (text: string, url: URL) => {
 		let json: unknown;
@@ -155,9 +110,11 @@ export const elementsUseCommand = async ({
 		}
 	}
 
-	const requestedSlug = commandLine.element as string | undefined;
+	const requestedSlug = BrowserSafeApis.options.elementSlugOption.getValue({
+		commandLine,
+	}).value;
 	const availableSlugs = [...new Set(payloads.map((p) => p.element.slug))];
-	if (requestedSlug === undefined && availableSlugs.length > 1) {
+	if (requestedSlug === null && availableSlugs.length > 1) {
 		return fail(
 			[
 				`${sourceUrl.href} contains ${availableSlugs.length} Elements. Choose one with --element <slug>:`,
@@ -167,7 +124,7 @@ export const elementsUseCommand = async ({
 	}
 
 	const payload =
-		requestedSlug === undefined
+		requestedSlug === null
 			? payloads[0]!
 			: (payloads.find((p) => p.element.slug === requestedSlug) ??
 				fail(
@@ -201,9 +158,10 @@ export const elementsUseCommand = async ({
 	const isInteractive = Boolean(
 		process.stdin.isTTY && process.stdout.isTTY && !process.env.CI,
 	);
-	const requestedCompositionId = commandLine.composition as string | undefined;
+	const requestedCompositionId =
+		BrowserSafeApis.options.compositionIdOption.getValue({commandLine}).value;
 	let compositionId: string;
-	if (requestedCompositionId !== undefined) {
+	if (requestedCompositionId !== null) {
 		if (!compositionIds.includes(requestedCompositionId)) {
 			return fail(
 				`Could not find a composition with the ID "${requestedCompositionId}". Available compositions:\n${listOfCompositions}`,
@@ -270,7 +228,8 @@ export const elementsUseCommand = async ({
 	if (
 		plan.existingElementSource !== null &&
 		!existingFileIsIdentical &&
-		!commandLine.overwrite
+		!BrowserSafeApis.options.elementOverwriteOption.getValue({commandLine})
+			.value
 	) {
 		return fail(
 			`${plan.filePath} already exists with different contents. Pass --overwrite to replace it.`,
@@ -352,12 +311,12 @@ export const elementsUseCommand = async ({
 
 	Log.info({indent: false, logLevel});
 
-	if (commandLine['dry-run']) {
+	if (BrowserSafeApis.options.dryRunOption.getValue({commandLine}).value) {
 		Log.info({indent: false, logLevel}, 'Dry run. No files were changed.');
 		return;
 	}
 
-	if (!commandLine.yes) {
+	if (!BrowserSafeApis.options.yesOption.getValue({commandLine}).value) {
 		if (!isInteractive) {
 			return fail(
 				'Installing an Element runs its code in your project. Pass --yes to install it without confirmation.',

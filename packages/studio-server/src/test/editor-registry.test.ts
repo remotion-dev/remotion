@@ -58,8 +58,8 @@ test('discovers installed macOS editors by bundle ID without running them', asyn
 		{
 			command: 'cursor',
 			id: 'cursor',
-			name: 'Cursor',
-			nameWithType: 'Cursor Editor',
+			name: 'Grok Build',
+			nameWithType: 'Grok Build Editor',
 			process: cursorExecutable,
 		},
 	]);
@@ -113,8 +113,8 @@ test('uses the configured installed editor instead of legacy detection', async (
 	const cursor: InstalledEditor = {
 		command: '/usr/bin/cursor',
 		id: 'cursor',
-		name: 'Cursor',
-		nameWithType: 'Cursor Editor',
+		name: 'Grok Build',
+		nameWithType: 'Grok Build Editor',
 		process: '/usr/bin/cursor',
 	};
 	let legacyDetectionCalls = 0;
@@ -145,8 +145,8 @@ test('uses the editor selected by the picker without changing the default', asyn
 	const cursor: InstalledEditor = {
 		command: '/usr/bin/cursor',
 		id: 'cursor',
-		name: 'Cursor',
-		nameWithType: 'Cursor Editor',
+		name: 'Grok Build',
+		nameWithType: 'Grok Build Editor',
 		process: '/usr/bin/cursor',
 	};
 	let legacyDetectionCalls = 0;

@@ -1,5 +1,5 @@
 import {
-	CanvasInternals,
+	EditorInternals,
 	type CanvasOutlineCrop,
 	type CanvasOutlineLayoutTarget,
 	type CanvasOutlineTranslateDragState,
@@ -268,8 +268,8 @@ export type SelectedOutlineRotationDragState = {
 export type SequenceWithSelectedOutline = CanvasSelectableOutline;
 
 export const {
-	canvasTranslateFieldKey: translateFieldKey,
-}: typeof CanvasInternals = CanvasInternals;
+	editorTranslateFieldKey: translateFieldKey,
+}: typeof EditorInternals = EditorInternals;
 export const scaleFieldKey = 'style.scale';
 export const rotateFieldKey = 'style.rotate';
 export const transformOriginFieldKey = 'style.transformOrigin';
@@ -280,8 +280,6 @@ export const outlineContainer: React.CSSProperties = {
 	pointerEvents: 'none',
 	overflow: 'visible',
 };
-
-export const emptyContextMenuValues: readonly ComboboxValue[] = [];
 
 export type SelectedOutlineKeyboardNudgeSession =
 	CanvasOutlineTranslateSession<SelectedOutlineDragTarget>;

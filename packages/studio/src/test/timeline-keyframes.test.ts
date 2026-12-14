@@ -1,5 +1,5 @@
 import {expect, test} from 'bun:test';
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals, getEditorKeyframes} from '@remotion/sdk';
 import type {
 	CanUpdateSequencePropStatusKeyframed,
 	SequencePropsSubscriptionKey,
@@ -9,10 +9,7 @@ import {Internals, type PropStatuses} from 'remotion';
 import {getInspectorKeyframeSourceFrame} from '../components/InspectorPanel/keyframe-inspector-frame';
 import {findTrackForNodePathInfo} from '../components/Timeline/find-track-for-node-path-info';
 import {getNodeKeyframes} from '../components/Timeline/get-node-keyframes';
-import {
-	getKeyframeDisplayOffset,
-	getTimelineKeyframes,
-} from '../components/Timeline/get-timeline-keyframes';
+import {getKeyframeDisplayOffset} from '../components/Timeline/get-timeline-keyframes';
 import {getTimelineKeyframeDragKey} from '../components/Timeline/TimelineKeyframeDragState';
 import {
 	getSchemaFieldGroup,
@@ -78,6 +75,7 @@ const makeSequence = ({
 	timelineOrder,
 	loopDisplay: undefined,
 	getStack,
+	marker: null,
 	refForOutline: null,
 	isInsideSeries: false,
 	premountDisplay: null,
@@ -96,6 +94,7 @@ const numberFieldSchema = {
 
 const makeKeyframedStatus = (): CanUpdateSequencePropStatusKeyframed => ({
 	status: 'keyframed',
+	keyframeSyntax: 'expression',
 	keyframeDisplayOffsetAdjustment: null,
 	interpolationFunction: 'interpolate',
 	keyframes: [
@@ -128,6 +127,7 @@ const makeSequenceFieldNode = (key: string): TimelineTreeNode => ({
 		group: getSchemaFieldGroup(key),
 	},
 	runtimeValueStore: null,
+	volumeKeyframeRanges: null,
 });
 
 const makeEffectFieldNode = (
@@ -157,6 +157,7 @@ const makeEffectFieldNode = (
 		group: getSchemaFieldGroup(key),
 	},
 	runtimeValueStore: null,
+	volumeKeyframeRanges: null,
 });
 
 const makePropStatuses = (
@@ -183,7 +184,7 @@ const makePropStatuses = (
 });
 
 test('keyframe display offsets follow the parent sequence context', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const timeline = calculate({
 		sequences: [
 			makeSequence({
@@ -251,9 +252,14 @@ test('keyframe display offsets follow the parent sequence context', () => {
 	).toBe(0);
 
 	expect(
-		getTimelineKeyframes(
-			{
+		getEditorKeyframes({
+			track: {
+				keyframeDisplayOffset: getOffset('child'),
+				keyframePlaybackRate: 1,
+			},
+			propStatus: {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [
@@ -265,8 +271,7 @@ test('keyframe display offsets follow the parent sequence context', () => {
 				posterize: undefined,
 				output: undefined,
 			},
-			getOffset('child'),
-		),
+		}),
 	).toEqual([
 		{frame: 30, value: 2},
 		{frame: 90, value: 4},
@@ -274,7 +279,7 @@ test('keyframe display offsets follow the parent sequence context', () => {
 });
 
 test('keyframes retain their source frames across nested rates and trimmed clocks', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const nodePath = makeNodePath('child');
 	const timeline = calculate({
 		sequences: [
@@ -355,7 +360,7 @@ test('keyframes retain their source frames across nested rates and trimmed clock
 });
 
 test('track lookup survives effect key changes', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const sequences = [
 		makeSequence({
 			id: 'sequence',
@@ -391,7 +396,7 @@ test('track lookup survives effect key changes', () => {
 });
 
 test('keyframe display offsets account for parent trimBefore', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const timeline = calculate({
 		sequences: [
 			makeSequence({
@@ -417,9 +422,14 @@ test('keyframe display offsets account for parent trimBefore', () => {
 	const child = timeline.find((t) => t.sequence.id === 'child');
 	expect(child?.keyframeDisplayOffset).toBe(-20);
 	expect(
-		getTimelineKeyframes(
-			{
+		getEditorKeyframes({
+			track: {
+				keyframeDisplayOffset: child?.keyframeDisplayOffset ?? 0,
+				keyframePlaybackRate: 1,
+			},
+			propStatus: {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [
@@ -431,8 +441,7 @@ test('keyframe display offsets account for parent trimBefore', () => {
 				posterize: undefined,
 				output: undefined,
 			},
-			child?.keyframeDisplayOffset ?? 0,
-		),
+		}),
 	).toEqual([
 		{frame: 0, value: 2},
 		{frame: 100, value: 4},
@@ -440,7 +449,7 @@ test('keyframe display offsets account for parent trimBefore', () => {
 });
 
 test('keyframe display offsets respect the useCurrentFrame coordinate space', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const timeline = calculate({
 		sequences: [
 			makeSequence({
@@ -481,7 +490,13 @@ test('keyframe display offsets respect the useCurrentFrame coordinate space', ()
 	};
 
 	expect(
-		getTimelineKeyframes(status, controlledElement.keyframeDisplayOffset),
+		getEditorKeyframes({
+			track: {
+				keyframeDisplayOffset: controlledElement.keyframeDisplayOffset,
+				keyframePlaybackRate: 1,
+			},
+			propStatus: status,
+		}),
 	).toEqual([
 		{frame: 10, value: '0px 0px'},
 		{frame: 20, value: '500px 0px'},

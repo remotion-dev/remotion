@@ -1,5 +1,5 @@
 import type {DefaultCodingAgent} from '@remotion/renderer';
-import {getCanvasSequenceReorderInsertionIndex} from '@remotion/sdk';
+import {getEditorSequenceReorderInsertionIndex} from '@remotion/sdk';
 import type {EditorPickerId} from '@remotion/studio-shared';
 import React, {
 	createContext,
@@ -42,6 +42,8 @@ import {reorderEffect} from '../effect-operations-api';
 import type {GetIsExpanded} from '../ExpandedTracksProvider';
 import {getAnnotateWithChatGPTMenuItems} from '../get-annotate-with-chatgpt-menu-item';
 import {getSourceContextMenuItems} from '../get-source-context-menu-items';
+import {getSourceDoubleClickHandler} from '../get-source-double-click-handler';
+import {getPrimaryKeyboardShortcutLabel} from '../keyboard-shortcuts';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
@@ -247,7 +249,7 @@ export const TimelineEffectItem: React.FC<{
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const {openInApps} = useOpenInMenuApps();
 	const annotationTarget = useRef<HTMLDivElement>(null);
-	const {remotionSkillsInfo} = useSettings();
+	const {doubleClickAction, remotionSkillsInfo} = useSettings();
 	const markupSkill = remotionSkillsInfo?.skills.find(
 		({name}) => name === 'remotion-markup',
 	);
@@ -388,6 +390,15 @@ export const TimelineEffectItem: React.FC<{
 		],
 	);
 
+	const getContextForAgents = useCallback(
+		() =>
+			getEffectContextForAgents({
+				label,
+				sequenceLocation: validatedLocation,
+				effectIndex,
+			}),
+		[label, validatedLocation, effectIndex],
+	);
 	const openInCodingAgent = useCallback(
 		(
 			codingAgentId: DefaultCodingAgent,
@@ -396,11 +407,7 @@ export const TimelineEffectItem: React.FC<{
 		) => {
 			(contextForAgents === null
 				? Promise.resolve(null)
-				: getEffectContextForAgents({
-						label,
-						sequenceLocation: validatedLocation,
-						effectIndex,
-					})
+				: getContextForAgents()
 			)
 				.then((context) => openCodingAgent(codingAgentId, context))
 				.then((response) => {
@@ -412,7 +419,7 @@ export const TimelineEffectItem: React.FC<{
 					showNotification((error as Error).message, 2000);
 				});
 		},
-		[effectIndex, label, validatedLocation],
+		[getContextForAgents],
 	);
 
 	const getContextMenuItems = useCallback((): ComboboxValue[] => {
@@ -476,14 +483,7 @@ export const TimelineEffectItem: React.FC<{
 						},
 					]
 				: []),
-			getCopyContextForAgentsMenuItem({
-				contextForAgents: () =>
-					getEffectContextForAgents({
-						label,
-						sequenceLocation: validatedLocation,
-						effectIndex,
-					}),
-			}),
+			getCopyContextForAgentsMenuItem({contextForAgents: getContextForAgents}),
 			...getAnnotateWithChatGPTMenuItems({
 				id: 'annotate-effect',
 				getTarget: () => annotationTarget.current,
@@ -529,7 +529,7 @@ export const TimelineEffectItem: React.FC<{
 		items.push({
 			type: 'item',
 			id: 'delete-effect',
-			keyHint: null,
+			keyHint: getPrimaryKeyboardShortcutLabel('deleteSelection'),
 			label: 'Delete',
 			leftItem: null,
 			disabled: deleteDisabled,
@@ -552,6 +552,7 @@ export const TimelineEffectItem: React.FC<{
 		deleteDisabled,
 		deleteTimelineItems,
 		documentationLink,
+		getContextForAgents,
 		label,
 		effectIndex,
 		markupSkillAvailable,
@@ -641,7 +642,7 @@ export const TimelineEffectItem: React.FC<{
 			const rect = e.currentTarget.getBoundingClientRect();
 			const before = forceBefore || e.clientY < rect.top + rect.height / 2;
 			const insertionIndex = before ? effectIndex : effectIndex + 1;
-			const toIndex = getCanvasSequenceReorderInsertionIndex({
+			const toIndex = getEditorSequenceReorderInsertionIndex({
 				sourceIndexes: dragData.effectIndices,
 				targetIndex: effectIndex,
 				position: before ? 'before' : 'after',
@@ -841,8 +842,18 @@ export const TimelineEffectItem: React.FC<{
 			selectable={selection.selectable}
 			onSelect={selection.onSelect}
 			onDoubleClick={(event) => {
-				event.stopPropagation();
-				openInEditor(null);
+				const handle = getSourceDoubleClickHandler({
+					codingAgentInfo: openInApps.codingAgentInfo,
+					doubleClickAction,
+					getContextForAgents,
+					openSource: openInApps.canOpenInEditor
+						? () => openInEditor(null)
+						: null,
+				});
+				if (handle) {
+					event.stopPropagation();
+					handle();
+				}
 			}}
 			showSelectedBackground
 			containsSelection={containsSelection}

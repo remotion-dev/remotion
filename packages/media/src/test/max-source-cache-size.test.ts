@@ -2,17 +2,14 @@ import {expect, test} from 'vitest';
 import {
 	getMaxSourceCacheSize,
 	getMaxSourceCacheSizeFromBudget,
+	getMaxVideoCacheSize,
 } from '../max-cache-size';
 
 const MIB = 1024 * 1024;
 
-test('the default budget keeps the source cache near the mediabunny default', () => {
-	// Falls back to the 1GB default, /16 = 62.5 MB, just under the 64 MiB
-	// mediabunny would have used on its own.
-	expect(getMaxSourceCacheSize('info')).toBe(
-		Math.floor((1000 * 1000 * 1000) / 16),
-	);
-	expect(getMaxSourceCacheSize('info')).toBeLessThan(64 * MIB);
+test('browser defaults to a 1.5 GB budget and a 62.5 MB per-resource read cache', () => {
+	expect(getMaxVideoCacheSize('info')).toBe(1_500_000_000);
+	expect(getMaxSourceCacheSize('info')).toBe(62_500_000);
 });
 
 test('a small configured budget shrinks the source cache', () => {

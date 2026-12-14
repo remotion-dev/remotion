@@ -69,7 +69,7 @@ Apply [effects](/docs/effects/api) to the video frame after it has been drawn to
 
 ### `effectsOutputSize?`<AvailableFrom v="4.0.536" />
 
-An object with positive integer `width` and `height` values that sets the [effect resolution](/docs/effects/api#effect-resolution). This does not change the layout or the output dimensions.
+An object with positive integer `width` and `height` values that sets the [effect resolution](/docs/effects/output-size). This does not change the layout or the output dimensions.
 
 ### `cropLeft?`<AvailableFrom v="4.0.500" />
 
@@ -260,6 +260,8 @@ Playing a video in reverse is not supported.
 Changing `playbackRate` also changes the audio pitch by default. Pass [`preservePitch={true}`](#preservepitch) to preserve the original pitch.
 :::
 
+The value must not change over time.
+
 ### `preservePitch?`<AvailableFrom v="4.0.538" />
 
 Preserves the audio pitch when changing [`playbackRate`](#playbackrate), including playback speed inherited from parent [`<Sequence>`](/docs/sequence#playbackrate) components. Defaults to `false`. Applies during preview, [server-side rendering](/docs/ssr), and [client-side rendering](/docs/client-side-rendering).
@@ -356,7 +358,7 @@ Sets the maximum size of frames output by [Mediabunny](/docs/mediabunny) in Stud
 
 For example, `{width: 960}` produces 960 × 540 frames from a 1920 × 1080 video. A 640 × 360 video stays at 640 × 360. Without this prop, Mediabunny outputs frames at the video's original size.
 
-The `<canvas>` keeps its original dimensions and scales the frames up when drawing them. [`effects`](#effects) run at the canvas dimensions, while [`onVideoFrame`](#onvideoframe) receives the frames output by Mediabunny.
+The `<canvas>` keeps its original dimensions. By default, [`effects`](#effects) run at the preview frame resolution before Remotion scales the result to the canvas. [`onVideoFrame`](#onvideoframe) receives the frame output by Mediabunny.
 
 Smaller frames use less memory when a large video is shown small. The video is still decoded at full size, and rendering is not affected.
 
@@ -375,7 +377,17 @@ export const MyComposition = () => {
 };
 ```
 
-Changing either limit recreates the preview player, so prefer a few fixed sizes over a value that changes on every resize. Passing a new object with the same limits does not recreate it.
+Changing a limit does not restart playback. While playing, the new size applies to the frames decoded from then on. While paused, the current frame is decoded again at the new size.
+
+### `pauseWhenBuffering?`<AvailableFrom v="4.0.548" />
+
+Whether the Player enters the [buffering state](/docs/player/buffer-state) while this video cannot show the current frame in Studio and Player previews. Default: `true`.
+
+If set to `false`, playback continues while the video loads. When the video falls behind playback, for example because it was mounted while playing or because playback jumped to a point between keyframes, it starts decoding at the playhead and keeps decoding forward as playback moves on, instead of starting over at each new frame. It draws nothing until it has caught up with playback, then continues in sync. A decoder that cannot decode faster than playback does not catch up and keeps showing its last frame.
+
+This is useful when something else covers the video until it is ready, such as a lower-resolution copy of the same footage. The prop can change while the video is mounted. Setting it back to `true` resumes buffering.
+
+Rendering is not affected.
 
 ### `loop?`
 
@@ -406,6 +418,8 @@ This prop only applies to [`volume`](#volume) callbacks, which are no longer rec
 When [`loop`](#loop) is enabled, `"repeat"` (default) resets the callback frame to `0` on each iteration, while `"extend"` keeps it increasing across iterations.
 
 It has no effect on numeric `volume` values, including `volume={interpolate(frame, ...)}`.
+
+The value must not change over time.
 
 ### `logLevel?`
 

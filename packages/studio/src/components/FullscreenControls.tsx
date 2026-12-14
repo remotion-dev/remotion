@@ -1,7 +1,7 @@
 import {PlayerInternals} from '@remotion/player';
 import React, {useCallback, useContext} from 'react';
 import {Internals} from 'remotion';
-import {useIsFullscreen} from '../helpers/use-is-fullscreen';
+import {useFullscreenElement} from '../helpers/use-is-fullscreen';
 import {useSyncExternalStore} from '../helpers/use-sync-external-store';
 import {drawRef} from '../state/canvas-ref';
 import {useTimelineInOutFramePosition} from '../state/in-out';
@@ -48,7 +48,7 @@ const FullscreenControlsInner: React.FC<{
 			onSeekStart={noop}
 			inFrame={inFrame}
 			outFrame={outFrame}
-			initiallyShowControls
+			initiallyShowControls={false}
 			canvasSize={canvasSize}
 			renderPlayPauseButton={null}
 			renderFullscreenButton={null}
@@ -69,10 +69,10 @@ const FullscreenControlsInner: React.FC<{
 };
 
 export const FullscreenControls: React.FC = () => {
-	const isFullscreen = useIsFullscreen();
+	const fullscreenElement = useFullscreenElement();
 	const config = Internals.useUnsafeVideoConfig();
 
-	if (!isFullscreen || !config) {
+	if (!fullscreenElement || fullscreenElement !== drawRef.current || !config) {
 		return null;
 	}
 

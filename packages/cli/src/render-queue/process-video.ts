@@ -1,15 +1,11 @@
-import type {LogLevel} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import type {JobProgressCallback, RenderJob} from '@remotion/studio-server';
+import {ConfigInternals} from '../config';
 import {convertEntryPointToServeUrl} from '../convert-entry-point-to-serve-url';
-import {getCliOptions} from '../get-cli-options';
-import {parsedCli} from '../parsed-cli';
 import {renderVideoFlow} from '../render-flows/render';
 import type {StudioRenderJobFixedConfig} from './studio-render-job-fixed-config';
 
 const {
-	askAIOption,
-	keyboardShortcutsOption,
 	browserExecutableOption,
 	bundleCacheOption,
 	sampleRateOption,
@@ -22,7 +18,6 @@ export const processVideoJob = async ({
 	entryPoint,
 	onProgress,
 	addCleanupCallback,
-	logLevel,
 	fixedConfig,
 }: {
 	job: RenderJob;
@@ -30,40 +25,33 @@ export const processVideoJob = async ({
 	entryPoint: string;
 	onProgress: JobProgressCallback;
 	addCleanupCallback: (label: string, cb: () => void) => void;
-	logLevel: LogLevel;
 	fixedConfig: StudioRenderJobFixedConfig;
 }) => {
+	const {commandLine} = fixedConfig;
 	if (job.type !== 'video' && job.type !== 'sequence') {
 		throw new Error('Expected video job');
 	}
 
-	const askAIEnabled = askAIOption.getValue({commandLine: parsedCli}).value;
-	const keyboardShortcutsEnabled = keyboardShortcutsOption.getValue({
-		commandLine: parsedCli,
-	}).value;
 	const shouldCache = bundleCacheOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 
-	const {ffmpegOverride} = getCliOptions({
-		isStill: true,
-		logLevel,
-		indent: true,
-	});
+	const ffmpegOverride = ConfigInternals.getFfmpegOverrideFunction();
 	const browserExecutable = browserExecutableOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const sampleRate =
 		job.type === 'video'
 			? job.sampleRate
-			: sampleRateOption.getValue({commandLine: parsedCli}).value;
+			: sampleRateOption.getValue({commandLine}).value;
 	const disableSharedMemoryCapture = disableSharedMemoryCaptureOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 	const fullEntryPoint = convertEntryPointToServeUrl(entryPoint);
 	const prerender = job.type === 'video' ? job.prerender : null;
 
 	await renderVideoFlow({
+		commandLine,
 		remotionRoot,
 		sampleRate,
 		browser: 'chrome',
@@ -151,16 +139,13 @@ export const processVideoJob = async ({
 		offthreadVideoThreads: job.offthreadVideoThreads,
 		mediaCacheSizeInBytes: job.mediaCacheSizeInBytes,
 		preferredEffectBackend: job.preferredEffectBackend,
-		audioLatencyHint: null,
 		imageSequencePattern: null,
-		askAIEnabled,
-		keyboardShortcutsEnabled,
 		rspack: fixedConfig.rspack,
 		shouldCache,
 		bundlerOverride: fixedConfig.bundlerOverride,
 		rspackOverride: fixedConfig.rspackOverride,
 		webpackOverride: fixedConfig.webpackOverride,
 		licenseKey: job.licenseKey,
-		isProduction: null,
+		isProduction: false,
 	});
 };

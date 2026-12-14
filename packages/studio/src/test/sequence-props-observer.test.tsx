@@ -153,11 +153,7 @@ test('refreshes prop statuses for inserted and in-place updated nodes', () => {
 		render(
 			<ObserverTestProviders
 				values={{
-					fastRefresh: {
-						fastRefreshes: 1,
-						manualRefreshes: 0,
-						increaseManualRefreshes: () => undefined,
-					},
+					fastRefresh: 1,
 					expandedTracksSetter: {
 						expandParentTracks: () => undefined,
 						toggleTrack: () => undefined,
@@ -257,11 +253,7 @@ test('moves an override when a different JSX component takes over its old path',
 		render(
 			<ObserverTestProviders
 				values={{
-					fastRefresh: {
-						fastRefreshes: 1,
-						manualRefreshes: 0,
-						increaseManualRefreshes: () => undefined,
-					},
+					fastRefresh: 1,
 					expandedTracksSetter: {
 						expandParentTracks: () => undefined,
 						toggleTrack: () => undefined,
@@ -320,11 +312,7 @@ test('remaps selection and refreshes the subscription after a JSX node path chan
 	const renderTree = (fastRefreshes: number) => (
 		<ObserverTestProviders
 			values={{
-				fastRefresh: {
-					fastRefreshes,
-					manualRefreshes: 0,
-					increaseManualRefreshes: () => undefined,
-				},
+				fastRefresh: fastRefreshes,
 				expandedTracksSetter: {
 					expandParentTracks: () => undefined,
 					toggleTrack: () => undefined,
@@ -442,11 +430,7 @@ test('keeps optimistic effects through React refresh and accepts a receipt after
 	const renderTree = (effects: readonly EffectDescriptor<unknown>[]) => (
 		<ObserverTestProviders
 			values={{
-				fastRefresh: {
-					fastRefreshes: 0,
-					manualRefreshes: 0,
-					increaseManualRefreshes: () => undefined,
-				},
+				fastRefresh: 0,
 				expandedTracksSetter: {
 					expandParentTracks: () => undefined,
 					toggleTrack: () => undefined,

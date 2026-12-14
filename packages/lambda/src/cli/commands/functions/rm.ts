@@ -3,6 +3,7 @@ import {deleteFunction} from '@remotion/lambda-client';
 import {BINARY_NAME} from '@remotion/lambda-client/constants';
 import type {LogLevel} from '@remotion/renderer';
 import {getFunctionInfo} from '../../../api/get-function-info';
+import type {LambdaCommandLine} from '../../args';
 import {getAwsRegion} from '../../get-aws-region';
 import {confirmCli} from '../../helpers/confirm';
 import {quit} from '../../helpers/quit';
@@ -16,6 +17,7 @@ const LEFT_COL = 16;
 export const functionsRmCommand = async (
 	args: string[],
 	logLevel: LogLevel,
+	commandLine: LambdaCommandLine,
 ) => {
 	if (args.length === 0) {
 		Log.error({indent: false, logLevel}, 'No function name passed.');
@@ -35,11 +37,11 @@ export const functionsRmCommand = async (
 		return;
 	}
 
-	const region = getAwsRegion();
+	const region = getAwsRegion(commandLine);
 
 	for (const functionName of args) {
 		const infoOutput = CliInternals.createOverwriteableCliOutput({
-			quiet: CliInternals.quietFlagProvided(),
+			quiet: CliInternals.quietFlagProvided(commandLine),
 			cancelSignal: null,
 			// No browser logs
 			updatesDontOverwrite: false,
@@ -62,14 +64,12 @@ export const functionsRmCommand = async (
 			true,
 		);
 
-		if (
-			!(await confirmCli({delMessage: 'Delete? (Y/n)', allowForceFlag: true}))
-		) {
+		if (!(await confirmCli({delMessage: 'Delete? (Y/n)', commandLine}))) {
 			quit(1);
 		}
 
 		const output = CliInternals.createOverwriteableCliOutput({
-			quiet: CliInternals.quietFlagProvided(),
+			quiet: CliInternals.quietFlagProvided(commandLine),
 			cancelSignal: null,
 			updatesDontOverwrite: CliInternals.shouldUseNonOverlayingLogger({
 				logLevel,

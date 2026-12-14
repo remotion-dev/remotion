@@ -1,5 +1,9 @@
-import type {VideoSampleTransformOptions, WrappedCanvas} from 'mediabunny';
-import type {VideoSample, VideoSampleSink} from 'mediabunny';
+import type {VideoSample, VideoSampleSink, WrappedCanvas} from 'mediabunny';
+import type {EffectsOutputSize} from 'remotion';
+import {
+	makePreviewSampleResizer,
+	type PreviewFrameResize,
+} from './resize-preview-sample';
 
 export type CanvasAheadOfTimeNext =
 	| {type: 'ready'; frame: WrappedCanvas | null}
@@ -10,14 +14,17 @@ const BUFFER_SIZE = 3;
 const releaseCanvas = Symbol('releaseCanvas');
 const drawSample = Symbol('drawSample');
 const effectSource = Symbol('effectSource');
+const sampleSize = Symbol('sampleSize');
 
 type EffectSourceOptions = {
+	effectSize: EffectsOutputSize;
 	width: number;
 	height: number;
 	allowDirectSource: boolean;
 };
 
 type StableWrappedCanvas = WrappedCanvas & {
+	[sampleSize]: {width: number; height: number};
 	[releaseCanvas]: () => void;
 	[effectSource]: ((options: EffectSourceOptions) => CanvasImageSource) | null;
 	[drawSample]:
@@ -28,6 +35,10 @@ type StableWrappedCanvas = WrappedCanvas & {
 		  ) => void)
 		| null;
 };
+
+// Reading frame.canvas would allocate a canvas even for direct video sources.
+export const getStableFrameSize = (frame: WrappedCanvas) =>
+	(frame as Partial<StableWrappedCanvas>)[sampleSize] ?? frame.canvas;
 
 export const releaseStableFrame = (frame: WrappedCanvas | null) => {
 	(frame as Partial<StableWrappedCanvas> | null)?.[releaseCanvas]?.();
@@ -58,8 +69,17 @@ export const getStableEffectSource = (
 	);
 };
 
-const makeStableFramePool = () => {
-	const availableCanvases: OffscreenCanvas[] = [];
+export const makeStableFramePool = () => {
+	let availableCanvases: OffscreenCanvas[] | null = [];
+
+	const releaseFrameCanvas = (canvas: OffscreenCanvas) => {
+		if (availableCanvases) {
+			availableCanvases.push(canvas);
+		} else {
+			canvas.width = 0;
+			canvas.height = 0;
+		}
+	};
 
 	const makeStableFrame = (frame: VideoSample): WrappedCanvas => {
 		let sampleCanvas: OffscreenCanvas | null = null;
@@ -67,6 +87,7 @@ const makeStableFramePool = () => {
 		let effectCanvas: OffscreenCanvas | null = null;
 		let retainedSource: CanvasImageSource | null = null;
 		const sampleFrame: StableWrappedCanvas = {
+			[sampleSize]: {width: frame.displayWidth, height: frame.displayHeight},
 			timestamp: frame.timestamp,
 			duration: frame.duration,
 			// Rotation and onVideoFrame can still request an owned canvas. Ordinary
@@ -74,7 +95,7 @@ const makeStableFramePool = () => {
 			get canvas() {
 				if (!sampleCanvas) {
 					sampleCanvas =
-						availableCanvases.pop() ??
+						availableCanvases?.pop() ??
 						new OffscreenCanvas(frame.displayWidth, frame.displayHeight);
 					if (sampleCanvas.width !== frame.displayWidth)
 						sampleCanvas.width = frame.displayWidth;
@@ -100,10 +121,19 @@ const makeStableFramePool = () => {
 
 				return sampleCanvas;
 			},
-			[effectSource]: ({width, height, allowDirectSource}) => {
+			[effectSource]: ({width, height, allowDirectSource, effectSize}) => {
 				if (width !== frame.displayWidth || height !== frame.displayHeight) {
+					// The capped frame already matches the effect grid. Avoid scaling it
+					// to the presentation canvas only to shrink it back in the effect chain.
+					if (
+						effectSize.width === frame.displayWidth &&
+						effectSize.height === frame.displayHeight
+					) {
+						return sampleFrame.canvas;
+					}
+
 					effectCanvas ??=
-						availableCanvases.pop() ?? new OffscreenCanvas(width, height);
+						availableCanvases?.pop() ?? new OffscreenCanvas(width, height);
 					if (effectCanvas.width !== width) effectCanvas.width = width;
 					if (effectCanvas.height !== height) effectCanvas.height = height;
 					const effectContext = effectCanvas.getContext('2d');
@@ -144,14 +174,21 @@ const makeStableFramePool = () => {
 				)
 					retainedSource.close();
 				frame.close();
-				if (sampleCanvas) availableCanvases.push(sampleCanvas);
-				if (effectCanvas) availableCanvases.push(effectCanvas);
+				if (sampleCanvas) releaseFrameCanvas(sampleCanvas);
+				if (effectCanvas) releaseFrameCanvas(effectCanvas);
 			},
 		};
 		return sampleFrame;
 	};
 
-	return {makeStableFrame};
+	return {
+		makeStableFrame,
+		dispose: () => {
+			const canvases = availableCanvases;
+			availableCanvases = null;
+			canvases?.forEach(releaseFrameCanvas);
+		},
+	};
 };
 
 type Slot = {
@@ -161,17 +198,21 @@ type Slot = {
 
 export const canvasesAheadOfTime = (
 	videoSink: VideoSampleSink,
-	startTimestamp?: number,
-	resize: VideoSampleTransformOptions | null = null,
+	startTimestamp: number | undefined,
+	getResize: () => PreviewFrameResize | null,
+	stableFramePool: ReturnType<typeof makeStableFramePool>,
 ) => {
 	const iterator = videoSink.samples(startTimestamp);
+	let resizer: {
+		for: PreviewFrameResize;
+		instance: ReturnType<typeof makePreviewSampleResizer>;
+	} | null = null;
 
 	const buffer: Slot[] = [];
 	let chaining = false;
 	let reachedEnd = false;
 	let closed = false;
 	let inFlight: Promise<void> | null = null;
-	const stableFramePool = makeStableFramePool();
 	const unclaimedFrames = new Set<WrappedCanvas>();
 
 	const takeFrame = (frame: VideoSample): WrappedCanvas => {
@@ -203,21 +244,26 @@ export const canvasesAheadOfTime = (
 
 		chaining = true;
 		const nextSample = iterator.next();
-		const promise = resize
-			? nextSample.then(async (result) => {
-					if (result.done || closed) return result;
-					try {
-						// transform() uses Mediabunny's pooled, quality-preserving resampling.
-						// The returned sample owns its pixels independently of that scratch canvas.
-						return {
-							done: false as const,
-							value: await result.value.transform(resize),
-						};
-					} finally {
-						result.value.close();
-					}
-				})
-			: nextSample;
+		const promise = nextSample.then((result) => {
+			const resize = getResize();
+			if (result.done || closed || resize === null) return result;
+			if (
+				resizer?.for.axis !== resize.axis ||
+				resizer.for.size !== resize.size
+			) {
+				resizer?.instance.dispose();
+				resizer = {for: resize, instance: makePreviewSampleResizer(resize)};
+			}
+
+			try {
+				return {
+					done: false as const,
+					value: resizer.instance.resize(result.value),
+				};
+			} finally {
+				result.value.close();
+			}
+		});
 		const slot: Slot = {promise, resolved: null};
 		buffer.push(slot);
 		inFlight = slot.promise.then(
@@ -290,6 +336,7 @@ export const canvasesAheadOfTime = (
 
 	const closeIterator = async () => {
 		closed = true;
+		resizer?.instance.dispose();
 		// A caller may abandon a pending next() after its slot leaves the buffer.
 		// Keep ownership until wait() actually hands the frame to that caller.
 		unclaimedFrames.forEach(releaseStableFrame);

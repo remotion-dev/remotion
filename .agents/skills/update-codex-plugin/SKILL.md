@@ -55,16 +55,21 @@ use a user-requested release, add `--version 4.0.534`. It requires `gh` and Pyth
 and creates a temporary staging directory and upload ZIP outside the checkout.
 It does not publish, install, or modify the monorepo.
 
-The helper uses the released package and preserves the published `interface`,
-assigned `id`, and OpenAI `extensions`, including referenced listing assets.
+The helper takes skills and the MCP server configuration from the tagged Codex
+package. It also accepts older skills-only ZIPs as the published baseline.
+It preserves the published `interface`, assigned `id`, and OpenAI `extensions`,
+including referenced listing assets.
 Inspect its JSON report, particularly `preserved_manifest_differences`. Keep
 those overrides for a skills update; change them only when the task includes a
 listing change. If the source package structure has changed incompatibly, adapt
 the helper before uploading instead of silently dropping components.
 
-Check the reported source commit, version, skill names, and ZIP path. The helper
-validates the staged manifest, skill layout, release versions, and preserved
-listing assets. With the monorepo dependencies installed, validate relative
+Check the reported source commit, version, skill names, and ZIP path. For an
+MCP-enabled release, `mcp_server_url` must be `https://remotion.dev/mcp`.
+The helper validates the manifest reference and the packaged HTTP configuration.
+It keeps the tagged package's OpenAI authentication metadata for OAuth discovery
+and dynamic client registration.
+With the monorepo dependencies installed, validate relative
 links in the staged skills from the monorepo root:
 
 ```bash

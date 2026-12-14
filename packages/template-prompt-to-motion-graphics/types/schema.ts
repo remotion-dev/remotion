@@ -6,7 +6,6 @@ export const RenderRequest = z.object({
 });
 
 export const ProgressRequest = z.object({
-  bucketName: z.string(),
   id: z.string(),
 });
 
@@ -26,5 +25,5 @@ export type ProgressResponse =
     };
 
 export type RenderStreamEvent =
-  | { type: "started"; renderId: string; bucketName: string }
+  | { type: "started"; renderId: string }
   | ProgressResponse;

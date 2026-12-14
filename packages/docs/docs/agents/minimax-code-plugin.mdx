@@ -1,0 +1,48 @@
+---
+crumb: 'Agents'
+title: MiniMax Code plugin
+---
+
+Remotion maintains a [plugin for MiniMax Code](https://github.com/remotion-dev/minimax-code-plugin).
+
+It can help you create and edit Remotion projects and includes [Remotion Agent Skills](/docs/agents/skills).
+
+## Installation
+
+MiniMax Code loads local plugins from the `plugins` directory under its data directory, which is `~/.minimax` by default or the directory set in `MINIMAX_DATA_DIR`.
+
+<Step>1</Step> Clone the plugin into the `remotion` directory. If you previously copied the plugin there by hand, move that copy outside the `plugins` directory first.
+
+```bash title="Terminal"
+mkdir -p "${MINIMAX_DATA_DIR:-$HOME/.minimax}/plugins"
+git clone https://github.com/remotion-dev/minimax-code-plugin.git "${MINIMAX_DATA_DIR:-$HOME/.minimax}/plugins/remotion"
+```
+
+<Step>2</Step> Check that MiniMax Code lists `remotion@local` as enabled.
+
+```bash title="Terminal"
+mcode plugin list
+```
+
+## Updating
+
+Remotion publishes the built plugin to GitHub on each release. To update your local installation, pull the latest version.
+
+```bash title="Terminal"
+git -C "${MINIMAX_DATA_DIR:-$HOME/.minimax}/plugins/remotion" pull --ff-only
+```
+
+## Usage
+
+Ask MiniMax Code to create or edit a Remotion video. MiniMax Code loads the relevant [Remotion Agent Skills](/docs/agents/skills).
+
+## See also
+
+- [Claude Code plugin](/docs/agents/claude-code-plugin)
+- [Codex plugin](/docs/agents/codex-plugin)
+- [Grok Build plugin](/docs/agents/grok-build-plugin)
+- [GitHub Copilot plugin](/docs/agents/github-copilot-plugin)
+- [Kimi Code plugin](/docs/agents/kimi-code-plugin)
+- [Remotion Agent Skills](/docs/agents/skills)
+- [Make videos with coding agents](/docs/agents)
+- [Plugin source code](https://github.com/remotion-dev/remotion/tree/main/packages/minimax-code-plugin)

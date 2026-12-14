@@ -74,7 +74,7 @@ test('serves file source from an origin-less GET request', async () => {
 			enableCrossSiteIsolation: false,
 			entryPoint: '',
 			getAudioLatencyHint: () => null,
-			getExperimentalKeepAudioContextAlive: () => false,
+			getAudioContextMode: () => 'suspend-when-idle',
 			getCurrentInputProps: () => ({}),
 			getDefaultCodingAgent: () => null,
 			getDefaultEditor: () => null,
@@ -85,6 +85,7 @@ test('serves file source from an origin-less GET request', async () => {
 			getNumberOfAudioTags: () => 0,
 			getPreviewSampleRate: () => null,
 			getStudioRuntimeConfig: () => ({
+				doubleClickAction: null,
 				highContrast: null,
 				preferredEffectBackend: null,
 				preservePitchOnPlayback: true,

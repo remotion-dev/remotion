@@ -11,12 +11,16 @@ import {
 } from '@remotion/lambda-client/constants';
 import type {LogLevel} from '@remotion/renderer';
 import {QUOTAS_COMMAND} from '.';
+import type {LambdaCommandLine} from '../../args';
 import {getAwsRegion} from '../../get-aws-region';
 import {Log} from '../../log';
 import {INCREASE_SUBCOMMAND} from './increase';
 
-export const quotasListCommand = async (logLevel: LogLevel) => {
-	const region = getAwsRegion();
+export const quotasListCommand = async (
+	logLevel: LogLevel,
+	commandLine: LambdaCommandLine,
+) => {
+	const region = getAwsRegion(commandLine);
 	const {consoleDomain} = LambdaClientInternals.getAwsRegionMetadata(region);
 	Log.info(
 		{indent: false, logLevel},

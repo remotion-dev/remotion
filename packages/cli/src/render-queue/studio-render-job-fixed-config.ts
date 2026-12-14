@@ -3,8 +3,10 @@ import type {
 	RspackOverrideFn,
 	WebpackOverrideFn,
 } from '@remotion/bundler';
+import type {CommandLineFor} from '../command-flags';
 
 export type StudioRenderJobFixedConfig = {
+	readonly commandLine: CommandLineFor<'studio'>;
 	readonly bundlerOverride: BundlerOverrideFn;
 	readonly publicDir: string | null;
 	readonly rendererPort: number | null;

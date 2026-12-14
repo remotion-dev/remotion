@@ -17,7 +17,6 @@ import type {
 import {
 	Internals,
 	Loop,
-	random,
 	useCurrentFrame,
 	useDelayRender,
 	useRemotionEnvironment,
@@ -25,10 +24,13 @@ import {
 } from 'remotion';
 import {useMaxMediaCacheSize, useRenderMediaCache} from '../caches';
 import {applyVolume} from '../convert-audiodata/apply-volume';
+import {getAudioRenderDuration} from '../get-audio-render-duration';
 import {frameForVolumeProp} from '../looped-frame';
 import {type MediaOnError, callOnErrorAndResolve} from '../on-error';
 import {ProResDecoderNotEnabledError} from '../prores-error';
 import type {MediaRequestInit} from '../request-init';
+import {useRenderAssetId} from '../use-render-asset-id';
+import {useValidateConstantMediaProps} from '../use-validate-constant-media-props';
 import {extractFrameViaBroadcastChannel} from '../video-extraction/extract-frame-via-broadcast-channel';
 import type {
 	FallbackOffthreadVideoProps,
@@ -111,6 +113,16 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	const sampleRate = audioContext?.sampleRate ?? 48000;
 	const frame = useCurrentFrame();
 	const absoluteFrame = Internals.useTimelinePosition();
+	useValidateConstantMediaProps({
+		component: 'Video',
+		src,
+		props: {
+			playbackRate,
+			toneFrequency,
+			preservePitch,
+			loopVolumeCurveBehavior,
+		},
+	});
 
 	const {fps} = useVideoConfig();
 	const {registerRenderAsset, unregisterRenderAsset} = useContext(
@@ -123,22 +135,14 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 		? sequenceContext.cumulatedFrom + sequenceContext.relativeFrom
 		: 0;
 
-	// Generate a string that's as unique as possible for this asset
-	// but at the same time the same on all threads
-	const id = useMemo(
-		() =>
-			`media-video-${random(
-				src,
-			)}-${sequenceContext?.cumulatedFrom}-${sequenceContext?.relativeFrom}-${sequenceContext?.durationInFrames}`,
-		[
-			src,
-			sequenceContext?.cumulatedFrom,
-			sequenceContext?.relativeFrom,
-			sequenceContext?.durationInFrames,
-		],
-	);
+	const id = useRenderAssetId('video', src, toneFrequency);
 
 	const environment = useRemotionEnvironment();
+	const durationInSeconds = getAudioRenderDuration({
+		fps,
+		frame,
+		sequence: sequenceContext,
+	});
 	const {delayRender, continueRender, cancelRender} = useDelayRender();
 
 	const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -180,7 +184,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	});
 
 	const maxCacheSize = useMaxMediaCacheSize(logLevel);
-	const mediaCache = useRenderMediaCache(logLevel);
+	const mediaCache = useRenderMediaCache(logLevel, src);
 	const delayRenderScope = useContext(Internals.DelayRenderContextType);
 	const effectChainState = Internals.useEffectChainState(effectsOutputSize);
 
@@ -212,7 +216,6 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 		}
 
 		const timestamp = frame / sequencePlaybackRate / fps;
-		const durationInSeconds = 1 / fps;
 
 		let cancelled = false;
 		const newHandle = delayRender(
@@ -368,40 +371,41 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 				} = result;
 
 				if (imageBitmap) {
-					onVideoFrame?.(imageBitmap);
-					const context = canvasRef.current?.getContext('2d', {
-						alpha: true,
-					});
-					// Could be in headless mode
-					if (context) {
-						context.canvas.width = imageBitmap.width;
-						context.canvas.height = imageBitmap.height;
+					try {
+						onVideoFrame?.(imageBitmap);
+						const context = canvasRef.current?.getContext('2d', {
+							alpha: true,
+						});
+						// Could be in headless mode
+						if (context) {
+							context.canvas.width = imageBitmap.width;
+							context.canvas.height = imageBitmap.height;
 
-						context.canvas.style.aspectRatio = `${context.canvas.width} / ${context.canvas.height}`;
+							context.canvas.style.aspectRatio = `${context.canvas.width} / ${context.canvas.height}`;
 
-						context.drawImage(imageBitmap, 0, 0);
+							context.drawImage(imageBitmap, 0, 0);
 
-						if (effects.length > 0) {
-							const completed = await Internals.runEffectChain({
-								state: effectChainState.get(
-									imageBitmap.width,
-									imageBitmap.height,
-								)!,
-								source: context.canvas,
-								effects,
-								output: context.canvas,
-								width: imageBitmap.width,
-								height: imageBitmap.height,
-							});
+							if (effects.length > 0) {
+								const completed = await Internals.runEffectChain({
+									state: effectChainState.get(
+										imageBitmap.width,
+										imageBitmap.height,
+									)!,
+									source: context.canvas,
+									effects,
+									output: context.canvas,
+									width: imageBitmap.width,
+									height: imageBitmap.height,
+								});
 
-							if (!completed || cancelled || mediaCache.isDisposed()) {
-								imageBitmap.close();
-								return;
+								if (!completed || cancelled || mediaCache.isDisposed()) {
+									return;
+								}
 							}
 						}
+					} finally {
+						imageBitmap.close();
 					}
-
-					imageBitmap.close();
 				} else if (videoEnabled) {
 					// A video that only starts at time 0.033sec
 					// we shall not crash here but clear the canvas
@@ -494,6 +498,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 		onCanvasUpdated,
 		playbackRate,
 		sequencePlaybackRate,
+		durationInSeconds,
 		registerRenderAsset,
 		src,
 		startInVideo,

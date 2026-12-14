@@ -114,8 +114,6 @@ export const hasSourceOnlyRemappings = (fileName: string): boolean => {
 const mutationListeners = new Set<
 	(mutation: SequenceNodePathMutation) => void
 >();
-
-export const getSequenceNodePathMutationRevision = () => seenMutationIds.size;
 export const getInstalledSequenceNodePathMutationId = (): string | null =>
 	typeof __webpack_hash__ === 'string'
 		? (lastMutationByBuildHash.get(__webpack_hash__) ?? null)
@@ -268,6 +266,7 @@ export const queueSequenceNodePathMutation = (
 
 	if (mutation.timelineSelection !== null) {
 		requestInsertedElementSelection({
+			effect: null,
 			compositionId: mutation.timelineSelection.compositionId,
 			nodePath: {
 				absolutePath: mutation.timelineSelection.absolutePath,

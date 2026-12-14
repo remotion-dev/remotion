@@ -41,21 +41,29 @@ Deployed as remotion-render-2021-12-17-2048mb-120sec
 
 ## `--region`
 
-The [AWS region](/docs/lambda/region-selection) to select.
+<Options id="region" cli />
+
+See [how Remotion selects an AWS region](/docs/lambda/region-selection).
 
 ## `--function-name`<AvailableFrom v="4.0.540" />
 
-Override the [default function name](/docs/lambda/naming-convention). The name must contain 1–64 letters, digits, hyphens or underscores. An existing function with this name must have the same Remotion version, memory size, disk size and timeout; otherwise deployment fails.
+<Options id="function-name" cli />
+
+Remotion generates the [default function name](/docs/lambda/naming-convention). The name must contain 1–64 letters, digits, hyphens or underscores. An existing function with this name must have the same Remotion version, memory size, disk size and timeout. Deployment fails if any of these differ.
 
 Select the function explicitly when rendering. Names outside the `remotion-render-` prefix also require updated IAM permissions. See [Custom Lambda function names](/docs/lambda/custom-function-names).
 
 ## `--memory`
 
-Memory size in megabytes. Default: <DefaultMemorySize /> MB.
+<Options id="memory" cli />
+
+Defaults to <DefaultMemorySize /> MB.
 
 ## `--disk`
 
-Disk size in megabytes. See also: [Disk size](/docs/lambda/disk-size).
+<Options id="disk" cli />
+
+See [Lambda disk size](/docs/lambda/disk-size).
 
 | Remotion Version | Default |
 | ---------------- | ------- |
@@ -64,7 +72,9 @@ Disk size in megabytes. See also: [Disk size](/docs/lambda/disk-size).
 
 ## `--timeout`
 
-Timeout of the Lambda function in seconds. Default: <DefaultTimeout /> seconds.
+<Options id="lambda-function-timeout" cli />
+
+Defaults to <DefaultTimeout /> seconds.
 
 :::note
 Not to be confused with the [`--timeout` flag for `npx remotion lambda render` which defines the timeout for `delayRender()`](/docs/lambda/cli/render#--timeout).
@@ -72,11 +82,13 @@ Not to be confused with the [`--timeout` flag for `npx remotion lambda render` w
 
 ## `--disable-cloudwatch`
 
-Does not create a CloudWatch log group.
+<Options id="disable-cloudwatch" cli />
 
 ## `--retention-period`
 
-Retention period for the CloudWatch Logs in days. Default: <DefaultLogRetention /> days.
+<Options id="retention-period" cli />
+
+Defaults to <DefaultLogRetention /> days.
 
 ## `--enable-lambda-insights`<AvailableFrom v="4.0.61" />
 
@@ -84,11 +96,15 @@ Retention period for the CloudWatch Logs in days. Default: <DefaultLogRetention 
 
 ## `--custom-role-arn`
 
-Use a custom role for the function instead of the default (`arn:aws:iam::[aws-account-id]:role/remotion-lambda-role`)
+<Options id="custom-role-arn" cli />
+
+The default role ARN is `arn:aws:iam::[aws-account-id]:role/remotion-lambda-role`.
 
 ## `--custom-layer-arns`<AvailableFrom v="4.0.510" />
 
-A comma-separated list of complete Lambda Layer version ARNs. The specified Layers replace all Remotion-hosted runtime Layers.
+<Options id="custom-layer-arns" cli />
+
+Pass complete Layer version ARNs separated by commas. These layers replace all Remotion-hosted runtime layers.
 
 See [Custom Layers](/docs/lambda/custom-layers). This flag is required in [AWS China regions](/docs/lambda/aws-china-regions).
 
@@ -98,15 +114,15 @@ Only logs the function name.
 
 ## `--vpc-subnet-ids`<AvailableFrom v="4.0.160" />
 
-Comma separated list of VPC subnet IDs to use for the Lambda function VPC configuration.
+<Options id="vpc-subnet-ids" cli />
 
 ## `--vpc-security-group-ids`<AvailableFrom v="4.0.160" />
 
-Comma separated list of VPC security group IDs to use for the Lambda function VPC configuration.
+<Options id="vpc-security-group-ids" cli />
 
 ## `--runtime-preference`<AvailableFrom v="4.0.205" />
 
-One of:
+<Options id="runtime-preference" cli />
 
 - `default`: Currently resolving to `cjk`
 - `apple-emojis`: Use Apple Emojis instead of Google Emojis. CJK characters will be removed.

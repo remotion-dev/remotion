@@ -1,3 +1,4 @@
+import type {EditorKeyframe} from '@remotion/sdk';
 import {useCallback, useContext, useMemo} from 'react';
 import {Internals, type TSequence} from 'remotion';
 import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
@@ -17,7 +18,6 @@ import {
 	getNodeHasKeyframes,
 	getNodeKeyframes,
 } from './get-node-keyframes';
-import type {getTimelineKeyframes} from './get-timeline-keyframes';
 import {getCurrentFrame} from './imperative-state';
 import {
 	filterTimelineExpandedTree,
@@ -29,7 +29,7 @@ import {useTimelineStructureSelector} from './use-timeline-structure-selector';
 
 export type ExpandedTrackKeyframeRow = {
 	readonly height: number;
-	readonly keyframes: ReturnType<typeof getTimelineKeyframes>;
+	readonly keyframes: EditorKeyframe[];
 	readonly canEditEasing: boolean;
 	readonly nodePathInfo: SequenceNodePathInfo;
 	readonly rowKey: string;
@@ -69,6 +69,7 @@ const areTimelineTreeLayoutsEqual = (
 		}
 
 		return (
+			firstNode.volumeKeyframeRanges === secondNode.volumeKeyframeRanges &&
 			firstNode.field.kind === secondNode.field.kind &&
 			firstNode.field.key === secondNode.field.key &&
 			firstNode.field.typeName === secondNode.field.typeName &&

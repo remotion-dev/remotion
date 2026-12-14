@@ -5,6 +5,7 @@ import {
 	getRenderCommand,
 	getRunCommand,
 	getUpgradeCommand,
+	isVlxCacheDir,
 	selectPackageManager,
 } from '../pkg-managers';
 import {FEATURED_TEMPLATES} from '../templates';
@@ -60,4 +61,38 @@ test('detects Nub and uses Nub commands', () => {
 			process.env.npm_config_argv = previousArgv;
 		}
 	}
+});
+
+test('detects vlx cache dirs only', () => {
+	expect(
+		isVlxCacheDir(
+			'/home/me/.local/share/vlt/vlx/create-video-1a2b3c4d/node_modules/create-video/dist',
+		),
+	).toBe(true);
+	expect(
+		isVlxCacheDir('/home/me/src/vlt/vlx-demo/node_modules/create-video/dist'),
+	).toBe(false);
+});
+
+test('uses vlt commands', () => {
+	const blankTemplate = FEATURED_TEMPLATES.find(
+		(template) => template.cliId === 'blank',
+	);
+	if (!blankTemplate) {
+		throw new Error('Blank template not found');
+	}
+
+	expect([
+		getInstallCommand('vlt'),
+		getDevCommand('vlt', blankTemplate),
+		getRunCommand('vlt'),
+		getRenderCommand('vlt'),
+		getUpgradeCommand('vlt'),
+	]).toEqual([
+		'vlt install',
+		'vlt run dev',
+		'vlt run',
+		'vlx -- remotion render',
+		'vlx remotion upgrade',
+	]);
 });

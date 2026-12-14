@@ -1,0 +1,53 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-luts-vintage.png
+title: 'vintage'
+crumb: '@remotion/luts'
+---
+
+# vintage<AvailableFrom v="4.0.550" />
+
+import {LutDownload} from './LutDownload';
+import {LutPreview} from './LutPreview';
+
+<LutPreview name="vintage" />
+
+The contents of a 3D `.cube` LUT with a faded warm color grade with yellowed highlights.
+
+## Example
+
+```tsx twoslash title="MyComp.tsx"
+import {lut} from '@remotion/effects/lut';
+import {vintage} from '@remotion/luts/vintage';
+import {Video} from '@remotion/media';
+
+export const MyComp: React.FC = () => {
+  return (
+    <Video
+      src="https://remotion.media/video.mp4"
+      effects={[lut({content: vintage})]}
+    />
+  );
+};
+```
+
+## URL
+
+```bash
+https://remotion.media/luts/vintage.cube
+```
+
+<LutDownload name="vintage" />
+
+## Format
+
+3D `.cube` LUT with `LUT_3D_SIZE 33`, made for Rec. 709 and sRGB footage.
+
+## License
+
+MIT
+
+## See also
+
+- [`film`](/docs/luts/film)
+- [`lut()`](/effects/lut)
+- [Browse all LUTs](/luts)

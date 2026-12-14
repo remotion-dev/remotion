@@ -1,7 +1,7 @@
 import type {CanUpdateSequencePropSource, InteractivitySchema} from 'remotion';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 
-type CanvasSequencePropChangeBase = {
+type EditorSequencePropChangeBase = {
 	/** The registered source node of the moved sequence. */
 	readonly nodePathInfo: SequenceNodePathInfo;
 	/** The interactivity schema key in dot notation, e.g. `style.translate`. */
@@ -12,13 +12,13 @@ type CanvasSequencePropChangeBase = {
 };
 
 /** A prop value that a canvas gesture ended with. */
-export type CanvasSequencePropChange =
-	| (CanvasSequencePropChangeBase & {
+export type EditorSequencePropChange =
+	| (EditorSequencePropChangeBase & {
 			readonly type: 'static';
 			/** The default of the schema field; the prop can be removed when `value` equals it. */
 			readonly defaultValue: unknown;
 	  })
-	| (CanvasSequencePropChangeBase & {
+	| (EditorSequencePropChangeBase & {
 			/** The prop is keyframed in the source; add or replace the keyframe at `frame`. */
 			readonly type: 'keyframe';
 			/** In the frame clock of the interpolation, as `updateNodeKeyframes()` expects. */
@@ -29,8 +29,8 @@ export type CanvasSequencePropChange =
  * Receives all static and keyframed prop changes from one canvas gesture in
  * one call. Persist the full batch as one undoable edit.
  */
-export type CanvasSequencePropsChangeHandler = (
-	changes: readonly CanvasSequencePropChange[],
+export type EditorSequencePropsChangeHandler = (
+	changes: readonly EditorSequencePropChange[],
 ) => void;
 
 /**
@@ -38,7 +38,7 @@ export type CanvasSequencePropsChangeHandler = (
  * `getNodeProps()` from @remotion/codemods reports them. Return `null` when
  * the source is unknown.
  */
-export type CanvasSequencePropStatusResolver = (
+export type EditorSequencePropStatusResolver = (
 	nodePathInfo: SequenceNodePathInfo,
 	keys: readonly string[],
 ) => Record<string, CanUpdateSequencePropSource> | null;

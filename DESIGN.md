@@ -2,6 +2,12 @@
 
 Use this reference when creating Remotion-branded pages and assets.
 
+## Buttons
+
+While a button’s action is pending, set the `loading` prop on the `@remotion/design`
+`Button`. Keep the original action label and the same button width throughout the
+loading state. See the [button examples](https://www.remotion.dev/design).
+
 ## Studio icons
 
 Use the [Studio icon reference](packages/brand/src/PreviewToolbarIcons.tsx) when adding or updating icons.

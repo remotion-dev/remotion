@@ -2,6 +2,7 @@ import execa from 'execa';
 import {downloadFile} from './assets/download-file';
 import {DEFAULT_BROWSER} from './browser';
 import {HeadlessBrowser} from './browser/Browser';
+import {registerTerminationSignalHandler} from './browser/BrowserRunner';
 import {DEFAULT_TIMEOUT} from './browser/TimeoutSettings';
 import {callFf} from './call-ffmpeg';
 import {canUseParallelEncoding} from './can-use-parallel-encoding';
@@ -136,6 +137,7 @@ export type {
 	DefaultEditor,
 } from './options/default-editor';
 export type {DeleteAfter} from './options/delete-after';
+export type {DoubleClickAction} from './options/double-click-action';
 export {OpenGlRenderer} from './options/gl';
 export {NumberOfGifLoops} from './options/number-of-gif-loops';
 export {
@@ -228,6 +230,7 @@ export const RenderInternals = {
 	registerErrorSymbolicationLock,
 	unlockErrorSymbolicationLock,
 	canUseParallelEncoding,
+	registerTerminationSignalHandler,
 	probeSharedMemoryCapture,
 	mimeContentType,
 	mimeLookup,

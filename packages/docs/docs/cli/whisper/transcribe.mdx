@@ -1,0 +1,62 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-cli-whisper-transcribe.png
+title: npx remotion whisper transcribe
+sidebar_label: transcribe
+crumb: CLI Reference
+---
+
+# npx remotion whisper transcribe<AvailableFrom v="4.0.546" />
+
+Transcribe a local audio or video file into a [`Caption[]`](/docs/captions/caption) array.  
+Transcriptions runs locally in Node.js using WebGPU.
+
+Install [the required packages](/docs/cli/whisper) before you run this command.
+
+If not already done, the selected Whisper model will be downloaded automatically.
+
+```bash title="Transcribe a file"
+npx remotion whisper transcribe public/interview.mp4
+```
+
+## Flags
+
+### `--output`
+
+<Options id="whisper-output" />
+
+```bash title="Pipe Whisper's transcript to jq"
+npx remotion whisper transcribe interview.mp4 --raw --output - | jq -r '.text'
+```
+
+### `--raw`
+
+<Options id="raw" />
+
+### `--overwrite`
+
+Transcription overwrites existing output files by default.  
+Use `--no-overwrite` or `--overwrite=false` to prevent overwriting an existing file.
+
+### `--model`
+
+<Options id="model" />
+
+### `--language`
+
+<Options id="language" />
+
+### `--binaries-directory`
+
+<Options id="binaries-directory" />
+
+### `--config`
+
+<Options id="config" />
+
+### `--log`
+
+<Options id="log" />
+
+### `--quiet`
+
+Suppress progress updates. `-q` is an alias.

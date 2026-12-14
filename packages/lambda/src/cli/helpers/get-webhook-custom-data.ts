@@ -3,14 +3,13 @@ import os from 'node:os';
 import path from 'node:path';
 import type {LogLevel, LogOptions} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
-import {parsedLambdaCli} from '../args';
 import {Log} from '../log';
 
 export const getWebhookCustomData = (
+	webhookFlag: string | null,
 	logLevel: LogLevel,
 ): Record<string, unknown> | null => {
 	const flagName = BrowserSafeApis.options.webhookCustomDataOption.cliFlag;
-	const webhookFlag = parsedLambdaCli[flagName];
 
 	if (!webhookFlag) {
 		return null;

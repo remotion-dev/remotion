@@ -1,5 +1,6 @@
 # pylint: disable=too-few-public-methods, missing-module-docstring, broad-exception-caught,invalid-name
 
+import logging
 from enum import Enum
 from typing import Optional, Dict, Any, Union, Literal, List
 from dataclasses import dataclass, field
@@ -99,6 +100,18 @@ class ChromiumOptions:
     headless: Optional[bool] = None
     user_agent: Optional[str] = None
     enable_multi_process_on_linux: Optional[bool] = None
+
+    def serialize_params(self) -> Dict:
+        """Serialize the Chromium options to the Lambda payload format."""
+        parameters = {
+            'ignoreCertificateErrors': self.ignore_certificate_errors,
+            'disableWebSecurity': self.disable_web_security,
+            'gl': self.gl,
+            'headless': self.headless,
+            'userAgent': self.user_agent,
+            'enableMultiProcessOnLinux': self.enable_multi_process_on_linux,
+        }
+        return {key: value for key, value in parameters.items() if value is not None}
 
 
 @dataclass
@@ -442,7 +455,11 @@ class RenderMediaParams:
             'colorSpace': self.color_space,
             'logLevel': self.log_level,
             'frameRange': self.frame_range,
-            'outName': self.out_name,
+            'outName': (
+                self.out_name.serialize_params()
+                if isinstance(self.out_name, OutNameInputObject)
+                else self.out_name
+            ),
             'separateAudioTo': (
                 self.separate_audio_to.serialize_params()
                 if isinstance(self.separate_audio_to, OutNameInputObject)
@@ -452,7 +469,11 @@ class RenderMediaParams:
             'sampleRate': self.sample_rate,
             'timeoutInMilliseconds': self.timeout_in_milliseconds,
             'chromiumOptions': (
-                self.chromium_options if self.chromium_options is not None else {}
+                self.chromium_options.serialize_params()
+                if isinstance(self.chromium_options, ChromiumOptions)
+                else self.chromium_options
+                if self.chromium_options is not None
+                else {}
             ),
             'scale': self.scale,
             'everyNthFrame': self.every_nth_frame,
@@ -584,7 +605,7 @@ class RenderFramesParams(RenderMediaParams):
 @dataclass
 class RenderStillParams:
     """
-    Parameters for video rendering.
+    Parameters for still image rendering.
     """
 
     composition: str
@@ -607,8 +628,9 @@ class RenderStillParams:
         default_factory=lambda: PlayInBrowser(type='play-in-browser')
     )
     force_width: Optional[int] = None
-    # **DEPRECATED** - Use `license_key` instead. Will be removed in a future version.
+    # Deprecated: Still renders do not send usage telemetry.
     api_key: Optional[int] = None
+    # Deprecated: Still renders do not send usage telemetry.
     license_key: Optional[str] = None
     storage_class: Optional[str] = None
     force_height: Optional[int] = None
@@ -622,6 +644,7 @@ class RenderStillParams:
     media_cache_size_in_bytes: Optional[int] = None
     offthreadvideo_threads: Optional[int] = None
     streamed: bool = False
+    # Deprecated: Still renders do not send usage telemetry.
     is_production: Optional[bool] = None
     preferred_effect_backend: Literal["auto", "webgpu", "webgl2", "2d"] = "auto"
 
@@ -643,6 +666,15 @@ class RenderStillParams:
         Returns:
             Dict: A dictionary containing all the serialized parameters of the object.
         """
+        license_key = self.license_key if self.license_key is not None else self.api_key
+        if license_key is not None and license_key != 'free-license':
+            option = 'license_key' if self.license_key is not None else 'api_key'
+            logging.getLogger(__name__).info(
+                "Still renders don't need to be tracked anymore, an unlimited amount is now included "
+                "in any Remotion License. You can now remove `%s` from RenderStillParams.",
+                option,
+            )
+
         parameters = {
             'type': 'still',
             'composition': self.composition,
@@ -660,15 +692,23 @@ class RenderStillParams:
             'storageClass': self.storage_class,
             'frame': self.frame,
             'logLevel': self.log_level,
-            'outName': self.out_name,
+            'outName': (
+                self.out_name.serialize_params()
+                if isinstance(self.out_name, OutNameInputObject)
+                else self.out_name
+            ),
             'chromiumOptions': (
-                self.chromium_options if self.chromium_options is not None else {}
+                self.chromium_options.serialize_params()
+                if isinstance(self.chromium_options, ChromiumOptions)
+                else self.chromium_options
+                if self.chromium_options is not None
+                else {}
             ),
             'scale': self.scale,
             'downloadBehavior': self.download_behavior
             or PlayInBrowser(type='play-in-browser'),
             'forceWidth': self.force_width,
-            'licenseKey': self.license_key if self.license_key is not None else self.api_key,
+            'licenseKey': None,
             'forceHeight': self.force_height,
             'forceFps': self.force_fps,
             'forceDurationInFrames': self.force_duration_in_frames,
@@ -680,7 +720,7 @@ class RenderStillParams:
             'preferredEffectBackend': self.preferred_effect_backend,
             'offthreadVideoThreads': self.offthreadvideo_threads,
             'streamed': self.streamed,
-            'isProduction': self.is_production,
+            'isProduction': None,
         }
 
         if self.force_path_style is not None:

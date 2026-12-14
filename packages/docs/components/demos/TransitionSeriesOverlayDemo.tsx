@@ -1,43 +1,7 @@
 import {LightLeak} from '@remotion/light-leaks';
 import {TransitionSeries} from '@remotion/transitions';
 import React from 'react';
-import {AbsoluteFill} from 'remotion';
-
-const SceneA: React.FC = () => {
-	return (
-		<AbsoluteFill
-			style={{
-				justifyContent: 'center',
-				alignItems: 'center',
-				backgroundColor: '#0b84f3',
-				fontFamily: 'sans-serif',
-				fontWeight: 900,
-				color: 'white',
-				fontSize: 100,
-			}}
-		>
-			A
-		</AbsoluteFill>
-	);
-};
-
-const SceneB: React.FC = () => {
-	return (
-		<AbsoluteFill
-			style={{
-				justifyContent: 'center',
-				alignItems: 'center',
-				backgroundColor: 'pink',
-				fontFamily: 'sans-serif',
-				fontWeight: 900,
-				color: 'white',
-				fontSize: 100,
-			}}
-		>
-			B
-		</AbsoluteFill>
-	);
-};
+import {BuildingScene, LandscapeScene} from '../transitions/TransitionScenes';
 
 export const TransitionSeriesOverlayDemoComp: React.FC<{
 	readonly overlayDuration: number;
@@ -46,7 +10,7 @@ export const TransitionSeriesOverlayDemoComp: React.FC<{
 	return (
 		<TransitionSeries>
 			<TransitionSeries.Sequence durationInFrames={60}>
-				<SceneA />
+				<BuildingScene />
 			</TransitionSeries.Sequence>
 			<TransitionSeries.Overlay
 				durationInFrames={overlayDuration}
@@ -55,7 +19,7 @@ export const TransitionSeriesOverlayDemoComp: React.FC<{
 				<LightLeak />
 			</TransitionSeries.Overlay>
 			<TransitionSeries.Sequence durationInFrames={60}>
-				<SceneB />
+				<LandscapeScene />
 			</TransitionSeries.Sequence>
 		</TransitionSeries>
 	);
