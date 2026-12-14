@@ -52,9 +52,9 @@ const getTextOverflowForLineHeight = (
 
 export const getBiggestBoundingClientRect = (
 	element: HTMLElement | SVGElement,
+	scope: 'root' | 'subtree',
 	includePaintOutsets = true,
 	includeDescendantFilters = false,
-	onlyRoot = false,
 ) => {
 	const treeWalker = document.createTreeWalker(
 		element,
@@ -215,7 +215,7 @@ export const getBiggestBoundingClientRect = (
 				filterOutsets.bottom,
 		);
 
-		if (onlyRoot) break;
+		if (scope === 'root') break;
 
 		if (computedStyle.overflow === 'hidden') {
 			if (!skipToNextNonDescendant(treeWalker)) {

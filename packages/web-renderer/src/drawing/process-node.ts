@@ -220,6 +220,7 @@ export const processNode = async ({
 					firstRect: precomposeRect,
 					secondRect: getBiggestBoundingClientRect(
 						element,
+						'subtree',
 						true,
 						precompositing.needsSvgClip !== null || opacity < 1,
 					),
