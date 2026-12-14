@@ -1,6 +1,7 @@
 import React, {
 	useContext,
 	useEffect,
+	useLayoutEffect,
 	useMemo,
 	useReducer,
 	useRef,
@@ -189,12 +190,21 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 	const initialPlaybackRate = useRef(effectivePlaybackRate);
 	const initialMuted = useRef(mediaPlayerMuted);
 	const initialVolume = useRef(userPreferredVolume);
+	initialMuted.current = mediaPlayerMuted;
+	initialVolume.current = userPreferredVolume;
 	const initialDurationInFrames = useRef(sequenceDurationInFrames);
 	const initialSequenceOffset = useRef(sequenceOffset);
 	const onErrorRef = useRef(onError);
 	onErrorRef.current = onError;
 	const disallowFallbackRef = useRef(disallowFallbackToHtml5Audio);
 	disallowFallbackRef.current = disallowFallbackToHtml5Audio;
+
+	// A mute or fade can change whether the player should wait while the
+	// source is still opening, before the normal gain updates take effect.
+	const audible = !mediaPlayerMuted && userPreferredVolume > 0;
+	useLayoutEffect(() => {
+		mediaPlayerRef.current?.setPauseWhenBuffering(audible);
+	}, [audible]);
 
 	useCommonEffects({
 		mediaPlayerRef,
@@ -271,7 +281,7 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 				getEffects: () => [],
 				getEffectChainState: () => null,
 				maxCanvasSinkFrameSize: null,
-				pauseWhenBuffering: true,
+				pauseWhenBuffering: !initialMuted.current && initialVolume.current > 0,
 				catchUpOnStart: null,
 				onError: (error) => {
 					const [action, errorToUse] = callOnErrorAndResolve({
