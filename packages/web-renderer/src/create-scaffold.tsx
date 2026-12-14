@@ -278,8 +278,9 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	const collectAssets = createRef<{
 		collectAssets: () => TRenderAsset[];
 	}>();
-	const renderResourceManager =
-		Internals.makeRenderResourceManager(isSparseFrameRender);
+	const renderResourceManager = Internals.makeRenderResourceManager({
+		isSparseFrameRender,
+	});
 
 	renderScaffold(root, {
 		current: (

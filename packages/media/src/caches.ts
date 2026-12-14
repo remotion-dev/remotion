@@ -9,7 +9,11 @@ import {makeKeyframeManager} from './video-extraction/keyframe-manager';
 // Frames can be out of order, but we don't expect them to be more than 0.2 seconds out of order
 export const getSafeWindowOfMonotonicity = (fps: number) => (0.2 * 30) / fps;
 
-export const makeMediaCache = (isSparseFrameRender: boolean) => {
+export const makeMediaCache = ({
+	isSparseFrameRender,
+}: {
+	isSparseFrameRender: boolean;
+}) => {
 	let offlineWaits = 0;
 	const mountedSources = new Map<string, number>();
 	const changedSources = new Set<string>();
@@ -167,7 +171,7 @@ export const makeMediaCache = (isSparseFrameRender: boolean) => {
 
 export type MediaCache = ReturnType<typeof makeMediaCache>;
 
-export const globalMediaCache = makeMediaCache(false);
+export const globalMediaCache = makeMediaCache({isSparseFrameRender: false});
 export const {keyframeManager, audioManager, getTotalCacheStats} =
 	globalMediaCache;
 
@@ -183,9 +187,9 @@ export const useRenderMediaCache = (
 		renderResourceManager?.getOrCreateResource({
 			key: '@remotion/media/cache',
 			create: () => {
-				const resource = makeMediaCache(
-					renderResourceManager.isSparseFrameRender,
-				);
+				const resource = makeMediaCache({
+					isSparseFrameRender: renderResourceManager.isSparseFrameRender,
+				});
 
 				return {
 					resource,
