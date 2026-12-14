@@ -360,8 +360,6 @@ For example, `{width: 960}` produces 960 × 540 frames from a 1920 × 1080 video
 
 The `<canvas>` keeps its original dimensions. By default, [`effects`](#effects) run at the preview frame resolution before Remotion scales the result to the canvas. [`onVideoFrame`](#onvideoframe) receives the frame output by Mediabunny.
 
-Before v4.0.550, effects defaulted to the canvas resolution. For pixel-based effects such as pixelation, set [`effectsOutputSize`](#effectsoutputsize) to the original video dimensions to keep the same pixel scale in previews and renders.
-
 Smaller frames use less memory when a large video is shown small. The video is still decoded at full size, and rendering is not affected.
 
 For example, use [`useCurrentScale()`](/docs/use-current-scale) to pick a size:
