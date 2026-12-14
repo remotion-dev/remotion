@@ -209,6 +209,13 @@ export const useCommonEffects = ({
 	useLayoutEffect(() => {
 		const mediaPlayer = mediaPlayerRef.current;
 		if (!mediaPlayer || !mediaPlayerReady) {
+			// The ready effect below will seek to the latest frame. Don't let it
+			// wait for a superseded initial read to finish first.
+			mediaPlayer?.updateInitialVideoTime(
+				currentTime,
+				revision,
+				isTimelinePlaying(),
+			);
 			// A replacement source may never become ready to overwrite the disposed player.
 			lastRequest.current = null;
 			return;

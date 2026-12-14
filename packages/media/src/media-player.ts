@@ -280,7 +280,7 @@ export class MediaPlayer {
 			initialTimelineRevision === null
 				? null
 				: {revision: initialTimelineRevision, playing: this.playing};
-		const promise = this._initialize(startTimeUnresolved, this.seekRevision);
+		const promise = this._initialize(this.seekRevision);
 		this.initializationPromise = promise;
 		this.seekPromiseChain = promise;
 		return promise;
@@ -429,8 +429,26 @@ export class MediaPlayer {
 		return null;
 	}
 
+	public updateInitialVideoTime(
+		time: number,
+		revision: number | null,
+		playing: boolean,
+	): void {
+		if (this.tagType !== 'video') return;
+
+		// Normal playback can advance during premount or non-blocking startup.
+		// Only a seek should interrupt the first frame.
+		if (playing && revision === (this.lastTimelineSeek?.revision ?? null))
+			return;
+
+		this.lastTimelineSeek = revision === null ? null : {revision, playing};
+		if (time === this.lastRequestedTime) return;
+
+		this.lastRequestedTime = time;
+		this.videoIteratorManager?.cancelPendingFrameWait(false);
+	}
+
 	private async _initialize(
-		startTimeUnresolved: number,
 		seekRevision: number,
 	): Promise<MediaPlayerInitResult> {
 		using _ = this.delayPlaybackHandleIfNotPremounting();
@@ -535,15 +553,17 @@ export class MediaPlayer {
 				return {type: 'disposed'};
 			}
 
+			const audioResult = await this.initializeAudio();
+			if (audioResult) {
+				return audioResult;
+			}
+
+			// A seek may have arrived while opening the tracks.
+			const startTimeUnresolved = this.lastRequestedTime;
 			const startTime = this.getTrimmedTime(startTimeUnresolved);
 
 			if (startTime === null) {
 				throw new Error(`should have asserted that the time is not null`);
-			}
-
-			const audioResult = await this.initializeAudio();
-			if (audioResult) {
-				return audioResult;
 			}
 
 			const nonce = this.nonceManager.createAsyncOperation();
