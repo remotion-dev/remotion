@@ -443,7 +443,11 @@ class RenderMediaParams:
             'colorSpace': self.color_space,
             'logLevel': self.log_level,
             'frameRange': self.frame_range,
-            'outName': self.out_name,
+            'outName': (
+                self.out_name.serialize_params()
+                if isinstance(self.out_name, OutNameInputObject)
+                else self.out_name
+            ),
             'separateAudioTo': (
                 self.separate_audio_to.serialize_params()
                 if isinstance(self.separate_audio_to, OutNameInputObject)
@@ -672,7 +676,11 @@ class RenderStillParams:
             'storageClass': self.storage_class,
             'frame': self.frame,
             'logLevel': self.log_level,
-            'outName': self.out_name,
+            'outName': (
+                self.out_name.serialize_params()
+                if isinstance(self.out_name, OutNameInputObject)
+                else self.out_name
+            ),
             'chromiumOptions': (
                 self.chromium_options if self.chromium_options is not None else {}
             ),
