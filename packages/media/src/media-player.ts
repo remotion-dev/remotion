@@ -78,6 +78,14 @@ export class MediaPlayer {
 	private isPremounting: boolean;
 	private isPostmounting: boolean;
 	private lastRequestedTime = 0;
+	private initialVideoTarget: {
+		time: number;
+		revision: number | null;
+		playing: boolean;
+		trimBefore: number | undefined;
+		trimAfter: number | undefined;
+	} | null = null;
+
 	private lastTimelineSeek: Exclude<MediaSeekIntent, 'discontinuity'> = null;
 	private satisfiedSeekRevision = 0;
 	private seekRevision = 0;
@@ -433,19 +441,31 @@ export class MediaPlayer {
 		time: number,
 		revision: number | null,
 		playing: boolean,
+		{
+			trimBefore,
+			trimAfter,
+		}: {
+			readonly trimBefore: number | undefined;
+			readonly trimAfter: number | undefined;
+		},
 	): void {
 		if (this.tagType !== 'video') return;
+		const previous = this.initialVideoTarget;
+		const sameTrim = previous
+			? previous.trimBefore === trimBefore && previous.trimAfter === trimAfter
+			: this.trimBefore === trimBefore && this.trimAfter === trimAfter;
+		const lastRevision = previous
+			? previous.revision
+			: (this.lastTimelineSeek?.revision ?? null);
+		// Playback ticks must not cancel the first frame, even after a startup seek.
+		if (playing && revision === lastRevision && sameTrim) return;
 
-		// Normal playback can advance during premount or non-blocking startup.
-		// Only a seek should interrupt the first frame.
-		if (playing && revision === (this.lastTimelineSeek?.revision ?? null))
-			return;
-
-		this.lastTimelineSeek = revision === null ? null : {revision, playing};
-		if (time === this.lastRequestedTime) return;
-
-		this.lastRequestedTime = time;
-		this.videoIteratorManager?.cancelPendingFrameWait(false);
+		// Keep requests separate from the seek actually applied to the iterator.
+		// A seek during an async effect must still be a discontinuity at readiness.
+		this.initialVideoTarget = {time, revision, playing, trimBefore, trimAfter};
+		if (!sameTrim || time !== (previous?.time ?? this.lastRequestedTime)) {
+			this.videoIteratorManager?.cancelPendingFrameWait(false);
+		}
 	}
 
 	private async _initialize(
@@ -558,7 +578,18 @@ export class MediaPlayer {
 				return audioResult;
 			}
 
-			// A seek may have arrived while opening the tracks.
+			// Resolve a startup seek with the trim range from the same render.
+			const target = this.initialVideoTarget;
+			if (target) {
+				this.trimBefore = target.trimBefore;
+				this.trimAfter = target.trimAfter;
+				this.lastRequestedTime = target.time;
+				this.lastTimelineSeek =
+					target.revision === null
+						? null
+						: {revision: target.revision, playing: target.playing};
+			}
+
 			const startTimeUnresolved = this.lastRequestedTime;
 			const startTime = this.getTrimmedTime(startTimeUnresolved);
 

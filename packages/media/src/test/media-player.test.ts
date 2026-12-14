@@ -1143,3 +1143,50 @@ test.each(['audio', 'video'] as const)(
 		}
 	},
 );
+
+test('startup seek uses the extended trim range while metadata loads', async () => {
+	const player = makeAudioPlayer(null, null, 'video', {
+		src: '/bigbuckbunny.mp4',
+		trimAfter: 30,
+		canvas: null,
+		onVideoFrameCallback: null,
+	});
+	try {
+		const opening = player.initialize(0, true, 1, 0);
+		player.updateInitialVideoTime(2, 1, false, {
+			trimBefore: undefined,
+			trimAfter: 90,
+		});
+		expect((await opening).type).toBe('success');
+		expect(player.videoIteratorManager!.getPlainFrameTime(null)).toBeCloseTo(
+			2,
+			1,
+		);
+	} finally {
+		await player.dispose();
+	}
+});
+
+test('startup seek after the first read remains a discontinuity until applied', async () => {
+	const player = makeAudioPlayer(null, null, 'video');
+	try {
+		expect((await player.initialize(0, true, 1, 0)).type).toBe('success');
+		const manager = player.videoIteratorManager!;
+		const seek = vi.spyOn(manager, 'seek');
+		// The first read has finished but React has not committed the ready state.
+		player.updateInitialVideoTime(2, 1, true, {
+			trimBefore: undefined,
+			trimAfter: undefined,
+		});
+		player.updateInitialVideoTime(2 + 1 / 30, 1, true, {
+			trimBefore: undefined,
+			trimAfter: undefined,
+		});
+		await player.seekTo(2 + 1 / 30, {revision: 1, playing: true});
+		expect(seek.mock.calls[0][0].continuousPlayback).toBe(false);
+		await player.seekTo(2 + 2 / 30, {revision: 1, playing: true});
+		expect(seek.mock.calls[1][0].continuousPlayback).toBe(true);
+	} finally {
+		await player.dispose();
+	}
+});
