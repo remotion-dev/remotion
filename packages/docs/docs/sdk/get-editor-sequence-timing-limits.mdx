@@ -92,6 +92,8 @@ While the duration is not known, the end of the file does not limit the layer, a
 
 `null` if the sequence of the track is not mounted anymore. Otherwise an `EditorSequenceTimingLimits` object with the following properties. A limit of `Infinity` or `-Infinity` means that there is no limit.
 
+The ranges of `from`, of the duration and of `trimBefore` always include the current value. A layer that is already outside of a limit, for example a clip that overlaps its neighbour or a layer that ends after the composition, stays where it is until it is moved or trimmed towards the limit. It cannot be moved or extended further beyond it.
+
 ### minimumFrom
 
 The lowest allowed value of the `from` prop.

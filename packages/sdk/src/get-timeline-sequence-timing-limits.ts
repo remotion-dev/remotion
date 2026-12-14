@@ -364,6 +364,7 @@ export const getTimelineSequenceTimingLimits = ({
 			minimumReason: keyframeLimits.minimumReason,
 			maximumReason: keyframeLimits.maximumReason,
 		},
+		initialDuration,
 		minimumDuration,
 		maximumDuration: Math.max(minimumDuration, maximumDuration),
 		minimumFrom,

@@ -121,7 +121,8 @@ export const clampFrom = (track: TimelineTrackData, from: number, compositionDur
 ```
 
 - Trimming the end is limited in the same way by `minimumDuration` and `maximumDuration`. They are in frames of the enclosing layer; multiply them by `limits.playbackRate` to get the range of the `durationInFrames` prop.
-- Trimming the start moves `from`, so `minimumFrom` applies to it as well.
+- Trimming the start moves `from`, so `minimumFrom` applies to it as well. It also shortens the layer, so the start cannot move further than the duration minus `minimumDuration`.
+- The ranges of `from` and of the duration include the current value, also if the layer is already outside of a limit. Limiting a value to them does not change a layer that is not dragged.
 - `getSequencePropStatuses` is the resolver that [`<Canvas>`](/docs/sdk/canvas#getsequencepropstatuses) also accepts.
 
 ### The length of the media

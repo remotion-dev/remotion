@@ -33,7 +33,8 @@ export const getEditorSequenceTimingLimits = ({
 	readonly getSequencePropStatuses: EditorSequencePropStatusResolver;
 	readonly getMediaDurationInSeconds: (src: string) => number | null;
 }): EditorSequenceTimingLimits | null => {
-	if (!sequences.some((sequence) => sequence.id === track.sequence.id)) {
+	const sequence = sequences.find((item) => item.id === track.sequence.id);
+	if (!sequence) {
 		return null;
 	}
 
@@ -70,10 +71,10 @@ export const getEditorSequenceTimingLimits = ({
 
 	return {
 		playbackRate: limits.playbackRate,
-		minimumFrom: limits.minimumFrom,
-		maximumFrom: limits.maximumFrom,
-		minimumDuration: limits.minimumDuration,
-		maximumDuration: limits.maximumDuration,
+		minimumFrom: Math.min(limits.minimumFrom, sequence.from),
+		maximumFrom: Math.max(limits.maximumFrom, sequence.from),
+		minimumDuration: Math.min(limits.minimumDuration, limits.initialDuration),
+		maximumDuration: Math.max(limits.maximumDuration, limits.initialDuration),
 		minimumTrimBefore: limits.minimumTrimBefore,
 		maximumTrimBefore: limits.maximumTrimBefore,
 		minimumTrimAfter: limits.minimumTrimAfter,

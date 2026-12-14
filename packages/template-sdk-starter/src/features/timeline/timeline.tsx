@@ -842,7 +842,8 @@ export const Timeline: React.FC = () => {
             track: layer.track,
             tracks: host.controller.timeline.getSnapshot(),
             sequences: host.controller.timeline.getSequences(),
-            compositionDurationInFrames: durationInFrames,
+            compositionDurationInFrames:
+              mode === "move" ? Infinity : durationInFrames,
             movingSequenceIds: null,
             getSequencePropStatuses: (_, keys) => {
               if (!node) {
@@ -984,25 +985,42 @@ export const Timeline: React.FC = () => {
             {
               key: "durationInFrames",
               value: normalizeSourceFrame(
-                Math.max(
-                  limits.minimumDuration * limits.playbackRate,
-                  Math.min(
-                    limits.maximumDuration * limits.playbackRate,
-                    visibleSourceDuration + deltaFrames * playbackRate,
+                visibleSourceDuration +
+                  Math.max(
+                    Math.min(
+                      0,
+                      limits.minimumDuration * limits.playbackRate -
+                        visibleSourceDuration,
+                    ),
+                    Math.min(
+                      Math.max(
+                        0,
+                        limits.maximumDuration * limits.playbackRate -
+                          visibleSourceDuration,
+                      ),
+                      deltaFrames * playbackRate,
+                    ),
                   ),
-                ),
               ),
               defaultValue: null,
             },
           ];
         }
 
+        const hiddenStart =
+          (sequence.from - layer.track.cascadedStart) * parentPlaybackRate;
         const parentDeltaFrames = Math.max(
           limits.minimumFrom - layer.track.localStart,
           (layer.track.parentVisibleStart - layer.track.cascadedStart) *
             parentPlaybackRate,
-          (deltaFrames + sequence.from - layer.track.cascadedStart) *
-            parentPlaybackRate,
+          Math.min(
+            hiddenStart +
+              Math.max(
+                0,
+                sourceDuration / limits.playbackRate - limits.minimumDuration,
+              ),
+            hiddenStart + deltaFrames * parentPlaybackRate,
+          ),
         );
         const childDeltaFrames = parentDeltaFrames * limits.playbackRate;
         return [
@@ -1013,9 +1031,7 @@ export const Timeline: React.FC = () => {
           },
           {
             key: "durationInFrames",
-            value: normalizeSourceFrame(
-              Math.max(1, sourceDuration - childDeltaFrames),
-            ),
+            value: normalizeSourceFrame(sourceDuration - childDeltaFrames),
             defaultValue: null,
           },
           {
