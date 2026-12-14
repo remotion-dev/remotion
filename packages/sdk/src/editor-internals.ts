@@ -59,6 +59,13 @@ export {getConnectedCompositions} from './get-connected-compositions';
 export {getParentSequencePlaybackRate} from './get-sequence-visible-range';
 export type {TimelineLoopDisplay} from './get-timeline-sequence-sort-key';
 export {
+	isCascadingSequence,
+	isSeriesSequence,
+	isTimelineSequenceDurationDraggable,
+	isTimelineSequenceLeftEdgeDraggable,
+	isTransitionSeriesSequence,
+} from './sequence-actions';
+export {
 	EMPTY_CANVAS_SELECTION,
 	getEditorSelectionAfterInteraction,
 	getEditorSequenceSelectionKey,
@@ -75,16 +82,9 @@ export {
 } from './pointer-session';
 export type {PointerSessionEndReason} from './pointer-session';
 export {
-	parseTranslate,
-	parseTranslateWithUnits,
-	serializeTranslate,
-	serializeTranslateWithUnits,
-} from './translate-value';
-export type {
-	ParsedTranslate,
-	ParsedTranslateWithUnits,
-	TranslateUnit,
-} from './translate-value';
+	parseRotationToEuler,
+	serializeRotationFromEuler,
+} from './rotation-value';
 export {
 	getKeyframeDisplayOffset,
 	getKeyframeLocalFrame,

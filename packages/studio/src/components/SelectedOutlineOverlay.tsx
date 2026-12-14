@@ -1,5 +1,5 @@
 import {PlayerInternals} from '@remotion/player';
-import {EditorInternals} from '@remotion/sdk';
+import {EditorInternals, parseEditorScale} from '@remotion/sdk';
 import React, {
 	useCallback,
 	useContext,
@@ -15,7 +15,6 @@ import {
 	type RuntimeValueStore,
 	type TSequence,
 } from 'remotion';
-import {NoReactInternals} from 'remotion/no-react';
 import {useTimelineCalculator} from '../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {
@@ -610,8 +609,7 @@ const calculateOutlineTargets = ({
 										defaultValue: scaleFieldSchema.default,
 										shouldResortToDefaultValueIfUndefined: true,
 									});
-									const [x, y] =
-										NoReactInternals.parseScaleValue(effectiveValue);
+									const [x, y] = parseEditorScale(effectiveValue);
 									return x === y;
 								})(),
 							}),

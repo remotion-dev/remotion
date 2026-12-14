@@ -140,9 +140,6 @@ import {
 	getTimelineSequenceLeftEdgeDragChanges,
 	getTimelineSequenceLeftEdgeDragTargets,
 	getTimelineSequenceLeftEdgeDragValues,
-	isCascadingSequence,
-	isTimelineSequenceDurationDraggable,
-	isTimelineSequenceLeftEdgeDraggable,
 	timelineSequenceFromDragSnapThresholdPx,
 } from '../components/Timeline/TimelineSequenceRightEdgeDragHandle';
 import {
@@ -170,6 +167,12 @@ import {makeRuntimeValueStore} from './make-runtime-value-store';
 beforeEach(() => {
 	Internals.OptimisticEffects.clear();
 });
+
+const {
+	isCascadingSequence,
+	isTimelineSequenceDurationDraggable,
+	isTimelineSequenceLeftEdgeDraggable,
+} = EditorInternals;
 
 const makeKey = (
 	nodePath: SequenceNodePath,
