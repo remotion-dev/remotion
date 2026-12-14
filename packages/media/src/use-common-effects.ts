@@ -216,6 +216,8 @@ export const useCommonEffects = ({
 				revision,
 				isTimelinePlaying(),
 				{
+					sequenceOffset,
+					sequenceDurationInFrames: durationInFrames,
 					trimBefore,
 					trimAfter,
 					playbackRate,
@@ -278,6 +280,8 @@ export const useCommonEffects = ({
 		loop,
 		trimBefore,
 		trimAfter,
+		sequenceOffset,
+		durationInFrames,
 		revision,
 	]);
 };

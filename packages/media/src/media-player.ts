@@ -51,6 +51,8 @@ export type MediaSeekIntent =
 	| null;
 
 type StartupTiming = {
+	readonly sequenceOffset: number;
+	readonly sequenceDurationInFrames: number;
 	readonly trimBefore: number | undefined;
 	readonly trimAfter: number | undefined;
 	readonly toneFrequency: number;
@@ -456,6 +458,8 @@ export class MediaPlayer {
 		if (this.tagType !== 'video') return;
 		const previous = this.initialVideoTarget;
 		const current = previous ?? {
+			sequenceOffset: this.sequenceOffset,
+			sequenceDurationInFrames: this.sequenceDurationInFrames,
 			fps: this.fps,
 			globalPlaybackRate: this.globalPlaybackRate,
 			trimBefore: this.trimBefore,
@@ -465,6 +469,8 @@ export class MediaPlayer {
 			loop: this.loop,
 		};
 		const sameTiming =
+			current.sequenceOffset === timing.sequenceOffset &&
+			current.sequenceDurationInFrames === timing.sequenceDurationInFrames &&
 			current.globalPlaybackRate === timing.globalPlaybackRate &&
 			current.fps === timing.fps &&
 			current.trimBefore === timing.trimBefore &&
@@ -606,6 +612,8 @@ export class MediaPlayer {
 				this.playbackRate = target.playbackRate;
 				this.globalPlaybackRate = target.globalPlaybackRate;
 				this.fps = target.fps;
+				this.sequenceOffset = target.sequenceOffset;
+				this.sequenceDurationInFrames = target.sequenceDurationInFrames;
 				this.loop = target.loop;
 				this.trimBefore = target.trimBefore;
 				this.trimAfter = target.trimAfter;

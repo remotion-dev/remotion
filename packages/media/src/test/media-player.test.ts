@@ -1163,6 +1163,8 @@ test.each([
 		try {
 			const opening = player.initialize(0, true, 1, 0);
 			player.updateInitialVideoTime(2, 1, false, {
+				sequenceOffset: 0,
+				sequenceDurationInFrames: 300,
 				trimBefore: undefined,
 				trimAfter: loop || change === 'fps' ? 45 : 90,
 				playbackRate: 1,
@@ -1190,6 +1192,8 @@ test('startup seek after the first read remains a discontinuity until applied', 
 		const seek = vi.spyOn(manager, 'seek');
 		// The first read has finished but React has not committed the ready state.
 		player.updateInitialVideoTime(2, 1, true, {
+			sequenceOffset: 0,
+			sequenceDurationInFrames: 300,
 			trimBefore: undefined,
 			playbackRate: 1,
 			toneFrequency: 1,
@@ -1199,6 +1203,8 @@ test('startup seek after the first read remains a discontinuity until applied', 
 			trimAfter: undefined,
 		});
 		player.updateInitialVideoTime(2 + 1 / 30, 1, true, {
+			sequenceOffset: 0,
+			sequenceDurationInFrames: 300,
 			trimBefore: undefined,
 			playbackRate: 1,
 			toneFrequency: 1,
@@ -1233,8 +1239,21 @@ test.each([
 		});
 		let pitch = 0.5;
 		const startAudioIterator = vi.fn(
-			({playbackRate: rate}: {playbackRate: number}) =>
-				Promise.resolve({playbackRate: rate, pitch}),
+			({
+				playbackRate: rate,
+				getTargetTime,
+			}: {
+				playbackRate: number;
+				getTargetTime: (timestamp: number, now: number) => number | null;
+			}) =>
+				Promise.resolve({
+					playbackRate: rate,
+					pitch,
+					delay: getTargetTime(2, 3),
+					end: (
+						player as unknown as {getSequenceEndTimestamp: () => number}
+					).getSequenceEndTimestamp(),
+				}),
 		);
 		// Hold the audio setup boundary so the iterator reflects the original rate.
 		const setup = vi
@@ -1252,8 +1271,11 @@ test.each([
 				return Promise.resolve(null);
 			});
 		try {
+			player.play();
 			const opening = player.initialize(0, false, 1, 0);
 			player.updateInitialVideoTime(2, 1, true, {
+				sequenceOffset: 1,
+				sequenceDurationInFrames: 75,
 				trimBefore: undefined,
 				trimAfter: 90,
 				playbackRate: 1,
@@ -1267,6 +1289,9 @@ test.each([
 			expect(await startAudioIterator.mock.results[0].value).toEqual({
 				playbackRate: 1,
 				pitch: 1,
+				// At 3s on the timeline, the sequence is 2s in and ends at 75 / 30.
+				delay: 0,
+				end: 2.5,
 			});
 		} finally {
 			setup.mockRestore();
