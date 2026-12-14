@@ -1,9 +1,7 @@
-import {
-	EditorInternals,
-	parseEditorRotation,
-	type ParsedRotationEuler,
-} from '@remotion/sdk';
+import {EditorInternals, parseEditorRotation} from '@remotion/sdk';
 import {normalizeTimelineNumber} from './timeline-field-utils';
+
+export type ParsedRotationEuler = readonly [number, number, number];
 
 export const parseCssRotationToDegrees = (value: string): number => {
 	const parsed = parseEditorRotation(value);

@@ -1,8 +1,4 @@
-import {
-	EditorInternals,
-	serializeEditorRotation,
-	type ParsedRotationEuler,
-} from '@remotion/sdk';
+import {EditorInternals, serializeEditorRotation} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo, useState} from 'react';
 import type {CanUpdateSequencePropStatusStatic} from 'remotion';
 import type {
@@ -19,7 +15,10 @@ import {
 	normalizeTimelineNumber,
 } from './timeline-field-utils';
 import {formatTimelineRotationFieldValue} from './timeline-rotation-field-utils';
-import {parseCssRotationToEuler} from './timeline-rotation-utils';
+import {
+	parseCssRotationToEuler,
+	type ParsedRotationEuler,
+} from './timeline-rotation-utils';
 import {Transform3DModeContext} from './Transform3DModeContext';
 import {useTimelineFieldEdit} from './use-timeline-field-edit';
 

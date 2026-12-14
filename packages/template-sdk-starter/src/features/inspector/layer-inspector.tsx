@@ -303,27 +303,6 @@ const KeyframedPropEditor: React.FC<{
     if (!changed) setEditorRevision((revision) => revision + 1);
   };
 
-  if (
-    field.type === "rotation-css" &&
-    typeof value === "string" &&
-    !/^[+-]?(?:\d+\.?\d*|\.\d+)deg$/.test(value)
-  ) {
-    return (
-      <FieldRow
-        label={getFieldLabel(fieldKey, field)}
-        badge={<StatusBadge status="keyframed" />}
-        keyframe={keyframe}
-      >
-        <TextField
-          key={editorRevision}
-          ariaLabel={getFieldLabel(fieldKey, field)}
-          value={value}
-          onCommit={(next) => void commit(next)}
-        />
-      </FieldRow>
-    );
-  }
-
   return (
     <PropFieldEditor
       key={editorRevision}
