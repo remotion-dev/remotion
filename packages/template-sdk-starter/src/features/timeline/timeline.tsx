@@ -7,6 +7,7 @@ import {
   getEditorSelectionItemKey,
   getEditorSequenceReorderInsertionIndex,
   getEditorSequenceReorderSelection,
+  getEditorSequenceTimingLimits,
   startEditorKeyframeDrag,
   useEditorSelection,
   useEditorSequenceHover,
@@ -76,13 +77,6 @@ const RULER_HEIGHT = 26;
 const ROW_HEIGHT = 30;
 const KEYFRAME_ROW_HEIGHT = 22;
 const EDGE_WIDTH = 7;
-
-const playbackRateComponentIdentities = new Set([
-  "dev.remotion.gif.Gif",
-  "dev.remotion.media.Audio",
-  "dev.remotion.media.Video",
-  "dev.remotion.remotion.AnimatedImage",
-]);
 
 type DragState = {
   layerId: string;
@@ -842,6 +836,32 @@ export const Timeline: React.FC = () => {
 
   const onPointerDownBar = useCallback(
     (event: React.PointerEvent, layer: Layer, mode: DragState["mode"]) => {
+      const node = getNodeReference(layer.selectionItem);
+      const limits = host
+        ? getEditorSequenceTimingLimits({
+            track: layer.track,
+            tracks: host.controller.timeline.getSnapshot(),
+            sequences: host.controller.timeline.getSequences(),
+            compositionDurationInFrames: durationInFrames,
+            movingSequenceIds: null,
+            getSequencePropStatuses: (_, keys) => {
+              if (!node) {
+                return null;
+              }
+
+              try {
+                return getNodeProps({ project, node, keys: [...keys] }).props;
+              } catch {
+                return null;
+              }
+            },
+            getMediaDurationInSeconds: () => null,
+          })
+        : null;
+      if (!limits) {
+        return;
+      }
+
       const start: DragState = {
         layerId: layer.track.sequence.id,
         mode,
@@ -857,18 +877,11 @@ export const Timeline: React.FC = () => {
         // pointer either way.
       }
 
-      const node = getNodeReference(layer.selectionItem);
       const { sequence } = layer.track;
       const runtimeValues =
         sequence.controls?.runtimeValues.getSnapshot() ?? {};
-      const runtimePlaybackRate = runtimeValues.playbackRate;
       const parentPlaybackRate = layer.track.keyframePlaybackRate;
-      const playbackRate = playbackRateComponentIdentities.has(
-        sequence.controls?.componentIdentity ?? "",
-      )
-        ? parentPlaybackRate *
-          (typeof runtimePlaybackRate === "number" ? runtimePlaybackRate : 1)
-        : sequence.sequencePlaybackRate;
+      const playbackRate = parentPlaybackRate * limits.playbackRate;
       let visibleSourceDuration =
         (sequence.from + sequence.duration - layer.track.cascadedStart) *
         playbackRate;
@@ -947,16 +960,20 @@ export const Timeline: React.FC = () => {
       };
 
       const getUpdates = (deltaFrames: number) => {
-        const sourceDeltaFrames =
-          deltaFrames +
-          (mode === "start" ? sequence.from - layer.track.cascadedStart : 0);
-        const parentDeltaFrames = sourceDeltaFrames * parentPlaybackRate;
-        const childDeltaFrames = sourceDeltaFrames * playbackRate;
         if (mode === "move") {
           return [
             {
               key: "from",
-              value: normalizeSourceFrame(sourceFrom + parentDeltaFrames),
+              value: normalizeSourceFrame(
+                sourceFrom +
+                  Math.max(
+                    limits.minimumFrom - layer.track.localStart,
+                    Math.min(
+                      limits.maximumFrom - layer.track.localStart,
+                      deltaFrames * parentPlaybackRate,
+                    ),
+                  ),
+              ),
               defaultValue: 0,
             },
           ];
@@ -967,13 +984,27 @@ export const Timeline: React.FC = () => {
             {
               key: "durationInFrames",
               value: normalizeSourceFrame(
-                Math.max(1, visibleSourceDuration + childDeltaFrames),
+                Math.max(
+                  limits.minimumDuration * limits.playbackRate,
+                  Math.min(
+                    limits.maximumDuration * limits.playbackRate,
+                    visibleSourceDuration + deltaFrames * playbackRate,
+                  ),
+                ),
               ),
               defaultValue: null,
             },
           ];
         }
 
+        const parentDeltaFrames = Math.max(
+          limits.minimumFrom - layer.track.localStart,
+          (layer.track.parentVisibleStart - layer.track.cascadedStart) *
+            parentPlaybackRate,
+          (deltaFrames + sequence.from - layer.track.cascadedStart) *
+            parentPlaybackRate,
+        );
+        const childDeltaFrames = parentDeltaFrames * limits.playbackRate;
         return [
           {
             key: "from",
@@ -1051,7 +1082,7 @@ export const Timeline: React.FC = () => {
       window.addEventListener("pointerup", onUp);
       window.addEventListener("pointercancel", onUp);
     },
-    [actions, project, pxPerFrame],
+    [actions, durationInFrames, host, project, pxPerFrame],
   );
 
   const keyframedPropsRef = useRef(keyframedProps);
