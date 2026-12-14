@@ -6,7 +6,11 @@ import type {
 	LogLevel,
 } from 'remotion';
 import {Internals} from 'remotion';
-import {drawStableFrame, getStableEffectSource} from './canvas-ahead-of-time';
+import {
+	drawStableFrame,
+	getStableEffectSource,
+	getStableFrameSize,
+} from './canvas-ahead-of-time';
 import type {DelayPlaybackIfNotPremounting} from './delay-playback-if-not-premounting';
 import {roundTo4Digits} from './helpers/round-to-4-digits';
 import {isCodecReclaimedError} from './is-type-of-error';
@@ -168,6 +172,17 @@ export const videoIteratorManager = async ({
 
 	const releaseSink = Internals.registerMediabunnySink(videoTrack.input);
 
+	// Buffered frames may still have the previous preview size after a resize.
+	// The effect chain overrides these defaults when effectsOutputSize is set.
+	const getFrameEffectState = (frame: WrappedCanvas) => {
+		if (!currentMaxCanvasSinkFrameSize) {
+			return getEffectChainState(displayWidth, displayHeight);
+		}
+
+		const {width, height} = getStableFrameSize(frame);
+		return getEffectChainState(width, height);
+	};
+
 	const paintFrame = async (
 		frame: WrappedCanvas,
 		mediaTime: number | null,
@@ -181,7 +196,7 @@ export const videoIteratorManager = async ({
 			lastPlainFrameTime = null;
 			const effects = getEffects();
 			lastPaintedEffects = effects;
-			const chainState = getEffectChainState(canvas.width, canvas.height);
+			const chainState = getFrameEffectState(frame);
 			lastPaintedEffectChainState = chainState;
 			if (
 				effects.length > 0 &&
@@ -298,7 +313,7 @@ export const videoIteratorManager = async ({
 			// though the initial paint already used the current effects. Skip it
 			// so that onVideoFrame does not report the same frame twice.
 			const effects = getEffects();
-			const chainState = getEffectChainState(canvas.width, canvas.height);
+			const chainState = getFrameEffectState(lastDrawnFrame);
 			if (
 				effects === lastPaintedEffects &&
 				chainState === lastPaintedEffectChainState &&
@@ -450,12 +465,14 @@ export const videoIteratorManager = async ({
 			currentSeek !== null &&
 			roundTo4Digits(currentSeek) === roundTo4Digits(newTime)
 		) {
+			if (!lastDrawnFrame) {
+				return;
+			}
+
 			// A loop can map a new composition frame to the same media time
 			// while its effect parameters or output size have changed.
 			const effects = getEffects();
-			const chainState = canvas
-				? getEffectChainState(canvas.width, canvas.height)
-				: null;
+			const chainState = canvas ? getFrameEffectState(lastDrawnFrame) : null;
 			if (
 				(effects !== lastPaintedEffects ||
 					chainState !== lastPaintedEffectChainState) &&
