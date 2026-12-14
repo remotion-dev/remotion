@@ -271,6 +271,7 @@ test.each([false, true])(
 			canvas.width = Number(canvas.getAttribute('width'));
 			canvas.height = Number(canvas.getAttribute('height'));
 		}
+
 		const snapshot = Internals.captureEffectPreviewSnapshot(canvas);
 		assert(snapshot);
 		expect(Internals.effectCanvasGeometries.get(snapshot)).toBe(geometry);

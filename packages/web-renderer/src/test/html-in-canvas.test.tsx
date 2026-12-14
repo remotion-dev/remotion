@@ -151,12 +151,14 @@ test.for([
 					for (const layer of [reportedHost.current!, visibleCanvas()])
 						expect(getComputedStyle(layer).borderTopLeftRadius).toBe('24px');
 				}
+
 				if (kind === 'auto height' || kind === 'auto width') {
 					expect([bounds.width, bounds.height]).toEqual(
 						kind === 'auto height' ? [320, 192] : [240, 144],
 					);
 					return;
 				}
+
 				expect(
 					document.elementFromPoint(bounds.left + 60, bounds.top + 40),
 				).toBe(button);
