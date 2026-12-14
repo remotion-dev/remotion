@@ -1,6 +1,8 @@
 import {Internals, type LogLevel} from 'remotion';
 import type {MediaCache} from '../caches';
 import {getTimeInSeconds} from '../get-time-in-seconds';
+import {snapToTrackTimeResolution} from '../helpers/has-frame-started';
+import {isCodecReclaimedError} from '../is-type-of-error';
 import type {MediaRequestInit} from '../request-init';
 
 type ExtractFrameResult =
@@ -126,6 +128,32 @@ const extractFrameInternal = async ({
 	// https://discord.com/channels/@me/1127949286789881897/1455728482150518906
 	// Should be able to remove once upgraded to Chrome 145
 	try {
+		if (mediaCache.isSparseFrameRender && video.hasOnlyKeyPackets) {
+			const timestamp = snapToTrackTimeResolution(
+				timeInSeconds,
+				video.timeResolution,
+			);
+			using sample = await video.sampleSink
+				.getSample(timestamp)
+				.catch((err) => {
+					if (isCodecReclaimedError(err)) {
+						return null;
+					}
+
+					throw err;
+				});
+			if (sample) {
+				const durationInSeconds = await sink.getDuration();
+				return {
+					type: 'success',
+					frame: sample.toVideoFrame(),
+					rotation: sample.rotation,
+					flip: sample.flip,
+					durationInSeconds,
+				};
+			}
+		}
+
 		const keyframeBank = await mediaCache.keyframeManager.requestKeyframeBank({
 			videoSampleSink: video.sampleSink,
 			timeResolution: video.timeResolution,
