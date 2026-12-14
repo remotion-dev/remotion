@@ -257,7 +257,8 @@ test.each([false, true])(
 		expect(layers).toHaveLength(custom ? 2 : 1);
 		const canvas = custom ? layers[1] : layers[0];
 		expect(canvasRef.current).toBe(layers[0]);
-		expect(registeredSequences[0].refForOutline?.current).toBe(canvas);
+		const outline = registeredSequences[0].refForOutline?.current;
+		expect(outline).toBe(custom ? canvas.parentElement : canvas);
 		const geometry = Internals.effectCanvasGeometries.get(canvas);
 		expect(geometry).toEqual({
 			width: 336,
@@ -272,7 +273,7 @@ test.each([false, true])(
 			canvas.height = Number(canvas.getAttribute('height'));
 		}
 
-		const snapshot = Internals.captureEffectPreviewSnapshot(canvas);
+		const snapshot = Internals.captureEffectPreviewSnapshot(outline ?? null);
 		assert(snapshot);
 		expect(Internals.effectCanvasGeometries.get(snapshot)).toBe(geometry);
 		unmount();
@@ -300,7 +301,9 @@ test('Studio selects the presented bitmap for an unpadded custom preview', async
 	expect(layers).toHaveLength(2);
 	expect(ref.current).toBe(layers[0]);
 	const outline = sequences[0].refForOutline;
-	expect(outline?.current).toBe(layers[1]);
+	expect(outline?.current).toBe(layers[1].parentElement);
+	expect(layers[0].hasAttribute('data-remotion-preview-drawable')).toBe(true);
+	expect(layers[1].hasAttribute('data-remotion-preview-drawable')).toBe(false);
 	unmount();
 	expect(outline?.current).toBeNull();
 });

@@ -484,7 +484,7 @@ export const useHtmlInCanvasUnsupportedMessage = (): string | null => {
 };
 
 type HtmlInCanvasContentProps = {
-	readonly outlineRef: React.RefObject<HTMLCanvasElement | null>;
+	readonly outlineRef: React.RefObject<Element | null>;
 	readonly growBounds: number;
 	readonly width: number;
 	readonly height: number;
@@ -659,9 +659,11 @@ const HtmlInCanvasContent = forwardRef<
 				paintTargetMode === 'copied'
 					? outputCanvasRef.current
 					: canvas2dRef.current;
-			// Studio needs the presented pixels and their padding metadata.
+			// Measure the full styled wrapper in Studio. Only the output bitmap is a snapshot source.
 			// The public preview ref must still expose the drawable for hit testing.
-			outlineRef.current = visibleCanvas;
+			outlineRef.current = customPreview
+				? (visibleCanvas?.parentElement ?? null)
+				: visibleCanvas;
 			if (visibleCanvas && effectGeometry)
 				effectCanvasGeometries.set(visibleCanvas, effectGeometry);
 			return () => {
@@ -1262,24 +1264,31 @@ const HtmlInCanvasContent = forwardRef<
 
 		// Apply positioning and transforms once. The drawable owns hit testing and
 		// the forwarded ref, while the bitmap shares its grid cell.
+		// Let the replaced elements determine an automatic dimension from their
+		// content box. A ratio on the wrapper would include its border and padding.
+		const intrinsic =
+			!canvasStyle.aspectRatio || canvasStyle.aspectRatio === 'auto';
+		const autoWidth = intrinsic && canvasStyle.width === 'auto';
+		const autoHeight = intrinsic && canvasStyle.height === 'auto';
 		const previewLayer: React.CSSProperties = {
 			gridArea: '1 / 1',
 			objectFit: 'inherit',
 			objectPosition: 'inherit',
 			// Preserve the drawable's logical dimensions even at high pixel density.
 			// Clamp to the shared cell when CSS resizes the preview.
-			width,
-			height,
-			minWidth: '100%',
-			maxWidth: '100%',
-			minHeight: '100%',
-			maxHeight: '100%',
+			width: autoWidth ? 'auto' : autoHeight ? '100%' : width,
+			height: autoHeight ? 'auto' : autoWidth ? '100%' : height,
+			minWidth: autoWidth ? 0 : '100%',
+			maxWidth: autoWidth ? 'none' : '100%',
+			minHeight: autoHeight ? 0 : '100%',
+			maxHeight: autoHeight ? 'none' : '100%',
 		};
 		const canvases = (
 			<>
 				<canvas
 					key={paintTargetMode}
 					ref={refOnOutput ? canvas2dRef : setPublicCanvasRef}
+					data-remotion-preview-drawable={customPreview ? '' : undefined}
 					style={
 						customPreview
 							? {...previewLayer, filter: 'opacity(0)'}
@@ -1335,10 +1344,6 @@ const HtmlInCanvasContent = forwardRef<
 							// Clip once at the content edge, accounting for borders and padding.
 							overflow: 'clip',
 							overflowClipMargin: 'content-box',
-							aspectRatio:
-								!canvasStyle.aspectRatio || canvasStyle.aspectRatio === 'auto'
-									? `${canvasWidth} / ${canvasHeight}`
-									: canvasStyle.aspectRatio,
 							display:
 								canvasStyle.display === 'none'
 									? 'none'
@@ -1346,8 +1351,8 @@ const HtmlInCanvasContent = forwardRef<
 										  !canvasStyle.display.startsWith('inline')
 										? 'grid'
 										: 'inline-grid',
-							gridTemplateColumns: '100%',
-							gridTemplateRows: '100%',
+							gridTemplateColumns: autoWidth ? 'auto' : '100%',
+							gridTemplateRows: autoHeight ? 'auto' : '100%',
 						}}
 					>
 						{canvases}
@@ -1438,7 +1443,7 @@ const HtmlInCanvasInner = forwardRef<
 			(!isRendering &&
 				!ancestorPaintState &&
 				(onInit !== undefined || onPaint !== undefined));
-		const actualRef = useRef<HTMLCanvasElement | null>(null);
+		const actualRef = useRef<Element | null>(null);
 		const {
 			effectivePremountFor,
 			effectivePostmountFor,

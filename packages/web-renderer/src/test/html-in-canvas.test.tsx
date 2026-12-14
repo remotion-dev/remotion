@@ -70,18 +70,33 @@ const countDifferentPixels = (a: Uint8ClampedArray, b: Uint8ClampedArray) => {
 	return different;
 };
 
-test.for([
-	'flow',
-	'ref',
-	'flex',
-	'transform',
-	'rounded',
-	'bordered',
-	'hidden',
-	'inherited hidden',
-	'auto height',
-	'auto width',
-] as const)(
+const previewStyles = {
+	flow: null,
+	ref: null,
+	flex: null,
+	transform: {transform: 'translate(24px, 8px) scale(0.8) rotate(10deg)'},
+	rounded: {borderRadius: 24},
+	bordered: {border: '12px solid black', borderRadius: 24},
+	hidden: {visibility: 'hidden'},
+	'inherited hidden': null,
+	'auto height': {width: 320, height: 'auto'},
+	'auto width': {width: 'auto', height: 144},
+	'border-box height': {
+		width: 320,
+		height: 'auto',
+		boxSizing: 'border-box',
+		border: '12px solid black',
+		padding: 4,
+	},
+	'border-box width': {
+		width: 'auto',
+		height: 144,
+		boxSizing: 'border-box',
+		border: '12px solid black',
+		padding: 4,
+	},
+} as const;
+test.for(Object.keys(previewStyles) as (keyof typeof previewStyles)[])(
 	'preserves custom preview %s semantics after a preceding sibling',
 	async (kind, t) => {
 		if (!supportsNativeHtmlInCanvas()) {
@@ -107,20 +122,7 @@ test.for([
 					inputProps={{
 						onHost: reportedHost,
 						flex: kind === 'flex',
-						style:
-							kind === 'transform'
-								? {transform: 'translate(24px, 8px) scale(0.8) rotate(10deg)'}
-								: kind === 'hidden'
-									? {visibility: 'hidden'}
-									: kind === 'bordered'
-										? {border: '12px solid black', borderRadius: 24}
-										: kind === 'rounded'
-											? {borderRadius: 24}
-											: kind === 'auto height'
-												? {width: 320, height: 'auto'}
-												: kind === 'auto width'
-													? {width: 'auto', height: 144}
-													: null,
+						style: previewStyles[kind],
 						onEvent: (event) => events.push(event),
 						onPainted: (canvas) => {
 							painted = readPixels(canvas, 160, 96);
@@ -176,6 +178,37 @@ test.for([
 					expect(
 						document.elementFromPoint(bounds.left + 1, bounds.top + 1),
 					).not.toBe(button);
+				}
+
+				if (kind === 'border-box height' || kind === 'border-box width') {
+					const outer = visibleCanvas().parentElement!;
+					const native = document.createElement('canvas');
+					native.width = 160;
+					native.height = 96;
+					Object.assign(native.style, previewStyles[kind], {
+						borderWidth: '12px',
+						padding: '4px',
+					});
+					native.style.width = kind === 'border-box height' ? '320px' : 'auto';
+					native.style.height = kind === 'border-box width' ? '144px' : 'auto';
+					native.style.display = 'inline-block';
+					document.body.appendChild(native);
+					try {
+						const expected = native.getBoundingClientRect();
+						const box = outer.getBoundingClientRect();
+						expect([box.width, box.height]).toEqual([
+							expected.width,
+							expected.height,
+						]);
+						expect([bounds.width, bounds.height]).toEqual([
+							expected.width - 32,
+							expected.height - 32,
+						]);
+					} finally {
+						native.remove();
+					}
+
+					return;
 				}
 
 				if (kind === 'auto height' || kind === 'auto width') {
