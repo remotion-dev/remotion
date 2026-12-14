@@ -219,14 +219,21 @@ const AgentPanel: React.FC<{
                   size="icon-xs"
                   aria-label="End conversation and forget the key"
                   onClick={() => {
-                    localStorage.removeItem(KEY_STORAGE);
-                    setSession(null);
-                    setView({ items: [], busy: false });
                     run(async () => {
                       if (AGENT_USES_PROXY) {
-                        await fetch(KEY_URL, { method: "DELETE" });
+                        const response = await fetch(KEY_URL, {
+                          method: "DELETE",
+                        });
+                        if (!response.ok) {
+                          throw new Error(
+                            `Could not forget the key (HTTP ${response.status}).`,
+                          );
+                        }
                       }
 
+                      localStorage.removeItem(KEY_STORAGE);
+                      setSession(null);
+                      setView({ items: [], busy: false });
                       await session.forget();
                     });
                   }}
