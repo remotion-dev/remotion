@@ -124,7 +124,7 @@ test('Should manage the cache', async (t) => {
 		return;
 	}
 
-	const mediaCache = makeMediaCache();
+	const mediaCache = makeMediaCache({isSparseFrameRender: false});
 	t.onTestFinished(() => mediaCache.dispose('info'));
 	const maxCacheSize = 32 * 1024 * 1024;
 

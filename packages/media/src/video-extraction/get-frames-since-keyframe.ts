@@ -23,6 +23,7 @@ import {rememberActualMatroskaTimestamps} from './remember-actual-matroska-times
 
 type VideoSinks = {
 	sampleSink: VideoSampleSink;
+	hasOnlyKeyPackets: boolean;
 	timeResolution: number;
 };
 
@@ -191,6 +192,7 @@ export const makeSinks = ({
 
 			return {
 				sampleSink,
+				hasOnlyKeyPackets: await videoTrack.hasOnlyKeyPackets(),
 				timeResolution: await videoTrack.getTimeResolution(),
 			};
 		};
