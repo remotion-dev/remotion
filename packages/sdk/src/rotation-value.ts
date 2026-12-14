@@ -134,11 +134,11 @@ export const parseRotationToEuler = (
 };
 
 export const serializeEditorRotation = (
-	value: number,
+	degrees: number,
 	decimalPlaces = 6,
 ): string => {
 	const factor = 10 ** decimalPlaces;
-	const rounded = Math.round(normalizeNumber(value) * factor) / factor;
+	const rounded = Math.round(normalizeNumber(degrees) * factor) / factor;
 	return `${Object.is(rounded, -0) ? 0 : rounded}deg`;
 };
 

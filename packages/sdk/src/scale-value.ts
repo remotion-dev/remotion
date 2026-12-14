@@ -6,6 +6,6 @@ export const parseEditorScale = (value: unknown): ParsedScale => {
 	return NoReactInternals.parseScaleValue(value);
 };
 
-export const serializeEditorScale = (value: ParsedScale): number | string => {
-	return NoReactInternals.serializeScaleValue(value);
+export const serializeEditorScale = (scale: ParsedScale): number | string => {
+	return NoReactInternals.serializeScaleValue(scale);
 };

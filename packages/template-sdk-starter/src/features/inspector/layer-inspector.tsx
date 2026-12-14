@@ -482,16 +482,32 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
 
     case "rotation-css": {
       const rotation = codeValue ?? schemaDefault;
+      const parsed =
+        typeof rotation === "string" ? parseEditorRotation(rotation) : null;
+      if (
+        typeof rotation === "string" &&
+        (parsed === null ||
+          parsed.axis[0] !== 0 ||
+          parsed.axis[1] !== 0 ||
+          parsed.axis[2] <= 0)
+      ) {
+        return (
+          <FieldRow label={label} badge={badge} keyframe={keyframe}>
+            <TextField
+              ariaLabel={ariaLabel}
+              value={rotation}
+              onCommit={commit}
+            />
+          </FieldRow>
+        );
+      }
+
       return (
         <FieldRow label={label} badge={badge} keyframe={keyframe}>
           <NumberField
             ariaLabel={ariaLabel}
             value={
-              typeof rotation === "string"
-                ? (parseEditorRotation(rotation)?.degrees ?? 0)
-                : typeof rotation === "number"
-                  ? rotation
-                  : 0
+              parsed?.degrees ?? (typeof rotation === "number" ? rotation : 0)
             }
             unit="°"
             step={field.step ?? 1}
