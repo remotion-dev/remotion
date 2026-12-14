@@ -1,5 +1,7 @@
 extern crate ffmpeg_next as remotionffmpeg;
 
+use ffmpeg_next::Rational;
+
 use crate::{
     errors::ErrorWithBacktrace,
     frame_cache_manager::FrameCacheManager,
@@ -77,7 +79,7 @@ impl OpenedVideoManager {
         thread_index: usize,
     ) -> Result<usize, ErrorWithBacktrace> {
         for i in 0..self.streams.len() {
-            let stream = self.streams.get_mut(i).unwrap();
+            let stream = self.streams.get(i).unwrap();
             let max_stream_position = calc_position(time + 5.0, stream.time_base);
             let min_stream_position = calc_position(time - 5.0, stream.time_base);
 
@@ -93,11 +95,7 @@ impl OpenedVideoManager {
             if stream.last_position.unwrap_or(0) > max_stream_position {
                 continue;
             }
-            if stream.last_position.unwrap_or(0) < min_stream_position
-                && !stream.indexed_seek_range().is_some_and(|range| {
-                    calc_position(time, stream.time_base) <= range.continue_through()
-                })
-            {
+            if stream.last_position.unwrap_or(0) < min_stream_position {
                 continue;
             }
             return Ok(i);
@@ -121,7 +119,9 @@ impl OpenedVideoManager {
     pub fn get_frame_id(
         &mut self,
         stream_index: usize,
+        time: f64,
         target_position: i64,
+        time_base: Rational,
         one_frame_in_time_base: i64,
         threshold: i64,
         tone_mapped: bool,
@@ -132,7 +132,9 @@ impl OpenedVideoManager {
         let video = self.streams.get_mut(stream_index).unwrap();
         let frame = video.get_frame(
             stream_index,
+            time,
             target_position,
+            time_base,
             one_frame_in_time_base,
             threshold,
             tone_mapped,
@@ -140,9 +142,6 @@ impl OpenedVideoManager {
             thread_index,
             max_cache_size,
         )?;
-        let reuse_through = video.indexed_seek_range().map(|range| {
-            range.continue_through() as f64 * video.time_base.0 as f64 / video.time_base.1 as f64
-        });
         THREAD_MAP.lock().unwrap().update_stream(
             thread_index,
             stream_index,
@@ -151,11 +150,6 @@ impl OpenedVideoManager {
                 last_time: video.last_position.unwrap_or(0) as f64
                     / (video.time_base.1 as f64 / video.time_base.0 as f64),
                 id: stream_index,
-                reuse_through: if video.reached_eof {
-                    None
-                } else {
-                    reuse_through
-                },
                 transparent: video.transparent,
                 duration_in_seconds: frame_cache_manager.get_last_timestamp_in_sec(
                     &video.src,

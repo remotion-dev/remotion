@@ -6,7 +6,6 @@ use lazy_static::lazy_static;
 pub struct OpenStream {
     pub src: String,
     pub last_time: f64,
-    pub reuse_through: Option<f64>,
     pub duration_in_seconds: Option<f64>,
     pub transparent: bool,
     pub id: usize,
@@ -78,25 +77,12 @@ impl ThreadMap {
         last_time: f64,
         transparent: bool,
     ) {
-        // A frame-cache hit completes without publishing another decoder position.
-        let reuse_through = self
-            .map
-            .get(thread_index)
-            .and_then(|thread| thread.streams.get(stream_index))
-            .filter(|stream| {
-                stream.src == src
-                    && stream.transparent == transparent
-                    && stream.last_time <= last_time
-            })
-            .and_then(|stream| stream.reuse_through)
-            .filter(|end| last_time <= *end);
         self.update_stream(
             thread_index,
             stream_index,
             OpenStream {
                 src,
                 last_time,
-                reuse_through,
                 id: stream_index,
                 transparent,
                 duration_in_seconds: None,
@@ -124,9 +110,7 @@ impl ThreadMap {
                     Some(duration) => duration.min(time),
                     None => time,
                 };
-                let can_continue_decoding = max_time >= stream.last_time
-                    && stream.reuse_through.is_some_and(|end| max_time <= end);
-                if !can_continue_decoding && (stream.last_time - max_time).abs() >= 5.0 {
+                if (stream.last_time - max_time).abs() >= 5.0 {
                     continue;
                 }
                 _print_verbose(&format!(

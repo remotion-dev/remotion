@@ -74,9 +74,13 @@ pub fn extract_frame(
         false => one_frame_in_time_base,
     };
 
+    let time_base = vid.time_base;
+
     let frame_id = manager.get_frame_id(
         vid_index,
+        time,
         position,
+        time_base,
         one_frame_in_time_base,
         threshold,
         tone_mapped,
