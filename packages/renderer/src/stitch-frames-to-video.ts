@@ -641,7 +641,12 @@ export const internalStitchFramesToVideo = (
 	options: InternalStitchFramesToVideoOptions,
 ): Promise<Buffer | null> => {
 	const remotionRoot = findRemotionRoot();
-	const task = innerStitchFramesToVideo(options, remotionRoot);
+	const task = innerStitchFramesToVideo(options, remotionRoot).finally(() => {
+		// Stitching prevents cleanup while it runs. Allow it again if stitching
+		// failed, so that the temporary directory still gets deleted.
+		// `assetsInfo` may be missing if the options failed validation.
+		options.assetsInfo?.downloadMap.allowCleanup();
+	});
 
 	return Promise.race([
 		task,
