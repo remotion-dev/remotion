@@ -1148,7 +1148,7 @@ test('startup seek uses the extended trim range while metadata loads', async () 
 	const player = makeAudioPlayer(null, null, 'video', {
 		src: '/bigbuckbunny.mp4',
 		trimAfter: 30,
-		canvas: null,
+		canvas: document.createElement('canvas'),
 		onVideoFrameCallback: null,
 	});
 	try {
