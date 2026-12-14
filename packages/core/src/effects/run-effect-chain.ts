@@ -302,6 +302,7 @@ const runEffectChainWithoutResize = async (
 		for (let runIndex = 0; runIndex < runs.length; runIndex++) {
 			const run = runs[runIndex];
 			let canvasIndex: 0 | 1 = 0;
+			let previousTexture: unknown = null;
 
 			for (const eff of run.effects) {
 				if (isCancelled()) return false;
@@ -318,6 +319,8 @@ const runEffectChainWithoutResize = async (
 				if (run.backend === 'webgl2')
 					canvasPool.prepareWebGL(dst, flipWebGLSourceY);
 				const link: EffectChainLink = {
+					inputTexture: previousTexture,
+					outputTexture: null,
 					contentRect: state.contentRect,
 					final:
 						runIndex === runs.length - 1 &&
@@ -341,6 +344,9 @@ const runEffectChainWithoutResize = async (
 						flipSourceY: run.backend === 'webgl2' ? flipWebGLSourceY : false,
 					});
 				} finally {
+					previousTexture = link.outputTexture;
+					link.inputTexture = null;
+					link.outputTexture = null;
 					if (link.check) checks.push(link.check);
 				}
 

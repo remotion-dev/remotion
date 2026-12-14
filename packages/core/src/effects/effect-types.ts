@@ -59,6 +59,9 @@ type AnyGpuDevice = unknown;
 // One effect's output within a chain. `runEffectChain` creates a new link
 // before every `apply()`, so a link never outlives the pixels it describes.
 export type EffectChainLink = {
+	// Canvas textures are borrowed only during adjacent synchronous WebGPU calls.
+	inputTexture: unknown;
+	outputTexture: unknown;
 	readonly contentRect: EffectContentRect;
 	// The chain draws this target into its 8-bit output canvas.
 	readonly final: boolean;
