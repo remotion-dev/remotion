@@ -1164,6 +1164,7 @@ test.each([
 				trimBefore: undefined,
 				trimAfter: loop ? 45 : 90,
 				playbackRate: 1,
+				toneFrequency: 1,
 				loop,
 			});
 			expect((await opening).type).toBe('success');
@@ -1187,12 +1188,14 @@ test('startup seek after the first read remains a discontinuity until applied', 
 		player.updateInitialVideoTime(2, 1, true, {
 			trimBefore: undefined,
 			playbackRate: 1,
+			toneFrequency: 1,
 			loop: false,
 			trimAfter: undefined,
 		});
 		player.updateInitialVideoTime(2 + 1 / 30, 1, true, {
 			trimBefore: undefined,
 			playbackRate: 1,
+			toneFrequency: 1,
 			loop: false,
 			trimAfter: undefined,
 		});
@@ -1202,5 +1205,56 @@ test('startup seek after the first read remains a discontinuity until applied', 
 		expect(seek.mock.calls[1][0].continuousPlayback).toBe(true);
 	} finally {
 		await player.dispose();
+	}
+});
+
+test('startup seek updates pitch before the first audio iterator starts', async () => {
+	const context = makeSharedAudioContext();
+	const player = makeAudioPlayer(context, null, 'video', {
+		src: '/bigbuckbunny.mp4',
+		playbackRate: 2,
+		pauseWhenBuffering: false,
+		canvas: null,
+		onVideoFrameCallback: null,
+	});
+	let pitch = 0.5;
+	const startAudioIterator = vi.fn(({playbackRate}: {playbackRate: number}) =>
+		Promise.resolve({playbackRate, pitch}),
+	);
+	// Hold the audio setup boundary so the iterator reflects the original rate.
+	const setup = vi
+		.spyOn(
+			player as unknown as {initializeAudio: () => Promise<null>},
+			'initializeAudio',
+		)
+		.mockImplementation(() => {
+			player.audioIteratorManager = {
+				setToneFrequency: (next: number) => {
+					pitch = next;
+				},
+				startAudioIterator,
+			} as never;
+			return Promise.resolve(null);
+		});
+	try {
+		const opening = player.initialize(0, false, 1, 0);
+		player.updateInitialVideoTime(2, 1, true, {
+			trimBefore: undefined,
+			trimAfter: 90,
+			playbackRate: 1,
+			toneFrequency: 1,
+			loop: false,
+		});
+		expect((await opening).type).toBe('success');
+		expect(startAudioIterator).toHaveBeenCalledOnce();
+		expect(await startAudioIterator.mock.results[0].value).toEqual({
+			playbackRate: 1,
+			pitch: 1,
+		});
+	} finally {
+		setup.mockRestore();
+		player.audioIteratorManager = null;
+		await player.dispose();
+		await context.audioContext.close();
 	}
 });

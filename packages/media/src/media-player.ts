@@ -79,6 +79,7 @@ export class MediaPlayer {
 	private isPostmounting: boolean;
 	private lastRequestedTime = 0;
 	private initialVideoTarget: {
+		toneFrequency: number;
 		playbackRate: number;
 		loop: boolean;
 		time: number;
@@ -446,6 +447,7 @@ export class MediaPlayer {
 		timing: {
 			readonly trimBefore: number | undefined;
 			readonly trimAfter: number | undefined;
+			readonly toneFrequency: number;
 			readonly playbackRate: number;
 			readonly loop: boolean;
 		},
@@ -455,6 +457,7 @@ export class MediaPlayer {
 		const current = previous ?? {
 			trimBefore: this.trimBefore,
 			trimAfter: this.trimAfter,
+			toneFrequency: this.toneFrequency,
 			playbackRate: this.playbackRate,
 			loop: this.loop,
 		};
@@ -462,6 +465,7 @@ export class MediaPlayer {
 			current.trimBefore === timing.trimBefore &&
 			current.trimAfter === timing.trimAfter &&
 			current.playbackRate === timing.playbackRate &&
+			current.toneFrequency === timing.toneFrequency &&
 			current.loop === timing.loop;
 		const lastRevision = previous
 			? previous.revision
@@ -590,6 +594,10 @@ export class MediaPlayer {
 			// Resolve a startup seek with the timing props from the same render.
 			const target = this.initialVideoTarget;
 			if (target) {
+				// Audio setup may have completed with the original pitch compensation.
+				// Update it before the first iterator starts at the new rate.
+				this.toneFrequency = target.toneFrequency;
+				this.audioIteratorManager?.setToneFrequency(target.toneFrequency);
 				this.playbackRate = target.playbackRate;
 				this.loop = target.loop;
 				this.trimBefore = target.trimBefore;
