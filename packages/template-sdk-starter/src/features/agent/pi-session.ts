@@ -23,6 +23,7 @@ import { createCodemodeExtension } from "@earendil-works/pi-durable/codemode";
 import { IndexedDbStorage } from "@earendil-works/pi-durable/storage/indexeddb";
 import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
 import { BASE_PATH } from "../../lib/base-path";
+import { AGENT_PROXY_PATH } from "./proxy";
 import type { AgentTool } from "./tools";
 
 const INSTRUCTIONS = `You are the assistant inside a video editor that runs in the browser. The user edits a Remotion project: React components that render a video, in files below src/remotion. They see a live preview, a timeline and a code editor next to this conversation.
@@ -234,7 +235,7 @@ export const openAgentSession = async ({
   onView,
   conversationName,
 }: {
-  apiKey: string;
+  apiKey: string | null;
   modelId: string;
   conversationName: string;
   tools: readonly AgentTool[];
@@ -250,7 +251,16 @@ export const openAgentSession = async ({
       apiKey: {
         name: "API key",
         resolve: () =>
-          Promise.resolve({ auth: { apiKey }, source: "agent panel" }),
+          Promise.resolve({
+            auth:
+              apiKey === null
+                ? {
+                    apiKey: "kept-by-the-server",
+                    baseUrl: `${window.location.origin}${BASE_PATH}${AGENT_PROXY_PATH}`,
+                  }
+                : { apiKey },
+            source: "agent panel",
+          }),
       },
     },
     models: catalog,

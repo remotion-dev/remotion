@@ -13,7 +13,7 @@ A Remotion template that turns the browser into a motion graphics editor: write 
 - **Studio-like shortcuts** – Space, ←/→, J/K/L, I/O/X, ⌘Z, ⌘D, ⌘⇧D, ⌫ and more. Press `?` for the full list.
 - **Your files, your store** – the editor does not own the project. A small host adapter hands it the files and receives every change: the storage of the browser, a store on a server or just memory. Changes that something else makes to the files show up in the editor while it is open.
 - **Works with agents** – an agent asks the editor what is selected, which errors it shows and what a frame looks like, and changes the files through the editor. See [Agent tools](#agent-tools).
-- **Agent in the page** – the web app has an agent panel: paste an OpenRouter API key, ask for a change, and the agent edits the project with the same tools. It runs in the browser tab, there is no server in between. See [The agent panel](#the-agent-panel).
+- **Agent in the page** – the web app has an agent panel: paste an OpenRouter API key, ask for a change, and the agent edits the project with the same tools. It runs in the browser tab, and the server only adds the key to its requests. See [The agent panel](#the-agent-panel).
 
 ## Getting started
 
@@ -141,7 +141,7 @@ The first six are marked as read-only. The three that write only accept paths be
 
 The “Agent” button in the top bar of the web app opens a panel with an agent that runs inside the page. It is built on [pi](https://github.com/earendil-works/pi): `@earendil-works/pi-durable` runs the conversation and the tool calls, `@earendil-works/pi-ai` talks to the model provider. Both are loaded when the panel is opened first.
 
-1. Paste an [OpenRouter](https://openrouter.ai) API key and press “Connect”. The key is saved in the `localStorage` of the browser, so the panel reconnects after a reload. “End conversation and forget the key” deletes it. It is not sent anywhere except to OpenRouter, as a header of the requests the browser makes. Every script of the same origin can read it, including the project code that the preview runs. Those requests are billed to the account of the key.
+1. Paste an [OpenRouter](https://openrouter.ai) API key and press “Connect”. The panel reconnects after a reload, and “End conversation and forget the key” deletes the key. The requests are billed to the account of the key. Where the key is kept depends on the build, see [Where the API key is kept](#where-the-api-key-is-kept).
 2. Pick a model. The list is the OpenRouter catalog that `@earendil-works/pi-ai` ships, with the Claude models first; not every account can use every model. The default is `openai/gpt-6.2-sol`, see `DEFAULT_AGENT_MODEL` in `src/features/agent/pi-session.ts`.
 3. Ask for a change. The agent calls the tools of `src/features/agent/tools.ts`, the same definitions that WebMCP offers, so its edits behave like the edits of any other agent: the preview follows, the selection stays and ⌘Z does not revert them. Tool calls show up as rows in the conversation. “Stop” ends the run.
 
@@ -149,9 +149,18 @@ The agent also has pi's `codemode` tool: the model can write a JavaScript script
 
 The conversation of each project is stored in IndexedDB, so a reload continues it, including a run that was going. A second tab on the same project keeps its conversation in memory. Everything the model writes is rendered as text, never as HTML.
 
+### Where the API key is kept
+
+The preview runs the code of the project on the origin of the editor, so that code can read everything a script of the page can read. The two builds therefore treat the key differently:
+
+- **Next.js app.** The page sends the key once to `src/app/api/agent/key`, which puts it in an `HttpOnly`, `SameSite=Strict` cookie. The agent sends its requests to `src/app/api/agent/chat/completions`, and that route adds the key and forwards them to OpenRouter. No script can read the key. A script of the page can still make the route send a completion request while the cookie exists, which costs credits, and no other endpoint of OpenRouter is forwarded. Both routes reject requests from other sites.
+- **[Static export](#static-export).** There is no server. The key is saved in the `localStorage` of the browser and sent to OpenRouter as a header of the requests the browser makes. Every script of the same origin can read it, including the project code that the preview runs.
+
+`AGENT_USES_PROXY` in `src/features/agent/proxy.ts` selects between the two, from `NEXT_PUBLIC_AGENT_PROXY` in `next.config.mjs`. Set it to `""` there to let the Next.js app call OpenRouter from the browser as well. `openAgentSession()` takes `apiKey: null` for the proxy and a key for direct requests.
+
 All models are called through OpenRouter's chat completions endpoint (`https://openrouter.ai/api/v1/chat/completions`), which accepts requests from a browser. pi would call the Claude models through OpenRouter's Anthropic-compatible endpoint instead, but that client sends headers that OpenRouter does not allow from another origin, so `pi-session.ts` moves those models to the chat completions endpoint.
 
-`src/features/agent/pi-session.ts` sets up the harness and turns its state into the rows of the conversation, and `src/features/agent/agent-panel.tsx` is the panel. `<Editor>` gets the panel as the `agentPanel` prop, so that only a shell that wants the agent bundles pi. To use another provider, for example `anthropicProvider()` for the Anthropic API, change the provider in `pi-session.ts`; to let visitors use the agent without a key of their own, put a server between the page and the provider that adds the key.
+`src/features/agent/pi-session.ts` sets up the harness and turns its state into the rows of the conversation, and `src/features/agent/agent-panel.tsx` is the panel. `<Editor>` gets the panel as the `agentPanel` prop, so that only a shell that wants the agent bundles pi. To use another provider, for example `anthropicProvider()` for the Anthropic API, change the provider in `pi-session.ts`; to let visitors use the agent without a key of their own, read the key from an environment variable in `src/app/api/agent/chat/completions/route.ts` and put your own authentication in front of it.
 
 ## Known limits
 
@@ -159,7 +168,7 @@ All models are called through OpenRouter's chat completions endpoint (`https://o
 - A store that cannot return the revision of a write has to report all changes of a file in the order it applied them once another program writes to the same file. Without revisions, a late echo that arrives after such a change cannot be told from a new change. The hosts of this template return revisions.
 - If another program inserts an element before the selected layer or wraps it, the layer is deselected. The same goes for a change that makes the composition throw while it renders.
 - The tools that write answer after at most 30 seconds. If the compiler takes longer, the answer is an error although the file was written.
-- The agent panel sends the conversation, the files it reads and the frames it renders to the model provider. An API key that is pasted into a page can be read by every script of that page, so only deploy the editor with scripts you trust.
+- The agent panel sends the conversation, the files it reads and the frames it renders to the model provider. In a static export, the API key can be read by every script of the page, so only deploy the editor with scripts you trust.
 - Projects in the storage of the browser stay in that browser: they are not synced, a link to one does not work for somebody else, and clearing the site data deletes them. A project that is deleted while another tab has it open is not closed there; the next edit in that tab fails to write.
 
 ## Commands

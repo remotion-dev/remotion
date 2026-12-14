@@ -24,6 +24,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "../../components/ui/tooltip";
+import { BASE_PATH } from "../../lib/base-path";
 import { cn } from "../../lib/utils";
 import {
   agentModels,
@@ -32,6 +33,7 @@ import {
   type AgentView,
   openAgentSession,
 } from "./pi-session";
+import { AGENT_PROXY_PATH, AGENT_USES_PROXY } from "./proxy";
 import type { AgentTool } from "./tools";
 
 const SUGGESTIONS = [
@@ -42,6 +44,17 @@ const SUGGESTIONS = [
 
 const KEY_STORAGE = "remotion-vibe-code:openrouter-key";
 const MODEL_STORAGE = "remotion-vibe-code:agent-model";
+const KEY_URL = `${BASE_PATH}${AGENT_PROXY_PATH}/key`;
+
+const storeKeyOnServer = async (key: string) => {
+  const response = await fetch(KEY_URL, {
+    method: "PUT",
+    body: JSON.stringify({ key }),
+  });
+  if (!response.ok) {
+    throw new Error(`Could not store the key (HTTP ${response.status}).`);
+  }
+};
 
 const AgentPanel: React.FC<{
   readonly tools: readonly AgentTool[];
@@ -64,7 +77,7 @@ const AgentPanel: React.FC<{
 
   const sessionRef = useRef(session);
   sessionRef.current = session;
-  const connect = async (apiKey: string) => {
+  const connect = async (apiKey: string | null) => {
     setConnecting(true);
     try {
       setSession(
@@ -84,12 +97,30 @@ const AgentPanel: React.FC<{
   const connectRef = useRef(connect);
   connectRef.current = connect;
   useEffect(() => {
-    const stored = localStorage.getItem(KEY_STORAGE);
-    if (stored) {
-      connectRef.current(stored).catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : String(err));
-      });
-    }
+    const restore = async () => {
+      const stored = localStorage.getItem(KEY_STORAGE);
+      if (!AGENT_USES_PROXY) {
+        if (stored) {
+          await connectRef.current(stored);
+        }
+
+        return;
+      }
+
+      if (stored) {
+        await storeKeyOnServer(stored);
+        localStorage.removeItem(KEY_STORAGE);
+      }
+
+      const response = await fetch(KEY_URL);
+      if (((await response.json()) as { stored: boolean }).stored) {
+        await connectRef.current(null);
+      }
+    };
+
+    restore().catch((err: unknown) => {
+      setError(err instanceof Error ? err.message : String(err));
+    });
 
     return () => {
       sessionRef.current?.close().catch(() => undefined);
@@ -165,8 +196,10 @@ const AgentPanel: React.FC<{
                     setView({ items: [], busy: false });
                     run(async () => {
                       await session.forget();
-                      const stored = localStorage.getItem(KEY_STORAGE);
-                      if (stored) {
+                      const stored = AGENT_USES_PROXY
+                        ? null
+                        : localStorage.getItem(KEY_STORAGE);
+                      if (AGENT_USES_PROXY || stored) {
                         await connect(stored);
                       } else {
                         setSession(null);
@@ -189,7 +222,13 @@ const AgentPanel: React.FC<{
                     localStorage.removeItem(KEY_STORAGE);
                     setSession(null);
                     setView({ items: [], busy: false });
-                    run(() => session.forget());
+                    run(async () => {
+                      if (AGENT_USES_PROXY) {
+                        await fetch(KEY_URL, { method: "DELETE" });
+                      }
+
+                      await session.forget();
+                    });
                   }}
                 >
                   <LogOutIcon />
@@ -376,8 +415,14 @@ const AgentPanel: React.FC<{
             }
 
             run(async () => {
-              await connect(apiKey);
-              localStorage.setItem(KEY_STORAGE, apiKey);
+              if (AGENT_USES_PROXY) {
+                await storeKeyOnServer(apiKey);
+                await connect(null);
+              } else {
+                await connect(apiKey);
+                localStorage.setItem(KEY_STORAGE, apiKey);
+              }
+
               setKey("");
             });
           }}
@@ -394,9 +439,9 @@ const AgentPanel: React.FC<{
             onChange={(event) => setKey(event.target.value)}
           />
           <p className="text-muted-foreground text-xs/5 text-pretty">
-            The agent runs in this tab and sends requests straight to
-            OpenRouter, billed to your account. The key and the conversation are
-            stored in this browser only.
+            {AGENT_USES_PROXY
+              ? "The agent runs in this tab. The server of this editor keeps the key in a cookie that scripts cannot read and adds it to the requests to OpenRouter, billed to your account. The conversation is stored in this browser only."
+              : "The agent runs in this tab and sends requests straight to OpenRouter, billed to your account. The key and the conversation are stored in this browser only."}
           </p>
           <Button
             type="submit"
