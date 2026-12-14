@@ -1,4 +1,8 @@
-import {EditorInternals} from '@remotion/sdk';
+import {
+	EditorInternals,
+	type TimelineSequenceTimingLimits,
+	type TimelineTrimLimitReason,
+} from '@remotion/sdk';
 import {stringifySequenceSubscriptionKey} from '@remotion/studio-shared';
 import React, {
 	useCallback,
@@ -32,7 +36,10 @@ import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled'
 import {isPointerSessionRelease} from '../../helpers/pointer-session';
 import {startThresholdPointerSession} from '../../helpers/start-threshold-pointer-session';
 import {TIMELINE_PADDING} from '../../helpers/timeline-layout';
-import {getCachedMediaMetadata} from '../../helpers/use-media-metadata';
+import {
+	getCachedMediaDurationInSeconds,
+	getCachedMediaMetadata,
+} from '../../helpers/use-media-metadata';
 import {EditorSnappingContext} from '../../state/editor-snapping';
 import {createCanvasDragPreview} from '../canvas-drag-preview';
 import {
@@ -56,24 +63,12 @@ import {
 	type TimelineSequenceEffectKeyframeDragTarget,
 	type TimelineSequenceKeyframeDragTarget,
 } from './get-keyframed-sequence-drag-targets';
-import {getTimelineSequenceNaturalDuration} from './get-timeline-sequence-natural-duration';
-import {
-	getTransitionSeriesDurationLimits,
-	getTrimPlaybackRate,
-	getEffectiveSequenceTimingValues,
-	getTimelineSequenceTimingLimits,
-} from './get-timeline-sequence-timing-limits';
 import {getTimelineTransitionNeighbors} from './get-timeline-transition-neighbors';
 import {
 	TIMELINE_TRIM_HANDLE_WIDTH,
 	type getTimelineTrimHandleLayout,
 } from './get-timeline-trim-handle-layout';
 import {type SaveSequencePropChange} from './save-sequence-prop';
-import {
-	getTimelineTrimLimitReason,
-	getVisibleTimelineTrimLimitReason,
-	type TimelineTrimLimitReason,
-} from './timeline-trim-limit-reason';
 import {useTimelineKeyframeDragState} from './TimelineKeyframeDragState';
 import {
 	getTimelineSequenceSelectionKey,
@@ -91,7 +86,16 @@ import {
 } from './TimelineTrimTooltip';
 import {createTrackMove} from './track-drop';
 
-const {sortItemsByCommitOrder} = EditorInternals;
+const {
+	getEffectiveSequenceTimingValues,
+	getTimelineSequenceNaturalDuration,
+	getTimelineSequenceTimingLimits,
+	getTimelineTrimLimitReason,
+	getTransitionSeriesDurationLimits,
+	getTrimPlaybackRate,
+	getVisibleTimelineTrimLimitReason,
+	sortItemsByCommitOrder,
+} = EditorInternals;
 
 const timelineSequenceEdgeDragThresholdPx = 4;
 export const timelineSequenceFromDragSnapThresholdPx = 10;
@@ -279,9 +283,7 @@ export type TimelineSequenceLeftEdgeDragTarget = {
 		readonly adjustDuration: boolean;
 		readonly requiresExplicitDuration: boolean;
 	} | null;
-	readonly timingLimits: ReturnType<
-		typeof getTimelineSequenceTimingLimits
-	> | null;
+	readonly timingLimits: TimelineSequenceTimingLimits | null;
 	readonly schema: InteractivitySchema;
 };
 
@@ -1113,6 +1115,7 @@ export const getTimelineSequenceDurationDragTargets = ({
 			}
 
 			const timingLimits = getTimelineSequenceTimingLimits({
+				getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
 				propStatuses,
 				movingSequenceIds: null,
 				track,
@@ -1405,6 +1408,7 @@ export const getTimelineSequenceLeftEdgeDragTargets = ({
 						track.keyframePlaybackRate
 					: 0;
 			const timingLimits = getTimelineSequenceTimingLimits({
+				getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
 				propStatuses,
 				movingSequenceIds: null,
 				track,
@@ -1682,6 +1686,7 @@ export const getTimelineSequenceRollingEditTargets = ({
 				rollingDuration: incoming,
 				sourceOnlyLimits: null,
 				timingLimits: getTimelineSequenceTimingLimits({
+					getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
 					track: next,
 					tracks,
 					sequences,
@@ -1775,6 +1780,7 @@ export const getTimelineSequenceRollingEditTargets = ({
 		rightTrack.sequence.id,
 	]);
 	const leftLimits = getTimelineSequenceTimingLimits({
+		getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
 		track: leftTrack,
 		tracks,
 		sequences,
@@ -1822,6 +1828,7 @@ export const getTimelineSequenceRollingEditTargets = ({
 				),
 			},
 			timingLimits: getTimelineSequenceTimingLimits({
+				getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
 				track: rightTrack,
 				tracks,
 				sequences,
@@ -1989,6 +1996,7 @@ export const getTimelineSequenceFromDragTargets = ({
 			)!;
 			const parentPlaybackRate = track.keyframePlaybackRate;
 			const timingLimits = getTimelineSequenceTimingLimits({
+				getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
 				propStatuses,
 				track,
 				tracks,

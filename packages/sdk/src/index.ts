@@ -40,6 +40,8 @@ export {
 	getEditorSequenceReorderInsertionIndex,
 	getEditorSequenceReorderSelection,
 } from './sequence-reorder';
+export {getEditorSequenceTimingLimits} from './sequence-timing-limits';
+export type {EditorSequenceTimingLimits} from './sequence-timing-limits';
 export type {
 	SequenceNodePathInfo,
 	TimelineTrackData,
@@ -126,4 +128,6 @@ export type {
 	CanvasOutlineTranslateSession,
 	CanvasOutlineTranslateTarget,
 	SetEditorOptimisticValues,
+	TimelineSequenceTimingLimits,
+	TimelineTrimLimitReason,
 } from './editor-internals';

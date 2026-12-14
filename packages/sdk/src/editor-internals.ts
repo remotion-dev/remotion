@@ -164,3 +164,16 @@ export type {
 	CanvasOutlineTranslateTarget,
 	SetEditorOptimisticValues,
 } from './outline-translate-drag';
+export {getTimelineSequenceNaturalDuration} from './get-timeline-sequence-natural-duration';
+export {
+	getEffectiveSequenceTimingValues,
+	getTimelineSequenceTimingLimits,
+	getTransitionSeriesDurationLimits,
+	getTrimPlaybackRate,
+} from './get-timeline-sequence-timing-limits';
+export type {TimelineSequenceTimingLimits} from './get-timeline-sequence-timing-limits';
+export {
+	getTimelineTrimLimitReason,
+	getVisibleTimelineTrimLimitReason,
+} from './timeline-trim-limit-reason';
+export type {TimelineTrimLimitReason} from './timeline-trim-limit-reason';

@@ -58,6 +58,10 @@ export const TableOfContents: React.FC = () => {
 					<strong>getEditorSequenceReorderInsertionIndex()</strong>
 					<div>Locate a group drop in the sibling list</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/get-editor-sequence-timing-limits">
+					<strong>getEditorSequenceTimingLimits()</strong>
+					<div>Get how far a layer can be moved and trimmed</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-markers">
 					<strong>getEditorMarkers()</strong>
 					<div>List the markers of the mounted composition</div>

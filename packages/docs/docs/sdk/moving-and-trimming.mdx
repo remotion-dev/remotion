@@ -81,47 +81,58 @@ Do not offer the gesture in these cases, see [Which actions a layer allows](/doc
 
 ## Limits
 
-The SDK does not stop a user from moving or trimming a layer too far, for example past the end of the composition. Limit the distance of the drag before previewing and saving it.
+The SDK does not stop a user from moving or trimming a layer too far, for example past the end of the composition. [`getEditorSequenceTimingLimits()`](/docs/sdk/get-editor-sequence-timing-limits) returns the allowed range of each prop. Limit the values of a gesture to it before previewing and saving them.
 
-| Limit                               | Where to read it                                                                                                          |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| The composition                     | `0` and the `durationInFrames` of the composition                                                                         |
-| The enclosing layer                 | `track.parentVisibleStart` and `track.parentVisibleEnd`. For a layer at the top level they are `0` and `null`.            |
-| The neighbours in the same row      | The layers with the same `track.sequence.timelineTrack.id`, see [Rows of a timeline](/docs/sdk/layers#rows-of-a-timeline) |
-| The length of a video or audio file | Not known to the SDK, see [below](#the-length-of-the-media)                                                               |
+| Limit                               | How it is known                                                                                                          |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| The composition                     | `compositionDurationInFrames`                                                                                            |
+| The enclosing layer                 | `track.parentVisibleStart` and `track.parentVisibleEnd`. For a layer at the top level they are `0` and `null`.           |
+| The neighbours in the same row      | The clips with the same `track.sequence.timelineTrack.id`, see [Rows of a timeline](/docs/sdk/layers#rows-of-a-timeline) |
+| The length of a video or audio file | `getMediaDurationInSeconds()`, see [below](#the-length-of-the-media)                                                     |
 
-This function returns how many frames a layer can be moved to the left and to the right, limited by the composition and the enclosing layer. `track.sequence.from` and `track.sequence.duration` are the frames of the composition in which the layer is visible.
+This function limits the `from` prop of a layer that is being moved.
 
-```ts twoslash title="get-move-range.ts"
+```ts twoslash title="clamp-move.ts"
 // @moduleResolution: bundler
-import type {TimelineTrackData} from '@remotion/sdk';
+import type {EditorController, EditorSequencePropStatusResolver, TimelineTrackData} from '@remotion/sdk';
+declare const controller: EditorController;
+declare const getSequencePropStatuses: EditorSequencePropStatusResolver;
+declare const mediaDurations: Map<string, number>;
+// ---cut---
+import {getEditorSequenceTimingLimits} from '@remotion/sdk';
 
-export const getMoveRange = (track: TimelineTrackData, compositionDurationInFrames: number) => {
-  const start = track.sequence.from;
-  const end = start + track.sequence.duration;
+// `from` is the value that a drag asks for
+export const clampFrom = (track: TimelineTrackData, from: number, compositionDurationInFrames: number) => {
+  const limits = getEditorSequenceTimingLimits({
+    track,
+    tracks: controller.timeline.getSnapshot(),
+    sequences: controller.timeline.getSequences(),
+    compositionDurationInFrames,
+    movingSequenceIds: null,
+    getSequencePropStatuses,
+    getMediaDurationInSeconds: (src) => mediaDurations.get(src) ?? null,
+  });
+  if (!limits) {
+    return from;
+  }
 
-  const earliestStart = track.parentVisibleStart;
-  const latestEnd = Math.min(compositionDurationInFrames, track.parentVisibleEnd ?? Infinity);
-
-  return {
-    minDelta: earliestStart - start,
-    maxDelta: latestEnd - end,
-  };
+  return Math.max(limits.minimumFrom, Math.min(limits.maximumFrom, from));
 };
 ```
 
-- The same bounds apply to trimming: the start of a layer stays at or after `earliestStart`, its end at or before `latestEnd`.
-- To stop a layer at its neighbours, also limit the range by the end of the layer before it and the start of the layer after it in the same row.
-- The range is in frames of the composition. If the layer or a layer around it has a `playbackRate` other than `1`, one frame of the composition is not one frame of the layer, and the distance has to be converted.
+- Trimming the end is limited in the same way by `minimumDuration` and `maximumDuration`. They are in frames of the enclosing layer; multiply them by `limits.playbackRate` to get the range of the `durationInFrames` prop.
+- Trimming the start moves `from`, so `minimumFrom` applies to it as well.
+- `getSequencePropStatuses` is the resolver that [`<Canvas>`](/docs/sdk/canvas#getsequencepropstatuses) also accepts.
 
 ### The length of the media
 
-A video or audio layer cannot show more than its file contains, but the SDK does not know how long the file is. Read the duration of `track.sequence.src` yourself, for example with [Mediabunny](/docs/mediabunny/metadata), and multiply it by the frame rate of the composition.
+A video or audio layer cannot show more than its file contains, but the SDK does not know how long the file is. Read the duration of `track.sequence.src` yourself, for example with [Mediabunny](/docs/mediabunny/metadata), and return it in seconds from `getMediaDurationInSeconds()`.
 
-Then keep `trimBefore + durationInFrames` at or below this number of frames, and `trimBefore` at or above `0`. This limit does not apply to a layer that loops.
+While the function returns `null`, the end of the file does not limit the layer. This limit does not apply to a layer that loops.
 
 ## See also
 
+- [`getEditorSequenceTimingLimits()`](/docs/sdk/get-editor-sequence-timing-limits)
 - [Layers](/docs/sdk/layers)
 - [Turning changes into code](/docs/sdk/applying-changes)
 - [Optimistic updates](/docs/sdk/optimistic-updates)

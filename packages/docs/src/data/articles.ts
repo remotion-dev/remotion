@@ -8318,6 +8318,15 @@ export const articles = [
 		slug: 'sdk/get-editor-sequence-source-location',
 	},
 	{
+		id: 'sdk/get-editor-sequence-timing-limits',
+		title: 'getEditorSequenceTimingLimits()',
+		relativePath: 'docs/sdk/get-editor-sequence-timing-limits.mdx',
+		compId: 'articles-docs-sdk-get-editor-sequence-timing-limits',
+		crumb: '@remotion/sdk',
+		noAi: false,
+		slug: 'sdk/get-editor-sequence-timing-limits',
+	},
+	{
 		id: 'sdk/index',
 		title: '@remotion/sdk',
 		relativePath: 'docs/sdk/index.mdx',
