@@ -1017,7 +1017,13 @@ export const Timeline: React.FC = () => {
             hiddenStart +
               Math.max(
                 0,
-                sourceDuration / limits.playbackRate - limits.minimumDuration,
+                Math.min(
+                  sourceDuration,
+                  visibleSourceDuration,
+                  (durationInFrames - layer.track.cascadedStart) * playbackRate,
+                ) /
+                  limits.playbackRate -
+                  limits.minimumDuration,
               ),
             hiddenStart + deltaFrames * parentPlaybackRate,
           ),
