@@ -168,12 +168,6 @@ beforeEach(() => {
 	Internals.OptimisticEffects.clear();
 });
 
-const {
-	isCascadingSequence,
-	isTimelineSequenceDurationDraggable,
-	isTimelineSequenceLeftEdgeDraggable,
-} = EditorInternals;
-
 const makeKey = (
 	nodePath: SequenceNodePath,
 	effectKeys: string[][] = [],
@@ -2206,7 +2200,6 @@ test('Timeline duration drag supports interactive video clips', () => {
 		duration: 78,
 	});
 
-	expect(isTimelineSequenceDurationDraggable(video)).toBe(true);
 	const sequences = [video];
 	expect(
 		getTimelineSequenceDurationDragTargets({
@@ -2360,7 +2353,6 @@ test('Looping timeline items cannot be resized or split', () => {
 		nodePathInfo,
 	};
 
-	expect(isTimelineSequenceDurationDraggable(loopedSequence)).toBe(false);
 	const loopedVideo = {
 		...loopedSequence,
 		type: 'video',
@@ -2579,7 +2571,6 @@ test('Timeline duration drag trims audio and video without an explicit duration'
 			timelineDurationInFrames: 1000,
 		});
 
-		expect(isTimelineSequenceDurationDraggable(media)).toBe(true);
 		expect(targets?.[0].initialDuration).toBe(70);
 		expect(targets?.[0].maximumDuration).toBe(77);
 		expect(
@@ -2645,42 +2636,6 @@ test('Timeline duration drag waits for an effective implicit media duration', ()
 			timelineDurationInFrames: 1000,
 		}),
 	).toBe(null);
-});
-
-test('Timeline duration drag supports interactive cascading sequence rows', () => {
-	const baseSequence = makeTimelineSequence({
-		schema: Internals.baseSchema,
-		duration: 78,
-	});
-	const seriesSequence = {
-		...baseSequence,
-		isInsideSeries: true,
-		controls: {
-			...baseSequence.controls!,
-			componentIdentity: 'dev.remotion.remotion.Series.Sequence',
-		},
-	} satisfies TSequence;
-
-	expect(isTimelineSequenceDurationDraggable(seriesSequence)).toBe(true);
-	expect(isCascadingSequence(seriesSequence)).toBe(true);
-	expect(isTimelineSequenceLeftEdgeDraggable(seriesSequence)).toBe(true);
-
-	const transitionSeriesSequence = {
-		...baseSequence,
-		isInsideSeries: true,
-		controls: {
-			...baseSequence.controls!,
-			componentIdentity: 'dev.remotion.transitions.TransitionSeries.Sequence',
-		},
-	} satisfies TSequence;
-
-	expect(isTimelineSequenceDurationDraggable(transitionSeriesSequence)).toBe(
-		true,
-	);
-	expect(isCascadingSequence(transitionSeriesSequence)).toBe(true);
-	expect(isTimelineSequenceLeftEdgeDraggable(transitionSeriesSequence)).toBe(
-		true,
-	);
 });
 
 test('Timeline duration drag clamps each selected sequence to one frame', () => {

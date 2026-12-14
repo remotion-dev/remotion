@@ -1416,10 +1416,6 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 
 		return volumeStatus?.status === 'keyframed' ? volumeStatus : null;
 	}, [nodePath, propStatuses, volumeDragOverride, volumeKeyframeRanges]);
-	const durationCanUpdate = Boolean(
-		isStudioInteractivityEnabled() &&
-		propStatusesForOverride?.durationInFrames?.status === 'static',
-	);
 	const sequenceActions = getEditorSequenceActions({
 		track: {sequence: s, nodePathInfo},
 		propStatuses: propStatusesForOverride ?? null,
@@ -1890,13 +1886,11 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			? ('Computed value' as const)
 			: null;
 	const showLeftEdgeDragHandle =
-		isTimelineSequenceLeftEdgeDraggable(s) &&
-		nodePath !== null &&
 		validatedLocation !== null &&
-		((isCascadingSequence(s)
-			? durationCanUpdate && trimBeforeCanUpdate
-			: fromCanUpdate && durationCanUpdate && trimBeforeCanUpdate) ||
-			leftTrimBlockedReason !== null);
+		((isStudioInteractivityEnabled() && sequenceActions.canTrimStart) ||
+			(isTimelineSequenceLeftEdgeDraggable(s) &&
+				nodePath !== null &&
+				leftTrimBlockedReason !== null));
 	const canRoll = (previous: TSequence | null, next: TSequence | null) => {
 		if (!previewInteractive || !previous || !next) return false;
 		return [previous, next].every((sequence) => {

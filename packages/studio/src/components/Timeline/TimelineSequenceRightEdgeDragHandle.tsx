@@ -1293,19 +1293,23 @@ export const getTimelineSequenceLeftEdgeDragTargets = ({
 			}
 		}
 
-		const positionField = isCascadingSequence(originalSequence) ? null : 'from';
 		if (
-			(!ripplePrevious &&
-				!trimBeforeOnly &&
-				positionField === 'from' &&
-				!canUpdateFrom({propStatuses, nodePath})) ||
-			(!ripplePrevious &&
-				!trimBeforeOnly &&
-				!canUpdateDurationInFrames({propStatuses, nodePath})) ||
-			(!ripplePrevious && !canUpdateTrimBefore({propStatuses, nodePath}))
+			!ripplePrevious &&
+			!(trimBeforeOnly
+				? canUpdateTrimBefore({propStatuses, nodePath})
+				: getEditorSequenceActions({
+						track: {
+							sequence: originalSequence,
+							nodePathInfo: track.nodePathInfo,
+						},
+						propStatuses:
+							Internals.getPropStatusesCtx(propStatuses, nodePath) ?? null,
+					}).canTrimStart)
 		) {
 			return null;
 		}
+
+		const positionField = isCascadingSequence(originalSequence) ? null : 'from';
 
 		const {controls} = originalSequence;
 		if (!controls) {

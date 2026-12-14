@@ -73,10 +73,10 @@ A trim works the same way with the props of the table above. Pass all props of o
 
 ## Layers that cannot be moved or trimmed
 
-Do not offer the gesture in these cases, see [Which actions a layer allows](/docs/sdk/layers#which-actions-a-layer-allows):
+[`getEditorSequenceActions()`](/docs/sdk/get-editor-sequence-actions) reports whether a layer can be moved or trimmed. Only offer a gesture if `canMove`, `canTrimStart` or `canTrimEnd` is `true` for it. A gesture is not possible for example if:
 
 - The layer is not linked to its source code.
-- `from` and `durationInFrames` are not in the schema of the layer.
+- The layer is a [`<Track>`](/docs/track).
 - The prop is computed in the source code, for example `from={offset * 2}`. `updateNodeProps()` cannot change it, and the user has to edit the code.
 
 ## Limits
@@ -123,6 +123,7 @@ Then keep `trimBefore + durationInFrames` at or below this number of frames, and
 ## See also
 
 - [Layers](/docs/sdk/layers)
+- [`getEditorSequenceActions()`](/docs/sdk/get-editor-sequence-actions)
 - [Turning changes into code](/docs/sdk/applying-changes)
 - [Optimistic updates](/docs/sdk/optimistic-updates)
 - [Getting metadata from a video](/docs/mediabunny/metadata)

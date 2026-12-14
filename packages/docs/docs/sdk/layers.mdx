@@ -91,10 +91,10 @@ Several layers can come from one JSX element, for example from a `.map()` loop. 
 
 ```ts twoslash title="layer-actions.ts"
 // @moduleResolution: bundler
-import type {CanUpdateSequencePropStatus} from 'remotion';
+import type {CanUpdateSequencePropSource} from 'remotion';
 import type {TimelineTrackData} from '@remotion/sdk';
 declare const track: TimelineTrackData;
-declare const propStatuses: Record<string, CanUpdateSequencePropStatus> | null;
+declare const propStatuses: Record<string, CanUpdateSequencePropSource> | null;
 // ---cut---
 import {getEditorSequenceActions} from '@remotion/sdk';
 

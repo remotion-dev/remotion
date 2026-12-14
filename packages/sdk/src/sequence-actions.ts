@@ -1,4 +1,4 @@
-import type {CanUpdateSequencePropStatus, TSequence} from 'remotion';
+import type {CanUpdateSequencePropSource, TSequence} from 'remotion';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 
 export type EditorSequenceActions = {
@@ -59,7 +59,7 @@ export const getEditorSequenceActions = ({
 		readonly nodePathInfo: SequenceNodePathInfo | null;
 	};
 	readonly propStatuses: Readonly<
-		Record<string, CanUpdateSequencePropStatus>
+		Record<string, CanUpdateSequencePropSource>
 	> | null;
 }): EditorSequenceActions => {
 	const {sequence, nodePathInfo} = track;
