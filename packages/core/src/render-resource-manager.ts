@@ -20,7 +20,7 @@ export type RenderResourceManager = {
 };
 
 export const makeRenderResourceManager = (
-	isSparseFrameRender = false,
+	isSparseFrameRender: boolean,
 ): RenderResourceManager => {
 	const resources = new Map<string, RenderResource<unknown>>();
 	let disposed = false;
