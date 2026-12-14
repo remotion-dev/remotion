@@ -452,7 +452,12 @@ export class MediaPlayer {
 	): void {
 		if (this.tagType !== 'video') return;
 		const previous = this.initialVideoTarget;
-		const current = previous ?? this;
+		const current = previous ?? {
+			trimBefore: this.trimBefore,
+			trimAfter: this.trimAfter,
+			playbackRate: this.playbackRate,
+			loop: this.loop,
+		};
 		const sameTiming =
 			current.trimBefore === timing.trimBefore &&
 			current.trimAfter === timing.trimAfter &&
