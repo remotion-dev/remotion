@@ -177,6 +177,7 @@ export const processNode = async ({
 
 		if (precompositing.needs3DTransformViaWebGL) {
 			const tentativePrecomposeRect = getPrecomposeRectFor3DTransform({
+				onlyRoot: preserve3d,
 				element,
 				parentRect,
 				matrix: totalMatrix,
