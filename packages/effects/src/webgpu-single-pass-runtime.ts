@@ -388,6 +388,9 @@ export const applyWebGpuSinglePass = (
 			],
 		});
 
+	// Keep the input precision even when the next effect only samples the canvas.
+	const writePrecise =
+		variant === 'float' && link?.needsPreciseOutput !== false;
 	const sourceFormat = float ? 'rgba16float' : 'rgba8unorm';
 	if (
 		!upstream &&
@@ -402,7 +405,7 @@ export const applyWebGpuSinglePass = (
 
 	if (
 		resources.precise &&
-		(!float ||
+		(!writePrecise ||
 			resources.precise.width !== target.width ||
 			resources.precise.height !== target.height)
 	) {
@@ -416,7 +419,7 @@ export const applyWebGpuSinglePass = (
 	const validationLink =
 		float &&
 		((upstream ? upstreamBindGroup === null : resources.source === null) ||
-			(variant === 'float' &&
+			(writePrecise &&
 				(resources.precise === null || !resources.pipelines.has('float'))) ||
 			!resources.pipelines.has(canvasVariant))
 			? link
@@ -505,7 +508,7 @@ export const applyWebGpuSinglePass = (
 			pass.end();
 		};
 
-		if (variant === 'float' && link) {
+		if (writePrecise && link) {
 			if (!resources.precise) {
 				const texture = device.createTexture({
 					size: [target.width, target.height],

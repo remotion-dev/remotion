@@ -80,6 +80,7 @@ export const blur = createEffect<BlurParams>({
 			BlurParams,
 			WebGpuMultipassState
 		>({
+			readsCanvasOnly: true,
 			setup: (target) => setupWebGpuMultipass(target, 'blur'),
 			apply: ({source, width, height, params, state, gpuDevice}) => {
 				if (!gpuDevice)
