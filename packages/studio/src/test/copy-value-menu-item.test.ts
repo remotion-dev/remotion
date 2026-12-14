@@ -1,9 +1,7 @@
 import {describe, expect, test} from 'bun:test';
 import type {CanUpdateSequencePropStatusKeyframed} from 'remotion';
-import {
-	formatValueForClipboard,
-	getPropValueAtFrame,
-} from '../components/Timeline/get-copy-value-menu-item';
+import {formatValueForClipboard} from '../components/Timeline/get-copy-value-menu-item';
+import {getPropValueAtFrame} from '../components/Timeline/get-timeline-prop-value';
 
 const keyframed: CanUpdateSequencePropStatusKeyframed = {
 	status: 'keyframed',
@@ -78,6 +76,7 @@ describe('getPropValueAtFrame()', () => {
 		expect(
 			at({propStatus: keyframed, displayFrame: 15, keyframeDisplayOffset: 10}),
 		).toBe(0.5);
+		expect(at({propStatus: {...keyframed, keyframes: []}})).toBeUndefined();
 	});
 
 	test('applies the offset of keyframes that are shifted in code', () => {
@@ -89,10 +88,12 @@ describe('getPropValueAtFrame()', () => {
 		).toBe(0.5);
 	});
 
-	test('returns the runtime value of a computed prop', () => {
-		expect(at({propStatus: {status: 'computed'}, runtimeValue: 'red'})).toBe(
-			'red',
-		);
+	test('uses the observed value when the prop or its effect options are computed', () => {
+		for (const propStatus of [{status: 'computed'} as const, null]) {
+			expect(at({propStatus, runtimeValue: 10, defaultValue: 5})).toBe(10);
+			expect(at({propStatus, runtimeValue: null, defaultValue: 5})).toBeNull();
+			expect(at({propStatus, defaultValue: 5})).toBeUndefined();
+		}
 	});
 });
 

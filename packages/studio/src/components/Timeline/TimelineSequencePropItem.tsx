@@ -31,15 +31,13 @@ import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
-import {
-	getCopyValueMenuItem,
-	getPropValueAtFrame,
-} from './get-copy-value-menu-item';
+import {getCopyValueMenuItem} from './get-copy-value-menu-item';
 import {getSequencePropResetChanges} from './get-sequence-prop-reset-changes';
 import {
 	getKeyframeDisplayOffset,
 	getKeyframeSourceFrame,
 } from './get-timeline-keyframes';
+import {getPropValueAtFrame} from './get-timeline-prop-value';
 import {getCurrentFrame} from './imperative-state';
 import {saveSequencePropsWithResult} from './save-sequence-prop';
 import {isTimelineFieldStacked} from './timeline-field-row-layout';
@@ -928,26 +926,24 @@ export const TimelineSequencePropItem: React.FC<{
 		}
 
 		return [
-			getCopyValueMenuItem({
-				getValue: () =>
-					propStatus === null
-						? undefined
-						: getPropValueAtFrame({
-								propStatus,
-								dragOverrideValue,
-								defaultValue: getSequenceFieldDefaultValue({
-									field,
-									defaultPremountInSeconds,
-									fps,
-								}),
-								runtimeValue: runtimeValueStore?.getSnapshot()[field.key],
-								displayFrame: getCurrentFrame(),
-								keyframeDisplayOffset,
-								keyframePlaybackRate,
-							}),
-			}),
 			getCopyContextForAgentsMenuItem({
 				contextForAgents: getContextForAgents,
+			}),
+			getCopyValueMenuItem({
+				getValue: () =>
+					getPropValueAtFrame({
+						propStatus,
+						dragOverrideValue,
+						defaultValue: getSequenceFieldDefaultValue({
+							field,
+							defaultPremountInSeconds,
+							fps,
+						}),
+						runtimeValue: runtimeValueStore?.getSnapshot()[field.key],
+						displayFrame: getCurrentFrame(),
+						keyframeDisplayOffset,
+						keyframePlaybackRate,
+					}),
 			}),
 			{
 				type: 'divider',

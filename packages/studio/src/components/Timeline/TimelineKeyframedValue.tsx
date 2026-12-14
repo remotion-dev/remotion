@@ -13,6 +13,7 @@ import type {
 	TimelineFieldOnSave,
 } from '../../helpers/timeline-layout';
 import {getKeyframeLocalFrame} from './get-timeline-keyframes';
+import {getTimelineKeyframedValueAtSourceFrame} from './get-timeline-prop-value';
 import {roundToDecimalPlaces} from './timeline-field-utils';
 import {TimelineFieldValue} from './TimelineSchemaField';
 
@@ -40,12 +41,7 @@ export const TimelineKeyframedValue: React.FC<{
 	scaleLockNodePath,
 }) => {
 	const computedValue = useMemo(() => {
-		if (!Number.isFinite(sourceFrame)) return null;
-		const raw = Internals.interpolateKeyframedStatus({
-			forceSpringAllowTail: false,
-			frame: sourceFrame,
-			status: propStatus,
-		});
+		const raw = getTimelineKeyframedValueAtSourceFrame(propStatus, sourceFrame);
 		if (typeof raw === 'number') {
 			return roundToDecimalPlaces(raw, 2);
 		}
