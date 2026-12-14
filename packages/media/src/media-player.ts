@@ -79,7 +79,7 @@ export class MediaPlayer {
 	private isPostmounting: boolean;
 	private lastRequestedTime = 0;
 	private lastTimelineSeek: Exclude<MediaSeekIntent, 'discontinuity'> = null;
-	private satisfiedSeekRevision: number | null = null;
+	private satisfiedSeekRevision = 0;
 	private seekRevision = 0;
 	private loop = false;
 	private fps: number;
@@ -621,12 +621,17 @@ export class MediaPlayer {
 	private seekToWithQueue = async (
 		newTime: number,
 		unloopedNewTime: number,
-		intent: MediaSeekIntent,
+		continuesPlayback: boolean,
 	) => {
 		const nonce = this.nonceManager.createAsyncOperation();
 		this.videoIteratorManager?.cancelStaleEffect(false);
 		const seek = this.seekPromiseChain.then(() =>
-			this.seekToDoNotCallDirectly(newTime, unloopedNewTime, nonce, intent),
+			this.seekToDoNotCallDirectly(
+				newTime,
+				unloopedNewTime,
+				nonce,
+				continuesPlayback,
+			),
 		);
 		this.seekPromiseChain = seek;
 		await seek;
@@ -672,8 +677,9 @@ export class MediaPlayer {
 			this.seekRevision++;
 		} else {
 			if (
-				intent !== null &&
-				intent.revision !== this.lastTimelineSeek?.revision
+				intent === null
+					? !continuesPlayback
+					: intent.revision !== this.lastTimelineSeek?.revision
 			) {
 				this.seekRevision++;
 			}
@@ -681,14 +687,14 @@ export class MediaPlayer {
 			this.lastTimelineSeek = intent;
 		}
 
-		await this.seekToWithQueue(newTime, time, intent);
+		await this.seekToWithQueue(newTime, time, continuesPlayback);
 	}
 
 	private async seekToDoNotCallDirectly(
 		newTime: number,
 		unloopedNewTime: number,
 		nonce: Nonce,
-		intent: MediaSeekIntent,
+		continuesPlayback: boolean,
 	): Promise<void> {
 		if (nonce.isStale() || this.terminalError || this.isDisposalError()) {
 			return;
@@ -719,11 +725,8 @@ export class MediaPlayer {
 					fps: this.fps,
 					isPlaying: this.playing,
 					continuousPlayback:
-						intent === null
-							? null
-							: intent !== 'discontinuity' &&
-								intent.playing &&
-								this.seekRevision === this.satisfiedSeekRevision,
+						continuesPlayback &&
+						this.seekRevision === this.satisfiedSeekRevision,
 					seekRevision: this.seekRevision,
 				}),
 				this.audioIteratorManager?.seek({
@@ -745,8 +748,8 @@ export class MediaPlayer {
 						this.sharedAudioContext!.audioContext.currentTime,
 				}),
 			]);
-			// Superseded work must not consume an explicit seek boundary.
-			if (!nonce.isStale() && intent !== null && intent !== 'discontinuity') {
+			// A tick queued after a superseded seek must still perform that seek.
+			if (!nonce.isStale()) {
 				this.satisfiedSeekRevision = this.seekRevision;
 			}
 		} catch (error) {

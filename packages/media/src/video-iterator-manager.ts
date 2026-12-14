@@ -412,7 +412,7 @@ export const videoIteratorManager = async ({
 		nonce: Nonce;
 		fps: number;
 		isPlaying: boolean;
-		continuousPlayback: boolean | null;
+		continuousPlayback: boolean;
 		seekRevision: number;
 	}) => {
 		const catchUp = isPlaying && getCatchesUp();
@@ -490,17 +490,18 @@ export const videoIteratorManager = async ({
 		try {
 			const result = await iterator
 				.tryToSatisfySeek(newTime, {
-					pendingFrameBehavior: catchUpTarget
-						? 'wait'
-						: (bufferedUntil) => {
-								checkedKeyframe = true;
-								return shouldAdvanceVideoIterator({
-									packetSink,
-									timeResolution,
-									targetTimestamp: newTime,
-									bufferedUntil,
-								});
-							},
+					pendingFrameBehavior:
+						catchUpTarget || continuousPlayback
+							? 'wait'
+							: (bufferedUntil) => {
+									checkedKeyframe = true;
+									return shouldAdvanceVideoIterator({
+										packetSink,
+										timeResolution,
+										targetTimestamp: newTime,
+										bufferedUntil,
+									});
+								},
 					onWait: () => {
 						if (catchUpTarget) {
 							pending.waitedSince ??= performance.now();
@@ -549,7 +550,7 @@ export const videoIteratorManager = async ({
 			}
 
 			if (result.type === 'satisfied') {
-				if (catchUp && !continuousPlayback && checkedKeyframe) {
+				if (catchUp && checkedKeyframe) {
 					// A forward jump in the same GOP caught up on the existing decoder.
 					// Paint on the next tick, when we have the current playhead position.
 					catchUpTarget = {seekRevision, lastTime: newTime};

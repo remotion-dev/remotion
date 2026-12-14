@@ -62,7 +62,7 @@ test('in preview, should properly buffer and draw frames', async (t) => {
 	});
 	await manager.seek({
 		newTime: 0.03,
-		continuousPlayback: null,
+		continuousPlayback: false,
 		nonce: nonceManager.createAsyncOperation(),
 		fps: 30,
 		isPlaying: false,
@@ -70,7 +70,7 @@ test('in preview, should properly buffer and draw frames', async (t) => {
 	});
 	await manager.seek({
 		newTime: 1,
-		continuousPlayback: null,
+		continuousPlayback: false,
 		nonce: nonceManager.createAsyncOperation(),
 		fps: 30,
 		isPlaying: false,
@@ -78,7 +78,7 @@ test('in preview, should properly buffer and draw frames', async (t) => {
 	});
 	await manager.seek({
 		newTime: 2,
-		continuousPlayback: null,
+		continuousPlayback: false,
 		nonce: nonceManager.createAsyncOperation(),
 		fps: 30,
 		isPlaying: false,
@@ -90,7 +90,7 @@ test('in preview, should properly buffer and draw frames', async (t) => {
 
 	await manager.seek({
 		newTime: 4.5,
-		continuousPlayback: null,
+		continuousPlayback: false,
 		nonce: nonceManager.createAsyncOperation(),
 		fps: 30,
 		isPlaying: false,
