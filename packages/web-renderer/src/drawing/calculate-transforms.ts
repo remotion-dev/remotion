@@ -529,10 +529,11 @@ export const calculateTransforms = ({
 		totalMatrix.m23 === 0 &&
 		totalMatrix.b === 0 &&
 		totalMatrix.c === 0 &&
-		totalMatrix.a !== 0 &&
-		totalMatrix.d !== 0 &&
 		Math.min(Math.abs(totalMatrix.a), Math.abs(totalMatrix.d)) <
-			1 / MAX_SCALE_FACTOR;
+			1 / MAX_SCALE_FACTOR &&
+		// Canvas ignores the Z axis. A singular CSS transform must not be
+		// revived by drawing just its two-dimensional projection.
+		Number.isFinite(totalMatrix.inverse().m11);
 	const needs3DTransformViaWebGL = !totalMatrix.is2D && !drawCompressedPlane;
 
 	return {

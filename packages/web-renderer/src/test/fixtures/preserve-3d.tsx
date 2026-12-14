@@ -55,6 +55,15 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 	'compressed planes stay visible along either axis': (
 		<div style={preserve3d}>
 			<div
+				style={box('red', {
+					width: 16384,
+					height: 32,
+					top: 80,
+					transformOrigin: '0 0',
+					transform: 'scale3d(0.0078125, 1, 0)',
+				})}
+			/>
+			<div
 				style={box('navy', {
 					width: 16384,
 					height: 32,
