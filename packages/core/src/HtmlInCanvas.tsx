@@ -2,7 +2,6 @@ import React, {
 	forwardRef,
 	useCallback,
 	useContext,
-	useId,
 	useLayoutEffect,
 	useMemo,
 	useRef,
@@ -522,7 +521,6 @@ const HtmlInCanvasContent = forwardRef<
 		ref,
 	) => {
 		const ancestorPaintState = useContext(HtmlInCanvasAncestorContext);
-		const layoutAnchor = `--remotion-canvas-${useId().replace(/:/g, '-')}`;
 		const inheritedPremountInSeconds = useContext(DefaultPremountContext);
 		const canPremount = useMemo(canPremountInHtmlInCanvas, []);
 		if (ancestorPaintState && !isHtmlInCanvasNestingSupported()) {
@@ -546,6 +544,9 @@ const HtmlInCanvasContent = forwardRef<
 		// parent. Reusing it for both can crash Chromium during raster invalidation.
 		const paintTargetMode =
 			ancestorPaintState || !usesDirectLayoutCanvas ? 'copied' : 'direct';
+		const customPreview =
+			!ancestorPaintState && !isRendering && !usesDirectLayoutCanvas;
+		const refOnOutput = paintTargetMode === 'copied' && !customPreview;
 
 		if (!isHtmlInCanvasSupported()) {
 			cancelRender(new Error(getHtmlInCanvasUnsupportedMessage()));
@@ -591,9 +592,13 @@ const HtmlInCanvasContent = forwardRef<
 			return state;
 		}, [continueRender, delayRender, ancestorPaintState]);
 
-		const setDrawableCanvasRef = useCallback(
+		const setPublicCanvasRef = useCallback(
 			(node: HTMLCanvasElement | null) => {
-				canvas2dRef.current = node;
+				if (refOnOutput) {
+					outputCanvasRef.current = node;
+				} else {
+					canvas2dRef.current = node;
+				}
 
 				if (typeof ref === 'function') {
 					ref(node);
@@ -601,7 +606,7 @@ const HtmlInCanvasContent = forwardRef<
 					(ref as React.RefObject<HTMLCanvasElement | null>).current = node;
 				}
 			},
-			[ref],
+			[ref, refOnOutput],
 		);
 
 		const effectWidth = effectsOutputSize?.width;
@@ -1252,32 +1257,33 @@ const HtmlInCanvasContent = forwardRef<
 			};
 		}, [height, style, width]);
 
-		return (
-			<HtmlInCanvasAncestorContext.Provider value={paintState}>
+		// Apply positioning and transforms once. The drawable owns hit testing and
+		// the forwarded ref, while the bitmap shares its grid cell.
+		const previewLayer: React.CSSProperties = {
+			gridArea: '1 / 1',
+			width: '100%',
+			height: '100%',
+			minWidth: 0,
+			minHeight: 0,
+		};
+		const canvases = (
+			<>
 				<canvas
 					key={paintTargetMode}
-					ref={setDrawableCanvasRef}
+					ref={refOnOutput ? canvas2dRef : setPublicCanvasRef}
 					style={
-						paintTargetMode === 'copied'
-							? {
-									...canvasStyle,
-									position:
-										!isRendering && !ancestorPaintState
-											? canvasStyle.position
-											: 'absolute',
-									anchorName:
-										!isRendering && !ancestorPaintState
-											? layoutAnchor
-											: canvasStyle.anchorName,
-									// Hide the source canvas while keeping its drawable children
-									// visible to captureElementImage. opacity: 0 drops paint records.
-									visibility: 'hidden',
-									pointerEvents:
-										!isRendering && !ancestorPaintState
-											? canvasStyle.pointerEvents
-											: 'none',
-								}
-							: canvasStyle
+						customPreview
+							? {...previewLayer, visibility: 'hidden'}
+							: paintTargetMode === 'copied'
+								? {
+										...canvasStyle,
+										position: 'absolute',
+										// Hide the source canvas while keeping its drawable children
+										// visible to captureElementImage. opacity: 0 drops paint records.
+										visibility: 'hidden',
+										pointerEvents: 'none',
+									}
+								: canvasStyle
 					}
 				>
 					<DefaultPremountContext.Provider
@@ -1299,28 +1305,40 @@ const HtmlInCanvasContent = forwardRef<
 				{paintTargetMode === 'copied' ? (
 					<canvas
 						key="output"
-						ref={outputCanvasRef}
+						ref={refOnOutput ? setPublicCanvasRef : outputCanvasRef}
 						width={canvasWidth}
 						height={canvasHeight}
 						style={
-							!isRendering && !ancestorPaintState
-								? {
-										...canvasStyle,
-										position: 'absolute',
-										positionAnchor: layoutAnchor,
-										inset: 'auto',
-										top: 'anchor(top)',
-										left: 'anchor(left)',
-										width: 'anchor-size(width)',
-										height: 'anchor-size(height)',
-										boxSizing: 'border-box',
-										margin: 0,
-										pointerEvents: 'none',
-									}
+							customPreview
+								? {...previewLayer, pointerEvents: 'none'}
 								: canvasStyle
 						}
 					/>
 				) : null}
+			</>
+		);
+		return (
+			<HtmlInCanvasAncestorContext.Provider value={paintState}>
+				{customPreview ? (
+					<div
+						style={{
+							...canvasStyle,
+							display:
+								canvasStyle.display === 'none'
+									? 'none'
+									: canvasStyle.display &&
+										  !canvasStyle.display.startsWith('inline')
+										? 'grid'
+										: 'inline-grid',
+							gridTemplateColumns: '100%',
+							gridTemplateRows: '100%',
+						}}
+					>
+						{canvases}
+					</div>
+				) : (
+					canvases
+				)}
 			</HtmlInCanvasAncestorContext.Provider>
 		);
 	},
