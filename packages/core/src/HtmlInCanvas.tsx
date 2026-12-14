@@ -1261,10 +1261,14 @@ const HtmlInCanvasContent = forwardRef<
 		// the forwarded ref, while the bitmap shares its grid cell.
 		const previewLayer: React.CSSProperties = {
 			gridArea: '1 / 1',
-			width: '100%',
-			height: '100%',
-			minWidth: 0,
-			minHeight: 0,
+			// Preserve the drawable's logical dimensions even at high pixel density.
+			// Clamp to the shared cell when CSS resizes the preview.
+			width,
+			height,
+			minWidth: '100%',
+			maxWidth: '100%',
+			minHeight: '100%',
+			maxHeight: '100%',
 		};
 		const canvases = (
 			<>
