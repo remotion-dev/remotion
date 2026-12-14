@@ -1,8 +1,8 @@
 import type {SequencePropsSubscriptionKey} from 'remotion';
 
-export const areSequenceNodesJsxSiblings = (
-	source: SequencePropsSubscriptionKey,
-	target: SequencePropsSubscriptionKey,
+export const areEditorSequenceNodesJsxSiblings = (
+	source: Pick<SequencePropsSubscriptionKey, 'absolutePath' | 'nodePath'>,
+	target: Pick<SequencePropsSubscriptionKey, 'absolutePath' | 'nodePath'>,
 ): boolean => {
 	const sourcePath = source.nodePath;
 	const targetPath = target.nodePath;

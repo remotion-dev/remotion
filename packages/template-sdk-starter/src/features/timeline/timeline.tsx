@@ -3,6 +3,7 @@
 import { Internals } from "remotion";
 
 import {
+  areEditorSequenceNodesJsxSiblings,
   editorKeyframeEasingPresets,
   getEditorSelectionItemKey,
   getEditorSequenceReorderInsertionIndex,
@@ -52,12 +53,7 @@ import {
   type KeyframedProp,
   type KeyframeSelectionItem,
 } from "./keyframes";
-import {
-  areSiblingNodes,
-  getLayerLabel,
-  getNodeReference,
-  type Layer,
-} from "../layers/layers";
+import { getLayerLabel, getNodeReference, type Layer } from "../layers/layers";
 import {
   getFieldLabel,
   getLayerSchema,
@@ -660,7 +656,10 @@ export const Timeline: React.FC = () => {
           (sourceLayer) =>
             !sourceLayer?.source ||
             sourceLayer.nodePathInfo.numberOfSequencesWithThisNodePath !== 1 ||
-            !areSiblingNodes(sourceLayer.source, layer.source!),
+            !areEditorSequenceNodesJsxSiblings(
+              sourceLayer.nodePathInfo.sequenceSubscriptionKey,
+              layer.nodePathInfo.sequenceSubscriptionKey,
+            ),
         )
       ) {
         event.preventDefault();
@@ -750,7 +749,11 @@ export const Timeline: React.FC = () => {
 
       const siblings = layers.filter(
         (candidate) =>
-          candidate.source && areSiblingNodes(candidate.source, layer.source!),
+          candidate.source &&
+          areEditorSequenceNodesJsxSiblings(
+            candidate.nodePathInfo.sequenceSubscriptionKey,
+            layer.nodePathInfo.sequenceSubscriptionKey,
+          ),
       );
       const sourceIndexes = reorderDrag.nodes.map((node) =>
         siblings.findIndex(
