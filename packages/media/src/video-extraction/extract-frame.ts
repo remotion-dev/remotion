@@ -1,6 +1,7 @@
 import {Internals, type LogLevel} from 'remotion';
 import type {MediaCache} from '../caches';
 import {getTimeInSeconds} from '../get-time-in-seconds';
+import {snapToTrackTimeResolution} from '../helpers/has-frame-started';
 import type {MediaRequestInit} from '../request-init';
 
 type ExtractFrameResult =
@@ -126,6 +127,25 @@ const extractFrameInternal = async ({
 	// https://discord.com/channels/@me/1127949286789881897/1455728482150518906
 	// Should be able to remove once upgraded to Chrome 145
 	try {
+		// Every ProRes frame is independently decodable. Walking the bank across
+		// gaps can otherwise decode an entire clip for a handful of stills.
+		if (mediaCache.isSparseFrameRender && video.isProRes) {
+			using sample = await video.sampleSink.getSample(
+				snapToTrackTimeResolution(timeInSeconds, video.timeResolution),
+			);
+			// Before the first sample, let the bank clamp to the first visible frame.
+			if (sample) {
+				const durationInSeconds = await sink.getDuration();
+				return {
+					type: 'success',
+					frame: sample.toVideoFrame(),
+					rotation: sample.rotation,
+					flip: sample.flip,
+					durationInSeconds,
+				};
+			}
+		}
+
 		const keyframeBank = await mediaCache.keyframeManager.requestKeyframeBank({
 			videoSampleSink: video.sampleSink,
 			timeResolution: video.timeResolution,

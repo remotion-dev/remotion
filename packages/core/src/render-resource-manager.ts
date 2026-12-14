@@ -7,6 +7,7 @@ type RenderResource<T> = {
 };
 
 export type RenderResourceManager = {
+	readonly isSparseFrameRender: boolean;
 	getOrCreateResource: <T>({
 		key,
 		create,
@@ -18,11 +19,14 @@ export type RenderResourceManager = {
 	dispose: () => void;
 };
 
-export const makeRenderResourceManager = (): RenderResourceManager => {
+export const makeRenderResourceManager = (
+	isSparseFrameRender = false,
+): RenderResourceManager => {
 	const resources = new Map<string, RenderResource<unknown>>();
 	let disposed = false;
 
 	return {
+		isSparseFrameRender,
 		getOrCreateResource: <T>({
 			key,
 			create,
