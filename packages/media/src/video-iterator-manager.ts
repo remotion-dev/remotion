@@ -174,8 +174,8 @@ export const videoIteratorManager = async ({
 
 	// Buffered frames may still have the previous preview size after a resize.
 	// The effect chain overrides these defaults when effectsOutputSize is set.
-	const getFrameEffectState = (frame: WrappedCanvas | null) => {
-		if (!currentMaxCanvasSinkFrameSize || !frame) {
+	const getFrameEffectState = (frame: WrappedCanvas) => {
+		if (!currentMaxCanvasSinkFrameSize) {
 			return getEffectChainState(displayWidth, displayHeight);
 		}
 
@@ -465,6 +465,10 @@ export const videoIteratorManager = async ({
 			currentSeek !== null &&
 			roundTo4Digits(currentSeek) === roundTo4Digits(newTime)
 		) {
+			if (!lastDrawnFrame) {
+				return;
+			}
+
 			// A loop can map a new composition frame to the same media time
 			// while its effect parameters or output size have changed.
 			const effects = getEffects();
