@@ -14,7 +14,9 @@ import {
   createRegistry,
   defineExtension,
   defineTool,
+  GenerationTask,
   Harness,
+  hook,
   type LiveState,
   ToolResultEntry,
   UserEntry,
@@ -34,6 +36,8 @@ const INSTRUCTIONS = `You are the assistant inside a video editor that runs in t
 - Use get_frame_image when you need to see the result.
 - When a step needs several tool calls, or a result is large and you need only a part of it, write one codemode script that makes the calls and returns what you need.
 - Keep replies short and say what you changed. Do not paste whole files into the conversation.`;
+
+const FRAME_IMAGES_SENT = 3;
 
 export type AgentViewItem =
   | { kind: "user"; id: string; text: string }
@@ -282,6 +286,46 @@ export const openAgentSession = async ({
           },
         }),
       ),
+    }),
+  );
+  registry.install(
+    defineExtension({
+      name: "recent-frame-images",
+      hooks: [
+        hook(GenerationTask, {
+          beforeRequest: ({ messages }) => {
+            let withImage = 0;
+            return {
+              messages: [...messages]
+                .reverse()
+                .map((message) => {
+                  if (
+                    message.role !== "toolResult" ||
+                    !message.content.some(({ type }) => type === "image")
+                  ) {
+                    return message;
+                  }
+
+                  withImage++;
+                  return withImage <= FRAME_IMAGES_SENT
+                    ? message
+                    : {
+                        ...message,
+                        content: message.content.map((part) =>
+                          part.type === "image"
+                            ? {
+                                type: "text" as const,
+                                text: "(This image is no longer attached. Call get_frame_image again to see the frame.)",
+                              }
+                            : part,
+                        ),
+                      };
+                })
+                .reverse(),
+            };
+          },
+        }),
+      ],
     }),
   );
   registry.install(

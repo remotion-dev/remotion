@@ -128,7 +128,7 @@ The editor offers tools that let an agent see what you see and change the files 
 | `get_selection`   | Returns the current frame, the composition and the selected layers with file, line and column of their JSX element |
 | `get_errors`      | Returns compile errors with file, line and column, and the runtime error of the preview                            |
 | `get_sequences`   | Returns the layers of the composition with their timing and source location                                        |
-| `get_frame_image` | Returns a PNG of a frame of the composition. A change that is still compiling is waited for                        |
+| `get_frame_image` | Returns a JPEG of a frame of the composition. A change that is still compiling is waited for                        |
 | `get_project`     | Returns the entry point and the list of files                                                                      |
 | `read_file`       | Returns the contents of a file as the editor has it                                                                |
 | `write_file`      | Creates a file or replaces all of its contents                                                                     |
@@ -147,13 +147,15 @@ The “Agent” button in the top bar of the web app opens a panel with an agent
 
 The agent also has pi's `codemode` tool: the model can write a JavaScript script that calls several of the tools above and returns only what it needs. The script runs in a QuickJS sandbox (WebAssembly) in the page, without access to the page, the network or the storage. `scripts/build-preview.mjs` copies the sandbox binary to `public/compiler/quickjs.wasm`.
 
+Every request to the model carries the whole conversation. To keep requests small, `get_frame_image` returns a JPEG of at most 1568 pixels on its longer side, and only the three most recent frame images are sent (`FRAME_IMAGES_SENT` in `pi-session.ts`); older ones are replaced with a note that the agent can render the frame again. This matters for the Next.js app on a host that limits the size of a request body. Vercel Functions answer a body above 4.5 MB with HTTP 413, and [accept up to 20 MiB](https://vercel.com/docs/functions/limitations) if you opt in.
+
 The conversation of each project is stored in IndexedDB, so a reload continues it, including a run that was going. A second tab on the same project keeps its conversation in memory. Everything the model writes is rendered as text, never as HTML.
 
 ### Where the API key is kept
 
 The preview runs the code of the project on the origin of the editor, so that code can read everything a script of the page can read. The two builds therefore treat the key differently:
 
-- **Next.js app.** The page sends the key once to `src/app/api/agent/key`, which puts it in an `HttpOnly`, `SameSite=Strict` cookie. The agent sends its requests to `src/app/api/agent/chat/completions`, and that route adds the key and forwards them to OpenRouter. No script can read the key. A script of the page can still make the route send a completion request while the cookie exists, which costs credits, and no other endpoint of OpenRouter is forwarded. Both routes reject requests from other sites. Every request carries the whole conversation, including the frames the agent rendered, so a host that limits the size of a request body (Vercel Functions: 4.5 MB) answers a long conversation with HTTP 413.
+- **Next.js app.** The page sends the key once to `src/app/api/agent/key`, which puts it in an `HttpOnly`, `SameSite=Strict` cookie. The agent sends its requests to `src/app/api/agent/chat/completions`, and that route adds the key and forwards them to OpenRouter. No script can read the key. A script of the page can still make the route send a completion request while the cookie exists, which costs credits, and no other endpoint of OpenRouter is forwarded. Both routes reject requests from other sites.
 - **[Static export](#static-export).** There is no server. The key is saved in the `localStorage` of the browser and sent to OpenRouter as a header of the requests the browser makes. Every script of the same origin can read it, including the project code that the preview runs.
 
 `AGENT_USES_PROXY` in `src/features/agent/proxy.ts` selects between the two, from `NEXT_PUBLIC_AGENT_PROXY` in `next.config.mjs`. Set it to `""` there to let the Next.js app call OpenRouter from the browser as well. `openAgentSession()` takes `apiKey: null` for the proxy and a key for direct requests.
