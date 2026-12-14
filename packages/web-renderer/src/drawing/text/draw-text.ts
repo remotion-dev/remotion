@@ -14,10 +14,12 @@ export const drawText = ({
 	logLevel,
 	onlyBackgroundClipText,
 	parentRect,
+	scale,
 }: {
 	span: HTMLSpanElement;
 	logLevel: LogLevel;
 	parentRect: DOMRect;
+	scale: number;
 	onlyBackgroundClipText: boolean;
 }) => {
 	const drawFn: DrawFn = ({computedStyle, contextToDraw}) => {
@@ -65,6 +67,7 @@ export const drawText = ({
 			finishFilter = setFilter({
 				ctx: contextToDraw,
 				filter,
+				scale,
 			});
 
 			const fontSizePx = parseFloat(fontSize);

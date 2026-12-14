@@ -1,4 +1,5 @@
 import {expect, test} from 'vitest';
+import {setFilter} from '../drawing/filter';
 import {parseFilterOutsets} from '../drawing/filter-outsets';
 
 test.each([
@@ -43,4 +44,14 @@ test('retains scientific-notation length tokens', () => {
 		top: 0,
 		bottom: 0,
 	});
+});
+
+test('scales a per-draw blur in a magnified layer and restores its filter', () => {
+	const ctx = new OffscreenCanvas(1, 1).getContext('2d')!;
+	if (!('filter' in ctx)) return;
+	ctx.filter = 'contrast(2)';
+	const restore = setFilter({ctx, filter: 'blur(8px)', scale: 1.25});
+	expect(ctx.filter).toBe('blur(10px)');
+	restore();
+	expect(ctx.filter).toBe('contrast(2)');
 });

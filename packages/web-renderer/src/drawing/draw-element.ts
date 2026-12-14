@@ -62,6 +62,7 @@ export const drawElement = async ({
 	const finishFilter = setFilter({
 		ctx: context,
 		filter: computedStyle.filter,
+		scale,
 	});
 
 	if (!hidden) {
