@@ -281,6 +281,30 @@ test.each([false, true])(
 	},
 );
 
+test('Studio selects the presented bitmap for an unpadded custom preview', async () => {
+	const sequences: TSequence[] = [];
+	const ref = React.createRef<HTMLCanvasElement>();
+	const {container, unmount} = render(
+		<SequenceTestWrapper
+			onRegisterSequence={(sequence) => {
+				sequences.push(sequence);
+			}}
+		>
+			<HtmlInCanvas ref={ref} width={120} height={80} onPaint={() => undefined}>
+				<div>Preview</div>
+			</HtmlInCanvas>
+		</SequenceTestWrapper>,
+	);
+	await waitFor(() => expect(sequences.length).toBe(1));
+	const layers = container.querySelectorAll('canvas');
+	expect(layers).toHaveLength(2);
+	expect(ref.current).toBe(layers[0]);
+	const outline = sequences[0].refForOutline;
+	expect(outline?.current).toBe(layers[1]);
+	unmount();
+	expect(outline?.current).toBeNull();
+});
+
 test('<HtmlInCanvas> renders internal capture siblings directly in the canvas', () => {
 	const {container} = render(
 		<SequenceTestWrapper onRegisterSequence={() => undefined}>

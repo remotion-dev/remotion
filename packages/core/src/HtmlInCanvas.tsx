@@ -1264,7 +1264,6 @@ const HtmlInCanvasContent = forwardRef<
 		// the forwarded ref, while the bitmap shares its grid cell.
 		const previewLayer: React.CSSProperties = {
 			gridArea: '1 / 1',
-
 			objectFit: 'inherit',
 			objectPosition: 'inherit',
 			// Preserve the drawable's logical dimensions even at high pixel density.
@@ -1433,6 +1432,12 @@ const HtmlInCanvasInner = forwardRef<
 			? HtmlInCanvasContentForRendering
 			: HtmlInCanvasContent;
 		const memoizedEffectDefinitions = useMemoizedEffectDefinitions(effects);
+		// Automatic discovery sees two canvases in a custom preview, even without padding.
+		const needsCanvasOutline =
+			growBounds !== undefined ||
+			(!isRendering &&
+				!ancestorPaintState &&
+				(onInit !== undefined || onPaint !== undefined));
 		const actualRef = useRef<HTMLCanvasElement | null>(null);
 		const {
 			effectivePremountFor,
@@ -1529,7 +1534,7 @@ const HtmlInCanvasInner = forwardRef<
 					_remotionInternalEffects={memoizedEffectDefinitions}
 					{...sequenceProps}
 					refForOutline={
-						growBounds !== undefined && videoEnabled && !showFallback
+						needsCanvasOutline && videoEnabled && !showFallback
 							? actualRef
 							: null
 					}
