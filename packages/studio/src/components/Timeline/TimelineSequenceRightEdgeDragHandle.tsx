@@ -1,4 +1,4 @@
-import {EditorInternals} from '@remotion/sdk';
+import {EditorInternals, getEditorSequenceActions} from '@remotion/sdk';
 import {stringifySequenceSubscriptionKey} from '@remotion/studio-shared';
 import React, {
 	useCallback,
@@ -8,7 +8,6 @@ import React, {
 	useState,
 } from 'react';
 import type {
-	CanUpdateSequencePropStatus,
 	CanUpdateSequencePropStatusKeyframed,
 	DragOverrideValue,
 	InteractivitySchema,
@@ -91,7 +90,13 @@ import {
 } from './TimelineTrimTooltip';
 import {createTrackMove} from './track-drop';
 
-const {sortItemsByCommitOrder} = EditorInternals;
+const {
+	isCascadingSequence,
+	isSeriesSequence,
+	isTimelineSequenceDurationDraggable,
+	isTimelineSequenceLeftEdgeDraggable,
+	sortItemsByCommitOrder,
+} = EditorInternals;
 
 const timelineSequenceEdgeDragThresholdPx = 4;
 export const timelineSequenceFromDragSnapThresholdPx = 10;
@@ -417,53 +422,6 @@ const canUpdateTrimBefore = ({
 	return status === 'static';
 };
 
-export const isTransitionSeriesSequence = (sequence: TSequence) =>
-	sequence.controls?.componentIdentity ===
-	'dev.remotion.transitions.TransitionSeries.Sequence';
-
-const isSeriesSequence = (sequence: TSequence) =>
-	sequence.controls?.componentIdentity ===
-	'dev.remotion.remotion.Series.Sequence';
-
-export const isCascadingSequence = (sequence: TSequence) =>
-	isSeriesSequence(sequence) || isTransitionSeriesSequence(sequence);
-
-export const isTimelineSequenceDurationDraggable = (sequence: TSequence) => {
-	const isInteractiveCascadingSequence = isCascadingSequence(sequence);
-	if (sequence.loopDisplay || sequence.timelineTrack?.role === 'track') {
-		return false;
-	}
-
-	return (
-		(sequence.type === 'sequence' ||
-			sequence.type === 'image' ||
-			sequence.type === 'audio' ||
-			sequence.type === 'video') &&
-		(!sequence.isInsideSeries || isInteractiveCascadingSequence) &&
-		Boolean(sequence.controls)
-	);
-};
-
-export const canResizeTimelineSequenceDuration = ({
-	status,
-}: {
-	readonly status: CanUpdateSequencePropStatus | undefined;
-}) => {
-	return status?.status === 'static';
-};
-
-export const isTimelineSequenceLeftEdgeDraggable = (sequence: TSequence) => {
-	return (
-		sequence.timelineTrack?.role !== 'track' &&
-		(!sequence.isInsideSeries || isCascadingSequence(sequence)) &&
-		Boolean(sequence.controls) &&
-		(sequence.type === 'sequence' ||
-			sequence.type === 'image' ||
-			sequence.type === 'audio' ||
-			sequence.type === 'video')
-	);
-};
-
 export const getTimelineSequenceEndField = ({
 	sequence,
 	runtimeValues,
@@ -485,14 +443,6 @@ export const getTimelineSequenceEndFieldValue = ({
 	readonly durationInFrames: number;
 }) => {
 	return durationInFrames * endField.playbackRate;
-};
-
-const isFromDraggableSequence = (sequence: TSequence) => {
-	return (
-		!sequence.isInsideSeries &&
-		sequence.timelineTrack?.role !== 'track' &&
-		Boolean(sequence.controls)
-	);
 };
 
 export const getTimelineSequenceDurationDragValue = ({
@@ -1058,16 +1008,24 @@ export const getTimelineSequenceDurationDragTargets = ({
 		const originalSequence = track
 			? sequences.find((sequence) => sequence.id === track.sequence.id)
 			: null;
-		if (
-			!track ||
-			!track.nodePathInfo ||
-			!originalSequence ||
-			!isTimelineSequenceDurationDraggable(originalSequence)
-		) {
+		if (!track || !track.nodePathInfo || !originalSequence) {
 			return null;
 		}
 
 		const nodePath = track.nodePathInfo.sequenceSubscriptionKey;
+		if (
+			!getEditorSequenceActions({
+				track: {
+					sequence: originalSequence,
+					nodePathInfo: track.nodePathInfo,
+				},
+				propStatuses:
+					Internals.getPropStatusesCtx(propStatuses, nodePath) ?? null,
+			}).canTrimEnd
+		) {
+			return null;
+		}
+
 		const {controls} = originalSequence;
 		if (!controls) {
 			return null;
@@ -1081,17 +1039,6 @@ export const getTimelineSequenceDurationDragTargets = ({
 					Internals.getPropStatusesCtx(propStatuses, nodePath) ?? null,
 			}),
 		});
-		const durationStatus = Internals.getPropStatusesCtx(
-			propStatuses,
-			nodePath,
-		)?.[endField.fieldKey];
-		if (
-			!canResizeTimelineSequenceDuration({
-				status: durationStatus,
-			})
-		) {
-			return null;
-		}
 
 		const key = stringifySequenceSubscriptionKey(nodePath);
 		if (!targets.has(key)) {
@@ -1346,19 +1293,23 @@ export const getTimelineSequenceLeftEdgeDragTargets = ({
 			}
 		}
 
-		const positionField = isCascadingSequence(originalSequence) ? null : 'from';
 		if (
-			(!ripplePrevious &&
-				!trimBeforeOnly &&
-				positionField === 'from' &&
-				!canUpdateFrom({propStatuses, nodePath})) ||
-			(!ripplePrevious &&
-				!trimBeforeOnly &&
-				!canUpdateDurationInFrames({propStatuses, nodePath})) ||
-			(!ripplePrevious && !canUpdateTrimBefore({propStatuses, nodePath}))
+			!ripplePrevious &&
+			!(trimBeforeOnly
+				? canUpdateTrimBefore({propStatuses, nodePath})
+				: getEditorSequenceActions({
+						track: {
+							sequence: originalSequence,
+							nodePathInfo: track.nodePathInfo,
+						},
+						propStatuses:
+							Internals.getPropStatusesCtx(propStatuses, nodePath) ?? null,
+					}).canTrimStart)
 		) {
 			return null;
 		}
+
+		const positionField = isCascadingSequence(originalSequence) ? null : 'from';
 
 		const {controls} = originalSequence;
 		if (!controls) {
@@ -1890,6 +1841,7 @@ export const getTimelineSequenceFromDragTargets = ({
 
 		return [
 			{
+				nodePathInfo: track.nodePathInfo,
 				nodePath: track.nodePathInfo.sequenceSubscriptionKey,
 				originalSequence,
 				initialTimelineStart: track.cascadedStart,
@@ -1921,15 +1873,18 @@ export const getTimelineSequenceFromDragTargets = ({
 	const includedKeyframeNodePaths = new Set<string>();
 
 	for (const {
+		nodePathInfo,
 		nodePath,
 		originalSequence,
 		initialTimelineStart,
 	} of sequencesWithoutSelectedAncestors) {
-		if (!isFromDraggableSequence(originalSequence)) {
-			return null;
-		}
-
-		if (!canUpdateFrom({propStatuses, nodePath})) {
+		if (
+			!getEditorSequenceActions({
+				track: {sequence: originalSequence, nodePathInfo},
+				propStatuses:
+					Internals.getPropStatusesCtx(propStatuses, nodePath) ?? null,
+			}).canMove
+		) {
 			return null;
 		}
 

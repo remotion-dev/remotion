@@ -87,14 +87,27 @@ Several layers can come from one JSX element, for example from a `.map()` loop. 
 
 ## Which actions a layer allows
 
-The SDK reports no flags such as "movable" or "trimmable". Derive them from the track:
+[`getEditorSequenceActions()`](/docs/sdk/get-editor-sequence-actions) reports whether a layer can be moved in time, trimmed, duplicated, deleted and reordered.
 
-| Condition                                                             | Meaning                                                             |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `track.nodePathInfo` is `null`                                        | The layer is not linked to its source code. No codemod can edit it. |
-| `track.sequence.controls` is `null`                                   | The layer has no editable props.                                    |
-| `from` and `durationInFrames` are in `track.sequence.controls.schema` | The layer can be moved in time and trimmed.                         |
-| `track.nodePathInfo.supportsEffects` is `true`                        | [Effects](/docs/effects) can be added to the layer.                 |
+```ts twoslash title="layer-actions.ts"
+// @moduleResolution: bundler
+import type {CanUpdateSequencePropSource} from 'remotion';
+import type {TimelineTrackData} from '@remotion/sdk';
+declare const track: TimelineTrackData;
+declare const propStatuses: Record<string, CanUpdateSequencePropSource> | null;
+// ---cut---
+import {getEditorSequenceActions} from '@remotion/sdk';
+
+const {canMove, canTrimStart, canTrimEnd} = getEditorSequenceActions({track, propStatuses});
+```
+
+Other conditions are read from the track:
+
+| Condition                                      | Meaning                                                             |
+| ---------------------------------------------- | ------------------------------------------------------------------- |
+| `track.nodePathInfo` is `null`                 | The layer is not linked to its source code. No codemod can edit it. |
+| `track.sequence.controls` is `null`            | The layer has no editable props.                                    |
+| `track.nodePathInfo.supportsEffects` is `true` | [Effects](/docs/effects) can be added to the layer.                 |
 
 A codemod throws and leaves the project unchanged if an edit is not possible in the source code.
 

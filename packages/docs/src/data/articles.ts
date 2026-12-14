@@ -8309,6 +8309,15 @@ export const articles = [
 		slug: 'sdk/get-editor-sequence-reorder-insertion-index',
 	},
 	{
+		id: 'sdk/get-editor-sequence-actions',
+		title: 'getEditorSequenceActions()',
+		relativePath: 'docs/sdk/get-editor-sequence-actions.mdx',
+		compId: 'articles-docs-sdk-get-editor-sequence-actions',
+		crumb: '@remotion/sdk',
+		noAi: false,
+		slug: 'sdk/get-editor-sequence-actions',
+	},
+	{
 		id: 'sdk/get-editor-sequence-reorder-selection',
 		title: 'getEditorSequenceReorderSelection()',
 		relativePath: 'docs/sdk/get-editor-sequence-reorder-selection.mdx',
