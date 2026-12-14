@@ -1,0 +1,120 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-adding-elements.png
+title: Adding elements
+crumb: SDK
+---
+
+The SDK reports gestures on layers that already exist. It has no function for adding a layer. To add one, your application inserts a JSX element into the source code with [`addElement()`](/docs/codemods/add-element) from [`@remotion/codemods`](/docs/codemods) and applies the result like any other [change](/docs/sdk/applying-changes). Your application starts the edit from its own UI, such as a button or a menu.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## Example
+
+This page builds an action that adds a video to the open composition, starting at the playhead.
+
+[`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) has the same action as `addElementAtPlayhead()` in `src/features/layers/actions.ts`. It is template code, not an API of the SDK.
+
+### Step 1: Describe the element
+
+[`createElement()`](/docs/codemods/create-element) describes the JSX element to insert:
+
+```ts twoslash title="add-video.ts"
+// @moduleResolution: bundler
+import {createElement} from '@remotion/codemods';
+
+const video = createElement({
+  component: 'Video',
+  importPath: '@remotion/media',
+  props: {src: 'https://example.com/video.mp4'},
+});
+```
+
+The codemod adds `import {Video} from '@remotion/media'` to the file that receives the element, or reuses the import if it exists. `importPath` is written as it is, so a relative path, such as one to a component of the project, must be relative to that file.
+
+The codemod does not download media and does not install packages. The `src` must be a URL that the preview can load, and the project must already depend on the imported package.
+
+### Step 2: Insert it at the playhead
+
+The element alone starts at frame 0. To start it at the playhead, wrap it in a [`<Sequence>`](/docs/sequence) and insert the sequence into the composition:
+
+```ts twoslash title="add-video.ts"
+// @moduleResolution: bundler
+import type {CodemodElement, CodemodProject} from '@remotion/codemods';
+declare const video: CodemodElement;
+declare const project: CodemodProject;
+declare const frame: number;
+// ---cut---
+import {addElement, createElement} from '@remotion/codemods';
+
+const result = addElement({
+  project,
+  element: createElement({
+    component: 'Sequence',
+    importPath: 'remotion',
+    props: {from: frame},
+    children: [video],
+  }),
+  target: {
+    type: 'composition',
+    compositionFile: 'src/Root.tsx',
+    compositionId: 'MyComposition',
+  },
+});
+```
+
+`project` is `{rootDir: '/', files}`, as in [Write changes to source code](/docs/sdk/adding-to-your-app#write-changes-to-source-code). `frame` is the frame of the playhead in your application, for example from [`playerRef.getCurrentFrame()`](/docs/player/player#getcurrentframe). `compositionFile` is the file that registers the [`<Composition>`](/docs/composition), and `compositionId` is its `id`.
+
+The element is appended after the existing content of the composition's component, so the new layer renders on top of the other layers.
+
+### Step 3: Apply the result
+
+Apply the changes as in the [example](/docs/sdk/applying-changes#example) and queue the remappings as described under [`nodePathRemappings`](/docs/sdk/applying-changes#nodepathremappings):
+
+```ts twoslash title="add-video.ts"
+// @moduleResolution: bundler
+// @module: esnext
+// @target: es2022
+import type {addElement, CodemodProject} from '@remotion/codemods';
+import type {EditorController} from '@remotion/sdk';
+declare const controller: EditorController;
+declare const project: CodemodProject;
+declare const result: ReturnType<typeof addElement>;
+declare let files: Record<string, string>;
+declare const compile: (files: Record<string, string>) => Promise<void>;
+// ---cut---
+import {applyCodemodChanges} from '@remotion/codemods';
+
+files = applyCodemodChanges(project, result.changes).files;
+controller.queueSequenceNodePathRemappings(result.nodePathRemappings);
+await compile(files);
+```
+
+`compile()` is the function from [Compiling projects](/docs/sdk/compiling-projects). Once the new code is mounted, the new layer appears in [`controller.timeline`](/docs/sdk/create-editor-controller#timeline).
+
+### Step 4: Disable the action where it cannot work
+
+The component of a composition does not always accept new content. If it returns a `<ThreeCanvas>`, for example, `addElement()` throws `Cannot insert JSX element into this composition component`.
+
+[`resolveCompositionComponent()`](/docs/codemods/resolve-composition-component) returns [`canAddContent`](/docs/codemods/resolve-composition-component#canaddcontent) for a composition. Call it with the same `project`, `compositionFile` and `compositionId`. Disable the action if `canAddContent` is `false` or if the call throws, for example because the component does not end with a single `return` statement.
+
+## Other places to insert
+
+Instead of a composition, the `target` of `addElement()` can be a JSX element of the project. With `inside`, `before` or `after` and a node reference, for example one from [`getNodes()`](/docs/codemods/get-nodes), the element is inserted as its last child or next to it:
+
+```ts title="add-video.ts"
+target: {type: 'inside', node: {filePath, nodePath}}
+```
+
+See [`addElement()`](/docs/codemods/add-element) for all targets.
+
+## See also
+
+- [`addElement()`](/docs/codemods/add-element)
+- [`createElement()`](/docs/codemods/create-element)
+- [`resolveCompositionComponent()`](/docs/codemods/resolve-composition-component)
+- [Turning changes into code](/docs/sdk/applying-changes)
+- [Adding the SDK to your app](/docs/sdk/adding-to-your-app)

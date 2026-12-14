@@ -1,0 +1,90 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-optimistic-updates.png
+title: Optimistic updates
+crumb: SDK
+---
+
+An edit only shows on the canvas after the changed code is compiled and mounted. An optimistic update shows the new value of a prop right away, so that a drag or a color picker does not lag behind.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## Previewing a value
+
+For gestures on the canvas, `<Canvas>` sets the value itself and reports the change through [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted). `<Canvas>` does not know about the controls of your application, such as a slider in your inspector. There, set the value with [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues) while the user changes it.
+
+In both cases, clear the value once the changed code is mounted.
+
+```tsx twoslash title="opacity-slider.tsx"
+// @moduleResolution: bundler
+import type {TimelineTrackData} from '@remotion/sdk';
+declare const saveOpacity: (track: TimelineTrackData, value: number) => Promise<void>;
+// ---cut---
+import type {EditorController} from '@remotion/sdk';
+import React from 'react';
+
+export const OpacitySlider: React.FC<{
+  controller: EditorController;
+  track: TimelineTrackData;
+}> = ({controller, track}) => {
+  const {nodePathInfo} = track;
+  if (!nodePathInfo) {
+    return null;
+  }
+
+  return (
+    <input
+      type="range"
+      min={0}
+      max={1}
+      step={0.01}
+      // While the user drags: preview
+      onChange={(e) => {
+        controller.optimisticValues.set(nodePathInfo, 'style.opacity', {
+          type: 'static',
+          value: Number(e.currentTarget.value),
+        });
+      }}
+      // When the user releases: save, then clear
+      onPointerUp={async (e) => {
+        await saveOpacity(track, Number(e.currentTarget.value));
+        controller.optimisticValues.clear(nodePathInfo);
+      }}
+    />
+  );
+};
+```
+
+`controller` is the one that is passed to `<Canvas>`. `saveOpacity()` is a function of your application that writes the source and resolves once the new code is mounted. [Editing properties](/docs/sdk/editing-properties#step-3-preview-and-save-the-value) shows how to write it.
+
+If the value is cleared before the new code is mounted, the canvas shows the old value for a moment. If saving fails or the user cancels, clear right away.
+
+## If nothing shows
+
+`set()` has no effect unless:
+
+- A [`<Canvas>`](/docs/sdk/canvas) wraps the `<Player>`.
+- The layer is [linked to its source](/docs/sdk/adding-to-your-app#link-layers-to-source-code). Only then does a track have a `nodePathInfo`.
+
+## What the SDK previews by itself
+
+| Gesture                                                                                     | Sets the value | Your application clears it                                      |
+| ------------------------------------------------------------------------------------------- | -------------- | --------------------------------------------------------------- |
+| Moving or nudging an element on the `<Canvas>`                                              | Yes            | After [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) |
+| Dragging keyframes with [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag) | Yes            | After the change is saved                                       |
+| Everything else, such as an inspector field or a trim handle                                | No             | Yes                                                             |
+
+If a gesture ends without a change, the SDK clears the value itself.
+
+## What cannot be previewed
+
+Adding, deleting, duplicating, reordering and splitting layers and changing the parameters of [effects](/docs/effects/api) show only after the new code is mounted.
+
+## See also
+
+- [Turning changes into code](/docs/sdk/applying-changes)
+- [Editing properties](/docs/sdk/editing-properties)
+- [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues)

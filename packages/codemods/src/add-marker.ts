@@ -1,0 +1,38 @@
+import {addElement, type AddElementTarget} from './add-element';
+import type {CodemodProject} from './codemod-project';
+import {createMarkerElement} from './insertable-element';
+import type {CodemodInsertionResult} from './node-references';
+
+export type AddMarkerOptions<Project extends CodemodProject> = {
+	project: Project;
+	from: number;
+	durationInFrames: number | null;
+	name: string | null;
+	children: string | null;
+	color: string | null;
+	target: Exclude<AddElementTarget, {type: 'track'}>;
+	prettierConfigOverride: Record<string, unknown> | null;
+};
+
+export const addMarker = <Project extends CodemodProject>({
+	project,
+	from,
+	durationInFrames,
+	name,
+	children,
+	color,
+	target,
+	prettierConfigOverride,
+}: AddMarkerOptions<Project>): CodemodInsertionResult =>
+	addElement({
+		project,
+		target,
+		prettierConfigOverride,
+		element: createMarkerElement({
+			from,
+			durationInFrames: durationInFrames ?? 1,
+			name,
+			children,
+			color,
+		}),
+	});

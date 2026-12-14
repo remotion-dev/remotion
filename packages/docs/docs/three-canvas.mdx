@@ -62,13 +62,15 @@ The height of the canvas in pixels. Required.
 
 `<ThreeCanvas>` inherits [`from`](/docs/sequence#from), [`durationInFrames`](/docs/sequence#durationinframes), [`trimBefore`](/docs/sequence#trimbefore), [`playbackRate`](/docs/sequence#playbackrate), [`loop`](/docs/sequence#loop), [`freeze`](/docs/sequence#freeze), [`hidden`](/docs/sequence#hidden), [`name`](/docs/sequence#name), [`showInTimeline`](/docs/sequence#showintimeline), [`premountFor`](/docs/sequence#premountfor), [`postmountFor`](/docs/sequence#postmountfor), [`styleWhilePremounted`](/docs/sequence#stylewhilepremounted) and [`styleWhilePostmounted`](/docs/sequence#stylewhilepostmounted) from [`<Sequence>`](/docs/sequence).
 
-`showInTimeline` defaults to `false`, and `name` defaults to `"<ThreeCanvas>"`.
-
 ## `frameloop` behavior during rendering
 
-During rendering, `<ThreeCanvas>` overrides the `frameloop` prop to `'never'` regardless of what you pass. This means the Three.js scene will not re-render on its own — it is only re-rendered on demand via `advance()`.
+During rendering, `<ThreeCanvas>` sets `frameloop="never"` and draws after its children commit each Remotion frame. A [`useFrame()`](https://r3f.docs.pmnd.rs/api/hooks#useframe) callback can release a [`delayRender()`](/docs/delay-render) handle during that draw.
 
-If you update textures asynchronously (e.g. from a [`<Video>`](/docs/media/video) `onVideoFrame` callback), you must call `advance(performance.now())` instead of `invalidate()` to synchronously re-render the scene before the frame is captured. See [Using a video as a texture](/docs/videos/as-threejs-texture) for a full example.
+From v4.0.550, React Three Fiber can also request a draw when the scene changes, for example when a model mounts after loading. If you change a Three.js object directly in an asynchronous callback, call `invalidate()` from `useThree()` after the change and before releasing your render handle. For a React state update, release the handle in an effect after the new state commits.
+
+Each requested draw runs the normal React Three Fiber pipeline, including `useFrame()` subscribers and postprocessing. A late scene change can therefore run these callbacks again for the same Remotion frame. Use [`useCurrentFrame()`](/docs/use-current-frame) for frame-based animation.
+
+See [Using a video as a texture](/docs/videos/as-threejs-texture) for an example of calling `invalidate()` after a video frame is decoded.
 
 ## Note on `<Sequence>`
 

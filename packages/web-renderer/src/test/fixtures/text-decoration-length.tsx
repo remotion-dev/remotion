@@ -126,11 +126,14 @@ const cases: {
 const Case = ({
 	entry,
 	absolute,
+	frameOverride,
 }: {
 	readonly entry: (typeof cases)[number];
 	readonly absolute: boolean;
+	readonly frameOverride: number | null;
 }) => {
-	const frame = useCurrentFrame();
+	const currentFrame = useCurrentFrame();
+	const frame = frameOverride ?? currentFrame;
 	return (
 		<div
 			style={{
@@ -171,7 +174,7 @@ export const textDecorationLengths = cases.map((entry) => {
 	const makeFixture = (absolute: boolean) => {
 		const Component = () => (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
-				<Case entry={entry} absolute={absolute} />
+				<Case entry={entry} absolute={absolute} frameOverride={null} />
 			</AbsoluteFill>
 		);
 
@@ -196,32 +199,44 @@ export const textDecorationLengths = cases.map((entry) => {
 // composition, which already contains the scaled glyphs and decorations, so
 // cells never paint into each other.
 const gridColumns = 4;
+const gridRows = Math.ceil(cases.length / gridColumns);
+const frames = [0, 1];
 
-export const textDecorationLengthGridCells = cases.map((entry, index) => ({
-	id: entry.id,
-	left: (index % gridColumns) * cellWidth,
-	top: Math.floor(index / gridColumns) * cellHeight,
-	width: cellWidth,
-	height: cellHeight,
-}));
+export const textDecorationLengthGridCells = frames.flatMap(
+	(frame, frameIndex) =>
+		cases.map((entry, index) => ({
+			id: `frame ${frame}, ${entry.id}`,
+			left: (index % gridColumns) * cellWidth,
+			top:
+				(frameIndex * gridRows + Math.floor(index / gridColumns)) * cellHeight,
+			width: cellWidth,
+			height: cellHeight,
+		})),
+);
 
 const makeGrid = (absolute: boolean) => {
 	const Component = () => (
 		<AbsoluteFill style={{backgroundColor: 'white'}}>
-			{cases.map((entry, index) => (
-				<div
-					key={entry.id}
-					style={{
-						position: 'absolute',
-						left: textDecorationLengthGridCells[index].left,
-						top: textDecorationLengthGridCells[index].top,
-						width: cellWidth,
-						height: cellHeight,
-					}}
-				>
-					<Case entry={entry} absolute={absolute} />
-				</div>
-			))}
+			{frames.flatMap((frame, frameIndex) =>
+				cases.map((entry, index) => {
+					const cell =
+						textDecorationLengthGridCells[frameIndex * cases.length + index];
+					return (
+						<div
+							key={`${frame}-${entry.id}`}
+							style={{
+								position: 'absolute',
+								left: cell.left,
+								top: cell.top,
+								width: cellWidth,
+								height: cellHeight,
+							}}
+						>
+							<Case entry={entry} absolute={absolute} frameOverride={frame} />
+						</div>
+					);
+				}),
+			)}
 		</AbsoluteFill>
 	);
 
@@ -229,9 +244,9 @@ const makeGrid = (absolute: boolean) => {
 		id: `decoration-length-grid${absolute ? '-px' : ''}`,
 		component: Component,
 		width: gridColumns * cellWidth,
-		height: Math.ceil(cases.length / gridColumns) * cellHeight,
+		height: frames.length * gridRows * cellHeight,
 		fps: 30,
-		durationInFrames: 2,
+		durationInFrames: 1,
 	} as const;
 };
 

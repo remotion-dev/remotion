@@ -1,14 +1,12 @@
-import React, {useCallback, useContext, useState} from 'react';
+import React, {useCallback, useState} from 'react';
 import type {_InternalTypes, TSequence} from 'remotion';
 import {Internals, random} from 'remotion';
 import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
 import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
 import {PrerenderIcon} from '../../icons/prerender';
-import {SidebarContext} from '../../state/sidebar';
 import {showNotification} from '../Notifications/NotificationCenter';
-import {optionsSidebarTabs} from '../options-sidebar-tabs';
-import {persistSelectedOptionsSidebarPanel} from '../OptionsPanel';
 import {addVideoRenderJob} from '../RenderQueue/actions';
+import {useOpenRenderQueue} from '../RenderQueue/use-open-render-queue';
 import {InspectorQuickAction} from './common';
 
 const iconStyle: React.CSSProperties = {
@@ -61,7 +59,7 @@ export const SequencePrerenderAction: React.FC<{
 	sourceActionsDisabled,
 }) => {
 	const video = Internals.useVideo();
-	const {setSidebarCollapsedState} = useContext(SidebarContext);
+	const openRenderQueue = useOpenRenderQueue();
 	const [busy, setBusy] = useState(false);
 
 	const durationInFrames = Math.ceil(
@@ -173,11 +171,7 @@ export const SequencePrerenderAction: React.FC<{
 				durationInFrames,
 			},
 		})
-			.then(() => {
-				setSidebarCollapsedState({left: null, right: 'expanded'});
-				persistSelectedOptionsSidebarPanel('renders');
-				optionsSidebarTabs.current?.selectRendersPanel();
-			})
+			.then(openRenderQueue)
 			.catch((error) => {
 				showNotification((error as Error).message, 4000);
 			})
@@ -188,7 +182,7 @@ export const SequencePrerenderAction: React.FC<{
 		durationInFrames,
 		getSingleChildProps,
 		nodePathInfo,
-		setSidebarCollapsedState,
+		openRenderQueue,
 		video,
 	]);
 

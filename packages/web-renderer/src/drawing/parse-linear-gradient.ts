@@ -3,10 +3,14 @@ import {NoReactInternals} from 'remotion/no-react';
 const isValidColor = (color: string): boolean => {
 	try {
 		const result = NoReactInternals.processColor(color);
-		return result !== null && result !== undefined;
+		if (result !== null && result !== undefined) {
+			return true;
+		}
 	} catch {
-		return false;
+		// Fall through to CSS.supports for CSS Color 4 formats
 	}
+
+	return typeof CSS !== 'undefined' && CSS.supports('color', color);
 };
 
 export interface ColorStop {
@@ -151,9 +155,9 @@ const parseColorStops = (
 		const trimmed = part.trim();
 		if (!trimmed) continue;
 
-		// Extract color: can be rgb(), rgba(), hsl(), hsla(), hex, or named color
+		// Extract color: can be rgb(), rgba(), hsl(), hsla(), oklab(), oklch(), lab(), lch(), color(), hex, or named color
 		const colorMatch = trimmed.match(
-			/(rgba?\([^)]+\)|hsla?\([^)]+\)|#[0-9a-f]{3,8}|[a-z]+)/i,
+			/((?:rgba?|hsla?|oklab|oklch|lab|lch|color)\([^)]+\)|#[0-9a-f]{3,8}|[a-z]+)/i,
 		);
 
 		if (!colorMatch) {

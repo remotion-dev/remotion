@@ -7,13 +7,14 @@ import {
 	DEFAULT_TIMEOUT,
 } from '@remotion/lambda-client/constants';
 import type {LogLevel} from '@remotion/renderer';
+import {BrowserSafeApis} from '@remotion/renderer/client';
 import {VERSION} from 'remotion/version';
 import {internalDeployFunction} from '../../../api/deploy-function';
 import {validateCustomRoleArn} from '../../../shared/validate-custom-role-arn';
 import {validateTimeout} from '../../../shared/validate-timeout';
 import {validateVpcSecurityGroupIds} from '../../../shared/validate-vpc-security-group-ids';
 import {validateVpcSubnetIds} from '../../../shared/validate-vpc-subnet-ids';
-import {parsedLambdaCli} from '../../args';
+import type {LambdaCommandLine} from '../../args';
 import {getAwsRegion} from '../../get-aws-region';
 import {Log} from '../../log';
 
@@ -21,36 +22,36 @@ export const FUNCTIONS_DEPLOY_SUBCOMMAND = 'deploy';
 
 export const functionsDeploySubcommand = async ({
 	logLevel,
+	commandLine,
 }: {
 	logLevel: LogLevel;
+	commandLine: LambdaCommandLine;
 }) => {
-	const region = getAwsRegion();
-	const timeoutInSeconds = parsedLambdaCli.timeout ?? DEFAULT_TIMEOUT;
-	const memorySizeInMb = parsedLambdaCli.memory ?? DEFAULT_MEMORY_SIZE;
-	const diskSizeInMb = parsedLambdaCli.disk ?? DEFAULT_EPHEMERAL_STORAGE_IN_MB;
-	const customRoleArn = parsedLambdaCli['custom-role-arn'] ?? undefined;
+	const region = getAwsRegion(commandLine);
+	const timeoutInSeconds = commandLine.timeout ?? DEFAULT_TIMEOUT;
+	const memorySizeInMb = commandLine.memory ?? DEFAULT_MEMORY_SIZE;
+	const diskSizeInMb = commandLine.disk ?? DEFAULT_EPHEMERAL_STORAGE_IN_MB;
+	const customRoleArn = commandLine['custom-role-arn'] ?? undefined;
 	const customLayerArns =
-		parsedLambdaCli['custom-layer-arns'] === undefined
+		commandLine['custom-layer-arns'] === undefined
 			? null
-			: parsedLambdaCli['custom-layer-arns']
-					.split(',')
-					.map((arn) => arn.trim());
-	const createCloudWatchLogGroup = !parsedLambdaCli['disable-cloudwatch'];
+			: commandLine['custom-layer-arns'].split(',').map((arn) => arn.trim());
+	const createCloudWatchLogGroup = !commandLine['disable-cloudwatch'];
 	const enableLambdaInsights =
-		parsedLambdaCli['enable-lambda-insights'] ?? false;
+		BrowserSafeApis.options.enableLambdaInsights.getValue({commandLine}).value;
 	const cloudWatchLogRetentionPeriodInDays =
-		parsedLambdaCli['retention-period'] ?? DEFAULT_CLOUDWATCH_RETENTION_PERIOD;
-	const enableV5Runtime = parsedLambdaCli['enable-v5-runtime'] ?? undefined;
+		commandLine['retention-period'] ?? DEFAULT_CLOUDWATCH_RETENTION_PERIOD;
+	const enableV5Runtime = commandLine['enable-v5-runtime'] ?? undefined;
 	if (enableV5Runtime) {
 		Log.warn(
 			{logLevel, indent: false},
 			`The --enable-v5-runtime flag is now enabled by default and has no function anymore.`,
 		);
 	}
-	const vpcSubnetIds = parsedLambdaCli['vpc-subnet-ids'] ?? undefined;
+	const vpcSubnetIds = commandLine['vpc-subnet-ids'] ?? undefined;
 	const vpcSecurityGroupIds =
-		parsedLambdaCli['vpc-security-group-ids'] ?? undefined;
-	const runtimePreference = parsedLambdaCli['runtime-preference'] ?? 'default';
+		commandLine['vpc-security-group-ids'] ?? undefined;
+	const runtimePreference = commandLine['runtime-preference'] ?? 'default';
 
 	LambdaClientInternals.validateMemorySize(memorySizeInMb);
 	validateTimeout(timeoutInSeconds);
@@ -58,7 +59,7 @@ export const functionsDeploySubcommand = async ({
 	validateCustomRoleArn(customRoleArn);
 	validateVpcSubnetIds(vpcSubnetIds);
 	validateVpcSecurityGroupIds(vpcSecurityGroupIds);
-	if (!CliInternals.quietFlagProvided()) {
+	if (!CliInternals.quietFlagProvided(commandLine)) {
 		CliInternals.Log.info(
 			{indent: false, logLevel},
 			CliInternals.chalk.gray(
@@ -88,7 +89,7 @@ VPC Security Group IDs = ${vpcSecurityGroupIds}
 	}
 
 	const output = CliInternals.createOverwriteableCliOutput({
-		quiet: CliInternals.quietFlagProvided(),
+		quiet: CliInternals.quietFlagProvided(commandLine),
 		cancelSignal: null,
 		// No browser logs
 		updatesDontOverwrite: false,
@@ -97,7 +98,7 @@ VPC Security Group IDs = ${vpcSecurityGroupIds}
 	});
 	output.update('Deploying Lambda...', false);
 	const {functionName, alreadyExisted} = await internalDeployFunction({
-		functionName: parsedLambdaCli['function-name'] ?? null,
+		functionName: commandLine['function-name'] ?? null,
 		createCloudWatchLogGroup,
 		region,
 		timeoutInSeconds,
@@ -114,7 +115,7 @@ VPC Security Group IDs = ${vpcSecurityGroupIds}
 		runtimePreference,
 		requestHandler: null,
 	});
-	if (CliInternals.quietFlagProvided()) {
+	if (CliInternals.quietFlagProvided(commandLine)) {
 		CliInternals.Log.info({indent: false, logLevel}, functionName);
 	} else if (alreadyExisted) {
 		output.update(`Already exists as ${functionName}`, true);

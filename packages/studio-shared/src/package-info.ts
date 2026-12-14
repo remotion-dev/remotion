@@ -18,6 +18,7 @@ const allPackages = [
 	'cloudrun',
 	'agent-plugin',
 	'kimi-code-plugin',
+	'minimax-code-plugin',
 	'compositor-darwin-arm64',
 	'compositor-darwin-x64',
 	'compositor-linux-arm64-gnu',
@@ -106,6 +107,7 @@ const allPackages = [
 	'starburst',
 	'vercel',
 	'sfx',
+	'luts',
 	'effects',
 ] as const;
 
@@ -179,6 +181,7 @@ export const descriptions: {[key in Pkgs]: string | null} = {
 	'claude-code-plugin': null,
 	'agent-plugin': null,
 	'kimi-code-plugin': null,
+	'minimax-code-plugin': null,
 	renderer: 'Render Remotion videos using Node.js or Bun',
 	cli: 'Control Remotion features using the `npx remotion` command',
 	core: 'Make videos programmatically',
@@ -284,6 +287,7 @@ export const descriptions: {[key in Pkgs]: string | null} = {
 	starburst: 'Starburst ray effect for Remotion',
 	vercel: 'Render Remotion videos on Vercel Sandbox',
 	sfx: 'Sound effect library',
+	luts: 'Color grade preset (LUT) library',
 	effects: 'Effects that can be applied to Remotion-based canvas components',
 };
 export const installableMap: {[key in Pkgs]: boolean} = {
@@ -303,6 +307,7 @@ export const installableMap: {[key in Pkgs]: boolean} = {
 	'claude-code-plugin': false,
 	'agent-plugin': false,
 	'kimi-code-plugin': false,
+	'minimax-code-plugin': false,
 	'lambda-client': false,
 	'compositor-darwin-arm64': false,
 	'compositor-darwin-x64': false,
@@ -409,6 +414,7 @@ export const installableMap: {[key in Pkgs]: boolean} = {
 	}),
 	vercel: true,
 	sfx: true,
+	luts: true,
 	effects: true,
 };
 
@@ -418,6 +424,7 @@ export const apiDocs: {[key in Pkgs]: string | null} = {
 	'claude-code-plugin': null,
 	'agent-plugin': null,
 	'kimi-code-plugin': null,
+	'minimax-code-plugin': null,
 	renderer: 'https://www.remotion.dev/docs/renderer',
 	cli: 'https://www.remotion.dev/docs/cli',
 	core: 'https://www.remotion.dev/docs/remotion',
@@ -496,7 +503,7 @@ export const apiDocs: {[key in Pkgs]: string | null} = {
 	'skills-evals': null,
 	studio: 'https://www.remotion.dev/docs/studio/api',
 	'timeline-utils': null,
-	transitions: 'https://www.remotion.dev/transitions',
+	transitions: 'https://www.remotion.dev/docs/transitions',
 	'animated-emoji': 'https://www.remotion.dev/docs/animated-emoji',
 	webcodecs: 'https://remotion.dev/webcodecs',
 	convert: 'https://convert.remotion.dev',
@@ -520,5 +527,6 @@ export const apiDocs: {[key in Pkgs]: string | null} = {
 	starburst: 'https://www.remotion.dev/docs/starburst',
 	vercel: 'https://www.remotion.dev/docs/vercel/api',
 	sfx: 'https://www.remotion.dev/docs/sfx',
+	luts: 'https://www.remotion.dev/docs/luts',
 	effects: 'https://www.remotion.dev/docs/effects/api',
 };

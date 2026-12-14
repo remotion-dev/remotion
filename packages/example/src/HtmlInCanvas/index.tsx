@@ -51,6 +51,10 @@ export {RippleTransitionDoc, RippleTransitionDocThumb} from './ripple-doc';
 export {HtmlInCanvasScene} from './scene';
 export {SwapTransitionDoc, SwapTransitionDocThumb} from './swap-doc';
 export {
+	DreamyZoomTransitionDoc,
+	DreamyZoomTransitionDocThumb,
+} from './dreamy-zoom-doc';
+export {
 	ZoomBlurTransitionDoc,
 	ZoomBlurTransitionDocThumb,
 } from './zoom-blur-doc';

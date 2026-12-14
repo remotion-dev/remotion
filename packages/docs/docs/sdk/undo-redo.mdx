@@ -1,0 +1,106 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-undo-redo.png
+title: Undo and redo
+crumb: SDK
+---
+
+The SDK keeps no undo history. Every edit ends up as new source files, so the application keeps the history itself: a list of earlier versions of the files.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## Keeping a history
+
+The simplest history stores the files before each edit. Undo restores the last stored version, redo goes forward again.
+
+```ts twoslash title="history.ts"
+type Files = Readonly<Record<string, string>>;
+
+export const createHistory = (initial: Files) => {
+  let files = initial;
+  let past: Files[] = [];
+  let future: Files[] = [];
+
+  return {
+    getFiles: () => files,
+    canUndo: () => past.length > 0,
+    canRedo: () => future.length > 0,
+    commit: (next: Files) => {
+      past = [...past, files];
+      future = [];
+      files = next;
+    },
+    undo: () => {
+      const previous = past[past.length - 1];
+      if (!previous) {
+        return;
+      }
+
+      past = past.slice(0, -1);
+      future = [files, ...future];
+      files = previous;
+    },
+    redo: () => {
+      const [next, ...rest] = future;
+      if (!next) {
+        return;
+      }
+
+      past = [...past, files];
+      future = rest;
+      files = next;
+    },
+  };
+};
+```
+
+After `commit()`, `undo()` and `redo()`, store and compile `getFiles()` like after any other edit. The preview then shows the restored version.
+
+[`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) keeps its history this way, in `src/features/project/project-document.ts`. It keeps the latest 200 steps.
+
+## One step per gesture
+
+One undo should revert one action of the user. All changes of one gesture arrive in one [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) call, for example when several selected elements are moved. Apply all of them to the files first, then call `commit()` once.
+
+```ts twoslash title="on-change-committed.ts"
+// @moduleResolution: bundler
+import type {CodemodProject, updateNodeProps} from '@remotion/codemods';
+declare const history: {commit: (files: Readonly<Record<string, string>>) => void};
+declare const project: CodemodProject;
+declare const result: ReturnType<typeof updateNodeProps>;
+// ---cut---
+import {applyCodemodChanges} from '@remotion/codemods';
+
+history.commit(applyCodemodChanges(project, result.changes).files);
+```
+
+Typing in a code editor is the opposite case: every keystroke is an edit, and undo would revert one character at a time. The template merges edits of the same file that are less than 1.2 seconds apart into one step.
+
+## After an undo or redo
+
+An undo replaces whole files, so the layers on the canvas may no longer point to the right JSX elements. Treat it like an [edit that is not a codemod](/docs/sdk/applying-changes#edits-that-are-not-codemods): after compiling, derive the node paths again and pass them to [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths).
+
+## Changes from elsewhere
+
+An agent, another tab or a collaborator may change a file while the editor is open. An undo that restores an older version of this file would revert their change.
+
+The template avoids this. A [change from elsewhere](/docs/sdk/storing-projects#changes-from-elsewhere) is not a step, and the template drops the steps up to and including its own last edit of that file.
+
+## Limits of this history
+
+These limits apply to the history above and to the one of the template, which works the same way:
+
+- The history is in memory. After a reload, no step can be undone.
+- A new edit removes the steps that could be redone.
+- A step is a version of the files and has no description. To show a label such as "Undo move", store one with each step.
+- The history contains only source files. An undo does not restore the selection or other state of your application.
+
+## See also
+
+- [Storing projects](/docs/sdk/storing-projects)
+- [Turning changes into code](/docs/sdk/applying-changes)
+- [Concurrent edits](/docs/sdk/concurrent-edits)
+- [`applyCodemodChanges()`](/docs/codemods/apply-codemod-changes)

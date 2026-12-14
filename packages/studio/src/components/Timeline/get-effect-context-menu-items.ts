@@ -4,6 +4,7 @@ import {formatContextForAgents} from '../../helpers/format-file-location';
 import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
 import {resolveSourceLocation} from '../../helpers/open-in-editor';
 import {projectEffectSequence} from '../../helpers/optimistic-effect-projection';
+import {getPrimaryKeyboardShortcutLabel} from '../keyboard-shortcuts';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {isDuplicatableEffectSelection} from './duplicate-selected-timeline-item';
 import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
@@ -70,10 +71,9 @@ export const getEffectsContextForAgents = async ({
 				return null;
 			}
 
-			const location = await getOriginalLocationFromStack(
-				stack,
-				'sequence',
-			).catch(() => null);
+			const location = await getOriginalLocationFromStack(stack).catch(
+				() => null,
+			);
 			if (!location?.source || !location.line) {
 				return null;
 			}
@@ -132,7 +132,7 @@ export const getMultiEffectContextMenuItems = ({
 		{
 			type: 'item',
 			id: 'delete-selected-effects',
-			keyHint: null,
+			keyHint: getPrimaryKeyboardShortcutLabel('deleteSelection'),
 			label: `Delete ${selectedEffectCount} effects`,
 			leftItem: null,
 			disabled,

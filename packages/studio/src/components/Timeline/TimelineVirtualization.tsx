@@ -62,7 +62,7 @@ const TimelineRowsRefContext = createContext<React.RefObject<
 > | null>(null);
 
 const getSelectionTrackKey = (selection: TimelineSelection): string | null => {
-	if (selection.type === 'guide') {
+	if (selection.type === 'guide' || selection.type === 'marker') {
 		return null;
 	}
 

@@ -23,8 +23,8 @@ test('keeps foreignObject used sizes detached and refreshes them after layout ch
 		const child = svg.querySelector('div')!;
 		const mounted = svg.outerHTML;
 		const {height} = getComputedStyle(child);
-		const first = turnSvgIntoDrawable(svg);
-		expect(turnSvgIntoDrawable(svg)).toBe(first);
+		const first = turnSvgIntoDrawable(svg, null);
+		expect(turnSvgIntoDrawable(svg, null)).toBe(first);
 		const canvas = new OffscreenCanvas(160, 50);
 		const context = canvas.getContext('2d')!;
 		context.drawImage(await first, 0, 0);
@@ -35,7 +35,7 @@ test('keeps foreignObject used sizes detached and refreshes them after layout ch
 		expect(getComputedStyle(child).height).toBe(height);
 		host.style.height = '100px';
 		const nextHeight = getComputedStyle(child).height;
-		const next = turnSvgIntoDrawable(svg);
+		const next = turnSvgIntoDrawable(svg, null);
 		expect(next === first).toBe(nextHeight === height);
 		await next;
 		expect(svg.outerHTML).toBe(mounted);
@@ -300,8 +300,8 @@ test('keeps resized SVG media state detached and refreshes the drawable cache', 
 		const style = svg.querySelector('style')!;
 		const {sheet} = style;
 		const mounted = svg.outerHTML;
-		const first = turnSvgIntoDrawable(svg);
-		expect(turnSvgIntoDrawable(svg)).toBe(first);
+		const first = turnSvgIntoDrawable(svg, null);
+		expect(turnSvgIntoDrawable(svg, null)).toBe(first);
 		const canvas = new OffscreenCanvas(160, 50);
 		const context = canvas.getContext('2d')!;
 		context.drawImage(await first, 0, 0);
@@ -315,7 +315,7 @@ test('keeps resized SVG media state detached and refreshes the drawable cache', 
 			'max-width: 200px',
 		);
 		const changed = svg.outerHTML;
-		const second = turnSvgIntoDrawable(svg);
+		const second = turnSvgIntoDrawable(svg, null);
 		expect(second).not.toBe(first);
 		context.clearRect(0, 0, 160, 50);
 		context.drawImage(await second, 0, 0);

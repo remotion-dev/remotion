@@ -5,7 +5,7 @@ import {AbsoluteFill} from 'remotion';
 
 const editors = [
 	{id: 'vscode', label: 'VS Code'},
-	{id: 'cursor', label: 'Cursor'},
+	{id: 'cursor', label: 'Grok Build'},
 	{id: 'windsurf', label: 'Windsurf'},
 	{id: 'zed', label: 'Zed'},
 	{id: 'vscodium', label: 'VSCodium'},
@@ -15,7 +15,7 @@ const editors = [
 
 const codingAgents = [
 	{id: 'codex', label: 'Codex'},
-	{id: 'cursor', label: 'Cursor Agent'},
+	{id: 'cursor', label: 'Grok Build Agent'},
 	{id: 'copilot', label: 'GitHub Copilot'},
 	{id: 'claude-code', label: 'Claude Code'},
 ] as const;

@@ -26,16 +26,17 @@ The command prints the files and dependencies, then imports them. Use `--dry-run
 
 ### `--composition`
 
-The new composition ID - must not be pre-existing.  
-If omitted, a filename is generated off your .otio file name.
+<Options id="composition" />
+
+Defaults to an ID derived from the timeline filename.
 
 ### `--root-file`
 
-The [root file](/docs/terminology/root-file), relative to the project root. Detected automatically if not passed.
+<Options id="root-file" />
 
 ### `--dry-run`
 
-Validates the input and previews the composition, source files, assets, and dependencies without installing packages or writing files.
+<Options id="dry-run" />
 
 ### `--width`
 

@@ -41,6 +41,8 @@ export const effectPreviewLoaders: Record<
 		import('@remotion/effects/linear-gradient/preview'),
 	'@remotion/effects/linear-gradient-tint': () =>
 		import('@remotion/effects/linear-gradient-tint/preview'),
+	'@remotion/effects/repeating-linear-gradient': () =>
+		import('@remotion/effects/repeating-linear-gradient/preview'),
 	'@remotion/effects/thermal-vision': () =>
 		import('@remotion/effects/thermal-vision/preview'),
 	'@remotion/effects/blur': () => import('@remotion/effects/blur/preview'),

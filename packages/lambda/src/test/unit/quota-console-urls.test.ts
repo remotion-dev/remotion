@@ -5,7 +5,6 @@ import {
 	ListRequestedServiceQuotaChangeHistoryByQuotaCommand,
 } from '@aws-sdk/client-service-quotas';
 import {LambdaClientInternals} from '@remotion/lambda-client';
-import {parsedLambdaCli} from '../../cli/args';
 import {quotasIncreaseCommand} from '../../cli/commands/quotas/increase';
 import {quotasListCommand} from '../../cli/commands/quotas/list';
 import {
@@ -15,7 +14,7 @@ import {
 } from '../integration/console-hooks';
 
 test('quota CLI links use the AWS China console domain', async () => {
-	const originalRegion = parsedLambdaCli.region;
+	const commandLine = {region: 'cn-north-1'} as const;
 	let requestedQuotas = [
 		{
 			Status: 'CASE_OPENED' as const,
@@ -51,18 +50,17 @@ test('quota CLI links use the AWS China console domain', async () => {
 		throw new Error(`process.exit(${code})`);
 	});
 
-	parsedLambdaCli.region = 'cn-north-1';
 	doBefore();
 	const warnings: string[] = [];
 	const warnSpy = spyOn(console, 'warn').mockImplementation((...args) => {
 		warnings.push(args.join(' '));
 	});
 	try {
-		await quotasListCommand('info');
+		await quotasListCommand('info', commandLine);
 		requestedQuotas = [];
-		await expect(quotasIncreaseCommand('info', null)).rejects.toThrow(
-			'process.exit(1)',
-		);
+		await expect(
+			quotasIncreaseCommand('info', null, commandLine),
+		).rejects.toThrow('process.exit(1)');
 
 		const stdout = getProcessWriteOutput();
 		const warningOutput = warnings.join('\n');
@@ -77,7 +75,6 @@ test('quota CLI links use the AWS China console domain', async () => {
 		);
 	} finally {
 		doAfter();
-		parsedLambdaCli.region = originalRegion;
 		serviceQuotasClientSpy.mockRestore();
 		exitSpy.mockRestore();
 		warnSpy.mockRestore();

@@ -111,6 +111,7 @@ import {
 	RAIN_FALL_PREVIEW_PARAMS,
 } from '../../components/effects/effects-rain-fall-preview';
 import {EffectsRegionBlurPreview} from '../../components/effects/effects-region-blur-preview';
+import {EffectsRepeatingLinearGradientPreview} from '../../components/effects/effects-repeating-linear-gradient-preview';
 import {EffectsRingsPreview} from '../../components/effects/effects-rings-preview';
 import {
 	EffectsRoughenEdgesPreview,
@@ -196,9 +197,9 @@ export const RemotionRoot: React.FC = () => {
 			<Composition
 				id="transition-motion-blur-demo"
 				component={TransitionMotionBlurLiveDemo}
-				defaultProps={{shutterAngle: 1000}}
-				durationInFrames={640}
-				fps={120}
+				defaultProps={{shutterAngle: 180}}
+				durationInFrames={160}
+				fps={30}
 				width={540}
 				height={280}
 			/>
@@ -974,6 +975,13 @@ export const RemotionRoot: React.FC = () => {
 						startColor: '#0b84f3',
 						endColor: '#ff5c8a',
 					}}
+				/>
+				<Still
+					id="effects-repeating-linear-gradient-preview"
+					component={EffectsRepeatingLinearGradientPreview}
+					width={1280}
+					height={720}
+					defaultProps={{}}
 				/>
 				<Still
 					id="effects-linear-gradient-tint-preview"

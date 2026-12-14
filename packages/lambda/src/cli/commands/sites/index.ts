@@ -1,6 +1,7 @@
 import {CliInternals} from '@remotion/cli';
 import {BINARY_NAME} from '@remotion/lambda-client/constants';
 import type {LogLevel} from '@remotion/renderer';
+import type {LambdaCommandLine} from '../../args';
 import {quit} from '../../helpers/quit';
 import {SITES_COMMAND} from '../command-names';
 import {SITES_CREATE_SUBCOMMAND, sitesCreateSubcommand} from './create';
@@ -59,21 +60,27 @@ export const sitesCommand = (
 	args: string[],
 	remotionRoot: string,
 	logLevel: LogLevel,
+	commandLine: LambdaCommandLine,
 ) => {
 	if (args[0] === SITES_LS_SUBCOMMAND) {
-		return sitesLsSubcommand(logLevel);
+		return sitesLsSubcommand(logLevel, commandLine);
 	}
 
 	if (args[0] === SITES_RM_COMMAND) {
-		return sitesRmSubcommand(args.slice(1), logLevel);
+		return sitesRmSubcommand(args.slice(1), logLevel, commandLine);
 	}
 
 	if (args[0] === SITES_RMALL_COMMAND) {
-		return sitesRmallSubcommand(logLevel);
+		return sitesRmallSubcommand(logLevel, commandLine);
 	}
 
 	if (args[0] === SITES_CREATE_SUBCOMMAND) {
-		return sitesCreateSubcommand(args.slice(1), remotionRoot, logLevel);
+		return sitesCreateSubcommand(
+			args.slice(1),
+			remotionRoot,
+			logLevel,
+			commandLine,
+		);
 	}
 
 	if (args[0]) {

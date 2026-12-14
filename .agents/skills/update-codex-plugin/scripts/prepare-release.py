@@ -13,6 +13,42 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 
+def read_mcp_server(manifest, files):
+    unsupported = {"plugin.json", "mcp.json", ".app.json", "hooks/hooks.json"}
+    if unsupported.intersection(files) or any(key in manifest for key in ("apps", "hooks")):
+        raise ValueError("Unexpected component in the Remotion Codex package")
+    if "mcpServers" not in manifest and ".mcp.json" not in files:
+        return None  # Releases that predate the account MCP server.
+    if manifest.get("mcpServers") != "./.mcp.json" or ".mcp.json" not in files:
+        raise ValueError("Expected the Codex manifest to reference a packaged .mcp.json")
+    url = "https://remotion.dev/mcp"
+    config = json.loads(files[".mcp.json"])
+    try:
+        server = config["mcpServers"]["remotion"]
+        server.setdefault("type", "http")  # Directory exports can omit the default transport.
+        extensions = server.pop("extensions", None)
+    except (KeyError, TypeError, AttributeError) as error:
+        raise ValueError("Expected a Remotion MCP server definition") from error
+    if config != {"mcpServers": {"remotion": {"type": "http", "url": url}}}:
+        raise ValueError("Expected .mcp.json to configure only the Remotion HTTP MCP server")
+    if extensions is not None:
+        try:
+            auth = extensions["com.openai"]["auth"]
+            scopes = auth.get("baseScopes", [])
+        except (KeyError, TypeError, AttributeError) as error:
+            raise ValueError("Expected OpenAI MCP authentication metadata") from error
+        if (
+            extensions != {"com.openai": {"auth": auth}}
+            or auth.keys() - {"type", "client", "baseScopes"}
+            or not isinstance(auth.get("type"), str)
+            or auth.get("client") != {"mode": "dcr"}
+            or not isinstance(scopes, list)
+            or not all(isinstance(scope, str) for scope in scopes)
+        ):
+            raise ValueError("Expected public OAuth metadata with dynamic client registration")
+    return url
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--published-zip", type=Path, required=True)
@@ -40,7 +76,6 @@ def main():
         raise ValueError("Expected a stable Remotion version such as 4.0.534")
 
     manifest_path = ".codex-plugin/plugin.json"
-    unsupported = {"plugin.json", "mcp.json", ".mcp.json", ".app.json", "hooks/hooks.json"}
     with zipfile.ZipFile(args.published_zip) as archive:
         candidates = [
             name for name in archive.namelist()
@@ -63,10 +98,7 @@ def main():
         raise ValueError("Published version is not a stable semantic version")
     if tuple(map(int, version.split("."))) <= tuple(map(int, old_version.split("."))):
         raise ValueError(f"Target {version} must be newer than published {old_version}")
-    if unsupported.intersection(published_files) or any(
-        key in published for key in ("mcpServers", "apps", "hooks")
-    ):
-        raise ValueError("The baseline is not a standalone skills-only Codex package")
+    read_mcp_server(published, published_files)
 
     repo = "remotion-dev/codex-plugin"
     commit = json.loads(api(f"repos/{repo}/commits/v{version}"))["sha"]
@@ -85,10 +117,7 @@ def main():
         raise ValueError("The tagged Codex manifest does not match the requested release")
     if manifest.get("skills") != "./skills/":
         raise ValueError("The skill layout changed; review the packaging workflow")
-    if unsupported.intersection(files) or any(
-        key in manifest for key in ("mcpServers", "apps", "hooks")
-    ):
-        raise ValueError("The source is no longer a standalone skills-only Codex package")
+    mcp_server_url = read_mcp_server(manifest, files)
 
     preserved_differences = {}
     for key in ("interface", "id", "extensions"):
@@ -118,9 +147,9 @@ def main():
             if relative.is_absolute() or ".." in relative.parts:
                 raise ValueError(f"Invalid manifest path: {value}")
             key = str(relative)
-            if key.startswith("skills/"):
+            if key.startswith("skills/") or key == ".mcp.json":
                 if key not in files:
-                    raise ValueError(f"Preserved metadata references a missing skill: {key}")
+                    raise ValueError(f"Preserved metadata references a missing release file: {key}")
             elif key in published_files:
                 files[key] = published_files[key]
             else:
@@ -164,6 +193,7 @@ def main():
         "zip_sha256": hashlib.sha256(zip_path.read_bytes()).hexdigest(),
         "file_count": len(files),
         "skills": [PurePosixPath(path).parts[1] for path in skill_paths],
+        "mcp_server_url": mcp_server_url,
         "preserved_manifest_differences": preserved_differences,
         "support_url_override": args.support_url,
     }

@@ -1,0 +1,55 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-luts-index.png
+crumb: API
+title: '@remotion/luts'
+---
+
+# @remotion/luts<AvailableFrom v="4.0.550" />
+
+[Color grade presets](/docs/color-correction) for the [`lut()`](/effects/lut) effect.  
+Each export is the content of a 3D `.cube` file as a string.
+
+import {TableOfContents} from './table-of-contents';
+
+<Installation pkg="@remotion/luts @remotion/effects" />
+
+## Usage
+
+Pass an export to the `content` parameter of [`lut()`](/effects/lut).
+
+```tsx twoslash title="MyComp.tsx"
+import {lut} from '@remotion/effects/lut';
+import {tealOrange} from '@remotion/luts/teal-orange';
+import {Video} from '@remotion/media';
+
+export const MyComp: React.FC = () => {
+  return (
+    <Video
+      src="https://remotion.media/video.mp4"
+      effects={[lut({content: tealOrange})]}
+    />
+  );
+};
+```
+
+## Exports
+
+<TableOfContents />
+
+## Bundle size
+
+Each preset contains 33 × 33 × 33 RGB values and adds about 863 kB of uncompressed text.
+
+## Footage
+
+The LUTs are made for footage in the Rec. 709 or sRGB color space, which is what most phones, screen recordings and web videos use. Log footage should be converted to Rec. 709 first.
+
+## License
+
+MIT
+
+## See also
+
+- [Browse all LUTs](/luts)
+- [`lut()`](/effects/lut)
+- [Color correction](/docs/color-correction)

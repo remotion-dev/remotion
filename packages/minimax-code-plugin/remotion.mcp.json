@@ -1,0 +1,9 @@
+{
+	"schemaVersion": 1,
+	"mcpServers": {
+		"remotion": {
+			"type": "streamable-http",
+			"url": "https://remotion.dev/mcp"
+		}
+	}
+}

@@ -1,0 +1,60 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-agents-kimi-code-plugin.png
+crumb: 'Agents'
+title: Kimi Code plugin
+---
+
+Remotion maintains a [plugin for Kimi Code](https://github.com/remotion-dev/kimi-code-plugin).
+
+It can help you create and edit Remotion projects and includes [Remotion Agent Skills](/docs/agents/skills).
+
+## Installation
+
+### In the Kimi Code desktop app
+
+<Step>1</Step> Click the gear at the bottom left of Kimi Code to open Settings. Select **Plugins**, then click **Install custom plugin**.
+
+[![Kimi Code settings with Plugins selected and Install custom plugin at the top right](https://remotion.media/docs/kimi-code-plugin/1.6.1/plugins.png)](https://remotion.media/docs/kimi-code-plugin/1.6.1/plugins.png)
+
+<Step>2</Step> Paste the Remotion plugin's GitHub URL into the dialog and click **Install**.
+
+```text title="Plugin URL"
+https://github.com/remotion-dev/kimi-code-plugin
+```
+
+[![Install custom plugin dialog with the Remotion GitHub URL entered and the Install button enabled](https://remotion.media/docs/kimi-code-plugin/1.6.1/install.png)](https://remotion.media/docs/kimi-code-plugin/1.6.1/install.png)
+
+<Step>3</Step> Kimi Code opens **My plugins**. Check that **Remotion** appears under **Custom** with its switch turned on.
+
+[![Remotion listed under Custom in My plugins with its switch turned on](https://remotion.media/docs/kimi-code-plugin/1.6.1/installed.png)](https://remotion.media/docs/kimi-code-plugin/1.6.1/installed.png)
+
+### In the terminal
+
+Start `kimi` and enter this command at the Kimi Code prompt.
+
+```text title="Kimi Code"
+/plugins install https://github.com/remotion-dev/kimi-code-plugin
+```
+
+Confirm that you trust the third-party plugin. Run `/new` or `/reload` to activate it.
+
+## Usage
+
+Ask Kimi Code to create or edit a Remotion video. Kimi Code automatically loads the relevant [Remotion Agent Skills](/docs/agents/skills).
+
+To create a new video, you can also invoke the `remotion-create` skill directly:
+
+```text title="Kimi Code"
+/skill:remotion-create
+```
+
+## See also
+
+- [Claude Code plugin](/docs/agents/claude-code-plugin)
+- [Codex plugin](/docs/agents/codex-plugin)
+- [Grok Build plugin](/docs/agents/grok-build-plugin)
+- [GitHub Copilot plugin](/docs/agents/github-copilot-plugin)
+- [MiniMax Code plugin](/docs/agents/minimax-code-plugin)
+- [Remotion Agent Skills](/docs/agents/skills)
+- [Make videos with coding agents](/docs/agents)
+- [Plugin source code](https://github.com/remotion-dev/kimi-code-plugin)

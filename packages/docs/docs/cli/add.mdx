@@ -42,13 +42,25 @@ This command will:
 
 <Options id="package-manager" />
 
+### `--config`
+
+<Options id="config" />
+
+### `--log`
+
+<Options id="log" />
+
 ## Package manager support
 
 `npm`, `yarn` and `pnpm` are all supported.
 
 ## Additional arguments
 
-Any additional arguments you pass to this command will be forwarded as flags to the package manager, before the package name.
+Put package-manager flags and their values after `--`. Remotion forwards them in order before the packages it installs.
+
+```bash
+npx remotion add @remotion/transitions -- --ignore-scripts
+```
 
 ## Use case
 

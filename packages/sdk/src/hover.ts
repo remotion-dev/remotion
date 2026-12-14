@@ -1,27 +1,27 @@
 import type {Dispatch, SetStateAction} from 'react';
 import {useCallback, useMemo} from 'react';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
-import {getCanvasSequenceSelectionKey} from './selection';
+import {getEditorSequenceSelectionKey} from './selection';
 import {timelineSequenceNodePathToKey} from './timeline-sequence-node-path-to-key';
 import {useSyncExternalStore} from './use-sync-external-store';
 
-export type CanvasHover = {
+export type EditorHover = {
 	readonly key: string;
 	readonly nodePathKey: string;
 	readonly source: 'canvas' | 'timeline';
 };
 
-export type CanvasHoverController = {
-	readonly getSnapshot: () => CanvasHover | null;
+export type EditorHoverController = {
+	readonly getSnapshot: () => EditorHover | null;
 	readonly subscribe: (listener: () => void) => () => void;
-	readonly setHoveredSequence: Dispatch<SetStateAction<CanvasHover | null>>;
-	readonly clear: (source: CanvasHover['source'] | null) => void;
+	readonly setHoveredSequence: Dispatch<SetStateAction<EditorHover | null>>;
+	readonly clear: (source: EditorHover['source'] | null) => void;
 };
 
-export const createCanvasHoverController = (): CanvasHoverController => {
-	let hoveredSequence: CanvasHover | null = null;
+export const createEditorHoverController = (): EditorHoverController => {
+	let hoveredSequence: EditorHover | null = null;
 	const listeners = new Set<() => void>();
-	const setHoveredSequence: CanvasHoverController['setHoveredSequence'] = (
+	const setHoveredSequence: EditorHoverController['setHoveredSequence'] = (
 		action,
 	) => {
 		const nextHoveredSequence =
@@ -58,9 +58,9 @@ export const createCanvasHoverController = (): CanvasHoverController => {
 	};
 };
 
-export const useCanvasHover = (
-	controller: CanvasHoverController,
-): CanvasHover | null => {
+export const useEditorHover = (
+	controller: EditorHoverController,
+): EditorHover | null => {
 	return useSyncExternalStore(
 		controller.subscribe,
 		controller.getSnapshot,
@@ -68,8 +68,8 @@ export const useCanvasHover = (
 	);
 };
 
-export const useIsCanvasSequenceHovered = (
-	controller: CanvasHoverController,
+export const useIsEditorSequenceHovered = (
+	controller: EditorHoverController,
 	nodePathKey: string | null,
 ): boolean => {
 	const getSnapshot = useCallback(
@@ -82,16 +82,16 @@ export const useIsCanvasSequenceHovered = (
 	return useSyncExternalStore(controller.subscribe, getSnapshot, getSnapshot);
 };
 
-export const useCanvasSequenceHover = (
-	controller: CanvasHoverController,
+export const useEditorSequenceHover = (
+	controller: EditorHoverController,
 	nodePathInfo: SequenceNodePathInfo | null,
-	source: CanvasHover['source'],
+	source: EditorHover['source'],
 ) => {
 	const sequenceKey = useMemo(
 		() =>
 			nodePathInfo === null
 				? null
-				: getCanvasSequenceSelectionKey(nodePathInfo),
+				: getEditorSequenceSelectionKey(nodePathInfo),
 		[nodePathInfo],
 	);
 	const nodePathKey = useMemo(
@@ -101,7 +101,7 @@ export const useCanvasSequenceHover = (
 				: timelineSequenceNodePathToKey(nodePathInfo.sequenceSubscriptionKey),
 		[nodePathInfo],
 	);
-	const hovered = useIsCanvasSequenceHovered(controller, nodePathKey);
+	const hovered = useIsEditorSequenceHovered(controller, nodePathKey);
 
 	const onPointerEnter = useCallback(() => {
 		if (sequenceKey === null || nodePathKey === null) {

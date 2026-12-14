@@ -5,13 +5,18 @@ sidebar_label: General information
 crumb: How to be awesome
 ---
 
-We welcome contributions to Remotion!
+We welcome contributions to Remotion! Contributors must:
 
-The most helpful pull requests start with a real problem. If you can, link an issue that shows how it affects Remotion users, and include a before-and-after comparison in your PR.
+- **File an issue before opening a pull request.** If we cannot accept the contribution, we can still consider the bug report or feature request.
+- **Have at most one open pull request at a time.** We can lift this limit for trusted contributors.
+- **Not be motivated by contribution farming.** Pull requests primarily motivated to boost one's contribution count are not welcome.
+- **Run the submitted code themselves.**
+- **Read the submitted docs themselves.**
+- **Accept commercial use of their contribution.** See [License](#license).
 
-Planning something bigger? Open an issue or reach out to Jonny Burger (<a href="mailto:jonny@remotion.dev">jonny@remotion.dev</a>, <a href="https://remotion.dev/discord">Discord</a>: <code>@jonnyburger</code>) first, so we can figure out the approach together before you spend time on it.
+We don't accept pull requests to the [Showcase](/showcase).
 
-We can't review or merge every pull request. We may close ones that don't fit our current priorities or would add too much maintenance work. Thanks for understanding!
+## License
 
 Please note that since we charge for Remotion when companies are using it, this is a **commercial project**.  
 By sending pull requests, you agree that we can use your code changes in a commercial context.
@@ -58,6 +63,8 @@ bun run watch
 
 <Step>6</Step> You can start making changes!
 
+The repository contains [Agent Skills](https://github.com/remotion-dev/remotion/tree/main/.agents/skills) that help AI agents follow our conventions.
+
 ## Testing your changes
 
 You can start the Testbed using
@@ -91,7 +98,7 @@ cd packages/player-example
 bun run dev
 ```
 
-For information about testing Remotion components, please consult the [Testing Remotion components](/docs/testing) page. Issues and pull requests of all sorts are welcome!
+For information about testing Remotion components, please consult the [Testing Remotion components](/docs/testing) page.
 
 ## Running documentation
 
@@ -126,20 +133,6 @@ sh ./runlambda.sh
 
 :::note
 This will delete any Lambda functions in your account!
-:::
-
-## Testing Remotion Cloud Run
-
-In `packages/example`, there is a `runcloudrun.sh` script that will rebuild the code for the Cloud Run function, remove any deployed Cloud Run services, deploy a new one and render a video.  
-You need to put your [GCP credentials](/docs/cloudrun/generate-env) in a `.env` file of the `packages/example` directory.
-
-```sh
-cd packages/example
-sh ./runcloudrun.sh
-```
-
-:::note
-This will delete any Cloud Run services in your account!
 :::
 
 ## Troubleshooting

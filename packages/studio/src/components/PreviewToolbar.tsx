@@ -9,7 +9,7 @@ import React, {
 } from 'react';
 import {Internals} from 'remotion';
 import {checkFullscreenSupport} from '../helpers/check-fullscreen-support';
-import {BACKGROUND, BLACK_ALPHA_50} from '../helpers/colors';
+import {getDividerColor, BACKGROUND, BLACK_ALPHA_50} from '../helpers/colors';
 import {getPreviewFileType} from '../helpers/get-preview-file-type';
 import {
 	useIsStill,
@@ -18,6 +18,7 @@ import {
 import {useMobileLayout} from '../helpers/mobile-layout';
 import {TIMELINE_PADDING} from '../helpers/timeline-layout';
 import {loadLoopOption, loopSetterRef} from '../state/loop';
+import {AddMarkerShortcut} from './AddMarkerShortcut';
 import {CheckboardToggle} from './CheckboardToggle';
 import {FpsCounter} from './FpsCounter';
 import {FullScreenToggle} from './FullscreenToggle';
@@ -43,7 +44,7 @@ const container: React.CSSProperties = {
 	display: 'flex',
 	position: 'relative',
 	justifyContent: 'center',
-	boxShadow: `inset 0 1px var(--remotion-preview-toolbar-line-color, ${BLACK_ALPHA_50})`,
+	boxShadow: `inset 0 1px var(--remotion-preview-toolbar-line-color, ${getDividerColor(BLACK_ALPHA_50)})`,
 	alignItems: 'center',
 	flexDirection: 'row',
 	background: BACKGROUND,
@@ -235,6 +236,7 @@ export const PreviewToolbar: React.FC<{
 					<PreviewToolbarControl>
 						<TimelineInOutPointToggle />
 					</PreviewToolbarControl>
+					<AddMarkerShortcut />
 					<Spacing x={3} />
 					{playPause}
 					<Spacing x={3} />

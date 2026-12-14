@@ -285,13 +285,6 @@ export const splitTimelineSequenceFromSource = (
 ): Promise<boolean> =>
 	splitFromSource([sequence]).then((result) => result.status === 'success');
 
-export const splitTimelineSequencesFromSource = ({
-	sequences,
-}: {
-	sequences: SplitTarget[];
-}): Promise<boolean> =>
-	splitFromSource(sequences).then((result) => result.status === 'success');
-
 type SelectedSplitOptions = {
 	selections: readonly TimelineSelection[];
 	tracks: readonly TimelineTrackData[];

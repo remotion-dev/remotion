@@ -116,7 +116,7 @@ export const getAssetsForMarkup = async (
 					initialCanvasContent={null}
 				>
 					<Internals.RemotionRootContexts
-						_experimentalKeepAudioContextAlive={false}
+						audioContextMode="suspend-when-idle"
 						frameState={null}
 						audioEnabled
 						videoEnabled

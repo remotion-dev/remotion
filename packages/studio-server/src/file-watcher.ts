@@ -2,6 +2,7 @@ import {randomUUID} from 'node:crypto';
 import fs, {readFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import type {SourceFileVersion} from '@remotion/studio-shared';
+import {recordFileWrittenBySourceEdit} from './preview-server/routes/source-file-write-queue';
 import {validateSourceMutation} from './preview-server/source-mutation-guard';
 import {
 	notifyBundlerOfFileChange,
@@ -147,6 +148,7 @@ export const createFileWatcherRegistry = (
 	};
 
 	const recordSourceWrite = (file: string, contents: string | null) => {
+		recordFileWrittenBySourceEdit(file);
 		const key = normalizeFileKey(file);
 		const previous = sourceStates.get(key);
 		sourceStates.set(key, {

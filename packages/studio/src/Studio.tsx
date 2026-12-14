@@ -1,6 +1,7 @@
 import {interpolatePaths} from '@remotion/paths';
 import React, {useLayoutEffect} from 'react';
 import {createPortal} from 'react-dom';
+import type {AudioContextMode} from 'remotion';
 import {Internals} from 'remotion';
 import {Editor} from './components/Editor';
 import {EditorContexts} from './components/EditorContexts';
@@ -17,7 +18,7 @@ Internals.setInterpolatePaths(interpolatePaths);
 
 declare global {
 	interface Window {
-		remotion_experimentalKeepAudioContextAlive: boolean | undefined;
+		remotion_audioContextMode: AudioContextMode | undefined;
 	}
 }
 
@@ -44,8 +45,8 @@ const StudioInner: React.FC<{
 				numberOfAudioTags={window.remotion_numberOfAudioTags}
 				audioLatencyHint={window.remotion_audioLatencyHint ?? 'playback'}
 				previewSampleRate={window.remotion_previewSampleRate}
-				_experimentalKeepAudioContextAlive={
-					window.remotion_experimentalKeepAudioContextAlive ?? false
+				audioContextMode={
+					window.remotion_audioContextMode ?? 'suspend-when-idle'
 				}
 			>
 				<Internals.PreferredEffectBackendContext.Provider

@@ -25,6 +25,7 @@ import {
 import type {MediaRequestInit} from '../request-init';
 import {useCommonEffects} from '../use-common-effects';
 import {useMediaPlayerMuted} from '../use-media-player-muted';
+import {useValidateConstantMediaProps} from '../use-validate-constant-media-props';
 import type {FallbackHtml5AudioProps} from './props';
 
 const {
@@ -159,7 +160,8 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 			: 1);
 	const initialToneFrequencyRef = useRef(effectiveToneFrequency);
 	const sequenceDurationInFrames =
-		videoConfig.durationInFrames / sequencePlaybackRate;
+		(parentSequence?.localFrameEnd ?? videoConfig.durationInFrames) /
+		sequencePlaybackRate;
 	const currentTime = frame / sequencePlaybackRate / videoConfig.fps;
 
 	const currentTimeRef = useRef(currentTime);
@@ -177,10 +179,7 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 		volume: userPreferredVolume,
 		audioEnabled: audioEnabled !== false,
 	});
-	const mediaPlayerMuted = useMediaPlayerMuted({
-		muted,
-		volume: userPreferredVolume,
-	});
+	const mediaPlayerMuted = useMediaPlayerMuted(muted);
 
 	const isPlayerBuffering = useBuffering();
 	const initialPlaying = useRef(playing && !isPlayerBuffering);
@@ -272,6 +271,8 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 				getEffects: () => [],
 				getEffectChainState: () => null,
 				maxCanvasSinkFrameSize: null,
+				pauseWhenBuffering: true,
+				catchUpOnStart: null,
 				onError: (error) => {
 					const [action, errorToUse] = callOnErrorAndResolve({
 						onError: onErrorRef.current,
@@ -295,6 +296,7 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 					currentTimeRef.current,
 					initialMuted.current,
 					initialVolume.current,
+					null,
 				)
 				.then((result) => {
 					if (result.type === 'disposed') {
@@ -525,6 +527,16 @@ export const AudioForPreview: React.FC<InnerAudioProps> = ({
 	const frame = useCurrentFrame();
 	const videoConfig = useVideoConfig();
 	const currentTime = frame / videoConfig.fps;
+	useValidateConstantMediaProps({
+		component: 'Audio',
+		src,
+		props: {
+			playbackRate,
+			toneFrequency: toneFrequency ?? 1,
+			preservePitch,
+			loopVolumeCurveBehavior: loopVolumeCurveBehavior ?? 'repeat',
+		},
+	});
 
 	const showShow = useMemo(() => {
 		return (

@@ -95,7 +95,7 @@ test('detects overlapping shortcuts', () => {
 
 test('keeps shifted shortcuts distinct from their plain-key actions', () => {
 	for (const [key, plainAction, shiftedAction] of [
-		['m', 'toggleMute', 'toggleSnapping'],
+		['m', 'addMarker', 'toggleSnapping'],
 		['l', 'playForward', 'toggleLoop'],
 		['o', 'setOutPoint', 'toggleOutlines'],
 		['r', 'render', 'toggleRulersAndGuides'],

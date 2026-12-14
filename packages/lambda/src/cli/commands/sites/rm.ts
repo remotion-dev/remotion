@@ -2,14 +2,18 @@ import {CliInternals} from '@remotion/cli';
 import {LambdaClientInternals, getSites} from '@remotion/lambda-client';
 import type {LogLevel} from '@remotion/renderer';
 import {deleteSite} from '../../../api/delete-site';
-import {parsedLambdaCli} from '../../args';
+import type {LambdaCommandLine} from '../../args';
 import {getAwsRegion} from '../../get-aws-region';
 import {confirmCli} from '../../helpers/confirm';
 import {quit} from '../../helpers/quit';
 import {Log} from '../../log';
 export const SITES_RM_COMMAND = 'rm';
 
-export const sitesRmSubcommand = async (args: string[], logLevel: LogLevel) => {
+export const sitesRmSubcommand = async (
+	args: string[],
+	logLevel: LogLevel,
+	commandLine: LambdaCommandLine,
+) => {
 	if (args.length === 0) {
 		Log.error(
 			{indent: false, logLevel},
@@ -23,14 +27,14 @@ export const sitesRmSubcommand = async (args: string[], logLevel: LogLevel) => {
 		return;
 	}
 
-	const region = getAwsRegion();
+	const region = getAwsRegion(commandLine);
 	const deployedSites = await getSites({
 		region,
-		forceBucketName: parsedLambdaCli['force-bucket-name'],
+		forceBucketName: commandLine['force-bucket-name'],
 	});
 
 	const bucketName =
-		parsedLambdaCli['force-bucket-name'] ??
+		commandLine['force-bucket-name'] ??
 		(
 			await LambdaClientInternals.internalGetOrCreateBucket({
 				region,
@@ -58,7 +62,7 @@ export const sitesRmSubcommand = async (args: string[], logLevel: LogLevel) => {
 				delMessage: `Site ${site.id} in bucket ${
 					site.bucketName
 				} (${CliInternals.formatBytes(site.sizeInBytes)}): Delete? (Y/n)`,
-				allowForceFlag: true,
+				commandLine,
 			}))
 		) {
 			quit(1);

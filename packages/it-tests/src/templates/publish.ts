@@ -197,7 +197,7 @@ const publishAgentPlugins = async () => {
 	await Promise.all([
 		publishBuiltAgentPlugin({
 			commitMessage: 'Update Agent Plugin',
-			filesToCopy: ['LICENSE', 'plugin.json', 'skills'],
+			filesToCopy: ['LICENSE', 'plugin.json', 'mcp.json', 'skills'],
 			manifestPaths: ['plugin.json'],
 			name: 'agent-plugin',
 			readme: 'README.cursor.md',
@@ -219,12 +219,12 @@ const publishAgentPlugins = async () => {
 			skillsDir: path.join(agentPluginDir, 'skills'),
 		}),
 		publishBuiltAgentPlugin({
-			commitMessage: 'Update Cursor plugin',
-			filesToCopy: ['LICENSE', 'plugin.json', 'skills'],
+			commitMessage: 'Update Grok Build plugin',
+			filesToCopy: ['LICENSE', 'plugin.json', 'mcp.json', 'skills'],
 			manifestPaths: ['plugin.json'],
-			name: 'cursor-plugin',
+			name: 'grok-build-plugin',
 			readme: 'README.cursor.md',
-			repoName: 'cursor-plugin',
+			repoName: 'grok-build-plugin',
 			skillsDir: cursorSkillsDir,
 		}),
 	]);
@@ -307,6 +307,32 @@ const publishClaudeCodePlugin = async () => {
 	const defaultBranch = await $`git branch --show-current`
 		.cwd(workingDir)
 		.text();
+	const packageJson = JSON.parse(
+		readFileSync(path.join(claudeCodePluginDir, 'package.json'), 'utf-8'),
+	);
+	const versionTag = `v${packageJson.version}`;
+	const publishedVersion = JSON.parse(
+		readFileSync(
+			path.join(workingDir, '.claude-plugin', 'plugin.json'),
+			'utf-8',
+		),
+	).version;
+	if (Bun.semver.order(packageJson.version, publishedVersion) < 0) {
+		console.log(
+			`Claude Code plugin ${publishedVersion} is already newer than ${versionTag}`,
+		);
+		return;
+	}
+
+	const existingTag =
+		await $`git ls-remote --refs origin refs/tags/${versionTag}`
+			.cwd(workingDir)
+			.text();
+	if (existingTag.trim()) {
+		console.log(`Claude Code plugin ${versionTag} is already published`);
+		return;
+	}
+
 	const existingFilesInRepo = await $`git ls-files`.cwd(workingDir).quiet();
 	for (const file of existingFilesInRepo.stdout
 		.toString('utf-8')
@@ -323,9 +349,6 @@ const publishClaudeCodePlugin = async () => {
 		cpSync(src, dst, {recursive: true});
 	}
 
-	const packageJson = JSON.parse(
-		readFileSync(path.join(claudeCodePluginDir, 'package.json'), 'utf-8'),
-	);
 	const pluginJsonPath = path.join(workingDir, '.claude-plugin', 'plugin.json');
 	const pluginJson = JSON.parse(readFileSync(pluginJsonPath, 'utf-8'));
 	writeFileSync(
@@ -333,71 +356,65 @@ const publishClaudeCodePlugin = async () => {
 		`${JSON.stringify({...pluginJson, version: packageJson.version}, null, '\t')}\n`,
 	);
 
-	await $`git add .`.cwd(workingDir).nothrow();
+	await $`git add .`.cwd(workingDir);
 	const hasChanges = await $`git status --porcelain`.cwd(workingDir).text();
-	if (!hasChanges) {
-		console.log('No changes in claude-code-plugin');
-		return;
+	if (hasChanges) {
+		await $`git commit -m "Update Claude Code plugin"`.cwd(workingDir);
 	}
 
-	await $`git commit -m "Update Claude Code plugin"`.cwd(workingDir);
-	await $`git push origin ${defaultBranch.trim()}`.cwd(workingDir);
+	await $`git tag ${versionTag}`.cwd(workingDir);
+	await $`git push --atomic origin ${defaultBranch.trim()} refs/tags/${versionTag}`.cwd(
+		workingDir,
+	);
 };
 
-const publishKimiCodePlugin = async () => {
-	const kimiCodePluginDir = path.join(
-		__dirname,
-		'..',
-		'..',
-		'..',
-		'kimi-code-plugin',
-	);
+const publishCodePlugin = async ({
+	repoName,
+	manifestDir,
+	extraFiles,
+	commitMessage,
+}: {
+	repoName: string;
+	manifestDir: string;
+	extraFiles: string[];
+	commitMessage: string;
+}) => {
+	const packageDir = path.join(__dirname, '..', '..', '..', repoName);
+	await $`bun build.mts`.cwd(packageDir);
 
-	// Run the build step to assemble skills
-	await $`bun build.mts`.cwd(kimiCodePluginDir);
-
-	const tmpDir = tmpdir();
-	const workingDir = path.join(tmpDir, `kimi-code-plugin-${Math.random()}`);
-
-	await $`git clone git@github.com:remotion-dev/kimi-code-plugin.git ${workingDir} --depth 1`;
+	const workingDir = path.join(tmpdir(), `${repoName}-${Math.random()}`);
+	await $`git clone git@github.com:remotion-dev/${repoName}.git ${workingDir} --depth 1`;
 
 	const defaultBranch = await $`git branch --show-current`
 		.cwd(workingDir)
 		.text();
-	const existingFilesInRepo = await $`git ls-files`.cwd(workingDir).quiet();
-	for (const file of existingFilesInRepo.stdout
-		.toString('utf-8')
-		.trim()
-		.split('\n')) {
-		if (file === '') continue;
-		await $`rm ${file}`.cwd(workingDir).quiet();
-	}
+	await $`git rm -r --ignore-unmatch -- .`.cwd(workingDir).quiet();
 
-	const filesToCopy = ['.kimi-plugin', 'skills', 'README.md'];
+	const filesToCopy = [manifestDir, 'skills', 'README.md', ...extraFiles];
 	for (const entry of filesToCopy) {
-		const src = path.join(kimiCodePluginDir, entry);
+		const src = path.join(packageDir, entry);
 		const dst = path.join(workingDir, entry);
 		cpSync(src, dst, {recursive: true});
 	}
 
 	const packageJson = JSON.parse(
-		readFileSync(path.join(kimiCodePluginDir, 'package.json'), 'utf-8'),
+		readFileSync(path.join(packageDir, 'package.json'), 'utf-8'),
 	);
-	const pluginJsonPath = path.join(workingDir, '.kimi-plugin', 'plugin.json');
+	const pluginJsonPath = path.join(workingDir, manifestDir, 'plugin.json');
 	const pluginJson = JSON.parse(readFileSync(pluginJsonPath, 'utf-8'));
 	writeFileSync(
 		pluginJsonPath,
 		`${JSON.stringify({...pluginJson, version: packageJson.version}, null, '\t')}\n`,
 	);
 
-	await $`git add .`.cwd(workingDir).nothrow();
+	await $`git add .`.cwd(workingDir);
 	const hasChanges = await $`git status --porcelain`.cwd(workingDir).text();
 	if (!hasChanges) {
-		console.log('No changes in kimi-code-plugin');
+		console.log(`No changes in ${repoName}`);
 		return;
 	}
 
-	await $`git commit -m "Update Kimi Code plugin"`.cwd(workingDir);
+	await $`git commit -m ${commitMessage}`.cwd(workingDir);
 	await $`git push origin ${defaultBranch.trim()}`.cwd(workingDir);
 };
 
@@ -418,7 +435,18 @@ results.push(
 		publishAgentPlugins(),
 		publishCanvasCapture(),
 		publishClaudeCodePlugin(),
-		publishKimiCodePlugin(),
+		publishCodePlugin({
+			repoName: 'kimi-code-plugin',
+			manifestDir: '.kimi-plugin',
+			extraFiles: [],
+			commitMessage: 'Update Kimi Code plugin',
+		}),
+		publishCodePlugin({
+			repoName: 'minimax-code-plugin',
+			manifestDir: '.minimax-plugin',
+			extraFiles: ['icon.png', 'remotion.mcp.json'],
+			commitMessage: 'Update MiniMax Code plugin',
+		}),
 	])),
 );
 

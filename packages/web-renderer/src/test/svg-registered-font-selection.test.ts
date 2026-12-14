@@ -87,7 +87,7 @@ test('embeds only the font faces needed by SVG text', async () => {
 	document.body.appendChild(svg);
 
 	try {
-		const embedded = getEmbeddedFontStyleForSvg(svg);
+		const embedded = getEmbeddedFontStyleForSvg(svg, null);
 		expect(embedded).not.toBeNull();
 		const css = await embedded!.css;
 		expect(css).toContain('base64,AQ==');
@@ -117,12 +117,12 @@ test('reuses the drawable while an SVG is unchanged', async () => {
 	document.body.appendChild(svg);
 
 	try {
-		const first = await turnSvgIntoDrawable(svg);
-		const second = await turnSvgIntoDrawable(svg);
+		const first = await turnSvgIntoDrawable(svg, null);
+		const second = await turnSvgIntoDrawable(svg, null);
 		expect(second).toBe(first);
 
 		rect.setAttribute('fill', 'blue');
-		const changed = await turnSvgIntoDrawable(svg);
+		const changed = await turnSvgIntoDrawable(svg, null);
 		expect(changed).not.toBe(first);
 	} finally {
 		svg.remove();
@@ -155,7 +155,7 @@ const withLifetimeCanvas = async <T>(
 	const canvas = new OffscreenCanvas(680, 100);
 	try {
 		const context = canvas.getContext('2d')!;
-		context.drawImage(await turnSvgIntoDrawable(svg), 0, 0);
+		context.drawImage(await turnSvgIntoDrawable(svg, null), 0, 0);
 		return await read(canvas, context);
 	} finally {
 		canvas.width = 0;
@@ -241,8 +241,8 @@ test('font-family snapshots follow removal, re-addition and the owning document 
 			);
 		};
 
-		const pending = turnSvgIntoDrawable(original.svg);
-		expect(turnSvgIntoDrawable(original.svg)).toBe(pending);
+		const pending = turnSvgIntoDrawable(original.svg, null);
+		expect(turnSvgIntoDrawable(original.svg, null)).toBe(pending);
 		await check('loaded', original.svg, fontPixels, textWidth(registered.svg));
 		document.fonts.delete(face);
 		await check(
@@ -371,13 +371,13 @@ test('serializes registered font bytes only when rebuilding an SVG drawable', as
 			return markup;
 		});
 	try {
-		const initial = await turnSvgIntoDrawable(svg);
+		const initial = await turnSvgIntoDrawable(svg, null);
 		expect(embeddedSerializations).toHaveLength(1);
-		expect(await turnSvgIntoDrawable(svg)).toBe(initial);
+		expect(await turnSvgIntoDrawable(svg, null)).toBe(initial);
 		expect(embeddedSerializations).toHaveLength(1);
 
 		svg.querySelector('text')!.textContent = 'Changed';
-		expect(await turnSvgIntoDrawable(svg)).not.toBe(initial);
+		expect(await turnSvgIntoDrawable(svg, null)).not.toBe(initial);
 		expect(embeddedSerializations).toHaveLength(2);
 	} finally {
 		spy.mockRestore();

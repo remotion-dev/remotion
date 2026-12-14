@@ -1,21 +1,35 @@
 import type React from 'react';
-import {useCallback, useContext, useEffect, useRef} from 'react';
+import {
+	useCallback,
+	useContext,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+} from 'react';
 import type {_InternalTypes} from 'remotion';
 import {Internals} from 'remotion';
+import {
+	getRuntimeErrors,
+	dismissRuntimeErrors,
+	subscribeToRuntimeErrors,
+} from '../error-overlay/runtime-error-store';
 import {getKeysToExpand} from '../helpers/create-folder-tree';
 import type {ExpandedFoldersState} from '../helpers/persist-open-folders';
 import {persistExpandedFolders} from '../helpers/persist-open-folders';
+import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {
 	closedAllCanvasTabsStorageKey,
 	getNavigationWindow,
 	getRoute,
 	pushUrl,
 } from '../helpers/url-state';
+import {useSyncExternalStore} from '../helpers/use-sync-external-store';
 import {
 	CompositionListContext,
 	compositionListRenderedRef,
 } from '../state/composition-list';
 import {FolderContext} from '../state/folders';
+import {SidebarContext} from '../state/sidebar';
 import {explorerSidebarTabs} from './ExplorerPanelRef';
 import {deriveCanvasContentFromUrl} from './load-canvas-content-from-url';
 import {useSelectAsset} from './use-select-asset';
@@ -30,6 +44,8 @@ export const selectCompositionWhenReady = (id: string) => {
 };
 
 export const useSelectComposition = () => {
+	const {selectedSidebarPanel, setSelectedSidebarPanel} =
+		useContext(SidebarContext);
 	const {setCompositionFoldersExpanded} = useContext(FolderContext);
 	const {setCanvasContent} = useContext(Internals.CompositionSetters);
 	// A supplied frame is explicit navigation (for example, opening a nested
@@ -49,7 +65,12 @@ export const useSelectComposition = () => {
 				pushUrl(`/${c.id}`);
 			}
 
-			explorerSidebarTabs.current?.selectCompositionPanel();
+			if (!getStudioExperimentalNewLayout()) {
+				explorerSidebarTabs.current?.selectCompositionPanel();
+			} else if (selectedSidebarPanel === 'assets') {
+				setSelectedSidebarPanel('compositions');
+			}
+
 			if (frame !== null) {
 				seekFrame((current) => ({...current, [c.id]: frame}));
 			}
@@ -74,7 +95,13 @@ export const useSelectComposition = () => {
 				});
 			}
 		},
-		[setCanvasContent, setCompositionFoldersExpanded, seekFrame],
+		[
+			setCanvasContent,
+			setCompositionFoldersExpanded,
+			seekFrame,
+			selectedSidebarPanel,
+			setSelectedSidebarPanel,
+		],
 	);
 };
 
@@ -87,6 +114,22 @@ export const InitialCompositionLoader: React.FC = () => {
 	const selectComposition = useSelectComposition();
 	const selectAsset = useSelectAsset();
 	const staticFiles = useStaticFiles();
+	const compositionId =
+		canvasContent?.type === 'composition' ? canvasContent.compositionId : null;
+	const errors = useSyncExternalStore(
+		subscribeToRuntimeErrors,
+		getRuntimeErrors,
+		getRuntimeErrors,
+	);
+	const previousSelection = useRef({compositionId, errors});
+	useLayoutEffect(() => {
+		const last = previousSelection.current;
+		previousSelection.current = {compositionId, errors};
+		if (last.compositionId !== null && last.compositionId !== compositionId) {
+			dismissRuntimeErrors(last.errors);
+		}
+	}, [compositionId, errors]);
+
 	const hasShownCanvasContent = useRef(
 		(() => {
 			try {

@@ -9,7 +9,8 @@ crumb: 'API'
 
 `<Track>` puts children onto the same row in the [Remotion Studio](/docs/studio) timeline.  
 Use it to group related clips, such as subsequent scenes together.  
-Items on a `<Track>` may not overlap in time, otherwise an error is thrown.
+Items on the same `<Track>` must not overlap in time. If they do, the Studio shows an error.
+We recommend that UIs built with the [SDK](/docs/sdk) treat overlapping items as invalid.
 
 ## Example
 

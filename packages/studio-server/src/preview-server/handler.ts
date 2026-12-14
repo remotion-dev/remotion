@@ -10,6 +10,7 @@ import {
 	parseSourceMutationGuard,
 	withSourceMutationGuard,
 } from './source-mutation-guard';
+import {getSourceHistorySnapshot} from './undo-stack';
 import {validateSameOrigin} from './validate-same-origin';
 
 export const handleRequest = async <Req, Res>({
@@ -57,7 +58,10 @@ export const handleRequest = async <Req, Res>({
 			request.headers['x-remotion-source-revision'],
 			remotionRoot,
 		);
-		const outputData = await withSourceMutationGuard(guard, () =>
+		const historyId = request.headers['x-remotion-history-id'] ?? null;
+		if (historyId !== null && typeof historyId !== 'string')
+			throw new Error('Invalid history ID');
+		const outputData = await withSourceMutationGuard(guard, historyId, () =>
 			handler({
 				entryPoint,
 				remotionRoot,
@@ -78,6 +82,7 @@ export const handleRequest = async <Req, Res>({
 			JSON.stringify({
 				success: true,
 				data: outputData,
+				...(historyId === null ? {} : {history: getSourceHistorySnapshot()}),
 			}),
 		);
 	} catch (err) {

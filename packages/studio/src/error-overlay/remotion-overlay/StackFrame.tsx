@@ -6,7 +6,7 @@ import React, {useCallback, useLayoutEffect, useRef, useState} from 'react';
 import {Button} from '../../components/Button';
 import {CodeFrame} from '../../components/CodeFrame';
 import {
-	BORDER_WHITE_ALPHA_12,
+	SUBTLE_DIVIDER_BORDER,
 	LIGHT_TEXT,
 	TRANSPARENT,
 	WHITE,
@@ -132,7 +132,7 @@ export const StackElement: React.FC<{
 			<div
 				style={{
 					...header,
-					borderBottom: shouldShowCodeFrame ? 'none' : BORDER_WHITE_ALPHA_12,
+					borderBottom: shouldShowCodeFrame ? 'none' : SUBTLE_DIVIDER_BORDER,
 					paddingLeft: horizontalSpacing,
 					paddingRight: horizontalSpacing,
 				}}

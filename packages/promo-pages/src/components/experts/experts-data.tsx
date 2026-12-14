@@ -235,8 +235,8 @@ export const experts: Expert[] = [
 		slug: 'ray-lotmar',
 		name: 'Ray Lotmar',
 		image: '/img/freelancers/ray.jpeg',
-		website: null,
-		x: 'romrif',
+		website: 'https://kommerz-videos.com/',
+		x: 'ray_blocked',
 		github: 'rayBlock',
 		linkedin: 'in/raymond-lotmar/',
 		email: 'ray@blocklab.ch',
@@ -248,13 +248,15 @@ export const experts: Expert[] = [
 		since: new Date('2023-01-30').getTime(),
 		description: (
 			<div>
-				I made{' '}
-				<a target={'_blank'} href="https://www.romrif.com/">
-					Romrif
+				Available for work: Remotion videos, video apps and websites. I run{' '}
+				<a target={'_blank'} href="https://kommerz-videos.com/">
+					KOMMERZ
 				</a>
-				!<br />I build Websites & Videos with Remotion. I{"'"}m alway interested
-				in the latest Tech and love building stuff. Feel free to contact me - I
-				{"'"}m available for hire.
+				, a Zürich ad video studio built on Remotion.{' '}
+				<a target={'_blank'} href="https://cal.com/rayblock">
+					Book a call
+				</a>
+				.
 			</div>
 		),
 	},
@@ -834,7 +836,7 @@ export const experts: Expert[] = [
 		slug: 'trung-nguyen',
 		name: 'Trung Nguyen',
 		image: '/img/freelancers/trung-nguyen.jpg',
-		website: 'https://www.upwork.com/freelancers/~010b8f923d3203cc29',
+		website: 'https://www.youtube.com/@nguyentrungdevil13/shorts',
 		x: null,
 		github: 'devil131313',
 		linkedin: 'in/trungnguyen-video/',
@@ -844,13 +846,17 @@ export const experts: Expert[] = [
 		since: new Date('2026-11-12').getTime(),
 		description: (
 			<div>
-				I edit short-form videos with Remotion and Claude Code. One command
-				turns a podcast or talking-head video into captioned 9:16 Shorts:
-				transcription, cuts of retakes and silences, face-tracked reframing, a
-				camera that follows the active speaker, and word-level captions. A QC
-				step checks every frame and listens back to each cut before delivery.{' '}
-				<a target={'_blank'} href="https://youtu.be/tY0ZGlVn9_s">
-					See my process
+				I make short-form videos in code with Remotion and Claude Code: 3D
+				character and product animation, flat 2D explainers, UI animation for
+				launches, and podcast clips. For podcasts and talking heads, one command
+				handles transcription, retake and silence cuts, face-tracked 9:16
+				reframing and word-level captions. A QC step checks every frame and
+				listens back to each cut before delivery.{' '}
+				<a
+					target={'_blank'}
+					href="https://www.youtube.com/@nguyentrungdevil13/shorts"
+				>
+					See my samples
 				</a>
 				. My caption layer is open source:{' '}
 				<a
@@ -859,7 +865,7 @@ export const experts: Expert[] = [
 				>
 					remotion-phrase-captions
 				</a>
-				. I also build motion graphics for product launches and ads.
+				.
 			</div>
 		),
 	},
@@ -887,6 +893,37 @@ export const experts: Expert[] = [
 				preview loops so an agent or a person can check a cut before a full
 				render, and AI video pipelines that assemble generated clips, voice,
 				captions and word timing into one render. Available for contract work.
+			</div>
+		),
+	},
+	{
+		slug: 'julien-maly',
+		name: 'Julien Maly',
+		image: '/img/freelancers/julien.png',
+		website: 'https://julienmaly.fr',
+		x: null,
+		github: null,
+		linkedin: 'in/julienmaly/',
+		email: 'julienmaly.pro@gmail.com',
+		videocall: 'https://calendly.com/julienmaly/30min',
+		discord: null,
+		since: new Date('2026-12-02').getTime(),
+		description: (
+			<div>
+				I edit videos and design motion graphics for agencies and brands. I
+				worked on Agence Major&apos;s Fnac × Samsung campaign, and my portfolio
+				includes videos for L&apos;Oréal Professionnel and Ferrero Rocher. I use
+				Remotion to build motion graphics and animated titles that stay
+				consistent across a whole series, delivered ready for the edit. I used
+				this workflow for LVMH&apos;s Career Compass series with Tran
+				Productions.{' '}
+				<a
+					target={'_blank'}
+					href="https://julienmaly.fr/motion-designer-freelance"
+				>
+					See my motion design work
+				</a>
+				.
 			</div>
 		),
 	},

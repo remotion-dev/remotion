@@ -241,6 +241,7 @@ export const makeAudioIterator = ({
 
 	return {
 		src,
+		audioSampleSink,
 		getSamples: (ts: number, dur: number) => {
 			op = op.then(() => getSamples(ts, dur));
 			return op;

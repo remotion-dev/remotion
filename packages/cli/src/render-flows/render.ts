@@ -50,16 +50,18 @@ import type {_InternalTypes} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 import {defaultBrowserDownloadProgress} from '../browser-download-bar';
 import {chalk} from '../chalk';
+import type {CommandLineFor} from '../command-flags';
 import {ConfigInternals} from '../config';
 import {getAndValidateAbsoluteOutputFile} from '../get-cli-options';
 import {getCompositionWithDimensionOverride} from '../get-composition-with-dimension-override';
 import {getCrfForCodec} from '../get-crf-for-codec';
 import {getOutputFilename} from '../get-filename';
+import {getRenderDefaults} from '../get-render-defaults';
 import {makeHyperlink} from '../hyperlinks/make-link';
 import {Log} from '../log';
 import {makeOnDownload} from '../make-on-download';
 import {handleOnArtifact} from '../on-artifact';
-import {parsedCli, quietFlagProvided} from '../parsed-cli';
+import {quietFlagProvided} from '../parsed-cli';
 import {
 	LABEL_WIDTH,
 	createOverwriteableCliOutput,
@@ -73,6 +75,7 @@ import {getUserPassedOutputLocation} from '../user-passed-output-location';
 import {addLogToAggregateProgress} from './add-log-to-aggregate-progress';
 
 export const renderVideoFlow = async ({
+	commandLine,
 	remotionRoot,
 	fullEntryPoint,
 	indent,
@@ -135,13 +138,10 @@ export const renderVideoFlow = async ({
 	metadata,
 	hardwareAcceleration,
 	chromeMode,
-	audioLatencyHint,
 	imageSequencePattern,
 	mediaCacheSizeInBytes,
 	preferredEffectBackend,
 	rspack,
-	askAIEnabled,
-	keyboardShortcutsEnabled,
 	shouldCache,
 	sampleRate,
 	bundlerOverride,
@@ -150,6 +150,7 @@ export const renderVideoFlow = async ({
 	licenseKey,
 	isProduction,
 }: {
+	commandLine: CommandLineFor<'render'>;
 	remotionRoot: string;
 	fullEntryPoint: string;
 	entryPointReason: string;
@@ -212,13 +213,10 @@ export const renderVideoFlow = async ({
 	metadata: Record<string, string> | null;
 	hardwareAcceleration: HardwareAccelerationOption;
 	chromeMode: ChromeMode;
-	audioLatencyHint: AudioContextLatencyCategory | null;
 	imageSequencePattern: string | null;
 	mediaCacheSizeInBytes: number | null;
 	preferredEffectBackend: PreferredEffectBackend;
 	rspack: boolean;
-	askAIEnabled: boolean;
-	keyboardShortcutsEnabled: boolean;
 	shouldCache: boolean;
 	sampleRate: number;
 	bundlerOverride: BundlerOverrideFn | null;
@@ -265,7 +263,7 @@ export const renderVideoFlow = async ({
 		indent,
 		onProgress: updateBrowserProgress,
 		logLevel,
-		quiet: quietFlagProvided(),
+		quiet: quietFlagProvided(commandLine),
 	});
 	try {
 		await RenderInternals.internalEnsureBrowser({
@@ -274,6 +272,7 @@ export const renderVideoFlow = async ({
 			logLevel,
 			onBrowserDownload,
 			chromeMode,
+			preferRequestedVersion: false,
 		});
 	} catch (err) {
 		updateBrowserProgress({
@@ -361,6 +360,8 @@ export const renderVideoFlow = async ({
 
 	const {urlOrBundle, cleanup: cleanupBundle} = await bundleOnCliOrTakeServeUrl(
 		{
+			getRenderDefaults: () =>
+				getRenderDefaults(logLevel, commandLine, 'video'),
 			fullPath: fullEntryPoint,
 			remotionRoot,
 			publicDir,
@@ -377,16 +378,13 @@ export const renderVideoFlow = async ({
 				);
 			},
 			quietProgress: updatesDontOverwrite,
-			quietFlag: quietFlagProvided(),
+			quietFlag: quietFlagProvided(commandLine),
 			outDir: null,
 			// Not needed for render
 			gitSource: null,
 			bufferStateDelayInMilliseconds: null,
 			maxTimelineTracks: null,
 			publicPath,
-			audioLatencyHint,
-			askAIEnabled,
-			keyboardShortcutsEnabled,
 			rspack,
 			shouldCache,
 			bundlerOverride,
@@ -469,17 +467,19 @@ export const renderVideoFlow = async ({
 		compositionId,
 	});
 
+	const outputLocation = BrowserSafeApis.options.outputOption.getValue({
+		commandLine,
+	});
 	const {value: codec, source: codecReason} =
 		BrowserSafeApis.options.videoCodecOption.getValue(
-			{
-				commandLine: parsedCli,
-			},
+			{commandLine},
 			{
 				configFile: ConfigInternals.getOutputCodecOrUndefined() ?? null,
 				downloadName: null,
 				outName: getUserPassedOutputLocation(
 					argsAfterComposition,
 					outputLocationFromUI,
+					outputLocation.value,
 				),
 				uiCodec,
 				compositionCodec: config.defaultCodec,
@@ -487,7 +487,7 @@ export const renderVideoFlow = async ({
 		);
 
 	const resolvedSampleRate = BrowserSafeApis.options.sampleRateOption.getValue(
-		{commandLine: parsedCli},
+		{commandLine},
 		config.defaultSampleRate,
 	).value;
 
@@ -502,6 +502,7 @@ export const renderVideoFlow = async ({
 	});
 
 	const relativeOutputLocation = getOutputFilename({
+		output: outputLocation,
 		imageSequence: shouldOutputImageSequence,
 		compositionName: compositionId,
 		compositionDefaultOutName: config.defaultOutName,
@@ -582,7 +583,7 @@ export const renderVideoFlow = async ({
 	};
 
 	const imageFormat = BrowserSafeApis.options.videoImageFormatOption.getValue(
-		{commandLine: parsedCli},
+		{commandLine},
 		{
 			codec: shouldOutputImageSequence ? undefined : codec,
 			uiVideoImageFormat: uiImageFormat,
@@ -739,7 +740,7 @@ export const renderVideoFlow = async ({
 	const {slowestFrames} = await RenderInternals.internalRenderMedia({
 		proResBitsPerMacroblock:
 			BrowserSafeApis.options.proResBitsPerMacroblockOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}).value,
 		outputLocation: absoluteOutputFile,
 		composition: {
@@ -762,14 +763,14 @@ export const renderVideoFlow = async ({
 		serializedInputPropsWithCustomSchema,
 		overwrite,
 		pixelFormat: BrowserSafeApis.options.pixelFormatOption.getValue(
-			{commandLine: parsedCli},
+			{commandLine},
 			{
 				uiPixelFormat: pixelFormat,
 				compositionDefaultPixelFormat: config.defaultPixelFormat,
 			},
 		).value,
 		proResProfile: BrowserSafeApis.options.proResProfileOption.getValue(
-			{commandLine: parsedCli},
+			{commandLine},
 			{
 				uiProResProfile: proResProfile,
 				compositionDefaultProResProfile: config.defaultProResProfile,

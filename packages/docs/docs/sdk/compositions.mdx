@@ -1,0 +1,159 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-compositions.png
+title: Listing and organizing compositions
+sidebar_label: Compositions
+crumb: SDK
+---
+
+A project can register several compositions in its Root file. The SDK shows one of them at a time and has no API that lists them. An application reads the list from the source code of the Root file and changes it with [`@remotion/codemods`](/docs/codemods).
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## Listing the compositions
+
+[`getNodes()`](/docs/codemods/get-nodes) returns every JSX element of a file. The compositions are the elements whose `componentIdentity` is the one of [`<Composition>`](/docs/composition) or [`<Still>`](/docs/still). [`getNodeProps()`](/docs/codemods/get-node-props) reads their `id`.
+
+```ts twoslash title="get-composition-ids.ts"
+// @moduleResolution: bundler
+import {getNodeProps, getNodes, type CodemodProject} from '@remotion/codemods';
+
+const identities = ['dev.remotion.remotion.Composition', 'dev.remotion.remotion.Still'];
+
+export const getCompositionIds = (project: CodemodProject, rootFile: string) => {
+  return getNodes({project, filePath: rootFile})
+    .filter((node) => identities.includes(node.componentIdentity ?? ''))
+    .flatMap((node) => {
+      const {id} = getNodeProps({project, node, keys: ['id']}).props;
+      return id.status === 'static' && typeof id.codeValue === 'string' ? [id.codeValue] : [];
+    });
+};
+```
+
+- `componentIdentity` is resolved from the import of the element, so a renamed import still matches.
+- Only an `id` that is written as a string is found. A composition whose `id` is computed is left out.
+- The function reads one file. Compositions that are registered in another file are not found.
+
+[`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) lists its compositions this way.
+
+## Showing a composition
+
+To show a composition, pass its ID to [`selectComposition()`](/docs/browser-bundler/create-browser-bundle-runtime#selectcomposition) of the bundle runtime. Call it again with another ID when the user picks another composition.
+
+```ts twoslash title="show-composition.ts"
+// @moduleResolution: bundler
+import type {BrowserBundleRuntime} from '@remotion/browser-bundler/runtime';
+declare const runtime: BrowserBundleRuntime;
+declare const selectedId: string;
+// ---cut---
+runtime.selectComposition({
+  compositionId: selectedId,
+  inputProps: {},
+});
+```
+
+[`onCompositionChange`](/docs/browser-bundler/create-browser-bundle-runtime#oncompositionchange) reports the composition, which goes into the `<Player>` as in [Mount a composition](/docs/sdk/adding-to-your-app#mount-a-composition). If no composition has this ID, [`onCompositionError`](/docs/browser-bundler/create-browser-bundle-runtime#oncompositionerror) is called instead.
+
+## Adding, renaming and deleting compositions
+
+Each of these is one codemod on the Root file:
+
+| Outcome                                                   | Codemod                                                                     |
+| --------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Add a composition                                         | [`addComposition()`](/docs/codemods/add-composition)                        |
+| Rename a composition                                      | [`renameComposition()`](/docs/codemods/rename-composition)                  |
+| Duplicate a composition, optionally with other dimensions | [`duplicateComposition()`](/docs/codemods/duplicate-composition)            |
+| Delete a composition                                      | [`deleteComposition()`](/docs/codemods/delete-composition)                  |
+| Change the dimensions, frame rate or duration             | [`updateCompositionMetadata()`](/docs/codemods/update-composition-metadata) |
+
+Store and compile the result as on [Turning changes into code](/docs/sdk/applying-changes).
+
+After the composition that is shown gets renamed or deleted, its ID is not registered anymore. Call `selectComposition()` with an ID that exists.
+
+## Editing the props of a composition
+
+The props of a composition are the `defaultProps` of its `<Composition>`. [`onCompositionChange`](/docs/browser-bundler/create-browser-bundle-runtime#oncompositionchange) of the bundle runtime reports them as `defaultProps`. Fill the controls from this field and not from `props`, which also contains the input props and the result of [`calculateMetadata()`](/docs/calculate-metadata).
+
+To preview a draft without changing the code, pass it as `inputProps`. Input props override the default props. To save it, call [`setCompositionDefaultProps()`](/docs/codemods/set-composition-default-props).
+
+```ts twoslash title="composition-props.ts"
+// @moduleResolution: bundler
+import type {BrowserBundleRuntime} from '@remotion/browser-bundler/runtime';
+import type {CodemodProject} from '@remotion/codemods';
+declare const runtime: BrowserBundleRuntime;
+declare const getProject: () => CodemodProject;
+declare const commit: (project: CodemodProject) => Promise<void>;
+// ---cut---
+import {applyCodemodChanges, setCompositionDefaultProps} from '@remotion/codemods';
+
+export const previewProps = (draft: Record<string, string | number>) => {
+  runtime.selectComposition({compositionId: 'Intro', inputProps: draft});
+};
+
+export const saveProps = async (draft: Record<string, string | number>) => {
+  const project = getProject();
+  const result = setCompositionDefaultProps({
+    project,
+    compositionFile: 'src/Root.tsx',
+    compositionId: 'Intro',
+    defaultProps: draft,
+  });
+  await commit(applyCodemodChanges(project, result.changes));
+};
+```
+
+`getProject()` and `commit()` are functions of your application, as in [Turning changes into code](/docs/sdk/applying-changes#example).
+
+- `defaultProps` replaces the whole object. A key that is left out is removed from the code.
+- After the new code is mounted, call `selectComposition()` with `inputProps: {}`. Otherwise the draft keeps overriding the saved props.
+- `setCompositionDefaultProps()` throws if the `defaultProps` in the code are computed.
+
+The [schema](/docs/schemas) of a composition is not reported to the application, so typed controls cannot be generated from it. [`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) edits the props as JSON in a text field.
+
+## Organizing compositions in folders
+
+Folders are the [`<Folder>`](/docs/folder) elements of the Root file. The SDK has no folder model of its own.
+
+| Outcome                                                              | Codemod                                                |
+| -------------------------------------------------------------------- | ------------------------------------------------------ |
+| Create a folder                                                      | [`addFolder()`](/docs/codemods/add-folder)             |
+| Rename a folder                                                      | [`renameFolder()`](/docs/codemods/rename-folder)       |
+| Move a composition into a folder, out of it, or next to another item | [`moveComposition()`](/docs/codemods/move-composition) |
+| Move a folder                                                        | [`moveFolder()`](/docs/codemods/move-folder)           |
+| Remove a folder and keep its contents                                | [`unwrapFolder()`](/docs/codemods/unwrap-folder)       |
+
+A folder is identified by its `name` and its `parentName`. `parentName` is the names of the enclosing folders joined with `/`, or `null` at the top level.
+
+```ts twoslash title="move-to-folder.ts"
+// @moduleResolution: bundler
+import type {CodemodProject} from '@remotion/codemods';
+declare const project: CodemodProject;
+// ---cut---
+import {applyCodemodChanges, moveComposition} from '@remotion/codemods';
+
+const result = moveComposition({
+  project,
+  compositionFile: 'src/Root.tsx',
+  compositionId: 'Intro',
+  destination: {type: 'folder', folder: {name: 'Published', parentName: 'Social'}},
+});
+const next = applyCodemodChanges(project, result.changes);
+```
+
+To list the folders, filter the result of `getNodes()` for the `componentIdentity` `dev.remotion.remotion.Folder`. The `parentNodePath` of a node points to the element that encloses it.
+
+A move throws and changes nothing in these cases:
+
+- The composition or folder is not written directly inside a JSX element, for example because it is returned from a `.map()` callback.
+- A folder is moved into itself.
+- The destination already has a folder with the same name.
+
+## See also
+
+- [Compiling projects](/docs/sdk/compiling-projects)
+- [Turning changes into code](/docs/sdk/applying-changes)
+- [`@remotion/codemods`](/docs/codemods)
+- [`<Folder>`](/docs/folder)

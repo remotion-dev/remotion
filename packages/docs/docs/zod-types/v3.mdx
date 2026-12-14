@@ -45,9 +45,8 @@ Use [`@remotion/zod-types`](/docs/zod-types) if you are not nesting schemas:
 
 ```tsx twoslash
 import {zColor} from '@remotion/zod-types';
-import {visualControl} from '@remotion/studio';
 
-export const myVisualControl = visualControl('my-color', '#fff', zColor());
+export const color = zColor().parse('#fff');
 ```
 
 Use `@remotion/zod-types-v3` with Zod v3.22.3:

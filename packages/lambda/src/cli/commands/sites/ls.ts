@@ -1,7 +1,7 @@
 import {CliInternals} from '@remotion/cli';
 import {getSites} from '@remotion/lambda-client';
 import type {LogLevel} from '@remotion/renderer';
-import {parsedLambdaCli} from '../../args';
+import type {LambdaCommandLine} from '../../args';
 import {getAwsRegion} from '../../get-aws-region';
 import {dateString} from '../../helpers/date-string';
 
@@ -19,12 +19,15 @@ const logRow = (data: [string, string, string, string, string]) => {
 	].join('');
 };
 
-export const sitesLsSubcommand = async (logLevel: LogLevel) => {
-	const region = getAwsRegion();
-	const compatibleOnly = parsedLambdaCli['compatible-only'] || false;
+export const sitesLsSubcommand = async (
+	logLevel: LogLevel,
+	commandLine: LambdaCommandLine,
+) => {
+	const region = getAwsRegion(commandLine);
+	const compatibleOnly = commandLine['compatible-only'] || false;
 	const {sites, buckets} = await getSites({region, compatibleOnly});
 
-	if (buckets.length > 1 && !CliInternals.quietFlagProvided()) {
+	if (buckets.length > 1 && !CliInternals.quietFlagProvided(commandLine)) {
 		CliInternals.Log.warn(
 			{indent: false, logLevel},
 			'Warning: You have more than one Remotion S3 bucket, but only one is needed. This can lead to conflicts. Remove all but one of them.',
@@ -32,14 +35,14 @@ export const sitesLsSubcommand = async (logLevel: LogLevel) => {
 	}
 
 	const sitesPluralized = sites.length === 1 ? 'site' : 'sites';
-	if (!CliInternals.quietFlagProvided()) {
+	if (!CliInternals.quietFlagProvided(commandLine)) {
 		CliInternals.Log.info(
 			{indent: false, logLevel},
 			`${sites.length} ${sitesPluralized} in the ${region} region.`,
 		);
 	}
 
-	if (CliInternals.quietFlagProvided()) {
+	if (CliInternals.quietFlagProvided(commandLine)) {
 		if (sites.length === 0) {
 			CliInternals.Log.info({indent: false, logLevel}, '()');
 			return;

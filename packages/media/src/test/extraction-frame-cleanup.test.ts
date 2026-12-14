@@ -24,7 +24,12 @@ const params = {
 	maxCacheSize: 1024,
 	credentials: undefined,
 	mediaCache: {
-		sinkManager: {getSink: () => Promise.resolve({formatDetectionError: null})},
+		sinkManager: {
+			acquireSink: () => ({
+				sink: Promise.resolve({formatDetectionError: null}),
+				[Symbol.dispose]: () => {},
+			}),
+		},
 	} as unknown as MediaCache,
 };
 

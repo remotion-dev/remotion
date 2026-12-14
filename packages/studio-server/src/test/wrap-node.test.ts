@@ -47,10 +47,12 @@ export const Comp = ({portrait}: {portrait: boolean}) => {
 
 		const result = await wrapNodeHandler({
 			input: {
+				mode: 'edit',
 				fileName: entryPoint,
 				compositionId,
 				nodePath: lineContainingToNodePath(input, '<Sequence'),
 				wrapper: 'HtmlInCanvas',
+				measuredSize: null,
 				timing: {
 					from: 10,
 					durationInFrames: 30,

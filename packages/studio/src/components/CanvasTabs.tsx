@@ -11,9 +11,11 @@ import React, {
 import type {CanvasContent} from 'remotion';
 import {Internals} from 'remotion';
 import {
+	BACKGROUND,
 	BLUE,
 	LIGHT_TEXT,
 	TIMELINE_BACKGROUND_COLOR,
+	TRANSPARENT,
 	WHITE,
 } from '../helpers/colors';
 import {formatMediaDuration} from '../helpers/format-media-duration';
@@ -26,6 +28,7 @@ import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {noop} from '../helpers/noop';
 import {useCompositionsWithoutPendingDeletions} from '../helpers/optimistic-composition-operations';
 import {getOutputRoute} from '../helpers/output-path';
+import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {
 	closedAllCanvasTabsStorageKey,
 	getRoute,
@@ -34,7 +37,8 @@ import {
 } from '../helpers/url-state';
 import {watchRenderOutput} from '../helpers/watch-render-output';
 import {CompositionListContext} from '../state/composition-list';
-import {SetSelectedModalContext} from '../state/modals';
+import {SelectedModalContext, SetSelectedModalContext} from '../state/modals';
+import {useZIndex} from '../state/z-index';
 import {ActionTooltip} from './ActionTooltip';
 import {useAssetContextMenuItems} from './asset-context-menu';
 import {canvasTabsRef} from './CanvasTabsRef';
@@ -47,6 +51,8 @@ import {ContextMenu} from './ContextMenu';
 import {isSupportedDropEvent} from './drop-handler-data';
 import {useSelectComposition} from './InitialCompositionLoader';
 import {InlineAction} from './InlineAction';
+import {WORKSPACE_CORNER_RADIUS} from './layout';
+import {MENU_TOOLBAR_HEIGHT} from './menu-toolbar-height';
 import {HORIZONTAL_SCROLLBAR_CLASSNAME} from './Menu/is-menu-item';
 import {CancelIcon} from './NewComposition/CancelButton';
 import type {ComboboxValue} from './NewComposition/ComboBox';
@@ -170,20 +176,37 @@ const loadTabs = (): CanvasContent[] => {
 	}
 };
 
-const container: React.CSSProperties = {
-	backgroundColor: TIMELINE_BACKGROUND_COLOR,
-	flexShrink: 0,
-	height: TAB_HEIGHT,
+const titleBarContainer: React.CSSProperties = {
+	height: MENU_TOOLBAR_HEIGHT,
 	overflowX: 'auto',
 	overflowY: 'hidden',
 	overscrollBehaviorX: 'none',
 	position: 'relative',
 };
 
+const canvasContainer: React.CSSProperties = {
+	...titleBarContainer,
+	backgroundColor: TIMELINE_BACKGROUND_COLOR,
+	flexShrink: 0,
+	height: TAB_HEIGHT,
+};
+
+const titleBarTabsStyle: React.CSSProperties = {
+	justifyContent: 'flex-start',
+	gap: 1,
+	padding: '3px 2px 3px 0',
+};
+
 const tabWrapperStyle: React.CSSProperties = {
 	flex: '0 0 160px',
 	minWidth: 0,
 	position: 'relative',
+};
+
+const titleBarTabWrapperStyle: React.CSSProperties = {
+	...tabWrapperStyle,
+	flex: '0 0 max-content',
+	maxWidth: 'min(156px, 100%)',
 };
 
 const dropIndicatorStyle: React.CSSProperties = {
@@ -203,6 +226,20 @@ const tabStyle: React.CSSProperties = {
 	boxSizing: 'border-box',
 };
 
+const titleBarTabStyle: React.CSSProperties = {
+	...tabStyle,
+	border: 'none',
+	borderRadius: WORKSPACE_CORNER_RADIUS,
+	display: 'flex',
+	alignItems: 'center',
+	padding: '0 23px 0 8px',
+	textAlign: 'left',
+	cursor: 'default',
+	userSelect: 'none',
+	WebkitUserSelect: 'none',
+	height: MENU_TOOLBAR_HEIGHT - 6,
+};
+
 const labelStyle: React.CSSProperties = {
 	flex: 1,
 	fontSize: 13,
@@ -216,6 +253,10 @@ const labelStyle: React.CSSProperties = {
 const tooltipTriggerStyle: React.CSSProperties = {
 	flex: 1,
 	minWidth: 0,
+};
+
+const canvasTooltipTriggerStyle: React.CSSProperties = {
+	...tooltipTriggerStyle,
 	marginRight: 'var(--remotion-canvas-tab-close-space, 26px)',
 };
 
@@ -242,6 +283,7 @@ const closeStyle: React.CSSProperties = {
 };
 
 const CanvasTab: React.FC<{
+	readonly experimentalNewLayout: boolean;
 	readonly tab: CanvasContent;
 	readonly selected: boolean;
 	readonly onSelect: (content: CanvasContent, replace: boolean) => void;
@@ -256,6 +298,7 @@ const CanvasTab: React.FC<{
 	) => void;
 	readonly onDragEnd: React.DragEventHandler<HTMLDivElement>;
 }> = ({
+	experimentalNewLayout,
 	tab,
 	selected,
 	onSelect,
@@ -267,6 +310,7 @@ const CanvasTab: React.FC<{
 	onDragStart,
 	onDragEnd,
 }) => {
+	const {tabIndex} = useZIndex();
 	const {canvasContent, compositions, currentCompositionMetadata} = useContext(
 		Internals.CompositionManager,
 	);
@@ -480,58 +524,88 @@ const CanvasTab: React.FC<{
 		}
 	}
 
+	const tabLabel = (
+		<ActionTooltip
+			label={
+				<span style={tooltipContentStyle}>
+					<strong style={tooltipTitleStyle}>{label}</strong>
+					{dimensions === null ? null : `\n${dimensions}`}
+					{duration === null ? null : `\n${duration}`}
+				</span>
+			}
+			shortcut={null}
+			delay={800}
+			dismissOnClick
+			triggerStyle={
+				experimentalNewLayout ? tooltipTriggerStyle : canvasTooltipTriggerStyle
+			}
+		>
+			<span
+				data-annotation-composition-id={
+					tab.type === 'composition' ? tab.compositionId : undefined
+				}
+				style={{
+					...labelStyle,
+					color: selected ? WHITE : LIGHT_TEXT,
+					paddingRight: experimentalNewLayout ? 10 : undefined,
+				}}
+				onPointerEnter={() => {
+					setTooltipHovered(true);
+					if (tab.type === 'asset' || tab.type === 'output') {
+						if (!metadataTab) {
+							setMetadataTab(tab);
+						}
+					} else if (
+						tab.type === 'composition' &&
+						composition?.calculateMetadata &&
+						!selected &&
+						resolvedConfigs?.[tab.compositionId]?.type !== 'success' &&
+						resolvedConfigs?.[tab.compositionId]?.type !==
+							'success-and-refreshing' &&
+						!compositionMetadataRequested.current
+					) {
+						compositionMetadataRequested.current = true;
+						Internals.resolveCompositionsRef.current
+							?.resolveComposition(tab.compositionId)
+							.catch(() => undefined);
+					}
+				}}
+				onPointerLeave={() => setTooltipHovered(false)}
+			>
+				{label}
+			</span>
+		</ActionTooltip>
+	);
+
 	const tabElement = (
 		<>
-			<Tab
-				selected={selected}
-				onClick={selected ? noop : () => onSelect(tab, false)}
-				style={tabStyle}
-			>
-				<ActionTooltip
-					label={
-						<span style={tooltipContentStyle}>
-							<strong style={tooltipTitleStyle}>{label}</strong>
-							{dimensions === null ? null : `\n${dimensions}`}
-							{duration === null ? null : `\n${duration}`}
-						</span>
-					}
-					shortcut={null}
-					delay={800}
-					dismissOnClick
-					triggerStyle={tooltipTriggerStyle}
-				>
-					<span
-						data-annotation-composition-id={
-							tab.type === 'composition' ? tab.compositionId : undefined
+			{experimentalNewLayout ? (
+				<button
+					type="button"
+					aria-pressed={selected}
+					className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
+					tabIndex={tabIndex}
+					onClick={() => {
+						if (!selected) {
+							onSelect(tab, false);
 						}
-						style={{...labelStyle, color: selected ? WHITE : LIGHT_TEXT}}
-						onPointerEnter={() => {
-							setTooltipHovered(true);
-							if (tab.type === 'asset' || tab.type === 'output') {
-								if (!metadataTab) {
-									setMetadataTab(tab);
-								}
-							} else if (
-								tab.type === 'composition' &&
-								composition?.calculateMetadata &&
-								!selected &&
-								resolvedConfigs?.[tab.compositionId]?.type !== 'success' &&
-								resolvedConfigs?.[tab.compositionId]?.type !==
-									'success-and-refreshing' &&
-								!compositionMetadataRequested.current
-							) {
-								compositionMetadataRequested.current = true;
-								Internals.resolveCompositionsRef.current
-									?.resolveComposition(tab.compositionId)
-									.catch(() => undefined);
-							}
-						}}
-						onPointerLeave={() => setTooltipHovered(false)}
-					>
-						{label}
-					</span>
-				</ActionTooltip>
-			</Tab>
+					}}
+					style={{
+						...titleBarTabStyle,
+						backgroundColor: selected ? BACKGROUND : TRANSPARENT,
+					}}
+				>
+					{tabLabel}
+				</button>
+			) : (
+				<Tab
+					selected={selected}
+					onClick={selected ? noop : () => onSelect(tab, false)}
+					style={tabStyle}
+				>
+					{tabLabel}
+				</Tab>
+			)}
 			<InlineAction
 				aria-label={`Close ${label} tab`}
 				className={`__remotion-canvas-tab-close ${FOCUS_VISIBLE_ONLY_CLASS_NAME}`}
@@ -550,7 +624,7 @@ const CanvasTab: React.FC<{
 		<div
 			className="__remotion-canvas-tab"
 			data-selected={selected}
-			style={tabWrapperStyle}
+			style={experimentalNewLayout ? titleBarTabWrapperStyle : tabWrapperStyle}
 			draggable
 			onDragEnter={onDragEnter}
 			onDragLeave={onDragLeave}
@@ -574,8 +648,12 @@ const CanvasTab: React.FC<{
 const MemoizedCanvasTab = React.memo(CanvasTab);
 
 export const CanvasTabs: React.FC = React.memo(() => {
+	const experimentalNewLayout = getStudioExperimentalNewLayout();
 	const {studioRuntimeConfig} = useSettings();
-	const canvasTabsEnabled = studioRuntimeConfig?.canvasTabsEnabled ?? true;
+	const selectedModal = useContext(SelectedModalContext);
+	const showCanvasTabs =
+		(studioRuntimeConfig?.canvasTabsEnabled ?? true) &&
+		!(experimentalNewLayout && selectedModal?.type === 'settings');
 	const {
 		canvasContent,
 		compositions: registeredCompositions,
@@ -626,32 +704,59 @@ export const CanvasTabs: React.FC = React.memo(() => {
 	);
 
 	useLayoutEffect(() => {
+		const scrollable = scrollableRef.current;
+		if (!scrollable && experimentalNewLayout) {
+			previousActiveTabKey.current = null;
+			return;
+		}
+
 		const keys = tabs.map(getTabKey);
 		const addedIndex = keys.findLastIndex(
 			(key) => !previousTabKeys.current.includes(key),
 		);
 		const selectedIndex =
-			activeTabKey !== previousActiveTabKey.current && activeTabKey !== null
-				? keys.indexOf(activeTabKey)
-				: -1;
+			activeTabKey === null ? -1 : keys.indexOf(activeTabKey);
+		const selectionChanged = activeTabKey !== previousActiveTabKey.current;
 		previousTabKeys.current = keys;
 		previousActiveTabKey.current = activeTabKey;
 
-		const index = addedIndex === -1 ? selectedIndex : addedIndex;
-		const scrollable = scrollableRef.current;
-		const tab = scrollable?.firstElementChild?.children.item(index);
-		if (!scrollable || !tab) {
+		if (!scrollable) {
 			return;
 		}
 
-		const viewport = scrollable.getBoundingClientRect();
-		const bounds = tab.getBoundingClientRect();
-		if (bounds.left < viewport.left) {
-			scrollable.scrollLeft += bounds.left - viewport.left;
-		} else if (bounds.right > viewport.right) {
-			scrollable.scrollLeft += bounds.right - viewport.right;
+		const revealTab = (index: number) => {
+			const tab = scrollable.firstElementChild?.children.item(index);
+			if (!tab) {
+				return;
+			}
+
+			const viewport = scrollable.getBoundingClientRect();
+			const bounds = tab.getBoundingClientRect();
+			if (bounds.left < viewport.left) {
+				scrollable.scrollLeft += bounds.left - viewport.left;
+			} else if (bounds.right > viewport.right) {
+				scrollable.scrollLeft += bounds.right - viewport.right;
+			}
+		};
+
+		if (addedIndex !== -1 || selectionChanged) {
+			revealTab(addedIndex === -1 ? selectedIndex : addedIndex);
 		}
-	}, [activeTabKey, tabs]);
+
+		if (!experimentalNewLayout) {
+			return;
+		}
+
+		let width = scrollable.clientWidth;
+		const observer = new ResizeObserver(() => {
+			if (width !== scrollable.clientWidth) {
+				width = scrollable.clientWidth;
+				revealTab(selectedIndex);
+			}
+		});
+		observer.observe(scrollable);
+		return () => observer.disconnect();
+	}, [activeTabKey, showCanvasTabs, experimentalNewLayout, tabs]);
 
 	useEffect(() => {
 		if (canvasContent === null) {
@@ -994,7 +1099,7 @@ export const CanvasTabs: React.FC = React.memo(() => {
 		[],
 	);
 
-	if (!canvasTabsEnabled || tabs.length === 0) {
+	if (!showCanvasTabs || tabs.length === 0) {
 		return null;
 	}
 
@@ -1002,18 +1107,19 @@ export const CanvasTabs: React.FC = React.memo(() => {
 		<div
 			ref={scrollableRef}
 			className={`css-reset ${HORIZONTAL_SCROLLBAR_CLASSNAME} __remotion-canvas-tabs`}
-			style={container}
+			style={experimentalNewLayout ? titleBarContainer : canvasContainer}
 			onDragOver={onDragOver}
 			onDragLeave={onDragLeave}
 			onDrop={onDrop}
 			onPointerDown={onPointerDown}
 		>
-			<Tabs>
+			<Tabs style={experimentalNewLayout ? titleBarTabsStyle : undefined}>
 				{tabs.map((tab, index) => {
 					const key = getTabKey(tab);
 					return (
 						<MemoizedCanvasTab
 							key={key}
+							experimentalNewLayout={experimentalNewLayout}
 							tab={tab}
 							selected={
 								canvasContent !== null && getTabKey(canvasContent) === key

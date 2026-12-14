@@ -1,10 +1,16 @@
 type RasterImageResource = {image: ImageBitmap; blob: Blob};
 
+type CacheEntry = {
+	promise: Promise<RasterImageResource>;
+	usedThisFrame: boolean;
+};
+
 export type RasterImageLoaderState = {
-	cache: Map<string, Promise<RasterImageResource>>;
+	cache: Map<string, CacheEntry>;
 	images: Set<ImageBitmap>;
 	signal: AbortSignal | null;
 	timeoutInMilliseconds: number;
+	finishFrame: () => void;
 	[Symbol.dispose]: () => void;
 };
 
@@ -16,7 +22,7 @@ export const makeRasterImageLoaderState = ({
 	timeoutInMilliseconds: number;
 }): RasterImageLoaderState => {
 	const images = new Set<ImageBitmap>();
-	const cache = new Map<string, Promise<RasterImageResource>>();
+	const cache = new Map<string, CacheEntry>();
 	const owner = new AbortController();
 	const abort = () => owner.abort();
 	if (signal?.aborted) abort();
@@ -27,6 +33,22 @@ export const makeRasterImageLoaderState = ({
 		images,
 		signal: owner.signal,
 		timeoutInMilliseconds,
+		finishFrame: () => {
+			for (const [src, entry] of cache) {
+				if (entry.usedThisFrame) {
+					entry.usedThisFrame = false;
+					continue;
+				}
+
+				cache.delete(src);
+				entry.promise.then(
+					({image}) => {
+						if (images.delete(image)) image.close();
+					},
+					() => undefined,
+				);
+			}
+		},
 		[Symbol.dispose]: () => {
 			owner.abort();
 			signal?.removeEventListener('abort', abort);
@@ -61,6 +83,18 @@ const validateRasterImageUrl = (
 	);
 };
 
+const fetchImageBlob = async (resolvedSrc: string, signal: AbortSignal) => {
+	const response = await fetch(resolvedSrc, {
+		credentials: 'same-origin',
+		signal,
+	});
+	if (!response.ok) {
+		throw new Error(`HTTP ${response.status} ${response.statusText}`);
+	}
+
+	return response.blob();
+};
+
 const loadRasterImage = async ({
 	src,
 	state,
@@ -87,15 +121,7 @@ const loadRasterImage = async ({
 	}, state.timeoutInMilliseconds);
 
 	const operation = (async () => {
-		const response = await fetch(resolvedSrc, {
-			credentials: 'same-origin',
-			signal: controller.signal,
-		});
-		if (!response.ok) {
-			throw new Error(`HTTP ${response.status} ${response.statusText}`);
-		}
-
-		const blob = await response.blob();
+		const blob = await fetchImageBlob(resolvedSrc, controller.signal);
 		const contentType = blob.type.toLowerCase().split(';')[0];
 		if (!contentType.startsWith('image/') || contentType === 'image/svg+xml') {
 			throw new Error(
@@ -159,12 +185,15 @@ const getRasterImageResource = ({
 }) => {
 	const cached = state.cache.get(src);
 	if (cached) {
-		return cached;
+		cached.usedThisFrame = true;
+		return cached.promise;
 	}
 
 	const promise = loadRasterImage({src, state, sourceProperty});
-	state.cache.set(src, promise);
-	promise.catch(() => state.cache.delete(src));
+	state.cache.set(src, {promise, usedThisFrame: true});
+	promise.catch(() => {
+		if (state.cache.get(src)?.promise === promise) state.cache.delete(src);
+	});
 	return promise;
 };
 
@@ -174,12 +203,8 @@ export const getRasterImage = async (request: RasterImageRequest) => {
 	return (await getRasterImageResource(request)).image;
 };
 
-// SVG image documents cannot fetch the original URL themselves. Embed the
-// bytes already fetched and validated by the incumbent raster resource loader.
-export const getRasterImageDataUrl = async (request: RasterImageRequest) => {
-	const {blob} = await getRasterImageResource(request);
+const imageBlobDataUrl = async (blob: Blob, signal: AbortSignal | null) => {
 	const reader = new FileReader();
-	const {signal} = request.state;
 	if (signal?.aborted) throw new Error('Raster image embedding was cancelled');
 	const abort = () => reader.abort();
 	signal?.addEventListener('abort', abort, {once: true});
@@ -194,4 +219,25 @@ export const getRasterImageDataUrl = async (request: RasterImageRequest) => {
 	} finally {
 		signal?.removeEventListener('abort', abort);
 	}
+};
+
+// SVG image documents cannot fetch the original URL themselves. Embed the
+// bytes already fetched and validated by the incumbent raster resource loader.
+export const getRasterImageDataUrl = async (request: RasterImageRequest) => {
+	const {blob} = await getRasterImageResource(request);
+	return imageBlobDataUrl(blob, request.state.signal);
+};
+
+// An SVG <image> can embed both vector and raster bytes without a bitmap decode.
+export const getSvgImageDataUrl = async (request: RasterImageRequest) => {
+	const src = validateRasterImageUrl(request.src, request.sourceProperty);
+	const timeout = AbortSignal.timeout(request.state.timeoutInMilliseconds);
+	const signal = request.state.signal
+		? AbortSignal.any([timeout, request.state.signal])
+		: timeout;
+	const blob = await fetchImageBlob(src, signal);
+	if (!blob.type.toLowerCase().startsWith('image/'))
+		throw new Error('Expected an image for SVG mask dependency: ' + src);
+	const url = await imageBlobDataUrl(blob, signal);
+	return url + new URL(src).hash;
 };

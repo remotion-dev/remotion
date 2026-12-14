@@ -63,7 +63,7 @@ export const updateDefaultPropsHandler: ApiHandler<
 			pushToUndoStack({
 				filePath: compositionFile,
 				oldContents: fileContents,
-				newContents: null,
+				newContents: output,
 				logLevel,
 				remotionRoot,
 				logLine,

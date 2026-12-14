@@ -1,0 +1,52 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-serialize-editor-scale.png
+title: serializeEditorScale()
+crumb: '@remotion/sdk'
+---
+
+# serializeEditorScale()
+
+Turns a factor for each axis into a value for the CSS [`scale`](https://developer.mozilla.org/en-US/docs/Web/CSS/scale) property. It is the inverse of [`parseEditorScale()`](/docs/sdk/parse-editor-scale).
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="flip.ts"
+// @moduleResolution: bundler
+import {parseEditorScale, serializeEditorScale} from '@remotion/sdk';
+
+export const flipHorizontally = (scale: number | string) => {
+  const [x, y, z] = parseEditorScale(scale);
+  return serializeEditorScale([-x, y, z]);
+};
+
+console.log(flipHorizontally(2)); // '-2 2'
+```
+
+## Parameter
+
+### scale
+
+A `ParsedScale` tuple `[x, y, z]`.
+
+## Return value
+
+The shortest value that describes the scale:
+
+- A number if `x` equals `y` and `z` is `1`.
+- A string such as `'2 3'` if `z` is `1`.
+- A string such as `'2 3 4'` otherwise.
+
+Floating point noise such as `0.30000000000000004` is removed from the factors.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`parseEditorScale()`](/docs/sdk/parse-editor-scale)
+- [Editing properties](/docs/sdk/editing-properties)

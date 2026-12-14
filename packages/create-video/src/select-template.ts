@@ -1,6 +1,6 @@
 import chalk from 'chalk';
-import minimist from 'minimist';
 import {makeHyperlink} from './hyperlinks/make-link';
+import minimist from './minimist';
 import {selectAsync} from './prompts';
 import type {Template} from './templates';
 import {FEATURED_TEMPLATES, PAID_TEMPLATES} from './templates';
@@ -14,7 +14,19 @@ type Options = {
 	help: boolean;
 };
 
-const parsed = minimist<Options>(process.argv.slice(2), {
+const args = process.argv.slice(2);
+for (const [index, arg] of args.entries()) {
+	if (arg === '--') {
+		break;
+	}
+
+	if (arg === '--no-tailwind' || arg.startsWith('--no-tailwind=')) {
+		args[index] =
+			arg === '--no-tailwind=false' ? '--tailwind=true' : '--tailwind=false';
+	}
+}
+
+const parsed = minimist<Options>(args, {
 	boolean: [
 		...ALL_TEMPLATES.map((f) => f.cliId),
 		'tmp',

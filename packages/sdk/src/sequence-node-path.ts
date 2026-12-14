@@ -4,12 +4,12 @@ import type {
 	TimelineTrackData,
 } from './get-timeline-sequence-sort-key';
 
-export type CanvasSequenceNodePathResolver = (
+export type EditorSequenceNodePathResolver = (
 	track: TimelineTrackData,
 	index: number,
 ) => SequenceNodePathInfo | null;
 
-export type CanvasSequenceSourceLocation = {
+export type EditorSequenceSourceLocation = {
 	/** The file the JSX element was compiled from. */
 	fileName: string;
 	/** 1-based line of the JSX element. */
@@ -23,9 +23,9 @@ export type CanvasSequenceSourceLocation = {
  * Reads the mounted sequence's current stack, so call it again after a
  * Fast Refresh update to observe moved elements.
  */
-export const getCanvasSequenceSourceLocation = (
+export const getEditorSequenceSourceLocation = (
 	track: TimelineTrackData,
-): CanvasSequenceSourceLocation | null => {
+): EditorSequenceSourceLocation | null => {
 	const location = Internals.parseOriginalSourceStack(
 		track.sequence.getStack(),
 	);
@@ -41,7 +41,7 @@ export const getCanvasSequenceSourceLocation = (
 };
 
 /** Resolve a source identity when available, otherwise use the mounted instance. */
-export const getCanvasSequenceNodePathInfo = (
+export const getEditorSequenceNodePathInfo = (
 	track: TimelineTrackData,
 ): SequenceNodePathInfo => {
 	return (

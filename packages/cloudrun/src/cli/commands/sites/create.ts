@@ -43,6 +43,7 @@ export const sitesCreateSubcommand = async (
 		remotionRoot,
 		logLevel,
 		allowDirectory: false,
+		firstArgCanBeCompositionId: false,
 	});
 	if (!file) {
 		Log.error({indent: false, logLevel}, 'No entry file passed.');
@@ -201,6 +202,7 @@ export const sitesCreateSubcommand = async (
 			publicDir: null,
 			rootDir: remotionRoot,
 			askAIEnabled,
+			experimentalNewLayout: ConfigInternals.getExperimentalNewLayout(),
 			keyboardShortcutsEnabled,
 		},
 		indent: false,

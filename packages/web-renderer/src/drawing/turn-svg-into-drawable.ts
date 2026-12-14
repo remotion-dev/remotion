@@ -44,6 +44,26 @@ const getReferencedTemplates = (svg: SVGSVGElement) => {
 	return templates;
 };
 
+// WebKit serializes `border-radius` together with `corner-shape` as `corner`
+// shorthands, which it cannot parse while `CSSCornersShorthandEnabled` is off.
+// Returns the style attribute with the declarations that would get lost
+// appended, or `null` if parsing the attribute again loses nothing.
+const getRepairedStyle = (element: Element) => {
+	const style = element.getAttribute('style');
+	if (!style?.includes('corner') || !('style' in element)) return null;
+	const declarations = element.style as CSSStyleDeclaration;
+	const reparsed = element.ownerDocument.createElement('div').style;
+	reparsed.cssText = style;
+	const parsed = new Set(reparsed);
+	const lost = Array.from(declarations)
+		.filter((property) => !parsed.has(property))
+		.map(
+			(property) =>
+				`${property}: ${declarations.getPropertyValue(property)}${declarations.getPropertyPriority(property) ? ' !important' : ''};`,
+		);
+	return lost.length === 0 ? null : [style, ...lost].join(' ');
+};
+
 const drawableBySvg = new WeakMap<
 	SVGSVGElement,
 	{
@@ -53,7 +73,10 @@ const drawableBySvg = new WeakMap<
 	}
 >();
 
-export const turnSvgIntoDrawable = (svg: SVGSVGElement) => {
+export const turnSvgIntoDrawable = (
+	svg: SVGSVGElement,
+	fontSources: Iterable<SVGElement> | null,
+) => {
 	const {fill, color, width, height, opacity} = getComputedStyle(svg);
 	const originalWidth = svg.getAttribute('width');
 	const originalHeight = svg.getAttribute('height');
@@ -126,7 +149,7 @@ export const turnSvgIntoDrawable = (svg: SVGSVGElement) => {
 		);
 	});
 
-	const embeddedFontStyle = getEmbeddedFontStyleForSvg(svg);
+	const embeddedFontStyle = getEmbeddedFontStyleForSvg(svg, fontSources);
 	// Non-CSS style elements do not parse carried font rules. Clone sheets are detached.
 	let fontStyleIndex = Array.from(svg.querySelectorAll('style'), (style) =>
 		Boolean(style.sheet),
@@ -163,7 +186,8 @@ export const turnSvgIntoDrawable = (svg: SVGSVGElement) => {
 		child.child.style.setProperty('opacity', child.opacity, 'important');
 	}
 
-	const originalStyle = svg.getAttribute('style');
+	// Restoring the attribute makes the browser parse it again.
+	const originalStyle = getRepairedStyle(svg) ?? svg.getAttribute('style');
 
 	// Without a viewBox, layout sizes the viewport without scaling SVG user
 	// coordinates. Give the detached image the same viewport to preserve them.
@@ -176,11 +200,11 @@ export const turnSvgIntoDrawable = (svg: SVGSVGElement) => {
 	// from the serialized SVG so they are not applied again inside its viewport.
 	svg.style.position = 'static';
 	svg.style.inset = 'auto';
-	svg.style.transform = 'none';
+	svg.style.setProperty('transform', 'none', 'important');
 	svg.style.setProperty('opacity', '1', 'important');
-	svg.style.translate = 'none';
-	svg.style.scale = 'none';
-	svg.style.rotate = 'none';
+	svg.style.setProperty('translate', 'none', 'important');
+	svg.style.setProperty('scale', 'none', 'important');
+	svg.style.setProperty('rotate', 'none', 'important');
 	svg.style.transformOrigin = '';
 	// Margins were already included in the positioning calculation,
 	// so we need to remove them to avoid double counting.
@@ -190,6 +214,11 @@ export const turnSvgIntoDrawable = (svg: SVGSVGElement) => {
 	svg.style.marginBottom = '0';
 	svg.style.fill = fill;
 	svg.style.color = color;
+	// The image document only sees the style attributes, not the parsed styles.
+	const repairedStyles = [svg, ...svg.querySelectorAll('[style]')].map(
+		getRepairedStyle,
+	);
+	const hasRepairedStyles = repairedStyles.some((style) => style !== null);
 	// CSSStyleSheet.disabled is runtime state and is not serialized as markup.
 	// Neutralize rules only in a clone, preserving nodes for structural selectors.
 	const styles = svg.querySelectorAll('style');
@@ -202,9 +231,20 @@ export const turnSvgIntoDrawable = (svg: SVGSVGElement) => {
 		textStyles.length === 0 &&
 		embeddedFontStyle === null &&
 		!hasDisabledStyles &&
-		!needsExplicitDimensions
+		!needsExplicitDimensions &&
+		!hasRepairedStyles
 			? svg
 			: (svg.cloneNode(true) as SVGSVGElement);
+	if (hasRepairedStyles) {
+		[
+			svgForSerialization,
+			...svgForSerialization.querySelectorAll('[style]'),
+		].forEach((element, index) => {
+			const style = repairedStyles[index];
+			if (style !== null) element.setAttribute('style', style);
+		});
+	}
+
 	if (foreignObjectSizes) {
 		const children =
 			svgForSerialization.querySelectorAll<HTMLElement>('foreignObject > *');

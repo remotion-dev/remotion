@@ -1,6 +1,5 @@
 import React, {useCallback, useLayoutEffect, useRef} from 'react';
 import {
-	AbsoluteFill,
 	Internals,
 	Interactive,
 	Sequence,
@@ -221,11 +220,7 @@ const LightLeakCanvas: React.FC<{
 		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 	}, [frame, durationInFrames, seed, hueShift, width, height]);
 
-	return (
-		<AbsoluteFill>
-			<canvas ref={canvasRef} width={width} height={height} />
-		</AbsoluteFill>
-	);
+	return <canvas ref={canvasRef} width={width} height={height} />;
 };
 
 /*
@@ -295,7 +290,7 @@ const LightLeakInner: React.FC<
 		<Sequence
 			durationInFrames={resolvedDuration}
 			name="<LightLeak>"
-			_remotionInternalDocumentationLink="https://www.remotion.dev/docs/light-leaks/light-leak"
+			documentationLink="https://www.remotion.dev/docs/light-leaks/light-leak"
 			controls={controls}
 			{...sequenceProps}
 			style={style}
@@ -306,7 +301,7 @@ const LightLeakInner: React.FC<
 };
 
 /**
- * @deprecated Use `lightLeak()` from `@remotion/effects/light-leak` instead: https://www.remotion.dev/docs/effects/light-leak
+ * @deprecated Use `lightLeak()` from `@remotion/effects/light-leak` instead: https://www.remotion.dev/effects/light-leak
  */
 export const LightLeak = Interactive.withSchema({
 	Component: LightLeakInner,

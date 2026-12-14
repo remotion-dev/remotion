@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from 'react';
+import React, {useContext, useMemo, useState} from 'react';
 import {
 	Freeze,
 	Internals,
@@ -15,6 +15,7 @@ import {
 	getMediaTrimAfter,
 	getVideoSequenceDuration,
 } from '../video/get-video-sequence-duration';
+import {volumeField} from '../volume-field';
 import {AudioForPreview} from './audio-for-preview';
 import {AudioForRendering} from './audio-for-rendering';
 import type {AudioProps} from './props';
@@ -31,15 +32,7 @@ export const audioSchema: InteractivitySchema = {
 	},
 	...Internals.baseSchema,
 	trimAfter: Internals.trimAfterField,
-	volume: {
-		type: 'number',
-		min: 0,
-		max: 20,
-		step: 0.01,
-		default: 1,
-		description: 'Volume',
-		hiddenFromList: false,
-	},
+	volume: volumeField,
 	playbackRate: {
 		type: 'number',
 		min: 0.1,
@@ -94,6 +87,9 @@ const AudioInner: React.FC<
 
 	const mediaStartsAt = Internals.useMediaStartsAt();
 	const videoConfig = useVideoConfig();
+	const parentEnd =
+		useContext(Internals.SequenceContext)?.localFrameEnd ??
+		videoConfig.durationInFrames;
 	const effectiveTrimAfter = getMediaTrimAfter({
 		durationInFrames,
 		trimAfter: props.trimAfter,
@@ -108,7 +104,7 @@ const AudioInner: React.FC<
 	});
 	const sequenceDurationInFrames = Math.min(
 		audioSequenceDuration ?? Infinity,
-		Math.max(0, videoConfig.durationInFrames - (from ?? 0)),
+		Math.max(0, parentEnd - (from ?? 0)),
 	);
 	const [mediaDurationInSeconds, setMediaDurationInSeconds] = useState<
 		number | null
@@ -152,8 +148,9 @@ const AudioInner: React.FC<
 		() => ({
 			type: 'audio' as const,
 			data: basicInfo,
+			loopVolumeCurveBehavior: props.loopVolumeCurveBehavior ?? 'repeat',
 		}),
-		[basicInfo],
+		[basicInfo, props.loopVolumeCurveBehavior],
 	);
 	const {
 		effectivePostmountFor,
@@ -216,7 +213,7 @@ const AudioInner: React.FC<
 				_remotionInternalIsPremounting={premountingActive}
 				_remotionInternalIsPostmounting={postmountingActive}
 				name={name ?? '<Audio>'}
-				_remotionInternalDocumentationLink="https://www.remotion.dev/docs/media/audio"
+				documentationLink="https://www.remotion.dev/docs/media/audio"
 				controls={controls}
 				_remotionInternalLoopDisplay={loopDisplay}
 				showInTimeline={showInTimeline ?? true}

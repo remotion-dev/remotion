@@ -332,6 +332,7 @@ export const Example: React.FC = () => {
 	});
 	expect(result.props['style.scale']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		keyframes: [
 			{frame: 0, value: 2},
@@ -589,6 +590,7 @@ export const Example = () => {
 
 	expect(result.props['style.borderRadius']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -954,6 +956,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props.color).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolateColors',
 		keyframes: [
@@ -1079,6 +1082,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props.color).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolateColors',
 		keyframes: [
@@ -1117,6 +1121,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.opacity']).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -1164,6 +1169,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.translate']).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -1212,6 +1218,7 @@ export const Example: React.FC = () => {
 	expect(getProps(9)['style.translate']).toEqual({status: 'computed'});
 	expect(getProps(10)['style.translate']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 	});
 });
 
@@ -1247,6 +1254,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.translate']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: 8,
 		keyframes: [
 			{frame: 10, value: '0px 0px'},
@@ -1287,6 +1295,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.opacity']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: 0,
 		keyframes: [
 			{frame: 10, value: 0},
@@ -1330,6 +1339,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.rotate']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: 0,
 		keyframes: [
 			{frame: 30, value: '0deg'},
@@ -1338,6 +1348,7 @@ export const Example: React.FC = () => {
 	});
 	expect(result.props['style.opacity']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: 10,
 		keyframes: [
 			{frame: 20, value: 0},
@@ -1449,6 +1460,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.opacity']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: 0,
 	});
 });
@@ -1484,6 +1496,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.translate']).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -1553,6 +1566,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.rotate']).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -1756,6 +1770,7 @@ test('computeSequencePropsStatus should return keyframes for interpolated style 
 
 	expect(result.props['style.scale']).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -1808,6 +1823,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.scale']).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -1854,6 +1870,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.scale']).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -1899,6 +1916,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.scale']).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -1937,6 +1955,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.scale']).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -1975,6 +1994,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props.color).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolateColors',
 		keyframes: [
@@ -2129,6 +2149,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.scale']).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -2169,6 +2190,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.scale']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		easing: [
 			{type: 'bezier', x1: 0.42, y1: 0, x2: 1, y2: 1},

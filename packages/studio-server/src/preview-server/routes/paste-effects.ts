@@ -88,7 +88,7 @@ export const pasteEffectsHandler: ApiHandler<
 			pushToUndoStack({
 				filePath: absolutePath,
 				oldContents: fileContents,
-				newContents: null,
+				newContents: output,
 				logLevel,
 				remotionRoot,
 				logLine,

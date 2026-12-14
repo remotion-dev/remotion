@@ -36,13 +36,18 @@ import {SequenceContext} from '../SequenceContext.js';
 import {truncateSrcForLabel} from '../truncate-src-for-label.js';
 import {useBufferState} from '../use-buffer-state.js';
 import {useCropStyle} from '../use-crop-style.js';
-import {useDelayRender} from '../use-delay-render.js';
+import {useDelayRender, useReportRenderError} from '../use-delay-render.js';
 import {useVideoEnabled} from '../use-media-enabled.js';
 import {usePremounting} from '../use-premounting.js';
+import {useReleaseCanvas} from '../use-release-canvas.js';
 import {withInteractivitySchema} from '../with-interactivity-schema.js';
 import type {LoadedImage} from './canvas-image-load-state.js';
 import {canvasImageLoadReducer} from './canvas-image-load-state.js';
-import type {CanvasImageCanvasProps, CanvasImageProps} from './props.js';
+import type {
+	CanvasImageCanvasProps,
+	CanvasImagePrivateProps,
+	CanvasImageProps,
+} from './props.js';
 
 export const canvasImageSchema = {
 	src: {
@@ -253,6 +258,7 @@ const CanvasImageContent = forwardRef<
 		ref,
 	) => {
 		const {delayRender, continueRender, cancelRender} = useDelayRender();
+		const reportRenderError = useReportRenderError();
 		const {delayPlayback} = useBufferState();
 		const [outputCanvas, setOutputCanvas] = useState<HTMLCanvasElement | null>(
 			null,
@@ -299,6 +305,8 @@ const CanvasImageContent = forwardRef<
 			() => setCanvasRef.bind(null, setOutputCanvas, ref),
 			[ref],
 		);
+		useReleaseCanvas(sourceCanvas);
+		useReleaseCanvas(outputCanvas);
 
 		useLayoutEffect(() => {
 			if (
@@ -346,6 +354,7 @@ const CanvasImageContent = forwardRef<
 						dispatchLoad({type: 'image-decoded', image});
 					})
 					.catch((err) => {
+						if (cancelled) return;
 						if ((err as Error).name === 'AbortError') {
 							return;
 						}
@@ -367,7 +376,7 @@ const CanvasImageContent = forwardRef<
 							dispatchLoad({type: 'load-failed'});
 							releasePendingLoadDelay();
 						} else {
-							cancelRender(err);
+							reportRenderError(err);
 						}
 					});
 			};
@@ -385,7 +394,7 @@ const CanvasImageContent = forwardRef<
 			};
 		}, [
 			actualSrc,
-			cancelRender,
+			reportRenderError,
 			releasePendingLoadDelay,
 			crossOrigin,
 			delayRender,
@@ -535,9 +544,10 @@ CanvasImageContent.displayName = 'CanvasImageContent';
 
 const CanvasImageInner = forwardRef<
 	HTMLCanvasElement,
-	CanvasImageProps & {
-		readonly controls: SequenceControls | undefined;
-	}
+	CanvasImageProps &
+		CanvasImagePrivateProps & {
+			readonly controls: SequenceControls | undefined;
+		}
 >(
 	(
 		{
@@ -573,7 +583,8 @@ const CanvasImageInner = forwardRef<
 			cropTop,
 			cropBottom,
 			controls,
-			_remotionInternalDocumentationLink,
+			_remotionInternalDocumentationLink:
+				documentationLink = 'https://www.remotion.dev/docs/canvasimage',
 			_remotionInternalCropComponentName,
 			...canvasProps
 		},
@@ -650,10 +661,7 @@ const CanvasImageInner = forwardRef<
 					hidden={hidden}
 					showInTimeline={showInTimeline ?? true}
 					name={name ?? '<CanvasImage>'}
-					_remotionInternalDocumentationLink={
-						_remotionInternalDocumentationLink ??
-						'https://www.remotion.dev/docs/canvasimage'
-					}
+					documentationLink={documentationLink}
 					controls={controls}
 					_remotionInternalEffects={memoizedEffectDefinitions}
 					_remotionInternalIsMedia={isMedia}
@@ -696,7 +704,10 @@ const CanvasImageInner = forwardRef<
  * @description Renders a static image to a `<canvas>` and applies Remotion effects.
  * @see [Documentation](https://www.remotion.dev/docs/canvasimage)
  */
-export const CanvasImage = withInteractivitySchema({
+export const CanvasImage = withInteractivitySchema<
+	typeof canvasImageSchema,
+	CanvasImageProps & React.RefAttributes<HTMLCanvasElement>
+>({
 	Component: CanvasImageInner,
 	componentName: '<CanvasImage>',
 	componentIdentity: 'dev.remotion.remotion.CanvasImage',

@@ -14,10 +14,12 @@ export const removeCrossSkillLinksFromMarkdown = ({
 	contents,
 	file,
 	skillRoot,
+	resolveTarget = (target) => target,
 }: {
 	contents: string;
 	file: string;
 	skillRoot: string;
+	resolveTarget?: (target: string) => string;
 }) => {
 	return contents.replace(
 		/(!?)\[([^\]]+)]\(([^)]+)\)/g,
@@ -30,20 +32,17 @@ export const removeCrossSkillLinksFromMarkdown = ({
 			}
 
 			const targetWithoutFragment = target.split('#')[0];
-			const relativeTarget = path.relative(
-				skillRoot,
+			const resolvedTarget = resolveTarget(
 				path.resolve(path.dirname(file), targetWithoutFragment),
 			);
+			const relativeTarget = path.relative(skillRoot, resolvedTarget);
 			if (
 				relativeTarget === '..' ||
 				relativeTarget.startsWith(`..${path.sep}`) ||
 				path.isAbsolute(relativeTarget)
 			) {
 				const [skillName, ...fileParts] = path
-					.relative(
-						path.dirname(skillRoot),
-						path.resolve(path.dirname(file), targetWithoutFragment),
-					)
+					.relative(path.dirname(skillRoot), resolvedTarget)
 					.split(path.sep);
 				const skillFile = fileParts.join('/');
 				if (skillFile === '' || skillFile === 'SKILL.md') {

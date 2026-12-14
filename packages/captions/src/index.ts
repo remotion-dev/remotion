@@ -15,6 +15,7 @@ export {
 export {parseSrt, ParseSrtInput, ParseSrtOutput} from './parse-srt';
 export {parseVtt, ParseVttInput, ParseVttOutput} from './parse-vtt';
 export {serializeSrt, SerializeSrtInput} from './serialize-srt';
+export {serializeVtt, SerializeVttInput} from './serialize-vtt';
 
 export const CaptionsInternals = {
 	ensureMaxCharactersPerLine,

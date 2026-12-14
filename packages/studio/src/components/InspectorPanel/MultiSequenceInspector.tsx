@@ -15,7 +15,6 @@ import {SplitIcon} from '../../icons/split';
 import {InspectorInfoHeader} from '../InspectorInfoHeader';
 import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from '../InspectorPanelLayout';
 import {COMPACT_CONTROL_ROW_HEIGHT} from '../layout';
-import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
 import {getCurrentFrame} from '../Timeline/imperative-state';
 import {useAreSequencesSplitting} from '../Timeline/pending-sequence-splits';
 import {
@@ -27,6 +26,7 @@ import {
 	TimelineRowLayoutContext,
 } from '../Timeline/TimelineRowLayoutContext';
 import type {TimelineSelection} from '../Timeline/TimelineSelection';
+import {getTrackVolumeKeyframeRanges} from '../Timeline/volume-callback-keyframes';
 import {CollapsibleInspectorSection} from './CollapsibleInspectorSection';
 import {
 	InspectorMessage,
@@ -40,7 +40,7 @@ import {
 	type MultiSequenceTarget,
 } from './MultiSequenceField';
 import {SequencePrecomposeAction} from './SequencePrecomposeAction';
-import {scrollableContainer, sequenceHeaderDivider} from './styles';
+import {sequenceHeaderDivider} from './styles';
 
 const selectionCountStyle: React.CSSProperties = {
 	color: LIGHT_TEXT,
@@ -128,6 +128,7 @@ export const MultiSequenceInspector: React.FC<{
 			result.push({
 				nodePath: track.nodePathInfo.sequenceSubscriptionKey,
 				controls: track.sequence.controls,
+				volumeKeyframeRanges: getTrackVolumeKeyframeRanges(track.sequence),
 			});
 		}
 
@@ -200,7 +201,7 @@ export const MultiSequenceInspector: React.FC<{
 	]);
 
 	return (
-		<div style={scrollableContainer} className={VERTICAL_SCROLLBAR_CLASSNAME}>
+		<>
 			<InspectorInfoHeader padding="4px 0">
 				<div style={selectionCountStyle}>
 					{selections.length} sequences selected
@@ -277,6 +278,6 @@ export const MultiSequenceInspector: React.FC<{
 					/>
 				</InspectorQuickActionsSection>
 			</CollapsibleInspectorSection>
-		</div>
+		</>
 	);
 };

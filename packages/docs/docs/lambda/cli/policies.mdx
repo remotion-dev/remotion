@@ -50,6 +50,14 @@ Goes through all user permissions and validates them against the AWS Policy simu
 npx remotion lambda policies validate
 ```
 
+## Flags for `role`, `user`, and `validate`
+
+### `--region`
+
+<Options id="region" cli />
+
+`role` and `user` select the AWS partition for the policy. `validate` runs the policy simulation in the selected region.
+
 ## See also
 
 - [Setup guide](/docs/lambda/setup)

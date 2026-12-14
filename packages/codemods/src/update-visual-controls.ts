@@ -1,7 +1,4 @@
-import {
-	stringifyDefaultProps,
-	type VisualControlChange,
-} from '@remotion/studio-shared';
+import {stringifyDefaultProps, type EnumPath} from '@remotion/studio-shared';
 import type {ExpressionKind} from 'ast-types/lib/gen/kinds';
 import * as recast from 'recast';
 import {
@@ -42,7 +39,12 @@ const expectString = (
 export type UpdateVisualControlsOptions<Project extends CodemodProject> = {
 	project: Project;
 	filePath: string;
-	changes: VisualControlChange[];
+	changes: {
+		id: string;
+		newValueSerialized: string;
+		newValueIsUndefined: boolean;
+		enumPaths: EnumPath[];
+	}[];
 };
 
 export type UpdateVisualControlsResult = CodemodResult & {

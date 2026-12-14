@@ -1,0 +1,65 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-selectable-items.png
+title: Selectable items
+crumb: SDK
+---
+
+This page lists what can be selected in an editor built on the SDK. [Selection and pointer events](/docs/sdk/pointer-events-and-selection) describes how a person selects.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## What can be selected
+
+The selection is a list of items. Every item has a `type`:
+
+| `type`                 | Selects                           | Other fields                           |
+| ---------------------- | --------------------------------- | -------------------------------------- |
+| `sequence`             | A layer                           |                                        |
+| `sequence-prop`        | A prop of a layer                 | `key`                                  |
+| `keyframe`             | A keyframe                        | `frame`                                |
+| `easing`               | The curve between two keyframes   | `fromFrame`, `toFrame`, `segmentIndex` |
+| `sequence-all-effects` | All effects of a layer            |                                        |
+| `sequence-effect`      | The effect at index `i`           | `i`                                    |
+| `sequence-effect-prop` | A prop of the effect at index `i` | `i`, `key`                             |
+| `guide`                | A guide                           | `guideId`                              |
+
+Every item except a `guide` also has the `nodePathInfo` of its layer.
+
+A click on the [`<Canvas>`](/docs/sdk/canvas) only selects layers. The other items are selected by the panels of your application, for example a keyframe in your timeline, with [`controller.selection.select()`](/docs/sdk/create-editor-selection-controller#select).
+
+While an item of a layer is selected, for example one of its keyframes, the canvas shows the outline of that layer as selected.
+
+## Making a layer unselectable
+
+Return `null` for the layer from [`resolveSequenceNodePathInfo`](/docs/sdk/canvas#resolvesequencenodepathinfo) of `<Canvas>`. Layers that are hidden from the timeline are not selectable either.
+
+## Selecting a keyframe
+
+A keyframe item needs a `nodePathInfo` that is specific to its prop. Otherwise the keyframes of two props of one layer at the same frame count as the same item. Add the key of the prop to `auxiliaryKeys`:
+
+```ts twoslash title="keyframe-item.ts"
+// @moduleResolution: bundler
+import type {EditorSelectionItem, SequenceNodePathInfo} from '@remotion/sdk';
+
+export const getKeyframeItem = (nodePathInfo: SequenceNodePathInfo, key: string, frame: number): EditorSelectionItem => ({
+  type: 'keyframe',
+  nodePathInfo: {...nodePathInfo, auxiliaryKeys: ['controls', key]},
+  frame,
+});
+```
+
+An `easing` item uses the same `nodePathInfo` and takes its other fields from a segment of [`getEditorKeyframeEasingSegments()`](/docs/sdk/get-editor-keyframe-easing-segments).
+
+## Selecting something else
+
+The item types cannot be extended. To select other things, such as captions or assets, keep their selection in the state of your application.
+
+## See also
+
+- [Selection and pointer events](/docs/sdk/pointer-events-and-selection)
+- [`createEditorSelectionController()`](/docs/sdk/create-editor-selection-controller)
+- [`getEditorSelectionItemKey()`](/docs/sdk/get-editor-selection-item-key)

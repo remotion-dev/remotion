@@ -1,7 +1,10 @@
 import type {VideoSample, VideoSampleSink} from 'mediabunny';
 import {Internals, type LogLevel} from 'remotion';
 import {getSafeWindowOfMonotonicity} from '../caches';
-import {hasFrameStarted} from '../helpers/has-frame-started';
+import {
+	hasFrameStarted,
+	snapToTrackTimeResolution,
+} from '../helpers/has-frame-started';
 import {roundTo4Digits} from '../helpers/round-to-4-digits';
 import {isCodecReclaimedError} from '../is-type-of-error';
 import {renderTimestampRange} from '../render-timestamp-range';
@@ -37,14 +40,14 @@ export type KeyframeBank = {
 	};
 	getLastUsed: () => number;
 	isBusy: () => boolean;
-	canSatisfyTimestamp: (timestamp: number) => boolean;
+	getTimestampAvailability: (
+		timestamp: number,
+	) => 'available' | 'unavailable' | {bufferedUntil: number};
 	getRangeOfTimestamps: () => {
 		firstTimestamp: number;
 		lastTimestamp: number;
 	} | null;
 };
-
-const BIGGEST_ALLOWED_JUMP_FORWARD_SECONDS = 3;
 
 export const makeKeyframeBank = async ({
 	logLevel: parentLogLevel,
@@ -59,12 +62,11 @@ export const makeKeyframeBank = async ({
 	timeResolution: number;
 	initialTimestampRequest: number;
 }) => {
-	// Snap to the track's own timestamp grid: WebM stores milliseconds, so frame 62
-	// at 30fps (2.0667s) is stored at 2.067s and must not seek into the previous GOP.
-	// MP4 timescales like 30000 keep fractional keyframes such as 61061/30000 exact.
-	let sampleIterator = videoSampleSink.samples(
-		Math.round(initialTimestampRequest * timeResolution) / timeResolution,
+	const initialSeek = snapToTrackTimeResolution(
+		initialTimestampRequest,
+		timeResolution,
 	);
+	let sampleIterator = videoSampleSink.samples(initialSeek);
 
 	const frames: Record<number, VideoSampleWithoutDuration> = {};
 	const frameTimestamps: number[] = [];
@@ -98,11 +100,7 @@ export const makeKeyframeBank = async ({
 					throw error;
 				}
 
-				sampleIterator = videoSampleSink.samples(
-					lastTimestamp ??
-						Math.round(initialTimestampRequest * timeResolution) /
-							timeResolution,
-				);
+				sampleIterator = videoSampleSink.samples(lastTimestamp ?? initialSeek);
 				let sample = await sampleIterator.next();
 				// Restart from a decodable boundary without retaining duplicate frames.
 				if (lastTimestamp !== undefined) {
@@ -147,14 +145,6 @@ export const makeKeyframeBank = async ({
 		}
 
 		return (frames[timestamp] as VideoSample).duration ?? 0;
-	};
-
-	const getEstimatedDurationOfFrame = (timestamp: number) => {
-		return (
-			getMeasuredDurationOfFrame(timestamp) ??
-			(frames[timestamp] as VideoSample).duration ??
-			0
-		);
 	};
 
 	const deleteFrameAtTimestamp = (timestamp: number) => {
@@ -218,7 +208,18 @@ export const makeKeyframeBank = async ({
 			return true;
 		}
 
-		if (roundTo4Digits(lastFrameTimestamp) >= roundTo4Digits(timestamp)) {
+		const roundedLastTimestamp = roundTo4Digits(lastFrameTimestamp);
+		const roundedTimestamp = roundTo4Digits(timestamp);
+		if (roundedLastTimestamp > roundedTimestamp) {
+			return true;
+		}
+
+		// Some streams omit sample durations. Keep the next sample as lookahead
+		// so an adjacent keyframe can reuse this iterator.
+		if (
+			roundedLastTimestamp === roundedTimestamp &&
+			(hasReachedEndOfVideo || (lastFrame as VideoSample).duration > 0)
+		) {
 			return true;
 		}
 
@@ -371,7 +372,8 @@ export const makeKeyframeBank = async ({
 
 		const firstTimestamp = frameTimestamps[0];
 		const lastTimestamp = frameTimestamps[frameTimestamps.length - 1]!;
-		const lastFrameDuration = getEstimatedDurationOfFrame(lastTimestamp);
+		const lastFrameDuration =
+			(frames[lastTimestamp] as VideoSample).duration ?? 0;
 
 		return {
 			firstTimestamp,
@@ -408,16 +410,18 @@ export const makeKeyframeBank = async ({
 		return {framesDeleted};
 	};
 
-	const canSatisfyTimestamp = (timestamp: number) => {
+	const getTimestampAvailability: KeyframeBank['getTimestampAvailability'] = (
+		timestamp,
+	) => {
 		if (frameTimestamps.length === 0) {
-			return false;
+			return 'unavailable';
 		}
 
 		const roundedTimestamp = roundTo4Digits(timestamp);
 		const firstFrameTimestamp = roundTo4Digits(frameTimestamps[0]);
 		const range = getRangeOfTimestamps();
 		if (!range) {
-			return false;
+			return 'unavailable';
 		}
 
 		const lastFrameTimestamp = roundTo4Digits(
@@ -426,7 +430,7 @@ export const makeKeyframeBank = async ({
 		const lastFrameEndTimestamp = roundTo4Digits(range.lastTimestamp);
 
 		if (hasReachedEndOfVideo && roundedTimestamp > lastFrameTimestamp) {
-			return true;
+			return 'available';
 		}
 
 		if (roundedTimestamp < firstFrameTimestamp) {
@@ -436,17 +440,14 @@ export const makeKeyframeBank = async ({
 			const firstFrameDoesSatisfy =
 				firstFrameIsInitialFrame && timestamp >= initialTimestampRequest;
 
-			return firstFrameDoesSatisfy;
+			return firstFrameDoesSatisfy ? 'available' : 'unavailable';
 		}
 
-		if (
-			roundedTimestamp - BIGGEST_ALLOWED_JUMP_FORWARD_SECONDS >
-			lastFrameEndTimestamp
-		) {
-			return false;
+		if (roundedTimestamp <= lastFrameEndTimestamp) {
+			return 'available';
 		}
 
-		return true;
+		return {bufferedUntil: range.lastTimestamp};
 	};
 
 	const keyframeBank: KeyframeBank = {
@@ -471,7 +472,7 @@ export const makeKeyframeBank = async ({
 		getOpenFrameCount,
 		getLastUsed,
 		isBusy: () => pendingOperations > 0,
-		canSatisfyTimestamp,
+		getTimestampAvailability,
 		getRangeOfTimestamps,
 	};
 

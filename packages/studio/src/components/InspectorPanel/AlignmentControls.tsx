@@ -1,3 +1,4 @@
+import {parseEditorTranslate, serializeEditorTranslate} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo} from 'react';
 import {Internals, type CanUpdateSequencePropStatus} from 'remotion';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
@@ -24,10 +25,6 @@ import {
 	getCurrentFrame,
 } from '../Timeline/imperative-state';
 import {saveSequencePropsWithResult} from '../Timeline/save-sequence-prop';
-import {
-	parseTranslate,
-	serializeTranslate,
-} from '../Timeline/timeline-translate-utils';
 import {computeAlignedTranslate} from './alignment-controls';
 
 const isPropStatusDraggable = (
@@ -211,7 +208,8 @@ const AlignmentControlsUnmemoized: React.FC<{
 					)
 				: String(fieldSchema.default ?? '0px 0px');
 
-			const [currentX, currentY, currentZ] = parseTranslate(currentTranslate);
+			const [currentX, currentY, currentZ] =
+				parseEditorTranslate(currentTranslate);
 
 			const {x: newX, y: newY} = computeAlignedTranslate({
 				direction,
@@ -222,7 +220,7 @@ const AlignmentControlsUnmemoized: React.FC<{
 				scale,
 			});
 
-			const newValue = serializeTranslate([newX, newY, currentZ]);
+			const newValue = serializeEditorTranslate([newX, newY, currentZ]);
 
 			const undoLabels = {
 				left: 'Align left',

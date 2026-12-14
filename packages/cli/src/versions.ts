@@ -6,7 +6,6 @@ import {chalk} from './chalk';
 import {EXTRA_PACKAGES, EXTRA_PACKAGES_DOCS} from './extra-packages';
 import {listOfRemotionPackages} from './list-of-remotion-packages';
 import {Log} from './log';
-import {parseCommandLine} from './parse-command-line';
 import {resolveFrom} from './resolve-from';
 
 export type VersionAndPath = {version: string; path: string};
@@ -198,7 +197,6 @@ export const versionsCommand = async (
 	remotionRoot: string,
 	logLevel: LogLevel,
 ) => {
-	parseCommandLine();
 	const versions = await getAllVersions(remotionRoot);
 
 	const grouped = groupBy(versions);

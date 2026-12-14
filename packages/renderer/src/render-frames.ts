@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type {
@@ -336,6 +337,11 @@ const innerRenderFrames = async ({
 		...extraFramesToCaptureAssetsBackend,
 	];
 
+	const mediaExtractionGroup = {
+		id: randomUUID(),
+		tabCount: concurrencyOrFramesToRender,
+	};
+
 	const makeNewPage = async (
 		frame: number,
 		pageIndex: number,
@@ -363,6 +369,7 @@ const innerRenderFrames = async ({
 			timeoutInMilliseconds,
 			pageIndex,
 			isMainTab: pageIndex === 0,
+			mediaExtractionGroup,
 			mediaCacheSizeInBytes,
 			preferredEffectBackend,
 			onLog,

@@ -1,13 +1,9 @@
+import {EditorInternals, type TimelineTrimLimitReason} from '@remotion/sdk';
 import React, {useContext, useRef} from 'react';
 import {createPortal} from 'react-dom';
 import {BLACK_ALPHA_85, LIGHT_TEXT, WHITE} from '../../helpers/colors';
 import {renderFrame} from '../../state/render-frame';
 import {useZIndex} from '../../state/z-index';
-import {getPortal} from '../Menu/portals';
-import {
-	getVisibleTimelineTrimLimitReason,
-	type TimelineTrimLimitReason,
-} from './timeline-trim-limit-reason';
 import {TimelineTickFormatContext} from './TimelineTickFormatProvider';
 
 export type TimelineTrimTooltipState = {
@@ -46,7 +42,7 @@ export const TimelineTrimTooltip: React.FC<{
 	readonly showSourceLimits: boolean;
 }> = ({state, fps, showSourceLimits}) => {
 	const {showFrames} = useContext(TimelineTickFormatContext);
-	const {currentZIndex} = useZIndex();
+	const {getPortal} = useZIndex();
 	const delta = Math.round(state.deltaFrames);
 	const edge = Math.max(0, Math.round(state.edgeFrame));
 	const format = (frame: number) =>
@@ -60,7 +56,7 @@ export const TimelineTrimTooltip: React.FC<{
 		showSourceLimits &&
 		(state.limitReason === 'Source start' || state.limitReason === 'Source end')
 			? state.limitReason
-			: getVisibleTimelineTrimLimitReason(state.limitReason);
+			: EditorInternals.getVisibleTimelineTrimLimitReason(state.limitReason);
 	const tooltipWidth = Math.max(
 		82,
 		Math.ceil(
@@ -100,6 +96,6 @@ export const TimelineTrimTooltip: React.FC<{
 			<div style={{...line, color: WHITE}}>{deltaLabel}</div>
 			<div style={{...line, color: LIGHT_TEXT}}>{edgeLabel}</div>
 		</div>,
-		getPortal(currentZIndex),
+		getPortal(),
 	);
 };

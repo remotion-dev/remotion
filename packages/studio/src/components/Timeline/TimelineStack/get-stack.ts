@@ -5,10 +5,7 @@ import {
 } from '@jridgewell/trace-mapping';
 import {Internals} from 'remotion';
 import {getOriginalPosition} from '../../../error-overlay/react-overlay/utils/get-source-map';
-import {
-	getLocationOfFunctionCall,
-	getLocationOfSequence,
-} from '../../../helpers/get-location-of-sequence';
+import {getLocationOfSequence} from '../../../helpers/get-location-of-sequence';
 import {hasSourceOnlyRemappings} from '../../../helpers/sequence-node-path-mutations';
 
 const traceMapCache: Partial<Record<string, TraceMap>> = {};
@@ -130,14 +127,8 @@ export const getSourceMapFilesForSource = (
 	return files;
 };
 
-export const getOriginalLocationFromStack = async (
-	stack: string,
-	type: 'sequence' | 'visual-control',
-) => {
-	const location =
-		type === 'sequence'
-			? getLocationOfSequence(stack)
-			: getLocationOfFunctionCall(stack, 'visualControl');
+export const getOriginalLocationFromStack = async (stack: string) => {
+	const location = getLocationOfSequence(stack);
 
 	if (!location) {
 		return null;

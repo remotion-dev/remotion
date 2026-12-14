@@ -36,7 +36,7 @@ Run `npx remotion lambda quotas increase` to ask AWS to increase your limit.
 
 ### `--region`
 
-For which region the quotas should be printed.
+<Options id="region" cli />
 
 ## `quotas increase`
 
@@ -52,7 +52,7 @@ This only works for AWS Root accounts, not the children of an organization. You 
 
 ### `--region`
 
-For which region the quotas should be increased.
+<Options id="region" cli />
 
 ### `--yes`
 
@@ -60,7 +60,9 @@ Skips asking for confirmation.
 
 ### `--force`
 
-Asks for an increase even if it is the second one. Without a message you specify, it is more unlikely you will get approved, prefer using console for further increases.
+<Options id="force" cli />
+
+Use this flag to request another increase. The AWS Service Quotas console lets you include a justification for subsequent requests.
 
 ## See also
 

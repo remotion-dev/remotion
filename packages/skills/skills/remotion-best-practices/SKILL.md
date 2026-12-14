@@ -1,7 +1,7 @@
 ---
 name: remotion-best-practices
 description: Router for all Remotion skills
-version: 4.0.545
+version: 4.0.550
 ---
 
 ## Preserve user changes
@@ -22,6 +22,11 @@ If no Remotion project currently exists, load [Create a new Remotion project](./
 
 If you are writing Remotion React Markup, load [Remotion Markup Best Practices](./remotion-markup/SKILL.md)
 
+## Elements
+
+To install Elements, reusable video components from Element libraries, load [Elements](./remotion-elements/SKILL.md).
+Also load it when given an Element page URL or an Element library URL.
+
 ## Maps
 
 For static maps, animated routes and markers, geographic explainers, Mapbox, MapLibre, MapTiler, GeoJSON, or 3D geographic flyovers, load [Remotion Maps](./remotion-maps/SKILL.md).
@@ -41,7 +46,7 @@ New markup is editable in Studio by default. When writing or restructuring marku
 
 When creating or editing a video, you SHOULD open Studio once the project can run, so the user can preview changes and steer.
 
-### If you are using Cursor
+### If you are using Grok Build
 
 Run Studio without `--no-open` so it opens the browser automatically:
 
@@ -107,8 +112,14 @@ To find and read current Remotion documentation, load [Remotion Docs](./remotion
 
 ## Licensing
 
-For Remotion license information, FAQs, terms, or buying a license, load [Remotion License](./remotion-license/SKILL.md).
+For Remotion license information, FAQs, terms, checkout, or project team management, load [Remotion License](./remotion-license/SKILL.md).
 
 ## Upgrading
 
 To upgrade Remotion, related packages, compatible Mediabunny packages, and installed Remotion Agent Skills, load [Remotion Upgrade](./remotion-upgrade/SKILL.md).
+
+## Deploy Remotion Studio
+
+When the user asks to host Remotion Studio or share it via a URL, run `bunx remotion bundle` (`npx remotion bundle` for npm) from the project root. Publish the resulting `build/` directory to a static host.
+
+For Vercel, Netlify, or GitHub Pages setup, see [Deploy Remotion Studio as a static site](https://www.remotion.dev/docs/studio/deploy-static).

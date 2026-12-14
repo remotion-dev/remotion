@@ -1,0 +1,52 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-serialize-editor-translate-with-units.png
+title: serializeEditorTranslateWithUnits()
+crumb: '@remotion/sdk'
+---
+
+# serializeEditorTranslateWithUnits()
+
+Turns coordinates with units into a value for the CSS [`translate`](https://developer.mozilla.org/en-US/docs/Web/CSS/translate) property. It is the inverse of [`parseEditorTranslateWithUnits()`](/docs/sdk/parse-editor-translate-with-units).
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="set-x.ts"
+// @moduleResolution: bundler
+import {parseEditorTranslateWithUnits, serializeEditorTranslateWithUnits} from '@remotion/sdk';
+
+export const setX = (translate: string, x: number) => {
+  const parsed = parseEditorTranslateWithUnits(translate);
+  if (parsed === null) {
+    return translate;
+  }
+
+  return serializeEditorTranslateWithUnits([{value: x, unit: parsed[0].unit}, parsed[1], parsed[2]]);
+};
+```
+
+## Parameters
+
+### translate
+
+A `ParsedTranslateWithUnits` tuple `[x, y, z]`, as returned by [`parseEditorTranslateWithUnits()`](/docs/sdk/parse-editor-translate-with-units). Pass `null` as `z` to write a two-dimensional value.
+
+### decimalPlaces?
+
+The number of decimal places each coordinate is rounded to. Default: `1`.
+
+## Return value
+
+A string such as `'50% 40px'`, in which each coordinate keeps its unit.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`parseEditorTranslateWithUnits()`](/docs/sdk/parse-editor-translate-with-units)
+- [`serializeEditorTranslate()`](/docs/sdk/serialize-editor-translate)

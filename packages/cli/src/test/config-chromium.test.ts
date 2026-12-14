@@ -1,7 +1,9 @@
 import {expect, test} from 'bun:test';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {Config} from '../config';
-import {parsedCli} from '../parsed-cli';
+import {getParsedCli} from '../parsed-cli';
+
+const parsedCli = getParsedCli();
 
 test('getChromiumOpenGlRenderer from Config - angle value', () => {
 	Config.setChromiumOpenGlRenderer('angle');
