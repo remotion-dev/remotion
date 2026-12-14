@@ -52,6 +52,27 @@ const cubeFaces: [string, string][] = [
 ];
 
 const axisAlignedScenes: Record<string, React.ReactNode> = {
+	'compressed planes stay visible along either axis': (
+		<div style={preserve3d}>
+			<div
+				style={box('navy', {
+					width: 16384,
+					height: 32,
+					transformOrigin: '0 0',
+					transform: 'translateZ(1px) scaleX(0.0078125)',
+				})}
+			/>
+			<div
+				style={box('cyan', {
+					width: 16,
+					height: 16384,
+					left: 152,
+					transformOrigin: '0 0',
+					transform: 'translateZ(1px) scaleY(0.0078125)',
+				})}
+			/>
+		</div>
+	),
 	'nearer plane first in DOM': (
 		<div style={preserve3d}>
 			<div style={box('red', {transform: 'translateZ(20px)'})} />
