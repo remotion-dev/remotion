@@ -132,6 +132,27 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 			<div style={box('blue', {transform: 'translateZ(30px)'}, true)} />
 		</div>
 	),
+	'child shadow extends past the transformed plane': (
+		<div
+			style={{
+				position: 'absolute',
+				left: 8,
+				top: 58,
+				width: 64,
+				height: 64,
+				transform: 'translateZ(1px)',
+			}}
+		>
+			<div
+				style={{
+					position: 'absolute',
+					inset: 0,
+					backgroundColor: 'navy',
+					filter: 'drop-shadow(96px 0 0 red)',
+				}}
+			/>
+		</div>
+	),
 };
 
 const rotatedScenes: Record<string, React.ReactNode> = {

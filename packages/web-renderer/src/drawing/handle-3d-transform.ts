@@ -13,8 +13,11 @@ export const getPrecomposeRectFor3DTransform = ({
 	parentRect: DOMRect;
 	matrix: DOMMatrix;
 }) => {
-	const unclampedBiggestBoundingClientRect =
-		getBiggestBoundingClientRect(element);
+	const unclampedBiggestBoundingClientRect = getBiggestBoundingClientRect(
+		element,
+		true,
+		true,
+	);
 
 	const biggestPossiblePretransformRect = getPreTransformRect(
 		parentRect,
