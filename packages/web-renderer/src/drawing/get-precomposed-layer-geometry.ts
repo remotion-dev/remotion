@@ -4,12 +4,14 @@ const MAX_LAYER_SIZE = 4096;
 
 export const getPrecomposedLayerGeometry = ({
 	precomposeRect,
+	dimensions,
 	totalMatrix,
 	parentRect,
 	scale,
 	is3DPrecomposition,
 }: {
 	precomposeRect: DOMRect;
+	dimensions: Pick<DOMRect, 'width' | 'height'>;
 	totalMatrix: DOMMatrix;
 	parentRect: DOMRect;
 	scale: number;
@@ -59,6 +61,9 @@ export const getPrecomposedLayerGeometry = ({
 			const h = Math.ceil(bottom * density + offsetY) - y;
 			if (
 				!Number.isInteger(zoom) &&
+				// Keep the existing sampling for boxes with subpixel projected sizes.
+				Number.isInteger(dimensions.width * density) &&
+				Number.isInteger(dimensions.height * density) &&
 				Math.max(w, h) <= MAX_LAYER_SIZE &&
 				// createLayer rounds its allocation up. Avoid a spurious extra texel.
 				Math.ceil((w / density) * density) === w &&

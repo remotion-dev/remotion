@@ -247,6 +247,7 @@ export const processNode = async ({
 		const is3DPrecomposition = precompositing.needs3DTransformViaWebGL;
 
 		const fullLayer = getPrecomposedLayerGeometry({
+			dimensions,
 			precomposeRect,
 			totalMatrix,
 			parentRect,
