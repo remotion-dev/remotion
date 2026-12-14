@@ -201,6 +201,7 @@ export const videoIteratorManager = async ({
 					(effect) => !(effect.params as {disabled?: boolean}).disabled,
 				);
 				const source = getStableEffectSource(frame, {
+					effectSize: chainState,
 					width: canvas.width,
 					height: canvas.height,
 					allowDirectSource:
