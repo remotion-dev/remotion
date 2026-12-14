@@ -1,3 +1,7 @@
+import {
+	parseEditorTranslateWithUnits,
+	serializeEditorTranslateWithUnits,
+} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo, useState} from 'react';
 import type {CanUpdateSequencePropStatusStatic} from 'remotion';
 import type {
@@ -12,10 +16,6 @@ import {
 	getTimelineDisplayDecimalPlaces,
 	normalizeTimelineNumber,
 } from './timeline-field-utils';
-import {
-	parseTranslateWithUnits,
-	serializeTranslateWithUnits,
-} from './timeline-translate-utils';
 import {UnsupportedStatus} from './TimelineSchemaField';
 import {Transform3DModeContext} from './Transform3DModeContext';
 import {useTimelineFieldEdit} from './use-timeline-field-edit';
@@ -57,7 +57,7 @@ export const TimelineTranslateField: React.FC<{
 	const transform3DMode = useContext(Transform3DModeContext);
 
 	const parsedTranslate = useMemo(
-		() => parseTranslateWithUnits(String(effectiveValue ?? '0px 0px')),
+		() => parseEditorTranslateWithUnits(String(effectiveValue ?? '0px 0px')),
 		[effectiveValue],
 	);
 	const codeX = parsedTranslate?.[0].value ?? 0;
@@ -90,7 +90,7 @@ export const TimelineTranslateField: React.FC<{
 	);
 	const serialize = useCallback(
 		(x: number, y: number, z = dragZ ?? codeZ) => {
-			return serializeTranslateWithUnits(
+			return serializeEditorTranslateWithUnits(
 				[
 					{value: x, unit: parsedTranslate?.[0].unit ?? 'px'},
 					{value: y, unit: parsedTranslate?.[1].unit ?? 'px'},

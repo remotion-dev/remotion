@@ -110,6 +110,38 @@ export const TableOfContents: React.FC = () => {
 					<strong>getEditorKeyframeDisplayFrame()</strong>
 					<div>Convert an interpolation frame to the composition</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/parse-editor-translate">
+					<strong>parseEditorTranslate()</strong>
+					<div>Read pixel coordinates from a translate value</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/serialize-editor-translate">
+					<strong>serializeEditorTranslate()</strong>
+					<div>Write pixel coordinates as a translate value</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/parse-editor-translate-with-units">
+					<strong>parseEditorTranslateWithUnits()</strong>
+					<div>Read a translate value and keep its units</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/serialize-editor-translate-with-units">
+					<strong>serializeEditorTranslateWithUnits()</strong>
+					<div>Write a translate value with units</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/parse-editor-rotation">
+					<strong>parseEditorRotation()</strong>
+					<div>Read the axis and angle of a rotate value</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/serialize-editor-rotation">
+					<strong>serializeEditorRotation()</strong>
+					<div>Write an angle as a rotate value</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/parse-editor-scale">
+					<strong>parseEditorScale()</strong>
+					<div>Read the factors of a scale value</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/serialize-editor-scale">
+					<strong>serializeEditorScale()</strong>
+					<div>Write factors as a scale value</div>
+				</TOCItem>
 			</Grid>
 		</div>
 	);

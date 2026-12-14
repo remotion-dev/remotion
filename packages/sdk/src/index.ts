@@ -87,6 +87,21 @@ export type {
 	EditorKeyframeDragEnd,
 	EditorKeyframeDragTarget,
 } from './keyframe-drag';
+export {
+	parseEditorTranslate,
+	parseEditorTranslateWithUnits,
+	serializeEditorTranslate,
+	serializeEditorTranslateWithUnits,
+} from './translate-value';
+export type {
+	ParsedTranslate,
+	ParsedTranslateWithUnits,
+	TranslateUnit,
+} from './translate-value';
+export {parseEditorRotation, serializeEditorRotation} from './rotation-value';
+export type {ParsedRotation, ParsedRotationEuler} from './rotation-value';
+export {parseEditorScale, serializeEditorScale} from './scale-value';
+export type {ParsedScale} from './scale-value';
 export type {
 	CanvasOutline,
 	CanvasOutlinePoint,
@@ -104,9 +119,6 @@ export type {
 	CanvasOutlineLayoutTarget,
 	TimelineLoopDisplay,
 	PointerSessionEndReason,
-	ParsedTranslate,
-	ParsedTranslateWithUnits,
-	TranslateUnit,
 	KeyframeSourceFrame,
 	CanvasOutlineSnapAxis,
 	CanvasOutlineSnapEdge,

@@ -1,3 +1,8 @@
+import {
+	EditorInternals,
+	serializeEditorRotation,
+	type ParsedRotationEuler,
+} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo, useState} from 'react';
 import type {CanUpdateSequencePropStatusStatic} from 'remotion';
 import type {
@@ -14,12 +19,7 @@ import {
 	normalizeTimelineNumber,
 } from './timeline-field-utils';
 import {formatTimelineRotationFieldValue} from './timeline-rotation-field-utils';
-import {
-	type CssRotationEuler,
-	parseCssRotationToEuler,
-	serializeCssRotation,
-	serializeCssRotationFromEuler,
-} from './timeline-rotation-utils';
+import {parseCssRotationToEuler} from './timeline-rotation-utils';
 import {Transform3DModeContext} from './Transform3DModeContext';
 import {useTimelineFieldEdit} from './use-timeline-field-edit';
 
@@ -53,7 +53,7 @@ export const TimelineRotationField: React.FC<{
 }) => {
 	const {markEdit, finishEdit} = useTimelineFieldEdit();
 	const [dragValue, setDragValue] = useState<number | null>(null);
-	const [dragRotation, setDragRotation] = useState<CssRotationEuler | null>(
+	const [dragRotation, setDragRotation] = useState<ParsedRotationEuler | null>(
 		null,
 	);
 	const transform3DMode = useContext(Transform3DModeContext);
@@ -102,13 +102,13 @@ export const TimelineRotationField: React.FC<{
 	const serializeValue = useCallback(
 		(value: number) =>
 			isCssRotation
-				? serializeCssRotation(value, Math.max(6, decimalPlaces))
+				? serializeEditorRotation(value, Math.max(6, decimalPlaces))
 				: normalizeTimelineNumber(value),
 		[decimalPlaces, isCssRotation],
 	);
 	const serializeRotation = useCallback(
-		(rotation: CssRotationEuler) =>
-			serializeCssRotationFromEuler({
+		(rotation: ParsedRotationEuler) =>
+			EditorInternals.serializeRotationFromEuler({
 				rotation,
 				decimalPlaces: Math.max(6, decimalPlaces),
 			}),
