@@ -1144,28 +1144,38 @@ test.each(['audio', 'video'] as const)(
 	},
 );
 
-test('startup seek uses the extended trim range while metadata loads', async () => {
-	const player = makeAudioPlayer(null, null, 'video', {
-		src: '/bigbuckbunny.mp4',
-		trimAfter: 30,
-		canvas: document.createElement('canvas'),
-		onVideoFrameCallback: null,
-	});
-	try {
-		const opening = player.initialize(0, true, 1, 0);
-		player.updateInitialVideoTime(2, 1, false, {
-			trimBefore: undefined,
-			trimAfter: 90,
+test.each([
+	{change: 'trim', trimAfter: 30, playbackRate: 1, loop: false, expected: 2},
+	{change: 'rate', trimAfter: 90, playbackRate: 2, loop: false, expected: 2},
+	{change: 'loop', trimAfter: 45, playbackRate: 1, loop: true, expected: 0.5},
+])(
+	'startup seek uses the latest $change while metadata loads',
+	async ({trimAfter, playbackRate, loop, expected}) => {
+		const player = makeAudioPlayer(null, null, 'video', {
+			src: '/bigbuckbunny.mp4',
+			trimAfter,
+			playbackRate,
+			canvas: document.createElement('canvas'),
+			onVideoFrameCallback: null,
 		});
-		expect((await opening).type).toBe('success');
-		expect(player.videoIteratorManager!.getPlainFrameTime(null)).toBeCloseTo(
-			2,
-			1,
-		);
-	} finally {
-		await player.dispose();
-	}
-});
+		try {
+			const opening = player.initialize(0, true, 1, 0);
+			player.updateInitialVideoTime(2, 1, false, {
+				trimBefore: undefined,
+				trimAfter: loop ? 45 : 90,
+				playbackRate: 1,
+				loop,
+			});
+			expect((await opening).type).toBe('success');
+			expect(player.videoIteratorManager!.getPlainFrameTime(null)).toBeCloseTo(
+				expected,
+				1,
+			);
+		} finally {
+			await player.dispose();
+		}
+	},
+);
 
 test('startup seek after the first read remains a discontinuity until applied', async () => {
 	const player = makeAudioPlayer(null, null, 'video');
@@ -1176,10 +1186,14 @@ test('startup seek after the first read remains a discontinuity until applied', 
 		// The first read has finished but React has not committed the ready state.
 		player.updateInitialVideoTime(2, 1, true, {
 			trimBefore: undefined,
+			playbackRate: 1,
+			loop: false,
 			trimAfter: undefined,
 		});
 		player.updateInitialVideoTime(2 + 1 / 30, 1, true, {
 			trimBefore: undefined,
+			playbackRate: 1,
+			loop: false,
 			trimAfter: undefined,
 		});
 		await player.seekTo(2 + 1 / 30, {revision: 1, playing: true});

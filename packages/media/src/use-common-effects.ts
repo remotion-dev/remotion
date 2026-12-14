@@ -215,7 +215,7 @@ export const useCommonEffects = ({
 				currentTime,
 				revision,
 				isTimelinePlaying(),
-				{trimBefore, trimAfter},
+				{trimBefore, trimAfter, playbackRate, loop},
 			);
 			// A replacement source may never become ready to overwrite the disposed player.
 			lastRequest.current = null;
@@ -263,6 +263,8 @@ export const useCommonEffects = ({
 		label,
 		mediaPlayerRef,
 		isTimelinePlaying,
+		playbackRate,
+		loop,
 		trimBefore,
 		trimAfter,
 		revision,

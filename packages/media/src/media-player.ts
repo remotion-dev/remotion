@@ -79,6 +79,8 @@ export class MediaPlayer {
 	private isPostmounting: boolean;
 	private lastRequestedTime = 0;
 	private initialVideoTarget: {
+		playbackRate: number;
+		loop: boolean;
 		time: number;
 		revision: number | null;
 		playing: boolean;
@@ -441,29 +443,31 @@ export class MediaPlayer {
 		time: number,
 		revision: number | null,
 		playing: boolean,
-		{
-			trimBefore,
-			trimAfter,
-		}: {
+		timing: {
 			readonly trimBefore: number | undefined;
 			readonly trimAfter: number | undefined;
+			readonly playbackRate: number;
+			readonly loop: boolean;
 		},
 	): void {
 		if (this.tagType !== 'video') return;
 		const previous = this.initialVideoTarget;
-		const sameTrim = previous
-			? previous.trimBefore === trimBefore && previous.trimAfter === trimAfter
-			: this.trimBefore === trimBefore && this.trimAfter === trimAfter;
+		const current = previous ?? this;
+		const sameTiming =
+			current.trimBefore === timing.trimBefore &&
+			current.trimAfter === timing.trimAfter &&
+			current.playbackRate === timing.playbackRate &&
+			current.loop === timing.loop;
 		const lastRevision = previous
 			? previous.revision
 			: (this.lastTimelineSeek?.revision ?? null);
 		// Playback ticks must not cancel the first frame, even after a startup seek.
-		if (playing && revision === lastRevision && sameTrim) return;
+		if (playing && revision === lastRevision && sameTiming) return;
 
 		// Keep requests separate from the seek actually applied to the iterator.
 		// A seek during an async effect must still be a discontinuity at readiness.
-		this.initialVideoTarget = {time, revision, playing, trimBefore, trimAfter};
-		if (!sameTrim || time !== (previous?.time ?? this.lastRequestedTime)) {
+		this.initialVideoTarget = {time, revision, playing, ...timing};
+		if (!sameTiming || time !== (previous?.time ?? this.lastRequestedTime)) {
 			this.videoIteratorManager?.cancelPendingFrameWait(false);
 		}
 	}
@@ -578,9 +582,11 @@ export class MediaPlayer {
 				return audioResult;
 			}
 
-			// Resolve a startup seek with the trim range from the same render.
+			// Resolve a startup seek with the timing props from the same render.
 			const target = this.initialVideoTarget;
 			if (target) {
+				this.playbackRate = target.playbackRate;
+				this.loop = target.loop;
 				this.trimBefore = target.trimBefore;
 				this.trimAfter = target.trimAfter;
 				this.lastRequestedTime = target.time;
