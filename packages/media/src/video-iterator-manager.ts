@@ -215,15 +215,10 @@ export const videoIteratorManager = async ({
 				const firstEnabledEffect = effects.find(
 					(effect) => !(effect.params as {disabled?: boolean}).disabled,
 				);
-				const frameSize = getStableFrameSize(frame);
-				const sourceSize =
-					chainState.width === frameSize.width &&
-					chainState.height === frameSize.height
-						? frameSize
-						: canvas;
 				const source = getStableEffectSource(frame, {
-					width: sourceSize.width,
-					height: sourceSize.height,
+					effectSize: chainState,
+					width: canvas.width,
+					height: canvas.height,
 					allowDirectSource:
 						!firstEnabledEffect ||
 						firstEnabledEffect.definition.backend === '2d',

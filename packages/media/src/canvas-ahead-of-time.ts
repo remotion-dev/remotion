@@ -1,4 +1,5 @@
 import type {VideoSample, VideoSampleSink, WrappedCanvas} from 'mediabunny';
+import type {EffectsOutputSize} from 'remotion';
 import {
 	makePreviewSampleResizer,
 	type PreviewFrameResize,
@@ -16,6 +17,7 @@ const effectSource = Symbol('effectSource');
 const sampleSize = Symbol('sampleSize');
 
 type EffectSourceOptions = {
+	effectSize: EffectsOutputSize;
 	width: number;
 	height: number;
 	allowDirectSource: boolean;
@@ -119,8 +121,17 @@ export const makeStableFramePool = () => {
 
 				return sampleCanvas;
 			},
-			[effectSource]: ({width, height, allowDirectSource}) => {
+			[effectSource]: ({width, height, allowDirectSource, effectSize}) => {
 				if (width !== frame.displayWidth || height !== frame.displayHeight) {
+					// The capped frame already matches the effect grid. Avoid scaling it
+					// to the presentation canvas only to shrink it back in the effect chain.
+					if (
+						effectSize.width === frame.displayWidth &&
+						effectSize.height === frame.displayHeight
+					) {
+						return sampleFrame.canvas;
+					}
+
 					effectCanvas ??=
 						availableCanvases?.pop() ?? new OffscreenCanvas(width, height);
 					if (effectCanvas.width !== width) effectCanvas.width = width;
