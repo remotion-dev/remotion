@@ -82,16 +82,9 @@ export {
 } from './pointer-session';
 export type {PointerSessionEndReason} from './pointer-session';
 export {
-	parseTranslate,
-	parseTranslateWithUnits,
-	serializeTranslate,
-	serializeTranslateWithUnits,
-} from './translate-value';
-export type {
-	ParsedTranslate,
-	ParsedTranslateWithUnits,
-	TranslateUnit,
-} from './translate-value';
+	parseRotationToEuler,
+	serializeRotationFromEuler,
+} from './rotation-value';
 export {
 	getKeyframeDisplayOffset,
 	getKeyframeLocalFrame,

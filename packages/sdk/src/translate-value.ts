@@ -12,7 +12,7 @@ export const roundToDecimalPlaces = (
 };
 
 // Drops floating point noise such as 10.020000000000001.
-const normalizeNumber = (value: number): number =>
+export const normalizeNumber = (value: number): number =>
 	roundToDecimalPlaces(value, 6);
 
 export type ParsedTranslate = readonly [number, number, number | null];
@@ -25,7 +25,7 @@ export type ParsedTranslateWithUnits = readonly [
 	{readonly value: number; readonly unit: 'px'} | null,
 ];
 
-export const parseTranslateWithUnits = (
+export const parseEditorTranslateWithUnits = (
 	value: string,
 ): ParsedTranslateWithUnits | null => {
 	const match = value.match(TRANSLATE_PATTERN);
@@ -70,8 +70,8 @@ export const parseTranslateWithUnits = (
 };
 
 /** Pixel translate coordinates; percentages and unparseable values read as the origin. */
-export const parseTranslate = (value: string): ParsedTranslate => {
-	const parsed = parseTranslateWithUnits(value);
+export const parseEditorTranslate = (value: string): ParsedTranslate => {
+	const parsed = parseEditorTranslateWithUnits(value);
 	if (parsed === null || parsed[0].unit !== 'px' || parsed[1].unit !== 'px') {
 		return [0, 0, null];
 	}
@@ -87,7 +87,7 @@ const formatTranslateCoordinate = (
 	return String(Object.is(rounded, -0) ? 0 : rounded);
 };
 
-export const serializeTranslateWithUnits = (
+export const serializeEditorTranslateWithUnits = (
 	[x, y, z]: ParsedTranslateWithUnits,
 	decimalPlaces = translateDecimalPlaces,
 ): string => {
@@ -97,11 +97,11 @@ export const serializeTranslateWithUnits = (
 		: `${xy} ${formatTranslateCoordinate(z.value, decimalPlaces)}${z.unit}`;
 };
 
-export const serializeTranslate = (
+export const serializeEditorTranslate = (
 	[x, y, z]: ParsedTranslate,
 	decimalPlaces = translateDecimalPlaces,
 ): string => {
-	return serializeTranslateWithUnits(
+	return serializeEditorTranslateWithUnits(
 		[
 			{value: x, unit: 'px'},
 			{value: y, unit: 'px'},
