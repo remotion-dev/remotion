@@ -1,4 +1,4 @@
-import {EditorInternals} from '@remotion/sdk';
+import {EditorInternals, getEditorKeyframes} from '@remotion/sdk';
 import {
 	canMoveKeyframesWithoutCollisions,
 	moveKeyframesInPropStatus,
@@ -39,7 +39,6 @@ import {callMoveKeyframes} from '../Timeline/call-move-keyframe';
 import {finishKeyframePreview} from '../Timeline/finish-keyframe-preview';
 import {
 	getKeyframeDisplayOffset,
-	getTimelineKeyframes,
 	getKeyframeSourceFrame,
 } from '../Timeline/get-timeline-keyframes';
 import {parseKeyframeFieldFromNodePath} from '../Timeline/parse-keyframe-field-from-node-path';
@@ -617,11 +616,13 @@ export const KeyframeInspector: React.FC<{
 					field: details.field.fieldSchema,
 					propStatus: details.propStatus,
 				})}
-				keyframes={getTimelineKeyframes(
-					details.propStatus,
-					track.keyframeDisplayOffset,
-					details.keyframePlaybackRate,
-				)}
+				keyframes={getEditorKeyframes({
+					track: {
+						keyframeDisplayOffset: track.keyframeDisplayOffset,
+						keyframePlaybackRate: details.keyframePlaybackRate,
+					},
+					propStatus: details.propStatus,
+				})}
 				nodePathInfo={selection.nodePathInfo}
 			/>
 			<div style={detailsWithInlineAction}>

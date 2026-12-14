@@ -1,5 +1,10 @@
-import {EditorInternals} from '@remotion/sdk';
 import {
+	EditorInternals,
+	getEditorKeyframes,
+	type EditorKeyframe,
+} from '@remotion/sdk';
+import {
+	type CanUpdateSequencePropStatus,
 	type DragOverrideValue,
 	type GetDragOverrides,
 	type GetEffectDragOverrides,
@@ -8,7 +13,6 @@ import {
 } from 'remotion';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import type {TimelineTreeNode} from '../../helpers/timeline-layout';
-import {getTimelineKeyframes} from './get-timeline-keyframes';
 import {getStudioSequencePropStatus} from './volume-callback-keyframes';
 
 const {canEditKeyframeEasing} = EditorInternals;
@@ -26,13 +30,13 @@ const withDragOverrideKeyframe = ({
 	dragOverrideValue,
 	hasDragOverride,
 }: {
-	propStatus: Parameters<typeof getTimelineKeyframes>[0];
+	propStatus: CanUpdateSequencePropStatus | null;
 	keyframeDisplayOffset: number;
 	keyframePlaybackRate: number;
 	timelinePosition: number;
 	dragOverrideValue: DragOverrideValue | undefined;
 	hasDragOverride: boolean;
-}): ReturnType<typeof getTimelineKeyframes> => {
+}): EditorKeyframe[] => {
 	if (dragOverrideValue?.type === 'keyframed') {
 		const preview =
 			propStatus?.status === 'keyframed' && 'volumeKeyframeRanges' in propStatus
@@ -41,18 +45,16 @@ const withDragOverrideKeyframe = ({
 						volumeKeyframeRanges: propStatus.volumeKeyframeRanges,
 					}
 				: dragOverrideValue.status;
-		return getTimelineKeyframes(
-			preview,
-			keyframeDisplayOffset,
-			keyframePlaybackRate,
-		);
+		return getEditorKeyframes({
+			track: {keyframeDisplayOffset, keyframePlaybackRate},
+			propStatus: preview,
+		});
 	}
 
-	const keyframes = getTimelineKeyframes(
+	const keyframes = getEditorKeyframes({
+		track: {keyframeDisplayOffset, keyframePlaybackRate},
 		propStatus,
-		keyframeDisplayOffset,
-		keyframePlaybackRate,
-	);
+	});
 
 	if (!hasDragOverride || propStatus?.status !== 'keyframed') {
 		return keyframes;
@@ -95,7 +97,7 @@ export const getNodeKeyframes = ({
 	getDragOverrides: GetDragOverrides;
 	getEffectDragOverrides: GetEffectDragOverrides;
 	timelinePosition: number;
-}): ReturnType<typeof getTimelineKeyframes> => {
+}): EditorKeyframe[] => {
 	if (node.kind !== 'field' || node.field === null) {
 		return [];
 	}

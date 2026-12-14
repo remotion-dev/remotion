@@ -90,7 +90,6 @@ export {
 	getKeyframeLocalFrame,
 	getKeyframePlaybackRate,
 	getKeyframeSourceFrame,
-	getTimelineKeyframes,
 	resolveKeyframeSourceFrame,
 } from './keyframe-frames';
 export type {KeyframeSourceFrame} from './keyframe-frames';
@@ -116,6 +115,7 @@ export type {EditorKeyframeMoveTarget} from './keyframe-move';
 export {getSchemaField} from './keyframes';
 export {
 	canEditKeyframeEasing,
+	getEasingSegmentIndex,
 	getKeyframeSegmentEasing,
 	getKeyframeSegments,
 } from './keyframe-easing';
