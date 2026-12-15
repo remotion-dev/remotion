@@ -445,6 +445,44 @@ test('a single exported frame contains both sides of a fractional parent loop', 
 	}
 });
 
+test('preserves a steady tone through a steep continuous speed ramp', async () => {
+	const src = makeToneWav();
+	const {audio, sampleRate} = await renderRamp({
+		component: () => (
+			<Audio src={src} playbackRate={(f) => 0.5 + f / 60} preservePitch />
+		),
+		fps: 120,
+		frameRange: [0, 59],
+	});
+	for (const start of [0.03, 0.28]) {
+		expect(
+			amplitudeAt(audio, sampleRate, [start, start + 0.18], 440),
+		).toBeGreaterThan(0.2);
+	}
+});
+
+test('a neutral pitch callback leaves the last frame of a speed ramp intact', async () => {
+	const src = makeToneWav();
+	const playbackRate = (f: number) => 0.5 + f / 120;
+	const render = (toneFrequency: number | (() => number)) =>
+		renderRamp({
+			component: () => (
+				<Audio
+					src={src}
+					loop
+					playbackRate={playbackRate}
+					toneFrequency={toneFrequency}
+				/>
+			),
+			fps: 30,
+			frameRange: [59, 59],
+		});
+	const reference = await render(1);
+	const {audio} = await render(() => 1);
+	expect(audio.some((value) => Math.abs(value) > 0.1)).toBe(true);
+	expect(audio.findIndex((value, i) => value !== reference.audio[i])).toBe(-1);
+});
+
 test('preserves pitch on both sides of a speed change inside a frame', async () => {
 	const src = makeToneWav();
 	const {audio, sampleRate} = await renderRamp({
