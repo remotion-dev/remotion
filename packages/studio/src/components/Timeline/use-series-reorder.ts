@@ -206,10 +206,10 @@ export const useSeriesReorder = (
 						candidateNodePathInfo.numberOfSequencesWithThisNodePath !== 1 ||
 						sourceInfos.some(
 							(info) =>
-								!areEditorSequenceNodesJsxSiblings(
-									info.sequenceSubscriptionKey,
-									candidateNodePathInfo.sequenceSubscriptionKey,
-								),
+								!areEditorSequenceNodesJsxSiblings({
+									source: info.sequenceSubscriptionKey,
+									target: candidateNodePathInfo.sequenceSubscriptionKey,
+								}),
 						))
 				) {
 					setDropIndicatorLeft(null);

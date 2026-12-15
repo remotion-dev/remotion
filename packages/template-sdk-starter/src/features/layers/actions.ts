@@ -161,10 +161,10 @@ export const createLayerActions = (core: ActionCore) => {
         );
         return layer?.source &&
           info.numberOfSequencesWithThisNodePath === 1 &&
-          areEditorSequenceNodesJsxSiblings(
-            layer.nodePathInfo.sequenceSubscriptionKey,
-            nodeKey,
-          )
+          areEditorSequenceNodesJsxSiblings({
+            source: layer.nodePathInfo.sequenceSubscriptionKey,
+            target: nodeKey,
+          })
           ? layer.source
           : null;
       });
@@ -176,10 +176,10 @@ export const createLayerActions = (core: ActionCore) => {
       const moving = nodesToMove.length > 0 ? nodesToMove : [node];
       const siblings = ref.current.layers
         .filter((layer) =>
-          areEditorSequenceNodesJsxSiblings(
-            layer.nodePathInfo.sequenceSubscriptionKey,
-            nodeKey,
-          ),
+          areEditorSequenceNodesJsxSiblings({
+            source: layer.nodePathInfo.sequenceSubscriptionKey,
+            target: nodeKey,
+          }),
         )
         .map((layer) => layer.source)
         .filter(
@@ -262,9 +262,10 @@ export const createLayerActions = (core: ActionCore) => {
       }
 
       for (const [key, value] of Object.entries(values)) {
-        optimisticValues.set(layer.nodePathInfo, key, {
-          type: "static",
-          value,
+        optimisticValues.set({
+          nodePathInfo: layer.nodePathInfo,
+          key,
+          value: { type: "static", value },
         });
       }
     },
