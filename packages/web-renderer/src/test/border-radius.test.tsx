@@ -1,4 +1,4 @@
-import {expect, test} from 'vitest';
+import {expect, test, vi} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {
@@ -148,8 +148,18 @@ test('should render nested border radii with overflow hidden', async () => {
 	await testImage({blob, testId: 'border-radius-nested-overflow-hidden'});
 });
 
-test('renders CSS corners with native rounded clipping', async () => {
+test('preserves exact Canvas clipping when an SVG fill cannot decode', async () => {
 	const frame = 1;
+	// Exercise the existing clipping path, including on sites that block
+	// data images. The successful fill path is compared with browser CSS.
+	const {decode} = HTMLImageElement.prototype;
+	const fallback = vi
+		.spyOn(HTMLImageElement.prototype, 'decode')
+		.mockImplementation(function (this: HTMLImageElement) {
+			if (this.src.startsWith('data:image/svg+xml,'))
+				return Promise.reject(new Error('SVG unavailable'));
+			return decode.call(this);
+		});
 	const canvas = new OffscreenCanvas(
 		nativeRoundedClipping.width,
 		nativeRoundedClipping.height,
@@ -211,6 +221,7 @@ test('renders CSS corners with native rounded clipping', async () => {
 			0,
 		);
 	} finally {
+		fallback.mockRestore();
 		canvas.width = 0;
 		canvas.height = 0;
 	}
