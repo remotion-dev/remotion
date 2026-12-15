@@ -11,6 +11,7 @@ import {
 	getWiderRectAndExpand,
 } from './clamp-rect-to-parent-bounds';
 import {doRectsIntersect} from './do-rects-intersect';
+import {drawDepthShear} from './draw-depth-shear';
 import {drawElement} from './draw-element';
 import type {DrawFn} from './drawn-fn';
 import {
@@ -105,6 +106,7 @@ export const processNode = async ({
 	waitForPageResponsiveness,
 	transformStyleCache,
 	isolatedElements,
+	splitAcrossPaint,
 }: {
 	element: HTMLElement | SVGElement;
 	context: OffscreenCanvasRenderingContext2D;
@@ -117,6 +119,7 @@ export const processNode = async ({
 	waitForPageResponsiveness: (() => Promise<void>) | null;
 	transformStyleCache: TransformStyleCache;
 	isolatedElements: WeakSet<Element>;
+	splitAcrossPaint: boolean;
 }): Promise<ProcessNodeReturnValue> => {
 	const preserve3d =
 		!isolatedElements.has(element) && preserves3d(getComputedStyle(element));
@@ -248,6 +251,27 @@ export const processNode = async ({
 		}
 
 		const is3DPrecomposition = precompositing.needs3DTransformViaWebGL;
+
+		if (
+			is3DPrecomposition &&
+			!needsGroup &&
+			!precompositing.needsMaskImage &&
+			!precompositing.needsFilterPrecompositing &&
+			opacity === 1 &&
+			element instanceof HTMLDivElement &&
+			!element.hasChildNodes() &&
+			!isHiddenInComposition(element, rootElement, computedStyle) &&
+			drawDepthShear({
+				splitAcrossPaint,
+				context,
+				matrix: totalMatrix,
+				rect,
+				style: computedStyle,
+				scale,
+			})
+		) {
+			return {type: 'skip-children'};
+		}
 
 		const fullLayer = getPrecomposedLayerGeometry({
 			precomposeRect,

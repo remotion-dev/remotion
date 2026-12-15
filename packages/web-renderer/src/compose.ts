@@ -84,6 +84,7 @@ export const compose = async ({
 	if (onlyRoot) {
 		await walkOverNode({
 			node: element,
+			splitAcrossPaint: false,
 			context,
 			logLevel,
 			parentRect,
@@ -100,6 +101,7 @@ export const compose = async ({
 
 	const {nextNode, skipChildren, takeEnteredPlane} = createPaintOrderTraversal({
 		treeWalker,
+		parentRect,
 		rootElement: element,
 		acceptNode: getFilterFunction,
 		onlyBackgroundClipText,
@@ -167,6 +169,9 @@ export const compose = async ({
 
 		const val = await walkOverNode({
 			node: treeWalker.currentNode,
+			splitAcrossPaint: Boolean(
+				plane?.paintedBackdrop && plane.clip.length > 0,
+			),
 			context,
 			logLevel,
 			parentRect,
