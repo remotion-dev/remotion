@@ -14,7 +14,7 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 ## Showing markers on the timeline
 
-Subscribe to the same [`controller.timeline`](/docs/sdk/create-editor-controller#timeline) that supplies the layer list. [`getEditorMarkers()`](/docs/sdk/get-editor-markers) returns the markers in frame order.
+Subscribe to the same [`controller.layers`](/docs/sdk/create-editor-controller#layers) that supplies the layer list. [`getEditorMarkers()`](/docs/sdk/get-editor-markers) returns the markers in frame order.
 
 ```ts twoslash title="use-markers.ts"
 // @moduleResolution: bundler
@@ -23,9 +23,9 @@ import {useSyncExternalStore} from 'react';
 
 export const useMarkers = (controller: EditorController) => {
   const tracks = useSyncExternalStore(
-    controller.timeline.subscribe,
-    controller.timeline.getSnapshot,
-    controller.timeline.getSnapshot,
+    controller.layers.subscribe,
+    controller.layers.getSnapshot,
+    controller.layers.getSnapshot,
   );
   return getEditorMarkers(tracks);
 };

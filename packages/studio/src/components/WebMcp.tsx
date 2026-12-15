@@ -32,7 +32,7 @@ import {
 	normalizedToTimelineZoom,
 	timelineZoomToNormalized,
 } from '../helpers/get-timeline-max-zoom';
-import type {TimelineTrackData} from '../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../helpers/get-timeline-sequence-sort-key';
 import {isStudioInteractivityEnabled} from '../helpers/interactivity-enabled';
 import {
 	applyOptimisticCompositionOperations,
@@ -145,7 +145,7 @@ type WebMcpCompositionTreeItem =
 type WebMcpSequence = {
 	readonly sequenceId: string;
 	readonly name: string | null;
-	readonly type: TimelineTrackData['sequence']['type'];
+	readonly type: EditorLayer['sequence']['type'];
 	readonly parentSequenceId: string | null;
 	readonly depth: number;
 	readonly startFrame: number;
@@ -155,7 +155,7 @@ type WebMcpSequence = {
 	readonly selectable: boolean;
 };
 
-const serializeSequence = (track: TimelineTrackData): WebMcpSequence => {
+const serializeSequence = (track: EditorLayer): WebMcpSequence => {
 	return {
 		sequenceId: track.sequence.id,
 		name:

@@ -1,5 +1,5 @@
 import type {PropStatuses} from 'remotion';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {getVolumeKeyframeAtDisplayFrame} from './get-timeline-keyframes';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
 import type {TimelineSelection} from './TimelineSelection';
@@ -15,7 +15,7 @@ type KeyframeSelection = Extract<
 
 export const getSelectionCallbackRange = (
 	item: KeyframeSelection,
-	track: TimelineTrackData,
+	track: EditorLayer,
 	field: ReturnType<typeof parseKeyframeFieldFromNodePath>,
 	propStatuses: PropStatuses,
 ) => {
@@ -45,7 +45,7 @@ export const getSelectionCallbackRange = (
 
 export const getKeyframeContextName = (
 	item: KeyframeSelection,
-	track: TimelineTrackData,
+	track: EditorLayer,
 	propStatuses: PropStatuses,
 ): string | null => {
 	const field = parseKeyframeFieldFromNodePath(item.nodePathInfo.auxiliaryKeys);

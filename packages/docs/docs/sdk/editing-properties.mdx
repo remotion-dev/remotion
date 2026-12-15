@@ -17,13 +17,13 @@ This page builds a color field for a [`<Solid>`](/docs/solid).
 
 ## Step 1: List the editable props
 
-Every track of [`controller.timeline`](/docs/sdk/create-editor-controller#timeline) describes its editable props in [`sequence.controls.schema`](/docs/sdk/create-editor-controller#sequencecontrols).
+Every track of [`controller.layers`](/docs/sdk/create-editor-controller#layers) describes its editable props in [`sequence.controls.schema`](/docs/sdk/create-editor-controller#sequencecontrols).
 
 ```ts twoslash title="get-fields.ts"
 // @moduleResolution: bundler
-import type {TimelineTrackData} from '@remotion/sdk';
+import type {EditorLayer} from '@remotion/sdk';
 
-export const getFields = (track: TimelineTrackData) => {
+export const getFields = (track: EditorLayer) => {
   const controls = track.sequence.controls;
   if (!controls) {
     return [];
@@ -44,9 +44,9 @@ The schema does not contain the value that is written in the source. [`getNodePr
 ```ts twoslash title="get-color-status.ts"
 // @moduleResolution: bundler
 import {getNodeProps, type CodemodProject} from '@remotion/codemods';
-import type {TimelineTrackData} from '@remotion/sdk';
+import type {EditorLayer} from '@remotion/sdk';
 
-export const getColorStatus = (project: CodemodProject, track: TimelineTrackData) => {
+export const getColorStatus = (project: CodemodProject, track: EditorLayer) => {
   if (!track.nodePathInfo) {
     return null;
   }
@@ -82,15 +82,15 @@ declare const getProject: () => CodemodProject;
 declare const commit: (project: CodemodProject) => Promise<void>;
 // ---cut---
 import {applyCodemodChanges, updateNodeProps} from '@remotion/codemods';
-import type {TimelineTrackData} from '@remotion/sdk';
+import type {EditorLayer} from '@remotion/sdk';
 
-export const previewColor = (track: TimelineTrackData, value: string) => {
+export const previewColor = (track: EditorLayer, value: string) => {
   if (track.nodePathInfo) {
     controller.optimisticValues.set(track.nodePathInfo, 'color', {type: 'static', value});
   }
 };
 
-export const commitColor = async (track: TimelineTrackData, value: string) => {
+export const commitColor = async (track: EditorLayer, value: string) => {
   if (!track.nodePathInfo) {
     return;
   }

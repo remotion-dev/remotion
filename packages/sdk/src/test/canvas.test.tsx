@@ -23,10 +23,10 @@ const Composition: React.FC<{
 	);
 };
 
-test('publishes the live timeline from the Player composition', async () => {
+test('publishes the live layers from the Player composition', async () => {
 	const controller = createEditorController();
 	let updates = 0;
-	const unsubscribe = controller.timeline.subscribe(() => {
+	const unsubscribe = controller.layers.subscribe(() => {
 		updates++;
 	});
 
@@ -49,7 +49,7 @@ test('publishes the live timeline from the Player composition', async () => {
 
 	await waitFor(() => {
 		expect(
-			controller.timeline
+			controller.layers
 				.getSnapshot()
 				.map((track) => track.sequence.displayName),
 		).toEqual(['Parent']);
@@ -73,7 +73,7 @@ test('publishes the live timeline from the Player composition', async () => {
 	);
 
 	await waitFor(() => {
-		const tracks = controller.timeline.getSnapshot();
+		const tracks = controller.layers.getSnapshot();
 		expect(tracks.map((track) => track.sequence.displayName)).toEqual([
 			'Parent',
 			'Child',
@@ -84,5 +84,5 @@ test('publishes the live timeline from the Player composition', async () => {
 	expect(updates).toBeGreaterThan(0);
 	unsubscribe();
 	view.unmount();
-	expect(controller.timeline.getSnapshot()).toEqual([]);
+	expect(controller.layers.getSnapshot()).toEqual([]);
 });

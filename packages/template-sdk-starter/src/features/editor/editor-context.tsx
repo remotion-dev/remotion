@@ -12,7 +12,7 @@ import type {
   Registrations,
 } from "../compositions/compositions";
 import type { KeyframedProp } from "../timeline/keyframes";
-import type { Layer } from "../layers/layers";
+import type { ResolvedLayer } from "../layers/layers";
 import type { EditorAction, EditorState } from "./editor-store";
 
 export type AgentPanelComponent = React.ComponentType<{
@@ -27,7 +27,7 @@ export type EditorContextValue = {
   host: PreviewHost | null;
   hostError: string | null;
   playback: PlaybackStore;
-  layers: Layer[];
+  layers: ResolvedLayer[];
   keyframedProps: KeyframedProp[];
   project: CodemodProject;
   registrations: Registrations;

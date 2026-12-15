@@ -510,9 +510,10 @@ export const videoIteratorManager = async ({
 					pendingFrameBehavior:
 						catchUpTarget || continuousPlayback
 							? 'wait'
-							: (bufferedUntil) => {
+							: (bufferedUntil, signal) => {
 									checkedKeyframe = true;
 									return shouldAdvanceVideoIterator({
+										signal,
 										packetSink,
 										timeResolution,
 										targetTimestamp: newTime,

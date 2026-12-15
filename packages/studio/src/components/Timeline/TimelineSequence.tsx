@@ -1,5 +1,5 @@
 import {EditorInternals, getEditorSequenceActions} from '@remotion/sdk';
-import type {TimelineTrackData} from '@remotion/sdk';
+import type {EditorLayer} from '@remotion/sdk';
 import {stringifySequenceSubscriptionKey} from '@remotion/studio-shared';
 import React, {
 	useCallback,
@@ -293,7 +293,7 @@ export const TimelineEdgeHighlightProvider: React.FC<{
 };
 
 type TimelineSequenceProps = {
-	readonly s: TimelineTrackData['sequence'];
+	readonly s: EditorLayer['sequence'];
 	readonly labelStartFrame: number | null;
 	readonly connectedCompositions: readonly _InternalTypes['AnyComposition'][];
 	readonly nodePathInfo: SequenceNodePathInfo | null;

@@ -7,7 +7,7 @@ import type {
 	InteractivitySchema,
 } from 'remotion';
 import {Internals} from 'remotion';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {
 	getProjectedEffectPropStatuses,
 	projectEffectPropStatuses,
@@ -142,7 +142,7 @@ export const getTimelinePropResetTargets = ({
 	propStatuses,
 }: {
 	readonly selections: readonly TimelineSelection[];
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 }): TimelinePropResetTarget[] | null => {
 	const propSelections = selections.filter(isPropResetSelection);
@@ -277,7 +277,7 @@ export const resetSelectedTimelineProps = ({
 	clientId,
 }: {
 	readonly selections: readonly TimelineSelection[];
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 	readonly setPropStatuses: SetPropStatuses;
 	readonly clientId: string;

@@ -71,9 +71,11 @@ export const createVideoIterator = async (
 		null;
 	let iteratorEnded = initialFrame === null;
 
+	const keyframeLookup = new AbortController();
 	const destroy = () => {
 		destroyed = true;
 		cancelWait?.();
+		keyframeLookup.abort();
 		cancelWait = null;
 		releaseStableFrame(lastReturnedFrame);
 		if (peekedFrame !== lastReturnedFrame) {
@@ -90,7 +92,7 @@ export const createVideoIterator = async (
 		options: {
 			pendingFrameBehavior:
 				| 'wait'
-				| ((bufferedUntil: number) => Promise<boolean>);
+				| ((bufferedUntil: number, signal: AbortSignal) => Promise<boolean>);
 			onWait: () => void;
 			shouldContinue: () => boolean;
 		},
@@ -150,7 +152,7 @@ export const createVideoIterator = async (
 					) {
 						const shouldAdvance = checkKeyframe;
 						const keepIterator = await waitFor(
-							() => shouldAdvance(bufferedUntil),
+							() => shouldAdvance(bufferedUntil, keyframeLookup.signal),
 							null,
 						);
 						if (!options.shouldContinue() || destroyed) break;

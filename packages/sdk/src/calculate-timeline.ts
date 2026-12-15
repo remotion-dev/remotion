@@ -1,6 +1,6 @@
 import type {_InternalTypes, OverrideIdToNodePaths, TSequence} from 'remotion';
 import type {
-	TimelineTrackData,
+	EditorLayer,
 	TimelineLoopDisplay,
 } from './get-timeline-sequence-sort-key';
 import {sortItemsByCommitOrder} from './sort-by-commit-order';
@@ -29,7 +29,7 @@ type TimelineCalculationInput = {
 };
 
 type TimelineCalculation = {
-	tracks: TimelineTrackData[];
+	tracks: EditorLayer[];
 	structure: {trackIndexById: ReadonlyMap<string, number>};
 };
 
@@ -221,7 +221,7 @@ const calculateTimelineState = (
 		(sequence) => !getTiming(sequence).hasCollapsedConnectedCompositionAncestor,
 	);
 
-	const getTrack = (sequence: TSequence): TimelineTrackData => {
+	const getTrack = (sequence: TSequence): EditorLayer => {
 		const timing = getTiming(sequence);
 		const parentTiming =
 			sequence.parent === null
@@ -299,7 +299,7 @@ const calculateTimelineState = (
 		const connectedCompositions =
 			connectedCompositionsBySequenceId.get(sequence.id) ?? [];
 
-		const track: TimelineTrackData = {
+		const track: EditorLayer = {
 			...(connectedCompositions.length > 0 ? {connectedCompositions} : {}),
 			sequence: {
 				...sequence,
@@ -374,7 +374,7 @@ const calculateTimelineState = (
 
 	const tracksById = new Map(tracks.map((track) => [track.sequence.id, track]));
 	const sortKeysById = new Map<string, string>();
-	const getSortKey = (track: TimelineTrackData): string => {
+	const getSortKey = (track: EditorLayer): string => {
 		const cached = sortKeysById.get(track.sequence.id);
 		if (cached !== undefined) {
 			return cached;
@@ -391,7 +391,7 @@ const calculateTimelineState = (
 		return key;
 	};
 
-	const sortedTracks: TimelineTrackData[] = tracks
+	const sortedTracks: EditorLayer[] = tracks
 		.map((track) => ({track, sortKey: getSortKey(track)}))
 		.sort((a, b) => a.sortKey.localeCompare(b.sortKey))
 		.map(({track}) => track);
@@ -399,7 +399,7 @@ const calculateTimelineState = (
 	const nodePathIndexCounters = new Map<string, number>();
 
 	let currentTracks = sortedTracks
-		.map((track): TimelineTrackData => {
+		.map((track): EditorLayer => {
 			if (track.nodePathInfo === null) {
 				return track;
 			}
