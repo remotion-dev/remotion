@@ -310,6 +310,34 @@ const MixedLayers = () => {
 			'<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110"><path fill="#176bdd" d="M0 0h110v110H0z"/><circle cx="55" cy="55" r="42" fill="#83dbef"/></svg>',
 		);
 	const scenes = {
+		fade: (
+			<>
+				<div style={{...layer, transform: 'translateX(0)'}} />
+				<div
+					style={{
+						...caption,
+						position: 'static',
+						marginTop: -80,
+						animation: frame
+							? 'caption-fade 1s -.5s paused forwards'
+							: 'caption-fade 1s -2s paused forwards',
+					}}
+				/>
+			</>
+		),
+		transitionName: (
+			<>
+				<div style={{...layer, transform: 'translateX(0)'}} />
+				<div
+					style={{
+						...caption,
+						position: 'static',
+						marginTop: -80,
+						viewTransitionName: 'caption-card',
+					}}
+				/>
+			</>
+		),
 		motionPath: (
 			<>
 				<div style={{...layer, transform: 'translateX(0)'}} />
@@ -447,6 +475,9 @@ const MixedLayers = () => {
 	};
 	return (
 		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<style>
+				{'@keyframes caption-fade { from {opacity:0} 40%,to {opacity:1} }'}
+			</style>
 			{Object.entries(scenes).map(([id, children], i) => (
 				<div
 					key={id}
@@ -482,7 +513,7 @@ export const mixedLayers = {
 	component: MixedLayers,
 	id: 'mixed-layers',
 	width: 840,
-	height: 260,
+	height: 390,
 	fps: 30,
 	durationInFrames: 2,
 } as const;

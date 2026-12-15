@@ -14,6 +14,7 @@ const willChangeStackingContextProperties = new Set([
 	'mask',
 	'mask-image',
 	'mix-blend-mode',
+	'view-transition-name',
 	'isolation',
 	'z-index',
 	'position',
@@ -39,6 +40,39 @@ export const isFlexOrGridContainer = (element: Element | null) => {
 	}
 
 	return false;
+};
+
+// Chromium keeps a fade in its own layer during a fully opaque stretch
+// of the active interval. A forwards-filled, ended fade can paint in flow.
+const hasOpacityAnimation = (element: Element, style: CSSStyleDeclaration) => {
+	if (style.animationName === 'none') return false;
+	return element.getAnimations().some(({effect}) => {
+		if (
+			!(effect instanceof KeyframeEffect) ||
+			effect.target !== element ||
+			effect.pseudoElement
+		)
+			return false;
+		const {
+			localTime,
+			delay = 0,
+			activeDuration,
+			progress,
+			endTime,
+		} = effect.getComputedTiming();
+		if (
+			progress === null ||
+			typeof localTime !== 'number' ||
+			typeof activeDuration !== 'number' ||
+			typeof endTime !== 'number'
+		)
+			return false;
+		return (
+			localTime >= delay &&
+			localTime < Math.min(endTime, delay + activeDuration) &&
+			effect.getKeyframes().some((keyframe) => 'opacity' in keyframe)
+		);
+	});
 };
 
 // https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_positioned_layout/Stacking_context#features_creating_stacking_contexts
@@ -77,12 +111,15 @@ export const createsStackingContext = (element: Element) => {
 		style.clipPath !== 'none' ||
 		getMaskImageValue(style) !== null ||
 		style.isolation === 'isolate' ||
+		(Boolean(style.viewTransitionName) &&
+			style.viewTransitionName !== 'none') ||
 		// content-visibility implies containment without changing computed contain.
 		((style.contentVisibility === 'auto' ||
 			style.contentVisibility === 'hidden' ||
 			/\b(paint|layout|strict|content)\b/.test(style.contain)) &&
 			canContainPaint(element, style.display)) ||
 		style.mixBlendMode !== 'normal' ||
+		hasOpacityAnimation(element, style) ||
 		style.willChange
 			.split(',')
 			.some((value) => willChangeStackingContextProperties.has(value.trim()))
