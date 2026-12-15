@@ -1,7 +1,8 @@
 import type {LogLevel} from 'remotion';
 import type {InternalState} from '../internal-state';
 import {parseBorderRadius, setBorderRadius} from './border-radius';
-import {setClipPath} from './clip-path';
+import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
+import {getInsetRect, parseClipPath, setClipPath} from './clip-path';
 import {drawBackground} from './draw-background';
 import {drawBorder} from './draw-border';
 import {drawBorderRadius} from './draw-box-shadow';
@@ -52,9 +53,34 @@ export const drawElement = async ({
 		scale,
 	});
 
+	// Canvas clips snap rectangular edges to pixels. For a plain color
+	// fill, draw the intersection directly to retain fractional coverage.
+	let fillRect: DOMRect | null = null;
+	if (
+		computedStyle.clipPath.startsWith('inset(') &&
+		!computedStyle.clipPath.includes('round') &&
+		element instanceof HTMLDivElement &&
+		!element.hasChildNodes() &&
+		backgroundImage === 'none' &&
+		backgroundClip === 'border-box' &&
+		computedStyle.borderWidth === '0px' &&
+		computedStyle.borderRadius === '0px' &&
+		computedStyle.boxShadow === 'none' &&
+		computedStyle.outlineStyle === 'none' &&
+		computedStyle.filter === 'none'
+	) {
+		const inset = parseClipPath(computedStyle.clipPath, rect);
+		if (inset.type === 'inset') {
+			fillRect = getNarrowerRect({
+				firstRect: rect,
+				secondRect: getInsetRect(rect, inset),
+			});
+		}
+	}
+
 	const finishClipPath = setClipPath({
 		ctx: context,
-		clipPath: computedStyle.clipPath,
+		clipPath: fillRect ? 'none' : computedStyle.clipPath,
 		element,
 		rect,
 	});
@@ -87,7 +113,7 @@ export const drawElement = async ({
 			hasCssTransform,
 			backgroundImage,
 			context,
-			rect,
+			rect: fillRect ?? rect,
 			backgroundColor,
 			backgroundClip,
 			element,
