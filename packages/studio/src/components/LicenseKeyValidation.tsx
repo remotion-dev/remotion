@@ -1,5 +1,11 @@
 import React from 'react';
-import {FAIL_COLOR, LIGHT_TEXT, TRANSPARENT, WHITE} from '../helpers/colors';
+import {
+	FAIL_COLOR,
+	LIGHT_TEXT,
+	TRANSPARENT,
+	WHITE,
+	WHITE_ALPHA_15,
+} from '../helpers/colors';
 import {
 	FOCUS_VISIBLE_ONLY_CLASS_NAME,
 	HOVERABLE_CLASS_NAME,
@@ -98,8 +104,30 @@ export const licenseLinkProps: {
 const detailRow: React.CSSProperties = {
 	alignItems: 'center',
 	display: 'flex',
-	gap: 8,
+	flexWrap: 'wrap',
+	gap: '6px 16px',
 	minHeight: COMPACT_CONTROL_ROW_HEIGHT,
+};
+
+const licenseStatus: React.CSSProperties = {
+	alignItems: 'center',
+	display: 'flex',
+	flex: '1 1 220px',
+	gap: 8,
+	minWidth: 0,
+};
+
+const licenseActions: React.CSSProperties = {
+	alignItems: 'center',
+	display: 'flex',
+	gap: 16,
+	marginLeft: 'auto',
+};
+
+const skeletonBar: React.CSSProperties = {
+	backgroundColor: WHITE_ALPHA_15,
+	borderRadius: 3,
+	height: 10,
 };
 
 const detailText: React.CSSProperties = {
@@ -108,14 +136,14 @@ const detailText: React.CSSProperties = {
 	fontFamily: 'sans-serif',
 	lineHeight: 1.5,
 	minWidth: 0,
-	overflow: 'hidden',
-	textOverflow: 'ellipsis',
-	whiteSpace: 'nowrap',
+	overflowWrap: 'anywhere',
 };
 
-const inactiveLicenseText: React.CSSProperties = {
-	...detailText,
-	color: FAIL_COLOR,
+const projectNameStyle: React.CSSProperties = {
+	color: 'inherit',
+	fontFamily: 'inherit',
+	fontWeight: 'bold',
+	lineHeight: 'inherit',
 };
 
 const iconStyle: React.CSSProperties = {
@@ -137,38 +165,66 @@ const ErrorIcon: React.FC = () => {
 };
 
 export const LicenseKeyDetailsDisplay: React.FC<{
-	readonly details: LicenseKeyDetails;
-}> = ({details}) => {
-	const projectUrl = `${PRO_HOST}/projects/${details.projectSlug}`;
-	const hasActiveLicense = hasActiveCompanyLicense(details);
-
-	return (
-		<div>
-			<div style={detailRow}>
-				<CheckCircleFilled style={iconStyle} />
-				<span style={detailText}>Belongs to {details.projectName}</span>
-			</div>
-			<div style={detailRow}>
-				{hasActiveLicense ? (
-					<CheckCircleFilled style={iconStyle} />
-				) : (
-					<ErrorIcon />
-				)}
-				<span style={hasActiveLicense ? detailText : inactiveLicenseText}>
-					{hasActiveLicense
-						? 'Active Company License'
-						: 'No active Company License'}
-				</span>
+	readonly details: LicenseKeyDetails | null;
+	readonly changeLink: React.ReactNode;
+}> = ({details, changeLink}) => {
+	const actions = (
+		<div style={licenseActions}>
+			{details ? (
 				<a
 					{...licenseLinkProps}
-					href={projectUrl}
+					href={`${PRO_HOST}/projects/${details.projectSlug}`}
 					target="_blank"
 					rel="noopener noreferrer"
 					aria-label="Manage Company License"
 				>
 					Manage
 				</a>
+			) : (
+				<span
+					className="__remotion-license-skeleton"
+					style={{...skeletonBar, width: 44}}
+				/>
+			)}
+			{changeLink}
+		</div>
+	);
+
+	if (details === null) {
+		return (
+			<div style={detailRow}>
+				<div
+					role="status"
+					aria-label="Loading license key details"
+					className="__remotion-license-skeleton"
+					style={licenseStatus}
+				>
+					<span style={{...skeletonBar, ...iconStyle, borderRadius: '50%'}} />
+					<span style={{...skeletonBar, flex: 1, maxWidth: 240}} />
+				</div>
+				{actions}
 			</div>
+		);
+	}
+
+	const hasActiveLicense = hasActiveCompanyLicense(details);
+
+	return (
+		<div style={detailRow}>
+			<div style={licenseStatus}>
+				{hasActiveLicense ? (
+					<CheckCircleFilled style={iconStyle} />
+				) : (
+					<ErrorIcon />
+				)}
+				<span style={detailText}>
+					<strong style={projectNameStyle}>{details.projectName}</strong>{' '}
+					{hasActiveLicense
+						? 'has an active Company License.'
+						: 'has no active Company License.'}
+				</span>
+			</div>
+			{actions}
 		</div>
 	);
 };

@@ -231,6 +231,16 @@ const makeDefaultGlobalCSS = () => {
     font-size: 12px !important;
   }
 
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes remotion-license-pulse {
+      50% { opacity: 0.5; }
+    }
+
+    .__remotion-license-skeleton {
+      animation: remotion-license-pulse 1.6s ease-in-out infinite;
+    }
+  }
+
 	  .__remotion_input_dragger:focus-visible {
 	    outline: none;
 	    box-shadow: ${FOCUS_BOX_SHADOW};
