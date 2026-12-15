@@ -11,7 +11,7 @@ export type Plane<T> = {
 };
 
 // Match Chromium’s single-precision coplanar threshold for projected planes.
-const COPLANAR_DISTANCE = Math.fround(0.05);
+const EPSILON = Math.fround(0.05);
 const MIN_CLIP_LENGTH = 0.01;
 
 export const splitPolygon = (polygon: number[][], distances: number[]) => {
@@ -74,7 +74,7 @@ export const sortPlanes = <T>(planes: Plane<T>[]): Plane<T>[] => {
 			polygon.map(([x, y, z]) => {
 				const distance =
 					equation[0] * x + equation[1] * y + equation[2] * z + equation[3];
-				return Math.abs(distance) <= COPLANAR_DISTANCE ? 0 : distance;
+				return Math.abs(distance) <= EPSILON ? 0 : distance;
 			}),
 		);
 		const splits = distances.filter(
