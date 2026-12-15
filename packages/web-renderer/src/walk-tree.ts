@@ -97,6 +97,8 @@ export const createPaintOrderTraversal = ({
 		)
 			return null;
 		const style = getComputedStyle(parent);
+		const staticParent =
+			parent instanceof HTMLElement && style.position === 'static';
 		const preserve3d = is3dContext(parent);
 		const outsideContext =
 			parent !== rootElement &&
@@ -105,7 +107,9 @@ export const createPaintOrderTraversal = ({
 		if (
 			outsideContext &&
 			(preserve3d ||
-				(style.position !== 'relative' && style.position !== 'absolute'))
+				(style.position !== 'relative' &&
+					style.position !== 'absolute' &&
+					!staticParent))
 		)
 			return null;
 		if (!preserve3d && style.perspective !== 'none') return null;
@@ -128,7 +132,7 @@ export const createPaintOrderTraversal = ({
 			const childStyle = getComputedStyle(child);
 			const atomic = !preserve3d && createsStackingContext(child);
 			// A wrapper may have positioned descendants that escape to an ancestor.
-			// A relative parent without a stacking context only orders auto-level leaves.
+			// Without a stacking context, only order auto-level leaves.
 			if (outsideContext && atomic) return null;
 			if (
 				!preserve3d &&
@@ -155,6 +159,16 @@ export const createPaintOrderTraversal = ({
 		}
 
 		const unordered = {level: 0, order: 0, inFlow: false};
+		// Keep native sibling traversal for long static rows without layers or reordering.
+		if (
+			outsideContext &&
+			staticParent &&
+			elements.every((child) => {
+				const {inFlow, order} = levels.get(child)!;
+				return inFlow && (!flexOrGrid || order === 0);
+			})
+		)
+			return null;
 		const sorted = children.sort((a, b) => {
 			const first = levels.get(a) ?? unordered;
 			const second = levels.get(b) ?? unordered;
