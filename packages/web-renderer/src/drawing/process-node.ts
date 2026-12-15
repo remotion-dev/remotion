@@ -34,6 +34,7 @@ import {
 } from './handle-mask';
 import {preserves3d} from './isolation';
 import {setOpacity} from './opacity';
+import {paintShadowBox} from './paint-shadow-box';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {setTransform} from './transform';
@@ -151,12 +152,33 @@ export const processNode = async ({
 		return {type: 'continue', cleanupAfterChildren: null};
 	}
 
+	const hidden = isHiddenInComposition(element, rootElement, computedStyle);
 	const rect = new DOMRect(
 		dimensions.left - parentRect.x,
 		dimensions.top - parentRect.y,
 		dimensions.width,
 		dimensions.height,
 	);
+
+	if (
+		!hidden &&
+		computedStyle.boxShadow !== 'none' &&
+		scale === 1 &&
+		totalMatrix.isIdentity &&
+		!precompositing.needsMaskImage &&
+		!precompositing.needsSvgClip &&
+		!precompositing.needsFilterPrecompositing &&
+		!precompositing.needsBlendMode &&
+		(await paintShadowBox({
+			ctx: context,
+			element,
+			style: computedStyle,
+			rect,
+			opacity,
+		}))
+	) {
+		return {type: 'skip-children'};
+	}
 
 	if (precompositing.needsPrecompositing) {
 		// A singular 2D transform collapses the whole layer, even when its
@@ -485,7 +507,7 @@ export const processNode = async ({
 		element,
 		internalState,
 		scale,
-		hidden: isHiddenInComposition(element, rootElement, computedStyle),
+		hidden,
 	});
 
 	if (
