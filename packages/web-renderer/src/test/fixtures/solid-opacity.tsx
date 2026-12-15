@@ -1,0 +1,106 @@
+import {AbsoluteFill, useCurrentFrame} from 'remotion';
+
+const colors = [
+	'blue',
+	'black',
+	'red',
+	'white',
+	'green',
+	'#1454dd',
+	'#020202',
+	'#030303',
+	'#fefefe',
+	'#ddd',
+];
+const opacities = [0.1, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.9];
+
+const SolidOpacity = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: frame === 1 ? '#1454dd' : 'white'}}>
+			{opacities.map((opacity, row) =>
+				colors.map((backgroundColor, column) => (
+					<div
+						key={backgroundColor + opacity}
+						style={{
+							position: 'absolute',
+							left: column * 16 + (frame === 2 ? 0.6 : 0),
+							top: row * 16,
+							width: 16,
+							height: 16,
+							backgroundColor,
+							opacity,
+						}}
+					/>
+				)),
+			)}
+		</AbsoluteFill>
+	);
+};
+
+export const solidOpacity = {
+	id: 'solid-opacity',
+	width: 160,
+	height: 160,
+	fps: 30,
+	durationInFrames: 3,
+	component: SolidOpacity,
+} as const;
+
+export const opacityGroup = {
+	id: 'opacity-group-and-leaf',
+	width: 160,
+	height: 160,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<div
+				style={{
+					position: 'absolute',
+					width: 48,
+					height: 48,
+					opacity: 0.4,
+					backgroundColor: 'blue',
+				}}
+			/>
+			<div
+				style={{
+					position: 'absolute',
+					left: 64,
+					opacity: 0.4,
+					width: 96,
+					height: 96,
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						width: 64,
+						height: 64,
+						backgroundColor: 'blue',
+					}}
+				/>
+				<div
+					style={{
+						position: 'absolute',
+						left: 32,
+						top: 32,
+						width: 64,
+						height: 64,
+						backgroundColor: 'red',
+					}}
+				/>
+			</div>
+			<div
+				style={{
+					position: 'absolute',
+					top: 112,
+					width: 160,
+					height: 48,
+					backgroundColor: 'red',
+				}}
+			/>
+		</AbsoluteFill>
+	),
+} as const;

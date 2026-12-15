@@ -33,7 +33,7 @@ import {
 	handleSvgClip,
 } from './handle-mask';
 import {preserves3d} from './isolation';
-import {setOpacity} from './opacity';
+import {canApplyOpacityToFill, setOpacity} from './opacity';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {setTransform} from './transform';
@@ -158,7 +158,18 @@ export const processNode = async ({
 		dimensions.height,
 	);
 
-	if (precompositing.needsPrecompositing) {
+	const applyOpacityToFill =
+		opacity < 1 &&
+		precompositing.needsIsolation &&
+		!precompositing.needsMaskImage &&
+		!precompositing.needsSvgClip &&
+		!precompositing.needsFilterPrecompositing &&
+		!precompositing.needsBlendMode &&
+		totalMatrix.isIdentity &&
+		totalMatrix.is2D &&
+		canApplyOpacityToFill(element, computedStyle);
+
+	if (precompositing.needsPrecompositing && !applyOpacityToFill) {
 		// A singular 2D transform collapses the whole layer, even when its
 		// projected line lies inside the parent canvas.
 		if (
@@ -473,6 +484,18 @@ export const processNode = async ({
 			: {type: 'skip-children'};
 	}
 
+	// Snap both edges independently, just as for layout boxes. Transformed
+	// fills and scaled exports can have fractional device-pixel coverage.
+	if (applyOpacityToFill && !transforms.hasCssTransform && scale === 1) {
+		rect.width = Math.round(rect.right) - Math.round(rect.left);
+		rect.height = Math.round(rect.bottom) - Math.round(rect.top);
+		rect.x = Math.round(rect.x);
+		rect.y = Math.round(rect.y);
+	}
+
+	using _fillOpacity = applyOpacityToFill
+		? {[Symbol.dispose]: setOpacity({ctx: context, opacity})}
+		: null;
 	const {cleanupAfterChildren} = await drawElement({
 		rect,
 		computedStyle,
