@@ -151,6 +151,18 @@ export const preserveSvgAttributeSelectors = ({
 				return `@media ${ownerWindow.matchMedia(rule.conditionText).matches ? 'all' : 'not all'} `;
 			}
 
+			if (
+				wrapped &&
+				ownerWindow.CSSScopeRule &&
+				rule instanceof ownerWindow.CSSScopeRule &&
+				rule.start
+			) {
+				// The viewport is outside the authored tree, even for a scope
+				// whose root matches all SVGs or a list of selectors.
+				const end = rule.end ? ` to (${rule.end})` : '';
+				return `@scope (:is(${rule.start}):where(:not(:root)))${end} `;
+			}
+
 			if (!(rule instanceof ownerWindow.CSSStyleRule)) return header;
 			let selector = rule.selectorText.replace(
 				attributeSelector,

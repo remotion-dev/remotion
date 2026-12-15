@@ -86,11 +86,36 @@ export const compose = async ({
 			acceptNode: getFilterFunction,
 			visibility,
 		});
-	const isolatedElements = onlyBackgroundClipText
-		? new WeakSet<Element>()
-		: element.hasAttribute('data-remotion-scaffold')
-			? withScaffoldVisible(element, () => inspect(internalState.visibility))
-			: inspect(null);
+	let isolatedElements: WeakSet<Element>;
+	if (onlyBackgroundClipText) {
+		isolatedElements = new WeakSet<Element>();
+	} else if (element.hasAttribute('data-remotion-scaffold')) {
+		// A delayed transition can keep a visible child hidden during the
+		// synchronous read. Cancel only transitions caused by our own toggle.
+		const authored = new Set(element.getAnimations({subtree: true}));
+		const cancelVisibilityTransitions = () => {
+			for (const animation of element.getAnimations({subtree: true})) {
+				if (
+					animation instanceof CSSTransition &&
+					animation.transitionProperty === 'visibility' &&
+					!authored.has(animation)
+				)
+					animation.cancel();
+			}
+		};
+
+		try {
+			isolatedElements = withScaffoldVisible(element, () => {
+				cancelVisibilityTransitions();
+				return inspect(internalState.visibility);
+			});
+		} finally {
+			cancelVisibilityTransitions();
+		}
+	} else {
+		isolatedElements = inspect(null);
+	}
+
 	if (onlyRoot) {
 		await walkOverNode({
 			node: element,

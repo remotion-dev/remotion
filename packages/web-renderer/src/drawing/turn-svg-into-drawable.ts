@@ -1062,7 +1062,7 @@ export const turnSvgIntoDrawable = (
 			authoredEmpty,
 			authoredWidths,
 			authoredHeights,
-			preserveMediaQueries: Boolean(resizedWithoutViewBox),
+			preserveMediaQueries: Boolean(resizedWithoutViewBox) || carryLiveRules,
 		});
 	const serializedSvg = serializeSvg(imageRoot);
 
