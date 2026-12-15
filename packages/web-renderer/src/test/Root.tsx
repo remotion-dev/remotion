@@ -177,18 +177,16 @@ import {outline} from './fixtures/outline';
 import {outlineCaptureBounds} from './fixtures/outline-capture-bounds';
 import {overflowHidden} from './fixtures/overflow-hidden';
 import {overflowHidden3dTransform} from './fixtures/overflow-hidden-3d-transform';
+import {wideFlatPlane} from './fixtures/oversized-flat-plane';
 import {parentRotatedSvg} from './fixtures/parent-rotated-svg';
 import {parentTransformOrigin} from './fixtures/parent-transform-origin';
+import {perspectiveHorizon} from './fixtures/perspective-horizon';
 import {pitchShiftAudio} from './fixtures/pitch-shift-audio';
 import {pixelDensity} from './fixtures/pixel-density';
 import {pixelTransformOrigin} from './fixtures/pixel-transform-origin';
 import {positionedSvg} from './fixtures/positioned-svg';
 import {pr11215SvgFontRepro} from './fixtures/pr-11215-svg-font-repro';
-import {
-	preserve3dAxisAligned,
-	preserve3dRotated,
-	wideFlatPlane,
-} from './fixtures/preserve-3d';
+import {preserve3dAxisAligned, preserve3dRotated} from './fixtures/preserve-3d';
 import {queuedFrameCapturePreview} from './fixtures/queued-frame-capture';
 import {replacedElementPixelated} from './fixtures/replaced-element-pixelated';
 import {
@@ -282,7 +280,10 @@ import {
 import {svgRootOpacity} from './fixtures/svg-root-opacity';
 import {svgUrlNonzeroViewbox} from './fixtures/svg-url-nonzero-viewbox';
 import {svgXmlMetadataModes, svgXmlMetadata} from './fixtures/svg-xml-metadata';
-import {textDecorationLengths} from './fixtures/text-decoration-length';
+import {
+	textDecorationLengths,
+	underlineOffsets,
+} from './fixtures/text-decoration-length';
 import {backgroundClipText} from './fixtures/text/background-clip-text';
 import {backgroundClipText3dTransform} from './fixtures/text/background-clip-text-3d-transform';
 import {filterText} from './fixtures/text/filter-text';
@@ -600,9 +601,10 @@ export const Root: React.FC = () => {
 				<Composition {...manyLayers} />
 				<Composition {...threeDFlattening} />
 				<Composition {...largePreserve3DContext} />
+				<Composition {...perspectiveHorizon} />
+				<Composition {...wideFlatPlane} />
 				<Composition {...preserve3dAxisAligned} />
 				<Composition {...preserve3dRotated} />
-				<Composition {...wideFlatPlane} />
 				<Composition {...issue7050Repro} />
 				<Composition {...issue7050Minimal} />
 				<Composition {...issue6211MaskWheel} />
@@ -656,6 +658,7 @@ export const Root: React.FC = () => {
 				<Composition {...issue8650LottieControlChars} />
 			</Folder>
 			<Folder name="Text-decoration-lengths">
+				<Composition {...underlineOffsets} />
 				{textDecorationLengths
 					.flatMap(({fixture, reference}) => [fixture, reference])
 					.map((fixture) => (
