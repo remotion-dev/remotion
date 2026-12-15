@@ -139,6 +139,11 @@ const matchesVisibilityConditions = (
 ) => {
 	const view = element.ownerDocument.defaultView!;
 
+	// matches() binds :scope to the element. Let the stylesheet engine
+	// bind it to the @scope root when evaluating the nested selector.
+	const scopedSelector = rule.selectorText.includes(':scope');
+	if (!scopedSelector && !element.matches(rule.selectorText)) return false;
+	const selector = scopedSelector ? rule.selectorText : '*';
 	let query = '';
 	for (let parent = rule.parentRule; parent; parent = parent.parentRule) {
 		let header: string;
@@ -157,10 +162,13 @@ const matchesVisibilityConditions = (
 				(parent.end ? ' to (' + parent.end + ')' : '');
 		} else continue;
 		query =
-			header + ' {' + (query || '* { --remotion-condition-match: 1 }') + '}';
+			header +
+			' {' +
+			(query || selector + ' { --remotion-condition-match: 1 }') +
+			'}';
 	}
 
-	if (!query) return true;
+	if (!query) return !scopedSelector || element.matches(rule.selectorText);
 	const root = element.getRootNode();
 	if (!(root instanceof Document || root instanceof ShadowRoot)) return false;
 	const sheet = new view.CSSStyleSheet();
@@ -197,10 +205,7 @@ const matchesVisibility = (
 			return false;
 
 		try {
-			return (
-				element.matches(rule.selectorText) &&
-				matchesVisibilityConditions(element, rule, isReferenced)
-			);
+			return matchesVisibilityConditions(element, rule, isReferenced);
 		} catch (error) {
 			// Namespace prefixes in a stylesheet are unavailable to matches().
 			if (!(error instanceof DOMException && error.name === 'SyntaxError'))
@@ -295,8 +300,12 @@ const serializeDrawable = (
 		});
 	}
 
+	const carryLiveRules =
+		referencedTemplates.size > 0 &&
+		styles.length > 0 &&
+		Boolean(visibility?.has(svg));
 	const authoredElements =
-		textElements.length > 0 || visibilityOverrides.size > 0
+		textElements.length > 0 || visibilityOverrides.size > 0 || carryLiveRules
 			? [svg, ...svg.querySelectorAll('*')]
 			: null;
 	const textStylesBeforeSerialization =
@@ -375,10 +384,6 @@ const serializeDrawable = (
 	// External stylesheet rules disappear when the SVG becomes an image.
 	// Preserve resolved font selection without mutating mounted text elements.
 	// insertRule() and deleteRule() change CSSOM without updating textContent.
-	const carryLiveRules =
-		referencedTemplates.size > 0 &&
-		styles.length > 0 &&
-		Boolean(visibility?.has(svg));
 	const svgForSerialization =
 		textStyles.length === 0 &&
 		embeddedFontStyle === null &&

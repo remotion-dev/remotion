@@ -2,6 +2,8 @@ import {expect, test} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {
+	scopedChild,
+	mediaSelector,
 	mediaVisibility,
 	scopedVisibility,
 	queriedVisibility,
@@ -23,6 +25,8 @@ import {
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
 test.for([
+	scopedChild,
+	mediaSelector,
 	mediaVisibility,
 	scopedVisibility,
 	queriedVisibility,

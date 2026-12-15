@@ -596,3 +596,47 @@ export const mediaVisibility = {
 		</AbsoluteFill>
 	),
 } as const;
+
+export const scopedChild = {
+	...templateVisibility,
+	id: 'scoped-child',
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<style>
+				{
+					'.child-hidden { visibility: hidden } @scope (.child-scope) { :scope > rect { visibility: visible } }'
+				}
+			</style>
+			<svg width={96} height={96} className="child-hidden">
+				<defs visibility="visible">
+					<g id="scoped-child-template" className="child-scope">
+						<rect width={28} height={28} fill="green" />
+						<g>
+							<rect x={40} width={28} height={28} fill="red" />
+						</g>
+					</g>
+				</defs>
+				<use href="#scoped-child-template" />
+			</svg>
+		</AbsoluteFill>
+	),
+} as const;
+
+export const mediaSelector = {
+	...templateVisibility,
+	id: 'media-selector',
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<svg width={96} height={96}>
+				<style media="screen">
+					{'style[media="screen"] + rect {fill: green}'}
+				</style>
+				<rect width={32} height={32} fill="red" />
+				<defs>
+					<rect id="media-ref" width={32} height={32} fill="blue" />
+				</defs>
+				<use href="#media-ref" x={48} />
+			</svg>
+		</AbsoluteFill>
+	),
+} as const;
