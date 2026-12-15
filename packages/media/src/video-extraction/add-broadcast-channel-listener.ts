@@ -117,6 +117,7 @@ export const addBroadcastChannelListener = () => {
 						playbackRate: data.playbackRate,
 						includeAudio: data.includeAudio,
 						includeVideo: data.includeVideo,
+						allowVideoFrame: false,
 						loop: data.loop,
 						audioStreamIndex: data.audioStreamIndex,
 						trimAfter: data.trimAfter,

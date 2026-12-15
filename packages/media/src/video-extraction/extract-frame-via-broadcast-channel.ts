@@ -77,28 +77,26 @@ export const extractFrameViaBroadcastChannel = async ({
 	// realm. They never clone errors through BroadcastChannel, preserving causes.
 	// Only secondary tabs in the server's Chromium renderer use the channel below.
 	if (isClientSideRendering || window.remotion_isMainTab) {
-		return extractFrameAndAudio(
-			{
-				sampleRate,
-				logLevel,
-				src,
-				timeInSeconds,
-				durationInSeconds,
-				playbackRate,
-				includeAudio,
-				includeVideo,
-				loop,
-				audioStreamIndex,
-				trimAfter,
-				trimBefore,
-				fps,
-				maxCacheSize,
-				credentials,
-				requestInit,
-				mediaCache,
-			},
+		return extractFrameAndAudio({
+			sampleRate,
+			logLevel,
+			src,
+			timeInSeconds,
+			durationInSeconds,
+			playbackRate,
+			includeAudio,
+			includeVideo,
+			loop,
+			audioStreamIndex,
+			trimAfter,
+			trimBefore,
+			fps,
+			maxCacheSize,
+			credentials,
+			requestInit,
+			mediaCache,
 			allowVideoFrame,
-		);
+		});
 	}
 
 	const channel = window.remotion_broadcastChannel!;

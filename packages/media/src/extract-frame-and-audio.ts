@@ -16,6 +16,7 @@ type ExtractOptions = {
 	playbackRate: number;
 	includeAudio: boolean;
 	includeVideo: boolean;
+	allowVideoFrame: boolean;
 	loop: boolean;
 	audioStreamIndex: number | null;
 	trimAfter: number | undefined;
@@ -29,34 +30,31 @@ type ExtractOptions = {
 
 /* eslint-disable no-redeclare */
 export function extractFrameAndAudio(
-	options: ExtractOptions,
+	options: ExtractOptions & {allowVideoFrame: false},
 ): Promise<ExtractFrameViaBroadcastChannelResult<ImageBitmap>>;
 export function extractFrameAndAudio(
 	options: ExtractOptions,
-	allowVideoFrame: boolean,
 ): Promise<ExtractFrameViaBroadcastChannelResult>;
-export async function extractFrameAndAudio(
-	{
-		sampleRate,
-		src,
-		timeInSeconds,
-		logLevel,
-		durationInSeconds,
-		playbackRate,
-		includeAudio,
-		includeVideo,
-		loop,
-		audioStreamIndex,
-		trimAfter,
-		trimBefore,
-		fps,
-		maxCacheSize,
-		credentials,
-		requestInit,
-		mediaCache,
-	}: ExtractOptions,
-	allowVideoFrame = false,
-): Promise<ExtractFrameViaBroadcastChannelResult> {
+export async function extractFrameAndAudio({
+	sampleRate,
+	src,
+	timeInSeconds,
+	logLevel,
+	durationInSeconds,
+	playbackRate,
+	includeAudio,
+	includeVideo,
+	allowVideoFrame,
+	loop,
+	audioStreamIndex,
+	trimAfter,
+	trimBefore,
+	fps,
+	maxCacheSize,
+	credentials,
+	requestInit,
+	mediaCache,
+}: ExtractOptions): Promise<ExtractFrameViaBroadcastChannelResult> {
 	/* eslint-enable no-redeclare */
 	let extractedFrame: VideoFrame | null = null;
 	try {
