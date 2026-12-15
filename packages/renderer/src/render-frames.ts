@@ -9,7 +9,6 @@ import type {
 import {NoReactInternals} from 'remotion/no-react';
 import type {RenderMediaOnDownload} from './assets/download-and-map-assets-to-file';
 import type {DownloadMap} from './assets/download-map';
-import {getPitchedAudioRange} from './assets/pitch-block';
 import {DEFAULT_BROWSER} from './browser';
 import type {BrowserExecutable} from './browser-executable';
 import type {BrowserLog} from './browser-log';
@@ -338,11 +337,18 @@ const innerRenderFrames = async ({
 		...extraFramesToCaptureAssetsBackend,
 	];
 
-	const pitchedAudioRange = getPitchedAudioRange({
-		frames: allFramesAndExtraFrames,
-		fps: composition.fps,
-		durationInFrames: composition.durationInFrames,
-	});
+	const first = allFramesAndExtraFrames[0];
+	const last = allFramesAndExtraFrames[allFramesAndExtraFrames.length - 1];
+	// Disjoint ranges concatenate on a different output clock.
+	const pitchedAudioRange =
+		last - first + 1 === allFramesAndExtraFrames.length
+			? NoReactInternals.getPitchedAudioRange({
+					first,
+					last,
+					fps: composition.fps,
+					durationInFrames: composition.durationInFrames,
+				})
+			: null;
 
 	const mediaExtractionGroup = {
 		id: randomUUID(),

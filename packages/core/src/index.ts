@@ -1,5 +1,6 @@
 import './_check-rsc.js';
 import './asset-types.js';
+import type {PitchedAudioRange} from './audio/pitch-block.js';
 import {Clipper} from './Clipper.js';
 import type {Codec} from './codec.js';
 import {Composition} from './Composition.js';
@@ -120,14 +121,7 @@ declare global {
 		remotion_preferredEffectBackend: PreferredEffectBackend;
 		remotion_disableWebGpuEffects: boolean;
 		remotion_sampleRate: number | null;
-		// [first, last] is the requested range including AAC padding.
-		// [from, to) is the audio required to shift pitch at those boundaries.
-		remotion_pitchedAudioRange: {
-			first: number;
-			last: number;
-			from: number;
-			to: number;
-		} | null;
+		remotion_pitchedAudioRange: PitchedAudioRange;
 		remotion_previewSampleRate: number | null;
 		remotion_initialMemoryAvailable: number | null;
 		remotion_collectAssets: () => TRenderAsset[];

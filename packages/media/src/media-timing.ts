@@ -11,15 +11,20 @@ import {
 	validateToneFrequency,
 } from './validate-tone-frequency';
 
-// A partial server render only needs to extend the last audio interval.
-// All other seeks can stop evaluating the ramp at the next frame.
-export const getRenderThroughFrame = (frame: number, pitched: boolean) => {
-	const range =
-		pitched && typeof window !== 'undefined'
-			? window.remotion_pitchedAudioRange
-			: null;
-	return range && Math.round(frame) === range.last ? range.to : frame + 1;
+// A page may be exporting several compositions while a Player is mounted.
+// Read the boundary frames from the resource manager for this render only.
+export const usePitchedAudioRange = () => {
+	const manager = useContext(Internals.RenderResourceManagerContext);
+	if (manager) return manager.pitchedAudioRange;
+	return typeof window === 'undefined'
+		? null
+		: (window.remotion_pitchedAudioRange ?? null);
 };
+
+export const getRenderThroughFrame = (
+	frame: number,
+	range: Window['remotion_pitchedAudioRange'],
+) => (range && Math.round(frame) === range.last ? range.to : frame + 1);
 
 export const useMediaTiming = ({
 	component,
@@ -62,9 +67,13 @@ export const useMediaTiming = ({
 	const ramp = typeof playbackRate === 'function' || mapping !== null;
 	const dynamicPitch =
 		typeof toneFrequency === 'function' || (preservePitch && ramp);
+	const pitchedAudioRange = usePitchedAudioRange();
 	const renderThrough =
 		isRendering && mapping
-			? getRenderThroughFrame(absoluteFrame, dynamicPitch)
+			? getRenderThroughFrame(
+					absoluteFrame,
+					dynamicPitch ? pitchedAudioRange : null,
+				)
 			: Infinity;
 	const firstLocal = -(sequence?.cumulatedNegativeFrom ?? 0);
 	const firstVisible = mapping
@@ -223,6 +232,7 @@ export const useMediaTiming = ({
 			fps,
 			origin,
 			timelineOrigin,
+			pitchedAudioRange,
 			firstVisible,
 			// The preview schedules up to the next video frame. A fractional
 			// loop tail belongs to the iterator of the current pass.
@@ -253,6 +263,7 @@ export const useMediaTiming = ({
 		mapping,
 		origin,
 		timelineOrigin,
+		pitchedAudioRange,
 		outputDuration,
 		playbackRate,
 		preservePitch,

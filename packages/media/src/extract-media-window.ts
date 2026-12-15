@@ -138,9 +138,7 @@ export const extractMediaWindow = async ({
 	};
 
 	const current = await extract(absoluteFrame, request.includeVideo);
-	const range = request.isClientSideRendering
-		? null
-		: window.remotion_pitchedAudioRange;
+	const range = timing.pitchedAudioRange;
 	if (!range || !current.asset?.pitchCurve || current.result.type !== 'success')
 		return current;
 

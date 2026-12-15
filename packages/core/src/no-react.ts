@@ -1,4 +1,8 @@
 import {validateAudioContextMode} from './audio/audio-context-mode.js';
+import {
+	createPitchCurveShifter,
+	getPitchedAudioRange,
+} from './audio/pitch-block.js';
 import {StreamingPitchShifter} from './audio/streaming-pitch-shifter.js';
 import {getLoopDisplaySegments} from './get-loop-display-segments.js';
 import {
@@ -92,6 +96,8 @@ import {getExpectedMediaFrameUncorrected} from './video/get-current-time';
 import {getOffthreadVideoSource} from './video/offthread-video-source';
 
 export const NoReactInternals = {
+	createPitchCurveShifter,
+	getPitchedAudioRange,
 	StreamingPitchShifter,
 	createFrameMapping,
 	getPlaybackPosition,

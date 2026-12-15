@@ -6,7 +6,7 @@ import {
 	useVideoConfig,
 	useRemotionEnvironment,
 } from 'remotion';
-import {getRenderThroughFrame} from './media-timing';
+import {getRenderThroughFrame, usePitchedAudioRange} from './media-timing';
 import {getLoopDisplay} from './show-in-timeline';
 import {
 	getMediaTrimAfter,
@@ -53,8 +53,12 @@ export const useMediaSequence = ({
 	// Studio and preview also need the rest of the bar for editing and scheduling.
 	const absoluteFrame =
 		Internals.Timeline.useTimelinePositionWithOptionalSubscription(renderRamp);
+	const pitchedAudioRange = usePitchedAudioRange();
 	const through = renderRamp
-		? getRenderThroughFrame(absoluteFrame, hasPitch && !muted)
+		? getRenderThroughFrame(
+				absoluteFrame,
+				hasPitch && !muted ? pitchedAudioRange : null,
+			)
 		: Infinity;
 	const parentEnd =
 		parent?.getLocalFrameEnd(through) ??

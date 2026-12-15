@@ -394,9 +394,10 @@ test('exports speed and pitch callbacks through a loop and a partial render', as
 			</Sequence>
 		),
 		fps: 30,
-		frameRange: [3, 47],
+		frameRange: [3, 42],
 	});
-	expect(sampled).toEqual(Array.from({length: 48}, (_, frame) => frame));
+	// The final block ends at 45 and needs two frames of audio lookahead.
+	expect(sampled).toEqual(Array.from({length: 47}, (_, frame) => frame));
 	for (const [start, end, frequency] of [
 		[0.1, 0.3, 330],
 		[0.5, 0.8, 440],
@@ -537,3 +538,45 @@ test('keeps a full audio frame at a fractional loop origin after many passes', a
 		0.25,
 	);
 });
+
+test.each([false, true])(
+	'partial renders keep the phase of speed and pitch ramps (parent loop %s)',
+	async (loop) => {
+		const src = makeToneWav();
+		const component = () => (
+			<Sequence
+				durationInFrames={loop ? 23 : 120}
+				loop={loop}
+				playbackRate={(f) => 0.75 + f / 60}
+			>
+				<Audio
+					src={src}
+					loop
+					loopBehavior="extend"
+					playbackRate={(f) => 0.5 + f / 80}
+					toneFrequency={(f) => 0.75 + f / 100}
+					preservePitch
+				/>
+			</Sequence>
+		);
+		const fps = 30;
+		const full = await renderRamp({component, fps, frameRange: [0, 59]});
+		const samplesPerFrame = full.sampleRate / fps;
+		for (const [first, last] of [
+			[13, 38],
+			[29, 45],
+			[30, 30],
+		]) {
+			const {audio} = await renderRamp({
+				component,
+				fps,
+				frameRange: [first, last],
+			});
+			const offset = first * samplesPerFrame;
+			expect(audio.some((value) => Math.abs(value) > 0.1)).toBe(true);
+			expect(
+				audio.findIndex((value, i) => value !== full.audio[offset + i]),
+			).toBe(-1);
+		}
+	},
+);
