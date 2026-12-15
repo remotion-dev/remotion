@@ -31,7 +31,7 @@ export const walkOverNode = async ({
 	waitForPageResponsiveness: (() => Promise<void>) | null;
 	transformStyleCache: TransformStyleCache;
 	isolatedElements: WeakSet<Element>;
-}): Promise<ProcessNodeReturnValue> => {
+}): Promise<ProcessNodeReturnValue | {type: 'captured-subtree'}> => {
 	if (node instanceof HTMLElement || node instanceof SVGElement) {
 		const options = {
 			element: node,
@@ -78,7 +78,7 @@ export const walkOverNode = async ({
 		});
 		if (paintedText && result.type === 'continue') {
 			result.cleanupAfterChildren?.();
-			return {type: 'skip-children'};
+			return {type: 'captured-subtree'};
 		}
 
 		return result;

@@ -158,8 +158,8 @@ export const compose = async ({
 			transformStyleCache,
 			isolatedElements,
 		});
-		if (val.type === 'skip-children') {
-			if (!skipChildren()) {
+		if (val.type === 'skip-children' || val.type === 'captured-subtree') {
+			if (!skipChildren(val.type === 'captured-subtree')) {
 				break;
 			}
 		} else {

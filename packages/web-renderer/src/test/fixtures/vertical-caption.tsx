@@ -53,6 +53,30 @@ const Caption = ({frame}: {readonly frame: number}) => {
 		const plane = frame < 68;
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				{frame === 64 ? (
+					<div
+						style={{
+							position: 'absolute',
+							top: 185,
+							left: 20,
+							width: 40,
+							height: 40,
+							backfaceVisibility: 'hidden',
+							transformStyle: 'preserve-3d',
+							transform: 'rotateY(180deg)',
+							backgroundColor: 'red',
+						}}
+					>
+						<div
+							style={{
+								width: 40,
+								height: 40,
+								transform: 'translateZ(-10px) rotateY(180deg)',
+								backgroundColor: 'blue',
+							}}
+						/>
+					</div>
+				) : null}
 				<div
 					style={{
 						position: 'absolute',
@@ -97,6 +121,7 @@ const Caption = ({frame}: {readonly frame: number}) => {
 						top: 20,
 						left: scroll ? 68 : 116,
 						width: 52,
+						alignContent: frame < 58 ? 'center' : 'normal',
 						height: scroll ? 90 : 150,
 						font: '20px/24px Arial',
 						writingMode: reverse ? 'vertical-rl' : 'vertical-lr',

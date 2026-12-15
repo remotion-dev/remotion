@@ -253,7 +253,9 @@ export const createPaintOrderTraversal = ({
 
 	arrive();
 	return {
-		skipChildren: () => {
+		skipChildren: (capturedSubtree: boolean) => {
+			// Culling an individual back face must keep its front-facing descendants.
+			if (!capturedSubtree) return skipChildren();
 			// An explicit subtree skip (for example, after capturing vertical
 			// text) also consumes descendants already queued as separate planes.
 			// Normal own-box traversal still advances to those planes below.
