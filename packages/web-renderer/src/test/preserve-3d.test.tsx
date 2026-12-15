@@ -5,6 +5,7 @@ import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {independentPlane} from './fixtures/independent-plane';
 import {largePreserve3DContext} from './fixtures/large-preserve-3d-context';
+import {wideFlatPlane} from './fixtures/oversized-flat-plane';
 import {perspectiveHorizon} from './fixtures/perspective-horizon';
 import {preserve3dAxisAligned, preserve3dRotated} from './fixtures/preserve-3d';
 import {captureNativeReference, compareNativePixels} from './native-reference';
@@ -46,6 +47,7 @@ test(
 		await page.viewport(1280, Math.max(720, preserve3dAxisAligned.height));
 		for (const composition of [
 			largePreserve3DContext,
+			wideFlatPlane,
 			preserve3dAxisAligned,
 			perspectiveHorizon,
 		]) {
