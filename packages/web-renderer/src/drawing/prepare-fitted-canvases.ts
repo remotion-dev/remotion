@@ -58,7 +58,10 @@ export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 	const bounds = new Map<Element, DOMRect>();
 	const gridTracks = new Map<Element, string>();
 	const outer = element.closest('canvas');
+	const retained = new Map<HTMLCanvasElement, () => void>();
 	const restore = () => {
+		for (const reset of retained.values()) reset();
+		retained.clear();
 		for (const [proxy, source] of originals) {
 			if (proxy.parentNode && !source.parentNode) proxy.replaceWith(source);
 			else proxy.remove();
@@ -135,6 +138,36 @@ export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 			const w = Math.round(left + width) - Math.round(left);
 			const h = Math.round(top + height) - Math.round(top);
 			if (w <= 0 || h <= 0) continue;
+			// Keep the retained paint record when fitting leaves the bitmap unchanged.
+			// A WebGL canvas can still be presented after its drawing buffer was cleared.
+			if (
+				(w - source.width) % 2 === 0 &&
+				(h - source.height) % 2 === 0 &&
+				style.objectPosition === '50% 50%' &&
+				fit.sourceWidth === source.width &&
+				fit.sourceHeight === source.height &&
+				fit.destWidth === source.width &&
+				fit.destHeight === source.height
+			) {
+				if (style.translate === 'none') {
+					const {style: inline} = source;
+					const {translate} = inline;
+					const priority = inline.getPropertyPriority('translate');
+					const hadStyle = source.hasAttribute('style');
+					retained.set(source, () => {
+						if (
+							inline.translate !== '0px' ||
+							inline.getPropertyPriority('translate') !== 'important'
+						)
+							return;
+						inline.setProperty('translate', translate, priority);
+						if (!hadStyle && !inline.length) source.removeAttribute('style');
+					});
+				}
+
+				continue;
+			}
+
 			// Preserve source detail through cumulative CSS scale and rotation.
 			// Bound the extra resolution by the source pixels in the fitted crop.
 			const densityX = fit.destWidth ? fit.sourceWidth / fit.destWidth : 1;
@@ -210,6 +243,8 @@ export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 		}
 
 		// Finish all measurements before changing the live layout.
+		for (const canvas of retained.keys())
+			canvas.style.setProperty('translate', '0px', 'important');
 		for (const [proxy, source] of originals) source.replaceWith(proxy);
 		for (const [grid, tracks] of gridTracks) {
 			const layout = getComputedStyle(grid);

@@ -1391,3 +1391,90 @@ test.for([
 		expect(root.lastChild).toBe(oversized);
 	},
 );
+
+test.for([
+	['webgl', 80],
+	['webgl2', 80],
+	['webgl', 40],
+	['webgl2', 40],
+] as const)(
+	'keeps the presented %s canvas with %i unscaled columns across captures',
+	async ([backend, columns], t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const ua = vi
+			.spyOn(navigator, 'userAgent', 'get')
+			.mockReturnValue('Chrome/159.0.0.0');
+		t.onTestFinished(() => {
+			ua.mockRestore();
+		});
+		const wrapper = document.createElement('div');
+		const element = document.createElement('div');
+		element.style.cssText = 'position:relative;width:100px;height:100px';
+		const canvas = document.createElement('canvas');
+		canvas.width = columns;
+		canvas.height = 100;
+		canvas.style.cssText =
+			'position:absolute;left:10px;width:80px;height:100px;object-fit:contain';
+		element.appendChild(canvas);
+		wrapper.appendChild(element);
+		document.body.appendChild(wrapper);
+		t.onTestFinished(() => wrapper.remove());
+		const htmlInCanvasContext = setupHtmlInCanvas({
+			wrapper,
+			div: element,
+			width: 100,
+			height: 100,
+			pixelDensity: 1,
+		})!;
+		t.onTestFinished(() =>
+			teardownHtmlInCanvas({wrapper, div: element, htmlInCanvasContext}),
+		);
+		const gl = canvas.getContext(backend) as WebGLRenderingContext | null;
+		if (!gl) {
+			t.skip();
+			return;
+		}
+
+		expect(gl.getContextAttributes()?.preserveDrawingBuffer).toBe(false);
+		gl.clearColor(1, 0, 0, 1);
+		gl.clear(gl.COLOR_BUFFER_BIT);
+		await new Promise<void>((resolve) =>
+			requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+		);
+		const originalTranslate = canvas.style.translate;
+		for (let frame = 0; frame < 2; frame++) {
+			const pending = drawWithHtmlInCanvas({
+				element,
+				htmlInCanvasContext,
+				signal: null,
+				scale: 1,
+				scaledWidth: 100,
+				scaledHeight: 100,
+				transparent: true,
+				timeoutInMilliseconds: null,
+			});
+			const during = element.firstChild;
+			const output = await pending;
+			expect(during).toBe(canvas);
+			expect(canvas.style.translate).toBe(originalTranslate);
+			const pixels = output.getImageData(0, 0, 100, 100).data;
+			const left = (100 - columns) / 2;
+			expect(
+				pixels.every((channel, index) => {
+					const x = Math.floor(index / 4) % 100;
+					const painted = x >= left && x < left + columns;
+					return (
+						channel ===
+						(painted && (index % 4 === 0 || index % 4 === 3) ? 255 : 0)
+					);
+				}),
+			).toBe(true);
+		}
+
+		expect(element.firstChild).toBe(canvas);
+	},
+);
