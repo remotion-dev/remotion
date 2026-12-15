@@ -187,10 +187,10 @@ export const createKeyframeActions = (core: ActionCore) => {
         return;
       }
 
-      host.controller.selection.select(
+      host.controller.selection.select({
         item,
-        interaction,
-        keyframedProps.flatMap((prop) =>
+        mode: interaction.mode,
+        allSelectableItems: keyframedProps.flatMap((prop) =>
           prop.keyframes.flatMap((keyframe, index) => {
             const segment = prop.easingSegments.find(
               (candidate) => candidate.segmentIndex === index,
@@ -201,7 +201,7 @@ export const createKeyframeActions = (core: ActionCore) => {
             ];
           }),
         ),
-      );
+      });
     },
   };
 };

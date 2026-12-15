@@ -110,15 +110,15 @@ export const SelectedOutlineRotationCornerHandle: React.FC<{
 
 			const interaction = getOutlineSelectionInteraction(event);
 			const shouldUpdateSelection =
-				(!selected && !containsSelection) || interaction.toggleKey;
+				(!selected && !containsSelection) || interaction.mode === 'toggle';
 			if (shouldUpdateSelection && target !== undefined) {
-				onSelect(target.selection, {
-					shiftKey: false,
-					toggleKey: interaction.toggleKey,
-				});
+				onSelect(
+					target.selection,
+					interaction.mode === 'toggle' ? interaction : {mode: 'replace'},
+				);
 			}
 
-			if (interaction.toggleKey) {
+			if (interaction.mode === 'toggle') {
 				return;
 			}
 

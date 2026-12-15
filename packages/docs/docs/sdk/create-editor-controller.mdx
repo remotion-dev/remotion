@@ -44,7 +44,7 @@ A `EditorSelectionController` with `getSnapshot()` and `subscribe(listener)` for
 
 #### select()
 
-`select(item, interaction, allSelectableItems)` applies one selection interaction. `interaction` has `shiftKey` for range selection and `toggleKey` for Command/Ctrl toggling. `allSelectableItems` is the ordered list used to calculate ranges.
+`select({item, mode, allSelectableItems})` applies one selection interaction. `item` is the clicked item, `mode` is `'replace'`, `'range'` or `'toggle'`, and `allSelectableItems` is the ordered list used to calculate ranges.
 
 #### setSelectedItems()
 

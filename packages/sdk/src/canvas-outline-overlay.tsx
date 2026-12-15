@@ -274,18 +274,18 @@ const CanvasOutlineElement = React.memo(
 					dragExistingSelection,
 				} = decision;
 				const select = () =>
-					controller.selection.select(
-						target.selection,
-						interaction,
-						selectableItems,
-					);
+					controller.selection.select({
+						item: target.selection,
+						mode: interaction.mode,
+						allSelectableItems: selectableItems,
+					});
 				// Clicking inside the selected group moves it; the clicked
 				// outline is selected on release if the pointer did not move.
 				if (!deferSelection && shouldUpdateSelection) {
 					select();
 				}
 
-				if (interaction.shiftKey || interaction.toggleKey) {
+				if (interaction.mode !== 'replace') {
 					return;
 				}
 

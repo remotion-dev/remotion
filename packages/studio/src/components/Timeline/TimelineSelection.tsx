@@ -211,6 +211,26 @@ export type TimelineEasingSelection = Extract<
 
 export type TimelineSelectionInteraction = EditorSelectionInteraction;
 
+export const getTimelineSelectionInteraction = ({
+	shiftKey,
+	metaKey,
+	ctrlKey,
+}: {
+	readonly shiftKey: boolean;
+	readonly metaKey: boolean;
+	readonly ctrlKey: boolean;
+}): TimelineSelectionInteraction => {
+	if (shiftKey) {
+		return {mode: 'range'};
+	}
+
+	if (metaKey || ctrlKey) {
+		return {mode: 'toggle'};
+	}
+
+	return {mode: 'replace'};
+};
+
 export const isTimelineSelectionModifierEvent = ({
 	shiftKey,
 	metaKey,
@@ -1514,10 +1534,7 @@ export const TimelineSelectionProvider: React.FC<{
 	const selectItem = useCallback(
 		(
 			item: TimelineSelection,
-			interaction: TimelineSelectionInteraction = {
-				shiftKey: false,
-				toggleKey: false,
-			},
+			interaction: TimelineSelectionInteraction = {mode: 'replace'},
 			allSelectableItems: readonly TimelineSelection[] = [],
 			options: TimelineSelectionOptions = {},
 		) => {
@@ -1550,7 +1567,11 @@ export const TimelineSelectionProvider: React.FC<{
 			}
 
 			selectionScope.current = timelineSelectionScope;
-			selectionController.select(item, interaction, allSelectableItems);
+			selectionController.select({
+				item,
+				mode: interaction.mode,
+				allSelectableItems,
+			});
 		},
 		[
 			canSelectItem,

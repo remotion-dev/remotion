@@ -37,7 +37,7 @@ The timeline snapshot contains marker tracks alongside [layers](/docs/sdk/layers
 
 ## Selecting a marker
 
-After [linking the marker to its source code](/docs/sdk/source-mapping), its `track.nodePathInfo` identifies the `<Marker>` node. For a single selection, pass `[{type: 'marker', nodePathInfo}]` to [`controller.selection.setSelectedItems()`](/docs/sdk/create-editor-selection-controller#setselecteditems). For Shift and Command/Ctrl clicks, pass the ordered list of selectable marker items to [`controller.selection.select()`](/docs/sdk/create-editor-selection-controller#select).
+After [linking the marker to its source code](/docs/sdk/source-mapping), its `track.nodePathInfo` identifies the `<Marker>` node. For a single selection, pass `[{type: 'marker', nodePathInfo}]` to [`controller.selection.setSelectedItems()`](/docs/sdk/create-editor-selection-controller#setselecteditems). For Shift and Command/Ctrl clicks, pass the clicked marker item, selection mode and ordered list of selectable marker items to [`controller.selection.select()`](/docs/sdk/create-editor-selection-controller#select).
 
 A marker with a `null` `nodePathInfo` can still be displayed on the ruler. Wait for the source mapping before offering edits to that marker.
 

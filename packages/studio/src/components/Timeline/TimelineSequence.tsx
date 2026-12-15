@@ -114,6 +114,7 @@ import {
 	getMultiSelectedSequenceNodePathInfos,
 	getTimelineColor,
 	getTimelineSequenceSelectionKey,
+	getTimelineSelectionInteraction,
 	isTimelineSelectionModifierEvent,
 	TIMELINE_MARQUEE_ITEM_ATTR,
 	useIsPremountingSelected,
@@ -467,10 +468,7 @@ const TimelineSequenceBar: React.FC<{
 			if (e.button === 0) {
 				e.stopPropagation();
 				if (isTimelineSelectionModifierEvent(e)) {
-					onSelect({
-						shiftKey: e.shiftKey,
-						toggleKey: e.metaKey || e.ctrlKey,
-					});
+					onSelect(getTimelineSelectionInteraction(e));
 					return;
 				}
 
@@ -1645,7 +1643,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			}
 
 			if (selectable && !selected) {
-				onSelect({shiftKey: false, toggleKey: false});
+				onSelect({mode: 'replace'});
 			}
 
 			if (selectedSequenceNodePathInfos !== null) {
