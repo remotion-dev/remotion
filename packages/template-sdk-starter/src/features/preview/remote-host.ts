@@ -3,13 +3,14 @@ import {
   createEditorController,
   type EditorSequencePropChange,
 } from "@remotion/sdk";
-import type {
-  CanRenderMediaOnWebResult,
-  WebRendererContainer,
-} from "@remotion/web-renderer";
+import type { WebRendererContainer } from "@remotion/web-renderer";
+import { z } from "zod";
 import {
+  canRenderMediaOnWebResultSchema,
   parsePreviewComposition,
   parsePreviewMessage,
+  previewApplyBundleResultSchema,
+  previewRenderBlobSchema,
   type EditorMessage,
   type MessageHub,
   type PreviewHost,
@@ -35,6 +36,11 @@ const mimeTypeByContainer: Record<WebRendererContainer, string> = {
   ogg: "audio/ogg",
   flac: "audio/flac",
 };
+
+const responseEnvelopeSchema = z.object({
+  type: z.literal("response"),
+  id: z.number(),
+});
 
 /**
  * The preview as the editor sees it: an object with the methods the editor
@@ -205,8 +211,22 @@ export const createRemotePreviewHost = ({
   window.addEventListener("pointermove", onPointerUpdate, true);
 
   const onMessage = ({ data }: { readonly data: unknown }) => {
+    if (disposed) {
+      return;
+    }
+
     const message = parsePreviewMessage(data);
-    if (disposed || message === null) {
+    if (message === null) {
+      // A malformed response must still settle the request it answers.
+      const response = responseEnvelopeSchema.safeParse(data);
+      if (response.success) {
+        const pending = requests.get(response.data.id);
+        if (pending) {
+          requests.delete(response.data.id);
+          pending.reject(new Error("The preview sent an invalid response."));
+        }
+      }
+
       return;
     }
 
@@ -272,11 +292,14 @@ export const createRemotePreviewHost = ({
         });
       }
 
-      const result = await request(
-        { method: "apply-bundle", bundle, version },
-        null,
-      ).result;
-      return result === "reload" ? "reload" : "applied";
+      const result = previewApplyBundleResultSchema.safeParse(
+        await request({ method: "apply-bundle", bundle, version }, null).result,
+      );
+      if (!result.success) {
+        throw new Error("The preview reported an invalid result.");
+      }
+
+      return result.data === "reload" ? "reload" : "applied";
     },
     selectComposition: async (selection) => {
       const composition = parsePreviewComposition(
@@ -300,22 +323,15 @@ export const createRemotePreviewHost = ({
     },
     getSnapshot: () => snapshot,
     canRenderMedia: async (media) => {
-      const result = await request(
-        { method: "can-render-media", request: media },
-        null,
-      ).result;
-      if (
-        typeof result !== "object" ||
-        result === null ||
-        !("canRender" in result) ||
-        typeof result.canRender !== "boolean" ||
-        !("issues" in result) ||
-        !Array.isArray(result.issues)
-      ) {
+      const result = canRenderMediaOnWebResultSchema.safeParse(
+        await request({ method: "can-render-media", request: media }, null)
+          .result,
+      );
+      if (!result.success) {
         throw new Error("The preview reported an invalid result.");
       }
 
-      return result as CanRenderMediaOnWebResult;
+      return result.data;
     },
     render: async (render, { onProgress, signal }) => {
       const { id, result } = request(
@@ -325,8 +341,8 @@ export const createRemotePreviewHost = ({
       const onAbort = () => send({ type: "abort", id });
       signal.addEventListener("abort", onAbort);
       try {
-        const blob = await result;
-        if (!(blob instanceof Blob)) {
+        const parsedBlob = previewRenderBlobSchema.safeParse(await result);
+        if (!parsedBlob.success) {
           throw new Error("The preview did not return a file.");
         }
 
@@ -336,7 +352,7 @@ export const createRemotePreviewHost = ({
           render.kind === "still"
             ? `image/${render.format}`
             : mimeTypeByContainer[render.container];
-        const file = new Blob([blob], { type });
+        const file = new Blob([parsedBlob.data], { type });
         return {
           url: URL.createObjectURL(file),
           sizeInBytes: file.size,
