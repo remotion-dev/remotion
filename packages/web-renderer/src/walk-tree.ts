@@ -3,11 +3,13 @@ import {
 	type TransformStyleCache,
 } from './drawing/calculate-transforms';
 import {isColorTransparent} from './drawing/get-background-fill';
+import {hasHardImageEdges} from './drawing/has-hard-image-edges';
 import {
 	isFlexOrGridContainer,
 	createsStackingContext,
 	preserves3d,
 } from './drawing/isolation';
+import {isUnpaintedBox} from './drawing/opacity';
 import {isHiddenInComposition} from './drawing/process-node';
 import {
 	sortPlanes,
@@ -38,7 +40,12 @@ export function skipToNextNonDescendant(
 	return false;
 }
 
-type Fragment = {node: Node; ownBoxOnly: boolean; paintedBackdrop: boolean};
+type Fragment = {
+	projected?: boolean;
+	node: Node;
+	ownBoxOnly: boolean;
+	paintedBackdrop: boolean;
+};
 
 export const createPaintOrderTraversal = ({
 	visibility,
@@ -179,6 +186,7 @@ export const createPaintOrderTraversal = ({
 	) => {
 		const preserve3d = is3dContext(element);
 		let polygon: number[][];
+		let projected: boolean;
 		{
 			using transforms = calculateTransforms({
 				element,
@@ -187,6 +195,8 @@ export const createPaintOrderTraversal = ({
 				isolated: false,
 			});
 			const {left, top, right, bottom} = transforms.dimensions;
+			projected =
+				transforms.totalMatrix.m14 !== 0 || transforms.totalMatrix.m24 !== 0;
 			const corners = [
 				[left, top],
 				[right, top],
@@ -204,7 +214,12 @@ export const createPaintOrderTraversal = ({
 		}
 
 		planes.push({
-			item: {node: element, ownBoxOnly: preserve3d, paintedBackdrop: false},
+			item: {
+				projected,
+				node: element,
+				ownBoxOnly: preserve3d,
+				paintedBackdrop: false,
+			},
 			polygon,
 			clip: [],
 		});
@@ -293,7 +308,18 @@ export const createPaintOrderTraversal = ({
 		if (is3dContext(node)) {
 			const planes: Plane<Fragment>[] = [];
 			collectPlanes(node, planes);
-			const sorted = sortPlanes(planes);
+			// A transparent wrapper contributes no dividing surface. Clipping
+			// descendants against it twice leaves seams on antialiased edges.
+			// Keep the existing partition for software compositing and depth shears.
+			const sorted =
+				planes.some(({item}) => item.projected) &&
+				/Chrome\/|Chromium\//.test(
+					node.ownerDocument.defaultView?.navigator.userAgent ?? '',
+				) &&
+				!hasHardImageEdges() &&
+				isUnpaintedBox(node, getComputedStyle(node))
+					? [planes[0], ...sortPlanes(planes.slice(1))]
+					: sortPlanes(planes);
 			if (sorted.length > planes.length) markPaintedBackdrops(planes);
 			contexts.push({root: node, planes: sorted, index: 0});
 			enterPlane();

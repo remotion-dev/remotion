@@ -229,6 +229,30 @@ const centeredCards = [true, false].map((individual) => ({
 	id: individual ? 'individual-translate' : 'percentage-translate',
 }));
 
+// A transparent group has no surface at z=0. Splitting the card there
+// composites its antialiased edges twice at the crossing.
+const nestedTilt = {
+	...compoundTilt,
+	id: 'nested-tilt',
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: '#101820', perspective: 500}}>
+			<AbsoluteFill style={{transformStyle: 'preserve-3d'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 140,
+						top: 120,
+						width: 200,
+						height: 120,
+						backgroundColor: '#dd2222',
+						transform: 'rotateX(30deg) rotateY(45deg)',
+					}}
+				/>
+			</AbsoluteFill>
+		</AbsoluteFill>
+	),
+};
+
 const steepPlaneAtOrigin = {
 	id: 'steep-plane-at-origin',
 	width: 640,
@@ -274,6 +298,7 @@ test(
 		for (const composition of [
 			makeCarouselRing('carousel-ring-transform-perspective', 0),
 			makeCarouselRing('carousel-ring-mid-turn', -22.5),
+			...(accelerated ? [nestedTilt] : []),
 			matrix3dTunnel,
 			perspectiveParentVsTransform,
 			steepPlaneAtOrigin,
@@ -298,6 +323,7 @@ test(
 			const diff = await compareNativePixels(reference, actual);
 			if (
 				(accelerated && composition.id.startsWith('carousel-ring-')) ||
+				composition === nestedTilt ||
 				composition === compoundTilt ||
 				composition === fractionalTilt ||
 				centeredCards.some((card) => card === composition) ||
