@@ -3,7 +3,11 @@ import {
 	type TransformStyleCache,
 } from './drawing/calculate-transforms';
 import {isColorTransparent} from './drawing/get-background-fill';
-import {createsStackingContext, preserves3d} from './drawing/isolation';
+import {
+	isFlexOrGridContainer,
+	createsStackingContext,
+	preserves3d,
+} from './drawing/isolation';
 import {isHiddenInComposition} from './drawing/process-node';
 import {
 	sortPlanes,
@@ -108,8 +112,7 @@ export const createPaintOrderTraversal = ({
 				node instanceof HTMLElement || node instanceof SVGElement,
 		);
 		if (!preserve3d && elements.length !== children.length) return null;
-		const flexOrGrid =
-			style.display.includes('flex') || style.display.includes('grid');
+		const flexOrGrid = isFlexOrGridContainer(parent);
 		const levels = new Map<
 			Node,
 			{level: number; order: number; inFlow: boolean}

@@ -337,6 +337,33 @@ const MixedLayers = () => {
 				<div style={{...layer, position: 'absolute'}} />
 			</>
 		),
+		inline: (
+			<>
+				<span
+					style={{
+						background: 'red',
+						padding: '0 30px',
+						transform: 'translateX(0)',
+					}}
+				>
+					{'\u2003'}
+				</span>
+				<span style={{background: 'blue', padding: '0 30px', marginLeft: -45}}>
+					{'\u2003'}
+				</span>
+			</>
+		),
+		fallback: (
+			<>
+				<div style={{gridArea: '1 / 1'}}>
+					<span />
+				</div>
+				<div style={{display: 'contents'}}>
+					<div style={{...layer, zIndex: -1, gridArea: '1 / 1'}} />
+					<div style={{...caption, position: 'static', gridArea: '1 / 1'}} />
+				</div>
+			</>
+		),
 		flattened: (
 			<>
 				<div
@@ -375,7 +402,10 @@ const MixedLayers = () => {
 						left: 10 + 140 * i,
 						width: 130,
 						height: 110,
-						display: id === 'grid' || id === 'flattened' ? 'grid' : 'block',
+						display:
+							id === 'fallback' || id === 'grid' || id === 'flattened'
+								? 'grid'
+								: 'block',
 					}}
 				>
 					{id === 'caption' && !frame ? (
@@ -392,7 +422,7 @@ const MixedLayers = () => {
 export const mixedLayers = {
 	component: MixedLayers,
 	id: 'mixed-layers',
-	width: 700,
+	width: 980,
 	height: 130,
 	fps: 30,
 	durationInFrames: 2,

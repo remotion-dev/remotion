@@ -39,6 +39,7 @@ test('paints captions above in-flow images and respects negative and grid layers
 		return;
 	}
 
+	await page.viewport(mixedLayers.width, mixedLayers.height);
 	for (let frame = 0; frame < mixedLayers.durationInFrames; frame++) {
 		const reference = await captureNativeReference(mixedLayers, frame, {
 			omitBackground: false,

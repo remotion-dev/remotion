@@ -1,3 +1,4 @@
+import {canApplyCssTransforms} from './has-transform';
 import {getMaskImageValue} from './mask-image';
 
 const willChangeStackingContextProperties = new Set([
@@ -19,6 +20,17 @@ const willChangeStackingContextProperties = new Set([
 	'contain',
 ]);
 
+// Boxless ancestors do not interrupt flex or grid item participation.
+export const isFlexOrGridContainer = (element: Element | null) => {
+	for (let parent = element; parent; parent = parent.parentElement) {
+		const {display} = getComputedStyle(parent);
+		if (display !== 'contents')
+			return display.includes('flex') || display.includes('grid');
+	}
+
+	return false;
+};
+
 // https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_positioned_layout/Stacking_context#features_creating_stacking_contexts
 // Every stacking context is an isolated group for mix-blend-mode.
 export const createsStackingContext = (element: Element) => {
@@ -33,15 +45,7 @@ export const createsStackingContext = (element: Element) => {
 			return true;
 		}
 
-		// A display:contents wrapper generates no box. Its children can be
-		// flex or grid items even when their immediate DOM parent isn't.
-		let parent = element.parentElement;
-		while (parent && getComputedStyle(parent).display === 'contents') {
-			parent = parent.parentElement;
-		}
-
-		const parentDisplay = parent ? getComputedStyle(parent).display : '';
-		if (parentDisplay.includes('flex') || parentDisplay.includes('grid')) {
+		if (isFlexOrGridContainer(element.parentElement)) {
 			return true;
 		}
 	}
@@ -50,12 +54,13 @@ export const createsStackingContext = (element: Element) => {
 		style.position === 'fixed' ||
 		style.position === 'sticky' ||
 		parseFloat(style.opacity) < 1 ||
-		style.transform !== 'none' ||
-		style.translate !== 'none' ||
-		style.scale !== 'none' ||
-		style.rotate !== 'none' ||
-		style.perspective !== 'none' ||
-		style.transformStyle === 'preserve-3d' ||
+		(canApplyCssTransforms({element, computedStyle: style}) &&
+			(style.transform !== 'none' ||
+				style.translate !== 'none' ||
+				style.scale !== 'none' ||
+				style.rotate !== 'none' ||
+				style.perspective !== 'none' ||
+				style.transformStyle === 'preserve-3d')) ||
 		style.filter !== 'none' ||
 		style.backdropFilter !== 'none' ||
 		style.clipPath !== 'none' ||
