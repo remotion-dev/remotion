@@ -14,10 +14,12 @@ export const drawText = ({
 	logLevel,
 	onlyBackgroundClipText,
 	parentRect,
+	scale,
 }: {
 	span: HTMLSpanElement;
 	logLevel: LogLevel;
 	parentRect: DOMRect;
+	scale: number;
 	onlyBackgroundClipText: boolean;
 }) => {
 	const drawFn: DrawFn = ({computedStyle, contextToDraw}) => {
@@ -50,7 +52,7 @@ export const drawText = ({
 					logLevel,
 					tag: '@remotion/web-renderer',
 				},
-				'Detected "writing-mode" CSS property. Vertical text is not yet supported in @remotion/web-renderer',
+				'Vertical text requires a standalone text block without background-clip: text in @remotion/web-renderer',
 			);
 			return;
 		}
@@ -65,6 +67,7 @@ export const drawText = ({
 			finishFilter = setFilter({
 				ctx: contextToDraw,
 				filter,
+				scale,
 			});
 
 			const fontSizePx = parseFloat(fontSize);
@@ -109,6 +112,10 @@ export const drawText = ({
 			const tokens = findWords(span);
 
 			const textShadows = parseTextShadow(textShadowValue);
+			// Computed colors serialize alpha as rgba() or with a slash in CSS Color 4.
+			const translucentFill =
+				webkitTextFillColor.startsWith('rgba(') ||
+				webkitTextFillColor.includes('/');
 
 			// Shadow offset/blur ignore the CTM (unlike fillText), so apply it manually.
 			const ctm = contextToDraw.getTransform();
@@ -155,7 +162,7 @@ export const drawText = ({
 					ctm.f,
 				);
 				// CSS shadows use glyph coverage even when the text fill is transparent.
-				if (before.length) contextToDraw.fillStyle = 'black';
+				if (before.length || translucentFill) contextToDraw.fillStyle = 'black';
 				contextToDraw.shadowColor = shadow.color;
 				contextToDraw.shadowBlur = shadow.blurRadius * blurScale;
 				contextToDraw.shadowOffsetX =

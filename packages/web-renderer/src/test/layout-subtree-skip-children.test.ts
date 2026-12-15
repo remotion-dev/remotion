@@ -36,6 +36,7 @@ test('processNode skips children of a canvas with layoutSubtree enabled', async 
 			splitAcrossPaint: false,
 			element: layoutCanvas,
 			context,
+			drawContent: null,
 			draw: () => {},
 			logLevel: 'error',
 			parentRect: root.getBoundingClientRect(),

@@ -13,11 +13,15 @@ import {setOverflowHidden} from './overflow';
 import {drawRoundedFill} from './rounded-fill';
 import {setTransform} from './transform';
 
+export {prepareShadowBox} from './paint-shadow-box';
+
 export const drawElement = async ({
+	shadowBox,
 	rect,
 	computedStyle,
 	context,
 	draw,
+	drawContent,
 	totalMatrix,
 	hasCssTransform,
 	parentRect,
@@ -27,12 +31,14 @@ export const drawElement = async ({
 	scale,
 	hidden = false,
 }: {
+	shadowBox: (() => void) | null;
 	rect: DOMRect;
 	computedStyle: CSSStyleDeclaration;
 	context: OffscreenCanvasRenderingContext2D;
 	totalMatrix: DOMMatrix;
 	hasCssTransform: boolean;
 	draw: DrawFn;
+	drawContent: DrawFn | null;
 	parentRect: DOMRect;
 	logLevel: LogLevel;
 	element: HTMLElement | SVGElement;
@@ -40,6 +46,14 @@ export const drawElement = async ({
 	scale: number;
 	hidden?: boolean;
 }) => {
+	if (shadowBox) {
+		if (!hidden) {
+			shadowBox();
+		}
+
+		return {cleanupAfterChildren: null};
+	}
+
 	const {backgroundImage, backgroundColor, backgroundClip} = computedStyle;
 	const borderRadius = parseBorderRadius({
 		borderRadius: computedStyle.borderRadius,
@@ -89,6 +103,7 @@ export const drawElement = async ({
 	const finishFilter = setFilter({
 		ctx: context,
 		filter: computedStyle.filter,
+		scale,
 	});
 
 	const paintedRoundedFill =
@@ -197,6 +212,17 @@ export const drawElement = async ({
 		computedStyle,
 		backgroundClip,
 	});
+
+	// Text may overflow a rounded background. Paint it with the children's
+	// overflow clip while the element transform is still active.
+	// A hidden box may still contain explicitly visible descendants.
+	if (drawContent) {
+		await drawContent({
+			dimensions: rect,
+			computedStyle,
+			contextToDraw: context,
+		});
+	}
 
 	finishTransform();
 

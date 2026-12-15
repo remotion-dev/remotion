@@ -7,7 +7,11 @@ import {independentPlane} from './fixtures/independent-plane';
 import {largePreserve3DContext} from './fixtures/large-preserve-3d-context';
 import {wideFlatPlane} from './fixtures/oversized-flat-plane';
 import {perspectiveHorizon} from './fixtures/perspective-horizon';
-import {preserve3dAxisAligned, preserve3dRotated} from './fixtures/preserve-3d';
+import {
+	preserve3dAxisAligned,
+	preserve3dRotated,
+	viewportZooms,
+} from './fixtures/preserve-3d';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testImage} from './utils';
 
@@ -39,6 +43,8 @@ test(
 	'orders preserve-3d planes like native paint',
 	{timeout: 60_000},
 	async (t) => {
+		const {innerWidth, innerHeight} = window;
+		t.onTestFinished(() => page.viewport(innerWidth, innerHeight));
 		if (t.task.file.projectName !== 'chromium') {
 			t.skip();
 			return;
@@ -50,7 +56,20 @@ test(
 			wideFlatPlane,
 			preserve3dAxisAligned,
 			perspectiveHorizon,
+			...viewportZooms,
 		]) {
+			// Chromium culls composited planes outside the viewport even when
+			// the screenshot includes the entire element.
+			if (
+				composition.width > window.innerWidth ||
+				composition.height > window.innerHeight
+			) {
+				await page.viewport(
+					Math.max(window.innerWidth, composition.width),
+					Math.max(window.innerHeight, composition.height),
+				);
+			}
+
 			const reference = await captureNativeReference(composition, 0, {
 				omitBackground: false,
 			});

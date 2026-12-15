@@ -4,7 +4,7 @@ import {AbsoluteFill} from 'remotion';
 
 const cell = 180;
 
-const box = (
+export const box = (
 	color: string,
 	extra: CSSProperties,
 	second = false,
@@ -18,7 +18,7 @@ const box = (
 	...extra,
 });
 
-const preserve3d: CSSProperties = {
+export const preserve3d: CSSProperties = {
 	position: 'absolute',
 	inset: 0,
 	transformStyle: 'preserve-3d',
@@ -58,7 +58,7 @@ const cubeFaces: [string, string][] = [
 	['black', 'rotateX(-90deg) translateZ(50px)'],
 ];
 
-const horizontalSplit = (depth: number) => (
+export const horizontalSplit = (depth: number) => (
 	<div style={preserve3d}>
 		<div
 			style={box('blue', {
@@ -66,6 +66,34 @@ const horizontalSplit = (depth: number) => (
 			})}
 		/>
 		<div style={box('green', {transform: `translateZ(${depth}px)`})} />
+	</div>
+);
+
+const stripedPlane = (transform: string, left = 26, top = 42) => (
+	<div
+		style={{
+			position: 'absolute',
+			left,
+			top,
+			width: 128,
+			height: 96,
+			backgroundColor: 'navy',
+			transform,
+		}}
+	>
+		{Array.from({length: 8}, (_, i) => (
+			<div
+				key={i}
+				style={{
+					position: 'absolute',
+					left: i * 16,
+					top: 8,
+					width: 8,
+					height: 80,
+					backgroundColor: 'cyan',
+				}}
+			/>
+		))}
 	</div>
 );
 
@@ -524,7 +552,10 @@ const rotatedScenes: Record<string, React.ReactNode> = {
 	),
 };
 
-const grid = (scenes: Record<string, React.ReactNode>, columns: number) => {
+export const grid = (
+	scenes: Record<string, React.ReactNode>,
+	columns: number,
+) => {
 	const entries = Object.entries(scenes);
 	return {
 		component: () => (
@@ -561,3 +592,61 @@ export const preserve3dRotated = {
 	...grid(rotatedScenes, 5),
 	id: 'preserve-3d-rotated',
 } as const;
+
+const croppedZooms = [1.1, 1.2, 1.3, 1.6].flatMap((zoom) =>
+	[true, false].map((perspective) => ({
+		id:
+			(perspective ? 'perspective-zoom-' : 'scale-zoom-') +
+			Math.round(zoom * 100),
+		width: 128,
+		height: 96,
+		durationInFrames: 1,
+		fps: 30,
+		component: () => (
+			<div
+				style={{
+					...preserve3d,
+					backgroundColor: 'white',
+					perspective: perspective ? 500 : undefined,
+				}}
+			>
+				{stripedPlane(
+					perspective
+						? `translateZ(${500 - 500 / zoom}px)`
+						: `translateZ(1px) scale(${zoom})`,
+					0,
+					0,
+				)}
+			</div>
+		),
+	})),
+);
+
+// Adding these planes to the main grid changes how software Chromium
+// composites other scenes in the native reference.
+export const viewportZooms = [
+	{
+		...grid(
+			{
+				'fractional zoom keeps stripe edges sharp': (
+					<div style={preserve3d}>
+						{stripedPlane('translateZ(1px) scale(1.25)')}
+					</div>
+				),
+				'perspective produces the same 1.25x zoom': (
+					<div style={{...preserve3d, perspective: 500}}>
+						{stripedPlane('translateZ(100px)')}
+					</div>
+				),
+				'perspective keeps stripes sharp across a rounded CSS matrix': (
+					<div style={{...preserve3d, perspective: 500}}>
+						{stripedPlane('translateZ(55.5555555556px)')}
+					</div>
+				),
+			},
+			3,
+		),
+		id: 'preserve-3d-fractional-zoom',
+	},
+	...croppedZooms,
+];
