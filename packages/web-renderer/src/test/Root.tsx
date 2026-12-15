@@ -204,6 +204,7 @@ import {styleAttributeCleanupFixture} from './fixtures/style-attribute-cleanup';
 import {
 	stylesheetVisibility,
 	scopedChild,
+	opaqueStylesheet,
 	mediaSelector,
 	mediaVisibility,
 	scopedVisibility,
@@ -491,6 +492,7 @@ export const Root: React.FC = () => {
 			<Composition {...backgroundBlendMode} />
 			<Composition {...stylesheetVisibility} />
 			<Composition {...scopedChild} />
+			<Composition {...opaqueStylesheet} />
 			<Composition {...mediaSelector} />
 			<Composition {...mediaVisibility} />
 			<Composition {...scopedVisibility} />

@@ -640,3 +640,35 @@ export const mediaSelector = {
 		</AbsoluteFill>
 	),
 } as const;
+
+export const opaqueStylesheet = {
+	...templateVisibility,
+	id: 'opaque-stylesheet',
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<svg width={96} height={96} className="opaque-hidden">
+				<defs visibility="visible">
+					<rect id="opaque-show" width={24} height={24} fill="green" />
+					<rect id="opaque-inherit" width={24} height={24} fill="red" />
+					<rect
+						id="opaque-var"
+						width={24}
+						height={24}
+						fill="blue"
+						style={{
+							visibility:
+								'var(--show,hidden)' as React.CSSProperties['visibility'],
+						}}
+					/>
+				</defs>
+				<use href="#opaque-show" />
+				<use href="#opaque-inherit" x={32} />
+				<use
+					href="#opaque-var"
+					x={64}
+					style={{'--show': 'visible'} as React.CSSProperties}
+				/>
+			</svg>
+		</AbsoluteFill>
+	),
+} as const;

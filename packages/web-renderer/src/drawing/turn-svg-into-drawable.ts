@@ -77,6 +77,7 @@ const collectVisibilitySelectors = (
 	source: CSSRuleList | CSSStyleSheet,
 	element: Element,
 	selectors: CSSStyleRule[],
+	unreadable: () => void,
 ) => {
 	const view = element.ownerDocument.defaultView!;
 	if (source instanceof view.CSSStyleSheet) {
@@ -90,12 +91,15 @@ const collectVisibilitySelectors = (
 		try {
 			rules = source.cssRules;
 		} catch (error) {
-			if (error instanceof DOMException && error.name === 'SecurityError')
+			if (error instanceof DOMException && error.name === 'SecurityError') {
+				unreadable();
 				return;
+			}
+
 			throw error;
 		}
 
-		collectVisibilitySelectors(rules, element, selectors);
+		collectVisibilitySelectors(rules, element, selectors, unreadable);
 		return;
 	}
 
@@ -104,7 +108,12 @@ const collectVisibilitySelectors = (
 			if (rule.supportsText && !view.CSS.supports(`(${rule.supportsText})`))
 				continue;
 			if (rule.styleSheet)
-				collectVisibilitySelectors(rule.styleSheet, element, selectors);
+				collectVisibilitySelectors(
+					rule.styleSheet,
+					element,
+					selectors,
+					unreadable,
+				);
 			continue;
 		}
 
@@ -126,6 +135,7 @@ const collectVisibilitySelectors = (
 				(rule as CSSGroupingRule).cssRules,
 				element,
 				selectors,
+				unreadable,
 			);
 	}
 };
@@ -214,6 +224,51 @@ const matchesVisibility = (
 		}
 	});
 
+// Cross-origin sheets still apply even when their rules are unreadable.
+// A zero-specificity declaration replaces inherited visibility, but loses
+// to an explicit author selector. Probe once for all referenced shapes.
+const explicitVisibility = (
+	svg: SVGSVGElement,
+	root: Document | ShadowRoot,
+	isReferenced: (element: Element) => boolean,
+) => {
+	const sheet = new svg.ownerDocument.defaultView!.CSSStyleSheet();
+	// Limit the probe to this SVG without modifying authored attributes.
+	const path: string[] = [];
+	for (
+		let current: Element | null = svg;
+		current;
+		current = current.parentElement
+	) {
+		const parent = current.parentNode!;
+		const index = Array.prototype.indexOf.call(parent.children, current) + 1;
+		path.unshift(':nth-child(' + index + ')');
+	}
+
+	if (root instanceof Document) path[0] = ':root';
+	else path.unshift(':host');
+
+	sheet.replaceSync(
+		':where(' + path.join(' > ') + ' *) {visibility: collapse}',
+	);
+	const previous = [...root.adoptedStyleSheets];
+	const explicit = new Set<Element>();
+	root.adoptedStyleSheets = [...previous, sheet];
+	try {
+		for (const element of svg.querySelectorAll('*')) {
+			if (
+				isReferenced(element) &&
+				getComputedStyle(element).visibility !== 'collapse'
+			)
+				explicit.add(element);
+		}
+	} finally {
+		root.adoptedStyleSheets = previous;
+	}
+
+	return explicit;
+};
+
 const serializeDrawable = (
 	visibility: WeakMap<Element, string> | null,
 	svg: SVGSVGElement,
@@ -260,19 +315,26 @@ const serializeDrawable = (
 	const external: CSSStyleRule[] = [];
 	// External rules disappear when the SVG is serialized. An explicit
 	// declaration can match <defs> yet differ from the inheriting <use>.
+	let explicit: Set<Element> | null = null;
 	const root = svg.getRootNode();
 	if (
 		visibility?.has(svg) &&
 		referencedTemplates.size &&
 		(root instanceof Document || root instanceof ShadowRoot)
 	) {
+		let unknown = false;
 		for (const sheet of [...root.styleSheets, ...root.adoptedStyleSheets]) {
 			collectVisibilitySelectors(
 				sheet,
 				svg,
 				sheet.ownerNode && svg.contains(sheet.ownerNode) ? carried : external,
+				() => {
+					unknown = true;
+				},
 			);
 		}
+
+		if (unknown) explicit = explicitVisibility(svg, root, isReferenced);
 	}
 
 	if (visibility?.has(svg)) {
@@ -295,7 +357,7 @@ const serializeDrawable = (
 				return;
 			const inherited =
 				element === svg ? 'visible' : visibility.get(element.parentElement!);
-			if (keyword !== inherited || externalMatch)
+			if (keyword !== inherited || externalMatch || explicit?.has(element))
 				visibilityOverrides.set(i, keyword);
 		});
 	}

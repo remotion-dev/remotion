@@ -3,6 +3,7 @@ import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {
 	scopedChild,
+	opaqueStylesheet,
 	mediaSelector,
 	mediaVisibility,
 	scopedVisibility,
@@ -26,6 +27,7 @@ import {captureNativeReference, compareNativePixels} from './native-reference';
 
 test.for([
 	scopedChild,
+	opaqueStylesheet,
 	mediaSelector,
 	mediaVisibility,
 	scopedVisibility,
@@ -45,6 +47,20 @@ test.for([
 	templateVisibility,
 	symbolVisibility,
 ])('respects CSS visibility in $id', async (composition, t) => {
+	if (composition === opaqueStylesheet) {
+		const sheet = document.createElement('style');
+		sheet.textContent =
+			'.opaque-hidden{visibility:hidden} #opaque-show{visibility:visible}';
+		document.head.appendChild(sheet);
+		t.onTestFinished(() => sheet.remove());
+		// Keep browser styling active while simulating a cross-origin CSSOM read.
+		Object.defineProperty(sheet.sheet!, 'cssRules', {
+			get() {
+				throw new DOMException('Cannot read stylesheet', 'SecurityError');
+			},
+		});
+	}
+
 	if (composition === importedVisibility) {
 		const sheet = document.createElement('style');
 		const url = URL.createObjectURL(
