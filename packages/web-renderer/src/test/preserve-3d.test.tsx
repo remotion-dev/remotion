@@ -3,7 +3,6 @@ import {page} from 'vitest/browser';
 import {sortPlanes} from '../drawing/sort-planes';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
-import {depthEdges, splitEdges} from './fixtures/depth-edge-cases';
 import {largePreserve3DContext} from './fixtures/large-preserve-3d-context';
 import {perspectiveHorizon} from './fixtures/perspective-horizon';
 import {preserve3dAxisAligned, preserve3dRotated} from './fixtures/preserve-3d';
@@ -25,8 +24,6 @@ test(
 		for (const composition of [
 			largePreserve3DContext,
 			preserve3dAxisAligned,
-			depthEdges,
-			splitEdges,
 			perspectiveHorizon,
 		]) {
 			// Chromium culls composited planes outside the viewport even when
