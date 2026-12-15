@@ -127,7 +127,7 @@ const copyRuns = (source: HTMLElement, target: HTMLElement): boolean => {
 			'visibility',
 		])
 			run.style.setProperty(property, style.getPropertyValue(property));
-		if (child.lang) run.lang = child.lang;
+		if (child.hasAttribute('lang')) run.lang = child.lang;
 		if (!copyRuns(child, run)) return false;
 		target.append(run);
 	}
@@ -207,7 +207,7 @@ export const drawVerticalText = async ({
 	const doc = block.ownerDocument;
 	const textBlock = doc.createElement('div');
 	const lang = block.closest('[lang]')?.getAttribute('lang');
-	if (lang) textBlock.lang = lang;
+	if (lang !== null && lang !== undefined) textBlock.lang = lang;
 	copyTypography(textBlock, style);
 	textBlock.style.alignContent = style.alignContent;
 	// Direct text forms a single anonymous flex item. Let the browser place

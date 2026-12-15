@@ -61,6 +61,32 @@ const verticalTextCases = [
 
 const Caption = ({frame}: {readonly frame: number}) => {
 	const entry = verticalTextCases[frame % verticalTextCases.length];
+	if (frame >= 88) {
+		const upper = frame < 92;
+		const letter = upper ? 'i' : 'I';
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<div
+					lang="tr"
+					style={{
+						position: 'absolute',
+						left: 20,
+						top: 20,
+						width: 170,
+						height: 190,
+						writingMode: entry.writingMode,
+						font: '36px/48px Arial',
+						textTransform: upper ? 'uppercase' : 'lowercase',
+					}}
+				>
+					{letter}
+					<span lang="">{letter}</span>
+					<span lang="tr">{letter}</span>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 80) {
 		const hidden = frame < 84;
 		return (
@@ -485,6 +511,6 @@ export const verticalCaption = {
 	width: 880,
 	height: 480,
 	fps: 30,
-	durationInFrames: 11,
+	durationInFrames: 12,
 	component: CaptionGrid,
 } as const;
