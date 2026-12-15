@@ -4,7 +4,7 @@ import {AbsoluteFill} from 'remotion';
 
 const cell = 180;
 
-const box = (
+export const box = (
 	color: string,
 	extra: CSSProperties,
 	second = false,
@@ -18,7 +18,7 @@ const box = (
 	...extra,
 });
 
-const preserve3d: CSSProperties = {
+export const preserve3d: CSSProperties = {
 	position: 'absolute',
 	inset: 0,
 	transformStyle: 'preserve-3d',
@@ -58,7 +58,7 @@ const cubeFaces: [string, string][] = [
 	['black', 'rotateX(-90deg) translateZ(50px)'],
 ];
 
-const horizontalSplit = (depth: number) => (
+export const horizontalSplit = (depth: number) => (
 	<div style={preserve3d}>
 		<div
 			style={box('blue', {
@@ -524,7 +524,10 @@ const rotatedScenes: Record<string, React.ReactNode> = {
 	),
 };
 
-const grid = (scenes: Record<string, React.ReactNode>, columns: number) => {
+export const grid = (
+	scenes: Record<string, React.ReactNode>,
+	columns: number,
+) => {
 	const entries = Object.entries(scenes);
 	return {
 		component: () => (
@@ -561,33 +564,3 @@ export const preserve3dRotated = {
 	...grid(rotatedScenes, 5),
 	id: 'preserve-3d-rotated',
 } as const;
-
-// Vary both the direction and fractional raster extent of translucent planes.
-const shearCases: Record<string, React.ReactNode> = {};
-for (const [i, slope] of [0.02, 0.1, 0.25, 0.3, 0.5, 0.75, 1, 1.2].entries()) {
-	for (const horizontal of [true, false]) {
-		const size = i % 2 ? 128 : 100;
-		shearCases[String(slope) + horizontal] = (
-			<div style={preserve3d}>
-				<div
-					style={box('rgba(0, 0, 255, 0.5)', {
-						width: size,
-						height: size,
-						transform: `matrix3d(1,0,${horizontal ? slope : 0},0,0,1,${horizontal ? 0 : slope},0,0,0,1,0,0,0,250,1)`,
-					})}
-				/>
-			</div>
-		);
-	}
-}
-
-export const depthEdges = {...grid(shearCases, 4), id: 'depth-edges'} as const;
-
-// Exercise both sides of the pixel-center tie and the subpixel snapping boundary.
-const splitCases: Record<string, React.ReactNode> = {};
-for (const d of [
-	0.45, 0.48, 0.49, 0.492, 0.493, 0.495, 0.497, 0.499, 0.5, 0.501, 0.503, 0.505,
-	0.507, 0.51, 0.52, 0.55,
-])
-	splitCases[String(d)] = horizontalSplit(d);
-export const splitEdges = {...grid(splitCases, 4), id: 'split-edges'} as const;

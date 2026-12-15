@@ -3,14 +3,10 @@ import {page} from 'vitest/browser';
 import {sortPlanes} from '../drawing/sort-planes';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
+import {depthEdges, splitEdges} from './fixtures/depth-edge-cases';
 import {largePreserve3DContext} from './fixtures/large-preserve-3d-context';
 import {perspectiveHorizon} from './fixtures/perspective-horizon';
-import {
-	depthEdges,
-	splitEdges,
-	preserve3dAxisAligned,
-	preserve3dRotated,
-} from './fixtures/preserve-3d';
+import {preserve3dAxisAligned, preserve3dRotated} from './fixtures/preserve-3d';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testImage} from './utils';
 
