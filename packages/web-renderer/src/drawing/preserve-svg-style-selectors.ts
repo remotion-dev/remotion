@@ -111,7 +111,9 @@ export const preserveSvgAttributeSelectors = ({
 		)
 			continue;
 		// Constructed sheets discard @import and do not expose writable @scope selectors.
-		if (hasExcludedSvgStyleAtRule(text)) continue;
+		// A synthetic viewport must never become a matching SVG ancestor.
+		// Header rewriting keeps the original at-rules and their declarations.
+		if (!wrapped && hasExcludedSvgStyleAtRule(text)) continue;
 		const sheet = new ownerWindow.CSSStyleSheet();
 		sheet.replaceSync(text);
 

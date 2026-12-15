@@ -423,7 +423,7 @@ export const viewportSelectors = {
 			<svg className="selector-root" width={96} height={96}>
 				<style>
 					{
-						'svg[width="96"][height="96"] > .dimension-box {fill: purple} svg > svg > rect { fill: red } svg svg > circle {fill: red}'
+						'@scope (.unused) {} svg[width="96"][height="96"] > .dimension-box {fill: purple} svg > svg > rect { fill: red } svg svg > circle {fill: red}'
 					}
 				</style>
 				<rect width={32} height={32} visibility="visible" fill="green" />
@@ -527,10 +527,20 @@ export const scopedVisibility = {
 		<AbsoluteFill className="scoped-wrap" style={{backgroundColor: 'white'}}>
 			<style>
 				{
-					'.scoped-root {visibility:hidden} @scope (.unrelated) { .scope-out {visibility:hidden !important} } @scope (.scoped-wrap) { .scope-above {visibility:hidden !important} } @scope (.scope-root) to (.scope-limit) { .scope-in, .scope-below {visibility:hidden !important} }'
+					'@scope (.scoped-wrap) { .only-source {visibility:hidden} } .scoped-root {visibility:hidden} @scope (.unrelated) { .scope-out {visibility:hidden !important} } @scope (.scoped-wrap) { .scope-above {visibility:hidden !important} } @scope (.scope-root) to (.scope-limit) { .scope-in, .scope-below {visibility:hidden !important} }'
 				}
 			</style>
 			<svg width={96} height={96} className="scoped-root">
+				<defs visibility="visible">
+					<rect
+						className="only-source"
+						id="source-scope"
+						width={21}
+						height={22}
+						fill="blue"
+					/>
+				</defs>
+				<use href="#source-scope" y={34} visibility="visible" />
 				<defs>
 					{['out', 'in', 'below', 'above'].map((name) => (
 						<g key={name} id={'scope-' + name} className="scope-root">

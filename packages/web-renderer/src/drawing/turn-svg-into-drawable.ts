@@ -528,6 +528,13 @@ const serializeDrawable = (
 	}
 
 	if (visibility?.has(svg)) {
+		const scopedRules = [...external, ...carried].filter((rule) => {
+			const Scope = svg.ownerDocument.defaultView!.CSSScopeRule;
+			if (!Scope) return false;
+			for (let parent = rule.parentRule; parent; parent = parent.parentRule)
+				if (parent instanceof Scope) return true;
+			return false;
+		});
 		const carriedVariables = carried.filter(({style}) =>
 			style.visibility.includes('var('),
 		);
@@ -644,6 +651,15 @@ const serializeDrawable = (
 				return;
 			}
 
+			// A scope above the definition may hide its source without reaching
+			// the instance. Keep the instance's inherited visibility in that case.
+			if (
+				template &&
+				!externalMatch &&
+				keyword !== inherited &&
+				matchesVisibility(scopedRules, element, false, () => true)
+			)
+				return;
 			if (keyword !== inherited || externalMatch || (template && unknown))
 				visibilityOverrides.set(i, keyword);
 		});
