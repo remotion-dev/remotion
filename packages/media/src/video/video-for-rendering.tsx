@@ -210,7 +210,8 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	const isStill = useContext(Internals.IsRenderingStillContext);
 	const {isInsideFreeze} = Internals.useTimelineContext();
 	const density = useContext(Internals.PixelDensityContext);
-	// Intrinsic canvas dimensions can affect layout when either axis is auto.
+	// Only optimize explicit lengths and percentages. With intrinsic sizing
+	// (e.g. max-content), shrinking the canvas also shrinks the next layout.
 	const stillScale =
 		isStill &&
 		// Frozen frames may be reused as their ancestors grow between captures.
@@ -218,10 +219,8 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 		!onVideoFrame &&
 		!onCanvasUpdated &&
 		effects.length === 0 &&
-		style.width &&
-		style.width !== 'auto' &&
-		style.height &&
-		style.height !== 'auto'
+		parseFloat(String(style.width)) > 0 &&
+		parseFloat(String(style.height)) > 0
 			? density
 			: null;
 	const durationInSeconds = getAudioRenderDuration({
