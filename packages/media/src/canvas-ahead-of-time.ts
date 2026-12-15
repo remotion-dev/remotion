@@ -1,4 +1,5 @@
 import type {VideoSample, VideoSampleSink, WrappedCanvas} from 'mediabunny';
+import type {EffectsOutputSize} from 'remotion';
 import {
 	makePreviewSampleResizer,
 	type PreviewFrameResize,
@@ -13,14 +14,17 @@ const BUFFER_SIZE = 3;
 const releaseCanvas = Symbol('releaseCanvas');
 const drawSample = Symbol('drawSample');
 const effectSource = Symbol('effectSource');
+const sampleSize = Symbol('sampleSize');
 
 type EffectSourceOptions = {
+	effectSize: EffectsOutputSize;
 	width: number;
 	height: number;
 	allowDirectSource: boolean;
 };
 
 type StableWrappedCanvas = WrappedCanvas & {
+	[sampleSize]: {width: number; height: number};
 	[releaseCanvas]: () => void;
 	[effectSource]: ((options: EffectSourceOptions) => CanvasImageSource) | null;
 	[drawSample]:
@@ -31,6 +35,10 @@ type StableWrappedCanvas = WrappedCanvas & {
 		  ) => void)
 		| null;
 };
+
+// Reading frame.canvas would allocate a canvas even for direct video sources.
+export const getStableFrameSize = (frame: WrappedCanvas) =>
+	(frame as Partial<StableWrappedCanvas>)[sampleSize] ?? frame.canvas;
 
 export const releaseStableFrame = (frame: WrappedCanvas | null) => {
 	(frame as Partial<StableWrappedCanvas> | null)?.[releaseCanvas]?.();
@@ -79,6 +87,7 @@ export const makeStableFramePool = () => {
 		let effectCanvas: OffscreenCanvas | null = null;
 		let retainedSource: CanvasImageSource | null = null;
 		const sampleFrame: StableWrappedCanvas = {
+			[sampleSize]: {width: frame.displayWidth, height: frame.displayHeight},
 			timestamp: frame.timestamp,
 			duration: frame.duration,
 			// Rotation and onVideoFrame can still request an owned canvas. Ordinary
@@ -112,8 +121,17 @@ export const makeStableFramePool = () => {
 
 				return sampleCanvas;
 			},
-			[effectSource]: ({width, height, allowDirectSource}) => {
+			[effectSource]: ({width, height, allowDirectSource, effectSize}) => {
 				if (width !== frame.displayWidth || height !== frame.displayHeight) {
+					// The capped frame already matches the effect grid. Avoid scaling it
+					// to the presentation canvas only to shrink it back in the effect chain.
+					if (
+						effectSize.width === frame.displayWidth &&
+						effectSize.height === frame.displayHeight
+					) {
+						return sampleFrame.canvas;
+					}
+
 					effectCanvas ??=
 						availableCanvases?.pop() ?? new OffscreenCanvas(width, height);
 					if (effectCanvas.width !== width) effectCanvas.width = width;

@@ -148,6 +148,7 @@ const extractFrameInternal = async ({
 
 		const keyframeBank = await mediaCache.keyframeManager.requestKeyframeBank({
 			videoSampleSink: video.sampleSink,
+			packetSink: video.packetSink,
 			timeResolution: video.timeResolution,
 			timestamp: timeInSeconds,
 			src,

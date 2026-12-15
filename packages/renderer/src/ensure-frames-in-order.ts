@@ -6,7 +6,6 @@ type Waiter = {
 
 export const ensureFramesInOrder = (framesToRender: number[]) => {
 	let [frameToStitch] = framesToRender;
-	const finalFrame = framesToRender[framesToRender.length - 1];
 
 	let waiters: Waiter[] = [];
 
@@ -35,13 +34,8 @@ export const ensureFramesInOrder = (framesToRender: number[]) => {
 		resolveWaiters();
 	};
 
-	const waitForFinish = async () => {
-		await waitForRightTimeOfFrameToBeInserted(finalFrame + 1);
-	};
-
 	return {
 		waitForRightTimeOfFrameToBeInserted,
 		setFrameToStitch,
-		waitForFinish,
 	};
 };

@@ -24,6 +24,7 @@ import {rememberActualMatroskaTimestamps} from './remember-actual-matroska-times
 type VideoSinks = {
 	sampleSink: VideoSampleSink;
 	isProRes: boolean;
+	packetSink: EncodedPacketSink;
 	timeResolution: number;
 };
 
@@ -193,6 +194,7 @@ export const makeSinks = ({
 			return {
 				sampleSink,
 				isProRes: (await videoTrack.getCodec()) === 'prores',
+				packetSink,
 				timeResolution: await videoTrack.getTimeResolution(),
 			};
 		};

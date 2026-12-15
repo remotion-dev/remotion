@@ -38,7 +38,9 @@ This changes as soon as a project can contain code of somebody else, for example
 
 ## Example: `template-sdk-starter`
 
-In [`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter), the preview is an iframe without a `sandbox` attribute, on the same origin as the editor. The storage of this origin holds the other projects of the user and the API key that the user enters in the AI agent panel. The code of an opened project can read both.
+In [`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter), the preview is an iframe without a `sandbox` attribute, on the same origin as the editor. The storage of this origin holds the other projects of the user, and the code of an opened project can read them.
+
+The API key that the user enters in the AI agent panel is kept in an `HttpOnly` cookie, and a route of the Next.js app adds it to the requests to the model provider. The code of a project cannot read the key, but it can send requests through that route. A static export of the template has no server and stores the key in `localStorage`, where the code of a project can read it.
 
 ## Isolating the preview
 

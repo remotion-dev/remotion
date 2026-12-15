@@ -1,4 +1,7 @@
-import {getEditorSequenceReorderSelection} from '@remotion/sdk';
+import {
+	areEditorSequenceNodesJsxSiblings,
+	getEditorSequenceReorderSelection,
+} from '@remotion/sdk';
 import type {ReorderSequencePosition} from '@remotion/studio-shared';
 import {useCallback, useContext, useEffect, useRef, useState} from 'react';
 import {Internals} from 'remotion';
@@ -9,7 +12,6 @@ import {isPointerSessionRelease} from '../../helpers/pointer-session';
 import {TIMELINE_PADDING} from '../../helpers/timeline-layout';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {reorderSequence} from '../reorder-sequence-api';
-import {areSequenceNodesJsxSiblings} from './are-sequence-nodes-jsx-siblings';
 import type {TimelineTrackWithDisplayGroup} from './timeline-display-groups';
 import {scrollableRef} from './timeline-refs';
 import {
@@ -204,7 +206,7 @@ export const useSeriesReorder = (
 						candidateNodePathInfo.numberOfSequencesWithThisNodePath !== 1 ||
 						sourceInfos.some(
 							(info) =>
-								!areSequenceNodesJsxSiblings(
+								!areEditorSequenceNodesJsxSiblings(
 									info.sequenceSubscriptionKey,
 									candidateNodePathInfo.sequenceSubscriptionKey,
 								),

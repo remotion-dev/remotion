@@ -18,7 +18,10 @@ import {
 	isPointerSessionRelease,
 	startCapturedPointerSession,
 } from './pointer-session';
-import {parseTranslateWithUnits, serializeTranslate} from './translate-value';
+import {
+	parseEditorTranslateWithUnits,
+	serializeEditorTranslate,
+} from './translate-value';
 
 export const editorTranslateFieldKey = 'style.translate';
 export const canvasOutlineDragThresholdPx = 4;
@@ -121,7 +124,9 @@ export const getCanvasOutlineTranslateDragStates = <
 			});
 		}
 
-		const parsed = parseTranslateWithUnits(String(effectiveValue ?? '0px 0px'));
+		const parsed = parseEditorTranslateWithUnits(
+			String(effectiveValue ?? '0px 0px'),
+		);
 		if (parsed === null || parsed[0].unit !== 'px' || parsed[1].unit !== 'px') {
 			return [];
 		}
@@ -155,7 +160,7 @@ export const getCanvasOutlineTranslateDragValues = ({
 	return new Map(
 		dragStates.map((dragState) => [
 			dragState.key,
-			serializeTranslate([
+			serializeEditorTranslate([
 				dragState.startX + deltaX,
 				dragState.startY + deltaY,
 				dragState.startZ,
@@ -211,7 +216,7 @@ export const getCanvasOutlineTranslateDragChanges = ({
 
 		const {propStatus} = dragState.target;
 		if (propStatus?.status === 'keyframed') {
-			const startValue = serializeTranslate([
+			const startValue = serializeEditorTranslate([
 				dragState.startX,
 				dragState.startY,
 				dragState.startZ,

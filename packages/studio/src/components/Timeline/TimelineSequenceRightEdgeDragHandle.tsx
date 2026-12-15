@@ -1,4 +1,9 @@
-import {EditorInternals} from '@remotion/sdk';
+import {
+	EditorInternals,
+	getEditorSequenceActions,
+	type TimelineSequenceTimingLimits,
+	type TimelineTrimLimitReason,
+} from '@remotion/sdk';
 import {stringifySequenceSubscriptionKey} from '@remotion/studio-shared';
 import React, {
 	useCallback,
@@ -8,7 +13,6 @@ import React, {
 	useState,
 } from 'react';
 import type {
-	CanUpdateSequencePropStatus,
 	CanUpdateSequencePropStatusKeyframed,
 	DragOverrideValue,
 	InteractivitySchema,
@@ -32,7 +36,10 @@ import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled'
 import {isPointerSessionRelease} from '../../helpers/pointer-session';
 import {startThresholdPointerSession} from '../../helpers/start-threshold-pointer-session';
 import {TIMELINE_PADDING} from '../../helpers/timeline-layout';
-import {getCachedMediaMetadata} from '../../helpers/use-media-metadata';
+import {
+	getCachedMediaDurationInSeconds,
+	getCachedMediaMetadata,
+} from '../../helpers/use-media-metadata';
 import {EditorSnappingContext} from '../../state/editor-snapping';
 import {createCanvasDragPreview} from '../canvas-drag-preview';
 import {
@@ -56,24 +63,12 @@ import {
 	type TimelineSequenceEffectKeyframeDragTarget,
 	type TimelineSequenceKeyframeDragTarget,
 } from './get-keyframed-sequence-drag-targets';
-import {getTimelineSequenceNaturalDuration} from './get-timeline-sequence-natural-duration';
-import {
-	getTransitionSeriesDurationLimits,
-	getTrimPlaybackRate,
-	getEffectiveSequenceTimingValues,
-	getTimelineSequenceTimingLimits,
-} from './get-timeline-sequence-timing-limits';
 import {getTimelineTransitionNeighbors} from './get-timeline-transition-neighbors';
 import {
 	TIMELINE_TRIM_HANDLE_WIDTH,
 	type getTimelineTrimHandleLayout,
 } from './get-timeline-trim-handle-layout';
 import {type SaveSequencePropChange} from './save-sequence-prop';
-import {
-	getTimelineTrimLimitReason,
-	getVisibleTimelineTrimLimitReason,
-	type TimelineTrimLimitReason,
-} from './timeline-trim-limit-reason';
 import {useTimelineKeyframeDragState} from './TimelineKeyframeDragState';
 import {
 	getTimelineSequenceSelectionKey,
@@ -91,7 +86,20 @@ import {
 } from './TimelineTrimTooltip';
 import {createTrackMove} from './track-drop';
 
-const {sortItemsByCommitOrder} = EditorInternals;
+const {
+	getEffectiveSequenceTimingValues,
+	getTimelineSequenceNaturalDuration,
+	getTimelineSequenceTimingLimits,
+	getTimelineTrimLimitReason,
+	getTransitionSeriesDurationLimits,
+	getTrimPlaybackRate,
+	getVisibleTimelineTrimLimitReason,
+	isCascadingSequence,
+	isSeriesSequence,
+	isTimelineSequenceDurationDraggable,
+	isTimelineSequenceLeftEdgeDraggable,
+	sortItemsByCommitOrder,
+} = EditorInternals;
 
 const timelineSequenceEdgeDragThresholdPx = 4;
 export const timelineSequenceFromDragSnapThresholdPx = 10;
@@ -279,9 +287,7 @@ export type TimelineSequenceLeftEdgeDragTarget = {
 		readonly adjustDuration: boolean;
 		readonly requiresExplicitDuration: boolean;
 	} | null;
-	readonly timingLimits: ReturnType<
-		typeof getTimelineSequenceTimingLimits
-	> | null;
+	readonly timingLimits: TimelineSequenceTimingLimits | null;
 	readonly schema: InteractivitySchema;
 };
 
@@ -417,53 +423,6 @@ const canUpdateTrimBefore = ({
 	return status === 'static';
 };
 
-export const isTransitionSeriesSequence = (sequence: TSequence) =>
-	sequence.controls?.componentIdentity ===
-	'dev.remotion.transitions.TransitionSeries.Sequence';
-
-const isSeriesSequence = (sequence: TSequence) =>
-	sequence.controls?.componentIdentity ===
-	'dev.remotion.remotion.Series.Sequence';
-
-export const isCascadingSequence = (sequence: TSequence) =>
-	isSeriesSequence(sequence) || isTransitionSeriesSequence(sequence);
-
-export const isTimelineSequenceDurationDraggable = (sequence: TSequence) => {
-	const isInteractiveCascadingSequence = isCascadingSequence(sequence);
-	if (sequence.loopDisplay || sequence.timelineTrack?.role === 'track') {
-		return false;
-	}
-
-	return (
-		(sequence.type === 'sequence' ||
-			sequence.type === 'image' ||
-			sequence.type === 'audio' ||
-			sequence.type === 'video') &&
-		(!sequence.isInsideSeries || isInteractiveCascadingSequence) &&
-		Boolean(sequence.controls)
-	);
-};
-
-export const canResizeTimelineSequenceDuration = ({
-	status,
-}: {
-	readonly status: CanUpdateSequencePropStatus | undefined;
-}) => {
-	return status?.status === 'static';
-};
-
-export const isTimelineSequenceLeftEdgeDraggable = (sequence: TSequence) => {
-	return (
-		sequence.timelineTrack?.role !== 'track' &&
-		(!sequence.isInsideSeries || isCascadingSequence(sequence)) &&
-		Boolean(sequence.controls) &&
-		(sequence.type === 'sequence' ||
-			sequence.type === 'image' ||
-			sequence.type === 'audio' ||
-			sequence.type === 'video')
-	);
-};
-
 export const getTimelineSequenceEndField = ({
 	sequence,
 	runtimeValues,
@@ -485,14 +444,6 @@ export const getTimelineSequenceEndFieldValue = ({
 	readonly durationInFrames: number;
 }) => {
 	return durationInFrames * endField.playbackRate;
-};
-
-const isFromDraggableSequence = (sequence: TSequence) => {
-	return (
-		!sequence.isInsideSeries &&
-		sequence.timelineTrack?.role !== 'track' &&
-		Boolean(sequence.controls)
-	);
 };
 
 export const getTimelineSequenceDurationDragValue = ({
@@ -1058,16 +1009,24 @@ export const getTimelineSequenceDurationDragTargets = ({
 		const originalSequence = track
 			? sequences.find((sequence) => sequence.id === track.sequence.id)
 			: null;
-		if (
-			!track ||
-			!track.nodePathInfo ||
-			!originalSequence ||
-			!isTimelineSequenceDurationDraggable(originalSequence)
-		) {
+		if (!track || !track.nodePathInfo || !originalSequence) {
 			return null;
 		}
 
 		const nodePath = track.nodePathInfo.sequenceSubscriptionKey;
+		if (
+			!getEditorSequenceActions({
+				track: {
+					sequence: originalSequence,
+					nodePathInfo: track.nodePathInfo,
+				},
+				propStatuses:
+					Internals.getPropStatusesCtx(propStatuses, nodePath) ?? null,
+			}).canTrimEnd
+		) {
+			return null;
+		}
+
 		const {controls} = originalSequence;
 		if (!controls) {
 			return null;
@@ -1081,17 +1040,6 @@ export const getTimelineSequenceDurationDragTargets = ({
 					Internals.getPropStatusesCtx(propStatuses, nodePath) ?? null,
 			}),
 		});
-		const durationStatus = Internals.getPropStatusesCtx(
-			propStatuses,
-			nodePath,
-		)?.[endField.fieldKey];
-		if (
-			!canResizeTimelineSequenceDuration({
-				status: durationStatus,
-			})
-		) {
-			return null;
-		}
 
 		const key = stringifySequenceSubscriptionKey(nodePath);
 		if (!targets.has(key)) {
@@ -1113,6 +1061,7 @@ export const getTimelineSequenceDurationDragTargets = ({
 			}
 
 			const timingLimits = getTimelineSequenceTimingLimits({
+				getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
 				propStatuses,
 				movingSequenceIds: null,
 				track,
@@ -1346,19 +1295,23 @@ export const getTimelineSequenceLeftEdgeDragTargets = ({
 			}
 		}
 
-		const positionField = isCascadingSequence(originalSequence) ? null : 'from';
 		if (
-			(!ripplePrevious &&
-				!trimBeforeOnly &&
-				positionField === 'from' &&
-				!canUpdateFrom({propStatuses, nodePath})) ||
-			(!ripplePrevious &&
-				!trimBeforeOnly &&
-				!canUpdateDurationInFrames({propStatuses, nodePath})) ||
-			(!ripplePrevious && !canUpdateTrimBefore({propStatuses, nodePath}))
+			!ripplePrevious &&
+			!(trimBeforeOnly
+				? canUpdateTrimBefore({propStatuses, nodePath})
+				: getEditorSequenceActions({
+						track: {
+							sequence: originalSequence,
+							nodePathInfo: track.nodePathInfo,
+						},
+						propStatuses:
+							Internals.getPropStatusesCtx(propStatuses, nodePath) ?? null,
+					}).canTrimStart)
 		) {
 			return null;
 		}
+
+		const positionField = isCascadingSequence(originalSequence) ? null : 'from';
 
 		const {controls} = originalSequence;
 		if (!controls) {
@@ -1405,6 +1358,7 @@ export const getTimelineSequenceLeftEdgeDragTargets = ({
 						track.keyframePlaybackRate
 					: 0;
 			const timingLimits = getTimelineSequenceTimingLimits({
+				getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
 				propStatuses,
 				movingSequenceIds: null,
 				track,
@@ -1682,6 +1636,7 @@ export const getTimelineSequenceRollingEditTargets = ({
 				rollingDuration: incoming,
 				sourceOnlyLimits: null,
 				timingLimits: getTimelineSequenceTimingLimits({
+					getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
 					track: next,
 					tracks,
 					sequences,
@@ -1775,6 +1730,7 @@ export const getTimelineSequenceRollingEditTargets = ({
 		rightTrack.sequence.id,
 	]);
 	const leftLimits = getTimelineSequenceTimingLimits({
+		getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
 		track: leftTrack,
 		tracks,
 		sequences,
@@ -1822,6 +1778,7 @@ export const getTimelineSequenceRollingEditTargets = ({
 				),
 			},
 			timingLimits: getTimelineSequenceTimingLimits({
+				getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
 				track: rightTrack,
 				tracks,
 				sequences,
@@ -1890,6 +1847,7 @@ export const getTimelineSequenceFromDragTargets = ({
 
 		return [
 			{
+				nodePathInfo: track.nodePathInfo,
 				nodePath: track.nodePathInfo.sequenceSubscriptionKey,
 				originalSequence,
 				initialTimelineStart: track.cascadedStart,
@@ -1921,15 +1879,18 @@ export const getTimelineSequenceFromDragTargets = ({
 	const includedKeyframeNodePaths = new Set<string>();
 
 	for (const {
+		nodePathInfo,
 		nodePath,
 		originalSequence,
 		initialTimelineStart,
 	} of sequencesWithoutSelectedAncestors) {
-		if (!isFromDraggableSequence(originalSequence)) {
-			return null;
-		}
-
-		if (!canUpdateFrom({propStatuses, nodePath})) {
+		if (
+			!getEditorSequenceActions({
+				track: {sequence: originalSequence, nodePathInfo},
+				propStatuses:
+					Internals.getPropStatusesCtx(propStatuses, nodePath) ?? null,
+			}).canMove
+		) {
 			return null;
 		}
 
@@ -1989,6 +1950,7 @@ export const getTimelineSequenceFromDragTargets = ({
 			)!;
 			const parentPlaybackRate = track.keyframePlaybackRate;
 			const timingLimits = getTimelineSequenceTimingLimits({
+				getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
 				propStatuses,
 				track,
 				tracks,

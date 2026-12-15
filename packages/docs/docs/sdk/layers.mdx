@@ -87,28 +87,42 @@ Several layers can come from one JSX element, for example from a `.map()` loop. 
 
 ## Which actions a layer allows
 
-The SDK reports no flags such as "movable" or "trimmable". Derive them from the track:
+[`getEditorSequenceActions()`](/docs/sdk/get-editor-sequence-actions) reports whether a layer can be moved in time, trimmed, duplicated, deleted and reordered.
 
-| Condition                                                             | Meaning                                                             |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `track.nodePathInfo` is `null`                                        | The layer is not linked to its source code. No codemod can edit it. |
-| `track.sequence.controls` is `null`                                   | The layer has no editable props.                                    |
-| `from` and `durationInFrames` are in `track.sequence.controls.schema` | The layer can be moved in time and trimmed.                         |
-| `track.nodePathInfo.supportsEffects` is `true`                        | [Effects](/docs/effects) can be added to the layer.                 |
+```ts twoslash title="layer-actions.ts"
+// @moduleResolution: bundler
+import type {CanUpdateSequencePropSource} from 'remotion';
+import type {TimelineTrackData} from '@remotion/sdk';
+declare const track: TimelineTrackData;
+declare const propStatuses: Record<string, CanUpdateSequencePropSource> | null;
+// ---cut---
+import {getEditorSequenceActions} from '@remotion/sdk';
+
+const {canMove, canTrimStart, canTrimEnd} = getEditorSequenceActions({track, propStatuses});
+```
+
+Other conditions are read from the track:
+
+| Condition                                      | Meaning                                                             |
+| ---------------------------------------------- | ------------------------------------------------------------------- |
+| `track.nodePathInfo` is `null`                 | The layer is not linked to its source code. No codemod can edit it. |
+| `track.sequence.controls` is `null`            | The layer has no editable props.                                    |
+| `track.nodePathInfo.supportsEffects` is `true` | [Effects](/docs/effects) can be added to the layer.                 |
 
 A codemod throws and leaves the project unchanged if an edit is not possible in the source code.
 
 ## Reordering layers
 
-Reordering layers moves their JSX elements in the source code. Three functions take part:
+Reordering layers moves their JSX elements in the source code. Four functions take part:
 
 | Step                                                                                                                             | Function                                                                                            |
 | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | Find the layers that move when a drag starts: the selection if the dragged layer is part of it, otherwise only the dragged layer | [`getEditorSequenceReorderSelection()`](/docs/sdk/get-editor-sequence-reorder-selection)            |
+| Check that a drop target is a JSX sibling of the layers that move                                                                | [`areEditorSequenceNodesJsxSiblings()`](/docs/sdk/are-editor-sequence-nodes-jsx-siblings)           |
 | Find where the layers land among their siblings                                                                                  | [`getEditorSequenceReorderInsertionIndex()`](/docs/sdk/get-editor-sequence-reorder-insertion-index) |
 | Move the JSX elements                                                                                                            | [`reorderNodes()`](/docs/codemods/reorder-nodes)                                                    |
 
-The SDK does not list the places where a layer can be dropped. `reorderNodes()` throws for a target that is not valid. To place a layer before or after another one, both have to be siblings in the same file.
+The SDK does not list the places where a layer can be dropped. `reorderNodes()` throws for a target that is not valid. To place a layer before or after another one, both have to be siblings in the same file, which [`areEditorSequenceNodesJsxSiblings()`](/docs/sdk/are-editor-sequence-nodes-jsx-siblings) checks.
 
 Moving a layer in time is not a reorder. It changes the `from` prop, see [Turning changes into code](/docs/sdk/applying-changes).
 

@@ -41,7 +41,7 @@ test('Player distinguishes playback catch-up while buffering from explicit seeks
 			component={Composition}
 			compositionWidth={320}
 			compositionHeight={180}
-			durationInFrames={300}
+			durationInFrames={450}
 			fps={30}
 			numberOfSharedAudioTags={0}
 		/>,
@@ -58,17 +58,17 @@ test('Player distinguishes playback catch-up while buffering from explicit seeks
 		await waitFor(() => draws > before && !timeline!.isBuffering());
 		expect(findLargestCanvas(container).toDataURL()).not.toBe(target);
 
-		// A forward jump while playback is running is navigation, not catch-up.
+		// Frame 360 is after the next keyframe at 11.917s, so the seek can skip decoding.
 		ref.current!.play();
 		await waitFor(() => ref.current!.isPlaying() && !timeline!.isBuffering());
 		const revisionBeforeForwardSeek = timeline!.seek!.revision.current;
 		const configuredBeforeForwardSeek = configurations.mock.calls.length;
 		before = draws;
-		ref.current!.seekTo(240);
+		ref.current!.seekTo(360);
 		await waitFor(
 			() =>
 				draws > before &&
-				ref.current!.getCurrentFrame() >= 240 &&
+				ref.current!.getCurrentFrame() >= 360 &&
 				!timeline!.isBuffering(),
 		);
 		expect(timeline!.seek!.revision.current).toBe(
@@ -103,9 +103,9 @@ test('Player distinguishes playback catch-up while buffering from explicit seeks
 
 		// The same playing/buffering state, but now a deliberate distant seek.
 		before = draws;
-		ref.current!.seekTo(240);
+		ref.current!.seekTo(360);
 		await waitFor(
-			() => draws > before && ref.current!.getCurrentFrame() === 240,
+			() => draws > before && ref.current!.getCurrentFrame() === 360,
 		);
 		expect(configurations.mock.calls.length).toBeGreaterThan(
 			configuredBeforeCatchup,

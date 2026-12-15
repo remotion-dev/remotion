@@ -7,8 +7,9 @@ import {
 } from './fixtures/text-decoration-length';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
-// Every case is a cell of one grid composition, so each frame needs one
-// capture/render per declaration style. Mismatches are attributed per cell.
+// Every case and frame is a cell of one grid composition, so the whole matrix
+// needs one capture/render per declaration style. Mismatches are attributed per
+// cell.
 const mismatchedCells = async (math: Blob, px: Blob) => {
 	const {diff, mismatchedPixels} = await compareNativePixels(math, px);
 	const bitmap = await createImageBitmap(diff);
@@ -36,37 +37,34 @@ const mismatchedCells = async (math: Blob, px: Blob) => {
 		: [...cells, `outside cells: ${mismatchedPixels - attributed}px`];
 };
 
-test.for([0, 1])(
-	'resolves decoration thicknesses like their pixel declarations at frame %i',
-	async (frame) => {
-		const {fixture, reference} = textDecorationLengthGrid;
-		const nativeRelative = await captureNativeReference(fixture, frame, {
-			omitBackground: false,
-		});
-		const nativeAbsolute = await captureNativeReference(reference, frame, {
-			omitBackground: false,
-		});
-		expect(
-			await mismatchedCells(nativeRelative, nativeAbsolute),
-			'native cells differing from their px declaration',
-		).toEqual([]);
-		const render = async (composition: typeof fixture) =>
-			(
-				await renderStillOnWeb({
-					composition,
-					frame,
-					inputProps: {},
-					licenseKey: 'free-license',
-					allowHtmlInCanvas: false,
-				})
-			).blob({format: 'png'});
-		// This checks declaration equivalence. Native text raster parity remains
-		// separately tracked; the existing painter approximates line placement.
-		const relative = await render(fixture);
-		const absolute = await render(reference);
-		expect(
-			await mismatchedCells(relative, absolute),
-			'rendered cells differing from their px declaration',
-		).toEqual([]);
-	},
-);
+test('resolves decoration thicknesses like their pixel declarations', async () => {
+	const {fixture, reference} = textDecorationLengthGrid;
+	const nativeRelative = await captureNativeReference(fixture, 0, {
+		omitBackground: false,
+	});
+	const nativeAbsolute = await captureNativeReference(reference, 0, {
+		omitBackground: false,
+	});
+	expect(
+		await mismatchedCells(nativeRelative, nativeAbsolute),
+		'native cells differing from their px declaration',
+	).toEqual([]);
+	const render = async (composition: typeof fixture) =>
+		(
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	// This checks declaration equivalence. Native text raster parity remains
+	// separately tracked; the existing painter approximates line placement.
+	const relative = await render(fixture);
+	const absolute = await render(reference);
+	expect(
+		await mismatchedCells(relative, absolute),
+		'rendered cells differing from their px declaration',
+	).toEqual([]);
+});

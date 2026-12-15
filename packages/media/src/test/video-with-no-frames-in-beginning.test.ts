@@ -62,28 +62,25 @@ test('in preview, should properly buffer and draw frames', async (t) => {
 	});
 	await manager.seek({
 		newTime: 0.03,
-		continuousPlayback: null,
+		continuousPlayback: false,
 		nonce: nonceManager.createAsyncOperation(),
 		fps: 30,
-		playbackRate: 1,
 		isPlaying: false,
 		seekRevision: 0,
 	});
 	await manager.seek({
 		newTime: 1,
-		continuousPlayback: null,
+		continuousPlayback: false,
 		nonce: nonceManager.createAsyncOperation(),
 		fps: 30,
-		playbackRate: 1,
 		isPlaying: false,
 		seekRevision: 0,
 	});
 	await manager.seek({
 		newTime: 2,
-		continuousPlayback: null,
+		continuousPlayback: false,
 		nonce: nonceManager.createAsyncOperation(),
 		fps: 30,
-		playbackRate: 1,
 		isPlaying: false,
 		seekRevision: 0,
 	});
@@ -93,16 +90,15 @@ test('in preview, should properly buffer and draw frames', async (t) => {
 
 	await manager.seek({
 		newTime: 4.5,
-		continuousPlayback: null,
+		continuousPlayback: false,
 		nonce: nonceManager.createAsyncOperation(),
 		fps: 30,
-		playbackRate: 1,
 		isPlaying: false,
 		seekRevision: 0,
 	});
 
-	const iteratorsCreated2 = manager.getVideoIteratorsCreated();
-	expect(iteratorsCreated2).toBe(2);
+	// The 4.5s seek still uses the first keyframe, which starts at 4.045s.
+	expect(manager.getVideoIteratorsCreated()).toBe(1);
 
 	manager.destroy();
 });

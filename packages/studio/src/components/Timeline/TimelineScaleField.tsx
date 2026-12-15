@@ -1,9 +1,9 @@
+import {parseEditorScale, serializeEditorScale} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo, useRef, useState} from 'react';
 import type {
 	CanUpdateSequencePropStatusStatic,
 	SequencePropsSubscriptionKey,
 } from 'remotion';
-import {NoReactInternals} from 'remotion/no-react';
 import {CURRENT_COLOR_LOWERCASE, LIGHT_COLOR} from '../../helpers/colors';
 import type {
 	SchemaFieldInfo,
@@ -177,7 +177,7 @@ export const TimelineScaleField: React.FC<{
 	const transform3DMode = useContext(Transform3DModeContext);
 
 	const [codeX, codeY, codeZ] = useMemo(
-		() => NoReactInternals.parseScaleValue(effectiveValue),
+		() => parseEditorScale(effectiveValue),
 		[effectiveValue],
 	);
 	const show3D = transform3DMode || codeZ !== 1;
@@ -221,7 +221,7 @@ export const TimelineScaleField: React.FC<{
 
 	const serialize = useCallback(
 		(x: number, y: number, z = dragZ ?? codeZ) => {
-			return NoReactInternals.serializeScaleValue([x, y, z]);
+			return serializeEditorScale([x, y, z]);
 		},
 		[codeZ, dragZ],
 	);
