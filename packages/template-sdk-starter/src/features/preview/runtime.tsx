@@ -1,4 +1,5 @@
 import {
+  BrowserBundleReloadRequiredError,
   createBrowserBundleRuntime,
   type BrowserComposition,
 } from "@remotion/browser-bundler/runtime";
@@ -540,6 +541,12 @@ export const startPreview = (hub: MessageHub) => {
         bundleApplied = true;
         const { selection } = store.getState();
         if (selection) await resolveSelection(selection);
+      } catch (error) {
+        if (error instanceof BrowserBundleReloadRequiredError) {
+          return "reload";
+        }
+
+        throw error;
       } finally {
         window.removeEventListener(
           Internals.REACT_REFRESH_STARTED_EVENT,

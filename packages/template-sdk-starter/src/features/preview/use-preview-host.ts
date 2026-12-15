@@ -1,7 +1,7 @@
 "use client";
 
 import type { EditorSequencePropChange } from "@remotion/sdk";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { BASE_PATH } from "../../lib/base-path";
 import {
   CONNECT_MESSAGE,
@@ -32,6 +32,7 @@ export const usePreviewHost = ({
   onKeyDown: (event: PreviewKeyEvent) => void;
   onChangeCommitted: (changes: readonly EditorSequencePropChange[]) => void;
 }) => {
+  const [generation, reloadPreview] = useReducer((n: number) => n + 1, 0);
   const [host, setHost] = useState<PreviewHost | null>(null);
   const [error, setError] = useState<string | null>(null);
   const onErrorRef = useRef(onError);
@@ -129,9 +130,8 @@ export const usePreviewHost = ({
       iframe.removeEventListener("error", onIframeError);
       pending?.dispose();
       setHost(null);
-      iframe.src = "about:blank";
     };
-  }, [iframeRef, previewOrigin]);
+  }, [iframeRef, previewOrigin, generation]);
 
-  return { host, error };
+  return { host, error, reloadPreview };
 };

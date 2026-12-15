@@ -167,7 +167,11 @@ export const Editor: React.FC<{
     [],
   );
 
-  const { host, error: hostError } = usePreviewHost({
+  const {
+    host,
+    error: hostError,
+    reloadPreview,
+  } = usePreviewHost({
     iframeRef,
     previewOrigin,
     onError: onPreviewError,
@@ -304,6 +308,7 @@ export const Editor: React.FC<{
 
   useCompiler({
     host,
+    reloadPreview,
     files: state.files,
     sourceRevision: state.sourceRevision,
     entryPoint,

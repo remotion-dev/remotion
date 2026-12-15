@@ -35,6 +35,7 @@ const sameSelection = (
 
 export const useCompiler = ({
   host,
+  reloadPreview,
   files,
   sourceRevision,
   entryPoint,
@@ -42,6 +43,7 @@ export const useCompiler = ({
   dispatch,
 }: {
   host: PreviewHost | null;
+  reloadPreview: () => void;
   files: ProjectFiles;
   sourceRevision: number;
   entryPoint: string;
@@ -138,7 +140,21 @@ export const useCompiler = ({
           dispatch({ type: "set-runtime-error", message: null });
           // Newer edits may be queued, but every compiled bundle must be
           // applied because the next Fast Refresh update builds on it.
-          await host.applyBundle(bundle, getSourceVersion(nextFiles));
+          const result = await host.applyBundle(
+            bundle,
+            getSourceVersion(nextFiles),
+          );
+          if (session.disposed) {
+            return;
+          }
+
+          if (result === "reload") {
+            // The replacement host compiles the latest files in a fresh session.
+            session.disposed = true;
+            reloadPreview();
+            return;
+          }
+
           session.hasBundle = true;
           dispatch({ type: "set-applied-files", files: nextFiles });
           const desired = selectionRef.current;
@@ -184,7 +200,7 @@ export const useCompiler = ({
         }
       });
     },
-    [dispatch, entryPoint, host],
+    [dispatch, entryPoint, host, reloadPreview],
   );
 
   useEffect(() => {

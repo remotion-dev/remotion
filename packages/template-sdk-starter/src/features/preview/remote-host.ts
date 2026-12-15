@@ -272,7 +272,11 @@ export const createRemotePreviewHost = ({
         });
       }
 
-      await request({ method: "apply-bundle", bundle, version }, null).result;
+      const result = await request(
+        { method: "apply-bundle", bundle, version },
+        null,
+      ).result;
+      return result === "reload" ? "reload" : "applied";
     },
     selectComposition: async (selection) => {
       const composition = parsePreviewComposition(

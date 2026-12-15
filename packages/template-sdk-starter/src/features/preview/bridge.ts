@@ -146,8 +146,11 @@ export type PreviewPropStatuses = Record<
 export type PreviewHost = {
   readonly controller: EditorController;
   readonly sourceVersions: Omit<SourceVersionTracker, "setMounted">;
-  /** Resolves once the preview shows the bundle, compiled from `version`. */
-  applyBundle: (bundle: BrowserBundle, version: SourceVersion) => Promise<void>;
+  /** Returns "reload" if the bundle needs a fresh preview document. */
+  applyBundle: (
+    bundle: BrowserBundle,
+    version: SourceVersion,
+  ) => Promise<"applied" | "reload">;
   selectComposition: (
     selection: PreviewCompositionSelection,
   ) => Promise<PreviewComposition>;
