@@ -26,6 +26,7 @@ export const canApplyOpacityToFill = (
 	style.borderRadius === '0px' &&
 	style.borderWidth === '0px' &&
 	style.boxShadow === 'none' &&
+	style.outlineStyle === 'none' &&
 	style.clipPath === 'none' &&
 	style.backdropFilter === 'none' &&
 	style.willChange === 'auto';

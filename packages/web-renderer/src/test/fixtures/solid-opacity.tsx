@@ -104,3 +104,57 @@ export const opacityGroup = {
 		</AbsoluteFill>
 	),
 } as const;
+
+export const clippedFill = {
+	id: 'clipped-fill',
+	width: 96,
+	height: 48,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<div
+				style={{
+					position: 'absolute',
+					width: 48,
+					height: 48,
+					opacity: 0.4,
+					backgroundColor: 'blue',
+					overflow: 'hidden',
+				}}
+			/>
+			<div
+				style={{
+					position: 'absolute',
+					left: 48,
+					width: 48,
+					height: 48,
+					backgroundColor: 'red',
+				}}
+			/>
+		</AbsoluteFill>
+	),
+} as const;
+
+export const outlinedFill = {
+	id: 'outlined-fill',
+	width: 96,
+	height: 48,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<div
+				style={{
+					position: 'absolute',
+					width: 96,
+					height: 48,
+					opacity: 0.4,
+					backgroundColor: 'red',
+					outline: '10px solid blue',
+					outlineOffset: -10,
+				}}
+			/>
+		</AbsoluteFill>
+	),
+} as const;

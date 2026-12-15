@@ -511,6 +511,13 @@ export const processNode = async ({
 		hidden: isHiddenInComposition(element, rootElement, computedStyle),
 	});
 
+	// A leaf has no children to visit. Unwind overflow clips first, since
+	// their saved canvas state includes the reduced globalAlpha.
+	if (applyOpacityToFill) {
+		cleanupAfterChildren?.();
+		return {type: 'skip-children'};
+	}
+
 	if (
 		element instanceof HTMLCanvasElement &&
 		(element as HTMLCanvasElement & {layoutSubtree?: boolean}).layoutSubtree ===

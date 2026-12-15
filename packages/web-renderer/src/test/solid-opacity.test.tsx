@@ -1,10 +1,15 @@
 import {expect, test} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
-import {solidOpacity, opacityGroup} from './fixtures/solid-opacity';
+import {
+	solidOpacity,
+	opacityGroup,
+	clippedFill,
+	outlinedFill,
+} from './fixtures/solid-opacity';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
-test.for([opacityGroup, solidOpacity])(
+test.for([opacityGroup, solidOpacity, clippedFill, outlinedFill])(
 	'matches native opacity for $id',
 	async (composition, t) => {
 		// The fractional alpha grid depends on Chromium's canvas rounding.
