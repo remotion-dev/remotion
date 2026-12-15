@@ -133,6 +133,9 @@ const collectVisibilitySelectors = (
 	}
 
 	for (const rule of source) {
+		// Starting styles seed transitions and do not participate in the resting cascade.
+		if (view.CSSStartingStyleRule && rule instanceof view.CSSStartingStyleRule)
+			continue;
 		if (view.CSSNamespaceRule && rule instanceof view.CSSNamespaceRule) {
 			// matches() cannot resolve prefixes from this sheet.
 			requireProbe();
@@ -373,6 +376,13 @@ const tracksVisibility = ({
 	const previous = [...root.adoptedStyleSheets];
 	root.adoptedStyleSheets = [...previous, sheet];
 	try {
+		// A parent with inline !important can defeat the probe itself. In that
+		// case a matching child value is not evidence of a local declaration.
+		if (
+			property === 'visibility' &&
+			getComputedStyle(source).visibility !== marker
+		)
+			return null;
 		if (getComputedStyle(element).visibility !== marker) return false;
 		if (!expression) return true;
 		// Two matching declarations can depend on the same variable. Compare
@@ -645,7 +655,7 @@ const serializeDrawable = (
 					source: element.parentElement,
 					property: 'visibility',
 					expression: null,
-				})
+				}) !== false
 			) {
 				visibilityOverrides.set(i, 'inherit');
 				return;

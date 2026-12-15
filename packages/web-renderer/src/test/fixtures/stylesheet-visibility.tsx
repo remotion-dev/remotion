@@ -671,6 +671,14 @@ export const opaqueStylesheet = {
 						}}
 					/>
 				</defs>
+				<defs
+					ref={(node) => {
+						node?.style.setProperty('visibility', 'visible', 'important');
+					}}
+				>
+					<rect id="locked-parent" width={24} height={24} fill="red" />
+				</defs>
+				<use href="#locked-parent" y={32} />
 				<use href="#opaque-show" />
 				<use href="#opaque-inherit" x={32} />
 				<use
@@ -690,7 +698,7 @@ export const nestedVisibility = {
 		<AbsoluteFill style={{backgroundColor: 'white'}}>
 			<style>
 				{
-					'.nested-root {visibility:hidden} .reset-icon {all:initial} .nested-icon { & > rect {visibility:visible} }'
+					'@starting-style { .enter-icon { visibility:hidden !important } } .nested-root {visibility:hidden} .reset-icon {all:initial} .nested-icon { & > rect {visibility:visible} }'
 				}
 			</style>
 			<svg width={96} height={96} className="nested-root">
@@ -705,6 +713,24 @@ export const nestedVisibility = {
 						<rect width={24} height={24} fill="red" />
 					</g>
 				</defs>
+				<defs>
+					<rect
+						className="enter-icon"
+						id="enter-icon"
+						width={24}
+						height={24}
+						fill="green"
+						style={{
+							visibility:
+								'var(--show,hidden)' as React.CSSProperties['visibility'],
+						}}
+					/>
+				</defs>
+				<use
+					href="#enter-icon"
+					y={70}
+					style={{'--show': 'visible'} as React.CSSProperties}
+				/>
 				<use href="#reset-shape" />
 				<use href="#nested-shape" x={32} />
 				<use href="#hidden-shape" x={64} />
