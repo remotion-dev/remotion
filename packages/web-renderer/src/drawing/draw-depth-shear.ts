@@ -4,13 +4,13 @@ import {isColorTransparent} from './get-background-fill';
 // leaves the screen-space rectangle unchanged.
 export const drawDepthShear = ({
 	context,
-	splitParent,
+	splitAcrossPaint,
 	matrix,
 	rect,
 	style,
 	scale,
 }: {
-	splitParent: Element | null;
+	splitAcrossPaint: boolean;
 	context: OffscreenCanvasRenderingContext2D;
 	matrix: DOMMatrix;
 	rect: DOMRect;
@@ -34,12 +34,7 @@ export const drawDepthShear = ({
 	// split across a painted plane. A transparent root alone does not
 	// supply that plane, even though traversal still splits its children.
 	const opaque = style.backgroundColor.startsWith('rgb(');
-	if (
-		opaque &&
-		(!splitParent ||
-			!getComputedStyle(splitParent).backgroundColor.startsWith('rgb('))
-	)
-		return false;
+	if (opaque && !splitAcrossPaint) return false;
 	if (
 		(!opaque && !style.backgroundColor.startsWith('rgba(')) ||
 		isColorTransparent(style.backgroundColor) ||

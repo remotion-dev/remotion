@@ -119,6 +119,26 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 			/>
 		</div>
 	),
+	'opaque plane crossing an earlier sibling': (
+		<div style={preserve3d}>
+			<div style={box('red', {})} />
+			<div
+				style={box('blue', {
+					transform: 'matrix3d(1,0,0,0,0,1,0.02,0,0,0,1,0,0,0,0,1)',
+				})}
+			/>
+		</div>
+	),
+	'opaque plane before a sibling in paint order': (
+		<div style={preserve3d}>
+			<div style={box('red', {zIndex: 1})} />
+			<div
+				style={box('blue', {
+					transform: 'matrix3d(1,0,0,0,0,1,0.02,0,0,0,1,0,0,0,0,1)',
+				})}
+			/>
+		</div>
+	),
 	'opaque plane crossing a transparent parent': (
 		<div style={preserve3d}>
 			<div

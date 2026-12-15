@@ -2,7 +2,9 @@ import {
 	calculateTransforms,
 	type TransformStyleCache,
 } from './drawing/calculate-transforms';
+import {isColorTransparent} from './drawing/get-background-fill';
 import {createsStackingContext, preserves3d} from './drawing/isolation';
+import {isHiddenInComposition} from './drawing/process-node';
 import {
 	sortPlanes,
 	splitPolygon,
@@ -31,10 +33,11 @@ export function skipToNextNonDescendant(
 	return false;
 }
 
-type Fragment = {node: Node; ownBoxOnly: boolean};
+type Fragment = {node: Node; ownBoxOnly: boolean; paintedBackdrop?: boolean};
 
 export const createPaintOrderTraversal = ({
 	treeWalker,
+	parentRect,
 	rootElement,
 	acceptNode,
 	onlyBackgroundClipText,
@@ -42,6 +45,7 @@ export const createPaintOrderTraversal = ({
 	isolatedElements,
 }: {
 	treeWalker: TreeWalker;
+	parentRect: DOMRect;
 	rootElement: HTMLElement | SVGElement;
 	acceptNode: (node: Node) => number;
 	onlyBackgroundClipText: boolean;
@@ -191,12 +195,67 @@ export const createPaintOrderTraversal = ({
 	};
 
 	const contexts: {root: Node; planes: Plane<Fragment>[]; index: number}[] = [];
-	let enteredPlane: {root: Node; clip: ClipLine[]} | null = null;
+	let enteredPlane: {
+		root: Node;
+		clip: ClipLine[];
+		paintedBackdrop: boolean;
+	} | null = null;
 	const enterPlane = () => {
 		const context = contexts[contexts.length - 1];
 		const plane = context.planes[context.index];
 		treeWalker.currentNode = plane.item.node;
-		enteredPlane = {root: context.root, clip: plane.clip};
+		enteredPlane = {
+			root: context.root,
+			clip: plane.clip,
+			paintedBackdrop: plane.item.paintedBackdrop === true,
+		};
+	};
+
+	// The transparent root still partitions its children. Only expand a
+	// split solid quad if an earlier flat plane contributed paint. Use
+	// paint order here, before the fragments move into depth order.
+	const markPaintedBackdrops = (planes: Plane<Fragment>[]) => {
+		const root = planes[0];
+		const depth = root.polygon[0]?.[2];
+		let painted = false;
+		for (const {item, polygon} of planes) {
+			const {node} = item;
+			if (node !== root.item.node && node.parentNode !== root.item.node)
+				continue;
+			if (painted) {
+				item.paintedBackdrop = true;
+				continue;
+			}
+
+			if (
+				!(node instanceof HTMLElement) ||
+				polygon.length !== 4 ||
+				!polygon.every((point) => point[2] === depth)
+			)
+				continue;
+			const [a, b, c] = polygon;
+			if ((b[0] - a[0]) * (c[1] - a[1]) === (b[1] - a[1]) * (c[0] - a[0]))
+				continue;
+			if (
+				polygon.every(([x]) => x <= parentRect.left) ||
+				polygon.every(([x]) => x >= parentRect.right) ||
+				polygon.every(([, y]) => y <= parentRect.top) ||
+				polygon.every(([, y]) => y >= parentRect.bottom)
+			)
+				continue;
+			const style = getComputedStyle(node);
+			if (
+				style.opacity === '0' ||
+				style.clipPath !== 'none' ||
+				isHiddenInComposition(node, rootElement, style)
+			)
+				continue;
+			painted =
+				!isColorTransparent(style.backgroundColor) ||
+				(node.childNodes.length === 1 &&
+					node.firstChild instanceof Text &&
+					node.firstChild.data.trim().length > 0);
+		}
 	};
 
 	const arrive = () => {
@@ -204,7 +263,9 @@ export const createPaintOrderTraversal = ({
 		if (is3dContext(node)) {
 			const planes: Plane<Fragment>[] = [];
 			collectPlanes(node, planes);
-			contexts.push({root: node, planes: sortPlanes(planes), index: 0});
+			const sorted = sortPlanes(planes);
+			if (sorted.length > planes.length) markPaintedBackdrops(planes);
+			contexts.push({root: node, planes: sorted, index: 0});
 			enterPlane();
 		}
 
