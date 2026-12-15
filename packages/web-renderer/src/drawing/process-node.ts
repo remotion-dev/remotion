@@ -32,11 +32,12 @@ import {
 	handleMask,
 	handleSvgClip,
 } from './handle-mask';
+import {getInsetPaint} from './inset-paint';
 import {preserves3d} from './isolation';
 import {setOpacity} from './opacity';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
-import {createInsetDrawable, getInsetPaint} from './svg-clip-mask';
+import {createInsetDrawable} from './svg-clip-mask';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
 

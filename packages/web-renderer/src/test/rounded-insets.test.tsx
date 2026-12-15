@@ -1,3 +1,4 @@
+import {loadFont} from '@remotion/fonts';
 import {expect, test} from 'vitest';
 import {page} from 'vitest/browser';
 import {calculateTransforms} from '../drawing/calculate-transforms';
@@ -9,6 +10,7 @@ import {
 	roundedInsets,
 	transformedInset,
 	hiddenInsetBackface,
+	nestedInset,
 } from './fixtures/rounded-insets';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
@@ -18,10 +20,19 @@ test.for([
 	layeredInset,
 	transformedInset,
 	hiddenInsetBackface,
+	nestedInset,
 ])('clips $id like native paint', async (composition, t) => {
 	if (t.task.file.projectName !== 'chromium') {
 		t.skip();
 		return;
+	}
+
+	if (composition.id === nestedInset.id) {
+		await loadFont({
+			family: 'Inset Bangers',
+			url: new URL('../../../example/public/bangers.woff2', import.meta.url)
+				.href,
+		});
 	}
 
 	// Match the capture viewport to the exported frame. Software Chrome

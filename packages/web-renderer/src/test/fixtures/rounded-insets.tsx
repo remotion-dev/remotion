@@ -186,3 +186,41 @@ export const hiddenInsetBackface = {
 		</AbsoluteFill>
 	),
 } as const;
+
+export const nestedInset = {
+	id: 'nested-inset',
+	width: 160,
+	height: 160,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 16,
+					top: 40,
+					width: 128,
+					height: 80,
+					clipPath: 'inset(8px round 25%)',
+				}}
+			>
+				<div
+					style={{position: 'absolute', inset: 0, backgroundColor: '#264ee7'}}
+				>
+					<div style={{height: 20, backgroundColor: 'orange'}} />
+					<div
+						style={{
+							fontFamily: 'Inset Bangers',
+							fontSize: 24,
+							color: 'white',
+							textAlign: 'center',
+						}}
+					>
+						Hello
+					</div>
+				</div>
+			</div>
+		</AbsoluteFill>
+	),
+} as const;
