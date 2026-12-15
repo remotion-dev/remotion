@@ -26,6 +26,13 @@ const preserve3d: CSSProperties = {
 
 const flat: CSSProperties = {position: 'absolute', inset: 0};
 
+const translucentPlanes = (
+	<>
+		<div style={box('rgba(0, 0, 255, 0.5)', {})} />
+		<div style={box('rgba(0, 128, 0, 0.5)', {}, true)} />
+	</>
+);
+
 const cube = (faces: [string, string][]) =>
 	faces.map(([color, transform]) => (
 		<div
@@ -121,6 +128,19 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 		<div style={preserve3d}>
 			<div style={box('red', {transform: 'translateZ(5px)'})} />
 			<div style={box('blue', {transform: 'translateZ(5px)'}, true)} />
+		</div>
+	),
+	'translucent planes blend as separate layers': (
+		<div style={preserve3d}>{translucentPlanes}</div>
+	),
+	'a boxless wrapper cannot establish a 3D context': (
+		<div style={{display: 'contents', transformStyle: 'preserve-3d'}}>
+			{translucentPlanes}
+		</div>
+	),
+	'a boxless wrapper passes through the 3D context': (
+		<div style={preserve3d}>
+			<div style={{display: 'contents'}}>{translucentPlanes}</div>
 		</div>
 	),
 	'parent seen from behind': (
