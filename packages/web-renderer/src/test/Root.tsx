@@ -185,7 +185,12 @@ import {pixelDensity} from './fixtures/pixel-density';
 import {pixelTransformOrigin} from './fixtures/pixel-transform-origin';
 import {positionedSvg} from './fixtures/positioned-svg';
 import {pr11215SvgFontRepro} from './fixtures/pr-11215-svg-font-repro';
-import {preserve3dAxisAligned, preserve3dRotated} from './fixtures/preserve-3d';
+import {
+	depthEdges,
+	splitEdges,
+	preserve3dAxisAligned,
+	preserve3dRotated,
+} from './fixtures/preserve-3d';
 import {queuedFrameCapturePreview} from './fixtures/queued-frame-capture';
 import {replacedElementPixelated} from './fixtures/replaced-element-pixelated';
 import {
@@ -602,6 +607,8 @@ export const Root: React.FC = () => {
 				<Composition {...largePreserve3DContext} />
 				<Composition {...perspectiveHorizon} />
 				<Composition {...preserve3dAxisAligned} />
+				<Composition {...depthEdges} />
+				<Composition {...splitEdges} />
 				<Composition {...preserve3dRotated} />
 				<Composition {...issue7050Repro} />
 				<Composition {...issue7050Minimal} />

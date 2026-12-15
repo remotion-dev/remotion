@@ -5,7 +5,12 @@ import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {largePreserve3DContext} from './fixtures/large-preserve-3d-context';
 import {perspectiveHorizon} from './fixtures/perspective-horizon';
-import {preserve3dAxisAligned, preserve3dRotated} from './fixtures/preserve-3d';
+import {
+	depthEdges,
+	splitEdges,
+	preserve3dAxisAligned,
+	preserve3dRotated,
+} from './fixtures/preserve-3d';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testImage} from './utils';
 
@@ -25,6 +30,8 @@ test(
 		for (const composition of [
 			largePreserve3DContext,
 			preserve3dAxisAligned,
+			depthEdges,
+			splitEdges,
 			perspectiveHorizon,
 		]) {
 			await page.viewport(
