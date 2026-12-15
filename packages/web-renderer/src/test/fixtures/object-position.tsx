@@ -1,5 +1,5 @@
 import React, {useLayoutEffect, useRef} from 'react';
-import {AbsoluteFill, Img, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Img, Internals, useCurrentFrame} from 'remotion';
 import type {ObjectFit} from '../../drawing/calculate-object-fit';
 
 const svg =
@@ -266,4 +266,48 @@ export const layeredCanvasFit = {
 	width: 200,
 	height: 230,
 	component: LayeredCanvasGrid,
+} as const;
+
+// Use the same canvas class as @remotion/media without depending on a
+// particular video decoder. Fine lines reveal the downsampling filter.
+const ReducedVideoCanvas = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: 'black'}}>
+			{(['cover', 'fill'] as const).map((objectFit) => (
+				<canvas
+					key={objectFit}
+					ref={(node) => {
+						if (!node) return;
+						const context = node.getContext('2d')!;
+						context.fillStyle = '#18293d';
+						context.fillRect(0, 0, node.width, node.height);
+						context.fillStyle = '#f7c744';
+						for (let y = frame; y < node.height; y += 7)
+							context.fillRect(0, y, node.width, 2);
+					}}
+					className={Internals.OBJECTFIT_CONTAIN_CLASS_NAME}
+					width={1080}
+					height={1920}
+					style={{
+						width: 216,
+						height: 270,
+						objectFit,
+						position: 'absolute',
+						left: objectFit === 'cover' ? 0 : 216,
+						objectPosition: frame ? 'bottom' : 'center',
+					}}
+				/>
+			))}
+		</AbsoluteFill>
+	);
+};
+
+export const reducedVideoCanvas = {
+	id: 'reduced-video-canvas',
+	width: 432,
+	height: 270,
+	fps: 30,
+	durationInFrames: 2,
+	component: ReducedVideoCanvas,
 } as const;

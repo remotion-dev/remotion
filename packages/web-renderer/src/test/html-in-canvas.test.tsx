@@ -28,7 +28,10 @@ import {
 	htmlInCanvasResize,
 	htmlInCanvasResizeFrames,
 } from './fixtures/html-in-canvas-resize';
-import {portraitCanvasFit} from './fixtures/object-position';
+import {
+	portraitCanvasFit,
+	reducedVideoCanvas,
+} from './fixtures/object-position';
 import {
 	sceneAColor,
 	sceneBColor,
@@ -902,18 +905,23 @@ test('scales and releases the HTML-in-canvas backing store across setup and tear
 	}
 });
 
-test.for([0, 1])(
-	'captures fitted portrait canvases through native paint at frame %i',
-	async (frame, t) => {
+test.for(
+	[portraitCanvasFit, reducedVideoCanvas].flatMap((composition) =>
+		[0, 1].map((frame) => ({composition, frame})),
+	),
+)(
+	'captures $composition.id through native paint at frame $frame',
+	async ({composition, frame}, t) => {
 		if (
 			!supportsNativeHtmlInCanvas() ||
-			!/Chrom(?:e|ium)\/15[89]\./.test(navigator.userAgent)
+			(composition === portraitCanvasFit &&
+				!/Chrom(?:e|ium)\/15[89]\./.test(navigator.userAgent))
 		) {
 			t.skip();
 			return;
 		}
 
-		const reference = await captureNativeReference(portraitCanvasFit, frame, {
+		const reference = await captureNativeReference(composition, frame, {
 			omitBackground: false,
 		});
 		const call = vi.spyOn(
@@ -927,7 +935,7 @@ test.for([0, 1])(
 		});
 		const actual = await (
 			await renderStillOnWeb({
-				composition: portraitCanvasFit,
+				composition,
 				frame,
 				licenseKey: 'free-license',
 				inputProps: {},

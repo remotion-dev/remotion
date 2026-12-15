@@ -1,3 +1,4 @@
+import {Internals} from 'remotion';
 import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
 import {
 	calculateTransforms,
@@ -53,7 +54,11 @@ const getGridTracks = (layout: CSSStyleDeclaration) =>
 // Chromium 158/159 can record the unfitted bitmap at the layer origin
 // instead of the CSS object rectangle in drawElementImage(). Fit the pixels
 // once at output resolution and give the leaf its own paint transform.
-export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
+export const prepareFittedCanvases = (
+	element: HTMLElement,
+	scale: number,
+	mode: 'all' | 'video' = 'all',
+) => {
 	const originals = new Map<HTMLCanvasElement, HTMLCanvasElement>();
 	const bounds = new Map<Element, DOMRect>();
 	const gridTracks = new Map<Element, string>();
@@ -73,7 +78,13 @@ export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 	};
 
 	try {
-		for (const source of element.querySelectorAll('canvas')) {
+		const selector =
+			mode === 'all'
+				? 'canvas'
+				: 'canvas.' + Internals.OBJECTFIT_CONTAIN_CLASS_NAME;
+		for (const source of element.querySelectorAll<HTMLCanvasElement>(
+			selector,
+		)) {
 			if (
 				!source.width ||
 				!source.height ||
@@ -86,28 +97,18 @@ export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 				continue;
 			const style = getComputedStyle(source);
 			const objectFit = parseObjectFit(style.objectFit);
+			// @remotion/media draws decoded frames into 2D canvases. Avoid
+			// probing arbitrary canvases with getContext(), which can lock
+			// an uninitialized canvas into the wrong rendering mode.
+			const video = source.classList.contains(
+				Internals.OBJECTFIT_CONTAIN_CLASS_NAME,
+			);
 			if (
-				objectFit === 'fill' ||
+				(objectFit === 'fill' && !video) ||
 				objectFit === 'none' ||
 				style.display === 'none'
 			)
 				continue;
-			// A new transform can lift an in-flow canvas above earlier positioned siblings
-			// or later in-flow siblings.
-			// Leave those scenes to the DOM composer instead of changing paint order.
-			if (style.position === 'static' && !createsStackingContext(source)) {
-				for (
-					let node: Node | null = source;
-					node && node !== element;
-					node = node.parentNode
-				) {
-					if (node.previousSibling || node.nextSibling)
-						throw new Error(
-							'Fitting an in-flow canvas could change paint order',
-						);
-				}
-			}
-
 			const {box, matrix} = getLayoutBox(source, element);
 			const borderX =
 				parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
@@ -152,6 +153,26 @@ export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 			);
 			const pixelWidth = Math.ceil(w * scaleX);
 			const pixelHeight = Math.ceil(h * scaleY);
+			// drawElementImage may sample a reduced video directly without
+			// the filtering used by normal page paint, even on integer edges.
+			const reduceVideo = video && (densityX > scaleX || densityY > scaleY);
+			if ((mode === 'video' || objectFit === 'fill') && !reduceVideo) continue;
+			// A new transform can lift an in-flow canvas above earlier positioned siblings
+			// or later in-flow siblings.
+			// Leave those scenes to the DOM composer instead of changing paint order.
+			if (style.position === 'static' && !createsStackingContext(source)) {
+				for (
+					let node: Node | null = source;
+					node && node !== element;
+					node = node.parentNode
+				) {
+					if (node.previousSibling || node.nextSibling)
+						throw new Error(
+							'Fitting an in-flow canvas could change paint order',
+						);
+				}
+			}
+
 			// A context can exist even if Chromium silently fails to allocate its pixels.
 			// Use the DOM composer's scratch limits before creating a proxy.
 			if (
@@ -176,6 +197,7 @@ export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 			if (
 				centeredBitmap ||
 				(fit.pixelAligned &&
+					!reduceVideo &&
 					(style.imageRendering !== 'pixelated' ||
 						(fit.sourceWidth === fit.destWidth &&
 							fit.sourceHeight === fit.destHeight)))
