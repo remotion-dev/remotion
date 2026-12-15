@@ -94,3 +94,46 @@ test('positions automatic and explicit underline offsets at the native baseline'
 		0,
 	);
 });
+
+test('a later underline cannot erase ink from an overlapping token', async () => {
+	// White on white only changes pixels if the line paints over black ink.
+	const render = async (withUnderline: boolean) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					id: 'Overlap',
+					width: 96,
+					height: 64,
+					fps: 30,
+					durationInFrames: 1,
+					component: () => (
+						<div style={{background: 'white', width: 96, height: 64}}>
+							<span
+								style={{
+									font: '32px monospace',
+									color: 'black',
+									letterSpacing: -8,
+									textDecoration: withUnderline
+										? 'underline solid white 3px'
+										: 'none',
+									textDecorationSkipInk: 'none',
+									textUnderlineOffset: -10,
+								}}
+							>
+								H!
+							</span>
+						</div>
+					),
+				},
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	const plain = await render(false);
+	const decorated = await render(true);
+	expect((await compareNativePixels(plain, decorated)).mismatchedPixels).toBe(
+		0,
+	);
+});

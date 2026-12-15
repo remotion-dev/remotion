@@ -120,15 +120,33 @@ export const drawText = ({
 			const {fontBoundingBoxDescent, fontBoundingBoxAscent} = measurements;
 			const fontHeight = fontBoundingBoxAscent + fontBoundingBoxDescent;
 
+			type Token = (typeof tokens)[number];
+			const baseline = (token: Token) =>
+				token.rect.top +
+				fontBoundingBoxAscent +
+				(token.rect.height - fontHeight) / 2 -
+				parentRect.y;
+			const drawDecorations = (textDecorations: typeof before) => {
+				if (!textDecorations.length) return;
+				for (const token of tokens) {
+					drawTextDecoration({
+						contextToDraw,
+						fontSizePx,
+						measurements,
+						parentRect,
+						textDecorations,
+						token,
+						y: baseline(token),
+					});
+				}
+			};
+
+			// Negative letter spacing can place a later token's line underneath
+			// an earlier glyph. Finish the entire underline pass before painting ink.
+			drawDecorations(before);
 			for (const token of tokens) {
-				// Calculate leading
-				const leading = token.rect.height - fontHeight;
-				const halfLeading = leading / 2;
-
 				const x = (isRTL ? token.rect.right : token.rect.left) - parentRect.x;
-				const y =
-					token.rect.top + fontBoundingBoxAscent + halfLeading - parentRect.y;
-
+				const y = baseline(token);
 				// Draw text shadows from last to first (so first shadow appears on top)
 				for (let i = textShadows.length - 1; i >= 0; i--) {
 					const shadow = textShadows[i];
@@ -158,17 +176,6 @@ export const drawText = ({
 				contextToDraw.shadowOffsetX = 0;
 				contextToDraw.shadowOffsetY = 0;
 
-				const drawDecorations = (textDecorations: typeof before) =>
-					drawTextDecoration({
-						contextToDraw,
-						fontSizePx,
-						measurements,
-						parentRect,
-						textDecorations,
-						token,
-						y,
-					});
-				drawDecorations(before);
 				const drawFill = () => contextToDraw.fillText(token.text, x, y);
 				const drawStroke = () => {
 					if (hasStroke) {
@@ -183,9 +190,9 @@ export const drawText = ({
 					drawFill();
 					drawStroke();
 				}
-
-				drawDecorations(after);
 			}
+
+			drawDecorations(after);
 		} finally {
 			if (hasMutatedText) {
 				span.textContent = originalText;
