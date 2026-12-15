@@ -9,7 +9,14 @@ export const backdropFilterCases = [
 	{mode: 'visibility', filter: 'blur(8px)'},
 ] as const;
 
-type BackdropCase = (typeof backdropFilterCases)[number];
+export const roundedBackdropCases = [
+	{mode: 'cardRounded', filter: 'blur(12px)', radius: 16, tint: '#ffffff40'},
+	{mode: 'cardDark', filter: 'blur(4px)', radius: 12, tint: '#12192b80'},
+	{mode: 'crossRounded', filter: 'blur(24px)', radius: 16, tint: 'transparent'},
+] as const;
+type BackdropCase =
+	| (typeof backdropFilterCases)[number]
+	| (typeof roundedBackdropCases)[number];
 
 const Chart = ({mode}: {readonly mode: BackdropCase['mode']}) => {
 	const frame = useCurrentFrame();
@@ -79,6 +86,7 @@ export const backdropFilter = ({
 			top: 37,
 			width: 106,
 			height: 65,
+			borderRadius: 'radius' in scene ? scene.radius : 0,
 			backdropFilter: enabled ? scene.filter : 'none',
 			WebkitBackdropFilter: enabled ? scene.filter : 'none',
 		};
@@ -87,7 +95,7 @@ export const backdropFilter = ({
 			style.top = 21;
 			style.width = 151;
 			style.height = 94;
-			style.backgroundColor = '#ffffff40';
+			style.backgroundColor = 'tint' in scene ? scene.tint : '#ffffff40';
 		}
 
 		const overlay = (

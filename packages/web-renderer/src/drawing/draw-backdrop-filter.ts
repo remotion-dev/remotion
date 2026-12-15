@@ -1,4 +1,5 @@
 import {hasHardImageEdges} from './has-hard-image-edges';
+import {roundBackdrop} from './round-backdrop';
 let nextFilterId = 0;
 const makeAxisBlur = ({
 	ownerDocument,
@@ -200,7 +201,9 @@ const reduceBackdrop = ({
 	}
 };
 
-export const drawBackdropBlur = ({
+export const drawBackdropBlur = async ({
+	radius,
+	tint,
 	context,
 	ownerDocument,
 	filter,
@@ -213,6 +216,8 @@ export const drawBackdropBlur = ({
 	context: OffscreenCanvasRenderingContext2D;
 	ownerDocument: Document;
 	filter: string;
+	radius: number;
+	tint: string;
 	left: number;
 	top: number;
 	width: number;
@@ -284,6 +289,38 @@ export const drawBackdropBlur = ({
 		ctx.filter = axisBlur?.filter ?? 'blur(' + x.sigma + 'px)';
 		if (ctx.filter === 'none') return false;
 		ctx.drawImage(input, 0, 0);
+		if (radius > 0) {
+			const layer = new OffscreenCanvas(width, height);
+			try {
+				const paint = layer.getContext('2d');
+				if (!paint) return false;
+				paint.drawImage(
+					backdrop,
+					padding,
+					padding,
+					x.size,
+					y.size,
+					0,
+					0,
+					width,
+					height,
+				);
+				if (!(await roundBackdrop(paint, radius, tint))) return false;
+				context.save();
+				try {
+					context.resetTransform();
+					context.drawImage(layer, left, top);
+				} finally {
+					context.restore();
+				}
+
+				return true;
+			} finally {
+				layer.width = 0;
+				layer.height = 0;
+			}
+		}
+
 		context.save();
 		try {
 			context.resetTransform();

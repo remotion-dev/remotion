@@ -11,6 +11,7 @@ import {drawOutline} from './draw-outline';
 import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
 import {setOverflowHidden} from './overflow';
+import {canRoundBackdrop} from './round-backdrop';
 import {drawRoundedFill} from './rounded-fill';
 import {setTransform} from './transform';
 
@@ -56,13 +57,18 @@ export const drawElement = async ({
 	}
 
 	let blurred = false;
+	const radius = parseFloat(computedStyle.borderRadius) * scale;
 	if (
 		!hidden &&
 		computedStyle.backdropFilter?.startsWith('blur(') &&
 		context.filter === 'none' &&
 		computedStyle.opacity === '1' &&
 		computedStyle.clipPath === 'none' &&
-		computedStyle.borderRadius === '0px' &&
+		(computedStyle.borderRadius === '0px' ||
+			(/Chrome\/|Chromium\//.test(
+				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+			) &&
+				canRoundBackdrop(computedStyle, radius))) &&
 		computedStyle.filter === 'none' &&
 		computedStyle.mixBlendMode === 'normal' &&
 		totalMatrix.is2D &&
@@ -73,7 +79,9 @@ export const drawElement = async ({
 		context.globalAlpha === 1 &&
 		context.globalCompositeOperation === 'source-over'
 	) {
-		blurred = drawBackdropBlur({
+		blurred = await drawBackdropBlur({
+			radius,
+			tint: computedStyle.backgroundColor,
 			context,
 			ownerDocument: element.ownerDocument,
 			filter: computedStyle.backdropFilter,
@@ -171,7 +179,7 @@ export const drawElement = async ({
 			backgroundImage,
 			context,
 			rect: fillRect ?? rect,
-			backgroundColor,
+			backgroundColor: blurred && radius > 0 ? 'transparent' : backgroundColor,
 			backgroundClip,
 			element,
 			logLevel,
