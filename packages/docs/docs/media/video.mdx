@@ -360,7 +360,9 @@ For example, `{width: 960}` produces 960 × 540 frames from a 1920 × 1080 video
 
 The `<canvas>` keeps its original dimensions and scales the frames up when drawing them. [`effects`](#effects) run at the canvas dimensions, while [`onVideoFrame`](#onvideoframe) receives the frames output by Mediabunny.
 
-Smaller frames use less memory when a large video is shown small. The video is still decoded at full size, and rendering is not affected.
+Smaller frames use less memory when a large video is shown small. The video is still decoded at full size. By default, rendering is unaffected.
+
+Set `maxCanvasSinkFrameSize={{width: 960, applyToRender: true}}` to also cap the video canvas during client-side still and video renders. The limit is in output pixels. It preserves the source aspect ratio and never upscales. Set an explicit CSS width and height to keep the layout independent of the canvas size. Allow enough pixels for cropping and zooming. Effects, frame callbacks, motion blur and server renders keep their original resolution.
 
 For example, use [`useCurrentScale()`](/docs/use-current-scale) to pick a size:
 

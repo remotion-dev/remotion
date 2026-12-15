@@ -192,10 +192,31 @@ const InnerVideo: React.FC<
 		);
 	}
 
+	const frameSize =
+		environment.isRendering && !maxCanvasSinkFrameSize?.applyToRender
+			? null
+			: maxCanvasSinkFrameSize;
+	if (frameSize?.width !== undefined) {
+		NoReactInternals.validateDimension(
+			frameSize.width,
+			'maxCanvasSinkFrameSize.width',
+			'of the <Video /> component',
+		);
+	}
+
+	if (frameSize?.height !== undefined) {
+		NoReactInternals.validateDimension(
+			frameSize.height,
+			'maxCanvasSinkFrameSize.height',
+			'of the <Video /> component',
+		);
+	}
+
 	if (environment.isRendering) {
 		return (
 			<VideoForRendering
 				{...props}
+				maxCanvasSinkFrameSize={frameSize}
 				audioStreamIndex={audioStreamIndex ?? null}
 				className={className}
 				delayRenderRetries={delayRenderRetries ?? null}
@@ -229,22 +250,6 @@ const InnerVideo: React.FC<
 				effects={effects}
 				effectsOutputSize={effectsOutputSize}
 			/>
-		);
-	}
-
-	if (maxCanvasSinkFrameSize?.width !== undefined) {
-		NoReactInternals.validateDimension(
-			maxCanvasSinkFrameSize.width,
-			'maxCanvasSinkFrameSize.width',
-			'of the <Video /> component',
-		);
-	}
-
-	if (maxCanvasSinkFrameSize?.height !== undefined) {
-		NoReactInternals.validateDimension(
-			maxCanvasSinkFrameSize.height,
-			'maxCanvasSinkFrameSize.height',
-			'of the <Video /> component',
 		);
 	}
 
