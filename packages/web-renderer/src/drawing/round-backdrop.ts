@@ -1,10 +1,11 @@
+import {getBackdropGradients, maxBackdropRadius} from './backdrop-gradients';
 import {hasHardImageEdges} from './has-hard-image-edges';
 
 export const canRoundBackdrop = (style: CSSStyleDeclaration, radius: number) =>
 	/^\d+(?:\.\d+)?px$/.test(style.borderRadius) &&
 	Number.isInteger(radius) &&
 	radius > 0 &&
-	radius <= 128 &&
+	radius <= maxBackdropRadius &&
 	style.backgroundImage === 'none' &&
 	style.backgroundClip === 'border-box' &&
 	style.borderWidth === '0px' &&
@@ -16,19 +17,28 @@ export const canRoundBackdrop = (style: CSSStyleDeclaration, radius: number) =>
 	/^rgba?\([\d., ]+\)$/.test(style.backgroundColor);
 
 // Chromium's accelerated compositor evaluates the circle at pixel centers.
-const cornerCoverage = (x: number, y: number, radius: number) => {
+const cornerCoverage = (
+	x: number,
+	y: number,
+	radius: number,
+	gradients: Float32Array | null,
+) => {
 	const dx = Math.abs(radius - x - 0.5);
 	const dy = Math.abs(radius - y - 0.5);
 	const distance = radius * radius - dx * dx - dy * dy;
 	const gradient = 2 * (dx + dy);
 	const {fround} = Math;
-	return fround(0.5 + fround(distance * fround(1 / gradient)));
+	const inverse = gradients?.[dx + dy - 1] ?? fround(1 / gradient);
+	const inside = fround(0.5 + distance * inverse);
+	// Chromium clears the inverse clip. Preserve both rounding steps.
+	return 1 - fround(1 - inside);
 };
 
 const maskCorners = (
 	paint: OffscreenCanvasRenderingContext2D,
 	radius: number,
 	mask: OffscreenCanvas | null,
+	gradients: Float32Array | null,
 ) => {
 	const {width, height} = paint.canvas;
 	const size = 2 * radius;
@@ -76,7 +86,7 @@ const maskCorners = (
 				const offset = 4 * (y * size + x);
 				const coverage = softwareMask
 					? softwareMask[offset + 3] / 255
-					: cornerCoverage(x, y, radius);
+					: cornerCoverage(x, y, radius, gradients);
 				if (coverage >= 1) continue;
 				if (data[offset + 3] !== 255) return false;
 				const alpha = Math.round(255 * Math.max(0, coverage));
@@ -142,7 +152,9 @@ export const drawRoundedBackdrop = async ({
 			ctx.fill();
 		}
 
-		if (!maskCorners(paint, radius, software ? layer : null)) return false;
+		const gradients = software ? null : await getBackdropGradients();
+		if (!maskCorners(paint, radius, software ? layer : null, gradients))
+			return false;
 		if (tinted && ctx && layer) {
 			ctx.clearRect(0, 0, width, height);
 			// Rasterize the rounded CSS color as its own layer. Drawing an SVG
