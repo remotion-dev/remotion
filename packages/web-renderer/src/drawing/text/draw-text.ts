@@ -84,7 +84,7 @@ export const drawText = ({
 			contextToDraw.letterSpacing = letterSpacing;
 			contextToDraw.wordSpacing = wordSpacing;
 
-			const textDecorations = getTextDecorations({
+			const {before, after} = getTextDecorations({
 				computedStyle,
 				onlyBackgroundClipText,
 				span,
@@ -124,49 +124,69 @@ export const drawText = ({
 			const {fontBoundingBoxDescent, fontBoundingBoxAscent} = measurements;
 			const fontHeight = fontBoundingBoxAscent + fontBoundingBoxDescent;
 
-			for (const token of tokens) {
-				// Calculate leading
-				const leading = token.rect.height - fontHeight;
-				const halfLeading = leading / 2;
+			type Token = (typeof tokens)[number];
+			const baseline = (token: Token) =>
+				token.rect.top +
+				fontBoundingBoxAscent +
+				(token.rect.height - fontHeight) / 2 -
+				parentRect.y;
+			const drawDecorations = (textDecorations: typeof before) => {
+				if (!textDecorations.length) return;
+				for (const token of tokens) {
+					drawTextDecoration({
+						contextToDraw,
+						fontSizePx,
+						measurements,
+						parentRect,
+						textDecorations,
+						token,
+						y: baseline(token),
+					});
+				}
+			};
 
-				const x = (isRTL ? token.rect.right : token.rect.left) - parentRect.x;
-				const y =
-					token.rect.top + fontBoundingBoxAscent + halfLeading - parentRect.y;
-
-				// Draw text shadows from last to first (so first shadow appears on top)
-				for (let i = textShadows.length - 1; i >= 0; i--) {
-					const shadow = textShadows[i];
-					// WebKit can lose globalAlpha across consecutive shadow draws without restoring state.
-					contextToDraw.save();
-					contextToDraw.setTransform(
-						ctm.a,
-						ctm.b,
-						ctm.c,
-						ctm.d,
-						ctm.e - shadowOnlyOffset,
-						ctm.f,
-					);
-					// CSS shadows use the glyph coverage independently of the fill alpha.
-					if (translucentFill) {
-						contextToDraw.fillStyle = 'black';
-					}
-
-					contextToDraw.shadowColor = shadow.color;
-					contextToDraw.shadowBlur = shadow.blurRadius * blurScale;
-					contextToDraw.shadowOffsetX =
-						shadow.offsetX * ctm.a + shadow.offsetY * ctm.c + shadowOnlyOffset;
-					contextToDraw.shadowOffsetY =
-						shadow.offsetX * ctm.b + shadow.offsetY * ctm.d;
-					contextToDraw.fillText(token.text, x, y);
-					contextToDraw.restore();
+			// Draw text shadows from last to first (so first shadow appears on top)
+			for (let i = textShadows.length - 1; i >= 0; i--) {
+				const shadow = textShadows[i];
+				// WebKit can lose globalAlpha across consecutive shadow draws without restoring state.
+				contextToDraw.save();
+				contextToDraw.setTransform(
+					ctm.a,
+					ctm.b,
+					ctm.c,
+					ctm.d,
+					ctm.e - shadowOnlyOffset,
+					ctm.f,
+				);
+				// CSS shadows use glyph coverage even when the text fill is transparent.
+				if (before.length || translucentFill) contextToDraw.fillStyle = 'black';
+				contextToDraw.shadowColor = shadow.color;
+				contextToDraw.shadowBlur = shadow.blurRadius * blurScale;
+				contextToDraw.shadowOffsetX =
+					shadow.offsetX * ctm.a + shadow.offsetY * ctm.c + shadowOnlyOffset;
+				contextToDraw.shadowOffsetY =
+					shadow.offsetX * ctm.b + shadow.offsetY * ctm.d;
+				drawDecorations(before);
+				for (const token of tokens) {
+					const x = (isRTL ? token.rect.right : token.rect.left) - parentRect.x;
+					contextToDraw.fillText(token.text, x, baseline(token));
 				}
 
-				// Reset shadow and draw the actual text on top
-				contextToDraw.shadowColor = 'transparent';
-				contextToDraw.shadowBlur = 0;
-				contextToDraw.shadowOffsetX = 0;
-				contextToDraw.shadowOffsetY = 0;
+				contextToDraw.restore();
+			}
 
+			// Reset shadow and draw the actual text on top
+			contextToDraw.shadowColor = 'transparent';
+			contextToDraw.shadowBlur = 0;
+			contextToDraw.shadowOffsetX = 0;
+			contextToDraw.shadowOffsetY = 0;
+
+			// Negative letter spacing can place a later token's line underneath
+			// an earlier glyph. Finish the entire underline pass before painting ink.
+			drawDecorations(before);
+			for (const token of tokens) {
+				const x = (isRTL ? token.rect.right : token.rect.left) - parentRect.x;
+				const y = baseline(token);
 				const drawFill = () => contextToDraw.fillText(token.text, x, y);
 				const drawStroke = () => {
 					if (hasStroke) {
@@ -181,17 +201,9 @@ export const drawText = ({
 					drawFill();
 					drawStroke();
 				}
-
-				drawTextDecoration({
-					contextToDraw,
-					fontSizePx,
-					measurements,
-					parentRect,
-					textDecorations,
-					token,
-					y,
-				});
 			}
+
+			drawDecorations(after);
 		} finally {
 			if (hasMutatedText) {
 				span.textContent = originalText;
