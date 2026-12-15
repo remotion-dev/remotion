@@ -66,13 +66,12 @@ export const getPrecomposedLayerGeometry = ({
 			const density = scale * zoom;
 			const offsetX = scale * (totalMatrix.e / totalMatrix.m44 - parentRect.x);
 			const offsetY = scale * (totalMatrix.f / totalMatrix.m44 - parentRect.y);
-			// When a perspective plane covers the viewport, its edges are clipped
+			// When a front-facing plane covers the viewport, its edges are clipped
 			// away. Anchor the texture to the element, independent of the crop,
 			// and apply the fractional translation once when drawing the bitmap.
 			const planeX = offsetX + dimensions.left * density;
 			const planeY = offsetY + dimensions.top * density;
 			if (
-				totalMatrix.m44 !== 1 &&
 				(!Number.isInteger(dimensions.width * density) ||
 					!Number.isInteger(dimensions.height * density)) &&
 				planeX <= -1 &&

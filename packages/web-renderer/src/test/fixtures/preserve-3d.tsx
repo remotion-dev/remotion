@@ -79,18 +79,34 @@ const stripedPlane = (transform: string, left = 26, top = 42) => (
 	</div>
 );
 
-export const viewportZooms = [1.1, 1.2, 1.3, 1.6].map((zoom) => ({
-	id: 'perspective-zoom-' + Math.round(zoom * 100),
-	width: 128,
-	height: 96,
-	durationInFrames: 1,
-	fps: 30,
-	component: () => (
-		<div style={{...preserve3d, backgroundColor: 'white', perspective: 500}}>
-			{stripedPlane(`translateZ(${500 - 500 / zoom}px)`, 0, 0)}
-		</div>
-	),
-}));
+export const viewportZooms = [1.1, 1.2, 1.3, 1.6].flatMap((zoom) =>
+	[true, false].map((perspective) => ({
+		id:
+			(perspective ? 'perspective-zoom-' : 'scale-zoom-') +
+			Math.round(zoom * 100),
+		width: 128,
+		height: 96,
+		durationInFrames: 1,
+		fps: 30,
+		component: () => (
+			<div
+				style={{
+					...preserve3d,
+					backgroundColor: 'white',
+					perspective: perspective ? 500 : undefined,
+				}}
+			>
+				{stripedPlane(
+					perspective
+						? `translateZ(${500 - 500 / zoom}px)`
+						: `translateZ(1px) scale(${zoom})`,
+					0,
+					0,
+				)}
+			</div>
+		),
+	})),
+);
 
 const axisAlignedScenes: Record<string, React.ReactNode> = {
 	'fractional zoom keeps stripe edges sharp': (

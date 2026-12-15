@@ -449,7 +449,19 @@ export const processNode = async ({
 				? setOpacity({ctx: context, opacity})
 				: () => {};
 
-		drawPrecomposedCanvas();
+		// Chrome samples an explicitly scaled layer with finer interpolation
+		// than a layer enlarged by perspective division at the same zoom.
+		if (fullLayer.projectedRect && totalMatrix.m44 === 1) {
+			const quality = context.imageSmoothingQuality;
+			try {
+				context.imageSmoothingQuality = 'medium';
+				drawPrecomposedCanvas();
+			} finally {
+				context.imageSmoothingQuality = quality;
+			}
+		} else {
+			drawPrecomposedCanvas();
+		}
 
 		finishOpacity();
 		context.globalCompositeOperation = previousCompositeOperation;
