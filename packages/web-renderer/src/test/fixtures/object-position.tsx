@@ -97,12 +97,18 @@ export const objectPositionMath = {
 } as const;
 
 const PortraitCanvas = ({
-	width = 160,
-	height = 200,
+	width,
+	height,
 	left,
 	objectFit,
 	objectPosition: position,
-}: React.CSSProperties) => {
+}: {
+	readonly width: number | null;
+	readonly height: number | null;
+	readonly left: number;
+	readonly objectFit: ObjectFit;
+	readonly objectPosition: string | null;
+}) => {
 	const ref = useRef<HTMLCanvasElement>(null);
 	useLayoutEffect(() => {
 		const ctx = ref.current!.getContext('2d')!;
@@ -123,10 +129,10 @@ const PortraitCanvas = ({
 			style={{
 				position: 'absolute',
 				left,
-				width,
-				height,
+				width: width ?? 160,
+				height: height ?? 200,
 				objectFit,
-				objectPosition: position,
+				objectPosition: position ?? '50% 50%',
 			}}
 		/>
 	);
@@ -142,6 +148,7 @@ const PortraitGrid = () => {
 					left={0}
 					width={79}
 					height={119}
+					objectPosition={null}
 				/>
 				<PortraitCanvas
 					objectFit="scale-down"
@@ -157,22 +164,59 @@ const PortraitGrid = () => {
 					width={69}
 					height={151}
 				/>
-				<PortraitCanvas objectFit="scale-down" left={480} />
+				<PortraitCanvas
+					objectFit="scale-down"
+					left={480}
+					width={null}
+					height={null}
+					objectPosition={null}
+				/>
 				<PortraitCanvas
 					objectFit="scale-down"
 					left={640.5}
 					width={79}
 					height={119}
+					objectPosition={null}
 				/>
 			</AbsoluteFill>
 		);
 	return (
 		<AbsoluteFill style={{backgroundColor: 'black'}}>
-			<PortraitCanvas objectFit="cover" left={0} />
-			<PortraitCanvas objectFit="cover" objectPosition="top" left={160} />
-			<PortraitCanvas objectFit="cover" objectPosition="bottom" left={320} />
-			<PortraitCanvas objectFit="contain" left={480} />
-			<PortraitCanvas objectFit="cover" left={640.5} />
+			<PortraitCanvas
+				objectFit="cover"
+				left={0}
+				width={null}
+				height={null}
+				objectPosition={null}
+			/>
+			<PortraitCanvas
+				objectFit="cover"
+				objectPosition="top"
+				left={160}
+				width={null}
+				height={null}
+			/>
+			<PortraitCanvas
+				objectFit="cover"
+				objectPosition="bottom"
+				left={320}
+				width={null}
+				height={null}
+			/>
+			<PortraitCanvas
+				objectFit="contain"
+				left={480}
+				width={null}
+				height={null}
+				objectPosition={null}
+			/>
+			<PortraitCanvas
+				objectFit="cover"
+				left={640.5}
+				width={null}
+				height={null}
+				objectPosition={null}
+			/>
 		</AbsoluteFill>
 	);
 };
