@@ -234,3 +234,48 @@ export const inheritedBackground = {
 		</AbsoluteFill>
 	),
 } as const;
+
+export const templateVisibility = {
+	...instanceVisibility,
+	id: 'template-visibility',
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<style>
+				{'.hidden-icon {visibility:hidden} .reveal-icon {visibility:visible}'}
+			</style>
+			<svg className="hidden-icon" width={96} height={96}>
+				<defs visibility="visible">
+					<rect
+						id="shown-by-class"
+						className="reveal-icon"
+						width={24}
+						height={24}
+						fill="green"
+					/>
+					<rect id="hidden-by-use" width={24} height={24} fill="red" />
+				</defs>
+				<use href="#shown-by-class" />
+				<use href="#hidden-by-use" x={48} />
+			</svg>
+		</AbsoluteFill>
+	),
+} as const;
+
+export const symbolVisibility = {
+	...templateVisibility,
+	id: 'symbol-visibility',
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<style>{'.hidden-symbol-root {visibility:hidden}'}</style>
+			<svg className="hidden-symbol-root" width={96} height={96}>
+				<symbol id="direct-symbol">
+					<rect width={32} height={32} fill="green" />
+				</symbol>
+				<foreignObject width={8} height={8} />
+				<use href="#direct-symbol" visibility="visible" />
+				<use href="#direct-symbol" x={48} />
+			</svg>
+		</AbsoluteFill>
+	),
+} as const;

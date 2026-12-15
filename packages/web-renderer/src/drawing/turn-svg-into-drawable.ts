@@ -73,7 +73,11 @@ const drawableBySvg = new WeakMap<
 	}
 >();
 
-const declaresVisibility = (rules: CSSRuleList, element: Element): boolean => {
+const collectVisibilitySelectors = (
+	rules: CSSRuleList,
+	element: Element,
+	selectors: string[],
+) => {
 	const view = element.ownerDocument.defaultView!;
 	for (const rule of rules) {
 		if (
@@ -87,26 +91,32 @@ const declaresVisibility = (rules: CSSRuleList, element: Element): boolean => {
 			!view.CSS.supports(rule.conditionText)
 		)
 			continue;
-		if (rule instanceof CSSStyleRule && rule.style.visibility) {
-			try {
-				if (element.matches(rule.selectorText)) return true;
-			} catch (error) {
-				// Namespace prefixes in a stylesheet are unavailable to matches().
-				if (!(error instanceof DOMException && error.name === 'SyntaxError'))
-					throw error;
-				return true;
-			}
-		}
-
-		if (
-			'cssRules' in rule &&
-			declaresVisibility((rule as CSSGroupingRule).cssRules, element)
-		)
-			return true;
+		if (rule instanceof CSSStyleRule && rule.style.visibility)
+			selectors.push(rule.selectorText);
+		if ('cssRules' in rule)
+			collectVisibilitySelectors(
+				(rule as CSSGroupingRule).cssRules,
+				element,
+				selectors,
+			);
 	}
-
-	return false;
 };
+
+const matchesVisibility = (
+	selectors: string[],
+	element: Element,
+	onUnknown: boolean,
+) =>
+	selectors.some((selector) => {
+		try {
+			return element.matches(selector);
+		} catch (error) {
+			// Namespace prefixes in a stylesheet are unavailable to matches().
+			if (!(error instanceof DOMException && error.name === 'SyntaxError'))
+				throw error;
+			return onUnknown;
+		}
+	});
 
 const serializeDrawable = (
 	visibility: WeakMap<Element, string> | null,
@@ -150,20 +160,38 @@ const serializeDrawable = (
 	// A visibility declaration carried by the template can depend on custom
 	// properties inherited from each <use>. Keep those declarations intact,
 	// but capture visibility changes from the surrounding document.
-	const hasInstanceVisibility = (element: Element) =>
-		isReferenced(element) &&
-		(element.hasAttribute('visibility') ||
-			((element instanceof SVGElement || element instanceof HTMLElement) &&
-				element.style.visibility !== '') ||
-			styles.some(
-				({sheet}) =>
-					sheet &&
-					!sheet.disabled &&
-					(!sheet.media.mediaText ||
-						element.ownerDocument.defaultView!.matchMedia(sheet.media.mediaText)
-							.matches) &&
-					declaresVisibility(sheet.cssRules, element),
-			));
+	const carried: string[] = [];
+	const external: string[] = [];
+	// External rules disappear when the SVG is serialized. An explicit
+	// declaration can match <defs> yet differ from the inheriting <use>.
+	const root = svg.getRootNode();
+	if (
+		visibility?.has(svg) &&
+		referencedTemplates.size &&
+		(root instanceof Document || root instanceof ShadowRoot)
+	) {
+		const view = svg.ownerDocument.defaultView!;
+		for (const sheet of [...root.styleSheets, ...root.adoptedStyleSheets]) {
+			if (
+				sheet.disabled ||
+				(sheet.media.mediaText &&
+					!view.matchMedia(sheet.media.mediaText).matches)
+			)
+				continue;
+			try {
+				collectVisibilitySelectors(
+					sheet.cssRules,
+					svg,
+					sheet.ownerNode && svg.contains(sheet.ownerNode) ? carried : external,
+				);
+			} catch (error) {
+				if (error instanceof DOMException && error.name === 'SecurityError')
+					continue;
+				throw error;
+			}
+		}
+	}
+
 	if (visibility?.has(svg)) {
 		// In Chromium a standalone SVG with a hidden document root culls
 		// foreignObject contents, even when descendants restore visibility.
@@ -176,12 +204,24 @@ const serializeDrawable = (
 			);
 		[svg, ...svg.querySelectorAll('*')].forEach((element, i) => {
 			const keyword = visibility.get(element);
+			if (keyword === undefined) return;
+			const template = referencedTemplates.size > 0 && isReferenced(element);
+			if (
+				template &&
+				(element.hasAttribute('visibility') ||
+					((element instanceof SVGElement || element instanceof HTMLElement) &&
+						element.style.visibility !== '') ||
+					matchesVisibility(carried, element, true))
+			)
+				return;
 			const inherited =
 				element === svg ? 'visible' : visibility.get(element.parentElement!);
 			if (
-				keyword !== undefined &&
-				(keyword !== inherited || (exposeRoot && element.parentNode === svg)) &&
-				!hasInstanceVisibility(element)
+				keyword !== inherited ||
+				(exposeRoot &&
+					element.parentNode === svg &&
+					!referencedTemplates.has(element)) ||
+				(template && matchesVisibility(external, element, false))
 			)
 				visibilityOverrides.set(
 					i,

@@ -7,6 +7,8 @@ import {
 	instanceVisibility,
 	collapsedRow,
 	inheritedBackground,
+	templateVisibility,
+	symbolVisibility,
 } from './fixtures/stylesheet-visibility';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
@@ -16,6 +18,8 @@ test.for([
 	instanceVisibility,
 	collapsedRow,
 	inheritedBackground,
+	templateVisibility,
+	symbolVisibility,
 ])('respects CSS visibility in $id', async (composition) => {
 	for (let frame = 0; frame < composition.durationInFrames; frame++) {
 		const reference = await captureNativeReference(composition, frame, {
