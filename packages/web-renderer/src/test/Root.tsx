@@ -213,6 +213,28 @@ import {
 	stackingContextSiblings,
 } from './fixtures/stacking-context-siblings';
 import {styleAttributeCleanupFixture} from './fixtures/style-attribute-cleanup';
+import {
+	stylesheetVisibility,
+	visibilityCascade,
+	trailingVisibility,
+	variablePriority,
+	namespaceVisibility,
+	visibilityDependencies,
+	visibilitySnapshot,
+	nestedVisibility,
+	scopedChild,
+	opaqueStylesheet,
+	mediaSelector,
+	mediaVisibility,
+	scopedVisibility,
+	queriedVisibility,
+	liveVisibility,
+	winningVisibility,
+	viewportSelectors,
+	relativeViewport,
+	referencedShape,
+	instanceVisibility,
+} from './fixtures/stylesheet-visibility';
 import {svgAtRuleText, svgAtRuleTextModes} from './fixtures/svg-at-rule-text';
 import {
 	svgDataMimeWhitespace,
@@ -503,6 +525,26 @@ export const Root: React.FC = () => {
 			<Composition {...backgroundColor} />
 			<Composition {...backgroundBlendMode} />
 			<Composition {...mixedLayers} />
+			<Composition {...stylesheetVisibility} />
+			<Composition {...visibilityCascade} />
+			<Composition {...trailingVisibility} />
+			<Composition {...variablePriority} />
+			<Composition {...namespaceVisibility} />
+			<Composition {...visibilityDependencies} />
+			<Composition {...visibilitySnapshot} />
+			<Composition {...nestedVisibility} />
+			<Composition {...scopedChild} />
+			<Composition {...opaqueStylesheet} />
+			<Composition {...mediaSelector} />
+			<Composition {...mediaVisibility} />
+			<Composition {...scopedVisibility} />
+			<Composition {...queriedVisibility} />
+			<Composition {...liveVisibility} />
+			<Composition {...winningVisibility} />
+			<Composition {...viewportSelectors} />
+			<Composition {...relativeViewport} />
+			<Composition {...referencedShape} />
+			<Composition {...instanceVisibility} />
 			<Composition {...stackingContextSiblings} />
 			<Folder name="linear-gradient">
 				<Composition {...maskImage} />

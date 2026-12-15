@@ -189,6 +189,19 @@ export const drawElement = async ({
 			borderRadius,
 			computedStyle,
 		});
+	} else if (element instanceof SVGSVGElement) {
+		// A hidden root suppresses its own box paint, but <use> can resolve
+		// visibility differently in each instance. Let the SVG paint its contents.
+		const finishRadius = setBorderRadius({
+			ctx: context,
+			rect,
+			borderRadius,
+			forceClipEvenWhenZero: false,
+			computedStyle,
+			backgroundClip,
+		});
+		await draw({dimensions: rect, computedStyle, contextToDraw: context});
+		finishRadius();
 	}
 
 	const finishOverflowHidden = setOverflowHidden({
