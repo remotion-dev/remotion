@@ -116,6 +116,13 @@ export const ellipsizePlainSingleLine = (
 // A word segment can include both CJK and joining scripts, for example
 // a Japanese identifier followed by an underscore and Arabic text.
 function* splitCjk(segment: string) {
+	// Each fillText call starts a new bidi context. Keep directional
+	// controls and the rest of the word in the same shaping run.
+	if (/\p{Bidi_Control}/u.test(segment)) {
+		yield {index: 0, segment};
+		return;
+	}
+
 	let start = 0;
 	for (const part of graphemeSegmenter.segment(segment)) {
 		if (!cjk.test(part.segment)) continue;

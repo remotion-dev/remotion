@@ -281,11 +281,11 @@ export const getBiggestBoundingClientRect = (
 			: {top: 0, bottom: 0};
 
 		// Include ink outside the element's layout box.
+		const textShadows = includePaintOutsets
+			? parseTextShadow(computedStyle.textShadow)
+			: [];
 		const shadows = includePaintOutsets
-			? [
-					...parseBoxShadow(computedStyle.boxShadow),
-					...parseTextShadow(computedStyle.textShadow),
-				]
+			? [...parseBoxShadow(computedStyle.boxShadow), ...textShadows]
 			: [];
 		let shadowLeft = 0;
 		let shadowRight = 0;
@@ -321,8 +321,11 @@ export const getBiggestBoundingClientRect = (
 			}
 		}
 
-		// Shadow offsets and blur radii are local to the descendant.
-		if (allowOverhang && currentElement !== element && shadows.length) {
+		const shadowMatrix =
+			allowOverhang && shadows.length
+				? getInkMatrix(element, currentElement)
+				: null;
+		if (shadowMatrix && currentElement !== element) {
 			const transformed = transformOutsets(
 				{
 					left: shadowLeft,
@@ -330,7 +333,7 @@ export const getBiggestBoundingClientRect = (
 					top: shadowTop,
 					bottom: shadowBottom,
 				},
-				getInkMatrix(element, currentElement),
+				shadowMatrix,
 				element,
 				currentElement,
 			);
@@ -338,6 +341,22 @@ export const getBiggestBoundingClientRect = (
 			shadowRight = transformed.right;
 			shadowTop = transformed.top;
 			shadowBottom = transformed.bottom;
+		}
+
+		if (shadowMatrix && textShadows.length) {
+			const matrix = shadowMatrix;
+			// drawText transforms offsets as vectors but uses a single bitmap-space
+			// blur in both directions, including under nonuniform scaling.
+			const blurScale = Math.hypot(matrix.a, matrix.b);
+			for (const shadow of textShadows) {
+				const offsetX = shadow.offsetX * matrix.a + shadow.offsetY * matrix.c;
+				const offsetY = shadow.offsetX * matrix.b + shadow.offsetY * matrix.d;
+				const margin = Math.ceil(2 * shadow.blurRadius * blurScale);
+				shadowLeft = Math.max(shadowLeft, margin - offsetX);
+				shadowRight = Math.max(shadowRight, margin + offsetX);
+				shadowTop = Math.max(shadowTop, margin - offsetY);
+				shadowBottom = Math.max(shadowBottom, margin + offsetY);
+			}
 		}
 
 		if (extent && allowOverhang && currentElement !== element) {

@@ -201,3 +201,30 @@ test('keeps the entire blurred box shadow in an overflow-visible caption layer',
 	expect(bounds.right).toBe(rect.right + 200);
 	expect(bounds.bottom).toBe(rect.bottom + 200);
 });
+
+test('keeps a directional override with its closing character in one CJK run', (t) => {
+	const span = document.createElement('div');
+	span.style.cssText = 'text-align:justify;direction:ltr;white-space:nowrap';
+	const word = 'カ_\u202EAB_カ_CD\u202C';
+	span.textContent = word;
+	document.body.appendChild(span);
+	t.onTestFinished(() => span.remove());
+	expect(findWords(span).tokens.map((token) => token.text)).toEqual([word]);
+});
+
+test('reserves bitmap-space text shadow blur under nonuniform caption scaling', (t) => {
+	const parent = document.createElement('div');
+	parent.style.cssText =
+		'position:absolute;width:max-content;filter:opacity(.5)';
+	const child = document.createElement('div');
+	child.style.cssText =
+		'font:16px/1 sans-serif;transform:scale(4,.1);text-shadow:0 0 20px black';
+	child.textContent = '你';
+	parent.appendChild(child);
+	document.body.appendChild(parent);
+	t.onTestFinished(() => parent.remove());
+	const rect = child.getBoundingClientRect();
+	const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, true);
+	expect(rect.top - bounds.top).toBeGreaterThanOrEqual(80);
+	expect(bounds.bottom - rect.bottom).toBeGreaterThanOrEqual(80);
+});
