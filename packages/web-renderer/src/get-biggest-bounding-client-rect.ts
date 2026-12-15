@@ -81,6 +81,55 @@ const getInkMatrix = (root: Element, span: Element) => {
 	return matrix;
 };
 
+// SVG percentages resolve against the local border box. offsetWidth rounds
+// to whole pixels, which can clip many device pixels after scaling.
+const filterReferenceBox = (
+	element: Element,
+	style: CSSStyleDeclaration,
+	matrix: DOMMatrix,
+) => {
+	const bounds = element.getBoundingClientRect();
+	if (matrix.isIdentity) return bounds;
+	if (matrix.is2D && matrix.b === 0 && matrix.c === 0 && matrix.a && matrix.d) {
+		return {
+			width: bounds.width / Math.abs(matrix.a),
+			height: bounds.height / Math.abs(matrix.d),
+		};
+	}
+
+	const size = (value: string, extra: string[], fallback: number) => {
+		if (!value.endsWith('px')) return fallback;
+		if (style.boxSizing === 'border-box') return parseFloat(value);
+		return extra.reduce(
+			(total, v) => total + (parseFloat(v) || 0),
+			parseFloat(value),
+		);
+	};
+
+	return {
+		width: size(
+			style.width,
+			[
+				style.paddingLeft,
+				style.paddingRight,
+				style.borderLeftWidth,
+				style.borderRightWidth,
+			],
+			bounds.width,
+		),
+		height: size(
+			style.height,
+			[
+				style.paddingTop,
+				style.paddingBottom,
+				style.borderTopWidth,
+				style.borderBottomWidth,
+			],
+			bounds.height,
+		),
+	};
+};
+
 const transformOutsets = (
 	expansion: {left: number; right: number; top: number; bottom: number},
 	matrix: DOMMatrix,
@@ -154,13 +203,16 @@ export const getBiggestBoundingClientRect = (
 
 	while (true) {
 		const computedStyle = getComputedStyle(treeWalker.currentNode as Element);
-		const extent = includePaintOutsets
-			? Math.max(
-					0,
-					parseOutlineWidth(computedStyle.outlineWidth) +
-						parseOutlineOffset(computedStyle.outlineOffset),
-				)
-			: 0;
+		const extent =
+			includePaintOutsets &&
+			computedStyle.outlineStyle !== 'none' &&
+			computedStyle.outlineStyle !== 'hidden'
+				? Math.max(
+						0,
+						parseOutlineWidth(computedStyle.outlineWidth) +
+							parseOutlineOffset(computedStyle.outlineOffset),
+					)
+				: 0;
 		let outline = {left: extent, right: extent, top: extent, bottom: extent};
 		const currentElement = treeWalker.currentNode as Element;
 		let rect = currentElement.getBoundingClientRect();
@@ -286,11 +338,7 @@ export const getBiggestBoundingClientRect = (
 				// The child renderer paints into the declared SVG filter region.
 				// Include it once at its owner, before applying ancestor filter outsets.
 				if (ancestor === currentElement && style.filter.startsWith('url(')) {
-					const useLayoutSize =
-						!matrix.isIdentity && ancestor instanceof HTMLElement;
-					const bounds = ancestor.getBoundingClientRect();
-					const width = useLayoutSize ? ancestor.offsetWidth : bounds.width;
-					const height = useLayoutSize ? ancestor.offsetHeight : bounds.height;
+					const {width, height} = filterReferenceBox(ancestor, style, matrix);
 					const geometry = getSvgFilterGeometry({
 						filter: style.filter,
 						ownerDocument: ancestor.ownerDocument,

@@ -103,3 +103,21 @@ test('reserves outline space on each transformed axis', (t) => {
 	expect(bounds.width).toBe(rect.width + 120);
 	expect(bounds.height).toBe(rect.height + 200);
 });
+
+test('preserves fractional filter reference boxes under scale', (t) => {
+	const parent = document.createElement('div');
+	parent.style.cssText =
+		'position:absolute;width:20px;height:20px;filter:opacity(.5)';
+	parent.innerHTML =
+		'<svg width="0" height="0"><filter id="shift-fractional" x="0" y="0" width="400%" height="400%"><feOffset dx="30.5"/></filter></svg>你';
+	const child = document.createElement('div');
+	child.style.cssText =
+		'position:absolute;left:0;top:0;width:10.25px;height:11.25px;transform-origin:top left;transform:scale(16);filter:url(#shift-fractional)';
+	parent.appendChild(child);
+	document.body.appendChild(parent);
+	t.onTestFinished(() => parent.remove());
+	const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, true);
+	const rect = child.getBoundingClientRect();
+	expect(bounds.right).toBe(rect.left + 4 * rect.width);
+	expect(bounds.bottom).toBe(rect.top + 4 * rect.height);
+});
