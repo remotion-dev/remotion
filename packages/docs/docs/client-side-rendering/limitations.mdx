@@ -88,9 +88,8 @@ Text pixels may differ on transparent output, including LCD text on Linux Chromi
 
 ### Inline SVG viewport sizing
 
-SVG elements with fixed width and height and no viewBox retain their resolved CSS viewport when flex layout resizes them.
-Fixed dimensions include SVG numeric forms such as `+320` and `3.2e2`, and `px`, `cm`, `mm`, `in`, `pt` and `pc` units.
-For resized SVGs, embedded media queries and stylesheet `media` attributes preserve their owning-document matches. Stylesheet rewriting retains authored declarations, including logical/physical property order, pending custom-property shorthands and unquoted URL tokens. Resized SVGs retain the used width and height of direct HTML children in `foreignObject` when becoming images. Nested declaration lists with custom-property braces retain their scope. This does not establish full native corner pixel parity. Stylesheets containing `@import` or `@scope` retain the existing conservative serialization path.
+Flex resizing is supported for inline SVGs without a `viewBox` when both `width` and `height` are fixed numbers or use `px`, `cm`, `mm`, `in`, `pt` or `pc`.
+For these SVGs, embedded media queries, stylesheet `media` attributes and the sizes of direct HTML children of `<foreignObject>` are supported. Stylesheets with `@import` or `@scope` may render differently, as may rounded corners.
 
 ### Inline SVG stylesheet state
 
