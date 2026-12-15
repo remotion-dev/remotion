@@ -18,6 +18,8 @@ export const preserveSvgAttributeSelectors = ({
 	const ownerWindow = svg.ownerDocument.defaultView ?? window;
 	if (typeof ownerWindow.CSSStyleSheet.prototype.replaceSync !== 'function')
 		return;
+	// A synthetic viewport must not count as an authored SVG ancestor.
+	const wrapped = svg.parentNode instanceof ownerWindow.SVGSVGElement;
 	const styles = Array.from(svg.querySelectorAll('style'));
 	// Authored selectors may spell an attribute name using CSS escapes.
 	const stylesheetText = styles
@@ -77,7 +79,10 @@ export const preserveSvgAttributeSelectors = ({
 		// pseudo-classes before deciding whether the parsed selector needs rewriting.
 		if (
 			!text ||
-			(!text.includes('[') && !text.includes('\\') && !/:empty/i.test(text))
+			(!wrapped &&
+				!text.includes('[') &&
+				!text.includes('\\') &&
+				!/:empty/i.test(text))
 		)
 			continue;
 		// Constructed sheets discard @import and do not expose writable @scope selectors.
@@ -88,7 +93,7 @@ export const preserveSvgAttributeSelectors = ({
 		const visit = (rules: CSSRuleList) => {
 			for (const rule of rules) {
 				if (rule instanceof ownerWindow.CSSStyleRule) {
-					const selector = rule.selectorText.replace(
+					let selector = rule.selectorText.replace(
 						attributeSelector,
 						(
 							match,
@@ -104,6 +109,16 @@ export const preserveSvgAttributeSelectors = ({
 										? `[${prefix}${mediaAttribute}`
 										: match,
 					);
+					if (wrapped) {
+						// Restrict SVG type selectors without adding specificity. Skip
+						// attribute values, escaped characters and class or ID names.
+						selector = selector.replace(
+							/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|(^|[\s>+~,(])svg(?![\w-])/g,
+							(match, prefix: string | undefined) =>
+								prefix === undefined ? match : match + ':where(:not(:root))',
+						);
+					}
+
 					if (selector !== rule.selectorText) {
 						rule.selectorText = selector;
 						rewritten = true;

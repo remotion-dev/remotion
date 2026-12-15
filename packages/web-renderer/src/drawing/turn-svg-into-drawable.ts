@@ -212,8 +212,13 @@ const serializeDrawable = (
 			const keyword = visibility.get(element);
 			if (keyword === undefined) return;
 			const template = referencedTemplates.size > 0 && isReferenced(element);
+			// A matching embedded rule can lose the cascade to a rule that
+			// disappears on serialization. In that case use the captured result.
+			const externalMatch =
+				template && matchesVisibility(external, element, false);
 			if (
 				template &&
+				!externalMatch &&
 				(element.hasAttribute('visibility') ||
 					((element instanceof SVGElement || element instanceof HTMLElement) &&
 						element.style.visibility !== '') ||
@@ -222,10 +227,7 @@ const serializeDrawable = (
 				return;
 			const inherited =
 				element === svg ? 'visible' : visibility.get(element.parentElement!);
-			if (
-				keyword !== inherited ||
-				(template && matchesVisibility(external, element, false))
-			)
+			if (keyword !== inherited || externalMatch)
 				visibilityOverrides.set(i, keyword);
 		});
 	}

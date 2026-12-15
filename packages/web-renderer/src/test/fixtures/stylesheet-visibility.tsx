@@ -367,3 +367,51 @@ export const symbolVisibility = {
 		</AbsoluteFill>
 	),
 } as const;
+
+export const winningVisibility = {
+	...templateVisibility,
+	id: 'winning-visibility',
+	component: () => (
+		<AbsoluteFill style={{background: 'white'}}>
+			<style>
+				{
+					'.winning-root {visibility:hidden} .winning-reveal {visibility:visible !important}'
+				}
+			</style>
+			<svg className="winning-root" width={96} height={96}>
+				<style>{'.winning-reveal {visibility:inherit}'}</style>
+				<defs>
+					<rect
+						id="winning-box"
+						className="winning-reveal"
+						width={32}
+						height={32}
+						fill="green"
+					/>
+				</defs>
+				<use href="#winning-box" />
+			</svg>
+		</AbsoluteFill>
+	),
+} as const;
+
+export const viewportSelectors = {
+	...templateVisibility,
+	id: 'viewport-selectors',
+	component: () => (
+		<AbsoluteFill style={{background: 'white'}}>
+			<style>{'.selector-root {visibility:hidden}'}</style>
+			<svg className="selector-root" width={96} height={96}>
+				<style>
+					{'svg > svg > rect { fill: red } svg svg > circle {fill: red}'}
+				</style>
+				<rect width={32} height={32} visibility="visible" fill="green" />
+				<circle cx={64} cy={64} r={16} fill="blue" visibility="visible" />
+				<svg x={32} width={32} height={32}>
+					<rect width={32} height={32} visibility="visible" fill="green" />
+				</svg>
+				<foreignObject width={8} height={8} />
+			</svg>
+		</AbsoluteFill>
+	),
+} as const;
