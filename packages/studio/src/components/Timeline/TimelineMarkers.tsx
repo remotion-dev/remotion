@@ -38,6 +38,8 @@ import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {commitTimelineTimingEdit} from './commit-timeline-timing-edit';
+import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
+import {getSequencesContextForAgents} from './get-sequences-context-for-agents';
 import {
 	finishDrawnMarkerSelection,
 	getMarkerInsertions,
@@ -598,6 +600,20 @@ const TimelineMarkerFlag = React.memo<{
 			};
 
 			return [
+				getCopyContextForAgentsMenuItem({
+					contextForAgents: () =>
+						getSequencesContextForAgents({
+							nodePathInfos: items.map((item) => item.nodePathInfo),
+							tracks: calculateTimeline({
+								sequences: sequencesRef.current,
+								overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
+							}).tracks,
+						}),
+				}),
+				{
+					type: 'divider',
+					id: 'copy-context-for-agents-divider',
+				},
 				{
 					type: 'item',
 					id: 'marker-colors',
@@ -682,6 +698,7 @@ const TimelineMarkerFlag = React.memo<{
 				},
 			];
 		}, [
+			calculateTimeline,
 			canEditSource,
 			deleteTimelineItems,
 			edge,
@@ -693,6 +710,7 @@ const TimelineMarkerFlag = React.memo<{
 			selected,
 			selectedItems,
 			selectionItem,
+			sequencesRef,
 			setPropStatuses,
 			track.sequence,
 		]);
