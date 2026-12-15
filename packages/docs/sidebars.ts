@@ -2219,6 +2219,7 @@ const sidebars: SidebarsConfig = {
 				'sdk/canvas',
 				'sdk/create-editor-controller',
 				'sdk/use-editor-controller',
+				'sdk/connect-editor-controller',
 				'sdk/create-editor-selection-controller',
 				'sdk/create-editor-hover-controller',
 				'sdk/use-editor-selection',

@@ -72,7 +72,16 @@ export type EditorController = {
 	) => void;
 };
 
+/** Where a controller without a canvas sends what only the canvas can apply. */
+export type EditorControllerRemote = {
+	readonly setOptimisticValue: EditorOptimisticValuesController['set'];
+	readonly clearOptimisticValues: EditorOptimisticValuesController['clear'];
+	readonly queueRemappings: EditorController['queueSequenceNodePathRemappings'];
+	readonly remap: EditorController['remapSequenceNodePaths'];
+};
+
 type EditorControllerInternals = {
+	readonly setRemote: (remote: EditorControllerRemote | null) => void;
 	readonly setSequences: (sequences: TSequence[]) => void;
 	readonly clear: () => void;
 	readonly nodePaths: {
@@ -114,6 +123,7 @@ export const createEditorController = (): EditorController => {
 	let sequences: TSequence[] = [];
 	let nodePaths: OverrideIdToNodePaths = {};
 	let visualModeSetters: VisualModeSetters | null = null;
+	let remote: EditorControllerRemote | null = null;
 	// One entry per source edit: the remappings of an edit must not be chained
 	// with each other, only with those of earlier edits.
 	let queuedRemappings: (readonly EditorSequenceNodePathRemapping[])[] = [];
@@ -186,6 +196,11 @@ export const createEditorController = (): EditorController => {
 		hover,
 		optimisticValues: {
 			set: (nodePathInfo, key, value) => {
+				if (remote) {
+					remote.setOptimisticValue(nodePathInfo, key, value);
+					return;
+				}
+
 				visualModeSetters?.setDragOverrides(
 					nodePathInfo.sequenceSubscriptionKey,
 					key,
@@ -193,6 +208,11 @@ export const createEditorController = (): EditorController => {
 				);
 			},
 			clear: (nodePathInfo) => {
+				if (remote) {
+					remote.clearOptimisticValues(nodePathInfo);
+					return;
+				}
+
 				visualModeSetters?.clearDragOverrides(
 					nodePathInfo.sequenceSubscriptionKey,
 				);
@@ -206,14 +226,29 @@ export const createEditorController = (): EditorController => {
 			setNodePaths({...nextNodePaths});
 		},
 		queueSequenceNodePathRemappings: (remappings) => {
+			if (remote) {
+				remote.queueRemappings(remappings);
+				return;
+			}
+
 			if (remappings.length > 0) {
 				queuedRemappings.push(remappings);
 			}
 		},
-		remapSequenceNodePaths,
+		remapSequenceNodePaths: (remappings) => {
+			if (remote) {
+				remote.remap(remappings);
+				return;
+			}
+
+			remapSequenceNodePaths(remappings);
+		},
 	};
 
 	controllerInternals.set(controller, {
+		setRemote: (nextRemote) => {
+			remote = nextRemote;
+		},
 		setSequences: (nextSequences) => {
 			sequences = nextSequences;
 			recalculateTimeline();

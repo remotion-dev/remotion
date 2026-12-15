@@ -1,3 +1,5 @@
+import type { PreviewKeyEvent } from "../preview/bridge";
+
 export type ShortcutGroup = {
   title: string;
   shortcuts: { keys: string[]; description: string }[];
@@ -67,3 +69,85 @@ export const shortcutGroups: ShortcutGroup[] = [
     ],
   },
 ];
+
+const modifierKeys = new Set([
+  "z",
+  "y",
+  "d",
+  "a",
+  "b",
+  "j",
+  "e",
+  ".",
+  "=",
+  "+",
+  "-",
+  "0",
+]);
+const plainKeys = new Set([
+  " ",
+  "ArrowLeft",
+  "ArrowRight",
+  "Home",
+  "End",
+  "Enter",
+  "Escape",
+  "Backspace",
+  "Delete",
+  "PageUp",
+  "PageDown",
+  "+",
+  "=",
+  "-",
+  "_",
+  "0",
+  "?",
+]);
+const letterKeys = new Set([
+  "k",
+  "l",
+  "a",
+  "e",
+  "i",
+  "o",
+  "x",
+  "m",
+  "t",
+  "f",
+  "r",
+  "g",
+]);
+
+/**
+ * Whether a key press belongs to the editor. The preview runs in another
+ * document and has to prevent the default of the browser right away, before
+ * the editor could answer, so it decides with this list. Keep it in sync
+ * with `useEditorShortcuts()`.
+ */
+export const isEditorShortcut = (event: PreviewKeyEvent): boolean => {
+  const mod = event.metaKey || event.ctrlKey;
+  const lower = event.key.toLowerCase();
+  if (mod && lower === "s") {
+    return true;
+  }
+
+  if (event.isEditable) {
+    return false;
+  }
+
+  if (mod && !event.altKey) {
+    return modifierKeys.has(lower) && !(lower === "y" && event.shiftKey);
+  }
+
+  if (event.altKey) {
+    return event.key === "ArrowUp" || event.key === "ArrowDown";
+  }
+
+  if (plainKeys.has(event.key)) {
+    return true;
+  }
+
+  return event.shiftKey
+    ? lower === "l" || lower === "o"
+    : letterKeys.has(lower);
+};

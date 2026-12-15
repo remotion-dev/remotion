@@ -1,11 +1,10 @@
 "use client";
 
-import type { BrowserComposition } from "@remotion/browser-bundler/runtime";
 import type { CodemodProject } from "@remotion/codemods";
 import { createContext, useContext } from "react";
 import type { AgentTool } from "../agent/tools";
 import type { ProjectLibrary } from "../project/hosts/types";
-import type { PreviewHost } from "../preview/bridge";
+import type { PreviewComposition, PreviewHost } from "../preview/bridge";
 import type { EditorActions } from "./use-editor-actions";
 import type { PlaybackStore } from "../playback/use-playback";
 import type {
@@ -36,7 +35,7 @@ export type EditorContextValue = {
   compositionFile: string | null;
   mainFile: string | null;
   activeComposition: CompositionInfo | null;
-  composition: BrowserComposition | null;
+  composition: PreviewComposition | null;
   actions: EditorActions;
   projects: ProjectLibrary | null;
   agent: { Panel: AgentPanelComponent; tools: readonly AgentTool[] } | null;
