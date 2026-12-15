@@ -70,6 +70,12 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 			<div style={box('blue', {transform: 'translateZ(5px)'}, true)} />
 		</div>
 	),
+	'translucent planes blend as separate layers': (
+		<div style={preserve3d}>
+			<div style={box('rgba(0, 0, 255, 0.5)', {})} />
+			<div style={box('rgba(0, 128, 0, 0.5)', {}, true)} />
+		</div>
+	),
 	'parent seen from behind': (
 		<div style={{...preserve3d, transform: 'rotateY(180deg)'}}>
 			<div style={box('red', {transform: 'translateZ(20px)'})} />
