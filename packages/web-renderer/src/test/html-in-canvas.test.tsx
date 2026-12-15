@@ -1356,3 +1356,38 @@ test.for(['auto auto', '145px 155px'])(
 		).toBe(0);
 	},
 );
+
+test.for([
+	[100000, 32, 1],
+	[32, 100000, 1],
+	[2500, 2000, 2],
+	[100000, 100000, 1],
+])(
+	'rejects oversized fitted canvas before allocation %j',
+	([width, height, scale], t) => {
+		const root = document.createElement('div');
+		root.style.cssText =
+			'position:relative;overflow:hidden;width:320px;height:180px';
+		const first = document.createElement('canvas');
+		first.style.cssText =
+			'position:absolute;object-fit:contain;width:80px;height:40px';
+		const oversized = first.cloneNode(false) as HTMLCanvasElement;
+		oversized.style.width = width + 'px';
+		oversized.style.height = height + 'px';
+		root.append(first, oversized);
+		document.body.appendChild(root);
+		t.onTestFinished(() => root.remove());
+		const clone = vi.spyOn(oversized, 'cloneNode').mockImplementation(() => {
+			throw new Error('Unexpected proxy allocation');
+		});
+		t.onTestFinished(() => {
+			clone.mockRestore();
+		});
+		expect(() => prepareFittedCanvases(root, scale)).toThrow(
+			'Fitted canvas exceeds the capture size limit',
+		);
+		expect(clone).not.toHaveBeenCalled();
+		expect(root.firstChild).toBe(first);
+		expect(root.lastChild).toBe(oversized);
+	},
+);

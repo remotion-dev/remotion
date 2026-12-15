@@ -135,8 +135,6 @@ export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 			const w = Math.round(left + width) - Math.round(left);
 			const h = Math.round(top + height) - Math.round(top);
 			if (w <= 0 || h <= 0) continue;
-			const proxy = source.cloneNode(false) as HTMLCanvasElement;
-			originals.set(proxy, source);
 			// Preserve source detail through cumulative CSS scale and rotation.
 			// Bound the extra resolution by the source pixels in the fitted crop.
 			const densityX = fit.destWidth ? fit.sourceWidth / fit.destWidth : 1;
@@ -149,8 +147,23 @@ export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 				scale,
 				Math.min(densityY, scale * Math.hypot(matrix.c, matrix.d)),
 			);
-			proxy.width = Math.ceil(w * scaleX);
-			proxy.height = Math.ceil(h * scaleY);
+			const pixelWidth = Math.ceil(w * scaleX);
+			const pixelHeight = Math.ceil(h * scaleY);
+			// A context can exist even if Chromium silently fails to allocate its pixels.
+			// Use the DOM composer's scratch limits before creating a proxy.
+			if (
+				!(pixelWidth > 0 && pixelHeight > 0) ||
+				pixelWidth > 16384 ||
+				pixelHeight > 16384 ||
+				pixelWidth * pixelHeight > 16 * 1024 ** 2
+			) {
+				throw new Error('Fitted canvas exceeds the capture size limit');
+			}
+
+			const proxy = source.cloneNode(false) as HTMLCanvasElement;
+			originals.set(proxy, source);
+			proxy.width = pixelWidth;
+			proxy.height = pixelHeight;
 			proxy.style.setProperty('width', style.width, 'important');
 			proxy.style.setProperty('height', style.height, 'important');
 			// The used size already includes any flex growth or shrinkage.
