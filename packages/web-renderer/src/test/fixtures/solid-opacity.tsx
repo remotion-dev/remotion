@@ -1,0 +1,311 @@
+import {AbsoluteFill, useCurrentFrame} from 'remotion';
+
+const colors = [
+	'blue',
+	'black',
+	'red',
+	'white',
+	'green',
+	'#1454dd',
+	'#020202',
+	'#030303',
+	'#fefefe',
+	'#ddd',
+];
+const opacities = [0.1, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.9];
+
+const backdrops = [
+	'white',
+	'#1454dd',
+	'black',
+	'#666',
+	'#fefefe',
+	'#010101',
+	'#9a34ff',
+	'white',
+];
+
+const SolidOpacity = ({grouped}: {readonly grouped: boolean | null}) => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: backdrops[frame]}}>
+			{opacities.map((opacity, row) =>
+				colors.map((backgroundColor, column) => (
+					<div
+						key={backgroundColor + opacity}
+						style={{
+							position: 'absolute',
+							left: column * 16 + (frame === backdrops.length - 1 ? 0.6 : 0),
+							top: row * 16,
+							width: 16,
+							height: 16,
+							backgroundColor: grouped ? undefined : backgroundColor,
+							opacity,
+						}}
+					>
+						{grouped ? (
+							<>
+								<AbsoluteFill style={{backgroundColor}} />
+								<div
+									style={{
+										position: 'absolute',
+										inset: 4,
+										backgroundColor: 'red',
+									}}
+								/>
+							</>
+						) : null}
+					</div>
+				)),
+			)}
+		</AbsoluteFill>
+	);
+};
+
+export const solidOpacity = {
+	id: 'solid-opacity',
+	width: 160,
+	height: 160,
+	fps: 30,
+	durationInFrames: backdrops.length,
+	component: () => <SolidOpacity grouped={false} />,
+} as const;
+
+export const groupedOpacity = {
+	...solidOpacity,
+	id: 'grouped-solid-opacity',
+	durationInFrames: backdrops.length - 1,
+	component: () => <SolidOpacity grouped />,
+} as const;
+
+const WrappedOpacity = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: backdrops[frame]}}>
+			{opacities.map((opacity, row) =>
+				colors.map((color, column) => (
+					<div
+						key={color + opacity}
+						style={{
+							position: 'absolute',
+							left: column * 16 + (frame === backdrops.length - 1 ? 0.6 : 0),
+							top: row * 16,
+							width: 16,
+							height: 16,
+							opacity,
+						}}
+					>
+						<div
+							style={{
+								width: 16,
+								height: 16,
+								backgroundColor: column % 2 ? 'rgba(17,25,120,0.4)' : color,
+							}}
+						/>
+					</div>
+				)),
+			)}
+			<div
+				style={{
+					position: 'absolute',
+					left: 0,
+					top: 0,
+					width: 4,
+					height: 4,
+					backgroundColor: 'red',
+				}}
+			/>
+		</AbsoluteFill>
+	);
+};
+
+export const wrappedOpacity = {
+	...solidOpacity,
+	id: 'wrapped-opacity',
+	component: WrappedOpacity,
+} as const;
+
+export const opacityGroup = {
+	id: 'opacity-group-and-leaf',
+	width: 160,
+	height: 160,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<div
+				style={{
+					position: 'absolute',
+					width: 48,
+					height: 48,
+					opacity: 0.4,
+					backgroundColor: 'blue',
+				}}
+			/>
+			<div
+				style={{
+					position: 'absolute',
+					left: 64,
+					opacity: 0.4,
+					width: 96,
+					height: 96,
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						width: 64,
+						height: 64,
+						backgroundColor: 'blue',
+					}}
+				/>
+				<div
+					style={{
+						position: 'absolute',
+						left: 32,
+						top: 32,
+						width: 64,
+						height: 64,
+						backgroundColor: 'red',
+					}}
+				/>
+			</div>
+			<div
+				style={{
+					position: 'absolute',
+					top: 112,
+					width: 160,
+					height: 48,
+					backgroundColor: 'red',
+				}}
+			/>
+		</AbsoluteFill>
+	),
+} as const;
+
+export const clippedFill = {
+	id: 'clipped-fill',
+	width: 96,
+	height: 48,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<div
+				style={{
+					position: 'absolute',
+					width: 48,
+					height: 48,
+					opacity: 0.4,
+					backgroundColor: 'blue',
+					overflow: 'hidden',
+				}}
+			/>
+			<div
+				style={{
+					position: 'absolute',
+					left: 48,
+					width: 48,
+					height: 48,
+					backgroundColor: 'red',
+				}}
+			/>
+		</AbsoluteFill>
+	),
+} as const;
+
+export const outlinedFill = {
+	id: 'outlined-fill',
+	width: 96,
+	height: 48,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<div
+				style={{
+					position: 'absolute',
+					width: 96,
+					height: 48,
+					opacity: 0.4,
+					backgroundColor: 'red',
+					outline: '10px solid blue',
+					outlineOffset: -10,
+				}}
+			/>
+		</AbsoluteFill>
+	),
+} as const;
+
+const translatedBox = {
+	position: 'absolute',
+	top: 8,
+	width: 32,
+	height: 32,
+	backgroundColor: 'blue',
+	opacity: 0.4,
+} as const;
+export const translatedOpacity = {
+	id: 'translated-opacity',
+	width: 240,
+	height: 48,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<div style={{...translatedBox, left: 8.6}} />
+			<div style={{...translatedBox, left: 56, translate: '0.6px 0'}} />
+			<div style={{position: 'absolute', left: 104, translate: '0 0.6px'}}>
+				<div style={translatedBox} />
+			</div>
+			<div
+				style={{...translatedBox, left: 152, transform: 'translateX(0.6px)'}}
+			/>
+			<div
+				style={{
+					position: 'absolute',
+					left: 200,
+					transform: 'translateY(0.6px)',
+				}}
+			>
+				<div style={translatedBox} />
+			</div>
+		</AbsoluteFill>
+	),
+} as const;
+
+export const mixedOpacity = {
+	id: 'mixed-opacity',
+	width: 96,
+	height: 48,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<svg width={96} height={48}>
+				<rect width={96} height={48} fill="black" />
+			</svg>
+			<div
+				style={{
+					position: 'absolute',
+					left: 8,
+					top: 8,
+					width: 32,
+					height: 32,
+					backgroundColor: '#1454dd',
+					opacity: 0.5,
+				}}
+			/>
+			<div
+				style={{
+					position: 'absolute',
+					left: 56,
+					top: 8,
+					width: 32,
+					height: 32,
+					backgroundColor: 'red',
+				}}
+			/>
+		</AbsoluteFill>
+	),
+} as const;
