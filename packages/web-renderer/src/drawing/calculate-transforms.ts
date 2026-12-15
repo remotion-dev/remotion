@@ -201,103 +201,70 @@ const getInternalTransformOrigin = (transform: Transform) => {
 	return origin;
 };
 
-const getGlobalTransformOrigin = ({transform}: {transform: Transform}) => {
-	const {x: originX, y: originY} = getInternalTransformOrigin(transform);
-
+// CSSOM rounds resolved pixel values (100.0625px can become 100.062px).
+// Resolve percentage pivots against the original, unsnapped layout box.
+const projectedPivot = (transform: Transform) => {
+	const rect = transform.boundingClientRect!;
+	const origin = getInternalTransformOrigin(transform);
+	if (Number.isInteger(rect.width) && Number.isInteger(rect.height))
+		return origin;
+	const property = transform.perspective
+		? 'perspective-origin'
+		: 'transform-origin';
+	const values = transform.element
+		.computedStyleMap?.()
+		.get(property)
+		?.toString()
+		.split(' ');
+	if (!values || values.length !== 2) return origin;
+	const resolve = (token: string, size: number, fallback: number) =>
+		/^-?\d+(?:\.\d+)?%$/.test(token)
+			? (parseFloat(token) / 100) * size
+			: fallback;
 	return {
-		x: originX + transform.boundingClientRect!.left,
-		y: originY + transform.boundingClientRect!.top,
+		x: resolve(values[0], rect.width, origin.x),
+		y: resolve(values[1], rect.height, origin.y),
 	};
 };
 
-const composeTransforms = (transforms: Transform[]) => {
-	const totalMatrix = new DOMMatrix();
-	for (const transform of transforms.slice().reverse()) {
-		for (const matrix of transform.matrices) {
-			const globalTransformOrigin = getGlobalTransformOrigin({
-				transform,
-			});
-
-			const transformMatrix = new DOMMatrix()
-				.translate(globalTransformOrigin.x, globalTransformOrigin.y)
-				.multiply(matrix)
-				.translate(-globalTransformOrigin.x, -globalTransformOrigin.y);
-
-			totalMatrix.multiplySelf(transformMatrix);
-		}
-	}
-	return totalMatrix;
-};
-
-// Chromium snaps each composited layer relative to its parent. The box
-// origin and size round independently. The CSS pivot stays relative to
-// the original layout size, and authored translations remain fractional.
-const projectedFillGeometry = (
-	transforms: Transform[],
-	totalMatrix: DOMMatrix,
-) => {
-	const dimensions = transforms[0].boundingClientRect!;
-	if (
-		transforms.every(({boundingClientRect}) => {
-			const {x, y, width, height} = boundingClientRect!;
-			return (
-				Number.isInteger(x) &&
-				Number.isInteger(y) &&
-				Number.isInteger(width) &&
-				Number.isInteger(height)
+const composeTransforms = (transforms: Transform[], snapLayers: boolean) => {
+	const matrix = new DOMMatrix();
+	let left = 0;
+	let top = 0;
+	for (let i = transforms.length - 1; i >= 0; i--) {
+		const transform = transforms[i];
+		const bounds = transform.boundingClientRect!;
+		const parent = transforms[i + 1]?.boundingClientRect;
+		// Chromium rounds each layer offset relative to its parent. Round
+		// the layout coordinates only, never the authored CSS translation.
+		left = snapLayers
+			? left + Math.round(bounds.left - (parent?.left ?? 0))
+			: bounds.left;
+		top = snapLayers
+			? top + Math.round(bounds.top - (parent?.top ?? 0))
+			: bounds.top;
+		const pivot = snapLayers
+			? projectedPivot(transform)
+			: getInternalTransformOrigin(transform);
+		const x = left + pivot.x;
+		const y = top + pivot.y;
+		for (const operation of transform.matrices) {
+			matrix.multiplySelf(
+				new DOMMatrix().translate(x, y).multiply(operation).translate(-x, -y),
 			);
-		})
-	)
-		return {matrix: totalMatrix, dimensions};
-	const snapped: Transform[] = [];
-	let x = 0,
-		y = 0,
-		parentX = 0,
-		parentY = 0;
-	for (const transform of transforms.slice().reverse()) {
-		const rect = transform.boundingClientRect!;
-		x += Math.round(rect.left - parentX);
-		y += Math.round(rect.top - parentY);
-		parentX = rect.left;
-		parentY = rect.top;
-		let transformOrigin = transform.transformOrigin;
-		if (!Number.isInteger(rect.width) || !Number.isInteger(rect.height)) {
-			const property = transform.perspective
-				? 'perspective-origin'
-				: 'transform-origin';
-			const origin = transform.element
-				.computedStyleMap?.()
-				.get(property)
-				?.toString();
-			const values = origin?.split(' ');
-			if (
-				values?.length === 2 &&
-				values.every((v) => /^-?[0-9.]+(?:px|%)$/.test(v))
-			) {
-				transformOrigin = values
-					.map((v, i) =>
-						v.endsWith('%')
-							? (parseFloat(v) / 100) * (i ? rect.height : rect.width) + 'px'
-							: v,
-					)
-					.join(' ');
-			}
 		}
-		snapped.unshift({
-			...transform,
-			transformOrigin,
-			boundingClientRect: new DOMRect(x, y, rect.width, rect.height),
-		});
 	}
-	return {
-		matrix: composeTransforms(snapped),
-		dimensions: new DOMRect(
-			x,
-			y,
-			Math.round(dimensions.width),
-			Math.round(dimensions.height),
-		),
-	};
+
+	const sourceRect = transforms[0].boundingClientRect!;
+	const dimensions = snapLayers
+		? new DOMRect(
+				left,
+				top,
+				Math.round(sourceRect.width),
+				Math.round(sourceRect.height),
+			)
+		: sourceRect;
+	return {matrix, dimensions};
 };
 
 export const getIndividualTranslateZ = (translate: string) => {
@@ -554,7 +521,7 @@ export const calculateTransforms = ({
 	const dimensions = transforms[0].boundingClientRect!;
 	const nativeTransformOrigin = getInternalTransformOrigin(transforms[0]);
 
-	const totalMatrix = composeTransforms(transforms);
+	const {matrix: totalMatrix} = composeTransforms(transforms, false);
 
 	if (!elementComputedStyle) {
 		throw new Error('Element computed style not found');
@@ -589,7 +556,17 @@ export const calculateTransforms = ({
 	return {
 		dimensions,
 		getProjectedFillGeometry: () =>
-			projectedFillGeometry(transforms, totalMatrix),
+			transforms.some(({boundingClientRect}) => {
+				const {x, y, width, height} = boundingClientRect!;
+				return (
+					!Number.isInteger(x) ||
+					!Number.isInteger(y) ||
+					!Number.isInteger(width) ||
+					!Number.isInteger(height)
+				);
+			})
+				? composeTransforms(transforms, true)
+				: {matrix: totalMatrix, dimensions},
 		totalMatrix,
 		hasCssTransform,
 		[Symbol.dispose]: () => {

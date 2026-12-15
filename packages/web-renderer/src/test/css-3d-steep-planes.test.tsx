@@ -169,7 +169,7 @@ const perspectiveParentVsTransform = {
 	),
 };
 
-const makeTiltedCard = (transform: string) => ({
+const makeTiltedCard = (transform: string, layout?: React.CSSProperties) => ({
 	id: 'tilted-card',
 	width: 480,
 	height: 360,
@@ -186,6 +186,7 @@ const makeTiltedCard = (transform: string) => ({
 					height: 120,
 					backgroundColor: '#dd2222',
 					transform,
+					...layout,
 				}}
 			/>
 		</AbsoluteFill>
@@ -196,6 +197,21 @@ const tiltedCard = makeTiltedCard('rotateX(45deg)');
 const compoundTilt = {
 	...makeTiltedCard('rotateX(60deg) rotateY(45deg)'),
 	id: 'compound-tilt',
+};
+
+// Round the layer bounds without rounding the authored translation
+// or moving the pivot to the center of the rounded box.
+const fractionalTilt = {
+	...makeTiltedCard(
+		'translate(0.375px, 0.625px) rotateX(30deg) rotateY(45deg)',
+		{
+			left: 140.5,
+			top: 120.125,
+			width: 200.125,
+			height: 120.5,
+		},
+	),
+	id: 'fractional-tilt',
 };
 
 const steepPlaneAtOrigin = {
@@ -247,7 +263,7 @@ test(
 			perspectiveParentVsTransform,
 			steepPlaneAtOrigin,
 			tiltedCard,
-			...(software || accelerated ? [compoundTilt] : []),
+			...(software || accelerated ? [compoundTilt, fractionalTilt] : []),
 		]) {
 			const reference = await captureNativeReference(composition, 0, {
 				omitBackground: false,
@@ -266,6 +282,7 @@ test(
 			if (
 				(accelerated && composition.id.startsWith('carousel-ring-')) ||
 				composition === compoundTilt ||
+				composition === fractionalTilt ||
 				composition === tiltedCard ||
 				composition === steepPlaneAtOrigin ||
 				composition === perspectiveParentVsTransform
