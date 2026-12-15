@@ -7,7 +7,10 @@ import {
 import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
 import {parseFilterOutsets} from './drawing/filter-outsets';
 import {MAX_SCALE_FACTOR} from './drawing/get-pretransform-rect';
-import {canApplyCssTransforms} from './drawing/has-transform';
+import {
+	canApplyCssTransforms,
+	hasAnyTransformCssValue,
+} from './drawing/has-transform';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
 import {getSvgFilterGeometry} from './drawing/svg-filter-geometry';
 import {cjk} from './drawing/text/cjk';
@@ -90,17 +93,26 @@ const getInkMatrix = (root: Element, span: Element) => {
 // Include only transforms below the capture root. Measuring the actual
 // local border box also handles auto-sized inline boxes and fractional sizes.
 const measureInkPlane = (root: Element, element: Element) => {
-	let top = element;
-	while (top.parentElement && top.parentElement !== root)
-		top = top.parentElement;
 	if (
-		!(top instanceof HTMLElement || top instanceof SVGElement) ||
+		!(root instanceof HTMLElement || root instanceof SVGElement) ||
 		!(element instanceof HTMLElement || element instanceof SVGElement)
 	)
 		return null;
+	// The layer transform is applied when the capture is composited. Its
+	// perspective still projects children, so include the root in the walk.
+	const style = getComputedStyle(root);
+	using _rootTransform =
+		hasAnyTransformCssValue(style) || style.translate !== 'none'
+			? calculateTransforms({
+					element: root,
+					rootElement: root,
+					transformStyleCache: new WeakMap(),
+					isolated: false,
+				})
+			: null;
 	using measurement = calculateTransforms({
 		element,
-		rootElement: top,
+		rootElement: root,
 		transformStyleCache: new WeakMap(),
 		isolated: false,
 	});

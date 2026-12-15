@@ -133,22 +133,31 @@ test('preserves fractional filter reference boxes under scale', (t) => {
 	expect(bounds.bottom).toBe(rect.top + 4 * rect.height);
 });
 
-test('projects caption outline corners through perspective', (t) => {
-	const parent = document.createElement('div');
-	parent.style.cssText =
-		'position:absolute;width:20px;height:20px;filter:opacity(.5)';
-	parent.textContent = '你';
-	const child = document.createElement('div');
-	child.style.cssText =
-		'position:absolute;left:0;top:0;width:20px;height:20px;transform-origin:0 0;transform:perspective(100px) translateZ(90px);outline:20px solid black';
-	parent.appendChild(child);
-	document.body.appendChild(parent);
-	t.onTestFinished(() => parent.remove());
-	const rect = child.getBoundingClientRect();
-	const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, true);
-	expect(Math.round(rect.left - bounds.left)).toBe(200);
-	expect(Math.round(bounds.bottom - rect.bottom)).toBe(200);
-});
+test.for([false, true])(
+	'projects caption outline corners through perspective on root=%s',
+	(rootPerspective, t) => {
+		const parent = document.createElement('div');
+		parent.style.cssText =
+			'position:absolute;width:20px;height:20px;filter:opacity(.5)';
+		parent.textContent = '你';
+		const child = document.createElement('div');
+		child.style.cssText =
+			'position:absolute;left:0;top:0;width:20px;height:20px;transform-origin:0 0;transform:perspective(100px) translateZ(90px);outline:20px solid black';
+		if (rootPerspective) {
+			parent.style.perspective = '100px';
+			parent.style.perspectiveOrigin = '0 0';
+			child.style.transform = 'translateZ(90px)';
+		}
+
+		parent.appendChild(child);
+		document.body.appendChild(parent);
+		t.onTestFinished(() => parent.remove());
+		const rect = child.getBoundingClientRect();
+		const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, true);
+		expect(Math.round(rect.left - bounds.left)).toBe(200);
+		expect(Math.round(bounds.bottom - rect.bottom)).toBe(200);
+	},
+);
 
 test('uses the unrotated inline box for percentage filter regions', (t) => {
 	const parent = document.createElement('div');
