@@ -5,9 +5,10 @@ import React, {useId, useState} from 'react';
 export const W8BenERequestForm: React.FC = () => {
 	const emailId = useId();
 	const notesId = useId();
-	const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>(
-		'idle',
-	);
+	const [status, setStatus] = useState<
+		'idle' | 'sending' | 'sent' | 'personal-email' | 'error'
+	>('idle');
+	const isPersonalEmail = status === 'personal-email';
 	const sending = status === 'sending';
 	const sent = status === 'sent';
 
@@ -30,7 +31,9 @@ export const W8BenERequestForm: React.FC = () => {
 			});
 			const result = await response.json();
 			if (!response.ok || result.success !== true) {
-				setStatus('error');
+				setStatus(
+					result.code === 'COMPANY_EMAIL_REQUIRED' ? 'personal-email' : 'error',
+				);
 				return;
 			}
 
@@ -58,10 +61,32 @@ export const W8BenERequestForm: React.FC = () => {
 					type="email"
 					autoComplete="email"
 					placeholder="name@company.com"
+					aria-describedby={`${emailId}-help`}
+					aria-invalid={isPersonalEmail}
+					onChange={() => {
+						if (isPersonalEmail) setStatus('idle');
+					}}
 					maxLength={254}
 					required
 					disabled={sending || sent}
 				/>
+				{isPersonalEmail ? (
+					<div
+						id={`${emailId}-help`}
+						role="alert"
+						className="mt-1"
+						style={{
+							color:
+								'light-dark(var(--ifm-color-danger-darkest), var(--ifm-color-danger-lighter))',
+						}}
+					>
+						Personal email addresses aren’t accepted. Use your company’s domain.
+					</div>
+				) : (
+					<div id={`${emailId}-help`} className="mt-1 text-sm">
+						Only company email addresses are accepted.
+					</div>
+				)}
 			</div>
 			<div>
 				<label htmlFor={notesId} className="block font-bold text-lg mb-1">
