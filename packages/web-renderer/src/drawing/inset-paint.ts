@@ -34,6 +34,7 @@ export type InsetPaint = {
 	background: string;
 	children: HTMLDivElement[];
 	fontSources: HTMLDivElement[];
+	projected: boolean;
 };
 
 const copyTextStyle = (box: HTMLDivElement, style: CSSStyleDeclaration) => {
@@ -71,7 +72,7 @@ const copyTextStyle = (box: HTMLDivElement, style: CSSStyleDeclaration) => {
 // Masking a flattened group loses the underlying color at overlapping edges.
 const readBoxes = (
 	element: Element,
-	fontSources: HTMLDivElement[],
+	group: InsetPaint,
 	root: boolean,
 ): HTMLDivElement[] | null => {
 	const children: HTMLDivElement[] = [];
@@ -123,7 +124,24 @@ const readBoxes = (
 			matrix.m41 = 0;
 			matrix.m42 = 0;
 			matrix.m43 = 0;
-			if (!matrix.isIdentity) return null;
+			if (!matrix.isIdentity) {
+				// A single front-facing solid plane can be projected by the browser.
+				// Multiple planes or hidden backfaces need depth sorting and culling.
+				if (
+					!root ||
+					element.childNodes.length !== 1 ||
+					child.hasChildNodes() ||
+					!isPlainBox(child, paint) ||
+					paint.backfaceVisibility !== 'visible' ||
+					paint.filter !== 'none' ||
+					getMaskImageValue(paint) ||
+					paint.opacity !== '1' ||
+					paint.mixBlendMode !== 'normal' ||
+					group.background !== 'rgba(0, 0, 0, 0)'
+				)
+					return null;
+				group.projected = true;
+			}
 		}
 
 		// A transformed bounding rectangle loses the original box and pivot.
@@ -216,9 +234,9 @@ const readBoxes = (
 				box.textContent = child.textContent;
 				// Font selection must use the live element. Detached SVG descendants
 				// have no computed font family.
-				fontSources.push(child);
+				group.fontSources.push(child);
 			} else {
-				const nested = readBoxes(child, fontSources, false);
+				const nested = readBoxes(child, group, false);
 				if (!nested) return null;
 				box.append(...nested);
 			}
@@ -240,11 +258,16 @@ const readInsetPaint = (
 		(style.overflow !== 'visible' || style.perspective !== 'none')
 	)
 		return null;
-	const fontSources: HTMLDivElement[] = [];
-	const children = readBoxes(element, fontSources, true);
-	return children
-		? {background: style.backgroundColor, children, fontSources}
-		: null;
+	const group: InsetPaint = {
+		background: style.backgroundColor,
+		children: [],
+		fontSources: [],
+		projected: false,
+	};
+	const children = readBoxes(element, group, true);
+	if (!children) return null;
+	group.children = children;
+	return group;
 };
 
 export const getInsetPaint = (

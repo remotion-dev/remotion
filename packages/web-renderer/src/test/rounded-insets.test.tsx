@@ -11,10 +11,12 @@ import {
 	transformedInset,
 	hiddenInsetBackface,
 	nestedInset,
+	projectedInsets,
 } from './fixtures/rounded-insets';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
 test.for([
+	...projectedInsets,
 	roundedInsets,
 	flattenedInset,
 	layeredInset,

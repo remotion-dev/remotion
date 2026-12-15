@@ -224,3 +224,47 @@ export const nestedInset = {
 		</AbsoluteFill>
 	),
 } as const;
+
+export const projectedInsets = [
+	{
+		id: 'projected-circular-inset',
+		clipPath: 'inset(8px round 8px)',
+		transform: 'translate3d(-4px,5px,20px) rotateY(55deg)',
+	},
+	{
+		id: 'projected-elliptical-inset',
+		clipPath: 'inset(8px round 25%)',
+		transform: 'rotateY(33deg)',
+	},
+].map(({id, clipPath, transform}) => ({
+	id,
+	width: 160,
+	height: 160,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 16,
+					top: 40,
+					width: 128,
+					height: 80,
+					clipPath,
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						inset: 0,
+						left: 3.25,
+						top: -1.75,
+						backgroundColor: '#264ee7',
+						transform,
+					}}
+				/>
+			</div>
+		</AbsoluteFill>
+	),
+}));
