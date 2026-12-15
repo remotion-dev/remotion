@@ -179,6 +179,7 @@ import {overflowHidden} from './fixtures/overflow-hidden';
 import {overflowHidden3dTransform} from './fixtures/overflow-hidden-3d-transform';
 import {parentRotatedSvg} from './fixtures/parent-rotated-svg';
 import {parentTransformOrigin} from './fixtures/parent-transform-origin';
+import {perspectiveHorizon} from './fixtures/perspective-horizon';
 import {pitchShiftAudio} from './fixtures/pitch-shift-audio';
 import {pixelDensity} from './fixtures/pixel-density';
 import {pixelTransformOrigin} from './fixtures/pixel-transform-origin';
@@ -596,6 +597,7 @@ export const Root: React.FC = () => {
 				<Composition {...manyLayers} />
 				<Composition {...threeDFlattening} />
 				<Composition {...largePreserve3DContext} />
+				<Composition {...perspectiveHorizon} />
 				<Composition {...preserve3dAxisAligned} />
 				<Composition {...preserve3dRotated} />
 				<Composition {...issue7050Repro} />

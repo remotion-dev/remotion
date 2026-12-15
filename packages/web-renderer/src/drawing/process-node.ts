@@ -189,7 +189,10 @@ export const processNode = async ({
 					}),
 				);
 			} else if (!precompositing.needsFilterPrecompositing) {
-				return {type: 'continue', cleanupAfterChildren: null};
+				// Only independently projected children can return to the viewport.
+				return preserve3d
+					? {type: 'continue', cleanupAfterChildren: null}
+					: {type: 'skip-children'};
 			}
 		}
 

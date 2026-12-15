@@ -63,9 +63,55 @@ function invertProjectivePoint(
 	return {x, y};
 }
 
+type Point = {x: number; y: number};
+
+// When the viewport crosses the horizon, its inverse has no finite bounds.
+// Clip the finite source in homogeneous coordinates before dividing by w.
+const visibleSource = (source: DOMRect, target: DOMRect, matrix: DOMMatrix) => {
+	const x = (p: Point) => matrix.m11 * p.x + matrix.m21 * p.y + matrix.m41;
+	const y = (p: Point) => matrix.m12 * p.x + matrix.m22 * p.y + matrix.m42;
+	const w = (p: Point) => matrix.m14 * p.x + matrix.m24 * p.y + matrix.m44;
+	let polygon: Point[] = [
+		{x: source.left, y: source.top},
+		{x: source.right, y: source.top},
+		{x: source.right, y: source.bottom},
+		{x: source.left, y: source.bottom},
+	];
+	const boundaries: ((p: Point) => number)[] = [
+		w,
+		(p) => x(p) - target.left * w(p),
+		(p) => target.right * w(p) - x(p),
+		(p) => y(p) - target.top * w(p),
+		(p) => target.bottom * w(p) - y(p),
+	];
+	for (const distance of boundaries) {
+		const input = polygon;
+		polygon = [];
+		for (const [i, a] of input.entries()) {
+			const b = input[(i + 1) % input.length];
+			const da = distance(a);
+			const db = distance(b);
+			if (da >= 0) polygon.push(a);
+			if (da >= 0 !== db >= 0) {
+				const t = da / (da - db);
+				polygon.push({x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y)});
+			}
+		}
+
+		if (polygon.length === 0) return null;
+	}
+
+	const xs = polygon.map((p) => p.x);
+	const ys = polygon.map((p) => p.y);
+	const left = Math.min(...xs);
+	const top = Math.min(...ys);
+	return new DOMRect(left, top, Math.max(...xs) - left, Math.max(...ys) - top);
+};
+
 export function getPreTransformRect(
 	targetRect: DOMRect,
 	matrix: DOMMatrix,
+	source: DOMRect,
 ): DOMRect | null {
 	const isProjective = matrix.m14 !== 0 || matrix.m24 !== 0;
 	// Under perspective, homogeneous deltas at (0, 0) ignore division by w:
@@ -104,7 +150,7 @@ export function getPreTransformRect(
 			// homography means that corner lies on the plane's vanishing line
 			// (horizon), so the visible preimage is unbounded.
 			if (isProjective) {
-				return new DOMRect(-1e9, -1e9, 2e9, 2e9);
+				return visibleSource(source, targetRect, matrix);
 			}
 
 			// Transform is degenerate at this point
@@ -113,7 +159,7 @@ export function getPreTransformRect(
 
 		// Under perspective, a plane vanishes at its horizon, so the part visible in the rect is unbounded.
 		if (matrix.m14 * inverted.x + matrix.m24 * inverted.y + matrix.m44 <= 0) {
-			return new DOMRect(-1e9, -1e9, 2e9, 2e9);
+			return visibleSource(source, targetRect, matrix);
 		}
 
 		invertedCorners.push(inverted);

@@ -22,6 +22,7 @@ export const getPrecomposeRectFor3DTransform = ({
 	const biggestPossiblePretransformRect = getPreTransformRect(
 		parentRect,
 		matrix,
+		unclampedBiggestBoundingClientRect,
 	);
 	if (!biggestPossiblePretransformRect) {
 		return null;
