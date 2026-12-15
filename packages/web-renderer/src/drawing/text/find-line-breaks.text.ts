@@ -115,10 +115,12 @@ export const ellipsizePlainSingleLine = (
 
 // A word segment can include both CJK and joining scripts, for example
 // a Japanese identifier followed by an underscore and Arabic text.
+const bidiControl = /\p{Bidi_Control}/u;
+
 function* splitCjk(segment: string) {
 	// Each fillText call starts a new bidi context. Keep directional
 	// controls and the rest of the word in the same shaping run.
-	if (/\p{Bidi_Control}/u.test(segment)) {
+	if (bidiControl.test(segment)) {
 		yield {index: 0, segment};
 		return;
 	}
@@ -171,7 +173,11 @@ const measureCjk = (node: Text, segments: Intl.SegmentData[]) => {
 		for (const part of splitCjk(segment)) {
 			range.setStart(node, index + part.index);
 			range.setEnd(node, index + part.index + part.segment.length);
-			if (!cjk.test(part.segment) && part.segment.trim()) {
+			// A preserved directional word can span lines even when it contains CJK.
+			if (
+				(!cjk.test(part.segment) || bidiControl.test(part.segment)) &&
+				part.segment.trim()
+			) {
 				// Tight line heights can make neighboring lines overlap. Compare
 				// their line boxes instead of intersecting the glyph rectangles.
 				const rects = Array.from(range.getClientRects()).filter(

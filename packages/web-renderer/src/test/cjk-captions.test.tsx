@@ -228,3 +228,20 @@ test('reserves bitmap-space text shadow blur under nonuniform caption scaling', 
 	expect(rect.top - bounds.top).toBeGreaterThanOrEqual(80);
 	expect(bounds.bottom - rect.bottom).toBeGreaterThanOrEqual(80);
 });
+
+test('measures wrapped CJK words with directional controls on separate lines', (t) => {
+	const span = document.createElement('div');
+	span.style.cssText =
+		'text-align:justify;direction:ltr;width:42px;font:20px/32px sans-serif;overflow-wrap:anywhere';
+	const word = 'カ_\u202EAB_カ_CD\u202C';
+	span.textContent = word;
+	document.body.appendChild(span);
+	t.onTestFinished(() => span.remove());
+	expect(span.offsetHeight).toBeGreaterThan(32);
+	const {tokens} = findWords(span);
+	expect(new Set(tokens.map((token) => token.rect.top)).size).toBeGreaterThan(
+		1,
+	);
+	expect(tokens.map((token) => token.text).join('')).toBe(word);
+	expect(span.textContent).toBe(word);
+});
