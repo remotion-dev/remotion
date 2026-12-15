@@ -142,7 +142,7 @@ Use [sequencing](sequencing.md) to choose the timing boundary and
 ## Speed ramps and pitch
 
 Use a `playbackRate` callback for [speed ramps](timing-props.md#speed-ramps).
-For audio and video from `@remotion/media`, use `preservePitch` to keep speech in tune and a `toneFrequency` callback to [animate pitch](audio.md#pitch).
+For audio and video from `@remotion/media`, use `preservePitch` to keep the original pitch as speed changes. Use a `toneFrequency` callback to [animate pitch](audio.md#pitch).
 
 ## Maps
 
@@ -248,11 +248,6 @@ When needing to use sound effects, load the [./sfx.md](./sfx.md) file for more i
 ## Audio visualization
 
 When needing to visualize audio (spectrum bars, waveforms, bass-reactive effects), load the [./audio-visualization.md](./audio-visualization.md) file for more information.
-
-## Speed ramps and pitch
-
-Use a `playbackRate` callback for [speed ramps](timing-props.md#speed-ramps).
-For audio and video from `@remotion/media`, use `preservePitch` to keep speech in tune and a `toneFrequency` callback to [animate pitch](audio.md#pitch).
 
 ## Maps
 
