@@ -3,7 +3,11 @@ import {page} from 'vitest/browser';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {largePreserve3DContext} from './fixtures/large-preserve-3d-context';
-import {preserve3dAxisAligned, preserve3dRotated} from './fixtures/preserve-3d';
+import {
+	preserve3dAxisAligned,
+	preserve3dRotated,
+	viewportZooms,
+} from './fixtures/preserve-3d';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testImage} from './utils';
 
@@ -16,7 +20,11 @@ test(
 			return;
 		}
 
-		for (const composition of [largePreserve3DContext, preserve3dAxisAligned]) {
+		for (const composition of [
+			largePreserve3DContext,
+			preserve3dAxisAligned,
+			...viewportZooms,
+		]) {
 			const reference = await captureNativeReference(composition, 0, {
 				omitBackground: false,
 			});

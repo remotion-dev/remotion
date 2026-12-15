@@ -386,7 +386,8 @@ export const processNode = async ({
 			}
 		}
 
-		if (precompositing.needs3DTransformViaWebGL) {
+		// A viewport-filling plane captured at projected density only needs a translation.
+		if (is3DPrecomposition && !fullLayer.projectedRect) {
 			const t = handle3dTransform({
 				matrix: totalMatrix,
 				sourceRect: layerRect,
@@ -420,7 +421,7 @@ export const processNode = async ({
 		}
 
 		const destinationRect = is3DPrecomposition
-			? rectAfterTransforms
+			? (fullLayer.projectedRect ?? rectAfterTransforms)
 			: layer.drawRect;
 		const parentOffsetScale = is3DPrecomposition ? scale : 1;
 

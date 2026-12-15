@@ -11,7 +11,7 @@ export const getPrecomposedLayerGeometry = ({
 	is3DPrecomposition,
 }: {
 	precomposeRect: DOMRect;
-	dimensions: Pick<DOMRect, 'width' | 'height'>;
+	dimensions: DOMRect;
 	totalMatrix: DOMMatrix;
 	parentRect: DOMRect;
 	scale: number;
@@ -66,6 +66,50 @@ export const getPrecomposedLayerGeometry = ({
 			const density = scale * zoom;
 			const offsetX = scale * (totalMatrix.e / totalMatrix.m44 - parentRect.x);
 			const offsetY = scale * (totalMatrix.f / totalMatrix.m44 - parentRect.y);
+			// When a perspective plane covers the viewport, its edges are clipped
+			// away. Anchor the texture to the element, independent of the crop,
+			// and apply the fractional translation once when drawing the bitmap.
+			const planeX = offsetX + dimensions.left * density;
+			const planeY = offsetY + dimensions.top * density;
+			if (
+				totalMatrix.m44 !== 1 &&
+				(!Number.isInteger(dimensions.width * density) ||
+					!Number.isInteger(dimensions.height * density)) &&
+				planeX <= -1 &&
+				planeY <= -1 &&
+				planeX + dimensions.width * density >= parentRect.width * scale + 1 &&
+				planeY + dimensions.height * density >= parentRect.height * scale + 1
+			) {
+				// Include both taps of the bilinear sampler at the crop boundary.
+				const startX = Math.floor((left - dimensions.left) * density) - 1;
+				const startY = Math.floor((top - dimensions.top) * density) - 1;
+				const cropWidth =
+					Math.ceil((right - dimensions.left) * density) + 1 - startX;
+				const cropHeight =
+					Math.ceil((bottom - dimensions.top) * density) + 1 - startY;
+				if (Math.max(cropWidth, cropHeight) <= MAX_LAYER_SIZE) {
+					const capture = new DOMRect(
+						dimensions.left + startX / density,
+						dimensions.top + startY / density,
+						cropWidth / density,
+						cropHeight / density,
+					);
+					return {
+						rect: capture,
+						drawRect: capture,
+						scale: density,
+						pixelWidth: cropWidth,
+						pixelHeight: cropHeight,
+						projectedRect: new DOMRect(
+							planeX + startX + parentRect.x * scale,
+							planeY + startY + parentRect.y * scale,
+							cropWidth,
+							cropHeight,
+						),
+					};
+				}
+			}
+
 			const x = Math.floor(left * density + offsetX);
 			const y = Math.floor(top * density + offsetY);
 			const w = Math.ceil(right * density + offsetX) - x;

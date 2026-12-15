@@ -15,7 +15,7 @@ test.each([
 		totalMatrix.m44 = width / projectedWidth;
 		const layer = getPrecomposedLayerGeometry({
 			precomposeRect: new DOMRect(0, 0, width, height),
-			dimensions: {width, height},
+			dimensions: new DOMRect(0, 0, width, height),
 			totalMatrix,
 			parentRect: new DOMRect(0, 0, 5000, 5000),
 			scale: 1,
