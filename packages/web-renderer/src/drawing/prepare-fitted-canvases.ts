@@ -141,9 +141,8 @@ export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 			// Keep the retained paint record when fitting leaves the bitmap unchanged.
 			// A WebGL canvas can still be presented after its drawing buffer was cleared.
 			if (
-				(w - source.width) % 2 === 0 &&
-				(h - source.height) % 2 === 0 &&
-				style.objectPosition === '50% 50%' &&
+				fit.destX - Math.round(left) === (w - source.width) / 2 &&
+				fit.destY - Math.round(top) === (h - source.height) / 2 &&
 				fit.sourceWidth === source.width &&
 				fit.sourceHeight === source.height &&
 				fit.destWidth === source.width &&

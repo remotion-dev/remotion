@@ -1447,6 +1447,7 @@ test.for([
 		);
 		const originalTranslate = canvas.style.translate;
 		for (let frame = 0; frame < 2; frame++) {
+			if (frame === 1 && columns === 80) canvas.style.objectPosition = '0% 0%';
 			const pending = drawWithHtmlInCanvas({
 				element,
 				htmlInCanvasContext,
