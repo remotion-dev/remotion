@@ -9173,6 +9173,15 @@ export const articles = [
 		slug: 'solid',
 	},
 	{
+		id: 'speed-ramps',
+		title: 'Speed ramps',
+		relativePath: 'docs/speed-ramps.mdx',
+		compId: 'articles-docs-speed-ramps',
+		crumb: 'Getting started',
+		noAi: false,
+		slug: 'speed-ramps',
+	},
+	{
 		id: 'spline',
 		title: 'Import from Spline',
 		relativePath: 'docs/spline.mdx',

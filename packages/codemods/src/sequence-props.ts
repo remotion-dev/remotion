@@ -941,7 +941,16 @@ export const getDefaultFrameDisplayOffsetAdjustment = ({
 					return null;
 				}
 
-				if (loop) {
+				// A speed callback has no single numeric adjustment for a hook
+				// outside this JSX subtree. Its children's literal props are still
+				// editable, and local callbacks have their own clock at runtime.
+				const rate = getJsxNumericAttribute({
+					openingElement: currentNode.openingElement,
+					name: 'playbackRate',
+					defaultValue: 1,
+					videoConfigValues,
+				});
+				if (loop || rate === null) {
 					return {
 						adjustment: 0,
 						playbackRateAdjustment: 1,

@@ -13,7 +13,7 @@ import {Sequence} from '../Sequence.js';
 import {useRemotionEnvironment} from '../use-remotion-environment.js';
 import {useVideoConfig} from '../use-video-config.js';
 import {resolveV5Default} from '../v5-flag.js';
-import {validateMediaProps} from '../validate-media-props.js';
+import {validateNativeMediaProps} from '../validate-media-props.js';
 import {
 	resolveTrimProps,
 	validateMediaTrimProps,
@@ -114,6 +114,7 @@ const AudioRefForwardingFunction: React.ForwardRefRenderFunction<
 		durations[getAbsoluteSrc(preloadedSrc)] ??
 		durations[getAbsoluteSrc(props.src)];
 
+	validateNativeMediaProps(props, 'Html5Audio');
 	validateMediaTrimProps({startFrom, endAt, trimBefore, trimAfter});
 	if (durationInFrames !== undefined) {
 		validateDurationInFrames(durationInFrames, {
@@ -198,15 +199,6 @@ const AudioRefForwardingFunction: React.ForwardRefRenderFunction<
 			</Html5MediaTrimContext.Provider>
 		);
 	}
-
-	validateMediaProps(
-		{
-			playbackRate: props.playbackRate,
-			preservePitch: props.preservePitch,
-			volume: props.volume,
-		},
-		'Html5Audio',
-	);
 
 	if (environment.isRendering) {
 		return (

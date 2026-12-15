@@ -667,3 +667,68 @@ test(
 	},
 	{timeout: 30000},
 );
+
+test(
+	'mixes simultaneous ramps of the same source identically with one or multiple workers',
+	async () => {
+		const puppeteerInstance = await openBrowser('chrome');
+		const directory = mkdtempSync(path.join(os.tmpdir(), 'speed-ramp-'));
+		try {
+			const inputProps = {harmony: true};
+			const composition = await selectComposition({
+				id: 'speed-ramp',
+				serveUrl: exampleBuild,
+				inputProps,
+				puppeteerInstance,
+			});
+			const render = async (concurrency: number) => {
+				const outputLocation = path.join(directory, `${concurrency}.wav`);
+				await renderMedia({
+					codec: 'wav',
+					composition,
+					concurrency,
+					inputProps,
+					outputLocation,
+					puppeteerInstance,
+					sampleRate: 48000,
+					serveUrl: exampleBuild,
+					logLevel: 'error',
+				});
+				return readPcmWav(outputLocation);
+			};
+
+			const {samples, channels, sampleRate} = await render(1);
+			expect(samples.length).toBe(3 * sampleRate * channels);
+			// Measure the two pitches independently, before and after the ramp.
+			// A lost layer, or pitch following the changing speed, loses a peak.
+			const amplitude = (seconds: number, hz: number) => {
+				const start = Math.round(seconds * sampleRate);
+				const length = Math.round(sampleRate / 10);
+				let real = 0;
+				let imaginary = 0;
+				for (let i = 0; i < length; i++) {
+					const phase = (2 * Math.PI * i * hz) / sampleRate;
+					const sample = samples[(start + i) * channels];
+					real += sample * Math.cos(phase);
+					imaginary += sample * Math.sin(phase);
+				}
+
+				return Math.hypot(real, imaginary) / length;
+			};
+			expect(amplitude(0.4, 220)).toBeGreaterThan(500);
+			expect(amplitude(0.4, 440)).toBeGreaterThan(500);
+			expect(amplitude(2.4, 220)).toBeGreaterThan(500);
+			expect(amplitude(2.4, 660)).toBeGreaterThan(500);
+
+			const parallel = await render(4);
+			expect(parallel.samples.length).toBe(samples.length);
+			expect(
+				samples.findIndex((value, i) => value !== parallel.samples[i]),
+			).toBe(-1);
+		} finally {
+			await puppeteerInstance.close({silent: true});
+			rmSync(directory, {recursive: true, force: true});
+		}
+	},
+	{timeout: 40000},
+);

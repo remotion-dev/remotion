@@ -160,6 +160,8 @@ Controls the playback speed of the GIF. Default: `1`.
 - `< 1`: Slows down the GIF (e.g. `0.5` plays it at half speed).
 - `> 1`: Speeds up the GIF (e.g. `2` plays it at double speed).
 
+From v4.0.551, pass a callback to [change speed over time](/docs/speed-ramps).
+
 ### `delayRenderTimeoutInMilliseconds?`<AvailableFrom v="4.0.403" />
 
 Modifies the timeout of the internal [`delayRender()`](/docs/delay-render) call when loading the GIF. By default, Remotion will wait 30 seconds for the GIF to load before timing out. You can increase or decrease this timeout by passing a custom value.

@@ -258,3 +258,95 @@ test('publishes the current registration frame synchronously with a paused timin
 	view.rerender(content(5));
 	expect(frames.at(-1)).toBe(15);
 });
+
+test('a nested speed ramp lazily caches the distance at each output frame, including random access', () => {
+	const calls: number[] = [];
+	const makeRate = (speed: number) => (frame: number) => {
+		calls.push(frame);
+		return frame < 100 ? 0.5 : speed;
+	};
+
+	const ramp = makeRate(2);
+	const content = (frame: number, rate = ramp) => (
+		<WrapSequenceContext currentFrame={frame} compositionDurationInFrames={900}>
+			<Sequence playbackRate={rate} durationInFrames={700}>
+				<Sequence from={4} trimBefore={1} playbackRate={0.5}>
+					<Clock />
+				</Sequence>
+			</Sequence>
+		</WrapSequenceContext>
+	);
+	const view = render(content(300));
+	expect(view.container.textContent).toStartWith('Frame 224,');
+	expect(calls).toEqual(Array.from({length: 300}, (_, i) => i));
+	calls.length = 0;
+	view.rerender(content(100));
+	expect(view.container.textContent).toStartWith('Frame 24,');
+	expect(calls).toEqual([]);
+	view.rerender(content(301));
+	expect(view.container.textContent).toStartWith('Frame 225,');
+	expect(calls).toEqual([300]);
+
+	// A new closure with identical source can capture a different speed.
+	view.rerender(content(301, makeRate(1)));
+	expect(view.container.textContent).toStartWith('Frame 124.5,');
+	view.rerender(content(301, makeRate(2)));
+	expect(view.container.textContent).toStartWith('Frame 225,');
+});
+
+test('a looped sequence can restart its ramp or keep advancing it across fractional boundaries', () => {
+	const calls: number[] = [];
+	const ramp = (frame: number) => {
+		calls.push(frame);
+		return frame < 2 ? 1 : 2;
+	};
+
+	const content = (frame: number, behavior: 'repeat' | 'extend') => (
+		<WrapSequenceContext currentFrame={frame} compositionDurationInFrames={100}>
+			<Sequence
+				from={2}
+				trimBefore={10}
+				durationInFrames={3}
+				playbackRate={ramp}
+				loop
+				loopBehavior={behavior}
+			>
+				<Clock />
+			</Sequence>
+		</WrapSequenceContext>
+	);
+	const view = render(content(10, 'repeat'));
+	expect(view.container.textContent).toBe('Frame 10.5, duration 3');
+	expect(calls).toEqual([0, 1, 2]);
+	view.rerender(content(10, 'extend'));
+	expect(view.container.textContent).toBe('Frame 12, duration 3');
+	view.rerender(content(6, 'extend'));
+	expect(view.container.textContent).toBe('Frame 10, duration 3');
+});
+
+test('a nested extended loop can be entered on a later pass without evaluating the rest of its parent', () => {
+	const calls: number[] = [];
+	const view = render(
+		<WrapSequenceContext currentFrame={27} compositionDurationInFrames={900}>
+			<Sequence
+				from={3}
+				playbackRate={(f) => {
+					calls.push(f);
+					return f < 15 ? 1 : 2;
+				}}
+			>
+				<Sequence
+					playbackRate={(f) => (f < 4 ? 0.5 : 2)}
+					durationInFrames={10}
+					loop
+					loopBehavior="extend"
+				>
+					<Clock />
+				</Sequence>
+			</Sequence>
+		</WrapSequenceContext>,
+	);
+	// The outer clock has advanced 33 frames and the inner one 60.
+	expect(view.container.textContent).toBe('Frame 0, duration 10');
+	expect(calls).toEqual(Array.from({length: 24}, (_, i) => i));
+});

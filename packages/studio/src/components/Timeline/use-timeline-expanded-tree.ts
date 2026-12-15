@@ -9,6 +9,10 @@ import {
 	ExpandedTracksGetterContext,
 	ExpandedTracksSetterContext,
 } from '../ExpandedTracksProvider';
+import {
+	getTrackCallbackKeyframeRanges,
+	getStudioSequencePropStatus,
+} from './callback-keyframes';
 import {getNodeHasKeyframes} from './get-node-keyframes';
 import {
 	filterTimelineExpandedTree,
@@ -21,10 +25,6 @@ import {
 	useTimelineSelection,
 } from './TimelineSelection';
 import {useTimelineStructureSelector} from './use-timeline-structure-selector';
-import {
-	getTrackVolumeKeyframeRanges,
-	getStudioSequencePropStatus,
-} from './volume-callback-keyframes';
 
 export const useTimelineSequenceHasExpandableContent = ({
 	sequence,
@@ -55,7 +55,7 @@ export const useTimelineSequenceHasExpandableContent = ({
 		() => getSelectedTimelineExpandedKeys(selectedItems),
 		[selectedItems],
 	);
-	const volumeKeyframeRanges = getTrackVolumeKeyframeRanges(sequence);
+	const callbackKeyframeRanges = getTrackCallbackKeyframeRanges(sequence);
 	const canHaveExpandableContent = useMemo(() => {
 		if (nodePathInfo === null) {
 			return false;
@@ -66,13 +66,16 @@ export const useTimelineSequenceHasExpandableContent = ({
 		if (
 			(optimisticEffects?.items.length ?? sequence.effects.length) > 0 ||
 			selectedSourceKeys.has(sourceKey) ||
-			(volumeKeyframeRanges &&
-				getStudioSequencePropStatus(
-					visualModePropStatuses,
-					nodePath,
-					'volume',
-					volumeKeyframeRanges,
-				)?.status === 'keyframed')
+			(callbackKeyframeRanges &&
+				['volume', 'playbackRate', 'toneFrequency'].some(
+					(key) =>
+						getStudioSequencePropStatus(
+							visualModePropStatuses,
+							nodePath,
+							key,
+							callbackKeyframeRanges,
+						)?.status === 'keyframed',
+				))
 		) {
 			return true;
 		}
@@ -89,7 +92,7 @@ export const useTimelineSequenceHasExpandableContent = ({
 		getDragOverrides,
 		nodePathInfo,
 		selectedSourceKeys,
-		volumeKeyframeRanges,
+		callbackKeyframeRanges,
 		sequence.effects.length,
 		optimisticEffects,
 		visualModePropStatuses,

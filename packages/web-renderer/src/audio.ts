@@ -1,5 +1,5 @@
 import type {TRenderAsset} from 'remotion';
-import {StreamingPitchShifter} from './streaming-pitch-shifter';
+import {NoReactInternals} from 'remotion/no-react';
 
 const TARGET_NUMBER_OF_CHANNELS = 2;
 
@@ -10,7 +10,7 @@ type PendingAudioFrame = {
 };
 
 type PitchShiftState = {
-	shifter: StreamingPitchShifter;
+	shifter: InstanceType<typeof NoReactInternals.StreamingPitchShifter>;
 	pending: {frame: PendingAudioFrame; written: number}[];
 };
 
@@ -95,6 +95,7 @@ export const createAudioMixer = ({
 				const previousFrequency = toneFrequencies.get(asset.id);
 				if (
 					previousFrequency !== undefined &&
+					!asset.dynamicPitch &&
 					previousFrequency !== asset.toneFrequency
 				) {
 					throw new Error(
@@ -103,7 +104,7 @@ export const createAudioMixer = ({
 				}
 
 				toneFrequencies.set(asset.id, asset.toneFrequency);
-				if (asset.toneFrequency === 1) {
+				if (!asset.dynamicPitch && asset.toneFrequency === 1) {
 					for (
 						let i = 0;
 						i < Math.min(asset.audio.length, frame.mixed.length);
@@ -118,10 +119,9 @@ export const createAudioMixer = ({
 				let state = shifters.get(asset.id);
 				if (!state) {
 					state = {
-						shifter: new StreamingPitchShifter({
+						shifter: new NoReactInternals.StreamingPitchShifter({
 							numberOfChannels: TARGET_NUMBER_OF_CHANNELS,
 							sampleRate,
-							toneFrequency: asset.toneFrequency,
 						}),
 						pending: [],
 					};
@@ -143,7 +143,10 @@ export const createAudioMixer = ({
 				);
 				frame.pendingAssets++;
 				state.pending.push({frame, written: 0});
-				mixShiftedOutput(state, state.shifter.append(planar));
+				mixShiftedOutput(
+					state,
+					state.shifter.append(planar, asset.toneFrequency),
+				);
 			}
 
 			if (isLastFrame) {

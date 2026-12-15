@@ -11,6 +11,7 @@ import {
 	type InteractivitySchema,
 	Internals,
 	type SequenceControls,
+	type PlaybackRate,
 	useCurrentFrame,
 	useRemotionEnvironment,
 	useVideoConfig,
@@ -80,6 +81,8 @@ type MotionBlurSampleProps = {
 	readonly index: number;
 	readonly count: number;
 	readonly shutterInFrames: number;
+	readonly playbackRate: PlaybackRate;
+	readonly visibleDuration: number;
 	readonly firstFrame: number;
 	readonly lastFrame: number;
 	readonly registry: MotionBlurRegistry;
@@ -92,6 +95,8 @@ const MotionBlurSample: React.FC<MotionBlurSampleProps> = ({
 	index,
 	count,
 	shutterInFrames,
+	playbackRate,
+	visibleDuration,
 	firstFrame,
 	lastFrame,
 	registry,
@@ -104,7 +109,18 @@ const MotionBlurSample: React.FC<MotionBlurSampleProps> = ({
 				firstFrame,
 				Math.min(
 					lastFrame,
-					frame + ((index - 0.5) / count - 0.5) * shutterInFrames,
+					frame +
+						((index - 0.5) / count - 0.5) *
+							shutterInFrames *
+							(typeof playbackRate === 'number'
+								? playbackRate
+								: playbackRate(
+										Internals.getPlaybackDuration(
+											playbackRate,
+											frame - firstFrame,
+											visibleDuration,
+										),
+									)),
 				),
 			);
 
@@ -167,7 +183,7 @@ const HtmlInCanvasMotionBlurInner: React.FC<
 }) => {
 	const {durationInFrames: compositionDurationInFrames} = useVideoConfig();
 	const parentEnd =
-		useContext(Internals.SequenceContext)?.localFrameEnd ??
+		useContext(Internals.SequenceContext)?.getLocalFrameEnd(Infinity) ??
 		compositionDurationInFrames;
 	const {isRendering} = useRemotionEnvironment();
 	const videoEnabled = Internals.useVideoEnabled();
@@ -208,21 +224,27 @@ const HtmlInCanvasMotionBlurInner: React.FC<
 			? 1
 			: samples;
 	const renderedSampleCount = actualSamples === 1 ? 1 : actualSamples + 1;
-	const shutterInFrames = (shutterAngle / 360) * (playbackRate ?? 1);
+	const shutterInFrames = shutterAngle / 360;
 	const firstFrame = trimBefore ?? 0;
 	const visibleDuration = Math.max(
 		0,
 		Math.min(
-			Internals.resolveSequenceDuration({
-				durationInFrames,
-				playbackRate,
-				loop,
-			}),
+			loop
+				? Infinity
+				: Internals.getPlaybackDuration(
+						playbackRate ?? 1,
+						durationInFrames ?? Infinity,
+						parentEnd - (from ?? 0),
+					),
 			parentEnd - (from ?? 0),
 		),
 	);
 	const lastFrame =
-		firstFrame + Math.max(0, visibleDuration - 1) * (playbackRate ?? 1);
+		firstFrame +
+		Internals.getPlaybackPosition(
+			playbackRate ?? 1,
+			Math.max(0, visibleDuration - 1),
+		);
 
 	const onInit: HtmlInCanvasOnInit = useCallback(async () => {
 		gpuDeviceRef.current = await getMotionBlurGpuDevice();
@@ -329,6 +351,8 @@ const HtmlInCanvasMotionBlurInner: React.FC<
 					index={index}
 					count={actualSamples}
 					shutterInFrames={shutterInFrames}
+					playbackRate={playbackRate ?? 1}
+					visibleDuration={visibleDuration}
 					firstFrame={firstFrame}
 					lastFrame={lastFrame}
 					registry={registry}

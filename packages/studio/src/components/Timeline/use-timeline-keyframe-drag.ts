@@ -30,6 +30,11 @@ import {
 import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {callMoveKeyframes} from './call-move-keyframe';
+import {getTrackCallbackKeyframeRanges} from './callback-keyframes';
+import {
+	getStudioSequencePropStatus,
+	getCallbackTiming,
+} from './callback-keyframes';
 import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {finishKeyframePreview} from './finish-keyframe-preview';
 import {
@@ -51,11 +56,6 @@ import {
 } from './TimelineSelection';
 import {TimelineWidthContext} from './TimelineWidthProvider';
 import {useSequencePropPreview} from './use-sequence-prop-preview';
-import {getTrackVolumeKeyframeRanges} from './volume-callback-keyframes';
-import {
-	getStudioSequencePropStatus,
-	getCallbackTiming,
-} from './volume-callback-keyframes';
 
 const {getBoundedKeyframeDragDelta, getEditorKeyframeMove} = EditorInternals;
 
@@ -324,7 +324,7 @@ const getTimelineKeyframeDragTarget = ({
 		propStatuses,
 		nodePath,
 		field.fieldKey,
-		getTrackVolumeKeyframeRanges(sequence),
+		getTrackCallbackKeyframeRanges(sequence),
 	);
 	if (sequencePropStatus?.status !== 'keyframed') {
 		return null;

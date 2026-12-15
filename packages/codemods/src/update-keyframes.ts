@@ -2426,15 +2426,33 @@ export const updateSequenceKeyframesAst = ({
 			schema: schema ?? null,
 			videoConfigValues: videoConfigIdentifierValues,
 		});
+		const field = schema ? findFieldInSchema(schema, update.key) : null;
+		const introduceCallback =
+			introduced.needsFrameHook &&
+			field?.type === 'number' &&
+			field.keyframeSyntax === 'frame-callback';
 		prepareIntroducedKeyframeIdentifiers({
 			ast,
 			expression: nextExpression,
-			introduced,
+			introduced: introduceCallback
+				? {...introduced, needsFrameHook: false}
+				: introduced,
 			jsxPath,
 		});
 
 		let updatedExpression = nextExpression;
-		if (callback && nextExpression.type === 'CallExpression') {
+		if (introduceCallback && nextExpression.type === 'CallExpression') {
+			const parameter =
+				nextExpression.callee.type === 'Identifier' &&
+				nextExpression.callee.name === 'f'
+					? 'frame'
+					: 'f';
+			nextExpression.arguments[0] = b.identifier(parameter);
+			updatedExpression = b.arrowFunctionExpression(
+				[b.identifier(parameter)],
+				nextExpression,
+			) as ExpressionKind;
+		} else if (callback && nextExpression.type === 'CallExpression') {
 			updatedExpression = {...callback, body: nextExpression} as ExpressionKind;
 			for (const assertion of assertions.reverse()) {
 				updatedExpression = {

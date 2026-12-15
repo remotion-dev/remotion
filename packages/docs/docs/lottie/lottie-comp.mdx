@@ -55,9 +55,11 @@ Whether the animation should loop or not. Default: `false`.
 
 ### `playbackRate?`
 
-_number_
+_number | ((frame: number) => number)_
 
 The speed of the animation. A higher number is faster. Default: `1`.
+
+From v4.0.551, pass a callback to [change speed over time](/docs/speed-ramps).
 
 ### `style?`
 

@@ -12,6 +12,11 @@ import {
 	attachOptimisticEffectPropHistory,
 } from '../../helpers/optimistic-effect-props';
 import {callApi} from '../call-api';
+import {
+	previewKeyframeChanges,
+	type KeyframePreviewContext,
+	type KeyframePreviewChange,
+} from './preview-keyframe-changes';
 import {enqueueSavePropChange} from './save-prop-queue';
 import type {SetPropStatuses} from './save-sequence-prop';
 
@@ -126,38 +131,45 @@ export const callAddSequenceKeyframe = ({
 export const callAddKeyframes = ({
 	sequenceKeyframes,
 	effectKeyframes,
-	setPropStatuses,
+	setters,
+	getSnapshot,
 	clientId,
 }: {
 	sequenceKeyframes: AddSequenceKeyframeChange[];
 	effectKeyframes: AddEffectKeyframeChange[];
-	setPropStatuses: SetPropStatuses;
 	clientId: string;
-}): Promise<void> => {
+} & KeyframePreviewContext): Promise<void> => {
 	if (sequenceKeyframes.length === 0 && effectKeyframes.length === 0) {
 		return Promise.resolve();
 	}
 
+	const changes: KeyframePreviewChange[] = [];
 	for (const keyframes of groupByNodePath(sequenceKeyframes)) {
 		const [firstKeyframe] = keyframes;
 		if (!firstKeyframe) {
 			continue;
 		}
 
-		setPropStatuses(firstKeyframe.nodePath, (prev) =>
-			keyframes.reduce(
-				(current, keyframe) =>
-					optimisticAddSequenceKeyframe({
-						videoConfigValues: keyframe.nodePath.videoConfigValues,
-						previous: current,
-						fieldKey: keyframe.fieldKey,
-						frame: keyframe.sourceFrame,
-						value: keyframe.value,
-						schema: keyframe.schema,
-					}),
-				prev,
-			),
-		);
+		changes.push({
+			nodePath: firstKeyframe.nodePath,
+			fields: keyframes.map(({fieldKey}) => ({
+				key: fieldKey,
+				effectIndex: null,
+			})),
+			update: (prev) =>
+				keyframes.reduce(
+					(current, keyframe) =>
+						optimisticAddSequenceKeyframe({
+							videoConfigValues: keyframe.nodePath.videoConfigValues,
+							previous: current,
+							fieldKey: keyframe.fieldKey,
+							frame: keyframe.sourceFrame,
+							value: keyframe.value,
+							schema: keyframe.schema,
+						}),
+					prev,
+				),
+		});
 	}
 
 	const effectUpdates: ReturnType<typeof createOptimisticEffectPropUpdate>[] =
@@ -188,10 +200,22 @@ export const callAddKeyframes = ({
 					prev,
 				),
 		});
-		setPropStatuses(firstKeyframe.nodePath, update.applyOptimistic);
-		effectUpdates.push(update);
+		if (update.optimistic) {
+			setters.setPropStatuses(firstKeyframe.nodePath, update.applyOptimistic);
+			effectUpdates.push(update);
+		} else {
+			changes.push({
+				nodePath: firstKeyframe.nodePath,
+				fields: keyframes.map(({fieldKey, effectIndex}) => ({
+					key: fieldKey,
+					effectIndex,
+				})),
+				update: update.applyOptimistic,
+			});
+		}
 	}
 
+	const preview = previewKeyframeChanges({changes, setters, getSnapshot});
 	return addKeyframes(
 		attachOptimisticEffectPropHistory(
 			{
@@ -218,11 +242,13 @@ export const callAddKeyframes = ({
 			effectUpdates,
 		),
 	)
-		.then(() => {
+		.then((response) => {
 			for (const update of effectUpdates) update.acknowledge();
+			preview.acknowledgeKeyframes(response.results);
 		})
 		.catch((error) => {
 			for (const update of effectUpdates) update.rollback();
+			preview.fail();
 			throw error;
 		});
 };

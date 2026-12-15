@@ -1,8 +1,15 @@
 import {expect, test} from 'bun:test';
+import {waitFor} from '@testing-library/react';
 import type {TSequence} from 'remotion';
 import {createTimelineCalculator} from '../calculate-timeline';
+import {getTrackCallbackKeyframeRanges} from '../callback-keyframe-ranges';
+import {connectEditorController} from '../connect-editor-controller';
+import {
+	createEditorController,
+	getEditorControllerInternals,
+} from '../editor-controller';
+import {getTimelineSequenceTimingLimits} from '../get-timeline-sequence-timing-limits';
 import {getEditorMarkers} from '../markers';
-import {getTrackVolumeKeyframeRanges} from '../volume-keyframe-ranges';
 
 const makeSequence = ({
 	id,
@@ -21,6 +28,7 @@ const makeSequence = ({
 	effectRuntimeValues: null,
 	from,
 	sequencePlaybackRate: 1,
+	playbackRateCurve: null,
 	frozenFrame: null,
 	getStack: () => null,
 	id,
@@ -187,11 +195,170 @@ test('retimed nested tracks use composition geometry and local media clocks', ()
 		mediaTrack.sequence.playbackRate * mediaTrack.sequence.sequencePlaybackRate,
 	).toBe(1.5);
 	expect(mediaTrack.sequence).not.toHaveProperty('volume');
-	const getRanges = getTrackVolumeKeyframeRanges(mediaTrack.sequence)!;
+	const getRanges = getTrackCallbackKeyframeRanges(mediaTrack.sequence)!;
 	const ranges = getRanges();
 	expect(ranges.map(({source}) => source)).toEqual([0, 0, 0, 0, 0]);
 	expect(ranges[0].from).toBe(26);
 	expect(ranges[0].end).toBeCloseTo(26 + (30 - 8) / 3);
 	expect(ranges[0].rate).toBe(3);
 	expect(getRanges()).toBe(ranges);
+});
+
+test('maps nested ramps, looped media and callback keyframes in composition time', () => {
+	const outer: TSequence = {
+		...makeSequence({id: 'outer', parent: null, from: 10}),
+		trimBefore: 2,
+		playbackRateCurve: {
+			rate: (frame) => (frame < 4 ? 1 : 2),
+			behavior: 'repeat',
+		},
+	};
+	const video: TSequence = {
+		...makeSequence({id: 'video', parent: outer.id, from: 6}),
+		type: 'video',
+		duration: 9,
+		src: 'video.mp4',
+		playbackRate: 1,
+		playbackRateCurve: {
+			rate: (frame) => (frame < 2 ? 0.5 : 2),
+			behavior: 'repeat',
+		},
+		mediaFrameAtSequenceZero: 30,
+		startMediaFrom: 30,
+		loopVolumeCurveBehavior: 'repeat',
+		frozenMediaFrame: null,
+		muted: false,
+		loopDisplay: {durationInFrames: 6, startOffset: 0, numberOfTimes: 1.5},
+	};
+	const calculate = createTimelineCalculator();
+	const {tracks} = calculate({
+		sequences: [outer, video],
+		overrideIdsToNodePaths: {},
+	});
+	const clip = tracks.find((track) => track.sequence.id === video.id)!.sequence;
+	expect(clip.from).toBe(14);
+	expect(clip.duration).toBe(4.5);
+	expect(clip.timelineClock!.sourceAt(1)).toBe(31);
+	expect(clip.timelineClock!.sourceAt(3)).toBe(30);
+	expect(clip.timelineClock!.sourceAt(4)).toBe(31);
+	expect(getTrackCallbackKeyframeRanges(clip)!()).toEqual([
+		{from: 14, end: 17, source: 0, rate: 2},
+		{from: 17, end: 18.5, source: 0, rate: 2},
+	]);
+	const extended: TSequence = {
+		...video,
+		loopVolumeCurveBehavior: 'extend',
+	};
+	const updated = calculate({
+		sequences: [outer, extended],
+		overrideIdsToNodePaths: {},
+	}).tracks.find((track) => track.sequence.id === video.id)!.sequence;
+	expect(updated.timelineClock!.sourceAt(4)).toBe(34);
+	expect(getTrackCallbackKeyframeRanges(updated)!()).toEqual([
+		{from: 14, end: 18.5, source: 0, rate: 2},
+	]);
+});
+
+test('an editable ramp uses its full source distance and parent clock for resize and move limits', () => {
+	const outer: TSequence = {
+		...makeSequence({id: 'outer', parent: null, from: 10}),
+		trimBefore: 2,
+		duration: 30,
+		playbackRateCurve: {rate: (f) => (f < 5 ? 1 : 2), behavior: 'repeat'},
+	};
+	const container: TSequence = {
+		...makeSequence({id: 'container', parent: outer.id, from: 12}),
+		duration: 8,
+		playbackRateCurve: {rate: (f) => (f < 4 ? 0.5 : 2), behavior: 'repeat'},
+		canInferDuration: true,
+	};
+	const source: TSequence = {
+		...makeSequence({id: 'content', parent: container.id, from: 3}),
+		unclippedDuration: 7,
+	};
+	const sequences = [outer, container, source];
+	const {tracks} = createTimelineCalculator()({
+		sequences,
+		overrideIdsToNodePaths: {},
+	});
+	const track = tracks.find((item) => item.sequence.id === container.id)!;
+	expect(track.sequence.from).toBe(17.5);
+	expect(track.sequence.duration).toBe(4);
+	const limits = getTimelineSequenceTimingLimits({
+		track,
+		tracks,
+		sequences,
+		movingSequenceIds: null,
+		timelineDurationInFrames: 100,
+		getMediaDurationInSeconds: () => null,
+		propStatuses: {},
+	});
+	expect(limits.minimumDuration).toBe(2);
+	expect(limits.maximumDuration).toBe(8);
+	expect(limits.minimumFrom).toBe(2);
+	expect(limits.maximumFrom).toBe(49);
+});
+
+test('an extended media ramp uses the enclosing loop clock and restarts at the trim on each pass', async () => {
+	const outer: TSequence = {
+		...makeSequence({id: 'loop', parent: null, from: 2}),
+		duration: 12,
+		loopDisplay: {durationInFrames: 4, startOffset: 0, numberOfTimes: 3},
+	};
+	const inner: TSequence = {
+		...makeSequence({id: 'inner', parent: outer.id, from: 0}),
+		sequencePlaybackRate: 2,
+		duration: 4,
+	};
+	const video: TSequence = {
+		...makeSequence({id: 'video', parent: inner.id, from: 0}),
+		type: 'video',
+		duration: 8,
+		src: 'video.mp4',
+		playbackRate: 1,
+		playbackRateCurve: {
+			rate: (frame) => (frame < 8 ? 0.5 : frame < 16 ? 1 : 2),
+			behavior: 'extend',
+		},
+		mediaFrameAtSequenceZero: 10,
+		startMediaFrom: 10,
+		loopVolumeCurveBehavior: 'extend',
+		frozenMediaFrame: null,
+		muted: false,
+	};
+
+	const preview = createEditorController();
+	const editor = createEditorController();
+	const {port1, port2} = new MessageChannel();
+	const client = connectEditorController({
+		controller: editor,
+		port: port1,
+		side: 'editor',
+	});
+	const server = connectEditorController({
+		controller: preview,
+		port: port2,
+		side: 'preview',
+	});
+	try {
+		getEditorControllerInternals(preview).setSequences([outer, inner, video]);
+		await waitFor(() => expect(editor.layers.getSnapshot()).toHaveLength(3));
+		for (const controller of [preview, editor]) {
+			const clip = controller.layers
+				.getSnapshot()
+				.find((track) => track.sequence.id === video.id)!.sequence;
+			const clock = clip.timelineClock!;
+			expect(getTrackCallbackKeyframeRanges(clip)!()).toEqual([
+				{from: 2, end: 14, source: 0, rate: 2},
+			]);
+			expect([0, 1, 4, 5, 8, 9].map(clock.sourceAt)).toEqual([
+				10, 11, 10, 12, 10, 14,
+			]);
+		}
+	} finally {
+		client.disconnect();
+		server.disconnect();
+		port1.close();
+		port2.close();
+	}
 });

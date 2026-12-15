@@ -1,5 +1,5 @@
 import {createContext, useContext} from 'react';
-import {Loop, LoopTimelineContext} from '../loop/index.js';
+import {Loop} from '../loop/index.js';
 import {SequenceContext} from '../SequenceContext.js';
 import {useCurrentFrame} from '../use-current-frame.js';
 
@@ -13,28 +13,21 @@ export const useMediaStartsAt = () => {
 
 export type LoopVolumeCurveBehavior = 'repeat' | 'extend';
 
-/**
- * When passing a function as the prop for `volume`,
- * we calculate the way more intuitive value for currentFrame
- */
-export const useFrameForVolumeProp = (behavior: LoopVolumeCurveBehavior) => {
+// How far callback time has advanced in an enclosing loop. The source clock
+// of the child still starts at the trim point on every pass.
+export const useLoopCallbackOffset = (behavior: LoopVolumeCurveBehavior) => {
 	const loop = Loop.useLoop();
-	const loopTimeline = useContext(LoopTimelineContext);
-	const sequenceContext = useContext(SequenceContext);
+	const sequence = useContext(SequenceContext);
+	if (behavior === 'repeat' || loop === null) return 0;
+
+	return loop.iteration === 0
+		? 0
+		: loop.iteration * (sequence?.loopDuration ?? loop.durationInFrames);
+};
+
+export const useFrameForVolumeProp = (behavior: LoopVolumeCurveBehavior) => {
 	const frame = useCurrentFrame();
 	const startsAt = useMediaStartsAt();
-	if (behavior === 'repeat' || loop === null) {
-		return frame + startsAt;
-	}
-
-	// Loop durations use the parent's clock, while volume callbacks use the
-	// media's clock, including rates applied inside the loop.
-	return (
-		frame +
-		startsAt +
-		(loop.durationInFrames *
-			loop.iteration *
-			(sequenceContext?.playbackRate ?? 1)) /
-			(loopTimeline?.playbackRate ?? 1)
-	);
+	const extension = useLoopCallbackOffset(behavior);
+	return frame + startsAt + extension;
 };

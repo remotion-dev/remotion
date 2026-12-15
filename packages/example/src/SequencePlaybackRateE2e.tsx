@@ -36,3 +36,22 @@ export const SequencePlaybackRateE2e: React.FC = () => {
 		</AbsoluteFill>
 	);
 };
+
+export const SequenceSpeedRampE2e: React.FC = () => (
+	<Sequence
+		name="Ramped parent"
+		from={10}
+		durationInFrames={110}
+		playbackRate={(f) => (f < 20 ? 1 : 2)}
+	>
+		<Sequence
+			name="Ramped child"
+			from={20}
+			durationInFrames={30}
+			trimBefore={4}
+			playbackRate={(f) => (f < 10 ? 1 : 2)}
+		>
+			<Clock />
+		</Sequence>
+	</Sequence>
+);

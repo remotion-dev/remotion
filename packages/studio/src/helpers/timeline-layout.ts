@@ -21,8 +21,11 @@ import type {
 	TSequence,
 } from 'remotion';
 import type {GetIsExpanded} from '../components/ExpandedTracksProvider';
-import {getTrackVolumeKeyframeRanges} from '../components/Timeline/volume-callback-keyframes';
-import type {VolumeKeyframeRanges} from '../components/Timeline/volume-callback-keyframes';
+import {
+	getTrackCallbackKeyframeRanges,
+	isCallbackKey,
+} from '../components/Timeline/callback-keyframes';
+import type {CallbackKeyframeRanges} from '../components/Timeline/callback-keyframes';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import {
 	projectEffectSequence,
@@ -89,7 +92,7 @@ export type TimelineTreeNode =
 			readonly label: string;
 			readonly field: AnySchemaFieldInfo | null;
 			readonly runtimeValueStore: RuntimeValueStore | null;
-			readonly volumeKeyframeRanges: VolumeKeyframeRanges | null;
+			readonly callbackKeyframeRanges: CallbackKeyframeRanges | null;
 	  };
 
 export const buildTimelineTree = ({
@@ -157,8 +160,9 @@ export const buildTimelineTree = ({
 				},
 				label: f.description ?? f.key,
 				field: f,
-				volumeKeyframeRanges:
-					f.key === 'volume' ? getTrackVolumeKeyframeRanges(sequence) : null,
+				callbackKeyframeRanges: isCallbackKey(f.key)
+					? getTrackCallbackKeyframeRanges(sequence)
+					: null,
 				runtimeValueStore: sequence.controls!.runtimeValues,
 			});
 		}
@@ -224,7 +228,7 @@ export const buildTimelineTree = ({
 								},
 								label: f.description ?? f.key,
 								field: f,
-								volumeKeyframeRanges: null,
+								callbackKeyframeRanges: null,
 								runtimeValueStore: sequence.effectRuntimeValues?.[i] ?? null,
 							}),
 						),

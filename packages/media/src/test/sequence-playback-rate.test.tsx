@@ -378,11 +378,11 @@ test('client rendering reads the next trimmed audio loop within a frame', async 
 		};
 		const beforeWrap = await extractAudio({
 			...referenceOptions,
-			timeInSeconds: 17 / 30,
+			sourceTimeInSeconds: 34 / 30,
 		});
 		const afterWrap = await extractAudio({
 			...referenceOptions,
-			timeInSeconds: 2 / 30,
+			sourceTimeInSeconds: 4 / 30,
 		});
 		assert(typeof beforeWrap === 'object' && beforeWrap.data);
 		assert(typeof afterWrap === 'object' && afterWrap.data);
@@ -526,3 +526,94 @@ test('trimmed loop volume matches live playback for repeat and extend', async ()
 		container.remove();
 	}
 });
+
+test('seeking across a speed ramp shows the correct source pixels and callback frame on both loop clocks', async () => {
+	const src = '/bigbuckbunny.mp4';
+	const container = document.createElement('div');
+	document.body.appendChild(container);
+	const root = createRoot(container);
+	const ref = React.createRef<PlayerRef>();
+	const draws = [0, 0, 0, 0];
+	const volumes = [0, 0];
+	const pitches = [0, 0];
+	const Composition = () => {
+		const frame = useCurrentFrame();
+		return (['repeat', 'extend'] as const).map((behavior, i) => {
+			// Three frames at 1x and three at 2x cover the nine kept frames.
+			const elapsed = behavior === 'repeat' ? frame % 6 : frame;
+			const distance = elapsed <= 3 ? elapsed : 3 + (elapsed - 3) * 2;
+			return (
+				<React.Fragment key={behavior}>
+					<Video
+						src={src}
+						loop
+						trimBefore={30}
+						durationInFrames={9}
+						muted
+						loopBehavior={behavior}
+						playbackRate={(f) => (f < 3 ? 1 : 2)}
+						volume={(f) => {
+							volumes[i] = f;
+							return 1;
+						}}
+						toneFrequency={(f) => {
+							pitches[i] = f;
+							return 1;
+						}}
+						data-testid={behavior}
+						onVideoFrame={() => draws[2 * i]++}
+					/>
+					<Freeze frame={30 + (distance % 9)}>
+						<Video
+							src={src}
+							muted
+							data-testid={behavior + '-source'}
+							onVideoFrame={() => draws[2 * i + 1]++}
+						/>
+					</Freeze>
+				</React.Fragment>
+			);
+		});
+	};
+
+	try {
+		root.render(
+			<Player
+				ref={ref}
+				acknowledgeRemotionLicense
+				component={Composition}
+				compositionHeight={720}
+				compositionWidth={1280}
+				durationInFrames={60}
+				fps={30}
+			/>,
+		);
+		await expect.poll(() => draws.every((n) => n > 0)).toBe(true);
+		for (const frame of [5, 6, 7, 14, 3, 24, 2]) {
+			const before = [...draws];
+			ref.current!.seekTo(frame);
+			await expect
+				.poll(() => draws.every((n, i) => n > before[i]), {
+					message: 'Draw at frame ' + frame,
+					timeout: 10000,
+				})
+				.toBe(true);
+			for (const behavior of ['repeat', 'extend']) {
+				const pixels = (name: string) =>
+					container
+						.querySelector<HTMLCanvasElement>('[data-testid="' + name + '"]')!
+						.toDataURL();
+				expect(
+					pixels(behavior) === pixels(behavior + '-source'),
+					behavior + ' at ' + frame,
+				).toBe(true);
+			}
+
+			expect(volumes).toEqual([frame % 6, frame]);
+			expect(pitches).toEqual(volumes);
+		}
+	} finally {
+		root.unmount();
+		container.remove();
+	}
+}, 30000);

@@ -23,6 +23,7 @@ import {acquireSharedInput} from './get-shared-input';
 import {calculateEndTime, getTimeInSeconds} from './get-time-in-seconds';
 import {resolveAudioTrack} from './helpers/resolve-audio-track';
 import {isNetworkError} from './is-type-of-error';
+import type {MediaTiming} from './media-timing';
 import type {Nonce, NonceManager} from './nonce-manager';
 import {makeNonceManager} from './nonce-manager';
 import {PremountAwareDelayPlayback} from './premount-aware-delay-playback';
@@ -60,6 +61,7 @@ export class MediaPlayer {
 
 	private src: string;
 	private logLevel: LogLevel;
+	private ramp: MediaTiming | null;
 	private playbackRate: number;
 	private toneFrequency: number;
 	private globalPlaybackRate: number;
@@ -118,6 +120,7 @@ export class MediaPlayer {
 	private onError: ((error: Error) => void) | null;
 
 	constructor({
+		ramp,
 		canvas,
 		src,
 		logLevel,
@@ -155,6 +158,7 @@ export class MediaPlayer {
 		loop: boolean;
 		trimBefore: number | undefined;
 		trimAfter: number | undefined;
+		ramp: MediaTiming | null;
 		playbackRate: number;
 		toneFrequency: number;
 		globalPlaybackRate: number;
@@ -185,6 +189,7 @@ export class MediaPlayer {
 		this.src = src;
 		this.logLevel = logLevel;
 		this.sharedAudioContext = sharedAudioContext;
+		this.ramp = ramp;
 		this.playbackRate = playbackRate;
 		this.toneFrequency = toneFrequency;
 		this.globalPlaybackRate = globalPlaybackRate;
@@ -294,7 +299,7 @@ export class MediaPlayer {
 		// Cap at the media time corresponding to the end of the sequence
 		return (
 			(this.sequenceDurationInFrames / this.fps) * this.playbackRate +
-			this.getStartTime()
+			(this.ramp ? 0 : this.getStartTime())
 		);
 	}
 
@@ -314,6 +319,7 @@ export class MediaPlayer {
 	}
 
 	private getLoopSegmentMediaEndTimestamp(): number {
+		if (this.ramp) return this.getMediaEndTimestamp();
 		return Math.min(
 			this.getMediaEndTimestamp(),
 			this.getSequenceEndTimestamp(),
@@ -401,6 +407,7 @@ export class MediaPlayer {
 		}
 
 		this.audioIteratorManager = audioIteratorManager({
+			getTiming: () => this.ramp,
 			audioTrack,
 			delayPlaybackHandleIfNotPremounting:
 				this.delayPlaybackHandleIfNotPremounting,
@@ -554,7 +561,7 @@ export class MediaPlayer {
 						? this.audioIteratorManager.startAudioIterator({
 								nonce,
 								playbackRate: this.playbackRate * this.globalPlaybackRate,
-								startFromSecond: startTime,
+								startFromSecond: this.ramp ? startTimeUnresolved : startTime,
 								unloopedStartFromSecond: startTimeUnresolved,
 								scheduleAudioNode: this.scheduleAudioNode,
 								getTargetTime: this.getTargetTime,
@@ -730,7 +737,7 @@ export class MediaPlayer {
 					seekRevision: this.seekRevision,
 				}),
 				this.audioIteratorManager?.seek({
-					newTime,
+					newTime: this.ramp ? unloopedNewTime : newTime,
 					unloopedNewTime,
 					nonce,
 					playbackRate: this.playbackRate * this.globalPlaybackRate,
@@ -820,6 +827,14 @@ export class MediaPlayer {
 	}
 
 	private getTrimmedTime(unloopedTimeInSeconds: number): number | null {
+		if (this.ramp) {
+			const {sourceFrame} = this.ramp.positionAt(
+				unloopedTimeInSeconds * this.fps,
+				this.totalDuration ?? null,
+			);
+			return this.getStartTime() + sourceFrame / this.fps;
+		}
+
 		return getTimeInSeconds({
 			unloopedTimeInSeconds,
 			playbackRate: this.playbackRate,
@@ -876,11 +891,43 @@ export class MediaPlayer {
 	public async setPlaybackRate(
 		rate: number,
 		unloopedTimeInSeconds: number,
+		ramp: MediaTiming | null,
 	): Promise<void> {
+		const previous = this.ramp;
 		const previousRate = this.playbackRate;
+		this.ramp = ramp;
+		this.playbackRate = rate;
+		let changed = previousRate !== rate || Boolean(previous) !== Boolean(ramp);
+		if (previous && ramp && previous !== ramp) {
+			// A new inline callback need not invalidate the already queued audio.
+			// Compare its actual windows and use the new callback for future reads.
+			const until =
+				this.audioIteratorManager
+					?.getAudioBufferIterator()
+					?.guessNextTimestamp() ?? unloopedTimeInSeconds;
+			const duration = this.totalDuration ?? null;
+			const first = unloopedTimeInSeconds * this.fps;
+			const end = Math.min(
+				previous.durationInFrames,
+				ramp.durationInFrames,
+				Math.max(first + 1, until * this.fps),
+			);
+			for (let frame = first; frame < end; frame++) {
+				const length = Math.min(1, end - frame);
+				const before = previous.getWindow(frame, length, duration);
+				const after = ramp.getWindow(frame, length, duration);
+				if (
+					before.position !== after.position ||
+					before.playbackRate !== after.playbackRate ||
+					before.toneFrequency !== after.toneFrequency
+				) {
+					changed = true;
+					break;
+				}
+			}
+		}
 
-		if (previousRate !== rate) {
-			this.playbackRate = rate;
+		if (changed) {
 			this.audioIteratorManager?.destroyIterator();
 			await this.seekTo(unloopedTimeInSeconds, 'discontinuity');
 		}
@@ -1035,13 +1082,15 @@ export class MediaPlayer {
 			? (this.audioIteratorManager?.getCurrentAnchor() ?? null)
 			: null;
 
-		const localTime = anchor
-			? anchorToContinuousTime({
-					anchor,
-					unloopedTimeInSeconds: timeInSeconds,
-					playbackRate: this.playbackRate,
-				})
-			: this.getTrimmedTime(timeInSeconds);
+		const localTime = this.ramp
+			? timeInSeconds
+			: anchor
+				? anchorToContinuousTime({
+						anchor,
+						unloopedTimeInSeconds: timeInSeconds,
+						playbackRate: this.playbackRate,
+					})
+				: this.getTrimmedTime(timeInSeconds);
 
 		if (localTime === null) {
 			return null;
@@ -1081,7 +1130,7 @@ export class MediaPlayer {
 			};
 		}
 
-		const sequenceStartTime = this.getStartTime();
+		const sequenceStartTime = this.ramp ? 0 : this.getStartTime();
 
 		const offset = getTrimStartForAudioNode({
 			mediaTimestamp,
@@ -1163,7 +1212,9 @@ export class MediaPlayer {
 
 		if (
 			this.audioIteratorManager.rescheduleAudio(
-				this.getTrimmedTime(unloopedTimeInSeconds),
+				this.ramp
+					? unloopedTimeInSeconds
+					: this.getTrimmedTime(unloopedTimeInSeconds),
 				unloopedTimeInSeconds,
 				this.playbackRate,
 				this.loop,

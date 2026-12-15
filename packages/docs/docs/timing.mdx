@@ -89,6 +89,8 @@ export const MyComposition = () => (
 );
 ```
 
+From v4.0.551, pass a function to `playbackRate` to change speed over time. See [Speed ramps](/docs/speed-ramps).
+
 ## `loop`: Repeat an item
 
 `loop` repeats the range selected by `trimBefore` and `durationInFrames` until the parent ends.
@@ -129,17 +131,19 @@ The timing props apply to the content in this order:
 ## Formula
 
 Timing props affect what child components retrieve when they call [`useCurrentFrame()`](/docs/use-current-frame).  
-The formula is as follows:
+For a constant speed, the child frame is
 
 ```md
 trimBefore + (frame - from) * playbackRate
 ```
 
-If the item loops:
+For a loop at a constant speed, the child frame is
 
 ```md
 trimBefore + ((frame - from) * playbackRate) % durationInFrames
 ```
+
+For a [speed ramp](/docs/speed-ramps#which-frame-is-shown), replace the multiplication by the sum of the preceding speeds.
 
 ## See also
 

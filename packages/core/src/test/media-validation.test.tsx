@@ -1,6 +1,11 @@
 import {describe, expect, test} from 'bun:test';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {Html5Audio} from '../audio/html5-audio.js';
 import {validateMediaProps} from '../validate-media-props.js';
+import {Html5Video} from '../video/html5-video.js';
+import {OffthreadVideo} from '../video/OffthreadVideo.js';
 import {expectToThrow} from './expect-to-throw.js';
+import {WrapSequenceContext} from './wrap-sequence-context.js';
 
 describe('ValidateMediaProps should throw with invalid volume inputs', () => {
 	const testComponents: string[] = ['Audio', 'Video'];
@@ -145,4 +150,19 @@ describe('ValidateMediaProps should validate preservePitch', () => {
 			/'preservePitch' must be a boolean or undefined but got 'string' instead/,
 		);
 	});
+});
+
+test('legacy media components reject speed and pitch callbacks, including on trimmed clips', () => {
+	for (const Media of [Html5Audio, Html5Video, OffthreadVideo]) {
+		for (const key of ['playbackRate', 'toneFrequency'] as const) {
+			const props = {[key]: () => 1};
+			expect(() =>
+				renderToStaticMarkup(
+					<WrapSequenceContext currentFrame={0}>
+						<Media src="clip.mp4" trimBefore={10} {...props} />
+					</WrapSequenceContext>,
+				),
+			).toThrow(new RegExp(key + '.*@remotion/media'));
+		}
+	}
 });

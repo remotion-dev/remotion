@@ -18,6 +18,7 @@ import {
 	callAddEffectKeyframe,
 	callAddSequenceKeyframe,
 } from '../Timeline/call-add-keyframe';
+import {getCallbackTiming} from '../Timeline/callback-keyframes';
 import {EasingEditor} from '../Timeline/EasingEditorModal';
 import {
 	getKeyframeSourceFrame,
@@ -33,7 +34,6 @@ import {
 	getSelectedEasingUpdate,
 	type EasingSelection,
 } from '../Timeline/update-selected-easing';
-import {getCallbackTiming} from '../Timeline/volume-callback-keyframes';
 import {
 	InspectorQuickActionsSection,
 	InspectorBackAction,

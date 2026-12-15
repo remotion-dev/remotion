@@ -1169,6 +1169,7 @@ const sidebars: SidebarsConfig = {
 				'idea',
 				'components',
 				'timing',
+				'speed-ramps',
 				'animating-properties',
 				'composing',
 			],

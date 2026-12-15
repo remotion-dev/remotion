@@ -1,6 +1,8 @@
 import {expect, test} from 'bun:test';
 import type {InteractivitySchema} from 'remotion';
+import {NoReactInternals} from 'remotion/no-react';
 import {
+	type KeyframeOperation,
 	updateEffectKeyframesAst,
 	updateSequenceKeyframesAst,
 } from '../update-keyframes';
@@ -34,6 +36,42 @@ const rotateSchema = {
 // ---------------------------------------------------------------------------
 // Sequence: imports
 // ---------------------------------------------------------------------------
+
+test('authors speed keyframes on the callback clock and restores a number on removal', () => {
+	const edit = (source: string, operation: KeyframeOperation) =>
+		updateSequenceKeyframesAst({
+			videoConfigValues: null,
+			input: source,
+			nodePath: lineColumnToNodePath(source, getLine(source, '<Sequence')),
+			schema: NoReactInternals.sequenceSchema,
+			updates: [{key: 'playbackRate', operation}],
+		}).serialized;
+	const input = `import {Sequence} from 'remotion';
+export const Scene = () => <Sequence from={30} playbackRate={1}><div /></Sequence>;`;
+	const first = edit(input, {type: 'add', frame: 0, value: 0.5});
+	expect(first).toMatch(
+		/playbackRate=\{\(?f\)? => interpolate\(f, \[0\], \[0\.5\]/,
+	);
+	expect(first).not.toContain('useCurrentFrame');
+	const next = edit(first, {type: 'add', frame: 15, value: 2});
+	const moved = edit(next, {
+		type: 'move',
+		moves: [{fromFrame: 15, toFrame: 24}],
+	});
+	expect(moved).toContain('interpolate(f, [0, 24], [0.5, 2]');
+	const last = edit(moved, {
+		type: 'remove',
+		frame: 24,
+		valueWhenLastKeyframeDeleted: null,
+	});
+	const restored = edit(last, {
+		type: 'remove',
+		frame: 0,
+		valueWhenLastKeyframeDeleted: 0.5,
+	});
+	expect(restored).toContain('playbackRate={0.5}');
+	expect(restored).not.toContain('=> interpolate');
+});
 
 test('adds missing interpolate and useCurrentFrame imports when converting static prop', () => {
 	const input = `import React from 'react';

@@ -4,6 +4,7 @@ import type {
 	SequencePropsSubscriptionKey,
 	TSequence,
 } from 'remotion';
+import type {TimelineClock} from './timeline-clock';
 
 export type SequenceNodePathInfo = {
 	sequenceSubscriptionKey: SequencePropsSubscriptionKey;
@@ -16,6 +17,7 @@ export type SequenceNodePathInfo = {
 export type EditorLayer = {
 	sequence: TSequence & {
 		loopDisplay: TimelineLoopDisplay | undefined;
+		readonly timelineClock: TimelineClock | null;
 	};
 	connectedCompositions?: readonly _InternalTypes['AnyComposition'][];
 	depth: number;

@@ -36,6 +36,8 @@ import {InputDragger} from '../NewComposition/InputDragger';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {useDeleteKeyframes} from '../Timeline/call-delete-keyframe';
 import {callMoveKeyframes} from '../Timeline/call-move-keyframe';
+import {getTrackCallbackKeyframeRanges} from '../Timeline/callback-keyframes';
+import {getStudioSequencePropStatus} from '../Timeline/callback-keyframes';
 import {finishKeyframePreview} from '../Timeline/finish-keyframe-preview';
 import {
 	getKeyframeDisplayOffset,
@@ -51,8 +53,6 @@ import {
 } from '../Timeline/TimelineSelection';
 import {TimelineSequenceKeyframedValue} from '../Timeline/TimelineSequencePropItem';
 import {useSequencePropPreview} from '../Timeline/use-sequence-prop-preview';
-import {getTrackVolumeKeyframeRanges} from '../Timeline/volume-callback-keyframes';
-import {getStudioSequencePropStatus} from '../Timeline/volume-callback-keyframes';
 import {
 	InspectorBackAction,
 	InspectorDetailRow,
@@ -218,7 +218,7 @@ export const KeyframeInspector: React.FC<{
 				propStatuses,
 				nodePath,
 				keyframeField.fieldKey,
-				getTrackVolumeKeyframeRanges(track.sequence),
+				getTrackCallbackKeyframeRanges(track.sequence),
 			);
 
 			if (!sequenceField || sequencePropStatus?.status !== 'keyframed') {

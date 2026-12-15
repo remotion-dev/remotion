@@ -35,48 +35,49 @@ const ensurePlanarCapacity = ({
 	});
 };
 
-class PlanarAudioQueue {
-	private chunks: PlanarAudio[] = [];
-	private length = 0;
+// Each splice is expressed in both sample clocks. The stretcher follows the
+// inverse mapping and the resampler follows the forward mapping, even when a
+// frame boundary falls inside an overlap window.
+class PitchTimeline {
+	private segments: {input: number; stretched: number; factor: number}[] = [];
+	public inputLength = 0;
+	public stretchedLength = 0;
 
-	public push(audio: PlanarAudio) {
-		if (audio[0].length === 0) {
-			return;
+	public append(length: number, factor: number) {
+		if (!Number.isFinite(factor) || factor <= 0) {
+			throw new Error(`Expected a positive pitch multiplier, got ${factor}.`);
 		}
 
-		this.chunks.push(audio);
-		this.length += audio[0].length;
-	}
-
-	public take(numberOfFrames: number, numberOfChannels: number): PlanarAudio {
-		const framesToTake = Math.min(numberOfFrames, this.length);
-		const result = makePlanarAudio(numberOfChannels, framesToTake);
-		let written = 0;
-
-		while (written < framesToTake) {
-			const first = this.chunks[0];
-			const available = first[0].length;
-			const count = Math.min(available, framesToTake - written);
-
-			for (let channel = 0; channel < numberOfChannels; channel++) {
-				result[channel].set(first[channel].subarray(0, count), written);
-			}
-
-			if (count === available) {
-				this.chunks.shift();
-			} else {
-				this.chunks[0] = first.map((channel) => channel.subarray(count));
-			}
-
-			written += count;
-			this.length -= count;
+		if (this.segments[this.segments.length - 1]?.factor !== factor) {
+			this.segments.push({
+				input: this.inputLength,
+				stretched: this.stretchedLength,
+				factor,
+			});
 		}
 
-		return result;
+		this.inputLength += length;
+		this.stretchedLength += length * factor;
 	}
 
-	public getLength() {
-		return this.length;
+	public inputAt(stretched: number) {
+		for (let i = this.segments.length - 1; i >= 0; i--) {
+			const segment = this.segments[i];
+			if (stretched >= segment.stretched) {
+				return segment.input + (stretched - segment.stretched) / segment.factor;
+			}
+		}
+
+		throw new Error('Cannot seek backwards in a pitch stream.');
+	}
+
+	public stretchedAt(input: number) {
+		while (this.segments.length > 1 && input >= this.segments[1].input) {
+			this.segments.shift();
+		}
+
+		const segment = this.segments[0];
+		return segment.stretched + (input - segment.input) * segment.factor;
 	}
 }
 
@@ -85,11 +86,10 @@ class PlanarAudioQueue {
 // stage with a resampler that restores the original duration.
 class StreamingTimeStretcher {
 	private readonly numberOfChannels: number;
-	private readonly factor: number;
+	private readonly timeline: PitchTimeline;
 	private hopSize: number;
 	private windowSize: number;
 	private searchRadius: number;
-	private analysisHop: number;
 	private input: PlanarAudio;
 	private inputLength = 0;
 	private output: PlanarAudio;
@@ -104,21 +104,20 @@ class StreamingTimeStretcher {
 	public constructor({
 		numberOfChannels,
 		sampleRate,
-		factor,
+		timeline,
 	}: {
 		numberOfChannels: number;
 		sampleRate: number;
-		factor: number;
+		timeline: PitchTimeline;
 	}) {
 		this.numberOfChannels = numberOfChannels;
-		this.factor = factor;
+		this.timeline = timeline;
 		this.hopSize = Math.max(
 			32,
 			Math.round((REFERENCE_HOP_SIZE * sampleRate) / REFERENCE_SAMPLE_RATE),
 		);
 		this.windowSize = this.hopSize * 2;
 		this.searchRadius = this.hopSize;
-		this.analysisHop = this.hopSize / factor;
 		this.input = makePlanarAudio(numberOfChannels, 65_536);
 		this.output = makePlanarAudio(numberOfChannels, 65_536);
 	}
@@ -252,11 +251,14 @@ class StreamingTimeStretcher {
 		}
 
 		while (true) {
-			const expectedPosition = this.analysisPosition + this.analysisHop;
+			const nextWindow =
+				this.totalOutputFrames + this.synthesisPosition + this.hopSize;
+			const expectedPosition =
+				this.timeline.inputAt(nextWindow) -
+				(this.totalInputFrames - this.inputLength);
 			if (
 				targetLength !== null
-					? this.totalOutputFrames + this.synthesisPosition + this.hopSize >=
-						targetLength
+					? nextWindow >= targetLength
 					: expectedPosition + this.searchRadius + this.windowSize >
 						this.inputLength
 			) {
@@ -371,7 +373,9 @@ class StreamingTimeStretcher {
 		}
 
 		this.finalized = true;
-		const targetLength = Math.round(this.totalInputFrames * this.factor);
+		if (this.totalInputFrames === 0)
+			return makePlanarAudio(this.numberOfChannels, 0);
+		const targetLength = Math.ceil(this.timeline.stretchedLength);
 		if (this.inputLength < 2) {
 			return this.input.map((channel) =>
 				new Float32Array(targetLength).fill(channel[0]),
@@ -383,7 +387,6 @@ class StreamingTimeStretcher {
 			this.hopSize = Math.max(1, Math.floor(this.inputLength / 4));
 			this.windowSize = this.hopSize * 2;
 			this.searchRadius = this.hopSize;
-			this.analysisHop = this.hopSize / this.factor;
 		}
 
 		// Finish the requested length using real analysis windows. Zero padding
@@ -396,136 +399,73 @@ class StreamingTimeStretcher {
 	}
 }
 
-class StreamingLinearResampler {
-	private readonly numberOfChannels: number;
-	private readonly step: number;
-	private input: PlanarAudio;
-	private inputLength = 0;
-	private position = 0;
-
-	public constructor({
-		numberOfChannels,
-		step,
-	}: {
-		numberOfChannels: number;
-		step: number;
-	}) {
-		this.numberOfChannels = numberOfChannels;
-		this.step = step;
-		this.input = makePlanarAudio(numberOfChannels, 65_536);
-	}
-
-	public append(audio: PlanarAudio) {
-		this.input = ensurePlanarCapacity({
-			buffers: this.input,
-			requiredLength: this.inputLength + audio[0].length,
-		});
-		for (let channel = 0; channel < this.numberOfChannels; channel++) {
-			this.input[channel].set(audio[channel], this.inputLength);
-		}
-
-		this.inputLength += audio[0].length;
-		return this.process(false);
-	}
-
-	private process(finalizing: boolean) {
-		const outputLength = Math.max(
-			0,
-			Math.floor(
-				(this.inputLength - (finalizing ? 0 : 1) - this.position) / this.step,
-			) + 1,
-		);
-		const result = makePlanarAudio(this.numberOfChannels, outputLength);
-
-		for (let outputFrame = 0; outputFrame < outputLength; outputFrame++) {
-			const leftIndex = Math.floor(this.position);
-			const rightIndex = Math.min(leftIndex + 1, this.inputLength - 1);
-			const fraction = this.position - leftIndex;
-			for (let channel = 0; channel < this.numberOfChannels; channel++) {
-				const left = this.input[channel][leftIndex];
-				const right = this.input[channel][rightIndex];
-				result[channel][outputFrame] = left + (right - left) * fraction;
-			}
-
-			this.position += this.step;
-		}
-
-		const discard = Math.min(Math.floor(this.position), this.inputLength);
-		for (let channel = 0; channel < this.numberOfChannels; channel++) {
-			this.input[channel].copyWithin(0, discard, this.inputLength);
-		}
-
-		this.inputLength -= discard;
-		this.position -= discard;
-		return result;
-	}
-
-	public finalize() {
-		return this.process(true);
-	}
-}
-
 export class StreamingPitchShifter {
-	private readonly numberOfChannels: number;
+	private readonly timeline = new PitchTimeline();
 	private readonly stretcher: StreamingTimeStretcher;
-	private readonly resampler: StreamingLinearResampler;
-	private readonly outputQueue = new PlanarAudioQueue();
-	private totalInputFrames = 0;
-	private totalOutputFrames = 0;
+	private buffered: PlanarAudio;
+	private bufferedFrom = 0;
+	private written = 0;
 
 	public constructor({
 		numberOfChannels,
 		sampleRate,
-		toneFrequency,
 	}: {
 		numberOfChannels: number;
 		sampleRate: number;
-		toneFrequency: number;
 	}) {
-		this.numberOfChannels = numberOfChannels;
 		this.stretcher = new StreamingTimeStretcher({
 			numberOfChannels,
 			sampleRate,
-			factor: toneFrequency,
+			timeline: this.timeline,
 		});
-		this.resampler = new StreamingLinearResampler({
-			numberOfChannels,
-			step: toneFrequency,
-		});
+		this.buffered = makePlanarAudio(numberOfChannels, 0);
 	}
 
-	public append(audio: PlanarAudio) {
-		this.totalInputFrames += audio[0].length;
-		const stretched = this.stretcher.append(audio);
-		this.outputQueue.push(this.resampler.append(stretched));
-		return this.takeAvailableOutput();
+	public append(audio: PlanarAudio, toneFrequency: number) {
+		if (!audio[0].length) return makePlanarAudio(audio.length, 0);
+		this.timeline.append(audio[0].length, toneFrequency);
+		return this.resample(this.stretcher.append(audio), false);
 	}
 
-	private takeAvailableOutput() {
-		const availableInputFrames = this.totalInputFrames - this.totalOutputFrames;
-		const framesToTake = Math.min(
-			availableInputFrames,
-			this.outputQueue.getLength(),
+	private resample(stretched: PlanarAudio, final: boolean) {
+		const length = this.buffered[0].length + stretched[0].length;
+		const input = this.buffered.map((previous, channel) => {
+			const data = new Float32Array(length);
+			data.set(previous);
+			data.set(stretched[channel], previous.length);
+			return data;
+		});
+
+		const output = makePlanarAudio(
+			input.length,
+			this.timeline.inputLength - this.written,
 		);
-		const result = this.outputQueue.take(framesToTake, this.numberOfChannels);
-		this.totalOutputFrames += framesToTake;
-		return result;
+		let count = 0;
+		let discard = 0;
+		while (this.written < this.timeline.inputLength) {
+			const position =
+				this.timeline.stretchedAt(this.written) - this.bufferedFrom;
+			const left = Math.floor(position);
+			discard = Math.min(left, length);
+			if (left + 1 >= length && !final) break;
+
+			const fraction = position - left;
+			for (let channel = 0; channel < input.length; channel++) {
+				const a = input[channel][Math.min(left, length - 1)];
+				const b = input[channel][Math.min(left + 1, length - 1)];
+				output[channel][count] = a + (b - a) * fraction;
+			}
+
+			count++;
+			this.written++;
+		}
+
+		this.buffered = input.map((channel) => channel.slice(discard));
+		this.bufferedFrom += discard;
+		return output.map((channel) => channel.subarray(0, count));
 	}
 
 	public finalize() {
-		this.outputQueue.push(this.resampler.append(this.stretcher.finalize()));
-		this.outputQueue.push(this.resampler.finalize());
-		const remaining = this.totalInputFrames - this.totalOutputFrames;
-		const available = this.outputQueue.take(
-			Math.min(remaining, this.outputQueue.getLength()),
-			this.numberOfChannels,
-		);
-		const result = makePlanarAudio(this.numberOfChannels, remaining);
-		for (let channel = 0; channel < this.numberOfChannels; channel++) {
-			result[channel].set(available[channel]);
-		}
-
-		this.totalOutputFrames += remaining;
-		return result;
+		return this.resample(this.stretcher.finalize(), true);
 	}
 }

@@ -171,7 +171,7 @@ const TimelineExpandedRowInner: React.FC<TimelineExpandedRowProps> = ({
 		if (node.field.kind === 'sequence-field') {
 			return (
 				<TimelineSequencePropItem
-					volumeKeyframeRanges={node.volumeKeyframeRanges}
+					callbackKeyframeRanges={node.callbackKeyframeRanges}
 					field={node.field}
 					validatedLocation={validatedLocation}
 					rowDepth={rowDepth}

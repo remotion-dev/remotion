@@ -283,3 +283,82 @@ test('Audio and Video independently control authored and viewing-speed pitch', a
 		URL.revokeObjectURL(src);
 	}
 });
+
+test('prepares the upcoming speed and pitch changes before the Player advances', async () => {
+	const sampleRate = 48000;
+	const src = makeSineWaveUrl({
+		frequency: 440,
+		sampleRate,
+		durationInSeconds: 1,
+	});
+	const nodes: AudioBufferSourceNode[] = [];
+	const original = AudioContext.prototype.createBufferSource;
+	const spy = vi
+		.spyOn(AudioContext.prototype, 'createBufferSource')
+		.mockImplementation(function (this: AudioContext) {
+			const node = original.call(this);
+			nodes.push(node);
+			return node;
+		});
+	const container = document.createElement('div');
+	document.body.appendChild(container);
+	const root = createRoot(container);
+	const Composition = () => (
+		<Sequence playbackRate={(frame) => (frame < 5 ? 1 : 2)}>
+			<Audio
+				src={src}
+				loop
+				playbackRate={(frame) => (frame < 5 ? 2 : 0.25)}
+				toneFrequency={(frame) => (frame < 5 ? 1 : 1.5)}
+			/>
+		</Sequence>
+	);
+	try {
+		root.render(
+			<Player
+				acknowledgeRemotionLicense
+				component={Composition}
+				compositionHeight={100}
+				compositionWidth={100}
+				durationInFrames={30}
+				fps={30}
+				sampleRate={sampleRate}
+			/>,
+		);
+		await waitFor(
+			() =>
+				nodes.reduce(
+					(total, node) => total + (node.buffer?.duration ?? 0),
+					0,
+				) >= 0.33,
+		);
+		const samples = new Float32Array(
+			nodes.reduce((total, node) => total + (node.buffer?.length ?? 0), 0),
+		);
+		let offset = 0;
+		for (const node of nodes) {
+			if (!node.buffer) continue;
+			expect(node.playbackRate.value).toBe(1);
+			samples.set(node.buffer.getChannelData(0), offset);
+			offset += node.buffer.length;
+		}
+
+		for (const [start, hz] of [
+			[0.04, 880],
+			[0.22, 330],
+		]) {
+			const audio = samples.subarray(
+				start * sampleRate,
+				(start + 0.1) * sampleRate,
+			);
+			expect(
+				Math.abs(estimateFrequency({audio, sampleRate}) - hz),
+			).toBeLessThan(15);
+		}
+	} finally {
+		root.unmount();
+		container.remove();
+		spy.mockRestore();
+		URL.revokeObjectURL(src);
+	}
+});

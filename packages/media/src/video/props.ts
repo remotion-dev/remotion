@@ -1,4 +1,5 @@
 import type React from 'react';
+import type {PlaybackRate} from 'remotion';
 import type {
 	EffectDefinitionAndStack,
 	EffectsProp,
@@ -13,6 +14,7 @@ import type {
 } from 'remotion';
 import type {MediaOnError} from '../on-error';
 import type {MediaRequestInit} from '../request-init';
+import type {ToneFrequency} from '../validate-tone-frequency';
 
 export type MediaErrorEvent = {
 	error: Error;
@@ -58,7 +60,7 @@ type OptionalVideoProps = {
 	volume: VolumeProp;
 	loopVolumeCurveBehavior: LoopVolumeCurveBehavior;
 	onVideoFrame: OnVideoFrame | undefined;
-	playbackRate: number;
+	playbackRate: PlaybackRate;
 	/** Keep the original pitch when changing playback speed. Default: false. */
 	preservePitch: boolean;
 	muted: boolean;
@@ -75,7 +77,7 @@ type OptionalVideoProps = {
 	 */
 	trimAfter: number | undefined;
 	trimBefore: number | undefined;
-	toneFrequency: number;
+	toneFrequency: ToneFrequency;
 	showInTimeline: boolean;
 	debugOverlay: boolean;
 	headless: boolean;
@@ -123,8 +125,9 @@ export type InnerVideoProps = MandatoryVideoProps &
 		_remotionInternalStack: string | undefined;
 	};
 
-export type VideoProps = MandatoryVideoProps &
-	Partial<OuterVideoProps> &
+export type VideoProps = MandatoryVideoProps & {
+	loopBehavior?: LoopVolumeCurveBehavior;
+} & Partial<OuterVideoProps> &
 	Partial<OptionalVideoProps> &
 	NativeVideoProps &
 	InteractiveBaseProps &

@@ -12,6 +12,10 @@ import type {
 } from '../../helpers/timeline-layout';
 import {ContextMenu} from '../ContextMenu';
 import {showNotification} from '../Notifications/NotificationCenter';
+import {
+	getStudioSequencePropStatus,
+	type CallbackKeyframeRanges,
+} from '../Timeline/callback-keyframes';
 import {saveSequencePropsWithResult} from '../Timeline/save-sequence-prop';
 import {TimelineExpandArrowSpacer} from '../Timeline/TimelineExpandArrowButton';
 import {TimelineFieldRowContent} from '../Timeline/TimelineFieldRowContent';
@@ -25,16 +29,12 @@ import {getTransitionEasingLabel} from '../Timeline/TimelineTransitionEasingFiel
 import {useClampSequenceTimingValue} from '../Timeline/use-clamp-sequence-timing-value';
 import {useSequencePropPreview} from '../Timeline/use-sequence-prop-preview';
 import {useTimelineFieldEdit} from '../Timeline/use-timeline-field-edit';
-import {
-	getStudioSequencePropStatus,
-	type VolumeKeyframeRanges,
-} from '../Timeline/volume-callback-keyframes';
 import {MultiSequenceNumberField} from './MultiSequenceNumberField';
 
 export type MultiSequenceTarget = {
 	readonly nodePath: SequencePropsSubscriptionKey;
 	readonly controls: NonNullable<TSequence['controls']>;
-	readonly volumeKeyframeRanges: VolumeKeyframeRanges | null;
+	readonly callbackKeyframeRanges: CallbackKeyframeRanges | null;
 };
 
 export const MultiSequenceField: React.FC<{
@@ -59,7 +59,7 @@ export const MultiSequenceField: React.FC<{
 			propStatuses,
 			target.nodePath,
 			field.key,
-			target.volumeKeyframeRanges,
+			target.callbackKeyframeRanges,
 		),
 	);
 	const inherited = statuses.map(

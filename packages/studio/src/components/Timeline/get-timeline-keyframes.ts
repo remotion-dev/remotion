@@ -1,9 +1,12 @@
 import {EditorInternals} from '@remotion/sdk';
-import type {CanUpdateSequencePropStatusKeyframed} from 'remotion';
+import type {
+	CanUpdateSequencePropStatusKeyframed,
+	CanUpdateSequencePropStatusStatic,
+} from 'remotion';
 import {
 	getCallbackTiming,
-	type VolumeKeyframeRanges,
-} from './volume-callback-keyframes';
+	type CallbackKeyframeRanges,
+} from './callback-keyframes';
 
 export type {KeyframeSourceFrame} from '@remotion/sdk';
 export const {
@@ -15,10 +18,12 @@ export const {
 	resolveKeyframeSourceFrame,
 }: typeof EditorInternals = EditorInternals;
 
-export const getVolumeKeyframeAtDisplayFrame = (
+export const getCallbackKeyframeAtDisplayFrame = (
 	displayFrame: number,
-	ranges: ReturnType<VolumeKeyframeRanges>,
-	propStatus: CanUpdateSequencePropStatusKeyframed,
+	ranges: ReturnType<CallbackKeyframeRanges>,
+	propStatus:
+		| CanUpdateSequencePropStatusKeyframed
+		| CanUpdateSequencePropStatusStatic,
 ) => {
 	const displayTolerance =
 		Number.EPSILON * Math.max(1, Math.abs(displayFrame)) * 4;
@@ -39,20 +44,22 @@ export const getVolumeKeyframeAtDisplayFrame = (
 		Math.max(1, segment.rate) *
 		8;
 	const frame =
-		propStatus.keyframes.find(
-			(point) => Math.abs(point.frame - source) <= tolerance,
-		)?.frame ?? source;
+		propStatus.status === 'static'
+			? source
+			: (propStatus.keyframes.find(
+					(point) => Math.abs(point.frame - source) <= tolerance,
+				)?.frame ?? source);
 	return {frame, segment};
 };
 
 export const getKeyframeSourceFrame: typeof EditorInternals.getKeyframeSourceFrame =
 	(options) => {
 		const {propStatus, displayFrame} = options;
-		const timing =
-			propStatus?.status === 'keyframed' && getCallbackTiming(propStatus);
-		if (!timing) return EditorInternals.getKeyframeSourceFrame(options);
+		const timing = propStatus && getCallbackTiming(propStatus);
+		if (!timing || propStatus.status === 'computed')
+			return EditorInternals.getKeyframeSourceFrame(options);
 		return (
-			getVolumeKeyframeAtDisplayFrame(displayFrame, timing(), propStatus)
+			getCallbackKeyframeAtDisplayFrame(displayFrame, timing(), propStatus)
 				?.frame ?? NaN
 		);
 	};

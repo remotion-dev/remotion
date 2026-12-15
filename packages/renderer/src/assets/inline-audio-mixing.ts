@@ -4,6 +4,7 @@ import type {InlineAudioAsset} from 'remotion/no-react';
 import {deleteDirectory} from '../delete-directory';
 import type {LogLevel} from '../log-level';
 import type {CancelSignal} from '../make-cancel-signal';
+import {applyPitchCurve, type PitchCurve} from './apply-pitch-curve';
 import {applyToneFrequencyUsingFfmpeg} from './apply-tone-frequency';
 import {makeAndReturn} from './download-map';
 
@@ -51,6 +52,7 @@ export const makeInlineAudioMixing = (dir: string, sampleRate: number) => {
 	const openFiles: Record<string, number> = {};
 	const writtenHeaders: Record<string, boolean> = {};
 	const toneFrequencies: Record<string, number> = {};
+	const pitchCurves = new Map<string, PitchCurve>();
 	const startTimesInSamples: Record<string, number> = {};
 	const writtenDataSizes: Record<string, number> = {};
 
@@ -83,7 +85,10 @@ export const makeInlineAudioMixing = (dir: string, sampleRate: number) => {
 	const ensureAsset = (asset: InlineAudioAsset) => {
 		const filePath = getFilePath(asset);
 		if (openFiles[filePath] === undefined) {
-			openFiles[filePath] = fs.openSync(filePath, 'w');
+			openFiles[filePath] = fs.openSync(
+				filePath,
+				asset.dynamicPitch ? 'w+' : 'w',
+			);
 		}
 
 		if (writtenHeaders[filePath]) {
@@ -142,9 +147,21 @@ export const makeInlineAudioMixing = (dir: string, sampleRate: number) => {
 			writtenDataSizes[fileName] = dataSize;
 			writeSync(fd, numberTo32BiIntLittleEndian(36 + dataSize), 0, 4, 4);
 			writeSync(fd, numberTo32BiIntLittleEndian(dataSize), 0, 4, 40);
+			const curve = pitchCurves.get(fileName);
+			if (curve) {
+				await applyPitchCurve({
+					fd,
+					curve,
+					headerSize: WAV_HEADER_SIZE,
+					sampleRate: finishSampleRate,
+					cancelSignal,
+				});
+			}
+
 			fs.closeSync(fd);
 			delete openFiles[fileName];
 
+			if (curve) continue;
 			const frequency = toneFrequencies[fileName];
 			if (frequency === 1) {
 				continue;
@@ -184,6 +201,7 @@ export const makeInlineAudioMixing = (dir: string, sampleRate: number) => {
 
 		const filePath = getFilePath(asset);
 		if (
+			!asset.dynamicPitch &&
 			toneFrequencies[filePath] !== undefined &&
 			toneFrequencies[filePath] !== asset.toneFrequency
 		) {
@@ -220,43 +238,43 @@ export const makeInlineAudioMixing = (dir: string, sampleRate: number) => {
 		let arr = new Int16Array(asset.audio);
 		const isFirst = asset.frame === firstFrame;
 		const isLast = asset.frame === totalNumberOfFrames + firstFrame - 1;
-		const samplesToShaveFromStart = trimLeftOffset * sampleRate;
-		const samplesToShaveFromEnd = trimRightOffset * sampleRate;
-
-		// Higher tolerance is needed for floating point videos
-		// Rendering https://github.com/remotion-dev/remotion/pull/5920 in native frame rate
-		// could hit this case
-
 		if (isFirst) {
-			arr = arr.slice(
-				Math.floor(correctFloatingPointError(samplesToShaveFromStart)) *
+			arr = arr.subarray(
+				Math.floor(correctFloatingPointError(trimLeftOffset * sampleRate)) *
 					NUMBER_OF_CHANNELS,
 			);
 		}
 
-		if (isLast) {
-			arr = arr.slice(
-				0,
-				arr.length +
-					Math.ceil(correctFloatingPointError(samplesToShaveFromEnd)) *
-						NUMBER_OF_CHANNELS,
+		// The decoder rounds source windows outwards. Each worker owns exactly
+		// [start, end) on the output clock, even at fractional frame rates.
+		// Otherwise a late worker can overwrite the next frame's first samples.
+		const sampleAt = (frame: number) =>
+			Math.floor(
+				correctFloatingPointError(
+					((frame - firstFrame) / fps - trimLeftOffset) * sampleRate,
+				),
 			);
-		}
-
-		const positionInRenderInSeconds =
-			(asset.frame - firstFrame) / fps - (isFirst ? 0 : trimLeftOffset);
-
-		// Always rounding down to ensure there are no gaps when the samples don't align
-		// In @remotion/media, we also round down the sample start timestamp and round up the end timestamp
-		// This might lead to overlapping, hopefully aligning perfectly!
-		// Test case: https://github.com/remotion-dev/remotion/issues/5758
+		const start = isFirst ? 0 : sampleAt(asset.frame);
+		const end = isLast
+			? Math.ceil(
+					correctFloatingPointError(
+						(totalNumberOfFrames / fps - trimLeftOffset + trimRightOffset) *
+							sampleRate,
+					),
+				)
+			: sampleAt(asset.frame + 1);
+		arr = arr.subarray(0, Math.max(0, end - start) * NUMBER_OF_CHANNELS);
 		const position =
-			(Math.floor(
-				correctFloatingPointError(positionInRenderInSeconds * sampleRate),
-			) -
-				startInSamples) *
-			NUMBER_OF_CHANNELS *
-			BYTES_PER_SAMPLE;
+			(start - startInSamples) * NUMBER_OF_CHANNELS * BYTES_PER_SAMPLE;
+
+		if (asset.dynamicPitch) {
+			const curve = pitchCurves.get(filePath) ?? new Map();
+			curve.set(position / (NUMBER_OF_CHANNELS * BYTES_PER_SAMPLE), {
+				length: arr.length / NUMBER_OF_CHANNELS,
+				toneFrequency: asset.toneFrequency,
+			});
+			pitchCurves.set(filePath, curve);
+		}
 
 		writeSync(
 			fileDescriptor,

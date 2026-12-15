@@ -4,7 +4,7 @@ export {
 	installReactCommitObserver,
 } from './react-commit-adapter';
 export {createTimelineCalculator} from './calculate-timeline';
-export {getTrackVolumeKeyframeRanges} from './volume-keyframe-ranges';
+export {getTrackCallbackKeyframeRanges} from './callback-keyframe-ranges';
 export {useIsEditorSequenceHovered} from './hover';
 export type {
 	CanvasOutline,

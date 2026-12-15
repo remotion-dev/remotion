@@ -65,6 +65,7 @@ const makeSequence = (
 		effectRuntimeValues: null,
 		isInsideSeries: false,
 		sequencePlaybackRate: 1,
+		playbackRateCurve: null,
 		frozenFrame: null,
 		type: 'sequence',
 		...overrides,

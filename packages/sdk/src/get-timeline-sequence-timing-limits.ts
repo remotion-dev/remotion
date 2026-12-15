@@ -4,6 +4,7 @@ import type {
 	TSequence,
 } from 'remotion';
 import {Internals} from 'remotion';
+import {NoReactInternals} from 'remotion/no-react';
 import {getKeyframeDurationLimits} from './get-keyframe-duration-limits';
 import {getTimelineSequenceNaturalDuration} from './get-timeline-sequence-natural-duration';
 import type {EditorLayer} from './get-timeline-sequence-sort-key';
@@ -160,6 +161,39 @@ export const getTimelineSequenceTimingLimits = ({
 		typeof runtimeValues.trimBefore === 'number'
 			? runtimeValues.trimBefore
 			: (sequence.trimBefore ?? 0);
+	const parentEnd = Math.min(
+		timelineDurationInFrames,
+		track.parentVisibleEnd ?? Infinity,
+	);
+	const parent = track.sequence.timelineClock?.parent;
+	const parentFrame = (frame: number) =>
+		!Number.isFinite(frame)
+			? frame
+			: parent
+				? parent.toLocal(frame)
+				: sequence.from +
+					(frame - track.cascadedStart) * track.keyframePlaybackRate;
+	const rate = sequence.playbackRateCurve?.rate ?? playbackRate;
+	const isMedia = sequence.type === 'audio' || sequence.type === 'video';
+	const localRate = isMedia ? sequence.sequencePlaybackRate : rate;
+	const parentLength = parentFrame(parentEnd) - sequence.from;
+	const available = Number.isFinite(parentLength)
+		? Math.max(0, parentLength, sequence.duration)
+		: sequence.duration;
+	// A clipped media callback starts at zero even though the source has
+	// already advanced. Trimming a Sequence instead changes its source origin.
+	const startsAt =
+		isMedia && typeof rate === 'function' ? -track.sequenceFrameOffset : 0;
+	const initialPosition = NoReactInternals.getPlaybackPosition(rate, startsAt);
+	const sourceDuration = (frames: number) =>
+		NoReactInternals.getPlaybackPosition(rate, frames + startsAt) -
+		initialPosition;
+	const outputDuration = (distance: number) =>
+		NoReactInternals.getPlaybackDuration(
+			rate,
+			distance + initialPosition,
+			Math.max(0, available + startsAt),
+		) - startsAt;
 	const keyframeLimits = getKeyframeDurationLimits({
 		sequence,
 		sequences,
@@ -171,33 +205,35 @@ export const getTimelineSequenceTimingLimits = ({
 		sequences,
 	});
 	const keyframeMinimumDuration = Math.ceil(
-		(keyframeLimits.minimumEnd - trimBefore) / sequence.sequencePlaybackRate,
+		NoReactInternals.getPlaybackDuration(
+			localRate,
+			keyframeLimits.minimumEnd - trimBefore,
+			available,
+		),
 	);
 	const keyframeMaximumDuration = Math.floor(
-		(keyframeLimits.maximumEnd - trimBefore) / sequence.sequencePlaybackRate,
+		NoReactInternals.getPlaybackDuration(
+			localRate,
+			keyframeLimits.maximumEnd - trimBefore,
+			available,
+		),
 	);
 	const minimumDuration = isTransitionSeriesTransition(sequence)
 		? 1
 		: Math.max(
-				(track.sequence.from + 1 - track.cascadedStart) *
-					track.keyframePlaybackRate,
+				parentFrame(track.sequence.from + 1) - sequence.from,
 				transitionLimits.minimum,
 				keyframeMinimumDuration,
 			);
 	let initialDuration =
 		typeof runtimeValues.durationInFrames === 'number' &&
 		Number.isFinite(runtimeValues.durationInFrames)
-			? runtimeValues.durationInFrames / playbackRate
+			? outputDuration(runtimeValues.durationInFrames)
 			: sequence.autoDuration
-				? (track.sequence.from +
-						track.sequence.duration -
-						track.cascadedStart) *
-					track.keyframePlaybackRate
+				? parentFrame(track.sequence.from + track.sequence.duration) -
+					sequence.from
 				: sequence.duration;
-	const parentEnd = Math.min(
-		timelineDurationInFrames,
-		track.parentVisibleEnd ?? Infinity,
-	);
+	if (!Number.isFinite(initialDuration)) initialDuration = sequence.duration;
 	let maximumEnd = parentEnd;
 	let minimumNeighbourStart = -Infinity;
 	let maximumNeighbourEnd = Infinity;
@@ -244,8 +280,7 @@ export const getTimelineSequenceTimingLimits = ({
 	let sourceEnd =
 		naturalDuration === null
 			? Infinity
-			: trimBefore + naturalDuration * playbackRate;
-	const isMedia = sequence.type === 'audio' || sequence.type === 'video';
+			: trimBefore + sourceDuration(naturalDuration);
 	if (isMedia) {
 		const mediaDurationInSeconds = getMediaDurationInSeconds(sequence.src);
 		const fps = sequence.controls?.videoConfigValues?.fps;
@@ -270,15 +305,14 @@ export const getTimelineSequenceTimingLimits = ({
 	) {
 		initialDuration = Math.min(
 			initialDuration,
-			(sourceEnd - trimBefore) / playbackRate,
+			outputDuration(sourceEnd - trimBefore),
 		);
 	}
 
 	const inferredDuration =
 		sequence.autoDuration ||
 		(isMedia && runtimeValues.durationInFrames === undefined);
-	const spatialMaximumDuration =
-		(maximumEnd - track.cascadedStart) * track.keyframePlaybackRate;
+	const spatialMaximumDuration = parentFrame(maximumEnd) - sequence.from;
 	const reservedDuration =
 		inferredDuration || loops ? minimumDuration : initialDuration;
 	const maximumDuration = isTransitionSeriesTransition(sequence)
@@ -289,50 +323,49 @@ export const getTimelineSequenceTimingLimits = ({
 				loops
 					? Infinity
 					: isMedia
-						? Math.max(initialDuration, (sourceEnd - trimBefore) / playbackRate)
-						: (sourceEnd - trimBefore) / playbackRate,
+						? Math.max(initialDuration, outputDuration(sourceEnd - trimBefore))
+						: outputDuration(sourceEnd - trimBefore),
 			);
 	// Preserve authored clipping: an already hidden edge may move farther outside
 	// its parent, provided one frame remains visible. Neighbours still exclude it.
-	const minimumMoveStart = Math.max(
-		minimumNeighbourStart,
-		track.cascadedStart < track.parentVisibleStart
-			? track.parentVisibleStart -
-					(initialDuration - 1) / track.keyframePlaybackRate
-			: track.parentVisibleStart,
+	const minimumFrom = Math.max(
+		parentFrame(minimumNeighbourStart),
+		parentFrame(track.parentVisibleStart) -
+			(track.cascadedStart < track.parentVisibleStart
+				? initialDuration - 1
+				: 0),
 	);
-	const maximumMoveEnd = Math.min(
-		maximumNeighbourEnd,
-		track.cascadedStart + initialDuration / track.keyframePlaybackRate >
-			parentEnd
-			? parentEnd + (initialDuration - 1) / track.keyframePlaybackRate
-			: parentEnd,
+	const maximumFrom = Math.min(
+		parentFrame(maximumNeighbourEnd) - initialDuration,
+		parentFrame(parentEnd) -
+			(sequence.from + initialDuration > parentFrame(parentEnd)
+				? 1
+				: initialDuration),
 	);
-	const minimumFrom =
-		sequence.from +
-		(minimumMoveStart - track.cascadedStart) * track.keyframePlaybackRate;
+	const localDuration = NoReactInternals.getPlaybackPosition(
+		localRate,
+		initialDuration,
+	);
 	// A parent may already clip an inferred media source. Preserve the current
 	// trim in the allowed range instead of normalizing it when a drag begins.
 	const minimumTrimBefore = Math.min(
 		trimBefore,
 		Math.max(
-			keyframeLimits.minimumEnd -
-				initialDuration * sequence.sequencePlaybackRate,
+			keyframeLimits.minimumEnd - localDuration,
 			isMedia && inferredDuration && !Number.isFinite(sourceEnd)
 				? trimBefore
 				: inferredDuration && !loops && Number.isFinite(sourceEnd)
-					? Math.max(0, sourceEnd - spatialMaximumDuration * playbackRate)
+					? Math.max(0, sourceEnd - sourceDuration(spatialMaximumDuration))
 					: 0,
 		),
 	);
 	const maximumTrimBefore = Math.max(
 		trimBefore,
 		Math.min(
-			keyframeLimits.maximumEnd -
-				initialDuration * sequence.sequencePlaybackRate,
+			keyframeLimits.maximumEnd - localDuration,
 			isMedia && !Number.isFinite(sourceEnd)
 				? trimBefore
-				: Math.max(0, sourceEnd - reservedDuration * playbackRate),
+				: Math.max(0, sourceEnd - sourceDuration(reservedDuration)),
 		),
 	);
 	const spatialLimitReason: TimelineTrimLimitReason =
@@ -350,13 +383,14 @@ export const getTimelineSequenceTimingLimits = ({
 		[minimumDuration, 'Minimum duration'],
 	]);
 	const minimumFromReason: TimelineTrimLimitReason =
-		minimumMoveStart === minimumNeighbourStart
+		minimumFrom === parentFrame(minimumNeighbourStart)
 			? 'Adjacent clip'
 			: sequence.parent === null
 				? 'Composition edge'
 				: 'Parent edge';
 	return {
 		playbackRate,
+		sourceDuration,
 		maximumEnd,
 		keyframes: {
 			minimumDuration: keyframeMinimumDuration,
@@ -368,10 +402,7 @@ export const getTimelineSequenceTimingLimits = ({
 		minimumDuration,
 		maximumDuration: Math.max(minimumDuration, maximumDuration),
 		minimumFrom,
-		maximumFrom:
-			sequence.from +
-			(maximumMoveEnd - track.cascadedStart) * track.keyframePlaybackRate -
-			initialDuration,
+		maximumFrom,
 		minimumTrimBefore,
 		maximumTrimBefore,
 		limitReasons: {
@@ -388,8 +419,7 @@ export const getTimelineSequenceTimingLimits = ({
 			minimumFrom: minimumFromReason,
 			minimumTrimBefore: getTimelineTrimLimitReason(minimumTrimBefore, [
 				[
-					keyframeLimits.minimumEnd -
-						initialDuration * sequence.sequencePlaybackRate,
+					keyframeLimits.minimumEnd - localDuration,
 					keyframeLimits.minimumReason,
 				],
 				[0, 'Source start'],
@@ -402,8 +432,7 @@ export const getTimelineSequenceTimingLimits = ({
 			]),
 			maximumTrimBefore: getTimelineTrimLimitReason(maximumTrimBefore, [
 				[
-					keyframeLimits.maximumEnd -
-						initialDuration * sequence.sequencePlaybackRate,
+					keyframeLimits.maximumEnd - localDuration,
 					keyframeLimits.maximumReason,
 				],
 				[
@@ -419,10 +448,10 @@ export const getTimelineSequenceTimingLimits = ({
 				? Math.min(
 						keyframeLimits.maximumEnd,
 						sourceMaximumTrimAfter,
-						trimBefore + spatialMaximumDuration * playbackRate,
+						trimBefore + sourceDuration(spatialMaximumDuration),
 					)
 				: sourceMaximumTrimAfter,
-		minimumTrimAfter: trimBefore + reservedDuration * playbackRate,
+		minimumTrimAfter: trimBefore + sourceDuration(reservedDuration),
 	};
 };
 

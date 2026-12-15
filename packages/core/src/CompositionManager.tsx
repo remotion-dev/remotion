@@ -125,8 +125,12 @@ export type SequenceControls = SequenceRegistrationControls & {
 };
 
 export type TSequence = {
-	/** This sequence's clock multiplier; ancestor rates are applied by the timeline. */
+	/** Constant multipliers are separate from a curve, so rates never get applied twice. */
 	sequencePlaybackRate: number;
+	readonly playbackRateCurve: {
+		readonly rate: (frame: number) => number;
+		readonly behavior: LoopVolumeCurveBehavior;
+	} | null;
 	from: number;
 	trimBefore: number | null;
 	duration: number;
@@ -187,6 +191,7 @@ export type InlineAudioAsset = {
 	startInVideo: number | null;
 	timestamp: number;
 	duration: number;
+	dynamicPitch: boolean;
 	toneFrequency: number;
 };
 

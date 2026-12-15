@@ -1,5 +1,5 @@
+import {NoReactInternals} from 'remotion/no-react';
 import {expect, test} from 'vitest';
-import {StreamingPitchShifter} from '../audio/streaming-pitch-shifter';
 
 const makeSine = ({
 	frequency,
@@ -59,14 +59,16 @@ test('changes pitch while preserving the sample count', () => {
 	});
 
 	for (const toneFrequency of [0.75, 1.5]) {
-		const shifter = new StreamingPitchShifter({
+		const shifter = new NoReactInternals.StreamingPitchShifter({
 			numberOfChannels: 1,
 			sampleRate,
-			toneFrequency,
 		});
 		const chunks: Float32Array[] = [];
 		for (let frame = 0; frame < source.length; frame += 128) {
-			const output = shifter.append([source.slice(frame, frame + 128)])[0];
+			const output = shifter.append(
+				[source.slice(frame, frame + 128)],
+				toneFrequency,
+			)[0];
 			if (output.length > 0) {
 				chunks.push(output);
 			}

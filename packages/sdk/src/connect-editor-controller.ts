@@ -5,6 +5,7 @@ import type {
 	TSequence,
 } from 'remotion';
 import {Internals} from 'remotion';
+import {getCallbackKeyframeRanges} from './callback-keyframe-ranges';
 import type {EditorController} from './editor-controller';
 import {getEditorControllerInternals} from './editor-controller';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
@@ -232,6 +233,40 @@ const isRemappings = (
 			(item.newNodePath === null || Array.isArray(item.newNodePath)),
 	);
 
+// A function cannot cross a MessagePort. Sample only its input clock at
+// registration. An extended media callback can outlive its first appearance.
+const serializePlaybackRateCurve = (
+	sequence: TSequence,
+	sequencesById: ReadonlyMap<string, TSequence>,
+) => {
+	const curve = sequence.playbackRateCurve;
+	if (!curve) return null;
+	let end = sequence.duration;
+	if (curve.behavior === 'repeat' && sequence.loopDisplay) {
+		end = sequence.loopDisplay.durationInFrames;
+	} else if (
+		curve.behavior === 'extend' &&
+		sequence.parent !== null &&
+		(sequence.type === 'audio' || sequence.type === 'video')
+	) {
+		for (const range of getCallbackKeyframeRanges(sequence, sequencesById)) {
+			end = Math.max(end, range.source + (range.end - range.from) * range.rate);
+		}
+	}
+
+	const rates: number[] = [];
+	let position = 0;
+	if (Number.isFinite(end)) {
+		for (let frame = 0; frame < end; frame++) {
+			const next = Internals.getPlaybackPosition(curve.rate, frame + 1);
+			rates.push(next - position);
+			position = next;
+		}
+	}
+
+	return {behavior: curve.behavior, rates};
+};
+
 const isSerializedSequence = (value: unknown): value is SerializedSequence => {
 	if (!isRecord(value) || !isRecord(value.data)) {
 		return false;
@@ -248,6 +283,15 @@ const isSerializedSequence = (value: unknown): value is SerializedSequence => {
 		typeof data.from === 'number' &&
 		typeof data.duration === 'number' &&
 		typeof data.sequencePlaybackRate === 'number' &&
+		(data.playbackRateCurve === null ||
+			(isRecord(data.playbackRateCurve) &&
+				(data.playbackRateCurve.behavior === 'repeat' ||
+					data.playbackRateCurve.behavior === 'extend') &&
+				Array.isArray(data.playbackRateCurve.rates) &&
+				data.playbackRateCurve.rates.every(
+					(rate) =>
+						typeof rate === 'number' && Number.isFinite(rate) && rate > 0,
+				))) &&
 		isNullableNumber(data.trimBefore) &&
 		isNullableNumber(data.timelineOrder) &&
 		isNullableNumber(data.premountDisplay) &&
@@ -425,6 +469,9 @@ export const connectEditorController = ({
 
 		const sendSequences = () => {
 			const sequences = controller.layers.getSequences();
+			const sequencesById = new Map(
+				sequences.map((sequence) => [sequence.id, sequence]),
+			);
 			sent = new Map();
 			send({
 				type: 'sequences',
@@ -438,6 +485,7 @@ export const connectEditorController = ({
 						effectRuntimeValues: _effectRuntimeValues,
 						singleChildComponent,
 						getSingleChildProps: _getSingleChildProps,
+						playbackRateCurve: _playbackRateCurve,
 						...data
 					} = sequence;
 					let componentToken: string | null = null;
@@ -463,7 +511,13 @@ export const connectEditorController = ({
 					}
 
 					return {
-						data: cloneable(data),
+						data: {
+							...cloneable(data),
+							playbackRateCurve: serializePlaybackRateCurve(
+								sequence,
+								sequencesById,
+							),
+						},
 						stack: getStack(),
 						frame: serialized.frame,
 						controls: serializedControls,
@@ -714,8 +768,19 @@ export const connectEditorController = ({
 					runtimeValues: serialized.runtimeValues,
 					effectRuntimeValues: serialized.effectRuntimeValues,
 				});
+				const curve = serialized.data.playbackRateCurve as {
+					rates: number[];
+					behavior: 'repeat' | 'extend';
+				} | null;
 				entry.sequence = {
 					...serialized.data,
+					playbackRateCurve: curve
+						? {
+								behavior: curve.behavior,
+								rate: (frame: number) =>
+									curve.rates[frame] ?? curve.rates.at(-1) ?? 1,
+							}
+						: null,
 					getStack: () => serialized.stack,
 					getCurrentFrame:
 						serialized.frame === null ? null : () => entry.frame ?? 0,

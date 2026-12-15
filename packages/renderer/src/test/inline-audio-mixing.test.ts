@@ -24,6 +24,7 @@ const makeAsset = ({
 	startInVideo: number | null;
 }): InlineAudioAsset => ({
 	type: 'inline-audio',
+	dynamicPitch: false,
 	id,
 	audio: new Int16Array(SAMPLES_PER_FRAME * 2).fill(1000),
 	frame,
@@ -257,5 +258,69 @@ test('server inline audio preserves pitch below half speed', async () => {
 	} finally {
 		mixing.cleanup();
 		rmSync(dir, {recursive: true, force: true});
+	}
+});
+
+test('pitch curves respect frame boundaries, gaps and worker completion order', async () => {
+	const render = async (order: number[]) => {
+		const dir = mkdtempSync(path.join(os.tmpdir(), 'inline-audio-ramp-'));
+		const mixing = makeInlineAudioMixing(dir, SAMPLE_RATE);
+		try {
+			for (const frame of order) {
+				// The source is rounded outwards by the decoder, so each window
+				// includes samples that belong to its successor.
+				const audio = new Int16Array((SAMPLES_PER_FRAME + 2) * 2);
+				for (let i = 0; i < audio.length / 2; i++) {
+					const t = (frame * SAMPLES_PER_FRAME + i) / SAMPLE_RATE;
+					audio[i * 2] = Math.sin(440 * 2 * Math.PI * t) * 16000;
+					audio[i * 2 + 1] = audio[i * 2];
+				}
+
+				audio.fill(32000, SAMPLES_PER_FRAME * 2);
+				mixing.addAsset({
+					asset: {
+						...makeAsset({id: 'ramp', frame, startInVideo: 0}),
+						audio,
+						dynamicPitch: true,
+						toneFrequency: frame < 15 ? 0.5 : 1.5,
+					},
+					fps: FPS,
+					totalNumberOfFrames: FPS,
+					firstFrame: 0,
+					trimLeftOffset: 0,
+					trimRightOffset: 0,
+				});
+			}
+
+			await finish(mixing);
+			const [track] = mixing.getListOfAssets();
+			return readFileSync(track.outName).subarray(44);
+		} finally {
+			mixing.cleanup();
+			rmSync(dir, {recursive: true, force: true});
+		}
+	};
+
+	const frames = Array.from({length: FPS}, (_, i) => i).filter((i) => i !== 15);
+	const pcm = await render(frames);
+	const reversed = await render(frames.reverse());
+	expect(pcm).toEqual(reversed);
+	expect(pcm.length).toBe(SAMPLE_RATE * 4);
+	expect(
+		pcm
+			.subarray(15 * SAMPLES_PER_FRAME * 4, 16 * SAMPLES_PER_FRAME * 4)
+			.every((x) => x === 0),
+	).toBe(true);
+	for (const [from, frequency] of [
+		[0.1, 220],
+		[0.6, 660],
+	]) {
+		let crossings = 0;
+		for (let i = from * SAMPLE_RATE; i < (from + 0.3) * SAMPLE_RATE; i++) {
+			if (pcm.readInt16LE(i * 4) <= 0 && pcm.readInt16LE((i + 1) * 4) > 0)
+				crossings++;
+		}
+
+		expect(crossings / 0.3).toBeCloseTo(frequency, -1);
 	}
 });

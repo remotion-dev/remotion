@@ -6,7 +6,11 @@ import {createRoot} from 'react-dom/client';
 import {Sequence, useCurrentFrame} from 'remotion';
 import {expect, test} from 'vitest';
 import {renderMediaOnWeb} from '../render-media-on-web';
-import {makeToneWav, pitchShiftAudio} from './fixtures/pitch-shift-audio';
+import {
+	makeToneWav,
+	pitchShiftAudio,
+	speedRampAudio,
+} from './fixtures/pitch-shift-audio';
 import '../symbol-dispose';
 
 // Measure both requested tones in overlapping regions, where zero crossings
@@ -337,3 +341,55 @@ test.each([true, undefined])(
 		}
 	},
 );
+
+test('exports speed and pitch callbacks through a loop and a partial render', async () => {
+	const sampleRate = 48000;
+	const sampled: number[] = [];
+	const rate = (frame: number) => {
+		sampled.push(frame);
+		return 1;
+	};
+
+	const result = await renderMediaOnWeb({
+		licenseKey: 'free-license',
+		composition: {
+			...speedRampAudio,
+			component: () => (
+				<Sequence playbackRate={rate}>
+					<speedRampAudio.component />
+				</Sequence>
+			),
+			calculateMetadata: null,
+		},
+		frameRange: [3, 47],
+		container: 'wav',
+		outputTarget: 'arraybuffer',
+		sampleRate,
+	});
+	expect(sampled).toEqual(Array.from({length: 48}, (_, frame) => frame));
+	using input = new Input({
+		formats: ALL_FORMATS,
+		source: new BlobSource(await result.getBlob()),
+	});
+	const track = await input.getPrimaryAudioTrack();
+	const audio = new Float32Array(sampleRate * 1.5);
+	let written = 0;
+	for await (const {buffer, timestamp} of new AudioBufferSink(
+		track!,
+	).buffers()) {
+		expect(timestamp).toBeCloseTo(written / sampleRate, 5);
+		audio.set(buffer.getChannelData(0), written);
+		written += buffer.length;
+	}
+
+	expect(written).toBe(audio.length);
+	for (const [start, end, frequency] of [
+		[0.1, 0.3, 330],
+		[0.5, 0.8, 440],
+		[1, 1.3, 660],
+	]) {
+		expect(
+			amplitudeAt(audio, sampleRate, [start, end], frequency),
+		).toBeGreaterThan(0.2);
+	}
+});

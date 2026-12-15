@@ -1,4 +1,4 @@
-import type {LoopDisplay} from 'remotion';
+import type {LoopDisplay, PlaybackRate} from 'remotion';
 import {Internals} from 'remotion';
 
 export const getLoopDisplay = ({
@@ -15,20 +15,26 @@ export const getLoopDisplay = ({
 	trimAfter: number | undefined;
 	trimBefore: number | undefined;
 	sequenceDurationInFrames: number;
-	playbackRate: number;
+	playbackRate: PlaybackRate;
 	compFps: number;
 }): LoopDisplay | undefined => {
 	if (!loop || (!mediaDurationInSeconds && trimAfter === undefined)) {
 		return undefined;
 	}
 
-	const durationInFrames = Internals.calculateMediaDuration({
+	const sourceLength = Internals.calculateMediaDuration({
 		mediaDurationInFrames: (mediaDurationInSeconds ?? Infinity) * compFps,
-		playbackRate,
+		playbackRate: 1,
 		trimAfter,
 		trimBefore,
 	});
 
+	const durationInFrames = Internals.getPlaybackDuration(
+		playbackRate,
+		sourceLength,
+		sequenceDurationInFrames,
+	);
+	if (!Number.isFinite(durationInFrames)) return undefined;
 	const maxTimes = sequenceDurationInFrames / durationInFrames;
 
 	return {

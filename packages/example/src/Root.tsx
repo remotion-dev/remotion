@@ -257,6 +257,7 @@ import {
 	issue10468DefaultProps,
 	issue5758DefaultProps,
 } from './AudioTesting/Issue10468';
+import {SpeedRampComposition} from './AudioTesting/SpeedRamp';
 import {VolumeHoldCurveComposition} from './AudioTesting/VolumeHoldCurve';
 import {BrowserTest} from './BrowserTest';
 import {
@@ -1888,6 +1889,7 @@ export const Index: React.FC = () => {
 			</Folder>
 			<Folder name="audio-tests">
 				<VolumeHoldCurveComposition />
+				<SpeedRampComposition />
 				<Composition
 					id="complex-sounds"
 					component={ComplexSounds}

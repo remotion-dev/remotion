@@ -1,9 +1,12 @@
 import {createContext} from 'react';
+import type {FrameMapping} from './playback-rate.js';
 
 export const SequenceContext = createContext<SequenceContextType | null>(null);
 
 export type SequenceContextType = {
-	/** Local frames elapsed per composition frame, including all ancestors. */
+	/** Nonlinear clocks keep their mapping stable as the playhead advances. */
+	frameMapping: FrameMapping | null;
+	/** Constant part of the playback rate, including all ancestors. */
 	playbackRate: number;
 	/** Clock origins are expressed in composition frames. */
 	absoluteFrom: number;
@@ -14,8 +17,10 @@ export type SequenceContextType = {
 	parentFrom: number;
 	/** Nearest finite authored sequence length, or the composition length. */
 	durationInFrames: number;
-	/** Exclusive end in this sequence’s local clock, for media playback. */
-	localFrameEnd: number;
+	/** Exclusive local end, clipped to a requested composition window for lazy decoding. */
+	getLocalFrameEnd: (throughFrame: number) => number;
+	/** One pass of the nearest loop, expressed in the local source clock. */
+	loopDuration: number | null;
 	id: string;
 	width: number | null;
 	height: number | null;

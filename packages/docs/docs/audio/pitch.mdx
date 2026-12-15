@@ -23,7 +23,9 @@ Values between `0.01` and `2` are accepted, where `1` represents the original pi
 
 A `toneFrequency` of 0.5 would lower the pitch by half, and a `toneFrequency` of `1.5` would increase the pitch by 50%.
 
-The value must stay constant for each audio or video asset. Animating or keyframing `toneFrequency` is not supported.
+From v4.0.551, [`<Audio>`](/docs/media/audio) and [`<Video>`](/docs/media/video) from `@remotion/media` also accept a callback. For example, `toneFrequency={(f) => interpolate(f, [0, 60], [1, 1.5], {extrapolateRight: 'clamp'})}` raises the pitch over 60 frames. Use the callback frame to animate pitch. Keep numeric values constant.
+
+See [Changing pitch independently](/docs/speed-ramps#change-pitch-independently) to combine pitch changes with a speed ramp.
 
 <Tabs groupId="media-type">
 <TabItem value="video" label="Video">

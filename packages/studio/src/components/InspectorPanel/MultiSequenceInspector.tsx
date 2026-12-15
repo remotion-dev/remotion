@@ -15,6 +15,7 @@ import {SplitIcon} from '../../icons/split';
 import {InspectorInfoHeader} from '../InspectorInfoHeader';
 import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from '../InspectorPanelLayout';
 import {COMPACT_CONTROL_ROW_HEIGHT} from '../layout';
+import {getTrackCallbackKeyframeRanges} from '../Timeline/callback-keyframes';
 import {getCurrentFrame} from '../Timeline/imperative-state';
 import {useAreSequencesSplitting} from '../Timeline/pending-sequence-splits';
 import {
@@ -26,7 +27,6 @@ import {
 	TimelineRowLayoutContext,
 } from '../Timeline/TimelineRowLayoutContext';
 import type {TimelineSelection} from '../Timeline/TimelineSelection';
-import {getTrackVolumeKeyframeRanges} from '../Timeline/volume-callback-keyframes';
 import {CollapsibleInspectorSection} from './CollapsibleInspectorSection';
 import {
 	InspectorMessage,
@@ -127,7 +127,7 @@ export const MultiSequenceInspector: React.FC<{
 			result.push({
 				nodePath: track.nodePathInfo.sequenceSubscriptionKey,
 				controls: track.sequence.controls,
-				volumeKeyframeRanges: getTrackVolumeKeyframeRanges(track.sequence),
+				callbackKeyframeRanges: getTrackCallbackKeyframeRanges(track.sequence),
 			});
 		}
 

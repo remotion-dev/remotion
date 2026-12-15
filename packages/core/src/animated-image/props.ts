@@ -20,7 +20,7 @@ export type RemotionAnimatedImageProps = {
 	height?: number;
 	onError?: (error: Error) => void;
 	fit?: AnimatedImageFillMode;
-	playbackRate?: number;
+
 	style?: React.CSSProperties;
 	loopBehavior?: RemotionAnimatedImageLoopBehavior;
 	id?: string;

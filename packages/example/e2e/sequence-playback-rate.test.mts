@@ -6,13 +6,20 @@ import {startStudio, stopStudio} from './studio-server.mts';
 
 test.use({storageState: EXPANDED_SIDEBAR_STATE});
 
+test.beforeEach(async () => {
+	await startStudio();
+});
+
+test.afterEach(async () => {
+	await stopStudio();
+});
+
 test('retimed nested sequences preserve local frames when trimming, moving, and editing keyframes', async ({
 	page,
 }) => {
 	test.setTimeout(120_000);
 	const fixture = path.join(exampleDir, 'src', 'SequencePlaybackRateE2e.tsx');
 	const original = fs.readFileSync(fixture, 'utf-8');
-	await startStudio();
 	try {
 		await page.goto(`${STUDIO_URL}/sequence-playback-rate`);
 		const row = page.locator(
@@ -109,7 +116,137 @@ test('retimed nested sequences preserve local frames when trimming, moving, and 
 			.poll(() => fs.readFileSync(fixture, 'utf-8'))
 			.toMatch(/durationInFrames=\{30\}/);
 	} finally {
-		await stopStudio();
+		fs.writeFileSync(fixture, original);
+	}
+});
+
+test('speed and pitch use callback frames, recover from a failed write and survive undo and redo', async ({
+	page,
+}) => {
+	test.setTimeout(120_000);
+	const fixture = path.join(exampleDir, 'src', 'AudioTesting', 'SpeedRamp.tsx');
+	const read = () => fs.readFileSync(fixture, 'utf-8');
+	const original = read();
+	try {
+		await page.goto(`${STUDIO_URL}/speed-ramp`);
+		const timeline = page.getByRole('region', {name: 'Timeline'});
+		const button = (name: string) =>
+			timeline.getByRole('button', {name, exact: true});
+		await expect(button('Expand track properties')).toHaveCount(2, {
+			timeout: 30_000,
+		});
+		await button('Expand track properties').first().click();
+		await button('Expand track properties').first().click();
+		await expect(button('Pitch')).toHaveText('1.00');
+		await page.keyboard.press('g');
+		const input = page.locator('input:focus');
+		await input.fill('45');
+		await input.press('Enter');
+		await expect(button('Playback rate')).toHaveText(['1.13', '1.26']);
+		await expect(button('Pitch')).toHaveText('1.25');
+
+		const newKeyframe = button('Select keyframe at frame 45');
+		const endpoint = '**/api/add-keyframes';
+		let resume: () => void = () => undefined;
+		const gate = new Promise<void>((resolve) => {
+			resume = resolve;
+		});
+		await page.route(
+			endpoint,
+			async (route) => {
+				await gate;
+				await route.fulfill({
+					json: {success: false, error: 'Cannot save pitch'},
+				});
+			},
+			{times: 1},
+		);
+		try {
+			await button('Add keyframe').last().click();
+			await expect(newKeyframe).toHaveCount(1);
+			expect(read()).toBe(original);
+		} finally {
+			resume();
+		}
+
+		await expect(
+			page.getByText(/Could not add keyframe.*Cannot save pitch/),
+		).toBeVisible();
+		await expect(newKeyframe).toHaveCount(0);
+		await button('Add keyframe').last().click();
+		const pitch =
+			/toneFrequency=\{\s*\(?f\)?\s*=>\s*interpolate\(\s*f,\s*\[0,\s*30,\s*45,\s*60,\s*89\]/;
+		await expect.poll(read).toMatch(pitch);
+		await expect(newKeyframe).toHaveCount(1);
+		await page.keyboard.press('ControlOrMeta+z');
+		await expect.poll(read).toBe(original);
+		await expect(newKeyframe).toHaveCount(0);
+		await page.keyboard.press('ControlOrMeta+Shift+z');
+		await expect.poll(read).toMatch(pitch);
+		await expect(newKeyframe).toHaveCount(1);
+		expect(read()).not.toContain('useCurrentFrame');
+	} finally {
+		fs.writeFileSync(fixture, original);
+	}
+});
+
+test('resizing and moving a ramped child uses the speed on both sides of the drag', async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	const fixture = path.join(exampleDir, 'src', 'SequencePlaybackRateE2e.tsx');
+	const original = fs.readFileSync(fixture, 'utf-8');
+	const source = () =>
+		fs.readFileSync(fixture, 'utf-8').split('name="Ramped child"')[1];
+	const drag = async (
+		box: {x: number; y: number; width: number; height: number},
+		offset: number,
+	) => {
+		const x = box.x + box.width / 2;
+		const y = box.y + box.height / 2;
+		await page.mouse.move(x, y);
+		await page.mouse.down();
+		await page.mouse.move(x + offset, y, {steps: 5});
+		await page.mouse.up();
+	};
+	try {
+		await page.goto(`${STUDIO_URL}/nested-speed-ramps`);
+		const row = page.locator(
+			'[data-timeline-marquee-item][aria-label="Ramped child"]',
+		);
+		await expect(row).toBeVisible({timeout: 30_000});
+		await page.keyboard.press('g');
+		await page.locator('input:focus').fill('30');
+		await page.keyboard.press('Enter');
+		await expect(page.getByText('Local frame: 4', {exact: true})).toBeVisible();
+		await row.click();
+		const handle = (name: string) =>
+			row.getByRole('separator', {name, exact: true});
+		const left = await handle('Drag to trim start').boundingBox();
+		const right = await handle('Drag to change duration').boundingBox({
+			timeout: 5000,
+		});
+		if (!left || !right) throw new Error('Expected sequence edge handles');
+		// The child's 30 source frames occupy 20 parent frames and 10 composition frames.
+		const pixelsPerFrame = (right.x + right.width - left.x) / 10;
+		await drag(right, -3 * pixelsPerFrame);
+		await expect
+			.poll(source, {timeout: 4000})
+			.toContain('durationInFrames={18}');
+		const moved = await row.boundingBox();
+		if (!moved) throw new Error('Expected the resized sequence');
+		await drag(moved, -4 * pixelsPerFrame);
+		await expect.poll(source, {timeout: 4000}).toContain('from={16}');
+		await expect(page.getByText('Local frame: 8', {exact: true})).toBeVisible();
+		const start = await handle('Drag to trim start').boundingBox();
+		if (!start) throw new Error('Expected the start handle');
+		await drag(start, 2 * pixelsPerFrame);
+		await expect
+			.poll(source, {timeout: 4000})
+			.toMatch(
+				/from=\{18\}[\s\S]*durationInFrames=\{14\}[\s\S]*trimBefore=\{6\}/,
+			);
+	} finally {
 		fs.writeFileSync(fixture, original);
 	}
 });

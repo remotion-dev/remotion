@@ -1,3 +1,4 @@
+import type {EditorLayer} from '@remotion/sdk';
 import {
 	drawBars,
 	subscribeToWaveformPeaks,
@@ -49,6 +50,7 @@ const AudioWaveformInner: React.FC<{
 	readonly volume: TimelineVolume;
 	readonly muted: boolean;
 	readonly playbackRate: number;
+	readonly timelineClock: EditorLayer['sequence']['timelineClock'];
 	readonly loopDisplay: LoopDisplay | undefined;
 	readonly loopDisplayOffsetInFrames: number;
 }> = ({
@@ -62,6 +64,7 @@ const AudioWaveformInner: React.FC<{
 	volume,
 	muted,
 	playbackRate,
+	timelineClock,
 	loopDisplay,
 	loopDisplayOffsetInFrames,
 }) => {
@@ -141,6 +144,27 @@ const AudioWaveformInner: React.FC<{
 	}, [src, waveformSampleRate]);
 
 	const peakRange = useMemo((): WaveformDrawRange => {
+		if (timelineClock) {
+			// Only transfer the visible interval to the waveform worker. Keep
+			// fractional offsets so zooming never moves a peak across a frame.
+			const first = Math.floor(displayOffsetInFrames);
+			const last = Math.ceil(displayOffsetInFrames + displayDurationInFrames);
+			const scale = waveformSampleRate / vidConf.fps;
+			const speedRamp = new Float64Array(last - first + 1);
+			for (let i = 0; i < speedRamp.length; i++) {
+				speedRamp[i] = timelineClock.distanceAt(first + i) * scale;
+			}
+
+			return {
+				sourceStart: timelineClock.sourceStart * scale,
+				sourceDuration: (timelineClock.sourceDuration ?? Infinity) * scale,
+				displayStart: displayOffsetInFrames - first,
+				displayDuration: displayDurationInFrames,
+				loop: timelineClock.sourceDuration !== null,
+				speedRamp,
+			};
+		}
+
 		const peaksPerFrame = (waveformSampleRate * playbackRate) / vidConf.fps;
 		const loop = loopDisplay !== undefined && loopDisplay.durationInFrames > 0;
 		return {
@@ -152,7 +176,6 @@ const AudioWaveformInner: React.FC<{
 				(displayOffsetInFrames + loopDisplayOffsetInFrames) * peaksPerFrame,
 			displayDuration: displayDurationInFrames * peaksPerFrame,
 			loop,
-			// Media cannot change its playback rate over time yet.
 			speedRamp: null,
 		};
 	}, [
@@ -161,6 +184,7 @@ const AudioWaveformInner: React.FC<{
 		durationInFrames,
 		loopDisplay,
 		loopDisplayOffsetInFrames,
+		timelineClock,
 		playbackRate,
 		startFrom,
 		vidConf.fps,

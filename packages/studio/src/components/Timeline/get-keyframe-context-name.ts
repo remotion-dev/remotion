@@ -1,12 +1,13 @@
 import type {PropStatuses} from 'remotion';
 import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
-import {getVolumeKeyframeAtDisplayFrame} from './get-timeline-keyframes';
+import {
+	isCallbackKey,
+	getStudioSequencePropStatus,
+	getTrackCallbackKeyframeRanges,
+} from './callback-keyframes';
+import {getCallbackKeyframeAtDisplayFrame} from './get-timeline-keyframes';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
 import type {TimelineSelection} from './TimelineSelection';
-import {
-	getStudioSequencePropStatus,
-	getTrackVolumeKeyframeRanges,
-} from './volume-callback-keyframes';
 
 type KeyframeSelection = Extract<
 	TimelineSelection,
@@ -19,8 +20,8 @@ export const getSelectionCallbackRange = (
 	field: ReturnType<typeof parseKeyframeFieldFromNodePath>,
 	propStatuses: PropStatuses,
 ) => {
-	if (field?.type !== 'sequence' || field.fieldKey !== 'volume') return null;
-	const ranges = getTrackVolumeKeyframeRanges(track.sequence);
+	if (field?.type !== 'sequence' || !isCallbackKey(field.fieldKey)) return null;
+	const ranges = getTrackCallbackKeyframeRanges(track.sequence);
 	if (ranges === null) return null;
 	const status = getStudioSequencePropStatus(
 		propStatuses,
@@ -34,7 +35,11 @@ export const getSelectionCallbackRange = (
 	)
 		return null;
 	if (item.type === 'keyframe') {
-		const point = getVolumeKeyframeAtDisplayFrame(item.frame, ranges(), status);
+		const point = getCallbackKeyframeAtDisplayFrame(
+			item.frame,
+			ranges(),
+			status,
+		);
 		return point ? {from: point.frame, to: point.frame} : null;
 	}
 

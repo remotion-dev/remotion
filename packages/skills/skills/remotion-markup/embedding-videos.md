@@ -134,6 +134,8 @@ Use `playbackRate` to change the playback speed:
 <Video src={staticFile("video.mp4")} playbackRate={0.5} />
 ```
 
+For [speed ramps](timing-props.md#speed-ramps), pass a callback such as `playbackRate={(f) => interpolate(f, [0, 60], [0.5, 2], {extrapolateRight: "clamp"})}`.
+Import `interpolate` from `remotion`. Add `preservePitch` to keep the original pitch as the speed changes.
 Reverse playback is not supported.
 
 ## Looping
@@ -175,4 +177,7 @@ Use `toneFrequency` to adjust the pitch without affecting speed. Values range fr
 />
 ```
 
-Pitch shifting only works during server-side rendering, not in the Remotion Studio preview or in the `<Player />`.
+From v4.0.551, animate pitch with `toneFrequency={(f) => interpolate(f, [0, 60], [1, 1.5], {extrapolateRight: "clamp"})}`.
+Use the callback's local frame. Keep numeric values and `preservePitch` constant.
+With `preservePitch`, this example raises the original pitch by 50% even during a speed ramp.
+Pitch shifting works in Studio, the Player, and both client-side and server-side renders.

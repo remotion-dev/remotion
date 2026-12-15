@@ -87,7 +87,7 @@ const AnimatedImageContent = forwardRef<
 			height,
 			onError,
 			loopBehavior = 'loop',
-			playbackRate = 1,
+
 			fit = 'fill',
 			requestInit,
 			effects,
@@ -110,7 +110,7 @@ const AnimatedImageContent = forwardRef<
 
 		const frame = useCurrentFrame();
 		const {fps} = useVideoConfig();
-		const currentTime = getCurrentTime({frame, playbackRate, fps});
+		const currentTime = getCurrentTime({frame, playbackRate: 1, fps});
 		const currentTimeRef = useRef<number>(currentTime);
 		currentTimeRef.current = currentTime;
 		const requestInitKey = serializeRequestInit(requestInit);

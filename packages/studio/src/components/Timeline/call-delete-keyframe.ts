@@ -3,9 +3,7 @@ import {
 	optimisticDeleteSequenceKeyframes,
 	type DeleteKeyframesRequest,
 } from '@remotion/studio-shared';
-import type {ContextType} from 'react';
 import {useCallback, useContext} from 'react';
-import {unstable_batchedUpdates} from 'react-dom';
 import type {SequencePropsSubscriptionKey, InteractivitySchema} from 'remotion';
 import {Internals} from 'remotion';
 import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
@@ -14,8 +12,12 @@ import {
 	attachOptimisticEffectPropHistory,
 } from '../../helpers/optimistic-effect-props';
 import {callApi} from '../call-api';
-import {createCanvasDragPreview} from '../canvas-drag-preview';
 import {showNotification} from '../Notifications/NotificationCenter';
+import {
+	previewKeyframeChanges,
+	type KeyframePreviewContext,
+	type KeyframePreviewChange,
+} from './preview-keyframe-changes';
 
 export type DeleteSequenceKeyframeChange = {
 	fileName: string;
@@ -47,15 +49,6 @@ type DeleteKeyframesAction = {
 	clientId: string;
 };
 
-type DeletionSetters = Pick<
-	ContextType<typeof Internals.VisualModeSettersContext>,
-	| 'setPropStatuses'
-	| 'setPropStatusesBatch'
-	| 'updateDragOverrides'
-	| 'updateDragOverridesBatch'
-	| 'updateEffectDragOverridesBatch'
->;
-
 const isEffectChange = (
 	change: DeleteSequenceKeyframeChange | DeleteEffectKeyframeChange,
 ): change is DeleteEffectKeyframeChange => 'effectIndex' in change;
@@ -66,12 +59,7 @@ export const callDeleteKeyframes = ({
 	clientId,
 	setters,
 	getSnapshot,
-}: DeleteKeyframesAction & {
-	setters: DeletionSetters;
-	getSnapshot: ContextType<
-		typeof Internals.VisualModePropStatusesSubscriptionContext
-	>['getSnapshot'];
-}): Promise<void> => {
+}: DeleteKeyframesAction & KeyframePreviewContext): Promise<void> => {
 	if (sequenceKeyframes.length === 0 && effectKeyframes.length === 0)
 		return Promise.resolve();
 	const effectGroups = new Map<string, DeleteEffectKeyframeChange[]>();
@@ -105,22 +93,7 @@ export const callDeleteKeyframes = ({
 		setters.setPropStatuses(first.nodePath, update.applyOptimistic);
 		return [update];
 	});
-	const preview = createCanvasDragPreview({
-		updateDragOverrides: setters.updateDragOverrides,
-		setPropStatuses: setters.setPropStatuses,
-		setPropStatusesBatch: setters.setPropStatusesBatch,
-		getPropStatuses: (nodePath) =>
-			getSnapshot(Internals.makeSequencePropsSubscriptionKey(nodePath)) ??
-			undefined,
-	});
-	const updates: Parameters<typeof setters.setPropStatusesBatch>[0][number][] =
-		[];
-	const sequenceOverrides: Parameters<
-		typeof preview.setDragOverridesBatch
-	>[0][number][] = [];
-	const effectOverrides: Parameters<
-		typeof preview.setEffectDragOverridesBatch
-	>[0][number][] = [];
+	const changes: KeyframePreviewChange[] = [];
 	const groups = new Map<
 		string,
 		{
@@ -149,9 +122,7 @@ export const callDeleteKeyframes = ({
 		else group.sequence.push(change);
 	}
 
-	for (const [nodeKey, group] of groups) {
-		const previous = getSnapshot(nodeKey);
-		if (!previous?.canUpdate) continue;
+	for (const group of groups.values()) {
 		const update: Parameters<typeof setters.setPropStatuses>[1] = (status) =>
 			optimisticDeleteEffectKeyframes({
 				previous: optimisticDeleteSequenceKeyframes({
@@ -171,8 +142,6 @@ export const callDeleteKeyframes = ({
 					valueWhenLastKeyframeDeleted: change.valueWhenLastKeyframeDeleted,
 				})),
 			});
-		const next = update(previous);
-		if (!next.canUpdate) continue;
 		const fields = new Map<string, {key: string; effectIndex: number | null}>();
 		for (const change of [...group.sequence, ...group.effects]) {
 			const effectIndex = isEffectChange(change) ? change.effectIndex : null;
@@ -182,54 +151,14 @@ export const callDeleteKeyframes = ({
 			});
 		}
 
-		for (const {key, effectIndex} of fields.values()) {
-			const effect =
-				effectIndex === null
-					? null
-					: next.effects.find((item) => item.effectIndex === effectIndex);
-			const source =
-				effectIndex === null
-					? next.props[key]
-					: effect?.canUpdate
-						? effect.props[key]
-						: null;
-			if (!source) continue;
-			const status = Internals.evaluateSourcePropStatuses(
-				{value: source},
-				group.nodePath.videoConfigValues,
-			).value;
-			const value =
-				status.status === 'keyframed'
-					? {type: 'keyframed' as const, status}
-					: status.status === 'static'
-						? Internals.makeStaticDragOverride(status.codeValue)
-						: null;
-			if (value === null) continue;
-			if (effectIndex === null)
-				sequenceOverrides.push({nodePath: group.nodePath, key, value});
-			else
-				effectOverrides.push({
-					nodePath: group.nodePath,
-					effectIndex,
-					key,
-					value,
-				});
-		}
-
-		updates.push({nodePath: group.nodePath, update});
+		changes.push({
+			nodePath: group.nodePath,
+			fields: [...fields.values()],
+			update,
+		});
 	}
 
-	unstable_batchedUpdates(() => {
-		preview.setDragOverridesBatch(
-			sequenceOverrides,
-			setters.updateDragOverridesBatch,
-		);
-		preview.setEffectDragOverridesBatch(
-			effectOverrides,
-			setters.updateEffectDragOverridesBatch,
-		);
-		preview.setPropStatusesBatch(updates);
-	});
+	const preview = previewKeyframeChanges({changes, setters, getSnapshot});
 	return deleteKeyframes(
 		attachOptimisticEffectPropHistory(
 			{

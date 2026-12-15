@@ -1,5 +1,5 @@
+import {NoReactInternals} from 'remotion/no-react';
 import type {AudioBufferSlice} from '../make-iterator-with-priming';
-import {StreamingPitchShifter} from './streaming-pitch-shifter';
 
 const getPlanarSlice = (slice: AudioBufferSlice) => {
 	const {buffer} = slice.buffer;
@@ -21,7 +21,7 @@ const getPlanarSlice = (slice: AudioBufferSlice) => {
 		);
 };
 
-const makeAudioBufferSlice = ({
+export const makeAudioBufferSlice = ({
 	audio,
 	timelineTimestamp,
 	sampleRate,
@@ -60,7 +60,9 @@ export async function* pitchShiftAudioIterator({
 		return;
 	}
 
-	let shifter: StreamingPitchShifter | null = null;
+	let shifter: InstanceType<
+		typeof NoReactInternals.StreamingPitchShifter
+	> | null = null;
 	let sampleRate = 0;
 	let numberOfChannels = 0;
 	let segmentStart = 0;
@@ -112,10 +114,9 @@ export async function* pitchShiftAudioIterator({
 			segmentStart = slice.timelineTimestamp;
 			segmentInputFrames = 0;
 			segmentOutputFrames = 0;
-			shifter = new StreamingPitchShifter({
+			shifter = new NoReactInternals.StreamingPitchShifter({
 				numberOfChannels,
 				sampleRate,
-				toneFrequency,
 			});
 		}
 
@@ -124,7 +125,7 @@ export async function* pitchShiftAudioIterator({
 		}
 
 		segmentInputFrames += planar[0].length;
-		const output = shifter.append(planar);
+		const output = shifter.append(planar, toneFrequency);
 		if (output[0].length > 0) {
 			yield makeAudioBufferSlice({
 				audio: output,

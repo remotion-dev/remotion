@@ -17,18 +17,18 @@ import {
 } from 'remotion';
 import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
-import {
-	getEasingSegmentIndex,
-	getVolumeKeyframeAtDisplayFrame,
-} from './get-timeline-keyframes';
-import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
-import type {TimelineSelection} from './TimelineSelection';
 import {
 	getCallbackTiming,
 	getStudioSequencePropStatus,
-	getTrackVolumeKeyframeRanges,
-} from './volume-callback-keyframes';
+	getTrackCallbackKeyframeRanges,
+} from './callback-keyframes';
+import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
+import {
+	getEasingSegmentIndex,
+	getCallbackKeyframeAtDisplayFrame,
+} from './get-timeline-keyframes';
+import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
+import type {TimelineSelection} from './TimelineSelection';
 
 type KeyframeFieldIdentity =
 	| {readonly type: 'sequence'; readonly fieldKey: string}
@@ -128,7 +128,7 @@ const resolveKeyframeField = ({
 			propStatuses,
 			nodePath,
 			identity.fieldKey,
-			getTrackVolumeKeyframeRanges(track.sequence),
+			getTrackCallbackKeyframeRanges(track.sequence),
 		);
 		if (!sequencePropStatus || sequencePropStatus.status === 'computed') {
 			return null;
@@ -462,7 +462,7 @@ export const getPasteKeyframeTarget = ({
 	if (ranges && callbackRanges && resolved.propStatus.status === 'keyframed') {
 		let lastSegment: (typeof ranges)[number] | null = null;
 		for (const [index, point] of keyframes.entries()) {
-			const position = getVolumeKeyframeAtDisplayFrame(
+			const position = getCallbackKeyframeAtDisplayFrame(
 				point.displayFrame,
 				ranges,
 				resolved.propStatus,

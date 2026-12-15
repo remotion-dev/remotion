@@ -93,7 +93,7 @@ At which frame this clip should start relative to the parent timeline. Default i
 
 ### `durationInFrames?`<AvailableFrom v="4.0.446" />
 
-Selects this many source frames starting at `trimBefore`. The clip occupies `durationInFrames / playbackRate` frames on the parent timeline, or uses this range as its loop when `loop` is enabled. Same meaning as [`durationInFrames`](/docs/sequence#durationinframes) on [`<Sequence>`](/docs/sequence).
+Selects this many source frames starting at `trimBefore`. At constant speed the clip occupies `durationInFrames / playbackRate` frames in the parent. For a [speed ramp](/docs/speed-ramps), the clip ends when the accumulated speeds reach the selected length. Enabling `loop` repeats that range. Same meaning as [`durationInFrames`](/docs/sequence#durationinframes) on [`<Sequence>`](/docs/sequence).
 
 :::note
 You can still wrap `<Video>` in an outer [`<Sequence>`](/docs/sequence). Timing [cascades](/docs/sequence#cascading) like nested sequences.
@@ -260,7 +260,7 @@ Playing a video in reverse is not supported.
 Changing `playbackRate` also changes the audio pitch by default. Pass [`preservePitch={true}`](#preservepitch) to preserve the original pitch.
 :::
 
-The value must not change over time.
+From v4.0.551, pass `(f) => number` to create a [speed ramp](/docs/speed-ramps). Return a positive, finite speed for each local frame. Changing a numeric value over time throws an error.
 
 ### `preservePitch?`<AvailableFrom v="4.0.538" />
 
@@ -277,7 +277,7 @@ export const MyComposition = () => (
 
 The default retains the existing behavior of the Mediabunny and WebCodecs path: for example, `playbackRate={2}` doubles the pitch. Set `preservePitch={true}` to change speed without changing pitch. If you already compensate for speed with `toneFrequency`, remove that compensation when enabling `preservePitch` to avoid applying it twice.
 
-[`toneFrequency`](#tonefrequency) remains an independent pitch multiplier. For example, `toneFrequency={0.8}` lowers the pitch by 20% even when preserving pitch at a different speed. Keep `preservePitch` and the authored playback speed constant for each asset during rendering.
+[`toneFrequency`](#tonefrequency) remains an independent pitch multiplier. For example, `toneFrequency={0.8}` lowers the pitch by 20% even when preserving pitch at a different speed. Keep `preservePitch` constant. It follows the effective speed automatically, including [speed ramps](/docs/speed-ramps).
 
 This prop controls speed changes authored in the composition. Pitch preservation for the Studio's viewing speed is controlled separately by [the Studio setting](/docs/options/preserve-pitch-on-playback), which defaults to `true`. In the [`<Player>`](/docs/player/player), use [its `preservePitch` prop](/docs/player/player#preservepitch), which defaults to `false`.
 
@@ -411,15 +411,15 @@ When a video ends (and `loop` is not set), the last frame of the video remains v
 This matches the behavior of [`<Html5Video>`](/docs/html5-video#loop).
 :::
 
+### `loopBehavior?`<AvailableFrom v="4.0.551" />
+
+Sets the frame passed to [`playbackRate`](#playbackrate), [`toneFrequency`](#tonefrequency) and [`volume`](#volume) callbacks when the clip loops. The default, `"repeat"`, restarts the callbacks at frame 0 on each pass. Use `"extend"` to keep the frame increasing across passes.
+
+Keep this prop constant. Numeric values are unaffected.
+
 ### `loopVolumeCurveBehavior?`<AvailableFrom v="4.0.354" />
 
-This prop only applies to [`volume`](#volume) callbacks, which are no longer recommended.
-
-When [`loop`](#loop) is enabled, `"repeat"` (default) resets the callback frame to `0` on each iteration, while `"extend"` keeps it increasing across iterations.
-
-It has no effect on numeric `volume` values, including `volume={interpolate(frame, ...)}`.
-
-The value must not change over time.
+The original name for [`loopBehavior`](#loopbehavior). Use one of the two props. Before v4.0.551, this setting only affected `volume` callbacks.
 
 ### `logLevel?`
 
@@ -512,7 +512,7 @@ Accepts a number between `0.01` and `2`, where `1` represents the original pitch
 
 A `toneFrequency` of 0.5 would lower the pitch by half, and a `toneFrequency` of `1.5` would increase the pitch by 50%.
 
-The value must stay constant for each audio or video asset. Animating or keyframing `toneFrequency` is not supported.
+From v4.0.551, you can [animate pitch](/docs/speed-ramps#change-pitch-independently) by passing `(f) => number`. Each return value must be between `0.01` and `2`. The callback uses the same local frame as `playbackRate`. Keep numeric values constant.
 
 Works during preview and server-side rendering. [Client-side rendering](/docs/client-side-rendering/) is supported from v4.0.523.
 

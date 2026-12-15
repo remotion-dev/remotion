@@ -46,7 +46,7 @@ Use it to end media early instead of cutting the file:
 ### `playbackRate`
 
 Changes the speed of the item.
-Children calling `useCurrentFrame()` advance `playbackRate` frames per frame of the parent.
+For a constant speed, children calling `useCurrentFrame()` advance `playbackRate` frames per frame of the parent.
 The item occupies `durationInFrames / playbackRate` frames in its parent timeline.
 
 ```tsx
@@ -54,6 +54,39 @@ The item occupies `durationInFrames / playbackRate` frames in its parent timelin
 <Video playbackRate={2} {/* ... */} />
 <LowerThird playbackRate={0.5} durationInFrames={2 * fps} {/* ... */} />
 ```
+
+### Speed ramps
+
+From v4.0.551, animate speed with a callback. Use the local frame it receives.
+Passing a different numeric `playbackRate` on every frame throws an error.
+
+```tsx
+import { Video } from "@remotion/media";
+import { interpolate, staticFile } from "remotion";
+
+export const SlowMotion = () => (
+  <Video
+    src={staticFile("video.mp4")}
+    playbackRate={(f) =>
+      interpolate(f, [0, 30, 60], [1, 0.25, 1], {
+        extrapolateLeft: "clamp",
+        extrapolateRight: "clamp",
+      })
+    }
+    preservePitch
+  />
+);
+```
+
+Use the same syntax on `<Sequence>` to retime a group of animations.
+Return a positive, finite speed. Remotion adds the preceding speeds to find the source position, including fractional frames.
+The clip ends when the sum reaches `durationInFrames`.
+Reuse the callback with `useCallback` and its dependencies for long ramps.
+For loops, `loopBehavior="repeat"` restarts the ramp each pass and `"extend"` keeps it advancing.
+Keep the loop behavior constant.
+
+For media, use `<Audio>` or `<Video>` from `@remotion/media`.
+`<Html5Audio>`, `<Html5Video>` and `<OffthreadVideo>` accept only constant speed and pitch.
 
 ### `loop`
 
@@ -78,7 +111,7 @@ Put timing and volume directly on `<Audio>`.
 4. `playbackRate` stretches or compresses the selected range.
 5. `loop` repeats the selected range until the parent ends.
 
-Children calling `useCurrentFrame()` get `trimBefore + (frame - from) * playbackRate`.
+At constant speed, children calling `useCurrentFrame()` get `trimBefore + (frame - from) * playbackRate`.
 
 See [Timing and trimming](https://www.remotion.dev/docs/timing) for more details.
 

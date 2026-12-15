@@ -13,7 +13,7 @@ import {
 } from 'remotion';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import type {TimelineTreeNode} from '../../helpers/timeline-layout';
-import {getStudioSequencePropStatus} from './volume-callback-keyframes';
+import {getStudioSequencePropStatus} from './callback-keyframes';
 
 const {canEditKeyframeEasing} = EditorInternals;
 
@@ -39,10 +39,11 @@ const withDragOverrideKeyframe = ({
 }): EditorKeyframe[] => {
 	if (dragOverrideValue?.type === 'keyframed') {
 		const preview =
-			propStatus?.status === 'keyframed' && 'volumeKeyframeRanges' in propStatus
+			propStatus?.status === 'keyframed' &&
+			'callbackKeyframeRanges' in propStatus
 				? {
 						...dragOverrideValue.status,
-						volumeKeyframeRanges: propStatus.volumeKeyframeRanges,
+						callbackKeyframeRanges: propStatus.callbackKeyframeRanges,
 					}
 				: dragOverrideValue.status;
 		return getEditorKeyframes({
@@ -109,7 +110,7 @@ export const getNodeKeyframes = ({
 				propStatuses,
 				nodePath,
 				node.field.key,
-				node.volumeKeyframeRanges,
+				node.callbackKeyframeRanges,
 			),
 			keyframeDisplayOffset,
 			keyframePlaybackRate,
@@ -170,7 +171,7 @@ export const getNodeHasKeyframes = ({
 				propStatuses,
 				nodePath,
 				node.field.key,
-				node.volumeKeyframeRanges,
+				node.callbackKeyframeRanges,
 			)?.status === 'keyframed'
 		);
 	}
@@ -216,7 +217,7 @@ export const getNodeCanEditEasing = ({
 				propStatuses,
 				nodePath,
 				node.field.key,
-				node.volumeKeyframeRanges,
+				node.callbackKeyframeRanges,
 			),
 		});
 	}
