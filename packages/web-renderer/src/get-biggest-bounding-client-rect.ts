@@ -4,7 +4,7 @@ import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
 import {parseFilterOutsets} from './drawing/filter-outsets';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
 import {parseTextShadow} from './drawing/text/parse-text-shadow';
-import {parseTextDecoration} from './drawing/text/text-decoration';
+import {getTextDecorations} from './drawing/text/text-decoration';
 import {skipToNextNonDescendant} from './walk-tree';
 
 /**
@@ -51,6 +51,55 @@ const getTextOverflowForLineHeight = (
 	return {top: overflow, bottom: overflow};
 };
 
+const localMatrix = (style: CSSStyleDeclaration) => {
+	let local = makeDOMMatrix(
+		style.transform === 'none' ? undefined : style.transform,
+	);
+	if (style.scale !== 'none')
+		local = makeDOMMatrix(`scale(${style.scale})`).multiply(local);
+	if (style.rotate !== 'none')
+		local = makeDOMMatrix(`rotate(${style.rotate})`).multiply(local);
+
+	return local;
+};
+
+// Range boxes are already in capture coordinates. Map only the missing
+// ink through transforms below the root of the layer.
+const getInkPadding = (
+	root: Element,
+	span: Element,
+	computedStyle: CSSStyleDeclaration,
+) => {
+	const {before, after} = getTextDecorations({
+		span,
+		computedStyle,
+		onlyBackgroundClipText: false,
+	});
+	let padding = parseFloat(computedStyle.webkitTextStrokeWidth) || 0;
+	for (const d of [...before, ...after]) {
+		padding = Math.max(
+			padding,
+			Math.abs(d.underlineOffset ?? 0) +
+				3 * Math.max(d.underlineThickness, d.thickness),
+		);
+	}
+
+	if (!padding) return null;
+	let matrix = new DOMMatrix();
+	for (
+		let node: Element | null = span;
+		node && node !== root;
+		node = node.parentElement
+	) {
+		matrix = localMatrix(getComputedStyle(node)).multiply(matrix);
+	}
+
+	return {
+		x: Math.ceil(padding * (Math.abs(matrix.a) + Math.abs(matrix.c))),
+		y: Math.ceil(padding * (Math.abs(matrix.b) + Math.abs(matrix.d))),
+	};
+};
+
 export const getBiggestBoundingClientRect = (
 	element: HTMLElement | SVGElement,
 	scope: 'root' | 'subtree',
@@ -90,39 +139,16 @@ export const getBiggestBoundingClientRect = (
 				range.selectNodeContents(child);
 				const textRect = range.getBoundingClientRect();
 				if (textRect.width > 0 && textRect.height > 0) {
-					// Range bounds omit the stroke extending beyond the glyphs.
-					const stroke = parseFloat(computedStyle.webkitTextStrokeWidth) || 0;
-					const ink =
-						stroke > 0
-							? new DOMRect(
-									textRect.left - stroke,
-									textRect.top - stroke,
-									textRect.width + 2 * stroke,
-									textRect.height + 2 * stroke,
-								)
-							: textRect;
+					const pad = getInkPadding(element, currentElement, computedStyle);
+					const ink = pad
+						? new DOMRect(
+								textRect.left - pad.x,
+								textRect.top - pad.y,
+								textRect.width + 2 * pad.x,
+								textRect.height + 2 * pad.y,
+							)
+						: textRect;
 					rect = getWiderRectAndExpand({firstRect: rect, secondRect: ink});
-				}
-			}
-
-			// Range and layout boxes omit decoration ink. Include the offset in
-			// either direction and leave room for double and wavy lines.
-			if (computedStyle.textDecorationLine !== 'none') {
-				const decoration = parseTextDecoration({
-					style: computedStyle,
-					onlyBackgroundClipText: false,
-				});
-				if (decoration) {
-					const padding = Math.ceil(
-						Math.abs(decoration.underlineOffset ?? 0) +
-							3 * Math.max(decoration.underlineThickness, decoration.thickness),
-					);
-					rect = new DOMRect(
-						rect.left - padding,
-						rect.top - padding,
-						rect.width + 2 * padding,
-						rect.height + 2 * padding,
-					);
 				}
 			}
 		}
@@ -194,13 +220,7 @@ export const getBiggestBoundingClientRect = (
 			let matrix = new DOMMatrix();
 			for (const ancestor of ancestors.reverse()) {
 				const style = getComputedStyle(ancestor);
-				let local = makeDOMMatrix(
-					style.transform === 'none' ? undefined : style.transform,
-				);
-				if (style.scale !== 'none')
-					local = makeDOMMatrix(`scale(${style.scale})`).multiply(local);
-				if (style.rotate !== 'none')
-					local = makeDOMMatrix(`rotate(${style.rotate})`).multiply(local);
+				const local = localMatrix(style);
 				matrix = matrix.multiply(local);
 				const expansion = parseFilterOutsets(style.filter);
 				const transformed = {left: 0, right: 0, top: 0, bottom: 0};

@@ -48,7 +48,7 @@ test('keeps non-CJK shaping and decoration ranges independent of character posit
 });
 
 test('filters positioned glyphs as a group without clipping outlines, nested blur or underlines', async () => {
-	// Frames 3, 7 and 9 add padding without moving the ink to check for clipping.
+	// Frames 3, 7, 9, 11 and 13 add padding without moving the ink to check for clipping.
 	// A transparent drop-shadow forces a single composite without adding ink.
 	const render = async (frame: number) =>
 		(
