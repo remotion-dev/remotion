@@ -1,7 +1,6 @@
 import type React from 'react';
 import {useState} from 'react';
 import type {
-	DragOverrideValue,
 	OverrideIdToNodePaths,
 	SequencePropsSubscriptionKey,
 	TSequence,
@@ -13,6 +12,7 @@ import type {
 	SequenceNodePathInfo,
 } from './get-timeline-sequence-sort-key';
 import {createEditorHoverController, type EditorHoverController} from './hover';
+import type {EditorOptimisticValue} from './optimistic-value';
 import {
 	createEditorSelectionController,
 	type EditorSelectionController,
@@ -32,7 +32,7 @@ export type EditorOptimisticValuesController = {
 	readonly set: (
 		nodePathInfo: SequenceNodePathInfo,
 		key: string,
-		value: DragOverrideValue,
+		value: EditorOptimisticValue,
 	) => void;
 	/** Remove every optimistic value of the sequence. */
 	readonly clear: (nodePathInfo: SequenceNodePathInfo) => void;
