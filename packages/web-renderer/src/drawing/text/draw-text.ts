@@ -155,7 +155,7 @@ export const drawText = ({
 					ctm.f,
 				);
 				// CSS shadows use glyph coverage even when the text fill is transparent.
-				contextToDraw.fillStyle = 'black';
+				if (before.length) contextToDraw.fillStyle = 'black';
 				contextToDraw.shadowColor = shadow.color;
 				contextToDraw.shadowBlur = shadow.blurRadius * blurScale;
 				contextToDraw.shadowOffsetX =
