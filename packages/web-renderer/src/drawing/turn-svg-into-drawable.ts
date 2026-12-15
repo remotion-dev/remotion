@@ -292,6 +292,12 @@ const serializeDrawable = (
 		}
 	}
 
+	// Chrome paints a standalone SVG image's document background even when
+	// the outer SVG is hidden. Only the clone should lose this box paint.
+	if (visibilityOverrides.has(0)) {
+		svgForSerialization.style.setProperty('background', 'none', 'important');
+	}
+
 	if (visibilityOverrides.size) {
 		const targets = [
 			svgForSerialization,

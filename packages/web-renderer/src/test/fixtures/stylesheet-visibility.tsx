@@ -46,7 +46,12 @@ const VisibilityScene = () => {
 			</div>
 			<svg
 				className={hidden}
-				style={{position: 'absolute', left: 296, top: 8}}
+				style={{
+					position: 'absolute',
+					left: 296,
+					top: 8,
+					backgroundColor: 'yellow',
+				}}
 				width={80}
 				height={80}
 			>
@@ -94,38 +99,44 @@ export const hiddenOpacityGroup = {
 	),
 } as const;
 
+const InstanceVisibility = () => (
+	<AbsoluteFill style={{backgroundColor: 'white'}}>
+		<svg
+			width={96}
+			height={96}
+			visibility={useCurrentFrame() === 1 ? 'hidden' : 'visible'}
+		>
+			<defs>
+				<g id="instance-square">
+					<rect
+						width={32}
+						height={32}
+						fill="blue"
+						style={{
+							visibility:
+								'var(--show, hidden)' as React.CSSProperties['visibility'],
+						}}
+					/>
+				</g>
+			</defs>
+			<use
+				href="#instance-square"
+				x={8}
+				y={8}
+				style={{'--show': 'visible'} as React.CSSProperties}
+			/>
+			<use href="#instance-square" x={56} y={56} />
+		</svg>
+	</AbsoluteFill>
+);
+
 export const instanceVisibility = {
 	id: 'instance-visibility',
 	width: 96,
 	height: 96,
 	fps: 30,
-	durationInFrames: 1,
-	component: () => (
-		<AbsoluteFill style={{backgroundColor: 'white'}}>
-			<svg width={96} height={96}>
-				<defs>
-					<g id="instance-square">
-						<rect
-							width={32}
-							height={32}
-							fill="blue"
-							style={{
-								visibility:
-									'var(--show, hidden)' as React.CSSProperties['visibility'],
-							}}
-						/>
-					</g>
-				</defs>
-				<use
-					href="#instance-square"
-					x={8}
-					y={8}
-					style={{'--show': 'visible'} as React.CSSProperties}
-				/>
-				<use href="#instance-square" x={56} y={56} />
-			</svg>
-		</AbsoluteFill>
-	),
+	durationInFrames: 2,
+	component: InstanceVisibility,
 } as const;
 
 export const collapsedRow = {

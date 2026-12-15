@@ -45,7 +45,10 @@ export type ProcessNodeReturnValue =
 
 const hasVisibleSvgDescendant = (svg: SVGSVGElement): boolean => {
 	for (const descendant of svg.querySelectorAll('*')) {
-		if (getComputedStyle(descendant).visibility === 'visible') {
+		if (
+			descendant instanceof SVGUseElement ||
+			getComputedStyle(descendant).visibility === 'visible'
+		) {
 			return true;
 		}
 	}
@@ -486,8 +489,7 @@ export const processNode = async ({
 		internalState,
 		scale,
 		hidden: internalState.visibility.has(element)
-			? internalState.visibility.get(element) !== 'visible' &&
-				!(element instanceof SVGSVGElement && hasVisibleSvgDescendant(element))
+			? internalState.visibility.get(element) !== 'visible'
 			: isHiddenInComposition(element, rootElement, computedStyle),
 	});
 
