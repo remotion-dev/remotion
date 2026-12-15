@@ -497,6 +497,14 @@ export const getEmbeddedFontStyleForSvg = (
 	}
 
 	for (const textElement of textElements) {
+		// The block generates the ellipsis in its own font. Neither the source
+		// text nor innerText contains it, and the marker can use another subset.
+		if (textElement instanceof HTMLElement) {
+			const style = getComputedStyle(textElement);
+			if (style.textOverflow === 'ellipsis' && style.overflow !== 'visible')
+				collectFonts('…', style);
+		}
+
 		const textNodeWalker = svg.ownerDocument.createTreeWalker(
 			textElement,
 			NodeFilter.SHOW_TEXT | NodeFilter.SHOW_CDATA_SECTION,
