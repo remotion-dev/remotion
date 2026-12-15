@@ -65,8 +65,10 @@ export const walkOverNode = async ({
 					(['block', 'inline-block', 'flow-root'].includes(
 						args.computedStyle.display,
 					) ||
-						(node.childElementCount === 0 &&
-							['flex', 'inline-flex'].includes(args.computedStyle.display)))
+						(['flex', 'inline-flex'].includes(args.computedStyle.display) &&
+							Array.from(node.children).every(
+								(child) => getComputedStyle(child).display === 'none',
+							)))
 				) {
 					paintedText = await drawVerticalText({
 						block: node,

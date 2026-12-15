@@ -147,9 +147,18 @@ export const processNode = async ({
 		return {type: 'skip-children'};
 	}
 
+	// A vertical text run can extend beyond an empty block. Let the content
+	// callback measure the run when the collapsed axis permits overflow.
+	const canPaintVerticalText =
+		drawContent !== null &&
+		computedStyle.writingMode !== 'horizontal-tb' &&
+		(dimensions.width > 0 || computedStyle.overflowX === 'visible') &&
+		(dimensions.height > 0 || computedStyle.overflowY === 'visible');
+
 	// CSS flattens overflowing children into the plane of an empty element.
 	if (
 		(dimensions.width <= 0 || dimensions.height <= 0) &&
+		!canPaintVerticalText &&
 		!precompositing.needsIsolation &&
 		(preserve3d || !precompositing.needs3DTransformViaWebGL)
 	) {
