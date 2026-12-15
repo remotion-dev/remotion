@@ -102,6 +102,37 @@ const previewStyles = {
 		height: 'auto',
 		maxWidth: 120,
 	},
+	'both auto max height': {width: 'auto', height: 'auto', maxHeight: 60},
+	'both auto min height': {width: 'auto', height: 'auto', minHeight: 120},
+	'both auto min width': {width: 'auto', height: 'auto', minWidth: 200},
+	'both auto padded': {
+		width: 'auto',
+		height: 'auto',
+		maxHeight: 92,
+		boxSizing: 'border-box',
+		border: '12px solid black',
+		padding: 4,
+	},
+	'absolute auto height': {
+		position: 'absolute',
+		top: 0,
+		bottom: 0,
+		width: 160,
+		height: 'auto',
+	},
+	'absolute auto width': {
+		position: 'absolute',
+		left: 0,
+		right: 0,
+		width: 'auto',
+		height: 96,
+	},
+	'absolute both auto': {
+		position: 'absolute',
+		inset: 0,
+		width: 'auto',
+		height: 'auto',
+	},
 	'auto height': {width: 320, height: 'auto'},
 	'auto width': {width: 'auto', height: 144},
 	'max height': {width: 320, height: 'auto', maxHeight: 100},
@@ -228,7 +259,7 @@ test.for(Object.keys(previewStyles) as (keyof typeof previewStyles)[])(
 						);
 					}
 
-					document.body.appendChild(native);
+					visibleCanvas().parentElement!.parentElement!.appendChild(native);
 					try {
 						const expected = native.getBoundingClientRect();
 						const box = visibleCanvas().parentElement!.getBoundingClientRect();

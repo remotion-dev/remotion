@@ -1369,6 +1369,11 @@ const HtmlInCanvasContent = forwardRef<
 							// A block grid fills its parent by default. Use the intrinsic
 							// canvas width when the replaced element would size itself.
 							width: autoWidth ? 'max-content' : canvasStyle.width,
+							height: autoHeight ? 'max-content' : canvasStyle.height,
+							aspectRatio:
+								autoWidth && autoHeight
+									? `${canvasWidth} / ${canvasHeight}`
+									: canvasStyle.aspectRatio,
 							// Clip once at the content edge, accounting for borders and padding.
 							overflow: 'clip',
 							overflowClipMargin: 'content-box',

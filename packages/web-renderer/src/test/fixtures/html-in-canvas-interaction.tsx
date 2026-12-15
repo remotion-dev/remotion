@@ -78,6 +78,7 @@ const FlowComponent: React.FC<
 			style={{
 				position: 'relative',
 				width: 300,
+				height: 300,
 				display: flex ? 'flex' : 'block',
 			}}
 		>
