@@ -194,7 +194,7 @@ const makeTiltedCard = (transform: string) => ({
 
 const tiltedCard = makeTiltedCard('rotateX(45deg)');
 const compoundTilt = {
-	...makeTiltedCard('rotateX(30deg) rotateY(45deg)'),
+	...makeTiltedCard('rotateX(60deg) rotateY(45deg)'),
 	id: 'compound-tilt',
 };
 

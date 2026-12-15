@@ -1,6 +1,6 @@
 import {hasHardImageEdges} from './has-hard-image-edges';
 
-// With one axis of perspective, a solid rectangle projects to a trapezoid.
+// Under perspective a solid rectangle projects to a quadrilateral.
 // Chromium smooths each outer edge like a transformed rectangle. Projecting
 // a texture through WebGL instead quantizes coverage to its MSAA samples.
 export const drawPerspectiveFill = ({
@@ -28,17 +28,37 @@ export const drawPerspectiveFill = ({
 	)
 		return false;
 	const {left, right, top, bottom} = dimensions;
+	// Match software Chrome by mapping layer-local corners with single-precision
+	// products and a rounded reciprocal. A double-precision divide can
+	// move an edge across a subpixel boundary before path rasterization.
+	const local = software
+		? DOMMatrix.fromFloat32Array(matrix.translate(left, top).toFloat32Array())
+		: null;
 	const points = [
 		[left, top],
 		[right, top],
 		[left, bottom],
 		[right, bottom],
-	].map(([x, y]) => matrix.transformPoint({x, y}));
+	].map(([x, y]) => {
+		if (!local) return matrix.transformPoint({x, y});
+		const {fround} = Math;
+		const dot = (mx: number, my: number, offset: number) =>
+			fround(fround(fround(mx * (x - left)) + fround(my * (y - top))) + offset);
+		return {
+			x: dot(local.a, local.c, local.e),
+			y: dot(local.b, local.d, local.f),
+			w: dot(local.m14, local.m24, local.m44),
+		};
+	});
 	if (points.some((p) => p.w <= 0)) return false;
-	const corners = points.map((p) => ({
-		x: (p.x / p.w - parentRect.x) * scale,
-		y: (p.y / p.w - parentRect.y) * scale,
-	}));
+	const corners = points.map((p) => {
+		const project = (value: number) =>
+			software ? Math.fround(value * Math.fround(1 / p.w)) : value / p.w;
+		return {
+			x: (project(p.x) - parentRect.x) * scale,
+			y: (project(p.y) - parentRect.y) * scale,
+		};
+	});
 	// Near the perspective horizon even a small input can project far
 	// beyond the viewport. Keep using the texture path for those planes.
 	const {width, height} = context.canvas;
