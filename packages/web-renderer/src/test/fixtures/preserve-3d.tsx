@@ -119,6 +119,17 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 			/>
 		</div>
 	),
+	'partial edge on a wider translucent plane': (
+		<div style={preserve3d}>
+			<div
+				style={box('rgba(0, 0, 255, 0.5)', {
+					width: 128,
+					height: 128,
+					transform: 'matrix3d(1,0,0.3,0,0,1,0,0,0,0,1,0,0,0,150,1)',
+				})}
+			/>
+		</div>
+	),
 	'translucent plane with depth decreasing across its height': (
 		<div style={preserve3d}>
 			<div

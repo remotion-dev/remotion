@@ -47,6 +47,7 @@ export const drawDepthShear = ({
 	const y = (rect.y + matrix.f) * scale;
 	const width = rect.width * scale;
 	const height = rect.height * scale;
+	if (width <= 0 || height <= 0) return false;
 	if (![x, y, width, height].every(Number.isInteger)) return false;
 
 	const density = Math.hypot(1, horizontal ? matrix.m13 : matrix.m23);
@@ -55,30 +56,30 @@ export const drawDepthShear = ({
 	const pixels = Math.ceil(extent);
 	if (pixels > 4096 || pixels === extent) return false;
 
-	// The color is constant along the other axis, so one strip suffices.
+	// A one-pixel fill can round coverage differently from a full layer.
+	// Keep an interior row between the two edges of the constant axis.
+	const thickness = Math.min(3, horizontal ? height : width);
 	const strip = new OffscreenCanvas(
-		horizontal ? pixels : 1,
-		horizontal ? 1 : pixels,
+		horizontal ? pixels : thickness,
+		horizontal ? thickness : pixels,
 	);
 	const ctx = strip.getContext('2d');
 	if (!ctx) return false;
 	ctx.fillStyle = style.backgroundColor;
 	ctx.scale(horizontal ? density : 1, horizontal ? 1 : density);
-	ctx.fillRect(0, 0, horizontal ? length : 1, horizontal ? 1 : length);
+	ctx.fillRect(
+		0,
+		0,
+		horizontal ? length : thickness,
+		horizontal ? thickness : length,
+	);
 	const projected = pixels / density;
 	context.save();
 	try {
 		context.resetTransform();
-		context.drawImage(
-			strip,
-			x,
-			y,
-			horizontal ? projected : width,
-			horizontal ? height : projected,
-		);
+		const remainder = projected - length;
 		// Canvas can cull an image edge short of the next pixel center.
 		// Draw that fractional strip from the last texel in its own pass.
-		const remainder = projected - length;
 		if (remainder > 0 && remainder < 0.5) {
 			context.drawImage(
 				strip,
@@ -91,7 +92,19 @@ export const drawDepthShear = ({
 				horizontal ? remainder : width,
 				horizontal ? height : remainder,
 			);
+			// Keep the two passes disjoint even when the canvas retains the edge.
+			const bounds = new Path2D();
+			bounds.rect(x, y, width, height);
+			context.clip(bounds);
 		}
+
+		context.drawImage(
+			strip,
+			x,
+			y,
+			horizontal ? projected : width,
+			horizontal ? height : projected,
+		);
 	} finally {
 		context.restore();
 	}
