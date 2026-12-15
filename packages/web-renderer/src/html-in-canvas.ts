@@ -40,6 +40,7 @@ export type HtmlInCanvasContext = {
 	ctx: Canvas2DWithDrawElement;
 	wasDrawable: boolean;
 	paintTimedOut: boolean;
+	beginDomComposition?: () => Disposable;
 };
 
 /**

@@ -281,7 +281,44 @@ export function createScaffold<Props extends Record<string, unknown>>({
 		updateFallbackVisibility();
 	};
 
-	const scaffoldObserver = new MutationObserver(updateScaffold);
+	// The DOM composer temporarily rewrites transforms for each element.
+	// Coalesce those mutations before paint instead of scanning the entire tree
+	// after each individual measurement. Outside compose (including delayRender)
+	// keep checking immediately after each mutation batch.
+	let composing = false;
+	let pendingCheck: number | null = null;
+	const scaffoldObserver = new MutationObserver((records) => {
+		if (
+			!composing ||
+			records.some((record) => record.attributeName !== 'style')
+		) {
+			updateScaffold();
+			return;
+		}
+
+		if (pendingCheck === null) {
+			pendingCheck = requestAnimationFrame(() => {
+				pendingCheck = null;
+				updateScaffold();
+			});
+		}
+	});
+	if (htmlInCanvasContext) {
+		htmlInCanvasContext.beginDomComposition = () => {
+			composing = true;
+			return {
+				[Symbol.dispose]() {
+					composing = false;
+					if (pendingCheck !== null) {
+						cancelAnimationFrame(pendingCheck);
+						pendingCheck = null;
+						updateScaffold();
+					}
+				},
+			};
+		};
+	}
+
 	scaffoldObserver.observe(div, {
 		childList: true,
 		subtree: true,

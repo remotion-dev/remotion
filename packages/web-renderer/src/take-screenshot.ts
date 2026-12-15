@@ -935,6 +935,7 @@ export const createLayer = async ({
 		context.fillRect(0, 0, scaledWidth, scaledHeight);
 	}
 
+	using _composition = htmlInCanvasContext?.beginDomComposition?.();
 	await compose({
 		element,
 		context,
