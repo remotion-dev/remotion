@@ -1,17 +1,50 @@
 import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
-import {calculateTransforms} from './calculate-transforms';
+import {
+	calculateTransforms,
+	type TransformStyleCache,
+} from './calculate-transforms';
 import {createsStackingContext} from './isolation';
 
 // Object fitting and pixel snapping happen in layout coordinates. The
 // replacement canvas inherits CSS transforms and applies them once at paint.
 const getLayoutBox = (source: HTMLCanvasElement, root: HTMLElement) => {
+	const transformStyleCache: TransformStyleCache = new WeakMap();
 	using measurement = calculateTransforms({
 		element: source,
 		rootElement: root,
-		transformStyleCache: new WeakMap(),
+		transformStyleCache,
 		isolated: false,
 	});
-	return {box: measurement.dimensions, matrix: measurement.totalMatrix};
+	// calculateTransforms keeps the X/Y translate longhand in the measured
+	// rectangle. It affects paint, but must not shift the rounded crop.
+	const restore: (() => void)[] = [];
+	try {
+		for (
+			let node: HTMLElement | null = source;
+			node;
+			node = node.parentElement
+		) {
+			const translate = transformStyleCache.get(node)?.translate;
+			if (translate && translate !== 'none') {
+				const {style} = node;
+				const value = style.translate;
+				const priority = style.getPropertyPriority('translate');
+				restore.push(() => style.setProperty('translate', value, priority));
+				style.setProperty('translate', '0px', 'important');
+			}
+
+			if (node === root) break;
+		}
+
+		return {
+			box: restore.length
+				? source.getBoundingClientRect()
+				: measurement.dimensions,
+			matrix: measurement.totalMatrix,
+		};
+	} finally {
+		for (const reset of restore) reset();
+	}
 };
 
 // Chromium 158/159 can record the unfitted bitmap at the layer origin
@@ -52,7 +85,8 @@ export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 				style.display === 'none'
 			)
 				continue;
-			// A new transform can lift an in-flow canvas over later content.
+			// A new transform can lift an in-flow canvas above earlier positioned siblings
+			// or later in-flow siblings.
 			// Leave those scenes to the DOM composer instead of changing paint order.
 			if (style.position === 'static' && !createsStackingContext(source)) {
 				for (
@@ -60,7 +94,7 @@ export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 					node && node !== element;
 					node = node.parentNode
 				) {
-					if (node.nextSibling)
+					if (node.previousSibling || node.nextSibling)
 						throw new Error(
 							'Fitting an in-flow canvas could change paint order',
 						);

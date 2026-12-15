@@ -1036,6 +1036,7 @@ test('leaves authored drawable canvases and their nested fitted children intact'
 	layout.layoutSubtree = true;
 	root.appendChild(layout);
 	const leaf = child.cloneNode(false) as HTMLCanvasElement;
+	leaf.style.position = 'relative';
 	root.appendChild(leaf);
 	document.body.appendChild(root);
 	t.onTestFinished(() => root.remove());
@@ -1093,6 +1094,10 @@ test('snaps fitted pixels before fractional translations on the canvas and its p
 		expect(node.style.transform).toBe('translateY(0.5px)');
 		expect(result === reference).toBe(true);
 		node.style.transform = '';
+		node.style.translate = '0px 0.5px';
+		expect(capture() === reference).toBe(true);
+		expect(node.style.translate).toBe('0px 0.5px');
+		node.style.translate = '';
 	}
 });
 
