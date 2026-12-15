@@ -7,36 +7,41 @@ import {
 	flattenedInset,
 	layeredInset,
 	roundedInsets,
+	transformedInset,
+	hiddenInsetBackface,
 } from './fixtures/rounded-insets';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
-test.for([roundedInsets, flattenedInset, layeredInset])(
-	'clips $id like native paint',
-	async (composition, t) => {
-		if (t.task.file.projectName !== 'chromium') {
-			t.skip();
-			return;
-		}
+test.for([
+	roundedInsets,
+	flattenedInset,
+	layeredInset,
+	transformedInset,
+	hiddenInsetBackface,
+])('clips $id like native paint', async (composition, t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
 
-		// Match the capture viewport to the exported frame. Software Chrome
-		// rasterizes curved edges differently across larger viewport tiles.
-		await page.viewport(composition.width, composition.height);
-		const reference = await captureNativeReference(composition, 0, {
-			omitBackground: false,
-		});
-		const still = await renderStillOnWeb({
-			composition,
-			frame: 0,
-			inputProps: {},
-			licenseKey: 'free-license',
-			allowHtmlInCanvas: false,
-		});
-		const actual = await still.blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
-	},
-);
+	// Match the capture viewport to the exported frame. Software Chrome
+	// rasterizes curved edges differently across larger viewport tiles.
+	await page.viewport(composition.width, composition.height);
+	const reference = await captureNativeReference(composition, 0, {
+		omitBackground: false,
+	});
+	const still = await renderStillOnWeb({
+		composition,
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	const actual = await still.blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});
 
 test('keeps an inset group flat during capture and restores authored priorities', () => {
 	const element = document.createElement('div');

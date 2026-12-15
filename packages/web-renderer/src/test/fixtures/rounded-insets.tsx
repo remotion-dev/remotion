@@ -119,3 +119,70 @@ export const layeredInset = {
 		</AbsoluteFill>
 	),
 } as const;
+
+export const transformedInset = {
+	id: 'transformed-inset',
+	width: 160,
+	height: 160,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 16,
+					top: 40,
+					width: 128,
+					height: 80,
+					clipPath: 'inset(8px round 25%)',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						inset: 0,
+						left: 3.25,
+						top: -1.75,
+						backgroundColor: '#264ee7',
+						transformOrigin: '19% 61%',
+						transform: 'translate(10%, 5%) skew(25deg)',
+					}}
+				/>
+				<div
+					style={{
+						position: 'absolute',
+						inset: 0,
+						left: 3.25,
+						top: -1.75,
+						backgroundColor: 'orange',
+						transformOrigin: '0 0',
+						rotate: '45deg',
+						scale: '0.75',
+					}}
+				/>
+			</div>
+		</AbsoluteFill>
+	),
+} as const;
+
+export const hiddenInsetBackface = {
+	id: 'hidden-inset-backface',
+	width: 160,
+	height: 160,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<AbsoluteFill style={{clipPath: 'inset(8px round 25%)'}}>
+				<AbsoluteFill
+					style={{
+						backgroundColor: 'red',
+						transform: 'rotateY(180deg)',
+						backfaceVisibility: 'hidden',
+					}}
+				/>
+			</AbsoluteFill>
+		</AbsoluteFill>
+	),
+} as const;

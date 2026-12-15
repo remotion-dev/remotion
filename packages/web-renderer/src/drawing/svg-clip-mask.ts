@@ -1,4 +1,5 @@
 import {splitAtTopLevel} from './background-image-rect';
+import {hasAnyTransformCssValue} from './has-transform';
 import {getMaskImageValue} from './mask-image';
 import {appendResourceDefs, createNativeMaskSvg} from './native-mask-svg';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
@@ -33,10 +34,14 @@ const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
 
 type InsetPaint = {
 	background: string;
-	children: {style: CSSStyleDeclaration; bounds: DOMRect}[];
+	children: {
+		style: CSSStyleDeclaration;
+		bounds: DOMRect | null;
+		transform: string;
+	}[];
 };
 
-// Keep axis-aligned boxes in paint order under the native clip.
+// Keep positioned boxes in paint order under the native clip.
 // Masking a flattened group loses the underlying color at overlapping edges.
 const readInsetPaint = (
 	element: HTMLElement | SVGElement,
@@ -61,17 +66,20 @@ const readInsetPaint = (
 			paint.clipPath !== 'none' ||
 			paint.filter.includes('url(') ||
 			!hasLocalLayers(getMaskImageValue(paint) ?? 'none') ||
-			paint.rotate !== 'none' ||
-			paint.scale !== 'none' ||
 			style.perspective !== 'none' ||
 			paint.clip !== 'auto' ||
 			paint.offsetPath !== 'none'
 		)
 			return null;
 
-		// The measured rectangle already contains translation. With the
-		// clip flattening this group, Z translation cannot reorder the boxes.
-		if (paint.transform !== 'none') {
+		// Leave depth and back-face culling to the 3D renderer. A pure
+		// translation along Z is flattened by the clip without perspective.
+		if (
+			paint.rotate.includes(' ') ||
+			splitAtTopLevel(paint.scale, ' ').length > 2
+		)
+			return null;
+		if (paint.transform.startsWith('matrix3d(')) {
 			const matrix = new DOMMatrix(paint.transform);
 			matrix.m41 = 0;
 			matrix.m42 = 0;
@@ -79,7 +87,29 @@ const readInsetPaint = (
 			if (!matrix.isIdentity) return null;
 		}
 
-		children.push({style: paint, bounds: child.getBoundingClientRect()});
+		// A transformed bounding rectangle loses the original box and pivot.
+		// CSS offsets are local only when the clip is the containing block.
+		const transformed =
+			hasAnyTransformCssValue(paint) || paint.translate !== 'none';
+		if (
+			transformed &&
+			(child.offsetParent !== element ||
+				!paint.left.endsWith('px') ||
+				!paint.top.endsWith('px'))
+		)
+			return null;
+		// Preserve percentages and transform functions instead of rounding
+		// the composed matrix to CSSOM serialization precision.
+		const transform =
+			paint.transform === 'none'
+				? 'none'
+				: (child.computedStyleMap?.().get('transform')?.toString() ??
+					paint.transform);
+		children.push({
+			style: paint,
+			bounds: transformed ? null : child.getBoundingClientRect(),
+			transform,
+		});
 	}
 
 	return {background: style.backgroundColor, children};
@@ -105,18 +135,25 @@ export const createInsetDrawable = ({
 	if (fill !== null) {
 		target.replaceChildren();
 		target.style.backgroundColor = fill.background;
-		for (const {style, bounds} of fill.children) {
+		for (const {style, bounds, transform} of fill.children) {
 			const box = layout.ownerDocument.createElementNS(
 				'http://www.w3.org/1999/xhtml',
 				'div',
 			) as HTMLDivElement;
 			Object.assign(box.style, {
 				position: 'absolute',
-				left: `${bounds.left - layout.maskRect.left}px`,
-				top: `${bounds.top - layout.maskRect.top}px`,
-				width: `${bounds.width}px`,
-				height: `${bounds.height}px`,
-				boxSizing: 'border-box',
+				left: bounds ? `${bounds.left - layout.maskRect.left}px` : style.left,
+				top: bounds ? `${bounds.top - layout.maskRect.top}px` : style.top,
+				width: bounds ? `${bounds.width}px` : style.width,
+				height: bounds ? `${bounds.height}px` : style.height,
+				boxSizing: bounds ? 'border-box' : style.boxSizing,
+				margin: bounds ? '0' : style.margin,
+				transform,
+				transformOrigin: style.transformOrigin,
+				transformBox: style.transformBox,
+				rotate: style.rotate,
+				scale: style.scale,
+				translate: style.translate,
 				backgroundColor: style.backgroundColor,
 				backgroundImage: style.backgroundImage,
 				backgroundOrigin: style.backgroundOrigin,
