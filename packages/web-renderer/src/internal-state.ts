@@ -1,3 +1,4 @@
+import {makeProjectedFill} from './drawing/projected-fill';
 import {makeRasterImageLoaderState} from './drawing/raster-image-loader';
 
 type HelperCanvas = {
@@ -36,6 +37,7 @@ export const makeInternalState = ({
 	let createFrameTime = 0;
 	let audioMixingTime = 0;
 
+	const projectedFill = makeProjectedFill(signal);
 	const helperCanvasState: HelperCanvasState = {
 		current: null,
 	};
@@ -70,9 +72,11 @@ export const makeInternalState = ({
 
 			return backgroundPixel;
 		},
+		projectedFill,
 		helperCanvasState,
 		rasterImageLoaderState,
 		[Symbol.dispose]: () => {
+			projectedFill[Symbol.dispose]();
 			backgroundPixel = null;
 			if (helperCanvasState.current) {
 				helperCanvasState.current.cleanup();

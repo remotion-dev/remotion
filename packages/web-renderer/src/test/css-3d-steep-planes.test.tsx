@@ -237,6 +237,9 @@ test(
 			return;
 		}
 
+		const software = hasHardImageEdges();
+		const accelerated =
+			!software && Boolean(await navigator.gpu?.requestAdapter());
 		for (const composition of [
 			makeCarouselRing('carousel-ring-transform-perspective', 0),
 			makeCarouselRing('carousel-ring-mid-turn', -22.5),
@@ -244,7 +247,7 @@ test(
 			perspectiveParentVsTransform,
 			steepPlaneAtOrigin,
 			tiltedCard,
-			...(hasHardImageEdges() ? [compoundTilt] : []),
+			...(software || accelerated ? [compoundTilt] : []),
 		]) {
 			const reference = await captureNativeReference(composition, 0, {
 				omitBackground: false,
@@ -261,6 +264,7 @@ test(
 
 			const diff = await compareNativePixels(reference, actual);
 			if (
+				(accelerated && composition.id.startsWith('carousel-ring-')) ||
 				composition === compoundTilt ||
 				composition === tiltedCard ||
 				composition === steepPlaneAtOrigin ||

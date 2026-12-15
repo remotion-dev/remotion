@@ -465,14 +465,18 @@ export const processNode = async ({
 				element.parentElement &&
 				preserves3d(element.parentElement)
 			) &&
-			drawPerspectiveFill({
+			(await drawPerspectiveFill({
+				in3DGroup: Boolean(
+					element.parentElement && preserves3d(element.parentElement),
+				),
+				projectedFill: internalState.projectedFill,
 				context,
 				matrix: totalMatrix,
 				dimensions,
 				parentRect,
 				scale,
 				color: computedStyle.backgroundColor,
-			})
+			}))
 		) {
 			return {type: 'skip-children'};
 		}

@@ -1,9 +1,12 @@
+import type {InternalState} from '../internal-state';
 import {hasHardImageEdges} from './has-hard-image-edges';
 
 // Under perspective a solid rectangle projects to a quadrilateral.
 // Chromium smooths each outer edge like a transformed rectangle. Projecting
 // a texture through WebGL instead quantizes coverage to its MSAA samples.
-export const drawPerspectiveFill = ({
+export const drawPerspectiveFill = async ({
+	in3DGroup,
+	projectedFill,
 	context,
 	matrix,
 	dimensions,
@@ -11,6 +14,8 @@ export const drawPerspectiveFill = ({
 	scale,
 	color,
 }: {
+	in3DGroup: boolean;
+	projectedFill: InternalState['projectedFill'];
 	context: OffscreenCanvasRenderingContext2D;
 	matrix: DOMMatrix;
 	dimensions: DOMRect;
@@ -18,15 +23,10 @@ export const drawPerspectiveFill = ({
 	scale: number;
 	color: string;
 }) => {
-	// Only the accelerated path needs two parallel sides for its strips.
+	// Only the two-strip fallback requires parallel sides.
 	// Software Chromium can paint the entire projected quadrilateral.
 	const vertical = matrix.m24 !== 0;
 	const software = hasHardImageEdges();
-	if (
-		!software &&
-		(vertical ? matrix.m14 !== 0 || matrix.b !== 0 : matrix.c !== 0)
-	)
-		return false;
 	const {left, right, top, bottom} = dimensions;
 	// Match software Chrome by mapping layer-local corners with single-precision
 	// products and a rounded reciprocal. A double-precision divide can
@@ -68,6 +68,32 @@ export const drawPerspectiveFill = ({
 		)
 	)
 		return false;
+	const parallel = vertical
+		? matrix.m14 === 0 && matrix.b === 0
+		: matrix.c === 0;
+	if (!software && (!parallel || in3DGroup)) {
+		const transform = new DOMMatrix()
+			.scale(scale, scale)
+			.translate(-parentRect.x, -parentRect.y)
+			.multiply(matrix)
+			.translate(left, top);
+		const determinant =
+			transform.a *
+				(transform.d * transform.m44 - transform.f * transform.m24) -
+			transform.c *
+				(transform.b * transform.m44 - transform.f * transform.m14) +
+			transform.e * (transform.b * transform.m24 - transform.d * transform.m14);
+		if (!Number.isFinite(determinant) || Math.abs(determinant) < 1e-6)
+			return false;
+		const painted = await projectedFill.draw({
+			context,
+			matrix: transform,
+			dimensions,
+			color,
+		});
+		if (painted || !parallel) return painted;
+	}
+
 	const [a, b, c, d] = corners;
 	// Software Chromium rasterizes a projected quad as a single path.
 	if (software) {
