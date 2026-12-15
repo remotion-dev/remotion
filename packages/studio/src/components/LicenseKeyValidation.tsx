@@ -135,24 +135,19 @@ export const LicenseKeyDetailsDisplay: React.FC<{
 	readonly details: LicenseKeyDetails;
 }> = ({details}) => {
 	const projectUrl = `${PRO_HOST}/projects/${details.projectSlug}`;
-	const usageUrl = `${projectUrl}/usage#client-renders-usage`;
 	const hasActiveLicense = hasActiveCompanyLicense(details);
 
 	return (
 		<div>
 			<InspectorQuickAction
 				disabled={false}
-				onClick={() => window.open(usageUrl, '_blank', 'noopener,noreferrer')}
+				onClick={null}
 				renderIcon={(color) => (
 					<CheckCircleFilled style={{...iconStyle, fill: color}} />
 				)}
-				style={actionStyle}
-				aria-label="View license usage"
+				style={{...actionStyle, cursor: 'default'}}
 			>
-				<span style={actionContent}>
-					<span style={actionText}>Belongs to {details.projectName}</span>
-					<span style={actionLabel}>View usage</span>
-				</span>
+				Belongs to {details.projectName}
 			</InspectorQuickAction>
 			<InspectorQuickAction
 				disabled={false}
