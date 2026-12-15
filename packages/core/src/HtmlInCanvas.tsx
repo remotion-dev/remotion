@@ -1276,7 +1276,11 @@ const HtmlInCanvasContent = forwardRef<
 		// Let the replaced elements determine an automatic dimension from their
 		// content box. Transfer constraints across axes only if both are automatic.
 		const intrinsic =
-			!canvasStyle.aspectRatio || canvasStyle.aspectRatio === 'auto';
+			!canvasStyle.aspectRatio ||
+			String(canvasStyle.aspectRatio)
+				.toLowerCase()
+				.split(/\s+/)
+				.includes('auto');
 		const autoWidth = intrinsic && canvasStyle.width === 'auto';
 		const autoHeight = intrinsic && canvasStyle.height === 'auto';
 		const previewLayer: React.CSSProperties = {
@@ -1375,7 +1379,9 @@ const HtmlInCanvasContent = forwardRef<
 							aspectRatio:
 								autoWidth && autoHeight
 									? `auto ${canvasWidth} / ${canvasHeight}`
-									: canvasStyle.aspectRatio,
+									: intrinsic
+										? undefined
+										: canvasStyle.aspectRatio,
 							// Clip once at the content edge, accounting for borders and padding.
 							overflow: 'clip',
 							overflowClipMargin: 'content-box',
