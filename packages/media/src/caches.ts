@@ -16,6 +16,7 @@ export const makeMediaCache = () => {
 	const renderHandles = new Set<{
 		scope: DelayRenderScope;
 		handle: number;
+		canChangeLayout: boolean;
 		resume: (() => void) | null;
 	}>();
 	const managers: {
@@ -116,22 +117,27 @@ export const makeMediaCache = () => {
 			changedSources.clear();
 			return {mounted: Array.from(mountedSources.keys()), released};
 		},
-		hasPendingNonMediaRender: (scope: DelayRenderScope) => {
+		hasPendingLayout: (scope: DelayRenderScope, currentHandle: number) => {
 			const mediaHandles = new Set<number>();
 			for (const entry of renderHandles) {
-				if (entry.scope === scope) {
+				if (entry.scope === scope && !entry.canChangeLayout) {
 					mediaHandles.add(entry.handle);
 				}
 			}
 
 			return scope.remotion_delayRenderHandles.some(
-				(handle) => !mediaHandles.has(handle),
+				(handle) => handle !== currentHandle && !mediaHandles.has(handle),
 			);
 		},
-		trackRenderHandle: (scope: DelayRenderScope, handle: number) => {
+		trackRenderHandle: (
+			scope: DelayRenderScope,
+			handle: number,
+			canChangeLayout: boolean,
+		) => {
 			const entry = {
 				scope,
 				handle,
+				canChangeLayout,
 				resume:
 					offlineWaits > 0
 						? Internals.suspendDelayRenderTimeout(scope, handle)

@@ -74,6 +74,11 @@ type FallbackToOffthreadVideo = {
 	durationInSeconds: number | null;
 };
 
+const isOutOfFlow = (node: HTMLElement) => {
+	const {position} = getComputedStyle(node);
+	return position === 'absolute' || position === 'fixed';
+};
+
 // Percentage sizes can depend on the canvas itself inside a shrink-to-fit
 // parent. Only follow explicit sizes. Out-of-flow children cannot size a parent.
 const hasDefiniteSize = (
@@ -90,8 +95,7 @@ const hasDefiniteSize = (
 			return true;
 		}
 
-		const {position} = getComputedStyle(node);
-		if (position === 'absolute' || position === 'fixed') {
+		if (isOutOfFlow(node)) {
 			return true;
 		}
 	}
@@ -335,7 +339,12 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 
 		const stopTracking =
 			environment.isClientSideRendering && delayRenderScope
-				? mediaCache.trackRenderHandle(delayRenderScope, newHandle)
+				? mediaCache.trackRenderHandle(
+						delayRenderScope,
+						newHandle,
+						// In-flow siblings may resize a flex or grid track after decoding.
+						canvasRef.current !== null && !isOutOfFlow(canvasRef.current),
+					)
 				: () => {};
 
 		extractFrameViaBroadcastChannel({
@@ -489,7 +498,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 								// A pending delayRender() can still change the layer's layout.
 								renderScale === null ||
 								!delayRenderScope ||
-								mediaCache.hasPendingNonMediaRender(delayRenderScope)
+								mediaCache.hasPendingLayout(delayRenderScope, newHandle)
 									? imageBitmap
 									: getVideoCanvasSize({
 											canvas: context.canvas,
