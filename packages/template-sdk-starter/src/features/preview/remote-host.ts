@@ -3,7 +3,10 @@ import {
   createEditorController,
   type EditorSequencePropChange,
 } from "@remotion/sdk";
-import type { CanRenderMediaOnWebResult } from "@remotion/web-renderer";
+import type {
+  CanRenderMediaOnWebResult,
+  WebRendererContainer,
+} from "@remotion/web-renderer";
 import {
   parsePreviewComposition,
   parsePreviewMessage,
@@ -20,6 +23,18 @@ import {
 import { createRemoteSourceVersionTracker } from "./source-versions";
 
 type PlayerListener = (event: { detail: unknown }) => void;
+
+const mimeTypeByContainer: Record<WebRendererContainer, string> = {
+  mp4: "video/mp4",
+  webm: "video/webm",
+  mkv: "video/x-matroska",
+  mov: "video/quicktime",
+  wav: "audio/wav",
+  mp3: "audio/mpeg",
+  aac: "audio/aac",
+  ogg: "audio/ogg",
+  flac: "audio/flac",
+};
 
 /**
  * The preview as the editor sees it: an object with the methods the editor
@@ -311,10 +326,17 @@ export const createRemotePreviewHost = ({
           throw new Error("The preview did not return a file.");
         }
 
+        // The URL belongs to the editor origin, so the preview must not
+        // choose its content type when the file is opened in a new tab.
+        const type =
+          render.kind === "still"
+            ? `image/${render.format}`
+            : mimeTypeByContainer[render.container];
+        const file = new Blob([blob], { type });
         return {
-          url: URL.createObjectURL(blob),
-          sizeInBytes: blob.size,
-          mimeType: blob.type,
+          url: URL.createObjectURL(file),
+          sizeInBytes: file.size,
+          mimeType: file.type,
         };
       } finally {
         signal.removeEventListener("abort", onAbort);
