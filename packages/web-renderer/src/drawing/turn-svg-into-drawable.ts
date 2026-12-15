@@ -128,7 +128,10 @@ const collectVisibilitySelectors = (
 			!view.CSS.supports(rule.conditionText)
 		)
 			continue;
-		if (rule instanceof CSSStyleRule && rule.style.visibility)
+		if (
+			rule instanceof CSSStyleRule &&
+			(rule.style.visibility || rule.style.all)
+		)
 			selectors.push(rule);
 		if ('cssRules' in rule)
 			collectVisibilitySelectors(
@@ -151,13 +154,21 @@ const matchesVisibilityConditions = (
 
 	// matches() binds :scope to the element. Let the stylesheet engine
 	// bind it to the @scope root when evaluating the nested selector.
-	const scopedSelector = rule.selectorText.includes(':scope');
-	if (!scopedSelector && !element.matches(rule.selectorText)) return false;
-	const selector = scopedSelector ? rule.selectorText : '*';
+	// Rebuild the nesting context so the browser resolves & against the
+	// authored parent, including implicit descendant selectors.
+	const needsContext =
+		rule.selectorText.includes(':scope') || rule.selectorText.includes('&');
+	if (!needsContext && !element.matches(rule.selectorText)) return false;
+	const selector = rule.selectorText;
 	let query = '';
 	for (let parent = rule.parentRule; parent; parent = parent.parentRule) {
 		let header: string;
-		if (view.CSSContainerRule && parent instanceof view.CSSContainerRule) {
+		if (parent instanceof CSSStyleRule) {
+			header = parent.selectorText;
+		} else if (
+			view.CSSContainerRule &&
+			parent instanceof view.CSSContainerRule
+		) {
 			header = '@container ' + parent.conditionText;
 		} else if (view.CSSScopeRule && parent instanceof view.CSSScopeRule) {
 			// The instance tree starts at the referenced template. A scope
@@ -178,7 +189,7 @@ const matchesVisibilityConditions = (
 			'}';
 	}
 
-	if (!query) return !scopedSelector || element.matches(rule.selectorText);
+	if (!query) return !needsContext || element.matches(rule.selectorText);
 	const root = element.getRootNode();
 	if (!(root instanceof Document || root instanceof ShadowRoot)) return false;
 	const sheet = new view.CSSStyleSheet();
@@ -210,7 +221,8 @@ const matchesVisibility = (
 			(element instanceof SVGElement || element instanceof HTMLElement) &&
 			element.style.visibility &&
 			(element.style.getPropertyPriority('visibility') === 'important' ||
-				rule.style.getPropertyPriority('visibility') !== 'important')
+				(rule.style.getPropertyPriority('visibility') !== 'important' &&
+					rule.style.getPropertyPriority('all') !== 'important'))
 		)
 			return false;
 

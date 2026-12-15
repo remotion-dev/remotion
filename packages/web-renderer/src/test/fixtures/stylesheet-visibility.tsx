@@ -672,3 +672,33 @@ export const opaqueStylesheet = {
 		</AbsoluteFill>
 	),
 } as const;
+
+export const nestedVisibility = {
+	...templateVisibility,
+	id: 'nested-visibility',
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<style>
+				{
+					'.nested-root {visibility:hidden} .reset-icon {all:initial} .nested-icon { & > rect {visibility:visible} }'
+				}
+			</style>
+			<svg width={96} height={96} className="nested-root">
+				<defs visibility="visible">
+					<g id="reset-shape" className="reset-icon">
+						<rect width={18} height={24} fill="blue" />
+					</g>
+					<g id="nested-shape" className="nested-icon">
+						<rect width={24} height={24} fill="green" />
+					</g>
+					<g id="hidden-shape">
+						<rect width={24} height={24} fill="red" />
+					</g>
+				</defs>
+				<use href="#reset-shape" />
+				<use href="#nested-shape" x={32} />
+				<use href="#hidden-shape" x={64} />
+			</svg>
+		</AbsoluteFill>
+	),
+} as const;
