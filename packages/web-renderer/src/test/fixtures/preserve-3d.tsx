@@ -26,6 +26,13 @@ const preserve3d: CSSProperties = {
 
 const flat: CSSProperties = {position: 'absolute', inset: 0};
 
+const translucentPlanes = (
+	<>
+		<div style={box('rgba(0, 0, 255, 0.5)', {})} />
+		<div style={box('rgba(0, 128, 0, 0.5)', {}, true)} />
+	</>
+);
+
 const cube = (faces: [string, string][]) =>
 	faces.map(([color, transform]) => (
 		<div
@@ -50,13 +57,6 @@ const cubeFaces: [string, string][] = [
 	['purple', 'rotateY(-90deg) translateZ(50px)'],
 	['black', 'rotateX(-90deg) translateZ(50px)'],
 ];
-
-const translucentPlanes = (
-	<>
-		<div style={box('rgba(0, 0, 255, 0.5)', {})} />
-		<div style={box('rgba(0, 128, 0, 0.5)', {}, true)} />
-	</>
-);
 
 const axisAlignedScenes: Record<string, React.ReactNode> = {
 	'nearer plane first in DOM': (
