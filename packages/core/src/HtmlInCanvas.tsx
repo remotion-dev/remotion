@@ -1301,7 +1301,12 @@ const HtmlInCanvasContent = forwardRef<
 						: autoHeight
 							? '100%'
 							: width,
-			height: autoHeight ? 'auto' : autoWidth ? '100%' : height,
+			height:
+				autoWidth && !autoHeight
+					? '100%'
+					: canvasStyle.width === width && canvasStyle.height === height
+						? height
+						: 'auto',
 			minWidth: '100%',
 			maxWidth: '100%',
 			minHeight: '100%',
@@ -1385,10 +1390,11 @@ const HtmlInCanvasContent = forwardRef<
 							// Synthesize a baseline at the outer edge like an inline
 							// canvas. Otherwise the first grid row exports its own baseline.
 							contain: canvasStyle.contain ?? 'layout',
-							// The auto keyword makes the ratio use the content box even
-							// when the caller specifies border-box sizing.
+							// One explicit auto axis sizes from the grid contents.
+							// Otherwise expose the content-box ratio for flex minimums
+							// and percentages that resolve to auto at layout time.
 							aspectRatio:
-								autoWidth && autoHeight
+								intrinsic && autoWidth === autoHeight
 									? `auto ${canvasWidth} / ${canvasHeight}`
 									: intrinsic
 										? undefined

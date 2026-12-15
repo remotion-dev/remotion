@@ -74,6 +74,12 @@ const previewStyles = {
 	flow: null,
 	ref: null,
 	flex: null,
+	'percent indefinite': {width: '100%', height: '100%'},
+	'percent definite': {width: '100%', height: '100%'},
+	'percent calculated': {width: 240, height: 'calc(50% + 10px)'},
+	'flex shrink': {width: 160, height: 48},
+	'flex minimum': {width: 160, height: 48},
+	'flex column shrink': {width: 80, height: 96},
 	'flex row': {width: 160, height: 'auto'},
 	'flex column': {width: 'auto', height: 96},
 	'inline border': {
@@ -261,10 +267,28 @@ test.for(Object.keys(previewStyles) as (keyof typeof previewStyles)[])(
 			} else {
 				const wrapper = visibleCanvas().parentElement!;
 				const parent = wrapper.parentElement!;
+				if (kind.startsWith('percent ')) {
+					parent.style.flex = 'none';
+					parent.style.alignSelf = 'flex-start';
+					parent.style.width = '320px';
+					if (kind !== 'percent definite') parent.style.height = 'auto';
+				}
+
+				if (
+					kind === 'flex shrink' ||
+					kind === 'flex minimum' ||
+					kind === 'flex column shrink'
+				) {
+					(parent.firstElementChild as HTMLElement).style.display = 'none';
+					parent.style.width = kind === 'flex minimum' ? '60px' : '100px';
+					parent.style.height = '64px';
+				}
+
 				if (kind.startsWith('flex ')) {
 					parent.style.display = 'flex';
-					parent.style.flexDirection =
-						kind === 'flex column' ? 'column' : 'row';
+					parent.style.flexDirection = kind.startsWith('flex column')
+						? 'column'
+						: 'row';
 					parent.style.alignItems = 'stretch';
 				}
 
