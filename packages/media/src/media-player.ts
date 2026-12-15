@@ -914,12 +914,20 @@ export class MediaPlayer {
 			);
 			for (let frame = first; frame < end; frame++) {
 				const length = Math.min(1, end - frame);
-				const before = previous.getWindow(frame, length, duration);
-				const after = ramp.getWindow(frame, length, duration);
+				const request = {output: frame, length, duration, includeAudio: true};
+				const before = previous.getWindows(request);
+				const after = ramp.getWindows(request);
 				if (
-					before.position !== after.position ||
-					before.playbackRate !== after.playbackRate ||
-					before.toneFrequency !== after.toneFrequency
+					before.length !== after.length ||
+					before.some(
+						(part, i) =>
+							part.position !== after[i].position ||
+							part.restart !== after[i].restart ||
+							part.start !== after[i].start ||
+							part.length !== after[i].length ||
+							part.playbackRate !== after[i].playbackRate ||
+							part.toneFrequency !== after[i].toneFrequency,
+					)
 				) {
 					changed = true;
 					break;

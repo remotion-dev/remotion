@@ -145,7 +145,11 @@ export const createAudioMixer = ({
 				state.pending.push({frame, written: 0});
 				mixShiftedOutput(
 					state,
-					state.shifter.append(planar, asset.toneFrequency),
+					state.shifter.append(
+						planar,
+						asset.toneFrequency,
+						asset.pitchCurve?.changes ?? null,
+					),
 				);
 			}
 

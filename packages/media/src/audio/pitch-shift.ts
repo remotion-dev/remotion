@@ -125,7 +125,7 @@ export async function* pitchShiftAudioIterator({
 		}
 
 		segmentInputFrames += planar[0].length;
-		const output = shifter.append(planar, toneFrequency);
+		const output = shifter.append(planar, toneFrequency, null);
 		if (output[0].length > 0) {
 			yield makeAudioBufferSlice({
 				audio: output,

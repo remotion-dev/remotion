@@ -6,6 +6,11 @@ const SILENCE_LEVEL = 1 / 32768;
 
 type PlanarAudio = Float32Array[];
 
+export type PitchChange = {
+	readonly sample: number;
+	readonly toneFrequency: number;
+};
+
 const makePlanarAudio = (numberOfChannels: number, length: number) => {
 	return new Array(numberOfChannels)
 		.fill(null)
@@ -35,11 +40,20 @@ const ensurePlanarCapacity = ({
 	});
 };
 
-// Each splice is expressed in both sample clocks. The stretcher follows the
-// inverse mapping and the resampler follows the forward mapping, even when a
-// frame boundary falls inside an overlap window.
+type PitchSegment = {
+	input: number;
+	stretched: number;
+	factor: number;
+	next: PitchSegment | null;
+};
+
+// The stretcher and the resampler read the same curve in different sample
+// clocks. Either can reach a change first. Independent forward cursors let a
+// segment go once both readers have passed it, even at fractional boundaries.
 class PitchTimeline {
-	private segments: {input: number; stretched: number; factor: number}[] = [];
+	private tail: PitchSegment = {input: 0, stretched: 0, factor: 1, next: null};
+	private analysis = this.tail;
+	private resampling = this.tail;
 	public inputLength = 0;
 	public stretchedLength = 0;
 
@@ -48,12 +62,14 @@ class PitchTimeline {
 			throw new Error(`Expected a positive pitch multiplier, got ${factor}.`);
 		}
 
-		if (this.segments[this.segments.length - 1]?.factor !== factor) {
-			this.segments.push({
+		if (this.tail.factor !== factor) {
+			this.tail.next = {
 				input: this.inputLength,
 				stretched: this.stretchedLength,
 				factor,
-			});
+				next: null,
+			};
+			this.tail = this.tail.next;
 		}
 
 		this.inputLength += length;
@@ -61,23 +77,21 @@ class PitchTimeline {
 	}
 
 	public inputAt(stretched: number) {
-		for (let i = this.segments.length - 1; i >= 0; i--) {
-			const segment = this.segments[i];
-			if (stretched >= segment.stretched) {
-				return segment.input + (stretched - segment.stretched) / segment.factor;
-			}
+		while (this.analysis.next && stretched >= this.analysis.next.stretched) {
+			this.analysis = this.analysis.next;
 		}
 
-		throw new Error('Cannot seek backwards in a pitch stream.');
+		const {input, stretched: start, factor} = this.analysis;
+		return input + (stretched - start) / factor;
 	}
 
 	public stretchedAt(input: number) {
-		while (this.segments.length > 1 && input >= this.segments[1].input) {
-			this.segments.shift();
+		while (this.resampling.next && input >= this.resampling.next.input) {
+			this.resampling = this.resampling.next;
 		}
 
-		const segment = this.segments[0];
-		return segment.stretched + (input - segment.input) * segment.factor;
+		const {input: start, stretched, factor} = this.resampling;
+		return stretched + (input - start) * factor;
 	}
 }
 
@@ -421,9 +435,26 @@ export class StreamingPitchShifter {
 		this.buffered = makePlanarAudio(numberOfChannels, 0);
 	}
 
-	public append(audio: PlanarAudio, toneFrequency: number) {
-		if (!audio[0].length) return makePlanarAudio(audio.length, 0);
-		this.timeline.append(audio[0].length, toneFrequency);
+	public append(
+		audio: PlanarAudio,
+		toneFrequency: number,
+		changes: readonly PitchChange[] | null,
+	) {
+		const {length} = audio[0];
+		if (!length) return makePlanarAudio(audio.length, 0);
+		let start = 0;
+		let pitch = toneFrequency;
+		if (changes) {
+			for (const change of changes) {
+				if (change.sample >= length) break;
+				if (change.sample > start)
+					this.timeline.append(change.sample - start, pitch);
+				start = change.sample;
+				pitch = change.toneFrequency;
+			}
+		}
+
+		this.timeline.append(length - start, pitch);
 		return this.resample(this.stretcher.append(audio), false);
 	}
 

@@ -296,6 +296,8 @@ export const makeInlineAudioMixing = (dir: string, sampleRate: number) => {
 					start: relativeSample(part.frame) - startInSamples,
 					length,
 					toneFrequency: part.toneFrequency,
+					changes:
+						'pitchCurve' in part ? asset.pitchCurve.changes : part.changes,
 					pcm:
 						part !== asset ||
 						skip > 0 ||

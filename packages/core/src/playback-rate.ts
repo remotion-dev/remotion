@@ -106,48 +106,6 @@ export const getPlaybackDuration = (
 	return frame - limit <= Number.EPSILON * frame * 8 ? limit : Infinity;
 };
 
-export type FrameMapping = {
-	readonly toLocal: (compositionFrame: number) => number;
-	readonly toComposition: (localFrame: number) => number;
-};
-
-// Map a child's clock without sampling the containing React tree. The fast
-// path for constant rates remains a single multiplication in useCurrentFrame.
-export const createFrameMapping = ({
-	parent,
-	parentOrigin,
-	parentRate,
-	from,
-	trimBefore,
-	playbackRate,
-	maxFrames,
-}: {
-	parent: FrameMapping | null;
-	parentOrigin: number;
-	parentRate: number;
-	from: number;
-	trimBefore: number;
-	playbackRate: PlaybackRate;
-	maxFrames: number | (() => number);
-}): FrameMapping | null => {
-	if (typeof playbackRate === 'number' && !parent) return null;
-	return {
-		toLocal: (frame) => {
-			const local = parent
-				? parent.toLocal(frame)
-				: (frame - parentOrigin) * parentRate;
-			return trimBefore + getPlaybackPosition(playbackRate, local - from);
-		},
-		toComposition: (frame) => {
-			const local =
-				from + getPlaybackDuration(playbackRate, frame - trimBefore, maxFrames);
-			return parent
-				? parent.toComposition(local)
-				: parentOrigin + local / parentRate;
-		},
-	};
-};
-
 const loopRemainder = (value: number, period: number) => {
 	const remainder = value % period;
 	const tolerance = Number.EPSILON * Math.max(1, Math.abs(value)) * 8;
@@ -237,5 +195,201 @@ export const getPlaybackState = ({
 		position: (skipped + iteration) * loopDuration + sourceFrame,
 		sourceFrame,
 		callbackFrame: local,
+	};
+};
+
+type FrameRange = {from: number; end: number; source: number; rate: number};
+
+// Walk each affine part in local input frames. A round trip through absolute
+// time can put an exact boundary back in the previous interval. Only convert
+// to composition frames when emitting a range.
+export const getPlaybackSegments = ({
+	parent,
+	playbackRate,
+	startsAt,
+	loopDuration,
+	behavior,
+	clock,
+}: {
+	parent: FrameRange;
+	playbackRate: PlaybackRate;
+	startsAt: number;
+	loopDuration: number | null;
+	behavior: 'repeat' | 'extend';
+	clock: 'sequence' | 'media' | 'callback';
+}) => {
+	const segments: (ReturnType<typeof getPlaybackState> & {
+		from: number;
+		end: number;
+		rate: number;
+		iteration: number;
+	})[] = [];
+	const limit = parent.source + (parent.end - parent.from) * parent.rate;
+	let input = parent.source;
+	let cursor = parent.from;
+	while (input < limit) {
+		const state = getPlaybackState({
+			playbackRate,
+			frame: input,
+			startsAt,
+			loopDuration,
+			behavior,
+		});
+		const {position, sourceFrame, callbackFrame} = state;
+		const iteration =
+			loopDuration !== null && Number.isFinite(loopDuration)
+				? Math.round((position - sourceFrame) / loopDuration)
+				: 0;
+		const tolerance =
+			Number.EPSILON *
+			Math.max(1, Math.abs(callbackFrame), Math.abs(input)) *
+			8;
+		const index = Math.max(0, Math.floor(callbackFrame + tolerance));
+
+		// A callback is evaluated before applying its own speed. Its clock
+		// only splits at a reset, while the source clock splits at each rate.
+		let next = limit;
+		let {rate} = parent;
+		if (clock !== 'callback') {
+			if (typeof playbackRate === 'number') {
+				rate *= playbackRate;
+			} else {
+				next = Math.min(next, input + (index + 1 - callbackFrame));
+				rate *=
+					getPlaybackPosition(playbackRate, index + 1) -
+					getPlaybackPosition(playbackRate, index);
+			}
+		}
+
+		// A media decoder loops its own source. Only restart the output
+		// when its callback repeats or an enclosing Sequence starts over.
+		if (
+			loopDuration !== null &&
+			Number.isFinite(loopDuration) &&
+			(clock === 'sequence' || behavior === 'repeat')
+		) {
+			const start = getPlaybackPosition(playbackRate, startsAt);
+			const max = clock === 'callback' ? limit + startsAt : index + 1;
+			const reset =
+				typeof playbackRate === 'number'
+					? (loopDuration - sourceFrame) / playbackRate
+					: behavior === 'repeat' &&
+						  iteration > Math.floor(-start / loopDuration)
+						? getPlaybackDuration(playbackRate, loopDuration, max) -
+							callbackFrame
+						: getPlaybackDuration(
+								playbackRate,
+								(iteration + 1) * loopDuration + start,
+								max,
+							) -
+							startsAt -
+							input;
+			next = Math.min(next, input + reset);
+		}
+
+		if (next <= input) break;
+		const end =
+			next === limit
+				? parent.end
+				: Math.min(
+						parent.end,
+						parent.from + (next - parent.source) / parent.rate,
+					);
+		input = next;
+		if (end <= cursor) continue;
+		segments.push({...state, from: cursor, end, rate, iteration});
+		cursor = end;
+	}
+
+	return segments;
+};
+
+export type FrameMapping = {
+	readonly toLocal: (compositionFrame: number) => number;
+	readonly toComposition: (localFrame: number) => number;
+	readonly ranges: (from: number, end: number) => FrameRange[];
+};
+
+// React mounts the current pass. Studio maps the full lifetime of a layer,
+// with the inverse selecting its first occurrence. The fast path for constant
+// rates remains a single multiplication in useCurrentFrame.
+export const createFrameMapping = ({
+	parent,
+	parentOrigin,
+	parentRate,
+	from,
+	trimBefore,
+	playbackRate,
+	maxFrames,
+	loop,
+}: {
+	parent: FrameMapping | null;
+	parentOrigin: number;
+	parentRate: number;
+	from: number;
+	trimBefore: number;
+	playbackRate: PlaybackRate;
+	maxFrames: number | (() => number);
+	loop: {duration: number; behavior: 'repeat' | 'extend'} | null;
+}): FrameMapping | null => {
+	if (typeof playbackRate === 'number' && !parent && !loop) return null;
+	const project = (input: number) =>
+		getPlaybackState({
+			playbackRate,
+			frame: input,
+			startsAt: 0,
+			behavior: loop?.behavior ?? 'repeat',
+			loopDuration: input < 0 ? null : (loop?.duration ?? null),
+		});
+	return {
+		toLocal: (frame) => {
+			const local = parent
+				? parent.toLocal(frame)
+				: (frame - parentOrigin) * parentRate;
+			return (
+				trimBefore +
+				(loop
+					? project(local - from).sourceFrame
+					: getPlaybackPosition(playbackRate, local - from))
+			);
+		},
+		toComposition: (frame) => {
+			const local =
+				from + getPlaybackDuration(playbackRate, frame - trimBefore, maxFrames);
+			return parent
+				? parent.toComposition(local)
+				: parentOrigin + local / parentRate;
+		},
+		ranges: (begin, end) => {
+			const upstream = parent?.ranges(begin, end) ?? [
+				{
+					from: begin,
+					end,
+					source: (begin - parentOrigin) * parentRate,
+					rate: parentRate,
+				},
+			];
+			const ranges: FrameRange[] = [];
+			for (const range of upstream) {
+				const segments = getPlaybackSegments({
+					parent: {...range, source: range.source - from},
+					playbackRate,
+					startsAt: 0,
+					behavior: loop?.behavior ?? 'repeat',
+					loopDuration: loop?.duration ?? null,
+					clock: 'sequence',
+				});
+				for (const part of segments) {
+					ranges.push({
+						from: part.from,
+						end: part.end,
+						source: trimBefore + part.sourceFrame,
+						rate: part.rate,
+					});
+				}
+			}
+
+			return ranges;
+		},
 	};
 };

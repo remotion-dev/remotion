@@ -24,7 +24,7 @@ export const createTimelineMapping = ({
 		? sequence.sequencePlaybackRate
 		: (sequence.playbackRateCurve?.rate ?? sequence.sequencePlaybackRate);
 	const trim = sequence.trimBefore ?? 0;
-	const mapping = NoReactInternals.createFrameMapping({
+	return NoReactInternals.createFrameMapping({
 		parent,
 		parentOrigin,
 		parentRate,
@@ -32,37 +32,17 @@ export const createTimelineMapping = ({
 		trimBefore: trim,
 		playbackRate: rate,
 		maxFrames: sequence.duration,
+		loop:
+			!media && sequence.loopDisplay
+				? {
+						duration: NoReactInternals.getPlaybackPosition(
+							rate,
+							sequence.loopDisplay.durationInFrames,
+						),
+						behavior: sequence.playbackRateCurve?.behavior ?? 'repeat',
+					}
+				: null,
 	});
-	if (media || !sequence.loopDisplay) return mapping;
-	const length = NoReactInternals.getPlaybackPosition(
-		rate,
-		sequence.loopDisplay.durationInFrames,
-	);
-	return {
-		toComposition:
-			mapping?.toComposition ??
-			((frame) =>
-				parentOrigin +
-				(sequence.from + (frame - trim) / sequence.sequencePlaybackRate) /
-					parentRate),
-		toLocal: (frame) => {
-			const input =
-				(parent ? parent.toLocal(frame) : (frame - parentOrigin) * parentRate) -
-				sequence.from;
-			if (input < 0)
-				return trim + NoReactInternals.getPlaybackPosition(rate, input);
-			return (
-				trim +
-				NoReactInternals.getPlaybackState({
-					playbackRate: rate,
-					frame: input,
-					loopDuration: length,
-					startsAt: 0,
-					behavior: sequence.playbackRateCurve?.behavior ?? 'repeat',
-				}).sourceFrame
-			);
-		},
-	};
 };
 
 export type TimelineClock = {

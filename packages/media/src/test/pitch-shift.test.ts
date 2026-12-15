@@ -68,6 +68,7 @@ test('changes pitch while preserving the sample count', () => {
 			const output = shifter.append(
 				[source.slice(frame, frame + 128)],
 				toneFrequency,
+				null,
 			)[0];
 			if (output.length > 0) {
 				chunks.push(output);
@@ -82,4 +83,34 @@ test('changes pitch while preserving the sample count', () => {
 			-1,
 		);
 	}
+});
+
+test('a pitch change just past an overlap boundary survives a streaming read', () => {
+	const sampleRate = 48000;
+	const source = makeSine({frequency: 440, sampleRate, durationInSeconds: 0.1});
+	const shift = (chunkSize: number) => {
+		const shifter = new NoReactInternals.StreamingPitchShifter({
+			numberOfChannels: 1,
+			sampleRate,
+		});
+		const chunks: Float32Array[] = [];
+		// 205 samples at 2.5x span 512.5 stretched samples. The resampler
+		// sees the new pitch before the stretcher asks for sample 512.
+		for (let i = 0; i < source.length; i += chunkSize) {
+			chunks.push(
+				shifter.append(
+					[source.subarray(i, i + chunkSize)],
+					i === 0 ? 2.5 : 1,
+					i === 0 ? [{sample: 205, toneFrequency: 1}] : null,
+				)[0],
+			);
+		}
+
+		chunks.push(shifter.finalize()[0]);
+		return concatenate(chunks);
+	};
+
+	const streamed = shift(1600);
+	expect(streamed.length).toBe(source.length);
+	expect(streamed).toEqual(shift(source.length));
 });

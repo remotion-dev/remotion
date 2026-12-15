@@ -1,6 +1,7 @@
 import type {ComponentType, LazyExoticComponent} from 'react';
 import React from 'react';
 import type {AnyZodObject} from './any-zod-type.js';
+import type {PitchChange} from './audio/streaming-pitch-shifter.js';
 import type {LoopVolumeCurveBehavior} from './audio/use-audio-frame.js';
 import type {CalculateMetadataFunction} from './Composition.js';
 import type {DownloadBehavior} from './download-behavior.js';
@@ -192,7 +193,9 @@ export type InlineAudioAsset = {
 	timestamp: number;
 	duration: number;
 	pitchCurve: {
+		changes: readonly PitchChange[] | null;
 		context: {
+			changes: readonly PitchChange[] | null;
 			frame: number;
 			audio: number[] | Int16Array;
 			toneFrequency: number;

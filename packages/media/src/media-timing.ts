@@ -56,7 +56,7 @@ export const useMediaTiming = ({
 	const ramp = typeof playbackRate === 'function' || mapping !== null;
 	const dynamicPitch =
 		typeof toneFrequency === 'function' || (preservePitch && ramp);
-	const through =
+	const renderThrough =
 		isRendering && mapping
 			? getRenderThroughFrame(outputFrame + origin, dynamicPitch)
 			: Infinity;
@@ -64,29 +64,32 @@ export const useMediaTiming = ({
 	const firstVisible = mapping
 		? mapping.toComposition(firstLocal)
 		: origin + firstLocal / sequenceRate;
-	const localEnd = sequence?.getLocalFrameEnd(through) ?? durationInFrames;
+	const localEnd =
+		sequence?.getLocalFrameEnd(renderThrough) ?? durationInFrames;
 	const outputDuration = mapping
 		? mapping.toComposition(localEnd) - origin
 		: localEnd / sequenceRate;
 	const timing = useMemo(() => {
-		const positionAt = (
-			output: number,
-			mediaDurationInSeconds: number | null,
-		) => {
-			const local = mapping
-				? mapping.toLocal(origin + output)
-				: output * sequenceRate;
-			return Internals.getPlaybackState({
-				frame: local,
+		const compositionEnd = origin + outputDuration;
+		const fractionalReset =
+			!isRendering &&
+			Boolean(sequence?.getLoopWindow) &&
+			Math.abs(compositionEnd - Math.round(compositionEnd)) >
+				Number.EPSILON * Math.max(1, Math.abs(compositionEnd)) * 8;
+		const localAt = (output: number) =>
+			mapping ? mapping.toLocal(origin + output) : output * sequenceRate;
+		const loopLength = (duration: number | null) =>
+			loop
+				? (trimAfter ?? (duration ?? Infinity) * fps) - (trimBefore ?? 0)
+				: null;
+		const positionAt = (output: number, duration: number | null) =>
+			Internals.getPlaybackState({
+				frame: localAt(output),
 				startsAt,
 				playbackRate,
 				behavior,
-				loopDuration: loop
-					? (trimAfter ?? (mediaDurationInSeconds ?? Infinity) * fps) -
-						(trimBefore ?? 0)
-					: null,
+				loopDuration: loopLength(duration),
 			});
-		};
 
 		const pitchAt = (callbackFrame: number) => {
 			const pitch =
@@ -97,46 +100,127 @@ export const useMediaTiming = ({
 			return pitch;
 		};
 
-		const getWindow = (
-			output: number,
-			length: number,
-			mediaDurationInSeconds: number | null,
-		) => {
-			const current = positionAt(output, mediaDurationInSeconds);
-			const rate =
-				typeof playbackRate === 'number' && !mapping
-					? playbackRate * sequenceRate
-					: (positionAt(output + length, mediaDurationInSeconds).position -
-							current.position) /
-						length;
-			const pitch = pitchAt(current.callbackFrame);
-			return {
-				...current,
-				playbackRate: rate,
-				toneFrequency: pitch / (preservePitch ? rate : 1),
+		const getWindows = ({
+			output,
+			length,
+			duration,
+			includeAudio,
+		}: {
+			output: number;
+			length: number;
+			duration: number | null;
+			includeAudio: boolean;
+		}) => {
+			const start = origin + output;
+			const through = start + length;
+			const tolerance = Number.EPSILON * Math.max(1, Math.abs(through)) * 8;
+			const loopDuration = loopLength(duration);
+			const windows: (ReturnType<typeof positionAt> & {
+				start: number;
+				length: number;
+				playbackRate: number;
+				toneFrequency: number;
+				restart: boolean;
+			})[] = [];
+			const appendPass = (
+				from: number,
+				until: number,
+				clock: typeof mapping,
+				offset: number,
+			) => {
+				const parents = clock?.ranges(from, until) ?? [
+					{
+						from,
+						end: until,
+						source: (from - origin) * sequenceRate,
+						rate: sequenceRate,
+					},
+				];
+				for (const parent of parents) {
+					const parts = Internals.getPlaybackSegments({
+						parent,
+						playbackRate,
+						startsAt: offset,
+						behavior,
+						loopDuration,
+						clock: 'media',
+					});
+					for (const part of parts) {
+						const pitch = pitchAt(part.callbackFrame);
+						windows.push({
+							position: part.position,
+							sourceFrame: part.sourceFrame,
+							callbackFrame: part.callbackFrame,
+							start: part.from - start,
+							length: part.end - part.from,
+							playbackRate: part.rate,
+							toneFrequency: pitch / (preservePitch ? part.rate : 1),
+							restart: part.from === from && from > start,
+						});
+					}
+				}
 			};
+
+			let passEnd = Math.max(start, Math.min(through, compositionEnd));
+			if (!includeAudio || passEnd === start) {
+				const point = positionAt(output, duration);
+				return [
+					{
+						...point,
+						start: 0,
+						length: passEnd - start,
+						playbackRate: 1,
+						toneFrequency: pitchAt(point.callbackFrame),
+						restart: false,
+					},
+				];
+			}
+
+			appendPass(start, passEnd, mapping, startsAt);
+			if (!sequence?.getLoopWindow) return windows;
+			while (through - passEnd > tolerance) {
+				const pass = sequence.getLoopWindow(passEnd, through);
+				if (!pass) break;
+				const from = Math.max(passEnd, pass.mapping.toComposition(pass.first));
+				const until = Math.min(through, pass.mapping.toComposition(pass.end));
+				if (until - from <= tolerance) break;
+				const extension =
+					behavior === 'extend'
+						? pass.iteration * (sequence.loopDuration ?? 0)
+						: 0;
+				appendPass(from, until, pass.mapping, extension - pass.first);
+				passEnd = until;
+			}
+
+			return windows;
 		};
 
 		return {
 			fps,
 			origin,
 			firstVisible,
-			durationInFrames: outputDuration,
+			// The preview schedules up to the next video frame. A fractional
+			// loop tail belongs to the iterator of the current pass.
+			durationInFrames: fractionalReset
+				? Math.ceil(compositionEnd) - origin
+				: outputDuration,
 			positionAt,
 			pitchAt,
-			getWindow,
+			getWindows,
+			requiresAudioWindows: ramp || dynamicPitch || fractionalReset,
 			dynamicPitch,
 			dynamic: ramp || dynamicPitch,
 			needsDuration:
 				loop &&
 				trimAfter === undefined &&
-				(ramp || dynamicPitch) &&
+				(ramp || dynamicPitch || Boolean(sequence?.getLoopWindow)) &&
 				behavior === 'repeat',
 		};
 	}, [
 		behavior,
 		component,
 		firstVisible,
+		isRendering,
 		dynamicPitch,
 		ramp,
 		fps,
@@ -147,6 +231,7 @@ export const useMediaTiming = ({
 		playbackRate,
 		preservePitch,
 		sequenceRate,
+		sequence,
 		startsAt,
 		toneFrequency,
 		trimAfter,

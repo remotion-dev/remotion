@@ -1,6 +1,7 @@
 import {Internals, type VolumeProp} from 'remotion';
 import type {InlineAudioAsset} from 'remotion/no-react';
 import {applyVolume} from './convert-audiodata/apply-volume';
+import {TARGET_NUMBER_OF_CHANNELS} from './convert-audiodata/resample-audiodata';
 import type {MediaTiming} from './media-timing';
 import {extractFrameViaBroadcastChannel} from './video-extraction/extract-frame-via-broadcast-channel';
 
@@ -41,41 +42,93 @@ export const extractMediaWindow = async ({
 
 	const extract = async (frame: number, includeVideo: boolean) => {
 		const output = outputFrame + (frame - absoluteFrame);
-		const length = Math.max(0, Math.min(1, timing.durationInFrames - output));
-		const mediaWindow = timing.getWindow(output, length || 1, mediaDuration);
-		const result = await extractFrameViaBroadcastChannel({
-			...request,
-			includeVideo,
-			timeInSeconds: mediaWindow.position / timing.fps,
-			durationInSeconds: length / timing.fps,
-			playbackRate: mediaWindow.playbackRate,
+		const windows = timing.getWindows({
+			output,
+			length: 1,
+			duration: mediaDuration,
+			includeAudio: request.includeAudio,
 		});
+		const decode = (part: (typeof windows)[number], video: boolean) =>
+			extractFrameViaBroadcastChannel({
+				...request,
+				includeVideo: video,
+				timeInSeconds: part.position / timing.fps,
+				durationInSeconds: part.length / timing.fps,
+				playbackRate: part.playbackRate,
+			});
+		const result = await decode(windows[0], includeVideo);
 		if (result.type !== 'success') return {result, asset: null};
 		try {
-			const gain = Internals.evaluateVolume({
-				frame: timing.dynamic
-					? mediaWindow.callbackFrame
-					: timing.positionAt(output, result.durationInSeconds).callbackFrame,
-				volume,
-				mediaVolume: 1,
-			});
-			Internals.warnAboutTooHighVolume(gain);
-			const {audio} = result;
-			if (!audio || gain <= 0) return {result, asset: null};
-			applyVolume(audio.data, gain);
+			const samplesPerFrame = request.sampleRate / timing.fps;
+			let audio: Int16Array | null = null;
+			let timestamp = 0;
+			let duration = 0;
+			for (const [index, part] of windows.entries()) {
+				const decoded = index === 0 ? result : await decode(part, false);
+				if (decoded.type !== 'success') {
+					result.frame?.close();
+					return {result: decoded, asset: null};
+				}
 
+				const gain = Internals.evaluateVolume({
+					frame:
+						timing.dynamic || index > 0
+							? part.callbackFrame
+							: timing.positionAt(output, decoded.durationInSeconds)
+									.callbackFrame,
+					volume,
+					mediaVolume: 1,
+				});
+				Internals.warnAboutTooHighVolume(gain);
+				if (!decoded.audio || gain <= 0) continue;
+				applyVolume(decoded.audio.data, gain);
+				if (windows.length === 1) {
+					audio = decoded.audio.data;
+					timestamp = decoded.audio.timestamp;
+					duration = decoded.audio.durationInMicroSeconds;
+				} else {
+					if (!audio) {
+						audio = new Int16Array(
+							Math.ceil(samplesPerFrame) * TARGET_NUMBER_OF_CHANNELS,
+						);
+						timestamp = decoded.audio.timestamp;
+						duration = 1_000_000 / timing.fps;
+					}
+
+					const start =
+						Math.round(part.start * samplesPerFrame) *
+						TARGET_NUMBER_OF_CHANNELS;
+					const end = Math.min(
+						audio.length,
+						Math.ceil((part.start + part.length) * samplesPerFrame) *
+							TARGET_NUMBER_OF_CHANNELS,
+					);
+					audio.set(decoded.audio.data.subarray(0, end - start), start);
+				}
+			}
+
+			if (!audio) return {result, asset: null};
 			const asset: InlineAudioAsset = {
 				type: 'inline-audio',
 				id,
-				audio: request.isClientSideRendering
-					? audio.data
-					: Array.from(audio.data),
+				audio: request.isClientSideRendering ? audio : Array.from(audio),
 				frame,
 				startInVideo: timing.origin,
-				timestamp: audio.timestamp,
-				duration: audio.durationInMicroSeconds,
-				pitchCurve: timing.dynamicPitch ? {context: []} : null,
-				toneFrequency: mediaWindow.toneFrequency,
+				timestamp,
+				duration,
+				pitchCurve: timing.dynamicPitch
+					? {
+							context: [],
+							changes:
+								windows.length > 1
+									? windows.slice(1).map((part) => ({
+											sample: Math.round(part.start * samplesPerFrame),
+											toneFrequency: part.toneFrequency,
+										}))
+									: null,
+						}
+					: null,
+				toneFrequency: windows[0].toneFrequency,
 			};
 			return {result, asset};
 		} catch (err) {
@@ -111,8 +164,13 @@ export const extractMediaWindow = async ({
 			}
 
 			if (padding.asset) {
-				const {audio, toneFrequency} = padding.asset;
-				current.asset.pitchCurve.context.push({frame, audio, toneFrequency});
+				const {audio, toneFrequency, pitchCurve} = padding.asset;
+				current.asset.pitchCurve.context.push({
+					frame,
+					audio,
+					toneFrequency,
+					changes: pitchCurve?.changes ?? null,
+				});
 			}
 		}
 	} catch (err) {

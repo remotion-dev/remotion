@@ -281,7 +281,7 @@ test('pitch curves respect frame boundaries, gaps and worker completion order', 
 					asset: {
 						...makeAsset({id: 'ramp', frame, startInVideo: 0}),
 						audio,
-						pitchCurve: {context: []},
+						pitchCurve: {changes: null, context: []},
 						toneFrequency: frame < 15 ? 0.5 : 1.5,
 					},
 					fps: FPS,

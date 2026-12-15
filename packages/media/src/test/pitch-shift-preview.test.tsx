@@ -284,7 +284,10 @@ test('Audio and Video independently control authored and viewing-speed pitch', a
 	}
 });
 
-test('prepares the upcoming speed and pitch changes before the Player advances', async () => {
+const getScheduledAudio = async (
+	composition: React.FC<{src: string}>,
+	minimumSamples: number,
+) => {
 	const sampleRate = 48000;
 	const src = makeSineWaveUrl({
 		frequency: 440,
@@ -303,21 +306,12 @@ test('prepares the upcoming speed and pitch changes before the Player advances',
 	const container = document.createElement('div');
 	document.body.appendChild(container);
 	const root = createRoot(container);
-	const Composition = () => (
-		<Sequence playbackRate={(frame) => (frame < 5 ? 1 : 2)}>
-			<Audio
-				src={src}
-				loop
-				playbackRate={(frame) => (frame < 5 ? 2 : 0.25)}
-				toneFrequency={(frame) => (frame < 5 ? 1 : 1.5)}
-			/>
-		</Sequence>
-	);
 	try {
 		root.render(
 			<Player
 				acknowledgeRemotionLicense
-				component={Composition}
+				component={composition}
+				inputProps={{src}}
 				compositionHeight={100}
 				compositionWidth={100}
 				durationInFrames={30}
@@ -327,10 +321,8 @@ test('prepares the upcoming speed and pitch changes before the Player advances',
 		);
 		await waitFor(
 			() =>
-				nodes.reduce(
-					(total, node) => total + (node.buffer?.duration ?? 0),
-					0,
-				) >= 0.33,
+				nodes.reduce((total, node) => total + (node.buffer?.length ?? 0), 0) >=
+				minimumSamples,
 		);
 		const samples = new Float32Array(
 			nodes.reduce((total, node) => total + (node.buffer?.length ?? 0), 0),
@@ -343,22 +335,97 @@ test('prepares the upcoming speed and pitch changes before the Player advances',
 			offset += node.buffer.length;
 		}
 
-		for (const [start, hz] of [
-			[0.04, 880],
-			[0.22, 330],
-		]) {
-			const audio = samples.subarray(
-				start * sampleRate,
-				(start + 0.1) * sampleRate,
-			);
-			expect(
-				Math.abs(estimateFrequency({audio, sampleRate}) - hz),
-			).toBeLessThan(15);
-		}
+		return {samples, sampleRate};
 	} finally {
 		root.unmount();
 		container.remove();
 		spy.mockRestore();
 		URL.revokeObjectURL(src);
+	}
+};
+
+test('prepares the upcoming speed and pitch changes before the Player advances', async () => {
+	const {samples, sampleRate} = await getScheduledAudio(
+		({src}) => (
+			<Sequence playbackRate={(frame) => (frame < 5 ? 1 : 2)}>
+				<Audio
+					src={src}
+					loop
+					playbackRate={(frame) => (frame < 5 ? 2 : 0.25)}
+					toneFrequency={(frame) => (frame < 5 ? 1 : 1.5)}
+				/>
+			</Sequence>
+		),
+		16000,
+	);
+	for (const [start, hz] of [
+		[0.04, 880],
+		[0.22, 330],
+	]) {
+		const audio = samples.subarray(
+			start * sampleRate,
+			(start + 0.1) * sampleRate,
+		);
+		expect(Math.abs(estimateFrequency({audio, sampleRate}) - hz)).toBeLessThan(
+			15,
+		);
+	}
+});
+
+test.each([
+	{
+		playbackRate: (frame: number) => (frame < 1 ? 1 : 2),
+		before: 880,
+		after: 440,
+	},
+	{playbackRate: 1.6, before: 704, after: 704},
+])(
+	'prebuffers the start of the next pass when a $before Hz tone loops between video frames',
+	async ({playbackRate, before, after}) => {
+		const {samples, sampleRate} = await getScheduledAudio(
+			({src}) => (
+				<Sequence loop durationInFrames={4} playbackRate={playbackRate}>
+					<Audio src={src} />
+				</Sequence>
+			),
+			4800,
+		);
+		// The third frame crosses the reset at sample 4000. The rest of
+		// the frame should play from the start of the source again.
+		expect(samples.length).toBe(4800);
+		expect(samples[4000]).toBeCloseTo(samples[0], 4);
+		for (const [start, hz] of [
+			[3200, before],
+			[4000, after],
+		]) {
+			const audio = samples.subarray(start, start + 800);
+			expect(
+				Math.abs(estimateFrequency({audio, sampleRate}) - hz),
+			).toBeLessThan(65);
+		}
+	},
+);
+
+test('a looping Audio resets its speed inside a queued frame and continues decoding', async () => {
+	const {samples, sampleRate} = await getScheduledAudio(
+		({src}) => (
+			<Audio
+				src={src}
+				loop
+				trimAfter={4}
+				playbackRate={(frame) => (frame < 1 ? 1 : 2)}
+			/>
+		),
+		8000,
+	);
+	for (const [start, hz] of [
+		[3200, 880],
+		[4000, 440],
+		[5600, 880],
+	]) {
+		const audio = samples.subarray(start, start + 800);
+		expect(Math.abs(estimateFrequency({audio, sampleRate}) - hz)).toBeLessThan(
+			65,
+		);
 	}
 });

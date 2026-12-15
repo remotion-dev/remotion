@@ -292,7 +292,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 	const [mediaVolume] = useMediaVolumeState();
 
 	const {timing, outputFrame, frame} = clock;
-	const ramp = timing.dynamic ? timing : null;
+	const ramp = timing.requiresAudioWindows ? timing : null;
 	const rampRef = useRef(ramp);
 	rampRef.current = ramp;
 	const position = timing.positionAt(outputFrame, knownDuration);
@@ -579,7 +579,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 				catchUpOnStart: initialCatchesUp.current,
 				onError: (error) => {
 					const [action, errorToUse] = callOnErrorAndResolve({
-						hasDynamicTiming: rampRef.current !== null,
+						hasDynamicTiming: rampRef.current?.dynamic ?? false,
 						onError: onErrorRef.current,
 						error,
 						disallowFallback: disallowFallbackRef.current,
@@ -647,7 +647,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 
 					const handleError = (error: Error, fallbackMessage: string) => {
 						const [action, errorToUse] = callOnErrorAndResolve({
-							hasDynamicTiming: rampRef.current !== null,
+							hasDynamicTiming: rampRef.current?.dynamic ?? false,
 							onError: onErrorRef.current,
 							error,
 							disallowFallback: disallowFallbackToOffthreadVideo,
@@ -714,7 +714,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 					}
 
 					const [action, errorToUse] = callOnErrorAndResolve({
-						hasDynamicTiming: rampRef.current !== null,
+						hasDynamicTiming: rampRef.current?.dynamic ?? false,
 						onError: onErrorRef.current,
 						error,
 						disallowFallback: disallowFallbackToOffthreadVideo,
@@ -735,7 +735,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 				});
 		} catch (error) {
 			const [action, errorToUse] = callOnErrorAndResolve({
-				hasDynamicTiming: rampRef.current !== null,
+				hasDynamicTiming: rampRef.current?.dynamic ?? false,
 				error: error as Error,
 				onError: onErrorRef.current,
 				disallowFallback: disallowFallbackToOffthreadVideo,

@@ -21,6 +21,18 @@ export type SequenceContextType = {
 	getLocalFrameEnd: (throughFrame: number) => number;
 	/** One pass of the nearest loop, expressed in the local source clock. */
 	loopDuration: number | null;
+	/** The pass containing an audio sample, including a reset between video frames. */
+	getLoopWindow:
+		| ((
+				frame: number,
+				throughFrame: number,
+		  ) => {
+				mapping: FrameMapping;
+				first: number;
+				end: number;
+				iteration: number;
+		  } | null)
+		| null;
 	id: string;
 	width: number | null;
 	height: number | null;

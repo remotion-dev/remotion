@@ -119,6 +119,7 @@ const makeSequenceContext = (premounting: boolean): SequenceContextType => ({
 	cumulatedFrom: 0,
 	frameMapping: null,
 	loopDuration: null,
+	getLoopWindow: null,
 	cumulatedNegativeFrom: 0,
 	durationInFrames: 100,
 	getLocalFrameEnd: (throughFrame) => Math.min(100, throughFrame),

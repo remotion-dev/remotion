@@ -443,24 +443,26 @@ export const audioIteratorManager = ({
 			? Infinity
 			: startFromSecond + getSequenceDurationInSeconds() * playbackRate;
 		const controller = new AbortController();
-		const unshiftedSource = loop
-			? makeLoopingIterator({
-					signal: controller.signal,
-					audioSink,
-					seekTimeInSeconds: sourceStart,
-					loopStartInSeconds: getStartTime(),
-					segmentEndInSeconds: maximumTimestamp,
-					maximumContinuousTimestamp,
-				})
-			: makeIteratorWithPriming({
-					signal: controller.signal,
-					audioSink,
-					timeToSeek: sourceStart,
-					maximumTimestamp,
-				});
+		const openSource = (start: number) =>
+			loop
+				? makeLoopingIterator({
+						signal: controller.signal,
+						audioSink,
+						seekTimeInSeconds: start,
+						loopStartInSeconds: getStartTime(),
+						segmentEndInSeconds: maximumTimestamp,
+						maximumContinuousTimestamp,
+					})
+				: makeIteratorWithPriming({
+						signal: controller.signal,
+						audioSink,
+						timeToSeek: start,
+						maximumTimestamp,
+					});
 		const source = timing
 			? rampAudioIterator({
-					iterator: unshiftedSource,
+					openSource,
+					trimStart: getStartTime(),
 					signal: controller.signal,
 					start: unloopedStartFromSecond,
 					sourceStart,
@@ -469,7 +471,7 @@ export const audioIteratorManager = ({
 					globalPitch: currentToneFrequency,
 				})
 			: pitchShiftAudioIterator({
-					iterator: unshiftedSource,
+					iterator: openSource(sourceStart),
 					toneFrequency: currentToneFrequency,
 				});
 		const iterator = makeAudioIterator({

@@ -194,6 +194,7 @@ import {
 	getPlaybackPosition,
 	getPlaybackDuration,
 	getPlaybackState,
+	getPlaybackSegments,
 } from './playback-rate.js';
 import {portalNode, setPortalNodeCurrentScale} from './portal-node.js';
 import {PrefetchProvider} from './prefetch-state.js';
@@ -449,6 +450,7 @@ export const Internals = {
 	getPlaybackPosition,
 	getPlaybackDuration,
 	getPlaybackState,
+	getPlaybackSegments,
 	evaluateVolume,
 	getAbsoluteSrc,
 	getAnimatedImageDurationInSeconds,

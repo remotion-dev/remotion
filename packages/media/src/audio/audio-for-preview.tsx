@@ -110,7 +110,7 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 	const [mediaVolume] = useMediaVolumeState();
 
 	const {timing, outputFrame, frame} = clock;
-	const ramp = timing.dynamic ? timing : null;
+	const ramp = timing.requiresAudioWindows ? timing : null;
 	const rampRef = useRef(ramp);
 	rampRef.current = ramp;
 	const position = timing.positionAt(outputFrame, knownDuration);
@@ -264,7 +264,7 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 				catchUpOnStart: null,
 				onError: (error) => {
 					const [action, errorToUse] = callOnErrorAndResolve({
-						hasDynamicTiming: rampRef.current !== null,
+						hasDynamicTiming: rampRef.current?.dynamic ?? false,
 						onError: onErrorRef.current,
 						error,
 						disallowFallback: disallowFallbackRef.current,
@@ -295,7 +295,7 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 
 					const handleError = (error: Error, fallbackMessage: string) => {
 						const [action, errorToUse] = callOnErrorAndResolve({
-							hasDynamicTiming: rampRef.current !== null,
+							hasDynamicTiming: rampRef.current?.dynamic ?? false,
 							onError,
 							error,
 							disallowFallback: disallowFallbackToHtml5Audio,
@@ -358,7 +358,7 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 				})
 				.catch((error) => {
 					const [action, errorToUse] = callOnErrorAndResolve({
-						hasDynamicTiming: rampRef.current !== null,
+						hasDynamicTiming: rampRef.current?.dynamic ?? false,
 						onError,
 						error,
 						disallowFallback: disallowFallbackToHtml5Audio,
@@ -378,7 +378,7 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 				});
 		} catch (error) {
 			const [action, errorToUse] = callOnErrorAndResolve({
-				hasDynamicTiming: rampRef.current !== null,
+				hasDynamicTiming: rampRef.current?.dynamic ?? false,
 				error: error as Error,
 				onError,
 				disallowFallback: disallowFallbackToHtml5Audio,

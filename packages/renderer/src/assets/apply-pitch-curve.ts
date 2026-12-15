@@ -1,6 +1,6 @@
 import {readSync, writeSync} from 'node:fs';
 import {setImmediate} from 'node:timers/promises';
-import {NoReactInternals} from 'remotion/no-react';
+import {NoReactInternals, type InlineAudioAsset} from 'remotion/no-react';
 import {cancelErrorMessages, type CancelSignal} from '../make-cancel-signal';
 import {getPitchBlock, PITCH_CROSSFADE_SECONDS} from './pitch-block';
 
@@ -9,6 +9,7 @@ type PitchFrame = {
 	start: number;
 	length: number;
 	toneFrequency: number;
+	changes: NonNullable<InlineAudioAsset['pitchCurve']>['changes'];
 	// Only padding and partially trimmed frames need a second copy.
 	pcm: Int16Array | null;
 };
@@ -101,7 +102,7 @@ export const applyPitchCurve = async ({
 				channels[1][sample] = pcm[sample * 2 + 1] / 32768;
 			}
 
-			append(shifter.append(channels, frame.toneFrequency));
+			append(shifter.append(channels, frame.toneFrequency, frame.changes));
 		}
 
 		append(shifter.finalize());

@@ -6,6 +6,7 @@ import {
 	getPlaybackPosition,
 	getPlaybackDuration,
 	getPlaybackState,
+	getPlaybackSegments,
 } from './playback-rate.js';
 export type {AudioContextMode} from './audio/audio-context-mode.js';
 import {validatePreferredEffectBackend} from './effects/validate-preferred-effect-backend.js';
@@ -96,6 +97,7 @@ export const NoReactInternals = {
 	getPlaybackPosition,
 	getPlaybackDuration,
 	getPlaybackState,
+	getPlaybackSegments,
 	getLoopDisplaySegments,
 	validateAudioContextMode,
 	validatePreferredEffectBackend,

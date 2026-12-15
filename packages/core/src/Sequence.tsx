@@ -37,6 +37,7 @@ import {LoopContext, type LoopContextType} from './loop/loop-context.js';
 import {
 	createFrameMapping,
 	getPlaybackPosition,
+	getPlaybackState,
 	getPlaybackDuration,
 	type PlaybackRate,
 } from './playback-rate.js';
@@ -252,19 +253,105 @@ const createSequenceContext = ({
 	context,
 	parent,
 	loopDuration,
+	from,
+	trimBefore,
+	loopBehavior,
+	times,
 	availableFrames,
 	playbackRate,
 	trim,
 	end,
 }: {
-	context: Omit<SequenceContextType, 'getLocalFrameEnd' | 'loopDuration'>;
+	context: Omit<
+		SequenceContextType,
+		'getLocalFrameEnd' | 'loopDuration' | 'getLoopWindow'
+	>;
 	parent: SequenceContextType | null;
 	loopDuration: number | null;
+	from: number;
+	trimBefore: number;
+	loopBehavior: LoopVolumeCurveBehavior;
+	times: number;
 	availableFrames: (throughFrame: number) => number;
 	playbackRate: PlaybackRate;
 	trim: number;
 	end: number;
 }): SequenceContextType => {
+	const endAt = (available: number, offset: number) => {
+		const length = getPlaybackDuration(playbackRate, end - offset, available);
+		return Number.isFinite(length) && length <= available
+			? end
+			: offset + getPlaybackPosition(playbackRate, available);
+	};
+
+	const getLoopWindow = (frame: number, throughFrame: number) => {
+		// A video frame may straddle a parent reset. Resolve the new
+		// pass from timing props alone, without mounting the next tree.
+		const inherited = parent?.getLoopWindow?.(frame, throughFrame);
+		if (parent?.getLoopWindow && !inherited) return null;
+		const origin = parent?.absoluteFrom ?? 0;
+		const rate = parent?.playbackRate ?? 1;
+		const parentClock = inherited?.mapping ??
+			parent?.frameMapping ?? {
+				toLocal: (t: number) => (t - origin) * rate,
+				toComposition: (t: number) => origin + t / rate,
+				ranges: (startFrame: number, endFrame: number) => [
+					{
+						from: startFrame,
+						end: endFrame,
+						source: (startFrame - origin) * rate,
+						rate,
+					},
+				],
+			};
+		const first = inherited?.first ?? -(parent?.cumulatedNegativeFrom ?? 0);
+		const limit =
+			inherited?.end ?? parent?.getLocalFrameEnd(throughFrame) ?? throughFrame;
+		let start = from;
+		let offset = trimBefore;
+		let iteration = inherited?.iteration ?? 0;
+		if (loopDuration !== null) {
+			const elapsed = Math.max(0, parentClock.toLocal(frame) - from);
+			const state = getPlaybackState({
+				frame: elapsed,
+				playbackRate,
+				startsAt: 0,
+				loopDuration,
+				behavior: loopBehavior,
+			});
+			iteration = Math.round(
+				(state.position - state.sourceFrame) / loopDuration,
+			);
+			if (iteration >= times) return null;
+			if (loopBehavior === 'extend') offset -= iteration * loopDuration;
+			else start += elapsed - state.callbackFrame;
+		}
+
+		const available = limit - start;
+		if (available <= 0) return null;
+		const mapping = createFrameMapping({
+			parent: parentClock,
+			parentOrigin: origin,
+			parentRate: rate,
+			from: start,
+			trimBefore: offset,
+			playbackRate,
+			maxFrames: available,
+			loop: null,
+		})!;
+		const localEnd = endAt(available, offset);
+		if (mapping.toLocal(frame) >= localEnd) return null;
+		return {
+			mapping,
+			first: Math.max(
+				trimBefore,
+				offset + getPlaybackPosition(playbackRate, Math.max(0, first - start)),
+			),
+			end: localEnd,
+			iteration,
+		};
+	};
+
 	let localFrameEnd: number | null = null;
 	let lastThroughFrame = Infinity;
 	return {
@@ -276,15 +363,13 @@ const createSequenceContext = ({
 				? null
 				: getPlaybackPosition(playbackRate, pass);
 		},
+		getLoopWindow:
+			loopDuration !== null || parent?.getLoopWindow ? getLoopWindow : null,
 		getLocalFrameEnd(throughFrame) {
 			if (localFrameEnd === null || lastThroughFrame !== throughFrame) {
 				const available = availableFrames(throughFrame);
 				lastThroughFrame = throughFrame;
-				const length = getPlaybackDuration(playbackRate, end - trim, available);
-				localFrameEnd =
-					Number.isFinite(length) && length <= available
-						? end
-						: trim + getPlaybackPosition(playbackRate, available);
+				localFrameEnd = endAt(available, trim);
 			}
 
 			return localFrameEnd;
@@ -519,6 +604,7 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 				trimBefore: rampTrim,
 				playbackRate,
 				maxFrames: availableFrames,
+				loop: null,
 			}),
 		[
 			playbackRate,
@@ -600,6 +686,8 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 		? -frameMapping.toLocal(firstFrame)
 		: (currentSequenceStart - firstFrame) * cumulativePlaybackRate;
 
+	const times =
+		loopDisplay && 'times' in loopDisplay ? loopDisplay.times : Infinity;
 	// Media needs the exclusive end in its local clock, including any trim.
 	const contextValue = useMemo((): SequenceContextType => {
 		return createSequenceContext({
@@ -622,6 +710,10 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 			},
 			parent: parentSequence,
 			loopDuration: loop ? authoredDuration : null,
+			from,
+			trimBefore,
+			loopBehavior,
+			times,
 			availableFrames,
 			playbackRate,
 			trim: rampTrim,
@@ -635,6 +727,9 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 		contentDurationInFrames,
 		frameMapping,
 		loop,
+		from,
+		loopBehavior,
+		times,
 		availableFrames,
 		trimBefore,
 		authoredDuration,
