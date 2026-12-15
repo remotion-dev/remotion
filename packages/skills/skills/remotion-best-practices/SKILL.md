@@ -42,6 +42,10 @@ load [Remotion Markup](./remotion-markup/SKILL.md).
 
 New markup is editable in Studio by default. When writing or restructuring markup, load [Interactivity Best Practices](./remotion-interactivity/SKILL.md).
 
+## Timeline markers
+
+When the user asks to add or inspect timeline markers, resolve Studio comments, or work through video feedback until no markers remain, read [Timeline markers](./remotion-studio/markers.md).
+
 ## Open the preview
 
 When creating or editing a video, you SHOULD open Studio once the project can run, so the user can preview changes and steer.

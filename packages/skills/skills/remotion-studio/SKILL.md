@@ -1,6 +1,6 @@
 ---
 name: remotion-studio
-description: Preview a Remotion video
+description: Preview a Remotion video, add timeline markers and resolve Studio comments
 version: 4.0.550
 ---
 
@@ -22,6 +22,10 @@ If the Studio is already opened, the URL will be printed and the command will ex
 Otherwise, a long-running process will start, and the URL will be printed.
 
 When using `--no-open`, open the exact printed URL in the in-app browser and verify that Studio loads. Once a composition exists, verify that its video preview loads. Do not use `--no-open` if you cannot open the URL in the in-app browser.
+
+## Timeline markers
+
+To add or inspect markers or work through comments on the timeline, read [Timeline markers](markers.md).
 
 ## Useful flags
 
