@@ -18,11 +18,19 @@ test(
 			return;
 		}
 
+		// Chromium can cull composited planes outside the viewport even
+		// when the screenshot includes the entire element.
+		const {innerWidth, innerHeight} = window;
+		t.onTestFinished(() => page.viewport(innerWidth, innerHeight));
 		for (const composition of [
 			largePreserve3DContext,
 			preserve3dAxisAligned,
 			perspectiveHorizon,
 		]) {
+			await page.viewport(
+				Math.max(innerWidth, composition.width),
+				Math.max(innerHeight, composition.height),
+			);
 			const reference = await captureNativeReference(composition, 0, {
 				omitBackground: false,
 			});
