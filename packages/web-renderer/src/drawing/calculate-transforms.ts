@@ -345,7 +345,15 @@ export const calculateTransforms = ({
 				['mask-image', 'none'],
 				['-webkit-mask-image', 'none'],
 			];
-			if (svgClip) overrides.push(['clip-path', 'none']);
+			if (svgClip) {
+				overrides.push(['clip-path', 'none']);
+				// Removing the clip must not reopen a 3D context for the
+				// children while capturing this flattened group.
+				if (computedStyle.transformStyle === 'preserve-3d') {
+					overrides.push(['transform-style', 'flat']);
+				}
+			}
+
 			if (needsGroup) {
 				overrides.push(['mix-blend-mode', 'normal']);
 			}

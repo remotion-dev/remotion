@@ -3,7 +3,7 @@ import {AbsoluteFill} from 'remotion';
 export const roundedInsets = {
 	id: 'rounded-insets',
 	width: 480,
-	height: 240,
+	height: 360,
 	fps: 30,
 	durationInFrames: 1,
 	component: () => (
@@ -15,6 +15,9 @@ export const roundedInsets = {
 				'inset(8px round 4px 8px 12px 16px)',
 				'inset(8px round 999px)',
 				'inset(8px round 12px 4px)',
+				'inset(8px round 8px)',
+				'inset(8px round 25% 25%)',
+				'inset(8px round 32px)',
 			].map((clipPath, index) => (
 				<div
 					key={clipPath}
@@ -25,14 +28,51 @@ export const roundedInsets = {
 						width: 128,
 						height: 80,
 						clipPath,
-						backgroundColor: index === 5 ? 'transparent' : '#264ee7',
+						backgroundColor: index >= 5 ? 'transparent' : '#264ee7',
 					}}
 				>
 					{index === 5 ? (
 						<AbsoluteFill style={{backgroundColor: 'blue'}} />
 					) : null}
+					{index === 6 ? (
+						<AbsoluteFill style={{backgroundColor: '#264ee7'}} />
+					) : null}
+					{index === 7 ? (
+						<AbsoluteFill style={{backgroundColor: 'rgba(0,0,255,0.5)'}} />
+					) : null}
+					{index === 8 ? (
+						<>
+							<AbsoluteFill style={{backgroundColor: 'red'}} />
+							<AbsoluteFill style={{backgroundColor: 'blue', left: 64}} />
+						</>
+					) : null}
 				</div>
 			))}
+		</AbsoluteFill>
+	),
+} as const;
+
+export const flattenedInset = {
+	id: 'flattened-inset',
+	width: 160,
+	height: 160,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<AbsoluteFill
+				style={{
+					transformStyle: 'preserve-3d',
+					clipPath: 'inset(8px round 16px)',
+				}}
+			>
+				<AbsoluteFill
+					style={{backgroundColor: 'red', transform: 'translateZ(20px)'}}
+				/>
+				<AbsoluteFill
+					style={{backgroundColor: 'blue', transform: 'translateZ(0px)'}}
+				/>
+			</AbsoluteFill>
 		</AbsoluteFill>
 	),
 } as const;

@@ -36,7 +36,7 @@ import {preserves3d} from './isolation';
 import {setOpacity} from './opacity';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
-import {createInsetDrawable, isPlainInsetFill} from './svg-clip-mask';
+import {createInsetDrawable, getInsetPaint} from './svg-clip-mask';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
@@ -245,16 +245,20 @@ export const processNode = async ({
 				: {type: 'continue', cleanupAfterChildren: null};
 		}
 
-		// Painting a solid directly avoids rounding the mask and the fill
+		// Painting the boxes directly avoids rounding the mask and colors
 		// to eight-bit channels independently before they are composited.
-		if (
+		const insetPaint =
 			typeof precompositing.needsSvgClip === 'string' &&
 			!precompositing.needs3DTransformViaWebGL &&
 			!precompositing.needsFilterPrecompositing &&
 			!precompositing.needsMaskImage &&
 			!precompositing.needsBlendMode &&
-			opacity === 1 &&
-			isPlainInsetFill(element, computedStyle) &&
+			opacity === 1
+				? getInsetPaint(element, computedStyle)
+				: null;
+		if (
+			insetPaint &&
+			typeof precompositing.needsSvgClip === 'string' &&
 			!isHiddenInComposition(element, rootElement, computedStyle)
 		) {
 			const image = await createInsetDrawable({
@@ -266,7 +270,7 @@ export const processNode = async ({
 				height: Math.ceil(precomposeRect.height * scale),
 				scale,
 				clipPath: precompositing.needsSvgClip,
-				fill: computedStyle.backgroundColor,
+				fill: insetPaint,
 			});
 			context.save();
 			try {
