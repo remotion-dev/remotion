@@ -12,6 +12,9 @@ interface BoxShadow extends ShadowBase {
 	inset: boolean;
 }
 
+export const getBoxShadowBlurMargin = (blurRadius: number) =>
+	Math.ceil(blurRadius * 2);
+
 export const parseBoxShadow = (boxShadowValue: string): BoxShadow[] => {
 	if (!boxShadowValue || boxShadowValue === 'none') {
 		return [];
@@ -267,7 +270,7 @@ export const drawBorderRadius = ({
 			continue;
 		}
 
-		const margin = Math.ceil(shadow.blurRadius * 2);
+		const margin = getBoxShadowBlurMargin(shadow.blurRadius);
 		const newLeft = Math.floor(
 			Math.min(rect.left, rect.left - spread + shadow.offsetX - margin),
 		);

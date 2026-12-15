@@ -171,3 +171,21 @@ test('uses the unrotated inline box for percentage filter regions', (t) => {
 	expect(bounds.bottom).toBeGreaterThanOrEqual(rect.bottom + rect.height);
 	expect(child.getBoundingClientRect().toJSON()).toEqual(rect.toJSON());
 });
+
+test('keeps the entire blurred box shadow in an overflow-visible caption layer', (t) => {
+	const parent = document.createElement('div');
+	parent.style.cssText =
+		'position:absolute;width:200px;height:200px;filter:opacity(.5)';
+	parent.textContent = '你';
+	const child = document.createElement('div');
+	child.style.cssText = 'position:absolute;inset:0;box-shadow:0 0 100px black';
+	parent.appendChild(child);
+	document.body.appendChild(parent);
+	t.onTestFinished(() => parent.remove());
+	const rect = child.getBoundingClientRect();
+	const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, true);
+	expect(bounds.left).toBe(rect.left - 200);
+	expect(bounds.top).toBe(rect.top - 200);
+	expect(bounds.right).toBe(rect.right + 200);
+	expect(bounds.bottom).toBe(rect.bottom + 200);
+});

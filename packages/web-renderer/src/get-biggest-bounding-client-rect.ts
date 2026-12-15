@@ -1,6 +1,9 @@
 import {calculateTransforms} from './drawing/calculate-transforms';
 import {getWiderRectAndExpand} from './drawing/clamp-rect-to-parent-bounds';
-import {parseBoxShadow} from './drawing/draw-box-shadow';
+import {
+	getBoxShadowBlurMargin,
+	parseBoxShadow,
+} from './drawing/draw-box-shadow';
 import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
 import {parseFilterOutsets} from './drawing/filter-outsets';
 import {MAX_SCALE_FACTOR} from './drawing/get-pretransform-rect';
@@ -273,29 +276,29 @@ export const getBiggestBoundingClientRect = (
 
 		for (const shadow of shadows) {
 			if (!('inset' in shadow && shadow.inset)) {
+				const blur =
+					allowOverhang && 'inset' in shadow
+						? getBoxShadowBlurMargin(shadow.blurRadius)
+						: shadow.blurRadius;
 				shadowLeft = Math.max(
 					shadowLeft,
 					Math.abs(Math.min(shadow.offsetX, 0)) +
-						shadow.blurRadius +
+						blur +
 						Math.max(0, shadow.spreadRadius),
 				);
 				shadowRight = Math.max(
 					shadowRight,
-					Math.max(shadow.offsetX, 0) +
-						shadow.blurRadius +
-						Math.max(0, shadow.spreadRadius),
+					Math.max(shadow.offsetX, 0) + blur + Math.max(0, shadow.spreadRadius),
 				);
 				shadowTop = Math.max(
 					shadowTop,
 					Math.abs(Math.min(shadow.offsetY, 0)) +
-						shadow.blurRadius +
+						blur +
 						Math.max(0, shadow.spreadRadius),
 				);
 				shadowBottom = Math.max(
 					shadowBottom,
-					Math.max(shadow.offsetY, 0) +
-						shadow.blurRadius +
-						Math.max(0, shadow.spreadRadius),
+					Math.max(shadow.offsetY, 0) + blur + Math.max(0, shadow.spreadRadius),
 				);
 			}
 		}
