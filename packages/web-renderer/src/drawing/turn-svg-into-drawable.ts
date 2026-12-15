@@ -78,6 +78,66 @@ export const turnSvgIntoDrawable = (
 	fontSources: Iterable<SVGElement | HTMLDivElement> | null,
 ) => {
 	const {fill, color, width, height, opacity} = getComputedStyle(svg);
+	const originalWidth = svg.getAttribute('width');
+	const originalHeight = svg.getAttribute('height');
+	const resolvedWidth = width.endsWith('px') && parseFloat(width);
+	const resolvedHeight = height.endsWith('px') && parseFloat(height);
+	const [authoredWidth, authoredHeight] = [
+		svg.width.baseVal,
+		svg.height.baseVal,
+	].map((length) =>
+		[
+			SVGLength.SVG_LENGTHTYPE_NUMBER,
+			SVGLength.SVG_LENGTHTYPE_PX,
+			SVGLength.SVG_LENGTHTYPE_CM,
+			SVGLength.SVG_LENGTHTYPE_MM,
+			SVGLength.SVG_LENGTHTYPE_IN,
+			SVGLength.SVG_LENGTHTYPE_PT,
+			SVGLength.SVG_LENGTHTYPE_PC,
+		].some((unit) => unit === length.unitType)
+			? length.value
+			: null,
+	);
+	const resizedWithoutViewBox =
+		!svg.hasAttribute('viewBox') &&
+		originalWidth !== null &&
+		originalHeight !== null &&
+		authoredWidth !== null &&
+		authoredHeight !== null &&
+		authoredWidth >= 0 &&
+		authoredHeight >= 0 &&
+		Number.isFinite(authoredWidth) &&
+		Number.isFinite(authoredHeight) &&
+		resolvedWidth &&
+		resolvedHeight &&
+		(resolvedWidth !== authoredWidth || resolvedHeight !== authoredHeight);
+	const needsExplicitDimensions =
+		resizedWithoutViewBox ||
+		svg.preserveAspectRatio.baseVal.align ===
+			SVGPreserveAspectRatio.SVG_PRESERVEASPECTRATIO_NONE;
+
+	// HTML percentages in a foreignObject can resolve against its owning page.
+	// Capture used sizes before changing the SVG viewport for its image document.
+	const foreignObjectSizes = resizedWithoutViewBox
+		? Array.from(
+				svg.querySelectorAll<HTMLElement>('foreignObject > *'),
+				(child) => {
+					if (child.namespaceURI !== 'http://www.w3.org/1999/xhtml')
+						return null;
+					const computed = getComputedStyle(child);
+					// Used pixel heights can come from auto. Freezing them makes
+					// percentage-height descendants resolve against a definite box.
+					const sizes = child.computedStyleMap?.();
+					const capture = (axis: 'width' | 'height') => {
+						const value = sizes?.get(axis)?.toString() ?? child.style[axis];
+						return value && value !== 'auto' ? computed[axis] : '';
+					};
+
+					return {width: capture('width'), height: capture('height')};
+				},
+			)
+		: null;
+
 	const textElements = getSvgTextElements(svg);
 	const referencedTemplates = textElements.length
 		? getReferencedTemplates(svg)
@@ -104,8 +164,10 @@ export const turnSvgIntoDrawable = (
 	).lastIndexOf(true);
 
 	const authoredElements =
-		textElements.length > 0 ? [svg, ...svg.querySelectorAll('*')] : null;
-	const textStylesBeforeSerialization =
+		textElements.length > 0 || needsExplicitDimensions
+			? [svg, ...svg.querySelectorAll('*')]
+			: null;
+	const elementStylesBeforeSerialization =
 		authoredElements?.map((element) => element.getAttribute('style')) ?? null;
 	// Repairing corner shorthands changes the serialized style attribute.
 	// A selector can depend on its original spelling even in an SVG without text.
@@ -122,6 +184,12 @@ export const turnSvgIntoDrawable = (
 		authoredElements?.map((element) => element.getAttribute('media')) ?? null;
 	const authoredEmpty =
 		authoredElements?.map((element) => element.matches(':empty')) ?? null;
+	const authoredWidths = needsExplicitDimensions
+		? authoredElements!.map((element) => element.getAttribute('width'))
+		: null;
+	const authoredHeights = needsExplicitDimensions
+		? authoredElements!.map((element) => element.getAttribute('height'))
+		: null;
 
 	// Only direct children can inherit the root opacity. Preserve their computed
 	// values before neutralizing the root; descendants then inherit as authored.
@@ -139,14 +207,9 @@ export const turnSvgIntoDrawable = (
 
 	// Restoring the attribute makes the browser parse it again.
 	const originalStyle = getRepairedStyle(svg) ?? svg.getAttribute('style');
-	const originalWidth = svg.getAttribute('width');
-	const originalHeight = svg.getAttribute('height');
-	const needsExplicitDimensions =
-		svg.preserveAspectRatio.baseVal.align ===
-		SVGPreserveAspectRatio.SVG_PRESERVEASPECTRATIO_NONE;
 
-	// SVG images need explicit dimensions to preserve their viewport when
-	// preserveAspectRatio="none" removes the intrinsic aspect ratio.
+	// Without a viewBox, layout sizes the viewport without scaling SVG user
+	// coordinates. Give the detached image the same viewport to preserve them.
 	if (needsExplicitDimensions) {
 		svg.setAttribute('width', width);
 		svg.setAttribute('height', height);
@@ -187,6 +250,7 @@ export const turnSvgIntoDrawable = (
 		textStyles.length === 0 &&
 		embeddedFontStyle === null &&
 		!hasDisabledStyles &&
+		!needsExplicitDimensions &&
 		!hasRepairedStyles
 			? svg
 			: (svg.cloneNode(true) as SVGSVGElement);
@@ -197,6 +261,22 @@ export const turnSvgIntoDrawable = (
 		].forEach((element, index) => {
 			const style = repairedStyles[index];
 			if (style !== null) element.setAttribute('style', style);
+		});
+	}
+
+	if (foreignObjectSizes) {
+		const children =
+			svgForSerialization.querySelectorAll<HTMLElement>('foreignObject > *');
+		foreignObjectSizes.forEach((size, index) => {
+			if (size === null) return;
+			let declarations = children[index].getAttribute('style') ?? '';
+			for (const property of ['width', 'height'] as const) {
+				if (size[property].endsWith('px')) {
+					declarations += `;${property}:${size[property]} !important;`;
+				}
+			}
+
+			children[index].setAttribute('style', declarations);
 		});
 	}
 
@@ -279,7 +359,7 @@ export const turnSvgIntoDrawable = (
 	}
 
 	const authoredStyles =
-		textStylesBeforeSerialization ??
+		elementStylesBeforeSerialization ??
 		(hasRepairedStyles ? cornerStylesBeforeSerialization : null);
 	if (authoredStyles || authoredMedia || authoredEmpty)
 		preserveSvgAttributeSelectors({
@@ -287,6 +367,9 @@ export const turnSvgIntoDrawable = (
 			authoredStyles,
 			authoredMedia,
 			authoredEmpty,
+			authoredWidths,
+			authoredHeights,
+			preserveMediaQueries: Boolean(resizedWithoutViewBox),
 		});
 	const serializedSvg = serializeSvg(svgForSerialization);
 

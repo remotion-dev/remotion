@@ -86,6 +86,11 @@ The `-webkit-text-stroke`, `-webkit-text-stroke-color`, `-webkit-text-stroke-wid
 
 Text pixels may differ on transparent output, including LCD text on Linux Chromium. Opaque output against black is supported with `transparent: false` in [`renderStillOnWeb()`](/docs/web-renderer/render-still-on-web#transparent), [`renderFramesOnWeb()`](/docs/web-renderer/render-frames-on-web) and [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web#transparent).
 
+### Inline SVG viewport sizing
+
+Flex resizing is supported for inline SVGs without a `viewBox` when both `width` and `height` are fixed numbers or use `px`, `cm`, `mm`, `in`, `pt` or `pc`.
+For these SVGs, embedded media queries, stylesheet `media` attributes and the sizes of direct HTML children of `<foreignObject>` are supported. Stylesheets with `@import` or `@scope` may render differently, as may rounded corners.
+
 ### Inline SVG stylesheet state
 
 The `CSSStyleSheet.disabled` property is <a style={{color: 'green'}}>supported</a> for inline SVG stylesheets.
@@ -96,7 +101,7 @@ Fonts loaded through [`@remotion/fonts`](/docs/fonts-api) or [`@remotion/google-
 
 Registered fonts are also embedded for SVG CDATA, including content inside `<a>` and `<tspan>` elements. Native glyph rasterization can differ across engines.
 
-WebKit exports preserve native SVG text colors, including under CSS gradient masks. Colors can differ at raster-mask edges, with `<feImage>` or non-default blend modes, or when the affected area exceeds 16,384 pixels on either axis or 16,777,216 pixels in total. For SVG text with filters or shadows, the limit can apply to the full export area.
+WebKit exports preserve native SVG text and `foreignObject` paint colors, including text under CSS gradient masks. Colors can differ at raster-mask edges, with `<feImage>` or non-default blend modes, or when the affected area exceeds 16,384 pixels on either axis or 16,777,216 pixels in total. For SVG text or `foreignObject` content with filters or shadows, the limit can apply to the full export area.
 
 Removing and re-adding script-loaded SVG font families is supported. Removing or replacing individual faces while another face of the same family remains is not fully supported.
 

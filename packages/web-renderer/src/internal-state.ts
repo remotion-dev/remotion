@@ -3,6 +3,7 @@ import {makeRasterImageLoaderState} from './drawing/raster-image-loader';
 type HelperCanvas = {
 	canvas: OffscreenCanvas;
 	gl: WebGLRenderingContext;
+	maxTextureSize: number;
 	program: WebGLProgram; // Cache the program
 	locations: {
 		aPosition: number;
