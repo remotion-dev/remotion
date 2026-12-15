@@ -2,6 +2,7 @@ import {expect, test} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {
+	groupedOpacity,
 	solidOpacity,
 	opacityGroup,
 	clippedFill,
@@ -12,6 +13,7 @@ import {
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
 test.for([
+	groupedOpacity,
 	opacityGroup,
 	solidOpacity,
 	clippedFill,
@@ -19,6 +21,12 @@ test.for([
 	translatedOpacity,
 	mixedOpacity,
 ])('matches native opacity for $id', async (composition, t) => {
+	// WebKit rounds image blends differently on accelerated surfaces.
+	if (composition === groupedOpacity && t.task.file.projectName !== 'webkit') {
+		t.skip();
+		return;
+	}
+
 	// Chromium distinguishes fractional transforms from snapped layout offsets.
 	if (
 		composition === translatedOpacity &&

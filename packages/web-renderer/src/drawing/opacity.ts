@@ -78,6 +78,9 @@ export const needsSolidFillSurface = (root: Element) => {
 		const style = getComputedStyle(node);
 		if (
 			style.backgroundImage !== 'none' ||
+			style.backdropFilter !== 'none' ||
+			style.clipPath !== 'none' ||
+			style.outlineStyle !== 'none' ||
 			style.filter !== 'none' ||
 			style.maskImage !== 'none' ||
 			style.boxShadow !== 'none' ||
@@ -87,12 +90,10 @@ export const needsSolidFillSurface = (root: Element) => {
 			style.mixBlendMode !== 'normal'
 		)
 			return false;
-		if (
-			Number(style.opacity) > 0 &&
-			Number(style.opacity) < 1 &&
-			isSingleBackgroundFill(node, style)
-		)
-			translucent = true;
+		// A group of overlapping solid children needs the same final blend
+		// as a leaf, even if the group itself has no background.
+		const opacity = Number(style.opacity);
+		if (opacity > 0 && opacity < 1) translucent = true;
 	}
 
 	return translucent;

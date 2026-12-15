@@ -25,7 +25,7 @@ const backdrops = [
 	'white',
 ];
 
-const SolidOpacity = () => {
+const SolidOpacity = ({grouped = false}: {readonly grouped?: boolean}) => {
 	const frame = useCurrentFrame();
 	return (
 		<AbsoluteFill style={{backgroundColor: backdrops[frame]}}>
@@ -39,10 +39,23 @@ const SolidOpacity = () => {
 							top: row * 16,
 							width: 16,
 							height: 16,
-							backgroundColor,
+							backgroundColor: grouped ? undefined : backgroundColor,
 							opacity,
 						}}
-					/>
+					>
+						{grouped ? (
+							<>
+								<AbsoluteFill style={{backgroundColor}} />
+								<div
+									style={{
+										position: 'absolute',
+										inset: 4,
+										backgroundColor: 'red',
+									}}
+								/>
+							</>
+						) : null}
+					</div>
 				)),
 			)}
 		</AbsoluteFill>
@@ -56,6 +69,13 @@ export const solidOpacity = {
 	fps: 30,
 	durationInFrames: backdrops.length,
 	component: SolidOpacity,
+} as const;
+
+export const groupedOpacity = {
+	...solidOpacity,
+	id: 'grouped-solid-opacity',
+	durationInFrames: backdrops.length - 1,
+	component: () => <SolidOpacity grouped />,
 } as const;
 
 export const opacityGroup = {
