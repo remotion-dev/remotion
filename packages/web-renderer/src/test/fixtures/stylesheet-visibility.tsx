@@ -519,3 +519,80 @@ export const liveVisibility = {
 		</AbsoluteFill>
 	),
 } as const;
+
+export const scopedVisibility = {
+	...templateVisibility,
+	id: 'scoped-visibility',
+	component: () => (
+		<AbsoluteFill className="scoped-wrap" style={{backgroundColor: 'white'}}>
+			<style>
+				{
+					'.scoped-root {visibility:hidden} @scope (.unrelated) { .scope-out {visibility:hidden !important} } @scope (.scoped-wrap) { .scope-above {visibility:hidden !important} } @scope (.scope-root) to (.scope-limit) { .scope-in, .scope-below {visibility:hidden !important} }'
+				}
+			</style>
+			<svg width={96} height={96} className="scoped-root">
+				<defs>
+					{['out', 'in', 'below', 'above'].map((name) => (
+						<g key={name} id={'scope-' + name} className="scope-root">
+							<g className={name === 'below' ? 'scope-limit' : undefined}>
+								<rect
+									className={'scope-' + name}
+									width={20}
+									height={24}
+									fill="green"
+									style={{
+										visibility:
+											'var(--show,hidden)' as React.CSSProperties['visibility'],
+									}}
+								/>
+							</g>
+						</g>
+					))}
+				</defs>
+				{['out', 'in', 'below', 'above'].map((name, index) => (
+					<use
+						key={name}
+						href={'#scope-' + name}
+						x={index * 24}
+						style={{'--show': 'visible'} as React.CSSProperties}
+					/>
+				))}
+			</svg>
+		</AbsoluteFill>
+	),
+} as const;
+export const mediaVisibility = {
+	...templateVisibility,
+	id: 'media-visibility',
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<style>{'.media-root {visibility:hidden}'}</style>
+			<svg width={96} height={96} className="media-root">
+				<style media="(min-width: 300px)">
+					{'.media-on {visibility:visible}'}
+				</style>
+				<style media="(max-width: 200px)">
+					{'.media-off {visibility:visible}'}
+				</style>
+				<defs visibility="visible">
+					<rect
+						id="media-on"
+						className="media-on"
+						width={24}
+						height={24}
+						fill="blue"
+					/>
+					<rect
+						id="media-off"
+						className="media-off"
+						width={24}
+						height={24}
+						fill="red"
+					/>
+				</defs>
+				<use href="#media-on" />
+				<use href="#media-off" x={48} />
+			</svg>
+		</AbsoluteFill>
+	),
+} as const;

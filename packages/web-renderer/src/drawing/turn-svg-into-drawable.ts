@@ -130,35 +130,48 @@ const collectVisibilitySelectors = (
 	}
 };
 
-// Container queries depend on the matched element's ancestors. Ask the
+// Scope bounds and container queries depend on the matched element's ancestors. Ask the
 // browser to evaluate the same nested conditions without changing visibility.
-const matchesContainers = (element: Element, rule: CSSStyleRule) => {
+const matchesVisibilityConditions = (
+	element: Element,
+	rule: CSSStyleRule,
+	isReferenced: (node: Element) => boolean,
+) => {
 	const view = element.ownerDocument.defaultView!;
-	if (!view.CSSContainerRule) return true;
+
 	let query = '';
 	for (let parent = rule.parentRule; parent; parent = parent.parentRule) {
-		if (parent instanceof view.CSSContainerRule) {
-			query =
-				'@container ' +
-				parent.conditionText +
-				' {' +
-				(query || 'svg * { --remotion-container-match: 1 }') +
-				'}';
-		}
+		let header: string;
+		if (view.CSSContainerRule && parent instanceof view.CSSContainerRule) {
+			header = '@container ' + parent.conditionText;
+		} else if (view.CSSScopeRule && parent instanceof view.CSSScopeRule) {
+			// The instance tree starts at the referenced template. A scope
+			// rooted above it can match the source but not the instance.
+			if (!parent.start) return false;
+			const start = element.closest(parent.start);
+			if (!start || !isReferenced(start)) return false;
+			header =
+				'@scope (' +
+				parent.start +
+				')' +
+				(parent.end ? ' to (' + parent.end + ')' : '');
+		} else continue;
+		query =
+			header + ' {' + (query || '* { --remotion-condition-match: 1 }') + '}';
 	}
 
 	if (!query) return true;
 	const root = element.getRootNode();
 	if (!(root instanceof Document || root instanceof ShadowRoot)) return false;
 	const sheet = new view.CSSStyleSheet();
-	sheet.replaceSync('svg * { --remotion-container-match: 0 }' + query);
+	sheet.replaceSync(':where(svg *) { --remotion-condition-match: 0 }' + query);
 	const previous = [...root.adoptedStyleSheets];
 	root.adoptedStyleSheets = [...previous, sheet];
 	try {
 		return (
 			view
 				.getComputedStyle(element)
-				.getPropertyValue('--remotion-container-match')
+				.getPropertyValue('--remotion-condition-match')
 				.trim() === '1'
 		);
 	} finally {
@@ -170,6 +183,7 @@ const matchesVisibility = (
 	selectors: CSSStyleRule[],
 	element: Element,
 	onUnknown: boolean,
+	isReferenced: (node: Element) => boolean,
 ) =>
 	selectors.some((rule) => {
 		// Inline visibility can resolve var() differently for each use.
@@ -184,7 +198,8 @@ const matchesVisibility = (
 
 		try {
 			return (
-				element.matches(rule.selectorText) && matchesContainers(element, rule)
+				element.matches(rule.selectorText) &&
+				matchesVisibilityConditions(element, rule, isReferenced)
 			);
 		} catch (error) {
 			// Namespace prefixes in a stylesheet are unavailable to matches().
@@ -207,10 +222,10 @@ const serializeDrawable = (
 			: new Set<Element>();
 	// Templates can inherit fonts and custom properties from each <use>.
 	const isReferenced = (element: Element) => {
-		let ancestor = element;
-		while (ancestor !== svg) {
+		let ancestor: Element | null = element;
+		while (ancestor && ancestor !== svg) {
 			if (referencedTemplates.has(ancestor)) return true;
-			ancestor = ancestor.parentElement!;
+			ancestor = ancestor.parentElement;
 		}
 
 		return false;
@@ -263,14 +278,14 @@ const serializeDrawable = (
 			// A matching embedded rule can lose the cascade to a rule that
 			// disappears on serialization. In that case use the captured result.
 			const externalMatch =
-				template && matchesVisibility(external, element, false);
+				template && matchesVisibility(external, element, false, isReferenced);
 			if (
 				template &&
 				!externalMatch &&
 				(element.hasAttribute('visibility') ||
 					((element instanceof SVGElement || element instanceof HTMLElement) &&
 						element.style.visibility !== '') ||
-					matchesVisibility(carried, element, true))
+					matchesVisibility(carried, element, true, isReferenced))
 			)
 				return;
 			const inherited =
@@ -454,6 +469,18 @@ const serializeDrawable = (
 		for (const index of carryLiveRules ? styles.keys() : fontCarriers) {
 			const carrier = styles[index];
 			if (carrier?.sheet && !carrier.sheet.disabled) {
+				// An image has its own viewport. Retain the stylesheet state that
+				// applied in the composition, including sheets inactive at capture.
+				const media = carrier.sheet.media.mediaText;
+				if (carryLiveRules && media) {
+					clonedStyles[index].setAttribute(
+						'media',
+						svg.ownerDocument.defaultView!.matchMedia(media).matches
+							? 'all'
+							: 'not all',
+					);
+				}
+
 				clonedStyles[index].textContent =
 					Array.from(carrier.sheet.cssRules, (rule) => rule.cssText).join('') ||
 					'/* Empty stylesheet rules. */';
