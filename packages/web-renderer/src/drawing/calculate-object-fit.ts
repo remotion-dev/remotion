@@ -23,13 +23,13 @@ type ObjectFitParams = {
 export const calculateObjectFit = ({
 	objectFit,
 	objectPosition,
-	snapToPixels = false,
+	snapToPixels,
 	containerSize,
 	intrinsicSize,
 }: {
 	objectFit: ObjectFit;
 	objectPosition: string;
-	snapToPixels?: boolean;
+	snapToPixels: boolean | null;
 } & ObjectFitParams): ObjectFitResult => {
 	let {width, height} = intrinsicSize;
 	if (objectFit === 'fill') {
