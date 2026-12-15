@@ -245,42 +245,50 @@ test('re-anchoring keeps a pending read and disposal returns its generator', asy
 	}
 });
 
-test('keepPlayedSeconds retains recently ended and late chunks for rescheduling and drops older ones', () => {
+test('a resync reuses ended and late chunks within the retention window', () => {
 	const context = new OfflineAudioContext(1, 4800, 48000);
-	const scheduledTimestamps: number[] = [];
-	let allowSchedule = false;
-	const iterator = makeAudioIterator({
-		startFromSecond: 0,
+	const source = {
+		controller: new AbortController(),
 		iterator: makeEmptySource(),
+	};
+	const scheduled: number[] = [];
+	const nodes: AudioBufferSourceNode[] = [];
+	let late = false;
+	const iterator = makeAudioIterator({
+		...source,
+		startFromSecond: 0,
 		unscheduleAudioNode: () => false,
 		keepPlayedSeconds: 1.5,
 		scheduleChunk: (chunk) => {
-			if (!allowSchedule) {
-				return null;
-			}
-
-			scheduledTimestamps.push(chunk.timestamp);
+			if (late) return null;
+			scheduled.push(chunk.timestamp);
 			const node = context.createBufferSource();
 			node.buffer = chunk.buffer;
 			node.start();
+			nodes.push(node);
 			return node;
 		},
 	});
-
 	try {
-		// Simulate chunks that arrived too late to start (e.g. during a keep-alive wait).
-		iterator.scheduleAudio(makeChunk(context, 0, 0.5));
-		iterator.scheduleAudio(makeChunk(context, 1, 0.5));
-		iterator.scheduleAudio(makeChunk(context, 2, 0.5));
-		// Chunk at 0 (end 0.5) is older than 2 - 1.5 = 0.5 -> still kept at boundary;
-		// add a chunk at 2.5 so 0.5 < 2.5 - 1.5 = 1.0 evicts chunk 0.
-		iterator.scheduleAudio(makeChunk(context, 2.5, 0.5));
+		for (const time of [0, 1]) {
+			iterator.scheduleAudio(makeChunk(context, time, 0.5));
+			nodes.at(-1)!.dispatchEvent(new Event('ended'));
+		}
 
-		allowSchedule = true;
+		// These chunks arrived after their start times during a keep-alive wait.
+		late = true;
+		iterator.scheduleAudio(makeChunk(context, 2, 0.5));
+		iterator.scheduleAudio(makeChunk(context, 2.5, 0.5));
+		late = false;
+		scheduled.length = 0;
+		// The first chunk ended before the window. The second one is still usable.
 		expect(iterator.rescheduleAudio(0.1)).toBe(false);
+		expect(scheduled).toEqual([]);
 		expect(iterator.rescheduleAudio(1.1)).toBe(true);
-		expect(scheduledTimestamps).toEqual([1, 2, 2.5]);
+		expect(scheduled).toEqual([1, 2, 2.5]);
 	} finally {
 		iterator.destroy();
 	}
+
+	expect(iterator.rescheduleAudio(1.1)).toBe(false);
 });
