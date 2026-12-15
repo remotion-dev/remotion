@@ -164,7 +164,11 @@ import {multiLevelTransformOrigins} from './fixtures/multi-level-transform-origi
 import {nativeReferenceControl} from './fixtures/native-reference-control';
 import {nestedTranslateScale} from './fixtures/nested-translate-scale';
 import {objectFit} from './fixtures/object-fit';
-import {objectPosition, objectPositionMath} from './fixtures/object-position';
+import {
+	objectPosition,
+	objectPositionMath,
+	portraitCanvasFit,
+} from './fixtures/object-position';
 import {offlineRecovery} from './fixtures/offline-recovery';
 import {opacityInherited} from './fixtures/opacity-inherited';
 import {opacityNested} from './fixtures/opacity-nested';
@@ -387,6 +391,7 @@ export const Root: React.FC = () => {
 			<Composition {...backgroundImageRound} />
 			<Composition {...objectPosition} />
 			<Composition {...objectPositionMath} />
+			<Composition {...portraitCanvasFit} />
 			<Composition {...replacedElementPixelated} />
 			<Composition {...replacedSamplerPixelated} />
 			<Composition {...replacedSamplerAuto} />

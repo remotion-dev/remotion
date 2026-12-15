@@ -229,6 +229,14 @@ const drawReplacedElement = ({
 	const result = calculateObjectFit({
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
+		snapToPixels:
+			drawable instanceof HTMLCanvasElement &&
+			(objectFit === 'contain' ||
+				objectFit === 'cover' ||
+				objectFit === 'scale-down') &&
+			/Chrome\/|Chromium\//.test(
+				drawable.ownerDocument.defaultView?.navigator.userAgent ?? '',
+			),
 		containerSize: {
 			width: dimensions.width,
 			height: dimensions.height,

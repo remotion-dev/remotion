@@ -23,11 +23,13 @@ type ObjectFitParams = {
 export const calculateObjectFit = ({
 	objectFit,
 	objectPosition,
+	snapToPixels = false,
 	containerSize,
 	intrinsicSize,
 }: {
 	objectFit: ObjectFit;
 	objectPosition: string;
+	snapToPixels?: boolean;
 } & ObjectFitParams): ObjectFitResult => {
 	let {width, height} = intrinsicSize;
 	if (objectFit === 'fill') {
@@ -49,37 +51,55 @@ export const calculateObjectFit = ({
 	}
 
 	const position = parsePosition(objectPosition);
-	const left = resolvePosition({
+	let left = resolvePosition({
 		containerSize: containerSize.width,
 		imageSize: width,
 		value: position.x,
 	});
-	const top = resolvePosition({
+	let top = resolvePosition({
 		containerSize: containerSize.height,
 		imageSize: height,
 		value: position.y,
 	});
+	let {left: x, top: y, width: boxWidth, height: boxHeight} = containerSize;
+	if (snapToPixels) {
+		// Chromium snaps the fitted canvas edges in layout coordinates before
+		// clipping. Rounding the cropped source instead changes its sampling scale.
+		const startX = Math.round(x + left);
+		const startY = Math.round(y + top);
+		width = Math.round(x + left + width) - startX;
+		height = Math.round(y + top + height) - startY;
+		boxWidth = Math.round(x + boxWidth) - Math.round(x);
+		boxHeight = Math.round(y + boxHeight) - Math.round(y);
+		x = Math.round(x);
+		y = Math.round(y);
+		left = startX - x;
+		top = startY - y;
+	}
+
 	const clippedLeft = Math.max(0, left);
 	const clippedTop = Math.max(0, top);
-	const clippedRight = Math.min(containerSize.width, left + width);
-	const clippedBottom = Math.min(containerSize.height, top + height);
+	const clippedRight = Math.min(boxWidth, left + width);
+	const clippedBottom = Math.min(boxHeight, top + height);
 	const destWidth = Math.max(0, clippedRight - clippedLeft);
 	const destHeight = Math.max(0, clippedBottom - clippedTop);
 
 	return {
-		sourceX: ((clippedLeft - left) * intrinsicSize.width) / width,
-		sourceY: ((clippedTop - top) * intrinsicSize.height) / height,
+		sourceX:
+			width === 0 ? 0 : ((clippedLeft - left) * intrinsicSize.width) / width,
+		sourceY:
+			height === 0 ? 0 : ((clippedTop - top) * intrinsicSize.height) / height,
 		// Keep exact intrinsic extents when the corresponding destination edges were not clipped.
 		sourceWidth:
-			clippedLeft === left && clippedRight === left + width
+			width === 0 || (clippedLeft === left && clippedRight === left + width)
 				? intrinsicSize.width
 				: (destWidth * intrinsicSize.width) / width,
 		sourceHeight:
-			clippedTop === top && clippedBottom === top + height
+			height === 0 || (clippedTop === top && clippedBottom === top + height)
 				? intrinsicSize.height
 				: (destHeight * intrinsicSize.height) / height,
-		destX: containerSize.left + clippedLeft,
-		destY: containerSize.top + clippedTop,
+		destX: x + clippedLeft,
+		destY: y + clippedTop,
 		destWidth,
 		destHeight,
 	};

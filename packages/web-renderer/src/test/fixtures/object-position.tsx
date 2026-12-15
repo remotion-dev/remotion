@@ -95,3 +95,54 @@ export const objectPositionMath = {
 	id: 'object-position-math',
 	component: () => <Component positionCases={mathCases} />,
 } as const;
+
+const PortraitCanvas = ({
+	left,
+	objectFit,
+	objectPosition: position,
+}: React.CSSProperties) => {
+	const ref = useRef<HTMLCanvasElement>(null);
+	useLayoutEffect(() => {
+		const ctx = ref.current!.getContext('2d')!;
+		ctx.fillStyle = 'blue';
+		ctx.fillRect(0, 0, 90, 160);
+		ctx.fillStyle = 'red';
+		ctx.fillRect(0, 0, 90, 32);
+		ctx.fillStyle = 'green';
+		ctx.fillRect(0, 128, 90, 32);
+		ctx.fillStyle = 'white';
+		ctx.fillRect(15, 50, 60, 60);
+	}, []);
+	return (
+		<canvas
+			ref={ref}
+			width={90}
+			height={160}
+			style={{
+				position: 'absolute',
+				left,
+				width: 160,
+				height: 200,
+				objectFit,
+				objectPosition: position,
+			}}
+		/>
+	);
+};
+
+export const portraitCanvasFit = {
+	...objectPosition,
+	id: 'portrait-canvas-fit',
+	width: 802,
+	height: 200,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'black'}}>
+			<PortraitCanvas objectFit="cover" left={0} />
+			<PortraitCanvas objectFit="cover" objectPosition="top" left={160} />
+			<PortraitCanvas objectFit="cover" objectPosition="bottom" left={320} />
+			<PortraitCanvas objectFit="contain" left={480} />
+			<PortraitCanvas objectFit="cover" left={640.5} />
+		</AbsoluteFill>
+	),
+} as const;

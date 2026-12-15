@@ -1,13 +1,16 @@
 import {expect, test} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
-import {objectPositionMath} from './fixtures/object-position';
+import {
+	objectPositionMath,
+	portraitCanvasFit,
+} from './fixtures/object-position';
 import '../symbol-dispose';
 import {replacedElementPixelated} from './fixtures/replaced-element-pixelated';
 import {
 	createReplacedSamplerSibling,
 	createSvgSamplerInvariant,
 } from './fixtures/replaced-element-sampler-controls';
-import {compareNativePixels} from './native-reference';
+import {compareNativePixels, captureNativeReference} from './native-reference';
 import {testCompositions} from './utils';
 
 test('renders calculated object positions and pixelated images', async () => {
@@ -57,4 +60,27 @@ test('keeps vector SVG painting independent of the raster sampler', async () => 
 		await render(true),
 	);
 	expect(result.mismatchedPixels).toBe(0);
+});
+
+test('matches fitted portrait canvas edges before cropping', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const reference = await captureNativeReference(portraitCanvasFit, 0, {
+		omitBackground: false,
+	});
+	const actual = await (
+		await renderStillOnWeb({
+			composition: portraitCanvasFit,
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
 });
