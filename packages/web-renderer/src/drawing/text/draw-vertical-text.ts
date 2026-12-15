@@ -232,6 +232,7 @@ export const drawVerticalText = async ({
 	for (const property of [
 		'overflow-x',
 		'overflow-y',
+		'overflow-clip-margin',
 		'text-overflow',
 		'column-count',
 		'column-width',
