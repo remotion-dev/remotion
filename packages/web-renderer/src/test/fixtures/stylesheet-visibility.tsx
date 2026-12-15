@@ -375,7 +375,7 @@ export const winningVisibility = {
 		<AbsoluteFill style={{background: 'white'}}>
 			<style>
 				{
-					'.winning-root {visibility:hidden} .winning-reveal {visibility:visible !important}'
+					'.losing-hide {visibility:hidden} .winning-root {visibility:hidden} .winning-reveal {visibility:visible !important}'
 				}
 			</style>
 			<svg className="winning-root" width={96} height={96}>
@@ -390,6 +390,25 @@ export const winningVisibility = {
 					/>
 				</defs>
 				<use href="#winning-box" />
+				<defs>
+					<rect
+						id="inline-box"
+						className="losing-hide"
+						width={24}
+						height={24}
+						fill="purple"
+						style={{
+							visibility:
+								'var(--show, hidden)' as React.CSSProperties['visibility'],
+						}}
+					/>
+				</defs>
+				<use
+					x={48}
+					href="#inline-box"
+					style={{'--show': 'visible'} as React.CSSProperties}
+				/>
+				<use y={48} href="#inline-box" />
 			</svg>
 		</AbsoluteFill>
 	),
@@ -403,9 +422,19 @@ export const viewportSelectors = {
 			<style>{'.selector-root {visibility:hidden}'}</style>
 			<svg className="selector-root" width={96} height={96}>
 				<style>
-					{'svg > svg > rect { fill: red } svg svg > circle {fill: red}'}
+					{
+						'svg[width="96"][height="96"] > .dimension-box {fill: purple} svg > svg > rect { fill: red } svg svg > circle {fill: red}'
+					}
 				</style>
 				<rect width={32} height={32} visibility="visible" fill="green" />
+				<rect
+					className="dimension-box"
+					y={48}
+					width={32}
+					height={32}
+					visibility="visible"
+					fill="green"
+				/>
 				<circle cx={64} cy={64} r={16} fill="blue" visibility="visible" />
 				<svg x={32} width={32} height={32}>
 					<rect width={32} height={32} visibility="visible" fill="green" />

@@ -76,7 +76,7 @@ const drawableBySvg = new WeakMap<
 const collectVisibilitySelectors = (
 	source: CSSRuleList | CSSStyleSheet,
 	element: Element,
-	selectors: string[],
+	selectors: CSSStyleRule[],
 ) => {
 	const view = element.ownerDocument.defaultView!;
 	if (source instanceof view.CSSStyleSheet) {
@@ -120,7 +120,7 @@ const collectVisibilitySelectors = (
 		)
 			continue;
 		if (rule instanceof CSSStyleRule && rule.style.visibility)
-			selectors.push(rule.selectorText);
+			selectors.push(rule);
 		if ('cssRules' in rule)
 			collectVisibilitySelectors(
 				(rule as CSSGroupingRule).cssRules,
@@ -131,13 +131,23 @@ const collectVisibilitySelectors = (
 };
 
 const matchesVisibility = (
-	selectors: string[],
+	selectors: CSSStyleRule[],
 	element: Element,
 	onUnknown: boolean,
 ) =>
-	selectors.some((selector) => {
+	selectors.some((rule) => {
+		// Inline visibility can resolve var() differently for each use.
+		// Only an important author rule can override a normal inline value.
+		if (
+			(element instanceof SVGElement || element instanceof HTMLElement) &&
+			element.style.visibility &&
+			(element.style.getPropertyPriority('visibility') === 'important' ||
+				rule.style.getPropertyPriority('visibility') !== 'important')
+		)
+			return false;
+
 		try {
-			return element.matches(selector);
+			return element.matches(rule.selectorText);
 		} catch (error) {
 			// Namespace prefixes in a stylesheet are unavailable to matches().
 			if (!(error instanceof DOMException && error.name === 'SyntaxError'))
@@ -188,8 +198,8 @@ const serializeDrawable = (
 	// A visibility declaration carried by the template can depend on custom
 	// properties inherited from each <use>. Keep those declarations intact,
 	// but capture visibility changes from the surrounding document.
-	const carried: string[] = [];
-	const external: string[] = [];
+	const carried: CSSStyleRule[] = [];
+	const external: CSSStyleRule[] = [];
 	// External rules disappear when the SVG is serialized. An explicit
 	// declaration can match <defs> yet differ from the inheriting <use>.
 	const root = svg.getRootNode();
@@ -467,6 +477,15 @@ const serializeDrawable = (
 	if (authoredStyles || authoredMedia || authoredEmpty)
 		preserveSvgAttributeSelectors({
 			svg: svgForSerialization,
+			authoredGeometry:
+				imageRoot === svgForSerialization
+					? null
+					: {
+							width: originalWidth,
+							height: originalHeight,
+							x: svg.getAttribute('x'),
+							y: svg.getAttribute('y'),
+						},
 			authoredStyles,
 			authoredMedia,
 			authoredEmpty,

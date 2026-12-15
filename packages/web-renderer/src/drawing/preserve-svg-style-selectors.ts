@@ -2,15 +2,20 @@ import {hasExcludedSvgStyleAtRule} from './has-excluded-svg-style-at-rule';
 
 // Match authored attribute and emptiness predicates, skipping quoted values and escapes.
 const attributeSelector =
-	/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|\[([\t\n\f\r ]*(?:(?:\*\||\|)[\t\n\f\r ]*)?)(style|media)(?=[\t\n\f\r \]~^$*=]|\|=)|(:empty)(?![\w-])/g;
+	/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|\[([\t\n\f\r ]*(?:(?:\*\||\|)[\t\n\f\r ]*)?)(style|media|width|height|x|y)(?=[\t\n\f\r \]~^$*=]|\|=)|(:empty)(?![\w-])/g;
 
 export const preserveSvgAttributeSelectors = ({
 	svg,
+	authoredGeometry,
 	authoredStyles,
 	authoredEmpty,
 	authoredMedia,
 }: {
 	svg: SVGSVGElement;
+	authoredGeometry: Record<
+		'width' | 'height' | 'x' | 'y',
+		string | null
+	> | null;
 	authoredStyles: (string | null)[] | null;
 	authoredEmpty: boolean[] | null;
 	authoredMedia: (string | null)[] | null;
@@ -19,7 +24,7 @@ export const preserveSvgAttributeSelectors = ({
 	if (typeof ownerWindow.CSSStyleSheet.prototype.replaceSync !== 'function')
 		return;
 	// A synthetic viewport must not count as an authored SVG ancestor.
-	const wrapped = svg.parentNode instanceof ownerWindow.SVGSVGElement;
+	const wrapped = authoredGeometry !== null;
 	const styles = Array.from(svg.querySelectorAll('style'));
 	// Authored selectors may spell an attribute name using CSS escapes.
 	const stylesheetText = styles
@@ -39,36 +44,37 @@ export const preserveSvgAttributeSelectors = ({
 				);
 			},
 		);
-	let attribute = 'data-remotion-authored-style';
-	while (
-		Array.from(svg.attributes).some(
-			(original) => original.localName === attribute,
-		) ||
-		svg.querySelector(`[*|${attribute}]`) ||
-		stylesheetText.includes(attribute)
-	) {
-		attribute += '-';
+	const aliasFor = (name: string) => {
+		let alias = 'data-remotion-authored-' + name;
+		while (
+			Array.from(svg.attributes).some(
+				(original) => original.localName === alias,
+			) ||
+			svg.querySelector(`[*|${alias}]`) ||
+			stylesheetText.includes(alias)
+		)
+			alias += '-';
+		return alias;
+	};
+
+	const emptyAttribute = aliasFor('style-empty');
+	const attributes = new Map<
+		string,
+		{alias: string; values: (string | null)[]}
+	>();
+	if (authoredStyles)
+		attributes.set('style', {alias: aliasFor('style'), values: authoredStyles});
+	if (authoredMedia)
+		attributes.set('media', {alias: aliasFor('media'), values: authoredMedia});
+	if (authoredGeometry) {
+		const children = Array.from(svg.querySelectorAll('*'));
+		for (const [name, value] of Object.entries(authoredGeometry)) {
+			attributes.set(name, {
+				alias: aliasFor(name),
+				values: [value, ...children.map((child) => child.getAttribute(name))],
+			});
+		}
 	}
-
-	let mediaAttribute = 'data-remotion-authored-media';
-	while (
-		Array.from(svg.attributes).some(
-			(original) => original.localName === mediaAttribute,
-		) ||
-		svg.querySelector(`[*|${mediaAttribute}]`) ||
-		stylesheetText.includes(mediaAttribute)
-	)
-		mediaAttribute += '-';
-
-	let emptyAttribute = `${attribute}-empty`;
-	while (
-		Array.from(svg.attributes).some(
-			(original) => original.localName === emptyAttribute,
-		) ||
-		svg.querySelector(`[*|${emptyAttribute}]`) ||
-		stylesheetText.includes(emptyAttribute)
-	)
-		emptyAttribute += '-';
 
 	let changed = false;
 	for (const style of styles) {
@@ -100,14 +106,13 @@ export const preserveSvgAttributeSelectors = ({
 							prefix: string | undefined,
 							name: string | undefined,
 							empty: string | undefined,
-						) =>
-							empty && authoredEmpty
-								? `[${emptyAttribute}]`
-								: prefix !== undefined && name === 'style' && authoredStyles
-									? `[${prefix}${attribute}`
-									: prefix !== undefined && name === 'media' && authoredMedia
-										? `[${prefix}${mediaAttribute}`
-										: match,
+						) => {
+							if (empty && authoredEmpty) return `[${emptyAttribute}]`;
+							const entry = name && attributes.get(name);
+							return prefix !== undefined && entry
+								? `[${prefix}${entry.alias}`
+								: match;
+						},
 					);
 					if (wrapped) {
 						// Restrict SVG type selectors without adding specificity. Skip
@@ -142,11 +147,7 @@ export const preserveSvgAttributeSelectors = ({
 	if (!changed) return;
 	[svg, ...svg.querySelectorAll('*')].forEach((element, index) => {
 		if (authoredEmpty?.[index]) element.setAttribute(emptyAttribute, '');
-		for (const [name, values, alias] of [
-			['style', authoredStyles, attribute],
-			['media', authoredMedia, mediaAttribute],
-		] as const) {
-			if (!values) continue;
+		for (const [name, {alias, values}] of attributes) {
 			const value = values[index];
 			if (value !== null) element.setAttribute(alias, value);
 			for (const original of Array.from(element.attributes)) {
