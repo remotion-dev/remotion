@@ -2,6 +2,8 @@ import type {LogLevel} from 'remotion';
 import type {TransformStyleCache} from './drawing/calculate-transforms';
 import {hasHardImageEdges} from './drawing/has-hard-image-edges';
 import {getElementsNeedingIsolation} from './drawing/isolation';
+import {withScaffoldVisible} from './drawing/with-scaffold-visible';
+import type {VisibilitySnapshot} from './internal-state';
 import type {InternalState} from './internal-state';
 import {createTreeWalkerCleanupAfterChildren} from './tree-walker-cleanup-after-children';
 import {walkOverNode} from './walk-over-node';
@@ -77,12 +79,45 @@ export const compose = async ({
 		getFilterFunction,
 	);
 	const transformStyleCache: TransformStyleCache = new WeakMap();
-	const isolatedElements = onlyBackgroundClipText
-		? new WeakSet<Element>()
-		: getElementsNeedingIsolation({
-				rootElement: element,
-				acceptNode: getFilterFunction,
+	// Read authored visibility once per frame during the isolation walk.
+	// Restore the scaffold before any asynchronous drawing. Nested layers
+	// reuse the same snapshot, including visibility inherited outside them.
+	const inspect = (visibility: VisibilitySnapshot | null) =>
+		getElementsNeedingIsolation({
+			rootElement: element,
+			acceptNode: getFilterFunction,
+			visibility,
+		});
+	let isolatedElements: WeakSet<Element>;
+	if (onlyBackgroundClipText) {
+		isolatedElements = new WeakSet<Element>();
+	} else if (element.hasAttribute('data-remotion-scaffold')) {
+		// A delayed transition can keep a visible child hidden during the
+		// synchronous read. Cancel only transitions caused by our own toggle.
+		const authored = new Set(element.getAnimations({subtree: true}));
+		const cancelVisibilityTransitions = () => {
+			for (const animation of element.getAnimations({subtree: true})) {
+				if (
+					animation instanceof CSSTransition &&
+					animation.transitionProperty === 'visibility' &&
+					!authored.has(animation)
+				)
+					animation.cancel();
+			}
+		};
+
+		try {
+			isolatedElements = withScaffoldVisible(element, () => {
+				cancelVisibilityTransitions();
+				return inspect(internalState.visibility);
 			});
+		} finally {
+			cancelVisibilityTransitions();
+		}
+	} else {
+		isolatedElements = inspect(null);
+	}
+
 	if (onlyRoot) {
 		await walkOverNode({
 			node: element,
@@ -102,6 +137,7 @@ export const compose = async ({
 	}
 
 	const {nextNode, skipChildren, takeEnteredPlane} = createPaintOrderTraversal({
+		visibility: internalState.visibility,
 		treeWalker,
 		parentRect,
 		rootElement: element,

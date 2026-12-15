@@ -1,3 +1,4 @@
+import type {VisibilitySnapshot} from '../internal-state';
 import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
 import type {DrawFn} from './drawn-fn';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
@@ -348,7 +349,10 @@ const drawReplacedElement = ({
 	);
 };
 
-export const drawDomElement = (node: HTMLElement | SVGElement) => {
+export const drawDomElement = (
+	node: HTMLElement | SVGElement,
+	visibility: VisibilitySnapshot,
+) => {
 	const domDrawFn: DrawFn = async ({
 		dimensions,
 		contextToDraw,
@@ -356,7 +360,7 @@ export const drawDomElement = (node: HTMLElement | SVGElement) => {
 	}) => {
 		// Handle SVG elements separately - they use "contain" behavior by default
 		if (node instanceof SVGSVGElement) {
-			const drawable = await turnSvgIntoDrawable(node, null);
+			const drawable = await turnSvgIntoDrawable(node, null, visibility);
 			const userAgent =
 				node.ownerDocument.defaultView?.navigator.userAgent ?? '';
 			drawSvg({

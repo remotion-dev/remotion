@@ -1,3 +1,4 @@
+import type {VisibilitySnapshot} from '../internal-state';
 import {canApplyCssTransforms, isReplacedElement} from './has-transform';
 import {getMaskImageValue} from './mask-image';
 
@@ -154,10 +155,12 @@ export const preserves3d = (
 // Each layer already isolates its root. Descendants with partial opacity need
 // their own layer, as do stacking contexts containing a blending descendant.
 export const getElementsNeedingIsolation = ({
+	visibility,
 	rootElement,
 	acceptNode,
 }: {
 	rootElement: HTMLElement | SVGElement;
+	visibility: VisibilitySnapshot | null;
 	acceptNode: (node: Node) => number;
 }) => {
 	const isolatedElements = new WeakSet<Element>();
@@ -170,6 +173,38 @@ export const getElementsNeedingIsolation = ({
 	while (treeWalker.nextNode()) {
 		const element = treeWalker.currentNode as Element;
 		const style = getComputedStyle(element);
+		visibility?.set(element, style.visibility);
+		// SVG descendants are serialized as one image and skipped by the walker.
+		if (visibility && element instanceof SVGSVGElement) {
+			for (const child of element.querySelectorAll('*')) {
+				const computed = getComputedStyle(child);
+				visibility.set(child, computed.visibility);
+				// Layout overrides can also activate svg[style] > foreignObject rules.
+				if (child.parentNode === element && style.visibility !== 'visible') {
+					visibility.backgrounds.set(
+						child,
+						computed.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
+							computed.backgroundImage !== 'none'
+							? computed.background
+							: '',
+					);
+				}
+
+				// Layout overrides can activate selectors such as svg[style] use.
+				if (child.localName === 'use') {
+					const variables = new Map<string, string>();
+					for (const name of computed) {
+						if (!name.startsWith('--')) continue;
+						const value = computed.getPropertyValue(name).trim();
+						if (['visible', 'hidden', 'collapse'].includes(value))
+							variables.set(name, value);
+					}
+
+					visibility.useVariables.set(child, variables);
+				}
+			}
+		}
+
 		const opacity = parseFloat(style.opacity);
 		if (opacity > 0 && opacity < 1 && style.display !== 'contents') {
 			isolatedElements.add(element);

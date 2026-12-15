@@ -23,7 +23,7 @@ test('repairing a corner shorthand keeps the original SVG style selector active'
 		svg.querySelector('style')!.textContent =
 			`[style=${JSON.stringify(authored)}] {background-color: blue !important}`;
 		expect(getComputedStyle(box).backgroundColor).toBe('rgb(0, 0, 255)');
-		const image = await turnSvgIntoDrawable(svg, null);
+		const image = await turnSvgIntoDrawable(svg, null, null);
 		const canvas = document.createElement('canvas');
 		canvas.width = 160;
 		canvas.height = 120;

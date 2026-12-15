@@ -15,6 +15,7 @@ import {
 	type ClipLine,
 	type Plane,
 } from './drawing/sort-planes';
+import type {VisibilitySnapshot} from './internal-state';
 
 export function skipToNextNonDescendant(
 	treeWalker: TreeWalker,
@@ -40,6 +41,7 @@ export function skipToNextNonDescendant(
 type Fragment = {node: Node; ownBoxOnly: boolean; paintedBackdrop: boolean};
 
 export const createPaintOrderTraversal = ({
+	visibility,
 	treeWalker,
 	parentRect,
 	rootElement,
@@ -48,6 +50,7 @@ export const createPaintOrderTraversal = ({
 	transformStyleCache,
 	isolatedElements,
 }: {
+	visibility: VisibilitySnapshot;
 	treeWalker: TreeWalker;
 	parentRect: DOMRect;
 	rootElement: HTMLElement | SVGElement;
@@ -272,7 +275,9 @@ export const createPaintOrderTraversal = ({
 			if (
 				style.opacity === '0' ||
 				style.clipPath !== 'none' ||
-				isHiddenInComposition(node, rootElement, style)
+				(visibility.has(node)
+					? visibility.get(node) !== 'visible'
+					: isHiddenInComposition(node, rootElement, style))
 			)
 				continue;
 			painted =

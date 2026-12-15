@@ -131,7 +131,7 @@ export const getTextDecorations = ({
 }: {
 	computedStyle: CSSStyleDeclaration;
 	onlyBackgroundClipText: boolean;
-	span: HTMLSpanElement;
+	span: Element;
 }) => {
 	const before: TextDecoration[] = [];
 	const after: TextDecoration[] = [];

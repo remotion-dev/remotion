@@ -15,26 +15,6 @@ export const createBrowserModuleScope = ({
 	additionalModules: ReadonlyMap<string, unknown> | null;
 	addSourceLocations: boolean;
 }) => {
-	let root: React.FC | null = null;
-	let registrations = 0;
-	const registerRoot = (component: React.FC) => {
-		if (
-			!component ||
-			React.isValidElement(component) ||
-			(typeof component !== 'function' &&
-				(typeof component !== 'object' || !('$$typeof' in component)))
-		) {
-			throw new Error('registerRoot() must receive a React component.');
-		}
-
-		if (registrations > 0) {
-			throw new Error('registerRoot() was called more than once.');
-		}
-
-		registrations++;
-		root = component;
-	};
-
 	const jsxModules = addSourceLocations
 		? addSourceLocationsToJsxModules({
 				react: React,
@@ -49,7 +29,7 @@ export const createBrowserModuleScope = ({
 		['react-dom/client', ReactDOMClient],
 		['react/jsx-runtime', jsxModules.jsxRuntime],
 		['react/jsx-dev-runtime', jsxModules.jsxDevRuntime],
-		['remotion', {...Remotion, registerRoot}],
+		['remotion', Remotion],
 		['remotion/no-react', RemotionNoReact],
 		['remotion/version', RemotionVersion],
 		...(additionalModules ?? []),
@@ -67,20 +47,7 @@ export const createBrowserModuleScope = ({
 
 	return {
 		resolveModule,
-		beginUpdate: () => {
-			registrations = 0;
-		},
-		getRoot: (): React.FC => {
-			if (root === null) {
-				throw new Error(
-					'The browser bundle did not call registerRoot(). Use a normal Remotion project entry point.',
-				);
-			}
-
-			return root;
-		},
 		evaluate: (code: string) => {
-			registrations = 0;
 			try {
 				// eslint-disable-next-line no-new-func
 				const evaluate = new Function(
