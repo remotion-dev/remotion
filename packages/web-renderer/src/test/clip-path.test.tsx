@@ -9,7 +9,31 @@ import {clipPathDescendantFilterObjectBox} from './fixtures/clip-path-descendant
 import {clipPathPolygonFillRules} from './fixtures/clip-path-polygon-fill-rules';
 import {clipPathRectangleDescendantFilter} from './fixtures/clip-path-rectangle-descendant-filter';
 import {clipScaledFilter} from './fixtures/clip-path-rectangle-union';
+import {insetClipAxes} from './fixtures/inset-clip-axes';
+import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testCompositions, testImage} from './utils';
+
+test('resolves inset percentages per axis and clips empty rectangles', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const reference = await captureNativeReference(insetClipAxes, 0, {
+		omitBackground: false,
+	});
+	const still = await renderStillOnWeb({
+		composition: insetClipAxes,
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	const actual = await still.blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});
 
 test.for([clipPathShapes, clipPathReferences])(
 	'renders $id',

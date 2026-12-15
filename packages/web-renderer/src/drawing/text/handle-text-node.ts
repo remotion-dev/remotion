@@ -42,9 +42,16 @@ export const handleTextNode = async ({
 
 	try {
 		return await processNode({
+			splitAcrossPaint: false,
 			context,
 			element: span,
-			draw: drawText({span, logLevel, onlyBackgroundClipText, parentRect}),
+			draw: drawText({
+				span,
+				logLevel,
+				onlyBackgroundClipText,
+				parentRect,
+				scale,
+			}),
 			logLevel,
 			parentRect,
 			internalState,

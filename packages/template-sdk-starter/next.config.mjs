@@ -22,7 +22,10 @@ const nextConfig = {
   reactStrictMode: true,
   agentRules: false,
   basePath,
-  env: { NEXT_PUBLIC_BASE_PATH: basePath },
+  env: {
+    NEXT_PUBLIC_BASE_PATH: basePath,
+    NEXT_PUBLIC_AGENT_PROXY: staticExportBasePath === undefined ? "1" : "",
+  },
   ...(staticExportBasePath === undefined
     ? {
         outputFileTracingIncludes: {

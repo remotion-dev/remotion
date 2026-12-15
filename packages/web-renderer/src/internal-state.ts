@@ -3,6 +3,7 @@ import {makeRasterImageLoaderState} from './drawing/raster-image-loader';
 type HelperCanvas = {
 	canvas: OffscreenCanvas;
 	gl: WebGLRenderingContext;
+	maxTextureSize: number;
 	program: WebGLProgram; // Cache the program
 	locations: {
 		aPosition: number;
@@ -26,6 +27,7 @@ export const makeInternalState = ({
 	signal?: AbortSignal | null;
 	maskImageTimeoutInMilliseconds?: number;
 } = {}) => {
+	let backgroundPixel: OffscreenCanvasRenderingContext2D | null = null;
 	let drawnPrecomposedPixels = 0;
 	let precomposedTextures = 0;
 
@@ -55,9 +57,19 @@ export const makeInternalState = ({
 			drawnPrecomposedPixels += canvasWidth * canvasHeight;
 			precomposedTextures++;
 		},
+		getBackgroundPixel: () => {
+			if (!backgroundPixel) {
+				backgroundPixel = new OffscreenCanvas(1, 1).getContext('2d');
+				if (!backgroundPixel)
+					throw new Error('Could not create background compositing context');
+			}
+
+			return backgroundPixel;
+		},
 		helperCanvasState,
 		rasterImageLoaderState,
 		[Symbol.dispose]: () => {
+			backgroundPixel = null;
 			if (helperCanvasState.current) {
 				helperCanvasState.current.cleanup();
 			}

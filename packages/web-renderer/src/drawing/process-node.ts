@@ -11,7 +11,8 @@ import {
 	getWiderRectAndExpand,
 } from './clamp-rect-to-parent-bounds';
 import {doRectsIntersect} from './do-rects-intersect';
-import {drawElement} from './draw-element';
+import {drawDepthShear} from './draw-depth-shear';
+import {drawElement, prepareShadowBox} from './draw-element';
 import type {DrawFn} from './drawn-fn';
 import {
 	getPrecomposedLayerGeometry,
@@ -32,10 +33,19 @@ import {
 	handleMask,
 	handleSvgClip,
 } from './handle-mask';
+import {getInsetPaint} from './inset-paint';
 import {preserves3d} from './isolation';
-import {setOpacity} from './opacity';
+import {
+	hasTranslatedBounds,
+	drawWebKitOpacityFill,
+	drawOpacityGroup,
+	isSingleBackgroundFill,
+	wrapsSingleFill,
+	setOpacity,
+} from './opacity';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
+import {createInsetDrawable} from './svg-clip-mask';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
@@ -105,6 +115,7 @@ export const processNode = async ({
 	waitForPageResponsiveness,
 	transformStyleCache,
 	isolatedElements,
+	splitAcrossPaint,
 }: {
 	element: HTMLElement | SVGElement;
 	context: OffscreenCanvasRenderingContext2D;
@@ -117,6 +128,7 @@ export const processNode = async ({
 	waitForPageResponsiveness: (() => Promise<void>) | null;
 	transformStyleCache: TransformStyleCache;
 	isolatedElements: WeakSet<Element>;
+	splitAcrossPaint: boolean;
 }): Promise<ProcessNodeReturnValue> => {
 	const preserve3d =
 		!isolatedElements.has(element) && preserves3d(getComputedStyle(element));
@@ -151,6 +163,34 @@ export const processNode = async ({
 		return {type: 'continue', cleanupAfterChildren: null};
 	}
 
+	const shadowBox =
+		computedStyle.boxShadow !== 'none' &&
+		scale === 1 &&
+		totalMatrix.a === 1 &&
+		totalMatrix.d === 1 &&
+		totalMatrix.b === 0 &&
+		totalMatrix.c === 0 &&
+		!precompositing.needs3DTransformViaWebGL &&
+		!precompositing.needsMaskImage &&
+		!precompositing.needsSvgClip &&
+		!precompositing.needsFilterPrecompositing &&
+		!precompositing.needsBlendMode
+			? await prepareShadowBox({
+					ctx: context,
+					element,
+					style: computedStyle,
+					dimensions,
+					totalMatrix,
+					parentRect,
+					// The caller applies group opacity when compositing the layer root.
+					opacity: element === rootElement ? 1 : opacity,
+				})
+			: null;
+	if (shadowBox) {
+		// The isolated image already includes group opacity.
+		precompositing.needsPrecompositing = false;
+	}
+
 	const rect = new DOMRect(
 		dimensions.left - parentRect.x,
 		dimensions.top - parentRect.y,
@@ -158,7 +198,38 @@ export const processNode = async ({
 		dimensions.height,
 	);
 
-	if (precompositing.needsPrecompositing) {
+	const plainOpacity =
+		opacity < 1 &&
+		!precompositing.needsMaskImage &&
+		!precompositing.needsSvgClip &&
+		!precompositing.needsFilterPrecompositing &&
+		!precompositing.needsBlendMode &&
+		totalMatrix.a === 1 &&
+		totalMatrix.d === 1 &&
+		totalMatrix.b === 0 &&
+		totalMatrix.c === 0 &&
+		totalMatrix.is2D;
+	const singleFill =
+		plainOpacity && isSingleBackgroundFill(element, computedStyle);
+	// Chromium rounds a solid CSS fill like a direct canvas paint. Firefox
+	// instead matches the image composite. The inner layer must not apply
+	// opacity a second time.
+	const userAgent = plainOpacity
+		? (element.ownerDocument.defaultView?.navigator.userAgent ?? '')
+		: '';
+	const canDistributeOpacity =
+		plainOpacity &&
+		precompositing.needsIsolation &&
+		/Chrome\/|Chromium\//.test(userAgent);
+	const applyOpacityToFill = canDistributeOpacity && singleFill;
+	const applyOpacityToChild =
+		canDistributeOpacity && wrapsSingleFill(element, computedStyle);
+
+	if (
+		precompositing.needsPrecompositing &&
+		!applyOpacityToFill &&
+		!applyOpacityToChild
+	) {
 		// A singular 2D transform collapses the whole layer, even when its
 		// projected line lies inside the parent canvas.
 		if (
@@ -177,6 +248,7 @@ export const processNode = async ({
 
 		if (precompositing.needs3DTransformViaWebGL) {
 			const tentativePrecomposeRect = getPrecomposeRectFor3DTransform({
+				onlyRoot: preserve3d,
 				element,
 				parentRect,
 				matrix: totalMatrix,
@@ -189,7 +261,10 @@ export const processNode = async ({
 					}),
 				);
 			} else if (!precompositing.needsFilterPrecompositing) {
-				return {type: 'continue', cleanupAfterChildren: null};
+				// Only independently projected children can return to the viewport.
+				return preserve3d
+					? {type: 'continue', cleanupAfterChildren: null}
+					: {type: 'skip-children'};
 			}
 		}
 
@@ -219,6 +294,7 @@ export const processNode = async ({
 					firstRect: precomposeRect,
 					secondRect: getBiggestBoundingClientRect(
 						element,
+						'subtree',
 						true,
 						precompositing.needsSvgClip !== null || opacity < 1,
 					),
@@ -244,9 +320,111 @@ export const processNode = async ({
 				: {type: 'continue', cleanupAfterChildren: null};
 		}
 
+		// Painting the boxes directly avoids rounding the mask and colors
+		// to eight-bit channels independently before they are composited.
+		const insetPaint =
+			typeof precompositing.needsSvgClip === 'string' &&
+			!precompositing.needs3DTransformViaWebGL &&
+			!precompositing.needsFilterPrecompositing &&
+			!precompositing.needsMaskImage &&
+			!precompositing.needsBlendMode &&
+			opacity === 1
+				? getInsetPaint(element, computedStyle)
+				: null;
+		if (
+			insetPaint &&
+			typeof precompositing.needsSvgClip === 'string' &&
+			!isHiddenInComposition(element, rootElement, computedStyle)
+		) {
+			// A projected layer with nonuniform or elliptical corners is masked
+			// after projection. A uniform circular clip can paint with the plane.
+			const maskAfterProjection =
+				insetPaint.projected &&
+				!/round [0-9.]+px\)$/.test(precompositing.needsSvgClip);
+			// Rebase the projected plane and its mask together. Rasterizing the
+			// elliptical corners relative to a cropped layer changes edge coverage.
+			// A transform can bring offscreen content back into view, so keep the
+			// full local bounds in that case.
+			const paintRect =
+				maskAfterProjection && totalMatrix.isIdentity
+					? parentRect
+					: precomposeRect;
+			const image = await createInsetDrawable({
+				ownerDocument: element.ownerDocument,
+				maskRect: dimensions,
+				referenceRect: dimensions,
+				precomposeRect: paintRect,
+				width: Math.ceil(paintRect.width * scale),
+				height: Math.ceil(paintRect.height * scale),
+				scale,
+				clipPath: maskAfterProjection ? 'none' : precompositing.needsSvgClip,
+				fill: insetPaint,
+			});
+			const surface = maskAfterProjection
+				? new OffscreenCanvas(image.width, image.height)
+				: null;
+			context.save();
+			try {
+				if (surface) {
+					const projectionContext = surface.getContext('2d');
+					if (!projectionContext)
+						throw new Error('Could not create projected inset surface');
+					projectionContext.drawImage(image, 0, 0);
+					await handleSvgClip({
+						element,
+						resource: precompositing.needsSvgClip,
+						maskRect: dimensions,
+						precomposeRect: paintRect,
+						tempContext: projectionContext,
+						scale,
+					});
+				}
+
+				setTransform({ctx: context, transform: totalMatrix, parentRect, scale});
+				context.drawImage(
+					surface ?? image,
+					paintRect.x - parentRect.x,
+					paintRect.y - parentRect.y,
+					image.width / scale,
+					image.height / scale,
+				);
+			} finally {
+				if (surface) {
+					surface.width = 0;
+					surface.height = 0;
+				}
+
+				context.restore();
+			}
+
+			return {type: 'skip-children'};
+		}
+
 		const is3DPrecomposition = precompositing.needs3DTransformViaWebGL;
 
+		if (
+			is3DPrecomposition &&
+			!needsGroup &&
+			!precompositing.needsMaskImage &&
+			!precompositing.needsFilterPrecompositing &&
+			opacity === 1 &&
+			element instanceof HTMLDivElement &&
+			!element.hasChildNodes() &&
+			!isHiddenInComposition(element, rootElement, computedStyle) &&
+			drawDepthShear({
+				splitAcrossPaint,
+				context,
+				matrix: totalMatrix,
+				rect,
+				style: computedStyle,
+				scale,
+			})
+		) {
+			return {type: 'skip-children'};
+		}
+
 		const fullLayer = getPrecomposedLayerGeometry({
+			dimensions,
 			precomposeRect,
 			totalMatrix,
 			parentRect,
@@ -385,10 +563,11 @@ export const processNode = async ({
 			}
 		}
 
-		if (precompositing.needs3DTransformViaWebGL) {
+		// A viewport-filling plane captured at projected density only needs a translation.
+		if (is3DPrecomposition && !fullLayer.projectedRect) {
 			const t = handle3dTransform({
 				matrix: totalMatrix,
-				sourceRect: precomposeRect,
+				sourceRect: layerRect,
 				tempCanvas: drawable,
 				rectAfterTransforms,
 				internalState,
@@ -419,19 +598,50 @@ export const processNode = async ({
 		}
 
 		const destinationRect = is3DPrecomposition
-			? rectAfterTransforms
+			? (fullLayer.projectedRect ?? rectAfterTransforms)
 			: layer.drawRect;
 		const parentOffsetScale = is3DPrecomposition ? scale : 1;
 
 		const drawPrecomposedCanvas = () => {
+			const left = destinationRect.left - parentRect.x * parentOffsetScale;
+			const top = destinationRect.top - parentRect.y * parentOffsetScale;
+			if (
+				plainOpacity &&
+				needsGroup &&
+				element.childElementCount > 0 &&
+				/Chrome\/|Chromium\//.test(userAgent) &&
+				scale === 1 &&
+				destinationRect.width === drawable.width &&
+				destinationRect.height === drawable.height &&
+				layerPixelWidth === drawable.width &&
+				layerPixelHeight === drawable.height &&
+				drawOpacityGroup(context, drawable, left, top)
+			)
+				return;
+			if (
+				singleFill &&
+				layerPixelWidth === drawable.width &&
+				layerPixelHeight === drawable.height &&
+				drawWebKitOpacityFill(userAgent, {
+					drawable,
+					context,
+					fitted: {
+						left,
+						top,
+						width: destinationRect.width,
+						height: destinationRect.height,
+					},
+				})
+			)
+				return;
 			context.drawImage(
 				drawable,
 				0,
 				0,
 				layerPixelWidth ?? drawable.width,
 				layerPixelHeight ?? drawable.height,
-				destinationRect.left - parentRect.x * parentOffsetScale,
-				destinationRect.top - parentRect.y * parentOffsetScale,
+				left,
+				top,
 				destinationRect.width,
 				destinationRect.height,
 			);
@@ -447,7 +657,19 @@ export const processNode = async ({
 				? setOpacity({ctx: context, opacity})
 				: () => {};
 
-		drawPrecomposedCanvas();
+		// Chrome samples an explicitly scaled layer with finer interpolation
+		// than a layer enlarged by perspective division at the same zoom.
+		if (fullLayer.projectedRect && totalMatrix.m44 === 1) {
+			const quality = context.imageSmoothingQuality;
+			try {
+				context.imageSmoothingQuality = 'medium';
+				drawPrecomposedCanvas();
+			} finally {
+				context.imageSmoothingQuality = quality;
+			}
+		} else {
+			drawPrecomposedCanvas();
+		}
 
 		finishOpacity();
 		context.globalCompositeOperation = previousCompositeOperation;
@@ -473,7 +695,28 @@ export const processNode = async ({
 			: {type: 'skip-children'};
 	}
 
+	// Snap both edges independently, just as for layout boxes. Transformed
+	// fills and scaled exports can have fractional device-pixel coverage.
+	if (
+		(singleFill ||
+			(context.globalAlpha < 1 &&
+				isSingleBackgroundFill(element, computedStyle))) &&
+		!transforms.hasCssTransform &&
+		scale === 1 &&
+		![rect.x, rect.y, rect.width, rect.height].every(Number.isInteger) &&
+		!hasTranslatedBounds(element)
+	) {
+		rect.width = Math.round(rect.right) - Math.round(rect.left);
+		rect.height = Math.round(rect.bottom) - Math.round(rect.top);
+		rect.x = Math.round(rect.x);
+		rect.y = Math.round(rect.y);
+	}
+
+	using _fillOpacity = applyOpacityToFill
+		? {[Symbol.dispose]: setOpacity({ctx: context, opacity})}
+		: null;
 	const {cleanupAfterChildren} = await drawElement({
+		shadowBox,
 		rect,
 		computedStyle,
 		context,
@@ -487,6 +730,24 @@ export const processNode = async ({
 		scale,
 		hidden: isHiddenInComposition(element, rootElement, computedStyle),
 	});
+
+	if (applyOpacityToChild) {
+		const restore = setOpacity({ctx: context, opacity});
+		return {
+			type: 'continue',
+			cleanupAfterChildren: () => {
+				restore();
+				cleanupAfterChildren?.();
+			},
+		};
+	}
+
+	// A leaf has no children to visit. Unwind overflow clips first, since
+	// their saved canvas state includes the reduced globalAlpha.
+	if (applyOpacityToFill) {
+		cleanupAfterChildren?.();
+		return {type: 'skip-children'};
+	}
 
 	if (
 		element instanceof HTMLCanvasElement &&

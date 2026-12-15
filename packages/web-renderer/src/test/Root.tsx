@@ -78,6 +78,7 @@ import {
 import {threeDFlattening} from './fixtures/clipped';
 import {complexNestedSvg} from './fixtures/complex-nested-svg';
 import {deeplyNestedTransform} from './fixtures/deeply-nested-transform';
+import {depthEdges, splitEdges} from './fixtures/depth-edge-cases';
 import {displayNone} from './fixtures/display-none';
 import {filter} from './fixtures/filter';
 import {
@@ -97,6 +98,7 @@ import {
 } from './fixtures/html-in-canvas-frames';
 import {htmlInCanvasResize} from './fixtures/html-in-canvas-resize';
 import {hugeImageTransform} from './fixtures/huge-image-transform';
+import {independentPlane} from './fixtures/independent-plane';
 import {inlineScaleAfterOutline} from './fixtures/inline-scale-after-outline';
 import {inside3dTransform} from './fixtures/inside-3d-transform';
 import {issue6211MaskWheel} from './fixtures/issue-6211-mask-wheel';
@@ -177,14 +179,20 @@ import {outline} from './fixtures/outline';
 import {outlineCaptureBounds} from './fixtures/outline-capture-bounds';
 import {overflowHidden} from './fixtures/overflow-hidden';
 import {overflowHidden3dTransform} from './fixtures/overflow-hidden-3d-transform';
+import {wideFlatPlane} from './fixtures/oversized-flat-plane';
 import {parentRotatedSvg} from './fixtures/parent-rotated-svg';
 import {parentTransformOrigin} from './fixtures/parent-transform-origin';
+import {perspectiveHorizon} from './fixtures/perspective-horizon';
 import {pitchShiftAudio} from './fixtures/pitch-shift-audio';
 import {pixelDensity} from './fixtures/pixel-density';
 import {pixelTransformOrigin} from './fixtures/pixel-transform-origin';
 import {positionedSvg} from './fixtures/positioned-svg';
 import {pr11215SvgFontRepro} from './fixtures/pr-11215-svg-font-repro';
-import {preserve3dAxisAligned, preserve3dRotated} from './fixtures/preserve-3d';
+import {
+	preserve3dAxisAligned,
+	preserve3dRotated,
+	viewportZooms,
+} from './fixtures/preserve-3d';
 import {queuedFrameCapturePreview} from './fixtures/queued-frame-capture';
 import {replacedElementPixelated} from './fixtures/replaced-element-pixelated';
 import {
@@ -198,6 +206,7 @@ import {scaleFixture} from './fixtures/scale';
 import {scalePrecomposeFixture} from './fixtures/scale-precompose';
 import {scaledTranslatedSvg} from './fixtures/scaled-translated-svg';
 import {selfTransformOrigin} from './fixtures/self-transform-origin';
+import {shadowCard} from './fixtures/shadow-card';
 import {simpleRotatedSvg} from './fixtures/simple-rotated-svg';
 import {stackingContextSiblings} from './fixtures/stacking-context-siblings';
 import {styleAttributeCleanupFixture} from './fixtures/style-attribute-cleanup';
@@ -258,6 +267,8 @@ import {
 	svgInactiveTitleModes,
 	svgInactiveTitledFont,
 } from './fixtures/svg-inactive-titled-font';
+import {svgLayoutViewport} from './fixtures/svg-layout-viewport';
+import {svgViewportLengthValues} from './fixtures/svg-layout-viewport-lengths';
 import {
 	svgPreferredFontCarrier,
 	svgPreferredFontModes,
@@ -277,10 +288,15 @@ import {
 } from './fixtures/svg-registered-cdata-font';
 import {svgRootOpacity} from './fixtures/svg-root-opacity';
 import {svgUrlNonzeroViewbox} from './fixtures/svg-url-nonzero-viewbox';
+import {svgViewportMedia} from './fixtures/svg-viewport-media';
 import {svgXmlMetadataModes, svgXmlMetadata} from './fixtures/svg-xml-metadata';
-import {textDecorationLengths} from './fixtures/text-decoration-length';
+import {
+	textDecorationLengths,
+	underlineOffsets,
+} from './fixtures/text-decoration-length';
 import {backgroundClipText} from './fixtures/text/background-clip-text';
 import {backgroundClipText3dTransform} from './fixtures/text/background-clip-text-3d-transform';
+import {captionShadow} from './fixtures/text/caption-shadow';
 import {filterText} from './fixtures/text/filter-text';
 import {fontStretch} from './fixtures/text/font-stretch';
 import {fontStyle} from './fixtures/text/font-style';
@@ -455,6 +471,9 @@ export const Root: React.FC = () => {
 			<Composition {...svgFullSourceUrlContainFractional} />
 			<Composition {...svgFullSourceBlobContainFractional} />
 			<Composition {...svgPreserveAspectRatioNone} />
+			<Composition {...svgLayoutViewport} />
+			<Composition {...svgViewportLengthValues} />
+			<Composition {...svgViewportMedia} />
 			<Composition {...flexPositionedScaled} />
 			<Composition {...displayNone} />
 			<Composition {...scaleFixture} />
@@ -520,6 +539,7 @@ export const Root: React.FC = () => {
 			<Composition {...outline} />
 			<Composition {...outlineCaptureBounds} />
 			<Composition {...inlineScaleAfterOutline} />
+			<Composition {...shadowCard} />
 			<Composition {...boxShadow} />
 			<Folder name="Filter">
 				<Composition {...filter} />
@@ -571,6 +591,7 @@ export const Root: React.FC = () => {
 				<Composition {...webkitTextStroke} />
 				<Composition {...backgroundClipText} />
 				<Composition {...backgroundClipText3dTransform} />
+				<Composition {...captionShadow} />
 				<Composition {...textShadow} />
 				<Composition {...textShadowScale} />
 				<Composition {...whiteSpaceCollapsing} />
@@ -595,9 +616,17 @@ export const Root: React.FC = () => {
 				<Composition {...deeplyNestedTransform} />
 				<Composition {...manyLayers} />
 				<Composition {...threeDFlattening} />
+				<Composition {...independentPlane} />
 				<Composition {...largePreserve3DContext} />
+				<Composition {...perspectiveHorizon} />
+				<Composition {...wideFlatPlane} />
 				<Composition {...preserve3dAxisAligned} />
+				<Composition {...depthEdges} />
+				<Composition {...splitEdges} />
 				<Composition {...preserve3dRotated} />
+				{viewportZooms.map((scene) => (
+					<Composition key={scene.id} {...scene} />
+				))}
 				<Composition {...issue7050Repro} />
 				<Composition {...issue7050Minimal} />
 				<Composition {...issue6211MaskWheel} />
@@ -651,6 +680,7 @@ export const Root: React.FC = () => {
 				<Composition {...issue8650LottieControlChars} />
 			</Folder>
 			<Folder name="Text-decoration-lengths">
+				<Composition {...underlineOffsets} />
 				{textDecorationLengths
 					.flatMap(({fixture, reference}) => [fixture, reference])
 					.map((fixture) => (

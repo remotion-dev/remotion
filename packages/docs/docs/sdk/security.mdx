@@ -70,7 +70,9 @@ In both setups, requests from project code to your API carry no credentials of t
 
 ## Example: `template-sdk-starter`
 
-[`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) loads the preview into a sandboxed iframe by default. With the `PREVIEW_ORIGIN` environment variable, it loads the preview from another origin. The storage of the editor holds the projects of the user and the API key that the user enters in the AI agent panel. The code of an opened project can read neither.
+[`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) loads the preview into a sandboxed iframe by default. With the `PREVIEW_ORIGIN` environment variable, it loads the preview from another origin. In both cases, project code cannot read other projects from the editor's storage.
+
+The Next.js app keeps the AI agent API key in an `HttpOnly` cookie. A server route accepts only same-origin requests and adds the key to requests to the model provider. A static export has no server, so it stores the key in the editor's `localStorage`, which the isolated preview cannot read.
 
 ## Dependencies
 

@@ -52,6 +52,7 @@ const getTextOverflowForLineHeight = (
 
 export const getBiggestBoundingClientRect = (
 	element: HTMLElement | SVGElement,
+	scope: 'root' | 'subtree',
 	includePaintOutsets = true,
 	includeDescendantFilters = false,
 ) => {
@@ -60,6 +61,7 @@ export const getBiggestBoundingClientRect = (
 		NodeFilter.SHOW_ELEMENT,
 	);
 	const range = document.createRange();
+	const filteredSubtrees = includeDescendantFilters ? new Set<Element>() : null;
 	let mostLeft = Infinity;
 	let mostTop = Infinity;
 	let mostRight = -Infinity;
@@ -139,9 +141,16 @@ export const getBiggestBoundingClientRect = (
 		}
 
 		const filterOutsets = {left: 0, right: 0, top: 0, bottom: 0};
-		// Clip reference bounds need descendant filters independently of outline,
-		// shadow and text padding. Existing layout-only callers do not opt in.
-		if (includeDescendantFilters && treeWalker.currentNode !== element) {
+		// The walker visits parents first. Only build the transform chain for
+		// elements affected by a filter below the capture root.
+		if (
+			filteredSubtrees &&
+			currentElement !== element &&
+			(computedStyle.filter !== 'none' ||
+				(currentElement.parentElement &&
+					filteredSubtrees.has(currentElement.parentElement)))
+		) {
+			filteredSubtrees.add(currentElement);
 			const ancestors: Element[] = [];
 			for (
 				let ancestor = treeWalker.currentNode as Element;
@@ -213,6 +222,8 @@ export const getBiggestBoundingClientRect = (
 				textOverflow.bottom +
 				filterOutsets.bottom,
 		);
+
+		if (scope === 'root') break;
 
 		if (computedStyle.overflow === 'hidden') {
 			if (!skipToNextNonDescendant(treeWalker)) {
