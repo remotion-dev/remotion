@@ -68,6 +68,7 @@ export const createsStackingContext = (element: Element) => {
 // https://drafts.csswg.org/css-transforms-2/#grouping-property-values
 export const preserves3d = (style: CSSStyleDeclaration) =>
 	style.transformStyle === 'preserve-3d' &&
+	style.display !== 'contents' &&
 	style.overflow === 'visible' &&
 	parseFloat(style.opacity) === 1 &&
 	style.filter === 'none' &&

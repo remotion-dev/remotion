@@ -7,6 +7,19 @@ import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {preserves3d} from './isolation';
 import {parseUrlFunction} from './mask-image';
 
+const hasPreserve3dParent = (element: Element) => {
+	for (
+		let parent = element.parentElement;
+		parent;
+		parent = parent.parentElement
+	) {
+		const style = getComputedStyle(parent);
+		if (style.display !== 'contents') return preserves3d(style);
+	}
+
+	return false;
+};
+
 export const drawBackground = async ({
 	hasCssTransform,
 	backgroundImage,
@@ -232,8 +245,7 @@ export const drawBackground = async ({
 			backgroundImage === 'none' &&
 			contextToDraw === context &&
 			backgroundColor.startsWith('rgba(') &&
-			element.parentElement &&
-			preserves3d(getComputedStyle(element.parentElement))
+			hasPreserve3dParent(element)
 		) {
 			// Composited planes blend premultiplied pixels. A direct fill rounds
 			// translucent channels differently when layers overlap.
