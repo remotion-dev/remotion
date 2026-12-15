@@ -16,7 +16,7 @@ export const getPrecomposeRectForFilter = ({
 	filter: string;
 }): DOMRect => {
 	// Use getBiggestBoundingClientRect to include all children that may overflow
-	const elementRect = getBiggestBoundingClientRect(element);
+	const elementRect = getBiggestBoundingClientRect(element, 'subtree');
 	const expansion = parseFilterOutsets(filter);
 	const bounds = element.getBoundingClientRect();
 	const geometry = getSvgFilterGeometry({
