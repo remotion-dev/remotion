@@ -444,3 +444,78 @@ export const viewportSelectors = {
 		</AbsoluteFill>
 	),
 } as const;
+
+export const queriedVisibility = {
+	...templateVisibility,
+	id: 'queried-visibility',
+	component: () => (
+		<AbsoluteFill
+			style={{
+				backgroundColor: 'white',
+				containerType: 'inline-size',
+				containerName: 'icons',
+			}}
+		>
+			<style>
+				{
+					'.query-root {visibility:hidden} @container icons (min-width: 1000px) { .query-inactive {visibility:hidden !important} } @container icons (min-width: 60px) { .query-active {visibility:hidden !important} }'
+				}
+			</style>
+			<svg width={96} height={96} className="query-root">
+				<defs visibility="visible">
+					{['active', 'inactive'].map((name) => (
+						<rect
+							key={name}
+							id={'query-' + name}
+							className={'query-' + name}
+							width={24}
+							height={24}
+							fill="green"
+							style={{
+								visibility:
+									'var(--show,hidden)' as React.CSSProperties['visibility'],
+							}}
+						/>
+					))}
+				</defs>
+				<use
+					href="#query-inactive"
+					style={{'--show': 'visible'} as React.CSSProperties}
+				/>
+				<use
+					href="#query-active"
+					x={48}
+					style={{'--show': 'visible'} as React.CSSProperties}
+				/>
+			</svg>
+		</AbsoluteFill>
+	),
+} as const;
+
+export const liveVisibility = {
+	...templateVisibility,
+	id: 'live-visibility',
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<style>{'.live-root {visibility:hidden}'}</style>
+			<svg width={96} height={96} className="live-root">
+				<style
+					ref={(node) => {
+						if (node?.sheet && node.sheet.cssRules.length === 0)
+							node.sheet.insertRule('.live-reveal {visibility:visible}');
+					}}
+				/>
+				<defs visibility="visible">
+					<rect
+						id="live-box"
+						className="live-reveal"
+						width={24}
+						height={24}
+						fill="blue"
+					/>
+				</defs>
+				<use href="#live-box" />
+			</svg>
+		</AbsoluteFill>
+	),
+} as const;

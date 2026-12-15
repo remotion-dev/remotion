@@ -130,6 +130,42 @@ const collectVisibilitySelectors = (
 	}
 };
 
+// Container queries depend on the matched element's ancestors. Ask the
+// browser to evaluate the same nested conditions without changing visibility.
+const matchesContainers = (element: Element, rule: CSSStyleRule) => {
+	const view = element.ownerDocument.defaultView!;
+	if (!view.CSSContainerRule) return true;
+	let query = '';
+	for (let parent = rule.parentRule; parent; parent = parent.parentRule) {
+		if (parent instanceof view.CSSContainerRule) {
+			query =
+				'@container ' +
+				parent.conditionText +
+				' {' +
+				(query || 'svg * { --remotion-container-match: 1 }') +
+				'}';
+		}
+	}
+
+	if (!query) return true;
+	const root = element.getRootNode();
+	if (!(root instanceof Document || root instanceof ShadowRoot)) return false;
+	const sheet = new view.CSSStyleSheet();
+	sheet.replaceSync('svg * { --remotion-container-match: 0 }' + query);
+	const previous = [...root.adoptedStyleSheets];
+	root.adoptedStyleSheets = [...previous, sheet];
+	try {
+		return (
+			view
+				.getComputedStyle(element)
+				.getPropertyValue('--remotion-container-match')
+				.trim() === '1'
+		);
+	} finally {
+		root.adoptedStyleSheets = previous;
+	}
+};
+
 const matchesVisibility = (
 	selectors: CSSStyleRule[],
 	element: Element,
@@ -147,7 +183,9 @@ const matchesVisibility = (
 			return false;
 
 		try {
-			return element.matches(rule.selectorText);
+			return (
+				element.matches(rule.selectorText) && matchesContainers(element, rule)
+			);
 		} catch (error) {
 			// Namespace prefixes in a stylesheet are unavailable to matches().
 			if (!(error instanceof DOMException && error.name === 'SyntaxError'))
@@ -310,10 +348,16 @@ const serializeDrawable = (
 	const hasDisabledStyles = styles.some((style) => style.sheet?.disabled);
 	// External stylesheet rules disappear when the SVG becomes an image.
 	// Preserve resolved font selection without mutating mounted text elements.
+	// insertRule() and deleteRule() change CSSOM without updating textContent.
+	const carryLiveRules =
+		referencedTemplates.size > 0 &&
+		styles.length > 0 &&
+		Boolean(visibility?.has(svg));
 	const svgForSerialization =
 		textStyles.length === 0 &&
 		embeddedFontStyle === null &&
 		!hasDisabledStyles &&
+		!carryLiveRules &&
 		!hasRepairedStyles &&
 		visibilityOverrides.size === 0
 			? svg
@@ -394,9 +438,9 @@ const serializeDrawable = (
 				).filter((index) => index !== null)
 			: [fontStyleIndex];
 
-	if (embeddedFontStyle) {
+	if (embeddedFontStyle || carryLiveRules) {
 		const clonedStyles = svgForSerialization.querySelectorAll('style');
-		for (const index of fontCarriers) {
+		for (const index of carryLiveRules ? styles.keys() : fontCarriers) {
 			const carrier = styles[index];
 			if (carrier?.sheet && !carrier.sheet.disabled) {
 				clonedStyles[index].textContent =

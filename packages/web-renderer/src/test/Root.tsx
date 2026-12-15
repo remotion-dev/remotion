@@ -203,6 +203,8 @@ import {stackingContextSiblings} from './fixtures/stacking-context-siblings';
 import {styleAttributeCleanupFixture} from './fixtures/style-attribute-cleanup';
 import {
 	stylesheetVisibility,
+	queriedVisibility,
+	liveVisibility,
 	winningVisibility,
 	viewportSelectors,
 	relativeViewport,
@@ -484,6 +486,8 @@ export const Root: React.FC = () => {
 			<Composition {...backgroundColor} />
 			<Composition {...backgroundBlendMode} />
 			<Composition {...stylesheetVisibility} />
+			<Composition {...queriedVisibility} />
+			<Composition {...liveVisibility} />
 			<Composition {...winningVisibility} />
 			<Composition {...viewportSelectors} />
 			<Composition {...relativeViewport} />

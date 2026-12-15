@@ -2,6 +2,8 @@ import {expect, test} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {
+	queriedVisibility,
+	liveVisibility,
 	winningVisibility,
 	viewportSelectors,
 	importedVisibility,
@@ -19,6 +21,8 @@ import {
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
 test.for([
+	queriedVisibility,
+	liveVisibility,
 	winningVisibility,
 	viewportSelectors,
 	importedVisibility,
