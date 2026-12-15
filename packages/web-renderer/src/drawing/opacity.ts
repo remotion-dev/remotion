@@ -13,9 +13,7 @@ export const setOpacity = ({
 	};
 };
 
-// For one solid fill, applying opacity to the paint avoids quantizing a
-// temporary image before blending it with the destination.
-export const canApplyOpacityToFill = (
+export const isSingleBackgroundFill = (
 	element: Element,
 	style: CSSStyleDeclaration,
 ) =>
@@ -29,9 +27,4 @@ export const canApplyOpacityToFill = (
 	style.outlineStyle === 'none' &&
 	style.clipPath === 'none' &&
 	style.backdropFilter === 'none' &&
-	style.willChange === 'auto' &&
-	// Firefox rounds the image composite like native CSS and a direct fill
-	// differently. Only use direct fills on the tested Chromium path.
-	/Chrome\/|Chromium\//.test(
-		element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-	);
+	style.willChange === 'auto';

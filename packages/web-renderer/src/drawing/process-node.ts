@@ -33,7 +33,7 @@ import {
 	handleSvgClip,
 } from './handle-mask';
 import {preserves3d} from './isolation';
-import {canApplyOpacityToFill, setOpacity} from './opacity';
+import {isSingleBackgroundFill, setOpacity} from './opacity';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {setTransform} from './transform';
@@ -158,16 +158,24 @@ export const processNode = async ({
 		dimensions.height,
 	);
 
-	const applyOpacityToFill =
+	const singleFill =
 		opacity < 1 &&
-		precompositing.needsIsolation &&
 		!precompositing.needsMaskImage &&
 		!precompositing.needsSvgClip &&
 		!precompositing.needsFilterPrecompositing &&
 		!precompositing.needsBlendMode &&
 		totalMatrix.isIdentity &&
 		totalMatrix.is2D &&
-		canApplyOpacityToFill(element, computedStyle);
+		isSingleBackgroundFill(element, computedStyle);
+	// Chromium rounds a solid CSS fill like a direct canvas paint. Firefox
+	// instead matches the image composite. The inner layer must not apply
+	// opacity a second time.
+	const applyOpacityToFill =
+		singleFill &&
+		precompositing.needsIsolation &&
+		/Chrome\/|Chromium\//.test(
+			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		);
 
 	if (precompositing.needsPrecompositing && !applyOpacityToFill) {
 		// A singular 2D transform collapses the whole layer, even when its
@@ -486,7 +494,7 @@ export const processNode = async ({
 
 	// Snap both edges independently, just as for layout boxes. Transformed
 	// fills and scaled exports can have fractional device-pixel coverage.
-	if (applyOpacityToFill && !transforms.hasCssTransform && scale === 1) {
+	if (singleFill && !transforms.hasCssTransform && scale === 1) {
 		rect.width = Math.round(rect.right) - Math.round(rect.left);
 		rect.height = Math.round(rect.bottom) - Math.round(rect.top);
 		rect.x = Math.round(rect.x);
