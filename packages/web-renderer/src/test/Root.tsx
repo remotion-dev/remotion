@@ -320,6 +320,7 @@ import {transitionClockWipe} from './fixtures/transition-clock-wipe';
 import {transitionIris} from './fixtures/transition-iris';
 import {transitionWipe} from './fixtures/transition-wipe';
 import {unwrapped} from './fixtures/unwrapped';
+import {verticalCaption} from './fixtures/vertical-caption';
 import {whiteSpaceCollapsing} from './fixtures/whitespace-collapsing';
 import {whiteSpaceCollapsing2} from './fixtures/whitespace-collapsing-2';
 
@@ -573,6 +574,7 @@ export const Root: React.FC = () => {
 				<Composition {...backgroundClipText3dTransform} />
 				<Composition {...textShadow} />
 				<Composition {...textShadowScale} />
+				<Composition {...verticalCaption} />
 				<Composition {...whiteSpaceCollapsing} />
 				<Composition {...whiteSpaceCollapsing2} />
 				<Composition {...filterText} />

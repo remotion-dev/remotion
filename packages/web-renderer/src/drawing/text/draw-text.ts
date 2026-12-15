@@ -3,6 +3,7 @@ import {Internals} from 'remotion';
 import type {DrawFn} from '../drawn-fn';
 import {setFilter} from '../filter';
 import {applyTextTransform} from './apply-text-transform';
+import {drawVerticalText} from './draw-vertical-text';
 import {ellipsizePlainSingleLine, findWords} from './find-line-breaks.text';
 import {getCanvasFontStretch} from './get-canvas-font-stretch';
 import {parsePaintOrder} from './parse-paint-order';
@@ -44,13 +45,26 @@ export const drawText = ({
 		} = computedStyle;
 		const isVertical = writingMode !== 'horizontal-tb';
 		if (isVertical) {
+			const block = span.parentElement;
+			// Recreating individual runs at their shared block origin would overlap siblings.
+			if (
+				!onlyBackgroundClipText &&
+				block &&
+				block.childNodes.length === 1 &&
+				['block', 'inline-block', 'flow-root'].includes(
+					getComputedStyle(block).display,
+				)
+			) {
+				return drawVerticalText({block, span, parentRect, contextToDraw});
+			}
+
 			// TODO: Only warn once per render.
 			Internals.Log.warn(
 				{
 					logLevel,
 					tag: '@remotion/web-renderer',
 				},
-				'Detected "writing-mode" CSS property. Vertical text is not yet supported in @remotion/web-renderer',
+				'Vertical text requires a standalone text block without background-clip: text in @remotion/web-renderer',
 			);
 			return;
 		}
