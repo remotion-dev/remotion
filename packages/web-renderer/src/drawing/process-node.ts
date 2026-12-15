@@ -33,7 +33,11 @@ import {
 	handleSvgClip,
 } from './handle-mask';
 import {preserves3d} from './isolation';
-import {isSingleBackgroundFill, setOpacity} from './opacity';
+import {
+	hasTranslatedBounds,
+	isSingleBackgroundFill,
+	setOpacity,
+} from './opacity';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {setTransform} from './transform';
@@ -164,7 +168,10 @@ export const processNode = async ({
 		!precompositing.needsSvgClip &&
 		!precompositing.needsFilterPrecompositing &&
 		!precompositing.needsBlendMode &&
-		totalMatrix.isIdentity &&
+		totalMatrix.a === 1 &&
+		totalMatrix.d === 1 &&
+		totalMatrix.b === 0 &&
+		totalMatrix.c === 0 &&
 		totalMatrix.is2D &&
 		isSingleBackgroundFill(element, computedStyle);
 	// Chromium rounds a solid CSS fill like a direct canvas paint. Firefox
@@ -494,7 +501,13 @@ export const processNode = async ({
 
 	// Snap both edges independently, just as for layout boxes. Transformed
 	// fills and scaled exports can have fractional device-pixel coverage.
-	if (singleFill && !transforms.hasCssTransform && scale === 1) {
+	if (
+		singleFill &&
+		!transforms.hasCssTransform &&
+		scale === 1 &&
+		![rect.x, rect.y, rect.width, rect.height].every(Number.isInteger) &&
+		!hasTranslatedBounds(element)
+	) {
 		rect.width = Math.round(rect.right) - Math.round(rect.left);
 		rect.height = Math.round(rect.bottom) - Math.round(rect.top);
 		rect.x = Math.round(rect.x);

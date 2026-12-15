@@ -169,3 +169,40 @@ export const outlinedFill = {
 		</AbsoluteFill>
 	),
 } as const;
+
+const translatedBox = {
+	position: 'absolute',
+	top: 8,
+	width: 32,
+	height: 32,
+	backgroundColor: 'blue',
+	opacity: 0.4,
+} as const;
+export const translatedOpacity = {
+	id: 'translated-opacity',
+	width: 240,
+	height: 48,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<div style={{...translatedBox, left: 8.6}} />
+			<div style={{...translatedBox, left: 56, translate: '0.6px 0'}} />
+			<div style={{position: 'absolute', left: 104, translate: '0 0.6px'}}>
+				<div style={translatedBox} />
+			</div>
+			<div
+				style={{...translatedBox, left: 152, transform: 'translateX(0.6px)'}}
+			/>
+			<div
+				style={{
+					position: 'absolute',
+					left: 200,
+					transform: 'translateY(0.6px)',
+				}}
+			>
+				<div style={translatedBox} />
+			</div>
+		</AbsoluteFill>
+	),
+} as const;
