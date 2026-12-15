@@ -410,10 +410,20 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
             unit="X"
             step={field.step ?? 1}
             onCommit={(x) =>
-              commit(serializeEditorTranslate([x ?? 0, current.y, null], 2))
+              commit(
+                serializeEditorTranslate({
+                  translate: [x ?? 0, current.y, null],
+                  decimalPlaces: 2,
+                }),
+              )
             }
             onLiveChange={(x) =>
-              preview(serializeEditorTranslate([x, current.y, null], 2))
+              preview(
+                serializeEditorTranslate({
+                  translate: [x, current.y, null],
+                  decimalPlaces: 2,
+                }),
+              )
             }
             onCancel={onCancelPreview}
           />
@@ -423,10 +433,20 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
             unit="Y"
             step={field.step ?? 1}
             onCommit={(y) =>
-              commit(serializeEditorTranslate([current.x, y ?? 0, null], 2))
+              commit(
+                serializeEditorTranslate({
+                  translate: [current.x, y ?? 0, null],
+                  decimalPlaces: 2,
+                }),
+              )
             }
             onLiveChange={(y) =>
-              preview(serializeEditorTranslate([current.x, y, null], 2))
+              preview(
+                serializeEditorTranslate({
+                  translate: [current.x, y, null],
+                  decimalPlaces: 2,
+                }),
+              )
             }
             onCancel={onCancelPreview}
           />
@@ -501,8 +521,19 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
             }
             unit="°"
             step={field.step ?? 1}
-            onCommit={(value) => commit(serializeEditorRotation(value ?? 0, 2))}
-            onLiveChange={(value) => preview(serializeEditorRotation(value, 2))}
+            onCommit={(value) =>
+              commit(
+                serializeEditorRotation({
+                  degrees: value ?? 0,
+                  decimalPlaces: 2,
+                }),
+              )
+            }
+            onLiveChange={(value) =>
+              preview(
+                serializeEditorRotation({ degrees: value, decimalPlaces: 2 }),
+              )
+            }
             onCancel={onCancelPreview}
           />
         </FieldRow>

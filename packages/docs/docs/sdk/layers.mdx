@@ -87,7 +87,7 @@ Several layers can come from one JSX element, for example from a `.map()` loop. 
 
 ## Which actions a layer allows
 
-[`getEditorSequenceActions()`](/docs/sdk/get-editor-sequence-actions) reports whether a layer can be moved in time, trimmed, duplicated, deleted and reordered.
+[`getEditorSequenceActions()`](/docs/sdk/get-editor-sequence-actions) reports whether a layer can be moved in time, trimmed, duplicated, deleted, reordered and split.
 
 ```ts twoslash title="layer-actions.ts"
 // @moduleResolution: bundler
@@ -98,7 +98,7 @@ declare const propStatuses: Record<string, CanUpdateSequencePropSource> | null;
 // ---cut---
 import {getEditorSequenceActions} from '@remotion/sdk';
 
-const {canMove, canTrimStart, canTrimEnd} = getEditorSequenceActions({track, propStatuses});
+const {canMove, canTrimStart, canTrimEnd, canSplit} = getEditorSequenceActions({track, propStatuses});
 ```
 
 Other conditions are read from the track:

@@ -69,7 +69,7 @@ export const getCanvasSelectableOutlines = ({
 			const nodePathInfo =
 				resolveSequenceNodePathInfo === null
 					? track.nodePathInfo
-					: resolveSequenceNodePathInfo(track, index);
+					: resolveSequenceNodePathInfo({track, index});
 			if (nodePathInfo === null || nodePathInfo.auxiliaryKeys.length !== 0) {
 				return [];
 			}

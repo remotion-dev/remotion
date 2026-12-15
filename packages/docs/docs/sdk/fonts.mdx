@@ -59,9 +59,13 @@ export const previewFont = async (font: Font) => {
     })
     .waitUntilDone();
 
-  controller.optimisticValues.set(track.nodePathInfo, 'style.fontFamily', {
-    type: 'static',
-    value: font.fontFamily,
+  controller.optimisticValues.set({
+    nodePathInfo: track.nodePathInfo,
+    key: 'style.fontFamily',
+    value: {
+      type: 'static',
+      value: font.fontFamily,
+    },
   });
 };
 ```

@@ -55,7 +55,11 @@ export const setKeyframeOpacity = async (value: number) => {
 
   const optimisticValue = getEditorKeyframeChangeOptimisticValue({propStatus, change});
   if (optimisticValue !== null) {
-    controller.optimisticValues.set(change.nodePathInfo, change.key, optimisticValue);
+    controller.optimisticValues.set({
+      nodePathInfo: change.nodePathInfo,
+      key: change.key,
+      value: optimisticValue,
+    });
   }
 
   try {
