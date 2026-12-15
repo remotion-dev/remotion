@@ -407,17 +407,29 @@ const getCachedCssFontFaces = (document: Document) => {
 	return faces;
 };
 
-const getEmbeddedFontStyle = (
-	owner: Document,
-	textElements: Set<Element>,
-	textSources: Iterable<SVGElement> | null,
+export const getEmbeddedFontStyleForSvg = (
+	svg: SVGSVGElement,
+	textSources: Iterable<SVGElement | HTMLElement> | null,
 ): EmbeddedFontStyle | null => {
+	const textElements = new Set<Element>();
+	for (const source of textSources ?? [svg]) {
+		if (
+			source instanceof HTMLElement ||
+			source.matches('text, tspan, textPath, foreignObject')
+		)
+			textElements.add(source);
+		for (const element of source.querySelectorAll('text, foreignObject')) {
+			if (element.namespaceURI === 'http://www.w3.org/2000/svg')
+				textElements.add(element);
+		}
+	}
+
 	if (textElements.size === 0) {
 		return null;
 	}
 
 	const availableFamilies = new Set(
-		Array.from(owner.fonts, (face) => normalizeFamily(face.family)),
+		Array.from(svg.ownerDocument.fonts, (face) => normalizeFamily(face.family)),
 	);
 	const registeredFonts = NoReactInternals.getRegisteredFontFaces().map(
 		(font, index): EmbeddableFontFace => ({
@@ -430,7 +442,7 @@ const getEmbeddedFontStyle = (
 	// through the FontFace API (registered fonts) after them.
 	let fonts: EmbeddableFontFace[] | null = null;
 	const getFamilyFonts = (normalizedFamily: string) => {
-		fonts ??= [...getCachedCssFontFaces(owner), ...registeredFonts];
+		fonts ??= [...getCachedCssFontFaces(svg.ownerDocument), ...registeredFonts];
 		return fonts.filter(
 			(font) => normalizeFamily(font.fontFamily) === normalizedFamily,
 		);
@@ -485,7 +497,7 @@ const getEmbeddedFontStyle = (
 	}
 
 	for (const textElement of textElements) {
-		const textNodeWalker = owner.createTreeWalker(
+		const textNodeWalker = svg.ownerDocument.createTreeWalker(
 			textElement,
 			NodeFilter.SHOW_TEXT | NodeFilter.SHOW_CDATA_SECTION,
 		);
@@ -500,7 +512,9 @@ const getEmbeddedFontStyle = (
 				textNodeWalker.currentNode.parentElement ?? textElement;
 			const computedStyle =
 				computedStyleByElement.get(parentElement) ??
-				(owner.defaultView ?? window).getComputedStyle(parentElement);
+				(svg.ownerDocument.defaultView ?? window).getComputedStyle(
+					parentElement,
+				);
 			computedStyleByElement.set(parentElement, computedStyle);
 			collectFonts(text, computedStyle);
 		}
@@ -527,26 +541,6 @@ const getEmbeddedFontStyle = (
 	styleByFontFaceSet.set(cacheKey, embeddedStyle);
 	return embeddedStyle;
 };
-
-export const getEmbeddedFontStyleForSvg = (
-	svg: SVGSVGElement,
-	textSources: Iterable<SVGElement> | null,
-): EmbeddedFontStyle | null => {
-	const textElements = new Set<Element>();
-	for (const source of textSources ?? [svg]) {
-		if (source.matches('text, tspan, textPath, foreignObject'))
-			textElements.add(source);
-		for (const element of source.querySelectorAll('text, foreignObject')) {
-			if (element.namespaceURI === 'http://www.w3.org/2000/svg')
-				textElements.add(element);
-		}
-	}
-
-	return getEmbeddedFontStyle(svg.ownerDocument, textElements, textSources);
-};
-
-export const getEmbeddedFontStyleForSpan = (span: HTMLSpanElement) =>
-	getEmbeddedFontStyle(span.ownerDocument, new Set([span]), null);
 
 // Reuse an authored CSS stylesheet when carrying font definitions.
 export const insertFontStyleInSvg = (

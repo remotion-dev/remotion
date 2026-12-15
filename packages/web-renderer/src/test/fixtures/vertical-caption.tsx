@@ -50,6 +50,58 @@ const verticalTextCases = [
 const Caption = () => {
 	const frame = useCurrentFrame();
 	const entry = verticalTextCases[frame % verticalTextCases.length];
+	if (frame >= 16) {
+		const decorated = frame < 20;
+		const clipped = frame >= 20 && frame < 24;
+		return (
+			<AbsoluteFill style={{background: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 30,
+						top: 20,
+						width: 140,
+						height: 160,
+						writingMode: entry.writingMode,
+						textDecoration: decorated
+							? 'underline 2px solid #df3800'
+							: undefined,
+					}}
+				>
+					<div
+						style={{
+							width: 110,
+							height: clipped ? 84 : 152,
+							fontFamily: 'Arial',
+							fontSize: 24,
+							lineHeight: '32px',
+							textOrientation: entry.textOrientation,
+							...(clipped
+								? {
+										overflow: 'hidden',
+										whiteSpace: 'nowrap',
+										textOverflow: 'ellipsis',
+									}
+								: {}),
+							color: '#14293b',
+						}}
+					>
+						{decorated ? (
+							'Video'
+						) : clipped ? (
+							'Long caption in motion'
+						) : (
+							<>
+								Go <strong style={{color: 'red'}}>live</strong>{' '}
+								<span style={{fontSize: 18, color: 'blue'}}>today</span>
+							</>
+						)}
+					</div>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	return (
 		<AbsoluteFill style={{backgroundColor: 'white'}}>
 			<div
@@ -90,6 +142,6 @@ export const verticalCaption = {
 	width: 220,
 	height: 240,
 	fps: 30,
-	durationInFrames: 16,
+	durationInFrames: 28,
 	component: Caption,
 } as const;

@@ -3,10 +3,11 @@ import type {TransformStyleCache} from './drawing/calculate-transforms';
 import {drawDomElement} from './drawing/draw-dom-element';
 import type {ProcessNodeReturnValue} from './drawing/process-node';
 import {processNode} from './drawing/process-node';
+import {drawVerticalText} from './drawing/text/draw-vertical-text';
 import {handleTextNode} from './drawing/text/handle-text-node';
 import type {InternalState} from './internal-state';
 
-export const walkOverNode = ({
+export const walkOverNode = async ({
 	node,
 	context,
 	logLevel,
@@ -32,10 +33,31 @@ export const walkOverNode = ({
 	isolatedElements: WeakSet<Element>;
 }): Promise<ProcessNodeReturnValue> => {
 	if (node instanceof HTMLElement || node instanceof SVGElement) {
-		return processNode({
+		const draw = drawDomElement(node);
+		let paintedText = false;
+		const result = await processNode({
 			element: node,
 			context,
-			draw: drawDomElement(node),
+			draw: async (args) => {
+				await draw(args);
+				if (
+					node instanceof HTMLElement &&
+					node.hasChildNodes() &&
+					!node.matches('canvas,video,audio,iframe,object,select,textarea') &&
+					!onlyBackgroundClipText &&
+					args.computedStyle.writingMode !== 'horizontal-tb' &&
+					args.computedStyle.backgroundClip !== 'text' &&
+					['block', 'inline-block', 'flow-root'].includes(
+						args.computedStyle.display,
+					)
+				) {
+					paintedText = await drawVerticalText({
+						block: node,
+						parentRect,
+						contextToDraw: args.contextToDraw,
+					});
+				}
+			},
 			logLevel,
 			parentRect,
 			internalState,
@@ -45,6 +67,12 @@ export const walkOverNode = ({
 			transformStyleCache,
 			isolatedElements,
 		});
+		if (paintedText && result.type === 'continue') {
+			result.cleanupAfterChildren?.();
+			return {type: 'skip-children'};
+		}
+
+		return result;
 	}
 
 	if (node instanceof Text) {

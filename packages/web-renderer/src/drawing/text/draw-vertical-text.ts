@@ -1,4 +1,5 @@
-import {getEmbeddedFontStyleForSpan} from '../embed-registered-fonts-in-svg';
+import {getEmbeddedFontStyleForSvg} from '../embed-registered-fonts-in-svg';
+import {withScaffoldVisible} from '../with-scaffold-visible';
 import {parseTextShadow} from './parse-text-shadow';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
@@ -48,31 +49,63 @@ const textProperties = [
 	'-webkit-text-stroke',
 ] as const;
 
-const images = new WeakMap<
-	HTMLElement,
-	{markup: string; image: HTMLImageElement}
->();
-// Canvas fillText has no vertical shaping mode. Use the browser's CSS layout
-// for the text alone, leaving the block background and transforms to the composer.
-export const drawVerticalText = async ({
-	block,
-	span,
-	parentRect,
-	contextToDraw,
-}: {
-	block: HTMLElement;
-	span: HTMLSpanElement;
-	parentRect: DOMRect;
-	contextToDraw: OffscreenCanvasRenderingContext2D;
-}): Promise<void> => {
-	const style = getComputedStyle(block);
-	const rect = block.getBoundingClientRect();
-	const range = span.ownerDocument.createRange();
-	range.selectNodeContents(span);
-	const bounds = range.getBoundingClientRect();
-	if (!bounds.width || !bounds.height) return;
-	// Include glyph overhangs and shadows. Keep an integer image origin while
-	// preserving the fractional position of the text within it.
+const copyTypography = (target: HTMLElement, style: CSSStyleDeclaration) => {
+	for (const property of textProperties)
+		target.style.setProperty(property, style.getPropertyValue(property));
+};
+
+// Keep inline runs in one formatting context. Build new inert elements and
+// leave replaced content, positioned descendants and effects to the walker.
+const copyRuns = (source: HTMLElement, target: HTMLElement): boolean => {
+	for (const child of source.childNodes) {
+		if (child instanceof Text) {
+			target.append(child.data);
+			continue;
+		}
+
+		if (child instanceof Comment) continue;
+		if (
+			!(child instanceof HTMLElement) ||
+			!child.matches('br,span,strong,em,b,i,s,u,small,sub,sup,mark')
+		)
+			return false;
+		const style = getComputedStyle(child);
+		if (style.display === 'none') continue;
+		if (
+			style.display !== 'inline' ||
+			style.position !== 'static' ||
+			style.backgroundImage !== 'none' ||
+			style.filter !== 'none' ||
+			style.mixBlendMode !== 'normal' ||
+			style.maskImage !== 'none' ||
+			style.clipPath !== 'none' ||
+			style.boxShadow !== 'none'
+		)
+			return false;
+		const run = target.ownerDocument.createElement(
+			child.localName === 'br' ? 'br' : 'span',
+		);
+		copyTypography(run, style);
+		for (const property of [
+			'vertical-align',
+			'background-color',
+			'border',
+			'border-radius',
+			'margin',
+			'padding',
+			'opacity',
+			'visibility',
+		])
+			run.style.setProperty(property, style.getPropertyValue(property));
+		if (child.lang) run.lang = child.lang;
+		if (!copyRuns(child, run)) return false;
+		target.append(run);
+	}
+
+	return true;
+};
+
+const getTextPadding = (style: CSSStyleDeclaration) => {
 	let bleed = 0;
 	for (const shadow of parseTextShadow(style.textShadow)) {
 		bleed = Math.max(
@@ -82,16 +115,46 @@ export const drawVerticalText = async ({
 		);
 	}
 
-	const pad = Math.ceil(
+	return Math.ceil(
 		parseFloat(style.fontSize) * 2 +
 			bleed +
 			parseFloat(style.webkitTextStrokeWidth || '0'),
 	);
+};
+
+const images = new WeakMap<
+	HTMLElement,
+	{markup: string; image: HTMLImageElement}
+>();
+// Canvas fillText has no vertical shaping mode. Use the browser's CSS layout
+// for the text alone, leaving the block background and transforms to the composer.
+export const drawVerticalText = async ({
+	block,
+	parentRect,
+	contextToDraw,
+}: {
+	block: HTMLElement;
+	parentRect: DOMRect;
+	contextToDraw: OffscreenCanvasRenderingContext2D;
+}): Promise<boolean> => {
+	const style = getComputedStyle(block);
+	const rect = block.getBoundingClientRect();
+	const range = block.ownerDocument.createRange();
+	range.selectNodeContents(block);
+	const bounds = range.getBoundingClientRect();
+	if (!bounds.width || !bounds.height) return false;
+	// Include glyph overhangs and shadows. Keep an integer image origin while
+	// preserving the fractional position of the text within it.
+	let pad = getTextPadding(style);
+	for (const run of block.querySelectorAll('*')) {
+		pad = Math.max(pad, getTextPadding(getComputedStyle(run)));
+	}
+
 	const left = Math.floor(bounds.left - parentRect.left) - pad;
 	const top = Math.floor(bounds.top - parentRect.top) - pad;
 	const width = Math.ceil(bounds.width) + 2 * pad + 1;
 	const height = Math.ceil(bounds.height) + 2 * pad + 1;
-	const doc = span.ownerDocument;
+	const doc = block.ownerDocument;
 	const svg = doc.createElementNS(svgNamespace, 'svg');
 	svg.setAttribute('width', String(width));
 	svg.setAttribute('height', String(height));
@@ -101,7 +164,10 @@ export const drawVerticalText = async ({
 	const textBlock = doc.createElement('div');
 	const lang = block.closest('[lang]')?.getAttribute('lang');
 	if (lang) textBlock.lang = lang;
-	for (const property of textProperties)
+	copyTypography(textBlock, style);
+	if (!withScaffoldVisible(block, () => copyRuns(block, textBlock)))
+		return false;
+	for (const property of ['overflow-x', 'overflow-y', 'text-overflow'])
 		textBlock.style.setProperty(property, style.getPropertyValue(property));
 	const x =
 		rect.left +
@@ -109,7 +175,30 @@ export const drawVerticalText = async ({
 		parseFloat(style.paddingLeft);
 	const y =
 		rect.top + parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop);
-	Object.assign(textBlock.style, {
+	// Decorations propagate through in-flow blocks but are not inherited
+	// computed properties. Keep separate wrappers for separate decorating boxes.
+	let outer = textBlock;
+	for (
+		let current: HTMLElement | null = block;
+		current?.parentElement;
+		current = current.parentElement
+	) {
+		const currentStyle = getComputedStyle(current);
+		if (
+			['absolute', 'fixed'].includes(currentStyle.position) ||
+			currentStyle.float !== 'none' ||
+			currentStyle.display === 'inline-block'
+		)
+			break;
+		const ancestor = getComputedStyle(current.parentElement);
+		if (ancestor.textDecorationLine === 'none') continue;
+		const wrapper = doc.createElement('div');
+		copyTypography(wrapper, ancestor);
+		wrapper.append(outer);
+		outer = wrapper;
+	}
+
+	Object.assign(outer.style, {
 		position: 'absolute',
 		left: x - parentRect.x - left + 'px',
 		top: y - parentRect.y - top + 'px',
@@ -126,10 +215,14 @@ export const drawVerticalText = async ({
 			parseFloat(style.paddingBottom) +
 			'px',
 	});
-	textBlock.textContent = span.textContent;
-	carrier.appendChild(textBlock);
+	if (outer !== textBlock) {
+		textBlock.style.width = outer.style.width;
+		textBlock.style.height = outer.style.height;
+	}
+
+	carrier.appendChild(outer);
 	svg.appendChild(carrier);
-	const fonts = getEmbeddedFontStyleForSpan(span);
+	const fonts = getEmbeddedFontStyleForSvg(svg, [block]);
 	if (fonts) {
 		const sheet = doc.createElementNS(svgNamespace, 'style');
 		sheet.textContent = await fonts.css;
@@ -148,4 +241,5 @@ export const drawVerticalText = async ({
 	}
 
 	contextToDraw.drawImage(image, left, top);
+	return true;
 };

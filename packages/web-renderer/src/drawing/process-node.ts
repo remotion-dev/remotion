@@ -32,10 +32,12 @@ import {
 	handleMask,
 	handleSvgClip,
 } from './handle-mask';
+import {getInsetPaint} from './inset-paint';
 import {preserves3d} from './isolation';
 import {setOpacity} from './opacity';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
+import {createInsetDrawable} from './svg-clip-mask';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
@@ -242,6 +244,86 @@ export const processNode = async ({
 			return totalMatrix.is2D
 				? {type: 'skip-children'}
 				: {type: 'continue', cleanupAfterChildren: null};
+		}
+
+		// Painting the boxes directly avoids rounding the mask and colors
+		// to eight-bit channels independently before they are composited.
+		const insetPaint =
+			typeof precompositing.needsSvgClip === 'string' &&
+			!precompositing.needs3DTransformViaWebGL &&
+			!precompositing.needsFilterPrecompositing &&
+			!precompositing.needsMaskImage &&
+			!precompositing.needsBlendMode &&
+			opacity === 1
+				? getInsetPaint(element, computedStyle)
+				: null;
+		if (
+			insetPaint &&
+			typeof precompositing.needsSvgClip === 'string' &&
+			!isHiddenInComposition(element, rootElement, computedStyle)
+		) {
+			// A projected layer with nonuniform or elliptical corners is masked
+			// after projection. A uniform circular clip can paint with the plane.
+			const maskAfterProjection =
+				insetPaint.projected &&
+				!/round [0-9.]+px\)$/.test(precompositing.needsSvgClip);
+			// Rebase the projected plane and its mask together. Rasterizing the
+			// elliptical corners relative to a cropped layer changes edge coverage.
+			// A transform can bring offscreen content back into view, so keep the
+			// full local bounds in that case.
+			const paintRect =
+				maskAfterProjection && totalMatrix.isIdentity
+					? parentRect
+					: precomposeRect;
+			const image = await createInsetDrawable({
+				ownerDocument: element.ownerDocument,
+				maskRect: dimensions,
+				referenceRect: dimensions,
+				precomposeRect: paintRect,
+				width: Math.ceil(paintRect.width * scale),
+				height: Math.ceil(paintRect.height * scale),
+				scale,
+				clipPath: maskAfterProjection ? 'none' : precompositing.needsSvgClip,
+				fill: insetPaint,
+			});
+			const surface = maskAfterProjection
+				? new OffscreenCanvas(image.width, image.height)
+				: null;
+			context.save();
+			try {
+				if (surface) {
+					const projectionContext = surface.getContext('2d');
+					if (!projectionContext)
+						throw new Error('Could not create projected inset surface');
+					projectionContext.drawImage(image, 0, 0);
+					await handleSvgClip({
+						element,
+						resource: precompositing.needsSvgClip,
+						maskRect: dimensions,
+						precomposeRect: paintRect,
+						tempContext: projectionContext,
+						scale,
+					});
+				}
+
+				setTransform({ctx: context, transform: totalMatrix, parentRect, scale});
+				context.drawImage(
+					surface ?? image,
+					paintRect.x - parentRect.x,
+					paintRect.y - parentRect.y,
+					image.width / scale,
+					image.height / scale,
+				);
+			} finally {
+				if (surface) {
+					surface.width = 0;
+					surface.height = 0;
+				}
+
+				context.restore();
+			}
+
+			return {type: 'skip-children'};
 		}
 
 		const is3DPrecomposition = precompositing.needs3DTransformViaWebGL;
