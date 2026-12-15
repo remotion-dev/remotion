@@ -65,6 +65,39 @@ const localMatrix = (style: CSSStyleDeclaration) => {
 	return local;
 };
 
+const getInkMatrix = (root: Element, span: Element) => {
+	let matrix = new DOMMatrix();
+	for (
+		let node: Element | null = span;
+		node && node !== root;
+		node = node.parentElement
+	) {
+		const style = getComputedStyle(node);
+		if (canApplyCssTransforms({element: node, computedStyle: style}))
+			matrix = localMatrix(style).multiply(matrix);
+	}
+
+	return matrix;
+};
+
+const transformOutsets = (
+	expansion: {left: number; right: number; top: number; bottom: number},
+	matrix: DOMMatrix,
+) => {
+	const transformed = {left: 0, right: 0, top: 0, bottom: 0};
+	for (const x of [-expansion.left, expansion.right]) {
+		for (const y of [-expansion.top, expansion.bottom]) {
+			const point = new DOMPoint(x, y, 0, 0).matrixTransform(matrix);
+			transformed.left = Math.max(transformed.left, -point.x);
+			transformed.right = Math.max(transformed.right, point.x);
+			transformed.top = Math.max(transformed.top, -point.y);
+			transformed.bottom = Math.max(transformed.bottom, point.y);
+		}
+	}
+
+	return transformed;
+};
+
 // Range boxes are already in capture coordinates. Map only the missing
 // ink through transforms below the root of the layer.
 const getInkPadding = (
@@ -92,17 +125,7 @@ const getInkPadding = (
 	}
 
 	if (!padding) return null;
-	let matrix = new DOMMatrix();
-	for (
-		let node: Element | null = span;
-		node && node !== root;
-		node = node.parentElement
-	) {
-		const style = getComputedStyle(node);
-		if (canApplyCssTransforms({element: node, computedStyle: style}))
-			matrix = localMatrix(style).multiply(matrix);
-	}
-
+	const matrix = getInkMatrix(root, span);
 	return {
 		x: Math.ceil(padding * (Math.abs(matrix.a) + Math.abs(matrix.c))),
 		y: Math.ceil(padding * (Math.abs(matrix.b) + Math.abs(matrix.d))),
@@ -215,6 +238,23 @@ export const getBiggestBoundingClientRect = (
 			}
 		}
 
+		// Shadow offsets and blur radii are local to the descendant.
+		if (allowOverhang && currentElement !== element && shadows.length) {
+			const transformed = transformOutsets(
+				{
+					left: shadowLeft,
+					right: shadowRight,
+					top: shadowTop,
+					bottom: shadowBottom,
+				},
+				getInkMatrix(element, currentElement),
+			);
+			shadowLeft = transformed.left;
+			shadowRight = transformed.right;
+			shadowTop = transformed.top;
+			shadowBottom = transformed.bottom;
+		}
+
 		const filterOutsets = {left: 0, right: 0, top: 0, bottom: 0};
 		// The walker visits parents first. Only build the transform chain for
 		// elements affected by a filter below the capture root.
@@ -239,17 +279,7 @@ export const getBiggestBoundingClientRect = (
 				const local = localMatrix(style);
 				matrix = matrix.multiply(local);
 				const expansion = parseFilterOutsets(style.filter);
-				const transformed = {left: 0, right: 0, top: 0, bottom: 0};
-				for (const x of [-expansion.left, expansion.right]) {
-					for (const y of [-expansion.top, expansion.bottom]) {
-						const point = new DOMPoint(x, y, 0, 0).matrixTransform(matrix);
-						transformed.left = Math.max(transformed.left, -point.x);
-						transformed.right = Math.max(transformed.right, point.x);
-						transformed.top = Math.max(transformed.top, -point.y);
-						transformed.bottom = Math.max(transformed.bottom, point.y);
-					}
-				}
-
+				const transformed = transformOutsets(expansion, matrix);
 				filterOutsets.left += transformed.left;
 				filterOutsets.right += transformed.right;
 				filterOutsets.top += transformed.top;
