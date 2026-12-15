@@ -4,6 +4,7 @@ import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
 import {parseFilterOutsets} from './drawing/filter-outsets';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
 import {parseTextShadow} from './drawing/text/parse-text-shadow';
+import {parseTextDecoration} from './drawing/text/text-decoration';
 import {skipToNextNonDescendant} from './walk-tree';
 
 /**
@@ -100,6 +101,27 @@ export const getBiggestBoundingClientRect = (
 								)
 							: textRect;
 					rect = getWiderRectAndExpand({firstRect: rect, secondRect: ink});
+				}
+			}
+
+			// Range and layout boxes omit decoration ink. Include the offset in
+			// either direction and leave room for double and wavy lines.
+			if (computedStyle.textDecorationLine !== 'none') {
+				const decoration = parseTextDecoration({
+					style: computedStyle,
+					onlyBackgroundClipText: false,
+				});
+				if (decoration) {
+					const padding = Math.ceil(
+						Math.abs(decoration.underlineOffset ?? 0) +
+							3 * Math.max(decoration.underlineThickness, decoration.thickness),
+					);
+					rect = new DOMRect(
+						rect.left - padding,
+						rect.top - padding,
+						rect.width + 2 * padding,
+						rect.height + 2 * padding,
+					);
 				}
 			}
 		}
