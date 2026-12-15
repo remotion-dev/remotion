@@ -1,13 +1,16 @@
+import {calculateTransforms} from './drawing/calculate-transforms';
 import {getWiderRectAndExpand} from './drawing/clamp-rect-to-parent-bounds';
 import {parseBoxShadow} from './drawing/draw-box-shadow';
 import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
 import {parseFilterOutsets} from './drawing/filter-outsets';
+import {MAX_SCALE_FACTOR} from './drawing/get-pretransform-rect';
 import {canApplyCssTransforms} from './drawing/has-transform';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
 import {getSvgFilterGeometry} from './drawing/svg-filter-geometry';
 import {cjk} from './drawing/text/cjk';
 import {parseTextShadow} from './drawing/text/parse-text-shadow';
 import {getTextDecorations} from './drawing/text/text-decoration';
+import {transformDOMRect} from './drawing/transform-rect-with-matrix';
 import {skipToNextNonDescendant} from './walk-tree';
 
 /**
@@ -81,59 +84,60 @@ const getInkMatrix = (root: Element, span: Element) => {
 	return matrix;
 };
 
-// SVG percentages resolve against the local border box. offsetWidth rounds
-// to whole pixels, which can clip many device pixels after scaling.
-const filterReferenceBox = (
-	element: Element,
-	style: CSSStyleDeclaration,
-	matrix: DOMMatrix,
-) => {
-	const bounds = element.getBoundingClientRect();
-	if (matrix.isIdentity) return bounds;
-	if (matrix.is2D && matrix.b === 0 && matrix.c === 0 && matrix.a && matrix.d) {
-		return {
-			width: bounds.width / Math.abs(matrix.a),
-			height: bounds.height / Math.abs(matrix.d),
-		};
-	}
-
-	const size = (value: string, extra: string[], fallback: number) => {
-		if (!value.endsWith('px')) return fallback;
-		if (style.boxSizing === 'border-box') return parseFloat(value);
-		return extra.reduce(
-			(total, v) => total + (parseFloat(v) || 0),
-			parseFloat(value),
-		);
-	};
-
-	return {
-		width: size(
-			style.width,
-			[
-				style.paddingLeft,
-				style.paddingRight,
-				style.borderLeftWidth,
-				style.borderRightWidth,
-			],
-			bounds.width,
-		),
-		height: size(
-			style.height,
-			[
-				style.paddingTop,
-				style.paddingBottom,
-				style.borderTopWidth,
-				style.borderBottomWidth,
-			],
-			bounds.height,
-		),
-	};
+// Include only transforms below the capture root. Measuring the actual
+// local border box also handles auto-sized inline boxes and fractional sizes.
+const measureInkPlane = (root: Element, element: Element) => {
+	let top = element;
+	while (top.parentElement && top.parentElement !== root)
+		top = top.parentElement;
+	if (
+		!(top instanceof HTMLElement || top instanceof SVGElement) ||
+		!(element instanceof HTMLElement || element instanceof SVGElement)
+	)
+		return null;
+	using measurement = calculateTransforms({
+		element,
+		rootElement: top,
+		transformStyleCache: new WeakMap(),
+		isolated: false,
+	});
+	return {rect: measurement.dimensions, matrix: measurement.totalMatrix};
 };
 
 const transformOutsets = (
 	expansion: {left: number; right: number; top: number; bottom: number},
 	matrix: DOMMatrix,
+	root: Element,
+	node: Element,
 ) => {
+	// Under perspective a displacement depends on where it starts.
+	// Project the border box and its ink separately, including the origin.
+	if (!matrix.is2D) {
+		const plane = measureInkPlane(root, node);
+		if (plane) {
+			const {rect} = plane;
+			const before = transformDOMRect(plane);
+			const after = transformDOMRect({
+				matrix: plane.matrix,
+				rect: new DOMRect(
+					rect.left - expansion.left,
+					rect.top - expansion.top,
+					rect.width + expansion.left + expansion.right,
+					rect.height + expansion.top + expansion.bottom,
+				),
+			});
+			// A plane crossing the camera can have an unbounded projection.
+			const limit = MAX_SCALE_FACTOR * Math.max(...Object.values(expansion));
+			const bound = (value: number) => Math.max(0, Math.min(limit, value));
+			return {
+				left: bound(before.left - after.left),
+				right: bound(after.right - before.right),
+				top: bound(before.top - after.top),
+				bottom: bound(after.bottom - before.bottom),
+			};
+		}
+	}
+
 	const transformed = {left: 0, right: 0, top: 0, bottom: 0};
 	for (const x of [-expansion.left, expansion.right]) {
 		for (const y of [-expansion.top, expansion.bottom]) {
@@ -176,9 +180,15 @@ const getInkPadding = (
 
 	if (!padding) return null;
 	const matrix = getInkMatrix(root, span);
+	const ink = transformOutsets(
+		{left: padding, right: padding, top: padding, bottom: padding},
+		matrix,
+		root,
+		span,
+	);
 	return {
-		x: Math.ceil(padding * (Math.abs(matrix.a) + Math.abs(matrix.c))),
-		y: Math.ceil(padding * (Math.abs(matrix.b) + Math.abs(matrix.d))),
+		x: Math.ceil(Math.max(ink.left, ink.right)),
+		y: Math.ceil(Math.max(ink.top, ink.bottom)),
 	};
 };
 
@@ -300,6 +310,8 @@ export const getBiggestBoundingClientRect = (
 					bottom: shadowBottom,
 				},
 				getInkMatrix(element, currentElement),
+				element,
+				currentElement,
 			);
 			shadowLeft = transformed.left;
 			shadowRight = transformed.right;
@@ -311,6 +323,8 @@ export const getBiggestBoundingClientRect = (
 			outline = transformOutsets(
 				outline,
 				getInkMatrix(element, currentElement),
+				element,
+				currentElement,
 			);
 		}
 
@@ -341,7 +355,10 @@ export const getBiggestBoundingClientRect = (
 				// The child renderer paints into the declared SVG filter region.
 				// Include it once at its owner, before applying ancestor filter outsets.
 				if (ancestor === currentElement && style.filter.startsWith('url(')) {
-					const {width, height} = filterReferenceBox(ancestor, style, matrix);
+					const {width, height} =
+						(!matrix.isIdentity
+							? measureInkPlane(element, ancestor)?.rect
+							: null) ?? ancestor.getBoundingClientRect();
 					const geometry = getSvgFilterGeometry({
 						filter: style.filter,
 						ownerDocument: ancestor.ownerDocument,
@@ -356,7 +373,12 @@ export const getBiggestBoundingClientRect = (
 					}
 				}
 
-				const transformed = transformOutsets(expansion, matrix);
+				const transformed = transformOutsets(
+					expansion,
+					matrix,
+					element,
+					ancestor,
+				);
 				filterOutsets.left += transformed.left;
 				filterOutsets.right += transformed.right;
 				filterOutsets.top += transformed.top;

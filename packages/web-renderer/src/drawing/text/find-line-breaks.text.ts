@@ -176,10 +176,34 @@ const measureCjk = (node: Text, segments: Intl.SegmentData[]) => {
 			}
 
 			const rect = range.getBoundingClientRect();
+			const last = tokens.at(-1);
+			const previous = last?.rect;
+			// Drawing common punctuation in isolation can pick a different fallback
+			// font from the preceding kana. Keep a contiguous closing mark in that
+			// shaping run, but never move a mark across a line break or a gap.
+			if (
+				last &&
+				previous &&
+				/^[。、]$/u.test(part.segment) &&
+				/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(last.text) &&
+				previous.top === rect.top &&
+				previous.right === rect.left
+			) {
+				tokens[tokens.length - 1] = {
+					text: last.text + part.segment,
+					rect: new DOMRect(
+						previous.x,
+						previous.y,
+						rect.right - previous.left,
+						previous.height,
+					),
+				};
+				continue;
+			}
+
 			// WebKit can round adjacent range bounds outwards to whole pixels.
 			// Keep word positioning if those bounds overlap by a full pixel
 			// and there are no justification gaps to reproduce.
-			const previous = tokens.at(-1)?.rect;
 			if (
 				!justified &&
 				previous &&
@@ -197,7 +221,7 @@ const measureCjk = (node: Text, segments: Intl.SegmentData[]) => {
 			tokens.push({text: part.segment, rect});
 		}
 
-		wordEnds.push(tokens.length);
+		if (tokens.length > wordStart) wordEnds.push(tokens.length);
 	}
 
 	return {tokens, decorationTokens, wordEnds};

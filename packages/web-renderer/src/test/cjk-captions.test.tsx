@@ -8,13 +8,14 @@ import {
 	cjkCaptions,
 } from './fixtures/text/justified-cjk-captions';
 import {captureNativeReference, compareNativePixels} from './native-reference';
-test('positions wrapped and justified CJK captions', async (t) => {
-	if (t.task.file.projectName !== 'chromium') {
-		t.skip();
-		return;
-	}
+test.for(Array.from({length: cjkCaptions.durationInFrames}, (_, i) => i))(
+	'positions wrapped and justified CJK captions at frame %i',
+	async (frame, t) => {
+		if (t.task.file.projectName !== 'chromium') {
+			t.skip();
+			return;
+		}
 
-	for (let frame = 0; frame < cjkCaptions.durationInFrames; frame++) {
 		const reference = await captureNativeReference(cjkCaptions, frame, {
 			omitBackground: false,
 		});
@@ -30,8 +31,8 @@ test('positions wrapped and justified CJK captions', async (t) => {
 		expect(
 			(await compareNativePixels(reference, actual)).mismatchedPixels,
 		).toBe(0);
-	}
-});
+	},
+);
 
 test('keeps non-CJK shaping and decoration ranges independent of character positions', (t) => {
 	const span = document.createElement('span');
@@ -48,26 +49,36 @@ test('keeps non-CJK shaping and decoration ranges independent of character posit
 	).toHaveLength(1);
 });
 
-test('filters positioned glyphs as a group without clipping outlines, nested blur or underlines', async () => {
+test.for(
+	Array.from({length: blurredCaption.durationInFrames / 2}, (_, i) => 2 * i),
+)('filters positioned glyphs without clipping at frame %i', async (frame) => {
 	// Odd frames from frame 3 (except frame 5) add padding without moving the ink to check for clipping.
 	// A transparent drop-shadow forces a single composite without adding ink.
-	const render = async (frame: number) =>
+	const render = async (sampleFrame: number) =>
 		(
 			await renderStillOnWeb({
 				composition: blurredCaption,
-				frame,
+				frame: sampleFrame,
 				licenseKey: 'free-license',
 				inputProps: {},
 				allowHtmlInCanvas: false,
 			})
 		).blob({format: 'png'});
-	for (let frame = 0; frame < blurredCaption.durationInFrames; frame += 2) {
-		const difference = await compareNativePixels(
-			await render(frame),
-			await render(frame + 1),
-		);
-		expect(difference.mismatchedPixels, 'frame ' + frame).toBe(0);
-	}
+
+	const difference = await compareNativePixels(
+		await render(frame),
+		await render(frame + 1),
+	);
+	expect(difference.mismatchedPixels, 'frame ' + frame).toBe(0);
+});
+
+test('keeps Japanese punctuation with its shaping context', (t) => {
+	const span = document.createElement('span');
+	span.style.cssText = 'font:bold 32px/1.2 Arial';
+	span.textContent = 'う。';
+	document.body.appendChild(span);
+	t.onTestFinished(() => span.remove());
+	expect(findWords(span).tokens.map((token) => token.text)).toEqual(['う。']);
 });
 
 test('ignores transforms on non-replaced inline elements when reserving blur space', (t) => {
@@ -120,4 +131,43 @@ test('preserves fractional filter reference boxes under scale', (t) => {
 	const rect = child.getBoundingClientRect();
 	expect(bounds.right).toBe(rect.left + 4 * rect.width);
 	expect(bounds.bottom).toBe(rect.top + 4 * rect.height);
+});
+
+test('projects caption outline corners through perspective', (t) => {
+	const parent = document.createElement('div');
+	parent.style.cssText =
+		'position:absolute;width:20px;height:20px;filter:opacity(.5)';
+	parent.textContent = '你';
+	const child = document.createElement('div');
+	child.style.cssText =
+		'position:absolute;left:0;top:0;width:20px;height:20px;transform-origin:0 0;transform:perspective(100px) translateZ(90px);outline:20px solid black';
+	parent.appendChild(child);
+	document.body.appendChild(parent);
+	t.onTestFinished(() => parent.remove());
+	const rect = child.getBoundingClientRect();
+	const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, true);
+	expect(Math.round(rect.left - bounds.left)).toBe(200);
+	expect(Math.round(bounds.bottom - rect.bottom)).toBe(200);
+});
+
+test('uses the unrotated inline box for percentage filter regions', (t) => {
+	const parent = document.createElement('div');
+	parent.style.cssText =
+		'position:absolute;width:300px;height:20px;filter:opacity(.5)';
+	parent.innerHTML =
+		'<svg width="0" height="0"><filter id="shift-rotate" x="0" y="0" width="200%" height="100%"><feOffset dx="100"/></filter></svg>你';
+	const row = document.createElement('div');
+	row.style.cssText =
+		'position:absolute;left:0;top:0;transform:rotate(90deg);transform-origin:0 0;font:20px/1 monospace';
+	const child = document.createElement('span');
+	child.textContent = '01234567890123456789';
+	child.style.filter = 'url(#shift-rotate)';
+	row.appendChild(child);
+	parent.appendChild(row);
+	document.body.appendChild(parent);
+	t.onTestFinished(() => parent.remove());
+	const rect = child.getBoundingClientRect();
+	const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, true);
+	expect(bounds.bottom).toBeGreaterThanOrEqual(rect.bottom + rect.height);
+	expect(child.getBoundingClientRect().toJSON()).toEqual(rect.toJSON());
 });
