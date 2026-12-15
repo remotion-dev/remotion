@@ -97,6 +97,8 @@ export const objectPositionMath = {
 } as const;
 
 const PortraitCanvas = ({
+	width = 160,
+	height = 200,
 	left,
 	objectFit,
 	objectPosition: position,
@@ -121,12 +123,57 @@ const PortraitCanvas = ({
 			style={{
 				position: 'absolute',
 				left,
-				width: 160,
-				height: 200,
+				width,
+				height,
 				objectFit,
 				objectPosition: position,
 			}}
 		/>
+	);
+};
+
+const PortraitGrid = () => {
+	const frame = useCurrentFrame();
+	if (frame === 1)
+		return (
+			<AbsoluteFill style={{backgroundColor: 'black'}}>
+				<PortraitCanvas
+					objectFit="scale-down"
+					left={0}
+					width={79}
+					height={119}
+				/>
+				<PortraitCanvas
+					objectFit="scale-down"
+					objectPosition="right"
+					left={160}
+					width={79}
+					height={119}
+				/>
+				<PortraitCanvas
+					objectFit="scale-down"
+					objectPosition="bottom"
+					left={320}
+					width={69}
+					height={151}
+				/>
+				<PortraitCanvas objectFit="scale-down" left={480} />
+				<PortraitCanvas
+					objectFit="scale-down"
+					left={640.5}
+					width={79}
+					height={119}
+				/>
+			</AbsoluteFill>
+		);
+	return (
+		<AbsoluteFill style={{backgroundColor: 'black'}}>
+			<PortraitCanvas objectFit="cover" left={0} />
+			<PortraitCanvas objectFit="cover" objectPosition="top" left={160} />
+			<PortraitCanvas objectFit="cover" objectPosition="bottom" left={320} />
+			<PortraitCanvas objectFit="contain" left={480} />
+			<PortraitCanvas objectFit="cover" left={640.5} />
+		</AbsoluteFill>
 	);
 };
 
@@ -135,14 +182,6 @@ export const portraitCanvasFit = {
 	id: 'portrait-canvas-fit',
 	width: 802,
 	height: 200,
-	durationInFrames: 1,
-	component: () => (
-		<AbsoluteFill style={{backgroundColor: 'black'}}>
-			<PortraitCanvas objectFit="cover" left={0} />
-			<PortraitCanvas objectFit="cover" objectPosition="top" left={160} />
-			<PortraitCanvas objectFit="cover" objectPosition="bottom" left={320} />
-			<PortraitCanvas objectFit="contain" left={480} />
-			<PortraitCanvas objectFit="cover" left={640.5} />
-		</AbsoluteFill>
-	),
+	durationInFrames: 2,
+	component: PortraitGrid,
 } as const;

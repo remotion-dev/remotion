@@ -68,19 +68,21 @@ test('matches fitted portrait canvas edges before cropping', async (t) => {
 		return;
 	}
 
-	const reference = await captureNativeReference(portraitCanvasFit, 0, {
-		omitBackground: false,
-	});
-	const actual = await (
-		await renderStillOnWeb({
-			composition: portraitCanvasFit,
-			frame: 0,
-			licenseKey: 'free-license',
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		})
-	).blob({format: 'png'});
-	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
-		0,
-	);
+	for (let frame = 0; frame < portraitCanvasFit.durationInFrames; frame++) {
+		const reference = await captureNativeReference(portraitCanvasFit, frame, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition: portraitCanvasFit,
+				frame,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	}
 });
