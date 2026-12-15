@@ -123,9 +123,18 @@ export const compose = async ({
 						? 1
 						: -1;
 				const across = [-along[1] * side, along[0] * side];
-				const seamOverlap = 0.5;
-				const x = (from[0] - parentRect.x) * scale - across[0] * seamOverlap;
-				const y = (from[1] - parentRect.y) * scale - across[1] * seamOverlap;
+				const splitX = (from[0] - parentRect.x) * scale;
+				const splitY = (from[1] - parentRect.y) * scale;
+				// Straight splits share a hard pixel boundary. A pixel whose center
+				// lies on the split belongs to the right or bottom fragment.
+				const x =
+					Math.abs(along[0]) < 1e-10
+						? Math.ceil(Math.fround(splitX) - 0.5)
+						: splitX - across[0] * 0.5;
+				const y =
+					Math.abs(along[1]) < 1e-10
+						? Math.ceil(Math.fround(splitY) - 0.5)
+						: splitY - across[1] * 0.5;
 				const far = 1e5;
 				context.beginPath();
 				context.moveTo(x - along[0] * far, y - along[1] * far);

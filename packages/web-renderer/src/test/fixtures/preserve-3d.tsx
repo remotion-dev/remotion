@@ -82,6 +82,26 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 			<div style={box('blue', {translate: '0 0 1px'}, true)} />
 		</div>
 	),
+	'vertical split on a pixel boundary': (
+		<div style={preserve3d}>
+			<div
+				style={box('blue', {
+					transform: 'matrix3d(1,0,-1,0,0,1,0,0,0,0,1,0,0,0,0,1)',
+				})}
+			/>
+			<div style={box('green', {})} />
+		</div>
+	),
+	'horizontal split through pixel centers': (
+		<div style={preserve3d}>
+			<div
+				style={box('blue', {
+					transform: 'matrix3d(1,0,0,0,0,1,1,0,0,0,1,0,0,0,0,1)',
+				})}
+			/>
+			<div style={box('green', {transform: 'translateZ(0.5px)'})} />
+		</div>
+	),
 	'overflow flattens the context': (
 		<div style={{...preserve3d, overflow: 'hidden'}}>
 			<div style={box('red', {transform: 'translateZ(20px)'})} />
