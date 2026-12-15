@@ -168,7 +168,7 @@ export const preserveSvgAttributeSelectors = ({
 				// Restrict SVG type selectors without adding specificity. Skip
 				// attribute values, escaped characters and class or ID names.
 				selector = selector.replace(
-					/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|(^|[\s>+~,(])svg(?![\w-])/g,
+					/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|(^|[\s>+~,(|])svg(?![\w|-])/g,
 					(match, prefix: string | undefined) =>
 						prefix === undefined ? match : match + ':where(:not(:root))',
 				);

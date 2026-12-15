@@ -299,7 +299,7 @@ const tracksVisibility = ({
 	root: Document | ShadowRoot;
 	source: Element;
 	property: string;
-	expression?: string;
+	expression: string | null;
 }) => {
 	const sheet = new element.ownerDocument.defaultView!.CSSStyleSheet();
 	const marker =
@@ -427,15 +427,17 @@ const serializeDrawable = (
 			? getReferencedTemplates(svg)
 			: new Set<Element>();
 	// Templates can inherit fonts and custom properties from each <use>.
-	const isReferenced = (element: Element) => {
+	const getTemplateRoot = (element: Element) => {
 		let ancestor: Element | null = element;
 		while (ancestor && ancestor !== svg) {
-			if (referencedTemplates.has(ancestor)) return true;
+			if (referencedTemplates.has(ancestor)) return ancestor;
 			ancestor = ancestor.parentElement;
 		}
 
-		return false;
+		return null;
 	};
+
+	const isReferenced = (element: Element) => getTemplateRoot(element) !== null;
 
 	const textStyles = textElements.map((element) => {
 		if (element.closest('defs, symbol') || isReferenced(element)) return null;
@@ -528,6 +530,23 @@ const serializeDrawable = (
 							expression,
 						})
 					) {
+						// Keep a variable expression only if the instance can supply it.
+						// A local declaration inside the template survives as its computed value.
+						const parent = getTemplateRoot(element)?.parentElement;
+						if (
+							parent &&
+							!tracksVisibility({
+								element,
+								root,
+								source: parent,
+								property: variable,
+								expression: null,
+							})
+						) {
+							visibilityOverrides.set(i, keyword);
+							return;
+						}
+
 						visibilityVariables.add(variable);
 						visibilityOverrides.set(i, expression);
 						return;
@@ -549,6 +568,7 @@ const serializeDrawable = (
 					root,
 					source: element.parentElement,
 					property: 'visibility',
+					expression: null,
 				})
 			) {
 				visibilityOverrides.set(i, 'inherit');

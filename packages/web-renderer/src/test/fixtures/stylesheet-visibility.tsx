@@ -834,12 +834,20 @@ export const variablePriority = {
 		<AbsoluteFill style={{backgroundColor: 'white'}}>
 			<style>
 				{
-					'.priority-root {visibility:hidden} .priority-shape {visibility:var(--show,hidden)} #winner {visibility:var(--show,visible)} #instance {--show:visible !important}'
+					'.priority-root {visibility:hidden} .priority-shape {visibility:var(--show,hidden)} #winner {visibility:var(--show,visible)} #instance {--show:visible !important} #local-show {--show:visible}'
 				}
 			</style>
 			<svg className="priority-root" width={96} height={96}>
 				<style>{'use.priority-use {--show:hidden !important}'}</style>
+				<use href="#local-show" x={65} />
 				<defs>
+					<rect
+						className="priority-shape"
+						id="local-show"
+						width={21}
+						height={21}
+						fill="purple"
+					/>
 					<rect
 						id="winner"
 						className="priority-shape"
@@ -863,6 +871,30 @@ export const variablePriority = {
 					x={35}
 					visibility="visible"
 				/>
+			</svg>
+		</AbsoluteFill>
+	),
+} as const;
+
+// Keep the embedded type selector in a separate document from other icons.
+export const namespaceVisibility = {
+	...templateVisibility,
+	id: 'namespace-visibility',
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<svg
+				style={{position: 'absolute', top: 35, left: 0}}
+				width={32}
+				height={32}
+				visibility="hidden"
+			>
+				<style>
+					{
+						'@namespace svg url(http://www.w3.org/2000/svg); svg|rect {fill:green}'
+					}
+				</style>
+				<rect width={16} height={16} visibility="visible" />
+				<foreignObject width={8} height={8} />
 			</svg>
 		</AbsoluteFill>
 	),
