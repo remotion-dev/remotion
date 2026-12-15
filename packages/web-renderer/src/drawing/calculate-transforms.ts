@@ -65,6 +65,7 @@ export const getBlendMode = (
 };
 
 type Transform = {
+	perspective?: boolean;
 	matrices: DOMMatrix[];
 	element: Element;
 	transformOrigin: string;
@@ -206,6 +207,96 @@ const getGlobalTransformOrigin = ({transform}: {transform: Transform}) => {
 	return {
 		x: originX + transform.boundingClientRect!.left,
 		y: originY + transform.boundingClientRect!.top,
+	};
+};
+
+const composeTransforms = (transforms: Transform[]) => {
+	const totalMatrix = new DOMMatrix();
+	for (const transform of transforms.slice().reverse()) {
+		for (const matrix of transform.matrices) {
+			const globalTransformOrigin = getGlobalTransformOrigin({
+				transform,
+			});
+
+			const transformMatrix = new DOMMatrix()
+				.translate(globalTransformOrigin.x, globalTransformOrigin.y)
+				.multiply(matrix)
+				.translate(-globalTransformOrigin.x, -globalTransformOrigin.y);
+
+			totalMatrix.multiplySelf(transformMatrix);
+		}
+	}
+	return totalMatrix;
+};
+
+// Chromium snaps each composited layer relative to its parent. The box
+// origin and size round independently. The CSS pivot stays relative to
+// the original layout size, and authored translations remain fractional.
+const projectedFillGeometry = (
+	transforms: Transform[],
+	totalMatrix: DOMMatrix,
+) => {
+	const dimensions = transforms[0].boundingClientRect!;
+	if (
+		transforms.every(({boundingClientRect}) => {
+			const {x, y, width, height} = boundingClientRect!;
+			return (
+				Number.isInteger(x) &&
+				Number.isInteger(y) &&
+				Number.isInteger(width) &&
+				Number.isInteger(height)
+			);
+		})
+	)
+		return {matrix: totalMatrix, dimensions};
+	const snapped: Transform[] = [];
+	let x = 0,
+		y = 0,
+		parentX = 0,
+		parentY = 0;
+	for (const transform of transforms.slice().reverse()) {
+		const rect = transform.boundingClientRect!;
+		x += Math.round(rect.left - parentX);
+		y += Math.round(rect.top - parentY);
+		parentX = rect.left;
+		parentY = rect.top;
+		let transformOrigin = transform.transformOrigin;
+		if (!Number.isInteger(rect.width) || !Number.isInteger(rect.height)) {
+			const property = transform.perspective
+				? 'perspective-origin'
+				: 'transform-origin';
+			const origin = transform.element
+				.computedStyleMap?.()
+				.get(property)
+				?.toString();
+			const values = origin?.split(' ');
+			if (
+				values?.length === 2 &&
+				values.every((v) => /^-?[0-9.]+(?:px|%)$/.test(v))
+			) {
+				transformOrigin = values
+					.map((v, i) =>
+						v.endsWith('%')
+							? (parseFloat(v) / 100) * (i ? rect.height : rect.width) + 'px'
+							: v,
+					)
+					.join(' ');
+			}
+		}
+		snapped.unshift({
+			...transform,
+			transformOrigin,
+			boundingClientRect: new DOMRect(x, y, rect.width, rect.height),
+		});
+	}
+	return {
+		matrix: composeTransforms(snapped),
+		dimensions: new DOMRect(
+			x,
+			y,
+			Math.round(dimensions.width),
+			Math.round(dimensions.height),
+		),
 	};
 };
 
@@ -359,6 +450,7 @@ export const calculateTransforms = ({
 			) {
 				transforms.push({
 					element: parent,
+					perspective: true,
 					transformOrigin: transformStyle.perspectiveOrigin,
 					boundingClientRect: null,
 					matrices: [
@@ -462,21 +554,7 @@ export const calculateTransforms = ({
 	const dimensions = transforms[0].boundingClientRect!;
 	const nativeTransformOrigin = getInternalTransformOrigin(transforms[0]);
 
-	const totalMatrix = new DOMMatrix();
-	for (const transform of transforms.slice().reverse()) {
-		for (const matrix of transform.matrices) {
-			const globalTransformOrigin = getGlobalTransformOrigin({
-				transform,
-			});
-
-			const transformMatrix = new DOMMatrix()
-				.translate(globalTransformOrigin.x, globalTransformOrigin.y)
-				.multiply(matrix)
-				.translate(-globalTransformOrigin.x, -globalTransformOrigin.y);
-
-			totalMatrix.multiplySelf(transformMatrix);
-		}
-	}
+	const totalMatrix = composeTransforms(transforms);
 
 	if (!elementComputedStyle) {
 		throw new Error('Element computed style not found');
@@ -510,6 +588,8 @@ export const calculateTransforms = ({
 
 	return {
 		dimensions,
+		getProjectedFillGeometry: () =>
+			projectedFillGeometry(transforms, totalMatrix),
 		totalMatrix,
 		hasCssTransform,
 		[Symbol.dispose]: () => {
