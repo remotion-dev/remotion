@@ -25,10 +25,9 @@ export type VideoObjectFit =
 	| 'none'
 	| 'scale-down';
 
-export type MaxCanvasSinkFrameSize = (
+export type MaxCanvasSinkFrameSize =
 	| {width: number; height?: number}
-	| {width?: number; height: number}
-) & {applyToRender?: boolean};
+	| {width?: number; height: number};
 
 export type FallbackOffthreadVideoProps = {
 	acceptableTimeShiftInSeconds?: number;
