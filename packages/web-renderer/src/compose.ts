@@ -6,6 +6,19 @@ import {createTreeWalkerCleanupAfterChildren} from './tree-walker-cleanup-after-
 import {walkOverNode} from './walk-over-node';
 import {createPaintOrderTraversal} from './walk-tree';
 
+// Round straight splits to pixel centers, giving ties to the right or
+// bottom fragment. Chrome's rasterizer snaps nearby edges to a 1/256px
+// grid. Only snap to a tie when it survives float32 projection roundoff.
+const snapSplit = (coordinate: number) => {
+	const center = Math.floor(coordinate) + 0.5;
+	const roundoff = Math.abs(coordinate) * 2 ** -23;
+	if (Math.abs(coordinate - center) + roundoff < 0.5 / 256) {
+		return Math.floor(coordinate);
+	}
+
+	return Math.ceil(Math.fround(coordinate) - 0.5);
+};
+
 const getFilterFunction = (node: Node) => {
 	if (!(node instanceof Element)) {
 		// Must be a text node!
@@ -125,15 +138,13 @@ export const compose = async ({
 				const across = [-along[1] * side, along[0] * side];
 				const splitX = (from[0] - parentRect.x) * scale;
 				const splitY = (from[1] - parentRect.y) * scale;
-				// Straight splits share a hard pixel boundary. A pixel whose center
-				// lies on the split belongs to the right or bottom fragment.
 				const x =
 					Math.abs(along[0]) < 1e-10
-						? Math.ceil(Math.fround(splitX) - 0.5)
+						? snapSplit(splitX)
 						: splitX - across[0] * 0.5;
 				const y =
 					Math.abs(along[1]) < 1e-10
-						? Math.ceil(Math.fround(splitY) - 0.5)
+						? snapSplit(splitY)
 						: splitY - across[1] * 0.5;
 				const far = 1e5;
 				context.beginPath();

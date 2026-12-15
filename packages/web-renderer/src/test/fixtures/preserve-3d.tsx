@@ -51,6 +51,17 @@ const cubeFaces: [string, string][] = [
 	['black', 'rotateX(-90deg) translateZ(50px)'],
 ];
 
+const horizontalSplit = (depth: number) => (
+	<div style={preserve3d}>
+		<div
+			style={box('blue', {
+				transform: 'matrix3d(1,0,0,0,0,1,1,0,0,0,1,0,0,0,0,1)',
+			})}
+		/>
+		<div style={box('green', {transform: `translateZ(${depth}px)`})} />
+	</div>
+);
+
 const axisAlignedScenes: Record<string, React.ReactNode> = {
 	'nearer plane first in DOM': (
 		<div style={preserve3d}>
@@ -92,16 +103,9 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 			<div style={box('green', {})} />
 		</div>
 	),
-	'horizontal split through pixel centers': (
-		<div style={preserve3d}>
-			<div
-				style={box('blue', {
-					transform: 'matrix3d(1,0,0,0,0,1,1,0,0,0,1,0,0,0,0,1)',
-				})}
-			/>
-			<div style={box('green', {transform: 'translateZ(0.5px)'})} />
-		</div>
-	),
+	'horizontal split through pixel centers': horizontalSplit(0.5),
+	'horizontal split just past pixel centers': horizontalSplit(0.501),
+	'horizontal split beyond subpixel rounding': horizontalSplit(0.503),
 	'overflow flattens the context': (
 		<div style={{...preserve3d, overflow: 'hidden'}}>
 			<div style={box('red', {transform: 'translateZ(20px)'})} />
