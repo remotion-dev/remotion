@@ -1058,7 +1058,7 @@ test('leaves authored drawable canvases and their nested fitted children intact'
 	document.body.appendChild(root);
 	t.onTestFinished(() => root.remove());
 	{
-		using _capture = prepareFittedCanvases(root, 1);
+		using _capture = prepareFittedCanvases(root, 1, 'all');
 		expect(root.firstChild).toBe(outer);
 		expect(outer.firstChild).toBe(child);
 		expect(root.children[1]).toBe(layout);
@@ -1080,7 +1080,7 @@ test('fitting preserves flex shrink and sibling positions during capture', (t) =
 	document.body.appendChild(row);
 	t.onTestFinished(() => row.remove());
 	{
-		using _retained = prepareFittedCanvases(row, 1);
+		using _retained = prepareFittedCanvases(row, 1, 'all');
 		expect(row.firstChild).toBe(source);
 		expect(sibling.getBoundingClientRect().width).toBe(100);
 	}
@@ -1088,7 +1088,7 @@ test('fitting preserves flex shrink and sibling positions during capture', (t) =
 	source.style.objectPosition = '0.25px 0px';
 	const before = sibling.getBoundingClientRect();
 	expect(before.width).toBe(100);
-	using _capture = prepareFittedCanvases(row, 1);
+	using _capture = prepareFittedCanvases(row, 1, 'all');
 	expect(row.firstChild).not.toBe(source);
 	expect(sibling.getBoundingClientRect().toJSON()).toEqual(before.toJSON());
 });
@@ -1107,7 +1107,7 @@ test('snaps fitted pixels before fractional translations on the canvas and its p
 	document.body.appendChild(root);
 	t.onTestFinished(() => root.remove());
 	const capture = () => {
-		using _capture = prepareFittedCanvases(root, 1);
+		using _capture = prepareFittedCanvases(root, 1, 'all');
 		return root.querySelector('canvas')!.toDataURL();
 	};
 
@@ -1233,13 +1233,13 @@ test('restores the original canvas before falling back on intrinsic reflow', (t)
 	t.onTestFinished(() => root.remove());
 	expect(parent.getBoundingClientRect().width).toBe(90);
 	{
-		using _retained = prepareFittedCanvases(root, 1);
+		using _retained = prepareFittedCanvases(root, 1, 'all');
 		expect(parent.firstChild).toBe(canvas);
 		expect(parent.getBoundingClientRect().width).toBe(90);
 	}
 
 	canvas.style.objectPosition = '0px 0.25px';
-	expect(() => prepareFittedCanvases(root, 1)).toThrow(
+	expect(() => prepareFittedCanvases(root, 1, 'all')).toThrow(
 		'Fitting a canvas changed the capture layout',
 	);
 	expect(parent.firstChild).toBe(canvas);
@@ -1414,7 +1414,7 @@ test.for([
 		t.onTestFinished(() => {
 			clone.mockRestore();
 		});
-		expect(() => prepareFittedCanvases(root, scale)).toThrow(
+		expect(() => prepareFittedCanvases(root, scale, 'all')).toThrow(
 			'Fitted canvas exceeds the capture size limit',
 		);
 		expect(clone).not.toHaveBeenCalled();
@@ -1560,7 +1560,7 @@ test('keeps a hard edge when enlarging pixelated content in an aligned box', (t)
 	document.body.appendChild(root);
 	t.onTestFinished(() => root.remove());
 	{
-		using _capture = prepareFittedCanvases(root, 1);
+		using _capture = prepareFittedCanvases(root, 1, 'all');
 		const fitted = root.querySelector('canvas')!;
 		expect(fitted).not.toBe(canvas);
 		expect(

@@ -57,7 +57,7 @@ const getGridTracks = (layout: CSSStyleDeclaration) =>
 export const prepareFittedCanvases = (
 	element: HTMLElement,
 	scale: number,
-	mode: 'all' | 'video' = 'all',
+	mode: 'all' | 'video',
 ) => {
 	const originals = new Map<HTMLCanvasElement, HTMLCanvasElement>();
 	const bounds = new Map<Element, DOMRect>();
