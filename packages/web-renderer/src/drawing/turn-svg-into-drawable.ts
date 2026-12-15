@@ -231,8 +231,9 @@ const matchesVisibility = (
 		// Only an important author rule can override a normal inline value.
 		if (
 			(element instanceof SVGElement || element instanceof HTMLElement) &&
-			element.style.visibility &&
+			(element.style.visibility || element.style.all) &&
 			(element.style.getPropertyPriority('visibility') === 'important' ||
+				element.style.getPropertyPriority('all') === 'important' ||
 				(rule.style.getPropertyPriority('visibility') !== 'important' &&
 					rule.style.getPropertyPriority('all') !== 'important'))
 		)
@@ -266,17 +267,19 @@ const selectorFor = (element: Element, root: Document | ShadowRoot) => {
 	return path.join(' > ');
 };
 
-// Only probe inheritance when a matching rule can explicitly request it.
-// Override the source parent briefly so a winning inherit/unset can be
-// distinguished from a concrete value that happens to match the parent.
-const inheritsVisibility = (element: Element, root: Document | ShadowRoot) => {
-	const parent = element.parentElement;
-	if (!parent) return false;
+// Test whether a declaration actually wins the cascade before copying an
+// instance-dependent value. Never change the original element or stylesheet.
+const tracksVisibility = (
+	element: Element,
+	root: Document | ShadowRoot,
+	source: Element,
+	property: string,
+) => {
 	const sheet = new element.ownerDocument.defaultView!.CSSStyleSheet();
 	const marker =
 		getComputedStyle(element).visibility === 'visible' ? 'hidden' : 'visible';
 	sheet.replaceSync(
-		selectorFor(parent, root) + ' {visibility:' + marker + ' !important}',
+		selectorFor(source, root) + ' {' + property + ':' + marker + ' !important}',
 	);
 	const previous = [...root.adoptedStyleSheets];
 	root.adoptedStyleSheets = [...previous, sheet];
@@ -357,6 +360,7 @@ const serializeDrawable = (
 
 	// Preserve visibility changes where external rules disappear from the image.
 	const visibilityOverrides = new Map<number, string>();
+	const visibilityVariables = new Set<string>();
 	// A visibility declaration carried by the template can depend on custom
 	// properties inherited from each <use>. Keep those declarations intact,
 	// but capture visibility changes from the surrounding document.
@@ -388,6 +392,9 @@ const serializeDrawable = (
 	}
 
 	if (visibility?.has(svg)) {
+		const variableRules = external.filter(({style}) =>
+			style.visibility.includes('var('),
+		);
 		const inheritedRules = external.filter(({style}) =>
 			['inherit', 'unset'].includes(style.visibility || style.all),
 		);
@@ -404,10 +411,27 @@ const serializeDrawable = (
 				!externalMatch &&
 				(element.hasAttribute('visibility') ||
 					((element instanceof SVGElement || element instanceof HTMLElement) &&
-						element.style.visibility !== '') ||
+						(element.style.visibility !== '' || element.style.all !== '')) ||
 					matchesVisibility(carried, element, true, isReferenced))
 			)
 				return;
+			if (
+				externalMatch &&
+				(root instanceof Document || root instanceof ShadowRoot)
+			) {
+				for (const rule of variableRules) {
+					if (!matchesVisibility([rule], element, false, isReferenced))
+						continue;
+					const expression = rule.style.visibility;
+					const variable = expression.match(/^var\(\s*(--[\w-]+)\s*[,)]/u)?.[1];
+					if (variable && tracksVisibility(element, root, element, variable)) {
+						visibilityVariables.add(variable);
+						visibilityOverrides.set(i, expression);
+						return;
+					}
+				}
+			}
+
 			const inherited =
 				element === svg ? 'visible' : visibility.get(element.parentElement!);
 			if (
@@ -416,7 +440,8 @@ const serializeDrawable = (
 				(explicit?.has(element) ||
 					matchesVisibility(inheritedRules, element, false, isReferenced)) &&
 				(root instanceof Document || root instanceof ShadowRoot) &&
-				inheritsVisibility(element, root)
+				element.parentElement &&
+				tracksVisibility(element, root, element.parentElement, 'visibility')
 			) {
 				visibilityOverrides.set(i, 'inherit');
 				return;
@@ -645,6 +670,22 @@ const serializeDrawable = (
 			svgForSerialization,
 			...svgForSerialization.querySelectorAll('*'),
 		];
+		// A document stylesheet can also supply the variable on each use.
+		// Copy only resolved visibility keywords, leaving other custom properties alone.
+		if (visibilityVariables.size) {
+			authoredElements?.forEach((source, i) => {
+				const target = targets[i];
+				if (!(target instanceof SVGElement) || source.localName !== 'use')
+					return;
+				const style = getComputedStyle(source);
+				for (const variable of visibilityVariables) {
+					const value = style.getPropertyValue(variable).trim();
+					if (['hidden', 'visible', 'collapse'].includes(value))
+						target.style.setProperty(variable, value);
+				}
+			});
+		}
+
 		for (const [i, keyword] of visibilityOverrides) {
 			const target = targets[i];
 			if (target instanceof SVGElement || target instanceof HTMLElement)

@@ -710,7 +710,7 @@ export const visibilityCascade = {
 		<AbsoluteFill style={{backgroundColor: 'white'}}>
 			<style>
 				{
-					'@namespace s url(http://www.w3.org/2000/svg); .cascade-root {visibility:hidden} .inherit-icon {visibility:inherit} s|rect.show-icon {visibility:visible}'
+					'@namespace s url(http://www.w3.org/2000/svg); .cascade-root {visibility:hidden} .inherit-icon {visibility:inherit} s|rect.show-icon {visibility:visible} .external-use {--state:visible} .variable-icon {visibility:var(--state,hidden)} .reset-visibility {visibility:hidden} #fixed-visibility {visibility:hidden !important}'
 				}
 			</style>
 			<style title="Primary">{'.named-icon {fill:green}'}</style>
@@ -745,6 +745,44 @@ export const visibilityCascade = {
 						}}
 					/>
 				</defs>
+				<defs visibility="hidden">
+					<rect
+						id="variable"
+						className="variable-icon"
+						width={18}
+						height={18}
+						fill="blue"
+					/>
+					<rect
+						id="fixed-visibility"
+						className="variable-icon"
+						width={18}
+						height={18}
+						fill="red"
+					/>
+					<g
+						id="inline-reset"
+						className="reset-visibility"
+						style={{all: 'inherit'}}
+					>
+						<rect width={16} height={16} fill="green" />
+					</g>
+				</defs>
+				<use href="#variable" y={68} className="external-use" />
+				<use
+					href="#variable"
+					x={32}
+					y={40}
+					style={{'--state': 'visible'} as React.CSSProperties}
+				/>
+				<use href="#variable" x={32} y={68} visibility="visible" />
+				<use
+					href="#fixed-visibility"
+					x={64}
+					y={68}
+					style={{'--state': 'visible'} as React.CSSProperties}
+				/>
+				<use href="#inline-reset" x={64} y={40} visibility="visible" />
 				<use href="#inherits" />
 				<use href="#inherits" y={40} visibility="visible" />
 				<use href="#qualified" x={32} />
