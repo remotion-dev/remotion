@@ -1,5 +1,4 @@
 import type {
-	DragOverrideValue,
 	OverrideIdToNodePaths,
 	RuntimeValueSnapshot,
 	TSequence,
@@ -10,6 +9,7 @@ import type {EditorController} from './editor-controller';
 import {getEditorControllerInternals} from './editor-controller';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import type {EditorHover} from './hover';
+import type {EditorOptimisticValue} from './optimistic-value';
 import {
 	getEditorSelectionItemKey,
 	type EditorSelectionItem,
@@ -66,7 +66,7 @@ type Command =
 			readonly name: 'set-optimistic-value';
 			readonly nodePathInfo: SequenceNodePathInfo;
 			readonly key: string;
-			readonly value: DragOverrideValue;
+			readonly value: EditorOptimisticValue;
 	  }
 	| {
 			readonly name: 'clear-optimistic-values';

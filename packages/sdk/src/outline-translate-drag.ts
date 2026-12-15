@@ -1,13 +1,13 @@
 import type {
 	CanUpdateSequencePropStatusKeyframed,
 	CanUpdateSequencePropStatusStatic,
-	DragOverrideValue,
 	GetDragOverrides,
 	InteractivitySchema,
 	SequencePropsSubscriptionKey,
 } from 'remotion';
 import {Internals} from 'remotion';
 import {getKeyframeLocalFrame, getKeyframeSourceFrame} from './keyframe-frames';
+import type {EditorOptimisticValue} from './optimistic-value';
 import type {CanvasOutline} from './outline-geometry';
 import {
 	findCanvasOutlineSnap,
@@ -359,7 +359,7 @@ export const createCanvasOutlineTranslateSession = <
 export type SetEditorOptimisticValues = (
 	nodePath: SequencePropsSubscriptionKey,
 	key: string,
-	value: DragOverrideValue,
+	value: EditorOptimisticValue,
 ) => void;
 
 /** Moves every sequence of the session and previews them as optimistic values. */
