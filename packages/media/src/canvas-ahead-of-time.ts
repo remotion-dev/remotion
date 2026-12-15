@@ -123,12 +123,9 @@ export const makeStableFramePool = () => {
 			},
 			[effectSource]: ({width, height, allowDirectSource, effectSize}) => {
 				if (width !== frame.displayWidth || height !== frame.displayHeight) {
-					// The capped frame already matches the effect grid. Avoid scaling it
-					// to the presentation canvas only to shrink it back in the effect chain.
-					if (
-						effectSize.width === frame.displayWidth &&
-						effectSize.height === frame.displayHeight
-					) {
+					// When effects run at a different size, let the chain resize the
+					// stable frame directly instead of scaling it to the output first.
+					if (effectSize.width !== width || effectSize.height !== height) {
 						return sampleFrame.canvas;
 					}
 
