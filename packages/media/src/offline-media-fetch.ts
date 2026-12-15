@@ -2,7 +2,7 @@ const FETCH_PROGRESS_STALL_MS = 5000;
 
 const isRemoteHttpUrl = (
 	url: Parameters<typeof fetch>[0],
-	responseUrl?: string,
+	responseUrl: string,
 ): boolean => {
 	if (responseUrl) {
 		return /^https?:/i.test(responseUrl);
