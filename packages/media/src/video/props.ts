@@ -125,9 +125,8 @@ export type InnerVideoProps = MandatoryVideoProps &
 		_remotionInternalStack: string | undefined;
 	};
 
-export type VideoProps = MandatoryVideoProps & {
-	loopBehavior?: LoopVolumeCurveBehavior;
-} & Partial<OuterVideoProps> &
+export type VideoProps = MandatoryVideoProps &
+	Partial<OuterVideoProps> &
 	Partial<OptionalVideoProps> &
 	NativeVideoProps &
 	InteractiveBaseProps &

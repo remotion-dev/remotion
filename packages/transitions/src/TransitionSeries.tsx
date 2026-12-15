@@ -165,6 +165,7 @@ type SeriesSequenceProps = PropsWithChildren<
 			// Series determines the start frame and does not support looping.
 			| 'from'
 			| 'loop'
+			| 'loopBehavior'
 			| 'documentationLink'
 			| `_remotionInternal${string}`
 			// Preserve the version-specific layout props above.

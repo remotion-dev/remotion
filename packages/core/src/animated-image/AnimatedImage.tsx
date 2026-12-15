@@ -309,7 +309,7 @@ const AnimatedImageInner = ({
 	onError,
 	fit,
 	playbackRate,
-	loopBehavior,
+	loopBehavior: behavior,
 	id,
 	className,
 	style,
@@ -330,6 +330,8 @@ const AnimatedImageInner = ({
 	motionBlur,
 	...sequenceProps
 }: AnimatedImageInnerProps) => {
+	const isCallbackBehavior = behavior === 'repeat' || behavior === 'extend';
+	const loopBehavior = isCallbackBehavior ? 'loop' : behavior;
 	const isMedia = useMemo(
 		() => ({
 			type: 'image' as const,
@@ -401,6 +403,7 @@ const AnimatedImageInner = ({
 				layout="none"
 				from={from ?? 0}
 				playbackRate={playbackRate}
+				loopBehavior={isCallbackBehavior ? behavior : 'repeat'}
 				durationInFrames={durationInFrames}
 				name="<AnimatedImage>"
 				documentationLink="https://www.remotion.dev/docs/animatedimage"

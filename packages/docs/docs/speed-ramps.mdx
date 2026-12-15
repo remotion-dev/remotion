@@ -50,7 +50,7 @@ Seeking to a frame produces the same position as playing from the start. Keep th
 
 ## Change the speed of an animation
 
-You can use a speed ramp on [`<Sequence>`](/docs/sequence) and components that accept the [timing props](/docs/timing). Every child reads the retimed frame, including nested animations and media.
+You can use a speed ramp on [`<Sequence>`](/docs/sequence) and components that accept the [timing props](/docs/timing). Nested animations and media from [`@remotion/media`](/docs/media) read the retimed frame.
 
 ```tsx twoslash title="Counter.tsx"
 import {interpolate, Sequence, useCurrentFrame} from 'remotion';
@@ -107,4 +107,6 @@ Add keyframes to Playback rate or Pitch in the [Studio](/docs/studio). The Studi
 
 ## Compatibility
 
-Speed and pitch callbacks on [`@remotion/media`](/docs/media) work in preview, [server-side rendering](/docs/ssr) and [client-side rendering](/docs/client-side-rendering). They require media the browser can decode directly. [`<Html5Video>`](/docs/html5-video), [`<Html5Audio>`](/docs/html5-audio) and [`<OffthreadVideo>`](/docs/offthreadvideo) accept only constant speeds and pitches.
+Speed and pitch callbacks on [`@remotion/media`](/docs/media) work in preview, [server-side rendering](/docs/ssr) and [client-side rendering](/docs/client-side-rendering). They require media the browser can decode directly.
+
+[`<Html5Video>`](/docs/html5-video), [`<Html5Audio>`](/docs/html5-audio) and [`<OffthreadVideo>`](/docs/offthreadvideo) accept only constant speeds and pitches. Placing one inside a sequence with a speed ramp throws an error. Use [`<Video>`](/docs/media/video) or [`<Audio>`](/docs/media/audio) from `@remotion/media` instead.

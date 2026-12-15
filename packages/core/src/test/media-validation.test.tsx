@@ -1,6 +1,7 @@
 import {describe, expect, test} from 'bun:test';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {Html5Audio} from '../audio/html5-audio.js';
+import {Sequence} from '../Sequence.js';
 import {validateMediaProps} from '../validate-media-props.js';
 import {Html5Video} from '../video/html5-video.js';
 import {OffthreadVideo} from '../video/OffthreadVideo.js';
@@ -154,6 +155,17 @@ describe('ValidateMediaProps should validate preservePitch', () => {
 
 test('legacy media components reject speed and pitch callbacks, including on trimmed clips', () => {
 	for (const Media of [Html5Audio, Html5Video, OffthreadVideo]) {
+		expect(() =>
+			renderToStaticMarkup(
+				<WrapSequenceContext currentFrame={5}>
+					<Sequence playbackRate={(frame) => (frame < 3 ? 1 : 2)}>
+						<Sequence playbackRate={0.5}>
+							<Media src="clip.mp4" trimBefore={10} />
+						</Sequence>
+					</Sequence>
+				</WrapSequenceContext>,
+			),
+		).toThrow(/speed ramp.*@remotion\/media/);
 		for (const key of ['playbackRate', 'toneFrequency'] as const) {
 			const props = {[key]: () => 1};
 			expect(() =>

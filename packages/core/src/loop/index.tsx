@@ -1,10 +1,6 @@
-import React, {useContext, useMemo} from 'react';
-import type {LoopDisplay} from '../CompositionManager.js';
-import {getPlaybackDuration} from '../playback-rate.js';
+import React, {useMemo} from 'react';
 import type {LayoutAndStyle, SequenceProps} from '../Sequence.js';
 import {Sequence} from '../Sequence.js';
-import {SequenceContext} from '../SequenceContext.js';
-import {useVideoConfig} from '../use-video-config.js';
 import {validateDurationInFrames} from '../validation/validate-duration-in-frames.js';
 import {LoopContext} from './loop-context.js';
 
@@ -38,9 +34,6 @@ export const Loop: React.FC<LoopProps> & {
 	loopBehavior = 'repeat',
 	...props
 }) => {
-	const parent = useContext(SequenceContext);
-	const {durationInFrames: compositionDuration} = useVideoConfig();
-
 	validateDurationInFrames(durationInFrames, {
 		component: 'of the <Loop /> component',
 		allowFloats: true,
@@ -64,33 +57,10 @@ export const Loop: React.FC<LoopProps> & {
 		);
 	}
 
-	// A finite loop has a bounded window on the parent clock. Sequence owns
-	// the iteration and child clock for both <Loop> and <Sequence loop>.
-	const loopDisplay = useMemo((): LoopDisplay | undefined => {
-		if (times === Infinity || times === 0) return undefined;
-		const limit = parent?.getLocalFrameEnd(Infinity) ?? compositionDuration;
-		if (limit <= 0) return undefined;
-		const period = Math.min(
-			limit,
-			getPlaybackDuration(playbackRate, durationInFrames, limit),
-		);
-		const total =
-			loopBehavior === 'extend'
-				? getPlaybackDuration(playbackRate, durationInFrames * times, limit)
-				: period * times;
-		return {
-			numberOfTimes: Math.min(total, limit) / period,
-			startOffset: 0,
-			durationInFrames: period,
-		};
-	}, [
-		compositionDuration,
-		durationInFrames,
-		loopBehavior,
-		parent,
-		playbackRate,
-		times,
-	]);
+	const loopDisplay = useMemo(
+		() => (times === Infinity ? undefined : {times}),
+		[times],
+	);
 
 	if (times === 0) return null;
 

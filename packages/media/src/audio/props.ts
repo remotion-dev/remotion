@@ -1,4 +1,3 @@
-import type {PlaybackRate} from 'remotion';
 import type {
 	InteractiveBaseProps,
 	InteractivePremountProps,
@@ -28,8 +27,6 @@ export type AudioProps = {
 	trimAfter?: number;
 	volume?: VolumeProp;
 	loopVolumeCurveBehavior?: LoopVolumeCurveBehavior;
-	loopBehavior?: LoopVolumeCurveBehavior;
-	playbackRate?: PlaybackRate;
 	/** Keep the original pitch when changing playback speed. Default: false. */
 	preservePitch?: boolean;
 	muted?: boolean;

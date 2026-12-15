@@ -86,7 +86,7 @@ For loops, `loopBehavior="repeat"` restarts the ramp each pass and `"extend"` ke
 Keep the loop behavior constant.
 
 For media, use `<Audio>` or `<Video>` from `@remotion/media`.
-`<Html5Audio>`, `<Html5Video>` and `<OffthreadVideo>` accept only constant speed and pitch.
+`<Html5Audio>`, `<Html5Video>` and `<OffthreadVideo>` accept only constant speed and pitch. Use `@remotion/media` inside a sequence with a speed ramp.
 
 ### `loop`
 

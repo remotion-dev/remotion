@@ -914,6 +914,7 @@ export const Index: React.FC = () => {
 				<Composition
 					id="ten-frame-tester"
 					component={TenFrameTester}
+					defaultProps={{accelerate: false}}
 					width={1080}
 					height={1080}
 					fps={30}

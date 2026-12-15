@@ -5,7 +5,7 @@ import {addSequenceStackTraces} from '../enable-sequence-stack-traces.js';
 import {Sequence} from '../Sequence.js';
 import {useRemotionEnvironment} from '../use-remotion-environment.js';
 import {resolveV5Default} from '../v5-flag.js';
-import {validateNativeMediaProps} from '../validate-media-props.js';
+import {useValidateNativeMediaProps} from '../validate-media-props.js';
 import {
 	resolveTrimProps,
 	validateMediaTrimProps,
@@ -54,7 +54,7 @@ export const InnerOffthreadVideo: React.FC<AllOffthreadVideoProps> = (
 		);
 	}
 
-	validateNativeMediaProps(props, 'OffthreadVideo');
+	useValidateNativeMediaProps(props, 'OffthreadVideo');
 	validateMediaTrimProps({startFrom, endAt, trimBefore, trimAfter});
 	if (durationInFrames !== undefined) {
 		validateDurationInFrames(durationInFrames, {

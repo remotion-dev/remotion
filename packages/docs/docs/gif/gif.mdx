@@ -148,6 +148,8 @@ The looping behavior of the GIF. Can be one of these values:
 - `'pause-after-finish'`: The GIF will play once and then show the last frame.
 - `'unmount-after-finish'`: The GIF will play once and then unmount. Note that if you attach a `ref`, it will become `null` after the GIF has finished playing.
 
+From v4.0.551, when using the [`loop` timing prop](/docs/timing#loop-repeat-an-item) with a [speed ramp](/docs/speed-ramps), you can also set `loopBehavior="repeat"` to restart the ramp on each pass or `loopBehavior="extend"` to continue it.
+
 ### `ref?`<AvailableFrom v="3.3.88" />
 
 You can add a [React ref](https://react.dev/learn/manipulating-the-dom-with-refs) to `<Gif>`. If you use TypeScript, you need to type it with `HTMLCanvasElement`.

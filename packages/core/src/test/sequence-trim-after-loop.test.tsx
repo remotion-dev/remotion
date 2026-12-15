@@ -285,3 +285,67 @@ test('an extended media clock counts the frames traversed inside a loop exactly 
 	view.rerender(content(5));
 	expect(view.container.textContent).toBe('4,16');
 });
+
+test('timed elements extend a ramp across loops without passing timing props to the DOM', () => {
+	const props = {
+		loop: true,
+		durationInFrames: 3,
+		playbackRate: (frame: number) => (frame < 2 ? 1 : 2),
+		loopBehavior: 'extend' as const,
+	};
+	const view = render(
+		renderFrame({
+			frame: 5,
+			children: (
+				<>
+					<Interactive.Div {...props}>
+						<Clock label="Interactive" />
+					</Interactive.Div>
+					<AbsoluteFill {...props}>
+						<Clock label="Fill" />
+					</AbsoluteFill>
+				</>
+			),
+		}),
+	);
+	for (const label of ['Interactive', 'Fill']) {
+		expect(
+			view.getByText(`${label}: frame 2, duration 3, iteration 2, period 3`),
+		).toBeTruthy();
+	}
+
+	expect(view.container.querySelector('[loopbehavior]')).toBeNull();
+});
+
+test('a seek in a finite loop evaluates just the visible prefix, even under a ramp', () => {
+	const outer: number[] = [];
+	const inner: number[] = [];
+	const view = render(
+		renderFrame({
+			frame: 5,
+			children: (
+				<Sequence
+					playbackRate={(frame) => {
+						outer.push(frame);
+						return 2;
+					}}
+				>
+					<Loop
+						durationInFrames={30}
+						times={5}
+						playbackRate={(frame) => {
+							inner.push(frame);
+							return 1;
+						}}
+						loopBehavior="extend"
+					>
+						<Clock label="loop" />
+					</Loop>
+				</Sequence>
+			),
+		}),
+	);
+	expect(view.container.textContent).toContain('loop: frame 10,');
+	expect(outer).toHaveLength(5);
+	expect(inner).toHaveLength(10);
+});

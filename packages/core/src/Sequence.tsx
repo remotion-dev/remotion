@@ -134,7 +134,9 @@ export type SequencePropsWithoutDuration = {
 	/**
 	 * @deprecated For internal use only.
 	 */
-	readonly _remotionInternalLoopDisplay?: LoopDisplay;
+	readonly _remotionInternalLoopDisplay?:
+		| LoopDisplay
+		| {readonly times: number};
 	/**
 	 * @deprecated For internal use only.
 	 */
@@ -661,9 +663,8 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 	}, [contentDurationInFrames, loopIteration, loop]);
 
 	const resolvedLoopDisplay = useMemo((): LoopDisplay | undefined => {
-		if (loopDisplay || loopPeriod === null) {
-			return loopDisplay;
-		}
+		if (loopDisplay && !('times' in loopDisplay)) return loopDisplay;
+		if (loopPeriod === null) return undefined;
 
 		return {
 			numberOfTimes: actualDurationInFrames / loopPeriod,
@@ -1259,27 +1260,23 @@ const RegularSequenceRefForwardingFunction: React.ForwardRefRenderFunction<
 				(compositionDurationInFrames - cumulatedFrom) * parentPlaybackRate -
 					from,
 			);
-	const duration = getPlaybackDuration(
-		playbackRate,
-		durationInFrames,
-		needsLength ? available : elapsed,
-	);
-	const boundedLoop = props._remotionInternalLoopDisplay;
-	const effectiveDurationInFrames = loop
-		? boundedLoop
-			? boundedLoop.durationInFrames * boundedLoop.numberOfTimes
-			: Infinity
-		: duration;
-
-	// A looped sequence repeats the child range selected by `durationInFrames`. Each
-	// iteration lasts `loopPeriod` parent frames and moves the clock origin,
-	// while the visible window stays at [from, from + effectiveDurationInFrames).
+	const until = needsLength ? available : elapsed;
+	const duration = getPlaybackDuration(playbackRate, durationInFrames, until);
+	const extend =
+		loop && loopBehavior === 'extend' && typeof playbackRate === 'function';
+	const display = props._remotionInternalLoopDisplay;
+	const times = display && 'times' in display ? display.times : Infinity;
+	// A finite repeat has equal periods. On an extended ramp, invert the
+	// total source distance instead, without reading beyond this seek.
+	const effectiveDurationInFrames = !loop
+		? duration
+		: extend
+			? getPlaybackDuration(playbackRate, durationInFrames * times, until)
+			: duration * times;
 	const loopPeriod = loop && Number.isFinite(duration) ? duration : null;
 	const actualDurationInFrames = Number.isFinite(effectiveDurationInFrames)
 		? effectiveDurationInFrames
 		: available;
-	const extend =
-		loop && loopBehavior === 'extend' && typeof playbackRate === 'function';
 	let loopIteration = 0;
 	if (
 		loopPeriod !== null &&
