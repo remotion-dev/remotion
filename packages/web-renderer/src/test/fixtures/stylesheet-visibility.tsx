@@ -262,13 +262,39 @@ export const templateVisibility = {
 	),
 } as const;
 
+export const importedVisibility = {
+	...templateVisibility,
+	id: 'imported-visibility',
+	component: () => (
+		<AbsoluteFill style={{background: 'white'}}>
+			<svg width={96} height={96} visibility="hidden">
+				<defs visibility="visible">
+					<rect id="import-on" width={24} height={24} fill="green" />
+					<rect id="import-off" width={24} height={24} fill="red" />
+				</defs>
+				<use href="#import-on" />
+				<use href="#import-off" x={48} />
+			</svg>
+		</AbsoluteFill>
+	),
+} as const;
+
 export const referencedShape = {
 	...templateVisibility,
 	id: 'referenced-shape',
 	component: () => (
 		<AbsoluteFill style={{backgroundColor: 'white'}}>
-			<svg x={12} y={8} width={96} height={96} visibility="hidden">
-				<style>{'svg > #source-group { fill: green }'}</style>
+			<svg
+				x={12}
+				y={8}
+				width={96}
+				height={96}
+				visibility="hidden"
+				style={{x: '20px'}}
+			>
+				<style>
+					{'svg { y: 10px !important } svg > #source-group { fill: green }'}
+				</style>
 				<g id="source-group">
 					<rect width={24} height={24} />
 				</g>

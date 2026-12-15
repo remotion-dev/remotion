@@ -2,6 +2,7 @@ import {expect, test} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {
+	importedVisibility,
 	relativeViewport,
 	viewportOpacity,
 	referencedShape,
@@ -16,6 +17,7 @@ import {
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
 test.for([
+	importedVisibility,
 	relativeViewport,
 	viewportOpacity,
 	referencedShape,
@@ -26,7 +28,29 @@ test.for([
 	inheritedBackground,
 	templateVisibility,
 	symbolVisibility,
-])('respects CSS visibility in $id', async (composition) => {
+])('respects CSS visibility in $id', async (composition, t) => {
+	if (composition === importedVisibility) {
+		const sheet = document.createElement('style');
+		const url = URL.createObjectURL(
+			new Blob(['#import-on {visibility:visible}'], {type: 'text/css'}),
+		);
+		const inactive = URL.createObjectURL(
+			new Blob(['#import-off {visibility:visible}'], {type: 'text/css'}),
+		);
+		t.onTestFinished(() => {
+			sheet.remove();
+			URL.revokeObjectURL(url);
+			URL.revokeObjectURL(inactive);
+		});
+		await new Promise<void>((resolve, reject) => {
+			sheet.onload = () => resolve();
+			sheet.onerror = () =>
+				reject(new Error('Could not load visibility stylesheet'));
+			sheet.textContent = `@import url("${url}"); @import url("${inactive}") not all;`;
+			document.head.appendChild(sheet);
+		});
+	}
+
 	for (let frame = 0; frame < composition.durationInFrames; frame++) {
 		const reference = await captureNativeReference(composition, frame, {
 			omitBackground: false,

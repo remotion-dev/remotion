@@ -74,12 +74,40 @@ const drawableBySvg = new WeakMap<
 >();
 
 const collectVisibilitySelectors = (
-	rules: CSSRuleList,
+	source: CSSRuleList | CSSStyleSheet,
 	element: Element,
 	selectors: string[],
 ) => {
 	const view = element.ownerDocument.defaultView!;
-	for (const rule of rules) {
+	if (source instanceof view.CSSStyleSheet) {
+		if (
+			source.disabled ||
+			(source.media.mediaText &&
+				!view.matchMedia(source.media.mediaText).matches)
+		)
+			return;
+		let rules: CSSRuleList;
+		try {
+			rules = source.cssRules;
+		} catch (error) {
+			if (error instanceof DOMException && error.name === 'SecurityError')
+				return;
+			throw error;
+		}
+
+		collectVisibilitySelectors(rules, element, selectors);
+		return;
+	}
+
+	for (const rule of source) {
+		if (rule instanceof view.CSSImportRule) {
+			if (rule.supportsText && !view.CSS.supports(`(${rule.supportsText})`))
+				continue;
+			if (rule.styleSheet)
+				collectVisibilitySelectors(rule.styleSheet, element, selectors);
+			continue;
+		}
+
 		if (
 			rule instanceof view.CSSMediaRule &&
 			!view.matchMedia(rule.conditionText).matches
@@ -170,25 +198,12 @@ const serializeDrawable = (
 		referencedTemplates.size &&
 		(root instanceof Document || root instanceof ShadowRoot)
 	) {
-		const view = svg.ownerDocument.defaultView!;
 		for (const sheet of [...root.styleSheets, ...root.adoptedStyleSheets]) {
-			if (
-				sheet.disabled ||
-				(sheet.media.mediaText &&
-					!view.matchMedia(sheet.media.mediaText).matches)
-			)
-				continue;
-			try {
-				collectVisibilitySelectors(
-					sheet.cssRules,
-					svg,
-					sheet.ownerNode && svg.contains(sheet.ownerNode) ? carried : external,
-				);
-			} catch (error) {
-				if (error instanceof DOMException && error.name === 'SecurityError')
-					continue;
-				throw error;
-			}
+			collectVisibilitySelectors(
+				sheet,
+				svg,
+				sheet.ownerNode && svg.contains(sheet.ownerNode) ? carried : external,
+			);
 		}
 	}
 
@@ -439,6 +454,7 @@ const serializeDrawable = (
 		svgForSerialization.style.setProperty('height', height, 'important');
 		// x/y only take effect once the original outer SVG becomes nested.
 		for (const axis of ['x', 'y']) {
+			svgForSerialization.style.setProperty(axis, '0px', 'important');
 			if (svgForSerialization.hasAttribute(axis))
 				svgForSerialization.setAttribute(axis, '0');
 		}
