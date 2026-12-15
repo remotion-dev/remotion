@@ -138,35 +138,6 @@ export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 			const w = Math.round(left + width) - Math.round(left);
 			const h = Math.round(top + height) - Math.round(top);
 			if (w <= 0 || h <= 0) continue;
-			// Keep the retained paint record when fitting leaves the bitmap unchanged.
-			// A WebGL canvas can still be presented after its drawing buffer was cleared.
-			if (
-				fit.destX - Math.round(left) === (w - source.width) / 2 &&
-				fit.destY - Math.round(top) === (h - source.height) / 2 &&
-				fit.sourceWidth === source.width &&
-				fit.sourceHeight === source.height &&
-				fit.destWidth === source.width &&
-				fit.destHeight === source.height
-			) {
-				if (style.translate === 'none') {
-					const {style: inline} = source;
-					const {translate} = inline;
-					const priority = inline.getPropertyPriority('translate');
-					const hadStyle = source.hasAttribute('style');
-					retained.set(source, () => {
-						if (
-							inline.translate !== '0px' ||
-							inline.getPropertyPriority('translate') !== 'important'
-						)
-							return;
-						inline.setProperty('translate', translate, priority);
-						if (!hadStyle && !inline.length) source.removeAttribute('style');
-					});
-				}
-
-				continue;
-			}
-
 			// Preserve source detail through cumulative CSS scale and rotation.
 			// Bound the extra resolution by the source pixels in the fitted crop.
 			const densityX = fit.destWidth ? fit.sourceWidth / fit.destWidth : 1;
@@ -190,6 +161,42 @@ export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 				pixelWidth * pixelHeight > 16 * 1024 ** 2
 			) {
 				throw new Error('Fitted canvas exceeds the capture size limit');
+			}
+
+			const centeredBitmap =
+				fit.destX - Math.round(left) === (w - source.width) / 2 &&
+				fit.destY - Math.round(top) === (h - source.height) / 2 &&
+				fit.sourceWidth === source.width &&
+				fit.sourceHeight === source.height &&
+				fit.destWidth === source.width &&
+				fit.destHeight === source.height;
+			// A WebGL canvas may still be presented after its drawing buffer has
+			// cleared. Preserve the paint record for aligned images. Chromium can
+			// smooth enlarged pixel art even with image-rendering: pixelated.
+			if (
+				centeredBitmap ||
+				(fit.pixelAligned &&
+					(style.imageRendering !== 'pixelated' ||
+						(fit.sourceWidth === fit.destWidth &&
+							fit.sourceHeight === fit.destHeight)))
+			) {
+				if (style.translate === 'none') {
+					const {style: inline} = source;
+					const {translate} = inline;
+					const priority = inline.getPropertyPriority('translate');
+					const hadStyle = source.hasAttribute('style');
+					retained.set(source, () => {
+						if (
+							inline.translate !== '0px' ||
+							inline.getPropertyPriority('translate') !== 'important'
+						)
+							return;
+						inline.setProperty('translate', translate, priority);
+						if (!hadStyle && !inline.length) source.removeAttribute('style');
+					});
+				}
+
+				continue;
 			}
 
 			const proxy = source.cloneNode(false) as HTMLCanvasElement;

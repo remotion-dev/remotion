@@ -3,6 +3,7 @@ import {parsePosition, resolvePosition} from './background-image-rect';
 export type ObjectFit = 'fill' | 'contain' | 'cover' | 'none' | 'scale-down';
 
 export type ObjectFitResult = {
+	pixelAligned: boolean;
 	// Source rectangle (which part of the image to draw)
 	sourceX: number;
 	sourceY: number;
@@ -62,6 +63,18 @@ export const calculateObjectFit = ({
 		value: position.y,
 	});
 	let {left: x, top: y, width: boxWidth, height: boxHeight} = containerSize;
+	// Native paint can reuse the original canvas when neither the content
+	// box nor its unclipped fitted image needs subpixel snapping.
+	const pixelAligned = [
+		x,
+		y,
+		boxWidth,
+		boxHeight,
+		left,
+		top,
+		width,
+		height,
+	].every(Number.isInteger);
 	if (snapOrigin) {
 		// Chromium snaps the fitted canvas edges in layout coordinates before
 		// clipping. Rounding the cropped source instead changes its sampling scale.
@@ -90,6 +103,7 @@ export const calculateObjectFit = ({
 	const destHeight = Math.max(0, clippedBottom - clippedTop);
 
 	return {
+		pixelAligned,
 		sourceX:
 			width === 0 ? 0 : ((clippedLeft - left) * intrinsicSize.width) / width,
 		sourceY:

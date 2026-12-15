@@ -1037,6 +1037,7 @@ test('leaves authored drawable canvases and their nested fitted children intact'
 	root.appendChild(layout);
 	const leaf = child.cloneNode(false) as HTMLCanvasElement;
 	leaf.style.position = 'relative';
+	leaf.style.objectPosition = '0.25px 0px';
 	root.appendChild(leaf);
 	document.body.appendChild(root);
 	t.onTestFinished(() => root.remove());
@@ -1062,6 +1063,13 @@ test('fitting preserves flex shrink and sibling positions during capture', (t) =
 	row.append(source, sibling);
 	document.body.appendChild(row);
 	t.onTestFinished(() => row.remove());
+	{
+		using _retained = prepareFittedCanvases(row, 1);
+		expect(row.firstChild).toBe(source);
+		expect(sibling.getBoundingClientRect().width).toBe(100);
+	}
+
+	source.style.objectPosition = '0.25px 0px';
 	const before = sibling.getBoundingClientRect();
 	expect(before.width).toBe(100);
 	using _capture = prepareFittedCanvases(row, 1);
@@ -1208,6 +1216,13 @@ test('restores the original canvas before falling back on intrinsic reflow', (t)
 	document.body.appendChild(root);
 	t.onTestFinished(() => root.remove());
 	expect(parent.getBoundingClientRect().width).toBe(90);
+	{
+		using _retained = prepareFittedCanvases(root, 1);
+		expect(parent.firstChild).toBe(canvas);
+		expect(parent.getBoundingClientRect().width).toBe(90);
+	}
+
+	canvas.style.objectPosition = '0px 0.25px';
 	expect(() => prepareFittedCanvases(root, 1)).toThrow(
 		'Fitting a canvas changed the capture layout',
 	);
@@ -1393,13 +1408,19 @@ test.for([
 );
 
 test.for([
-	['webgl', 80],
-	['webgl2', 80],
-	['webgl', 40],
-	['webgl2', 40],
+	['webgl', 80, 100, 'contain'],
+	['webgl2', 80, 100, 'contain'],
+	['webgl', 40, 100, 'contain'],
+	['webgl2', 40, 100, 'contain'],
+	['webgl', 80, 200, 'contain'],
+	['webgl2', 20, 50, 'contain'],
+	['webgl', 120, 100, 'cover'],
+	['webgl2', 240, 200, 'cover'],
+	['webgl', 60, 50, 'cover'],
+	['webgl2', 160, 200, 'scale-down'],
 ] as const)(
-	'keeps the presented %s canvas with %i unscaled columns across captures',
-	async ([backend, columns], t) => {
+	'retains %s canvas %ix%i with %s across native captures',
+	async ([backend, columns, rows, fit], t) => {
 		if (!supportsNativeHtmlInCanvas()) {
 			t.skip();
 			return;
@@ -1411,14 +1432,42 @@ test.for([
 		t.onTestFinished(() => {
 			ua.mockRestore();
 		});
+		const reference = await captureNativeReference({
+			...portraitCanvasFit,
+			width: 100,
+			height: 100,
+			component: () => (
+				<div style={{position: 'relative', width: 100, height: 100}}>
+					<canvas
+						ref={(node) => {
+							if (!node) return;
+							const ctx = node.getContext('2d')!;
+							ctx.fillStyle = 'red';
+							ctx.fillRect(0, 0, columns / 2, rows);
+							ctx.fillStyle = 'blue';
+							ctx.fillRect(columns / 2, 0, columns / 2, rows);
+						}}
+						width={columns}
+						height={rows}
+						style={{
+							position: 'absolute',
+							left: 10,
+							width: 80,
+							height: 100,
+							objectFit: fit,
+						}}
+					/>
+				</div>
+			),
+		});
 		const wrapper = document.createElement('div');
 		const element = document.createElement('div');
 		element.style.cssText = 'position:relative;width:100px;height:100px';
 		const canvas = document.createElement('canvas');
 		canvas.width = columns;
-		canvas.height = 100;
+		canvas.height = rows;
 		canvas.style.cssText =
-			'position:absolute;left:10px;width:80px;height:100px;object-fit:contain';
+			'position:absolute;left:10px;width:80px;height:100px;object-fit:' + fit;
 		element.appendChild(canvas);
 		wrapper.appendChild(element);
 		document.body.appendChild(wrapper);
@@ -1442,12 +1491,18 @@ test.for([
 		expect(gl.getContextAttributes()?.preserveDrawingBuffer).toBe(false);
 		gl.clearColor(1, 0, 0, 1);
 		gl.clear(gl.COLOR_BUFFER_BIT);
+		gl.enable(gl.SCISSOR_TEST);
+		gl.scissor(columns / 2, 0, columns / 2, rows);
+		gl.clearColor(0, 0, 1, 1);
+		gl.clear(gl.COLOR_BUFFER_BIT);
+		gl.disable(gl.SCISSOR_TEST);
 		await new Promise<void>((resolve) =>
 			requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
 		);
 		const originalTranslate = canvas.style.translate;
 		for (let frame = 0; frame < 2; frame++) {
-			if (frame === 1 && columns === 80) canvas.style.objectPosition = '0% 0%';
+			if (frame === 1 && columns === 80 && rows === 100)
+				canvas.style.objectPosition = '0% 0%';
 			const pending = drawWithHtmlInCanvas({
 				element,
 				htmlInCanvasContext,
@@ -1460,22 +1515,42 @@ test.for([
 			});
 			const during = element.firstChild;
 			const output = await pending;
-			expect(during).toBe(canvas);
+			expect(during === canvas).toBe(true);
 			expect(canvas.style.translate).toBe(originalTranslate);
-			const pixels = output.getImageData(0, 0, 100, 100).data;
-			const left = (100 - columns) / 2;
+			const actual = await output.canvas.convertToBlob();
 			expect(
-				pixels.every((channel, index) => {
-					const x = Math.floor(index / 4) % 100;
-					const painted = x >= left && x < left + columns;
-					return (
-						channel ===
-						(painted && (index % 4 === 0 || index % 4 === 3) ? 255 : 0)
-					);
-				}),
-			).toBe(true);
+				(await compareNativePixels(reference, actual)).mismatchedPixels,
+			).toBe(0);
 		}
 
 		expect(element.firstChild).toBe(canvas);
 	},
 );
+
+test('keeps a hard edge when enlarging pixelated content in an aligned box', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:absolute;top:0;left:0';
+	const canvas = document.createElement('canvas');
+	canvas.width = 20;
+	canvas.height = 50;
+	canvas.style.cssText =
+		'position:absolute;left:10px;width:80px;height:100px;object-fit:contain;image-rendering:pixelated';
+	const ctx = canvas.getContext('2d')!;
+	ctx.fillStyle = 'red';
+	ctx.fillRect(0, 0, 10, 50);
+	ctx.fillStyle = 'blue';
+	ctx.fillRect(10, 0, 10, 50);
+	root.append(canvas);
+	document.body.appendChild(root);
+	t.onTestFinished(() => root.remove());
+	{
+		using _capture = prepareFittedCanvases(root, 1);
+		const fitted = root.querySelector('canvas')!;
+		expect(fitted).not.toBe(canvas);
+		expect(
+			Array.from(fitted.getContext('2d')!.getImageData(39, 50, 2, 1).data),
+		).toEqual([255, 0, 0, 255, 0, 0, 255, 255]);
+	}
+
+	expect(root.firstChild).toBe(canvas);
+});
