@@ -240,7 +240,8 @@ export const processNode = async ({
 		/Chrome\/|Chromium\//.test(userAgent);
 	const applyOpacityToFill = canDistributeOpacity && singleFill;
 	const applyOpacityToChild =
-		canDistributeOpacity && wrapsSingleFill(element, computedStyle);
+		canDistributeOpacity &&
+		wrapsSingleFill(element, computedStyle, internalState.visibility);
 
 	if (
 		precompositing.needsPrecompositing &&
