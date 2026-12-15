@@ -141,41 +141,48 @@ export const drawText = ({
 				}
 			};
 
+			// Draw text shadows from last to first (so first shadow appears on top)
+			for (let i = textShadows.length - 1; i >= 0; i--) {
+				const shadow = textShadows[i];
+				// WebKit can lose globalAlpha across consecutive shadow draws without restoring state.
+				contextToDraw.save();
+				contextToDraw.setTransform(
+					ctm.a,
+					ctm.b,
+					ctm.c,
+					ctm.d,
+					ctm.e - shadowOnlyOffset,
+					ctm.f,
+				);
+				// CSS shadows use glyph coverage even when the text fill is transparent.
+				contextToDraw.fillStyle = 'black';
+				contextToDraw.shadowColor = shadow.color;
+				contextToDraw.shadowBlur = shadow.blurRadius * blurScale;
+				contextToDraw.shadowOffsetX =
+					shadow.offsetX * ctm.a + shadow.offsetY * ctm.c + shadowOnlyOffset;
+				contextToDraw.shadowOffsetY =
+					shadow.offsetX * ctm.b + shadow.offsetY * ctm.d;
+				drawDecorations(before);
+				for (const token of tokens) {
+					const x = (isRTL ? token.rect.right : token.rect.left) - parentRect.x;
+					contextToDraw.fillText(token.text, x, baseline(token));
+				}
+
+				contextToDraw.restore();
+			}
+
+			// Reset shadow and draw the actual text on top
+			contextToDraw.shadowColor = 'transparent';
+			contextToDraw.shadowBlur = 0;
+			contextToDraw.shadowOffsetX = 0;
+			contextToDraw.shadowOffsetY = 0;
+
 			// Negative letter spacing can place a later token's line underneath
 			// an earlier glyph. Finish the entire underline pass before painting ink.
 			drawDecorations(before);
 			for (const token of tokens) {
 				const x = (isRTL ? token.rect.right : token.rect.left) - parentRect.x;
 				const y = baseline(token);
-				// Draw text shadows from last to first (so first shadow appears on top)
-				for (let i = textShadows.length - 1; i >= 0; i--) {
-					const shadow = textShadows[i];
-					// WebKit can lose globalAlpha across consecutive shadow draws without restoring state.
-					contextToDraw.save();
-					contextToDraw.setTransform(
-						ctm.a,
-						ctm.b,
-						ctm.c,
-						ctm.d,
-						ctm.e - shadowOnlyOffset,
-						ctm.f,
-					);
-					contextToDraw.shadowColor = shadow.color;
-					contextToDraw.shadowBlur = shadow.blurRadius * blurScale;
-					contextToDraw.shadowOffsetX =
-						shadow.offsetX * ctm.a + shadow.offsetY * ctm.c + shadowOnlyOffset;
-					contextToDraw.shadowOffsetY =
-						shadow.offsetX * ctm.b + shadow.offsetY * ctm.d;
-					contextToDraw.fillText(token.text, x, y);
-					contextToDraw.restore();
-				}
-
-				// Reset shadow and draw the actual text on top
-				contextToDraw.shadowColor = 'transparent';
-				contextToDraw.shadowBlur = 0;
-				contextToDraw.shadowOffsetX = 0;
-				contextToDraw.shadowOffsetY = 0;
-
 				const drawFill = () => contextToDraw.fillText(token.text, x, y);
 				const drawStroke = () => {
 					if (hasStroke) {

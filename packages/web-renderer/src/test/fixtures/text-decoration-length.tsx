@@ -273,9 +273,11 @@ const UnderlineOffsets = () => (
 			['auto', '1px'],
 			['auto', '1.5px'],
 			['auto', '3px'],
-		].map(([offset, thickness], i) => (
+			['8px', '2px', 'double'],
+			['2px', '2px', 'shadow'],
+		].map(([offset, thickness, variant], i) => (
 			<span
-				key={offset + thickness}
+				key={[offset, thickness, variant].join('-')}
 				style={{
 					position: 'absolute',
 					top: Math.floor(i / 2) * 64,
@@ -283,7 +285,11 @@ const UnderlineOffsets = () => (
 					fontFamily: 'Arial',
 					fontSize: i === 2 ? 48 : 32,
 					lineHeight: '64px',
-					textDecoration: 'underline solid red',
+					textDecoration:
+						variant === 'double'
+							? 'underline double red'
+							: 'underline solid red',
+					textShadow: variant === 'shadow' ? '0 8px 0 blue' : undefined,
 					textDecorationThickness: thickness,
 					textDecorationSkipInk: 'none',
 					textUnderlineOffset: offset,
@@ -297,7 +303,7 @@ const UnderlineOffsets = () => (
 export const underlineOffsets = {
 	id: 'underline-offsets',
 	width: 480,
-	height: 320,
+	height: 384,
 	durationInFrames: 2,
 	fps: 30,
 	component: UnderlineOffsets,

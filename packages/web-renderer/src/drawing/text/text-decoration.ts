@@ -346,7 +346,7 @@ export const drawTextDecoration = ({
 			if (
 				line === 'underline' &&
 				textDecoration.underlineOffset !== null &&
-				textDecoration.style === 'solid'
+				(textDecoration.style === 'solid' || textDecoration.style === 'double')
 			) {
 				contextToDraw.fillStyle = textDecoration.color;
 				contextToDraw.fillRect(
@@ -355,6 +355,16 @@ export const drawTextDecoration = ({
 					endX - startX,
 					textDecoration.thickness,
 				);
+				if (textDecoration.style === 'double') {
+					// Leave one CSS pixel between the two strokes.
+					contextToDraw.fillRect(
+						startX,
+						lineY + textDecoration.thickness / 2 + 1,
+						endX - startX,
+						textDecoration.thickness,
+					);
+				}
+
 				continue;
 			}
 
