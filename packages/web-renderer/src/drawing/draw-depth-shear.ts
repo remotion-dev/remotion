@@ -1,5 +1,5 @@
 import {isColorTransparent} from './get-background-fill';
-import {usesHardImageEdges} from './uses-hard-image-edges';
+import {hasHardImageEdges} from './has-hard-image-edges';
 
 // A shear along Z changes the raster density of a layer even when it
 // leaves the screen-space rectangle unchanged.
@@ -66,7 +66,7 @@ export const drawDepthShear = ({
 
 	// Software Chrome keeps the original opaque bounds and samples the
 	// translucent raster at pixel centers without interpolating its edge.
-	const hardEdges = usesHardImageEdges();
+	const hardEdges = hasHardImageEdges();
 	if (opaque && hardEdges) return false;
 	const projected = pixels / density;
 	if (opaque) {

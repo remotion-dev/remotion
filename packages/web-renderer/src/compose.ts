@@ -1,7 +1,7 @@
 import type {LogLevel} from 'remotion';
 import type {TransformStyleCache} from './drawing/calculate-transforms';
+import {hasHardImageEdges} from './drawing/has-hard-image-edges';
 import {getElementsNeedingIsolation} from './drawing/isolation';
-import {usesHardImageEdges} from './drawing/uses-hard-image-edges';
 import type {InternalState} from './internal-state';
 import {createTreeWalkerCleanupAfterChildren} from './tree-walker-cleanup-after-children';
 import {walkOverNode} from './walk-over-node';
@@ -9,7 +9,7 @@ import {createPaintOrderTraversal} from './walk-tree';
 
 // Straight splits use opposite tie rules for hard and blended edges.
 const snapSplit = (coordinate: number) => {
-	if (usesHardImageEdges()) return Math.round(coordinate);
+	if (hasHardImageEdges()) return Math.round(coordinate);
 	// Chrome's accelerated rasterizer snaps nearby edges to a 1/256px
 	// grid. Only snap to a tie when it survives float32 projection roundoff.
 	const center = Math.floor(coordinate) + 0.5;

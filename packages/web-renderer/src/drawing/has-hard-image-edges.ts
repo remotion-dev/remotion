@@ -2,7 +2,7 @@
 // blending across its fractional edge. Probe that behavior once, without
 // reading from the composition canvas or allocating another WebGL context.
 let hardEdges: boolean | null = null;
-export const usesHardImageEdges = () => {
+export const hasHardImageEdges = () => {
 	if (hardEdges !== null) return hardEdges;
 	const source = new OffscreenCanvas(3, 3);
 	const fill = source.getContext('2d');
