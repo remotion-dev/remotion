@@ -267,7 +267,7 @@ export const calculateTransforms = ({
 	let hasCssTransform = false;
 	let elementComputedStyle: CSSStyleDeclaration | null = null;
 	let maskImageInfo: MaskImageInfo | null = null;
-	let svgClip: SVGClipPathElement | null = null;
+	let svgClip: ReturnType<typeof getSvgClipForPrecompositing> = null;
 	let filterForPrecompositing: string | null = null;
 	let blendMode: GlobalCompositeOperation | null = null;
 	// CSS applies perspective to the children, and further down only while 3D is preserved.
@@ -346,7 +346,15 @@ export const calculateTransforms = ({
 				['mask-image', 'none'],
 				['-webkit-mask-image', 'none'],
 			];
-			if (svgClip) overrides.push(['clip-path', 'none']);
+			if (svgClip) {
+				overrides.push(['clip-path', 'none']);
+				// Removing the clip must not reopen a 3D context for the
+				// children while capturing this flattened group.
+				if (computedStyle.transformStyle === 'preserve-3d') {
+					overrides.push(['transform-style', 'flat']);
+				}
+			}
+
 			if (needsGroup) {
 				overrides.push(['mix-blend-mode', 'normal']);
 			}
