@@ -11,7 +11,10 @@ import {setFilter} from './filter';
 import {setOverflowHidden} from './overflow';
 import {setTransform} from './transform';
 
+export {prepareShadowBox} from './paint-shadow-box';
+
 export const drawElement = async ({
+	shadowBox,
 	rect,
 	computedStyle,
 	context,
@@ -25,6 +28,7 @@ export const drawElement = async ({
 	scale,
 	hidden = false,
 }: {
+	shadowBox: (() => void) | null;
 	rect: DOMRect;
 	computedStyle: CSSStyleDeclaration;
 	context: OffscreenCanvasRenderingContext2D;
@@ -38,6 +42,14 @@ export const drawElement = async ({
 	scale: number;
 	hidden?: boolean;
 }) => {
+	if (shadowBox) {
+		if (!hidden) {
+			shadowBox();
+		}
+
+		return {cleanupAfterChildren: null};
+	}
+
 	const {backgroundImage, backgroundColor, backgroundClip} = computedStyle;
 	const borderRadius = parseBorderRadius({
 		borderRadius: computedStyle.borderRadius,

@@ -8,20 +8,24 @@ const images = new WeakMap<
 // Preserve Chromium's CSS blur kernel and corner coverage by painting the
 // background, inset and outer shadows in one isolated image. Only carry
 // computed paint properties, never the original subtree or resource URLs.
-export const paintShadowBox = async ({
+export const prepareShadowBox = async ({
 	ctx,
 	element,
 	style,
-	rect,
+	dimensions,
+	parentRect,
 	opacity,
 }: {
 	ctx: OffscreenCanvasRenderingContext2D;
 	element: Element;
 	style: CSSStyleDeclaration;
-	rect: DOMRect;
+	dimensions: DOMRect;
+	parentRect: DOMRect;
 	opacity: number;
 }) => {
-	const {width, height, left, top} = rect;
+	const {width, height} = dimensions;
+	const left = dimensions.left - parentRect.x;
+	const top = dimensions.top - parentRect.y;
 	if (
 		!(
 			element instanceof HTMLDivElement || element instanceof HTMLSpanElement
@@ -43,7 +47,7 @@ export const paintShadowBox = async ({
 		!ctx.getTransform().isIdentity ||
 		ctx.globalAlpha !== 1
 	)
-		return false;
+		return null;
 	let x = 0;
 	let y = 0;
 	let right = 0;
@@ -59,7 +63,7 @@ export const paintShadowBox = async ({
 
 	const w = width + x + right;
 	const h = height + y + bottom;
-	if (w > 4096 || h > 4096) return false;
+	if (w > 4096 || h > 4096) return null;
 	const box = document.createElement('div');
 	Object.assign(box.style, {
 		position: 'absolute',
@@ -82,12 +86,11 @@ export const paintShadowBox = async ({
 		try {
 			await image.decode();
 		} catch {
-			return false;
+			return null;
 		}
 
 		images.set(element, {markup, image});
 	}
 
-	ctx.drawImage(image, left - x, top - y);
-	return true;
+	return () => ctx.drawImage(image, left - x, top - y);
 };

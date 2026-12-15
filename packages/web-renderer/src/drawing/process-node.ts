@@ -11,7 +11,7 @@ import {
 	getWiderRectAndExpand,
 } from './clamp-rect-to-parent-bounds';
 import {doRectsIntersect} from './do-rects-intersect';
-import {drawElement} from './draw-element';
+import {drawElement, prepareShadowBox} from './draw-element';
 import type {DrawFn} from './drawn-fn';
 import {
 	getPrecomposedLayerGeometry,
@@ -34,7 +34,6 @@ import {
 } from './handle-mask';
 import {preserves3d} from './isolation';
 import {setOpacity} from './opacity';
-import {paintShadowBox} from './paint-shadow-box';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {setTransform} from './transform';
@@ -152,33 +151,35 @@ export const processNode = async ({
 		return {type: 'continue', cleanupAfterChildren: null};
 	}
 
-	const hidden = isHiddenInComposition(element, rootElement, computedStyle);
+	const shadowBox =
+		computedStyle.boxShadow !== 'none' &&
+		scale === 1 &&
+		totalMatrix.isIdentity &&
+		!precompositing.needs3DTransformViaWebGL &&
+		!precompositing.needsMaskImage &&
+		!precompositing.needsSvgClip &&
+		!precompositing.needsFilterPrecompositing &&
+		!precompositing.needsBlendMode
+			? await prepareShadowBox({
+					ctx: context,
+					element,
+					style: computedStyle,
+					dimensions,
+					parentRect,
+					opacity,
+				})
+			: null;
+	if (shadowBox) {
+		// The isolated image already includes group opacity.
+		precompositing.needsPrecompositing = false;
+	}
+
 	const rect = new DOMRect(
 		dimensions.left - parentRect.x,
 		dimensions.top - parentRect.y,
 		dimensions.width,
 		dimensions.height,
 	);
-
-	if (
-		!hidden &&
-		computedStyle.boxShadow !== 'none' &&
-		scale === 1 &&
-		totalMatrix.isIdentity &&
-		!precompositing.needsMaskImage &&
-		!precompositing.needsSvgClip &&
-		!precompositing.needsFilterPrecompositing &&
-		!precompositing.needsBlendMode &&
-		(await paintShadowBox({
-			ctx: context,
-			element,
-			style: computedStyle,
-			rect,
-			opacity,
-		}))
-	) {
-		return {type: 'skip-children'};
-	}
 
 	if (precompositing.needsPrecompositing) {
 		// A singular 2D transform collapses the whole layer, even when its
@@ -496,6 +497,7 @@ export const processNode = async ({
 	}
 
 	const {cleanupAfterChildren} = await drawElement({
+		shadowBox,
 		rect,
 		computedStyle,
 		context,
@@ -507,7 +509,7 @@ export const processNode = async ({
 		element,
 		internalState,
 		scale,
-		hidden,
+		hidden: isHiddenInComposition(element, rootElement, computedStyle),
 	});
 
 	if (
