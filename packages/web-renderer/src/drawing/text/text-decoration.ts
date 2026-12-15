@@ -320,6 +320,21 @@ export const drawTextDecoration = ({
 				fontSizePx,
 			});
 
+			if (
+				line === 'underline' &&
+				textDecoration.underlineOffset !== null &&
+				textDecoration.style === 'solid'
+			) {
+				contextToDraw.fillStyle = textDecoration.color;
+				contextToDraw.fillRect(
+					startX,
+					lineY - textDecoration.thickness / 2,
+					endX - startX,
+					textDecoration.thickness,
+				);
+				continue;
+			}
+
 			if (textDecoration.style === 'wavy') {
 				contextToDraw.setLineDash([]);
 				drawWavyTextDecorationLine({
