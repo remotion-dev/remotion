@@ -25,7 +25,7 @@ const backdrops = [
 	'white',
 ];
 
-const SolidOpacity = ({grouped = false}: {readonly grouped?: boolean}) => {
+const SolidOpacity = ({grouped}: {readonly grouped: boolean | null}) => {
 	const frame = useCurrentFrame();
 	return (
 		<AbsoluteFill style={{backgroundColor: backdrops[frame]}}>
@@ -68,7 +68,7 @@ export const solidOpacity = {
 	height: 160,
 	fps: 30,
 	durationInFrames: backdrops.length,
-	component: SolidOpacity,
+	component: () => <SolidOpacity grouped={false} />,
 } as const;
 
 export const groupedOpacity = {
