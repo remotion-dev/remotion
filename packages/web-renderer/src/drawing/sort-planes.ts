@@ -10,7 +10,8 @@ export type Plane<T> = {
 	clip: ClipLine[];
 };
 
-const EPSILON = 0.01;
+// Match Chromium’s single-precision coplanar threshold for projected planes.
+const EPSILON = Math.fround(0.05);
 
 export const splitPolygon = (polygon: number[][], distances: number[]) => {
 	const front: number[][] = [];
