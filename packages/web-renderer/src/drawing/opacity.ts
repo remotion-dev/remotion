@@ -29,4 +29,9 @@ export const canApplyOpacityToFill = (
 	style.outlineStyle === 'none' &&
 	style.clipPath === 'none' &&
 	style.backdropFilter === 'none' &&
-	style.willChange === 'auto';
+	style.willChange === 'auto' &&
+	// Firefox rounds the image composite like native CSS and a direct fill
+	// differently. Only use direct fills on the tested Chromium path.
+	/Chrome\/|Chromium\//.test(
+		element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+	);

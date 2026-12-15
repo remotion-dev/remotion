@@ -12,11 +12,8 @@ import {captureNativeReference, compareNativePixels} from './native-reference';
 test.for([opacityGroup, solidOpacity, clippedFill, outlinedFill])(
 	'matches native opacity for $id',
 	async (composition, t) => {
-		// The fractional alpha grid depends on Chromium's canvas rounding.
-		if (
-			composition === solidOpacity &&
-			t.task.file.projectName !== 'chromium'
-		) {
+		// WebKit's canvas rounding still differs from its native CSS fills.
+		if (composition === solidOpacity && t.task.file.projectName === 'webkit') {
 			t.skip();
 			return;
 		}

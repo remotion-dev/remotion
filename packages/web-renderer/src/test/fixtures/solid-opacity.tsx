@@ -14,17 +14,28 @@ const colors = [
 ];
 const opacities = [0.1, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.9];
 
+const backdrops = [
+	'white',
+	'#1454dd',
+	'black',
+	'#666',
+	'#fefefe',
+	'#010101',
+	'#9a34ff',
+	'white',
+];
+
 const SolidOpacity = () => {
 	const frame = useCurrentFrame();
 	return (
-		<AbsoluteFill style={{backgroundColor: frame === 1 ? '#1454dd' : 'white'}}>
+		<AbsoluteFill style={{backgroundColor: backdrops[frame]}}>
 			{opacities.map((opacity, row) =>
 				colors.map((backgroundColor, column) => (
 					<div
 						key={backgroundColor + opacity}
 						style={{
 							position: 'absolute',
-							left: column * 16 + (frame === 2 ? 0.6 : 0),
+							left: column * 16 + (frame === backdrops.length - 1 ? 0.6 : 0),
 							top: row * 16,
 							width: 16,
 							height: 16,
@@ -43,7 +54,7 @@ export const solidOpacity = {
 	width: 160,
 	height: 160,
 	fps: 30,
-	durationInFrames: 3,
+	durationInFrames: backdrops.length,
 	component: SolidOpacity,
 } as const;
 
