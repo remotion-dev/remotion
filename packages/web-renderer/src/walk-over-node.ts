@@ -33,20 +33,36 @@ export const walkOverNode = async ({
 	isolatedElements: WeakSet<Element>;
 }): Promise<ProcessNodeReturnValue> => {
 	if (node instanceof HTMLElement || node instanceof SVGElement) {
-		const draw = drawDomElement(node);
-		let paintedText = false;
-		const result = await processNode({
+		const options = {
 			element: node,
 			context,
+			draw: drawDomElement(node),
+			logLevel,
+			parentRect,
+			internalState,
+			rootElement,
+			scale,
+			waitForPageResponsiveness,
+			transformStyleCache,
+			isolatedElements,
+		};
+		if (
+			!(node instanceof HTMLElement) ||
+			!node.hasChildNodes() ||
+			onlyBackgroundClipText
+		) {
+			return processNode(options);
+		}
+
+		let paintedText = false;
+		const result = await processNode({
+			...options,
 			draw: async (args) => {
-				await draw(args);
+				await options.draw(args);
 				if (
-					node instanceof HTMLElement &&
-					node.hasChildNodes() &&
-					!node.matches('canvas,video,audio,iframe,object,select,textarea') &&
-					!onlyBackgroundClipText &&
 					args.computedStyle.writingMode !== 'horizontal-tb' &&
 					args.computedStyle.backgroundClip !== 'text' &&
+					!node.matches('canvas,video,audio,iframe,object,select,textarea') &&
 					['block', 'inline-block', 'flow-root'].includes(
 						args.computedStyle.display,
 					)
@@ -58,14 +74,6 @@ export const walkOverNode = async ({
 					});
 				}
 			},
-			logLevel,
-			parentRect,
-			internalState,
-			rootElement,
-			scale,
-			waitForPageResponsiveness,
-			transformStyleCache,
-			isolatedElements,
 		});
 		if (paintedText && result.type === 'continue') {
 			result.cleanupAfterChildren?.();
