@@ -1,23 +1,13 @@
 import type {ConfigUpdate} from '@remotion/studio-shared';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {
-	BLUE,
-	LIGHT_TEXT,
-	TRANSPARENT,
-	WHITE,
-	WHITE_ALPHA_60,
-} from '../helpers/colors';
-import {
-	FOCUS_VISIBLE_ONLY_CLASS_NAME,
-	HOVERABLE_CLASS_NAME,
-	hoverableStyle,
-} from '../helpers/hoverable';
+import {BLUE, LIGHT_TEXT, WHITE_ALPHA_60} from '../helpers/colors';
 import {sectionHeader} from './InspectorPanel/styles';
 import {Spacing} from './layout';
 import {LicenseExplanation} from './LicenseExplanation';
 import {
 	fetchLicenseKeyDetails,
 	LicenseKeyDetailsDisplay,
+	licenseLinkProps,
 	validateLicenseKey,
 	type LicenseKeyDetails,
 } from './LicenseKeyValidation';
@@ -89,20 +79,6 @@ const companyLicenseRow: React.CSSProperties = {
 	display: 'flex',
 	alignItems: 'center',
 	gap: 16,
-};
-
-const changeLink: React.CSSProperties = {
-	...hoverableStyle({
-		idleBackground: TRANSPARENT,
-		hoverBackground: TRANSPARENT,
-		idleColor: LIGHT_TEXT,
-		hoverColor: WHITE,
-	}),
-	fontFamily: 'sans-serif',
-	lineHeight: 1.5,
-	textDecoration: 'underline',
-	textUnderlineOffset: 3,
-	cursor: 'default',
 };
 
 export const LicenseSettings: React.FC = () => {
@@ -342,9 +318,8 @@ export const LicenseSettings: React.FC = () => {
 					)}
 					{displayedLicenseType !== null ? (
 						<a
+							{...licenseLinkProps}
 							href="#remotion-license-type"
-							className={`${HOVERABLE_CLASS_NAME} ${FOCUS_VISIBLE_ONLY_CLASS_NAME}`}
-							style={changeLink}
 							onClick={(event) => {
 								event.preventDefault();
 								if (displayedLicenseType === 'free') {
