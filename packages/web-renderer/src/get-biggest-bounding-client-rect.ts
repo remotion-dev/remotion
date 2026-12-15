@@ -203,10 +203,13 @@ export const getBiggestBoundingClientRect = (
 
 	while (true) {
 		const computedStyle = getComputedStyle(treeWalker.currentNode as Element);
+		// Keep existing layer bounds for other captures. Only the CJK path
+		// projects local outline padding through descendant transforms.
 		const extent =
 			includePaintOutsets &&
-			computedStyle.outlineStyle !== 'none' &&
-			computedStyle.outlineStyle !== 'hidden'
+			(!allowOverhang ||
+				(computedStyle.outlineStyle !== 'none' &&
+					computedStyle.outlineStyle !== 'hidden'))
 				? Math.max(
 						0,
 						parseOutlineWidth(computedStyle.outlineWidth) +
