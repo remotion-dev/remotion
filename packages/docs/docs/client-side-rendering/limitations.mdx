@@ -205,7 +205,7 @@ See how you can [contribute](/docs/contributing/web-renderer) to add more suppor
 
 ## Z-indexing
 
-`z-index` and flex/grid `order` are <a style={{color: 'green'}}>partially supported</a> inside a 2D stacking context. Direct siblings can be stacking contexts or non-floating HTML elements without child elements. A relatively positioned parent with no stacking context also paints positioned labels above in-flow images when both use automatic stacking levels.
+`z-index` and flex/grid `order` are <a style={{color: 'green'}}>partially supported</a> inside a 2D stacking context. Direct siblings can be stacking contexts or non-floating HTML elements without child elements. A parent with `position: relative` or `position: absolute` and no stacking context also paints positioned labels above in-flow images when both use automatic stacking levels.
 
 Positioned descendants inside wrappers that participate in an ancestor's stacking context can still paint out of order.
 

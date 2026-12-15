@@ -80,7 +80,15 @@ test('keeps an opaque caption in its own layer midway through a scroll animation
 	await new Promise((resolve) => requestAnimationFrame(resolve));
 	const timing = animation.effect!.getComputedTiming();
 	expect(timing.progress).toBeCloseTo(0.5);
-	expect(String(timing.localTime)).toBe('50%');
+	if (
+		typeof timing.localTime === 'number' &&
+		typeof timing.activeDuration === 'number'
+	) {
+		expect(timing.localTime).toBe(timing.activeDuration / 2);
+	} else {
+		expect(String(timing.localTime)).toBe('50%');
+	}
+
 	expect(getComputedStyle(caption).opacity).toBe('1');
 	expect(createsStackingContext(caption)).toBe(true);
 });

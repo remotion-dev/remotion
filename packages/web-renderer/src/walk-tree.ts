@@ -99,7 +99,11 @@ export const createPaintOrderTraversal = ({
 			parent !== rootElement &&
 			(style.display !== 'contents' || preserve3d) &&
 			!createsStackingContext(parent);
-		if (outsideContext && (preserve3d || style.position !== 'relative'))
+		if (
+			outsideContext &&
+			(preserve3d ||
+				(style.position !== 'relative' && style.position !== 'absolute'))
+		)
 			return null;
 		if (!preserve3d && style.perspective !== 'none') return null;
 		const children = preserve3d
