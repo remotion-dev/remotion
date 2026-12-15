@@ -1,4 +1,5 @@
 import {getEmbeddedFontStyleForSvg} from '../embed-registered-fonts-in-svg';
+import {serializeSvg, xmlControls} from '../turn-svg-into-drawable';
 import {withScaffoldVisible} from '../with-scaffold-visible';
 import {parseTextShadow} from './parse-text-shadow';
 
@@ -42,6 +43,7 @@ const textProperties = [
 	'text-underline-position',
 	'unicode-bidi',
 	'white-space',
+	'text-wrap-style',
 	'word-break',
 	'word-spacing',
 	'writing-mode',
@@ -54,12 +56,32 @@ const copyTypography = (target: HTMLElement, style: CSSStyleDeclaration) => {
 		target.style.setProperty(property, style.getPropertyValue(property));
 };
 
+const copyText = (target: HTMLElement, text: string) => {
+	// XML cannot contain these controls, but a CSS escape can preserve
+	// their advance without putting an illegal code unit in the markup.
+	let start = 0;
+
+	for (const match of text.matchAll(xmlControls)) {
+		target.append(text.slice(start, match.index));
+		const run = target.ownerDocument.createElement('span');
+		run.className = 'xml-control';
+		run.style.setProperty(
+			'--control',
+			'"\\' + match[0].charCodeAt(0).toString(16) + '"',
+		);
+		target.append(run);
+		start = match.index + 1;
+	}
+
+	target.append(text.slice(start));
+};
+
 // Keep inline runs in one formatting context. Build new inert elements and
 // leave replaced content, positioned descendants and effects to the walker.
 const copyRuns = (source: HTMLElement, target: HTMLElement): boolean => {
 	for (const child of source.childNodes) {
 		if (child instanceof Text) {
-			target.append(child.data);
+			copyText(target, child.data);
 			continue;
 		}
 
@@ -231,6 +253,12 @@ export const drawVerticalText = async ({
 		textBlock.style.height = outer.style.height;
 	}
 
+	if (textBlock.querySelector('.xml-control')) {
+		const sheet = doc.createElementNS(svgNamespace, 'style');
+		sheet.textContent = '.xml-control::before {content:var(--control)}';
+		svg.append(sheet);
+	}
+
 	carrier.appendChild(outer);
 	svg.appendChild(carrier);
 	const fonts = getEmbeddedFontStyleForSvg(svg, [block]);
@@ -240,13 +268,16 @@ export const drawVerticalText = async ({
 		svg.prepend(sheet);
 	}
 
-	const markup = new XMLSerializer().serializeToString(svg);
+	const markup = serializeSvg(svg);
 	const cached = images.get(block);
 	let image = cached?.image;
 	if (!image || cached?.markup !== markup) {
 		image = new Image();
 		// A blob URL with a foreignObject would taint the destination canvas.
-		image.src = 'data:image/svg+xml,' + encodeURIComponent(markup);
+		// Slicing through an emoji can leave an isolated surrogate.
+		// Blob converts it to the same replacement character as native text.
+		const text = await new Blob([markup]).text();
+		image.src = 'data:image/svg+xml,' + encodeURIComponent(text);
 		await image.decode();
 		images.set(block, {markup, image});
 	}

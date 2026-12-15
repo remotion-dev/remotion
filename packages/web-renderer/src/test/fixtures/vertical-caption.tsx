@@ -47,9 +47,36 @@ const verticalTextCases = [
 	decorated: boolean;
 }[];
 
-const Caption = () => {
-	const frame = useCurrentFrame();
+const Caption = ({frame}: {readonly frame: number}) => {
 	const entry = verticalTextCases[frame % verticalTextCases.length];
+	if (frame >= 52) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 10,
+						top: 8,
+						width: 190,
+						height: 154,
+						font: '24px/30px Arial',
+						writingMode: 'vertical-rl',
+						textWrap: 'balance',
+					}}
+				>
+					{
+						[
+							'The quick brown fox jumps',
+							'One two three four five',
+							'Go\u0001now',
+							'Go 🚀'.slice(0, -1),
+						][frame - 52]
+					}
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 44) {
 		const clipped = frame < 48;
 		return (
@@ -239,11 +266,33 @@ const Caption = () => {
 	);
 };
 
+const CaptionGrid = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill>
+			{Array.from({length: 8}, (_, index) => (
+				<div
+					key={index}
+					style={{
+						position: 'absolute',
+						left: 220 * (index % 4),
+						top: 240 * Math.floor(index / 4),
+						width: 220,
+						height: 240,
+					}}
+				>
+					<Caption frame={frame * 8 + index} />
+				</div>
+			))}
+		</AbsoluteFill>
+	);
+};
+
 export const verticalCaption = {
 	id: 'vertical-caption',
-	width: 220,
-	height: 240,
+	width: 880,
+	height: 480,
 	fps: 30,
-	durationInFrames: 52,
-	component: Caption,
+	durationInFrames: 7,
+	component: CaptionGrid,
 } as const;
