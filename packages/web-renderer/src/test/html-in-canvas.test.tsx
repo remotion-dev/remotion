@@ -74,6 +74,22 @@ const previewStyles = {
 	flow: null,
 	ref: null,
 	flex: null,
+	'flex row': {width: 160, height: 'auto'},
+	'flex column': {width: 'auto', height: 96},
+	'inline border': {
+		width: 160,
+		height: 96,
+		border: '12px solid black',
+		padding: 0,
+		top: 0,
+	},
+	'inline padding': {
+		width: 160,
+		height: 96,
+		border: '12px solid black',
+		padding: 8,
+		top: 0,
+	},
 	transform: {transform: 'translate(24px, 8px) scale(0.8) rotate(10deg)'},
 	rounded: {borderRadius: 24},
 	bordered: {border: '12px solid black', borderRadius: 24},
@@ -243,6 +259,21 @@ test.for(Object.keys(previewStyles) as (keyof typeof previewStyles)[])(
 					drawable.updateElementGeometry(button.parentElement!),
 				).not.toThrow();
 			} else {
+				const wrapper = visibleCanvas().parentElement!;
+				const parent = wrapper.parentElement!;
+				if (kind.startsWith('flex ')) {
+					parent.style.display = 'flex';
+					parent.style.flexDirection =
+						kind === 'flex column' ? 'column' : 'row';
+					parent.style.alignItems = 'stretch';
+				}
+
+				const label = document.createElement('span');
+				if (kind.startsWith('inline ')) {
+					label.textContent = 'Text';
+					parent.insertBefore(label, wrapper);
+				}
+
 				const bounds = visibleCanvas().getBoundingClientRect();
 				expect(reportedHost.current!.getBoundingClientRect().toJSON()).toEqual(
 					bounds.toJSON(),
@@ -262,6 +293,7 @@ test.for(Object.keys(previewStyles) as (keyof typeof previewStyles)[])(
 				const style = previewStyles[kind];
 				if (style && 'width' in style) {
 					const native = document.createElement('canvas');
+					native.style.boxSizing = getComputedStyle(wrapper).boxSizing;
 					native.width = 160;
 					native.height = 96;
 					native.style.height = '96px';
@@ -272,10 +304,19 @@ test.for(Object.keys(previewStyles) as (keyof typeof previewStyles)[])(
 						);
 					}
 
-					visibleCanvas().parentElement!.parentElement!.appendChild(native);
+					const control = parent.cloneNode(false) as HTMLElement;
+					const controlLabel = label.cloneNode(true) as HTMLElement;
+					control.append(controlLabel, native);
+					document.body.appendChild(control);
 					try {
 						const expected = native.getBoundingClientRect();
-						const box = visibleCanvas().parentElement!.getBoundingClientRect();
+						const box = wrapper.getBoundingClientRect();
+						if (kind.startsWith('inline ')) {
+							expect(box.bottom - label.getBoundingClientRect().bottom).toBe(
+								expected.bottom - controlLabel.getBoundingClientRect().bottom,
+							);
+						}
+
 						expect([box.width, box.height]).toEqual([
 							expected.width,
 							expected.height,
@@ -286,7 +327,7 @@ test.for(Object.keys(previewStyles) as (keyof typeof previewStyles)[])(
 							expected.height - inset,
 						]);
 					} finally {
-						native.remove();
+						control.remove();
 					}
 
 					return;

@@ -1283,6 +1283,10 @@ const HtmlInCanvasContent = forwardRef<
 				.includes('auto');
 		const autoWidth = intrinsic && canvasStyle.width === 'auto';
 		const autoHeight = intrinsic && canvasStyle.height === 'auto';
+		const outOfFlow =
+			canvasStyle.position === 'absolute' || canvasStyle.position === 'fixed';
+		const blockDisplay =
+			canvasStyle.display && !canvasStyle.display.startsWith('inline');
 		const previewLayer: React.CSSProperties = {
 			gridArea: '1 / 1',
 			objectFit: 'inherit',
@@ -1372,8 +1376,15 @@ const HtmlInCanvasContent = forwardRef<
 							...canvasStyle,
 							// A block grid fills its parent by default. Use the intrinsic
 							// canvas width when the replaced element would size itself.
-							width: autoWidth ? 'max-content' : canvasStyle.width,
-							height: autoHeight ? 'max-content' : canvasStyle.height,
+							width:
+								autoWidth && (outOfFlow || blockDisplay)
+									? 'max-content'
+									: canvasStyle.width,
+							height:
+								autoHeight && outOfFlow ? 'max-content' : canvasStyle.height,
+							// Synthesize a baseline at the outer edge like an inline
+							// canvas. Otherwise the first grid row exports its own baseline.
+							contain: canvasStyle.contain ?? 'layout',
 							// The auto keyword makes the ratio use the content box even
 							// when the caller specifies border-box sizing.
 							aspectRatio:
@@ -1388,8 +1399,7 @@ const HtmlInCanvasContent = forwardRef<
 							display:
 								canvasStyle.display === 'none'
 									? 'none'
-									: canvasStyle.display &&
-										  !canvasStyle.display.startsWith('inline')
+									: blockDisplay
 										? 'grid'
 										: 'inline-grid',
 							// Resolve the cell against the wrapper's final size after min/max constraints.
