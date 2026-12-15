@@ -18,13 +18,13 @@ _Experimental API_: This package is not stable. Its public API may change withou
 import {
   useEditorSequenceHover,
   type EditorController,
-  type TimelineTrackData,
+  type EditorLayer,
   getEditorSequenceNodePathInfo,
 } from '@remotion/sdk';
 
 export const LayerRow = ({controller, track}: {
   controller: EditorController;
-  track: TimelineTrackData;
+  track: EditorLayer;
 }) => {
   const {hovered, onPointerEnter, onPointerLeave} = useEditorSequenceHover(
     controller.hover,

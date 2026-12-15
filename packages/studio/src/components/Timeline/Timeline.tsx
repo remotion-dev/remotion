@@ -21,7 +21,7 @@ import {
 	getDuplicatedElementSelection,
 	subscribeToDuplicatedElementSelection,
 } from '../../helpers/duplicated-element-selection';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {
 	clearInsertedElementSelection,
 	getInsertedElementSelection,
@@ -927,7 +927,7 @@ const TimelineInner: React.FC = () => {
 			return;
 		}
 
-		const matchesInsertedNodePath = (track: TimelineTrackData) =>
+		const matchesInsertedNodePath = (track: EditorLayer) =>
 			pendingInsertedElementSelection.nodePath === null ||
 			(track.nodePathInfo !== null &&
 				track.nodePathInfo.sequenceSubscriptionKey.absolutePath ===
