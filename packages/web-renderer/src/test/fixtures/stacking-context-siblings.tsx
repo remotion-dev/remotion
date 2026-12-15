@@ -312,8 +312,29 @@ const MixedLayers = () => {
 	const scenes = {
 		staticParent: (
 			<div style={{display: ['block', 'flex', 'grid', 'inline-flex'][frame]}}>
-				<div style={caption} />
-				<Img style={layer} src={image} />
+				<div
+					style={{
+						...caption,
+						font: 'bold 18px/45px Arial',
+						textAlign: 'center',
+						willChange: frame === 3 ? 'opacity' : 'auto',
+					}}
+				>
+					{frame === 1 ? (
+						<span>
+							<strong>Title</strong>
+						</span>
+					) : (
+						'Title'
+					)}
+				</div>
+				{frame === 2 ? (
+					<div>
+						<Img style={layer} src={image} />
+					</div>
+				) : (
+					<Img style={layer} src={image} />
+				)}
 			</div>
 		),
 		hinted: (
