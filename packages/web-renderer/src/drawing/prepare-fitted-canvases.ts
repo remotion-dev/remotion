@@ -11,7 +11,7 @@ const getLayoutBox = (source: HTMLCanvasElement, root: HTMLElement) => {
 		transformStyleCache: new WeakMap(),
 		isolated: false,
 	});
-	return measurement.dimensions;
+	return {box: measurement.dimensions, matrix: measurement.totalMatrix};
 };
 
 // Chromium 158/159 can record the unfitted bitmap at the layer origin
@@ -67,7 +67,7 @@ export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 				}
 			}
 
-			const box = getLayoutBox(source, element);
+			const {box, matrix} = getLayoutBox(source, element);
 			const borderX =
 				parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
 			const borderY =
@@ -99,8 +99,20 @@ export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 			if (w <= 0 || h <= 0) continue;
 			const proxy = source.cloneNode(false) as HTMLCanvasElement;
 			originals.set(proxy, source);
-			proxy.width = Math.ceil(w * scale);
-			proxy.height = Math.ceil(h * scale);
+			// Preserve source detail through cumulative CSS scale and rotation.
+			// Bound the extra resolution by the source pixels in the fitted crop.
+			const densityX = fit.destWidth ? fit.sourceWidth / fit.destWidth : 1;
+			const densityY = fit.destHeight ? fit.sourceHeight / fit.destHeight : 1;
+			const scaleX = Math.max(
+				scale,
+				Math.min(densityX, scale * Math.hypot(matrix.a, matrix.b)),
+			);
+			const scaleY = Math.max(
+				scale,
+				Math.min(densityY, scale * Math.hypot(matrix.c, matrix.d)),
+			);
+			proxy.width = Math.ceil(w * scaleX);
+			proxy.height = Math.ceil(h * scaleY);
 			proxy.style.setProperty('width', style.width, 'important');
 			proxy.style.setProperty('height', style.height, 'important');
 			// The used size already includes any flex growth or shrinkage.

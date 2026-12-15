@@ -1210,3 +1210,71 @@ test('restores the original canvas before falling back on intrinsic reflow', (t)
 	expect(parent.getBoundingClientRect().width).toBe(90);
 	expect(canvas.getBoundingClientRect().width).toBe(45);
 });
+
+test.for([false, true])(
+	'preserves single pixel stripes during native canvas magnification, ancestor=%s',
+	async (ancestor, t) => {
+		if (
+			!supportsNativeHtmlInCanvas() ||
+			!/Chrom(?:e|ium)\/15[89]\./.test(navigator.userAgent)
+		) {
+			t.skip();
+			return;
+		}
+
+		const transform = {transform: 'scale(2)', transformOrigin: '0 0'};
+		const composition = {
+			...portraitCanvasFit,
+			width: 320,
+			height: 400,
+			component: () => (
+				<div style={{width: 160, height: 200, ...(ancestor ? transform : {})}}>
+					<canvas
+						ref={(node) => {
+							if (!node) return;
+							const ctx = node.getContext('2d')!;
+							ctx.fillStyle = 'white';
+							ctx.fillRect(0, 0, 320, 400);
+							ctx.fillStyle = 'black';
+							for (let i = 0; i < 320; i += 2) ctx.fillRect(i, 0, 1, 400);
+						}}
+						width={320}
+						height={400}
+						style={{
+							display: 'block',
+							width: 160,
+							height: 200,
+							objectFit: 'contain',
+							...(ancestor ? {} : transform),
+						}}
+					/>
+				</div>
+			),
+		};
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const draw = vi.spyOn(
+			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+				drawElementImage: () => void;
+			},
+			'drawElementImage',
+		);
+		t.onTestFinished(() => {
+			draw.mockRestore();
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: true,
+			})
+		).blob({format: 'png'});
+		expect(draw).toHaveBeenCalledOnce();
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
