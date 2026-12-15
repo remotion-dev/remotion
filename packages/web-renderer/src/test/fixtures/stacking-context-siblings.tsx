@@ -310,6 +310,22 @@ const MixedLayers = () => {
 			'<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110"><path fill="#176bdd" d="M0 0h110v110H0z"/><circle cx="55" cy="55" r="42" fill="#83dbef"/></svg>',
 		);
 	const scenes = {
+		motionPath: (
+			<>
+				<div style={{...layer, transform: 'translateX(0)'}} />
+				<div
+					style={{
+						width: 90,
+						height: 50,
+						marginTop: -60,
+						backgroundColor: 'orange',
+						offsetPath: 'path("M45 75 H55")',
+						offsetRotate: '0deg',
+						offsetDistance: frame ? '100%' : '0%',
+					}}
+				/>
+			</>
+		),
 		svgContainment: (
 			<>
 				<div style={{...caption, zIndex: 1}} />

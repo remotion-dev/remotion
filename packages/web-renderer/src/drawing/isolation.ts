@@ -70,6 +70,7 @@ export const createsStackingContext = (element: Element) => {
 				style.scale !== 'none' ||
 				style.rotate !== 'none' ||
 				style.perspective !== 'none' ||
+				(Boolean(style.offsetPath) && style.offsetPath !== 'none') ||
 				style.transformStyle === 'preserve-3d')) ||
 		style.filter !== 'none' ||
 		style.backdropFilter !== 'none' ||
