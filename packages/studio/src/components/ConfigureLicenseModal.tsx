@@ -1,6 +1,18 @@
 import type {ConfigUpdate} from '@remotion/studio-shared';
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
-import {BLUE, LIGHT_TEXT} from '../helpers/colors';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {
+	BLUE,
+	LIGHT_TEXT,
+	TRANSPARENT,
+	WHITE,
+	WHITE_ALPHA_60,
+} from '../helpers/colors';
+import {
+	FOCUS_VISIBLE_ONLY_CLASS_NAME,
+	HOVERABLE_CLASS_NAME,
+	hoverableStyle,
+} from '../helpers/hoverable';
+import {sectionHeader} from './InspectorPanel/styles';
 import {Spacing} from './layout';
 import {LicenseExplanation} from './LicenseExplanation';
 import {
@@ -14,35 +26,49 @@ import {RemotionInput} from './NewComposition/RemInput';
 import {ValidationMessage} from './NewComposition/ValidationMessage';
 import {RadioButton} from './RadioButton';
 import {useSettings} from './SettingsContext';
+import {SkillMention} from './SkillMention';
+import {SkillSettingsRow} from './SkillsSettings';
 import {useAutoSaveConfig} from './use-auto-save-config';
 
 type LicenseType = 'free' | 'company' | null;
 
+const licenseSkillId = 'remotion-license';
+
 const container: React.CSSProperties = {
 	display: 'flex',
-	flex: 1,
 	flexDirection: 'column',
+	gap: 16,
+	justifyContent: 'space-between',
 	minWidth: 0,
-};
-
-const content: React.CSSProperties = {
-	flex: 1,
-	padding: 16,
+	padding: '16px 16px 0',
 };
 
 const description: React.CSSProperties = {
 	color: LIGHT_TEXT,
 	fontFamily: 'sans-serif',
-	fontSize: 14,
 	lineHeight: 1.5,
 	margin: 0,
+};
+
+const tipRow: React.CSSProperties = {
+	display: 'flex',
+	alignItems: 'center',
+	flexWrap: 'wrap',
+	gap: '8px 16px',
+};
+
+const tip: React.CSSProperties = {
+	...description,
+	color: WHITE_ALPHA_60,
+	flex: '1 1 300px',
+	minWidth: 0,
+	textWrap: 'pretty',
 };
 
 const externalDescriptionLink: React.CSSProperties = {
 	color: BLUE,
 	fontFamily: 'sans-serif',
-	fontSize: 14,
-	lineHeight: '21px',
+	lineHeight: 1.5,
 };
 
 const externalLinkIndicator: React.CSSProperties = {
@@ -53,43 +79,64 @@ const externalLinkIndicator: React.CSSProperties = {
 	width: 12,
 };
 
-const freeLicenseMessage: React.CSSProperties = {
-	...description,
-	marginBottom: 5,
-	marginLeft: 28,
+const sectionTitle: React.CSSProperties = {
+	...sectionHeader,
+	lineHeight: '16px',
+	margin: 0,
+	padding: '4px 0 8px',
 };
 
-const companyLicenseContent: React.CSSProperties = {
-	marginLeft: 28,
+const companyLicenseRow: React.CSSProperties = {
+	display: 'flex',
+	alignItems: 'center',
+	gap: 16,
 };
 
-const inputLabel: React.CSSProperties = {
-	color: LIGHT_TEXT,
-	display: 'block',
+const changeLink: React.CSSProperties = {
+	...hoverableStyle({
+		idleBackground: TRANSPARENT,
+		hoverBackground: TRANSPARENT,
+		idleColor: LIGHT_TEXT,
+		hoverColor: WHITE,
+	}),
 	fontFamily: 'sans-serif',
-	fontSize: 13,
-	lineHeight: '20px',
-	marginBottom: 6,
-	marginTop: 10,
+	lineHeight: 1.5,
+	textDecoration: 'underline',
+	textUnderlineOffset: 3,
+	cursor: 'default',
 };
 
 export const LicenseSettings: React.FC = () => {
-	const {error: settingsError, publicLicenseKey, revision} = useSettings();
+	const {
+		error: settingsError,
+		publicLicenseKey,
+		remotionSkillsInfo,
+		revision,
+		skillActionError,
+	} = useSettings();
+	const licenseSkill = remotionSkillsInfo?.skills.find(
+		({name}) => name === licenseSkillId,
+	);
 	const initialLicenseType: LicenseType =
 		publicLicenseKey === 'free-license'
 			? 'free'
 			: publicLicenseKey === null
 				? null
 				: 'company';
+	const initialCompanyLicenseKey =
+		initialLicenseType === 'company' ? (publicLicenseKey ?? '') : '';
 	const [licenseType, setLicenseType] =
 		useState<LicenseType>(initialLicenseType);
-	const [companyLicenseKey, setCompanyLicenseKey] = useState<string>(
-		initialLicenseType === 'company' ? (publicLicenseKey ?? '') : '',
+	const [changingCompanyLicense, setChangingCompanyLicense] = useState(false);
+	const pendingFreeLicenseUpdate = useRef<'set' | 'delete' | null>(null);
+	const [companyLicenseKey, setCompanyLicenseKey] = useState(
+		initialCompanyLicenseKey,
 	);
 	const [companyLicenseKeyToSave, setCompanyLicenseKeyToSave] =
 		useState(companyLicenseKey);
 	const [error, setError] = useState<string | null>(null);
-	const [syncedRevision, setSyncedRevision] = useState(revision);
+	const lastConfigRevision = useRef(revision);
+	const [resetRevision, setResetRevision] = useState(revision);
 	const [isValidatingLicenseKey, setIsValidatingLicenseKey] = useState(false);
 	const [remoteValidationMessage, setRemoteValidationMessage] = useState<
 		string | null
@@ -98,38 +145,54 @@ export const LicenseSettings: React.FC = () => {
 		useState<LicenseKeyDetails | null>(null);
 
 	useEffect(() => {
-		const nextLicenseType: LicenseType =
-			publicLicenseKey === 'free-license'
-				? 'free'
-				: publicLicenseKey === null
-					? null
-					: 'company';
-		const nextCompanyLicenseKey =
-			nextLicenseType === 'company' ? (publicLicenseKey ?? '') : '';
-		setLicenseType(nextLicenseType);
-		setCompanyLicenseKey(nextCompanyLicenseKey);
-		setCompanyLicenseKeyToSave(nextCompanyLicenseKey);
-		setSyncedRevision(revision);
+		if (lastConfigRevision.current === revision) {
+			return;
+		}
+
+		lastConfigRevision.current = revision;
+		const pending = pendingFreeLicenseUpdate.current;
+		if (pending && initialLicenseType !== 'company' && settingsError === null) {
+			if (initialLicenseType === (pending === 'set' ? 'free' : null)) {
+				pendingFreeLicenseUpdate.current = null;
+			}
+
+			return;
+		}
+
+		pendingFreeLicenseUpdate.current = null;
+		setLicenseType(initialLicenseType);
+		setCompanyLicenseKey(initialCompanyLicenseKey);
+		setCompanyLicenseKeyToSave(initialCompanyLicenseKey);
+		setResetRevision(revision);
 		setError(null);
-	}, [publicLicenseKey, revision]);
+	}, [initialCompanyLicenseKey, initialLicenseType, revision, settingsError]);
 
-	const toggleLicenseType = useCallback(
-		(newLicenseType: Exclude<LicenseType, null>) => {
-			setLicenseType((currentLicenseType) =>
-				currentLicenseType === newLicenseType ? null : newLicenseType,
-			);
-			setError(null);
+	const selectLicenseType = (type: LicenseType) => {
+		if (type === 'free') {
+			pendingFreeLicenseUpdate.current = 'set';
+		} else if (type === null) {
+			pendingFreeLicenseUpdate.current = 'delete';
+			setCompanyLicenseKey('');
+			setCompanyLicenseKeyToSave('');
+		}
+
+		setLicenseType(type);
+		setChangingCompanyLicense(false);
+		setError(null);
+	};
+
+	const onSaveError = useCallback(
+		(message: string | null) => {
+			setError(message);
+			if (message !== null) {
+				pendingFreeLicenseUpdate.current = null;
+				setLicenseType((current) =>
+					current === 'company' ? current : initialLicenseType,
+				);
+			}
 		},
-		[],
+		[initialLicenseType],
 	);
-
-	const toggleFreeLicense = useCallback(() => {
-		toggleLicenseType('free');
-	}, [toggleLicenseType]);
-
-	const toggleCompanyLicense = useCallback(() => {
-		toggleLicenseType('company');
-	}, [toggleLicenseType]);
 
 	const localLicenseKeyValidation = useMemo(
 		() => validateLicenseKey(companyLicenseKey.trim()),
@@ -184,18 +247,7 @@ export const LicenseSettings: React.FC = () => {
 		licenseKeyDetails?.isValid === true &&
 		!isValidatingLicenseKey;
 
-	const publicLicenseKeyToSave = useMemo(() => {
-		if (licenseType === 'free') {
-			return 'free-license';
-		}
-
-		if (licenseType === 'company') {
-			return companyLicenseKeyToSave;
-		}
-
-		return '';
-	}, [companyLicenseKeyToSave, licenseType]);
-
+	const displayedLicenseType = changingCompanyLicense ? null : licenseType;
 	const updates = useMemo((): ConfigUpdate[] => {
 		if (licenseType === null) {
 			return [{setter: 'setPublicLicenseKey', type: 'delete'}];
@@ -205,131 +257,175 @@ export const LicenseSettings: React.FC = () => {
 			{
 				setter: 'setPublicLicenseKey',
 				type: 'set',
-				value: publicLicenseKeyToSave,
+				value:
+					licenseType === 'free' ? 'free-license' : companyLicenseKeyToSave,
 			},
 		];
-	}, [licenseType, publicLicenseKeyToSave]);
+	}, [licenseType, companyLicenseKeyToSave]);
 	useAutoSaveConfig({
 		enabled:
-			licenseType === null ||
-			(publicLicenseKeyToSave.length > 0 &&
-				(licenseType !== 'company' ||
-					(companyLicenseKeyToSave === companyLicenseKey.trim() &&
-						companyLicenseKeyIsValid))),
-		onError: setError,
-		ready: syncedRevision === revision,
-		syncRevision: syncedRevision,
+			error === null &&
+			(licenseType !== 'company' ||
+				(displayedLicenseType === 'company' &&
+					companyLicenseKeyToSave === companyLicenseKey.trim() &&
+					companyLicenseKeyIsValid)),
+		onError: onSaveError,
+		ready: true,
+		syncRevision: resetRevision,
 		updates,
 	});
 	const displayedError = error ?? settingsError;
 
 	return (
 		<div style={container}>
-			<div style={content}>
+			<div>
+				<h3 style={sectionTitle}>Please be aware</h3>
 				<LicenseExplanation />
-				<Spacing y={2} />
-				<div aria-label="License type" role="radiogroup">
-					<RadioButton
-						checked={licenseType === 'free'}
-						disabled={false}
-						onClick={toggleFreeLicense}
-					>
-						I am eligible for the Free License
-					</RadioButton>
-					{licenseType === 'free' ? (
-						<p style={freeLicenseMessage}>That&apos;s it! Enjoy Remotion.</p>
-					) : null}
-					<RadioButton
-						checked={licenseType === 'company'}
-						disabled={false}
-						onClick={toggleCompanyLicense}
-					>
-						I need a Company License
-					</RadioButton>
-					{licenseType === 'company' ? (
-						<div style={companyLicenseContent}>
-							<p style={description}>
-								Visit{' '}
-								<a
-									style={externalDescriptionLink}
-									href="https://www.remotion.dev/docs/license/pricing"
-									target="_blank"
-									rel="noopener noreferrer"
-								>
-									License &amp; Pricing
-									<svg
-										aria-hidden="true"
-										viewBox="0 0 16 16"
-										style={externalLinkIndicator}
+				<Spacing y={4} block />
+				<h3 style={sectionTitle}>Your License</h3>
+				<div
+					style={
+						displayedLicenseType === 'company' ? companyLicenseRow : undefined
+					}
+				>
+					{displayedLicenseType === 'free' ? (
+						<span style={description}>
+							You have self-declared yourself eligible for the Free License.
+							<br />
+							There is nothing you need to do.{' '}
+						</span>
+					) : (
+						<div
+							id="remotion-license-type"
+							aria-label="License type"
+							role="radiogroup"
+						>
+							{displayedLicenseType === null ? (
+								<>
+									<p style={description}>Please select:</p>
+									<Spacing y={0.5} block />
+									<RadioButton
+										checked={false}
+										compact
+										disabled={false}
+										onClick={() => selectLicenseType('free')}
 									>
-										<path
-											d="M4 12 12 4M6 4h6v6"
-											fill="none"
-											stroke={BLUE}
-											strokeLinecap="round"
-											strokeLinejoin="round"
-											strokeWidth="1.5"
-										/>
-									</svg>
-								</a>{' '}
-								to obtain a license key. Then enter it here.
-							</p>
-							<label style={inputLabel}>
-								Public license key
-								<RemotionInput
-									status={
-										localLicenseKeyValidation.message ||
-										remoteValidationMessage ||
-										(licenseKeyDetails !== null &&
-											!hasActiveCompanyLicense(licenseKeyDetails))
-											? 'error'
-											: 'ok'
-									}
-									rightAlign={false}
-									value={companyLicenseKey}
-									onChange={(event) => {
-										setCompanyLicenseKey(event.target.value);
-										setError(null);
-									}}
-									onBlur={() => {
-										setCompanyLicenseKeyToSave(companyLicenseKey.trim());
-									}}
-									placeholder="rm_pub_..."
-									autoFocus
-								/>
-							</label>
-							{localLicenseKeyValidation.message ? (
-								<>
-									<Spacing y={1} />
-									<ValidationMessage
-										message={localLicenseKeyValidation.message}
-										align="flex-start"
-										type="error"
-									/>
+										I am eligible for the Free License
+									</RadioButton>
 								</>
 							) : null}
-							{remoteValidationMessage ? (
-								<>
-									<Spacing y={1} />
-									<ValidationMessage
-										message={remoteValidationMessage}
-										align="flex-start"
-										type="error"
-									/>
-								</>
-							) : null}
-							{isValidatingLicenseKey ? (
-								<>
-									<Spacing y={1} />
-									<p style={description}>Loading license key details...</p>
-								</>
-							) : null}
-							{licenseKeyDetails ? (
-								<LicenseKeyDetailsDisplay details={licenseKeyDetails} />
-							) : null}
+							<RadioButton
+								checked={displayedLicenseType === 'company'}
+								compact
+								disabled={false}
+								onClick={() => selectLicenseType('company')}
+							>
+								I need a Company License
+							</RadioButton>
 						</div>
+					)}
+					{displayedLicenseType !== null ? (
+						<a
+							href="#remotion-license-type"
+							className={`${HOVERABLE_CLASS_NAME} ${FOCUS_VISIBLE_ONLY_CLASS_NAME}`}
+							style={changeLink}
+							onClick={(event) => {
+								event.preventDefault();
+								if (displayedLicenseType === 'free') {
+									selectLicenseType(null);
+								} else {
+									setChangingCompanyLicense(true);
+								}
+							}}
+						>
+							Change
+						</a>
 					) : null}
 				</div>
+				{displayedLicenseType === 'company' ? (
+					<>
+						<Spacing y={1} block />
+						<p style={description}>
+							Visit{' '}
+							<a
+								style={externalDescriptionLink}
+								href="https://www.remotion.dev/docs/license/pricing"
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								License &amp; Pricing
+								<svg
+									aria-hidden="true"
+									viewBox="0 0 16 16"
+									style={externalLinkIndicator}
+								>
+									<path
+										d="M4 12 12 4M6 4h6v6"
+										fill="none"
+										stroke={BLUE}
+										strokeLinecap="round"
+										strokeLinejoin="round"
+										strokeWidth="1.5"
+									/>
+								</svg>
+							</a>{' '}
+							to obtain a license key. Then enter it here.
+						</p>
+						<Spacing y={1} block />
+						<RemotionInput
+							aria-label="Public license key"
+							small
+							status={
+								localLicenseKeyValidation.message ||
+								remoteValidationMessage ||
+								(licenseKeyDetails !== null &&
+									!hasActiveCompanyLicense(licenseKeyDetails))
+									? 'error'
+									: 'ok'
+							}
+							rightAlign={false}
+							value={companyLicenseKey}
+							onChange={(event) => {
+								setCompanyLicenseKey(event.target.value);
+								setError(null);
+							}}
+							onBlur={() => {
+								setCompanyLicenseKeyToSave(companyLicenseKey.trim());
+							}}
+							placeholder="Public License Key starting with rm_pub"
+							autoFocus
+						/>
+						{localLicenseKeyValidation.message ? (
+							<>
+								<Spacing y={1} />
+								<ValidationMessage
+									message={localLicenseKeyValidation.message}
+									align="flex-start"
+									type="error"
+								/>
+							</>
+						) : null}
+						{remoteValidationMessage ? (
+							<>
+								<Spacing y={1} />
+								<ValidationMessage
+									message={remoteValidationMessage}
+									align="flex-start"
+									type="error"
+								/>
+							</>
+						) : null}
+						{isValidatingLicenseKey ? (
+							<>
+								<Spacing y={1} />
+								<p style={description}>Loading license key details...</p>
+							</>
+						) : null}
+						{licenseKeyDetails ? (
+							<LicenseKeyDetailsDisplay details={licenseKeyDetails} />
+						) : null}
+					</>
+				) : null}
 				{displayedError ? (
 					<>
 						<Spacing y={1.5} />
@@ -339,6 +435,26 @@ export const LicenseSettings: React.FC = () => {
 							type="error"
 						/>
 					</>
+				) : null}
+			</div>
+			<div>
+				<div style={tipRow}>
+					<p style={tip}>
+						Tip: Use the <SkillMention name={`/${licenseSkillId}`} /> skill to
+						find the correct license for you.
+						<br />
+						You can also buy, manage and cancel a license.
+					</p>
+					{licenseSkill ? (
+						<SkillSettingsRow skill={licenseSkill} compact />
+					) : null}
+				</div>
+				{skillActionError ? (
+					<ValidationMessage
+						message={skillActionError}
+						align="flex-start"
+						type="error"
+					/>
 				) : null}
 			</div>
 		</div>

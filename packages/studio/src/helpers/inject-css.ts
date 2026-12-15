@@ -222,6 +222,15 @@ const makeDefaultGlobalCSS = () => {
     --remotion-settings-search-background: ${WHITE_ALPHA_25};
   }
 
+  .__remotion-settings-search::placeholder {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .__remotion-license-settings :not(.__remotion-settings-navigation, .__remotion-settings-navigation *) {
+    font-size: 12px !important;
+  }
+
 	  .__remotion_input_dragger:focus-visible {
 	    outline: none;
 	    box-shadow: ${FOCUS_BOX_SHADOW};
