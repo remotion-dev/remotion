@@ -101,13 +101,40 @@ export const hiddenOpacityGroup = {
 
 const InstanceVisibility = () => (
 	<AbsoluteFill style={{backgroundColor: 'white'}}>
+		<style>
+			{
+				'.instance-reveal { visibility:visible } .instance-hide {visibility:hidden}'
+			}
+		</style>
 		<svg
 			width={96}
 			height={96}
 			visibility={useCurrentFrame() === 1 ? 'hidden' : 'visible'}
 		>
+			<style>{'.instance-var { visibility:var(--show, hidden) }'}</style>
 			<defs>
+				<rect
+					id="reveal-square"
+					className="instance-reveal"
+					width={24}
+					height={24}
+					fill="green"
+				/>
+				<rect
+					id="hidden-square"
+					className="instance-hide"
+					width={24}
+					height={24}
+					fill="red"
+				/>
 				<g id="instance-square">
+					<rect
+						className="instance-var"
+						x={32}
+						width={8}
+						height={32}
+						fill="purple"
+					/>
 					<rect
 						width={32}
 						height={32}
@@ -126,6 +153,8 @@ const InstanceVisibility = () => (
 				style={{'--show': 'visible'} as React.CSSProperties}
 			/>
 			<use href="#instance-square" x={56} y={56} />
+			<use href="#reveal-square" x={56} y={8} />
+			<use href="#hidden-square" x={8} y={56} />
 		</svg>
 	</AbsoluteFill>
 );

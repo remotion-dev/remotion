@@ -73,6 +73,29 @@ const drawableBySvg = new WeakMap<
 	}
 >();
 
+const declaresVisibility = (rules: CSSRuleList, element: Element): boolean => {
+	for (const rule of rules) {
+		if (rule instanceof CSSStyleRule && rule.style.visibility) {
+			try {
+				if (element.matches(rule.selectorText)) return true;
+			} catch (error) {
+				// Namespace prefixes in a stylesheet are unavailable to matches().
+				if (!(error instanceof DOMException && error.name === 'SyntaxError'))
+					throw error;
+				return true;
+			}
+		}
+
+		if (
+			'cssRules' in rule &&
+			declaresVisibility((rule as CSSGroupingRule).cssRules, element)
+		)
+			return true;
+	}
+
+	return false;
+};
+
 const serializeDrawable = (
 	visibility: WeakMap<Element, string> | null,
 	svg: SVGSVGElement,
@@ -105,12 +128,27 @@ const serializeDrawable = (
 
 	const embeddedFontStyle = getEmbeddedFontStyleForSvg(svg, fontSources);
 	// Non-CSS style elements do not parse carried font rules. Clone sheets are detached.
-	let fontStyleIndex = Array.from(svg.querySelectorAll('style'), (style) =>
-		Boolean(style.sheet),
-	).lastIndexOf(true);
+	const styles = Array.from(svg.querySelectorAll('style'));
+	let fontStyleIndex = styles
+		.map((style) => Boolean(style.sheet))
+		.lastIndexOf(true);
 
 	// Preserve visibility changes where external rules disappear from the image.
 	const visibilityOverrides = new Map<number, string>();
+	// A visibility declaration carried by the template can depend on custom
+	// properties inherited from each <use>. Keep those declarations intact,
+	// but capture visibility changes from the surrounding document.
+	const hasInstanceVisibility = (element: Element) =>
+		isReferenced(element) &&
+		(element.hasAttribute('visibility') ||
+			((element instanceof SVGElement || element instanceof HTMLElement) &&
+				element.style.visibility !== '') ||
+			styles.some(
+				({sheet}) =>
+					sheet &&
+					!sheet.disabled &&
+					declaresVisibility(sheet.cssRules, element),
+			));
 	if (visibility?.has(svg)) {
 		[svg, ...svg.querySelectorAll('*')].forEach((element, i) => {
 			const keyword = visibility.get(element);
@@ -119,7 +157,7 @@ const serializeDrawable = (
 			if (
 				keyword !== undefined &&
 				keyword !== inherited &&
-				!isReferenced(element)
+				!hasInstanceVisibility(element)
 			)
 				visibilityOverrides.set(i, keyword);
 		});
@@ -190,10 +228,7 @@ const serializeDrawable = (
 	const hasRepairedStyles = repairedStyles.some((style) => style !== null);
 	// CSSStyleSheet.disabled is runtime state and is not serialized as markup.
 	// Neutralize rules only in a clone, preserving nodes for structural selectors.
-	const styles = svg.querySelectorAll('style');
-	const hasDisabledStyles = Array.from(styles).some(
-		(style) => style.sheet?.disabled,
-	);
+	const hasDisabledStyles = styles.some((style) => style.sheet?.disabled);
 	// External stylesheet rules disappear when the SVG becomes an image.
 	// Preserve resolved font selection without mutating mounted text elements.
 	const svgForSerialization =
