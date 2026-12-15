@@ -110,6 +110,82 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 			</div>
 		</div>
 	),
+	'opaque plane crossing a painted parent': (
+		<div style={{...preserve3d, backgroundColor: 'white'}}>
+			<div
+				style={box('blue', {
+					transform: 'matrix3d(1,0,0.02,0,0,1,0,0,0,0,1,0,0,0,0,1)',
+				})}
+			/>
+		</div>
+	),
+	'opaque plane crossing an earlier sibling': (
+		<div style={preserve3d}>
+			<div style={box('red', {})} />
+			<div
+				style={box('blue', {
+					transform: 'matrix3d(1,0,0,0,0,1,0.02,0,0,0,1,0,0,0,0,1)',
+				})}
+			/>
+		</div>
+	),
+	'opaque plane before a sibling in paint order': (
+		<div style={preserve3d}>
+			<div style={box('red', {zIndex: 1})} />
+			<div
+				style={box('blue', {
+					transform: 'matrix3d(1,0,0,0,0,1,0.02,0,0,0,1,0,0,0,0,1)',
+				})}
+			/>
+		</div>
+	),
+	'opaque plane crossing a transparent parent': (
+		<div style={preserve3d}>
+			<div
+				style={box('blue', {
+					transform: 'matrix3d(1,0,0.02,0,0,1,0,0,0,0,1,0,0,0,0,1)',
+				})}
+			/>
+		</div>
+	),
+	'opaque plane wholly above a painted parent': (
+		<div style={{...preserve3d, backgroundColor: 'white'}}>
+			<div
+				style={box('blue', {
+					transform: 'matrix3d(1,0,0.02,0,0,1,0,0,0,0,1,0,0,0,150,1)',
+				})}
+			/>
+		</div>
+	),
+	'translucent plane with depth increasing across its width': (
+		<div style={preserve3d}>
+			<div
+				style={box('rgba(0, 0, 255, 0.5)', {
+					transform: 'matrix3d(1,0,1,0,0,1,0,0,0,0,1,0,0,0,150,1)',
+				})}
+			/>
+		</div>
+	),
+	'partial edge on a wider translucent plane': (
+		<div style={preserve3d}>
+			<div
+				style={box('rgba(0, 0, 255, 0.5)', {
+					width: 128,
+					height: 128,
+					transform: 'matrix3d(1,0,0.3,0,0,1,0,0,0,0,1,0,0,0,150,1)',
+				})}
+			/>
+		</div>
+	),
+	'translucent plane with depth decreasing across its height': (
+		<div style={preserve3d}>
+			<div
+				style={box('rgba(0, 0, 255, 0.5)', {
+					transform: 'matrix3d(1,0,0,0,0,1,-0.02,0,0,0,1,0,0,0,150,1)',
+				})}
+			/>
+		</div>
+	),
 	'child behind its parent': (
 		<div style={preserve3d}>
 			<div style={{...box('red', {}), transformStyle: 'preserve-3d'}}>
