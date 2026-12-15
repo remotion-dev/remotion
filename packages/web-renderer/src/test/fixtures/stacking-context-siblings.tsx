@@ -337,6 +337,23 @@ const MixedLayers = () => {
 				<div style={{...layer, position: 'absolute'}} />
 			</>
 		),
+		flattened: (
+			<>
+				<div
+					style={{...layer, gridArea: '1 / 1', transform: 'translateX(0)'}}
+				/>
+				<div style={{display: 'contents'}}>
+					<div
+						style={{
+							...caption,
+							position: 'static',
+							gridArea: '1 / 1',
+							zIndex: 0,
+						}}
+					/>
+				</div>
+			</>
+		),
 		grid: (
 			<>
 				<div style={{...layer, order: 2, gridArea: '1 / 1'}} />
@@ -358,7 +375,7 @@ const MixedLayers = () => {
 						left: 10 + 140 * i,
 						width: 130,
 						height: 110,
-						display: id === 'grid' ? 'grid' : 'block',
+						display: id === 'grid' || id === 'flattened' ? 'grid' : 'block',
 					}}
 				>
 					{id === 'caption' && !frame ? (
@@ -375,7 +392,7 @@ const MixedLayers = () => {
 export const mixedLayers = {
 	component: MixedLayers,
 	id: 'mixed-layers',
-	width: 560,
+	width: 700,
 	height: 130,
 	fps: 30,
 	durationInFrames: 2,

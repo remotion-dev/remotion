@@ -33,9 +33,14 @@ export const createsStackingContext = (element: Element) => {
 			return true;
 		}
 
-		const parentDisplay = element.parentElement
-			? getComputedStyle(element.parentElement).display
-			: '';
+		// A display:contents wrapper generates no box. Its children can be
+		// flex or grid items even when their immediate DOM parent isn't.
+		let parent = element.parentElement;
+		while (parent && getComputedStyle(parent).display === 'contents') {
+			parent = parent.parentElement;
+		}
+
+		const parentDisplay = parent ? getComputedStyle(parent).display : '';
 		if (parentDisplay.includes('flex') || parentDisplay.includes('grid')) {
 			return true;
 		}
