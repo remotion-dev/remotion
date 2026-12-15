@@ -8,6 +8,7 @@ export type {
 	EditorController,
 	EditorOptimisticValuesController,
 } from './editor-controller';
+export type {EditorOptimisticValue} from './optimistic-value';
 export {connectEditorController} from './connect-editor-controller';
 export type {
 	EditorControllerConnection,

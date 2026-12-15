@@ -53,7 +53,7 @@ The `EditorKeyframeChange` to preview, from [`getEditorKeyframeEasingChange()`](
 
 ## Return value
 
-A `DragOverrideValue`: `{type: 'keyframed', status}` with the keyframed status after the operation, or `{type: 'static', value}` when removing the last keyframe leaves a static prop. `null` when the operation does not apply to the prop, for example an `easing` of a prop that is not keyframed.
+An `EditorOptimisticValue`: `{type: 'keyframed', status}` with the keyframed status after the operation, or `{type: 'static', value}` when removing the last keyframe leaves a static prop. `null` when the operation does not apply to the prop, for example an `easing` of a prop that is not keyframed.
 
 ## Compatibility
 
