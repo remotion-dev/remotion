@@ -1,6 +1,7 @@
 import {
   areEditorSequenceNodesJsxSiblings,
   getEditorSelectionItemKey,
+  getEditorSequenceActions,
   getEditorSequenceReorderSelection,
   type EditorSelectionInteraction,
   type EditorSequencePropChange,
@@ -82,6 +83,12 @@ export const createLayerActions = (core: ActionCore) => {
         const node = getNodeReference(layer.selectionItem);
         if (!node) return [];
         const { track } = layer;
+        const allowed = getEditorSequenceActions({
+          track,
+          propStatuses: layer.timingPropStatuses,
+          splitFrame: frame,
+        });
+        if (!allowed.canSplit) return [];
         return [
           {
             node,
@@ -90,9 +97,15 @@ export const createLayerActions = (core: ActionCore) => {
               (frame - track.cascadedStart) * track.keyframePlaybackRate,
             videoConfig:
               track.sequence.controls?.videoConfigValues ?? videoConfig,
+            sequenceKeys:
+              layer.nodePathInfo.sequenceSubscriptionKey.sequenceKeys,
           },
         ];
       });
+      if (splits.length === 0) {
+        notify("No selected layers can be split at the playhead.");
+        return false;
+      }
       return applyCodemod((project) => {
         const uniqueSplits = new Map<string, (typeof splits)[number]>();
         for (const split of splits) {
@@ -254,7 +267,10 @@ export const createLayerActions = (core: ActionCore) => {
         }),
       );
     },
-    previewLayerProps: (layer: ResolvedLayer, values: Record<string, unknown>) => {
+    previewLayerProps: (
+      layer: ResolvedLayer,
+      values: Record<string, unknown>,
+    ) => {
       const optimisticValues =
         ref.current.host?.sourceVersions.optimisticValues;
       if (!optimisticValues || layer.track.nodePathInfo === null) {
@@ -349,7 +365,10 @@ export const createLayerActions = (core: ActionCore) => {
       addElementAtPlayhead(() =>
         createElement({ component: importName, importPath }),
       ),
-    selectLayer: (layer: ResolvedLayer, interaction: EditorSelectionInteraction) => {
+    selectLayer: (
+      layer: ResolvedLayer,
+      interaction: EditorSelectionInteraction,
+    ) => {
       const { host, layers } = ref.current;
       host?.controller.selection.select(
         layer.selectionItem,
