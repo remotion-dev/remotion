@@ -1307,7 +1307,7 @@ export const probeRegistration = {
 				}
 			</style>
 			<svg width={64} height={32}>
-				<style>
+				<style media="all">
 					{
 						'#probe-registered {visibility:var(--probe-show,visible)} use:last-child{opacity:0}'
 					}

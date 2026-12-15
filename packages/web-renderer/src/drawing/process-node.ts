@@ -136,8 +136,7 @@ export const processNode = async ({
 	isolatedElements: WeakSet<Element>;
 	splitAcrossPaint: boolean;
 }): Promise<ProcessNodeReturnValue> => {
-	const preserve3d =
-		!isolatedElements.has(element) && preserves3d(getComputedStyle(element));
+	const preserve3d = !isolatedElements.has(element) && preserves3d(element);
 	using transforms = calculateTransforms({
 		element,
 		rootElement,

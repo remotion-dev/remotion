@@ -1058,13 +1058,16 @@ export const turnSvgIntoDrawable = (
 	// Chromium culls foreignObject contents under a hidden image root.
 	// Keep visibility on the authored SVG so the source and each <use>
 	// inherit independently, and give the image its own visible viewport.
+	// Firefox also needs an outer root for selectors that depend on the
+	// authored SVG being a descendant of the document element.
+	const agent = svg.ownerDocument.defaultView?.navigator.userAgent ?? '';
 	let imageRoot = svgForSerialization;
 	if (
 		visibilityOverrides.has(0) &&
 		svg.querySelector('foreignObject') &&
-		/Chrome\/|Chromium\//.test(
-			svg.ownerDocument.defaultView?.navigator.userAgent ?? '',
-		)
+		(/Chrome\/|Chromium\//.test(agent) ||
+			(/Firefox\//.test(agent) &&
+				styles.some((style) => /:root\b/i.test(style.textContent ?? ''))))
 	) {
 		imageRoot = svg.ownerDocument.createElementNS(
 			'http://www.w3.org/2000/svg',
@@ -1120,7 +1123,9 @@ export const turnSvgIntoDrawable = (
 			(style) =>
 				style.sheet &&
 				!style.sheet.disabled &&
-				!style.sheet.media.mediaText &&
+				(!style.sheet.media.mediaText ||
+					svg.ownerDocument.defaultView!.matchMedia(style.sheet.media.mediaText)
+						.matches) &&
 				!style.matches(':empty'),
 		);
 		const carrier = svgForSerialization.querySelectorAll('style')[index];

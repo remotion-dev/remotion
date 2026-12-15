@@ -208,7 +208,10 @@ import {scaledTranslatedSvg} from './fixtures/scaled-translated-svg';
 import {selfTransformOrigin} from './fixtures/self-transform-origin';
 import {shadowCard} from './fixtures/shadow-card';
 import {simpleRotatedSvg} from './fixtures/simple-rotated-svg';
-import {stackingContextSiblings} from './fixtures/stacking-context-siblings';
+import {
+	mixedLayers,
+	stackingContextSiblings,
+} from './fixtures/stacking-context-siblings';
 import {styleAttributeCleanupFixture} from './fixtures/style-attribute-cleanup';
 import {
 	stylesheetVisibility,
@@ -517,6 +520,7 @@ export const Root: React.FC = () => {
 			<Composition {...threeDTransformOpacity} />
 			<Composition {...backgroundColor} />
 			<Composition {...backgroundBlendMode} />
+			<Composition {...mixedLayers} />
 			<Composition {...stylesheetVisibility} />
 			<Composition {...visibilityCascade} />
 			<Composition {...trailingVisibility} />
