@@ -1,3 +1,4 @@
+import type {VisibilitySnapshot} from '../internal-state';
 import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
 import type {DrawFn} from './drawn-fn';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
@@ -350,7 +351,7 @@ const drawReplacedElement = ({
 
 export const drawDomElement = (
 	node: HTMLElement | SVGElement,
-	visibility: WeakMap<Element, string>,
+	visibility: VisibilitySnapshot,
 ) => {
 	const domDrawFn: DrawFn = async ({
 		dimensions,

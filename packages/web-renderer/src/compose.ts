@@ -2,6 +2,7 @@ import type {LogLevel} from 'remotion';
 import type {TransformStyleCache} from './drawing/calculate-transforms';
 import {getElementsNeedingIsolation} from './drawing/isolation';
 import {withScaffoldVisible} from './drawing/with-scaffold-visible';
+import type {VisibilitySnapshot} from './internal-state';
 import type {InternalState} from './internal-state';
 import {createTreeWalkerCleanupAfterChildren} from './tree-walker-cleanup-after-children';
 import {walkOverNode} from './walk-over-node';
@@ -79,7 +80,7 @@ export const compose = async ({
 	// Read authored visibility once per frame during the isolation walk.
 	// Restore the scaffold before any asynchronous drawing. Nested layers
 	// reuse the same snapshot, including visibility inherited outside them.
-	const inspect = (visibility: WeakMap<Element, string> | null) =>
+	const inspect = (visibility: VisibilitySnapshot | null) =>
 		getElementsNeedingIsolation({
 			rootElement: element,
 			acceptNode: getFilterFunction,

@@ -1,3 +1,4 @@
+import type {VisibilitySnapshot} from '../internal-state';
 import {
 	getEmbeddedFontStyleForSvg,
 	insertFontStyleInSvg,
@@ -81,7 +82,7 @@ type VisibilityRule = Pick<
 const collectVisibilitySelectors = (
 	source: CSSRuleList | CSSStyleSheet,
 	element: Element,
-	selectors: VisibilityRule[],
+	selectors: {visibility: VisibilityRule[]; aliases: VisibilityRule[]},
 	requireProbe: () => void,
 ) => {
 	const view = element.ownerDocument.defaultView!;
@@ -149,23 +150,24 @@ const collectVisibilitySelectors = (
 			!view.CSS.supports(rule.conditionText)
 		)
 			continue;
-		if (
-			rule instanceof CSSStyleRule &&
-			(rule.style.visibility || rule.style.all)
-		)
-			selectors.push(rule);
-		// A declaration run after a nested rule applies to the enclosing
-		// selector. Preserve intervening conditions when matching it.
-		if (
-			view.CSSNestedDeclarations &&
-			rule instanceof view.CSSNestedDeclarations &&
-			(rule.style.visibility || rule.style.all)
-		) {
-			selectors.push({
-				selectorText: '&',
-				parentRule: rule.parentRule,
-				style: rule.style,
-			});
+		const declaration =
+			rule instanceof CSSStyleRule
+				? rule
+				: view.CSSNestedDeclarations &&
+					  rule instanceof view.CSSNestedDeclarations
+					? {selectorText: '&', parentRule: rule.parentRule, style: rule.style}
+					: null;
+		if (declaration) {
+			const {style} = declaration;
+			if (style.visibility || style.all) selectors.visibility.push(declaration);
+			if (
+				Array.from(style).some(
+					(name) =>
+						name.startsWith('--') &&
+						style.getPropertyValue(name).includes('var('),
+				)
+			)
+				selectors.aliases.push(declaration);
 		}
 
 		if ('cssRules' in rule)
@@ -243,6 +245,22 @@ const matchesVisibilityConditions = (
 	}
 };
 
+const matchesRule = (
+	element: Element,
+	rule: VisibilityRule,
+	isReferenced: (node: Element) => boolean,
+	onUnknown: boolean,
+) => {
+	try {
+		return matchesVisibilityConditions(element, rule, isReferenced);
+	} catch (error) {
+		// Namespace prefixes in a stylesheet are unavailable to matches().
+		if (!(error instanceof DOMException && error.name === 'SyntaxError'))
+			throw error;
+		return onUnknown;
+	}
+};
+
 const matchesVisibility = (
 	selectors: VisibilityRule[],
 	element: Element,
@@ -262,14 +280,7 @@ const matchesVisibility = (
 		)
 			return false;
 
-		try {
-			return matchesVisibilityConditions(element, rule, isReferenced);
-		} catch (error) {
-			// Namespace prefixes in a stylesheet are unavailable to matches().
-			if (!(error instanceof DOMException && error.name === 'SyntaxError'))
-				throw error;
-			return onUnknown;
-		}
+		return matchesRule(element, rule, isReferenced, onUnknown);
 	});
 
 const selectorFor = (element: Element, root: Document | ShadowRoot) => {
@@ -302,6 +313,7 @@ const inheritsVariable = (
 	source: Element,
 	root: Document | ShadowRoot,
 	variable: string,
+	input: string,
 ) => {
 	const parent = source.parentElement;
 	if (!parent) return false;
@@ -309,7 +321,7 @@ const inheritsVariable = (
 	sheet.replaceSync(
 		selectorFor(parent, root) +
 			' {' +
-			variable +
+			input +
 			': remotion-inherited !important}',
 	);
 	const previous = [...root.adoptedStyleSheets];
@@ -394,7 +406,7 @@ const explicitVisibility = (
 };
 
 const serializeDrawable = (
-	visibility: WeakMap<Element, string> | null,
+	visibility: VisibilitySnapshot | null,
 	svg: SVGSVGElement,
 	fontSources: Parameters<typeof getEmbeddedFontStyleForSvg>[1],
 ) => {
@@ -501,6 +513,7 @@ const serializeDrawable = (
 	// but capture visibility changes from the surrounding document.
 	const carried: VisibilityRule[] = [];
 	const external: VisibilityRule[] = [];
+	const aliases: VisibilityRule[] = [];
 
 	// External rules disappear when the SVG is serialized. An explicit
 	// declaration can match <defs> yet differ from the inheriting <use>.
@@ -516,7 +529,13 @@ const serializeDrawable = (
 			collectVisibilitySelectors(
 				sheet,
 				svg,
-				sheet.ownerNode && svg.contains(sheet.ownerNode) ? carried : external,
+				{
+					visibility:
+						sheet.ownerNode && svg.contains(sheet.ownerNode)
+							? carried
+							: external,
+					aliases,
+				},
 				() => {
 					unknown = true;
 				},
@@ -532,9 +551,6 @@ const serializeDrawable = (
 		);
 		const variableRules = external.filter(({style}) =>
 			style.visibility.includes('var('),
-		);
-		const inheritedRules = external.filter(({style}) =>
-			['inherit', 'unset'].includes(style.visibility || style.all),
 		);
 		[svg, ...svg.querySelectorAll('*')].forEach((element, i) => {
 			const keyword = visibility.get(element);
@@ -631,8 +647,7 @@ const serializeDrawable = (
 			if (
 				template &&
 				keyword === inherited &&
-				(explicit?.has(element) ||
-					matchesVisibility(inheritedRules, element, false, isReferenced)) &&
+				(explicit?.has(element) || externalMatch) &&
 				(root instanceof Document || root instanceof ShadowRoot) &&
 				element.parentElement &&
 				tracksVisibility({
@@ -663,6 +678,51 @@ const serializeDrawable = (
 		needsExplicitDimensions
 			? [svg, ...svg.querySelectorAll('*')]
 			: null;
+	// Snapshot before adding any [style] attribute to the mounted SVG.
+	const useVariables: {index: number; name: string; value: string}[] = [];
+	if (
+		visibilityVariables.size &&
+		(root instanceof Document || root instanceof ShadowRoot)
+	) {
+		const uses = (authoredElements ?? [])
+			.map((source, index) => ({source, index}))
+			.filter(({source}) => source.localName === 'use');
+		// Iterating the set also visits newly discovered alias dependencies.
+		for (const name of visibilityVariables) {
+			for (const {source, index} of uses) {
+				let value = visibility?.useVariables.get(source)?.get(name) ?? '';
+				if (isReferenced(source)) {
+					if (inheritsVariable(source, root, name, name)) continue;
+					for (const rule of aliases) {
+						const alias = rule.style.getPropertyValue(name).trim();
+						if (!alias) continue;
+						const inputs = visibilityInputs(alias);
+						if (
+							!inputs.length ||
+							!matchesRule(source, rule, isReferenced, false)
+						)
+							continue;
+						if (
+							!inputs.some((input) =>
+								inheritsVariable(source, root, name, input),
+							)
+						)
+							continue;
+						value = alias;
+						for (const input of inputs) visibilityVariables.add(input);
+						break;
+					}
+				}
+
+				if (
+					['hidden', 'visible', 'collapse'].includes(value) ||
+					value.startsWith('var(')
+				)
+					useVariables.push({index, name, value});
+			}
+		}
+	}
+
 	const elementStylesBeforeSerialization =
 		authoredElements?.map((element) => element.getAttribute('style')) ?? null;
 	// Repairing corner shorthands changes the serialized style attribute.
@@ -891,27 +951,10 @@ const serializeDrawable = (
 			svgForSerialization,
 			...svgForSerialization.querySelectorAll('*'),
 		];
-		// A document stylesheet can also supply the variable on each use.
-		// Copy only resolved visibility keywords, leaving other custom properties alone.
-		if (visibilityVariables.size) {
-			authoredElements?.forEach((source, i) => {
-				const target = targets[i];
-				// An inner use inherits from the outer instance, not the source defs.
-				if (!(target instanceof SVGElement) || source.localName !== 'use')
-					return;
-				const style = getComputedStyle(source);
-				for (const variable of visibilityVariables) {
-					const value = style.getPropertyValue(variable).trim();
-					if (!['hidden', 'visible', 'collapse'].includes(value)) continue;
-					if (
-						isReferenced(source) &&
-						(root instanceof Document || root instanceof ShadowRoot) &&
-						inheritsVariable(source, root, variable)
-					)
-						continue;
-					target.style.setProperty(variable, value, 'important');
-				}
-			});
+		for (const {index, name, value} of useVariables) {
+			const target = targets[index];
+			if (target instanceof SVGElement)
+				target.style.setProperty(name, value, 'important');
 		}
 
 		for (const [index, {name, value}] of templateAliases) {
@@ -1105,5 +1148,5 @@ export const turnSvgIntoDrawable = (
 
 export const turnDomSvgIntoDrawable = (
 	svg: SVGSVGElement,
-	visibility: WeakMap<Element, string>,
+	visibility: VisibilitySnapshot,
 ) => serializeDrawable(visibility, svg, null);

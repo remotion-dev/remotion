@@ -1,3 +1,4 @@
+import type {VisibilitySnapshot} from '../internal-state';
 import {getMaskImageValue} from './mask-image';
 
 const willChangeStackingContextProperties = new Set([
@@ -85,7 +86,7 @@ export const getElementsNeedingIsolation = ({
 	acceptNode,
 }: {
 	rootElement: HTMLElement | SVGElement;
-	visibility: WeakMap<Element, string> | null;
+	visibility: VisibilitySnapshot | null;
 	acceptNode: (node: Node) => number;
 }) => {
 	const isolatedElements = new WeakSet<Element>();
@@ -101,8 +102,22 @@ export const getElementsNeedingIsolation = ({
 		visibility?.set(element, style.visibility);
 		// SVG descendants are serialized as one image and skipped by the walker.
 		if (visibility && element instanceof SVGSVGElement) {
-			for (const child of element.querySelectorAll('*'))
-				visibility.set(child, getComputedStyle(child).visibility);
+			for (const child of element.querySelectorAll('*')) {
+				const computed = getComputedStyle(child);
+				visibility.set(child, computed.visibility);
+				// Layout overrides can activate selectors such as svg[style] use.
+				if (child.localName === 'use') {
+					const variables = new Map<string, string>();
+					for (const name of computed) {
+						if (!name.startsWith('--')) continue;
+						const value = computed.getPropertyValue(name).trim();
+						if (['visible', 'hidden', 'collapse'].includes(value))
+							variables.set(name, value);
+					}
+
+					visibility.useVariables.set(child, variables);
+				}
+			}
 		}
 
 		const opacity = parseFloat(style.opacity);

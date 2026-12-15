@@ -45,7 +45,9 @@ export const makeInternalState = ({
 	});
 
 	return {
-		visibility: new WeakMap<Element, string>(),
+		visibility: Object.assign(new WeakMap<Element, string>(), {
+			useVariables: new WeakMap<Element, Map<string, string>>(),
+		}),
 		getDrawn3dPixels: () => drawnPrecomposedPixels,
 		getPrecomposedTiles: () => precomposedTextures,
 		addPrecompose: ({
@@ -97,3 +99,7 @@ export const makeInternalState = ({
 };
 
 export type InternalState = ReturnType<typeof makeInternalState>;
+
+export type VisibilitySnapshot = WeakMap<Element, string> & {
+	useVariables: WeakMap<Element, Map<string, string>>;
+};

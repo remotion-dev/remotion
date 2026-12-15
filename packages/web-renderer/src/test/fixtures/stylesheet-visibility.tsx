@@ -961,3 +961,34 @@ export const visibilityDependencies = {
 		</AbsoluteFill>
 	),
 } as const;
+
+export const visibilitySnapshot = {
+	...templateVisibility,
+	id: 'visibility-snapshot',
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<style>
+				{
+					'.snapshot-root {visibility:hidden} #initial-icon {visibility:var(--initial,visible)} svg[style] use {--initial:hidden} .reset-group {all:inherit !important;visibility:hidden} #inner-instance {--show:var(--upstream,hidden)} #inner-icon {visibility:var(--show,hidden)} .outer-use {--upstream:visible}'
+				}
+			</style>
+			<svg className="snapshot-root" width={96} height={96}>
+				<defs visibility="visible">
+					<rect id="initial-icon" width={18} height={18} fill="blue" />
+					<g id="reset-group" className="reset-group">
+						<rect width={20} height={20} fill="red" />
+					</g>
+					<rect id="inner-icon" width={22} height={22} fill="green" />
+					<g id="nested">
+						<use id="inner-instance" href="#inner-icon" />
+					</g>
+				</defs>
+				<use href="#initial-icon" />
+				<use href="#reset-group" x={26} />
+				<use href="#reset-group" x={26} y={30} visibility="visible" />
+				<use href="#nested" x={55} className="outer-use" />
+				<use href="#nested" x={55} y={30} />
+			</svg>
+		</AbsoluteFill>
+	),
+} as const;
