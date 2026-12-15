@@ -41,7 +41,7 @@ export function skipToNextNonDescendant(
 }
 
 type Fragment = {
-	projected?: boolean;
+	projected: boolean;
 	node: Node;
 	ownBoxOnly: boolean;
 	paintedBackdrop: boolean;
@@ -229,7 +229,12 @@ export const createPaintOrderTraversal = ({
 				collectPlanes(child, planes);
 			} else {
 				planes.push({
-					item: {node: child, ownBoxOnly: false, paintedBackdrop: false},
+					item: {
+						projected: false,
+						node: child,
+						ownBoxOnly: false,
+						paintedBackdrop: false,
+					},
 					polygon,
 					clip: [],
 				});

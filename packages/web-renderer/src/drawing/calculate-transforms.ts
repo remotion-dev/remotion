@@ -67,10 +67,23 @@ export const getBlendMode = (
 	}
 };
 
+const contentInsets = (style: CSSStyleDeclaration) => {
+	if (style.transformBox !== 'content-box' && style.transformBox !== 'fill-box')
+		return null;
+	return {
+		left: parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth),
+		top: parseFloat(style.paddingTop) + parseFloat(style.borderTopWidth),
+		right: parseFloat(style.paddingRight) + parseFloat(style.borderRightWidth),
+		bottom:
+			parseFloat(style.paddingBottom) + parseFloat(style.borderBottomWidth),
+	};
+};
+
 type Transform = {
-	perspective?: boolean;
-	translate?: string;
-	unresolved?: CSSTransformValue;
+	insets: ReturnType<typeof contentInsets>;
+	perspective: boolean;
+	translate: string | null;
+	unresolved: CSSTransformValue | null;
 	matrices: DOMMatrix[];
 	element: Element;
 	transformOrigin: string;
@@ -88,6 +101,7 @@ type TransformStyle = Pick<
 	| 'perspective'
 	| 'perspectiveOrigin'
 > & {
+	insets: ReturnType<typeof contentInsets>;
 	matrix: DOMMatrixReadOnly | CSSTransformValue | null;
 	preserves3d: boolean;
 };
@@ -145,6 +159,7 @@ const snapshotTransformStyle = (
 ): TransformStyle => {
 	return {
 		display: computedStyle.display,
+		insets: contentInsets(computedStyle),
 		rotate: computedStyle.rotate,
 		scale: computedStyle.scale,
 		transform: computedStyle.transform,
@@ -211,10 +226,10 @@ const getInternalTransformOrigin = (transform: Transform) => {
 
 // CSSOM rounds resolved pixel values (100.0625px can become 100.062px).
 // Resolve percentage pivots against the original, unsnapped layout box.
-const projectedPivot = (transform: Transform) => {
-	const rect = transform.boundingClientRect!;
+const projectedPivot = (transform: Transform, rect: DOMRect) => {
+	const content = rect !== transform.boundingClientRect;
 	const origin = getInternalTransformOrigin(transform);
-	if (Number.isInteger(rect.width) && Number.isInteger(rect.height))
+	if (!content && Number.isInteger(rect.width) && Number.isInteger(rect.height))
 		return origin;
 	const property = transform.perspective
 		? 'perspective-origin'
@@ -230,8 +245,8 @@ const projectedPivot = (transform: Transform) => {
 			? (parseFloat(token) / 100) * size
 			: fallback;
 	return {
-		x: resolve(values[0], rect.width, origin.x),
-		y: resolve(values[1], rect.height, origin.y),
+		x: (content ? rect.x : 0) + resolve(values[0], rect.width, origin.x),
+		y: (content ? rect.y : 0) + resolve(values[1], rect.height, origin.y),
 	};
 };
 
@@ -280,18 +295,32 @@ const composeTransforms = (transforms: Transform[], snapLayers: boolean) => {
 		const transform = transforms[i];
 		const bounds = transform.boundingClientRect!;
 		const parent = transforms[i + 1]?.boundingClientRect;
+		const {insets} = transform;
+		// Percent translations and the pivot use the same unsnapped
+		// reference box. Perspective origins still use the border box.
+		const reference =
+			snapLayers && insets
+				? new DOMRect(
+						insets.left,
+						insets.top,
+						Math.max(0, bounds.width - insets.left - insets.right),
+						Math.max(0, bounds.height - insets.top - insets.bottom),
+					)
+				: bounds;
 		if (snapLayers) {
 			// Individual translate is still present in getBoundingClientRect.
 			// Only the layout part of each offset is snapped.
-			const [tx, ty] =
-				transform.translate && transform.translate !== 'none'
-					? splitAtTopLevel(transform.translate, ' ')
-					: [];
+			const [tx, ty] = transform.translate
+				? splitAtTopLevel(transform.translate, ' ')
+				: [];
 			const dx = tx
-				? resolveLengthPercentage({value: tx, percentageBasis: bounds.width})
+				? resolveLengthPercentage({value: tx, percentageBasis: reference.width})
 				: 0;
 			const dy = ty
-				? resolveLengthPercentage({value: ty, percentageBasis: bounds.height})
+				? resolveLengthPercentage({
+						value: ty,
+						percentageBasis: reference.height,
+					})
 				: 0;
 			left += Math.round(bounds.left - (parent?.left ?? 0) - dx) + dx;
 			top += Math.round(bounds.top - (parent?.top ?? 0) - dy) + dy;
@@ -301,7 +330,7 @@ const composeTransforms = (transforms: Transform[], snapLayers: boolean) => {
 		}
 
 		const pivot = snapLayers
-			? projectedPivot(transform)
+			? projectedPivot(transform, reference)
 			: getInternalTransformOrigin(transform);
 		const x = left + pivot.x;
 		const y = top + pivot.y;
@@ -310,7 +339,7 @@ const composeTransforms = (transforms: Transform[], snapLayers: boolean) => {
 				snapLayers &&
 				transform.unresolved &&
 				original === transform.matrices.at(-1)
-					? resolveProjectedTransform(transform.unresolved, bounds, original)
+					? resolveProjectedTransform(transform.unresolved, reference, original)
 					: original;
 			matrix.multiplySelf(
 				new DOMMatrix().translate(x, y).multiply(operation).translate(-x, -y),
@@ -481,6 +510,9 @@ export const calculateTransforms = ({
 				transforms.push({
 					element: parent,
 					perspective: true,
+					insets: null,
+					translate: null,
+					unresolved: null,
 					transformOrigin: transformStyle.perspectiveOrigin,
 					boundingClientRect: null,
 					matrices: [
@@ -493,12 +525,25 @@ export const calculateTransforms = ({
 		}
 
 		const translateZ = getIndividualTranslateZ(transformStyle.translate);
+		const transformable = canApplyCssTransforms({
+			computedStyle: transformStyle,
+			element: parent,
+		});
 		const hasApplicableTransformCssValue =
-			canApplyCssTransforms({computedStyle: transformStyle, element: parent}) &&
+			transformable &&
 			(hasAnyTransformCssValue(transformStyle) || translateZ !== 0);
-
+		const translate =
+			transformable &&
+			transformStyle.translate &&
+			transformStyle.translate !== 'none'
+				? transformStyle.translate
+				: null;
 		hasCssTransform ||= hasApplicableTransformCssValue;
-		if (hasApplicableTransformCssValue || parent === element) {
+		if (
+			hasApplicableTransformCssValue ||
+			parent === element ||
+			translate !== null
+		) {
 			const toParse =
 				hasApplicableTransformCssValue && hasTransformCssValue(transformStyle)
 					? transformStyle.transform
@@ -542,16 +587,16 @@ export const calculateTransforms = ({
 
 			transforms.push({
 				element: parent,
+				perspective: false,
+				insets: transformStyle.insets,
 				transformOrigin: transformStyle.transformOrigin,
 				unresolved:
 					toParse &&
 					transformStyle.matrix &&
 					!(transformStyle.matrix instanceof DOMMatrixReadOnly)
 						? transformStyle.matrix
-						: undefined,
-				translate: hasApplicableTransformCssValue
-					? transformStyle.translate
-					: undefined,
+						: null,
+				translate,
 				boundingClientRect: null,
 				matrices: additionalMatrices,
 			});
@@ -628,8 +673,8 @@ export const calculateTransforms = ({
 	return {
 		dimensions,
 		getProjectedFillGeometry: () =>
-			transforms.some(({boundingClientRect, translate, unresolved}) => {
-				if (unresolved || (translate && translate !== 'none')) return true;
+			transforms.some(({boundingClientRect, translate, unresolved, insets}) => {
+				if (unresolved || translate || insets) return true;
 				const {x, y, width, height} = boundingClientRect!;
 				return (
 					!Number.isInteger(x) ||

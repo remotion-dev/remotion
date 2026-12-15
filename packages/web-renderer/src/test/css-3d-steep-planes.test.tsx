@@ -169,7 +169,10 @@ const perspectiveParentVsTransform = {
 	),
 };
 
-const makeTiltedCard = (transform: string, layout?: React.CSSProperties) => ({
+const makeTiltedCard = (
+	transform: string,
+	layout: React.CSSProperties | null,
+) => ({
 	id: 'tilted-card',
 	width: 480,
 	height: 360,
@@ -193,9 +196,9 @@ const makeTiltedCard = (transform: string, layout?: React.CSSProperties) => ({
 	),
 });
 
-const tiltedCard = makeTiltedCard('rotateX(45deg)');
+const tiltedCard = makeTiltedCard('rotateX(45deg)', null);
 const compoundTilt = {
-	...makeTiltedCard('rotateX(60deg) rotateY(45deg)'),
+	...makeTiltedCard('rotateX(60deg) rotateY(45deg)', null),
 	id: 'compound-tilt',
 };
 
@@ -246,6 +249,31 @@ const nestedTilt = {
 						height: 120,
 						backgroundColor: '#dd2222',
 						transform: 'rotateX(30deg) rotateY(45deg)',
+					}}
+				/>
+			</AbsoluteFill>
+		</AbsoluteFill>
+	),
+};
+
+const translatedPerspective = {
+	...compoundTilt,
+	id: 'translated-perspective',
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: '#101820'}}>
+			<AbsoluteFill style={{perspective: 500, translate: '0.375px 0.625px'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: '50%',
+						top: '50%',
+						width: 200,
+						height: 120,
+						boxSizing: 'content-box',
+						padding: '10px 35px 15px 5px',
+						transformBox: 'content-box',
+						backgroundColor: '#dd2222',
+						transform: 'translate(-50%, -50%) rotateX(30deg) rotateY(45deg)',
 					}}
 				/>
 			</AbsoluteFill>
@@ -304,7 +332,12 @@ test(
 			steepPlaneAtOrigin,
 			tiltedCard,
 			...(software || accelerated
-				? [compoundTilt, fractionalTilt, ...centeredCards]
+				? [
+						compoundTilt,
+						fractionalTilt,
+						translatedPerspective,
+						...centeredCards,
+					]
 				: []),
 		]) {
 			const reference = await captureNativeReference(composition, 0, {
@@ -323,6 +356,7 @@ test(
 			const diff = await compareNativePixels(reference, actual);
 			if (
 				(accelerated && composition.id.startsWith('carousel-ring-')) ||
+				composition === translatedPerspective ||
 				composition === nestedTilt ||
 				composition === compoundTilt ||
 				composition === fractionalTilt ||
