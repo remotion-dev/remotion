@@ -1,7 +1,11 @@
 import {splitAtTopLevel} from './background-image-rect';
 import {getSvgClipForPrecompositing} from './clip-path';
 import {MAX_SCALE_FACTOR} from './get-pretransform-rect';
-import {hasAnyTransformCssValue, hasTransformCssValue} from './has-transform';
+import {
+	canApplyCssTransforms,
+	hasAnyTransformCssValue,
+	hasTransformCssValue,
+} from './has-transform';
 import {preserves3d} from './isolation';
 import {makeDOMMatrix} from './make-dom-matrix';
 import {
@@ -10,6 +14,7 @@ import {
 	parseMaskImage,
 } from './mask-image';
 import {parseTransformOrigin} from './parse-transform-origin';
+import {needsCjkFilterGroup} from './text/cjk';
 
 /**
  * CSS filters that affect children and require precompositing.
@@ -141,51 +146,8 @@ const snapshotTransformStyle = (
 		translate: computedStyle.translate,
 		perspective: computedStyle.perspective,
 		perspectiveOrigin: computedStyle.perspectiveOrigin,
-		preserves3d: preserves3d(computedStyle),
+		preserves3d: preserves3d(element, computedStyle),
 	};
-};
-
-const isReplacedElement = (element: Element) => {
-	return (
-		element instanceof HTMLImageElement ||
-		element instanceof HTMLVideoElement ||
-		element instanceof HTMLCanvasElement ||
-		element instanceof HTMLIFrameElement ||
-		element instanceof HTMLInputElement ||
-		element instanceof HTMLTextAreaElement ||
-		element instanceof HTMLSelectElement ||
-		element instanceof HTMLObjectElement ||
-		element instanceof HTMLEmbedElement
-	);
-};
-
-const nonTransformableDisplays = new Set([
-	'contents',
-	'none',
-	'table-column',
-	'table-column-group',
-]);
-
-export const canApplyCssTransforms = ({
-	element,
-	computedStyle,
-}: {
-	element: HTMLElement | SVGElement;
-	computedStyle: Pick<CSSStyleDeclaration, 'display'>;
-}) => {
-	if (nonTransformableDisplays.has(computedStyle.display)) {
-		return false;
-	}
-
-	if (element instanceof SVGElement) {
-		return true;
-	}
-
-	if (computedStyle.display !== 'inline') {
-		return true;
-	}
-
-	return isReplacedElement(element);
 };
 
 const makeTransformResetter = (element: HTMLElement | SVGElement) => {
@@ -245,6 +207,12 @@ const getGlobalTransformOrigin = ({transform}: {transform: Transform}) => {
 		x: originX + transform.boundingClientRect!.left,
 		y: originY + transform.boundingClientRect!.top,
 	};
+};
+
+export const getIndividualTranslateZ = (translate: string) => {
+	if (!translate || translate === 'none') return 0;
+	const parts = splitAtTopLevel(translate.trim(), ' ');
+	return parts.length === 3 ? parseFloat(parts[2]) || 0 : 0;
 };
 
 export const calculateTransforms = ({
@@ -333,7 +301,8 @@ export const calculateTransforms = ({
 				blendMode !== null ||
 				isolated ||
 				svgClip !== null ||
-				computedStyle.filter.includes('url(');
+				computedStyle.filter.includes('url(') ||
+				needsCjkFilterGroup(element, computedStyle.filter);
 
 			filterForPrecompositing =
 				needsGroup && computedStyle.filter !== 'none'
@@ -401,12 +370,7 @@ export const calculateTransforms = ({
 			inheritsPerspective &&= transformStyle.preserves3d;
 		}
 
-		const translateParts = splitAtTopLevel(
-			transformStyle.translate.trim(),
-			' ',
-		).filter(Boolean);
-		const translateZ =
-			translateParts.length === 3 ? parseFloat(translateParts[2]) || 0 : 0;
+		const translateZ = getIndividualTranslateZ(transformStyle.translate);
 		const hasApplicableTransformCssValue =
 			canApplyCssTransforms({computedStyle: transformStyle, element: parent}) &&
 			(hasAnyTransformCssValue(transformStyle) || translateZ !== 0);

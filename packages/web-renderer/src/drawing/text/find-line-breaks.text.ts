@@ -1,3 +1,4 @@
+import {cjk} from './cjk';
 type Token = {
 	text: string;
 	rect: DOMRect;
@@ -112,9 +113,154 @@ export const ellipsizePlainSingleLine = (
 	}
 };
 
+// A word segment can include both CJK and joining scripts, for example
+// a Japanese identifier followed by an underscore and Arabic text.
+const bidiControl = /\p{Bidi_Control}/u;
+
+function* splitCjk(segment: string) {
+	// Each fillText call starts a new bidi context. Keep directional
+	// controls and the rest of the word in the same shaping run.
+	if (bidiControl.test(segment)) {
+		yield {index: 0, segment};
+		return;
+	}
+
+	let start = 0;
+	for (const part of graphemeSegmenter.segment(segment)) {
+		if (!cjk.test(part.segment)) continue;
+		if (start < part.index)
+			yield {index: start, segment: segment.slice(start, part.index)};
+		yield part;
+		start = part.index + part.segment.length;
+	}
+
+	if (start < segment.length)
+		yield {index: start, segment: segment.slice(start)};
+}
+
+// Temporary word spans can change Korean line breaks. Measure the intact
+// text run, including punctuation, before painting its individual tokens.
+const measureCjk = (node: Text, segments: Intl.SegmentData[]) => {
+	const range = node.ownerDocument.createRange();
+	const style = getComputedStyle(node.parentElement!);
+	const justified =
+		style.textAlign === 'justify' || style.textAlignLast === 'justify';
+	const tokens: Token[] = [];
+	const decorationTokens: Token[] = [];
+	const wordEnds: number[] = [];
+	const lines = Array.from(node.parentElement!.getClientRects());
+	const lineFor = (fragment: DOMRect) => {
+		// Flex and grid items have one box even when their text wraps.
+		if (lines.length <= 1)
+			return style.display === 'inline' || style.whiteSpace === 'nowrap'
+				? 0
+				: fragment.top;
+		const distance = (line: DOMRect) =>
+			Math.abs(line.top + line.bottom - fragment.top - fragment.bottom);
+		return lines.reduce((nearest, line) =>
+			distance(line) < distance(nearest) ? line : nearest,
+		);
+	};
+
+	for (const {index, segment} of segments) {
+		const wordStart = tokens.length;
+		// Retain each whole word fragment for decoration. Drawing a dashed
+		// underline per grapheme would restart its phase at every character.
+		range.setStart(node, index);
+		range.setEnd(node, index + segment.length);
+		for (const rect of range.getClientRects())
+			decorationTokens.push({text: segment, rect});
+		for (const part of splitCjk(segment)) {
+			range.setStart(node, index + part.index);
+			range.setEnd(node, index + part.index + part.segment.length);
+			// A preserved directional word can span lines even when it contains CJK.
+			if (
+				(!cjk.test(part.segment) || bidiControl.test(part.segment)) &&
+				part.segment.trim()
+			) {
+				// Tight line heights can make neighboring lines overlap. Compare
+				// their line boxes instead of intersecting the glyph rectangles.
+				const rects = Array.from(range.getClientRects()).filter(
+					(r) => r.height > 0,
+				);
+				if (rects.length > 1) {
+					if (rects.some((r) => lineFor(r) !== lineFor(rects[0]))) return null;
+				}
+			}
+
+			const rect = range.getBoundingClientRect();
+			const last = tokens.at(-1);
+			const previous = last?.rect;
+			// Drawing common punctuation in isolation can pick a different fallback
+			// font from the preceding kana. Keep a contiguous closing mark in that
+			// shaping run, but never move a mark across a line break or a gap.
+			if (
+				last &&
+				previous &&
+				/^[。、]$/u.test(part.segment) &&
+				/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(last.text) &&
+				previous.top === rect.top &&
+				previous.right === rect.left
+			) {
+				tokens[tokens.length - 1] = {
+					text: last.text + part.segment,
+					rect: new DOMRect(
+						previous.x,
+						previous.y,
+						rect.right - previous.left,
+						previous.height,
+					),
+				};
+				continue;
+			}
+
+			// Firefox can report the fallback font's height for the range,
+			// even though the inline line box uses the primary font's metrics.
+			if (
+				!justified &&
+				style.display === 'inline' &&
+				lines.length > 1 &&
+				Math.abs(lines[0].height - rect.height) >= 1
+			)
+				return null;
+			// WebKit can round adjacent range bounds outwards to whole pixels.
+			// Keep word positioning if those bounds overlap by a full pixel
+			// and there are no justification gaps to reproduce.
+			if (
+				!justified &&
+				previous &&
+				previous.top === rect.top &&
+				previous.right - rect.left >= 1
+			)
+				return null;
+			// Paint each line separately, even if a word spans the break.
+			if (
+				tokens.length > wordStart &&
+				previous &&
+				lineFor(previous) !== lineFor(rect)
+			)
+				wordEnds.push(tokens.length);
+			tokens.push({text: part.segment, rect});
+		}
+
+		if (tokens.length > wordStart) wordEnds.push(tokens.length);
+	}
+
+	return {tokens, decorationTokens, wordEnds};
+};
+
 export const findWords = (span: HTMLSpanElement) => {
 	const originalText = span.textContent;
 	const segments = Array.from(wordSegmenter.segment(originalText));
+	const node = span.firstChild;
+	if (
+		node instanceof Text &&
+		node === span.lastChild &&
+		cjk.test(originalText)
+	) {
+		const measured = measureCjk(node, segments);
+		if (measured) return measured;
+	}
 
 	const tokens: Token[] = [];
 
@@ -178,5 +324,5 @@ export const findWords = (span: HTMLSpanElement) => {
 		span.textContent = originalText;
 	}
 
-	return tokens;
+	return {tokens, decorationTokens: tokens, wordEnds: null};
 };

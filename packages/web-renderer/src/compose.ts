@@ -1,15 +1,17 @@
 import type {LogLevel} from 'remotion';
 import type {TransformStyleCache} from './drawing/calculate-transforms';
+import {hasHardImageEdges} from './drawing/has-hard-image-edges';
 import {getElementsNeedingIsolation} from './drawing/isolation';
 import type {InternalState} from './internal-state';
 import {createTreeWalkerCleanupAfterChildren} from './tree-walker-cleanup-after-children';
 import {walkOverNode} from './walk-over-node';
 import {createPaintOrderTraversal} from './walk-tree';
 
-// Round straight splits to pixel centers, giving ties to the right or
-// bottom fragment. Chrome's rasterizer snaps nearby edges to a 1/256px
-// grid. Only snap to a tie when it survives float32 projection roundoff.
+// Straight splits use opposite tie rules for hard and blended edges.
 const snapSplit = (coordinate: number) => {
+	if (hasHardImageEdges()) return Math.round(coordinate);
+	// Chrome's accelerated rasterizer snaps nearby edges to a 1/256px
+	// grid. Only snap to a tie when it survives float32 projection roundoff.
 	const center = Math.floor(coordinate) + 0.5;
 	const roundoff = Math.abs(coordinate) * 2 ** -23;
 	if (Math.abs(coordinate - center) + roundoff < 0.5 / 256) {
@@ -183,8 +185,8 @@ export const compose = async ({
 			transformStyleCache,
 			isolatedElements,
 		});
-		if (val.type === 'skip-children') {
-			if (!skipChildren()) {
+		if (val.type === 'skip-children' || val.type === 'captured-subtree') {
+			if (!skipChildren(val.type === 'captured-subtree')) {
 				break;
 			}
 		} else {

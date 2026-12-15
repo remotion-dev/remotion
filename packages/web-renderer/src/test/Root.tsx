@@ -78,6 +78,7 @@ import {
 import {threeDFlattening} from './fixtures/clipped';
 import {complexNestedSvg} from './fixtures/complex-nested-svg';
 import {deeplyNestedTransform} from './fixtures/deeply-nested-transform';
+import {depthEdges, splitEdges} from './fixtures/depth-edge-cases';
 import {displayNone} from './fixtures/display-none';
 import {filter} from './fixtures/filter';
 import {
@@ -192,7 +193,11 @@ import {pixelDensity} from './fixtures/pixel-density';
 import {pixelTransformOrigin} from './fixtures/pixel-transform-origin';
 import {positionedSvg} from './fixtures/positioned-svg';
 import {pr11215SvgFontRepro} from './fixtures/pr-11215-svg-font-repro';
-import {preserve3dAxisAligned, preserve3dRotated} from './fixtures/preserve-3d';
+import {
+	preserve3dAxisAligned,
+	preserve3dRotated,
+	viewportZooms,
+} from './fixtures/preserve-3d';
 import {queuedFrameCapturePreview} from './fixtures/queued-frame-capture';
 import {replacedElementPixelated} from './fixtures/replaced-element-pixelated';
 import {
@@ -206,8 +211,12 @@ import {scaleFixture} from './fixtures/scale';
 import {scalePrecomposeFixture} from './fixtures/scale-precompose';
 import {scaledTranslatedSvg} from './fixtures/scaled-translated-svg';
 import {selfTransformOrigin} from './fixtures/self-transform-origin';
+import {shadowCard} from './fixtures/shadow-card';
 import {simpleRotatedSvg} from './fixtures/simple-rotated-svg';
-import {stackingContextSiblings} from './fixtures/stacking-context-siblings';
+import {
+	mixedLayers,
+	stackingContextSiblings,
+} from './fixtures/stacking-context-siblings';
 import {styleAttributeCleanupFixture} from './fixtures/style-attribute-cleanup';
 import {svgAtRuleText, svgAtRuleTextModes} from './fixtures/svg-at-rule-text';
 import {
@@ -295,10 +304,15 @@ import {
 } from './fixtures/text-decoration-length';
 import {backgroundClipText} from './fixtures/text/background-clip-text';
 import {backgroundClipText3dTransform} from './fixtures/text/background-clip-text-3d-transform';
+import {captionShadow} from './fixtures/text/caption-shadow';
 import {filterText} from './fixtures/text/filter-text';
 import {fontStretch} from './fixtures/text/font-stretch';
 import {fontStyle} from './fixtures/text/font-style';
 import {fontVariantCaps} from './fixtures/text/font-variant-caps';
+import {
+	blurredCaption,
+	cjkCaptions,
+} from './fixtures/text/justified-cjk-captions';
 import {letterSpacing} from './fixtures/text/letter-spacing';
 import {paragraphs} from './fixtures/text/paragraphs';
 import {textFixture} from './fixtures/text/text';
@@ -334,6 +348,7 @@ import {transitionClockWipe} from './fixtures/transition-clock-wipe';
 import {transitionIris} from './fixtures/transition-iris';
 import {transitionWipe} from './fixtures/transition-wipe';
 import {unwrapped} from './fixtures/unwrapped';
+import {verticalCaption} from './fixtures/vertical-caption';
 import {whiteSpaceCollapsing} from './fixtures/whitespace-collapsing';
 import {whiteSpaceCollapsing2} from './fixtures/whitespace-collapsing-2';
 
@@ -494,6 +509,7 @@ export const Root: React.FC = () => {
 			<Composition {...threeDTransformOpacity} />
 			<Composition {...backgroundColor} />
 			<Composition {...backgroundBlendMode} />
+			<Composition {...mixedLayers} />
 			<Composition {...stackingContextSiblings} />
 			<Folder name="linear-gradient">
 				<Composition {...maskImage} />
@@ -539,6 +555,7 @@ export const Root: React.FC = () => {
 			<Composition {...outline} />
 			<Composition {...outlineCaptureBounds} />
 			<Composition {...inlineScaleAfterOutline} />
+			<Composition {...shadowCard} />
 			<Composition {...boxShadow} />
 			<Folder name="Filter">
 				<Composition {...filter} />
@@ -577,6 +594,8 @@ export const Root: React.FC = () => {
 			<Folder name="Text">
 				<Composition {...textFixture} />
 				<Composition {...paragraphs} />
+				<Composition {...blurredCaption} />
+				<Composition {...cjkCaptions} />
 				<Composition {...letterSpacing} />
 				<Composition {...textTransform} />
 				<Composition {...textDecoration} />
@@ -590,8 +609,10 @@ export const Root: React.FC = () => {
 				<Composition {...webkitTextStroke} />
 				<Composition {...backgroundClipText} />
 				<Composition {...backgroundClipText3dTransform} />
+				<Composition {...captionShadow} />
 				<Composition {...textShadow} />
 				<Composition {...textShadowScale} />
+				<Composition {...verticalCaption} />
 				<Composition {...whiteSpaceCollapsing} />
 				<Composition {...whiteSpaceCollapsing2} />
 				<Composition {...filterText} />
@@ -619,7 +640,12 @@ export const Root: React.FC = () => {
 				<Composition {...perspectiveHorizon} />
 				<Composition {...wideFlatPlane} />
 				<Composition {...preserve3dAxisAligned} />
+				<Composition {...depthEdges} />
+				<Composition {...splitEdges} />
 				<Composition {...preserve3dRotated} />
+				{viewportZooms.map((scene) => (
+					<Composition key={scene.id} {...scene} />
+				))}
 				<Composition {...issue7050Repro} />
 				<Composition {...issue7050Minimal} />
 				<Composition {...issue6211MaskWheel} />

@@ -12,11 +12,11 @@ const textFontProperties = [
 	'font-stretch',
 ] as const;
 
-const serializeSvg = (svg: SVGSVGElement) =>
-	new XMLSerializer()
-		.serializeToString(svg)
-		// eslint-disable-next-line no-control-regex
-		.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+// eslint-disable-next-line no-control-regex
+export const xmlControls = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g;
+
+export const serializeSvg = (svg: SVGSVGElement) =>
+	new XMLSerializer().serializeToString(svg).replace(xmlControls, '');
 
 const getSvgTextElements = (svg: SVGSVGElement) =>
 	Array.from(
@@ -75,7 +75,7 @@ const drawableBySvg = new WeakMap<
 
 export const turnSvgIntoDrawable = (
 	svg: SVGSVGElement,
-	fontSources: Iterable<SVGElement | HTMLDivElement> | null,
+	fontSources: Parameters<typeof getEmbeddedFontStyleForSvg>[1],
 ) => {
 	const {fill, color, width, height, opacity} = getComputedStyle(svg);
 	const originalWidth = svg.getAttribute('width');

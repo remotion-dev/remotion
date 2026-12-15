@@ -3,10 +3,11 @@ import type {TransformStyleCache} from './drawing/calculate-transforms';
 import {drawDomElement} from './drawing/draw-dom-element';
 import type {ProcessNodeReturnValue} from './drawing/process-node';
 import {processNode} from './drawing/process-node';
+import {drawVerticalText} from './drawing/text/draw-vertical-text';
 import {handleTextNode} from './drawing/text/handle-text-node';
 import type {InternalState} from './internal-state';
 
-export const walkOverNode = ({
+export const walkOverNode = async ({
 	node,
 	context,
 	logLevel,
@@ -34,7 +35,7 @@ export const walkOverNode = ({
 	splitAcrossPaint: boolean;
 }): Promise<ProcessNodeReturnValue> => {
 	if (node instanceof HTMLElement || node instanceof SVGElement) {
-		return processNode({
+		const options = {
 			element: node,
 			splitAcrossPaint,
 			context,
@@ -47,7 +48,45 @@ export const walkOverNode = ({
 			waitForPageResponsiveness,
 			transformStyleCache,
 			isolatedElements,
+		};
+		if (
+			!(node instanceof HTMLElement) ||
+			!node.hasChildNodes() ||
+			onlyBackgroundClipText
+		) {
+			return processNode({...options, drawContent: null});
+		}
+
+		let paintedText = false;
+		const result = await processNode({
+			...options,
+			drawContent: async (args) => {
+				if (
+					args.computedStyle.writingMode !== 'horizontal-tb' &&
+					args.computedStyle.backgroundClip !== 'text' &&
+					!node.matches('canvas,video,audio,iframe,object,select,textarea') &&
+					(['block', 'inline-block', 'flow-root'].includes(
+						args.computedStyle.display,
+					) ||
+						(['flex', 'inline-flex'].includes(args.computedStyle.display) &&
+							Array.from(node.children).every(
+								(child) => getComputedStyle(child).display === 'none',
+							)))
+				) {
+					paintedText = await drawVerticalText({
+						block: node,
+						parentRect,
+						contextToDraw: args.contextToDraw,
+					});
+				}
+			},
 		});
+		if (paintedText && result.type === 'continue') {
+			result.cleanupAfterChildren?.();
+			return {type: 'captured-subtree'};
+		}
+
+		return result;
 	}
 
 	if (node instanceof Text) {

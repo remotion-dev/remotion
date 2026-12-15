@@ -14,10 +14,12 @@ export const drawText = ({
 	logLevel,
 	onlyBackgroundClipText,
 	parentRect,
+	scale,
 }: {
 	span: HTMLSpanElement;
 	logLevel: LogLevel;
 	parentRect: DOMRect;
+	scale: number;
 	onlyBackgroundClipText: boolean;
 }) => {
 	const drawFn: DrawFn = ({computedStyle, contextToDraw}) => {
@@ -50,7 +52,7 @@ export const drawText = ({
 					logLevel,
 					tag: '@remotion/web-renderer',
 				},
-				'Detected "writing-mode" CSS property. Vertical text is not yet supported in @remotion/web-renderer',
+				'Vertical text requires a standalone text block without background-clip: text in @remotion/web-renderer',
 			);
 			return;
 		}
@@ -65,6 +67,7 @@ export const drawText = ({
 			finishFilter = setFilter({
 				ctx: contextToDraw,
 				filter,
+				scale,
 			});
 
 			const fontSizePx = parseFloat(fontSize);
@@ -106,9 +109,13 @@ export const drawText = ({
 			span.textContent = ellipsizePlainSingleLine(span, transformedText);
 			hasMutatedText = true;
 
-			const tokens = findWords(span);
+			const {tokens, decorationTokens, wordEnds} = findWords(span);
 
 			const textShadows = parseTextShadow(textShadowValue);
+			// Computed colors serialize alpha as rgba() or with a slash in CSS Color 4.
+			const translucentFill =
+				webkitTextFillColor.startsWith('rgba(') ||
+				webkitTextFillColor.includes('/');
 
 			// Shadow offset/blur ignore the CTM (unlike fillText), so apply it manually.
 			const ctm = contextToDraw.getTransform();
@@ -128,7 +135,7 @@ export const drawText = ({
 				parentRect.y;
 			const drawDecorations = (textDecorations: typeof before) => {
 				if (!textDecorations.length) return;
-				for (const token of tokens) {
+				for (const token of decorationTokens) {
 					drawTextDecoration({
 						contextToDraw,
 						fontSizePx,
@@ -155,7 +162,7 @@ export const drawText = ({
 					ctm.f,
 				);
 				// CSS shadows use glyph coverage even when the text fill is transparent.
-				if (before.length) contextToDraw.fillStyle = 'black';
+				if (before.length || translucentFill) contextToDraw.fillStyle = 'black';
 				contextToDraw.shadowColor = shadow.color;
 				contextToDraw.shadowBlur = shadow.blurRadius * blurScale;
 				contextToDraw.shadowOffsetX =
@@ -180,23 +187,22 @@ export const drawText = ({
 			// Negative letter spacing can place a later token's line underneath
 			// an earlier glyph. Finish the entire underline pass before painting ink.
 			drawDecorations(before);
-			for (const token of tokens) {
+			const paint = (token: Token, stroke: boolean) => {
 				const x = (isRTL ? token.rect.right : token.rect.left) - parentRect.x;
-				const y = baseline(token);
-				const drawFill = () => contextToDraw.fillText(token.text, x, y);
-				const drawStroke = () => {
-					if (hasStroke) {
-						contextToDraw.strokeText(token.text, x, y);
-					}
-				};
+				if (stroke) contextToDraw.strokeText(token.text, x, baseline(token));
+				else contextToDraw.fillText(token.text, x, baseline(token));
+			};
 
-				if (strokeFirst) {
-					drawStroke();
-					drawFill();
-				} else {
-					drawFill();
-					drawStroke();
-				}
+			// A later outline can cover neighboring glyphs. Complete each
+			// paint pass across the word, even when its glyphs are positioned separately.
+			let start = 0;
+			for (let word = 0; start < tokens.length; word++) {
+				const end = wordEnds ? wordEnds[word] : start + 1;
+				if (hasStroke)
+					for (let i = start; i < end; i++) paint(tokens[i], strokeFirst);
+				for (let i = start; i < end; i++)
+					paint(tokens[i], hasStroke && !strokeFirst);
+				start = end;
 			}
 
 			drawDecorations(after);

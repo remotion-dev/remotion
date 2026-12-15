@@ -12,7 +12,7 @@ import {
 } from './clamp-rect-to-parent-bounds';
 import {doRectsIntersect} from './do-rects-intersect';
 import {drawDepthShear} from './draw-depth-shear';
-import {drawElement} from './draw-element';
+import {drawElement, prepareShadowBox} from './draw-element';
 import type {DrawFn} from './drawn-fn';
 import {
 	getPrecomposedLayerGeometry,
@@ -51,7 +51,8 @@ import {transformDOMRect} from './transform-rect-with-matrix';
 
 export type ProcessNodeReturnValue =
 	| {type: 'continue'; cleanupAfterChildren: null | (() => void)}
-	| {type: 'skip-children'};
+	| {type: 'skip-children'}
+	| {type: 'captured-subtree'};
 
 const hasVisibleSvgDescendant = (svg: SVGSVGElement): boolean => {
 	for (const descendant of svg.querySelectorAll('*')) {
@@ -107,6 +108,7 @@ export const processNode = async ({
 	element,
 	context,
 	draw,
+	drawContent,
 	logLevel,
 	parentRect,
 	internalState,
@@ -120,6 +122,7 @@ export const processNode = async ({
 	element: HTMLElement | SVGElement;
 	context: OffscreenCanvasRenderingContext2D;
 	draw: DrawFn;
+	drawContent: DrawFn | null;
 	logLevel: LogLevel;
 	parentRect: DOMRect;
 	internalState: InternalState;
@@ -130,8 +133,7 @@ export const processNode = async ({
 	isolatedElements: WeakSet<Element>;
 	splitAcrossPaint: boolean;
 }): Promise<ProcessNodeReturnValue> => {
-	const preserve3d =
-		!isolatedElements.has(element) && preserves3d(getComputedStyle(element));
+	const preserve3d = !isolatedElements.has(element) && preserves3d(element);
 	using transforms = calculateTransforms({
 		element,
 		rootElement,
@@ -154,13 +156,50 @@ export const processNode = async ({
 		return {type: 'skip-children'};
 	}
 
+	// A vertical text run can extend beyond an empty block. Let the content
+	// callback measure the run when the collapsed axis permits overflow.
+	const canPaintVerticalText =
+		drawContent !== null &&
+		computedStyle.writingMode !== 'horizontal-tb' &&
+		(dimensions.width > 0 || computedStyle.overflowX === 'visible') &&
+		(dimensions.height > 0 || computedStyle.overflowY === 'visible');
+
 	// CSS flattens overflowing children into the plane of an empty element.
 	if (
 		(dimensions.width <= 0 || dimensions.height <= 0) &&
+		!canPaintVerticalText &&
 		!precompositing.needsIsolation &&
 		(preserve3d || !precompositing.needs3DTransformViaWebGL)
 	) {
 		return {type: 'continue', cleanupAfterChildren: null};
+	}
+
+	const shadowBox =
+		computedStyle.boxShadow !== 'none' &&
+		scale === 1 &&
+		totalMatrix.a === 1 &&
+		totalMatrix.d === 1 &&
+		totalMatrix.b === 0 &&
+		totalMatrix.c === 0 &&
+		!precompositing.needs3DTransformViaWebGL &&
+		!precompositing.needsMaskImage &&
+		!precompositing.needsSvgClip &&
+		!precompositing.needsFilterPrecompositing &&
+		!precompositing.needsBlendMode
+			? await prepareShadowBox({
+					ctx: context,
+					element,
+					style: computedStyle,
+					dimensions,
+					totalMatrix,
+					parentRect,
+					// The caller applies group opacity when compositing the layer root.
+					opacity: element === rootElement ? 1 : opacity,
+				})
+			: null;
+	if (shadowBox) {
+		// The isolated image already includes group opacity.
+		precompositing.needsPrecompositing = false;
 	}
 
 	const rect = new DOMRect(
@@ -396,6 +435,7 @@ export const processNode = async ({
 		}
 
 		const fullLayer = getPrecomposedLayerGeometry({
+			dimensions,
 			precomposeRect,
 			totalMatrix,
 			parentRect,
@@ -534,10 +574,11 @@ export const processNode = async ({
 			}
 		}
 
-		if (precompositing.needs3DTransformViaWebGL) {
+		// A viewport-filling plane captured at projected density only needs a translation.
+		if (is3DPrecomposition && !fullLayer.projectedRect) {
 			const t = handle3dTransform({
 				matrix: totalMatrix,
-				sourceRect: precomposeRect,
+				sourceRect: layerRect,
 				tempCanvas: drawable,
 				rectAfterTransforms,
 				internalState,
@@ -568,7 +609,7 @@ export const processNode = async ({
 		}
 
 		const destinationRect = is3DPrecomposition
-			? rectAfterTransforms
+			? (fullLayer.projectedRect ?? rectAfterTransforms)
 			: layer.drawRect;
 		const parentOffsetScale = is3DPrecomposition ? scale : 1;
 
@@ -627,7 +668,19 @@ export const processNode = async ({
 				? setOpacity({ctx: context, opacity})
 				: () => {};
 
-		drawPrecomposedCanvas();
+		// Chrome samples an explicitly scaled layer with finer interpolation
+		// than a layer enlarged by perspective division at the same zoom.
+		if (fullLayer.projectedRect && totalMatrix.m44 === 1) {
+			const quality = context.imageSmoothingQuality;
+			try {
+				context.imageSmoothingQuality = 'medium';
+				drawPrecomposedCanvas();
+			} finally {
+				context.imageSmoothingQuality = quality;
+			}
+		} else {
+			drawPrecomposedCanvas();
+		}
 
 		finishOpacity();
 		context.globalCompositeOperation = previousCompositeOperation;
@@ -674,10 +727,12 @@ export const processNode = async ({
 		? {[Symbol.dispose]: setOpacity({ctx: context, opacity})}
 		: null;
 	const {cleanupAfterChildren} = await drawElement({
+		shadowBox,
 		rect,
 		computedStyle,
 		context,
 		draw,
+		drawContent,
 		totalMatrix,
 		hasCssTransform: transforms.hasCssTransform,
 		parentRect,
