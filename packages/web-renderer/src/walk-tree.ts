@@ -3,7 +3,11 @@ import {
 	type TransformStyleCache,
 } from './drawing/calculate-transforms';
 import {isColorTransparent} from './drawing/get-background-fill';
-import {createsStackingContext, preserves3d} from './drawing/isolation';
+import {
+	isFlexOrGridContainer,
+	createsStackingContext,
+	preserves3d,
+} from './drawing/isolation';
 import {isHiddenInComposition} from './drawing/process-node';
 import {
 	sortPlanes,
@@ -56,7 +60,7 @@ export const createPaintOrderTraversal = ({
 		!onlyBackgroundClipText &&
 		(node instanceof HTMLElement || node instanceof SVGElement) &&
 		!isolatedElements.has(node) &&
-		preserves3d(getComputedStyle(node));
+		preserves3d(node);
 
 	const orderedChildren = new WeakMap<Node, Node[] | null>();
 	const paintParents = new WeakMap<Node, Node>();
@@ -91,10 +95,14 @@ export const createPaintOrderTraversal = ({
 			return null;
 		const style = getComputedStyle(parent);
 		const preserve3d = is3dContext(parent);
-		if (
+		const outsideContext =
 			parent !== rootElement &&
 			(style.display !== 'contents' || preserve3d) &&
-			!createsStackingContext(parent)
+			!createsStackingContext(parent);
+		if (
+			outsideContext &&
+			(preserve3d ||
+				(style.position !== 'relative' && style.position !== 'absolute'))
 		)
 			return null;
 		if (!preserve3d && style.perspective !== 'none') return null;
@@ -107,33 +115,50 @@ export const createPaintOrderTraversal = ({
 			(node): node is HTMLElement | SVGElement =>
 				node instanceof HTMLElement || node instanceof SVGElement,
 		);
-		// Each sibling must be atomic in this context. A non-context wrapper may
-		// contain positioned descendants belonging to an ancestor's paint phases.
-		if (
-			!preserve3d &&
-			(elements.length !== children.length ||
-				!elements.every(createsStackingContext))
-		)
-			return null;
-		const flexOrGrid =
-			style.display.includes('flex') || style.display.includes('grid');
-		const levels = new Map(
-			elements.map((child) => {
-				const childStyle = getComputedStyle(child);
-				const level =
-					childStyle.zIndex === 'auto' ||
-					(childStyle.position === 'static' && !flexOrGrid)
+		if (!preserve3d && elements.length !== children.length) return null;
+		const flexOrGrid = isFlexOrGridContainer(parent);
+		const levels = new Map<
+			Node,
+			{level: number; order: number; inFlow: boolean}
+		>();
+		for (const child of elements) {
+			const childStyle = getComputedStyle(child);
+			const atomic = !preserve3d && createsStackingContext(child);
+			// A wrapper may have positioned descendants that escape to an ancestor.
+			// A relative parent without a stacking context only orders auto-level leaves.
+			if (outsideContext && atomic) return null;
+			if (
+				!preserve3d &&
+				!atomic &&
+				(!(child instanceof HTMLElement) ||
+					child.childElementCount > 0 ||
+					childStyle.float !== 'none')
+			)
+				return null;
+			const level =
+				childStyle.zIndex === 'auto' ||
+				(childStyle.position === 'static' && !flexOrGrid)
+					? 0
+					: Number(childStyle.zIndex);
+			levels.set(child, {
+				level,
+				// Out-of-flow children do not participate as flex or grid items.
+				order:
+					childStyle.position === 'absolute' || childStyle.position === 'fixed'
 						? 0
-						: Number(childStyle.zIndex);
-				return [child, {level, order: Number(childStyle.order)}] as const;
-			}),
-		);
-		const unordered = {level: 0, order: 0};
+						: Number(childStyle.order),
+				inFlow: !preserve3d && !atomic && childStyle.position === 'static',
+			});
+		}
+
+		const unordered = {level: 0, order: 0, inFlow: false};
 		const sorted = children.sort((a, b) => {
-			const first = levels.get(a as HTMLElement) ?? unordered;
-			const second = levels.get(b as HTMLElement) ?? unordered;
+			const first = levels.get(a) ?? unordered;
+			const second = levels.get(b) ?? unordered;
 			return (
 				first.level - second.level ||
+				// Normal flow precedes positioned auto and zero layers.
+				Number(second.inFlow) - Number(first.inFlow) ||
 				(flexOrGrid ? first.order - second.order : 0)
 			);
 		});

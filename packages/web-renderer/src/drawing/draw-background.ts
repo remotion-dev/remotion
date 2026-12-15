@@ -14,7 +14,7 @@ const hasPreserve3dParent = (element: Element) => {
 		parent = parent.parentElement
 	) {
 		const style = getComputedStyle(parent);
-		if (style.display !== 'contents') return preserves3d(style);
+		if (style.display !== 'contents') return preserves3d(parent, style);
 	}
 
 	return false;
