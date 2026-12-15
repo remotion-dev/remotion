@@ -4,6 +4,7 @@ import '../symbol-dispose';
 import {
 	textDecorationLengthGrid,
 	textDecorationLengthGridCells,
+	underlineOffsets,
 } from './fixtures/text-decoration-length';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
@@ -67,4 +68,27 @@ test('resolves decoration thicknesses like their pixel declarations', async () =
 		await mismatchedCells(relative, absolute),
 		'rendered cells differing from their px declaration',
 	).toEqual([]);
+});
+
+test('positions explicit underline offsets at the native baseline', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const reference = await captureNativeReference(underlineOffsets, 0, {
+		omitBackground: false,
+	});
+	const actual = await (
+		await renderStillOnWeb({
+			composition: underlineOffsets,
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
 });

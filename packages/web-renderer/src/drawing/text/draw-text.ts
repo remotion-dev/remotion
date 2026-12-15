@@ -84,7 +84,7 @@ export const drawText = ({
 			contextToDraw.letterSpacing = letterSpacing;
 			contextToDraw.wordSpacing = wordSpacing;
 
-			const textDecorations = getTextDecorations({
+			const {before, after} = getTextDecorations({
 				computedStyle,
 				onlyBackgroundClipText,
 				span,
@@ -158,6 +158,17 @@ export const drawText = ({
 				contextToDraw.shadowOffsetX = 0;
 				contextToDraw.shadowOffsetY = 0;
 
+				const drawDecorations = (textDecorations: typeof before) =>
+					drawTextDecoration({
+						contextToDraw,
+						fontSizePx,
+						measurements,
+						parentRect,
+						textDecorations,
+						token,
+						y,
+					});
+				drawDecorations(before);
 				const drawFill = () => contextToDraw.fillText(token.text, x, y);
 				const drawStroke = () => {
 					if (hasStroke) {
@@ -173,15 +184,7 @@ export const drawText = ({
 					drawStroke();
 				}
 
-				drawTextDecoration({
-					contextToDraw,
-					fontSizePx,
-					measurements,
-					parentRect,
-					textDecorations,
-					token,
-					y,
-				});
+				drawDecorations(after);
 			}
 		} finally {
 			if (hasMutatedText) {
