@@ -1060,3 +1060,47 @@ export const visibilitySnapshot = {
 		</AbsoluteFill>
 	),
 } as const;
+
+export const inheritedIconVariables = {
+	...templateVisibility,
+	id: 'inherited-icon-variables',
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<style>
+				{
+					'#reset-square {visibility:var(--show,visible)} #reset-use {--show:initial} #local-template {--show:visible} #inherited-square {visibility:var(--show,hidden)}'
+				}
+			</style>
+			<svg width={96} height={96}>
+				<style>{'.blocked-use {--show:hidden}'}</style>
+				<defs style={{'--show': 'hidden'} as React.CSSProperties}>
+					<rect id="reset-square" width={24} height={24} fill="blue" />
+					<rect id="inherited-square" width={24} height={24} fill="green" />
+					<g id="local-template">
+						<use href="#inherited-square" />
+					</g>
+					<g
+						ref={(node) => {
+							node?.style.setProperty('--show', 'inherit', 'important');
+						}}
+						id="inherit-template"
+					>
+						<use href="#inherited-square" />
+					</g>
+				</defs>
+				<use id="reset-use" className="blocked-use" href="#reset-square" />
+				<use href="#local-template" x={32} />
+				<use
+					href="#inherit-template"
+					x={64}
+					style={{'--show': 'visible'} as React.CSSProperties}
+				/>
+				<use
+					href="#inherit-template"
+					y={32}
+					style={{'--show': 'hidden'} as React.CSSProperties}
+				/>
+			</svg>
+		</AbsoluteFill>
+	),
+} as const;

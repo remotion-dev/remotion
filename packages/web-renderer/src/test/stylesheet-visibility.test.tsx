@@ -29,6 +29,7 @@ import {
 	instanceVisibility,
 	collapsedRow,
 	inheritedBackground,
+	inheritedIconVariables,
 	templateVisibility,
 	symbolVisibility,
 } from './fixtures/stylesheet-visibility';
@@ -60,6 +61,7 @@ test.for([
 	instanceVisibility,
 	collapsedRow,
 	inheritedBackground,
+	inheritedIconVariables,
 	templateVisibility,
 	symbolVisibility,
 ])('respects CSS visibility in $id', async (composition, t) => {

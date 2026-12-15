@@ -326,12 +326,14 @@ const visibilityInputs = (expression: string) =>
 // Only freeze a nested use's own variables. Inherited values come from
 // its instance tree and may differ from those inside the original defs.
 const inheritsVariable = (
-	source: Element,
+	{source, template}: {source: Element; template: Element},
 	root: Document | ShadowRoot,
 	variable: string,
 	input: string,
 ) => {
-	const parent = source.parentElement;
+	// Probe outside the referenced subtree. A declaration on a group
+	// between the use and the template boundary survives instantiation.
+	const parent = template.parentElement;
 	if (!parent) return false;
 	const sheet = new source.ownerDocument.defaultView!.CSSStyleSheet();
 	sheet.replaceSync(
@@ -343,6 +345,11 @@ const inheritsVariable = (
 	const previous = [...root.adoptedStyleSheets];
 	root.adoptedStyleSheets = [...previous, sheet];
 	try {
+		if (
+			getComputedStyle(parent).getPropertyValue(input).trim() !==
+			'remotion-inherited'
+		)
+			return null;
 		return (
 			getComputedStyle(source).getPropertyValue(variable).trim() ===
 			'remotion-inherited'
@@ -699,8 +706,10 @@ const serializeDrawable = (
 		for (const name of visibilityVariables) {
 			for (const {source, index} of uses) {
 				let value = visibility?.useVariables.get(source)?.get(name) ?? '';
-				if (isReferenced(source)) {
-					if (inheritsVariable(source, root, name, name)) continue;
+				const template = getTemplateRoot(source);
+				if (template) {
+					if (inheritsVariable({source, template}, root, name, name) !== false)
+						continue;
 					for (const rule of aliases) {
 						const alias = rule.style.getPropertyValue(name).trim();
 						if (!alias) continue;
@@ -712,7 +721,7 @@ const serializeDrawable = (
 							continue;
 						if (
 							!inputs.some((input) =>
-								inheritsVariable(source, root, name, input),
+								inheritsVariable({source, template}, root, name, input),
 							)
 						)
 							continue;
@@ -722,11 +731,9 @@ const serializeDrawable = (
 					}
 				}
 
-				if (
-					['hidden', 'visible', 'collapse'].includes(value) ||
-					value.startsWith('var(')
-				)
-					useVariables.push({index, name, value});
+				// A reset must still win over a carried rule. An empty custom
+				// property declaration would suppress var() fallback instead.
+				useVariables.push({index, name, value: value || 'initial'});
 			}
 		}
 	}
