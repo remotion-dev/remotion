@@ -260,6 +260,9 @@ test.each([false, true])(
 		const outline = registeredSequences[0].refForOutline?.current;
 		expect(outline).toBe(custom ? canvas.parentElement : canvas);
 		const geometry = Internals.effectCanvasGeometries.get(canvas);
+		assert(outline);
+		// Studio reads the outline directly to map UV handles into unpadded content.
+		expect(Internals.effectCanvasGeometries.get(outline)).toBe(geometry);
 		expect(geometry).toEqual({
 			width: 336,
 			height: 384,
@@ -273,10 +276,11 @@ test.each([false, true])(
 			canvas.height = Number(canvas.getAttribute('height'));
 		}
 
-		const snapshot = Internals.captureEffectPreviewSnapshot(outline ?? null);
+		const snapshot = Internals.captureEffectPreviewSnapshot(outline);
 		assert(snapshot);
 		expect(Internals.effectCanvasGeometries.get(snapshot)).toBe(geometry);
 		unmount();
+		expect(Internals.effectCanvasGeometries.has(outline)).toBe(false);
 		for (const layer of layers)
 			expect(Internals.effectCanvasGeometries.has(layer)).toBe(false);
 	},

@@ -664,11 +664,20 @@ const HtmlInCanvasContent = forwardRef<
 			outlineRef.current = customPreview
 				? (visibleCanvas?.parentElement ?? null)
 				: visibleCanvas;
-			if (visibleCanvas && effectGeometry)
-				effectCanvasGeometries.set(visibleCanvas, effectGeometry);
+			// Studio reads the outline node for UV handles and the bitmap for thumbnails.
+			const targets = customPreview
+				? [outlineRef.current, visibleCanvas]
+				: [visibleCanvas];
+			for (const target of targets) {
+				if (target && effectGeometry)
+					effectCanvasGeometries.set(target, effectGeometry);
+			}
+
 			return () => {
 				outlineRef.current = null;
-				if (visibleCanvas) effectCanvasGeometries.delete(visibleCanvas);
+				for (const target of targets) {
+					if (target) effectCanvasGeometries.delete(target);
+				}
 			};
 		}, [effectGeometry, paintTargetMode, outlineRef, customPreview]);
 
