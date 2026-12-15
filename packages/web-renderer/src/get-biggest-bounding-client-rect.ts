@@ -88,7 +88,18 @@ export const getBiggestBoundingClientRect = (
 				range.selectNodeContents(child);
 				const textRect = range.getBoundingClientRect();
 				if (textRect.width > 0 && textRect.height > 0) {
-					rect = getWiderRectAndExpand({firstRect: rect, secondRect: textRect});
+					// Range bounds omit the stroke extending beyond the glyphs.
+					const stroke = parseFloat(computedStyle.webkitTextStrokeWidth) || 0;
+					const ink =
+						stroke > 0
+							? new DOMRect(
+									textRect.left - stroke,
+									textRect.top - stroke,
+									textRect.width + 2 * stroke,
+									textRect.height + 2 * stroke,
+								)
+							: textRect;
+					rect = getWiderRectAndExpand({firstRect: rect, secondRect: ink});
 				}
 			}
 		}

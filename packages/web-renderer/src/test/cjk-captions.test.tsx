@@ -47,7 +47,8 @@ test('keeps non-CJK shaping and decoration ranges independent of character posit
 	).toHaveLength(1);
 });
 
-test('applies blur once to the positioned glyphs', async () => {
+test('filters positioned glyphs as a group without clipping outlines', async () => {
+	// Frame 3 adds padding without moving the ink to check for clipping.
 	// A transparent drop-shadow forces a single composite without adding ink.
 	const render = async (frame: number) =>
 		(
@@ -59,9 +60,11 @@ test('applies blur once to the positioned glyphs', async () => {
 				allowHtmlInCanvas: false,
 			})
 		).blob({format: 'png'});
-	const difference = await compareNativePixels(
-		await render(0),
-		await render(1),
-	);
-	expect(difference.mismatchedPixels).toBe(0);
+	for (let frame = 0; frame < blurredCaption.durationInFrames; frame += 2) {
+		const difference = await compareNativePixels(
+			await render(frame),
+			await render(frame + 1),
+		);
+		expect(difference.mismatchedPixels, 'frame ' + frame).toBe(0);
+	}
 });

@@ -336,8 +336,11 @@ export const calculateTransforms = ({
 				svgClip !== null ||
 				computedStyle.filter.includes('url(') ||
 				// CJK positioning can split a single word into many draw calls.
-				// Blur their combined coverage instead of blending separate halos.
-				(computedStyle.filter.includes('blur(') &&
+				// Filter the combined coverage. Exclude the identity filter used
+				// while painting a precomposed layer to avoid re-entering it.
+				(computedStyle.filter !== 'opacity(1)' &&
+					(computedStyle.filter.includes('blur(') ||
+						computedStyle.filter.includes('opacity(')) &&
 					cjk.test(element.textContent ?? ''));
 
 			filterForPrecompositing =

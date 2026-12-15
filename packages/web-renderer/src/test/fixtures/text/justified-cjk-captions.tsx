@@ -88,10 +88,22 @@ const BlurredCaption = () => {
 					font: 'bold 32px/1.2 Arial',
 					color: '#213345',
 					textAlign: 'justify',
-					filter:
-						frame === 0
-							? 'blur(10px)'
-							: 'blur(10px) drop-shadow(0 0 transparent)',
+					...(frame >= 2 ? {left: 55, top: 65, fontSize: 48, width: 110} : {}),
+					...(frame === 2 || frame === 3
+						? {WebkitTextStroke: '20px red', paintOrder: 'stroke fill'}
+						: {}),
+					...(frame === 3
+						? {left: 25, top: 35, padding: 30, boxSizing: 'content-box'}
+						: {}),
+					...(frame >= 4 ? {letterSpacing: '-18px'} : {}),
+					filter: [
+						'blur(10px)',
+						'blur(10px) drop-shadow(0 0 transparent)',
+						'blur(0px)',
+						'blur(0px)',
+						'opacity(.5)',
+						'opacity(.5) drop-shadow(0 0 transparent)',
+					][frame],
 				}}
 			>
 				你好
@@ -103,6 +115,6 @@ const BlurredCaption = () => {
 export const blurredCaption = {
 	...cjkCaptions,
 	id: 'blurred-caption',
-	durationInFrames: 2,
+	durationInFrames: 6,
 	component: BlurredCaption,
 } as const;
