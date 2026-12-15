@@ -42,3 +42,44 @@ export const hasTranslatedBounds = (element: Element) => {
 
 	return false;
 };
+
+// WebKit doesn't expose getContextAttributes() on OffscreenCanvas.
+export const solidFillSurfaces = new WeakSet<OffscreenCanvas>();
+
+// For a surface made entirely of solid boxes, blend on one readback
+// canvas instead of transferring the backdrop for each translucent fill.
+// Keep accelerated painting for text, images and effects.
+export const needsSolidFillSurface = (root: Element) => {
+	const agent = root.ownerDocument.defaultView?.navigator.userAgent ?? '';
+	if (
+		!/AppleWebKit/.test(agent) ||
+		/Chrome|Chromium|Android/.test(agent) ||
+		!root.childElementCount ||
+		root.querySelector(':not(div,span)') ||
+		root.textContent?.trim()
+	)
+		return false;
+	let translucent = false;
+	for (const node of root.querySelectorAll('*')) {
+		const style = getComputedStyle(node);
+		if (
+			style.backgroundImage !== 'none' ||
+			style.filter !== 'none' ||
+			style.maskImage !== 'none' ||
+			style.boxShadow !== 'none' ||
+			style.transform !== 'none' ||
+			style.borderWidth !== '0px' ||
+			style.borderRadius !== '0px' ||
+			style.mixBlendMode !== 'normal'
+		)
+			return false;
+		if (
+			Number(style.opacity) > 0 &&
+			Number(style.opacity) < 1 &&
+			isSingleBackgroundFill(node, style)
+		)
+			translucent = true;
+	}
+
+	return translucent;
+};

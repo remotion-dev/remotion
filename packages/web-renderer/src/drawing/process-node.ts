@@ -11,6 +11,7 @@ import {
 	getWiderRectAndExpand,
 } from './clamp-rect-to-parent-bounds';
 import {doRectsIntersect} from './do-rects-intersect';
+import {drawImageThroughReadbackCanvas} from './draw-dom-element';
 import {drawElement} from './draw-element';
 import type {DrawFn} from './drawn-fn';
 import {
@@ -35,6 +36,7 @@ import {
 import {preserves3d} from './isolation';
 import {
 	hasTranslatedBounds,
+	solidFillSurfaces,
 	isSingleBackgroundFill,
 	setOpacity,
 } from './opacity';
@@ -177,12 +179,13 @@ export const processNode = async ({
 	// Chromium rounds a solid CSS fill like a direct canvas paint. Firefox
 	// instead matches the image composite. The inner layer must not apply
 	// opacity a second time.
+	const userAgent = singleFill
+		? (element.ownerDocument.defaultView?.navigator.userAgent ?? '')
+		: '';
 	const applyOpacityToFill =
 		singleFill &&
 		precompositing.needsIsolation &&
-		/Chrome\/|Chromium\//.test(
-			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-		);
+		/Chrome\/|Chromium\//.test(userAgent);
 
 	if (precompositing.needsPrecompositing && !applyOpacityToFill) {
 		// A singular 2D transform collapses the whole layer, even when its
@@ -450,14 +453,37 @@ export const processNode = async ({
 		const parentOffsetScale = is3DPrecomposition ? scale : 1;
 
 		const drawPrecomposedCanvas = () => {
+			const left = destinationRect.left - parentRect.x * parentOffsetScale;
+			const top = destinationRect.top - parentRect.y * parentOffsetScale;
+			// WebKit's accelerated image blend rounds translucent fills differently
+			// from CSS. Composite only the affected rectangle on a readback surface.
+			if (
+				singleFill &&
+				/AppleWebKit/.test(userAgent) &&
+				!/Chrome\/|Chromium\/|Android/.test(userAgent) &&
+				!solidFillSurfaces.has(context.canvas) &&
+				layerPixelWidth === drawable.width &&
+				layerPixelHeight === drawable.height &&
+				drawImageThroughReadbackCanvas({
+					drawable,
+					context,
+					fitted: {
+						left,
+						top,
+						width: destinationRect.width,
+						height: destinationRect.height,
+					},
+				})
+			)
+				return;
 			context.drawImage(
 				drawable,
 				0,
 				0,
 				layerPixelWidth ?? drawable.width,
 				layerPixelHeight ?? drawable.height,
-				destinationRect.left - parentRect.x * parentOffsetScale,
-				destinationRect.top - parentRect.y * parentOffsetScale,
+				left,
+				top,
 				destinationRect.width,
 				destinationRect.height,
 			);

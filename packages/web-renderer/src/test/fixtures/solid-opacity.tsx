@@ -206,3 +206,39 @@ export const translatedOpacity = {
 		</AbsoluteFill>
 	),
 } as const;
+
+export const mixedOpacity = {
+	id: 'mixed-opacity',
+	width: 96,
+	height: 48,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<svg width={96} height={48}>
+				<rect width={96} height={48} fill="black" />
+			</svg>
+			<div
+				style={{
+					position: 'absolute',
+					left: 8,
+					top: 8,
+					width: 32,
+					height: 32,
+					backgroundColor: '#1454dd',
+					opacity: 0.5,
+				}}
+			/>
+			<div
+				style={{
+					position: 'absolute',
+					left: 56,
+					top: 8,
+					width: 32,
+					height: 32,
+					backgroundColor: 'red',
+				}}
+			/>
+		</AbsoluteFill>
+	),
+} as const;

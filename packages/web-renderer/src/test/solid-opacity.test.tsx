@@ -7,6 +7,7 @@ import {
 	clippedFill,
 	outlinedFill,
 	translatedOpacity,
+	mixedOpacity,
 } from './fixtures/solid-opacity';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
@@ -16,18 +17,13 @@ test.for([
 	clippedFill,
 	outlinedFill,
 	translatedOpacity,
+	mixedOpacity,
 ])('matches native opacity for $id', async (composition, t) => {
 	// Chromium distinguishes fractional transforms from snapped layout offsets.
 	if (
 		composition === translatedOpacity &&
 		t.task.file.projectName !== 'chromium'
 	) {
-		t.skip();
-		return;
-	}
-
-	// WebKit's canvas rounding still differs from its native CSS fills.
-	if (composition === solidOpacity && t.task.file.projectName === 'webkit') {
 		t.skip();
 		return;
 	}
