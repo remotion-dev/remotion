@@ -45,15 +45,12 @@ const getReferencedTemplates = (svg: SVGSVGElement) => {
 	return templates;
 };
 
-// WebKit serializes `border-radius` together with `corner-shape` as `corner`
-// shorthands, which it cannot parse while `CSSCornersShorthandEnabled` is off.
-// Returns the style attribute with the declarations that would get lost
-// appended, or `null` if parsing the attribute again loses nothing.
-const getRepairedStyle = (element: Element) => {
-	const style = element.getAttribute('style');
-	if (!style?.includes('corner') || !('style' in element)) return null;
-	const declarations = element.style as CSSStyleDeclaration;
-	const reparsed = element.ownerDocument.createElement('div').style;
+const repairDeclarations = (
+	style: string,
+	declarations: CSSStyleDeclaration,
+	doc: Document,
+) => {
+	const reparsed = doc.createElement('div').style;
 	reparsed.cssText = style;
 	const parsed = new Set(reparsed);
 	const lost = Array.from(declarations)
@@ -63,6 +60,17 @@ const getRepairedStyle = (element: Element) => {
 				`${property}: ${declarations.getPropertyValue(property)}${declarations.getPropertyPriority(property) ? ' !important' : ''};`,
 		);
 	return lost.length === 0 ? null : [style, ...lost].join(' ');
+};
+
+// WebKit serializes `border-radius` together with `corner-shape` as `corner`
+// shorthands, which it cannot parse while `CSSCornersShorthandEnabled` is off.
+// Returns the style attribute with the declarations that would get lost
+// appended, or `null` if parsing the attribute again loses nothing.
+const getRepairedStyle = (element: Element) => {
+	const style = element.getAttribute('style');
+	if (!style?.includes('corner') || !('style' in element)) return null;
+	const declarations = element.style as CSSStyleDeclaration;
+	return repairDeclarations(style, declarations, element.ownerDocument);
 };
 
 const drawableBySvg = new WeakMap<
@@ -82,7 +90,11 @@ type VisibilityRule = Pick<
 const collectVisibilitySelectors = (
 	source: CSSRuleList | CSSStyleSheet,
 	element: Element,
-	selectors: {visibility: VisibilityRule[]; aliases: VisibilityRule[]},
+	selectors: {
+		visibility: VisibilityRule[];
+		aliases: VisibilityRule[];
+		external: VisibilityRule[];
+	},
 	requireProbe: () => void,
 ) => {
 	const view = element.ownerDocument.defaultView!;
@@ -133,7 +145,8 @@ const collectVisibilitySelectors = (
 				collectVisibilitySelectors(
 					rule.styleSheet,
 					element,
-					selectors,
+					// Imported sheets are not available to a standalone SVG image.
+					{...selectors, visibility: selectors.external},
 					requireProbe,
 				);
 			continue;
@@ -374,37 +387,6 @@ const tracksVisibility = ({
 	}
 };
 
-// Cross-origin sheets still apply even when their rules are unreadable.
-// A zero-specificity declaration replaces inherited visibility, but loses
-// to an explicit author selector. Probe once for all referenced shapes.
-const explicitVisibility = (
-	svg: SVGSVGElement,
-	root: Document | ShadowRoot,
-	isReferenced: (element: Element) => boolean,
-) => {
-	const sheet = new svg.ownerDocument.defaultView!.CSSStyleSheet();
-	// Limit the probe to this SVG without modifying authored attributes.
-	sheet.replaceSync(
-		':where(' + selectorFor(svg, root) + ' *) {visibility: collapse}',
-	);
-	const previous = [...root.adoptedStyleSheets];
-	const explicit = new Set<Element>();
-	root.adoptedStyleSheets = [...previous, sheet];
-	try {
-		for (const element of svg.querySelectorAll('*')) {
-			if (
-				isReferenced(element) &&
-				getComputedStyle(element).visibility !== 'collapse'
-			)
-				explicit.add(element);
-		}
-	} finally {
-		root.adoptedStyleSheets = previous;
-	}
-
-	return explicit;
-};
-
 const serializeDrawable = (
 	visibility: VisibilitySnapshot | null,
 	svg: SVGSVGElement,
@@ -517,14 +499,15 @@ const serializeDrawable = (
 
 	// External rules disappear when the SVG is serialized. An explicit
 	// declaration can match <defs> yet differ from the inheriting <use>.
-	let explicit: Set<Element> | null = null;
+	// When a sheet cannot be read, probe inheritance through the parent.
+	// A declaration on the template itself could override a layered author rule.
+	let unknown = false;
 	const root = svg.getRootNode();
 	if (
 		visibility?.has(svg) &&
 		referencedTemplates.size &&
 		(root instanceof Document || root instanceof ShadowRoot)
 	) {
-		let unknown = false;
 		for (const sheet of [...root.styleSheets, ...root.adoptedStyleSheets]) {
 			collectVisibilitySelectors(
 				sheet,
@@ -535,21 +518,20 @@ const serializeDrawable = (
 							? carried
 							: external,
 					aliases,
+					external,
 				},
 				() => {
 					unknown = true;
 				},
 			);
 		}
-
-		if (unknown) explicit = explicitVisibility(svg, root, isReferenced);
 	}
 
 	if (visibility?.has(svg)) {
 		const carriedVariables = carried.filter(({style}) =>
 			style.visibility.includes('var('),
 		);
-		const variableRules = external.filter(({style}) =>
+		const variableRules = [...external, ...carriedVariables].filter(({style}) =>
 			style.visibility.includes('var('),
 		);
 		[svg, ...svg.querySelectorAll('*')].forEach((element, i) => {
@@ -647,7 +629,7 @@ const serializeDrawable = (
 			if (
 				template &&
 				keyword === inherited &&
-				(explicit?.has(element) || externalMatch) &&
+				((template && unknown) || externalMatch) &&
 				(root instanceof Document || root instanceof ShadowRoot) &&
 				element.parentElement &&
 				tracksVisibility({
@@ -662,7 +644,7 @@ const serializeDrawable = (
 				return;
 			}
 
-			if (keyword !== inherited || externalMatch || explicit?.has(element))
+			if (keyword !== inherited || externalMatch || (template && unknown))
 				visibilityOverrides.set(i, keyword);
 		});
 	}
@@ -920,8 +902,22 @@ const serializeDrawable = (
 				}
 
 				clonedStyles[index].textContent =
-					Array.from(carrier.sheet.cssRules, (rule) => rule.cssText).join('') ||
-					'/* Empty stylesheet rules. */';
+					Array.from(carrier.sheet.cssRules, (rule) => {
+						if (
+							rule instanceof CSSStyleRule &&
+							rule.cssText.includes('corner')
+						) {
+							const repaired = repairDeclarations(
+								rule.style.cssText,
+								rule.style,
+								svg.ownerDocument,
+							);
+							if (repaired)
+								return rule.cssText.replace(rule.style.cssText, () => repaired);
+						}
+
+						return rule.cssText;
+					}).join('') || '/* Empty stylesheet rules. */';
 			}
 		}
 	}

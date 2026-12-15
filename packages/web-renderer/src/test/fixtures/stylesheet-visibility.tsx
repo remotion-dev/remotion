@@ -969,10 +969,42 @@ export const visibilitySnapshot = {
 		<AbsoluteFill style={{backgroundColor: 'white'}}>
 			<style>
 				{
-					'.snapshot-root {visibility:hidden} #initial-icon {visibility:var(--initial,visible)} svg[style] use {--initial:hidden} .reset-group {all:inherit !important;visibility:hidden} #inner-instance {--show:var(--upstream,hidden)} #inner-icon {visibility:var(--show,hidden)} .outer-use {--upstream:visible}'
+					'.snapshot-root {visibility:hidden} .carried-winner {visibility:hidden} #initial-icon {visibility:var(--initial,visible)} svg[style] use {--initial:hidden} .reset-group {all:inherit !important;visibility:hidden} #inner-instance {--show:var(--upstream,hidden)} #inner-icon {visibility:var(--show,hidden)} .outer-use {--upstream:visible}'
 				}
 			</style>
 			<svg className="snapshot-root" width={96} height={96}>
+				<style>
+					{
+						'@import url("data:text/css,%23imported-icon%7Bvisibility%3Avisible%7D"); .carried-winner {visibility:var(--show,hidden) !important} .corner-icon {border-radius:16px;corner-shape:bevel;background:green;width:32px;height:32px}'
+					}
+				</style>
+				<defs visibility="visible">
+					<rect
+						id="winner-icon"
+						className="carried-winner"
+						width={18}
+						height={18}
+						fill="green"
+					/>
+					<rect id="imported-icon" width={20} height={20} fill="orange" />
+				</defs>
+				<use
+					href="#winner-icon"
+					x={2}
+					y={64}
+					className="outer-use"
+					style={{'--show': 'visible'} as React.CSSProperties}
+				/>
+				<use href="#imported-icon" x={26} y={64} />
+				<foreignObject
+					x={56}
+					y={60}
+					width={32}
+					height={32}
+					visibility="visible"
+				>
+					<div className="corner-icon" />
+				</foreignObject>
 				<defs visibility="visible">
 					<rect id="initial-icon" width={18} height={18} fill="blue" />
 					<g id="reset-group" className="reset-group">
