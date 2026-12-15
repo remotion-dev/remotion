@@ -66,11 +66,14 @@ const Layer = ({
       aria-pressed={selectedKeys.has(key)}
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
-      onClick={(event) => controller.selection.select(
-        item,
-        {shiftKey: event.shiftKey, toggleKey: event.metaKey || event.ctrlKey},
-        items,
-      )}
+      onClick={(event) => {
+        const mode = event.shiftKey
+          ? 'range'
+          : event.metaKey || event.ctrlKey
+            ? 'toggle'
+            : 'replace';
+        controller.selection.select({item, mode, allSelectableItems: items});
+      }}
     >
       {hovered ? '● ' : ''}{track.sequence.displayName ?? track.sequence.type}
     </button>

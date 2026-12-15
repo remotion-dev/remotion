@@ -92,7 +92,7 @@ export const LayerContextMenu: React.FC<{
       >
         <ContextMenuItem
           onSelect={() =>
-            actions.selectLayer(layer, { shiftKey: false, toggleKey: false })
+            actions.selectLayer(layer, { mode: "replace" })
           }
         >
           Select

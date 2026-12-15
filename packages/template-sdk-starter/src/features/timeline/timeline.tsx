@@ -69,6 +69,22 @@ import { LayerContextMenu } from "../layers/layer-actions";
 import { KeyframeDiamond } from "./keyframe-diamond";
 import { ToolbarButton } from "../editor/top-bar";
 
+const getSelectionInteraction = (event: {
+  shiftKey: boolean;
+  metaKey: boolean;
+  ctrlKey: boolean;
+}): EditorSelectionInteraction => {
+  if (event.shiftKey) {
+    return { mode: "range" };
+  }
+
+  if (event.metaKey || event.ctrlKey) {
+    return { mode: "toggle" };
+  }
+
+  return { mode: "replace" };
+};
+
 const LABEL_WIDTH = 240;
 const RULER_HEIGHT = 40;
 const ROW_HEIGHT = 30;
@@ -251,10 +267,7 @@ const TrackRow = memo(function TrackRow({
   const { from, duration } = sequence;
   const label = getLayerLabel(layer);
   const select = (event: React.MouseEvent) =>
-    actions.selectLayer(layer, {
-      shiftKey: event.shiftKey,
-      toggleKey: event.metaKey || event.ctrlKey,
-    });
+    actions.selectLayer(layer, getSelectionInteraction(event));
 
   return (
     <LayerContextMenu layer={layer}>
@@ -451,10 +464,7 @@ const EasingSegment: React.FC<{
 
             event.preventDefault();
             event.stopPropagation();
-            actions.selectKeyframes([item], {
-              shiftKey: event.shiftKey,
-              toggleKey: event.metaKey || event.ctrlKey,
-            });
+            actions.selectKeyframes([item], getSelectionInteraction(event));
           }}
         >
           <div
@@ -1182,10 +1192,7 @@ export const Timeline: React.FC = () => {
 
       event.preventDefault();
       event.stopPropagation();
-      const interaction: EditorSelectionInteraction = {
-        shiftKey: event.shiftKey,
-        toggleKey: event.metaKey || event.ctrlKey,
-      };
+      const interaction = getSelectionInteraction(event);
       const item = getKeyframeSelectionItem(prop, frame);
       const itemKey = getEditorSelectionItemKey(item);
       const selectionBefore = host.controller.selection.getSnapshot();
@@ -1195,7 +1202,7 @@ export const Timeline: React.FC = () => {
       const selected = selectedKeyframes.some(
         (keyframe) => getEditorSelectionItemKey(keyframe) === itemKey,
       );
-      const modifier = interaction.shiftKey || interaction.toggleKey;
+      const modifier = interaction.mode !== "replace";
       const dragExistingSelection = selected && !modifier;
       const selectOnRelease = !selected && !modifier;
       if (modifier) {

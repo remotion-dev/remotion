@@ -37,8 +37,10 @@ export {
 } from './selection';
 export type {
 	EditorSelectionController,
-	EditorSelectionItem,
 	EditorSelectionInteraction,
+	EditorSelectionItem,
+	EditorSelectionMode,
+	EditorSelectionSelectOptions,
 	EditorSelectionSnapshot,
 } from './selection';
 export {

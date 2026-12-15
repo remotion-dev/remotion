@@ -351,11 +351,11 @@ export const createLayerActions = (core: ActionCore) => {
       ),
     selectLayer: (layer: ResolvedLayer, interaction: EditorSelectionInteraction) => {
       const { host, layers } = ref.current;
-      host?.controller.selection.select(
-        layer.selectionItem,
-        interaction,
-        layers.map((item) => item.selectionItem),
-      );
+      host?.controller.selection.select({
+        item: layer.selectionItem,
+        mode: interaction.mode,
+        allSelectableItems: layers.map((item) => item.selectionItem),
+      });
     },
     selectAll: () => {
       const { host, layers } = ref.current;
