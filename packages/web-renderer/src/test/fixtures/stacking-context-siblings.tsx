@@ -310,6 +310,14 @@ const MixedLayers = () => {
 			'<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110"><path fill="#176bdd" d="M0 0h110v110H0z"/><circle cx="55" cy="55" r="42" fill="#83dbef"/></svg>',
 		);
 	const scenes = {
+		absoluteOrder: (
+			<>
+				<div
+					style={{...layer, position: 'absolute', left: 0, top: 0, order: 1}}
+				/>
+				<div style={{...caption, order: 0}} />
+			</>
+		),
 		preserved: (
 			<div style={{font: 'bold 18px/30px Arial'}}>
 				<span style={{transformStyle: 'preserve-3d'}}>
@@ -364,7 +372,9 @@ const MixedLayers = () => {
 					style={{
 						background: 'red',
 						padding: '0 30px',
-						transform: 'translateX(0)',
+						...(frame
+							? {contentVisibility: 'auto'}
+							: {transform: 'translateX(0)'}),
 					}}
 				>
 					{'\u2003'}
@@ -424,9 +434,13 @@ const MixedLayers = () => {
 						width: 130,
 						height: 110,
 						display:
-							id === 'fallback' || id === 'grid' || id === 'flattened'
-								? 'grid'
-								: 'block',
+							id === 'absoluteOrder'
+								? frame
+									? 'flex'
+									: 'grid'
+								: id === 'fallback' || id === 'grid' || id === 'flattened'
+									? 'grid'
+									: 'block',
 					}}
 				>
 					{id === 'caption' && !frame ? (

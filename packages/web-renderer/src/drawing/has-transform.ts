@@ -24,7 +24,7 @@ export const hasAnyTransformCssValue = (
 	);
 };
 
-const isReplacedElement = (element: Element) => {
+export const isReplacedElement = (element: Element) => {
 	return (
 		element instanceof HTMLImageElement ||
 		element instanceof HTMLVideoElement ||

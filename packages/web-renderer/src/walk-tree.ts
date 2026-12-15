@@ -138,7 +138,11 @@ export const createPaintOrderTraversal = ({
 					: Number(childStyle.zIndex);
 			levels.set(child, {
 				level,
-				order: Number(childStyle.order),
+				// Out-of-flow children do not participate as flex or grid items.
+				order:
+					childStyle.position === 'absolute' || childStyle.position === 'fixed'
+						? 0
+						: Number(childStyle.order),
 				inFlow: !preserve3d && !atomic && childStyle.position === 'static',
 			});
 		}

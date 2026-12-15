@@ -1,4 +1,4 @@
-import {canApplyCssTransforms} from './has-transform';
+import {canApplyCssTransforms, isReplacedElement} from './has-transform';
 import {getMaskImageValue} from './mask-image';
 
 const willChangeStackingContextProperties = new Set([
@@ -19,6 +19,15 @@ const willChangeStackingContextProperties = new Set([
 	'position',
 	'contain',
 ]);
+
+// Layout and paint containment require a principal box and do not
+// apply to non-atomic inlines or internal table boxes other than cells.
+const canContainPaint = (element: Element, display: string) => {
+	if (display === 'inline') return isReplacedElement(element);
+	if (display.startsWith('table-'))
+		return display === 'table-cell' || display === 'table-caption';
+	return display !== 'none' && display !== 'contents';
+};
 
 // Boxless ancestors do not interrupt flex or grid item participation.
 export const isFlexOrGridContainer = (element: Element | null) => {
@@ -67,10 +76,11 @@ export const createsStackingContext = (element: Element) => {
 		getMaskImageValue(style) !== null ||
 		style.isolation === 'isolate' ||
 		// content-visibility implies containment without changing computed contain.
-		style.contentVisibility === 'auto' ||
-		style.contentVisibility === 'hidden' ||
+		((style.contentVisibility === 'auto' ||
+			style.contentVisibility === 'hidden' ||
+			/\b(paint|layout|strict|content)\b/.test(style.contain)) &&
+			canContainPaint(element, style.display)) ||
 		style.mixBlendMode !== 'normal' ||
-		/\b(paint|layout|strict|content)\b/.test(style.contain) ||
 		style.willChange
 			.split(',')
 			.some((value) => willChangeStackingContextProperties.has(value.trim()))
