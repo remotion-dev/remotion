@@ -3,11 +3,37 @@ import {page} from 'vitest/browser';
 import {sortPlanes} from '../drawing/sort-planes';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
+import {independentPlane} from './fixtures/independent-plane';
 import {largePreserve3DContext} from './fixtures/large-preserve-3d-context';
+import {wideFlatPlane} from './fixtures/oversized-flat-plane';
 import {perspectiveHorizon} from './fixtures/perspective-horizon';
 import {preserve3dAxisAligned, preserve3dRotated} from './fixtures/preserve-3d';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testImage} from './utils';
+
+test('sizes a preserve-3d plane independently of its distant child', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const reference = await captureNativeReference(independentPlane, 0, {
+		omitBackground: false,
+	});
+	const still = await renderStillOnWeb({
+		composition: independentPlane,
+		frame: 0,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const actual = await still.blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
+	// Allow padding around the two planes, but no texture spanning the gap.
+	expect(still.internalState.getDrawn3dPixels()).toBeLessThan(1300000);
+});
 
 test(
 	'orders preserve-3d planes like native paint',
@@ -18,8 +44,10 @@ test(
 			return;
 		}
 
+		await page.viewport(1280, Math.max(720, preserve3dAxisAligned.height));
 		for (const composition of [
 			largePreserve3DContext,
+			wideFlatPlane,
 			preserve3dAxisAligned,
 			perspectiveHorizon,
 		]) {

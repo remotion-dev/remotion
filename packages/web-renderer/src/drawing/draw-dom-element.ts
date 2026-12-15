@@ -1,6 +1,7 @@
 import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
 import type {DrawFn} from './drawn-fn';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
+import {hasTranslatedBounds} from './has-translated-bounds';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
 const getReadableImageError = (
@@ -236,7 +237,8 @@ const drawReplacedElement = ({
 				objectFit === 'scale-down') &&
 			/Chrome\/|Chromium\//.test(
 				drawable.ownerDocument.defaultView?.navigator.userAgent ?? '',
-			),
+			) &&
+			!hasTranslatedBounds(drawable),
 		containerSize: {
 			width: dimensions.width,
 			height: dimensions.height,
@@ -374,7 +376,7 @@ export const drawDomElement = (node: HTMLElement | SVGElement) => {
 				readback:
 					/AppleWebKit/.test(userAgent) &&
 					!/Chrome\/|Chromium\/|Android/.test(userAgent) &&
-					Boolean(node.querySelector('text')) &&
+					Boolean(node.querySelector('text, foreignObject')) &&
 					!node.querySelector('feImage'),
 			});
 			return;

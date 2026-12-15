@@ -7,7 +7,7 @@ import {getRasterImage} from './raster-image-loader';
 import {createSvgClipMask} from './svg-clip-mask';
 
 export const getPrecomposeRectForMask = (element: HTMLElement | SVGElement) => {
-	const boundingRect = getBiggestBoundingClientRect(element);
+	const boundingRect = getBiggestBoundingClientRect(element, 'subtree');
 
 	return boundingRect;
 };
@@ -186,7 +186,12 @@ export const handleSvgClip = async ({
 		precomposeRect,
 		// Descendant filters contribute to the native HTML clipping reference in
 		// Firefox. The clipped element's own filter and outline padding do not.
-		referenceRect: getBiggestBoundingClientRect(element, false, true),
+		referenceRect: getBiggestBoundingClientRect(
+			element,
+			'subtree',
+			false,
+			true,
+		),
 		width: tempContext.canvas.width,
 		height: tempContext.canvas.height,
 		scale,

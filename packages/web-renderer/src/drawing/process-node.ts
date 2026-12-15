@@ -33,10 +33,10 @@ import {
 	handleMask,
 	handleSvgClip,
 } from './handle-mask';
+import {hasTranslatedBounds} from './has-translated-bounds';
 import {getInsetPaint} from './inset-paint';
 import {preserves3d} from './isolation';
 import {
-	hasTranslatedBounds,
 	drawWebKitOpacityFill,
 	drawOpacityGroup,
 	isSingleBackgroundFill,
@@ -220,6 +220,7 @@ export const processNode = async ({
 
 		if (precompositing.needs3DTransformViaWebGL) {
 			const tentativePrecomposeRect = getPrecomposeRectFor3DTransform({
+				onlyRoot: preserve3d,
 				element,
 				parentRect,
 				matrix: totalMatrix,
@@ -265,6 +266,7 @@ export const processNode = async ({
 					firstRect: precomposeRect,
 					secondRect: getBiggestBoundingClientRect(
 						element,
+						'subtree',
 						true,
 						precompositing.needsSvgClip !== null || opacity < 1,
 					),
