@@ -57,7 +57,7 @@ export const setOpacity = ({
 	};
 };
 
-const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
+export const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
 	(element instanceof HTMLDivElement || element instanceof HTMLSpanElement) &&
 	style.backgroundImage === 'none' &&
 	style.backgroundClip === 'border-box' &&
@@ -68,11 +68,6 @@ const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
 	style.clipPath === 'none' &&
 	style.backdropFilter === 'none' &&
 	style.willChange === 'auto';
-
-export const isUnpaintedBox = (element: Element, style: CSSStyleDeclaration) =>
-	style.backgroundColor === 'rgba(0, 0, 0, 0)' &&
-	style.overflow === 'visible' &&
-	isPlainBox(element, style);
 
 export const isSingleBackgroundFill = (
 	element: Element,
@@ -89,7 +84,9 @@ export const wrapsSingleFill = (
 	if (
 		!child ||
 		element.childNodes.length !== 1 ||
-		!isUnpaintedBox(element, style)
+		style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
+		style.overflow !== 'visible' ||
+		!isPlainBox(element, style)
 	)
 		return false;
 	const fill = getComputedStyle(child);

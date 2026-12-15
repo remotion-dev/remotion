@@ -9,7 +9,7 @@ import {
 	createsStackingContext,
 	preserves3d,
 } from './drawing/isolation';
-import {isUnpaintedBox} from './drawing/opacity';
+import {isPlainBox} from './drawing/opacity';
 import {isHiddenInComposition} from './drawing/process-node';
 import {
 	sortPlanes,
@@ -316,13 +316,15 @@ export const createPaintOrderTraversal = ({
 			// A transparent wrapper contributes no dividing surface. Clipping
 			// descendants against it twice leaves seams on antialiased edges.
 			// Keep the existing partition for software compositing and depth shears.
+			const rootStyle = getComputedStyle(node);
 			const sorted =
 				planes.some(({item}) => item.projected) &&
 				/Chrome\/|Chromium\//.test(
 					node.ownerDocument.defaultView?.navigator.userAgent ?? '',
 				) &&
 				!hasHardImageEdges() &&
-				isUnpaintedBox(node, getComputedStyle(node))
+				rootStyle.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+				isPlainBox(node, rootStyle)
 					? [planes[0], ...sortPlanes(planes.slice(1))]
 					: sortPlanes(planes);
 			if (sorted.length > planes.length) markPaintedBackdrops(planes);
