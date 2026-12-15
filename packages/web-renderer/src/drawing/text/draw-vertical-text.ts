@@ -94,6 +94,8 @@ const copyRuns = (source: HTMLElement, target: HTMLElement): boolean => {
 			'border-bottom',
 			'border-left',
 			'border-radius',
+			'outline',
+			'outline-offset',
 			'margin',
 			'padding',
 			'opacity',
@@ -150,7 +152,10 @@ export const drawVerticalText = async ({
 	// preserving the fractional position of the text within it.
 	let pad = getTextPadding(style);
 	for (const run of block.querySelectorAll('*')) {
-		pad = Math.max(pad, getTextPadding(getComputedStyle(run)));
+		const runStyle = getComputedStyle(run);
+		const outline =
+			parseFloat(runStyle.outlineWidth) + parseFloat(runStyle.outlineOffset);
+		pad = Math.max(pad, getTextPadding(runStyle), Math.ceil(outline));
 	}
 
 	const left = Math.floor(bounds.left - parentRect.left) - pad;
@@ -185,12 +190,12 @@ export const drawVerticalText = async ({
 		return false;
 	for (const property of ['overflow-x', 'overflow-y', 'text-overflow'])
 		textBlock.style.setProperty(property, style.getPropertyValue(property));
-	const x =
-		rect.left +
-		parseFloat(style.borderLeftWidth) +
-		parseFloat(style.paddingLeft);
-	const y =
-		rect.top + parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop);
+	// Overflow clips at the padding edge. Preserve padding inside the
+	// measured box so wrapping and ellipsis still use the content width.
+	textBlock.style.boxSizing = 'border-box';
+	textBlock.style.padding = style.padding;
+	const x = rect.left + parseFloat(style.borderLeftWidth);
+	const y = rect.top + parseFloat(style.borderTopWidth);
 	// Decorations propagate through in-flow blocks but are not inherited
 	// computed properties. Keep separate wrappers for separate decorating boxes.
 	let outer = textBlock;
@@ -218,18 +223,8 @@ export const drawVerticalText = async ({
 		position: 'absolute',
 		left: x - parentRect.x - left + 'px',
 		top: y - parentRect.y - top + 'px',
-		width:
-			rect.right -
-			x -
-			parseFloat(style.borderRightWidth) -
-			parseFloat(style.paddingRight) +
-			'px',
-		height:
-			rect.bottom -
-			y -
-			parseFloat(style.borderBottomWidth) -
-			parseFloat(style.paddingBottom) +
-			'px',
+		width: rect.right - x - parseFloat(style.borderRightWidth) + 'px',
+		height: rect.bottom - y - parseFloat(style.borderBottomWidth) + 'px',
 	});
 	if (outer !== textBlock) {
 		textBlock.style.width = outer.style.width;

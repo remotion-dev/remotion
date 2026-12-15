@@ -50,6 +50,46 @@ const verticalTextCases = [
 const Caption = () => {
 	const frame = useCurrentFrame();
 	const entry = verticalTextCases[frame % verticalTextCases.length];
+	if (frame >= 44) {
+		const clipped = frame < 48;
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 48,
+						top: 44,
+						width: 80,
+						height: clipped ? 76 : 132,
+						writingMode: entry.writingMode,
+						textOrientation: entry.textOrientation,
+						fontFamily: 'Arial',
+						fontSize: 20,
+						lineHeight: '24px',
+						whiteSpace: 'nowrap',
+						padding: '10px 14px 12px 8px',
+						overflow: clipped ? 'hidden' : 'visible',
+						textOverflow: clipped ? 'ellipsis' : 'clip',
+						textShadow: clipped ? '7px -6px red' : 'none',
+					}}
+				>
+					{clipped ? (
+						'Motion captions'
+					) : (
+						<span
+							style={{
+								outline: '3px solid red',
+								outlineOffset: frame === 48 ? 44 : 4,
+							}}
+						>
+							Clip
+						</span>
+					)}
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 36) {
 		const rounded = frame < 40;
 		return (
@@ -204,6 +244,6 @@ export const verticalCaption = {
 	width: 220,
 	height: 240,
 	fps: 30,
-	durationInFrames: 44,
+	durationInFrames: 52,
 	component: Caption,
 } as const;

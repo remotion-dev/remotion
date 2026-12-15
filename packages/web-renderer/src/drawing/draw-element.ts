@@ -32,7 +32,7 @@ export const drawElement = async ({
 	totalMatrix: DOMMatrix;
 	hasCssTransform: boolean;
 	draw: DrawFn;
-	drawContent?: DrawFn;
+	drawContent: DrawFn | null;
 	parentRect: DOMRect;
 	logLevel: LogLevel;
 	element: HTMLElement | SVGElement;

@@ -112,7 +112,7 @@ export const processNode = async ({
 	element: HTMLElement | SVGElement;
 	context: OffscreenCanvasRenderingContext2D;
 	draw: DrawFn;
-	drawContent?: DrawFn;
+	drawContent: DrawFn | null;
 	logLevel: LogLevel;
 	parentRect: DOMRect;
 	internalState: InternalState;
