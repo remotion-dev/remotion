@@ -5,6 +5,9 @@ import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {
 	visibilityCascade,
+	probeTransition,
+	probeRegistration,
+	probeBackground,
 	trailingVisibility,
 	variablePriority,
 	namespaceVisibility,
@@ -39,6 +42,9 @@ import {captureNativeReference, compareNativePixels} from './native-reference';
 
 test.for([
 	visibilityCascade,
+	probeTransition,
+	probeRegistration,
+	probeBackground,
 	trailingVisibility,
 	variablePriority,
 	namespaceVisibility,
@@ -150,6 +156,7 @@ test('preserves the visibility of an icon revealed by an embedded blob import', 
 		)
 		.toBe(1);
 	const visibility = Object.assign(new WeakMap<Element, string>(), {
+		backgrounds: new WeakMap<Element, string>(),
 		useVariables: new WeakMap<Element, Map<string, string>>(),
 	});
 	for (const node of [svg, ...svg.querySelectorAll('*')])

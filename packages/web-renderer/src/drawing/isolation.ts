@@ -105,6 +105,17 @@ export const getElementsNeedingIsolation = ({
 			for (const child of element.querySelectorAll('*')) {
 				const computed = getComputedStyle(child);
 				visibility.set(child, computed.visibility);
+				// Layout overrides can also activate svg[style] > foreignObject rules.
+				if (child.parentNode === element && style.visibility !== 'visible') {
+					visibility.backgrounds.set(
+						child,
+						computed.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
+							computed.backgroundImage !== 'none'
+							? computed.background
+							: '',
+					);
+				}
+
 				// Layout overrides can activate selectors such as svg[style] use.
 				if (child.localName === 'use') {
 					const variables = new Map<string, string>();

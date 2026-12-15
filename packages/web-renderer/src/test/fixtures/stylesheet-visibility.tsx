@@ -1244,3 +1244,80 @@ export const svgVisibilityIdentifiers = {
 	durationInFrames: 2,
 	component: SvgVisibilityIdentifiers,
 };
+
+export const probeTransition = {
+	...templateVisibility,
+	id: 'probe-transition',
+	component: () => (
+		<AbsoluteFill style={{background: 'white'}}>
+			<style>
+				{
+					'.probe-shape {visibility:var(--show,hidden);transition:visibility 1s 1s}'
+				}
+			</style>
+			<svg width={64} height={32}>
+				<defs>
+					<rect
+						id="probe-shape"
+						className="probe-shape"
+						width={32}
+						height={32}
+						fill="green"
+					/>
+				</defs>
+				<use
+					href="#probe-shape"
+					style={{'--show': 'visible'} as React.CSSProperties}
+				/>
+				<use x={32} href="#probe-shape" />
+			</svg>
+		</AbsoluteFill>
+	),
+};
+export const probeBackground = {
+	...templateVisibility,
+	id: 'probe-background',
+	component: () => (
+		<AbsoluteFill style={{background: 'white'}}>
+			<style>
+				{
+					'.probe-bg{visibility:hidden} .probe-bg[style]>foreignObject{background:red!important}'
+				}
+			</style>
+			<svg className="probe-bg" width={32} height={32}>
+				<foreignObject
+					width={32}
+					height={32}
+					style={{visibility: 'visible', background: 'green'}}
+				>
+					<div style={{width: 32, height: 32, background: 'inherit'}} />
+				</foreignObject>
+			</svg>
+		</AbsoluteFill>
+	),
+};
+export const probeRegistration = {
+	...templateVisibility,
+	id: 'probe-registration',
+	component: () => (
+		<AbsoluteFill style={{background: 'white'}}>
+			<style>
+				{
+					'@property --probe-show {syntax:"<custom-ident>";inherits:false;initial-value:visible} .probe-off{--probe-show:hidden}'
+				}
+			</style>
+			<svg width={64} height={32}>
+				<style>
+					{
+						'#probe-registered {visibility:var(--probe-show,visible)} use:last-child{opacity:0}'
+					}
+				</style>
+				<defs>
+					<rect id="probe-registered" width={32} height={32} fill="green" />
+				</defs>
+				<use className="probe-off" href="#probe-registered" />
+				<use x={32} href="#probe-registered" />
+			</svg>
+		</AbsoluteFill>
+	),
+};

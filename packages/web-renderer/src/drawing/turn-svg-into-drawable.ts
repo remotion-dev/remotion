@@ -94,6 +94,7 @@ const collectVisibilitySelectors = (
 		visibility: VisibilityRule[];
 		aliases: VisibilityRule[];
 		external: VisibilityRule[];
+		registrations: Map<string, string>;
 	},
 	requireProbe: () => void,
 ) => {
@@ -166,6 +167,11 @@ const collectVisibilitySelectors = (
 			!view.CSS.supports(rule.conditionText)
 		)
 			continue;
+		if (view.CSSPropertyRule && rule instanceof view.CSSPropertyRule) {
+			selectors.registrations.set(rule.name, rule.cssText);
+			continue;
+		}
+
 		const declaration =
 			rule instanceof CSSStyleRule
 				? rule
@@ -401,8 +407,22 @@ const tracksVisibility = ({
 			' !important}',
 	);
 	const previous = [...root.adoptedStyleSheets];
+	const authored = new Set(source.getAnimations({subtree: true}));
+	const cancelProbeTransitions = () => {
+		for (const animation of source.getAnimations({subtree: true})) {
+			if (
+				animation instanceof CSSTransition &&
+				(animation.transitionProperty === 'visibility' ||
+					animation.transitionProperty === property) &&
+				!authored.has(animation)
+			)
+				animation.cancel();
+		}
+	};
+
 	root.adoptedStyleSheets = [...previous, sheet];
 	try {
+		cancelProbeTransitions();
 		// A parent with inline !important can defeat the probe itself. In that
 		// case a matching child value is not evidence of a local declaration.
 		if (
@@ -416,11 +436,14 @@ const tracksVisibility = ({
 		// their fallback behavior with the browser's winner while it is unset.
 		const {style} = sheet.cssRules[0] as CSSStyleRule;
 		style.setProperty(property, 'initial', 'important');
+		cancelProbeTransitions();
 		const fallback = getComputedStyle(element).visibility;
 		style.setProperty('visibility', expression, 'important');
+		cancelProbeTransitions();
 		return getComputedStyle(element).visibility === fallback;
 	} finally {
 		root.adoptedStyleSheets = previous;
+		cancelProbeTransitions();
 	}
 };
 
@@ -530,6 +553,7 @@ export const turnSvgIntoDrawable = (
 	// A visibility declaration carried by the template can depend on custom
 	// properties inherited from each <use>. Keep those declarations intact,
 	// but capture visibility changes from the surrounding document.
+	const registrations = new Map<string, string>();
 	const carried: VisibilityRule[] = [];
 	const external: VisibilityRule[] = [];
 	const aliases: VisibilityRule[] = [];
@@ -555,6 +579,7 @@ export const turnSvgIntoDrawable = (
 							? carried
 							: external,
 					aliases,
+					registrations,
 					external,
 				},
 				() => {
@@ -843,7 +868,13 @@ export const turnSvgIntoDrawable = (
 	// External stylesheet rules disappear when the SVG becomes an image.
 	// Preserve resolved font selection without mutating mounted text elements.
 	// insertRule() and deleteRule() change CSSOM without updating textContent.
+	// A variable copied to <use> must retain its inheritance and initial
+	// value in the standalone image, even when registered outside the SVG.
+	const properties = Array.from(visibilityVariables, (name) =>
+		registrations.get(name),
+	).filter(Boolean);
 	const svgForSerialization =
+		properties.length === 0 &&
 		textStyles.length === 0 &&
 		embeddedFontStyle === null &&
 		!hasDisabledStyles &&
@@ -993,13 +1024,9 @@ export const turnSvgIntoDrawable = (
 			const target = svgForSerialization.children[i];
 			if (!(target instanceof SVGElement || target instanceof HTMLElement))
 				return;
-			const style = getComputedStyle(child);
-			if (
-				style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
-				style.backgroundImage !== 'none'
-			) {
-				target.style.setProperty('background', style.background, 'important');
-			}
+			const background = visibility?.backgrounds.get(child);
+			if (background)
+				target.style.setProperty('background', background, 'important');
 		});
 		svgForSerialization.style.setProperty('background', 'none', 'important');
 	}
@@ -1086,6 +1113,29 @@ export const turnSvgIntoDrawable = (
 			authoredHeights,
 			preserveMediaQueries: Boolean(resizedWithoutViewBox) || carryLiveRules,
 		});
+	if (properties.length) {
+		// Reuse a live sheet so structural selectors such as use:last-child
+		// still match, without populating a previously empty style element.
+		const index = styles.findLastIndex(
+			(style) =>
+				style.sheet &&
+				!style.sheet.disabled &&
+				!style.sheet.media.mediaText &&
+				!style.matches(':empty'),
+		);
+		const carrier = svgForSerialization.querySelectorAll('style')[index];
+		if (carrier) {
+			carrier.append('\n' + properties.join('\n'));
+		} else {
+			const style = svg.ownerDocument.createElementNS(
+				'http://www.w3.org/2000/svg',
+				'style',
+			);
+			style.textContent = properties.join('\n');
+			imageRoot.appendChild(style);
+		}
+	}
+
 	const serializedSvg = serializeSvg(imageRoot);
 
 	for (const child of childOpacities) {
