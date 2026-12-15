@@ -266,7 +266,7 @@ export const calculateTransforms = ({
 	let hasCssTransform = false;
 	let elementComputedStyle: CSSStyleDeclaration | null = null;
 	let maskImageInfo: MaskImageInfo | null = null;
-	let svgClip: SVGClipPathElement | null = null;
+	let svgClip: ReturnType<typeof getSvgClipForPrecompositing> = null;
 	let filterForPrecompositing: string | null = null;
 	let blendMode: GlobalCompositeOperation | null = null;
 	// CSS applies perspective to the children, and further down only while 3D is preserved.

@@ -172,7 +172,7 @@ export const handleSvgClip = async ({
 	tempContext,
 	scale,
 }: {
-	resource: SVGClipPathElement;
+	resource: SVGClipPathElement | string;
 	element: HTMLElement | SVGElement;
 	maskRect: DOMRect;
 	precomposeRect: DOMRect;
@@ -180,6 +180,7 @@ export const handleSvgClip = async ({
 	scale: number;
 }) => {
 	const image = await createSvgClipMask({
+		ownerDocument: element.ownerDocument,
 		resource,
 		maskRect,
 		precomposeRect,

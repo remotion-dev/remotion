@@ -36,6 +36,7 @@ import {preserves3d} from './isolation';
 import {setOpacity} from './opacity';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
+import {createInsetDrawable, isPlainInsetFill} from './svg-clip-mask';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
@@ -242,6 +243,46 @@ export const processNode = async ({
 			return totalMatrix.is2D
 				? {type: 'skip-children'}
 				: {type: 'continue', cleanupAfterChildren: null};
+		}
+
+		// Painting a solid directly avoids rounding the mask and the fill
+		// to eight-bit channels independently before they are composited.
+		if (
+			typeof precompositing.needsSvgClip === 'string' &&
+			!precompositing.needs3DTransformViaWebGL &&
+			!precompositing.needsFilterPrecompositing &&
+			!precompositing.needsMaskImage &&
+			!precompositing.needsBlendMode &&
+			opacity === 1 &&
+			isPlainInsetFill(element, computedStyle) &&
+			!isHiddenInComposition(element, rootElement, computedStyle)
+		) {
+			const image = await createInsetDrawable({
+				ownerDocument: element.ownerDocument,
+				maskRect: dimensions,
+				referenceRect: dimensions,
+				precomposeRect,
+				width: Math.ceil(precomposeRect.width * scale),
+				height: Math.ceil(precomposeRect.height * scale),
+				scale,
+				clipPath: precompositing.needsSvgClip,
+				fill: computedStyle.backgroundColor,
+			});
+			context.save();
+			try {
+				setTransform({ctx: context, transform: totalMatrix, parentRect, scale});
+				context.drawImage(
+					image,
+					precomposeRect.x - parentRect.x,
+					precomposeRect.y - parentRect.y,
+					image.width / scale,
+					image.height / scale,
+				);
+			} finally {
+				context.restore();
+			}
+
+			return {type: 'skip-children'};
 		}
 
 		const is3DPrecomposition = precompositing.needs3DTransformViaWebGL;

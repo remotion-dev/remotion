@@ -349,7 +349,13 @@ const getReferencedShape = (
 export const getSvgClipForPrecompositing = (
 	clipPath: string,
 	element: Element,
-): SVGClipPathElement | null => {
+): SVGClipPathElement | string | null => {
+	if (
+		element instanceof HTMLElement &&
+		clipPath.startsWith('inset(') &&
+		clipPath.includes(' round ')
+	)
+		return clipPath;
 	if (!clipPath.startsWith('url(')) return null;
 	const parsed = parseClipPath(clipPath, new DOMRect());
 	if (parsed.type !== 'url') return null;
