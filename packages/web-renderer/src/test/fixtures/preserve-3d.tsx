@@ -26,6 +26,13 @@ const preserve3d: CSSProperties = {
 
 const flat: CSSProperties = {position: 'absolute', inset: 0};
 
+const translucentPlanes = (
+	<>
+		<div style={box('rgba(0, 0, 255, 0.5)', {})} />
+		<div style={box('rgba(0, 128, 0, 0.5)', {}, true)} />
+	</>
+);
+
 const cube = (faces: [string, string][]) =>
 	faces.map(([color, transform]) => (
 		<div
@@ -51,7 +58,48 @@ const cubeFaces: [string, string][] = [
 	['black', 'rotateX(-90deg) translateZ(50px)'],
 ];
 
+const horizontalSplit = (depth: number) => (
+	<div style={preserve3d}>
+		<div
+			style={box('blue', {
+				transform: 'matrix3d(1,0,0,0,0,1,1,0,0,0,1,0,0,0,0,1)',
+			})}
+		/>
+		<div style={box('green', {transform: `translateZ(${depth}px)`})} />
+	</div>
+);
+
 const axisAlignedScenes: Record<string, React.ReactNode> = {
+	'compressed planes stay visible along either axis': (
+		<div style={preserve3d}>
+			<div
+				style={box('red', {
+					width: 16384,
+					height: 32,
+					top: 80,
+					transformOrigin: '0 0',
+					transform: 'scale3d(0.0078125, 1, 0)',
+				})}
+			/>
+			<div
+				style={box('navy', {
+					width: 16384,
+					height: 32,
+					transformOrigin: '0 0',
+					transform: 'translateZ(1px) scaleX(0.0078125)',
+				})}
+			/>
+			<div
+				style={box('cyan', {
+					width: 16,
+					height: 16384,
+					left: 152,
+					transformOrigin: '0 0',
+					transform: 'translateZ(1px) scaleY(0.0078125)',
+				})}
+			/>
+		</div>
+	),
 	'nearer plane first in DOM': (
 		<div style={preserve3d}>
 			<div style={box('red', {transform: 'translateZ(20px)'})} />
@@ -64,10 +112,35 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 			<div style={box('blue', {transform: 'translateZ(-10px)'}, true)} />
 		</div>
 	),
+	'planes beyond the coplanar tolerance sort by depth': (
+		<div style={preserve3d}>
+			<div style={box('red', {transform: 'translateZ(0.051px)'})} />
+			<div style={box('blue', {transform: 'translateZ(0px)'}, true)} />
+		</div>
+	),
+	'nearly coplanar planes keep DOM order': (
+		<div style={preserve3d}>
+			<div style={box('red', {transform: 'translateZ(0.05px)'})} />
+			<div style={box('blue', {transform: 'translateZ(0px)'}, true)} />
+		</div>
+	),
 	'coplanar planes keep DOM order': (
 		<div style={preserve3d}>
 			<div style={box('red', {transform: 'translateZ(5px)'})} />
 			<div style={box('blue', {transform: 'translateZ(5px)'}, true)} />
+		</div>
+	),
+	'translucent planes blend as separate layers': (
+		<div style={preserve3d}>{translucentPlanes}</div>
+	),
+	'a boxless wrapper cannot establish a 3D context': (
+		<div style={{display: 'contents', transformStyle: 'preserve-3d'}}>
+			{translucentPlanes}
+		</div>
+	),
+	'a boxless wrapper passes through the 3D context': (
+		<div style={preserve3d}>
+			<div style={{display: 'contents'}}>{translucentPlanes}</div>
 		</div>
 	),
 	'parent seen from behind': (
@@ -82,6 +155,19 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 			<div style={box('blue', {translate: '0 0 1px'}, true)} />
 		</div>
 	),
+	'vertical split on a pixel boundary': (
+		<div style={preserve3d}>
+			<div
+				style={box('blue', {
+					transform: 'matrix3d(1,0,-1,0,0,1,0,0,0,0,1,0,0,0,0,1)',
+				})}
+			/>
+			<div style={box('green', {})} />
+		</div>
+	),
+	'horizontal split through pixel centers': horizontalSplit(0.5),
+	'horizontal split just past pixel centers': horizontalSplit(0.501),
+	'horizontal split beyond subpixel rounding': horizontalSplit(0.503),
 	'overflow flattens the context': (
 		<div style={{...preserve3d, overflow: 'hidden'}}>
 			<div style={box('red', {transform: 'translateZ(20px)'})} />
@@ -206,6 +292,27 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 				/>
 			</div>
 			<div style={box('blue', {transform: 'translateZ(30px)'}, true)} />
+		</div>
+	),
+	'child shadow extends past the transformed plane': (
+		<div
+			style={{
+				position: 'absolute',
+				left: 8,
+				top: 58,
+				width: 64,
+				height: 64,
+				transform: 'translateZ(1px)',
+			}}
+		>
+			<div
+				style={{
+					position: 'absolute',
+					inset: 0,
+					backgroundColor: 'navy',
+					filter: 'drop-shadow(96px 0 0 red)',
+				}}
+			/>
 		</div>
 	),
 };

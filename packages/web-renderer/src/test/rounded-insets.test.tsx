@@ -1,0 +1,87 @@
+import {loadFont} from '@remotion/fonts';
+import {expect, test} from 'vitest';
+import {page} from 'vitest/browser';
+import {calculateTransforms} from '../drawing/calculate-transforms';
+import {renderStillOnWeb} from '../render-still-on-web';
+import '../symbol-dispose';
+import {
+	flattenedInset,
+	layeredInset,
+	roundedInsets,
+	transformedInset,
+	hiddenInsetBackface,
+	nestedInset,
+	projectedInsets,
+} from './fixtures/rounded-insets';
+import {captureNativeReference, compareNativePixels} from './native-reference';
+
+test.for([
+	...projectedInsets,
+	roundedInsets,
+	flattenedInset,
+	layeredInset,
+	transformedInset,
+	hiddenInsetBackface,
+	nestedInset,
+])('clips $id like native paint', async (composition, t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	if (composition.id === nestedInset.id) {
+		await loadFont({
+			family: 'Inset Bangers',
+			url: new URL('../../../example/public/bangers.woff2', import.meta.url)
+				.href,
+		});
+	}
+
+	// Match the capture viewport to the exported frame. Software Chrome
+	// rasterizes curved edges differently across larger viewport tiles.
+	await page.viewport(composition.width, composition.height);
+	const reference = await captureNativeReference(composition, 0, {
+		omitBackground: false,
+	});
+	const still = await renderStillOnWeb({
+		composition,
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	const actual = await still.blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});
+
+test('keeps an inset group flat during capture and restores authored priorities', () => {
+	const element = document.createElement('div');
+	element.style.setProperty('clip-path', 'inset(8px round 16px)', 'important');
+	element.style.setProperty('transform-style', 'preserve-3d', 'important');
+	document.body.appendChild(element);
+	try {
+		const clip = element.style.clipPath;
+		{
+			using transforms = calculateTransforms({
+				element,
+				rootElement: element,
+				transformStyleCache: new WeakMap(),
+				isolated: false,
+			});
+			expect(transforms.precompositing.needsSvgClip).toBe(clip);
+			expect(getComputedStyle(element).clipPath).toBe('none');
+			expect(getComputedStyle(element).transformStyle).toBe('flat');
+		}
+
+		expect(element.style.clipPath).toBe(clip);
+		expect(element.style.transformStyle).toBe('preserve-3d');
+		expect(element.style.getPropertyPriority('clip-path')).toBe('important');
+		expect(element.style.getPropertyPriority('transform-style')).toBe(
+			'important',
+		);
+	} finally {
+		element.remove();
+	}
+});

@@ -1,8 +1,10 @@
 import {expect, test} from 'vitest';
 import {page} from 'vitest/browser';
+import {sortPlanes} from '../drawing/sort-planes';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {largePreserve3DContext} from './fixtures/large-preserve-3d-context';
+import {perspectiveHorizon} from './fixtures/perspective-horizon';
 import {preserve3dAxisAligned, preserve3dRotated} from './fixtures/preserve-3d';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testImage} from './utils';
@@ -16,7 +18,12 @@ test(
 			return;
 		}
 
-		for (const composition of [largePreserve3DContext, preserve3dAxisAligned]) {
+		await page.viewport(1280, Math.max(720, preserve3dAxisAligned.height));
+		for (const composition of [
+			largePreserve3DContext,
+			preserve3dAxisAligned,
+			perspectiveHorizon,
+		]) {
 			const reference = await captureNativeReference(composition, 0, {
 				omitBackground: false,
 			});
@@ -51,4 +58,23 @@ test('renders rotated preserve-3d scenes and perspective', async () => {
 	).blob({format: 'png'});
 
 	await testImage({blob, testId: 'preserve-3d-rotated'});
+});
+
+test('keeps short clip lines when a thin plane crosses another plane', () => {
+	const plane = (item: string, depth: number) => ({
+		item,
+		polygon: [
+			[0, 0, -depth],
+			[100, 0, depth],
+			[100, 0.03, depth],
+			[0, 0.03, -depth],
+		],
+		clip: [],
+	});
+	const sorted = sortPlanes([plane('flat', 0), plane('tilted', 1)]);
+	expect(sorted.map(({item, clip}) => [item, clip.length])).toEqual([
+		['tilted', 1],
+		['flat', 0],
+		['tilted', 1],
+	]);
 });
