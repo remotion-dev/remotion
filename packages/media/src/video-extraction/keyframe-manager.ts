@@ -379,18 +379,6 @@ export const makeKeyframeManager = ({
 		return keyframeBank;
 	};
 
-	const removeFailedBank = (bank: KeyframeBank, logLevel: LogLevel) => {
-		const {src} = bank;
-		const index = sources[src]?.indexOf(bank);
-		if (index === undefined || index === -1) {
-			return;
-		}
-
-		bank.prepareForDeletion(logLevel, 'video decoding failed');
-		sources[src].splice(index, 1);
-		forgetSourceIfEmpty(src);
-	};
-
 	const clearSource = (src: string, logLevel: LogLevel) => {
 		const banks = sources[src];
 		if (!banks) {
@@ -431,7 +419,6 @@ export const makeKeyframeManager = ({
 		getCacheStats,
 		hasSource,
 		clearAll,
-		removeFailedBank,
 		clearSource,
 		dispose,
 	};

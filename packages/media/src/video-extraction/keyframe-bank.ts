@@ -87,7 +87,10 @@ export const makeKeyframeBank = async ({
 		try {
 			return await sampleIterator.next();
 		} catch (error) {
-			if (!isCodecReclaimedError(error) || deleted) {
+			// A fresh sample iterator creates a new decoder with the same settings.
+			const encodingError =
+				error instanceof DOMException && error.name === 'EncodingError';
+			if (deleted || (!encodingError && !isCodecReclaimedError(error))) {
 				decodeFailure = {error};
 				await sampleIterator.return().catch(() => undefined);
 				throw error;
@@ -113,9 +116,9 @@ export const makeKeyframeBank = async ({
 				return sample;
 			} catch (retryError) {
 				// Do not mistake the failed iterator's subsequent EOF for end of media.
-				decodeFailure = {error: retryError};
+				decodeFailure = {error: encodingError ? error : retryError};
 				await sampleIterator.return().catch(() => undefined);
-				throw retryError;
+				throw decodeFailure.error;
 			}
 		}
 	};

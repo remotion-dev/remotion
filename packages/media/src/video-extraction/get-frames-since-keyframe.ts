@@ -23,7 +23,6 @@ import {rememberActualMatroskaTimestamps} from './remember-actual-matroska-times
 
 type VideoSinks = {
 	sampleSink: VideoSampleSink;
-	trySoftwareDecoding: () => Promise<boolean>;
 	packetSink: EncodedPacketSink;
 	timeResolution: number;
 };
@@ -169,7 +168,7 @@ export const makeSinks = ({
 				return 'cannot-decode';
 			}
 
-			let sampleSink = new VideoSampleSink(videoTrack);
+			const sampleSink = new VideoSampleSink(videoTrack);
 			const packetSink = new EncodedPacketSink(videoTrack);
 			releaseSinks.push(
 				Internals.registerMediabunnySink(input),
@@ -191,35 +190,8 @@ export const makeSinks = ({
 				);
 			}
 
-			let prefersSoftware = false;
 			return {
-				get sampleSink() {
-					return sampleSink;
-				},
-				trySoftwareDecoding: async () => {
-					if (prefersSoftware || typeof VideoDecoder === 'undefined') {
-						return false;
-					}
-
-					const config = await videoTrack.getDecoderConfig();
-					if (!config) {
-						return false;
-					}
-
-					const {supported} = await VideoDecoder.isConfigSupported({
-						...config,
-						hardwareAcceleration: 'prefer-software',
-					});
-					if (!supported) {
-						return false;
-					}
-
-					sampleSink = new VideoSampleSink(videoTrack, {
-						hardwareAcceleration: 'prefer-software',
-					});
-					prefersSoftware = true;
-					return true;
-				},
+				sampleSink,
 				packetSink,
 				timeResolution: await videoTrack.getTimeResolution(),
 			};
