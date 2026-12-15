@@ -74,6 +74,55 @@ type FallbackToOffthreadVideo = {
 	durationInSeconds: number | null;
 };
 
+// Object-fit applies before transforms. Cover needs pixels outside the box too.
+const getStillSize = ({
+	canvas,
+	scale,
+	width,
+	height,
+}: {
+	canvas: HTMLCanvasElement;
+	scale: number;
+	width: number;
+	height: number;
+}) => {
+	const rect = canvas.getBoundingClientRect();
+	const css = getComputedStyle(canvas);
+	const fit = css.objectFit;
+	if (
+		fit === 'none' ||
+		fit === 'scale-down' ||
+		rect.width === 0 ||
+		rect.height === 0
+	) {
+		return {width, height};
+	}
+
+	if (fit === 'fill') {
+		return {
+			width: Math.min(width, Math.ceil(rect.width * scale)),
+			height: Math.min(height, Math.ceil(rect.height * scale)),
+		};
+	}
+
+	const boxWidth = parseFloat(css.width);
+	const boxHeight = parseFloat(css.height);
+	if (!(boxWidth > 0 && boxHeight > 0)) {
+		return {width, height};
+	}
+
+	const transform = Math.max(rect.width / boxWidth, rect.height / boxHeight);
+	const fitScale =
+		fit === 'cover'
+			? Math.max(boxWidth / width, boxHeight / height)
+			: Math.min(boxWidth / width, boxHeight / height);
+	const ratio = Math.min(1, scale * transform * fitScale);
+	return {
+		width: Math.ceil(width * ratio),
+		height: Math.ceil(height * ratio),
+	};
+};
+
 export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	volume: volumeProp,
 	playbackRate,
@@ -138,6 +187,20 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	const id = useRenderAssetId('video', src, toneFrequency);
 
 	const environment = useRemotionEnvironment();
+	const isStill = useContext(Internals.IsRenderingStillContext);
+	const density = useContext(Internals.PixelDensityContext);
+	// Intrinsic canvas dimensions can affect layout when either axis is auto.
+	const stillScale =
+		isStill &&
+		!onVideoFrame &&
+		!onCanvasUpdated &&
+		effects.length === 0 &&
+		style.width &&
+		style.width !== 'auto' &&
+		style.height &&
+		style.height !== 'auto'
+			? density
+			: null;
 	const durationInSeconds = getAudioRenderDuration({
 		fps,
 		frame,
@@ -378,12 +441,20 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 						});
 						// Could be in headless mode
 						if (context) {
-							context.canvas.width = imageBitmap.width;
-							context.canvas.height = imageBitmap.height;
+							const size =
+								stillScale === null
+									? imageBitmap
+									: getStillSize({
+											canvas: context.canvas,
+											scale: stillScale,
+											width: imageBitmap.width,
+											height: imageBitmap.height,
+										});
+							context.canvas.width = size.width;
+							context.canvas.height = size.height;
+							context.canvas.style.aspectRatio = `${imageBitmap.width} / ${imageBitmap.height}`;
 
-							context.canvas.style.aspectRatio = `${context.canvas.width} / ${context.canvas.height}`;
-
-							context.drawImage(imageBitmap, 0, 0);
+							context.drawImage(imageBitmap, 0, 0, size.width, size.height);
 
 							if (effects.length > 0) {
 								const completed = await Internals.runEffectChain({
@@ -499,6 +570,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 		playbackRate,
 		sequencePlaybackRate,
 		durationInSeconds,
+		stillScale,
 		registerRenderAsset,
 		src,
 		startInVideo,

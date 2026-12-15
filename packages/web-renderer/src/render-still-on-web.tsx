@@ -162,6 +162,7 @@ async function internalRenderImagesOnWeb<
 	});
 
 	using scaffold = createScaffold({
+		isStill: true,
 		sampleRate: null,
 		width: resolved.width,
 		height: resolved.height,

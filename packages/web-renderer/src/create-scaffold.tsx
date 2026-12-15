@@ -165,6 +165,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	defaultCodec,
 	defaultOutName,
 	useHtmlInCanvas,
+	isStill,
 	pixelDensity,
 	sampleRate,
 }: {
@@ -186,6 +187,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	defaultCodec: Codec | null;
 	defaultOutName: string | null;
 	useHtmlInCanvas: boolean;
+	isStill: boolean;
 	pixelDensity: number;
 	sampleRate: number | null;
 }): {
@@ -357,9 +359,13 @@ export function createScaffold<Props extends Record<string, unknown>>({
 												timeUpdater={timeUpdater}
 											>
 												<Internals.CanUseRemotionHooks.Provider value>
-													{/**
-													 * @ts-expect-error	*/}
-													<Component {...resolvedProps} />
+													<Internals.IsRenderingStillContext.Provider
+														value={isStill}
+													>
+														{/**
+														 * @ts-expect-error	*/}
+														<Component {...resolvedProps} />
+													</Internals.IsRenderingStillContext.Provider>
 												</Internals.CanUseRemotionHooks.Provider>
 											</UpdateTime>
 										</Internals.RenderAssetManagerProvider>

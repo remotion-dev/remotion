@@ -5,6 +5,7 @@ type Options = {
 	dontThrowIfOutsideOfRemotion?: boolean;
 };
 
+export const IsRenderingStillContext = React.createContext(false);
 export const PixelDensityContext = React.createContext<number | null>(null);
 
 const getBrowserPixelDensity = () => {
