@@ -1,6 +1,7 @@
 import type {LogLevel} from 'remotion';
 import type {TransformStyleCache} from './drawing/calculate-transforms';
 import {getElementsNeedingIsolation} from './drawing/isolation';
+import {withScaffoldVisible} from './drawing/with-scaffold-visible';
 import type {InternalState} from './internal-state';
 import {createTreeWalkerCleanupAfterChildren} from './tree-walker-cleanup-after-children';
 import {walkOverNode} from './walk-over-node';
@@ -62,12 +63,20 @@ export const compose = async ({
 		getFilterFunction,
 	);
 	const transformStyleCache: TransformStyleCache = new WeakMap();
+	// Read authored visibility once per frame during the isolation walk.
+	// Restore the scaffold before any asynchronous drawing. Nested layers
+	// reuse the same snapshot, including visibility inherited outside them.
+	const inspect = (visibility: WeakMap<Element, boolean> | null) =>
+		getElementsNeedingIsolation({
+			rootElement: element,
+			acceptNode: getFilterFunction,
+			visibility,
+		});
 	const isolatedElements = onlyBackgroundClipText
 		? new WeakSet<Element>()
-		: getElementsNeedingIsolation({
-				rootElement: element,
-				acceptNode: getFilterFunction,
-			});
+		: element.hasAttribute('data-remotion-scaffold')
+			? withScaffoldVisible(element, () => inspect(internalState.visibility))
+			: inspect(null);
 	if (onlyRoot) {
 		await walkOverNode({
 			node: element,

@@ -73,9 +73,10 @@ const drawableBySvg = new WeakMap<
 	}
 >();
 
-export const turnSvgIntoDrawable = (
+const serializeDrawable = (
 	svg: SVGSVGElement,
 	fontSources: Iterable<SVGElement> | null,
+	visibility: WeakMap<Element, boolean> | null,
 ) => {
 	const {fill, color, width, height, opacity} = getComputedStyle(svg);
 	const textElements = getSvgTextElements(svg);
@@ -103,8 +104,22 @@ export const turnSvgIntoDrawable = (
 		Boolean(style.sheet),
 	).lastIndexOf(true);
 
+	// Preserve visibility changes where external rules disappear from the image.
+	const visibilityOverrides = new Map<number, boolean>();
+	if (visibility?.has(svg)) {
+		[svg, ...svg.querySelectorAll('*')].forEach((element, i) => {
+			const visible = visibility.get(element);
+			const inherited =
+				element === svg ? true : visibility.get(element.parentElement!);
+			if (visible !== undefined && visible !== inherited)
+				visibilityOverrides.set(i, visible);
+		});
+	}
+
 	const authoredElements =
-		textElements.length > 0 ? [svg, ...svg.querySelectorAll('*')] : null;
+		textElements.length > 0 || visibilityOverrides.size > 0
+			? [svg, ...svg.querySelectorAll('*')]
+			: null;
 	const authoredStyles =
 		authoredElements?.map((element) => element.getAttribute('style')) ?? null;
 	const authoredMedia =
@@ -176,7 +191,8 @@ export const turnSvgIntoDrawable = (
 		textStyles.length === 0 &&
 		embeddedFontStyle === null &&
 		!hasDisabledStyles &&
-		!hasRepairedStyles
+		!hasRepairedStyles &&
+		visibilityOverrides.size === 0
 			? svg
 			: (svg.cloneNode(true) as SVGSVGElement);
 	if (hasRepairedStyles) {
@@ -264,6 +280,22 @@ export const turnSvgIntoDrawable = (
 					Array.from(carrier.sheet.cssRules, (rule) => rule.cssText).join('') ||
 					'/* Empty stylesheet rules. */';
 			}
+		}
+	}
+
+	if (visibilityOverrides.size) {
+		const targets = [
+			svgForSerialization,
+			...svgForSerialization.querySelectorAll('*'),
+		];
+		for (const [i, visible] of visibilityOverrides) {
+			const target = targets[i];
+			if (target instanceof SVGElement || target instanceof HTMLElement)
+				target.style.setProperty(
+					'visibility',
+					visible ? 'visible' : 'hidden',
+					'important',
+				);
 		}
 	}
 
@@ -386,3 +418,13 @@ export const turnSvgIntoDrawable = (
 	});
 	return drawable;
 };
+
+export const turnSvgIntoDrawable = (
+	svg: SVGSVGElement,
+	fontSources: Iterable<SVGElement> | null,
+) => serializeDrawable(svg, fontSources, null);
+
+export const turnDomSvgIntoDrawable = (
+	svg: SVGSVGElement,
+	visibility: WeakMap<Element, boolean>,
+) => serializeDrawable(svg, null, visibility);

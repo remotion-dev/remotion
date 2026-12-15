@@ -43,6 +43,7 @@ export const makeInternalState = ({
 	});
 
 	return {
+		visibility: new WeakMap<Element, boolean>(),
 		getDrawn3dPixels: () => drawnPrecomposedPixels,
 		getPrecomposedTiles: () => precomposedTextures,
 		addPrecompose: ({

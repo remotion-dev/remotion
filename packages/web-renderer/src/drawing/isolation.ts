@@ -79,10 +79,12 @@ export const preserves3d = (style: CSSStyleDeclaration) =>
 // Each layer already isolates its root. Descendants with partial opacity need
 // their own layer, as do stacking contexts containing a blending descendant.
 export const getElementsNeedingIsolation = ({
+	visibility,
 	rootElement,
 	acceptNode,
 }: {
 	rootElement: HTMLElement | SVGElement;
+	visibility: WeakMap<Element, boolean> | null;
 	acceptNode: (node: Node) => number;
 }) => {
 	const isolatedElements = new WeakSet<Element>();
@@ -95,6 +97,13 @@ export const getElementsNeedingIsolation = ({
 	while (treeWalker.nextNode()) {
 		const element = treeWalker.currentNode as Element;
 		const style = getComputedStyle(element);
+		visibility?.set(element, style.visibility === 'visible');
+		// SVG descendants are serialized as one image and skipped by the walker.
+		if (visibility && element instanceof SVGSVGElement) {
+			for (const child of element.querySelectorAll('*'))
+				visibility.set(child, getComputedStyle(child).visibility === 'visible');
+		}
+
 		const opacity = parseFloat(style.opacity);
 		if (opacity > 0 && opacity < 1 && style.display !== 'contents') {
 			isolatedElements.add(element);

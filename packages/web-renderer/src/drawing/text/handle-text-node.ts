@@ -37,6 +37,12 @@ export const handleTextNode = async ({
 		throw new Error('Text node has no parent');
 	}
 
+	// The measurement span was not present during the visibility walk.
+	if (
+		node.parentElement &&
+		internalState.visibility.get(node.parentElement) === false
+	)
+		return {type: 'skip-children'};
 	parent.insertBefore(span, node);
 	span.appendChild(node);
 

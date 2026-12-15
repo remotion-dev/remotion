@@ -485,7 +485,10 @@ export const processNode = async ({
 		element,
 		internalState,
 		scale,
-		hidden: isHiddenInComposition(element, rootElement, computedStyle),
+		hidden: internalState.visibility.has(element)
+			? !internalState.visibility.get(element) &&
+				!(element instanceof SVGSVGElement && hasVisibleSvgDescendant(element))
+			: isHiddenInComposition(element, rootElement, computedStyle),
 	});
 
 	if (
