@@ -1,7 +1,7 @@
 import {expect, test} from 'vitest';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
-import {cjkCaptions} from './fixtures/text/cjk-captions';
+import {cjkCaptions} from './fixtures/text/justified-cjk-captions';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 test('positions wrapped and justified CJK captions', async (t) => {
 	if (t.task.file.projectName !== 'chromium') {
