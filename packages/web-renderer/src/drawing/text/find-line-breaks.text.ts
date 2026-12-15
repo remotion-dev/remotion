@@ -141,7 +141,22 @@ const measureCjk = (node: Text, segments: Intl.SegmentData[]) => {
 	const tokens: Token[] = [];
 	const decorationTokens: Token[] = [];
 	const wordEnds: number[] = [];
+	const lines = Array.from(node.parentElement!.getClientRects());
+	const lineFor = (fragment: DOMRect) => {
+		// Flex and grid items have one box even when their text wraps.
+		if (lines.length <= 1)
+			return style.display === 'inline' || style.whiteSpace === 'nowrap'
+				? 0
+				: fragment.top;
+		const distance = (line: DOMRect) =>
+			Math.abs(line.top + line.bottom - fragment.top - fragment.bottom);
+		return lines.reduce((nearest, line) =>
+			distance(line) < distance(nearest) ? line : nearest,
+		);
+	};
+
 	for (const {index, segment} of segments) {
+		const wordStart = tokens.length;
 		// Retain each whole word fragment for decoration. Drawing a dashed
 		// underline per grapheme would restart its phase at every character.
 		range.setStart(node, index);
@@ -158,20 +173,7 @@ const measureCjk = (node: Text, segments: Intl.SegmentData[]) => {
 					(r) => r.height > 0,
 				);
 				if (rects.length > 1) {
-					const lines = Array.from(node.parentElement!.getClientRects());
-					const lineFor = (fragment: DOMRect) => {
-						const distance = (line: DOMRect) =>
-							Math.abs(line.top + line.bottom - fragment.top - fragment.bottom);
-						return lines.reduce((nearest, line) =>
-							distance(line) < distance(nearest) ? line : nearest,
-						);
-					};
-
-					if (
-						lines.length > 1 &&
-						rects.some((r) => lineFor(r) !== lineFor(rects[0]))
-					)
-						return null;
+					if (rects.some((r) => lineFor(r) !== lineFor(rects[0]))) return null;
 				}
 			}
 
@@ -187,6 +189,13 @@ const measureCjk = (node: Text, segments: Intl.SegmentData[]) => {
 				previous.right - rect.left >= 1
 			)
 				return null;
+			// Paint each line separately, even if a word spans the break.
+			if (
+				tokens.length > wordStart &&
+				previous &&
+				lineFor(previous) !== lineFor(rect)
+			)
+				wordEnds.push(tokens.length);
 			tokens.push({text: part.segment, rect});
 		}
 
