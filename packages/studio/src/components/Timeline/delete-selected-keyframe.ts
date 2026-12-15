@@ -2,7 +2,7 @@ import type {CanUpdateSequencePropStatus, PropStatuses} from 'remotion';
 import {Internals} from 'remotion';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import {
@@ -56,7 +56,7 @@ const getSelectedKeyframeDeletion = ({
 }: {
 	nodePathInfo: SequenceNodePathInfo;
 	frame: number;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	propStatuses: PropStatuses;
 	timelinePosition: number;
 }): SelectedKeyframeDeletion | null => {
@@ -181,7 +181,7 @@ export const deleteSelectedKeyframes = ({
 		nodePathInfo: SequenceNodePathInfo;
 		frame: number;
 	}[];
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	deleteKeyframes: ReturnType<typeof useDeleteKeyframes>;
 	clientId: string;
 	propStatuses: PropStatuses;

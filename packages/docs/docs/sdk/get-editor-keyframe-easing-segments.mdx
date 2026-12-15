@@ -19,10 +19,10 @@ _Experimental API_: This package is not stable. Its public API may change withou
 import {
   getEditorKeyframeEasingSegments,
   type EditorKeyframeEasingSegment,
-  type TimelineTrackData,
+  type EditorLayer,
 } from '@remotion/sdk';
 import type {CanUpdateSequencePropStatus, InteractivitySchema} from 'remotion';
-declare const track: TimelineTrackData;
+declare const track: EditorLayer;
 declare const schema: InteractivitySchema;
 declare const propStatus: CanUpdateSequencePropStatus;
 declare const pixelsPerFrame: number;
@@ -62,7 +62,7 @@ An object with the following properties:
 
 ### track
 
-The `TimelineTrackData` of the sequence from [`controller.timeline`](/docs/sdk/create-editor-controller#timeline). Its `keyframeDisplayOffset` and `keyframePlaybackRate` place the segments on the composition timeline.
+The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Its `keyframeDisplayOffset` and `keyframePlaybackRate` place the segments on the composition timeline.
 
 ### schema
 

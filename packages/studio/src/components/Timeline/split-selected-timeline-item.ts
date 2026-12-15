@@ -8,7 +8,7 @@ import {Internals} from 'remotion';
 import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {isStudioSelectionEnabled} from '../../helpers/interactivity-enabled';
 import {getPreviewServerConnectionState} from '../../helpers/preview-server-events';
@@ -46,8 +46,8 @@ export const getSequenceSourceSplitFrame = ({
 	keyframePlaybackRate,
 }: {
 	readonly timelineFrame: number;
-	readonly keyframeDisplayOffset: TimelineTrackData['keyframeDisplayOffset'];
-	readonly keyframePlaybackRate: TimelineTrackData['keyframePlaybackRate'];
+	readonly keyframeDisplayOffset: EditorLayer['keyframeDisplayOffset'];
+	readonly keyframePlaybackRate: EditorLayer['keyframePlaybackRate'];
 }): number => {
 	return (timelineFrame - keyframeDisplayOffset) * keyframePlaybackRate;
 };
@@ -287,7 +287,7 @@ export const splitTimelineSequenceFromSource = (
 
 type SelectedSplitOptions = {
 	selections: readonly TimelineSelection[];
-	tracks: readonly TimelineTrackData[];
+	tracks: readonly EditorLayer[];
 	propStatuses: PropStatuses | undefined;
 	splitFrame: number;
 };

@@ -2,7 +2,7 @@ import React, {useCallback, useContext, useMemo} from 'react';
 import {Internals} from 'remotion';
 import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
 import {
 	getMediaDurationInFrames,
@@ -68,7 +68,7 @@ import {useTrackForSelection} from './use-track-for-selection';
 
 const SplitSequenceQuickAction: React.FC<{
 	readonly selection: Extract<TimelineSelection, {type: 'sequence'}>;
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 }> = ({selection, track}) => {
 	const timelinePosition = Internals.Timeline.useTimelinePosition();
 	const isSplitting = useIsSplittingSequence(selection.nodePathInfo);
@@ -138,7 +138,7 @@ const SplitSequenceQuickAction: React.FC<{
 
 const SequenceSourceQuickActions: React.FC<{
 	readonly selection: Extract<TimelineSelection, {type: 'sequence'}>;
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 	readonly validatedLocation: {
 		readonly source: string;
 		readonly line: number;
@@ -475,7 +475,7 @@ const SequenceSourceQuickActions: React.FC<{
 };
 
 const SequenceExpandedInspector: React.FC<{
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 	readonly readOnlyStudio: boolean;
 	readonly selection:
 		| SequenceSectionSelection

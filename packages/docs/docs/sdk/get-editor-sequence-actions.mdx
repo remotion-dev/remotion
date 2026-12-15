@@ -17,10 +17,10 @@ _Experimental API_: This package is not stable. Its public API may change withou
 ```ts twoslash title="layer-actions.ts"
 // @moduleResolution: bundler
 import {getNodeProps, type CodemodProject} from '@remotion/codemods';
-import {getEditorSequenceActions, type TimelineTrackData} from '@remotion/sdk';
+import {getEditorSequenceActions, type EditorLayer} from '@remotion/sdk';
 
 declare const project: CodemodProject;
-declare const track: TimelineTrackData;
+declare const track: EditorLayer;
 // ---cut---
 const key = track.nodePathInfo?.sequenceSubscriptionKey ?? null;
 const propStatuses = key
@@ -40,7 +40,7 @@ The function does not consider the state of the application, such as a read-only
 
 ### track
 
-A `TimelineTrackData` from [`controller.timeline`](/docs/sdk/create-editor-controller#timeline). Only `sequence` and `nodePathInfo` are read.
+A `EditorLayer` from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Only `sequence` and `nodePathInfo` are read.
 
 ### propStatuses
 
