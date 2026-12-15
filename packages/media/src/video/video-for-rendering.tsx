@@ -74,7 +74,25 @@ type FallbackToOffthreadVideo = {
 	durationInSeconds: number | null;
 };
 
-// Object-fit applies before transforms. Cover needs pixels outside the box too.
+// A rotated or skewed bounding box does not measure the local canvas axes.
+const hasNonAxisAlignedTransform = (canvas: HTMLCanvasElement) => {
+	for (let node: HTMLElement | null = canvas; node; node = node.parentElement) {
+		const {rotate, transform, perspective} = getComputedStyle(node);
+		if (rotate !== 'none' || perspective !== 'none') {
+			return true;
+		}
+
+		if (transform !== 'none') {
+			const matrix = new DOMMatrixReadOnly(transform);
+			if (!matrix.is2D || matrix.b !== 0 || matrix.c !== 0) {
+				return true;
+			}
+		}
+	}
+
+	return false;
+};
+
 const getStillSize = ({
 	canvas,
 	scale,
@@ -93,7 +111,9 @@ const getStillSize = ({
 		fit === 'none' ||
 		fit === 'scale-down' ||
 		rect.width === 0 ||
-		rect.height === 0
+		rect.height === 0 ||
+		css.imageRendering !== 'auto' ||
+		hasNonAxisAlignedTransform(canvas)
 	) {
 		return {width, height};
 	}
@@ -188,10 +208,13 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 
 	const environment = useRemotionEnvironment();
 	const isStill = useContext(Internals.IsRenderingStillContext);
+	const {isInsideFreeze} = Internals.useTimelineContext();
 	const density = useContext(Internals.PixelDensityContext);
 	// Intrinsic canvas dimensions can affect layout when either axis is auto.
 	const stillScale =
 		isStill &&
+		// Frozen frames may be reused as their ancestors grow between captures.
+		!isInsideFreeze &&
 		!onVideoFrame &&
 		!onCanvasUpdated &&
 		effects.length === 0 &&
