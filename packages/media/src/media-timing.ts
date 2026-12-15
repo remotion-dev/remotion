@@ -136,6 +136,7 @@ export const useMediaTiming = ({
 						rate: sequenceRate,
 					},
 				];
+				let previousPass: number | null = null;
 				for (const parent of parents) {
 					const parts = Internals.getPlaybackSegments({
 						parent,
@@ -146,7 +147,24 @@ export const useMediaTiming = ({
 						clock: typeof toneFrequency === 'function' ? 'pitch' : 'media',
 					});
 					for (const part of parts) {
-						const pitch = pitchAt(part.callbackFrame);
+						const pitch =
+							pitchAt(part.callbackFrame) / (preservePitch ? part.rate : 1);
+						// Resampling consecutive frames separately rounds their sample
+						// counts independently. Keep one window until the rate or pitch
+						// changes or a callback resets. The decoder handles source loops.
+						const pass = behavior === 'repeat' ? part.iteration : 0;
+						const previous =
+							previousPass === pass ? windows[windows.length - 1] : null;
+						if (
+							previous &&
+							previous.playbackRate === part.rate &&
+							previous.toneFrequency === pitch
+						) {
+							previous.length = part.end - start - previous.start;
+							continue;
+						}
+
+						previousPass = pass;
 						windows.push({
 							position: part.position,
 							sourceFrame: part.sourceFrame,
@@ -154,7 +172,7 @@ export const useMediaTiming = ({
 							start: part.from - start,
 							length: part.end - part.from,
 							playbackRate: part.rate,
-							toneFrequency: pitch / (preservePitch ? part.rate : 1),
+							toneFrequency: pitch,
 							restart: part.from === from && from > start,
 						});
 					}

@@ -227,6 +227,15 @@ test('client rendering resamples nested Sequence media at the combined rate', as
 							data-testid="rendered-nested"
 						/>
 					</Sequence>
+					{/* On the flat part of this ramp, 2 × 0.625 × 0.6 is also
+					    0.75. Crossing a local frame must not change the samples. */}
+					<Sequence from={12} playbackRate={0.625}>
+						<Audio
+							src="/bigbuckbunny.mp4"
+							playbackRate={(f) => (f < 30 ? 0.6 : 1)}
+							trimBefore={15}
+						/>
+					</Sequence>
 				</Sequence>
 				<Audio
 					src="/bigbuckbunny.mp4"
@@ -272,11 +281,11 @@ test('client rendering resamples nested Sequence media at the combined rate', as
 
 			await expect
 				.poll(() => assets.map((asset) => asset.frame), {timeout: 5000})
-				.toEqual([frame, frame, frame]);
+				.toEqual([frame, frame, frame, frame]);
 			const audioAssets = assets.filter(
 				(asset) => asset.type === 'inline-audio',
 			);
-			expect(audioAssets).toHaveLength(3);
+			expect(audioAssets).toHaveLength(4);
 			for (const asset of audioAssets) {
 				// Codec sample boundaries may add one stereo sample when resampling.
 				expect(Math.abs(asset.audio.length - 3200)).toBeLessThanOrEqual(2);

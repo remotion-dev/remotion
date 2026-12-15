@@ -2,20 +2,20 @@ export type PlaybackRate = number | ((frame: number) => number);
 
 // The keys are the callbacks themselves. Two closures with identical source can
 // capture different props. Keeping the unlooped prefix also lets repeat reuse it.
-const positions = new WeakMap<
+const playbackCache = new WeakMap<
 	(frame: number) => number,
-	{prefix: number[]; roundingError: number}
+	{prefix: number[]; rates: number[]; roundingError: number}
 >();
 
-const getPositions = (
+const getPlaybackCache = (
 	rate: (frame: number) => number,
 	untilFrame: number,
 	untilPosition: number,
 ) => {
-	let cache = positions.get(rate);
+	let cache = playbackCache.get(rate);
 	if (!cache) {
-		cache = {prefix: [0], roundingError: 0};
-		positions.set(rate, cache);
+		cache = {prefix: [0], rates: [], roundingError: 0};
+		playbackCache.set(rate, cache);
 	}
 
 	const {prefix} = cache;
@@ -42,10 +42,13 @@ const getPositions = (
 		}
 
 		cache.roundingError = next - prefix[frame] - step;
+		// Subtracting adjacent positions can turn a constant decimal rate
+		// into tiny speed changes and split a single audio resampling window.
+		cache.rates.push(value);
 		prefix.push(next);
 	}
 
-	return prefix;
+	return cache;
 };
 
 export const getPlaybackPosition = (
@@ -57,10 +60,14 @@ export const getPlaybackPosition = (
 	if (!Number.isFinite(frame)) return frame;
 
 	const index = Math.max(0, Math.floor(frame));
-	const prefix = getPositions(rate, Math.max(1, Math.ceil(frame)), Infinity);
+	const {prefix, rates} = getPlaybackCache(
+		rate,
+		Math.max(1, Math.ceil(frame)),
+		Infinity,
+	);
 	if (index === frame) return prefix[index];
 
-	return prefix[index] + (frame - index) * (prefix[index + 1] - prefix[index]);
+	return prefix[index] + (frame - index) * rates[index];
 };
 
 // Invert the same piecewise linear clock. A positive curve need never reach a
@@ -83,7 +90,7 @@ const getFrameAtPosition = (
 	const target = distance - tolerance;
 	// Nested sequences often only need to invert a point already reached.
 	// Reading their parent's entire length here would eagerly run its ramp.
-	const cached = positions.get(rate)?.prefix;
+	const cached = playbackCache.get(rate)?.prefix;
 	const limit =
 		typeof maxFrames === 'number'
 			? maxFrames
@@ -96,7 +103,7 @@ const getFrameAtPosition = (
 		);
 	}
 
-	const prefix = getPositions(rate, limit, target);
+	const {prefix, rates} = getPlaybackCache(rate, limit, target);
 	let left = 0;
 	let right = prefix.length - 1;
 	if (prefix[right] < target) return Infinity;
@@ -112,7 +119,7 @@ const getFrameAtPosition = (
 	const frame =
 		prefix[right] <= distance + tolerance
 			? right
-			: left + (distance - prefix[left]) / (prefix[right] - prefix[left]);
+			: left + (distance - prefix[left]) / rates[left];
 	if (frame <= limit) return frame;
 	return frame - limit <= Number.EPSILON * frame * 8 ? limit : Infinity;
 };
@@ -297,13 +304,10 @@ export const getPlaybackSegments = ({
 				next = Math.min(next, input + (index + 1 - callbackFrame));
 			}
 
-			if (typeof playbackRate === 'number') {
-				rate *= playbackRate;
-			} else {
-				rate *=
-					getPlaybackPosition(playbackRate, index + 1) -
-					getPlaybackPosition(playbackRate, index);
-			}
+			rate *=
+				typeof playbackRate === 'number'
+					? playbackRate
+					: getPlaybackCache(playbackRate, index + 1, Infinity).rates[index];
 		}
 
 		// A media decoder loops its own source. Only restart the output
