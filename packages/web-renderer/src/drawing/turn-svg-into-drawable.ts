@@ -93,8 +93,12 @@ const collectVisibilitySelectors = (
 		)
 			return;
 		// Titled sheets may belong to an inactive set even when disabled is
-		// false. Let the browser resolve their applicability in the cascade.
-		if (source.title) {
+		// false. Probe document styles, but keep embedded expressions that
+		// are serialized with the SVG and can resolve per instance.
+		if (
+			source.title &&
+			!(source.ownerNode && element.contains(source.ownerNode))
+		) {
 			requireProbe();
 			return;
 		}
@@ -286,6 +290,40 @@ const selectorFor = (element: Element, root: Document | ShadowRoot) => {
 	return path.join(' > ');
 };
 
+const visibilityInputs = (expression: string) =>
+	Array.from(
+		expression.matchAll(/var\(\s*(--[\w-]+)\s*[,)]/gu),
+		(match) => match[1],
+	);
+
+// Only freeze a nested use's own variables. Inherited values come from
+// its instance tree and may differ from those inside the original defs.
+const inheritsVariable = (
+	source: Element,
+	root: Document | ShadowRoot,
+	variable: string,
+) => {
+	const parent = source.parentElement;
+	if (!parent) return false;
+	const sheet = new source.ownerDocument.defaultView!.CSSStyleSheet();
+	sheet.replaceSync(
+		selectorFor(parent, root) +
+			' {' +
+			variable +
+			': remotion-inherited !important}',
+	);
+	const previous = [...root.adoptedStyleSheets];
+	root.adoptedStyleSheets = [...previous, sheet];
+	try {
+		return (
+			getComputedStyle(source).getPropertyValue(variable).trim() ===
+			'remotion-inherited'
+		);
+	} finally {
+		root.adoptedStyleSheets = previous;
+	}
+};
+
 // Test whether a declaration actually wins the cascade before copying an
 // instance-dependent value. Never change the original element or stylesheet.
 const tracksVisibility = ({
@@ -457,6 +495,7 @@ const serializeDrawable = (
 	// Preserve visibility changes where external rules disappear from the image.
 	const visibilityOverrides = new Map<number, string>();
 	const visibilityVariables = new Set<string>();
+	const templateAliases = new Map<number, {name: string; value: string}>();
 	// A visibility declaration carried by the template can depend on custom
 	// properties inherited from each <use>. Keep those declarations intact,
 	// but capture visibility changes from the surrounding document.
@@ -488,6 +527,9 @@ const serializeDrawable = (
 	}
 
 	if (visibility?.has(svg)) {
+		const carriedVariables = carried.filter(({style}) =>
+			style.visibility.includes('var('),
+		);
 		const variableRules = external.filter(({style}) =>
 			style.visibility.includes('var('),
 		);
@@ -502,6 +544,15 @@ const serializeDrawable = (
 			// disappears on serialization. In that case use the captured result.
 			const externalMatch =
 				template && matchesVisibility(external, element, false, isReferenced);
+			if (template && !externalMatch) {
+				for (const rule of carriedVariables) {
+					if (matchesVisibility([rule], element, false, isReferenced)) {
+						for (const name of visibilityInputs(rule.style.visibility))
+							visibilityVariables.add(name);
+					}
+				}
+			}
+
 			if (
 				template &&
 				!externalMatch &&
@@ -543,11 +594,32 @@ const serializeDrawable = (
 								expression: null,
 							})
 						) {
-							visibilityOverrides.set(i, keyword);
+							// A template-local alias can still depend on the instance.
+							const alias = rule.style.getPropertyValue(variable).trim();
+							const [dependency] = visibilityInputs(alias);
+							if (
+								dependency &&
+								tracksVisibility({
+									element,
+									root,
+									source: parent,
+									property: dependency,
+									expression: null,
+								})
+							) {
+								for (const name of visibilityInputs(alias))
+									visibilityVariables.add(name);
+								templateAliases.set(i, {name: variable, value: alias});
+								visibilityOverrides.set(i, expression);
+							} else {
+								visibilityOverrides.set(i, keyword);
+							}
+
 							return;
 						}
 
-						visibilityVariables.add(variable);
+						for (const name of visibilityInputs(expression))
+							visibilityVariables.add(name);
 						visibilityOverrides.set(i, expression);
 						return;
 					}
@@ -814,7 +886,7 @@ const serializeDrawable = (
 		svgForSerialization.style.setProperty('background', 'none', 'important');
 	}
 
-	if (visibilityOverrides.size) {
+	if (visibilityOverrides.size || visibilityVariables.size) {
 		const targets = [
 			svgForSerialization,
 			...svgForSerialization.querySelectorAll('*'),
@@ -825,19 +897,27 @@ const serializeDrawable = (
 			authoredElements?.forEach((source, i) => {
 				const target = targets[i];
 				// An inner use inherits from the outer instance, not the source defs.
-				if (
-					!(target instanceof SVGElement) ||
-					source.localName !== 'use' ||
-					isReferenced(source)
-				)
+				if (!(target instanceof SVGElement) || source.localName !== 'use')
 					return;
 				const style = getComputedStyle(source);
 				for (const variable of visibilityVariables) {
 					const value = style.getPropertyValue(variable).trim();
-					if (['hidden', 'visible', 'collapse'].includes(value))
-						target.style.setProperty(variable, value, 'important');
+					if (!['hidden', 'visible', 'collapse'].includes(value)) continue;
+					if (
+						isReferenced(source) &&
+						(root instanceof Document || root instanceof ShadowRoot) &&
+						inheritsVariable(source, root, variable)
+					)
+						continue;
+					target.style.setProperty(variable, value, 'important');
 				}
 			});
+		}
+
+		for (const [index, {name, value}] of templateAliases) {
+			const target = targets[index];
+			if (target instanceof SVGElement || target instanceof HTMLElement)
+				target.style.setProperty(name, value, 'important');
 		}
 
 		for (const [i, keyword] of visibilityOverrides) {

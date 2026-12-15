@@ -899,3 +899,65 @@ export const namespaceVisibility = {
 		</AbsoluteFill>
 	),
 } as const;
+
+export const visibilityDependencies = {
+	...templateVisibility,
+	id: 'visibility-dependencies',
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<style>
+				{
+					'.fallback-icon {visibility:var(--primary,var(--secondary,hidden))} .carried-instance {--show:visible} .fallback-instance {--secondary:visible} .alias {--show:var(--upstream,hidden);visibility:var(--show,hidden)} #nested-visible {--show:visible} #nested-template {visibility:var(--show,hidden)}'
+				}
+			</style>
+			<svg width={96} height={96}>
+				<style title="Primary">
+					{'.carried-icon {visibility:var(--show,hidden)}'}
+				</style>
+				<defs>
+					<rect
+						id="carried"
+						className="carried-icon"
+						width={12}
+						height={12}
+						fill="blue"
+					/>
+					<rect
+						id="fallback"
+						className="fallback-icon"
+						width={14}
+						height={14}
+						fill="red"
+					/>
+					<rect
+						id="alias"
+						className="alias"
+						width={16}
+						height={16}
+						fill="green"
+					/>
+					<rect id="nested-template" width={18} height={18} fill="purple" />
+					<g id="nested-group">
+						<use id="nested-visible" href="#nested-template" />
+					</g>
+				</defs>
+				<use
+					href="#carried"
+					style={{'--show': 'visible'} as React.CSSProperties}
+				/>
+				<use href="#fallback" className="fallback-instance" x={22} />
+				<use
+					href="#alias"
+					style={{'--upstream': 'visible'} as React.CSSProperties}
+					x={44}
+				/>
+				<use href="#nested-group" x={66} />
+				<use href="#carried" className="carried-instance" y={60} />
+				<use href="#alias" y={30} />
+				<use href="#fallback" y={30} x={22} />
+				<use href="#carried" y={30} x={44} />
+				<use href="#nested-template" y={30} x={66} />
+			</svg>
+		</AbsoluteFill>
+	),
+} as const;

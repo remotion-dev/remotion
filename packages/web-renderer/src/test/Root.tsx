@@ -210,6 +210,7 @@ import {
 	trailingVisibility,
 	variablePriority,
 	namespaceVisibility,
+	visibilityDependencies,
 	nestedVisibility,
 	scopedChild,
 	opaqueStylesheet,
@@ -512,6 +513,7 @@ export const Root: React.FC = () => {
 			<Composition {...trailingVisibility} />
 			<Composition {...variablePriority} />
 			<Composition {...namespaceVisibility} />
+			<Composition {...visibilityDependencies} />
 			<Composition {...nestedVisibility} />
 			<Composition {...scopedChild} />
 			<Composition {...opaqueStylesheet} />
