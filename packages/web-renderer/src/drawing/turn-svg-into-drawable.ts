@@ -74,7 +74,19 @@ const drawableBySvg = new WeakMap<
 >();
 
 const declaresVisibility = (rules: CSSRuleList, element: Element): boolean => {
+	const view = element.ownerDocument.defaultView!;
 	for (const rule of rules) {
+		if (
+			rule instanceof view.CSSMediaRule &&
+			!view.matchMedia(rule.conditionText).matches
+		)
+			continue;
+		if (
+			view.CSSSupportsRule &&
+			rule instanceof view.CSSSupportsRule &&
+			!view.CSS.supports(rule.conditionText)
+		)
+			continue;
 		if (rule instanceof CSSStyleRule && rule.style.visibility) {
 			try {
 				if (element.matches(rule.selectorText)) return true;
@@ -147,19 +159,34 @@ const serializeDrawable = (
 				({sheet}) =>
 					sheet &&
 					!sheet.disabled &&
+					(!sheet.media.mediaText ||
+						element.ownerDocument.defaultView!.matchMedia(sheet.media.mediaText)
+							.matches) &&
 					declaresVisibility(sheet.cssRules, element),
 			));
 	if (visibility?.has(svg)) {
+		// In Chromium a standalone SVG with a hidden document root culls
+		// foreignObject contents, even when descendants restore visibility.
+		// Move the inherited visibility to its children in the image copy.
+		const exposeRoot =
+			visibility.get(svg) !== 'visible' &&
+			svg.querySelector('foreignObject') !== null &&
+			/Chrome\/|Chromium\//.test(
+				svg.ownerDocument.defaultView?.navigator.userAgent ?? '',
+			);
 		[svg, ...svg.querySelectorAll('*')].forEach((element, i) => {
 			const keyword = visibility.get(element);
 			const inherited =
 				element === svg ? 'visible' : visibility.get(element.parentElement!);
 			if (
 				keyword !== undefined &&
-				keyword !== inherited &&
+				(keyword !== inherited || (exposeRoot && element.parentNode === svg)) &&
 				!hasInstanceVisibility(element)
 			)
-				visibilityOverrides.set(i, keyword);
+				visibilityOverrides.set(
+					i,
+					exposeRoot && element === svg ? 'visible' : keyword,
+				);
 		});
 	}
 
@@ -330,6 +357,20 @@ const serializeDrawable = (
 	// Chrome paints a standalone SVG image's document background even when
 	// the outer SVG is hidden. Only the clone should lose this box paint.
 	if (visibilityOverrides.has(0)) {
+		// Only direct children inherit from the root. Preserve their computed
+		// backgrounds so descendants can still inherit through a foreignObject.
+		Array.from(svg.children).forEach((child, i) => {
+			const target = svgForSerialization.children[i];
+			if (!(target instanceof SVGElement || target instanceof HTMLElement))
+				return;
+			const style = getComputedStyle(child);
+			if (
+				style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
+				style.backgroundImage !== 'none'
+			) {
+				target.style.setProperty('background', style.background, 'important');
+			}
+		});
 		svgForSerialization.style.setProperty('background', 'none', 'important');
 	}
 

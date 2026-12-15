@@ -111,7 +111,11 @@ const InstanceVisibility = () => (
 			height={96}
 			visibility={useCurrentFrame() === 1 ? 'hidden' : 'visible'}
 		>
-			<style>{'.instance-var { visibility:var(--show, hidden) }'}</style>
+			<style>
+				{
+					'.instance-var { visibility:var(--show, hidden) } @media not all { rect {visibility:hidden} } @supports (display: invalid-display) { rect {visibility:hidden} }'
+				}
+			</style>
 			<defs>
 				<rect
 					id="reveal-square"
@@ -197,6 +201,34 @@ export const collapsedRow = {
 							</tr>
 						</tbody>
 					</table>
+				</foreignObject>
+			</svg>
+		</AbsoluteFill>
+	),
+} as const;
+
+export const inheritedBackground = {
+	id: 'inherited-svg-background',
+	width: 96,
+	height: 96,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<svg
+				width={96}
+				height={96}
+				style={{visibility: 'hidden', background: 'red'}}
+			>
+				<rect width={96} height={96} fill="blue" />
+				<foreignObject
+					x={8}
+					y={8}
+					width={64}
+					height={64}
+					style={{visibility: 'visible', background: 'inherit'}}
+				>
+					<div style={{width: 40, height: 40, background: 'inherit'}} />
 				</foreignObject>
 			</svg>
 		</AbsoluteFill>
