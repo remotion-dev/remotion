@@ -52,7 +52,7 @@ import {
 import {cancelActivePointerSessions} from '../../helpers/escape-cancelable-pointer-session';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {
 	isStudioInteractivityEnabled,
@@ -127,7 +127,7 @@ const getDragOverrideSnapshot = (overrides: Record<string, unknown>): object =>
 	Object.keys(overrides).length === 0 ? emptyDragOverrideSnapshot : overrides;
 
 type SelectableTrackCache = {
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 	readonly expanded: boolean;
 	readonly dragOverride: object | null;
 	readonly effectOverrides: readonly object[];
@@ -765,7 +765,7 @@ const timelineRowContainsSelection = (
 };
 
 export const getSelectableTimelineSequenceSelections = (
-	tracks: readonly Pick<TimelineTrackData, 'nodePathInfo'>[],
+	tracks: readonly Pick<EditorLayer, 'nodePathInfo'>[],
 ): TimelineSelection[] => {
 	return tracks.flatMap((track): TimelineSelection[] => {
 		if (
@@ -793,7 +793,7 @@ const getSelectableTimelineItemsForTrack = ({
 	readonly getIsExpanded: GetIsExpanded;
 	readonly propStatuses: PropStatuses;
 	readonly selectedRowKeys: ReadonlySet<string>;
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 	readonly timelinePosition: number;
 }): TimelineSelection[] => {
 	const {nodePathInfo} = track;
@@ -906,7 +906,7 @@ export const getSelectableTimelineItems = ({
 	readonly getIsExpanded: GetIsExpanded;
 	readonly propStatuses: PropStatuses;
 	readonly selectedItems: readonly TimelineSelection[];
-	readonly timeline: readonly TimelineTrackData[];
+	readonly timeline: readonly EditorLayer[];
 	readonly timelinePosition: number;
 }): TimelineSelection[] => {
 	const selectedRowKeys = getSelectedTimelineExpandedRowKeys(selectedItems);
@@ -926,7 +926,7 @@ export const getSelectableTimelineItems = ({
 export const getTimelineSequenceSelectionKey = getEditorSequenceSelectionKey;
 
 export const TimelineSelectAllKeybindings: React.FC<{
-	readonly timeline: readonly TimelineTrackData[];
+	readonly timeline: readonly EditorLayer[];
 }> = ({timeline}) => {
 	const keybindings = useKeybinding();
 	const canSelect = useTimelineSelectionCanSelect();
@@ -1004,7 +1004,7 @@ const TimelineEscapeKeybindings: React.FC = () => {
 
 export const TimelineSelectableItemsProvider: React.FC<{
 	readonly children: React.ReactNode;
-	readonly timeline: readonly TimelineTrackData[];
+	readonly timeline: readonly EditorLayer[];
 }> = ({children, timeline}) => {
 	const optimisticEffects = useOptimisticEffectSnapshot();
 	const {getIsExpanded} = useContext(ExpandedTracksGetterContext);
@@ -1015,7 +1015,7 @@ export const TimelineSelectableItemsProvider: React.FC<{
 	const {selectedItems} = useTimelineSelection();
 	const previousSelectionRef = useRef<{
 		readonly optimisticEffects: typeof optimisticEffects;
-		readonly timeline: readonly TimelineTrackData[];
+		readonly timeline: readonly EditorLayer[];
 		readonly propStatuses: PropStatuses;
 		readonly selectedItems: readonly TimelineSelection[];
 		readonly getIsExpanded: GetIsExpanded;

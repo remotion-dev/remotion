@@ -2,6 +2,7 @@ import type {VisibilitySnapshot} from '../internal-state';
 import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
 import type {DrawFn} from './drawn-fn';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
+import {hasTranslatedBounds} from './has-translated-bounds';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
 const getReadableImageError = (
@@ -230,6 +231,17 @@ const drawReplacedElement = ({
 	const result = calculateObjectFit({
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
+		snapOrigin:
+			drawable instanceof HTMLCanvasElement &&
+			(objectFit === 'contain' ||
+				objectFit === 'cover' ||
+				objectFit === 'scale-down') &&
+			/Chrome\/|Chromium\//.test(
+				drawable.ownerDocument.defaultView?.navigator.userAgent ?? '',
+			) &&
+			!hasTranslatedBounds(drawable)
+				? drawable.getBoundingClientRect()
+				: null,
 		containerSize: {
 			width: dimensions.width,
 			height: dimensions.height,

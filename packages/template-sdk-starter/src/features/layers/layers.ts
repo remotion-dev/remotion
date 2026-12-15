@@ -4,7 +4,7 @@ import {
   getEditorSequenceSourceLocation,
   type EditorSelectionItem,
   type SequenceNodePathInfo,
-  type TimelineTrackData,
+  type EditorLayer,
 } from "@remotion/sdk";
 import {
   getNodeProps,
@@ -20,8 +20,8 @@ import type {
   VideoConfigValues,
 } from "remotion";
 
-export type Layer = {
-  track: TimelineTrackData;
+export type ResolvedLayer = {
+  track: EditorLayer;
   source: CodemodNode | null;
   nodePathInfo: SequenceNodePathInfo;
   selectionItem: Extract<EditorSelectionItem, { type: "sequence" }>;
@@ -49,7 +49,7 @@ const getJsxNodesSafe = (
 };
 
 export const resolveSequenceNodePaths = (
-  tracks: readonly TimelineTrackData[],
+  tracks: readonly EditorLayer[],
   compiledProject: CodemodProject,
 ): Record<string, SequencePropsSubscriptionKey> => {
   const nodePaths: Record<string, SequencePropsSubscriptionKey> = {};
@@ -96,12 +96,12 @@ const sameNodePath = (
 ) => a.length === b.length && a.every((segment, index) => segment === b[index]);
 
 export const buildLayers = (
-  tracks: readonly TimelineTrackData[],
+  tracks: readonly EditorLayer[],
   project: CodemodProject,
-): Layer[] => {
+): ResolvedLayer[] => {
   const cache = new Map<string, CodemodNode[]>();
 
-  return tracks.map((track): Layer => {
+  return tracks.map((track): ResolvedLayer => {
     const nodePathInfo = getEditorSequenceNodePathInfo(track);
     const key = track.nodePathInfo?.sequenceSubscriptionKey ?? null;
     const source = key
@@ -185,7 +185,7 @@ export const getSequencePropStatuses = ({
   }
 };
 
-export const getLayerLabel = (layer: Layer) => {
+export const getLayerLabel = (layer: ResolvedLayer) => {
   const { displayName, type } = layer.track.sequence;
   if (displayName === "") {
     return layer.source?.tagName ?? (type === "sequence" ? "Sequence" : type);

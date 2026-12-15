@@ -30,7 +30,7 @@ import {TRANSPARENT} from '../../helpers/colors';
 import {startEscapeCancelableDeferredPointerSession} from '../../helpers/escape-cancelable-pointer-session';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
 import {isPointerSessionRelease} from '../../helpers/pointer-session';
@@ -970,7 +970,7 @@ export const getTimelineSequenceDurationDragTargets = ({
 	> | null;
 	readonly selectedItems: readonly TimelineSelection[];
 	readonly sequences: TSequence[];
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 	readonly timelineDurationInFrames: number;
 }): TimelineSequenceDurationDragTarget[] | null => {
@@ -1178,7 +1178,7 @@ export const getTimelineSequenceLeftEdgeDragTargets = ({
 	readonly draggedNodePathInfo: SequenceNodePathInfo;
 	readonly selectedItems: readonly TimelineSelection[];
 	readonly sequences: TSequence[];
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 	readonly timelineDurationInFrames?: number;
 	readonly trimBeforeOnly?: boolean;
@@ -1536,7 +1536,7 @@ export const getTimelineSequenceRollingEditTargets = ({
 }: {
 	readonly draggedNodePathInfo: SequenceNodePathInfo;
 	readonly sequences: TSequence[];
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 	readonly timelineDurationInFrames: number;
 	readonly mediaDurationDragLimits: ReadonlyMap<
@@ -1801,7 +1801,7 @@ export const getTimelineSequenceFromDragTargets = ({
 	readonly draggedNodePathInfo: SequenceNodePathInfo;
 	readonly selectedItems: readonly TimelineSelection[];
 	readonly sequences: TSequence[];
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	readonly overrideIdsToNodePaths: OverrideIdToNodePaths;
 	readonly propStatuses: PropStatuses;
 }): TimelineSequenceFromDragTarget[] | null => {

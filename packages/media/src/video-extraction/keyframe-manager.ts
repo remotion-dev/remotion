@@ -300,6 +300,7 @@ export const makeKeyframeManager = ({
 		if (
 			closest &&
 			(await shouldAdvanceVideoIterator({
+				signal: null,
 				packetSink,
 				timeResolution,
 				targetTimestamp: timestamp,

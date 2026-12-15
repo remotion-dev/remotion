@@ -11,7 +11,7 @@ import {
 	type PropStatuses,
 	type SequencePropsSubscriptionKey,
 } from 'remotion';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {isKeyframeValueCompatible} from './keyframe-clipboard';
 import type {TimelineSelection} from './TimelineSelection';
@@ -62,7 +62,7 @@ export const getSequencePropClipboardDataFromSelection = ({
 }: {
 	readonly selection: TimelineSelection;
 	readonly propStatuses: PropStatuses;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 }): SequencePropClipboardData | null => {
 	if (selection.type !== 'sequence-prop') {
 		return null;
@@ -135,7 +135,7 @@ const getPasteTargetForSelection = ({
 	readonly selection: TimelineSelection;
 	readonly payload: SequencePropClipboardData;
 	readonly propStatuses: PropStatuses;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 }):
 	| {type: 'valid'; target: PasteSequencePropEditTarget}
 	| Exclude<PasteSequencePropTarget, {type: 'valid'}> => {
@@ -215,7 +215,7 @@ export const getPasteSequencePropTarget = ({
 	readonly selectedItems: readonly TimelineSelection[];
 	readonly payload: SequencePropClipboardData;
 	readonly propStatuses: PropStatuses;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 }): PasteSequencePropTarget => {
 	if (selectedItems.length === 0) {
 		return {type: 'none'};

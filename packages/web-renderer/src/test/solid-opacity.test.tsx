@@ -13,7 +13,7 @@ import {
 } from './fixtures/solid-opacity';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
-test.for([
+const compositions = [
 	wrappedOpacity,
 	groupedOpacity,
 	opacityGroup,
@@ -22,22 +22,37 @@ test.for([
 	outlinedFill,
 	translatedOpacity,
 	mixedOpacity,
-])('matches native opacity for $id', async (composition, t) => {
-	if (composition === groupedOpacity && t.task.file.projectName === 'firefox') {
-		t.skip();
-		return;
-	}
+];
+// Each frame runs a browser capture and an export. Keep their timeout and
+// failure diagnostics independent even on a busy runner.
+test.for(
+	compositions.flatMap((composition) =>
+		Array.from({length: composition.durationInFrames}, (_, frame) => ({
+			composition,
+			frame,
+			id: composition.id,
+		})),
+	),
+)(
+	'matches native opacity for $id frame $frame',
+	async ({composition, frame}, t) => {
+		if (
+			composition === groupedOpacity &&
+			t.task.file.projectName === 'firefox'
+		) {
+			t.skip();
+			return;
+		}
 
-	// Chromium distinguishes fractional transforms from snapped layout offsets.
-	if (
-		(composition === translatedOpacity || composition === wrappedOpacity) &&
-		t.task.file.projectName !== 'chromium'
-	) {
-		t.skip();
-		return;
-	}
+		// Chromium distinguishes fractional transforms from snapped layout offsets.
+		if (
+			(composition === translatedOpacity || composition === wrappedOpacity) &&
+			t.task.file.projectName !== 'chromium'
+		) {
+			t.skip();
+			return;
+		}
 
-	for (let frame = 0; frame < composition.durationInFrames; frame++) {
 		const reference = await captureNativeReference(composition, frame, {
 			omitBackground: false,
 		});
@@ -53,5 +68,5 @@ test.for([
 		expect(
 			(await compareNativePixels(reference, actual)).mismatchedPixels,
 		).toBe(0);
-	}
-});
+	},
+);

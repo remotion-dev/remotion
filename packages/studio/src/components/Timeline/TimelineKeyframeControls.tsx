@@ -16,7 +16,7 @@ import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {BLUE, LIGHT_GRAY, LIGHT_TEXT, WHITE} from '../../helpers/colors';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../../helpers/hoverable';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
@@ -209,7 +209,7 @@ const resolveKeyframeControlTarget = ({
 	timelinePosition,
 }: {
 	readonly nodePathInfo: SequenceNodePathInfo;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 	readonly getDragOverrides: GetDragOverrides;
 	readonly getEffectDragOverrides: GetEffectDragOverrides;

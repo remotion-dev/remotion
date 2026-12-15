@@ -1,13 +1,17 @@
 import {expect, test} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
-import {objectPositionMath} from './fixtures/object-position';
+import {
+	objectPositionMath,
+	portraitCanvasFit,
+	layeredCanvasFit,
+} from './fixtures/object-position';
 import '../symbol-dispose';
 import {replacedElementPixelated} from './fixtures/replaced-element-pixelated';
 import {
 	createReplacedSamplerSibling,
 	createSvgSamplerInvariant,
 } from './fixtures/replaced-element-sampler-controls';
-import {compareNativePixels} from './native-reference';
+import {compareNativePixels, captureNativeReference} from './native-reference';
 import {testCompositions} from './utils';
 
 test('renders calculated object positions and pixelated images', async () => {
@@ -57,4 +61,54 @@ test('keeps vector SVG painting independent of the raster sampler', async () => 
 		await render(true),
 	);
 	expect(result.mismatchedPixels).toBe(0);
+});
+
+test('matches fitted portrait canvas edges before cropping', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	for (let frame = 0; frame < portraitCanvasFit.durationInFrames; frame++) {
+		const reference = await captureNativeReference(portraitCanvasFit, frame, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition: portraitCanvasFit,
+				frame,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	}
+});
+
+test('keeps the canvas crop unchanged when a translucent layer starts between output pixels', async (t) => {
+	// Only Chromium snaps fitted canvases in layout space.
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const render = async (frame: number) =>
+		(
+			await renderStillOnWeb({
+				composition: layeredCanvasFit,
+				frame,
+				scale: 1.5,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	const reference = await render(1);
+	const actual = await render(0);
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
 });
