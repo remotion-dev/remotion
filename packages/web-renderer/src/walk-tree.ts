@@ -253,7 +253,24 @@ export const createPaintOrderTraversal = ({
 
 	arrive();
 	return {
-		skipChildren,
+		skipChildren: () => {
+			// An explicit subtree skip (for example, after capturing vertical
+			// text) also consumes descendants already queued as separate planes.
+			// Normal own-box traversal still advances to those planes below.
+			const context = contexts.at(-1);
+			const node = treeWalker.currentNode;
+			const plane = context?.planes[context.index].item;
+			if (context && plane?.ownBoxOnly && plane.node === node) {
+				context.planes = context.planes.filter(
+					({item}, index) =>
+						index <= context.index ||
+						item.node === node ||
+						!node.contains(item.node),
+				);
+			}
+
+			return skipChildren();
+		},
 		takeEnteredPlane: () => {
 			const plane = enteredPlane;
 			enteredPlane = null;

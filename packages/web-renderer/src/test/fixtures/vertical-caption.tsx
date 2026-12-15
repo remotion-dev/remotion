@@ -49,6 +49,37 @@ const verticalTextCases = [
 
 const Caption = ({frame}: {readonly frame: number}) => {
 	const entry = verticalTextCases[frame % verticalTextCases.length];
+	if (frame >= 64) {
+		const plane = frame < 68;
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 30,
+						top: 25,
+						font: '24px/30px Arial',
+						writingMode: frame % 2 ? 'vertical-lr' : 'vertical-rl',
+						textDecoration: plane ? 'none' : 'underline 4px red',
+					}}
+				>
+					{plane ? (
+						<div style={{transformStyle: 'preserve-3d'}}>
+							<span style={{backgroundColor: '#fa3'}}>Caption</span>
+							{frame >= 66 ? (
+								<span style={{backgroundColor: 'cyan'}}> 2</span>
+							) : null}
+						</div>
+					) : (
+						<div style={{display: frame < 70 ? 'inline-flex' : 'inline-block'}}>
+							Caption
+						</div>
+					)}
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 56) {
 		const scroll = frame >= 58 && frame < 62;
 		const columns = frame === 60 || frame === 61;
@@ -342,6 +373,6 @@ export const verticalCaption = {
 	width: 880,
 	height: 480,
 	fps: 30,
-	durationInFrames: 8,
+	durationInFrames: 9,
 	component: CaptionGrid,
 } as const;

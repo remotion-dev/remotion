@@ -233,7 +233,9 @@ export const drawVerticalText = async ({
 		if (
 			['absolute', 'fixed'].includes(currentStyle.position) ||
 			currentStyle.float !== 'none' ||
-			currentStyle.display === 'inline-block'
+			['inline-block', 'inline-flex', 'inline-grid', 'inline-table'].includes(
+				currentStyle.display,
+			)
 		)
 			break;
 		const ancestor = getComputedStyle(current.parentElement);
