@@ -9,6 +9,7 @@ import {drawOutline} from './draw-outline';
 import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
 import {setOverflowHidden} from './overflow';
+import {drawRoundedFill} from './rounded-fill';
 import {setTransform} from './transform';
 
 export const drawElement = async ({
@@ -64,7 +65,17 @@ export const drawElement = async ({
 		filter: computedStyle.filter,
 	});
 
-	if (!hidden) {
+	const paintedRoundedFill =
+		!hidden &&
+		computedStyle.borderRadius !== '0px' &&
+		(await drawRoundedFill({
+			ctx: context,
+			element,
+			style: computedStyle,
+			rect,
+			corners: borderRadius,
+		}));
+	if (!hidden && !paintedRoundedFill) {
 		// Draw box shadow before border radius clip and background
 		drawBorderRadius({
 			ctx: context,
