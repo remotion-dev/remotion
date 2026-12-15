@@ -1,5 +1,6 @@
 import {expect, test} from 'vitest';
 import {findWords} from '../drawing/text/find-line-breaks.text';
+import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {
@@ -48,7 +49,7 @@ test('keeps non-CJK shaping and decoration ranges independent of character posit
 });
 
 test('filters positioned glyphs as a group without clipping outlines, nested blur or underlines', async () => {
-	// Frames 3, 7, 9, 11, 13, 15, 17, 19 and 21 add padding without moving the ink to check for clipping.
+	// Odd frames from frame 3 (except frame 5) add padding without moving the ink to check for clipping.
 	// A transparent drop-shadow forces a single composite without adding ink.
 	const render = async (frame: number) =>
 		(
@@ -67,4 +68,38 @@ test('filters positioned glyphs as a group without clipping outlines, nested blu
 		);
 		expect(difference.mismatchedPixels, 'frame ' + frame).toBe(0);
 	}
+});
+
+test('ignores transforms on non-replaced inline elements when reserving blur space', (t) => {
+	const parent = document.createElement('div');
+	const span = document.createElement('span');
+	parent.style.cssText =
+		'position:absolute;width:max-content;font:32px/1 Arial;filter:opacity(.5)';
+	span.style.cssText = 'filter:blur(20px);transform:scale(.1)';
+	span.textContent = '你';
+	parent.appendChild(span);
+	document.body.appendChild(parent);
+	t.onTestFinished(() => parent.remove());
+	const bounds = () =>
+		getBiggestBoundingClientRect(parent, 'subtree', true, true).toJSON();
+	const scaled = bounds();
+	span.style.transform = 'none';
+	expect(scaled).toEqual(bounds());
+});
+
+test('reserves outline space on each transformed axis', (t) => {
+	const parent = document.createElement('div');
+	parent.style.cssText =
+		'position:absolute;width:20px;height:20px;filter:opacity(.5)';
+	parent.textContent = '你';
+	const child = document.createElement('div');
+	child.style.cssText =
+		'position:absolute;left:0;top:0;width:20px;height:20px;transform:scale(3,5);outline:20px solid black';
+	parent.appendChild(child);
+	document.body.appendChild(parent);
+	t.onTestFinished(() => parent.remove());
+	const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, true);
+	const rect = child.getBoundingClientRect();
+	expect(bounds.width).toBe(rect.width + 120);
+	expect(bounds.height).toBe(rect.height + 200);
 });

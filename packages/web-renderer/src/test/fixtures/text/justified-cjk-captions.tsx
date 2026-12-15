@@ -77,6 +77,63 @@ export const cjkCaptions = {
 
 const BlurredCaption = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 22) {
+		const padding = frame % 2 ? 160 : 0;
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				{frame >= 26 ? (
+					<svg width={0} height={0}>
+						<defs>
+							<filter
+								id="shift-caption"
+								filterUnits="userSpaceOnUse"
+								x="0"
+								y="0"
+								width="160"
+								height="60"
+							>
+								<feOffset dx="100" />
+							</filter>
+						</defs>
+					</svg>
+				) : null}
+				<div
+					style={{
+						position: 'absolute',
+						top: 100 - padding,
+						left: 100 - padding,
+						padding,
+						filter: 'opacity(.5)',
+						font: '32px/1 Arial',
+						width: 50,
+						boxSizing: 'content-box',
+					}}
+				>
+					{frame < 24 ? (
+						<span style={{filter: 'blur(20px)', transform: 'scale(.1)'}}>
+							你
+						</span>
+					) : frame < 26 ? (
+						<>
+							<div
+								style={{
+									width: 20,
+									height: 20,
+									transformOrigin: 'top left',
+									transform: 'scale(4)',
+									outline: '20px solid black',
+								}}
+							/>
+							你
+						</>
+					) : (
+						<div style={{filter: 'url(#shift-caption)'}}>你</div>
+					)}
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 18) {
 		const extra = frame % 2 ? 240 : 0;
 		return (
@@ -248,6 +305,6 @@ const BlurredCaption = () => {
 export const blurredCaption = {
 	...cjkCaptions,
 	id: 'blurred-caption',
-	durationInFrames: 22,
+	durationInFrames: 28,
 	component: BlurredCaption,
 } as const;

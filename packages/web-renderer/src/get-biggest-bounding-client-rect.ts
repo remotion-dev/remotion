@@ -4,6 +4,7 @@ import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
 import {parseFilterOutsets} from './drawing/filter-outsets';
 import {canApplyCssTransforms} from './drawing/has-transform';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
+import {getSvgFilterGeometry} from './drawing/svg-filter-geometry';
 import {cjk} from './drawing/text/cjk';
 import {parseTextShadow} from './drawing/text/parse-text-shadow';
 import {getTextDecorations} from './drawing/text/text-decoration';
@@ -153,18 +154,14 @@ export const getBiggestBoundingClientRect = (
 
 	while (true) {
 		const computedStyle = getComputedStyle(treeWalker.currentNode as Element);
-		let outlineWidth = includePaintOutsets
-			? parseOutlineWidth(computedStyle.outlineWidth)
+		const extent = includePaintOutsets
+			? Math.max(
+					0,
+					parseOutlineWidth(computedStyle.outlineWidth) +
+						parseOutlineOffset(computedStyle.outlineOffset),
+				)
 			: 0;
-		let outlineOffset = includePaintOutsets
-			? parseOutlineOffset(computedStyle.outlineOffset)
-			: 0;
-		// An entirely inward outline must not shrink the bounds of the element.
-		if (outlineWidth + outlineOffset < 0) {
-			outlineWidth = 0;
-			outlineOffset = 0;
-		}
-
+		let outline = {left: extent, right: extent, top: extent, bottom: extent};
 		const currentElement = treeWalker.currentNode as Element;
 		let rect = currentElement.getBoundingClientRect();
 		if (includePaintOutsets && computedStyle.overflow !== 'hidden') {
@@ -255,6 +252,13 @@ export const getBiggestBoundingClientRect = (
 			shadowBottom = transformed.bottom;
 		}
 
+		if (extent && allowOverhang && currentElement !== element) {
+			outline = transformOutsets(
+				outline,
+				getInkMatrix(element, currentElement),
+			);
+		}
+
 		const filterOutsets = {left: 0, right: 0, top: 0, bottom: 0};
 		// The walker visits parents first. Only build the transform chain for
 		// elements affected by a filter below the capture root.
@@ -276,9 +280,31 @@ export const getBiggestBoundingClientRect = (
 			let matrix = new DOMMatrix();
 			for (const ancestor of ancestors.reverse()) {
 				const style = getComputedStyle(ancestor);
-				const local = localMatrix(style);
-				matrix = matrix.multiply(local);
+				if (canApplyCssTransforms({computedStyle: style, element: ancestor}))
+					matrix = matrix.multiply(localMatrix(style));
 				const expansion = parseFilterOutsets(style.filter);
+				// The child renderer paints into the declared SVG filter region.
+				// Include it once at its owner, before applying ancestor filter outsets.
+				if (ancestor === currentElement && style.filter.startsWith('url(')) {
+					const useLayoutSize =
+						!matrix.isIdentity && ancestor instanceof HTMLElement;
+					const bounds = ancestor.getBoundingClientRect();
+					const width = useLayoutSize ? ancestor.offsetWidth : bounds.width;
+					const height = useLayoutSize ? ancestor.offsetHeight : bounds.height;
+					const geometry = getSvgFilterGeometry({
+						filter: style.filter,
+						ownerDocument: ancestor.ownerDocument,
+						width,
+						height,
+					});
+					if (geometry) {
+						expansion.left = Math.max(0, -geometry.rect.left);
+						expansion.top = Math.max(0, -geometry.rect.top);
+						expansion.right = Math.max(0, geometry.rect.right - width);
+						expansion.bottom = Math.max(0, geometry.rect.bottom - height);
+					}
+				}
+
 				const transformed = transformOutsets(expansion, matrix);
 				filterOutsets.left += transformed.left;
 				filterOutsets.right += transformed.right;
@@ -289,34 +315,20 @@ export const getBiggestBoundingClientRect = (
 
 		mostLeft = Math.min(
 			mostLeft,
-			rect.left -
-				outlineOffset -
-				outlineWidth -
-				shadowLeft -
-				filterOutsets.left,
+			rect.left - outline.left - shadowLeft - filterOutsets.left,
 		);
 		mostTop = Math.min(
 			mostTop,
-			rect.top -
-				outlineOffset -
-				outlineWidth -
-				shadowTop -
-				textOverflow.top -
-				filterOutsets.top,
+			rect.top - outline.top - shadowTop - textOverflow.top - filterOutsets.top,
 		);
 		mostRight = Math.max(
 			mostRight,
-			rect.right +
-				outlineOffset +
-				outlineWidth +
-				shadowRight +
-				filterOutsets.right,
+			rect.right + outline.right + shadowRight + filterOutsets.right,
 		);
 		mostBottom = Math.max(
 			mostBottom,
 			rect.bottom +
-				outlineOffset +
-				outlineWidth +
+				outline.bottom +
 				shadowBottom +
 				textOverflow.bottom +
 				filterOutsets.bottom,
