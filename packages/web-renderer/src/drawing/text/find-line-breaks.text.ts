@@ -140,6 +140,7 @@ const measureCjk = (node: Text, segments: Intl.SegmentData[]) => {
 		style.textAlign === 'justify' || style.textAlignLast === 'justify';
 	const tokens: Token[] = [];
 	const decorationTokens: Token[] = [];
+	const wordEnds: number[] = [];
 	for (const {index, segment} of segments) {
 		// Retain each whole word fragment for decoration. Drawing a dashed
 		// underline per grapheme would restart its phase at every character.
@@ -151,16 +152,27 @@ const measureCjk = (node: Text, segments: Intl.SegmentData[]) => {
 			range.setStart(node, index + part.index);
 			range.setEnd(node, index + part.index + part.segment.length);
 			if (!cjk.test(part.segment) && part.segment.trim()) {
-				// Different fallback fonts on one line can have different tops.
+				// Tight line heights can make neighboring lines overlap. Compare
+				// their line boxes instead of intersecting the glyph rectangles.
 				const rects = Array.from(range.getClientRects()).filter(
 					(r) => r.height > 0,
 				);
-				if (
-					rects.some(
-						(r) => r.top >= rects[0].bottom || r.bottom <= rects[0].top,
+				if (rects.length > 1) {
+					const lines = Array.from(node.parentElement!.getClientRects());
+					const lineFor = (fragment: DOMRect) => {
+						const distance = (line: DOMRect) =>
+							Math.abs(line.top + line.bottom - fragment.top - fragment.bottom);
+						return lines.reduce((nearest, line) =>
+							distance(line) < distance(nearest) ? line : nearest,
+						);
+					};
+
+					if (
+						lines.length > 1 &&
+						rects.some((r) => lineFor(r) !== lineFor(rects[0]))
 					)
-				)
-					return null;
+						return null;
+				}
 			}
 
 			const rect = range.getBoundingClientRect();
@@ -177,9 +189,11 @@ const measureCjk = (node: Text, segments: Intl.SegmentData[]) => {
 				return null;
 			tokens.push({text: part.segment, rect});
 		}
+
+		wordEnds.push(tokens.length);
 	}
 
-	return {tokens, decorationTokens};
+	return {tokens, decorationTokens, wordEnds};
 };
 
 export const findWords = (span: HTMLSpanElement) => {
@@ -257,5 +271,5 @@ export const findWords = (span: HTMLSpanElement) => {
 		span.textContent = originalText;
 	}
 
-	return {tokens, decorationTokens: tokens};
+	return {tokens, decorationTokens: tokens, wordEnds: null};
 };

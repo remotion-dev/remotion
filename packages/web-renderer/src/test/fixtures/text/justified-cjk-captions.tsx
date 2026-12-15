@@ -11,10 +11,13 @@ const cases = [
 		textAlign: 'left',
 	},
 	{text: 'Motion 2026 今天一起去公园散步吧。', textAlign: 'justify'},
+	{text: '你好', textAlign: 'justify'},
+	{text: 'abcdefgh中', textAlign: 'left'},
 ] as const;
 
 const Caption = () => {
-	const {text, textAlign} = cases[useCurrentFrame()];
+	const frame = useCurrentFrame();
+	const {text, textAlign} = cases[frame];
 	return (
 		<AbsoluteFill style={{backgroundColor: 'white'}}>
 			<div
@@ -25,6 +28,16 @@ const Caption = () => {
 					width: 270,
 					font: 'bold 32px/1.2 Arial',
 					color: '#213345',
+					...(frame === 4
+						? {
+								WebkitTextStroke: '12px red',
+								paintOrder: 'stroke fill',
+								fontSize: 48,
+							}
+						: {}),
+					...(frame === 5
+						? {overflowWrap: 'anywhere', width: 76, lineHeight: '24px'}
+						: {}),
 					textAlign,
 					whiteSpace: textAlign === 'left' ? 'pre-wrap' : 'normal',
 				}}

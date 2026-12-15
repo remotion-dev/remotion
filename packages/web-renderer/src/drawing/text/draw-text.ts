@@ -106,7 +106,7 @@ export const drawText = ({
 			span.textContent = ellipsizePlainSingleLine(span, transformedText);
 			hasMutatedText = true;
 
-			const {tokens, decorationTokens} = findWords(span);
+			const {tokens, decorationTokens, wordEnds} = findWords(span);
 
 			const textShadows = parseTextShadow(textShadowValue);
 
@@ -180,23 +180,22 @@ export const drawText = ({
 			// Negative letter spacing can place a later token's line underneath
 			// an earlier glyph. Finish the entire underline pass before painting ink.
 			drawDecorations(before);
-			for (const token of tokens) {
+			const paint = (token: Token, stroke: boolean) => {
 				const x = (isRTL ? token.rect.right : token.rect.left) - parentRect.x;
-				const y = baseline(token);
-				const drawFill = () => contextToDraw.fillText(token.text, x, y);
-				const drawStroke = () => {
-					if (hasStroke) {
-						contextToDraw.strokeText(token.text, x, y);
-					}
-				};
+				if (stroke) contextToDraw.strokeText(token.text, x, baseline(token));
+				else contextToDraw.fillText(token.text, x, baseline(token));
+			};
 
-				if (strokeFirst) {
-					drawStroke();
-					drawFill();
-				} else {
-					drawFill();
-					drawStroke();
-				}
+			// A later outline can cover neighboring glyphs. Complete each
+			// paint pass across the word, even when its glyphs are positioned separately.
+			let start = 0;
+			for (let word = 0; start < tokens.length; word++) {
+				const end = wordEnds ? wordEnds[word] : start + 1;
+				if (hasStroke)
+					for (let i = start; i < end; i++) paint(tokens[i], strokeFirst);
+				for (let i = start; i < end; i++)
+					paint(tokens[i], hasStroke && !strokeFirst);
+				start = end;
 			}
 
 			drawDecorations(after);
