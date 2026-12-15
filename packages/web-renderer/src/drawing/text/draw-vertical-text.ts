@@ -164,7 +164,7 @@ const getTextPadding = (style: CSSStyleDeclaration) => {
 
 const images = new WeakMap<
 	HTMLElement,
-	{markup: string; image: HTMLImageElement}
+	{markup: string; fontStyleKey: string | null; image: HTMLImageElement}
 >();
 // Canvas fillText has no vertical shaping mode. Use the browser's CSS layout
 // for the text alone, leaving the block background and transforms to the composer.
@@ -337,24 +337,29 @@ export const drawVerticalText = async ({
 	const fonts = withScaffoldVisible(block, () =>
 		getEmbeddedFontStyleForSvg(svg, [block]),
 	);
-	if (fonts) {
-		const sheet = doc.createElementNS(svgNamespace, 'style');
-		sheet.textContent = await fonts.css;
-		svg.prepend(sheet);
-	}
-
 	const markup = serializeSvg(svg);
+	const fontStyleKey = fonts?.cacheKey ?? null;
 	const cached = images.get(block);
 	let image = cached?.image;
-	if (!image || cached?.markup !== markup) {
+	if (
+		!image ||
+		cached?.markup !== markup ||
+		cached.fontStyleKey !== fontStyleKey
+	) {
+		if (fonts) {
+			const sheet = doc.createElementNS(svgNamespace, 'style');
+			sheet.textContent = await fonts.css;
+			svg.prepend(sheet);
+		}
+
 		image = new Image();
 		// A blob URL with a foreignObject would taint the destination canvas.
 		// Slicing through an emoji can leave an isolated surrogate.
 		// Blob converts it to the same replacement character as native text.
-		const text = await new Blob([markup]).text();
+		const text = await new Blob([fonts ? serializeSvg(svg) : markup]).text();
 		image.src = 'data:image/svg+xml,' + encodeURIComponent(text);
 		await image.decode();
-		images.set(block, {markup, image});
+		images.set(block, {markup, fontStyleKey, image});
 	}
 
 	contextToDraw.drawImage(image, left, top);

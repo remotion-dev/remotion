@@ -7,14 +7,18 @@ import {
 } from './fixtures/vertical-caption';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
-test('vertical captions match browser shaping and placement', async (t) => {
-	if (t.task.file.projectName !== 'chromium') {
-		t.skip();
-		return;
-	}
+test.for(
+	Array.from({length: verticalCaption.durationInFrames}, (_, frame) => frame),
+)(
+	'vertical captions match browser shaping and placement at frame %i',
+	async (frame, t) => {
+		if (t.task.file.projectName !== 'chromium') {
+			t.skip();
+			return;
+		}
 
-	await verticalTextFontReady;
-	for (let frame = 0; frame < verticalCaption.durationInFrames; frame++) {
+		await verticalTextFontReady;
+
 		const reference = await captureNativeReference(verticalCaption, frame, {
 			omitBackground: false,
 		});
@@ -30,5 +34,5 @@ test('vertical captions match browser shaping and placement', async (t) => {
 		expect(
 			(await compareNativePixels(reference, actual)).mismatchedPixels,
 		).toBe(0);
-	}
-});
+	},
+);
