@@ -39,6 +39,8 @@ test(
 	'orders preserve-3d planes like native paint',
 	{timeout: 60_000},
 	async (t) => {
+		const {innerWidth, innerHeight} = window;
+		t.onTestFinished(() => page.viewport(innerWidth, innerHeight));
 		if (t.task.file.projectName !== 'chromium') {
 			t.skip();
 			return;
@@ -51,6 +53,18 @@ test(
 			preserve3dAxisAligned,
 			perspectiveHorizon,
 		]) {
+			// Chromium culls composited planes outside the viewport even when
+			// the screenshot includes the entire element.
+			if (
+				composition.width > window.innerWidth ||
+				composition.height > window.innerHeight
+			) {
+				await page.viewport(
+					Math.max(window.innerWidth, composition.width),
+					Math.max(window.innerHeight, composition.height),
+				);
+			}
+
 			const reference = await captureNativeReference(composition, 0, {
 				omitBackground: false,
 			});
