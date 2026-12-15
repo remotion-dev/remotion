@@ -245,8 +245,17 @@ export const drawVerticalText = async ({
 	// measured box so wrapping and ellipsis still use the content width.
 	textBlock.style.boxSizing = 'border-box';
 	textBlock.style.padding = style.padding;
-	const x = rect.left + parseFloat(style.borderLeftWidth);
-	const y = rect.top + parseFloat(style.borderTopWidth);
+	// Resolve percentage radii against the original border box. Transparent
+	// borders let the browser derive the inner curve without painting them twice.
+	const applyClipGeometry = (target: HTMLElement) => {
+		target.style.boxSizing = 'border-box';
+		target.style.borderStyle = 'solid';
+		target.style.borderColor = 'transparent';
+		target.style.borderWidth = style.borderWidth;
+		target.style.borderRadius = style.borderRadius;
+	};
+
+	applyClipGeometry(textBlock);
 	// Decorations propagate through in-flow blocks but are not inherited
 	// computed properties. Keep separate wrappers for separate decorating boxes.
 	let outer = textBlock;
@@ -285,10 +294,10 @@ export const drawVerticalText = async ({
 	carrier.setAttribute('height', '100%');
 	Object.assign(outer.style, {
 		position: 'absolute',
-		left: x - parentRect.x - left + 'px',
-		top: y - parentRect.y - top + 'px',
-		width: rect.right - x - parseFloat(style.borderRightWidth) + 'px',
-		height: rect.bottom - y - parseFloat(style.borderBottomWidth) + 'px',
+		left: rect.left - parentRect.x - left + 'px',
+		top: rect.top - parentRect.y - top + 'px',
+		width: rect.width + 'px',
+		height: rect.height + 'px',
 	});
 	if (outer !== textBlock) {
 		textBlock.style.width = outer.style.width;
@@ -313,9 +322,12 @@ export const drawVerticalText = async ({
 			width: outer.style.width,
 			height: outer.style.height,
 		});
+		applyClipGeometry(viewport);
 		textBlock.style.overflow = 'visible';
-		outer.style.left = -block.scrollLeft + 'px';
-		outer.style.top = -block.scrollTop + 'px';
+		outer.style.left =
+			-block.scrollLeft - parseFloat(style.borderLeftWidth) + 'px';
+		outer.style.top =
+			-block.scrollTop - parseFloat(style.borderTopWidth) + 'px';
 		viewport.append(outer);
 		outer = viewport;
 	}

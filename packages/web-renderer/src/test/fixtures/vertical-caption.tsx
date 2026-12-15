@@ -75,7 +75,10 @@ const Caption = ({frame}: {readonly frame: number}) => {
 						textOrientation: entry.textOrientation,
 						font: '24px/28px Arial',
 						overflow: 'clip',
-						overflowClipMargin: frame < 108 ? '20px' : '8px',
+						borderRadius: frame >= 112 ? '45% / 35%' : 0,
+						border: frame >= 116 ? '6px solid transparent' : undefined,
+						overflowClipMargin:
+							frame >= 112 ? '0px' : frame < 108 ? '20px' : '8px',
 						whiteSpace: 'nowrap',
 						textShadow: '0 -16px red',
 					}}
@@ -563,6 +566,6 @@ export const verticalCaption = {
 	width: 880,
 	height: 480,
 	fps: 30,
-	durationInFrames: 14,
+	durationInFrames: 15,
 	component: CaptionGrid,
 } as const;
