@@ -79,6 +79,23 @@ const previewStyles = {
 	bordered: {border: '12px solid black', borderRadius: 24},
 	hidden: {visibility: 'hidden'},
 	'inherited hidden': null,
+	'block auto width': {display: 'block', width: 'auto'},
+	'block fixed height': {display: 'block', width: 'auto', height: 144},
+	'block constrained': {
+		display: 'block',
+		width: 'auto',
+		height: 144,
+		maxWidth: 120,
+	},
+	'block padded': {
+		display: 'block',
+		width: 'auto',
+		height: 144,
+		boxSizing: 'border-box',
+		border: '12px solid black',
+		padding: 4,
+	},
+	'block auto': {display: 'block', width: 'auto', height: 'auto'},
 	'auto height': {width: 320, height: 'auto'},
 	'auto width': {width: 'auto', height: 144},
 	'max height': {width: 320, height: 'auto', maxHeight: 100},
@@ -197,6 +214,7 @@ test.for(Object.keys(previewStyles) as (keyof typeof previewStyles)[])(
 					const native = document.createElement('canvas');
 					native.width = 160;
 					native.height = 96;
+					native.style.height = '96px';
 					for (const [key, value] of Object.entries(style)) {
 						native.style.setProperty(
 							key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase()),
