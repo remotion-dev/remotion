@@ -71,16 +71,12 @@ h6 {
 	display: none;
 }
 
-.plugin-id-elements main > .container {
-	max-width: 1440px;
-}
-
-.plugin-id-elements main > .container > .row > .col,
+.elements-layout main > .container > .row > .col,
 .catalog-layout main > .container > .row > .col:has(.catalog-hero) {
 	max-width: 100% !important;
 }
 
-.plugin-id-elements .theme-doc-markdown > h1:first-child {
+.elements-layout .theme-doc-markdown > h1:first-child {
 	margin-bottom: 0.75rem;
 }
 
