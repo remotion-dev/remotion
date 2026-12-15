@@ -21,7 +21,7 @@ import {getTrackCallbackKeyframeRanges} from './callback-keyframes';
 import {getStudioSequencePropStatus} from './callback-keyframes';
 import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
-import type {SetPropStatuses} from './save-sequence-prop';
+import type {KeyframePreviewContext} from './preview-keyframe-changes';
 import type {
 	TimelineEasingSelection,
 	TimelineSelection,
@@ -236,31 +236,16 @@ export const getTimelineEasingValueForSelection = ({
 };
 
 export const updateSelectedTimelineEasings = ({
-	selections,
-	tracks,
-	propStatuses,
-	setPropStatuses,
+	updates,
+	setters,
+	getSnapshot,
 	clientId,
 	easing,
-}: {
-	selections: readonly TimelineSelection[];
-	tracks: readonly EditorLayer[];
-	propStatuses: PropStatuses;
-	setPropStatuses: SetPropStatuses;
+}: KeyframePreviewContext & {
+	updates: readonly SelectedEasingUpdate[];
 	clientId: string;
 	easing: TimelineEasingValue;
 }): Promise<void> | null => {
-	const easingSelections = getEasingSelections(selections);
-	if (easingSelections.length === 0) {
-		return null;
-	}
-
-	const updates = getSelectedEasingUpdates({
-		selections: easingSelections,
-		tracks,
-		propStatuses,
-	});
-
 	if (updates.length === 0) {
 		return null;
 	}
@@ -293,7 +278,8 @@ export const updateSelectedTimelineEasings = ({
 				},
 				schema: update.schema,
 			})),
-		setPropStatuses,
+		setters,
+		getSnapshot,
 		clientId,
 	});
 };

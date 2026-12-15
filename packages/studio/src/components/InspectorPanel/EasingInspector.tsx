@@ -11,13 +11,12 @@ import {
 	getEffectFieldsToShow,
 	getFieldsToShow,
 } from '../../helpers/timeline-layout';
+import {getTimelineSelectionRevision} from '../../helpers/timeline-selection-revision';
 import {useRuntimeValues} from '../../helpers/use-runtime-values';
 import {Plus} from '../../icons/plus';
 import {renderFrame} from '../../state/render-frame';
-import {
-	callAddEffectKeyframe,
-	callAddSequenceKeyframe,
-} from '../Timeline/call-add-keyframe';
+import {showNotification} from '../Notifications/NotificationCenter';
+import {callAddKeyframes} from '../Timeline/call-add-keyframe';
 import {getCallbackTiming} from '../Timeline/callback-keyframes';
 import {EasingEditor} from '../Timeline/EasingEditorModal';
 import {
@@ -92,7 +91,10 @@ export const EasingInspector: React.FC<{
 	const {getDragOverrides, getEffectDragOverrides} = useContext(
 		Internals.VisualModeDragOverridesContext,
 	);
-	const {setPropStatuses} = useContext(Internals.VisualModeSettersContext);
+	const setters = useContext(Internals.VisualModeSettersContext);
+	const {getSnapshot} = useContext(
+		Internals.VisualModePropStatusesSubscriptionContext,
+	);
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const {selectItems} = useTimelineSelection();
 	const parentSelection = useMemo(
@@ -279,32 +281,36 @@ export const EasingInspector: React.FC<{
 				frame: timelinePosition,
 			};
 
-			if (easingUpdate.type === 'sequence') {
-				callAddSequenceKeyframe({
-					fileName: easingUpdate.fileName,
-					nodePath: easingUpdate.nodePath,
-					fieldKey: easingUpdate.fieldKey,
-					sourceFrame,
-					value,
-					schema: easingUpdate.schema,
-					setPropStatuses,
-					clientId: previewServerState.clientId,
-				}).catch(() => undefined);
-			} else {
-				callAddEffectKeyframe({
-					fileName: easingUpdate.fileName,
-					nodePath: easingUpdate.nodePath,
-					effectIndex: easingUpdate.effectIndex,
-					fieldKey: easingUpdate.fieldKey,
-					sourceFrame,
-					value,
-					schema: easingUpdate.schema,
-					setPropStatuses,
-					clientId: previewServerState.clientId,
-				}).catch(() => undefined);
-			}
-
+			const change = {
+				fileName: easingUpdate.fileName,
+				nodePath: easingUpdate.nodePath,
+				fieldKey: easingUpdate.fieldKey,
+				sourceFrame,
+				value,
+				schema: easingUpdate.schema,
+			};
+			const save = callAddKeyframes({
+				sequenceKeyframes: easingUpdate.type === 'sequence' ? [change] : [],
+				effectKeyframes:
+					easingUpdate.type === 'effect'
+						? [{...change, effectIndex: easingUpdate.effectIndex}]
+						: [],
+				setters,
+				getSnapshot,
+				clientId: previewServerState.clientId,
+			});
 			selectItems([keyframeSelection], {reveal: true});
+			const revision = getTimelineSelectionRevision();
+			save.catch((error) => {
+				if (getTimelineSelectionRevision() === revision) {
+					selectItems([selection]);
+				}
+
+				showNotification(
+					`Could not add keyframe: ${error instanceof Error ? error.message : String(error)}`,
+					4000,
+				);
+			});
 		},
 		[
 			canAddKeyframeAtPlayhead,
@@ -312,8 +318,9 @@ export const EasingInspector: React.FC<{
 			easingUpdate,
 			previewServerState,
 			selectItems,
-			selection.nodePathInfo,
-			setPropStatuses,
+			selection,
+			setters,
+			getSnapshot,
 			timelinePosition,
 			track,
 			easingKeyframeDisplayOffset,

@@ -6,7 +6,7 @@ import type {
 	BatchUpdateKeyframeSettingsRequest,
 	BatchUpdateKeyframeSettingsResponse,
 	BatchUpdateSequenceKeyframeSettings,
-	KeyframeSettings,
+	KeyframeMutationResult,
 } from '@remotion/studio-shared';
 import {
 	updateEffectKeyframes,
@@ -21,6 +21,10 @@ import {
 	suppressUndoStackInvalidation,
 } from '../undo-stack';
 import {suppressBundlerUpdateForFile} from '../watch-ignore-next-change';
+import {
+	getKeyframeMutationResults,
+	type KeyframeMutationTarget,
+} from './get-keyframe-mutation-results';
 import {logEffectUpdate} from './log-updates/log-effect-update';
 import {logUpdate} from './log-updates/log-update';
 import {withSourceFileWriteQueue} from './source-file-write-queue';
@@ -76,20 +80,6 @@ const groupBy = <T>(items: T[], getKey: (item: T) => string): T[][] => {
 	return [...groups.values()];
 };
 
-const toOperation = (settings: KeyframeSettings) =>
-	settings.type === 'settings'
-		? {
-				type: 'settings' as const,
-				clamping: settings.clamping,
-				posterize: settings.posterize,
-				output: settings.output,
-			}
-		: {
-				type: 'easing' as const,
-				segmentIndex: settings.segmentIndex,
-				easing: settings.easing,
-			};
-
 export const batchUpdateKeyframeSettings = ({
 	sequenceKeyframes,
 	effectKeyframes,
@@ -99,7 +89,7 @@ export const batchUpdateKeyframeSettings = ({
 }: BatchUpdateKeyframeSettingsRequest & {
 	remotionRoot: string;
 	logLevel: LogLevel;
-}): void => {
+}): BatchUpdateKeyframeSettingsResponse => {
 	const totalUpdates = sequenceKeyframes.length + effectKeyframes.length;
 	if (totalUpdates === 0) {
 		throw new Error('No keyframe settings updates were specified');
@@ -135,12 +125,14 @@ export const batchUpdateKeyframeSettings = ({
 	}
 
 	const snapshots: UndoSnapshot[] = [];
+	const resultsByFile = new Map<string, KeyframeMutationResult[]>();
 	const sequenceLogs: SequenceLog[] = [];
 	const effectLogs: EffectLog[] = [];
 	for (const [absolutePath, group] of fileGroups) {
 		const fileContents = readFileSync(absolutePath, 'utf-8');
 		let output = fileContents;
 		let firstLogLine = Number.POSITIVE_INFINITY;
+		const targets: KeyframeMutationTarget[] = [];
 
 		for (const updates of groupBy(group.sequenceKeyframes, (update) =>
 			JSON.stringify(update.nodePath.nodePath),
@@ -153,10 +145,19 @@ export const batchUpdateKeyframeSettings = ({
 				videoConfigValues: firstUpdate.nodePath.videoConfigValues,
 				updates: updates.map((update) => ({
 					key: update.key,
-					operation: toOperation(update.settings),
+					operation: update.settings,
 				})),
 			});
 			output = result.output;
+			targets.push({
+				nodePath: {
+					...firstUpdate.nodePath,
+					absolutePath,
+					nodePath: result.updatedNode.nodePath,
+				},
+				effectIndex: null,
+				keys: [...new Set(updates.map((update) => update.key))],
+			});
 			firstLogLine = Math.min(firstLogLine, result.logLine);
 
 			for (const [index, update] of updates.entries()) {
@@ -187,10 +188,19 @@ export const batchUpdateKeyframeSettings = ({
 				videoConfigValues: firstUpdate.sequenceNodePath.videoConfigValues,
 				updates: updates.map((update) => ({
 					key: update.key,
-					operation: toOperation(update.settings),
+					operation: update.settings,
 				})),
 			});
 			output = result.output;
+			targets.push({
+				nodePath: {
+					...firstUpdate.sequenceNodePath,
+					absolutePath,
+					nodePath: result.updatedEffect.nodePath,
+				},
+				effectIndex: firstUpdate.effectIndex,
+				keys: [...new Set(updates.map((update) => update.key))],
+			});
 			firstLogLine = Math.min(firstLogLine, result.logLine);
 
 			for (const [index, update] of updates.entries()) {
@@ -205,6 +215,11 @@ export const batchUpdateKeyframeSettings = ({
 				});
 			}
 		}
+
+		resultsByFile.set(
+			absolutePath,
+			getKeyframeMutationResults({fileContents: output, targets}),
+		);
 
 		snapshots.push({
 			filePath: absolutePath,
@@ -236,15 +251,19 @@ export const batchUpdateKeyframeSettings = ({
 		undoRedoNavigation: null,
 	});
 
+	const results: KeyframeMutationResult[] = [];
 	for (const snapshot of snapshots) {
 		suppressUndoStackInvalidation(snapshot.filePath);
 		suppressBundlerUpdateForFile(snapshot.filePath);
-		writeFileAndNotifyFileWatchers({
+		const sourceVersion = writeFileAndNotifyFileWatchers({
 			file: snapshot.filePath,
 			content: snapshot.newContents,
 			originatorClientId: clientId,
 			metadata: null,
 		});
+		for (const result of resultsByFile.get(snapshot.filePath) ?? []) {
+			results.push({...result, sourceVersion});
+		}
 	}
 
 	for (const log of sequenceLogs) {
@@ -268,6 +287,7 @@ export const batchUpdateKeyframeSettings = ({
 	}
 
 	printUndoHint(logLevel);
+	return {success: true, results};
 };
 
 export const batchUpdateKeyframeSettingsHandler: ApiHandler<
@@ -280,11 +300,9 @@ export const batchUpdateKeyframeSettingsHandler: ApiHandler<
 			`[batch-update-keyframe-settings] Received ${input.sequenceKeyframes.length + input.effectKeyframes.length} update(s)`,
 		);
 
-		batchUpdateKeyframeSettings({
+		return batchUpdateKeyframeSettings({
 			...input,
 			remotionRoot,
 			logLevel,
 		});
-
-		return {success: true};
 	});

@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import {expect, test} from '@playwright/test';
+import {expect, test, type Page} from '@playwright/test';
 import {EXPANDED_SIDEBAR_STATE, STUDIO_URL, exampleDir} from './constants.mts';
 import {startStudio, stopStudio} from './studio-server.mts';
 
@@ -13,6 +13,14 @@ test.beforeEach(async () => {
 test.afterEach(async () => {
 	await stopStudio();
 });
+
+const pauseWrite = () => {
+	let resume!: () => void;
+	const gate = new Promise<void>((resolve) => {
+		resume = resolve;
+	});
+	return {gate, resume};
+};
 
 test('retimed nested sequences preserve local frames when trimming, moving, and editing keyframes', async ({
 	page,
@@ -147,10 +155,7 @@ test('speed and pitch use callback frames, recover from a failed write and survi
 
 		const newKeyframe = button('Select keyframe at frame 45');
 		const endpoint = '**/api/add-keyframes';
-		let resume: () => void = () => undefined;
-		const gate = new Promise<void>((resolve) => {
-			resume = resolve;
-		});
+		const {gate, resume} = pauseWrite();
 		await page.route(
 			endpoint,
 			async (route) => {
@@ -186,6 +191,144 @@ test('speed and pitch use callback frames, recover from a failed write and survi
 		await expect(newKeyframe).toHaveCount(1);
 		expect(read()).not.toContain('useCurrentFrame');
 	} finally {
+		fs.writeFileSync(fixture, original);
+	}
+});
+
+const openSpeedEasing = async (page: Page) => {
+	await page.goto(`${STUDIO_URL}/speed-ramp`);
+	const timeline = page.getByRole('region', {name: 'Timeline'});
+	const expand = timeline.getByRole('button', {
+		name: 'Expand track properties',
+		exact: true,
+	});
+	await expect(expand).toHaveCount(2, {timeout: 30_000});
+	await expand.first().click();
+	await page.keyboard.press('g');
+	const input = page.locator('input:focus');
+	await input.fill('15');
+	await input.press('Enter');
+	await timeline
+		.getByRole('button', {name: 'Select easing from frame 0 to 30'})
+		.click();
+	const bezier = page.getByLabel('Bézier curve editor');
+	await expect(bezier).toBeVisible();
+	return {bezier, timeline};
+};
+
+test('a failed speed easing edit restores the curve and slower saves preserve newer edits', async ({
+	page,
+}) => {
+	const fixture = path.join(exampleDir, 'src', 'AudioTesting', 'SpeedRamp.tsx');
+	const read = () => fs.readFileSync(fixture, 'utf-8');
+	const original = read();
+	const writes = [pauseWrite(), pauseWrite(), pauseWrite()];
+	let started = 0;
+	try {
+		const {bezier} = await openSpeedEasing(page);
+		await page.route(
+			'**/api/batch-update-keyframe-settings',
+			async (route) => {
+				const index = started++;
+				await writes[index].gate;
+				if (index === 0) {
+					await route.fulfill({
+						json: {success: false, error: 'Cannot save speed curve'},
+					});
+				} else {
+					await route.continue();
+				}
+			},
+			{times: writes.length},
+		);
+		const spring = page.getByRole('button', {name: 'Spring', exact: true});
+		await spring.click();
+		await expect(page.getByLabel('Spring easing curve')).toBeVisible();
+		writes[0].resume();
+		await expect(
+			page.getByText(
+				/Could not update keyframe settings.*Cannot save speed curve/,
+			),
+		).toBeVisible();
+		await expect(bezier).toBeVisible();
+		expect(read()).toBe(original);
+
+		await spring.click();
+		await expect(page.getByLabel('Spring easing curve')).toBeVisible();
+		await page.getByRole('button', {name: 'Hold', exact: true}).click();
+		const hold = page.getByLabel('Hold easing curve');
+		await expect(hold).toBeVisible();
+		expect(read()).toBe(original);
+		writes[1].resume();
+		await expect.poll(() => started).toBe(3);
+		const springSource = /playbackRate=\{[^}]*easing:\s*\[Easing\.spring\(/;
+		expect(read()).toMatch(springSource);
+		await expect(hold).toBeVisible();
+		writes[2].resume();
+		await expect
+			.poll(read)
+			.toMatch(/playbackRate=\{[^}]*easing:\s*\[Easing\.step1/);
+		await page.keyboard.press('ControlOrMeta+z');
+		await expect.poll(read).toMatch(springSource);
+		await expect(page.getByLabel('Spring easing curve')).toBeVisible();
+		await page.keyboard.press('ControlOrMeta+z');
+		await expect.poll(read).toBe(original);
+		await expect(bezier).toBeVisible();
+	} finally {
+		for (const write of writes) write.resume();
+		fs.writeFileSync(fixture, original);
+	}
+});
+
+test('a keyframe inserted from the speed curve restores the selection on failure and follows undo', async ({
+	page,
+}) => {
+	const fixture = path.join(exampleDir, 'src', 'AudioTesting', 'SpeedRamp.tsx');
+	const read = () => fs.readFileSync(fixture, 'utf-8');
+	const original = read();
+	const {gate, resume} = pauseWrite();
+	try {
+		const {bezier, timeline} = await openSpeedEasing(page);
+		const insert = page.getByRole('button', {name: /Add keyframe at /});
+		const keyframe = timeline.getByRole('button', {
+			name: 'Select keyframe at frame 15',
+			exact: true,
+		});
+		const remove = page.getByText('Remove keyframe', {exact: true});
+		await page.route(
+			'**/api/add-keyframes',
+			async (route) => {
+				await gate;
+				await route.fulfill({
+					json: {success: false, error: 'Cannot insert speed keyframe'},
+				});
+			},
+			{times: 1},
+		);
+		await insert.click();
+		await expect(keyframe).toHaveCount(1);
+		await expect(remove).toBeVisible();
+		expect(read()).toBe(original);
+		resume();
+		await expect(
+			page.getByText(/Could not add keyframe.*Cannot insert speed keyframe/),
+		).toBeVisible();
+		await expect(keyframe).toHaveCount(0);
+		await expect(bezier).toBeVisible();
+		await insert.click();
+		const inserted =
+			/interpolate\(\s*f,\s*\[0, 15, 30, 60, 89\],\s*\[0\.5, 1\.25, 2, 0\.25, 1\]/;
+		await expect.poll(read).toMatch(inserted);
+		await expect(keyframe).toHaveCount(1);
+		await page.keyboard.press('ControlOrMeta+z');
+		await expect.poll(read).toBe(original);
+		await expect(keyframe).toHaveCount(0);
+		await expect(remove).toHaveCount(0);
+		await page.keyboard.press('ControlOrMeta+Shift+z');
+		await expect.poll(read).toMatch(inserted);
+		await expect(keyframe).toHaveCount(1);
+	} finally {
+		resume();
 		fs.writeFileSync(fixture, original);
 	}
 });

@@ -47,6 +47,7 @@ import {parseKeyframeFieldFromNodePath} from '../Timeline/parse-keyframe-field-f
 import {TimelineEffectPropValue} from '../Timeline/TimelineEffectPropItem';
 import {
 	getTimelineSelectionFromNodePathInfo,
+	getTimelineSelectionKey,
 	useTimelineSelection,
 	useCurrentTimelineSelectionStateAsRef,
 	type TimelineSelection,
@@ -325,6 +326,29 @@ export const KeyframeInspector: React.FC<{
 		track,
 	]);
 
+	const missingKeyframe =
+		details !== null &&
+		!details.propStatus.keyframes.some(
+			(point) => point.frame === details.sourceFrame,
+		);
+	useEffect(() => {
+		// Undo or a source edit can remove a selected point while leaving the curve.
+		if (!missingKeyframe || parentSelection === null) return;
+		const current = currentSelection.current.selectedItems;
+		if (
+			current.length === 1 &&
+			getTimelineSelectionKey(current[0]) === getTimelineSelectionKey(selection)
+		) {
+			selectItems([parentSelection]);
+		}
+	}, [
+		currentSelection,
+		missingKeyframe,
+		parentSelection,
+		selectItems,
+		selection,
+	]);
+
 	const cancelFrameEdit = useCallback(() => {
 		frameEditRevision.current++;
 		unstable_batchedUpdates(() => {
@@ -596,7 +620,7 @@ export const KeyframeInspector: React.FC<{
 		],
 	);
 
-	if (details === null || track === null) {
+	if (details === null || track === null || missingKeyframe) {
 		return <InspectorMessage>Keyframe unavailable</InspectorMessage>;
 	}
 
