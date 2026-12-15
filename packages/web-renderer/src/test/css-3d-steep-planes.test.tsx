@@ -228,6 +228,15 @@ const fractionalTilt = {
 	id: 'fractional-tilt',
 };
 
+const motionPathCard = {
+	...makeTiltedCard('rotateX(30deg) rotateY(45deg)', {
+		offsetPath: 'path("M 240 180 H 340")',
+		offsetRotate: '0deg',
+		offsetDistance: '0.375px',
+	}),
+	id: 'motion-path-card',
+};
+
 const centeredCards = [true, false].map((individual) => ({
 	...makeTiltedCard(
 		(individual ? '' : 'translate(-50%, -50%) ') +
@@ -392,6 +401,7 @@ test(
 				? [
 						compoundTilt,
 						fractionalTilt,
+						motionPathCard,
 						translatedPerspective,
 						...centeredCards,
 					]
@@ -421,6 +431,7 @@ test(
 				clippedTunnels.some((tunnel) => tunnel === composition) ||
 				composition === compoundTilt ||
 				composition === fractionalTilt ||
+				composition === motionPathCard ||
 				centeredCards.some((card) => card === composition) ||
 				composition === tiltedCard ||
 				composition === steepPlaneAtOrigin ||

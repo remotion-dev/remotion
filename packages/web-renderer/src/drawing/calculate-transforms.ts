@@ -93,6 +93,7 @@ type Transform = {
 type TransformStyle = Pick<
 	CSSStyleDeclaration,
 	| 'display'
+	| 'offsetPath'
 	| 'rotate'
 	| 'scale'
 	| 'transform'
@@ -159,6 +160,7 @@ const snapshotTransformStyle = (
 ): TransformStyle => {
 	return {
 		display: computedStyle.display,
+		offsetPath: computedStyle.offsetPath,
 		insets: contentInsets(computedStyle),
 		rotate: computedStyle.rotate,
 		scale: computedStyle.scale,
@@ -383,6 +385,7 @@ export const calculateTransforms = ({
 
 	let opacity = 1;
 	let hasCssTransform = false;
+	let hasMotionPath = false;
 	let elementComputedStyle: CSSStyleDeclaration | null = null;
 	let maskImageInfo: MaskImageInfo | null = null;
 	let svgClip: ReturnType<typeof getSvgClipForPrecompositing> = null;
@@ -524,6 +527,9 @@ export const calculateTransforms = ({
 			inheritsPerspective &&= transformStyle.preserves3d;
 		}
 
+		hasMotionPath ||= Boolean(
+			transformStyle.offsetPath && transformStyle.offsetPath !== 'none',
+		);
 		const translateZ = getIndividualTranslateZ(transformStyle.translate);
 		const transformable = canApplyCssTransforms({
 			computedStyle: transformStyle,
@@ -673,6 +679,9 @@ export const calculateTransforms = ({
 	return {
 		dimensions,
 		getProjectedFillGeometry: () =>
+			// Motion paths remain in the measured bounds, even on ancestors
+			// without a transform matrix. Snapping would quantize their motion.
+			!hasMotionPath &&
 			transforms.some(({boundingClientRect, translate, unresolved, insets}) => {
 				if (unresolved || translate || insets) return true;
 				const {x, y, width, height} = boundingClientRect!;
