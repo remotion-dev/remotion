@@ -42,8 +42,8 @@ export const isFlexOrGridContainer = (element: Element | null) => {
 	return false;
 };
 
-// Chromium keeps a fade in its own layer during a fully opaque stretch
-// of the active interval. A CSS fade past its end can paint in flow,
+// Chromium keeps a fade in its own layer during the initial delay
+// and fully opaque stretches of the active interval. A CSS fade past its end can paint in flow,
 // while a paused script effect with forwards fill still contributes.
 const hasOpacityAnimation = (element: Element) => {
 	return element.getAnimations().some((animation) => {
@@ -62,16 +62,15 @@ const hasOpacityAnimation = (element: Element) => {
 			endTime,
 		} = effect.getComputedTiming();
 		if (
-			progress === null ||
 			typeof localTime !== 'number' ||
 			typeof activeDuration !== 'number' ||
 			typeof endTime !== 'number'
 		)
 			return false;
 		return (
-			(!(animation instanceof CSSAnimation) ||
-				(localTime >= delay &&
-					localTime < Math.min(endTime, delay + activeDuration))) &&
+			(animation instanceof CSSAnimation
+				? localTime < Math.min(endTime, delay + activeDuration)
+				: progress !== null) &&
 			effect.getKeyframes().some((keyframe) => 'opacity' in keyframe)
 		);
 	});

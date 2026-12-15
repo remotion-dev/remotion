@@ -335,9 +335,12 @@ const MixedLayers = () => {
 						...caption,
 						position: 'static',
 						marginTop: -80,
-						animation: frame
-							? 'caption-fade 1s -.5s paused forwards'
-							: 'caption-fade 1s -2s paused forwards',
+						animation: [
+							'caption-fade 1s -2s paused forwards',
+							'caption-fade 1s -.5s paused forwards',
+							'caption-out 1s 1s paused backwards',
+							'caption-out 1s 1s paused none',
+						][frame],
 					}}
 				/>
 			</>
@@ -493,7 +496,9 @@ const MixedLayers = () => {
 	return (
 		<AbsoluteFill style={{backgroundColor: 'white'}}>
 			<style>
-				{'@keyframes caption-fade { from {opacity:0} 40%,to {opacity:1} }'}
+				{
+					'@keyframes caption-out { from {opacity:1} to {opacity:0} } @keyframes caption-fade { from {opacity:0} 40%,to {opacity:1} }'
+				}
 			</style>
 			{Object.entries(scenes).map(([id, children], i) => (
 				<div
@@ -532,5 +537,5 @@ export const mixedLayers = {
 	width: 840,
 	height: 390,
 	fps: 30,
-	durationInFrames: 2,
+	durationInFrames: 4,
 } as const;

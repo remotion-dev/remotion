@@ -55,6 +55,7 @@ test('paints captions above in-flow images and respects negative and grid layers
 		).blob({format: 'png'});
 		expect(
 			(await compareNativePixels(reference, actual)).mismatchedPixels,
+			'frame ' + frame,
 		).toBe(0);
 	}
 });
