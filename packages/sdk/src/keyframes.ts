@@ -7,17 +7,13 @@ import type {
 	InterpolateOutputOption,
 } from 'remotion';
 import {Internals} from 'remotion';
-import {
-	getCallbackTiming,
-	getStaticCallbackStatus,
-} from './callback-keyframe-ranges';
 import type {
 	SequenceNodePathInfo,
 	EditorLayer,
 } from './get-timeline-sequence-sort-key';
 import {
 	getKeyframeDisplayOffset,
-	getCallbackKeyframeDisplayFrame,
+	getKeyframeDisplayFrameInRange,
 	getKeyframePlaybackRate,
 	getKeyframeSourceFrame,
 	getTimelineKeyframes,
@@ -28,6 +24,12 @@ import {
 	getPreviousKeyframeDisplayFrame,
 	hasKeyframeAtSourceFrame,
 } from './keyframe-navigation';
+import {
+	getLayerKeyframeTiming,
+	getKeyframeRanges,
+	withKeyframeTiming,
+	getStaticCallbackStatus,
+} from './keyframe-ranges';
 import {
 	getEditorKeyframeValueAtSourceFrame,
 	getEditorKeyframeValueToAdd,
@@ -40,21 +42,13 @@ export type EditorKeyframeTrack =
 	| EditorLayer
 	| Pick<EditorLayer, 'keyframeDisplayOffset' | 'keyframePlaybackRate'>;
 
-export const withCallbackClock = <T extends CanUpdateSequencePropStatus | null>(
+export const withTrackTiming = <T extends CanUpdateSequencePropStatus | null>(
 	track: EditorKeyframeTrack,
 	status: T,
-): T => {
-	if (
-		status?.status !== 'keyframed' ||
-		status.keyframeSyntax !== 'frame-callback' ||
-		!('sequence' in track)
-	)
-		return status;
-	const ranges = getCallbackTiming(track.sequence);
-	return ranges && getCallbackTiming(status) !== ranges
-		? {...status, callbackKeyframeRanges: ranges}
+): T =>
+	'sequence' in track
+		? withKeyframeTiming(status, getLayerKeyframeTiming(track.sequence))
 		: status;
-};
 
 /** A keyframe of a prop, positioned in composition frames. */
 export type EditorKeyframe = {
@@ -127,7 +121,7 @@ export const getEditorKeyframes = ({
 	readonly propStatus: CanUpdateSequencePropStatus | null;
 }): EditorKeyframe[] => {
 	return getTimelineKeyframes(
-		withCallbackClock(track, propStatus),
+		withTrackTiming(track, propStatus),
 		track.keyframeDisplayOffset,
 		track.keyframePlaybackRate,
 	);
@@ -146,6 +140,14 @@ export const getEditorKeyframeSourceFrame = ({
 	readonly propStatus: CanUpdateSequencePropStatus | null;
 	readonly frame: number;
 }): number => {
+	if (
+		!propStatus &&
+		'sequence' in track &&
+		track.sequence.timelineClock?.parent
+	) {
+		return track.sequence.timelineClock.parent.toLocal(frame);
+	}
+
 	return getKeyframeSourceFrame({
 		displayFrame: frame,
 		keyframeDisplayOffset: getKeyframeDisplayOffset({
@@ -154,7 +156,7 @@ export const getEditorKeyframeSourceFrame = ({
 			keyframePlaybackRate: track.keyframePlaybackRate,
 		}),
 		keyframePlaybackRate: track.keyframePlaybackRate,
-		propStatus: withCallbackClock(track, propStatus),
+		propStatus: withTrackTiming(track, propStatus),
 	});
 };
 
@@ -168,11 +170,19 @@ export const getEditorKeyframeDisplayFrame = ({
 	readonly propStatus: CanUpdateSequencePropStatus | null;
 	readonly sourceFrame: number;
 }): number => {
-	const mounted = withCallbackClock(track, propStatus);
-	const timing = getCallbackTiming(mounted);
+	if (
+		!propStatus &&
+		'sequence' in track &&
+		track.sequence.timelineClock?.parent
+	) {
+		return track.sequence.timelineClock.parent.toComposition(sourceFrame);
+	}
+
+	const mounted = withTrackTiming(track, propStatus);
+	const timing = getKeyframeRanges(mounted);
 	if (timing) {
 		for (const range of timing()) {
-			const frame = getCallbackKeyframeDisplayFrame(range, sourceFrame);
+			const frame = getKeyframeDisplayFrameInRange(range, sourceFrame);
 			if (frame !== null) return frame;
 		}
 
@@ -348,7 +358,7 @@ export const getEditorKeyframeToggle = ({
 		field?.type === 'number' &&
 		field.keyframeSyntax === 'frame-callback' &&
 		'sequence' in track
-			? getCallbackTiming(track.sequence)
+			? getLayerKeyframeTiming(track.sequence)?.callback
 			: null;
 	const propStatus =
 		timing && sourceStatus.status === 'static'

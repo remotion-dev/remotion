@@ -3,6 +3,7 @@ import React from 'react';
 import {
 	AbsoluteFill,
 	interpolate,
+	Marker,
 	Sequence,
 	staticFile,
 	useCurrentFrame,
@@ -51,6 +52,9 @@ export const SequenceSpeedRampE2e: React.FC = () => (
 		durationInFrames={110}
 		playbackRate={(f) => (f < 20 ? 1 : 2)}
 	>
+		<Marker from={10} durationInFrames={31}>
+			Cut range
+		</Marker>
 		<Sequence
 			name="Ramped child"
 			from={20}

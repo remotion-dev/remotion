@@ -17,11 +17,11 @@ import type {
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import {callBatchUpdateKeyframeSettings} from './call-update-keyframe-settings';
-import {getCallbackTiming} from './callback-keyframes';
-import {getStudioSequencePropStatus} from './callback-keyframes';
 import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
 import type {KeyframePreviewContext} from './preview-keyframe-changes';
+import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
+import {getStudioSequencePropStatus} from './sequence-keyframe-timing';
 import type {
 	TimelineEasingSelection,
 	TimelineSelection,
@@ -98,7 +98,7 @@ export const getSelectedEasingUpdate = ({
 			propStatuses,
 			nodePath,
 			field.fieldKey,
-			getCallbackTiming(sequence),
+			getLayerKeyframeTiming(sequence),
 		);
 		if (
 			sequencePropStatus?.status !== 'keyframed' ||

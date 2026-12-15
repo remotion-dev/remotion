@@ -394,6 +394,44 @@ test('resizing and moving a ramped child uses the speed on both sides of the dra
 	}
 });
 
+test('a range marker stops on the last visible frame of its ramped parent', async ({
+	page,
+}) => {
+	const fixture = path.join(exampleDir, 'src', 'SequencePlaybackRateE2e.tsx');
+	const read = () => fs.readFileSync(fixture, 'utf-8');
+	const original = read();
+	try {
+		await page.goto(`${STUDIO_URL}/nested-speed-ramps`);
+		const end = page.getByRole('button', {
+			name: 'Select marker Cut range end at 00:01.10',
+		});
+		await expect(end).toBeVisible({timeout: 30_000});
+		const box = await end.boundingBox();
+		if (!box) throw new Error('Expected the end of the range');
+		const {width} = page.viewportSize()!;
+		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(width - 1, box.y + box.height / 2, {steps: 8});
+		await page.mouse.up();
+
+		// The parent ends at frame 75. Frame 74 maps to source frame 108,
+		// so the marker covers the 99 frames from 10 through 108.
+		await expect
+			.poll(read)
+			.toMatch(/<Marker\s+from=\{10\}\s+durationInFrames=\{99\}/);
+		await expect(
+			page.getByRole('button', {
+				name: 'Select marker Cut range end at 00:02.14',
+			}),
+		).toBeVisible();
+		await page.keyboard.press('ControlOrMeta+z');
+		await expect.poll(read).toBe(original);
+		await expect(end).toBeVisible();
+	} finally {
+		if (read() !== original) fs.writeFileSync(fixture, original);
+	}
+});
+
 test('a continuous waveform stays visible at every reset of a ramped parent loop', async ({
 	page,
 }) => {

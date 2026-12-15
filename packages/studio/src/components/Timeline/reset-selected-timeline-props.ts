@@ -12,15 +12,15 @@ import {
 	getProjectedEffectPropStatuses,
 	projectEffectPropStatuses,
 } from '../../helpers/optimistic-effect-projection';
-import {
-	getStudioSequencePropStatus,
-	getCallbackTiming,
-} from './callback-keyframes';
 import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {getSequencePropResetChanges} from './get-sequence-prop-reset-changes';
 import {saveMultipleEffectProps} from './save-effect-prop';
 import type {SetPropStatuses} from './save-sequence-prop';
 import {saveSequenceProps} from './save-sequence-prop';
+import {
+	getStudioSequencePropStatus,
+	getLayerKeyframeTiming,
+} from './sequence-keyframe-timing';
 import type {TimelineSelection} from './TimelineSelection';
 
 type SequencePropResetTarget = {
@@ -194,7 +194,7 @@ export const getTimelinePropResetTargets = ({
 				propStatuses,
 				nodePath,
 				selection.key,
-				getCallbackTiming(sequence),
+				getLayerKeyframeTiming(sequence),
 			);
 			if (
 				!isVisibleFieldSchema(sequenceFieldSchema) ||

@@ -15,9 +15,9 @@ import {SplitIcon} from '../../icons/split';
 import {InspectorInfoHeader} from '../InspectorInfoHeader';
 import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from '../InspectorPanelLayout';
 import {COMPACT_CONTROL_ROW_HEIGHT} from '../layout';
-import {getCallbackTiming} from '../Timeline/callback-keyframes';
 import {getCurrentFrame} from '../Timeline/imperative-state';
 import {useAreSequencesSplitting} from '../Timeline/pending-sequence-splits';
+import {getLayerKeyframeTiming} from '../Timeline/sequence-keyframe-timing';
 import {
 	canSplitTimelineSequences,
 	splitSelectedTimelineItems,
@@ -127,7 +127,7 @@ export const MultiSequenceInspector: React.FC<{
 			result.push({
 				nodePath: track.nodePathInfo.sequenceSubscriptionKey,
 				controls: track.sequence.controls,
-				callbackKeyframeRanges: getCallbackTiming(track.sequence),
+				keyframeTiming: getLayerKeyframeTiming(track.sequence),
 			});
 		}
 

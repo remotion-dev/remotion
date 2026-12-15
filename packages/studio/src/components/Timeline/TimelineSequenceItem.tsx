@@ -84,7 +84,6 @@ import {useAddEffect} from '../use-add-effect';
 import {canApplyEffects} from '../use-prepare-html-in-canvas-wrap';
 import {useSelectAsset} from '../use-select-asset';
 import {useSelectEffects} from '../use-select-effects';
-import {getCallbackTiming} from './callback-keyframes';
 import {disableSequenceInteractivity} from './disable-sequence-interactivity';
 import {duplicateSequencesFromSource} from './duplicate-selected-timeline-item';
 import {
@@ -97,6 +96,7 @@ import {getSequencesContextForAgents} from './get-sequences-context-for-agents';
 import {getCurrentFrame} from './imperative-state';
 import {isSequenceSplitPending} from './pending-sequence-splits';
 import {saveSequenceProps} from './save-sequence-prop';
+import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
 import {
 	canSplitTimelineSequences,
 	splitSelectedTimelineItems,
@@ -267,7 +267,8 @@ const TimelineSequenceLabel = React.memo(
 		first.onCancelEditing === second.onCancelEditing &&
 		first.onSaveName === second.onSaveName &&
 		first.numberOfHiddenDuplicates === second.numberOfHiddenDuplicates &&
-		getCallbackTiming(first.sequence) === getCallbackTiming(second.sequence) &&
+		getLayerKeyframeTiming(first.sequence) ===
+			getLayerKeyframeTiming(second.sequence) &&
 		first.sequence.controls?.schema === second.sequence.controls?.schema &&
 		first.sequence.controls?.runtimeValues ===
 			second.sequence.controls?.runtimeValues &&

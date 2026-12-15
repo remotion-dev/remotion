@@ -12,11 +12,11 @@ import type {
 } from '../../helpers/timeline-layout';
 import {ContextMenu} from '../ContextMenu';
 import {showNotification} from '../Notifications/NotificationCenter';
+import {saveSequencePropsWithResult} from '../Timeline/save-sequence-prop';
 import {
 	getStudioSequencePropStatus,
-	type CallbackKeyframeRanges,
-} from '../Timeline/callback-keyframes';
-import {saveSequencePropsWithResult} from '../Timeline/save-sequence-prop';
+	type LayerKeyframeTiming,
+} from '../Timeline/sequence-keyframe-timing';
 import {TimelineExpandArrowSpacer} from '../Timeline/TimelineExpandArrowButton';
 import {TimelineFieldRowContent} from '../Timeline/TimelineFieldRowContent';
 import {TimelineLayerEyeSpacer} from '../Timeline/TimelineLayerEye';
@@ -34,7 +34,7 @@ import {MultiSequenceNumberField} from './MultiSequenceNumberField';
 export type MultiSequenceTarget = {
 	readonly nodePath: SequencePropsSubscriptionKey;
 	readonly controls: NonNullable<TSequence['controls']>;
-	readonly callbackKeyframeRanges: CallbackKeyframeRanges | null;
+	readonly keyframeTiming: LayerKeyframeTiming | null;
 };
 
 export const MultiSequenceField: React.FC<{
@@ -59,7 +59,7 @@ export const MultiSequenceField: React.FC<{
 			propStatuses,
 			target.nodePath,
 			field.key,
-			target.callbackKeyframeRanges,
+			target.keyframeTiming,
 		),
 	);
 	const inherited = statuses.map(

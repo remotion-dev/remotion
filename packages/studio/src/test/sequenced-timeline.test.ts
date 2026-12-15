@@ -174,7 +174,7 @@ test('Should calculate sequences correctly', () => {
 			parentVisibleEnd: 486,
 			sequence: {
 				type: 'video',
-				callbackKeyframeRanges: expect.any(Function),
+				keyframeTiming: {callback: expect.any(Function), expression: null},
 				src: 'http://localhost:5000/codep1-2.mp4',
 				id: '0.640722264073593',
 				duration: 486,
@@ -247,7 +247,7 @@ test('Should calculate sequences correctly', () => {
 			sequence: {
 				loopDisplay: undefined,
 				type: 'video',
-				callbackKeyframeRanges: expect.any(Function),
+				keyframeTiming: {callback: expect.any(Function), expression: null},
 				src: 'http://localhost:5000/screen3.mp4',
 				id: '0.5529201074994525',
 				duration: 486,

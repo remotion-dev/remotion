@@ -1,7 +1,7 @@
 import type {TSequence} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
-import type {getTimelineRanges} from './callback-keyframe-ranges';
 import type {EditorLayer} from './get-timeline-sequence-sort-key';
+import type {getTimelineRanges} from './keyframe-ranges';
 
 // The JSX `from` and split positions are expressed on the parent's clock.
 // The child's own playback rate only affects the content after that cut.

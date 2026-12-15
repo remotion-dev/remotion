@@ -4,11 +4,11 @@ import type {
 	TSequence,
 } from 'remotion';
 import {Internals} from 'remotion';
-import {getTimelineRanges} from './callback-keyframe-ranges';
 import type {EditorController} from './editor-controller';
 import {getEditorControllerInternals} from './editor-controller';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import type {EditorHover} from './hover';
+import {getTimelineRanges} from './keyframe-ranges';
 import type {EditorOptimisticValue} from './optimistic-value';
 import {
 	getEditorSelectionItemKey,

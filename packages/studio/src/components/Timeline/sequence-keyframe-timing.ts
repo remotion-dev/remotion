@@ -6,10 +6,14 @@ import {
 	type SequencePropsSubscriptionKey,
 } from 'remotion';
 
-export type CallbackKeyframeRanges = NonNullable<
-	ReturnType<typeof EditorInternals.getCallbackTiming>
+export type LayerKeyframeTiming = NonNullable<
+	ReturnType<typeof EditorInternals.getLayerKeyframeTiming>
 >;
-export const {getCallbackTiming}: typeof EditorInternals = EditorInternals;
+export const {
+	getLayerKeyframeTiming,
+	getKeyframeRanges,
+	withKeyframeTiming,
+}: typeof EditorInternals = EditorInternals;
 
 export const isCallbackKey = (key: string) =>
 	key === 'volume' || key === 'playbackRate' || key === 'toneFrequency';
@@ -18,10 +22,13 @@ export const getStudioSequencePropStatus = (
 	statuses: PropStatuses,
 	path: SequencePropsSubscriptionKey,
 	key: string,
-	timing: CallbackKeyframeRanges | null,
+	timing: LayerKeyframeTiming | null,
 ): CanUpdateSequencePropStatus | null => {
 	if (!timing || !isCallbackKey(key)) {
-		return Internals.getPropStatusesCtx(statuses, path)?.[key] ?? null;
+		return withKeyframeTiming(
+			Internals.getPropStatusesCtx(statuses, path)?.[key] ?? null,
+			timing,
+		);
 	}
 
 	const source = statuses[Internals.makeSequencePropsSubscriptionKey(path)];
@@ -32,19 +39,11 @@ export const getStudioSequencePropStatus = (
 			path.videoConfigValues,
 		)[key] ?? null;
 	if (
-		status?.status === 'keyframed' &&
-		status.keyframeSyntax === 'frame-callback'
-	) {
-		const mounted = {...status, callbackKeyframeRanges: timing};
-		return mounted;
-	}
-
-	if (
 		status?.status === 'static' &&
 		(key === 'playbackRate' || key === 'toneFrequency')
 	) {
-		return EditorInternals.getStaticCallbackStatus(status, timing);
+		return EditorInternals.getStaticCallbackStatus(status, timing.callback);
 	}
 
-	return status;
+	return withKeyframeTiming(status, timing);
 };

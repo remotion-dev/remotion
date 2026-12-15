@@ -62,10 +62,6 @@ import {ContextMenu} from '../ContextMenu';
 import {useSelectComposition} from '../InitialCompositionLoader';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {useSelectAsset} from '../use-select-asset';
-import {
-	getStudioSequencePropStatus,
-	getCallbackTiming,
-} from './callback-keyframes';
 import {disableSequenceInteractivity} from './disable-sequence-interactivity';
 import {duplicateSequencesFromSource} from './duplicate-selected-timeline-item';
 import {getKeyframeTrimConstraints} from './get-keyframe-trim-constraints';
@@ -88,6 +84,10 @@ import {getTimelineVolume} from './get-timeline-volume';
 import {getCurrentFrame} from './imperative-state';
 import {LoopedTimelineIndicator} from './LoopedTimelineIndicators';
 import {isSequenceSplitPending} from './pending-sequence-splits';
+import {
+	getStudioSequencePropStatus,
+	getLayerKeyframeTiming,
+} from './sequence-keyframe-timing';
 import {
 	canSplitTimelineSequences,
 	splitSelectedTimelineItems,
@@ -1386,7 +1386,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			: undefined;
 	}, [propStatuses, nodePath]);
 	const volumeDragOverride = dragOverrides.volume;
-	const callbackKeyframeRanges = getCallbackTiming(s);
+	const keyframeTiming = getLayerKeyframeTiming(s);
 	const waveformVolume = useMemo(() => {
 		if (volumeDragOverride?.type === 'static') {
 			return typeof volumeDragOverride.value === 'number'
@@ -1403,7 +1403,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 					propStatuses,
 					nodePath,
 					'volume',
-					callbackKeyframeRanges,
+					keyframeTiming,
 				)
 			: null;
 		if (volumeStatus?.status === 'static') {
@@ -1413,7 +1413,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 		}
 
 		return volumeStatus?.status === 'keyframed' ? volumeStatus : null;
-	}, [nodePath, propStatuses, volumeDragOverride, callbackKeyframeRanges]);
+	}, [nodePath, propStatuses, volumeDragOverride, keyframeTiming]);
 	const sequenceActions = getEditorSequenceActions({
 		track: {sequence: s, nodePathInfo},
 		propStatuses: propStatusesForOverride ?? null,
@@ -2147,7 +2147,7 @@ const TimelineSequenceLayoutInner: React.FC<{
 	]);
 	const mediaVisible =
 		isMedia && visibleLayout !== null && visibleLayout.media !== null;
-	const callbackKeyframeRanges = getCallbackTiming(s);
+	const keyframeTiming = getLayerKeyframeTiming(s);
 	const timelineVolume = useMemo(() => {
 		if (!mediaVisible) {
 			return {type: 'constant' as const, value: 1};
@@ -2155,7 +2155,7 @@ const TimelineSequenceLayoutInner: React.FC<{
 
 		return getTimelineVolume({
 			volume: waveformVolume,
-			callbackKeyframeRanges,
+			keyframeTiming,
 			displayDurationInFrames,
 			firstDisplayFrame: s.from + (s.loopDisplay?.startOffset ?? 0),
 			keyframeDisplayOffset,
@@ -2168,7 +2168,7 @@ const TimelineSequenceLayoutInner: React.FC<{
 		mediaVisible,
 		s.from,
 		s.loopDisplay?.startOffset,
-		callbackKeyframeRanges,
+		keyframeTiming,
 		waveformVolume,
 	]);
 	const mediaVisualizationStyle = useMemo((): React.CSSProperties => {

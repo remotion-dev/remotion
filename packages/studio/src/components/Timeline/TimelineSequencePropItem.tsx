@@ -30,10 +30,6 @@ import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from '../InspectorPanelLayout';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
-import {
-	getStudioSequencePropStatus,
-	type CallbackKeyframeRanges,
-} from './callback-keyframes';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
 import {getCopyValueMenuItem} from './get-copy-value-menu-item';
 import {getSequencePropResetChanges} from './get-sequence-prop-reset-changes';
@@ -44,6 +40,10 @@ import {
 import {getPropValueAtFrame} from './get-timeline-prop-value';
 import {getCurrentFrame} from './imperative-state';
 import {saveSequencePropsWithResult} from './save-sequence-prop';
+import {
+	getStudioSequencePropStatus,
+	type LayerKeyframeTiming,
+} from './sequence-keyframe-timing';
 import {isTimelineFieldStacked} from './timeline-field-row-layout';
 import {TimelineExpandArrowSpacer} from './TimelineExpandArrowButton';
 import {TimelineFieldLabel} from './TimelineFieldLabel';
@@ -704,7 +704,7 @@ const TimelineComputedSequencePropValue: React.FC<{
 };
 
 export const TimelineSequencePropItem: React.FC<{
-	readonly callbackKeyframeRanges: CallbackKeyframeRanges | null;
+	readonly keyframeTiming: LayerKeyframeTiming | null;
 	readonly field: SchemaFieldInfo;
 	readonly validatedLocation: CodePosition;
 	readonly rowDepth: number;
@@ -716,7 +716,7 @@ export const TimelineSequencePropItem: React.FC<{
 	readonly keyframeControlsMode: TimelineKeyframeControlsMode;
 	readonly runtimeValueStore: RuntimeValueStore | null;
 }> = ({
-	callbackKeyframeRanges,
+	keyframeTiming,
 	field,
 	validatedLocation,
 	rowDepth,
@@ -762,9 +762,9 @@ export const TimelineSequencePropItem: React.FC<{
 				visualModePropStatuses,
 				nodePath,
 				field.key,
-				callbackKeyframeRanges,
+				keyframeTiming,
 			),
-		[visualModePropStatuses, nodePath, field.key, callbackKeyframeRanges],
+		[visualModePropStatuses, nodePath, field.key, keyframeTiming],
 	);
 
 	const dragOverrideValue = useMemo(() => {

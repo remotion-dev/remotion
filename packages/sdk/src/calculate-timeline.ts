@@ -1,9 +1,9 @@
 import type {_InternalTypes, OverrideIdToNodePaths, TSequence} from 'remotion';
-import {getTimelineRanges} from './callback-keyframe-ranges';
 import type {
 	EditorLayer,
 	TimelineLoopDisplay,
 } from './get-timeline-sequence-sort-key';
+import {getTimelineRanges} from './keyframe-ranges';
 import {sortItemsByCommitOrder} from './sort-by-commit-order';
 import {createTimelineClock, createTimelineMapping} from './timeline-clock';
 import {timelineSequenceNodePathToKey} from './timeline-sequence-node-path-to-key';
@@ -341,12 +341,17 @@ const calculateTimelineState = (
 			return ranges;
 		};
 
-		const callbackKeyframeRanges =
+		const keyframeTiming =
+			timing.hasRamp ||
 			sequence.controls?.schema.playbackRate ||
 			sequence.type === 'audio' ||
-			sequence.type === 'video' ||
-			sequence.playbackRateCurve
-				? () => getRanges().callbacks
+			sequence.type === 'video'
+				? {
+						callback: () => getRanges().callbacks,
+						expression: parentTiming?.hasRamp
+							? () => getRanges().expressions
+							: null,
+					}
 				: null;
 		const timelineClock = timing.hasRamp
 			? createTimelineClock({
@@ -363,7 +368,7 @@ const calculateTimelineState = (
 			...(connectedCompositions.length > 0 ? {connectedCompositions} : {}),
 			sequence: {
 				...sequence,
-				...(callbackKeyframeRanges ? {callbackKeyframeRanges} : {}),
+				...(keyframeTiming ? {keyframeTiming} : {}),
 				timelineClock,
 				from: visibleStart,
 				sequencePlaybackRate,

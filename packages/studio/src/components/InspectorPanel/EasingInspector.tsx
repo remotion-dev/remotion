@@ -17,13 +17,13 @@ import {Plus} from '../../icons/plus';
 import {renderFrame} from '../../state/render-frame';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {callAddKeyframes} from '../Timeline/call-add-keyframe';
-import {getCallbackTiming} from '../Timeline/callback-keyframes';
 import {EasingEditor} from '../Timeline/EasingEditorModal';
 import {
 	getKeyframeSourceFrame,
 	getKeyframeLocalFrame,
 	getKeyframeDisplayOffset,
 } from '../Timeline/get-timeline-keyframes';
+import {getKeyframeRanges} from '../Timeline/sequence-keyframe-timing';
 import {
 	getTimelineSelectionFromNodePathInfo,
 	getTimelineSelectionKey,
@@ -197,7 +197,7 @@ export const EasingInspector: React.FC<{
 			return null;
 		}
 
-		if (getCallbackTiming(easingUpdate.propStatus)) return selection;
+		if (getKeyframeRanges(easingUpdate.propStatus)) return selection;
 		return getEasingSelectionFromCurrentKeyframes({
 			keyframeDisplayOffset: track.keyframeDisplayOffset,
 			keyframePlaybackRate: track.keyframePlaybackRate,

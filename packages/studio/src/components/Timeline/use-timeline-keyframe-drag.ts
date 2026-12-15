@@ -27,8 +27,6 @@ import {
 import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {callMoveKeyframes} from './call-move-keyframe';
-import {getCallbackTiming} from './callback-keyframes';
-import {getStudioSequencePropStatus} from './callback-keyframes';
 import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {finishKeyframePreview} from './finish-keyframe-preview';
 import {
@@ -36,6 +34,8 @@ import {
 	getKeyframeSourceFrame,
 } from './get-timeline-keyframes';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
+import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
+import {getStudioSequencePropStatus} from './sequence-keyframe-timing';
 import {
 	getTimelineKeyframeDragKey,
 	useTimelineKeyframeDragState,
@@ -323,7 +323,7 @@ const getTimelineKeyframeDragTarget = ({
 		propStatuses,
 		nodePath,
 		field.fieldKey,
-		getCallbackTiming(sequence),
+		getLayerKeyframeTiming(sequence),
 	);
 	if (sequencePropStatus?.status !== 'keyframed') {
 		return null;

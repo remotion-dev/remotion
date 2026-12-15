@@ -38,14 +38,14 @@ import {
 	type DeleteEffectKeyframeChange,
 	type DeleteSequenceKeyframeChange,
 } from './call-delete-keyframe';
-import {getCallbackTiming} from './callback-keyframes';
-import {getStudioSequencePropStatus} from './callback-keyframes';
 import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {
 	getKeyframeDisplayOffset,
 	getKeyframeSourceFrame,
 } from './get-timeline-keyframes';
 import {getCurrentFrame} from './imperative-state';
+import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
+import {getStudioSequencePropStatus} from './sequence-keyframe-timing';
 import {ensureFrameIsInViewport} from './timeline-scroll-logic';
 import {TimelineKeyframeDiamondIcon} from './TimelineKeyframeDiamondIcon';
 import {useTimelineKeyframeTracksRef} from './TimelineKeyframeTracksContext';
@@ -249,7 +249,7 @@ const resolveKeyframeControlTarget = ({
 			propStatuses,
 			nodePath,
 			fieldNode.field.key,
-			getCallbackTiming(track.sequence),
+			getLayerKeyframeTiming(track.sequence),
 		);
 		if (sequenceSelectedPropStatus === null) {
 			return null;

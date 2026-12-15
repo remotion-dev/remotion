@@ -1,10 +1,14 @@
 import type {CanUpdateSequencePropStatusKeyframed} from 'remotion';
 import {Internals} from 'remotion';
-import type {CallbackKeyframeRanges} from './callback-keyframes';
 import {
 	getKeyframeDisplayOffset,
 	getKeyframePlaybackRate,
 } from './get-timeline-keyframes';
+import {
+	type LayerKeyframeTiming,
+	getKeyframeRanges,
+	withKeyframeTiming,
+} from './sequence-keyframe-timing';
 
 export type TimelineVolume =
 	| {readonly type: 'constant'; readonly value: number}
@@ -19,14 +23,14 @@ export type TimelineVolume =
 
 export const getTimelineVolume = ({
 	volume,
-	callbackKeyframeRanges,
+	keyframeTiming,
 	displayDurationInFrames,
 	firstDisplayFrame,
 	keyframeDisplayOffset,
 	keyframePlaybackRate,
 }: {
 	readonly volume: CanUpdateSequencePropStatusKeyframed | number | null;
-	readonly callbackKeyframeRanges: CallbackKeyframeRanges | null;
+	readonly keyframeTiming: LayerKeyframeTiming | null;
 	readonly displayDurationInFrames: number;
 	readonly firstDisplayFrame: number;
 	readonly keyframeDisplayOffset: number;
@@ -48,9 +52,7 @@ export const getTimelineVolume = ({
 	}
 
 	const ranges =
-		volume.keyframeSyntax === 'frame-callback' && callbackKeyframeRanges
-			? callbackKeyframeRanges()
-			: null;
+		getKeyframeRanges(withKeyframeTiming(volume, keyframeTiming))?.() ?? null;
 	const continuous =
 		ranges?.length === 1 &&
 		ranges[0].rate > 0 &&

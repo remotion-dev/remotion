@@ -330,10 +330,13 @@ const TimelineMarkerFlag = React.memo<{
 										0,
 										Math.ceil(toParentDelta(startClock, -marker.from)),
 									);
-						const lastFrame = Math.min(
-							durationInFrames - 1,
-							marker.track.parentVisibleEnd ?? Infinity,
-						);
+						// Both ends are exclusive. A parent that ends between two
+						// frames still shows its last integer frame.
+						const lastFrame =
+							Math.min(
+								durationInFrames,
+								Math.ceil(marker.track.parentVisibleEnd ?? Infinity),
+							) - 1;
 						const maxLocalDelta =
 							mode === 'start'
 								? marker.durationInFrames - 1

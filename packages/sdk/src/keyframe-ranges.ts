@@ -6,24 +6,73 @@ import type {
 import {NoReactInternals} from 'remotion/no-react';
 
 type FrameRange = {from: number; end: number; source: number; rate: number};
-type CallbackRange = FrameRange & {clockSegment: number};
-export type CallbackKeyframeRanges = () => readonly CallbackRange[];
+type KeyframeRange = FrameRange & {clockSegment: number};
+export type KeyframeRanges = () => readonly KeyframeRange[];
 
-export const getCallbackTiming = (
-	value: CanUpdateSequencePropStatus | TSequence | null,
-): CallbackKeyframeRanges | null =>
-	value && 'callbackKeyframeRanges' in value
-		? (value.callbackKeyframeRanges as CallbackKeyframeRanges)
-		: null;
+export type LayerKeyframeTiming = {
+	readonly callback: KeyframeRanges;
+	readonly expression: KeyframeRanges | null;
+};
+
+export const getLayerKeyframeTiming = (
+	sequence: TSequence | {readonly keyframeTiming: LayerKeyframeTiming} | null,
+): LayerKeyframeTiming | null =>
+	sequence && 'keyframeTiming' in sequence ? sequence.keyframeTiming : null;
+
+export const getKeyframeRanges = (
+	status:
+		| CanUpdateSequencePropStatus
+		| {readonly keyframeRanges: KeyframeRanges}
+		| null,
+): KeyframeRanges | null =>
+	status && 'keyframeRanges' in status ? status.keyframeRanges : null;
 
 // A frame callback provides its own local clock, so adding the first point
 // does not need the outer useCurrentFrame() that canKeyframe guards.
 export const getStaticCallbackStatus = (
 	status: CanUpdateSequencePropStatusStatic,
-	timing: CallbackKeyframeRanges,
+	keyframeRanges: KeyframeRanges,
 ) => {
 	const {canKeyframe: _canKeyframe, ...rest} = status;
-	return {...rest, callbackKeyframeRanges: timing};
+	return {...rest, keyframeRanges};
+};
+
+// A JSX expression sees the enclosing component's frame, before the child
+// applies its own offset, speed, trim or loop. The codemod may have found
+// additional static timing wrappers between that component and the child.
+export const withKeyframeTiming = <
+	T extends CanUpdateSequencePropStatus | null,
+>(
+	status: T,
+	timing: LayerKeyframeTiming | null,
+): T => {
+	if (
+		!timing ||
+		!status ||
+		status.status === 'computed' ||
+		getKeyframeRanges(status)
+	)
+		return status;
+	if (
+		status.status === 'keyframed' &&
+		status.keyframeSyntax === 'frame-callback'
+	) {
+		return {...status, keyframeRanges: timing.callback};
+	}
+
+	const {expression} = timing;
+	if (!expression) return status;
+	const rate = status.keyframePlaybackRateAdjustment ?? 1;
+	const offset = status.keyframeDisplayOffsetAdjustment ?? 0;
+	if (rate === 1 && offset === 0)
+		return {...status, keyframeRanges: expression};
+	const keyframeRanges = () =>
+		expression().map((part) => ({
+			...part,
+			source: part.source * rate - offset,
+			rate: part.rate * rate,
+		}));
+	return {...status, keyframeRanges};
 };
 
 // A parent may visit the same child more than once or change speed while
@@ -74,16 +123,17 @@ export const getTimelineRanges = (
 
 	ancestors.reverse();
 	const media = leaf.type === 'audio' || leaf.type === 'video' ? leaf : null;
-	const callbacks: CallbackRange[] = [];
-	const appendCallback = (range: FrameRange) => {
+	const callbacks: KeyframeRange[] = [];
+	const expressions: KeyframeRange[] = [];
+	const appendKeyframeRange = (ranges: KeyframeRange[], range: FrameRange) => {
 		// A rate change splits the mapping, but easing continues until the
-		// callback clock jumps or the layer disappears.
-		const previous = callbacks.at(-1);
+		// local clock jumps or the layer disappears.
+		const previous = ranges.at(-1);
 		const clockSegment =
 			previous && isContinuous(previous, range)
 				? previous.clockSegment
-				: callbacks.length;
-		appendRange(callbacks, {...range, clockSegment});
+				: ranges.length;
+		appendRange(ranges, {...range, clockSegment});
 	};
 
 	const waveform: FrameRange[] = [];
@@ -98,6 +148,9 @@ export const getTimelineRanges = (
 			loopDuration: 0,
 		},
 	];
+	const parentHasRamp = ancestors.some(
+		(ancestor) => ancestor !== leaf && ancestor.playbackRateCurve,
+	);
 	for (const sequence of ancestors) {
 		const isLeaf = sequence.id === leaf.id;
 		const loop = sequence.loopDisplay;
@@ -118,6 +171,15 @@ export const getTimelineRanges = (
 		const trim = sequence.trimBefore ?? 0;
 		const next: Window[] = [];
 		for (const parent of windows) {
+			if (isLeaf && parentHasRamp) {
+				appendKeyframeRange(expressions, {
+					from: parent.from,
+					end: parent.end,
+					rate: parent.rate,
+					source: parent.source,
+				});
+			}
+
 			const origin = parent.from + (start - parent.source) / parent.rate;
 			const from = Math.max(parent.from, origin);
 			const end = Math.min(parent.end, origin + duration / parent.rate);
@@ -144,7 +206,12 @@ export const getTimelineRanges = (
 					loopDuration: loop ? sourceLength : null,
 					behavior,
 				});
-				appendCallback({from, end, source: callbackFrame, rate: 0});
+				appendKeyframeRange(callbacks, {
+					from,
+					end,
+					source: callbackFrame,
+					rate: 0,
+				});
 				continue;
 			}
 
@@ -162,7 +229,7 @@ export const getTimelineRanges = (
 			});
 			for (const part of segments) {
 				if (isLeaf) {
-					appendCallback({
+					appendKeyframeRange(callbacks, {
 						from: part.from,
 						end: part.end,
 						source: part.callbackFrame,
@@ -201,5 +268,5 @@ export const getTimelineRanges = (
 		windows = next;
 	}
 
-	return {callbacks, waveform};
+	return {callbacks, expressions, waveform};
 };

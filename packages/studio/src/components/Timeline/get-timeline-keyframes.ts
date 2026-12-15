@@ -1,7 +1,7 @@
 import {EditorInternals} from '@remotion/sdk';
 export type {KeyframeSourceFrame} from '@remotion/sdk';
 export const {
-	getCallbackKeyframeAtDisplayFrame,
+	getKeyframeAtDisplayFrameInRanges,
 	getKeyframeSourceFrame,
 	getEasingSegmentIndex,
 	getKeyframeDisplayOffset,

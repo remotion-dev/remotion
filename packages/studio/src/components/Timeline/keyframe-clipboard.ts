@@ -17,16 +17,17 @@ import {
 } from 'remotion';
 import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
-import {
-	getCallbackTiming,
-	getStudioSequencePropStatus,
-} from './callback-keyframes';
 import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {
 	getEasingSegmentIndex,
-	getCallbackKeyframeAtDisplayFrame,
+	getKeyframeAtDisplayFrameInRanges,
 } from './get-timeline-keyframes';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
+import {
+	getLayerKeyframeTiming,
+	getKeyframeRanges,
+	getStudioSequencePropStatus,
+} from './sequence-keyframe-timing';
 import type {TimelineSelection} from './TimelineSelection';
 
 type KeyframeFieldIdentity =
@@ -127,7 +128,7 @@ const resolveKeyframeField = ({
 			propStatuses,
 			nodePath,
 			identity.fieldKey,
-			getCallbackTiming(track.sequence),
+			getLayerKeyframeTiming(track.sequence),
 		);
 		if (!sequencePropStatus || sequencePropStatus.status === 'computed') {
 			return null;
@@ -451,14 +452,14 @@ export const getPasteKeyframeTarget = ({
 		return {type: 'incompatible'};
 	}
 
-	const ranges = getCallbackTiming(resolved.propStatus)?.();
+	const ranges = getKeyframeRanges(resolved.propStatus)?.();
 	const callbackRanges: {startIndex: number; frames: number[]}[] | null = ranges
 		? []
 		: null;
 	if (ranges && callbackRanges && resolved.propStatus.status !== 'computed') {
 		let lastSegment: number | null = null;
 		for (const [index, point] of keyframes.entries()) {
-			const position = getCallbackKeyframeAtDisplayFrame(
+			const position = getKeyframeAtDisplayFrameInRanges(
 				point.displayFrame,
 				ranges,
 				resolved.propStatus,

@@ -5,9 +5,11 @@ export {
 } from './react-commit-adapter';
 export {createTimelineCalculator} from './calculate-timeline';
 export {
-	getCallbackTiming,
+	getLayerKeyframeTiming,
+	getKeyframeRanges,
+	withKeyframeTiming,
 	getStaticCallbackStatus,
-} from './callback-keyframe-ranges';
+} from './keyframe-ranges';
 export {useIsEditorSequenceHovered} from './hover';
 export type {
 	CanvasOutline,
@@ -92,7 +94,7 @@ export {
 	serializeRotationFromEuler,
 } from './rotation-value';
 export {
-	getCallbackKeyframeAtDisplayFrame,
+	getKeyframeAtDisplayFrameInRanges,
 	getKeyframeDisplayOffset,
 	getKeyframeLocalFrame,
 	getKeyframePlaybackRate,

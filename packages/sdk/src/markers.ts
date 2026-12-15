@@ -31,7 +31,10 @@ export const getEditorMarkers = (
 				from: track.cascadedStart,
 				endFrame: Number.isFinite(end)
 					? end
-					: (track.parentVisibleEnd ?? track.cascadedStart),
+					: Math.max(
+							track.cascadedStart,
+							Math.ceil(track.parentVisibleEnd ?? 0) - 1,
+						),
 				durationInFrames: marker.durationInFrames,
 				name: displayName === '' ? null : displayName,
 				children: marker.children,

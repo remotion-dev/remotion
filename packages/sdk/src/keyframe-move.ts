@@ -3,12 +3,12 @@ import {
 	moveKeyframesInPropStatus,
 } from '@remotion/studio-shared';
 import type {CanUpdateSequencePropStatusKeyframed} from 'remotion';
-import {getCallbackTiming} from './callback-keyframe-ranges';
 import {
-	getCallbackKeyframeAtDisplayFrame,
+	getKeyframeAtDisplayFrameInRanges,
 	getKeyframePlaybackRate,
 	resolveKeyframeSourceFrame,
 } from './keyframe-frames';
+import {getKeyframeRanges} from './keyframe-ranges';
 import type {EditorOptimisticValue} from './optimistic-value';
 
 export type EditorKeyframeMove = {
@@ -53,9 +53,9 @@ export const getEditorKeyframeMove = (
 	target: EditorKeyframeMoveTarget,
 	delta: number,
 ): EditorKeyframeMove => {
-	const timing = getCallbackTiming(target.propStatus);
+	const timing = getKeyframeRanges(target.propStatus);
 	const toFrame = timing
-		? (getCallbackKeyframeAtDisplayFrame(
+		? (getKeyframeAtDisplayFrameInRanges(
 				target.displayFrame + delta,
 				timing(),
 				target.propStatus,

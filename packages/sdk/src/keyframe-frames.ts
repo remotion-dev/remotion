@@ -3,10 +3,7 @@ import type {
 	CanUpdateSequencePropStatusKeyframed,
 	CanUpdateSequencePropStatusStatic,
 } from 'remotion';
-import {
-	getCallbackTiming,
-	type CallbackKeyframeRanges,
-} from './callback-keyframe-ranges';
+import {getKeyframeRanges, type KeyframeRanges} from './keyframe-ranges';
 
 export const getKeyframePlaybackRate = (
 	propStatus: CanUpdateSequencePropStatus | null | undefined,
@@ -59,9 +56,9 @@ const snapToSourceFrame = (
 	return closestFrame;
 };
 
-export const getCallbackKeyframeAtDisplayFrame = (
+export const getKeyframeAtDisplayFrameInRanges = (
 	displayFrame: number,
-	ranges: ReturnType<CallbackKeyframeRanges>,
+	ranges: ReturnType<KeyframeRanges>,
 	propStatus:
 		| CanUpdateSequencePropStatusKeyframed
 		| CanUpdateSequencePropStatusStatic,
@@ -100,8 +97,8 @@ export const getCallbackKeyframeAtDisplayFrame = (
 	return {frame, segment};
 };
 
-export const getCallbackKeyframeDisplayFrame = (
-	segment: ReturnType<CallbackKeyframeRanges>[number],
+export const getKeyframeDisplayFrameInRange = (
+	segment: ReturnType<KeyframeRanges>[number],
 	sourceFrame: number,
 ) => {
 	if (segment.rate === 0)
@@ -139,10 +136,10 @@ export const getKeyframeSourceFrame = ({
 	propStatus: CanUpdateSequencePropStatus | null;
 }): number => {
 	if (propStatus && propStatus.status !== 'computed') {
-		const timing = getCallbackTiming(propStatus);
+		const timing = getKeyframeRanges(propStatus);
 		if (timing)
 			return (
-				getCallbackKeyframeAtDisplayFrame(displayFrame, timing(), propStatus)
+				getKeyframeAtDisplayFrameInRanges(displayFrame, timing(), propStatus)
 					?.frame ?? NaN
 			);
 	}
@@ -207,7 +204,7 @@ export const getTimelineKeyframes = (
 	}
 
 	const {keyframes} = propStatus;
-	const timing = getCallbackTiming(propStatus);
+	const timing = getKeyframeRanges(propStatus);
 	if (timing) {
 		const projected: {
 			frame: number;
@@ -227,7 +224,7 @@ export const getTimelineKeyframes = (
 
 			while (sourceIndex < keyframes.length) {
 				const point = keyframes[sourceIndex];
-				const frame = getCallbackKeyframeDisplayFrame(segment, point.frame);
+				const frame = getKeyframeDisplayFrameInRange(segment, point.frame);
 				if (frame === null && point.frame > segment.source) break;
 				if (frame !== null)
 					projected.push({

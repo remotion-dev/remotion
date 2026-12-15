@@ -47,7 +47,7 @@ An object with the following properties:
 
 ### track
 
-The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Pass the full layer so that [speed ramps](/docs/speed-ramps) and loops on parent sequences place callback keyframes at the correct composition frames.
+The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Pass the full layer so that [speed ramps](/docs/speed-ramps) and loops on parent sequences place keyframes at the correct composition frames.
 
 ### propStatus
 
@@ -56,6 +56,8 @@ How the prop is written in the source, as the `props` of [`getNodeProps()`](/doc
 ## Return value
 
 An array of `EditorKeyframe` objects with `frame` in composition frames and `value`, in timeline order. Frames may be fractional. Expression keyframes can lie outside the composition.
+
+A prop written as `interpolate(frame, ...)` follows the frame returned by [`useCurrentFrame()`](/docs/use-current-frame) in the component. A callback such as `playbackRate={(f) => interpolate(f, ...)}` follows the input frame of the child layer. For example, when a child starts at parent frame 20, its first speed keyframe at `f = 0` coincides with an expression keyframe at parent frame 20.
 
 For a frame callback, each visible occurrence gets a marker. For example, a keyframe at callback frame 5 in a 20-frame loop starting at frame 0 appears at composition frames 5 and 25 in the first two passes. With `loopBehavior="extend"`, the callback frame keeps increasing and that keyframe only appears once.
 

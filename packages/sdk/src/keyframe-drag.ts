@@ -13,7 +13,7 @@ import {
 	type EditorKeyframeMoveTarget,
 } from './keyframe-move';
 import type {EditorKeyframeChange, EditorKeyframeTrack} from './keyframes';
-import {getEditorKeyframeSourceFrame, withCallbackClock} from './keyframes';
+import {getEditorKeyframeSourceFrame, withTrackTiming} from './keyframes';
 import {
 	isPointerSessionRelease,
 	startCapturedPointerSession,
@@ -84,7 +84,7 @@ const groupEditorKeyframeDragTargets = (
 		};
 		groups.set(groupKey, group);
 		group.targets.push({
-			propStatus: withCallbackClock(target.track, target.propStatus),
+			propStatus: withTrackTiming(target.track, target.propStatus),
 			displayFrame: target.frame,
 			sourceFrame,
 			keyframePlaybackRate: target.track.keyframePlaybackRate,
