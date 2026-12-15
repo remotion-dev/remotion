@@ -76,3 +76,46 @@ export const flattenedInset = {
 		</AbsoluteFill>
 	),
 } as const;
+
+export const layeredInset = {
+	id: 'layered-inset',
+	width: 160,
+	height: 160,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<style>{'.rounded-inset-hidden {visibility: hidden}'}</style>
+			<div
+				style={{
+					position: 'absolute',
+					left: 16,
+					top: 40,
+					width: 128,
+					height: 80,
+					clipPath: 'inset(8px round 25%)',
+				}}
+			>
+				<AbsoluteFill
+					style={{
+						backgroundImage:
+							'linear-gradient(orange, transparent), radial-gradient(blue, green)',
+					}}
+				/>
+				<AbsoluteFill
+					style={{
+						backgroundColor: '#264ee7',
+						translate: '64px',
+						mixBlendMode: 'multiply',
+						filter: 'invert(1)',
+						maskImage: 'linear-gradient(transparent, black)',
+					}}
+				/>
+				<AbsoluteFill
+					className="rounded-inset-hidden"
+					style={{backgroundColor: 'red'}}
+				/>
+			</div>
+		</AbsoluteFill>
+	),
+} as const;

@@ -3,10 +3,14 @@ import {page} from 'vitest/browser';
 import {calculateTransforms} from '../drawing/calculate-transforms';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
-import {flattenedInset, roundedInsets} from './fixtures/rounded-insets';
+import {
+	flattenedInset,
+	layeredInset,
+	roundedInsets,
+} from './fixtures/rounded-insets';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
-test.for([roundedInsets, flattenedInset])(
+test.for([roundedInsets, flattenedInset, layeredInset])(
 	'clips $id like native paint',
 	async (composition, t) => {
 		if (t.task.file.projectName !== 'chromium') {

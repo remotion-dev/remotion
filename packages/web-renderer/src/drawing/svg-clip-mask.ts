@@ -1,7 +1,25 @@
+import {splitAtTopLevel} from './background-image-rect';
 import {getMaskImageValue} from './mask-image';
 import {appendResourceDefs, createNativeMaskSvg} from './native-mask-svg';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 import {withScaffoldVisible} from './with-scaffold-visible';
+
+// Only replay self-contained CSS images. URL layers need the normal loader.
+const hasLocalLayers = (image: string) =>
+	splitAtTopLevel(image, ',').every(
+		(layer) =>
+			layer === 'none' ||
+			/^(repeating-)?(linear|radial|conic)-gradient\(/.test(layer),
+	);
+
+const hasLocalBackground = (style: CSSStyleDeclaration) =>
+	hasLocalLayers(style.backgroundImage) &&
+	splitAtTopLevel(style.backgroundClip, ',').every(
+		(clip) => clip === 'border-box',
+	) &&
+	splitAtTopLevel(style.backgroundAttachment, ',').every(
+		(value) => value === 'scroll',
+	);
 
 const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
 	element instanceof HTMLDivElement &&
@@ -18,9 +36,9 @@ type InsetPaint = {
 	children: {style: CSSStyleDeclaration; bounds: DOMRect}[];
 };
 
-// Keep untransformed solid boxes in paint order under the native clip.
+// Keep axis-aligned boxes in paint order under the native clip.
 // Masking a flattened group loses the underlying color at overlapping edges.
-export const getInsetPaint = (
+const readInsetPaint = (
 	element: HTMLElement | SVGElement,
 	style: CSSStyleDeclaration,
 ): InsetPaint | null => {
@@ -31,26 +49,21 @@ export const getInsetPaint = (
 		if (!(child instanceof HTMLDivElement) || child.hasChildNodes())
 			return null;
 		const paint = getComputedStyle(child);
+		if (paint.visibility !== 'visible' || paint.display === 'none') continue;
 		if (
 			paint.display === 'contents' ||
-			paint.backgroundImage !== 'none' ||
-			paint.backgroundClip !== 'border-box' ||
+			!hasLocalBackground(paint) ||
 			paint.borderImageSource !== 'none' ||
 			paint.backdropFilter !== 'none' ||
 			paint.position !== 'absolute' ||
 			paint.zIndex !== 'auto' ||
 			paint.order !== '0' ||
-			paint.display === 'none' ||
-			child.style.visibility === 'hidden' ||
-			child.style.visibility === 'collapse' ||
 			paint.clipPath !== 'none' ||
-			paint.filter !== 'none' ||
-			paint.mixBlendMode !== 'normal' ||
-			getMaskImageValue(paint) ||
+			paint.filter.includes('url(') ||
+			!hasLocalLayers(getMaskImageValue(paint) ?? 'none') ||
 			paint.rotate !== 'none' ||
 			paint.scale !== 'none' ||
 			style.perspective !== 'none' ||
-			paint.translate !== 'none' ||
 			paint.clip !== 'auto' ||
 			paint.offsetPath !== 'none'
 		)
@@ -71,6 +84,14 @@ export const getInsetPaint = (
 
 	return {background: style.backgroundColor, children};
 };
+
+export const getInsetPaint = (
+	element: HTMLElement | SVGElement,
+	style: CSSStyleDeclaration,
+) =>
+	element.hasChildNodes()
+		? withScaffoldVisible(element, () => readInsetPaint(element, style))
+		: readInsetPaint(element, style);
 
 export const createInsetDrawable = ({
 	clipPath,
@@ -97,6 +118,23 @@ export const createInsetDrawable = ({
 				height: `${bounds.height}px`,
 				boxSizing: 'border-box',
 				backgroundColor: style.backgroundColor,
+				backgroundImage: style.backgroundImage,
+				backgroundOrigin: style.backgroundOrigin,
+				backgroundSize: style.backgroundSize,
+				backgroundPosition: style.backgroundPosition,
+				backgroundRepeat: style.backgroundRepeat,
+				backgroundBlendMode: style.backgroundBlendMode,
+				padding: style.padding,
+				maskImage: style.maskImage,
+				maskRepeat: style.maskRepeat,
+				maskPosition: style.maskPosition,
+				maskSize: style.maskSize,
+				maskOrigin: style.maskOrigin,
+				maskClip: style.maskClip,
+				maskMode: style.maskMode,
+				maskComposite: style.maskComposite,
+				filter: style.filter,
+				mixBlendMode: style.mixBlendMode,
 				opacity: style.opacity,
 				borderRadius: style.borderRadius,
 				borderTop: style.borderTop,
