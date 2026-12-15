@@ -15,6 +15,9 @@ const cases = [
 	{text: 'abcdefgh中', textAlign: 'left'},
 	{text: 'abcdefgh中', textAlign: 'left'},
 	{text: '你好', textAlign: 'justify'},
+	{text: '你好', textAlign: 'justify'},
+	{text: '你好', textAlign: 'justify'},
+	{text: 'カタカナ', textAlign: 'justify'},
 ] as const;
 
 const Caption = () => {
@@ -44,6 +47,15 @@ const Caption = () => {
 						? {display: 'flex', overflowWrap: 'anywhere', width: 76}
 						: {}),
 					...(frame === 7 ? {width: 48, lineHeight: '24px', top: 30} : {}),
+					...(frame >= 8
+						? {
+								left: 40,
+								top: 50,
+								width: 180,
+								textShadow: '0 0 20px rgba(0,0,0,.5)',
+								textAlignLast: frame > 8 ? 'justify' : 'auto',
+							}
+						: {}),
 					textAlign,
 					whiteSpace: textAlign === 'left' ? 'pre-wrap' : 'normal',
 				}}
