@@ -1283,6 +1283,33 @@ const HtmlInCanvasContent = forwardRef<
 				.includes('auto');
 		const autoWidth = intrinsic && canvasStyle.width === 'auto';
 		const autoHeight = intrinsic && canvasStyle.height === 'auto';
+		// With both axes auto, a grid can stretch the wrapper to the
+		// entire track. Flex items must remain eligible for cross-axis stretch.
+		useLayoutEffect(() => {
+			if (
+				!customPreview ||
+				!autoWidth ||
+				!autoHeight ||
+				canvasStyle.placeSelf ||
+				canvasStyle.alignSelf ||
+				canvasStyle.justifySelf
+			)
+				return;
+			const wrapper = outputCanvasRef.current?.parentElement;
+			const parent = wrapper?.parentElement;
+			if (!wrapper || !parent) return;
+			const layout = getComputedStyle(parent);
+			if (
+				!layout.display.endsWith('grid') ||
+				layout.alignItems !== 'normal' ||
+				layout.justifyItems !== 'normal'
+			)
+				return;
+			wrapper.style.placeSelf = 'start';
+			return () => {
+				wrapper.style.removeProperty('place-self');
+			};
+		});
 		const outOfFlow =
 			canvasStyle.position === 'absolute' || canvasStyle.position === 'fixed';
 		const blockDisplay =
@@ -1387,18 +1414,15 @@ const HtmlInCanvasContent = forwardRef<
 									: canvasStyle.width,
 							height:
 								autoHeight && outOfFlow ? 'max-content' : canvasStyle.height,
+
 							// Synthesize a baseline at the outer edge like an inline
 							// canvas. Otherwise the first grid row exports its own baseline.
 							contain: canvasStyle.contain ?? 'layout',
-							// One explicit auto axis sizes from the grid contents.
-							// Otherwise expose the content-box ratio for flex minimums
-							// and percentages that resolve to auto at layout time.
-							aspectRatio:
-								intrinsic && autoWidth === autoHeight
-									? `auto ${canvasWidth} / ${canvasHeight}`
-									: intrinsic
-										? undefined
-										: canvasStyle.aspectRatio,
+							// Expose the natural content-box ratio for grid alignment,
+							// flex minimums and percentage sizes that resolve to auto.
+							aspectRatio: intrinsic
+								? `auto ${canvasWidth} / ${canvasHeight}`
+								: canvasStyle.aspectRatio,
 							// Clip once at the content edge, accounting for borders and padding.
 							overflow: 'clip',
 							overflowClipMargin: 'content-box',

@@ -77,6 +77,14 @@ const previewStyles = {
 	'percent indefinite': {width: '100%', height: '100%'},
 	'percent definite': {width: '100%', height: '100%'},
 	'percent calculated': {width: 240, height: 'calc(50% + 10px)'},
+	'grid height': {width: 160, height: 'auto'},
+	'grid width': {width: 'auto', height: 96},
+	'grid both': {width: 'auto', height: 'auto'},
+	'grid stretch': {width: 160, height: 'auto', alignSelf: 'stretch'},
+	'grid stretch width': {width: 'auto', height: 96, justifySelf: 'stretch'},
+	'flex column both': {width: 'auto', height: 'auto'},
+	'flex both': {width: 'auto', height: 'auto'},
+	'flex stretch': {width: 160, height: 'auto', alignSelf: 'stretch'},
 	'flex shrink': {width: 160, height: 48},
 	'flex minimum': {width: 160, height: 48},
 	'flex column shrink': {width: 80, height: 96},
@@ -223,6 +231,7 @@ test.for(Object.keys(previewStyles) as (keyof typeof previewStyles)[])(
 					inputProps={{
 						onHost: reportedHost,
 						flex: kind === 'flex',
+						grid: kind.startsWith('grid '),
 						style: previewStyles[kind],
 						onEvent: (event) => events.push(event),
 						onPainted: (canvas) => {
@@ -330,7 +339,8 @@ test.for(Object.keys(previewStyles) as (keyof typeof previewStyles)[])(
 
 					const control = parent.cloneNode(false) as HTMLElement;
 					const controlLabel = label.cloneNode(true) as HTMLElement;
-					control.append(controlLabel, native);
+					if (kind.startsWith('inline ')) control.append(controlLabel);
+					control.append(native);
 					document.body.appendChild(control);
 					try {
 						const expected = native.getBoundingClientRect();

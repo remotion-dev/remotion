@@ -57,10 +57,11 @@ export const htmlInCanvasInteraction = {
 const FlowComponent: React.FC<
 	Props & {
 		readonly flex: boolean | null;
+		readonly grid?: boolean;
 		readonly style: React.CSSProperties | null;
 		readonly onHost: React.Ref<HTMLCanvasElement>;
 	}
-> = ({onEvent, onPainted, onHost, flex, style}) => {
+> = ({onEvent, onPainted, onHost, flex, grid, style}) => {
 	const [clicked, setClicked] = useState(false);
 	const onPaint: HtmlInCanvasOnPaint = useCallback(
 		({canvas, elementImage}) => {
@@ -79,10 +80,11 @@ const FlowComponent: React.FC<
 				position: 'relative',
 				width: 300,
 				height: 300,
-				display: flex ? 'flex' : 'block',
+				display: grid ? 'grid' : flex ? 'flex' : 'block',
+				gridTemplate: grid ? '300px / 300px' : undefined,
 			}}
 		>
-			<div style={{width: 100, height: 100}} />
+			{grid ? null : <div style={{width: 100, height: 100}} />}
 			<HtmlInCanvas
 				ref={onHost}
 				width={160}
