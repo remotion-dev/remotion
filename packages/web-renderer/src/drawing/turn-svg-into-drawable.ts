@@ -74,9 +74,9 @@ const drawableBySvg = new WeakMap<
 >();
 
 const serializeDrawable = (
+	visibility: WeakMap<Element, boolean> | null,
 	svg: SVGSVGElement,
 	fontSources: Iterable<SVGElement> | null,
-	visibility: WeakMap<Element, boolean> | null,
 ) => {
 	const {fill, color, width, height, opacity} = getComputedStyle(svg);
 	const textElements = getSvgTextElements(svg);
@@ -421,10 +421,10 @@ const serializeDrawable = (
 
 export const turnSvgIntoDrawable = (
 	svg: SVGSVGElement,
-	fontSources: Iterable<SVGElement> | null,
-) => serializeDrawable(svg, fontSources, null);
+	fontSources: Parameters<typeof getEmbeddedFontStyleForSvg>[1],
+) => serializeDrawable(null, svg, fontSources);
 
 export const turnDomSvgIntoDrawable = (
 	svg: SVGSVGElement,
 	visibility: WeakMap<Element, boolean>,
-) => serializeDrawable(svg, null, visibility);
+) => serializeDrawable(visibility, svg, null);
