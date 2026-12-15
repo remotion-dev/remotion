@@ -284,8 +284,19 @@ const serializeDrawable = (
 		textElements.length > 0 || visibilityOverrides.size > 0
 			? [svg, ...svg.querySelectorAll('*')]
 			: null;
-	const authoredStyles =
+	const textStylesBeforeSerialization =
 		authoredElements?.map((element) => element.getAttribute('style')) ?? null;
+	// Repairing corner shorthands changes the serialized style attribute.
+	// A selector can depend on its original spelling even in an SVG without text.
+	const cornerStylesBeforeSerialization =
+		!authoredElements &&
+		fontStyleIndex >= 0 &&
+		(svg.getAttribute('style')?.includes('corner') ||
+			svg.querySelector('[style*="corner"]'))
+			? [svg, ...svg.querySelectorAll('*')].map((element) =>
+					element.getAttribute('style'),
+				)
+			: null;
 	const authoredMedia =
 		authoredElements?.map((element) => element.getAttribute('media')) ?? null;
 	const authoredEmpty =
@@ -518,6 +529,9 @@ const serializeDrawable = (
 		imageRoot.appendChild(svgForSerialization);
 	}
 
+	const authoredStyles =
+		textStylesBeforeSerialization ??
+		(hasRepairedStyles ? cornerStylesBeforeSerialization : null);
 	if (authoredStyles || authoredMedia || authoredEmpty)
 		preserveSvgAttributeSelectors({
 			svg: svgForSerialization,
