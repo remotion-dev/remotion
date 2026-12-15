@@ -97,49 +97,7 @@ const stripedPlane = (transform: string, left = 26, top = 42) => (
 	</div>
 );
 
-export const viewportZooms = [1.1, 1.2, 1.3, 1.6].flatMap((zoom) =>
-	[true, false].map((perspective) => ({
-		id:
-			(perspective ? 'perspective-zoom-' : 'scale-zoom-') +
-			Math.round(zoom * 100),
-		width: 128,
-		height: 96,
-		durationInFrames: 1,
-		fps: 30,
-		component: () => (
-			<div
-				style={{
-					...preserve3d,
-					backgroundColor: 'white',
-					perspective: perspective ? 500 : undefined,
-				}}
-			>
-				{stripedPlane(
-					perspective
-						? `translateZ(${500 - 500 / zoom}px)`
-						: `translateZ(1px) scale(${zoom})`,
-					0,
-					0,
-				)}
-			</div>
-		),
-	})),
-);
-
 const axisAlignedScenes: Record<string, React.ReactNode> = {
-	'fractional zoom keeps stripe edges sharp': (
-		<div style={preserve3d}>{stripedPlane('translateZ(1px) scale(1.25)')}</div>
-	),
-	'perspective produces the same 1.25x zoom': (
-		<div style={{...preserve3d, perspective: 500}}>
-			{stripedPlane('translateZ(100px)')}
-		</div>
-	),
-	'perspective keeps stripes sharp across a rounded CSS matrix': (
-		<div style={{...preserve3d, perspective: 500}}>
-			{stripedPlane('translateZ(55.5555555556px)')}
-		</div>
-	),
 	'compressed planes stay visible along either axis': (
 		<div style={preserve3d}>
 			<div
@@ -631,3 +589,61 @@ export const preserve3dRotated = {
 	...grid(rotatedScenes, 5),
 	id: 'preserve-3d-rotated',
 } as const;
+
+const croppedZooms = [1.1, 1.2, 1.3, 1.6].flatMap((zoom) =>
+	[true, false].map((perspective) => ({
+		id:
+			(perspective ? 'perspective-zoom-' : 'scale-zoom-') +
+			Math.round(zoom * 100),
+		width: 128,
+		height: 96,
+		durationInFrames: 1,
+		fps: 30,
+		component: () => (
+			<div
+				style={{
+					...preserve3d,
+					backgroundColor: 'white',
+					perspective: perspective ? 500 : undefined,
+				}}
+			>
+				{stripedPlane(
+					perspective
+						? `translateZ(${500 - 500 / zoom}px)`
+						: `translateZ(1px) scale(${zoom})`,
+					0,
+					0,
+				)}
+			</div>
+		),
+	})),
+);
+
+// Adding these planes to the main grid changes how software Chromium
+// composites other scenes in the native reference.
+export const viewportZooms = [
+	{
+		...grid(
+			{
+				'fractional zoom keeps stripe edges sharp': (
+					<div style={preserve3d}>
+						{stripedPlane('translateZ(1px) scale(1.25)')}
+					</div>
+				),
+				'perspective produces the same 1.25x zoom': (
+					<div style={{...preserve3d, perspective: 500}}>
+						{stripedPlane('translateZ(100px)')}
+					</div>
+				),
+				'perspective keeps stripes sharp across a rounded CSS matrix': (
+					<div style={{...preserve3d, perspective: 500}}>
+						{stripedPlane('translateZ(55.5555555556px)')}
+					</div>
+				),
+			},
+			3,
+		),
+		id: 'preserve-3d-fractional-zoom',
+	},
+	...croppedZooms,
+];

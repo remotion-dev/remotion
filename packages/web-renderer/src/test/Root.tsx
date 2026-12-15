@@ -97,6 +97,7 @@ import {
 } from './fixtures/html-in-canvas-frames';
 import {htmlInCanvasResize} from './fixtures/html-in-canvas-resize';
 import {hugeImageTransform} from './fixtures/huge-image-transform';
+import {independentPlane} from './fixtures/independent-plane';
 import {inlineScaleAfterOutline} from './fixtures/inline-scale-after-outline';
 import {inside3dTransform} from './fixtures/inside-3d-transform';
 import {issue6211MaskWheel} from './fixtures/issue-6211-mask-wheel';
@@ -603,6 +604,7 @@ export const Root: React.FC = () => {
 				<Composition {...deeplyNestedTransform} />
 				<Composition {...manyLayers} />
 				<Composition {...threeDFlattening} />
+				<Composition {...independentPlane} />
 				<Composition {...largePreserve3DContext} />
 				<Composition {...perspectiveHorizon} />
 				<Composition {...preserve3dAxisAligned} />
