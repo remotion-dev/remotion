@@ -317,13 +317,19 @@ const MixedLayers = () => {
 					ref={(node) => {
 						if (!node) return;
 						const animation = node.animate(
-							frame === 2
+							frame === 3
 								? [
-										{filter: 'blur(4px)'},
-										{filter: 'none', offset: 0.4},
-										{filter: 'none'},
+										{transform: 'translateX(4px)'},
+										{transform: 'none', offset: 0.4},
+										{transform: 'none'},
 									]
-								: [{opacity: 0}, {opacity: 1, offset: 0.4}, {opacity: 1}],
+								: frame === 2
+									? [
+											{filter: 'blur(4px)'},
+											{filter: 'none', offset: 0.4},
+											{filter: 'none'},
+										]
+									: [{opacity: 0}, {opacity: 1, offset: 0.4}, {opacity: 1}],
 							{duration: 1000, fill: 'forwards'},
 						);
 						animation.pause();
