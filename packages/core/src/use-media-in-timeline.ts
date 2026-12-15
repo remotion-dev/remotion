@@ -4,7 +4,7 @@ import {
 	type LoopVolumeCurveBehavior,
 	useMediaStartsAt,
 } from './audio/use-audio-frame.js';
-import type {LoopDisplay, TSequence} from './CompositionManager.js';
+import type {TSequence} from './CompositionManager.js';
 import {getAssetDisplayName} from './get-asset-file-name.js';
 import {getTimelineDuration} from './get-timeline-duration.js';
 import type {PlaybackRate} from './playback-rate.js';
@@ -106,7 +106,7 @@ export const useMediaInTimelineRegistration = ({
 	showInTimeline: boolean;
 	premountDisplay: number | null;
 	postmountDisplay: number | null;
-	loopDisplay: LoopDisplay | undefined;
+	loopDisplay: TSequence['loopDisplay'];
 	loopVolumeCurveBehavior: LoopVolumeCurveBehavior;
 	documentationLink: string | null;
 	muted: boolean;

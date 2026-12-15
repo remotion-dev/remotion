@@ -626,3 +626,86 @@ test('seeking across a speed ramp shows the correct source pixels and callback f
 		container.remove();
 	}
 }, 30000);
+
+test('Studio registers the frozen frame shown by a ramp that first wraps on a later pass', async () => {
+	const container = document.createElement('div');
+	document.body.appendChild(container);
+	const root = createRoot(container);
+	const ref = React.createRef<PlayerRef>();
+	let sequences: ReturnType<typeof Internals.useSequenceManagerSequences> = [];
+	const ObserveSequences = () => {
+		sequences = Internals.useSequenceManagerSequences();
+		return null;
+	};
+
+	const draws = [0, 0];
+	const src = '/bigbuckbunny.mp4';
+	const Composition = () => (
+		<Internals.SequenceManagerProvider>
+			<Internals.SequenceRegistrationContext.Provider value>
+				<Sequence durationInFrames={8} loop>
+					<Video
+						src={src}
+						name="ramp"
+						trimBefore={30}
+						durationInFrames={6}
+						playbackRate={(f) => (f < 8 ? 0.5 : 2)}
+						loopBehavior="extend"
+						loop
+						freeze={7}
+						muted
+						data-testid="ramp"
+						onVideoFrame={() => draws[0]++}
+					/>
+				</Sequence>
+				<Video
+					src={src}
+					freeze={32}
+					muted
+					data-testid="reference"
+					onVideoFrame={() => draws[1]++}
+				/>
+				<ObserveSequences />
+			</Internals.SequenceRegistrationContext.Provider>
+		</Internals.SequenceManagerProvider>
+	);
+	try {
+		root.render(
+			<Player
+				ref={ref}
+				acknowledgeRemotionLicense
+				component={Composition}
+				compositionHeight={720}
+				compositionWidth={1280}
+				durationInFrames={48}
+				initialFrame={11}
+				fps={30}
+			/>,
+		);
+		await expect.poll(() => draws.every((n) => n > 0)).toBe(true);
+		const pixels = (id: string) =>
+			container
+				.querySelector<HTMLCanvasElement>('[data-testid="' + id + '"]')!
+				.toDataURL();
+		// The first pass covers four frames. In the next pass frame 7
+		// has advanced by 14, reaching frame 2 of the six-frame source.
+		expect(pixels('ramp') === pixels('reference')).toBe(true);
+		const registered = () => {
+			const item = sequences.find(
+				(sequence) => sequence.displayName === 'ramp',
+			);
+			assert(item?.type === 'video');
+			return item;
+		};
+
+		expect(registered().loopDisplay?.sourceDurationInFrames).toBe(6);
+		expect(registered().frozenMediaFrame).toBe(32);
+		ref.current!.seekTo(3);
+		await expect.poll(() => registered().frozenMediaFrame).toBe(33.5);
+		ref.current!.seekTo(20);
+		await expect.poll(() => registered().frozenMediaFrame).toBe(32);
+	} finally {
+		root.unmount();
+		container.remove();
+	}
+});

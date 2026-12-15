@@ -372,3 +372,59 @@ test('a decimal ramp starts the next pass at its exact boundary without reading 
 	expect(view.container.textContent).toBe('Frame 0, duration 10');
 	expect(calls).toEqual(Array.from({length: 100}, (_, i) => i));
 });
+
+test('an extended ramp lands on frame zero when an enclosing sequence hits a fractional reset', () => {
+	const content = (frame: number) => (
+		<WrapSequenceContext currentFrame={frame} compositionDurationInFrames={120}>
+			<Sequence playbackRate={1 / 6}>
+				<Sequence
+					durationInFrames={2}
+					playbackRate={(f) => (f < 8 ? 0.125 : 6)}
+					loop
+					loopBehavior="extend"
+				>
+					<Clock />
+				</Sequence>
+			</Sequence>
+		</WrapSequenceContext>
+	);
+	// Eight slow frames advance by one, then each sixth advances by one more.
+	const view = render(content(49));
+	expect(view.container.textContent).toBe('Frame 0, duration 2');
+	view.rerender(content(50));
+	expect(view.container.textContent).toBe('Frame 1, duration 2');
+	view.rerender(content(48));
+	expect(view.container.textContent).toBe('Frame 1, duration 2');
+	view.rerender(content(51));
+	expect(view.container.textContent).toBe('Frame 0, duration 2');
+});
+
+test('reciprocal rates agree on the rendered and registered frame after many passes', () => {
+	const registrations = new Map<string, TSequence>();
+	const view = render(
+		<WrapSequenceContext currentFrame={227} compositionDurationInFrames={300}>
+			<SequenceRegistrationContext.Provider value>
+				<ObserveSequenceRegistrations
+					onRegisterSequence={(s) => registrations.set(s.displayName, s)}
+				/>
+				<Sequence playbackRate={1 / 3}>
+					<Sequence name="long" durationInFrames={300} playbackRate={() => 3}>
+						<Clock />
+					</Sequence>
+					<Sequence
+						name="short"
+						durationInFrames={2}
+						playbackRate={() => 3}
+						loop
+					>
+						<Clock />
+					</Sequence>
+				</Sequence>
+			</SequenceRegistrationContext.Provider>
+		</WrapSequenceContext>,
+	);
+	expect(view.getByText('Frame 227, duration 300')).toBeTruthy();
+	expect(view.getByText('Frame 1, duration 2')).toBeTruthy();
+	expect(registrations.get('long')!.getCurrentFrame!()).toBe(227);
+	expect(registrations.get('short')!.getCurrentFrame!()).toBe(1);
+});

@@ -1,6 +1,5 @@
 import type {
 	_InternalTypes,
-	LoopDisplay,
 	SequencePropsSubscriptionKey,
 	TSequence,
 } from 'remotion';
@@ -31,7 +30,7 @@ export type EditorLayer = {
 	parentVisibleEnd: number | null;
 };
 
-export type TimelineLoopDisplay = LoopDisplay & {
+export type TimelineLoopDisplay = NonNullable<TSequence['loopDisplay']> & {
 	// Phase of the first visible frame within the loop, in composition frames.
 	phaseOffsetInFrames: number;
 	// Elapsed time from the currently registered iteration to the media's visible start.

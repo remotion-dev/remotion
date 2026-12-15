@@ -328,6 +328,7 @@ const calculateTimelineState = (
 				}
 
 				loopDisplay = {
+					sourceDurationInFrames: owner.loopDisplay.sourceDurationInFrames,
 					durationInFrames,
 					numberOfTimes: Math.max(0, end - start) / durationInFrames,
 					startOffset: start - visibleStart,
@@ -557,7 +558,8 @@ const calculateTimelineState = (
 				(oldLoop === undefined) !== (loop === undefined) ||
 				(oldLoop !== undefined &&
 					loop !== undefined &&
-					(oldLoop.durationInFrames !== loop.durationInFrames ||
+					(oldLoop.sourceDurationInFrames !== loop.sourceDurationInFrames ||
+						oldLoop.durationInFrames !== loop.durationInFrames ||
 						oldLoop.numberOfTimes !== loop.numberOfTimes ||
 						oldLoop.startOffset !== loop.startOffset ||
 						oldLoop.phaseOffsetInFrames !== loop.phaseOffsetInFrames ||

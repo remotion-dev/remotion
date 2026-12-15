@@ -265,6 +265,7 @@ test('Should inherit loop display from parent for media tracks', () => {
 				controls: null,
 				loopDisplay: {
 					durationInFrames: 100,
+					sourceDurationInFrames: 100,
 					numberOfTimes: 3,
 					startOffset: -50,
 				},
@@ -306,6 +307,7 @@ test('Should inherit loop display from parent for media tracks', () => {
 
 	expect(calculated[1].sequence.loopDisplay).toEqual({
 		durationInFrames: 100,
+		sourceDurationInFrames: 100,
 		numberOfTimes: 3,
 		startOffset: -50,
 		phaseOffsetInFrames: 0,

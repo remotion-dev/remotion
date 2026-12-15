@@ -2448,6 +2448,7 @@ test('Looping timeline items cannot be resized or split', () => {
 		}),
 		loopDisplay: {
 			durationInFrames: 5,
+			sourceDurationInFrames: 5,
 			numberOfTimes: 4,
 			startOffset: 0,
 		},

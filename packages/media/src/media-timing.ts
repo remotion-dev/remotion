@@ -3,7 +3,6 @@ import {
 	Internals,
 	type LoopVolumeCurveBehavior,
 	type PlaybackRate,
-	useCurrentFrame,
 	useVideoConfig,
 	useRemotionEnvironment,
 } from 'remotion';
@@ -43,22 +42,29 @@ export const useMediaTiming = ({
 }) => {
 	const sequence = useContext(Internals.SequenceContext);
 	const {fps, durationInFrames} = useVideoConfig();
-	const frame = useCurrentFrame();
+	const absoluteFrame = Internals.useTimelinePosition();
 	const sequenceRate = sequence?.playbackRate ?? 1;
 	const mapping = sequence?.frameMapping ?? null;
 	const origin = sequence?.absoluteFrom ?? 0;
+	// Freeze gives its children a local timeline while the asset retains
+	// its original placement in the composition.
+	const timelineOrigin =
+		mapping || !sequence
+			? origin
+			: sequence.cumulatedFrom + sequence.relativeFrom;
+	const outputFrame = absoluteFrame - timelineOrigin;
+	const frame = mapping
+		? mapping.toLocal(absoluteFrame)
+		: outputFrame * sequenceRate;
 	const startsAt =
 		Internals.useMediaStartsAt() + Internals.useLoopCallbackOffset(behavior);
 	const {isRendering} = useRemotionEnvironment();
-	const outputFrame = mapping
-		? mapping.toComposition(frame) - origin
-		: frame / sequenceRate;
 	const ramp = typeof playbackRate === 'function' || mapping !== null;
 	const dynamicPitch =
 		typeof toneFrequency === 'function' || (preservePitch && ramp);
 	const renderThrough =
 		isRendering && mapping
-			? getRenderThroughFrame(outputFrame + origin, dynamicPitch)
+			? getRenderThroughFrame(absoluteFrame, dynamicPitch)
 			: Infinity;
 	const firstLocal = -(sequence?.cumulatedNegativeFrom ?? 0);
 	const firstVisible = mapping
@@ -216,6 +222,7 @@ export const useMediaTiming = ({
 		return {
 			fps,
 			origin,
+			timelineOrigin,
 			firstVisible,
 			// The preview schedules up to the next video frame. A fractional
 			// loop tail belongs to the iterator of the current pass.
@@ -245,6 +252,7 @@ export const useMediaTiming = ({
 		loop,
 		mapping,
 		origin,
+		timelineOrigin,
 		outputDuration,
 		playbackRate,
 		preservePitch,
@@ -256,7 +264,7 @@ export const useMediaTiming = ({
 		trimBefore,
 	]);
 
-	return {timing, outputFrame, frame};
+	return {timing, outputFrame, frame, absoluteFrame};
 };
 
 export type MediaTiming = ReturnType<typeof useMediaTiming>['timing'];

@@ -669,7 +669,7 @@ test(
 );
 
 test(
-	'mixes simultaneous ramps of the same source identically with one or multiple workers',
+	'mixes simultaneous ramps of the same source consistently across workers and partial exports',
 	async () => {
 		const puppeteerInstance = await openBrowser('chrome');
 		const directory = mkdtempSync(path.join(os.tmpdir(), 'speed-ramp-'));
@@ -682,11 +682,13 @@ test(
 				puppeteerInstance,
 			});
 			const render = async ({
+				clip,
 				concurrency,
 				frameRange,
 				fps,
 				forSeamlessAacConcatenation,
 			}: {
+				clip: typeof composition;
 				concurrency: number;
 				frameRange: [number, number] | null;
 				fps: number;
@@ -694,15 +696,15 @@ test(
 			}) => {
 				const outputLocation = path.join(
 					directory,
-					`${concurrency}-${frameRange?.join('-') ?? 'full'}.wav`,
+					`${clip.id}-${concurrency}-${frameRange?.join('-') ?? 'full'}.wav`,
 				);
 				await renderMedia({
 					codec: 'wav',
-					composition: {...composition, fps},
+					composition: {...clip, fps},
 					concurrency,
 					frameRange,
 					forSeamlessAacConcatenation,
-					inputProps,
+					inputProps: clip.props,
 					outputLocation,
 					puppeteerInstance,
 					sampleRate: 48000,
@@ -713,6 +715,7 @@ test(
 			};
 
 			const full = {
+				clip: composition,
 				concurrency: 1,
 				frameRange: null,
 				fps: composition.fps,
@@ -786,6 +789,25 @@ test(
 			const tail = samples.subarray((128000 - 2 * 1024) * channels);
 			expect(padded.samples.length).toBeGreaterThan(tail.length);
 			expect(padded.samples.findIndex((v, i) => v !== (tail[i] ?? 0))).toBe(-1);
+
+			// The nested speed change at frame 8 falls exactly halfway
+			// between two samples. Seeking past it must reconstruct the
+			// same pitch history on both sides of the overlap at frame 15.
+			const nested = await selectComposition({
+				id: 'nested-ramp-audio',
+				serveUrl: exampleBuild,
+				inputProps: {},
+				puppeteerInstance,
+			});
+			const whole = await render({...full, clip: nested});
+			const cut = await render({...full, clip: nested, frameRange: [14, 15]});
+			expect(cut.samples.length).toBe(2 * samplesPerFrame);
+			expect(cut.samples.some((v) => v !== 0)).toBe(true);
+			expect(
+				cut.samples.findIndex(
+					(v, i) => v !== whole.samples[14 * samplesPerFrame + i],
+				),
+			).toBe(-1);
 		} finally {
 			await puppeteerInstance.close({silent: true});
 			rmSync(directory, {recursive: true, force: true});

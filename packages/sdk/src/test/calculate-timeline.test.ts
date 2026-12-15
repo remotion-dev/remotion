@@ -208,7 +208,12 @@ test('retimed nested tracks use composition geometry and local media clocks', ()
 		loopVolumeCurveBehavior: 'repeat',
 		frozenMediaFrame: null,
 		muted: false,
-		loopDisplay: {durationInFrames: 30, startOffset: 0, numberOfTimes: 6},
+		loopDisplay: {
+			sourceDurationInFrames: 15,
+			durationInFrames: 30,
+			startOffset: 0,
+			numberOfTimes: 6,
+		},
 	};
 	const {tracks} = calculateTimeline({
 		sequences: [outer, inner, video],
@@ -225,6 +230,7 @@ test('retimed nested tracks use composition geometry and local media clocks', ()
 	expect(mediaTrack.sequence.duration).toBe(40);
 	expect(mediaTrack.sequenceFrameOffset).toBeCloseTo(8);
 	expect(mediaTrack.sequence.loopDisplay).toEqual({
+		sourceDurationInFrames: 15,
 		durationInFrames: 10,
 		startOffset: 0,
 		numberOfTimes: 4,
@@ -249,7 +255,12 @@ test('loop indicators follow the source even while an extended ramp continues', 
 	const loop: TSequence = {
 		...makeSequence({id: 'loop', parent: null, from: 2}),
 		duration: 50,
-		loopDisplay: {durationInFrames: 15, startOffset: 0, numberOfTimes: 50 / 15},
+		loopDisplay: {
+			sourceDurationInFrames: 24,
+			durationInFrames: 15,
+			startOffset: 0,
+			numberOfTimes: 50 / 15,
+		},
 		playbackRateCurve: {
 			rate: (f) => (f < 4 ? 0.5 : f < 25 ? 2 : 1),
 			behavior: 'extend',
@@ -275,6 +286,7 @@ test('a speed change late in an extended loop keeps the same easing segment', ()
 		duration: 97,
 		loopDisplay: {
 			durationInFrames: 3.5,
+			sourceDurationInFrames: 7,
 			startOffset: 0,
 			numberOfTimes: 97 / 3.5,
 		},
@@ -325,7 +337,12 @@ test('maps nested ramps, looped media and callback keyframes in composition time
 		loopVolumeCurveBehavior: 'repeat',
 		frozenMediaFrame: null,
 		muted: false,
-		loopDisplay: {durationInFrames: 6, startOffset: 0, numberOfTimes: 1.5},
+		loopDisplay: {
+			sourceDurationInFrames: 9,
+			durationInFrames: 6,
+			startOffset: 0,
+			numberOfTimes: 1.5,
+		},
 	};
 	const calculate = createTimelineCalculator();
 	const {tracks} = calculate({
@@ -438,7 +455,12 @@ test('projects, toggles and drags callback keyframes under speed changes and loo
 		...makeSequence({id: 'child', parent: parent.id, from: 0}),
 		duration: 9,
 		playbackRateCurve: {rate: () => 1, behavior: 'repeat'},
-		loopDisplay: {durationInFrames: 6, startOffset: 0, numberOfTimes: 1.5},
+		loopDisplay: {
+			sourceDurationInFrames: 6,
+			durationInFrames: 6,
+			startOffset: 0,
+			numberOfTimes: 1.5,
+		},
 	};
 	const calculate = createTimelineCalculator();
 	const loopedTrack = calculate({
@@ -666,7 +688,12 @@ test('an extended media ramp uses the enclosing loop clock and restarts at the t
 	const outer: TSequence = {
 		...makeSequence({id: 'loop', parent: null, from: 2}),
 		duration: 12,
-		loopDisplay: {durationInFrames: 4, startOffset: 0, numberOfTimes: 3},
+		loopDisplay: {
+			sourceDurationInFrames: 4,
+			durationInFrames: 4,
+			startOffset: 0,
+			numberOfTimes: 3,
+		},
 	};
 	const inner: TSequence = {
 		...makeSequence({id: 'inner', parent: outer.id, from: 0}),
@@ -679,6 +706,13 @@ test('an extended media ramp uses the enclosing loop clock and restarts at the t
 		duration: 8,
 		src: 'video.mp4',
 		playbackRate: 1,
+		// The first pass covers only 4.8 of the six source frames.
+		loopDisplay: {
+			durationInFrames: 8,
+			numberOfTimes: 1,
+			startOffset: 0,
+			sourceDurationInFrames: 6,
+		},
 		playbackRateCurve: {
 			rate: (frame) => (frame < 8 ? 0.6 : frame < 16 ? 1 : 2),
 			behavior: 'extend',
@@ -714,8 +748,8 @@ test('an extended media ramp uses the enclosing loop clock and restarts at the t
 			expect(getLayerKeyframeTiming(clip)!.callback()).toEqual([
 				{from: 2, end: 14, source: 0, rate: 2, clockSegment: 0},
 			]);
-			expect([0, 1, 4, 5, 8, 9].map(clock.sourceAt)).toEqual([
-				10, 11.2, 10, 12, 10, 14,
+			expect([0, 1, 4, 5, 7, 8, 9, 11.25].map(clock.sourceAt)).toEqual([
+				10, 11.2, 10, 12, 10, 10, 14, 11,
 			]);
 			// The callback is continuous across passes, but the waveform jumps
 			// back to the trim point. Each pass has a different source length.
@@ -726,8 +760,11 @@ test('an extended media ramp uses the enclosing loop clock and restarts at the t
 			]);
 			expect(clock.loopPasses()).toEqual([
 				{from: 2, end: 6},
-				{from: 6, end: 10},
-				{from: 10, end: 14},
+				{from: 6, end: 9},
+				{from: 9, end: 10},
+				{from: 10, end: 11.5},
+				{from: 11.5, end: 13},
+				{from: 13, end: 14},
 			]);
 		}
 	} finally {
@@ -738,11 +775,65 @@ test('an extended media ramp uses the enclosing loop clock and restarts at the t
 	}
 });
 
+test('all six source resets in a single frame survive a slow first pass', () => {
+	const parent: TSequence = {
+		...makeSequence({id: 'loop', parent: null, from: 0}),
+		duration: 9,
+		loopDisplay: {
+			sourceDurationInFrames: 8,
+			durationInFrames: 8,
+			startOffset: 0,
+			numberOfTimes: 9 / 8,
+		},
+	};
+	const clip: TSequence = {
+		...makeSequence({id: 'audio', parent: parent.id, from: 0}),
+		type: 'audio',
+		duration: 8,
+		src: 'tone.wav',
+		playbackRate: 1,
+		playbackRateCurve: {
+			rate: (frame) => (frame < 8 ? 0.1 : 6),
+			behavior: 'extend',
+		},
+		loopDisplay: {
+			sourceDurationInFrames: 1,
+			durationInFrames: 8,
+			startOffset: 0,
+			numberOfTimes: 1,
+		},
+		mediaFrameAtSequenceZero: 10,
+		startMediaFrom: 10,
+		loopVolumeCurveBehavior: 'extend',
+		frozenMediaFrame: null,
+		muted: false,
+	};
+	const {tracks} = createTimelineCalculator()({
+		sequences: [parent, clip],
+		overrideIdsToNodePaths: {},
+	});
+	const clock = tracks.find((t) => t.sequence.id === clip.id)!.sequence
+		.timelineClock!;
+	const passes = clock.loopPasses();
+	expect(passes).toHaveLength(7);
+	expect(passes[0]).toEqual({from: 0, end: 8});
+	for (let i = 0; i < 6; i++) {
+		expect(passes[i + 1].from).toBeCloseTo(8 + i / 6, 10);
+		expect(passes[i + 1].end).toBeCloseTo(8 + (i + 1) / 6, 10);
+		expect(clock.sourceAt(8 + i / 6)).toBe(10);
+	}
+});
+
 test('a clipped waveform keeps fractional gaps between passes of a ramped parent', () => {
 	const outer: TSequence = {
 		...makeSequence({id: 'parent', parent: null, from: 0}),
 		duration: 9,
-		loopDisplay: {durationInFrames: 4.5, startOffset: 0, numberOfTimes: 2},
+		loopDisplay: {
+			sourceDurationInFrames: 7,
+			durationInFrames: 4.5,
+			startOffset: 0,
+			numberOfTimes: 2,
+		},
 		playbackRateCurve: {
 			rate: (frame) => (frame < 2 ? 1 : 2),
 			behavior: 'repeat',
@@ -793,14 +884,18 @@ test('a clipped waveform keeps fractional gaps between passes of a ramped parent
 					behavior: 'extend',
 				},
 				loopVolumeCurveBehavior: 'extend',
-				loopDisplay: {durationInFrames: 2, startOffset: 0, numberOfTimes: 2.5},
+				loopDisplay: {
+					sourceDurationInFrames: 3,
+					durationInFrames: 2,
+					startOffset: 0,
+					numberOfTimes: 2.5,
+				},
 			},
 		],
 		overrideIdsToNodePaths: {},
 	}).tracks.find((t) => t.sequence.id === audio.id)!.sequence;
-	// Layout needs only the first source period. Later rates are sampled
-	// when the filmstrip or waveform asks for the actual passes.
-	expect(sampled).toEqual([0, 1]);
+	// Layout uses the registered source duration without replaying the child.
+	expect(sampled).toEqual([]);
 	expect(nested.timelineClock!.loopPasses()).toEqual([
 		{from: 1, end: 2.5},
 		{from: 2.5, end: 3.5},

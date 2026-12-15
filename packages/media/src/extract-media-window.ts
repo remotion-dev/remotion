@@ -10,7 +10,6 @@ import {extractFrameViaBroadcastChannel} from './video-extraction/extract-frame-
 export const extractMediaWindow = async ({
 	id,
 	timing,
-	outputFrame,
 	absoluteFrame,
 	volume,
 	...request
@@ -20,7 +19,6 @@ export const extractMediaWindow = async ({
 > & {
 	id: string;
 	timing: MediaTiming;
-	outputFrame: number;
 	absoluteFrame: number;
 	volume: VolumeProp | undefined;
 }) => {
@@ -41,7 +39,9 @@ export const extractMediaWindow = async ({
 	}
 
 	const extract = async (frame: number, includeVideo: boolean) => {
-		const output = outputFrame + (frame - absoluteFrame);
+		// Always seek from the same origin. Reconstructing pitch context
+		// relative to another frame can round a half-sample cut differently.
+		const output = frame - timing.timelineOrigin;
 		const windows = timing.getWindows({
 			output,
 			length: 1,

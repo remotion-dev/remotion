@@ -156,7 +156,7 @@ const projectTimeline = ({
 	const rate =
 		curve?.rate ?? (media ? media.playbackRate : sequence.sequencePlaybackRate);
 	const period = loop?.durationInFrames ?? Infinity;
-	const sourceLength = NoReactInternals.getPlaybackPosition(rate, period);
+	const sourceLength = loop?.sourceDurationInFrames ?? null;
 	const trim = sequence.trimBefore ?? 0;
 	const next: Window[] = [];
 	let previousParentPass: number | null = null;
@@ -189,7 +189,7 @@ const projectTimeline = ({
 				playbackRate: rate,
 				frame: frozen,
 				startsAt,
-				loopDuration: loop ? sourceLength : null,
+				loopDuration: sourceLength,
 				behavior,
 			});
 			appendRange(callbacks, {
@@ -207,7 +207,7 @@ const projectTimeline = ({
 			playbackRate: rate,
 			startsAt,
 			behavior,
-			loopDuration: loop ? sourceLength : null,
+			loopDuration: sourceLength,
 			clock: isLeaf && waveformOrigin === null ? 'callback' : 'sequence',
 		});
 		for (const part of segments) {
@@ -265,9 +265,9 @@ const projectTimeline = ({
 				source: trim + part.sourceFrame,
 				first: trim + (part.iteration === 0 ? firstPosition : 0),
 				iteration: loop ? part.iteration : parent.iteration,
-				loopDuration: loop
-					? sourceLength
-					: NoReactInternals.getPlaybackPosition(rate, parent.loopDuration),
+				loopDuration:
+					sourceLength ??
+					NoReactInternals.getPlaybackPosition(rate, parent.loopDuration),
 			});
 		}
 	}

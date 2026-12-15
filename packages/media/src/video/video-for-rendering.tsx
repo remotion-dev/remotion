@@ -110,7 +110,6 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 
 	const audioContext = useContext(Internals.SharedAudioContext);
 	const sampleRate = audioContext?.sampleRate ?? 48000;
-	const absoluteFrame = Internals.useTimelinePosition();
 	useValidateConstantMediaProps({
 		component: 'Video',
 		src,
@@ -127,7 +126,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 		Internals.RenderAssetManager,
 	);
 
-	const {timing, outputFrame} = useMediaTiming({
+	const {timing, absoluteFrame, outputFrame} = useMediaTiming({
 		component: 'Video',
 		playbackRate: playbackRate ?? 1,
 		toneFrequency: toneFrequency ?? 1,
@@ -242,7 +241,6 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 			sampleRate,
 			src,
 			timing,
-			outputFrame,
 			logLevel,
 			includeAudio: shouldUseAudio,
 			includeVideo: videoEnabled,

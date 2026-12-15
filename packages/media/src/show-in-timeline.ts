@@ -1,4 +1,4 @@
-import type {LoopDisplay, PlaybackRate} from 'remotion';
+import type {PlaybackRate, TSequence} from 'remotion';
 import {Internals} from 'remotion';
 
 export const getLoopDisplay = ({
@@ -17,7 +17,7 @@ export const getLoopDisplay = ({
 	sequenceDurationInFrames: number;
 	playbackRate: PlaybackRate;
 	compFps: number;
-}): LoopDisplay | undefined => {
+}): TSequence['loopDisplay'] => {
 	if (!loop || (!mediaDurationInSeconds && trimAfter === undefined)) {
 		return undefined;
 	}
@@ -29,16 +29,22 @@ export const getLoopDisplay = ({
 		trimBefore,
 	});
 
-	const durationInFrames = Internals.getPlaybackDuration(
+	const period = Internals.getPlaybackDuration(
 		playbackRate,
 		sourceLength,
 		sequenceDurationInFrames,
 	);
-	if (!Number.isFinite(durationInFrames)) return undefined;
-	const maxTimes = sequenceDurationInFrames / durationInFrames;
+	// With an extended callback, a later pass of an enclosing loop can
+	// reach the source end even when the first pass never gets there.
+	const durationInFrames = Number.isFinite(period)
+		? period
+		: sequenceDurationInFrames;
+	if (durationInFrames <= 0 || !Number.isFinite(durationInFrames))
+		return undefined;
 
 	return {
-		numberOfTimes: maxTimes,
+		sourceDurationInFrames: sourceLength,
+		numberOfTimes: sequenceDurationInFrames / durationInFrames,
 		startOffset: 0,
 		durationInFrames,
 	};

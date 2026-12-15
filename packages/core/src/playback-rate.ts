@@ -56,9 +56,31 @@ export const getPlaybackRateAtFrame = (rate: PlaybackRate, index: number) =>
 		? rate
 		: getPlaybackCache(rate, index + 1, Infinity).rates[index];
 
-export const getPlaybackPosition = (
+const loopTolerance = (frame: number, offset: number) =>
+	Number.EPSILON * Math.max(1, Math.abs(frame), Math.abs(offset)) * 8;
+
+// Subtracting earlier passes can leave an integer frame just below its
+// boundary. A step in a pitch or volume callback would then play a frame late.
+const snapFrame = (frame: number, tolerance: number) => {
+	const nearest = Math.round(frame);
+	if (Math.abs(frame - nearest) > tolerance) return frame;
+	return nearest === 0 ? 0 : nearest;
+};
+
+const snapCallbackFrame = (frame: number, elapsed: number) =>
+	snapFrame(frame, loopTolerance(frame, elapsed));
+
+const loopRemainder = (value: number, period: number, tolerance: number) => {
+	const remainder = value % period;
+	return Math.abs(period - remainder) < tolerance
+		? 0
+		: snapFrame(remainder, tolerance);
+};
+
+const samplePosition = (
 	rate: PlaybackRate,
 	frame: number,
+	elapsed: number,
 ): number => {
 	if (typeof rate === 'number') return frame * rate;
 	if (frame === 0) return 0;
@@ -72,8 +94,15 @@ export const getPlaybackPosition = (
 	);
 	if (index === frame) return prefix[index];
 
-	return prefix[index] + (frame - index) * rates[index];
+	// A frame inside a repeated pass can be much smaller than the
+	// elapsed time it came from. Scale its precision by this interval's
+	// speed so reciprocal parent and child rates land on whole frames.
+	const value = prefix[index] + (frame - index) * rates[index];
+	return snapFrame(value, loopTolerance(value, elapsed * rates[index]));
 };
+
+export const getPlaybackPosition = (rate: PlaybackRate, frame: number) =>
+	samplePosition(rate, frame, frame);
 
 // Invert the same piecewise linear clock. A positive curve need never reach a
 // particular distance, so only search within the available parent window.
@@ -135,26 +164,6 @@ export const getPlaybackDuration = (
 	maxFrames: number | (() => number),
 ) => getFrameAtPosition(rate, distance, 0, maxFrames);
 
-const loopTolerance = (frame: number, offset: number) =>
-	Number.EPSILON * Math.max(1, Math.abs(frame), Math.abs(offset)) * 8;
-
-// Subtracting earlier passes can leave an integer frame just below its
-// boundary. A step in a pitch or volume callback would then play a frame late.
-const snapCallbackFrame = (frame: number, elapsed: number) => {
-	const nearest = Math.round(frame);
-	if (Math.abs(frame - nearest) > loopTolerance(frame, elapsed)) return frame;
-	return nearest === 0 ? 0 : nearest;
-};
-
-const loopRemainder = (value: number, period: number, offset: number) => {
-	const remainder = value % period;
-	const tolerance = loopTolerance(value, offset);
-	return Math.abs(period - remainder) < tolerance ||
-		Math.abs(remainder) < tolerance
-		? 0
-		: remainder;
-};
-
 // Source position is measured from the trim point. Unlike the wrapped source
 // frame, position stays continuous across loops and can be sampled on either
 // side of a frame to determine the exact audio window.
@@ -187,7 +196,11 @@ export const getPlaybackState = ({
 
 	if (typeof playbackRate === 'number') {
 		const position = frame * playbackRate;
-		const wrapped = loopRemainder(position, loopDuration, start);
+		const wrapped = loopRemainder(
+			position,
+			loopDuration,
+			loopTolerance(position, start),
+		);
 		return {
 			position,
 			sourceFrame: wrapped,
@@ -206,9 +219,22 @@ export const getPlaybackState = ({
 
 	if (behavior === 'extend') {
 		const position = getPlaybackPosition(playbackRate, callbackFrame) - start;
+		// Converting a fractional reset back to an absolute callback time
+		// can lose precision. Scale the error by the speed on this interval.
+		// Integer seeks need only the prefix, never the next rate.
+		let tolerance = loopTolerance(position, start);
+		if (Number.isFinite(callbackFrame) && !Number.isInteger(callbackFrame)) {
+			const index = Math.max(0, Math.floor(callbackFrame));
+			const rate = getPlaybackRateAtFrame(playbackRate, index);
+			tolerance = Math.max(
+				tolerance,
+				loopTolerance(callbackFrame, frame) * rate,
+			);
+		}
+
 		return {
 			position,
-			sourceFrame: loopRemainder(position, loopDuration, start),
+			sourceFrame: loopRemainder(position, loopDuration, tolerance),
 			callbackFrame,
 		};
 	}
@@ -223,12 +249,15 @@ export const getPlaybackState = ({
 		Math.max(0, Math.ceil(callbackFrame)),
 	);
 	const elapsed = callbackFrame - repeatFrom;
-	const tolerance = loopTolerance(frame, startsAt);
-	if (elapsed < -tolerance) {
+	if (elapsed < -loopTolerance(frame, startsAt)) {
 		const position = getPlaybackPosition(playbackRate, callbackFrame) - start;
 		return {
 			position,
-			sourceFrame: loopRemainder(position, loopDuration, start),
+			sourceFrame: loopRemainder(
+				position,
+				loopDuration,
+				loopTolerance(position, start),
+			),
 			callbackFrame: Math.max(0, callbackFrame),
 		};
 	}
@@ -242,18 +271,23 @@ export const getPlaybackState = ({
 		Math.ceil(sinceReset),
 	);
 	const local = Number.isFinite(period)
-		? snapCallbackFrame(loopRemainder(sinceReset, period, frame), frame)
+		? loopRemainder(sinceReset, period, loopTolerance(sinceReset, frame))
 		: sinceReset;
 	const iteration = Number.isFinite(period)
 		? Math.round((sinceReset - local) / period)
 		: 0;
-	const sourceFrame = getPlaybackPosition(playbackRate, local);
+	const sourceFrame = samplePosition(playbackRate, local, frame);
 	return {
 		position: (firstFullPass + iteration) * loopDuration + sourceFrame,
 		sourceFrame,
 		callbackFrame: local,
 	};
 };
+
+export const getLoopIteration = (
+	{position, sourceFrame}: ReturnType<typeof getPlaybackState>,
+	duration: number,
+) => Math.round((position - sourceFrame) / duration);
 
 type FrameRange = {from: number; end: number; source: number; rate: number};
 
@@ -292,10 +326,10 @@ export const getPlaybackSegments = ({
 			loopDuration,
 			behavior,
 		});
-		const {position, sourceFrame, callbackFrame} = state;
+		const {sourceFrame, callbackFrame} = state;
 		const iteration =
 			loopDuration !== null && Number.isFinite(loopDuration)
-				? Math.round((position - sourceFrame) / loopDuration)
+				? getLoopIteration(state, loopDuration)
 				: 0;
 		const index = Math.max(0, Math.floor(callbackFrame));
 
@@ -385,32 +419,53 @@ export const createFrameMapping = ({
 	trimBefore: number;
 	playbackRate: PlaybackRate;
 	maxFrames: number | (() => number);
-	loop: {duration: number; behavior: 'repeat' | 'extend'} | null;
+	loop: {
+		duration: number;
+		behavior: 'repeat' | 'extend';
+		iteration: number | null;
+	} | null;
 }): FrameMapping | null => {
 	if (typeof playbackRate === 'number' && !parent && !loop) return null;
-	const project = (input: number) =>
-		getPlaybackState({
+	// A mounted pass needs an inverse anchored at that pass. For the
+	// complete timeline each pass instead maps back to the same source.
+	const pass = loop?.iteration ?? null;
+	const localFrame = (source: number, iteration: number) =>
+		trimBefore +
+		source +
+		(loop && pass !== null ? (iteration - pass) * loop.duration : 0);
+
+	const project = (local: number) => {
+		const input = snapCallbackFrame(local - from, local);
+		if (!loop) return trimBefore + samplePosition(playbackRate, input, local);
+		const state = getPlaybackState({
 			playbackRate,
 			frame: input,
 			startsAt: 0,
-			behavior: loop?.behavior ?? 'repeat',
-			loopDuration: input < 0 ? null : (loop?.duration ?? null),
+			behavior: loop.behavior,
+			loopDuration: input < 0 ? null : loop.duration,
 		});
+		return localFrame(
+			state.sourceFrame,
+			getLoopIteration(state, loop.duration),
+		);
+	};
+
 	return {
 		toLocal: (frame) => {
 			const local = parent
 				? parent.toLocal(frame)
 				: (frame - parentOrigin) * parentRate;
-			return (
-				trimBefore +
-				(loop
-					? project(local - from).sourceFrame
-					: getPlaybackPosition(playbackRate, local - from))
-			);
+			return project(local);
 		},
 		toComposition: (frame) => {
+			const offset = loop && pass !== null ? pass * loop.duration : 0;
 			const local =
-				from + getPlaybackDuration(playbackRate, frame - trimBefore, maxFrames);
+				from +
+				getPlaybackDuration(
+					playbackRate,
+					frame - trimBefore + offset,
+					maxFrames,
+				);
 			return parent
 				? parent.toComposition(local)
 				: parentOrigin + local / parentRate;
@@ -438,7 +493,7 @@ export const createFrameMapping = ({
 					ranges.push({
 						from: part.from,
 						end: part.end,
-						source: trimBefore + part.sourceFrame,
+						source: localFrame(part.sourceFrame, part.iteration),
 						rate: part.rate,
 					});
 				}

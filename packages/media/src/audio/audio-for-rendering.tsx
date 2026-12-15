@@ -42,7 +42,6 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 	const sampleRate = audioContext?.sampleRate ?? 48000;
 	const defaultLogLevel = Internals.useLogLevel();
 	const logLevel = overriddenLogLevel ?? defaultLogLevel;
-	const absoluteFrame = Internals.useTimelinePosition();
 	useValidateConstantMediaProps({
 		component: 'Audio',
 		src,
@@ -75,7 +74,7 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 	const [replaceWithHtml5Audio, setReplaceWithHtml5Audio] = useState(false);
 	const [initialRequestInit] = useState(requestInit);
 
-	const {timing, outputFrame, frame} = useMediaTiming({
+	const {timing, absoluteFrame, frame} = useMediaTiming({
 		component: 'Audio',
 		playbackRate: playbackRate ?? 1,
 		toneFrequency: toneFrequency ?? 1,
@@ -128,7 +127,6 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 			sampleRate,
 			src,
 			timing,
-			outputFrame,
 			logLevel,
 			includeAudio: shouldUseAudio,
 			includeVideo: false,
@@ -254,7 +252,6 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 	}, [
 		sampleRate,
 		timing,
-		outputFrame,
 		absoluteFrame,
 		continueRender,
 		cancelRender,

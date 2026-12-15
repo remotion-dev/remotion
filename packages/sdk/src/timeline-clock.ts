@@ -51,10 +51,8 @@ export const createTimelineMapping = ({
 		loop:
 			!media && sequence.loopDisplay
 				? {
-						duration: NoReactInternals.getPlaybackPosition(
-							rate,
-							sequence.loopDisplay.durationInFrames,
-						),
+						duration: sequence.loopDisplay.sourceDurationInFrames,
+						iteration: null,
 						behavior: sequence.playbackRateCurve?.behavior ?? 'repeat',
 					}
 				: null,
@@ -104,12 +102,7 @@ export const createTimelineClock = ({
 		curve?.rate ?? media?.playbackRate ?? sequence.sequencePlaybackRate;
 	const behavior =
 		media?.loopVolumeCurveBehavior ?? curve?.behavior ?? 'repeat';
-	const sourceDuration = sequence.loopDisplay
-		? NoReactInternals.getPlaybackPosition(
-				rate,
-				sequence.loopDisplay.durationInFrames,
-			)
-		: null;
+	const sourceDuration = sequence.loopDisplay?.sourceDurationInFrames ?? null;
 	const sourceStart = media
 		? (media.mediaFrameAtSequenceZero ?? media.startMediaFrom)
 		: (sequence.trimBefore ?? 0);

@@ -1,6 +1,6 @@
 import {Audio, Video} from '@remotion/media';
 import React from 'react';
-import {Composition, interpolate, staticFile} from 'remotion';
+import {Composition, interpolate, Sequence, staticFile} from 'remotion';
 
 const SpeedRamp: React.FC<{readonly harmony: boolean}> = ({harmony}) => {
 	return (
@@ -54,14 +54,41 @@ const SpeedRamp: React.FC<{readonly harmony: boolean}> = ({harmony}) => {
 	);
 };
 
+const nestedRate = (frame: number) =>
+	interpolate(frame, [0, 29], [0.7, 1.675], {extrapolateRight: 'clamp'});
+
+const NestedRampAudio: React.FC = () => (
+	<Sequence from={-4} playbackRate={nestedRate}>
+		<Sequence from={6} playbackRate={nestedRate}>
+			<Audio
+				src={staticFile('sine-wave.wav')}
+				from={-2}
+				trimBefore={4}
+				playbackRate={nestedRate}
+				preservePitch
+			/>
+		</Sequence>
+	</Sequence>
+);
+
 export const SpeedRampComposition: React.FC = () => (
-	<Composition
-		id="speed-ramp"
-		component={SpeedRamp}
-		defaultProps={{harmony: false}}
-		durationInFrames={90}
-		fps={30}
-		width={640}
-		height={360}
-	/>
+	<>
+		<Composition
+			id="speed-ramp"
+			component={SpeedRamp}
+			defaultProps={{harmony: false}}
+			durationInFrames={90}
+			fps={30}
+			width={640}
+			height={360}
+		/>
+		<Composition
+			id="nested-ramp-audio"
+			component={NestedRampAudio}
+			durationInFrames={32}
+			fps={30}
+			width={640}
+			height={360}
+		/>
+	</>
 );

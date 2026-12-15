@@ -418,6 +418,7 @@ test('filmstrips and waveform peaks follow nested sequence rates and trims', () 
 				iteration === null
 					? {
 							durationInFrames: cycle,
+							sourceDurationInFrames: cycle * 0.7,
 							numberOfTimes: 255 / cycle,
 							startOffset: 0,
 						}
@@ -434,6 +435,7 @@ test('filmstrips and waveform peaks follow nested sequence rates and trims', () 
 			trimBefore: null,
 			loopDisplay: {
 				durationInFrames: cycle,
+				sourceDurationInFrames: cycle,
 				numberOfTimes: 255 / cycle,
 				startOffset: -(iteration ?? 0) * cycle,
 			},

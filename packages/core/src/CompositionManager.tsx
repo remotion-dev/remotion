@@ -154,7 +154,10 @@ export type TSequence = {
 	showInTimeline: boolean;
 	timelineOrder: number | null;
 	timelineTrack?: TimelineTrackItem;
-	loopDisplay: LoopDisplay | undefined;
+	// The first visible pass may end before the source wraps.
+	loopDisplay:
+		| (LoopDisplay & {readonly sourceDurationInFrames: number})
+		| undefined;
 	getStack: () => string | null;
 	/** Read the committed child clock without updating timeline metadata each frame. */
 	getCurrentFrame?: (() => number) | null;
