@@ -11,6 +11,7 @@ import {
 	getWiderRectAndExpand,
 } from './clamp-rect-to-parent-bounds';
 import {doRectsIntersect} from './do-rects-intersect';
+import {drawDepthShear} from './draw-depth-shear';
 import {drawElement} from './draw-element';
 import type {DrawFn} from './drawn-fn';
 import {
@@ -245,6 +246,20 @@ export const processNode = async ({
 		}
 
 		const is3DPrecomposition = precompositing.needs3DTransformViaWebGL;
+
+		if (
+			is3DPrecomposition &&
+			!needsGroup &&
+			!precompositing.needsMaskImage &&
+			!precompositing.needsFilterPrecompositing &&
+			opacity === 1 &&
+			element instanceof HTMLDivElement &&
+			!element.hasChildNodes() &&
+			!isHiddenInComposition(element, rootElement, computedStyle) &&
+			drawDepthShear(context, totalMatrix, rect, computedStyle, scale)
+		) {
+			return {type: 'skip-children'};
+		}
 
 		const fullLayer = getPrecomposedLayerGeometry({
 			precomposeRect,
