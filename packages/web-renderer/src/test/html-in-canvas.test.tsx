@@ -907,7 +907,10 @@ test('scales and releases the HTML-in-canvas backing store across setup and tear
 
 test.for(
 	[portraitCanvasFit, reducedVideoCanvas].flatMap((composition) =>
-		[0, 1].map((frame) => ({composition, frame})),
+		Array.from({length: composition.durationInFrames}, (_, frame) => ({
+			composition,
+			frame,
+		})),
 	),
 )(
 	'captures $composition.id through native paint at frame $frame',

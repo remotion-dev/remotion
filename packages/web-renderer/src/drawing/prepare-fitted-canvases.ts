@@ -157,10 +157,19 @@ export const prepareFittedCanvases = (
 			// the filtering used by normal page paint, even on integer edges.
 			const reduceVideo = video && (densityX > scaleX || densityY > scaleY);
 			if ((mode === 'video' || objectFit === 'fill') && !reduceVideo) continue;
+			// A fitted bitmap at the layer origin needs no paint transform.
+			// Adding one would lift static video above a positioned sibling.
+			// Off-origin canvases still need it or Chrome can paint at (0, 0).
+			const keepInFlow =
+				reduceVideo && style.position === 'static' && left === 0 && top === 0;
 			// A new transform can lift an in-flow canvas above earlier positioned siblings
 			// or later in-flow siblings.
 			// Leave those scenes to the DOM composer instead of changing paint order.
-			if (style.position === 'static' && !createsStackingContext(source)) {
+			if (
+				!keepInFlow &&
+				style.position === 'static' &&
+				!createsStackingContext(source)
+			) {
 				for (
 					let node: Node | null = source;
 					node && node !== element;
@@ -231,7 +240,7 @@ export const prepareFittedCanvases = (
 			proxy.style.setProperty('flex', 'none', 'important');
 			proxy.style.setProperty('object-fit', 'fill', 'important');
 			proxy.style.setProperty('object-position', '50% 50%', 'important');
-			if (style.translate === 'none')
+			if (!keepInFlow && style.translate === 'none')
 				proxy.style.setProperty('translate', '0px', 'important');
 			// A percentage-sized canvas can contribute its intrinsic width to
 			// shrink-to-fit ancestors even when its own used width stays unchanged.

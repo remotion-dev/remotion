@@ -272,8 +272,22 @@ export const layeredCanvasFit = {
 // particular video decoder. Fine lines reveal the downsampling filter.
 const ReducedVideoCanvas = () => {
 	const frame = useCurrentFrame();
+	const inFlow = frame === 2;
 	return (
-		<AbsoluteFill style={{backgroundColor: 'black'}}>
+		<AbsoluteFill style={{backgroundColor: 'black', flexDirection: 'row'}}>
+			{/* The earlier overlay must stay above the in-flow video. */}
+			{inFlow ? (
+				<div
+					style={{
+						position: 'absolute',
+						left: 0,
+						width: 216,
+						top: 0,
+						height: 24,
+						backgroundColor: 'white',
+					}}
+				/>
+			) : null}
 			{(['cover', 'fill'] as const).map((objectFit) => (
 				<canvas
 					key={objectFit}
@@ -293,7 +307,7 @@ const ReducedVideoCanvas = () => {
 						width: 216,
 						height: 270,
 						objectFit,
-						position: 'absolute',
+						position: inFlow && objectFit === 'cover' ? 'static' : 'absolute',
 						left: objectFit === 'cover' ? 0 : 216,
 						objectPosition: frame ? 'bottom' : 'center',
 					}}
@@ -308,6 +322,6 @@ export const reducedVideoCanvas = {
 	width: 432,
 	height: 270,
 	fps: 30,
-	durationInFrames: 2,
+	durationInFrames: 3,
 	component: ReducedVideoCanvas,
 } as const;
