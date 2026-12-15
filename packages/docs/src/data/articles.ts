@@ -11165,6 +11165,15 @@ export const articles = [
 		slug: 'web-renderer/types',
 	},
 	{
+		id: 'web-renderer-controller',
+		title: 'webRendererController()',
+		relativePath: 'docs/web-renderer/web-renderer-controller.mdx',
+		compId: 'articles-docs-web-renderer-web-renderer-controller',
+		crumb: '@remotion/web-renderer',
+		noAi: false,
+		slug: 'web-renderer/web-renderer-controller',
+	},
+	{
 		id: 'buffer-writer',
 		title: 'bufferWriter',
 		relativePath: 'docs/webcodecs/buffer-writer.mdx',

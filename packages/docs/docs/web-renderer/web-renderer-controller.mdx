@@ -1,0 +1,97 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-web-renderer-web-renderer-controller.png
+id: web-renderer-controller
+title: webRendererController()
+crumb: '@remotion/web-renderer'
+---
+
+# webRendererController()<AvailableFrom v="4.0.551" />
+
+Creates a controller to pause, resume or cancel a video or audio-only export.
+Pass a separate controller to each [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web#controller) call.
+
+```tsx twoslash title="Connect export controls to buttons"
+declare const pauseButton: HTMLButtonElement;
+declare const resumeButton: HTMLButtonElement;
+declare const cancelButton: HTMLButtonElement;
+const composition = {
+  component: () => null,
+  durationInFrames: 300,
+  fps: 30,
+  width: 1920,
+  height: 1080,
+  id: 'my-composition',
+};
+
+// ---cut---
+import {renderMediaOnWeb, webRendererController} from '@remotion/web-renderer';
+
+const controller = webRendererController();
+pauseButton.onclick = controller.pause;
+resumeButton.onclick = controller.resume;
+cancelButton.onclick = controller.abort;
+
+let cancelled = false;
+controller.addEventListener('abort', () => {
+  cancelled = true;
+});
+
+try {
+  const {getBlob} = await renderMediaOnWeb({composition, controller});
+  const blob = await getBlob();
+} catch (error) {
+  if (!cancelled) {
+    throw error;
+  }
+}
+```
+
+## Return value
+
+A [`WebRendererController`](/docs/web-renderer/types#webrenderercontroller) with the following methods.
+
+### `pause()`
+
+Requests a pause before the next composition frame. The current frame finishes first, even for audio-only exports.
+If the last frame has already started, the render finishes without pausing.
+
+While paused, the render promise stays pending and other [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web) calls wait in the queue.
+
+### `resume()`
+
+Continues the same render in the same tab, keeping all previously encoded frames.
+Reloading or closing the tab loses the render.
+
+Calling `resume()` before the pause takes effect cancels the pause request.
+Repeated calls to `pause()` or `resume()` have no additional effect.
+
+### `isPaused()`
+
+Returns `true` while the render is paused. It stays `false` until the render reaches the frame boundary.
+
+### `abort()`
+
+Cancels the render, even while paused. The render promise rejects and the render cannot be resumed.
+The [`signal`](/docs/web-renderer/render-media-on-web#signal) option can also cancel the render.
+
+### `addEventListener()`
+
+Takes an event name and a callback with no arguments.
+
+- `'pause'` fires when the render reaches the frame boundary and pauses.
+- `'resume'` fires when a paused render continues.
+- `'abort'` fires when either the controller or the `AbortSignal` cancels the render. Cancelling a paused render clears the paused state without firing `'resume'`.
+
+### `removeEventListener()`
+
+Removes a listener. Pass the same event name and callback used with `addEventListener()`.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering="" serverSideRendering="" player="" studio="" hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/web-renderer/src/web-renderer-controller.ts)
+- [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web)
+- [Cancelling renders](/docs/client-side-rendering/cancellation)

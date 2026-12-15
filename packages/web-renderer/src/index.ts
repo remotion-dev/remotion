@@ -48,6 +48,10 @@ export type {
 } from './render-still-on-web';
 export type {HtmlInCanvasLayerOutcome} from './take-screenshot';
 export type {OnFrameCallback} from './validate-video-frame';
+export {
+	webRendererController,
+	type WebRendererController,
+} from './web-renderer-controller';
 
 /**
  * @deprecated Internal API that will be removed from the public exports.

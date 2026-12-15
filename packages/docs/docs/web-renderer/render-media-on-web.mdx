@@ -315,6 +315,15 @@ _string_ <TsType type="LogLevel" source="remotion" />
 Determines how much information is logged during rendering.  
 Default is `"info"`.
 
+### `controller?`<AvailableFrom v="4.0.551" />
+
+_object_ <TsType type="WebRendererController" source="@remotion/web-renderer" href="/docs/web-renderer/types#webrenderercontroller" />
+
+Pass a new [`webRendererController()`](/docs/web-renderer/web-renderer-controller) for each render to pause, resume or cancel video and audio-only exports.
+By default, the render runs without a controller.
+
+If both `controller` and [`signal`](#signal) are set, either can cancel the render, even while paused.
+
 ### `signal?`
 
 _AbortSignal_
