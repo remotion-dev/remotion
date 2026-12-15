@@ -196,6 +196,7 @@ test('can evict WebGL contexts after native capture without crashing', async (t)
 			requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
 		});
 		const captured = await drawWithHtmlInCanvas({
+			scale: null,
 			transparent: true,
 			htmlInCanvasContext,
 			element,
@@ -1047,4 +1048,50 @@ test('leaves authored drawable canvases and their nested fitted children intact'
 	}
 
 	expect(root.lastChild).toBe(leaf);
+});
+
+test('fitting preserves flex shrink and sibling positions during capture', (t) => {
+	const row = document.createElement('div');
+	row.style.cssText = 'display:flex;width:200px';
+	const source = document.createElement('canvas');
+	source.style.cssText =
+		'width:200px;height:100px;min-width:0;object-fit:cover';
+	const sibling = document.createElement('div');
+	sibling.style.cssText = 'width:200px;min-width:0';
+	row.append(source, sibling);
+	document.body.appendChild(row);
+	t.onTestFinished(() => row.remove());
+	const before = sibling.getBoundingClientRect();
+	expect(before.width).toBe(100);
+	using _capture = prepareFittedCanvases(row, 1);
+	expect(row.firstChild).not.toBe(source);
+	expect(sibling.getBoundingClientRect().toJSON()).toEqual(before.toJSON());
+});
+
+test('snaps fitted pixels before fractional translations on the canvas and its parent', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:absolute;top:0;left:0';
+	const source = document.createElement('canvas');
+	source.width = 90;
+	source.height = 160;
+	source.style.cssText =
+		'display:block;width:160px;height:200px;object-fit:cover';
+	const ctx = source.getContext('2d')!;
+	for (let y = 0; y < 160; y += 2) ctx.fillRect(0, y, 90, 1);
+	root.appendChild(source);
+	document.body.appendChild(root);
+	t.onTestFinished(() => root.remove());
+	const capture = () => {
+		using _capture = prepareFittedCanvases(root, 1);
+		return root.querySelector('canvas')!.toDataURL();
+	};
+
+	const reference = capture();
+	for (const node of [source, root]) {
+		node.style.transform = 'translateY(0.5px)';
+		const result = capture();
+		expect(node.style.transform).toBe('translateY(0.5px)');
+		expect(result === reference).toBe(true);
+		node.style.transform = '';
+	}
 });

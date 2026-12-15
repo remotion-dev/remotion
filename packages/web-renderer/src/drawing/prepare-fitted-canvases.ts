@@ -1,4 +1,17 @@
 import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
+import {calculateTransforms} from './calculate-transforms';
+
+// Object fitting and pixel snapping happen in layout coordinates. The
+// replacement canvas inherits CSS transforms and applies them once at paint.
+const getLayoutBox = (source: HTMLCanvasElement, root: HTMLElement) => {
+	using measurement = calculateTransforms({
+		element: source,
+		rootElement: root,
+		transformStyleCache: new WeakMap(),
+		isolated: false,
+	});
+	return measurement.dimensions;
+};
 
 // Chromium 158/159 can record the unfitted bitmap at the layer origin
 // instead of the CSS object rectangle in drawElementImage(). Fit the pixels
@@ -37,7 +50,7 @@ export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 				style.display === 'none'
 			)
 				continue;
-			const box = source.getBoundingClientRect();
+			const box = getLayoutBox(source, element);
 			const borderX =
 				parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
 			const borderY =
@@ -73,6 +86,8 @@ export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 			proxy.height = Math.ceil(h * scale);
 			proxy.style.setProperty('width', style.width, 'important');
 			proxy.style.setProperty('height', style.height, 'important');
+			// The used size already includes any flex growth or shrinkage.
+			proxy.style.setProperty('flex', 'none', 'important');
 			proxy.style.setProperty('object-fit', 'fill', 'important');
 			proxy.style.setProperty('object-position', '50% 50%', 'important');
 			if (style.translate === 'none')

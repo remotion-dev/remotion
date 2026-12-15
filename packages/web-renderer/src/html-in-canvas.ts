@@ -177,7 +177,7 @@ const waitForPaint = (
  * waitForReady) before calling this function.
  */
 export const drawWithHtmlInCanvas = async ({
-	scale = 1,
+	scale,
 	htmlInCanvasContext,
 	element,
 	scaledWidth,
@@ -188,7 +188,7 @@ export const drawWithHtmlInCanvas = async ({
 }: {
 	htmlInCanvasContext: HtmlInCanvasContext;
 	element: HTMLElement;
-	scale?: number;
+	scale: number | null;
 	scaledWidth: number;
 	scaledHeight: number;
 	signal: AbortSignal | null;
@@ -205,12 +205,13 @@ export const drawWithHtmlInCanvas = async ({
 		layoutCanvas.height = scaledHeight;
 	}
 
-	signal?.throwIfAborted();
-	using _canvases = /Chrom(?:e|ium)\/15[89]\./.test(
-		element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-	)
-		? prepareFittedCanvases(element, scale)
-		: null;
+	using _canvases =
+		!signal?.aborted &&
+		/Chrom(?:e|ium)\/15[89]\./.test(
+			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		)
+			? prepareFittedCanvases(element, scale ?? 1)
+			: null;
 	await waitForPaint(
 		htmlInCanvasContext,
 		signal,
