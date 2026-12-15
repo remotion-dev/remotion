@@ -57,15 +57,16 @@ export const walkOverNode = async ({
 		let paintedText = false;
 		const result = await processNode({
 			...options,
-			draw: async (args) => {
-				await options.draw(args);
+			drawContent: async (args) => {
 				if (
 					args.computedStyle.writingMode !== 'horizontal-tb' &&
 					args.computedStyle.backgroundClip !== 'text' &&
 					!node.matches('canvas,video,audio,iframe,object,select,textarea') &&
-					['block', 'inline-block', 'flow-root'].includes(
+					(['block', 'inline-block', 'flow-root'].includes(
 						args.computedStyle.display,
-					)
+					) ||
+						(node.childElementCount === 0 &&
+							['flex', 'inline-flex'].includes(args.computedStyle.display)))
 				) {
 					paintedText = await drawVerticalText({
 						block: node,

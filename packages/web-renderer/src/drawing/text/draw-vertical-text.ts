@@ -89,7 +89,10 @@ const copyRuns = (source: HTMLElement, target: HTMLElement): boolean => {
 		for (const property of [
 			'vertical-align',
 			'background-color',
-			'border',
+			'border-top',
+			'border-right',
+			'border-bottom',
+			'border-left',
 			'border-radius',
 			'margin',
 			'padding',
@@ -165,6 +168,19 @@ export const drawVerticalText = async ({
 	const lang = block.closest('[lang]')?.getAttribute('lang');
 	if (lang) textBlock.lang = lang;
 	copyTypography(textBlock, style);
+	// Direct text forms a single anonymous flex item. Let the browser place
+	// it along the writing mode's axes within the measured content box.
+	if (style.display === 'flex' || style.display === 'inline-flex') {
+		Object.assign(textBlock.style, {
+			display: 'flex',
+			flexDirection: style.flexDirection,
+			flexWrap: style.flexWrap,
+			justifyContent: style.justifyContent,
+			alignItems: style.alignItems,
+			alignContent: style.alignContent,
+		});
+	}
+
 	if (!withScaffoldVisible(block, () => copyRuns(block, textBlock)))
 		return false;
 	for (const property of ['overflow-x', 'overflow-y', 'text-overflow'])

@@ -99,6 +99,7 @@ export const processNode = async ({
 	element,
 	context,
 	draw,
+	drawContent,
 	logLevel,
 	parentRect,
 	internalState,
@@ -111,6 +112,7 @@ export const processNode = async ({
 	element: HTMLElement | SVGElement;
 	context: OffscreenCanvasRenderingContext2D;
 	draw: DrawFn;
+	drawContent?: DrawFn;
 	logLevel: LogLevel;
 	parentRect: DOMRect;
 	internalState: InternalState;
@@ -560,6 +562,7 @@ export const processNode = async ({
 		computedStyle,
 		context,
 		draw,
+		drawContent,
 		totalMatrix,
 		hasCssTransform: transforms.hasCssTransform,
 		parentRect,

@@ -50,6 +50,68 @@ const verticalTextCases = [
 const Caption = () => {
 	const frame = useCurrentFrame();
 	const entry = verticalTextCases[frame % verticalTextCases.length];
+	if (frame >= 36) {
+		const rounded = frame < 40;
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 56,
+						top: 44,
+						width: 86,
+						height: rounded ? 64 : 166,
+						writingMode: entry.writingMode,
+						textOrientation: entry.textOrientation,
+						fontFamily: 'Arial',
+						fontSize: 22,
+						lineHeight: '26px',
+						whiteSpace: 'nowrap',
+						borderRadius: rounded ? 30 : 0,
+						overflow: 'visible',
+						textShadow: rounded ? '2px 2px red' : 'none',
+					}}
+				>
+					{rounded ? (
+						'Motion'
+					) : (
+						<span
+							style={{
+								borderBottom: '3px solid red',
+								borderLeft: '2px solid blue',
+							}}
+						>
+							{entry.text}
+						</span>
+					)}
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
+	if (frame >= 28) {
+		const centered = frame < 32;
+		return (
+			<AbsoluteFill
+				style={{
+					backgroundColor: 'white',
+					writingMode: entry.writingMode,
+					textOrientation: entry.textOrientation,
+					fontFamily: 'Arial',
+					fontSize: 24,
+					lineHeight: '28px',
+					flexDirection: centered ? 'column' : 'row',
+					alignItems: centered ? 'center' : 'flex-end',
+					justifyContent: centered ? 'center' : 'flex-start',
+					padding: 16,
+					boxSizing: 'border-box',
+				}}
+			>
+				{entry.text}
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 16) {
 		const decorated = frame < 20;
 		const clipped = frame >= 20 && frame < 24;
@@ -142,6 +204,6 @@ export const verticalCaption = {
 	width: 220,
 	height: 240,
 	fps: 30,
-	durationInFrames: 28,
+	durationInFrames: 44,
 	component: Caption,
 } as const;

@@ -16,6 +16,7 @@ export const drawElement = async ({
 	computedStyle,
 	context,
 	draw,
+	drawContent,
 	totalMatrix,
 	hasCssTransform,
 	parentRect,
@@ -31,6 +32,7 @@ export const drawElement = async ({
 	totalMatrix: DOMMatrix;
 	hasCssTransform: boolean;
 	draw: DrawFn;
+	drawContent?: DrawFn;
 	parentRect: DOMRect;
 	logLevel: LogLevel;
 	element: HTMLElement | SVGElement;
@@ -147,6 +149,16 @@ export const drawElement = async ({
 		computedStyle,
 		backgroundClip,
 	});
+
+	// Text may overflow a rounded background. Paint it with the children's
+	// overflow clip while the element transform is still active.
+	if (!hidden && drawContent) {
+		await drawContent({
+			dimensions: rect,
+			computedStyle,
+			contextToDraw: context,
+		});
+	}
 
 	finishTransform();
 
