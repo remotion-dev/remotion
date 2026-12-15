@@ -3,6 +3,7 @@ import type {InternalState} from '../internal-state';
 import {parseBorderRadius, setBorderRadius} from './border-radius';
 import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
 import {getInsetRect, parseClipPath, setClipPath} from './clip-path';
+import {drawBackdropBlur} from './draw-backdrop-filter';
 import {drawBackground} from './draw-background';
 import {drawBorder} from './draw-border';
 import {drawBorderRadius} from './draw-box-shadow';
@@ -52,6 +53,35 @@ export const drawElement = async ({
 		}
 
 		return {cleanupAfterChildren: null};
+	}
+
+	let blurred = false;
+	if (
+		!hidden &&
+		computedStyle.backdropFilter?.startsWith('blur(') &&
+		computedStyle.opacity === '1' &&
+		computedStyle.clipPath === 'none' &&
+		computedStyle.borderRadius === '0px' &&
+		computedStyle.filter === 'none' &&
+		computedStyle.mixBlendMode === 'normal' &&
+		totalMatrix.is2D &&
+		totalMatrix.a === 1 &&
+		totalMatrix.d === 1 &&
+		totalMatrix.b === 0 &&
+		totalMatrix.c === 0 &&
+		context.globalAlpha === 1 &&
+		context.globalCompositeOperation === 'source-over'
+	) {
+		blurred = drawBackdropBlur({
+			context,
+			ownerDocument: element.ownerDocument,
+			filter: computedStyle.backdropFilter,
+			left: (rect.x + totalMatrix.e) * scale,
+			top: (rect.y + totalMatrix.f) * scale,
+			width: rect.width * scale,
+			height: rect.height * scale,
+			scale,
+		});
 	}
 
 	const {backgroundImage, backgroundColor, backgroundClip} = computedStyle;
@@ -135,6 +165,7 @@ export const drawElement = async ({
 		});
 
 		await drawBackground({
+			blurred,
 			hasCssTransform,
 			backgroundImage,
 			context,

@@ -1,0 +1,123 @@
+import type {CSSProperties} from 'react';
+import {AbsoluteFill, useCurrentFrame} from 'remotion';
+
+export const backdropFilterCases = [
+	{mode: 'card4', filter: 'blur(4px)'},
+	{mode: 'card12', filter: 'blur(12px)'},
+	{mode: 'cross5', filter: 'blur(5px)'},
+	{mode: 'cross24', filter: 'blur(24px)'},
+] as const;
+
+type BackdropCase = (typeof backdropFilterCases)[number];
+
+const Chart = ({mode}: {readonly mode: BackdropCase['mode']}) => {
+	const frame = useCurrentFrame();
+	if (mode.startsWith('card'))
+		return (
+			<>
+				<div
+					style={{
+						position: 'absolute',
+						left: 12 + frame * 24,
+						top: 22,
+						width: 132,
+						height: 84,
+						backgroundColor: '#ee6633',
+					}}
+				/>
+				<div
+					style={{
+						position: 'absolute',
+						left: 104,
+						top: 52 - frame * 10,
+						width: 50,
+						height: 82,
+						backgroundColor: '#5cf9dd',
+					}}
+				/>
+			</>
+		);
+	return (
+		<>
+			<div
+				style={{
+					position: 'absolute',
+					left: 70 + frame * 9,
+					top: 0,
+					bottom: 0,
+					width: 52,
+					backgroundColor: '#588ac0',
+				}}
+			/>
+			<div
+				style={{
+					position: 'absolute',
+					left: 20,
+					top: 49 + frame * 13,
+					height: 25,
+					width: 140,
+					backgroundColor: '#e6b246',
+				}}
+			/>
+		</>
+	);
+};
+
+export const backdropFilter = ({
+	scene,
+	enabled,
+}: {
+	scene: BackdropCase;
+	enabled: boolean;
+}) => {
+	const Component = () => {
+		const style: CSSProperties = {
+			position: 'absolute',
+			left: 42,
+			top: 37,
+			width: 106,
+			height: 65,
+			backdropFilter: enabled ? scene.filter : 'none',
+			WebkitBackdropFilter: enabled ? scene.filter : 'none',
+		};
+		if (scene.mode.startsWith('card')) {
+			style.left = 24;
+			style.top = 21;
+			style.width = 151;
+			style.height = 94;
+			style.backgroundColor = '#ffffff40';
+		}
+
+		const overlay = (
+			<div style={style}>
+				{scene.mode.startsWith('card') ? (
+					<div
+						style={{
+							position: 'absolute',
+							left: 10,
+							top: 10,
+							width: 18,
+							height: 18,
+							backgroundColor: '#ffffff',
+						}}
+					/>
+				) : null}
+			</div>
+		);
+		return (
+			<AbsoluteFill style={{backgroundColor: '#183048'}}>
+				<Chart mode={scene.mode} />
+				{overlay}
+			</AbsoluteFill>
+		);
+	};
+
+	return {
+		component: Component,
+		id: `backdrop-filter-${scene.mode}${enabled ? '' : '-control'}`,
+		width: 200,
+		height: 140,
+		fps: 30,
+		durationInFrames: 2,
+	} as const;
+};
