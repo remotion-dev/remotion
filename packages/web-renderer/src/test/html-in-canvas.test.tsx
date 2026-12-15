@@ -81,6 +81,18 @@ const previewStyles = {
 	'inherited hidden': null,
 	'auto height': {width: 320, height: 'auto'},
 	'auto width': {width: 'auto', height: 144},
+	'max height': {width: 320, height: 'auto', maxHeight: 100},
+	'min height': {width: 320, height: 'auto', minHeight: 220},
+	'max width': {width: 'auto', height: 144, maxWidth: 120},
+	'min width': {width: 'auto', height: 144, minWidth: 280},
+	'constrained border-box': {
+		width: 320,
+		height: 'auto',
+		maxHeight: 100,
+		boxSizing: 'border-box',
+		border: '12px solid black',
+		padding: 4,
+	},
 	'border-box height': {
 		width: 320,
 		height: 'auto',
@@ -180,41 +192,35 @@ test.for(Object.keys(previewStyles) as (keyof typeof previewStyles)[])(
 					).not.toBe(button);
 				}
 
-				if (kind === 'border-box height' || kind === 'border-box width') {
-					const outer = visibleCanvas().parentElement!;
+				const style = previewStyles[kind];
+				if (style && 'width' in style) {
 					const native = document.createElement('canvas');
 					native.width = 160;
 					native.height = 96;
-					Object.assign(native.style, previewStyles[kind], {
-						borderWidth: '12px',
-						padding: '4px',
-					});
-					native.style.width = kind === 'border-box height' ? '320px' : 'auto';
-					native.style.height = kind === 'border-box width' ? '144px' : 'auto';
-					native.style.display = 'inline-block';
+					for (const [key, value] of Object.entries(style)) {
+						native.style.setProperty(
+							key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase()),
+							typeof value === 'number' ? `${value}px` : value,
+						);
+					}
+
 					document.body.appendChild(native);
 					try {
 						const expected = native.getBoundingClientRect();
-						const box = outer.getBoundingClientRect();
+						const box = visibleCanvas().parentElement!.getBoundingClientRect();
 						expect([box.width, box.height]).toEqual([
 							expected.width,
 							expected.height,
 						]);
+						const inset = 'padding' in style ? 2 * (12 + style.padding) : 0;
 						expect([bounds.width, bounds.height]).toEqual([
-							expected.width - 32,
-							expected.height - 32,
+							expected.width - inset,
+							expected.height - inset,
 						]);
 					} finally {
 						native.remove();
 					}
 
-					return;
-				}
-
-				if (kind === 'auto height' || kind === 'auto width') {
-					expect([bounds.width, bounds.height]).toEqual(
-						kind === 'auto height' ? [320, 192] : [240, 144],
-					);
 					return;
 				}
 

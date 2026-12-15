@@ -1287,10 +1287,10 @@ const HtmlInCanvasContent = forwardRef<
 			// Clamp to the shared cell when CSS resizes the preview.
 			width: autoWidth ? 'auto' : autoHeight ? '100%' : width,
 			height: autoHeight ? 'auto' : autoWidth ? '100%' : height,
-			minWidth: autoWidth ? 0 : '100%',
-			maxWidth: autoWidth ? 'none' : '100%',
-			minHeight: autoHeight ? 0 : '100%',
-			maxHeight: autoHeight ? 'none' : '100%',
+			minWidth: '100%',
+			maxWidth: '100%',
+			minHeight: '100%',
+			maxHeight: '100%',
 		};
 		const canvases = (
 			<>
@@ -1369,8 +1369,9 @@ const HtmlInCanvasContent = forwardRef<
 										  !canvasStyle.display.startsWith('inline')
 										? 'grid'
 										: 'inline-grid',
-							gridTemplateColumns: autoWidth ? 'auto' : '100%',
-							gridTemplateRows: autoHeight ? 'auto' : '100%',
+							// Allow the track to shrink below the bitmap's intrinsic size.
+							gridTemplateColumns: autoWidth ? 'minmax(0, auto)' : '100%',
+							gridTemplateRows: autoHeight ? 'minmax(0, auto)' : '100%',
 						}}
 					>
 						{canvases}
