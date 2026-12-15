@@ -236,11 +236,11 @@ const CanvasOutlineElement = React.memo(
 		readonly dragging: boolean;
 		readonly editing: OverlayEditing;
 	}) => {
-		const {hovered, onPointerEnter, onPointerLeave} = useEditorSequenceHover(
-			controller.hover,
-			target.nodePathInfo,
-			'canvas',
-		);
+		const {hovered, onPointerEnter, onPointerLeave} = useEditorSequenceHover({
+			controller: controller.hover,
+			nodePathInfo: target.nodePathInfo,
+			source: 'canvas',
+		});
 		const onHoverChange = useCallback(
 			(key: string | null) => {
 				if (key === null) {
@@ -603,7 +603,7 @@ export const CanvasOutlineOverlay = React.memo(
 			() =>
 				tracks.map((track, index) => ({
 					...track,
-					nodePathInfo: resolveSequenceNodePathInfo(track, index),
+					nodePathInfo: resolveSequenceNodePathInfo({track, index}),
 				})),
 			[resolveSequenceNodePathInfo, tracks],
 		);

@@ -29,11 +29,11 @@ export const useSelectedOutlineControlTarget = ({
 		return getLatestTargetByKey(currentTarget.key);
 	}, [getLatestTargetByKey]);
 	const getLayoutTarget = React.useCallback(() => targetRef.current, []);
-	const {hovered, onPointerEnter, onPointerLeave} = useEditorSequenceHover(
-		hoverController,
-		layoutTarget?.nodePathInfo ?? null,
-		'canvas',
-	);
+	const {hovered, onPointerEnter, onPointerLeave} = useEditorSequenceHover({
+		controller: hoverController,
+		nodePathInfo: layoutTarget?.nodePathInfo ?? null,
+		source: 'canvas',
+	});
 	const controlTarget =
 		layoutTarget !== undefined && (layoutTarget.containsSelection || hovered)
 			? getLatestTargetByKey(layoutTarget.key)

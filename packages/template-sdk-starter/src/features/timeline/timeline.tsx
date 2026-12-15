@@ -251,11 +251,11 @@ const TrackRow = memo(function TrackRow({
   readonly onDragEndLabel: () => void;
 }) {
   const { host, actions } = useEditor();
-  const { hovered, onPointerEnter, onPointerLeave } = useEditorSequenceHover(
-    host!.controller.hover,
-    layer.nodePathInfo,
-    "timeline",
-  );
+  const { hovered, onPointerEnter, onPointerLeave } = useEditorSequenceHover({
+    controller: host!.controller.hover,
+    nodePathInfo: layer.nodePathInfo,
+    source: "timeline",
+  });
   const { sequence, depth } = layer.track;
   const schema = getLayerSchema(layer);
   const editable = layer.source !== null && hasTimingProps(schema);
@@ -706,10 +706,10 @@ export const Timeline: React.FC = () => {
           (sourceLayer) =>
             !sourceLayer?.source ||
             sourceLayer.nodePathInfo.numberOfSequencesWithThisNodePath !== 1 ||
-            !areEditorSequenceNodesJsxSiblings(
-              sourceLayer.nodePathInfo.sequenceSubscriptionKey,
-              layer.nodePathInfo.sequenceSubscriptionKey,
-            ),
+            !areEditorSequenceNodesJsxSiblings({
+              source: sourceLayer.nodePathInfo.sequenceSubscriptionKey,
+              target: layer.nodePathInfo.sequenceSubscriptionKey,
+            }),
         )
       ) {
         event.preventDefault();
@@ -800,10 +800,10 @@ export const Timeline: React.FC = () => {
       const siblings = layers.filter(
         (candidate) =>
           candidate.source &&
-          areEditorSequenceNodesJsxSiblings(
-            candidate.nodePathInfo.sequenceSubscriptionKey,
-            layer.nodePathInfo.sequenceSubscriptionKey,
-          ),
+          areEditorSequenceNodesJsxSiblings({
+            source: candidate.nodePathInfo.sequenceSubscriptionKey,
+            target: layer.nodePathInfo.sequenceSubscriptionKey,
+          }),
       );
       const sourceIndexes = reorderDrag.nodes.map((node) =>
         siblings.findIndex(

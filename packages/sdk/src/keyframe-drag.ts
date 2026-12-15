@@ -184,14 +184,14 @@ export const startEditorKeyframeDrag = ({
 
 			previewed = true;
 			for (const group of groups) {
-				optimisticValues.set(
-					group.nodePathInfo,
-					group.key,
-					getMovedEditorKeyframeOptimisticValue({
+				optimisticValues.set({
+					nodePathInfo: group.nodePathInfo,
+					key: group.key,
+					value: getMovedEditorKeyframeOptimisticValue({
 						targets: group.targets,
 						delta,
 					}),
-				);
+				});
 			}
 
 			onDragMove?.(delta);
