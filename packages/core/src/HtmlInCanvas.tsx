@@ -1285,7 +1285,14 @@ const HtmlInCanvasContent = forwardRef<
 			objectPosition: 'inherit',
 			// Preserve the drawable's logical dimensions even at high pixel density.
 			// Clamp to the shared cell when CSS resizes the preview.
-			width: autoWidth ? 'auto' : autoHeight ? '100%' : width,
+			width:
+				autoWidth && autoHeight
+					? canvasWidth
+					: autoWidth
+						? 'auto'
+						: autoHeight
+							? '100%'
+							: width,
 			height: autoHeight ? 'auto' : autoWidth ? '100%' : height,
 			minWidth: '100%',
 			maxWidth: '100%',

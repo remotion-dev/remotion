@@ -74,7 +74,13 @@ const FlowComponent: React.FC<
 		[onPainted],
 	);
 	return (
-		<div style={{position: 'relative', display: flex ? 'flex' : 'block'}}>
+		<div
+			style={{
+				position: 'relative',
+				width: 300,
+				display: flex ? 'flex' : 'block',
+			}}
+		>
 			<div style={{width: 100, height: 100}} />
 			<HtmlInCanvas
 				ref={onHost}

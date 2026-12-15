@@ -96,6 +96,12 @@ const previewStyles = {
 		padding: 4,
 	},
 	'block auto': {display: 'block', width: 'auto', height: 'auto'},
+	'block auto narrowed': {
+		display: 'block',
+		width: 'auto',
+		height: 'auto',
+		maxWidth: 120,
+	},
 	'auto height': {width: 320, height: 'auto'},
 	'auto width': {width: 'auto', height: 144},
 	'max height': {width: 320, height: 'auto', maxHeight: 100},
