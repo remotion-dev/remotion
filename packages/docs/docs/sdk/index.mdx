@@ -55,11 +55,11 @@ const Layer = ({
   const nodePathInfo = getEditorSequenceNodePathInfo(track);
   const item: EditorSelectionItem = {type: 'sequence', nodePathInfo};
   const key = getEditorSelectionItemKey(item);
-  const {hovered, onPointerEnter, onPointerLeave} = useEditorSequenceHover(
-    controller.hover,
+  const {hovered, onPointerEnter, onPointerLeave} = useEditorSequenceHover({
+    controller: controller.hover,
     nodePathInfo,
-    'timeline',
-  );
+    source: 'timeline',
+  });
 
   return (
     <button

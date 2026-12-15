@@ -43,9 +43,13 @@ export const OpacitySlider: React.FC<{
       step={0.01}
       // While the user drags: preview
       onChange={(e) => {
-        controller.optimisticValues.set(nodePathInfo, 'style.opacity', {
-          type: 'static',
-          value: Number(e.currentTarget.value),
+        controller.optimisticValues.set({
+          nodePathInfo,
+          key: 'style.opacity',
+          value: {
+            type: 'static',
+            value: Number(e.currentTarget.value),
+          },
         });
       }}
       // When the user releases: save, then clear

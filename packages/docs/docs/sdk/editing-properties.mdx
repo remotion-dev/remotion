@@ -86,7 +86,11 @@ import type {EditorLayer} from '@remotion/sdk';
 
 export const previewColor = (track: EditorLayer, value: string) => {
   if (track.nodePathInfo) {
-    controller.optimisticValues.set(track.nodePathInfo, 'color', {type: 'static', value});
+    controller.optimisticValues.set({
+      nodePathInfo: track.nodePathInfo,
+      key: 'color',
+      value: {type: 'static', value},
+    });
   }
 };
 

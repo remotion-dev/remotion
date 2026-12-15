@@ -82,11 +82,17 @@ export const useIsEditorSequenceHovered = (
 	return useSyncExternalStore(controller.subscribe, getSnapshot, getSnapshot);
 };
 
-export const useEditorSequenceHover = (
-	controller: EditorHoverController,
-	nodePathInfo: SequenceNodePathInfo | null,
-	source: EditorHover['source'],
-) => {
+export type EditorSequenceHoverOptions = {
+	readonly controller: EditorHoverController;
+	readonly nodePathInfo: SequenceNodePathInfo | null;
+	readonly source: EditorHover['source'];
+};
+
+export const useEditorSequenceHover = ({
+	controller,
+	nodePathInfo,
+	source,
+}: EditorSequenceHoverOptions) => {
 	const sequenceKey = useMemo(
 		() =>
 			nodePathInfo === null
