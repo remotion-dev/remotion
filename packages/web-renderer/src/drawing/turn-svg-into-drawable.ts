@@ -77,7 +77,7 @@ const collectVisibilitySelectors = (
 	source: CSSRuleList | CSSStyleSheet,
 	element: Element,
 	selectors: CSSStyleRule[],
-	unreadable: () => void,
+	requireProbe: () => void,
 ) => {
 	const view = element.ownerDocument.defaultView!;
 	if (source instanceof view.CSSStyleSheet) {
@@ -87,23 +87,35 @@ const collectVisibilitySelectors = (
 				!view.matchMedia(source.media.mediaText).matches)
 		)
 			return;
+		// Titled sheets may belong to an inactive set even when disabled is
+		// false. Let the browser resolve their applicability in the cascade.
+		if (source.title) {
+			requireProbe();
+			return;
+		}
+
 		let rules: CSSRuleList;
 		try {
 			rules = source.cssRules;
 		} catch (error) {
 			if (error instanceof DOMException && error.name === 'SecurityError') {
-				unreadable();
+				requireProbe();
 				return;
 			}
 
 			throw error;
 		}
 
-		collectVisibilitySelectors(rules, element, selectors, unreadable);
+		collectVisibilitySelectors(rules, element, selectors, requireProbe);
 		return;
 	}
 
 	for (const rule of source) {
+		if (view.CSSNamespaceRule && rule instanceof view.CSSNamespaceRule) {
+			// matches() cannot resolve prefixes from this sheet.
+			requireProbe();
+		}
+
 		if (rule instanceof view.CSSImportRule) {
 			if (rule.supportsText && !view.CSS.supports(`(${rule.supportsText})`))
 				continue;
@@ -112,7 +124,7 @@ const collectVisibilitySelectors = (
 					rule.styleSheet,
 					element,
 					selectors,
-					unreadable,
+					requireProbe,
 				);
 			continue;
 		}
@@ -138,7 +150,7 @@ const collectVisibilitySelectors = (
 				(rule as CSSGroupingRule).cssRules,
 				element,
 				selectors,
-				unreadable,
+				requireProbe,
 			);
 	}
 };
@@ -236,19 +248,10 @@ const matchesVisibility = (
 		}
 	});
 
-// Cross-origin sheets still apply even when their rules are unreadable.
-// A zero-specificity declaration replaces inherited visibility, but loses
-// to an explicit author selector. Probe once for all referenced shapes.
-const explicitVisibility = (
-	svg: SVGSVGElement,
-	root: Document | ShadowRoot,
-	isReferenced: (element: Element) => boolean,
-) => {
-	const sheet = new svg.ownerDocument.defaultView!.CSSStyleSheet();
-	// Limit the probe to this SVG without modifying authored attributes.
+const selectorFor = (element: Element, root: Document | ShadowRoot) => {
 	const path: string[] = [];
 	for (
-		let current: Element | null = svg;
+		let current: Element | null = element;
 		current;
 		current = current.parentElement
 	) {
@@ -260,8 +263,42 @@ const explicitVisibility = (
 	if (root instanceof Document) path[0] = ':root';
 	else path.unshift(':host');
 
+	return path.join(' > ');
+};
+
+// Only probe inheritance when a matching rule can explicitly request it.
+// Override the source parent briefly so a winning inherit/unset can be
+// distinguished from a concrete value that happens to match the parent.
+const inheritsVisibility = (element: Element, root: Document | ShadowRoot) => {
+	const parent = element.parentElement;
+	if (!parent) return false;
+	const sheet = new element.ownerDocument.defaultView!.CSSStyleSheet();
+	const marker =
+		getComputedStyle(element).visibility === 'visible' ? 'hidden' : 'visible';
 	sheet.replaceSync(
-		':where(' + path.join(' > ') + ' *) {visibility: collapse}',
+		selectorFor(parent, root) + ' {visibility:' + marker + ' !important}',
+	);
+	const previous = [...root.adoptedStyleSheets];
+	root.adoptedStyleSheets = [...previous, sheet];
+	try {
+		return getComputedStyle(element).visibility === marker;
+	} finally {
+		root.adoptedStyleSheets = previous;
+	}
+};
+
+// Cross-origin sheets still apply even when their rules are unreadable.
+// A zero-specificity declaration replaces inherited visibility, but loses
+// to an explicit author selector. Probe once for all referenced shapes.
+const explicitVisibility = (
+	svg: SVGSVGElement,
+	root: Document | ShadowRoot,
+	isReferenced: (element: Element) => boolean,
+) => {
+	const sheet = new svg.ownerDocument.defaultView!.CSSStyleSheet();
+	// Limit the probe to this SVG without modifying authored attributes.
+	sheet.replaceSync(
+		':where(' + selectorFor(svg, root) + ' *) {visibility: collapse}',
 	);
 	const previous = [...root.adoptedStyleSheets];
 	const explicit = new Set<Element>();
@@ -325,6 +362,7 @@ const serializeDrawable = (
 	// but capture visibility changes from the surrounding document.
 	const carried: CSSStyleRule[] = [];
 	const external: CSSStyleRule[] = [];
+
 	// External rules disappear when the SVG is serialized. An explicit
 	// declaration can match <defs> yet differ from the inheriting <use>.
 	let explicit: Set<Element> | null = null;
@@ -350,6 +388,9 @@ const serializeDrawable = (
 	}
 
 	if (visibility?.has(svg)) {
+		const inheritedRules = external.filter(({style}) =>
+			['inherit', 'unset'].includes(style.visibility || style.all),
+		);
 		[svg, ...svg.querySelectorAll('*')].forEach((element, i) => {
 			const keyword = visibility.get(element);
 			if (keyword === undefined) return;
@@ -369,6 +410,18 @@ const serializeDrawable = (
 				return;
 			const inherited =
 				element === svg ? 'visible' : visibility.get(element.parentElement!);
+			if (
+				template &&
+				keyword === inherited &&
+				(explicit?.has(element) ||
+					matchesVisibility(inheritedRules, element, false, isReferenced)) &&
+				(root instanceof Document || root instanceof ShadowRoot) &&
+				inheritsVisibility(element, root)
+			) {
+				visibilityOverrides.set(i, 'inherit');
+				return;
+			}
+
 			if (keyword !== inherited || externalMatch || explicit?.has(element))
 				visibilityOverrides.set(i, keyword);
 		});

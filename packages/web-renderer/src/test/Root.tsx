@@ -203,6 +203,7 @@ import {stackingContextSiblings} from './fixtures/stacking-context-siblings';
 import {styleAttributeCleanupFixture} from './fixtures/style-attribute-cleanup';
 import {
 	stylesheetVisibility,
+	visibilityCascade,
 	nestedVisibility,
 	scopedChild,
 	opaqueStylesheet,
@@ -492,6 +493,7 @@ export const Root: React.FC = () => {
 			<Composition {...backgroundColor} />
 			<Composition {...backgroundBlendMode} />
 			<Composition {...stylesheetVisibility} />
+			<Composition {...visibilityCascade} />
 			<Composition {...nestedVisibility} />
 			<Composition {...scopedChild} />
 			<Composition {...opaqueStylesheet} />

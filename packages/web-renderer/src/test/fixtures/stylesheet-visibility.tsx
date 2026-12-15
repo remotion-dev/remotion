@@ -702,3 +702,58 @@ export const nestedVisibility = {
 		</AbsoluteFill>
 	),
 } as const;
+
+export const visibilityCascade = {
+	...templateVisibility,
+	id: 'visibility-cascade',
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<style>
+				{
+					'@namespace s url(http://www.w3.org/2000/svg); .cascade-root {visibility:hidden} .inherit-icon {visibility:inherit} s|rect.show-icon {visibility:visible}'
+				}
+			</style>
+			<style title="Primary">{'.named-icon {fill:green}'}</style>
+			<style title="Alternate">
+				{'.named-icon {visibility:hidden !important}'}
+			</style>
+			<svg width={96} height={96} className="cascade-root">
+				<defs visibility="visible">
+					<rect
+						id="inherits"
+						className="inherit-icon"
+						width={20}
+						height={20}
+						fill="red"
+					/>
+					<rect
+						id="qualified"
+						className="show-icon"
+						width={22}
+						height={22}
+						fill="blue"
+					/>
+					<rect
+						id="titled"
+						className="named-icon"
+						width={24}
+						height={24}
+						fill="green"
+						style={{
+							visibility:
+								'var(--show,hidden)' as React.CSSProperties['visibility'],
+						}}
+					/>
+				</defs>
+				<use href="#inherits" />
+				<use href="#inherits" y={40} visibility="visible" />
+				<use href="#qualified" x={32} />
+				<use
+					href="#titled"
+					x={64}
+					style={{'--show': 'visible'} as React.CSSProperties}
+				/>
+			</svg>
+		</AbsoluteFill>
+	),
+} as const;
