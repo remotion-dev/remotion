@@ -143,7 +143,7 @@ export const useMediaTiming = ({
 						startsAt: offset,
 						behavior,
 						loopDuration,
-						clock: 'media',
+						clock: typeof toneFrequency === 'function' ? 'pitch' : 'media',
 					});
 					for (const part of parts) {
 						const pitch = pitchAt(part.callbackFrame);

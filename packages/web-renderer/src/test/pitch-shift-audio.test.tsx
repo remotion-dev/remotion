@@ -464,6 +464,35 @@ test('preserves pitch on both sides of a speed change inside a frame', async () 
 	);
 });
 
+test('a fast parent plays both pitch changes at a fractional loop boundary', async () => {
+	const src = makeToneWav();
+	for (const playbackRate of [1.5, () => 1.5]) {
+		const {audio, sampleRate} = await renderRamp({
+			component: () => (
+				<Sequence playbackRate={(f) => (f < 6 ? 2 : 1)}>
+					<Audio
+						src={src}
+						loop
+						trimAfter={5}
+						playbackRate={playbackRate}
+						toneFrequency={(f) => (f < 1 ? 1 : 0.75)}
+					/>
+				</Sequence>
+			),
+			fps: 5,
+			frameRange: [5, 5],
+		});
+		// At 3×, frame 5 starts the fourth pass through the five-frame source.
+		// The pitch changes at local frame 1, halfway through the output frame.
+		expect(amplitudeAt(audio, sampleRate, [0.02, 0.08], 1320)).toBeGreaterThan(
+			0.2,
+		);
+		expect(amplitudeAt(audio, sampleRate, [0.12, 0.18], 990)).toBeGreaterThan(
+			0.2,
+		);
+	}
+});
+
 test('restarts a looping media ramp and pitch at the exact source cut', async () => {
 	const src = makeToneWav();
 	for (const behavior of ['repeat', 'extend'] as const) {

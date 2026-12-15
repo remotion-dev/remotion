@@ -126,6 +126,14 @@ export const getPlaybackDuration = (
 const loopTolerance = (frame: number, offset: number) =>
 	Number.EPSILON * Math.max(1, Math.abs(frame), Math.abs(offset)) * 8;
 
+// Subtracting earlier passes can leave an integer frame just below its
+// boundary. A step in a pitch or volume callback would then play a frame late.
+const snapCallbackFrame = (frame: number, elapsed: number) => {
+	const nearest = Math.round(frame);
+	if (Math.abs(frame - nearest) > loopTolerance(frame, elapsed)) return frame;
+	return nearest === 0 ? 0 : nearest;
+};
+
 const loopRemainder = (value: number, period: number, offset: number) => {
 	const remainder = value % period;
 	const tolerance = loopTolerance(value, offset);
@@ -151,8 +159,11 @@ export const getPlaybackState = ({
 	loopDuration: number | null;
 	behavior: 'extend' | 'repeat';
 }) => {
-	const callbackFrame = frame + startsAt;
-	const start = getPlaybackPosition(playbackRate, startsAt);
+	const callbackFrame = snapCallbackFrame(frame + startsAt, frame);
+	const start = getPlaybackPosition(
+		playbackRate,
+		snapCallbackFrame(startsAt, 0),
+	);
 	if (loopDuration === null || !Number.isFinite(loopDuration)) {
 		const position = getPlaybackPosition(playbackRate, callbackFrame) - start;
 		return {position, sourceFrame: position, callbackFrame};
@@ -171,7 +182,13 @@ export const getPlaybackState = ({
 			callbackFrame:
 				behavior === 'extend'
 					? callbackFrame
-					: Math.max(0, Math.min(callbackFrame, wrapped / playbackRate)),
+					: Math.max(
+							0,
+							Math.min(
+								callbackFrame,
+								snapCallbackFrame(wrapped / playbackRate, frame),
+							),
+						),
 		};
 	}
 
@@ -206,14 +223,14 @@ export const getPlaybackState = ({
 
 	// A fractional seek already samples the rate through the next integer.
 	// Invert that whole interval so a reset rounded just past the seek is visible.
-	const sinceReset = Math.abs(elapsed) <= tolerance ? 0 : elapsed;
+	const sinceReset = snapCallbackFrame(elapsed, frame);
 	const period = getPlaybackDuration(
 		playbackRate,
 		loopDuration,
 		Math.ceil(sinceReset),
 	);
 	const local = Number.isFinite(period)
-		? loopRemainder(sinceReset, period, frame)
+		? snapCallbackFrame(loopRemainder(sinceReset, period, frame), frame)
 		: sinceReset;
 	const iteration = Number.isFinite(period)
 		? Math.round((sinceReset - local) / period)
@@ -244,7 +261,7 @@ export const getPlaybackSegments = ({
 	startsAt: number;
 	loopDuration: number | null;
 	behavior: 'repeat' | 'extend';
-	clock: 'sequence' | 'media' | 'callback';
+	clock: 'sequence' | 'media' | 'pitch' | 'callback';
 }) => {
 	const segments: (ReturnType<typeof getPlaybackState> & {
 		from: number;
@@ -268,18 +285,21 @@ export const getPlaybackSegments = ({
 			loopDuration !== null && Number.isFinite(loopDuration)
 				? Math.round((position - sourceFrame) / loopDuration)
 				: 0;
-		const tolerance = loopTolerance(callbackFrame, input);
-		const index = Math.max(0, Math.floor(callbackFrame + tolerance));
+		const index = Math.max(0, Math.floor(callbackFrame));
 
-		// A callback is evaluated before applying its own speed. Its clock
-		// only splits at a reset, while the source clock splits at each rate.
+		// A callback's input clock only splits at resets. The source can
+		// change speed or pitch at each local frame, even when a fast parent
+		// visits several of them within one output frame.
 		let next = limit;
 		let {rate} = parent;
 		if (clock !== 'callback') {
+			if (clock === 'pitch' || typeof playbackRate === 'function') {
+				next = Math.min(next, input + (index + 1 - callbackFrame));
+			}
+
 			if (typeof playbackRate === 'number') {
 				rate *= playbackRate;
 			} else {
-				next = Math.min(next, input + (index + 1 - callbackFrame));
 				rate *=
 					getPlaybackPosition(playbackRate, index + 1) -
 					getPlaybackPosition(playbackRate, index);
@@ -293,7 +313,10 @@ export const getPlaybackSegments = ({
 			Number.isFinite(loopDuration) &&
 			(clock === 'sequence' || behavior === 'repeat')
 		) {
-			const start = getPlaybackPosition(playbackRate, startsAt);
+			const start = getPlaybackPosition(
+				playbackRate,
+				snapCallbackFrame(startsAt, 0),
+			);
 			const max = clock === 'callback' ? limit + startsAt : index + 1;
 			const reset =
 				typeof playbackRate === 'number'
