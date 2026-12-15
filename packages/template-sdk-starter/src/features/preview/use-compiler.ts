@@ -138,9 +138,7 @@ export const useCompiler = ({
           dispatch({ type: "set-runtime-error", message: null });
           // Newer edits may be queued, but every compiled bundle must be
           // applied because the next Fast Refresh update builds on it.
-          await host.applyBundle(bundle, () =>
-            host.sourceVersions.setMounted(getSourceVersion(nextFiles)),
-          );
+          await host.applyBundle(bundle, getSourceVersion(nextFiles));
           session.hasBundle = true;
           dispatch({ type: "set-applied-files", files: nextFiles });
           const desired = selectionRef.current;

@@ -8,6 +8,11 @@ export type {
 	EditorController,
 	EditorOptimisticValuesController,
 } from './editor-controller';
+export {connectEditorController} from './connect-editor-controller';
+export type {
+	EditorControllerConnection,
+	EditorControllerPort,
+} from './connect-editor-controller';
 export type {EditorSequenceNodePathRemapping} from './sequence-node-path-remapping';
 export {
 	createEditorHoverController,

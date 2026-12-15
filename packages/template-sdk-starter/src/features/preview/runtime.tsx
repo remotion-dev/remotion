@@ -4,6 +4,7 @@ import {
 } from "@remotion/browser-bundler/runtime";
 import {
   Canvas,
+  connectEditorController,
   createEditorController,
   type EditorSequencePropsChangeHandler,
   type EditorSequencePropStatusResolver,
@@ -17,11 +18,17 @@ import {
 import React, { useCallback, useEffect, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { Internals } from "remotion";
+import { isEditorShortcut } from "../shortcuts/shortcuts";
 import type {
-  CreatePreviewHost,
+  EditorMessage,
+  MessageHub,
+  PreviewComposition,
   PreviewCompositionSelection,
   PreviewKeyEvent,
+  PreviewMessage,
   PreviewOptions,
+  PreviewPropStatuses,
+  PreviewRequest,
 } from "./bridge";
 import { createSourceVersionTracker } from "./source-versions";
 
@@ -234,22 +241,52 @@ const isEditableTarget = (target: EventTarget | null) =>
     target.tagName === "SELECT" ||
     target.tagName === "TEXTAREA");
 
-export const createPreviewHost: CreatePreviewHost = ({
-  onError,
-  onKeyDown,
-  onChangeCommitted,
-  getSequencePropStatuses,
-}) => {
+const toPreviewComposition = (
+  composition: BrowserComposition,
+): PreviewComposition => ({
+  id: composition.id,
+  width: composition.width,
+  height: composition.height,
+  fps: composition.fps,
+  durationInFrames: composition.durationInFrames,
+});
+
+const playerEvents = [
+  "frameupdate",
+  "seeked",
+  "play",
+  "pause",
+  "ended",
+  "mutechange",
+  "volumechange",
+  "scalechange",
+] as const;
+
+/**
+ * Runs the preview for the editor on the other end of the hub. Everything
+ * the editor asks for arrives as a message, and everything it learns leaves
+ * as one.
+ */
+export const startPreview = (hub: MessageHub) => {
   const container = document.getElementById("preview-root");
   if (!container) {
     throw new Error("The preview container was not found.");
   }
 
+  const port = hub.channel("preview");
+  const send = (message: PreviewMessage) => port.postMessage(message);
   const store = createPreviewStore();
   const controller = createEditorController();
   const sourceVersions = createSourceVersionTracker(controller);
+  const connection = connectEditorController({
+    controller,
+    port: hub.channel("controller"),
+    side: "preview",
+  });
+  let propStatuses: PreviewPropStatuses = {};
   let disposed = false;
   let bundleApplied = false;
+  const renders = new Map<number, AbortController>();
   let waiters: {
     resolve: (composition: BrowserComposition) => void;
     reject: (error: Error) => void;
@@ -282,7 +319,7 @@ export const createPreviewHost: CreatePreviewHost = ({
     console.error(error);
     const message = error instanceof Error ? error.message : String(error);
     settleWaiters({ type: "rejected", error: new Error(message) });
-    onError(message);
+    send({ type: "error", message });
   };
 
   const onReady = (readyRevision: number) => {
@@ -301,8 +338,16 @@ export const createPreviewHost: CreatePreviewHost = ({
       store={store}
       controller={controller}
       onReady={onReady}
-      onChangeCommitted={onChangeCommitted}
-      getSequencePropStatuses={getSequencePropStatuses}
+      onChangeCommitted={(changes) =>
+        send({ type: "change-committed", changes: [...changes] })
+      }
+      getSequencePropStatuses={(nodePathInfo) =>
+        propStatuses[
+          Internals.makeSequencePropsSubscriptionKey(
+            nodePathInfo.sequenceSubscriptionKey,
+          )
+        ] ?? null
+      }
     />,
   );
 
@@ -342,6 +387,65 @@ export const createPreviewHost: CreatePreviewHost = ({
     });
   };
 
+  // The editor learns about the composition and the player from messages.
+  let sentComposition: BrowserComposition | null = null;
+  let sentPlayerReady = false;
+  let attachedPlayer: PlayerRef | null = null;
+  let detachPlayer = () => {};
+  const sendPlayerState = () => {
+    if (attachedPlayer) {
+      send({
+        type: "player-state",
+        state: {
+          frame: attachedPlayer.getCurrentFrame(),
+          playing: attachedPlayer.isPlaying(),
+          muted: attachedPlayer.isMuted(),
+          volume: attachedPlayer.getVolume(),
+          scale: attachedPlayer.getScale(),
+        },
+      });
+    }
+  };
+
+  const onPlayerError = (event: { detail: { error: Error } }) =>
+    send({ type: "error", message: event.detail.error.message });
+  const unsubscribeFromStore = store.subscribe(() => {
+    const { composition, player } = store.getState();
+    if (player !== attachedPlayer) {
+      detachPlayer();
+      attachedPlayer = player;
+      detachPlayer = () => {};
+      if (player) {
+        for (const name of playerEvents) {
+          player.addEventListener(name, sendPlayerState);
+        }
+
+        player.addEventListener("error", onPlayerError);
+        detachPlayer = () => {
+          for (const name of playerEvents) {
+            player.removeEventListener(name, sendPlayerState);
+          }
+
+          player.removeEventListener("error", onPlayerError);
+        };
+        sendPlayerState();
+      }
+    }
+
+    if (
+      composition !== sentComposition ||
+      (player !== null) !== sentPlayerReady
+    ) {
+      sentComposition = composition;
+      sentPlayerReady = player !== null;
+      send({
+        type: "snapshot",
+        composition: composition ? toPreviewComposition(composition) : null,
+        playerReady: sentPlayerReady,
+      });
+    }
+  });
+
   const keyListener = (event: KeyboardEvent) => {
     const normalized: PreviewKeyEvent = {
       key: event.key,
@@ -353,14 +457,16 @@ export const createPreviewHost: CreatePreviewHost = ({
       repeat: event.repeat,
       isEditable: isEditableTarget(event.target),
     };
-    if (onKeyDown(normalized)) {
+    // The editor answers too late to prevent the default of the browser, so
+    // the preview decides which keys belong to the editor.
+    if (isEditorShortcut(normalized)) {
       event.preventDefault();
       event.stopPropagation();
+      send({ type: "key-down", event: normalized });
     }
   };
   window.addEventListener("keydown", keyListener);
 
-  const gestureWindows = [window, window.parent];
   let pointerDown = false;
   let releaseWaiters: (() => void)[] = [];
   const onPointerDown = () => {
@@ -378,69 +484,32 @@ export const createPreviewHost: CreatePreviewHost = ({
         return;
       }
 
-      const waiters = releaseWaiters;
+      const pending = releaseWaiters;
       releaseWaiters = [];
-      for (const resolve of waiters) {
+      for (const resolve of pending) {
         resolve();
       }
     });
   };
-  for (const target of gestureWindows) {
-    target.addEventListener("pointerdown", onPointerDown, true);
-    target.addEventListener("pointerup", onPointerUpdate, true);
-    target.addEventListener("pointercancel", onPointerUpdate, true);
-    target.addEventListener("pointermove", onPointerUpdate, true);
-  }
+  window.addEventListener("pointerdown", onPointerDown, true);
+  window.addEventListener("pointerup", onPointerUpdate, true);
+  window.addEventListener("pointercancel", onPointerUpdate, true);
+  window.addEventListener("pointermove", onPointerUpdate, true);
 
-  const dispose = () => {
-    if (disposed) {
-      return;
-    }
-
-    disposed = true;
-    window.removeEventListener("pagehide", dispose);
-    window.removeEventListener("keydown", keyListener);
-    for (const target of gestureWindows) {
-      target.removeEventListener("pointerdown", onPointerDown, true);
-      target.removeEventListener("pointerup", onPointerUpdate, true);
-      target.removeEventListener("pointercancel", onPointerUpdate, true);
-      target.removeEventListener("pointermove", onPointerUpdate, true);
-    }
-
-    for (const resolve of releaseWaiters) {
-      resolve();
-    }
-
-    settleWaiters({
-      type: "rejected",
-      error: new Error("The preview was disposed."),
-    });
-    try {
-      root.unmount();
-    } finally {
-      runtime.dispose();
-    }
-  };
-  window.addEventListener("pagehide", dispose);
-
-  const getCompositionForRender = () => {
-    const { composition, player } = store.getState();
+  const getComposition = () => {
+    const { composition } = store.getState();
     if (!composition) {
       throw new Error("There is no composition to render yet.");
     }
 
-    player?.pause();
     return composition;
   };
 
-  return {
-    controller,
-    sourceVersions,
-    applyBundle: async (bundle, applySourceTransition) => {
-      if (disposed) {
-        throw new Error("The preview was disposed.");
-      }
-
+  const handleRequest = async (
+    id: number,
+    request: PreviewRequest,
+  ): Promise<unknown> => {
+    if (request.method === "apply-bundle") {
       if (pointerDown) {
         await new Promise<void>((resolve) => {
           releaseWaiters.push(resolve);
@@ -452,7 +521,12 @@ export const createPreviewHost: CreatePreviewHost = ({
       const applyTransition = () => {
         if (transitionApplied) return;
         transitionApplied = true;
-        applySourceTransition();
+        // One message: the editor must not see the remapped selection while
+        // it still takes the changes for queued.
+        hub.batch(() => {
+          send({ type: "mounted", version: request.version });
+          sourceVersions.setMounted(request.version);
+        });
       };
       window.addEventListener(
         Internals.REACT_REFRESH_STARTED_EVENT,
@@ -460,7 +534,7 @@ export const createPreviewHost: CreatePreviewHost = ({
         { capture: true, once: true },
       );
       try {
-        await runtime.applyBundle(bundle);
+        await runtime.applyBundle(request.bundle);
         if (disposed) throw new Error("The preview was disposed.");
         applyTransition();
         bundleApplied = true;
@@ -473,42 +547,32 @@ export const createPreviewHost: CreatePreviewHost = ({
           true,
         );
       }
-    },
-    selectComposition: (selection) => {
-      if (disposed) {
-        return Promise.reject(new Error("The preview was disposed."));
-      }
 
-      return resolveSelection(selection);
-    },
-    setOptions: (options) => {
-      store.setState({
-        options: { ...store.getState().options, ...options },
-      });
-    },
-    getPlayer: () => store.getState().player,
-    subscribe: store.subscribe,
-    getSnapshot: () => {
-      const { composition, player } = store.getState();
-      return { composition, playerReady: player !== null };
-    },
-    canRenderMedia: async (request) => {
-      const { composition } = store.getState();
-      if (!composition) {
-        throw new Error("There is no composition to render yet.");
-      }
+      return null;
+    }
 
+    if (request.method === "select-composition") {
+      return toPreviewComposition(await resolveSelection(request.selection));
+    }
+
+    if (request.method === "can-render-media") {
+      const composition = getComposition();
+      const { container: format, videoCodec, scale } = request.request;
       return canRenderMediaOnWeb({
-        container: request.container,
-        videoCodec: request.videoCodec,
-        width: Math.round(composition.width * request.scale),
-        height: Math.round(composition.height * request.scale),
-        muted: request.muted,
-        videoBitrate: request.videoBitrate,
+        container: format,
+        videoCodec,
+        width: Math.round(composition.width * scale),
+        height: Math.round(composition.height * scale),
+        muted: request.request.muted,
+        videoBitrate: request.request.videoBitrate,
       });
-    },
-    render: async (request, { onProgress, signal }) => {
-      const composition = getCompositionForRender();
+    }
+
+    const composition = getComposition();
+    store.getState().player?.pause();
+    const abort = new AbortController();
+    renders.set(id, abort);
+    try {
       const compositionForRenderer = {
         component: composition.component,
         id: composition.id,
@@ -517,48 +581,166 @@ export const createPreviewHost: CreatePreviewHost = ({
         fps: composition.fps,
         durationInFrames: composition.durationInFrames,
       };
-
-      if (request.kind === "still") {
+      const render = request.request;
+      if (render.kind === "still") {
         const still = await renderStillOnWeb({
           composition: compositionForRenderer,
           inputProps: composition.props,
-          frame: request.frame,
-          scale: request.scale,
-          signal,
+          frame: render.frame,
+          scale: render.scale,
+          signal: abort.signal,
         });
-        const blob = await still.blob({ format: request.format });
-        return {
-          url: URL.createObjectURL(blob),
-          sizeInBytes: blob.size,
-          mimeType: blob.type,
-        };
+        return await still.blob({ format: render.format });
       }
 
       const { getBlob } = await renderMediaOnWeb({
         composition: compositionForRenderer,
         inputProps: composition.props,
-        container: request.container,
-        videoCodec: request.videoCodec,
-        videoBitrate: request.videoBitrate,
-        scale: request.scale,
-        muted: request.muted,
-        frameRange: request.frameRange,
-        signal,
+        container: render.container,
+        videoCodec: render.videoCodec,
+        videoBitrate: render.videoBitrate,
+        scale: render.scale,
+        muted: render.muted,
+        frameRange: render.frameRange,
+        signal: abort.signal,
         onProgress: (progress) => {
-          onProgress({
-            progress: progress.progress,
-            renderedFrames: progress.renderedFrames,
-            encodedFrames: progress.encodedFrames,
+          send({
+            type: "render-progress",
+            id,
+            progress: {
+              progress: progress.progress,
+              renderedFrames: progress.renderedFrames,
+              encodedFrames: progress.encodedFrames,
+            },
           });
         },
       });
-      const blob = await getBlob();
-      return {
-        url: URL.createObjectURL(blob),
-        sizeInBytes: blob.size,
-        mimeType: blob.type,
-      };
-    },
-    dispose,
+      // The editor cannot load a blob URL of this document, so the file
+      // itself is sent.
+      return await getBlob();
+    } finally {
+      renders.delete(id);
+    }
   };
+
+  const onMessage = ({ data }: { readonly data: unknown }) => {
+    if (disposed) {
+      return;
+    }
+
+    // The editor is trusted, so its messages are not validated.
+    const message = data as EditorMessage;
+    switch (message.type) {
+      case "request": {
+        const { id } = message;
+        handleRequest(id, message).then(
+          (value) => send({ type: "response", id, ok: true, value }),
+          (error: unknown) =>
+            send({
+              type: "response",
+              id,
+              ok: false,
+              error: error instanceof Error ? error.message : String(error),
+            }),
+        );
+        break;
+      }
+
+      case "abort":
+        renders.get(message.id)?.abort();
+        break;
+      case "set-options":
+        store.setState({
+          options: { ...store.getState().options, ...message.options },
+        });
+        break;
+      case "set-prop-statuses":
+        propStatuses = message.statuses;
+        break;
+      case "player": {
+        const { player } = store.getState();
+        if (!player) {
+          break;
+        }
+
+        if (message.method === "seek-to") {
+          player.seekTo(message.value);
+        } else if (message.method === "set-volume") {
+          player.setVolume(message.value);
+        } else {
+          player[message.method]();
+        }
+
+        break;
+      }
+
+      case "queue-change":
+        sourceVersions.queueChange(message.change);
+        break;
+      case "set-node-paths":
+        sourceVersions.setSequenceNodePaths(message.nodePaths);
+        break;
+      case "set-optimistic-value":
+        sourceVersions.optimisticValues.set(
+          message.nodePathInfo,
+          message.key,
+          message.value,
+        );
+        break;
+      case "clear-optimistic-values":
+        if (message.atVersion === null) {
+          sourceVersions.optimisticValues.clear(message.nodePathInfo);
+        } else {
+          sourceVersions.optimisticValues.clearAtSourceVersion(
+            message.nodePathInfo,
+            message.atVersion,
+          );
+        }
+
+        break;
+      default:
+        break;
+    }
+  };
+
+  const dispose = () => {
+    if (disposed) {
+      return;
+    }
+
+    disposed = true;
+    port.removeEventListener("message", onMessage);
+    window.removeEventListener("pagehide", dispose);
+    window.removeEventListener("keydown", keyListener);
+    window.removeEventListener("pointerdown", onPointerDown, true);
+    window.removeEventListener("pointerup", onPointerUpdate, true);
+    window.removeEventListener("pointercancel", onPointerUpdate, true);
+    window.removeEventListener("pointermove", onPointerUpdate, true);
+    for (const resolve of releaseWaiters) {
+      resolve();
+    }
+
+    for (const render of renders.values()) {
+      render.abort();
+    }
+
+    settleWaiters({
+      type: "rejected",
+      error: new Error("The preview was disposed."),
+    });
+    unsubscribeFromStore();
+    detachPlayer();
+    connection.disconnect();
+    hub.close();
+    try {
+      root.unmount();
+    } finally {
+      runtime.dispose();
+    }
+  };
+
+  window.addEventListener("pagehide", dispose);
+  port.addEventListener("message", onMessage);
+  hub.start();
+  send({ type: "ready" });
 };
