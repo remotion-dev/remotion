@@ -1,3 +1,4 @@
+import {getWiderRectAndExpand} from '../clamp-rect-to-parent-bounds';
 import {getEmbeddedFontStyleForSvg} from '../embed-registered-fonts-in-svg';
 import {serializeSvg, xmlControls} from '../turn-svg-into-drawable';
 import {withScaffoldVisible} from '../with-scaffold-visible';
@@ -180,11 +181,21 @@ export const drawVerticalText = async ({
 	const rect = block.getBoundingClientRect();
 	const range = block.ownerDocument.createRange();
 	range.selectNodeContents(block);
-	const bounds = range.getBoundingClientRect();
+	let bounds = range.getBoundingClientRect();
 	if (!bounds.width || !bounds.height) return false;
 	// Include glyph overhangs and shadows. Keep an integer image origin while
 	// preserving the fractional position of the text within it.
 	let pad = getTextPadding(style);
+	// A column rule spans the column box even when the glyphs only
+	// occupy a narrow strip around the center of a tall line.
+	if (
+		(style.columnCount !== 'auto' || style.columnWidth !== 'auto') &&
+		parseFloat(style.columnRuleWidth) > 0
+	) {
+		bounds = getWiderRectAndExpand({firstRect: bounds, secondRect: rect});
+		pad = Math.max(pad, Math.ceil(parseFloat(style.columnRuleWidth) / 2));
+	}
+
 	for (const run of block.querySelectorAll('*')) {
 		const runStyle = getComputedStyle(run);
 		if (runStyle.display === 'none') continue;
@@ -211,7 +222,12 @@ export const drawVerticalText = async ({
 		});
 	}
 
-	if (!withScaffoldVisible(block, () => copyRuns(block, textBlock)))
+	if (
+		!withScaffoldVisible(block, () => {
+			textBlock.style.visibility = getComputedStyle(block).visibility;
+			return copyRuns(block, textBlock);
+		})
+	)
 		return false;
 	for (const property of [
 		'overflow-x',

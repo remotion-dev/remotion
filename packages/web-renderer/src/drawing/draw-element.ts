@@ -152,7 +152,8 @@ export const drawElement = async ({
 
 	// Text may overflow a rounded background. Paint it with the children's
 	// overflow clip while the element transform is still active.
-	if (!hidden && drawContent) {
+	// A hidden box may still contain explicitly visible descendants.
+	if (drawContent) {
 		await drawContent({
 			dimensions: rect,
 			computedStyle,

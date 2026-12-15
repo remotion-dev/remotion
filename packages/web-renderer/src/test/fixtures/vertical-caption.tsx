@@ -61,6 +61,44 @@ const verticalTextCases = [
 
 const Caption = ({frame}: {readonly frame: number}) => {
 	const entry = verticalTextCases[frame % verticalTextCases.length];
+	if (frame >= 80) {
+		const hidden = frame < 84;
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 10,
+						top: 10,
+						width: 200,
+						height: 200,
+						writingMode: entry.writingMode,
+						...(hidden
+							? {
+									font: '20px/40px Arial',
+									visibility: 'hidden',
+									background: 'red',
+								}
+							: {
+									columnCount: 2,
+									columnRule: '4px solid blue',
+									columnGap: 20,
+									font: '20px/200px Arial',
+								}),
+					}}
+				>
+					{hidden ? (
+						<>
+							Hide <span style={{visibility: 'visible'}}>Show</span>
+						</>
+					) : (
+						'Column Column'
+					)}
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 72) {
 		const columns = frame < 76;
 		return (
@@ -447,6 +485,6 @@ export const verticalCaption = {
 	width: 880,
 	height: 480,
 	fps: 30,
-	durationInFrames: 10,
+	durationInFrames: 11,
 	component: CaptionGrid,
 } as const;
