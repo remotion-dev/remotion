@@ -94,6 +94,18 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 			<div style={box('blue', {transform: 'translateZ(-10px)'}, true)} />
 		</div>
 	),
+	'planes beyond the coplanar tolerance sort by depth': (
+		<div style={preserve3d}>
+			<div style={box('red', {transform: 'translateZ(0.051px)'})} />
+			<div style={box('blue', {transform: 'translateZ(0px)'}, true)} />
+		</div>
+	),
+	'nearly coplanar planes keep DOM order': (
+		<div style={preserve3d}>
+			<div style={box('red', {transform: 'translateZ(0.05px)'})} />
+			<div style={box('blue', {transform: 'translateZ(0px)'}, true)} />
+		</div>
+	),
 	'coplanar planes keep DOM order': (
 		<div style={preserve3d}>
 			<div style={box('red', {transform: 'translateZ(5px)'})} />
