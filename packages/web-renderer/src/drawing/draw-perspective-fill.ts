@@ -5,6 +5,19 @@ import {hasHardImageEdges} from './has-hard-image-edges';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
+// The compositor stores layer coordinates as floats. A tiny double
+// precision error at an integer edge must not add a whole column.
+const layerBounds = (rect: DOMRect) => {
+	const left = Math.floor(Math.fround(rect.left));
+	const top = Math.floor(Math.fround(rect.top));
+	return new DOMRect(
+		left,
+		top,
+		Math.ceil(Math.fround(rect.right)) - left,
+		Math.ceil(Math.fround(rect.bottom)) - top,
+	);
+};
+
 // First bound the layer by the inverse viewport. Its projected integer
 // bounds then limit the render pass. A tilted layer can lose additional
 // rows or columns in this second step when the first crop moved a corner.
@@ -14,7 +27,7 @@ const cropGroup = (source: DOMRect, matrix: DOMMatrix, viewport: DOMRect) => {
 
 	const layer = getNarrowerRect({
 		firstRect: source,
-		secondRect: roundToExpandRect(visible),
+		secondRect: layerBounds(visible),
 	});
 	if (layer.width <= 0 || layer.height <= 0) return null;
 	const target = getNarrowerRect({
@@ -27,7 +40,7 @@ const cropGroup = (source: DOMRect, matrix: DOMMatrix, viewport: DOMRect) => {
 
 	const bounds = getNarrowerRect({
 		firstRect: layer,
-		secondRect: roundToExpandRect(pass),
+		secondRect: layerBounds(pass),
 	});
 	return bounds.width > 0 && bounds.height > 0 ? bounds : null;
 };
@@ -145,12 +158,10 @@ export const drawPerspectiveFill = async ({
 	// Near the perspective horizon even a small input can project far
 	// beyond the viewport. Keep using the texture path for those planes.
 	const {width, height} = context.canvas;
-	if (
-		!corners.every(
-			(p) => Math.abs(p.x) <= 2 * width && Math.abs(p.y) <= 2 * height,
-		)
-	)
-		return false;
+	const oversized = !corners.every(
+		(p) => Math.abs(p.x) <= 2 * width && Math.abs(p.y) <= 2 * height,
+	);
+	if (oversized && (software || !in3DGroup)) return false;
 	const parallel = vertical
 		? matrix.m14 === 0 && matrix.b === 0
 		: matrix.c === 0;
@@ -182,6 +193,17 @@ export const drawPerspectiveFill = async ({
 			);
 			if (!clipped) return true;
 			bounds = clipped;
+			// A corner outside the guard can disappear during layer clipping.
+			if (oversized) {
+				const projected = transformDOMRect({rect: bounds, matrix: transform});
+				if (
+					projected.left < -2 * width ||
+					projected.top < -2 * height ||
+					projected.right > 2 * width ||
+					projected.bottom > 2 * height
+				)
+					return false;
+			}
 		}
 
 		const painted = await projectedFill.draw({
@@ -190,7 +212,7 @@ export const drawPerspectiveFill = async ({
 			dimensions: bounds,
 			color,
 		});
-		if (painted || !parallel) return painted;
+		if (painted || !parallel || oversized) return painted;
 	}
 
 	const [a, b, c, d] = corners;

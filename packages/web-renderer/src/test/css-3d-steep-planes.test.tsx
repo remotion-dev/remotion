@@ -66,19 +66,24 @@ const makeCarouselRing = (id: string, turnDegrees: number) => ({
 	),
 });
 
-const matrix3dTunnel = {
-	id: 'matrix3d-tunnel',
-	width: 640,
-	height: 480,
+const makeTunnel = (
+	id: string,
+	[width, height]: [number, number],
+	perspective: number,
+	depth: number,
+) => ({
+	id,
+	width,
+	height,
 	fps: 30,
 	durationInFrames: 1,
 	component: () => (
-		<AbsoluteFill style={{backgroundColor: '#101820', perspective: 500}}>
+		<AbsoluteFill style={{backgroundColor: '#101820', perspective}}>
 			<div
 				style={{
 					position: 'absolute',
-					left: 320,
-					top: 240,
+					left: width / 2,
+					top: height / 2,
 					width: 0,
 					height: 0,
 					transformStyle: 'preserve-3d',
@@ -103,7 +108,7 @@ const matrix3dTunnel = {
 								height: 180,
 								backgroundColor,
 								transform: new DOMMatrix(
-									`translate3d(0px,0px,${-i * 200 + 60}px) ${r} translateZ(-200px)`,
+									`translate3d(0px,0px,${-i * 200 + depth}px) ${r} translateZ(-200px)`,
 								).toString(),
 							}}
 						/>
@@ -112,7 +117,13 @@ const matrix3dTunnel = {
 			</div>
 		</AbsoluteFill>
 	),
-};
+});
+
+const matrix3dTunnel = makeTunnel('matrix3d-tunnel', [640, 480], 500, 60);
+const clippedTunnels = [
+	makeTunnel('matrix3d-integer-edge', [640, 480], 600, 30),
+	makeTunnel('matrix3d-near-wall', [480, 360], 400, 90),
+];
 
 const perspectiveParentVsTransform = {
 	id: 'perspective-parent-vs-transform',
@@ -366,7 +377,7 @@ test(
 			makeCarouselRing('carousel-ring-transform-perspective', 0),
 			makeCarouselRing('carousel-ring-mid-turn', -22.5),
 			...(accelerated || softwareGroups ? [nestedTilt] : []),
-			...(accelerated ? clippedCards : []),
+			...(accelerated ? [...clippedCards, ...clippedTunnels] : []),
 			matrix3dTunnel,
 			perspectiveParentVsTransform,
 			steepPlaneAtOrigin,
@@ -401,6 +412,7 @@ test(
 				composition === translatedPerspective ||
 				composition === nestedTilt ||
 				clippedCards.some((card) => card === composition) ||
+				clippedTunnels.some((tunnel) => tunnel === composition) ||
 				composition === compoundTilt ||
 				composition === fractionalTilt ||
 				centeredCards.some((card) => card === composition) ||
