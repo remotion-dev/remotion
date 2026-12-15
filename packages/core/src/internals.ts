@@ -192,6 +192,7 @@ import {PlaybackPitchContext} from './playback-pitch-context';
 import {
 	createFrameMapping,
 	getPlaybackPosition,
+	getPlaybackRateAtFrame,
 	getPlaybackDuration,
 	getPlaybackState,
 	getPlaybackSegments,
@@ -448,6 +449,7 @@ export const Internals = {
 	useEmitVideoFrame,
 	createFrameMapping,
 	getPlaybackPosition,
+	getPlaybackRateAtFrame,
 	getPlaybackDuration,
 	getPlaybackState,
 	getPlaybackSegments,

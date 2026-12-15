@@ -664,7 +664,6 @@ const TimelineVideoInfoInner: React.FC<{
 	readonly timelineClock: EditorLayer['sequence']['timelineClock'];
 	readonly volume: TimelineVolume;
 	readonly muted: boolean;
-	readonly marginLeft: number;
 	readonly loopDisplay: LoopDisplay | undefined;
 	readonly loopDisplayOffsetInFrames: number;
 	readonly frozenMediaFrame: number | null;
@@ -681,7 +680,6 @@ const TimelineVideoInfoInner: React.FC<{
 	timelineClock,
 	volume,
 	muted,
-	marginLeft,
 	loopDisplay,
 	loopDisplayOffsetInFrames,
 	frozenMediaFrame,
@@ -763,7 +761,7 @@ const TimelineVideoInfoInner: React.FC<{
 	};
 
 	return (
-		<div style={{display: 'flex', marginLeft, height: '100%'}}>
+		<div style={{display: 'flex', height: '100%'}}>
 			{tiledLoop ? (
 				<TimelineVideoInfoSegment
 					src={src}

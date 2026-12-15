@@ -80,6 +80,8 @@ export const withKeyframeTiming = <
 // the first visible local frame across speed changes within an occurrence.
 type Window = FrameRange & {
 	first: number;
+	// The innermost loop's iteration can stay at zero across parent resets.
+	pass: number;
 	iteration: number;
 	loopDuration: number;
 };
@@ -107,166 +109,235 @@ const appendRange = <T extends FrameRange>(ranges: T[], next: T) => {
 	}
 };
 
-export const getTimelineRanges = (
-	leaf: TSequence,
-	sequencesById: ReadonlyMap<string, TSequence>,
-	waveformOrigin: number | null,
-) => {
-	const ancestors = [leaf];
-	let parentId = leaf.parent;
-	while (parentId !== null) {
-		const parent = sequencesById.get(parentId);
-		if (!parent) break;
-		ancestors.push(parent);
-		parentId = parent.parent;
-	}
+type ParentTimeline = {hasRamp: boolean; windows: Window[]};
 
-	ancestors.reverse();
-	const media = leaf.type === 'audio' || leaf.type === 'video' ? leaf : null;
+const getVisibleWindow = (sequence: TSequence, parent: Window) => {
+	const loop = sequence.loopDisplay;
+	const start = sequence.from + (loop?.startOffset ?? 0);
+	const duration = loop
+		? loop.durationInFrames * loop.numberOfTimes
+		: sequence.duration;
+	const origin = parent.from + (start - parent.source) / parent.rate;
+	const from = Math.max(parent.from, origin);
+	const end = Math.min(parent.end, origin + duration / parent.rate);
+	if (end <= from) return null;
+	const offset = Math.max(
+		0,
+		parent.source + (from - parent.from) * parent.rate - start,
+	);
+	const first = Math.max(0, parent.first - start);
+	return {from, end, source: offset, rate: parent.rate, first};
+};
+
+const projectTimeline = ({
+	sequence,
+	parents,
+	isLeaf,
+	waveformOrigin,
+}: {
+	sequence: TSequence;
+	parents: ParentTimeline;
+	isLeaf: boolean;
+	waveformOrigin: number | null;
+}) => {
+	const media =
+		isLeaf && (sequence.type === 'audio' || sequence.type === 'video')
+			? sequence
+			: null;
 	const callbacks: KeyframeRange[] = [];
 	const expressions: KeyframeRange[] = [];
-	const appendKeyframeRange = (ranges: KeyframeRange[], range: FrameRange) => {
-		// A rate change splits the mapping, but easing continues until the
-		// local clock jumps or the layer disappears.
-		const previous = ranges.at(-1);
-		const clockSegment =
-			previous && isContinuous(previous, range)
-				? previous.clockSegment
-				: ranges.length;
-		appendRange(ranges, {...range, clockSegment});
-	};
-
 	const waveform: FrameRange[] = [];
-	let windows: Window[] = [
-		{
-			from: 0,
-			end: Infinity,
-			rate: 1,
-			source: 0,
-			first: 0,
-			iteration: 0,
-			loopDuration: 0,
-		},
-	];
-	const parentHasRamp = ancestors.some(
-		(ancestor) => ancestor !== leaf && ancestor.playbackRateCurve,
-	);
-	for (const sequence of ancestors) {
-		const isLeaf = sequence.id === leaf.id;
-		const loop = sequence.loopDisplay;
-		const curve = sequence.playbackRateCurve;
-		const behavior =
-			isLeaf && media
-				? media.loopVolumeCurveBehavior
-				: (curve?.behavior ?? 'repeat');
-		const rate =
-			curve?.rate ??
-			(isLeaf && media ? media.playbackRate : sequence.sequencePlaybackRate);
-		const start = sequence.from + (loop?.startOffset ?? 0);
-		const duration = loop
-			? loop.durationInFrames * loop.numberOfTimes
-			: sequence.duration;
-		const period = loop?.durationInFrames ?? Infinity;
-		const sourceLength = NoReactInternals.getPlaybackPosition(rate, period);
-		const trim = sequence.trimBefore ?? 0;
-		const next: Window[] = [];
-		for (const parent of windows) {
-			if (isLeaf && parentHasRamp) {
-				appendKeyframeRange(expressions, {
-					from: parent.from,
-					end: parent.end,
-					rate: parent.rate,
-					source: parent.source,
-				});
-			}
+	const loopPasses: {from: number; end: number}[] = [];
+	const loop = sequence.loopDisplay;
+	const curve = sequence.playbackRateCurve;
+	const behavior = media
+		? media.loopVolumeCurveBehavior
+		: (curve?.behavior ?? 'repeat');
+	const rate =
+		curve?.rate ?? (media ? media.playbackRate : sequence.sequencePlaybackRate);
+	const period = loop?.durationInFrames ?? Infinity;
+	const sourceLength = NoReactInternals.getPlaybackPosition(rate, period);
+	const trim = sequence.trimBefore ?? 0;
+	const next: Window[] = [];
+	let previousParentPass: number | null = null;
+	let previousIteration = 0;
+	let pass = 0;
+	for (const parent of parents.windows) {
+		if (isLeaf && parents.hasRamp) {
+			appendRange(expressions, {
+				clockSegment: parent.pass,
+				from: parent.from,
+				end: parent.end,
+				rate: parent.rate,
+				source: parent.source,
+			});
+		}
 
-			const origin = parent.from + (start - parent.source) / parent.rate;
-			const from = Math.max(parent.from, origin);
-			const end = Math.min(parent.end, origin + duration / parent.rate);
-			if (end <= from) continue;
-			const offset = Math.max(
-				0,
-				parent.source + (from - parent.from) * parent.rate - start,
-			);
-			const first = Math.max(0, parent.first - start);
-			const startsAt =
-				isLeaf && media
-					? -first +
-						(behavior === 'extend' ? parent.iteration * parent.loopDuration : 0)
-					: 0;
-			if (isLeaf && media && media.frozenMediaFrame !== null) {
-				const frozen =
-					media.getCurrentFrame?.() ??
-					(media.frozenMediaFrame - (media.mediaFrameAtSequenceZero ?? 0)) /
-						media.playbackRate;
-				const {callbackFrame} = NoReactInternals.getPlaybackState({
-					playbackRate: rate,
-					frame: frozen,
-					startsAt,
-					loopDuration: loop ? sourceLength : null,
-					behavior,
-				});
-				appendKeyframeRange(callbacks, {
-					from,
-					end,
-					source: callbackFrame,
-					rate: 0,
-				});
+		const visible = getVisibleWindow(sequence, parent);
+		if (!visible) continue;
+		const {from, end, first} = visible;
+		const startsAt = media
+			? -first +
+				(behavior === 'extend' ? parent.iteration * parent.loopDuration : 0)
+			: 0;
+		if (media && media.frozenMediaFrame !== null) {
+			const frozen =
+				media.getCurrentFrame?.() ??
+				(media.frozenMediaFrame - (media.mediaFrameAtSequenceZero ?? 0)) /
+					media.playbackRate;
+			const {callbackFrame} = NoReactInternals.getPlaybackState({
+				playbackRate: rate,
+				frame: frozen,
+				startsAt,
+				loopDuration: loop ? sourceLength : null,
+				behavior,
+			});
+			appendRange(callbacks, {
+				clockSegment: parent.pass,
+				from,
+				end,
+				source: callbackFrame,
+				rate: 0,
+			});
+			continue;
+		}
+
+		const segments = NoReactInternals.getPlaybackSegments({
+			parent: visible,
+			playbackRate: rate,
+			startsAt,
+			behavior,
+			loopDuration: loop ? sourceLength : null,
+			clock: isLeaf && waveformOrigin === null ? 'callback' : 'sequence',
+		});
+		for (const part of segments) {
+			// Wrapped positions can lose precision after many passes. Use
+			// the loop iteration to distinguish a reset from a rate change.
+			const reset =
+				previousParentPass !== null &&
+				(previousParentPass !== parent.pass ||
+					previousIteration !== part.iteration);
+			if (reset) pass++;
+			previousParentPass = parent.pass;
+			previousIteration = part.iteration;
+			if (isLeaf) {
+				const lastPass = loopPasses.at(-1);
+				if (!lastPass || reset) {
+					loopPasses.push({from: part.from, end: part.end});
+				} else {
+					lastPass.end = part.end;
+				}
+
+				const range = {
+					from: part.from,
+					end: part.end,
+					source: part.callbackFrame,
+					rate: parent.rate,
+				};
+				// Extended callbacks may continue across a source reset.
+				const previous = callbacks.at(-1);
+				const clockSegment =
+					previous && (!reset || isContinuous(previous, range))
+						? previous.clockSegment
+						: callbacks.length;
+				appendRange(callbacks, {...range, clockSegment});
+				if (waveformOrigin !== null) {
+					appendRange(waveform, {
+						from: part.from - waveformOrigin,
+						end: part.end - waveformOrigin,
+						source: part.position,
+						rate: part.rate,
+					});
+				}
+
 				continue;
 			}
 
-			const segments = NoReactInternals.getPlaybackSegments({
-				parent: {from, end, source: offset, rate: parent.rate},
-				playbackRate: rate,
-				startsAt,
-				behavior,
-				loopDuration: loop ? sourceLength : null,
-				clock: isLeaf
-					? waveformOrigin === null
-						? 'callback'
-						: 'media'
-					: 'sequence',
+			const firstPosition = NoReactInternals.getPlaybackPosition(
+				rate,
+				Math.min(first, period),
+			);
+			next.push({
+				pass,
+				from: part.from,
+				end: part.end,
+				rate: part.rate,
+				source: trim + part.sourceFrame,
+				first: trim + (part.iteration === 0 ? firstPosition : 0),
+				iteration: loop ? part.iteration : parent.iteration,
+				loopDuration: loop
+					? sourceLength
+					: NoReactInternals.getPlaybackPosition(rate, parent.loopDuration),
 			});
-			for (const part of segments) {
-				if (isLeaf) {
-					appendKeyframeRange(callbacks, {
-						from: part.from,
-						end: part.end,
-						source: part.callbackFrame,
-						rate: parent.rate,
-					});
-					if (waveformOrigin !== null) {
-						appendRange(waveform, {
-							from: part.from - waveformOrigin,
-							end: part.end - waveformOrigin,
-							source: part.position,
-							rate: part.rate,
-						});
-					}
-
-					continue;
-				}
-
-				const firstPosition = NoReactInternals.getPlaybackPosition(
-					rate,
-					Math.min(first, period),
-				);
-				next.push({
-					from: part.from,
-					end: part.end,
-					rate: part.rate,
-					source: trim + part.sourceFrame,
-					first: trim + (part.iteration === 0 ? firstPosition : 0),
-					iteration: loop ? part.iteration : parent.iteration,
-					loopDuration: loop
-						? sourceLength
-						: NoReactInternals.getPlaybackPosition(rate, parent.loopDuration),
-				});
-			}
 		}
-
-		windows = next;
 	}
 
-	return {callbacks, expressions, waveform};
+	return {
+		windows: next,
+		ranges: {callbacks, expressions, waveform, loopPasses},
+	};
+};
+
+export type TimelineRanges = ReturnType<typeof projectTimeline>['ranges'];
+
+// Sibling layers share the parent's clock. Cache it only for this sequence
+// tree so edits to any ancestor replace all of its descendants' mappings.
+export const createTimelineRanges = (
+	sequencesById: ReadonlyMap<string, TSequence>,
+) => {
+	const root: ParentTimeline = {
+		hasRamp: false,
+		windows: [
+			{
+				from: 0,
+				end: Infinity,
+				rate: 1,
+				source: 0,
+				first: 0,
+				pass: 0,
+				iteration: 0,
+				loopDuration: 0,
+			},
+		],
+	};
+	const byId = new Map<string, ParentTimeline>();
+	const getParent = (id: string | null): ParentTimeline => {
+		if (id === null) return root;
+		const cached = byId.get(id);
+		if (cached) return cached;
+		const sequence = sequencesById.get(id);
+		if (!sequence) return root;
+		const parents = getParent(sequence.parent);
+		const {windows} = projectTimeline({
+			sequence,
+			parents,
+			isLeaf: false,
+			waveformOrigin: null,
+		});
+		const timeline = {
+			windows,
+			hasRamp: parents.hasRamp || Boolean(sequence.playbackRateCurve),
+		};
+		byId.set(id, timeline);
+		return timeline;
+	};
+
+	return {
+		getLastVisibleEnd: (sequence: TSequence) => {
+			const {windows} = getParent(sequence.parent);
+			for (let i = windows.length - 1; i >= 0; i--) {
+				const visible = getVisibleWindow(sequence, windows[i]);
+				if (visible) return visible.end;
+			}
+
+			return null;
+		},
+		getRanges: (sequence: TSequence, waveformOrigin: number | null) =>
+			projectTimeline({
+				sequence,
+				parents: getParent(sequence.parent),
+				isLeaf: true,
+				waveformOrigin,
+			}).ranges,
+	};
 };

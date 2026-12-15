@@ -245,6 +245,62 @@ test('retimed nested tracks use composition geometry and local media clocks', ()
 	expect(getRanges()).toBe(ranges);
 });
 
+test('loop indicators follow the source even while an extended ramp continues', () => {
+	const loop: TSequence = {
+		...makeSequence({id: 'loop', parent: null, from: 2}),
+		duration: 50,
+		loopDisplay: {durationInFrames: 15, startOffset: 0, numberOfTimes: 50 / 15},
+		playbackRateCurve: {
+			rate: (f) => (f < 4 ? 0.5 : f < 25 ? 2 : 1),
+			behavior: 'extend',
+		},
+	};
+	const {tracks} = createTimelineCalculator()({
+		sequences: [loop],
+		overrideIdsToNodePaths: {},
+	});
+	const clock = tracks[0].sequence.timelineClock!;
+	// The 24 source frames take 15, then 14, then 24 output frames.
+	expect(clock.loopPasses()).toEqual([
+		{from: 2, end: 17},
+		{from: 17, end: 31},
+		{from: 31, end: 52},
+	]);
+	expect([15, 29, 49].map(clock.sourceAt)).toEqual([0, 0, 20]);
+});
+
+test('a speed change late in an extended loop keeps the same easing segment', () => {
+	const parent: TSequence = {
+		...makeSequence({id: 'loop', parent: null, from: 0}),
+		duration: 97,
+		loopDisplay: {
+			durationInFrames: 3.5,
+			startOffset: 0,
+			numberOfTimes: 97 / 3.5,
+		},
+		playbackRateCurve: {
+			rate: (frame) => (frame === 95 ? 0.05 : 2),
+			behavior: 'extend',
+		},
+	};
+	const {tracks} = createTimelineCalculator()({
+		sequences: [
+			parent,
+			{...makeSequence({id: 'child', parent: parent.id, from: 0}), duration: 7},
+		],
+		overrideIdsToNodePaths: {},
+	});
+	const child = tracks.find((t) => t.sequence.id === 'child')!.sequence;
+	// At 96 the source frame is 190.05 % 7, just above 1.05.
+	expect(child.timelineClock!.loopPasses().at(-1)?.from).toBe(94.5);
+	const timing = getLayerKeyframeTiming(child)!;
+	for (const ranges of [timing.callback(), timing.expression!()]) {
+		const last = ranges.slice(-3);
+		expect(last.map((part) => part.from)).toEqual([94.5, 95, 96]);
+		expect(new Set(last.map((part) => part.clockSegment)).size).toBe(1);
+	}
+});
+
 test('maps nested ramps, looped media and callback keyframes in composition time', () => {
 	const outer: TSequence = {
 		...makeSequence({id: 'outer', parent: null, from: 10}),
@@ -279,6 +335,13 @@ test('maps nested ramps, looped media and callback keyframes in composition time
 	const clip = tracks.find((track) => track.sequence.id === video.id)!.sequence;
 	expect(clip.from).toBe(14);
 	expect(clip.duration).toBe(4.5);
+	expect(
+		clip.loopDisplay!.durationInFrames * clip.loopDisplay!.numberOfTimes,
+	).toBe(4.5);
+	expect(clip.timelineClock!.loopPasses()).toEqual([
+		{from: 14, end: 17},
+		{from: 17, end: 18.5},
+	]);
 	expect(clip.timelineClock!.sourceAt(1)).toBe(31);
 	expect(clip.timelineClock!.sourceAt(3)).toBe(30);
 	expect(clip.timelineClock!.sourceAt(4)).toBe(31);
@@ -295,6 +358,10 @@ test('maps nested ramps, looped media and callback keyframes in composition time
 		overrideIdsToNodePaths: {},
 	}).tracks.find((track) => track.sequence.id === video.id)!.sequence;
 	expect(updated.timelineClock!.sourceAt(4)).toBe(34);
+	expect(updated.timelineClock!.loopPasses()).toEqual([
+		{from: 14, end: 17},
+		{from: 17, end: 18.5},
+	]);
 	expect(getLayerKeyframeTiming(updated)!.callback()).toEqual([
 		{from: 14, end: 18.5, source: 0, rate: 2, clockSegment: 0},
 	]);
@@ -613,7 +680,7 @@ test('an extended media ramp uses the enclosing loop clock and restarts at the t
 		src: 'video.mp4',
 		playbackRate: 1,
 		playbackRateCurve: {
-			rate: (frame) => (frame < 8 ? 0.5 : frame < 16 ? 1 : 2),
+			rate: (frame) => (frame < 8 ? 0.6 : frame < 16 ? 1 : 2),
 			behavior: 'extend',
 		},
 		mediaFrameAtSequenceZero: 10,
@@ -648,14 +715,19 @@ test('an extended media ramp uses the enclosing loop clock and restarts at the t
 				{from: 2, end: 14, source: 0, rate: 2, clockSegment: 0},
 			]);
 			expect([0, 1, 4, 5, 8, 9].map(clock.sourceAt)).toEqual([
-				10, 11, 10, 12, 10, 14,
+				10, 11.2, 10, 12, 10, 14,
 			]);
 			// The callback is continuous across passes, but the waveform jumps
 			// back to the trim point. Each pass has a different source length.
 			expect(clock.waveformRanges!()).toEqual([
-				{from: 0, end: 4, source: 0, rate: 1},
+				{from: 0, end: 4, source: 0, rate: 1.2},
 				{from: 4, end: 8, source: 0, rate: 2},
 				{from: 8, end: 12, source: 0, rate: 4},
+			]);
+			expect(clock.loopPasses()).toEqual([
+				{from: 2, end: 6},
+				{from: 6, end: 10},
+				{from: 10, end: 14},
 			]);
 		}
 	} finally {
@@ -693,10 +765,51 @@ test('a clipped waveform keeps fractional gaps between passes of a ramped parent
 		overrideIdsToNodePaths: {},
 	});
 	const child = tracks.find((t) => t.sequence.id === audio.id)!.sequence;
+	expect(child.timelineClock!.loopPasses()).toEqual([
+		{from: 1, end: 4},
+		{from: 5.5, end: 8.5},
+	]);
+	expect(
+		child.loopDisplay!.durationInFrames * child.loopDisplay!.numberOfTimes,
+	).toBe(7.5);
 	expect(child.timelineClock!.waveformRanges!()).toEqual([
 		{from: 0, end: 1, source: 0, rate: 1.5},
 		{from: 1, end: 3, source: 1.5, rate: 3},
 		{from: 4.5, end: 5.5, source: 0, rate: 1.5},
 		{from: 5.5, end: 7.5, source: 1.5, rate: 3},
 	]);
+
+	const sampled: number[] = [];
+	const nested = createTimelineCalculator()({
+		sequences: [
+			outer,
+			{
+				...audio,
+				playbackRateCurve: {
+					rate: (frame) => {
+						sampled.push(frame);
+						return 1.5;
+					},
+					behavior: 'extend',
+				},
+				loopVolumeCurveBehavior: 'extend',
+				loopDisplay: {durationInFrames: 2, startOffset: 0, numberOfTimes: 2.5},
+			},
+		],
+		overrideIdsToNodePaths: {},
+	}).tracks.find((t) => t.sequence.id === audio.id)!.sequence;
+	// Layout needs only the first source period. Later rates are sampled
+	// when the filmstrip or waveform asks for the actual passes.
+	expect(sampled).toEqual([0, 1]);
+	expect(nested.timelineClock!.loopPasses()).toEqual([
+		{from: 1, end: 2.5},
+		{from: 2.5, end: 3.5},
+		{from: 3.5, end: 4},
+		{from: 5.5, end: 7},
+		{from: 7, end: 8},
+		{from: 8, end: 8.5},
+	]);
+	expect(
+		nested.loopDisplay!.durationInFrames * nested.loopDisplay!.numberOfTimes,
+	).toBe(7.5);
 });

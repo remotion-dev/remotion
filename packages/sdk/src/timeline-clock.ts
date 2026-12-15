@@ -1,7 +1,7 @@
 import type {TSequence} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 import type {EditorLayer} from './get-timeline-sequence-sort-key';
-import type {getTimelineRanges} from './keyframe-ranges';
+import type {TimelineRanges} from './keyframe-ranges';
 
 // The JSX `from` and split positions are expressed on the parent's clock.
 // The child's own playback rate only affects the content after that cut.
@@ -68,10 +68,10 @@ export type TimelineClock = {
 	readonly sourceAt: (displayFrame: number) => number;
 	/** Unwrapped distance from the start of the trimmed source. */
 	readonly distanceAt: (displayFrame: number) => number;
+	/** Visible intervals in composition frames, split at each source reset. */
+	readonly loopPasses: () => readonly {from: number; end: number}[];
 	/** Source intervals relative to the layer, split at enclosing loop resets. */
-	readonly waveformRanges:
-		| (() => ReturnType<typeof getTimelineRanges>['waveform'])
-		| null;
+	readonly waveformRanges: (() => TimelineRanges['waveform']) | null;
 	readonly sourceStart: number;
 	readonly sourceDuration: number | null;
 	readonly displayDuration: (sourceDuration: number) => number;
@@ -79,7 +79,8 @@ export type TimelineClock = {
 
 export const createTimelineClock = ({
 	sequence,
-	inheritedRanges,
+	getRanges,
+	hasLoopingParent,
 	parent,
 	local,
 	visibleStart,
@@ -87,7 +88,8 @@ export const createTimelineClock = ({
 	sequencePlaybackRate,
 }: {
 	sequence: TSequence;
-	inheritedRanges: (() => ReturnType<typeof getTimelineRanges>) | null;
+	getRanges: () => TimelineRanges;
+	hasLoopingParent: boolean;
 	parent: FrameMapping | null;
 	local: FrameMapping | null;
 	visibleStart: number;
@@ -134,8 +136,8 @@ export const createTimelineClock = ({
 		let offset = startsAt;
 		// The enclosing loop resets the source but an extended ramp continues
 		// on the same callback clock as its keyframes.
-		if (inheritedRanges && media && behavior === 'extend') {
-			const ranges = inheritedRanges().callbacks;
+		if (hasLoopingParent && media && behavior === 'extend') {
+			const ranges = getRanges().callbacks;
 			const absolute = visibleStart + displayFrame;
 			let left = 0;
 			let right = ranges.length;
@@ -165,7 +167,8 @@ export const createTimelineClock = ({
 		local,
 		sourceStart,
 		sourceDuration,
-		waveformRanges: inheritedRanges ? () => inheritedRanges().waveform : null,
+		loopPasses: () => getRanges().loopPasses,
+		waveformRanges: hasLoopingParent ? () => getRanges().waveform : null,
 		sourceAt: (frame) => sourceStart + at(frame).sourceFrame,
 		distanceAt: (frame) => at(frame).position,
 		displayDuration: (distance) => {

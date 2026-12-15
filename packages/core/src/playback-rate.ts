@@ -51,6 +51,11 @@ const getPlaybackCache = (
 	return cache;
 };
 
+export const getPlaybackRateAtFrame = (rate: PlaybackRate, index: number) =>
+	typeof rate === 'number'
+		? rate
+		: getPlaybackCache(rate, index + 1, Infinity).rates[index];
+
 export const getPlaybackPosition = (
 	rate: PlaybackRate,
 	frame: number,
@@ -304,18 +309,15 @@ export const getPlaybackSegments = ({
 				next = Math.min(next, input + (index + 1 - callbackFrame));
 			}
 
-			rate *=
-				typeof playbackRate === 'number'
-					? playbackRate
-					: getPlaybackCache(playbackRate, index + 1, Infinity).rates[index];
+			rate *= getPlaybackRateAtFrame(playbackRate, index);
 		}
 
-		// A media decoder loops its own source. Only restart the output
-		// when its callback repeats or an enclosing Sequence starts over.
+		// The timeline needs all source resets, even when callbacks continue.
+		// A media decoder can cross them unless its callback also repeats.
 		if (
 			loopDuration !== null &&
 			Number.isFinite(loopDuration) &&
-			(clock === 'sequence' || behavior === 'repeat')
+			(clock === 'sequence' || clock === 'callback' || behavior === 'repeat')
 		) {
 			const start = getPlaybackPosition(
 				playbackRate,

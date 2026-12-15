@@ -8,7 +8,7 @@ import type {EditorController} from './editor-controller';
 import {getEditorControllerInternals} from './editor-controller';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import type {EditorHover} from './hover';
-import {getTimelineRanges} from './keyframe-ranges';
+import {createTimelineRanges} from './keyframe-ranges';
 import type {EditorOptimisticValue} from './optimistic-value';
 import {
 	getEditorSelectionItemKey,
@@ -237,7 +237,7 @@ const isRemappings = (
 // registration. An extended media callback can outlive its first appearance.
 const serializePlaybackRateCurve = (
 	sequence: TSequence,
-	sequencesById: ReadonlyMap<string, TSequence>,
+	timelineRanges: ReturnType<typeof createTimelineRanges>,
 ) => {
 	const curve = sequence.playbackRateCurve;
 	if (!curve) return null;
@@ -249,19 +249,15 @@ const serializePlaybackRateCurve = (
 		sequence.parent !== null &&
 		(sequence.type === 'audio' || sequence.type === 'video')
 	) {
-		for (const range of getTimelineRanges(sequence, sequencesById, null)
-			.callbacks) {
+		for (const range of timelineRanges.getRanges(sequence, null).callbacks) {
 			end = Math.max(end, range.source + (range.end - range.from) * range.rate);
 		}
 	}
 
 	const rates: number[] = [];
-	let position = 0;
 	if (Number.isFinite(end)) {
 		for (let frame = 0; frame < end; frame++) {
-			const next = Internals.getPlaybackPosition(curve.rate, frame + 1);
-			rates.push(next - position);
-			position = next;
+			rates.push(Internals.getPlaybackRateAtFrame(curve.rate, frame));
 		}
 	}
 
@@ -470,8 +466,8 @@ export const connectEditorController = ({
 
 		const sendSequences = () => {
 			const sequences = controller.layers.getSequences();
-			const sequencesById = new Map(
-				sequences.map((sequence) => [sequence.id, sequence]),
+			const timelineRanges = createTimelineRanges(
+				new Map(sequences.map((sequence) => [sequence.id, sequence])),
 			);
 			sent = new Map();
 			send({
@@ -516,7 +512,7 @@ export const connectEditorController = ({
 							...cloneable(data),
 							playbackRateCurve: serializePlaybackRateCurve(
 								sequence,
-								sequencesById,
+								timelineRanges,
 							),
 						},
 						stack: getStack(),

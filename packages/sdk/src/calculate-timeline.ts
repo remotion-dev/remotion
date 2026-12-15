@@ -3,7 +3,7 @@ import type {
 	EditorLayer,
 	TimelineLoopDisplay,
 } from './get-timeline-sequence-sort-key';
-import {getTimelineRanges} from './keyframe-ranges';
+import {createTimelineRanges, type TimelineRanges} from './keyframe-ranges';
 import {sortItemsByCommitOrder} from './sort-by-commit-order';
 import {createTimelineClock, createTimelineMapping} from './timeline-clock';
 import {timelineSequenceNodePathToKey} from './timeline-sequence-node-path-to-key';
@@ -136,6 +136,7 @@ const calculateTimelineState = (
 		}
 	}
 
+	const timelineRanges = createTimelineRanges(sequencesById);
 	const timingsById = new Map<string, SequenceTiming>();
 	const getTiming = (sequence: TSequence): SequenceTiming => {
 		const cached = timingsById.get(sequence.id);
@@ -293,14 +294,31 @@ const calculateTimelineState = (
 			const owner = timing.loopOwner;
 			if (owner?.loopDisplay) {
 				const ownerTiming = getTiming(owner);
-				const durationInFrames =
+				let durationInFrames =
 					owner.loopDisplay.durationInFrames / ownerTiming.parentPlaybackRate;
 				const origin =
 					timing.mediaIterationStart +
 					owner.loopDisplay.startOffset / ownerTiming.parentPlaybackRate;
 				let start = Math.max(0, origin);
 				let end = origin + durationInFrames * owner.loopDisplay.numberOfTimes;
-				if (owner.parent !== null) {
+				if (timing.hasRamp && parentTiming) {
+					start = Math.max(start, visibleStart);
+					// The inverse mapping selects the first occurrence. A looping
+					// parent can revisit a shorter child, with gaps between passes.
+					end = parentTiming.loopOwner
+						? (timelineRanges.getLastVisibleEnd(sequence) ?? start)
+						: visibleStart + visibleDuration;
+					if (sequence.loopDisplay && parentTiming.mapping) {
+						const firstReset = parentTiming.mapping.toComposition(
+							sequence.from +
+								sequence.loopDisplay.startOffset +
+								sequence.loopDisplay.durationInFrames,
+						);
+						if (Number.isFinite(firstReset) && firstReset > origin) {
+							durationInFrames = firstReset - origin;
+						}
+					}
+				} else if (owner.parent !== null) {
 					const loopParentTiming = getTiming(sequencesById.get(owner.parent)!);
 					start = Math.max(start, loopParentTiming.visibleStart);
 					end = Math.min(
@@ -329,7 +347,7 @@ const calculateTimelineState = (
 		const sequenceFrameOffset = timing.mapping
 			? timing.mapping.toLocal(visibleStart)
 			: (visibleStart - cascadedStartWithTrim) * sequencePlaybackRate;
-		let ranges: ReturnType<typeof getTimelineRanges> | null = null;
+		let ranges: TimelineRanges | null = null;
 		const waveformOrigin =
 			timing.hasRamp &&
 			parentTiming?.loopOwner &&
@@ -337,7 +355,7 @@ const calculateTimelineState = (
 				? visibleStart
 				: null;
 		const getRanges = () => {
-			ranges ??= getTimelineRanges(sequence, sequencesById, waveformOrigin);
+			ranges ??= timelineRanges.getRanges(sequence, waveformOrigin);
 			return ranges;
 		};
 
@@ -356,7 +374,8 @@ const calculateTimelineState = (
 		const timelineClock = timing.hasRamp
 			? createTimelineClock({
 					sequence,
-					inheritedRanges: waveformOrigin === null ? null : getRanges,
+					getRanges,
+					hasLoopingParent: waveformOrigin !== null,
 					parent: parentTiming?.mapping ?? null,
 					local: timing.mapping,
 					visibleStart,
