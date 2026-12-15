@@ -4,7 +4,7 @@ import {AbsoluteFill} from 'remotion';
 
 const cell = 180;
 
-const box = (
+export const box = (
 	color: string,
 	extra: CSSProperties,
 	second = false,
@@ -18,7 +18,7 @@ const box = (
 	...extra,
 });
 
-const preserve3d: CSSProperties = {
+export const preserve3d: CSSProperties = {
 	position: 'absolute',
 	inset: 0,
 	transformStyle: 'preserve-3d',
@@ -58,7 +58,7 @@ const cubeFaces: [string, string][] = [
 	['black', 'rotateX(-90deg) translateZ(50px)'],
 ];
 
-const horizontalSplit = (depth: number) => (
+export const horizontalSplit = (depth: number) => (
 	<div style={preserve3d}>
 		<div
 			style={box('blue', {
@@ -524,7 +524,10 @@ const rotatedScenes: Record<string, React.ReactNode> = {
 	),
 };
 
-const grid = (scenes: Record<string, React.ReactNode>, columns: number) => {
+export const grid = (
+	scenes: Record<string, React.ReactNode>,
+	columns: number,
+) => {
 	const entries = Object.entries(scenes);
 	return {
 		component: () => (

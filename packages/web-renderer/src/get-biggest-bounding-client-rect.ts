@@ -52,6 +52,7 @@ const getTextOverflowForLineHeight = (
 
 export const getBiggestBoundingClientRect = (
 	element: HTMLElement | SVGElement,
+	scope: 'root' | 'subtree',
 	includePaintOutsets = true,
 	includeDescendantFilters = false,
 ) => {
@@ -221,6 +222,8 @@ export const getBiggestBoundingClientRect = (
 				textOverflow.bottom +
 				filterOutsets.bottom,
 		);
+
+		if (scope === 'root') break;
 
 		if (computedStyle.overflow === 'hidden') {
 			if (!skipToNextNonDescendant(treeWalker)) {

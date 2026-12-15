@@ -12,7 +12,7 @@ import {
 } from './clamp-rect-to-parent-bounds';
 import {doRectsIntersect} from './do-rects-intersect';
 import {drawDepthShear} from './draw-depth-shear';
-import {drawElement} from './draw-element';
+import {drawElement, prepareShadowBox} from './draw-element';
 import type {DrawFn} from './drawn-fn';
 import {
 	getPrecomposedLayerGeometry,
@@ -163,6 +163,34 @@ export const processNode = async ({
 		return {type: 'continue', cleanupAfterChildren: null};
 	}
 
+	const shadowBox =
+		computedStyle.boxShadow !== 'none' &&
+		scale === 1 &&
+		totalMatrix.a === 1 &&
+		totalMatrix.d === 1 &&
+		totalMatrix.b === 0 &&
+		totalMatrix.c === 0 &&
+		!precompositing.needs3DTransformViaWebGL &&
+		!precompositing.needsMaskImage &&
+		!precompositing.needsSvgClip &&
+		!precompositing.needsFilterPrecompositing &&
+		!precompositing.needsBlendMode
+			? await prepareShadowBox({
+					ctx: context,
+					element,
+					style: computedStyle,
+					dimensions,
+					totalMatrix,
+					parentRect,
+					// The caller applies group opacity when compositing the layer root.
+					opacity: element === rootElement ? 1 : opacity,
+				})
+			: null;
+	if (shadowBox) {
+		// The isolated image already includes group opacity.
+		precompositing.needsPrecompositing = false;
+	}
+
 	const rect = new DOMRect(
 		dimensions.left - parentRect.x,
 		dimensions.top - parentRect.y,
@@ -220,6 +248,7 @@ export const processNode = async ({
 
 		if (precompositing.needs3DTransformViaWebGL) {
 			const tentativePrecomposeRect = getPrecomposeRectFor3DTransform({
+				onlyRoot: preserve3d,
 				element,
 				parentRect,
 				matrix: totalMatrix,
@@ -265,6 +294,7 @@ export const processNode = async ({
 					firstRect: precomposeRect,
 					secondRect: getBiggestBoundingClientRect(
 						element,
+						'subtree',
 						true,
 						precompositing.needsSvgClip !== null || opacity < 1,
 					),
@@ -672,6 +702,7 @@ export const processNode = async ({
 		? {[Symbol.dispose]: setOpacity({ctx: context, opacity})}
 		: null;
 	const {cleanupAfterChildren} = await drawElement({
+		shadowBox,
 		rect,
 		computedStyle,
 		context,
