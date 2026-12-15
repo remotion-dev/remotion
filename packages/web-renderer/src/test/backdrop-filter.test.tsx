@@ -1,7 +1,6 @@
 import '../symbol-dispose';
 import {expect, test} from 'vitest';
 import {server} from 'vitest/browser';
-import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {
 	backdropFilter,
@@ -17,10 +16,7 @@ import {
 
 for (const scene of [...backdropFilterCases, ...roundedBackdropCases]) {
 	for (const frame of [0, 1]) {
-		test.runIf(
-			server.browser === 'chromium' &&
-				(!('radius' in scene) || !hasHardImageEdges()),
-		)(
+		test.runIf(server.browser === 'chromium')(
 			`matches native ${scene.mode} backdrop filtering at frame ${frame}`,
 			async () => {
 				expect(

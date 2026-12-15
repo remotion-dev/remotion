@@ -1,5 +1,5 @@
 import {hasHardImageEdges} from './has-hard-image-edges';
-import {roundBackdrop} from './round-backdrop';
+import {drawRoundedBackdrop} from './round-backdrop';
 let nextFilterId = 0;
 const makeAxisBlur = ({
 	ownerDocument,
@@ -305,16 +305,14 @@ export const drawBackdropBlur = async ({
 					width,
 					height,
 				);
-				if (!(await roundBackdrop(paint, radius, tint))) return false;
-				context.save();
-				try {
-					context.resetTransform();
-					context.drawImage(layer, left, top);
-				} finally {
-					context.restore();
-				}
-
-				return true;
+				return await drawRoundedBackdrop({
+					paint,
+					context,
+					left,
+					top,
+					radius,
+					tint,
+				});
 			} finally {
 				layer.width = 0;
 				layer.height = 0;

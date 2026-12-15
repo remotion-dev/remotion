@@ -1,7 +1,6 @@
 import {hasHardImageEdges} from './has-hard-image-edges';
 
 export const canRoundBackdrop = (style: CSSStyleDeclaration, radius: number) =>
-	!hasHardImageEdges() &&
 	/^\d+(?:\.\d+)?px$/.test(style.borderRadius) &&
 	Number.isInteger(radius) &&
 	radius > 0 &&
@@ -16,66 +15,78 @@ export const canRoundBackdrop = (style: CSSStyleDeclaration, radius: number) =>
 	) &&
 	/^rgba?\([\d., ]+\)$/.test(style.backgroundColor);
 
-// The compositor modulates the premultiplied blur before blending the tint.
-// Copy just the corner squares to a single small readback surface.
-export const roundBackdrop = async (
+// Chromium's accelerated compositor evaluates the circle at pixel centers.
+const cornerCoverage = (x: number, y: number, radius: number) => {
+	const dx = Math.abs(radius - x - 0.5);
+	const dy = Math.abs(radius - y - 0.5);
+	const distance = radius * radius - dx * dx - dy * dy;
+	const gradient = 2 * (dx + dy);
+	const {fround} = Math;
+	return fround(0.5 + fround(distance * fround(1 / gradient)));
+};
+
+const maskCorners = (
 	paint: OffscreenCanvasRenderingContext2D,
 	radius: number,
-	tint: string,
+	mask: OffscreenCanvas | null,
 ) => {
 	const {width, height} = paint.canvas;
 	const size = 2 * radius;
-	if (size > width || size > height) return false;
+
 	const corners = new OffscreenCanvas(size, size);
-	const atlas = corners.getContext('2d', {willReadFrequently: true});
+	const atlas = corners.getContext('2d');
 	if (!atlas) return false;
 	const offsets = [0, radius];
 	try {
-		for (const x of offsets)
-			for (const y of offsets) {
-				atlas.drawImage(
-					paint.canvas,
-					x ? width - radius : 0,
-					y ? height - radius : 0,
-					radius,
-					radius,
-					x,
-					y,
-					radius,
-					radius,
-				);
+		const readCorners = (source: OffscreenCanvas) => {
+			atlas.clearRect(0, 0, size, size);
+			for (const x of offsets) {
+				for (const y of offsets) {
+					atlas.drawImage(
+						source,
+						x ? width - radius : 0,
+						y ? height - radius : 0,
+						radius,
+						radius,
+						x,
+						y,
+						radius,
+						radius,
+					);
+				}
 			}
+
+			return atlas.getImageData(0, 0, size, size);
+		};
 
 		let image: ImageData;
 		try {
-			image = atlas.getImageData(0, 0, size, size);
+			image = readCorners(paint.canvas);
 		} catch (error) {
 			if (error instanceof DOMException && error.name === 'SecurityError')
 				return false;
 			throw error;
 		}
 
+		const softwareMask = mask ? readCorners(mask).data : null;
 		const {data} = image;
 		const {fround} = Math;
 		for (let y = 0; y < size; y++)
 			for (let x = 0; x < size; x++) {
-				const dx = Math.abs(radius - x - 0.5);
-				const dy = Math.abs(radius - y - 0.5);
-				// Approximate the coverage of a pixel crossing the circle by
-				// dividing its implicit equation by the screen-space gradient.
-				const distance = radius * radius - dx * dx - dy * dy;
-				const gradient = 2 * (dx + dy);
-				const coverage = fround(0.5 + fround(distance * fround(1 / gradient)));
-				if (coverage >= 1) continue;
 				const offset = 4 * (y * size + x);
+				const coverage = softwareMask
+					? softwareMask[offset + 3] / 255
+					: cornerCoverage(x, y, radius);
+				if (coverage >= 1) continue;
 				if (data[offset + 3] !== 255) return false;
 				const alpha = Math.round(255 * Math.max(0, coverage));
 				data[offset + 3] = alpha;
 				if (!alpha) continue;
 				for (let channel = offset; channel < offset + 3; channel++) {
-					const value = Math.round(
-						255 * fround(fround(data[channel] / 255) * coverage),
-					);
+					// Software uses an integer multiplier from 1 to 256.
+					const value = softwareMask
+						? (data[channel] * (alpha + 1)) >> 8
+						: Math.round(255 * fround(fround(data[channel] / 255) * coverage));
 					data[channel] = (255 * value) / alpha;
 				}
 			}
@@ -93,35 +104,81 @@ export const roundBackdrop = async (
 				);
 			}
 
-		if (tint === 'rgba(0, 0, 0, 0)') return true;
-		// Rasterize the rounded CSS color as its own layer. Drawing an SVG
-		// straight onto the blur changes rounding where both layers fade.
-		const img = new Image();
-		img.src =
-			'data:image/svg+xml,' +
-			encodeURIComponent(
-				`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" rx="${radius}" fill="${tint}"/></svg>`,
-			);
-		try {
-			await img.decode();
-		} catch {
-			return false;
-		}
-
-		const layer = new OffscreenCanvas(width, height);
-		try {
-			const ctx = layer.getContext('2d');
-			if (!ctx) return false;
-			ctx.drawImage(img, 0, 0);
-			paint.drawImage(layer, 0, 0);
-		} finally {
-			layer.width = 0;
-			layer.height = 0;
-		}
-
 		return true;
 	} finally {
 		corners.width = 0;
 		corners.height = 0;
+	}
+};
+
+export const drawRoundedBackdrop = async ({
+	paint,
+	context,
+	left,
+	top,
+	radius,
+	tint,
+}: {
+	paint: OffscreenCanvasRenderingContext2D;
+	context: OffscreenCanvasRenderingContext2D;
+	left: number;
+	top: number;
+	radius: number;
+	tint: string;
+}) => {
+	const {width, height} = paint.canvas;
+	if (radius * 2 > Math.min(width, height)) return false;
+	const software = hasHardImageEdges();
+	const tinted = tint !== 'rgba(0, 0, 0, 0)';
+	const layer = software || tinted ? new OffscreenCanvas(width, height) : null;
+	try {
+		const ctx = layer?.getContext('2d');
+		if (layer && !ctx) return false;
+		if (software && ctx) {
+			// Preserve the panel dimensions. Rasterizing a smaller rounded
+			// rectangle changes the curve subdivision in software Chromium.
+			ctx.beginPath();
+			ctx.roundRect(0, 0, width, height, radius);
+			ctx.fill();
+		}
+
+		if (!maskCorners(paint, radius, software ? layer : null)) return false;
+		if (tinted && ctx && layer) {
+			ctx.clearRect(0, 0, width, height);
+			// Rasterize the rounded CSS color as its own layer. Drawing an SVG
+			// straight onto the blur changes rounding where both layers fade.
+			const img = new Image();
+			img.src =
+				'data:image/svg+xml,' +
+				encodeURIComponent(
+					`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" rx="${radius}" fill="${tint}"/></svg>`,
+				);
+			try {
+				await img.decode();
+			} catch {
+				return false;
+			}
+
+			ctx.drawImage(img, 0, 0);
+			if (!software) paint.drawImage(layer, 0, 0);
+		}
+
+		context.save();
+		try {
+			context.resetTransform();
+			context.drawImage(paint.canvas, left, top);
+			// Software composites the tint after the clipped blur reaches its
+			// destination. Accelerated Chromium blends both on the same layer.
+			if (software && tinted && layer) context.drawImage(layer, left, top);
+		} finally {
+			context.restore();
+		}
+
+		return true;
+	} finally {
+		if (layer) {
+			layer.width = 0;
+			layer.height = 0;
+		}
 	}
 };
