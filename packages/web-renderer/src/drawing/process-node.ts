@@ -424,6 +424,7 @@ export const processNode = async ({
 		}
 
 		const fullLayer = getPrecomposedLayerGeometry({
+			dimensions,
 			precomposeRect,
 			totalMatrix,
 			parentRect,
@@ -562,10 +563,11 @@ export const processNode = async ({
 			}
 		}
 
-		if (precompositing.needs3DTransformViaWebGL) {
+		// A viewport-filling plane captured at projected density only needs a translation.
+		if (is3DPrecomposition && !fullLayer.projectedRect) {
 			const t = handle3dTransform({
 				matrix: totalMatrix,
-				sourceRect: precomposeRect,
+				sourceRect: layerRect,
 				tempCanvas: drawable,
 				rectAfterTransforms,
 				internalState,
@@ -596,7 +598,7 @@ export const processNode = async ({
 		}
 
 		const destinationRect = is3DPrecomposition
-			? rectAfterTransforms
+			? (fullLayer.projectedRect ?? rectAfterTransforms)
 			: layer.drawRect;
 		const parentOffsetScale = is3DPrecomposition ? scale : 1;
 
@@ -655,7 +657,19 @@ export const processNode = async ({
 				? setOpacity({ctx: context, opacity})
 				: () => {};
 
-		drawPrecomposedCanvas();
+		// Chrome samples an explicitly scaled layer with finer interpolation
+		// than a layer enlarged by perspective division at the same zoom.
+		if (fullLayer.projectedRect && totalMatrix.m44 === 1) {
+			const quality = context.imageSmoothingQuality;
+			try {
+				context.imageSmoothingQuality = 'medium';
+				drawPrecomposedCanvas();
+			} finally {
+				context.imageSmoothingQuality = quality;
+			}
+		} else {
+			drawPrecomposedCanvas();
+		}
 
 		finishOpacity();
 		context.globalCompositeOperation = previousCompositeOperation;

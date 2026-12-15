@@ -7,7 +7,11 @@ import {independentPlane} from './fixtures/independent-plane';
 import {largePreserve3DContext} from './fixtures/large-preserve-3d-context';
 import {wideFlatPlane} from './fixtures/oversized-flat-plane';
 import {perspectiveHorizon} from './fixtures/perspective-horizon';
-import {preserve3dAxisAligned, preserve3dRotated} from './fixtures/preserve-3d';
+import {
+	preserve3dAxisAligned,
+	preserve3dRotated,
+	viewportZooms,
+} from './fixtures/preserve-3d';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testImage} from './utils';
 
@@ -52,6 +56,7 @@ test(
 			wideFlatPlane,
 			preserve3dAxisAligned,
 			perspectiveHorizon,
+			...viewportZooms,
 		]) {
 			// Chromium culls composited planes outside the viewport even when
 			// the screenshot includes the entire element.
