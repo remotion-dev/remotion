@@ -169,6 +169,7 @@ import {
 	objectPosition,
 	objectPositionMath,
 	portraitCanvasFit,
+	layeredCanvasFit,
 } from './fixtures/object-position';
 import {offlineRecovery} from './fixtures/offline-recovery';
 import {opacityInherited} from './fixtures/opacity-inherited';
@@ -397,6 +398,7 @@ export const Root: React.FC = () => {
 			<Composition {...objectPosition} />
 			<Composition {...objectPositionMath} />
 			<Composition {...portraitCanvasFit} />
+			<Composition {...layeredCanvasFit} />
 			<Composition {...replacedElementPixelated} />
 			<Composition {...replacedSamplerPixelated} />
 			<Composition {...replacedSamplerAuto} />

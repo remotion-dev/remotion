@@ -229,3 +229,41 @@ export const portraitCanvasFit = {
 	durationInFrames: 2,
 	component: PortraitGrid,
 } as const;
+
+const LayeredCanvasGrid = () => {
+	const offset = useCurrentFrame() ? 0 : 10;
+	return (
+		<AbsoluteFill style={{backgroundColor: 'black'}}>
+			<div
+				style={{
+					opacity: 0.5,
+					position: 'absolute',
+					left: offset,
+					top: offset,
+					width: 200 - offset,
+					height: 230 - offset,
+				}}
+			>
+				<div
+					style={{position: 'absolute', left: 11 - offset, top: 11 - offset}}
+				>
+					<PortraitCanvas
+						objectFit="cover"
+						left={0}
+						width={null}
+						height={null}
+						objectPosition={null}
+					/>
+				</div>
+			</div>
+		</AbsoluteFill>
+	);
+};
+
+export const layeredCanvasFit = {
+	...portraitCanvasFit,
+	id: 'layered-canvas-fit',
+	width: 200,
+	height: 230,
+	component: LayeredCanvasGrid,
+} as const;

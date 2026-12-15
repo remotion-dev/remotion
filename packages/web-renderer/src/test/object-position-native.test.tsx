@@ -3,6 +3,7 @@ import {renderStillOnWeb} from '../render-still-on-web';
 import {
 	objectPositionMath,
 	portraitCanvasFit,
+	layeredCanvasFit,
 } from './fixtures/object-position';
 import '../symbol-dispose';
 import {replacedElementPixelated} from './fixtures/replaced-element-pixelated';
@@ -85,4 +86,29 @@ test('matches fitted portrait canvas edges before cropping', async (t) => {
 			(await compareNativePixels(reference, actual)).mismatchedPixels,
 		).toBe(0);
 	}
+});
+
+test('keeps the canvas crop unchanged when a translucent layer starts between output pixels', async (t) => {
+	// Only Chromium snaps fitted canvases in layout space.
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const render = async (frame: number) =>
+		(
+			await renderStillOnWeb({
+				composition: layeredCanvasFit,
+				frame,
+				scale: 1.5,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	const reference = await render(1);
+	const actual = await render(0);
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
 });

@@ -23,13 +23,13 @@ type ObjectFitParams = {
 export const calculateObjectFit = ({
 	objectFit,
 	objectPosition,
-	snapToPixels,
+	snapOrigin,
 	containerSize,
 	intrinsicSize,
 }: {
 	objectFit: ObjectFit;
 	objectPosition: string;
-	snapToPixels: boolean | null;
+	snapOrigin: {left: number; top: number} | null;
 } & ObjectFitParams): ObjectFitResult => {
 	let {width, height} = intrinsicSize;
 	if (objectFit === 'fill') {
@@ -62,19 +62,24 @@ export const calculateObjectFit = ({
 		value: position.y,
 	});
 	let {left: x, top: y, width: boxWidth, height: boxHeight} = containerSize;
-	if (snapToPixels) {
+	if (snapOrigin) {
 		// Chromium snaps the fitted canvas edges in layout coordinates before
 		// clipping. Rounding the cropped source instead changes its sampling scale.
-		const startX = Math.round(x + left);
-		const startY = Math.round(y + top);
-		width = Math.round(x + left + width) - startX;
-		height = Math.round(y + top + height) - startY;
-		boxWidth = Math.round(x + boxWidth) - Math.round(x);
-		boxHeight = Math.round(y + boxHeight) - Math.round(y);
-		x = Math.round(x);
-		y = Math.round(y);
-		left = startX - x;
-		top = startY - y;
+		// The layer origin can be fractional at non-integer render scales.
+		// Snap in layout space and apply only the resulting delta to the local box.
+		const {left: layoutX, top: layoutY} = snapOrigin;
+		const startX = Math.round(layoutX + left);
+		const startY = Math.round(layoutY + top);
+		width = Math.round(layoutX + left + width) - startX;
+		height = Math.round(layoutY + top + height) - startY;
+		const boxX = Math.round(layoutX);
+		const boxY = Math.round(layoutY);
+		boxWidth = Math.round(layoutX + boxWidth) - boxX;
+		boxHeight = Math.round(layoutY + boxHeight) - boxY;
+		x += boxX - layoutX;
+		y += boxY - layoutY;
+		left = startX - boxX;
+		top = startY - boxY;
 	}
 
 	const clippedLeft = Math.max(0, left);

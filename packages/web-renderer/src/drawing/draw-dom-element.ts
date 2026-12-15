@@ -230,7 +230,7 @@ const drawReplacedElement = ({
 	const result = calculateObjectFit({
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
-		snapToPixels:
+		snapOrigin:
 			drawable instanceof HTMLCanvasElement &&
 			(objectFit === 'contain' ||
 				objectFit === 'cover' ||
@@ -238,7 +238,9 @@ const drawReplacedElement = ({
 			/Chrome\/|Chromium\//.test(
 				drawable.ownerDocument.defaultView?.navigator.userAgent ?? '',
 			) &&
-			!hasTranslatedBounds(drawable),
+			!hasTranslatedBounds(drawable)
+				? drawable.getBoundingClientRect()
+				: null,
 		containerSize: {
 			width: dimensions.width,
 			height: dimensions.height,
