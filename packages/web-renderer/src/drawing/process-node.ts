@@ -11,7 +11,6 @@ import {
 	getWiderRectAndExpand,
 } from './clamp-rect-to-parent-bounds';
 import {doRectsIntersect} from './do-rects-intersect';
-import {drawImageThroughReadbackCanvas} from './draw-dom-element';
 import {drawElement} from './draw-element';
 import type {DrawFn} from './drawn-fn';
 import {
@@ -36,7 +35,7 @@ import {
 import {preserves3d} from './isolation';
 import {
 	hasTranslatedBounds,
-	solidFillSurfaces,
+	drawWebKitOpacityFill,
 	isSingleBackgroundFill,
 	setOpacity,
 } from './opacity';
@@ -455,16 +454,11 @@ export const processNode = async ({
 		const drawPrecomposedCanvas = () => {
 			const left = destinationRect.left - parentRect.x * parentOffsetScale;
 			const top = destinationRect.top - parentRect.y * parentOffsetScale;
-			// WebKit's accelerated image blend rounds translucent fills differently
-			// from CSS. Composite only the affected rectangle on a readback surface.
 			if (
 				singleFill &&
-				/AppleWebKit/.test(userAgent) &&
-				!/Chrome\/|Chromium\/|Android/.test(userAgent) &&
-				!solidFillSurfaces.has(context.canvas) &&
 				layerPixelWidth === drawable.width &&
 				layerPixelHeight === drawable.height &&
-				drawImageThroughReadbackCanvas({
+				drawWebKitOpacityFill(userAgent, {
 					drawable,
 					context,
 					fitted: {

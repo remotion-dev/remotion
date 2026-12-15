@@ -1,3 +1,5 @@
+import {drawImageThroughReadbackCanvas} from './draw-dom-element';
+
 export const setOpacity = ({
 	ctx,
 	opacity,
@@ -46,14 +48,26 @@ export const hasTranslatedBounds = (element: Element) => {
 // WebKit doesn't expose getContextAttributes() on OffscreenCanvas.
 export const solidFillSurfaces = new WeakSet<OffscreenCanvas>();
 
+const isWebKit = (agent: string) =>
+	/AppleWebKit/.test(agent) && !/Chrome|Chromium|Android/.test(agent);
+
+// WebKit's accelerated image blend rounds translucent fills differently
+// from CSS. Copy only the affected rectangle when the parent needs GPU paint.
+export const drawWebKitOpacityFill = (
+	agent: string,
+	options: Parameters<typeof drawImageThroughReadbackCanvas>[0],
+) =>
+	isWebKit(agent) &&
+	!solidFillSurfaces.has(options.context.canvas) &&
+	drawImageThroughReadbackCanvas(options);
+
 // For a surface made entirely of solid boxes, blend on one readback
 // canvas instead of transferring the backdrop for each translucent fill.
 // Keep accelerated painting for text, images and effects.
 export const needsSolidFillSurface = (root: Element) => {
 	const agent = root.ownerDocument.defaultView?.navigator.userAgent ?? '';
 	if (
-		!/AppleWebKit/.test(agent) ||
-		/Chrome|Chromium|Android/.test(agent) ||
+		!isWebKit(agent) ||
 		!root.childElementCount ||
 		root.querySelector(':not(div,span)') ||
 		root.textContent?.trim()
