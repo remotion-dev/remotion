@@ -2,7 +2,10 @@ import {expect, test} from 'vitest';
 import {findWords} from '../drawing/text/find-line-breaks.text';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
-import {cjkCaptions} from './fixtures/text/justified-cjk-captions';
+import {
+	blurredCaption,
+	cjkCaptions,
+} from './fixtures/text/justified-cjk-captions';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 test('positions wrapped and justified CJK captions', async (t) => {
 	if (t.task.file.projectName !== 'chromium') {
@@ -42,4 +45,23 @@ test('keeps non-CJK shaping and decoration ranges independent of character posit
 	expect(
 		decorationTokens.filter((token) => token.text === '你好'),
 	).toHaveLength(1);
+});
+
+test('applies blur once to the positioned glyphs', async () => {
+	// A transparent drop-shadow forces a single composite without adding ink.
+	const render = async (frame: number) =>
+		(
+			await renderStillOnWeb({
+				composition: blurredCaption,
+				frame,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	const difference = await compareNativePixels(
+		await render(0),
+		await render(1),
+	);
+	expect(difference.mismatchedPixels).toBe(0);
 });

@@ -289,7 +289,10 @@ import {filterText} from './fixtures/text/filter-text';
 import {fontStretch} from './fixtures/text/font-stretch';
 import {fontStyle} from './fixtures/text/font-style';
 import {fontVariantCaps} from './fixtures/text/font-variant-caps';
-import {cjkCaptions} from './fixtures/text/justified-cjk-captions';
+import {
+	blurredCaption,
+	cjkCaptions,
+} from './fixtures/text/justified-cjk-captions';
 import {letterSpacing} from './fixtures/text/letter-spacing';
 import {paragraphs} from './fixtures/text/paragraphs';
 import {textFixture} from './fixtures/text/text';
@@ -563,6 +566,7 @@ export const Root: React.FC = () => {
 			<Folder name="Text">
 				<Composition {...textFixture} />
 				<Composition {...paragraphs} />
+				<Composition {...blurredCaption} />
 				<Composition {...cjkCaptions} />
 				<Composition {...letterSpacing} />
 				<Composition {...textTransform} />

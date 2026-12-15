@@ -74,3 +74,35 @@ export const cjkCaptions = {
 	fps: 30,
 	component: Caption,
 } as const;
+
+const BlurredCaption = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 40,
+					top: 50,
+					width: 180,
+					font: 'bold 32px/1.2 Arial',
+					color: '#213345',
+					textAlign: 'justify',
+					filter:
+						frame === 0
+							? 'blur(10px)'
+							: 'blur(10px) drop-shadow(0 0 transparent)',
+				}}
+			>
+				你好
+			</div>
+		</AbsoluteFill>
+	);
+};
+
+export const blurredCaption = {
+	...cjkCaptions,
+	id: 'blurred-caption',
+	durationInFrames: 2,
+	component: BlurredCaption,
+} as const;

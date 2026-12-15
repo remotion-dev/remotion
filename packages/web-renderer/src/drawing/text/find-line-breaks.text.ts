@@ -1,3 +1,4 @@
+import {cjk} from './cjk';
 type Token = {
 	text: string;
 	rect: DOMRect;
@@ -111,9 +112,6 @@ export const ellipsizePlainSingleLine = (
 		span.textContent = originalText;
 	}
 };
-
-const cjk =
-	/[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}\p{Script=Hangul}]/u;
 
 // A word segment can include both CJK and joining scripts, for example
 // a Japanese identifier followed by an underscore and Arabic text.

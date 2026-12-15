@@ -10,6 +10,7 @@ import {
 	parseMaskImage,
 } from './mask-image';
 import {parseTransformOrigin} from './parse-transform-origin';
+import {cjk} from './text/cjk';
 
 /**
  * CSS filters that affect children and require precompositing.
@@ -333,7 +334,11 @@ export const calculateTransforms = ({
 				blendMode !== null ||
 				isolated ||
 				svgClip !== null ||
-				computedStyle.filter.includes('url(');
+				computedStyle.filter.includes('url(') ||
+				// CJK positioning can split a single word into many draw calls.
+				// Blur their combined coverage instead of blending separate halos.
+				(computedStyle.filter.includes('blur(') &&
+					cjk.test(element.textContent ?? ''));
 
 			filterForPrecompositing =
 				needsGroup && computedStyle.filter !== 'none'
