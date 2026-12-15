@@ -109,6 +109,10 @@ export const drawText = ({
 			const tokens = findWords(span);
 
 			const textShadows = parseTextShadow(textShadowValue);
+			// Computed colors serialize alpha as rgba() or with a slash in CSS Color 4.
+			const translucentFill =
+				webkitTextFillColor.startsWith('rgba(') ||
+				webkitTextFillColor.includes('/');
 
 			// Shadow offset/blur ignore the CTM (unlike fillText), so apply it manually.
 			const ctm = contextToDraw.getTransform();
@@ -142,6 +146,11 @@ export const drawText = ({
 						ctm.e - shadowOnlyOffset,
 						ctm.f,
 					);
+					// CSS shadows use the glyph coverage independently of the fill alpha.
+					if (translucentFill) {
+						contextToDraw.fillStyle = 'black';
+					}
+
 					contextToDraw.shadowColor = shadow.color;
 					contextToDraw.shadowBlur = shadow.blurRadius * blurScale;
 					contextToDraw.shadowOffsetX =
