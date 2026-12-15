@@ -15,7 +15,6 @@ import {
 import {getScheduledTime} from './audio/get-scheduled-time';
 import {pitchShiftAudioIterator} from './audio/pitch-shift';
 import {
-	KEEP_PLAYED_AUDIO_SECONDS,
 	processNext,
 	StaleWaiterError,
 	waitForTurn,
@@ -36,6 +35,10 @@ type ScheduleAudioNode = (
 	sourceOffsetInSeconds: number,
 	sourceDurationInSeconds: number,
 ) => ScheduleAudioNodeResult;
+
+// A keep-alive stall can consume the two seconds of scheduled audio.
+// Keep one more second for a resync just before the start of that queue.
+const KEEP_PLAYED_AUDIO_SECONDS = 3;
 
 export const MINIMUM_AUDIO_BUFFERING_TIME_SECONDS = 0.1;
 
