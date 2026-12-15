@@ -45,7 +45,7 @@ export const isFlexOrGridContainer = (element: Element | null) => {
 // Chromium keeps a fade in its own layer during the initial delay
 // and fully opaque stretches of the active interval. A CSS fade past its end can paint in flow,
 // while a paused script effect with forwards fill still contributes.
-const hasOpacityAnimation = (element: Element) => {
+const hasStackingAnimation = (element: Element) => {
 	return element.getAnimations().some((animation) => {
 		const {effect} = animation;
 		if (
@@ -61,17 +61,25 @@ const hasOpacityAnimation = (element: Element) => {
 			progress,
 			endTime,
 		} = effect.getComputedTiming();
-		if (
-			typeof localTime !== 'number' ||
-			typeof activeDuration !== 'number' ||
-			typeof endTime !== 'number'
-		)
-			return false;
-		return (
-			(animation instanceof CSSAnimation
+		// Scroll and view timelines report percentages instead of milliseconds.
+		// Use the browser's resolved progress when the timing units differ.
+		const applies =
+			animation instanceof CSSAnimation &&
+			typeof localTime === 'number' &&
+			typeof activeDuration === 'number' &&
+			typeof endTime === 'number'
 				? localTime < Math.min(endTime, delay + activeDuration)
-				: progress !== null) &&
-			effect.getKeyframes().some((keyframe) => 'opacity' in keyframe)
+				: progress !== null;
+		return (
+			applies &&
+			effect
+				.getKeyframes()
+				.some(
+					(keyframe) =>
+						'opacity' in keyframe ||
+						'filter' in keyframe ||
+						'backdropFilter' in keyframe,
+				)
 		);
 	});
 };
@@ -120,7 +128,7 @@ export const createsStackingContext = (element: Element) => {
 			/\b(paint|layout|strict|content)\b/.test(style.contain)) &&
 			canContainPaint(element, style.display)) ||
 		style.mixBlendMode !== 'normal' ||
-		hasOpacityAnimation(element) ||
+		hasStackingAnimation(element) ||
 		style.willChange
 			.split(',')
 			.some((value) => willChangeStackingContextProperties.has(value.trim()))
