@@ -57,12 +57,8 @@ export const setOpacity = ({
 	};
 };
 
-export const isSingleBackgroundFill = (
-	element: Element,
-	style: CSSStyleDeclaration,
-) =>
+const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
 	(element instanceof HTMLDivElement || element instanceof HTMLSpanElement) &&
-	!element.hasChildNodes() &&
 	style.backgroundImage === 'none' &&
 	style.backgroundClip === 'border-box' &&
 	style.borderRadius === '0px' &&
@@ -72,6 +68,41 @@ export const isSingleBackgroundFill = (
 	style.clipPath === 'none' &&
 	style.backdropFilter === 'none' &&
 	style.willChange === 'auto';
+
+export const isSingleBackgroundFill = (
+	element: Element,
+	style: CSSStyleDeclaration,
+) => !element.hasChildNodes() && isPlainBox(element, style);
+
+// Chromium can distribute opacity to a single paint operation. An
+// overflow clip or a second paint still needs an isolated group.
+export const wrapsSingleFill = (
+	element: Element,
+	style: CSSStyleDeclaration,
+) => {
+	const child = element.firstElementChild;
+	if (
+		!child ||
+		element.childNodes.length !== 1 ||
+		style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
+		style.overflow !== 'visible' ||
+		!isPlainBox(element, style)
+	)
+		return false;
+	const fill = getComputedStyle(child);
+	return (
+		isSingleBackgroundFill(child, fill) &&
+		fill.opacity === '1' &&
+		fill.mixBlendMode === 'normal' &&
+		fill.filter === 'none' &&
+		fill.maskImage === 'none' &&
+		fill.transform === 'none' &&
+		fill.translate === 'none' &&
+		fill.rotate === 'none' &&
+		fill.scale === 'none' &&
+		fill.overflow === 'visible'
+	);
+};
 
 // Individual X/Y translations stay in the measured bounds. A precomposed
 // leaf can also inherit a translation from outside its own layer.

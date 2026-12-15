@@ -2,6 +2,7 @@ import {expect, test} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {
+	wrappedOpacity,
 	groupedOpacity,
 	solidOpacity,
 	opacityGroup,
@@ -13,6 +14,7 @@ import {
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
 test.for([
+	wrappedOpacity,
 	groupedOpacity,
 	opacityGroup,
 	solidOpacity,
@@ -28,7 +30,7 @@ test.for([
 
 	// Chromium distinguishes fractional transforms from snapped layout offsets.
 	if (
-		composition === translatedOpacity &&
+		(composition === translatedOpacity || composition === wrappedOpacity) &&
 		t.task.file.projectName !== 'chromium'
 	) {
 		t.skip();

@@ -78,6 +78,53 @@ export const groupedOpacity = {
 	component: () => <SolidOpacity grouped />,
 } as const;
 
+const WrappedOpacity = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: backdrops[frame]}}>
+			{opacities.map((opacity, row) =>
+				colors.map((color, column) => (
+					<div
+						key={color + opacity}
+						style={{
+							position: 'absolute',
+							left: column * 16 + (frame === backdrops.length - 1 ? 0.6 : 0),
+							top: row * 16,
+							width: 16,
+							height: 16,
+							opacity,
+						}}
+					>
+						<div
+							style={{
+								width: 16,
+								height: 16,
+								backgroundColor: column % 2 ? 'rgba(17,25,120,0.4)' : color,
+							}}
+						/>
+					</div>
+				)),
+			)}
+			<div
+				style={{
+					position: 'absolute',
+					left: 0,
+					top: 0,
+					width: 4,
+					height: 4,
+					backgroundColor: 'red',
+				}}
+			/>
+		</AbsoluteFill>
+	);
+};
+
+export const wrappedOpacity = {
+	...solidOpacity,
+	id: 'wrapped-opacity',
+	component: WrappedOpacity,
+} as const;
+
 export const opacityGroup = {
 	id: 'opacity-group-and-leaf',
 	width: 160,

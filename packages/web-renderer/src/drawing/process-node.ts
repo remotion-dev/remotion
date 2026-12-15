@@ -38,6 +38,7 @@ import {
 	drawWebKitOpacityFill,
 	drawOpacityGroup,
 	isSingleBackgroundFill,
+	wrapsSingleFill,
 	setOpacity,
 } from './opacity';
 import {roundToExpandRect} from './round-to-expand-rect';
@@ -183,12 +184,19 @@ export const processNode = async ({
 	const userAgent = plainOpacity
 		? (element.ownerDocument.defaultView?.navigator.userAgent ?? '')
 		: '';
-	const applyOpacityToFill =
-		singleFill &&
+	const canDistributeOpacity =
+		plainOpacity &&
 		precompositing.needsIsolation &&
 		/Chrome\/|Chromium\//.test(userAgent);
+	const applyOpacityToFill = canDistributeOpacity && singleFill;
+	const applyOpacityToChild =
+		canDistributeOpacity && wrapsSingleFill(element, computedStyle);
 
-	if (precompositing.needsPrecompositing && !applyOpacityToFill) {
+	if (
+		precompositing.needsPrecompositing &&
+		!applyOpacityToFill &&
+		!applyOpacityToChild
+	) {
 		// A singular 2D transform collapses the whole layer, even when its
 		// projected line lies inside the parent canvas.
 		if (
@@ -537,7 +545,9 @@ export const processNode = async ({
 	// Snap both edges independently, just as for layout boxes. Transformed
 	// fills and scaled exports can have fractional device-pixel coverage.
 	if (
-		singleFill &&
+		(singleFill ||
+			(context.globalAlpha < 1 &&
+				isSingleBackgroundFill(element, computedStyle))) &&
 		!transforms.hasCssTransform &&
 		scale === 1 &&
 		![rect.x, rect.y, rect.width, rect.height].every(Number.isInteger) &&
@@ -566,6 +576,17 @@ export const processNode = async ({
 		scale,
 		hidden: isHiddenInComposition(element, rootElement, computedStyle),
 	});
+
+	if (applyOpacityToChild) {
+		const restore = setOpacity({ctx: context, opacity});
+		return {
+			type: 'continue',
+			cleanupAfterChildren: () => {
+				restore();
+				cleanupAfterChildren?.();
+			},
+		};
+	}
 
 	// A leaf has no children to visit. Unwind overflow clips first, since
 	// their saved canvas state includes the reduced globalAlpha.
