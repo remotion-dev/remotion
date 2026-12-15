@@ -633,10 +633,10 @@ export const getSelectedOutlineRotationDragValues = ({
 
 			return [
 				dragState.key,
-				serializeEditorRotation(
-					dragState.startDegrees + rotationDeltaDegrees,
+				serializeEditorRotation({
+					degrees: dragState.startDegrees + rotationDeltaDegrees,
 					decimalPlaces,
-				),
+				}),
 			];
 		}),
 	);
@@ -856,11 +856,13 @@ export const getSelectedOutlineTransformOriginDragChanges = ({
 			nodePath: target.nodePath,
 			fieldKey: translateFieldKey,
 			sourceFrame: keyframe.frame,
-			value: serializeEditorTranslate([
-				keyframeTranslate[0] + deltaTranslateX,
-				keyframeTranslate[1] + deltaTranslateY,
-				keyframeTranslate[2],
-			]),
+			value: serializeEditorTranslate({
+				translate: [
+					keyframeTranslate[0] + deltaTranslateX,
+					keyframeTranslate[1] + deltaTranslateY,
+					keyframeTranslate[2],
+				],
+			}),
 			schema: target.schema,
 		});
 	}

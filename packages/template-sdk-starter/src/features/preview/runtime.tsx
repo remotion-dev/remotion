@@ -688,11 +688,11 @@ export const startPreview = (hub: MessageHub) => {
         sourceVersions.setSequenceNodePaths(message.nodePaths);
         break;
       case "set-optimistic-value":
-        sourceVersions.optimisticValues.set(
-          message.nodePathInfo,
-          message.key,
-          message.value,
-        );
+        sourceVersions.optimisticValues.set({
+          nodePathInfo: message.nodePathInfo,
+          key: message.key,
+          value: message.value,
+        });
         break;
       case "clear-optimistic-values":
         if (message.atVersion === null) {

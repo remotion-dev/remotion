@@ -220,7 +220,9 @@ const AlignmentControlsUnmemoized: React.FC<{
 				scale,
 			});
 
-			const newValue = serializeEditorTranslate([newX, newY, currentZ]);
+			const newValue = serializeEditorTranslate({
+				translate: [newX, newY, currentZ],
+			});
 
 			const undoLabels = {
 				left: 'Align left',

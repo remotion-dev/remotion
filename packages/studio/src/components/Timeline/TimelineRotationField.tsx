@@ -101,7 +101,10 @@ export const TimelineRotationField: React.FC<{
 	const serializeValue = useCallback(
 		(value: number) =>
 			isCssRotation
-				? serializeEditorRotation(value, Math.max(6, decimalPlaces))
+				? serializeEditorRotation({
+						degrees: value,
+						decimalPlaces: Math.max(6, decimalPlaces),
+					})
 				: normalizeTimelineNumber(value),
 		[decimalPlaces, isCssRotation],
 	);

@@ -27,13 +27,15 @@ type VisualModeSetters = React.ContextType<
 	typeof Internals.VisualModeSettersContext
 >;
 
+export type EditorOptimisticValuesSetOptions = {
+	readonly nodePathInfo: SequenceNodePathInfo;
+	readonly key: string;
+	readonly value: EditorOptimisticValue;
+};
+
 export type EditorOptimisticValuesController = {
 	/** Preview a prop value on the mounted sequence without changing the source. */
-	readonly set: (
-		nodePathInfo: SequenceNodePathInfo,
-		key: string,
-		value: EditorOptimisticValue,
-	) => void;
+	readonly set: (options: EditorOptimisticValuesSetOptions) => void;
 	/** Remove every optimistic value of the sequence. */
 	readonly clear: (nodePathInfo: SequenceNodePathInfo) => void;
 };
@@ -193,12 +195,13 @@ export const createEditorController = (): EditorController => {
 		selection,
 		hover,
 		optimisticValues: {
-			set: (nodePathInfo, key, value) => {
+			set: (options) => {
 				if (remote) {
-					remote.setOptimisticValue(nodePathInfo, key, value);
+					remote.setOptimisticValue(options);
 					return;
 				}
 
+				const {nodePathInfo, key, value} = options;
 				visualModeSetters?.setDragOverrides(
 					nodePathInfo.sequenceSubscriptionKey,
 					key,

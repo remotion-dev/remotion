@@ -29,7 +29,11 @@ declare const persist: (change: EditorKeyframeChange) => Promise<void>;
 export const applyChange = async (change: EditorKeyframeChange) => {
   const optimisticValue = getEditorKeyframeChangeOptimisticValue({propStatus, change});
   if (optimisticValue) {
-    controller.optimisticValues.set(change.nodePathInfo, change.key, optimisticValue);
+    controller.optimisticValues.set({
+      nodePathInfo: change.nodePathInfo,
+      key: change.key,
+      value: optimisticValue,
+    });
   }
 
   await persist(change);

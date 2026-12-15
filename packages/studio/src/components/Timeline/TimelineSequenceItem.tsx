@@ -664,7 +664,11 @@ const TimelineSequenceItemInner: React.FC<{
 				dragData.parentId !== parentId ||
 				dragData.fileName !== validatedLocation.source ||
 				dragData.sourceNodePaths.some(
-					(source) => !areEditorSequenceNodesJsxSiblings(source, nodePath),
+					(source) =>
+						!areEditorSequenceNodesJsxSiblings({
+							source,
+							target: nodePath,
+						}),
 				)
 			) {
 				return {

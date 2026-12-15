@@ -167,7 +167,7 @@ export const createRemoteSourceVersionTracker = (
     setSequenceNodePaths: (nodePaths) =>
       send({ type: "set-node-paths", nodePaths }),
     optimisticValues: {
-      set: (nodePathInfo, key, value) =>
+      set: ({ nodePathInfo, key, value }) =>
         send({ type: "set-optimistic-value", nodePathInfo, key, value }),
       clear: (nodePathInfo) =>
         send({
@@ -425,9 +425,9 @@ export const createSourceVersionTracker = (
       });
     },
     optimisticValues: {
-      set: (nodePathInfo, key, value) => {
-        cancelOptimisticValueClear(nodePathInfo);
-        controller.optimisticValues.set(nodePathInfo, key, value);
+      set: (options) => {
+        cancelOptimisticValueClear(options.nodePathInfo);
+        controller.optimisticValues.set(options);
       },
       clear: (nodePathInfo) => {
         cancelOptimisticValueClear(nodePathInfo);
