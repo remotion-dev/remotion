@@ -1291,7 +1291,16 @@ const HtmlInCanvasContent = forwardRef<
 					data-remotion-preview-drawable={customPreview ? '' : undefined}
 					style={
 						customPreview
-							? {...previewLayer, filter: 'opacity(0)'}
+							? {
+									...previewLayer,
+									// The drawable can still have its default 300 × 150 backing
+									// store before setup. Match the output's intrinsic ratio.
+									aspectRatio:
+										autoWidth || autoHeight
+											? `${canvasWidth} / ${canvasHeight}`
+											: undefined,
+									filter: 'opacity(0)',
+								}
 							: paintTargetMode === 'copied'
 								? {
 										...canvasStyle,
