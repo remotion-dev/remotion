@@ -84,6 +84,11 @@ const settingsOptionsPanel: React.CSSProperties = {
 	paddingBottom: 16,
 };
 
+const licensePanel: React.CSSProperties = {
+	...settingsOptionsPanel,
+	alignContent: 'stretch',
+};
+
 const settingsLeftSidebar: React.CSSProperties = {
 	...leftSidebar,
 	paddingLeft: 8,
@@ -372,7 +377,7 @@ export const SettingsModal: React.FC<{
 			) : null}
 			{availableTabs.includes('license') && openedTabs.includes('license') ? (
 				<div
-					style={tab === 'license' ? settingsOptionsPanel : hiddenPanel}
+					style={tab === 'license' ? licensePanel : hiddenPanel}
 					id={getSettingDomId('tab-license')}
 					tabIndex={-1}
 					className={VERTICAL_SCROLLBAR_CLASSNAME}
@@ -452,6 +457,7 @@ export const SettingsModal: React.FC<{
 	return (
 		<StudioPanel
 			placement={experimentalLayout ? 'workspace' : 'fullscreen'}
+			className={tab === 'license' ? '__remotion-license-settings' : null}
 			ariaLabel="Settings"
 			headerContent={null}
 			rightAction={null}
@@ -464,7 +470,7 @@ export const SettingsModal: React.FC<{
 						className={
 							experimentalLayout
 								? `__remotion-settings-navigation ${VERTICAL_SCROLLBAR_CLASSNAME}`
-								: undefined
+								: '__remotion-settings-navigation'
 						}
 					>
 						{isCompact ? null : (
