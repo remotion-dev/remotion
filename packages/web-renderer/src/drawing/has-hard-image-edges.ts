@@ -13,3 +13,10 @@ export const hasHardImageEdges = () => {
 	hardEdges = target.getImageData(4, 1, 1, 1).data[3] === 255;
 	return hardEdges;
 };
+
+// Software Chromium sampled transparent allocation padding outside render
+// passes until chromium/src@381d8035c72d. Chrome 161 clamps to the content.
+export const supportsProjectedGroups = (agent: string) => {
+	const chrome = /(?:Chrome|Chromium)\/(\d+)/.exec(agent);
+	return chrome !== null && (Number(chrome[1]) >= 161 || !hasHardImageEdges());
+};

@@ -1,6 +1,58 @@
 import type {InternalState} from '../internal-state';
 import {hasHardImageEdges} from './has-hard-image-edges';
 
+// A preserve-3d group uses an image render pass. Rasterize coverage
+// separately and composite it as a pattern so Skia rounds foreground and
+// backdrop independently. A direct solid fill rounds the combined color.
+const drawSoftwareGroup = (
+	context: OffscreenCanvasRenderingContext2D,
+	path: Path2D,
+	corners: {x: number; y: number}[],
+	color: string,
+) => {
+	const xs = corners.map((p) => p.x);
+	const ys = corners.map((p) => p.y);
+	// Keep viewport coordinates for clipped edges. Translating a clipped
+	// path before Skia cuts it at the viewport changes subpixel coverage.
+	const clipped = corners.some(
+		({x, y}) =>
+			x < 0 || y < 0 || x > context.canvas.width || y > context.canvas.height,
+	);
+	const left = clipped ? 0 : Math.floor(Math.min(...xs));
+	const top = clipped ? 0 : Math.floor(Math.min(...ys));
+	const width =
+		Math.min(context.canvas.width, Math.ceil(Math.max(...xs))) - left;
+	const height =
+		Math.min(context.canvas.height, Math.ceil(Math.max(...ys))) - top;
+	if (width <= 0 || height <= 0) return true;
+
+	const layer = new OffscreenCanvas(width, height);
+	try {
+		const ctx = layer.getContext('2d');
+		if (!ctx) return false;
+		ctx.fillStyle = color;
+		ctx.fillRect(0, 0, width, height);
+		ctx.translate(-left, -top);
+		// A constant gradient takes the shader coverage path instead of
+		// the optimized solid-color blitter.
+		const coverage = ctx.createLinearGradient(0, 0, width, 0);
+		coverage.addColorStop(0, 'white');
+		coverage.addColorStop(1, 'white');
+		ctx.globalCompositeOperation = 'destination-in';
+		ctx.fillStyle = coverage;
+		ctx.fill(path);
+		const pattern = context.createPattern(layer, 'no-repeat');
+		if (!pattern) return false;
+		context.translate(left, top);
+		context.fillStyle = pattern;
+		context.fillRect(0, 0, width, height);
+		return true;
+	} finally {
+		layer.width = 0;
+		layer.height = 0;
+	}
+};
+
 // Under perspective a solid rectangle projects to a quadrilateral.
 // Chromium smooths each outer edge like a transformed rectangle. Projecting
 // a texture through WebGL instead quantizes coverage to its MSAA samples.
@@ -103,6 +155,7 @@ export const drawPerspectiveFill = async ({
 		context.save();
 		try {
 			context.resetTransform();
+			if (in3DGroup) return drawSoftwareGroup(context, path, corners, color);
 			context.fillStyle = color;
 			context.fill(path);
 		} finally {

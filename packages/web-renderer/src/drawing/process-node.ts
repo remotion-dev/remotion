@@ -34,7 +34,7 @@ import {
 	handleMask,
 	handleSvgClip,
 } from './handle-mask';
-import {hasHardImageEdges} from './has-hard-image-edges';
+import {supportsProjectedGroups} from './has-hard-image-edges';
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {getInsetPaint} from './inset-paint';
 import {preserves3d} from './isolation';
@@ -459,12 +459,11 @@ export const processNode = async ({
 			/Chrome\/|Chromium\//.test(
 				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 			) &&
-			// Software Chromium splits intersecting planes before smoothing their edges.
-			!(
-				hasHardImageEdges() &&
-				element.parentElement &&
-				preserves3d(element.parentElement)
-			) &&
+			(!element.parentElement ||
+				!preserves3d(element.parentElement) ||
+				supportsProjectedGroups(
+					element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+				)) &&
 			(await drawPerspectiveFill({
 				in3DGroup: Boolean(
 					element.parentElement && preserves3d(element.parentElement),

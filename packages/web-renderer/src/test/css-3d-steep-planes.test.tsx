@@ -321,12 +321,16 @@ test(
 		}
 
 		const software = hasHardImageEdges();
+		const softwareGroups =
+			software &&
+			Number(/(?:Chrome|Chromium)\/(\d+)/.exec(navigator.userAgent)?.[1]) >=
+				161;
 		const accelerated =
 			!software && Boolean(await navigator.gpu?.requestAdapter());
 		for (const composition of [
 			makeCarouselRing('carousel-ring-transform-perspective', 0),
 			makeCarouselRing('carousel-ring-mid-turn', -22.5),
-			...(accelerated ? [nestedTilt] : []),
+			...(accelerated || softwareGroups ? [nestedTilt] : []),
 			matrix3dTunnel,
 			perspectiveParentVsTransform,
 			steepPlaneAtOrigin,
@@ -355,7 +359,9 @@ test(
 
 			const diff = await compareNativePixels(reference, actual);
 			if (
-				(accelerated && composition.id.startsWith('carousel-ring-')) ||
+				((accelerated || softwareGroups) &&
+					composition.id.startsWith('carousel-ring-')) ||
+				(softwareGroups && composition === matrix3dTunnel) ||
 				composition === translatedPerspective ||
 				composition === nestedTilt ||
 				composition === compoundTilt ||

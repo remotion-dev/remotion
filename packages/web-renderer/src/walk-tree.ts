@@ -3,7 +3,7 @@ import {
 	type TransformStyleCache,
 } from './drawing/calculate-transforms';
 import {isColorTransparent} from './drawing/get-background-fill';
-import {hasHardImageEdges} from './drawing/has-hard-image-edges';
+import {supportsProjectedGroups} from './drawing/has-hard-image-edges';
 import {
 	isFlexOrGridContainer,
 	createsStackingContext,
@@ -315,14 +315,13 @@ export const createPaintOrderTraversal = ({
 			collectPlanes(node, planes);
 			// A transparent wrapper contributes no dividing surface. Clipping
 			// descendants against it twice leaves seams on antialiased edges.
-			// Keep the existing partition for software compositing and depth shears.
+			// Keep the existing partition for older software compositors and depth shears.
 			const rootStyle = getComputedStyle(node);
 			const sorted =
 				planes.some(({item}) => item.projected) &&
-				/Chrome\/|Chromium\//.test(
+				supportsProjectedGroups(
 					node.ownerDocument.defaultView?.navigator.userAgent ?? '',
 				) &&
-				!hasHardImageEdges() &&
 				rootStyle.backgroundColor === 'rgba(0, 0, 0, 0)' &&
 				isPlainBox(node, rootStyle)
 					? [planes[0], ...sortPlanes(planes.slice(1))]
