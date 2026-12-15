@@ -145,24 +145,34 @@ const AudioWaveformInner: React.FC<{
 
 	const peakRange = useMemo((): WaveformDrawRange => {
 		if (timelineClock) {
-			// Only transfer the visible interval to the waveform worker. Keep
-			// fractional offsets so zooming never moves a peak across a frame.
+			const scale = waveformSampleRate / vidConf.fps;
+			const range = {
+				sourceStart: timelineClock.sourceStart * scale,
+				sourceDuration: (timelineClock.sourceDuration ?? Infinity) * scale,
+				displayDuration: displayDurationInFrames,
+				loop: timelineClock.sourceDuration !== null,
+			};
+			if (timelineClock.waveformRanges) {
+				return {
+					...range,
+					displayStart: displayOffsetInFrames,
+					speedRamp: {
+						segments: timelineClock.waveformRanges(),
+						peaksPerFrame: scale,
+					},
+				};
+			}
+
+			// Only sample the visible interval. Keep fractional offsets so
+			// zooming never moves a peak across a frame.
 			const first = Math.floor(displayOffsetInFrames);
 			const last = Math.ceil(displayOffsetInFrames + displayDurationInFrames);
-			const scale = waveformSampleRate / vidConf.fps;
 			const speedRamp = new Float64Array(last - first + 1);
 			for (let i = 0; i < speedRamp.length; i++) {
 				speedRamp[i] = timelineClock.distanceAt(first + i) * scale;
 			}
 
-			return {
-				sourceStart: timelineClock.sourceStart * scale,
-				sourceDuration: (timelineClock.sourceDuration ?? Infinity) * scale,
-				displayStart: displayOffsetInFrames - first,
-				displayDuration: displayDurationInFrames,
-				loop: timelineClock.sourceDuration !== null,
-				speedRamp,
-			};
+			return {...range, displayStart: displayOffsetInFrames - first, speedRamp};
 		}
 
 		const peaksPerFrame = (waveformSampleRate * playbackRate) / vidConf.fps;

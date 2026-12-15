@@ -250,3 +250,29 @@ test('resizing and moving a ramped child uses the speed on both sides of the dra
 		fs.writeFileSync(fixture, original);
 	}
 });
+
+test('a continuous waveform stays visible at every reset of a ramped parent loop', async ({
+	page,
+}) => {
+	await page.goto(`${STUDIO_URL}/ramped-loop-waveform`);
+	const row = page.locator(
+		'[data-timeline-marquee-item][aria-label="Continuous tone"]',
+	);
+	await expect(row).toBeVisible({timeout: 30_000});
+	const waveform = row.locator('canvas');
+	await expect(waveform).toBeVisible();
+	await expect
+		.poll(() =>
+			waveform.evaluate((canvas: HTMLCanvasElement) => {
+				// Read the midline of the tone. Only the two edge pixels may be
+				// partially outside the clip when it is device-pixel aligned.
+				const {width, height} = canvas;
+				if (width <= 2 || !height) return false;
+				const pixels = canvas
+					.getContext('2d')!
+					.getImageData(1, Math.floor(height / 2), width - 2, 1);
+				return pixels.data.every((value, i) => i % 4 !== 3 || value > 0);
+			}),
+		)
+		.toBe(true);
+});

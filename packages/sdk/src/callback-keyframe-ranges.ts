@@ -20,10 +20,28 @@ type Window = FrameRange & {
 	loopDuration: number;
 };
 
-export const getCallbackKeyframeRanges = (
+const appendRange = (
+	ranges: FrameRange[],
+	{from, end, source, rate}: FrameRange,
+) => {
+	const last = ranges.at(-1);
+	if (
+		last &&
+		last.end === from &&
+		last.rate === rate &&
+		Math.abs(last.source + (from - last.from) * rate - source) < 1e-9
+	) {
+		last.end = end;
+	} else {
+		ranges.push({from, end, source, rate});
+	}
+};
+
+export const getTimelineRanges = (
 	leaf: TSequence,
 	sequencesById: ReadonlyMap<string, TSequence>,
-): FrameRange[] => {
+	waveformOrigin: number | null,
+) => {
 	const ancestors = [leaf];
 	let parentId = leaf.parent;
 	while (parentId !== null) {
@@ -35,7 +53,8 @@ export const getCallbackKeyframeRanges = (
 
 	ancestors.reverse();
 	const media = leaf.type === 'audio' || leaf.type === 'video' ? leaf : null;
-	const ranges: FrameRange[] = [];
+	const callbacks: FrameRange[] = [];
+	const waveform: FrameRange[] = [];
 	let windows: Window[] = [
 		{
 			from: 0,
@@ -93,13 +112,16 @@ export const getCallbackKeyframeRanges = (
 					loopDuration: loop ? sourceLength : null,
 					behavior,
 				});
-				ranges.push({from, end, source: callbackFrame, rate: 0});
+				callbacks.push({from, end, source: callbackFrame, rate: 0});
 				continue;
 			}
 
+			// Walk in the parent's local frames. Projecting a boundary out
+			// to composition time and back can round it to the previous pass.
+			const limit = offset + (end - from) * parent.rate;
+			let input = offset;
 			let cursor = from;
-			while (cursor < end) {
-				const input = offset + (cursor - from) * parent.rate;
+			while (input < limit) {
 				const {position, sourceFrame, callbackFrame} =
 					NoReactInternals.getPlaybackState({
 						playbackRate: rate,
@@ -113,7 +135,7 @@ export const getCallbackKeyframeRanges = (
 					: 0;
 				// A callback is evaluated *before* its own speed is applied. Its
 				// keyframes only split at a reset, never at its own rate changes.
-				let until = end;
+				let nextInput = limit;
 				if (loop && (!isLeaf || behavior === 'repeat')) {
 					const initialDistance = NoReactInternals.getPlaybackPosition(
 						rate,
@@ -132,65 +154,71 @@ export const getCallbackKeyframeRanges = (
 									) -
 									startsAt -
 									input;
-					until = Math.min(until, cursor + boundary / parent.rate);
+					nextInput = Math.min(nextInput, input + boundary);
 				}
 
-				if (isLeaf) {
-					const last = ranges.at(-1);
-					if (
-						last &&
-						last.end === cursor &&
-						last.rate === parent.rate &&
-						Math.abs(
-							last.source + (cursor - last.from) * last.rate - callbackFrame,
-						) < 1e-9
-					) {
-						last.end = until;
-					} else {
-						ranges.push({
-							from: cursor,
-							end: until,
-							source: callbackFrame,
-							rate: parent.rate,
-						});
-					}
-				} else {
-					if (curve) {
-						const remaining = Math.floor(callbackFrame) + 1 - callbackFrame;
-						until = Math.min(until, cursor + remaining / parent.rate);
-					}
+				// A leaf's callback clock continues across changes of its own
+				// speed. Its source clock, like a parent's, splits at each change.
+				const projectSource = !isLeaf || waveformOrigin !== null;
+				const tolerance =
+					Number.EPSILON * Math.max(1, Math.abs(callbackFrame), input) * 8;
+				const index = Math.max(0, Math.floor(callbackFrame + tolerance));
+				if (projectSource && curve) {
+					nextInput = Math.min(nextInput, input + (index + 1 - callbackFrame));
+				}
 
-					if (until <= cursor) break;
-					const localRate =
-						typeof rate === 'number'
-							? rate
-							: NoReactInternals.getPlaybackPosition(
-									rate,
-									Math.floor(callbackFrame) + 1,
-								) -
-								NoReactInternals.getPlaybackPosition(
-									rate,
-									Math.floor(callbackFrame),
-								);
-					const firstPosition = NoReactInternals.getPlaybackPosition(
-						rate,
-						Math.min(first, period),
-					);
-					const effectiveRate = localRate * parent.rate;
-					next.push({
+				if (nextInput <= input) break;
+				const until =
+					nextInput === limit
+						? end
+						: Math.min(end, from + (nextInput - offset) / parent.rate);
+				input = nextInput;
+				if (until <= cursor) continue;
+				if (isLeaf) {
+					appendRange(callbacks, {
 						from: cursor,
 						end: until,
-						rate: effectiveRate,
-						source: trim + sourceFrame,
-						first: trim + (iteration === 0 ? firstPosition : 0),
-						iteration: loop ? iteration : parent.iteration,
-						loopDuration: loop
-							? sourceLength
-							: NoReactInternals.getPlaybackPosition(rate, parent.loopDuration),
+						source: callbackFrame,
+						rate: parent.rate,
 					});
 				}
 
-				if (until <= cursor) break;
+				if (projectSource) {
+					const localRate =
+						typeof rate === 'number'
+							? rate
+							: NoReactInternals.getPlaybackPosition(rate, index + 1) -
+								NoReactInternals.getPlaybackPosition(rate, index);
+					const effectiveRate = localRate * parent.rate;
+					if (isLeaf && waveformOrigin !== null) {
+						appendRange(waveform, {
+							from: cursor - waveformOrigin,
+							end: until - waveformOrigin,
+							source: position,
+							rate: effectiveRate,
+						});
+					} else {
+						const firstPosition = NoReactInternals.getPlaybackPosition(
+							rate,
+							Math.min(first, period),
+						);
+						next.push({
+							from: cursor,
+							end: until,
+							rate: effectiveRate,
+							source: trim + sourceFrame,
+							first: trim + (iteration === 0 ? firstPosition : 0),
+							iteration: loop ? iteration : parent.iteration,
+							loopDuration: loop
+								? sourceLength
+								: NoReactInternals.getPlaybackPosition(
+										rate,
+										parent.loopDuration,
+									),
+						});
+					}
+				}
+
 				cursor = until;
 			}
 		}
@@ -198,5 +226,5 @@ export const getCallbackKeyframeRanges = (
 		windows = next;
 	}
 
-	return ranges;
+	return {callbacks, waveform};
 };

@@ -5,7 +5,7 @@ import type {
 	TSequence,
 } from 'remotion';
 import {Internals} from 'remotion';
-import {getCallbackKeyframeRanges} from './callback-keyframe-ranges';
+import {getTimelineRanges} from './callback-keyframe-ranges';
 import type {EditorController} from './editor-controller';
 import {getEditorControllerInternals} from './editor-controller';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
@@ -249,7 +249,8 @@ const serializePlaybackRateCurve = (
 		sequence.parent !== null &&
 		(sequence.type === 'audio' || sequence.type === 'video')
 	) {
-		for (const range of getCallbackKeyframeRanges(sequence, sequencesById)) {
+		for (const range of getTimelineRanges(sequence, sequencesById, null)
+			.callbacks) {
 			end = Math.max(end, range.source + (range.end - range.from) * range.rate);
 		}
 	}

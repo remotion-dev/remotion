@@ -354,6 +354,13 @@ test('an extended media ramp uses the enclosing loop clock and restarts at the t
 			expect([0, 1, 4, 5, 8, 9].map(clock.sourceAt)).toEqual([
 				10, 11, 10, 12, 10, 14,
 			]);
+			// The callback is continuous across passes, but the waveform jumps
+			// back to the trim point. Each pass has a different source length.
+			expect(clock.waveformRanges!()).toEqual([
+				{from: 0, end: 4, source: 0, rate: 1},
+				{from: 4, end: 8, source: 0, rate: 2},
+				{from: 8, end: 12, source: 0, rate: 4},
+			]);
 		}
 	} finally {
 		client.disconnect();
@@ -361,4 +368,39 @@ test('an extended media ramp uses the enclosing loop clock and restarts at the t
 		port1.close();
 		port2.close();
 	}
+});
+
+test('a clipped waveform keeps fractional gaps between passes of a ramped parent', () => {
+	const outer: TSequence = {
+		...makeSequence({id: 'parent', parent: null, from: 0}),
+		duration: 9,
+		loopDisplay: {durationInFrames: 4.5, startOffset: 0, numberOfTimes: 2},
+		playbackRateCurve: {
+			rate: (frame) => (frame < 2 ? 1 : 2),
+			behavior: 'repeat',
+		},
+	};
+	const audio: TSequence = {
+		...makeSequence({id: 'child', parent: outer.id, from: 1}),
+		type: 'audio',
+		duration: 5,
+		src: 'tone.wav',
+		playbackRate: 1.5,
+		mediaFrameAtSequenceZero: 2,
+		startMediaFrom: 2,
+		loopVolumeCurveBehavior: 'repeat',
+		frozenMediaFrame: null,
+		muted: false,
+	};
+	const {tracks} = createTimelineCalculator()({
+		sequences: [outer, audio],
+		overrideIdsToNodePaths: {},
+	});
+	const child = tracks.find((t) => t.sequence.id === audio.id)!.sequence;
+	expect(child.timelineClock!.waveformRanges!()).toEqual([
+		{from: 0, end: 1, source: 0, rate: 1.5},
+		{from: 1, end: 3, source: 1.5, rate: 3},
+		{from: 4.5, end: 5.5, source: 0, rate: 1.5},
+		{from: 5.5, end: 7.5, source: 1.5, rate: 3},
+	]);
 });

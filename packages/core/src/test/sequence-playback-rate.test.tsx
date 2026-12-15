@@ -350,3 +350,24 @@ test('a nested extended loop can be entered on a later pass without evaluating t
 	expect(view.container.textContent).toBe('Frame 0, duration 10');
 	expect(calls).toEqual(Array.from({length: 24}, (_, i) => i));
 });
+
+test('a decimal ramp starts the next pass at its exact boundary without reading another rate', () => {
+	const calls: number[] = [];
+	const ramp = (frame: number) => {
+		calls.push(frame);
+		return 0.1;
+	};
+
+	const content = (frame: number) => (
+		<WrapSequenceContext currentFrame={frame} compositionDurationInFrames={100}>
+			<Sequence durationInFrames={1} playbackRate={ramp} loop>
+				<Clock />
+			</Sequence>
+		</WrapSequenceContext>
+	);
+	const view = render(content(10));
+	expect(view.container.textContent).toBe('Frame 0, duration 1');
+	view.rerender(content(20));
+	expect(view.container.textContent).toBe('Frame 0, duration 1');
+	expect(calls).toEqual(Array.from({length: 10}, (_, i) => i));
+});

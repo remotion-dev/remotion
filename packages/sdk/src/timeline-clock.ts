@@ -1,6 +1,6 @@
 import type {TSequence} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
-import type {CallbackKeyframeRanges} from './callback-keyframe-ranges';
+import type {getTimelineRanges} from './callback-keyframe-ranges';
 
 type FrameMapping = NonNullable<
 	ReturnType<typeof NoReactInternals.createFrameMapping>
@@ -72,6 +72,10 @@ export type TimelineClock = {
 	readonly sourceAt: (displayFrame: number) => number;
 	/** Unwrapped distance from the start of the trimmed source. */
 	readonly distanceAt: (displayFrame: number) => number;
+	/** Source intervals relative to the layer, split at enclosing loop resets. */
+	readonly waveformRanges:
+		| (() => ReturnType<typeof getTimelineRanges>['waveform'])
+		| null;
 	readonly sourceStart: number;
 	readonly sourceDuration: number | null;
 	readonly displayDuration: (sourceDuration: number) => number;
@@ -87,7 +91,7 @@ export const createTimelineClock = ({
 	sequencePlaybackRate,
 }: {
 	sequence: TSequence;
-	inheritedRanges: CallbackKeyframeRanges | null;
+	inheritedRanges: (() => ReturnType<typeof getTimelineRanges>) | null;
 	parent: FrameMapping | null;
 	local: FrameMapping | null;
 	visibleStart: number;
@@ -135,7 +139,7 @@ export const createTimelineClock = ({
 		// The enclosing loop resets the source but an extended ramp continues
 		// on the same callback clock as its keyframes.
 		if (inheritedRanges && media && behavior === 'extend') {
-			const ranges = inheritedRanges();
+			const ranges = inheritedRanges().callbacks;
 			const absolute = visibleStart + displayFrame;
 			let left = 0;
 			let right = ranges.length;
@@ -165,6 +169,7 @@ export const createTimelineClock = ({
 		local,
 		sourceStart,
 		sourceDuration,
+		waveformRanges: inheritedRanges ? () => inheritedRanges().waveform : null,
 		sourceAt: (frame) => sourceStart + at(frame).sourceFrame,
 		distanceAt: (frame) => at(frame).position,
 		displayDuration: (distance) => {

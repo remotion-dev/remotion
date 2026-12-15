@@ -1,5 +1,5 @@
 import type {_InternalTypes, OverrideIdToNodePaths, TSequence} from 'remotion';
-import {getCallbackKeyframeRanges} from './callback-keyframe-ranges';
+import {getTimelineRanges} from './callback-keyframe-ranges';
 import type {
 	EditorLayer,
 	TimelineLoopDisplay,
@@ -329,23 +329,29 @@ const calculateTimelineState = (
 		const sequenceFrameOffset = timing.mapping
 			? timing.mapping.toLocal(visibleStart)
 			: (visibleStart - cascadedStartWithTrim) * sequencePlaybackRate;
-		let ranges: ReturnType<typeof getCallbackKeyframeRanges> | null = null;
+		let ranges: ReturnType<typeof getTimelineRanges> | null = null;
+		const waveformOrigin =
+			timing.hasRamp &&
+			parentTiming?.loopOwner &&
+			(sequence.type === 'audio' || sequence.type === 'video')
+				? visibleStart
+				: null;
+		const getRanges = () => {
+			ranges ??= getTimelineRanges(sequence, sequencesById, waveformOrigin);
+			return ranges;
+		};
+
 		const callbackKeyframeRanges =
 			sequence.controls?.schema.playbackRate ||
 			sequence.type === 'audio' ||
 			sequence.type === 'video' ||
 			sequence.playbackRateCurve
-				? () => {
-						ranges ??= getCallbackKeyframeRanges(sequence, sequencesById);
-						return ranges;
-					}
+				? () => getRanges().callbacks
 				: null;
 		const timelineClock = timing.hasRamp
 			? createTimelineClock({
 					sequence,
-					inheritedRanges: parentTiming?.loopOwner
-						? callbackKeyframeRanges
-						: null,
+					inheritedRanges: waveformOrigin === null ? null : getRanges,
 					parent: parentTiming?.mapping ?? null,
 					local: timing.mapping,
 					visibleStart,

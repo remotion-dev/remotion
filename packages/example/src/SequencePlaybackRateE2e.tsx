@@ -1,5 +1,12 @@
+import {Audio} from '@remotion/media';
 import React from 'react';
-import {AbsoluteFill, interpolate, Sequence, useCurrentFrame} from 'remotion';
+import {
+	AbsoluteFill,
+	interpolate,
+	Sequence,
+	staticFile,
+	useCurrentFrame,
+} from 'remotion';
 
 const Clock: React.FC = () => {
 	const frame = useCurrentFrame();
@@ -53,5 +60,16 @@ export const SequenceSpeedRampE2e: React.FC = () => (
 		>
 			<Clock />
 		</Sequence>
+	</Sequence>
+);
+
+export const RampedLoopWaveformE2e: React.FC = () => (
+	<Sequence
+		loop
+		layout="none"
+		durationInFrames={24}
+		playbackRate={(frame) => (frame < 12 ? 0.5 : 1.5)}
+	>
+		<Audio name="Continuous tone" src={staticFile('sine-wave.wav')} />
 	</Sequence>
 );

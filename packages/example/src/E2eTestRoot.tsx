@@ -23,6 +23,7 @@ import {MovingPillCaptionsComposition} from './MovingPillCaptionsComposition';
 import {NewVideoComp} from './NewVideo';
 import {SchemaTest, schemaTestSchema} from './SchemaTest';
 import {
+	RampedLoopWaveformE2e,
 	SequencePlaybackRateE2e,
 	SequenceSpeedRampE2e,
 } from './SequencePlaybackRateE2e';
@@ -77,6 +78,14 @@ export const E2eTestRoot: React.FC = () => {
 				height={720}
 			/>
 			<SpeedRampComposition />
+			<Composition
+				id="ramped-loop-waveform"
+				component={RampedLoopWaveformE2e}
+				durationInFrames={600}
+				fps={30}
+				width={1280}
+				height={720}
+			/>
 			<Composition
 				id="nested-speed-ramps"
 				component={SequenceSpeedRampE2e}

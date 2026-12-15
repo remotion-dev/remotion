@@ -65,13 +65,18 @@ export const getPlaybackDuration = (
 	if (typeof rate === 'number') return distance / rate;
 	if (distance === 0 || !Number.isFinite(distance)) return distance;
 	if (distance < 0) return distance / getPlaybackPosition(rate, 1);
+	// Ten steps at 0.1 reach 0.9999999999999999. Use the same tolerance
+	// while filling and searching the prefix so a fresh seek and a cached
+	// seek agree, without requesting the first rate of the next pass.
+	const tolerance = Number.EPSILON * distance * 8;
+	const target = distance - tolerance;
 	// Nested sequences often only need to invert a point already reached.
 	// Reading their parent's entire length here would eagerly run its ramp.
 	const cached = positions.get(rate);
 	const limit =
 		typeof maxFrames === 'number'
 			? maxFrames
-			: cached && cached[cached.length - 1] >= distance
+			: cached && cached[cached.length - 1] >= target
 				? cached.length - 1
 				: maxFrames();
 	if (!Number.isFinite(limit)) {
@@ -80,13 +85,13 @@ export const getPlaybackDuration = (
 		);
 	}
 
-	const prefix = getPositions(rate, limit, distance);
+	const prefix = getPositions(rate, limit, target);
 	let left = 0;
 	let right = prefix.length - 1;
-	if (prefix[right] < distance) return Infinity;
+	if (prefix[right] < target) return Infinity;
 	while (left + 1 < right) {
 		const middle = Math.floor((left + right) / 2);
-		if (prefix[middle] < distance) {
+		if (prefix[middle] < target) {
 			left = middle;
 		} else {
 			right = middle;
@@ -94,8 +99,11 @@ export const getPlaybackDuration = (
 	}
 
 	const frame =
-		left + (distance - prefix[left]) / (prefix[right] - prefix[left]);
-	return frame > limit ? Infinity : frame;
+		prefix[right] <= distance + tolerance
+			? right
+			: left + (distance - prefix[left]) / (prefix[right] - prefix[left]);
+	if (frame <= limit) return frame;
+	return frame - limit <= Number.EPSILON * frame * 8 ? limit : Infinity;
 };
 
 export type FrameMapping = {
