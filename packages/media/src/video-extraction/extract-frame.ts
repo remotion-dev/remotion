@@ -125,7 +125,7 @@ const extractFrameInternal = async ({
 	// Must catch https://github.com/Vanilagy/mediabunny/issues/235
 	// https://discord.com/channels/@me/1127949286789881897/1455728482150518906
 	// Should be able to remove once upgraded to Chrome 145
-	try {
+	const readFrame = async (): Promise<ExtractFrameResult> => {
 		const keyframeBank = await mediaCache.keyframeManager.requestKeyframeBank({
 			videoSampleSink: video.sampleSink,
 			packetSink: video.packetSink,
@@ -147,7 +147,13 @@ const extractFrameInternal = async ({
 			};
 		}
 
-		const frame = await keyframeBank.getFrameFromTimestamp(timeInSeconds, fps);
+		const frame = await keyframeBank
+			.getFrameFromTimestamp(timeInSeconds, fps)
+			.catch((error) => {
+				// The bank remembers the failed read. Keep other playheads for this source.
+				mediaCache.keyframeManager.removeFailedBank(keyframeBank, logLevel);
+				throw error;
+			});
 		return {
 			type: 'success',
 			frame: frame?.toVideoFrame() ?? null,
@@ -155,6 +161,34 @@ const extractFrameInternal = async ({
 			flip: frame?.flip ?? false,
 			durationInSeconds: await sink.getDuration(),
 		};
+	};
+
+	try {
+		for (let attempt = 0; ; attempt++) {
+			try {
+				return await readFrame();
+			} catch (error) {
+				if (
+					!(error instanceof DOMException && error.name === 'EncodingError') ||
+					mediaCache.isDisposed()
+				) {
+					throw error;
+				}
+
+				if (attempt >= 2) {
+					throw error;
+				}
+
+				// A new sample iterator creates a fresh decoder. Only request
+				// software if the default decoder fails again at the same frame.
+				if (attempt === 1) {
+					const switched = await video.trySoftwareDecoding().catch(() => false);
+					if (!switched || mediaCache.isDisposed()) {
+						throw error;
+					}
+				}
+			}
+		}
 	} catch (err) {
 		Internals.Log.info(
 			{logLevel, tag: '@remotion/media'},
