@@ -314,10 +314,7 @@ import {
 	useMediaInTimelineRegistration as useMediaInTimeline,
 } from './use-media-in-timeline.js';
 import {useMotionBlurCanvas} from './use-motion-blur-canvas.js';
-import {
-	IsRenderingStillContext,
-	PixelDensityContext,
-} from './use-pixel-density.js';
+import {PixelDensityContext} from './use-pixel-density.js';
 import {usePlaying} from './use-playing.js';
 import {usePremounting} from './use-premounting.js';
 import {useReleaseCanvas} from './use-release-canvas.js';
@@ -568,7 +565,6 @@ export const Internals = {
 	REMOTION_INTERNAL_STACK_PROP,
 	setComponentIdentityResolver,
 	CurrentScaleContext,
-	IsRenderingStillContext,
 	PixelDensityContext,
 	PreviewSizeContext,
 	calculateScale,

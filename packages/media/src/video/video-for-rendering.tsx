@@ -93,7 +93,7 @@ const hasNonAxisAlignedTransform = (canvas: HTMLCanvasElement) => {
 	return false;
 };
 
-const getStillSize = ({
+const getVideoCanvasSize = ({
 	canvas,
 	scale,
 	width,
@@ -207,13 +207,12 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	const id = useRenderAssetId('video', src, toneFrequency);
 
 	const environment = useRemotionEnvironment();
-	const isStill = useContext(Internals.IsRenderingStillContext);
 	const {isInsideFreeze} = Internals.useTimelineContext();
 	const density = useContext(Internals.PixelDensityContext);
 	// Only optimize explicit lengths and percentages. With intrinsic sizing
 	// (e.g. max-content), shrinking the canvas also shrinks the next layout.
-	const stillScale =
-		isStill &&
+	const renderScale =
+		environment.isClientSideRendering &&
 		// Frozen frames may be reused as their ancestors grow between captures.
 		!isInsideFreeze &&
 		!onVideoFrame &&
@@ -464,11 +463,11 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 						// Could be in headless mode
 						if (context) {
 							const size =
-								stillScale === null
+								renderScale === null
 									? imageBitmap
-									: getStillSize({
+									: getVideoCanvasSize({
 											canvas: context.canvas,
-											scale: stillScale,
+											scale: renderScale,
 											width: imageBitmap.width,
 											height: imageBitmap.height,
 										});
@@ -592,7 +591,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 		playbackRate,
 		sequencePlaybackRate,
 		durationInSeconds,
-		stillScale,
+		renderScale,
 		registerRenderAsset,
 		src,
 		startInVideo,
