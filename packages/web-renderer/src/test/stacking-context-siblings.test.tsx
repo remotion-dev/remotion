@@ -1,8 +1,12 @@
-import {test} from 'vitest';
+import {test, expect} from 'vitest';
 import {page} from 'vitest/browser';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
-import {stackingContextSiblings} from './fixtures/stacking-context-siblings';
+import {
+	mixedLayers,
+	stackingContextSiblings,
+} from './fixtures/stacking-context-siblings';
+import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testImage} from './utils';
 
 test('orders atomic stacking-context siblings', async () => {
@@ -26,5 +30,30 @@ test('orders atomic stacking-context siblings', async () => {
 			threshold: 0,
 			allowedMismatchedPixelRatio: 0,
 		});
+	}
+});
+
+test('paints captions above in-flow images and respects negative and grid layers', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	for (let frame = 0; frame < mixedLayers.durationInFrames; frame++) {
+		const reference = await captureNativeReference(mixedLayers, frame, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition: mixedLayers,
+				frame,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
 	}
 });

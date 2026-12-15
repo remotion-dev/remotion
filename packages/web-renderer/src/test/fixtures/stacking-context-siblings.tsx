@@ -1,5 +1,5 @@
 import type {CSSProperties} from 'react';
-import {AbsoluteFill, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Img, useCurrentFrame} from 'remotion';
 
 const box = (
 	color: string,
@@ -285,6 +285,98 @@ export const stackingContextSiblings = {
 	id: 'stacking-context-siblings',
 	width: 900,
 	height: 540,
+	fps: 30,
+	durationInFrames: 2,
+} as const;
+
+const MixedLayers = () => {
+	const frame = useCurrentFrame();
+	const layer: CSSProperties = {
+		width: 110,
+		height: 110,
+		backgroundColor: '#176bdd',
+	};
+	const caption: CSSProperties = {
+		position: 'absolute',
+		left: 24,
+		top: 38,
+		width: 102,
+		height: 45,
+		backgroundColor: '#fec540',
+	};
+	const image =
+		'data:image/svg+xml,' +
+		encodeURIComponent(
+			'<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110"><path fill="#176bdd" d="M0 0h110v110H0z"/><circle cx="55" cy="55" r="42" fill="#83dbef"/></svg>',
+		);
+	const scenes = {
+		caption: (
+			<>
+				<div
+					style={{
+						...caption,
+						zIndex: frame ? 2 : 'auto',
+						font: 'bold 18px/45px Arial',
+						textAlign: 'center',
+					}}
+				>
+					Caption
+				</div>
+				<Img style={layer} src={image} />
+			</>
+		),
+		negative: (
+			<>
+				<div style={layer} />
+				<div style={{...caption, zIndex: -1}} />
+			</>
+		),
+		positive: (
+			<>
+				<div style={{...caption, zIndex: 1}} />
+				<div style={{...layer, position: 'absolute'}} />
+			</>
+		),
+		grid: (
+			<>
+				<div style={{...layer, order: 2, gridArea: '1 / 1'}} />
+				<div
+					style={{...caption, position: 'static', gridArea: '1 / 1', order: 1}}
+				/>
+			</>
+		),
+	};
+	return (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			{Object.entries(scenes).map(([id, children], i) => (
+				<div
+					key={id}
+					style={{
+						position: 'absolute',
+						isolation: 'isolate',
+						top: 10,
+						left: 10 + 140 * i,
+						width: 130,
+						height: 110,
+						display: id === 'grid' ? 'grid' : 'block',
+					}}
+				>
+					{id === 'caption' && !frame ? (
+						<div style={{position: 'relative'}}>{children}</div>
+					) : (
+						children
+					)}
+				</div>
+			))}
+		</AbsoluteFill>
+	);
+};
+
+export const mixedLayers = {
+	component: MixedLayers,
+	id: 'mixed-layers',
+	width: 560,
+	height: 130,
 	fps: 30,
 	durationInFrames: 2,
 } as const;
