@@ -321,7 +321,7 @@ const isZeroAreaClipOrClipPath = (style: CSSStyleDeclaration) => {
 	return false;
 };
 
-const contains3dTransform = (element: HTMLElement) => {
+export const contains3dTransform = (element: HTMLElement) => {
 	const styles = new WeakMap<Element, CSSStyleDeclaration>();
 	const readStyle = (node: Element) => {
 		const cached = styles.get(node);

@@ -8,9 +8,11 @@ import type {$ZodObject} from 'zod/v4/core';
 import type {HtmlInCanvasContext} from './html-in-canvas';
 import {
 	containsLayoutSubtreeCanvas,
+	setDrawableParent,
 	setupHtmlInCanvas,
 	teardownHtmlInCanvas,
 } from './html-in-canvas';
+import {contains3dTransform} from './take-screenshot';
 import type {TimeUpdaterRef} from './update-time';
 import {UpdateTime} from './update-time';
 
@@ -241,8 +243,27 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	const htmlInCanvasContext = useHtmlInCanvas
 		? setupHtmlInCanvas({wrapper, div, width, height, pixelDensity})
 		: null;
-	const updateFallbackScaffoldVisibility = () => {
+	if (htmlInCanvasContext) {
+		div.style.visibility = 'visible';
+	}
+
+	let hadCanvas = false;
+	const syncScaffold = () => {
 		if (htmlInCanvasContext) {
+			// A canvas with a transient WebGL buffer must be in the drawable
+			// subtree before its first paint. Recheck when a sibling changes to 3D.
+			const hasCanvas = Boolean(div.querySelector('canvas'));
+			// Leave a temporary native capture alone when styles change during paint.
+			if (hadCanvas || hasCanvas) {
+				setDrawableParent(
+					htmlInCanvasContext,
+					div,
+					hasCanvas && !contains3dTransform(div),
+				);
+			}
+
+			hadCanvas = hasCanvas;
+
 			return;
 		}
 
@@ -253,11 +274,13 @@ export function createScaffold<Props extends Record<string, unknown>>({
 		div.style.visibility = containsLayoutSubtreeCanvas(div) ? 'visible' : '';
 	};
 
-	const fallbackScaffoldObserver = htmlInCanvasContext
-		? null
-		: new MutationObserver(updateFallbackScaffoldVisibility);
+	const scaffoldObserver = new MutationObserver(syncScaffold);
 
-	fallbackScaffoldObserver?.observe(div, {childList: true, subtree: true});
+	scaffoldObserver.observe(div, {
+		childList: true,
+		subtree: true,
+		attributeFilter: htmlInCanvasContext ? ['style', 'class'] : undefined,
+	});
 
 	const errorHolder: ErrorHolder = {error: null};
 
@@ -375,7 +398,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 			</Internals.RenderResourceManagerContext.Provider>
 		),
 	});
-	updateFallbackScaffoldVisibility();
+	syncScaffold();
 
 	return {
 		delayRenderScope,
@@ -383,7 +406,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 		errorHolder,
 		htmlInCanvasContext,
 		[Symbol.dispose]: () => {
-			fallbackScaffoldObserver?.disconnect();
+			scaffoldObserver.disconnect();
 			try {
 				root.unmount();
 			} finally {

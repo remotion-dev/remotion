@@ -1,8 +1,13 @@
 import {Player, type PlayerRef} from '@remotion/player';
-import {createRef} from 'react';
+import {createRef, useLayoutEffect, useRef} from 'react';
 import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';
-import {HtmlInCanvas, Internals} from 'remotion';
+import {
+	HtmlInCanvas,
+	Internals,
+	useCurrentFrame,
+	useDelayRender,
+} from 'remotion';
 import {expect, test, vi} from 'vitest';
 import {createScaffold} from '../create-scaffold';
 import {prepareFittedCanvases} from '../drawing/prepare-fitted-canvases';
@@ -14,7 +19,7 @@ import {
 } from '../html-in-canvas';
 import {makeInternalState} from '../internal-state';
 import {renderMediaOnWeb} from '../render-media-on-web';
-import {renderStillOnWeb} from '../render-still-on-web';
+import {renderStillOnWeb, renderFramesOnWeb} from '../render-still-on-web';
 import {createLayer, type HtmlInCanvasLayerOutcome} from '../take-screenshot';
 import {backgroundColor} from './fixtures/background-color';
 import '../symbol-dispose';
@@ -967,7 +972,6 @@ test('restores fitted canvases after native paint, cancellation and draw errors'
 	original.fillRect(0, 0, 90, 160);
 	original.fillStyle = 'blue';
 	original.fillRect(0, 0, 90, 20);
-	element.appendChild(canvas);
 	wrapper.appendChild(element);
 	document.body.appendChild(wrapper);
 	t.onTestFinished(() => wrapper.remove());
@@ -978,6 +982,7 @@ test('restores fitted canvases after native paint, cancellation and draw errors'
 		height: 100,
 		pixelDensity: 2,
 	})!;
+	element.appendChild(canvas);
 	t.onTestFinished(() =>
 		teardownHtmlInCanvas({wrapper, div: element, htmlInCanvasContext}),
 	);
@@ -993,6 +998,8 @@ test('restores fitted canvases after native paint, cancellation and draw errors'
 			timeoutInMilliseconds: null,
 		});
 	const restored = () => {
+		expect(element.parentElement).toBe(wrapper);
+		expect(element.hasAttribute('drawable')).toBe(false);
 		expect(element.firstChild).toBe(canvas);
 		expect(canvas.getContext('2d')).toBe(original);
 		expect(Array.from(original.getImageData(4, 4, 1, 1).data)).toEqual([
@@ -1002,6 +1009,7 @@ test('restores fitted canvases after native paint, cancellation and draw errors'
 
 	const controller = new AbortController();
 	const pending = capture(controller.signal);
+	expect(element.parentElement).toBe(htmlInCanvasContext.layoutCanvas);
 	const temporary = element.querySelector('canvas')!;
 	expect(temporary).not.toBe(canvas);
 	expect([temporary.width, temporary.height]).toEqual([160, 200]);
@@ -1559,3 +1567,84 @@ test('keeps a hard edge when enlarging pixelated content in an aligned box', (t)
 
 	expect(root.firstChild).toBe(canvas);
 });
+
+for (const withCanvas of [false, true]) {
+	test.runIf(supportsNativeHtmlInCanvas())(
+		`keeps 3D fallback frames outside the drawable canvas ${withCanvas ? 'with a canvas sibling' : 'between native captures'}`,
+		async (t) => {
+			const inside: number[] = [];
+			const draw = vi.spyOn(
+				CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+					drawElementImage: () => void;
+				},
+				'drawElementImage',
+			);
+			t.onTestFinished(() => draw.mockRestore());
+			const Component = () => {
+				const frame = useCurrentFrame();
+				const ref = useRef<HTMLDivElement>(null);
+				const {delayRender, continueRender} = useDelayRender();
+				useLayoutEffect(() => {
+					const el = ref.current!;
+					if (!withCanvas) {
+						if (el.closest('canvas[content="drawable"]')) {
+							inside.push(frame);
+						}
+
+						return;
+					}
+
+					const handle = delayRender();
+					requestAnimationFrame(() => {
+						if (el.closest('canvas[content="drawable"]')) {
+							inside.push(frame);
+						}
+
+						continueRender(handle);
+					});
+				}, [frame, delayRender, continueRender]);
+				return (
+					<>
+						{withCanvas ? (
+							<canvas width={1} height={1} style={{position: 'absolute'}} />
+						) : null}
+						<div
+							ref={ref}
+							style={{
+								width: 32,
+								height: 32,
+								background: frame === 1 ? 'red' : 'blue',
+								transform: frame === 1 ? 'translateZ(5px)' : 'none',
+								backfaceVisibility: 'hidden',
+							}}
+						/>
+					</>
+				);
+			};
+
+			const frames = await renderFramesOnWeb({
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: true,
+				frames: [0, 1, 2],
+				composition: {
+					component: Component,
+					id: 'calendar-flip',
+					width: 32,
+					height: 32,
+					fps: 30,
+					durationInFrames: 3,
+				},
+			});
+			expect(inside).toEqual(withCanvas ? [0, 2] : []);
+			expect(draw).toHaveBeenCalledTimes(2);
+			for (const [i, frame] of frames.entries()) {
+				const canvas = await frame.canvas();
+				const pixels = canvas.getContext('2d')!.getImageData(0, 0, 32, 32).data;
+				const color = i === 1 ? [255, 0, 0, 255] : [0, 0, 255, 255];
+				expect(pixels.every((value, index) => value === color[index % 4])).toBe(
+					true,
+				);
+			}
+		},
+	);
+}

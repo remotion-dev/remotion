@@ -42,8 +42,32 @@ export type HtmlInCanvasContext = {
 	paintTimedOut: boolean;
 };
 
+// Keep the existing React tree, media playback and iframe state intact.
+export const setDrawableParent = (
+	context: HtmlInCanvasContext,
+	element: HTMLElement,
+	drawable: boolean,
+) => {
+	const {layoutCanvas, wasDrawable} = context;
+	const wrapper = layoutCanvas.parentElement;
+	const isDrawable = element.parentElement === layoutCanvas;
+	if (!wrapper || isDrawable === drawable) {
+		return;
+	}
+
+	if (drawable) {
+		element.setAttribute('drawable', '');
+		layoutCanvas.moveBefore(element, null);
+	} else {
+		wrapper.moveBefore(element, layoutCanvas);
+		if (!wasDrawable) {
+			element.removeAttribute('drawable');
+		}
+	}
+};
+
 /**
- * Sets up a persistent drawable canvas that wraps the scaffold div.
+ * Keep a persistent canvas beside the scaffold until a frame qualifies for native capture.
  * Must be called once before rendering begins; the canvas stays in the DOM for the
  * lifetime of the render.
  */
@@ -97,12 +121,18 @@ export const setupHtmlInCanvas = ({
 	}
 
 	const wasDrawable = div.hasAttribute('drawable');
-	div.setAttribute('drawable', '');
-	wrapper.removeChild(div);
-	layoutCanvas.appendChild(div);
 	wrapper.appendChild(layoutCanvas);
+	const context = {
+		layoutCanvas,
+		ctx: maybeCtx,
+		wasDrawable,
+		paintTimedOut: false,
+	};
+	if (div.querySelector('canvas')) {
+		setDrawableParent(context, div, true);
+	}
 
-	return {layoutCanvas, ctx: maybeCtx, wasDrawable, paintTimedOut: false};
+	return context;
 };
 
 const waitForPaint = (
@@ -196,6 +226,17 @@ export const drawWithHtmlInCanvas = async ({
 	timeoutInMilliseconds: number | null;
 }): Promise<OffscreenCanvasRenderingContext2D> => {
 	const {ctx, layoutCanvas} = htmlInCanvasContext;
+	// Chromium can paint a 3D frame before we decide to use the DOM composer.
+	// Only attach ordinary DOM content for the duration of a native capture.
+	const temporary = element.parentElement !== layoutCanvas;
+	using _restore = {
+		[Symbol.dispose]() {
+			if (temporary) {
+				setDrawableParent(htmlInCanvasContext, element, false);
+			}
+		},
+	};
+	setDrawableParent(htmlInCanvasContext, element, true);
 
 	if (
 		layoutCanvas.width !== scaledWidth ||
@@ -244,13 +285,9 @@ export const teardownHtmlInCanvas = ({
 	wrapper: HTMLDivElement;
 	div: HTMLDivElement;
 }) => {
-	const {layoutCanvas, wasDrawable} = htmlInCanvasContext;
-	layoutCanvas.removeChild(div);
+	const {layoutCanvas} = htmlInCanvasContext;
+	setDrawableParent(htmlInCanvasContext, div, false);
 	layoutCanvas.width = 0;
 	layoutCanvas.height = 0;
 	wrapper.removeChild(layoutCanvas);
-	wrapper.appendChild(div);
-	if (!wasDrawable) {
-		div.removeAttribute('drawable');
-	}
 };
