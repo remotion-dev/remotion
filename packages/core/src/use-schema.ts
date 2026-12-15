@@ -12,7 +12,10 @@ import type {
 	InteractivitySchema,
 	InteractivitySchemaField,
 } from './interactivity-schema.js';
-import {interpolateKeyframedStatus} from './interpolate-keyframed-status.js';
+import {
+	interpolateKeyframedStatus,
+	prepareNumericKeyframedStatus,
+} from './interpolate-keyframed-status.js';
 import type {ExtrapolateType, InterpolateOutputOption} from './interpolate.js';
 import type {
 	CanUpdateSequencePropsResponse,
@@ -146,6 +149,7 @@ export type CanUpdateSequencePropStatusComputed = {
 
 export type CanUpdateSequencePropStatusKeyframed<Numeric = number> = {
 	status: 'keyframed';
+	readonly keyframeSyntax: 'expression' | 'frame-callback';
 	interpolationFunction: CanUpdateSequencePropStatusInterpolationFunction;
 	/**
 	 * Subtracted after applying keyframePlaybackRateAdjustment to the controlled
@@ -342,6 +346,27 @@ export const computeEffectiveSchemaValuesDotNotation = ({
 				dragOverride.type === 'resolved'
 					? dragOverride.value
 					: currentValue[key];
+		} else if (
+			isKeyframedStatus(status) &&
+			status.keyframeSyntax === 'frame-callback'
+		) {
+			const override = overrideValues[key];
+			const original = currentValue[key];
+			if (key === 'volume' && typeof original === 'function') {
+				const curve = prepareNumericKeyframedStatus({
+					status: override?.type === 'keyframed' ? override.status : status,
+					forceSpringAllowTail: null,
+				});
+				value =
+					override?.type === 'static'
+						? override.value
+						: curve === null
+							? original
+							: (callbackFrame: number) =>
+									curve(callbackFrame) ?? original(callbackFrame);
+			} else {
+				value = currentValue[key];
+			}
 		} else if (isKeyframedStatus(status)) {
 			// keyframable controls authoring new keyframes in Studio. Existing
 			// keyframes still need to follow the preview clock and drag overrides.

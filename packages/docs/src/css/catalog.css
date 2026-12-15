@@ -5,6 +5,7 @@
 	--catalog-muted-color: #59616d;
 	--catalog-divider: rgb(17 24 39 / 10%);
 	--catalog-hover: rgb(17 24 39 / 4%);
+	--catalog-category-indent: 30px;
 	--doc-sidebar-width: 254px;
 	--ifm-background-color: var(--catalog-background);
 	--ifm-menu-color: var(--catalog-muted-color);
@@ -68,7 +69,7 @@
 
 .catalog-sidebar-root > .menu__list {
 	margin: 8px 0 0;
-	padding-left: 0;
+	padding-left: var(--catalog-category-indent);
 }
 
 .catalog-sidebar-root .menu__list-item {
@@ -81,7 +82,14 @@
 }
 
 .catalog-sidebar-root > .menu__link--active {
-	background: transparent;
+	color: var(--ifm-font-color-base);
+}
+
+.catalog-sidebar-root
+	> .menu__list
+	> .menu__list-item
+	> .menu__link:hover:not(.menu__link--active) {
+	background: var(--catalog-hover);
 	color: var(--ifm-font-color-base);
 }
 
@@ -109,6 +117,10 @@
 
 .catalog-layout:has(.studio-elements-embed) .menu {
 	padding: 16px 12px;
+}
+
+.studio-elements-embed {
+	--catalog-category-indent: 0px;
 }
 
 .studio-elements-embed .elements-sidebar-root > .menu__link {

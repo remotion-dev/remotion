@@ -43,6 +43,7 @@ import type {GetIsExpanded} from '../ExpandedTracksProvider';
 import {getAnnotateWithChatGPTMenuItems} from '../get-annotate-with-chatgpt-menu-item';
 import {getSourceContextMenuItems} from '../get-source-context-menu-items';
 import {getSourceDoubleClickHandler} from '../get-source-double-click-handler';
+import {getPrimaryKeyboardShortcutLabel} from '../keyboard-shortcuts';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
@@ -528,7 +529,7 @@ export const TimelineEffectItem: React.FC<{
 		items.push({
 			type: 'item',
 			id: 'delete-effect',
-			keyHint: null,
+			keyHint: getPrimaryKeyboardShortcutLabel('deleteSelection'),
 			label: 'Delete',
 			leftItem: null,
 			disabled: deleteDisabled,

@@ -50,6 +50,10 @@ export const TableOfContents: React.FC = () => {
 					<strong>getEditorSelectionItemKey()</strong>
 					<div>Compare selection items by identity</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/get-editor-sequence-actions">
+					<strong>getEditorSequenceActions()</strong>
+					<div>Find out which actions a layer allows</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-sequence-reorder-selection">
 					<strong>getEditorSequenceReorderSelection()</strong>
 					<div>Choose the sequence group when a drag starts</div>
@@ -57,6 +61,18 @@ export const TableOfContents: React.FC = () => {
 				<TOCItem link="/docs/sdk/get-editor-sequence-reorder-insertion-index">
 					<strong>getEditorSequenceReorderInsertionIndex()</strong>
 					<div>Locate a group drop in the sibling list</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/are-editor-sequence-nodes-jsx-siblings">
+					<strong>areEditorSequenceNodesJsxSiblings()</strong>
+					<div>Check whether two sequences are JSX siblings</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-editor-sequence-timing-limits">
+					<strong>getEditorSequenceTimingLimits()</strong>
+					<div>Get how far a layer can be moved and trimmed</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-editor-markers">
+					<strong>getEditorMarkers()</strong>
+					<div>List the markers of the mounted composition</div>
 				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-keyframes">
 					<strong>getEditorKeyframes()</strong>
@@ -105,6 +121,38 @@ export const TableOfContents: React.FC = () => {
 				<TOCItem link="/docs/sdk/get-editor-keyframe-display-frame">
 					<strong>getEditorKeyframeDisplayFrame()</strong>
 					<div>Convert an interpolation frame to the composition</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/parse-editor-translate">
+					<strong>parseEditorTranslate()</strong>
+					<div>Read pixel coordinates from a translate value</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/serialize-editor-translate">
+					<strong>serializeEditorTranslate()</strong>
+					<div>Write pixel coordinates as a translate value</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/parse-editor-translate-with-units">
+					<strong>parseEditorTranslateWithUnits()</strong>
+					<div>Read a translate value and keep its units</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/serialize-editor-translate-with-units">
+					<strong>serializeEditorTranslateWithUnits()</strong>
+					<div>Write a translate value with units</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/parse-editor-rotation">
+					<strong>parseEditorRotation()</strong>
+					<div>Read the axis and angle of a rotate value</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/serialize-editor-rotation">
+					<strong>serializeEditorRotation()</strong>
+					<div>Write an angle as a rotate value</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/parse-editor-scale">
+					<strong>parseEditorScale()</strong>
+					<div>Read the factors of a scale value</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/serialize-editor-scale">
+					<strong>serializeEditorScale()</strong>
+					<div>Write factors as a scale value</div>
 				</TOCItem>
 			</Grid>
 		</div>

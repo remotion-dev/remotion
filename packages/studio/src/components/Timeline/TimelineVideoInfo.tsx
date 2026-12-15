@@ -360,10 +360,14 @@ const TimelineVideoInfoSegment: React.FC<{
 				devicePixelRatio: 1,
 				frameHeight: canvas.height,
 				horizontalOffset: frameDrawOffset,
+				getTimestampInSeconds: null,
 			});
 			repeatTarget();
 
-			return getSlotsToExtract({filledSlots, src}).length === 0;
+			return (
+				getSlotsToExtract({filledSlots, src, getTimestampInSeconds: null})
+					.length === 0
+			);
 		};
 
 		// Don't extract frames if every slot has a fitting frame
@@ -437,12 +441,15 @@ const TimelineVideoInfoSegment: React.FC<{
 							devicePixelRatio: 1,
 							frameHeight: canvas.height,
 							horizontalOffset: frameDrawOffset,
+							getTimestampInSeconds: null,
 						});
 						repeatTarget();
 
-						return getSlotsToExtract({filledSlots, src}).map(
-							(timestamp) => timestamp / WEBCODECS_TIMESCALE,
-						);
+						return getSlotsToExtract({
+							filledSlots,
+							src,
+							getTimestampInSeconds: null,
+						}).map((timestamp) => timestamp / WEBCODECS_TIMESCALE);
 					},
 					src: resolvedSrc,
 					onVideoSample: (sample) => {
@@ -493,6 +500,7 @@ const TimelineVideoInfoSegment: React.FC<{
 								devicePixelRatio: 1,
 								frameHeight: canvas.height,
 								horizontalOffset: frameDrawOffset,
+								getTimestampInSeconds: null,
 							});
 							repeatTarget();
 						} catch (e) {
@@ -521,6 +529,7 @@ const TimelineVideoInfoSegment: React.FC<{
 						devicePixelRatio: 1,
 						frameHeight: canvas.height,
 						horizontalOffset: frameDrawOffset,
+						getTimestampInSeconds: null,
 					});
 					repeatTarget();
 				});

@@ -74,6 +74,10 @@ export const getCachedMediaMetadata = (src: string) => {
 	return cache.get(src) ?? null;
 };
 
+export const getCachedMediaDurationInSeconds = (src: string) => {
+	return cache.get(src)?.duration ?? null;
+};
+
 const safeCall = async <T>(fn: () => Promise<T>): Promise<T | null> => {
 	try {
 		return await fn();

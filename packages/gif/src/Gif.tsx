@@ -24,7 +24,7 @@ import {
 import {getGifDurationInSeconds} from './get-gif-duration-in-seconds';
 import {GifForDevelopment} from './GifForDevelopment';
 import {GifForRendering} from './GifForRendering';
-import type {RemotionGifProps} from './props';
+import type {GifLoopBehavior, RemotionGifProps} from './props';
 import {getGifCacheKey} from './request-init';
 import {resolveGifSource} from './resolve-gif-source';
 
@@ -70,7 +70,7 @@ const GifInner = ({
 	onError,
 	fit,
 	playbackRate,
-	loopBehavior,
+	loopBehavior = 'loop',
 	id,
 	delayRenderTimeoutInMilliseconds,
 	requestInit,
@@ -100,12 +100,33 @@ const GifInner = ({
 				loopBehavior:
 					loopBehavior === 'unmount-after-finish'
 						? ('clear-after-finish' as const)
-						: (loopBehavior ?? 'loop'),
+						: loopBehavior,
 				requestInit: requestInit ?? null,
 			},
 		}),
 		[src, loopBehavior, requestInit],
 	);
+	const frame = Internals.useAbsoluteTimelinePosition();
+	const previous = useRef<{
+		src: string;
+		frame: number;
+		loopBehavior: GifLoopBehavior;
+	} | null>(null);
+	useLayoutEffect(() => {
+		const last = previous.current;
+		if (
+			last !== null &&
+			last.src === isMedia.src &&
+			last.frame !== frame &&
+			last.loopBehavior !== loopBehavior
+		) {
+			throw new Error(
+				`The \`loopBehavior\` prop of <Gif> must not change over time, but it changed from ${last.loopBehavior} to ${loopBehavior} between frame ${last.frame} and frame ${frame}.`,
+			);
+		}
+
+		previous.current = {src: isMedia.src, frame, loopBehavior};
+	}, [frame, isMedia.src, loopBehavior]);
 	const {
 		effectivePostmountFor,
 		effectivePremountFor,

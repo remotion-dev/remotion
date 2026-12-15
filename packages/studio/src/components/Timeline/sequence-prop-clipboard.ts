@@ -15,6 +15,10 @@ import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-k
 import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {isKeyframeValueCompatible} from './keyframe-clipboard';
 import type {TimelineSelection} from './TimelineSelection';
+import {
+	getStudioSequencePropStatus,
+	getTrackVolumeKeyframeRanges,
+} from './volume-callback-keyframes';
 
 export const propStatusToClipboardParam = (
 	prop: CanUpdateSequencePropStatus,
@@ -37,6 +41,9 @@ export const propStatusToClipboardParam = (
 
 	return {
 		type: 'keyframed',
+		...(prop.keyframeSyntax === 'frame-callback'
+			? {keyframeSyntax: prop.keyframeSyntax}
+			: {}),
 		interpolationFunction: prop.interpolationFunction,
 		keyframes: prop.keyframes,
 		easing: prop.easing,
@@ -76,11 +83,13 @@ export const getSequencePropClipboardDataFromSelection = ({
 		return null;
 	}
 
-	const propStatus = Internals.getPropStatusesCtx(
+	const propStatus = getStudioSequencePropStatus(
 		propStatuses,
 		track.nodePathInfo?.sequenceSubscriptionKey ??
 			selection.nodePathInfo.sequenceSubscriptionKey,
-	)?.[selection.key];
+		selection.key,
+		getTrackVolumeKeyframeRanges(track.sequence),
+	);
 	if (!propStatus) {
 		return null;
 	}
@@ -154,10 +163,19 @@ const getPasteTargetForSelection = ({
 		return {type: 'incompatible'};
 	}
 
+	if (
+		payload.param.type === 'keyframed' &&
+		payload.param.keyframeSyntax === 'frame-callback' &&
+		(fieldKey !== 'volume' || !getTrackVolumeKeyframeRanges(track.sequence))
+	)
+		return {type: 'incompatible'};
 	const nodePath = track.nodePathInfo.sequenceSubscriptionKey;
-	const propStatus = Internals.getPropStatusesCtx(propStatuses, nodePath)?.[
-		fieldKey
-	];
+	const propStatus = getStudioSequencePropStatus(
+		propStatuses,
+		nodePath,
+		fieldKey,
+		getTrackVolumeKeyframeRanges(track.sequence),
+	);
 	if (!propStatus || propStatus.status === 'computed') {
 		return {type: 'uncopyable'};
 	}

@@ -200,6 +200,7 @@ const siteConfig: VercelConfig = {
 			['/enterprise', '/docs/license/enterprise'],
 			['/resellers', '/docs/license/resellers'],
 			['/opentimeline', '/docs/opentimeline'],
+			['/markers', '/docs/studio/markers'],
 			['/docs/import-opentimeline', '/docs/opentimeline/import'],
 			['/docs/export-opentimeline', '/docs/opentimeline/export'],
 			['/docs/elements/why', '/docs/elements'],
@@ -286,6 +287,10 @@ const siteConfig: VercelConfig = {
 				'/docs/sdk/start-editor-keyframe-drag',
 			],
 			['/docs/sdk/use-canvas-controller', '/docs/sdk/use-editor-controller'],
+			[
+				'/docs/browser-bundler/create-browser-composition-observer',
+				'/docs/browser-bundler/create-browser-bundle-runtime',
+			],
 			['/docs/sdk/use-canvas-hover', '/docs/sdk/use-editor-hover'],
 			['/docs/sdk/use-canvas-selection', '/docs/sdk/use-editor-selection'],
 			[

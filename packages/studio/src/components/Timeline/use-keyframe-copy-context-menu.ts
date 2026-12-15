@@ -1,9 +1,10 @@
-import {useCallback} from 'react';
+import {useCallback, useContext} from 'react';
+import {Internals} from 'remotion';
 import {formatContextForAgents} from '../../helpers/format-file-location';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {createTrackLookupForNodePathInfo} from './find-track-for-node-path-info';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
-import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
+import {getKeyframeContextName} from './get-keyframe-context-name';
 import {useTimelineKeyframeTracksRef} from './TimelineKeyframeTracksContext';
 import {
 	getTimelineSelectionKey,
@@ -19,6 +20,7 @@ export const useKeyframeCopyContextMenu = ({
 	selectionItem,
 }: ReturnType<typeof useTimelineKeyframeSelection>) => {
 	const tracks = useTimelineKeyframeTracksRef();
+	const propStatuses = useContext(Internals.VisualModePropStatusesRefContext);
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();
 
 	return useCallback(
@@ -47,21 +49,11 @@ export const useKeyframeCopyContextMenu = ({
 					return [];
 				}
 
-				const field = parseKeyframeFieldFromNodePath(
-					item.nodePathInfo.auxiliaryKeys,
-				);
-				const stack = findTrack(item.nodePathInfo)?.sequence.getStack();
-				if (!field || !stack) {
-					return [];
-				}
-
-				const property =
-					field.type === 'effect' ? 'Effect property' : 'Property';
-				const timing =
-					item.type === 'keyframe'
-						? `keyframe at frame ${item.frame}`
-						: `easing from frame ${item.fromFrame} to ${item.toFrame}`;
-				return [{name: `${property} "${field.fieldKey}", ${timing}`, stack}];
+				const track = findTrack(item.nodePathInfo);
+				const stack = track?.sequence.getStack();
+				if (!track || !stack) return [];
+				const name = getKeyframeContextName(item, track, propStatuses.current);
+				return name ? [{name, stack}] : [];
 			});
 
 			const getContext = async () => {
@@ -86,6 +78,14 @@ export const useKeyframeCopyContextMenu = ({
 				}),
 			];
 		},
-		[currentSelection, onSelect, selectable, selected, selectionItem, tracks],
+		[
+			currentSelection,
+			onSelect,
+			propStatuses,
+			selectable,
+			selected,
+			selectionItem,
+			tracks,
+		],
 	);
 };

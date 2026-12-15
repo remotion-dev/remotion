@@ -6,7 +6,7 @@ crumb: '@remotion/sdk'
 slug: /sdk/api
 ---
 
-# @remotion/sdk<AvailableFrom v="4.0.527" />
+# @remotion/sdk
 
 Build a composition preview and layer list for a Remotion authoring interface. The package combines [`<Player>`](/docs/player/player) playback with registered sequence data, selection, and synchronized hover.
 
@@ -120,7 +120,7 @@ export const Editor = () => {
 
 The timeline contains registered [`<Sequence>`](/docs/sequence) and other sequence tracks from the mounted composition. The `<Canvas>` does not edit source files or provide timeline controls; your interface owns those actions.
 
-For a timeline reorder gesture, [`getEditorSequenceReorderSelection()`](/docs/sdk/get-editor-sequence-reorder-selection) chooses the dragged sequence group. [`getEditorSequenceReorderInsertionIndex()`](/docs/sdk/get-editor-sequence-reorder-insertion-index) identifies valid drop positions. Persist the result with [`reorderNodes()`](/docs/codemods/reorder-nodes).
+For a timeline reorder gesture, [`getEditorSequenceReorderSelection()`](/docs/sdk/get-editor-sequence-reorder-selection) chooses the dragged sequence group. [`areEditorSequenceNodesJsxSiblings()`](/docs/sdk/are-editor-sequence-nodes-jsx-siblings) checks that a drop target is a sibling of the dragged sequences. [`getEditorSequenceReorderInsertionIndex()`](/docs/sdk/get-editor-sequence-reorder-insertion-index) identifies valid drop positions. Persist the result with [`reorderNodes()`](/docs/codemods/reorder-nodes).
 
 ## Selection identity
 
@@ -138,7 +138,7 @@ While a value is being dragged, [`controller.optimisticValues`](/docs/sdk/create
 
 Pass [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) to `<Canvas>` to let users move elements by dragging their outlines or pressing the arrow keys. The `<Canvas>` previews the movement itself and reports the final `style.translate` values to the callback. With [`getSequencePropStatuses`](/docs/sdk/canvas#getsequencepropstatuses), it respects how the source is written: computed values cannot be moved and keyframed values receive a keyframe.
 
-## Keyframes<AvailableFrom v="4.0.530" />
+## Keyframes
 
 Props animated with `interpolate()` are reported as `keyframed` by [`getNodeProps()`](/docs/codemods/get-node-props). The package converts between the frame clock of the interpolation and the composition timeline, so a timeline can show and edit those keyframes like the Remotion Studio does.
 

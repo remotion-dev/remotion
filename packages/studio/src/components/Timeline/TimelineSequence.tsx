@@ -1,3 +1,4 @@
+import {EditorInternals, getEditorSequenceActions} from '@remotion/sdk';
 import type {TimelineTrackData} from '@remotion/sdk';
 import {stringifySequenceSubscriptionKey} from '@remotion/studio-shared';
 import React, {
@@ -51,7 +52,6 @@ import {
 	TIMELINE_PADDING,
 } from '../../helpers/timeline-layout';
 import {useMediaMetadata} from '../../helpers/use-media-metadata';
-import {useRuntimeValueSelector} from '../../helpers/use-runtime-values';
 import {SnowflakeIcon} from '../../icons/snowflake';
 import {SetSelectedModalContext} from '../../state/modals';
 import {TimelineZoomActiveContext} from '../../state/timeline-zoom';
@@ -128,13 +128,7 @@ import {
 import {TimelineSequenceFrame} from './TimelineSequenceFrame';
 import {TimelineSequenceMountIndicator} from './TimelineSequenceMountIndicator';
 import {
-	canResizeTimelineSequenceDuration,
-	getTimelineSequenceEndField,
 	getTimelineSequenceMediaDurationDragLimits,
-	isCascadingSequence,
-	isTimelineSequenceDurationDraggable,
-	isTimelineSequenceLeftEdgeDraggable,
-	isTransitionSeriesSequence,
 	TimelineSequenceLeftEdgeDragHandle,
 	type TimelineSequenceLeftEdgeDragMode,
 	TimelineSequenceMediaDurationDragLimitsContext,
@@ -156,6 +150,17 @@ import {
 	useTimelineSequenceNaturalDuration,
 	useTimelineSequenceRegistry,
 } from './use-timeline-sequence-registry';
+import {
+	getStudioSequencePropStatus,
+	getTrackVolumeKeyframeRanges,
+} from './volume-callback-keyframes';
+
+const {
+	isCascadingSequence,
+	isTimelineSequenceDurationDraggable,
+	isTimelineSequenceLeftEdgeDraggable,
+	isTransitionSeriesSequence,
+} = EditorInternals;
 
 const NEGATIVE_START_BORDER_WIDTH = 1;
 const EDGE_DRAG_HIGHLIGHT_WIDTH = 12;
@@ -1148,7 +1153,6 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 	const calculateTimeline = useTimelineCalculator();
 	const sequencesRef = useContext(Internals.SequenceManagerRefContext);
 	const registryEntry = useTimelineSequenceRegistry(s.id);
-	const originalSequence = registryEntry?.sequence ?? null;
 	const overrideIdToNodePathMappingsRef = useContext(
 		OverrideIdToNodePathMappingsRefContext,
 	);
@@ -1384,6 +1388,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			: undefined;
 	}, [propStatuses, nodePath]);
 	const volumeDragOverride = dragOverrides.volume;
+	const volumeKeyframeRanges = getTrackVolumeKeyframeRanges(s);
 	const waveformVolume = useMemo(() => {
 		if (volumeDragOverride?.type === 'static') {
 			return typeof volumeDragOverride.value === 'number'
@@ -1395,7 +1400,14 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			return volumeDragOverride.status;
 		}
 
-		const volumeStatus = propStatusesForOverride?.volume;
+		const volumeStatus = nodePath
+			? getStudioSequencePropStatus(
+					propStatuses,
+					nodePath,
+					'volume',
+					volumeKeyframeRanges,
+				)
+			: null;
 		if (volumeStatus?.status === 'static') {
 			return typeof volumeStatus.codeValue === 'number'
 				? volumeStatus.codeValue
@@ -1403,30 +1415,11 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 		}
 
 		return volumeStatus?.status === 'keyframed' ? volumeStatus : null;
-	}, [propStatusesForOverride?.volume, volumeDragOverride]);
-	const durationCanUpdate = Boolean(
-		isStudioInteractivityEnabled() &&
-		propStatusesForOverride?.durationInFrames?.status === 'static',
-	);
-	// Read the original rate before calculateTimeline applies ancestor rates.
-	const endField = useRuntimeValueSelector({
-		controls: s.controls,
-		selector: (runtimeValues) =>
-			getTimelineSequenceEndField({
-				sequence: originalSequence ?? s,
-				runtimeValues,
-			}),
-		isEqual: (first, second) =>
-			first.fieldKey === second.fieldKey &&
-			first.trimBefore === second.trimBefore &&
-			first.playbackRate === second.playbackRate,
+	}, [nodePath, propStatuses, volumeDragOverride, volumeKeyframeRanges]);
+	const sequenceActions = getEditorSequenceActions({
+		track: {sequence: s, nodePathInfo},
+		propStatuses: propStatusesForOverride ?? null,
 	});
-	const durationCanResize = Boolean(
-		isStudioInteractivityEnabled() &&
-		canResizeTimelineSequenceDuration({
-			status: propStatusesForOverride?.[endField.fieldKey],
-		}),
-	);
 	const fromCanUpdate = Boolean(
 		isStudioInteractivityEnabled() &&
 		propStatusesForOverride?.from?.status === 'static',
@@ -1525,12 +1518,16 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 		},
 		[dragAwareDoubleClick, onSelect, performSequenceDoubleClick, selectable],
 	);
-	const canDeleteFromSource = Boolean(nodePath && validatedLocation?.source);
 	const deleteDisabled =
-		!previewInteractive || !s.controls || !canDeleteFromSource;
+		!previewInteractive ||
+		!sequenceActions.canDelete ||
+		!validatedLocation?.source;
 	const isProgrammaticallyDuplicated =
 		(nodePathInfo?.numberOfSequencesWithThisNodePath ?? 1) > 1;
-	const duplicateDisabled = deleteDisabled || isProgrammaticallyDuplicated;
+	const duplicateDisabled =
+		!previewInteractive ||
+		!sequenceActions.canDuplicate ||
+		!validatedLocation?.source;
 	const disableInteractivityDisabled =
 		!previewInteractive ||
 		!s.showInTimeline ||
@@ -1861,10 +1858,9 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 	]);
 
 	const showRightEdgeDragHandle =
-		isTimelineSequenceDurationDraggable(s) &&
-		nodePath !== null &&
+		isStudioInteractivityEnabled() &&
+		sequenceActions.canTrimEnd &&
 		validatedLocation !== null &&
-		durationCanResize &&
 		(!isMedia || Boolean(s.loopDisplay) || mediaDurationDragLimits !== null);
 	const leftTrimStatuses = isCascadingSequence(s)
 		? [
@@ -1890,13 +1886,11 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			? ('Computed value' as const)
 			: null;
 	const showLeftEdgeDragHandle =
-		isTimelineSequenceLeftEdgeDraggable(s) &&
-		nodePath !== null &&
 		validatedLocation !== null &&
-		((isCascadingSequence(s)
-			? durationCanUpdate && trimBeforeCanUpdate
-			: fromCanUpdate && durationCanUpdate && trimBeforeCanUpdate) ||
-			leftTrimBlockedReason !== null);
+		((isStudioInteractivityEnabled() && sequenceActions.canTrimStart) ||
+			(isTimelineSequenceLeftEdgeDraggable(s) &&
+				nodePath !== null &&
+				leftTrimBlockedReason !== null));
 	const canRoll = (previous: TSequence | null, next: TSequence | null) => {
 		if (!previewInteractive || !previous || !next) return false;
 		return [previous, next].every((sequence) => {
@@ -2150,18 +2144,15 @@ const TimelineSequenceLayoutInner: React.FC<{
 	]);
 	const mediaVisible =
 		isMedia && visibleLayout !== null && visibleLayout.media !== null;
+	const volumeKeyframeRanges = getTrackVolumeKeyframeRanges(s);
 	const timelineVolume = useMemo(() => {
-		// Hidden clips keep their source state mounted, but do not need a waveform.
 		if (!mediaVisible) {
 			return {type: 'constant' as const, value: 1};
 		}
 
-		if (typeof waveformVolume === 'number' && Number.isFinite(waveformVolume)) {
-			return {type: 'constant' as const, value: Math.max(0, waveformVolume)};
-		}
-
 		return getTimelineVolume({
-			status: typeof waveformVolume === 'number' ? null : waveformVolume,
+			volume: waveformVolume,
+			volumeKeyframeRanges,
 			displayDurationInFrames,
 			firstDisplayFrame: s.from + (s.loopDisplay?.startOffset ?? 0),
 			keyframeDisplayOffset,
@@ -2174,6 +2165,7 @@ const TimelineSequenceLayoutInner: React.FC<{
 		mediaVisible,
 		s.from,
 		s.loopDisplay?.startOffset,
+		volumeKeyframeRanges,
 		waveformVolume,
 	]);
 	const mediaVisualizationStyle = useMemo((): React.CSSProperties => {

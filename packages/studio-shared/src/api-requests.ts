@@ -940,6 +940,12 @@ export type AddKeyframesRequest = {
 	sequenceKeyframes: AddSequenceKeyframe[];
 	effectKeyframes: AddEffectKeyframe[];
 	paste: {
+		callbackRanges:
+			| readonly {
+					readonly startIndex: number;
+					readonly frames: readonly number[];
+			  }[]
+			| null;
 		keyframeDisplayOffset: number;
 		keyframePlaybackRate: number;
 		easing: KeyframeEasing[];
@@ -1300,6 +1306,14 @@ export type RestorePrerenderedSceneResponse =
 export type InsertableCompositionElement =
 	| {
 			type: 'track';
+			position: null;
+	  }
+	| {
+			type: 'marker';
+			durationInFrames: number | null;
+			name: string | null;
+			children: string | null;
+			color: string | null;
 			position: null;
 	  }
 	| {

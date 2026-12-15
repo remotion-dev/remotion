@@ -1,6 +1,5 @@
 import {
   createBrowserBundleRuntime,
-  createBrowserCompositionObserver,
   type BrowserComposition,
 } from "@remotion/browser-bundler/runtime";
 import {
@@ -27,7 +26,6 @@ import type {
 import { createSourceVersionTracker } from "./source-versions";
 
 type PreviewState = {
-  root: React.FC | null;
   selection: PreviewCompositionSelection | null;
   composition: BrowserComposition | null;
   compositionRevision: number;
@@ -48,7 +46,6 @@ const defaultOptions: PreviewOptions = {
 
 const createPreviewStore = () => {
   let state: PreviewState = {
-    root: null,
     selection: null,
     composition: null,
     compositionRevision: 0,
@@ -251,8 +248,8 @@ export const createPreviewHost: CreatePreviewHost = ({
   const store = createPreviewStore();
   const controller = createEditorController();
   const sourceVersions = createSourceVersionTracker(controller);
-  const runtime = createBrowserBundleRuntime();
   let disposed = false;
+  let bundleApplied = false;
   let waiters: {
     resolve: (composition: BrowserComposition) => void;
     reject: (error: Error) => void;
@@ -309,19 +306,18 @@ export const createPreviewHost: CreatePreviewHost = ({
     />,
   );
 
-  const observer = createBrowserCompositionObserver({
-    onChange: (composition) => {
+  const runtime = createBrowserBundleRuntime({
+    onCompositionChange: (composition) => {
       store.setState({
         composition,
         compositionRevision: store.getState().revision,
       });
     },
-    onError: reportError,
+    onCompositionError: reportError,
   });
 
   const resolveSelection = (selection: PreviewCompositionSelection) => {
-    const { root: registeredRoot } = store.getState();
-    if (!registeredRoot) {
+    if (!bundleApplied) {
       throw new Error("Compile the project before selecting a composition.");
     }
 
@@ -339,8 +335,7 @@ export const createPreviewHost: CreatePreviewHost = ({
           );
         }, 30_000),
       });
-      observer.update({
-        root: registeredRoot,
+      runtime.selectComposition({
         compositionId: selection.compositionId,
         inputProps: selection.inputProps,
       });
@@ -423,11 +418,7 @@ export const createPreviewHost: CreatePreviewHost = ({
     try {
       root.unmount();
     } finally {
-      try {
-        observer.dispose();
-      } finally {
-        runtime.dispose();
-      }
+      runtime.dispose();
     }
   };
   window.addEventListener("pagehide", dispose);
@@ -469,10 +460,10 @@ export const createPreviewHost: CreatePreviewHost = ({
         { capture: true, once: true },
       );
       try {
-        const registeredRoot = await runtime.applyBundle(bundle);
+        await runtime.applyBundle(bundle);
         if (disposed) throw new Error("The preview was disposed.");
         applyTransition();
-        store.setState({ root: registeredRoot });
+        bundleApplied = true;
         const { selection } = store.getState();
         if (selection) await resolveSelection(selection);
       } finally {

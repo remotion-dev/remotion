@@ -45,7 +45,7 @@ export const compile = (files: Record<string, string>) => {
 
 `applyBundle()` is the function of the preview that calls [`runtime.applyBundle()`](/docs/browser-bundler/create-browser-bundle-runtime). The queue applies every bundle in order, which Fast Refresh requires. The returned promise resolves once the preview shows the new code.
 
-In the preview, pass the component that [`createBrowserCompositionObserver()`](/docs/browser-bundler/create-browser-composition-observer) reports to the `<Player>` inside `<Canvas>`.
+In the preview, pass the component that [`onCompositionChange`](/docs/browser-bundler/create-browser-bundle-runtime#oncompositionchange) reports to the `<Player>` inside `<Canvas>`.
 
 ## Source locations
 
@@ -57,7 +57,7 @@ The bundler resolves npm imports through [esm.sh](https://esm.sh), see [Dependen
 
 ## Running code of your users
 
-The compiled code runs with the privileges of the page that executes it. Neither the runtime nor a same-origin iframe is a sandbox, see [Trusted code only](/docs/browser-bundler#trusted-code-only).
+The compiled code runs with the privileges of the page that executes it. Neither the runtime nor a same-origin iframe is a sandbox, see [Trusted code only](/docs/browser-bundler#trusted-code-only). [Security of project code](/docs/sdk/security) describes what the code can reach and what your application has to secure.
 
 ## See also
 

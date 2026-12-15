@@ -4,6 +4,7 @@ import {
 	addEffect,
 	addElement,
 	addFolder,
+	addMarker,
 	applyCodemodChanges,
 	createElement,
 	deleteComposition,
@@ -13,6 +14,7 @@ import {
 	duplicateComposition,
 	duplicateEffects,
 	duplicateNodes,
+	getMarkers,
 	getNodeProps,
 	getNodes,
 	moveComposition,
@@ -29,6 +31,7 @@ import {
 	updateCompositionMetadata,
 	updateEffectKeyframes,
 	updateEffectProps,
+	updateMarker,
 	updateNodeKeyframes,
 	updateNodeProps,
 	updateMultipleNodeProps,
@@ -75,6 +78,41 @@ const findNode = (
 	if (!node) throw new Error(`No ${tagName} in ${sourceFile}`);
 	return node;
 };
+
+test('round-trips a marker range and restores the one-frame default', () => {
+	const original = makeProject();
+	const added = addMarker({
+		project: original,
+		target: compositionTarget,
+		from: 15,
+		durationInFrames: 10,
+		name: 'Intro',
+		children: null,
+		color: null,
+		prettierConfigOverride: null,
+	});
+	const project = applyCodemodChanges(original, added.changes);
+	const [marker] = getMarkers({project, filePath});
+	expect(marker).toMatchObject({from: 15, durationInFrames: 10});
+	const update = {
+		project,
+		marker,
+		from: 19,
+		durationInFrames: null,
+		name: undefined,
+		children: undefined,
+		color: undefined,
+		prettierConfigOverride: null,
+	};
+	expect(() => updateMarker({...update, durationInFrames: 0})).toThrow();
+	const reset = updateMarker(update);
+	const singleFrame = applyCodemodChanges(project, reset.changes);
+	expect(getMarkers({project: singleFrame, filePath})[0]).toMatchObject({
+		from: 19,
+		durationInFrames: 1,
+		name: 'Intro',
+	});
+});
 
 test('discover, inspect, edit, animate, and remove JSX through the public API', () => {
 	const project = makeProject();
@@ -126,6 +164,7 @@ test('discover, inspect, edit, animate, and remove JSX through the public API', 
 		}).props['style.opacity'],
 	).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframes: [
 			{frame: 0, value: 0},
 			{frame: 30, value: 1},

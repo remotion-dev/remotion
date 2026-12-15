@@ -9,6 +9,8 @@ import type { EditorState } from "../editor/editor-store";
 import { isAllowedProjectPath, PROJECT_DIR } from "../project/project-paths";
 import type { PreviewHost } from "../preview/bridge";
 
+const FRAME_IMAGE_MAX_SIDE = 1568;
+
 export type AgentToolResult = {
   content: (
     | { type: "text"; text: string }
@@ -230,7 +232,7 @@ export const createAgentTools = (
       name: "get_frame_image",
       title: "Get frame image",
       description:
-        "Renders one frame of the composition in the preview and returns it as a PNG. Use it to look at the result of an edit: a change of the files that is still compiling is waited for. `previewUpToDate` is false if the files do not compile; the image then shows the last build that compiled.",
+        "Renders one frame of the composition in the preview and returns it as a JPEG, at most 1568 pixels on its longer side. Transparent areas are black. Use it to look at the result of an edit: a change of the files that is still compiling is waited for. `previewUpToDate` is false if the files do not compile; the image then shows the last build that compiled.",
       inputSchema: {
         type: "object",
         properties: {
@@ -244,7 +246,7 @@ export const createAgentTools = (
             exclusiveMinimum: 0,
             maximum: 4,
             description:
-              "Multiplies the composition size. Defaults to 1; pass less for a smaller image.",
+              "Multiplies the composition size. Defaults to 1; pass less for a smaller image. Lowered if the image would be wider or higher than 1568 pixels.",
           },
         },
         additionalProperties: false,
@@ -275,8 +277,12 @@ export const createAgentTools = (
           throw new Error("scale must be a number above 0, at most 4.");
         }
 
-        const { url } = await host.render(
-          { kind: "still", frame, format: "png", scale },
+        const renderScale = Math.min(
+          scale,
+          FRAME_IMAGE_MAX_SIDE / Math.max(composition.width, composition.height),
+        );
+        const { url, mimeType } = await host.render(
+          { kind: "still", frame, format: "jpeg", scale: renderScale },
           { onProgress: () => undefined, signal: new AbortController().signal },
         );
         try {
@@ -291,7 +297,7 @@ export const createAgentTools = (
             content: [
               {
                 type: "image",
-                mimeType: "image/png",
+                mimeType,
                 data: dataUrl.slice(dataUrl.indexOf(",") + 1),
               },
               {
@@ -300,8 +306,8 @@ export const createAgentTools = (
                   compositionId: composition.id,
                   previewUpToDate: state.appliedFiles === state.files,
                   frame,
-                  width: Math.round(composition.width * scale),
-                  height: Math.round(composition.height * scale),
+                  width: Math.round(composition.width * renderScale),
+                  height: Math.round(composition.height * renderScale),
                 }),
               },
             ],

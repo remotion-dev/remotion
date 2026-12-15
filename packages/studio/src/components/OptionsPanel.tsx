@@ -272,6 +272,8 @@ export const OptionsPanel: React.FC<{
 				return 'Easing';
 			case 'guide':
 				return 'Guide';
+			case 'marker':
+				return 'Marker';
 			default:
 				throw new Error(
 					`Unexpected inspector selection: ${selection satisfies never}`,

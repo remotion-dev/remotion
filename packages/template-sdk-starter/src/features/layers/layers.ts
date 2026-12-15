@@ -185,25 +185,6 @@ export const getSequencePropStatuses = ({
   }
 };
 
-export const areSiblingNodes = (a: NodeReference, b: NodeReference) => {
-  if (a.filePath !== b.filePath || a.nodePath.length !== b.nodePath.length) {
-    return false;
-  }
-
-  const length = a.nodePath.length;
-  if (
-    length < 3 ||
-    a.nodePath[length - 1] !== "openingElement" ||
-    a.nodePath[length - 3] !== "children"
-  ) {
-    return false;
-  }
-
-  return a.nodePath
-    .slice(0, -2)
-    .every((segment, index) => segment === b.nodePath[index]);
-};
-
 export const getLayerLabel = (layer: Layer) => {
   const { displayName, type } = layer.track.sequence;
   if (displayName === "") {

@@ -8,6 +8,7 @@ import React, {
 	useState,
 } from 'react';
 import {AbsoluteFillElement} from './AbsoluteFillElement.js';
+import type {LoopVolumeCurveBehavior} from './audio/use-audio-frame.js';
 import {
 	withCommittedMetadata,
 	type CommittedMetadata,
@@ -162,6 +163,7 @@ export type SequencePropsWithoutDuration = {
 		| {
 				type: 'video' | 'audio';
 				data: BasicMediaInTimelineReturnType;
+				loopVolumeCurveBehavior: LoopVolumeCurveBehavior;
 		  }
 		| {
 				type: 'image';
@@ -715,6 +717,7 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 					animated: isMedia.animated,
 					getStack,
 					getCurrentFrame,
+					marker: null,
 					refForOutline: refForOutline ?? null,
 					isInsideSeries,
 					frozenFrame: registeredFrozenFrame,
@@ -726,6 +729,7 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 			return {
 				...trackRegistration,
 				type: isMedia.type,
+				loopVolumeCurveBehavior: isMedia.loopVolumeCurveBehavior,
 				sequencePlaybackRate: playbackRate,
 				controls: registrationControls,
 				effects: _remotionInternalEffects ?? EMPTY_EFFECTS,
@@ -749,6 +753,7 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 				startMediaFrom: startMediaFrom ?? isMedia.data.startMediaFrom,
 				mediaFrameAtSequenceZero,
 				muted: isMedia.data.muted,
+				marker: null,
 				refForOutline: refForOutline ?? null,
 				isInsideSeries,
 				frozenFrame: registeredFrozenFrame,
@@ -782,6 +787,7 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 			controls: registrationControls,
 			effects: _remotionInternalEffects ?? EMPTY_EFFECTS,
 			effectRuntimeValues,
+			marker: null,
 			refForOutline: refForOutline ?? null,
 			isInsideSeries,
 			frozenFrame: registeredFrozenFrame,

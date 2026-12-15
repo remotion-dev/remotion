@@ -41,6 +41,7 @@ export type EditorOptimisticValuesController = {
 export type EditorController = {
 	readonly timeline: {
 		readonly getSnapshot: () => readonly TimelineTrackData[];
+		readonly getSequences: () => readonly TSequence[];
 		readonly subscribe: (listener: () => void) => () => void;
 	};
 	readonly selection: EditorSelectionController;
@@ -175,6 +176,7 @@ export const createEditorController = (): EditorController => {
 	const controller: EditorController = {
 		timeline: {
 			getSnapshot: () => timelineSnapshot,
+			getSequences: () => sequences,
 			subscribe: (listener) => {
 				timelineListeners.add(listener);
 				return () => timelineListeners.delete(listener);

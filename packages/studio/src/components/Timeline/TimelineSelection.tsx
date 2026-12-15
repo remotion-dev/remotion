@@ -97,6 +97,7 @@ import {
 	getNodeKeyframes,
 } from './get-node-keyframes';
 import {getParentTimelineSelection} from './get-parent-timeline-selection';
+import {getKeyframeSegments} from './get-timeline-keyframes';
 import {getCurrentFrame} from './imperative-state';
 import {
 	filterTimelineExpandedTree,
@@ -118,7 +119,6 @@ const {
 	EMPTY_CANVAS_SELECTION,
 	getEditorSelectionAfterInteraction,
 	getEditorSequenceSelectionKey,
-	getKeyframeSegments,
 	useEditorSelectionController,
 } = EditorInternals;
 
@@ -1394,6 +1394,7 @@ export const TimelineSelectionProvider: React.FC<{
 						(item.type === 'sequence-effect' ||
 							item.type === 'sequence-all-effects')) ||
 					item.type === 'sequence' ||
+					item.type === 'marker' ||
 					item.type === 'guide')
 			);
 		},
@@ -2427,6 +2428,21 @@ export const useTimelineGuideSelection = (guideId: string) => {
 		revealInInspector: false,
 		selectionItem,
 		useSelectionOrder: false,
+	});
+};
+
+export const useTimelineMarkerSelection = (
+	nodePathInfo: SequenceNodePathInfo | null,
+) => {
+	const selectionItem = useMemo(
+		(): TimelineSelection | null =>
+			nodePathInfo === null ? null : {type: 'marker', nodePathInfo},
+		[nodePathInfo],
+	);
+	return useTimelineSelectionItem({
+		revealInInspector: false,
+		selectionItem,
+		useSelectionOrder: true,
 	});
 };
 

@@ -30,6 +30,7 @@ import {type MediaOnError, callOnErrorAndResolve} from '../on-error';
 import {ProResDecoderNotEnabledError} from '../prores-error';
 import type {MediaRequestInit} from '../request-init';
 import {useRenderAssetId} from '../use-render-asset-id';
+import {useValidateConstantMediaProps} from '../use-validate-constant-media-props';
 import {extractFrameViaBroadcastChannel} from '../video-extraction/extract-frame-via-broadcast-channel';
 import type {
 	FallbackOffthreadVideoProps,
@@ -112,6 +113,16 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	const sampleRate = audioContext?.sampleRate ?? 48000;
 	const frame = useCurrentFrame();
 	const absoluteFrame = Internals.useTimelinePosition();
+	useValidateConstantMediaProps({
+		component: 'Video',
+		src,
+		props: {
+			playbackRate,
+			toneFrequency,
+			preservePitch,
+			loopVolumeCurveBehavior,
+		},
+	});
 
 	const {fps} = useVideoConfig();
 	const {registerRenderAsset, unregisterRenderAsset} = useContext(

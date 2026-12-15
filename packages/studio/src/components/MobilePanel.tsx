@@ -1,14 +1,9 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
-import {
-	BACKGROUND,
-	SHADOW_BLACK,
-	TIMELINE_BACKGROUND_COLOR,
-} from '../helpers/colors';
+import {BACKGROUND, SHADOW_BLACK} from '../helpers/colors';
 import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {SidebarContext} from '../state/sidebar';
 import {HigherZIndex, useZIndex} from '../state/z-index';
-import {ACTIVITY_BAR_WIDTH} from './ActivityBar';
 import {ExplorerPanel} from './ExplorerPanel';
 import {MENU_TOOLBAR_HEIGHT} from './menu-toolbar-height';
 
@@ -18,11 +13,6 @@ const overlay: React.CSSProperties = {
 	left: 0,
 	right: 0,
 	height: `calc(100% - ${MENU_TOOLBAR_HEIGHT}px)`,
-};
-
-const fullHeightOverlay: React.CSSProperties = {
-	position: 'fixed',
-	inset: 0,
 };
 
 const panel: React.CSSProperties = {
@@ -37,23 +27,12 @@ const panel: React.CSSProperties = {
 	boxShadow: SHADOW_BLACK,
 };
 
-const panelWithRail: React.CSSProperties = {
-	...panel,
-	top: 0,
-	height: '100%',
-	background: TIMELINE_BACKGROUND_COLOR,
-	width: `min(100%, ${290 + ACTIVITY_BAR_WIDTH}px)`,
-	display: 'flex',
-};
-
 export default function MobilePanel({
 	readOnlyStudio,
 	onClose,
-	navigation,
 }: {
 	readOnlyStudio: boolean;
 	onClose: () => void;
-	navigation: React.ReactNode;
 }) {
 	const {getPortal} = useZIndex();
 	const experimentalLayout = getStudioExperimentalNewLayout();
@@ -108,11 +87,19 @@ export default function MobilePanel({
 
 	return ReactDOM.createPortal(
 		<div
-			style={experimentalLayout ? fullHeightOverlay : overlay}
+			style={overlay}
 			className="css-reset"
 			onPointerDown={onPointerDown}
+			onClick={(event) => {
+				if (experimentalLayout && event.target === event.currentTarget)
+					onClose();
+			}}
 		>
-			<HigherZIndex onEscape={onClose} onOutsideClick={onOutsideClick}>
+			<HigherZIndex
+				disabled={experimentalLayout}
+				onEscape={onClose}
+				onOutsideClick={onOutsideClick}
+			>
 				<div
 					ref={panelRef}
 					role="dialog"
@@ -122,9 +109,8 @@ export default function MobilePanel({
 					aria-modal={experimentalLayout ? undefined : true}
 					tabIndex={-1}
 					data-canvas-drop-occluder
-					style={experimentalLayout ? panelWithRail : panel}
+					style={panel}
 				>
-					{navigation}
 					<ExplorerPanel
 						readOnlyStudio={readOnlyStudio}
 						onCompositionSelected={onClose}

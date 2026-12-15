@@ -5,7 +5,7 @@ slug: /sdk/canvas
 crumb: '@remotion/sdk'
 ---
 
-# &lt;Canvas&gt;<AvailableFrom v="4.0.527" />
+# &lt;Canvas&gt;
 
 Turns the [`<Player>`](/docs/player/player) rendered inside it into an editing surface: it registers the timeline tracks of the composition and overlays selection outlines that can be dragged to move elements.
 
@@ -69,7 +69,7 @@ What the pointer does on the composition. Default: `'select'`.
 
 Clicking empty canvas space or pressing Escape while the overlay is focused clears selection. Shift-click selects a range; Command-click or Ctrl-click toggles an item.
 
-### onChangeCommitted?<AvailableFrom v="4.0.550" />
+### onChangeCommitted?
 
 Enables moving elements on the canvas. Dragging a selected outline moves each movable selected element; the arrow keys nudge the selection by one pixel, ten with Shift, while the overlay is focused. Shift locks a drag to the dominant axis. The moved elements snap to the edges and the center of the composition, unless Command or Ctrl is held.
 
@@ -93,9 +93,9 @@ export const onChangeCommitted = async (changes: readonly EditorSequencePropChan
 
 Elements can be moved when they expose a `style.translate` field in their [`controls`](/docs/sdk/create-editor-controller#sequencecontrols) and their source node is registered with [`setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths). Without the callback, outlines can be selected but not moved.
 
-Since v4.0.541, dragging and nudging only use pixel translations. Elements with percentage coordinates or unsupported translation syntax remain selected and unchanged; supported elements in the same selection can still move.
+Dragging and nudging only use pixel translations. Elements with percentage coordinates or unsupported translation syntax remain selected and unchanged; supported elements in the same selection can still move.
 
-### getSequencePropStatuses?<AvailableFrom v="4.0.530" />
+### getSequencePropStatuses?
 
 A `EditorSequencePropStatusResolver` called with a `SequenceNodePathInfo` and the schema keys about to be edited, before a move starts. Return how those props are written in the source, as the `props` of [`getNodeProps()`](/docs/codemods/get-node-props) report them, or `null` if the source is unknown.
 

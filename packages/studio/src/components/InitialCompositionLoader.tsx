@@ -1,7 +1,18 @@
 import type React from 'react';
-import {useCallback, useContext, useEffect, useRef} from 'react';
+import {
+	useCallback,
+	useContext,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+} from 'react';
 import type {_InternalTypes} from 'remotion';
 import {Internals} from 'remotion';
+import {
+	getRuntimeErrors,
+	dismissRuntimeErrors,
+	subscribeToRuntimeErrors,
+} from '../error-overlay/runtime-error-store';
 import {getKeysToExpand} from '../helpers/create-folder-tree';
 import type {ExpandedFoldersState} from '../helpers/persist-open-folders';
 import {persistExpandedFolders} from '../helpers/persist-open-folders';
@@ -12,6 +23,7 @@ import {
 	getRoute,
 	pushUrl,
 } from '../helpers/url-state';
+import {useSyncExternalStore} from '../helpers/use-sync-external-store';
 import {
 	CompositionListContext,
 	compositionListRenderedRef,
@@ -102,6 +114,22 @@ export const InitialCompositionLoader: React.FC = () => {
 	const selectComposition = useSelectComposition();
 	const selectAsset = useSelectAsset();
 	const staticFiles = useStaticFiles();
+	const compositionId =
+		canvasContent?.type === 'composition' ? canvasContent.compositionId : null;
+	const errors = useSyncExternalStore(
+		subscribeToRuntimeErrors,
+		getRuntimeErrors,
+		getRuntimeErrors,
+	);
+	const previousSelection = useRef({compositionId, errors});
+	useLayoutEffect(() => {
+		const last = previousSelection.current;
+		previousSelection.current = {compositionId, errors};
+		if (last.compositionId !== null && last.compositionId !== compositionId) {
+			dismissRuntimeErrors(last.errors);
+		}
+	}, [compositionId, errors]);
+
 	const hasShownCanvasContent = useRef(
 		(() => {
 			try {

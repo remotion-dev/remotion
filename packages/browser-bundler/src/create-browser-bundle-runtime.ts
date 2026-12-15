@@ -2,19 +2,31 @@ import type {FC} from 'react';
 import {Internals} from 'remotion';
 import {createBrowserModuleScope} from './browser-module-scope';
 import {
+	createBrowserCompositionObserver,
+	type BrowserCompositionSelection,
+} from './create-browser-composition-observer';
+import {
 	browserBundleHmrBridgeName,
 	browserBundleHotUpdateName,
 	type BrowserBundleHotRuntime,
 } from './fast-refresh-bridge';
+import type {BrowserComposition} from './get-browser-composition';
 import {createBrowserHmrAssetManager} from './hmr-assets';
 import type {BrowserBundle} from './types';
 
 export type BrowserBundleRuntime = {
-	applyBundle: (bundle: BrowserBundle) => Promise<FC>;
+	applyBundle: (bundle: BrowserBundle) => Promise<void>;
+	selectComposition: (selection: BrowserCompositionSelection) => void;
 	dispose: () => void;
 };
 
-export const createBrowserBundleRuntime = (): BrowserBundleRuntime => {
+export const createBrowserBundleRuntime = ({
+	onCompositionChange,
+	onCompositionError,
+}: {
+	onCompositionChange: (composition: BrowserComposition) => void;
+	onCompositionError: (error: Error) => void;
+}): BrowserBundleRuntime => {
 	if (typeof document === 'undefined' || !document.body) {
 		throw new Error(
 			'createBrowserBundleRuntime() must be called in a browser.',
@@ -37,6 +49,9 @@ export const createBrowserBundleRuntime = (): BrowserBundleRuntime => {
 	let disposed = false;
 	let ownsComponentIdentityResolver = false;
 	let queue: Promise<void> = Promise.resolve();
+	let root: FC | null = null;
+	let observer: ReturnType<typeof createBrowserCompositionObserver> | null =
+		null;
 	const previousRequire = Object.getOwnPropertyDescriptor(
 		globalThis,
 		'require',
@@ -154,7 +169,8 @@ export const createBrowserBundleRuntime = (): BrowserBundleRuntime => {
 				} else {
 					const hot = getHotRuntime();
 					if (hot.getHash() === update.hash) {
-						return scope.getRoot();
+						root = scope.getRoot();
+						return;
 					}
 
 					if (hot.getHash() !== update.previousHash) {
@@ -207,7 +223,7 @@ export const createBrowserBundleRuntime = (): BrowserBundleRuntime => {
 					);
 				}
 
-				return scope.getRoot();
+				root = scope.getRoot();
 			});
 			queue = run.then(
 				() => undefined,
@@ -215,12 +231,28 @@ export const createBrowserBundleRuntime = (): BrowserBundleRuntime => {
 			);
 			return run;
 		},
+		selectComposition: (selection) => {
+			if (disposed) {
+				throw new Error('The browser bundle runtime was disposed.');
+			}
+
+			if (root === null) {
+				throw new Error('Apply a bundle before selecting a composition.');
+			}
+
+			observer ??= createBrowserCompositionObserver({
+				onChange: onCompositionChange,
+				onError: onCompositionError,
+			});
+			observer.update({...selection, root});
+		},
 		dispose: () => {
 			if (disposed) {
 				return;
 			}
 
 			disposed = true;
+			observer?.dispose();
 			if (ownsComponentIdentityResolver) {
 				Internals.setComponentIdentityResolver(null);
 			}

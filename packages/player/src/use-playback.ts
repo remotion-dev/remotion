@@ -10,6 +10,9 @@ import {useIsBackgrounded} from './is-backgrounded.js';
 import {setGlobalTimeAnchor} from './set-global-time-anchor.js';
 import {type UsePlayerMethods, usePlayerMethods} from './use-player-methods.js';
 
+const rafTimestampToleranceMs = 0.25;
+const maxRefreshIntervalMs = 50;
+
 const shouldForceAnchorChange = (newState: RemotionAudioContextState) => {
 	if (newState === 'closed') {
 		return false;
@@ -40,11 +43,42 @@ const shouldForceAnchorChange = (newState: RemotionAudioContextState) => {
 type PlaybackClock = {
 	compositionId: string;
 	startedTime: number;
-	framesAdvanced: number;
+	lastRefreshTime: number | null;
+	elapsedFramesAtLastAdvance: number;
 	frame: number;
 	seekRevision: number | null;
 	fps: number;
 	playbackRate: number;
+};
+
+const getElapsedFrames = (clock: PlaybackClock, refreshTime: number | null) => {
+	const now = performance.now();
+	const frameDuration = 1000 / clock.fps / Math.abs(clock.playbackRate);
+	const previous = clock.elapsedFramesAtLastAdvance;
+	if (refreshTime === null) {
+		return Math.max(previous, (now - clock.startedTime) / frameDuration);
+	}
+
+	// Callback lateness is measured in display refreshes, independent of playback speed.
+	const previousRefresh = clock.lastRefreshTime;
+	clock.lastRefreshTime = refreshTime;
+	const refreshInterval =
+		previousRefresh === null || refreshTime <= previousRefresh
+			? 1000 / 60
+			: Math.min(refreshTime - previousRefresh, maxRefreshIntervalMs);
+	if (now - refreshTime >= refreshInterval) {
+		return Math.max(previous, (now - clock.startedTime) / frameDuration);
+	}
+
+	const elapsed = Math.max(
+		previous,
+		(refreshTime - clock.startedTime) / frameDuration,
+	);
+	// A rounded refresh timestamp can land on either side of a frame boundary.
+	// Keep a steady cadence while it agrees with the measured elapsed time.
+	const tolerance = rafTimestampToleranceMs / frameDuration;
+	const onCadence = previous + Math.round(elapsed - previous);
+	return Math.abs(elapsed - onCadence) <= tolerance ? onCadence : elapsed;
 };
 
 export const usePlayback = ({
@@ -128,15 +162,14 @@ export const usePlayback = ({
 			) {
 				const actualFirstFrame = inFrame ?? 0;
 				const actualLastFrame = outFrame ?? durationInFrames - 1;
-				const elapsed = performance.now() - clock.startedTime;
+				const elapsedFrames = getElapsedFrames(clock, null);
 				const {nextFrame, hasEnded} = calculateNextFrame({
-					time: elapsed,
+					elapsedFrames,
 					currentFrame: clock.frame,
 					playbackSpeed: playbackRate,
-					fps,
 					actualFirstFrame,
 					actualLastFrame,
-					framesAdvanced: clock.framesAdvanced,
+					previousElapsedFrames: clock.elapsedFramesAtLastAdvance,
 					shouldLoop: loop,
 				});
 				absoluteFrame =
@@ -146,8 +179,9 @@ export const usePlayback = ({
 							: actualFirstFrame
 						: nextFrame;
 				if (preserveFraction && !hasEnded) {
-					const elapsedFrames = (elapsed * playbackRate) / (1000 / fps);
-					absoluteFrame += elapsedFrames - Math.trunc(elapsedFrames);
+					absoluteFrame +=
+						(elapsedFrames - Math.floor(elapsedFrames)) *
+						Math.sign(playbackRate);
 				}
 			}
 
@@ -362,7 +396,8 @@ export const usePlayback = ({
 			? {
 					compositionId,
 					startedTime: performance.now(),
-					framesAdvanced: 0,
+					lastRefreshTime: null,
+					elapsedFramesAtLastAdvance: 0,
 					frame: getCurrentFrame(),
 					seekRevision: seek?.revision.current ?? null,
 					fps,
@@ -416,7 +451,7 @@ export const usePlayback = ({
 			unsubscribeBuffering = null;
 		};
 
-		const callback = () => {
+		const callback = (refreshTime: number | null = null) => {
 			reqAnimFrameCall = null;
 			if (hasBeenStopped || waitingSince !== null) {
 				return;
@@ -436,7 +471,7 @@ export const usePlayback = ({
 				sharedAudioContext?.resume?.();
 			}
 
-			const time = performance.now() - clock.startedTime;
+			const elapsedFrames = getElapsedFrames(clock, refreshTime);
 			const actualLastFrame = outFrame ?? durationInFrames - 1;
 			const actualFirstFrame = inFrame ?? 0;
 
@@ -458,17 +493,18 @@ export const usePlayback = ({
 			// React may not have committed the previous playback update yet.
 			const currentFrame = clock.frame;
 			const {nextFrame, framesToAdvance, hasEnded} = calculateNextFrame({
-				time,
+				elapsedFrames,
 				currentFrame,
 				playbackSpeed: playbackRate,
-				fps,
 				actualFirstFrame,
 				actualLastFrame,
-				framesAdvanced: clock.framesAdvanced,
+				previousElapsedFrames: clock.elapsedFramesAtLastAdvance,
 				shouldLoop: loop,
 			});
 
-			clock.framesAdvanced += framesToAdvance;
+			if (framesToAdvance !== 0) {
+				clock.elapsedFramesAtLastAdvance = elapsedFrames;
+			}
 
 			// A late callback can skip the endpoint. Hold that exact frame on end.
 			const frameToDisplay =
@@ -582,7 +618,7 @@ export const usePlayback = ({
 
 		const unsubscribeSeek = seek?.subscribe(() => {
 			clock.startedTime = performance.now();
-			clock.framesAdvanced = 0;
+			clock.elapsedFramesAtLastAdvance = 0;
 			if (waitingSince !== null) {
 				waitingSince = clock.startedTime;
 			}

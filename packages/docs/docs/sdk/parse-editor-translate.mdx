@@ -1,0 +1,47 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-parse-editor-translate.png
+title: parseEditorTranslate()
+crumb: '@remotion/sdk'
+---
+
+# parseEditorTranslate()
+
+Parses a value of the CSS [`translate`](https://developer.mozilla.org/en-US/docs/Web/CSS/translate) property into pixel coordinates. It is the inverse of [`serializeEditorTranslate()`](/docs/sdk/serialize-editor-translate).
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="read-position.ts"
+// @moduleResolution: bundler
+import {parseEditorTranslate} from '@remotion/sdk';
+
+const [x, y, z] = parseEditorTranslate('120px 40.5px');
+console.log(x, y, z); // 120 40.5 null
+```
+
+## Parameter
+
+### value
+
+A string such as `'120px 40px'` or `'120px 40px 10px'`. A missing second coordinate is read as `0`, and `0` may be written without a unit.
+
+## Return value
+
+A `ParsedTranslate` tuple `[x, y, z]` in pixels. `z` is `null` if the value has no third coordinate.
+
+Values containing percentages and values that cannot be parsed return `[0, 0, null]`. Use [`parseEditorTranslateWithUnits()`](/docs/sdk/parse-editor-translate-with-units) to tell them apart.
+
+Floating point noise such as `10.020000000000001` is removed from the coordinates.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`serializeEditorTranslate()`](/docs/sdk/serialize-editor-translate)
+- [`parseEditorTranslateWithUnits()`](/docs/sdk/parse-editor-translate-with-units)
+- [Editing properties](/docs/sdk/editing-properties)

@@ -55,6 +55,7 @@ const makeSequence = ({
 	parent,
 	postmountDisplay: null,
 	premountDisplay: null,
+	marker: null,
 	refForOutline: null,
 	showInTimeline: true,
 	timelineOrder: null,

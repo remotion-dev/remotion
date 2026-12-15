@@ -131,7 +131,7 @@ export const settingsCatalog = {
 		section: 'Development',
 		name: 'Experimental new layout',
 		description:
-			'Use a title bar with composition tabs and a sidebar with icons. Changing this setting reloads the page.',
+			'Show sidebar controls and canvas tabs in the menu bar. Changing this setting reloads the page.',
 		keywords: 'interface navigation sidebar appearance',
 		documentation: null,
 	},

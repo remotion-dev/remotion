@@ -4,7 +4,7 @@ title: createBrowserBundleRuntime()
 crumb: '@remotion/browser-bundler'
 ---
 
-# createBrowserBundleRuntime()<AvailableFrom v="4.0.527" />
+# createBrowserBundleRuntime()
 
 Load a virtual Remotion project once and apply later edits through Rspack hot updates and React Fast Refresh. Import it from `@remotion/browser-bundler/runtime`.
 
@@ -44,21 +44,16 @@ declare const bundle: BrowserBundle;
 declare const updatePlayer: (composition: BrowserComposition) => void;
 declare const showError: (error: Error) => void;
 // ---cut---
-import {
-  createBrowserBundleRuntime,
-  createBrowserCompositionObserver,
-} from '@remotion/browser-bundler/runtime';
+import {createBrowserBundleRuntime} from '@remotion/browser-bundler/runtime';
 
-const runtime = createBrowserBundleRuntime();
-const observer = createBrowserCompositionObserver({
-  onChange: updatePlayer,
-  onError: showError,
+const runtime = createBrowserBundleRuntime({
+  onCompositionChange: updatePlayer,
+  onCompositionError: showError,
 });
 
 export const applyBundle = async (bundle: BrowserBundle) => {
-  const root = await runtime.applyBundle(bundle);
-  observer.update({
-    root,
+  await runtime.applyBundle(bundle);
+  runtime.selectComposition({
     compositionId: 'HelloWorld',
     inputProps: {},
   });
@@ -67,11 +62,48 @@ export const applyBundle = async (bundle: BrowserBundle) => {
 await applyBundle(bundle);
 ```
 
-The returned root registers compositions; it is not the video component for the Player. [`createBrowserCompositionObserver()`](/docs/browser-bundler/create-browser-composition-observer) keeps the registration tree mounted and supplies the selected component and metadata to your Player.
+`updatePlayer()` receives the component and the metadata of the selected composition and passes them to a [`<Player>`](/docs/player/player):
 
-Calling [`getBrowserComposition()`](/docs/browser-bundler/get-browser-composition) again for every edit creates fresh component wrappers and does not preserve that tree.
+```tsx twoslash title="Rendering the composition"
+// @moduleResolution: bundler
+declare const container: HTMLDivElement;
+// ---cut---
+import type {BrowserComposition} from '@remotion/browser-bundler/runtime';
+import {Player} from '@remotion/player';
+import {createRoot} from 'react-dom/client';
 
-## Source locations<AvailableFrom v="4.0.529" />
+const preview = createRoot(container);
+
+export const updatePlayer = (composition: BrowserComposition) => {
+  preview.render(
+    <Player
+      component={composition.component}
+      inputProps={composition.props}
+      compositionWidth={composition.width}
+      compositionHeight={composition.height}
+      fps={composition.fps}
+      durationInFrames={composition.durationInFrames}
+      controls
+    />,
+  );
+};
+```
+
+## Options
+
+### onCompositionChange
+
+Receives a [`BrowserComposition`](/docs/browser-bundler/get-browser-composition#return-value) after [`selectComposition()`](#selectcomposition) resolved a composition. It can run again when the composition or its input props change, including during Fast Refresh.
+
+The result contains the registered video component, merged and calculated props, dimensions, frame rate, and duration. The component wrapper remains stable while the composition stays registered. Selecting a different composition can reset video state.
+
+### onCompositionError
+
+Receives an `Error` for registration failures, a missing composition, or failed or invalid [`calculateMetadata()`](/docs/calculate-metadata) results. A later `selectComposition()` call can recover from these errors.
+
+Keep the previous Player visible while displaying the error. The runtime does not render an error UI.
+
+## Source locations
 
 Development bundles record the file, line and column of every JSX element. The runtime forwards this location to Remotion's built-in elements and to components wrapped with [`Interactive.create()`](/docs/interactive-create) when the bundle renders them. Rendering the composition with [`<Canvas>`](/docs/sdk/canvas) exposes the location of each mounted sequence through [`getEditorSequenceSourceLocation()`](/docs/sdk/get-editor-sequence-source-location), so an editor can map a track to its source node.
 
@@ -83,25 +115,47 @@ A `BrowserBundleRuntime` with the following methods. Use one runtime per preview
 
 ### applyBundle()
 
-Accepts a complete [`BrowserBundle`](/docs/browser-bundler/create-browser-bundler#browserbundle) and returns a `Promise<React.FC>` containing its registered root.
+Accepts a complete [`BrowserBundle`](/docs/browser-bundler/create-browser-bundler#browserbundle) and returns a `Promise<void>` that resolves once the bundle is applied.
 
 The first call evaluates the full bundle. Later calls apply Rspack's hot-update assets to the existing module graph and run React Fast Refresh. Compatible component edits preserve React state; changing hook signatures or component types can reset the affected component.
 
-For each hot update, the runtime dispatches a `remotion-react-refresh-started` event on `window` immediately before React Fast Refresh runs, and a `remotion-react-refresh-finished` event afterwards if React refreshed any components (from v4.0.530). A [`<Canvas>`](/docs/sdk/canvas) in the preview document uses the started event to commit [queued node-path remappings](/docs/sdk/create-editor-controller#queuesequencenodepathremappings) in the same task as the refreshed tree.
+For each hot update, the runtime dispatches a `remotion-react-refresh-started` event on `window` immediately before React Fast Refresh runs, and a `remotion-react-refresh-finished` event afterwards if React refreshed any components. A [`<Canvas>`](/docs/sdk/canvas) in the preview document uses the started event to commit [queued node-path remappings](/docs/sdk/create-editor-controller#queuesequencenodepathremappings) in the same task as the refreshed tree.
 
 Calls are serialized. Apply every successfully compiled bundle in order, even when newer edits are pending. Skipping compiled updates breaks the hot-update chain and rejects the promise.
 
 Compilation errors do not produce a bundle to apply. Keep the previous preview visible while showing diagnostics, then apply the next successful build.
 
+### selectComposition()
+
+Selects a composition of the applied bundle and starts asynchronous registration and metadata resolution. Returns `void`; results arrive through [`onCompositionChange`](#oncompositionchange) or [`onCompositionError`](#oncompositionerror).
+
+Call it after each successful `applyBundle()`. The runtime keeps the registration tree of the project mounted between calls, which a new [`getBrowserComposition()`](/docs/browser-bundler/get-browser-composition) call for every edit does not.
+
+Pass an object with these fields:
+
+#### compositionId
+
+The exact `id` of the registered [`<Composition>`](/docs/composition).
+
+#### inputProps
+
+A required `Record<string, unknown>`. Pass `{}` to use the composition's defaults. Input props override default props before [`calculateMetadata()`](/docs/calculate-metadata) runs.
+
+Changing the selection cancels superseded metadata work and ignores its eventual result. This does not permit skipping compiled Fast Refresh bundles: apply those in compilation order.
+
+Providers around `<Composition>` are used for registration only; providers needed during playback belong inside the video component or around the Player.
+
 ### dispose()
 
-Release the runtime's hot-update assets and document-level bindings. Further `applyBundle()` calls reject. Unmount the preview's React roots and dispose its compiler separately.
+Release the runtime's hot-update assets and document-level bindings, and unmount the registration tree. Further `applyBundle()` and `selectComposition()` calls fail. Unmount the preview's React roots and dispose its compiler separately.
 
 Disposal does not undo arbitrary side effects from evaluated project code. Use a new preview document when replacing an entire compiler session or project.
 
 ## Errors
 
 `createBrowserBundleRuntime()` throws synchronously if it is not called in a browser document or if another runtime already uses the preview document.
+
+`selectComposition()` throws if no bundle was applied yet.
 
 `applyBundle()` rejects if Fast Refresh was not enabled, the preview renderer does not support it, an update is missing or out of order, the compiler session changes, or evaluation or hot application fails.
 
@@ -115,5 +169,5 @@ The experimental workflow has only been tested in Chrome.
 
 - [Browser bundler overview](/docs/browser-bundler)
 - [`createBrowserBundler()`](/docs/browser-bundler/create-browser-bundler)
-- [`createBrowserCompositionObserver()`](/docs/browser-bundler/create-browser-composition-observer)
+- [`getBrowserComposition()`](/docs/browser-bundler/get-browser-composition)
 - [`loadBrowserBundle()`](/docs/browser-bundler/load-browser-bundle)

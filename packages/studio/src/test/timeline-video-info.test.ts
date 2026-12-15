@@ -314,6 +314,7 @@ test('filmstrips and waveform peaks follow nested sequence rates and trims', () 
 		parent: null,
 		postmountDisplay: null,
 		premountDisplay: null,
+		marker: null,
 		refForOutline: null,
 		sequencePlaybackRate: 1.5,
 		showInTimeline: true,
@@ -343,6 +344,7 @@ test('filmstrips and waveform peaks follow nested sequence rates and trims', () 
 		playbackRate: 0.5,
 		mediaFrameAtSequenceZero: 5,
 		startMediaFrom: 5,
+		loopVolumeCurveBehavior: 'repeat',
 		frozenMediaFrame: null,
 		muted: false,
 	};

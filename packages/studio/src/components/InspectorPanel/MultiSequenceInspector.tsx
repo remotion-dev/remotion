@@ -26,6 +26,7 @@ import {
 	TimelineRowLayoutContext,
 } from '../Timeline/TimelineRowLayoutContext';
 import type {TimelineSelection} from '../Timeline/TimelineSelection';
+import {getTrackVolumeKeyframeRanges} from '../Timeline/volume-callback-keyframes';
 import {CollapsibleInspectorSection} from './CollapsibleInspectorSection';
 import {
 	InspectorMessage,
@@ -127,6 +128,7 @@ export const MultiSequenceInspector: React.FC<{
 			result.push({
 				nodePath: track.nodePathInfo.sequenceSubscriptionKey,
 				controls: track.sequence.controls,
+				volumeKeyframeRanges: getTrackVolumeKeyframeRanges(track.sequence),
 			});
 		}
 

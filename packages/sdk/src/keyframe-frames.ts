@@ -1,4 +1,5 @@
 import type {CanUpdateSequencePropStatus} from 'remotion';
+import type {VolumeKeyframeRanges} from './volume-keyframe-ranges';
 
 export const getKeyframePlaybackRate = (
 	propStatus: CanUpdateSequencePropStatus | null | undefined,
@@ -119,6 +120,35 @@ export const getTimelineKeyframes = (
 	}
 
 	const {keyframes} = propStatus;
+	// Callback keyframes follow the clock of the mounted media, which may
+	// repeat or be clipped. Place each keyframe once per visible clock segment.
+	if ('volumeKeyframeRanges' in propStatus) {
+		return (propStatus.volumeKeyframeRanges as VolumeKeyframeRanges)().flatMap(
+			(segment, clockSegment) =>
+				keyframes.flatMap((point, sourceIndex) => {
+					const projectedFrame =
+						segment.rate === 0
+							? point.frame === segment.source
+								? segment.from
+								: NaN
+							: segment.from + (point.frame - segment.source) / segment.rate;
+					const epsilon = Math.min(
+						Number.EPSILON *
+							Math.max(1, Math.abs(segment.from), Math.abs(projectedFrame)) *
+							4,
+						(segment.end - segment.from) / 2,
+					);
+					const frame =
+						Math.abs(projectedFrame - segment.from) <= epsilon
+							? segment.from
+							: projectedFrame;
+					return frame >= segment.from && frame + epsilon < segment.end
+						? [{frame, value: point.value, clockSegment, sourceIndex}]
+						: [];
+				}),
+		);
+	}
+
 	const playbackRate = getKeyframePlaybackRate(
 		propStatus,
 		keyframePlaybackRate,

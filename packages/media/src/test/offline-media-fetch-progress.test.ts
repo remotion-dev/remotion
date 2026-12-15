@@ -143,80 +143,84 @@ test('clears active wait immediately when sink is disposed mid-stream', async ()
 	await reader.cancel();
 });
 
-test('scopes progress suspension to render handles waiting on the same source', async () => {
-	vi.useFakeTimers();
-	const resumedHandles: number[] = [];
-	const suspendedHandles: number[] = [];
-	vi.spyOn(Internals, 'suspendDelayRenderTimeout').mockImplementation(
-		(_scope, handle) => {
-			suspendedHandles.push(handle);
-			return () => {
-				resumedHandles.push(handle);
-			};
-		},
-	);
+test.each([false, true])(
+	'scopes progress suspension to render handles waiting on the same source (sparse: %s)',
+	async (isSparseFrameRender) => {
+		vi.useFakeTimers();
+		const resumedHandles: number[] = [];
+		const suspendedHandles: number[] = [];
+		vi.spyOn(Internals, 'suspendDelayRenderTimeout').mockImplementation(
+			(_scope, handle) => {
+				suspendedHandles.push(handle);
+				return () => {
+					resumedHandles.push(handle);
+				};
+			},
+		);
 
-	const controllers = new Map<
-		string,
-		ReadableStreamDefaultController<Uint8Array>
-	>();
-	vi.stubGlobal(
-		'fetch',
-		vi.fn((url: Parameters<typeof fetch>[0]) => {
-			const src = String(url);
-			const body = new ReadableStream<Uint8Array>({
-				start(controller) {
-					controllers.set(src, controller);
-					controller.enqueue(new Uint8Array([1]));
-				},
-			});
-			return Promise.resolve(new Response(body, {status: 206}));
-		}),
-	);
+		const controllers = new Map<
+			string,
+			ReadableStreamDefaultController<Uint8Array>
+		>();
+		vi.stubGlobal(
+			'fetch',
+			vi.fn((url: Parameters<typeof fetch>[0]) => {
+				const src = String(url);
+				const body = new ReadableStream<Uint8Array>({
+					start(controller) {
+						controllers.set(src, controller);
+						controller.enqueue(new Uint8Array([1]));
+					},
+				});
+				return Promise.resolve(new Response(body, {status: 206}));
+			}),
+		);
 
-	const mediaCache = makeMediaCache();
-	const scope = {} as Parameters<typeof mediaCache.trackRenderHandle>[0];
-	const stopA = mediaCache.trackRenderHandle(
-		scope,
-		1,
-		'https://example.com/a.mp4',
-	);
-	const stopB = mediaCache.trackRenderHandle(
-		scope,
-		2,
-		'https://example.com/b.mp4',
-	);
+		const mediaCache = makeMediaCache(isSparseFrameRender);
+		expect(mediaCache.isSparseFrameRender).toBe(isSparseFrameRender);
+		const scope = {} as Parameters<typeof mediaCache.trackRenderHandle>[0];
+		const stopA = mediaCache.trackRenderHandle(
+			scope,
+			1,
+			'https://example.com/a.mp4',
+		);
+		const stopB = mediaCache.trackRenderHandle(
+			scope,
+			2,
+			'https://example.com/b.mp4',
+		);
 
-	const leaseA = mediaCache.sinkManager.acquireSink({
-		src: 'https://example.com/a.mp4',
-		logLevel: 'error',
-		credentials: undefined,
-		requestInit: undefined,
-		maxCacheSize: Infinity,
-	});
-	const leaseB = mediaCache.sinkManager.acquireSink({
-		src: 'https://example.com/b.mp4',
-		logLevel: 'error',
-		credentials: undefined,
-		requestInit: undefined,
-		maxCacheSize: Infinity,
-	});
+		const leaseA = mediaCache.sinkManager.acquireSink({
+			src: 'https://example.com/a.mp4',
+			logLevel: 'error',
+			credentials: undefined,
+			requestInit: undefined,
+			maxCacheSize: Infinity,
+		});
+		const leaseB = mediaCache.sinkManager.acquireSink({
+			src: 'https://example.com/b.mp4',
+			logLevel: 'error',
+			credentials: undefined,
+			requestInit: undefined,
+			maxCacheSize: Infinity,
+		});
 
-	await vi.advanceTimersByTimeAsync(0);
-	expect(suspendedHandles).toEqual([1, 2]);
-	expect(resumedHandles).toEqual([]);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(suspendedHandles).toEqual([1, 2]);
+		expect(resumedHandles).toEqual([]);
 
-	// Keep A making progress past 5s while B stalls
-	await vi.advanceTimersByTimeAsync(3000);
-	controllers.get('https://example.com/a.mp4')?.enqueue(new Uint8Array([2]));
-	await vi.advanceTimersByTimeAsync(2500);
+		// Keep A making progress past 5s while B stalls
+		await vi.advanceTimersByTimeAsync(3000);
+		controllers.get('https://example.com/a.mp4')?.enqueue(new Uint8Array([2]));
+		await vi.advanceTimersByTimeAsync(2500);
 
-	// B's handle should resume after 5s of no bytes, while A stays suspended
-	expect(resumedHandles).toEqual([2]);
+		// B's handle should resume after 5s of no bytes, while A stays suspended
+		expect(resumedHandles).toEqual([2]);
 
-	stopA();
-	stopB();
-	leaseA[Symbol.dispose]();
-	leaseB[Symbol.dispose]();
-	mediaCache.dispose('error');
-});
+		stopA();
+		stopB();
+		leaseA[Symbol.dispose]();
+		leaseB[Symbol.dispose]();
+		mediaCache.dispose('error');
+	},
+);

@@ -136,8 +136,8 @@ const mockPlaybackClock = () => {
 		setTime: (time: number) => {
 			now = time;
 		},
-		tick: (time: number) => {
-			now = time;
+		tick: (time: number, callbackTime = time) => {
+			now = callbackTime;
 			const pending = [...rafs.values()];
 			rafs.clear();
 			for (const callback of pending) {
@@ -200,6 +200,117 @@ const PlaybackComposition = () => {
 		</>
 	);
 };
+
+test.each([1, 2])(
+	'Playback at rate %p follows rounded RAF timestamps and catches up after a stall',
+	(playbackRate) => {
+		const clock = mockPlaybackClock();
+		const player = createRef<PlayerRef>();
+		try {
+			const view = render(
+				<Player
+					ref={player}
+					component={PlaybackComposition}
+					durationInFrames={2000}
+					compositionWidth={320}
+					compositionHeight={180}
+					fps={60}
+					playbackRate={playbackRate}
+					initiallyMuted
+					numberOfSharedAudioTags={0}
+				/>,
+			);
+			clock.setTime(0.5);
+			act(() => player.current!.play());
+			// A fresh anchor can postdate the display timestamp of its first RAF.
+			act(() => clock.tick(0, 0.8));
+			expect(player.current!.getCurrentFrame()).toBe(0);
+			for (let i = 1; i <= 600; i++) {
+				const timestamp = Math.round((i * 10000) / 60) / 10;
+				const delay = playbackRate === 1 ? (i % 2 ? 0.8 : 0.2) : i % 2 ? 7 : 9;
+				act(() => clock.tick(timestamp, timestamp + delay));
+				expect(player.current!.getCurrentFrame()).toBe(i * playbackRate - 1);
+				expect(view.getByText(`Frame ${i * playbackRate - 1}`)).toBeTruthy();
+			}
+
+			act(() => clock.tick(10016.7, 10250.8));
+			expect(player.current!.getCurrentFrame()).toBe(615 * playbackRate);
+
+			clock.setTime(10300);
+			act(() => player.current!.seekTo(0));
+			for (let i = 1; i <= 60; i++) {
+				const timestamp = 10300 + Math.round((i * 10000) / 60) / 10;
+				act(() => clock.tick(timestamp, timestamp + 0.4));
+				expect(player.current!.getCurrentFrame()).toBe(i * playbackRate);
+			}
+
+			expect(view.getByText(`Frame ${60 * playbackRate}`)).toBeTruthy();
+		} finally {
+			cleanup();
+			clock.restore();
+		}
+	},
+);
+
+test.each([1, -1])(
+	'Playback at rate %p does not reverse when a timer is followed by an older RAF timestamp',
+	(playbackRate) => {
+		const clock = mockPlaybackClock();
+		const player = createRef<PlayerRef>();
+		try {
+			const view = render(
+				<Player
+					ref={player}
+					component={PlaybackComposition}
+					durationInFrames={2000}
+					initialFrame={1000}
+					compositionWidth={320}
+					compositionHeight={180}
+					fps={60}
+					playbackRate={playbackRate}
+					initiallyMuted
+					numberOfSharedAudioTags={0}
+				/>,
+			);
+			clock.setTime(0.5);
+			act(() => player.current!.play());
+			act(() => clock.tick(1000, 1000.8));
+			act(() => clock.setVisibility('hidden'));
+			act(() => clock.runTimeouts(1017.5));
+			const expectedFrame = 1000 + 61 * playbackRate;
+			expect(player.current!.getCurrentFrame()).toBe(expectedFrame);
+
+			clock.setTime(1017.6);
+			act(() => clock.setVisibility('visible'));
+			act(() => clock.tick((61 * 1000) / 60, 1017.7));
+			expect(player.current!.getCurrentFrame()).toBe(expectedFrame);
+			expect(view.getByText(`Frame ${expectedFrame}`)).toBeTruthy();
+
+			// A seek starts a new anchor, not a continuation of the elapsed bound.
+			act(() => player.current!.seekTo(500));
+			act(() => clock.tick(1035));
+			expect(player.current!.getCurrentFrame()).toBe(500 + playbackRate);
+			expect(view.getByText(`Frame ${500 + playbackRate}`)).toBeTruthy();
+
+			// Buffering shifts the anchor but preserves elapsed sub-frame time.
+			clock.setTime(1035.2);
+			fireEvent.click(view.getByRole('button', {name: 'Start buffering'}));
+			clock.setTime(2035.2);
+			fireEvent.click(
+				view.getByRole('button', {name: 'Resume after buffering'}),
+			);
+			act(() => clock.tick((122 * 1000) / 60, 2035.5));
+			expect(player.current!.getCurrentFrame()).toBe(500 + playbackRate);
+			act(() => clock.tick(2052));
+			expect(player.current!.getCurrentFrame()).toBe(500 + 2 * playbackRate);
+			expect(view.getByText(`Frame ${500 + 2 * playbackRate}`)).toBeTruthy();
+			expect(player.current!.isPlaying()).toBe(true);
+		} finally {
+			cleanup();
+			clock.restore();
+		}
+	},
+);
 
 test('Seeking from browser media controls during playback counts elapsed time from the latest seek, including same-frame seeks', () => {
 	const clock = mockPlaybackClock();
@@ -324,7 +435,7 @@ test('Buffering before a delayed endpoint callback holds playback and resumes fr
 		act(() => clock.tick(1034));
 		expect(view.getByText('Frame 29')).toBeTruthy();
 		expect(player.current!.isPlaying()).toBe(true);
-		act(() => clock.tick(1067));
+		act(() => clock.tick(1040, 1290));
 		expect(view.getByText('Frame 29')).toBeTruthy();
 		expect(player.current!.isPlaying()).toBe(false);
 		expect(ended).toHaveBeenCalledTimes(1);

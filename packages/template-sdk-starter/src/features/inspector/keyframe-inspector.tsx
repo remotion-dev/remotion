@@ -17,7 +17,6 @@ import { getFieldLabel } from "./schemas";
 import { formatNumber } from "./values";
 import { useEditor } from "../editor/editor-context";
 import { PropFieldEditor } from "./layer-inspector";
-import { FieldRow, TextField } from "./fields";
 
 export const KeyframeInspector: React.FC<{
   readonly items: readonly KeyframeSelectionItem[];
@@ -57,17 +56,6 @@ export const KeyframeInspector: React.FC<{
     (candidate) => candidate.frame === sourceFrame,
   );
   const single = items.length === 1 && easingCount === 0;
-  const rawTransform =
-    prop &&
-    keyframe &&
-    typeof keyframe.value === "string" &&
-    ((prop.field.type === "rotation-css" &&
-      !/^[+-]?(?:\d+\.?\d*|\.\d+)deg$/.test(keyframe.value)) ||
-      (prop.field.type === "translate" &&
-        !/^[+-]?(?:\d+\.?\d*|\.\d+)px(?:\s+[+-]?(?:\d+\.?\d*|\.\d+)px)?$/.test(
-          keyframe.value,
-        )));
-
   return (
     <div className="flex flex-col gap-4 p-3">
       <div className="flex flex-col gap-1">
@@ -104,44 +92,33 @@ export const KeyframeInspector: React.FC<{
       </div>
       {single ? (
         prop && keyframe && prop.field.type !== "hidden" ? (
-          rawTransform ? (
-            <FieldRow label={getFieldLabel(prop.key, prop.field)}>
-              <TextField
-                key={editorRevision}
-                ariaLabel={getFieldLabel(prop.key, prop.field)}
-                value={String(keyframe.value)}
-                onCommit={(value) => void commit(value)}
-              />
-            </FieldRow>
-          ) : (
-            <PropFieldEditor
-              key={editorRevision}
-              fieldKey={prop.key}
-              field={prop.field}
-              codeValue={keyframe.value}
-              badge={null}
-              keyframe={undefined}
-              onCommit={(value) => void commit(value)}
-              onPreview={(values) => {
-                const change = getEditorKeyframeValueChange({
-                  nodePathInfo: prop.layer.nodePathInfo,
-                  track: prop.layer.track,
-                  schema: prop.schema,
-                  key: prop.key,
-                  propStatus: prop.propStatus,
-                  frame: item.frame,
-                  value: values[prop.key],
-                });
-                if (!change) {
-                  cancel();
-                  return;
-                }
-                previewRef.current = change;
-                actions.previewKeyframeChanges([change]);
-              }}
-              onCancelPreview={cancel}
-            />
-          )
+          <PropFieldEditor
+            key={editorRevision}
+            fieldKey={prop.key}
+            field={prop.field}
+            codeValue={keyframe.value}
+            badge={null}
+            keyframe={undefined}
+            onCommit={(value) => void commit(value)}
+            onPreview={(values) => {
+              const change = getEditorKeyframeValueChange({
+                nodePathInfo: prop.layer.nodePathInfo,
+                track: prop.layer.track,
+                schema: prop.schema,
+                key: prop.key,
+                propStatus: prop.propStatus,
+                frame: item.frame,
+                value: values[prop.key],
+              });
+              if (!change) {
+                cancel();
+                return;
+              }
+              previewRef.current = change;
+              actions.previewKeyframeChanges([change]);
+            }}
+            onCancelPreview={cancel}
+          />
         ) : (
           <p className="text-muted-foreground text-[11px]">
             The selected keyframe is no longer in the source.

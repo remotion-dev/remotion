@@ -64,13 +64,13 @@
 .code {
 	flex: 1;
 	min-width: 0;
-	padding: 2px 0;
+	padding: 4px 0;
 	border: 0;
 	background: transparent;
 	color: var(--ifm-font-color-base);
 	font-family: var(--ifm-font-family-monospace);
 	font-size: 0.8125rem;
-	line-height: 1.5;
+	line-height: 20px;
 	overflow-wrap: anywhere;
 	white-space: pre-wrap;
 }

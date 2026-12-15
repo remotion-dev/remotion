@@ -1,49 +1,14 @@
-import React, {useCallback, useContext} from 'react';
-import {LIGHT_TEXT, WHITE, WHITE_ALPHA_06} from '../../helpers/colors';
-import {
-	FOCUS_VISIBLE_ONLY_CLASS_NAME,
-	HOVERABLE_CLASS_NAME,
-	hoverableStyle,
-} from '../../helpers/hoverable';
+import React, {useCallback} from 'react';
+import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../../helpers/hoverable';
 import {getStudioExperimentalNewLayout} from '../../helpers/studio-runtime-config';
-import {areKeyboardShortcutsDisabled} from '../../helpers/use-keybinding';
-import {useKeyboardShortcutLabel} from '../../helpers/use-keyboard-shortcut-label';
 import {EllipsisIcon} from '../../icons/ellipsis';
-import {SearchIcon} from '../../icons/search';
-import {SetSelectedModalContext} from '../../state/modals';
 import {ActionTooltip} from '../ActionTooltip';
 import {ExplorerPanelHeader} from '../ExplorerPanelHeader';
 import type {ExplorerSidebarPanel} from '../ExplorerPanelRef';
-import {InlineAction, type RenderInlineAction} from '../InlineAction';
+import type {RenderInlineAction} from '../InlineAction';
 import {InlineDropdown} from '../InlineDropdown';
-import {KeyboardShortcutLabel} from '../KeyboardShortcutLabel';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
-
-const quickSwitcherTrigger: React.CSSProperties = {
-	borderRadius: 4,
-	padding: '4px 10px 4px 12px',
-	fontSize: 12,
-	cursor: 'default',
-	display: 'flex',
-	alignItems: 'center',
-	justifyContent: 'space-between',
-	border: 'none',
-	flex: 1,
-	appearance: 'none',
-	userSelect: 'none',
-	WebkitUserSelect: 'none',
-	...hoverableStyle({
-		idleBackground: WHITE_ALPHA_06,
-		hoverBackground: WHITE_ALPHA_06,
-		idleColor: LIGHT_TEXT,
-		hoverColor: WHITE,
-	}),
-};
-
-const shortcutLabel: React.CSSProperties = {
-	fontSize: 11,
-	opacity: 'var(--remotion-studio-explorer-shortcut-opacity)',
-};
+import {QuickSwitcherButton} from './QuickSwitcherButton';
 
 const ellipsisSvgProps: React.SVGProps<SVGSVGElement> = {
 	style: {
@@ -53,64 +18,19 @@ const ellipsisSvgProps: React.SVGProps<SVGSVGElement> = {
 
 export const ExplorerQuickSwitcherTrigger: React.FC<{
 	readonly mode: ExplorerSidebarPanel;
-	readonly tabIndex: number;
 	readonly getActions: () => ComboboxValue[];
-}> = ({mode, tabIndex, getActions}) => {
+}> = ({mode, getActions}) => {
 	const experimentalLayout = getStudioExperimentalNewLayout();
-	const {setSelectedModal} = useContext(SetSelectedModalContext);
-
-	const openQuickSwitcher = useCallback(() => {
-		setSelectedModal({
-			type: 'quick-switcher',
-			mode,
-			invocationTimestamp: Date.now(),
-			assetSelection: null,
-			compositionSelection: null,
-		});
-	}, [mode, setSelectedModal]);
 	const renderMoreActions: RenderInlineAction = useCallback((color) => {
 		return <EllipsisIcon svgProps={ellipsisSvgProps} fill={color} />;
 	}, []);
 	const moreActionsTitle =
 		mode === 'assets' ? 'More asset actions' : 'More composition actions';
-	const searchLabel = `Search ${mode}`;
-	const quickSwitcherShortcut = useKeyboardShortcutLabel('quickSwitcher');
-	const shortcut = areKeyboardShortcutsDisabled()
-		? null
-		: quickSwitcherShortcut;
 
 	const actions = (
 		<>
-			{experimentalLayout ? (
-				<ActionTooltip
-					label={searchLabel}
-					shortcut={shortcut}
-					delay={800}
-					dismissOnClick
-				>
-					<InlineAction
-						variant={null}
-						aria-label={searchLabel}
-						onClick={openQuickSwitcher}
-						className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
-						renderAction={(color) => (
-							<SearchIcon color={color} width={16} height={16} />
-						)}
-					/>
-				</ActionTooltip>
-			) : (
-				<button
-					type="button"
-					style={quickSwitcherTrigger}
-					onClick={openQuickSwitcher}
-					tabIndex={tabIndex}
-					className={`${HOVERABLE_CLASS_NAME} ${FOCUS_VISIBLE_ONLY_CLASS_NAME}`}
-				>
-					Search...
-					{shortcut ? (
-						<KeyboardShortcutLabel shortcut={shortcut} style={shortcutLabel} />
-					) : null}
-				</button>
+			{experimentalLayout ? null : (
+				<QuickSwitcherButton mode={mode} variant="explorer-search" />
 			)}
 			<ActionTooltip
 				label="More actions"
