@@ -105,6 +105,15 @@ const Caption = ({frame}: {readonly frame: number}) => {
 					) : (
 						<span
 							style={{
+								...(frame === 49 || frame === 50
+									? {
+											backgroundColor: '#fc3',
+											padding: '3px 5px',
+											borderLeft: '5px solid transparent',
+											backgroundClip:
+												frame === 49 ? 'content-box' : 'padding-box',
+										}
+									: {}),
 								outline: '3px solid red',
 								outlineOffset: frame === 48 ? 44 : 4,
 							}}

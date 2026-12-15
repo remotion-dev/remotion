@@ -111,6 +111,7 @@ const copyRuns = (source: HTMLElement, target: HTMLElement): boolean => {
 		for (const property of [
 			'vertical-align',
 			'background-color',
+			'background-clip',
 			'border-top',
 			'border-right',
 			'border-bottom',
