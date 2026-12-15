@@ -11,6 +11,7 @@ test('should render backface-visibility with mask-image', async () => {
 		await renderStillOnWeb({
 			licenseKey: 'free-license',
 			composition: backfaceVisibilityMask,
+			allowHtmlInCanvas: true,
 			frame: 0,
 			inputProps: {},
 		})

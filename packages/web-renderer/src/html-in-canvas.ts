@@ -43,7 +43,7 @@ export type HtmlInCanvasContext = {
 };
 
 /**
- * Sets up a persistent drawable canvas that wraps the scaffold div.
+ * Sets up a persistent drawable canvas for native frames.
  * Must be called once before rendering begins; the canvas stays in the DOM for the
  * lifetime of the render.
  */
@@ -245,11 +245,10 @@ export const teardownHtmlInCanvas = ({
 	div: HTMLDivElement;
 }) => {
 	const {layoutCanvas, wasDrawable} = htmlInCanvasContext;
-	layoutCanvas.removeChild(div);
+	wrapper.appendChild(div);
 	layoutCanvas.width = 0;
 	layoutCanvas.height = 0;
 	wrapper.removeChild(layoutCanvas);
-	wrapper.appendChild(div);
 	if (!wasDrawable) {
 		div.removeAttribute('drawable');
 	}

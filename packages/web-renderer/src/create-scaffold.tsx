@@ -241,8 +241,26 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	const htmlInCanvasContext = useHtmlInCanvas
 		? setupHtmlInCanvas({wrapper, div, width, height, pixelDensity})
 		: null;
-	const updateFallbackScaffoldVisibility = () => {
+	const updateScaffold = () => {
 		if (htmlInCanvasContext) {
+			// Chromium can crash while compositing a hidden backface under an
+			// effect inside a drawable canvas, before drawElementImage() runs.
+			// Check after DOM updates, including while waiting for delayRender() (#14137).
+			const {layoutCanvas} = htmlInCanvasContext;
+			for (const node of div.querySelectorAll('*')) {
+				if (getComputedStyle(node).backfaceVisibility === 'hidden') {
+					if (div.parentElement === layoutCanvas) {
+						wrapper.moveBefore(div, layoutCanvas);
+					}
+
+					return;
+				}
+			}
+
+			if (div.parentElement !== layoutCanvas) {
+				layoutCanvas.moveBefore(div, null);
+			}
+
 			return;
 		}
 
@@ -253,11 +271,12 @@ export function createScaffold<Props extends Record<string, unknown>>({
 		div.style.visibility = containsLayoutSubtreeCanvas(div) ? 'visible' : '';
 	};
 
-	const fallbackScaffoldObserver = htmlInCanvasContext
-		? null
-		: new MutationObserver(updateFallbackScaffoldVisibility);
-
-	fallbackScaffoldObserver?.observe(div, {childList: true, subtree: true});
+	const scaffoldObserver = new MutationObserver(updateScaffold);
+	scaffoldObserver.observe(div, {
+		childList: true,
+		subtree: true,
+		attributes: Boolean(htmlInCanvasContext),
+	});
 
 	const errorHolder: ErrorHolder = {error: null};
 
@@ -375,7 +394,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 			</Internals.RenderResourceManagerContext.Provider>
 		),
 	});
-	updateFallbackScaffoldVisibility();
+	updateScaffold();
 
 	return {
 		delayRenderScope,
@@ -383,7 +402,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 		errorHolder,
 		htmlInCanvasContext,
 		[Symbol.dispose]: () => {
-			fallbackScaffoldObserver?.disconnect();
+			scaffoldObserver.disconnect();
 			try {
 				root.unmount();
 			} finally {
