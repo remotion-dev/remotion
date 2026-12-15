@@ -49,6 +49,46 @@ const verticalTextCases = [
 
 const Caption = ({frame}: {readonly frame: number}) => {
 	const entry = verticalTextCases[frame % verticalTextCases.length];
+	if (frame >= 56) {
+		const scroll = frame >= 58 && frame < 62;
+		const columns = frame === 60 || frame === 61;
+		const reverse = frame % 2 === 0;
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<div
+					ref={(node) => {
+						if (!node || !scroll) return;
+						if (columns) node.scrollLeft = reverse ? -34 : 34;
+						else node.scrollTop = 43;
+					}}
+					style={{
+						position: 'absolute',
+						top: 20,
+						left: scroll ? 68 : 116,
+						width: 52,
+						height: scroll ? 90 : 150,
+						font: '20px/24px Arial',
+						writingMode: reverse ? 'vertical-rl' : 'vertical-lr',
+						padding: 4,
+						whiteSpace: columns ? 'normal' : 'nowrap',
+						overflow: scroll ? 'hidden' : 'visible',
+						...(frame >= 62
+							? {
+									textDecoration: 'underline 6px red',
+									textUnderlinePosition: 'left',
+									textUnderlineOffset: reverse ? '100px' : '320%',
+								}
+							: {}),
+					}}
+				>
+					{frame === 56 ? <div hidden>Hidden block</div> : null}
+					{frame === 57 ? <a style={{display: 'none'}}>Hidden link</a> : null}
+					{scroll ? 'One two three four five six seven eight' : 'Caption'}
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 52) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
@@ -302,6 +342,6 @@ export const verticalCaption = {
 	width: 880,
 	height: 480,
 	fps: 30,
-	durationInFrames: 7,
+	durationInFrames: 8,
 	component: CaptionGrid,
 } as const;

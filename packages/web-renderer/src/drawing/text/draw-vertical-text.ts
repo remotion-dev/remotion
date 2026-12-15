@@ -86,13 +86,14 @@ const copyRuns = (source: HTMLElement, target: HTMLElement): boolean => {
 		}
 
 		if (child instanceof Comment) continue;
+		if (!(child instanceof Element)) return false;
+		const style = getComputedStyle(child);
+		if (style.display === 'none') continue;
 		if (
 			!(child instanceof HTMLElement) ||
 			!child.matches('br,span,strong,em,b,i,s,u,small,sub,sup,mark')
 		)
 			return false;
-		const style = getComputedStyle(child);
-		if (style.display === 'none') continue;
 		if (
 			style.display !== 'inline' ||
 			style.position !== 'static' ||
@@ -143,8 +144,18 @@ const getTextPadding = (style: CSSStyleDeclaration) => {
 		);
 	}
 
+	const fontSize = parseFloat(style.fontSize);
+	const length = (value: string) =>
+		Math.abs(parseFloat(value) || 0) *
+		(value.endsWith('%') ? fontSize / 100 : 1);
+	const decoration =
+		style.textDecorationLine === 'none'
+			? 0
+			: length(style.textUnderlineOffset) +
+				3 * length(style.textDecorationThickness);
 	return Math.ceil(
-		parseFloat(style.fontSize) * 2 +
+		fontSize * 2 +
+			decoration +
 			bleed +
 			parseFloat(style.webkitTextStrokeWidth || '0'),
 	);
@@ -176,22 +187,13 @@ export const drawVerticalText = async ({
 	let pad = getTextPadding(style);
 	for (const run of block.querySelectorAll('*')) {
 		const runStyle = getComputedStyle(run);
+		if (runStyle.display === 'none') continue;
 		const outline =
 			parseFloat(runStyle.outlineWidth) + parseFloat(runStyle.outlineOffset);
 		pad = Math.max(pad, getTextPadding(runStyle), Math.ceil(outline));
 	}
 
-	const left = Math.floor(bounds.left - parentRect.left) - pad;
-	const top = Math.floor(bounds.top - parentRect.top) - pad;
-	const width = Math.ceil(bounds.width) + 2 * pad + 1;
-	const height = Math.ceil(bounds.height) + 2 * pad + 1;
 	const doc = block.ownerDocument;
-	const svg = doc.createElementNS(svgNamespace, 'svg');
-	svg.setAttribute('width', String(width));
-	svg.setAttribute('height', String(height));
-	const carrier = doc.createElementNS(svgNamespace, 'foreignObject');
-	carrier.setAttribute('width', '100%');
-	carrier.setAttribute('height', '100%');
 	const textBlock = doc.createElement('div');
 	const lang = block.closest('[lang]')?.getAttribute('lang');
 	if (lang) textBlock.lang = lang;
@@ -236,12 +238,23 @@ export const drawVerticalText = async ({
 			break;
 		const ancestor = getComputedStyle(current.parentElement);
 		if (ancestor.textDecorationLine === 'none') continue;
+		pad = Math.max(pad, getTextPadding(ancestor));
 		const wrapper = doc.createElement('div');
 		copyTypography(wrapper, ancestor);
 		wrapper.append(outer);
 		outer = wrapper;
 	}
 
+	const left = Math.floor(bounds.left - parentRect.left) - pad;
+	const top = Math.floor(bounds.top - parentRect.top) - pad;
+	const width = Math.ceil(bounds.width) + 2 * pad + 1;
+	const height = Math.ceil(bounds.height) + 2 * pad + 1;
+	const svg = doc.createElementNS(svgNamespace, 'svg');
+	svg.setAttribute('width', String(width));
+	svg.setAttribute('height', String(height));
+	const carrier = doc.createElementNS(svgNamespace, 'foreignObject');
+	carrier.setAttribute('width', '100%');
+	carrier.setAttribute('height', '100%');
 	Object.assign(outer.style, {
 		position: 'absolute',
 		left: x - parentRect.x - left + 'px',
@@ -258,6 +271,25 @@ export const drawVerticalText = async ({
 		const sheet = doc.createElementNS(svgNamespace, 'style');
 		sheet.textContent = '.xml-control::before {content:var(--control)}';
 		svg.append(sheet);
+	}
+
+	// Scroll offsets are live DOM state and cannot be serialized. Move the
+	// content inside a stationary padding-box clip, including negative RTL offsets.
+	if (block.scrollLeft || block.scrollTop) {
+		const viewport = doc.createElement('div');
+		Object.assign(viewport.style, {
+			position: 'absolute',
+			overflow: 'hidden',
+			left: outer.style.left,
+			top: outer.style.top,
+			width: outer.style.width,
+			height: outer.style.height,
+		});
+		textBlock.style.overflow = 'visible';
+		outer.style.left = -block.scrollLeft + 'px';
+		outer.style.top = -block.scrollTop + 'px';
+		viewport.append(outer);
+		outer = viewport;
 	}
 
 	carrier.appendChild(outer);
