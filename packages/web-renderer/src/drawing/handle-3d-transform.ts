@@ -6,19 +6,26 @@ import {transformIn3d} from './transform-in-3d';
 
 export const getPrecomposeRectFor3DTransform = ({
 	element,
+	onlyRoot,
 	parentRect,
 	matrix,
 }: {
+	onlyRoot: boolean;
 	element: HTMLElement | SVGElement;
 	parentRect: DOMRect;
 	matrix: DOMMatrix;
 }) => {
-	const unclampedBiggestBoundingClientRect =
-		getBiggestBoundingClientRect(element);
+	const unclampedBiggestBoundingClientRect = getBiggestBoundingClientRect(
+		element,
+		onlyRoot ? 'root' : 'subtree',
+		true,
+		true,
+	);
 
 	const biggestPossiblePretransformRect = getPreTransformRect(
 		parentRect,
 		matrix,
+		unclampedBiggestBoundingClientRect,
 	);
 	if (!biggestPossiblePretransformRect) {
 		return null;

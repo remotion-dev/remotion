@@ -569,6 +569,9 @@ export const appendMaskResources = async (
 				(originals.get(el) ?? el).getAttribute('media'),
 			),
 			authoredEmpty: null,
+			authoredWidths: null,
+			authoredHeights: null,
+			preserveMediaQueries: false,
 		});
 	}
 

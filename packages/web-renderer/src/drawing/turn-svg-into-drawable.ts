@@ -288,12 +288,19 @@ const selectorFor = (element: Element, root: Document | ShadowRoot) => {
 
 // Test whether a declaration actually wins the cascade before copying an
 // instance-dependent value. Never change the original element or stylesheet.
-const tracksVisibility = (
-	element: Element,
-	root: Document | ShadowRoot,
-	source: Element,
-	property: string,
-) => {
+const tracksVisibility = ({
+	element,
+	root,
+	source,
+	property,
+	expression,
+}: {
+	element: Element;
+	root: Document | ShadowRoot;
+	source: Element;
+	property: string;
+	expression?: string;
+}) => {
 	const sheet = new element.ownerDocument.defaultView!.CSSStyleSheet();
 	const marker =
 		getComputedStyle(element).visibility === 'visible' ? 'hidden' : 'visible';
@@ -303,7 +310,15 @@ const tracksVisibility = (
 	const previous = [...root.adoptedStyleSheets];
 	root.adoptedStyleSheets = [...previous, sheet];
 	try {
-		return getComputedStyle(element).visibility === marker;
+		if (getComputedStyle(element).visibility !== marker) return false;
+		if (!expression) return true;
+		// Two matching declarations can depend on the same variable. Compare
+		// their fallback behavior with the browser's winner while it is unset.
+		const {style} = sheet.cssRules[0] as CSSStyleRule;
+		style.setProperty(property, 'initial', 'important');
+		const fallback = getComputedStyle(element).visibility;
+		style.setProperty('visibility', expression, 'important');
+		return getComputedStyle(element).visibility === fallback;
 	} finally {
 		root.adoptedStyleSheets = previous;
 	}
@@ -343,9 +358,69 @@ const explicitVisibility = (
 const serializeDrawable = (
 	visibility: WeakMap<Element, string> | null,
 	svg: SVGSVGElement,
-	fontSources: Iterable<SVGElement> | null,
+	fontSources: Parameters<typeof getEmbeddedFontStyleForSvg>[1],
 ) => {
 	const {fill, color, width, height, opacity} = getComputedStyle(svg);
+	const originalWidth = svg.getAttribute('width');
+	const originalHeight = svg.getAttribute('height');
+	const resolvedWidth = width.endsWith('px') && parseFloat(width);
+	const resolvedHeight = height.endsWith('px') && parseFloat(height);
+	const [authoredWidth, authoredHeight] = [
+		svg.width.baseVal,
+		svg.height.baseVal,
+	].map((length) =>
+		[
+			SVGLength.SVG_LENGTHTYPE_NUMBER,
+			SVGLength.SVG_LENGTHTYPE_PX,
+			SVGLength.SVG_LENGTHTYPE_CM,
+			SVGLength.SVG_LENGTHTYPE_MM,
+			SVGLength.SVG_LENGTHTYPE_IN,
+			SVGLength.SVG_LENGTHTYPE_PT,
+			SVGLength.SVG_LENGTHTYPE_PC,
+		].some((unit) => unit === length.unitType)
+			? length.value
+			: null,
+	);
+	const resizedWithoutViewBox =
+		!svg.hasAttribute('viewBox') &&
+		originalWidth !== null &&
+		originalHeight !== null &&
+		authoredWidth !== null &&
+		authoredHeight !== null &&
+		authoredWidth >= 0 &&
+		authoredHeight >= 0 &&
+		Number.isFinite(authoredWidth) &&
+		Number.isFinite(authoredHeight) &&
+		resolvedWidth &&
+		resolvedHeight &&
+		(resolvedWidth !== authoredWidth || resolvedHeight !== authoredHeight);
+	const needsExplicitDimensions =
+		resizedWithoutViewBox ||
+		svg.preserveAspectRatio.baseVal.align ===
+			SVGPreserveAspectRatio.SVG_PRESERVEASPECTRATIO_NONE;
+
+	// HTML percentages in a foreignObject can resolve against its owning page.
+	// Capture used sizes before changing the SVG viewport for its image document.
+	const foreignObjectSizes = resizedWithoutViewBox
+		? Array.from(
+				svg.querySelectorAll<HTMLElement>('foreignObject > *'),
+				(child) => {
+					if (child.namespaceURI !== 'http://www.w3.org/1999/xhtml')
+						return null;
+					const computed = getComputedStyle(child);
+					// Used pixel heights can come from auto. Freezing them makes
+					// percentage-height descendants resolve against a definite box.
+					const sizes = child.computedStyleMap?.();
+					const capture = (axis: 'width' | 'height') => {
+						const value = sizes?.get(axis)?.toString() ?? child.style[axis];
+						return value && value !== 'auto' ? computed[axis] : '';
+					};
+
+					return {width: capture('width'), height: capture('height')};
+				},
+			)
+		: null;
+
 	const textElements = getSvgTextElements(svg);
 	const referencedTemplates =
 		textElements.length || visibility?.has(svg)
@@ -443,7 +518,16 @@ const serializeDrawable = (
 						continue;
 					const expression = rule.style.visibility;
 					const variable = expression.match(/^var\(\s*(--[\w-]+)\s*[,)]/u)?.[1];
-					if (variable && tracksVisibility(element, root, element, variable)) {
+					if (
+						variable &&
+						tracksVisibility({
+							element,
+							root,
+							source: element,
+							property: variable,
+							expression,
+						})
+					) {
 						visibilityVariables.add(variable);
 						visibilityOverrides.set(i, expression);
 						return;
@@ -460,7 +544,12 @@ const serializeDrawable = (
 					matchesVisibility(inheritedRules, element, false, isReferenced)) &&
 				(root instanceof Document || root instanceof ShadowRoot) &&
 				element.parentElement &&
-				tracksVisibility(element, root, element.parentElement, 'visibility')
+				tracksVisibility({
+					element,
+					root,
+					source: element.parentElement,
+					property: 'visibility',
+				})
 			) {
 				visibilityOverrides.set(i, 'inherit');
 				return;
@@ -476,10 +565,13 @@ const serializeDrawable = (
 		styles.length > 0 &&
 		Boolean(visibility?.has(svg));
 	const authoredElements =
-		textElements.length > 0 || visibilityOverrides.size > 0 || carryLiveRules
+		textElements.length > 0 ||
+		visibilityOverrides.size > 0 ||
+		carryLiveRules ||
+		needsExplicitDimensions
 			? [svg, ...svg.querySelectorAll('*')]
 			: null;
-	const textStylesBeforeSerialization =
+	const elementStylesBeforeSerialization =
 		authoredElements?.map((element) => element.getAttribute('style')) ?? null;
 	// Repairing corner shorthands changes the serialized style attribute.
 	// A selector can depend on its original spelling even in an SVG without text.
@@ -496,6 +588,12 @@ const serializeDrawable = (
 		authoredElements?.map((element) => element.getAttribute('media')) ?? null;
 	const authoredEmpty =
 		authoredElements?.map((element) => element.matches(':empty')) ?? null;
+	const authoredWidths = needsExplicitDimensions
+		? authoredElements!.map((element) => element.getAttribute('width'))
+		: null;
+	const authoredHeights = needsExplicitDimensions
+		? authoredElements!.map((element) => element.getAttribute('height'))
+		: null;
 
 	// Only direct children can inherit the root opacity. Preserve their computed
 	// values before neutralizing the root; descendants then inherit as authored.
@@ -513,14 +611,9 @@ const serializeDrawable = (
 
 	// Restoring the attribute makes the browser parse it again.
 	const originalStyle = getRepairedStyle(svg) ?? svg.getAttribute('style');
-	const originalWidth = svg.getAttribute('width');
-	const originalHeight = svg.getAttribute('height');
-	const needsExplicitDimensions =
-		svg.preserveAspectRatio.baseVal.align ===
-		SVGPreserveAspectRatio.SVG_PRESERVEASPECTRATIO_NONE;
 
-	// SVG images need explicit dimensions to preserve their viewport when
-	// preserveAspectRatio="none" removes the intrinsic aspect ratio.
+	// Without a viewBox, layout sizes the viewport without scaling SVG user
+	// coordinates. Give the detached image the same viewport to preserve them.
 	if (needsExplicitDimensions) {
 		svg.setAttribute('width', width);
 		svg.setAttribute('height', height);
@@ -559,6 +652,7 @@ const serializeDrawable = (
 		textStyles.length === 0 &&
 		embeddedFontStyle === null &&
 		!hasDisabledStyles &&
+		!needsExplicitDimensions &&
 		!carryLiveRules &&
 		!hasRepairedStyles &&
 		visibilityOverrides.size === 0
@@ -571,6 +665,22 @@ const serializeDrawable = (
 		].forEach((element, index) => {
 			const style = repairedStyles[index];
 			if (style !== null) element.setAttribute('style', style);
+		});
+	}
+
+	if (foreignObjectSizes) {
+		const children =
+			svgForSerialization.querySelectorAll<HTMLElement>('foreignObject > *');
+		foreignObjectSizes.forEach((size, index) => {
+			if (size === null) return;
+			let declarations = children[index].getAttribute('style') ?? '';
+			for (const property of ['width', 'height'] as const) {
+				if (size[property].endsWith('px')) {
+					declarations += `;${property}:${size[property]} !important;`;
+				}
+			}
+
+			children[index].setAttribute('style', declarations);
 		});
 	}
 
@@ -705,7 +815,7 @@ const serializeDrawable = (
 				for (const variable of visibilityVariables) {
 					const value = style.getPropertyValue(variable).trim();
 					if (['hidden', 'visible', 'collapse'].includes(value))
-						target.style.setProperty(variable, value);
+						target.style.setProperty(variable, value, 'important');
 				}
 			});
 		}
@@ -754,7 +864,7 @@ const serializeDrawable = (
 	}
 
 	const authoredStyles =
-		textStylesBeforeSerialization ??
+		elementStylesBeforeSerialization ??
 		(hasRepairedStyles ? cornerStylesBeforeSerialization : null);
 	if (authoredStyles || authoredMedia || authoredEmpty)
 		preserveSvgAttributeSelectors({
@@ -771,6 +881,9 @@ const serializeDrawable = (
 			authoredStyles,
 			authoredMedia,
 			authoredEmpty,
+			authoredWidths,
+			authoredHeights,
+			preserveMediaQueries: Boolean(resizedWithoutViewBox),
 		});
 	const serializedSvg = serializeSvg(imageRoot);
 

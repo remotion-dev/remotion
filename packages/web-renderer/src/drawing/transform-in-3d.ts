@@ -136,7 +136,14 @@ const createHelperCanvas = ({
 		}
 	};
 
-	helperCanvasState.current = {canvas, gl, program, locations, cleanup};
+	helperCanvasState.current = {
+		canvas,
+		gl,
+		maxTextureSize: gl.getParameter(gl.MAX_TEXTURE_SIZE) as number,
+		program,
+		locations,
+		cleanup,
+	};
 
 	return helperCanvasState.current;
 };
@@ -156,11 +163,44 @@ export const transformIn3d = ({
 	internalState: InternalState;
 	scale: number;
 }) => {
-	const {canvas, gl, program, locations} = createHelperCanvas({
+	const {canvas, gl, maxTextureSize, program, locations} = createHelperCanvas({
 		canvasWidth: destRect.width,
 		canvasHeight: destRect.height,
 		helperCanvasState: internalState.helperCanvasState,
 	});
+
+	// Planes with constant positive w can use an affine draw when the
+	// source exceeds the largest texture this context can upload.
+	if (
+		matrix.m14 === 0 &&
+		matrix.m24 === 0 &&
+		matrix.m44 > 0 &&
+		Math.max(sourceCanvas.width, sourceCanvas.height) > maxTextureSize
+	) {
+		const output = new OffscreenCanvas(destRect.width, destRect.height);
+		const ctx = output.getContext('2d');
+		if (!ctx) {
+			throw new Error('Could not create the 2D context for a large plane');
+		}
+
+		const factor = scale / matrix.m44;
+		ctx.setTransform(
+			matrix.a * factor,
+			matrix.b * factor,
+			matrix.c * factor,
+			matrix.d * factor,
+			matrix.e * factor - destRect.x,
+			matrix.f * factor - destRect.y,
+		);
+		ctx.drawImage(
+			sourceCanvas,
+			sourceRect.x,
+			sourceRect.y,
+			sourceRect.width,
+			sourceRect.height,
+		);
+		return output;
+	}
 
 	// Use the cached program
 	gl.useProgram(program);

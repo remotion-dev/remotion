@@ -1,4 +1,7 @@
-import {hasExcludedSvgStyleAtRule} from './has-excluded-svg-style-at-rule';
+import {
+	rewriteSvgStyleHeaders,
+	hasExcludedSvgStyleAtRule,
+} from './has-excluded-svg-style-at-rule';
 
 // Match authored attribute and emptiness predicates, skipping quoted values and escapes.
 const attributeSelector =
@@ -10,6 +13,9 @@ export const preserveSvgAttributeSelectors = ({
 	authoredStyles,
 	authoredEmpty,
 	authoredMedia,
+	authoredWidths,
+	authoredHeights,
+	preserveMediaQueries,
 }: {
 	svg: SVGSVGElement;
 	authoredGeometry: Record<
@@ -19,6 +25,9 @@ export const preserveSvgAttributeSelectors = ({
 	authoredStyles: (string | null)[] | null;
 	authoredEmpty: boolean[] | null;
 	authoredMedia: (string | null)[] | null;
+	authoredWidths: (string | null)[] | null;
+	authoredHeights: (string | null)[] | null;
+	preserveMediaQueries: boolean;
 }) => {
 	const ownerWindow = svg.ownerDocument.defaultView ?? window;
 	if (typeof ownerWindow.CSSStyleSheet.prototype.replaceSync !== 'function')
@@ -44,8 +53,25 @@ export const preserveSvgAttributeSelectors = ({
 				);
 			},
 		);
-	const aliasFor = (name: string) => {
-		let alias = 'data-remotion-authored-' + name;
+	const geometry = (name: 'width' | 'height' | 'x' | 'y') =>
+		authoredGeometry
+			? [
+					authoredGeometry[name],
+					...Array.from(svg.querySelectorAll('*'), (child) =>
+						child.getAttribute(name),
+					),
+				]
+			: null;
+	const attributes = [
+		['style', authoredStyles],
+		['media', authoredMedia],
+		['width', authoredWidths ?? geometry('width')],
+		['height', authoredHeights ?? geometry('height')],
+		['x', geometry('x')],
+		['y', geometry('y')],
+	] as const;
+	const aliases = attributes.map(([name, values]) => {
+		let alias = `data-remotion-authored-${name}`;
 		while (
 			Array.from(svg.attributes).some(
 				(original) => original.localName === alias,
@@ -54,27 +80,19 @@ export const preserveSvgAttributeSelectors = ({
 			stylesheetText.includes(alias)
 		)
 			alias += '-';
-		return alias;
-	};
+		return {name, values, alias};
+	});
+	const attribute = aliases[0].alias;
 
-	const emptyAttribute = aliasFor('style-empty');
-	const attributes = new Map<
-		string,
-		{alias: string; values: (string | null)[]}
-	>();
-	if (authoredStyles)
-		attributes.set('style', {alias: aliasFor('style'), values: authoredStyles});
-	if (authoredMedia)
-		attributes.set('media', {alias: aliasFor('media'), values: authoredMedia});
-	if (authoredGeometry) {
-		const children = Array.from(svg.querySelectorAll('*'));
-		for (const [name, value] of Object.entries(authoredGeometry)) {
-			attributes.set(name, {
-				alias: aliasFor(name),
-				values: [value, ...children.map((child) => child.getAttribute(name))],
-			});
-		}
-	}
+	let emptyAttribute = `${attribute}-empty`;
+	while (
+		Array.from(svg.attributes).some(
+			(original) => original.localName === emptyAttribute,
+		) ||
+		svg.querySelector(`[*|${emptyAttribute}]`) ||
+		stylesheetText.includes(emptyAttribute)
+	)
+		emptyAttribute += '-';
 
 	let changed = false;
 	for (const style of styles) {
@@ -86,6 +104,7 @@ export const preserveSvgAttributeSelectors = ({
 		if (
 			!text ||
 			(!wrapped &&
+				!preserveMediaQueries &&
 				!text.includes('[') &&
 				!text.includes('\\') &&
 				!/:empty/i.test(text))
@@ -95,51 +114,73 @@ export const preserveSvgAttributeSelectors = ({
 		if (hasExcludedSvgStyleAtRule(text)) continue;
 		const sheet = new ownerWindow.CSSStyleSheet();
 		sheet.replaceSync(text);
-		let rewritten = false;
-		const visit = (rules: CSSRuleList) => {
-			for (const rule of rules) {
-				if (rule instanceof ownerWindow.CSSStyleRule) {
-					let selector = rule.selectorText.replace(
-						attributeSelector,
-						(
-							match,
-							prefix: string | undefined,
-							name: string | undefined,
-							empty: string | undefined,
-						) => {
-							if (empty && authoredEmpty) return `[${emptyAttribute}]`;
-							const entry = name && attributes.get(name);
-							return prefix !== undefined && entry
-								? `[${prefix}${entry.alias}`
-								: match;
-						},
-					);
-					if (wrapped) {
-						// Restrict SVG type selectors without adding specificity. Skip
-						// attribute values, escaped characters and class or ID names.
-						selector = selector.replace(
-							/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|(^|[\s>+~,(])svg(?![\w-])/g,
-							(match, prefix: string | undefined) =>
-								prefix === undefined ? match : match + ':where(:not(:root))',
-						);
-					}
 
-					if (selector !== rule.selectorText) {
-						rule.selectorText = selector;
-						rewritten = true;
-					}
+		const media = style.getAttribute('media');
+		if (preserveMediaQueries && media) {
+			style.setAttribute(
+				'media',
+				ownerWindow.matchMedia(media).matches ? 'all' : 'not all',
+			);
+			changed = true;
+		}
+
+		const namespaces = Array.from(sheet.cssRules)
+			.filter((rule) => rule.type === CSSRule.NAMESPACE_RULE)
+			.map((rule) => rule.cssText)
+			.join('');
+		const headerSheet = new ownerWindow.CSSStyleSheet();
+		const rewritten = rewriteSvgStyleHeaders(text, (header) => {
+			headerSheet.replaceSync(`${namespaces}${header}{}`);
+			let rule = Array.from(headerSheet.cssRules).at(-1);
+			// A relative selector such as > text is only valid inside a style rule.
+			// Parse it there but retain the authored combinator in the output.
+			if (
+				!(rule instanceof ownerWindow.CSSStyleRule) &&
+				/^\s*[>+~]/.test(header)
+			) {
+				headerSheet.replaceSync(`${namespaces}*{${header}{}}`);
+				const parent = Array.from(headerSheet.cssRules).at(-1);
+				if (parent instanceof ownerWindow.CSSStyleRule) {
+					rule = parent.cssRules[0];
 				}
-
-				if ('cssRules' in rule) visit(rule.cssRules as CSSRuleList);
 			}
-		};
 
-		visit(sheet.cssRules);
-		if (rewritten) {
-			style.textContent = Array.from(
-				sheet.cssRules,
-				(rule) => rule.cssText,
-			).join('');
+			if (preserveMediaQueries && rule instanceof ownerWindow.CSSMediaRule) {
+				return `@media ${ownerWindow.matchMedia(rule.conditionText).matches ? 'all' : 'not all'} `;
+			}
+
+			if (!(rule instanceof ownerWindow.CSSStyleRule)) return header;
+			let selector = rule.selectorText.replace(
+				attributeSelector,
+				(
+					match,
+					prefix: string | undefined,
+					name: string | undefined,
+					empty: string | undefined,
+				) => {
+					if (empty && authoredEmpty) return `[${emptyAttribute}]`;
+					if (prefix === undefined) return match;
+					const original = aliases.find((entry) => entry.name === name);
+					return original?.values ? `[${prefix}${original.alias}` : match;
+				},
+			);
+			if (wrapped) {
+				// Restrict SVG type selectors without adding specificity. Skip
+				// attribute values, escaped characters and class or ID names.
+				selector = selector.replace(
+					/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|(^|[\s>+~,(])svg(?![\w-])/g,
+					(match, prefix: string | undefined) =>
+						prefix === undefined ? match : match + ':where(:not(:root))',
+				);
+			}
+
+			if (selector === rule.selectorText) return header;
+			return /^\s*[>+~]/.test(header)
+				? selector.replace(/^&\s*/, '')
+				: selector;
+		});
+		if (rewritten !== text) {
+			style.textContent = rewritten;
 			changed = true;
 		}
 	}
@@ -147,7 +188,8 @@ export const preserveSvgAttributeSelectors = ({
 	if (!changed) return;
 	[svg, ...svg.querySelectorAll('*')].forEach((element, index) => {
 		if (authoredEmpty?.[index]) element.setAttribute(emptyAttribute, '');
-		for (const [name, {alias, values}] of attributes) {
+		for (const {name, values, alias} of aliases) {
+			if (!values) continue;
 			const value = values[index];
 			if (value !== null) element.setAttribute(alias, value);
 			for (const original of Array.from(element.attributes)) {

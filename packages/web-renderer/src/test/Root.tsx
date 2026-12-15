@@ -97,6 +97,7 @@ import {
 } from './fixtures/html-in-canvas-frames';
 import {htmlInCanvasResize} from './fixtures/html-in-canvas-resize';
 import {hugeImageTransform} from './fixtures/huge-image-transform';
+import {independentPlane} from './fixtures/independent-plane';
 import {inlineScaleAfterOutline} from './fixtures/inline-scale-after-outline';
 import {inside3dTransform} from './fixtures/inside-3d-transform';
 import {issue6211MaskWheel} from './fixtures/issue-6211-mask-wheel';
@@ -177,8 +178,10 @@ import {outline} from './fixtures/outline';
 import {outlineCaptureBounds} from './fixtures/outline-capture-bounds';
 import {overflowHidden} from './fixtures/overflow-hidden';
 import {overflowHidden3dTransform} from './fixtures/overflow-hidden-3d-transform';
+import {wideFlatPlane} from './fixtures/oversized-flat-plane';
 import {parentRotatedSvg} from './fixtures/parent-rotated-svg';
 import {parentTransformOrigin} from './fixtures/parent-transform-origin';
+import {perspectiveHorizon} from './fixtures/perspective-horizon';
 import {pitchShiftAudio} from './fixtures/pitch-shift-audio';
 import {pixelDensity} from './fixtures/pixel-density';
 import {pixelTransformOrigin} from './fixtures/pixel-transform-origin';
@@ -205,6 +208,7 @@ import {
 	stylesheetVisibility,
 	visibilityCascade,
 	trailingVisibility,
+	variablePriority,
 	nestedVisibility,
 	scopedChild,
 	opaqueStylesheet,
@@ -276,6 +280,8 @@ import {
 	svgInactiveTitleModes,
 	svgInactiveTitledFont,
 } from './fixtures/svg-inactive-titled-font';
+import {svgLayoutViewport} from './fixtures/svg-layout-viewport';
+import {svgViewportLengthValues} from './fixtures/svg-layout-viewport-lengths';
 import {
 	svgPreferredFontCarrier,
 	svgPreferredFontModes,
@@ -295,8 +301,12 @@ import {
 } from './fixtures/svg-registered-cdata-font';
 import {svgRootOpacity} from './fixtures/svg-root-opacity';
 import {svgUrlNonzeroViewbox} from './fixtures/svg-url-nonzero-viewbox';
+import {svgViewportMedia} from './fixtures/svg-viewport-media';
 import {svgXmlMetadataModes, svgXmlMetadata} from './fixtures/svg-xml-metadata';
-import {textDecorationLengths} from './fixtures/text-decoration-length';
+import {
+	textDecorationLengths,
+	underlineOffsets,
+} from './fixtures/text-decoration-length';
 import {backgroundClipText} from './fixtures/text/background-clip-text';
 import {backgroundClipText3dTransform} from './fixtures/text/background-clip-text-3d-transform';
 import {filterText} from './fixtures/text/filter-text';
@@ -473,6 +483,9 @@ export const Root: React.FC = () => {
 			<Composition {...svgFullSourceUrlContainFractional} />
 			<Composition {...svgFullSourceBlobContainFractional} />
 			<Composition {...svgPreserveAspectRatioNone} />
+			<Composition {...svgLayoutViewport} />
+			<Composition {...svgViewportLengthValues} />
+			<Composition {...svgViewportMedia} />
 			<Composition {...flexPositionedScaled} />
 			<Composition {...displayNone} />
 			<Composition {...scaleFixture} />
@@ -496,6 +509,7 @@ export const Root: React.FC = () => {
 			<Composition {...stylesheetVisibility} />
 			<Composition {...visibilityCascade} />
 			<Composition {...trailingVisibility} />
+			<Composition {...variablePriority} />
 			<Composition {...nestedVisibility} />
 			<Composition {...scopedChild} />
 			<Composition {...opaqueStylesheet} />
@@ -629,7 +643,10 @@ export const Root: React.FC = () => {
 				<Composition {...deeplyNestedTransform} />
 				<Composition {...manyLayers} />
 				<Composition {...threeDFlattening} />
+				<Composition {...independentPlane} />
 				<Composition {...largePreserve3DContext} />
+				<Composition {...perspectiveHorizon} />
+				<Composition {...wideFlatPlane} />
 				<Composition {...preserve3dAxisAligned} />
 				<Composition {...preserve3dRotated} />
 				<Composition {...issue7050Repro} />
@@ -685,6 +702,7 @@ export const Root: React.FC = () => {
 				<Composition {...issue8650LottieControlChars} />
 			</Folder>
 			<Folder name="Text-decoration-lengths">
+				<Composition {...underlineOffsets} />
 				{textDecorationLengths
 					.flatMap(({fixture, reference}) => [fixture, reference])
 					.map((fixture) => (

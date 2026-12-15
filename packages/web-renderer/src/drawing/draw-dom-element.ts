@@ -31,12 +31,12 @@ const getReadableImageError = (
 	return null;
 };
 
-const drawSvgThroughReadbackCanvas = ({
+export const drawImageThroughReadbackCanvas = ({
 	drawable,
 	fitted,
 	context,
 }: {
-	drawable: HTMLImageElement;
+	drawable: HTMLImageElement | OffscreenCanvas;
 	fitted: ReturnType<typeof fitSvgIntoItsContainer>;
 	context: OffscreenCanvasRenderingContext2D;
 }) => {
@@ -188,7 +188,7 @@ const drawSvg = ({
 	});
 	if (
 		readback &&
-		drawSvgThroughReadbackCanvas({
+		drawImageThroughReadbackCanvas({
 			drawable,
 			fitted,
 			context: contextToDraw,
@@ -369,7 +369,7 @@ export const drawDomElement = (
 				readback:
 					/AppleWebKit/.test(userAgent) &&
 					!/Chrome\/|Chromium\/|Android/.test(userAgent) &&
-					Boolean(node.querySelector('text')) &&
+					Boolean(node.querySelector('text, foreignObject')) &&
 					!node.querySelector('feImage'),
 			});
 			return;

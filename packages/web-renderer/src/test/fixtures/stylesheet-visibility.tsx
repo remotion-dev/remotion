@@ -826,3 +826,44 @@ export const trailingVisibility = {
 		</AbsoluteFill>
 	),
 } as const;
+
+export const variablePriority = {
+	...templateVisibility,
+	id: 'variable-priority',
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<style>
+				{
+					'.priority-root {visibility:hidden} .priority-shape {visibility:var(--show,hidden)} #winner {visibility:var(--show,visible)} #instance {--show:visible !important}'
+				}
+			</style>
+			<svg className="priority-root" width={96} height={96}>
+				<style>{'use.priority-use {--show:hidden !important}'}</style>
+				<defs>
+					<rect
+						id="winner"
+						className="priority-shape"
+						width={22}
+						height={22}
+						fill="blue"
+					/>
+					<rect
+						id="important"
+						className="priority-shape"
+						width={18}
+						height={18}
+						fill="green"
+					/>
+				</defs>
+				<use href="#winner" visibility="visible" />
+				<use
+					id="instance"
+					className="priority-use"
+					href="#important"
+					x={35}
+					visibility="visible"
+				/>
+			</svg>
+		</AbsoluteFill>
+	),
+} as const;

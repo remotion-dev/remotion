@@ -4,6 +4,7 @@ import '../symbol-dispose';
 import {
 	visibilityCascade,
 	trailingVisibility,
+	variablePriority,
 	nestedVisibility,
 	scopedChild,
 	opaqueStylesheet,
@@ -31,6 +32,7 @@ import {captureNativeReference, compareNativePixels} from './native-reference';
 test.for([
 	visibilityCascade,
 	trailingVisibility,
+	variablePriority,
 	nestedVisibility,
 	scopedChild,
 	opaqueStylesheet,

@@ -544,25 +544,27 @@ const useMenuStructureBase = ({
 						subMenu: null,
 						quickSwitcherLabel: 'Help: Changelog',
 					},
-					{
-						id: 'settings',
-						value: 'settings',
-						label: 'Settings...',
-						onClick: () => {
-							closeMenu();
-							setSelectedModal({
-								type: 'settings',
-								initialTab: studioConfigEditable ? 'studio' : 'shortcuts',
-								initialPublicLicenseKey:
-									window.remotion_renderDefaults?.publicLicenseKey ?? null,
-							});
-						},
-						type: 'item' as const,
-						keyHint: null,
-						leftItem: null,
-						subMenu: null,
-						quickSwitcherLabel: 'Settings...',
-					},
+					placement === 'quick-switcher'
+						? {
+								id: 'settings',
+								value: 'settings',
+								label: 'Settings...',
+								onClick: () => {
+									closeMenu();
+									setSelectedModal({
+										type: 'settings',
+										initialTab: studioConfigEditable ? 'studio' : 'shortcuts',
+										initialPublicLicenseKey:
+											window.remotion_renderDefaults?.publicLicenseKey ?? null,
+									});
+								},
+								type: 'item' as const,
+								keyHint: null,
+								leftItem: null,
+								subMenu: null,
+								quickSwitcherLabel: 'Settings...',
+							}
+						: null,
 					{
 						id: 'acknowledgements',
 						value: 'acknowledgements',
@@ -1242,6 +1244,7 @@ const useMenuStructureBase = ({
 		isFullscreenSupported,
 		remotion_packageManager,
 		compactMenu,
+		placement,
 		newCompositionShortcut,
 		defaultEditorId,
 		defaultEditorName,
