@@ -256,7 +256,13 @@ export const processNode = async ({
 			element instanceof HTMLDivElement &&
 			!element.hasChildNodes() &&
 			!isHiddenInComposition(element, rootElement, computedStyle) &&
-			drawDepthShear(context, totalMatrix, rect, computedStyle, scale)
+			drawDepthShear({
+				context,
+				matrix: totalMatrix,
+				rect,
+				style: computedStyle,
+				scale,
+			})
 		) {
 			return {type: 'skip-children'};
 		}

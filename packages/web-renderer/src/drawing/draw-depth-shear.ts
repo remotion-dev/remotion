@@ -1,15 +1,24 @@
+import {isColorTransparent} from './get-background-fill';
+
 // A shear along Z changes the raster density of a layer even when it
 // leaves the screen-space rectangle unchanged.
-export const drawDepthShear = (
-	context: OffscreenCanvasRenderingContext2D,
-	matrix: DOMMatrix,
-	rect: DOMRect,
-	style: CSSStyleDeclaration,
-	scale: number,
-) => {
+export const drawDepthShear = ({
+	context,
+	matrix,
+	rect,
+	style,
+	scale,
+}: {
+	context: OffscreenCanvasRenderingContext2D;
+	matrix: DOMMatrix;
+	rect: DOMRect;
+	style: CSSStyleDeclaration;
+	scale: number;
+}) => {
 	const horizontal = matrix.m13 !== 0;
 	if (
-		horizontal === (matrix.m23 !== 0) ||
+		(matrix.m13 === 0 && matrix.m23 === 0) ||
+		(matrix.m13 !== 0 && matrix.m23 !== 0) ||
 		matrix.a !== 1 ||
 		matrix.d !== 1 ||
 		matrix.b !== 0 ||
@@ -21,6 +30,7 @@ export const drawDepthShear = (
 		return false;
 	if (
 		!style.backgroundColor.startsWith('rgba(') ||
+		isColorTransparent(style.backgroundColor) ||
 		style.backgroundImage !== 'none' ||
 		style.backgroundClip !== 'border-box' ||
 		style.borderWidth !== '0px' ||
@@ -53,31 +63,38 @@ export const drawDepthShear = (
 	const ctx = strip.getContext('2d');
 	if (!ctx) return false;
 	ctx.fillStyle = style.backgroundColor;
-	ctx.fillRect(0, 0, horizontal ? extent : 1, horizontal ? 1 : extent);
+	ctx.scale(horizontal ? density : 1, horizontal ? 1 : density);
+	ctx.fillRect(0, 0, horizontal ? length : 1, horizontal ? 1 : length);
 	const projected = pixels / density;
 	context.save();
-	context.resetTransform();
-	context.drawImage(
-		strip,
-		x,
-		y,
-		horizontal ? projected : width,
-		horizontal ? height : projected,
-	);
-	const remainder = projected - length;
-	if (remainder > 0 && remainder < 0.5) {
+	try {
+		context.resetTransform();
 		context.drawImage(
 			strip,
-			horizontal ? pixels - 1 : 0,
-			horizontal ? 0 : pixels - 1,
-			1,
-			1,
-			horizontal ? x + width : x,
-			horizontal ? y : y + height,
-			horizontal ? remainder : width,
-			horizontal ? height : remainder,
+			x,
+			y,
+			horizontal ? projected : width,
+			horizontal ? height : projected,
 		);
+		// Canvas can cull an image edge short of the next pixel center.
+		// Draw that fractional strip from the last texel in its own pass.
+		const remainder = projected - length;
+		if (remainder > 0 && remainder < 0.5) {
+			context.drawImage(
+				strip,
+				horizontal ? pixels - 1 : 0,
+				horizontal ? 0 : pixels - 1,
+				1,
+				1,
+				horizontal ? x + width : x,
+				horizontal ? y : y + height,
+				horizontal ? remainder : width,
+				horizontal ? height : remainder,
+			);
+		}
+	} finally {
+		context.restore();
 	}
-	context.restore();
+
 	return true;
 };

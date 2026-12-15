@@ -110,6 +110,24 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 			</div>
 		</div>
 	),
+	'translucent plane with depth increasing across its width': (
+		<div style={preserve3d}>
+			<div
+				style={box('rgba(0, 0, 255, 0.5)', {
+					transform: 'matrix3d(1,0,1,0,0,1,0,0,0,0,1,0,0,0,150,1)',
+				})}
+			/>
+		</div>
+	),
+	'translucent plane with depth decreasing across its height': (
+		<div style={preserve3d}>
+			<div
+				style={box('rgba(0, 0, 255, 0.5)', {
+					transform: 'matrix3d(1,0,0,0,0,1,-0.02,0,0,0,1,0,0,0,150,1)',
+				})}
+			/>
+		</div>
+	),
 	'child behind its parent': (
 		<div style={preserve3d}>
 			<div style={{...box('red', {}), transformStyle: 'preserve-3d'}}>
