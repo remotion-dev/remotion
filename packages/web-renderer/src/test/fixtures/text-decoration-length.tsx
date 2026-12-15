@@ -255,34 +255,40 @@ export const textDecorationLengthGrid = {
 	reference: makeGrid(true),
 };
 
+const UnderlineOffsets = () => (
+	<AbsoluteFill
+		style={{
+			background: 'white',
+			color: useCurrentFrame() === 0 ? 'black' : 'transparent',
+		}}
+	>
+		{['0px', '8px', '25%', 'calc(25% - 2px)', '-3.5px', '0.5px'].map(
+			(offset, i) => (
+				<span
+					key={offset}
+					style={{
+						position: 'absolute',
+						top: Math.floor(i / 2) * 64,
+						left: (i % 2) * 240 + 12,
+						fontFamily: 'Arial',
+						fontSize: i === 2 ? 48 : 32,
+						lineHeight: '64px',
+						textDecoration: 'underline solid red 2px',
+						textDecorationSkipInk: 'none',
+						textUnderlineOffset: offset,
+					}}
+				>
+					HELLO
+				</span>
+			),
+		)}
+	</AbsoluteFill>
+);
 export const underlineOffsets = {
 	id: 'underline-offsets',
 	width: 480,
 	height: 192,
-	durationInFrames: 1,
+	durationInFrames: 2,
 	fps: 30,
-	component: () => (
-		<AbsoluteFill style={{background: 'white'}}>
-			{['0px', '8px', '25%', 'calc(25% - 2px)', '-3.5px', '0.5px'].map(
-				(offset, i) => (
-					<span
-						key={offset}
-						style={{
-							position: 'absolute',
-							top: Math.floor(i / 2) * 64,
-							left: (i % 2) * 240 + 12,
-							fontFamily: 'Arial',
-							fontSize: i === 2 ? 48 : 32,
-							lineHeight: '64px',
-							textDecoration: 'underline solid red 2px',
-							textDecorationSkipInk: 'none',
-							textUnderlineOffset: offset,
-						}}
-					>
-						HELLO
-					</span>
-				),
-			)}
-		</AbsoluteFill>
-	),
+	component: UnderlineOffsets,
 } as const;

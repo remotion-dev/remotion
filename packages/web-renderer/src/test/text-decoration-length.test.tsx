@@ -76,13 +76,15 @@ test('positions explicit underline offsets at the native baseline', async (t) =>
 		return;
 	}
 
-	const reference = await captureNativeReference(underlineOffsets, 0, {
+	// The second frame isolates the decoration from platform-specific
+	// subpixel antialiasing of visible glyphs.
+	const reference = await captureNativeReference(underlineOffsets, 1, {
 		omitBackground: false,
 	});
 	const actual = await (
 		await renderStillOnWeb({
 			composition: underlineOffsets,
-			frame: 0,
+			frame: 1,
 			inputProps: {},
 			licenseKey: 'free-license',
 			allowHtmlInCanvas: false,
