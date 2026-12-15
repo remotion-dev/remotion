@@ -1104,3 +1104,76 @@ export const inheritedIconVariables = {
 		</AbsoluteFill>
 	),
 } as const;
+
+const ScaffoldVisibility = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<style>
+				{'.snapshot-hidden{visibility:hidden}.snapshot-show{--show:visible}'}
+			</style>
+			{frame === 0 ? (
+				<div
+					ref={(node) => {
+						node?.getBoundingClientRect();
+					}}
+					style={{
+						width: 40,
+						height: 40,
+						background: 'green',
+						transition: 'visibility 1s 1s',
+					}}
+				/>
+			) : null}
+			{frame === 1 ? (
+				<svg width="96" height="96" className="snapshot-hidden">
+					<defs>
+						<rect
+							id="inline-shape"
+							width="40"
+							height="40"
+							fill="green"
+							style={{
+								visibility:
+									'var(--show,inherit)' as React.CSSProperties['visibility'],
+							}}
+						/>
+					</defs>
+					<use href="#inline-shape" className="snapshot-show" />
+				</svg>
+			) : null}
+			{frame === 2 ? (
+				<svg width="96" height="96" className="snapshot-hidden">
+					<style>
+						{'@media (min-width:300px) { .wide-icon {visibility:visible} }'}
+					</style>
+					<defs>
+						<rect
+							id="wide-shape"
+							className="wide-icon"
+							width="40"
+							height="40"
+							fill="green"
+						/>
+					</defs>
+					<use href="#wide-shape" />
+				</svg>
+			) : null}
+			{frame === 3 ? (
+				<svg width="96" height="96" className="snapshot-hidden">
+					<style>{'@scope (svg) { :scope > svg > rect { fill:red } }'}</style>
+					<rect visibility="visible" width="40" height="40" fill="green" />
+					<foreignObject width="10" height="10" />
+				</svg>
+			) : null}
+		</AbsoluteFill>
+	);
+};
+
+export const scaffoldVisibility = {
+	...templateVisibility,
+	width: 400,
+	id: 'scaffold-visibility',
+	durationInFrames: 4,
+	component: ScaffoldVisibility,
+} as const;
