@@ -18,11 +18,14 @@ export const getPrecomposeRectFor3DTransform = ({
 	const unclampedBiggestBoundingClientRect = getBiggestBoundingClientRect(
 		element,
 		onlyRoot ? 'root' : 'subtree',
+		true,
+		true,
 	);
 
 	const biggestPossiblePretransformRect = getPreTransformRect(
 		parentRect,
 		matrix,
+		unclampedBiggestBoundingClientRect,
 	);
 	if (!biggestPossiblePretransformRect) {
 		return null;

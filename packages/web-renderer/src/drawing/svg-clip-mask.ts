@@ -1,10 +1,30 @@
+import type {InsetPaint} from './inset-paint';
 import {appendResourceDefs, createNativeMaskSvg} from './native-mask-svg';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 import {withScaffoldVisible} from './with-scaffold-visible';
 
+export const createInsetDrawable = ({
+	clipPath,
+	fill,
+	...layout
+}: Parameters<typeof createNativeMaskSvg>[0] & {
+	clipPath: string;
+	fill: InsetPaint | null;
+}) => {
+	const {svg, target} = createNativeMaskSvg(layout);
+	if (fill !== null) {
+		target.replaceChildren(...fill.children);
+		target.style.backgroundColor = fill.background;
+	}
+
+	target.style.clipPath = clipPath;
+	return turnSvgIntoDrawable(svg, fill?.fontSources ?? null);
+};
+
 // Keep the original resource viewport and let the native HTML clipping driver
 // interpret its geometry, visibility and reflected contours.
 export const createSvgClipMask = ({
+	ownerDocument,
 	resource,
 	maskRect,
 	precomposeRect,
@@ -13,7 +33,8 @@ export const createSvgClipMask = ({
 	height,
 	scale,
 }: {
-	resource: SVGClipPathElement;
+	ownerDocument: Document;
+	resource: SVGClipPathElement | string;
 	maskRect: DOMRect;
 	precomposeRect: DOMRect;
 	referenceRect: DOMRect;
@@ -21,6 +42,20 @@ export const createSvgClipMask = ({
 	height: number;
 	scale: number;
 }) => {
+	if (typeof resource === 'string') {
+		return createInsetDrawable({
+			ownerDocument,
+			maskRect,
+			precomposeRect,
+			referenceRect,
+			width,
+			height,
+			scale,
+			clipPath: resource,
+			fill: null,
+		});
+	}
+
 	const namespace = 'http://www.w3.org/2000/svg';
 	// Firefox does not apply CSS zoom to clip path user units, so the layout
 	// is scaled explicitly and the clip path gets a matching transform.

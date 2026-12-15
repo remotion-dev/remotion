@@ -1,5 +1,6 @@
 import {splitAtTopLevel} from './background-image-rect';
 import {getSvgClipForPrecompositing} from './clip-path';
+import {MAX_SCALE_FACTOR} from './get-pretransform-rect';
 import {hasAnyTransformCssValue, hasTransformCssValue} from './has-transform';
 import {preserves3d} from './isolation';
 import {makeDOMMatrix} from './make-dom-matrix';
@@ -266,7 +267,7 @@ export const calculateTransforms = ({
 	let hasCssTransform = false;
 	let elementComputedStyle: CSSStyleDeclaration | null = null;
 	let maskImageInfo: MaskImageInfo | null = null;
-	let svgClip: SVGClipPathElement | null = null;
+	let svgClip: ReturnType<typeof getSvgClipForPrecompositing> = null;
 	let filterForPrecompositing: string | null = null;
 	let blendMode: GlobalCompositeOperation | null = null;
 	// CSS applies perspective to the children, and further down only while 3D is preserved.
@@ -345,7 +346,15 @@ export const calculateTransforms = ({
 				['mask-image', 'none'],
 				['-webkit-mask-image', 'none'],
 			];
-			if (svgClip) overrides.push(['clip-path', 'none']);
+			if (svgClip) {
+				overrides.push(['clip-path', 'none']);
+				// Removing the clip must not reopen a 3D context for the
+				// children while capturing this flattened group.
+				if (computedStyle.transformStyle === 'preserve-3d') {
+					overrides.push(['transform-style', 'flat']);
+				}
+			}
+
 			if (needsGroup) {
 				overrides.push(['mix-blend-mode', 'normal']);
 			}
@@ -509,9 +518,31 @@ export const calculateTransforms = ({
 		throw new Error('Element computed style not found');
 	}
 
-	const needs3DTransformViaWebGL = !totalMatrix.is2D;
-	const needsMaskImage = maskImageInfo !== null;
-	const needsFilterPrecompositing = filterForPrecompositing !== null;
+	const needsEffectPrecomposition =
+		maskImageInfo !== null ||
+		svgClip !== null ||
+		filterForPrecompositing !== null ||
+		blendMode !== null ||
+		isolated;
+	// A long, flat plane can still cover many pixels after the inverse scale
+	// limit is exceeded. Draw it directly without allocating an unscaled
+	// texture. Keep tilted planes and groups on the precomposition path.
+	const drawCompressedPlane =
+		!totalMatrix.is2D &&
+		!needsEffectPrecomposition &&
+		totalMatrix.m14 === 0 &&
+		totalMatrix.m24 === 0 &&
+		totalMatrix.m44 === 1 &&
+		totalMatrix.m13 === 0 &&
+		totalMatrix.m23 === 0 &&
+		totalMatrix.b === 0 &&
+		totalMatrix.c === 0 &&
+		Math.min(Math.abs(totalMatrix.a), Math.abs(totalMatrix.d)) <
+			1 / MAX_SCALE_FACTOR &&
+		// Canvas ignores the Z axis. A singular CSS transform must not be
+		// revived by drawing just its two-dimensional projection.
+		Number.isFinite(totalMatrix.inverse().m11);
+	const needs3DTransformViaWebGL = !totalMatrix.is2D && !drawCompressedPlane;
 
 	return {
 		dimensions,
@@ -533,14 +564,8 @@ export const calculateTransforms = ({
 			needsFilterPrecompositing: filterForPrecompositing,
 			needsBlendMode: blendMode,
 			needsIsolation: isolated,
-			needsPrecompositing: Boolean(
-				needs3DTransformViaWebGL ||
-				needsMaskImage ||
-				svgClip !== null ||
-				needsFilterPrecompositing ||
-				blendMode !== null ||
-				isolated,
-			),
+			needsPrecompositing:
+				needs3DTransformViaWebGL || needsEffectPrecomposition,
 		},
 	};
 };
