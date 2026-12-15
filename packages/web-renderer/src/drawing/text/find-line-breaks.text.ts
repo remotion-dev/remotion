@@ -201,6 +201,15 @@ const measureCjk = (node: Text, segments: Intl.SegmentData[]) => {
 				continue;
 			}
 
+			// Firefox can report the fallback font's height for the range,
+			// even though the inline line box uses the primary font's metrics.
+			if (
+				!justified &&
+				style.display === 'inline' &&
+				lines.length > 1 &&
+				Math.abs(lines[0].height - rect.height) >= 1
+			)
+				return null;
 			// WebKit can round adjacent range bounds outwards to whole pixels.
 			// Keep word positioning if those bounds overlap by a full pixel
 			// and there are no justification gaps to reproduce.
