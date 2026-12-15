@@ -2,6 +2,8 @@ import {expect, test} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {
+	relativeViewport,
+	viewportOpacity,
 	referencedShape,
 	stylesheetVisibility,
 	hiddenOpacityGroup,
@@ -14,6 +16,8 @@ import {
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
 test.for([
+	relativeViewport,
+	viewportOpacity,
 	referencedShape,
 	stylesheetVisibility,
 	hiddenOpacityGroup,

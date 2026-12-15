@@ -428,8 +428,15 @@ const serializeDrawable = (
 		);
 		imageRoot.setAttribute('width', width);
 		imageRoot.setAttribute('height', height);
-		imageRoot.style.setProperty('background', 'none', 'important');
-		imageRoot.style.setProperty('visibility', 'visible', 'important');
+		// Carried svg selectors must not paint or transform the viewport.
+		imageRoot.style.setProperty('all', 'initial', 'important');
+		imageRoot.style.setProperty('width', width, 'important');
+		imageRoot.style.setProperty('height', height, 'important');
+		// Percentages were already resolved against the composition.
+		svgForSerialization.setAttribute('width', width);
+		svgForSerialization.setAttribute('height', height);
+		svgForSerialization.style.setProperty('width', width, 'important');
+		svgForSerialization.style.setProperty('height', height, 'important');
 		// x/y only take effect once the original outer SVG becomes nested.
 		for (const axis of ['x', 'y']) {
 			if (svgForSerialization.hasAttribute(axis))

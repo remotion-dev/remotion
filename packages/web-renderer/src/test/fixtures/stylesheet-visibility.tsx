@@ -283,6 +283,47 @@ export const referencedShape = {
 	),
 } as const;
 
+const RelativeViewport = () => {
+	const css = useCurrentFrame() === 1;
+	return (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<svg
+				width={css ? undefined : '50%'}
+				height={css ? undefined : '50%'}
+				style={css ? {width: '50%', height: '50%'} : undefined}
+				viewBox="0 0 100 100"
+				visibility="hidden"
+			>
+				<rect width={100} height={100} visibility="visible" fill="green" />
+				<foreignObject width={8} height={8} />
+			</svg>
+		</AbsoluteFill>
+	);
+};
+
+export const relativeViewport = {
+	...templateVisibility,
+	id: 'relative-viewport',
+	width: 200,
+	height: 200,
+	durationInFrames: 2,
+	component: RelativeViewport,
+} as const;
+
+export const viewportOpacity = {
+	...templateVisibility,
+	id: 'viewport-opacity',
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<svg width={96} height={96} visibility="hidden">
+				<style>{'svg { opacity: .4 }'}</style>
+				<rect width={80} height={80} visibility="visible" fill="blue" />
+				<foreignObject width={8} height={8} />
+			</svg>
+		</AbsoluteFill>
+	),
+} as const;
+
 export const symbolVisibility = {
 	...templateVisibility,
 	id: 'symbol-visibility',
