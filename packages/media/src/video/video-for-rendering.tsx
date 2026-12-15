@@ -74,6 +74,31 @@ type FallbackToOffthreadVideo = {
 	durationInSeconds: number | null;
 };
 
+// Percentage sizes can depend on the canvas itself inside a shrink-to-fit
+// parent. Only follow explicit sizes. Out-of-flow children cannot size a parent.
+const hasDefiniteSize = (
+	canvas: HTMLCanvasElement,
+	axis: 'width' | 'height',
+) => {
+	for (let node: HTMLElement | null = canvas; node; node = node.parentElement) {
+		const value = node.style[axis];
+		if (!(parseFloat(value) > 0)) {
+			return false;
+		}
+
+		if (!value.endsWith('%')) {
+			return true;
+		}
+
+		const {position} = getComputedStyle(node);
+		if (position === 'absolute' || position === 'fixed') {
+			return true;
+		}
+	}
+
+	return false;
+};
+
 // A rotated or skewed bounding box does not measure the local canvas axes.
 const hasNonAxisAlignedTransform = (canvas: HTMLCanvasElement) => {
 	for (let node: HTMLElement | null = canvas; node; node = node.parentElement) {
@@ -113,6 +138,8 @@ const getVideoCanvasSize = ({
 		rect.width === 0 ||
 		rect.height === 0 ||
 		css.imageRendering !== 'auto' ||
+		!hasDefiniteSize(canvas, 'width') ||
+		!hasDefiniteSize(canvas, 'height') ||
 		hasNonAxisAlignedTransform(canvas)
 	) {
 		return {width, height};
@@ -209,17 +236,13 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	const environment = useRemotionEnvironment();
 	const {isInsideFreeze} = Internals.useTimelineContext();
 	const density = useContext(Internals.PixelDensityContext);
-	// Only optimize explicit lengths and percentages. With intrinsic sizing
-	// (e.g. max-content), shrinking the canvas also shrinks the next layout.
 	const renderScale =
 		environment.isClientSideRendering &&
 		// Frozen frames may be reused as their ancestors grow between captures.
 		!isInsideFreeze &&
 		!onVideoFrame &&
 		!onCanvasUpdated &&
-		effects.length === 0 &&
-		parseFloat(String(style.width)) > 0 &&
-		parseFloat(String(style.height)) > 0
+		effects.length === 0
 			? density
 			: null;
 	const durationInSeconds = getAudioRenderDuration({
