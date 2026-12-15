@@ -104,6 +104,18 @@ A layer whose start is already cut off by its enclosing layer may move further o
 
 The highest allowed value of the `from` prop.
 
+### initialDuration
+
+The duration in frames of the enclosing layer when the drag starts. A layer that covers 20 source frames at 2× speed has an `initialDuration` of 10.
+
+### getParentFrame(compositionFrame)
+
+Converts a position on the composition timeline to a frame of the enclosing layer. To move a layer, call this function at the start and end of a drag and add the difference to the original `from` prop. An enclosing [speed ramp](/docs/speed-ramps) can make this difference depend on where the drag started.
+
+### getSourceDuration(duration)
+
+Converts a duration in frames of the enclosing layer to the value of the `durationInFrames` prop. This includes the layer's own playback speed. For example, if the layer runs at 1× for the first four frames and 2× afterwards, `getSourceDuration(6)` returns `8`.
+
 ### minimumDuration
 
 The shortest allowed duration, in frames of the enclosing layer. At least one frame of the layer stays visible.
@@ -114,7 +126,7 @@ The longest allowed duration, in frames of the enclosing layer.
 
 ### playbackRate
 
-The playback rate of the layer. Multiply `minimumDuration` and `maximumDuration` by it to get the range of the `durationInFrames` prop.
+The numeric playback rate of the layer, or `1` for a callback. Use [`getSourceDuration()`](#getsourcedurationduration) to convert a duration for either form of `playbackRate`.
 
 ### minimumTrimBefore
 

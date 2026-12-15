@@ -3,6 +3,8 @@ import type {EditorLayer} from './get-timeline-sequence-sort-key';
 export type EditorMarker = {
 	/** In composition frames. May be fractional or lie outside the composition. */
 	readonly from: number;
+	/** The last marked frame, in composition frames. */
+	readonly endFrame: number;
 	/** In frames of the enclosing sequence, before its playback rate is applied. */
 	readonly durationInFrames: number;
 	readonly name: string | null;
@@ -20,8 +22,16 @@ export const getEditorMarkers = (
 	for (const track of tracks) {
 		const {marker, displayName} = track.sequence;
 		if (marker) {
+			const endOffset = marker.durationInFrames - 1;
+			const parent = track.sequence.timelineClock?.parent;
+			const end = parent
+				? parent.toComposition(track.localStart + endOffset)
+				: track.cascadedStart + endOffset / track.keyframePlaybackRate;
 			markers.push({
 				from: track.cascadedStart,
+				endFrame: Number.isFinite(end)
+					? end
+					: (track.parentVisibleEnd ?? track.cascadedStart),
 				durationInFrames: marker.durationInFrames,
 				name: displayName === '' ? null : displayName,
 				children: marker.children,

@@ -1,4 +1,5 @@
 import {
+	type EditorLayer,
 	getEditorSequenceActions,
 	areEditorSequenceNodesJsxSiblings,
 	getEditorSequenceReorderInsertionIndex,
@@ -364,7 +365,7 @@ const TimelineSequenceItemInner: React.FC<{
 	readonly showBottomBorder: boolean;
 	readonly packed: boolean;
 	readonly afterDropLineOffset: number;
-	readonly sequence: TSequence;
+	readonly sequence: EditorLayer['sequence'];
 	readonly connectedCompositions: readonly _InternalTypes['AnyComposition'][];
 	readonly nestedDepth: number;
 	readonly nodePathInfo: SequenceNodePathInfo | null;

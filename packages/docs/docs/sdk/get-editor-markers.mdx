@@ -64,6 +64,10 @@ An array of `EditorMarker` objects, ordered by frame. Each entry has the followi
 
 The marker’s start in composition frames, including offsets, trims and playback rates of enclosing [sequences](/docs/sequence). It may be fractional or lie outside the composition.
 
+### endFrame
+
+The last marked frame in the composition. For a point marker, `endFrame` equals `from`. For a range, the SDK maps the last frame of the range through the enclosing sequences, including any [speed ramps](/docs/speed-ramps).
+
 ### durationInFrames
 
 The duration in frames of the enclosing sequence, before applying its playback rate. Defaults to `1`.

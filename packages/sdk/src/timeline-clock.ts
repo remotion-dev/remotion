@@ -1,6 +1,22 @@
 import type {TSequence} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 import type {getTimelineRanges} from './callback-keyframe-ranges';
+import type {EditorLayer} from './get-timeline-sequence-sort-key';
+
+// The JSX `from` and split positions are expressed on the parent's clock.
+// The child's own playback rate only affects the content after that cut.
+export const getTimelineParentFrame = ({
+	track,
+	frame,
+}: {
+	track: Pick<
+		EditorLayer,
+		'sequence' | 'keyframeDisplayOffset' | 'keyframePlaybackRate'
+	>;
+	frame: number;
+}): number =>
+	track.sequence.timelineClock?.parent?.toLocal(frame) ??
+	(frame - track.keyframeDisplayOffset) * track.keyframePlaybackRate;
 
 type FrameMapping = NonNullable<
 	ReturnType<typeof NoReactInternals.createFrameMapping>

@@ -26,6 +26,7 @@ import {
 	getEditorKeyframeSourceFrame,
 } from '../keyframes';
 import {getEditorMarkers} from '../markers';
+import {getEditorSequenceTimingLimits} from '../sequence-timing-limits';
 
 const makeSequence = ({
 	id,
@@ -132,7 +133,31 @@ test('resolves a nested marker start while retaining its authored offset for edi
 		],
 	});
 	expect(getEditorMarkers(tracks)).toMatchObject([
-		{from: 110, track: {localStart: 30, keyframePlaybackRate: 2}},
+		{
+			from: 110,
+			endFrame: 119.5,
+			track: {localStart: 30, keyframePlaybackRate: 2},
+		},
+	]);
+});
+
+test('the end of a range marker follows the parent ramp across its speed change', () => {
+	const {tracks} = createTimelineCalculator()({
+		overrideIdsToNodePaths: {},
+		sequences: [
+			{
+				...makeSequence({id: 'parent', parent: null, from: 10}),
+				playbackRateCurve: {rate: (f) => (f < 20 ? 1 : 2), behavior: 'repeat'},
+			},
+			{
+				...makeSequence({id: 'marker', parent: 'parent', from: 10}),
+				duration: 31,
+				marker: {durationInFrames: 31, color: 'blue', children: null},
+			},
+		],
+	});
+	expect(getEditorMarkers(tracks)).toMatchObject([
+		{from: 20, endFrame: 40, durationInFrames: 31},
 	]);
 });
 
@@ -490,6 +515,25 @@ test('an editable ramp uses its full source distance and parent clock for resize
 	expect(limits.maximumDuration).toBe(8);
 	expect(limits.minimumFrom).toBe(2);
 	expect(limits.maximumFrom).toBe(49);
+
+	const editor = getEditorSequenceTimingLimits({
+		track,
+		tracks,
+		sequences,
+		compositionDurationInFrames: 100,
+		movingSequenceIds: null,
+		getMediaDurationInSeconds: () => null,
+		getSequencePropStatuses: () => null,
+	})!;
+	const start = editor.getParentFrame(track.sequence.from);
+	expect(start).toBe(12);
+	expect(editor.getParentFrame(track.sequence.from + 1) - start).toBe(2);
+	expect(editor.initialDuration).toBe(8);
+	expect(editor.getSourceDuration(editor.initialDuration)).toBe(10);
+	// The first two local frames cover one source frame. Moving the left
+	// edge forward by them leaves six local frames, covering six source frames.
+	expect(editor.getSourceDuration(2)).toBe(1);
+	expect(editor.getSourceDuration(editor.initialDuration - 2)).toBe(6);
 });
 
 test('an extended media ramp uses the enclosing loop clock and restarts at the trim on each pass', async () => {

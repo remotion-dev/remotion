@@ -390,6 +390,7 @@ export const getTimelineSequenceTimingLimits = ({
 				: 'Parent edge';
 	return {
 		playbackRate,
+		parentFrame,
 		sourceDuration,
 		maximumEnd,
 		keyframes: {
