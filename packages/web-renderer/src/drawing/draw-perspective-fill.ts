@@ -1,5 +1,36 @@
 import type {InternalState} from '../internal-state';
+import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
+import {getPreTransformRect} from './get-pretransform-rect';
 import {hasHardImageEdges} from './has-hard-image-edges';
+import {roundToExpandRect} from './round-to-expand-rect';
+import {transformDOMRect} from './transform-rect-with-matrix';
+
+// First bound the layer by the inverse viewport. Its projected integer
+// bounds then limit the render pass. A tilted layer can lose additional
+// rows or columns in this second step when the first crop moved a corner.
+const cropGroup = (source: DOMRect, matrix: DOMMatrix, viewport: DOMRect) => {
+	const visible = getPreTransformRect(viewport, matrix, source);
+	if (!visible) return null;
+
+	const layer = getNarrowerRect({
+		firstRect: source,
+		secondRect: roundToExpandRect(visible),
+	});
+	if (layer.width <= 0 || layer.height <= 0) return null;
+	const target = getNarrowerRect({
+		firstRect: viewport,
+		secondRect: roundToExpandRect(transformDOMRect({rect: layer, matrix})),
+	});
+	if (target.width <= 0 || target.height <= 0) return null;
+	const pass = getPreTransformRect(target, matrix, layer);
+	if (!pass) return null;
+
+	const bounds = getNarrowerRect({
+		firstRect: layer,
+		secondRect: roundToExpandRect(pass),
+	});
+	return bounds.width > 0 && bounds.height > 0 ? bounds : null;
+};
 
 // A preserve-3d group uses an image render pass. Rasterize coverage
 // separately and composite it as a pattern so Skia rounds foreground and
@@ -137,10 +168,26 @@ export const drawPerspectiveFill = async ({
 			transform.e * (transform.b * transform.m24 - transform.d * transform.m14);
 		if (!Number.isFinite(determinant) || Math.abs(determinant) < 1e-6)
 			return false;
+		let bounds = new DOMRect(0, 0, dimensions.width, dimensions.height);
+		// Chromium crops preserve-3d render passes to whole layer pixels
+		// before projecting them. Direct fills retain their original edges.
+		if (
+			in3DGroup &&
+			corners.some((p) => p.x < 0 || p.y < 0 || p.x > width || p.y > height)
+		) {
+			const clipped = cropGroup(
+				bounds,
+				transform,
+				new DOMRect(0, 0, width, height),
+			);
+			if (!clipped) return true;
+			bounds = clipped;
+		}
+
 		const painted = await projectedFill.draw({
 			context,
 			matrix: transform,
-			dimensions,
+			dimensions: bounds,
 			color,
 		});
 		if (painted || !parallel) return painted;

@@ -16,13 +16,14 @@ struct Vertex {
 @vertex fn project(@builtin(vertex_index) id: u32) -> Vertex {
   let corner = id / 4u;
   let part = id % 4u;
+  let offset = vec2f(panel.xAxis.w, panel.yAxis.w);
   let size = panel.sizeAndScale.xy;
   let x = select(0., size.x, corner == 1u || corner == 2u);
   let y = select(0., size.y, corner >= 2u);
   let a = panel.xAxis.xyz;
   let b = panel.yAxis.xyz;
   let c = panel.origin.xyz;
-  let point = a*x + b*y + c;
+  let point = a*(x+offset.x) + b*(y+offset.y) + c;
 
   // Rows of the inverse homography. Keep the product order stable near
   // subpixel boundaries where a one-ULP shift changes edge coverage.
@@ -31,8 +32,9 @@ struct Vertex {
   let u = cof * inv;
   let v = cross(c, a) * inv;
   let w = cross(a, b) * inv;
-  let gx = vec4f(u.x, v.x, -u.x+w.x*size.x, -v.x+w.x*size.y);
-  let gy = vec4f(u.y, v.y, -u.y+w.y*size.x, -v.y+w.y*size.y);
+  let far = offset + size;
+  let gx = vec4f(u.x-w.x*offset.x, v.x-w.x*offset.y, -u.x+w.x*far.x, -v.x+w.x*far.y);
+  let gy = vec4f(u.y-w.y*offset.x, v.y-w.y*offset.y, -u.y+w.y*far.x, -v.y+w.y*far.y);
   var edges = vec4f(x, y, size.x-x, size.y-y) * inverseSqrt(gx*gx+gy*gy) + point.z*.5;
   var xy = point.xy;
   if (part != 3u) {
@@ -134,7 +136,7 @@ const createRenderer = async (signal: AbortSignal) => {
 	return async (
 		ctx: OffscreenCanvasRenderingContext2D,
 		transform: DOMMatrix,
-		rect: DOMRect,
+		bounds: DOMRect,
 		rgb: number[],
 	) => {
 		if (signal.aborted || lost) return false;
@@ -151,17 +153,17 @@ const createRenderer = async (signal: AbortSignal) => {
 			m.a,
 			m.b,
 			m.m14,
-			0,
+			bounds.left,
 			m.c,
 			m.d,
 			m.m24,
-			0,
+			bounds.top,
 			m.e,
 			m.f,
 			m.m44,
 			0,
-			rect.width,
-			rect.height,
+			bounds.width,
+			bounds.height,
 			2 / w,
 			-2 / h,
 			...rgb,
