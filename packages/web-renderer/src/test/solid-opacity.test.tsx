@@ -21,8 +21,7 @@ test.for([
 	translatedOpacity,
 	mixedOpacity,
 ])('matches native opacity for $id', async (composition, t) => {
-	// WebKit rounds image blends differently on accelerated surfaces.
-	if (composition === groupedOpacity && t.task.file.projectName !== 'webkit') {
+	if (composition === groupedOpacity && t.task.file.projectName === 'firefox') {
 		t.skip();
 		return;
 	}

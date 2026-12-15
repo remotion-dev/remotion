@@ -1,5 +1,47 @@
 import {drawImageThroughReadbackCanvas} from './draw-dom-element';
 
+// Accelerated Chromium rounds half-transparent black on white to 128
+// for CSS groups and pattern fills, but to 127 for drawImage. Software
+// Chromium composites CSS groups like drawImage instead. Probe once on
+// a disposable canvas so we never read pixels back from the export.
+let usePattern: boolean | undefined;
+const preferPattern = () => {
+	if (usePattern !== undefined) return usePattern;
+	const source = new OffscreenCanvas(1, 1).getContext('2d');
+	const sample = new OffscreenCanvas(2, 1).getContext('2d');
+	if (!source || !sample) return false;
+	source.fillRect(0, 0, 1, 1);
+	const pattern = sample.createPattern(source.canvas, 'repeat');
+	if (!pattern) return false;
+	sample.fillStyle = 'white';
+	sample.fillRect(0, 0, 2, 1);
+	sample.globalAlpha = 0.5;
+	sample.drawImage(source.canvas, 0, 0);
+	sample.fillStyle = pattern;
+	sample.fillRect(1, 0, 1, 1);
+	const {data} = sample.getImageData(0, 0, 2, 1);
+	usePattern = data[0] === 127 && data[4] === 128;
+	return usePattern;
+};
+
+export const drawOpacityGroup = (
+	context: OffscreenCanvasRenderingContext2D,
+	drawable: OffscreenCanvas,
+	left: number,
+	top: number,
+) => {
+	if (!Number.isInteger(left) || !Number.isInteger(top) || !preferPattern())
+		return false;
+	const pattern = context.createPattern(drawable, 'no-repeat');
+	if (!pattern) return false;
+	context.save();
+	context.translate(left, top);
+	context.fillStyle = pattern;
+	context.fillRect(0, 0, drawable.width, drawable.height);
+	context.restore();
+	return true;
+};
+
 export const setOpacity = ({
 	ctx,
 	opacity,

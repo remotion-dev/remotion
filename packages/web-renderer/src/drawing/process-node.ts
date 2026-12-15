@@ -36,6 +36,7 @@ import {preserves3d} from './isolation';
 import {
 	hasTranslatedBounds,
 	drawWebKitOpacityFill,
+	drawOpacityGroup,
 	isSingleBackgroundFill,
 	setOpacity,
 } from './opacity';
@@ -163,7 +164,7 @@ export const processNode = async ({
 		dimensions.height,
 	);
 
-	const singleFill =
+	const plainOpacity =
 		opacity < 1 &&
 		!precompositing.needsMaskImage &&
 		!precompositing.needsSvgClip &&
@@ -173,12 +174,13 @@ export const processNode = async ({
 		totalMatrix.d === 1 &&
 		totalMatrix.b === 0 &&
 		totalMatrix.c === 0 &&
-		totalMatrix.is2D &&
-		isSingleBackgroundFill(element, computedStyle);
+		totalMatrix.is2D;
+	const singleFill =
+		plainOpacity && isSingleBackgroundFill(element, computedStyle);
 	// Chromium rounds a solid CSS fill like a direct canvas paint. Firefox
 	// instead matches the image composite. The inner layer must not apply
 	// opacity a second time.
-	const userAgent = singleFill
+	const userAgent = plainOpacity
 		? (element.ownerDocument.defaultView?.navigator.userAgent ?? '')
 		: '';
 	const applyOpacityToFill =
@@ -454,6 +456,19 @@ export const processNode = async ({
 		const drawPrecomposedCanvas = () => {
 			const left = destinationRect.left - parentRect.x * parentOffsetScale;
 			const top = destinationRect.top - parentRect.y * parentOffsetScale;
+			if (
+				plainOpacity &&
+				needsGroup &&
+				element.childElementCount > 0 &&
+				/Chrome\/|Chromium\//.test(userAgent) &&
+				scale === 1 &&
+				destinationRect.width === drawable.width &&
+				destinationRect.height === drawable.height &&
+				layerPixelWidth === drawable.width &&
+				layerPixelHeight === drawable.height &&
+				drawOpacityGroup(context, drawable, left, top)
+			)
+				return;
 			if (
 				singleFill &&
 				layerPixelWidth === drawable.width &&
