@@ -201,6 +201,14 @@ import {selfTransformOrigin} from './fixtures/self-transform-origin';
 import {simpleRotatedSvg} from './fixtures/simple-rotated-svg';
 import {stackingContextSiblings} from './fixtures/stacking-context-siblings';
 import {styleAttributeCleanupFixture} from './fixtures/style-attribute-cleanup';
+import {
+	stylesheetVisibility,
+	winningVisibility,
+	viewportSelectors,
+	relativeViewport,
+	referencedShape,
+	instanceVisibility,
+} from './fixtures/stylesheet-visibility';
 import {svgAtRuleText, svgAtRuleTextModes} from './fixtures/svg-at-rule-text';
 import {
 	svgDataMimeWhitespace,
@@ -475,6 +483,12 @@ export const Root: React.FC = () => {
 			<Composition {...threeDTransformOpacity} />
 			<Composition {...backgroundColor} />
 			<Composition {...backgroundBlendMode} />
+			<Composition {...stylesheetVisibility} />
+			<Composition {...winningVisibility} />
+			<Composition {...viewportSelectors} />
+			<Composition {...relativeViewport} />
+			<Composition {...referencedShape} />
+			<Composition {...instanceVisibility} />
 			<Composition {...stackingContextSiblings} />
 			<Folder name="linear-gradient">
 				<Composition {...maskImage} />
