@@ -204,6 +204,7 @@ import {styleAttributeCleanupFixture} from './fixtures/style-attribute-cleanup';
 import {
 	stylesheetVisibility,
 	visibilityCascade,
+	trailingVisibility,
 	nestedVisibility,
 	scopedChild,
 	opaqueStylesheet,
@@ -494,6 +495,7 @@ export const Root: React.FC = () => {
 			<Composition {...backgroundBlendMode} />
 			<Composition {...stylesheetVisibility} />
 			<Composition {...visibilityCascade} />
+			<Composition {...trailingVisibility} />
 			<Composition {...nestedVisibility} />
 			<Composition {...scopedChild} />
 			<Composition {...opaqueStylesheet} />

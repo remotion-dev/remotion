@@ -3,6 +3,7 @@ import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {
 	visibilityCascade,
+	trailingVisibility,
 	nestedVisibility,
 	scopedChild,
 	opaqueStylesheet,
@@ -29,6 +30,7 @@ import {captureNativeReference, compareNativePixels} from './native-reference';
 
 test.for([
 	visibilityCascade,
+	trailingVisibility,
 	nestedVisibility,
 	scopedChild,
 	opaqueStylesheet,

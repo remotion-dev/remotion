@@ -710,7 +710,7 @@ export const visibilityCascade = {
 		<AbsoluteFill style={{backgroundColor: 'white'}}>
 			<style>
 				{
-					'@namespace s url(http://www.w3.org/2000/svg); .cascade-root {visibility:hidden} .inherit-icon {visibility:inherit} s|rect.show-icon {visibility:visible} .external-use {--state:visible} .variable-icon {visibility:var(--state,hidden)} .reset-visibility {visibility:hidden} #fixed-visibility {visibility:hidden !important}'
+					'@namespace s url(http://www.w3.org/2000/svg); .cascade-root {visibility:hidden} .inherit-icon {visibility:inherit} s|rect.show-icon {visibility:visible} .external-use {--state:visible} .variable-icon {visibility:var(--state,hidden)} .reset-visibility {visibility:hidden} #fixed-visibility {visibility:hidden !important} .cascade-root defs {--state:hidden}'
 				}
 			</style>
 			<style title="Primary">{'.named-icon {fill:green}'}</style>
@@ -719,6 +719,9 @@ export const visibilityCascade = {
 			</style>
 			<svg width={96} height={96} className="cascade-root">
 				<defs visibility="visible">
+					<g id="nested-icon">
+						<use href="#variable" />
+					</g>
 					<rect
 						id="inherits"
 						className="inherit-icon"
@@ -768,6 +771,8 @@ export const visibilityCascade = {
 						<rect width={16} height={16} fill="green" />
 					</g>
 				</defs>
+
+				<use href="#nested-icon" x={0} y={21} className="external-use" />
 				<use href="#variable" y={68} className="external-use" />
 				<use
 					href="#variable"
@@ -791,6 +796,32 @@ export const visibilityCascade = {
 					x={64}
 					style={{'--show': 'visible'} as React.CSSProperties}
 				/>
+			</svg>
+		</AbsoluteFill>
+	),
+} as const;
+
+export const trailingVisibility = {
+	...templateVisibility,
+	id: 'trailing-visibility',
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<style>
+				{
+					'.trailing-root {visibility:hidden} .trailing { @media all {color:red} visibility:visible; }'
+				}
+			</style>
+			<svg width={96} height={96} className="trailing-root">
+				<defs visibility="visible">
+					<rect
+						id="trailing"
+						className="trailing"
+						width={32}
+						height={32}
+						fill="orange"
+					/>
+				</defs>
+				<use href="#trailing" />
 			</svg>
 		</AbsoluteFill>
 	),

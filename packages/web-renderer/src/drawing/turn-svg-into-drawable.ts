@@ -73,10 +73,15 @@ const drawableBySvg = new WeakMap<
 	}
 >();
 
+type VisibilityRule = Pick<
+	CSSStyleRule,
+	'parentRule' | 'selectorText' | 'style'
+>;
+
 const collectVisibilitySelectors = (
 	source: CSSRuleList | CSSStyleSheet,
 	element: Element,
-	selectors: CSSStyleRule[],
+	selectors: VisibilityRule[],
 	requireProbe: () => void,
 ) => {
 	const view = element.ownerDocument.defaultView!;
@@ -145,6 +150,20 @@ const collectVisibilitySelectors = (
 			(rule.style.visibility || rule.style.all)
 		)
 			selectors.push(rule);
+		// A declaration run after a nested rule applies to the enclosing
+		// selector. Preserve intervening conditions when matching it.
+		if (
+			view.CSSNestedDeclarations &&
+			rule instanceof view.CSSNestedDeclarations &&
+			(rule.style.visibility || rule.style.all)
+		) {
+			selectors.push({
+				selectorText: '&',
+				parentRule: rule.parentRule,
+				style: rule.style,
+			});
+		}
+
 		if ('cssRules' in rule)
 			collectVisibilitySelectors(
 				(rule as CSSGroupingRule).cssRules,
@@ -159,7 +178,7 @@ const collectVisibilitySelectors = (
 // browser to evaluate the same nested conditions without changing visibility.
 const matchesVisibilityConditions = (
 	element: Element,
-	rule: CSSStyleRule,
+	rule: VisibilityRule,
 	isReferenced: (node: Element) => boolean,
 ) => {
 	const view = element.ownerDocument.defaultView!;
@@ -221,7 +240,7 @@ const matchesVisibilityConditions = (
 };
 
 const matchesVisibility = (
-	selectors: CSSStyleRule[],
+	selectors: VisibilityRule[],
 	element: Element,
 	onUnknown: boolean,
 	isReferenced: (node: Element) => boolean,
@@ -364,8 +383,8 @@ const serializeDrawable = (
 	// A visibility declaration carried by the template can depend on custom
 	// properties inherited from each <use>. Keep those declarations intact,
 	// but capture visibility changes from the surrounding document.
-	const carried: CSSStyleRule[] = [];
-	const external: CSSStyleRule[] = [];
+	const carried: VisibilityRule[] = [];
+	const external: VisibilityRule[] = [];
 
 	// External rules disappear when the SVG is serialized. An explicit
 	// declaration can match <defs> yet differ from the inheriting <use>.
@@ -675,7 +694,12 @@ const serializeDrawable = (
 		if (visibilityVariables.size) {
 			authoredElements?.forEach((source, i) => {
 				const target = targets[i];
-				if (!(target instanceof SVGElement) || source.localName !== 'use')
+				// An inner use inherits from the outer instance, not the source defs.
+				if (
+					!(target instanceof SVGElement) ||
+					source.localName !== 'use' ||
+					isReferenced(source)
+				)
 					return;
 				const style = getComputedStyle(source);
 				for (const variable of visibilityVariables) {
