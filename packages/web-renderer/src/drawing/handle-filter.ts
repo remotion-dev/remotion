@@ -3,6 +3,7 @@ import {splitAtTopLevel} from './background-image-rect';
 import {getWiderRectAndExpand} from './clamp-rect-to-parent-bounds';
 import {parseFilterOutsets} from './filter-outsets';
 import {getSvgFilterGeometry, rebaseSvgFilter} from './svg-filter-geometry';
+import {needsCjkFilterGroup} from './text/cjk';
 
 /**
  * Gets the precompose rect for an element with a filter that requires precompositing.
@@ -16,7 +17,12 @@ export const getPrecomposeRectForFilter = ({
 	filter: string;
 }): DOMRect => {
 	// Use getBiggestBoundingClientRect to include all children that may overflow
-	const elementRect = getBiggestBoundingClientRect(element, 'subtree');
+	const elementRect = getBiggestBoundingClientRect(
+		element,
+		'subtree',
+		true,
+		needsCjkFilterGroup(element, filter),
+	);
 	const expansion = parseFilterOutsets(filter);
 	const bounds = element.getBoundingClientRect();
 	const geometry = getSvgFilterGeometry({
