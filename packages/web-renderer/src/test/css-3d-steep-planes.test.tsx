@@ -267,3 +267,62 @@ test(
 		}
 	},
 );
+
+test('keeps filters on projected fills and their parents', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const composition = {
+		...tiltedCard,
+		id: 'filtered-tilted-card',
+		component: () => (
+			<AbsoluteFill style={{backgroundColor: '#101820'}}>
+				{['opacity(0)', 'brightness(0)', 'none'].map((filter, i) => (
+					<div
+						key={filter}
+						style={{
+							position: 'absolute',
+							left: 160 * i,
+							width: 160,
+							height: 360,
+							filter: i === 2 ? 'blur(8px)' : 'none',
+						}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								left: 20,
+								top: 80,
+								width: 120,
+								height: 200,
+								backgroundColor: '#dd2222',
+								transform: 'perspective(500px) rotateY(30deg)',
+								filter,
+							}}
+						/>
+					</div>
+				))}
+			</AbsoluteFill>
+		),
+	};
+	const actual = await renderStillOnWeb({
+		composition,
+		frame: 0,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const context = (await actual.canvas()).getContext('2d')!;
+	for (const [i, color] of [
+		[16, 24, 32, 255],
+		[0, 0, 0, 255],
+		[221, 34, 34, 255],
+	].entries()) {
+		const {data} = context.getImageData(80 + 160 * i, 178, 1, 4);
+		expect
+			.soft(Array.from(data), 'column ' + i)
+			.toEqual(Array(4).fill(color).flat());
+	}
+});

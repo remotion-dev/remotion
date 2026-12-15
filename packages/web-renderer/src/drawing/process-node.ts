@@ -449,6 +449,10 @@ export const processNode = async ({
 			!precompositing.needsFilterPrecompositing &&
 			opacity === 1 &&
 			!hidden &&
+			// A local filter still needs drawElement(). An active parent blur
+			// must see the complete fill, not two independently filtered strips.
+			computedStyle.filter === 'none' &&
+			context.filter === 'none' &&
 			(totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
 			isSingleBackgroundFill(element, computedStyle) &&
 			computedStyle.backgroundColor.startsWith('rgb(') &&
