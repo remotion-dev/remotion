@@ -35,7 +35,14 @@ import {
 } from './handle-mask';
 import {getInsetPaint} from './inset-paint';
 import {preserves3d} from './isolation';
-import {setOpacity} from './opacity';
+import {
+	hasTranslatedBounds,
+	drawWebKitOpacityFill,
+	drawOpacityGroup,
+	isSingleBackgroundFill,
+	wrapsSingleFill,
+	setOpacity,
+} from './opacity';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {createInsetDrawable} from './svg-clip-mask';
@@ -163,7 +170,38 @@ export const processNode = async ({
 		dimensions.height,
 	);
 
-	if (precompositing.needsPrecompositing) {
+	const plainOpacity =
+		opacity < 1 &&
+		!precompositing.needsMaskImage &&
+		!precompositing.needsSvgClip &&
+		!precompositing.needsFilterPrecompositing &&
+		!precompositing.needsBlendMode &&
+		totalMatrix.a === 1 &&
+		totalMatrix.d === 1 &&
+		totalMatrix.b === 0 &&
+		totalMatrix.c === 0 &&
+		totalMatrix.is2D;
+	const singleFill =
+		plainOpacity && isSingleBackgroundFill(element, computedStyle);
+	// Chromium rounds a solid CSS fill like a direct canvas paint. Firefox
+	// instead matches the image composite. The inner layer must not apply
+	// opacity a second time.
+	const userAgent = plainOpacity
+		? (element.ownerDocument.defaultView?.navigator.userAgent ?? '')
+		: '';
+	const canDistributeOpacity =
+		plainOpacity &&
+		precompositing.needsIsolation &&
+		/Chrome\/|Chromium\//.test(userAgent);
+	const applyOpacityToFill = canDistributeOpacity && singleFill;
+	const applyOpacityToChild =
+		canDistributeOpacity && wrapsSingleFill(element, computedStyle);
+
+	if (
+		precompositing.needsPrecompositing &&
+		!applyOpacityToFill &&
+		!applyOpacityToChild
+	) {
 		// A singular 2D transform collapses the whole layer, even when its
 		// projected line lies inside the parent canvas.
 		if (
@@ -533,14 +571,45 @@ export const processNode = async ({
 		const parentOffsetScale = is3DPrecomposition ? scale : 1;
 
 		const drawPrecomposedCanvas = () => {
+			const left = destinationRect.left - parentRect.x * parentOffsetScale;
+			const top = destinationRect.top - parentRect.y * parentOffsetScale;
+			if (
+				plainOpacity &&
+				needsGroup &&
+				element.childElementCount > 0 &&
+				/Chrome\/|Chromium\//.test(userAgent) &&
+				scale === 1 &&
+				destinationRect.width === drawable.width &&
+				destinationRect.height === drawable.height &&
+				layerPixelWidth === drawable.width &&
+				layerPixelHeight === drawable.height &&
+				drawOpacityGroup(context, drawable, left, top)
+			)
+				return;
+			if (
+				singleFill &&
+				layerPixelWidth === drawable.width &&
+				layerPixelHeight === drawable.height &&
+				drawWebKitOpacityFill(userAgent, {
+					drawable,
+					context,
+					fitted: {
+						left,
+						top,
+						width: destinationRect.width,
+						height: destinationRect.height,
+					},
+				})
+			)
+				return;
 			context.drawImage(
 				drawable,
 				0,
 				0,
 				layerPixelWidth ?? drawable.width,
 				layerPixelHeight ?? drawable.height,
-				destinationRect.left - parentRect.x * parentOffsetScale,
-				destinationRect.top - parentRect.y * parentOffsetScale,
+				left,
+				top,
 				destinationRect.width,
 				destinationRect.height,
 			);
@@ -582,6 +651,26 @@ export const processNode = async ({
 			: {type: 'skip-children'};
 	}
 
+	// Snap both edges independently, just as for layout boxes. Transformed
+	// fills and scaled exports can have fractional device-pixel coverage.
+	if (
+		(singleFill ||
+			(context.globalAlpha < 1 &&
+				isSingleBackgroundFill(element, computedStyle))) &&
+		!transforms.hasCssTransform &&
+		scale === 1 &&
+		![rect.x, rect.y, rect.width, rect.height].every(Number.isInteger) &&
+		!hasTranslatedBounds(element)
+	) {
+		rect.width = Math.round(rect.right) - Math.round(rect.left);
+		rect.height = Math.round(rect.bottom) - Math.round(rect.top);
+		rect.x = Math.round(rect.x);
+		rect.y = Math.round(rect.y);
+	}
+
+	using _fillOpacity = applyOpacityToFill
+		? {[Symbol.dispose]: setOpacity({ctx: context, opacity})}
+		: null;
 	const {cleanupAfterChildren} = await drawElement({
 		rect,
 		computedStyle,
@@ -596,6 +685,24 @@ export const processNode = async ({
 		scale,
 		hidden: isHiddenInComposition(element, rootElement, computedStyle),
 	});
+
+	if (applyOpacityToChild) {
+		const restore = setOpacity({ctx: context, opacity});
+		return {
+			type: 'continue',
+			cleanupAfterChildren: () => {
+				restore();
+				cleanupAfterChildren?.();
+			},
+		};
+	}
+
+	// A leaf has no children to visit. Unwind overflow clips first, since
+	// their saved canvas state includes the reduced globalAlpha.
+	if (applyOpacityToFill) {
+		cleanupAfterChildren?.();
+		return {type: 'skip-children'};
+	}
 
 	if (
 		element instanceof HTMLCanvasElement &&
