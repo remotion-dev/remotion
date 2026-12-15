@@ -81,7 +81,7 @@ The `SequenceNodePathInfo` of the sequence, from a track or a selection item. It
 
 ### track
 
-The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Its `keyframeDisplayOffset` and `keyframePlaybackRate` convert `frame` to the frame clock of the interpolation.
+The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Pass the full layer so the toggle uses the local callback frame, including parent [speed ramps](/docs/speed-ramps) and loop resets.
 
 ### schema
 
@@ -109,7 +109,7 @@ A `EditorKeyframeToggle` object with the following properties.
 
 ### keyframable
 
-Whether a keyframe can be added. This is `true` if the field type supports interpolation, the value is not computed in code and its frame clock can be mapped to the timeline. Inside a looping parent [`<Sequence>`](/docs/sequence), a static value cannot be keyframed.
+Whether a keyframe can be added. This is `true` if the field type supports interpolation, the value is not computed in code and its frame clock can be mapped to the timeline. Inside a looping parent [`<Sequence>`](/docs/sequence), you can add the first keyframe to a constant `playbackRate` or `toneFrequency`. These fields use a frame callback with its own clock. Fields that require an outer `useCurrentFrame()` stay disabled in that case.
 
 ### hasKeyframe
 
@@ -125,7 +125,7 @@ The composition frame of the closest keyframe after `frame`, rounded to a whole 
 
 ### change
 
-A `EditorKeyframeChange`, or `null` when neither adding nor removing is possible. When `hasKeyframe` is `true`, its `operation` is `{type: 'remove', frame, valueWhenLastKeyframeDeleted: null}`; otherwise `{type: 'add', frame, value}` with the value the prop has at the frame: the interpolated value of a keyframed prop, the code value of a static prop, or the schema default. Font weights are normalized to numbers so they can be interpolated.
+An `EditorKeyframeChange`, or `null` when neither adding nor removing is possible, including outside the visible ranges of a callback. When `hasKeyframe` is `true`, its `operation` is `{type: 'remove', frame, valueWhenLastKeyframeDeleted: null}`; otherwise `{type: 'add', frame, value}` with the value the prop has at the frame: the interpolated value of a keyframed prop, the code value of a static prop, or the schema default. Font weights are normalized to numbers so they can be interpolated.
 
 `frame` in the operation is in the frame clock of the interpolation. Persist the change with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes): a `EditorKeyframeChange` carries `nodePathInfo` to resolve the node, the `key`, the `schema` and the `operation`, which matches the `updates` entries of the codemod.
 

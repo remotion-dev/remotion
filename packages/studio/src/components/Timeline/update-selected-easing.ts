@@ -17,7 +17,7 @@ import type {
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import {callBatchUpdateKeyframeSettings} from './call-update-keyframe-settings';
-import {getTrackCallbackKeyframeRanges} from './callback-keyframes';
+import {getCallbackTiming} from './callback-keyframes';
 import {getStudioSequencePropStatus} from './callback-keyframes';
 import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
@@ -98,7 +98,7 @@ export const getSelectedEasingUpdate = ({
 			propStatuses,
 			nodePath,
 			field.fieldKey,
-			getTrackCallbackKeyframeRanges(sequence),
+			getCallbackTiming(sequence),
 		);
 		if (
 			sequencePropStatus?.status !== 'keyframed' ||

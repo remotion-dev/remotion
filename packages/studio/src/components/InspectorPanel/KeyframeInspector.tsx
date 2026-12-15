@@ -36,7 +36,7 @@ import {InputDragger} from '../NewComposition/InputDragger';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {useDeleteKeyframes} from '../Timeline/call-delete-keyframe';
 import {callMoveKeyframes} from '../Timeline/call-move-keyframe';
-import {getTrackCallbackKeyframeRanges} from '../Timeline/callback-keyframes';
+import {getCallbackTiming} from '../Timeline/callback-keyframes';
 import {getStudioSequencePropStatus} from '../Timeline/callback-keyframes';
 import {finishKeyframePreview} from '../Timeline/finish-keyframe-preview';
 import {
@@ -219,7 +219,7 @@ export const KeyframeInspector: React.FC<{
 				propStatuses,
 				nodePath,
 				keyframeField.fieldKey,
-				getTrackCallbackKeyframeRanges(track.sequence),
+				getCallbackTiming(track.sequence),
 			);
 
 			if (!sequenceField || sequencePropStatus?.status !== 'keyframed') {

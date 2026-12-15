@@ -15,7 +15,7 @@ import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {
 	isCallbackKey,
 	getStudioSequencePropStatus,
-	getTrackCallbackKeyframeRanges,
+	getCallbackTiming,
 } from './callback-keyframes';
 import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {isKeyframeValueCompatible} from './keyframe-clipboard';
@@ -89,7 +89,7 @@ export const getSequencePropClipboardDataFromSelection = ({
 		track.nodePathInfo?.sequenceSubscriptionKey ??
 			selection.nodePathInfo.sequenceSubscriptionKey,
 		selection.key,
-		getTrackCallbackKeyframeRanges(track.sequence),
+		getCallbackTiming(track.sequence),
 	);
 	if (!propStatus) {
 		return null;
@@ -167,8 +167,7 @@ const getPasteTargetForSelection = ({
 	if (
 		payload.param.type === 'keyframed' &&
 		payload.param.keyframeSyntax === 'frame-callback' &&
-		(!isCallbackKey(fieldKey) ||
-			!getTrackCallbackKeyframeRanges(track.sequence))
+		(!isCallbackKey(fieldKey) || !getCallbackTiming(track.sequence))
 	)
 		return {type: 'incompatible'};
 	const nodePath = track.nodePathInfo.sequenceSubscriptionKey;
@@ -176,7 +175,7 @@ const getPasteTargetForSelection = ({
 		propStatuses,
 		nodePath,
 		fieldKey,
-		getTrackCallbackKeyframeRanges(track.sequence),
+		getCallbackTiming(track.sequence),
 	);
 	if (!propStatus || propStatus.status === 'computed') {
 		return {type: 'uncopyable'};

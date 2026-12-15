@@ -1027,6 +1027,103 @@ test('copying selected keyframes preserves their frame deltas', () => {
 	});
 });
 
+test('copy and paste keep an easing across speed changes on the parent clock', () => {
+	const schema = Internals.sequenceSchema;
+	const nodePathInfo = makeNodePathInfo(
+		['body', 0],
+		['controls', 'playbackRate'],
+	);
+	const nodePath = nodePathInfo.sequenceSubscriptionKey;
+	const {tracks} = EditorInternals.createTimelineCalculator()({
+		sequences: [
+			{
+				...makeTimelineSequence({
+					schema,
+					id: 'parent',
+					from: 10,
+					overrideId: 'parent',
+				}),
+				playbackRateCurve: {rate: (f) => (f < 10 ? 1 : 2), behavior: 'repeat'},
+			},
+			makeTimelineSequence({schema, parentId: 'parent'}),
+		],
+		overrideIdsToNodePaths: {override: nodePath},
+	});
+	const ease = {type: 'bezier', x1: 0.2, y1: 0.1, x2: 0.4, y2: 0.5} as const;
+	const status = {
+		durationDependentKeyframes: null,
+		canUpdate: true,
+		effects: [],
+		props: {
+			playbackRate: {
+				status: 'keyframed',
+				keyframeSyntax: 'frame-callback',
+				keyframeDisplayOffsetAdjustment: null,
+				interpolationFunction: 'interpolate',
+				keyframes: [
+					{frame: 4, value: 0.5},
+					{frame: 18, value: 2},
+				],
+				easing: [ease],
+				clamping: {left: 'clamp', right: 'clamp'},
+				posterize: undefined,
+				output: undefined,
+			},
+		},
+	} satisfies PropStatuses[string];
+	const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
+	const propStatuses = {[key]: status};
+	const payload = getKeyframeClipboardDataFromSelections({
+		selections: [
+			{type: 'keyframe', nodePathInfo, frame: 14},
+			{type: 'keyframe', nodePathInfo, frame: 24},
+			{
+				type: 'easing',
+				nodePathInfo,
+				fromFrame: 14,
+				toFrame: 24,
+				segmentIndex: 0,
+			},
+		],
+		tracks,
+		propStatuses,
+	});
+	expect(payload).toMatchObject({
+		keyframes: [
+			{frameOffset: 0, value: 0.5},
+			{frameOffset: 10, value: 2},
+		],
+		easing: [ease],
+	});
+	if (!payload) throw new Error('Expected a speed ramp on the clipboard');
+	for (const props of [
+		status.props,
+		{
+			playbackRate: {
+				status: 'static' as const,
+				codeValue: 1,
+				keyframeDisplayOffsetAdjustment: null,
+			},
+		},
+	]) {
+		expect(
+			getPasteKeyframeTarget({
+				selectedItems: [
+					{type: 'sequence-prop', nodePathInfo, key: 'playbackRate'},
+				],
+				payload,
+				timelinePosition: 16,
+				tracks,
+				propStatuses: {[key]: {...status, props}},
+			}),
+		).toMatchObject({
+			type: 'valid',
+			callbackRanges: [{startIndex: 0, frames: [6, 22]}],
+			easing: [ease],
+		});
+	}
+});
+
 test('pasting keyframes onto a sequence targets the copied property', () => {
 	const calculate = EditorInternals.createTimelineCalculator();
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);

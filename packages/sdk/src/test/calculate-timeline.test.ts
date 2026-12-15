@@ -1,14 +1,30 @@
 import {expect, test} from 'bun:test';
 import {waitFor} from '@testing-library/react';
-import type {TSequence} from 'remotion';
+import {
+	Internals,
+	type CanUpdateSequencePropStatusKeyframed,
+	type TSequence,
+} from 'remotion';
 import {createTimelineCalculator} from '../calculate-timeline';
-import {getTrackCallbackKeyframeRanges} from '../callback-keyframe-ranges';
+import {getCallbackTiming} from '../callback-keyframe-ranges';
 import {connectEditorController} from '../connect-editor-controller';
 import {
 	createEditorController,
 	getEditorControllerInternals,
 } from '../editor-controller';
 import {getTimelineSequenceTimingLimits} from '../get-timeline-sequence-timing-limits';
+import {
+	startEditorKeyframeDrag,
+	type EditorKeyframeDragEnd,
+} from '../keyframe-drag';
+import {getEditorKeyframeEasingSegments} from '../keyframe-easing';
+import {
+	getEditorKeyframes,
+	getEditorKeyframeToggle,
+	getEditorPropValueAtFrame,
+	getEditorKeyframeDisplayFrame,
+	getEditorKeyframeSourceFrame,
+} from '../keyframes';
 import {getEditorMarkers} from '../markers';
 
 const makeSequence = ({
@@ -195,7 +211,7 @@ test('retimed nested tracks use composition geometry and local media clocks', ()
 		mediaTrack.sequence.playbackRate * mediaTrack.sequence.sequencePlaybackRate,
 	).toBe(1.5);
 	expect(mediaTrack.sequence).not.toHaveProperty('volume');
-	const getRanges = getTrackCallbackKeyframeRanges(mediaTrack.sequence)!;
+	const getRanges = getCallbackTiming(mediaTrack.sequence)!;
 	const ranges = getRanges();
 	expect(ranges.map(({source}) => source)).toEqual([0, 0, 0, 0, 0]);
 	expect(ranges[0].from).toBe(26);
@@ -241,9 +257,9 @@ test('maps nested ramps, looped media and callback keyframes in composition time
 	expect(clip.timelineClock!.sourceAt(1)).toBe(31);
 	expect(clip.timelineClock!.sourceAt(3)).toBe(30);
 	expect(clip.timelineClock!.sourceAt(4)).toBe(31);
-	expect(getTrackCallbackKeyframeRanges(clip)!()).toEqual([
-		{from: 14, end: 17, source: 0, rate: 2},
-		{from: 17, end: 18.5, source: 0, rate: 2},
+	expect(getCallbackTiming(clip)!()).toEqual([
+		{from: 14, end: 17, source: 0, rate: 2, clockSegment: 0},
+		{from: 17, end: 18.5, source: 0, rate: 2, clockSegment: 1},
 	]);
 	const extended: TSequence = {
 		...video,
@@ -254,9 +270,186 @@ test('maps nested ramps, looped media and callback keyframes in composition time
 		overrideIdsToNodePaths: {},
 	}).tracks.find((track) => track.sequence.id === video.id)!.sequence;
 	expect(updated.timelineClock!.sourceAt(4)).toBe(34);
-	expect(getTrackCallbackKeyframeRanges(updated)!()).toEqual([
-		{from: 14, end: 18.5, source: 0, rate: 2},
+	expect(getCallbackTiming(updated)!()).toEqual([
+		{from: 14, end: 18.5, source: 0, rate: 2, clockSegment: 0},
 	]);
+});
+
+test('projects, toggles and drags callback keyframes under speed changes and loop resets', () => {
+	const parent: TSequence = {
+		...makeSequence({id: 'parent', parent: null, from: 10}),
+		playbackRateCurve: {
+			rate: (frame) => (frame < 4 ? 1 : 2),
+			behavior: 'repeat',
+		},
+	};
+	const child: TSequence = {
+		...makeSequence({id: 'child', parent: parent.id, from: 0}),
+		duration: 9,
+		playbackRateCurve: {rate: () => 1, behavior: 'repeat'},
+		loopDisplay: {durationInFrames: 6, startOffset: 0, numberOfTimes: 1.5},
+	};
+	const calculate = createTimelineCalculator();
+	const loopedTrack = calculate({
+		sequences: [parent, child],
+		overrideIdsToNodePaths: {},
+	}).tracks.find((layer) => layer.sequence.id === child.id)!;
+	const propStatus: CanUpdateSequencePropStatusKeyframed = {
+		status: 'keyframed',
+		keyframeSyntax: 'frame-callback',
+		interpolationFunction: 'interpolate',
+		keyframeDisplayOffsetAdjustment: null,
+		keyframes: [
+			{frame: 0, value: 0.5},
+			{frame: 2, value: 2},
+			{frame: 5, value: 0.5},
+		],
+		easing: [{type: 'linear'}, {type: 'linear'}],
+		clamping: {left: 'clamp', right: 'clamp'},
+		posterize: undefined,
+		output: undefined,
+	};
+	const field = {
+		track: loopedTrack,
+		propStatus,
+		schema: Internals.sequenceSchema,
+		key: 'playbackRate',
+	};
+	const frames = getEditorKeyframes(field);
+	expect(frames.map((point) => point.frame)).toEqual([10, 12, 14.5, 15, 16]);
+	expect(
+		frames.map(({frame}) => getEditorKeyframeSourceFrame({...field, frame})),
+	).toEqual([0, 2, 5, 0, 2]);
+	expect(getEditorKeyframeDisplayFrame({...field, sourceFrame: 5})).toBe(14.5);
+	expect(getEditorPropValueAtFrame({...field, frame: 14})).toBeCloseTo(1);
+	// The parent speeds up at frame 14. Only the loop at 15 interrupts the curve.
+	expect(
+		getEditorKeyframeEasingSegments(field).map(
+			({fromFrame, toFrame, segmentIndex}) => [
+				fromFrame,
+				toFrame,
+				segmentIndex,
+			],
+		),
+	).toEqual([
+		[10, 12, 0],
+		[12, 14.5, 1],
+		[15, 16, 0],
+	]);
+	const nodePathInfo = {
+		sequenceSubscriptionKey: {
+			absolutePath: '/video.tsx',
+			nodePath: [0],
+			sequenceKeys: ['playbackRate'],
+			effectKeys: [],
+			videoConfigValues: null,
+		},
+		auxiliaryKeys: ['controls', 'playbackRate'],
+		index: 0,
+		numberOfSequencesWithThisNodePath: 1,
+		supportsEffects: false,
+	};
+	const toggle = (frame: number) =>
+		getEditorKeyframeToggle({
+			...field,
+			frame,
+			durationInFrames: 100,
+			nodePathInfo,
+		});
+	expect(toggle(16).change?.operation).toMatchObject({
+		type: 'remove',
+		frame: 2,
+	});
+	expect(toggle(14).change?.operation).toMatchObject({
+		type: 'add',
+		frame: 4,
+		value: 1,
+	});
+	const staticToggle = (frame: number) =>
+		getEditorKeyframeToggle({
+			...field,
+			frame,
+			durationInFrames: 100,
+			nodePathInfo,
+			propStatus: {
+				status: 'static',
+				codeValue: 1,
+				canKeyframe: false,
+				keyframeDisplayOffsetAdjustment: null,
+			},
+		});
+	expect(staticToggle(16).change?.operation).toEqual({
+		type: 'add',
+		frame: 2,
+		value: 1,
+	});
+	expect(staticToggle(17).change).toBeNull();
+	expect(getEditorKeyframeSourceFrame({...field, frame: 17})).toBeNaN();
+	expect(toggle(17).change).toBeNull();
+	expect(getEditorPropValueAtFrame({...field, frame: 17})).toBeNull();
+	expect(getEditorKeyframeDisplayFrame({...field, sourceFrame: 6})).toBeNaN();
+
+	const drags: EditorKeyframeDragEnd[] = [];
+	const controller = createEditorController();
+	const drag = startEditorKeyframeDrag({
+		event: {button: 0, pointerId: 1, clientX: 160},
+		captureTarget: document.createElement('div'),
+		targets: [{...field, nodePathInfo, frame: 16}],
+		pixelsPerFrame: 10,
+		durationInFrames: 100,
+		optimisticValues: controller.optimisticValues,
+		onDragStart: null,
+		onDragMove: null,
+		onDragEnd: (change) => drags.push(change),
+	});
+	try {
+		window.dispatchEvent(
+			new PointerEvent('pointermove', {pointerId: 1, buttons: 1, clientX: 140}),
+		);
+		window.dispatchEvent(
+			new PointerEvent('pointerup', {pointerId: 1, buttons: 0, clientX: 140}),
+		);
+		expect(drags[0].changes[0].operation).toEqual({
+			type: 'move',
+			moves: [{fromFrame: 2, toFrame: 4}],
+		});
+	} finally {
+		drag();
+	}
+
+	// A keyframe exactly where a slow frame ends belongs to the next span.
+	const boundary = calculate({
+		sequences: [
+			{
+				...parent,
+				trimBefore: 40,
+				from: 0,
+				playbackRateCurve: {
+					rate: (f) => (f === 0 ? 10 : f === 1 ? 0.01 : 2),
+					behavior: 'repeat',
+				},
+			},
+			{...child, duration: 70, loopDisplay: undefined},
+		],
+		overrideIdsToNodePaths: {},
+	}).tracks.find((layer) => layer.sequence.id === child.id)!;
+	const shifted = {
+		...propStatus,
+		keyframes: [{frame: 50.01, value: 1}],
+		easing: [],
+	};
+	expect(
+		getEditorKeyframes({track: boundary, propStatus: shifted}).map(
+			(p) => p.frame,
+		),
+	).toEqual([2]);
+	expect(
+		getEditorKeyframeSourceFrame({
+			track: boundary,
+			propStatus: shifted,
+			frame: 2,
+		}),
+	).toBe(50.01);
 });
 
 test('an editable ramp uses its full source distance and parent clock for resize and move limits', () => {
@@ -348,8 +541,8 @@ test('an extended media ramp uses the enclosing loop clock and restarts at the t
 				.getSnapshot()
 				.find((track) => track.sequence.id === video.id)!.sequence;
 			const clock = clip.timelineClock!;
-			expect(getTrackCallbackKeyframeRanges(clip)!()).toEqual([
-				{from: 2, end: 14, source: 0, rate: 2},
+			expect(getCallbackTiming(clip)!()).toEqual([
+				{from: 2, end: 14, source: 0, rate: 2, clockSegment: 0},
 			]);
 			expect([0, 1, 4, 5, 8, 9].map(clock.sourceAt)).toEqual([
 				10, 11, 10, 12, 10, 14,

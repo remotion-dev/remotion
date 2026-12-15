@@ -22,7 +22,7 @@ import type {
 } from 'remotion';
 import type {GetIsExpanded} from '../components/ExpandedTracksProvider';
 import {
-	getTrackCallbackKeyframeRanges,
+	getCallbackTiming,
 	isCallbackKey,
 } from '../components/Timeline/callback-keyframes';
 import type {CallbackKeyframeRanges} from '../components/Timeline/callback-keyframes';
@@ -161,7 +161,7 @@ export const buildTimelineTree = ({
 				label: f.description ?? f.key,
 				field: f,
 				callbackKeyframeRanges: isCallbackKey(f.key)
-					? getTrackCallbackKeyframeRanges(sequence)
+					? getCallbackTiming(sequence)
 					: null,
 				runtimeValueStore: sequence.controls!.runtimeValues,
 			});

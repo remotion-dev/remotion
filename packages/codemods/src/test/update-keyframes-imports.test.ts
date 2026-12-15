@@ -71,6 +71,34 @@ export const Scene = () => <Sequence from={30} playbackRate={1}><div /></Sequenc
 	});
 	expect(restored).toContain('playbackRate={0.5}');
 	expect(restored).not.toContain('=> interpolate');
+
+	const pasted = updateSequenceKeyframesAst({
+		videoConfigValues: null,
+		input,
+		nodePath: lineColumnToNodePath(input, getLine(input, '<Sequence')),
+		schema: NoReactInternals.sequenceSchema,
+		updates: [
+			{
+				key: 'playbackRate',
+				operation: {
+					type: 'paste',
+					callbackFrames: [6, 22],
+					keyframeDisplayOffset: 10,
+					keyframePlaybackRate: 1,
+					keyframes: [
+						{displayFrame: 16, value: 0.5},
+						{displayFrame: 26, value: 2},
+					],
+					easing: [{type: 'bezier', x1: 0.2, y1: 0.1, x2: 0.4, y2: 0.5}],
+				},
+			},
+		],
+	}).serialized;
+	expect(pasted).toMatch(
+		/playbackRate=\{\(?f\)? => interpolate\(f, \[6, 22\], \[0\.5, 2\]/,
+	);
+	expect(pasted).toContain('Easing.bezier(0.2, 0.1, 0.4, 0.5)');
+	expect(pasted).not.toContain('useCurrentFrame');
 });
 
 test('adds missing interpolate and useCurrentFrame imports when converting static prop', () => {

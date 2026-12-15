@@ -38,7 +38,7 @@ import {
 	type DeleteEffectKeyframeChange,
 	type DeleteSequenceKeyframeChange,
 } from './call-delete-keyframe';
-import {getTrackCallbackKeyframeRanges} from './callback-keyframes';
+import {getCallbackTiming} from './callback-keyframes';
 import {getStudioSequencePropStatus} from './callback-keyframes';
 import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {
@@ -249,7 +249,7 @@ const resolveKeyframeControlTarget = ({
 			propStatuses,
 			nodePath,
 			fieldNode.field.key,
-			getTrackCallbackKeyframeRanges(track.sequence),
+			getCallbackTiming(track.sequence),
 		);
 		if (sequenceSelectedPropStatus === null) {
 			return null;

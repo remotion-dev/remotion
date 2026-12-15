@@ -3,7 +3,7 @@ import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {
 	isCallbackKey,
 	getStudioSequencePropStatus,
-	getTrackCallbackKeyframeRanges,
+	getCallbackTiming,
 } from './callback-keyframes';
 import {getCallbackKeyframeAtDisplayFrame} from './get-timeline-keyframes';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
@@ -21,7 +21,7 @@ export const getSelectionCallbackRange = (
 	propStatuses: PropStatuses,
 ) => {
 	if (field?.type !== 'sequence' || !isCallbackKey(field.fieldKey)) return null;
-	const ranges = getTrackCallbackKeyframeRanges(track.sequence);
+	const ranges = getCallbackTiming(track.sequence);
 	if (ranges === null) return null;
 	const status = getStudioSequencePropStatus(
 		propStatuses,

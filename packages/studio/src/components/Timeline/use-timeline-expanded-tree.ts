@@ -10,7 +10,7 @@ import {
 	ExpandedTracksSetterContext,
 } from '../ExpandedTracksProvider';
 import {
-	getTrackCallbackKeyframeRanges,
+	getCallbackTiming,
 	getStudioSequencePropStatus,
 } from './callback-keyframes';
 import {getNodeHasKeyframes} from './get-node-keyframes';
@@ -55,7 +55,7 @@ export const useTimelineSequenceHasExpandableContent = ({
 		() => getSelectedTimelineExpandedKeys(selectedItems),
 		[selectedItems],
 	);
-	const callbackKeyframeRanges = getTrackCallbackKeyframeRanges(sequence);
+	const callbackKeyframeRanges = getCallbackTiming(sequence);
 	const canHaveExpandableContent = useMemo(() => {
 		if (nodePathInfo === null) {
 			return false;

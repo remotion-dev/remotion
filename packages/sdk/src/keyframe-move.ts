@@ -6,7 +6,9 @@ import type {
 	CanUpdateSequencePropStatusKeyframed,
 	DragOverrideValue,
 } from 'remotion';
+import {getCallbackTiming} from './callback-keyframe-ranges';
 import {
+	getCallbackKeyframeAtDisplayFrame,
 	getKeyframePlaybackRate,
 	resolveKeyframeSourceFrame,
 } from './keyframe-frames';
@@ -52,15 +54,25 @@ export const getBoundedKeyframeDragDelta = ({
 export const getEditorKeyframeMove = (
 	target: EditorKeyframeMoveTarget,
 	delta: number,
-): EditorKeyframeMove => ({
-	fromFrame: target.sourceFrame,
-	toFrame: resolveKeyframeSourceFrame(
-		target.sourceFrame +
-			delta *
-				getKeyframePlaybackRate(target.propStatus, target.keyframePlaybackRate),
-		target.propStatus,
-	),
-});
+): EditorKeyframeMove => {
+	const timing = getCallbackTiming(target.propStatus);
+	const toFrame = timing
+		? (getCallbackKeyframeAtDisplayFrame(
+				target.displayFrame + delta,
+				timing(),
+				target.propStatus,
+			)?.frame ?? NaN)
+		: resolveKeyframeSourceFrame(
+				target.sourceFrame +
+					delta *
+						getKeyframePlaybackRate(
+							target.propStatus,
+							target.keyframePlaybackRate,
+						),
+				target.propStatus,
+			);
+	return {fromFrame: target.sourceFrame, toFrame};
+};
 
 export const getEditorKeyframeMoves = (
 	targets: readonly EditorKeyframeMoveTarget[],
@@ -100,10 +112,11 @@ export const canMoveEditorKeyframes = ({
 		return true;
 	}
 
-	return canMoveKeyframesWithoutCollisions({
-		status: first.propStatus,
-		moves: getEditorKeyframeMoves(targets, delta),
-	});
+	const moves = getEditorKeyframeMoves(targets, delta);
+	return (
+		moves.every((move) => Number.isFinite(move.toFrame)) &&
+		canMoveKeyframesWithoutCollisions({status: first.propStatus, moves})
+	);
 };
 
 /** The keyframed status of a prop after moving some of its keyframes. */

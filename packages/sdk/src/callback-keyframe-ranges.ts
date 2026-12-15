@@ -1,15 +1,30 @@
-import type {TSequence} from 'remotion';
+import type {
+	CanUpdateSequencePropStatus,
+	CanUpdateSequencePropStatusStatic,
+	TSequence,
+} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 
 type FrameRange = {from: number; end: number; source: number; rate: number};
-export type CallbackKeyframeRanges = () => readonly FrameRange[];
+type CallbackRange = FrameRange & {clockSegment: number};
+export type CallbackKeyframeRanges = () => readonly CallbackRange[];
 
-export const getTrackCallbackKeyframeRanges = (
-	sequence: TSequence,
+export const getCallbackTiming = (
+	value: CanUpdateSequencePropStatus | TSequence | null,
 ): CallbackKeyframeRanges | null =>
-	'callbackKeyframeRanges' in sequence
-		? (sequence.callbackKeyframeRanges as CallbackKeyframeRanges)
+	value && 'callbackKeyframeRanges' in value
+		? (value.callbackKeyframeRanges as CallbackKeyframeRanges)
 		: null;
+
+// A frame callback provides its own local clock, so adding the first point
+// does not need the outer useCurrentFrame() that canKeyframe guards.
+export const getStaticCallbackStatus = (
+	status: CanUpdateSequencePropStatusStatic,
+	timing: CallbackKeyframeRanges,
+) => {
+	const {canKeyframe: _canKeyframe, ...rest} = status;
+	return {...rest, callbackKeyframeRanges: timing};
+};
 
 // A parent may visit the same child more than once or change speed while
 // the child is visible. Keep each affine portion of the clock, and preserve
@@ -20,20 +35,26 @@ type Window = FrameRange & {
 	loopDuration: number;
 };
 
-const appendRange = (
-	ranges: FrameRange[],
-	{from, end, source, rate}: FrameRange,
-) => {
+const isContinuous = (last: FrameRange, next: FrameRange) => {
+	const distance = (next.from - last.from) * last.rate;
+	const expected = last.source + distance;
+	const tolerance = Number.EPSILON * 8;
+	return (
+		Math.abs(last.end - next.from) <=
+			tolerance * Math.max(1, Math.abs(last.end)) &&
+		(last.rate === 0 || last.source < next.source) &&
+		Math.abs(expected - next.source) <=
+			tolerance *
+				Math.max(1, Math.abs(expected), Math.abs(next.from * last.rate))
+	);
+};
+
+const appendRange = <T extends FrameRange>(ranges: T[], next: T) => {
 	const last = ranges.at(-1);
-	if (
-		last &&
-		last.end === from &&
-		last.rate === rate &&
-		Math.abs(last.source + (from - last.from) * rate - source) < 1e-9
-	) {
-		last.end = end;
+	if (last && last.rate === next.rate && isContinuous(last, next)) {
+		last.end = next.end;
 	} else {
-		ranges.push({from, end, source, rate});
+		ranges.push(next);
 	}
 };
 
@@ -53,7 +74,18 @@ export const getTimelineRanges = (
 
 	ancestors.reverse();
 	const media = leaf.type === 'audio' || leaf.type === 'video' ? leaf : null;
-	const callbacks: FrameRange[] = [];
+	const callbacks: CallbackRange[] = [];
+	const appendCallback = (range: FrameRange) => {
+		// A rate change splits the mapping, but easing continues until the
+		// callback clock jumps or the layer disappears.
+		const previous = callbacks.at(-1);
+		const clockSegment =
+			previous && isContinuous(previous, range)
+				? previous.clockSegment
+				: callbacks.length;
+		appendRange(callbacks, {...range, clockSegment});
+	};
+
 	const waveform: FrameRange[] = [];
 	let windows: Window[] = [
 		{
@@ -112,7 +144,7 @@ export const getTimelineRanges = (
 					loopDuration: loop ? sourceLength : null,
 					behavior,
 				});
-				callbacks.push({from, end, source: callbackFrame, rate: 0});
+				appendCallback({from, end, source: callbackFrame, rate: 0});
 				continue;
 			}
 
@@ -130,7 +162,7 @@ export const getTimelineRanges = (
 			});
 			for (const part of segments) {
 				if (isLeaf) {
-					appendRange(callbacks, {
+					appendCallback({
 						from: part.from,
 						end: part.end,
 						source: part.callbackFrame,

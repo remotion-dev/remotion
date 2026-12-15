@@ -20,7 +20,6 @@ import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-pr
 import {
 	getCallbackTiming,
 	getStudioSequencePropStatus,
-	getTrackCallbackKeyframeRanges,
 } from './callback-keyframes';
 import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {
@@ -128,7 +127,7 @@ const resolveKeyframeField = ({
 			propStatuses,
 			nodePath,
 			identity.fieldKey,
-			getTrackCallbackKeyframeRanges(track.sequence),
+			getCallbackTiming(track.sequence),
 		);
 		if (!sequencePropStatus || sequencePropStatus.status === 'computed') {
 			return null;
@@ -452,15 +451,12 @@ export const getPasteKeyframeTarget = ({
 		return {type: 'incompatible'};
 	}
 
-	const ranges =
-		resolved.propStatus.status === 'keyframed'
-			? getCallbackTiming(resolved.propStatus)?.()
-			: null;
+	const ranges = getCallbackTiming(resolved.propStatus)?.();
 	const callbackRanges: {startIndex: number; frames: number[]}[] | null = ranges
 		? []
 		: null;
-	if (ranges && callbackRanges && resolved.propStatus.status === 'keyframed') {
-		let lastSegment: (typeof ranges)[number] | null = null;
+	if (ranges && callbackRanges && resolved.propStatus.status !== 'computed') {
+		let lastSegment: number | null = null;
 		for (const [index, point] of keyframes.entries()) {
 			const position = getCallbackKeyframeAtDisplayFrame(
 				point.displayFrame,
@@ -469,9 +465,9 @@ export const getPasteKeyframeTarget = ({
 			);
 			if (!position) return {type: 'incompatible'};
 			const {frame, segment} = position;
-			if (segment !== lastSegment || segment.rate === 0) {
+			if (segment.clockSegment !== lastSegment || segment.rate === 0) {
 				callbackRanges.push({startIndex: index, frames: []});
-				lastSegment = segment;
+				lastSegment = segment.clockSegment;
 			}
 
 			callbackRanges[callbackRanges.length - 1].frames.push(frame);

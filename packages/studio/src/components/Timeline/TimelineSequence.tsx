@@ -64,7 +64,7 @@ import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscripti
 import {useSelectAsset} from '../use-select-asset';
 import {
 	getStudioSequencePropStatus,
-	getTrackCallbackKeyframeRanges,
+	getCallbackTiming,
 } from './callback-keyframes';
 import {disableSequenceInteractivity} from './disable-sequence-interactivity';
 import {duplicateSequencesFromSource} from './duplicate-selected-timeline-item';
@@ -1386,7 +1386,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			: undefined;
 	}, [propStatuses, nodePath]);
 	const volumeDragOverride = dragOverrides.volume;
-	const callbackKeyframeRanges = getTrackCallbackKeyframeRanges(s);
+	const callbackKeyframeRanges = getCallbackTiming(s);
 	const waveformVolume = useMemo(() => {
 		if (volumeDragOverride?.type === 'static') {
 			return typeof volumeDragOverride.value === 'number'
@@ -2147,7 +2147,7 @@ const TimelineSequenceLayoutInner: React.FC<{
 	]);
 	const mediaVisible =
 		isMedia && visibleLayout !== null && visibleLayout.media !== null;
-	const callbackKeyframeRanges = getTrackCallbackKeyframeRanges(s);
+	const callbackKeyframeRanges = getCallbackTiming(s);
 	const timelineVolume = useMemo(() => {
 		if (!mediaVisible) {
 			return {type: 'constant' as const, value: 1};

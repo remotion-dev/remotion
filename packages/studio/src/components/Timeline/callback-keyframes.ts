@@ -7,10 +7,9 @@ import {
 } from 'remotion';
 
 export type CallbackKeyframeRanges = NonNullable<
-	ReturnType<typeof EditorInternals.getTrackCallbackKeyframeRanges>
+	ReturnType<typeof EditorInternals.getCallbackTiming>
 >;
-export const {getTrackCallbackKeyframeRanges}: typeof EditorInternals =
-	EditorInternals;
+export const {getCallbackTiming}: typeof EditorInternals = EditorInternals;
 
 export const isCallbackKey = (key: string) =>
 	key === 'volume' || key === 'playbackRate' || key === 'toneFrequency';
@@ -21,41 +20,31 @@ export const getStudioSequencePropStatus = (
 	key: string,
 	timing: CallbackKeyframeRanges | null,
 ): CanUpdateSequencePropStatus | null => {
-	const source = statuses[Internals.makeSequencePropsSubscriptionKey(path)];
-	if (
-		isCallbackKey(key) &&
-		timing &&
-		source?.canUpdate &&
-		source.props[key]?.status === 'keyframed' &&
-		source.props[key].keyframeSyntax === 'frame-callback'
-	) {
-		const callbackStatus = Internals.evaluateSourcePropStatusesWithCallbacks(
-			source.props,
-			path.videoConfigValues,
-		)[key];
-		if (callbackStatus.status === 'keyframed') {
-			const mountedStatus = {...callbackStatus, callbackKeyframeRanges: timing};
-			return mountedStatus;
-		}
+	if (!timing || !isCallbackKey(key)) {
+		return Internals.getPropStatusesCtx(statuses, path)?.[key] ?? null;
 	}
 
-	const status = Internals.getPropStatusesCtx(statuses, path)?.[key] ?? null;
+	const source = statuses[Internals.makeSequencePropsSubscriptionKey(path)];
+	if (!source?.canUpdate) return null;
+	const status =
+		Internals.evaluateSourcePropStatusesWithCallbacks(
+			source.props,
+			path.videoConfigValues,
+		)[key] ?? null;
 	if (
-		timing &&
-		(key === 'playbackRate' || key === 'toneFrequency') &&
-		status?.status === 'static'
+		status?.status === 'keyframed' &&
+		status.keyframeSyntax === 'frame-callback'
 	) {
-		const {canKeyframe: _canKeyframe, ...localStatus} = status;
-		const mounted = {...localStatus, callbackKeyframeRanges: timing};
+		const mounted = {...status, callbackKeyframeRanges: timing};
 		return mounted;
+	}
+
+	if (
+		status?.status === 'static' &&
+		(key === 'playbackRate' || key === 'toneFrequency')
+	) {
+		return EditorInternals.getStaticCallbackStatus(status, timing);
 	}
 
 	return status;
 };
-
-export const getCallbackTiming = (
-	status: CanUpdateSequencePropStatus,
-): CallbackKeyframeRanges | null =>
-	'callbackKeyframeRanges' in status
-		? (status.callbackKeyframeRanges as CallbackKeyframeRanges)
-		: null;

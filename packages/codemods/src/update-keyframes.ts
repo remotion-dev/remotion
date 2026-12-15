@@ -2406,15 +2406,6 @@ export const updateSequenceKeyframesAst = ({
 			throw new Error('Cannot edit keyframes in a computed callback');
 		}
 
-		if (
-			update.operation.type === 'paste' &&
-			(callback !== null) !== Array.isArray(update.operation.callbackFrames)
-		) {
-			throw new Error(
-				'The keyframe syntax changed before the paste could be applied',
-			);
-		}
-
 		const inputExpression =
 			callback === null ? prop.expression : (callback.body as Expression);
 		const {expression: nextExpression, introduced} = applyKeyframeOperation({
@@ -2431,6 +2422,16 @@ export const updateSequenceKeyframesAst = ({
 			introduced.needsFrameHook &&
 			field?.type === 'number' &&
 			field.keyframeSyntax === 'frame-callback';
+		if (
+			update.operation.type === 'paste' &&
+			(callback !== null || introduceCallback) !==
+				Array.isArray(update.operation.callbackFrames)
+		) {
+			throw new Error(
+				'The keyframe syntax changed before the paste could be applied',
+			);
+		}
+
 		prepareIntroducedKeyframeIdentifiers({
 			ast,
 			expression: nextExpression,
