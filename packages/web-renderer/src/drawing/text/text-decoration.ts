@@ -11,6 +11,7 @@ export type TextDecorationStyle =
 export type TextDecoration = {
 	lines: TextDecorationLine[];
 	underlineOffset: number | null;
+	underlineThickness: number;
 	color: string;
 	thickness: number;
 	style: TextDecorationStyle;
@@ -80,13 +81,30 @@ export const parseTextDecoration = ({
 	}
 
 	const offset = style.getPropertyValue('text-underline-offset');
-	const underlineOffset =
+	let underlineOffset =
 		lines.includes('underline') && offset && offset !== 'auto'
 			? resolveLengthPercentage({
 					percentageBasis: parseFloat(style.fontSize),
 					value: offset,
 				})
 			: null;
+	let underlineThickness = thickness;
+	if (
+		lines.includes('underline') &&
+		textDecorationStyle === 'solid' &&
+		style.getPropertyValue('text-underline-position') === 'auto' &&
+		textDecorationThickness !== 'from-font'
+	) {
+		// Chromium computes the gap before truncating automatic thickness to
+		// whole pixels. Explicit thickness is rounded before computing the gap.
+		const used =
+			textDecorationThickness === 'auto'
+				? Math.max(1, parseFloat(style.fontSize) / 10)
+				: Math.max(1, Math.round(thickness));
+		underlineThickness = Math.floor(used);
+		underlineOffset ??= Math.ceil(used / 2);
+	}
+
 	const textDecorationColor = style.getPropertyValue('text-decoration-color');
 
 	return {
@@ -101,6 +119,7 @@ export const parseTextDecoration = ({
 					: style.color
 				: textDecorationColor,
 		thickness,
+		underlineThickness,
 		style: textDecorationStyle,
 	};
 };
@@ -124,9 +143,13 @@ export const getTextDecorations = ({
 			return;
 		}
 
-		// Paint explicit underlines beneath the glyphs, including negative offsets.
+		// Paint underlines beneath the glyphs, including negative offsets.
 		// Other lines on the same element keep their original positions and order.
-		before.push({...decoration, lines: ['underline']});
+		before.push({
+			...decoration,
+			thickness: decoration.underlineThickness,
+			lines: ['underline'],
+		});
 		const remaining = decoration.lines.filter((line) => line !== 'underline');
 		if (remaining.length) after.push({...decoration, lines: remaining});
 	};

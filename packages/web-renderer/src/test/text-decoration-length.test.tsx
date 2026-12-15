@@ -70,7 +70,7 @@ test('resolves decoration thicknesses like their pixel declarations', async () =
 	).toEqual([]);
 });
 
-test('positions explicit underline offsets at the native baseline', async (t) => {
+test('positions automatic and explicit underline offsets at the native baseline', async (t) => {
 	if (t.task.file.projectName !== 'chromium') {
 		t.skip();
 		return;
