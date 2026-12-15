@@ -17,7 +17,6 @@ import {Spacing} from './layout';
 import {LicenseExplanation} from './LicenseExplanation';
 import {
 	fetchLicenseKeyDetails,
-	hasActiveCompanyLicense,
 	LicenseKeyDetailsDisplay,
 	validateLicenseKey,
 	type LicenseKeyDetails,
@@ -132,6 +131,7 @@ export const LicenseSettings: React.FC = () => {
 	const [companyLicenseKey, setCompanyLicenseKey] = useState(
 		initialCompanyLicenseKey,
 	);
+	const trimmedCompanyLicenseKey = companyLicenseKey.trim();
 	const [companyLicenseKeyToSave, setCompanyLicenseKeyToSave] =
 		useState(companyLicenseKey);
 	const [error, setError] = useState<string | null>(null);
@@ -150,6 +150,15 @@ export const LicenseSettings: React.FC = () => {
 		}
 
 		lastConfigRevision.current = revision;
+		if (
+			licenseType === 'company' &&
+			initialLicenseType === 'company' &&
+			initialCompanyLicenseKey === companyLicenseKeyToSave &&
+			settingsError === null
+		) {
+			return;
+		}
+
 		const pending = pendingFreeLicenseUpdate.current;
 		if (pending && initialLicenseType !== 'company' && settingsError === null) {
 			if (initialLicenseType === (pending === 'set' ? 'free' : null)) {
@@ -165,7 +174,14 @@ export const LicenseSettings: React.FC = () => {
 		setCompanyLicenseKeyToSave(initialCompanyLicenseKey);
 		setResetRevision(revision);
 		setError(null);
-	}, [initialCompanyLicenseKey, initialLicenseType, revision, settingsError]);
+	}, [
+		companyLicenseKeyToSave,
+		initialCompanyLicenseKey,
+		initialLicenseType,
+		licenseType,
+		revision,
+		settingsError,
+	]);
 
 	const selectLicenseType = (type: LicenseType) => {
 		if (type === 'free') {
@@ -174,6 +190,9 @@ export const LicenseSettings: React.FC = () => {
 			pendingFreeLicenseUpdate.current = 'delete';
 			setCompanyLicenseKey('');
 			setCompanyLicenseKeyToSave('');
+		} else if (changingCompanyLicense && licenseKeyDetails) {
+			setCompanyLicenseKey('');
+			setLicenseKeyDetails(null);
 		}
 
 		setLicenseType(type);
@@ -195,8 +214,8 @@ export const LicenseSettings: React.FC = () => {
 	);
 
 	const localLicenseKeyValidation = useMemo(
-		() => validateLicenseKey(companyLicenseKey.trim()),
-		[companyLicenseKey],
+		() => validateLicenseKey(trimmedCompanyLicenseKey),
+		[trimmedCompanyLicenseKey],
 	);
 
 	useEffect(() => {
@@ -213,7 +232,7 @@ export const LicenseSettings: React.FC = () => {
 		}
 
 		setIsValidatingLicenseKey(true);
-		fetchLicenseKeyDetails(companyLicenseKey.trim())
+		fetchLicenseKeyDetails(trimmedCompanyLicenseKey)
 			.then((details) => {
 				if (cancelled) {
 					return;
@@ -221,6 +240,7 @@ export const LicenseSettings: React.FC = () => {
 
 				setIsValidatingLicenseKey(false);
 				if (details.isValid) {
+					setCompanyLicenseKeyToSave(trimmedCompanyLicenseKey);
 					setLicenseKeyDetails(details);
 				} else {
 					setRemoteValidationMessage(
@@ -240,7 +260,7 @@ export const LicenseSettings: React.FC = () => {
 		return () => {
 			cancelled = true;
 		};
-	}, [companyLicenseKey, licenseType, localLicenseKeyValidation.valid]);
+	}, [trimmedCompanyLicenseKey, licenseType, localLicenseKeyValidation.valid]);
 
 	const companyLicenseKeyIsValid =
 		localLicenseKeyValidation.valid &&
@@ -267,7 +287,7 @@ export const LicenseSettings: React.FC = () => {
 			error === null &&
 			(licenseType !== 'company' ||
 				(displayedLicenseType === 'company' &&
-					companyLicenseKeyToSave === companyLicenseKey.trim() &&
+					companyLicenseKeyToSave === trimmedCompanyLicenseKey &&
 					companyLicenseKeyIsValid)),
 		onError: onSaveError,
 		ready: true,
@@ -338,7 +358,13 @@ export const LicenseSettings: React.FC = () => {
 						</a>
 					) : null}
 				</div>
-				{displayedLicenseType === 'company' ? (
+				{displayedLicenseType === 'company' && licenseKeyDetails ? (
+					<>
+						<Spacing y={1} block />
+						<LicenseKeyDetailsDisplay details={licenseKeyDetails} />
+					</>
+				) : null}
+				{displayedLicenseType === 'company' && !licenseKeyDetails ? (
 					<>
 						<Spacing y={1} block />
 						<p style={description}>
@@ -372,10 +398,7 @@ export const LicenseSettings: React.FC = () => {
 							aria-label="Public license key"
 							small
 							status={
-								localLicenseKeyValidation.message ||
-								remoteValidationMessage ||
-								(licenseKeyDetails !== null &&
-									!hasActiveCompanyLicense(licenseKeyDetails))
+								localLicenseKeyValidation.message || remoteValidationMessage
 									? 'error'
 									: 'ok'
 							}
@@ -384,9 +407,6 @@ export const LicenseSettings: React.FC = () => {
 							onChange={(event) => {
 								setCompanyLicenseKey(event.target.value);
 								setError(null);
-							}}
-							onBlur={() => {
-								setCompanyLicenseKeyToSave(companyLicenseKey.trim());
 							}}
 							placeholder="Public License Key starting with rm_pub"
 							autoFocus
@@ -416,9 +436,6 @@ export const LicenseSettings: React.FC = () => {
 								<Spacing y={1} />
 								<p style={description}>Loading license key details...</p>
 							</>
-						) : null}
-						{licenseKeyDetails ? (
-							<LicenseKeyDetailsDisplay details={licenseKeyDetails} />
 						) : null}
 					</>
 				) : null}
