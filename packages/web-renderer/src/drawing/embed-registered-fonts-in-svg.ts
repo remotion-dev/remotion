@@ -515,6 +515,16 @@ export const getEmbeddedFontStyleForSvg = (
 				(svg.ownerDocument.defaultView ?? window).getComputedStyle(
 					parentElement,
 				);
+			// innerText applies the browser's language-sensitive casing, including
+			// expansions. Keep source characters too for collapsed or hidden runs.
+			if (
+				parentElement instanceof HTMLElement &&
+				computedStyle.textTransform !== 'none' &&
+				!computedStyleByElement.has(parentElement)
+			) {
+				collectFonts(parentElement.innerText, computedStyle);
+			}
+
 			computedStyleByElement.set(parentElement, computedStyle);
 			collectFonts(text, computedStyle);
 		}

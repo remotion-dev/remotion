@@ -3,12 +3,24 @@ import type {CSSProperties} from 'react';
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const fontFamily = 'Vertical coverage Bangers';
-export const verticalTextFontReady = loadFont({
-	family: fontFamily,
-	url: new URL('../../../../example/public/bangers.woff2', import.meta.url)
-		.href,
-	format: 'woff2',
-});
+const uppercaseFamily = 'Vertical uppercase subset';
+const fontUrl = new URL(
+	'../../../../example/public/bangers.woff2',
+	import.meta.url,
+).href;
+export const verticalTextFontReady = Promise.all([
+	loadFont({
+		family: fontFamily,
+		url: fontUrl,
+		format: 'woff2',
+	}),
+	loadFont({
+		family: uppercaseFamily,
+		url: fontUrl,
+		format: 'woff2',
+		unicodeRange: 'U+0041-005A',
+	}),
+]);
 
 const verticalTextCases = [
 	{
@@ -49,6 +61,43 @@ const verticalTextCases = [
 
 const Caption = ({frame}: {readonly frame: number}) => {
 	const entry = verticalTextCases[frame % verticalTextCases.length];
+	if (frame >= 72) {
+		const columns = frame < 76;
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 20,
+						top: 20,
+						width: 180,
+						height: 200,
+						writingMode: entry.writingMode,
+						font: '22px/30px Arial',
+						...(columns
+							? {
+									columnCount: 2,
+									columnGap: '24px',
+									columnFill: frame % 2 ? 'auto' : 'balance',
+								}
+							: {
+									fontFamily: uppercaseFamily,
+									fontSize: 40,
+									lineHeight: '48px',
+									textTransform: 'uppercase',
+								}),
+					}}
+				>
+					{columns ? (
+						'one two three four five six seven eight nine ten'
+					) : (
+						<span lang="tr">ılık</span>
+					)}
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 64) {
 		const plane = frame < 68;
 		return (
@@ -398,6 +447,6 @@ export const verticalCaption = {
 	width: 880,
 	height: 480,
 	fps: 30,
-	durationInFrames: 9,
+	durationInFrames: 10,
 	component: CaptionGrid,
 } as const;

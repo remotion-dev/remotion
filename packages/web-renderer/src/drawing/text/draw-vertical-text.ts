@@ -213,7 +213,16 @@ export const drawVerticalText = async ({
 
 	if (!withScaffoldVisible(block, () => copyRuns(block, textBlock)))
 		return false;
-	for (const property of ['overflow-x', 'overflow-y', 'text-overflow'])
+	for (const property of [
+		'overflow-x',
+		'overflow-y',
+		'text-overflow',
+		'column-count',
+		'column-width',
+		'column-gap',
+		'column-fill',
+		'column-rule',
+	])
 		textBlock.style.setProperty(property, style.getPropertyValue(property));
 	// Overflow clips at the padding edge. Preserve padding inside the
 	// measured box so wrapping and ellipsis still use the content width.
@@ -296,7 +305,9 @@ export const drawVerticalText = async ({
 
 	carrier.appendChild(outer);
 	svg.appendChild(carrier);
-	const fonts = getEmbeddedFontStyleForSvg(svg, [block]);
+	const fonts = withScaffoldVisible(block, () =>
+		getEmbeddedFontStyleForSvg(svg, [block]),
+	);
 	if (fonts) {
 		const sheet = doc.createElementNS(svgNamespace, 'style');
 		sheet.textContent = await fonts.css;
