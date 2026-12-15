@@ -1068,6 +1068,28 @@ test('leaves authored drawable canvases and their nested fitted children intact'
 	expect(root.lastChild).toBe(leaf);
 });
 
+test('downsamples intrinsic-size video below positioned overlays at half scale', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:fixed;inset:0';
+	const title = document.createElement('div');
+	title.style.cssText = 'position:absolute;inset:0;background:white';
+	const video = document.createElement('canvas');
+	video.className = Internals.OBJECTFIT_CONTAIN_CLASS_NAME;
+	video.style.cssText = 'display:block;width:300px;height:150px';
+	root.append(title, video);
+	document.body.appendChild(root);
+	t.onTestFinished(() => root.remove());
+	{
+		using _capture = prepareFittedCanvases(root, 0.5, 'video');
+		const proxy = root.querySelector('canvas')!;
+		expect(proxy.width).toBe(150);
+		expect(proxy.height).toBe(75);
+		expect(getComputedStyle(proxy).translate).toBe('none');
+	}
+
+	expect(root.lastChild).toBe(video);
+});
+
 test('fitting preserves flex shrink and sibling positions during capture', (t) => {
 	const row = document.createElement('div');
 	row.style.cssText = 'display:flex;width:200px';

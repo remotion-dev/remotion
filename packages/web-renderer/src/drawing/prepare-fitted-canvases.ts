@@ -204,12 +204,12 @@ export const prepareFittedCanvases = (
 			// cleared. Preserve the paint record for aligned images. Chromium can
 			// smooth enlarged pixel art even with image-rendering: pixelated.
 			if (
-				centeredBitmap ||
-				(fit.pixelAligned &&
-					!reduceVideo &&
-					(style.imageRendering !== 'pixelated' ||
-						(fit.sourceWidth === fit.destWidth &&
-							fit.sourceHeight === fit.destHeight)))
+				!reduceVideo &&
+				(centeredBitmap ||
+					(fit.pixelAligned &&
+						(style.imageRendering !== 'pixelated' ||
+							(fit.sourceWidth === fit.destWidth &&
+								fit.sourceHeight === fit.destHeight))))
 			) {
 				if (style.translate === 'none') {
 					const {style: inline} = source;
