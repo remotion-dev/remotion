@@ -59,6 +59,7 @@ export const drawElement = async ({
 	if (
 		!hidden &&
 		computedStyle.backdropFilter?.startsWith('blur(') &&
+		context.filter === 'none' &&
 		computedStyle.opacity === '1' &&
 		computedStyle.clipPath === 'none' &&
 		computedStyle.borderRadius === '0px' &&

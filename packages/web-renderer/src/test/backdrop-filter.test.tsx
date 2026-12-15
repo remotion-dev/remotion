@@ -2,7 +2,11 @@ import '../symbol-dispose';
 import {expect, test} from 'vitest';
 import {server} from 'vitest/browser';
 import {renderStillOnWeb} from '../render-still-on-web';
-import {backdropFilter, backdropFilterCases} from './fixtures/backdrop-filter';
+import {
+	backdropFilter,
+	backdropFilterCases,
+	filteredParent,
+} from './fixtures/backdrop-filter';
 import {
 	captureNativeReference,
 	compareNativePixels,
@@ -47,3 +51,27 @@ for (const scene of backdropFilterCases) {
 		);
 	}
 }
+
+// An otherwise empty filtered parent establishes a backdrop root. The
+// panel cannot sample the stripes outside it or apply brightness to them.
+test.runIf(server.browser === 'chromium')(
+	'keeps the backdrop inside a filtered parent',
+	async () => {
+		const composition = filteredParent;
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);

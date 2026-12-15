@@ -121,3 +121,34 @@ export const backdropFilter = ({
 		durationInFrames: 2,
 	} as const;
 };
+
+export const filteredParent = {
+	id: 'filtered-parent',
+	width: 200,
+	height: 140,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<div style={{position: 'absolute', inset: 0, backgroundColor: '#183048'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 80,
+					top: 0,
+					width: 40,
+					height: 140,
+					backgroundColor: '#ee6633',
+				}}
+			/>
+			<div style={{position: 'absolute', inset: 0, filter: 'brightness(0.5)'}}>
+				<div
+					style={{
+						position: 'absolute',
+						inset: 24,
+						backdropFilter: 'blur(4px)',
+					}}
+				/>
+			</div>
+		</div>
+	),
+};
