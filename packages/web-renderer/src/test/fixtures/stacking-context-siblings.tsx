@@ -310,6 +310,19 @@ const MixedLayers = () => {
 			'<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110"><path fill="#176bdd" d="M0 0h110v110H0z"/><circle cx="55" cy="55" r="42" fill="#83dbef"/></svg>',
 		);
 	const scenes = {
+		hinted: (
+			<>
+				<div
+					style={{
+						...layer,
+						willChange: ['z-index', 'position', 'contain', 'z-index, opacity'][
+							frame
+						],
+					}}
+				/>
+				<div style={{...caption, position: 'static', marginTop: -80}} />
+			</>
+		),
 		animated: (
 			<>
 				<div style={{...layer, transform: 'translateX(0)'}} />

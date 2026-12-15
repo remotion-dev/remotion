@@ -92,3 +92,20 @@ test('keeps an opaque caption in its own layer midway through a scroll animation
 	expect(getComputedStyle(caption).opacity).toBe('1');
 	expect(createsStackingContext(caption)).toBe(true);
 });
+
+test('applies will-change z-index only where a z-index would take effect', (t) => {
+	const container = document.createElement('div');
+	const child = document.createElement('div');
+	child.style.willChange = 'z-index';
+	container.appendChild(child);
+	document.body.appendChild(container);
+	t.onTestFinished(() => container.remove());
+	expect(createsStackingContext(child)).toBe(false);
+	child.style.position = 'relative';
+	expect(createsStackingContext(child)).toBe(true);
+	child.style.position = 'static';
+	for (const display of ['flex', 'grid']) {
+		container.style.display = display;
+		expect(createsStackingContext(child)).toBe(true);
+	}
+});

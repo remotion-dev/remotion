@@ -16,7 +16,6 @@ const willChangeStackingContextProperties = new Set([
 	'mix-blend-mode',
 	'view-transition-name',
 	'isolation',
-	'z-index',
 	'position',
 	'contain',
 ]);
@@ -99,16 +98,9 @@ export const createsStackingContext = (element: Element) => {
 	// the ancestor's stacking context even if these properties are specified.
 	if (style.display === 'contents') return false;
 
-	if (style.zIndex !== 'auto') {
-		if (style.position !== 'static') {
-			return true;
-		}
-
-		if (isFlexOrGridContainer(element.parentElement)) {
-			return true;
-		}
-	}
-
+	const zIndexApplies = () =>
+		style.position !== 'static' || isFlexOrGridContainer(element.parentElement);
+	if (style.zIndex !== 'auto' && zIndexApplies()) return true;
 	return (
 		style.position === 'fixed' ||
 		style.position === 'sticky' ||
@@ -135,9 +127,11 @@ export const createsStackingContext = (element: Element) => {
 			canContainPaint(element, style.display)) ||
 		style.mixBlendMode !== 'normal' ||
 		hasStackingAnimation(element, style) ||
-		style.willChange
-			.split(',')
-			.some((value) => willChangeStackingContextProperties.has(value.trim()))
+		style.willChange.split(',').some((value) => {
+			const property = value.trim();
+			if (property === 'z-index') return zIndexApplies();
+			return willChangeStackingContextProperties.has(property);
+		})
 	);
 };
 
