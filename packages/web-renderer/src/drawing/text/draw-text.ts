@@ -106,7 +106,7 @@ export const drawText = ({
 			span.textContent = ellipsizePlainSingleLine(span, transformedText);
 			hasMutatedText = true;
 
-			const tokens = findWords(span);
+			const {tokens, decorationTokens} = findWords(span);
 
 			const textShadows = parseTextShadow(textShadowValue);
 
@@ -128,7 +128,7 @@ export const drawText = ({
 				parentRect.y;
 			const drawDecorations = (textDecorations: typeof before) => {
 				if (!textDecorations.length) return;
-				for (const token of tokens) {
+				for (const token of decorationTokens) {
 					drawTextDecoration({
 						contextToDraw,
 						fontSizePx,

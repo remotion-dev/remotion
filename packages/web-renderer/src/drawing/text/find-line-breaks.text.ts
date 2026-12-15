@@ -115,48 +115,71 @@ export const ellipsizePlainSingleLine = (
 const cjk =
 	/[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}\p{Script=Hangul}]/u;
 
+// A word segment can include both CJK and joining scripts, for example
+// a Japanese identifier followed by an underscore and Arabic text.
+function* splitCjk(segment: string) {
+	let start = 0;
+	for (const part of graphemeSegmenter.segment(segment)) {
+		if (!cjk.test(part.segment)) continue;
+		if (start < part.index)
+			yield {index: start, segment: segment.slice(start, part.index)};
+		yield part;
+		start = part.index + part.segment.length;
+	}
+
+	if (start < segment.length)
+		yield {index: start, segment: segment.slice(start)};
+}
+
 // Temporary word spans can change Korean line breaks. Measure the intact
 // text run, including punctuation, before painting its individual tokens.
-const measureCjk = (
-	node: Text,
-	segments: Intl.SegmentData[],
-): Token[] | null => {
+const measureCjk = (node: Text, segments: Intl.SegmentData[]) => {
 	const range = node.ownerDocument.createRange();
 	const style = getComputedStyle(node.parentElement!);
 	const justified =
 		style.textAlign === 'justify' || style.textAlignLast === 'justify';
 	const tokens: Token[] = [];
+	const decorationTokens: Token[] = [];
 	for (const {index, segment} of segments) {
-		// Justification can add gaps inside a CJK word. Keep other scripts
-		// together so canvas can still shape ligatures and joining glyphs.
-		if (cjk.test(segment)) {
-			for (const part of graphemeSegmenter.segment(segment)) {
-				range.setStart(node, index + part.index);
-				range.setEnd(node, index + part.index + part.segment.length);
-				const rect = range.getBoundingClientRect();
-				// WebKit can round adjacent range bounds outwards to whole pixels.
-				// Keep word positioning if those bounds overlap by a full pixel
-				// and there are no justification gaps to reproduce.
-				const previous = tokens.at(-1)?.rect;
+		// Retain each whole word fragment for decoration. Drawing a dashed
+		// underline per grapheme would restart its phase at every character.
+		range.setStart(node, index);
+		range.setEnd(node, index + segment.length);
+		for (const rect of range.getClientRects())
+			decorationTokens.push({text: segment, rect});
+		for (const part of splitCjk(segment)) {
+			range.setStart(node, index + part.index);
+			range.setEnd(node, index + part.index + part.segment.length);
+			if (!cjk.test(part.segment) && part.segment.trim()) {
+				// Different fallback fonts on one line can have different tops.
+				const rects = Array.from(range.getClientRects()).filter(
+					(r) => r.height > 0,
+				);
 				if (
-					!justified &&
-					previous &&
-					previous.top === rect.top &&
-					previous.right - rect.left >= 1
+					rects.some(
+						(r) => r.top >= rects[0].bottom || r.bottom <= rects[0].top,
+					)
 				)
 					return null;
-				tokens.push({text: part.segment, rect});
 			}
-		} else {
-			range.setStart(node, index);
-			range.setEnd(node, index + segment.length);
-			// Leave wrapped non-CJK words to the line-fragment logic below.
-			if (segment.trim() && range.getClientRects().length > 1) return null;
-			tokens.push({text: segment, rect: range.getBoundingClientRect()});
+
+			const rect = range.getBoundingClientRect();
+			// WebKit can round adjacent range bounds outwards to whole pixels.
+			// Keep word positioning if those bounds overlap by a full pixel
+			// and there are no justification gaps to reproduce.
+			const previous = tokens.at(-1)?.rect;
+			if (
+				!justified &&
+				previous &&
+				previous.top === rect.top &&
+				previous.right - rect.left >= 1
+			)
+				return null;
+			tokens.push({text: part.segment, rect});
 		}
 	}
 
-	return tokens;
+	return {tokens, decorationTokens};
 };
 
 export const findWords = (span: HTMLSpanElement) => {
@@ -234,5 +257,5 @@ export const findWords = (span: HTMLSpanElement) => {
 		span.textContent = originalText;
 	}
 
-	return tokens;
+	return {tokens, decorationTokens: tokens};
 };
