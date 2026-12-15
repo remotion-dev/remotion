@@ -1369,9 +1369,9 @@ const HtmlInCanvasContent = forwardRef<
 										  !canvasStyle.display.startsWith('inline')
 										? 'grid'
 										: 'inline-grid',
-							// Allow the track to shrink below the bitmap's intrinsic size.
-							gridTemplateColumns: autoWidth ? 'minmax(0, auto)' : '100%',
-							gridTemplateRows: autoHeight ? 'minmax(0, auto)' : '100%',
+							// Resolve the cell against the wrapper's final size after min/max constraints.
+							gridTemplateColumns: '100%',
+							gridTemplateRows: '100%',
 						}}
 					>
 						{canvases}
