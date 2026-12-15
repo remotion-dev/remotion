@@ -112,9 +112,65 @@ export const ellipsizePlainSingleLine = (
 	}
 };
 
+const cjk =
+	/[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}\p{Script=Hangul}]/u;
+
+// Temporary word spans can change Korean line breaks. Measure the intact
+// text run, including punctuation, before painting its individual tokens.
+const measureCjk = (
+	node: Text,
+	segments: Intl.SegmentData[],
+): Token[] | null => {
+	const range = node.ownerDocument.createRange();
+	const style = getComputedStyle(node.parentElement!);
+	const justified =
+		style.textAlign === 'justify' || style.textAlignLast === 'justify';
+	const tokens: Token[] = [];
+	for (const {index, segment} of segments) {
+		// Justification can add gaps inside a CJK word. Keep other scripts
+		// together so canvas can still shape ligatures and joining glyphs.
+		if (cjk.test(segment)) {
+			for (const part of graphemeSegmenter.segment(segment)) {
+				range.setStart(node, index + part.index);
+				range.setEnd(node, index + part.index + part.segment.length);
+				const rect = range.getBoundingClientRect();
+				// WebKit can round adjacent range bounds outwards to whole pixels.
+				// Keep word positioning if those bounds overlap by a full pixel
+				// and there are no justification gaps to reproduce.
+				const previous = tokens.at(-1)?.rect;
+				if (
+					!justified &&
+					previous &&
+					previous.top === rect.top &&
+					previous.right - rect.left >= 1
+				)
+					return null;
+				tokens.push({text: part.segment, rect});
+			}
+		} else {
+			range.setStart(node, index);
+			range.setEnd(node, index + segment.length);
+			// Leave wrapped non-CJK words to the line-fragment logic below.
+			if (segment.trim() && range.getClientRects().length > 1) return null;
+			tokens.push({text: segment, rect: range.getBoundingClientRect()});
+		}
+	}
+
+	return tokens;
+};
+
 export const findWords = (span: HTMLSpanElement) => {
 	const originalText = span.textContent;
 	const segments = Array.from(wordSegmenter.segment(originalText));
+	const node = span.firstChild;
+	if (
+		node instanceof Text &&
+		node === span.lastChild &&
+		cjk.test(originalText)
+	) {
+		const measured = measureCjk(node, segments);
+		if (measured) return measured;
+	}
 
 	const tokens: Token[] = [];
 

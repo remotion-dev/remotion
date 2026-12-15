@@ -1,0 +1,45 @@
+import {AbsoluteFill, useCurrentFrame} from 'remotion';
+
+const cases = [
+	{text: '今天天气很好，我们一起去公园散步吧。', textAlign: 'justify'},
+	{
+		text: '今日はとても良い天気なので一緒に公園へ散歩に行きましょう。',
+		textAlign: 'justify',
+	},
+	{
+		text: '오늘은 날씨가 좋으니 함께 공원으로 산책하러 갑시다.',
+		textAlign: 'left',
+	},
+	{text: 'Motion 2026 今天一起去公园散步吧。', textAlign: 'justify'},
+] as const;
+
+const Caption = () => {
+	const {text, textAlign} = cases[useCurrentFrame()];
+	return (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 12,
+					top: 8,
+					width: 270,
+					font: 'bold 32px/1.2 Arial',
+					color: '#213345',
+					textAlign,
+					whiteSpace: textAlign === 'left' ? 'pre-wrap' : 'normal',
+				}}
+			>
+				{text}
+			</div>
+		</AbsoluteFill>
+	);
+};
+
+export const cjkCaptions = {
+	id: 'cjk-captions',
+	width: 300,
+	height: 260,
+	durationInFrames: cases.length,
+	fps: 30,
+	component: Caption,
+} as const;

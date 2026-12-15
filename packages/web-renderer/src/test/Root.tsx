@@ -285,6 +285,7 @@ import {
 } from './fixtures/text-decoration-length';
 import {backgroundClipText} from './fixtures/text/background-clip-text';
 import {backgroundClipText3dTransform} from './fixtures/text/background-clip-text-3d-transform';
+import {cjkCaptions} from './fixtures/text/cjk-captions';
 import {filterText} from './fixtures/text/filter-text';
 import {fontStretch} from './fixtures/text/font-stretch';
 import {fontStyle} from './fixtures/text/font-style';
@@ -562,6 +563,7 @@ export const Root: React.FC = () => {
 			<Folder name="Text">
 				<Composition {...textFixture} />
 				<Composition {...paragraphs} />
+				<Composition {...cjkCaptions} />
 				<Composition {...letterSpacing} />
 				<Composition {...textTransform} />
 				<Composition {...textDecoration} />
