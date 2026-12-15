@@ -1,12 +1,18 @@
-// A circular corner's gradient at a pixel center is twice the sum of
-// two half-integers. Cache the possible reciprocals for all four corners.
-// GPU division can differ from JS followed by Math.fround by one ULP.
+// Chromium 158's legacy analytic clip uses a normalized radial distance.
+// Chromium 159 uses the screen-space gradient of the implicit circle.
+// Both shaders can differ from JS by one ULP near a channel boundary.
 export const maxBackdropRadius = 128;
-const count = 2 * maxBackdropRadius;
-const byteSize = count * Float32Array.BYTES_PER_ELEMENT;
+export const usesRadialClip = () =>
+	Number(/Chrom(?:e|ium)\/(\d+)/.exec(navigator.userAgent)?.[1]) < 159;
 let gradients: Promise<Float32Array | null> | undefined;
 
 const readGradients = async (signal: AbortSignal) => {
+	const radial = usesRadialClip();
+	// For any pixel center only the nearest integer radius can partially
+	// cover it. This bounds the legacy table to 64 KiB across all radii.
+	// The newer shader needs only one reciprocal per possible dx + dy.
+	const count = radial ? maxBackdropRadius ** 2 : 2 * maxBackdropRadius;
+	const byteSize = count * Float32Array.BYTES_PER_ELEMENT;
 	const adapter = await navigator.gpu?.requestAdapter();
 	if (!adapter || signal.aborted) return null;
 	const device = await adapter.requestDevice();
@@ -24,10 +30,18 @@ const readGradients = async (signal: AbortSignal) => {
 		});
 		const module = device.createShaderModule({
 			code: `
-    @group(0) @binding(0) var<storage, read_write> inverse: array<f32>;
+    @group(0) @binding(0) var<storage, read_write> values: array<f32>;
     @compute @workgroup_size(64)
     fn main(@builtin(global_invocation_id) id: vec3<u32>) {
-      inverse[id.x] = 0.5 / f32(id.x + 1u);
+      ${
+				radial
+					? `
+      let size = ${maxBackdropRadius}u;
+      let d = vec2f(f32(id.x % size), f32(id.x / size)) + vec2f(0.5);
+      let r = round(length(d)) + 0.5;
+      values[id.x] = r * (1.0 - length(d * (1.0 / r)));`
+					: 'values[id.x] = 0.5 / f32(id.x + 1u);'
+			}
     }`,
 		});
 		const pipeline = await device.createComputePipelineAsync({
@@ -52,6 +66,19 @@ const readGradients = async (signal: AbortSignal) => {
 		const values = new Float32Array(result.getMappedRange()).slice();
 		result.unmap();
 		// Validation errors and device loss may return a zeroed buffer.
+		if (radial) {
+			return values.every((value, i) => {
+				const dx = (i % maxBackdropRadius) + 0.5;
+				const dy = Math.floor(i / maxBackdropRadius) + 0.5;
+				const distance = Math.sqrt(dx * dx + dy * dy);
+				return (
+					Math.abs(value - (Math.round(distance) + 0.5 - distance)) < 0.0001
+				);
+			})
+				? values
+				: null;
+		}
+
 		return values.every((value, i) => Math.abs(value * (2 * i + 2) - 1) < 1e-6)
 			? values
 			: null;

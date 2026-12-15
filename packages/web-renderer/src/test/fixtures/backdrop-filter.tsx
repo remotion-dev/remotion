@@ -13,6 +13,12 @@ export const roundedBackdropCases = [
 	{mode: 'cardRounded', filter: 'blur(12px)', radius: 16, tint: '#ffffff40'},
 	{mode: 'cardDark', filter: 'blur(4px)', radius: 12, tint: '#12192b80'},
 	{mode: 'crossRounded', filter: 'blur(24px)', radius: 16, tint: 'transparent'},
+	{
+		mode: 'crossWideRadius',
+		filter: 'blur(24px)',
+		radius: 28,
+		tint: 'transparent',
+	},
 ] as const;
 type BackdropCase =
 	| (typeof backdropFilterCases)[number]

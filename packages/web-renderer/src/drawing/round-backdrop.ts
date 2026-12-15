@@ -1,4 +1,8 @@
-import {getBackdropGradients, maxBackdropRadius} from './backdrop-gradients';
+import {
+	usesRadialClip,
+	getBackdropGradients,
+	maxBackdropRadius,
+} from './backdrop-gradients';
 import {hasHardImageEdges} from './has-hard-image-edges';
 
 export const canRoundBackdrop = (style: CSSStyleDeclaration, radius: number) =>
@@ -16,15 +20,35 @@ export const canRoundBackdrop = (style: CSSStyleDeclaration, radius: number) =>
 	) &&
 	/^rgba?\([\d., ]+\)$/.test(style.backgroundColor);
 
+type CornerClip = {
+	radial: boolean;
+	gradients: Float32Array | null;
+};
+
 // Chromium's accelerated compositor evaluates the circle at pixel centers.
 const cornerCoverage = (
 	x: number,
 	y: number,
 	radius: number,
-	gradients: Float32Array | null,
+	{gradients, radial}: CornerClip,
 ) => {
 	const dx = Math.abs(radius - x - 0.5);
 	const dy = Math.abs(radius - y - 0.5);
+	// Chromium 158 uses signed distance from the circle. Chromium 159
+	// normalizes the implicit curve by its screen-space gradient instead.
+	if (radial) {
+		const squared = dx * dx + dy * dy;
+		if (squared > (radius + 0.5) ** 2) return 0;
+		if (squared < (radius - 0.5) ** 2) return 1;
+		if (gradients) return gradients[(dy - 0.5) * maxBackdropRadius + dx - 0.5];
+		const r = radius + 0.5;
+		const scale = Math.fround(1 / r);
+		const u = Math.fround(dx * scale);
+		const v = Math.fround(dy * scale);
+		const dot = Math.fround(Math.fround(u * u) + Math.fround(v * v));
+		return Math.fround(r * (1 - Math.fround(Math.sqrt(dot))));
+	}
+
 	const distance = radius * radius - dx * dx - dy * dy;
 	const gradient = 2 * (dx + dy);
 	const {fround} = Math;
@@ -38,7 +62,7 @@ const maskCorners = (
 	paint: OffscreenCanvasRenderingContext2D,
 	radius: number,
 	mask: OffscreenCanvas | null,
-	gradients: Float32Array | null,
+	clip: CornerClip,
 ) => {
 	const {width, height} = paint.canvas;
 	const size = 2 * radius;
@@ -86,7 +110,7 @@ const maskCorners = (
 				const offset = 4 * (y * size + x);
 				const coverage = softwareMask
 					? softwareMask[offset + 3] / 255
-					: cornerCoverage(x, y, radius, gradients);
+					: cornerCoverage(x, y, radius, clip);
 				if (coverage >= 1) continue;
 				if (data[offset + 3] !== 255) return false;
 				const alpha = Math.round(255 * Math.max(0, coverage));
@@ -153,7 +177,12 @@ export const drawRoundedBackdrop = async ({
 		}
 
 		const gradients = software ? null : await getBackdropGradients();
-		if (!maskCorners(paint, radius, software ? layer : null, gradients))
+		if (
+			!maskCorners(paint, radius, software ? layer : null, {
+				gradients,
+				radial: usesRadialClip(),
+			})
+		)
 			return false;
 		if (tinted && ctx && layer) {
 			ctx.clearRect(0, 0, width, height);
