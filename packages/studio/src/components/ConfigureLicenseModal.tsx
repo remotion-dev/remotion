@@ -39,7 +39,7 @@ const container: React.CSSProperties = {
 	gap: 16,
 	justifyContent: 'space-between',
 	minWidth: 0,
-	padding: '16px 16px 0',
+	padding: '0 16px',
 };
 
 const description: React.CSSProperties = {
