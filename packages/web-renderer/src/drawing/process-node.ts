@@ -106,6 +106,7 @@ export const processNode = async ({
 	waitForPageResponsiveness,
 	transformStyleCache,
 	isolatedElements,
+	splitRoot = null,
 }: {
 	element: HTMLElement | SVGElement;
 	context: OffscreenCanvasRenderingContext2D;
@@ -118,6 +119,7 @@ export const processNode = async ({
 	waitForPageResponsiveness: (() => Promise<void>) | null;
 	transformStyleCache: TransformStyleCache;
 	isolatedElements: WeakSet<Element>;
+	splitRoot?: Node | null;
 }): Promise<ProcessNodeReturnValue> => {
 	const preserve3d =
 		!isolatedElements.has(element) && preserves3d(getComputedStyle(element));
@@ -257,6 +259,8 @@ export const processNode = async ({
 			!element.hasChildNodes() &&
 			!isHiddenInComposition(element, rootElement, computedStyle) &&
 			drawDepthShear({
+				splitParent:
+					splitRoot === element.parentElement ? element.parentElement : null,
 				context,
 				matrix: totalMatrix,
 				rect,

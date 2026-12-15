@@ -4,11 +4,13 @@ import {isColorTransparent} from './get-background-fill';
 // leaves the screen-space rectangle unchanged.
 export const drawDepthShear = ({
 	context,
+	splitParent,
 	matrix,
 	rect,
 	style,
 	scale,
 }: {
+	splitParent: Element | null;
 	context: OffscreenCanvasRenderingContext2D;
 	matrix: DOMMatrix;
 	rect: DOMRect;
@@ -28,8 +30,18 @@ export const drawDepthShear = ({
 		matrix.m44 !== 1
 	)
 		return false;
+	// Chrome expands an opaque quad to its raster bounds when it is
+	// split across a painted plane. A transparent root alone does not
+	// supply that plane, even though traversal still splits its children.
+	const opaque = style.backgroundColor.startsWith('rgb(');
 	if (
-		!style.backgroundColor.startsWith('rgba(') ||
+		opaque &&
+		(!splitParent ||
+			!getComputedStyle(splitParent).backgroundColor.startsWith('rgb('))
+	)
+		return false;
+	if (
+		(!opaque && !style.backgroundColor.startsWith('rgba(')) ||
 		isColorTransparent(style.backgroundColor) ||
 		style.backgroundImage !== 'none' ||
 		style.backgroundClip !== 'border-box' ||
@@ -56,6 +68,25 @@ export const drawDepthShear = ({
 	const pixels = Math.ceil(extent);
 	if (pixels > 4096 || pixels === extent) return false;
 
+	const projected = pixels / density;
+	if (opaque) {
+		context.save();
+		try {
+			context.resetTransform();
+			context.fillStyle = style.backgroundColor;
+			context.fillRect(
+				x,
+				y,
+				horizontal ? projected : width,
+				horizontal ? height : projected,
+			);
+		} finally {
+			context.restore();
+		}
+
+		return true;
+	}
+
 	// A one-pixel fill can round coverage differently from a full layer.
 	// Keep an interior row between the two edges of the constant axis.
 	const thickness = Math.min(3, horizontal ? height : width);
@@ -73,7 +104,7 @@ export const drawDepthShear = ({
 		horizontal ? length : thickness,
 		horizontal ? thickness : length,
 	);
-	const projected = pixels / density;
+
 	context.save();
 	try {
 		context.resetTransform();

@@ -18,6 +18,7 @@ export const walkOverNode = ({
 	waitForPageResponsiveness,
 	transformStyleCache,
 	isolatedElements,
+	splitRoot = null,
 }: {
 	node: Node;
 	context: OffscreenCanvasRenderingContext2D;
@@ -30,10 +31,12 @@ export const walkOverNode = ({
 	waitForPageResponsiveness: (() => Promise<void>) | null;
 	transformStyleCache: TransformStyleCache;
 	isolatedElements: WeakSet<Element>;
+	splitRoot?: Node | null;
 }): Promise<ProcessNodeReturnValue> => {
 	if (node instanceof HTMLElement || node instanceof SVGElement) {
 		return processNode({
 			element: node,
+			splitRoot,
 			context,
 			draw: drawDomElement(node),
 			logLevel,

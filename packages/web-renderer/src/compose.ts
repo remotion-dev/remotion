@@ -71,6 +71,7 @@ export const compose = async ({
 	if (onlyRoot) {
 		await walkOverNode({
 			node: element,
+			splitRoot: null,
 			context,
 			logLevel,
 			parentRect,
@@ -147,6 +148,7 @@ export const compose = async ({
 
 		const val = await walkOverNode({
 			node: treeWalker.currentNode,
+			splitRoot: plane && plane.clip.length > 0 ? plane.root : null,
 			context,
 			logLevel,
 			parentRect,
