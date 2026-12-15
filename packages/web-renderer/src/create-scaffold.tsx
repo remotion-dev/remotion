@@ -241,6 +241,17 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	const htmlInCanvasContext = useHtmlInCanvas
 		? setupHtmlInCanvas({wrapper, div, width, height, pixelDensity})
 		: null;
+	const updateFallbackVisibility = () => {
+		// Chromium does not create paint records for a visibility:hidden subtree.
+		// Only expose the composition root when the DOM-composer fallback contains
+		// an <HtmlInCanvas>; keeping other scaffolds hidden avoids affecting canvas
+		// paint scheduling in compositions such as <ThreeCanvas>.
+		const visibility = containsLayoutSubtreeCanvas(div) ? 'visible' : '';
+		if (div.style.visibility !== visibility) {
+			div.style.visibility = visibility;
+		}
+	};
+
 	const updateScaffold = () => {
 		if (htmlInCanvasContext) {
 			// Chromium can crash while compositing a hidden backface under an
@@ -253,22 +264,21 @@ export function createScaffold<Props extends Record<string, unknown>>({
 						wrapper.moveBefore(div, layoutCanvas);
 					}
 
+					updateFallbackVisibility();
+
 					return;
 				}
 			}
 
 			if (div.parentElement !== layoutCanvas) {
+				div.style.visibility = '';
 				layoutCanvas.moveBefore(div, null);
 			}
 
 			return;
 		}
 
-		// Chromium does not create paint records for a visibility:hidden subtree.
-		// Only expose the composition root when the DOM-composer fallback contains
-		// an <HtmlInCanvas>; keeping other scaffolds hidden avoids affecting canvas
-		// paint scheduling in compositions such as <ThreeCanvas>.
-		div.style.visibility = containsLayoutSubtreeCanvas(div) ? 'visible' : '';
+		updateFallbackVisibility();
 	};
 
 	const scaffoldObserver = new MutationObserver(updateScaffold);

@@ -2,7 +2,7 @@ import {Player, type PlayerRef} from '@remotion/player';
 import {createRef} from 'react';
 import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';
-import {HtmlInCanvas, Internals} from 'remotion';
+import {HtmlInCanvas, Internals, useCurrentFrame} from 'remotion';
 import {expect, test, vi} from 'vitest';
 import {createScaffold} from '../create-scaffold';
 import {prepareFittedCanvases} from '../drawing/prepare-fitted-canvases';
@@ -14,7 +14,7 @@ import {
 } from '../html-in-canvas';
 import {makeInternalState} from '../internal-state';
 import {renderMediaOnWeb} from '../render-media-on-web';
-import {renderStillOnWeb} from '../render-still-on-web';
+import {renderStillOnWeb, renderFramesOnWeb} from '../render-still-on-web';
 import {createLayer, type HtmlInCanvasLayerOutcome} from '../take-screenshot';
 import {backgroundColor} from './fixtures/background-color';
 import '../symbol-dispose';
@@ -1559,3 +1559,59 @@ test('keeps a hard edge when enlarging pixelated content in an aligned box', (t)
 
 	expect(root.firstChild).toBe(canvas);
 });
+
+test.runIf(HtmlInCanvas.isNestingSupported())(
+	'keeps nested canvas paintable during hidden backface fallback',
+	async () => {
+		const Component = () => {
+			const frame = useCurrentFrame();
+			return (
+				<>
+					<div
+						style={{
+							position: 'absolute',
+							backfaceVisibility: frame === 1 ? 'hidden' : 'visible',
+						}}
+					/>
+					<HtmlInCanvas width={32} height={32}>
+						<div
+							style={{
+								width: 32,
+								height: 32,
+								backgroundColor: ['blue', 'red', 'lime'][frame],
+							}}
+						/>
+					</HtmlInCanvas>
+				</>
+			);
+		};
+
+		const frames = await renderFramesOnWeb({
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: true,
+			frames: [0, 1, 2],
+			composition: {
+				component: Component,
+				id: 'nested-backface',
+				width: 32,
+				height: 32,
+				fps: 30,
+				durationInFrames: 3,
+			},
+		});
+		for (const [i, frame] of frames.entries()) {
+			const pixels = (await frame.canvas())
+				.getContext('2d')!
+				.getImageData(0, 0, 32, 32).data;
+			const color = [
+				[0, 0, 255, 255],
+				[255, 0, 0, 255],
+				[0, 255, 0, 255],
+			][i];
+			expect(Array.from(pixels.slice(0, 4)), 'frame ' + i).toEqual(color);
+			expect(pixels.every((value, index) => value === color[index % 4])).toBe(
+				true,
+			);
+		}
+	},
+);
