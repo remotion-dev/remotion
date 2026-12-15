@@ -19,6 +19,7 @@ export const getPrecomposeRectForFilter = ({
 	// Use getBiggestBoundingClientRect to include all children that may overflow
 	const elementRect = getBiggestBoundingClientRect(
 		element,
+		'subtree',
 		true,
 		needsCjkFilterGroup(element, filter),
 	);
