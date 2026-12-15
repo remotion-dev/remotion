@@ -15,10 +15,12 @@ import {
 	waitForMainTabToBeReady,
 } from './add-broadcast-channel-listener';
 
-export type ExtractFrameViaBroadcastChannelResult =
+export type ExtractFrameViaBroadcastChannelResult<
+	Frame = ImageBitmap | VideoFrame,
+> =
 	| {
 			type: 'success';
-			frame: ImageBitmap | null;
+			frame: Frame | null;
 			audio: PcmS16AudioData | null;
 			durationInSeconds: number | null;
 	  }
@@ -39,6 +41,7 @@ export const extractFrameViaBroadcastChannel = async ({
 	playbackRate,
 	includeAudio,
 	includeVideo,
+	allowVideoFrame,
 	isClientSideRendering,
 	loop,
 	audioStreamIndex,
@@ -58,6 +61,7 @@ export const extractFrameViaBroadcastChannel = async ({
 	logLevel: LogLevel;
 	includeAudio: boolean;
 	includeVideo: boolean;
+	allowVideoFrame: boolean;
 	isClientSideRendering: boolean;
 	loop: boolean;
 	audioStreamIndex: number | null;
@@ -73,25 +77,28 @@ export const extractFrameViaBroadcastChannel = async ({
 	// realm. They never clone errors through BroadcastChannel, preserving causes.
 	// Only secondary tabs in the server's Chromium renderer use the channel below.
 	if (isClientSideRendering || window.remotion_isMainTab) {
-		return extractFrameAndAudio({
-			sampleRate,
-			logLevel,
-			src,
-			timeInSeconds,
-			durationInSeconds,
-			playbackRate,
-			includeAudio,
-			includeVideo,
-			loop,
-			audioStreamIndex,
-			trimAfter,
-			trimBefore,
-			fps,
-			maxCacheSize,
-			credentials,
-			requestInit,
-			mediaCache,
-		});
+		return extractFrameAndAudio(
+			{
+				sampleRate,
+				logLevel,
+				src,
+				timeInSeconds,
+				durationInSeconds,
+				playbackRate,
+				includeAudio,
+				includeVideo,
+				loop,
+				audioStreamIndex,
+				trimAfter,
+				trimBefore,
+				fps,
+				maxCacheSize,
+				credentials,
+				requestInit,
+				mediaCache,
+			},
+			allowVideoFrame,
+		);
 	}
 
 	const channel = window.remotion_broadcastChannel!;

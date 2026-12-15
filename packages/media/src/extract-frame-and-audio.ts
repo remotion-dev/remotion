@@ -7,25 +7,7 @@ import {extractFrame} from './video-extraction/extract-frame';
 import type {ExtractFrameViaBroadcastChannelResult} from './video-extraction/extract-frame-via-broadcast-channel';
 import {rotateFrame} from './video-extraction/rotate-frame';
 
-export const extractFrameAndAudio = async ({
-	sampleRate,
-	src,
-	timeInSeconds,
-	logLevel,
-	durationInSeconds,
-	playbackRate,
-	includeAudio,
-	includeVideo,
-	loop,
-	audioStreamIndex,
-	trimAfter,
-	trimBefore,
-	fps,
-	maxCacheSize,
-	credentials,
-	requestInit,
-	mediaCache,
-}: {
+type ExtractOptions = {
 	sampleRate: number;
 	src: string;
 	timeInSeconds: number;
@@ -43,7 +25,39 @@ export const extractFrameAndAudio = async ({
 	credentials: RequestCredentials | undefined;
 	requestInit?: MediaRequestInit;
 	mediaCache: MediaCache;
-}): Promise<ExtractFrameViaBroadcastChannelResult> => {
+};
+
+/* eslint-disable no-redeclare */
+export function extractFrameAndAudio(
+	options: ExtractOptions,
+): Promise<ExtractFrameViaBroadcastChannelResult<ImageBitmap>>;
+export function extractFrameAndAudio(
+	options: ExtractOptions,
+	allowVideoFrame: boolean,
+): Promise<ExtractFrameViaBroadcastChannelResult>;
+export async function extractFrameAndAudio(
+	{
+		sampleRate,
+		src,
+		timeInSeconds,
+		logLevel,
+		durationInSeconds,
+		playbackRate,
+		includeAudio,
+		includeVideo,
+		loop,
+		audioStreamIndex,
+		trimAfter,
+		trimBefore,
+		fps,
+		maxCacheSize,
+		credentials,
+		requestInit,
+		mediaCache,
+	}: ExtractOptions,
+	allowVideoFrame = false,
+): Promise<ExtractFrameViaBroadcastChannelResult> {
+	/* eslint-enable no-redeclare */
 	let extractedFrame: VideoFrame | null = null;
 	try {
 		using lease =
@@ -170,15 +184,24 @@ export const extractFrameAndAudio = async ({
 			};
 		}
 
+		let frame: VideoFrame | ImageBitmap | null = null;
+		if (video?.frame) {
+			if (allowVideoFrame && video.rotation === 0 && !video.flip) {
+				// The renderer now owns this handle and closes it after drawing or cancellation.
+				frame = video.frame;
+				extractedFrame = null;
+			} else {
+				frame = await rotateFrame({
+					frame: video.frame,
+					rotation: video.rotation,
+					flip: video.flip,
+				});
+			}
+		}
+
 		return {
 			type: 'success',
-			frame: video?.frame
-				? await rotateFrame({
-						frame: video.frame,
-						rotation: video.rotation,
-						flip: video.flip,
-					})
-				: null,
+			frame,
 			audio: audio?.data ?? null,
 			durationInSeconds: audio?.durationInSeconds ?? null,
 		};
@@ -192,4 +215,4 @@ export const extractFrameAndAudio = async ({
 	} finally {
 		extractedFrame?.close();
 	}
-};
+}

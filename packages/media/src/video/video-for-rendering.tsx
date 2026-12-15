@@ -240,6 +240,11 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 			logLevel,
 			includeAudio: shouldUseAudio,
 			includeVideo: videoEnabled,
+			allowVideoFrame:
+				environment.isClientSideRendering &&
+				!onVideoFrame &&
+				!onCanvasUpdated &&
+				effects.length === 0,
 			isClientSideRendering: environment.isClientSideRendering,
 			loop,
 			audioStreamIndex,
@@ -365,37 +370,42 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 				}
 
 				const {
-					frame: imageBitmap,
+					frame: renderFrame,
 					audio,
 					durationInSeconds: assetDurationInSeconds,
 				} = result;
 
-				if (imageBitmap) {
+				if (renderFrame) {
 					try {
-						onVideoFrame?.(imageBitmap);
+						onVideoFrame?.(renderFrame);
 						const context = canvasRef.current?.getContext('2d', {
 							alpha: true,
 						});
 						// Could be in headless mode
 						if (context) {
-							context.canvas.width = imageBitmap.width;
-							context.canvas.height = imageBitmap.height;
+							const width =
+								'displayWidth' in renderFrame
+									? renderFrame.displayWidth
+									: renderFrame.width;
+							const height =
+								'displayHeight' in renderFrame
+									? renderFrame.displayHeight
+									: renderFrame.height;
+							context.canvas.width = width;
+							context.canvas.height = height;
 
 							context.canvas.style.aspectRatio = `${context.canvas.width} / ${context.canvas.height}`;
 
-							context.drawImage(imageBitmap, 0, 0);
+							context.drawImage(renderFrame, 0, 0);
 
 							if (effects.length > 0) {
 								const completed = await Internals.runEffectChain({
-									state: effectChainState.get(
-										imageBitmap.width,
-										imageBitmap.height,
-									)!,
+									state: effectChainState.get(width, height)!,
 									source: context.canvas,
 									effects,
 									output: context.canvas,
-									width: imageBitmap.width,
-									height: imageBitmap.height,
+									width,
+									height,
 								});
 
 								if (!completed || cancelled || mediaCache.isDisposed()) {
@@ -404,7 +414,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 							}
 						}
 					} finally {
-						imageBitmap.close();
+						renderFrame.close();
 					}
 				} else if (videoEnabled) {
 					// A video that only starts at time 0.033sec

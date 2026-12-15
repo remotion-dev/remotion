@@ -194,15 +194,10 @@ export const addBroadcastChannelListener = () => {
 
 					const {frame, audio, durationInSeconds} = result;
 
-					const imageBitmap = frame ? await createImageBitmap(frame) : null;
-					if (frame) {
-						frame.close();
-					}
-
 					const response: MessageFromMainTab = {
 						type: 'response-success',
 						id: data.id,
-						frame: imageBitmap,
+						frame,
 						audio,
 						durationInSeconds: durationInSeconds ?? null,
 					};
@@ -212,7 +207,7 @@ export const addBroadcastChannelListener = () => {
 					} finally {
 						// BroadcastChannel clones ImageBitmaps instead of transferring them.
 						// Release the sender-side GPU resource after synchronous serialization.
-						imageBitmap?.close();
+						frame?.close();
 					}
 				} catch (error) {
 					const response: MessageFromMainTab = {
