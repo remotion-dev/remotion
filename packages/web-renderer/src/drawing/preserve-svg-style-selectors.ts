@@ -182,9 +182,14 @@ export const preserveSvgAttributeSelectors = ({
 				// Restrict SVG type selectors without adding specificity. Skip
 				// attribute values, escaped characters and class or ID names.
 				selector = selector.replace(
-					/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|(^|[\s>+~,(|])svg(?![\w|-])/g,
-					(match, prefix: string | undefined) =>
-						prefix === undefined ? match : match + ':where(:not(:root))',
+					/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|(:root)(?=\s*>)|(^|[\s>+~,(|])svg(?![\w|-])/g,
+					(match, root: string | undefined, prefix: string | undefined) => {
+						// A direct child of the synthetic viewport was not a
+						// direct child of the document root. Keep inherited :root
+						// declarations and descendant combinators intact.
+						if (root) return ':root:not(*)';
+						return prefix === undefined ? match : match + ':where(:not(:root))';
+					},
 				);
 			}
 

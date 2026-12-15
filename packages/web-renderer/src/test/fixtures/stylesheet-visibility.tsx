@@ -1177,3 +1177,70 @@ export const scaffoldVisibility = {
 	durationInFrames: 4,
 	component: ScaffoldVisibility,
 } as const;
+
+const SvgVisibilityIdentifiers = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			{frame === 0 ? (
+				<svg width={96} height={96} style={{visibility: 'hidden'}}>
+					<style>
+						{
+							':root {--ink:green} :root > svg > rect {fill:red} :root svg > .control {fill:var(--ink,red)}'
+						}
+					</style>
+					<rect width={32} height={32} fill="green" visibility="visible" />
+					<rect
+						className="control"
+						x={40}
+						width={32}
+						height={32}
+						fill="red"
+						visibility="visible"
+					/>
+					<foreignObject width={8} height={8} />
+				</svg>
+			) : (
+				<>
+					<style>
+						{
+							'#unicode-icon {visibility:var(--表示,hidden)} #escaped-icon {visibility:var(--flag\\:enabled,hidden)} #hex-icon {visibility:var(--\\66 lag,hidden)} .identifier-on {--表示:visible;--flag\\:enabled:visible;--flag:visible}'
+						}
+					</style>
+					<svg width={96} height={96}>
+						<defs>
+							<rect id="unicode-icon" width={20} height={20} fill="green" />
+							<rect id="escaped-icon" width={20} height={20} fill="blue" />
+							<rect id="hex-icon" width={20} height={20} fill="orange" />
+							<rect
+								id="inline-unicode"
+								width={20}
+								height={20}
+								fill="purple"
+								style={{
+									visibility:
+										'var(--表示,hidden)' as React.CSSProperties['visibility'],
+								}}
+							/>
+						</defs>
+						{['unicode-icon', 'escaped-icon', 'hex-icon', 'inline-unicode'].map(
+							(id, i) => (
+								<g key={id}>
+									<use href={'#' + id} x={24 * i} className="identifier-on" />
+									<use href={'#' + id} x={24 * i} y={32} />
+								</g>
+							),
+						)}
+					</svg>
+				</>
+			)}
+		</AbsoluteFill>
+	);
+};
+
+export const svgVisibilityIdentifiers = {
+	...templateVisibility,
+	id: 'svg-visibility-identifiers',
+	durationInFrames: 2,
+	component: SvgVisibilityIdentifiers,
+};

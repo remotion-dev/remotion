@@ -317,11 +317,26 @@ const selectorFor = (element: Element, root: Document | ShadowRoot) => {
 	return path.join(' > ');
 };
 
-const visibilityInputs = (expression: string) =>
-	Array.from(
-		expression.matchAll(/var\(\s*(--[\w-]+)\s*[,)]/gu),
-		(match) => match[1],
-	);
+// CSSOM returns decoded names from computed styles. Parse escaped
+// identifiers with the browser so probes and snapshots use the same key.
+const visibilityInputs = (expression: string) => {
+	const names: string[] = [];
+	for (const match of expression.matchAll(
+		/var\(\s*(--(?:[\w-]|\P{ASCII}|\\(?:[0-9a-fA-F]{1,6}[\t\n\f\r ]?|[^0-9a-fA-F\n\r\f]))+)\s*[,)]/gu,
+	)) {
+		const raw = match[1];
+		if (!raw.includes('\\')) {
+			names.push(raw);
+			continue;
+		}
+
+		const declaration = document.createElement('div').style;
+		declaration.cssText = raw + ':initial';
+		if (declaration.length) names.push(declaration.item(0));
+	}
+
+	return names;
+};
 
 // Only freeze a nested use's own variables. Inherited values come from
 // its instance tree and may differ from those inside the original defs.
@@ -339,7 +354,7 @@ const inheritsVariable = (
 	sheet.replaceSync(
 		selectorFor(parent, root) +
 			' {' +
-			input +
+			CSS.escape(input) +
 			': remotion-inherited !important}',
 	);
 	const previous = [...root.adoptedStyleSheets];
@@ -378,7 +393,12 @@ const tracksVisibility = ({
 	const marker =
 		getComputedStyle(element).visibility === 'visible' ? 'hidden' : 'visible';
 	sheet.replaceSync(
-		selectorFor(source, root) + ' {' + property + ':' + marker + ' !important}',
+		selectorFor(source, root) +
+			' {' +
+			CSS.escape(property) +
+			':' +
+			marker +
+			' !important}',
 	);
 	const previous = [...root.adoptedStyleSheets];
 	root.adoptedStyleSheets = [...previous, sheet];
@@ -597,7 +617,9 @@ export const turnSvgIntoDrawable = (
 					if (!matchesVisibility([rule], element, false, isReferenced))
 						continue;
 					const expression = rule.style.visibility;
-					const variable = expression.match(/^var\(\s*(--[\w-]+)\s*[,)]/u)?.[1];
+					const variable = expression.startsWith('var(')
+						? visibilityInputs(expression)[0]
+						: null;
 					if (
 						variable &&
 						tracksVisibility({
