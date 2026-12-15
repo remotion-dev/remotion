@@ -404,10 +404,10 @@ const tracksVisibility = ({
 	}
 };
 
-const serializeDrawable = (
-	visibility: VisibilitySnapshot | null,
+export const turnSvgIntoDrawable = (
 	svg: SVGSVGElement,
 	fontSources: Parameters<typeof getEmbeddedFontStyleForSvg>[1],
+	visibility: VisibilitySnapshot | null,
 ) => {
 	const {fill, color, width, height, opacity} = getComputedStyle(svg);
 	const originalWidth = svg.getAttribute('width');
@@ -567,6 +567,11 @@ const serializeDrawable = (
 			const externalMatch =
 				template && matchesVisibility(external, element, false, isReferenced);
 			if (template && !externalMatch) {
+				if (element instanceof SVGElement || element instanceof HTMLElement) {
+					for (const name of visibilityInputs(element.style.visibility))
+						visibilityVariables.add(name);
+				}
+
 				for (const rule of carriedVariables) {
 					if (matchesVisibility([rule], element, false, isReferenced)) {
 						for (const name of visibilityInputs(rule.style.visibility))
@@ -689,6 +694,7 @@ const serializeDrawable = (
 	const authoredElements =
 		textElements.length > 0 ||
 		visibilityOverrides.size > 0 ||
+		visibilityVariables.size > 0 ||
 		carryLiveRules ||
 		needsExplicitDimensions
 			? [svg, ...svg.querySelectorAll('*')]
@@ -822,7 +828,8 @@ const serializeDrawable = (
 		!needsExplicitDimensions &&
 		!carryLiveRules &&
 		!hasRepairedStyles &&
-		visibilityOverrides.size === 0
+		visibilityOverrides.size === 0 &&
+		useVariables.length === 0
 			? svg
 			: (svg.cloneNode(true) as SVGSVGElement);
 	if (hasRepairedStyles) {
@@ -1169,13 +1176,3 @@ const serializeDrawable = (
 	});
 	return drawable;
 };
-
-export const turnSvgIntoDrawable = (
-	svg: SVGSVGElement,
-	fontSources: Parameters<typeof getEmbeddedFontStyleForSvg>[1],
-) => serializeDrawable(null, svg, fontSources);
-
-export const turnDomSvgIntoDrawable = (
-	svg: SVGSVGElement,
-	visibility: VisibilitySnapshot,
-) => serializeDrawable(visibility, svg, null);

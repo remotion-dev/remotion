@@ -1,6 +1,6 @@
 import {expect, test} from 'vitest';
 import {page} from 'vitest/browser';
-import {turnDomSvgIntoDrawable} from '../drawing/turn-svg-into-drawable';
+import {turnSvgIntoDrawable} from '../drawing/turn-svg-into-drawable';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {
@@ -150,7 +150,7 @@ test('preserves the visibility of an icon revealed by an embedded blob import', 
 	});
 	for (const node of [svg, ...svg.querySelectorAll('*')])
 		visibility.set(node, getComputedStyle(node).visibility);
-	const image = await turnDomSvgIntoDrawable(svg, visibility);
+	const image = await turnSvgIntoDrawable(svg, null, visibility);
 	const screenshot = async () => {
 		const result: string | {base64: string} = await page
 			.getByTestId('imported-svg')

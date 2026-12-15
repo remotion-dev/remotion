@@ -18,7 +18,7 @@ export const createInsetDrawable = ({
 	}
 
 	target.style.clipPath = clipPath;
-	return turnSvgIntoDrawable(svg, fill?.fontSources ?? null);
+	return turnSvgIntoDrawable(svg, fill?.fontSources ?? null, null);
 };
 
 // Keep the original resource viewport and let the native HTML clipping driver
@@ -118,5 +118,5 @@ export const createSvgClipMask = ({
 	defs.appendChild(clip);
 	appendResourceDefs(svg, defs, resource.ownerSVGElement);
 
-	return turnSvgIntoDrawable(svg, null);
+	return turnSvgIntoDrawable(svg, null, null);
 };

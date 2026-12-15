@@ -2,7 +2,7 @@ import type {VisibilitySnapshot} from '../internal-state';
 import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
 import type {DrawFn} from './drawn-fn';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
-import {turnDomSvgIntoDrawable} from './turn-svg-into-drawable';
+import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
 const getReadableImageError = (
 	err: unknown,
@@ -360,7 +360,7 @@ export const drawDomElement = (
 	}) => {
 		// Handle SVG elements separately - they use "contain" behavior by default
 		if (node instanceof SVGSVGElement) {
-			const drawable = await turnDomSvgIntoDrawable(node, visibility);
+			const drawable = await turnSvgIntoDrawable(node, null, visibility);
 			const userAgent =
 				node.ownerDocument.defaultView?.navigator.userAgent ?? '';
 			drawSvg({

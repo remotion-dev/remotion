@@ -110,6 +110,7 @@ export const compose = async ({
 	}
 
 	const {nextNode, skipChildren, takeEnteredPlane} = createPaintOrderTraversal({
+		visibility: internalState.visibility,
 		treeWalker,
 		parentRect,
 		rootElement: element,

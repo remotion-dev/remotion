@@ -173,6 +173,9 @@ export const processNode = async ({
 		dimensions.height,
 	);
 
+	const hidden = internalState.visibility.has(element)
+		? internalState.visibility.get(element) !== 'visible'
+		: isHiddenInComposition(element, rootElement, computedStyle);
 	const plainOpacity =
 		opacity < 1 &&
 		!precompositing.needsMaskImage &&
@@ -309,7 +312,7 @@ export const processNode = async ({
 		if (
 			insetPaint &&
 			typeof precompositing.needsSvgClip === 'string' &&
-			!isHiddenInComposition(element, rootElement, computedStyle)
+			!hidden
 		) {
 			// A projected layer with nonuniform or elliptical corners is masked
 			// after projection. A uniform circular clip can paint with the plane.
@@ -385,7 +388,7 @@ export const processNode = async ({
 			opacity === 1 &&
 			element instanceof HTMLDivElement &&
 			!element.hasChildNodes() &&
-			!isHiddenInComposition(element, rootElement, computedStyle) &&
+			!hidden &&
 			drawDepthShear({
 				splitAcrossPaint,
 				context,
@@ -688,9 +691,7 @@ export const processNode = async ({
 		element,
 		internalState,
 		scale,
-		hidden: internalState.visibility.has(element)
-			? internalState.visibility.get(element) !== 'visible'
-			: isHiddenInComposition(element, rootElement, computedStyle),
+		hidden,
 	});
 
 	if (applyOpacityToChild) {
