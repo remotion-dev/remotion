@@ -1274,7 +1274,7 @@ const HtmlInCanvasContent = forwardRef<
 		// Apply positioning and transforms once. The drawable owns hit testing and
 		// the forwarded ref, while the bitmap shares its grid cell.
 		// Let the replaced elements determine an automatic dimension from their
-		// content box. A ratio on the wrapper would include its border and padding.
+		// content box. Transfer constraints across axes only if both are automatic.
 		const intrinsic =
 			!canvasStyle.aspectRatio || canvasStyle.aspectRatio === 'auto';
 		const autoWidth = intrinsic && canvasStyle.width === 'auto';
@@ -1370,9 +1370,11 @@ const HtmlInCanvasContent = forwardRef<
 							// canvas width when the replaced element would size itself.
 							width: autoWidth ? 'max-content' : canvasStyle.width,
 							height: autoHeight ? 'max-content' : canvasStyle.height,
+							// The auto keyword makes the ratio use the content box even
+							// when the caller specifies border-box sizing.
 							aspectRatio:
 								autoWidth && autoHeight
-									? `${canvasWidth} / ${canvasHeight}`
+									? `auto ${canvasWidth} / ${canvasHeight}`
 									: canvasStyle.aspectRatio,
 							// Clip once at the content edge, accounting for borders and padding.
 							overflow: 'clip',
