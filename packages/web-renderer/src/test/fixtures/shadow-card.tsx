@@ -17,7 +17,9 @@ const Card = () => {
 					height: 64,
 					backgroundColor: '#ff8b56',
 					borderRadius: 12,
-					boxShadow: shadows[Math.floor(frame / 2)],
+					boxShadow: shadows[Math.floor(frame / 2) % shadows.length],
+					transform:
+						frame >= shadows.length * 2 ? 'translateX(20px)' : undefined,
 					opacity: frame % 2 === 0 ? 1 : 0.5,
 				}}
 			/>
@@ -30,6 +32,6 @@ export const shadowCard = {
 	width: 172,
 	height: 128,
 	fps: 30,
-	durationInFrames: shadows.length * 2,
+	durationInFrames: shadows.length * 4,
 	component: Card,
 } as const;

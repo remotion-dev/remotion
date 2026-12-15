@@ -154,7 +154,10 @@ export const processNode = async ({
 	const shadowBox =
 		computedStyle.boxShadow !== 'none' &&
 		scale === 1 &&
-		totalMatrix.isIdentity &&
+		totalMatrix.a === 1 &&
+		totalMatrix.d === 1 &&
+		totalMatrix.b === 0 &&
+		totalMatrix.c === 0 &&
 		!precompositing.needs3DTransformViaWebGL &&
 		!precompositing.needsMaskImage &&
 		!precompositing.needsSvgClip &&
@@ -165,8 +168,10 @@ export const processNode = async ({
 					element,
 					style: computedStyle,
 					dimensions,
+					totalMatrix,
 					parentRect,
-					opacity,
+					// The caller applies group opacity when compositing the layer root.
+					opacity: element === rootElement ? 1 : opacity,
 				})
 			: null;
 	if (shadowBox) {

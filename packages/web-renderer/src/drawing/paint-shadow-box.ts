@@ -13,6 +13,7 @@ export const prepareShadowBox = async ({
 	element,
 	style,
 	dimensions,
+	totalMatrix,
 	parentRect,
 	opacity,
 }: {
@@ -20,12 +21,13 @@ export const prepareShadowBox = async ({
 	element: Element;
 	style: CSSStyleDeclaration;
 	dimensions: DOMRect;
+	totalMatrix: DOMMatrix;
 	parentRect: DOMRect;
 	opacity: number;
 }) => {
 	const {width, height} = dimensions;
-	const left = dimensions.left - parentRect.x;
-	const top = dimensions.top - parentRect.y;
+	const left = dimensions.left + totalMatrix.e - parentRect.x;
+	const top = dimensions.top + totalMatrix.f - parentRect.y;
 	if (
 		!(
 			element instanceof HTMLDivElement || element instanceof HTMLSpanElement
