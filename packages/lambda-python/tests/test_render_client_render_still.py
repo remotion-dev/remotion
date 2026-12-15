@@ -2,7 +2,9 @@ import json
 from unittest import TestCase
 
 from remotion_lambda.models import (
+    ChromiumOptions,
     CustomCredentials,
+    OpenGlRenderer,
     OutNameInputObject,
     RenderStillParams,
 )
@@ -22,6 +24,47 @@ class TestRemotionClient(TestCase):
             serialized_params['bucketName'], 'remotionlambda-useast1-testbucket'
         )
         self.assertNotIn('forceBucketName', serialized_params)
+
+    def test_chromium_options_are_serialized_in_camel_case(self):
+        render_still_params = RenderStillParams(
+            composition="C",
+            chromium_options=ChromiumOptions(
+                ignore_certificate_errors=True,
+                user_agent="remotion-test",
+                gl=OpenGlRenderer.ANGLE,
+            ),
+        )
+
+        chromium_options = render_still_params.serialize_params()['chromiumOptions']
+
+        self.assertEqual(chromium_options['ignoreCertificateErrors'], True)
+        self.assertEqual(chromium_options['userAgent'], "remotion-test")
+        self.assertEqual(chromium_options['gl'], OpenGlRenderer.ANGLE)
+        self.assertNotIn('ignore_certificate_errors', chromium_options)
+        self.assertNotIn('user_agent', chromium_options)
+
+    def test_chromium_options_default_to_an_empty_dict(self):
+        render_still_params = RenderStillParams(composition="C")
+
+        self.assertEqual(
+            render_still_params.serialize_params()['chromiumOptions'], {}
+        )
+
+    def test_chromium_options_reach_the_payload_in_camel_case(self):
+        client = RemotionClient(
+            region="us-east-1", serve_url="testbed", function_name="remotion-render"
+        )
+        payload = client.construct_render_request(
+            render_params=RenderStillParams(
+                composition="C",
+                chromium_options=ChromiumOptions(user_agent="remotion-test"),
+            ),
+            render_type="still",
+        )
+
+        self.assertEqual(
+            json.loads(payload)['chromiumOptions'], {'userAgent': "remotion-test"}
+        )
 
     def test_out_name_object_is_serialized_in_camel_case(self):
         render_still_params = RenderStillParams(

@@ -1,7 +1,7 @@
 import {expect, test} from 'bun:test';
+import type {TimelineTrimLimitReason} from '@remotion/sdk';
 import {cleanup, render} from '@testing-library/react';
 import {portals} from '../components/Menu/portals';
-import type {TimelineTrimLimitReason} from '../components/Timeline/timeline-trim-limit-reason';
 import {
 	TimelineTrimTooltip,
 	type TimelineTrimTooltipState,

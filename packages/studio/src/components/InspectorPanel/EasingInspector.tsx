@@ -1,3 +1,4 @@
+import {getEditorKeyframes} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo} from 'react';
 import type {DragOverrideValue} from 'remotion';
 import {Internals, useVideoConfig} from 'remotion';
@@ -21,7 +22,6 @@ import {EasingEditor} from '../Timeline/EasingEditorModal';
 import {
 	getKeyframeSourceFrame,
 	getKeyframeLocalFrame,
-	getTimelineKeyframes,
 	getKeyframeDisplayOffset,
 } from '../Timeline/get-timeline-keyframes';
 import {
@@ -334,11 +334,10 @@ export const EasingInspector: React.FC<{
 					<KeyframeEasingNavigator
 						currentSelection={currentEasingSelection ?? selection}
 						includeEasings
-						keyframes={getTimelineKeyframes(
-							easingUpdate.propStatus,
-							track.keyframeDisplayOffset,
-							track.keyframePlaybackRate,
-						)}
+						keyframes={getEditorKeyframes({
+							track,
+							propStatus: easingUpdate.propStatus,
+						})}
 						nodePathInfo={selection.nodePathInfo}
 					/>
 				)}

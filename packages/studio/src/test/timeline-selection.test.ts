@@ -81,7 +81,6 @@ import {
 } from '../components/Timeline/duplicate-selected-timeline-item';
 import {getKeyframedSequenceDragTargets} from '../components/Timeline/get-keyframed-sequence-drag-targets';
 import {getParentTimelineSelection} from '../components/Timeline/get-parent-timeline-selection';
-import {getTimelineSequenceTimingLimits} from '../components/Timeline/get-timeline-sequence-timing-limits';
 import {
 	getKeyframeClipboardDataFromSelections,
 	getPasteKeyframeTarget,
@@ -141,9 +140,6 @@ import {
 	getTimelineSequenceLeftEdgeDragChanges,
 	getTimelineSequenceLeftEdgeDragTargets,
 	getTimelineSequenceLeftEdgeDragValues,
-	isCascadingSequence,
-	isTimelineSequenceDurationDraggable,
-	isTimelineSequenceLeftEdgeDraggable,
 	timelineSequenceFromDragSnapThresholdPx,
 } from '../components/Timeline/TimelineSequenceRightEdgeDragHandle';
 import {
@@ -161,6 +157,7 @@ import {
 	getSequenceDoubleClickAction,
 } from '../helpers/get-sequence-double-click-action';
 import type {SequenceNodePathInfo} from '../helpers/get-timeline-sequence-sort-key';
+import {getCachedMediaDurationInSeconds} from '../helpers/use-media-metadata';
 import {
 	loadEditorShowOutlinesOption,
 	persistEditorShowOutlinesOption,
@@ -170,6 +167,12 @@ import {makeRuntimeValueStore} from './make-runtime-value-store';
 beforeEach(() => {
 	Internals.OptimisticEffects.clear();
 });
+
+const {
+	isCascadingSequence,
+	isTimelineSequenceDurationDraggable,
+	isTimelineSequenceLeftEdgeDraggable,
+} = EditorInternals;
 
 const makeKey = (
 	nodePath: SequenceNodePath,
@@ -9774,7 +9777,8 @@ test.each([
 	const overrideIdsToNodePaths = {child: nodePath};
 	const propStatuses = makeFromPropStatuses([nodePath]);
 	const {tracks} = calculate({sequences, overrideIdsToNodePaths});
-	const limits = getTimelineSequenceTimingLimits({
+	const limits = EditorInternals.getTimelineSequenceTimingLimits({
+		getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
 		track: tracks.find((t) => t.sequence.id === child.id)!,
 		tracks,
 		sequences,

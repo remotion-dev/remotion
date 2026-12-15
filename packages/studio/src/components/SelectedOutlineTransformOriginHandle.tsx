@@ -1,6 +1,11 @@
+import {
+	parseEditorTranslate,
+	serializeEditorTranslate,
+	parseEditorRotation,
+	parseEditorScale,
+} from '@remotion/sdk';
 import React, {useContext, useMemo} from 'react';
 import {Internals} from 'remotion';
-import {NoReactInternals} from 'remotion/no-react';
 import {BLUE, SELECTED_OUTLINE_DROP_SHADOW} from '../helpers/colors';
 import {startEscapeCancelableCapturedPointerSession} from '../helpers/escape-cancelable-pointer-session';
 import {isPointerSessionRelease} from '../helpers/pointer-session';
@@ -33,11 +38,6 @@ import {
 } from './selected-outline-uv';
 import {resolveKeyframeSourceFrame} from './Timeline/get-timeline-keyframes';
 import {saveSequencePropsWithResult} from './Timeline/save-sequence-prop';
-import {parseCssRotation} from './Timeline/timeline-rotation-utils';
-import {
-	parseTranslate,
-	serializeTranslate,
-} from './Timeline/timeline-translate-utils';
 import {
 	parseTransformOrigin,
 	parsedTransformOriginToUv,
@@ -129,7 +129,7 @@ export const SelectedOutlineTransformOriginHandle: React.FC<{
 				return;
 			}
 
-			const rotation = parseCssRotation(transformOriginDrag.rotateValue);
+			const rotation = parseEditorRotation(transformOriginDrag.rotateValue);
 			if (rotation === null) {
 				return;
 			}
@@ -139,10 +139,10 @@ export const SelectedOutlineTransformOriginHandle: React.FC<{
 				return;
 			}
 
-			const scale = NoReactInternals.parseScaleValue(
-				transformOriginDrag.scaleValue,
+			const scale = parseEditorScale(transformOriginDrag.scaleValue);
+			const startTranslate = parseEditorTranslate(
+				transformOriginDrag.translateValue,
 			);
-			const startTranslate = parseTranslate(transformOriginDrag.translateValue);
 			const svgRect = svg.getBoundingClientRect();
 			const preview = createCanvasDragPreview({
 				updateDragOverrides,
@@ -216,7 +216,7 @@ export const SelectedOutlineTransformOriginHandle: React.FC<{
 					uv: nextUv,
 					z: parsed.z,
 				});
-				const translate = serializeTranslate([
+				const translate = serializeEditorTranslate([
 					nextTranslateX,
 					nextTranslateY,
 					startTranslate[2],
@@ -257,12 +257,12 @@ export const SelectedOutlineTransformOriginHandle: React.FC<{
 										keyframes:
 											transformOriginDrag.translatePropStatus.keyframes.map(
 												(keyframe) => {
-													const keyframeTranslate = parseTranslate(
+													const keyframeTranslate = parseEditorTranslate(
 														String(keyframe.value),
 													);
 													return {
 														...keyframe,
-														value: serializeTranslate([
+														value: serializeEditorTranslate([
 															keyframeTranslate[0] +
 																nextTranslateX -
 																startTranslate[0],

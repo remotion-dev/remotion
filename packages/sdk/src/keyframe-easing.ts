@@ -49,6 +49,27 @@ export type EditorKeyframeEasingSegment = KeyframeSegment & {
 	readonly easing: EditorKeyframeEasing;
 };
 
+/**
+ * The index into the `easing` of the prop for two adjacent keyframes.
+ * Callback keyframes are placed once per clock segment of the media, so
+ * a pair across two clock segments has no easing and yields `null`.
+ */
+export const getEasingSegmentIndex = (
+	left: {frame: number},
+	right: {frame: number},
+	index: number,
+): number | null => {
+	if (!('sourceIndex' in left) || typeof left.sourceIndex !== 'number')
+		return index;
+	return 'clockSegment' in left &&
+		'clockSegment' in right &&
+		left.clockSegment === right.clockSegment &&
+		'sourceIndex' in right &&
+		right.sourceIndex === left.sourceIndex + 1
+		? left.sourceIndex
+		: null;
+};
+
 /** Pairs adjacent keyframes into the segments between them. */
 export const getKeyframeSegments = (
 	keyframes: readonly EditorKeyframe[],
@@ -59,9 +80,14 @@ export const getKeyframeSegments = (
 			return [];
 		}
 
+		const segmentIndex = getEasingSegmentIndex(keyframe, nextKeyframe, index);
+		if (segmentIndex === null) {
+			return [];
+		}
+
 		return [
 			{
-				segmentIndex: index,
+				segmentIndex,
 				fromFrame: keyframe.frame,
 				toFrame: nextKeyframe.frame,
 			},

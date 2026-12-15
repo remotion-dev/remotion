@@ -40,6 +40,11 @@ export {
 	getEditorSequenceReorderInsertionIndex,
 	getEditorSequenceReorderSelection,
 } from './sequence-reorder';
+export {getEditorSequenceActions} from './sequence-actions';
+export type {EditorSequenceActions} from './sequence-actions';
+export {areEditorSequenceNodesJsxSiblings} from './sequence-jsx-siblings';
+export {getEditorSequenceTimingLimits} from './sequence-timing-limits';
+export type {EditorSequenceTimingLimits} from './sequence-timing-limits';
 export type {
 	SequenceNodePathInfo,
 	TimelineTrackData,
@@ -87,6 +92,21 @@ export type {
 	EditorKeyframeDragEnd,
 	EditorKeyframeDragTarget,
 } from './keyframe-drag';
+export {
+	parseEditorTranslate,
+	parseEditorTranslateWithUnits,
+	serializeEditorTranslate,
+	serializeEditorTranslateWithUnits,
+} from './translate-value';
+export type {
+	ParsedTranslate,
+	ParsedTranslateWithUnits,
+	TranslateUnit,
+} from './translate-value';
+export {parseEditorRotation, serializeEditorRotation} from './rotation-value';
+export type {ParsedRotation} from './rotation-value';
+export {parseEditorScale, serializeEditorScale} from './scale-value';
+export type {ParsedScale} from './scale-value';
 export type {
 	CanvasOutline,
 	CanvasOutlinePoint,
@@ -104,9 +124,6 @@ export type {
 	CanvasOutlineLayoutTarget,
 	TimelineLoopDisplay,
 	PointerSessionEndReason,
-	ParsedTranslate,
-	ParsedTranslateWithUnits,
-	TranslateUnit,
 	KeyframeSourceFrame,
 	CanvasOutlineSnapAxis,
 	CanvasOutlineSnapEdge,
@@ -126,4 +143,6 @@ export type {
 	CanvasOutlineTranslateSession,
 	CanvasOutlineTranslateTarget,
 	SetEditorOptimisticValues,
+	TimelineSequenceTimingLimits,
+	TimelineTrimLimitReason,
 } from './editor-internals';

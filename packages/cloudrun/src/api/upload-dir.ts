@@ -3,6 +3,7 @@ import {createReadStream, promises as fs} from 'fs';
 import path from 'path';
 import type {Privacy} from '../defaults';
 import {makeStorageKey} from '../shared/make-storage-key';
+import {toPosixPath} from '../shared/to-posix-path';
 import {getCloudStorageClient} from './helpers/get-cloud-storage-client';
 
 type FileInfo = {
@@ -56,7 +57,7 @@ export const uploadDir = async ({
 					return [dirent, res];
 				})
 				.filter(([dirent, res]) => {
-					const relative = path.relative(originalDirectory, res);
+					const relative = toPosixPath(path.relative(originalDirectory, res));
 					if (dirent.isDirectory()) {
 						return true;
 					}

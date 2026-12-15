@@ -125,15 +125,20 @@ test('queued playback cannot consume a superseded seek boundary', async () => {
 
 		// Both requests are enqueued before either executes. The first request
 		// goes stale, but the second still needs to establish revision 1.
+		const seek = vi.spyOn(manager, 'seek');
 		await Promise.all([
 			player.seekTo(8, {revision: 1, playing: true}),
 			player.seekTo(8.1, {revision: 1, playing: true}),
 		]);
-		expect(manager.getVideoIteratorsCreated()).toBe(2);
+		expect(seek).toHaveBeenCalledOnce();
+		expect(seek.mock.calls[0][0].continuousPlayback).toBe(false);
+		// The 8.1s seek is still in the first GOP.
+		expect(manager.getVideoIteratorsCreated()).toBe(1);
 		await player.seekTo(8.5, {revision: 1, playing: true});
-		expect(manager.getVideoIteratorsCreated()).toBe(2);
+		expect(seek.mock.calls[1][0].continuousPlayback).toBe(true);
+		expect(manager.getVideoIteratorsCreated()).toBe(1);
 		await player.seekTo(0, {revision: 1, playing: true});
-		expect(manager.getVideoIteratorsCreated()).toBe(3);
+		expect(manager.getVideoIteratorsCreated()).toBe(2);
 	} finally {
 		await player.dispose();
 	}
@@ -412,12 +417,11 @@ test.each([
 
 test('seeking away and disposing both unblock a pending video sample', async () => {
 	let activeBlocks = 0;
-	let delayPlaybackCalled: () => void = () => {};
+	let sampleBlocked: () => void = () => {};
 
 	const bufferState = {
 		delayPlayback: () => {
 			activeBlocks++;
-			delayPlaybackCalled();
 			let unblocked = false;
 			return {
 				unblock: () => {
@@ -444,7 +448,7 @@ test('seeking away and disposing both unblock a pending video sample', async () 
 
 	const player = new MediaPlayer({
 		canvas: null,
-		src: '/2997fps.webm',
+		src: '/millisecond-keyframe.webm',
 		logLevel: 'error',
 		sharedAudioContext,
 		loop: false,
@@ -492,6 +496,7 @@ test('seeking away and disposing both unblock a pending video sample', async () 
 			iterator.next = async (...nextArgs) => {
 				const result = await next(...nextArgs);
 				if (!result.done && result.value.timestamp >= 0.65) {
+					sampleBlocked();
 					if (Number(args[0]) >= 0.65) {
 						const sample = result.value;
 						const close = sample.close.bind(sample);
@@ -515,13 +520,13 @@ test('seeking away and disposing both unblock a pending video sample', async () 
 		expect((await player.initialize(0, false, 1, 0)).type).toBe('success');
 		await player.seekTo(0, {revision: 0, playing: true});
 
-		const seekDelayPromise = new Promise<void>((resolve) => {
-			delayPlaybackCalled = resolve;
+		const waitingForSample = new Promise<void>((resolve) => {
+			sampleBlocked = resolve;
 		});
 
 		const seekPromise = player.seekTo(0.9, {revision: 0, playing: true});
 
-		await seekDelayPromise;
+		await waitingForSample;
 
 		expect(activeBlocks).toBeGreaterThan(0);
 
@@ -535,7 +540,8 @@ test('seeking away and disposing both unblock a pending video sample', async () 
 		expect(frame.timestamp).toBeLessThanOrEqual(0.25);
 		expect(frame.timestamp + frame.duration).toBeGreaterThan(0.25);
 
-		const starting = player.seekTo(0.8, {revision: 2, playing: false});
+		// This crosses the keyframe at 2.067s and blocks the first sample of a fresh iterator.
+		const starting = player.seekTo(2.2, {revision: 2, playing: false});
 		await waitingForFirst;
 		expect(activeBlocks).toBe(1);
 		await player.seekTo(0.1, {revision: 3, playing: false});
@@ -546,7 +552,7 @@ test('seeking away and disposing both unblock a pending video sample', async () 
 		expect(replacement.timestamp + replacement.duration).toBeGreaterThan(0.1);
 
 		const blockedAgain = new Promise<void>((resolve) => {
-			delayPlaybackCalled = resolve;
+			sampleBlocked = resolve;
 		});
 		const pending = player.seekTo(0.9, {revision: 3, playing: true});
 		await blockedAgain;

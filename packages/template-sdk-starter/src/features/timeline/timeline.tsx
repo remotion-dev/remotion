@@ -3,10 +3,13 @@
 import { Internals } from "remotion";
 
 import {
+  areEditorSequenceNodesJsxSiblings,
   editorKeyframeEasingPresets,
   getEditorSelectionItemKey,
+  getEditorSequenceActions,
   getEditorSequenceReorderInsertionIndex,
   getEditorSequenceReorderSelection,
+  getEditorSequenceTimingLimits,
   startEditorKeyframeDrag,
   useEditorSelection,
   useEditorSequenceHover,
@@ -52,12 +55,7 @@ import {
   type KeyframedProp,
   type KeyframeSelectionItem,
 } from "./keyframes";
-import {
-  areSiblingNodes,
-  getLayerLabel,
-  getNodeReference,
-  type Layer,
-} from "../layers/layers";
+import { getLayerLabel, getNodeReference, type Layer } from "../layers/layers";
 import {
   getFieldLabel,
   getLayerSchema,
@@ -76,13 +74,6 @@ const RULER_HEIGHT = 26;
 const ROW_HEIGHT = 30;
 const KEYFRAME_ROW_HEIGHT = 22;
 const EDGE_WIDTH = 7;
-
-const playbackRateComponentIdentities = new Set([
-  "dev.remotion.gif.Gif",
-  "dev.remotion.media.Audio",
-  "dev.remotion.media.Video",
-  "dev.remotion.remotion.AnimatedImage",
-]);
 
 type DragState = {
   layerId: string;
@@ -206,6 +197,10 @@ const TrackRow = memo(function TrackRow({
   const { sequence, depth } = layer.track;
   const schema = getLayerSchema(layer);
   const editable = layer.source !== null && hasTimingProps(schema);
+  const canReorder =
+    layer.source !== null &&
+    getEditorSequenceActions({ track: layer.track, propStatuses: null })
+      .canReorder;
   const isDragging = drag?.layerId === sequence.id;
   const { from, duration } = sequence;
   const label = getLayerLabel(layer);
@@ -231,11 +226,11 @@ const TrackRow = memo(function TrackRow({
         <div
           className={cn(
             "bg-background-panel border-border-dim sticky left-0 z-20 flex shrink-0 items-center gap-1.5 border-r border-b pr-2 text-xs",
-            layer.source && "cursor-grab",
+            canReorder && "cursor-grab",
             selected && "bg-[#141a2a]",
           )}
           style={{ width: LABEL_WIDTH, paddingLeft: 6 + depth * 14 }}
-          draggable={layer.source !== null}
+          draggable={canReorder}
           onDragStart={(event) => onDragStartLabel(event, layer)}
           onDragOver={(event) => onDragOverLabel(event, layer)}
           onDrop={(event) => onDropLabel(event, layer)}
@@ -660,7 +655,10 @@ export const Timeline: React.FC = () => {
           (sourceLayer) =>
             !sourceLayer?.source ||
             sourceLayer.nodePathInfo.numberOfSequencesWithThisNodePath !== 1 ||
-            !areSiblingNodes(sourceLayer.source, layer.source!),
+            !areEditorSequenceNodesJsxSiblings(
+              sourceLayer.nodePathInfo.sequenceSubscriptionKey,
+              layer.nodePathInfo.sequenceSubscriptionKey,
+            ),
         )
       ) {
         event.preventDefault();
@@ -750,7 +748,11 @@ export const Timeline: React.FC = () => {
 
       const siblings = layers.filter(
         (candidate) =>
-          candidate.source && areSiblingNodes(candidate.source, layer.source!),
+          candidate.source &&
+          areEditorSequenceNodesJsxSiblings(
+            candidate.nodePathInfo.sequenceSubscriptionKey,
+            layer.nodePathInfo.sequenceSubscriptionKey,
+          ),
       );
       const sourceIndexes = reorderDrag.nodes.map((node) =>
         siblings.findIndex(
@@ -842,6 +844,33 @@ export const Timeline: React.FC = () => {
 
   const onPointerDownBar = useCallback(
     (event: React.PointerEvent, layer: Layer, mode: DragState["mode"]) => {
+      const node = getNodeReference(layer.selectionItem);
+      const limits = host
+        ? getEditorSequenceTimingLimits({
+            track: layer.track,
+            tracks: host.controller.timeline.getSnapshot(),
+            sequences: host.controller.timeline.getSequences(),
+            compositionDurationInFrames:
+              mode === "move" ? Infinity : durationInFrames,
+            movingSequenceIds: null,
+            getSequencePropStatuses: (_, keys) => {
+              if (!node) {
+                return null;
+              }
+
+              try {
+                return getNodeProps({ project, node, keys: [...keys] }).props;
+              } catch {
+                return null;
+              }
+            },
+            getMediaDurationInSeconds: () => null,
+          })
+        : null;
+      if (!limits) {
+        return;
+      }
+
       const start: DragState = {
         layerId: layer.track.sequence.id,
         mode,
@@ -857,18 +886,11 @@ export const Timeline: React.FC = () => {
         // pointer either way.
       }
 
-      const node = getNodeReference(layer.selectionItem);
       const { sequence } = layer.track;
       const runtimeValues =
         sequence.controls?.runtimeValues.getSnapshot() ?? {};
-      const runtimePlaybackRate = runtimeValues.playbackRate;
       const parentPlaybackRate = layer.track.keyframePlaybackRate;
-      const playbackRate = playbackRateComponentIdentities.has(
-        sequence.controls?.componentIdentity ?? "",
-      )
-        ? parentPlaybackRate *
-          (typeof runtimePlaybackRate === "number" ? runtimePlaybackRate : 1)
-        : sequence.sequencePlaybackRate;
+      const playbackRate = parentPlaybackRate * limits.playbackRate;
       let visibleSourceDuration =
         (sequence.from + sequence.duration - layer.track.cascadedStart) *
         playbackRate;
@@ -892,15 +914,27 @@ export const Timeline: React.FC = () => {
           const fromStatus = props.from;
           const durationStatus = props.durationInFrames;
           const trimBeforeStatus = props.trimBefore;
-          if (fromStatus?.status === "computed" && mode !== "end") {
-            blocked = `The "from" prop of ${getLayerLabel(layer)} is computed. Edit it in the code instead.`;
-          } else if (durationStatus?.status === "computed" && mode !== "move") {
-            blocked = `The "durationInFrames" prop of ${getLayerLabel(layer)} is computed. Edit it in the code instead.`;
-          } else if (
-            trimBeforeStatus?.status === "computed" &&
-            mode === "start"
+          const allowed = getEditorSequenceActions({
+            track: layer.track,
+            propStatuses: props,
+          });
+          if (
+            !(mode === "move"
+              ? allowed.canMove
+              : mode === "start"
+                ? allowed.canTrimStart
+                : allowed.canTrimEnd)
           ) {
-            blocked = `The "trimBefore" prop of ${getLayerLabel(layer)} is computed. Edit it in the code instead.`;
+            const computedKey = (
+              mode === "move"
+                ? ["from"]
+                : mode === "end"
+                  ? ["durationInFrames"]
+                  : ["from", "durationInFrames", "trimBefore"]
+            ).find((key) => props[key]?.status === "computed");
+            blocked = computedKey
+              ? `The "${computedKey}" prop of ${getLayerLabel(layer)} is computed. Edit it in the code instead.`
+              : `${getLayerLabel(layer)} cannot be ${mode === "move" ? "moved" : "trimmed"} on the timeline.`;
           }
 
           if (
@@ -947,16 +981,20 @@ export const Timeline: React.FC = () => {
       };
 
       const getUpdates = (deltaFrames: number) => {
-        const sourceDeltaFrames =
-          deltaFrames +
-          (mode === "start" ? sequence.from - layer.track.cascadedStart : 0);
-        const parentDeltaFrames = sourceDeltaFrames * parentPlaybackRate;
-        const childDeltaFrames = sourceDeltaFrames * playbackRate;
         if (mode === "move") {
           return [
             {
               key: "from",
-              value: normalizeSourceFrame(sourceFrom + parentDeltaFrames),
+              value: normalizeSourceFrame(
+                sourceFrom +
+                  Math.max(
+                    limits.minimumFrom - layer.track.localStart,
+                    Math.min(
+                      limits.maximumFrom - layer.track.localStart,
+                      deltaFrames * parentPlaybackRate,
+                    ),
+                  ),
+              ),
               defaultValue: 0,
             },
           ];
@@ -967,13 +1005,50 @@ export const Timeline: React.FC = () => {
             {
               key: "durationInFrames",
               value: normalizeSourceFrame(
-                Math.max(1, visibleSourceDuration + childDeltaFrames),
+                visibleSourceDuration +
+                  Math.max(
+                    Math.min(
+                      0,
+                      limits.minimumDuration * limits.playbackRate -
+                        visibleSourceDuration,
+                    ),
+                    Math.min(
+                      Math.max(
+                        0,
+                        limits.maximumDuration * limits.playbackRate -
+                          visibleSourceDuration,
+                      ),
+                      deltaFrames * playbackRate,
+                    ),
+                  ),
               ),
               defaultValue: null,
             },
           ];
         }
 
+        const hiddenStart =
+          (sequence.from - layer.track.cascadedStart) * parentPlaybackRate;
+        const parentDeltaFrames = Math.max(
+          limits.minimumFrom - layer.track.localStart,
+          (layer.track.parentVisibleStart - layer.track.cascadedStart) *
+            parentPlaybackRate,
+          Math.min(
+            hiddenStart +
+              Math.max(
+                0,
+                Math.min(
+                  sourceDuration,
+                  visibleSourceDuration,
+                  (durationInFrames - layer.track.cascadedStart) * playbackRate,
+                ) /
+                  limits.playbackRate -
+                  limits.minimumDuration,
+              ),
+            hiddenStart + deltaFrames * parentPlaybackRate,
+          ),
+        );
+        const childDeltaFrames = parentDeltaFrames * limits.playbackRate;
         return [
           {
             key: "from",
@@ -982,9 +1057,7 @@ export const Timeline: React.FC = () => {
           },
           {
             key: "durationInFrames",
-            value: normalizeSourceFrame(
-              Math.max(1, sourceDuration - childDeltaFrames),
-            ),
+            value: normalizeSourceFrame(sourceDuration - childDeltaFrames),
             defaultValue: null,
           },
           {
@@ -1051,7 +1124,7 @@ export const Timeline: React.FC = () => {
       window.addEventListener("pointerup", onUp);
       window.addEventListener("pointercancel", onUp);
     },
-    [actions, project, pxPerFrame],
+    [actions, durationInFrames, host, project, pxPerFrame],
   );
 
   const keyframedPropsRef = useRef(keyframedProps);

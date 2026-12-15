@@ -1,3 +1,4 @@
+import {getEditorKeyframes} from '@remotion/sdk';
 import type {
 	AddKeyframesRequest,
 	KeyframeClipboardData,
@@ -18,7 +19,6 @@ import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-k
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {
-	getTimelineKeyframes,
 	getEasingSegmentIndex,
 	getVolumeKeyframeAtDisplayFrame,
 } from './get-timeline-keyframes';
@@ -262,11 +262,13 @@ export const getKeyframeClipboardDataFromSelections = ({
 		return null;
 	}
 
-	const projected = getTimelineKeyframes(
-		keyframedPropStatus,
-		firstResolved.keyframeDisplayOffset,
-		firstResolved.keyframePlaybackRate,
-	);
+	const projected = getEditorKeyframes({
+		track: {
+			keyframeDisplayOffset: firstResolved.keyframeDisplayOffset,
+			keyframePlaybackRate: firstResolved.keyframePlaybackRate,
+		},
+		propStatus: keyframedPropStatus,
+	});
 	const selectedFrames = new Set(
 		keyframeSelections.map((selection) => selection.frame),
 	);
