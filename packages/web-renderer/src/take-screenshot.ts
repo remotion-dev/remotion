@@ -878,6 +878,7 @@ export const createLayer = async ({
 		} else {
 			try {
 				const offCtx = await drawWithHtmlInCanvas({
+					scale,
 					htmlInCanvasContext,
 					element,
 					scaledWidth,

@@ -5,6 +5,7 @@ import {createRoot} from 'react-dom/client';
 import {HtmlInCanvas, Internals} from 'remotion';
 import {expect, test, vi} from 'vitest';
 import {createScaffold} from '../create-scaffold';
+import {prepareFittedCanvases} from '../drawing/prepare-fitted-canvases';
 import {
 	drawWithHtmlInCanvas,
 	setupHtmlInCanvas,
@@ -14,9 +15,9 @@ import {
 import {makeInternalState} from '../internal-state';
 import {renderMediaOnWeb} from '../render-media-on-web';
 import {renderStillOnWeb} from '../render-still-on-web';
-import '../symbol-dispose';
 import {createLayer, type HtmlInCanvasLayerOutcome} from '../take-screenshot';
 import {backgroundColor} from './fixtures/background-color';
+import '../symbol-dispose';
 import {htmlInCanvasBlur} from './fixtures/html-in-canvas-blur';
 import {
 	htmlInCanvasBackends,
@@ -27,11 +28,13 @@ import {
 	htmlInCanvasResize,
 	htmlInCanvasResizeFrames,
 } from './fixtures/html-in-canvas-resize';
+import {portraitCanvasFit} from './fixtures/object-position';
 import {
 	sceneAColor,
 	sceneBColor,
 	transitionHtmlInCanvasFrames,
 } from './fixtures/transition-html-in-canvas-frames';
+import {captureNativeReference, compareNativePixels} from './native-reference';
 
 const readPixels = (
 	source: CanvasImageSource,
@@ -891,4 +894,157 @@ test('scales and releases the HTML-in-canvas backing store across setup and tear
 			Reflect.deleteProperty(HTMLCanvasElement.prototype, 'requestPaint');
 		}
 	}
+});
+
+test.for([0, 1])(
+	'captures fitted portrait canvases through native paint at frame %i',
+	async (frame, t) => {
+		if (
+			!supportsNativeHtmlInCanvas() ||
+			!/Chrom(?:e|ium)\/15[89]\./.test(navigator.userAgent)
+		) {
+			t.skip();
+			return;
+		}
+
+		const reference = await captureNativeReference(portraitCanvasFit, frame, {
+			omitBackground: false,
+		});
+		const call = vi.spyOn(
+			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+				drawElementImage: () => void;
+			},
+			'drawElementImage',
+		);
+		t.onTestFinished(() => {
+			call.mockRestore();
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition: portraitCanvasFit,
+				frame,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: true,
+			})
+		).blob({format: 'png'});
+		expect(call).toHaveBeenCalledOnce();
+		expect(call.mock.results[0].type).toBe('return');
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test('restores fitted canvases after native paint, cancellation and draw errors', async (t) => {
+	if (!supportsNativeHtmlInCanvas()) {
+		t.skip();
+		return;
+	}
+
+	const ua = vi
+		.spyOn(navigator, 'userAgent', 'get')
+		.mockReturnValue('Chrome/159.0.0.0');
+	t.onTestFinished(() => {
+		ua.mockRestore();
+	});
+	const wrapper = document.createElement('div');
+	const element = document.createElement('div');
+	element.style.cssText = 'width:80px;height:100px';
+	const canvas = document.createElement('canvas');
+	canvas.width = 90;
+	canvas.height = 160;
+	canvas.style.cssText =
+		'display:block;width:80px;height:100px;object-fit:cover';
+	const original = canvas.getContext('2d')!;
+	original.fillStyle = 'red';
+	original.fillRect(0, 0, 90, 160);
+	original.fillStyle = 'blue';
+	original.fillRect(0, 0, 90, 20);
+	element.appendChild(canvas);
+	wrapper.appendChild(element);
+	document.body.appendChild(wrapper);
+	t.onTestFinished(() => wrapper.remove());
+	const htmlInCanvasContext = setupHtmlInCanvas({
+		wrapper,
+		div: element,
+		width: 80,
+		height: 100,
+		pixelDensity: 2,
+	})!;
+	t.onTestFinished(() =>
+		teardownHtmlInCanvas({wrapper, div: element, htmlInCanvasContext}),
+	);
+	const capture = (signal: AbortSignal | null) =>
+		drawWithHtmlInCanvas({
+			element,
+			htmlInCanvasContext,
+			signal,
+			scale: 2,
+			scaledWidth: 160,
+			scaledHeight: 200,
+			transparent: true,
+			timeoutInMilliseconds: null,
+		});
+	const restored = () => {
+		expect(element.firstChild).toBe(canvas);
+		expect(canvas.getContext('2d')).toBe(original);
+		expect(Array.from(original.getImageData(4, 4, 1, 1).data)).toEqual([
+			0, 0, 255, 255,
+		]);
+	};
+
+	const controller = new AbortController();
+	const pending = capture(controller.signal);
+	const temporary = element.querySelector('canvas')!;
+	expect(temporary).not.toBe(canvas);
+	expect([temporary.width, temporary.height]).toEqual([160, 200]);
+	controller.abort(new Error('cancel capture'));
+	await expect(pending).rejects.toThrow('cancel capture');
+	expect(temporary.width).toBe(0);
+	restored();
+	const output = await capture(null);
+	expect(Array.from(output.getImageData(10, 10, 1, 1).data)).toEqual([
+		255, 0, 0, 255,
+	]);
+	restored();
+	const draw = vi
+		.spyOn(htmlInCanvasContext.ctx, 'drawElementImage')
+		.mockImplementationOnce(() => {
+			throw new Error('draw failed');
+		});
+	t.onTestFinished(() => {
+		draw.mockRestore();
+	});
+	await expect(capture(null)).rejects.toThrow('draw failed');
+	restored();
+});
+
+test('leaves authored drawable canvases and their nested fitted children intact', (t) => {
+	const root = document.createElement('div');
+	const outer = document.createElement('canvas');
+	outer.setAttribute('content', 'drawable');
+	outer.style.cssText = 'width:90px;height:100px;object-fit:cover';
+	const child = outer.cloneNode(false) as HTMLCanvasElement;
+	child.removeAttribute('content');
+	outer.appendChild(child);
+	root.appendChild(outer);
+	const layout = child.cloneNode(false) as HTMLCanvasElement & {
+		layoutSubtree?: boolean;
+	};
+	layout.layoutSubtree = true;
+	root.appendChild(layout);
+	const leaf = child.cloneNode(false) as HTMLCanvasElement;
+	root.appendChild(leaf);
+	document.body.appendChild(root);
+	t.onTestFinished(() => root.remove());
+	{
+		using _capture = prepareFittedCanvases(root, 1);
+		expect(root.firstChild).toBe(outer);
+		expect(outer.firstChild).toBe(child);
+		expect(root.children[1]).toBe(layout);
+		expect(root.lastChild).not.toBe(leaf);
+	}
+
+	expect(root.lastChild).toBe(leaf);
 });

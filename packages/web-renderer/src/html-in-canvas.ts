@@ -1,3 +1,4 @@
+import {prepareFittedCanvases} from './drawing/prepare-fitted-canvases';
 type Canvas2DWithDrawElement = CanvasRenderingContext2D & {
 	drawElementImage: (
 		element: Element,
@@ -176,6 +177,7 @@ const waitForPaint = (
  * waitForReady) before calling this function.
  */
 export const drawWithHtmlInCanvas = async ({
+	scale = 1,
 	htmlInCanvasContext,
 	element,
 	scaledWidth,
@@ -186,6 +188,7 @@ export const drawWithHtmlInCanvas = async ({
 }: {
 	htmlInCanvasContext: HtmlInCanvasContext;
 	element: HTMLElement;
+	scale?: number;
 	scaledWidth: number;
 	scaledHeight: number;
 	signal: AbortSignal | null;
@@ -202,6 +205,12 @@ export const drawWithHtmlInCanvas = async ({
 		layoutCanvas.height = scaledHeight;
 	}
 
+	signal?.throwIfAborted();
+	using _canvases = /Chrom(?:e|ium)\/15[89]\./.test(
+		element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+	)
+		? prepareFittedCanvases(element, scale)
+		: null;
 	await waitForPaint(
 		htmlInCanvasContext,
 		signal,
