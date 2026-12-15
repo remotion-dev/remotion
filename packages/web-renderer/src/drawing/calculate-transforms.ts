@@ -1,4 +1,7 @@
-import {splitAtTopLevel} from './background-image-rect';
+import {
+	resolveLengthPercentage,
+	splitAtTopLevel,
+} from './background-image-rect';
 import {getSvgClipForPrecompositing} from './clip-path';
 import {MAX_SCALE_FACTOR} from './get-pretransform-rect';
 import {
@@ -66,6 +69,8 @@ export const getBlendMode = (
 
 type Transform = {
 	perspective?: boolean;
+	translate?: string;
+	unresolved?: CSSTransformValue;
 	matrices: DOMMatrix[];
 	element: Element;
 	transformOrigin: string;
@@ -82,7 +87,10 @@ type TransformStyle = Pick<
 	| 'translate'
 	| 'perspective'
 	| 'perspectiveOrigin'
-> & {matrix: DOMMatrixReadOnly | null; preserves3d: boolean};
+> & {
+	matrix: DOMMatrixReadOnly | CSSTransformValue | null;
+	preserves3d: boolean;
+};
 
 export type TransformStyleCache = WeakMap<Element, TransformStyle>;
 
@@ -100,7 +108,7 @@ export const is2dMatrix = (matrix: DOMMatrixReadOnly) =>
 
 const getTypedTransformMatrix = (
 	element: Element,
-): DOMMatrixReadOnly | null => {
+): DOMMatrixReadOnly | CSSTransformValue | null => {
 	if (
 		typeof CSSTransformValue === 'undefined' ||
 		!('computedStyleMap' in element)
@@ -126,7 +134,7 @@ const getTypedTransformMatrix = (
 		return DOMMatrixReadOnly.fromMatrix(matrix);
 	} catch (error) {
 		// Typed OM cannot convert percentage translations to a pixel matrix.
-		if (error instanceof TypeError) return null;
+		if (error instanceof TypeError) return value;
 		throw error;
 	}
 };
@@ -227,6 +235,43 @@ const projectedPivot = (transform: Transform) => {
 	};
 };
 
+// The serialized matrix rounds rotation coefficients. Resolve translations
+// once the reference box is measured so we can keep the typed rotations.
+const resolveProjectedTransform = (
+	value: CSSTransformValue,
+	bounds: DOMRect,
+	fallback: DOMMatrix,
+) => {
+	const matrix = new DOMMatrix();
+	try {
+		for (const operation of value) {
+			if (
+				typeof CSSTranslate !== 'undefined' &&
+				operation instanceof CSSTranslate
+			) {
+				matrix.translateSelf(
+					resolveLengthPercentage({
+						value: operation.x.toString(),
+						percentageBasis: bounds.width,
+					}),
+					resolveLengthPercentage({
+						value: operation.y.toString(),
+						percentageBasis: bounds.height,
+					}),
+					operation.z.to('px').value,
+				);
+			} else {
+				matrix.multiplySelf(operation.toMatrix());
+			}
+		}
+
+		return matrix;
+	} catch (error) {
+		if (error instanceof TypeError) return fallback;
+		throw error;
+	}
+};
+
 const composeTransforms = (transforms: Transform[], snapLayers: boolean) => {
 	const matrix = new DOMMatrix();
 	let left = 0;
@@ -235,20 +280,38 @@ const composeTransforms = (transforms: Transform[], snapLayers: boolean) => {
 		const transform = transforms[i];
 		const bounds = transform.boundingClientRect!;
 		const parent = transforms[i + 1]?.boundingClientRect;
-		// Chromium rounds each layer offset relative to its parent. Round
-		// the layout coordinates only, never the authored CSS translation.
-		left = snapLayers
-			? left + Math.round(bounds.left - (parent?.left ?? 0))
-			: bounds.left;
-		top = snapLayers
-			? top + Math.round(bounds.top - (parent?.top ?? 0))
-			: bounds.top;
+		if (snapLayers) {
+			// Individual translate is still present in getBoundingClientRect.
+			// Only the layout part of each offset is snapped.
+			const [tx, ty] =
+				transform.translate && transform.translate !== 'none'
+					? splitAtTopLevel(transform.translate, ' ')
+					: [];
+			const dx = tx
+				? resolveLengthPercentage({value: tx, percentageBasis: bounds.width})
+				: 0;
+			const dy = ty
+				? resolveLengthPercentage({value: ty, percentageBasis: bounds.height})
+				: 0;
+			left += Math.round(bounds.left - (parent?.left ?? 0) - dx) + dx;
+			top += Math.round(bounds.top - (parent?.top ?? 0) - dy) + dy;
+		} else {
+			left = bounds.left;
+			top = bounds.top;
+		}
+
 		const pivot = snapLayers
 			? projectedPivot(transform)
 			: getInternalTransformOrigin(transform);
 		const x = left + pivot.x;
 		const y = top + pivot.y;
-		for (const operation of transform.matrices) {
+		for (const original of transform.matrices) {
+			const operation =
+				snapLayers &&
+				transform.unresolved &&
+				original === transform.matrices.at(-1)
+					? resolveProjectedTransform(transform.unresolved, bounds, original)
+					: original;
 			matrix.multiplySelf(
 				new DOMMatrix().translate(x, y).multiply(operation).translate(-x, -y),
 			);
@@ -441,7 +504,7 @@ export const calculateTransforms = ({
 					? transformStyle.transform
 					: undefined;
 			const matrix =
-				toParse && transformStyle.matrix
+				toParse && transformStyle.matrix instanceof DOMMatrixReadOnly
 					? DOMMatrix.fromMatrix(transformStyle.matrix)
 					: makeDOMMatrix(toParse);
 
@@ -480,6 +543,15 @@ export const calculateTransforms = ({
 			transforms.push({
 				element: parent,
 				transformOrigin: transformStyle.transformOrigin,
+				unresolved:
+					toParse &&
+					transformStyle.matrix &&
+					!(transformStyle.matrix instanceof DOMMatrixReadOnly)
+						? transformStyle.matrix
+						: undefined,
+				translate: hasApplicableTransformCssValue
+					? transformStyle.translate
+					: undefined,
 				boundingClientRect: null,
 				matrices: additionalMatrices,
 			});
@@ -556,7 +628,8 @@ export const calculateTransforms = ({
 	return {
 		dimensions,
 		getProjectedFillGeometry: () =>
-			transforms.some(({boundingClientRect}) => {
+			transforms.some(({boundingClientRect, translate, unresolved}) => {
+				if (unresolved || (translate && translate !== 'none')) return true;
 				const {x, y, width, height} = boundingClientRect!;
 				return (
 					!Number.isInteger(x) ||

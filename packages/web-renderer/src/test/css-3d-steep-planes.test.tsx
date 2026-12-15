@@ -214,6 +214,21 @@ const fractionalTilt = {
 	id: 'fractional-tilt',
 };
 
+const centeredCards = [true, false].map((individual) => ({
+	...makeTiltedCard(
+		(individual ? '' : 'translate(-50%, -50%) ') +
+			'rotateX(30deg) rotateY(45deg)',
+		{
+			left: '50%',
+			top: '50%',
+			width: 200.125,
+			height: 120.125,
+			translate: individual ? '-50% -50%' : undefined,
+		},
+	),
+	id: individual ? 'individual-translate' : 'percentage-translate',
+}));
+
 const steepPlaneAtOrigin = {
 	id: 'steep-plane-at-origin',
 	width: 640,
@@ -263,7 +278,9 @@ test(
 			perspectiveParentVsTransform,
 			steepPlaneAtOrigin,
 			tiltedCard,
-			...(software || accelerated ? [compoundTilt, fractionalTilt] : []),
+			...(software || accelerated
+				? [compoundTilt, fractionalTilt, ...centeredCards]
+				: []),
 		]) {
 			const reference = await captureNativeReference(composition, 0, {
 				omitBackground: false,
@@ -283,6 +300,7 @@ test(
 				(accelerated && composition.id.startsWith('carousel-ring-')) ||
 				composition === compoundTilt ||
 				composition === fractionalTilt ||
+				centeredCards.some((card) => card === composition) ||
 				composition === tiltedCard ||
 				composition === steepPlaneAtOrigin ||
 				composition === perspectiveParentVsTransform
