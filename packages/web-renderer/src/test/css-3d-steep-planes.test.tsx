@@ -269,9 +269,9 @@ const nestedTilt = {
 
 // The right edge is offscreen. The grouped card has a cropped render
 // pass, while the same transform painted directly keeps the full quad.
-const clippedCards = [true, false].map((grouped) => ({
+const clippedCards = ['group', 'direct', 'contents'].map((parent) => ({
 	...compoundTilt,
-	id: grouped ? 'clipped-group' : 'clipped-direct',
+	id: 'clipped-' + parent,
 	width: 320,
 	height: 240,
 	component: () => {
@@ -290,9 +290,15 @@ const clippedCards = [true, false].map((grouped) => ({
 		);
 		return (
 			<AbsoluteFill style={{backgroundColor: '#101820', perspective: 500}}>
-				{grouped ? (
+				{parent !== 'direct' ? (
 					<AbsoluteFill style={{transformStyle: 'preserve-3d'}}>
-						{layer}
+						{parent === 'contents' ? (
+							<div style={{display: 'contents'}}>
+								<div style={{display: 'contents'}}>{layer}</div>
+							</div>
+						) : (
+							layer
+						)}
 					</AbsoluteFill>
 				) : (
 					layer
@@ -376,8 +382,8 @@ test(
 		for (const composition of [
 			makeCarouselRing('carousel-ring-transform-perspective', 0),
 			makeCarouselRing('carousel-ring-mid-turn', -22.5),
-			...(accelerated || softwareGroups ? [nestedTilt] : []),
-			...(accelerated ? [...clippedCards, ...clippedTunnels] : []),
+			...(accelerated || softwareGroups ? [nestedTilt, ...clippedCards] : []),
+			...(accelerated ? clippedTunnels : []),
 			matrix3dTunnel,
 			perspectiveParentVsTransform,
 			steepPlaneAtOrigin,

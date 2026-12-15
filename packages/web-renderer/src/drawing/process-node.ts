@@ -37,7 +37,7 @@ import {
 import {supportsProjectedGroups} from './has-hard-image-edges';
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {getInsetPaint} from './inset-paint';
-import {preserves3d} from './isolation';
+import {hasPreserve3dParent, preserves3d} from './isolation';
 import {
 	drawWebKitOpacityFill,
 	drawOpacityGroup,
@@ -458,25 +458,26 @@ export const processNode = async ({
 			computedStyle.backgroundColor.startsWith('rgb(') &&
 			/Chrome\/|Chromium\//.test(
 				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-			) &&
-			(!element.parentElement ||
-				!preserves3d(element.parentElement) ||
-				supportsProjectedGroups(
-					element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-				)) &&
-			(await drawPerspectiveFill({
-				in3DGroup: Boolean(
-					element.parentElement && preserves3d(element.parentElement),
-				),
-				projectedFill: internalState.projectedFill,
-				context,
-				...transforms.getProjectedFillGeometry(),
-				parentRect,
-				scale,
-				color: computedStyle.backgroundColor,
-			}))
+			)
 		) {
-			return {type: 'skip-children'};
+			const in3DGroup = hasPreserve3dParent(element);
+			if (
+				(!in3DGroup ||
+					supportsProjectedGroups(
+						element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+					)) &&
+				(await drawPerspectiveFill({
+					in3DGroup,
+					projectedFill: internalState.projectedFill,
+					context,
+					...transforms.getProjectedFillGeometry(),
+					parentRect,
+					scale,
+					color: computedStyle.backgroundColor,
+				}))
+			) {
+				return {type: 'skip-children'};
+			}
 		}
 
 		const fullLayer = getPrecomposedLayerGeometry({
