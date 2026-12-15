@@ -6,6 +6,7 @@ export const backdropFilterCases = [
 	{mode: 'card12', filter: 'blur(12px)'},
 	{mode: 'cross5', filter: 'blur(5px)'},
 	{mode: 'cross24', filter: 'blur(24px)'},
+	{mode: 'visibility', filter: 'blur(8px)'},
 ] as const;
 
 type BackdropCase = (typeof backdropFilterCases)[number];
@@ -71,6 +72,7 @@ export const backdropFilter = ({
 	enabled: boolean;
 }) => {
 	const Component = () => {
+		const frame = useCurrentFrame();
 		const style: CSSProperties = {
 			position: 'absolute',
 			left: 42,
@@ -89,7 +91,14 @@ export const backdropFilter = ({
 		}
 
 		const overlay = (
-			<div style={style}>
+			<div
+				style={style}
+				className={
+					scene.mode === 'visibility' && frame === 0
+						? 'hidden-blur-panel'
+						: undefined
+				}
+			>
 				{scene.mode.startsWith('card') ? (
 					<div
 						style={{
@@ -107,6 +116,11 @@ export const backdropFilter = ({
 		return (
 			<AbsoluteFill style={{backgroundColor: '#183048'}}>
 				<Chart mode={scene.mode} />
+				{scene.mode === 'visibility' ? (
+					<style>
+						{'.hidden-blur-panel { visibility: hidden !important }'}
+					</style>
+				) : null}
 				{overlay}
 			</AbsoluteFill>
 		);

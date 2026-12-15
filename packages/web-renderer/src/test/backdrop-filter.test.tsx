@@ -45,7 +45,12 @@ for (const scene of backdropFilterCases) {
 					reference,
 				);
 				const comparison = await compareNativePixels(reference, actual);
-				expect(differentFromControl.mismatchedPixels).toBeGreaterThan(0);
+				if (scene.mode === 'visibility' && frame === 0) {
+					expect(differentFromControl.mismatchedPixels).toBe(0);
+				} else {
+					expect(differentFromControl.mismatchedPixels).toBeGreaterThan(0);
+				}
+
 				expect(comparison.mismatchedPixels).toBe(0);
 			},
 		);
