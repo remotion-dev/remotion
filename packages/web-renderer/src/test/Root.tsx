@@ -78,6 +78,7 @@ import {
 import {threeDFlattening} from './fixtures/clipped';
 import {complexNestedSvg} from './fixtures/complex-nested-svg';
 import {deeplyNestedTransform} from './fixtures/deeply-nested-transform';
+import {depthEdges, splitEdges} from './fixtures/depth-edge-cases';
 import {displayNone} from './fixtures/display-none';
 import {filter} from './fixtures/filter';
 import {
@@ -614,6 +615,8 @@ export const Root: React.FC = () => {
 				<Composition {...perspectiveHorizon} />
 				<Composition {...wideFlatPlane} />
 				<Composition {...preserve3dAxisAligned} />
+				<Composition {...depthEdges} />
+				<Composition {...splitEdges} />
 				<Composition {...preserve3dRotated} />
 				<Composition {...issue7050Repro} />
 				<Composition {...issue7050Minimal} />
