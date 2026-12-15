@@ -31,7 +31,7 @@ export const walkOverNode = async ({
 	waitForPageResponsiveness: (() => Promise<void>) | null;
 	transformStyleCache: TransformStyleCache;
 	isolatedElements: WeakSet<Element>;
-}): Promise<ProcessNodeReturnValue | {type: 'captured-subtree'}> => {
+}): Promise<ProcessNodeReturnValue> => {
 	if (node instanceof HTMLElement || node instanceof SVGElement) {
 		const options = {
 			element: node,

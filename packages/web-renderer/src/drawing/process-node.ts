@@ -43,7 +43,8 @@ import {transformDOMRect} from './transform-rect-with-matrix';
 
 export type ProcessNodeReturnValue =
 	| {type: 'continue'; cleanupAfterChildren: null | (() => void)}
-	| {type: 'skip-children'};
+	| {type: 'skip-children'}
+	| {type: 'captured-subtree'};
 
 const hasVisibleSvgDescendant = (svg: SVGSVGElement): boolean => {
 	for (const descendant of svg.querySelectorAll('*')) {
