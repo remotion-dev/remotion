@@ -2558,6 +2558,7 @@
         "react-refresh": "0.18.0",
         "remotion": "workspace:*",
         "tailwind-merge": "3.4.0",
+        "zod": "4.6.7",
       },
       "devDependencies": {
         "@eslint/js": "9.38.0",

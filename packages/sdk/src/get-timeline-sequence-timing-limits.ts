@@ -6,7 +6,7 @@ import type {
 import {Internals} from 'remotion';
 import {getKeyframeDurationLimits} from './get-keyframe-duration-limits';
 import {getTimelineSequenceNaturalDuration} from './get-timeline-sequence-natural-duration';
-import type {TimelineTrackData} from './get-timeline-sequence-sort-key';
+import type {EditorLayer} from './get-timeline-sequence-sort-key';
 import {sortItemsByCommitOrder} from './sort-by-commit-order';
 import {
 	getTimelineTrimLimitReason,
@@ -137,8 +137,8 @@ export const getTimelineSequenceTimingLimits = ({
 	propStatuses,
 	getMediaDurationInSeconds,
 }: {
-	readonly track: TimelineTrackData;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly track: EditorLayer;
+	readonly tracks: readonly EditorLayer[];
 	readonly sequences: readonly TSequence[];
 	readonly timelineDurationInFrames: number;
 	readonly propStatuses: PropStatuses;

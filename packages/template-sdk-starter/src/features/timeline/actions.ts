@@ -9,7 +9,7 @@ import {
 } from "@remotion/sdk";
 import type { CanUpdateSequencePropStatus } from "remotion";
 import type { ActionCore } from "../editor/use-editor-actions";
-import type { Layer } from "../layers/layers";
+import type { ResolvedLayer } from "../layers/layers";
 import { commitNodeChanges } from "../layers/node-changes";
 import {
   findKeyframedProp,
@@ -131,7 +131,7 @@ export const createKeyframeActions = (core: ActionCore) => {
         return false;
       }
 
-      const layers = new Map<string, Layer>();
+      const layers = new Map<string, ResolvedLayer>();
       const changes = getSelectedKeyframes(
         host.controller.selection.getSnapshot().selectedItems,
       ).flatMap((item): EditorKeyframeChange[] => {

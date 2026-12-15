@@ -95,3 +95,175 @@ export const objectPositionMath = {
 	id: 'object-position-math',
 	component: () => <Component positionCases={mathCases} />,
 } as const;
+
+const PortraitCanvas = ({
+	width,
+	height,
+	left,
+	objectFit,
+	objectPosition: position,
+}: {
+	readonly width: number | null;
+	readonly height: number | null;
+	readonly left: number;
+	readonly objectFit: ObjectFit;
+	readonly objectPosition: string | null;
+}) => {
+	const ref = useRef<HTMLCanvasElement>(null);
+	useLayoutEffect(() => {
+		const ctx = ref.current!.getContext('2d')!;
+		ctx.fillStyle = 'blue';
+		ctx.fillRect(0, 0, 90, 160);
+		ctx.fillStyle = 'red';
+		ctx.fillRect(0, 0, 90, 32);
+		ctx.fillStyle = 'green';
+		ctx.fillRect(0, 128, 90, 32);
+		ctx.fillStyle = 'white';
+		ctx.fillRect(15, 50, 60, 60);
+	}, []);
+	return (
+		<canvas
+			ref={ref}
+			width={90}
+			height={160}
+			style={{
+				position: 'absolute',
+				left,
+				width: width ?? 160,
+				height: height ?? 200,
+				objectFit,
+				objectPosition: position ?? '50% 50%',
+			}}
+		/>
+	);
+};
+
+const PortraitGrid = () => {
+	const frame = useCurrentFrame();
+	if (frame === 1)
+		return (
+			<AbsoluteFill style={{backgroundColor: 'black'}}>
+				<PortraitCanvas
+					objectFit="scale-down"
+					left={0}
+					width={79}
+					height={119}
+					objectPosition={null}
+				/>
+				<PortraitCanvas
+					objectFit="scale-down"
+					objectPosition="right"
+					left={160}
+					width={79}
+					height={119}
+				/>
+				<PortraitCanvas
+					objectFit="scale-down"
+					objectPosition="bottom"
+					left={320}
+					width={69}
+					height={151}
+				/>
+				<PortraitCanvas
+					objectFit="scale-down"
+					left={480}
+					width={null}
+					height={null}
+					objectPosition={null}
+				/>
+				<PortraitCanvas
+					objectFit="scale-down"
+					left={640.5}
+					width={79}
+					height={119}
+					objectPosition={null}
+				/>
+			</AbsoluteFill>
+		);
+	return (
+		<AbsoluteFill style={{backgroundColor: 'black'}}>
+			<PortraitCanvas
+				objectFit="cover"
+				left={0}
+				width={null}
+				height={null}
+				objectPosition={null}
+			/>
+			<PortraitCanvas
+				objectFit="cover"
+				objectPosition="top"
+				left={160}
+				width={null}
+				height={null}
+			/>
+			<PortraitCanvas
+				objectFit="cover"
+				objectPosition="bottom"
+				left={320}
+				width={null}
+				height={null}
+			/>
+			<PortraitCanvas
+				objectFit="contain"
+				left={480}
+				width={null}
+				height={null}
+				objectPosition={null}
+			/>
+			<PortraitCanvas
+				objectFit="cover"
+				left={640.5}
+				width={null}
+				height={null}
+				objectPosition={null}
+			/>
+		</AbsoluteFill>
+	);
+};
+
+export const portraitCanvasFit = {
+	...objectPosition,
+	id: 'portrait-canvas-fit',
+	width: 802,
+	height: 200,
+	durationInFrames: 2,
+	component: PortraitGrid,
+} as const;
+
+const LayeredCanvasGrid = () => {
+	const offset = useCurrentFrame() ? 0 : 10;
+	return (
+		<AbsoluteFill style={{backgroundColor: 'black'}}>
+			<div
+				style={{
+					opacity: 0.5,
+					position: 'absolute',
+					left: offset,
+					top: offset,
+					width: 200 - offset,
+					height: 230 - offset,
+				}}
+			>
+				<div
+					style={{position: 'absolute', left: 11 - offset, top: 11 - offset}}
+				>
+					<PortraitCanvas
+						objectFit="cover"
+						left={0}
+						width={null}
+						height={null}
+						objectPosition={null}
+					/>
+				</div>
+			</div>
+		</AbsoluteFill>
+	);
+};
+
+export const layeredCanvasFit = {
+	...portraitCanvasFit,
+	id: 'layered-canvas-fit',
+	width: 200,
+	height: 230,
+	component: LayeredCanvasGrid,
+} as const;

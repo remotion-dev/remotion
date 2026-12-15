@@ -2,7 +2,7 @@ import {NoReactInternals} from 'remotion/no-react';
 import {formatContextForAgents} from '../../helpers/format-file-location';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {getOriginalLocationFromStack} from './TimelineStack/get-stack';
@@ -12,7 +12,7 @@ export const getSequencesContextForAgents = async ({
 	tracks,
 }: {
 	readonly nodePathInfos: readonly SequenceNodePathInfo[];
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 }): Promise<string | null> => {
 	const contexts = await Promise.all(
 		nodePathInfos.map(async (nodePathInfo) => {

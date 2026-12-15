@@ -22,7 +22,7 @@ import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { usePlaybackFrame } from "../playback/use-playback";
 import { getFileName } from "../project/project-files";
-import { getLayerLabel, getNodeReference, type Layer } from "../layers/layers";
+import { getLayerLabel, getNodeReference, type ResolvedLayer } from "../layers/layers";
 import {
   fieldGroupLabels,
   fieldGroupOrder,
@@ -53,7 +53,7 @@ const keyframeNavButtonClass =
   "text-muted-foreground-dim hover:text-foreground disabled:hover:text-muted-foreground-dim flex h-5 w-2 items-center justify-center disabled:opacity-30";
 
 const KeyframeControls: React.FC<{
-  readonly layer: Layer;
+  readonly layer: ResolvedLayer;
   readonly fieldKey: string;
   readonly schema: InteractivitySchema;
   readonly status: CanUpdateSequencePropStatus;
@@ -158,7 +158,7 @@ type PropFieldEditorProps = {
 };
 
 const PropEditor: React.FC<{
-  readonly layer: Layer;
+  readonly layer: ResolvedLayer;
   readonly schema: InteractivitySchema;
   readonly fieldKey: string;
   readonly field: VisibleField["field"];
@@ -249,7 +249,7 @@ const PropEditor: React.FC<{
 };
 
 const KeyframedPropEditor: React.FC<{
-  readonly layer: Layer;
+  readonly layer: ResolvedLayer;
   readonly schema: InteractivitySchema;
   readonly fieldKey: string;
   readonly field: VisibleField["field"];
@@ -617,7 +617,7 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
   }
 };
 
-export const LayerInspector: React.FC<{ readonly layer: Layer }> = ({
+export const LayerInspector: React.FC<{ readonly layer: ResolvedLayer }> = ({
   layer,
 }) => {
   const { project, actions, composition } = useEditor();

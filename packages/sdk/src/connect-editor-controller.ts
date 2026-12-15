@@ -424,7 +424,7 @@ export const connectEditorController = ({
 		});
 
 		const sendSequences = () => {
-			const sequences = controller.timeline.getSequences();
+			const sequences = controller.layers.getSequences();
 			sent = new Map();
 			send({
 				type: 'sequences',
@@ -533,7 +533,7 @@ export const connectEditorController = ({
 			send({type: 'state', ack: acks[name], ...readState(name)});
 		};
 
-		cleanups.push(controller.timeline.subscribe(sendSequences));
+		cleanups.push(controller.layers.subscribe(sendSequences));
 		for (const name of stateNames) {
 			subscribeToState(name, () => sendState(name));
 		}

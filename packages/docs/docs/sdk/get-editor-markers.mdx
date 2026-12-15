@@ -23,9 +23,9 @@ declare const pixelsPerFrame: number;
 // ---cut---
 export const MarkerLayer = () => {
   const tracks = useSyncExternalStore(
-    controller.timeline.subscribe,
-    controller.timeline.getSnapshot,
-    controller.timeline.getSnapshot,
+    controller.layers.subscribe,
+    controller.layers.getSnapshot,
+    controller.layers.getSnapshot,
   );
 
   return (
@@ -54,7 +54,7 @@ This example draws a flag for each marker at the position of its frame.
 
 ### tracks
 
-The `TimelineTrackData[]` of [`controller.timeline`](/docs/sdk/create-editor-controller#timeline).
+The `EditorLayer[]` of [`controller.layers`](/docs/sdk/create-editor-controller#layers).
 
 ## Return value
 
@@ -82,14 +82,14 @@ The [`color`](/docs/marker#color) of the marker. If none is set, the default col
 
 ### track
 
-The `TimelineTrackData` that the marker registered. Its `nodePathInfo` identifies the `<Marker>` in source code once [source identities are registered](/docs/sdk/create-editor-controller#setsequencenodepaths).
+The `EditorLayer` that the marker registered. Its `nodePathInfo` identifies the `<Marker>` in source code once [source identities are registered](/docs/sdk/create-editor-controller#setsequencenodepaths).
 
 To select a marker, pass an item `{type: 'marker', nodePathInfo}` as `item` to [`controller.selection.select()`](/docs/sdk/create-editor-controller#select) with mode `'replace'`.  
 To edit it, pass its file and node path to [`updateMarker()`](/docs/codemods/update-marker) or [`deleteMarkers()`](/docs/codemods/delete-markers).
 
 ## Markers in a layer list
 
-A marker is part of [`controller.timeline`](/docs/sdk/create-editor-controller#timeline) like other tracks. Its `sequence.showInTimeline` is `false`.
+A marker is part of [`controller.layers`](/docs/sdk/create-editor-controller#layers) like other layers. Its `sequence.showInTimeline` is `false`.
 Skip tracks where `sequence.marker` is set when you list layers.
 
 ## Compatibility

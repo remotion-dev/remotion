@@ -579,9 +579,9 @@ export const CanvasOutlineOverlay = React.memo(
 			readonly CanvasOutlineSnapPoint[]
 		>([]);
 		const tracks = useSyncExternalStore(
-			controller.timeline.subscribe,
-			controller.timeline.getSnapshot,
-			controller.timeline.getSnapshot,
+			controller.layers.subscribe,
+			controller.layers.getSnapshot,
+			controller.layers.getSnapshot,
 		);
 		const selection = useEditorSelection(controller.selection);
 		const hover = useEditorHover(controller.hover);

@@ -13,23 +13,33 @@ export type AudioBufferSlice = {
 };
 
 export async function* makeIteratorWithPriming({
+	signal,
 	audioSink,
 	timeToSeek,
 	maximumTimestamp,
 }: {
+	signal: AbortSignal;
 	audioSink: AudioBufferSink;
 	timeToSeek: number;
 	maximumTimestamp: number;
 }): AsyncGenerator<AudioBufferSlice, void, unknown> {
 	let resumeTime = timeToSeek;
 	let retriedWithoutProgress = false;
-	while (true) {
+	while (!signal.aborted) {
 		const iterator = audioSink.buffers(
 			Math.max(0, resumeTime - AUDIO_PRIMING_SECONDS),
 			maximumTimestamp,
 		);
+		// Async generators queue return() behind a pending next(). Close the
+		// Mediabunny iterator directly so a seek can interrupt that read.
+		const close = () => iterator.return().catch(() => undefined);
+		signal.addEventListener('abort', close, {once: true});
 		try {
 			for await (const buffer of iterator) {
+				if (signal.aborted) {
+					return;
+				}
+
 				const sourceStart = Math.max(buffer.timestamp, resumeTime);
 				const sourceEnd = Math.min(
 					buffer.timestamp + buffer.duration,
@@ -59,12 +69,16 @@ export async function* makeIteratorWithPriming({
 
 			retriedWithoutProgress = true;
 		} finally {
-			await iterator.return().catch(() => undefined);
+			signal.removeEventListener('abort', close);
+			if (!signal.aborted) {
+				await close();
+			}
 		}
 	}
 }
 
 type MakeLoopingIteratorOptions = {
+	signal: AbortSignal;
 	audioSink: AudioBufferSink;
 	seekTimeInSeconds: number;
 	loopStartInSeconds: number;
@@ -73,6 +87,7 @@ type MakeLoopingIteratorOptions = {
 };
 
 export async function* makeLoopingIterator({
+	signal,
 	audioSink,
 	seekTimeInSeconds,
 	loopStartInSeconds,
@@ -96,9 +111,10 @@ export async function* makeLoopingIterator({
 	let passStartInSeconds = seekTimeInSeconds;
 	let passBaseTimestamp = seekTimeInSeconds;
 
-	while (true) {
+	while (!signal.aborted) {
 		let yieldedInPass = false;
 		for await (const item of makeIteratorWithPriming({
+			signal,
 			audioSink,
 			timeToSeek: passStartInSeconds,
 			maximumTimestamp: segmentEndInSeconds,
