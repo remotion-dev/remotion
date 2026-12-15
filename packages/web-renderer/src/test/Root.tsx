@@ -279,7 +279,10 @@ import {
 import {svgRootOpacity} from './fixtures/svg-root-opacity';
 import {svgUrlNonzeroViewbox} from './fixtures/svg-url-nonzero-viewbox';
 import {svgXmlMetadataModes, svgXmlMetadata} from './fixtures/svg-xml-metadata';
-import {textDecorationLengths} from './fixtures/text-decoration-length';
+import {
+	textDecorationLengths,
+	underlineOffsets,
+} from './fixtures/text-decoration-length';
 import {backgroundClipText} from './fixtures/text/background-clip-text';
 import {backgroundClipText3dTransform} from './fixtures/text/background-clip-text-3d-transform';
 import {filterText} from './fixtures/text/filter-text';
@@ -653,6 +656,7 @@ export const Root: React.FC = () => {
 				<Composition {...issue8650LottieControlChars} />
 			</Folder>
 			<Folder name="Text-decoration-lengths">
+				<Composition {...underlineOffsets} />
 				{textDecorationLengths
 					.flatMap(({fixture, reference}) => [fixture, reference])
 					.map((fixture) => (
