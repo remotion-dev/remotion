@@ -4,28 +4,32 @@ import '../symbol-dispose';
 import {
 	stylesheetVisibility,
 	hiddenOpacityGroup,
+	instanceVisibility,
+	collapsedRow,
 } from './fixtures/stylesheet-visibility';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
-test.for([stylesheetVisibility, hiddenOpacityGroup])(
-	'respects CSS visibility in $id',
-	async (composition) => {
-		for (let frame = 0; frame < composition.durationInFrames; frame++) {
-			const reference = await captureNativeReference(composition, frame, {
-				omitBackground: false,
-			});
-			const actual = await (
-				await renderStillOnWeb({
-					composition,
-					frame,
-					inputProps: {},
-					licenseKey: 'free-license',
-					allowHtmlInCanvas: false,
-				})
-			).blob({format: 'png'});
-			expect(
-				(await compareNativePixels(reference, actual)).mismatchedPixels,
-			).toBe(0);
-		}
-	},
-);
+test.for([
+	stylesheetVisibility,
+	hiddenOpacityGroup,
+	instanceVisibility,
+	collapsedRow,
+])('respects CSS visibility in $id', async (composition) => {
+	for (let frame = 0; frame < composition.durationInFrames; frame++) {
+		const reference = await captureNativeReference(composition, frame, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	}
+});

@@ -74,24 +74,29 @@ const drawableBySvg = new WeakMap<
 >();
 
 const serializeDrawable = (
-	visibility: WeakMap<Element, boolean> | null,
+	visibility: WeakMap<Element, string> | null,
 	svg: SVGSVGElement,
 	fontSources: Iterable<SVGElement> | null,
 ) => {
 	const {fill, color, width, height, opacity} = getComputedStyle(svg);
 	const textElements = getSvgTextElements(svg);
-	const referencedTemplates = textElements.length
-		? getReferencedTemplates(svg)
-		: new Set<Element>();
-	const textStyles = textElements.map((element) => {
-		// Templates inherit font selection from each <use> instance.
-		if (element.closest('defs, symbol')) return null;
-		let ancestor: Element = element;
+	const referencedTemplates =
+		textElements.length || visibility?.has(svg)
+			? getReferencedTemplates(svg)
+			: new Set<Element>();
+	// Templates can inherit fonts and custom properties from each <use>.
+	const isReferenced = (element: Element) => {
+		let ancestor = element;
 		while (ancestor !== svg) {
-			if (referencedTemplates.has(ancestor)) return null;
+			if (referencedTemplates.has(ancestor)) return true;
 			ancestor = ancestor.parentElement!;
 		}
 
+		return false;
+	};
+
+	const textStyles = textElements.map((element) => {
+		if (element.closest('defs, symbol') || isReferenced(element)) return null;
 		const style = getComputedStyle(element);
 		return textFontProperties.map((property) =>
 			style.getPropertyValue(property),
@@ -105,14 +110,18 @@ const serializeDrawable = (
 	).lastIndexOf(true);
 
 	// Preserve visibility changes where external rules disappear from the image.
-	const visibilityOverrides = new Map<number, boolean>();
+	const visibilityOverrides = new Map<number, string>();
 	if (visibility?.has(svg)) {
 		[svg, ...svg.querySelectorAll('*')].forEach((element, i) => {
-			const visible = visibility.get(element);
+			const keyword = visibility.get(element);
 			const inherited =
-				element === svg ? true : visibility.get(element.parentElement!);
-			if (visible !== undefined && visible !== inherited)
-				visibilityOverrides.set(i, visible);
+				element === svg ? 'visible' : visibility.get(element.parentElement!);
+			if (
+				keyword !== undefined &&
+				keyword !== inherited &&
+				!isReferenced(element)
+			)
+				visibilityOverrides.set(i, keyword);
 		});
 	}
 
@@ -288,14 +297,10 @@ const serializeDrawable = (
 			svgForSerialization,
 			...svgForSerialization.querySelectorAll('*'),
 		];
-		for (const [i, visible] of visibilityOverrides) {
+		for (const [i, keyword] of visibilityOverrides) {
 			const target = targets[i];
 			if (target instanceof SVGElement || target instanceof HTMLElement)
-				target.style.setProperty(
-					'visibility',
-					visible ? 'visible' : 'hidden',
-					'important',
-				);
+				target.style.setProperty('visibility', keyword, 'important');
 		}
 	}
 
@@ -426,5 +431,5 @@ export const turnSvgIntoDrawable = (
 
 export const turnDomSvgIntoDrawable = (
 	svg: SVGSVGElement,
-	visibility: WeakMap<Element, boolean>,
+	visibility: WeakMap<Element, string>,
 ) => serializeDrawable(visibility, svg, null);

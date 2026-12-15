@@ -350,7 +350,7 @@ const drawReplacedElement = ({
 
 export const drawDomElement = (
 	node: HTMLElement | SVGElement,
-	visibility: WeakMap<Element, boolean>,
+	visibility: WeakMap<Element, string>,
 ) => {
 	const domDrawFn: DrawFn = async ({
 		dimensions,

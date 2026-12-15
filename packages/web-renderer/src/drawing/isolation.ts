@@ -84,7 +84,7 @@ export const getElementsNeedingIsolation = ({
 	acceptNode,
 }: {
 	rootElement: HTMLElement | SVGElement;
-	visibility: WeakMap<Element, boolean> | null;
+	visibility: WeakMap<Element, string> | null;
 	acceptNode: (node: Node) => number;
 }) => {
 	const isolatedElements = new WeakSet<Element>();
@@ -97,11 +97,11 @@ export const getElementsNeedingIsolation = ({
 	while (treeWalker.nextNode()) {
 		const element = treeWalker.currentNode as Element;
 		const style = getComputedStyle(element);
-		visibility?.set(element, style.visibility === 'visible');
+		visibility?.set(element, style.visibility);
 		// SVG descendants are serialized as one image and skipped by the walker.
 		if (visibility && element instanceof SVGSVGElement) {
 			for (const child of element.querySelectorAll('*'))
-				visibility.set(child, getComputedStyle(child).visibility === 'visible');
+				visibility.set(child, getComputedStyle(child).visibility);
 		}
 
 		const opacity = parseFloat(style.opacity);

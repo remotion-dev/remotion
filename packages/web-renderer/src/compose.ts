@@ -66,7 +66,7 @@ export const compose = async ({
 	// Read authored visibility once per frame during the isolation walk.
 	// Restore the scaffold before any asynchronous drawing. Nested layers
 	// reuse the same snapshot, including visibility inherited outside them.
-	const inspect = (visibility: WeakMap<Element, boolean> | null) =>
+	const inspect = (visibility: WeakMap<Element, string> | null) =>
 		getElementsNeedingIsolation({
 			rootElement: element,
 			acceptNode: getFilterFunction,
