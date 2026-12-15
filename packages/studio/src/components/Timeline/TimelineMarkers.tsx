@@ -53,6 +53,7 @@ import {
 import {scrollableRef} from './timeline-refs';
 import {
 	getTimelineSelectionKey,
+	getTimelineSelectionInteraction,
 	TimelineSelectionOrderProvider,
 	useTimelineMarkerSelection,
 	type TimelineSelection,
@@ -264,7 +265,7 @@ const TimelineMarkerFlag = React.memo<{
 				e.preventDefault();
 				const hasModifier = e.shiftKey || e.metaKey || e.ctrlKey;
 				if (selectable && (hasModifier || !selected)) {
-					onSelect({shiftKey: e.shiftKey, toggleKey: e.metaKey || e.ctrlKey});
+					onSelect(getTimelineSelectionInteraction(e));
 				}
 
 				if (hasModifier || !layerRef.current) {
@@ -452,7 +453,7 @@ const TimelineMarkerFlag = React.memo<{
 								onMove(endEvent);
 								if (!didMove) {
 									if (selectable && selected && selectedItems.length > 1) {
-										onSelect({shiftKey: false, toggleKey: false});
+										onSelect({mode: 'replace'});
 									}
 
 									return;
@@ -522,7 +523,7 @@ const TimelineMarkerFlag = React.memo<{
 				? selectedItems.filter((item) => item.type === 'marker')
 				: [selectionItem];
 			if (!selected) {
-				onSelect({shiftKey: false, toggleKey: false});
+				onSelect({mode: 'replace'});
 			}
 
 			const paths = new Map(
@@ -722,7 +723,7 @@ const TimelineMarkerFlag = React.memo<{
 				}
 
 				if (selectable) {
-					onSelect({shiftKey: e.shiftKey, toggleKey: e.metaKey || e.ctrlKey});
+					onSelect(getTimelineSelectionInteraction(e));
 				}
 
 				seek(Math.round(frame));

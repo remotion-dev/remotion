@@ -8,6 +8,7 @@ export type {
 	EditorController,
 	EditorOptimisticValuesController,
 } from './editor-controller';
+export type {EditorOptimisticValue} from './optimistic-value';
 export {connectEditorController} from './connect-editor-controller';
 export type {
 	EditorControllerConnection,
@@ -37,8 +38,10 @@ export {
 } from './selection';
 export type {
 	EditorSelectionController,
-	EditorSelectionItem,
 	EditorSelectionInteraction,
+	EditorSelectionItem,
+	EditorSelectionMode,
+	EditorSelectionSelectOptions,
 	EditorSelectionSnapshot,
 } from './selection';
 export {
@@ -52,7 +55,7 @@ export {getEditorSequenceTimingLimits} from './sequence-timing-limits';
 export type {EditorSequenceTimingLimits} from './sequence-timing-limits';
 export type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from './get-timeline-sequence-sort-key';
 export type {
 	EditorSequencePropChange,

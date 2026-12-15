@@ -41,14 +41,14 @@ A file from the device of a user has to be hosted before a project can use it, f
 
 ## Listing the media of a composition
 
-Each track of [`controller.timeline`](/docs/sdk/create-editor-controller#timeline) that shows media has the `type` `'image'`, `'video'` or `'audio'` and a `src`:
+Each track of [`controller.layers`](/docs/sdk/create-editor-controller#layers) that shows media has the `type` `'image'`, `'video'` or `'audio'` and a `src`:
 
 ```ts twoslash title="list-media.ts"
 // @moduleResolution: bundler
 import type {EditorController} from '@remotion/sdk';
 
 export const listMedia = (controller: EditorController) => {
-  return controller.timeline.getSnapshot().flatMap(({sequence}) => {
+  return controller.layers.getSnapshot().flatMap(({sequence}) => {
     return sequence.type === 'sequence' ? [] : [{type: sequence.type, src: sequence.src}];
   });
 };

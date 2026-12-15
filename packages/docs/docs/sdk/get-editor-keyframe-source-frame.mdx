@@ -20,11 +20,11 @@ import {
   getEditorKeyframeSourceFrame,
   type EditorKeyframeChange,
   type SequenceNodePathInfo,
-  type TimelineTrackData,
+  type EditorLayer,
 } from '@remotion/sdk';
 import type {CanUpdateSequencePropStatus, InteractivitySchema} from 'remotion';
 declare const nodePathInfo: SequenceNodePathInfo;
-declare const track: TimelineTrackData;
+declare const track: EditorLayer;
 declare const schema: InteractivitySchema;
 declare const propStatus: CanUpdateSequencePropStatus;
 declare const playhead: number;
@@ -49,7 +49,7 @@ An object with the following properties:
 
 ### track
 
-The `TimelineTrackData` of the sequence from [`controller.timeline`](/docs/sdk/create-editor-controller#timeline). Only `keyframeDisplayOffset` and `keyframePlaybackRate` are read.
+The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Only `keyframeDisplayOffset` and `keyframePlaybackRate` are read.
 
 ### propStatus
 

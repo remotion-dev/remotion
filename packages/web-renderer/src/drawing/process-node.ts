@@ -33,10 +33,10 @@ import {
 	handleMask,
 	handleSvgClip,
 } from './handle-mask';
+import {hasTranslatedBounds} from './has-translated-bounds';
 import {getInsetPaint} from './inset-paint';
 import {preserves3d} from './isolation';
 import {
-	hasTranslatedBounds,
 	drawWebKitOpacityFill,
 	drawOpacityGroup,
 	isSingleBackgroundFill,

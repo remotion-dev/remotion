@@ -37,12 +37,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
-import { getNodeReference, type Layer } from "./layers";
+import { getNodeReference, type ResolvedLayer } from "./layers";
 import { getLayerSchema, hasTimingProps } from "../inspector/schemas";
 import { useEditor } from "../editor/editor-context";
 import { ToolbarButton } from "../editor/top-bar";
 
-export const useLayerCommands = (layer: Layer) => {
+export const useLayerCommands = (layer: ResolvedLayer) => {
   const { actions } = useEditor();
   const node = getNodeReference(layer.selectionItem);
   const schema = getLayerSchema(layer);
@@ -76,7 +76,7 @@ export const useLayerCommands = (layer: Layer) => {
 };
 
 export const LayerContextMenu: React.FC<{
-  readonly layer: Layer;
+  readonly layer: ResolvedLayer;
   readonly children: React.ReactNode;
 }> = ({ layer, children }) => {
   const commands = useLayerCommands(layer);
@@ -92,7 +92,7 @@ export const LayerContextMenu: React.FC<{
       >
         <ContextMenuItem
           onSelect={() =>
-            actions.selectLayer(layer, { shiftKey: false, toggleKey: false })
+            actions.selectLayer(layer, { mode: "replace" })
           }
         >
           Select
@@ -157,7 +157,7 @@ export const LayerContextMenu: React.FC<{
   );
 };
 
-export const LayerActionBar: React.FC<{ readonly layer: Layer }> = ({
+export const LayerActionBar: React.FC<{ readonly layer: ResolvedLayer }> = ({
   layer,
 }) => {
   const commands = useLayerCommands(layer);

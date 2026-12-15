@@ -1425,7 +1425,7 @@ const TimelineSequenceItemInner: React.FC<{
 			}
 
 			if (selectable && !selected) {
-				onSelect({shiftKey: false, toggleKey: false});
+				onSelect({mode: 'replace'});
 			}
 
 			if (selectedSequenceNodePathInfos !== null) {

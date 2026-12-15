@@ -2,7 +2,7 @@ import type { BrowserBundle } from "@remotion/browser-bundler";
 import type {
   EditorController,
   EditorControllerPort,
-  EditorSequencePropChange,
+  EditorOptimisticValue,
   SequenceNodePathInfo,
 } from "@remotion/sdk";
 import type { PlayerRef } from "@remotion/player";
@@ -14,9 +14,10 @@ import type {
 } from "@remotion/web-renderer";
 import type {
   CanUpdateSequencePropStatus,
-  DragOverrideValue,
+  InteractivitySchema,
   SequencePropsSubscriptionKey,
 } from "remotion";
+import { z } from "zod";
 import type {
   SourceChange,
   SourceVersion,
@@ -46,29 +47,35 @@ export type PreviewCompositionSelection = {
 };
 
 /** The composition that the preview shows, without its component. */
-export type PreviewComposition = {
-  id: string;
-  width: number;
-  height: number;
-  fps: number;
-  durationInFrames: number;
-};
+export const previewCompositionSchema = z.object({
+  id: z.string(),
+  width: z.number().positive(),
+  height: z.number().positive(),
+  fps: z.number().positive(),
+  durationInFrames: z.number().positive(),
+});
 
-export type PreviewSnapshot = {
-  composition: PreviewComposition | null;
-  playerReady: boolean;
-};
+export type PreviewComposition = z.infer<typeof previewCompositionSchema>;
 
-export type PreviewKeyEvent = {
-  key: string;
-  code: string;
-  shiftKey: boolean;
-  metaKey: boolean;
-  ctrlKey: boolean;
-  altKey: boolean;
-  repeat: boolean;
-  isEditable: boolean;
-};
+export const previewSnapshotSchema = z.object({
+  composition: previewCompositionSchema.nullable(),
+  playerReady: z.boolean(),
+});
+
+export type PreviewSnapshot = z.infer<typeof previewSnapshotSchema>;
+
+export const previewKeyEventSchema = z.object({
+  key: z.string(),
+  code: z.string(),
+  shiftKey: z.boolean(),
+  metaKey: z.boolean(),
+  ctrlKey: z.boolean(),
+  altKey: z.boolean(),
+  repeat: z.boolean(),
+  isEditable: z.boolean(),
+});
+
+export type PreviewKeyEvent = z.infer<typeof previewKeyEventSchema>;
 
 export type PreviewMediaRenderRequest = {
   kind: "media";
@@ -91,11 +98,13 @@ export type PreviewRenderRequest =
   | PreviewMediaRenderRequest
   | PreviewStillRenderRequest;
 
-export type PreviewRenderProgress = {
-  progress: number;
-  renderedFrames: number;
-  encodedFrames: number;
-};
+export const previewRenderProgressSchema = z.object({
+  progress: z.number(),
+  renderedFrames: z.number(),
+  encodedFrames: z.number(),
+});
+
+export type PreviewRenderProgress = z.infer<typeof previewRenderProgressSchema>;
 
 export type PreviewRenderResult = {
   url: string;
@@ -103,13 +112,15 @@ export type PreviewRenderResult = {
   mimeType: string;
 };
 
-export type PreviewPlayerState = {
-  frame: number;
-  playing: boolean;
-  muted: boolean;
-  volume: number;
-  scale: number;
-};
+export const previewPlayerStateSchema = z.object({
+  frame: z.number(),
+  playing: z.boolean(),
+  muted: z.boolean(),
+  volume: z.number(),
+  scale: z.number(),
+});
+
+export type PreviewPlayerState = z.infer<typeof previewPlayerStateSchema>;
 
 /** The player of the preview, as far as the editor can drive it. */
 export type PreviewPlayer = Pick<
@@ -194,7 +205,7 @@ export type EditorMessage =
       type: "set-optimistic-value";
       nodePathInfo: SequenceNodePathInfo;
       key: string;
-      value: DragOverrideValue;
+      value: EditorOptimisticValue;
     }
   | {
       type: "clear-optimistic-values";
@@ -203,127 +214,147 @@ export type EditorMessage =
       atVersion: SourceVersion | null;
     };
 
-export type PreviewMessage =
-  /** The first message: the preview listens on the port. */
-  | { type: "ready" }
-  | { type: "response"; id: number; ok: true; value: unknown }
-  | { type: "response"; id: number; ok: false; error: string }
-  | { type: "render-progress"; id: number; progress: PreviewRenderProgress }
-  | ({ type: "snapshot" } & PreviewSnapshot)
-  | { type: "player-state"; state: PreviewPlayerState }
-  /** Fast Refresh starts to mount the bundle that was compiled from `version`. */
-  | { type: "mounted"; version: SourceVersion }
-  | { type: "error"; message: string }
-  | { type: "key-down"; event: PreviewKeyEvent }
-  | { type: "change-committed"; changes: EditorSequencePropChange[] };
-
 /** What the editor posts to the window of the preview to hand over a port. */
 export const CONNECT_MESSAGE = "remotion-sdk-starter:connect";
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+const sourceVersionSchema = z.union([z.string(), z.number()]);
 
-const isFiniteNumber = (value: unknown): value is number =>
-  typeof value === "number" && Number.isFinite(value);
+const sequenceNodePathInfoSchema = z.object({
+  sequenceSubscriptionKey: z.object({
+    absolutePath: z.string(),
+    nodePath: z.array(z.union([z.string(), z.number()])),
+    sequenceKeys: z.array(z.string()),
+    effectKeys: z.array(z.array(z.string())),
+    videoConfigValues: z
+      .object({
+        durationInFrames: z.number(),
+        fps: z.number(),
+        height: z.number(),
+        width: z.number(),
+      })
+      .nullable(),
+  }),
+  auxiliaryKeys: z.array(z.string()),
+  index: z.number(),
+  numberOfSequencesWithThisNodePath: z.number(),
+  supportsEffects: z.boolean(),
+});
 
-const isVersion = (value: unknown): value is SourceVersion =>
-  typeof value === "string" || isFiniteNumber(value);
+const recordSchema = z.record(z.string(), z.unknown());
 
-const isComposition = (value: unknown): value is PreviewComposition =>
-  isRecord(value) &&
-  typeof value.id === "string" &&
-  [value.width, value.height, value.fps, value.durationInFrames].every(
-    (dimension) => isFiniteNumber(dimension) && dimension > 0,
-  );
+const interactivitySchemaSchema = z.custom<InteractivitySchema>(
+  (value) => recordSchema.safeParse(value).success,
+);
 
-const isNodePathInfo = (value: unknown) =>
-  isRecord(value) &&
-  isRecord(value.sequenceSubscriptionKey) &&
-  typeof value.sequenceSubscriptionKey.absolutePath === "string" &&
-  Array.isArray(value.sequenceSubscriptionKey.nodePath) &&
-  Array.isArray(value.sequenceSubscriptionKey.sequenceKeys) &&
-  Array.isArray(value.auxiliaryKeys);
+const editorSequencePropChangeSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("static"),
+    nodePathInfo: sequenceNodePathInfoSchema,
+    key: z.string(),
+    value: z.unknown(),
+    schema: interactivitySchemaSchema,
+    defaultValue: z.unknown(),
+  }),
+  z.object({
+    type: z.literal("keyframe"),
+    nodePathInfo: sequenceNodePathInfoSchema,
+    key: z.string(),
+    value: z.unknown(),
+    schema: interactivitySchemaSchema,
+    frame: z.number(),
+  }),
+]);
+
+export const previewMessageSchema = z.union([
+  /** The first message: the preview listens on the port. */
+  z.object({ type: z.literal("ready") }),
+  z.union([
+    z.object({
+      type: z.literal("response"),
+      id: z.number(),
+      ok: z.literal(true),
+      value: z.unknown(),
+    }),
+    z.object({
+      type: z.literal("response"),
+      id: z.number(),
+      ok: z.literal(false),
+      error: z.string(),
+    }),
+  ]),
+  z.object({
+    type: z.literal("render-progress"),
+    id: z.number(),
+    progress: previewRenderProgressSchema,
+  }),
+  previewSnapshotSchema.extend({ type: z.literal("snapshot") }),
+  z.object({
+    type: z.literal("player-state"),
+    state: previewPlayerStateSchema,
+  }),
+  /** Fast Refresh starts to mount the bundle that was compiled from `version`. */
+  z.object({ type: z.literal("mounted"), version: sourceVersionSchema }),
+  z.object({ type: z.literal("error"), message: z.string() }),
+  z.object({ type: z.literal("key-down"), event: previewKeyEventSchema }),
+  z.object({
+    type: z.literal("change-committed"),
+    changes: z.array(editorSequencePropChangeSchema),
+  }),
+]);
+
+export type PreviewMessage = z.infer<typeof previewMessageSchema>;
+
+export const previewApplyBundleResultSchema = z.union([
+  z.literal("reload"),
+  z.null(),
+]);
+
+export const previewRenderBlobSchema = z.instanceof(Blob);
+
+export const canRenderMediaOnWebResultSchema = z.object({
+  canRender: z.boolean(),
+  issues: z.array(
+    z.object({
+      type: z.enum([
+        "video-codec-unsupported",
+        "audio-codec-unsupported",
+        "webgl-unsupported",
+        "webcodecs-unavailable",
+        "container-codec-mismatch",
+        "transparent-video-unsupported",
+        "invalid-dimensions",
+        "output-target-unsupported",
+      ]),
+      message: z.string(),
+      severity: z.enum(["error", "warning"]),
+    }),
+  ),
+  resolvedVideoCodec: z.enum(["h264", "h265", "vp8", "vp9", "av1"]).nullable(),
+  resolvedAudioCodec: z
+    .enum(["aac", "opus", "mp3", "vorbis", "pcm-s16", "flac"])
+    .nullable(),
+  resolvedOutputTarget: z.enum(["arraybuffer", "web-fs"]),
+});
 
 /** Checks a message of the preview, which runs code the editor cannot trust. */
 export const parsePreviewMessage = (value: unknown): PreviewMessage | null => {
-  if (!isRecord(value)) {
-    return null;
-  }
-
-  const valid = (() => {
-    switch (value.type) {
-      case "ready":
-        return true;
-      case "response":
-        return (
-          isFiniteNumber(value.id) &&
-          (value.ok === true ||
-            (value.ok === false && typeof value.error === "string"))
-        );
-      case "render-progress":
-        return (
-          isFiniteNumber(value.id) &&
-          isRecord(value.progress) &&
-          isFiniteNumber(value.progress.progress) &&
-          isFiniteNumber(value.progress.renderedFrames) &&
-          isFiniteNumber(value.progress.encodedFrames)
-        );
-      case "snapshot":
-        return (
-          (value.composition === null || isComposition(value.composition)) &&
-          typeof value.playerReady === "boolean"
-        );
-      case "player-state":
-        return (
-          isRecord(value.state) &&
-          isFiniteNumber(value.state.frame) &&
-          typeof value.state.playing === "boolean" &&
-          typeof value.state.muted === "boolean" &&
-          isFiniteNumber(value.state.volume) &&
-          isFiniteNumber(value.state.scale)
-        );
-      case "mounted":
-        return isVersion(value.version);
-      case "error":
-        return typeof value.message === "string";
-      case "key-down":
-        return (
-          isRecord(value.event) &&
-          typeof value.event.key === "string" &&
-          typeof value.event.code === "string" &&
-          [
-            value.event.shiftKey,
-            value.event.metaKey,
-            value.event.ctrlKey,
-            value.event.altKey,
-            value.event.repeat,
-            value.event.isEditable,
-          ].every((flag) => typeof flag === "boolean")
-        );
-      case "change-committed":
-        return (
-          Array.isArray(value.changes) &&
-          value.changes.every(
-            (change) =>
-              isRecord(change) &&
-              isNodePathInfo(change.nodePathInfo) &&
-              typeof change.key === "string" &&
-              isRecord(change.schema) &&
-              (change.type === "static" ||
-                (change.type === "keyframe" && isFiniteNumber(change.frame))),
-          )
-        );
-      default:
-        return false;
-    }
-  })();
-
-  return valid ? (value as PreviewMessage) : null;
+  const result = previewMessageSchema.safeParse(value);
+  return result.success ? result.data : null;
 };
 
 export const parsePreviewComposition = (
   value: unknown,
-): PreviewComposition | null => (isComposition(value) ? value : null);
+): PreviewComposition | null => {
+  const result = previewCompositionSchema.safeParse(value);
+  return result.success ? result.data : null;
+};
+
+const messageHubBatchSchema = z.array(
+  z.object({
+    channel: z.string(),
+    message: z.unknown().optional(),
+  }),
+);
 
 type HubListener = (event: { readonly data: unknown }) => void;
 
@@ -337,15 +368,14 @@ export const createMessageHub = (port: MessagePort) => {
   let batch: { channel: string; message: unknown }[] | null = null;
 
   const onMessage = (event: MessageEvent) => {
-    if (!Array.isArray(event.data)) {
+    const items = messageHubBatchSchema.safeParse(event.data);
+    if (!items.success) {
       return;
     }
 
-    for (const item of event.data) {
-      if (isRecord(item) && typeof item.channel === "string") {
-        for (const listener of listeners.get(item.channel) ?? []) {
-          listener({ data: item.message });
-        }
+    for (const item of items.data) {
+      for (const listener of listeners.get(item.channel) ?? []) {
+        listener({ data: item.message });
       }
     }
   };

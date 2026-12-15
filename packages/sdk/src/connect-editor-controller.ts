@@ -1,5 +1,4 @@
 import type {
-	DragOverrideValue,
 	OverrideIdToNodePaths,
 	RuntimeValueSnapshot,
 	TSequence,
@@ -9,6 +8,7 @@ import type {EditorController} from './editor-controller';
 import {getEditorControllerInternals} from './editor-controller';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import type {EditorHover} from './hover';
+import type {EditorOptimisticValue} from './optimistic-value';
 import {
 	getEditorSelectionItemKey,
 	type EditorSelectionItem,
@@ -65,7 +65,7 @@ type Command =
 			readonly name: 'set-optimistic-value';
 			readonly nodePathInfo: SequenceNodePathInfo;
 			readonly key: string;
-			readonly value: DragOverrideValue;
+			readonly value: EditorOptimisticValue;
 	  }
 	| {
 			readonly name: 'clear-optimistic-values';
@@ -424,7 +424,7 @@ export const connectEditorController = ({
 		});
 
 		const sendSequences = () => {
-			const sequences = controller.timeline.getSequences();
+			const sequences = controller.layers.getSequences();
 			sent = new Map();
 			send({
 				type: 'sequences',
@@ -533,7 +533,7 @@ export const connectEditorController = ({
 			send({type: 'state', ack: acks[name], ...readState(name)});
 		};
 
-		cleanups.push(controller.timeline.subscribe(sendSequences));
+		cleanups.push(controller.layers.subscribe(sendSequences));
 		for (const name of stateNames) {
 			subscribeToState(name, () => sendState(name));
 		}

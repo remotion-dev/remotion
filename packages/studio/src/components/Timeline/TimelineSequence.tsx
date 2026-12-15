@@ -1,5 +1,5 @@
 import {EditorInternals, getEditorSequenceActions} from '@remotion/sdk';
-import type {TimelineTrackData} from '@remotion/sdk';
+import type {EditorLayer} from '@remotion/sdk';
 import {stringifySequenceSubscriptionKey} from '@remotion/studio-shared';
 import React, {
 	useCallback,
@@ -114,6 +114,7 @@ import {
 	getMultiSelectedSequenceNodePathInfos,
 	getTimelineColor,
 	getTimelineSequenceSelectionKey,
+	getTimelineSelectionInteraction,
 	isTimelineSelectionModifierEvent,
 	TIMELINE_MARQUEE_ITEM_ATTR,
 	useIsPremountingSelected,
@@ -293,7 +294,7 @@ export const TimelineEdgeHighlightProvider: React.FC<{
 };
 
 type TimelineSequenceProps = {
-	readonly s: TimelineTrackData['sequence'];
+	readonly s: EditorLayer['sequence'];
 	readonly labelStartFrame: number | null;
 	readonly connectedCompositions: readonly _InternalTypes['AnyComposition'][];
 	readonly nodePathInfo: SequenceNodePathInfo | null;
@@ -467,10 +468,7 @@ const TimelineSequenceBar: React.FC<{
 			if (e.button === 0) {
 				e.stopPropagation();
 				if (isTimelineSelectionModifierEvent(e)) {
-					onSelect({
-						shiftKey: e.shiftKey,
-						toggleKey: e.metaKey || e.ctrlKey,
-					});
+					onSelect(getTimelineSelectionInteraction(e));
 					return;
 				}
 
@@ -1645,7 +1643,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			}
 
 			if (selectable && !selected) {
-				onSelect({shiftKey: false, toggleKey: false});
+				onSelect({mode: 'replace'});
 			}
 
 			if (selectedSequenceNodePathInfos !== null) {

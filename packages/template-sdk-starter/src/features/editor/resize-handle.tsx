@@ -19,7 +19,7 @@ export const ResizeHandle: React.FC<{
       aria-orientation={axis === "x" ? "vertical" : "horizontal"}
       className={cn(
         "group relative z-10 shrink-0 select-none",
-        axis === "x" ? "w-px cursor-col-resize" : "h-px cursor-row-resize",
+        axis === "x" ? "w-px" : "h-px",
         "bg-border",
       )}
       onPointerDown={(event) => {
@@ -29,7 +29,6 @@ export const ResizeHandle: React.FC<{
           initial: value,
         };
         event.currentTarget.setPointerCapture(event.pointerId);
-        document.body.style.cursor = axis === "x" ? "col-resize" : "row-resize";
       }}
       onPointerMove={(event) => {
         const drag = dragRef.current;
@@ -46,7 +45,6 @@ export const ResizeHandle: React.FC<{
       onPointerUp={(event) => {
         dragRef.current = null;
         event.currentTarget.releasePointerCapture(event.pointerId);
-        document.body.style.cursor = "";
       }}
     >
       <div
