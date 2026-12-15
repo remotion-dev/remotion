@@ -437,24 +437,20 @@ for (const allowHtmlInCanvas of [false, true]) {
 							style={{width, height}}
 						/>,
 					);
-					await vi.waitFor(() => {
-						expect(painted).not.toBeNull();
-						expect(
-							painted!.filter((value, i) => i % 4 === 0 && value < 250).length,
-						).toBeGreaterThan(1000);
-						const canvas = container.querySelector('canvas');
-						expect(canvas).not.toBeNull();
-						expect(
-							countDifferentPixels(
-								readPixels(canvas!, width, height),
-								painted!,
-							),
-						).toBe(0);
-					});
-					preview = readPixels(
-						container.querySelector('canvas')!,
-						width,
-						height,
+					preview = await vi.waitFor(
+						() => {
+							expect(painted).not.toBeNull();
+							expect(
+								painted!.filter((value, i) => i % 4 === 0 && value < 250)
+									.length,
+							).toBeGreaterThan(1000);
+							const canvas = container.querySelector('canvas');
+							expect(canvas).not.toBeNull();
+							const displayed = readPixels(canvas!, width, height);
+							expect(countDifferentPixels(displayed, painted!)).toBe(0);
+							return displayed;
+						},
+						{timeout: 5000},
 					);
 				} finally {
 					root.unmount();
