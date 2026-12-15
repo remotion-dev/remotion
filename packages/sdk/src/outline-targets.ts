@@ -2,7 +2,7 @@ import type {RefObject} from 'react';
 import type {TSequence} from 'remotion';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from './get-timeline-sequence-sort-key';
 import type {EditorHover} from './hover';
 import {
@@ -55,7 +55,7 @@ export const getCanvasSelectableOutlines = ({
 	timelinePosition,
 	resolveSequenceNodePathInfo,
 }: {
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	readonly timelinePosition: number | null;
 	readonly resolveSequenceNodePathInfo: EditorSequenceNodePathResolver | null;
 }): CanvasSelectableOutline[] => {

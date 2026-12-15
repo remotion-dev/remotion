@@ -55,7 +55,7 @@ import {
   type KeyframedProp,
   type KeyframeSelectionItem,
 } from "./keyframes";
-import { getLayerLabel, getNodeReference, type Layer } from "../layers/layers";
+import { getLayerLabel, getNodeReference, type ResolvedLayer } from "../layers/layers";
 import {
   getFieldLabel,
   getLayerSchema,
@@ -114,7 +114,7 @@ const getTickInterval = (pxPerFrame: number, fps: number) => {
   );
 };
 
-const TypeIcon: React.FC<{ readonly layer: Layer }> = ({ layer }) => {
+const TypeIcon: React.FC<{ readonly layer: ResolvedLayer }> = ({ layer }) => {
   const className = "size-3 shrink-0 opacity-70";
   switch (layer.track.sequence.type) {
     case "video":
@@ -169,7 +169,7 @@ const TrackRow = memo(function TrackRow({
   onDropLabel,
   onDragEndLabel,
 }: {
-  readonly layer: Layer;
+  readonly layer: ResolvedLayer;
   readonly index: number;
   readonly pxPerFrame: number;
   readonly durationInFrames: number;
@@ -177,15 +177,15 @@ const TrackRow = memo(function TrackRow({
   readonly drag: DragState | null;
   readonly keyframeRows: "none" | "expanded" | "collapsed";
   readonly reorderDropPosition: "before" | "after" | null;
-  readonly onToggleKeyframeRows: (layer: Layer) => void;
+  readonly onToggleKeyframeRows: (layer: ResolvedLayer) => void;
   readonly onPointerDownBar: (
     event: React.PointerEvent,
-    layer: Layer,
+    layer: ResolvedLayer,
     mode: DragState["mode"],
   ) => void;
-  readonly onDragStartLabel: (event: React.DragEvent, layer: Layer) => void;
-  readonly onDragOverLabel: (event: React.DragEvent, layer: Layer) => void;
-  readonly onDropLabel: (event: React.DragEvent, layer: Layer) => void;
+  readonly onDragStartLabel: (event: React.DragEvent, layer: ResolvedLayer) => void;
+  readonly onDragOverLabel: (event: React.DragEvent, layer: ResolvedLayer) => void;
+  readonly onDropLabel: (event: React.DragEvent, layer: ResolvedLayer) => void;
   readonly onDragEndLabel: () => void;
 }) {
   const { host, actions } = useEditor();
@@ -612,13 +612,13 @@ export const Timeline: React.FC = () => {
 
     return byLayer;
   }, [keyframedProps]);
-  const getVisibleKeyframeRows = (layer: Layer): KeyframedProp[] => {
+  const getVisibleKeyframeRows = (layer: ResolvedLayer): KeyframedProp[] => {
     const key = getEditorSelectionItemKey(layer.selectionItem);
     return collapsedLayers.has(key)
       ? []
       : (keyframedPropsByLayer.get(key) ?? []);
   };
-  const toggleKeyframeRows = useCallback((layer: Layer) => {
+  const toggleKeyframeRows = useCallback((layer: ResolvedLayer) => {
     const key = getEditorSelectionItemKey(layer.selectionItem);
     setCollapsedLayers((current) => {
       const next = new Set(current);
@@ -633,7 +633,7 @@ export const Timeline: React.FC = () => {
   }, []);
 
   const onDragStartLabel = useCallback(
-    (event: React.DragEvent, layer: Layer) => {
+    (event: React.DragEvent, layer: ResolvedLayer) => {
       if (!layer.source || !host) {
         event.preventDefault();
         return;
@@ -741,7 +741,7 @@ export const Timeline: React.FC = () => {
   );
 
   const onDragOverLabel = useCallback(
-    (event: React.DragEvent, layer: Layer) => {
+    (event: React.DragEvent, layer: ResolvedLayer) => {
       if (!reorderDrag || !layer.source) {
         return;
       }
@@ -799,7 +799,7 @@ export const Timeline: React.FC = () => {
   );
 
   const onDropLabel = useCallback(
-    (event: React.DragEvent, layer: Layer) => {
+    (event: React.DragEvent, layer: ResolvedLayer) => {
       if (
         !reorderDrag ||
         !layer.source ||
@@ -843,13 +843,13 @@ export const Timeline: React.FC = () => {
   );
 
   const onPointerDownBar = useCallback(
-    (event: React.PointerEvent, layer: Layer, mode: DragState["mode"]) => {
+    (event: React.PointerEvent, layer: ResolvedLayer, mode: DragState["mode"]) => {
       const node = getNodeReference(layer.selectionItem);
       const limits = host
         ? getEditorSequenceTimingLimits({
             track: layer.track,
-            tracks: host.controller.timeline.getSnapshot(),
-            sequences: host.controller.timeline.getSequences(),
+            tracks: host.controller.layers.getSnapshot(),
+            sequences: host.controller.layers.getSequences(),
             compositionDurationInFrames:
               mode === "move" ? Infinity : durationInFrames,
             movingSequenceIds: null,

@@ -65,9 +65,9 @@ For a panel to select like the canvas, pass the clicked item, the modifier keys 
 // @moduleResolution: bundler
 import React from 'react';
 import {getEditorSequenceNodePathInfo} from '@remotion/sdk';
-import type {EditorController, EditorSelectionItem, TimelineTrackData} from '@remotion/sdk';
+import type {EditorController, EditorSelectionItem, EditorLayer} from '@remotion/sdk';
 declare const controller: EditorController;
-declare const tracks: readonly TimelineTrackData[];
+declare const tracks: readonly EditorLayer[];
 // ---cut---
 const items: EditorSelectionItem[] = tracks.map((track) => ({
   type: 'sequence',

@@ -20,7 +20,7 @@ import {
 } from "@remotion/codemods";
 import type { InteractivitySchema } from "remotion";
 import type { ActionCore } from "../editor/use-editor-actions";
-import { getNodeReference, type Layer } from "./layers";
+import { getNodeReference, type ResolvedLayer } from "./layers";
 import { commitNodeChanges } from "./node-changes";
 
 export const createLayerActions = (core: ActionCore) => {
@@ -70,7 +70,7 @@ export const createLayerActions = (core: ActionCore) => {
       applyCodemod((project) =>
         duplicateNodesCodemod({ project, nodes: nodes.map(resolveNode) }),
       ),
-    splitLayersAtPlayhead: (layers: Layer[]) => {
+    splitLayersAtPlayhead: (layers: ResolvedLayer[]) => {
       const frame = currentFrame();
       const videoConfig = {
         width: ref.current.compositionWidth,
@@ -254,7 +254,7 @@ export const createLayerActions = (core: ActionCore) => {
         }),
       );
     },
-    previewLayerProps: (layer: Layer, values: Record<string, unknown>) => {
+    previewLayerProps: (layer: ResolvedLayer, values: Record<string, unknown>) => {
       const optimisticValues =
         ref.current.host?.sourceVersions.optimisticValues;
       if (!optimisticValues || layer.track.nodePathInfo === null) {
@@ -268,13 +268,13 @@ export const createLayerActions = (core: ActionCore) => {
         });
       }
     },
-    cancelLayerPreview: (layer: Layer) => {
+    cancelLayerPreview: (layer: ResolvedLayer) => {
       ref.current.host?.sourceVersions.optimisticValues.clear(
         layer.nodePathInfo,
       );
     },
     commitLayerProps: (
-      layer: Layer,
+      layer: ResolvedLayer,
       updates: SequencePropUpdate[],
       schema: InteractivitySchema | null,
     ) => {
@@ -349,7 +349,7 @@ export const createLayerActions = (core: ActionCore) => {
       addElementAtPlayhead(() =>
         createElement({ component: importName, importPath }),
       ),
-    selectLayer: (layer: Layer, interaction: EditorSelectionInteraction) => {
+    selectLayer: (layer: ResolvedLayer, interaction: EditorSelectionInteraction) => {
       const { host, layers } = ref.current;
       host?.controller.selection.select(
         layer.selectionItem,

@@ -18,11 +18,11 @@ import type {
   InteractivitySchemaField,
   VideoConfigValues,
 } from "remotion";
-import { getNodeReference, type Layer } from "../layers/layers";
+import { getNodeReference, type ResolvedLayer } from "../layers/layers";
 import { getLayerSchema, getVisibleFields } from "../inspector/schemas";
 
 export type KeyframedProp = {
-  layer: Layer;
+  layer: ResolvedLayer;
   key: string;
   field: InteractivitySchemaField;
   schema: InteractivitySchema;
@@ -48,7 +48,7 @@ export type EasingSelectionItem = Extract<
  * like the Remotion Studio does.
  */
 export const getKeyframedPropNodePathInfo = (
-  layer: Layer,
+  layer: ResolvedLayer,
   key: string,
 ): SequenceNodePathInfo => ({
   ...layer.nodePathInfo,
@@ -87,7 +87,7 @@ export const getKeyframedProps = ({
   project,
   videoConfig,
 }: {
-  layers: readonly Layer[];
+  layers: readonly ResolvedLayer[];
   project: CodemodProject;
   videoConfig: VideoConfigValues;
 }): KeyframedProp[] => {

@@ -1,6 +1,6 @@
 import type {TSequence} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
-import type {TimelineTrackData} from './get-timeline-sequence-sort-key';
+import type {EditorLayer} from './get-timeline-sequence-sort-key';
 
 type FrameRange = {from: number; end: number; source: number; rate: number};
 export type VolumeKeyframeRanges = () => readonly FrameRange[];
@@ -13,7 +13,7 @@ export const getTrackVolumeKeyframeRanges = (
 		: null;
 
 export const getVolumeKeyframeRanges = (
-	track: TimelineTrackData,
+	track: EditorLayer,
 	ancestors: readonly TSequence[],
 ): FrameRange[] => {
 	const media = track.sequence;

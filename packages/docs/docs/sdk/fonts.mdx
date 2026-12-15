@@ -32,13 +32,13 @@ No font file is downloaded for the list. A font is downloaded when it is preview
 
 ## Previewing a font
 
-The composition runs in the [preview document](/docs/sdk/adding-to-your-app#compile-the-project), a same-origin iframe, not in the page of the picker. Load the font into this document, then show it with an optimistic value:
+The composition runs in the [preview document](/docs/sdk/adding-to-your-app#compile-the-project), an iframe, not in the page of the picker. Load the font into this document, then show it with an optimistic value:
 
 ```ts twoslash title="preview-font.ts"
 // @moduleResolution: bundler
-import type {EditorController, TimelineTrackData} from '@remotion/sdk';
+import type {EditorController, EditorLayer} from '@remotion/sdk';
 declare const controller: EditorController;
-declare const track: TimelineTrackData;
+declare const track: EditorLayer;
 declare const iframe: HTMLIFrameElement;
 // ---cut---
 import {getAvailableFonts} from '@remotion/google-fonts';
@@ -79,9 +79,9 @@ Pass the font to [`updateNodeProps()`](/docs/codemods/update-node-props) with th
 ```ts twoslash title="save-font.ts"
 // @moduleResolution: bundler
 import type {CodemodProject} from '@remotion/codemods';
-import type {EditorController, TimelineTrackData} from '@remotion/sdk';
+import type {EditorController, EditorLayer} from '@remotion/sdk';
 declare const controller: EditorController;
-declare const track: TimelineTrackData;
+declare const track: EditorLayer;
 declare const getProject: () => CodemodProject;
 declare const commit: (project: CodemodProject) => Promise<void>;
 // ---cut---

@@ -161,7 +161,10 @@ async function internalRenderImagesOnWeb<
 		maskImageTimeoutInMilliseconds: delayRenderTimeoutInMilliseconds,
 	});
 
+	// Selected frames are sorted and unique. Keep sequential decoding for dense batches.
+	const frameSpan = frames[frames.length - 1] - frames[0] + 1;
 	using scaffold = createScaffold({
+		isSparseFrameRender: frameSpan > 2 * frames.length,
 		sampleRate: null,
 		width: resolved.width,
 		height: resolved.height,

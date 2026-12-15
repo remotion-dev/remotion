@@ -24,7 +24,7 @@ The ranges keep the layer inside:
 
 ```ts twoslash title="clamp-move.ts"
 // @moduleResolution: bundler
-import type {EditorController, EditorSequencePropStatusResolver, TimelineTrackData} from '@remotion/sdk';
+import type {EditorController, EditorSequencePropStatusResolver, EditorLayer} from '@remotion/sdk';
 declare const controller: EditorController;
 declare const getSequencePropStatuses: EditorSequencePropStatusResolver;
 declare const mediaDurations: Map<string, number>;
@@ -32,11 +32,11 @@ declare const mediaDurations: Map<string, number>;
 import {getEditorSequenceTimingLimits} from '@remotion/sdk';
 
 // `from` is the value that a drag asks for
-export const clampFrom = (track: TimelineTrackData, from: number, compositionDurationInFrames: number) => {
+export const clampFrom = (track: EditorLayer, from: number, compositionDurationInFrames: number) => {
   const limits = getEditorSequenceTimingLimits({
     track,
-    tracks: controller.timeline.getSnapshot(),
-    sequences: controller.timeline.getSequences(),
+    tracks: controller.layers.getSnapshot(),
+    sequences: controller.layers.getSequences(),
     compositionDurationInFrames,
     movingSequenceIds: null,
     getSequencePropStatuses,
@@ -58,15 +58,15 @@ An object with the following properties:
 
 ### track
 
-The `TimelineTrackData` of the layer from [`controller.timeline`](/docs/sdk/create-editor-controller#timeline).
+The `EditorLayer` of the layer from [`controller.layers`](/docs/sdk/create-editor-controller#layers).
 
 ### tracks
 
-All tracks of the timeline, as returned by `controller.timeline.getSnapshot()`.
+All tracks of the timeline, as returned by `controller.layers.getSnapshot()`.
 
 ### sequences
 
-The mounted sequences, as returned by [`controller.timeline.getSequences()`](/docs/sdk/create-editor-controller#timeline).
+The mounted sequences, as returned by [`controller.layers.getSequences()`](/docs/sdk/create-editor-controller#layers).
 
 ### compositionDurationInFrames
 

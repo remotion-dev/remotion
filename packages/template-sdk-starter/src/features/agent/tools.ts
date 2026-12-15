@@ -4,7 +4,7 @@ import {
 } from "@remotion/sdk";
 import type { SourceFileEdit } from "../project/source-files";
 import type { PlaybackStore } from "../playback/use-playback";
-import { getLayerLabel, type Layer } from "../layers/layers";
+import { getLayerLabel, type ResolvedLayer } from "../layers/layers";
 import type { EditorState } from "../editor/editor-store";
 import { isAllowedProjectPath, PROJECT_DIR } from "../project/project-paths";
 import type { PreviewHost } from "../preview/bridge";
@@ -31,7 +31,7 @@ export type AgentTool = {
 export type AgentToolContext = {
   host: PreviewHost | null;
   state: EditorState;
-  layers: Layer[];
+  layers: ResolvedLayer[];
   playback: PlaybackStore;
   entryPoint: string;
   writeOutside: (changes: readonly SourceFileEdit[]) => Promise<void>;
@@ -52,7 +52,7 @@ const json = (value: unknown): AgentToolResult => ({
 
 const toProjectPath = (file: string) => file.replace(/^\//, "");
 
-const describeLayer = (layer: Layer) => {
+const describeLayer = (layer: ResolvedLayer) => {
   const location = getEditorSequenceSourceLocation(layer.track);
   const { sequence, depth } = layer.track;
   return {

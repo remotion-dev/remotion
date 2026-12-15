@@ -4,7 +4,7 @@ import {AbsoluteFill} from 'remotion';
 
 const cell = 180;
 
-const box = (
+export const box = (
 	color: string,
 	extra: CSSProperties,
 	second = false,
@@ -18,13 +18,20 @@ const box = (
 	...extra,
 });
 
-const preserve3d: CSSProperties = {
+export const preserve3d: CSSProperties = {
 	position: 'absolute',
 	inset: 0,
 	transformStyle: 'preserve-3d',
 };
 
 const flat: CSSProperties = {position: 'absolute', inset: 0};
+
+const translucentPlanes = (
+	<>
+		<div style={box('rgba(0, 0, 255, 0.5)', {})} />
+		<div style={box('rgba(0, 128, 0, 0.5)', {}, true)} />
+	</>
+);
 
 const cube = (faces: [string, string][]) =>
 	faces.map(([color, transform]) => (
@@ -51,7 +58,76 @@ const cubeFaces: [string, string][] = [
 	['black', 'rotateX(-90deg) translateZ(50px)'],
 ];
 
+export const horizontalSplit = (depth: number) => (
+	<div style={preserve3d}>
+		<div
+			style={box('blue', {
+				transform: 'matrix3d(1,0,0,0,0,1,1,0,0,0,1,0,0,0,0,1)',
+			})}
+		/>
+		<div style={box('green', {transform: `translateZ(${depth}px)`})} />
+	</div>
+);
+
+const stripedPlane = (transform: string, left = 26, top = 42) => (
+	<div
+		style={{
+			position: 'absolute',
+			left,
+			top,
+			width: 128,
+			height: 96,
+			backgroundColor: 'navy',
+			transform,
+		}}
+	>
+		{Array.from({length: 8}, (_, i) => (
+			<div
+				key={i}
+				style={{
+					position: 'absolute',
+					left: i * 16,
+					top: 8,
+					width: 8,
+					height: 80,
+					backgroundColor: 'cyan',
+				}}
+			/>
+		))}
+	</div>
+);
+
 const axisAlignedScenes: Record<string, React.ReactNode> = {
+	'compressed planes stay visible along either axis': (
+		<div style={preserve3d}>
+			<div
+				style={box('red', {
+					width: 16384,
+					height: 32,
+					top: 80,
+					transformOrigin: '0 0',
+					transform: 'scale3d(0.0078125, 1, 0)',
+				})}
+			/>
+			<div
+				style={box('navy', {
+					width: 16384,
+					height: 32,
+					transformOrigin: '0 0',
+					transform: 'translateZ(1px) scaleX(0.0078125)',
+				})}
+			/>
+			<div
+				style={box('cyan', {
+					width: 16,
+					height: 16384,
+					left: 152,
+					transformOrigin: '0 0',
+					transform: 'translateZ(1px) scaleY(0.0078125)',
+				})}
+			/>
+		</div>
+	),
 	'nearer plane first in DOM': (
 		<div style={preserve3d}>
 			<div style={box('red', {transform: 'translateZ(20px)'})} />
@@ -64,10 +140,35 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 			<div style={box('blue', {transform: 'translateZ(-10px)'}, true)} />
 		</div>
 	),
+	'planes beyond the coplanar tolerance sort by depth': (
+		<div style={preserve3d}>
+			<div style={box('red', {transform: 'translateZ(0.051px)'})} />
+			<div style={box('blue', {transform: 'translateZ(0px)'}, true)} />
+		</div>
+	),
+	'nearly coplanar planes keep DOM order': (
+		<div style={preserve3d}>
+			<div style={box('red', {transform: 'translateZ(0.05px)'})} />
+			<div style={box('blue', {transform: 'translateZ(0px)'}, true)} />
+		</div>
+	),
 	'coplanar planes keep DOM order': (
 		<div style={preserve3d}>
 			<div style={box('red', {transform: 'translateZ(5px)'})} />
 			<div style={box('blue', {transform: 'translateZ(5px)'}, true)} />
+		</div>
+	),
+	'translucent planes blend as separate layers': (
+		<div style={preserve3d}>{translucentPlanes}</div>
+	),
+	'a boxless wrapper cannot establish a 3D context': (
+		<div style={{display: 'contents', transformStyle: 'preserve-3d'}}>
+			{translucentPlanes}
+		</div>
+	),
+	'a boxless wrapper passes through the 3D context': (
+		<div style={preserve3d}>
+			<div style={{display: 'contents'}}>{translucentPlanes}</div>
 		</div>
 	),
 	'parent seen from behind': (
@@ -82,6 +183,19 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 			<div style={box('blue', {translate: '0 0 1px'}, true)} />
 		</div>
 	),
+	'vertical split on a pixel boundary': (
+		<div style={preserve3d}>
+			<div
+				style={box('blue', {
+					transform: 'matrix3d(1,0,-1,0,0,1,0,0,0,0,1,0,0,0,0,1)',
+				})}
+			/>
+			<div style={box('green', {})} />
+		</div>
+	),
+	'horizontal split through pixel centers': horizontalSplit(0.5),
+	'horizontal split just past pixel centers': horizontalSplit(0.501),
+	'horizontal split beyond subpixel rounding': horizontalSplit(0.503),
 	'overflow flattens the context': (
 		<div style={{...preserve3d, overflow: 'hidden'}}>
 			<div style={box('red', {transform: 'translateZ(20px)'})} />
@@ -110,6 +224,82 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 			</div>
 		</div>
 	),
+	'opaque plane crossing a painted parent': (
+		<div style={{...preserve3d, backgroundColor: 'white'}}>
+			<div
+				style={box('blue', {
+					transform: 'matrix3d(1,0,0.02,0,0,1,0,0,0,0,1,0,0,0,0,1)',
+				})}
+			/>
+		</div>
+	),
+	'opaque plane crossing an earlier sibling': (
+		<div style={preserve3d}>
+			<div style={box('red', {})} />
+			<div
+				style={box('blue', {
+					transform: 'matrix3d(1,0,0,0,0,1,0.02,0,0,0,1,0,0,0,0,1)',
+				})}
+			/>
+		</div>
+	),
+	'opaque plane before a sibling in paint order': (
+		<div style={preserve3d}>
+			<div style={box('red', {zIndex: 1})} />
+			<div
+				style={box('blue', {
+					transform: 'matrix3d(1,0,0,0,0,1,0.02,0,0,0,1,0,0,0,0,1)',
+				})}
+			/>
+		</div>
+	),
+	'opaque plane crossing a transparent parent': (
+		<div style={preserve3d}>
+			<div
+				style={box('blue', {
+					transform: 'matrix3d(1,0,0.02,0,0,1,0,0,0,0,1,0,0,0,0,1)',
+				})}
+			/>
+		</div>
+	),
+	'opaque plane wholly above a painted parent': (
+		<div style={{...preserve3d, backgroundColor: 'white'}}>
+			<div
+				style={box('blue', {
+					transform: 'matrix3d(1,0,0.02,0,0,1,0,0,0,0,1,0,0,0,150,1)',
+				})}
+			/>
+		</div>
+	),
+	'translucent plane with depth increasing across its width': (
+		<div style={preserve3d}>
+			<div
+				style={box('rgba(0, 0, 255, 0.5)', {
+					transform: 'matrix3d(1,0,1,0,0,1,0,0,0,0,1,0,0,0,150,1)',
+				})}
+			/>
+		</div>
+	),
+	'partial edge on a wider translucent plane': (
+		<div style={preserve3d}>
+			<div
+				style={box('rgba(0, 0, 255, 0.5)', {
+					width: 128,
+					height: 128,
+					transform: 'matrix3d(1,0,0.3,0,0,1,0,0,0,0,1,0,0,0,150,1)',
+				})}
+			/>
+		</div>
+	),
+	'translucent plane with depth decreasing across its height': (
+		<div style={preserve3d}>
+			<div
+				style={box('rgba(0, 0, 255, 0.5)', {
+					transform: 'matrix3d(1,0,0,0,0,1,-0.02,0,0,0,1,0,0,0,150,1)',
+				})}
+			/>
+		</div>
+	),
 	'child behind its parent': (
 		<div style={preserve3d}>
 			<div style={{...box('red', {}), transformStyle: 'preserve-3d'}}>
@@ -130,6 +320,27 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 				/>
 			</div>
 			<div style={box('blue', {transform: 'translateZ(30px)'}, true)} />
+		</div>
+	),
+	'child shadow extends past the transformed plane': (
+		<div
+			style={{
+				position: 'absolute',
+				left: 8,
+				top: 58,
+				width: 64,
+				height: 64,
+				transform: 'translateZ(1px)',
+			}}
+		>
+			<div
+				style={{
+					position: 'absolute',
+					inset: 0,
+					backgroundColor: 'navy',
+					filter: 'drop-shadow(96px 0 0 red)',
+				}}
+			/>
 		</div>
 	),
 };
@@ -341,7 +552,10 @@ const rotatedScenes: Record<string, React.ReactNode> = {
 	),
 };
 
-const grid = (scenes: Record<string, React.ReactNode>, columns: number) => {
+export const grid = (
+	scenes: Record<string, React.ReactNode>,
+	columns: number,
+) => {
 	const entries = Object.entries(scenes);
 	return {
 		component: () => (
@@ -378,3 +592,61 @@ export const preserve3dRotated = {
 	...grid(rotatedScenes, 5),
 	id: 'preserve-3d-rotated',
 } as const;
+
+const croppedZooms = [1.1, 1.2, 1.3, 1.6].flatMap((zoom) =>
+	[true, false].map((perspective) => ({
+		id:
+			(perspective ? 'perspective-zoom-' : 'scale-zoom-') +
+			Math.round(zoom * 100),
+		width: 128,
+		height: 96,
+		durationInFrames: 1,
+		fps: 30,
+		component: () => (
+			<div
+				style={{
+					...preserve3d,
+					backgroundColor: 'white',
+					perspective: perspective ? 500 : undefined,
+				}}
+			>
+				{stripedPlane(
+					perspective
+						? `translateZ(${500 - 500 / zoom}px)`
+						: `translateZ(1px) scale(${zoom})`,
+					0,
+					0,
+				)}
+			</div>
+		),
+	})),
+);
+
+// Adding these planes to the main grid changes how software Chromium
+// composites other scenes in the native reference.
+export const viewportZooms = [
+	{
+		...grid(
+			{
+				'fractional zoom keeps stripe edges sharp': (
+					<div style={preserve3d}>
+						{stripedPlane('translateZ(1px) scale(1.25)')}
+					</div>
+				),
+				'perspective produces the same 1.25x zoom': (
+					<div style={{...preserve3d, perspective: 500}}>
+						{stripedPlane('translateZ(100px)')}
+					</div>
+				),
+				'perspective keeps stripes sharp across a rounded CSS matrix': (
+					<div style={{...preserve3d, perspective: 500}}>
+						{stripedPlane('translateZ(55.5555555556px)')}
+					</div>
+				),
+			},
+			3,
+		),
+		id: 'preserve-3d-fractional-zoom',
+	},
+	...croppedZooms,
+];
