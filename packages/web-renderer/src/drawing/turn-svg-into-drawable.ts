@@ -75,7 +75,7 @@ const drawableBySvg = new WeakMap<
 
 export const turnSvgIntoDrawable = (
 	svg: SVGSVGElement,
-	fontSources: Iterable<SVGElement | HTMLDivElement> | null,
+	fontSources: Parameters<typeof getEmbeddedFontStyleForSvg>[1],
 ) => {
 	const {fill, color, width, height, opacity} = getComputedStyle(svg);
 	const textElements = getSvgTextElements(svg);
