@@ -1,6 +1,7 @@
 import type {Caption} from '@remotion/captions';
 import React, {useCallback, useEffect, useMemo, useRef} from 'react';
 import {
+	getDividerColor,
 	BACKGROUND,
 	BLUE,
 	LIGHT_TEXT,
@@ -30,7 +31,7 @@ const list: React.CSSProperties = {
 const row: React.CSSProperties = {
 	alignItems: 'center',
 	backgroundColor: 'var(--remotion-active-caption-background, transparent)',
-	borderBottom: `1px solid ${LINE_COLOR}`,
+	borderBottom: `1px solid ${getDividerColor(LINE_COLOR)}`,
 	display: 'grid',
 	gap: 8,
 	gridTemplateColumns: '100px minmax(0, 1fr) 24px',

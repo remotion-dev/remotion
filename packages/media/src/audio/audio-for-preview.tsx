@@ -25,6 +25,7 @@ import {
 import type {MediaRequestInit} from '../request-init';
 import {useCommonEffects} from '../use-common-effects';
 import {useMediaPlayerMuted} from '../use-media-player-muted';
+import {useValidateConstantMediaProps} from '../use-validate-constant-media-props';
 import type {FallbackHtml5AudioProps} from './props';
 
 const {
@@ -159,7 +160,8 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 			: 1);
 	const initialToneFrequencyRef = useRef(effectiveToneFrequency);
 	const sequenceDurationInFrames =
-		videoConfig.durationInFrames / sequencePlaybackRate;
+		(parentSequence?.localFrameEnd ?? videoConfig.durationInFrames) /
+		sequencePlaybackRate;
 	const currentTime = frame / sequencePlaybackRate / videoConfig.fps;
 
 	const currentTimeRef = useRef(currentTime);
@@ -525,6 +527,16 @@ export const AudioForPreview: React.FC<InnerAudioProps> = ({
 	const frame = useCurrentFrame();
 	const videoConfig = useVideoConfig();
 	const currentTime = frame / videoConfig.fps;
+	useValidateConstantMediaProps({
+		component: 'Audio',
+		src,
+		props: {
+			playbackRate,
+			toneFrequency: toneFrequency ?? 1,
+			preservePitch,
+			loopVolumeCurveBehavior: loopVolumeCurveBehavior ?? 'repeat',
+		},
+	});
 
 	const showShow = useMemo(() => {
 		return (

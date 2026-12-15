@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals, getEditorKeyframes} from '@remotion/sdk';
 import {
 	canMoveKeyframesWithoutCollisions,
 	moveKeyframesInPropStatus,
@@ -32,7 +32,6 @@ import {
 	type SchemaFieldInfo,
 } from '../../helpers/timeline-layout';
 import {useRuntimeValues} from '../../helpers/use-runtime-values';
-import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
 import {InputDragger} from '../NewComposition/InputDragger';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {useDeleteKeyframes} from '../Timeline/call-delete-keyframe';
@@ -40,7 +39,6 @@ import {callMoveKeyframes} from '../Timeline/call-move-keyframe';
 import {finishKeyframePreview} from '../Timeline/finish-keyframe-preview';
 import {
 	getKeyframeDisplayOffset,
-	getKeyframePlaybackRate,
 	getKeyframeSourceFrame,
 } from '../Timeline/get-timeline-keyframes';
 import {parseKeyframeFieldFromNodePath} from '../Timeline/parse-keyframe-field-from-node-path';
@@ -53,6 +51,8 @@ import {
 } from '../Timeline/TimelineSelection';
 import {TimelineSequenceKeyframedValue} from '../Timeline/TimelineSequencePropItem';
 import {useSequencePropPreview} from '../Timeline/use-sequence-prop-preview';
+import {getTrackVolumeKeyframeRanges} from '../Timeline/volume-callback-keyframes';
+import {getStudioSequencePropStatus} from '../Timeline/volume-callback-keyframes';
 import {
 	InspectorBackAction,
 	InspectorDetailRow,
@@ -62,17 +62,17 @@ import {
 } from './common';
 import {clampInspectorKeyframeDisplayFrame} from './keyframe-inspector-frame';
 import {KeyframeEasingNavigator} from './KeyframeEasingNavigator';
+import {SelectedInspectorBody} from './SelectedInspectorBody';
 import {SequenceInspectorSections} from './SequenceInspectorHeader';
 import {
 	detailsBeforeInlineAction,
 	detailsWithInlineAction,
 	keyframeEditorRow,
 	keyframeEditorValue,
-	selectedContainer,
 } from './styles';
 import {useTrackForSelection} from './use-track-for-selection';
 
-const {canEditKeyframeEasing} = CanvasInternals;
+const {canEditKeyframeEasing} = EditorInternals;
 
 type KeyframeEditorDetails =
 	| {
@@ -214,10 +214,12 @@ export const KeyframeInspector: React.FC<{
 				sequenceFields?.find(
 					(candidate) => candidate.key === keyframeField.fieldKey,
 				) ?? null;
-			const sequencePropStatus =
-				Internals.getPropStatusesCtx(propStatuses, nodePath)?.[
-					keyframeField.fieldKey
-				] ?? null;
+			const sequencePropStatus = getStudioSequencePropStatus(
+				propStatuses,
+				nodePath,
+				keyframeField.fieldKey,
+				getTrackVolumeKeyframeRanges(track.sequence),
+			);
 
 			if (!sequenceField || sequencePropStatus?.status !== 'keyframed') {
 				return null;
@@ -400,7 +402,11 @@ export const KeyframeInspector: React.FC<{
 				keyframePlaybackRate: details.keyframePlaybackRate,
 				propStatus: details.propStatus,
 			});
-			if (displayFrame === selection.frame || toFrame === details.sourceFrame) {
+			if (
+				!Number.isFinite(toFrame) ||
+				displayFrame === selection.frame ||
+				toFrame === details.sourceFrame
+			) {
 				cancelFrameEdit();
 				return;
 			}
@@ -440,7 +446,11 @@ export const KeyframeInspector: React.FC<{
 				keyframePlaybackRate: details.keyframePlaybackRate,
 				propStatus: details.propStatus,
 			});
-			if (displayFrame === selection.frame || toFrame === details.sourceFrame) {
+			if (
+				!Number.isFinite(toFrame) ||
+				displayFrame === selection.frame ||
+				toFrame === details.sourceFrame
+			) {
 				cancelFrameEdit();
 				return;
 			}
@@ -591,7 +601,7 @@ export const KeyframeInspector: React.FC<{
 	}
 
 	return (
-		<div style={selectedContainer} className={VERTICAL_SCROLLBAR_CLASSNAME}>
+		<SelectedInspectorBody>
 			<SequenceInspectorSections track={track} selection={null} />
 			<InspectorBackAction
 				disabled={parentSelection === null}
@@ -606,16 +616,13 @@ export const KeyframeInspector: React.FC<{
 					field: details.field.fieldSchema,
 					propStatus: details.propStatus,
 				})}
-				keyframes={details.propStatus.keyframes.map((keyframe) => ({
-					...keyframe,
-					frame:
-						keyframe.frame /
-							getKeyframePlaybackRate(
-								details.propStatus,
-								details.keyframePlaybackRate,
-							) +
-						details.keyframeDisplayOffset,
-				}))}
+				keyframes={getEditorKeyframes({
+					track: {
+						keyframeDisplayOffset: track.keyframeDisplayOffset,
+						keyframePlaybackRate: details.keyframePlaybackRate,
+					},
+					propStatus: details.propStatus,
+				})}
 				nodePathInfo={selection.nodePathInfo}
 			/>
 			<div style={detailsWithInlineAction}>
@@ -675,6 +682,6 @@ export const KeyframeInspector: React.FC<{
 					</InspectorQuickAction>
 				</InspectorQuickActionsSection>
 			</div>
-		</div>
+		</SelectedInspectorBody>
 	);
 };

@@ -1,5 +1,5 @@
 import {PlayerInternals} from '@remotion/player';
-import {CanvasInternals, type CanvasOutlineNudgeDirection} from '@remotion/sdk';
+import {EditorInternals, type CanvasOutlineNudgeDirection} from '@remotion/sdk';
 import type React from 'react';
 import {useCallback, useContext, useEffect, useRef} from 'react';
 import {Internals} from 'remotion';
@@ -26,7 +26,7 @@ const {
 	getCanvasOutlineNudgeDirection,
 	getCanvasOutlineTranslateDragChanges,
 	getCanvasOutlineTranslateDragStates,
-} = CanvasInternals;
+} = EditorInternals;
 
 export const SelectedOutlineKeyboardControls: React.FC<{
 	readonly getSelection: () => SelectedOutlineSelection;

@@ -22,10 +22,12 @@ const legacyAgentDocRedirects = new Map([
 	['/docs/ai/plugins', '/docs/agents/plugins'],
 	['/docs/ai/claude-code-plugin', '/docs/agents/claude-code-plugin'],
 	['/docs/ai/codex-plugin', '/docs/agents/codex-plugin'],
-	['/docs/ai/cursor-plugin', '/docs/agents/cursor-plugin'],
+	['/docs/ai/cursor-plugin', '/docs/agents/grok-build-plugin'],
+	['/docs/agents/cursor-plugin', '/docs/agents/grok-build-plugin'],
 	['/docs/ai/github-copilot-plugin', '/docs/agents/github-copilot-plugin'],
 	['/docs/ai/kimi-code-plugin', '/docs/agents/kimi-code-plugin'],
-	['/docs/ai/mcp', '/docs/agents/mcp'],
+	['/docs/ai/mcp', '/docs/license/mcp'],
+	['/docs/agents/mcp', '/docs/license/mcp'],
 	['/docs/ai/webmcp', '/docs/agents/webmcp'],
 ]);
 
@@ -184,7 +186,7 @@ export default async function middleware(request: Request) {
 	}
 
 	const legacyAgentPath = pathname.match(
-		/^(\/docs\/ai(?:\/[a-z-]+)?)(\.md)?\/?$/,
+		/^(\/docs\/(?:ai|agents)(?:\/[a-z-]+)?)(\.md)?\/?$/,
 	);
 	if (legacyAgentPath) {
 		const [, legacyPath, extension = ''] = legacyAgentPath;

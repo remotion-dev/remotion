@@ -167,6 +167,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	useHtmlInCanvas,
 	pixelDensity,
 	sampleRate,
+	isSparseFrameRender,
 }: {
 	width: number;
 	height: number;
@@ -188,6 +189,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	useHtmlInCanvas: boolean;
 	pixelDensity: number;
 	sampleRate: number | null;
+	isSparseFrameRender: boolean;
 }): {
 	delayRenderScope: DelayRenderScope;
 	div: HTMLDivElement;
@@ -237,7 +239,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	document.body.appendChild(wrapper);
 
 	const htmlInCanvasContext = useHtmlInCanvas
-		? setupHtmlInCanvas({wrapper, div, width, height})
+		? setupHtmlInCanvas({wrapper, div, width, height, pixelDensity})
 		: null;
 	const updateFallbackScaffoldVisibility = () => {
 		if (htmlInCanvasContext) {
@@ -276,7 +278,8 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	const collectAssets = createRef<{
 		collectAssets: () => TRenderAsset[];
 	}>();
-	const renderResourceManager = Internals.makeRenderResourceManager();
+	const renderResourceManager =
+		Internals.makeRenderResourceManager(isSparseFrameRender);
 
 	renderScaffold(root, {
 		current: (

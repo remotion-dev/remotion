@@ -38,6 +38,7 @@ import {ProResDecoderNotEnabledError} from '../prores-error';
 import type {MediaRequestInit} from '../request-init';
 import {useCommonEffects} from '../use-common-effects';
 import {useMediaPlayerMuted} from '../use-media-player-muted';
+import {useValidateConstantMediaProps} from '../use-validate-constant-media-props';
 import type {
 	FallbackOffthreadVideoProps,
 	MaxCanvasSinkFrameSize,
@@ -326,7 +327,6 @@ const VideoForPreviewAssertedShowing: React.FC<
 	const effectChainState = useEffectChainState(effectsOutputSize);
 
 	const effectsRef = useRef(effects);
-	effectsRef.current = effects;
 
 	const onErrorRef = useRef(onError);
 	onErrorRef.current = onError;
@@ -356,10 +356,12 @@ const VideoForPreviewAssertedShowing: React.FC<
 			? globalPlaybackRate
 			: 1);
 	const sequenceDurationInFrames =
-		videoConfig.durationInFrames / sequencePlaybackRate;
+		(parentSequence?.localFrameEnd ?? videoConfig.durationInFrames) /
+		sequencePlaybackRate;
 	const currentTime = frame / sequencePlaybackRate / videoConfig.fps;
 
-	const {seek} = useContext(Internals.SetTimelineContext);
+	const {seek, frameRef} = useContext(Internals.SetTimelineContext);
+	const timelineFrame = frameRef.current[videoConfig.id];
 	const timelineRevisionRef = useRef<number | null>(null);
 	timelineRevisionRef.current = seek?.revision.current ?? null;
 	const currentTimeRef = useRef(currentTime);
@@ -861,10 +863,27 @@ const VideoForPreviewAssertedShowing: React.FC<
 	}, [onVideoFrame, onCanvasUpdated, mediaPlayerReady]);
 
 	const lastEffectsTime = useRef(currentTime);
+	const lastTimelineFrame = useRef(timelineFrame);
+	const lastChangeWasEffectEdit = useRef(false);
 	useLayoutEffect(() => {
 		const timeChanged = lastEffectsTime.current !== currentTime;
+		const playheadMoved =
+			timeChanged || lastTimelineFrame.current !== timelineFrame;
+		lastTimelineFrame.current = timelineFrame;
 		lastEffectsTime.current = currentTime;
 		const mediaPlayer = mediaPlayerRef.current;
+		if (effectsRef.current !== effects) {
+			// A seek can pick up a paused edit before its queued redraw starts.
+			// Classify it by the commit that requested it, not the queue entry.
+			effectsRef.current = effects;
+			mediaPlayer?.videoIteratorManager?.cancelStaleEffect(
+				!playheadMoved || lastChangeWasEffectEdit.current,
+			);
+			lastChangeWasEffectEdit.current = !playheadMoved;
+		} else if (playheadMoved) {
+			lastChangeWasEffectEdit.current = false;
+		}
+
 		if (!mediaPlayer || !mediaPlayerReady || timeChanged) {
 			return;
 		}
@@ -874,6 +893,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 		});
 	}, [
 		currentTime,
+		timelineFrame,
 		effects,
 		effectsOutputSize?.width,
 		effectsOutputSize?.height,
@@ -1011,6 +1031,16 @@ export const VideoForPreview: React.FC<
 	const frame = useCurrentFrame();
 	const videoConfig = useVideoConfig();
 	const currentTime = frame / videoConfig.fps;
+	useValidateConstantMediaProps({
+		component: 'Video',
+		src: props.src,
+		props: {
+			playbackRate: props.playbackRate,
+			toneFrequency: props.toneFrequency,
+			preservePitch: props.preservePitch,
+			loopVolumeCurveBehavior: props.loopVolumeCurveBehavior,
+		},
+	});
 
 	const mediaTime = useMemo(
 		() =>

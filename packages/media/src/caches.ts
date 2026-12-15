@@ -9,8 +9,10 @@ import {makeKeyframeManager} from './video-extraction/keyframe-manager';
 // Frames can be out of order, but we don't expect them to be more than 0.2 seconds out of order
 export const getSafeWindowOfMonotonicity = (fps: number) => (0.2 * 30) / fps;
 
-export const makeMediaCache = () => {
+export const makeMediaCache = (isSparseFrameRender: boolean) => {
 	let offlineWaits = 0;
+	const mountedSources = new Map<string, number>();
+	const changedSources = new Set<string>();
 	const renderHandles = new Set<{
 		scope: DelayRenderScope;
 		handle: number;
@@ -74,7 +76,47 @@ export const makeMediaCache = () => {
 	let disposed = false;
 
 	return {
+		isSparseFrameRender,
 		sinkManager,
+		mountSource: (src: string) => {
+			const previous = mountedSources.get(src) ?? 0;
+			mountedSources.set(src, previous + 1);
+			if (previous === 0) {
+				changedSources.add(src);
+				sinkManager.setSourceMounted(src, true);
+			}
+
+			return () => {
+				const remaining = mountedSources.get(src)! - 1;
+				if (remaining > 0) {
+					mountedSources.set(src, remaining);
+				} else {
+					mountedSources.delete(src);
+					changedSources.add(src);
+				}
+			};
+		},
+		setSourceMountedByRenderTabs: (src: string, mounted: boolean) => {
+			sinkManager.setSourceMounted(src, mounted || mountedSources.has(src));
+		},
+		flushMountedSources: () => {
+			for (const src of changedSources) {
+				sinkManager.setSourceMounted(src, mountedSources.has(src));
+			}
+
+			changedSources.clear();
+		},
+		takeMountedSources: () => {
+			if (changedSources.size === 0) {
+				return null;
+			}
+
+			const released = Array.from(changedSources).filter(
+				(src) => !mountedSources.has(src),
+			);
+			changedSources.clear();
+			return {mounted: Array.from(mountedSources.keys()), released};
+		},
 		trackRenderHandle: (scope: DelayRenderScope, handle: number) => {
 			const entry = {
 				scope,
@@ -125,30 +167,46 @@ export const makeMediaCache = () => {
 
 export type MediaCache = ReturnType<typeof makeMediaCache>;
 
-export const globalMediaCache = makeMediaCache();
+export const globalMediaCache = makeMediaCache(false);
 export const {keyframeManager, audioManager, getTotalCacheStats} =
 	globalMediaCache;
 
-export const useRenderMediaCache = (logLevel: LogLevel): MediaCache => {
+export const useRenderMediaCache = (
+	logLevel: LogLevel,
+	src: string,
+): MediaCache => {
 	const renderResourceManager = React.useContext(
 		Internals.RenderResourceManagerContext,
 	);
 
-	if (renderResourceManager === null) {
-		return globalMediaCache;
-	}
+	const cache =
+		renderResourceManager?.getOrCreateResource({
+			key: '@remotion/media/cache',
+			create: () => {
+				const resource = makeMediaCache(
+					renderResourceManager.isSparseFrameRender,
+				);
 
-	return renderResourceManager.getOrCreateResource({
-		key: '@remotion/media/cache',
-		create: () => {
-			const resource = makeMediaCache();
+				return {
+					resource,
+					onFrameCommit: resource.flushMountedSources,
+					dispose: () => resource.dispose(logLevel),
+				};
+			},
+		}) ?? globalMediaCache;
+	React.useLayoutEffect(() => {
+		if (cache === globalMediaCache) {
+			const mediaSources = window.remotion_renderMediaSources;
+			if (!mediaSources) {
+				return;
+			}
 
-			return {
-				resource,
-				dispose: () => resource.dispose(logLevel),
-			};
-		},
-	});
+			mediaSources.claimSource(src);
+		}
+
+		return cache.mountSource(src);
+	}, [cache, src]);
+	return cache;
 };
 
 export {getMaxVideoCacheSize};

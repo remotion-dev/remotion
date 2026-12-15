@@ -15,7 +15,7 @@ export const SpeakerResizeDragCaptureComposition = () => {
 			}}
 		>
 			<Video
-				src="https://remotion.media/chatgpt-promo/captures/reposition-speaker-38f010236f1d.mp4"
+				src="https://remotion.media/chatgpt-promo/graded/reposition-speaker-8d5d9ac44c61.mp4"
 				durationInFrames={366}
 				style={{
 					position: 'absolute',

@@ -1,12 +1,9 @@
 import {useContext, useMemo} from 'react';
-import {SidebarContext} from '../state/sidebar';
+import {SIDEBAR_RESPONSIVE_BREAKPOINTS, SidebarContext} from '../state/sidebar';
 import {useMobileLayout} from './mobile-layout';
 import {useBreakpoint} from './use-breakpoint';
 
-export const SIDEBAR_RESPONSIVE_BREAKPOINTS = {
-	left: 1000,
-	right: 800,
-};
+export {SIDEBAR_RESPONSIVE_BREAKPOINTS} from '../state/sidebar';
 
 export const useResponsiveSidebarStatus = (
 	side: 'left' | 'right',

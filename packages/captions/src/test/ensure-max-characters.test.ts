@@ -152,3 +152,44 @@ test('Preserves a forced page break on the final split word', () => {
 		],
 	});
 });
+
+test('Counts grapheme clusters, not UTF-16 code units (Bengali)', () => {
+	// "বাংলাদেশ" is 8 UTF-16 code units but 4 grapheme clusters,
+	// "আমি" is 3 code units but 2 graphemes. With the leading space
+	// splitWords adds per word, the line is (1 + 4) + (1 + 2) = 8
+	// perceived characters, so it fits in maxCharsPerLine: 8 as one
+	// segment. Counting text.length would give 13 and split it.
+	const caption: Caption = {
+		text: 'বাংলাদেশ আমি',
+		startMs: 0,
+		endMs: 1000,
+		timestampMs: 500,
+		confidence: 1,
+	};
+
+	const {segments} = ensureMaxCharactersPerLine({
+		captions: [caption],
+		maxCharsPerLine: 8,
+	});
+
+	expect(segments).toHaveLength(1);
+	expect(segments[0].map((word) => word.text)).toEqual([' বাংলাদেশ', ' আমি']);
+});
+
+test('Counts emoji sequences as one character', () => {
+	// The family emoji is 11 UTF-16 code units but 1 grapheme cluster.
+	const caption: Caption = {
+		text: '👨‍👩‍👧‍👦 family',
+		startMs: 0,
+		endMs: 1000,
+		timestampMs: 500,
+		confidence: 1,
+	};
+
+	const {segments} = ensureMaxCharactersPerLine({
+		captions: [caption],
+		maxCharsPerLine: 9,
+	});
+
+	expect(segments).toHaveLength(1);
+});

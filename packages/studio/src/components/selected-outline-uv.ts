@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import type {
 	CanUpdateSequencePropStatusKeyframed,
 	CanUpdateSequencePropStatusStatic,
@@ -29,7 +29,7 @@ import {
 export const {
 	getCanvasOutlinePoint: getUvHandlePosition,
 	getCanvasOutlineUv: getUvCoordinateForPoint,
-}: typeof CanvasInternals = CanvasInternals;
+}: typeof EditorInternals = EditorInternals;
 
 export const getEffectUvOutline = (
 	outline: SelectedOutline,
@@ -43,7 +43,7 @@ export const getEffectUvOutline = (
 	const {contentRect, width, height} = geometry;
 	return {
 		...outline,
-		points: CanvasInternals.cropCanvasOutlinePoints(points, {
+		points: EditorInternals.cropCanvasOutlinePoints(points, {
 			left: contentRect.x / width,
 			top: contentRect.y / height,
 			right: 1 - (contentRect.x + contentRect.width) / width,

@@ -550,6 +550,7 @@ test.describe('effect keyframes', () => {
 		assert(keyframe.data.canUpdate);
 		expect(keyframe.data.props.phase).toEqual({
 			status: 'keyframed',
+			keyframeSyntax: 'expression',
 			interpolationFunction: 'interpolate',
 			keyframes: [{frame: 30, value: 90}],
 			easing: [],

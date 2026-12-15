@@ -106,6 +106,7 @@ export const addKeyframeToPropStatus = ({
 
 		return {
 			status: 'keyframed',
+			keyframeSyntax: 'expression',
 			keyframeDisplayOffsetAdjustment: status.keyframeDisplayOffsetAdjustment,
 			...(status.keyframePlaybackRateAdjustment === undefined
 				? {}

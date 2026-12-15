@@ -29,7 +29,7 @@ const installTestWindow = (editorName: string | null) => {
 };
 
 test('prefers the running editor when one is detected', () => {
-	installTestWindow('Cursor Editor');
+	installTestWindow('Grok Build Editor');
 
 	expect(
 		getPreferredEditorId({
@@ -37,7 +37,7 @@ test('prefers the running editor when one is detected', () => {
 			runningEditors: null,
 			installedEditors: [
 				{id: 'zed', name: 'Zed', nameWithType: 'Zed'},
-				{id: 'cursor', name: 'Cursor', nameWithType: 'Cursor Editor'},
+				{id: 'cursor', name: 'Grok Build', nameWithType: 'Grok Build Editor'},
 			],
 		}),
 	).toBe('cursor');
@@ -52,7 +52,7 @@ test('falls back if the detected editor is not in the installed list', () => {
 			runningEditors: null,
 			installedEditors: [
 				{id: 'zed', name: 'Zed', nameWithType: 'Zed'},
-				{id: 'cursor', name: 'Cursor', nameWithType: 'Cursor Editor'},
+				{id: 'cursor', name: 'Grok Build', nameWithType: 'Grok Build Editor'},
 			],
 		}),
 	).toBe('zed');
@@ -67,7 +67,7 @@ test('prefers the configured default editor before the detected editor', () => {
 			runningEditors: null,
 			installedEditors: [
 				{id: 'zed', name: 'Zed', nameWithType: 'Zed'},
-				{id: 'cursor', name: 'Cursor', nameWithType: 'Cursor Editor'},
+				{id: 'cursor', name: 'Grok Build', nameWithType: 'Grok Build Editor'},
 			],
 		}),
 	).toBe('cursor');
@@ -92,7 +92,7 @@ test('requires a preview server connection', () => {
 	expect(canOpenInEditor(true)).toBe(true);
 });
 
-test('falls back to Zed, VS Code, Cursor, then alphabetical order', () => {
+test('falls back to Zed, VS Code, Grok Build, then alphabetical order', () => {
 	installTestWindow(null);
 
 	expect(
@@ -100,7 +100,7 @@ test('falls back to Zed, VS Code, Cursor, then alphabetical order', () => {
 			defaultEditor: null,
 			runningEditors: null,
 			installedEditors: [
-				{id: 'cursor', name: 'Cursor', nameWithType: 'Cursor Editor'},
+				{id: 'cursor', name: 'Grok Build', nameWithType: 'Grok Build Editor'},
 				{id: 'vscode', name: 'Code', nameWithType: 'Code'},
 				{id: 'zed', name: 'Zed', nameWithType: 'Zed'},
 			],
@@ -112,7 +112,7 @@ test('falls back to Zed, VS Code, Cursor, then alphabetical order', () => {
 			defaultEditor: null,
 			runningEditors: null,
 			installedEditors: [
-				{id: 'cursor', name: 'Cursor', nameWithType: 'Cursor Editor'},
+				{id: 'cursor', name: 'Grok Build', nameWithType: 'Grok Build Editor'},
 				{id: 'vscode', name: 'Code', nameWithType: 'Code'},
 			],
 		}),

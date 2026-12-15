@@ -93,12 +93,13 @@ test('preview iterator does not trust reported duration without a next timestamp
 	try {
 		const result = await iterator.tryToSatisfySeek(1.5, {
 			onWait: () => undefined,
-			pendingFrameBehavior: 'restart-iterator',
+			pendingFrameBehavior: () => Promise.resolve(false),
 			shouldContinue: () => true,
 		});
 
-		expect(result.type).toBe('not-satisfied');
-		expect(pendingWaits).toBe(0);
+		expect(result.type).toBe('satisfied');
+		expect(result.type === 'satisfied' && result.frame.timestamp).toBe(1);
+		expect(pendingWaits).toBe(1);
 	} finally {
 		iterator.destroy();
 	}
@@ -109,6 +110,7 @@ test('preview iterator waits through high-FPS frames for a sequential timeline s
 	const timelineFps = 30;
 	let frameIndex = 0;
 	let pendingWaits = 0;
+	let keyframeLookups = 0;
 
 	const iterator = await createVideoIterator(0, {
 		makeIteratorOrUsePrewarmed: () => {
@@ -140,7 +142,10 @@ test('preview iterator waits through high-FPS frames for a sequential timeline s
 	try {
 		const result = await iterator.tryToSatisfySeek(1 / timelineFps, {
 			onWait: () => undefined,
-			pendingFrameBehavior: 'wait',
+			pendingFrameBehavior: () => {
+				keyframeLookups++;
+				return Promise.resolve(true);
+			},
 			shouldContinue: () => true,
 		});
 
@@ -150,6 +155,7 @@ test('preview iterator waits through high-FPS frames for a sequential timeline s
 
 		expect(result.frame.timestamp).toBe(8 / sourceFps);
 		expect(pendingWaits).toBe(9);
+		expect(keyframeLookups).toBe(1);
 	} finally {
 		iterator.destroy();
 	}

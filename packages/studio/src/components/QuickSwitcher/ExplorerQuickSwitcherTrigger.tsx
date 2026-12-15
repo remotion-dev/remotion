@@ -1,54 +1,14 @@
-import React, {useCallback, useContext} from 'react';
-import {
-	BLACK_HEX,
-	LIGHT_TEXT,
-	WHITE,
-	WHITE_ALPHA_06,
-} from '../../helpers/colors';
-import {
-	FOCUS_VISIBLE_ONLY_CLASS_NAME,
-	HOVERABLE_CLASS_NAME,
-	hoverableStyle,
-} from '../../helpers/hoverable';
-import {areKeyboardShortcutsDisabled} from '../../helpers/use-keybinding';
-import {useKeyboardShortcutLabel} from '../../helpers/use-keyboard-shortcut-label';
+import React, {useCallback} from 'react';
+import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../../helpers/hoverable';
+import {getStudioExperimentalNewLayout} from '../../helpers/studio-runtime-config';
 import {EllipsisIcon} from '../../icons/ellipsis';
-import {SetSelectedModalContext} from '../../state/modals';
 import {ActionTooltip} from '../ActionTooltip';
+import {ExplorerPanelHeader} from '../ExplorerPanelHeader';
+import type {ExplorerSidebarPanel} from '../ExplorerPanelRef';
 import type {RenderInlineAction} from '../InlineAction';
 import {InlineDropdown} from '../InlineDropdown';
-import {KeyboardShortcutLabel} from '../KeyboardShortcutLabel';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
-import type {QuickSwitcherMode} from './NoResults';
-
-const quickSwitcherArea: React.CSSProperties = {
-	padding: '4px 4px 4px 8px',
-	borderBottom: `1px solid ${BLACK_HEX}`,
-	display: 'flex',
-	alignItems: 'center',
-	gap: 4,
-};
-
-const quickSwitcherTrigger: React.CSSProperties = {
-	borderRadius: 4,
-	padding: '4px 10px 4px 12px',
-	fontSize: 12,
-	cursor: 'default',
-	display: 'flex',
-	alignItems: 'center',
-	justifyContent: 'space-between',
-	border: 'none',
-	flex: 1,
-	appearance: 'none',
-	userSelect: 'none',
-	WebkitUserSelect: 'none',
-	...hoverableStyle({
-		idleBackground: WHITE_ALPHA_06,
-		hoverBackground: WHITE_ALPHA_06,
-		idleColor: LIGHT_TEXT,
-		hoverColor: WHITE,
-	}),
-};
+import {QuickSwitcherButton} from './QuickSwitcherButton';
 
 const ellipsisSvgProps: React.SVGProps<SVGSVGElement> = {
 	style: {
@@ -56,54 +16,22 @@ const ellipsisSvgProps: React.SVGProps<SVGSVGElement> = {
 	},
 };
 
-const shortcutLabel: React.CSSProperties = {
-	fontSize: 11,
-	opacity: 'var(--remotion-studio-explorer-shortcut-opacity)',
-};
-
 export const ExplorerQuickSwitcherTrigger: React.FC<{
-	readonly mode: QuickSwitcherMode;
-	readonly showShortcut: boolean;
-	readonly tabIndex: number;
+	readonly mode: ExplorerSidebarPanel;
 	readonly getActions: () => ComboboxValue[];
-}> = ({mode, showShortcut, tabIndex, getActions}) => {
-	const {setSelectedModal} = useContext(SetSelectedModalContext);
-
-	const openQuickSwitcher = useCallback(() => {
-		setSelectedModal({
-			type: 'quick-switcher',
-			mode,
-			invocationTimestamp: Date.now(),
-			assetSelection: null,
-			compositionSelection: null,
-		});
-	}, [mode, setSelectedModal]);
+}> = ({mode, getActions}) => {
+	const experimentalLayout = getStudioExperimentalNewLayout();
 	const renderMoreActions: RenderInlineAction = useCallback((color) => {
 		return <EllipsisIcon svgProps={ellipsisSvgProps} fill={color} />;
 	}, []);
 	const moreActionsTitle =
 		mode === 'assets' ? 'More asset actions' : 'More composition actions';
-	const quickSwitcherShortcut = useKeyboardShortcutLabel('quickSwitcher');
 
-	return (
-		<div style={quickSwitcherArea}>
-			<button
-				type="button"
-				style={quickSwitcherTrigger}
-				onClick={openQuickSwitcher}
-				tabIndex={tabIndex}
-				className={`${HOVERABLE_CLASS_NAME} ${FOCUS_VISIBLE_ONLY_CLASS_NAME}`}
-			>
-				Search...
-				{showShortcut &&
-				!areKeyboardShortcutsDisabled() &&
-				quickSwitcherShortcut !== '' ? (
-					<KeyboardShortcutLabel
-						shortcut={quickSwitcherShortcut}
-						style={shortcutLabel}
-					/>
-				) : null}
-			</button>
+	const actions = (
+		<>
+			{experimentalLayout ? null : (
+				<QuickSwitcherButton mode={mode} variant="explorer-search" />
+			)}
 			<ActionTooltip
 				label="More actions"
 				shortcut={null}
@@ -118,6 +46,18 @@ export const ExplorerQuickSwitcherTrigger: React.FC<{
 					className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
 				/>
 			</ActionTooltip>
-		</div>
+		</>
+	);
+	return (
+		<ExplorerPanelHeader
+			title={
+				experimentalLayout
+					? mode === 'assets'
+						? 'Assets'
+						: 'Compositions'
+					: null
+			}
+			actions={actions}
+		/>
 	);
 };

@@ -24,7 +24,6 @@ import type {ApiHandler} from '../preview-server/api-types';
 import {setLiveEventsListener} from '../preview-server/live-events';
 import {addCompositionHandler} from '../preview-server/routes/add-composition';
 import {addFolderHandler} from '../preview-server/routes/add-folder';
-import {applyVisualControlHandler} from '../preview-server/routes/apply-visual-control-change';
 import {deleteCompositionHandler} from '../preview-server/routes/delete-composition';
 import {duplicateCompositionHandler} from '../preview-server/routes/duplicate-composition';
 import {moveCompositionHandler} from '../preview-server/routes/move-composition';
@@ -158,58 +157,6 @@ const untouched  =  { value : "keep" };
 export const Root=()=> <Composition id='Comp' width = {1920} durationInFrames={90} height={1080}/>;
 `);
 	} finally {
-		rmSync(remotionRoot, {recursive: true, force: true});
-	}
-});
-
-test('visual-control handler preserves source formatting', async () => {
-	const remotionRoot = mkdtempSync(path.join(tmpdir(), 'remotion-codemod-'));
-	const cleanupFileWatcher = setFileWatcherRegistry(
-		createFileWatcherRegistry(),
-	);
-	const cleanupLiveEvents = setLiveEventsListener({
-		sendEventToClient: () => undefined,
-		sendEventToClientId: () => true,
-		router: () => Promise.resolve(),
-		closeConnections: () => Promise.resolve(),
-		getClientIds: () => [],
-		addNewClientListener: () => () => undefined,
-	});
-	const filePath = path.join(remotionRoot, 'Root.tsx');
-	const input = `const untouched  =  { value : "keep" };
-export const Root=()=> visualControl('opacity', OPACITY);
-`;
-
-	try {
-		clearUndoRedoStacks();
-		writeFileSync(filePath, input);
-		const response = await applyVisualControlHandler(
-			getHandlerOptions({
-				input: {
-					fileName: 'Root.tsx',
-					changes: [
-						{
-							id: 'opacity',
-							newValueSerialized: '0.5',
-							newValueIsUndefined: false,
-							enumPaths: [],
-						},
-					],
-				},
-				entryPoint: filePath,
-				remotionRoot,
-			}),
-		);
-
-		expect(response.success).toBe(true);
-		expect(readFileSync(filePath, 'utf-8')).toBe(
-			input.replace('OPACITY', '0.5'),
-		);
-		expect(getUndoStack()).toHaveLength(1);
-	} finally {
-		clearUndoRedoStacks();
-		cleanupLiveEvents();
-		cleanupFileWatcher();
 		rmSync(remotionRoot, {recursive: true, force: true});
 	}
 });

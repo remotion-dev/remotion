@@ -6,19 +6,26 @@ import {transformIn3d} from './transform-in-3d';
 
 export const getPrecomposeRectFor3DTransform = ({
 	element,
+	onlyRoot,
 	parentRect,
 	matrix,
 }: {
+	onlyRoot: boolean;
 	element: HTMLElement | SVGElement;
 	parentRect: DOMRect;
 	matrix: DOMMatrix;
 }) => {
-	const unclampedBiggestBoundingClientRect =
-		getBiggestBoundingClientRect(element);
+	const unclampedBiggestBoundingClientRect = getBiggestBoundingClientRect(
+		element,
+		onlyRoot ? 'root' : 'subtree',
+		true,
+		true,
+	);
 
 	const biggestPossiblePretransformRect = getPreTransformRect(
 		parentRect,
 		matrix,
+		unclampedBiggestBoundingClientRect,
 	);
 	if (!biggestPossiblePretransformRect) {
 		return null;
@@ -53,6 +60,20 @@ export const handle3dTransform = ({
 }) => {
 	if (rectAfterTransforms.width <= 0 || rectAfterTransforms.height <= 0) {
 		return null;
+	}
+
+	// A pure Z translation changes depth ordering but leaves the raster in
+	// place. Sampling it through WebGL can soften even pixel-aligned edges.
+	if (
+		matrix.translate(0, 0, -matrix.m43).isIdentity &&
+		sourceRect.x * scale === rectAfterTransforms.x &&
+		sourceRect.y * scale === rectAfterTransforms.y &&
+		sourceRect.width * scale === rectAfterTransforms.width &&
+		sourceRect.height * scale === rectAfterTransforms.height &&
+		tempCanvas.width === rectAfterTransforms.width &&
+		tempCanvas.height === rectAfterTransforms.height
+	) {
+		return tempCanvas;
 	}
 
 	const transformed = transformIn3d({

@@ -96,7 +96,8 @@ const isKeyframeClipboardEntry = (
 ): value is KeyframeClipboardData['keyframes'][number] => {
 	return (
 		isRecord(value) &&
-		Number.isInteger(value.frameOffset) &&
+		typeof value.frameOffset === 'number' &&
+		Number.isFinite(value.frameOffset) &&
 		Object.hasOwn(value, 'value')
 	);
 };

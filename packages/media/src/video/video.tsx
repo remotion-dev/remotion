@@ -13,6 +13,7 @@ import {NoReactInternals} from 'remotion/no-react';
 import {getSharedInputCacheKey} from '../get-shared-input';
 import {getLoopDisplay} from '../show-in-timeline';
 import {validateToneFrequency} from '../validate-tone-frequency';
+import {volumeField} from '../volume-field';
 import {
 	getMediaTrimAfter,
 	getVideoSequenceDuration,
@@ -38,15 +39,7 @@ export const videoSchema: InteractivitySchema = {
 	},
 	...Internals.baseSchema,
 	trimAfter: Internals.trimAfterField,
-	volume: {
-		type: 'number',
-		min: 0,
-		max: 20,
-		step: 0.01,
-		default: 1,
-		description: 'Volume',
-		hiddenFromList: false,
-	},
+	volume: volumeField,
 	playbackRate: {
 		type: 'number',
 		min: 0.1,
@@ -357,8 +350,9 @@ const VideoInner: React.FC<
 	const fallbackLogLevel = Internals.useLogLevel();
 	const mediaStartsAt = Internals.useMediaStartsAt();
 	const videoConfig = useVideoConfig();
-	const parentTrimBefore =
-		useContext(Internals.SequenceContext)?.trimBefore ?? 0;
+	const parentEnd =
+		useContext(Internals.SequenceContext)?.localFrameEnd ??
+		videoConfig.durationInFrames;
 	const effectiveTrimAfter = getMediaTrimAfter({
 		durationInFrames,
 		trimAfter,
@@ -373,7 +367,7 @@ const VideoInner: React.FC<
 	});
 	const sequenceDurationInFrames = Math.min(
 		videoSequenceDuration ?? Infinity,
-		Math.max(0, videoConfig.durationInFrames + parentTrimBefore - (from ?? 0)),
+		Math.max(0, parentEnd - (from ?? 0)),
 	);
 	const [mediaDurationInSeconds, setMediaDurationInSeconds] = useState<
 		number | null
@@ -417,8 +411,9 @@ const VideoInner: React.FC<
 		() => ({
 			type: 'video' as const,
 			data: basicInfo,
+			loopVolumeCurveBehavior: loopVolumeCurveBehavior ?? 'repeat',
 		}),
-		[basicInfo],
+		[basicInfo, loopVolumeCurveBehavior],
 	);
 
 	const memoizedEffects = Internals.useMemoizedEffects({
@@ -478,7 +473,7 @@ const VideoInner: React.FC<
 				_remotionInternalIsPremounting={premountingActive}
 				_remotionInternalIsPostmounting={postmountingActive}
 				name={name ?? '<Video>'}
-				_remotionInternalDocumentationLink="https://www.remotion.dev/docs/media/video"
+				documentationLink="https://www.remotion.dev/docs/media/video"
 				controls={controls}
 				_remotionInternalLoopDisplay={loopDisplay}
 				_remotionInternalEffects={memoizedEffectDefinitions}

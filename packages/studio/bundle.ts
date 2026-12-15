@@ -36,7 +36,7 @@ const entrypoints = [
 
 const metafiles = await buildPackage({
 	formats: {
-		// Keep visual controls and other singleton state shared across entry points.
+		// Keep singleton state shared across entry points.
 		esm: 'build-shared',
 		cjs: 'use-compiler-output',
 	},

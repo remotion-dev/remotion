@@ -26,11 +26,14 @@ import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {useSettings} from '../SettingsContext';
 import {callAddEffectKeyframe} from './call-add-keyframe';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
+import {getCopyValueMenuItem} from './get-copy-value-menu-item';
 import {
 	getKeyframeLocalFrame,
 	getKeyframeDisplayOffset,
 	getKeyframeSourceFrame,
 } from './get-timeline-keyframes';
+import {getPropValueAtFrame} from './get-timeline-prop-value';
+import {getCurrentFrame} from './imperative-state';
 import {saveEffectProp} from './save-effect-prop';
 import {TimelineExpandArrowSpacer} from './TimelineExpandArrowButton';
 import {TimelineFieldRowContent} from './TimelineFieldRowContent';
@@ -590,12 +593,24 @@ export const TimelineEffectPropItem: React.FC<{
 
 	const getContextMenuItems = useCallback((): ComboboxValue[] => {
 		if (selection.selectable) {
-			selection.onSelect({shiftKey: false, toggleKey: false});
+			selection.onSelect({mode: 'replace'});
 		}
 
 		return [
 			getCopyContextForAgentsMenuItem({
 				contextForAgents: getContextForAgents,
+			}),
+			getCopyValueMenuItem({
+				getValue: () =>
+					getPropValueAtFrame({
+						propStatus,
+						dragOverrideValue,
+						defaultValue: field.fieldSchema.default,
+						runtimeValue: runtimeValueStore?.getSnapshot()[field.key],
+						displayFrame: getCurrentFrame(),
+						keyframeDisplayOffset,
+						keyframePlaybackRate,
+					}),
 			}),
 			...getAnnotateWithChatGPTMenuItems({
 				id: 'annotate-effect-property',
@@ -635,12 +650,18 @@ export const TimelineEffectPropItem: React.FC<{
 		];
 	}, [
 		canShowReset,
+		dragOverrideValue,
 		field.effectIndex,
+		field.fieldSchema.default,
 		field.key,
+		keyframeDisplayOffset,
+		keyframePlaybackRate,
 		markupSkillAvailable,
 		getContextForAgents,
 		nodePath,
 		onReset,
+		propStatus,
+		runtimeValueStore,
 		selection,
 		validatedLocation,
 	]);

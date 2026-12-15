@@ -28,6 +28,12 @@ export const TableOfContents: React.FC = () => {
 						Serialize a <code>Caption</code> array into a .srt file
 					</div>
 				</TOCItem>
+				<TOCItem link="/docs/captions/serialize-vtt">
+					<strong>{'serializeVtt()'}</strong>
+					<div>
+						Serialize a <code>Caption</code> array into a .vtt file
+					</div>
+				</TOCItem>
 				<TOCItem link="/docs/captions/create-tiktok-style-captions">
 					<strong>{'createTikTokStyleCaptions()'}</strong>
 					<div>Structure the captions for TikTok-style display</div>

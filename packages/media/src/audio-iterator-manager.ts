@@ -36,8 +36,9 @@ type ScheduleAudioNode = (
 	sourceDurationInSeconds: number,
 ) => ScheduleAudioNodeResult;
 
-// A keep-alive stall can consume the two seconds of scheduled audio.
-// Keep one more second for a resync just before the start of that queue.
+// A main-thread stall can consume two seconds of scheduled audio in any
+// Player, even without a keep-alive wait. Retain one extra second so a
+// resync just before the start of that queue can still reuse the decoder.
 const KEEP_PLAYED_AUDIO_SECONDS = 3;
 
 export const MINIMUM_AUDIO_BUFFERING_TIME_SECONDS = 0.1;
@@ -148,8 +149,14 @@ export const audioIteratorManager = ({
 	};
 
 	const destroyIterator = () => {
-		audioBufferIterator?.destroy();
-		audioBufferIterator = null;
+		if (audioBufferIterator) {
+			audioBufferIterator.destroy();
+			audioBufferIterator = null;
+			// An outstanding read may never settle. Let sibling clips finish
+			// unmounting before the queue picks the next live iterator.
+			queueMicrotask(processNext);
+		}
+
 		// The anchor and seek describe this decoder's media timeline.
 		currentAnchor = null;
 		currentSeek = null;
@@ -426,8 +433,10 @@ export const audioIteratorManager = ({
 
 		const maximumContinuousTimestamp =
 			startFromSecond + getSequenceDurationInSeconds() * playbackRate;
+		const controller = new AbortController();
 		const unshiftedSource = loop
 			? makeLoopingIterator({
+					signal: controller.signal,
 					audioSink,
 					seekTimeInSeconds: startFromSecond,
 					loopStartInSeconds: getStartTime(),
@@ -435,6 +444,7 @@ export const audioIteratorManager = ({
 					maximumContinuousTimestamp,
 				})
 			: makeIteratorWithPriming({
+					signal: controller.signal,
 					audioSink,
 					timeToSeek: startFromSecond,
 					maximumTimestamp,
@@ -444,6 +454,7 @@ export const audioIteratorManager = ({
 			toneFrequency: currentToneFrequency,
 		});
 		const iterator = makeAudioIterator({
+			controller,
 			startFromSecond,
 			iterator: source,
 			unscheduleAudioNode,
@@ -710,7 +721,6 @@ export const audioIteratorManager = ({
 			gainNode.gain.value = muted ? 0 : currentVolume;
 			if (muteChanged && muted) {
 				destroyIterator();
-				processNext();
 			} else if (muteChanged) {
 				// An unmute at the same frame still needs a fresh iterator.
 				currentSeek = null;

@@ -10,8 +10,10 @@ const listeners = new Set<() => void>();
 
 export const getRuntimeErrors = () => errors;
 
-export const removeErrorFromOverlay = (error: Error) => {
-	const remaining = errors.filter((record) => record.error !== error);
+const removeRuntimeErrors = (
+	shouldRemove: (record: RuntimeError) => boolean,
+) => {
+	const remaining = errors.filter((record) => !shouldRemove(record));
 	if (remaining.length === errors.length) {
 		return;
 	}
@@ -19,6 +21,16 @@ export const removeErrorFromOverlay = (error: Error) => {
 	errors = remaining;
 	for (const listener of listeners) {
 		listener();
+	}
+};
+
+export const removeErrorFromOverlay = (error: Error) => {
+	removeRuntimeErrors((record) => record.error === error);
+};
+
+export const dismissRuntimeErrors = (displayed: RuntimeError[]) => {
+	if (displayed.length > 0) {
+		removeRuntimeErrors((record) => displayed.includes(record));
 	}
 };
 

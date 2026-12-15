@@ -1,10 +1,11 @@
 import type {_InternalTypes, OverrideIdToNodePaths, TSequence} from 'remotion';
 import type {
-	TimelineTrackData,
+	EditorLayer,
 	TimelineLoopDisplay,
 } from './get-timeline-sequence-sort-key';
 import {sortItemsByCommitOrder} from './sort-by-commit-order';
 import {timelineSequenceNodePathToKey} from './timeline-sequence-node-path-to-key';
+import {getVolumeKeyframeRanges} from './volume-keyframe-ranges';
 
 type SequenceTiming = {
 	parentPlaybackRate: number;
@@ -28,7 +29,7 @@ type TimelineCalculationInput = {
 };
 
 type TimelineCalculation = {
-	tracks: TimelineTrackData[];
+	tracks: EditorLayer[];
 	structure: {trackIndexById: ReadonlyMap<string, number>};
 };
 
@@ -220,7 +221,7 @@ const calculateTimelineState = (
 		(sequence) => !getTiming(sequence).hasCollapsedConnectedCompositionAncestor,
 	);
 
-	const getTrack = (sequence: TSequence): TimelineTrackData => {
+	const getTrack = (sequence: TSequence): EditorLayer => {
 		const timing = getTiming(sequence);
 		const parentTiming =
 			sequence.parent === null
@@ -298,7 +299,7 @@ const calculateTimelineState = (
 		const connectedCompositions =
 			connectedCompositionsBySequenceId.get(sequence.id) ?? [];
 
-		return {
+		const track: EditorLayer = {
 			...(connectedCompositions.length > 0 ? {connectedCompositions} : {}),
 			sequence: {
 				...sequence,
@@ -341,6 +342,27 @@ const calculateTimelineState = (
 					}
 				: null,
 		};
+		if (sequence.type !== 'audio' && sequence.type !== 'video') return track;
+
+		const ancestors: TSequence[] = [sequence];
+		let parentId = sequence.parent;
+		while (parentId !== null) {
+			const parent = sequencesById.get(parentId)!;
+			ancestors.push(parent);
+			parentId = parent.parent;
+		}
+
+		ancestors.reverse();
+
+		let ranges: ReturnType<typeof getVolumeKeyframeRanges> | null = null;
+		const media = {
+			...track.sequence,
+			volumeKeyframeRanges: () => {
+				ranges ??= getVolumeKeyframeRanges(track, ancestors);
+				return ranges;
+			},
+		};
+		return {...track, sequence: media};
 	};
 
 	const tracks = timelineSequences.map(getTrack);
@@ -352,7 +374,7 @@ const calculateTimelineState = (
 
 	const tracksById = new Map(tracks.map((track) => [track.sequence.id, track]));
 	const sortKeysById = new Map<string, string>();
-	const getSortKey = (track: TimelineTrackData): string => {
+	const getSortKey = (track: EditorLayer): string => {
 		const cached = sortKeysById.get(track.sequence.id);
 		if (cached !== undefined) {
 			return cached;
@@ -369,7 +391,7 @@ const calculateTimelineState = (
 		return key;
 	};
 
-	const sortedTracks: TimelineTrackData[] = tracks
+	const sortedTracks: EditorLayer[] = tracks
 		.map((track) => ({track, sortKey: getSortKey(track)}))
 		.sort((a, b) => a.sortKey.localeCompare(b.sortKey))
 		.map(({track}) => track);
@@ -377,7 +399,7 @@ const calculateTimelineState = (
 	const nodePathIndexCounters = new Map<string, number>();
 
 	let currentTracks = sortedTracks
-		.map((track): TimelineTrackData => {
+		.map((track): EditorLayer => {
 			if (track.nodePathInfo === null) {
 				return track;
 			}
@@ -477,6 +499,16 @@ const calculateTimelineState = (
 						oldLoop.mediaOffsetInFrames !== loop.mediaOffsetInFrames))
 			) {
 				return track;
+			}
+
+			// A nested loop can change the callback clock without changing the clip's visible geometry.
+			if (track.sequence.type === 'audio' || track.sequence.type === 'video') {
+				let parentId = track.sequence.parent;
+				while (parentId !== null) {
+					const parent = sequencesById.get(parentId)!;
+					if (previousSequencesById.get(parentId) !== parent) return track;
+					parentId = parent.parent;
+				}
 			}
 
 			return oldTrack;

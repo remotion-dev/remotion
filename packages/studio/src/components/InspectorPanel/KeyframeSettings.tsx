@@ -1,7 +1,7 @@
 import {
-	getCanvasKeyframeSettings,
-	getCanvasKeyframeSettingsChange,
-	type CanvasKeyframeSettings,
+	getEditorKeyframeSettings,
+	getEditorKeyframeSettingsChange,
+	type EditorKeyframeSettings,
 } from '@remotion/sdk';
 import React, {
 	useCallback,
@@ -89,7 +89,7 @@ export const KeyframeSettings: React.FC<{
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const {propStatus} = update;
 	const settings = useMemo(
-		() => getCanvasKeyframeSettings(propStatus),
+		() => getEditorKeyframeSettings(propStatus),
 		[propStatus],
 	);
 	const [posterize, setPosterize] = useState(settings.posterize ?? 0);
@@ -100,12 +100,12 @@ export const KeyframeSettings: React.FC<{
 	}, [settings.posterize]);
 
 	const saveSettings = useCallback(
-		(next: Partial<CanvasKeyframeSettings>) => {
+		(next: Partial<EditorKeyframeSettings>) => {
 			if (previewServerState.type !== 'connected') {
 				return;
 			}
 
-			const {operation} = getCanvasKeyframeSettingsChange({
+			const {operation} = getEditorKeyframeSettingsChange({
 				nodePathInfo: update.nodePathInfo,
 				schema: update.schema,
 				key: update.fieldKey,

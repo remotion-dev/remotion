@@ -1,6 +1,8 @@
 import {expect, test} from 'bun:test';
 import type {TSequence} from 'remotion';
 import {createTimelineCalculator} from '../calculate-timeline';
+import {getEditorMarkers} from '../markers';
+import {getTrackVolumeKeyframeRanges} from '../volume-keyframe-ranges';
 
 const makeSequence = ({
 	id,
@@ -27,6 +29,7 @@ const makeSequence = ({
 	parent,
 	postmountDisplay: null,
 	premountDisplay: null,
+	marker: null,
 	refForOutline: null,
 	showInTimeline: true,
 	timelineOrder: null,
@@ -88,6 +91,27 @@ test('normalizes nesting and visible starts', () => {
 	]);
 });
 
+test('resolves a nested marker start while retaining its authored offset for editing', () => {
+	const {tracks} = createTimelineCalculator()({
+		overrideIdsToNodePaths: {},
+		sequences: [
+			{
+				...makeSequence({id: 'parent', parent: null, from: 100}),
+				trimBefore: 10,
+				sequencePlaybackRate: 2,
+			},
+			{
+				...makeSequence({id: 'marker', parent: 'parent', from: 30}),
+				duration: 20,
+				marker: {durationInFrames: 20, color: 'blue', children: null},
+			},
+		],
+	});
+	expect(getEditorMarkers(tracks)).toMatchObject([
+		{from: 110, track: {localStart: 30, keyframePlaybackRate: 2}},
+	]);
+});
+
 test('committed Fiber order takes precedence over internal order', () => {
 	const calculateTimeline = createTimelineCalculator();
 	const right = makeSequence({
@@ -132,6 +156,7 @@ test('retimed nested tracks use composition geometry and local media clocks', ()
 		playbackRate: 0.5,
 		mediaFrameAtSequenceZero: 5,
 		startMediaFrom: 5,
+		loopVolumeCurveBehavior: 'repeat',
 		frozenMediaFrame: null,
 		muted: false,
 		loopDisplay: {durationInFrames: 30, startOffset: 0, numberOfTimes: 6},
@@ -162,4 +187,11 @@ test('retimed nested tracks use composition geometry and local media clocks', ()
 		mediaTrack.sequence.playbackRate * mediaTrack.sequence.sequencePlaybackRate,
 	).toBe(1.5);
 	expect(mediaTrack.sequence).not.toHaveProperty('volume');
+	const getRanges = getTrackVolumeKeyframeRanges(mediaTrack.sequence)!;
+	const ranges = getRanges();
+	expect(ranges.map(({source}) => source)).toEqual([0, 0, 0, 0, 0]);
+	expect(ranges[0].from).toBe(26);
+	expect(ranges[0].end).toBeCloseTo(26 + (30 - 8) / 3);
+	expect(ranges[0].rate).toBe(3);
+	expect(getRanges()).toBe(ranges);
 });

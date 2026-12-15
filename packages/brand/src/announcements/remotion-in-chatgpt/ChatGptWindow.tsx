@@ -82,7 +82,6 @@ export const ChatGptWindow = ({children}: {readonly children: ReactNode}) => {
 						style={{
 							position: 'absolute',
 							inset: `0 0 0 ${RAIL_WIDTH}px`,
-							borderTopLeftRadius: 10 * pullback,
 							boxShadow: `0 0 0 1px rgba(0, 0, 0, ${0.07 * pullback})`,
 							overflow: 'hidden',
 						}}

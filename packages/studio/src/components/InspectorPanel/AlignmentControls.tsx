@@ -1,7 +1,8 @@
+import {parseEditorTranslate, serializeEditorTranslate} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo} from 'react';
 import {Internals, type CanUpdateSequencePropStatus} from 'remotion';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
 import {AlignBottomIcon} from '../../icons/align-bottom';
 import {AlignCenterHorizontalIcon} from '../../icons/align-center-horizontal';
@@ -24,10 +25,6 @@ import {
 	getCurrentFrame,
 } from '../Timeline/imperative-state';
 import {saveSequencePropsWithResult} from '../Timeline/save-sequence-prop';
-import {
-	parseTranslate,
-	serializeTranslate,
-} from '../Timeline/timeline-translate-utils';
 import {computeAlignedTranslate} from './alignment-controls';
 
 const isPropStatusDraggable = (
@@ -79,7 +76,7 @@ const AlignmentButton: React.FC<{
 };
 
 const AlignmentControlsUnmemoized: React.FC<{
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 }> = ({track}) => {
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const {propStatuses} = useContext(Internals.VisualModePropStatusesContext);
@@ -211,7 +208,8 @@ const AlignmentControlsUnmemoized: React.FC<{
 					)
 				: String(fieldSchema.default ?? '0px 0px');
 
-			const [currentX, currentY, currentZ] = parseTranslate(currentTranslate);
+			const [currentX, currentY, currentZ] =
+				parseEditorTranslate(currentTranslate);
 
 			const {x: newX, y: newY} = computeAlignedTranslate({
 				direction,
@@ -222,7 +220,7 @@ const AlignmentControlsUnmemoized: React.FC<{
 				scale,
 			});
 
-			const newValue = serializeTranslate([newX, newY, currentZ]);
+			const newValue = serializeEditorTranslate([newX, newY, currentZ]);
 
 			const undoLabels = {
 				left: 'Align left',

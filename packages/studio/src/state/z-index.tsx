@@ -19,7 +19,7 @@ type ZIndex = {
 	currentIndex: number;
 };
 
-const ZIndexContext = createContext<ZIndex>({
+export const ZIndexContext = createContext<ZIndex>({
 	currentIndex: 0,
 });
 
@@ -57,12 +57,14 @@ export const HigherZIndex: React.FC<{
 	readonly onOutsideClick: ((target: Node) => void) | null;
 	readonly children: React.ReactNode;
 	readonly disabled?: boolean;
+	readonly containerStyle?: React.CSSProperties | null;
 	readonly outsideClickButton?: 'any' | 'primary';
 }> = ({
 	children,
 	onEscape,
 	onOutsideClick,
 	disabled,
+	containerStyle = null,
 	outsideClickButton = 'any',
 }) => {
 	const context = useContext(ZIndexContext);
@@ -161,7 +163,7 @@ export const HigherZIndex: React.FC<{
 	return (
 		<ZIndexContext.Provider value={value}>
 			{disabled ? null : <EscapeHook onEscape={onEscape} />}
-			<div ref={containerRef} style={margin}>
+			<div ref={containerRef} style={containerStyle ?? margin}>
 				{children}
 			</div>
 		</ZIndexContext.Provider>

@@ -109,6 +109,7 @@ import {
 import {
 	evaluateSourceNumericValue,
 	evaluateSourcePropStatuses,
+	evaluateSourcePropStatusesWithCallbacks,
 } from './evaluate-source-expressions.js';
 import {findPropsToDelete} from './find-props-to-delete.js';
 import {
@@ -166,6 +167,7 @@ import {IsPlayerContextProvider, useIsPlayer} from './is-player.js';
 import type {LoggingContextValue} from './log-level-context.js';
 import {LogLevelContext, useLogLevel} from './log-level-context.js';
 import {Log} from './log.js';
+import {DEFAULT_MARKER_COLOR} from './Marker.js';
 import {MaxMediaCacheSizeContext} from './max-video-cache-size.js';
 import {
 	getMediabunnyInputResourceKey,
@@ -416,6 +418,7 @@ export const Internals = {
 	DefaultPremountContext,
 	evaluateSourceNumericValue,
 	evaluateSourcePropStatuses,
+	evaluateSourcePropStatusesWithCallbacks,
 	AbsoluteFillElement,
 	MaxMediaCacheSizeContext,
 	disposeMediabunnyInput,
@@ -470,6 +473,7 @@ export const Internals = {
 	sequenceTimingSchema,
 	SequenceContent,
 	DEFAULT_SEQUENCE_ACTIVITY_LIMIT,
+	DEFAULT_MARKER_COLOR,
 	SequenceActivitySettingsContext,
 	SequenceWithoutSchema,
 	sequenceStyleSchema,

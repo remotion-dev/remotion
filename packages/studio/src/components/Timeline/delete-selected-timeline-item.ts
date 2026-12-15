@@ -1,7 +1,7 @@
 import type {PropStatuses} from 'remotion';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {projectEffectSequence} from '../../helpers/optimistic-effect-projection';
 import {getSourceMutationRevision} from '../../helpers/source-mutation-queue';
@@ -195,7 +195,7 @@ export const deleteSelectedTimelineItems = ({
 	currentSelection: ReturnType<
 		typeof useCurrentTimelineSelectionStateAsRef
 	> | null;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	deleteKeyframes: ReturnType<typeof useDeleteKeyframes>;
 	clientId: string;
 	confirm: ConfirmationDialogFunction;
@@ -241,6 +241,13 @@ export const deleteSelectedTimelineItems = ({
 				selections
 					.filter(isSequenceRowSelection)
 					.map((selection) => selection.nodePathInfo),
+				confirm,
+			);
+		case 'marker':
+			return deleteSequencesFromSource(
+				selections.flatMap((selection) =>
+					selection.type === 'marker' ? [selection.nodePathInfo] : [],
+				),
 				confirm,
 			);
 		case 'sequence-effect':

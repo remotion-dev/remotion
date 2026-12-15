@@ -4,6 +4,7 @@ import {LIGHT_TEXT} from '../../helpers/colors';
 import {getXPositionOfItemInTimelineImperatively} from '../../helpers/get-left-of-timeline-slider';
 import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
 import {TIMELINE_PADDING} from '../../helpers/timeline-layout';
+import {ContextMenuForTarget} from '../ContextMenu';
 import {TimelineKeyframeDiamondIcon} from './TimelineKeyframeDiamondIcon';
 import {useTimelineKeyframeDragState} from './TimelineKeyframeDragState';
 import {
@@ -12,6 +13,7 @@ import {
 	useTimelineMarqueeSelectableItem,
 } from './TimelineSelection';
 import {TimelineWidthContext} from './TimelineWidthProvider';
+import {useKeyframeCopyContextMenu} from './use-keyframe-copy-context-menu';
 import {useTimelineKeyframeDrag} from './use-timeline-keyframe-drag';
 
 const diamondSize = 12;
@@ -36,8 +38,9 @@ const TimelineKeyframeDiamondUnmemoized: React.FC<{
 	const videoConfig = useVideoConfig();
 	const timelineWidth = useContext(TimelineWidthContext);
 	const ref = useRef<HTMLButtonElement>(null);
-	const {selected, onSelect, selectable, selectionItem} =
-		useTimelineKeyframeSelection(nodePathInfo, frame);
+	const selection = useTimelineKeyframeSelection(nodePathInfo, frame);
+	const {selected, onSelect, selectable, selectionItem} = selection;
+	const getContextMenuItems = useKeyframeCopyContextMenu(selection);
 	useTimelineMarqueeSelectableItem(selectionItem, ref, null);
 	const {isKeyframeDragging} = useTimelineKeyframeDragState();
 	const visuallySelected =
@@ -75,20 +78,23 @@ const TimelineKeyframeDiamondUnmemoized: React.FC<{
 	}
 
 	return (
-		<button
-			ref={ref}
-			{...{[TIMELINE_MARQUEE_ITEM_ATTR]: true}}
-			type="button"
-			style={style}
-			aria-label={`Select keyframe at frame ${frame}`}
-			onPointerDown={selectable ? onPointerDown : undefined}
-		>
-			<TimelineKeyframeDiamondIcon
-				color={LIGHT_TEXT}
-				selected={visuallySelected}
-				size={diamondSize}
-			/>
-		</button>
+		<>
+			<button
+				ref={ref}
+				{...{[TIMELINE_MARQUEE_ITEM_ATTR]: true}}
+				type="button"
+				style={style}
+				aria-label={`Select keyframe at frame ${frame}`}
+				onPointerDown={selectable ? onPointerDown : undefined}
+			>
+				<TimelineKeyframeDiamondIcon
+					color={LIGHT_TEXT}
+					selected={visuallySelected}
+					size={diamondSize}
+				/>
+			</button>
+			<ContextMenuForTarget triggerRef={ref} getItems={getContextMenuItems} />
+		</>
 	);
 };
 

@@ -132,12 +132,7 @@ export const useCompositionActions = () => {
 		const resolvedFile =
 			knownCompositionFile ??
 			(currentComposition?.stack
-				? (
-						await getOriginalLocationFromStack(
-							currentComposition.stack,
-							'sequence',
-						)
-					)?.source
+				? (await getOriginalLocationFromStack(currentComposition.stack))?.source
 				: null);
 		if (!resolvedFile) {
 			throw new Error('Could not find the source file for this composition.');
@@ -394,7 +389,7 @@ export const useCompositionActions = () => {
 			try {
 				const {compositionFile} = await resolveInsertionTarget();
 				const resolvedLocation = composition.stack
-					? await getOriginalLocationFromStack(composition.stack, 'sequence')
+					? await getOriginalLocationFromStack(composition.stack)
 					: null;
 				const selectedCompositionFile =
 					resolvedLocation?.source ??

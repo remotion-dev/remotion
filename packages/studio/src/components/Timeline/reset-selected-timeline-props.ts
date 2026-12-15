@@ -7,7 +7,7 @@ import type {
 	InteractivitySchema,
 } from 'remotion';
 import {Internals} from 'remotion';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {
 	getProjectedEffectPropStatuses,
 	projectEffectPropStatuses,
@@ -18,6 +18,10 @@ import {saveMultipleEffectProps} from './save-effect-prop';
 import type {SetPropStatuses} from './save-sequence-prop';
 import {saveSequenceProps} from './save-sequence-prop';
 import type {TimelineSelection} from './TimelineSelection';
+import {
+	getStudioSequencePropStatus,
+	getTrackVolumeKeyframeRanges,
+} from './volume-callback-keyframes';
 
 type SequencePropResetTarget = {
 	readonly type: 'sequence-prop';
@@ -138,7 +142,7 @@ export const getTimelinePropResetTargets = ({
 	propStatuses,
 }: {
 	readonly selections: readonly TimelineSelection[];
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 }): TimelinePropResetTarget[] | null => {
 	const propSelections = selections.filter(isPropResetSelection);
@@ -186,7 +190,12 @@ export const getTimelinePropResetTargets = ({
 				key: selection.key,
 				resolveValue: (key) => sequenceValuesDotNotation[key],
 			});
-			const selectedPropStatus = sequencePropStatus?.[selection.key];
+			const selectedPropStatus = getStudioSequencePropStatus(
+				propStatuses,
+				nodePath,
+				selection.key,
+				getTrackVolumeKeyframeRanges(sequence),
+			);
 			if (
 				!isVisibleFieldSchema(sequenceFieldSchema) ||
 				!isResettablePropStatus({
@@ -268,7 +277,7 @@ export const resetSelectedTimelineProps = ({
 	clientId,
 }: {
 	readonly selections: readonly TimelineSelection[];
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 	readonly setPropStatuses: SetPropStatuses;
 	readonly clientId: string;

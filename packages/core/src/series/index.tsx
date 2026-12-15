@@ -238,7 +238,7 @@ const SeriesInner: FC<SeriesProps> = (props) => {
 							<SequenceWithoutSchemaWithRef
 								ref={ref}
 								name={name || '<Series.Sequence>'}
-								_remotionInternalDocumentationLink="https://www.remotion.dev/docs/series"
+								documentationLink="https://www.remotion.dev/docs/series"
 								controls={controls ?? undefined}
 								from={currentStartFrame}
 								durationInFrames={durationInFramesProp}
@@ -265,7 +265,7 @@ const SeriesInner: FC<SeriesProps> = (props) => {
 	return (
 		<TrackWithoutSchema
 			layout="none"
-			_remotionInternalDocumentationLink="https://www.remotion.dev/docs/series"
+			documentationLink="https://www.remotion.dev/docs/series"
 			{...props}
 			name={props.name ?? '<Series>'}
 		>

@@ -138,7 +138,7 @@ export const ComposePrompt: React.FC = () => {
 					}}
 				>
 					<Img
-						src="https://remotion.media/chatgpt-promo/promo/jonny-thumb-b8ffbc20f7be.jpg"
+						src="https://remotion.media/chatgpt-promo/graded/jonny-thumbnail-8a19e5b1d78b.png"
 						style={{
 							width: '100%',
 							height: THUMBNAIL_HEIGHT,
@@ -345,7 +345,7 @@ export const Conversation: React.FC = () => {
 					}}
 				>
 					<Img
-						src="https://remotion.media/chatgpt-promo/promo/jonny-thumb-b8ffbc20f7be.jpg"
+						src="https://remotion.media/chatgpt-promo/graded/jonny-thumbnail-8a19e5b1d78b.png"
 						style={{width: '100%', height: '100%', display: 'block'}}
 					/>
 					<div
@@ -461,7 +461,7 @@ export const Conversation: React.FC = () => {
 						}}
 					>
 						<Img
-							src="https://remotion.media/chatgpt-promo/promo/studio-pane-ceccad5cd8a7.png"
+							src="https://remotion.media/chatgpt-promo/graded/studio-pane-25c445b752df.png"
 							style={{width: '100%', height: '100%', display: 'block'}}
 						/>
 						<svg
@@ -483,7 +483,7 @@ export const Conversation: React.FC = () => {
 						</svg>
 						<Video
 							name="AcmeForDogs"
-							src="https://remotion.media/chatgpt-promo/promo/acme-for-dogs-343ce2c918f7.mp4"
+							src="https://remotion.media/chatgpt-promo/graded/acme-for-dogs-63fde24967ff.mp4"
 							muted
 							style={{
 								position: 'absolute',

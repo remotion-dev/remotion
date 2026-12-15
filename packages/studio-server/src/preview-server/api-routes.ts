@@ -9,7 +9,6 @@ import {addKeyframesHandler} from './routes/add-keyframes';
 import {handleAddRender} from './routes/add-render';
 import {addSequenceKeyframeHandler} from './routes/add-sequence-keyframe';
 import {appInfoHandler} from './routes/app-info';
-import {applyVisualControlHandler} from './routes/apply-visual-control-change';
 import {batchUpdateKeyframeSettingsHandler} from './routes/batch-update-keyframe-settings';
 import {handleCancelRender} from './routes/cancel-render';
 import {compositionComponentInfoHandler} from './routes/composition-component-info';
@@ -125,7 +124,6 @@ export const allApiRoutes: {
 	'/api/register-client-render': registerClientRenderHandler,
 	'/api/unregister-client-render': unregisterClientRenderHandler,
 	'/api/update-default-props': updateDefaultPropsHandler,
-	'/api/apply-visual-control-change': applyVisualControlHandler,
 	'/api/add-composition': addCompositionHandler,
 	'/api/prepare-open-timeline-import': prepareOpenTimelineImportHandler,
 	'/api/pick-open-timeline': pickOpenTimelineHandler,

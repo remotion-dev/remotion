@@ -1,7 +1,7 @@
 import {
-	CanvasInternals,
-	getCanvasKeyframeChangeOverride,
-	type CanvasKeyframeEasing,
+	EditorInternals,
+	getEditorKeyframeChangeOptimisticValue,
+	type EditorKeyframeEasing,
 } from '@remotion/sdk';
 import type {
 	CanUpdateSequencePropStatusKeyframed,
@@ -13,7 +13,7 @@ import type {
 import {Internals} from 'remotion';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import {callBatchUpdateKeyframeSettings} from './call-update-keyframe-settings';
@@ -24,12 +24,14 @@ import type {
 	TimelineEasingSelection,
 	TimelineSelection,
 } from './TimelineSelection';
+import {getTrackVolumeKeyframeRanges} from './volume-callback-keyframes';
+import {getStudioSequencePropStatus} from './volume-callback-keyframes';
 
 const {canEditKeyframeEasing, getKeyframeSegmentEasing, getSchemaField} =
-	CanvasInternals;
+	EditorInternals;
 
 export type EasingSelection = TimelineEasingSelection;
-export type TimelineEasingValue = CanvasKeyframeEasing;
+export type TimelineEasingValue = EditorKeyframeEasing;
 export type SelectedEasingUpdate =
 	| {
 			readonly type: 'sequence';
@@ -65,7 +67,7 @@ export const getSelectedEasingUpdate = ({
 	propStatuses,
 }: {
 	selection: EasingSelection;
-	tracks: readonly TimelineTrackData[];
+	tracks: readonly EditorLayer[];
 	propStatuses: PropStatuses;
 }): SelectedEasingUpdate | null => {
 	const field = parseKeyframeFieldFromNodePath(
@@ -92,10 +94,12 @@ export const getSelectedEasingUpdate = ({
 			return null;
 		}
 
-		const sequencePropStatus = Internals.getPropStatusesCtx(
+		const sequencePropStatus = getStudioSequencePropStatus(
 			propStatuses,
 			nodePath,
-		)?.[field.fieldKey];
+			field.fieldKey,
+			getTrackVolumeKeyframeRanges(sequence),
+		);
 		if (
 			sequencePropStatus?.status !== 'keyframed' ||
 			!canEditKeyframeEasing({
@@ -172,7 +176,7 @@ export const getSelectedEasingUpdates = ({
 	propStatuses,
 }: {
 	readonly selections: readonly TimelineSelection[];
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 }): SelectedEasingUpdate[] => {
 	return getEasingSelections(selections)
@@ -194,7 +198,7 @@ export const makeEasingDragOverride = ({
 	readonly update: SelectedEasingUpdate;
 	readonly easing: TimelineEasingValue;
 }): DragOverrideValue | null => {
-	return getCanvasKeyframeChangeOverride({
+	return getEditorKeyframeChangeOptimisticValue({
 		propStatus: update.propStatus,
 		change: {
 			nodePathInfo: update.nodePathInfo,
@@ -219,7 +223,7 @@ export const getTimelineEasingValueForSelection = ({
 	propStatuses,
 }: {
 	selection: EasingSelection;
-	tracks: readonly TimelineTrackData[];
+	tracks: readonly EditorLayer[];
 	propStatuses: PropStatuses;
 }): TimelineEasingValue | null => {
 	return (
@@ -240,7 +244,7 @@ export const updateSelectedTimelineEasings = ({
 	easing,
 }: {
 	selections: readonly TimelineSelection[];
-	tracks: readonly TimelineTrackData[];
+	tracks: readonly EditorLayer[];
 	propStatuses: PropStatuses;
 	setPropStatuses: SetPropStatuses;
 	clientId: string;

@@ -190,7 +190,7 @@ const VideoForDevelopmentRefForwardingFunction: React.ForwardRefRenderFunction<
 	});
 
 	const actualFrom = parentSequence ? parentSequence.relativeFrom : 0;
-	const duration = durationInFrames + (parentSequence?.trimBefore ?? 0);
+	const duration = parentSequence?.localFrameEnd ?? durationInFrames;
 
 	const preloadedSrc = usePreload(src as string);
 
@@ -362,6 +362,7 @@ const VideoForPreviewRefForwardingFunction: React.ForwardRefRenderFunction<
 	}, [_remotionInternalStack]);
 
 	const {automaticOutlineRef, registration} = useMediaInTimelineRegistration({
+		loopVolumeCurveBehavior: loopVolumeCurveBehavior ?? 'repeat',
 		mediaType: 'video',
 		src,
 		playbackRate: playbackRate ?? 1,

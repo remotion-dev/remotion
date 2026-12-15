@@ -1,7 +1,7 @@
 import {
   Canvas,
-  createCanvasController,
-  getCanvasKeyframes,
+  createEditorController,
+  getEditorKeyframes,
 } from '@remotion/sdk';
 
 import {
