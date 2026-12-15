@@ -145,7 +145,7 @@ const snapshotTransformStyle = (
 		translate: computedStyle.translate,
 		perspective: computedStyle.perspective,
 		perspectiveOrigin: computedStyle.perspectiveOrigin,
-		preserves3d: preserves3d(computedStyle),
+		preserves3d: preserves3d(element, computedStyle),
 	};
 };
 

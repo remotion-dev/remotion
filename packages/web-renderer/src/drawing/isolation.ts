@@ -66,6 +66,9 @@ export const createsStackingContext = (element: Element) => {
 		style.clipPath !== 'none' ||
 		getMaskImageValue(style) !== null ||
 		style.isolation === 'isolate' ||
+		// content-visibility implies containment without changing computed contain.
+		style.contentVisibility === 'auto' ||
+		style.contentVisibility === 'hidden' ||
 		style.mixBlendMode !== 'normal' ||
 		/\b(paint|layout|strict|content)\b/.test(style.contain) ||
 		style.willChange
@@ -76,9 +79,12 @@ export const createsStackingContext = (element: Element) => {
 
 // Grouping properties force the used value of transform-style to flat.
 // https://drafts.csswg.org/css-transforms-2/#grouping-property-values
-export const preserves3d = (style: CSSStyleDeclaration) =>
+export const preserves3d = (
+	element: Element,
+	style = getComputedStyle(element),
+) =>
 	style.transformStyle === 'preserve-3d' &&
-	style.display !== 'contents' &&
+	canApplyCssTransforms({element, computedStyle: style}) &&
 	style.overflow === 'visible' &&
 	parseFloat(style.opacity) === 1 &&
 	style.filter === 'none' &&

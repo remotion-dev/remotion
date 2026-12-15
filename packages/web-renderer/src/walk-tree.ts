@@ -60,7 +60,7 @@ export const createPaintOrderTraversal = ({
 		!onlyBackgroundClipText &&
 		(node instanceof HTMLElement || node instanceof SVGElement) &&
 		!isolatedElements.has(node) &&
-		preserves3d(getComputedStyle(node));
+		preserves3d(node);
 
 	const orderedChildren = new WeakMap<Node, Node[] | null>();
 	const paintParents = new WeakMap<Node, Node>();
