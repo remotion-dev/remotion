@@ -486,7 +486,10 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 						// Could be in headless mode
 						if (context) {
 							const size =
-								renderScale === null
+								// A pending delayRender() can still change the layer's layout.
+								renderScale === null ||
+								!delayRenderScope ||
+								mediaCache.hasPendingNonMediaRender(delayRenderScope)
 									? imageBitmap
 									: getVideoCanvasSize({
 											canvas: context.canvas,

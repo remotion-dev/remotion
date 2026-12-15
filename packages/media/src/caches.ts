@@ -116,6 +116,18 @@ export const makeMediaCache = () => {
 			changedSources.clear();
 			return {mounted: Array.from(mountedSources.keys()), released};
 		},
+		hasPendingNonMediaRender: (scope: DelayRenderScope) => {
+			const mediaHandles = new Set<number>();
+			for (const entry of renderHandles) {
+				if (entry.scope === scope) {
+					mediaHandles.add(entry.handle);
+				}
+			}
+
+			return scope.remotion_delayRenderHandles.some(
+				(handle) => !mediaHandles.has(handle),
+			);
+		},
 		trackRenderHandle: (scope: DelayRenderScope, handle: number) => {
 			const entry = {
 				scope,
