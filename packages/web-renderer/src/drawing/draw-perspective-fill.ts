@@ -1,0 +1,116 @@
+import {hasHardImageEdges} from './has-hard-image-edges';
+
+// With one axis of perspective, a solid rectangle projects to a trapezoid.
+// Chromium smooths each outer edge like a transformed rectangle. Projecting
+// a texture through WebGL instead quantizes coverage to its MSAA samples.
+export const drawPerspectiveFill = ({
+	context,
+	matrix,
+	dimensions,
+	parentRect,
+	scale,
+	color,
+}: {
+	context: OffscreenCanvasRenderingContext2D;
+	matrix: DOMMatrix;
+	dimensions: DOMRect;
+	parentRect: DOMRect;
+	scale: number;
+	color: string;
+}) => {
+	// Work along the axis where depth changes. The other two sides must
+	// stay parallel to a device axis so both draws cover them identically.
+	const vertical = matrix.m24 !== 0;
+	if (vertical ? matrix.m14 !== 0 || matrix.b !== 0 : matrix.c !== 0)
+		return false;
+	const {left, right, top, bottom} = dimensions;
+	const points = [
+		[left, top],
+		[right, top],
+		[left, bottom],
+		[right, bottom],
+	].map(([x, y]) => matrix.transformPoint({x, y}));
+	if (points.some((p) => p.w <= 0)) return false;
+	const corners = points.map((p) => ({
+		x: (p.x / p.w - parentRect.x) * scale,
+		y: (p.y / p.w - parentRect.y) * scale,
+	}));
+	// Near the perspective horizon even a small input can project far
+	// beyond the viewport. Keep using the texture path for those planes.
+	const {width, height} = context.canvas;
+	if (
+		!corners.every(
+			(p) => Math.abs(p.x) <= 2 * width && Math.abs(p.y) <= 2 * height,
+		)
+	)
+		return false;
+	const [a, b, c, d] = corners;
+	// Software Chromium rasterizes a projected quad as a single path.
+	if (hasHardImageEdges()) {
+		const path = new Path2D();
+		for (const point of [a, b, d, c]) path.lineTo(point.x, point.y);
+		path.closePath();
+		context.save();
+		try {
+			context.resetTransform();
+			context.fillStyle = color;
+			context.fill(path);
+		} finally {
+			context.restore();
+		}
+
+		return true;
+	}
+
+	const first = vertical ? c : b;
+	const second = vertical ? b : c;
+	const span = vertical ? first.y - a.y : first.x - a.x;
+	if (Math.abs(span) < 2) return false;
+	const near = vertical ? Math.max(a.x, first.x) : Math.max(a.y, first.y);
+	const far = vertical ? Math.min(second.x, d.x) : Math.min(second.y, d.y);
+	// Split inside the fill at a whole device pixel so the clips share
+	// no antialiased pixels. Keep the opposite edge of each strip outside
+	// its clip, even when the slanted edge is nearly vertical.
+	const split = Math.round((near + far) / 2);
+	if (
+		split <= 0 ||
+		split >= (vertical ? width : height) ||
+		split - near < 1 ||
+		far - split < 1
+	)
+		return false;
+	for (const [from, to, direction] of [
+		[a, first, 1],
+		[second, d, -1],
+	] as const) {
+		const dx = to.x - from.x;
+		const dy = to.y - from.y;
+		const farthest = vertical
+			? Math.max(Math.abs(from.x - split), Math.abs(to.x - split))
+			: Math.max(Math.abs(from.y - split), Math.abs(to.y - split));
+		// Extend the strip one perpendicular pixel past the cut.
+		const extent = farthest + Math.hypot(dx, dy) / Math.abs(span);
+		const clip = new Path2D();
+		const start = direction === 1 ? 0 : split;
+		const end = direction === 1 ? split : vertical ? width : height;
+		if (vertical) clip.rect(start, 0, end - start, height);
+		else clip.rect(0, start, width, end - start);
+		context.save();
+		try {
+			context.resetTransform();
+			context.clip(clip);
+			context.fillStyle = color;
+			if (vertical) {
+				context.setTransform(direction, 0, dx, dy, from.x, from.y);
+				context.fillRect(0, 0, extent, 1);
+			} else {
+				context.setTransform(dx, dy, 0, direction, from.x, from.y);
+				context.fillRect(0, 0, 1, extent);
+			}
+		} finally {
+			context.restore();
+		}
+	}
+
+	return true;
+};

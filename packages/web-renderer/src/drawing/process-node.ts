@@ -13,6 +13,7 @@ import {
 import {doRectsIntersect} from './do-rects-intersect';
 import {drawDepthShear} from './draw-depth-shear';
 import {drawElement, prepareShadowBox} from './draw-element';
+import {drawPerspectiveFill} from './draw-perspective-fill';
 import type {DrawFn} from './drawn-fn';
 import {
 	getPrecomposedLayerGeometry,
@@ -33,6 +34,7 @@ import {
 	handleMask,
 	handleSvgClip,
 } from './handle-mask';
+import {hasHardImageEdges} from './has-hard-image-edges';
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {getInsetPaint} from './inset-paint';
 import {preserves3d} from './isolation';
@@ -435,6 +437,37 @@ export const processNode = async ({
 				rect,
 				style: computedStyle,
 				scale,
+			})
+		) {
+			return {type: 'skip-children'};
+		}
+
+		if (
+			is3DPrecomposition &&
+			!needsGroup &&
+			!precompositing.needsMaskImage &&
+			!precompositing.needsFilterPrecompositing &&
+			opacity === 1 &&
+			!hidden &&
+			(totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
+			isSingleBackgroundFill(element, computedStyle) &&
+			computedStyle.backgroundColor.startsWith('rgb(') &&
+			/Chrome\/|Chromium\//.test(
+				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+			) &&
+			// Software Chromium splits intersecting planes before smoothing their edges.
+			!(
+				hasHardImageEdges() &&
+				element.parentElement &&
+				preserves3d(element.parentElement)
+			) &&
+			drawPerspectiveFill({
+				context,
+				matrix: totalMatrix,
+				dimensions,
+				parentRect,
+				scale,
+				color: computedStyle.backgroundColor,
 			})
 		) {
 			return {type: 'skip-children'};

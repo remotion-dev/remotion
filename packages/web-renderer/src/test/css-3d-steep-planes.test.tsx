@@ -168,6 +168,29 @@ const perspectiveParentVsTransform = {
 	),
 };
 
+const tiltedCard = {
+	id: 'tilted-card',
+	width: 480,
+	height: 360,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: '#101820', perspective: 500}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 140,
+					top: 120,
+					width: 200,
+					height: 120,
+					backgroundColor: '#dd2222',
+					transform: 'rotateX(45deg)',
+				}}
+			/>
+		</AbsoluteFill>
+	),
+};
+
 const steepPlaneAtOrigin = {
 	id: 'steep-plane-at-origin',
 	width: 640,
@@ -213,6 +236,7 @@ test(
 			matrix3dTunnel,
 			perspectiveParentVsTransform,
 			steepPlaneAtOrigin,
+			tiltedCard,
 		]) {
 			const reference = await captureNativeReference(composition, 0, {
 				omitBackground: false,
@@ -228,6 +252,15 @@ test(
 			).blob({format: 'png'});
 
 			const diff = await compareNativePixels(reference, actual);
+			if (
+				composition === tiltedCard ||
+				composition === steepPlaneAtOrigin ||
+				composition === perspectiveParentVsTransform
+			) {
+				expect(diff.mismatchedPixels, composition.id).toBe(0);
+				continue;
+			}
+
 			const ratio =
 				diff.mismatchedPixels / (composition.width * composition.height);
 			expect(ratio, `${composition.id}: ratio=${ratio}`).toBeLessThan(0.02);
