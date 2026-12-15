@@ -12,6 +12,16 @@ import {
 	validateToneFrequency,
 } from './validate-tone-frequency';
 
+// A partial server render only needs to extend the last audio interval.
+// All other seeks can stop evaluating the ramp at the next frame.
+export const getRenderThroughFrame = (frame: number, pitched: boolean) => {
+	const range =
+		pitched && typeof window !== 'undefined'
+			? window.remotion_pitchedAudioRange
+			: null;
+	return range && Math.round(frame) === range.last ? range.to : frame + 1;
+};
+
 export const useMediaTiming = ({
 	component,
 	playbackRate,
@@ -43,15 +53,22 @@ export const useMediaTiming = ({
 	const outputFrame = mapping
 		? mapping.toComposition(frame) - origin
 		: frame / sequenceRate;
-	const through = isRendering && mapping ? outputFrame + origin + 1 : Infinity;
+	const ramp = typeof playbackRate === 'function' || mapping !== null;
+	const dynamicPitch =
+		typeof toneFrequency === 'function' || (preservePitch && ramp);
+	const through =
+		isRendering && mapping
+			? getRenderThroughFrame(outputFrame + origin, dynamicPitch)
+			: Infinity;
+	const firstLocal = -(sequence?.cumulatedNegativeFrom ?? 0);
+	const firstVisible = mapping
+		? mapping.toComposition(firstLocal)
+		: origin + firstLocal / sequenceRate;
 	const localEnd = sequence?.getLocalFrameEnd(through) ?? durationInFrames;
 	const outputDuration = mapping
 		? mapping.toComposition(localEnd) - origin
 		: localEnd / sequenceRate;
 	const timing = useMemo(() => {
-		const ramp = typeof playbackRate === 'function' || mapping !== null;
-		const dynamicPitch =
-			typeof toneFrequency === 'function' || (preservePitch && ramp);
 		const positionAt = (
 			output: number,
 			mediaDurationInSeconds: number | null,
@@ -103,6 +120,7 @@ export const useMediaTiming = ({
 		return {
 			fps,
 			origin,
+			firstVisible,
 			durationInFrames: outputDuration,
 			positionAt,
 			pitchAt,
@@ -118,6 +136,9 @@ export const useMediaTiming = ({
 	}, [
 		behavior,
 		component,
+		firstVisible,
+		dynamicPitch,
+		ramp,
 		fps,
 		loop,
 		mapping,

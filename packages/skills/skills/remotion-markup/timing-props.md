@@ -64,24 +64,23 @@ Passing a different numeric `playbackRate` on every frame throws an error.
 import { Video } from "@remotion/media";
 import { interpolate, staticFile } from "remotion";
 
+const speed = (frame: number) =>
+  interpolate(frame, [0, 30, 60], [1, 0.25, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+
 export const SlowMotion = () => (
-  <Video
-    src={staticFile("video.mp4")}
-    playbackRate={(f) =>
-      interpolate(f, [0, 30, 60], [1, 0.25, 1], {
-        extrapolateLeft: "clamp",
-        extrapolateRight: "clamp",
-      })
-    }
-    preservePitch
-  />
+  <Video src={staticFile("video.mp4")} playbackRate={speed} preservePitch />
 );
 ```
 
 Use the same syntax on `<Sequence>` to retime a group of animations.
 Return a positive, finite speed. Remotion adds the preceding speeds to find the source position, including fractional frames.
 The clip ends when the sum reaches `durationInFrames`.
-Reuse the callback with `useCallback` and its dependencies for long ramps.
+For long clips, keep the callback outside the component so Remotion can reuse the accumulated speeds.
+If the ramp depends on props, use `useCallback` with those dependencies.
+For Studio keyframe editing, write the callback inline as `playbackRate={(f) => interpolate(...)}`.
 For loops, `loopBehavior="repeat"` restarts the ramp each pass and `"extend"` keeps it advancing.
 Keep the loop behavior constant.
 

@@ -191,7 +191,13 @@ export type InlineAudioAsset = {
 	startInVideo: number | null;
 	timestamp: number;
 	duration: number;
-	dynamicPitch: boolean;
+	pitchCurve: {
+		context: {
+			frame: number;
+			audio: number[] | Int16Array;
+			toneFrequency: number;
+		}[];
+	} | null;
 	toneFrequency: number;
 };
 

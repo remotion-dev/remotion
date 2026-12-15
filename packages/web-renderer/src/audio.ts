@@ -95,7 +95,7 @@ export const createAudioMixer = ({
 				const previousFrequency = toneFrequencies.get(asset.id);
 				if (
 					previousFrequency !== undefined &&
-					!asset.dynamicPitch &&
+					!asset.pitchCurve &&
 					previousFrequency !== asset.toneFrequency
 				) {
 					throw new Error(
@@ -104,7 +104,7 @@ export const createAudioMixer = ({
 				}
 
 				toneFrequencies.set(asset.id, asset.toneFrequency);
-				if (!asset.dynamicPitch && asset.toneFrequency === 1) {
+				if (!asset.pitchCurve && asset.toneFrequency === 1) {
 					for (
 						let i = 0;
 						i < Math.min(asset.audio.length, frame.mixed.length);

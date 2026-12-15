@@ -6,6 +6,7 @@ import {
 	useVideoConfig,
 	useRemotionEnvironment,
 } from 'remotion';
+import {getRenderThroughFrame} from './media-timing';
 import {getLoopDisplay} from './show-in-timeline';
 import {
 	getMediaTrimAfter,
@@ -20,6 +21,7 @@ export const useMediaSequence = ({
 	from,
 	durationInFrames,
 	playbackRate,
+	hasPitch,
 	trimBefore,
 	trimAfter,
 	loop,
@@ -32,6 +34,7 @@ export const useMediaSequence = ({
 	from: number;
 	durationInFrames: number | undefined;
 	playbackRate: PlaybackRate;
+	hasPitch: boolean;
 	trimBefore: number | undefined;
 	trimAfter: number | undefined;
 	loop: boolean;
@@ -47,11 +50,12 @@ export const useMediaSequence = ({
 	const renderRamp =
 		isRendering &&
 		(typeof playbackRate === 'function' || Boolean(parent?.frameMapping));
-	// A render worker needs only the current audio interval. The Studio and
-	// preview also need the rest of the bar for editing and scheduling.
+	// Studio and preview also need the rest of the bar for editing and scheduling.
 	const absoluteFrame =
 		Internals.Timeline.useTimelinePositionWithOptionalSubscription(renderRamp);
-	const through = renderRamp ? absoluteFrame + 1 : Infinity;
+	const through = renderRamp
+		? getRenderThroughFrame(absoluteFrame, hasPitch && !muted)
+		: Infinity;
 	const parentEnd =
 		parent?.getLocalFrameEnd(through) ??
 		Math.min(videoConfig.durationInFrames, through);

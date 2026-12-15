@@ -2,89 +2,146 @@ import {readSync, writeSync} from 'node:fs';
 import {setImmediate} from 'node:timers/promises';
 import {NoReactInternals} from 'remotion/no-react';
 import {cancelErrorMessages, type CancelSignal} from '../make-cancel-signal';
+import {getPitchBlock, PITCH_CROSSFADE_SECONDS} from './pitch-block';
 
-export type PitchCurve = Map<number, {length: number; toneFrequency: number}>;
+type PitchFrame = {
+	frame: number;
+	start: number;
+	length: number;
+	toneFrequency: number;
+	// Only padding and partially trimmed frames need a second copy.
+	pcm: Int16Array | null;
+};
 
-// Render workers finish out of order. Process the assembled PCM in sample
-// order, keeping the overlap across frames and flushing at actual gaps. The
-// shifter never emits more samples than it has consumed, so writing in place
-// cannot overwrite unread input.
+export type PitchCurve = {
+	fps: number;
+	frames: Map<number, PitchFrame>;
+};
+
+const bytesPerSample = 2 * Int16Array.BYTES_PER_ELEMENT;
+
+// Workers finish in arbitrary order. Shift each block in composition order,
+// leaving the unshifted lookahead in the file for the next block. The same
+// block rendered on two different machines sees exactly the same samples.
 export const applyPitchCurve = async ({
 	fd,
 	curve,
 	headerSize,
 	sampleRate,
+	outputLength,
 	cancelSignal,
 }: {
 	fd: number;
 	curve: PitchCurve;
 	headerSize: number;
 	sampleRate: number;
+	outputLength: number;
 	cancelSignal: CancelSignal | undefined;
 }) => {
 	let cancelled = false;
 	cancelSignal?.(() => {
 		cancelled = true;
 	});
-	const starts = Array.from(curve.keys()).sort((a, b) => a - b);
-	let shifter: InstanceType<
-		typeof NoReactInternals.StreamingPitchShifter
-	> | null = null;
-	let output = 0;
-	let processed = 0;
-	const bytesPerFrame = 2 * Int16Array.BYTES_PER_ELEMENT;
-	const write = (channels: Float32Array[]) => {
-		const data = new Int16Array(channels[0].length * 2);
-		for (let i = 0; i < channels[0].length; i++) {
-			data[i * 2] = Math.max(-32768, Math.min(32767, channels[0][i] * 32768));
-			data[i * 2 + 1] = Math.max(
-				-32768,
-				Math.min(32767, channels[1][i] * 32768),
+	const frames = Array.from(curve.frames.values()).sort(
+		(a, b) => a.frame - b.frame,
+	);
+	const fade = Math.round(sampleRate * PITCH_CROSSFADE_SECONDS);
+	let overlap: Float32Array[] | null = null;
+	for (let i = 0; i < frames.length; ) {
+		if (cancelled) throw new Error(cancelErrorMessages.renderMedia);
+		const first = frames[i];
+		if (first.start >= outputLength) break;
+		const block = getPitchBlock(first.frame, curve.fps);
+		const begin = i;
+		let end = i;
+		let length = 0;
+		let writeLength = 0;
+		while (end < frames.length && frames[end].frame < block.through) {
+			const frame = frames[end];
+			if (frame.start !== first.start + length) break;
+			length += frame.length;
+			end++;
+			if (frame.frame < block.end) {
+				writeLength = length;
+				i = end;
+			}
+		}
+
+		const shifter = new NoReactInternals.StreamingPitchShifter({
+			sampleRate,
+			numberOfChannels: 2,
+		});
+		const shifted = [new Float32Array(length), new Float32Array(length)];
+		let offset = 0;
+		const append = (channels: Float32Array[]) => {
+			shifted[0].set(channels[0], offset);
+			shifted[1].set(channels[1], offset);
+			offset += channels[0].length;
+		};
+
+		for (let j = begin; j < end; j++) {
+			const frame = frames[j];
+			const pcm = frame.pcm ?? new Int16Array(frame.length * 2);
+			if (frame.pcm === null) {
+				readSync(
+					fd,
+					pcm,
+					0,
+					pcm.byteLength,
+					headerSize + frame.start * bytesPerSample,
+				);
+			}
+
+			const channels = [
+				new Float32Array(frame.length),
+				new Float32Array(frame.length),
+			];
+			for (let sample = 0; sample < frame.length; sample++) {
+				channels[0][sample] = pcm[sample * 2] / 32768;
+				channels[1][sample] = pcm[sample * 2 + 1] / 32768;
+			}
+
+			append(shifter.append(channels, frame.toneFrequency));
+		}
+
+		append(shifter.finalize());
+		// Mix the two solutions over one hop. Do not bridge silent gaps.
+		const from = Math.max(0, -first.start);
+		const to = Math.min(writeLength, outputLength - first.start);
+		if (to > from) {
+			const data = new Int16Array((to - from) * 2);
+			for (let sample = from; sample < to; sample++) {
+				const weight =
+					overlap && sample < overlap[0].length
+						? 0.5 +
+							0.5 * Math.cos((Math.PI * (sample + 1)) / (overlap[0].length + 1))
+						: 0;
+				for (let channel = 0; channel < 2; channel++) {
+					const value =
+						shifted[channel][sample] * (1 - weight) +
+						(weight && overlap ? overlap[channel][sample] * weight : 0);
+					data[(sample - from) * 2 + channel] = Math.max(
+						-32768,
+						Math.min(32767, value * 32768),
+					);
+				}
+			}
+
+			writeSync(
+				fd,
+				data,
+				0,
+				data.byteLength,
+				headerSize + (first.start + from) * bytesPerSample,
 			);
 		}
 
-		writeSync(
-			fd,
-			data,
-			0,
-			data.byteLength,
-			headerSize + output * bytesPerFrame,
-		);
-		output += channels[0].length;
-	};
-
-	for (let i = 0; i < starts.length; i++) {
-		if (processed >= sampleRate) {
-			await setImmediate();
-			processed = 0;
-		}
-
-		if (cancelled) throw new Error(cancelErrorMessages.renderMedia);
-		const start = starts[i];
-		const {length, toneFrequency} = curve.get(start)!;
-		const next = starts[i + 1] ?? Infinity;
-		const count = Math.min(length, next - start);
-		if (!shifter) {
-			shifter = new NoReactInternals.StreamingPitchShifter({
-				sampleRate,
-				numberOfChannels: 2,
-			});
-			output = start;
-		}
-
-		const pcm = new Int16Array(count * 2);
-		readSync(fd, pcm, 0, pcm.byteLength, headerSize + start * bytesPerFrame);
-		const channels = [new Float32Array(count), new Float32Array(count)];
-		for (let j = 0; j < count; j++) {
-			channels[0][j] = pcm[j * 2] / 32768;
-			channels[1][j] = pcm[j * 2 + 1] / 32768;
-		}
-
-		write(shifter.append(channels, toneFrequency));
-		processed += count;
-		if (start + count < next) {
-			write(shifter.finalize());
-			shifter = null;
-		}
+		overlap =
+			length > writeLength
+				? shifted.map((channel) =>
+						channel.subarray(writeLength, writeLength + fade),
+					)
+				: null;
+		await setImmediate();
 	}
 };

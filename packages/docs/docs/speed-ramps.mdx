@@ -46,7 +46,29 @@ The callback returns how far to advance from one frame to the next. Remotion add
 
 [`durationInFrames`](/docs/sequence#durationinframes) selects a length in the source. In this example, a range of five source frames ends at local frame 4, so the clip occupies four frames in its parent.
 
-Seeking to a frame produces the same position as playing from the start. Keep the callback pure. For long clips, define the callback outside your component or wrap it in `useCallback()` with its dependencies so Remotion can reuse earlier positions.
+Seeking to a frame produces the same position as playing from the start. Keep the callback pure.
+
+## Reuse calculations on long clips
+
+Remotion caches the accumulated speeds for each callback. Recreating the function on every render makes Remotion recalculate the preceding speeds. Define a fixed ramp [outside the component](/docs/videos/accelerated-video). If the ramp depends on props, wrap it in `useCallback()` and list those props as dependencies.
+
+```tsx twoslash title="LongShot.tsx"
+import {Video} from '@remotion/media';
+import {useCallback} from 'react';
+import {interpolate, staticFile} from 'remotion';
+
+export const LongShot = ({endSpeed}: {endSpeed: number}) => {
+  const speed = useCallback(
+    (frame: number) =>
+      interpolate(frame, [0, 300], [1, endSpeed], {
+        extrapolateRight: 'clamp',
+      }),
+    [endSpeed],
+  );
+
+  return <Video src={staticFile('skate.mp4')} playbackRate={speed} />;
+};
+```
 
 ## Change the speed of an animation
 
@@ -103,7 +125,7 @@ At frame 90, the audio plays at half speed with a pitch 50% above the original. 
 
 ## Edit in the Studio
 
-Add keyframes to Playback rate or Pitch in the [Studio](/docs/studio). The Studio writes a callback using [`interpolate()`](/docs/interpolate) to your source. You can also edit the callback in code.
+Add keyframes to Playback rate or Pitch in the [Studio](/docs/studio). The Studio writes a callback using [`interpolate()`](/docs/interpolate) to your source. To edit keyframes in the Studio, write the callback inline as `playbackRate={(f) => interpolate(...)}`. Edit named callbacks in code.
 
 ## Compatibility
 

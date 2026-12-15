@@ -61,6 +61,8 @@ const AudioInner: React.FC<
 		effectiveTrimAfter,
 		loopDisplay,
 	} = useMediaSequence({
+		hasPitch:
+			typeof props.toneFrequency === 'function' || Boolean(props.preservePitch),
 		type: 'audio',
 		src: props.src,
 		from: from ?? 0,

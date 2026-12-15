@@ -9,6 +9,7 @@ import type {
 import {NoReactInternals} from 'remotion/no-react';
 import type {RenderMediaOnDownload} from './assets/download-and-map-assets-to-file';
 import type {DownloadMap} from './assets/download-map';
+import {getPitchedAudioRange} from './assets/pitch-block';
 import {DEFAULT_BROWSER} from './browser';
 import type {BrowserExecutable} from './browser-executable';
 import type {BrowserLog} from './browser-log';
@@ -337,6 +338,12 @@ const innerRenderFrames = async ({
 		...extraFramesToCaptureAssetsBackend,
 	];
 
+	const pitchedAudioRange = getPitchedAudioRange({
+		frames: allFramesAndExtraFrames,
+		fps: composition.fps,
+		durationInFrames: composition.durationInFrames,
+	});
+
 	const mediaExtractionGroup = {
 		id: randomUUID(),
 		tabCount: concurrencyOrFramesToRender,
@@ -350,6 +357,7 @@ const innerRenderFrames = async ({
 		const page = await makePage({
 			context: sourceMapGetter,
 			initialFrame: frame,
+			pitchedAudioRange,
 			attempt,
 			// A replacement tab may first render an audio-only padding frame.
 			videoEnabled: imageFormat !== 'none' && framesToRender.includes(frame),
@@ -361,7 +369,7 @@ const innerRenderFrames = async ({
 			scale,
 			composition,
 			envVariables,
-			muted,
+			muted: muted || frame >= composition.durationInFrames,
 			proxyPort,
 			serializedInputPropsWithCustomSchema,
 			serializedResolvedPropsWithCustomSchema,

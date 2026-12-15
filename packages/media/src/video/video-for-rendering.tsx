@@ -23,7 +23,6 @@ import {
 	useVideoConfig,
 } from 'remotion';
 import {useMaxMediaCacheSize, useRenderMediaCache} from '../caches';
-import {applyVolume} from '../convert-audiodata/apply-volume';
 import {extractMediaWindow} from '../extract-media-window';
 import {useMediaTiming} from '../media-timing';
 import {type MediaOnError, callOnErrorAndResolve} from '../on-error';
@@ -138,7 +137,6 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 		trimBefore: trimBeforeValue,
 		trimAfter: trimAfterValue,
 	});
-	const startInVideo = timing.origin;
 	const {getId, baseId} = useRenderAssetId(
 		'video',
 		src,
@@ -238,6 +236,9 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 				: () => {};
 
 		extractMediaWindow({
+			id,
+			absoluteFrame,
+			volume: volumeProp,
 			sampleRate,
 			src,
 			timing,
@@ -256,7 +257,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 			requestInit: initialRequestInit,
 			mediaCache,
 		})
-			.then(async ({result, window: mediaWindow}) => {
+			.then(async ({result, asset}) => {
 				if (cancelled || mediaCache.isDisposed()) {
 					if (result.type === 'success') {
 						result.frame?.close();
@@ -370,11 +371,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 					return;
 				}
 
-				const {
-					frame: imageBitmap,
-					audio,
-					durationInSeconds: assetDurationInSeconds,
-				} = result;
+				const {frame: imageBitmap} = result;
 
 				if (imageBitmap) {
 					try {
@@ -430,34 +427,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 
 				if (canvasRef.current) onCanvasUpdated?.(canvasRef.current);
 
-				const volumePropsFrame = timing.dynamic
-					? mediaWindow.callbackFrame
-					: timing.positionAt(outputFrame, assetDurationInSeconds)
-							.callbackFrame;
-				const volume = Internals.evaluateVolume({
-					volume: volumeProp,
-					frame: volumePropsFrame,
-					mediaVolume: 1,
-				});
-
-				Internals.warnAboutTooHighVolume(volume);
-
-				if (audio && volume > 0) {
-					applyVolume(audio.data, volume);
-					registerRenderAsset({
-						type: 'inline-audio',
-						id,
-						audio: environment.isClientSideRendering
-							? audio.data
-							: Array.from(audio.data),
-						frame: absoluteFrame,
-						startInVideo,
-						timestamp: audio.timestamp,
-						duration: audio.durationInMicroSeconds,
-						dynamicPitch: timing.dynamicPitch,
-						toneFrequency: mediaWindow.toneFrequency,
-					});
-				}
+				if (asset) registerRenderAsset(asset);
 
 				stopTracking();
 				continueRender(newHandle);
@@ -495,7 +465,6 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 		onCanvasUpdated,
 		registerRenderAsset,
 		src,
-		startInVideo,
 		unregisterRenderAsset,
 		volumeProp,
 		replaceWithOffthreadVideo,

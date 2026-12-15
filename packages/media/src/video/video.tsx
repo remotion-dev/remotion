@@ -325,6 +325,7 @@ const VideoInner: React.FC<
 		effectiveTrimAfter,
 		loopDisplay,
 	} = useMediaSequence({
+		hasPitch: typeof toneFrequency === 'function' || Boolean(preservePitch),
 		type: 'video',
 		src,
 		from: from ?? 0,

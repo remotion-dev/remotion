@@ -7,7 +7,6 @@ import {
 	useRemotionEnvironment,
 } from 'remotion';
 import {useMaxMediaCacheSize, useRenderMediaCache} from '../caches';
-import {applyVolume} from '../convert-audiodata/apply-volume';
 import {extractMediaWindow} from '../extract-media-window';
 import {useMediaTiming} from '../media-timing';
 import {callOnErrorAndResolve} from '../on-error';
@@ -86,7 +85,6 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 		trimBefore,
 		trimAfter,
 	});
-	const startInVideo = timing.origin;
 	const {getId} = useRenderAssetId('audio', src, toneFrequency ?? 1, trimAfter);
 
 	const maxCacheSize = useMaxMediaCacheSize(logLevel);
@@ -124,6 +122,9 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 				: () => {};
 
 		extractMediaWindow({
+			id,
+			absoluteFrame,
+			volume: volumeProp,
 			sampleRate,
 			src,
 			timing,
@@ -142,7 +143,7 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 			requestInit: initialRequestInit,
 			mediaCache,
 		})
-			.then(({result, window: mediaWindow}) => {
+			.then(({result, asset}) => {
 				if (cancelled || mediaCache.isDisposed()) {
 					return;
 				}
@@ -231,36 +232,7 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 					return;
 				}
 
-				const {audio, durationInSeconds: assetDurationInSeconds} = result;
-
-				const volumePropsFrame = timing.dynamic
-					? mediaWindow.callbackFrame
-					: timing.positionAt(outputFrame, assetDurationInSeconds)
-							.callbackFrame;
-				const volume = Internals.evaluateVolume({
-					volume: volumeProp,
-					frame: volumePropsFrame,
-					mediaVolume: 1,
-				});
-
-				Internals.warnAboutTooHighVolume(volume);
-
-				if (audio && volume > 0) {
-					applyVolume(audio.data, volume);
-					registerRenderAsset({
-						type: 'inline-audio',
-						id,
-						audio: environment.isClientSideRendering
-							? audio.data
-							: Array.from(audio.data),
-						frame: absoluteFrame,
-						startInVideo,
-						timestamp: audio.timestamp,
-						duration: audio.durationInMicroSeconds,
-						dynamicPitch: timing.dynamicPitch,
-						toneFrequency: mediaWindow.toneFrequency,
-					});
-				}
+				if (asset) registerRenderAsset(asset);
 
 				stopTracking();
 				continueRender(newHandle);
@@ -299,7 +271,6 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 		shouldUseAudio,
 		registerRenderAsset,
 		src,
-		startInVideo,
 		unregisterRenderAsset,
 		volumeProp,
 		audioStreamIndex,

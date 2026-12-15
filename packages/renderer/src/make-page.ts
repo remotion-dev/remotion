@@ -16,6 +16,7 @@ import {setPropsAndEnv} from './set-props-and-env';
 export const makePage = async ({
 	context,
 	initialFrame,
+	pitchedAudioRange,
 	attempt,
 	videoEnabled,
 	browserReplacer,
@@ -43,6 +44,7 @@ export const makePage = async ({
 }: {
 	context: SourceMapGetter;
 	initialFrame: number;
+	pitchedAudioRange: Window['remotion_pitchedAudioRange'];
 	attempt: number;
 	videoEnabled: boolean;
 	browserReplacer: BrowserReplacer;
@@ -117,7 +119,9 @@ export const makePage = async ({
 			defaultPixelFormat: PixelFormat | null,
 			defaultProResProfile: _InternalTypes['ProResProfile'] | null,
 			defaultSampleRate: number | null,
+			audioRange: Window['remotion_pitchedAudioRange'],
 		) => {
+			window.remotion_pitchedAudioRange = audioRange;
 			window.remotion_setBundleMode({
 				type: 'composition',
 				compositionName: id,
@@ -147,6 +151,7 @@ export const makePage = async ({
 			composition.defaultPixelFormat,
 			composition.defaultProResProfile,
 			composition.defaultSampleRate,
+			pitchedAudioRange,
 		],
 		frame: null,
 		page,

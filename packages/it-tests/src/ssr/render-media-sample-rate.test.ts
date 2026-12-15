@@ -681,12 +681,27 @@ test(
 				inputProps,
 				puppeteerInstance,
 			});
-			const render = async (concurrency: number) => {
-				const outputLocation = path.join(directory, `${concurrency}.wav`);
+			const render = async ({
+				concurrency,
+				frameRange,
+				fps,
+				forSeamlessAacConcatenation,
+			}: {
+				concurrency: number;
+				frameRange: [number, number] | null;
+				fps: number;
+				forSeamlessAacConcatenation: boolean;
+			}) => {
+				const outputLocation = path.join(
+					directory,
+					`${concurrency}-${frameRange?.join('-') ?? 'full'}.wav`,
+				);
 				await renderMedia({
 					codec: 'wav',
-					composition,
+					composition: {...composition, fps},
 					concurrency,
+					frameRange,
+					forSeamlessAacConcatenation,
 					inputProps,
 					outputLocation,
 					puppeteerInstance,
@@ -697,7 +712,13 @@ test(
 				return readPcmWav(outputLocation);
 			};
 
-			const {samples, channels, sampleRate} = await render(1);
+			const full = {
+				concurrency: 1,
+				frameRange: null,
+				fps: composition.fps,
+				forSeamlessAacConcatenation: false,
+			};
+			const {samples, channels, sampleRate} = await render(full);
 			expect(samples.length).toBe(3 * sampleRate * channels);
 			// Measure the two pitches independently, before and after the ramp.
 			// A lost layer, or pitch following the changing speed, loses a peak.
@@ -720,15 +741,55 @@ test(
 			expect(amplitude(2.4, 220)).toBeGreaterThan(500);
 			expect(amplitude(2.4, 660)).toBeGreaterThan(500);
 
-			const parallel = await render(4);
+			const parallel = await render({...full, concurrency: 4});
 			expect(parallel.samples.length).toBe(samples.length);
 			expect(
 				samples.findIndex((value, i) => value !== parallel.samples[i]),
 			).toBe(-1);
+
+			// A separate worker rendering only the middle of a ramp must
+			// produce the same PCM, including the samples at both cuts.
+			const middle = await render({
+				...full,
+				concurrency: 3,
+				frameRange: [37, 74],
+			});
+			const samplesPerFrame = (sampleRate * channels) / composition.fps;
+			expect(middle.samples.length).toBe(38 * samplesPerFrame);
+			expect(
+				middle.samples.findIndex(
+					(value, i) => value !== samples[37 * samplesPerFrame + i],
+				),
+			).toBe(-1);
+
+			// At 59.94 fps frame 30 straddles a pitch overlap. It owns
+			// samples [24024, 24824), even in a single-frame export.
+			const reference = await render({
+				...full,
+				concurrency: 2,
+				frameRange: [0, 31],
+				fps: 59.94,
+			});
+			const single = await render({...full, frameRange: [30, 30], fps: 59.94});
+			expect(single.samples).toEqual(
+				reference.samples.subarray(24024 * channels, 24824 * channels),
+			);
+
+			// Inspect the lossless input to the AAC encoder. Frame 80 starts at
+			// sample 128000, an AAC packet boundary. The encoder gets two packets
+			// of context on the left and silence past the end of the composition.
+			const padded = await render({
+				...full,
+				frameRange: [80, 89],
+				forSeamlessAacConcatenation: true,
+			});
+			const tail = samples.subarray((128000 - 2 * 1024) * channels);
+			expect(padded.samples.length).toBeGreaterThan(tail.length);
+			expect(padded.samples.findIndex((v, i) => v !== (tail[i] ?? 0))).toBe(-1);
 		} finally {
 			await puppeteerInstance.close({silent: true});
 			rmSync(directory, {recursive: true, force: true});
 		}
 	},
-	{timeout: 40000},
+	{timeout: 60000},
 );

@@ -24,7 +24,7 @@ const makeAsset = ({
 	startInVideo: number | null;
 }): InlineAudioAsset => ({
 	type: 'inline-audio',
-	dynamicPitch: false,
+	pitchCurve: null,
 	id,
 	audio: new Int16Array(SAMPLES_PER_FRAME * 2).fill(1000),
 	frame,
@@ -281,7 +281,7 @@ test('pitch curves respect frame boundaries, gaps and worker completion order', 
 					asset: {
 						...makeAsset({id: 'ramp', frame, startInVideo: 0}),
 						audio,
-						dynamicPitch: true,
+						pitchCurve: {context: []},
 						toneFrequency: frame < 15 ? 0.5 : 1.5,
 					},
 					fps: FPS,

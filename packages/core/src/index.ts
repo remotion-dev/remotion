@@ -120,6 +120,14 @@ declare global {
 		remotion_preferredEffectBackend: PreferredEffectBackend;
 		remotion_disableWebGpuEffects: boolean;
 		remotion_sampleRate: number | null;
+		// [first, last] is the requested range including AAC padding.
+		// [from, to) is the audio required to shift pitch at those boundaries.
+		remotion_pitchedAudioRange: {
+			first: number;
+			last: number;
+			from: number;
+			to: number;
+		} | null;
 		remotion_previewSampleRate: number | null;
 		remotion_initialMemoryAvailable: number | null;
 		remotion_collectAssets: () => TRenderAsset[];

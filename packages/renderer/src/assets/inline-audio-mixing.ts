@@ -53,6 +53,9 @@ export const makeInlineAudioMixing = (dir: string, sampleRate: number) => {
 	const writtenHeaders: Record<string, boolean> = {};
 	const toneFrequencies: Record<string, number> = {};
 	const pitchCurves = new Map<string, PitchCurve>();
+	let pitchRange: {firstSample: number; length: number} | null = null;
+	const sampleAt = (frame: number, fps: number, offset: number) =>
+		Math.floor(correctFloatingPointError((frame / fps + offset) * sampleRate));
 	const startTimesInSamples: Record<string, number> = {};
 	const writtenDataSizes: Record<string, number> = {};
 
@@ -87,7 +90,7 @@ export const makeInlineAudioMixing = (dir: string, sampleRate: number) => {
 		if (openFiles[filePath] === undefined) {
 			openFiles[filePath] = fs.openSync(
 				filePath,
-				asset.dynamicPitch ? 'w+' : 'w',
+				asset.pitchCurve ? 'w+' : 'w',
 			);
 		}
 
@@ -153,6 +156,7 @@ export const makeInlineAudioMixing = (dir: string, sampleRate: number) => {
 					fd,
 					curve,
 					headerSize: WAV_HEADER_SIZE,
+					outputLength: dataSize / (NUMBER_OF_CHANNELS * BYTES_PER_SAMPLE),
 					sampleRate: finishSampleRate,
 					cancelSignal,
 				});
@@ -201,7 +205,7 @@ export const makeInlineAudioMixing = (dir: string, sampleRate: number) => {
 
 		const filePath = getFilePath(asset);
 		if (
-			!asset.dynamicPitch &&
+			!asset.pitchCurve &&
 			toneFrequencies[filePath] !== undefined &&
 			toneFrequencies[filePath] !== asset.toneFrequency
 		) {
@@ -215,15 +219,28 @@ export const makeInlineAudioMixing = (dir: string, sampleRate: number) => {
 
 		const assetStartInVideo = asset.startInVideo ?? firstFrame;
 		const firstFrameForAsset = Math.max(assetStartInVideo, firstFrame);
-		const startInSamples = Math.max(
-			0,
-			Math.floor(
-				correctFloatingPointError(
-					((firstFrameForAsset - firstFrame) / fps - trimLeftOffset) *
-						sampleRate,
-				),
-			),
-		);
+		// For pitch curves anchor the sample grid to frame zero. Rounding a
+		// fractional frame duration relative to each chunk can move a sample.
+		if (asset.pitchCurve && !pitchRange) {
+			const firstSample = sampleAt(firstFrame, fps, trimLeftOffset);
+			const lastSampleExclusive = sampleAt(
+				firstFrame + totalNumberOfFrames,
+				fps,
+				trimRightOffset,
+			);
+			pitchRange = {firstSample, length: lastSampleExclusive - firstSample};
+		}
+
+		const range = asset.pitchCurve ? pitchRange : null;
+		const relativeSample = (frame: number) =>
+			range
+				? sampleAt(frame, fps, 0) - range.firstSample
+				: Math.floor(
+						correctFloatingPointError(
+							((frame - firstFrame) / fps - trimLeftOffset) * sampleRate,
+						),
+					);
+		const startInSamples = Math.max(0, relativeSample(firstFrameForAsset));
 		if (
 			startTimesInSamples[filePath] !== undefined &&
 			startTimesInSamples[filePath] !== startInSamples
@@ -235,44 +252,59 @@ export const makeInlineAudioMixing = (dir: string, sampleRate: number) => {
 
 		startTimesInSamples[filePath] = startInSamples;
 
-		let arr = new Int16Array(asset.audio);
+		const raw = new Int16Array(asset.audio);
 		const isFirst = asset.frame === firstFrame;
 		const isLast = asset.frame === totalNumberOfFrames + firstFrame - 1;
-		if (isFirst) {
-			arr = arr.subarray(
-				Math.floor(correctFloatingPointError(trimLeftOffset * sampleRate)) *
-					NUMBER_OF_CHANNELS,
-			);
-		}
 
 		// The decoder rounds source windows outwards. Each worker owns exactly
 		// [start, end) on the output clock, even at fractional frame rates.
-		// Otherwise a late worker can overwrite the next frame's first samples.
-		const sampleAt = (frame: number) =>
-			Math.floor(
-				correctFloatingPointError(
-					((frame - firstFrame) / fps - trimLeftOffset) * sampleRate,
-				),
-			);
-		const start = isFirst ? 0 : sampleAt(asset.frame);
+		const start = isFirst ? 0 : relativeSample(asset.frame);
 		const end = isLast
-			? Math.ceil(
+			? (range?.length ??
+				Math.ceil(
 					correctFloatingPointError(
 						(totalNumberOfFrames / fps - trimLeftOffset + trimRightOffset) *
 							sampleRate,
 					),
-				)
-			: sampleAt(asset.frame + 1);
-		arr = arr.subarray(0, Math.max(0, end - start) * NUMBER_OF_CHANNELS);
+				))
+			: relativeSample(asset.frame + 1);
+		const skip = isFirst
+			? range
+				? -relativeSample(firstFrame)
+				: Math.floor(correctFloatingPointError(trimLeftOffset * sampleRate))
+			: 0;
+		const arr = raw.subarray(
+			skip * NUMBER_OF_CHANNELS,
+			(skip + Math.max(0, end - start)) * NUMBER_OF_CHANNELS,
+		);
 		const position =
 			(start - startInSamples) * NUMBER_OF_CHANNELS * BYTES_PER_SAMPLE;
 
-		if (asset.dynamicPitch) {
-			const curve = pitchCurves.get(filePath) ?? new Map();
-			curve.set(position / (NUMBER_OF_CHANNELS * BYTES_PER_SAMPLE), {
-				length: arr.length / NUMBER_OF_CHANNELS,
-				toneFrequency: asset.toneFrequency,
-			});
+		if (asset.pitchCurve) {
+			const curve: PitchCurve = pitchCurves.get(filePath) ?? {
+				fps,
+				frames: new Map(),
+			};
+			for (const part of [asset, ...asset.pitchCurve.context]) {
+				const pcm = part === asset ? raw : new Int16Array(part.audio);
+				const length = Math.min(
+					pcm.length / NUMBER_OF_CHANNELS,
+					relativeSample(part.frame + 1) - relativeSample(part.frame),
+				);
+				curve.frames.set(part.frame, {
+					frame: part.frame,
+					start: relativeSample(part.frame) - startInSamples,
+					length,
+					toneFrequency: part.toneFrequency,
+					pcm:
+						part !== asset ||
+						skip > 0 ||
+						arr.length < length * NUMBER_OF_CHANNELS
+							? pcm
+							: null,
+				});
+			}
+
 			pitchCurves.set(filePath, curve);
 		}
 
@@ -293,6 +325,8 @@ export const makeInlineAudioMixing = (dir: string, sampleRate: number) => {
 		cleanup,
 		addAsset,
 		getListOfAssets,
+		getOutputLengthInSamples: (seconds: number) =>
+			pitchRange?.length ?? Math.round(seconds * sampleRate),
 		finish,
 	};
 };
