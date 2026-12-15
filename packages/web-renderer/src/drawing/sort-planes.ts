@@ -68,16 +68,22 @@ export const sortPlanes = <T>(planes: Plane<T>[]): Plane<T>[] => {
 	for (const candidate of planes) {
 		const equation = getEquation(candidate.polygon);
 		if (!equation) continue;
-		const distances = planes.map(({polygon}) =>
-			polygon.map(([x, y, z]) => {
+		const distances: number[][] = [];
+		let splits = 0;
+		for (const {polygon} of planes) {
+			const row = polygon.map(([x, y, z]) => {
 				const distance =
 					equation[0] * x + equation[1] * y + equation[2] * z + equation[3];
 				return Math.abs(distance) <= EPSILON ? 0 : distance;
-			}),
-		);
-		const splits = distances.filter(
-			(d) => d.some((value) => value > 0) && d.some((value) => value < 0),
-		).length;
+			});
+			distances.push(row);
+			if (row.some((value) => value > 0) && row.some((value) => value < 0)) {
+				splits++;
+				// Ties keep the earlier candidate, so this candidate cannot win.
+				if (best && splits >= best.splits) break;
+			}
+		}
+
 		if (!best || splits < best.splits) best = {distances, splits};
 		if (splits === 0) break;
 	}
