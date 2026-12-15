@@ -669,6 +669,7 @@ export class MediaPlayer {
 			this.videoIteratorManager?.cancelPendingFrameWait(
 				intent !== 'discontinuity' &&
 					(!this.playing || this.globalPlaybackRate < 0),
+				newTime,
 			);
 		}
 
