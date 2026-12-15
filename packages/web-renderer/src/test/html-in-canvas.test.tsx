@@ -1055,7 +1055,7 @@ test('fitting preserves flex shrink and sibling positions during capture', (t) =
 	row.style.cssText = 'display:flex;width:200px';
 	const source = document.createElement('canvas');
 	source.style.cssText =
-		'width:200px;height:100px;min-width:0;object-fit:cover';
+		'position:relative;width:200px;height:100px;min-width:0;object-fit:cover';
 	const sibling = document.createElement('div');
 	sibling.style.cssText = 'width:200px;min-width:0';
 	row.append(source, sibling);
@@ -1094,4 +1094,119 @@ test('snaps fitted pixels before fractional translations on the canvas and its p
 		expect(result === reference).toBe(true);
 		node.style.transform = '';
 	}
+});
+
+test.for([false, true])(
+	'preserves inline overlay order and shrink-to-fit layout, intrinsic=%s',
+	async (intrinsic, t) => {
+		if (
+			!supportsNativeHtmlInCanvas() ||
+			!/Chrom(?:e|ium)\/15[89]\./.test(navigator.userAgent)
+		) {
+			t.skip();
+			return;
+		}
+
+		const composition = {
+			...portraitCanvasFit,
+			width: 240,
+			height: 180,
+			component: () => (
+				<div
+					style={{
+						background: 'white',
+						width: 240,
+						height: 180,
+						paddingLeft: 12,
+					}}
+				>
+					<div
+						style={{
+							display: 'inline-block',
+							background: 'orange',
+							verticalAlign: 'top',
+						}}
+					>
+						<canvas
+							ref={(node) => {
+								if (node) {
+									const ctx = node.getContext('2d')!;
+									ctx.fillStyle = 'red';
+									ctx.fillRect(0, 0, 90, 160);
+								}
+							}}
+							width={90}
+							height={160}
+							style={{
+								position: intrinsic ? 'relative' : 'static',
+								display: intrinsic ? 'block' : 'inline-block',
+								width: intrinsic ? '50%' : 120,
+								height: 160,
+								verticalAlign: 'top',
+								objectFit: 'contain',
+							}}
+						/>
+						{intrinsic ? null : (
+							<span
+								style={{
+									display: 'inline-block',
+									verticalAlign: 'top',
+									width: 70,
+									height: 80,
+									background: 'green',
+									marginLeft: -70,
+								}}
+							/>
+						)}
+					</div>
+					<span
+						style={{
+							display: 'inline-block',
+							verticalAlign: 'top',
+							width: 20,
+							height: 160,
+							background: 'blue',
+						}}
+					/>
+				</div>
+			),
+		};
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: true,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test('restores the original canvas before falling back on intrinsic reflow', (t) => {
+	const root = document.createElement('div');
+	const parent = document.createElement('div');
+	parent.style.display = 'inline-block';
+	const canvas = document.createElement('canvas');
+	canvas.width = 90;
+	canvas.height = 160;
+	canvas.style.cssText =
+		'display:block;width:50%;height:160px;object-fit:contain';
+	parent.appendChild(canvas);
+	root.appendChild(parent);
+	document.body.appendChild(root);
+	t.onTestFinished(() => root.remove());
+	expect(parent.getBoundingClientRect().width).toBe(90);
+	expect(() => prepareFittedCanvases(root, 1)).toThrow(
+		'Fitting a canvas changed the capture layout',
+	);
+	expect(parent.firstChild).toBe(canvas);
+	expect(parent.getBoundingClientRect().width).toBe(90);
+	expect(canvas.getBoundingClientRect().width).toBe(45);
 });

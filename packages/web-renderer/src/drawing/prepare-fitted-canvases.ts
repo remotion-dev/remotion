@@ -1,5 +1,6 @@
 import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
 import {calculateTransforms} from './calculate-transforms';
+import {createsStackingContext} from './isolation';
 
 // Object fitting and pixel snapping happen in layout coordinates. The
 // replacement canvas inherits CSS transforms and applies them once at paint.
@@ -18,6 +19,7 @@ const getLayoutBox = (source: HTMLCanvasElement, root: HTMLElement) => {
 // once at output resolution and give the leaf its own paint transform.
 export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 	const originals = new Map<HTMLCanvasElement, HTMLCanvasElement>();
+	const bounds = new Map<Element, DOMRect>();
 	const outer = element.closest('canvas');
 	const restore = () => {
 		for (const [proxy, source] of originals) {
@@ -50,6 +52,21 @@ export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 				style.display === 'none'
 			)
 				continue;
+			// A new transform can lift an in-flow canvas over later content.
+			// Leave those scenes to the DOM composer instead of changing paint order.
+			if (style.position === 'static' && !createsStackingContext(source)) {
+				for (
+					let node: Node | null = source;
+					node && node !== element;
+					node = node.parentNode
+				) {
+					if (node.nextSibling)
+						throw new Error(
+							'Fitting an in-flow canvas could change paint order',
+						);
+				}
+			}
+
 			const box = getLayoutBox(source, element);
 			const borderX =
 				parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
@@ -92,6 +109,18 @@ export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 			proxy.style.setProperty('object-position', '50% 50%', 'important');
 			if (style.translate === 'none')
 				proxy.style.setProperty('translate', '0px', 'important');
+			// A percentage-sized canvas can contribute its intrinsic width to
+			// shrink-to-fit ancestors even when its own used width stays unchanged.
+			bounds.set(proxy, source.getBoundingClientRect());
+			for (
+				let ancestor: HTMLElement | null = source.parentElement;
+				ancestor && !bounds.has(ancestor);
+				ancestor = ancestor.parentElement
+			) {
+				bounds.set(ancestor, ancestor.getBoundingClientRect());
+				if (ancestor === element) break;
+			}
+
 			const context = proxy.getContext('2d');
 			if (!context) throw new Error('Cannot create a fitted canvas');
 			context.scale(proxy.width / w, proxy.height / h);
@@ -112,6 +141,17 @@ export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 
 		// Finish all measurements before changing the live layout.
 		for (const [proxy, source] of originals) source.replaceWith(proxy);
+		for (const [node, before] of bounds) {
+			const after = node.getBoundingClientRect();
+			if (
+				before.x !== after.x ||
+				before.y !== after.y ||
+				before.width !== after.width ||
+				before.height !== after.height
+			)
+				throw new Error('Fitting a canvas changed the capture layout');
+		}
+
 		return {[Symbol.dispose]: restore};
 	} catch (error) {
 		restore();
