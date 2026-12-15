@@ -429,3 +429,29 @@ test('a looping Audio resets its speed inside a queued frame and continues decod
 		);
 	}
 });
+
+test('a clipped loop restarts its speed callback on the first visible reset', async () => {
+	const {samples, sampleRate} = await getScheduledAudio(
+		({src}) => (
+			<Audio
+				src={src}
+				from={-44}
+				loop
+				trimAfter={9}
+				playbackRate={(frame) => (frame < 1 ? 1.4 : 2)}
+			/>
+		),
+		4800,
+	);
+	// At frame 1 the source has advanced 45 × 1.4 = 63 frames, exactly
+	// seven passes. The first frame of the new pass still plays at 1.4×.
+	for (const [start, hz] of [
+		[1600, 616],
+		[3200, 880],
+	]) {
+		const audio = samples.subarray(start, start + 1600);
+		expect(Math.abs(estimateFrequency({audio, sampleRate}) - hz)).toBeLessThan(
+			35,
+		);
+	}
+});

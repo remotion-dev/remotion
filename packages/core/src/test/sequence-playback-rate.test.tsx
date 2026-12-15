@@ -359,15 +359,16 @@ test('a decimal ramp starts the next pass at its exact boundary without reading 
 	};
 
 	const content = (frame: number) => (
-		<WrapSequenceContext currentFrame={frame} compositionDurationInFrames={100}>
-			<Sequence durationInFrames={1} playbackRate={ramp} loop>
+		<WrapSequenceContext currentFrame={frame} compositionDurationInFrames={900}>
+			<Sequence durationInFrames={10} playbackRate={ramp} loop>
 				<Clock />
 			</Sequence>
 		</WrapSequenceContext>
 	);
-	const view = render(content(10));
-	expect(view.container.textContent).toBe('Frame 0, duration 1');
-	view.rerender(content(20));
-	expect(view.container.textContent).toBe('Frame 0, duration 1');
-	expect(calls).toEqual(Array.from({length: 10}, (_, i) => i));
+	const view = render(content(37));
+	view.rerender(content(100));
+	expect(view.container.textContent).toBe('Frame 0, duration 10');
+	view.rerender(content(200));
+	expect(view.container.textContent).toBe('Frame 0, duration 10');
+	expect(calls).toEqual(Array.from({length: 100}, (_, i) => i));
 });

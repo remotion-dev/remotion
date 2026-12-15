@@ -2,19 +2,23 @@ export type PlaybackRate = number | ((frame: number) => number);
 
 // The keys are the callbacks themselves. Two closures with identical source can
 // capture different props. Keeping the unlooped prefix also lets repeat reuse it.
-const positions = new WeakMap<(frame: number) => number, number[]>();
+const positions = new WeakMap<
+	(frame: number) => number,
+	{prefix: number[]; roundingError: number}
+>();
 
 const getPositions = (
 	rate: (frame: number) => number,
 	untilFrame: number,
 	untilPosition: number,
 ) => {
-	let prefix = positions.get(rate);
-	if (!prefix) {
-		prefix = [0];
-		positions.set(rate, prefix);
+	let cache = positions.get(rate);
+	if (!cache) {
+		cache = {prefix: [0], roundingError: 0};
+		positions.set(rate, cache);
 	}
 
+	const {prefix} = cache;
 	while (
 		prefix.length - 1 < untilFrame &&
 		prefix[prefix.length - 1] < untilPosition
@@ -27,13 +31,17 @@ const getPositions = (
 			);
 		}
 
-		const next = prefix[frame] + value;
-		if (!Number.isFinite(next) || next === prefix[frame]) {
+		// Kahan summation keeps a long ramp from drifting across a loop
+		// boundary. Carry the correction across seeks as the prefix grows.
+		const step = value - cache.roundingError;
+		const next = prefix[frame] + step;
+		if (!Number.isFinite(next) || next <= prefix[frame]) {
 			throw new RangeError(
 				`The playbackRate callback cannot advance the source position at frame ${frame}.`,
 			);
 		}
 
+		cache.roundingError = next - prefix[frame] - step;
 		prefix.push(next);
 	}
 
@@ -57,22 +65,25 @@ export const getPlaybackPosition = (
 
 // Invert the same piecewise linear clock. A positive curve need never reach a
 // particular distance, so only search within the available parent window.
-export const getPlaybackDuration = (
+const getFrameAtPosition = (
 	rate: PlaybackRate,
-	distance: number,
+	position: number,
+	sourceAtZero: number,
 	maxFrames: number | (() => number),
 ): number => {
+	const distance = position - sourceAtZero;
 	if (typeof rate === 'number') return distance / rate;
 	if (distance === 0 || !Number.isFinite(distance)) return distance;
+	// A clip can start many loops before its first visible frame. Subtracting
+	// that offset loses precision even when the remaining distance is small.
+	const tolerance =
+		Number.EPSILON * Math.max(Math.abs(position), Math.abs(sourceAtZero)) * 8;
+	if (Math.abs(distance) <= tolerance) return 0;
 	if (distance < 0) return distance / getPlaybackPosition(rate, 1);
-	// Ten steps at 0.1 reach 0.9999999999999999. Use the same tolerance
-	// while filling and searching the prefix so a fresh seek and a cached
-	// seek agree, without requesting the first rate of the next pass.
-	const tolerance = Number.EPSILON * distance * 8;
 	const target = distance - tolerance;
 	// Nested sequences often only need to invert a point already reached.
 	// Reading their parent's entire length here would eagerly run its ramp.
-	const cached = positions.get(rate);
+	const cached = positions.get(rate)?.prefix;
 	const limit =
 		typeof maxFrames === 'number'
 			? maxFrames
@@ -106,9 +117,18 @@ export const getPlaybackDuration = (
 	return frame - limit <= Number.EPSILON * frame * 8 ? limit : Infinity;
 };
 
-const loopRemainder = (value: number, period: number) => {
+export const getPlaybackDuration = (
+	rate: PlaybackRate,
+	distance: number,
+	maxFrames: number | (() => number),
+) => getFrameAtPosition(rate, distance, 0, maxFrames);
+
+const loopTolerance = (frame: number, offset: number) =>
+	Number.EPSILON * Math.max(1, Math.abs(frame), Math.abs(offset)) * 8;
+
+const loopRemainder = (value: number, period: number, offset: number) => {
 	const remainder = value % period;
-	const tolerance = Number.EPSILON * Math.max(1, Math.abs(value)) * 8;
+	const tolerance = loopTolerance(value, offset);
 	return Math.abs(period - remainder) < tolerance ||
 		Math.abs(remainder) < tolerance
 		? 0
@@ -144,7 +164,7 @@ export const getPlaybackState = ({
 
 	if (typeof playbackRate === 'number') {
 		const position = frame * playbackRate;
-		const wrapped = loopRemainder(position, loopDuration);
+		const wrapped = loopRemainder(position, loopDuration, start);
 		return {
 			position,
 			sourceFrame: wrapped,
@@ -159,40 +179,48 @@ export const getPlaybackState = ({
 		const position = getPlaybackPosition(playbackRate, callbackFrame) - start;
 		return {
 			position,
-			sourceFrame: loopRemainder(position, loopDuration),
+			sourceFrame: loopRemainder(position, loopDuration, start),
 			callbackFrame,
 		};
 	}
 
-	// A negative offset can clip away several complete passes. The visible
-	// part of the first cycle starts its callback at zero, but keeps its phase.
-	const skipped = Math.max(0, Math.floor(-start / loopDuration));
-	const firstEnd =
-		getPlaybackDuration(
-			playbackRate,
-			(skipped + 1) * loopDuration + start,
-			Math.max(0, callbackFrame),
-		) - startsAt;
-	if (frame < firstEnd) {
+	// A negative offset can leave a partial pass before the first full loop.
+	// Its callback starts at zero, but the source keeps its phase.
+	const firstFullPass = Math.max(0, Math.ceil(-start / loopDuration));
+	const repeatFrom = getFrameAtPosition(
+		playbackRate,
+		firstFullPass * loopDuration,
+		-start,
+		Math.max(0, Math.ceil(callbackFrame)),
+	);
+	const elapsed = callbackFrame - repeatFrom;
+	const tolerance = loopTolerance(frame, startsAt);
+	if (elapsed < -tolerance) {
 		const position = getPlaybackPosition(playbackRate, callbackFrame) - start;
 		return {
 			position,
-			sourceFrame: loopRemainder(position, loopDuration),
+			sourceFrame: loopRemainder(position, loopDuration, start),
 			callbackFrame: Math.max(0, callbackFrame),
 		};
 	}
 
-	const elapsed = frame - firstEnd;
-	const period = getPlaybackDuration(playbackRate, loopDuration, elapsed);
+	// A fractional seek already samples the rate through the next integer.
+	// Invert that whole interval so a reset rounded just past the seek is visible.
+	const sinceReset = Math.abs(elapsed) <= tolerance ? 0 : elapsed;
+	const period = getPlaybackDuration(
+		playbackRate,
+		loopDuration,
+		Math.ceil(sinceReset),
+	);
 	const local = Number.isFinite(period)
-		? loopRemainder(elapsed, period)
-		: elapsed;
+		? loopRemainder(sinceReset, period, frame)
+		: sinceReset;
 	const iteration = Number.isFinite(period)
-		? 1 + Math.round((elapsed - local) / period)
-		: 1;
+		? Math.round((sinceReset - local) / period)
+		: 0;
 	const sourceFrame = getPlaybackPosition(playbackRate, local);
 	return {
-		position: (skipped + iteration) * loopDuration + sourceFrame,
+		position: (firstFullPass + iteration) * loopDuration + sourceFrame,
 		sourceFrame,
 		callbackFrame: local,
 	};
@@ -240,10 +268,7 @@ export const getPlaybackSegments = ({
 			loopDuration !== null && Number.isFinite(loopDuration)
 				? Math.round((position - sourceFrame) / loopDuration)
 				: 0;
-		const tolerance =
-			Number.EPSILON *
-			Math.max(1, Math.abs(callbackFrame), Math.abs(input)) *
-			8;
+		const tolerance = loopTolerance(callbackFrame, input);
 		const index = Math.max(0, Math.floor(callbackFrame + tolerance));
 
 		// A callback is evaluated before applying its own speed. Its clock
@@ -274,12 +299,13 @@ export const getPlaybackSegments = ({
 				typeof playbackRate === 'number'
 					? (loopDuration - sourceFrame) / playbackRate
 					: behavior === 'repeat' &&
-						  iteration > Math.floor(-start / loopDuration)
+						  iteration >= Math.ceil(-start / loopDuration)
 						? getPlaybackDuration(playbackRate, loopDuration, max) -
 							callbackFrame
-						: getPlaybackDuration(
+						: getFrameAtPosition(
 								playbackRate,
-								(iteration + 1) * loopDuration + start,
+								(iteration + 1) * loopDuration,
+								-start,
 								max,
 							) -
 							startsAt -
