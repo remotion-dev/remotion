@@ -1,5 +1,6 @@
 import React from 'react';
 import {Internals, type DelayRenderScope, type LogLevel} from 'remotion';
+import {NoReactInternals} from 'remotion/no-react';
 import {makeAudioManager} from './audio-extraction/audio-manager';
 import {makeSinkManager} from './get-sink';
 import {getMaxVideoCacheSize} from './max-cache-size';
@@ -118,6 +119,11 @@ export const makeMediaCache = () => {
 			return {mounted: Array.from(mountedSources.keys()), released};
 		},
 		hasPendingLayout: (scope: DelayRenderScope, currentHandle: number) => {
+			// Web renders wait for font loads separately from scoped delay handles.
+			if (NoReactInternals.getPendingFontLoads().length > 0) {
+				return true;
+			}
+
 			const mediaHandles = new Set<number>();
 			for (const entry of renderHandles) {
 				if (entry.scope === scope && !entry.canChangeLayout) {
