@@ -445,11 +445,12 @@ for (const extension of ['wav', 'mp3', 'aac'] as const) {
 			const out = path.join(attemptDirectory, `audio.${extension}`);
 			let active: execa.ExecaChildProcess | undefined;
 			let expired = false;
-			// Leave time for process termination and cleanup before Bun's timeout.
+			// A busy two-tab runner can still be rendering the 300 frames
+			// after 20s. Reserve the last 10s for termination and cleanup.
 			const deadline = setTimeout(() => {
 				expired = true;
 				active?.kill('SIGTERM', {forceKillAfterTimeout: 1000});
-			}, 20_000);
+			}, 50_000);
 			try {
 				active = execa(
 					'bun',
@@ -493,7 +494,7 @@ for (const extension of ['wav', 'mp3', 'aac'] as const) {
 				await fs.promises.rm(attemptDirectory, {recursive: true, force: true});
 			}
 		},
-		{timeout: 30000, retry: 3},
+		{timeout: 60_000, retry: 3},
 	);
 }
 
