@@ -143,6 +143,8 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	const environment = useRemotionEnvironment();
 	const canResize =
 		environment.isClientSideRendering &&
+		objectFitProp !== 'none' &&
+		objectFitProp !== 'scale-down' &&
 		!onCanvasUpdated &&
 		!onVideoFrame &&
 		effects.length === 0;
