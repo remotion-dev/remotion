@@ -47,12 +47,16 @@ const getLayoutBox = (source: HTMLCanvasElement, root: HTMLElement) => {
 	}
 };
 
+const getGridTracks = (layout: CSSStyleDeclaration) =>
+	layout.gridTemplateColumns + ' / ' + layout.gridTemplateRows;
+
 // Chromium 158/159 can record the unfitted bitmap at the layer origin
 // instead of the CSS object rectangle in drawElementImage(). Fit the pixels
 // once at output resolution and give the leaf its own paint transform.
 export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 	const originals = new Map<HTMLCanvasElement, HTMLCanvasElement>();
 	const bounds = new Map<Element, DOMRect>();
+	const gridTracks = new Map<Element, string>();
 	const outer = element.closest('canvas');
 	const restore = () => {
 		for (const [proxy, source] of originals) {
@@ -164,6 +168,13 @@ export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 				ancestor = ancestor.parentElement
 			) {
 				bounds.set(ancestor, ancestor.getBoundingClientRect());
+				// Freezing a stretched item's width can redistribute auto tracks
+				// without moving the canvas or resizing the grid itself.
+				const layout = getComputedStyle(ancestor);
+				if (layout.display === 'grid' || layout.display === 'inline-grid') {
+					gridTracks.set(ancestor, getGridTracks(layout));
+				}
+
 				if (ancestor === element) break;
 			}
 
@@ -187,6 +198,12 @@ export const prepareFittedCanvases = (element: HTMLElement, scale: number) => {
 
 		// Finish all measurements before changing the live layout.
 		for (const [proxy, source] of originals) source.replaceWith(proxy);
+		for (const [grid, tracks] of gridTracks) {
+			const layout = getComputedStyle(grid);
+			if (getGridTracks(layout) !== tracks)
+				throw new Error('Fitting a canvas changed the capture grid');
+		}
+
 		for (const [node, before] of bounds) {
 			const after = node.getBoundingClientRect();
 			if (

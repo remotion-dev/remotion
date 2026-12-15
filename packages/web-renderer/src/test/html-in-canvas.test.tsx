@@ -1283,3 +1283,76 @@ test.for([false, true])(
 		).toBe(0);
 	},
 );
+
+test.for(['auto auto', '145px 155px'])(
+	'keeps adjacent grid items in their original tracks when fitting a stretched canvas with %s',
+	async (columns, t) => {
+		if (
+			!supportsNativeHtmlInCanvas() ||
+			!/Chrom(?:e|ium)\/15[89]\./.test(navigator.userAgent)
+		) {
+			t.skip();
+			return;
+		}
+
+		const composition = {
+			...portraitCanvasFit,
+			width: 300,
+			height: 160,
+			component: () => (
+				<div
+					style={{
+						display: 'grid',
+						gridTemplateColumns: columns,
+						width: 300,
+						height: 160,
+						background: 'white',
+					}}
+				>
+					<canvas
+						ref={(node) => {
+							if (!node) return;
+							const ctx = node.getContext('2d')!;
+							ctx.fillStyle = 'red';
+							ctx.fillRect(0, 0, 90, 160);
+						}}
+						width={90}
+						height={160}
+						style={{
+							height: 160,
+							justifySelf: 'stretch',
+							position: 'relative',
+							objectFit: 'contain',
+						}}
+					/>
+					<div style={{width: 100, height: 160, background: 'blue'}} />
+				</div>
+			),
+		};
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const draw = vi.spyOn(
+			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+				drawElementImage: () => void;
+			},
+			'drawElementImage',
+		);
+		t.onTestFinished(() => {
+			draw.mockRestore();
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: true,
+			})
+		).blob({format: 'png'});
+		expect(draw).toHaveBeenCalledTimes(columns === 'auto auto' ? 0 : 1);
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
