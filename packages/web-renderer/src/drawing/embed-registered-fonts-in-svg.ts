@@ -409,12 +409,12 @@ const getCachedCssFontFaces = (document: Document) => {
 
 export const getEmbeddedFontStyleForSvg = (
 	svg: SVGSVGElement,
-	textSources: Iterable<SVGElement | HTMLDivElement> | null,
+	textSources: Iterable<SVGElement | HTMLElement> | null,
 ): EmbeddedFontStyle | null => {
 	const textElements = new Set<Element>();
 	for (const source of textSources ?? [svg]) {
 		if (
-			source instanceof HTMLDivElement ||
+			source instanceof HTMLElement ||
 			source.matches('text, tspan, textPath, foreignObject')
 		)
 			textElements.add(source);
@@ -497,6 +497,14 @@ export const getEmbeddedFontStyleForSvg = (
 	}
 
 	for (const textElement of textElements) {
+		// The block generates the ellipsis in its own font. Neither the source
+		// text nor innerText contains it, and the marker can use another subset.
+		if (textElement instanceof HTMLElement) {
+			const style = getComputedStyle(textElement);
+			if (style.textOverflow === 'ellipsis' && style.overflow !== 'visible')
+				collectFonts('…', style);
+		}
+
 		const textNodeWalker = svg.ownerDocument.createTreeWalker(
 			textElement,
 			NodeFilter.SHOW_TEXT | NodeFilter.SHOW_CDATA_SECTION,
@@ -515,6 +523,16 @@ export const getEmbeddedFontStyleForSvg = (
 				(svg.ownerDocument.defaultView ?? window).getComputedStyle(
 					parentElement,
 				);
+			// innerText applies the browser's language-sensitive casing, including
+			// expansions. Keep source characters too for collapsed or hidden runs.
+			if (
+				parentElement instanceof HTMLElement &&
+				computedStyle.textTransform !== 'none' &&
+				!computedStyleByElement.has(parentElement)
+			) {
+				collectFonts(parentElement.innerText, computedStyle);
+			}
+
 			computedStyleByElement.set(parentElement, computedStyle);
 			collectFonts(text, computedStyle);
 		}

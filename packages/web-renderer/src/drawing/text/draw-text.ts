@@ -52,7 +52,7 @@ export const drawText = ({
 					logLevel,
 					tag: '@remotion/web-renderer',
 				},
-				'Detected "writing-mode" CSS property. Vertical text is not yet supported in @remotion/web-renderer',
+				'Vertical text requires a standalone text block without background-clip: text in @remotion/web-renderer',
 			);
 			return;
 		}

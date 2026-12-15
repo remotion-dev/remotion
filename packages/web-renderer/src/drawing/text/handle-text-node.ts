@@ -53,6 +53,7 @@ export const handleTextNode = async ({
 				scale,
 			}),
 			logLevel,
+			drawContent: null,
 			parentRect,
 			internalState,
 			rootElement,

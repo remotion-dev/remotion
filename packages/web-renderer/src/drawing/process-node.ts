@@ -51,7 +51,8 @@ import {transformDOMRect} from './transform-rect-with-matrix';
 
 export type ProcessNodeReturnValue =
 	| {type: 'continue'; cleanupAfterChildren: null | (() => void)}
-	| {type: 'skip-children'};
+	| {type: 'skip-children'}
+	| {type: 'captured-subtree'};
 
 const hasVisibleSvgDescendant = (svg: SVGSVGElement): boolean => {
 	for (const descendant of svg.querySelectorAll('*')) {
@@ -107,6 +108,7 @@ export const processNode = async ({
 	element,
 	context,
 	draw,
+	drawContent,
 	logLevel,
 	parentRect,
 	internalState,
@@ -120,6 +122,7 @@ export const processNode = async ({
 	element: HTMLElement | SVGElement;
 	context: OffscreenCanvasRenderingContext2D;
 	draw: DrawFn;
+	drawContent: DrawFn | null;
 	logLevel: LogLevel;
 	parentRect: DOMRect;
 	internalState: InternalState;
@@ -154,9 +157,18 @@ export const processNode = async ({
 		return {type: 'skip-children'};
 	}
 
+	// A vertical text run can extend beyond an empty block. Let the content
+	// callback measure the run when the collapsed axis permits overflow.
+	const canPaintVerticalText =
+		drawContent !== null &&
+		computedStyle.writingMode !== 'horizontal-tb' &&
+		(dimensions.width > 0 || computedStyle.overflowX === 'visible') &&
+		(dimensions.height > 0 || computedStyle.overflowY === 'visible');
+
 	// CSS flattens overflowing children into the plane of an empty element.
 	if (
 		(dimensions.width <= 0 || dimensions.height <= 0) &&
+		!canPaintVerticalText &&
 		!precompositing.needsIsolation &&
 		(preserve3d || !precompositing.needs3DTransformViaWebGL)
 	) {
@@ -721,6 +733,7 @@ export const processNode = async ({
 		computedStyle,
 		context,
 		draw,
+		drawContent,
 		totalMatrix,
 		hasCssTransform: transforms.hasCssTransform,
 		parentRect,
