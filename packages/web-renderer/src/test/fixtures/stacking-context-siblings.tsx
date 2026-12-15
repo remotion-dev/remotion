@@ -310,6 +310,23 @@ const MixedLayers = () => {
 			'<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110"><path fill="#176bdd" d="M0 0h110v110H0z"/><circle cx="55" cy="55" r="42" fill="#83dbef"/></svg>',
 		);
 	const scenes = {
+		animated: (
+			<>
+				<div style={{...layer, transform: 'translateX(0)'}} />
+				<div
+					ref={(node) => {
+						if (!node) return;
+						const animation = node.animate(
+							[{opacity: 0}, {opacity: 1, offset: 0.4}, {opacity: 1}],
+							{duration: 1000, fill: 'forwards'},
+						);
+						animation.pause();
+						animation.currentTime = frame ? 500 : 2000;
+					}}
+					style={{...caption, position: 'static', marginTop: -80}}
+				/>
+			</>
+		),
 		fade: (
 			<>
 				<div style={{...layer, transform: 'translateX(0)'}} />
