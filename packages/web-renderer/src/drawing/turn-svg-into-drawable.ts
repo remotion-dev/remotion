@@ -193,15 +193,6 @@ const serializeDrawable = (
 	}
 
 	if (visibility?.has(svg)) {
-		// In Chromium a standalone SVG with a hidden document root culls
-		// foreignObject contents, even when descendants restore visibility.
-		// Move the inherited visibility to its children in the image copy.
-		const exposeRoot =
-			visibility.get(svg) !== 'visible' &&
-			svg.querySelector('foreignObject') !== null &&
-			/Chrome\/|Chromium\//.test(
-				svg.ownerDocument.defaultView?.navigator.userAgent ?? '',
-			);
 		[svg, ...svg.querySelectorAll('*')].forEach((element, i) => {
 			const keyword = visibility.get(element);
 			if (keyword === undefined) return;
@@ -218,15 +209,9 @@ const serializeDrawable = (
 				element === svg ? 'visible' : visibility.get(element.parentElement!);
 			if (
 				keyword !== inherited ||
-				(exposeRoot &&
-					element.parentNode === svg &&
-					!referencedTemplates.has(element)) ||
 				(template && matchesVisibility(external, element, false))
 			)
-				visibilityOverrides.set(
-					i,
-					exposeRoot && element === svg ? 'visible' : keyword,
-				);
+				visibilityOverrides.set(i, keyword);
 		});
 	}
 
@@ -426,6 +411,34 @@ const serializeDrawable = (
 		}
 	}
 
+	// Chromium culls foreignObject contents under a hidden image root.
+	// Keep visibility on the authored SVG so the source and each <use>
+	// inherit independently, and give the image its own visible viewport.
+	let imageRoot = svgForSerialization;
+	if (
+		visibilityOverrides.has(0) &&
+		svg.querySelector('foreignObject') &&
+		/Chrome\/|Chromium\//.test(
+			svg.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		)
+	) {
+		imageRoot = svg.ownerDocument.createElementNS(
+			'http://www.w3.org/2000/svg',
+			'svg',
+		);
+		imageRoot.setAttribute('width', width);
+		imageRoot.setAttribute('height', height);
+		imageRoot.style.setProperty('background', 'none', 'important');
+		imageRoot.style.setProperty('visibility', 'visible', 'important');
+		// x/y only take effect once the original outer SVG becomes nested.
+		for (const axis of ['x', 'y']) {
+			if (svgForSerialization.hasAttribute(axis))
+				svgForSerialization.setAttribute(axis, '0');
+		}
+
+		imageRoot.appendChild(svgForSerialization);
+	}
+
 	if (authoredStyles || authoredMedia || authoredEmpty)
 		preserveSvgAttributeSelectors({
 			svg: svgForSerialization,
@@ -433,7 +446,7 @@ const serializeDrawable = (
 			authoredMedia,
 			authoredEmpty,
 		});
-	const serializedSvg = serializeSvg(svgForSerialization);
+	const serializedSvg = serializeSvg(imageRoot);
 
 	for (const child of childOpacities) {
 		if (child.style === null) {
@@ -502,7 +515,7 @@ const serializeDrawable = (
 				);
 			}
 
-			markup = serializeSvg(svgForSerialization);
+			markup = serializeSvg(imageRoot);
 		}
 
 		return new Promise<HTMLImageElement>((resolve, reject) => {

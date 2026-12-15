@@ -262,6 +262,27 @@ export const templateVisibility = {
 	),
 } as const;
 
+export const referencedShape = {
+	...templateVisibility,
+	id: 'referenced-shape',
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<svg x={12} y={8} width={96} height={96} visibility="hidden">
+				<style>{'svg > #source-group { fill: green }'}</style>
+				<g id="source-group">
+					<rect width={24} height={24} />
+				</g>
+				<rect id="source-rect" y={32} width={24} height={24} fill="blue" />
+				<foreignObject y={64} width={32} height={24} visibility="visible">
+					<div style={{background: 'red', width: 32, height: 24}} />
+				</foreignObject>
+				<use href="#source-group" x={48} visibility="visible" />
+				<use href="#source-rect" x={48} visibility="visible" />
+			</svg>
+		</AbsoluteFill>
+	),
+} as const;
+
 export const symbolVisibility = {
 	...templateVisibility,
 	id: 'symbol-visibility',
