@@ -55,6 +55,20 @@ export const handle3dTransform = ({
 		return null;
 	}
 
+	// A pure Z translation changes depth ordering but leaves the raster in
+	// place. Sampling it through WebGL can soften even pixel-aligned edges.
+	if (
+		matrix.translate(0, 0, -matrix.m43).isIdentity &&
+		sourceRect.x * scale === rectAfterTransforms.x &&
+		sourceRect.y * scale === rectAfterTransforms.y &&
+		sourceRect.width * scale === rectAfterTransforms.width &&
+		sourceRect.height * scale === rectAfterTransforms.height &&
+		tempCanvas.width === rectAfterTransforms.width &&
+		tempCanvas.height === rectAfterTransforms.height
+	) {
+		return tempCanvas;
+	}
+
 	const transformed = transformIn3d({
 		sourceRect,
 		matrix,
