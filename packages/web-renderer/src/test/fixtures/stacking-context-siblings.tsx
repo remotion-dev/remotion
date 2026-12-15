@@ -310,6 +310,14 @@ const MixedLayers = () => {
 			'<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110"><path fill="#176bdd" d="M0 0h110v110H0z"/><circle cx="55" cy="55" r="42" fill="#83dbef"/></svg>',
 		);
 	const scenes = {
+		svgContainment: (
+			<>
+				<div style={{...caption, zIndex: 1}} />
+				<svg style={{contain: 'paint'}} width={110} height={110}>
+					<rect width={110} height={110} fill="blue" />
+				</svg>
+			</>
+		),
 		absoluteOrder: (
 			<>
 				<div
@@ -429,8 +437,8 @@ const MixedLayers = () => {
 					style={{
 						position: 'absolute',
 						isolation: 'isolate',
-						top: 10 + 130 * Math.floor(i / 5),
-						left: 10 + 140 * (i % 5),
+						top: 10 + 130 * Math.floor(i / 6),
+						left: 10 + 140 * (i % 6),
 						width: 130,
 						height: 110,
 						display:
@@ -457,7 +465,7 @@ const MixedLayers = () => {
 export const mixedLayers = {
 	component: MixedLayers,
 	id: 'mixed-layers',
-	width: 700,
+	width: 840,
 	height: 260,
 	fps: 30,
 	durationInFrames: 2,

@@ -23,7 +23,8 @@ const willChangeStackingContextProperties = new Set([
 // Layout and paint containment require a principal box and do not
 // apply to non-atomic inlines or internal table boxes other than cells.
 const canContainPaint = (element: Element, display: string) => {
-	if (display === 'inline') return isReplacedElement(element);
+	if (display === 'inline')
+		return element instanceof SVGSVGElement || isReplacedElement(element);
 	if (display.startsWith('table-'))
 		return display === 'table-cell' || display === 'table-caption';
 	return display !== 'none' && display !== 'contents';
