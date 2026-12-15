@@ -133,9 +133,9 @@ test('preserves fractional filter reference boxes under scale', (t) => {
 	expect(bounds.bottom).toBe(rect.top + 4 * rect.height);
 });
 
-test.for([false, true])(
-	'projects caption outline corners through perspective on root=%s',
-	(rootPerspective, t) => {
+test.for(['local', 'parent', 'individual'])(
+	'projects caption outline corners through perspective with %s transforms',
+	(mode, t) => {
 		const parent = document.createElement('div');
 		parent.style.cssText =
 			'position:absolute;width:20px;height:20px;filter:opacity(.5)';
@@ -143,10 +143,13 @@ test.for([false, true])(
 		const child = document.createElement('div');
 		child.style.cssText =
 			'position:absolute;left:0;top:0;width:20px;height:20px;transform-origin:0 0;transform:perspective(100px) translateZ(90px);outline:20px solid black';
-		if (rootPerspective) {
+		if (mode !== 'local') {
 			parent.style.perspective = '100px';
 			parent.style.perspectiveOrigin = '0 0';
-			child.style.transform = 'translateZ(90px)';
+			if (mode === 'individual') {
+				child.style.transform = 'none';
+				child.style.translate = '0 0 90px';
+			} else child.style.transform = 'translateZ(90px)';
 		}
 
 		parent.appendChild(child);

@@ -209,6 +209,12 @@ const getGlobalTransformOrigin = ({transform}: {transform: Transform}) => {
 	};
 };
 
+export const getIndividualTranslateZ = (translate: string) => {
+	if (!translate || translate === 'none') return 0;
+	const parts = splitAtTopLevel(translate.trim(), ' ');
+	return parts.length === 3 ? parseFloat(parts[2]) || 0 : 0;
+};
+
 export const calculateTransforms = ({
 	element,
 	rootElement,
@@ -364,12 +370,7 @@ export const calculateTransforms = ({
 			inheritsPerspective &&= transformStyle.preserves3d;
 		}
 
-		const translateParts = splitAtTopLevel(
-			transformStyle.translate.trim(),
-			' ',
-		).filter(Boolean);
-		const translateZ =
-			translateParts.length === 3 ? parseFloat(translateParts[2]) || 0 : 0;
+		const translateZ = getIndividualTranslateZ(transformStyle.translate);
 		const hasApplicableTransformCssValue =
 			canApplyCssTransforms({computedStyle: transformStyle, element: parent}) &&
 			(hasAnyTransformCssValue(transformStyle) || translateZ !== 0);

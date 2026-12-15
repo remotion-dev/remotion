@@ -1,4 +1,7 @@
-import {calculateTransforms} from './drawing/calculate-transforms';
+import {
+	calculateTransforms,
+	getIndividualTranslateZ,
+} from './drawing/calculate-transforms';
 import {getWiderRectAndExpand} from './drawing/clamp-rect-to-parent-bounds';
 import {
 	getBoxShadowBlurMargin,
@@ -72,7 +75,10 @@ const localMatrix = (style: CSSStyleDeclaration) => {
 	if (style.rotate !== 'none')
 		local = makeDOMMatrix(`rotate(${style.rotate})`).multiply(local);
 
-	return local;
+	// Client rects include X and Y translation. Z changes the projected
+	// size of the ink even when the other transforms are two-dimensional.
+	const z = getIndividualTranslateZ(style.translate);
+	return z ? new DOMMatrix().translate(0, 0, z).multiply(local) : local;
 };
 
 const getInkMatrix = (root: Element, span: Element) => {
