@@ -77,6 +77,35 @@ export const cjkCaptions = {
 
 const BlurredCaption = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 14) {
+		const padding = frame % 2 ? 75 : 0;
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 80 - padding,
+						top: 80 - padding,
+						width: 'max-content',
+						padding,
+						filter: 'opacity(.5)',
+						font: 'italic 64px/1 serif',
+					}}
+				>
+					{frame < 16 ? (
+						'你f'
+					) : (
+						<span
+							style={{transform: 'scale(.1)', WebkitTextStroke: '40px red'}}
+						>
+							你
+						</span>
+					)}
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 10) {
 		const outlined = frame < 12;
 		const padding = frame % 2 ? 90 : 0;
@@ -189,6 +218,6 @@ const BlurredCaption = () => {
 export const blurredCaption = {
 	...cjkCaptions,
 	id: 'blurred-caption',
-	durationInFrames: 14,
+	durationInFrames: 18,
 	component: BlurredCaption,
 } as const;

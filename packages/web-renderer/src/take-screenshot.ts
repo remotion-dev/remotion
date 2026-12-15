@@ -2,12 +2,10 @@ import type {LogLevel} from 'remotion';
 import {HtmlInCanvas, Internals} from 'remotion';
 import {compose} from './compose';
 import {splitAtTopLevel} from './drawing/background-image-rect';
-import {
-	canApplyCssTransforms,
-	is2dMatrix,
-} from './drawing/calculate-transforms';
+import {is2dMatrix} from './drawing/calculate-transforms';
 import {parseBoxShadow} from './drawing/draw-box-shadow';
 import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
+import {canApplyCssTransforms} from './drawing/has-transform';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
 import {containsUrlMaskImage} from './drawing/mask-image';
 import {needsSolidFillSurface, solidFillSurfaces} from './drawing/opacity';

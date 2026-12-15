@@ -1,7 +1,11 @@
 import {splitAtTopLevel} from './background-image-rect';
 import {getSvgClipForPrecompositing} from './clip-path';
 import {MAX_SCALE_FACTOR} from './get-pretransform-rect';
-import {hasAnyTransformCssValue, hasTransformCssValue} from './has-transform';
+import {
+	canApplyCssTransforms,
+	hasAnyTransformCssValue,
+	hasTransformCssValue,
+} from './has-transform';
 import {preserves3d} from './isolation';
 import {makeDOMMatrix} from './make-dom-matrix';
 import {
@@ -144,49 +148,6 @@ const snapshotTransformStyle = (
 		perspectiveOrigin: computedStyle.perspectiveOrigin,
 		preserves3d: preserves3d(computedStyle),
 	};
-};
-
-const isReplacedElement = (element: Element) => {
-	return (
-		element instanceof HTMLImageElement ||
-		element instanceof HTMLVideoElement ||
-		element instanceof HTMLCanvasElement ||
-		element instanceof HTMLIFrameElement ||
-		element instanceof HTMLInputElement ||
-		element instanceof HTMLTextAreaElement ||
-		element instanceof HTMLSelectElement ||
-		element instanceof HTMLObjectElement ||
-		element instanceof HTMLEmbedElement
-	);
-};
-
-const nonTransformableDisplays = new Set([
-	'contents',
-	'none',
-	'table-column',
-	'table-column-group',
-]);
-
-export const canApplyCssTransforms = ({
-	element,
-	computedStyle,
-}: {
-	element: HTMLElement | SVGElement;
-	computedStyle: Pick<CSSStyleDeclaration, 'display'>;
-}) => {
-	if (nonTransformableDisplays.has(computedStyle.display)) {
-		return false;
-	}
-
-	if (element instanceof SVGElement) {
-		return true;
-	}
-
-	if (computedStyle.display !== 'inline') {
-		return true;
-	}
-
-	return isReplacedElement(element);
 };
 
 const makeTransformResetter = (element: HTMLElement | SVGElement) => {

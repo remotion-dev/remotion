@@ -2,7 +2,9 @@ import {getWiderRectAndExpand} from './drawing/clamp-rect-to-parent-bounds';
 import {parseBoxShadow} from './drawing/draw-box-shadow';
 import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
 import {parseFilterOutsets} from './drawing/filter-outsets';
+import {canApplyCssTransforms} from './drawing/has-transform';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
+import {cjk} from './drawing/text/cjk';
 import {parseTextShadow} from './drawing/text/parse-text-shadow';
 import {getTextDecorations} from './drawing/text/text-decoration';
 import {skipToNextNonDescendant} from './walk-tree';
@@ -69,13 +71,18 @@ const getInkPadding = (
 	root: Element,
 	span: Element,
 	computedStyle: CSSStyleDeclaration,
+	allowOverhang: boolean,
 ) => {
 	const {before, after} = getTextDecorations({
 		span,
 		computedStyle,
 		onlyBackgroundClipText: false,
 	});
-	let padding = parseFloat(computedStyle.webkitTextStrokeWidth) || 0;
+	// A range measures advances. A glyph (e.g. italic f) may paint
+	// past its advance on either edge even without a stroke.
+	let padding =
+		(parseFloat(computedStyle.webkitTextStrokeWidth) || 0) +
+		(allowOverhang ? parseFloat(computedStyle.fontSize) || 0 : 0);
 	for (const d of [...before, ...after]) {
 		padding = Math.max(
 			padding,
@@ -91,7 +98,9 @@ const getInkPadding = (
 		node && node !== root;
 		node = node.parentElement
 	) {
-		matrix = localMatrix(getComputedStyle(node)).multiply(matrix);
+		const style = getComputedStyle(node);
+		if (canApplyCssTransforms({element: node, computedStyle: style}))
+			matrix = localMatrix(style).multiply(matrix);
 	}
 
 	return {
@@ -111,6 +120,8 @@ export const getBiggestBoundingClientRect = (
 		NodeFilter.SHOW_ELEMENT,
 	);
 	const range = document.createRange();
+	const allowOverhang =
+		includeDescendantFilters && cjk.test(element.textContent ?? '');
 	const filteredSubtrees = includeDescendantFilters ? new Set<Element>() : null;
 	let mostLeft = Infinity;
 	let mostTop = Infinity;
@@ -139,7 +150,12 @@ export const getBiggestBoundingClientRect = (
 				range.selectNodeContents(child);
 				const textRect = range.getBoundingClientRect();
 				if (textRect.width > 0 && textRect.height > 0) {
-					const pad = getInkPadding(element, currentElement, computedStyle);
+					const pad = getInkPadding(
+						element,
+						currentElement,
+						computedStyle,
+						allowOverhang,
+					);
 					const ink = pad
 						? new DOMRect(
 								textRect.left - pad.x,
