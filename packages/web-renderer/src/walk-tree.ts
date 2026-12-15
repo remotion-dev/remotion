@@ -33,7 +33,7 @@ export function skipToNextNonDescendant(
 	return false;
 }
 
-type Fragment = {node: Node; ownBoxOnly: boolean; paintedBackdrop?: boolean};
+type Fragment = {node: Node; ownBoxOnly: boolean; paintedBackdrop: boolean};
 
 export const createPaintOrderTraversal = ({
 	treeWalker,
@@ -176,7 +176,7 @@ export const createPaintOrderTraversal = ({
 		}
 
 		planes.push({
-			item: {node: element, ownBoxOnly: preserve3d},
+			item: {node: element, ownBoxOnly: preserve3d, paintedBackdrop: false},
 			polygon,
 			clip: [],
 		});
@@ -186,7 +186,7 @@ export const createPaintOrderTraversal = ({
 				collectPlanes(child, planes);
 			} else {
 				planes.push({
-					item: {node: child, ownBoxOnly: false},
+					item: {node: child, ownBoxOnly: false, paintedBackdrop: false},
 					polygon,
 					clip: [],
 				});
@@ -207,7 +207,7 @@ export const createPaintOrderTraversal = ({
 		enteredPlane = {
 			root: context.root,
 			clip: plane.clip,
-			paintedBackdrop: plane.item.paintedBackdrop === true,
+			paintedBackdrop: plane.item.paintedBackdrop,
 		};
 	};
 

@@ -106,7 +106,7 @@ export const processNode = async ({
 	waitForPageResponsiveness,
 	transformStyleCache,
 	isolatedElements,
-	splitAcrossPaint = false,
+	splitAcrossPaint,
 }: {
 	element: HTMLElement | SVGElement;
 	context: OffscreenCanvasRenderingContext2D;
@@ -119,7 +119,7 @@ export const processNode = async ({
 	waitForPageResponsiveness: (() => Promise<void>) | null;
 	transformStyleCache: TransformStyleCache;
 	isolatedElements: WeakSet<Element>;
-	splitAcrossPaint?: boolean;
+	splitAcrossPaint: boolean;
 }): Promise<ProcessNodeReturnValue> => {
 	const preserve3d =
 		!isolatedElements.has(element) && preserves3d(getComputedStyle(element));
