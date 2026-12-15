@@ -267,13 +267,21 @@ export const processNode = async ({
 			const maskAfterProjection =
 				insetPaint.projected &&
 				!/round [0-9.]+px\)$/.test(precompositing.needsSvgClip);
+			// Rebase the projected plane and its mask together. Rasterizing the
+			// elliptical corners relative to a cropped layer changes edge coverage.
+			// A transform can bring offscreen content back into view, so keep the
+			// full local bounds in that case.
+			const paintRect =
+				maskAfterProjection && totalMatrix.isIdentity
+					? parentRect
+					: precomposeRect;
 			const image = await createInsetDrawable({
 				ownerDocument: element.ownerDocument,
 				maskRect: dimensions,
 				referenceRect: dimensions,
-				precomposeRect,
-				width: Math.ceil(precomposeRect.width * scale),
-				height: Math.ceil(precomposeRect.height * scale),
+				precomposeRect: paintRect,
+				width: Math.ceil(paintRect.width * scale),
+				height: Math.ceil(paintRect.height * scale),
 				scale,
 				clipPath: maskAfterProjection ? 'none' : precompositing.needsSvgClip,
 				fill: insetPaint,
@@ -292,7 +300,7 @@ export const processNode = async ({
 						element,
 						resource: precompositing.needsSvgClip,
 						maskRect: dimensions,
-						precomposeRect,
+						precomposeRect: paintRect,
 						tempContext: projectionContext,
 						scale,
 					});
@@ -301,8 +309,8 @@ export const processNode = async ({
 				setTransform({ctx: context, transform: totalMatrix, parentRect, scale});
 				context.drawImage(
 					surface ?? image,
-					precomposeRect.x - parentRect.x,
-					precomposeRect.y - parentRect.y,
+					paintRect.x - parentRect.x,
+					paintRect.y - parentRect.y,
 					image.width / scale,
 					image.height / scale,
 				);
