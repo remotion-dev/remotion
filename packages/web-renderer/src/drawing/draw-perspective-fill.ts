@@ -18,10 +18,14 @@ export const drawPerspectiveFill = ({
 	scale: number;
 	color: string;
 }) => {
-	// Work along the axis where depth changes. The other two sides must
-	// stay parallel to a device axis so both draws cover them identically.
+	// Only the accelerated path needs two parallel sides for its strips.
+	// Software Chromium can paint the entire projected quadrilateral.
 	const vertical = matrix.m24 !== 0;
-	if (vertical ? matrix.m14 !== 0 || matrix.b !== 0 : matrix.c !== 0)
+	const software = hasHardImageEdges();
+	if (
+		!software &&
+		(vertical ? matrix.m14 !== 0 || matrix.b !== 0 : matrix.c !== 0)
+	)
 		return false;
 	const {left, right, top, bottom} = dimensions;
 	const points = [
@@ -46,7 +50,7 @@ export const drawPerspectiveFill = ({
 		return false;
 	const [a, b, c, d] = corners;
 	// Software Chromium rasterizes a projected quad as a single path.
-	if (hasHardImageEdges()) {
+	if (software) {
 		const path = new Path2D();
 		for (const point of [a, b, d, c]) path.lineTo(point.x, point.y);
 		path.closePath();

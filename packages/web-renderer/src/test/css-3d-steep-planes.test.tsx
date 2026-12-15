@@ -1,5 +1,6 @@
 import {AbsoluteFill} from 'remotion';
 import {expect, test} from 'vitest';
+import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {captureNativeReference, compareNativePixels} from './native-reference';
@@ -168,7 +169,7 @@ const perspectiveParentVsTransform = {
 	),
 };
 
-const tiltedCard = {
+const makeTiltedCard = (transform: string) => ({
 	id: 'tilted-card',
 	width: 480,
 	height: 360,
@@ -184,11 +185,17 @@ const tiltedCard = {
 					width: 200,
 					height: 120,
 					backgroundColor: '#dd2222',
-					transform: 'rotateX(45deg)',
+					transform,
 				}}
 			/>
 		</AbsoluteFill>
 	),
+});
+
+const tiltedCard = makeTiltedCard('rotateX(45deg)');
+const compoundTilt = {
+	...makeTiltedCard('rotateX(30deg) rotateY(45deg)'),
+	id: 'compound-tilt',
 };
 
 const steepPlaneAtOrigin = {
@@ -237,6 +244,7 @@ test(
 			perspectiveParentVsTransform,
 			steepPlaneAtOrigin,
 			tiltedCard,
+			...(hasHardImageEdges() ? [compoundTilt] : []),
 		]) {
 			const reference = await captureNativeReference(composition, 0, {
 				omitBackground: false,
@@ -253,6 +261,7 @@ test(
 
 			const diff = await compareNativePixels(reference, actual);
 			if (
+				composition === compoundTilt ||
 				composition === tiltedCard ||
 				composition === steepPlaneAtOrigin ||
 				composition === perspectiveParentVsTransform
