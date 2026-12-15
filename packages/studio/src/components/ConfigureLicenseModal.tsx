@@ -301,18 +301,14 @@ export const LicenseSettings: React.FC = () => {
 							role="radiogroup"
 						>
 							{displayedLicenseType === null ? (
-								<>
-									<p style={description}>Please select:</p>
-									<Spacing y={0.5} block />
-									<RadioButton
-										checked={false}
-										compact
-										disabled={false}
-										onClick={() => selectLicenseType('free')}
-									>
-										I am eligible for the Free License
-									</RadioButton>
-								</>
+								<RadioButton
+									checked={false}
+									compact
+									disabled={false}
+									onClick={() => selectLicenseType('free')}
+								>
+									I am eligible for the Free License
+								</RadioButton>
 							) : null}
 							<RadioButton
 								checked={displayedLicenseType === 'company'}
