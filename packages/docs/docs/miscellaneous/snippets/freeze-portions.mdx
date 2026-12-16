@@ -33,11 +33,11 @@ export const Counter = Interactive.create({
 });
 
 export const FreezePortion = () => (
-  <Track name="Counter">
-    <Counter name="Hold at 0" from={0} durationInFrames={25} freeze={0} />
-    <Counter name="Count from 0" from={25} durationInFrames={30} />
-    <Counter name="Hold at 30" from={55} durationInFrames={50} freeze={30} />
-    <Counter name="Resume at 30" from={105} trimBefore={30} />
+  <Track>
+    <Counter durationInFrames={25} freeze={0} />
+    <Counter from={25} durationInFrames={30} />
+    <Counter from={55} durationInFrames={50} freeze={30} />
+    <Counter from={105} trimBefore={30} />
   </Track>
 );
 ```
