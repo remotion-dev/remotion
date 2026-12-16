@@ -1,0 +1,218 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-keyframes.png
+title: Editing keyframes
+sidebar_label: Keyframes
+crumb: SDK
+---
+
+A prop that is animated with [`interpolate()`](/docs/interpolate) in the source is keyframed. The SDK does not report the keyframes of a layer. Your application reads them from the source with [`@remotion/codemods`](/docs/codemods). `@remotion/sdk` places them on the timeline and turns edits into changes that [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes) writes back.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+This page builds a row of draggable keyframe markers for each keyframed prop of a layer, and changes the easing between two keyframes.
+
+## Step 1: Read the keyframed props
+
+[`getNodeProps()`](/docs/codemods/get-node-props) reads the props of a layer from the files. It requires a layer that is [linked to its source](/docs/sdk/adding-to-your-app#link-layers-to-source-code).
+
+[`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses) then turns keyframes that are written as an expression, such as `fps * 2`, into numbers. The other functions of the SDK accept the result.
+
+```ts twoslash title="get-keyframed-props.ts"
+// @moduleResolution: bundler
+import {getNodeProps, type CodemodProject} from '@remotion/codemods';
+import {getEditorPropStatuses, type EditorKeyframeDragTarget, type EditorLayer} from '@remotion/sdk';
+
+export type KeyframedProp = Omit<EditorKeyframeDragTarget, 'frame'>;
+
+export const getKeyframedProps = (project: CodemodProject, track: EditorLayer): KeyframedProp[] => {
+  const {nodePathInfo} = track;
+  const {controls} = track.sequence;
+  if (!nodePathInfo || !controls) {
+    return [];
+  }
+
+  const {schema, videoConfigValues} = controls;
+  const {absolutePath, nodePath} = nodePathInfo.sequenceSubscriptionKey;
+  const propStatuses = getEditorPropStatuses({
+    props: getNodeProps({
+      project,
+      node: {filePath: absolutePath, nodePath},
+      keys: Object.keys(schema),
+    }).props,
+    videoConfig: videoConfigValues,
+  });
+
+  return Object.entries(propStatuses).flatMap(([key, propStatus]) => {
+    return propStatus.status === 'keyframed' ? [{nodePathInfo, track, schema, key, propStatus}] : [];
+  });
+};
+```
+
+## Step 2: Write changes to the source
+
+Every edit of a keyframe is an `EditorKeyframeChange`. This function writes a list of them:
+
+```ts twoslash title="commit-keyframe-changes.ts"
+// @moduleResolution: bundler
+import type {EditorController} from '@remotion/sdk';
+import type {CodemodProject} from '@remotion/codemods';
+declare const controller: EditorController;
+declare const getProject: () => CodemodProject;
+declare const commit: (project: CodemodProject) => Promise<void>;
+// ---cut---
+import {applyCodemodChanges, updateNodeKeyframes} from '@remotion/codemods';
+import type {EditorKeyframeChange} from '@remotion/sdk';
+
+export const commitKeyframeChanges = async (changes: readonly EditorKeyframeChange[]) => {
+  let project = getProject();
+  for (const change of changes) {
+    const {absolutePath, nodePath, videoConfigValues} = change.nodePathInfo.sequenceSubscriptionKey;
+    const result = updateNodeKeyframes({
+      project,
+      node: {filePath: absolutePath, nodePath},
+      updates: [{key: change.key, operation: change.operation}],
+      schema: change.schema,
+      videoConfig: videoConfigValues ?? undefined,
+    });
+    project = applyCodemodChanges(project, result.changes);
+  }
+
+  await commit(project);
+  for (const change of changes) {
+    controller.optimisticValues.clear(change.nodePathInfo);
+  }
+};
+```
+
+`getProject()` and `commit()` are functions of your application, as in [Turning changes into code](/docs/sdk/applying-changes#example).
+
+`videoConfig` lets the codemod find a keyframe that is written as an expression. It is the `videoConfigValues` that was passed to [`setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths) and must be the same video config as in step 1.
+
+## Step 3: Show and drag the keyframes
+
+[`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes) returns the keyframes of a prop in composition frames. They line up with the playhead even if the sequence starts later or has a `playbackRate`.
+
+[`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag) moves them with the pointer:
+
+```tsx twoslash title="KeyframeRow.tsx"
+// @moduleResolution: bundler
+// @filename: get-keyframed-props.ts
+import type {EditorKeyframeDragTarget} from '@remotion/sdk';
+export type KeyframedProp = Omit<EditorKeyframeDragTarget, 'frame'>;
+// @filename: commit-keyframe-changes.ts
+import type {EditorKeyframeChange} from '@remotion/sdk';
+export declare const commitKeyframeChanges: (changes: readonly EditorKeyframeChange[]) => Promise<void>;
+// @filename: KeyframeRow.tsx
+// ---cut---
+import {getEditorKeyframes, startEditorKeyframeDrag, type EditorController} from '@remotion/sdk';
+import React, {useState} from 'react';
+import {commitKeyframeChanges} from './commit-keyframe-changes';
+import type {KeyframedProp} from './get-keyframed-props';
+
+export const KeyframeRow: React.FC<{
+  controller: EditorController;
+  prop: KeyframedProp;
+  pixelsPerFrame: number;
+  durationInFrames: number;
+}> = ({controller, prop, pixelsPerFrame, durationInFrames}) => {
+  const [drag, setDrag] = useState({frame: 0, delta: 0});
+  const keyframes = getEditorKeyframes({track: prop.track, propStatus: prop.propStatus});
+
+  return (
+    <div style={{position: 'relative'}}>
+      {keyframes.map(({frame}) => (
+        <button
+          key={frame}
+          style={{
+            position: 'absolute',
+            left: (frame + (frame === drag.frame ? drag.delta : 0)) * pixelsPerFrame,
+          }}
+          onPointerDown={(event) => {
+            startEditorKeyframeDrag({
+              event,
+              captureTarget: event.currentTarget,
+              targets: [{...prop, frame}],
+              pixelsPerFrame,
+              durationInFrames,
+              optimisticValues: controller.optimisticValues,
+              onDragStart: null,
+              onDragMove: (delta) => setDrag({frame, delta}),
+              onDragEnd: ({changes}) => {
+                setDrag({frame: 0, delta: 0});
+                if (changes.length > 0) {
+                  commitKeyframeChanges(changes);
+                }
+              },
+            });
+          }}
+        >
+          ◆
+        </button>
+      ))}
+    </div>
+  );
+};
+```
+
+`pixelsPerFrame` is the width of the timeline in pixels divided by the `durationInFrames` of the composition.
+
+While the pointer moves, the canvas shows the moved keyframes through [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues). The source is unchanged. When the pointer is released, `onDragEnd` receives one change per moved prop. `changes` is empty if nothing moved or the gesture was cancelled. The SDK has then already cleared the optimistic values.
+
+Pass several `targets` to move them together. They can belong to different props and layers. A keyframe that is dropped onto another keyframe of the same prop replaces it.
+
+## Step 4: Change the easing between two keyframes
+
+[`getEditorKeyframeEasingSegments()`](/docs/sdk/get-editor-keyframe-easing-segments) returns the segments between adjacent keyframes, with `fromFrame` and `toFrame` in composition frames and the current `easing`. Draw them between the markers to make them selectable.
+
+[`getEditorKeyframeEasingChange()`](/docs/sdk/get-editor-keyframe-easing-change) returns the change for a new easing:
+
+```ts twoslash title="apply-easing.ts"
+// @moduleResolution: bundler
+// @filename: get-keyframed-props.ts
+import type {EditorKeyframeDragTarget} from '@remotion/sdk';
+export type KeyframedProp = Omit<EditorKeyframeDragTarget, 'frame'>;
+// @filename: commit-keyframe-changes.ts
+import type {EditorKeyframeChange} from '@remotion/sdk';
+export declare const commitKeyframeChanges: (changes: readonly EditorKeyframeChange[]) => Promise<void>;
+// @filename: apply-easing.ts
+import type {EditorController} from '@remotion/sdk';
+declare const controller: EditorController;
+// ---cut---
+import {getEditorKeyframeChangeOptimisticValue, getEditorKeyframeEasingChange, type EditorKeyframeEasing} from '@remotion/sdk';
+import {commitKeyframeChanges} from './commit-keyframe-changes';
+import type {KeyframedProp} from './get-keyframed-props';
+
+export const applyEasing = async (prop: KeyframedProp, segmentIndex: number, easing: EditorKeyframeEasing) => {
+  const {nodePathInfo, schema, key, propStatus} = prop;
+  const change = getEditorKeyframeEasingChange({nodePathInfo, schema, key, propStatus, segmentIndex, easing});
+  if (!change) {
+    return;
+  }
+
+  const value = getEditorKeyframeChangeOptimisticValue({propStatus, change});
+  if (value) {
+    controller.optimisticValues.set({nodePathInfo, key, value});
+  }
+
+  await commitKeyframeChanges([change]);
+};
+```
+
+[`editorKeyframeEasingPresets`](/docs/sdk/get-editor-keyframe-easing-change#presets) lists the easings of the Remotion Studio for a picker.
+
+[`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value) shows the new easing on the canvas until the edited source is mounted.
+
+The duration of a segment is set by the frames of its two keyframes. To change it, move one of the keyframes.
+
+## See also
+
+- [Turning changes into code](/docs/sdk/applying-changes)
+- [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses)
+- [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle)
+- [`getEditorKeyframeSettings()`](/docs/sdk/get-editor-keyframe-settings)
+- [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)
+- [`keyframes.ts`](https://github.com/remotion-dev/remotion/blob/main/packages/template-sdk-starter/src/features/timeline/keyframes.ts) in `template-sdk-starter`, which reads keyframes this way

@@ -67,6 +67,7 @@ export type {
 	EditorSequencePropsChangeHandler,
 	EditorSequencePropStatusResolver,
 } from './sequence-props-change';
+export {getEditorPropStatuses} from './prop-statuses';
 export {
 	getEditorKeyframeDisplayFrame,
 	getEditorKeyframes,

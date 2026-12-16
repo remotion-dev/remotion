@@ -1,10 +1,9 @@
 "use client";
 
-import { Internals } from "remotion";
-
 import {
   getEditorKeyframeSourceFrame,
   getEditorKeyframeToggle,
+  getEditorPropStatuses,
   getEditorPropValueAtFrame,
   parseEditorRotation,
   parseEditorTranslateWithUnits,
@@ -667,14 +666,17 @@ export const LayerInspector: React.FC<{ readonly layer: ResolvedLayer }> = ({
     const keys = visible.map(({ key }) => key);
     let props: Record<string, CanUpdateSequencePropStatus> | null = null;
     try {
-      props = Internals.evaluateSourcePropStatuses(
-        getNodeProps({
+      props = getEditorPropStatuses({
+        props: getNodeProps({
           project,
           node,
           keys,
         }).props,
-        layer.track.sequence.controls?.videoConfigValues ?? composition ?? null,
-      );
+        videoConfig:
+          layer.track.sequence.controls?.videoConfigValues ??
+          composition ??
+          null,
+      });
     } catch {
       return { fields: visible, statuses: null };
     }
@@ -690,16 +692,17 @@ export const LayerInspector: React.FC<{ readonly layer: ResolvedLayer }> = ({
       if (variantFields.length > 0) {
         visible = [...visible, ...variantFields];
         try {
-          const extra = Internals.evaluateSourcePropStatuses(
-            getNodeProps({
+          const extra = getEditorPropStatuses({
+            props: getNodeProps({
               project,
               node,
               keys: variantFields.map((item) => item.key),
             }).props,
-            layer.track.sequence.controls?.videoConfigValues ??
+            videoConfig:
+              layer.track.sequence.controls?.videoConfigValues ??
               composition ??
               null,
-          );
+          });
           props = { ...props, ...extra };
         } catch {
           // Leave the variant fields without status.

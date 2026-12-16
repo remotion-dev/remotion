@@ -1,3 +1,4 @@
+import {getEditorPropStatuses} from '@remotion/sdk';
 import {
 	optimisticDeleteEffectKeyframes,
 	optimisticDeleteSequenceKeyframes,
@@ -194,10 +195,10 @@ export const callDeleteKeyframes = ({
 						? effect.props[key]
 						: null;
 			if (!source) continue;
-			const status = Internals.evaluateSourcePropStatuses(
-				{value: source},
-				group.nodePath.videoConfigValues,
-			).value;
+			const status = getEditorPropStatuses({
+				props: {value: source},
+				videoConfig: group.nodePath.videoConfigValues,
+			}).value;
 			const value =
 				status.status === 'keyframed'
 					? {type: 'keyframed' as const, status}
