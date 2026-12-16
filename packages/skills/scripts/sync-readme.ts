@@ -23,7 +23,10 @@ const githubSourceParagraph =
 const documentationParagraph =
 	'For more information, see the [Remotion Agent Skills documentation](https://www.remotion.dev/docs/agents/skills).';
 
-const sourceContents = readFileSync(source, 'utf-8');
+const sourceContents = readFileSync(source, 'utf-8').replace(
+	/\n## Skills over MCP\n[\s\S]*?(?=\n## |$)/,
+	'',
+);
 if (!frontmatterRegex.test(sourceContents)) {
 	throw new Error(`Expected frontmatter in ${path.relative(repoRoot, source)}`);
 }

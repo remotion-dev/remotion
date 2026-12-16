@@ -162,15 +162,6 @@ export const articles = [
 		slug: 'agents/plugins',
 	},
 	{
-		id: 'agents/skills-over-mcp',
-		title: 'Skills over MCP',
-		relativePath: 'docs/agents/skills-over-mcp.mdx',
-		compId: 'articles-docs-agents-skills-over-mcp',
-		crumb: 'Agents',
-		noAi: false,
-		slug: 'agents/skills-over-mcp',
-	},
-	{
 		id: 'agents/skills',
 		title: 'Agent Skills',
 		relativePath: 'docs/agents/skills.mdx',

@@ -1203,13 +1203,9 @@ const sidebars: SidebarsConfig = {
 			],
 		},
 		{
-			type: 'category',
+			type: 'doc',
+			id: 'agents/index',
 			label: 'Agents',
-			link: {
-				type: 'doc',
-				id: 'agents/index',
-			},
-			items: ['agents/skills-over-mcp'],
 		},
 		{
 			type: 'html',
