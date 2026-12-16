@@ -119,6 +119,7 @@ def main():
         raise ValueError("The skill layout changed; review the packaging workflow")
     mcp_server_url = read_mcp_server(manifest, files)
 
+    released_interface = manifest.get("interface", {})
     preserved_differences = {}
     for key in ("interface", "id", "extensions"):
         if key in published:
@@ -128,10 +129,24 @@ def main():
                 }
             manifest[key] = published[key]
 
+    # Older listings point to redirects. Keep custom URLs and take replacements
+    # for the legacy defaults from the versioned package.
+    url_overrides = {}
+    for field, legacy_url in {
+        "websiteURL": "https://remotion.dev",
+        "privacyPolicyURL": "https://www.remotion.dev/docs/license/privacy",
+        "termsOfServiceURL": "https://www.remotion.dev/docs/license/terms",
+    }.items():
+        if (
+            published.get("interface", {}).get(field) == legacy_url
+            and field in released_interface
+            and released_interface[field] != legacy_url
+        ):
+            url_overrides[field] = released_interface[field]
     if args.support_url is not None:
-        manifest["interface"] = {
-            **manifest.get("interface", {}), "supportURL": args.support_url
-        }
+        url_overrides["supportURL"] = args.support_url
+    if url_overrides:
+        manifest["interface"] = {**manifest.get("interface", {}), **url_overrides}
 
     # Listing image paths may have been normalized by the directory. Copy the
     # exact files those preserved paths reference from the downloaded release.
@@ -195,6 +210,7 @@ def main():
         "skills": [PurePosixPath(path).parts[1] for path in skill_paths],
         "mcp_server_url": mcp_server_url,
         "preserved_manifest_differences": preserved_differences,
+        "listing_url_overrides": url_overrides,
         "support_url_override": args.support_url,
     }
     (output / "preparation.json").write_text(json.dumps(report, indent=2) + "\n")
