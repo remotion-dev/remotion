@@ -1163,6 +1163,49 @@ test.for(
 	},
 );
 
+test('corrects a fill canvas without matching inline style selectors or replacing its bitmap', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:absolute;inset:0';
+	const source = document.createElement('canvas');
+	const rules = document.createElement('style');
+	rules.textContent =
+		'.offset-fill {position:absolute;left:17px;top:17px} .offset-fill[style]{visibility:hidden}';
+	source.className = 'offset-fill';
+	root.append(rules, source);
+	document.body.append(root);
+	t.onTestFinished(() => root.remove());
+	{
+		using _capture = prepareFittedCanvases(root, 1, 'all');
+		expect(root.lastChild).toBe(source);
+		expect(getComputedStyle(source).visibility).toBe('visible');
+		expect(getComputedStyle(source).translate).toBe('0px');
+	}
+
+	expect(source.hasAttribute('style')).toBe(false);
+	expect(source.getAnimations()).toHaveLength(0);
+});
+
+test('cleans up earlier fill canvases when a later placement is blocked', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:absolute;inset:0';
+	const first = document.createElement('canvas');
+	first.style.cssText = 'position:absolute;left:17px';
+	const second = first.cloneNode(false) as HTMLCanvasElement;
+	second.style.setProperty('translate', 'none', 'important');
+	root.append(first, second);
+	document.body.append(root);
+	t.onTestFinished(() => root.remove());
+	const authored = first.animate({opacity: [1, 0.5]}, {duration: 1000});
+	authored.pause();
+	expect(() => prepareFittedCanvases(root, 1, 'all')).toThrow(
+		'Cannot position a fill canvas for capture',
+	);
+	expect(first.getAnimations()).toEqual([authored]);
+	expect(authored.playState).toBe('paused');
+	expect(second.getAnimations()).toHaveLength(0);
+	expect(second.style.getPropertyPriority('translate')).toBe('important');
+});
+
 test('restores fitted canvases after native paint, cancellation and draw errors', async (t) => {
 	if (!supportsNativeHtmlInCanvas()) {
 		t.skip();
@@ -1997,25 +2040,3 @@ test.runIf(HtmlInCanvas.isNestingSupported())(
 		}
 	},
 );
-
-test('corrects a fill canvas without matching inline style selectors or replacing its bitmap', (t) => {
-	const root = document.createElement('div');
-	root.style.cssText = 'position:absolute;inset:0';
-	const source = document.createElement('canvas');
-	const rules = document.createElement('style');
-	rules.textContent =
-		'.offset-fill {position:absolute;left:17px;top:17px} .offset-fill[style]{visibility:hidden}';
-	source.className = 'offset-fill';
-	root.append(rules, source);
-	document.body.append(root);
-	t.onTestFinished(() => root.remove());
-	{
-		using _capture = prepareFittedCanvases(root, 1, 'all');
-		expect(root.lastChild).toBe(source);
-		expect(getComputedStyle(source).visibility).toBe('visible');
-		expect(getComputedStyle(source).translate).toBe('0px');
-	}
-
-	expect(source.hasAttribute('style')).toBe(false);
-	expect(source.getAnimations()).toHaveLength(0);
-});
