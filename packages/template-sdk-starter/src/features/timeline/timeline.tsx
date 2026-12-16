@@ -988,6 +988,23 @@ export const Timeline: React.FC = () => {
         },
         { capture: true, signal },
       );
+
+      // Escape ends the move before the pointer is released.
+      const release = new AbortController();
+      const onRelease = () => {
+        release.abort();
+        // The click of the release comes directly after this event.
+        setTimeout(() => {
+          layersDraggedRef.current = false;
+        });
+      };
+
+      window.addEventListener("pointerup", onRelease, {
+        signal: release.signal,
+      });
+      window.addEventListener("pointercancel", onRelease, {
+        signal: release.signal,
+      });
     },
     [actions, layers, pxPerFrame, selectedKeys],
   );
