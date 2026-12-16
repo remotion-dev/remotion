@@ -2,6 +2,7 @@ import type { BrowserBundle } from "@remotion/browser-bundler";
 import type {
   EditorController,
   EditorControllerPort,
+  EditorOptimisticValue,
   SequenceNodePathInfo,
 } from "@remotion/sdk";
 import type { PlayerRef } from "@remotion/player";
@@ -13,7 +14,6 @@ import type {
 } from "@remotion/web-renderer";
 import type {
   CanUpdateSequencePropStatus,
-  DragOverrideValue,
   InteractivitySchema,
   SequencePropsSubscriptionKey,
 } from "remotion";
@@ -205,7 +205,7 @@ export type EditorMessage =
       type: "set-optimistic-value";
       nodePathInfo: SequenceNodePathInfo;
       key: string;
-      value: DragOverrideValue;
+      value: EditorOptimisticValue;
     }
   | {
       type: "clear-optimistic-values";

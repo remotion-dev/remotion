@@ -43,9 +43,13 @@ export const previewMove = (track: EditorLayer, from: number, deltaFrames: numbe
     return;
   }
 
-  controller.optimisticValues.set(track.nodePathInfo, 'from', {
-    type: 'static',
-    value: from + deltaFrames,
+  controller.optimisticValues.set({
+    nodePathInfo: track.nodePathInfo,
+    key: 'from',
+    value: {
+      type: 'static',
+      value: from + deltaFrames,
+    },
   });
 };
 

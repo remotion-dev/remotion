@@ -205,7 +205,7 @@ const formatTranslateTimelineFieldValueForDisplay = ({
 	const translate = parseEditorTranslateWithUnits(String(value ?? '0px 0px'));
 	return translate === null
 		? null
-		: serializeEditorTranslateWithUnits(translate, decimalPlaces);
+		: serializeEditorTranslateWithUnits({translate, decimalPlaces});
 };
 
 const formatTransformOriginAxisValueForDisplay = ({

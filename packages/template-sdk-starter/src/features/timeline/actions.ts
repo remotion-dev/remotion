@@ -60,7 +60,11 @@ export const createKeyframeActions = (core: ActionCore) => {
         statuses.set(propKey, optimisticValue.status);
       }
 
-      optimisticValues.set(change.nodePathInfo, change.key, optimisticValue);
+      optimisticValues.set({
+        nodePathInfo: change.nodePathInfo,
+        key: change.key,
+        value: optimisticValue,
+      });
     }
   };
 

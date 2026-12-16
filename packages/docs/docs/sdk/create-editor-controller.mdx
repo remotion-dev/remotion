@@ -111,9 +111,9 @@ The `<Canvas>` sets optimistic values itself while an outline is being [moved](/
 
 #### set()
 
-`set(nodePathInfo, key, value)` sets an optimistic value for one prop of the sequence identified by `nodePathInfo`, a `SequenceNodePathInfo` from a track or a selection item. `key` is a key of the element's interactivity schema in dot notation, such as `'style.translate'`, `'from'` or `'durationInFrames'`.
+`set({nodePathInfo, key, value})` sets an optimistic value for one prop of the sequence identified by `nodePathInfo`, a `SequenceNodePathInfo` from a track or a selection item. `key` is a key of the element's interactivity schema in dot notation, such as `'style.translate'`, `'from'` or `'durationInFrames'`.
 
-`value` is either `{type: 'static', value}` to show a fixed value, or `{type: 'keyframed', status}` where `status` is a keyframed prop status as returned by [`getNodeProps()`](/docs/codemods/get-node-props) with the keyframes you want to preview. A keyframed optimistic value is evaluated at the current frame.
+`value` is an `EditorOptimisticValue`, either `{type: 'static', value}` to show a fixed value, or `{type: 'keyframed', status}` where `status` is a keyframed prop status as returned by [`getNodeProps()`](/docs/codemods/get-node-props) with the keyframes you want to preview. A keyframed optimistic value is evaluated at the current frame.
 
 ```tsx twoslash title="Scrubbing a value"
 // @moduleResolution: bundler
@@ -123,9 +123,13 @@ declare const nodePathInfo: SequenceNodePathInfo;
 declare const persist: (value: number) => Promise<void>;
 // ---cut---
 export const onScrub = (value: number) => {
-  controller.optimisticValues.set(nodePathInfo, 'style.opacity', {
-    type: 'static',
-    value,
+  controller.optimisticValues.set({
+    nodePathInfo,
+    key: 'style.opacity',
+    value: {
+      type: 'static',
+      value,
+    },
   });
 };
 
