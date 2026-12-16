@@ -113,6 +113,12 @@ export const makeKeyframeBank = async ({
 					}
 				}
 
+				// EOF without a new frame would silently reuse the last frame
+				// or replace the decoder error with "No first frame found".
+				if (encodingError && sample.done) {
+					throw error;
+				}
+
 				return sample;
 			} catch (retryError) {
 				// Do not mistake the failed iterator's subsequent EOF for end of media.
