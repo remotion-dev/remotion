@@ -9,7 +9,7 @@ import {
 } from "@remotion/sdk";
 import type { CanUpdateSequencePropStatus } from "remotion";
 import type { ActionCore } from "../editor/use-editor-actions";
-import type { Layer } from "../layers/layers";
+import type { ResolvedLayer } from "../layers/layers";
 import { commitNodeChanges } from "../layers/node-changes";
 import {
   findKeyframedProp,
@@ -60,7 +60,11 @@ export const createKeyframeActions = (core: ActionCore) => {
         statuses.set(propKey, optimisticValue.status);
       }
 
-      optimisticValues.set(change.nodePathInfo, change.key, optimisticValue);
+      optimisticValues.set({
+        nodePathInfo: change.nodePathInfo,
+        key: change.key,
+        value: optimisticValue,
+      });
     }
   };
 
@@ -131,7 +135,7 @@ export const createKeyframeActions = (core: ActionCore) => {
         return false;
       }
 
-      const layers = new Map<string, Layer>();
+      const layers = new Map<string, ResolvedLayer>();
       const changes = getSelectedKeyframes(
         host.controller.selection.getSnapshot().selectedItems,
       ).flatMap((item): EditorKeyframeChange[] => {
@@ -187,10 +191,10 @@ export const createKeyframeActions = (core: ActionCore) => {
         return;
       }
 
-      host.controller.selection.select(
+      host.controller.selection.select({
         item,
-        interaction,
-        keyframedProps.flatMap((prop) =>
+        mode: interaction.mode,
+        allSelectableItems: keyframedProps.flatMap((prop) =>
           prop.keyframes.flatMap((keyframe, index) => {
             const segment = prop.easingSegments.find(
               (candidate) => candidate.segmentIndex === index,
@@ -201,7 +205,7 @@ export const createKeyframeActions = (core: ActionCore) => {
             ];
           }),
         ),
-      );
+      });
     },
   };
 };

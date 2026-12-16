@@ -1,13 +1,13 @@
 import type {
 	CanUpdateSequencePropStatusKeyframed,
 	CanUpdateSequencePropStatusStatic,
-	DragOverrideValue,
 	GetDragOverrides,
 	InteractivitySchema,
 	SequencePropsSubscriptionKey,
 } from 'remotion';
 import {Internals} from 'remotion';
 import {getKeyframeLocalFrame, getKeyframeSourceFrame} from './keyframe-frames';
+import type {EditorOptimisticValue} from './optimistic-value';
 import type {CanvasOutline} from './outline-geometry';
 import {
 	findCanvasOutlineSnap,
@@ -160,11 +160,13 @@ export const getCanvasOutlineTranslateDragValues = ({
 	return new Map(
 		dragStates.map((dragState) => [
 			dragState.key,
-			serializeEditorTranslate([
-				dragState.startX + deltaX,
-				dragState.startY + deltaY,
-				dragState.startZ,
-			]),
+			serializeEditorTranslate({
+				translate: [
+					dragState.startX + deltaX,
+					dragState.startY + deltaY,
+					dragState.startZ,
+				],
+			}),
 		]),
 	);
 };
@@ -216,11 +218,9 @@ export const getCanvasOutlineTranslateDragChanges = ({
 
 		const {propStatus} = dragState.target;
 		if (propStatus?.status === 'keyframed') {
-			const startValue = serializeEditorTranslate([
-				dragState.startX,
-				dragState.startY,
-				dragState.startZ,
-			]);
+			const startValue = serializeEditorTranslate({
+				translate: [dragState.startX, dragState.startY, dragState.startZ],
+			});
 			if (value === startValue) {
 				continue;
 			}
@@ -359,7 +359,7 @@ export const createCanvasOutlineTranslateSession = <
 export type SetEditorOptimisticValues = (
 	nodePath: SequencePropsSubscriptionKey,
 	key: string,
-	value: DragOverrideValue,
+	value: EditorOptimisticValue,
 ) => void;
 
 /** Moves every sequence of the session and previews them as optimistic values. */

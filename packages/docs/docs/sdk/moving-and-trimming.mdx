@@ -30,7 +30,7 @@ While the user drags, show the new position with an [optimistic value](/docs/sdk
 ```ts twoslash title="move-layer.ts"
 // @moduleResolution: bundler
 import type {CodemodProject} from '@remotion/codemods';
-import type {EditorController, TimelineTrackData} from '@remotion/sdk';
+import type {EditorController, EditorLayer} from '@remotion/sdk';
 declare const controller: EditorController;
 declare const getProject: () => CodemodProject;
 declare const commit: (project: CodemodProject) => Promise<void>;
@@ -38,18 +38,22 @@ declare const commit: (project: CodemodProject) => Promise<void>;
 import {applyCodemodChanges, updateNodeProps} from '@remotion/codemods';
 
 // `from` is the current value of the prop, `deltaFrames` the distance of the drag
-export const previewMove = (track: TimelineTrackData, from: number, deltaFrames: number) => {
+export const previewMove = (track: EditorLayer, from: number, deltaFrames: number) => {
   if (!track.nodePathInfo) {
     return;
   }
 
-  controller.optimisticValues.set(track.nodePathInfo, 'from', {
-    type: 'static',
-    value: from + deltaFrames,
+  controller.optimisticValues.set({
+    nodePathInfo: track.nodePathInfo,
+    key: 'from',
+    value: {
+      type: 'static',
+      value: from + deltaFrames,
+    },
   });
 };
 
-export const saveMove = async (track: TimelineTrackData, from: number, deltaFrames: number) => {
+export const saveMove = async (track: EditorLayer, from: number, deltaFrames: number) => {
   if (!track.nodePathInfo) {
     return;
   }
@@ -94,7 +98,7 @@ This function limits the `from` prop of a layer that is being moved.
 
 ```ts twoslash title="clamp-move.ts"
 // @moduleResolution: bundler
-import type {EditorController, EditorSequencePropStatusResolver, TimelineTrackData} from '@remotion/sdk';
+import type {EditorController, EditorSequencePropStatusResolver, EditorLayer} from '@remotion/sdk';
 declare const controller: EditorController;
 declare const getSequencePropStatuses: EditorSequencePropStatusResolver;
 declare const mediaDurations: Map<string, number>;
@@ -102,11 +106,11 @@ declare const mediaDurations: Map<string, number>;
 import {getEditorSequenceTimingLimits} from '@remotion/sdk';
 
 // `from` is the value that a drag asks for
-export const clampFrom = (track: TimelineTrackData, from: number, compositionDurationInFrames: number) => {
+export const clampFrom = (track: EditorLayer, from: number, compositionDurationInFrames: number) => {
   const limits = getEditorSequenceTimingLimits({
     track,
-    tracks: controller.timeline.getSnapshot(),
-    sequences: controller.timeline.getSequences(),
+    tracks: controller.layers.getSnapshot(),
+    sequences: controller.layers.getSequences(),
     compositionDurationInFrames,
     movingSequenceIds: null,
     getSequencePropStatuses,

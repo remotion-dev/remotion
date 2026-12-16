@@ -58,5 +58,5 @@ export const createCssMask = async ({
 	Object.assign(target.style, maskImageInfo.style, {
 		maskImage: images.join(', '),
 	});
-	return turnSvgIntoDrawable(svg, resources);
+	return turnSvgIntoDrawable(svg, resources, null);
 };

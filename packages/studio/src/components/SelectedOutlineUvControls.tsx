@@ -880,7 +880,7 @@ const SelectedUvHandleCircle: React.FC<{
 				interaction,
 			);
 
-			if (interaction.shiftKey || interaction.toggleKey) {
+			if (interaction.mode !== 'replace') {
 				return;
 			}
 

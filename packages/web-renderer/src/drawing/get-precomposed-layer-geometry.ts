@@ -4,12 +4,14 @@ const MAX_LAYER_SIZE = 4096;
 
 export const getPrecomposedLayerGeometry = ({
 	precomposeRect,
+	dimensions,
 	totalMatrix,
 	parentRect,
 	scale,
 	is3DPrecomposition,
 }: {
 	precomposeRect: DOMRect;
+	dimensions: DOMRect;
 	totalMatrix: DOMMatrix;
 	parentRect: DOMRect;
 	scale: number;
@@ -37,6 +39,106 @@ export const getPrecomposedLayerGeometry = ({
 						);
 					}),
 				);
+		// A front-facing plane has a constant zoom, even under perspective.
+		// Align both ends of the texture to its raster grid. Otherwise the
+		// rounded canvas size stretches the last partial pixel across the plane.
+		if (
+			totalMatrix.m14 === 0 &&
+			totalMatrix.m24 === 0 &&
+			totalMatrix.m44 > 0 &&
+			totalMatrix.b === 0 &&
+			totalMatrix.c === 0 &&
+			totalMatrix.a === totalMatrix.d &&
+			totalMatrix.a > totalMatrix.m44
+		) {
+			const projectedZoom = totalMatrix.a / totalMatrix.m44;
+			// CSS matrix serialization can move a projected edge by a fraction
+			// of a pixel. Only recover the grid within 1/1000 of a device pixel
+			// on the longer axis and still require both dimensions to align.
+			const extent = Math.max(dimensions.width, dimensions.height) * scale;
+			const projected = extent * projectedZoom;
+			const zoom =
+				totalMatrix.m44 !== 1 &&
+				extent > 0 &&
+				Math.abs(projected - Math.round(projected)) < 0.001
+					? Math.round(projected) / extent
+					: projectedZoom;
+			const density = scale * zoom;
+			const offsetX = scale * (totalMatrix.e / totalMatrix.m44 - parentRect.x);
+			const offsetY = scale * (totalMatrix.f / totalMatrix.m44 - parentRect.y);
+			// When a front-facing plane covers the viewport, its edges are clipped
+			// away. Anchor the texture to the element, independent of the crop,
+			// and apply the fractional translation once when drawing the bitmap.
+			const planeX = offsetX + dimensions.left * density;
+			const planeY = offsetY + dimensions.top * density;
+			if (
+				(!Number.isInteger(dimensions.width * density) ||
+					!Number.isInteger(dimensions.height * density)) &&
+				planeX <= -1 &&
+				planeY <= -1 &&
+				planeX + dimensions.width * density >= parentRect.width * scale + 1 &&
+				planeY + dimensions.height * density >= parentRect.height * scale + 1
+			) {
+				// Include both taps of the bilinear sampler at the crop boundary.
+				const startX = Math.floor((left - dimensions.left) * density) - 1;
+				const startY = Math.floor((top - dimensions.top) * density) - 1;
+				const cropWidth =
+					Math.ceil((right - dimensions.left) * density) + 1 - startX;
+				const cropHeight =
+					Math.ceil((bottom - dimensions.top) * density) + 1 - startY;
+				if (Math.max(cropWidth, cropHeight) <= MAX_LAYER_SIZE) {
+					const capture = new DOMRect(
+						dimensions.left + startX / density,
+						dimensions.top + startY / density,
+						cropWidth / density,
+						cropHeight / density,
+					);
+					return {
+						rect: capture,
+						drawRect: capture,
+						scale: density,
+						pixelWidth: cropWidth,
+						pixelHeight: cropHeight,
+						projectedRect: new DOMRect(
+							planeX + startX + parentRect.x * scale,
+							planeY + startY + parentRect.y * scale,
+							cropWidth,
+							cropHeight,
+						),
+					};
+				}
+			}
+
+			const x = Math.floor(left * density + offsetX);
+			const y = Math.floor(top * density + offsetY);
+			const w = Math.ceil(right * density + offsetX) - x;
+			const h = Math.ceil(bottom * density + offsetY) - y;
+			if (
+				!Number.isInteger(zoom) &&
+				// Keep the existing sampling for boxes with subpixel projected sizes.
+				Number.isInteger(dimensions.width * density) &&
+				Number.isInteger(dimensions.height * density) &&
+				Math.max(w, h) <= MAX_LAYER_SIZE &&
+				// createLayer rounds its allocation up. Avoid a spurious extra texel.
+				Math.ceil((w / density) * density) === w &&
+				Math.ceil((h / density) * density) === h
+			) {
+				const aligned = new DOMRect(
+					(x - offsetX) / density,
+					(y - offsetY) / density,
+					w / density,
+					h / density,
+				);
+				return {
+					rect: aligned,
+					drawRect: aligned,
+					scale: density,
+					pixelWidth: null,
+					pixelHeight: null,
+				};
+			}
+		}
+
 		return {
 			rect: precomposeRect,
 			drawRect: precomposeRect,

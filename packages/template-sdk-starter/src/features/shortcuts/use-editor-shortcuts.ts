@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef } from "react";
 import type { PreviewHost, PreviewKeyEvent } from "../preview/bridge";
 import type { CompositionInfo } from "../compositions/compositions";
 import { getSelectedEasings } from "../timeline/keyframes";
-import { getNodeReference, type Layer } from "../layers/layers";
+import { getNodeReference, type ResolvedLayer } from "../layers/layers";
 import type { EditorState } from "../editor/editor-store";
 import type { EditorActions } from "../editor/use-editor-actions";
 import type { PlaybackStore } from "../playback/use-playback";
@@ -33,7 +33,7 @@ export const useEditorShortcuts = ({
   context: {
     state: EditorState;
     host: PreviewHost | null;
-    layers: Layer[];
+    layers: ResolvedLayer[];
     compositions: CompositionInfo[];
     fps: number;
   };
@@ -79,7 +79,14 @@ export const useEditorShortcuts = ({
 
         if (lower === "d") {
           if (event.shiftKey) {
-            if (getSelectedNodes(host, layers, null).length > 0) {
+            if (
+              getSelectedNodes(
+                host,
+                layers,
+                "canSplit",
+                playback.getSnapshot().frame,
+              ).length > 0
+            ) {
               void actions.splitLayersAtPlayhead(
                 getSelectedLayers(host, layers),
               );
@@ -338,7 +345,10 @@ export const useEditorShortcuts = ({
   return handleKey;
 };
 
-const getSelectedLayers = (host: PreviewHost | null, layers: Layer[]) => {
+const getSelectedLayers = (
+  host: PreviewHost | null,
+  layers: ResolvedLayer[],
+) => {
   if (!host) {
     return [];
   }
@@ -355,8 +365,9 @@ const getSelectedLayers = (host: PreviewHost | null, layers: Layer[]) => {
 
 export const getSelectedNodes = (
   host: PreviewHost | null,
-  layers: Layer[],
+  layers: ResolvedLayer[],
   action: keyof EditorSequenceActions | null,
+  splitFrame: number | null = null,
 ) => {
   const nodes = new Map<string, ReturnType<typeof getNodeReference>>();
   for (const layer of getSelectedLayers(host, layers)) {
@@ -364,9 +375,11 @@ export const getSelectedNodes = (
     if (
       node &&
       (action === null ||
-        getEditorSequenceActions({ track: layer.track, propStatuses: null })[
-          action
-        ])
+        getEditorSequenceActions({
+          track: layer.track,
+          propStatuses: layer.timingPropStatuses,
+          splitFrame,
+        })[action])
     ) {
       nodes.set(JSON.stringify(node), node);
     }

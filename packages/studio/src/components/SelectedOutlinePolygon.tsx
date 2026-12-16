@@ -211,8 +211,7 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 			}
 
 			if (
-				interaction.shiftKey ||
-				interaction.toggleKey ||
+				interaction.mode !== 'replace' ||
 				(drag === null && !deferSelection)
 			) {
 				return;

@@ -24,13 +24,13 @@ The function takes no arguments.
 
 ## Return value
 
-### timeline
+### layers
 
-An external store of `readonly TimelineTrackData[]`. Subscribe with `timeline.subscribe(listener)` and read with `timeline.getSnapshot()`. In React, pass both to `useSyncExternalStore()` as shown in the [overview](/docs/sdk/api#basic-example). Tracks are populated while the composition is mounted and cleared when `<Canvas>` unmounts.
+An external store of `readonly EditorLayer[]`. Subscribe with `layers.subscribe(listener)` and read with `layers.getSnapshot()`. In React, pass both to `useSyncExternalStore()` as shown in the [overview](/docs/sdk/api#basic-example). Layers are populated while the composition is mounted and cleared when `<Canvas>` unmounts.
 
-`timeline.getSequences()` returns the mounted sequences that the tracks are calculated from, with their own `from` and `duration` instead of the visible timeline range. It changes together with the snapshot. Pass it to [`getEditorSequenceTimingLimits()`](/docs/sdk/get-editor-sequence-timing-limits).
+`layers.getSequences()` returns the mounted sequences that the layers are calculated from, with their own `from` and `duration` instead of the visible range. It changes together with the snapshot. Pass it to [`getEditorSequenceTimingLimits()`](/docs/sdk/get-editor-sequence-timing-limits).
 
-Each track includes `sequence` registration data, `depth`, `nodePathInfo`, and timing fields such as `cascadedStart`, `localStart`, `keyframeDisplayOffset`, `keyframePlaybackRate`, and `sequenceFrameOffset`. The sequence's `from` and `duration` are its visible timeline range. `nodePathInfo` is `null` until a source identity is registered with [`setSequenceNodePaths()`](#setsequencenodepaths).
+Each layer includes `sequence` registration data, `depth`, `nodePathInfo`, and timing fields such as `cascadedStart`, `localStart`, `keyframeDisplayOffset`, `keyframePlaybackRate`, and `sequenceFrameOffset`. The sequence's `from` and `duration` are its visible timeline range. `nodePathInfo` is `null` until a source identity is registered with [`setSequenceNodePaths()`](#setsequencenodepaths).
 
 #### sequence.controls
 
@@ -44,7 +44,7 @@ A `EditorSelectionController` with `getSnapshot()` and `subscribe(listener)` for
 
 #### select()
 
-`select(item, interaction, allSelectableItems)` applies one selection interaction. `interaction` has `shiftKey` for range selection and `toggleKey` for Command/Ctrl toggling. `allSelectableItems` is the ordered list used to calculate ranges.
+`select({item, mode, allSelectableItems})` applies one selection interaction. `item` is the clicked item, `mode` is `'replace'`, `'range'` or `'toggle'`, and `allSelectableItems` is the ordered list used to calculate ranges.
 
 #### setSelectedItems()
 
@@ -68,7 +68,7 @@ A `EditorHoverController` with `getSnapshot()`, `subscribe(listener)`, `setHover
 
 Afterwards, the affected tracks carry a `nodePathInfo` with that `sequenceSubscriptionKey`. Tracks rendered from the same source node are numbered through `index` and `numberOfSequencesWithThisNodePath`. [`getEditorSequenceNodePathInfo()`](/docs/sdk/get-editor-sequence-node-path-info) returns the registered identity, so selection and hover stay attached to the source node across remounts.
 
-Passing an unchanged mapping is a no-op, so the function may be called from a `timeline` subscription. Call it again after the source changed. [`getEditorSequenceSourceLocation()`](/docs/sdk/get-editor-sequence-source-location) shows how to derive the mapping from the compiled source locations.
+Passing an unchanged mapping is a no-op, so the function may be called from a `layers` subscription. Call it again after the source changed. [`getEditorSequenceSourceLocation()`](/docs/sdk/get-editor-sequence-source-location) shows how to derive the mapping from the compiled source locations.
 
 ### queueSequenceNodePathRemappings()
 
@@ -111,9 +111,9 @@ The `<Canvas>` sets optimistic values itself while an outline is being [moved](/
 
 #### set()
 
-`set(nodePathInfo, key, value)` sets an optimistic value for one prop of the sequence identified by `nodePathInfo`, a `SequenceNodePathInfo` from a track or a selection item. `key` is a key of the element's interactivity schema in dot notation, such as `'style.translate'`, `'from'` or `'durationInFrames'`.
+`set({nodePathInfo, key, value})` sets an optimistic value for one prop of the sequence identified by `nodePathInfo`, a `SequenceNodePathInfo` from a track or a selection item. `key` is a key of the element's interactivity schema in dot notation, such as `'style.translate'`, `'from'` or `'durationInFrames'`.
 
-`value` is either `{type: 'static', value}` to show a fixed value, or `{type: 'keyframed', status}` where `status` is a keyframed prop status as returned by [`getNodeProps()`](/docs/codemods/get-node-props) with the keyframes you want to preview. A keyframed optimistic value is evaluated at the current frame.
+`value` is an `EditorOptimisticValue`, either `{type: 'static', value}` to show a fixed value, or `{type: 'keyframed', status}` where `status` is a keyframed prop status as returned by [`getNodeProps()`](/docs/codemods/get-node-props) with the keyframes you want to preview. A keyframed optimistic value is evaluated at the current frame.
 
 ```tsx twoslash title="Scrubbing a value"
 // @moduleResolution: bundler
@@ -123,9 +123,13 @@ declare const nodePathInfo: SequenceNodePathInfo;
 declare const persist: (value: number) => Promise<void>;
 // ---cut---
 export const onScrub = (value: number) => {
-  controller.optimisticValues.set(nodePathInfo, 'style.opacity', {
-    type: 'static',
-    value,
+  controller.optimisticValues.set({
+    nodePathInfo,
+    key: 'style.opacity',
+    value: {
+      type: 'static',
+      value,
+    },
   });
 };
 

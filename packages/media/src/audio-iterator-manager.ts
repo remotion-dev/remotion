@@ -428,8 +428,10 @@ export const audioIteratorManager = ({
 
 		const maximumContinuousTimestamp =
 			startFromSecond + getSequenceDurationInSeconds() * playbackRate;
+		const controller = new AbortController();
 		const unshiftedSource = loop
 			? makeLoopingIterator({
+					signal: controller.signal,
 					audioSink,
 					seekTimeInSeconds: startFromSecond,
 					loopStartInSeconds: getStartTime(),
@@ -437,6 +439,7 @@ export const audioIteratorManager = ({
 					maximumContinuousTimestamp,
 				})
 			: makeIteratorWithPriming({
+					signal: controller.signal,
 					audioSink,
 					timeToSeek: startFromSecond,
 					maximumTimestamp,
@@ -446,6 +449,7 @@ export const audioIteratorManager = ({
 			toneFrequency: currentToneFrequency,
 		});
 		const iterator = makeAudioIterator({
+			controller,
 			startFromSecond,
 			iterator: source,
 			unscheduleAudioNode,

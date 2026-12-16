@@ -1,5 +1,5 @@
 import type {SequencePropsSubscriptionKey} from 'remotion';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {timelineSequenceNodePathToKey} from '../../helpers/timeline-node-path-key';
 
 export type HtmlInCanvasWrapperTiming = {
@@ -12,7 +12,7 @@ export const getHtmlInCanvasWrapperTiming = ({
 	tracks,
 	sequenceSubscriptionKey,
 }: {
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	readonly sequenceSubscriptionKey: SequencePropsSubscriptionKey;
 }): HtmlInCanvasWrapperTiming | null => {
 	const selectedNodePathKey = timelineSequenceNodePathToKey(

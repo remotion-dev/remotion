@@ -9,7 +9,7 @@ import type {
 import {Internals} from 'remotion';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from './get-timeline-sequence-sort-key';
 import {
 	getKeyframeDisplayOffset,
@@ -32,7 +32,7 @@ import {
 
 /** The timing of a track that places its keyframes on the composition timeline. */
 export type EditorKeyframeTrack = Pick<
-	TimelineTrackData,
+	EditorLayer,
 	'keyframeDisplayOffset' | 'keyframePlaybackRate'
 >;
 

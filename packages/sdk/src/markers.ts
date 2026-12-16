@@ -1,4 +1,4 @@
-import type {TimelineTrackData} from './get-timeline-sequence-sort-key';
+import type {EditorLayer} from './get-timeline-sequence-sort-key';
 
 export type EditorMarker = {
 	/** In composition frames. May be fractional or lie outside the composition. */
@@ -9,12 +9,12 @@ export type EditorMarker = {
 	readonly children: string | null;
 	readonly color: string;
 	/** The timeline track that the `<Marker>` registered. */
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 };
 
 /** The `<Marker>` elements of the mounted composition, ordered by frame. */
 export const getEditorMarkers = (
-	tracks: readonly TimelineTrackData[],
+	tracks: readonly EditorLayer[],
 ): EditorMarker[] => {
 	const markers: EditorMarker[] = [];
 	for (const track of tracks) {

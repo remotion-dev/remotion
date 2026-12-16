@@ -9,6 +9,7 @@ import {
   type SequenceNodePathInfo,
 } from "@remotion/sdk";
 import { Internals } from "remotion";
+import type { EditorMessage } from "./bridge";
 
 /** The name the editor gives to one version of the project files. */
 export type SourceVersion = string | number;
@@ -87,6 +88,110 @@ export type SourceVersionTracker = {
 
 const MAX_QUEUED_CHANGES = 500;
 const MAX_REMEMBERED_SELECTIONS = 1000;
+
+const pushChange = (
+  changes: readonly SourceChange[],
+  change: SourceChange,
+): SourceChange[] => {
+  if (changes.length < MAX_QUEUED_CHANGES) {
+    return [...changes, change];
+  }
+
+  const [oldest, next, ...rest] = [...changes, change];
+  return [
+    {
+      version: next.version,
+      nodePathRemappings: next.nodePathRemappings,
+      rewrittenFiles: [
+        ...next.rewrittenFiles,
+        ...oldest.rewrittenFiles,
+        ...oldest.nodePathRemappings.map(({ filePath }) => filePath),
+      ],
+    },
+    ...rest,
+  ];
+};
+
+const splitMountedChanges = (
+  changes: readonly SourceChange[],
+  version: SourceVersion,
+) => {
+  let index = changes.length - 1;
+  while (index >= 0 && changes[index].version !== version) index--;
+  return {
+    mounted: changes.slice(0, index + 1),
+    queued: changes.slice(index + 1),
+  };
+};
+
+const resolveCurrentNode = (
+  changes: readonly SourceChange[],
+  node: NodeReference,
+): CurrentNode => {
+  if (changes.some((change) => change.rewrittenFiles.includes(node.filePath))) {
+    return { type: "unknown" };
+  }
+
+  let { nodePath } = node;
+  for (const change of changes) {
+    const current = JSON.stringify(nodePath);
+    const remapping = change.nodePathRemappings.find(
+      (candidate) =>
+        candidate.filePath === node.filePath &&
+        candidate.oldNodePath !== null &&
+        JSON.stringify(candidate.oldNodePath) === current,
+    );
+    if (!remapping) continue;
+    if (remapping.newNodePath === null) return { type: "removed" };
+    nodePath = remapping.newNodePath;
+  }
+
+  return { type: "ok", node: { filePath: node.filePath, nodePath } };
+};
+
+/**
+ * The tracker as the editor uses it when the preview runs in another
+ * document. The tracker of the preview does the work; this one forwards to it
+ * and keeps a copy of the queued changes to answer `getCurrentNode()`.
+ */
+export const createRemoteSourceVersionTracker = (
+  send: (message: EditorMessage) => void,
+) => {
+  let changes: SourceChange[] = [];
+  const tracker: Omit<SourceVersionTracker, "setMounted"> = {
+    queueChange: (change) => {
+      changes = pushChange(changes, change);
+      send({ type: "queue-change", change });
+    },
+    getCurrentNode: (node) => resolveCurrentNode(changes, node),
+    setSequenceNodePaths: (nodePaths) =>
+      send({ type: "set-node-paths", nodePaths }),
+    optimisticValues: {
+      set: ({ nodePathInfo, key, value }) =>
+        send({ type: "set-optimistic-value", nodePathInfo, key, value }),
+      clear: (nodePathInfo) =>
+        send({
+          type: "clear-optimistic-values",
+          nodePathInfo,
+          atVersion: null,
+        }),
+      clearAtSourceVersion: (nodePathInfo, version) =>
+        send({
+          type: "clear-optimistic-values",
+          nodePathInfo,
+          atVersion: version,
+        }),
+    },
+  };
+
+  return {
+    tracker,
+    /** The preview shows `version` now. */
+    setMounted: (version: SourceVersion) => {
+      changes = splitMountedChanges(changes, version).queued;
+    },
+  };
+};
 
 const itemsAreEqual = (
   a: EditorSelectionItem | null,
@@ -235,28 +340,11 @@ export const createSourceVersionTracker = (
               confirmEveryFile: true,
             };
 
-      changes.push(change);
-      if (changes.length > MAX_QUEUED_CHANGES) {
-        const [oldest, next, ...rest] = changes;
-        changes = [
-          {
-            version: next.version,
-            nodePathRemappings: next.nodePathRemappings,
-            rewrittenFiles: [
-              ...next.rewrittenFiles,
-              ...oldest.rewrittenFiles,
-              ...oldest.nodePathRemappings.map(({ filePath }) => filePath),
-            ],
-          },
-          ...rest,
-        ];
-      }
+      changes = pushChange(changes, change);
     },
     setMounted: (version) => {
-      let index = changes.length - 1;
-      while (index >= 0 && changes[index].version !== version) index--;
-      const mounted = changes.slice(0, index + 1);
-      changes = changes.slice(index + 1);
+      const { mounted, queued } = splitMountedChanges(changes, version);
+      changes = queued;
       mountedVersion = version;
       const rewrittenFiles = new Set(
         mounted.flatMap((change) => change.rewrittenFiles),
@@ -311,29 +399,7 @@ export const createSourceVersionTracker = (
         return false;
       });
     },
-    getCurrentNode: (node) => {
-      if (
-        changes.some((change) => change.rewrittenFiles.includes(node.filePath))
-      ) {
-        return { type: "unknown" };
-      }
-
-      let { nodePath } = node;
-      for (const change of changes) {
-        const current = JSON.stringify(nodePath);
-        const remapping = change.nodePathRemappings.find(
-          (candidate) =>
-            candidate.filePath === node.filePath &&
-            candidate.oldNodePath !== null &&
-            JSON.stringify(candidate.oldNodePath) === current,
-        );
-        if (!remapping) continue;
-        if (remapping.newNodePath === null) return { type: "removed" };
-        nodePath = remapping.newNodePath;
-      }
-
-      return { type: "ok", node: { filePath: node.filePath, nodePath } };
-    },
+    getCurrentNode: (node) => resolveCurrentNode(changes, node),
     setSequenceNodePaths: (nodePaths) => {
       controller.setSequenceNodePaths(nodePaths);
       if (unconfirmedSelection === null) return;
@@ -359,9 +425,9 @@ export const createSourceVersionTracker = (
       });
     },
     optimisticValues: {
-      set: (nodePathInfo, key, value) => {
-        cancelOptimisticValueClear(nodePathInfo);
-        controller.optimisticValues.set(nodePathInfo, key, value);
+      set: (options) => {
+        cancelOptimisticValueClear(options.nodePathInfo);
+        controller.optimisticValues.set(options);
       },
       clear: (nodePathInfo) => {
         cancelOptimisticValueClear(nodePathInfo);

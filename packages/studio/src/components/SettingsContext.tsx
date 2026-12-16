@@ -519,7 +519,6 @@ export const SettingsProvider: React.FC<{
 					...currentSettings,
 					remotionSkillsInfo,
 					error: null,
-					revision: currentSettings.revision + 1,
 				}));
 			})
 			.catch((err) => {
@@ -807,7 +806,6 @@ export const SettingsProvider: React.FC<{
 					...currentSettings,
 					remotionSkillsInfo,
 					skillAction: null,
-					revision: currentSettings.revision + 1,
 				}));
 				setSkillsRevision((revision) => revision + 1);
 				const verb =

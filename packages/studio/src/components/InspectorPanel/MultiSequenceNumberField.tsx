@@ -85,10 +85,14 @@ const NumericAxis: React.FC<{
 			}
 
 			const [x, y, z] = coordinatesForValue;
-			return serializeEditorTranslate(
-				[axis === 0 ? next : x, axis === 1 ? next : y, axis === 2 ? next : z],
+			return serializeEditorTranslate({
+				translate: [
+					axis === 0 ? next : x,
+					axis === 1 ? next : y,
+					axis === 2 ? next : z,
+				],
 				decimalPlaces,
-			);
+			});
 		});
 	};
 

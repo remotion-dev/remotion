@@ -96,14 +96,12 @@ export const SelectedOutlineScaleEdgeLine: React.FC<{
 
 			const interaction = getOutlineSelectionInteraction(event);
 			const shouldUpdateSelection =
-				(!selected && !containsSelection) ||
-				interaction.shiftKey ||
-				interaction.toggleKey;
+				(!selected && !containsSelection) || interaction.mode !== 'replace';
 			if (shouldUpdateSelection && target !== undefined) {
 				onSelect(target.selection, interaction);
 			}
 
-			if (interaction.shiftKey || interaction.toggleKey) {
+			if (interaction.mode !== 'replace') {
 				return;
 			}
 

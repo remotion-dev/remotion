@@ -17,7 +17,7 @@ import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {startEscapeCancelableCapturedPointerSession} from '../../helpers/escape-cancelable-pointer-session';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {projectEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import {isPointerSessionRelease} from '../../helpers/pointer-session';
@@ -43,6 +43,7 @@ import {
 	type TimelineDraggedKeyframe,
 } from './TimelineKeyframeDragState';
 import {
+	getTimelineSelectionInteraction,
 	useCurrentTimelineSelectionStateAsRef,
 	type TimelineEasingSelection,
 	type TimelineSelection,
@@ -135,7 +136,7 @@ export const getKeyframesForTimelineEasingDrag = ({
 	readonly selectionItem: TimelineEasingSelection;
 	readonly selected: boolean;
 }): TimelineKeyframeSelection[] => {
-	if (interaction.shiftKey || interaction.toggleKey) {
+	if (interaction.mode !== 'replace') {
 		return keyframesForEasing(selectionItem);
 	}
 
@@ -239,7 +240,7 @@ const getTimelineKeyframeDragTarget = ({
 	readonly propStatuses: PropStatuses;
 	readonly displayFrame: number;
 	readonly nodePathInfo: SequenceNodePathInfo;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 }): TimelineKeyframeDragTarget | null => {
 	const field = parseKeyframeFieldFromNodePath(nodePathInfo.auxiliaryKeys);
 	if (field === null) {
@@ -646,14 +647,10 @@ export const useTimelineKeyframeDrag = ({
 			e.preventDefault();
 			e.stopPropagation();
 
-			const interaction = {
-				shiftKey: e.shiftKey,
-				toggleKey: e.metaKey || e.ctrlKey,
-			};
-			const shouldDragExistingSelection =
-				selected && !interaction.shiftKey && !interaction.toggleKey;
-			const shouldSelectOnPointerUp =
-				!selected && !interaction.shiftKey && !interaction.toggleKey;
+			const interaction = getTimelineSelectionInteraction(e);
+			const modifier = interaction.mode !== 'replace';
+			const shouldDragExistingSelection = selected && !modifier;
+			const shouldSelectOnPointerUp = !selected && !modifier;
 
 			if (!shouldDragExistingSelection && !shouldSelectOnPointerUp) {
 				onSelect(interaction);
@@ -926,12 +923,9 @@ export const useTimelineEasingKeyframeDrag = ({
 			e.preventDefault();
 			e.stopPropagation();
 
-			const interaction = {
-				shiftKey: e.shiftKey,
-				toggleKey: e.metaKey || e.ctrlKey,
-			};
+			const interaction = getTimelineSelectionInteraction(e);
 			const shouldSelectOnPointerDown =
-				!selected && !interaction.shiftKey && !interaction.toggleKey;
+				!selected && interaction.mode === 'replace';
 
 			if (timelineWidth === null || previewServerState.type !== 'connected') {
 				onSelect(interaction);

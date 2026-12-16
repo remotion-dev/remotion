@@ -1,10 +1,8 @@
 "use client";
 
-import type {
-  EditorSequencePropChange,
-  EditorSequencePropStatusResolver,
-} from "@remotion/sdk";
+import { EditorInternals, type EditorSequencePropChange } from "@remotion/sdk";
 import { resolveCompositionComponent } from "@remotion/codemods";
+import { Internals } from "remotion";
 import type { SourceFileEdit } from "../project/source-files";
 import React, {
   useCallback,
@@ -17,7 +15,7 @@ import React, {
 import { useAgentTools } from "../agent/use-agent-tools";
 import type { ProjectDocument } from "../project/project-document";
 import type { ProjectLibrary } from "../project/hosts/types";
-import type { PreviewKeyEvent } from "../preview/bridge";
+import type { PreviewKeyEvent, PreviewPropStatuses } from "../preview/bridge";
 import { TooltipProvider } from "../../components/ui/tooltip";
 import { EditorLayout } from "./editor-layout";
 import { Notices } from "./notices";
@@ -55,9 +53,17 @@ export const Editor: React.FC<{
   readonly document: ProjectDocument;
   readonly writeOutside: (changes: readonly SourceFileEdit[]) => Promise<void>;
   readonly entryPoint: string;
+  readonly previewOrigin: string | null;
   readonly projects: ProjectLibrary | null;
   readonly agentPanel: AgentPanelComponent | null;
-}> = ({ document, writeOutside, entryPoint, projects, agentPanel }) => {
+}> = ({
+  document,
+  writeOutside,
+  entryPoint,
+  previewOrigin,
+  projects,
+  agentPanel,
+}) => {
   const [state, dispatch] = useReducer(editorReducer, document, (source) => {
     const snapshot = source.getSnapshot();
     const { files } = snapshot;
@@ -149,10 +155,9 @@ export const Editor: React.FC<{
   const shortcutHandlerRef = useRef<(event: PreviewKeyEvent) => boolean>(
     () => false,
   );
-  const onPreviewKeyDown = useCallback(
-    (event: PreviewKeyEvent) => shortcutHandlerRef.current(event),
-    [],
-  );
+  const onPreviewKeyDown = useCallback((event: PreviewKeyEvent) => {
+    shortcutHandlerRef.current(event);
+  }, []);
   const changeCommittedHandlerRef = useRef<
     (changes: readonly EditorSequencePropChange[]) => void
   >(() => undefined);
@@ -161,21 +166,17 @@ export const Editor: React.FC<{
       changeCommittedHandlerRef.current(changes),
     [],
   );
-  const sequencePropStatusResolverRef =
-    useRef<EditorSequencePropStatusResolver>(() => null);
-  const getPreviewSequencePropStatuses =
-    useCallback<EditorSequencePropStatusResolver>(
-      (nodePathInfo, keys) =>
-        sequencePropStatusResolverRef.current(nodePathInfo, keys),
-      [],
-    );
 
-  const { host, error: hostError } = usePreviewHost({
+  const {
+    host,
+    error: hostError,
+    reloadPreview,
+  } = usePreviewHost({
     iframeRef,
+    previewOrigin,
     onError: onPreviewError,
     onKeyDown: onPreviewKeyDown,
     onChangeCommitted: onPreviewChangeCommitted,
-    getSequencePropStatuses: getPreviewSequencePropStatuses,
   });
   const playback = usePlaybackStore({ host, onError: onPreviewError });
   const composition = useSyncExternalStore(
@@ -307,6 +308,7 @@ export const Editor: React.FC<{
 
   useCompiler({
     host,
+    reloadPreview,
     files: state.files,
     sourceRevision: state.sourceRevision,
     entryPoint,
@@ -322,23 +324,54 @@ export const Editor: React.FC<{
   changeCommittedHandlerRef.current = (changes) => {
     void actions.commitSequencePropChanges(changes);
   };
-  sequencePropStatusResolverRef.current = (nodePathInfo, keys) => {
-    const node = getNodeReference({ type: "sequence", nodePathInfo });
-    const current =
-      node && host ? host.sourceVersions.getCurrentNode(node) : null;
-    return getSequencePropStatuses({
-      project,
-      node:
-        current === null ? node : current.type === "ok" ? current.node : null,
-      keys,
-      videoConfig: nodePathInfo.sequenceSubscriptionKey.videoConfigValues ?? {
-        width: compositionWidth,
-        height: compositionHeight,
-        fps: compositionFps,
-        durationInFrames: compositionDurationInFrames,
-      },
-    });
-  };
+  // The canvas asks how the translate prop of an element is written when a
+  // drag starts. The answer cannot wait for a message, so the preview gets
+  // it for every layer ahead of time.
+  useEffect(() => {
+    if (!host) {
+      return;
+    }
+
+    const statuses: PreviewPropStatuses = {};
+    for (const { track } of layers) {
+      const { nodePathInfo } = track;
+      if (nodePathInfo === null) {
+        continue;
+      }
+
+      const node = getNodeReference({ type: "sequence", nodePathInfo });
+      const current = node ? host.sourceVersions.getCurrentNode(node) : null;
+      const status = getSequencePropStatuses({
+        project,
+        node:
+          current === null ? node : current.type === "ok" ? current.node : null,
+        keys: [EditorInternals.editorTranslateFieldKey],
+        videoConfig: nodePathInfo.sequenceSubscriptionKey.videoConfigValues ?? {
+          width: compositionWidth,
+          height: compositionHeight,
+          fps: compositionFps,
+          durationInFrames: compositionDurationInFrames,
+        },
+      });
+      if (status !== null) {
+        statuses[
+          Internals.makeSequencePropsSubscriptionKey(
+            nodePathInfo.sequenceSubscriptionKey,
+          )
+        ] = status;
+      }
+    }
+
+    host.setPropStatuses(statuses);
+  }, [
+    compositionDurationInFrames,
+    compositionFps,
+    compositionHeight,
+    compositionWidth,
+    host,
+    layers,
+    project,
+  ]);
 
   useEffect(() => {
     if (state.notices.length === 0) {
