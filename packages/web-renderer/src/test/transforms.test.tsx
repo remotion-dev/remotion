@@ -771,3 +771,46 @@ test('intersecting solid cards split at the painted axis', (t) => {
 	expect(splits.length).toBeGreaterThan(0);
 	for (const x of splits) expect(x).toBeCloseTo(244, 4);
 });
+
+test('keeps nested motion in measured bounds when an important parent path survives reset', (t) => {
+	const parent = document.createElement('div');
+	parent.style.cssText =
+		'position:fixed;left:0;top:0;width:200px;height:120px;--motion:path("M 100 60 V 160") 25px auto;offset:var(--motion) !important;offset-distance:35px !important';
+	const child = document.createElement('div');
+	child.style.cssText =
+		'width:80px;height:40px;offset:path("M 40 20 V 120") 15px auto;background:red';
+	parent.append(child);
+	document.body.append(parent);
+	t.onTestFinished(() => parent.remove());
+	if (
+		!getComputedStyle(parent).offsetPath ||
+		getComputedStyle(parent).offsetPath === 'none'
+	) {
+		t.skip();
+		return;
+	}
+
+	const before = child.getBoundingClientRect().toJSON();
+	const path = getComputedStyle(child).offsetPath;
+	const transformStyleCache: TransformStyleCache = new WeakMap();
+	for (let i = 0; i < 2; i++) {
+		{
+			using plan = calculateTransforms({
+				element: child,
+				rootElement: parent,
+				transformStyleCache,
+				isolated: false,
+			});
+			if (getComputedStyle(parent).offsetPath !== 'none') {
+				expect(plan.dimensions.toJSON()).toEqual(before);
+				expect(plan.totalMatrix.isIdentity).toBe(true);
+			} else {
+				expect(plan.totalMatrix.a).toBeCloseTo(-1);
+			}
+		}
+
+		expect(child.getBoundingClientRect().toJSON()).toEqual(before);
+		expect(getComputedStyle(child).offsetPath).toBe(path);
+		expect(parent.getAnimations()).toHaveLength(0);
+	}
+});

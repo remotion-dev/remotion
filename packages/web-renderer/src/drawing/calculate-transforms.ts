@@ -154,29 +154,34 @@ const getTypedTransformMatrix = (
 	}
 };
 
+type MotionPathMeasurement = {
+	element: HTMLElement | SVGElement;
+	path: string;
+	matrix: DOMMatrix;
+	pathOverride: KeyframeEffect | null;
+};
+
+const enableMotionPath = ({
+	element,
+	path,
+	pathOverride,
+}: MotionPathMeasurement) => {
+	if (pathOverride) pathOverride.target = null;
+	else element.style.setProperty('offset-path', path, 'important');
+};
+
 // A rotated bounding box loses the path tangent and inflates the layer.
 // Measure after resetting the ancestor transforms so the displacement is
 // local to this path. Collapsing the box to its pivot also handles a custom
 // offset-anchor without parsing the path or resolving its length ourselves.
-const measureMotionPath = (
-	element: HTMLElement | SVGElement,
-	path: string,
-	matrix: DOMMatrix,
-	pathOverride: KeyframeEffect | null,
-) => {
-	// An important pending shorthand can outrank the animation. In that
-	// case the measured bounds already include the motion path.
-	if (pathOverride && getComputedStyle(element).offsetPath !== 'none') {
-		return;
-	}
-
+const measureMotionPath = (measurement: MotionPathMeasurement) => {
+	const {element, matrix, pathOverride} = measurement;
 	const {style} = element;
 	const transform = style.getPropertyValue('transform');
 	try {
 		style.setProperty('transform', 'scale(0)', 'important');
 		const origin = element.getBoundingClientRect();
-		if (pathOverride) pathOverride.target = null;
-		else style.setProperty('offset-path', path, 'important');
+		enableMotionPath(measurement);
 		const pivot = element.getBoundingClientRect();
 		matrix.translateSelf(pivot.left - origin.left, pivot.top - origin.top);
 		const angle = getComputedStyle(element).offsetRotate;
@@ -451,7 +456,7 @@ export const calculateTransforms = ({
 	let parent: HTMLElement | SVGElement | null = element;
 	const transforms: Transform[] = [];
 	const toReset: (() => void)[] = [];
-	let pathMeasurements: (() => void)[] | undefined;
+	let pathMeasurements: MotionPathMeasurement[] | undefined;
 
 	let opacity = 1;
 	let hasCssTransform = false;
@@ -686,16 +691,13 @@ export const calculateTransforms = ({
 
 			if (hasApplicableTransformCssValue && motionPath) {
 				const motion = new DOMMatrix();
-				const target = parent;
 				pathMeasurements ??= [];
-				pathMeasurements.push(() =>
-					measureMotionPath(
-						target,
-						transformStyle.offsetPath,
-						motion,
-						pathOverride,
-					),
-				);
+				pathMeasurements.push({
+					element: parent,
+					path: transformStyle.offsetPath,
+					matrix: motion,
+					pathOverride,
+				});
 				additionalMatrices.push(motion);
 			}
 
@@ -753,7 +755,17 @@ export const calculateTransforms = ({
 	}
 
 	if (pathMeasurements) {
-		for (const measure of pathMeasurements) measure();
+		// An important pending shorthand can outrank the animation. Its
+		// rotation would contaminate every descendant's measured tangent.
+		// Keep the whole path chain in the bounds if any reset failed.
+		const keepPaths = pathMeasurements.some(
+			({element: target, pathOverride}) =>
+				pathOverride && getComputedStyle(target).offsetPath !== 'none',
+		);
+		for (const measurement of pathMeasurements) {
+			if (keepPaths) enableMotionPath(measurement);
+			else measureMotionPath(measurement);
+		}
 	}
 
 	for (const transform of transforms) {
