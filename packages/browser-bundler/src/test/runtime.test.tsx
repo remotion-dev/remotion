@@ -35,10 +35,16 @@ test('a persistent composition observer updates metadata without resetting the P
 		);
 	};
 
+	const schema = {
+		_def: {typeName: 'ZodObject'},
+		_input: {},
+		safeParse: (data: unknown) => ({success: true, data}),
+	};
 	const Root: React.FC = () => (
 		<Composition
 			id="Observed"
 			component={Video}
+			schema={schema}
 			width={320}
 			height={180}
 			fps={30}
@@ -86,6 +92,7 @@ test('a persistent composition observer updates metadata without resetting the P
 		}
 
 		expect(first.durationInFrames).toBe(120);
+		expect(first.schema).toBe(schema);
 		const player = render(renderPlayer(first));
 		fireEvent.click(
 			await screen.findByRole('button', {
@@ -261,6 +268,10 @@ const Root = () => {
         id: 'BrowserDemo',
         lazyComponent: () => Promise.resolve({default: Video}),
         width: 320, height: 180, fps: 30, durationInFrames: 90,
+        schema: {
+          _def: {typeName: 'ZodObject'},
+          safeParse: (data) => ({success: true, data}),
+        },
         defaultProps: {title: 'Default', suffix: 'from defaults'},
         calculateMetadata: async ({props}) => ({
           width: 960, height: 540, fps: 24, durationInFrames: 48,
@@ -307,6 +318,7 @@ test('isolated registerRoot bundles resolve real compositions and play their cal
 		suffix: 'from defaults',
 	});
 	expect(first.fps).toBe(24);
+	expect(first.schema).toMatchObject({_def: {typeName: 'ZodObject'}});
 	expect(Internals.getRoot()).toBe(hostRoot);
 	expect(Internals.compositionsRef.current).toBe(hostCompositions);
 	expect(document.body.childElementCount).toBe(hostContainers);
@@ -626,6 +638,7 @@ test('aborting suspended roots and pending metadata cleans up and permits anothe
 		id: 'Demo',
 		width: 320,
 		props: {title: 'Recovered'},
+		schema: null,
 	});
 	expect(document.body.childElementCount).toBe(hostContainers);
 });
