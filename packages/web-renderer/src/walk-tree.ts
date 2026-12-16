@@ -3,12 +3,14 @@ import {
 	type TransformStyleCache,
 } from './drawing/calculate-transforms';
 import {isColorTransparent} from './drawing/get-background-fill';
+import {supportsProjectedGroups} from './drawing/has-hard-image-edges';
 import {
 	isFlexOrGridContainer,
 	createsStackingContext,
 	preserves3d,
 } from './drawing/isolation';
-import {isHiddenInComposition} from './drawing/process-node';
+import {isPlainBox} from './drawing/opacity';
+import {getProjectedFill, isHiddenInComposition} from './drawing/process-node';
 import {
 	sortPlanes,
 	splitPolygon,
@@ -38,7 +40,12 @@ export function skipToNextNonDescendant(
 	return false;
 }
 
-type Fragment = {node: Node; ownBoxOnly: boolean; paintedBackdrop: boolean};
+type Fragment = {
+	projected: boolean;
+	node: Node;
+	ownBoxOnly: boolean;
+	paintedBackdrop: boolean;
+};
 
 export const createPaintOrderTraversal = ({
 	visibility,
@@ -179,6 +186,7 @@ export const createPaintOrderTraversal = ({
 	) => {
 		const preserve3d = is3dContext(element);
 		let polygon: number[][];
+		let projected: boolean;
 		{
 			using transforms = calculateTransforms({
 				element,
@@ -186,14 +194,21 @@ export const createPaintOrderTraversal = ({
 				transformStyleCache,
 				isolated: false,
 			});
-			const {left, top, right, bottom} = transforms.dimensions;
+			const fill = isolatedElements.has(element)
+				? null
+				: getProjectedFill(element, transforms);
+			const {left, top, right, bottom} =
+				fill?.dimensions ?? transforms.dimensions;
+			const matrix = fill?.matrix ?? transforms.totalMatrix;
+			projected =
+				transforms.totalMatrix.m14 !== 0 || transforms.totalMatrix.m24 !== 0;
 			const corners = [
 				[left, top],
 				[right, top],
 				[right, bottom],
 				[left, bottom],
 			].map(([x, y]) => {
-				const point = transforms.totalMatrix.transformPoint({x, y});
+				const point = matrix.transformPoint({x, y});
 				return [point.x, point.y, point.z, point.w];
 			});
 			// The part of a plane behind the viewer is not visible.
@@ -204,7 +219,12 @@ export const createPaintOrderTraversal = ({
 		}
 
 		planes.push({
-			item: {node: element, ownBoxOnly: preserve3d, paintedBackdrop: false},
+			item: {
+				projected,
+				node: element,
+				ownBoxOnly: preserve3d,
+				paintedBackdrop: false,
+			},
 			polygon,
 			clip: [],
 		});
@@ -214,7 +234,12 @@ export const createPaintOrderTraversal = ({
 				collectPlanes(child, planes);
 			} else {
 				planes.push({
-					item: {node: child, ownBoxOnly: false, paintedBackdrop: false},
+					item: {
+						projected: false,
+						node: child,
+						ownBoxOnly: false,
+						paintedBackdrop: false,
+					},
 					polygon,
 					clip: [],
 				});
@@ -293,7 +318,19 @@ export const createPaintOrderTraversal = ({
 		if (is3dContext(node)) {
 			const planes: Plane<Fragment>[] = [];
 			collectPlanes(node, planes);
-			const sorted = sortPlanes(planes);
+			// A transparent wrapper contributes no dividing surface. Clipping
+			// descendants against it twice leaves seams on antialiased edges.
+			// Keep the existing partition for older software compositors and depth shears.
+			const rootStyle = getComputedStyle(node);
+			const sorted =
+				planes.some(({item}) => item.projected) &&
+				supportsProjectedGroups(
+					node.ownerDocument.defaultView?.navigator.userAgent ?? '',
+				) &&
+				rootStyle.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+				isPlainBox(node, rootStyle)
+					? [planes[0], ...sortPlanes(planes.slice(1))]
+					: sortPlanes(planes);
 			if (sorted.length > planes.length) markPaintedBackdrops(planes);
 			contexts.push({root: node, planes: sorted, index: 0});
 			enterPlane();

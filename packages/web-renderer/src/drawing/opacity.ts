@@ -58,7 +58,7 @@ export const setOpacity = ({
 	};
 };
 
-const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
+export const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
 	(element instanceof HTMLDivElement || element instanceof HTMLSpanElement) &&
 	style.backgroundImage === 'none' &&
 	style.backgroundClip === 'border-box' &&
