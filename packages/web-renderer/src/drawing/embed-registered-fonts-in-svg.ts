@@ -15,6 +15,8 @@ export type EmbeddedFontStyle = {
 type EmbeddableFontFace = Omit<RegisteredFontFace, 'fontData' | 'format'> & {
 	format: RegisteredFontFace['format'] | null;
 	key: string;
+	sizeAdjust: string | null;
+	hasLocalSource: boolean;
 	getData: () => Promise<ArrayBuffer>;
 };
 
@@ -204,6 +206,7 @@ const createFontFaceRule = async (font: EmbeddableFontFace) => {
 		`src:url(data:${mimeTypes[format]};base64,${getBase64(data)}) format(${JSON.stringify(format)})`,
 	];
 	const optionalDeclarations = [
+		['size-adjust', font.sizeAdjust],
 		['ascent-override', font.ascentOverride],
 		['descent-override', font.descentOverride],
 		['font-display', font.display],
@@ -324,6 +327,8 @@ const getCssFontFaces = (document: Document): EmbeddableFontFace[] => {
 			const face = {
 				fontFamily: get('font-family').replace(/^(['"])(.*)\1$/, '$2'),
 				fontUrl: urls[0],
+				sizeAdjust: orNull(get('size-adjust')),
+				hasLocalSource: /(?:^|,)\s*local\(/i.test(get('src')),
 				style: orNull(get('font-style')),
 				weight: orNull(get('font-weight')),
 				stretch: orNull(get('font-stretch')),
@@ -391,6 +396,7 @@ const getCachedCssFontFaces = (document: Document) => {
 				face.ascentOverride,
 				face.descentOverride,
 				face.lineGapOverride,
+				'sizeAdjust' in face ? face.sizeAdjust : null,
 			];
 		}),
 	]);
@@ -437,6 +443,8 @@ export const getEmbeddedFontStyleForSvg = (
 	const registeredFonts = NoReactInternals.getRegisteredFontFaces().map(
 		(font, index): EmbeddableFontFace => ({
 			...font,
+			sizeAdjust: null,
+			hasLocalSource: false,
 			key: `registered:${index}`,
 			getData: () => Promise.resolve(font.fontData),
 		}),
@@ -496,6 +504,13 @@ export const getEmbeddedFontStyleForSvg = (
 				: matchingFonts) {
 				const matches = getUnicodeMatcher(font.unicodeRange);
 				if (!characters.some(matches)) continue;
+				// FontFace does not expose which source loaded. A local face
+				// can have different metrics from the downloadable fallback.
+				if (font.hasLocalSource && onMissingFont) {
+					onMissingFont();
+					return;
+				}
+
 				usedFonts.set(font.key, font);
 				if (missing && matchingFonts.length > 0) {
 					for (const character of missing) {

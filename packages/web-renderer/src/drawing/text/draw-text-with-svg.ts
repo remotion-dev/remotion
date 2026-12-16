@@ -80,7 +80,18 @@ const copyText = (target: HTMLElement, text: string) => {
 
 // Keep inline runs in one formatting context. Build new inert elements and
 // leave replaced content, positioned descendants and effects to the walker.
-const copyRuns = (source: HTMLElement, target: HTMLElement): boolean => {
+const copyRuns = (
+	source: HTMLElement,
+	target: HTMLElement,
+	horizontal: boolean,
+): boolean => {
+	// Generated boxes can advance the text but are absent from childNodes.
+	if (
+		horizontal &&
+		(getComputedStyle(source, '::before').content !== 'none' ||
+			getComputedStyle(source, '::after').content !== 'none')
+	)
+		return false;
 	for (const child of source.childNodes) {
 		if (child instanceof Text) {
 			copyText(target, child.data);
@@ -129,7 +140,7 @@ const copyRuns = (source: HTMLElement, target: HTMLElement): boolean => {
 		])
 			run.style.setProperty(property, style.getPropertyValue(property));
 		if (child.hasAttribute('lang')) run.lang = child.lang;
-		if (!copyRuns(child, run)) return false;
+		if (!copyRuns(child, run, horizontal)) return false;
 		target.append(run);
 	}
 
@@ -280,7 +291,7 @@ export const drawTextWithSvg = async ({
 	if (
 		!withScaffoldVisible(block, () => {
 			textBlock.style.visibility = getComputedStyle(block).visibility;
-			return copyRuns(block, textBlock);
+			return copyRuns(block, textBlock, horizontal);
 		})
 	)
 		return false;
