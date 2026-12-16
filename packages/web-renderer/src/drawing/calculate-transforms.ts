@@ -105,6 +105,7 @@ type TransformStyle = Pick<
 	insets: ReturnType<typeof contentInsets>;
 	matrix: DOMMatrixReadOnly | CSSTransformValue | null;
 	preserves3d: boolean;
+	hasTransitions: boolean;
 };
 
 export type TransformStyleCache = WeakMap<Element, TransformStyle>;
@@ -205,8 +206,10 @@ const measureMotionPath = (measurement: MotionPathMeasurement) => {
 const snapshotTransformStyle = (
 	computedStyle: CSSStyleDeclaration,
 	element: Element,
+	hasTransitions: boolean,
 ): TransformStyle => {
 	return {
+		hasTransitions,
 		display: computedStyle.display,
 		offsetPath: computedStyle.offsetPath,
 		insets: contentInsets(computedStyle),
@@ -533,12 +536,13 @@ export const calculateTransforms = ({
 			: null;
 		// A transition override can itself activate attribute selectors. Only
 		// neutralize transitions that can run while measuring this element.
-		const restoreTransition =
-			initialStyle &&
-			initialStyle.transitionDuration === '0s' &&
-			initialStyle.transitionDelay === '0s'
-				? null
-				: suspendTransitions(parent);
+		const hasTransitions = initialStyle
+			? initialStyle.transitionDuration !== '0s' ||
+				initialStyle.transitionDelay !== '0s'
+			: cachedTransformStyle!.hasTransitions;
+		const restoreTransition = hasTransitions
+			? suspendTransitions(parent)
+			: null;
 		const computedStyle =
 			initialStyle && restoreTransition
 				? getComputedStyle(parent)
@@ -546,7 +550,7 @@ export const calculateTransforms = ({
 		const transformStyle =
 			computedStyle === null
 				? cachedTransformStyle!
-				: snapshotTransformStyle(computedStyle, parent);
+				: snapshotTransformStyle(computedStyle, parent, hasTransitions);
 
 		if (computedStyle !== null) {
 			transformStyleCache.set(parent, transformStyle);

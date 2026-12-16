@@ -29,6 +29,7 @@ const AncestorSelector = () => {
 		<AbsoluteFill style={{backgroundColor: 'white'}}>
 			<style>{`
 				.card-shell[style] .card-label { width: 48px; background: #b51a31; }
+				.card-shell[style*="transition"] .card-label { width: 120px; background: #456af5; }
 				.card-shell .card-label { width: 120px; height: 64px; background: #169564; }
 			`}</style>
 			<div
