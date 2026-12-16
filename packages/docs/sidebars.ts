@@ -1203,11 +1203,6 @@ const sidebars: SidebarsConfig = {
 			],
 		},
 		{
-			type: 'doc',
-			id: 'agents/index',
-			label: 'Agents',
-		},
-		{
 			type: 'html',
 			value:
 				'<hr style="margin-top: 4px; margin-bottom: 4px; border-bottom: none"/>', // The HTML to be rendered
