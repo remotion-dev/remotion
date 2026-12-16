@@ -8,10 +8,13 @@ import {renderFramesOnWeb} from '../render-still-on-web';
 import {ancestorSelector} from './fixtures/ancestor-selector';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
-test('measuring children preserves ancestor attribute selectors', async () => {
+test('measurement preserves element and ancestor attribute selectors', async () => {
 	const frames = await renderFramesOnWeb({
 		composition: ancestorSelector,
-		frames: [0, 1, 2],
+		frames: Array.from(
+			{length: ancestorSelector.durationInFrames},
+			(_, i) => i,
+		),
 		inputProps: {},
 		licenseKey: 'free-license',
 		allowHtmlInCanvas: false,

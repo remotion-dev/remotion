@@ -441,6 +441,41 @@ const hasFractionalScroll = (element: Element, root: Element) => {
 	return false;
 };
 
+const suspendTransitions = (parent: HTMLElement | SVGElement) => {
+	const parentStyle = parent.style;
+	const originalTransition = parentStyle.getPropertyValue('transition');
+	const originalTransitionPriority =
+		parentStyle.getPropertyPriority('transition');
+	// The shorthand can be empty for authored mixed-priority longhands.
+	const originalTransitions = [
+		'transition-property',
+		'transition-duration',
+		'transition-timing-function',
+		'transition-delay',
+		'transition-behavior',
+	].map((property) => ({
+		property,
+		value: parentStyle.getPropertyValue(property),
+		priority: parentStyle.getPropertyPriority(property),
+	}));
+	parentStyle.setProperty('transition', 'none', 'important');
+
+	return () => {
+		// Pending-substitution shorthands have empty CSSOM longhand values.
+		if (originalTransition) {
+			parentStyle.setProperty(
+				'transition',
+				originalTransition,
+				originalTransitionPriority,
+			);
+		} else {
+			for (const {property, value, priority} of originalTransitions) {
+				parentStyle.setProperty(property, value, priority);
+			}
+		}
+	};
+};
+
 export const calculateTransforms = ({
 	element,
 	rootElement,
@@ -493,31 +528,22 @@ export const calculateTransforms = ({
 			continue;
 		}
 
-		// Neutralize transition before reading computed style to prevent
-		// CSS transitions from returning intermediate (t=0) transform values
-		// when we set transform to 'none' for measurement
 		const originallyAbsentStyle = !parent.hasAttribute('style');
-		const parentStyle = parent.style;
-		const originalTransition = parentStyle.getPropertyValue('transition');
-		const originalTransitionPriority =
-			parentStyle.getPropertyPriority('transition');
-		// The shorthand can be empty for authored mixed-priority longhands.
-		const originalTransitions = [
-			'transition-property',
-			'transition-duration',
-			'transition-timing-function',
-			'transition-delay',
-			'transition-behavior',
-		].map((property) => ({
-			property,
-			value: parentStyle.getPropertyValue(property),
-			priority: parentStyle.getPropertyPriority(property),
-		}));
-		parentStyle.setProperty('transition', 'none', 'important');
-
-		const computedStyle = shouldReadComputedStyle
+		const initialStyle = shouldReadComputedStyle
 			? getComputedStyle(parent)
 			: null;
+		// A transition override can itself activate attribute selectors. Only
+		// neutralize transitions that can run while measuring this element.
+		const restoreTransition =
+			initialStyle &&
+			initialStyle.transitionDuration === '0s' &&
+			initialStyle.transitionDelay === '0s'
+				? null
+				: suspendTransitions(parent);
+		const computedStyle =
+			initialStyle && restoreTransition
+				? getComputedStyle(parent)
+				: initialStyle;
 		const transformStyle =
 			computedStyle === null
 				? cachedTransformStyle!
@@ -557,10 +583,9 @@ export const calculateTransforms = ({
 
 			// An authored !important rule must also be neutralized while drawing the
 			// group, then restored with its original inline priority.
-			const overrides: [string, string][] = [
-				['mask-image', 'none'],
-				['-webkit-mask-image', 'none'],
-			];
+			const overrides: [string, string][] = [];
+			if (maskImageValue)
+				overrides.push(['mask-image', 'none'], ['-webkit-mask-image', 'none']);
 			if (svgClip) {
 				overrides.push(['clip-path', 'none']);
 				// Removing the clip must not reopen a 3D context for the
@@ -570,7 +595,7 @@ export const calculateTransforms = ({
 				}
 			}
 
-			if (needsGroup) {
+			if (needsGroup && computedStyle.mixBlendMode !== 'normal') {
 				overrides.push(['mix-blend-mode', 'normal']);
 			}
 
@@ -746,19 +771,7 @@ export const calculateTransforms = ({
 
 		const parentRef = parent;
 		toReset.push(() => {
-			// Pending-substitution shorthands have empty CSSOM longhand values.
-			if (originalTransition) {
-				parentRef.style.setProperty(
-					'transition',
-					originalTransition,
-					originalTransitionPriority,
-				);
-			} else {
-				for (const {property, value, priority} of originalTransitions) {
-					parentRef.style.setProperty(property, value, priority);
-				}
-			}
-
+			restoreTransition?.();
 			// Leave unrelated authored updates intact and preserve explicit style="".
 			if (originallyAbsentStyle && parentRef.getAttribute('style') === '') {
 				parentRef.removeAttribute('style');

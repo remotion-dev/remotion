@@ -2,6 +2,26 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const AncestorSelector = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 3) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<style>{`
+					.measured-card { width: 130px; height: 90px; background: #242424; }
+					.measured-card[style] { width: 48px; background: #b51a31; }
+					.measured-label { width: 120px; height: 64px; background: #169564; }
+					.measured-label[style*="transition"],
+					.measured-label[style*="mask-image"] { width: 48px; background: #b51a31; }
+				`}</style>
+				<div key="measured" className="measured-card">
+					<div
+						className="measured-label"
+						style={frame === 4 ? {transform: 'translateX(3px)'} : undefined}
+					/>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	return (
 		<AbsoluteFill style={{backgroundColor: 'white'}}>
 			<style>{`
@@ -26,6 +46,6 @@ export const ancestorSelector = {
 	width: 200,
 	height: 144,
 	fps: 30,
-	durationInFrames: 3,
+	durationInFrames: 5,
 	component: AncestorSelector,
 } as const;
