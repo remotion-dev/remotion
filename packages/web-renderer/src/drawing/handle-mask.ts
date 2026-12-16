@@ -79,7 +79,9 @@ export const handleMask = async ({
 			// Chromium readback rounds gradient samples, inner clip edges, luminance values and fractional gaps.
 			willReadFrequently: isWebKit(navigator.userAgent)
 				? !singleGradient || !isTiledGradient(maskImageInfo, maskRect)
-				: !singleGradient &&
+				: !(
+						singleGradient && /Chrome\/|Chromium\//.test(navigator.userAgent)
+					) &&
 					maskImageInfo.style.borderRadius === '0px' &&
 					!maskImageInfo.layers.some(
 						(layer) =>
