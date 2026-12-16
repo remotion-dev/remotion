@@ -225,7 +225,14 @@ export const drawTextWithSvg = async ({
 }): Promise<boolean> => {
 	const style = getComputedStyle(block);
 	const horizontal = style.writingMode === 'horizontal-tb';
-	if (horizontal && hasPrecedingFloat(block, rootElement)) return false;
+	// A block fragmented by an ancestor's columns has several independent
+	// boxes. Laying it out at their union width would paint into the gutter.
+	if (
+		horizontal &&
+		(block.getClientRects().length !== 1 ||
+			hasPrecedingFloat(block, rootElement))
+	)
+		return false;
 	const rect = block.getBoundingClientRect();
 	const range = block.ownerDocument.createRange();
 	range.selectNodeContents(block);

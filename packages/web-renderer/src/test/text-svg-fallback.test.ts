@@ -114,3 +114,56 @@ test('keeps live text if only one of two selected fonts can be embedded', async 
 		style.remove();
 	}
 });
+
+test('preserves a paragraph fragmented by an ancestor across columns', async () => {
+	const root = document.createElement('div');
+	Object.assign(root.style, {
+		width: '320px',
+		columnCount: '2',
+		columnGap: '40px',
+		height: '90px',
+	});
+	const block = document.createElement('p');
+	Object.assign(block.style, {
+		font: '16px/20px Arial',
+		margin: '0',
+		textDecoration: 'underline',
+	});
+	block.textContent =
+		'A long caption can flow across columns with a gap between the two sections of this paragraph.';
+	root.append(block);
+	document.body.append(root);
+	try {
+		expect(block.getClientRects().length).toBeGreaterThan(1);
+		expect(await paint(root, block)).toBe(false);
+	} finally {
+		root.remove();
+	}
+});
+
+test('keeps a later document-only face with the same descriptors', async () => {
+	await verticalTextFontReady;
+	const family = 'Vertical coverage Bangers';
+	const root = document.createElement('div');
+	const block = document.createElement('div');
+	block.style.fontFamily = family;
+	block.style.textDecoration = 'underline';
+	block.textContent = 'Replacement';
+	root.append(block);
+	expect(await paint(root, block)).toBe(true);
+	const face = await new FontFace(
+		family,
+		'url(' +
+			new URL('../../../example/public/Roboto-Medium.ttf', import.meta.url)
+				.href +
+			')',
+	).load();
+	document.fonts.add(face);
+	try {
+		expect(await paint(root, block)).toBe(false);
+	} finally {
+		document.fonts.delete(face);
+	}
+
+	expect(await paint(root, block)).toBe(true);
+});
