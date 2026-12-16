@@ -23,6 +23,7 @@ import {UpdateTime} from './update-time';
 
 export type WebRenderScope = DelayRenderScope & {
 	afterCommit?: (done: () => void) => void;
+	errorHolder?: ErrorHolder;
 };
 
 // Schedule a sibling update in the same root as the composition. A timer can
@@ -33,11 +34,14 @@ const CommitObserver = ({scope}: {readonly scope: WebRenderScope}) => {
 		scope.afterCommit = (done) => setNotify(() => done);
 		return () => {
 			delete scope.afterCommit;
+			// An uncaught render error can unmount the observer before it commits.
+			scope.remotion_onRenderReady?.();
 		};
 	}, [scope]);
 
 	useEffect(() => {
-		notify?.();
+		// Effects in the composition can still acquire a hold or cancel this frame.
+		if (notify) queueMicrotask(notify);
 	}, [notify]);
 	return null;
 };
@@ -361,7 +365,8 @@ export function createScaffold<Props extends Record<string, unknown>>({
 		onUncaughtError: createUncaughtErrorHandler(errorHolder),
 	});
 
-	const delayRenderScope: DelayRenderScope = {
+	const delayRenderScope: WebRenderScope = {
+		errorHolder,
 		remotion_renderReady: true,
 		remotion_delayRenderTimeouts: {},
 		remotion_puppeteerTimeout: delayRenderTimeoutInMilliseconds,
@@ -484,6 +489,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 			try {
 				root.unmount();
 			} finally {
+				Internals.disposeDelayRenderScope(delayRenderScope);
 				try {
 					renderResourceManager.dispose();
 				} finally {

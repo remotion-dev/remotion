@@ -59,6 +59,22 @@ const timeoutSuspensions = new WeakMap<
 	TimeoutSuspensionState
 >();
 
+// Once a client render is unmounted, a late resume must not rearm its timers.
+export const disposeDelayRenderScope = (scope: DelayRenderScope) => {
+	const state = timeoutSuspensions.get(scope);
+	if (state) {
+		for (const entry of state.handles.values()) entry.cancel();
+		timeoutSuspensions.delete(scope);
+	}
+
+	for (const entry of Object.values(scope.remotion_delayRenderTimeouts)) {
+		clearTimeout(entry.timeout);
+	}
+
+	scope.remotion_delayRenderTimeouts = {};
+	scope.remotion_delayRenderHandles = [];
+};
+
 export const getDelayRenderSuspendedTime = (
 	scope: DelayRenderScope,
 ): number => {

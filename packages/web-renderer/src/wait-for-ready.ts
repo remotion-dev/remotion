@@ -104,6 +104,13 @@ export const waitForReady = ({
 			return;
 		}
 
+		// React can unmount the root while an effect still owns a render hold.
+		if (scope.errorHolder?.error) {
+			finish();
+			reject(scope.errorHolder.error);
+			return;
+		}
+
 		const pendingFontLoads = NoReactInternals.getPendingFontLoads();
 		for (const fontLoad of pendingFontLoads) {
 			if (!subscribedFontLoads.has(fontLoad)) {
