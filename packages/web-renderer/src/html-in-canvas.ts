@@ -40,10 +40,11 @@ export type HtmlInCanvasContext = {
 	ctx: Canvas2DWithDrawElement;
 	wasDrawable: boolean;
 	paintTimedOut: boolean;
+	beginDomComposition: (() => Disposable) | null;
 };
 
 /**
- * Sets up a persistent drawable canvas that wraps the scaffold div.
+ * Sets up a persistent drawable canvas for native frames.
  * Must be called once before rendering begins; the canvas stays in the DOM for the
  * lifetime of the render.
  */
@@ -102,7 +103,13 @@ export const setupHtmlInCanvas = ({
 	layoutCanvas.appendChild(div);
 	wrapper.appendChild(layoutCanvas);
 
-	return {layoutCanvas, ctx: maybeCtx, wasDrawable, paintTimedOut: false};
+	return {
+		layoutCanvas,
+		ctx: maybeCtx,
+		wasDrawable,
+		paintTimedOut: false,
+		beginDomComposition: null,
+	};
 };
 
 const waitForPaint = (
@@ -245,11 +252,10 @@ export const teardownHtmlInCanvas = ({
 	div: HTMLDivElement;
 }) => {
 	const {layoutCanvas, wasDrawable} = htmlInCanvasContext;
-	layoutCanvas.removeChild(div);
+	wrapper.appendChild(div);
 	layoutCanvas.width = 0;
 	layoutCanvas.height = 0;
 	wrapper.removeChild(layoutCanvas);
-	wrapper.appendChild(div);
 	if (!wasDrawable) {
 		div.removeAttribute('drawable');
 	}

@@ -873,6 +873,13 @@ export const createLayer = async ({
 					'The composition contains an <HtmlInCanvas> element. Nested HTML-in-canvas capture requires Chrome 157 or newer, so the built-in DOM composer is used.',
 				shouldWarn: false,
 			});
+		} else if (element.parentElement !== htmlInCanvasContext.layoutCanvas) {
+			onHtmlInCanvasLayerOutcome({
+				native: false,
+				reason:
+					'The composition contains a hidden backface that can crash Chromium inside a drawable canvas.',
+				shouldWarn: false,
+			});
 		} else {
 			try {
 				const offCtx = await drawWithHtmlInCanvas({
@@ -928,6 +935,7 @@ export const createLayer = async ({
 		context.fillRect(0, 0, scaledWidth, scaledHeight);
 	}
 
+	using _composition = htmlInCanvasContext?.beginDomComposition?.();
 	await compose({
 		element,
 		context,
