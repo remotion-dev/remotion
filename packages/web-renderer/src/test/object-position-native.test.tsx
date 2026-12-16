@@ -114,30 +114,31 @@ test('keeps the canvas crop unchanged when a translucent layer starts between ou
 	);
 });
 
-test('keeps canvas edges sharp at half scale', async (t) => {
-	if (t.task.file.projectName !== 'chromium') {
-		t.skip();
-		return;
-	}
+// Screenshots of the fixture with Chrome's deviceScaleFactor set to the
+// export scale. A CSS transform produces different edges.
+for (const [scale, url] of [
+	[0.5, new URL('./fixtures/half-pixel-canvas-fit.png', import.meta.url)],
+	[1.5, new URL('./fixtures/half-pixel-canvas-fit-15.png', import.meta.url)],
+] as const) {
+	test(`keeps canvas edges sharp at ${scale}x`, async (t) => {
+		if (t.task.file.projectName !== 'chromium') {
+			t.skip();
+			return;
+		}
 
-	// Chrome screenshot of the fixture at deviceScaleFactor 0.5. A CSS
-	// transform scales an already laid-out layer and gives different edges.
-	const reference = await (
-		await fetch(
-			new URL('./fixtures/half-pixel-canvas-fit.png', import.meta.url),
-		)
-	).blob();
-	const actual = await (
-		await renderStillOnWeb({
-			composition: halfPixelCanvasFit,
-			frame: 0,
-			scale: 0.5,
-			licenseKey: 'free-license',
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		})
-	).blob({format: 'png'});
-	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
-		0,
-	);
-});
+		const reference = await (await fetch(url)).blob();
+		const actual = await (
+			await renderStillOnWeb({
+				composition: halfPixelCanvasFit,
+				frame: 0,
+				scale,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	});
+}
