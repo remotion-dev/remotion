@@ -264,7 +264,7 @@ export const settingsCatalog = {
 		section: '',
 		name: 'Default coding agent',
 		description: 'Choose the coding agent used to work on your project.',
-		keywords: 'ai assistant claude codex app',
+		keywords: 'ai assistant claude codex antigravity app',
 		documentation: null,
 	},
 	keyboardShortcutsEnabled: {
