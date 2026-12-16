@@ -28,6 +28,7 @@ for (const stage of ['before request', 'waiting for paint', 'after paint']) {
 				ctx: {reset, drawElementImage},
 				wasDrawable: false,
 				paintTimedOut: false,
+				beginDomComposition: null,
 			} as unknown as HtmlInCanvasContext;
 			const capture = drawWithHtmlInCanvas({
 				scale: null,
@@ -84,6 +85,7 @@ test('removes native paint and abort listeners if requestPaint throws', async ()
 				ctx: {},
 				wasDrawable: false,
 				paintTimedOut: false,
+				beginDomComposition: null,
 			} as unknown as HtmlInCanvasContext,
 			element: document.createElement('div'),
 			scaledWidth: 1,
@@ -109,6 +111,7 @@ test('honors custom timeoutInMilliseconds when waiting for native paint', async 
 			ctx: {},
 			wasDrawable: false,
 			paintTimedOut: false,
+			beginDomComposition: null,
 		} as unknown as HtmlInCanvasContext;
 
 		const capture = drawWithHtmlInCanvas({

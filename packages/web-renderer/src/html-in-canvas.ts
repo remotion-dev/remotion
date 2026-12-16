@@ -40,7 +40,7 @@ export type HtmlInCanvasContext = {
 	ctx: Canvas2DWithDrawElement;
 	wasDrawable: boolean;
 	paintTimedOut: boolean;
-	beginDomComposition?: () => Disposable;
+	beginDomComposition: (() => Disposable) | null;
 };
 
 /**
@@ -103,7 +103,13 @@ export const setupHtmlInCanvas = ({
 	layoutCanvas.appendChild(div);
 	wrapper.appendChild(layoutCanvas);
 
-	return {layoutCanvas, ctx: maybeCtx, wasDrawable, paintTimedOut: false};
+	return {
+		layoutCanvas,
+		ctx: maybeCtx,
+		wasDrawable,
+		paintTimedOut: false,
+		beginDomComposition: null,
+	};
 };
 
 const waitForPaint = (
