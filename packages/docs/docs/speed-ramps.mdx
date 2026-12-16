@@ -102,6 +102,8 @@ With [`loop`](/docs/timing#loop-repeat-an-item) enabled, the source repeats. Set
 
 On [`<Video>`](/docs/media/video) and [`<Audio>`](/docs/media/audio), speed, pitch and volume follow the same local clock. A source trim changes which part plays and leaves the first callback frame at 0.
 
+The `loopVolumeCurveBehavior` prop originally affected only `volume`. It now works as an alias for `loopBehavior` and applies to all three callbacks.
+
 A loop can restart between two output frames. If the next output frame lands at local frame `0.5`, the pitch and volume callbacks receive `0.5`. The speed returned at local frame `0` stays in effect until frame `1`. Use `preservePitch` to compensate for that speed automatically.
 
 ## Change pitch independently

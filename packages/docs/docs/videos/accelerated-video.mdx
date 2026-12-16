@@ -7,9 +7,7 @@ crumb: 'Snippets'
 
 import {AcceleratedVideoExample} from '../../components/AcceleratedVideoPlayerExample.tsx';
 
-# Change the speed of a video over time<AvailableFrom v="4.0.551" />
-
-Pass a function to [`playbackRate`](/docs/media/video#playbackrate) on [`<Video>`](/docs/media/video) from [`@remotion/media`](/docs/media). This example accelerates from half speed to three times the original speed over four seconds at 30 fps.
+To create a [speed ramp](/docs/speed-ramps), pass a callback to [`playbackRate`](/docs/media/video#playbackrate) on [`<Video>`](/docs/media/video) from [`@remotion/media`](/docs/media). This example accelerates from half speed to three times the original speed over four seconds at 30 fps.
 
 ```tsx twoslash title="AcceleratedVideo.tsx"
 import {Video} from '@remotion/media';
@@ -36,5 +34,4 @@ export const AcceleratedVideo = () => (
 
 ## See also
 
-- [Speed ramps](/docs/speed-ramps)
 - [Different segments at different speeds](/docs/videos/different-segments-at-different-speeds)
