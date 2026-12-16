@@ -39,6 +39,7 @@
 			"Add captions to my video"
 		],
 		"brandColor": "#0B84F3",
+		"brandColorDark": "#0C85F4",
 		"composerIcon": "./assets/composer-icon.svg",
 		"logo": "./assets/logo.png",
 		"logoDark": "./assets/logo-dark.png"
