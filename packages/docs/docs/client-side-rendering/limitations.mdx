@@ -57,6 +57,7 @@ Other `background-image` values and other `background-*` properties are <a style
 
 The `border`, `border-style`, `border-color`, `border-width` properties are <a style={{color: 'green'}}>supported</a>.  
 The `border-radius` property is <a style={{color: 'green'}}>supported</a>, including different values for vertical and horizontal radii.  
+In Chromium, the DOM renderer preserves the rounded edges of opaque, solid backgrounds on integer-aligned `div` and `span` elements with text or children, including whole-pixel translations. Edges can still differ with borders, shadows, fractional transforms, or children clipped by the curve.<br />
 The `corner-shape` property is <a style={{color: 'red'}}>not supported</a>.  
 The `outline` property is <a style={{color: 'green'}}>supported</a>.
 

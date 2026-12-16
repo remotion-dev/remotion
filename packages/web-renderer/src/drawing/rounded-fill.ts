@@ -24,7 +24,6 @@ export const drawRoundedFill = async ({
 		!(
 			element instanceof HTMLDivElement || element instanceof HTMLSpanElement
 		) ||
-		element.hasChildNodes() ||
 		style.backgroundImage !== 'none' ||
 		style.backgroundClip !== 'border-box' ||
 		style.borderWidth !== '0px' ||
@@ -47,8 +46,19 @@ export const drawRoundedFill = async ({
 		!/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) ||
-		!ctx.getTransform().isIdentity ||
 		ctx.globalAlpha !== 1
+	)
+		return false;
+
+	// Whole-pixel translation preserves the coverage of the SVG rect.
+	const matrix = ctx.getTransform();
+	if (
+		matrix.a !== 1 ||
+		matrix.d !== 1 ||
+		matrix.b !== 0 ||
+		matrix.c !== 0 ||
+		!Number.isInteger(matrix.e) ||
+		!Number.isInteger(matrix.f)
 	)
 		return false;
 	const key = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" rx="${rx}" ry="${ry}" fill="${style.backgroundColor}"/></svg>`;

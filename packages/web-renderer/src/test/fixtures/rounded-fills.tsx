@@ -16,8 +16,24 @@ const RoundedFills = () => {
 							height: 48,
 							backgroundColor,
 							borderRadius,
+							transform: frame === 3 ? 'translateX(4px)' : undefined,
+							color: 'white',
+							font: '14px Arial',
 						}}
-					/>
+					>
+						{frame === 2 ? (
+							'Hi'
+						) : frame === 3 ? (
+							<div
+								style={{
+									width: 16,
+									height: 16,
+									margin: 16,
+									backgroundColor: 'white',
+								}}
+							/>
+						) : null}
+					</div>
 				)),
 			)}
 		</AbsoluteFill>
@@ -29,6 +45,6 @@ export const roundedFills = {
 	width: 220,
 	height: 176,
 	fps: 30,
-	durationInFrames: 2,
+	durationInFrames: 4,
 	component: RoundedFills,
 } as const;
