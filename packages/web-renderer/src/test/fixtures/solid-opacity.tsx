@@ -247,7 +247,7 @@ const translatedBox = {
 } as const;
 export const translatedOpacity = {
 	id: 'translated-opacity',
-	width: 304,
+	width: 416,
 	height: 48,
 	fps: 30,
 	durationInFrames: 1,
@@ -273,16 +273,31 @@ export const translatedOpacity = {
 			<div
 				style={{
 					position: 'absolute',
-					translate: '240px 4px',
-					width: 56,
-					height: 40,
-					font: 'bold 16px/40px Arial',
-					backgroundColor: '#fec540',
-					opacity: 0.5,
+					left: 296,
+					width: 112,
+					height: 48,
+					backgroundColor: '#176bdd',
 				}}
-			>
-				Title
-			</div>
+			/>
+			{['#fec540', 'transparent', 'rgba(249, 76, 126, 0.7)'].map(
+				(backgroundColor, i) => (
+					<div
+						key={backgroundColor}
+						style={{
+							position: 'absolute',
+							translate: `${240 + 56 * i}px 4px`,
+							width: 56,
+							height: 40,
+							font: 'bold 16px/40px Arial',
+							color: i === 0 ? 'black' : 'white',
+							backgroundColor,
+							opacity: 0.5,
+						}}
+					>
+						Title
+					</div>
+				),
+			)}
 		</AbsoluteFill>
 	),
 } as const;
