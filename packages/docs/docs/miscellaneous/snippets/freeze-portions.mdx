@@ -28,16 +28,27 @@ const Counter = () => (
 
 export const FreezePortion = () => (
   <Series>
-    <Series.Sequence durationInFrames={25} freeze={0}>
+    <Series.Sequence
+      durationInFrames={25}
+      freeze={0}
+    >
       <Counter />
     </Series.Sequence>
-    <Series.Sequence durationInFrames={30}>
+    <Series.Sequence
+      durationInFrames={30}
+    >
       <Counter />
     </Series.Sequence>
-    <Series.Sequence durationInFrames={50} freeze={30}>
+    <Series.Sequence
+      durationInFrames={50}
+      freeze={30}
+    >
       <Counter />
     </Series.Sequence>
-    <Series.Sequence durationInFrames={45} trimBefore={30}>
+    <Series.Sequence
+      durationInFrames={45}
+      trimBefore={30}
+    >
       <Counter />
     </Series.Sequence>
   </Series>
