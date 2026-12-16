@@ -82,26 +82,29 @@ test('renderFrames() should render selected frames with HTML-in-canvas motion bl
 	);
 
 	try {
-		const tenFrameTester = await selectComposition({
-			id: 'ten-frame-tester',
-			serveUrl: exampleBuild,
-			puppeteerInstance,
-			inputProps: {},
-		});
+		const renderSelection = async (frames: number[], accelerate: boolean) => {
+			const inputProps = {accelerate};
+			const composition = await selectComposition({
+				id: 'ten-frame-tester',
+				serveUrl: exampleBuild,
+				puppeteerInstance,
+				inputProps,
+			});
 
-		const selectedFramesRender = await renderFrames({
-			composition: tenFrameTester,
-			frames: [5, 0, 2],
-			imageFormat: 'png',
-			inputProps: {},
-			onFrameUpdate: () => undefined,
-			serveUrl: exampleBuild,
-			concurrency: null,
-			outputDir: selectedFramesDir,
-			onStart: () => undefined,
-			puppeteerInstance,
-		});
-
+			return renderFrames({
+				composition,
+				frames,
+				imageFormat: 'png',
+				inputProps,
+				onFrameUpdate: () => undefined,
+				serveUrl: exampleBuild,
+				concurrency: null,
+				outputDir: selectedFramesDir,
+				onStart: () => undefined,
+				puppeteerInstance,
+			});
+		};
+		const selectedFramesRender = await renderSelection([5, 0, 2], false);
 		expect(selectedFramesRender.frameCount).toBe(3);
 		expect((await fs.promises.readdir(selectedFramesDir)).sort()).toEqual([
 			'element-0.png',
@@ -137,6 +140,27 @@ test('renderFrames() should render selected frames with HTML-in-canvas motion bl
 					`motion blur at frame ${frame}, x=${x}`,
 				).toEqual([red, 0, 0, 255]);
 			}
+		}
+
+		// The shutter straddles the change from 1× to 2×. The first four
+		// samples move four pixels each, the next four move eight pixels each.
+		await renderSelection([2], true);
+		const ramp = PNG.sync.read(
+			await fs.promises.readFile(path.join(selectedFramesDir, 'element-2.png')),
+		);
+		for (const [x, samples] of [
+			[79, 0],
+			[83, 1],
+			[87, 2],
+			[95, 4],
+			[101, 5],
+			[113, 3],
+			[137, 1],
+		]) {
+			expect(
+				ramp.data[(30 * ramp.width + x) * 4],
+				`ramped motion blur at x=${x}`,
+			).toBe(Math.round((samples * 255) / 8));
 		}
 	} finally {
 		RenderInternals.deleteDirectory(selectedFramesDir);

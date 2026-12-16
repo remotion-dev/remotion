@@ -69,6 +69,7 @@ const makeAudioPlayer = (
 		| null = null,
 ) => {
 	return new MediaPlayer({
+		ramp: null,
 		canvas: options?.canvas ?? null,
 		src:
 			options?.src ??
@@ -447,6 +448,7 @@ test('seeking away and disposing both unblock a pending video sample', async () 
 	};
 
 	const player = new MediaPlayer({
+		ramp: null,
 		canvas: null,
 		src: '/millisecond-keyframe.webm',
 		logLevel: 'error',

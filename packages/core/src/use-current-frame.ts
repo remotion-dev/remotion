@@ -29,6 +29,8 @@ export const useCurrentFrameWithOptionalSubscription = (
 		return 0;
 	}
 
+	if (context?.frameMapping) return context.frameMapping.toLocal(frame);
+
 	const contextOffset = context
 		? context.cumulatedFrom + context.relativeFrom
 		: 0;

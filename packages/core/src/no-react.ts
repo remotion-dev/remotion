@@ -1,5 +1,17 @@
 import {validateAudioContextMode} from './audio/audio-context-mode.js';
+import {
+	createPitchCurveShifter,
+	getPitchedAudioRange,
+} from './audio/pitch-block.js';
+import {StreamingPitchShifter} from './audio/streaming-pitch-shifter.js';
 import {getLoopDisplaySegments} from './get-loop-display-segments.js';
+import {
+	createFrameMapping,
+	getPlaybackPosition,
+	getPlaybackDuration,
+	getPlaybackState,
+	getPlaybackSegments,
+} from './playback-rate.js';
 export type {AudioContextMode} from './audio/audio-context-mode.js';
 import {validatePreferredEffectBackend} from './effects/validate-preferred-effect-backend.js';
 export type {PreferredEffectBackend} from './effects/effect-types.js';
@@ -84,6 +96,14 @@ import {getExpectedMediaFrameUncorrected} from './video/get-current-time';
 import {getOffthreadVideoSource} from './video/offthread-video-source';
 
 export const NoReactInternals = {
+	createPitchCurveShifter,
+	getPitchedAudioRange,
+	StreamingPitchShifter,
+	createFrameMapping,
+	getPlaybackPosition,
+	getPlaybackDuration,
+	getPlaybackState,
+	getPlaybackSegments,
 	getLoopDisplaySegments,
 	validateAudioContextMode,
 	validatePreferredEffectBackend,

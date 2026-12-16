@@ -267,7 +267,7 @@ const UnderlineOffsets = () => {
 			{[
 				['0px', '2px'],
 				['8px', '2px'],
-				['25%', '2px'],
+				['25%', '2px', 'solid', '48px'],
 				['calc(25% - 2px)', '2px'],
 				['-3.5px', '2px'],
 				['0.5px', '2px'],
@@ -277,7 +277,9 @@ const UnderlineOffsets = () => {
 				['auto', '3px'],
 				['8px', '2px', 'double'],
 				['2px', '2px', 'shadow'],
-			].map(([offset, thickness, variant], i) => (
+				['auto', 'auto', 'double', '36px'],
+				['auto', '5px', 'double'],
+			].map(([offset, thickness, variant, fontSize], i) => (
 				<span
 					key={[offset, thickness, variant].join('-')}
 					style={{
@@ -285,7 +287,7 @@ const UnderlineOffsets = () => {
 						top: Math.floor(i / 2) * 64,
 						left: (i % 2) * 240 + 12,
 						fontFamily: 'Arial',
-						fontSize: i === 2 ? 48 : 32,
+						fontSize: fontSize ?? 32,
 						lineHeight: '64px',
 						textDecoration:
 							variant === 'double'
@@ -298,7 +300,7 @@ const UnderlineOffsets = () => {
 						textUnderlineOffset: offset,
 					}}
 				>
-					HELLO
+					{offset === 'auto' ? 'Hello world' : 'HELLO'}
 				</span>
 			))}
 		</AbsoluteFill>
@@ -308,7 +310,7 @@ const UnderlineOffsets = () => {
 export const underlineOffsets = {
 	id: 'underline-offsets',
 	width: 480,
-	height: 384,
+	height: 448,
 	durationInFrames: 2,
 	fps: 30,
 	component: UnderlineOffsets,

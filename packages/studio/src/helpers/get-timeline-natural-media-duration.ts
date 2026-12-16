@@ -1,4 +1,4 @@
-import type {TSequence} from 'remotion';
+import type {EditorLayer} from '@remotion/sdk';
 import {getTimelineMediaStartFrame} from '../components/Timeline/get-timeline-media-start-frame';
 import type {MediaMetadata} from './use-media-metadata';
 
@@ -8,7 +8,7 @@ export const getTimelineNaturalMediaDuration = ({
 	mediaMetadata,
 	fps,
 }: {
-	sequence: TSequence;
+	sequence: EditorLayer['sequence'];
 	sequenceFrameOffset: number;
 	mediaMetadata: MediaMetadata | null;
 	fps: number;
@@ -19,6 +19,15 @@ export const getTimelineNaturalMediaDuration = ({
 		sequence.playbackRate <= 0
 	) {
 		return null;
+	}
+
+	if (sequence.timelineClock) {
+		return Math.max(
+			0,
+			sequence.timelineClock.displayDuration(
+				mediaMetadata.duration * fps - sequence.timelineClock.sourceStart,
+			),
+		);
 	}
 
 	return Math.max(

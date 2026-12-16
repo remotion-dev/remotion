@@ -1,3 +1,4 @@
+import type {VisibilitySnapshot} from '../internal-state';
 import {drawImageThroughReadbackCanvas} from './draw-dom-element';
 
 // Accelerated Chromium rounds half-transparent black on white to 128
@@ -57,7 +58,7 @@ export const setOpacity = ({
 	};
 };
 
-const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
+export const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
 	(element instanceof HTMLDivElement || element instanceof HTMLSpanElement) &&
 	style.backgroundImage === 'none' &&
 	style.backgroundClip === 'border-box' &&
@@ -79,29 +80,40 @@ export const isSingleBackgroundFill = (
 export const wrapsSingleFill = (
 	element: Element,
 	style: CSSStyleDeclaration,
+	visibility: VisibilitySnapshot,
 ) => {
-	const child = element.firstElementChild;
-	if (
-		!child ||
-		element.childNodes.length !== 1 ||
-		style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
-		style.overflow !== 'visible' ||
-		!isPlainBox(element, style)
-	)
-		return false;
-	const fill = getComputedStyle(child);
-	return (
-		isSingleBackgroundFill(child, fill) &&
-		fill.opacity === '1' &&
-		fill.mixBlendMode === 'normal' &&
-		fill.filter === 'none' &&
-		fill.maskImage === 'none' &&
-		fill.transform === 'none' &&
-		fill.translate === 'none' &&
-		fill.rotate === 'none' &&
-		fill.scale === 'none' &&
-		fill.overflow === 'visible'
-	);
+	let wrapper = element;
+	let box = style;
+	while (wrapper.childNodes.length === 1) {
+		const child = wrapper.firstElementChild;
+		if (!child || box.overflow !== 'visible' || !isPlainBox(wrapper, box))
+			return false;
+		// A hidden wrapper contributes no background, but a descendant can
+		// explicitly restore visibility and paint through the opacity group.
+		if (
+			box.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+			visibility.get(wrapper) !== 'hidden'
+		)
+			return false;
+		const fill = getComputedStyle(child);
+		if (
+			fill.opacity !== '1' ||
+			fill.mixBlendMode !== 'normal' ||
+			fill.filter !== 'none' ||
+			fill.maskImage !== 'none' ||
+			fill.transform !== 'none' ||
+			fill.translate !== 'none' ||
+			fill.rotate !== 'none' ||
+			fill.scale !== 'none' ||
+			fill.overflow !== 'visible'
+		)
+			return false;
+		if (!child.hasChildNodes()) return isSingleBackgroundFill(child, fill);
+		wrapper = child;
+		box = fill;
+	}
+
+	return false;
 };
 
 // WebKit doesn't expose getContextAttributes() on OffscreenCanvas.

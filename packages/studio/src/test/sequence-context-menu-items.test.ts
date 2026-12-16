@@ -559,6 +559,7 @@ test('sequence freeze context menu item is hidden for audio', () => {
 test('sequence freeze frame accounts for trimBefore', () => {
 	const sequence = {
 		sequencePlaybackRate: 1,
+		playbackRateCurve: null,
 		duration: 120,
 		from: 0,
 	} as TSequence;
@@ -589,6 +590,7 @@ test('sequence freeze frame accounts for trimBefore', () => {
 test('sequence freeze frame can only be toggled while the sequence is visible', () => {
 	const sequence = {
 		sequencePlaybackRate: 1,
+		playbackRateCurve: null,
 		from: 20,
 		duration: 40,
 		premountDisplay: 10,
@@ -614,6 +616,7 @@ test('video freeze preserves the media frame under the playhead at different pla
 	const playbackRate = 2;
 	const sequence = {
 		sequencePlaybackRate: 1,
+		playbackRateCurve: null,
 		duration: 120,
 		from: 0,
 		mediaFrameAtSequenceZero,

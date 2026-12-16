@@ -25,7 +25,10 @@ import {
 	suppressUndoStackInvalidation,
 } from '../undo-stack';
 import {suppressBundlerUpdateForFile} from '../watch-ignore-next-change';
-import {getKeyframeMutationResults} from './get-keyframe-mutation-results';
+import {
+	getKeyframeMutationResults,
+	type KeyframeMutationTarget,
+} from './get-keyframe-mutation-results';
 import {logEffectUpdate} from './log-updates/log-effect-update';
 import {logUpdate} from './log-updates/log-update';
 import {withSourceFileWriteQueue} from './source-file-write-queue';
@@ -223,9 +226,7 @@ export const addKeyframes = ({
 		let output = fileContents;
 		let firstLogLine = Number.POSITIVE_INFINITY;
 		const originalNodes = captureJsxNodePaths(fileContents);
-		const targets: Parameters<
-			typeof getKeyframeMutationResults
-		>[0]['targets'][number][] = [];
+		const targets: KeyframeMutationTarget[] = [];
 
 		// Keyframe codemods may wrap a concise arrow in a return statement.
 		// JSX nodes remain in order, but their node paths can all change.
