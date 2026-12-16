@@ -189,6 +189,7 @@ const getStageColor = (root: HTMLElement) => {
 		style.visibility !== 'visible' ||
 		style.borderRadius !== '0px' ||
 		style.backgroundClip !== 'border-box' ||
+		style.clip !== 'auto' ||
 		createsStackingContext(stage)
 	)
 		return null;
