@@ -1,10 +1,6 @@
 import {splitAtTopLevel} from './background-image-rect';
 import {hasAnyTransformCssValue} from './has-transform';
-import {
-	applyMaskComposite,
-	getMaskComposite,
-	getMaskImageValue,
-} from './mask-image';
+import {getMaskImageValue} from './mask-image';
 import {withScaffoldVisible} from './with-scaffold-visible';
 
 // Only replay self-contained CSS images. URL layers need the normal loader.
@@ -91,6 +87,7 @@ const readBoxes = (
 			continue;
 		}
 
+		const maskImage = getMaskImageValue(paint);
 		if (
 			paint.display === 'contents' ||
 			child.scrollLeft !== 0 ||
@@ -110,7 +107,10 @@ const readBoxes = (
 			paint.order !== '0' ||
 			paint.clipPath !== 'none' ||
 			paint.filter.includes('url(') ||
-			!hasLocalLayers(getMaskImageValue(paint) ?? 'none') ||
+			!hasLocalLayers(maskImage ?? 'none') ||
+			// Legacy composite lists can lose their prefix or change mask alpha
+			// when painted inside an SVG clip. Compose the child mask separately.
+			(maskImage && !CSS.supports('mask-composite', paint.maskComposite)) ||
 			paint.clip !== 'auto' ||
 			paint.offsetPath !== 'none'
 		)
@@ -214,6 +214,7 @@ const readBoxes = (
 			maskOrigin: paint.maskOrigin,
 			maskClip: paint.maskClip,
 			maskMode: paint.maskMode,
+			maskComposite: paint.maskComposite,
 			filter: paint.filter,
 			mixBlendMode: paint.mixBlendMode,
 			opacity: paint.opacity,
@@ -245,8 +246,6 @@ const readBoxes = (
 			}
 		}
 
-		if (getMaskImageValue(paint))
-			applyMaskComposite(box, getMaskComposite(paint));
 		children.push(box);
 	}
 

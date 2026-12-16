@@ -273,7 +273,7 @@ const parseSingleMaskImage = (
 	throw new Error(`Unsupported mask-image layer: ${maskImageValue}`);
 };
 
-export const getMaskComposite = (style: CSSStyleDeclaration) => {
+const getMaskComposite = (style: CSSStyleDeclaration) => {
 	if (CSS.supports('mask-composite', style.maskComposite))
 		return style.maskComposite;
 	// WebKit can leave empty entries in the standard list for legacy operators.
@@ -281,20 +281,6 @@ export const getMaskComposite = (style: CSSStyleDeclaration) => {
 	if (CSS.supports('-webkit-mask-composite', legacy)) return legacy;
 	throw new Error(
 		`Unsupported mask-composite value: ${style.maskComposite}. Use add, subtract, intersect, or exclude.`,
-	);
-};
-
-export const applyMaskComposite = (target: HTMLElement, composite: string) => {
-	if (CSS.supports('mask-composite', composite)) {
-		target.style.maskComposite = composite;
-		return;
-	}
-
-	// Chromium serializes WebkitMaskComposite as an invalid unprefixed
-	// declaration. Keep the prefix in the SVG by writing this attribute last.
-	target.setAttribute(
-		'style',
-		target.style.cssText + '; -webkit-mask-composite: ' + composite + ';',
 	);
 };
 
