@@ -1169,7 +1169,6 @@ const sidebars: SidebarsConfig = {
 				'idea',
 				'components',
 				'timing',
-				'speed-ramps',
 				'animating-properties',
 				'composing',
 			],
@@ -1271,6 +1270,7 @@ const sidebars: SidebarsConfig = {
 				'audio/speed',
 				'audio/volume',
 				'audio/pitch',
+				'speed-ramps',
 				'videos/align-duration',
 				{
 					type: 'category',

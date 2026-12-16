@@ -9177,7 +9177,7 @@ export const articles = [
 		title: 'Speed ramps',
 		relativePath: 'docs/speed-ramps.mdx',
 		compId: 'articles-docs-speed-ramps',
-		crumb: 'Getting started',
+		crumb: 'Video and Audio',
 		noAi: false,
 		slug: 'speed-ramps',
 	},
