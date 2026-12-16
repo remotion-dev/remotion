@@ -2,9 +2,31 @@
 
 The official [Remotion](https://www.remotion.dev/) Agent Plugin.
 
-- **Make videos agentically**: Turn your idea into a video using your agent.
-- **Make videos interactively**: Edit and animate like in a regular video editor.
-- **Make videos programmatically**: Leverage web technology and own your video as code.
+- **Make videos agentically** — Turn your idea into a video using your agent.
+- **Make videos interactively** — Edit and animate like in a regular video editor.
+- **Make videos programmatically** — Leverage web technology and own your video as code.
+
+## Video Automation
+
+- **Design systems** — Create a library of animated assets for your organization.
+- **Batch rendering** — Render millions of videos on your own infrastructure.
+- **Applications** — Publish a simple tool or a complex video editor.
+
+## Get started
+
+[Install the Remotion plugin for Claude Code](https://www.remotion.dev/docs/agents/claude-code-plugin). Start a new session in your project folder and describe the video you want to make.
+
+```
+/remotion:remotion-create Put the videos in my Downloads folder on a timeline in filename order.
+```
+
+```
+/remotion:remotion-create Make a promo video for a record store.
+```
+
+```
+/remotion:remotion-captions Add captions to ~/Downloads/IMG_0001.mov
+```
 
 ## What changes in your project
 
@@ -12,31 +34,9 @@ When you ask Claude to create or edit a video, it can write React components, me
 
 Claude asks before registering an Element library in `remotion.config.ts`. Package upgrades leave your installed agent skills alone. This plugin does not install other plugins, marketplaces, skills or hooks.
 
-## Video Automation
-
-- **Design systems**: Create a library of animated assets for your organization.
-- **Batch rendering**: Render millions of videos on your own infrastructure.
-- **Applications**: Publish a simple tool or a complex video editor.
-
-## Get started
-
-[Install the Remotion plugin](https://remotion.dev/plugins), then describe the video you want to make. For example:
-
-```
-/remotion-create See the videos in my downloads folder and put them on a timeline.
-```
-
-```
-/remotion-create Make me a promo video for a record store
-```
-
-```
-/remotion-create Please add captions to my video: ~/Downloads/IMG_0001.mov
-```
-
 ## Docs
 
-Visit http://remotion.dev/skills for how to use Remotions Skills.
+Read the [Remotion Agent Skills guide](https://www.remotion.dev/docs/agents/skills) for the full list of skills and example prompts.
 
 ## Development
 

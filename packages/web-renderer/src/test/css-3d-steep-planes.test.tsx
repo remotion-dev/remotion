@@ -4,6 +4,7 @@ import {page} from 'vitest/browser';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
+import {clippedWalls} from './fixtures/preserve-3d';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
 const ringColors = [
@@ -165,7 +166,84 @@ const onScreenStrips = [0, 12].map((angle) => ({
 		</AbsoluteFill>
 	),
 }));
+// Both ceilings cover the same samples in the top row. Resolving each
+// ceiling separately leaks the blue one through the foreground green one.
+const overlappingCeilings = [30, 30.2, 30.4, 30.6, 30.8].map((depth) => ({
+	id: `matrix3d-overlapping-ceilings-${depth}`,
+	width: 960,
+	height: 540,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: '#101820', perspective: 400}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 480,
+					top: 270,
+					width: 0,
+					height: 0,
+					transformStyle: 'preserve-3d',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						backgroundColor: 'red',
+						left: 0.5,
+						top: -50,
+						width: 0,
+						height: 100,
+						transform: 'translateZ(10px)',
+					}}
+				/>
+				<div
+					style={{
+						position: 'absolute',
+						backgroundColor: 'red',
+						left: -50,
+						top: 0.5,
+						width: 100,
+						height: 0,
+						transform: 'translateZ(10px)',
+					}}
+				/>
+				{['#2244dd', '#00ff00'].map((backgroundColor, i) => (
+					<div
+						key={backgroundColor}
+						style={{
+							position: 'absolute',
+							left: -200 + i * 65,
+							top: -200,
+							width: 400,
+							height: 180,
+							backgroundColor,
+							transform: new DOMMatrix(
+								`translateZ(${depth}px) rotateX(-90deg) translateZ(-200px)`,
+							).toString(),
+						}}
+					/>
+				))}
+			</div>
+		</AbsoluteFill>
+	),
+}));
+
 const clippedTunnels = [
+	...overlappingCeilings,
+	// A ceiling clipped to one layer pixel changes how neighboring walls
+	// are sampled. Also cover the depths on either side of that transition.
+	...[29, 30.4, 30.6, 31].map((depth) =>
+		makeTunnel(`matrix3d-shared-coverage-${depth}`, [960, 540], 400, {
+			depth,
+			ceilingEdge: null,
+		}),
+	),
+	makeTunnel('matrix3d-shared-coverage-narrow', [480, 540], 400, {
+		depth: 30,
+		ceilingEdge: null,
+	}),
+
 	// Rotate the same subpixel strip to exercise both axes and edge directions.
 	...(['top', 'right', 'bottom', 'left'] as const).flatMap((ceilingEdge) => {
 		const size: [number, number] =
@@ -482,7 +560,7 @@ const steepPlaneAtOrigin = {
 
 // Each scene gets its own timeout and failure report on software CI runners.
 const groups = [nestedTilt, movingParent, ...clippedCards];
-const strips = [...clippedTunnels, ...onScreenStrips];
+const strips = [...clippedWalls, ...clippedTunnels, ...onScreenStrips];
 const cards = [
 	compoundTilt,
 	fractionalTilt,

@@ -162,15 +162,6 @@ export const articles = [
 		slug: 'agents/plugins',
 	},
 	{
-		id: 'agents/skills-over-mcp',
-		title: 'Skills over MCP',
-		relativePath: 'docs/agents/skills-over-mcp.mdx',
-		compId: 'articles-docs-agents-skills-over-mcp',
-		crumb: 'Agents',
-		noAi: false,
-		slug: 'agents/skills-over-mcp',
-	},
-	{
 		id: 'agents/skills',
 		title: 'Agent Skills',
 		relativePath: 'docs/agents/skills.mdx',
@@ -205,15 +196,6 @@ export const articles = [
 		crumb: 'Artificial Intelligence',
 		noAi: false,
 		slug: 'ai/bolt',
-	},
-	{
-		id: 'ai/chatbot',
-		title: 'Use the Remotion Chatbot',
-		relativePath: 'docs/ai/chatbot.mdx',
-		compId: 'articles-docs-ai-chatbot',
-		crumb: 'Agents',
-		noAi: false,
-		slug: 'ai/chatbot',
 	},
 	{
 		id: 'ai/dynamic-compilation',
@@ -457,6 +439,15 @@ export const articles = [
 		crumb: 'Server-side rendering',
 		noAi: false,
 		slug: 'azure-container-apps',
+	},
+	{
+		id: 'basics',
+		title: 'Basics',
+		relativePath: 'docs/basics.mdx',
+		compId: 'articles-docs-basics',
+		crumb: 'Programmatic use',
+		noAi: false,
+		slug: 'basics',
 	},
 	{
 		id: 'brownfield',
@@ -1989,6 +1980,15 @@ export const articles = [
 		slug: 'composition',
 	},
 	{
+		id: 'compositions',
+		title: 'Compositions',
+		relativePath: 'docs/compositions.mdx',
+		compId: 'articles-docs-compositions',
+		crumb: 'Programmatic use',
+		noAi: false,
+		slug: 'compositions',
+	},
+	{
 		id: 'config',
 		title: 'Configuration file',
 		relativePath: 'docs/config.mdx',
@@ -3049,15 +3049,6 @@ export const articles = [
 		crumb: 'API',
 		noAi: false,
 		slug: 'html5-video',
-	},
-	{
-		id: 'idea',
-		title: 'The core idea',
-		relativePath: 'docs/idea.mdx',
-		compId: 'articles-docs-idea',
-		crumb: 'Getting started',
-		noAi: false,
-		slug: 'idea',
 	},
 	{
 		id: 'iframe',
@@ -10968,7 +10959,7 @@ export const articles = [
 	},
 	{
 		id: 'video-tags',
-		title: 'Choosing a media component',
+		title: 'Video tags',
 		relativePath: 'docs/video-tags.mdx',
 		compId: 'articles-docs-video-tags',
 		crumb: 'Video and Audio',

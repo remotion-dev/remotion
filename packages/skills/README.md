@@ -2,6 +2,20 @@
 
 # Remotion Agent Skills
 
+The official [Remotion](https://www.remotion.dev/) Agent Skills.
+
+- **Make videos agentically** — Turn your idea into a video using your agent.
+- **Make videos interactively** — Edit and animate like in a regular video editor.
+- **Make videos programmatically** — Leverage web technology and own your video as code.
+
+## Video Automation
+
+- **Design systems** — Create a library of animated assets for your organization.
+- **Batch rendering** — Render millions of videos on your own infrastructure.
+- **Applications** — Publish a simple tool or a complex video editor.
+
+## Get started
+
 Remotion maintains a list of [Agent Skills](https://agentskills.io/home) that define best practices for working in Remotion projects.
 
 These skills are useful for AI agents like Claude Code, Codex, Grok Build, Kimi Code and OpenCode. See the [list of supported agents](https://github.com/vercel-labs/skills#supported-agents).
@@ -32,7 +46,23 @@ Pass [`--skills`](https://www.remotion.dev/docs/cli/create-video#--skills) to in
 npx create-video@latest --skills
 ```
 
-For more information, see the [Remotion Agent Skills documentation](https://www.remotion.dev/docs/agents/skills).
+Once the skills are installed, describe the video you want to make.
+
+```
+/remotion-create Put the videos in my Downloads folder on a timeline in filename order.
+```
+
+```
+/remotion-create Make a promo video for a record store.
+```
+
+```
+/remotion-captions Add captions to ~/Downloads/IMG_0001.mov
+```
+
+## Docs
+
+Read the [Remotion Agent Skills guide](https://www.remotion.dev/docs/agents/skills) for the full list of skills and example prompts.
 
 ## Available skills
 
@@ -46,7 +76,7 @@ Use it if you are not sure which specific skill to use.
 
 Create a new Remotion project or composition.
 
-> Example prompt: `/remotion-create Make a promo video for a record store`
+> `/remotion-create Make a promo video for a record store`
 
 ### `/remotion-markup`
 
@@ -54,19 +84,19 @@ Best practices for writing Remotion React markup.
 
 Use this for knowledge about compositions, animations, layout, typography, media elements, effects, audio, fonts, timing.
 
-> Example prompt: `/remotion-markup Create an animated title card using Inter.`
+> `/remotion-markup Create an animated title card using Inter.`
 
 ### `/remotion-studio`
 
 Launch the Studio to see a preview of your video.
 
-> Example prompt: `/remotion-studio`
+> `/remotion-studio`
 
 ### `/remotion-render`
 
 Render a video or still, or [export an editable OpenTimelineIO timeline](https://www.remotion.dev/docs/opentimeline/export).
 
-> Example prompt: `/remotion-render`
+> `/remotion-render`
 
 ### `/remotion-maps`
 
@@ -74,7 +104,7 @@ Best practices for creating map animations in Remotion.
 
 Use this for static maps, animated routes and markers, geographic explainers, Mapbox, MapLibre, MapTiler, GeoJSON, and 3D geographic flyovers with CesiumJS.
 
-> Example prompt: `/remotion-maps Animate a route from Los Angeles to New York and make the camera follow it.`
+> `/remotion-maps Animate a route from Los Angeles to New York and make the camera follow it.`
 
 ### `/remotion-elements`
 
@@ -82,7 +112,7 @@ Find, install and use Elements, reusable video components from Element libraries
 
 Use this to add an Element from an Element page or library URL.
 
-> Example prompt: `/remotion-elements Add a lower third to my video.`
+> `/remotion-elements Add a lower third to my video.`
 
 ### `/remotion-captions`
 
@@ -92,7 +122,7 @@ Guidance for captions and subtitles.
 
 Architecture guidance for Remotion-powered apps and product integrations.
 
-> Example prompt: `/remotion-saas Turn my video into a SaaS.`
+> `/remotion-saas Turn my video into a SaaS.`
 
 ### `/remotion-interactivity`
 
@@ -106,20 +136,24 @@ Search the Remotion documentation and fetch any page as Markdown.
 
 Use this to look up current API references, component props, and package guides before implementing.
 
-> Example prompt: `/remotion-docs How to set up Remotion Lambda?`
+> `/remotion-docs How to set up Remotion Lambda?`
 
-### `/remotion-license`<AvailableFrom v="4.0.540" />
+### `/remotion-license`
 
 Find Remotion license information, FAQs, and terms. With the [Remotion MCP server](https://www.remotion.dev/docs/license/mcp), you can also create a project, open Stripe Checkout for a license, and manage project members and invitations.
 
 ### `/remotion-upgrade`
 
-Upgrade Remotion, related packages, compatible Mediabunny packages, and installed Remotion Agent Skills.
+Upgrade Remotion and related project dependencies, including compatible Mediabunny packages. Installed agent skills stay unchanged.
 
-> Example prompt: `/remotion-upgrade`
+> `/remotion-upgrade`
 
 ### `/remotion-multimedia`
 
 Guidance for browser-based multimedia handling with Mediabunny.
 
 Use this for advice on how to get video and audio metadata.
+
+## Development
+
+This repository is generated from [`packages/skills`](https://github.com/remotion-dev/remotion/tree/main/packages/skills) in the Remotion monorepo. Changes made directly in this repository will be overwritten by the release pipeline. Report issues and contribute changes in [`remotion-dev/remotion`](https://github.com/remotion-dev/remotion).

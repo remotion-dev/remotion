@@ -1,3 +1,4 @@
+import {resolveLengthPercentage} from '../background-image-rect';
 import {getWiderRectAndExpand} from '../clamp-rect-to-parent-bounds';
 import {getEmbeddedFontStyleForSvg} from '../embed-registered-fonts-in-svg';
 import {serializeSvg, xmlControls} from '../turn-svg-into-drawable';
@@ -79,7 +80,18 @@ const copyText = (target: HTMLElement, text: string) => {
 
 // Keep inline runs in one formatting context. Build new inert elements and
 // leave replaced content, positioned descendants and effects to the walker.
-const copyRuns = (source: HTMLElement, target: HTMLElement): boolean => {
+const copyRuns = (
+	source: HTMLElement,
+	target: HTMLElement,
+	horizontal: boolean,
+): boolean => {
+	// Generated boxes can advance the text but are absent from childNodes.
+	if (
+		horizontal &&
+		(getComputedStyle(source, '::before').content !== 'none' ||
+			getComputedStyle(source, '::after').content !== 'none')
+	)
+		return false;
 	for (const child of source.childNodes) {
 		if (child instanceof Text) {
 			copyText(target, child.data);
@@ -128,7 +140,7 @@ const copyRuns = (source: HTMLElement, target: HTMLElement): boolean => {
 		])
 			run.style.setProperty(property, style.getPropertyValue(property));
 		if (child.hasAttribute('lang')) run.lang = child.lang;
-		if (!copyRuns(child, run)) return false;
+		if (!copyRuns(child, run, horizontal)) return false;
 		target.append(run);
 	}
 
@@ -147,8 +159,9 @@ const getTextPadding = (style: CSSStyleDeclaration) => {
 
 	const fontSize = parseFloat(style.fontSize);
 	const length = (value: string) =>
-		Math.abs(parseFloat(value) || 0) *
-		(value.endsWith('%') ? fontSize / 100 : 1);
+		value.includes('(') || value.includes('%')
+			? Math.abs(resolveLengthPercentage({value, percentageBasis: fontSize}))
+			: Math.abs(parseFloat(value) || 0);
 	const decoration =
 		style.textDecorationLine === 'none'
 			? 0
@@ -166,18 +179,128 @@ const images = new WeakMap<
 	HTMLElement,
 	{markup: string; fontStyleKey: string | null; image: HTMLImageElement}
 >();
-// Canvas fillText has no vertical shaping mode. Use the browser's CSS layout
+
+// Reuse the result for earlier siblings within this composition pass.
+// A new frame can change both float styles and sibling order.
+const hasFloatingSiblingBefore = (
+	node: Element,
+	precedingFloats: WeakMap<Element, boolean>,
+) => {
+	for (
+		let sibling = node.previousElementSibling;
+		sibling;
+		sibling = sibling.previousElementSibling
+	) {
+		if (getComputedStyle(sibling).float !== 'none') return true;
+		for (const descendant of sibling.querySelectorAll('*')) {
+			if (getComputedStyle(descendant).float !== 'none') return true;
+		}
+
+		const earlier = precedingFloats.get(sibling);
+		if (earlier !== undefined) return earlier;
+	}
+
+	return false;
+};
+
+// A preceding float can shorten just the first few lines of a block.
+// The isolated SVG has no such exclusion. Keep measuring the live text
+// until we reach a formatting context that isolates it from outer floats.
+const hasPrecedingFloat = (
+	block: HTMLElement,
+	root: Element,
+	precedingFloats: WeakMap<Element, boolean>,
+) => {
+	for (
+		let node: Element | null = block;
+		node && node !== root;
+		node = node.parentElement
+	) {
+		const style = getComputedStyle(node);
+		if (
+			style.display === 'flow-root' ||
+			style.display.startsWith('inline-') ||
+			style.position === 'absolute' ||
+			style.position === 'fixed' ||
+			style.float !== 'none'
+		)
+			break;
+		const parent = node.parentElement;
+		if (!parent) break;
+		if (
+			['flex', 'inline-flex', 'grid', 'inline-grid'].includes(
+				getComputedStyle(parent).display,
+			)
+		)
+			break;
+
+		const found =
+			precedingFloats.get(node) ??
+			hasFloatingSiblingBefore(node, precedingFloats);
+		precedingFloats.set(node, found);
+		if (found) return true;
+	}
+
+	return false;
+};
+
+function* decoratingAncestors(block: HTMLElement, style: CSSStyleDeclaration) {
+	let current = block;
+	let currentStyle = style;
+	while (current.parentElement) {
+		if (
+			['absolute', 'fixed'].includes(currentStyle.position) ||
+			currentStyle.float !== 'none' ||
+			['inline-block', 'inline-flex', 'inline-grid', 'inline-table'].includes(
+				currentStyle.display,
+			)
+		)
+			break;
+		current = current.parentElement;
+		currentStyle = getComputedStyle(current);
+		if (currentStyle.textDecorationLine !== 'none') yield currentStyle;
+	}
+}
+
+export const hasUnderlineGaps = (
+	block: HTMLElement,
+	style: CSSStyleDeclaration,
+) => {
+	if (style.textDecorationSkipInk === 'none') return false;
+	if (style.textDecorationLine.includes('underline')) return true;
+	for (const ancestor of decoratingAncestors(block, style)) {
+		if (ancestor.textDecorationLine.includes('underline')) return true;
+	}
+
+	return false;
+};
+
+// Canvas fillText lacks vertical shaping and glyph-aware underline gaps.
+// Use the browser's CSS layout
 // for the text alone, leaving the block background and transforms to the composer.
-export const drawVerticalText = async ({
+export const drawTextWithSvg = async ({
+	precedingFloats,
+	rootElement,
 	block,
 	parentRect,
 	contextToDraw,
 }: {
 	block: HTMLElement;
+	precedingFloats: WeakMap<Element, boolean>;
+	rootElement: Element;
 	parentRect: DOMRect;
 	contextToDraw: OffscreenCanvasRenderingContext2D;
 }): Promise<boolean> => {
 	const style = getComputedStyle(block);
+	const horizontal = style.writingMode === 'horizontal-tb';
+	// A block fragmented by an ancestor's columns has several independent
+	// boxes. Laying it out at their union width would paint into the gutter.
+	if (
+		horizontal &&
+		(block.getClientRects().length !== 1 ||
+			hasPrecedingFloat(block, rootElement, precedingFloats))
+	)
+		return false;
 	const rect = block.getBoundingClientRect();
 	const range = block.ownerDocument.createRange();
 	range.selectNodeContents(block);
@@ -225,7 +348,7 @@ export const drawVerticalText = async ({
 	if (
 		!withScaffoldVisible(block, () => {
 			textBlock.style.visibility = getComputedStyle(block).visibility;
-			return copyRuns(block, textBlock);
+			return copyRuns(block, textBlock, horizontal);
 		})
 	)
 		return false;
@@ -259,22 +382,7 @@ export const drawVerticalText = async ({
 	// Decorations propagate through in-flow blocks but are not inherited
 	// computed properties. Keep separate wrappers for separate decorating boxes.
 	let outer = textBlock;
-	for (
-		let current: HTMLElement | null = block;
-		current?.parentElement;
-		current = current.parentElement
-	) {
-		const currentStyle = getComputedStyle(current);
-		if (
-			['absolute', 'fixed'].includes(currentStyle.position) ||
-			currentStyle.float !== 'none' ||
-			['inline-block', 'inline-flex', 'inline-grid', 'inline-table'].includes(
-				currentStyle.display,
-			)
-		)
-			break;
-		const ancestor = getComputedStyle(current.parentElement);
-		if (ancestor.textDecorationLine === 'none') continue;
+	for (const ancestor of decoratingAncestors(block, style)) {
 		pad = Math.max(pad, getTextPadding(ancestor));
 		const wrapper = doc.createElement('div');
 		copyTypography(wrapper, ancestor);
@@ -334,9 +442,22 @@ export const drawVerticalText = async ({
 
 	carrier.appendChild(outer);
 	svg.appendChild(carrier);
+	// Horizontal text can still use fillText with a document-only FontFace.
+	// Avoid silently substituting another font in the isolated SVG.
+	let missingFont = false;
 	const fonts = withScaffoldVisible(block, () =>
-		getEmbeddedFontStyleForSvg(svg, [block]),
+		getEmbeddedFontStyleForSvg(
+			svg,
+			[block],
+			horizontal
+				? () => {
+						missingFont = true;
+					}
+				: null,
+		),
 	);
+
+	if (horizontal && missingFont) return false;
 	const markup = serializeSvg(svg);
 	const fontStyleKey = fonts?.cacheKey ?? null;
 	const cached = images.get(block);
@@ -348,7 +469,9 @@ export const drawVerticalText = async ({
 	) {
 		if (fonts) {
 			const sheet = doc.createElementNS(svgNamespace, 'style');
-			sheet.textContent = await fonts.css;
+			const css = await fonts.css;
+			if (horizontal && !css) return false;
+			sheet.textContent = css;
 			svg.prepend(sheet);
 		}
 
@@ -358,7 +481,13 @@ export const drawVerticalText = async ({
 		// Blob converts it to the same replacement character as native text.
 		const text = await new Blob([fonts ? serializeSvg(svg) : markup]).text();
 		image.src = 'data:image/svg+xml,' + encodeURIComponent(text);
-		await image.decode();
+		try {
+			await image.decode();
+		} catch (error) {
+			if (horizontal) return false;
+			throw error;
+		}
+
 		images.set(block, {markup, fontStyleKey, image});
 	}
 

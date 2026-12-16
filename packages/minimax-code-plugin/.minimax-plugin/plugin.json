@@ -3,7 +3,7 @@
 	"name": "remotion",
 	"displayName": "Remotion",
 	"version": "4.0.550",
-	"description": "Remotion video creation skills — best practices, animations, audio, captions, 3D, and more for building programmatic videos with React.",
+	"description": "Make videos programmatically. Edit footage, add captions and motion graphics and export in various formats.",
 	"author": "Remotion",
 	"icon": "icon.png",
 	"category": "Code",

@@ -894,7 +894,7 @@ const sidebars: SidebarsConfig = {
 					items: [
 						'transitions/timings/springtiming',
 						'transitions/timings/lineartiming',
-						'transitions/timings/custom',
+						{type: 'ref', id: 'transitions/timings/custom'},
 					],
 				},
 				{
@@ -930,8 +930,11 @@ const sidebars: SidebarsConfig = {
 						'transitions/presentations/wipe',
 						'transitions/presentations/zoom-blur',
 						'transitions/presentations/zoom-in-out',
-						'transitions/presentations/custom',
-						'transitions/presentations/custom-html-in-canvas',
+						{type: 'ref', id: 'transitions/presentations/custom'},
+						{
+							type: 'ref',
+							id: 'transitions/presentations/custom-html-in-canvas',
+						},
 					],
 				},
 			],
@@ -1155,22 +1158,24 @@ const sidebars: SidebarsConfig = {
 		},
 	],
 	mainSidebar: [
+		'getting-started',
+		'your-first-video',
+		'agents/skills',
 		{
 			type: 'category',
-			label: 'Getting started',
-			items: ['getting-started', 'your-first-video'],
-		},
-
-		{
-			type: 'category',
-			label: 'Create videos with code',
-			link: {type: 'doc', id: 'create-videos-with-code'},
+			label: 'Plugins',
+			link: {
+				type: 'doc',
+				id: 'agents/plugins',
+			},
 			items: [
-				'idea',
-				'components',
-				'timing',
-				'animating-properties',
-				'composing',
+				'agents/claude-code-plugin',
+				'agents/codex-plugin',
+				'agents/grok-build-plugin',
+				'agents/github-copilot-plugin',
+				'agents/antigravity-plugin',
+				'agents/kimi-code-plugin',
+				'agents/minimax-code-plugin',
 			],
 		},
 		{
@@ -1191,68 +1196,10 @@ const sidebars: SidebarsConfig = {
 				'studio/showing-unmounted-components',
 				'studio/browse-elements',
 				'studio/interactivity',
-				'studio/interactivity-best-practices',
-				'studio/make-component-interactive',
+				'agents/webmcp',
 				'studio/deploy-static',
 				'studio/deploy-server',
 				'studio/remotion-dev-new',
-			],
-		},
-		{
-			type: 'category',
-			label: 'Elements',
-			link: {
-				type: 'doc',
-				id: 'elements',
-			},
-			items: [
-				'elements/using',
-				'elements/managing-libraries',
-				{
-					type: 'category',
-					label: 'Creating',
-					collapsed: false,
-					link: {
-						type: 'doc',
-						id: 'elements/why-create',
-					},
-					items: [
-						'elements/creating',
-						'elements/libraries',
-						'elements/distributing',
-					],
-				},
-			],
-		},
-		{
-			type: 'category',
-			label: 'Agents',
-			link: {
-				type: 'doc',
-				id: 'agents/index',
-			},
-			items: [
-				'agents/skills',
-				{
-					type: 'category',
-					label: 'Plugins',
-					link: {
-						type: 'doc',
-						id: 'agents/plugins',
-					},
-					items: [
-						'agents/claude-code-plugin',
-						'agents/codex-plugin',
-						'agents/grok-build-plugin',
-						'agents/github-copilot-plugin',
-						'agents/antigravity-plugin',
-						'agents/kimi-code-plugin',
-						'agents/minimax-code-plugin',
-					],
-				},
-				'agents/webmcp',
-				'ai/chatbot',
-				'agents/skills-over-mcp',
 			],
 		},
 		{
@@ -1260,6 +1207,25 @@ const sidebars: SidebarsConfig = {
 			value:
 				'<hr style="margin-top: 4px; margin-bottom: 4px; border-bottom: none"/>', // The HTML to be rendered
 			defaultStyle: true, // Use the default menu item styling
+		},
+		{
+			type: 'category',
+			label: 'Programmatic use',
+			link: {type: 'doc', id: 'create-videos-with-code'},
+			items: [
+				'basics',
+				'compositions',
+				'components',
+				'timing',
+				'speed-ramps',
+				'miscellaneous/snippets/freeze-portions',
+				'animating-properties',
+				'layers',
+				'composing',
+				'miscellaneous/snippets/combine-compositions',
+				'studio/make-component-interactive',
+				'studio/interactivity-best-practices',
+			],
 		},
 		{
 			type: 'category',
@@ -1271,38 +1237,22 @@ const sidebars: SidebarsConfig = {
 				'audio/speed',
 				'audio/volume',
 				'audio/pitch',
-				'speed-ramps',
 				'videos/align-duration',
-				{
-					type: 'category',
-					label: 'Video techniques',
-					items: [
-						'videos/size-and-position',
-						'videos/sequence',
-						'videos/transparency',
-						'greenscreen',
-						'videos/video-manipulation',
-						'videos/jumpcuts',
-						'videos/accelerated-video',
-						'videos/different-segments-at-different-speeds',
-						'videos/as-threejs-texture',
-					],
-				},
-				{
-					type: 'category',
-					label: 'Audio techniques',
-					items: ['audio/visualization', 'audio/sfx'],
-				},
-				{
-					type: 'category',
-					label: 'Formats and compatibility',
-					items: [
-						'video-tags',
-						'hls',
-						'videos/prores',
-						'videos/media-fragments',
-					],
-				},
+				'videos/size-and-position',
+				'videos/sequence',
+				'videos/transparency',
+				'greenscreen',
+				'videos/video-manipulation',
+				'videos/jumpcuts',
+				'videos/accelerated-video',
+				'videos/different-segments-at-different-speeds',
+				'videos/as-threejs-texture',
+				'audio/visualization',
+				'audio/sfx',
+				'video-tags',
+				'hls',
+				'videos/prores',
+				'videos/media-fragments',
 			],
 		},
 		{
@@ -1332,9 +1282,46 @@ const sidebars: SidebarsConfig = {
 				'effects/custom',
 			],
 		},
+		{
+			type: 'category',
+			label: 'Transitions',
+			link: {type: 'doc', id: 'transitioning'},
+			items: [
+				{type: 'link', label: 'List of transitions', href: '/transitions'},
+				'transitions/audio-transitions',
+				'transitions/presentations/custom',
+				'transitions/presentations/custom-html-in-canvas',
+				'transitions/timings/custom',
+			],
+		},
+		{
+			type: 'category',
+			label: 'Elements',
+			link: {
+				type: 'doc',
+				id: 'elements',
+			},
+			items: [
+				'elements/using',
+				'elements/managing-libraries',
+				{
+					type: 'category',
+					label: 'Creating',
+					collapsed: false,
+					link: {
+						type: 'doc',
+						id: 'elements/why-create',
+					},
+					items: [
+						'elements/creating',
+						'elements/libraries',
+						'elements/distributing',
+					],
+				},
+			],
+		},
 		'assets',
 		'fonts',
-		'transitioning',
 		'motion-blur/index',
 		'color-correction',
 		'html-in-canvas',
@@ -1342,10 +1329,7 @@ const sidebars: SidebarsConfig = {
 			type: 'category',
 			label: 'Visual techniques',
 			items: [
-				'layers',
 				'video-matting-guide',
-				'transforms',
-				'transitions/audio-transitions',
 				'shaders',
 				'measuring',
 				'using-randomness',
@@ -1664,15 +1648,6 @@ const sidebars: SidebarsConfig = {
 			href: '/templates',
 		},
 
-		{
-			type: 'category',
-			label: 'Snippets',
-			items: [
-				'miscellaneous/snippets/freeze-portions',
-				'miscellaneous/snippets/player-in-iframe',
-				'miscellaneous/snippets/combine-compositions',
-			],
-		},
 		{
 			type: 'category',
 			label: 'Tooling',
