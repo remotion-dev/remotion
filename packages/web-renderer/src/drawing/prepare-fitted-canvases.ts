@@ -6,6 +6,32 @@ import {
 } from './calculate-transforms';
 import {createsStackingContext} from './isolation';
 
+// Positioning a static canvas can lift it above a positioned ::before.
+// Keep both generated overlays above it in their original tree order.
+const preserveGeneratedOverlays = (
+	parent: Element,
+	positioned: Animation[],
+) => {
+	for (const pseudoElement of ['::before', '::after']) {
+		const style = getComputedStyle(parent, pseudoElement);
+		if (
+			style.content === 'none' ||
+			style.display === 'none' ||
+			style.position === 'static' ||
+			(style.zIndex !== 'auto' && style.zIndex !== '0')
+		) {
+			if (pseudoElement === '::before') return;
+			continue;
+		}
+
+		positioned.push(
+			parent.animate({zIndex: ['1', '1']}, {pseudoElement, duration: Infinity}),
+		);
+		if (getComputedStyle(parent, pseudoElement).zIndex !== '1')
+			throw new Error('Cannot preserve a generated canvas overlay');
+	}
+};
+
 // Object fitting and pixel snapping happen in layout coordinates. The
 // replacement canvas inherits CSS transforms and applies them once at paint.
 const getLayoutBox = (source: HTMLCanvasElement, root: HTMLElement) => {
@@ -190,11 +216,19 @@ export const prepareFittedCanvases = (
 				style.position === 'static' &&
 				!createsStackingContext(source)
 			) {
+				let inFlow = positionOnly;
 				for (
 					let node: Node | null = source;
 					node && node !== element;
 					node = node.parentNode
 				) {
+					if (inFlow && node.parentElement) {
+						preserveGeneratedOverlays(node.parentElement, positioned);
+						inFlow =
+							getComputedStyle(node.parentElement).position === 'static' &&
+							!createsStackingContext(node.parentElement);
+					}
+
 					if (node.previousSibling || node.nextSibling)
 						throw new Error(
 							'Fitting an in-flow canvas could change paint order',

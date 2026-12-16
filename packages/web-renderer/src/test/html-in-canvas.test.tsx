@@ -1163,6 +1163,78 @@ test.for(
 	},
 );
 
+test.for(['before', 'both', 'ancestor'])(
+	'keeps generated %s overlays above offset fill canvases',
+	async (mode, t) => {
+		if (
+			!supportsNativeHtmlInCanvas() ||
+			!/Chrom(?:e|ium)\/15[89]\./.test(navigator.userAgent)
+		) {
+			t.skip();
+			return;
+		}
+
+		const rules = document.createElement('style');
+		rules.textContent = `
+ .offset-parent::before,.offset-parent.both::after{content:"";position:absolute;left:45px;top:30px;width:120px;height:50px;background:orange}
+ .offset-parent.both::after{left:80px;top:40px;background:green}
+ `;
+		document.head.append(rules);
+		t.onTestFinished(() => rules.remove());
+		const composition = {
+			id: 'offset-overlay',
+			width: 320,
+			height: 180,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => {
+				const canvas = (
+					<canvas
+						ref={(el) => {
+							const ctx = el?.getContext('2d');
+							if (ctx) {
+								ctx.fillStyle = 'blue';
+								ctx.fillRect(0, 0, 160, 80);
+							}
+						}}
+						width={160}
+						height={80}
+						style={{display: 'block'}}
+					/>
+				);
+				return (
+					<div
+						style={{
+							position: 'absolute',
+							inset: 0,
+							padding: 17,
+							background: 'white',
+						}}
+						className={'offset-parent ' + mode}
+					>
+						{mode === 'ancestor' ? <div>{canvas}</div> : canvas}
+					</div>
+				);
+			},
+		};
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: true,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
 test('corrects a fill canvas without matching inline style selectors or replacing its bitmap', (t) => {
 	const root = document.createElement('div');
 	root.style.cssText = 'position:absolute;inset:0';
