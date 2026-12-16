@@ -191,6 +191,14 @@ test('the arrow keys move the selected layers that can be moved', async () => {
 		}
 	}
 
+	// The application may seek with the arrow keys. It does not get them if the
+	// position is computed, but it gets them if the layer has no position to move.
+	statuses.Static = {status: 'computed'};
+	expect(fireEvent.keyDown(overlay, {key: 'ArrowRight'})).toBe(false);
+	delete statuses.Static;
+	expect(fireEvent.keyDown(overlay, {key: 'ArrowRight'})).toBe(true);
+	expect(commits).toHaveLength(1);
+
 	// Without statuses, the mounted values are moved. A layer without a
 	// registered source stays where it is.
 	view.rerender(getView(false));

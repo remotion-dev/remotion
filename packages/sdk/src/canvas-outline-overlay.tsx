@@ -669,12 +669,19 @@ export const CanvasOutlineOverlay = React.memo(
 					deltaX: 0,
 					deltaY: 0,
 				};
-				if (previous.move.layers.length === 0) {
+				const moves = previous.move.layers.length > 0;
+				// A computed position keeps the key, so that the application does
+				// not seek while the user tries to move a layer.
+				if (!moves && !previous.move.reasons.includes('computed')) {
 					return;
 				}
 
 				event.preventDefault();
 				event.stopPropagation();
+				if (!moves) {
+					return;
+				}
+
 				nudgeRef.current = {
 					move: previous.move,
 					deltaX: previous.deltaX + delta.deltaX,
