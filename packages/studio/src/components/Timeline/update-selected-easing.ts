@@ -17,7 +17,6 @@ import type {
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import {callBatchUpdateKeyframeSettings} from './call-update-keyframe-settings';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
 import type {KeyframePreviewContext} from './preview-keyframe-changes';
 import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
@@ -27,8 +26,12 @@ import type {
 	TimelineSelection,
 } from './TimelineSelection';
 
-const {canEditKeyframeEasing, getKeyframeSegmentEasing, getSchemaField} =
-	EditorInternals;
+const {
+	canEditKeyframeEasing,
+	findTrackForNodePathInfo,
+	getKeyframeSegmentEasing,
+	getSchemaField,
+} = EditorInternals;
 
 export type EasingSelection = TimelineEasingSelection;
 export type TimelineEasingValue = EditorKeyframeEasing;

@@ -53,10 +53,6 @@ import type {
 	MoveSequenceKeyframeChange,
 } from './call-move-keyframe';
 import {commitTimelineTimingEdit} from './commit-timeline-timing-edit';
-import {
-	createTrackLookupForNodePathInfo,
-	findTrackForNodePathInfo,
-} from './find-track-for-node-path-info';
 import {getKeyframeTrimConstraints} from './get-keyframe-trim-constraints';
 import {
 	getKeyframedSequenceDragTargets,
@@ -95,6 +91,8 @@ import {
 import {createTrackMove} from './track-drop';
 
 const {
+	createTrackLookupForNodePathInfo,
+	findTrackForNodePathInfo,
 	getEffectiveSequenceTimingValues,
 	getTimelineSequenceNaturalDuration,
 	getTimelineSequenceTimingLimits,

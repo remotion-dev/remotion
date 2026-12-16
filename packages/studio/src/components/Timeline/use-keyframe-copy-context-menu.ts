@@ -1,8 +1,8 @@
+import {EditorInternals} from '@remotion/sdk';
 import {useCallback, useContext} from 'react';
 import {Internals} from 'remotion';
 import {formatContextForAgents} from '../../helpers/format-file-location';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
-import {createTrackLookupForNodePathInfo} from './find-track-for-node-path-info';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
 import {getKeyframeContextName} from './get-keyframe-context-name';
 import {useTimelineKeyframeTracksRef} from './TimelineKeyframeTracksContext';
@@ -13,6 +13,8 @@ import {
 	type useTimelineKeyframeSelection,
 } from './TimelineSelection';
 import {getOriginalLocationFromStack} from './TimelineStack/get-stack';
+
+const {createTrackLookupForNodePathInfo} = EditorInternals;
 
 export const useKeyframeCopyContextMenu = ({
 	onSelect,

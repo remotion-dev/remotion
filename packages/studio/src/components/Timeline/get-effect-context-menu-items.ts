@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import {NoReactInternals} from 'remotion/no-react';
 import type {CodePosition} from '../../error-overlay/react-overlay/utils/get-source-map';
 import {formatContextForAgents} from '../../helpers/format-file-location';
@@ -7,10 +8,11 @@ import {projectEffectSequence} from '../../helpers/optimistic-effect-projection'
 import {getPrimaryKeyboardShortcutLabel} from '../keyboard-shortcuts';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {isDuplicatableEffectSelection} from './duplicate-selected-timeline-item';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
 import type {TimelineSelection} from './TimelineSelection';
 import {getOriginalLocationFromStack} from './TimelineStack/get-stack';
+
+const {findTrackForNodePathInfo} = EditorInternals;
 
 type EffectSelection = TimelineSelection & {type: 'sequence-effect'};
 

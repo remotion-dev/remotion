@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import {
 	isKeyframeClipboardFieldType,
 	isKeyframeInterpolationFunction,
@@ -12,7 +13,6 @@ import {
 	type SequencePropsSubscriptionKey,
 } from 'remotion';
 import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {isKeyframeValueCompatible} from './keyframe-clipboard';
 import {
 	isCallbackKey,
@@ -20,6 +20,8 @@ import {
 	getLayerKeyframeTiming,
 } from './sequence-keyframe-timing';
 import type {TimelineSelection} from './TimelineSelection';
+
+const {findTrackForNodePathInfo} = EditorInternals;
 
 export const propStatusToClipboardParam = (
 	prop: CanUpdateSequencePropStatus,

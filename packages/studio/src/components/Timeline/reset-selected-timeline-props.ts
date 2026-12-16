@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import {getEffectFieldsToShow} from '@remotion/studio-shared';
 import type {
 	CanUpdateSequencePropStatus,
@@ -12,7 +13,6 @@ import {
 	getProjectedEffectPropStatuses,
 	projectEffectPropStatuses,
 } from '../../helpers/optimistic-effect-projection';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {getSequencePropResetChanges} from './get-sequence-prop-reset-changes';
 import {saveMultipleEffectProps} from './save-effect-prop';
 import type {SetPropStatuses} from './save-sequence-prop';
@@ -22,6 +22,8 @@ import {
 	getLayerKeyframeTiming,
 } from './sequence-keyframe-timing';
 import type {TimelineSelection} from './TimelineSelection';
+
+const {findTrackForNodePathInfo} = EditorInternals;
 
 type SequencePropResetTarget = {
 	readonly type: 'sequence-prop';

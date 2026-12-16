@@ -1,11 +1,13 @@
+import {EditorInternals} from '@remotion/sdk';
 import {NoReactInternals} from 'remotion/no-react';
 import {formatContextForAgents} from '../../helpers/format-file-location';
 import type {
 	SequenceNodePathInfo,
 	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {getOriginalLocationFromStack} from './TimelineStack/get-stack';
+
+const {findTrackForNodePathInfo} = EditorInternals;
 
 export const getSequencesContextForAgents = async ({
 	nodePathInfos,

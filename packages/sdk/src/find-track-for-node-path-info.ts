@@ -2,7 +2,7 @@ import {stringifySequenceExpandedRowKey} from '@remotion/studio-shared';
 import type {
 	SequenceNodePathInfo,
 	EditorLayer,
-} from '../../helpers/get-timeline-sequence-sort-key';
+} from './get-timeline-sequence-sort-key';
 
 export const findTrackForNodePathInfo = ({
 	tracks,

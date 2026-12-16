@@ -1,8 +1,10 @@
+import {EditorInternals} from '@remotion/sdk';
 import {useContext, useMemo} from 'react';
 import {Internals} from 'remotion';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
-import {findTrackForNodePathInfo} from '../Timeline/find-track-for-node-path-info';
 import type {TimelineSelection} from '../Timeline/TimelineSelection';
+
+const {findTrackForNodePathInfo} = EditorInternals;
 
 export const useTrackForSelection = (selection: TimelineSelection | null) => {
 	const sequences = Internals.useSequenceManagerSequences();

@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import {
 	parseKeyframeClipboardDataResult,
 	parseEasingClipboardDataResult,
@@ -52,7 +53,6 @@ import {
 	writeEffectsClipboardEnvelope,
 	type EffectsClipboardEnvelope,
 } from './effects-clipboard';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {getCurrentFrame} from './imperative-state';
 import {
 	getKeyframeClipboardDataFromSelections,
@@ -77,6 +77,8 @@ import {
 	updateSelectedTimelineEasings,
 	type EasingSelection,
 } from './update-selected-easing';
+
+const {findTrackForNodePathInfo} = EditorInternals;
 
 const makeClipboardText = (
 	payload:

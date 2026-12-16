@@ -38,7 +38,6 @@ import {
 	type DeleteEffectKeyframeChange,
 	type DeleteSequenceKeyframeChange,
 } from './call-delete-keyframe';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {
 	getKeyframeDisplayOffset,
 	getKeyframeSourceFrame,
@@ -57,6 +56,7 @@ import {
 } from './TimelineSelection';
 
 const {
+	findTrackForNodePathInfo,
 	getEditorKeyframeValueToAdd,
 	getNextKeyframeDisplayFrame,
 	getPreviousKeyframeDisplayFrame,

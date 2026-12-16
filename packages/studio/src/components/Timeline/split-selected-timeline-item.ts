@@ -1,4 +1,5 @@
 import {
+	EditorInternals,
 	getEditorSequenceSplit,
 	type EditorSequenceSplitReason,
 } from '@remotion/sdk';
@@ -13,7 +14,6 @@ import {isStudioSelectionEnabled} from '../../helpers/interactivity-enabled';
 import {getPreviewServerConnectionState} from '../../helpers/preview-server-events';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {splitSequences as splitSequencesApi} from '../split-sequences-api';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {
 	acknowledgePendingSequenceSplit,
 	beginPendingSequenceSplit,
@@ -21,6 +21,8 @@ import {
 	type SplitTarget,
 } from './pending-sequence-splits';
 import type {TimelineSelection} from './TimelineSelection';
+
+const {findTrackForNodePathInfo} = EditorInternals;
 
 export const sequenceSplitReasonTexts: Record<
 	EditorSequenceSplitReason,

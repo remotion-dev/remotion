@@ -83,7 +83,6 @@ import {
 	getPendingSequenceDuplications,
 	isSequenceDuplicationPending,
 } from './Timeline/duplicate-selected-timeline-item';
-import {createTrackLookupForNodePathInfo} from './Timeline/find-track-for-node-path-info';
 import {
 	getKeyframeContextName,
 	getSelectionCallbackRange,
@@ -114,6 +113,8 @@ import {
 import {WHISPER_WEBGPU_PACKAGE} from './Transcription/whisper-webgpu-capability';
 import {useStaticFiles} from './use-static-files';
 import {VIDEO_MATTING_PACKAGE} from './VideoMatting/video-matting-capability';
+
+const {createTrackLookupForNodePathInfo} = EditorInternals;
 
 type WebMcpTool = {
 	readonly name: string;
