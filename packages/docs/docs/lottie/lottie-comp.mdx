@@ -55,7 +55,10 @@ Whether the animation should loop or not. Default: `false`.
 
 ### `loopBehavior?`<AvailableFrom v="4.0.551" />
 
-When `loop` is enabled, `"repeat"` restarts the [speed ramp](/docs/speed-ramps) on each pass. Set it to `"extend"` to continue the ramp across passes.
+Controls how a [speed ramp](/docs/speed-ramps) behaves when [`loop`](#loop) is enabled.
+
+- `"repeat"` (default) restarts the ramp at frame 0 on each pass.
+- `"extend"` continues the ramp across passes.
 
 ### `playbackRate?`
 

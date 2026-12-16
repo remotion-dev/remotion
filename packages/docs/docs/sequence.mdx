@@ -164,7 +164,10 @@ To limit the number of repetitions, use [`<Loop>`](/docs/loop).
 
 ### `loopBehavior?`<AvailableFrom v="4.0.551" />
 
-By default, `"repeat"` restarts the [`playbackRate`](#playbackrate) callback at frame 0 on each loop. With `"extend"`, the callback frame keeps advancing while the children repeat. Keep this prop constant.
+Controls the frame passed to the [`playbackRate`](#playbackrate) callback when [`loop`](#loop) is enabled. Keep this prop constant.
+
+- `"repeat"` (default) restarts the callback at frame 0 on each pass.
+- `"extend"` keeps the callback frame increasing while the children repeat.
 
 ### `playbackRate?`<AvailableFrom v="4.0.528" />
 

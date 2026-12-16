@@ -115,7 +115,12 @@ export const MyComposition = () => (
 );
 ```
 
-From v4.0.551, set `loopBehavior="extend"` to continue a [speed ramp](/docs/speed-ramps) across passes. The default, `"repeat"`, restarts the ramp on each pass.
+From v4.0.551, `loopBehavior` controls how a [speed ramp](/docs/speed-ramps) behaves across passes.
+
+- `"repeat"` restarts the ramp at frame 0 on each pass. This is the default behavior.
+- `"extend"` continues the ramp across passes.
+
+[`<Gif>`](/docs/gif/gif#loopbehavior) and [`<AnimatedImage>`](/docs/animatedimage#loopbehavior) also accept values that control what happens when the animation ends.
 
 To loop an item, `durationInFrames` must be set.  
 The following components are exempt: [`<Video>`](/docs/media/video), [`<Audio>`](/docs/media/audio), [`<Lottie>`](/docs/lottie/lottie), [`<Gif>`](/docs/gif/gif), and [`<AnimatedImage>`](/docs/animatedimage), because they have an intrinsic duration.

@@ -95,7 +95,10 @@ At composition frame 30, the counter shows `0.0`. One frame later it shows `0.5`
 
 ## Loop a ramp
 
-With `loop` enabled, `loopBehavior="repeat"` restarts the callback at frame 0 on each pass. Use `loopBehavior="extend"` to keep changing speed across passes. The source repeats in both cases.
+With [`loop`](/docs/timing#loop-repeat-an-item) enabled, the source repeats. Set `loopBehavior` to control the frame passed to the `playbackRate` callback.
+
+- `"repeat"` restarts the callback at frame 0 on each pass. This is the default behavior.
+- `"extend"` keeps the callback frame increasing across passes.
 
 On [`<Video>`](/docs/media/video) and [`<Audio>`](/docs/media/audio), speed, pitch and volume follow the same local clock. A source trim changes which part plays and leaves the first callback frame at 0.
 

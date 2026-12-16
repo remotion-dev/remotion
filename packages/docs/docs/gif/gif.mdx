@@ -142,13 +142,15 @@ CSS styles applied to the canvas while it is postmounted. These styles override 
 
 ### `loopBehavior?`<AvailableFrom v="3.3.4" />
 
-The looping behavior of the GIF. Can be one of these values:
+Controls what happens when the GIF ends.
 
-- `'loop'`: The GIF will loop infinitely. (_default_)
-- `'pause-after-finish'`: The GIF will play once and then show the last frame.
-- `'unmount-after-finish'`: The GIF will play once and then unmount. Note that if you attach a `ref`, it will become `null` after the GIF has finished playing.
+- `"loop"` (default) repeats the GIF.
+- `"pause-after-finish"` holds the last frame.
+- `"unmount-after-finish"` unmounts the canvas. An attached [`ref`](#ref) becomes `null`.
+- `"repeat"` repeats the GIF and restarts the [speed ramp](/docs/speed-ramps) at frame 0 on each pass.
+- `"extend"` repeats the GIF and continues the speed ramp across passes.
 
-From v4.0.551, when using the [`loop` timing prop](/docs/timing#loop-repeat-an-item) with a [speed ramp](/docs/speed-ramps), you can also set `loopBehavior="repeat"` to restart the ramp on each pass or `loopBehavior="extend"` to continue it.
+`"repeat"` and `"extend"` are available from v4.0.551. Without the [`loop` timing prop](/docs/timing#loop-repeat-an-item), both behave like `"loop"`.
 
 ### `ref?`<AvailableFrom v="3.3.88" />
 

@@ -413,7 +413,10 @@ This matches the behavior of [`<Html5Video>`](/docs/html5-video#loop).
 
 ### `loopBehavior?`<AvailableFrom v="4.0.551" />
 
-Sets the frame passed to [`playbackRate`](#playbackrate), [`toneFrequency`](#tonefrequency) and [`volume`](#volume) callbacks when the clip loops. The default, `"repeat"`, restarts the callbacks at frame 0 on each pass. Use `"extend"` to keep the frame increasing across passes.
+Sets the frame passed to [`playbackRate`](#playbackrate), [`toneFrequency`](#tonefrequency) and [`volume`](#volume) callbacks when the clip loops.
+
+- `"repeat"` (default) restarts the callbacks at frame 0 on each pass.
+- `"extend"` keeps the callback frame increasing across passes.
 
 Keep this prop constant. Numeric values are unaffected.
 
