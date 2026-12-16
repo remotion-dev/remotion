@@ -1,5 +1,6 @@
 import {NoReactInternals} from 'remotion/no-react';
 import {expect, test, vi} from 'vitest';
+import {getEmbeddedFontStyleForSvg} from '../drawing/embed-registered-fonts-in-svg';
 import {drawTextWithSvg} from '../drawing/text/draw-text-with-svg';
 import {verticalTextFontReady} from './fixtures/vertical-caption';
 
@@ -167,3 +168,78 @@ test('keeps a later document-only face with the same descriptors', async () => {
 
 	expect(await paint(root, block)).toBe(true);
 });
+
+test('keeps live text when a local face may win over the URL', async () => {
+	const style = document.createElement('style');
+	const url = new URL('../../../example/public/bangers.woff2', import.meta.url)
+		.href;
+	style.textContent = `@font-face{font-family:LocalCaption;src:local("Arial"),url("${url}")}`;
+	document.head.append(style);
+	try {
+		await document.fonts.load('16px LocalCaption');
+		const root = document.createElement('div');
+		const block = document.createElement('div');
+		block.style.fontFamily = 'LocalCaption';
+		block.style.textDecoration = 'underline';
+		block.textContent = 'Caption';
+		root.append(block);
+		expect(await paint(root, block)).toBe(false);
+	} finally {
+		style.remove();
+	}
+});
+
+test('embeds adjusted font metrics with a distinct cache key', async () => {
+	const style = document.createElement('style');
+	const url = new URL('../../../example/public/bangers.woff2', import.meta.url)
+		.href;
+	const block = document.createElement('div');
+	block.style.fontFamily = 'AdjustedCaption';
+	block.textContent = 'Caption';
+	document.head.append(style);
+	document.body.append(block);
+	try {
+		const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+		const embed = async (adjust: string) => {
+			style.textContent = `@font-face{font-family:AdjustedCaption;src:url("${url}");size-adjust:${adjust}}`;
+			await document.fonts.load('16px AdjustedCaption');
+			return getEmbeddedFontStyleForSvg(svg, [block], null)!;
+		};
+
+		const first = await embed('100%');
+		const adjusted = await embed('150%');
+		if (
+			!(style.sheet!.cssRules[0] as CSSFontFaceRule).style.getPropertyValue(
+				'size-adjust',
+			)
+		)
+			return;
+		expect(adjusted.cacheKey === first.cacheKey).toBe(false);
+		expect((await adjusted.css).includes('size-adjust:150%')).toBe(true);
+	} finally {
+		style.remove();
+		block.remove();
+	}
+});
+
+test.each(['.caption::before', '.caption span::after'])(
+	'keeps generated spacing on %s in the live layout',
+	async (selector) => {
+		const style = document.createElement('style');
+		style.textContent = `${selector}{content:"";display:inline-block;width:40px}`;
+		document.head.append(style);
+		try {
+			const root = document.createElement('div');
+			const block = document.createElement('div');
+			block.className = 'caption';
+			block.style.textDecoration = 'underline';
+			const span = document.createElement('span');
+			span.textContent = 'First';
+			block.append(span, ' second');
+			root.append(block);
+			expect(await paint(root, block)).toBe(false);
+		} finally {
+			style.remove();
+		}
+	},
+);
