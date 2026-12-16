@@ -4,7 +4,10 @@ import {drawDomElement} from './drawing/draw-dom-element';
 import type {ProcessNodeReturnValue} from './drawing/process-node';
 import {processNode} from './drawing/process-node';
 import {cjk} from './drawing/text/cjk';
-import {drawTextWithSvg} from './drawing/text/draw-text-with-svg';
+import {
+	drawTextWithSvg,
+	hasUnderlineGaps,
+} from './drawing/text/draw-text-with-svg';
 import {handleTextNode} from './drawing/text/handle-text-node';
 import type {InternalState} from './internal-state';
 
@@ -55,6 +58,7 @@ export const walkOverNode = async ({
 	scale,
 	waitForPageResponsiveness,
 	transformStyleCache,
+	precedingFloats,
 	isolatedElements,
 	splitAcrossPaint,
 }: {
@@ -68,6 +72,7 @@ export const walkOverNode = async ({
 	scale: number;
 	waitForPageResponsiveness: (() => Promise<void>) | null;
 	transformStyleCache: TransformStyleCache;
+	precedingFloats: WeakMap<Element, boolean>;
 	isolatedElements: WeakSet<Element>;
 	splitAcrossPaint: boolean;
 }): Promise<ProcessNodeReturnValue> => {
@@ -99,10 +104,6 @@ export const walkOverNode = async ({
 			...options,
 			drawContent: async (args) => {
 				if (
-					(args.computedStyle.writingMode !== 'horizontal-tb' ||
-						isWrappedText(node, args.computedStyle) ||
-						(args.computedStyle.textDecorationLine.includes('underline') &&
-							args.computedStyle.textDecorationSkipInk !== 'none')) &&
 					args.computedStyle.backgroundClip !== 'text' &&
 					!node.matches('canvas,video,audio,iframe,object,select,textarea') &&
 					(['block', 'inline-block', 'flow-root'].includes(
@@ -111,10 +112,14 @@ export const walkOverNode = async ({
 						(['flex', 'inline-flex'].includes(args.computedStyle.display) &&
 							Array.from(node.children).every(
 								(child) => getComputedStyle(child).display === 'none',
-							)))
+							))) &&
+					(args.computedStyle.writingMode !== 'horizontal-tb' ||
+						isWrappedText(node, args.computedStyle) ||
+						hasUnderlineGaps(node, args.computedStyle))
 				) {
 					paintedText = await drawTextWithSvg({
 						block: node,
+						precedingFloats,
 						rootElement,
 						parentRect,
 						contextToDraw: args.contextToDraw,

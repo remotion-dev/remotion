@@ -8,6 +8,7 @@ const paint = async (root: HTMLElement, block: HTMLElement) => {
 	document.body.append(root);
 	try {
 		return await drawTextWithSvg({
+			precedingFloats: new WeakMap(),
 			block,
 			rootElement: root,
 			parentRect: root.getBoundingClientRect(),

@@ -461,6 +461,8 @@ export const getEmbeddedFontStyleForSvg = (
 
 	const usedFonts = new Map<string, EmbeddableFontFace>();
 	const collectFonts = (text: string, computedStyle: CSSStyleDeclaration) => {
+		const characters = Array.from(text);
+		let missing: Set<string> | null = null;
 		for (const normalizedFamily of parseFontFamilies(
 			computedStyle.fontFamily,
 		)) {
@@ -473,8 +475,7 @@ export const getEmbeddedFontStyleForSvg = (
 			);
 			// A single run may span several subsets of the same face. Keep
 			// selecting every overlapping rule, even after covering the run.
-			const characters = Array.from(text);
-			const missing = onMissingFont ? new Set(characters) : null;
+			if (onMissingFont) missing ??= new Set(characters);
 			// The last matching FontFace can override an earlier registered face
 			// without changing any descriptors. The registry cannot tell which
 			// bytes won, so leave overlapping live faces to the document.
@@ -519,8 +520,20 @@ export const getEmbeddedFontStyleForSvg = (
 				}
 			}
 
-			if (missing?.size) onMissingFont?.();
+			// A later family can cover other Unicode ranges, but must not
+			// replace a face that the document loaded and we cannot embed.
+			if (missing?.size) {
+				for (const face of liveFaces) {
+					if (face.status !== 'loaded') continue;
+					if (Array.from(missing).some(getUnicodeMatcher(face.unicodeRange))) {
+						onMissingFont?.();
+						return;
+					}
+				}
+			}
 		}
+
+		if (missing?.size) onMissingFont?.();
 	};
 
 	if (textSources) {
