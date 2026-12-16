@@ -5,9 +5,9 @@ sidebar_label: Freeze a portion
 crumb: 'Snippets'
 ---
 
-Use [`<Series>`](/docs/series) to play clips back to back. Set [`freeze`](/docs/series#freeze) on one clip to hold a frame and [`trimBefore`](/docs/series#trimbefore) on the next clip to resume from that frame.
+To freeze, and then resume some content, we recommend that you use a `<Series>` combined with the `freeze` and `trimBefore` props.
 
-In this 150-frame [composition](/docs/composition), the counter pauses at `0` for 25 frames and at `30` for 50 frames.
+In this example, the counter pauses at `0` for 25 frames and at `30` for 50 frames.
 
 ```tsx twoslash title="FreezePortion.tsx"
 import {Series, useCurrentFrame} from 'remotion';
@@ -55,8 +55,4 @@ export const FreezePortion = () => (
 );
 ```
 
-The last clip starts at composition frame `105`. With `trimBefore={30}`, [`useCurrentFrame()`](/docs/use-current-frame) returns `30` on that frame, then `31`, `32`, and so on.
-
-In [Remotion Studio](/docs/studio/interactivity), extend the second pause from 50 to 60 frames. The last clip automatically moves to frame `115`. Increase the composition duration to 160 frames to keep all 45 frames of the last clip.
-
-To keep counting until the composition ends, set `durationInFrames={Infinity}` on the last [`<Series.Sequence>`](/docs/series#durationinframes). Use a number to keep its duration editable in Studio.
+To keep counting until the composition ends, set `durationInFrames={Infinity}` on the last [`<Series.Sequence>`](/docs/series#durationinframes).
