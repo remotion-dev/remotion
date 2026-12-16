@@ -879,8 +879,8 @@ export const createLayer = async ({
 					scale,
 					htmlInCanvasContext,
 					element,
-					scaledWidth,
-					scaledHeight,
+					scaledWidth: cutout.width * scale,
+					scaledHeight: cutout.height * scale,
 					signal: internalState.rasterImageLoaderState.signal,
 					transparent,
 					timeoutInMilliseconds:

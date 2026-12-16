@@ -197,12 +197,13 @@ export const drawWithHtmlInCanvas = async ({
 }): Promise<OffscreenCanvasRenderingContext2D> => {
 	const {ctx, layoutCanvas} = htmlInCanvasContext;
 
-	if (
-		layoutCanvas.width !== scaledWidth ||
-		layoutCanvas.height !== scaledHeight
-	) {
-		layoutCanvas.width = scaledWidth;
-		layoutCanvas.height = scaledHeight;
+	// Round the backing store only. Stretching the paint record to the
+	// next whole pixel shifts edges throughout an odd-sized composition.
+	const width = Math.ceil(scaledWidth);
+	const height = Math.ceil(scaledHeight);
+	if (layoutCanvas.width !== width || layoutCanvas.height !== height) {
+		layoutCanvas.width = width;
+		layoutCanvas.height = height;
 	}
 
 	using _canvases =
@@ -221,14 +222,14 @@ export const drawWithHtmlInCanvas = async ({
 	ctx.reset();
 	ctx.drawElementImage(element, 0, 0, scaledWidth, scaledHeight);
 
-	const offscreen = new OffscreenCanvas(scaledWidth, scaledHeight);
+	const offscreen = new OffscreenCanvas(width, height);
 	const offCtx = offscreen.getContext('2d', {alpha: transparent});
 	if (!offCtx) {
 		throw new Error('Could not get offscreen context');
 	}
 
 	if (!transparent) {
-		offCtx.fillRect(0, 0, scaledWidth, scaledHeight);
+		offCtx.fillRect(0, 0, width, height);
 	}
 
 	offCtx.drawImage(layoutCanvas, 0, 0);
