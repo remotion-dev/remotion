@@ -1650,7 +1650,6 @@ const sidebars: SidebarsConfig = {
 			label: 'Snippets',
 			items: [
 				'miscellaneous/snippets/freeze-portions',
-				'miscellaneous/snippets/player-in-iframe',
 				'miscellaneous/snippets/combine-compositions',
 			],
 		},
