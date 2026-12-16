@@ -1,0 +1,44 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-compositions.png
+title: Compositions
+crumb: Markup
+---
+
+A [composition](/docs/terminology/composition) pairs a React component with its [video properties](/docs/idea#video-properties).
+
+Use [`<Composition>`](/docs/composition) in the [root file](/docs/terminology/root-file) to register a video. Each composition appears in the [Remotion Studio](/docs/studio) sidebar and can be rendered by its [`id`](/docs/composition#id).
+
+This example registers the `MyComposition` component from [The core idea](/docs/idea) twice, once in landscape and once in portrait. Both videos last 5 seconds at 30 fps.
+
+```tsx twoslash title="src/Root.tsx"
+// @filename: MyComposition.tsx
+export const MyComposition = () => null;
+
+// @filename: Root.tsx
+// ---cut---
+import {Composition} from 'remotion';
+import {MyComposition} from './MyComposition';
+
+export const RemotionRoot = () => {
+  return (
+    <>
+      <Composition
+        id="MyComposition"
+        durationInFrames={150}
+        fps={30}
+        width={1920}
+        height={1080}
+        component={MyComposition}
+      />
+      <Composition
+        id="MyCompositionPortrait"
+        durationInFrames={150}
+        fps={30}
+        width={1080}
+        height={1920}
+        component={MyComposition}
+      />
+    </>
+  );
+};
+```

@@ -1971,6 +1971,15 @@ export const articles = [
 		slug: 'composition',
 	},
 	{
+		id: 'compositions',
+		title: 'Compositions',
+		relativePath: 'docs/compositions.mdx',
+		compId: 'articles-docs-compositions',
+		crumb: 'Markup',
+		noAi: false,
+		slug: 'compositions',
+	},
+	{
 		id: 'config',
 		title: 'Configuration file',
 		relativePath: 'docs/config.mdx',

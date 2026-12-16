@@ -18,7 +18,7 @@ export const useCurrentFrameWithOptionalSubscription = (
 		}
 
 		throw new Error(
-			`useCurrentFrame() can only be called inside a component that was registered as a composition. See https://www.remotion.dev/docs/the-fundamentals#defining-compositions`,
+			`useCurrentFrame() can only be called inside a component that was registered as a composition. See https://www.remotion.dev/docs/compositions`,
 		);
 	}
 

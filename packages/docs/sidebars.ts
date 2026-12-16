@@ -1214,6 +1214,7 @@ const sidebars: SidebarsConfig = {
 			link: {type: 'doc', id: 'create-videos-with-code'},
 			items: [
 				'idea',
+				'compositions',
 				'components',
 				'timing',
 				'speed-ramps',
