@@ -120,9 +120,11 @@ test('retimed nested sequences preserve local frames when trimming, moving, and 
 		await page.mouse.down();
 		await page.mouse.move(endX - pixelsPerFrame * 5, endY, {steps: 5});
 		await page.mouse.up();
+		// The ramped child already has a duration of 30. Wait for the
+		// retimed child's write to finish before restoring the fixture.
 		await expect
 			.poll(() => fs.readFileSync(fixture, 'utf-8'))
-			.toMatch(/durationInFrames=\{30\}/);
+			.toMatch(/from=\{40\}\s+durationInFrames=\{30\}/);
 	} finally {
 		fs.writeFileSync(fixture, original);
 	}

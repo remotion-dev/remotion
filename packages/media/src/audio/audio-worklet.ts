@@ -135,7 +135,10 @@ export const loadAudioWorklet = (context: BaseAudioContext) => {
 		.then(() => context.audioWorklet.addModule(url))
 		.catch((error) => {
 			modules.delete(context);
-			throw error;
+			throw new Error(
+				`Could not load the audio worklet. If your page uses a Content Security Policy, check whether script-src-elem (or script-src) permits blob: URLs. ${error}`,
+				{cause: error},
+			);
 		})
 		.finally(() => URL.revokeObjectURL(url));
 	modules.set(context, loading);

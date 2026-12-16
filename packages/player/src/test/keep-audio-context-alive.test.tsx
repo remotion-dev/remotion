@@ -525,6 +525,10 @@ test.each(['suspend-when-idle', 'keep-alive'] as const)(
 			const anchor = harness.anchor();
 			harness.anchors.length = 0;
 
+			// Chromium can report the native resume after the audio clock
+			// has already advanced, before React commits the first frame.
+			harness.setTime(40);
+			harness.setAudioContextState('running', true);
 			harness.delayCommitForFrame(2, 500);
 			act(() => harness.tick(101));
 			expect(harness.view.getByText('Frame 2')).toBeTruthy();
@@ -640,6 +644,7 @@ test.each(['suspend-when-idle', 'keep-alive'] as const)(
 			harness.setTime(110);
 			harness.setAudioContextState('interrupted', true);
 			harness.setAudioContextState('running', false);
+			act(() => harness.changeConfig({durationInFrames: 1001}));
 			harness.setTime(610);
 			harness.setAudioContextState('running', true);
 			act(() => harness.tick(710));
