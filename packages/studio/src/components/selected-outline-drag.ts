@@ -1,8 +1,5 @@
 import {
 	EditorInternals,
-	type CanvasOutlineDragChange,
-	type CanvasOutlineKeyframedDragChange,
-	type CanvasOutlineStaticDragChange,
 	parseEditorTranslate,
 	serializeEditorTranslate,
 	serializeEditorRotation,
@@ -71,10 +68,15 @@ export const {
 	getSelectedOutlineActiveSchema,
 }: typeof EditorInternals = EditorInternals;
 
-export type SelectedOutlineStaticDragChange = CanvasOutlineStaticDragChange;
-export type SelectedOutlineKeyframedDragChange =
-	CanvasOutlineKeyframedDragChange;
-export type SelectedOutlineDragChange = CanvasOutlineDragChange;
+export type SelectedOutlineStaticDragChange = SaveSequencePropChange & {
+	readonly type: 'static';
+};
+export type SelectedOutlineKeyframedDragChange = AddSequenceKeyframeChange & {
+	readonly type: 'keyframed';
+};
+export type SelectedOutlineDragChange =
+	| SelectedOutlineStaticDragChange
+	| SelectedOutlineKeyframedDragChange;
 
 export type SelectedOutlineCropValues = Record<
 	SelectedOutlineCropFieldKey,

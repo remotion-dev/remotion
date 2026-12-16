@@ -130,53 +130,15 @@ export {
 } from './keyframe-easing';
 export type {KeyframeSegment} from './keyframe-easing';
 export {
-	canvasOutlineSnapThresholdPx,
 	findCanvasOutlineSnap,
 	getCanvasOutlineSnapTargets,
 } from './outline-snap';
-export type {
-	CanvasOutlineSnapAxis,
-	CanvasOutlineSnapEdge,
-	CanvasOutlineSnapGuide,
-	CanvasOutlineSnapPoint,
-	CanvasOutlineSnapResult,
-	CanvasOutlineSnapTarget,
-	CanvasOutlineSnapTargetType,
-} from './outline-snap';
+export type {CanvasOutlineSnapPoint} from './outline-snap';
 export {CanvasOutlineSnapLines} from './canvas-outline-snap-lines';
 export {
-	applyCanvasOutlineDragAxisLock,
-	applyCanvasOutlineTranslateDelta,
-	canvasOutlineDragThresholdPx,
-	clearCanvasOutlineOptimisticValues,
-	createCanvasOutlineTranslateSession,
-	getCanvasOutlineNudgeDelta,
-	getCanvasOutlineNudgeDeltas,
-	getCanvasOutlineNudgeDirection,
-	getCanvasOutlineTranslateDragChanges,
-	getCanvasOutlineTranslateDragStates,
-	getCanvasOutlineTranslateDragValues,
 	isCanvasOutlineDragPastThreshold,
 	startCanvasOutlineTranslateDrag,
 } from './outline-translate-drag';
-export type {
-	CanvasOutlineDragChange,
-	CanvasOutlineKeyframedDragChange,
-	CanvasOutlineNudgeDirection,
-	CanvasOutlineStaticDragChange,
-	CanvasOutlineTranslateDragEnd,
-	CanvasOutlineTranslateDragSnapping,
-	CanvasOutlineTranslateDragState,
-	CanvasOutlineTranslatePropStatus,
-	CanvasOutlineTranslateSession,
-	CanvasOutlineTranslateTarget,
-	SetEditorOptimisticValues,
-} from './outline-translate-drag';
-export {
-	getCanvasOutlineTranslation,
-	getEditableOutlineDragTargets,
-} from './outline-translation';
-export type {CanvasOutlineTranslation} from './outline-translation';
 export {getTimelineSequenceNaturalDuration} from './get-timeline-sequence-natural-duration';
 export {
 	getEffectiveSequenceTimingValues,

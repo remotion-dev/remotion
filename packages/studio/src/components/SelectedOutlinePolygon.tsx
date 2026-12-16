@@ -24,24 +24,21 @@ import {
 	forceSpecificCursor,
 	stopForcingSpecificCursor,
 } from './ForceSpecificCursor';
-import {showNotification} from './Notifications/NotificationCenter';
-import {
-	type SelectedOutlineKeyframedDragChange,
-	type SelectedOutlineStaticDragChange,
-} from './selected-outline-drag';
 import type {SelectedOutline} from './selected-outline-geometry';
+import {
+	canStartSelectedOutlineMove,
+	saveSelectedOutlineMove,
+	type GetSelectedOutlineMove,
+} from './selected-outline-move';
 import {
 	getSelectedOutlineSnapTargets,
 	type SelectedOutlineSnapPoint,
 } from './selected-outline-snap';
 import type {
-	SelectedOutlineDragTarget,
 	SelectedOutlineLayoutTarget,
 	SelectedOutlineTarget,
 } from './selected-outline-types';
 import {commitPendingInspectorFields} from './Timeline/focus-inspector-field';
-import {getCurrentFrame} from './Timeline/imperative-state';
-import {saveSequencePropsWithResult} from './Timeline/save-sequence-prop';
 import {PREVENT_CLEAR_SELECTION_ON_POINTER_DOWN_ATTR} from './Timeline/should-clear-selection-on-pointer-down';
 import type {
 	TimelineSelection,
@@ -53,7 +50,6 @@ import {canApplyEffects} from './use-prepare-html-in-canvas-wrap';
 
 const {
 	CanvasOutlinePolygon,
-	getCanvasOutlineTranslateDragStates,
 	handleCanvasOutlinePointerDown,
 	startCanvasOutlineTranslateDrag,
 } = EditorInternals;
@@ -68,8 +64,8 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 	readonly directlySelected: boolean;
 	readonly dragging: boolean;
 	readonly getAllDragOutlines: () => readonly SelectedOutline[];
-	readonly getAllDragTargets: () => readonly SelectedOutlineDragTarget[];
 	readonly getLayoutTarget: () => SelectedOutlineLayoutTarget | undefined;
+	readonly getOutlineMove: GetSelectedOutlineMove;
 	readonly getTarget: () => SelectedOutlineTarget | undefined;
 	readonly hasTarget: boolean;
 	readonly hovered: boolean;
@@ -98,8 +94,8 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 	directlySelected,
 	dragging,
 	getAllDragOutlines,
-	getAllDragTargets,
 	getLayoutTarget,
+	getOutlineMove,
 	getTarget,
 	hasTarget,
 	hovered,
@@ -119,9 +115,6 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 		[],
 	);
 	const {canvasContent} = useContext(Internals.CompositionManager);
-	const dragOverridesRef = useContext(
-		Internals.VisualModeDragOverridesRefContext,
-	);
 	const {setPropStatuses, updateDragOverrides} = useContext(
 		Internals.VisualModeSettersContext,
 	);
@@ -195,10 +188,9 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 				return;
 			}
 
-			const drag =
-				target.translation.type === 'editable'
-					? target.translation.target
-					: null;
+			const pressedMove = getOutlineMove(target.key);
+			const canMovePressed =
+				pressedMove !== null && canStartSelectedOutlineMove(pressedMove.move);
 			const {
 				interaction,
 				temporaryTranslate,
@@ -212,7 +204,7 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 
 			if (
 				interaction.mode !== 'replace' ||
-				(drag === null && !deferSelection)
+				(!canMovePressed && !deferSelection)
 			) {
 				return;
 			}
@@ -225,12 +217,15 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 				return;
 			}
 
-			const dragTargets = dragExistingSelection
-				? getAllDragTargets()
-				: drag === null
-					? []
-					: [drag];
-			if (dragTargets.length === 0) {
+			// The start positions must not contain a movement that is still running.
+			stopPointerSessionRef.current?.();
+			const outlineMove = getOutlineMove(
+				dragExistingSelection ? null : target.key,
+			);
+			if (
+				outlineMove === null ||
+				!canStartSelectedOutlineMove(outlineMove.move)
+			) {
 				if (deferSelection) {
 					onSelect(target.selection, interaction);
 				}
@@ -238,8 +233,7 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 				return;
 			}
 
-			const [{clientId}] = dragTargets;
-			stopPointerSessionRef.current?.();
+			const {move, clientId} = outlineMove;
 			const preview = createCanvasDragPreview({
 				updateDragOverrides,
 				setPropStatuses,
@@ -253,11 +247,7 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 				startCanvasOutlineTranslateDrag({
 					event,
 					captureTarget: event.currentTarget,
-					dragStates: getCanvasOutlineTranslateDragStates({
-						dragTargets,
-						getDragOverrides: dragOverridesRef.current.getDragOverrides,
-						timelinePosition: getCurrentFrame(),
-					}),
+					move,
 					scale,
 					snapping: editorSnapping
 						? {
@@ -282,8 +272,15 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 								modifierDisablesSnapping: !temporaryTranslate,
 							}
 						: null,
-					setDragOverrides: preview.setDragOverrides,
-					clearDragOverrides: preview.cancel,
+					optimisticValues: {
+						set: ({nodePathInfo, key, value}) =>
+							preview.setDragOverrides(
+								nodePathInfo.sequenceSubscriptionKey,
+								key,
+								value,
+							),
+						clear: preview.cancel,
+					},
 					onDragStart: () => {
 						onDraggingChange(true);
 						forceSpecificCursor('default');
@@ -302,64 +299,10 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 							return;
 						}
 
-						if (changes.length === 0) {
-							preview.cancel();
-							if (deferSelection && !dragged && released) {
-								onSelect(target.selection, interaction);
-							}
-
-							return;
+						saveSelectedOutlineMove({changes, clientId, preview});
+						if (changes.length === 0 && deferSelection && !dragged) {
+							onSelect(target.selection, interaction);
 						}
-
-						const currentChanges = changes.flatMap((change) => {
-							const nodePath = preview.getNodePath(change.nodePath);
-							return nodePath === null ? [] : [{...change, nodePath}];
-						});
-						if (currentChanges.length !== changes.length) {
-							preview.cancel();
-							return;
-						}
-
-						const staticChanges = currentChanges.filter(
-							(change): change is SelectedOutlineStaticDragChange =>
-								change.type === 'static',
-						);
-						const keyframedChanges = currentChanges.filter(
-							(change): change is SelectedOutlineKeyframedDragChange =>
-								change.type === 'keyframed',
-						);
-
-						saveSequencePropsWithResult({
-							changes: staticChanges,
-							addedKeyframes: keyframedChanges,
-							movedKeyframes: null,
-							setPropStatuses: preview.setPropStatuses,
-							clientId,
-							undoLabel:
-								changes.length > 1
-									? 'Move selected sequences'
-									: 'Move sequence',
-							redoLabel:
-								changes.length > 1
-									? 'Move selected sequences back'
-									: 'Move sequence back',
-						})
-							.then((response) => {
-								if (response && !response.canUpdate)
-									throw new Error(
-										'The layer could not be updated. Try the edit again.',
-									);
-								preview.acknowledge(response);
-							})
-							.catch((err) => {
-								preview.fail();
-								showNotification(
-									`Could not save sequence props: ${
-										err instanceof Error ? err.message : String(err)
-									}`,
-									4000,
-								);
-							});
 					},
 				}),
 			);
@@ -373,8 +316,7 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 			editorShowGuides,
 			editorSnapping,
 			getAllDragOutlines,
-			getAllDragTargets,
-			dragOverridesRef,
+			getOutlineMove,
 			getTarget,
 			guidesList,
 			onDraggingChange,
