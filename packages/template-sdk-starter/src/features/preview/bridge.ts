@@ -301,6 +301,8 @@ export const previewMessageSchema = z.union([
   z.object({ type: z.literal("mounted"), version: sourceVersionSchema }),
   z.object({ type: z.literal("error"), message: z.string() }),
   z.object({ type: z.literal("key-down"), event: previewKeyEventSchema }),
+  /** Ends moving layers with the arrow keys that arrived as "key-down". */
+  z.object({ type: z.literal("arrow-key-released") }),
   z.object({
     type: z.literal("change-committed"),
     changes: z.array(editorSequencePropChangeSchema),

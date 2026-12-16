@@ -1,7 +1,7 @@
 "use client";
 
 import type { EditorSequencePropChange } from "@remotion/sdk";
-import { getNodeProps, resolveCompositionComponent } from "@remotion/codemods";
+import { resolveCompositionComponent } from "@remotion/codemods";
 import type { SourceFileEdit } from "../project/source-files";
 import React, {
   useCallback,
@@ -29,13 +29,13 @@ import { useEditorActions } from "./use-editor-actions";
 import { useEditorShortcuts } from "../shortcuts/use-editor-shortcuts";
 import { useLayers } from "../layers/use-layers";
 import { usePlaybackStore } from "../playback/use-playback";
+import { getLayerPropStatuses } from "../preview/prop-statuses";
 import { usePreviewHost } from "../preview/use-preview-host";
 import {
   findCompositionFile,
   getRegistrations,
 } from "../compositions/compositions";
 import { getKeyframedProps } from "../timeline/keyframes";
-import { getNodeReference } from "../layers/layers";
 import { toCodemodProject, type ProjectFiles } from "../project/project-files";
 import {
   type AgentPanelComponent,
@@ -155,11 +155,14 @@ export const Editor: React.FC<{
   const onPreviewError = useCallback((message: string) => {
     dispatch({ type: "set-runtime-error", message });
   }, []);
-  const shortcutHandlerRef = useRef<(event: PreviewKeyEvent) => boolean>(
-    () => false,
+  const shortcutsRef = useRef<ReturnType<typeof useEditorShortcuts> | null>(
+    null,
   );
   const onPreviewKeyDown = useCallback((event: PreviewKeyEvent) => {
-    shortcutHandlerRef.current(event);
+    shortcutsRef.current?.handleKey(event, true);
+  }, []);
+  const onArrowKeyReleased = useCallback(() => {
+    shortcutsRef.current?.finishNudge();
   }, []);
   const changeCommittedHandlerRef = useRef<
     (changes: readonly EditorSequencePropChange[]) => void
@@ -179,6 +182,7 @@ export const Editor: React.FC<{
     previewOrigin,
     onError: onPreviewError,
     onKeyDown: onPreviewKeyDown,
+    onArrowKeyReleased,
     onChangeCommitted: onPreviewChangeCommitted,
   });
   const playback = usePlaybackStore({ host, onError: onPreviewError });
@@ -319,10 +323,17 @@ export const Editor: React.FC<{
     dispatch,
   });
 
-  shortcutHandlerRef.current = useEditorShortcuts({
+  shortcutsRef.current = useEditorShortcuts({
     actions,
     playback,
-    context: { state, host, layers, compositions, fps: compositionFps },
+    context: {
+      state,
+      host,
+      layers,
+      project,
+      compositions,
+      fps: compositionFps,
+    },
   });
   changeCommittedHandlerRef.current = (changes) => {
     void actions.commitSequencePropChanges(changes);
@@ -338,20 +349,10 @@ export const Editor: React.FC<{
     const statuses: PreviewPropStatuses = {};
     for (const { nodePathInfo } of layers) {
       const key = getPreviewPropStatusesKey(nodePathInfo);
-      const node = getNodeReference({ type: "sequence", nodePathInfo });
-      const current = node ? host.sourceVersions.getCurrentNode(node) : null;
-      if (key in statuses || current?.type !== "ok") {
-        continue;
-      }
-
-      try {
-        statuses[key] = getNodeProps({
-          project,
-          node: current.node,
-          keys: nodePathInfo.sequenceSubscriptionKey.sequenceKeys,
-        }).props;
-      } catch {
-        // The source cannot be read, so the layer cannot be moved.
+      const layerStatuses =
+        statuses[key] ?? getLayerPropStatuses({ host, project, nodePathInfo });
+      if (layerStatuses !== null) {
+        statuses[key] = layerStatuses;
       }
     }
 
