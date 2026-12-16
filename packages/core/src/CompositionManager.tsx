@@ -182,7 +182,7 @@ export type AudioOrVideoAsset = {
 export type InlineAudioAsset = {
 	type: 'inline-audio';
 	id: string;
-	audio: Int16Array | number[];
+	audio: Int16Array | Float32Array | number[];
 	frame: number;
 	startInVideo: number | null;
 	timestamp: number;
