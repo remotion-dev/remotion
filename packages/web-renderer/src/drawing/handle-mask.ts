@@ -43,14 +43,17 @@ export const handleMask = async ({
 			tempContext.canvas.height,
 		).getContext('2d', {
 			// WebKit needs a software surface for scaled image samples.
+			// Chromium readback rounds inner clip edges and luminance values.
 			willReadFrequently:
 				isWebKit(navigator.userAgent) ||
-				!maskImageInfo.layers.some((layer) => layer?.type === 'luminance-url'),
+				(maskImageInfo.style.borderRadius === '0px' &&
+					!maskImageInfo.layers.some(
+						(layer) => layer?.type === 'luminance-url',
+					)),
 		});
 		if (!mask) throw new Error('Could not create mask group context');
 		try {
-			// Rasterize the native mask group before applying it to the content. A
-			// readback surface can round luminance values in Chromium.
+			// Rasterize the native mask group before applying it to the content.
 			mask.drawImage(groupImage, 0, 0);
 			tempContext.globalCompositeOperation = 'destination-in';
 			tempContext.drawImage(mask.canvas, 0, 0);

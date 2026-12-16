@@ -225,3 +225,234 @@ test.for([1.5, 2.5])(
 		}
 	},
 );
+
+test('preserves mixed WebKit mask operators inside and outside an inset clip', async (t) => {
+	if (
+		!CSS.supports('-webkit-mask-composite', 'source-in, destination-out') ||
+		t.task.file.projectName === 'firefox'
+	) {
+		t.skip();
+		return;
+	}
+
+	const fixture = {
+		component: () => (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				{['none', 'inset(2px round 4px)'].map((clipPath, index) => (
+					<div
+						key={clipPath}
+						style={{
+							position: 'absolute',
+							left: index * 64,
+							width: 64,
+							height: 64,
+							clipPath,
+						}}
+					>
+						<AbsoluteFill
+							style={{
+								backgroundColor: 'red',
+								maskImage:
+									'linear-gradient(90deg, black 75%, transparent 75%), linear-gradient(black 50%, transparent 50%), linear-gradient(90deg, transparent 25%, black 25%)',
+								WebkitMaskComposite: 'source-in, destination-out',
+							}}
+						/>
+					</div>
+				))}
+			</AbsoluteFill>
+		),
+		id: 'mixed-legacy-mask',
+		width: 128,
+		height: 64,
+		fps: 30,
+		durationInFrames: 1,
+	};
+	const reference = await captureNativeReference(fixture);
+	const actual = await (
+		await renderStillOnWeb({
+			composition: fixture,
+			licenseKey: 'free-license',
+			inputProps: {},
+			frame: 0,
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	expect((await countNativePixels(reference, actual)).mismatchedPixels).toBe(0);
+});
+
+test('preserves mask box geometry on padded children inside inset clips', async (t) => {
+	if (!CSS.supports('-webkit-mask-composite', 'source-over')) {
+		t.skip();
+		return;
+	}
+
+	const fixture = {
+		component: () => (
+			<AbsoluteFill style={{background: 'white'}}>
+				{(
+					[
+						{maskClip: 'content-box'},
+						{maskClip: 'content-box', borderRadius: '24px'},
+						{maskClip: 'content-box', borderRadius: '24px', border: 'none'},
+						{maskClip: 'padding-box', borderRadius: '24px'},
+						{maskClip: 'padding-box'},
+						{
+							maskOrigin: 'content-box',
+							maskRepeat: 'no-repeat',
+							maskSize: '50% 100%',
+						},
+					] as const
+				).map((style, i) => (
+					<div
+						key={JSON.stringify(style)}
+						style={{
+							position: 'absolute',
+							left: i * 80,
+							width: 80,
+							height: 64,
+							clipPath: 'inset(2px)',
+						}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								inset: 0,
+								background: 'red',
+								border: '4px solid red',
+								padding: '6px 10px',
+								maskImage: 'linear-gradient(black, black)',
+								...style,
+								WebkitMaskComposite: 'source-over',
+							}}
+						/>
+					</div>
+				))}
+			</AbsoluteFill>
+		),
+		id: 'inset-mask-box',
+		width: 480,
+		height: 64,
+		fps: 30,
+		durationInFrames: 1,
+	};
+	const reference = await captureNativeReference(fixture);
+	const actual = await (
+		await renderStillOnWeb({
+			composition: fixture,
+			licenseKey: 'free-license',
+			inputProps: {},
+			frame: 0,
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	expect((await countNativePixels(reference, actual)).mismatchedPixels).toBe(0);
+});
+
+test.for([
+	'masked conic',
+	'conic sibling',
+	'double border',
+	'double top border',
+] as const)(
+	'preserves %s inside a rounded inset with a legacy mask',
+	async (target, t) => {
+		if (!CSS.supports('-webkit-mask-composite', 'source-over')) {
+			t.skip();
+			return;
+		}
+
+		const sibling = target !== 'masked conic';
+		const fixture = {
+			component: () => (
+				<AbsoluteFill style={{clipPath: 'inset(2px round 4px)'}}>
+					{sibling ? (
+						<div
+							style={{
+								position: 'absolute',
+								left: 8,
+								top: 8,
+								width: 64,
+								height: 48,
+								background: 'green',
+								maskImage:
+									'linear-gradient(90deg, black 75%, transparent 75%), linear-gradient(black 50%, transparent 50%), linear-gradient(90deg, transparent 25%, black 25%)',
+								WebkitMaskComposite: 'source-in, destination-out',
+							}}
+						/>
+					) : null}
+					<div
+						style={{
+							position: 'absolute',
+							inset: 8,
+							left: sibling ? 88 : 8,
+							...(target === 'double border'
+								? {border: '6px double red'}
+								: target === 'double top border'
+									? {borderTop: '6px double red'}
+									: {
+											background:
+												'conic-gradient(red 0deg 180deg, blue 180deg)',
+										}),
+							maskImage: sibling ? undefined : 'linear-gradient(black, black)',
+							WebkitMaskComposite: sibling ? undefined : 'source-over',
+						}}
+					/>
+				</AbsoluteFill>
+			),
+			id: 'inset-legacy-mask',
+			width: sibling ? 160 : 80,
+			height: 64,
+			fps: 30,
+			durationInFrames: 1,
+		};
+		const actual = await (
+			await renderStillOnWeb({
+				composition: fixture,
+				licenseKey: 'free-license',
+				frame: 0,
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		const native = await captureNativeReference(fixture);
+		if (
+			t.task.file.projectName === 'webkit' &&
+			target !== 'double top border'
+		) {
+			// WebKit dithers conic stops and antialiases double border corners
+			// differently in SVG even without a mask. Compare the
+			// footprint of painted pixels independently of color and opacity.
+			const coverage = async (blob: Blob) => {
+				const image = await createImageBitmap(blob);
+				try {
+					const ctx = new OffscreenCanvas(
+						fixture.width,
+						fixture.height,
+					).getContext('2d');
+					if (!ctx) throw new Error('Could not create coverage canvas');
+					ctx.drawImage(image, 0, 0);
+					const {data} = ctx.getImageData(0, 0, fixture.width, fixture.height);
+					return data
+						.filter((_, i) => i % 4 === 3)
+						.map((alpha) => Number(alpha !== 0));
+				} finally {
+					image.close();
+				}
+			};
+
+			const painted = await coverage(actual);
+			if (target !== 'double border') {
+				expect(
+					painted.filter(
+						(v, i) => v && i % fixture.width >= fixture.width - 80,
+					),
+				).toHaveLength(64 * 48);
+			}
+
+			expect(painted).toEqual(await coverage(native));
+			return;
+		}
+
+		expect((await countNativePixels(native, actual)).mismatchedPixels).toBe(0);
+	},
+);
