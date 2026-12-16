@@ -572,7 +572,6 @@ test('Timeline from drag snaps a root sequence to frame 0', () => {
 	const nodePath = makeNodePathInfo(['body', 0], []).sequenceSubscriptionKey;
 	const target = {
 		parentPlaybackRate: 1,
-		canSnapToTimelineStart: true,
 		minimumDeltaFrames: -100,
 		maximumDeltaFrames: Infinity,
 		initialTimelineStart: 8,
@@ -611,33 +610,6 @@ test('Timeline from drag snaps a root sequence to frame 0', () => {
 			targets: [target],
 		}),
 	).toBe(-5);
-});
-
-test('Timeline from drag does not snap nested sequences to the timeline start', () => {
-	const nodePath = makeNodePathInfo(['body', 0], []).sequenceSubscriptionKey;
-
-	expect(
-		getTimelineSequenceFromDragDelta({
-			timelineDurationInFrames: 90,
-			deltaFrames: -6,
-			pxPerFrame: timelineSequenceFromDragSnapThresholdPx / 2,
-			snappingEnabled: true,
-			targets: [
-				{
-					parentPlaybackRate: 1,
-					canSnapToTimelineStart: false,
-					minimumDeltaFrames: -100,
-					maximumDeltaFrames: Infinity,
-					initialTimelineStart: 8,
-					effectKeyframes: [],
-					fileName: nodePath.absolutePath,
-					initialFrom: 8,
-					nodePath,
-					sequenceKeyframes: [],
-				},
-			],
-		}),
-	).toBe(-6);
 });
 
 test('Timeline from drag saves relative from for nested sequences', () => {
@@ -754,7 +726,6 @@ test('Timeline from drag removes the prop at the default value', () => {
 		targets: [
 			{
 				parentPlaybackRate: 1,
-				canSnapToTimelineStart: true,
 				minimumDeltaFrames: -100,
 				maximumDeltaFrames: Infinity,
 				initialTimelineStart: 8,

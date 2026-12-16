@@ -38,7 +38,6 @@ export const timelineSequenceFromDragSnapThresholdPx = 10;
 
 export type TimelineSequenceFromDragTarget = {
 	readonly parentPlaybackRate: ParentClock;
-	readonly canSnapToTimelineStart: boolean;
 	readonly minimumDeltaFrames: number;
 	readonly maximumDeltaFrames: number;
 	readonly initialTimelineStart: number;
@@ -123,7 +122,7 @@ export const getTimelineSequenceFromDragResult = ({
 		  }
 		| undefined;
 	for (const target of targets) {
-		if (!snappingEnabled || !target.canSnapToTimelineStart) {
+		if (!snappingEnabled) {
 			continue;
 		}
 
@@ -170,11 +169,7 @@ export const getTimelineSequenceFromDragResult = ({
 		deltaFrames: clampedDelta,
 		snapFrame:
 			snappingEnabled &&
-			targets.some(
-				(target) =>
-					target.canSnapToTimelineStart &&
-					target.initialTimelineStart + clampedDelta === 0,
-			)
+			targets.some((target) => target.initialTimelineStart + clampedDelta === 0)
 				? 0
 				: null,
 	};
@@ -508,7 +503,6 @@ export const getTimelineSequenceFromDragTargets = ({
 			// and intersect each clip's bounds so the selection keeps its spacing.
 			targets.set(key, {
 				parentPlaybackRate,
-				canSnapToTimelineStart: true,
 				minimumDeltaFrames: Math.max(
 					toCompositionDelta(
 						parentPlaybackRate,
