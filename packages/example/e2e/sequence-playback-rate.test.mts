@@ -128,6 +128,32 @@ test('retimed nested sequences preserve local frames when trimming, moving, and 
 	}
 });
 
+const openPitch = async (page: Page) => {
+	await page.goto(`${STUDIO_URL}/speed-ramp`);
+	const timeline = page.getByRole('region', {name: 'Timeline'});
+	const button = (name: string) =>
+		timeline.getByRole('button', {name, exact: true});
+	await expect(button('Expand track properties')).toHaveCount(2, {
+		timeout: 30_000,
+	});
+	await button('Expand track properties').first().click();
+	await button('Expand track properties').first().click();
+	await expect(button('Pitch')).toHaveText('1.00');
+	const seek = async (frame: number) => {
+		await page.keyboard.press('g');
+		const input = page.locator('input:focus');
+		await input.fill(String(frame));
+		await input.press('Enter');
+	};
+	await seek(45);
+	await expect(button('Playback rate')).toHaveText(['1.13', '1.26']);
+	await expect(button('Pitch')).toHaveText('1.25');
+
+	const newKeyframe = button('Select keyframe at frame 45');
+	const endpoint = '**/api/add-keyframes';
+	return {button, newKeyframe, endpoint, seek};
+};
+
 test('speed and pitch use callback frames, recover from a failed write and survive undo and redo', async ({
 	page,
 }) => {
@@ -136,25 +162,7 @@ test('speed and pitch use callback frames, recover from a failed write and survi
 	const read = () => fs.readFileSync(fixture, 'utf-8');
 	const original = read();
 	try {
-		await page.goto(`${STUDIO_URL}/speed-ramp`);
-		const timeline = page.getByRole('region', {name: 'Timeline'});
-		const button = (name: string) =>
-			timeline.getByRole('button', {name, exact: true});
-		await expect(button('Expand track properties')).toHaveCount(2, {
-			timeout: 30_000,
-		});
-		await button('Expand track properties').first().click();
-		await button('Expand track properties').first().click();
-		await expect(button('Pitch')).toHaveText('1.00');
-		await page.keyboard.press('g');
-		const input = page.locator('input:focus');
-		await input.fill('45');
-		await input.press('Enter');
-		await expect(button('Playback rate')).toHaveText(['1.13', '1.26']);
-		await expect(button('Pitch')).toHaveText('1.25');
-
-		const newKeyframe = button('Select keyframe at frame 45');
-		const endpoint = '**/api/add-keyframes';
+		const {button, newKeyframe, endpoint} = await openPitch(page);
 		const {gate, resume} = pauseWrite();
 		await page.route(
 			endpoint,
@@ -191,6 +199,61 @@ test('speed and pitch use callback frames, recover from a failed write and survi
 		await expect(newKeyframe).toHaveCount(1);
 		expect(read()).not.toContain('useCurrentFrame');
 	} finally {
+		fs.writeFileSync(fixture, original);
+	}
+});
+
+test('an external pitch edit supersedes a pending keyframe save and becomes the undo target', async ({
+	page,
+}) => {
+	const fixture = path.join(exampleDir, 'src', 'AudioTesting', 'SpeedRamp.tsx');
+	const read = () => fs.readFileSync(fixture, 'utf-8');
+	const original = read();
+	const edited = original.replace('[1, 1, 1.5, 1.5]', '[1, 1, 1.8, 1.8]');
+	expect(edited).not.toBe(original);
+	const persisted = pauseWrite();
+	const reply = pauseWrite();
+	try {
+		const {button, newKeyframe, endpoint, seek} = await openPitch(page);
+		await page.route(
+			endpoint,
+			async (route) => {
+				const response = await route.fetch();
+				persisted.resume();
+				await reply.gate;
+				await route.fulfill({response});
+			},
+			{times: 1},
+		);
+
+		const add = button('Add keyframe').last();
+		await add.click();
+		await persisted.gate;
+		await expect(newKeyframe).toHaveCount(1);
+		expect(read()).toMatch(/30,\s*45,\s*60/);
+		fs.writeFileSync(fixture, edited);
+		await expect(button('Pitch')).toHaveText('1.40');
+		await expect(newKeyframe).toHaveCount(0);
+
+		const saved = page.waitForResponse(endpoint);
+		reply.resume();
+		await saved;
+		await seek(46);
+		await expect(button('Pitch')).toHaveText('1.43');
+		await seek(45);
+		await expect(button('Pitch')).toHaveText('1.40');
+		await expect(newKeyframe).toHaveCount(0);
+		expect(read()).toBe(edited);
+
+		await add.click();
+		await expect.poll(read).toMatch(/30,\s*45,\s*60/);
+		await expect(newKeyframe).toHaveCount(1);
+		await page.keyboard.press('ControlOrMeta+z');
+		await expect.poll(read).toBe(edited);
+		await expect(newKeyframe).toHaveCount(0);
+		await expect(button('Pitch')).toHaveText('1.40');
+	} finally {
+		reply.resume();
 		fs.writeFileSync(fixture, original);
 	}
 });
