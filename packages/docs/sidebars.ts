@@ -1158,11 +1158,8 @@ const sidebars: SidebarsConfig = {
 		},
 	],
 	mainSidebar: [
-		{
-			type: 'category',
-			label: 'Getting started',
-			items: ['getting-started', 'your-first-video'],
-		},
+		'getting-started',
+		'your-first-video',
 		'agents/skills',
 		{
 			type: 'category',
