@@ -1,3 +1,4 @@
+import type {EditorKeyframe} from '@remotion/sdk';
 import React, {useContext} from 'react';
 import {areSequenceNodePathInfosEqual} from '../../helpers/are-sequence-node-path-infos-equal';
 import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
@@ -6,7 +7,6 @@ import {
 	TIMELINE_PADDING,
 } from '../../helpers/timeline-layout';
 import {getKeyframeSegments} from './get-timeline-keyframes';
-import type {getTimelineKeyframes} from './get-timeline-keyframes';
 import {TimelineKeyframeDiamond} from './TimelineKeyframeDiamond';
 import {TimelineKeyframeEasingLine} from './TimelineKeyframeEasingLine';
 import {
@@ -36,7 +36,7 @@ const rowSeparator: React.CSSProperties = {
 
 type TimelineExpandedKeyframeRowProps = {
 	readonly height: number;
-	readonly keyframes: ReturnType<typeof getTimelineKeyframes>;
+	readonly keyframes: EditorKeyframe[];
 	readonly canEditEasing: boolean;
 	readonly nodePathInfo: SequenceNodePathInfo;
 	readonly showSeparator: boolean;

@@ -1,0 +1,56 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-parse-editor-rotation.png
+title: parseEditorRotation()
+crumb: '@remotion/sdk'
+---
+
+# parseEditorRotation()
+
+Parses a value of the CSS [`rotate`](https://developer.mozilla.org/en-US/docs/Web/CSS/rotate) property into an axis and an angle in degrees.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="read-rotation.ts"
+// @moduleResolution: bundler
+import {parseEditorRotation} from '@remotion/sdk';
+
+console.log(parseEditorRotation('0.25turn')); // {axis: [0, 0, 1], degrees: 90}
+console.log(parseEditorRotation('x 45deg')); // {axis: [1, 0, 0], degrees: 45}
+```
+
+## Parameter
+
+### value
+
+A string in one of the following forms:
+
+- An angle, such as `'45deg'`.
+- An axis name and an angle, such as `'x 45deg'`.
+- A vector and an angle, such as `'1 1 0 45deg'`.
+
+The angle may be in `deg`, `rad`, `turn` or `grad`.
+
+## Return value
+
+A `ParsedRotation` object, or `null` if the value cannot be parsed, for example because it uses `calc()`.
+
+### axis
+
+The rotation axis as a `[x, y, z]` vector. A value without an axis rotates around `[0, 0, 1]`.
+
+### degrees
+
+The angle, converted to degrees.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`serializeEditorRotation()`](/docs/sdk/serialize-editor-rotation)
+- [Editing properties](/docs/sdk/editing-properties)

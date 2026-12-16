@@ -6,7 +6,7 @@ import {
 	type VideoConfigValues,
 } from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from './get-timeline-sequence-sort-key';
 import type {TimelineTrimLimitReason} from './timeline-trim-limit-reason';
 
 const getDurationCoefficients = (
@@ -79,11 +79,11 @@ export const getKeyframeDurationLimits = ({
 }: {
 	readonly sequence: TSequence;
 	readonly sequences: readonly TSequence[];
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 }) => {
 	let sequencesById: Map<string, TSequence> | null = null;
-	let tracksById: Map<string, TimelineTrackData> | null = null;
+	let tracksById: Map<string, EditorLayer> | null = null;
 	const visited = new Set<string>();
 	let minimumEnd = -Infinity;
 	let maximumEnd = Infinity;

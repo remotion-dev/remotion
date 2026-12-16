@@ -1,0 +1,50 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-serialize-editor-translate.png
+title: serializeEditorTranslate()
+crumb: '@remotion/sdk'
+---
+
+# serializeEditorTranslate()
+
+Turns pixel coordinates into a value for the CSS [`translate`](https://developer.mozilla.org/en-US/docs/Web/CSS/translate) property. It is the inverse of [`parseEditorTranslate()`](/docs/sdk/parse-editor-translate).
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="move-right.ts"
+// @moduleResolution: bundler
+import {parseEditorTranslate, serializeEditorTranslate} from '@remotion/sdk';
+
+const [x, y, z] = parseEditorTranslate('120px 40px');
+const moved = serializeEditorTranslate({translate: [x + 10, y, z]});
+console.log(moved); // '130px 40px'
+```
+
+## Parameters
+
+An object with the following properties:
+
+### translate
+
+A `ParsedTranslate` tuple `[x, y, z]` in pixels. Pass `null` as `z` to write a two-dimensional value.
+
+### decimalPlaces?
+
+The number of decimal places each coordinate is rounded to. Default: `1`.
+
+## Return value
+
+A string such as `'130px 40px'`, or `'130px 40px 10px'` if `z` is not `null`.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`parseEditorTranslate()`](/docs/sdk/parse-editor-translate)
+- [`serializeEditorTranslateWithUnits()`](/docs/sdk/serialize-editor-translate-with-units)
+- [Editing properties](/docs/sdk/editing-properties)

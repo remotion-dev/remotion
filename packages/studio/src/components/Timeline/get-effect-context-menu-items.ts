@@ -1,7 +1,7 @@
 import {NoReactInternals} from 'remotion/no-react';
 import type {CodePosition} from '../../error-overlay/react-overlay/utils/get-source-map';
 import {formatContextForAgents} from '../../helpers/format-file-location';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {resolveSourceLocation} from '../../helpers/open-in-editor';
 import {projectEffectSequence} from '../../helpers/optimistic-effect-projection';
 import {getPrimaryKeyboardShortcutLabel} from '../keyboard-shortcuts';
@@ -51,7 +51,7 @@ export const getEffectsContextForAgents = async ({
 	tracks,
 }: {
 	readonly effects: readonly EffectSelection[];
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 }): Promise<string | null> => {
 	const contexts = await Promise.all(
 		effects.map(async ({nodePathInfo, i}) => {

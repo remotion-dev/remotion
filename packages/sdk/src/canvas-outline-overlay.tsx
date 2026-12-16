@@ -236,11 +236,11 @@ const CanvasOutlineElement = React.memo(
 		readonly dragging: boolean;
 		readonly editing: OverlayEditing;
 	}) => {
-		const {hovered, onPointerEnter, onPointerLeave} = useEditorSequenceHover(
-			controller.hover,
-			target.nodePathInfo,
-			'canvas',
-		);
+		const {hovered, onPointerEnter, onPointerLeave} = useEditorSequenceHover({
+			controller: controller.hover,
+			nodePathInfo: target.nodePathInfo,
+			source: 'canvas',
+		});
 		const onHoverChange = useCallback(
 			(key: string | null) => {
 				if (key === null) {
@@ -274,18 +274,18 @@ const CanvasOutlineElement = React.memo(
 					dragExistingSelection,
 				} = decision;
 				const select = () =>
-					controller.selection.select(
-						target.selection,
-						interaction,
-						selectableItems,
-					);
+					controller.selection.select({
+						item: target.selection,
+						mode: interaction.mode,
+						allSelectableItems: selectableItems,
+					});
 				// Clicking inside the selected group moves it; the clicked
 				// outline is selected on release if the pointer did not move.
 				if (!deferSelection && shouldUpdateSelection) {
 					select();
 				}
 
-				if (interaction.shiftKey || interaction.toggleKey) {
+				if (interaction.mode !== 'replace') {
 					return;
 				}
 
@@ -579,9 +579,9 @@ export const CanvasOutlineOverlay = React.memo(
 			readonly CanvasOutlineSnapPoint[]
 		>([]);
 		const tracks = useSyncExternalStore(
-			controller.timeline.subscribe,
-			controller.timeline.getSnapshot,
-			controller.timeline.getSnapshot,
+			controller.layers.subscribe,
+			controller.layers.getSnapshot,
+			controller.layers.getSnapshot,
 		);
 		const selection = useEditorSelection(controller.selection);
 		const hover = useEditorHover(controller.hover);
@@ -603,7 +603,7 @@ export const CanvasOutlineOverlay = React.memo(
 			() =>
 				tracks.map((track, index) => ({
 					...track,
-					nodePathInfo: resolveSequenceNodePathInfo(track, index),
+					nodePathInfo: resolveSequenceNodePathInfo({track, index}),
 				})),
 			[resolveSequenceNodePathInfo, tracks],
 		);

@@ -1,19 +1,18 @@
-import {EditorInternals} from '@remotion/sdk';
 import type {
 	CanUpdateSequencePropStatus,
 	PropStatuses,
 	TSequence,
 } from 'remotion';
 import {Internals} from 'remotion';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
-import {getCachedMediaMetadata} from '../../helpers/use-media-metadata';
 import {getKeyframeDurationLimits} from './get-keyframe-duration-limits';
 import {getTimelineSequenceNaturalDuration} from './get-timeline-sequence-natural-duration';
+import type {EditorLayer} from './get-timeline-sequence-sort-key';
+import {sortItemsByCommitOrder} from './sort-by-commit-order';
 import {
 	getTimelineTrimLimitReason,
 	type TimelineTrimLimitReason,
 } from './timeline-trim-limit-reason';
-const {sortItemsByCommitOrder} = EditorInternals;
+
 const isTransitionSeriesTransition = (sequence: TSequence | undefined) =>
 	sequence?.controls?.componentIdentity ===
 	'dev.remotion.transitions.TransitionSeries.Transition';
@@ -22,7 +21,7 @@ export const getTransitionSeriesDurationLimits = ({
 	sequences,
 }: {
 	readonly sequence: TSequence;
-	readonly sequences: TSequence[];
+	readonly sequences: readonly TSequence[];
 }) => {
 	if (
 		!isTransitionSeriesTransition(sequence) &&
@@ -136,13 +135,15 @@ export const getTimelineSequenceTimingLimits = ({
 	timelineDurationInFrames,
 	movingSequenceIds,
 	propStatuses,
+	getMediaDurationInSeconds,
 }: {
-	readonly track: TimelineTrackData;
-	readonly tracks: readonly TimelineTrackData[];
-	readonly sequences: TSequence[];
+	readonly track: EditorLayer;
+	readonly tracks: readonly EditorLayer[];
+	readonly sequences: readonly TSequence[];
 	readonly timelineDurationInFrames: number;
 	readonly propStatuses: PropStatuses;
 	readonly movingSequenceIds: ReadonlySet<string> | null;
+	readonly getMediaDurationInSeconds: (src: string) => number | null;
 }) => {
 	const sequence = sequences.find((item) => item.id === track.sequence.id)!;
 	const runtimeValues = getEffectiveSequenceTimingValues({
@@ -246,10 +247,13 @@ export const getTimelineSequenceTimingLimits = ({
 			: trimBefore + naturalDuration * playbackRate;
 	const isMedia = sequence.type === 'audio' || sequence.type === 'video';
 	if (isMedia) {
-		const metadata = getCachedMediaMetadata(sequence.src);
+		const mediaDurationInSeconds = getMediaDurationInSeconds(sequence.src);
 		const fps = sequence.controls?.videoConfigValues?.fps;
 		// Until metadata is available, keep source edits within the known range.
-		sourceEnd = metadata && fps ? Math.ceil(metadata.duration * fps) : Infinity;
+		sourceEnd =
+			mediaDurationInSeconds !== null && fps
+				? Math.ceil(mediaDurationInSeconds * fps)
+				: Infinity;
 	}
 
 	const sourceMaximumTrimAfter = sourceEnd;
@@ -360,6 +364,7 @@ export const getTimelineSequenceTimingLimits = ({
 			minimumReason: keyframeLimits.minimumReason,
 			maximumReason: keyframeLimits.maximumReason,
 		},
+		initialDuration,
 		minimumDuration,
 		maximumDuration: Math.max(minimumDuration, maximumDuration),
 		minimumFrom,
@@ -420,3 +425,7 @@ export const getTimelineSequenceTimingLimits = ({
 		minimumTrimAfter: trimBefore + reservedDuration * playbackRate,
 	};
 };
+
+export type TimelineSequenceTimingLimits = ReturnType<
+	typeof getTimelineSequenceTimingLimits
+>;

@@ -1,7 +1,7 @@
 import type {Readable, Writable} from 'node:stream';
 import type {_InternalTypes} from 'remotion';
 import type {OnLog} from './browser/BrowserPage';
-import {callFf} from './call-ffmpeg';
+import {callFf, stopFfmpeg} from './call-ffmpeg';
 import type {HardwareAccelerationOption} from './client';
 import type {Codec} from './codec';
 import {DEFAULT_CODEC} from './codec';
@@ -291,17 +291,31 @@ export const prespawnFfmpeg = (options: PreStitcherOptions) => {
 		indent: options.indent,
 		logLevel: options.logLevel,
 		binariesDirectory: options.binariesDirectory,
-		cancelSignal: options.signal,
-		options:
-			options.inputMode === 'remotion-shared-memory'
-				? {
-						// Older Bun versions can double-close extra stdio FDs. Use
-						// stdin/stdout for the protocol and consume ACKs without buffering.
-						stdio: 'pipe',
-						buffer: false,
-					}
-				: undefined,
+		cancelSignal: undefined,
+		options: {
+			// We consume stderr and the shared-memory ACKs ourselves.
+			stdout:
+				options.inputMode === 'remotion-shared-memory' ? 'pipe' : 'ignore',
+			buffer: false,
+		},
 	});
+	// A stdin error can reject Execa before rendering finishes, even if we
+	// never get to finishInput(). The process may still have open files.
+	const result = task.then(
+		() => null,
+		(error: Error) => error,
+	);
+	const closed = new Promise<void>((resolve) => {
+		if (!task.pid) {
+			resolve();
+			return;
+		}
+
+		task.once('close', () => resolve());
+	});
+
+	options.signal(() => stopFfmpeg(task, options));
+
 	const remotionSharedMemory =
 		options.inputMode === 'remotion-shared-memory'
 			? createRemotionSharedMemoryFfmpegBridge({
@@ -343,8 +357,7 @@ export const prespawnFfmpeg = (options: PreStitcherOptions) => {
 	});
 
 	return {
-		task,
-		getLogs: () => ffmpegOutput,
+		closed,
 		getExitStatus: () => exitCode,
 		writeFrame: async ({
 			frame,
@@ -375,10 +388,16 @@ export const prespawnFfmpeg = (options: PreStitcherOptions) => {
 		finishInput: async () => {
 			if (remotionSharedMemory) {
 				await remotionSharedMemory.finish();
-				return;
+			} else {
+				task.stdin?.end();
 			}
 
-			task.stdin?.end();
+			const error = await result;
+			if (error) {
+				throw ffmpegOutput ? new Error(ffmpegOutput, {cause: error}) : error;
+			}
+
+			await closed;
 		},
 		abortInput: (error: Error) => {
 			remotionSharedMemory?.fail(error);

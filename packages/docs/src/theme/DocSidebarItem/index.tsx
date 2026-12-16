@@ -1,5 +1,6 @@
 import Link from '@docusaurus/Link';
 import {isActiveSidebarItem} from '@docusaurus/plugin-content-docs/client';
+import {Collapsible, useCollapsible} from '@docusaurus/theme-common';
 import {isSamePath} from '@docusaurus/theme-common/internal';
 import {StudioInternals} from '@remotion/studio';
 import DocSidebarItem from '@theme-original/DocSidebarItem';
@@ -67,9 +68,13 @@ const CatalogSidebarRoot: React.FC<
 > = ({item, catalogPath, Icon, activePath, onItemClick, level, tabIndex}) => {
 	const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
 	const isCatalog = isSamePath(catalogPath, activePath);
+	const isActive = isActiveSidebarItem(item, activePath);
+	const {collapsed, toggleCollapsed} = useCollapsible({
+		initialState: !isActive,
+	});
 
 	useEffect(() => {
-		if (!isCatalog) {
+		if (!isCatalog || item.type !== 'category') {
 			return;
 		}
 
@@ -122,39 +127,62 @@ const CatalogSidebarRoot: React.FC<
 				cancelAnimationFrame(animationFrame);
 			}
 		};
-	}, [isCatalog]);
+	}, [isCatalog, item.type]);
 
 	return (
-		<li className={clsx('menu__list-item', item.className)}>
-			<Link
-				to={catalogPath}
-				className={clsx('menu__link', {
-					'menu__link--active': isActiveSidebarItem(item, activePath),
+		<li
+			className={clsx('menu__list-item', item.className, {
+				'menu__list-item--collapsed': item.type === 'category' && collapsed,
+			})}
+		>
+			<div
+				className={clsx('menu__list-item-collapsible', {
+					'menu__list-item-collapsible--active': isActive,
 				})}
-				aria-current={isCatalog ? 'page' : undefined}
-				tabIndex={tabIndex}
-				onClick={() => onItemClick?.(item)}
 			>
-				<Icon
-					aria-hidden="true"
-					focusable="false"
-					color="currentColor"
-					width={22}
-					height={22}
-				/>
-				{item.label}
-			</Link>
+				<Link
+					to={catalogPath}
+					className={clsx('menu__link', {'menu__link--active': isActive})}
+					aria-current={isCatalog ? 'page' : undefined}
+					tabIndex={tabIndex}
+					onClick={() => onItemClick?.(item)}
+				>
+					<Icon
+						aria-hidden="true"
+						focusable="false"
+						color="currentColor"
+						width={22}
+						height={22}
+					/>
+					{item.label}
+				</Link>
+				{item.type === 'category' ? (
+					<button
+						type="button"
+						className="clean-btn menu__caret"
+						aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${item.label}`}
+						aria-expanded={!collapsed}
+						tabIndex={tabIndex}
+						onClick={toggleCollapsed}
+					/>
+				) : null}
+			</div>
 			{item.type === 'category' ? (
 				<ActiveCatalogCategoryContext.Provider value={activeHeadingId}>
-					<ul className="menu__list">
+					<Collapsible
+						lazy
+						as="ul"
+						className="menu__list"
+						collapsed={collapsed}
+					>
 						<DocSidebarItems
 							items={item.items}
 							level={level + 1}
 							activePath={activePath}
 							onItemClick={onItemClick}
-							tabIndex={tabIndex}
+							tabIndex={collapsed ? -1 : tabIndex}
 						/>
-					</ul>
+					</Collapsible>
 				</ActiveCatalogCategoryContext.Provider>
 			) : null}
 		</li>
@@ -200,7 +228,7 @@ export default function DocSidebarItemWrapper(props: Props): ReactNode {
 				})}
 				aria-current={isCatalog && isActive ? 'location' : undefined}
 				tabIndex={props.tabIndex}
-				onClick={() => onItemClick?.(item)}
+				onClick={() => onItemClick?.({...item, href: catalogHref})}
 			>
 				{item.label}
 			</Link>

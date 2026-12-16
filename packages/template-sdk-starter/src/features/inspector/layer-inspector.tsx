@@ -6,6 +6,10 @@ import {
   getEditorKeyframeSourceFrame,
   getEditorKeyframeToggle,
   getEditorPropValueAtFrame,
+  parseEditorRotation,
+  parseEditorTranslateWithUnits,
+  serializeEditorRotation,
+  serializeEditorTranslate,
 } from "@remotion/sdk";
 import { getNodeProps, type SequencePropUpdate } from "@remotion/codemods";
 import { ChevronLeftIcon, ChevronRightIcon, RotateCcwIcon } from "lucide-react";
@@ -18,7 +22,7 @@ import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { usePlaybackFrame } from "../playback/use-playback";
 import { getFileName } from "../project/project-files";
-import { getLayerLabel, getNodeReference, type Layer } from "../layers/layers";
+import { getLayerLabel, getNodeReference, type ResolvedLayer } from "../layers/layers";
 import {
   fieldGroupLabels,
   fieldGroupOrder,
@@ -28,13 +32,7 @@ import {
   getVisibleFields,
   type FieldGroup,
 } from "./schemas";
-import {
-  parseNumber,
-  parseRotation,
-  parseTranslate,
-  serializeRotation,
-  serializeTranslate,
-} from "./values";
+import { parseNumber } from "./values";
 import { useEditor } from "../editor/editor-context";
 import { KeyframeDiamond } from "../timeline/keyframe-diamond";
 import { LayerActionBar } from "../layers/layer-actions";
@@ -55,7 +53,7 @@ const keyframeNavButtonClass =
   "text-muted-foreground-dim hover:text-foreground disabled:hover:text-muted-foreground-dim flex h-5 w-2 items-center justify-center disabled:opacity-30";
 
 const KeyframeControls: React.FC<{
-  readonly layer: Layer;
+  readonly layer: ResolvedLayer;
   readonly fieldKey: string;
   readonly schema: InteractivitySchema;
   readonly status: CanUpdateSequencePropStatus;
@@ -160,7 +158,7 @@ type PropFieldEditorProps = {
 };
 
 const PropEditor: React.FC<{
-  readonly layer: Layer;
+  readonly layer: ResolvedLayer;
   readonly schema: InteractivitySchema;
   readonly fieldKey: string;
   readonly field: VisibleField["field"];
@@ -251,7 +249,7 @@ const PropEditor: React.FC<{
 };
 
 const KeyframedPropEditor: React.FC<{
-  readonly layer: Layer;
+  readonly layer: ResolvedLayer;
   readonly schema: InteractivitySchema;
   readonly fieldKey: string;
   readonly field: VisibleField["field"];
@@ -304,27 +302,6 @@ const KeyframedPropEditor: React.FC<{
     ]);
     if (!changed) setEditorRevision((revision) => revision + 1);
   };
-
-  if (
-    field.type === "rotation-css" &&
-    typeof value === "string" &&
-    !/^[+-]?(?:\d+\.?\d*|\.\d+)deg$/.test(value)
-  ) {
-    return (
-      <FieldRow
-        label={getFieldLabel(fieldKey, field)}
-        badge={<StatusBadge status="keyframed" />}
-        keyframe={keyframe}
-      >
-        <TextField
-          key={editorRevision}
-          ariaLabel={getFieldLabel(fieldKey, field)}
-          value={value}
-          onCommit={(next) => void commit(next)}
-        />
-      </FieldRow>
-    );
-  }
 
   return (
     <PropFieldEditor
@@ -397,11 +374,14 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
 
     case "translate": {
       const value = codeValue ?? schemaDefault;
+      const parsed =
+        typeof value === "string" ? parseEditorTranslateWithUnits(value) : null;
       if (
         typeof value === "string" &&
-        !/^[+-]?(?:\d+\.?\d*|\.\d+)px(?:\s+[+-]?(?:\d+\.?\d*|\.\d+)px)?$/.test(
-          value,
-        )
+        (parsed === null ||
+          parsed[0].unit !== "px" ||
+          parsed[1].unit !== "px" ||
+          parsed[2] !== null)
       ) {
         return (
           <FieldRow label={label} badge={badge} keyframe={keyframe}>
@@ -410,7 +390,7 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
         );
       }
 
-      const current = parseTranslate(codeValue ?? schemaDefault);
+      const current = { x: parsed?.[0].value ?? 0, y: parsed?.[1].value ?? 0 };
       return (
         <FieldRow label={label} badge={badge} keyframe={keyframe}>
           <NumberField
@@ -419,10 +399,20 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
             unit="X"
             step={field.step ?? 1}
             onCommit={(x) =>
-              commit(serializeTranslate({ x: x ?? 0, y: current.y }))
+              commit(
+                serializeEditorTranslate({
+                  translate: [x ?? 0, current.y, null],
+                  decimalPlaces: 2,
+                }),
+              )
             }
             onLiveChange={(x) =>
-              preview(serializeTranslate({ x, y: current.y }))
+              preview(
+                serializeEditorTranslate({
+                  translate: [x, current.y, null],
+                  decimalPlaces: 2,
+                }),
+              )
             }
             onCancel={onCancelPreview}
           />
@@ -432,10 +422,20 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
             unit="Y"
             step={field.step ?? 1}
             onCommit={(y) =>
-              commit(serializeTranslate({ x: current.x, y: y ?? 0 }))
+              commit(
+                serializeEditorTranslate({
+                  translate: [current.x, y ?? 0, null],
+                  decimalPlaces: 2,
+                }),
+              )
             }
             onLiveChange={(y) =>
-              preview(serializeTranslate({ x: current.x, y }))
+              preview(
+                serializeEditorTranslate({
+                  translate: [current.x, y, null],
+                  decimalPlaces: 2,
+                }),
+              )
             }
             onCancel={onCancelPreview}
           />
@@ -479,20 +479,55 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
       );
     }
 
-    case "rotation-css":
+    case "rotation-css": {
+      const rotation = codeValue ?? schemaDefault;
+      const parsed =
+        typeof rotation === "string" ? parseEditorRotation(rotation) : null;
+      if (
+        typeof rotation === "string" &&
+        (parsed === null ||
+          parsed.axis[0] !== 0 ||
+          parsed.axis[1] !== 0 ||
+          parsed.axis[2] <= 0)
+      ) {
+        return (
+          <FieldRow label={label} badge={badge} keyframe={keyframe}>
+            <TextField
+              ariaLabel={ariaLabel}
+              value={rotation}
+              onCommit={commit}
+            />
+          </FieldRow>
+        );
+      }
+
       return (
         <FieldRow label={label} badge={badge} keyframe={keyframe}>
           <NumberField
             ariaLabel={ariaLabel}
-            value={parseRotation(codeValue ?? schemaDefault)}
+            value={
+              parsed?.degrees ?? (typeof rotation === "number" ? rotation : 0)
+            }
             unit="°"
             step={field.step ?? 1}
-            onCommit={(value) => commit(serializeRotation(value ?? 0))}
-            onLiveChange={(value) => preview(serializeRotation(value))}
+            onCommit={(value) =>
+              commit(
+                serializeEditorRotation({
+                  degrees: value ?? 0,
+                  decimalPlaces: 2,
+                }),
+              )
+            }
+            onLiveChange={(value) =>
+              preview(
+                serializeEditorRotation({ degrees: value, decimalPlaces: 2 }),
+              )
+            }
             onCancel={onCancelPreview}
           />
         </FieldRow>
       );
+    }
 
     case "rotation-degrees":
       return (
@@ -613,7 +648,7 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
   }
 };
 
-export const LayerInspector: React.FC<{ readonly layer: Layer }> = ({
+export const LayerInspector: React.FC<{ readonly layer: ResolvedLayer }> = ({
   layer,
 }) => {
   const { project, actions, composition } = useEditor();

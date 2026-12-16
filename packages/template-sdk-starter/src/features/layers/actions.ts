@@ -1,5 +1,7 @@
 import {
+  areEditorSequenceNodesJsxSiblings,
   getEditorSelectionItemKey,
+  getEditorSequenceActions,
   getEditorSequenceReorderSelection,
   type EditorSelectionInteraction,
   type EditorSequencePropChange,
@@ -19,7 +21,7 @@ import {
 } from "@remotion/codemods";
 import type { InteractivitySchema } from "remotion";
 import type { ActionCore } from "../editor/use-editor-actions";
-import { areSiblingNodes, getNodeReference, type Layer } from "./layers";
+import { getNodeReference, type ResolvedLayer } from "./layers";
 import { commitNodeChanges } from "./node-changes";
 
 export const createLayerActions = (core: ActionCore) => {
@@ -69,7 +71,7 @@ export const createLayerActions = (core: ActionCore) => {
       applyCodemod((project) =>
         duplicateNodesCodemod({ project, nodes: nodes.map(resolveNode) }),
       ),
-    splitLayersAtPlayhead: (layers: Layer[]) => {
+    splitLayersAtPlayhead: (layers: ResolvedLayer[]) => {
       const frame = currentFrame();
       const videoConfig = {
         width: ref.current.compositionWidth,
@@ -81,6 +83,12 @@ export const createLayerActions = (core: ActionCore) => {
         const node = getNodeReference(layer.selectionItem);
         if (!node) return [];
         const { track } = layer;
+        const allowed = getEditorSequenceActions({
+          track,
+          propStatuses: layer.timingPropStatuses,
+          splitFrame: frame,
+        });
+        if (!allowed.canSplit) return [];
         return [
           {
             node,
@@ -89,9 +97,15 @@ export const createLayerActions = (core: ActionCore) => {
               (frame - track.cascadedStart) * track.keyframePlaybackRate,
             videoConfig:
               track.sequence.controls?.videoConfigValues ?? videoConfig,
+            sequenceKeys:
+              layer.nodePathInfo.sequenceSubscriptionKey.sequenceKeys,
           },
         ];
       });
+      if (splits.length === 0) {
+        notify("No selected layers can be split at the playhead.");
+        return false;
+      }
       return applyCodemod((project) => {
         const uniqueSplits = new Map<string, (typeof splits)[number]>();
         for (const split of splits) {
@@ -137,6 +151,10 @@ export const createLayerActions = (core: ActionCore) => {
           JSON.stringify(layer.source.nodePath) ===
             JSON.stringify(node.nodePath),
       );
+      const nodeKey = {
+        absolutePath: node.filePath,
+        nodePath: node.nodePath,
+      };
       const selectedNodePathInfos = draggedLayer
         ? getEditorSequenceReorderSelection({
             draggedItem: draggedLayer.selectionItem,
@@ -156,7 +174,10 @@ export const createLayerActions = (core: ActionCore) => {
         );
         return layer?.source &&
           info.numberOfSequencesWithThisNodePath === 1 &&
-          areSiblingNodes(layer.source, node)
+          areEditorSequenceNodesJsxSiblings({
+            source: layer.nodePathInfo.sequenceSubscriptionKey,
+            target: nodeKey,
+          })
           ? layer.source
           : null;
       });
@@ -167,10 +188,15 @@ export const createLayerActions = (core: ActionCore) => {
 
       const moving = nodesToMove.length > 0 ? nodesToMove : [node];
       const siblings = ref.current.layers
+        .filter((layer) =>
+          areEditorSequenceNodesJsxSiblings({
+            source: layer.nodePathInfo.sequenceSubscriptionKey,
+            target: nodeKey,
+          }),
+        )
         .map((layer) => layer.source)
         .filter(
-          (source): source is NonNullable<typeof source> =>
-            source !== null && areSiblingNodes(source, node),
+          (source): source is NonNullable<typeof source> => source !== null,
         )
         .filter(
           (source, index, all) =>
@@ -241,7 +267,10 @@ export const createLayerActions = (core: ActionCore) => {
         }),
       );
     },
-    previewLayerProps: (layer: Layer, values: Record<string, unknown>) => {
+    previewLayerProps: (
+      layer: ResolvedLayer,
+      values: Record<string, unknown>,
+    ) => {
       const optimisticValues =
         ref.current.host?.sourceVersions.optimisticValues;
       if (!optimisticValues || layer.track.nodePathInfo === null) {
@@ -249,19 +278,20 @@ export const createLayerActions = (core: ActionCore) => {
       }
 
       for (const [key, value] of Object.entries(values)) {
-        optimisticValues.set(layer.nodePathInfo, key, {
-          type: "static",
-          value,
+        optimisticValues.set({
+          nodePathInfo: layer.nodePathInfo,
+          key,
+          value: { type: "static", value },
         });
       }
     },
-    cancelLayerPreview: (layer: Layer) => {
+    cancelLayerPreview: (layer: ResolvedLayer) => {
       ref.current.host?.sourceVersions.optimisticValues.clear(
         layer.nodePathInfo,
       );
     },
     commitLayerProps: (
-      layer: Layer,
+      layer: ResolvedLayer,
       updates: SequencePropUpdate[],
       schema: InteractivitySchema | null,
     ) => {
@@ -336,13 +366,16 @@ export const createLayerActions = (core: ActionCore) => {
       addElementAtPlayhead(() =>
         createElement({ component: importName, importPath }),
       ),
-    selectLayer: (layer: Layer, interaction: EditorSelectionInteraction) => {
+    selectLayer: (
+      layer: ResolvedLayer,
+      interaction: EditorSelectionInteraction,
+    ) => {
       const { host, layers } = ref.current;
-      host?.controller.selection.select(
-        layer.selectionItem,
-        interaction,
-        layers.map((item) => item.selectionItem),
-      );
+      host?.controller.selection.select({
+        item: layer.selectionItem,
+        mode: interaction.mode,
+        allSelectableItems: layers.map((item) => item.selectionItem),
+      });
     },
     selectAll: () => {
       const { host, layers } = ref.current;

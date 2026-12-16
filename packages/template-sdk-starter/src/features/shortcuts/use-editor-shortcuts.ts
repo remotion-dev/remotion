@@ -1,11 +1,15 @@
 "use client";
 
-import { getEditorSelectionItemKey } from "@remotion/sdk";
+import {
+  getEditorSelectionItemKey,
+  getEditorSequenceActions,
+  type EditorSequenceActions,
+} from "@remotion/sdk";
 import { useCallback, useEffect, useRef } from "react";
 import type { PreviewHost, PreviewKeyEvent } from "../preview/bridge";
 import type { CompositionInfo } from "../compositions/compositions";
 import { getSelectedEasings } from "../timeline/keyframes";
-import { getNodeReference, type Layer } from "../layers/layers";
+import { getNodeReference, type ResolvedLayer } from "../layers/layers";
 import type { EditorState } from "../editor/editor-store";
 import type { EditorActions } from "../editor/use-editor-actions";
 import type { PlaybackStore } from "../playback/use-playback";
@@ -29,7 +33,7 @@ export const useEditorShortcuts = ({
   context: {
     state: EditorState;
     host: PreviewHost | null;
-    layers: Layer[];
+    layers: ResolvedLayer[];
     compositions: CompositionInfo[];
     fps: number;
   };
@@ -73,16 +77,31 @@ export const useEditorShortcuts = ({
           return true;
         }
 
-        const selectedNodes = getSelectedNodes(host, layers);
         if (lower === "d") {
-          if (selectedNodes.length === 0) {
+          if (event.shiftKey) {
+            if (
+              getSelectedNodes(
+                host,
+                layers,
+                "canSplit",
+                playback.getSnapshot().frame,
+              ).length > 0
+            ) {
+              void actions.splitLayersAtPlayhead(
+                getSelectedLayers(host, layers),
+              );
+            }
+
             return true;
           }
 
-          if (event.shiftKey) {
-            void actions.splitLayersAtPlayhead(getSelectedLayers(host, layers));
-          } else {
-            void actions.duplicateNodes(selectedNodes);
+          const duplicableNodes = getSelectedNodes(
+            host,
+            layers,
+            "canDuplicate",
+          );
+          if (duplicableNodes.length > 0) {
+            void actions.duplicateNodes(duplicableNodes);
           }
 
           return true;
@@ -133,7 +152,7 @@ export const useEditorShortcuts = ({
 
       if (event.altKey) {
         if (key === "ArrowUp" || key === "ArrowDown") {
-          const [node] = getSelectedNodes(host, layers);
+          const [node] = getSelectedNodes(host, layers, null);
           if (node) {
             void actions.moveSelectedNodesOneStep(
               node,
@@ -186,7 +205,7 @@ export const useEditorShortcuts = ({
             return true;
           }
 
-          const selectedNodes = getSelectedNodes(host, layers);
+          const selectedNodes = getSelectedNodes(host, layers, "canDelete");
           if (selectedNodes.length > 0) {
             void actions.deleteNodes(selectedNodes);
           }
@@ -326,7 +345,10 @@ export const useEditorShortcuts = ({
   return handleKey;
 };
 
-const getSelectedLayers = (host: PreviewHost | null, layers: Layer[]) => {
+const getSelectedLayers = (
+  host: PreviewHost | null,
+  layers: ResolvedLayer[],
+) => {
   if (!host) {
     return [];
   }
@@ -341,11 +363,24 @@ const getSelectedLayers = (host: PreviewHost | null, layers: Layer[]) => {
   );
 };
 
-export const getSelectedNodes = (host: PreviewHost | null, layers: Layer[]) => {
+export const getSelectedNodes = (
+  host: PreviewHost | null,
+  layers: ResolvedLayer[],
+  action: keyof EditorSequenceActions | null,
+  splitFrame: number | null = null,
+) => {
   const nodes = new Map<string, ReturnType<typeof getNodeReference>>();
   for (const layer of getSelectedLayers(host, layers)) {
     const node = getNodeReference(layer.selectionItem);
-    if (node) {
+    if (
+      node &&
+      (action === null ||
+        getEditorSequenceActions({
+          track: layer.track,
+          propStatuses: layer.timingPropStatuses,
+          splitFrame,
+        })[action])
+    ) {
       nodes.set(JSON.stringify(node), node);
     }
   }

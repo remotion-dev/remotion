@@ -34,7 +34,7 @@ const makeVideoSampleSink = (samples: VideoSample[]): VideoSampleSink => {
 	};
 };
 
-test('a long frame duration can satisfy requests beyond the jump threshold', async () => {
+test('counts a long frame duration toward the buffered range', async () => {
 	const samples = [
 		makeSample({timestamp: 0.3, duration: 12}),
 		makeSample({timestamp: 12.5, duration: 0.03}),
@@ -48,8 +48,8 @@ test('a long frame duration can satisfy requests beyond the jump threshold', asy
 		initialTimestampRequest: 0,
 	});
 
-	expect(bank.canSatisfyTimestamp(12)).toBe(true);
-	expect(bank.canSatisfyTimestamp(15.31)).toBe(false);
+	expect(bank.getTimestampAvailability(12)).toBe('available');
+	expect(bank.getTimestampAvailability(15.31)).toEqual({bufferedUntil: 12.3});
 
 	bank.prepareForDeletion('error', 'test');
 	samples[1].close();

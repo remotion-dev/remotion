@@ -1,5 +1,8 @@
 import type {WrappedCanvas} from 'mediabunny';
-import {releaseStableFrame} from '../canvas-ahead-of-time';
+import {
+	type CanvasAheadOfTimeNext,
+	releaseStableFrame,
+} from '../canvas-ahead-of-time';
 import {hasFrameStarted} from '../helpers/has-frame-started';
 import {roundTo4Digits} from '../helpers/round-to-4-digits';
 import type {PrewarmedVideoIteratorCache} from '../prewarm-iterator-for-looping';
@@ -11,20 +14,22 @@ export const createVideoIterator = async (
 ) => {
 	let destroyed = false;
 	const iterator = cache.makeIteratorOrUsePrewarmed(timeToSeek);
-	let iteratorEnded = false;
 
 	let cancelWait: (() => void) | null = null;
-	const waitForFrame = (read: () => Promise<WrappedCanvas | null>) =>
-		new Promise<WrappedCanvas | null>((resolve, reject) => {
+	const waitFor = <T>(
+		read: () => Promise<T>,
+		release: ((value: T) => void) | null,
+	) =>
+		new Promise<T | null>((resolve, reject) => {
 			cancelWait = () => resolve(null);
 			read().then(
-				(frame) => {
+				(value) => {
 					cancelWait = null;
 					if (destroyed) {
-						releaseStableFrame(frame);
+						release?.(value);
 						resolve(null);
 					} else {
-						resolve(frame);
+						resolve(value);
 					}
 				},
 				(error: unknown) => {
@@ -45,7 +50,9 @@ export const createVideoIterator = async (
 		startSignal?.addEventListener('abort', abortStart);
 		const first = iterator.next();
 		initialFrame =
-			first.type === 'ready' ? first.frame : await waitForFrame(first.wait);
+			first.type === 'ready'
+				? first.frame
+				: await waitFor(first.wait, releaseStableFrame);
 		startSignal?.throwIfAborted();
 	} catch (error) {
 		releaseStableFrame(initialFrame);
@@ -60,139 +67,15 @@ export const createVideoIterator = async (
 	let lastReturnedFrame = initialFrame;
 	let peekedFrame: WrappedCanvas | null = null;
 
-	const setLastReturnedFrame = (frame: WrappedCanvas) => {
-		if (destroyed) {
-			releaseStableFrame(frame);
-			return;
-		}
+	let pendingPeek: Extract<CanvasAheadOfTimeNext, {type: 'pending'}> | null =
+		null;
+	let iteratorEnded = initialFrame === null;
 
-		if (lastReturnedFrame !== frame) {
-			releaseStableFrame(lastReturnedFrame);
-		}
-
-		lastReturnedFrame = frame;
-	};
-
-	const setPeekedFrame = (frame: WrappedCanvas | null) => {
-		if (destroyed) {
-			releaseStableFrame(frame);
-			return null;
-		}
-
-		peekedFrame = frame;
-		if (peekedFrame === null) {
-			iteratorEnded = true;
-		}
-
-		return peekedFrame;
-	};
-
-	const peekIfReady = () => {
-		if (peekedFrame) {
-			return {type: 'ready' as const, frame: peekedFrame};
-		}
-
-		if (iteratorEnded) {
-			return {type: 'ready' as const, frame: null};
-		}
-
-		const next = iterator.next();
-		if (next.type === 'ready') {
-			return {type: 'ready' as const, frame: setPeekedFrame(next.frame)};
-		}
-
-		return {
-			type: 'pending' as const,
-			wait: () => waitForFrame(next.wait),
-		};
-	};
-
-	const getFrameEndTimestampFromPeek = (frame: WrappedCanvas | null) => {
-		return frame ? frame.timestamp : Infinity;
-	};
-
-	const getFrameEndTimestamp = async ({
-		pendingFrameBehavior,
-		onWait,
-		shouldContinue,
-	}: {
-		pendingFrameBehavior: 'wait' | 'restart-iterator';
-		onWait: () => void;
-		shouldContinue: () => boolean;
-	}) => {
-		const peeked = peekIfReady();
-		if (peeked.type === 'ready') {
-			return {
-				type: 'ready' as const,
-				timestamp: getFrameEndTimestampFromPeek(peeked.frame),
-			};
-		}
-
-		if (pendingFrameBehavior === 'restart-iterator') {
-			return {type: 'pending' as const};
-		}
-
-		if (!shouldContinue()) {
-			return {type: 'cancelled' as const};
-		}
-
-		onWait();
-		const awaitedPeeked = setPeekedFrame(await peeked.wait());
-		if (!shouldContinue()) {
-			return {type: 'cancelled' as const};
-		}
-
-		return {
-			type: 'ready' as const,
-			timestamp: getFrameEndTimestampFromPeek(awaitedPeeked),
-		};
-	};
-
-	const getNextOrNullIfNotAvailable = () => {
-		if (peekedFrame) {
-			const frame = peekedFrame;
-			setLastReturnedFrame(frame);
-			const retValue = {
-				type: 'got-frame-or-end' as const,
-				frame,
-			};
-			peekedFrame = null;
-			return retValue;
-		}
-
-		const next = iterator.next();
-
-		if (next.type === 'pending') {
-			return {
-				type: 'need-to-wait-for-it' as const,
-				waitPromise: async () => {
-					const res = await waitForFrame(next.wait);
-					if (res) {
-						setLastReturnedFrame(res);
-					} else {
-						iteratorEnded = true;
-					}
-
-					return res;
-				},
-			};
-		}
-
-		if (next.frame) {
-			setLastReturnedFrame(next.frame);
-		} else {
-			iteratorEnded = true;
-		}
-
-		return {
-			type: 'got-frame-or-end' as const,
-			frame: next.frame ?? null,
-		};
-	};
-
+	const keyframeLookup = new AbortController();
 	const destroy = () => {
 		destroyed = true;
 		cancelWait?.();
+		keyframeLookup.abort();
 		cancelWait = null;
 		releaseStableFrame(lastReturnedFrame);
 		if (peekedFrame !== lastReturnedFrame) {
@@ -207,7 +90,9 @@ export const createVideoIterator = async (
 	const tryToSatisfySeek = async (
 		time: number,
 		options: {
-			pendingFrameBehavior: 'wait' | 'restart-iterator';
+			pendingFrameBehavior:
+				| 'wait'
+				| ((bufferedUntil: number, signal: AbortSignal) => Promise<boolean>);
 			onWait: () => void;
 			shouldContinue: () => boolean;
 		},
@@ -250,131 +135,73 @@ export const createVideoIterator = async (
 					reason: `iterator is too far, most recently returned ${frameTimestamp}`,
 				};
 			}
-
-			const frameEndTimestamp = await getFrameEndTimestamp({
-				onWait: options.onWait,
-				pendingFrameBehavior: options.pendingFrameBehavior,
-				shouldContinue: options.shouldContinue,
-			});
-			if (frameEndTimestamp.type === 'cancelled') {
-				return {
-					type: 'not-satisfied',
-					reason: 'seek was superseded',
-				};
-			}
-
-			if (frameEndTimestamp.type === 'pending') {
-				return {
-					type: 'not-satisfied' as const,
-					reason: 'iterator did not have next frame ready',
-				};
-			}
-
-			if (
-				hasFrameStarted(lastReturnedFrame.timestamp, time) &&
-				!hasFrameStarted(frameEndTimestamp.timestamp, time)
-			) {
-				return {
-					type: 'satisfied' as const,
-					frame: lastReturnedFrame,
-				};
-			}
 		}
 
-		if (iteratorEnded) {
-			if (lastReturnedFrame) {
-				return {
-					type: 'satisfied' as const,
-					frame: lastReturnedFrame,
-				};
-			}
+		let checkKeyframe = options.pendingFrameBehavior;
+		while (lastReturnedFrame && options.shouldContinue()) {
+			if (!peekedFrame && !iteratorEnded) {
+				const next = pendingPeek ?? iterator.next();
+				if (next.type === 'pending') {
+					pendingPeek = next;
+					options.onWait();
+					const bufferedUntil =
+						lastReturnedFrame.timestamp + lastReturnedFrame.duration;
+					if (
+						checkKeyframe !== 'wait' &&
+						!hasFrameStarted(time, bufferedUntil)
+					) {
+						const shouldAdvance = checkKeyframe;
+						const keepIterator = await waitFor(
+							() => shouldAdvance(bufferedUntil, keyframeLookup.signal),
+							null,
+						);
+						if (!options.shouldContinue() || destroyed) break;
+						if (!keepIterator) {
+							return {
+								type: 'not-satisfied',
+								reason: 'a later keyframe can satisfy the seek',
+							};
+						}
 
-			return {
-				type: 'not-satisfied' as const,
-				reason: 'iterator ended',
-			};
-		}
-
-		while (true) {
-			if (!options.shouldContinue()) {
-				return {
-					type: 'not-satisfied',
-					reason: 'seek was superseded',
-				};
-			}
-
-			let frame = getNextOrNullIfNotAvailable();
-
-			if (frame.type === 'need-to-wait-for-it') {
-				if (options.pendingFrameBehavior === 'restart-iterator') {
-					return {
-						type: 'not-satisfied' as const,
-						reason: 'iterator did not have frame ready',
-					};
-				}
-
-				options.onWait();
-				const awaitedFrame = await frame.waitPromise();
-				if (!options.shouldContinue()) {
-					return {
-						type: 'not-satisfied',
-						reason: 'seek was superseded',
-					};
-				}
-
-				frame = {type: 'got-frame-or-end', frame: awaitedFrame};
-			}
-
-			if (frame.type === 'got-frame-or-end') {
-				if (frame.frame === null) {
-					iteratorEnded = true;
-					if (lastReturnedFrame) {
-						return {
-							type: 'satisfied' as const,
-							frame: lastReturnedFrame,
-						};
+						// Advancing only brings us closer to this target's keyframe.
+						checkKeyframe = 'wait';
 					}
 
-					return {
-						type: 'not-satisfied' as const,
-						reason: 'iterator ended and did not have frame ready',
-					};
+					const frame = await waitFor(next.wait, releaseStableFrame);
+					if (destroyed) {
+						releaseStableFrame(frame);
+						break;
+					}
+
+					peekedFrame = frame;
+					pendingPeek = null;
+				} else {
+					peekedFrame = next.frame;
 				}
 
-				const frameEndTimestamp = await getFrameEndTimestamp({
-					onWait: options.onWait,
-					pendingFrameBehavior: options.pendingFrameBehavior,
-					shouldContinue: options.shouldContinue,
-				});
-				if (frameEndTimestamp.type === 'cancelled') {
-					return {
-						type: 'not-satisfied',
-						reason: 'seek was superseded',
-					};
-				}
-
-				if (frameEndTimestamp.type === 'pending') {
-					return {
-						type: 'not-satisfied' as const,
-						reason: 'iterator did not have next frame ready',
-					};
-				}
-
-				if (
-					hasFrameStarted(frame.frame.timestamp, time) &&
-					!hasFrameStarted(frameEndTimestamp.timestamp, time)
-				) {
-					return {
-						type: 'satisfied' as const,
-						frame: frame.frame,
-					};
-				}
-
-				continue;
+				iteratorEnded = peekedFrame === null;
 			}
 
-			throw new Error('Unreachable');
+			if (!options.shouldContinue() || destroyed) break;
+			if (!peekedFrame || !hasFrameStarted(peekedFrame.timestamp, time)) {
+				return {type: 'satisfied', frame: lastReturnedFrame};
+			}
+
+			if (lastReturnedFrame !== peekedFrame) {
+				releaseStableFrame(lastReturnedFrame);
+			}
+
+			lastReturnedFrame = peekedFrame;
+			peekedFrame = null;
 		}
+
+		return {
+			type: 'not-satisfied',
+			reason:
+				!options.shouldContinue() || destroyed
+					? 'seek was superseded'
+					: 'iterator ended',
+		};
 	};
 
 	return {

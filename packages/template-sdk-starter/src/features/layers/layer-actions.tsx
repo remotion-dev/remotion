@@ -15,6 +15,7 @@ import {
   Trash2Icon,
   VideoIcon,
 } from "lucide-react";
+import { getEditorSequenceActions } from "@remotion/sdk";
 import React from "react";
 import { Button } from "../../components/ui/button";
 import {
@@ -36,20 +37,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
-import { getNodeReference, type Layer } from "./layers";
-import { getLayerSchema, hasTimingProps } from "../inspector/schemas";
+import { getNodeReference, type ResolvedLayer } from "./layers";
 import { useEditor } from "../editor/editor-context";
 import { ToolbarButton } from "../editor/top-bar";
 
-export const useLayerCommands = (layer: Layer) => {
+export const useLayerCommands = (layer: ResolvedLayer) => {
   const { actions } = useEditor();
   const node = getNodeReference(layer.selectionItem);
-  const schema = getLayerSchema(layer);
   const source = layer.source;
 
   return {
     node,
-    canSplit: node !== null && hasTimingProps(schema),
+    allowed: getEditorSequenceActions({
+      track: layer.track,
+      propStatuses: layer.timingPropStatuses,
+    }),
     reveal: () => {
       if (source) {
         actions.reveal(
@@ -71,7 +73,7 @@ export const useLayerCommands = (layer: Layer) => {
 };
 
 export const LayerContextMenu: React.FC<{
-  readonly layer: Layer;
+  readonly layer: ResolvedLayer;
   readonly children: React.ReactNode;
 }> = ({ layer, children }) => {
   const commands = useLayerCommands(layer);
@@ -87,7 +89,7 @@ export const LayerContextMenu: React.FC<{
       >
         <ContextMenuItem
           onSelect={() =>
-            actions.selectLayer(layer, { shiftKey: false, toggleKey: false })
+            actions.selectLayer(layer, { mode: "replace" })
           }
         >
           Select
@@ -96,12 +98,15 @@ export const LayerContextMenu: React.FC<{
           <CodeIcon /> Reveal in code
         </ContextMenuItem>
         <ContextMenuSeparator />
-        <ContextMenuItem disabled={!hasSource} onSelect={commands.duplicate}>
+        <ContextMenuItem
+          disabled={!hasSource || !commands.allowed.canDuplicate}
+          onSelect={commands.duplicate}
+        >
           <CopyIcon /> Duplicate
           <ContextMenuShortcut>⌘D</ContextMenuShortcut>
         </ContextMenuItem>
         <ContextMenuItem
-          disabled={!commands.canSplit}
+          disabled={!commands.allowed.canSplit}
           onSelect={commands.split}
         >
           <ScissorsIcon /> Split at playhead
@@ -121,18 +126,24 @@ export const LayerContextMenu: React.FC<{
           </ContextMenuSubContent>
         </ContextMenuSub>
         <ContextMenuSeparator />
-        <ContextMenuItem disabled={!hasSource} onSelect={commands.moveUp}>
+        <ContextMenuItem
+          disabled={!hasSource || !commands.allowed.canReorder}
+          onSelect={commands.moveUp}
+        >
           <ArrowUpIcon /> Move up
           <ContextMenuShortcut>⌥↑</ContextMenuShortcut>
         </ContextMenuItem>
-        <ContextMenuItem disabled={!hasSource} onSelect={commands.moveDown}>
+        <ContextMenuItem
+          disabled={!hasSource || !commands.allowed.canReorder}
+          onSelect={commands.moveDown}
+        >
           <ArrowDownIcon /> Move down
           <ContextMenuShortcut>⌥↓</ContextMenuShortcut>
         </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem
           variant="destructive"
-          disabled={!hasSource}
+          disabled={!hasSource || !commands.allowed.canDelete}
           onSelect={commands.remove}
         >
           <Trash2Icon /> Delete
@@ -143,7 +154,7 @@ export const LayerContextMenu: React.FC<{
   );
 };
 
-export const LayerActionBar: React.FC<{ readonly layer: Layer }> = ({
+export const LayerActionBar: React.FC<{ readonly layer: ResolvedLayer }> = ({
   layer,
 }) => {
   const commands = useLayerCommands(layer);
@@ -164,7 +175,7 @@ export const LayerActionBar: React.FC<{ readonly layer: Layer }> = ({
         label="Duplicate"
         shortcut="⌘D"
         onClick={commands.duplicate}
-        disabled={!hasSource}
+        disabled={!hasSource || !commands.allowed.canDuplicate}
       >
         <CopyIcon />
       </ToolbarButton>
@@ -173,7 +184,7 @@ export const LayerActionBar: React.FC<{ readonly layer: Layer }> = ({
         label="Split at playhead"
         shortcut="⌘⇧D"
         onClick={commands.split}
-        disabled={!commands.canSplit}
+        disabled={!commands.allowed.canSplit}
       >
         <ScissorsIcon />
       </ToolbarButton>
@@ -203,7 +214,7 @@ export const LayerActionBar: React.FC<{ readonly layer: Layer }> = ({
         label="Move up"
         shortcut="⌥↑"
         onClick={commands.moveUp}
-        disabled={!hasSource}
+        disabled={!hasSource || !commands.allowed.canReorder}
       >
         <ArrowUpIcon />
       </ToolbarButton>
@@ -212,7 +223,7 @@ export const LayerActionBar: React.FC<{ readonly layer: Layer }> = ({
         label="Move down"
         shortcut="⌥↓"
         onClick={commands.moveDown}
-        disabled={!hasSource}
+        disabled={!hasSource || !commands.allowed.canReorder}
       >
         <ArrowDownIcon />
       </ToolbarButton>
@@ -222,7 +233,7 @@ export const LayerActionBar: React.FC<{ readonly layer: Layer }> = ({
         label="Delete"
         shortcut="⌫"
         onClick={commands.remove}
-        disabled={!hasSource}
+        disabled={!hasSource || !commands.allowed.canDelete}
         className="hover:text-destructive-foreground"
       >
         <Trash2Icon />

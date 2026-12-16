@@ -59,15 +59,15 @@ The [`interaction`](/docs/sdk/canvas#interaction) prop of `<Canvas>` switches be
 
 ## Selecting from a layer list or timeline
 
-For a panel to select like the canvas, pass the clicked item, the modifier keys and the items of the panel in the order they are displayed:
+For a panel to select like the canvas, pass the clicked item, the selection mode and the items of the panel in the order they are displayed:
 
 ```tsx twoslash title="layer-list.tsx"
 // @moduleResolution: bundler
 import React from 'react';
 import {getEditorSequenceNodePathInfo} from '@remotion/sdk';
-import type {EditorController, EditorSelectionItem, TimelineTrackData} from '@remotion/sdk';
+import type {EditorController, EditorSelectionItem, EditorLayer} from '@remotion/sdk';
 declare const controller: EditorController;
-declare const tracks: readonly TimelineTrackData[];
+declare const tracks: readonly EditorLayer[];
 // ---cut---
 const items: EditorSelectionItem[] = tracks.map((track) => ({
   type: 'sequence',
@@ -75,7 +75,16 @@ const items: EditorSelectionItem[] = tracks.map((track) => ({
 }));
 
 const onClick = (event: React.MouseEvent, index: number) => {
-  controller.selection.select(items[index], {shiftKey: event.shiftKey, toggleKey: event.metaKey || event.ctrlKey}, items);
+  const mode = event.shiftKey
+    ? 'range'
+    : event.metaKey || event.ctrlKey
+      ? 'toggle'
+      : 'replace';
+  controller.selection.select({
+    item: items[index],
+    mode,
+    allSelectableItems: items,
+  });
 };
 ```
 

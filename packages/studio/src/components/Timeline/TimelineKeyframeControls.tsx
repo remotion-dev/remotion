@@ -1,4 +1,4 @@
-import {EditorInternals} from '@remotion/sdk';
+import {EditorInternals, getEditorKeyframes} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo} from 'react';
 import type {
 	CanUpdateSequencePropStatus,
@@ -16,7 +16,7 @@ import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {BLUE, LIGHT_GRAY, LIGHT_TEXT, WHITE} from '../../helpers/colors';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../../helpers/hoverable';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
@@ -41,7 +41,6 @@ import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {
 	getKeyframeDisplayOffset,
 	getKeyframeSourceFrame,
-	getTimelineKeyframes,
 } from './get-timeline-keyframes';
 import {getCurrentFrame} from './imperative-state';
 import {ensureFrameIsInViewport} from './timeline-scroll-logic';
@@ -210,7 +209,7 @@ const resolveKeyframeControlTarget = ({
 	timelinePosition,
 }: {
 	readonly nodePathInfo: SequenceNodePathInfo;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 	readonly getDragOverrides: GetDragOverrides;
 	readonly getEffectDragOverrides: GetEffectDragOverrides;
@@ -524,11 +523,10 @@ export const TimelineKeyframeControls: React.FC<{
 	});
 	const keyframes = useMemo(
 		() =>
-			getTimelineKeyframes(
+			getEditorKeyframes({
+				track: {keyframeDisplayOffset, keyframePlaybackRate},
 				propStatus,
-				keyframeDisplayOffset,
-				keyframePlaybackRate,
-			),
+			}),
 		[propStatus, keyframeDisplayOffset, keyframePlaybackRate],
 	);
 

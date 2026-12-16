@@ -463,9 +463,10 @@ test("previewing a sequence again keeps its optimistic value when the older edit
     rewrittenFiles: [],
   });
   tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 2);
-  tracker.optimisticValues.set(info(file, path(0)), "style.opacity", {
-    type: "static",
-    value: 0.5,
+  tracker.optimisticValues.set({
+    nodePathInfo: info(file, path(0)),
+    key: "style.opacity",
+    value: { type: "static", value: 0.5 },
   });
   tracker.setMounted(2);
   expect(cleared).toEqual([]);

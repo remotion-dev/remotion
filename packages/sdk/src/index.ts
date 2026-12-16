@@ -7,14 +7,25 @@ export {createEditorController, useEditorController} from './editor-controller';
 export type {
 	EditorController,
 	EditorOptimisticValuesController,
+	EditorOptimisticValuesSetOptions,
 } from './editor-controller';
+export type {EditorOptimisticValue} from './optimistic-value';
+export {connectEditorController} from './connect-editor-controller';
+export type {
+	EditorControllerConnection,
+	EditorControllerPort,
+} from './connect-editor-controller';
 export type {EditorSequenceNodePathRemapping} from './sequence-node-path-remapping';
 export {
 	createEditorHoverController,
 	useEditorHover,
 	useEditorSequenceHover,
 } from './hover';
-export type {EditorHover, EditorHoverController} from './hover';
+export type {
+	EditorHover,
+	EditorHoverController,
+	EditorSequenceHoverOptions,
+} from './hover';
 export {getEditorMarkers} from './markers';
 export type {EditorMarker} from './markers';
 export {
@@ -32,17 +43,24 @@ export {
 } from './selection';
 export type {
 	EditorSelectionController,
-	EditorSelectionItem,
 	EditorSelectionInteraction,
+	EditorSelectionItem,
+	EditorSelectionMode,
+	EditorSelectionSelectOptions,
 	EditorSelectionSnapshot,
 } from './selection';
 export {
 	getEditorSequenceReorderInsertionIndex,
 	getEditorSequenceReorderSelection,
 } from './sequence-reorder';
+export {getEditorSequenceActions} from './sequence-actions';
+export type {EditorSequenceActions} from './sequence-actions';
+export {areEditorSequenceNodesJsxSiblings} from './sequence-jsx-siblings';
+export {getEditorSequenceTimingLimits} from './sequence-timing-limits';
+export type {EditorSequenceTimingLimits} from './sequence-timing-limits';
 export type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from './get-timeline-sequence-sort-key';
 export type {
 	EditorSequencePropChange,
@@ -87,6 +105,26 @@ export type {
 	EditorKeyframeDragEnd,
 	EditorKeyframeDragTarget,
 } from './keyframe-drag';
+export {
+	parseEditorTranslate,
+	parseEditorTranslateWithUnits,
+	serializeEditorTranslate,
+	serializeEditorTranslateWithUnits,
+} from './translate-value';
+export type {
+	ParsedTranslate,
+	ParsedTranslateWithUnits,
+	SerializeEditorTranslateOptions,
+	SerializeEditorTranslateWithUnitsOptions,
+	TranslateUnit,
+} from './translate-value';
+export {parseEditorRotation, serializeEditorRotation} from './rotation-value';
+export type {
+	ParsedRotation,
+	SerializeEditorRotationOptions,
+} from './rotation-value';
+export {parseEditorScale, serializeEditorScale} from './scale-value';
+export type {ParsedScale} from './scale-value';
 export type {
 	CanvasOutline,
 	CanvasOutlinePoint,
@@ -104,9 +142,6 @@ export type {
 	CanvasOutlineLayoutTarget,
 	TimelineLoopDisplay,
 	PointerSessionEndReason,
-	ParsedTranslate,
-	ParsedTranslateWithUnits,
-	TranslateUnit,
 	KeyframeSourceFrame,
 	CanvasOutlineSnapAxis,
 	CanvasOutlineSnapEdge,
@@ -126,4 +161,6 @@ export type {
 	CanvasOutlineTranslateSession,
 	CanvasOutlineTranslateTarget,
 	SetEditorOptimisticValues,
+	TimelineSequenceTimingLimits,
+	TimelineTrimLimitReason,
 } from './editor-internals';

@@ -71,7 +71,9 @@ const SelectionInspector: React.FC = () => {
     );
   }
 
-  const nodes = getSelectedNodes(host, layers);
+  const splitNodes = getSelectedNodes(host, layers, "canSplit");
+  const duplicableNodes = getSelectedNodes(host, layers, "canDuplicate");
+  const deletableNodes = getSelectedNodes(host, layers, "canDelete");
   return (
     <div className="flex flex-col gap-3 p-3">
       <div className="text-sm font-medium">
@@ -88,15 +90,15 @@ const SelectionInspector: React.FC = () => {
         <Button
           size="xs"
           variant="secondary"
-          disabled={nodes.length === 0}
-          onClick={() => void actions.duplicateNodes(nodes)}
+          disabled={duplicableNodes.length === 0}
+          onClick={() => void actions.duplicateNodes(duplicableNodes)}
         >
           Duplicate
         </Button>
         <Button
           size="xs"
           variant="secondary"
-          disabled={nodes.length === 0}
+          disabled={splitNodes.length === 0}
           onClick={() => void actions.splitLayersAtPlayhead(selectedLayers)}
         >
           Split at playhead
@@ -104,8 +106,8 @@ const SelectionInspector: React.FC = () => {
         <Button
           size="xs"
           variant="destructive"
-          disabled={nodes.length === 0}
-          onClick={() => void actions.deleteNodes(nodes)}
+          disabled={deletableNodes.length === 0}
+          onClick={() => void actions.deleteNodes(deletableNodes)}
         >
           Delete
         </Button>

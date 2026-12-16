@@ -59,6 +59,15 @@ export {getConnectedCompositions} from './get-connected-compositions';
 export {getParentSequencePlaybackRate} from './get-sequence-visible-range';
 export type {TimelineLoopDisplay} from './get-timeline-sequence-sort-key';
 export {
+	getEditorSequenceSplitEligibility,
+	isCascadingSequence,
+	isSeriesSequence,
+	isTimelineSequenceDurationDraggable,
+	isTimelineSequenceLeftEdgeDraggable,
+	isTransitionSeriesSequence,
+} from './sequence-actions';
+export type {EditorSequenceSplitEligibility} from './sequence-actions';
+export {
 	EMPTY_CANVAS_SELECTION,
 	getEditorSelectionAfterInteraction,
 	getEditorSequenceSelectionKey,
@@ -75,22 +84,14 @@ export {
 } from './pointer-session';
 export type {PointerSessionEndReason} from './pointer-session';
 export {
-	parseTranslate,
-	parseTranslateWithUnits,
-	serializeTranslate,
-	serializeTranslateWithUnits,
-} from './translate-value';
-export type {
-	ParsedTranslate,
-	ParsedTranslateWithUnits,
-	TranslateUnit,
-} from './translate-value';
+	parseRotationToEuler,
+	serializeRotationFromEuler,
+} from './rotation-value';
 export {
 	getKeyframeDisplayOffset,
 	getKeyframeLocalFrame,
 	getKeyframePlaybackRate,
 	getKeyframeSourceFrame,
-	getTimelineKeyframes,
 	resolveKeyframeSourceFrame,
 } from './keyframe-frames';
 export type {KeyframeSourceFrame} from './keyframe-frames';
@@ -116,6 +117,7 @@ export type {EditorKeyframeMoveTarget} from './keyframe-move';
 export {getSchemaField} from './keyframes';
 export {
 	canEditKeyframeEasing,
+	getEasingSegmentIndex,
 	getKeyframeSegmentEasing,
 	getKeyframeSegments,
 } from './keyframe-easing';
@@ -164,3 +166,16 @@ export type {
 	CanvasOutlineTranslateTarget,
 	SetEditorOptimisticValues,
 } from './outline-translate-drag';
+export {getTimelineSequenceNaturalDuration} from './get-timeline-sequence-natural-duration';
+export {
+	getEffectiveSequenceTimingValues,
+	getTimelineSequenceTimingLimits,
+	getTransitionSeriesDurationLimits,
+	getTrimPlaybackRate,
+} from './get-timeline-sequence-timing-limits';
+export type {TimelineSequenceTimingLimits} from './get-timeline-sequence-timing-limits';
+export {
+	getTimelineTrimLimitReason,
+	getVisibleTimelineTrimLimitReason,
+} from './timeline-trim-limit-reason';
+export type {TimelineTrimLimitReason} from './timeline-trim-limit-reason';

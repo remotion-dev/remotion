@@ -13,7 +13,7 @@ A Remotion template that turns the browser into a motion graphics editor: write 
 - **Studio-like shortcuts** – Space, ←/→, J/K/L, I/O/X, ⌘Z, ⌘D, ⌘⇧D, ⌫ and more. Press `?` for the full list.
 - **Your files, your store** – the editor does not own the project. A small host adapter hands it the files and receives every change: the storage of the browser, a store on a server or just memory. Changes that something else makes to the files show up in the editor while it is open.
 - **Works with agents** – an agent asks the editor what is selected, which errors it shows and what a frame looks like, and changes the files through the editor. See [Agent tools](#agent-tools).
-- **Agent in the page** – the web app has an agent panel: paste an OpenRouter API key, ask for a change, and the agent edits the project with the same tools. It runs in the browser tab, there is no server in between. See [The agent panel](#the-agent-panel).
+- **Agent in the page** – the web app has an agent panel: paste an OpenRouter API key, ask for a change, and the agent edits the project with the same tools. It runs in the browser tab, and the server only adds the key to its requests. See [The agent panel](#the-agent-panel).
 
 ## Getting started
 
@@ -54,7 +54,7 @@ A new project in the editor starts as a copy of these files, placed below `src/r
 - `src/app` – the Next.js App Router page, which picks the host.
 - `src/features` – one folder per feature, each with its components, state, actions and tests: `project`, `preview`, `layers`, `timeline`, `inspector`, `compositions`, `code-editor`, `playback`, `render`, `shortcuts` and `agent`. `editor` is the shell: layout, top bar, notices, and the store and actions that the features plug into. It takes a `document` and has no Next.js imports.
 - `src/features/project` – the project document (the files as the editor sees them, the undo history of the session and the queue of writes to the host), the host adapters and the initial state of a new project, see [Where the files live](#where-the-files-live).
-- `src/features/preview` – the code that runs inside the preview iframe. It is bundled separately by `scripts/build-preview.mjs` (esbuild) because Fast Refresh needs a development build of React, which Next.js does not ship to the browser. `bridge.ts` defines the API the editor uses to talk to the iframe. The same script copies the compiler worker and WebAssembly files to `public/compiler`.
+- `src/features/preview` – the code that runs inside the preview iframe. It is bundled separately by `scripts/build-preview.mjs` (esbuild) because Fast Refresh needs a development build of React, which Next.js does not ship to the browser. `bridge.ts` defines the messages that the editor and the iframe exchange, see [Isolated preview](#isolated-preview). The same script copies the compiler worker and WebAssembly files to `public/compiler`.
 - `src/features/agent` – the tools that coding agents can call, their registration, and the agent panel of the web app.
 - `src/components` and `src/lib` – what several features share.
 
@@ -62,9 +62,26 @@ A new project in the editor starts as a copy of these files, placed below `src/r
 
 Fast Refresh requires the React Refresh runtime to be installed before React DOM loads, and it only works with development builds of React. Isolating the preview in an iframe with its own React keeps the editor fast and the preview hot-reloadable.
 
+### Isolated preview
+
+The preview runs the code of the project, which may come from a shared project, a template or an AI agent. It runs in an iframe that the editor cannot be reached from, so this code cannot read the other projects, the API key of the agent panel or anything else of the editor.
+
+- By default the iframe is sandboxed (`sandbox="allow-scripts"`). The browser gives it an origin of its own, although it is served from the same app. No second domain is needed. Project code has no `localStorage`, cookies or IndexedDB, and media hosts have to send `Access-Control-Allow-Origin: *` because requests come from the origin `null`.
+- With `PREVIEW_ORIGIN`, the iframe loads the preview from another origin, see [Preview on another origin](#preview-on-another-origin). Project code gets working storage there.
+
+The two documents only talk over a `MessageChannel`:
+
+- `connectEditorController()` of `@remotion/sdk` keeps the timeline, the selection and the hover in sync.
+- `src/features/preview/bridge.ts` defines the rest: the compiled bundle, playback, source versions, renders and key presses. `remote-host.ts` is the editor side, `runtime.tsx` the preview side.
+- The editor checks the shape of every message from the preview and ignores malformed ones.
+
+`src/proxy.ts` sends `Content-Security-Policy: sandbox allow-scripts` for the preview document on the host of the editor, so it stays sandboxed when it is opened directly or embedded by another site. Do not add `allow-same-origin` to the sandbox of a preview on the origin of the editor.
+
+Keys that the editor handles are listed in `isEditorShortcut()` in `src/features/shortcuts/shortcuts.ts`. The preview uses the list to prevent the default of the browser, because the editor would answer too late. Keep it in sync with `useEditorShortcuts()`.
+
 ### Cross-origin isolation
 
-The browser bundler compiles with WebAssembly and shared memory, which requires the page to be [cross-origin isolated](https://web.dev/articles/coop-coep). `next.config.mjs` sets the `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers. Every cross-origin resource you load (fonts, images, scripts) needs to either support CORS or send a `Cross-Origin-Resource-Policy` header.
+The browser bundler compiles with WebAssembly and shared memory, which requires the page to be [cross-origin isolated](https://web.dev/articles/coop-coep). `next.config.mjs` sets the `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers. The preview document is embedded from another origin and also sends `Cross-Origin-Resource-Policy: cross-origin`. Every cross-origin resource you load (fonts, images, scripts) needs to either support CORS or send a `Cross-Origin-Resource-Policy` header.
 
 ### How layers are linked to code
 
@@ -128,7 +145,7 @@ The editor offers tools that let an agent see what you see and change the files 
 | `get_selection`   | Returns the current frame, the composition and the selected layers with file, line and column of their JSX element |
 | `get_errors`      | Returns compile errors with file, line and column, and the runtime error of the preview                            |
 | `get_sequences`   | Returns the layers of the composition with their timing and source location                                        |
-| `get_frame_image` | Returns a PNG of a frame of the composition. A change that is still compiling is waited for                        |
+| `get_frame_image` | Returns a JPEG of a frame of the composition. A change that is still compiling is waited for                        |
 | `get_project`     | Returns the entry point and the list of files                                                                      |
 | `read_file`       | Returns the contents of a file as the editor has it                                                                |
 | `write_file`      | Creates a file or replaces all of its contents                                                                     |
@@ -141,17 +158,28 @@ The first six are marked as read-only. The three that write only accept paths be
 
 The “Agent” button in the top bar of the web app opens a panel with an agent that runs inside the page. It is built on [pi](https://github.com/earendil-works/pi): `@earendil-works/pi-durable` runs the conversation and the tool calls, `@earendil-works/pi-ai` talks to the model provider. Both are loaded when the panel is opened first.
 
-1. Paste an [OpenRouter](https://openrouter.ai) API key and press “Connect”. The key is saved in the `localStorage` of the browser, so the panel reconnects after a reload. “End conversation and forget the key” deletes it. It is not sent anywhere except to OpenRouter, as a header of the requests the browser makes. Every script of the same origin can read it, including the project code that the preview runs. Those requests are billed to the account of the key.
+1. Paste an [OpenRouter](https://openrouter.ai) API key and press “Connect”. The panel reconnects after a reload, and “End conversation and forget the key” deletes the key. The requests are billed to the account of the key. Where the key is kept depends on the build, see [Where the API key is kept](#where-the-api-key-is-kept).
 2. Pick a model. The list is the OpenRouter catalog that `@earendil-works/pi-ai` ships, with the Claude models first; not every account can use every model. The default is `openai/gpt-6.2-sol`, see `DEFAULT_AGENT_MODEL` in `src/features/agent/pi-session.ts`.
 3. Ask for a change. The agent calls the tools of `src/features/agent/tools.ts`, the same definitions that WebMCP offers, so its edits behave like the edits of any other agent: the preview follows, the selection stays and ⌘Z does not revert them. Tool calls show up as rows in the conversation. “Stop” ends the run.
 
 The agent also has pi's `codemode` tool: the model can write a JavaScript script that calls several of the tools above and returns only what it needs. The script runs in a QuickJS sandbox (WebAssembly) in the page, without access to the page, the network or the storage. `scripts/build-preview.mjs` copies the sandbox binary to `public/compiler/quickjs.wasm`.
 
+Every request to the model carries the whole conversation. To keep requests small, `get_frame_image` returns a JPEG of at most 1568 pixels on its longer side, and only the three most recent frame images are sent (`FRAME_IMAGES_SENT` in `pi-session.ts`); older ones are replaced with a note that the agent can render the frame again. This matters for the Next.js app on a host that limits the size of a request body. Vercel Functions answer a body above 4.5 MB with HTTP 413, and [accept up to 20 MiB](https://vercel.com/docs/functions/limitations) if you opt in.
+
 The conversation of each project is stored in IndexedDB, so a reload continues it, including a run that was going. A second tab on the same project keeps its conversation in memory. Everything the model writes is rendered as text, never as HTML.
+
+### Where the API key is kept
+
+The preview runs the code of the project on the origin of the editor, so that code can read everything a script of the page can read. The two builds therefore treat the key differently:
+
+- **Next.js app.** The page sends the key once to `src/app/api/agent/key`, which puts it in an `HttpOnly`, `SameSite=Strict` cookie. The agent sends its requests to `src/app/api/agent/chat/completions`, and that route adds the key and forwards them to OpenRouter. No script can read the key. A script of the page can still make the route send a completion request while the cookie exists, which costs credits, and no other endpoint of OpenRouter is forwarded. Both routes reject requests from other sites.
+- **[Static export](#static-export).** There is no server. The key is saved in the `localStorage` of the browser and sent to OpenRouter as a header of the requests the browser makes. Every script of the same origin can read it, including the project code that the preview runs.
+
+`AGENT_USES_PROXY` in `src/features/agent/proxy.ts` selects between the two, from `NEXT_PUBLIC_AGENT_PROXY` in `next.config.mjs`. Set it to `""` there to let the Next.js app call OpenRouter from the browser as well. `openAgentSession()` takes `apiKey: null` for the proxy and a key for direct requests.
 
 All models are called through OpenRouter's chat completions endpoint (`https://openrouter.ai/api/v1/chat/completions`), which accepts requests from a browser. pi would call the Claude models through OpenRouter's Anthropic-compatible endpoint instead, but that client sends headers that OpenRouter does not allow from another origin, so `pi-session.ts` moves those models to the chat completions endpoint.
 
-`src/features/agent/pi-session.ts` sets up the harness and turns its state into the rows of the conversation, and `src/features/agent/agent-panel.tsx` is the panel. `<Editor>` gets the panel as the `agentPanel` prop, so that only a shell that wants the agent bundles pi. To use another provider, for example `anthropicProvider()` for the Anthropic API, change the provider in `pi-session.ts`; to let visitors use the agent without a key of their own, put a server between the page and the provider that adds the key.
+`src/features/agent/pi-session.ts` sets up the harness and turns its state into the rows of the conversation, and `src/features/agent/agent-panel.tsx` is the panel. `<Editor>` gets the panel as the `agentPanel` prop, so that only a shell that wants the agent bundles pi. To use another provider, for example `anthropicProvider()` for the Anthropic API, change the provider in `pi-session.ts`; to let visitors use the agent without a key of their own, read the key from an environment variable in `src/app/api/agent/chat/completions/route.ts` and put your own authentication in front of it.
 
 ## Known limits
 
@@ -159,7 +187,7 @@ All models are called through OpenRouter's chat completions endpoint (`https://o
 - A store that cannot return the revision of a write has to report all changes of a file in the order it applied them once another program writes to the same file. Without revisions, a late echo that arrives after such a change cannot be told from a new change. The hosts of this template return revisions.
 - If another program inserts an element before the selected layer or wraps it, the layer is deselected. The same goes for a change that makes the composition throw while it renders.
 - The tools that write answer after at most 30 seconds. If the compiler takes longer, the answer is an error although the file was written.
-- The agent panel sends the conversation, the files it reads and the frames it renders to the model provider. An API key that is pasted into a page can be read by every script of that page, so only deploy the editor with scripts you trust.
+- The agent panel sends the conversation, the files it reads and the frames it renders to the model provider. In a static export, the API key can be read by every script of the page, so only deploy the editor with scripts you trust.
 - Projects in the storage of the browser stay in that browser: they are not synced, a link to one does not work for somebody else, and clearing the site data deletes them. A project that is deleted while another tab has it open is not closed there; the next edit in that tab fails to write.
 
 ## Commands
@@ -194,6 +222,22 @@ npx remotion upgrade
 
 The compiler's Web Worker and WebAssembly binary are copied to `public/compiler` by `scripts/build-preview.mjs` and loaded from there (see `workerUrl` in `src/features/preview/use-compiler.ts`), so they do not go through the Next.js bundler and both Turbopack and webpack work. Turbopack still emits a second copy of them into `.next/static/media` because `@remotion/browser-bundler` references them as a fallback; `scripts/prune-compiler-duplicates.mjs` removes those 32 MB after `next build`.
 
+### Preview on another origin
+
+Set `PREVIEW_ORIGIN` to load the preview from a second origin that points at the same deployment. A subdomain is enough:
+
+```bash
+PREVIEW_ORIGIN=https://preview.example.com
+```
+
+The variable is read on every request, so the same build and the same Docker image work for any domain. On the preview host, the app serves only `preview.html` and `preview.js` and answers everything else with 404: the editor must not run where project code can read its storage.
+
+- **Development:** open `http://localhost:3000` and run `PREVIEW_ORIGIN=http://127.0.0.1:3000 npm run dev`. The two are different origins on the same dev server.
+- **Vercel:** add the second domain to the project and set the variable. Preview deployments have one URL each; leave the variable unset for them to use the sandbox.
+- **Docker or your own server:** let the reverse proxy route both hostnames to the app and pass the `Host` or `X-Forwarded-Host` header on.
+
+All projects share the storage of the preview origin. If the editor uses cookies, give them the `__Host-` prefix, because a subdomain can set cookies for the parent domain.
+
 ### Static export
 
 Set `STATIC_EXPORT_BASE_PATH` to export the editor as static files into `out/`, for example to host it on a static file server or under a path of an existing site:
@@ -203,7 +247,7 @@ STATIC_EXPORT_BASE_PATH=/ npm run build          # served at the root
 STATIC_EXPORT_BASE_PATH=/editor npm run build    # served under /editor
 ```
 
-The initial state is embedded at build time, and projects are kept in the storage of the browser like in the Next.js app. Only the `*.static.tsx` route files in `src/app` are part of the export, so the page that reads the initial state from disk on every request is left out. Serve the files with the `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers described in [Cross-origin isolation](#cross-origin-isolation); `next.config.mjs` cannot set headers for a static export. This is how [sdk-demo.remotion.dev](https://sdk-demo.remotion.dev) is deployed.
+The initial state is embedded at build time, and projects are kept in the storage of the browser like in the Next.js app. Only the `*.static.tsx` route files in `src/app` are part of the export, so the page that reads the initial state from disk on every request is left out. A static export has no server for `next.config.mjs` and `src/proxy.ts`, so the build writes the response headers to `out/_headers`, which Cloudflare and Netlify apply. On other hosts, set the headers of that file yourself. `PREVIEW_ORIGIN` is read at build time here, the rule for it uses Cloudflare syntax, and the preview host also serves the editor, which refuses to start there. This is how [sdk-demo.remotion.dev](https://sdk-demo.remotion.dev) is deployed.
 
 ## Docs
 

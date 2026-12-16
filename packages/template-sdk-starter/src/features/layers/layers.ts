@@ -4,7 +4,7 @@ import {
   getEditorSequenceSourceLocation,
   type EditorSelectionItem,
   type SequenceNodePathInfo,
-  type TimelineTrackData,
+  type EditorLayer,
 } from "@remotion/sdk";
 import {
   getNodeProps,
@@ -20,12 +20,20 @@ import type {
   VideoConfigValues,
 } from "remotion";
 
-export type Layer = {
-  track: TimelineTrackData;
+export type ResolvedLayer = {
+  track: EditorLayer;
   source: CodemodNode | null;
   nodePathInfo: SequenceNodePathInfo;
   selectionItem: Extract<EditorSelectionItem, { type: "sequence" }>;
+  timingPropStatuses: Record<string, CanUpdateSequencePropStatus> | null;
 };
+
+export const SPLIT_TIMING_KEYS = [
+  "from",
+  "durationInFrames",
+  "trimBefore",
+  "playbackRate",
+] as const;
 
 const getJsxNodesSafe = (
   project: CodemodProject,
@@ -49,7 +57,7 @@ const getJsxNodesSafe = (
 };
 
 export const resolveSequenceNodePaths = (
-  tracks: readonly TimelineTrackData[],
+  tracks: readonly EditorLayer[],
   compiledProject: CodemodProject,
 ): Record<string, SequencePropsSubscriptionKey> => {
   const nodePaths: Record<string, SequencePropsSubscriptionKey> = {};
@@ -78,10 +86,13 @@ export const resolveSequenceNodePaths = (
       continue;
     }
 
+    const schema = track.sequence.controls?.schema;
     nodePaths[overrideId] = {
       absolutePath: node.filePath,
       nodePath: node.nodePath,
-      sequenceKeys: [],
+      sequenceKeys: schema
+        ? Object.keys(Internals.getFlatSchemaWithAllKeys(schema))
+        : [],
       effectKeys: [],
       videoConfigValues: null,
     };
@@ -96,12 +107,12 @@ const sameNodePath = (
 ) => a.length === b.length && a.every((segment, index) => segment === b[index]);
 
 export const buildLayers = (
-  tracks: readonly TimelineTrackData[],
+  tracks: readonly EditorLayer[],
   project: CodemodProject,
-): Layer[] => {
+): ResolvedLayer[] => {
   const cache = new Map<string, CodemodNode[]>();
 
-  return tracks.map((track): Layer => {
+  return tracks.map((track): ResolvedLayer => {
     const nodePathInfo = getEditorSequenceNodePathInfo(track);
     const key = track.nodePathInfo?.sequenceSubscriptionKey ?? null;
     const source = key
@@ -115,6 +126,14 @@ export const buildLayers = (
       source,
       nodePathInfo,
       selectionItem: { type: "sequence", nodePathInfo },
+      timingPropStatuses: key
+        ? getSequencePropStatuses({
+            project,
+            node: { filePath: key.absolutePath, nodePath: key.nodePath },
+            keys: SPLIT_TIMING_KEYS,
+            videoConfig: key.videoConfigValues ?? null,
+          })
+        : null,
     };
   });
 };
@@ -169,7 +188,7 @@ export const getSequencePropStatuses = ({
   project: CodemodProject;
   node: NodeReference | null;
   keys: readonly string[];
-  videoConfig: VideoConfigValues;
+  videoConfig: VideoConfigValues | null;
 }): Record<string, CanUpdateSequencePropStatus> | null => {
   if (!node) {
     return null;
@@ -185,26 +204,7 @@ export const getSequencePropStatuses = ({
   }
 };
 
-export const areSiblingNodes = (a: NodeReference, b: NodeReference) => {
-  if (a.filePath !== b.filePath || a.nodePath.length !== b.nodePath.length) {
-    return false;
-  }
-
-  const length = a.nodePath.length;
-  if (
-    length < 3 ||
-    a.nodePath[length - 1] !== "openingElement" ||
-    a.nodePath[length - 3] !== "children"
-  ) {
-    return false;
-  }
-
-  return a.nodePath
-    .slice(0, -2)
-    .every((segment, index) => segment === b.nodePath[index]);
-};
-
-export const getLayerLabel = (layer: Layer) => {
+export const getLayerLabel = (layer: ResolvedLayer) => {
   const { displayName, type } = layer.track.sequence;
   if (displayName === "") {
     return layer.source?.tagName ?? (type === "sequence" ? "Sequence" : type);

@@ -31,11 +31,14 @@ import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
+import {getCopyValueMenuItem} from './get-copy-value-menu-item';
 import {getSequencePropResetChanges} from './get-sequence-prop-reset-changes';
 import {
 	getKeyframeDisplayOffset,
 	getKeyframeSourceFrame,
 } from './get-timeline-keyframes';
+import {getPropValueAtFrame} from './get-timeline-prop-value';
+import {getCurrentFrame} from './imperative-state';
 import {saveSequencePropsWithResult} from './save-sequence-prop';
 import {isTimelineFieldStacked} from './timeline-field-row-layout';
 import {TimelineExpandArrowSpacer} from './TimelineExpandArrowButton';
@@ -116,6 +119,22 @@ const isResettableStatus = ({
 
 	const effectiveCodeValue = status.codeValue ?? defaultValue;
 	return JSON.stringify(effectiveCodeValue) !== JSON.stringify(defaultValue);
+};
+
+const getSequenceFieldDefaultValue = ({
+	field,
+	defaultPremountInSeconds,
+	fps,
+}: {
+	readonly field: SchemaFieldInfo;
+	readonly defaultPremountInSeconds: number;
+	readonly fps: number | undefined;
+}): unknown => {
+	return field.key === 'premountFor' &&
+		field.fieldSchema.default === undefined &&
+		fps !== undefined
+		? Math.round(defaultPremountInSeconds * fps)
+		: field.fieldSchema.default;
 };
 
 const Value: React.FC<{
@@ -207,12 +226,11 @@ const Value: React.FC<{
 	const effectiveValue = Internals.getEffectiveVisualModeValue({
 		propStatus,
 		dragOverrideValue,
-		defaultValue:
-			field.key === 'premountFor' &&
-			field.fieldSchema.default === undefined &&
-			fps !== undefined
-				? Math.round(defaultPremountInSeconds * fps)
-				: field.fieldSchema.default,
+		defaultValue: getSequenceFieldDefaultValue({
+			field,
+			defaultPremountInSeconds,
+			fps,
+		}),
 		shouldResortToDefaultValueIfUndefined: true,
 	});
 
@@ -752,6 +770,9 @@ export const TimelineSequencePropItem: React.FC<{
 	const dragOverrideValue = useMemo(() => {
 		return (getDragOverrides(nodePath) ?? {})[field.key];
 	}, [getDragOverrides, nodePath, field.key]);
+	const defaultPremountInSeconds = useContext(Internals.DefaultPremountContext);
+	const video = Internals.useVideo();
+	const fps = nodePath.videoConfigValues?.fps ?? video?.fps;
 
 	const keyframable =
 		!(propStatus?.status === 'static' && propStatus.canKeyframe === false) &&
@@ -901,12 +922,28 @@ export const TimelineSequencePropItem: React.FC<{
 
 	const getContextMenuItems = useCallback((): ComboboxValue[] => {
 		if (selection.selectable) {
-			selection.onSelect({shiftKey: false, toggleKey: false});
+			selection.onSelect({mode: 'replace'});
 		}
 
 		return [
 			getCopyContextForAgentsMenuItem({
 				contextForAgents: getContextForAgents,
+			}),
+			getCopyValueMenuItem({
+				getValue: () =>
+					getPropValueAtFrame({
+						propStatus,
+						dragOverrideValue,
+						defaultValue: getSequenceFieldDefaultValue({
+							field,
+							defaultPremountInSeconds,
+							fps,
+						}),
+						runtimeValue: runtimeValueStore?.getSnapshot()[field.key],
+						displayFrame: getCurrentFrame(),
+						keyframeDisplayOffset,
+						keyframePlaybackRate,
+					}),
 			}),
 			{
 				type: 'divider',
@@ -925,7 +962,20 @@ export const TimelineSequencePropItem: React.FC<{
 				value: 'reset-sequence-field',
 			},
 		];
-	}, [canShowReset, getContextForAgents, onReset, selection]);
+	}, [
+		canShowReset,
+		defaultPremountInSeconds,
+		dragOverrideValue,
+		field,
+		fps,
+		getContextForAgents,
+		keyframeDisplayOffset,
+		keyframePlaybackRate,
+		onReset,
+		propStatus,
+		runtimeValueStore,
+		selection,
+	]);
 
 	if (propStatus === null) {
 		return null;

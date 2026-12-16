@@ -29,7 +29,11 @@ declare const persist: (change: EditorKeyframeChange) => Promise<void>;
 export const applyChange = async (change: EditorKeyframeChange) => {
   const optimisticValue = getEditorKeyframeChangeOptimisticValue({propStatus, change});
   if (optimisticValue) {
-    controller.optimisticValues.set(change.nodePathInfo, change.key, optimisticValue);
+    controller.optimisticValues.set({
+      nodePathInfo: change.nodePathInfo,
+      key: change.key,
+      value: optimisticValue,
+    });
   }
 
   await persist(change);
@@ -53,7 +57,7 @@ The `EditorKeyframeChange` to preview, from [`getEditorKeyframeEasingChange()`](
 
 ## Return value
 
-A `DragOverrideValue`: `{type: 'keyframed', status}` with the keyframed status after the operation, or `{type: 'static', value}` when removing the last keyframe leaves a static prop. `null` when the operation does not apply to the prop, for example an `easing` of a prop that is not keyframed.
+An `EditorOptimisticValue`: `{type: 'keyframed', status}` with the keyframed status after the operation, or `{type: 'static', value}` when removing the last keyframe leaves a static prop. `null` when the operation does not apply to the prop, for example an `easing` of a prop that is not keyframed.
 
 ## Compatibility
 

@@ -1,3 +1,4 @@
+import {getEditorKeyframes} from '@remotion/sdk';
 import type {
 	AddKeyframesRequest,
 	KeyframeClipboardData,
@@ -14,11 +15,10 @@ import {
 	type PropStatuses,
 	type SequencePropsSubscriptionKey,
 } from 'remotion';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {
-	getTimelineKeyframes,
 	getEasingSegmentIndex,
 	getVolumeKeyframeAtDisplayFrame,
 } from './get-timeline-keyframes';
@@ -93,7 +93,7 @@ const resolveKeyframeField = ({
 	propStatuses,
 }: {
 	readonly selection: TimelineSelection;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 }): ResolvedKeyframeField | null => {
 	if (
@@ -219,7 +219,7 @@ export const getKeyframeClipboardDataFromSelections = ({
 	propStatuses,
 }: {
 	readonly selections: readonly TimelineSelection[];
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 }): KeyframeClipboardData | null => {
 	const keyframeSelections = selections.filter(
@@ -262,11 +262,13 @@ export const getKeyframeClipboardDataFromSelections = ({
 		return null;
 	}
 
-	const projected = getTimelineKeyframes(
-		keyframedPropStatus,
-		firstResolved.keyframeDisplayOffset,
-		firstResolved.keyframePlaybackRate,
-	);
+	const projected = getEditorKeyframes({
+		track: {
+			keyframeDisplayOffset: firstResolved.keyframeDisplayOffset,
+			keyframePlaybackRate: firstResolved.keyframePlaybackRate,
+		},
+		propStatus: keyframedPropStatus,
+	});
 	const selectedFrames = new Set(
 		keyframeSelections.map((selection) => selection.frame),
 	);
@@ -383,7 +385,7 @@ export const getPasteKeyframeTarget = ({
 	readonly selectedItems: readonly TimelineSelection[];
 	readonly payload: KeyframeClipboardData;
 	readonly timelinePosition: number;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 }): PasteKeyframeTarget => {
 	if (selectedItems.length === 0) {

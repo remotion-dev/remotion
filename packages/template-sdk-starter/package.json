@@ -1,6 +1,6 @@
 {
 	"name": "template-sdk-starter",
-	"version": "4.0.549",
+	"version": "4.0.550",
 	"description": "Browser-based motion graphics editor: code, preview and edit Remotion compositions live in the browser",
 	"private": true,
 	"repository": {
@@ -46,7 +46,8 @@
 		"react-dom": "19.3.1",
 		"react-refresh": "0.18.0",
 		"remotion": "workspace:*",
-		"tailwind-merge": "3.4.0"
+		"tailwind-merge": "3.4.0",
+		"zod": "4.6.7"
 	},
 	"devDependencies": {
 		"@eslint/js": "9.38.0",
