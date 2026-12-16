@@ -61,7 +61,6 @@ export type {
 	CanvasOutlineLayoutTarget,
 } from './outline-targets';
 export {getConnectedCompositions} from './get-connected-compositions';
-export {getParentSequencePlaybackRate} from './get-sequence-visible-range';
 export type {TimelineLoopDisplay} from './get-timeline-sequence-sort-key';
 export {
 	isCascadingSequence,
