@@ -1,0 +1,96 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-nudge-delta.png
+title: getEditorNudgeDelta()
+crumb: '@remotion/sdk'
+---
+
+# getEditorNudgeDelta()
+
+Returns how far an arrow key moves the selected layers: one pixel of the composition, or ten if Shift is held. [`<Canvas>`](/docs/sdk/canvas) and the Remotion Studio use the same distances.
+
+`<Canvas>` only handles the arrow keys [while its overlay is focused](/docs/sdk/dragging-elements#what-is-built). Use this function to handle them in other parts of your editor.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+This example adds up the distance while an arrow key is held, and reports it when the key is released:
+
+```ts twoslash title="nudge-with-arrow-keys.ts"
+// @moduleResolution: bundler
+import {getEditorNudgeDelta} from '@remotion/sdk';
+
+export const nudgeWithArrowKeys = (onNudge: (deltaX: number, deltaY: number) => void) => {
+  let deltaX = 0;
+  let deltaY = 0;
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    const delta = getEditorNudgeDelta(event);
+    if (delta === null) {
+      return;
+    }
+
+    event.preventDefault();
+    deltaX += delta.deltaX;
+    deltaY += delta.deltaY;
+  };
+
+  const onKeyUp = (event: KeyboardEvent) => {
+    if (getEditorNudgeDelta(event) === null) {
+      return;
+    }
+
+    onNudge(deltaX, deltaY);
+    deltaX = 0;
+    deltaY = 0;
+  };
+
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+
+  return () => {
+    window.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('keyup', onKeyUp);
+  };
+};
+```
+
+`onNudge()` can move the layers with the `moveSelectedLayers()` function from [`getEditorLayerMove()`](/docs/sdk/get-editor-layer-move). To show the movement while the key is held, set the [`optimisticValues`](/docs/sdk/get-editor-layer-move-changes#optimisticvalues) that `getEditorLayerMoveChanges()` returns in `onKeyDown()`.
+
+## Parameters
+
+An object with the following properties. A `KeyboardEvent` can be passed directly.
+
+### key
+
+The [`key`](https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/key) of the `KeyboardEvent`.
+
+### shiftKey
+
+Whether Shift is held.
+
+Other modifier keys are not considered. Check them before if they have another meaning in your application.
+
+## Return value
+
+An object with the following properties, or `null` if the key is not an arrow key. It is the distance of one key press. Add the distances up before passing them to [`getEditorLayerMoveChanges()`](/docs/sdk/get-editor-layer-move-changes), which expects the distance from the start of the move.
+
+### deltaX
+
+`-1` or `-10` for the left arrow key, `1` or `10` for the right one, otherwise `0`.
+
+### deltaY
+
+`-1` or `-10` for the up arrow key, `1` or `10` for the down one, otherwise `0`.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`getEditorLayerMove()`](/docs/sdk/get-editor-layer-move)
+- [`getEditorLayerMoveChanges()`](/docs/sdk/get-editor-layer-move-changes)
+- [Dragging elements](/docs/sdk/dragging-elements)

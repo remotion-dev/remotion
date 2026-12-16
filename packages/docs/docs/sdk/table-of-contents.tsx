@@ -70,6 +70,18 @@ export const TableOfContents: React.FC = () => {
 					<strong>getEditorSequenceSplit()</strong>
 					<div>Check if and where a layer can be split at a frame</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/get-editor-layer-move">
+					<strong>getEditorLayerMove()</strong>
+					<div>Check which layers can be moved, and from where</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-editor-layer-move-changes">
+					<strong>getEditorLayerMoveChanges()</strong>
+					<div>Move layers by a distance</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-editor-nudge-delta">
+					<strong>getEditorNudgeDelta()</strong>
+					<div>Get the distance that an arrow key moves layers</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-sequence-reorder-selection">
 					<strong>getEditorSequenceReorderSelection()</strong>
 					<div>Choose the sequence group when a drag starts</div>

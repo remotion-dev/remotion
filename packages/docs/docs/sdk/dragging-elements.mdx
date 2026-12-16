@@ -21,8 +21,12 @@ Dragging a selected outline on the canvas moves the element by changing its `sty
 Moving works for an element that:
 
 - Has a `style.translate` field in its [`controls`](/docs/sdk/create-editor-controller#sequencecontrols). Components that include [`Interactive.transformSchema`](/docs/interactivity-schema#interactivetransformschema) have one, such as [`<AbsoluteFill>`](/docs/absolute-fill) and [`<Img>`](/docs/img).
-- Has its source node registered with [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths), as shown in [Adding to your app](/docs/sdk/adding-to-your-app). An element that is not registered does not follow the pointer, and its change names no file of the project, so the codemods throw for it.
-- Is translated in pixels. An element with a percentage translation stays where it is, while other selected elements still move.
+- Has its source node registered with [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths), as shown in [Adding to your app](/docs/sdk/adding-to-your-app).
+- Is translated in pixels, not in percent.
+
+An element that cannot be moved can still be selected. It stays where it is, while other selected elements still move. [`getEditorLayerMove()`](/docs/sdk/get-editor-layer-move) returns the reason why a layer cannot be moved, for example to show it in your user interface.
+
+To move elements from elsewhere, for example with a button or with the arrow keys while another part of your editor is focused, use [`getEditorLayerMove()`](/docs/sdk/get-editor-layer-move), [`getEditorLayerMoveChanges()`](/docs/sdk/get-editor-layer-move-changes) and [`getEditorNudgeDelta()`](/docs/sdk/get-editor-nudge-delta).
 
 With [`interaction="interact"`](/docs/sdk/canvas#interaction), the `<Canvas>` draws no outlines, so nothing can be dragged.
 
@@ -126,7 +130,7 @@ A position written as `interpolate(frame, [...], [...])` with translate values a
 + <AbsoluteFill style={{translate: interpolate(frame, [0, 15, 30], ['0px 0px', '40px 20px', '100px 0px'])}} />
 ```
 
-Any other expression, such as a template string built from a variable, is computed. Its outline can be selected but does not follow the pointer, so the expression stays as written.
+Any other expression, such as a template string built from a variable, is computed. Its outline can be selected but does not follow the pointer or the arrow keys, so the expression stays as written. The same applies if `getSequencePropStatuses` returns no status for the position, for example because your application has not read the file yet.
 
 Write keyframe changes with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes). The loop of step 2 becomes:
 
@@ -140,7 +144,7 @@ declare let project: CodemodProject;
 import {applyCodemodChanges, updateNodeKeyframes, updateNodeProps} from '@remotion/codemods';
 
 for (const change of changes) {
-  const {absolutePath, nodePath} = change.nodePathInfo.sequenceSubscriptionKey;
+  const {absolutePath, nodePath, videoConfigValues} = change.nodePathInfo.sequenceSubscriptionKey;
   const node = {filePath: absolutePath, nodePath};
   const result =
     change.type === 'keyframe'
@@ -150,6 +154,8 @@ for (const change of changes) {
           updates: [{key: change.key, operation: {type: 'add', frame: change.frame, value: change.value}}],
           // The interactivity schema of the element, for schema-specific defaults
           schema: change.schema,
+          // Allows animations that use useVideoConfig(), such as [0, 2 * fps]
+          videoConfig: videoConfigValues ?? undefined,
         })
       : updateNodeProps({
           project,
@@ -174,6 +180,7 @@ Elements do not snap to each other. `<Canvas>` has no prop to turn snapping off,
 ## See also
 
 - [`<Canvas>`](/docs/sdk/canvas)
+- [`getEditorLayerMove()`](/docs/sdk/get-editor-layer-move)
 - [Turning changes into code](/docs/sdk/applying-changes)
 - [`updateNodeProps()`](/docs/codemods/update-node-props)
 - [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)
