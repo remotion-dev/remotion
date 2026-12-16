@@ -139,6 +139,10 @@ If the composition is primarily a timeline of video or audio clips, read
 Use [sequencing](sequencing.md) to choose the timing boundary and
 [timing props](timing-props.md) for the supported props and order of operations.
 
+## Timeline markers
+
+Use `<Marker>` from `remotion` to attach a note to a frame or range in Studio. See [Timeline markers](../remotion-studio/markers.md) for examples and how to resolve comments.
+
 ## Maps
 
 See [Remotion Maps](./remotion-maps/SKILL.md) if wanting to include maps in the video.
