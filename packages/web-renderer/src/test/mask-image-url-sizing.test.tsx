@@ -291,6 +291,14 @@ for (const style of [
 	{maskSize: 'cover'},
 	{maskSize: '50% 100%'},
 	{maskSize: '48px 32px'},
+	...(['add', 'intersect', 'exclude', 'subtract'] as const).flatMap(
+		(maskComposite) =>
+			['luminance', 'alpha, luminance', 'luminance, alpha'].map((maskMode) => ({
+				maskComposite,
+				maskMode,
+				maskPosition: 'center, 0px 0px',
+			})),
+	),
 ] as const) {
 	test(
 		'matches native raster luminance ' + JSON.stringify(style),
@@ -327,7 +335,8 @@ for (const style of [
 								background: 'black',
 								maskPosition: 'center',
 								maskMode: 'luminance',
-								maskImage: url,
+								maskImage:
+									'maskComposite' in style ? [url, url].join(', ') : url,
 								...style,
 							}}
 						/>

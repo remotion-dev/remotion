@@ -45,7 +45,7 @@ export const handleMask = async ({
 			// WebKit needs a software surface for scaled image samples.
 			willReadFrequently:
 				isWebKit(navigator.userAgent) ||
-				maskImageInfo.layers[0]?.type !== 'luminance-url',
+				!maskImageInfo.layers.some((layer) => layer?.type === 'luminance-url'),
 		});
 		if (!mask) throw new Error('Could not create mask group context');
 		try {

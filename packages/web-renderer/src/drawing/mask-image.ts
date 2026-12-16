@@ -287,11 +287,13 @@ export const parseMaskImage = (
 			: parseSingleMaskImage(image, computedStyle, index, element),
 	);
 	if (
-		layers.length > 1 &&
-		layers.some((layer) => layer?.type === 'luminance-url')
+		layers.some((layer) => layer?.type === 'luminance-url') &&
+		layers.some(
+			(layer) => layer?.type !== 'url' && layer?.type !== 'luminance-url',
+		)
 	) {
 		throw new Error(
-			'Unsupported value: mask-mode: luminance on a URL mask with multiple layers',
+			'Unsupported value: mask-mode: luminance on a URL mask combined with a non-raster layer',
 		);
 	}
 
