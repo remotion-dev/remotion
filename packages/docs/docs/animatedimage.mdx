@@ -120,13 +120,13 @@ Controls what happens when the animation ends.
 - `"repeat"` repeats the animation and restarts the [speed ramp](/docs/speed-ramps) at frame 0 on each pass.
 - `"extend"` repeats the animation and continues the speed ramp across passes.
 
-`"repeat"` and `"extend"` are available from v4.0.551. Without the [`loop` timing prop](/docs/timing#loop-repeat-an-item), both behave like `"loop"`.
+Without the [`loop` timing prop](/docs/timing#loop-repeat-an-item), `"repeat"` and `"extend"` behave like `"loop"`.
 
 ### `playbackRate?`
 
 The playback rate of the animated image. Defaults to `1`. For example, `2` will play the animation twice as fast, `0.5` will play it at half speed.
 
-From v4.0.551, pass a callback to [change speed over time](/docs/speed-ramps).
+Pass a callback to [change speed over time](/docs/speed-ramps).
 
 ### `requestInit?`<AvailableFrom v="4.0.471" />
 

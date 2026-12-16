@@ -89,7 +89,7 @@ export const MyComposition = () => (
 );
 ```
 
-From v4.0.551, pass a function to `playbackRate` to change speed over time. See [Speed ramps](/docs/speed-ramps).
+Pass a callback to [change speed over time](/docs/speed-ramps).
 
 ## `loop`: Repeat an item
 
@@ -115,7 +115,7 @@ export const MyComposition = () => (
 );
 ```
 
-From v4.0.551, `loopBehavior` controls how a [speed ramp](/docs/speed-ramps) behaves across passes.
+`loopBehavior` controls how a [speed ramp](/docs/speed-ramps) behaves across passes.
 
 - `"repeat"` restarts the ramp at frame 0 on each pass. This is the default behavior.
 - `"extend"` continues the ramp across passes.

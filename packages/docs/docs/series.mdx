@@ -83,7 +83,9 @@ Trims frames from the beginning without changing where the sequence starts. See 
 
 ### `playbackRate?`<AvailableFrom v="4.0.528" />
 
-Changes the speed of the children. Defaults to `1`. From v4.0.551, pass a callback to create a [speed ramp](/docs/speed-ramps). The next sequence starts when the sum of the speeds reaches `durationInFrames`.
+Changes the speed of the children. Defaults to `1`.
+
+Pass a callback to [change speed over time](/docs/speed-ramps). The next sequence starts when the sum of the speeds reaches `durationInFrames`.
 
 Setting `playbackRate` on `<Series>` speeds up the whole series, including transitions between its sequences.
 
