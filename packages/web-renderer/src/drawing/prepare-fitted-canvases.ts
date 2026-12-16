@@ -105,7 +105,8 @@ export const prepareFittedCanvases = (
 			);
 			if (
 				(objectFit === 'fill' && !video) ||
-				objectFit === 'none' ||
+				// Intrinsic-size video still shrinks when the export scale is below 1.
+				(objectFit === 'none' && (!video || scale >= 1)) ||
 				style.display === 'none'
 			)
 				continue;

@@ -273,6 +273,17 @@ export const layeredCanvasFit = {
 const ReducedVideoCanvas = () => {
 	const frame = useCurrentFrame();
 	const inFlow = frame === 2;
+	const position = frame ? 'bottom' : 'center';
+	const panels =
+		frame >= 3
+			? ([
+					{objectFit: 'none', objectPosition: 'center'},
+					{objectFit: 'none', objectPosition: '30% 70%'},
+				] as const)
+			: ([
+					{objectFit: 'cover', objectPosition: position},
+					{objectFit: 'fill', objectPosition: position},
+				] as const);
 	return (
 		<AbsoluteFill style={{backgroundColor: 'black', flexDirection: 'row'}}>
 			{/* The earlier overlay must stay above the in-flow video. */}
@@ -288,9 +299,9 @@ const ReducedVideoCanvas = () => {
 					}}
 				/>
 			) : null}
-			{(['cover', 'fill'] as const).map((objectFit) => (
+			{panels.map(({objectFit, objectPosition: panelPosition}, index) => (
 				<canvas
-					key={objectFit}
+					key={objectFit + panelPosition}
 					ref={(node) => {
 						if (!node) return;
 						const context = node.getContext('2d')!;
@@ -307,9 +318,9 @@ const ReducedVideoCanvas = () => {
 						width: 216,
 						height: 270,
 						objectFit,
-						position: inFlow && objectFit === 'cover' ? 'static' : 'absolute',
-						left: objectFit === 'cover' ? 0 : 216,
-						objectPosition: frame ? 'bottom' : 'center',
+						objectPosition: panelPosition,
+						position: inFlow && index === 0 ? 'static' : 'absolute',
+						left: index * 216,
 					}}
 				/>
 			))}
@@ -322,6 +333,6 @@ export const reducedVideoCanvas = {
 	width: 432,
 	height: 270,
 	fps: 30,
-	durationInFrames: 3,
+	durationInFrames: 5,
 	component: ReducedVideoCanvas,
 } as const;

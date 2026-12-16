@@ -905,6 +905,47 @@ test('scales and releases the HTML-in-canvas backing store across setup and tear
 	}
 });
 
+// Browser screenshots of the same fixture at deviceScaleFactor 0.5.
+// CSS object-fit: none still needs filtering when the export scale shrinks.
+test.for([
+	{frame: 3, url: new URL('./fixtures/video-none-3.png', import.meta.url)},
+	{frame: 4, url: new URL('./fixtures/video-none-4.png', import.meta.url)},
+])(
+	'downsamples cropped video with object-fit none on frame $frame',
+	async ({url, frame}, t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const reference = await (await fetch(url)).blob();
+		const call = vi.spyOn(
+			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+				drawElementImage: () => void;
+			},
+			'drawElementImage',
+		);
+		t.onTestFinished(() => {
+			call.mockRestore();
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition: reducedVideoCanvas,
+				scale: 0.5,
+				frame,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: true,
+			})
+		).blob({format: 'png'});
+		expect(call).toHaveBeenCalledOnce();
+		expect(call.mock.results[0].type).toBe('return');
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
 test.for(
 	[portraitCanvasFit, reducedVideoCanvas].flatMap((composition) =>
 		Array.from({length: composition.durationInFrames}, (_, frame) => ({
