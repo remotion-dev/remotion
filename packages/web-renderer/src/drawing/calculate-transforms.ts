@@ -154,6 +154,40 @@ const getTypedTransformMatrix = (
 	}
 };
 
+// A rotated bounding box loses the path tangent and inflates the layer.
+// Measure after resetting the ancestor transforms so the displacement is
+// local to this path. Collapsing the box to its pivot also handles a custom
+// offset-anchor without parsing the path or resolving its length ourselves.
+const measureMotionPath = (
+	element: HTMLElement | SVGElement,
+	path: string,
+	matrix: DOMMatrix,
+) => {
+	const {style} = element;
+	const transform = style.getPropertyValue('transform');
+	try {
+		style.setProperty('transform', 'scale(0)', 'important');
+		const origin = element.getBoundingClientRect();
+		style.setProperty('offset-path', path, 'important');
+		const pivot = element.getBoundingClientRect();
+		matrix.translateSelf(pivot.left - origin.left, pivot.top - origin.top);
+		const angle = getComputedStyle(element).offsetRotate;
+		if (angle && !angle.includes('auto') && !angle.includes('reverse')) {
+			matrix.multiplySelf(makeDOMMatrix(`rotate(${angle})`));
+			return;
+		}
+
+		// CSSOM leaves auto and reverse unresolved. A long local X axis
+		// keeps float rounding of the two DOMRects small relative to its length.
+		style.setProperty('transform', 'translateX(4096px) scale(0)', 'important');
+		const end = element.getBoundingClientRect();
+		matrix.rotateFromVectorSelf(end.left - pivot.left, end.top - pivot.top);
+	} finally {
+		style.setProperty('transform', transform, 'important');
+		style.setProperty('offset-path', 'none', 'important');
+	}
+};
+
 const snapshotTransformStyle = (
 	computedStyle: CSSStyleDeclaration,
 	element: Element,
@@ -176,14 +210,26 @@ const snapshotTransformStyle = (
 	};
 };
 
-const makeTransformResetter = (element: HTMLElement | SVGElement) => {
-	const originals = ['transform', 'scale', 'rotate', 'translate'].map(
-		(property) => ({
-			property,
-			value: element.style.getPropertyValue(property),
-			priority: element.style.getPropertyPriority(property),
-		}),
-	);
+const makeTransformResetter = (
+	element: HTMLElement | SVGElement,
+	motionPath: boolean,
+) => {
+	const properties = ['transform', 'scale', 'rotate', 'translate'];
+	if (motionPath) {
+		// Pending var() substitutions in the offset shorthand have no serialized longhand.
+		properties.push(
+			element.style.getPropertyValue('offset') &&
+				!element.style.getPropertyValue('offset-path')
+				? 'offset'
+				: 'offset-path',
+		);
+	}
+
+	const originals = properties.map((property) => ({
+		property,
+		value: element.style.getPropertyValue(property),
+		priority: element.style.getPropertyPriority(property),
+	}));
 
 	return (hasApplicableTransformCssValue: boolean, translate: string) => {
 		if (hasApplicableTransformCssValue) {
@@ -194,6 +240,8 @@ const makeTransformResetter = (element: HTMLElement | SVGElement) => {
 			);
 			element.style.setProperty('scale', 'none', 'important');
 			element.style.setProperty('rotate', 'none', 'important');
+			if (motionPath)
+				element.style.setProperty('offset-path', 'none', 'important');
 			element.style.setProperty(
 				'translate',
 				splitAtTopLevel(translate.trim(), ' ')
@@ -382,6 +430,7 @@ export const calculateTransforms = ({
 	let parent: HTMLElement | SVGElement | null = element;
 	const transforms: Transform[] = [];
 	const toReset: (() => void)[] = [];
+	let pathMeasurements: (() => void)[] | undefined;
 
 	let opacity = 1;
 	let hasCssTransform = false;
@@ -527,9 +576,10 @@ export const calculateTransforms = ({
 			inheritsPerspective &&= transformStyle.preserves3d;
 		}
 
-		hasMotionPath ||= Boolean(
+		const motionPath = Boolean(
 			transformStyle.offsetPath && transformStyle.offsetPath !== 'none',
 		);
+		hasMotionPath ||= motionPath;
 		const translateZ = getIndividualTranslateZ(transformStyle.translate);
 		const transformable = canApplyCssTransforms({
 			computedStyle: transformStyle,
@@ -537,7 +587,9 @@ export const calculateTransforms = ({
 		});
 		const hasApplicableTransformCssValue =
 			transformable &&
-			(hasAnyTransformCssValue(transformStyle) || translateZ !== 0);
+			(hasAnyTransformCssValue(transformStyle) ||
+				translateZ !== 0 ||
+				motionPath);
 		const translate =
 			transformable &&
 			transformStyle.translate &&
@@ -559,7 +611,7 @@ export const calculateTransforms = ({
 					? DOMMatrix.fromMatrix(transformStyle.matrix)
 					: makeDOMMatrix(toParse);
 
-			const resetTransforms = makeTransformResetter(parent);
+			const resetTransforms = makeTransformResetter(parent, motionPath);
 			const {scale, rotate} = transformStyle;
 			const additionalMatrices: DOMMatrix[] = [];
 
@@ -567,7 +619,8 @@ export const calculateTransforms = ({
 			// 1. Translate --> We only have to consider Z since X and Y change getClientBoundingRect()
 			// 2. Rotate
 			// 3. Scale
-			// 4. CSS "transform"
+			// 4. Motion path
+			// 5. CSS "transform"
 			if (hasApplicableTransformCssValue && translateZ !== 0) {
 				additionalMatrices.push(new DOMMatrix().translate(0, 0, translateZ));
 			}
@@ -582,6 +635,16 @@ export const calculateTransforms = ({
 
 			if (hasApplicableTransformCssValue && scale !== '' && scale !== 'none') {
 				additionalMatrices.push(makeDOMMatrix(`scale(${scale})`));
+			}
+
+			if (hasApplicableTransformCssValue && motionPath) {
+				const motion = new DOMMatrix();
+				const target = parent;
+				pathMeasurements ??= [];
+				pathMeasurements.push(() =>
+					measureMotionPath(target, transformStyle.offsetPath, motion),
+				);
+				additionalMatrices.push(motion);
 			}
 
 			additionalMatrices.push(matrix);
@@ -637,6 +700,10 @@ export const calculateTransforms = ({
 		parent = parent.parentElement;
 	}
 
+	if (pathMeasurements) {
+		for (const measure of pathMeasurements) measure();
+	}
+
 	for (const transform of transforms) {
 		transform.boundingClientRect = transform.element.getBoundingClientRect();
 	}
@@ -679,8 +746,7 @@ export const calculateTransforms = ({
 	return {
 		dimensions,
 		getProjectedFillGeometry: () =>
-			// Motion paths remain in the measured bounds, even on ancestors
-			// without a transform matrix. Snapping would quantize their motion.
+			// Preserve fractional motion on the card and its ancestors.
 			!hasMotionPath &&
 			transforms.some(({boundingClientRect, translate, unresolved, insets}) => {
 				if (unresolved || translate || insets) return true;

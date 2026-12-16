@@ -598,3 +598,41 @@ test('preserves following-sibling paint after zero-size SVG transform cleanup', 
 
 	expect(differences).toEqual([0, 0, 0, 0, 0, 0]);
 });
+
+test('restores the offset shorthand after measuring an ancestor motion path twice', (t) => {
+	const parent = document.createElement('div');
+	parent.style.cssText =
+		'position:absolute;left:0;top:0;width:200px;height:120px;--motion:path("M 100 60 V 160") 25px auto;offset:var(--motion) !important';
+	const child = document.createElement('div');
+	child.style.cssText = 'width:200px;height:120px';
+	parent.appendChild(child);
+	document.body.appendChild(parent);
+	t.onTestFinished(() => parent.remove());
+	if (
+		getComputedStyle(parent).offsetPath === 'none' ||
+		!getComputedStyle(parent).offsetPath
+	) {
+		t.skip();
+		return;
+	}
+
+	const cache: TransformStyleCache = new WeakMap();
+	const before = parent.getBoundingClientRect().toJSON();
+	for (let i = 0; i < 2; i++) {
+		{
+			using plan = calculateTransforms({
+				element: child,
+				rootElement: parent,
+				transformStyleCache: cache,
+				isolated: false,
+			});
+			expect(plan.dimensions.width).toBe(200);
+			expect(plan.dimensions.height).toBe(120);
+			expect(plan.totalMatrix.b).toBe(1);
+		}
+
+		expect(parent.style.getPropertyValue('offset')).toBe('var(--motion)');
+		expect(parent.style.getPropertyPriority('offset')).toBe('important');
+		expect(parent.getBoundingClientRect().toJSON()).toEqual(before);
+	}
+});

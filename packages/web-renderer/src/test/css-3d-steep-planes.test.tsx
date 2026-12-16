@@ -237,6 +237,50 @@ const motionPathCard = {
 	id: 'motion-path-card',
 };
 
+const curvedPath = {
+	offsetPath: 'path("M 240 180 Q 280 270 360 200")',
+	offsetDistance: '32px',
+};
+
+const rotatedPathCards = (['auto', 'reverse', '45deg'] as const).map(
+	(offsetRotate) => ({
+		...makeTiltedCard('rotateX(30deg) rotateY(45deg)', {
+			...curvedPath,
+			offsetRotate,
+		}),
+		id: 'path-rotation-' + offsetRotate,
+	}),
+);
+
+const movingParent = {
+	...tiltedCard,
+	id: 'moving-parent',
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: '#101820', perspective: 500}}>
+			<div
+				style={{
+					position: 'absolute',
+					width: 200,
+					height: 120,
+					transformStyle: 'preserve-3d',
+					...curvedPath,
+					offsetAnchor: '25% 75%',
+					offsetRotate: 'auto',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						inset: 0,
+						backgroundColor: '#dd2222',
+						transform: 'rotateX(30deg) rotateY(45deg)',
+					}}
+				/>
+			</div>
+		</AbsoluteFill>
+	),
+};
+
 const centeredCards = [true, false].map((individual) => ({
 	...makeTiltedCard(
 		(individual ? '' : 'translate(-50%, -50%) ') +
@@ -391,7 +435,9 @@ test(
 		for (const composition of [
 			makeCarouselRing('carousel-ring-transform-perspective', 0),
 			makeCarouselRing('carousel-ring-mid-turn', -22.5),
-			...(accelerated || softwareGroups ? [nestedTilt, ...clippedCards] : []),
+			...(accelerated || softwareGroups
+				? [nestedTilt, movingParent, ...clippedCards]
+				: []),
 			...(accelerated ? clippedTunnels : []),
 			matrix3dTunnel,
 			perspectiveParentVsTransform,
@@ -402,6 +448,7 @@ test(
 						compoundTilt,
 						fractionalTilt,
 						motionPathCard,
+						...rotatedPathCards,
 						translatedPerspective,
 						...centeredCards,
 					]
@@ -432,6 +479,8 @@ test(
 				composition === compoundTilt ||
 				composition === fractionalTilt ||
 				composition === motionPathCard ||
+				composition === movingParent ||
+				rotatedPathCards.some((card) => card === composition) ||
 				centeredCards.some((card) => card === composition) ||
 				composition === tiltedCard ||
 				composition === steepPlaneAtOrigin ||
