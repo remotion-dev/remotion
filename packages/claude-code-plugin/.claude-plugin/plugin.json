@@ -3,16 +3,16 @@
 	"name": "remotion",
 	"displayName": "Remotion",
 	"version": "4.0.550",
-	"description": "Create videos with React. On request, Remotion writes project files, assets and configuration, and installs or updates project dependencies.",
+	"description": "Make videos programmatically. Edit footage, add captions and motion graphics and export in various formats.",
 	"author": {
 		"name": "Remotion",
 		"email": "hi@remotion.dev",
 		"url": "https://remotion.dev"
 	},
 	"homepage": "https://www.remotion.dev/docs/agents/claude-code-plugin",
-	"privacyPolicyUrl": "https://www.remotion.dev/docs/privacy-4-0",
+	"privacyPolicyUrl": "http://remotion.dev/docs/privacy",
 	"repository": "https://github.com/remotion-dev/claude-code-plugin",
-	"license": "MIT",
+	"license": "Remotion License",
 	"skills": "./skills/",
 	"keywords": [
 		"remotion",

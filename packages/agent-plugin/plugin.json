@@ -2,7 +2,7 @@
 	"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
 	"name": "remotion",
 	"version": "4.0.550",
-	"description": "Remotion video creation skills — best practices, animations, audio, captions, 3D, and more for building programmatic videos with React.",
+	"description": "Make videos programmatically. Edit footage, add captions and motion graphics and export in various formats.",
 	"author": {
 		"name": "Remotion",
 		"email": "hi@remotion.dev",
@@ -10,7 +10,7 @@
 	},
 	"homepage": "https://remotion.dev",
 	"repository": "https://github.com/remotion-dev/remotion",
-	"license": "MIT",
+	"license": "Remotion License",
 	"keywords": [
 		"remotion",
 		"video",

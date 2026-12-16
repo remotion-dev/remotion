@@ -1,7 +1,7 @@
 {
 	"name": "remotion",
 	"version": "4.0.550",
-	"description": "Remotion video creation skills — best practices, animations, audio, captions, 3D, and more for building programmatic videos with React.",
+	"description": "Make videos programmatically. Edit footage, add captions and motion graphics and export in various formats.",
 	"author": {
 		"name": "Remotion",
 		"email": "hi@remotion.dev",
@@ -9,7 +9,7 @@
 	},
 	"homepage": "https://www.remotion.dev",
 	"repository": "https://github.com/remotion-dev/remotion",
-	"license": "MIT",
+	"license": "Remotion License",
 	"keywords": [
 		"remotion",
 		"video",
@@ -24,15 +24,15 @@
 	"skills": "./skills/",
 	"interface": {
 		"displayName": "Remotion",
-		"shortDescription": "Make videos agentically",
-		"longDescription": "Build videos programmatically with Remotion and React. Covers animations, timing, audio, captions, 3D, transitions, charts, text effects, and more.",
+		"shortDescription": "Make videos programmatically",
+		"longDescription": "Make videos programmatically. Edit footage, add captions and motion graphics and export in various formats.",
 		"developerName": "Remotion",
 		"category": "Creativity",
 		"capabilities": ["Read", "Write"],
 		"websiteURL": "https://www.remotion.dev",
 		"supportURL": "https://www.remotion.dev/docs/support",
-		"privacyPolicyURL": "https://www.remotion.dev/docs/privacy-4-0",
-		"termsOfServiceURL": "https://www.remotion.dev/docs/terms-4-0",
+		"privacyPolicyURL": "http://remotion.dev/docs/privacy",
+		"termsOfServiceURL": "https://www.remotion.dev/docs/terms",
 		"defaultPrompt": [
 			"Create an animated chart with 5 bars",
 			"Make a promo video for a record store",

@@ -1,6 +1,6 @@
 interface:
   display_name: '/remotion-best-practices'
-  short_description: 'Route Remotion tasks to the right workflow'
+  short_description: 'Router for all Remotion skills'
   icon_small: './assets/remotion-icon.svg'
   icon_large: './assets/remotion-icon.svg'
   brand_color: '#0B84F3'

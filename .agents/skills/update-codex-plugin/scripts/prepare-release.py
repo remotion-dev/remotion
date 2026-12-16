@@ -129,24 +129,35 @@ def main():
                 }
             manifest[key] = published[key]
 
-    # Older listings point to redirects. Keep custom URLs and take replacements
-    # for the legacy defaults from the versioned package.
-    url_overrides = {}
-    for field, legacy_url in {
-        "websiteURL": "https://remotion.dev",
-        "privacyPolicyURL": "https://www.remotion.dev/docs/license/privacy",
-        "termsOfServiceURL": "https://www.remotion.dev/docs/license/terms",
+    # Replace legacy defaults from the tagged package while preserving custom copy.
+    listing_overrides = {}
+    for field, legacy_values in {
+        "shortDescription": ("Make videos agentically",),
+        "longDescription": (
+            "Build videos programmatically with Remotion and React. Covers animations, "
+            "timing, audio, captions, 3D, transitions, charts, text effects, and more.",
+        ),
+        "websiteURL": ("https://remotion.dev",),
+        "privacyPolicyURL": (
+            "https://www.remotion.dev/docs/license/privacy",
+            "https://www.remotion.dev/docs/privacy-4-0",
+        ),
+        "termsOfServiceURL": (
+            "https://www.remotion.dev/docs/license/terms",
+            "https://www.remotion.dev/docs/terms-4-0",
+        ),
     }.items():
+        published_value = published.get("interface", {}).get(field)
         if (
-            published.get("interface", {}).get(field) == legacy_url
+            published_value in legacy_values
             and field in released_interface
-            and released_interface[field] != legacy_url
+            and released_interface[field] != published_value
         ):
-            url_overrides[field] = released_interface[field]
+            listing_overrides[field] = released_interface[field]
     if args.support_url is not None:
-        url_overrides["supportURL"] = args.support_url
-    if url_overrides:
-        manifest["interface"] = {**manifest.get("interface", {}), **url_overrides}
+        listing_overrides["supportURL"] = args.support_url
+    if listing_overrides:
+        manifest["interface"] = {**manifest.get("interface", {}), **listing_overrides}
 
     # Listing image paths may have been normalized by the directory. Copy the
     # exact files those preserved paths reference from the downloaded release.
@@ -210,7 +221,11 @@ def main():
         "skills": [PurePosixPath(path).parts[1] for path in skill_paths],
         "mcp_server_url": mcp_server_url,
         "preserved_manifest_differences": preserved_differences,
-        "listing_url_overrides": url_overrides,
+        "listing_url_overrides": {
+            key: value for key, value in listing_overrides.items() if key.endswith("URL")
+        },
+        "short_description_override": listing_overrides.get("shortDescription"),
+        "long_description_override": listing_overrides.get("longDescription"),
         "support_url_override": args.support_url,
     }
     (output / "preparation.json").write_text(json.dumps(report, indent=2) + "\n")

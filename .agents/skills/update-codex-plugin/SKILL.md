@@ -58,10 +58,12 @@ It does not publish, install, or modify the monorepo.
 The helper takes skills and the MCP server configuration from the tagged Codex
 package. It also accepts older skills-only ZIPs as the published baseline.
 It preserves the published `interface`, assigned `id`, and OpenAI `extensions`,
-including referenced listing assets. For older listings with redirecting
-website, privacy, or terms links, the helper uses the replacements from the
-tagged package. Check `listing_url_overrides` and verify that the URLs in the
-final ZIP load directly and apply to the release version.
+including referenced listing assets. The helper replaces the original subtitle,
+long description, and previous default website, privacy, and terms links with values
+from the tagged package. It preserves custom values. Check
+`short_description_override`, `long_description_override`, and
+`listing_url_overrides`. Check the final ZIP for redirects and verify which
+Remotion versions the linked privacy policy and terms cover.
 Inspect its JSON report, particularly `preserved_manifest_differences`. Keep
 those overrides for a skills update; change them only when the task includes a
 listing change. If the source package structure has changed incompatibly, adapt

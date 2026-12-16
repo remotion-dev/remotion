@@ -1,6 +1,6 @@
 ---
 name: remotion-studio
-description: Preview a Remotion video
+description: Preview and edit your video
 version: 4.0.550
 ---
 

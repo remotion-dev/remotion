@@ -1,18 +1,43 @@
 # Remotion for Google Antigravity
 
-This plugin gives Google Antigravity the [Remotion Agent Skills](https://www.remotion.dev/docs/agents/skills) for creating, previewing and rendering videos with React.
+The official [Remotion](https://www.remotion.dev/) Agent Plugin.
 
-## Install or update
+- **Make videos agentically** — Turn your idea into a video using your agent.
+- **Make videos interactively** — Edit and animate like in a regular video editor.
+- **Make videos programmatically** — Leverage web technology and own your video as code.
 
-Run this command with the [Antigravity CLI](https://antigravity.google/docs/plugins/).
+## Video Automation
 
-```sh
+- **Design systems** — Create a library of animated assets for your organization.
+- **Batch rendering** — Render millions of videos on your own infrastructure.
+- **Applications** — Publish a simple tool or a complex video editor.
+
+## Get started
+
+[Install or update the Remotion plugin](https://www.remotion.dev/docs/agents/antigravity-plugin) with the [Antigravity CLI](https://antigravity.google/docs/plugins/).
+
+```bash
 agy plugin install https://github.com/remotion-dev/antigravity-plugin
 ```
 
-Run `agy plugin list` to check that `remotion` is enabled. Then ask Antigravity to create a video, for example “Make a promo video for a record store using Remotion.”
+Run `agy plugin list` to check that `remotion` is enabled. Then describe the video you want to make.
+
+```
+Put the videos in my Downloads folder on a timeline in filename order.
+```
+
+```
+Make a promo video for a record store.
+```
+
+```
+Add captions to ~/Downloads/IMG_0001.mov
+```
+
+## Docs
+
+Read the [Remotion Agent Skills guide](https://www.remotion.dev/docs/agents/skills) for the full list of skills and example prompts.
 
 ## Development
 
-Each Remotion release builds this repository from [the plugin package](https://github.com/remotion-dev/remotion/tree/main/packages/antigravity-plugin) and [the shared skills](https://github.com/remotion-dev/remotion/tree/main/packages/skills).
-Please open issues and pull requests in [remotion-dev/remotion](https://github.com/remotion-dev/remotion).
+This repository is generated from [`packages/antigravity-plugin`](https://github.com/remotion-dev/remotion/tree/main/packages/antigravity-plugin) and [`packages/skills`](https://github.com/remotion-dev/remotion/tree/main/packages/skills) in the Remotion monorepo. Changes made directly in this repository will be overwritten by the release pipeline. Report issues and contribute changes in [`remotion-dev/remotion`](https://github.com/remotion-dev/remotion).
