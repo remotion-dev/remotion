@@ -249,7 +249,8 @@ const serializePlaybackRateCurve = (
 		sequence.parent !== null &&
 		(sequence.type === 'audio' || sequence.type === 'video')
 	) {
-		for (const range of timelineRanges.getRanges(sequence, null).callbacks) {
+		const {keyframeTiming} = timelineRanges.getLayerTiming(sequence, null);
+		for (const range of keyframeTiming.callback()) {
 			end = Math.max(end, range.source + (range.end - range.from) * range.rate);
 		}
 	}

@@ -280,6 +280,52 @@ const projectTimeline = ({
 
 export type TimelineRanges = ReturnType<typeof projectTimeline>['ranges'];
 
+// Reused tracks can outlive the calculator that built them. Keep their lazy
+// ranges scoped to the ancestor chain so they can't retain sibling tracks.
+const createParentTimeline = (
+	sequence: TSequence,
+	parents: ParentTimeline,
+): ParentTimeline => {
+	let windows: Window[] | null = null;
+	return {
+		hasRamp: parents.hasRamp || Boolean(sequence.playbackRateCurve),
+		get windows() {
+			windows ??= projectTimeline({
+				sequence,
+				parents,
+				isLeaf: false,
+				waveformOrigin: null,
+			}).windows;
+			return windows;
+		},
+	};
+};
+
+const createLayerTiming = (
+	sequence: TSequence,
+	parents: ParentTimeline,
+	waveformOrigin: number | null,
+) => {
+	let ranges: TimelineRanges | null = null;
+	const getRanges = () => {
+		ranges ??= projectTimeline({
+			sequence,
+			parents,
+			isLeaf: true,
+			waveformOrigin,
+		}).ranges;
+		return ranges;
+	};
+
+	return {
+		getRanges,
+		keyframeTiming: {
+			callback: () => getRanges().callbacks,
+			expression: parents.hasRamp ? () => getRanges().expressions : null,
+		},
+	};
+};
+
 // Sibling layers share the parent's clock. Cache it only for this sequence
 // tree so edits to any ancestor replace all of its descendants' mappings.
 export const createTimelineRanges = (
@@ -307,17 +353,7 @@ export const createTimelineRanges = (
 		if (cached) return cached;
 		const sequence = sequencesById.get(id);
 		if (!sequence) return root;
-		const parents = getParent(sequence.parent);
-		const {windows} = projectTimeline({
-			sequence,
-			parents,
-			isLeaf: false,
-			waveformOrigin: null,
-		});
-		const timeline = {
-			windows,
-			hasRamp: parents.hasRamp || Boolean(sequence.playbackRateCurve),
-		};
+		const timeline = createParentTimeline(sequence, getParent(sequence.parent));
 		byId.set(id, timeline);
 		return timeline;
 	};
@@ -332,12 +368,7 @@ export const createTimelineRanges = (
 
 			return null;
 		},
-		getRanges: (sequence: TSequence, waveformOrigin: number | null) =>
-			projectTimeline({
-				sequence,
-				parents: getParent(sequence.parent),
-				isLeaf: true,
-				waveformOrigin,
-			}).ranges,
+		getLayerTiming: (sequence: TSequence, waveformOrigin: number | null) =>
+			createLayerTiming(sequence, getParent(sequence.parent), waveformOrigin),
 	};
 };

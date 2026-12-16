@@ -3,7 +3,7 @@ import type {
 	EditorLayer,
 	TimelineLoopDisplay,
 } from './get-timeline-sequence-sort-key';
-import {createTimelineRanges, type TimelineRanges} from './keyframe-ranges';
+import {createTimelineRanges} from './keyframe-ranges';
 import {sortItemsByCommitOrder} from './sort-by-commit-order';
 import {createTimelineClock, createTimelineMapping} from './timeline-clock';
 import {timelineSequenceNodePathToKey} from './timeline-sequence-node-path-to-key';
@@ -348,47 +348,37 @@ const calculateTimelineState = (
 		const sequenceFrameOffset = timing.mapping
 			? timing.mapping.toLocal(visibleStart)
 			: (visibleStart - cascadedStartWithTrim) * sequencePlaybackRate;
-		let ranges: TimelineRanges | null = null;
 		const waveformOrigin =
 			timing.hasRamp &&
 			parentTiming?.loopOwner &&
 			(sequence.type === 'audio' || sequence.type === 'video')
 				? visibleStart
 				: null;
-		const getRanges = () => {
-			ranges ??= timelineRanges.getRanges(sequence, waveformOrigin);
-			return ranges;
-		};
-
-		const keyframeTiming =
+		const layerTiming =
 			timing.hasRamp ||
 			sequence.controls?.schema.playbackRate ||
 			sequence.type === 'audio' ||
 			sequence.type === 'video'
-				? {
-						callback: () => getRanges().callbacks,
-						expression: parentTiming?.hasRamp
-							? () => getRanges().expressions
-							: null,
-					}
+				? timelineRanges.getLayerTiming(sequence, waveformOrigin)
 				: null;
-		const timelineClock = timing.hasRamp
-			? createTimelineClock({
-					sequence,
-					getRanges,
-					hasLoopingParent: waveformOrigin !== null,
-					parent: parentTiming?.mapping ?? null,
-					local: timing.mapping,
-					visibleStart,
-					sequenceFrameOffset,
-					sequencePlaybackRate,
-				})
-			: null;
+		const timelineClock =
+			timing.hasRamp && layerTiming
+				? createTimelineClock({
+						sequence,
+						getRanges: layerTiming.getRanges,
+						hasLoopingParent: waveformOrigin !== null,
+						parent: parentTiming?.mapping ?? null,
+						local: timing.mapping,
+						visibleStart,
+						sequenceFrameOffset,
+						sequencePlaybackRate,
+					})
+				: null;
 		const track: EditorLayer = {
 			...(connectedCompositions.length > 0 ? {connectedCompositions} : {}),
 			sequence: {
 				...sequence,
-				...(keyframeTiming ? {keyframeTiming} : {}),
+				...(layerTiming ? {keyframeTiming: layerTiming.keyframeTiming} : {}),
 				timelineClock,
 				from: visibleStart,
 				sequencePlaybackRate,
@@ -513,20 +503,21 @@ const calculateTimelineState = (
 		previous.input.overrideIdsToNodePaths === overrideIdsToNodePaths &&
 		(previous.input.compositions ?? EMPTY_COMPOSITIONS) === compositions
 	) {
+		const {result: previousResult} = previous;
 		const previousSequencesById = new Map(
 			previous.input.sequences.map((sequence) => [sequence.id, sequence]),
 		);
 		// Rebuilding the hierarchy does not invalidate unchanged track snapshots.
 		// Keep this ownership here so every consumer receives the same identities.
 		currentTracks = currentTracks.map((track) => {
-			const previousIndex = previous.result.structure.trackIndexById.get(
+			const previousIndex = previousResult.structure.trackIndexById.get(
 				track.sequence.id,
 			);
 			if (previousIndex === undefined) {
 				return track;
 			}
 
-			const oldTrack = previous.result.tracks[previousIndex];
+			const oldTrack = previousResult.tracks[previousIndex];
 			// Matching source and mapping references also preserve controls, path
 			// details and video config; only the path's index and count can change.
 			const oldNodePath = oldTrack.nodePathInfo;
