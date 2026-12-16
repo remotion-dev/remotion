@@ -43,6 +43,10 @@ export type CanvasProps = {
 	readonly getSequencePropStatuses?: EditorSequencePropStatusResolver;
 };
 
+const defaultResolveSequenceNodePathInfo: EditorSequenceNodePathResolver = ({
+	track,
+}) => getEditorSequenceNodePathInfo(track);
+
 // Rendered inside the Player so the controller can reach the Visual Mode
 // optimistic value setters of the mounted composition.
 const EditorVisualModeBridge: React.FC<{
@@ -63,7 +67,7 @@ export const Canvas: React.FC<CanvasProps> = ({
 	controller,
 	children,
 	interaction = 'select',
-	resolveSequenceNodePathInfo = getEditorSequenceNodePathInfo,
+	resolveSequenceNodePathInfo = defaultResolveSequenceNodePathInfo,
 	onChangeCommitted,
 	getSequencePropStatuses,
 }) => {

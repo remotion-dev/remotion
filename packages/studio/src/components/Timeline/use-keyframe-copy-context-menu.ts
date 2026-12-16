@@ -8,6 +8,7 @@ import {getKeyframeContextName} from './get-keyframe-context-name';
 import {useTimelineKeyframeTracksRef} from './TimelineKeyframeTracksContext';
 import {
 	getTimelineSelectionKey,
+	getTimelineSelectionInteraction,
 	useCurrentTimelineSelectionStateAsRef,
 	type useTimelineKeyframeSelection,
 } from './TimelineSelection';
@@ -30,10 +31,7 @@ export const useKeyframeCopyContextMenu = ({
 			}
 
 			if (!selected) {
-				onSelect({
-					shiftKey: event.shiftKey,
-					toggleKey: event.metaKey || event.ctrlKey,
-				});
+				onSelect(getTimelineSelectionInteraction(event));
 			}
 
 			const {selectedItems} = currentSelection.current.getSnapshot();

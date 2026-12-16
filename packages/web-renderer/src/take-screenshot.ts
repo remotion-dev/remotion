@@ -2,14 +2,13 @@ import type {LogLevel} from 'remotion';
 import {HtmlInCanvas, Internals} from 'remotion';
 import {compose} from './compose';
 import {splitAtTopLevel} from './drawing/background-image-rect';
-import {
-	canApplyCssTransforms,
-	is2dMatrix,
-} from './drawing/calculate-transforms';
+import {is2dMatrix} from './drawing/calculate-transforms';
 import {parseBoxShadow} from './drawing/draw-box-shadow';
 import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
+import {canApplyCssTransforms} from './drawing/has-transform';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
 import {containsUrlMaskImage} from './drawing/mask-image';
+import {needsSolidFillSurface, solidFillSurfaces} from './drawing/opacity';
 import {isHiddenInComposition} from './drawing/process-node';
 import type {HtmlInCanvasContext} from './html-in-canvas';
 import {
@@ -877,6 +876,7 @@ export const createLayer = async ({
 		} else {
 			try {
 				const offCtx = await drawWithHtmlInCanvas({
+					scale,
 					htmlInCanvasContext,
 					element,
 					scaledWidth,
@@ -910,7 +910,13 @@ export const createLayer = async ({
 	}
 
 	const canvas = new OffscreenCanvas(scaledWidth, scaledHeight);
-	const context = canvas.getContext('2d', {alpha: transparent});
+	const willReadFrequently =
+		!onlyBackgroundClipText && !onlyRoot && needsSolidFillSurface(element);
+	const context = canvas.getContext('2d', {
+		alpha: transparent,
+		willReadFrequently,
+	});
+	if (willReadFrequently) solidFillSurfaces.add(canvas);
 
 	if (!context) {
 		throw new Error('Could not get context');

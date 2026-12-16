@@ -22,7 +22,7 @@ import {
   type EditorController,
   type EditorKeyframe,
   type SequenceNodePathInfo,
-  type TimelineTrackData,
+  type EditorLayer,
 } from '@remotion/sdk';
 import {
   applyCodemodChanges,
@@ -32,7 +32,7 @@ import {
 import type {CanUpdateSequencePropStatus, InteractivitySchema} from 'remotion';
 declare const controller: EditorController;
 declare const nodePathInfo: SequenceNodePathInfo;
-declare const track: TimelineTrackData;
+declare const track: EditorLayer;
 declare const schema: InteractivitySchema;
 declare const propStatus: CanUpdateSequencePropStatus;
 declare const selectedKeyframe: EditorKeyframe;
@@ -55,7 +55,11 @@ export const setKeyframeOpacity = async (value: number) => {
 
   const optimisticValue = getEditorKeyframeChangeOptimisticValue({propStatus, change});
   if (optimisticValue !== null) {
-    controller.optimisticValues.set(change.nodePathInfo, change.key, optimisticValue);
+    controller.optimisticValues.set({
+      nodePathInfo: change.nodePathInfo,
+      key: change.key,
+      value: optimisticValue,
+    });
   }
 
   try {
@@ -85,7 +89,7 @@ The `SequenceNodePathInfo` of the sequence, from a track or a selection item. It
 
 ### track
 
-The `TimelineTrackData` of the sequence from [`controller.timeline`](/docs/sdk/create-editor-controller#timeline). Its `keyframeDisplayOffset` and `keyframePlaybackRate` convert the composition frame to the frame clock of the interpolation.
+The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Its `keyframeDisplayOffset` and `keyframePlaybackRate` convert the composition frame to the frame clock of the interpolation.
 
 ### schema
 

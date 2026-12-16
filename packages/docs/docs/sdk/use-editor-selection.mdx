@@ -41,7 +41,7 @@ A readonly array of `EditorSelectionItem` values. An item has a `type` discrimin
 
 The `EditorSelectionItem` used as the starting point for a subsequent Shift selection, or `null` when there is no anchor.
 
-The controller's `select()` method accepts `shiftKey`, `toggleKey`, and the ordered selectable items. See [`createEditorController()`](/docs/sdk/create-editor-controller#select).
+The controller's `select()` method accepts an object with `item`, `mode` (`'replace'`, `'range'` or `'toggle'`) and `allSelectableItems`. See [`createEditorController()`](/docs/sdk/create-editor-controller#select).
 
 ## Compatibility
 

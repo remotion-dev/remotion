@@ -291,10 +291,7 @@ export const EasingInspector: React.FC<{
           type="button"
           className="text-muted-foreground hover:text-foreground flex items-center gap-1 self-start text-[11px]"
           onClick={() =>
-            actions.selectLayer(prop.layer, {
-              shiftKey: false,
-              toggleKey: false,
-            })
+            actions.selectLayer(prop.layer, { mode: "replace" })
           }
         >
           <ChevronLeftIcon className="size-3" />

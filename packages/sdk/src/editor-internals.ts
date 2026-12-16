@@ -59,12 +59,14 @@ export {getConnectedCompositions} from './get-connected-compositions';
 export {getParentSequencePlaybackRate} from './get-sequence-visible-range';
 export type {TimelineLoopDisplay} from './get-timeline-sequence-sort-key';
 export {
+	getEditorSequenceSplitEligibility,
 	isCascadingSequence,
 	isSeriesSequence,
 	isTimelineSequenceDurationDraggable,
 	isTimelineSequenceLeftEdgeDraggable,
 	isTransitionSeriesSequence,
 } from './sequence-actions';
+export type {EditorSequenceSplitEligibility} from './sequence-actions';
 export {
 	EMPTY_CANVAS_SELECTION,
 	getEditorSelectionAfterInteraction,

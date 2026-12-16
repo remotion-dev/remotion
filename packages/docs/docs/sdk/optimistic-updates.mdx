@@ -20,15 +20,15 @@ In both cases, clear the value once the changed code is mounted.
 
 ```tsx twoslash title="opacity-slider.tsx"
 // @moduleResolution: bundler
-import type {TimelineTrackData} from '@remotion/sdk';
-declare const saveOpacity: (track: TimelineTrackData, value: number) => Promise<void>;
+import type {EditorLayer} from '@remotion/sdk';
+declare const saveOpacity: (track: EditorLayer, value: number) => Promise<void>;
 // ---cut---
 import type {EditorController} from '@remotion/sdk';
 import React from 'react';
 
 export const OpacitySlider: React.FC<{
   controller: EditorController;
-  track: TimelineTrackData;
+  track: EditorLayer;
 }> = ({controller, track}) => {
   const {nodePathInfo} = track;
   if (!nodePathInfo) {
@@ -43,9 +43,13 @@ export const OpacitySlider: React.FC<{
       step={0.01}
       // While the user drags: preview
       onChange={(e) => {
-        controller.optimisticValues.set(nodePathInfo, 'style.opacity', {
-          type: 'static',
-          value: Number(e.currentTarget.value),
+        controller.optimisticValues.set({
+          nodePathInfo,
+          key: 'style.opacity',
+          value: {
+            type: 'static',
+            value: Number(e.currentTarget.value),
+          },
         });
       }}
       // When the user releases: save, then clear

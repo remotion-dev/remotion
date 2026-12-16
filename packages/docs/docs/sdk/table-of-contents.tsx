@@ -18,6 +18,10 @@ export const TableOfContents: React.FC = () => {
 					<strong>useEditorController()</strong>
 					<div>Create a stable controller in a React component</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/connect-editor-controller">
+					<strong>connectEditorController()</strong>
+					<div>Sync the controller with a preview in another document</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/create-editor-selection-controller">
 					<strong>createEditorSelectionController()</strong>
 					<div>Create a standalone selection store</div>

@@ -20,7 +20,7 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 ## Showing the effects of a layer
 
-Every entry of [`controller.timeline`](/docs/sdk/create-editor-controller#timeline) has the effects of its layer:
+Every entry of [`controller.layers`](/docs/sdk/create-editor-controller#layers) has the effects of its layer:
 
 | Field                                | Contents                                                 |
 | ------------------------------------ | -------------------------------------------------------- |
@@ -29,10 +29,10 @@ Every entry of [`controller.timeline`](/docs/sdk/create-editor-controller#timeli
 
 ```tsx twoslash title="effects-list.tsx"
 // @moduleResolution: bundler
-import type {TimelineTrackData} from '@remotion/sdk';
+import type {EditorLayer} from '@remotion/sdk';
 import React from 'react';
 // ---cut---
-export const EffectsList: React.FC<{track: TimelineTrackData}> = ({track}) => {
+export const EffectsList: React.FC<{track: EditorLayer}> = ({track}) => {
   const {effects, effectRuntimeValues} = track.sequence;
 
   return (
@@ -59,8 +59,8 @@ The `schema` of an effect has the same shape as the schema of a layer, so the fi
 ```ts twoslash title="add-blur.ts"
 // @moduleResolution: bundler
 import type {CodemodProject} from '@remotion/codemods';
-import type {TimelineTrackData} from '@remotion/sdk';
-declare const track: TimelineTrackData;
+import type {EditorLayer} from '@remotion/sdk';
+declare const track: EditorLayer;
 declare const getProject: () => CodemodProject;
 declare const commit: (project: CodemodProject) => Promise<void>;
 // ---cut---
@@ -106,8 +106,8 @@ These codemods address an effect by its layer and its position in the `effects` 
 ```ts twoslash title="update-radius.ts"
 // @moduleResolution: bundler
 import type {CodemodProject} from '@remotion/codemods';
-import type {TimelineTrackData} from '@remotion/sdk';
-declare const track: TimelineTrackData;
+import type {EditorLayer} from '@remotion/sdk';
+declare const track: EditorLayer;
 declare const project: CodemodProject;
 // ---cut---
 import {updateEffectProps} from '@remotion/codemods';

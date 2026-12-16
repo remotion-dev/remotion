@@ -36,7 +36,7 @@ import {
   useEditorSelection,
   useEditorSequenceHover,
   type EditorSelectionItem,
-  type TimelineTrackData,
+  type EditorLayer,
 } from '@remotion/sdk';
 import {useSyncExternalStore} from 'react';
 import {Video} from './Video';
@@ -47,7 +47,7 @@ const Layer = ({
   items,
   selectedKeys,
 }: {
-  track: TimelineTrackData;
+  track: EditorLayer;
   controller: ReturnType<typeof useEditorController>;
   items: EditorSelectionItem[];
   selectedKeys: Set<string>;
@@ -55,22 +55,25 @@ const Layer = ({
   const nodePathInfo = getEditorSequenceNodePathInfo(track);
   const item: EditorSelectionItem = {type: 'sequence', nodePathInfo};
   const key = getEditorSelectionItemKey(item);
-  const {hovered, onPointerEnter, onPointerLeave} = useEditorSequenceHover(
-    controller.hover,
+  const {hovered, onPointerEnter, onPointerLeave} = useEditorSequenceHover({
+    controller: controller.hover,
     nodePathInfo,
-    'timeline',
-  );
+    source: 'timeline',
+  });
 
   return (
     <button
       aria-pressed={selectedKeys.has(key)}
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
-      onClick={(event) => controller.selection.select(
-        item,
-        {shiftKey: event.shiftKey, toggleKey: event.metaKey || event.ctrlKey},
-        items,
-      )}
+      onClick={(event) => {
+        const mode = event.shiftKey
+          ? 'range'
+          : event.metaKey || event.ctrlKey
+            ? 'toggle'
+            : 'replace';
+        controller.selection.select({item, mode, allSelectableItems: items});
+      }}
     >
       {hovered ? '● ' : ''}{track.sequence.displayName ?? track.sequence.type}
     </button>
@@ -80,9 +83,9 @@ const Layer = ({
 export const Editor = () => {
   const controller = useEditorController();
   const tracks = useSyncExternalStore(
-    controller.timeline.subscribe,
-    controller.timeline.getSnapshot,
-    controller.timeline.getSnapshot,
+    controller.layers.subscribe,
+    controller.layers.getSnapshot,
+    controller.layers.getSnapshot,
   );
   const selection = useEditorSelection(controller.selection);
   const items: EditorSelectionItem[] = tracks.map((track) => ({

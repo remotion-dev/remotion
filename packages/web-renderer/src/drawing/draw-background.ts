@@ -4,7 +4,21 @@ import {createLayer} from '../take-screenshot';
 import {getBlendMode} from './calculate-transforms';
 import {getBackgroundFill, isColorTransparent} from './get-background-fill';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
+import {preserves3d} from './isolation';
 import {parseUrlFunction} from './mask-image';
+
+const hasPreserve3dParent = (element: Element) => {
+	for (
+		let parent = element.parentElement;
+		parent;
+		parent = parent.parentElement
+	) {
+		const style = getComputedStyle(parent);
+		if (style.display !== 'contents') return preserves3d(parent, style);
+	}
+
+	return false;
+};
 
 export const drawBackground = async ({
 	hasCssTransform,
@@ -225,15 +239,33 @@ export const drawBackground = async ({
 	}
 
 	if (backgroundColor && !isColorTransparent(backgroundColor)) {
-		const previous = contextToDraw.fillStyle;
-		contextToDraw.fillStyle = backgroundColor;
-		contextToDraw.fillRect(
-			boundingRect.left - offsetLeft,
-			boundingRect.top - offsetTop,
-			boundingRect.width,
-			boundingRect.height,
-		);
-		contextToDraw.fillStyle = previous;
+		const x = boundingRect.left - offsetLeft;
+		const y = boundingRect.top - offsetTop;
+		if (
+			backgroundImage === 'none' &&
+			contextToDraw === context &&
+			backgroundColor.startsWith('rgba(') &&
+			hasPreserve3dParent(element)
+		) {
+			// Composited planes blend premultiplied pixels. A direct fill rounds
+			// translucent channels differently when layers overlap.
+			const ctx = internalState.getBackgroundPixel();
+			ctx.clearRect(0, 0, 1, 1);
+			ctx.fillStyle = backgroundColor;
+			ctx.fillRect(0, 0, 1, 1);
+			contextToDraw.drawImage(
+				ctx.canvas,
+				x,
+				y,
+				boundingRect.width,
+				boundingRect.height,
+			);
+		} else {
+			const previous = contextToDraw.fillStyle;
+			contextToDraw.fillStyle = backgroundColor;
+			contextToDraw.fillRect(x, y, boundingRect.width, boundingRect.height);
+			contextToDraw.fillStyle = previous;
+		}
 	}
 
 	const backgroundFill = await getBackgroundFill({

@@ -16,9 +16,9 @@ _Experimental API_: This package is not stable. Its public API may change withou
 
 ```tsx twoslash title="KeyframeRow.tsx"
 // @moduleResolution: bundler
-import {getEditorKeyframes, type TimelineTrackData} from '@remotion/sdk';
+import {getEditorKeyframes, type EditorLayer} from '@remotion/sdk';
 import type {CanUpdateSequencePropStatus} from 'remotion';
-declare const track: TimelineTrackData;
+declare const track: EditorLayer;
 declare const propStatus: CanUpdateSequencePropStatus;
 declare const pixelsPerFrame: number;
 // ---cut---
@@ -47,7 +47,7 @@ An object with the following properties:
 
 ### track
 
-The `TimelineTrackData` of the sequence from [`controller.timeline`](/docs/sdk/create-editor-controller#timeline). Only `keyframeDisplayOffset` and `keyframePlaybackRate` are read.
+The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Only `keyframeDisplayOffset` and `keyframePlaybackRate` are read.
 
 ### propStatus
 

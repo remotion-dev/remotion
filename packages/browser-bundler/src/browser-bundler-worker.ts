@@ -85,14 +85,11 @@ self.addEventListener(
 								[hotEntry]: `
 globalThis[${JSON.stringify(browserBundleHmrBridgeName)}].setHotRuntime({
   check: () => module.hot.check(false),
-  apply: () => module.hot.apply(),
+  apply: (options) => module.hot.apply(options),
   getHash: () => __webpack_hash__,
   status: () => module.hot.status(),
 });
 require(${JSON.stringify(entryPoint)});
-module.hot.accept(${JSON.stringify(entryPoint)}, () => {
-  require(${JSON.stringify(entryPoint)});
-});
 `,
 							}
 						: {},

@@ -4,9 +4,9 @@ title: Layers
 crumb: SDK
 ---
 
-[`controller.timeline`](/docs/sdk/create-editor-controller#timeline) reports the layers of the composition as a flat, ordered list. An application builds its layer list or timeline from it: it decides which layers to show, how to arrange them, and which actions each layer offers.
+[`controller.layers`](/docs/sdk/create-editor-controller#layers) reports the layers of the composition as a flat, ordered list. An application builds its layer list or timeline from it: it decides which layers to show, how to arrange them, and which actions each layer offers.
 
-One entry of the list has the type `TimelineTrackData`. Despite the name, it is one layer and not a row of a timeline. The code examples on this page call it `track`.
+One entry of the list has the type `EditorLayer`. The code examples on this page call an entry `track`, matching the parameter names of the SDK helpers.
 
 :::warning
 
@@ -25,7 +25,7 @@ The list also contains layers that are hidden with `showInTimeline={false}` and 
 import type {EditorController} from '@remotion/sdk';
 declare const controller: EditorController;
 // ---cut---
-const layers = controller.timeline.getSnapshot().filter((track) => {
+const layers = controller.layers.getSnapshot().filter((track) => {
   return track.sequence.showInTimeline && track.sequence.duration > 0;
 });
 ```
@@ -70,8 +70,8 @@ Do not use `track.sequence.id` as a key. It belongs to the mounted element and c
 
 ```ts twoslash title="layer-key.ts"
 // @moduleResolution: bundler
-import type {TimelineTrackData} from '@remotion/sdk';
-declare const track: TimelineTrackData;
+import type {EditorLayer} from '@remotion/sdk';
+declare const track: EditorLayer;
 // ---cut---
 import {getEditorSelectionItemKey, getEditorSequenceNodePathInfo} from '@remotion/sdk';
 
@@ -87,18 +87,18 @@ Several layers can come from one JSX element, for example from a `.map()` loop. 
 
 ## Which actions a layer allows
 
-[`getEditorSequenceActions()`](/docs/sdk/get-editor-sequence-actions) reports whether a layer can be moved in time, trimmed, duplicated, deleted and reordered.
+[`getEditorSequenceActions()`](/docs/sdk/get-editor-sequence-actions) reports whether a layer can be moved in time, trimmed, duplicated, deleted, reordered and split.
 
 ```ts twoslash title="layer-actions.ts"
 // @moduleResolution: bundler
 import type {CanUpdateSequencePropSource} from 'remotion';
-import type {TimelineTrackData} from '@remotion/sdk';
-declare const track: TimelineTrackData;
+import type {EditorLayer} from '@remotion/sdk';
+declare const track: EditorLayer;
 declare const propStatuses: Record<string, CanUpdateSequencePropSource> | null;
 // ---cut---
 import {getEditorSequenceActions} from '@remotion/sdk';
 
-const {canMove, canTrimStart, canTrimEnd} = getEditorSequenceActions({track, propStatuses});
+const {canMove, canTrimStart, canTrimEnd, canSplit} = getEditorSequenceActions({track, propStatuses});
 ```
 
 Other conditions are read from the track:
@@ -128,7 +128,7 @@ Moving a layer in time is not a reorder. It changes the `from` prop, see [Turnin
 
 ## See also
 
-- [`controller.timeline`](/docs/sdk/create-editor-controller#timeline)
+- [`controller.layers`](/docs/sdk/create-editor-controller#layers)
 - [Source mapping](/docs/sdk/source-mapping)
 - [Selection and pointer events](/docs/sdk/pointer-events-and-selection)
 - [Turning changes into code](/docs/sdk/applying-changes)

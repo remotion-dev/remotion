@@ -2,7 +2,7 @@ import {parseEditorTranslate, serializeEditorTranslate} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo} from 'react';
 import {Internals, type CanUpdateSequencePropStatus} from 'remotion';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
 import {AlignBottomIcon} from '../../icons/align-bottom';
 import {AlignCenterHorizontalIcon} from '../../icons/align-center-horizontal';
@@ -76,7 +76,7 @@ const AlignmentButton: React.FC<{
 };
 
 const AlignmentControlsUnmemoized: React.FC<{
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 }> = ({track}) => {
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const {propStatuses} = useContext(Internals.VisualModePropStatusesContext);
@@ -220,7 +220,9 @@ const AlignmentControlsUnmemoized: React.FC<{
 				scale,
 			});
 
-			const newValue = serializeEditorTranslate([newX, newY, currentZ]);
+			const newValue = serializeEditorTranslate({
+				translate: [newX, newY, currentZ],
+			});
 
 			const undoLabels = {
 				left: 'Align left',
