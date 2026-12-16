@@ -396,8 +396,8 @@ test('exports speed and pitch callbacks through a loop and a partial render', as
 		fps: 30,
 		frameRange: [3, 42],
 	});
-	// The final block ends at 45 and needs two frames of audio lookahead.
-	expect(sampled).toEqual(Array.from({length: 47}, (_, frame) => frame));
+	// The second block stops at the end of the 60-frame composition.
+	expect(sampled).toEqual(Array.from({length: 60}, (_, frame) => frame));
 	for (const [start, end, frequency] of [
 		[0.1, 0.3, 330],
 		[0.5, 0.8, 440],
@@ -443,6 +443,41 @@ test('a single exported frame contains both sides of a fractional parent loop', 
 			expect(after).toBe(0);
 		}
 	}
+});
+
+test('keeps the pitch of a one-frame clip with one analysis window', async () => {
+	const src = makeToneWav();
+	// 1600 output samples at 0.64× give exactly 1024 samples to search.
+	const {audio, sampleRate} = await renderRamp({
+		component: () => (
+			<Sequence durationInFrames={1}>
+				<Audio src={src} playbackRate={() => 0.64} preservePitch />
+			</Sequence>
+		),
+		fps: 30,
+		frameRange: [0, 0],
+	});
+	expect(amplitudeAt(audio, sampleRate, [0, 1 / 30], 440)).toBeGreaterThan(
+		0.25,
+	);
+});
+
+test('preserves a stereo tone on a very slow partial speed ramp', async () => {
+	const src = makeToneWav();
+	const sampled: number[] = [];
+	const rate = (frame: number) => {
+		sampled.push(frame);
+		return 0.01 + frame / 10_000;
+	};
+
+	const {audio, sampleRate} = await renderRamp({
+		component: () => <Audio src={src} playbackRate={rate} preservePitch />,
+		fps: 30,
+		frameRange: [3, 11],
+	});
+	expect(amplitudeAt(audio, sampleRate, [0, 0.3], 440)).toBeGreaterThan(0.25);
+	// The cut needs one second of context and two frames of lookahead.
+	expect(sampled).toEqual(Array.from({length: 32}, (_, frame) => frame));
 });
 
 test('preserves a steady tone through a steep continuous speed ramp', async () => {

@@ -183,7 +183,7 @@ export class StreamingPitchShifter {
 	private readonly resampler: PitchResampler;
 	private hopSize: number;
 	private windowSize: number;
-	private searchRadius: number;
+	private readonly searchRadius: number;
 	private readonly input: PlanarAudio;
 	private output: PlanarAudio;
 	private outputLength = 0;
@@ -272,12 +272,13 @@ export class StreamingPitchShifter {
 				}
 
 				// Minimize squared distance between normalized waveforms and
-				// penalize displacement in window lengths. A match a few periods
-				// away can otherwise shift a pitch change earlier or later.
+				// penalize displacement relative to the search range. A match
+				// a few periods away can otherwise shift a pitch change in time.
 				const correlation =
 					dotProduct /
 					(Math.sqrt(previousEnergy * candidateEnergy) || Number.EPSILON);
-				const displacement = (candidate - expectedPosition) / this.windowSize;
+				const displacement =
+					(candidate - expectedPosition) / (2 * this.searchRadius);
 				const distance = 2 - 2 * correlation + displacement ** 2;
 				if (distance < bestDistance) {
 					bestDistance = distance;
@@ -437,11 +438,11 @@ export class StreamingPitchShifter {
 			);
 		}
 
-		if (!this.initialized && available < this.windowSize) {
-			// Leave real samples available for the overlap search on short clips.
+		if (!this.initialized && available < this.windowSize + this.searchRadius) {
+			// A clip exactly one window long leaves only one possible match.
+			// Shorten the window but keep the search wide enough for low tones.
 			this.hopSize = Math.max(1, Math.floor(available / 4));
 			this.windowSize = this.hopSize * 2;
-			this.searchRadius = this.hopSize;
 		}
 
 		this.process(true);

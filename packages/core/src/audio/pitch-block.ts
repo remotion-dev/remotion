@@ -9,7 +9,9 @@ import {
 const PITCH_CROSSFADE_SECONDS = 0.01;
 
 const getPitchBlock = (frame: number, fps: number) => {
-	const size = Math.ceil(fps / 2);
+	// Even at 0.01×, a second gives the overlap search 480 source samples
+	// at 48 kHz when preserving pitch.
+	const size = Math.ceil(fps);
 	const start = Math.floor(frame / size) * size;
 	const end = start + size;
 	return {start, end, through: end + Math.ceil(fps * 0.05)};
