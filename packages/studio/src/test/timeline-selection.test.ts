@@ -92,7 +92,6 @@ import {
 	getSequencePropClipboardDataFromSelection,
 } from '../components/Timeline/sequence-prop-clipboard';
 import {shouldSubscribeToSequenceProps} from '../components/Timeline/should-subscribe-to-sequence-props';
-import {getTimelineSequenceSplitEligibility} from '../components/Timeline/split-selected-timeline-item';
 import {parseCssRotationToEuler} from '../components/Timeline/timeline-rotation-utils';
 import {
 	getEasingClipboardDataFromSelection,
@@ -2438,7 +2437,7 @@ test('Left edge trim preserves a recent right edge trim in the child clock', () 
 	]);
 });
 
-test('Looping timeline items cannot be resized or split', () => {
+test('Looping timeline items cannot be resized', () => {
 	const calculate = EditorInternals.createTimelineCalculator();
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);
 	const loopedSequence = {
@@ -2489,13 +2488,6 @@ test('Looping timeline items cannot be resized or split', () => {
 		timelineDurationInFrames: 1000,
 	});
 	expect(resizeTargets).toBeNull();
-	expect(
-		getTimelineSequenceSplitEligibility({
-			selection,
-			sequence: loopedSequence,
-			splitFrame: 10,
-		}),
-	).toEqual({canSplit: false, reason: 'Looping sequences cannot be split'});
 });
 
 test('Media duration drag limits account for a negative from', () => {

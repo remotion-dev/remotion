@@ -2,6 +2,7 @@ import {
 	calculateTransforms,
 	type TransformStyleCache,
 } from './drawing/calculate-transforms';
+import type {GroupFace} from './drawing/draw-perspective-fill';
 import {isColorTransparent} from './drawing/get-background-fill';
 import {supportsProjectedGroups} from './drawing/has-hard-image-edges';
 import {
@@ -41,6 +42,7 @@ export function skipToNextNonDescendant(
 }
 
 type Fragment = {
+	face: GroupFace | null;
 	projected: boolean;
 	node: Node;
 	ownBoxOnly: boolean;
@@ -217,6 +219,7 @@ export const createPaintOrderTraversal = ({
 		const preserve3d = is3dContext(element);
 		let polygon: number[][];
 		let projected: boolean;
+		let face: GroupFace | null = null;
 		{
 			using transforms = calculateTransforms({
 				element,
@@ -227,6 +230,22 @@ export const createPaintOrderTraversal = ({
 			const fill = isolatedElements.has(element)
 				? null
 				: getProjectedFill(element, transforms);
+			const style = transforms.computedStyle;
+			if (
+				fill?.in3DGroup &&
+				!preserve3d &&
+				style.backfaceVisibility === 'visible' &&
+				(visibility.has(element)
+					? visibility.get(element) === 'visible'
+					: !isHiddenInComposition(element, rootElement, style))
+			) {
+				face = {
+					matrix: fill.matrix,
+					dimensions: fill.dimensions,
+					color: style.backgroundColor,
+				};
+			}
+
 			const {left, top, right, bottom} =
 				fill?.dimensions ?? transforms.dimensions;
 			const matrix = fill?.matrix ?? transforms.totalMatrix;
@@ -251,6 +270,7 @@ export const createPaintOrderTraversal = ({
 		planes.push({
 			item: {
 				projected,
+				face,
 				node: element,
 				ownBoxOnly: preserve3d,
 				paintedBackdrop: false,
@@ -265,6 +285,7 @@ export const createPaintOrderTraversal = ({
 			} else {
 				planes.push({
 					item: {
+						face: null,
 						projected: false,
 						node: child,
 						ownBoxOnly: false,
@@ -279,6 +300,7 @@ export const createPaintOrderTraversal = ({
 
 	const contexts: {root: Node; planes: Plane<Fragment>[]; index: number}[] = [];
 	let enteredPlane: {
+		faces: GroupFace[] | null;
 		root: Node;
 		clip: ClipLine[];
 		paintedBackdrop: boolean;
@@ -288,6 +310,7 @@ export const createPaintOrderTraversal = ({
 		const plane = context.planes[context.index];
 		treeWalker.currentNode = plane.item.node;
 		enteredPlane = {
+			faces: null,
 			root: context.root,
 			clip: plane.clip,
 			paintedBackdrop: plane.item.paintedBackdrop,
@@ -364,6 +387,31 @@ export const createPaintOrderTraversal = ({
 			if (sorted.length > planes.length) markPaintedBackdrops(planes);
 			contexts.push({root: node, planes: sorted, index: 0});
 			enterPlane();
+			if (
+				sorted[0] === planes[0] &&
+				sorted.length === planes.length &&
+				sorted.length > 2 &&
+				rootStyle.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+				isPlainBox(node, rootStyle) &&
+				sorted.some(({polygon}) =>
+					polygon.some(
+						([x, y]) =>
+							x < parentRect.left ||
+							x > parentRect.right ||
+							y < parentRect.top ||
+							y > parentRect.bottom,
+					),
+				)
+			) {
+				const faces: GroupFace[] = [];
+				for (const {item, clip} of sorted.slice(1)) {
+					if (!item.face || clip.length || item.node.parentNode !== node)
+						return true;
+					faces.push(item.face);
+				}
+
+				if (enteredPlane) enteredPlane.faces = faces;
+			}
 		}
 
 		return true;

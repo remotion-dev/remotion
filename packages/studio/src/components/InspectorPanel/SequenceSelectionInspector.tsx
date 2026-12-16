@@ -1,4 +1,4 @@
-import {EditorInternals} from '@remotion/sdk';
+import {getEditorSequenceSplit} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo} from 'react';
 import {Internals} from 'remotion';
 import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
@@ -36,7 +36,7 @@ import {
 import {useIsSplittingSequence} from '../Timeline/pending-sequence-splits';
 import {
 	canSplitTimelineSequences,
-	getTimelineSequenceSplitEligibility,
+	sequenceSplitReasonTexts,
 	splitTimelineSequenceFromSource,
 } from '../Timeline/split-selected-timeline-item';
 import type {TimelineSelection} from '../Timeline/TimelineSelection';
@@ -81,44 +81,40 @@ const SplitSequenceQuickAction: React.FC<{
 			),
 		[propStatuses, selection],
 	);
-	const eligibility = useMemo(
+	const split = useMemo(
 		() =>
-			getTimelineSequenceSplitEligibility({
-				selection,
-				sequence: track.sequence,
-				splitFrame: timelinePosition,
-				propStatuses: sequencePropStatuses,
+			getEditorSequenceSplit({
+				track: {...track, nodePathInfo: selection.nodePathInfo},
+				propStatuses: sequencePropStatuses ?? null,
+				frame: timelinePosition,
 			}),
-		[selection, sequencePropStatuses, timelinePosition, track.sequence],
+		[selection, sequencePropStatuses, timelinePosition, track],
 	);
 	const canSplit =
 		!isSplitting &&
 		canSplitTimelineSequences() &&
 		sequencePropStatuses !== undefined &&
-		eligibility.canSplit;
+		split.canSplit;
 	const onSplit = useCallback(() => {
-		if (!canSplit || !eligibility.canSplit) {
+		if (!canSplit || !split.canSplit) {
 			return;
 		}
 
 		splitTimelineSequenceFromSource({
-			nodePathInfo: eligibility.nodePathInfo,
+			nodePathInfo: selection.nodePathInfo,
 			expectedDuration: timelinePosition - track.sequence.from,
-			splitFrame: EditorInternals.getTimelineParentFrame({
-				track,
-				frame: timelinePosition,
-			}),
+			splitFrame: split.sourceFrame,
 		}).catch(() => undefined);
-	}, [canSplit, eligibility, timelinePosition, track]);
+	}, [canSplit, selection, split, timelinePosition, track]);
 	const disabledReason = isSplitting
 		? 'Splitting…'
 		: !canSplitTimelineSequences()
 			? 'Studio source editing is unavailable'
 			: sequencePropStatuses === undefined
 				? 'Waiting for sequence prop status'
-				: eligibility.canSplit
+				: split.canSplit
 					? undefined
-					: eligibility.reason;
+					: sequenceSplitReasonTexts[split.reason];
 
 	return (
 		<InspectorQuickAction

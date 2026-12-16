@@ -3,6 +3,7 @@ import type {InternalState} from '../internal-state';
 import {parseBorderRadius, setBorderRadius} from './border-radius';
 import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
 import {getInsetRect, parseClipPath, setClipPath} from './clip-path';
+import {drawBackdropBlur} from './draw-backdrop-filter';
 import {drawBackground} from './draw-background';
 import {drawBorder} from './draw-border';
 import {drawBorderRadius} from './draw-box-shadow';
@@ -10,6 +11,7 @@ import {drawOutline} from './draw-outline';
 import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
 import {setOverflowHidden} from './overflow';
+import {canRoundBackdrop} from './round-backdrop';
 import {drawRoundedFill} from './rounded-fill';
 import {setTransform} from './transform';
 
@@ -52,6 +54,43 @@ export const drawElement = async ({
 		}
 
 		return {cleanupAfterChildren: null};
+	}
+
+	let blurred = false;
+	const radius = parseFloat(computedStyle.borderRadius) * scale;
+	if (
+		!hidden &&
+		computedStyle.backdropFilter?.startsWith('blur(') &&
+		context.filter === 'none' &&
+		computedStyle.opacity === '1' &&
+		computedStyle.clipPath === 'none' &&
+		(computedStyle.borderRadius === '0px' ||
+			(/Chrome\/|Chromium\//.test(
+				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+			) &&
+				canRoundBackdrop(computedStyle, radius))) &&
+		computedStyle.filter === 'none' &&
+		computedStyle.mixBlendMode === 'normal' &&
+		totalMatrix.is2D &&
+		totalMatrix.a === 1 &&
+		totalMatrix.d === 1 &&
+		totalMatrix.b === 0 &&
+		totalMatrix.c === 0 &&
+		context.globalAlpha === 1 &&
+		context.globalCompositeOperation === 'source-over'
+	) {
+		blurred = await drawBackdropBlur({
+			radius,
+			tint: computedStyle.backgroundColor,
+			context,
+			ownerDocument: element.ownerDocument,
+			filter: computedStyle.backdropFilter,
+			left: (rect.x + totalMatrix.e) * scale,
+			top: (rect.y + totalMatrix.f) * scale,
+			width: rect.width * scale,
+			height: rect.height * scale,
+			scale,
+		});
 	}
 
 	const {backgroundImage, backgroundColor, backgroundClip} = computedStyle;
@@ -135,11 +174,12 @@ export const drawElement = async ({
 		});
 
 		await drawBackground({
+			blurred,
 			hasCssTransform,
 			backgroundImage,
 			context,
 			rect: fillRect ?? rect,
-			backgroundColor,
+			backgroundColor: blurred && radius > 0 ? 'transparent' : backgroundColor,
 			backgroundClip,
 			element,
 			logLevel,

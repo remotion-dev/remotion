@@ -1,5 +1,5 @@
 import type {InternalState} from '../internal-state';
-import type {MaskImageInfo} from './mask-image';
+import {applyMaskComposite, type MaskImageInfo} from './mask-image';
 import {createNativeMaskSvg} from './native-mask-svg';
 import {getRasterImageDataUrl} from './raster-image-loader';
 import {appendMaskResources} from './svg-mask-resources';
@@ -41,7 +41,7 @@ export const createCssMask = async ({
 			return `url("${src}")`;
 		}),
 	);
-	const {svg, target} = createNativeMaskSvg({
+	const {svg, target, white} = createNativeMaskSvg({
 		ownerDocument: document,
 		maskRect,
 		precomposeRect,
@@ -55,8 +55,17 @@ export const createCssMask = async ({
 		resources,
 		internalState.rasterImageLoaderState,
 	);
+	// The white child fills the padding box. Paint the border separately
+	// so the child never extends past the right or bottom edge.
+	Object.assign(white.style, {width: '100%', height: '100%'});
 	Object.assign(target.style, maskImageInfo.style, {
+		// The target is measured at the border box. Preserve its inner boxes
+		// for mask-origin and mask-clip, including children of inset clips.
+		boxSizing: 'border-box',
+		borderStyle: 'solid',
+		borderColor: 'white',
 		maskImage: images.join(', '),
 	});
+	applyMaskComposite(target, maskImageInfo.composite);
 	return turnSvgIntoDrawable(svg, resources, null);
 };

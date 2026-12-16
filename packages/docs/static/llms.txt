@@ -7,7 +7,8 @@ This is a guide to the main documentation topics. Fetch the linked Markdown page
 ## Getting started
 
 - [Creating a new project](https://www.remotion.dev/docs/index.md)
-- [The core idea](https://www.remotion.dev/docs/idea.md)
+- [Basics](https://www.remotion.dev/docs/basics.md)
+- [Compositions](https://www.remotion.dev/docs/compositions.md)
 - [API overview](https://www.remotion.dev/docs/api.md)
 
 ## Creating videos
@@ -73,4 +74,3 @@ This is a guide to the main documentation topics. Fetch the linked Markdown page
 - [Agent Skills](https://www.remotion.dev/docs/agents/skills.md)
 - [Plugins](https://www.remotion.dev/docs/agents/plugins.md)
 - [WebMCP](https://www.remotion.dev/docs/agents/webmcp.md)
-- [Skills over MCP](https://www.remotion.dev/docs/agents/skills-over-mcp.md)
