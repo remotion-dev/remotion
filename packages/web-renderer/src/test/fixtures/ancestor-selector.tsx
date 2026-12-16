@@ -9,6 +9,9 @@ const AncestorSelector = () => {
 					.measured-card { width: 130px; height: 90px; background: #242424; }
 					.measured-card[style] { width: 48px; background: #b51a31; }
 					.measured-label { width: 120px; height: 64px; background: #169564; }
+					.measured-label[style*="scale:"],
+					.measured-label[style*="rotate:"],
+					.measured-label[style*="translate:"],
 					.measured-label[style*="transition"],
 					.measured-label[style*="mask-image"] { width: 48px; background: #b51a31; }
 				`}</style>

@@ -224,16 +224,20 @@ const snapshotTransformStyle = (
 	};
 };
 
-const makeTransformResetter = (
+const resetTransforms = (
 	element: HTMLElement | SVGElement,
+	{scale, rotate, translate}: TransformStyle,
 	motionPath: boolean,
 ) => {
-	const properties = ['transform', 'scale', 'rotate', 'translate'];
+	const {style} = element;
+	const properties = ['transform'];
+	if (scale !== 'none') properties.push('scale');
+	if (rotate !== 'none') properties.push('rotate');
+	if (translate !== 'none') properties.push('translate');
 	if (motionPath) {
 		// Pending var() substitutions in the offset shorthand have no serialized longhand.
 		properties.push(
-			element.style.getPropertyValue('offset') &&
-				!element.style.getPropertyValue('offset-path')
+			style.getPropertyValue('offset') && !style.getPropertyValue('offset-path')
 				? 'offset'
 				: 'offset-path',
 		);
@@ -241,38 +245,33 @@ const makeTransformResetter = (
 
 	const originals = properties.map((property) => ({
 		property,
-		value: element.style.getPropertyValue(property),
-		priority: element.style.getPropertyPriority(property),
+		value: style.getPropertyValue(property),
+		priority: style.getPropertyPriority(property),
 	}));
 
-	return (hasApplicableTransformCssValue: boolean, translate: string) => {
-		if (hasApplicableTransformCssValue) {
-			element.style.setProperty(
-				'transform',
-				element instanceof HTMLElement ? 'translateX(0px)' : 'none',
-				'important',
-			);
-			element.style.setProperty('scale', 'none', 'important');
-			element.style.setProperty('rotate', 'none', 'important');
-			if (motionPath)
-				element.style.setProperty('offset-path', 'none', 'important');
-			element.style.setProperty(
-				'translate',
-				splitAtTopLevel(translate.trim(), ' ')
-					.filter(Boolean)
-					.slice(0, 2)
-					.join(' '),
-				'important',
-			);
-		}
+	style.setProperty(
+		'transform',
+		element instanceof HTMLElement ? 'translateX(0px)' : 'none',
+		'important',
+	);
+	if (scale !== 'none') style.setProperty('scale', 'none', 'important');
+	if (rotate !== 'none') style.setProperty('rotate', 'none', 'important');
+	if (motionPath) style.setProperty('offset-path', 'none', 'important');
+	if (translate !== 'none') {
+		style.setProperty(
+			'translate',
+			splitAtTopLevel(translate.trim(), ' ')
+				.filter(Boolean)
+				.slice(0, 2)
+				.join(' '),
+			'important',
+		);
+	}
 
-		return () => {
-			if (hasApplicableTransformCssValue) {
-				for (const {property, value, priority} of originals) {
-					element.style.setProperty(property, value, priority);
-				}
-			}
-		};
+	return () => {
+		for (const {property, value, priority} of originals) {
+			style.setProperty(property, value, priority);
+		}
 	};
 };
 
@@ -703,10 +702,6 @@ export const calculateTransforms = ({
 				toReset.push(() => animation.cancel());
 			}
 
-			const resetTransforms = makeTransformResetter(
-				parent,
-				motionPath && !pathOverride,
-			);
 			const {scale, rotate} = transformStyle;
 			const additionalMatrices: DOMMatrix[] = [];
 
@@ -746,10 +741,11 @@ export const calculateTransforms = ({
 
 			additionalMatrices.push(matrix);
 
-			const cleanup = resetTransforms(
-				hasApplicableTransformCssValue,
-				transformStyle.translate,
-			);
+			if (hasApplicableTransformCssValue) {
+				toReset.push(
+					resetTransforms(parent, transformStyle, motionPath && !pathOverride),
+				);
+			}
 
 			transforms.push({
 				element: parent,
@@ -766,7 +762,6 @@ export const calculateTransforms = ({
 				boundingClientRect: null,
 				matrices: additionalMatrices,
 			});
-			toReset.push(cleanup);
 		}
 
 		const parentRef = parent;
