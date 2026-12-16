@@ -1,6 +1,6 @@
 import {
   areEditorSequenceNodesJsxSiblings,
-  getEditorSelectionItemKey,
+  findEditorLayers,
   getEditorSequenceReorderSelection,
   getEditorSequenceSplit,
   type EditorSelectionInteraction,
@@ -147,15 +147,12 @@ export const createLayerActions = (core: ActionCore) => {
                 .selectedItems ?? [],
           })
         : [];
-      const nodesToMove = selectedNodePathInfos.map((info) => {
-        const layer = ref.current.layers.find(
-          (candidate) =>
-            getEditorSelectionItemKey(candidate.selectionItem) ===
-            getEditorSelectionItemKey({
-              type: "sequence",
-              nodePathInfo: info,
-            }),
-        );
+      const selectedLayers = findEditorLayers({
+        layers: ref.current.layers,
+        nodePathInfos: selectedNodePathInfos,
+      });
+      const nodesToMove = selectedNodePathInfos.map((info, index) => {
+        const layer = selectedLayers[index];
         return layer?.source &&
           info.numberOfSequencesWithThisNodePath === 1 &&
           areEditorSequenceNodesJsxSiblings({
