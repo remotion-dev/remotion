@@ -59,19 +59,13 @@ export {getConnectedCompositions} from './get-connected-compositions';
 export {getParentSequencePlaybackRate} from './get-sequence-visible-range';
 export type {TimelineLoopDisplay} from './get-timeline-sequence-sort-key';
 export {
-	getEditorSequenceSplitEligibility,
-	getSequenceSourceSplitFrame,
 	isCascadingSequence,
 	isSeriesSequence,
 	isTimelineSequenceDurationDraggable,
 	isTimelineSequenceLeftEdgeDraggable,
 	isTransitionSeriesSequence,
 } from './sequence-actions';
-export type {EditorSequenceSplitEligibility} from './sequence-actions';
-export {
-	getTimelineSequenceSplitEligibility,
-	prepareSelectedSplits,
-} from './sequence-split';
+export {prepareSelectedSplits} from './sequence-split';
 export {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 export {
 	EMPTY_CANVAS_SELECTION,

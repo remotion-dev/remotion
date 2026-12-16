@@ -1,5 +1,5 @@
 import {beforeEach, expect, test} from 'bun:test';
-import {EditorInternals} from '@remotion/sdk';
+import {EditorInternals, getEditorSequenceSplit} from '@remotion/sdk';
 import type {RefObject} from 'react';
 import {
 	Internals,
@@ -2391,10 +2391,15 @@ test('Looping timeline items cannot be resized or split', () => {
 	});
 	expect(resizeTargets).toBeNull();
 	expect(
-		EditorInternals.getTimelineSequenceSplitEligibility({
-			selection,
-			sequence: loopedSequence,
-			splitFrame: 10,
+		getEditorSequenceSplit({
+			track: {
+				sequence: loopedSequence,
+				nodePathInfo,
+				keyframeDisplayOffset: 0,
+				keyframePlaybackRate: 1,
+			},
+			propStatuses: {},
+			frame: 10,
 		}),
 	).toEqual({canSplit: false, reason: 'Looping sequences cannot be split'});
 });

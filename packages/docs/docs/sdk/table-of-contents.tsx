@@ -58,6 +58,10 @@ export const TableOfContents: React.FC = () => {
 					<strong>getEditorSequenceActions()</strong>
 					<div>Find out which actions a layer allows</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/get-editor-sequence-split">
+					<strong>getEditorSequenceSplit()</strong>
+					<div>Check if and where a layer can be split at a frame</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-sequence-reorder-selection">
 					<strong>getEditorSequenceReorderSelection()</strong>
 					<div>Choose the sequence group when a drag starts</div>

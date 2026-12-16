@@ -86,6 +86,8 @@ Whether the JSX element of the layer can be moved among its siblings. `false` if
 
 Whether the layer can be split in its source code with [`splitSequences()`](/docs/codemods/split-sequences). `false` for a [`<Track>`](/docs/track), for a layer inside a [`<Series>`](/docs/series) or [`<TransitionSeries>`](/docs/transitions/transitionseries), for a looped layer, if several layers come from the same JSX element, if the timing props are not static values, or if the layer does not expose the timing traits that can be split. If `splitFrame` is passed and the layer is otherwise splittable, it also has to be an integer strictly inside the layer.
 
+[`getEditorSequenceSplit()`](/docs/sdk/get-editor-sequence-split) returns the reason why a layer cannot be split at a frame, and the frame to pass to `splitSequences()`.
+
 The function does not stop [`splitSequences()`](/docs/codemods/split-sequences) from throwing for a split that is not possible in the source code, such as a dynamic `playbackRate` that was not included in `propStatuses`.
 
 ## Compatibility
@@ -97,5 +99,6 @@ The function does not stop [`splitSequences()`](/docs/codemods/split-sequences) 
 - [Layers](/docs/sdk/layers)
 - [Moving and trimming layers](/docs/sdk/moving-and-trimming)
 - [`getEditorSequenceReorderSelection()`](/docs/sdk/get-editor-sequence-reorder-selection)
+- [`getEditorSequenceSplit()`](/docs/sdk/get-editor-sequence-split)
 - [`splitSequences()`](/docs/codemods/split-sequences)
 - [`getNodeProps()`](/docs/codemods/get-node-props)

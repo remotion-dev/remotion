@@ -101,6 +101,8 @@ The [SDK overview](/docs/sdk/api) contains a complete layer list with this handl
 | Moving keyframes                    | [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag) takes a list of keyframes.                                                                             |
 | Duplicating, splitting and deleting | [`duplicateNodes()`](/docs/codemods/duplicate-nodes), [`splitSequences()`](/docs/codemods/split-sequences) and [`deleteNodes()`](/docs/codemods/delete-nodes) take a list. |
 
+[Splitting layers](/docs/sdk/layers#splitting-layers) shows how to leave out the selected layers that cannot be split at the playhead.
+
 ## Keeping the selection after an edit
 
 An edit can change the node path of a layer. Pass the remappings of the codemod to [`queueSequenceNodePathRemappings()`](/docs/sdk/create-editor-controller#queuesequencenodepathremappings). Selected items then follow their layer, and items whose layer was removed leave the selection.

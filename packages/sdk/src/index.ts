@@ -55,6 +55,8 @@ export {
 } from './sequence-reorder';
 export {getEditorSequenceActions} from './sequence-actions';
 export type {EditorSequenceActions} from './sequence-actions';
+export {getEditorSequenceSplit} from './sequence-split';
+export type {EditorSequenceSplit} from './sequence-split';
 export {areEditorSequenceNodesJsxSiblings} from './sequence-jsx-siblings';
 export {getEditorSequenceTimingLimits} from './sequence-timing-limits';
 export type {EditorSequenceTimingLimits} from './sequence-timing-limits';

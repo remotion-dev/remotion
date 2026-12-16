@@ -1,5 +1,5 @@
 import type {
-	CanUpdateSequencePropStatus,
+	CanUpdateSequencePropSource,
 	PropStatuses,
 	TSequence,
 } from 'remotion';
@@ -9,61 +9,42 @@ import type {
 	SequenceNodePathInfo,
 	EditorLayer,
 } from './get-timeline-sequence-sort-key';
+import {getKeyframeSourceFrame} from './keyframe-frames';
 import type {EditorSelectionItem} from './selection';
-import {
-	getEditorSequenceSplitEligibility,
-	getSequenceSourceSplitFrame,
-} from './sequence-actions';
+import {getEditorSequenceSplitEligibility} from './sequence-actions';
 
-export type SplitTimelineSequenceEligibility =
+export type EditorSequenceSplit =
 	| {
-			canSplit: true;
-			nodePathInfo: SequenceNodePathInfo;
+			readonly canSplit: true;
+			/** The frame to split at in the source, as `splitSequences()` expects. */
+			readonly sourceFrame: number;
 	  }
 	| {
-			canSplit: false;
-			reason: string;
+			readonly canSplit: false;
+			readonly reason: string;
 	  };
 
-type SplitPropStatuses = Partial<
-	Record<
-		'from' | 'durationInFrames' | 'trimBefore' | 'playbackRate',
-		CanUpdateSequencePropStatus
-	>
->;
-
-export const getTimelineSequenceSplitEligibility = ({
-	selection,
-	sequence,
-	splitFrame,
+/** Whether a layer can be split at a composition frame, and where in its source. */
+export const getEditorSequenceSplit = ({
+	track,
 	propStatuses,
+	frame,
 }: {
-	selection: EditorSelectionItem;
-	sequence: TSequence | null;
-	splitFrame: number;
-	propStatuses?: SplitPropStatuses;
-}): SplitTimelineSequenceEligibility => {
-	if (selection.type !== 'sequence') {
-		return {
-			canSplit: false,
-			reason: 'Select one sequence to split',
-		};
-	}
-
-	if (!sequence) {
-		return {
-			canSplit: false,
-			reason: 'Could not find selected sequence',
-		};
-	}
-
+	readonly track: {
+		readonly sequence: TSequence;
+		readonly nodePathInfo: SequenceNodePathInfo | null;
+		readonly keyframeDisplayOffset: number;
+		readonly keyframePlaybackRate: number;
+	};
+	readonly propStatuses: Readonly<
+		Record<string, CanUpdateSequencePropSource>
+	> | null;
+	readonly frame: number;
+}): EditorSequenceSplit => {
 	const eligibility = getEditorSequenceSplitEligibility({
-		track: {
-			sequence,
-			nodePathInfo: selection.nodePathInfo,
-		},
-		propStatuses: propStatuses ?? {},
-		splitFrame,
+		track,
+		propStatuses,
+		splitFrame: frame,
 	});
 	if (!eligibility.canSplit) {
 		return eligibility;
@@ -71,7 +52,12 @@ export const getTimelineSequenceSplitEligibility = ({
 
 	return {
 		canSplit: true,
-		nodePathInfo: selection.nodePathInfo,
+		sourceFrame: getKeyframeSourceFrame({
+			displayFrame: frame,
+			keyframeDisplayOffset: track.keyframeDisplayOffset,
+			keyframePlaybackRate: track.keyframePlaybackRate,
+			propStatus: null,
+		}),
 	};
 };
 
@@ -95,47 +81,43 @@ export const prepareSelectedSplits = (
 	const skipped: {nodePathInfo: SequenceNodePathInfo; reason: string}[] = [];
 	for (const selection of selections) {
 		if (selection.type !== 'sequence') continue;
-		const track = findTrackForNodePathInfo({
-			tracks,
-			nodePathInfo: selection.nodePathInfo,
-		});
+		const {nodePathInfo} = selection;
+		const track = findTrackForNodePathInfo({tracks, nodePathInfo});
 		const sequencePropStatuses = propStatuses
 			? Internals.getPropStatusesCtx(
 					propStatuses,
-					selection.nodePathInfo.sequenceSubscriptionKey,
+					nodePathInfo.sequenceSubscriptionKey,
 				)
 			: undefined;
 		if (requirePropStatuses && sequencePropStatuses === undefined) {
 			skipped.push({
-				nodePathInfo: selection.nodePathInfo,
+				nodePathInfo,
 				reason: 'Waiting for sequence prop status',
 			});
 			continue;
 		}
 
-		const eligibility = getTimelineSequenceSplitEligibility({
-			selection,
-			sequence: track?.sequence ?? null,
-			splitFrame,
-			propStatuses: sequencePropStatuses,
+		if (!track) {
+			skipped.push({
+				nodePathInfo,
+				reason: 'Could not find selected sequence',
+			});
+			continue;
+		}
+
+		const split = getEditorSequenceSplit({
+			track: {...track, nodePathInfo},
+			propStatuses: sequencePropStatuses ?? {},
+			frame: splitFrame,
 		});
-		if (eligibility.canSplit && track) {
+		if (split.canSplit) {
 			eligible.push({
-				nodePathInfo: eligibility.nodePathInfo,
-				splitFrame: getSequenceSourceSplitFrame({
-					timelineFrame: splitFrame,
-					keyframeDisplayOffset: track.keyframeDisplayOffset,
-					keyframePlaybackRate: track.keyframePlaybackRate,
-				}),
+				nodePathInfo,
+				splitFrame: split.sourceFrame,
 				expectedDuration: splitFrame - track.sequence.from,
 			});
 		} else {
-			skipped.push({
-				nodePathInfo: selection.nodePathInfo,
-				reason: eligibility.canSplit
-					? 'Could not find selected sequence'
-					: eligibility.reason,
-			});
+			skipped.push({nodePathInfo, reason: split.reason});
 		}
 	}
 

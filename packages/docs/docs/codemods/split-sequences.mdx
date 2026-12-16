@@ -50,6 +50,8 @@ The node reference of a Remotion sequence, interactive element, or supported tim
 
 The frame at which to split, in the same parent timeline coordinate system as the node's `from` prop. It must be finite and strictly inside the sequence. Fractional frames are supported.
 
+In an editor built with [`@remotion/sdk`](/docs/sdk/api), [`getEditorSequenceSplit()`](/docs/sdk/get-editor-sequence-split) converts a frame of the composition to this frame.
+
 #### videoConfig?
 
 The composition's `width`, `height`, `fps`, and `durationInFrames`. Supply these to interpret supported timing expressions using [`useVideoConfig()`](/docs/use-video-config). By default, those runtime values are unknown.
@@ -83,3 +85,4 @@ Throws when the target cannot be resolved, the requested edit is unsupported, or
 - [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/codemods/src/split-sequences.ts)
 - [`@remotion/codemods`](/docs/codemods)
 - [`getNodes()`](/docs/codemods/get-nodes)
+- [`getEditorSequenceSplit()`](/docs/sdk/get-editor-sequence-split)
