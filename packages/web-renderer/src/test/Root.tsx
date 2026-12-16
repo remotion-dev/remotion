@@ -170,6 +170,7 @@ import {
 	objectPosition,
 	objectPositionMath,
 	portraitCanvasFit,
+	reducedVideoCanvas,
 	layeredCanvasFit,
 } from './fixtures/object-position';
 import {offlineRecovery} from './fixtures/offline-recovery';
@@ -435,6 +436,7 @@ export const Root: React.FC = () => {
 			<Composition {...objectPosition} />
 			<Composition {...objectPositionMath} />
 			<Composition {...portraitCanvasFit} />
+			<Composition {...reducedVideoCanvas} />
 			<Composition {...layeredCanvasFit} />
 			<Composition {...replacedElementPixelated} />
 			<Composition {...replacedSamplerPixelated} />

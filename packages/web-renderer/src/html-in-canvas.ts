@@ -212,13 +212,13 @@ export const drawWithHtmlInCanvas = async ({
 		layoutCanvas.height = scaledHeight;
 	}
 
-	using _canvases =
-		!signal?.aborted &&
-		/Chrom(?:e|ium)\/15[89]\./.test(
-			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-		)
-			? prepareFittedCanvases(element, scale ?? 1)
-			: null;
+	// Chrome 158/159 also need position corrections for authored canvases.
+	const legacyFit = /Chrom(?:e|ium)\/15[89]\./.test(
+		element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+	);
+	using _canvases = signal?.aborted
+		? null
+		: prepareFittedCanvases(element, scale ?? 1, legacyFit ? 'all' : 'video');
 	await waitForPaint(
 		htmlInCanvasContext,
 		signal,

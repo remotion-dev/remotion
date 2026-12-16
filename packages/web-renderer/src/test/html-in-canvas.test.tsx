@@ -28,7 +28,10 @@ import {
 	htmlInCanvasResize,
 	htmlInCanvasResizeFrames,
 } from './fixtures/html-in-canvas-resize';
-import {portraitCanvasFit} from './fixtures/object-position';
+import {
+	portraitCanvasFit,
+	reducedVideoCanvas,
+} from './fixtures/object-position';
 import {
 	sceneAColor,
 	sceneBColor,
@@ -903,18 +906,67 @@ test('scales and releases the HTML-in-canvas backing store across setup and tear
 	}
 });
 
-test.for([0, 1])(
-	'captures fitted portrait canvases through native paint at frame %i',
-	async (frame, t) => {
+// Browser screenshots of the same fixture at deviceScaleFactor 0.5.
+// CSS object-fit: none still needs filtering when the export scale shrinks.
+test.for([
+	{frame: 3, url: new URL('./fixtures/video-none-3.png', import.meta.url)},
+	{frame: 4, url: new URL('./fixtures/video-none-4.png', import.meta.url)},
+])(
+	'downsamples cropped video with object-fit none on frame $frame',
+	async ({url, frame}, t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const reference = await (await fetch(url)).blob();
+		const call = vi.spyOn(
+			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+				drawElementImage: () => void;
+			},
+			'drawElementImage',
+		);
+		t.onTestFinished(() => {
+			call.mockRestore();
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition: reducedVideoCanvas,
+				scale: 0.5,
+				frame,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: true,
+			})
+		).blob({format: 'png'});
+		expect(call).toHaveBeenCalledOnce();
+		expect(call.mock.results[0].type).toBe('return');
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test.for(
+	[portraitCanvasFit, reducedVideoCanvas].flatMap((composition) =>
+		Array.from({length: composition.durationInFrames}, (_, frame) => ({
+			composition,
+			frame,
+		})),
+	),
+)(
+	'captures $composition.id through native paint at frame $frame',
+	async ({composition, frame}, t) => {
 		if (
 			!supportsNativeHtmlInCanvas() ||
-			!/Chrom(?:e|ium)\/15[89]\./.test(navigator.userAgent)
+			(composition === portraitCanvasFit &&
+				!/Chrom(?:e|ium)\/15[89]\./.test(navigator.userAgent))
 		) {
 			t.skip();
 			return;
 		}
 
-		const reference = await captureNativeReference(portraitCanvasFit, frame, {
+		const reference = await captureNativeReference(composition, frame, {
 			omitBackground: false,
 		});
 		const call = vi.spyOn(
@@ -928,7 +980,7 @@ test.for([0, 1])(
 		});
 		const actual = await (
 			await renderStillOnWeb({
-				composition: portraitCanvasFit,
+				composition,
 				frame,
 				licenseKey: 'free-license',
 				inputProps: {},
@@ -1048,7 +1100,7 @@ test('leaves authored drawable canvases and their nested fitted children intact'
 	document.body.appendChild(root);
 	t.onTestFinished(() => root.remove());
 	{
-		using _capture = prepareFittedCanvases(root, 1);
+		using _capture = prepareFittedCanvases(root, 1, 'all');
 		expect(root.firstChild).toBe(outer);
 		expect(outer.firstChild).toBe(child);
 		expect(root.children[1]).toBe(layout);
@@ -1057,6 +1109,167 @@ test('leaves authored drawable canvases and their nested fitted children intact'
 
 	expect(root.lastChild).toBe(leaf);
 });
+
+test('only replaces an intrinsic crop during reduced video capture', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:fixed;inset:0';
+	const source = document.createElement('canvas');
+	source.style.cssText =
+		'display:block;width:200px;height:100px;object-fit:none';
+	root.appendChild(source);
+	document.body.appendChild(root);
+	t.onTestFinished(() => root.remove());
+	const getContext = vi.spyOn(source, 'getContext');
+	t.onTestFinished(() => {
+		getContext.mockRestore();
+	});
+	{
+		using _capture = prepareFittedCanvases(root, 0.5, 'all');
+		expect(root.firstChild).toBe(source);
+		expect(getContext).not.toHaveBeenCalled();
+	}
+
+	source.className = Internals.OBJECTFIT_CONTAIN_CLASS_NAME;
+	{
+		using _capture = prepareFittedCanvases(root, 1, 'all');
+		expect(root.firstChild).toBe(source);
+	}
+
+	let proxy: HTMLCanvasElement;
+	{
+		using _capture = prepareFittedCanvases(root, 0.5, 'video');
+		proxy = root.querySelector('canvas')!;
+		expect(proxy).not.toBe(source);
+		expect([proxy.width, proxy.height]).toEqual([100, 50]);
+	}
+
+	expect(root.firstChild).toBe(source);
+	expect([source.width, source.height]).toEqual([300, 150]);
+	expect([proxy.width, proxy.height]).toEqual([0, 0]);
+});
+
+test('downsamples intrinsic-size video below positioned overlays at half scale', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:fixed;inset:0';
+	const title = document.createElement('div');
+	title.style.cssText = 'position:absolute;inset:0;background:white';
+	const video = document.createElement('canvas');
+	video.className = Internals.OBJECTFIT_CONTAIN_CLASS_NAME;
+	video.style.cssText = 'display:block;width:300px;height:150px';
+	root.append(title, video);
+	document.body.appendChild(root);
+	t.onTestFinished(() => root.remove());
+	{
+		using _capture = prepareFittedCanvases(root, 0.5, 'video');
+		const proxy = root.querySelector('canvas')!;
+		expect(proxy.width).toBe(150);
+		expect(proxy.height).toBe(75);
+		expect(getComputedStyle(proxy).translate).toBe('none');
+	}
+
+	expect(root.lastChild).toBe(video);
+});
+
+const makeVideoRow = () => {
+	const row = document.createElement('div');
+	row.style.cssText = 'position:fixed;inset:0;width:400px';
+	const video = document.createElement('canvas');
+	video.className = Internals.OBJECTFIT_CONTAIN_CLASS_NAME;
+	video.style.cssText = 'display:block;width:150px;height:75px';
+	row.append(video);
+	document.body.append(row);
+	return {row, video};
+};
+
+for (const depth of [0, 1, 2])
+	test(`video fitting preserves fractional flex growth through ${depth} display contents wrappers`, (t) => {
+		const {row, video} = makeVideoRow();
+		t.onTestFinished(() => row.remove());
+		row.style.display = 'flex';
+		const sibling = document.createElement('div');
+		let parent = row;
+		for (let level = 0; level < depth; level++) {
+			const wrapper = document.createElement('div');
+			wrapper.style.display = 'contents';
+			parent.append(wrapper);
+			parent = wrapper;
+		}
+
+		parent.append(sibling);
+		for (const item of [video, sibling])
+			item.style.cssText =
+				'width:100px;min-width:0;height:75px;flex:0.25 1 100px';
+		expect(sibling.getBoundingClientRect().width).toBe(150);
+		expect(() => prepareFittedCanvases(row, 1, 'video')).toThrow(
+			'Fitting a canvas changed the capture layout',
+		);
+		expect(row.firstChild).toBe(video);
+		expect(sibling.getBoundingClientRect().width).toBe(150);
+	});
+
+test('video fitting positions a retained off-origin animated canvas and restores its style', (t) => {
+	const {row, video} = makeVideoRow();
+	t.onTestFinished(() => row.remove());
+	Object.assign(video.style, {
+		position: 'absolute',
+		left: '100px',
+		objectFit: 'contain',
+	});
+	const animation = video.animate(
+		[{backgroundColor: 'black'}, {backgroundColor: 'white'}],
+		1000,
+	);
+	animation.pause();
+	animation.currentTime = 500;
+	const before = getComputedStyle(video).backgroundColor;
+	{
+		using _capture = prepareFittedCanvases(row, 1, 'video');
+		expect(row.firstChild).toBe(video);
+		expect(video.style.translate).toBe('0px');
+		expect(video.style.getPropertyPriority('translate')).toBe('important');
+		expect(getComputedStyle(video).backgroundColor).toBe(before);
+	}
+
+	expect(video.style.translate).toBe('');
+	expect(video.getAnimations()).toContain(animation);
+});
+
+test('video fitting preserves a paused opacity animation', (t) => {
+	const {row, video} = makeVideoRow();
+	t.onTestFinished(() => row.remove());
+	const animation = video.animate([{opacity: 0}, {opacity: 1}], 1000);
+	animation.pause();
+	animation.currentTime = 500;
+	{
+		using _capture = prepareFittedCanvases(row, 1, 'video');
+		expect(getComputedStyle(row.querySelector('canvas')!).opacity).toBe('0.5');
+		expect(row.firstChild).toBe(video);
+	}
+
+	expect(video.getAnimations()).toContain(animation);
+});
+
+for (const [parentZoom, zoom] of [
+	[1, 2],
+	[2, 1],
+	[1.25, 1.6],
+	[1, 1.5],
+])
+	test(`video fitting preserves detail at parent zoom ${parentZoom} and canvas zoom ${zoom}`, (t) => {
+		const {row, video} = makeVideoRow();
+		t.onTestFinished(() => row.remove());
+		row.style.zoom = String(parentZoom);
+		video.style.zoom = String(zoom);
+		{
+			using _capture = prepareFittedCanvases(row, 1, 'video');
+			const fitted = row.querySelector('canvas')!;
+			expect(fitted.width).toBe(Math.ceil(150 * parentZoom * zoom));
+			expect(fitted.height).toBe(Math.ceil(75 * parentZoom * zoom));
+			if (parentZoom * zoom === 2) expect(fitted).toBe(video);
+		}
+
+		expect(row.firstChild).toBe(video);
+	});
 
 test('fitting preserves flex shrink and sibling positions during capture', (t) => {
 	const row = document.createElement('div');
@@ -1070,7 +1283,7 @@ test('fitting preserves flex shrink and sibling positions during capture', (t) =
 	document.body.appendChild(row);
 	t.onTestFinished(() => row.remove());
 	{
-		using _retained = prepareFittedCanvases(row, 1);
+		using _retained = prepareFittedCanvases(row, 1, 'all');
 		expect(row.firstChild).toBe(source);
 		expect(sibling.getBoundingClientRect().width).toBe(100);
 	}
@@ -1078,7 +1291,7 @@ test('fitting preserves flex shrink and sibling positions during capture', (t) =
 	source.style.objectPosition = '0.25px 0px';
 	const before = sibling.getBoundingClientRect();
 	expect(before.width).toBe(100);
-	using _capture = prepareFittedCanvases(row, 1);
+	using _capture = prepareFittedCanvases(row, 1, 'all');
 	expect(row.firstChild).not.toBe(source);
 	expect(sibling.getBoundingClientRect().toJSON()).toEqual(before.toJSON());
 });
@@ -1097,7 +1310,7 @@ test('snaps fitted pixels before fractional translations on the canvas and its p
 	document.body.appendChild(root);
 	t.onTestFinished(() => root.remove());
 	const capture = () => {
-		using _capture = prepareFittedCanvases(root, 1);
+		using _capture = prepareFittedCanvases(root, 1, 'all');
 		return root.querySelector('canvas')!.toDataURL();
 	};
 
@@ -1223,13 +1436,13 @@ test('restores the original canvas before falling back on intrinsic reflow', (t)
 	t.onTestFinished(() => root.remove());
 	expect(parent.getBoundingClientRect().width).toBe(90);
 	{
-		using _retained = prepareFittedCanvases(root, 1);
+		using _retained = prepareFittedCanvases(root, 1, 'all');
 		expect(parent.firstChild).toBe(canvas);
 		expect(parent.getBoundingClientRect().width).toBe(90);
 	}
 
 	canvas.style.objectPosition = '0px 0.25px';
-	expect(() => prepareFittedCanvases(root, 1)).toThrow(
+	expect(() => prepareFittedCanvases(root, 1, 'all')).toThrow(
 		'Fitting a canvas changed the capture layout',
 	);
 	expect(parent.firstChild).toBe(canvas);
@@ -1404,7 +1617,7 @@ test.for([
 		t.onTestFinished(() => {
 			clone.mockRestore();
 		});
-		expect(() => prepareFittedCanvases(root, scale)).toThrow(
+		expect(() => prepareFittedCanvases(root, scale, 'all')).toThrow(
 			'Fitted canvas exceeds the capture size limit',
 		);
 		expect(clone).not.toHaveBeenCalled();
@@ -1550,7 +1763,7 @@ test('keeps a hard edge when enlarging pixelated content in an aligned box', (t)
 	document.body.appendChild(root);
 	t.onTestFinished(() => root.remove());
 	{
-		using _capture = prepareFittedCanvases(root, 1);
+		using _capture = prepareFittedCanvases(root, 1, 'all');
 		const fitted = root.querySelector('canvas')!;
 		expect(fitted).not.toBe(canvas);
 		expect(
