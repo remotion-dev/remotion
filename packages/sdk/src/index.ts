@@ -7,7 +7,9 @@ export {createEditorController, useEditorController} from './editor-controller';
 export type {
 	EditorController,
 	EditorOptimisticValuesController,
+	EditorOptimisticValuesSetOptions,
 } from './editor-controller';
+export type {EditorOptimisticValue} from './optimistic-value';
 export {connectEditorController} from './connect-editor-controller';
 export type {
 	EditorControllerConnection,
@@ -19,7 +21,11 @@ export {
 	useEditorHover,
 	useEditorSequenceHover,
 } from './hover';
-export type {EditorHover, EditorHoverController} from './hover';
+export type {
+	EditorHover,
+	EditorHoverController,
+	EditorSequenceHoverOptions,
+} from './hover';
 export {getEditorMarkers} from './markers';
 export type {EditorMarker} from './markers';
 export {
@@ -37,8 +43,10 @@ export {
 } from './selection';
 export type {
 	EditorSelectionController,
-	EditorSelectionItem,
 	EditorSelectionInteraction,
+	EditorSelectionItem,
+	EditorSelectionMode,
+	EditorSelectionSelectOptions,
 	EditorSelectionSnapshot,
 } from './selection';
 export {
@@ -106,10 +114,15 @@ export {
 export type {
 	ParsedTranslate,
 	ParsedTranslateWithUnits,
+	SerializeEditorTranslateOptions,
+	SerializeEditorTranslateWithUnitsOptions,
 	TranslateUnit,
 } from './translate-value';
 export {parseEditorRotation, serializeEditorRotation} from './rotation-value';
-export type {ParsedRotation} from './rotation-value';
+export type {
+	ParsedRotation,
+	SerializeEditorRotationOptions,
+} from './rotation-value';
 export {parseEditorScale, serializeEditorScale} from './scale-value';
 export type {ParsedScale} from './scale-value';
 export type {

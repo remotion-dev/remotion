@@ -84,7 +84,7 @@ The [`color`](/docs/marker#color) of the marker. If none is set, the default col
 
 The `EditorLayer` that the marker registered. Its `nodePathInfo` identifies the `<Marker>` in source code once [source identities are registered](/docs/sdk/create-editor-controller#setsequencenodepaths).
 
-To select a marker, pass `{type: 'marker', nodePathInfo}` to [`controller.selection.select()`](/docs/sdk/create-editor-controller#select).  
+To select a marker, pass an item `{type: 'marker', nodePathInfo}` as `item` to [`controller.selection.select()`](/docs/sdk/create-editor-controller#select) with mode `'replace'`.  
 To edit it, pass its file and node path to [`updateMarker()`](/docs/codemods/update-marker) or [`deleteMarkers()`](/docs/codemods/delete-markers).
 
 ## Markers in a layer list

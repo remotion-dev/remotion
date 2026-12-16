@@ -2,14 +2,12 @@ import {
 	canMoveKeyframesWithoutCollisions,
 	moveKeyframesInPropStatus,
 } from '@remotion/studio-shared';
-import type {
-	CanUpdateSequencePropStatusKeyframed,
-	DragOverrideValue,
-} from 'remotion';
+import type {CanUpdateSequencePropStatusKeyframed} from 'remotion';
 import {
 	getKeyframePlaybackRate,
 	resolveKeyframeSourceFrame,
 } from './keyframe-frames';
+import type {EditorOptimisticValue} from './optimistic-value';
 
 export type EditorKeyframeMove = {
 	readonly fromFrame: number;
@@ -138,7 +136,7 @@ export const getMovedEditorKeyframeOptimisticValue = ({
 }: {
 	readonly targets: readonly EditorKeyframeMoveTarget[];
 	readonly delta: number;
-}): DragOverrideValue => ({
+}): EditorOptimisticValue => ({
 	type: 'keyframed',
 	status: getMovedEditorKeyframeStatus({targets, delta}),
 });

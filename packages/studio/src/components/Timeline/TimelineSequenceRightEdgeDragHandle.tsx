@@ -71,6 +71,7 @@ import {
 import {type SaveSequencePropChange} from './save-sequence-prop';
 import {useTimelineKeyframeDragState} from './TimelineKeyframeDragState';
 import {
+	getTimelineSelectionInteraction,
 	getTimelineSequenceSelectionKey,
 	shouldSelectTimelineRowOnPointerDown,
 	TIMELINE_MARQUEE_ITEM_ATTR,
@@ -224,7 +225,7 @@ const getTimelineSequenceEdgeSelectionInteraction = ({
 		return null;
 	}
 
-	return {shiftKey, toggleKey: metaKey || ctrlKey};
+	return getTimelineSelectionInteraction({shiftKey, metaKey, ctrlKey});
 };
 
 const baseStyle: React.CSSProperties = {

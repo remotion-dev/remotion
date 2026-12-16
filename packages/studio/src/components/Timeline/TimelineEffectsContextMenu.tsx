@@ -22,7 +22,7 @@ export const TimelineEffectsContextMenu: React.FC<{
 }> = ({children, onSelect, validatedLocation}) => {
 	const {openInApps} = useOpenInMenuApps();
 	const getItems = useCallback((): ComboboxValue[] => {
-		onSelect?.({shiftKey: false, toggleKey: false});
+		onSelect?.({mode: 'replace'});
 
 		const contextForAgents = formatContextForAgents({
 			location: validatedLocation,

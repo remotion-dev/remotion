@@ -1,5 +1,4 @@
 import type {
-	DragOverrideValue,
 	OverrideIdToNodePaths,
 	RuntimeValueSnapshot,
 	TSequence,
@@ -9,6 +8,7 @@ import type {EditorController} from './editor-controller';
 import {getEditorControllerInternals} from './editor-controller';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import type {EditorHover} from './hover';
+import type {EditorOptimisticValue} from './optimistic-value';
 import {
 	getEditorSelectionItemKey,
 	type EditorSelectionItem,
@@ -65,7 +65,7 @@ type Command =
 			readonly name: 'set-optimistic-value';
 			readonly nodePathInfo: SequenceNodePathInfo;
 			readonly key: string;
-			readonly value: DragOverrideValue;
+			readonly value: EditorOptimisticValue;
 	  }
 	| {
 			readonly name: 'clear-optimistic-values';
@@ -558,11 +558,11 @@ export const connectEditorController = ({
 
 			const command = message as unknown as Command;
 			if (command.name === 'set-optimistic-value') {
-				controller.optimisticValues.set(
-					command.nodePathInfo,
-					command.key,
-					command.value,
-				);
+				controller.optimisticValues.set({
+					nodePathInfo: command.nodePathInfo,
+					key: command.key,
+					value: command.value,
+				});
 			} else if (command.name === 'clear-optimistic-values') {
 				controller.optimisticValues.clear(command.nodePathInfo);
 			} else if (command.name === 'queue-remappings') {
@@ -609,7 +609,7 @@ export const connectEditorController = ({
 		}
 
 		internals.setRemote({
-			setOptimisticValue: (nodePathInfo, key, value) =>
+			setOptimisticValue: ({nodePathInfo, key, value}) =>
 				send({
 					type: 'command',
 					name: 'set-optimistic-value',

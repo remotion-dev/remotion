@@ -1,14 +1,13 @@
 import React, {useCallback, useContext} from 'react';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
-import {BLACK_ALPHA_30, BLUE, LIGHT_TEXT, WHITE} from '../helpers/colors';
+import {BLACK_ALPHA_30, LIGHT_TEXT, WHITE} from '../helpers/colors';
 import {copyText} from '../helpers/copy-text';
 import {getCodexAnnotation} from '../helpers/get-codex-annotation';
 import {getSkillPrefix} from '../helpers/get-skill-prefix';
 import {requestCodexAnnotation} from '../helpers/request-codex-annotation';
 import {useCopyFeedback} from '../helpers/use-copy-feedback';
 import {CopyIcon} from '../icons/copy';
-import {SkillsIcon} from '../icons/skills';
 import {CodingAgentButton} from './CodingAgentButton';
 import type {RenderInlineAction} from './InlineAction';
 import {InlineAction} from './InlineAction';
@@ -16,6 +15,7 @@ import {ModalButton} from './ModalButton';
 import {ValidationMessage} from './NewComposition/ValidationMessage';
 import {showNotification} from './Notifications/NotificationCenter';
 import {useSettings} from './SettingsContext';
+import {SkillMention} from './SkillMention';
 import {SkillSettingsRow} from './SkillsSettings';
 import {useDownloadProject} from './use-download-project';
 
@@ -53,13 +53,6 @@ const code: React.CSSProperties = {
 
 const copyAction: React.CSSProperties = {flexShrink: 0};
 const copyIcon: React.CSSProperties = {flexShrink: 0, height: 12, width: 12};
-const skillsIcon: React.CSSProperties = {
-	display: 'inline-block',
-	height: 18,
-	marginRight: 6,
-	verticalAlign: 'middle',
-	width: 18,
-};
 const promptHeader: React.CSSProperties = {
 	alignItems: 'center',
 	display: 'flex',
@@ -177,7 +170,7 @@ export const AgentPrompt: React.FC<{
 							role="list"
 							style={skillRowContainer}
 						>
-							<SkillSettingsRow skill={skill} />
+							<SkillSettingsRow skill={skill} compact={false} />
 						</div>
 					) : (
 						<div style={commandField}>
@@ -221,18 +214,7 @@ export const AgentPrompt: React.FC<{
 				<pre style={code}>
 					{includeSkillName ? (
 						<>
-							<SkillsIcon color={BLUE} style={skillsIcon} aria-hidden />
-							<span
-								style={{
-									color: BLUE,
-									fontFamily: 'inherit',
-									fontSize: 'inherit',
-									fontWeight: 'inherit',
-									lineHeight: 'inherit',
-								}}
-							>
-								{skillName}
-							</span>{' '}
+							<SkillMention name={skillName} />{' '}
 						</>
 					) : null}
 					{promptInstruction}

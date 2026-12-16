@@ -79,7 +79,14 @@ export const useEditorShortcuts = ({
 
         if (lower === "d") {
           if (event.shiftKey) {
-            if (getSelectedNodes(host, layers, null).length > 0) {
+            if (
+              getSelectedNodes(
+                host,
+                layers,
+                "canSplit",
+                playback.getSnapshot().frame,
+              ).length > 0
+            ) {
               void actions.splitLayersAtPlayhead(
                 getSelectedLayers(host, layers),
               );
@@ -338,7 +345,10 @@ export const useEditorShortcuts = ({
   return handleKey;
 };
 
-const getSelectedLayers = (host: PreviewHost | null, layers: ResolvedLayer[]) => {
+const getSelectedLayers = (
+  host: PreviewHost | null,
+  layers: ResolvedLayer[],
+) => {
   if (!host) {
     return [];
   }
@@ -357,6 +367,7 @@ export const getSelectedNodes = (
   host: PreviewHost | null,
   layers: ResolvedLayer[],
   action: keyof EditorSequenceActions | null,
+  splitFrame: number | null = null,
 ) => {
   const nodes = new Map<string, ReturnType<typeof getNodeReference>>();
   for (const layer of getSelectedLayers(host, layers)) {
@@ -364,9 +375,11 @@ export const getSelectedNodes = (
     if (
       node &&
       (action === null ||
-        getEditorSequenceActions({ track: layer.track, propStatuses: null })[
-          action
-        ])
+        getEditorSequenceActions({
+          track: layer.track,
+          propStatuses: layer.timingPropStatuses,
+          splitFrame,
+        })[action])
     ) {
       nodes.set(JSON.stringify(node), node);
     }

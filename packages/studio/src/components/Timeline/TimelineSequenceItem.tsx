@@ -664,7 +664,11 @@ const TimelineSequenceItemInner: React.FC<{
 				dragData.parentId !== parentId ||
 				dragData.fileName !== validatedLocation.source ||
 				dragData.sourceNodePaths.some(
-					(source) => !areEditorSequenceNodesJsxSiblings(source, nodePath),
+					(source) =>
+						!areEditorSequenceNodesJsxSiblings({
+							source,
+							target: nodePath,
+						}),
 				)
 			) {
 				return {
@@ -1425,7 +1429,7 @@ const TimelineSequenceItemInner: React.FC<{
 			}
 
 			if (selectable && !selected) {
-				onSelect({shiftKey: false, toggleKey: false});
+				onSelect({mode: 'replace'});
 			}
 
 			if (selectedSequenceNodePathInfos !== null) {
