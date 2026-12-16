@@ -236,9 +236,11 @@ export const SequencePropsObserver = ({
 					overrideIdToNodePathMappingsRef.current,
 				)) {
 					if (normalizeSourceFileName(node.absolutePath, '') === file) {
+						// The watcher can report a change after React has already
+						// refreshed. Only React's refresh events can pause source reads.
 						refreshSequencePropsSubscription(overrideId, {
-							type: 'refresh-start',
-							mutationId: null,
+							type: 'source',
+							nodePath: null,
 						});
 					}
 				}

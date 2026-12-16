@@ -150,7 +150,11 @@ export const useSequencePropsSubscription = ({
 				}
 			}
 
-			setRefresh((previous) => ({...previous, preserveSource: false}));
+			setRefresh((previous) => ({
+				preserveSource: false,
+				refreshing: previous.refreshing,
+				sourceRevision: null,
+			}));
 			const nodePath = event.type === 'source' ? event.nodePath : null;
 			remappedSource.current = nodePath ? {nodePath, stack} : null;
 			setRefreshToken((token) => token + 1);
