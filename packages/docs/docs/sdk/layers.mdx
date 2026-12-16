@@ -334,7 +334,7 @@ export const addTrack = async (name: string) => {
 
 #### Moving a layer into a track
 
-To move a layer from outside a track or from another `<Track>` onto a destination `<Track>`, call [`reorderNodes()`](/docs/codemods/reorder-nodes) with `position: 'inside'`. The codemod wraps each moved element in a `<Sequence>` inside the destination `<Track>` using the supplied `timings`, which are expressed in the destination track's frame coordinates:
+To move a layer from outside a track or from another `<Track>` onto a destination `<Track>`, call [`reorderNodes()`](/docs/codemods/reorder-nodes) with `position: 'inside'`. The codemod wraps each moved element in a `<Sequence>` inside the destination `<Track>` using the supplied `timings`, where `from` is in the destination track's frame coordinates and `durationInFrames` and `trimBefore` are in the wrapper's child clock:
 
 ```ts twoslash title="move-to-track.ts"
 // @moduleResolution: bundler

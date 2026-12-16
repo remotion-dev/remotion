@@ -453,6 +453,8 @@ test('moveLayerIntoTrack preserves composition duration across playback rates', 
 		});
 		const targetTrack = makeLayer({
 			id: 'dest-track',
+			from: c.targetCascadedStart,
+			duration: 100,
 			cascadedStart: c.targetCascadedStart,
 			trimBefore: c.targetTrimBefore,
 			sequencePlaybackRate: c.targetTrackRate,
@@ -472,9 +474,22 @@ test('moveLayerIntoTrack preserves composition duration across playback rates', 
 		// Sequence.durationInFrames is in the wrapper's child clock; dividing by
 		// wrapper.playbackRate gives its length in the destination track clock,
 		// and dividing by targetTrackRate gives its visible composition duration.
-		const compositionDuration =
-			timing.durationInFrames / timing.playbackRate / c.targetTrackRate;
+		const parentDuration = timing.durationInFrames / timing.playbackRate;
+		const compositionStart =
+			c.targetCascadedStart +
+			(timing.from - c.targetTrimBefore) / c.targetTrackRate;
+		const compositionDuration = parentDuration / c.targetTrackRate;
+		const compositionEnd = compositionStart + compositionDuration;
+		const adjacentClipStart = c.targetFrom + c.clipDuration;
+		const trackEnd = targetTrack.sequence.from + targetTrack.sequence.duration;
+
+		expect(compositionStart).toBeCloseTo(c.targetFrom, 10);
+		expect(compositionStart).toBeGreaterThanOrEqual(targetTrack.sequence.from);
 		expect(compositionDuration).toBeCloseTo(c.clipDuration, 10);
+		expect(compositionEnd).toBeLessThanOrEqual(trackEnd);
+		// Scaling durationInFrames by targetTrackRate instead of sourceParentRate
+		// would double the wrapper's length for 1x -> 2x and overlap adjacent clips.
+		expect(compositionEnd).toBeCloseTo(adjacentClipStart, 10);
 		expect(timing.durationInFrames).toBeCloseTo(
 			c.clipDuration * c.sourceParentRate,
 			10,
