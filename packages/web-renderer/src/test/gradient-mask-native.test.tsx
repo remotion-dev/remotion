@@ -348,68 +348,90 @@ test('preserves mask box geometry on padded children inside inset clips', async 
 	expect((await countNativePixels(reference, actual)).mismatchedPixels).toBe(0);
 });
 
-test('keeps the conic background of a masked child inside a rounded inset', async (t) => {
-	if (!CSS.supports('-webkit-mask-composite', 'source-over')) {
-		t.skip();
-		return;
-	}
+test.for(['child', 'sibling'] as const)(
+	'keeps a conic background inside a rounded inset with a masked %s',
+	async (target, t) => {
+		if (!CSS.supports('-webkit-mask-composite', 'source-over')) {
+			t.skip();
+			return;
+		}
 
-	const fixture = {
-		component: () => (
-			<AbsoluteFill style={{clipPath: 'inset(2px round 4px)'}}>
-				<div
-					style={{
-						position: 'absolute',
-						inset: 8,
-						background: 'conic-gradient(red 0deg 180deg, blue 180deg)',
-						maskImage: 'linear-gradient(black, black)',
-						WebkitMaskComposite: 'source-over',
-					}}
-				/>
-			</AbsoluteFill>
-		),
-		id: 'inset-conic-mask',
-		width: 80,
-		height: 64,
-		fps: 30,
-		durationInFrames: 1,
-	};
-	const actual = await (
-		await renderStillOnWeb({
-			composition: fixture,
-			licenseKey: 'free-license',
-			frame: 0,
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		})
-	).blob({format: 'png'});
-	const native = await captureNativeReference(fixture);
-	if (t.task.file.projectName === 'webkit') {
-		// WebKit dithers even opaque conic stops in the DOM. Compare the
-		// footprint of painted pixels independently of color and opacity.
-		const coverage = async (blob: Blob) => {
-			const image = await createImageBitmap(blob);
-			try {
-				const ctx = new OffscreenCanvas(
-					fixture.width,
-					fixture.height,
-				).getContext('2d');
-				if (!ctx) throw new Error('Could not create coverage canvas');
-				ctx.drawImage(image, 0, 0);
-				const {data} = ctx.getImageData(0, 0, fixture.width, fixture.height);
-				return data
-					.filter((_, i) => i % 4 === 3)
-					.map((alpha) => Number(alpha !== 0));
-			} finally {
-				image.close();
-			}
+		const sibling = target === 'sibling';
+		const fixture = {
+			component: () => (
+				<AbsoluteFill style={{clipPath: 'inset(2px round 4px)'}}>
+					{sibling ? (
+						<div
+							style={{
+								position: 'absolute',
+								left: 8,
+								top: 8,
+								width: 64,
+								height: 48,
+								background: 'green',
+								maskImage:
+									'linear-gradient(90deg, black 75%, transparent 75%), linear-gradient(black 50%, transparent 50%), linear-gradient(90deg, transparent 25%, black 25%)',
+								WebkitMaskComposite: 'source-in, destination-out',
+							}}
+						/>
+					) : null}
+					<div
+						style={{
+							position: 'absolute',
+							inset: 8,
+							left: sibling ? 88 : 8,
+							background: 'conic-gradient(red 0deg 180deg, blue 180deg)',
+							maskImage: sibling ? undefined : 'linear-gradient(black, black)',
+							WebkitMaskComposite: sibling ? undefined : 'source-over',
+						}}
+					/>
+				</AbsoluteFill>
+			),
+			id: 'inset-conic-mask',
+			width: sibling ? 160 : 80,
+			height: 64,
+			fps: 30,
+			durationInFrames: 1,
 		};
+		const actual = await (
+			await renderStillOnWeb({
+				composition: fixture,
+				licenseKey: 'free-license',
+				frame: 0,
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		const native = await captureNativeReference(fixture);
+		if (t.task.file.projectName === 'webkit') {
+			// WebKit dithers even opaque conic stops in the DOM. Compare the
+			// footprint of painted pixels independently of color and opacity.
+			const coverage = async (blob: Blob) => {
+				const image = await createImageBitmap(blob);
+				try {
+					const ctx = new OffscreenCanvas(
+						fixture.width,
+						fixture.height,
+					).getContext('2d');
+					if (!ctx) throw new Error('Could not create coverage canvas');
+					ctx.drawImage(image, 0, 0);
+					const {data} = ctx.getImageData(0, 0, fixture.width, fixture.height);
+					return data
+						.filter((_, i) => i % 4 === 3)
+						.map((alpha) => Number(alpha !== 0));
+				} finally {
+					image.close();
+				}
+			};
 
-		const painted = await coverage(actual);
-		expect(painted.filter(Boolean)).toHaveLength(64 * 48);
-		expect(painted).toEqual(await coverage(native));
-		return;
-	}
+			const painted = await coverage(actual);
+			expect(
+				painted.filter((v, i) => v && i % fixture.width >= fixture.width - 80),
+			).toHaveLength(64 * 48);
+			expect(painted).toEqual(await coverage(native));
+			return;
+		}
 
-	expect((await countNativePixels(native, actual)).mismatchedPixels).toBe(0);
-});
+		expect((await countNativePixels(native, actual)).mismatchedPixels).toBe(0);
+	},
+);

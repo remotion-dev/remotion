@@ -42,6 +42,11 @@ export type InsetPaint = {
 	projected: boolean;
 };
 
+type InsetGroup = InsetPaint & {
+	hasLegacyMask: boolean;
+	hasBackgroundImage: boolean;
+};
+
 const copyTextStyle = (box: HTMLDivElement, style: CSSStyleDeclaration) => {
 	for (const property of [
 		'color',
@@ -77,7 +82,7 @@ const copyTextStyle = (box: HTMLDivElement, style: CSSStyleDeclaration) => {
 // Masking a flattened group loses the underlying color at overlapping edges.
 const readBoxes = (
 	element: Element,
-	group: InsetPaint,
+	group: InsetGroup,
 	root: boolean,
 ): HTMLDivElement[] | null => {
 	const children: HTMLDivElement[] = [];
@@ -113,12 +118,6 @@ const readBoxes = (
 			paint.clipPath !== 'none' ||
 			paint.filter.includes('url(') ||
 			!hasLocalLayers(maskImage ?? 'none') ||
-			// WebKit can change mask alpha inside a rounded SVG clip. Keep
-			// gradients in native replay since the fallback can drop them.
-			(maskImage &&
-				isWebKit(navigator.userAgent) &&
-				!CSS.supports('mask-composite', paint.maskComposite) &&
-				paint.backgroundImage === 'none') ||
 			paint.clip !== 'auto' ||
 			paint.offsetPath !== 'none'
 		)
@@ -253,7 +252,16 @@ const readBoxes = (
 			}
 		}
 
-		if (maskImage) applyMaskComposite(box, getMaskComposite(paint));
+		if (paint.backgroundImage !== 'none') group.hasBackgroundImage = true;
+		if (maskImage) {
+			if (
+				isWebKit(navigator.userAgent) &&
+				!CSS.supports('mask-composite', paint.maskComposite)
+			)
+				group.hasLegacyMask = true;
+			applyMaskComposite(box, getMaskComposite(paint));
+		}
+
 		children.push(box);
 	}
 
@@ -270,7 +278,9 @@ const readInsetPaint = (
 		(style.overflow !== 'visible' || style.perspective !== 'none')
 	)
 		return null;
-	const group: InsetPaint = {
+	const group: InsetGroup = {
+		hasLegacyMask: false,
+		hasBackgroundImage: false,
 		background: style.backgroundColor,
 		children: [],
 		fontSources: [],
@@ -278,6 +288,10 @@ const readInsetPaint = (
 	};
 	const children = readBoxes(element, group, true);
 	if (!children) return null;
+	// WebKit can change mask alpha inside a rounded SVG clip. Only
+	// separate the mask and clip if the entire subtree uses solid fills.
+	// The fallback can drop a gradient on a sibling or descendant.
+	if (group.hasLegacyMask && !group.hasBackgroundImage) return null;
 	group.children = children;
 	return group;
 };
