@@ -148,6 +148,15 @@ export const drawText = ({
 				}
 			};
 
+			const originalDirection = contextToDraw.direction;
+			const paint = (token: Token, stroke: boolean) => {
+				const x = (isRTL ? token.rect.right : token.rect.left) - parentRect.x;
+				if (token.mirror) contextToDraw.direction = 'rtl';
+				if (stroke) contextToDraw.strokeText(token.text, x, baseline(token));
+				else contextToDraw.fillText(token.text, x, baseline(token));
+				if (token.mirror) contextToDraw.direction = originalDirection;
+			};
+
 			// Draw text shadows from last to first (so first shadow appears on top)
 			for (let i = textShadows.length - 1; i >= 0; i--) {
 				const shadow = textShadows[i];
@@ -170,10 +179,7 @@ export const drawText = ({
 				contextToDraw.shadowOffsetY =
 					shadow.offsetX * ctm.b + shadow.offsetY * ctm.d;
 				drawDecorations(before);
-				for (const token of tokens) {
-					const x = (isRTL ? token.rect.right : token.rect.left) - parentRect.x;
-					contextToDraw.fillText(token.text, x, baseline(token));
-				}
+				for (const token of tokens) paint(token, false);
 
 				contextToDraw.restore();
 			}
@@ -187,12 +193,6 @@ export const drawText = ({
 			// Negative letter spacing can place a later token's line underneath
 			// an earlier glyph. Finish the entire underline pass before painting ink.
 			drawDecorations(before);
-			const paint = (token: Token, stroke: boolean) => {
-				const x = (isRTL ? token.rect.right : token.rect.left) - parentRect.x;
-				if (stroke) contextToDraw.strokeText(token.text, x, baseline(token));
-				else contextToDraw.fillText(token.text, x, baseline(token));
-			};
-
 			// A later outline can cover neighboring glyphs. Complete each
 			// paint pass across the word, even when its glyphs are positioned separately.
 			let start = 0;
