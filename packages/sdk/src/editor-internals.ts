@@ -193,3 +193,10 @@ export {
 	getKeyframedSequenceDragTargets,
 	isKeyframeInSequenceSource,
 } from './get-keyframed-sequence-drag-targets';
+export {
+	getTimelineSequenceFromDragChanges,
+	getTimelineSequenceFromDragKeyframeMoves,
+	getTimelineSequenceFromDragPreview,
+	getTimelineSequenceFromDragResult,
+	getTimelineSequenceFromDragTargets,
+} from './sequence-move';
