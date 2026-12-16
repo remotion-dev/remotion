@@ -1109,6 +1109,44 @@ test('leaves authored drawable canvases and their nested fitted children intact'
 	expect(root.lastChild).toBe(leaf);
 });
 
+test('only replaces an intrinsic crop during reduced video capture', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:fixed;inset:0';
+	const source = document.createElement('canvas');
+	source.style.cssText =
+		'display:block;width:200px;height:100px;object-fit:none';
+	root.appendChild(source);
+	document.body.appendChild(root);
+	t.onTestFinished(() => root.remove());
+	const getContext = vi.spyOn(source, 'getContext');
+	t.onTestFinished(() => {
+		getContext.mockRestore();
+	});
+	{
+		using _capture = prepareFittedCanvases(root, 0.5, 'all');
+		expect(root.firstChild).toBe(source);
+		expect(getContext).not.toHaveBeenCalled();
+	}
+
+	source.className = Internals.OBJECTFIT_CONTAIN_CLASS_NAME;
+	{
+		using _capture = prepareFittedCanvases(root, 1, 'all');
+		expect(root.firstChild).toBe(source);
+	}
+
+	let proxy: HTMLCanvasElement;
+	{
+		using _capture = prepareFittedCanvases(root, 0.5, 'video');
+		proxy = root.querySelector('canvas')!;
+		expect(proxy).not.toBe(source);
+		expect([proxy.width, proxy.height]).toEqual([100, 50]);
+	}
+
+	expect(root.firstChild).toBe(source);
+	expect([source.width, source.height]).toEqual([300, 150]);
+	expect([proxy.width, proxy.height]).toEqual([0, 0]);
+});
+
 test('downsamples intrinsic-size video below positioned overlays at half scale', (t) => {
 	const root = document.createElement('div');
 	root.style.cssText = 'position:fixed;inset:0';
