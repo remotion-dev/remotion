@@ -153,3 +153,29 @@ test('rechecks holds acquired during release before resolving', async () => {
 		vi.useRealTimers();
 	}
 });
+
+test('an animation tick cannot capture a pending React update', async () => {
+	const ticks: FrameRequestCallback[] = [];
+	vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>
+		ticks.push(callback),
+	);
+	const commits: Array<() => void> = [];
+	const state = {
+		...scope(),
+		remotion_renderReady: false,
+		afterCommit: (notify: () => void) => commits.push(notify),
+	};
+	const done = vi.fn();
+	const waiting = wait(state, null).then(done);
+	state.remotion_renderReady = true;
+	state.remotion_onRenderReady?.();
+	await Promise.resolve();
+	expect(commits).toHaveLength(1);
+	ticks[0](0);
+	// A second tick is only requested if the wait is still pending.
+	await vi.waitFor(() => expect(ticks).toHaveLength(2));
+	expect(done).not.toHaveBeenCalled();
+	commits[0]();
+	await waiting;
+	expect(done).toHaveBeenCalledOnce();
+});
