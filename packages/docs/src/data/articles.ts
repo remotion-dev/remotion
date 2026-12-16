@@ -10941,7 +10941,7 @@ export const articles = [
 	},
 	{
 		id: 'video-tags',
-		title: 'Choosing a media component',
+		title: 'Video tags',
 		relativePath: 'docs/video-tags.mdx',
 		compId: 'articles-docs-video-tags',
 		crumb: 'Video and Audio',
