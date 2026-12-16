@@ -1339,7 +1339,6 @@ const sidebars: SidebarsConfig = {
 			label: 'Visual techniques',
 			items: [
 				'video-matting-guide',
-				'transforms',
 				'shaders',
 				'measuring',
 				'using-randomness',
