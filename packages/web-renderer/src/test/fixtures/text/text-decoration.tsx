@@ -291,7 +291,9 @@ const UnderlineInk = () => {
 				padding: '8px 16px',
 			}}
 		>
-			<div style={{textDecoration: 'underline'}}>playing jazz</div>
+			<div style={{textDecoration: 'underline'}}>
+				{frame === 0 ? 'playing jazz' : <div>playing jazz</div>}
+			</div>
 			<div dir="rtl" style={{textDecoration: 'underline'}}>
 				שלום (עולם)
 			</div>

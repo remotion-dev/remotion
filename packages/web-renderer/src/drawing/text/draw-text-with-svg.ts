@@ -220,6 +220,37 @@ const hasPrecedingFloat = (block: HTMLElement, root: Element) => {
 	return false;
 };
 
+function* decoratingAncestors(block: HTMLElement, style: CSSStyleDeclaration) {
+	let current = block;
+	let currentStyle = style;
+	while (current.parentElement) {
+		if (
+			['absolute', 'fixed'].includes(currentStyle.position) ||
+			currentStyle.float !== 'none' ||
+			['inline-block', 'inline-flex', 'inline-grid', 'inline-table'].includes(
+				currentStyle.display,
+			)
+		)
+			break;
+		current = current.parentElement;
+		currentStyle = getComputedStyle(current);
+		if (currentStyle.textDecorationLine !== 'none') yield currentStyle;
+	}
+}
+
+export const hasUnderlineGaps = (
+	block: HTMLElement,
+	style: CSSStyleDeclaration,
+) => {
+	if (style.textDecorationSkipInk === 'none') return false;
+	if (style.textDecorationLine.includes('underline')) return true;
+	for (const ancestor of decoratingAncestors(block, style)) {
+		if (ancestor.textDecorationLine.includes('underline')) return true;
+	}
+
+	return false;
+};
+
 // Canvas fillText lacks vertical shaping and glyph-aware underline gaps.
 // Use the browser's CSS layout
 // for the text alone, leaving the block background and transforms to the composer.
@@ -325,22 +356,7 @@ export const drawTextWithSvg = async ({
 	// Decorations propagate through in-flow blocks but are not inherited
 	// computed properties. Keep separate wrappers for separate decorating boxes.
 	let outer = textBlock;
-	for (
-		let current: HTMLElement | null = block;
-		current?.parentElement;
-		current = current.parentElement
-	) {
-		const currentStyle = getComputedStyle(current);
-		if (
-			['absolute', 'fixed'].includes(currentStyle.position) ||
-			currentStyle.float !== 'none' ||
-			['inline-block', 'inline-flex', 'inline-grid', 'inline-table'].includes(
-				currentStyle.display,
-			)
-		)
-			break;
-		const ancestor = getComputedStyle(current.parentElement);
-		if (ancestor.textDecorationLine === 'none') continue;
+	for (const ancestor of decoratingAncestors(block, style)) {
 		pad = Math.max(pad, getTextPadding(ancestor));
 		const wrapper = doc.createElement('div');
 		copyTypography(wrapper, ancestor);
