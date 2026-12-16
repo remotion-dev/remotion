@@ -172,6 +172,7 @@ import {
 	portraitCanvasFit,
 	reducedVideoCanvas,
 	layeredCanvasFit,
+	halfPixelCanvasFit,
 } from './fixtures/object-position';
 import {offlineRecovery} from './fixtures/offline-recovery';
 import {opacityInherited} from './fixtures/opacity-inherited';
@@ -440,6 +441,7 @@ export const Root: React.FC = () => {
 			<Composition {...portraitCanvasFit} />
 			<Composition {...reducedVideoCanvas} />
 			<Composition {...layeredCanvasFit} />
+			<Composition {...halfPixelCanvasFit} />
 			<Composition {...replacedElementPixelated} />
 			<Composition {...replacedSamplerPixelated} />
 			<Composition {...replacedSamplerAuto} />

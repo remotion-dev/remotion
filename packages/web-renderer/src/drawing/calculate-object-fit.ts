@@ -4,6 +4,8 @@ export type ObjectFit = 'fill' | 'contain' | 'cover' | 'none' | 'scale-down';
 
 export type ObjectFitResult = {
 	pixelAligned: boolean;
+	// The bitmap before clipping, to preserve its sampling grid.
+	bitmap: {x: number; y: number; width: number; height: number};
 	// Source rectangle (which part of the image to draw)
 	sourceX: number;
 	sourceY: number;
@@ -104,6 +106,7 @@ export const calculateObjectFit = ({
 
 	return {
 		pixelAligned,
+		bitmap: {x: x + left, y: y + top, width, height},
 		sourceX:
 			width === 0 ? 0 : ((clippedLeft - left) * intrinsicSize.width) / width,
 		sourceY:
