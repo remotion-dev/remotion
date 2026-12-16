@@ -45,9 +45,8 @@ export {CanvasOutlinePolygon} from './canvas-outline-polygon';
 export type {CanvasOutlinePolygonProps} from './canvas-outline-polygon';
 export {
 	getCanvasOutlineSelectionInteraction,
-	handleCanvasOutlinePointerDown,
+	isPointerInsideSelectedCanvasOutline,
 } from './outline-interaction';
-export type {CanvasOutlinePointerDownDecision} from './outline-interaction';
 export {
 	createCanvasOutlineLayoutTargetLookup,
 	getCanvasActiveOutlineTargets,
@@ -135,10 +134,7 @@ export {
 } from './outline-snap';
 export type {CanvasOutlineSnapPoint} from './outline-snap';
 export {CanvasOutlineSnapLines} from './canvas-outline-snap-lines';
-export {
-	isCanvasOutlineDragPastThreshold,
-	startCanvasOutlineTranslateDrag,
-} from './outline-translate-drag';
+export {isCanvasOutlineDragPastThreshold} from './outline-translate-drag';
 export {getTimelineSequenceNaturalDuration} from './get-timeline-sequence-natural-duration';
 export {
 	getEffectiveSequenceTimingValues,

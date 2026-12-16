@@ -1,4 +1,4 @@
-import {EditorInternals} from '@remotion/sdk';
+import {EditorInternals, startEditorLayerDrag} from '@remotion/sdk';
 import React, {useContext, useEffect, useMemo, useRef, useState} from 'react';
 import {Internals} from 'remotion';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
@@ -30,10 +30,7 @@ import {
 	saveSelectedOutlineMove,
 	type GetSelectedOutlineMove,
 } from './selected-outline-move';
-import {
-	getSelectedOutlineSnapTargets,
-	type SelectedOutlineSnapPoint,
-} from './selected-outline-snap';
+import type {SelectedOutlineSnapPoint} from './selected-outline-snap';
 import type {
 	SelectedOutlineLayoutTarget,
 	SelectedOutlineTarget,
@@ -48,11 +45,8 @@ import {isTimelineSelectionModifierEvent} from './Timeline/TimelineSelection';
 import {useAddEffect} from './use-add-effect';
 import {canApplyEffects} from './use-prepare-html-in-canvas-wrap';
 
-const {
-	CanvasOutlinePolygon,
-	handleCanvasOutlinePointerDown,
-	startCanvasOutlineTranslateDrag,
-} = EditorInternals;
+const {CanvasOutlinePolygon, isPointerInsideSelectedCanvasOutline} =
+	EditorInternals;
 
 export const SELECTED_OUTLINE_KEY_ATTR =
 	'data-remotion-studio-selected-outline-key';
@@ -123,7 +117,6 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 	);
 	const {editorSnapping} = useContext(EditorSnappingContext);
 	const {editorShowGuides, guidesList} = useContext(EditorShowGuidesContext);
-	const polygonRef = useRef<SVGPolygonElement>(null);
 	const stopPointerSessionRef = useRef<(() => void) | null>(null);
 	useEffect(() => {
 		return () => {
@@ -175,65 +168,11 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 	const onPointerDown = React.useCallback(
 		(event: React.PointerEvent<SVGPolygonElement>) => {
 			const target = getTarget();
-			const decision = handleCanvasOutlinePointerDown({
-				event,
-				polygon: polygonRef.current,
-				hasTarget: target !== undefined,
-				selected: target?.selected ?? false,
-				containsSelection,
-				translateWithCommandKey,
-				isMac,
-			});
-			if (decision === null || target === undefined) {
+			if (target === undefined) {
 				return;
 			}
 
 			const pressedMove = getOutlineMove(target.key);
-			const canMovePressed =
-				pressedMove !== null && canStartSelectedOutlineMove(pressedMove.move);
-			const {
-				interaction,
-				temporaryTranslate,
-				shouldUpdateSelection,
-				deferSelection,
-				dragExistingSelection,
-			} = decision;
-			if (!deferSelection && shouldUpdateSelection) {
-				onSelect(target.selection, interaction);
-			}
-
-			if (
-				interaction.mode !== 'replace' ||
-				(!canMovePressed && !deferSelection)
-			) {
-				return;
-			}
-
-			if (commitPendingInspectorFields()) {
-				if (deferSelection) {
-					onSelect(target.selection, interaction);
-				}
-
-				return;
-			}
-
-			// The start positions must not contain a movement that is still running.
-			stopPointerSessionRef.current?.();
-			const outlineMove = getOutlineMove(
-				dragExistingSelection ? null : target.key,
-			);
-			if (
-				outlineMove === null ||
-				!canStartSelectedOutlineMove(outlineMove.move)
-			) {
-				if (deferSelection) {
-					onSelect(target.selection, interaction);
-				}
-
-				return;
-			}
-
-			const {move, clientId} = outlineMove;
 			const preview = createCanvasDragPreview({
 				updateDragOverrides,
 				setPropStatuses,
@@ -243,69 +182,98 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 						Internals.makeSequencePropsSubscriptionKey(nodePath)
 					],
 			});
-			stopPointerSessionRef.current = startEscapeCancelableSession((onEnd) =>
-				startCanvasOutlineTranslateDrag({
-					event,
-					captureTarget: event.currentTarget,
-					move,
-					scale,
-					snapping: editorSnapping
-						? {
-								outlines: dragExistingSelection
-									? getAllDragOutlines()
-									: [outline],
-								getTargets: () =>
-									getSelectedOutlineSnapTargets({
-										compositionHeight,
-										compositionWidth,
-										guides:
-											editorShowGuides && canvasContent?.type === 'composition'
-												? guidesList.filter(
-														(guide) =>
-															guide.compositionId ===
-															canvasContent.compositionId,
-													)
-												: [],
-									}),
-								onSnapPointsChange,
-								// Command already means "translate" in rotation mode.
-								modifierDisablesSnapping: !temporaryTranslate,
-							}
-						: null,
-					optimisticValues: {
-						set: ({nodePathInfo, key, value}) =>
-							preview.setDragOverrides(
-								nodePathInfo.sequenceSubscriptionKey,
-								key,
-								value,
-							),
-						clear: preview.cancel,
-					},
-					onDragStart: () => {
-						onDraggingChange(true);
-						forceSpecificCursor('default');
-					},
-					onDragEnd: ({changes, dragged, released}) => {
-						onEnd();
-						stopPointerSessionRef.current = null;
-						dragAwareDoubleClick.endPointerGesture(dragged);
-						if (dragged) {
-							stopForcingSpecificCursor();
-							onDraggingChange(false);
-						}
+			let clientId: string | null = null;
+			let onSessionEnd: (() => void) | null = null;
+			const cancelDrag = startEditorLayerDrag({
+				event,
+				captureTarget: event.currentTarget,
+				scale,
+				selected: target.selected,
+				insideSelection:
+					containsSelection ||
+					isPointerInsideSelectedCanvasOutline({
+						event,
+						polygon: event.currentTarget,
+					}),
+				canMove:
+					pressedMove !== null && canStartSelectedOutlineMove(pressedMove.move),
+				modifierMoves:
+					translateWithCommandKey &&
+					(target.selected || containsSelection) &&
+					(isMac ? event.metaKey : event.ctrlKey),
+				onSelect: (interaction) => onSelect(target.selection, interaction),
+				getMove: (layers) => {
+					if (commitPendingInspectorFields()) {
+						return null;
+					}
 
-						if (!released) {
-							preview.cancel();
-							return;
-						}
+					// The start positions must not contain a movement that is still running.
+					stopPointerSessionRef.current?.();
+					const outlineMove = getOutlineMove(
+						layers === 'selected' ? null : target.key,
+					);
+					if (
+						outlineMove === null ||
+						!canStartSelectedOutlineMove(outlineMove.move)
+					) {
+						return null;
+					}
 
+					clientId = outlineMove.clientId;
+					return outlineMove.move;
+				},
+				snapping: editorSnapping
+					? {
+							compositionHeight,
+							compositionWidth,
+							guides:
+								editorShowGuides && canvasContent?.type === 'composition'
+									? guidesList.filter(
+											(guide) =>
+												guide.compositionId === canvasContent.compositionId,
+										)
+									: [],
+							getOutlines: (layers) =>
+								layers === 'selected' ? getAllDragOutlines() : [outline],
+							onSnapPointsChange,
+						}
+					: null,
+				optimisticValues: {
+					set: ({nodePathInfo, key, value}) =>
+						preview.setDragOverrides(
+							nodePathInfo.sequenceSubscriptionKey,
+							key,
+							value,
+						),
+					clear: preview.cancel,
+				},
+				onDragStart: () => {
+					onDraggingChange(true);
+					forceSpecificCursor('default');
+				},
+				onDragEnd: ({changes, dragged}) => {
+					onSessionEnd?.();
+					stopPointerSessionRef.current = null;
+					dragAwareDoubleClick.endPointerGesture(dragged);
+					if (dragged) {
+						stopForcingSpecificCursor();
+						onDraggingChange(false);
+					}
+
+					if (clientId !== null) {
 						saveSelectedOutlineMove({changes, clientId, preview});
-						if (changes.length === 0 && deferSelection && !dragged) {
-							onSelect(target.selection, interaction);
-						}
+					}
+				},
+			});
+			if (cancelDrag !== null) {
+				// An undo cancels the drag as well.
+				stopPointerSessionRef.current = startEscapeCancelableSession(
+					(onEnd) => {
+						onSessionEnd = onEnd;
+						return cancelDrag;
 					},
-				}),
-			);
+				);
+			}
 		},
 		[
 			canvasContent,
@@ -427,7 +395,6 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 
 	return (
 		<CanvasOutlinePolygon
-			ref={polygonRef}
 			{...{
 				[PREVENT_CLEAR_SELECTION_ON_POINTER_DOWN_ATTR]: 'true',
 				[SELECTED_OUTLINE_KEY_ATTR]: outline.key,

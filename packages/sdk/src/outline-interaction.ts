@@ -1,14 +1,5 @@
 import type {EditorSelectionInteraction} from './selection';
 
-export type CanvasOutlinePointerDownDecision = {
-	readonly interaction: EditorSelectionInteraction;
-	readonly temporaryTranslate: boolean;
-	readonly shouldUpdateSelection: boolean;
-	readonly deferSelection: boolean;
-	readonly dragExistingSelection: boolean;
-	readonly pointerInsideSelectedOutline: boolean;
-};
-
 export const getCanvasOutlineSelectionInteraction = ({
 	shiftKey,
 	metaKey,
@@ -93,69 +84,4 @@ export const isPointerInsideSelectedCanvasOutline = ({
 			selectedPolygon.isPointInStroke(polygonPoint)
 		);
 	});
-};
-
-/**
- * Consumes a primary pointer down and decides how it affects the selection.
- * Hosts with dragging defer the selection until pointer release when requested;
- * hosts without dragging can apply every requested selection immediately.
- */
-export const handleCanvasOutlinePointerDown = ({
-	event,
-	polygon,
-	hasTarget,
-	selected,
-	containsSelection,
-	translateWithCommandKey,
-	isMac,
-}: {
-	readonly event: Pick<
-		PointerEvent,
-		| 'button'
-		| 'clientX'
-		| 'clientY'
-		| 'shiftKey'
-		| 'metaKey'
-		| 'ctrlKey'
-		| 'preventDefault'
-		| 'stopPropagation'
-	>;
-	readonly polygon: SVGPolygonElement | null;
-	readonly hasTarget: boolean;
-	readonly selected: boolean;
-	readonly containsSelection: boolean;
-	readonly translateWithCommandKey: boolean;
-	readonly isMac: boolean;
-}): CanvasOutlinePointerDownDecision | null => {
-	if (event.button !== 0 || !hasTarget) {
-		return null;
-	}
-
-	event.preventDefault();
-	event.stopPropagation();
-
-	const temporaryTranslate =
-		translateWithCommandKey &&
-		(selected || containsSelection) &&
-		(isMac ? event.metaKey : event.ctrlKey);
-	const interaction: EditorSelectionInteraction = temporaryTranslate
-		? {mode: 'replace'}
-		: getCanvasOutlineSelectionInteraction(event);
-	const shouldUpdateSelection = !selected || interaction.mode !== 'replace';
-	const pointerInsideSelectedOutline =
-		polygon !== null && isPointerInsideSelectedCanvasOutline({event, polygon});
-
-	const deferSelection =
-		!selected &&
-		interaction.mode === 'replace' &&
-		(containsSelection || pointerInsideSelectedOutline);
-
-	return {
-		interaction,
-		temporaryTranslate,
-		shouldUpdateSelection,
-		deferSelection,
-		dragExistingSelection: selected || deferSelection,
-		pointerInsideSelectedOutline,
-	};
 };

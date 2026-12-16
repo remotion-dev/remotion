@@ -149,7 +149,6 @@ export type {
 	CanvasOutlineSequenceParent,
 	CanvasOutlineRenderTarget,
 	CanvasOutlinePolygonProps,
-	CanvasOutlinePointerDownDecision,
 	CanvasSelectableOutline,
 	CanvasOutlineLayoutTarget,
 	TimelineLoopDisplay,
