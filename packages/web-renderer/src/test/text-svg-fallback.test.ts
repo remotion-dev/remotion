@@ -80,11 +80,14 @@ test('requires coverage for every character in a mixed-script run', async () => 
 	}
 });
 
+// Repeated browser tests share the embedding cache, including failed rules.
+let partialFontAttempt = 0;
 test('keeps live text if only one of two selected fonts can be embedded', async () => {
 	await verticalTextFontReady;
 	const url =
 		new URL('../../../example/public/Roboto-Medium.ttf', import.meta.url).href +
-		'?caption-partial';
+		'?caption-partial=' +
+		partialFontAttempt++;
 	const style = document.createElement('style');
 	style.textContent =
 		'@font-face {font-family: CaptionPartial;src:url("' + url + '")}';
@@ -101,9 +104,14 @@ test('keeps live text if only one of two selected fonts can be embedded', async 
 		span.textContent = 'Second';
 		block.append(span);
 		root.append(block);
+		const load = NoReactInternals.fetchFontData;
 		const fetch = vi
 			.spyOn(NoReactInternals, 'fetchFontData')
-			.mockRejectedValue(new Error('controlled embedding failure'));
+			.mockImplementation((src) =>
+				src === url
+					? Promise.reject(new Error('controlled embedding failure'))
+					: load(src),
+			);
 		try {
 			const painted = await paint(root, block);
 			expect(fetch).toHaveBeenCalledWith(url);
