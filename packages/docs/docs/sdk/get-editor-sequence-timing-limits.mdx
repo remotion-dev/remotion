@@ -50,7 +50,7 @@ export const clampFrom = (track: EditorLayer, from: number, compositionDurationI
 };
 ```
 
-Calculate the limits once when a gesture starts and apply them to every value of the gesture. [Moving and trimming layers](/docs/sdk/moving-and-trimming) shows which props a gesture changes.
+Calculate the limits once when a gesture starts and apply them to every value of the gesture. [Moving and trimming layers](/docs/sdk/moving-and-trimming) shows which props a gesture changes. To move layers, use [`getEditorSequenceMove()`](/docs/sdk/get-editor-sequence-move), which applies the limits itself.
 
 ## Parameters
 
@@ -110,7 +110,7 @@ How many frames the layer occupies on its parent's timeline when the drag starts
 
 ### getParentFrame(compositionFrame)
 
-Converts a position on the composition timeline to a frame of the enclosing layer. To move a layer, call this function at the start and end of a drag and add the difference to the original `from` prop. If the enclosing layer [changes playback speed over time](/docs/speed-ramps), the difference can depend on where the drag started.
+Converts a position on the composition timeline to a frame of the enclosing layer. To convert the distance of a drag, call this function at its start and end and use the difference. If the enclosing layer [changes playback speed over time](/docs/speed-ramps), the difference can depend on where the drag started.
 
 ### getSourceDuration(duration)
 
@@ -151,5 +151,6 @@ The highest allowed value of the `trimAfter` prop.
 ## See also
 
 - [Moving and trimming layers](/docs/sdk/moving-and-trimming)
+- [`getEditorSequenceMove()`](/docs/sdk/get-editor-sequence-move)
 - [`createEditorController()`](/docs/sdk/create-editor-controller)
 - [`getNodeProps()`](/docs/codemods/get-node-props)
