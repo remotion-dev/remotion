@@ -74,6 +74,7 @@ const {
 	getCanvasActiveOutlineTargets,
 	getCanvasOutlineActivity,
 	getCanvasOutlineLayoutTargets,
+	getCanvasOutlineTranslation,
 } = EditorInternals;
 
 export {orderOutlinesForRendering};
@@ -425,56 +426,24 @@ const calculateOutlineTargets = ({
 				return {type: 'interactivity-disabled'};
 			}
 
-			if (controls === null || fieldSchema?.type !== 'translate') {
-				return {type: 'no-translate-control'};
-			}
-
-			if (propStatus === undefined) {
-				return {type: 'loading'};
-			}
-
-			switch (propStatus.status) {
-				case 'computed':
-					return {type: 'computed'};
-				case 'keyframed':
-					switch (propStatus.interpolationFunction) {
-						case 'interpolateColors':
-						case 'interpolatePaths':
-							return {type: 'unsupported-keyframes'};
-						case 'interpolate':
-							break;
-						default:
-							throw new Error(
-								`Unexpected interpolation: ${propStatus.interpolationFunction satisfies never}`,
-							);
+			const outlineTranslation = getCanvasOutlineTranslation({
+				activeSchema,
+				controls,
+				keyframeDisplayOffset,
+				keyframePlaybackRate,
+				nodePath,
+				propStatuses: nodePropStatuses,
+				runtimeValues,
+			});
+			return outlineTranslation.type === 'editable'
+				? {
+						type: 'editable',
+						target: {
+							...outlineTranslation.target,
+							clientId: connectedClientId,
+						},
 					}
-
-					break;
-				case 'static':
-					break;
-				default:
-					throw new Error(
-						`Unexpected position status: ${propStatus satisfies never}`,
-					);
-			}
-
-			return {
-				type: 'editable',
-				target: {
-					propStatus,
-					clientId: connectedClientId,
-					fieldDefault: fieldSchema.default,
-					runtimeValue: runtimeValues[translateFieldKey],
-					keyframePlaybackRate,
-					keyframeDisplayOffset: getKeyframeDisplayOffset({
-						propStatus,
-						keyframeDisplayOffset,
-						keyframePlaybackRate,
-					}),
-					nodePath,
-					schema: controls.schema,
-				},
-			};
+				: outlineTranslation;
 		})();
 		const canRotationDragStatus =
 			rotationPropStatus?.status === 'static' ||

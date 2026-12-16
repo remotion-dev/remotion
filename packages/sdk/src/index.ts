@@ -165,6 +165,7 @@ export type {
 	CanvasOutlineTranslatePropStatus,
 	CanvasOutlineTranslateSession,
 	CanvasOutlineTranslateTarget,
+	CanvasOutlineTranslation,
 	SetEditorOptimisticValues,
 	TimelineSequenceTimingLimits,
 	TimelineTrimLimitReason,

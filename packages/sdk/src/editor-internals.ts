@@ -171,6 +171,12 @@ export type {
 	CanvasOutlineTranslateTarget,
 	SetEditorOptimisticValues,
 } from './outline-translate-drag';
+export {
+	getCanvasOutlineTranslation,
+	getEditableOutlineDragTargets,
+	getSelectedOutlineActiveSchema,
+} from './outline-translation';
+export type {CanvasOutlineTranslation} from './outline-translation';
 export {getTimelineSequenceNaturalDuration} from './get-timeline-sequence-natural-duration';
 export {
 	getEffectiveSequenceTimingValues,

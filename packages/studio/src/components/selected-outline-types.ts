@@ -6,16 +6,16 @@ import {
 	type CanvasOutlineTranslatePropStatus,
 	type CanvasOutlineTranslateSession,
 	type CanvasOutlineTranslateTarget,
+	type CanvasOutlineTranslation,
 	type CanvasSelectableOutline,
 } from '@remotion/sdk';
-import {
-	Internals,
-	type CanUpdateSequencePropStatus,
-	type CanUpdateSequencePropStatusKeyframed,
-	type CanUpdateSequencePropStatusStatic,
-	type InteractivitySchema,
-	type InteractivitySchemaField,
-	type SequencePropsSubscriptionKey,
+import type {
+	CanUpdateSequencePropStatus,
+	CanUpdateSequencePropStatusKeyframed,
+	CanUpdateSequencePropStatusStatic,
+	InteractivitySchema,
+	InteractivitySchemaField,
+	SequencePropsSubscriptionKey,
 } from 'remotion';
 import type {ComboboxValue} from './NewComposition/ComboBox';
 import type {KeyframeSourceFrame} from './Timeline/get-timeline-keyframes';
@@ -143,11 +143,7 @@ export type SelectedOutlineDragTarget = CanvasOutlineTranslateTarget & {
 export type SelectedOutlineTranslation =
 	| {readonly type: 'not-connected'}
 	| {readonly type: 'interactivity-disabled'}
-	| {readonly type: 'no-translate-control'}
-	| {readonly type: 'loading'}
-	| {readonly type: 'computed'}
-	| {readonly type: 'unsupported-keyframes'}
-	| {readonly type: 'editable'; readonly target: SelectedOutlineDragTarget};
+	| CanvasOutlineTranslation<SelectedOutlineDragTarget>;
 
 export type SelectedOutlineSelection =
 	| {readonly type: 'empty'}
@@ -161,27 +157,6 @@ export type SelectedOutlineSelection =
 			readonly type: 'visual';
 			readonly targets: readonly SelectedOutlineTarget[];
 	  };
-
-export const getEditableOutlineDragTargets = (
-	targets: readonly SelectedOutlineTarget[],
-): SelectedOutlineDragTarget[] => {
-	const dragTargets = new Map<string, SelectedOutlineDragTarget>();
-	for (const {translation} of targets) {
-		if (translation.type !== 'editable') {
-			continue;
-		}
-
-		const {target} = translation;
-		const sourceNodeKey = Internals.makeSequencePropsSubscriptionKey(
-			target.nodePath,
-		);
-		if (!dragTargets.has(sourceNodeKey)) {
-			dragTargets.set(sourceNodeKey, target);
-		}
-	}
-
-	return [...dragTargets.values()];
-};
 
 export type SelectedOutlineTransformOriginDragTarget = {
 	readonly clientId: string;
@@ -269,6 +244,7 @@ export type SequenceWithSelectedOutline = CanvasSelectableOutline;
 
 export const {
 	editorTranslateFieldKey: translateFieldKey,
+	getEditableOutlineDragTargets,
 }: typeof EditorInternals = EditorInternals;
 export const scaleFieldKey = 'style.scale';
 export const rotateFieldKey = 'style.rotate';
