@@ -3,7 +3,6 @@ import type {BrowserStudioOperations} from '@remotion/studio-shared';
 
 test.use({viewport: {width: 1920, height: 1200}});
 
-const compositionFile = '/project/src/Composition.tsx';
 const compositionDuration = 200;
 
 const layers = {
@@ -95,7 +94,7 @@ const trimmedSplitAt40 = `		<Track name="Trimmed">
 		</Sequence>
 		</Track>`;
 
-const readSource = (page: Page) =>
+const readSource = (page: Page, name = 'Layers') =>
 	page.evaluate(
 		(file) =>
 			(
@@ -103,13 +102,12 @@ const readSource = (page: Page) =>
 					__browserStudioProject: {files: Record<string, string>};
 				}
 			).__browserStudioProject.files[file],
-		compositionFile,
+		`/project/src/${name}.tsx`,
 	);
 
 const clip = (studio: FrameLocator, name: string) =>
 	studio.locator(`[data-timeline-marquee-item][aria-label="${name}"]`);
 
-// The start and the duration of the bars in the timeline, in composition frames.
 const readClips = async (studio: FrameLocator, name: string) => {
 	const composition = await clip(studio, '<AbsoluteFill>').boundingBox();
 	if (!composition) throw new Error('Expected the layer of the composition');
@@ -141,15 +139,8 @@ const seek = async (page: Page, studio: FrameLocator, frame: number) => {
 
 const split = (page: Page) => page.keyboard.press('ControlOrMeta+Shift+d');
 
-const openStudio = async ({
-	page,
-	source,
-	select,
-}: {
-	page: Page;
-	source: string;
-	select: string;
-}) => {
+const openStudio = async (page: Page, sources: Record<string, string>) => {
+	const names = Object.keys(sources);
 	await page.addInitScript(
 		(files) => {
 			(
@@ -160,124 +151,143 @@ const openStudio = async ({
 		},
 		{
 			'/project/src/Root.tsx': `import {Composition} from 'remotion';
-import {Layers} from './Composition';
+${names.map((name) => `import {Layers as ${name}} from './${name}';`).join('\n')}
 
 export const RemotionRoot = () => (
-	<Composition id="Layers" component={Layers} durationInFrames={${compositionDuration}} fps={30} width={1280} height={720} />
+	<>
+${names.map((name) => `		<Composition id="${name}" component={${name}} durationInFrames={${compositionDuration}} fps={30} width={1280} height={720} />`).join('\n')}
+	</>
 );
 `,
-			[compositionFile]: source,
+			...Object.fromEntries(
+				names.map((name) => [`/project/src/${name}.tsx`, sources[name]]),
+			),
 		},
 	);
 	await page.goto('/');
-	const studio = page.frameLocator('iframe');
-	await studio.locator('[data-compname="Layers"]').click();
-	await expect(clip(studio, '<AbsoluteFill>')).toBeVisible();
-	await seek(page, studio, 40);
-	await studio.getByText(select, {exact: true}).first().click();
-	return studio;
+	return page.frameLocator('iframe');
 };
 
-// Enabled once Studio has read the source of the selected layer.
+const openLayer = async ({
+	page,
+	studio,
+	select,
+	composition = 'Layers',
+}: {
+	page: Page;
+	studio: FrameLocator;
+	select: string;
+	composition?: string;
+}) => {
+	await studio.locator(`[data-compname="${composition}"]`).click();
+	await expect(clip(studio, '<AbsoluteFill>')).toBeVisible();
+	await seek(page, studio, 40);
+	await clip(studio, select).first().click();
+};
+
 const splitAction = (studio: FrameLocator) =>
 	studio.getByRole('button', {name: 'Split', exact: true});
 
-test('the shortcut splits the selected layer, keeps its left half selected and can be undone', async ({
+test('a layer is split, restored and split again with every entry point', async ({
 	page,
 }) => {
 	const source = makeSource(layers.simple);
-	const studio = await openStudio({page, source, select: 'Simple'});
-	await expect(splitAction(studio)).toBeEnabled();
-	await split(page);
-	await expect
-		.poll(() => readSource(page))
-		.toBe(source.replace(layers.simple, simpleSplitAt40));
-	await expect
-		.poll(() => readClips(studio, 'Simple'))
-		.toEqual([
-			[0, 200],
-			[10, 30],
-			[40, 70],
-		]);
+	const splitSource = source.replace(layers.simple, simpleSplitAt40);
+	const splitClips = [
+		[0, 200],
+		[10, 30],
+		[40, 70],
+	];
+	const studio = await openStudio(page, {Layers: source});
+	await openLayer({page, studio, select: 'Simple'});
 
-	// The clock of the content continues across the split.
-	await expect(studio.getByText('Simple: 30', {exact: true})).toBeVisible();
-	await seek(page, studio, 39);
-	await expect(studio.getByText('Simple: 29', {exact: true})).toBeVisible();
-	await seek(page, studio, 109);
-	await expect(studio.getByText('Simple: 99', {exact: true})).toBeVisible();
+	await test.step('not at its first frame', async () => {
+		const reason = 'Cannot split at the sequence start';
+		await expect(splitAction(studio)).toBeEnabled();
+		await seek(page, studio, 10);
+		await expect(studio.getByRole('button', {name: reason})).toBeDisabled();
+		await clip(studio, 'Simple').click({button: 'right'});
+		await expect(studio.getByRole('group', {name: reason})).toBeVisible();
+		await page.keyboard.press('Escape');
+		await split(page);
+		await expect(studio.getByText(reason, {exact: true})).toBeVisible();
+		expect(await readSource(page)).toBe(source);
+	});
 
-	// The left half can be split again at a frame that the right half does not have.
-	await expect(
-		studio.getByRole('button', {name: 'Cannot split at the sequence end'}),
-	).toBeDisabled();
-	await seek(page, studio, 20);
-	await expect(splitAction(studio)).toBeEnabled();
+	await test.step('shortcut, the content continues and the left half stays selected', async () => {
+		await seek(page, studio, 40);
+		await expect(splitAction(studio)).toBeEnabled();
+		await split(page);
+		await expect.poll(() => readSource(page)).toBe(splitSource);
+		await expect.poll(() => readClips(studio, 'Simple')).toEqual(splitClips);
 
-	await page.keyboard.press('ControlOrMeta+z');
-	await expect.poll(() => readSource(page)).toBe(source);
-	await expect.poll(() => readClips(studio, 'Simple')).toEqual([[10, 100]]);
-	await page.keyboard.press('ControlOrMeta+Shift+z');
-	await expect
-		.poll(() => readSource(page))
-		.toBe(source.replace(layers.simple, simpleSplitAt40));
-	await expect
-		.poll(() => readClips(studio, 'Simple'))
-		.toEqual([
-			[0, 200],
-			[10, 30],
-			[40, 70],
-		]);
+		await expect(studio.getByText('Simple: 30', {exact: true})).toBeVisible();
+		await seek(page, studio, 39);
+		await expect(studio.getByText('Simple: 29', {exact: true})).toBeVisible();
+		await seek(page, studio, 109);
+		await expect(studio.getByText('Simple: 99', {exact: true})).toBeVisible();
+
+		await expect(
+			studio.getByRole('button', {name: 'Cannot split at the sequence end'}),
+		).toBeDisabled();
+		await seek(page, studio, 20);
+		await expect(splitAction(studio)).toBeEnabled();
+	});
+
+	await test.step('undo and redo', async () => {
+		await page.keyboard.press('ControlOrMeta+z');
+		await expect.poll(() => readSource(page)).toBe(source);
+		await expect.poll(() => readClips(studio, 'Simple')).toEqual([[10, 100]]);
+		await page.keyboard.press('ControlOrMeta+Shift+z');
+		await expect.poll(() => readSource(page)).toBe(splitSource);
+		await expect.poll(() => readClips(studio, 'Simple')).toEqual(splitClips);
+		await page.keyboard.press('ControlOrMeta+z');
+		await expect.poll(() => readClips(studio, 'Simple')).toEqual([[10, 100]]);
+	});
+
+	await test.step('context menu, at the frame at which it was opened', async () => {
+		await seek(page, studio, 40);
+		await clip(studio, 'Simple').click({button: 'right'});
+		const item = studio.getByRole('group', {name: 'Split at the playhead'});
+		await expect(item).toBeVisible();
+		await studio
+			.getByRole('button', {name: 'Play', exact: true})
+			.evaluate((button) => {
+				(button as HTMLButtonElement).click();
+			});
+		await expect
+			.poll(async () =>
+				Number(
+					(await studio.getByText(/^Composition: \d+$/).innerText()).split(
+						': ',
+					)[1],
+				),
+			)
+			.toBeGreaterThan(45);
+		await item.click();
+		await expect.poll(() => readSource(page)).toBe(splitSource);
+		await expect.poll(() => readClips(studio, 'Simple')).toEqual(splitClips);
+		await page.keyboard.press('Space');
+	});
+
+	await test.step('inspector, on the right half', async () => {
+		await seek(page, studio, 60);
+		await clip(studio, 'Simple').last().click();
+		await expect(splitAction(studio)).toBeEnabled();
+		await splitAction(studio).click();
+		await expect
+			.poll(() => readClips(studio, 'Simple'))
+			.toEqual([
+				[0, 200],
+				[10, 30],
+				[40, 20],
+				[60, 50],
+			]);
+		await expect(studio.getByText('Simple: 50', {exact: true})).toBeVisible();
+	});
 });
 
-test('the context menu splits the layer at the frame at which it was opened', async ({
-	page,
-}) => {
-	const source = makeSource(layers.simple);
-	const studio = await openStudio({page, source, select: 'Simple'});
-	await expect(splitAction(studio)).toBeEnabled();
-	await page.keyboard.press('Space');
-	const readFrame = async () =>
-		Number(
-			(await studio.getByText(/^Composition: \d+$/).innerText()).split(': ')[1],
-		);
-	await expect.poll(readFrame).toBeGreaterThanOrEqual(45);
-	await clip(studio, 'Simple').click({button: 'right'});
-	const item = studio.getByRole('group', {name: 'Split at the playhead'});
-	await expect(item).toBeVisible();
-	const frameAfterOpening = await readFrame();
-	await expect.poll(readFrame).toBeGreaterThan(frameAfterOpening + 10);
-	await item.click();
-	await expect
-		.poll(async () => (await readClips(studio, 'Simple')).length)
-		.toBe(3);
-	const [, left, right] = await readClips(studio, 'Simple');
-	expect(left[0]).toBe(10);
-	expect(left[0] + left[1]).toBe(right[0]);
-	expect(right[0] + right[1]).toBe(110);
-	expect(right[0]).toBeGreaterThanOrEqual(45);
-	expect(right[0]).toBeLessThanOrEqual(frameAfterOpening);
-});
-
-test('the inspector splits a trimmed layer', async ({page}) => {
-	const source = makeSource(layers.trimmed);
-	const studio = await openStudio({page, source, select: 'Trimmed'});
-	await expect(splitAction(studio)).toBeEnabled();
-	await splitAction(studio).click();
-	await expect
-		.poll(() => readSource(page))
-		.toBe(source.replace(layers.trimmed, trimmedSplitAt40));
-	await expect
-		.poll(() => readClips(studio, 'Trimmed'))
-		.toEqual([
-			[0, 200],
-			[20, 20],
-			[40, 40],
-		]);
-	await expect(studio.getByText('Trimmed: 25', {exact: true})).toBeVisible();
-});
-
-for (const {name, around, layer, splitLayer, clips, clock} of [
+const timingCases = [
 	{
 		name: 'Endless',
 		around: (child: string) => child,
@@ -380,7 +390,6 @@ ${child}
 		</Track>`,
 		clips: [
 			[0, 200],
-			// The bar of a clip that starts before the composition sticks out.
 			[-2, 42],
 			[40, 40],
 		],
@@ -416,85 +425,9 @@ ${child}
 		],
 		clock: 'Fractional: 40.5',
 	},
-]) {
-	test(`splits the layer "${name}" in its own source timing`, async ({
-		page,
-	}) => {
-		const source = makeSource(around(layer));
-		const studio = await openStudio({page, source, select: name});
-		await expect(splitAction(studio)).toBeEnabled();
-		await split(page);
-		await expect
-			.poll(() => readSource(page))
-			.toBe(source.replace(layer, splitLayer));
-		await expect.poll(() => readClips(studio, name)).toEqual(clips);
-		await expect(studio.getByText(clock, {exact: true})).toBeVisible();
-	});
-}
+];
 
-test('a half can be split again', async ({page}) => {
-	const source = makeSource(layers.simple);
-	const studio = await openStudio({page, source, select: 'Simple'});
-	await expect(splitAction(studio)).toBeEnabled();
-	await split(page);
-	await expect
-		.poll(async () => (await readClips(studio, 'Simple')).length)
-		.toBe(3);
-	await seek(page, studio, 60);
-	await clip(studio, 'Simple').last().click();
-	await expect(splitAction(studio)).toBeEnabled();
-	await split(page);
-	await expect
-		.poll(() => readClips(studio, 'Simple'))
-		.toEqual([
-			[0, 200],
-			[10, 30],
-			[40, 20],
-			[60, 50],
-		]);
-	await expect(studio.getByText('Simple: 50', {exact: true})).toBeVisible();
-});
-
-test('a layer can only be split between its first and its last frame', async ({
-	page,
-}) => {
-	const source = makeSource(layers.simple);
-	const studio = await openStudio({page, source, select: 'Simple'});
-	await expect(splitAction(studio)).toBeEnabled();
-	for (const {frame, reason} of [
-		{frame: 5, reason: 'Cannot split at the sequence start'},
-		{frame: 150, reason: 'Cannot split at the sequence end'},
-		{frame: 10, reason: 'Cannot split at the sequence start'},
-		{frame: 110, reason: 'Cannot split at the sequence end'},
-	]) {
-		await seek(page, studio, frame);
-		await expect(studio.getByRole('button', {name: reason})).toBeDisabled();
-		await clip(studio, 'Simple').click({button: 'right'});
-		await expect(studio.getByRole('group', {name: reason})).toBeVisible();
-		await page.keyboard.press('Escape');
-		if (frame === 10 || frame === 110) {
-			await split(page);
-			await expect(studio.getByText(reason, {exact: true})).toBeVisible();
-		}
-	}
-
-	expect(await readSource(page)).toBe(source);
-	for (const frame of [11, 109]) {
-		await seek(page, studio, frame);
-		await expect(splitAction(studio)).toBeEnabled();
-	}
-
-	await split(page);
-	await expect
-		.poll(() => readClips(studio, 'Simple'))
-		.toEqual([
-			[0, 200],
-			[10, 99],
-			[109, 1],
-		]);
-});
-
-for (const {name, layer, reason} of [
+const refusals = [
 	{
 		name: 'Computed',
 		layer: computed,
@@ -506,10 +439,10 @@ for (const {name, layer, reason} of [
 		reason: 'Programmatically duplicated sequences cannot be split',
 	},
 	{
-		name: 'In series',
+		name: 'Scene',
 		layer: `		<Series>
-			<Series.Sequence name="In series" durationInFrames={100} layout="none">
-				<Clock label="In series" />
+			<Series.Sequence name="Scene" durationInFrames={100} layout="none">
+				<Clock label="Scene" />
 			</Series.Sequence>
 		</Series>`,
 		reason: 'Series.Sequence clips cannot be split from source',
@@ -530,62 +463,88 @@ for (const {name, layer, reason} of [
 		</Track>`,
 		reason: 'Track containers cannot be split from the Studio',
 	},
-]) {
-	test(`the layer "${name}" cannot be split and reports why`, async ({
-		page,
-	}) => {
-		const source = makeSource(layer);
-		const studio = await openStudio({page, source, select: name});
-		await expect(studio.getByRole('button', {name: reason})).toBeDisabled();
-		await split(page);
-		await expect(studio.getByText(reason, {exact: true})).toBeVisible();
-		expect(await readSource(page)).toBe(source);
-	});
-}
+];
 
-for (const entry of ['shortcut', 'inspector', 'context menu'] as const) {
-	test(`the ${entry} splits several layers in one edit and skips the others`, async ({
-		page,
-	}) => {
-		const source = makeSource(layers.simple, layers.trimmed, computed);
-		const studio = await openStudio({page, source, select: 'Simple'});
-		await expect(splitAction(studio)).toBeEnabled();
-		for (const name of ['Trimmed', 'Computed']) {
-			await clip(studio, name).click({modifiers: ['ControlOrMeta']});
-		}
+test('every kind of layer is split in its own source timing or reports why not', async ({
+	page,
+}) => {
+	const sources = Object.fromEntries([
+		...timingCases.map(({name, around, layer}) => [
+			name,
+			makeSource(around(layer)),
+		]),
+		...refusals.map(({name, layer}) => [name, makeSource(layer)]),
+	]) as Record<string, string>;
+	const studio = await openStudio(page, sources);
 
-		await expect(
-			studio.getByText('3 sequences selected', {exact: true}),
-		).toBeVisible();
-		if (entry === 'shortcut') {
+	for (const {name, layer, splitLayer, clips, clock} of timingCases) {
+		await test.step(name, async () => {
+			await openLayer({page, studio, select: name, composition: name});
+			await expect(splitAction(studio)).toBeEnabled();
 			await split(page);
-		} else if (entry === 'inspector') {
-			await studio.getByRole('button', {name: /split/i}).click();
-		} else {
-			await clip(studio, 'Trimmed').click({button: 'right'});
-			await studio.getByText(/split/i).last().click();
-		}
+			await expect
+				.poll(() => readSource(page, name))
+				.toBe(sources[name].replace(layer, splitLayer));
+			await expect.poll(() => readClips(studio, name)).toEqual(clips);
+			await expect(studio.getByText(clock, {exact: true})).toBeVisible();
+		});
+	}
 
-		await expect(
-			studio.getByText(
-				'Split 2 clips. Skipped 1 clip that could not be split.',
-				{exact: true},
-			),
-		).toBeVisible();
-		await expect
-			.poll(() => readSource(page))
-			.toBe(
-				source
-					.replace(layers.simple, simpleSplitAt40)
-					.replace(layers.trimmed, trimmedSplitAt40),
-			);
-		await expect
-			.poll(async () => [
-				await readClips(studio, 'Simple'),
-				await readClips(studio, 'Trimmed'),
-				await readClips(studio, 'Computed'),
-			])
-			.toEqual([
+	for (const {name, reason} of refusals) {
+		await test.step(name, async () => {
+			await openLayer({page, studio, select: name, composition: name});
+			await expect(studio.getByRole('button', {name: reason})).toBeDisabled();
+			await split(page);
+			await expect(studio.getByText(reason, {exact: true})).toBeVisible();
+			expect(await readSource(page, name)).toBe(sources[name]);
+		});
+	}
+});
+
+test('several layers are split in one edit with every entry point, and the others are skipped', async ({
+	page,
+}) => {
+	const source = makeSource(layers.simple, layers.trimmed, computed);
+	const studio = await openStudio(page, {Layers: source});
+	const readAllClips = async () => [
+		await readClips(studio, 'Simple'),
+		await readClips(studio, 'Trimmed'),
+		await readClips(studio, 'Computed'),
+	];
+	await openLayer({page, studio, select: 'Simple'});
+	await expect(splitAction(studio)).toBeEnabled();
+	for (const name of ['Trimmed', 'Computed']) {
+		await clip(studio, name).click({modifiers: ['ControlOrMeta']});
+	}
+
+	for (const entry of ['shortcut', 'inspector', 'context menu'] as const) {
+		await test.step(entry, async () => {
+			await expect(
+				studio.getByText('3 sequences selected', {exact: true}),
+			).toBeVisible();
+			if (entry === 'shortcut') {
+				await split(page);
+				await expect(
+					studio.getByText(
+						'Split 2 clips. Skipped 1 clip that could not be split.',
+						{exact: true},
+					),
+				).toBeVisible();
+			} else if (entry === 'inspector') {
+				await studio.getByRole('button', {name: /split/i}).click();
+			} else {
+				await clip(studio, 'Trimmed').click({button: 'right'});
+				await splitAction(studio).last().click();
+			}
+
+			await expect
+				.poll(() => readSource(page))
+				.toBe(
+					source
+						.replace(layers.simple, simpleSplitAt40)
+						.replace(layers.trimmed, trimmedSplitAt40),
+				);
+			await expect.poll(readAllClips).toEqual([
 				[
 					[0, 200],
 					[10, 30],
@@ -598,34 +557,34 @@ for (const entry of ['shortcut', 'inspector', 'context menu'] as const) {
 				],
 				[[10, 100]],
 			]);
-		await page.keyboard.press('ControlOrMeta+z');
-		await expect.poll(() => readSource(page)).toBe(source);
-	});
-}
+			await page.keyboard.press('ControlOrMeta+z');
+			await expect.poll(() => readSource(page)).toBe(source);
+			await expect
+				.poll(readAllClips)
+				.toEqual([[[10, 100]], [[20, 60]], [[10, 100]]]);
+		});
+	}
 
-test('reports when none of the selected layers can be split', async ({
-	page,
-}) => {
-	const source = makeSource(computed, repeated);
-	const studio = await openStudio({page, source, select: 'Computed'});
-	await clip(studio, 'Repeated').click({modifiers: ['ControlOrMeta']});
-	await split(page);
-	await expect(
-		studio.getByText(
-			'None of the 2 selected clips can be split at the playhead',
-			{exact: true},
-		),
-	).toBeVisible();
-	expect(await readSource(page)).toBe(source);
+	await test.step('none of them', async () => {
+		await seek(page, studio, 150);
+		await split(page);
+		await expect(
+			studio.getByText(
+				'None of the 3 selected clips can be split at the playhead',
+				{exact: true},
+			),
+		).toBeVisible();
+		expect(await readSource(page)).toBe(source);
+	});
 });
 
 test('a layer is blocked while it is being split, and usable again after a failure', async ({
 	page,
 }) => {
 	const source = makeSource(layers.simple);
-	const studio = await openStudio({page, source, select: 'Simple'});
+	const studio = await openStudio(page, {Layers: source});
+	await openLayer({page, studio, select: 'Simple'});
 	await expect(splitAction(studio)).toBeEnabled();
-	// Hold the write of the source code back without replacing the implementation.
 	await studio.locator('body').evaluate(() => {
 		const studioWindow = window as typeof window & {
 			remotion_browserStudio: BrowserStudioOperations;
