@@ -17,13 +17,11 @@ import {makeInternalState} from '../internal-state';
 import {renderMediaOnWeb} from '../render-media-on-web';
 import {renderStillOnWeb, renderFramesOnWeb} from '../render-still-on-web';
 import {createLayer, type HtmlInCanvasLayerOutcome} from '../take-screenshot';
-import {
-	backdropFilter,
-	backdropFilterCases,
-	canvasBackdrop,
-	roundedBackdropCases,
-} from './fixtures/backdrop-filter';
 import {backgroundColor} from './fixtures/background-color';
+import {
+	canvasBackdrop,
+	nativeBackdropCases,
+} from './fixtures/html-in-canvas-backdrop';
 import '../symbol-dispose';
 import {htmlInCanvasBlur} from './fixtures/html-in-canvas-blur';
 import {
@@ -2012,15 +2010,14 @@ const spyOnNativeDraw = () =>
 		'drawElementImage',
 	);
 
-test.for([...backdropFilterCases, ...roundedBackdropCases])(
+test.for(nativeBackdropCases)(
 	'matches the browser for $mode with HTML-in-Canvas enabled',
-	async (scene, t) => {
+	async ({mode, composition}, t) => {
 		if (!supportsNativeHtmlInCanvas()) {
 			t.skip();
 			return;
 		}
 
-		const composition = backdropFilter({scene, enabled: true});
 		const draw = spyOnNativeDraw();
 		t.onTestFinished(() => {
 			draw.mockRestore();
@@ -2043,7 +2040,7 @@ test.for([...backdropFilterCases, ...roundedBackdropCases])(
 				(await compareNativePixels(reference, actual)).mismatchedPixels,
 			).toBe(0);
 			expect(draw).toHaveBeenCalledTimes(
-				scene.mode === 'visibility' && frame === 0 ? 1 : 0,
+				mode === 'visibility' && frame === 0 ? 1 : 0,
 			);
 		}
 	},
@@ -2059,7 +2056,7 @@ test('keeps native capture when another panel needs a filter chain', async (t) =
 	t.onTestFinished(() => {
 		draw.mockRestore();
 	});
-	const scene = backdropFilter({scene: backdropFilterCases[0], enabled: true});
+	const scene = nativeBackdropCases[0].composition;
 	const Card = scene.component;
 	await renderStillOnWeb({
 		composition: {

@@ -2,12 +2,6 @@
 import React from 'react';
 import {Composition, Folder} from 'remotion';
 import {accumulatedTransforms} from './fixtures/accumulated-transforms';
-import {
-	backdropFilter,
-	backdropFilterCases,
-	canvasBackdrop,
-	roundedBackdropCases,
-} from './fixtures/backdrop-filter';
 import {backfaceVisibilityMask} from './fixtures/backface-visibility-mask';
 import {backgroundBlendMode} from './fixtures/background-blend-mode';
 import {backgroundColor} from './fixtures/background-color';
@@ -96,6 +90,10 @@ import {filterImage} from './fixtures/filter-image';
 import {flexContainer} from './fixtures/flex-container';
 import {flexPositionedScaled} from './fixtures/flex-positioned-scaled';
 import {gradientTransparentKeyword} from './fixtures/gradient-transparent-keyword';
+import {
+	canvasBackdrop,
+	nativeBackdropCases,
+} from './fixtures/html-in-canvas-backdrop';
 import {htmlInCanvasBlur} from './fixtures/html-in-canvas-blur';
 import {
 	htmlInCanvasFrameMatrix,
@@ -543,11 +541,8 @@ export const Root: React.FC = () => {
 			<Composition {...threeDTransformOpacity} />
 			<Folder name="BackdropBlur">
 				<Composition {...canvasBackdrop} />
-				{[...backdropFilterCases, ...roundedBackdropCases].map((scene) => (
-					<Composition
-						key={scene.mode}
-						{...backdropFilter({scene, enabled: true})}
-					/>
+				{nativeBackdropCases.map(({composition}) => (
+					<Composition key={composition.id} {...composition} />
 				))}
 			</Folder>
 			<Composition {...backgroundColor} />
