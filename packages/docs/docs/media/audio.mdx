@@ -237,7 +237,7 @@ Keep this prop constant. Numeric values are unaffected.
 
 ### `loopVolumeCurveBehavior?`<AvailableFrom v="4.0.354" />
 
-The original name for [`loopBehavior`](#loopbehavior). It also applies to [speed and pitch callbacks](/docs/speed-ramps#loop-a-ramp). Pass only one of the two props.
+The original name for [`loopBehavior`](#loopbehavior). It also applies to [speed and pitch callbacks](/docs/speed-ramps#loop-behavior). Pass only one of the two props.
 
 ### `preservePitch?`<AvailableFrom v="4.0.538" />
 
@@ -361,7 +361,7 @@ Accepts a number between `0.01` and `2`, where `1` represents the original pitch
 
 A `toneFrequency` of 0.5 would lower the pitch by half, and a `toneFrequency` of `1.5` would increase the pitch by 50%.
 
-Pass a callback to [change pitch over time](/docs/speed-ramps#change-pitch-independently). Each return value must be between `0.01` and `2`. Like `volume`, the callback can receive a [fractional local frame](/docs/speed-ramps#loop-a-ramp). Keep numeric values constant.
+Pass a callback to [change pitch over time](/docs/speed-ramps#change-pitch-independently). Each return value must be between `0.01` and `2`. Like `volume`, the callback can receive a [fractional local frame](/docs/speed-ramps#loop-behavior). Keep numeric values constant.
 
 Works during preview and server-side rendering. [Client-side rendering](/docs/client-side-rendering/) is supported from v4.0.523.
 
