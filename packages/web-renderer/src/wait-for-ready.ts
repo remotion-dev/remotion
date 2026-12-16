@@ -30,9 +30,26 @@ export const waitForReady = ({
 	let frame: number | undefined;
 	let deadline: ReturnType<typeof setTimeout> | undefined;
 
+	let wakeup: ReturnType<typeof setTimeout> | undefined;
+
+	// Recheck on the next task so the releasing code can still cancel the
+	// render or acquire another hold before we capture the frame.
+	const onReady = () => {
+		if (wakeup !== undefined) return;
+		wakeup = setTimeout(() => {
+			wakeup = undefined;
+			check();
+		}, 0);
+	};
+
 	const finish = () => {
 		settled = true;
 		clearTimeout(deadline);
+		clearTimeout(wakeup);
+		if (scope.remotion_onRenderReady === onReady) {
+			delete scope.remotion_onRenderReady;
+		}
+
 		if (frame !== undefined) {
 			cancelAnimationFrame(frame);
 		}
@@ -151,6 +168,7 @@ export const waitForReady = ({
 	// check immediately first - if already ready, don't wait for RAF
 	check();
 	if (!settled) {
+		scope.remotion_onRenderReady = onReady;
 		signal?.addEventListener('abort', onAbort, {once: true});
 		deadline = setTimeout(checkDeadline, timeRemaining());
 		scheduleNextCheck();

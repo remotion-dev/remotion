@@ -85,7 +85,10 @@ test('aborting while waiting rejects immediately and cancels pending timers and 
 		'removeEventListener',
 	);
 	const waiting = wait(state, controller.signal);
+	state.remotion_renderReady = true;
+	state.remotion_onRenderReady?.();
 	controller.abort();
+	expect(state.remotion_onRenderReady).toBeUndefined();
 	await expect(waiting).rejects.toThrow('renderStillOnWeb() was cancelled');
 	expect(cancelRaf).toHaveBeenCalledWith(42);
 	expect(removeAbortListener).toHaveBeenCalledWith(
@@ -123,6 +126,29 @@ test('times out via deadline timer even when requestAnimationFrame and keepalive
 		await vi.advanceTimersByTimeAsync(4000);
 		await rejected;
 		expect(cancelRaf).toHaveBeenCalledWith(99);
+	} finally {
+		vi.useRealTimers();
+	}
+});
+
+test('rechecks holds acquired during release before resolving', async () => {
+	vi.useFakeTimers();
+	try {
+		const state = scope();
+		state.remotion_renderReady = false;
+		const done = vi.fn();
+		const waiting = wait(state, null).then(done);
+		state.remotion_renderReady = true;
+		state.remotion_onRenderReady?.();
+		state.remotion_renderReady = false;
+		await vi.advanceTimersByTimeAsync(1);
+		expect(done).not.toHaveBeenCalled();
+		state.remotion_renderReady = true;
+		state.remotion_onRenderReady?.();
+		await vi.advanceTimersByTimeAsync(1);
+		expect(done).toHaveBeenCalledOnce();
+		await waiting;
+		expect(state.remotion_onRenderReady).toBeUndefined();
 	} finally {
 		vi.useRealTimers();
 	}

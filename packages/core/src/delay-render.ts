@@ -23,6 +23,7 @@ export {
 
 export type DelayRenderScope = {
 	remotion_renderReady: boolean;
+	remotion_onRenderReady?: () => void;
 	remotion_delayRenderTimeouts: {
 		[key: string]: {
 			label: string | null;
@@ -292,6 +293,7 @@ export const continueRenderInternal = ({
 		scope.remotion_cancelledError === undefined
 	) {
 		scope.remotion_renderReady = true;
+		scope.remotion_onRenderReady?.();
 	}
 };
 

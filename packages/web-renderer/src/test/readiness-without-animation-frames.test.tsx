@@ -65,7 +65,14 @@ test('renderStillOnWeb finishes after continueRender', async () => {
 	expect(result.status).toBe('resolved');
 });
 
-test('renderFramesOnWeb finishes after continueRender', async () => {
+test('renderFramesOnWeb wakes after continueRender even without worker ticks', async () => {
+	vi.stubGlobal(
+		'Worker',
+		class {
+			postMessage() {}
+			terminate() {}
+		},
+	);
 	const result = await settlesWithin(
 		renderFramesOnWeb({
 			licenseKey: 'free-license',
