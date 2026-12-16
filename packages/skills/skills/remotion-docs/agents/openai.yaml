@@ -1,6 +1,6 @@
 interface:
   display_name: '/remotion-docs'
-  short_description: 'Search current Remotion documentation'
+  short_description: 'Search Remotion documentation'
   icon_small: './assets/remotion-icon.svg'
   icon_large: './assets/remotion-icon.svg'
   brand_color: '#0B84F3'
