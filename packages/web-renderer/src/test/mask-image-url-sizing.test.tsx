@@ -9,6 +9,7 @@ import {
 	maskMathExtendedMultipleTransparent,
 } from './fixtures/mask-image-url-math-size';
 import {maskImageUrlSizing, rasterMask} from './fixtures/mask-image-url-sizing';
+import {captureNativeReference, countNativePixels} from './native-reference';
 import {testCompositions, testImage} from './utils';
 
 test('renders raster mask sizing and repeat at scale 2', async () => {
@@ -340,3 +341,83 @@ test(
 		});
 	},
 );
+
+for (const layered of [false, true]) {
+	test(
+		'matches native raster space masks at intrinsic size, layered ' + layered,
+		async () => {
+			// Exercise gaps, one tile, clipping, exact fits and fractional gaps.
+			const boxes = [
+				[74, 37],
+				[24, 13],
+				[13, 6],
+				[64, 32],
+				[47, 23],
+			];
+			const composition = {
+				id: 'mask-space',
+				width: 400,
+				height: 200,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div
+						style={{
+							background: 'white',
+							width: 400,
+							height: 200,
+							position: 'relative',
+						}}
+					>
+						{[
+							'space',
+							'space repeat',
+							'repeat space',
+							'space no-repeat',
+							'no-repeat space',
+						].map((maskRepeat, row) =>
+							boxes.map(([width, height], column) => (
+								<div
+									key={maskRepeat + width}
+									style={{
+										position: 'absolute',
+										left: column * 80,
+										top: row * 40,
+										width,
+										height,
+										background: 'black',
+										maskImage:
+											'url("' +
+											rasterMask +
+											'")' +
+											(layered
+												? ', linear-gradient(90deg, black 50%, transparent 50%)'
+												: ''),
+										maskPosition: 'center',
+										maskRepeat,
+										maskComposite: layered ? 'intersect' : 'add',
+									}}
+								/>
+							)),
+						)}
+					</div>
+				),
+			};
+			const native = await captureNativeReference(composition, 0, {
+				omitBackground: false,
+			});
+			const actual = await (
+				await renderStillOnWeb({
+					composition,
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+			expect((await countNativePixels(native, actual)).mismatchedPixels).toBe(
+				0,
+			);
+		},
+	);
+}

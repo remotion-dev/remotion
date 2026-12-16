@@ -198,9 +198,17 @@ const validateUrlMaskImageStyle = (
 					value.includes('(') ||
 					(parseLengthPercentage(value)?.value ?? -1) >= 0,
 			));
+	const axes = maskRepeat.split(' ');
+	const spaced = axes.includes('space');
+	const supportedSpacing =
+		spaced &&
+		axes.length <= 2 &&
+		axes.every((axis) => ['repeat', 'no-repeat', 'space'].includes(axis)) &&
+		sizeParts.every((part) => part === 'auto');
 	const unsupportedProperties = [
 		!isSupportedSize ? `mask-size: ${maskSize}` : null,
 		!isSupportedPosition ? `mask-position: ${maskPosition}` : null,
+		!supportedSpacing &&
 		![
 			'repeat',
 			'no-repeat',
@@ -222,7 +230,7 @@ const validateUrlMaskImageStyle = (
 
 	if (unsupportedProperties.length > 0) {
 		throw new Error(
-			'@remotion/web-renderer only supports URL masks with pixel/percentage/CSS-math/auto/contain/cover sizing, repeat/no-repeat tiling, pixel/percentage/CSS-math mask positioning, the border box as origin and clip, and alpha semantics. ' +
+			'@remotion/web-renderer only supports URL masks with pixel/percentage/CSS-math/auto/contain/cover sizing, repeat/no-repeat tiling or space at intrinsic size, pixel/percentage/CSS-math mask positioning, the border box as origin and clip, and alpha semantics. ' +
 				`Unsupported value${unsupportedProperties.length === 1 ? '' : 's'}: ${unsupportedProperties.join(', ')}`,
 		);
 	}
@@ -284,7 +292,14 @@ export const parseMaskImage = (
 			? null
 			: parseSingleMaskImage(image, computedStyle, index, element),
 	);
-	if (layers.length === 1 && layers[0]?.type === 'url') return layers[0];
+	// A CanvasPattern cannot distribute gaps between tiles. Let CSS handle
+	// spacing and the mask-position fallback when fewer than two tiles fit.
+	if (
+		layers.length === 1 &&
+		layers[0]?.type === 'url' &&
+		!layers[0].maskRepeat.includes('space')
+	)
+		return layers[0];
 	if (!CSS.supports('mask-composite', computedStyle.maskComposite)) {
 		throw new Error(
 			`Unsupported mask-composite value: ${computedStyle.maskComposite}. Use add, subtract, intersect, or exclude.`,

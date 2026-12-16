@@ -3,6 +3,7 @@ import type {InternalState} from '../internal-state';
 import {getBackgroundImageRect} from './background-image-rect';
 import {createCssMask} from './css-mask';
 import type {MaskImageInfo} from './mask-image';
+import {isWebKit} from './opacity';
 import {getRasterImage} from './raster-image-loader';
 import {createSvgClipMask} from './svg-clip-mask';
 
@@ -40,7 +41,16 @@ export const handleMask = async ({
 		const mask = new OffscreenCanvas(
 			tempContext.canvas.width,
 			tempContext.canvas.height,
-		).getContext('2d', {willReadFrequently: true});
+		).getContext('2d', {
+			// Chromium readback rounds samples at fractional gaps. WebKit
+			// needs the readback surface when compositing spaced layers.
+			willReadFrequently:
+				isWebKit(navigator.userAgent) ||
+				!maskImageInfo.layers.some(
+					(layer) =>
+						layer?.type === 'url' && layer.maskRepeat.includes('space'),
+				),
+		});
 		if (!mask) throw new Error('Could not create mask group context');
 		try {
 			// Rasterize the native mask group before applying it to the content. The
