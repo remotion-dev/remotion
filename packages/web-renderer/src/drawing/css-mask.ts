@@ -1,5 +1,5 @@
 import type {InternalState} from '../internal-state';
-import type {MaskImageInfo} from './mask-image';
+import {applyMaskComposite, type MaskImageInfo} from './mask-image';
 import {createNativeMaskSvg} from './native-mask-svg';
 import {getRasterImageDataUrl} from './raster-image-loader';
 import {appendMaskResources} from './svg-mask-resources';
@@ -66,17 +66,6 @@ export const createCssMask = async ({
 		borderColor: 'white',
 		maskImage: images.join(', '),
 	});
-	const {composite} = maskImageInfo;
-	if (CSS.supports('mask-composite', composite)) {
-		target.style.maskComposite = composite;
-	} else {
-		// Chromium serializes WebkitMaskComposite as an invalid unprefixed
-		// declaration. Keep the prefix in the SVG by writing this attribute last.
-		target.setAttribute(
-			'style',
-			target.style.cssText + '; -webkit-mask-composite: ' + composite + ';',
-		);
-	}
-
+	applyMaskComposite(target, maskImageInfo.composite);
 	return turnSvgIntoDrawable(svg, resources, null);
 };

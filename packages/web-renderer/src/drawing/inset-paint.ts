@@ -1,6 +1,11 @@
 import {splitAtTopLevel} from './background-image-rect';
 import {hasAnyTransformCssValue} from './has-transform';
-import {getMaskImageValue} from './mask-image';
+import {
+	applyMaskComposite,
+	getMaskComposite,
+	getMaskImageValue,
+} from './mask-image';
+import {isWebKit} from './opacity';
 import {withScaffoldVisible} from './with-scaffold-visible';
 
 // Only replay self-contained CSS images. URL layers need the normal loader.
@@ -108,9 +113,12 @@ const readBoxes = (
 			paint.clipPath !== 'none' ||
 			paint.filter.includes('url(') ||
 			!hasLocalLayers(maskImage ?? 'none') ||
-			// Legacy composite lists can lose their prefix or change mask alpha
-			// when painted inside an SVG clip. Compose the child mask separately.
-			(maskImage && !CSS.supports('mask-composite', paint.maskComposite)) ||
+			// WebKit can change mask alpha inside a rounded SVG clip. Keep
+			// gradients in native replay since the fallback can drop them.
+			(maskImage &&
+				isWebKit(navigator.userAgent) &&
+				!CSS.supports('mask-composite', paint.maskComposite) &&
+				paint.backgroundImage === 'none') ||
 			paint.clip !== 'auto' ||
 			paint.offsetPath !== 'none'
 		)
@@ -214,7 +222,6 @@ const readBoxes = (
 			maskOrigin: paint.maskOrigin,
 			maskClip: paint.maskClip,
 			maskMode: paint.maskMode,
-			maskComposite: paint.maskComposite,
 			filter: paint.filter,
 			mixBlendMode: paint.mixBlendMode,
 			opacity: paint.opacity,
@@ -246,6 +253,7 @@ const readBoxes = (
 			}
 		}
 
+		if (maskImage) applyMaskComposite(box, getMaskComposite(paint));
 		children.push(box);
 	}
 
