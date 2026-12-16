@@ -461,6 +461,8 @@ export const getEmbeddedFontStyleForSvg = (
 
 	const usedFonts = new Map<string, EmbeddableFontFace>();
 	const collectFonts = (text: string, computedStyle: CSSStyleDeclaration) => {
+		const characters = Array.from(text);
+		let missing: Set<string> | null = null;
 		for (const normalizedFamily of parseFontFamilies(
 			computedStyle.fontFamily,
 		)) {
@@ -473,12 +475,12 @@ export const getEmbeddedFontStyleForSvg = (
 			);
 			// A single run may span several subsets of the same face. Keep
 			// selecting every overlapping rule, even after covering the run.
-			const characters = Array.from(text);
-			const missing = onMissingFont ? new Set(characters) : null;
+			const familyMissing = onMissingFont ? new Set(characters) : null;
+			missing ??= familyMissing ? new Set(familyMissing) : null;
 			// The last matching FontFace can override an earlier registered face
 			// without changing any descriptors. The registry cannot tell which
 			// bytes won, so leave overlapping live faces to the document.
-			if (missing && liveFaces.length > 1) {
+			if (familyMissing && liveFaces.length > 1) {
 				const covered = new Set<string>();
 				for (const face of liveFaces) {
 					if (
@@ -487,7 +489,7 @@ export const getEmbeddedFontStyleForSvg = (
 					)
 						continue;
 					const matches = getUnicodeMatcher(face.unicodeRange);
-					for (const character of missing) {
+					for (const character of familyMissing) {
 						if (!matches(character)) continue;
 						if (covered.has(character)) {
 							onMissingFont?.();
@@ -512,15 +514,31 @@ export const getEmbeddedFontStyleForSvg = (
 				}
 
 				usedFonts.set(font.key, font);
-				if (missing && matchingFonts.length > 0) {
-					for (const character of missing) {
-						if (matches(character)) missing.delete(character);
+				if (familyMissing && matchingFonts.length > 0) {
+					for (const character of familyMissing) {
+						if (!matches(character)) continue;
+						familyMissing.delete(character);
+						missing?.delete(character);
 					}
 				}
 			}
 
-			if (missing?.size) onMissingFont?.();
+			// A font's declared range can include glyphs it lacks. Check
+			// unembeddable fallback faces even if an earlier range matched.
+			if (familyMissing?.size) {
+				for (const face of liveFaces) {
+					if (face.status !== 'loaded') continue;
+					if (
+						Array.from(familyMissing).some(getUnicodeMatcher(face.unicodeRange))
+					) {
+						onMissingFont?.();
+						return;
+					}
+				}
+			}
 		}
+
+		if (missing?.size) onMissingFont?.();
 	};
 
 	if (textSources) {

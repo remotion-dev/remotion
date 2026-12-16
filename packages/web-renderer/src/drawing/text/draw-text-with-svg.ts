@@ -179,10 +179,38 @@ const images = new WeakMap<
 	HTMLElement,
 	{markup: string; fontStyleKey: string | null; image: HTMLImageElement}
 >();
+
+// Reuse the result for earlier siblings within this composition pass.
+// A new frame can change both float styles and sibling order.
+const hasFloatingSiblingBefore = (
+	node: Element,
+	precedingFloats: WeakMap<Element, boolean>,
+) => {
+	for (
+		let sibling = node.previousElementSibling;
+		sibling;
+		sibling = sibling.previousElementSibling
+	) {
+		if (getComputedStyle(sibling).float !== 'none') return true;
+		for (const descendant of sibling.querySelectorAll('*')) {
+			if (getComputedStyle(descendant).float !== 'none') return true;
+		}
+
+		const earlier = precedingFloats.get(sibling);
+		if (earlier !== undefined) return earlier;
+	}
+
+	return false;
+};
+
 // A preceding float can shorten just the first few lines of a block.
 // The isolated SVG has no such exclusion. Keep measuring the live text
 // until we reach a formatting context that isolates it from outer floats.
-const hasPrecedingFloat = (block: HTMLElement, root: Element) => {
+const hasPrecedingFloat = (
+	block: HTMLElement,
+	root: Element,
+	precedingFloats: WeakMap<Element, boolean>,
+) => {
 	for (
 		let node: Element | null = block;
 		node && node !== root;
@@ -205,16 +233,12 @@ const hasPrecedingFloat = (block: HTMLElement, root: Element) => {
 			)
 		)
 			break;
-		for (
-			let sibling = node.previousElementSibling;
-			sibling;
-			sibling = sibling.previousElementSibling
-		) {
-			if (getComputedStyle(sibling).float !== 'none') return true;
-			for (const descendant of sibling.querySelectorAll('*')) {
-				if (getComputedStyle(descendant).float !== 'none') return true;
-			}
-		}
+
+		const found =
+			precedingFloats.get(node) ??
+			hasFloatingSiblingBefore(node, precedingFloats);
+		precedingFloats.set(node, found);
+		if (found) return true;
 	}
 
 	return false;
@@ -255,12 +279,14 @@ export const hasUnderlineGaps = (
 // Use the browser's CSS layout
 // for the text alone, leaving the block background and transforms to the composer.
 export const drawTextWithSvg = async ({
+	precedingFloats,
 	rootElement,
 	block,
 	parentRect,
 	contextToDraw,
 }: {
 	block: HTMLElement;
+	precedingFloats: WeakMap<Element, boolean>;
 	rootElement: Element;
 	parentRect: DOMRect;
 	contextToDraw: OffscreenCanvasRenderingContext2D;
@@ -272,7 +298,7 @@ export const drawTextWithSvg = async ({
 	if (
 		horizontal &&
 		(block.getClientRects().length !== 1 ||
-			hasPrecedingFloat(block, rootElement))
+			hasPrecedingFloat(block, rootElement, precedingFloats))
 	)
 		return false;
 	const rect = block.getBoundingClientRect();

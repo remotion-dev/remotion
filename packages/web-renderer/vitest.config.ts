@@ -1,5 +1,5 @@
 import {readFileSync} from 'node:fs';
-import {availableParallelism} from 'node:os';
+import {availableParallelism, release} from 'node:os';
 import path from 'node:path';
 import react from '@vitejs/plugin-react';
 import {playwright} from '@vitest/browser-playwright';
@@ -13,6 +13,11 @@ function truthy<T>(value: T): value is Truthy<T> {
 }
 
 export default defineConfig({
+	define: {
+		'process.env.REMOTION_TEST_DARWIN_MAJOR': JSON.stringify(
+			process.platform === 'darwin' ? release().split('.')[0] : '',
+		),
+	},
 	test: {
 		include: ['src/test/**/*.test.{ts,tsx}'],
 		maxWorkers: process.env.CI
