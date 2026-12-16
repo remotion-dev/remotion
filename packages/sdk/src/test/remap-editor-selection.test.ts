@@ -1,9 +1,13 @@
 import {expect, test} from 'bun:test';
 import type {SequenceNodePath} from 'remotion';
-import {createEditorController} from '../editor-controller';
-import type {SequenceNodePathInfo} from '../get-timeline-sequence-sort-key';
-import type {EditorSelectionItem, EditorSelectionSnapshot} from '../selection';
-import {remapEditorSelection} from '../sequence-node-path-remapping';
+import {
+	createEditorController,
+	remapEditorSelection,
+	type EditorSelectionItem,
+	type EditorSelectionSnapshot,
+	type EditorSequenceNodePathRemapping,
+	type SequenceNodePathInfo,
+} from '../index';
 
 const file = '/src/Composition.tsx';
 const otherFile = '/src/Other.tsx';
@@ -45,22 +49,22 @@ type Move = readonly [from: string | null, to: string | null];
 const toPath = (id: string | null): SequenceNodePath | null =>
 	id === null ? null : ['body', id];
 
-const edit = (moves: readonly Move[], absolutePath = file) => ({
-	files: [
-		{
-			absolutePath,
-			remappings: moves.map(([from, to]) => ({
-				oldNodePath: toPath(from),
-				newNodePath: toPath(to),
-			})),
-		},
-	],
+const edit = (
+	moves: readonly Move[],
+	filePath = file,
+): {nodePathRemappings: EditorSequenceNodePathRemapping[]} => ({
+	nodePathRemappings: moves.map(([from, to]) => ({
+		filePath,
+		oldNodePath: toPath(from),
+		newNodePath: toPath(to),
+	})),
 });
 
 const cases: {
 	readonly name: string;
 	readonly selection: EditorSelectionSnapshot;
 	readonly edits: ReturnType<typeof edit>[];
+	/** `null`: the function returns the selection that was passed. */
 	readonly expected: EditorSelectionSnapshot | null;
 }[] = [
 	{
@@ -108,6 +112,23 @@ const cases: {
 		expected: select([]),
 	},
 	{
+		name: 'a new node at the path of a removed node is not selected',
+		selection: select([layer('a'), layer('b')], layer('a')),
+		edits: [edit([['a', null]]), edit([[null, 'a']])],
+		expected: select([layer('b')], null),
+	},
+	{
+		name: 'a node that moved to the path of a removed node is not selected',
+		selection: select([layer('a')]),
+		edits: [
+			edit([
+				['a', null],
+				['b', 'a'],
+			]),
+		],
+		expected: select([]),
+	},
+	{
 		name: 'the first of two entries for one path wins',
 		selection: select([layer('b'), layer('a')]),
 		edits: [
@@ -138,6 +159,20 @@ const cases: {
 		expected: select([layer('a'), layer('b', otherFile)]),
 	},
 	{
+		name: 'one edit can list several files',
+		selection: select([layer('b'), layer('a'), layer('a', otherFile)]),
+		edits: [
+			{
+				nodePathRemappings: [
+					...edit([['a', 'b']]).nodePathRemappings,
+					...edit([['a', 'c']], otherFile).nodePathRemappings,
+					...edit([['b', 'd']]).nodePathRemappings,
+				],
+			},
+		],
+		expected: select([layer('d'), layer('b'), layer('c', otherFile)]),
+	},
+	{
 		name: 'an edit of another file changes nothing',
 		selection: select([layer('a')], layer('a')),
 		edits: [edit([['a', 'b']], otherFile)],
@@ -149,32 +184,58 @@ const cases: {
 		edits: [edit([[null, 'a']])],
 		expected: null,
 	},
+	{
+		name: 'without edits nothing changes',
+		selection: select([layer('a')], layer('a')),
+		edits: [],
+		expected: null,
+	},
 ];
 
 test.each(cases)('$name', ({selection, edits, expected}) => {
-	const result = remapEditorSelection(selection, edits);
+	const result = remapEditorSelection({selection, edits});
 	if (expected === null) {
-		expect(result).toBeNull();
+		expect(result).toBe(selection);
 	} else {
 		expect(result).toEqual(expected);
 	}
+
+	expect(
+		remapEditorSelection({
+			selection: structuredClone(selection),
+			edits: structuredClone(edits),
+		}),
+	).toEqual(structuredClone(result));
 });
 
 test('other fields and untouched items are kept', () => {
 	const untouched = layer('z');
-	const result = remapEditorSelection(
-		select([prop('a'), untouched], prop('a')),
-		[edit([['a', 'b']])],
-	);
+	const result = remapEditorSelection({
+		selection: select([prop('a'), untouched], prop('a')),
+		edits: [edit([['a', 'b']])],
+	});
 
 	expect(result).toEqual(select([prop('b'), untouched], prop('b')));
-	expect(result?.selectedItems[1]).toBe(untouched);
+	expect(result.selectedItems[1]).toBe(untouched);
+});
+
+test('an item that is listed with an unchanged path is replaced by an equal one', () => {
+	const selection = select([layer('a'), layer('b')], layer('b'));
+	const result = remapEditorSelection({
+		selection,
+		edits: [edit([['a', 'a']])],
+	});
+
+	expect(result).toEqual(selection);
+	expect(result.selectedItems[0]).not.toBe(selection.selectedItems[0]);
+	expect(result.selectedItems[1]).toBe(selection.selectedItems[1]);
 });
 
 test('every remapping is read once, however many items are selected', () => {
 	const count = 200;
 	let reads = 0;
-	const remappings = Array.from({length: count}, (_, i) => ({
+	const nodePathRemappings = Array.from({length: count}, (_, i) => ({
+		filePath: file,
 		get oldNodePath() {
 			reads++;
 			return ['body', String(i)];
@@ -183,11 +244,12 @@ test('every remapping is read once, however many items are selected', () => {
 	}));
 	const items = Array.from({length: count}, (_, i) => layer(String(i)));
 
-	const result = remapEditorSelection(select(items, items[0]), [
-		{files: [{absolutePath: file, remappings}]},
-	]);
+	const result = remapEditorSelection({
+		selection: select(items, items[0]),
+		edits: [{nodePathRemappings}],
+	});
 
-	expect(result?.selectedItems).toEqual(
+	expect(result.selectedItems).toEqual(
 		items.map((_, i) => layer(String(i + 1))),
 	);
 	// One read to skip insertions and one to build the key.

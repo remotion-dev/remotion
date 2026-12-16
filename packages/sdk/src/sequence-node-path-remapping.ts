@@ -67,56 +67,51 @@ export const remapOverrideIdToNodePaths = (
 	return changed ? next : null;
 };
 
-type EditorSequenceNodePathEdit = {
-	readonly files: readonly {
-		readonly absolutePath: string;
-		readonly remappings: readonly Pick<
-			EditorSequenceNodePathRemapping,
-			'oldNodePath' | 'newNodePath'
-		>[];
-	}[];
-};
-
-export const groupRemappingsByFile = (
-	remappings: readonly EditorSequenceNodePathRemapping[],
-): EditorSequenceNodePathEdit => {
-	const byFile = new Map<string, EditorSequenceNodePathRemapping[]>();
-	for (const remapping of remappings) {
-		const file = byFile.get(remapping.filePath);
-		if (file === undefined) {
-			byFile.set(remapping.filePath, [remapping]);
-		} else {
-			file.push(remapping);
-		}
-	}
-
-	return {
-		files: [...byFile].map(([absolutePath, fileRemappings]) => ({
-			absolutePath,
-			remappings: fileRemappings,
-		})),
-	};
-};
+const getRemappingKey = (filePath: string, nodePath: SequenceNodePath) =>
+	JSON.stringify([filePath, nodePath]);
 
 /**
- * The selection after the edits, applied in order, or `null` when no edit
- * lists a selected node. A node that is listed with an unchanged path gets a
- * new item as well: subscribers compare by identity to notice the edit.
+ * The selection after source edits that moved or removed JSX nodes. The edits
+ * are applied in order. Pass one entry per edit: the node paths of an edit
+ * refer to the source after the edit before it, so two edits cannot share one
+ * list.
+ *
+ * Returns `selection` itself when no edit lists a selected node. An item whose
+ * node is listed with an unchanged path is replaced by an equal one, so that
+ * subscribers that compare by identity notice the edit.
  */
-export const remapEditorSelection = (
-	snapshot: EditorSelectionSnapshot,
-	edits: readonly EditorSequenceNodePathEdit[],
-): EditorSelectionSnapshot | null => {
-	const remappingIndexes = new Map<
-		EditorSequenceNodePathEdit['files'][number],
-		{
-			nextIndex: number;
-			byOldPath: Map<
-				string,
-				EditorSequenceNodePathEdit['files'][number]['remappings'][number]
-			>;
+export const remapEditorSelection = ({
+	selection,
+	edits,
+}: {
+	readonly selection: EditorSelectionSnapshot;
+	readonly edits: readonly {
+		readonly nodePathRemappings: readonly EditorSequenceNodePathRemapping[];
+	}[];
+}): EditorSelectionSnapshot => {
+	const newNodePathsByEdit: Map<string, SequenceNodePath | null>[] = [];
+	const getNewNodePaths = (editIndex: number) => {
+		const existing = newNodePathsByEdit[editIndex];
+		if (existing) {
+			return existing;
 		}
-	>();
+
+		const newNodePaths = new Map<string, SequenceNodePath | null>();
+		for (const remapping of edits[editIndex].nodePathRemappings) {
+			if (remapping.oldNodePath === null) {
+				continue;
+			}
+
+			const key = getRemappingKey(remapping.filePath, remapping.oldNodePath);
+			if (!newNodePaths.has(key)) {
+				newNodePaths.set(key, remapping.newNodePath);
+			}
+		}
+
+		newNodePathsByEdit[editIndex] = newNodePaths;
+		return newNodePaths;
+	};
+
 	const remapItem = (
 		item: EditorSelectionItem | null,
 	): EditorSelectionItem | null => {
@@ -128,54 +123,18 @@ export const remapEditorSelection = (
 		let {nodePath} = sequenceSubscriptionKey;
 		let wasRemapped = false;
 
-		for (const edit of edits) {
-			const file = edit.files.find(
-				(candidate) =>
-					candidate.absolutePath === sequenceSubscriptionKey.absolutePath,
+		for (let i = 0; i < edits.length; i++) {
+			const newNodePath = getNewNodePaths(i).get(
+				getRemappingKey(sequenceSubscriptionKey.absolutePath, nodePath),
 			);
-			if (!file) {
-				continue;
-			}
-
-			const nodePathString = JSON.stringify(nodePath);
-			let index = remappingIndexes.get(file);
-			if (index === undefined) {
-				index = {nextIndex: 0, byOldPath: new Map()};
-				remappingIndexes.set(file, index);
-			}
-
-			let remapping = index.byOldPath.get(nodePathString);
-			// Share each scanned prefix across selected items and the anchor.
-			while (
-				remapping === undefined &&
-				index.nextIndex < file.remappings.length
-			) {
-				const candidate = file.remappings[index.nextIndex++];
-				if (candidate.oldNodePath === null) {
-					continue;
-				}
-
-				const oldPath = JSON.stringify(candidate.oldNodePath);
-				// Keep the original first-match behavior for duplicate paths.
-				if (!index.byOldPath.has(oldPath)) {
-					index.byOldPath.set(oldPath, candidate);
-				}
-
-				if (oldPath === nodePathString) {
-					remapping = candidate;
-				}
-			}
-
-			if (!remapping) {
-				continue;
-			}
-
-			wasRemapped = true;
-			if (remapping.newNodePath === null) {
+			if (newNodePath === null) {
 				return null;
 			}
 
-			nodePath = remapping.newNodePath;
+			if (newNodePath !== undefined) {
+				wasRemapped = true;
+				nodePath = newNodePath;
+			}
 		}
 
 		if (!wasRemapped) {
@@ -194,20 +153,20 @@ export const remapEditorSelection = (
 		};
 	};
 
-	const selectedItems = snapshot.selectedItems
+	const selectedItems = selection.selectedItems
 		.map(remapItem)
 		.filter((item): item is EditorSelectionItem => item !== null);
-	const anchor = remapItem(snapshot.anchor);
+	const anchor = remapItem(selection.anchor);
 
 	if (
-		selectedItems.some(
-			(item, index) => item !== snapshot.selectedItems[index],
-		) ||
-		selectedItems.length !== snapshot.selectedItems.length ||
-		anchor !== snapshot.anchor
+		anchor === selection.anchor &&
+		selectedItems.length === selection.selectedItems.length &&
+		selectedItems.every(
+			(item, index) => item === selection.selectedItems[index],
+		)
 	) {
-		return {selectedItems, anchor};
+		return selection;
 	}
 
-	return null;
+	return {selectedItems, anchor};
 };

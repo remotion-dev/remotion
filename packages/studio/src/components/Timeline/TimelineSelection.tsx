@@ -6,6 +6,7 @@ import type {
 import {
 	EditorInternals,
 	getEditorSelectionItemKey,
+	remapEditorSelection,
 	useEditorSelection,
 } from '@remotion/sdk';
 import {
@@ -118,7 +119,6 @@ const {
 	EMPTY_CANVAS_SELECTION,
 	getEditorSelectionAfterInteraction,
 	getEditorSequenceSelectionKey,
-	remapEditorSelection,
 	useEditorSelectionController,
 } = EditorInternals;
 
@@ -1749,11 +1749,20 @@ export const TimelineSelectionProvider: React.FC<{
 
 	const remapSelectionNodePaths = useCallback(
 		(mutations: readonly SequenceNodePathMutation[]) => {
-			const nextSelection = remapEditorSelection(
-				selectionController.getSnapshot(),
-				mutations,
-			);
-			if (nextSelection !== null) {
+			const selection = selectionController.getSnapshot();
+			const nextSelection = remapEditorSelection({
+				selection,
+				edits: mutations.map(({files}) => ({
+					nodePathRemappings: files.flatMap(({absolutePath, remappings}) =>
+						remappings.map(({oldNodePath, newNodePath}) => ({
+							filePath: absolutePath,
+							oldNodePath,
+							newNodePath,
+						})),
+					),
+				})),
+			});
+			if (nextSelection !== selection) {
 				selectionController.setSnapshot(nextSelection);
 			}
 		},
