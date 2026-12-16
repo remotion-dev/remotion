@@ -258,3 +258,173 @@ test('publishes the current registration frame synchronously with a paused timin
 	view.rerender(content(5));
 	expect(frames.at(-1)).toBe(15);
 });
+
+test('a nested speed ramp lazily caches the distance at each output frame, including random access', () => {
+	const calls: number[] = [];
+	const makeRate = (speed: number) => (frame: number) => {
+		calls.push(frame);
+		return frame < 100 ? 0.5 : speed;
+	};
+
+	const ramp = makeRate(2);
+	const content = (frame: number, rate = ramp) => (
+		<WrapSequenceContext currentFrame={frame} compositionDurationInFrames={900}>
+			<Sequence playbackRate={rate} durationInFrames={700}>
+				<Sequence from={4} trimBefore={1} playbackRate={0.5}>
+					<Clock />
+				</Sequence>
+			</Sequence>
+		</WrapSequenceContext>
+	);
+	const view = render(content(300));
+	expect(view.container.textContent).toStartWith('Frame 224,');
+	expect(calls).toEqual(Array.from({length: 300}, (_, i) => i));
+	calls.length = 0;
+	view.rerender(content(100));
+	expect(view.container.textContent).toStartWith('Frame 24,');
+	expect(calls).toEqual([]);
+	view.rerender(content(301));
+	expect(view.container.textContent).toStartWith('Frame 225,');
+	expect(calls).toEqual([300]);
+
+	// A new closure with identical source can capture a different speed.
+	view.rerender(content(301, makeRate(1)));
+	expect(view.container.textContent).toStartWith('Frame 124.5,');
+	view.rerender(content(301, makeRate(2)));
+	expect(view.container.textContent).toStartWith('Frame 225,');
+});
+
+test('a looped sequence can restart its ramp or keep advancing it across fractional boundaries', () => {
+	const calls: number[] = [];
+	const ramp = (frame: number) => {
+		calls.push(frame);
+		return frame < 2 ? 1 : 2;
+	};
+
+	const content = (frame: number, behavior: 'repeat' | 'extend') => (
+		<WrapSequenceContext currentFrame={frame} compositionDurationInFrames={100}>
+			<Sequence
+				from={2}
+				trimBefore={10}
+				durationInFrames={3}
+				playbackRate={ramp}
+				loop
+				loopBehavior={behavior}
+			>
+				<Clock />
+			</Sequence>
+		</WrapSequenceContext>
+	);
+	const view = render(content(10, 'repeat'));
+	expect(view.container.textContent).toBe('Frame 10.5, duration 3');
+	expect(calls).toEqual([0, 1, 2]);
+	view.rerender(content(10, 'extend'));
+	expect(view.container.textContent).toBe('Frame 12, duration 3');
+	view.rerender(content(6, 'extend'));
+	expect(view.container.textContent).toBe('Frame 10, duration 3');
+});
+
+test('a nested extended loop can be entered on a later pass without evaluating the rest of its parent', () => {
+	const calls: number[] = [];
+	const view = render(
+		<WrapSequenceContext currentFrame={27} compositionDurationInFrames={900}>
+			<Sequence
+				from={3}
+				playbackRate={(f) => {
+					calls.push(f);
+					return f < 15 ? 1 : 2;
+				}}
+			>
+				<Sequence
+					playbackRate={(f) => (f < 4 ? 0.5 : 2)}
+					durationInFrames={10}
+					loop
+					loopBehavior="extend"
+				>
+					<Clock />
+				</Sequence>
+			</Sequence>
+		</WrapSequenceContext>,
+	);
+	// The outer clock has advanced 33 frames and the inner one 60.
+	expect(view.container.textContent).toBe('Frame 0, duration 10');
+	expect(calls).toEqual(Array.from({length: 24}, (_, i) => i));
+});
+
+test('a decimal ramp starts the next pass at its exact boundary without reading another rate', () => {
+	const calls: number[] = [];
+	const ramp = (frame: number) => {
+		calls.push(frame);
+		return 0.1;
+	};
+
+	const content = (frame: number) => (
+		<WrapSequenceContext currentFrame={frame} compositionDurationInFrames={900}>
+			<Sequence durationInFrames={10} playbackRate={ramp} loop>
+				<Clock />
+			</Sequence>
+		</WrapSequenceContext>
+	);
+	const view = render(content(37));
+	view.rerender(content(100));
+	expect(view.container.textContent).toBe('Frame 0, duration 10');
+	view.rerender(content(200));
+	expect(view.container.textContent).toBe('Frame 0, duration 10');
+	expect(calls).toEqual(Array.from({length: 100}, (_, i) => i));
+});
+
+test('an extended ramp lands on frame zero when an enclosing sequence hits a fractional reset', () => {
+	const content = (frame: number) => (
+		<WrapSequenceContext currentFrame={frame} compositionDurationInFrames={120}>
+			<Sequence playbackRate={1 / 6}>
+				<Sequence
+					durationInFrames={2}
+					playbackRate={(f) => (f < 8 ? 0.125 : 6)}
+					loop
+					loopBehavior="extend"
+				>
+					<Clock />
+				</Sequence>
+			</Sequence>
+		</WrapSequenceContext>
+	);
+	// Eight slow frames advance by one, then each sixth advances by one more.
+	const view = render(content(49));
+	expect(view.container.textContent).toBe('Frame 0, duration 2');
+	view.rerender(content(50));
+	expect(view.container.textContent).toBe('Frame 1, duration 2');
+	view.rerender(content(48));
+	expect(view.container.textContent).toBe('Frame 1, duration 2');
+	view.rerender(content(51));
+	expect(view.container.textContent).toBe('Frame 0, duration 2');
+});
+
+test('reciprocal rates agree on the rendered and registered frame after many passes', () => {
+	const registrations = new Map<string, TSequence>();
+	const view = render(
+		<WrapSequenceContext currentFrame={227} compositionDurationInFrames={300}>
+			<SequenceRegistrationContext.Provider value>
+				<ObserveSequenceRegistrations
+					onRegisterSequence={(s) => registrations.set(s.displayName, s)}
+				/>
+				<Sequence playbackRate={1 / 3}>
+					<Sequence name="long" durationInFrames={300} playbackRate={() => 3}>
+						<Clock />
+					</Sequence>
+					<Sequence
+						name="short"
+						durationInFrames={2}
+						playbackRate={() => 3}
+						loop
+					>
+						<Clock />
+					</Sequence>
+				</Sequence>
+			</SequenceRegistrationContext.Provider>
+		</WrapSequenceContext>,
+	);
+	expect(view.getByText('Frame 227, duration 300')).toBeTruthy();
+	expect(view.getByText('Frame 1, duration 2')).toBeTruthy();
+	expect(registrations.get('long')!.getCurrentFrame!()).toBe(227);
+	expect(registrations.get('short')!.getCurrentFrame!()).toBe(1);
+});

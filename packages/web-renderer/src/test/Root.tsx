@@ -170,6 +170,7 @@ import {
 	objectPosition,
 	objectPositionMath,
 	portraitCanvasFit,
+	reducedVideoCanvas,
 	layeredCanvasFit,
 } from './fixtures/object-position';
 import {offlineRecovery} from './fixtures/offline-recovery';
@@ -188,7 +189,7 @@ import {wideFlatPlane} from './fixtures/oversized-flat-plane';
 import {parentRotatedSvg} from './fixtures/parent-rotated-svg';
 import {parentTransformOrigin} from './fixtures/parent-transform-origin';
 import {perspectiveHorizon} from './fixtures/perspective-horizon';
-import {pitchShiftAudio} from './fixtures/pitch-shift-audio';
+import {pitchShiftAudio, speedRampAudio} from './fixtures/pitch-shift-audio';
 import {pixelDensity} from './fixtures/pixel-density';
 import {pixelTransformOrigin} from './fixtures/pixel-transform-origin';
 import {positionedSvg} from './fixtures/positioned-svg';
@@ -342,10 +343,11 @@ import {
 	textDecoration,
 	textDecorationStyles,
 	textDecorationWavy,
+	underlineInk,
 } from './fixtures/text/text-decoration';
 import {textShadow} from './fixtures/text/text-shadow';
 import {textShadowScale} from './fixtures/text/text-shadow-scale';
-import {textTransform} from './fixtures/text/text-transform';
+import {captionCases, textTransform} from './fixtures/text/text-transform';
 import {webkitTextFillColor} from './fixtures/text/webkit-text-fill-color';
 import {webkitTextStroke} from './fixtures/text/webkit-text-stroke';
 import {threeDoverflow} from './fixtures/three-d-overflow';
@@ -435,6 +437,7 @@ export const Root: React.FC = () => {
 			<Composition {...objectPosition} />
 			<Composition {...objectPositionMath} />
 			<Composition {...portraitCanvasFit} />
+			<Composition {...reducedVideoCanvas} />
 			<Composition {...layeredCanvasFit} />
 			<Composition {...replacedElementPixelated} />
 			<Composition {...replacedSamplerPixelated} />
@@ -640,9 +643,11 @@ export const Root: React.FC = () => {
 				<Composition {...cjkCaptions} />
 				<Composition {...letterSpacing} />
 				<Composition {...textTransform} />
+				<Composition {...captionCases} />
 				<Composition {...textDecoration} />
 				<Composition {...textDecorationStyles} />
 				<Composition {...textDecorationWavy} />
+				<Composition {...underlineInk} />
 				<Composition {...fontStyle} />
 				<Composition {...fontStretch} />
 				<Composition {...fontVariantCaps} />
@@ -661,6 +666,7 @@ export const Root: React.FC = () => {
 			</Folder>
 			<Folder name="Projects">
 				<Composition {...pitchShiftAudio} />
+				<Composition {...speedRampAudio} />
 				<Composition {...unwrapped} />
 				<Composition {...orthographic} />
 				<Composition {...withMargin} />

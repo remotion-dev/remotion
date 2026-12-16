@@ -4,7 +4,12 @@ export {
 	installReactCommitObserver,
 } from './react-commit-adapter';
 export {createTimelineCalculator} from './calculate-timeline';
-export {getTrackVolumeKeyframeRanges} from './volume-keyframe-ranges';
+export {
+	getLayerKeyframeTiming,
+	getKeyframeRanges,
+	withKeyframeTiming,
+	getStaticCallbackStatus,
+} from './keyframe-ranges';
 export {useIsEditorSequenceHovered} from './hover';
 export type {
 	CanvasOutline,
@@ -57,6 +62,7 @@ export type {
 } from './outline-targets';
 export {getConnectedCompositions} from './get-connected-compositions';
 export {getParentSequencePlaybackRate} from './get-sequence-visible-range';
+export {getTimelineParentFrame} from './timeline-clock';
 export type {TimelineLoopDisplay} from './get-timeline-sequence-sort-key';
 export {
 	getEditorSequenceSplitEligibility,
@@ -88,6 +94,7 @@ export {
 	serializeRotationFromEuler,
 } from './rotation-value';
 export {
+	getKeyframeAtDisplayFrameInRanges,
 	getKeyframeDisplayOffset,
 	getKeyframeLocalFrame,
 	getKeyframePlaybackRate,
@@ -110,6 +117,7 @@ export {
 	canMoveEditorKeyframes,
 	getBoundedKeyframeDragDelta,
 	getEditorKeyframeMove,
+	getEditorKeyframeMoves,
 	getMovedEditorKeyframeOptimisticValue,
 	getMovedEditorKeyframeStatus,
 } from './keyframe-move';

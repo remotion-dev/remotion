@@ -142,7 +142,7 @@ export const commitNodeChanges = (
             requireExistingKeyframes ||
             keyframes.some(({ operation }) => operation.type === "add")
           ) {
-            const statuses = Internals.evaluateSourcePropStatuses(
+            const statuses = Internals.evaluateSourcePropStatusesWithCallbacks(
               getNodeProps({
                 project: current,
                 node: resolvedNode,

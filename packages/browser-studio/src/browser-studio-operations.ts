@@ -2397,35 +2397,6 @@ const createBoundBrowserStudioOperations = (
 	};
 
 	const keyframes: BrowserStudioKeyframeOperations = {
-		addSequenceKeyframe: async (request) => {
-			const result = commitKeyframeMutations({
-				includeChangedProps: false,
-				sequenceMutations: [
-					{
-						fileName: request.fileName,
-						nodePath: request.nodePath,
-						schema: request.schema,
-						updates: [
-							{
-								key: request.key,
-								operation: {
-									type: 'add',
-									frame: request.frame,
-									value: JSON.parse(request.value),
-								},
-							},
-						],
-					},
-				],
-				effectMutations: [],
-			});
-			const mutation = result.appliedSequenceMutations[0];
-			if (!mutation) {
-				throw new Error('Could not add sequence keyframe');
-			}
-
-			return getSequenceKeyframeResponse({mutation, project: result.project});
-		},
 		addEffectKeyframe: async (request) => {
 			const result = commitKeyframeMutations({
 				includeChangedProps: false,
@@ -2612,53 +2583,12 @@ const createBoundBrowserStudioOperations = (
 			});
 			return {success: true, results: result.keyframeResults};
 		},
-		updateSequenceKeyframeSettings: async (request) => {
-			const result = commitKeyframeMutations({
-				includeChangedProps: false,
-				sequenceMutations: [
-					{
-						fileName: request.fileName,
-						nodePath: request.nodePath,
-						schema: request.schema,
-						updates: [{key: request.key, operation: request.settings}],
-					},
-				],
-				effectMutations: [],
-			});
-			const mutation = result.appliedSequenceMutations[0];
-			if (!mutation) {
-				throw new Error('Could not update sequence keyframe settings');
-			}
-
-			return getSequenceKeyframeResponse({mutation, project: result.project});
-		},
-		updateEffectKeyframeSettings: async (request) => {
-			const result = commitKeyframeMutations({
-				includeChangedProps: false,
-				sequenceMutations: [],
-				effectMutations: [
-					{
-						fileName: request.fileName,
-						sequenceNodePath: request.sequenceNodePath,
-						effectIndex: request.effectIndex,
-						schema: request.schema,
-						updates: [{key: request.key, operation: request.settings}],
-					},
-				],
-			});
-			const mutation = result.appliedEffectMutations[0];
-			if (!mutation) {
-				throw new Error('Could not update effect keyframe settings');
-			}
-
-			return getEffectKeyframeResponse({mutation, project: result.project});
-		},
 		batchUpdateKeyframeSettings: async ({
 			sequenceKeyframes,
 			effectKeyframes,
 		}) => {
-			commitKeyframeMutations({
-				includeChangedProps: false,
+			const result = commitKeyframeMutations({
+				includeChangedProps: true,
 				sequenceMutations: sequenceKeyframes.map((keyframe) => ({
 					fileName: keyframe.fileName,
 					nodePath: keyframe.nodePath,
@@ -2673,7 +2603,7 @@ const createBoundBrowserStudioOperations = (
 					updates: [{key: keyframe.key, operation: keyframe.settings}],
 				})),
 			});
-			return {success: true};
+			return {success: true, results: result.keyframeResults};
 		},
 	};
 

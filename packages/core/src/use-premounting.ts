@@ -11,7 +11,7 @@ import {useVideoConfig} from './use-video-config.js';
 
 export const usePremounting = ({
 	from,
-	durationInFrames,
+	durationInFrames: duration,
 	premountFor,
 	postmountFor,
 	style,
@@ -20,7 +20,7 @@ export const usePremounting = ({
 	hideWhilePremounted,
 }: {
 	readonly from: number;
-	readonly durationInFrames: number;
+	readonly durationInFrames: number | ((untilFrame: number) => number);
 	readonly premountFor: number | null;
 	readonly postmountFor: number | null;
 	readonly style: React.CSSProperties | null;
@@ -42,6 +42,12 @@ export const usePremounting = ({
 	const frame =
 		useCurrentFrameWithOptionalSubscription(needsFrame) -
 		parentPremountContext.premountFramesRemaining;
+	const durationInFrames =
+		typeof duration === 'number'
+			? duration
+			: needsFrame && effectivePostmountFor > 0
+				? duration(Math.max(0, frame - from))
+				: Infinity;
 	const endExclusive = from + durationInFrames;
 	const sequenceContext = useContext(SequenceContext);
 	const boundaryTolerance = getSequenceBoundaryTolerance({

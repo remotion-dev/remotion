@@ -101,7 +101,7 @@ export const getKeyframedProps = ({
     const fields = getVisibleFields(schema);
     let props: Record<string, CanUpdateSequencePropStatus>;
     try {
-      props = Internals.evaluateSourcePropStatuses(
+      props = Internals.evaluateSourcePropStatusesWithCallbacks(
         getNodeProps({
           project,
           node,

@@ -433,100 +433,70 @@ test(
 	{timeout: 30000},
 );
 
-test(
-	'Should render WAV, MP3, and AAC audio files',
-	async () => {
-		const attemptDirectory = await fs.promises.mkdtemp(
-			path.join(os.tmpdir(), 'remotion-audio-formats-'),
-		);
-		const processes = new Set<execa.ExecaChildProcess>();
-		let expired = false;
-		const deadline = setTimeout(() => {
-			expired = true;
-			for (const process of processes) {
-				process.kill('SIGTERM', {forceKillAfterTimeout: 1000});
-			}
-		}, 20_000);
-		try {
-			// Leave time for process termination and cleanup before Bun's timeout.
-			const results = await Promise.allSettled(
-				(['wav', 'mp3', 'aac'] as const).map(async (extension) => {
-					const out = path.join(attemptDirectory, `audio.${extension}`);
-					const task = execa(
-						'bun',
-						['x', 'remotion', 'render', 'build', 'audio-testing', out],
-						{
-							cwd: path.join(process.cwd(), '..', 'example'),
-						},
-					);
-					processes.add(task);
-					task.stderr?.pipe(process.stderr);
-					try {
-						await task;
-					} finally {
-						processes.delete(task);
-					}
-
-					if (expired)
-						throw new Error('Audio format attempt deadline exceeded');
-					expect(fs.existsSync(out)).toBe(true);
-
-					const probe = RenderInternals.callFf({
-						bin: 'ffprobe',
-						args: [out],
-						indent: false,
-						logLevel: 'info',
-						binariesDirectory: null,
-						cancelSignal: undefined,
-					});
-					processes.add(probe);
-					let info;
-					try {
-						info = await probe;
-					} finally {
-						processes.delete(probe);
-					}
-
-					if (expired)
-						throw new Error('Audio format attempt deadline exceeded');
-					const data = info.stderr;
-					expect(data).toContain('Stream #0');
-					expect(data).not.toContain('Stream #1');
-
-					if (extension === 'wav') {
-						expect(data).toContain('pcm_s16le');
-						expect(data).toContain('2 channels');
-						expect(data).toMatch(/bitrate: 15\d\d kb/);
-					} else if (extension === 'mp3') {
-						expect(data).toContain('mp3');
-						expect(data).toContain('stereo');
-						expect(data).toContain('320 kb/s');
-					} else {
-						expect(data).toContain('aac');
-						expect(data).toContain('stereo');
-						expect(data).not.toContain('Kevin MacLeod');
-						expect(data).toMatch(/\d?\d kb\/s/);
-					}
-				}),
+// Each CLI starts its own pool of Chromium tabs. Run one format at a time
+// so a slow export cannot cancel the other formats or force them to retry.
+for (const extension of ['wav', 'mp3', 'aac'] as const) {
+	test(
+		`Should render audio as ${extension.toUpperCase()}`,
+		async () => {
+			const attemptDirectory = await fs.promises.mkdtemp(
+				path.join(os.tmpdir(), 'remotion-audio-formats-'),
 			);
-			const failures = results.filter((result) => result.status === 'rejected');
-			if (failures.length === 1) {
-				throw failures[0]!.reason;
-			}
-
-			if (failures.length > 1) {
-				throw new AggregateError(
-					failures.map((failure) => failure.reason),
-					'Multiple audio format integration checks failed',
+			const out = path.join(attemptDirectory, `audio.${extension}`);
+			let active: execa.ExecaChildProcess | undefined;
+			let expired = false;
+			// A busy two-tab runner can still be rendering the 300 frames
+			// after 20s. Reserve the last 10s for termination and cleanup.
+			const deadline = setTimeout(() => {
+				expired = true;
+				active?.kill('SIGTERM', {forceKillAfterTimeout: 1000});
+			}, 50_000);
+			try {
+				active = execa(
+					'bun',
+					['x', 'remotion', 'render', 'build', 'audio-testing', out],
+					{cwd: path.join(process.cwd(), '..', 'example')},
 				);
+				active.stderr?.pipe(process.stderr);
+				await active;
+				if (expired) throw new Error('Audio format attempt deadline exceeded');
+				expect(fs.existsSync(out)).toBe(true);
+				active = RenderInternals.callFf({
+					bin: 'ffprobe',
+					args: [out],
+					indent: false,
+					logLevel: 'info',
+					binariesDirectory: null,
+					cancelSignal: undefined,
+				});
+				const info = await active;
+				if (expired) throw new Error('Audio format attempt deadline exceeded');
+				const data = info.stderr;
+				expect(data).toContain('Stream #0');
+				expect(data).not.toContain('Stream #1');
+
+				if (extension === 'wav') {
+					expect(data).toContain('pcm_s16le');
+					expect(data).toContain('2 channels');
+					expect(data).toMatch(/bitrate: 15\d\d kb/);
+				} else if (extension === 'mp3') {
+					expect(data).toContain('mp3');
+					expect(data).toContain('stereo');
+					expect(data).toContain('320 kb/s');
+				} else {
+					expect(data).toContain('aac');
+					expect(data).toContain('stereo');
+					expect(data).not.toContain('Kevin MacLeod');
+					expect(data).toMatch(/\d?\d kb\/s/);
+				}
+			} finally {
+				clearTimeout(deadline);
+				await fs.promises.rm(attemptDirectory, {recursive: true, force: true});
 			}
-		} finally {
-			clearTimeout(deadline);
-			await fs.promises.rm(attemptDirectory, {recursive: true, force: true});
-		}
-	},
-	{timeout: 30000, retry: 3},
-);
+		},
+		{timeout: 60_000, retry: 3},
+	);
+}
 
 test(
 	'Should render a video with GIFs',

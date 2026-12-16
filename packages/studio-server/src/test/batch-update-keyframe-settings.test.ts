@@ -73,7 +73,7 @@ test('batches sequence and effect easing changes into one undo entry', () => {
 		writeFileSync(sequenceFilePath, input);
 		writeFileSync(effectFilePath, input);
 
-		batchUpdateKeyframeSettings({
+		const {results} = batchUpdateKeyframeSettings({
 			sequenceKeyframes: [
 				{
 					fileName: sequenceFileName,
@@ -115,6 +115,30 @@ test('batches sequence and effect easing changes into one undo entry', () => {
 			clientId: 'test-client',
 			remotionRoot: dir,
 			logLevel: 'error',
+		});
+
+		expect(results).toHaveLength(2);
+		expect(results[0]).toMatchObject({
+			nodePath: {absolutePath: sequenceFilePath},
+			effectIndex: null,
+			props: {
+				'style.opacity': {
+					status: 'keyframed',
+					easing: [
+						{type: 'bezier', x1: 0.42},
+						{type: 'bezier', x2: 0.58},
+					],
+				},
+			},
+			sourceVersion: {revision: expect.any(Number)},
+		});
+		expect(results[1]).toMatchObject({
+			nodePath: {absolutePath: effectFilePath},
+			effectIndex: 0,
+			props: {
+				amount: {status: 'keyframed', easing: [{type: 'bezier', x1: 0.42}]},
+			},
+			sourceVersion: {revision: expect.any(Number)},
 		});
 
 		const sequenceOutput = readFileSync(sequenceFilePath, 'utf-8');

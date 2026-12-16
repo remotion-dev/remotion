@@ -15,6 +15,8 @@ export type EmbeddedFontStyle = {
 type EmbeddableFontFace = Omit<RegisteredFontFace, 'fontData' | 'format'> & {
 	format: RegisteredFontFace['format'] | null;
 	key: string;
+	sizeAdjust: string | null;
+	hasLocalSource: boolean;
 	getData: () => Promise<ArrayBuffer>;
 };
 
@@ -111,7 +113,7 @@ const valueMatchesRange = ({
 };
 
 const descriptorsMatch = (
-	font: EmbeddableFontFace,
+	font: Pick<EmbeddableFontFace, 'style' | 'weight' | 'stretch'>,
 	computedStyle: CSSStyleDeclaration,
 ): boolean => {
 	const fontStyle = font.style ?? 'normal';
@@ -139,12 +141,9 @@ const descriptorsMatch = (
 	});
 };
 
-const unicodeRangeSupportsText = (
-	unicodeRange: string | null,
-	text: string,
-): boolean => {
+const getUnicodeMatcher = (unicodeRange: string | null) => {
 	if (unicodeRange === null) {
-		return true;
+		return () => true;
 	}
 
 	const ranges = unicodeRange.split(',').map((range) => {
@@ -160,16 +159,16 @@ const unicodeRangeSupportsText = (
 	});
 
 	if (ranges.some((range) => range === null)) {
-		return true;
+		return () => true;
 	}
 
-	return Array.from(text).some((character) => {
+	return (character: string) => {
 		const codePoint = character.codePointAt(0)!;
 		return ranges.some(
 			(range) =>
 				range !== null && codePoint >= range.from && codePoint <= range.to,
 		);
-	});
+	};
 };
 
 const mimeTypes = {
@@ -207,6 +206,7 @@ const createFontFaceRule = async (font: EmbeddableFontFace) => {
 		`src:url(data:${mimeTypes[format]};base64,${getBase64(data)}) format(${JSON.stringify(format)})`,
 	];
 	const optionalDeclarations = [
+		['size-adjust', font.sizeAdjust],
 		['ascent-override', font.ascentOverride],
 		['descent-override', font.descentOverride],
 		['font-display', font.display],
@@ -327,6 +327,8 @@ const getCssFontFaces = (document: Document): EmbeddableFontFace[] => {
 			const face = {
 				fontFamily: get('font-family').replace(/^(['"])(.*)\1$/, '$2'),
 				fontUrl: urls[0],
+				sizeAdjust: orNull(get('size-adjust')),
+				hasLocalSource: /(?:^|,)\s*local\(/i.test(get('src')),
 				style: orNull(get('font-style')),
 				weight: orNull(get('font-weight')),
 				stretch: orNull(get('font-stretch')),
@@ -394,6 +396,7 @@ const getCachedCssFontFaces = (document: Document) => {
 				face.ascentOverride,
 				face.descentOverride,
 				face.lineGapOverride,
+				'sizeAdjust' in face ? face.sizeAdjust : null,
 			];
 		}),
 	]);
@@ -410,6 +413,7 @@ const getCachedCssFontFaces = (document: Document) => {
 export const getEmbeddedFontStyleForSvg = (
 	svg: SVGSVGElement,
 	textSources: Iterable<SVGElement | HTMLElement> | null,
+	onMissingFont: (() => void) | null,
 ): EmbeddedFontStyle | null => {
 	const textElements = new Set<Element>();
 	for (const source of textSources ?? [svg]) {
@@ -428,12 +432,19 @@ export const getEmbeddedFontStyleForSvg = (
 		return null;
 	}
 
-	const availableFamilies = new Set(
-		Array.from(svg.ownerDocument.fonts, (face) => normalizeFamily(face.family)),
-	);
+	const liveFamilies = new Map<string, FontFace[]>();
+	for (const face of Array.from(svg.ownerDocument.fonts)) {
+		const family = normalizeFamily(face.family);
+		const faces = liveFamilies.get(family);
+		if (faces) faces.push(face);
+		else liveFamilies.set(family, [face]);
+	}
+
 	const registeredFonts = NoReactInternals.getRegisteredFontFaces().map(
 		(font, index): EmbeddableFontFace => ({
 			...font,
+			sizeAdjust: null,
+			hasLocalSource: false,
 			key: `registered:${index}`,
 			getData: () => Promise.resolve(font.fontData),
 		}),
@@ -450,23 +461,84 @@ export const getEmbeddedFontStyleForSvg = (
 
 	const usedFonts = new Map<string, EmbeddableFontFace>();
 	const collectFonts = (text: string, computedStyle: CSSStyleDeclaration) => {
+		const characters = Array.from(text);
+		let missing: Set<string> | null = null;
 		for (const normalizedFamily of parseFontFamilies(
 			computedStyle.fontFamily,
 		)) {
-			if (!availableFamilies.has(normalizedFamily)) continue;
+			const liveFaces = liveFamilies.get(normalizedFamily);
+			if (!liveFaces) continue;
 			const familyFonts = getFamilyFonts(normalizedFamily);
+
 			const matchingFonts = familyFonts.filter((font) =>
 				descriptorsMatch(font, computedStyle),
 			);
-			const candidateFonts =
-				matchingFonts.length === 0 ? familyFonts : matchingFonts;
+			// A single run may span several subsets of the same face. Keep
+			// selecting every overlapping rule, even after covering the run.
+			const familyMissing = onMissingFont ? new Set(characters) : null;
+			missing ??= familyMissing ? new Set(familyMissing) : null;
+			// The last matching FontFace can override an earlier registered face
+			// without changing any descriptors. The registry cannot tell which
+			// bytes won, so leave overlapping live faces to the document.
+			if (familyMissing && liveFaces.length > 1) {
+				const covered = new Set<string>();
+				for (const face of liveFaces) {
+					if (
+						face.status !== 'loaded' ||
+						!descriptorsMatch(face, computedStyle)
+					)
+						continue;
+					const matches = getUnicodeMatcher(face.unicodeRange);
+					for (const character of familyMissing) {
+						if (!matches(character)) continue;
+						if (covered.has(character)) {
+							onMissingFont?.();
+							return;
+						}
 
-			for (const font of candidateFonts) {
-				if (unicodeRangeSupportsText(font.unicodeRange, text)) {
-					usedFonts.set(font.key, font);
+						covered.add(character);
+					}
+				}
+			}
+
+			for (const font of matchingFonts.length === 0
+				? familyFonts
+				: matchingFonts) {
+				const matches = getUnicodeMatcher(font.unicodeRange);
+				if (!characters.some(matches)) continue;
+				// FontFace does not expose which source loaded. A local face
+				// can have different metrics from the downloadable fallback.
+				if (font.hasLocalSource && onMissingFont) {
+					onMissingFont();
+					return;
+				}
+
+				usedFonts.set(font.key, font);
+				if (familyMissing && matchingFonts.length > 0) {
+					for (const character of familyMissing) {
+						if (!matches(character)) continue;
+						familyMissing.delete(character);
+						missing?.delete(character);
+					}
+				}
+			}
+
+			// A font's declared range can include glyphs it lacks. Check
+			// unembeddable fallback faces even if an earlier range matched.
+			if (familyMissing?.size) {
+				for (const face of liveFaces) {
+					if (face.status !== 'loaded') continue;
+					if (
+						Array.from(familyMissing).some(getUnicodeMatcher(face.unicodeRange))
+					) {
+						onMissingFont?.();
+						return;
+					}
 				}
 			}
 		}
+
+		if (missing?.size) onMissingFont?.();
 	};
 
 	if (textSources) {
@@ -544,7 +616,12 @@ export const getEmbeddedFontStyleForSvg = (
 
 	// Later @font-face rules take precedence, so keep the source order.
 	const sortedFonts = fonts!.filter((font) => usedFonts.has(font.key));
-	const cacheKey = sortedFonts.map((font) => font.key).join(',');
+	// Only horizontal text can fall back to live canvas glyphs. SVG and
+	// vertical text still use the successfully embedded subset.
+	const requireAll = onMissingFont !== null;
+	const cacheKey =
+		(requireAll ? 'complete:' : '') +
+		sortedFonts.map((font) => font.key).join(',');
 	const cached = styleByFontFaceSet.get(cacheKey);
 	if (cached) {
 		return cached;
@@ -553,7 +630,7 @@ export const getEmbeddedFontStyleForSvg = (
 	const embeddedStyle = {
 		cacheKey,
 		css: Promise.all(sortedFonts.map(getFontFaceRule)).then((rules) =>
-			rules.join(''),
+			requireAll && rules.includes('') ? '' : rules.join(''),
 		),
 	};
 	styleByFontFaceSet.set(cacheKey, embeddedStyle);

@@ -1,5 +1,8 @@
 export const validatePlaybackRate = (playbackRate: unknown) => {
-	if (typeof playbackRate === 'undefined') {
+	if (
+		typeof playbackRate === 'undefined' ||
+		typeof playbackRate === 'function'
+	) {
 		return;
 	}
 

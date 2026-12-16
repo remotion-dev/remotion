@@ -131,7 +131,7 @@ Basic `box-shadow` are <a style={{color: 'green'}}>supported</a>.
 `mask-image` with raster `url()` sources (same-origin, `data:` or `blob:`) is <a style={{color: 'green'}}>supported</a> for alpha masks.  
 The `mask-size`, `mask-position` and `mask-repeat` properties are <a style={{color: 'green'}}>partially supported</a>: only `border-box` origin/clip and two-value positions are supported. Browser-supported CSS math expressions in `mask-size` are supported. Fractional raster-mask sampling can differ from native output.
 
-The `mask-composite` values `add`, `subtract`, `intersect` and `exclude` are <a style={{color: 'green'}}>supported</a> for multiple raster `url()`, gradient and `none` layers. Legacy composite keywords that the browser does not normalize to these values are <a style={{color: 'red'}}>not supported</a>.
+The `mask-composite` values `add`, `subtract`, `intersect` and `exclude` are <a style={{color: 'green'}}>supported</a> for multiple raster `url()`, gradient and `none` layers. Legacy `-webkit-mask-composite` operators are supported in browsers that accept them. Rounded edges can differ from native output.
 
 `image-set()` masks, cross-origin URLs, SVG masks, luminance masks and `space` / `round` mask repetition are <a style={{color: 'red'}}>not supported</a>. Unsupported `mask-image` functions cause an export error.
 
@@ -212,7 +212,7 @@ See how you can [contribute](/docs/contributing/web-renderer) to add more suppor
 
 ## Z-indexing
 
-`z-index` and flex/grid `order` are <a style={{color: 'green'}}>partially supported</a> inside a 2D stacking context. Direct siblings can be stacking contexts or non-floating HTML elements without child elements. A parent with `position: relative` or `position: absolute` and no stacking context also paints positioned labels above in-flow images when both use automatic stacking levels.
+`z-index` and flex/grid `order` are <a style={{color: 'green'}}>partially supported</a> inside a 2D stacking context. Direct siblings can be stacking contexts or non-floating HTML elements containing only static, non-floating HTML descendants that do not create stacking contexts. Under a parent without a stacking context, siblings must also have an effective stacking level of zero. This includes an absolutely positioned caption with inline text above an in-flow image.
 
 Positioned descendants inside wrappers that participate in an ancestor's stacking context can still paint out of order.
 

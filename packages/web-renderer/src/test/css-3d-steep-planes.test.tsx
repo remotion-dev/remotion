@@ -1,5 +1,7 @@
 import {AbsoluteFill} from 'remotion';
 import {expect, test} from 'vitest';
+import {page} from 'vitest/browser';
+import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {captureNativeReference, compareNativePixels} from './native-reference';
@@ -65,22 +67,38 @@ const makeCarouselRing = (id: string, turnDegrees: number) => ({
 	),
 });
 
-const matrix3dTunnel = {
-	id: 'matrix3d-tunnel',
-	width: 640,
-	height: 480,
+const makeTunnel = (
+	id: string,
+	[width, height]: [number, number],
+	perspective: number,
+	{
+		depth,
+		ceilingEdge,
+	}: {depth: number; ceilingEdge: 'top' | 'bottom' | 'left' | 'right' | null},
+) => ({
+	id,
+	width,
+	height,
 	fps: 30,
 	durationInFrames: 1,
 	component: () => (
-		<AbsoluteFill style={{backgroundColor: '#101820', perspective: 500}}>
+		<AbsoluteFill style={{backgroundColor: '#101820', perspective}}>
 			<div
 				style={{
 					position: 'absolute',
-					left: 320,
-					top: 240,
+					left: width / 2,
+					top: height / 2,
 					width: 0,
 					height: 0,
 					transformStyle: 'preserve-3d',
+					transform: ceilingEdge
+						? {
+								top: 'none',
+								bottom: 'rotate(180deg)',
+								left: 'rotate(-90deg)',
+								right: 'rotate(90deg)',
+							}[ceilingEdge]
+						: undefined,
 				}}
 			>
 				{[0, 1, 2].flatMap((i) =>
@@ -91,27 +109,85 @@ const matrix3dTunnel = {
 							['rotateX(-90deg)', '#2244dd'],
 							['rotateX(90deg)', '#dddd22'],
 						] as const
-					).map(([r, backgroundColor]) => (
-						<div
-							key={`${i}-${r}`}
-							style={{
-								position: 'absolute',
-								left: -200,
-								top: -200,
-								width: 400,
-								height: 180,
-								backgroundColor,
-								transform: new DOMMatrix(
-									`translate3d(0px,0px,${-i * 200 + 60}px) ${r} translateZ(-200px)`,
-								).toString(),
-							}}
-						/>
-					)),
+					)
+						.filter(
+							([r]) => !ceilingEdge || (i === 0 && r === 'rotateX(-90deg)'),
+						)
+						.map(([r, backgroundColor]) => (
+							<div
+								key={`${i}-${r}`}
+								style={{
+									position: 'absolute',
+									left: -200,
+									top: -200,
+									width: 400,
+									height: 180,
+									backgroundColor,
+									transform: new DOMMatrix(
+										`translate3d(0px,0px,${-i * 200 + depth}px) ${r} translateZ(-200px)`,
+									).toString(),
+								}}
+							/>
+						)),
 				)}
 			</div>
 		</AbsoluteFill>
 	),
-};
+});
+
+const matrix3dTunnel = makeTunnel('matrix3d-tunnel', [640, 480], 500, {
+	depth: 60,
+	ceilingEdge: null,
+});
+// A fully visible strip keeps analytical edge coverage even when both
+// edges fall in the same pixel. Compare a flat and a tilted face.
+const onScreenStrips = [0, 12].map((angle) => ({
+	id: `matrix3d-visible-strip-${angle}`,
+	width: 320,
+	height: 240,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: '#101820', perspective: 400}}>
+			<AbsoluteFill style={{transformStyle: 'preserve-3d'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 120,
+						top: 60,
+						width: 1,
+						height: 120,
+						backgroundColor: '#dd2222',
+						transform: `translateZ(-20px) rotateY(${angle}deg) scaleX(0.2)`,
+					}}
+				/>
+			</AbsoluteFill>
+		</AbsoluteFill>
+	),
+}));
+const clippedTunnels = [
+	// Rotate the same subpixel strip to exercise both axes and edge directions.
+	...(['top', 'right', 'bottom', 'left'] as const).flatMap((ceilingEdge) => {
+		const size: [number, number] =
+			ceilingEdge === 'left' || ceilingEdge === 'right'
+				? [540, 960]
+				: [960, 540];
+		return [30, 30.2, 30.6].map((depth) =>
+			makeTunnel(`matrix3d-strip-${ceilingEdge}-${depth}`, size, 400, {
+				depth,
+				ceilingEdge,
+			}),
+		);
+	}),
+	makeTunnel('matrix3d-integer-edge', [640, 480], 600, {
+		depth: 30,
+		ceilingEdge: null,
+	}),
+	makeTunnel('matrix3d-near-wall', [480, 360], 400, {
+		depth: 90,
+		ceilingEdge: null,
+	}),
+];
 
 const perspectiveParentVsTransform = {
 	id: 'perspective-parent-vs-transform',
@@ -168,6 +244,212 @@ const perspectiveParentVsTransform = {
 	),
 };
 
+const makeTiltedCard = (
+	transform: string,
+	layout: React.CSSProperties | null,
+) => ({
+	id: 'tilted-card',
+	width: 480,
+	height: 360,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: '#101820', perspective: 500}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 140,
+					top: 120,
+					width: 200,
+					height: 120,
+					backgroundColor: '#dd2222',
+					transform,
+					...layout,
+				}}
+			/>
+		</AbsoluteFill>
+	),
+});
+
+const tiltedCard = makeTiltedCard('rotateX(45deg)', null);
+const compoundTilt = {
+	...makeTiltedCard('rotateX(60deg) rotateY(45deg)', null),
+	id: 'compound-tilt',
+};
+
+// Round the layer bounds without rounding the authored translation
+// or moving the pivot to the center of the rounded box.
+const fractionalTilt = {
+	...makeTiltedCard(
+		'translate(0.375px, 0.625px) rotateX(30deg) rotateY(45deg)',
+		{
+			left: 140.5,
+			top: 120.125,
+			width: 200.125,
+			height: 120.5,
+		},
+	),
+	id: 'fractional-tilt',
+};
+
+const motionPathCard = {
+	...makeTiltedCard('rotateX(30deg) rotateY(45deg)', {
+		offsetPath: 'path("M 240 180 H 340")',
+		offsetRotate: '0deg',
+		offsetDistance: '0.375px',
+	}),
+	id: 'motion-path-card',
+};
+
+const curvedPath = {
+	offsetPath: 'path("M 240 180 Q 280 270 360 200")',
+	offsetDistance: '32px',
+};
+
+const rotatedPathCards = (['auto', 'reverse', '45deg'] as const).map(
+	(offsetRotate) => ({
+		...makeTiltedCard('rotateX(30deg) rotateY(45deg)', {
+			...curvedPath,
+			offsetRotate,
+		}),
+		id: 'path-rotation-' + offsetRotate,
+	}),
+);
+
+const movingParent = {
+	...tiltedCard,
+	id: 'moving-parent',
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: '#101820', perspective: 500}}>
+			<div
+				style={{
+					position: 'absolute',
+					width: 200,
+					height: 120,
+					transformStyle: 'preserve-3d',
+					...curvedPath,
+					offsetAnchor: '25% 75%',
+					offsetRotate: 'auto',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						inset: 0,
+						backgroundColor: '#dd2222',
+						transform: 'rotateX(30deg) rotateY(45deg)',
+					}}
+				/>
+			</div>
+		</AbsoluteFill>
+	),
+};
+
+const centeredCards = [true, false].map((individual) => ({
+	...makeTiltedCard(
+		(individual ? '' : 'translate(-50%, -50%) ') +
+			'rotateX(30deg) rotateY(45deg)',
+		{
+			left: '50%',
+			top: '50%',
+			width: 200.125,
+			height: 120.125,
+			translate: individual ? '-50% -50%' : undefined,
+		},
+	),
+	id: individual ? 'individual-translate' : 'percentage-translate',
+}));
+
+// A transparent group has no surface at z=0. Splitting the card there
+// composites its antialiased edges twice at the crossing.
+const nestedTilt = {
+	...compoundTilt,
+	id: 'nested-tilt',
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: '#101820', perspective: 500}}>
+			<AbsoluteFill style={{transformStyle: 'preserve-3d'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 140,
+						top: 120,
+						width: 200,
+						height: 120,
+						backgroundColor: '#dd2222',
+						transform: 'rotateX(30deg) rotateY(45deg)',
+					}}
+				/>
+			</AbsoluteFill>
+		</AbsoluteFill>
+	),
+};
+
+// The right edge is offscreen. The grouped card has a cropped render
+// pass, while the same transform painted directly keeps the full quad.
+const clippedCards = ['group', 'direct', 'contents'].map((parent) => ({
+	...compoundTilt,
+	id: 'clipped-' + parent,
+	width: 320,
+	height: 240,
+	component: () => {
+		const layer = (
+			<div
+				style={{
+					position: 'absolute',
+					left: 230,
+					top: 40,
+					width: 240,
+					height: 140,
+					backgroundColor: '#dd2222',
+					transform: 'rotateY(-45deg) rotateX(25deg)',
+				}}
+			/>
+		);
+		return (
+			<AbsoluteFill style={{backgroundColor: '#101820', perspective: 500}}>
+				{parent !== 'direct' ? (
+					<AbsoluteFill style={{transformStyle: 'preserve-3d'}}>
+						{parent === 'contents' ? (
+							<div style={{display: 'contents'}}>
+								<div style={{display: 'contents'}}>{layer}</div>
+							</div>
+						) : (
+							layer
+						)}
+					</AbsoluteFill>
+				) : (
+					layer
+				)}
+			</AbsoluteFill>
+		);
+	},
+}));
+
+const translatedPerspective = {
+	...compoundTilt,
+	id: 'translated-perspective',
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: '#101820'}}>
+			<AbsoluteFill style={{perspective: 500, translate: '0.375px 0.625px'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: '50%',
+						top: '50%',
+						width: 200,
+						height: 120,
+						boxSizing: 'content-box',
+						padding: '10px 35px 15px 5px',
+						transformBox: 'content-box',
+						backgroundColor: '#dd2222',
+						transform: 'translate(-50%, -50%) rotateX(30deg) rotateY(45deg)',
+					}}
+				/>
+			</AbsoluteFill>
+		</AbsoluteFill>
+	),
+};
+
 const steepPlaneAtOrigin = {
 	id: 'steep-plane-at-origin',
 	width: 640,
@@ -198,22 +480,62 @@ const steepPlaneAtOrigin = {
 	),
 };
 
-test(
-	'renders steep 3D planes, carousel rings, and matrix3d tunnels like native paint',
-	{timeout: 60_000},
-	async (t) => {
-		if (t.task.file.projectName !== 'chromium') {
-			t.skip();
-			return;
-		}
+// Each scene gets its own timeout and failure report on software CI runners.
+const groups = [nestedTilt, movingParent, ...clippedCards];
+const strips = [...clippedTunnels, ...onScreenStrips];
+const cards = [
+	compoundTilt,
+	fractionalTilt,
+	motionPathCard,
+	...rotatedPathCards,
+	translatedPerspective,
+	...centeredCards,
+];
+const ringsAndTunnel = [
+	makeCarouselRing('carousel-ring-transform-perspective', 0),
+	makeCarouselRing('carousel-ring-mid-turn', -22.5),
+	matrix3dTunnel,
+];
 
-		for (const composition of [
-			makeCarouselRing('carousel-ring-transform-perspective', 0),
-			makeCarouselRing('carousel-ring-mid-turn', -22.5),
-			matrix3dTunnel,
-			perspectiveParentVsTransform,
-			steepPlaneAtOrigin,
-		]) {
+for (const composition of [
+	...ringsAndTunnel,
+	...groups,
+	...strips,
+	perspectiveParentVsTransform,
+	steepPlaneAtOrigin,
+	tiltedCard,
+	...cards,
+]) {
+	test(
+		`renders ${composition.id} like native paint`,
+		{timeout: 60_000},
+		async (t) => {
+			if (t.task.file.projectName !== 'chromium') {
+				t.skip();
+				return;
+			}
+
+			const software = hasHardImageEdges();
+			const softwareGroups =
+				software &&
+				Number(/(?:Chrome|Chromium)\/(\d+)/.exec(navigator.userAgent)?.[1]) >=
+					161;
+			const accelerated =
+				!software && Boolean(await navigator.gpu?.requestAdapter());
+			if (
+				(!accelerated &&
+					!softwareGroups &&
+					groups.some((item) => item === composition)) ||
+				(!accelerated && strips.some((item) => item === composition)) ||
+				(!accelerated &&
+					!software &&
+					cards.some((item) => item === composition))
+			) {
+				t.skip();
+				return;
+			}
+
+			if (accelerated) await page.viewport(1280, 960);
 			const reference = await captureNativeReference(composition, 0, {
 				omitBackground: false,
 			});
@@ -228,9 +550,77 @@ test(
 			).blob({format: 'png'});
 
 			const diff = await compareNativePixels(reference, actual);
-			const ratio =
-				diff.mismatchedPixels / (composition.width * composition.height);
-			expect(ratio, `${composition.id}: ratio=${ratio}`).toBeLessThan(0.02);
-		}
-	},
-);
+			if (
+				!accelerated &&
+				!softwareGroups &&
+				ringsAndTunnel.some((item) => item === composition)
+			) {
+				const ratio =
+					diff.mismatchedPixels / (composition.width * composition.height);
+				expect(ratio, `${composition.id}: ratio=${ratio}`).toBeLessThan(0.02);
+				return;
+			}
+
+			expect(diff.mismatchedPixels, composition.id).toBe(0);
+		},
+	);
+}
+
+test('keeps filters on projected fills and their parents', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const composition = {
+		...tiltedCard,
+		id: 'filtered-tilted-card',
+		component: () => (
+			<AbsoluteFill style={{backgroundColor: '#101820'}}>
+				{['opacity(0)', 'brightness(0)', 'none'].map((filter, i) => (
+					<div
+						key={filter}
+						style={{
+							position: 'absolute',
+							left: 160 * i,
+							width: 160,
+							height: 360,
+							filter: i === 2 ? 'blur(8px)' : 'none',
+						}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								left: 20,
+								top: 80,
+								width: 120,
+								height: 200,
+								backgroundColor: '#dd2222',
+								transform: 'perspective(500px) rotateY(30deg)',
+								filter,
+							}}
+						/>
+					</div>
+				))}
+			</AbsoluteFill>
+		),
+	};
+	const actual = await renderStillOnWeb({
+		composition,
+		frame: 0,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const context = (await actual.canvas()).getContext('2d')!;
+	for (const [i, color] of [
+		[16, 24, 32, 255],
+		[0, 0, 0, 255],
+		[221, 34, 34, 255],
+	].entries()) {
+		const {data} = context.getImageData(80 + 160 * i, 178, 1, 4);
+		expect
+			.soft(Array.from(data), 'column ' + i)
+			.toEqual(Array(4).fill(color).flat());
+	}
+});

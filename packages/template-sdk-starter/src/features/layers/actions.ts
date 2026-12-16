@@ -1,4 +1,5 @@
 import {
+  EditorInternals,
   areEditorSequenceNodesJsxSiblings,
   getEditorSelectionItemKey,
   getEditorSequenceActions,
@@ -92,9 +93,7 @@ export const createLayerActions = (core: ActionCore) => {
         return [
           {
             node,
-            frame:
-              track.localStart +
-              (frame - track.cascadedStart) * track.keyframePlaybackRate,
+            frame: EditorInternals.getTimelineParentFrame({ track, frame }),
             videoConfig:
               track.sequence.controls?.videoConfigValues ?? videoConfig,
             sequenceKeys:

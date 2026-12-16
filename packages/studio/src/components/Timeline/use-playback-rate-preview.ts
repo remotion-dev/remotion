@@ -39,6 +39,8 @@ export const usePlaybackRatePreview = ({
 				propStatusesRef.current,
 				nodePath,
 			)?.playbackRate;
+			// Editing a point on a speed curve does not retime the other props.
+			if (currentStatus && currentStatus.status !== 'static') return null;
 			const previousPlaybackRate =
 				currentStatus?.status === 'static' &&
 				typeof currentStatus.codeValue === 'number'

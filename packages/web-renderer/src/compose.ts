@@ -79,6 +79,7 @@ export const compose = async ({
 		getFilterFunction,
 	);
 	const transformStyleCache: TransformStyleCache = new WeakMap();
+	const precedingFloats = new WeakMap<Element, boolean>();
 	// Read authored visibility once per frame during the isolation walk.
 	// Restore the scaffold before any asynchronous drawing. Nested layers
 	// reuse the same snapshot, including visibility inherited outside them.
@@ -120,6 +121,7 @@ export const compose = async ({
 
 	if (onlyRoot) {
 		await walkOverNode({
+			precedingFloats,
 			node: element,
 			splitAcrossPaint: false,
 			context,
@@ -206,6 +208,7 @@ export const compose = async ({
 		}
 
 		const val = await walkOverNode({
+			precedingFloats,
 			node: treeWalker.currentNode,
 			splitAcrossPaint: Boolean(
 				plane?.paintedBackdrop && plane.clip.length > 0,

@@ -310,6 +310,7 @@ const SolidOuter = forwardRef<
 			trimBefore,
 			playbackRate,
 			loop,
+			loopBehavior,
 			freeze,
 			hidden,
 			showInTimeline,
@@ -377,6 +378,7 @@ const SolidOuter = forwardRef<
 					trimBefore={trimBefore}
 					playbackRate={playbackRate}
 					loop={loop}
+					loopBehavior={loopBehavior}
 					freeze={freeze}
 					hidden={hidden}
 					showInTimeline={showInTimeline}

@@ -1,21 +1,16 @@
-import React, {useContext, useMemo, useState} from 'react';
+import React from 'react';
 import {
 	Freeze,
 	Internals,
 	Interactive,
 	Sequence,
 	useRemotionEnvironment,
-	useVideoConfig,
 	type SequenceControls,
 	type InteractivitySchema,
 } from 'remotion';
-import {getLoopDisplay} from '../show-in-timeline';
+import {mediaSchema} from '../media-schema';
+import {useMediaSequence} from '../use-media-sequence';
 import {validateToneFrequency} from '../validate-tone-frequency';
-import {
-	getMediaTrimAfter,
-	getVideoSequenceDuration,
-} from '../video/get-video-sequence-duration';
-import {volumeField} from '../volume-field';
 import {AudioForPreview} from './audio-for-preview';
 import {AudioForRendering} from './audio-for-rendering';
 import type {AudioProps} from './props';
@@ -30,36 +25,7 @@ export const audioSchema: InteractivitySchema = {
 		description: 'Source',
 		keyframable: false,
 	},
-	...Internals.baseSchema,
-	trimAfter: Internals.trimAfterField,
-	volume: volumeField,
-	playbackRate: {
-		type: 'number',
-		min: 0.1,
-		step: 0.01,
-		default: 1,
-		description: 'Playback rate',
-		hiddenFromList: false,
-		keyframable: false,
-	},
-	preservePitch: {
-		type: 'boolean',
-		default: false,
-		description: 'Preserve pitch',
-		keyframable: false,
-	},
-	toneFrequency: {
-		type: 'number',
-		min: 0.01,
-		max: 2,
-		step: 0.01,
-		default: 1,
-		description: 'Pitch',
-		hiddenFromList: false,
-		keyframable: false,
-	},
-	muted: {type: 'boolean', default: false, description: 'Muted'},
-	loop: {type: 'boolean', default: false, description: 'Loop'},
+	...mediaSchema,
 } as const satisfies InteractivitySchema;
 
 const AudioInner: React.FC<
@@ -80,78 +46,35 @@ const AudioInner: React.FC<
 		style,
 		premountFor,
 		postmountFor,
+		loopBehavior,
+		loopVolumeCurveBehavior = loopBehavior ?? 'repeat',
 		...otherProps
 	} = props;
 	const environment = useRemotionEnvironment();
 	const sourceStack = controls ? Internals.getStackForControls(controls) : null;
 
-	const mediaStartsAt = Internals.useMediaStartsAt();
-	const videoConfig = useVideoConfig();
-	const parentEnd =
-		useContext(Internals.SequenceContext)?.localFrameEnd ??
-		videoConfig.durationInFrames;
-	const effectiveTrimAfter = getMediaTrimAfter({
-		durationInFrames,
-		trimAfter: props.trimAfter,
-		trimBefore: props.trimBefore,
-	});
-	const audioSequenceDuration = getVideoSequenceDuration({
-		durationInFrames,
-		loop: props.loop ?? false,
-		playbackRate: props.playbackRate ?? 1,
-		trimAfter: effectiveTrimAfter,
-		trimBefore: props.trimBefore,
-	});
-	const sequenceDurationInFrames = Math.min(
-		audioSequenceDuration ?? Infinity,
-		Math.max(0, parentEnd - (from ?? 0)),
-	);
-	const [mediaDurationInSeconds, setMediaDurationInSeconds] = useState<
-		number | null
-	>(null);
-
-	const basicInfo = Internals.useBasicMediaInTimeline({
-		src: props.src,
-		playbackRate: props.playbackRate ?? 1,
-		trimBefore: props.trimBefore,
-		trimAfter: effectiveTrimAfter,
+	const {
+		isMedia,
+		duration,
 		sequenceDurationInFrames,
-		mediaStartsAt,
-		displayName: name ?? '<Audio>',
+		setMediaDurationInSeconds,
+		effectiveTrimAfter,
+		loopDisplay,
+	} = useMediaSequence({
+		hasPitch:
+			typeof props.toneFrequency === 'function' || Boolean(props.preservePitch),
+		type: 'audio',
+		src: props.src,
+		from: from ?? 0,
+		durationInFrames,
+		playbackRate: props.playbackRate ?? 1,
+		trimBefore: props.trimBefore,
+		trimAfter: props.trimAfter,
 		loop: props.loop ?? false,
+		behavior: loopVolumeCurveBehavior,
 		muted: props.muted ?? false,
+		name,
 	});
-
-	const loopDisplay = useMemo(
-		() =>
-			getLoopDisplay({
-				loop: props.loop ?? false,
-				mediaDurationInSeconds,
-				playbackRate: props.playbackRate ?? 1,
-				trimAfter: effectiveTrimAfter,
-				trimBefore: props.trimBefore,
-				sequenceDurationInFrames,
-				compFps: videoConfig.fps,
-			}),
-		[
-			props.loop,
-			mediaDurationInSeconds,
-			props.playbackRate,
-			effectiveTrimAfter,
-			props.trimBefore,
-			sequenceDurationInFrames,
-			videoConfig.fps,
-		],
-	);
-
-	const isMedia = useMemo(
-		() => ({
-			type: 'audio' as const,
-			data: basicInfo,
-			loopVolumeCurveBehavior: props.loopVolumeCurveBehavior ?? 'repeat',
-		}),
-		[basicInfo, props.loopVolumeCurveBehavior],
-	);
 	const {
 		effectivePostmountFor,
 		effectivePremountFor,
@@ -162,7 +85,7 @@ const AudioInner: React.FC<
 		premountingStyle,
 	} = Internals.usePremounting({
 		from: from ?? 0,
-		durationInFrames: basicInfo.duration,
+		durationInFrames: duration ?? Infinity,
 		premountFor: premountFor ?? null,
 		postmountFor: postmountFor ?? null,
 		style: style ?? null,
@@ -187,10 +110,15 @@ const AudioInner: React.FC<
 		},
 		'Audio',
 	);
-	validateToneFrequency({
-		toneFrequency: props.toneFrequency,
-		component: 'Audio',
-	});
+	if (
+		props.toneFrequency !== undefined &&
+		typeof props.toneFrequency !== 'function'
+	) {
+		validateToneFrequency({
+			toneFrequency: props.toneFrequency,
+			component: 'Audio',
+		});
+	}
 
 	if (sequenceDurationInFrames === 0) {
 		return null;
@@ -205,7 +133,7 @@ const AudioInner: React.FC<
 			<Sequence
 				layout="none"
 				from={from ?? 0}
-				durationInFrames={basicInfo.duration}
+				durationInFrames={duration}
 				freeze={freeze}
 				_remotionInternalIsMedia={isMedia}
 				_remotionInternalPremountDisplay={effectivePremountFor || null}
@@ -223,6 +151,7 @@ const AudioInner: React.FC<
 					{environment.isRendering ? (
 						<AudioForRendering
 							{...otherProps}
+							loopVolumeCurveBehavior={loopVolumeCurveBehavior}
 							trimAfter={effectiveTrimAfter}
 							style={premountingStyle ?? undefined}
 						/>
@@ -230,6 +159,7 @@ const AudioInner: React.FC<
 						<AudioForPreview
 							name={name}
 							{...otherProps}
+							loopVolumeCurveBehavior={loopVolumeCurveBehavior}
 							preservePitch={props.preservePitch ?? null}
 							trimAfter={effectiveTrimAfter}
 							style={premountingStyle}

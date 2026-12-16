@@ -355,6 +355,7 @@ export const videoIteratorManager = async ({
 	const startVideoIterator = async (
 		{time, nonce, seekRevision, catchUp}: IteratorStart,
 		retryReclaimed: boolean,
+		initialFrame: 'draw' | 'advance',
 	): Promise<void> => {
 		clearLastDrawnFrame();
 		videoFrameIterator?.destroy();
@@ -398,7 +399,7 @@ export const videoIteratorManager = async ({
 		}
 
 		videoFrameIterator = iterator;
-		if (iterator.isDestroyed()) {
+		if (iterator.isDestroyed() || initialFrame === 'advance') {
 			return;
 		}
 
@@ -435,6 +436,7 @@ export const videoIteratorManager = async ({
 			startVideoIterator(
 				{time: newTime, nonce, seekRevision, catchUp},
 				retryReclaimed,
+				'draw',
 			);
 
 		if (!catchUp) {
@@ -486,13 +488,30 @@ export const videoIteratorManager = async ({
 			return;
 		}
 
-		if (!catchUpTarget && getIsLooping()) {
-			// If less than 1 second from the end away, we pre-warm a new iterator
-			if (getLoopSegmentMediaEndTimestamp() - newTime < 1) {
-				prewarmedVideoIteratorCache.prewarmIteratorForLooping({
-					timeToSeek: getStartTime(),
-				});
-			}
+		// A speed ramp may cross a loop boundary between two output frames.
+		// Start from the warm decoder at the trim point, then seek normally
+		// so only the sample at the actual wrapped time is painted.
+		const loopStart = !catchUpTarget && getIsLooping() ? getStartTime() : null;
+		const advanceFromLoopStart =
+			loopStart !== null &&
+			continuousPlayback &&
+			currentSeek !== null &&
+			newTime < currentSeek &&
+			newTime >= loopStart &&
+			prewarmedVideoIteratorCache.hasPrewarmed(loopStart);
+		if (advanceFromLoopStart) {
+			await startVideoIterator(
+				{time: loopStart, nonce, seekRevision, catchUp},
+				true,
+				'advance',
+			);
+			if (!videoFrameIterator || nonce.isStale() || destroyed) return;
+		}
+
+		if (loopStart !== null && getLoopSegmentMediaEndTimestamp() - newTime < 1) {
+			prewarmedVideoIteratorCache.prewarmIteratorForLooping({
+				timeToSeek: loopStart,
+			});
 		}
 
 		const iterator = videoFrameIterator;
@@ -508,7 +527,7 @@ export const videoIteratorManager = async ({
 			const result = await iterator
 				.tryToSatisfySeek(newTime, {
 					pendingFrameBehavior:
-						catchUpTarget || continuousPlayback
+						catchUpTarget || (continuousPlayback && !advanceFromLoopStart)
 							? 'wait'
 							: (bufferedUntil, signal) => {
 									checkedKeyframe = true;
@@ -619,7 +638,7 @@ export const videoIteratorManager = async ({
 			onCanvasUpdated = callback;
 		},
 		startVideoIterator: (options: IteratorStart) =>
-			startVideoIterator(options, true),
+			startVideoIterator(options, true, 'draw'),
 		cancelStaleEffect,
 		cancelPendingFrameWait: (scrubbing: boolean) => {
 			const start = pendingStart;

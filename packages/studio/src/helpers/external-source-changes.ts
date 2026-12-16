@@ -46,7 +46,9 @@ export const subscribeToExternalSourceChanges = (
 	listener: (file: string) => void,
 ) => {
 	listeners.add(listener);
-	return () => listeners.delete(listener);
+	return () => {
+		listeners.delete(listener);
+	};
 };
 
 export const recordExternalSourceChange = (
