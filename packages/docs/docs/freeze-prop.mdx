@@ -1,0 +1,48 @@
+---
+id: freeze-prop
+title: The freeze prop
+crumb: 'API'
+---
+
+# The `freeze` prop<AvailableFrom v="4.0.476" />
+
+Pass the `freeze` prop to [`<Sequence>`](/docs/sequence#freeze), [`<Series.Sequence>`](/docs/series#freeze), or any component that accepts timing props to hold its children at a specific frame.
+
+Pass `null` or omit the prop to keep playback unfrozen.
+
+## Holding a specific frame
+
+Use `freeze={20}` on a `<Sequence>` to render its children as if [`useCurrentFrame()`](/docs/use-current-frame) always returns `20`:
+
+```tsx twoslash title="MyVideo.tsx"
+import {Sequence, useCurrentFrame} from 'remotion';
+
+const Child = () => <div>{useCurrentFrame()}</div>;
+
+// ---cut---
+
+export const MyVideo = () => {
+  return (
+    <Sequence freeze={20}>
+      <Child />
+    </Sequence>
+  );
+};
+```
+
+## How frames are counted
+
+- While `freeze` is set to a number `n`, every child inside the sequence receives `n` from [`useCurrentFrame()`](/docs/use-current-frame) for the entire duration of the sequence, regardless of the composition's current frame or `from` / `trimBefore` offsets.
+- Unlike wrapping children in [`<Freeze frame={20}>`](/docs/freeze), toggling or changing the `freeze` prop does not remount the sequence.
+- Video and audio elements inside the sequence pause or mute at the frozen frame, matching `<Freeze>`.
+
+## Resuming playback
+
+To pause at a frame for part of a video and then resume playback from that frame, combine `<Series.Sequence>` with `freeze` and `trimBefore` as shown in [Freeze a portion](/docs/miscellaneous/snippets/freeze-portions).
+
+## See also
+
+- [`<Sequence freeze>`](/docs/sequence#freeze)
+- [`<Series.Sequence freeze>`](/docs/series#freeze)
+- [`<Freeze>`](/docs/freeze)
+- [Freeze a portion](/docs/miscellaneous/snippets/freeze-portions)
