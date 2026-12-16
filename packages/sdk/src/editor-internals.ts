@@ -10,10 +10,6 @@ export {
 	withKeyframeTiming,
 	getStaticCallbackStatus,
 } from './keyframe-ranges';
-export {
-	createTrackLookupForNodePathInfo,
-	findTrackForNodePathInfo,
-} from './find-track-for-node-path-info';
 export {useIsEditorSequenceHovered} from './hover';
 export type {
 	CanvasOutline,

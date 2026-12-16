@@ -1,4 +1,4 @@
-import {EditorInternals} from '@remotion/sdk';
+import {findEditorLayers} from '@remotion/sdk';
 import {
 	parseKeyframeClipboardDataResult,
 	parseEasingClipboardDataResult,
@@ -77,8 +77,6 @@ import {
 	updateSelectedTimelineEasings,
 	type EasingSelection,
 } from './update-selected-easing';
-
-const {findTrackForNodePathInfo} = EditorInternals;
 
 const makeClipboardText = (
 	payload:
@@ -555,9 +553,9 @@ const getPasteEffectPropTargetForSelection = ({
 		return {type: 'prop-mismatch'};
 	}
 
-	const track = findTrackForNodePathInfo({
-		tracks,
-		nodePathInfo: selection.nodePathInfo,
+	const [track] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [selection.nodePathInfo],
 	});
 	const sequence = track?.sequence ?? null;
 	if (!sequence) {
@@ -704,9 +702,9 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 					(selection) => {
 						if (selection.type === 'guide') return selection;
 
-						const track = findTrackForNodePathInfo({
-							tracks,
-							nodePathInfo: selection.nodePathInfo,
+						const [track] = findEditorLayers({
+							layers: tracks,
+							nodePathInfos: [selection.nodePathInfo],
 						});
 						return track?.nodePathInfo
 							? {

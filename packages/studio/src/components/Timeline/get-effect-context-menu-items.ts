@@ -1,4 +1,4 @@
-import {EditorInternals} from '@remotion/sdk';
+import {findEditorLayers} from '@remotion/sdk';
 import {NoReactInternals} from 'remotion/no-react';
 import type {CodePosition} from '../../error-overlay/react-overlay/utils/get-source-map';
 import {formatContextForAgents} from '../../helpers/format-file-location';
@@ -11,8 +11,6 @@ import {isDuplicatableEffectSelection} from './duplicate-selected-timeline-item'
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
 import type {TimelineSelection} from './TimelineSelection';
 import {getOriginalLocationFromStack} from './TimelineStack/get-stack';
-
-const {findTrackForNodePathInfo} = EditorInternals;
 
 type EffectSelection = TimelineSelection & {type: 'sequence-effect'};
 
@@ -57,7 +55,10 @@ export const getEffectsContextForAgents = async ({
 }): Promise<string | null> => {
 	const contexts = await Promise.all(
 		effects.map(async ({nodePathInfo, i}) => {
-			const track = findTrackForNodePathInfo({tracks, nodePathInfo});
+			const [track] = findEditorLayers({
+				layers: tracks,
+				nodePathInfos: [nodePathInfo],
+			});
 			if (!track) {
 				return null;
 			}

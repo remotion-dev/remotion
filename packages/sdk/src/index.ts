@@ -28,6 +28,7 @@ export type {
 } from './hover';
 export {getEditorMarkers} from './markers';
 export type {EditorMarker} from './markers';
+export {findEditorLayers} from './find-layers';
 export {
 	getEditorSequenceNodePathInfo,
 	getEditorSequenceSourceLocation,

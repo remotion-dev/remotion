@@ -1,4 +1,4 @@
-import {EditorInternals} from '@remotion/sdk';
+import {findEditorLayers} from '@remotion/sdk';
 import type {StudioKeyboardShortcutAction} from '@remotion/studio-shared';
 import type React from 'react';
 import {useCallback, useContext, useEffect} from 'react';
@@ -30,8 +30,6 @@ import {
 	getTimelineSequenceSelectionKey,
 	useCurrentTimelineSelectionStateAsRef,
 } from './Timeline/TimelineSelection';
-
-const {findTrackForNodePathInfo} = EditorInternals;
 
 const sequencePropShortcuts = [
 	{action: 'selectTranslateProp', fieldKey: 'style.translate'},
@@ -161,9 +159,9 @@ export const GlobalKeybindings: React.FC = () => {
 				sequences: sequencesRef.current,
 				overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
 			});
-			const track = findTrackForNodePathInfo({
-				tracks: timeline,
-				nodePathInfo: selection.nodePathInfo,
+			const [track] = findEditorLayers({
+				layers: timeline,
+				nodePathInfos: [selection.nodePathInfo],
 			});
 
 			if (!track?.sequence.controls) {

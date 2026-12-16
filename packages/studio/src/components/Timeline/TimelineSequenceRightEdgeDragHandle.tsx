@@ -1,5 +1,6 @@
 import {
 	EditorInternals,
+	findEditorLayers,
 	getEditorSequenceActions,
 	type TimelineSequenceTimingLimits,
 	type TimelineTrimLimitReason,
@@ -91,8 +92,6 @@ import {
 import {createTrackMove} from './track-drop';
 
 const {
-	createTrackLookupForNodePathInfo,
-	findTrackForNodePathInfo,
 	getEffectiveSequenceTimingValues,
 	getTimelineSequenceNaturalDuration,
 	getTimelineSequenceTimingLimits,
@@ -1071,14 +1070,13 @@ export const getTimelineSequenceDurationDragTargets = ({
 			? selectedSequenceItems.map((item) => item.nodePathInfo)
 			: [draggedNodePathInfo];
 	const targets = new Map<string, TimelineSequenceDurationDragTarget>();
-	const findTrack =
-		targetNodePathInfos.length > 1
-			? createTrackLookupForNodePathInfo(tracks)
-			: (nodePathInfo: SequenceNodePathInfo) =>
-					findTrackForNodePathInfo({tracks, nodePathInfo});
+	const targetTracks = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: targetNodePathInfos,
+	});
 
-	for (const nodePathInfo of targetNodePathInfos) {
-		const track = findTrack(nodePathInfo);
+	for (const [index, nodePathInfo] of targetNodePathInfos.entries()) {
+		const track = targetTracks[index];
 		const originalSequence = track
 			? sequences.find((sequence) => sequence.id === track.sequence.id)
 			: null;
@@ -1281,9 +1279,9 @@ export const getTimelineSequenceLeftEdgeDragTargets = ({
 		return null;
 	}
 
-	const draggedTrack = findTrackForNodePathInfo({
-		tracks,
-		nodePathInfo: draggedNodePathInfo,
+	const [draggedTrack] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [draggedNodePathInfo],
 	});
 	const targetNodePathInfos =
 		!trimBeforeOnly &&
@@ -1294,14 +1292,12 @@ export const getTimelineSequenceLeftEdgeDragTargets = ({
 				? selectedSequenceItems.map((item) => item.nodePathInfo)
 				: [draggedNodePathInfo];
 	const targets = new Map<string, TimelineSequenceLeftEdgeDragTarget>();
-	const findTrack =
-		targetNodePathInfos.length > 1
-			? createTrackLookupForNodePathInfo(tracks)
-			: (nodePathInfo: SequenceNodePathInfo) =>
-					findTrackForNodePathInfo({tracks, nodePathInfo});
+	const targetTracks = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: targetNodePathInfos,
+	});
 
-	for (const nodePathInfo of targetNodePathInfos) {
-		const track = findTrack(nodePathInfo);
+	for (const track of targetTracks) {
 		const originalSequence = track
 			? sequences.find((sequence) => sequence.id === track.sequence.id)
 			: null;
@@ -1639,9 +1635,9 @@ export const getTimelineSequenceRollingEditTargets = ({
 		TimelineSequenceMediaDurationDragLimits | null
 	> | null;
 }): TimelineSequenceLeftEdgeDragTarget[] | null => {
-	const rightTrack = findTrackForNodePathInfo({
-		tracks,
-		nodePathInfo: draggedNodePathInfo,
+	const [rightTrack] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [draggedNodePathInfo],
 	});
 	if (
 		rightTrack &&
@@ -1932,13 +1928,11 @@ export const getTimelineSequenceFromDragTargets = ({
 	const sequencesById = new Map(
 		sequences.map((sequence) => [sequence.id, sequence]),
 	);
-	const findTrack =
-		targetNodePathInfos.length > 1
-			? createTrackLookupForNodePathInfo(tracks)
-			: (nodePathInfo: SequenceNodePathInfo) =>
-					findTrackForNodePathInfo({tracks, nodePathInfo});
-	const selectedSequences = targetNodePathInfos.flatMap((nodePathInfo) => {
-		const track = findTrack(nodePathInfo);
+	const targetTracks = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: targetNodePathInfos,
+	});
+	const selectedSequences = targetTracks.flatMap((track) => {
 		const originalSequence = track
 			? sequencesById.get(track.sequence.id)
 			: undefined;

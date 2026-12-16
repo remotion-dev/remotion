@@ -1,4 +1,4 @@
-import {EditorInternals} from '@remotion/sdk';
+import {findEditorLayers} from '@remotion/sdk';
 import {useCallback, useContext, useRef} from 'react';
 import {Internals} from 'remotion';
 import {canUseEffectOperations} from '../helpers/browser-studio-operations';
@@ -8,8 +8,6 @@ import {SidebarContext} from '../state/sidebar';
 import {OverrideIdToNodePathMappingsRefContext} from './SequencePropsSubscriptionProvider';
 import {useCurrentTimelineSelectionStateAsRef} from './Timeline/TimelineSelection';
 import {canApplyEffects} from './use-prepare-html-in-canvas-wrap';
-
-const {findTrackForNodePathInfo} = EditorInternals;
 
 export const useSelectEffects = () => {
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();
@@ -30,7 +28,10 @@ export const useSelectEffects = () => {
 				sequences: sequencesRef.current,
 				overrideIdsToNodePaths: mappingsRef.current,
 			});
-			const track = findTrackForNodePathInfo({tracks, nodePathInfo});
+			const [track] = findEditorLayers({
+				layers: tracks,
+				nodePathInfos: [nodePathInfo],
+			});
 			if (!track || !canApplyEffects(track.sequence, nodePathInfo))
 				return false;
 

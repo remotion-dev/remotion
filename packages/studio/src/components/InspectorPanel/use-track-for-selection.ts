@@ -1,10 +1,8 @@
-import {EditorInternals} from '@remotion/sdk';
+import {findEditorLayers} from '@remotion/sdk';
 import {useContext, useMemo} from 'react';
 import {Internals} from 'remotion';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
 import type {TimelineSelection} from '../Timeline/TimelineSelection';
-
-const {findTrackForNodePathInfo} = EditorInternals;
 
 export const useTrackForSelection = (selection: TimelineSelection | null) => {
 	const sequences = Internals.useSequenceManagerSequences();
@@ -22,11 +20,10 @@ export const useTrackForSelection = (selection: TimelineSelection | null) => {
 			sequences,
 			overrideIdsToNodePaths: overrideIdToNodePathMappings,
 		});
-		return (
-			findTrackForNodePathInfo({
-				tracks,
-				nodePathInfo: selection.nodePathInfo,
-			}) ?? null
-		);
+		const [track] = findEditorLayers({
+			layers: tracks,
+			nodePathInfos: [selection.nodePathInfo],
+		});
+		return track;
 	}, [calculate, overrideIdToNodePathMappings, selection, sequences]);
 };

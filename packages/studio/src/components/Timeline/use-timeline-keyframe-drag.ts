@@ -1,4 +1,4 @@
-import {EditorInternals} from '@remotion/sdk';
+import {EditorInternals, findEditorLayers} from '@remotion/sdk';
 import {moveKeyframesInPropStatus} from '@remotion/studio-shared';
 import type React from 'react';
 import {useCallback, useContext} from 'react';
@@ -51,7 +51,6 @@ import {TimelineWidthContext} from './TimelineWidthProvider';
 import {useSequencePropPreview} from './use-sequence-prop-preview';
 
 const {
-	findTrackForNodePathInfo,
 	getBoundedKeyframeDragDelta,
 	getEditorKeyframeMove,
 	getEditorKeyframeMoves,
@@ -246,9 +245,9 @@ const getTimelineKeyframeDragTarget = ({
 		return null;
 	}
 
-	const track = findTrackForNodePathInfo({
-		tracks,
-		nodePathInfo,
+	const [track] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [nodePathInfo],
 	});
 	const sequence = track?.sequence ?? null;
 	if (!sequence?.controls) {

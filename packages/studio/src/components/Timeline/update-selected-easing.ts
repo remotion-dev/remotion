@@ -1,5 +1,6 @@
 import {
 	EditorInternals,
+	findEditorLayers,
 	getEditorKeyframeChangeOptimisticValue,
 	type EditorKeyframeEasing,
 } from '@remotion/sdk';
@@ -26,12 +27,8 @@ import type {
 	TimelineSelection,
 } from './TimelineSelection';
 
-const {
-	canEditKeyframeEasing,
-	findTrackForNodePathInfo,
-	getKeyframeSegmentEasing,
-	getSchemaField,
-} = EditorInternals;
+const {canEditKeyframeEasing, getKeyframeSegmentEasing, getSchemaField} =
+	EditorInternals;
 
 export type EasingSelection = TimelineEasingSelection;
 export type TimelineEasingValue = EditorKeyframeEasing;
@@ -80,9 +77,9 @@ export const getSelectedEasingUpdate = ({
 		return null;
 	}
 
-	const track = findTrackForNodePathInfo({
-		tracks,
-		nodePathInfo: selection.nodePathInfo,
+	const [track] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [selection.nodePathInfo],
 	});
 	const sequence = track?.sequence ?? null;
 	if (!sequence) {

@@ -1,4 +1,4 @@
-import {EditorInternals} from '@remotion/sdk';
+import {findEditorLayers} from '@remotion/sdk';
 import {NoReactInternals} from 'remotion/no-react';
 import {formatContextForAgents} from '../../helpers/format-file-location';
 import type {
@@ -6,8 +6,6 @@ import type {
 	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {getOriginalLocationFromStack} from './TimelineStack/get-stack';
-
-const {findTrackForNodePathInfo} = EditorInternals;
 
 export const getSequencesContextForAgents = async ({
 	nodePathInfos,
@@ -18,9 +16,9 @@ export const getSequencesContextForAgents = async ({
 }): Promise<string | null> => {
 	const contexts = await Promise.all(
 		nodePathInfos.map(async (nodePathInfo) => {
-			const track = findTrackForNodePathInfo({
-				tracks,
-				nodePathInfo,
+			const [track] = findEditorLayers({
+				layers: tracks,
+				nodePathInfos: [nodePathInfo],
 			});
 			const stack = track?.sequence.getStack() ?? null;
 			if (!track || !stack) {

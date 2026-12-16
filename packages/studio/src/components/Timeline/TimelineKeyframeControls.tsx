@@ -1,4 +1,8 @@
-import {EditorInternals, getEditorKeyframes} from '@remotion/sdk';
+import {
+	EditorInternals,
+	findEditorLayers,
+	getEditorKeyframes,
+} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo} from 'react';
 import type {
 	CanUpdateSequencePropStatus,
@@ -56,7 +60,6 @@ import {
 } from './TimelineSelection';
 
 const {
-	findTrackForNodePathInfo,
 	getEditorKeyframeValueToAdd,
 	getNextKeyframeDisplayFrame,
 	getPreviousKeyframeDisplayFrame,
@@ -216,7 +219,10 @@ const resolveKeyframeControlTarget = ({
 	readonly getEffectDragOverrides: GetEffectDragOverrides;
 	readonly timelinePosition: number;
 }): KeyframeControlTarget | null => {
-	const track = findTrackForNodePathInfo({tracks, nodePathInfo});
+	const [track] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [nodePathInfo],
+	});
 	if (!track || track.nodePathInfo === null || !track.sequence.controls) {
 		return null;
 	}

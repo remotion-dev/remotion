@@ -1,4 +1,4 @@
-import {EditorInternals, getEditorKeyframes} from '@remotion/sdk';
+import {findEditorLayers, getEditorKeyframes} from '@remotion/sdk';
 import type {
 	AddKeyframesRequest,
 	KeyframeClipboardData,
@@ -28,8 +28,6 @@ import {
 	getStudioSequencePropStatus,
 } from './sequence-keyframe-timing';
 import type {TimelineSelection} from './TimelineSelection';
-
-const {findTrackForNodePathInfo} = EditorInternals;
 
 type KeyframeFieldIdentity =
 	| {readonly type: 'sequence'; readonly fieldKey: string}
@@ -111,9 +109,9 @@ const resolveKeyframeField = ({
 		return null;
 	}
 
-	const track = findTrackForNodePathInfo({
-		tracks,
-		nodePathInfo: selection.nodePathInfo,
+	const [track] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [selection.nodePathInfo],
 	});
 	if (!track || track.nodePathInfo === null) {
 		return null;

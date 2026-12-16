@@ -1,4 +1,8 @@
-import {EditorInternals, getEditorMarkers} from '@remotion/sdk';
+import {
+	EditorInternals,
+	findEditorLayers,
+	getEditorMarkers,
+} from '@remotion/sdk';
 import {isValidPackageName} from '@remotion/studio-shared';
 import {
 	useContext,
@@ -113,8 +117,6 @@ import {
 import {WHISPER_WEBGPU_PACKAGE} from './Transcription/whisper-webgpu-capability';
 import {useStaticFiles} from './use-static-files';
 import {VIDEO_MATTING_PACKAGE} from './VideoMatting/video-matting-capability';
-
-const {createTrackLookupForNodePathInfo} = EditorInternals;
 
 type WebMcpTool = {
 	readonly name: string;
@@ -2267,15 +2269,18 @@ export const WebMcp: FC = () => {
 					execute: () => {
 						const target = getCurrentPlaybackTarget();
 						const {selectedItems} = timelineSelectionRef.current;
-						const findTrack = createTrackLookupForNodePathInfo(
-							selectedItems.some((item) => item.type !== 'guide')
+						const selectedTracks = findEditorLayers({
+							layers: selectedItems.some((item) => item.type !== 'guide')
 								? calculateTimeline({
 										sequences: sequencesRef.current,
 										overrideIdsToNodePaths:
 											overrideIdToNodePathMappingsRef.current,
 									}).tracks
 								: [],
-						);
+							nodePathInfos: selectedItems.map((item) =>
+								item.type === 'guide' ? null : item.nodePathInfo,
+							),
+						});
 						return Promise.resolve({
 							currentFrame:
 								target?.type === 'timeline'
@@ -2286,12 +2291,12 @@ export const WebMcp: FC = () => {
 							selectionType:
 								selectedItems.length === 1 ? selectedItems[0].type : null,
 							selectedSequence: selectedSequenceRef.current,
-							selectedItems: selectedItems.map((item) => {
+							selectedItems: selectedItems.map((item, index) => {
 								if (item.type === 'guide') {
 									return {type: item.type, guideId: item.guideId};
 								}
 
-								const track = findTrack(item.nodePathInfo);
+								const track = selectedTracks[index];
 								const sequenceId = track?.sequence.id ?? null;
 								switch (item.type) {
 									case 'sequence':

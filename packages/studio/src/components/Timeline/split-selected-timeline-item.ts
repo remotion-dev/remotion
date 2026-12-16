@@ -1,5 +1,5 @@
 import {
-	EditorInternals,
+	findEditorLayers,
 	getEditorSequenceSplit,
 	type EditorSequenceSplitReason,
 } from '@remotion/sdk';
@@ -21,8 +21,6 @@ import {
 	type SplitTarget,
 } from './pending-sequence-splits';
 import type {TimelineSelection} from './TimelineSelection';
-
-const {findTrackForNodePathInfo} = EditorInternals;
 
 export const sequenceSplitReasonTexts: Record<
 	EditorSequenceSplitReason,
@@ -154,9 +152,9 @@ export const prepareSelectedSplits = (
 	for (const selection of selections) {
 		if (selection.type !== 'sequence') continue;
 		const {nodePathInfo} = selection;
-		const track = findTrackForNodePathInfo({
-			tracks,
-			nodePathInfo,
+		const [track] = findEditorLayers({
+			layers: tracks,
+			nodePathInfos: [nodePathInfo],
 		});
 		const sequencePropStatuses = propStatuses
 			? Internals.getPropStatusesCtx(

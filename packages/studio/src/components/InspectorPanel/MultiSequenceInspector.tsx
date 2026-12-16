@@ -1,4 +1,4 @@
-import {EditorInternals} from '@remotion/sdk';
+import {findEditorLayers} from '@remotion/sdk';
 import {stringifySequenceExpandedRowKey} from '@remotion/studio-shared';
 import React, {useCallback, useContext, useMemo} from 'react';
 import {Internals} from 'remotion';
@@ -42,8 +42,6 @@ import {
 import {SequencePrecomposeAction} from './SequencePrecomposeAction';
 import {sequenceHeaderDivider} from './styles';
 
-const {createTrackLookupForNodePathInfo} = EditorInternals;
-
 const selectionCountStyle: React.CSSProperties = {
 	color: LIGHT_TEXT,
 	fontFamily: 'sans-serif',
@@ -73,24 +71,25 @@ export const MultiSequenceInspector: React.FC<{
 	const {getDragOverrides} = useContext(
 		Internals.VisualModeDragOverridesContext,
 	);
-	const findTrack = useMemo(() => {
-		const {tracks} = calculateTimeline({
-			sequences,
-			overrideIdsToNodePaths: overrideIdToNodePathMappings,
-		});
-		return createTrackLookupForNodePathInfo(tracks);
-	}, [calculateTimeline, overrideIdToNodePathMappings, sequences]);
-	const selectedTracks = useMemo(
+	const {tracks} = useMemo(
 		() =>
-			selections.map(({nodePathInfo}) => ({
-				key: stringifySequenceExpandedRowKey(
-					nodePathInfo.sequenceSubscriptionKey,
-				),
-				nodePathInfo,
-				track: findTrack(nodePathInfo),
-			})),
-		[findTrack, selections],
+			calculateTimeline({
+				sequences,
+				overrideIdsToNodePaths: overrideIdToNodePathMappings,
+			}),
+		[calculateTimeline, overrideIdToNodePathMappings, sequences],
 	);
+	const selectedTracks = useMemo(() => {
+		const nodePathInfos = selections.map(({nodePathInfo}) => nodePathInfo);
+		const foundTracks = findEditorLayers({layers: tracks, nodePathInfos});
+		return nodePathInfos.map((nodePathInfo, index) => ({
+			key: stringifySequenceExpandedRowKey(
+				nodePathInfo.sequenceSubscriptionKey,
+			),
+			nodePathInfo,
+			track: foundTracks[index],
+		}));
+	}, [selections, tracks]);
 	const targets = useMemo(() => {
 		const result: MultiSequenceTarget[] = [];
 		const seen = new Set<string>();

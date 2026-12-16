@@ -1,4 +1,4 @@
-import {EditorInternals} from '@remotion/sdk';
+import {findEditorLayers} from '@remotion/sdk';
 import type {CanUpdateSequencePropStatus, PropStatuses} from 'remotion';
 import {Internals} from 'remotion';
 import type {
@@ -19,8 +19,6 @@ import {
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
 import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
 import {getStudioSequencePropStatus} from './sequence-keyframe-timing';
-
-const {findTrackForNodePathInfo} = EditorInternals;
 
 type SelectedKeyframeDeletion =
 	| ({type: 'sequence'} & DeleteSequenceKeyframeChange)
@@ -67,9 +65,9 @@ const getSelectedKeyframeDeletion = ({
 		return null;
 	}
 
-	const track = findTrackForNodePathInfo({
-		tracks,
-		nodePathInfo,
+	const [track] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [nodePathInfo],
 	});
 	const sequence = track?.sequence ?? null;
 	if (!sequence?.controls) {

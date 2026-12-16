@@ -1,4 +1,4 @@
-import {EditorInternals} from '@remotion/sdk';
+import {findEditorLayers} from '@remotion/sdk';
 import {getEffectFieldsToShow} from '@remotion/studio-shared';
 import type {
 	CanUpdateSequencePropStatus,
@@ -22,8 +22,6 @@ import {
 	getLayerKeyframeTiming,
 } from './sequence-keyframe-timing';
 import type {TimelineSelection} from './TimelineSelection';
-
-const {findTrackForNodePathInfo} = EditorInternals;
 
 type SequencePropResetTarget = {
 	readonly type: 'sequence-prop';
@@ -160,9 +158,9 @@ export const getTimelinePropResetTargets = ({
 
 	const resetTargets: TimelinePropResetTarget[] = [];
 	for (const selection of selections) {
-		const track = findTrackForNodePathInfo({
-			tracks,
-			nodePathInfo: selection.nodePathInfo,
+		const [track] = findEditorLayers({
+			layers: tracks,
+			nodePathInfos: [selection.nodePathInfo],
 		});
 		const sequence = track?.sequence ?? null;
 		if (!sequence) {
