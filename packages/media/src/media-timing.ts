@@ -6,24 +6,34 @@ import {
 	useVideoConfig,
 	useRemotionEnvironment,
 } from 'remotion';
+import {NoReactInternals} from 'remotion/no-react';
 import {
 	type ToneFrequency,
 	validateToneFrequency,
 } from './validate-tone-frequency';
 
-// A page may be exporting several compositions while a Player is mounted.
-// Read the boundary frames from the resource manager for this render only.
-export const usePitchedAudioRange = () => {
-	const manager = useContext(Internals.RenderResourceManagerContext);
-	if (manager) return manager.pitchedAudioRange;
-	return typeof window === 'undefined'
-		? null
-		: (window.remotion_pitchedAudioRange ?? null);
+export const usePitchedAudioRange = (enabled: boolean) => {
+	const {frameRange} = useContext(Internals.RenderResourceManagerContext);
+	// useVideoConfig() reports the enclosing sequence's duration. The range
+	// and pitch blocks are measured in composition frames.
+	const video = Internals.useVideo();
+	return useMemo(() => {
+		if (!enabled || !frameRange || !video) {
+			return null;
+		}
+
+		return NoReactInternals.getPitchedAudioRange({
+			first: frameRange[0],
+			last: frameRange[1],
+			fps: video.fps,
+			durationInFrames: video.durationInFrames,
+		});
+	}, [enabled, frameRange, video]);
 };
 
 export const getRenderThroughFrame = (
 	frame: number,
-	range: Window['remotion_pitchedAudioRange'],
+	range: ReturnType<typeof usePitchedAudioRange>,
 ) => (range && Math.round(frame) === range.last ? range.to : frame + 1);
 
 export const useMediaTiming = ({
@@ -67,13 +77,10 @@ export const useMediaTiming = ({
 	const ramp = typeof playbackRate === 'function' || mapping !== null;
 	const dynamicPitch =
 		typeof toneFrequency === 'function' || (preservePitch && ramp);
-	const pitchedAudioRange = usePitchedAudioRange();
+	const pitchedAudioRange = usePitchedAudioRange(dynamicPitch);
 	const renderThrough =
 		isRendering && mapping
-			? getRenderThroughFrame(
-					absoluteFrame,
-					dynamicPitch ? pitchedAudioRange : null,
-				)
+			? getRenderThroughFrame(absoluteFrame, pitchedAudioRange)
 			: Infinity;
 	const firstLocal = -(sequence?.cumulatedNegativeFrom ?? 0);
 	const firstVisible = mapping

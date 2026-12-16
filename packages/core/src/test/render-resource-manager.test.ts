@@ -2,8 +2,8 @@ import {expect, test} from 'bun:test';
 import {makeRenderResourceManager} from '../render-resource-manager';
 
 test('render resources are shared within one render and isolated between renders', () => {
-	const firstManager = makeRenderResourceManager(false, null);
-	const secondManager = makeRenderResourceManager(false, null);
+	const firstManager = makeRenderResourceManager(false);
+	const secondManager = makeRenderResourceManager(false);
 	const disposeCounts = {first: 0, second: 0};
 
 	const firstResource = firstManager.getOrCreateResource({

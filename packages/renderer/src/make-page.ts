@@ -16,7 +16,7 @@ import {setPropsAndEnv} from './set-props-and-env';
 export const makePage = async ({
 	context,
 	initialFrame,
-	pitchedAudioRange,
+	frameRange,
 	attempt,
 	videoEnabled,
 	browserReplacer,
@@ -44,7 +44,7 @@ export const makePage = async ({
 }: {
 	context: SourceMapGetter;
 	initialFrame: number;
-	pitchedAudioRange: Window['remotion_pitchedAudioRange'];
+	frameRange: _InternalTypes['BundleCompositionState']['frameRange'];
 	attempt: number;
 	videoEnabled: boolean;
 	browserReplacer: BrowserReplacer;
@@ -119,11 +119,11 @@ export const makePage = async ({
 			defaultPixelFormat: PixelFormat | null,
 			defaultProResProfile: _InternalTypes['ProResProfile'] | null,
 			defaultSampleRate: number | null,
-			audioRange: Window['remotion_pitchedAudioRange'],
+			range: _InternalTypes['BundleCompositionState']['frameRange'],
 		) => {
-			window.remotion_pitchedAudioRange = audioRange;
 			window.remotion_setBundleMode({
 				type: 'composition',
+				frameRange: range,
 				compositionName: id,
 				serializedResolvedPropsWithSchema: props,
 				compositionDurationInFrames: durationInFrames,
@@ -151,7 +151,7 @@ export const makePage = async ({
 			composition.defaultPixelFormat,
 			composition.defaultProResProfile,
 			composition.defaultSampleRate,
-			pitchedAudioRange,
+			frameRange,
 		],
 		frame: null,
 		page,

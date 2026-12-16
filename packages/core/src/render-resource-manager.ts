@@ -1,5 +1,4 @@
 import React from 'react';
-import type {PitchedAudioRange} from './audio/pitch-block.js';
 
 type RenderResource<T> = {
 	resource: T;
@@ -9,7 +8,6 @@ type RenderResource<T> = {
 
 export type RenderResourceManager = {
 	readonly isSparseFrameRender: boolean;
-	readonly pitchedAudioRange: PitchedAudioRange;
 	getOrCreateResource: <T>({
 		key,
 		create,
@@ -23,14 +21,12 @@ export type RenderResourceManager = {
 
 export const makeRenderResourceManager = (
 	isSparseFrameRender: boolean,
-	pitchedAudioRange: PitchedAudioRange,
 ): RenderResourceManager => {
 	const resources = new Map<string, RenderResource<unknown>>();
 	let disposed = false;
 
 	return {
 		isSparseFrameRender,
-		pitchedAudioRange,
 		getOrCreateResource: <T>({
 			key,
 			create,
@@ -81,5 +77,8 @@ export const makeRenderResourceManager = (
 	};
 };
 
-export const RenderResourceManagerContext =
-	React.createContext<RenderResourceManager | null>(null);
+export const RenderResourceManagerContext = React.createContext<{
+	readonly manager: RenderResourceManager | null;
+	// Inclusive composition frames shared by all tabs, including audio-only padding.
+	readonly frameRange: readonly [number, number] | null;
+}>({manager: null, frameRange: null});

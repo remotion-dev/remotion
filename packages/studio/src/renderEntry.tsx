@@ -323,10 +323,14 @@ const renderContent = (Root: React.FC) => {
 				initialCompositions={[]}
 			>
 				<CompositionRootContexts>
-					<Internals.RenderAssetManagerProvider collectAssets={null}>
-						<Root />
-						<GetVideoComposition state={bundleMode} />
-					</Internals.RenderAssetManagerProvider>
+					<Internals.RenderResourceManagerContext.Provider
+						value={{manager: null, frameRange: bundleMode.frameRange}}
+					>
+						<Internals.RenderAssetManagerProvider collectAssets={null}>
+							<Root />
+							<GetVideoComposition state={bundleMode} />
+						</Internals.RenderAssetManagerProvider>
+					</Internals.RenderResourceManagerContext.Provider>
 				</CompositionRootContexts>
 			</Internals.CompositionManagerProvider>
 		);

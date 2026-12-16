@@ -1,6 +1,5 @@
 import './_check-rsc.js';
 import './asset-types.js';
-import type {PitchedAudioRange} from './audio/pitch-block.js';
 import {Clipper} from './Clipper.js';
 import type {Codec} from './codec.js';
 import {Composition} from './Composition.js';
@@ -121,7 +120,6 @@ declare global {
 		remotion_preferredEffectBackend: PreferredEffectBackend;
 		remotion_disableWebGpuEffects: boolean;
 		remotion_sampleRate: number | null;
-		remotion_pitchedAudioRange: PitchedAudioRange;
 		remotion_previewSampleRate: number | null;
 		remotion_initialMemoryAvailable: number | null;
 		remotion_collectAssets: () => TRenderAsset[];
@@ -139,6 +137,7 @@ declare global {
 
 export type BundleCompositionState = {
 	type: 'composition';
+	frameRange: readonly [number, number] | null;
 	compositionName: string;
 	serializedResolvedPropsWithSchema: string;
 	compositionHeight: number;

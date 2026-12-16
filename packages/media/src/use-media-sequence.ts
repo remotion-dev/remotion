@@ -53,12 +53,11 @@ export const useMediaSequence = ({
 	// Studio and preview also need the rest of the bar for editing and scheduling.
 	const absoluteFrame =
 		Internals.Timeline.useTimelinePositionWithOptionalSubscription(renderRamp);
-	const pitchedAudioRange = usePitchedAudioRange();
+	const pitchedAudioRange = usePitchedAudioRange(
+		renderRamp && hasPitch && !muted,
+	);
 	const through = renderRamp
-		? getRenderThroughFrame(
-				absoluteFrame,
-				hasPitch && !muted ? pitchedAudioRange : null,
-			)
+		? getRenderThroughFrame(absoluteFrame, pitchedAudioRange)
 		: Infinity;
 	const parentEnd =
 		parent?.getLocalFrameEnd(through) ??

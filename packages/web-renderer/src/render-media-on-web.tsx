@@ -9,7 +9,6 @@ import {
 import type {PreferredEffectBackend} from 'remotion';
 import type {CalculateMetadataFunction} from 'remotion';
 import {Internals, type LogLevel} from 'remotion';
-import {NoReactInternals} from 'remotion/no-react';
 import {VERSION} from 'remotion/version';
 import type {z} from 'zod';
 import type {$ZodObject} from 'zod/v4/core';
@@ -377,14 +376,7 @@ const internalRenderMediaOnWeb = async <
 
 	using scaffold = createScaffold({
 		isSparseFrameRender: false,
-		pitchedAudioRange: muted
-			? null
-			: NoReactInternals.getPitchedAudioRange({
-					first: realFrameRange[0],
-					last: realFrameRange[1],
-					durationInFrames: resolved.durationInFrames,
-					fps: resolved.fps,
-				}),
+		frameRange: muted ? null : realFrameRange,
 		width: resolved.width,
 		height: resolved.height,
 		fps: resolved.fps,

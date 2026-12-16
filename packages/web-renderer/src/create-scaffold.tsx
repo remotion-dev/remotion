@@ -167,7 +167,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	useHtmlInCanvas,
 	pixelDensity,
 	sampleRate,
-	pitchedAudioRange,
+	frameRange,
 	isSparseFrameRender,
 }: {
 	width: number;
@@ -190,7 +190,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	useHtmlInCanvas: boolean;
 	pixelDensity: number;
 	sampleRate: number | null;
-	pitchedAudioRange: Window['remotion_pitchedAudioRange'];
+	frameRange: readonly [number, number] | null;
 	isSparseFrameRender: boolean;
 }): {
 	delayRenderScope: DelayRenderScope;
@@ -280,15 +280,13 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	const collectAssets = createRef<{
 		collectAssets: () => TRenderAsset[];
 	}>();
-	const renderResourceManager = Internals.makeRenderResourceManager(
-		isSparseFrameRender,
-		pitchedAudioRange,
-	);
+	const renderResourceManager =
+		Internals.makeRenderResourceManager(isSparseFrameRender);
 
 	renderScaffold(root, {
 		current: (
 			<Internals.RenderResourceManagerContext.Provider
-				value={renderResourceManager}
+				value={{manager: renderResourceManager, frameRange}}
 			>
 				<Internals.PreferredEffectBackendContext.Provider
 					value={Internals.validatePreferredEffectBackend(

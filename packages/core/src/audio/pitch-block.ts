@@ -46,8 +46,6 @@ export const getPitchedAudioRange = ({
 	return {first, last, from, to};
 };
 
-export type PitchedAudioRange = ReturnType<typeof getPitchedAudioRange>;
-
 type PitchFrame = {
 	frame: number;
 	start: number;
