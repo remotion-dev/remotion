@@ -247,7 +247,7 @@ const translatedBox = {
 } as const;
 export const translatedOpacity = {
 	id: 'translated-opacity',
-	width: 240,
+	width: 304,
 	height: 48,
 	fps: 30,
 	durationInFrames: 1,
@@ -269,6 +269,19 @@ export const translatedOpacity = {
 				}}
 			>
 				<div style={translatedBox} />
+			</div>
+			<div
+				style={{
+					position: 'absolute',
+					translate: '240px 4px',
+					width: 56,
+					height: 40,
+					font: 'bold 16px/40px Arial',
+					backgroundColor: '#fec540',
+					opacity: 0.5,
+				}}
+			>
+				Title
 			</div>
 		</AbsoluteFill>
 	),

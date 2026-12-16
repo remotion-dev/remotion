@@ -625,7 +625,8 @@ export const processNode = async ({
 			if (
 				plainOpacity &&
 				needsGroup &&
-				element.childElementCount > 0 &&
+				// Direct text needs the same group rounding as text inside a span.
+				(element.childElementCount > 0 || element.textContent?.trim()) &&
 				/Chrome\/|Chromium\//.test(userAgent) &&
 				scale === 1 &&
 				destinationRect.width === drawable.width &&
