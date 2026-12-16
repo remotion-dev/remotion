@@ -1,16 +1,15 @@
 import type {
 	CanUpdateSequencePropStatus,
-	DragOverrideValue,
 	InteractivitySchema,
 	SequencePropsSubscriptionKey,
 	TSequence,
 } from 'remotion';
 import {Internals} from 'remotion';
 import {getKeyframeDisplayOffset} from './keyframe-frames';
-import {
-	editorTranslateFieldKey,
-	type CanvasOutlineTranslatePropStatus,
-	type CanvasOutlineTranslateTarget,
+import {editorTranslateFieldKey} from './layer-move';
+import type {
+	CanvasOutlineTranslatePropStatus,
+	CanvasOutlineTranslateTarget,
 } from './outline-translate-drag';
 
 /** Whether a layer can be moved, and if not, why. */
@@ -22,31 +21,6 @@ export type CanvasOutlineTranslation<
 	| {readonly type: 'computed'}
 	| {readonly type: 'unsupported-keyframes'}
 	| {readonly type: 'editable'; readonly target: Target};
-
-export const getSelectedOutlineActiveSchema = ({
-	schema,
-	currentRuntimeValueDotNotation,
-	dragOverrides,
-	propStatus,
-	frame,
-}: {
-	readonly schema: InteractivitySchema;
-	readonly currentRuntimeValueDotNotation: Record<string, unknown>;
-	readonly dragOverrides: Record<string, DragOverrideValue>;
-	readonly propStatus: Record<string, CanUpdateSequencePropStatus> | undefined;
-	readonly frame: number | null;
-}): InteractivitySchema => {
-	const {merged: valuesDotNotation} =
-		Internals.computeEffectiveSchemaValuesDotNotation({
-			schema,
-			currentValue: currentRuntimeValueDotNotation,
-			overrideValues: dragOverrides,
-			propStatus,
-			frame,
-		});
-
-	return Internals.flattenActiveSchema(schema, (key) => valuesDotNotation[key]);
-};
 
 export const getCanvasOutlineTranslation = ({
 	activeSchema,

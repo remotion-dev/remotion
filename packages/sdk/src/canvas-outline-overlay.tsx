@@ -16,6 +16,7 @@ import type {EditorController} from './editor-controller';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import {useEditorHover, useEditorSequenceHover} from './hover';
 import {getKeyframeDisplayOffset} from './keyframe-frames';
+import {editorTranslateFieldKey} from './layer-move';
 import type {CanvasOutline} from './outline-geometry';
 import {scaleCanvasOutline} from './outline-geometry';
 import {handleCanvasOutlinePointerDown} from './outline-interaction';
@@ -36,7 +37,6 @@ import {
 } from './outline-targets';
 import {
 	applyCanvasOutlineTranslateDelta,
-	editorTranslateFieldKey,
 	clearCanvasOutlineOptimisticValues,
 	createCanvasOutlineTranslateSession,
 	getCanvasOutlineNudgeDeltas,

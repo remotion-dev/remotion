@@ -1,4 +1,6 @@
 // Shared with Remotion Studio through EditorInternals on the package root.
+export {getSelectedOutlineActiveSchema} from './active-schema';
+export {editorTranslateFieldKey} from './layer-move';
 export {
 	collectReactCommit,
 	installReactCommitObserver,
@@ -146,7 +148,6 @@ export {
 	applyCanvasOutlineDragAxisLock,
 	applyCanvasOutlineTranslateDelta,
 	canvasOutlineDragThresholdPx,
-	editorTranslateFieldKey,
 	clearCanvasOutlineOptimisticValues,
 	createCanvasOutlineTranslateSession,
 	getCanvasOutlineNudgeDelta,
@@ -174,7 +175,6 @@ export type {
 export {
 	getCanvasOutlineTranslation,
 	getEditableOutlineDragTargets,
-	getSelectedOutlineActiveSchema,
 } from './outline-translation';
 export type {CanvasOutlineTranslation} from './outline-translation';
 export {getTimelineSequenceNaturalDuration} from './get-timeline-sequence-natural-duration';

@@ -7,6 +7,7 @@ import type {
 } from 'remotion';
 import {Internals} from 'remotion';
 import {getKeyframeLocalFrame, getKeyframeSourceFrame} from './keyframe-frames';
+import {editorTranslateFieldKey} from './layer-move';
 import type {EditorOptimisticValue} from './optimistic-value';
 import type {CanvasOutline} from './outline-geometry';
 import {
@@ -23,7 +24,6 @@ import {
 	serializeEditorTranslate,
 } from './translate-value';
 
-export const editorTranslateFieldKey = 'style.translate';
 export const canvasOutlineDragThresholdPx = 4;
 
 export type CanvasOutlineTranslatePropStatus =
