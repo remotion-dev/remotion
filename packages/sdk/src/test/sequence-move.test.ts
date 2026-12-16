@@ -1,6 +1,9 @@
 import {expect, test} from 'bun:test';
+import {lazy} from 'react';
 import {
 	Internals,
+	type CanUpdateSequencePropSource,
+	type CanUpdateSequencePropStatusKeyframed,
 	type InteractivitySchema,
 	type PropStatuses,
 	type SequenceNodePath,
@@ -12,13 +15,10 @@ import {createTimelineCalculator} from '../calculate-timeline';
 import type {SequenceNodePathInfo} from '../get-timeline-sequence-sort-key';
 import {getTimelineSequenceTimingLimits} from '../get-timeline-sequence-timing-limits';
 import {
-	getTimelineSequenceFromDragChanges,
-	getTimelineSequenceFromDragDelta,
-	getTimelineSequenceFromDragKeyframeMoves,
-	getTimelineSequenceFromDragTargets,
-	getTimelineSequenceFromDragValue,
-	timelineSequenceFromDragSnapThresholdPx,
-} from '../sequence-move';
+	getEditorSequenceActions,
+	getEditorSequenceMove,
+	type EditorSequenceMoveReason,
+} from '../index';
 
 const makeNodePathInfo = (
 	nodePath: SequenceNodePath,
@@ -126,626 +126,789 @@ const makeFromPropStatuses = (
 	return propStatuses;
 };
 
-const getProjectedEffects: Parameters<
-	typeof getTimelineSequenceFromDragTargets
->[0]['getProjectedEffects'] = ({sequence, propStatuses}) => ({
-	effects: sequence.effects.map((definition) => ({definition})),
-	propStatuses,
+const makeKeyframes = (
+	keyframes: CanUpdateSequencePropStatusKeyframed['keyframes'],
+	keyframeDisplayOffsetAdjustment: number | null = null,
+): CanUpdateSequencePropStatusKeyframed => ({
+	status: 'keyframed',
+	keyframeSyntax: 'expression',
+	keyframeDisplayOffsetAdjustment,
+	interpolationFunction: 'interpolate',
+	keyframes,
+	easing: [{type: 'linear'}],
+	clamping: {left: 'extend', right: 'extend'},
+	posterize: undefined,
+	output: undefined,
 });
 
 const getMediaDurationInSeconds = () => null;
 
-test('Timeline from drag applies the same delta to selected sequences', () => {
-	const calculate = createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const firstNodePathInfo = makeNodePathInfo(['body', 0], []);
-	const secondNodePathInfo = makeNodePathInfo(['body', 1], []);
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			id: 'first',
-			overrideId: 'first',
-			duration: 40,
-			from: 0,
-		}),
-		makeTimelineSequence({
-			schema,
-			id: 'second',
-			overrideId: 'second',
-			duration: 15,
-			from: 10,
-			type: 'audio',
-		}),
-	];
-	const overrideIdsToNodePaths = {
-		first: firstNodePathInfo.sequenceSubscriptionKey,
-		second: secondNodePathInfo.sequenceSubscriptionKey,
-	};
-	const targets = getTimelineSequenceFromDragTargets({
-		draggedNodePathInfo: firstNodePathInfo,
-		selectedItems: [
-			{type: 'sequence', nodePathInfo: firstNodePathInfo},
-			{type: 'sequence', nodePathInfo: secondNodePathInfo},
-		],
-		sequences,
-		tracks: calculate({
+const Scene = () => null;
+const scene = {
+	id: 'scene',
+	component: lazy(() => Promise.resolve({default: Scene})),
+	componentFromProps: Scene,
+	order: 0,
+	durationInFrames: 100,
+	fps: 30,
+	width: 100,
+	height: 100,
+	folderName: null,
+	parentFolderName: null,
+	defaultProps: undefined,
+	nonce: [[0, 0]] as [[number, number]],
+	calculateMetadata: null,
+	schema: null,
+	stack: null,
+};
+
+type MoveInput = Parameters<typeof getEditorSequenceMove>[0];
+
+const getMove = ({
+	sequences,
+	nodePaths,
+	propStatuses,
+	dragged,
+	selected = [],
+	compositionDurationInFrames = 600,
+	sequenceNodePaths = nodePaths,
+	compositions = [],
+}: {
+	readonly sequences: TSequence[];
+	readonly nodePaths: Record<string, SequencePropsSubscriptionKey>;
+	readonly propStatuses: PropStatuses;
+	readonly dragged: SequenceNodePathInfo;
+	readonly selected?: readonly SequenceNodePathInfo[];
+	readonly compositionDurationInFrames?: number;
+	readonly sequenceNodePaths?: MoveInput['sequenceNodePaths'];
+	readonly compositions?: Parameters<
+		ReturnType<typeof createTimelineCalculator>
+	>[0]['compositions'];
+}) =>
+	getEditorSequenceMove({
+		layers: createTimelineCalculator()({
 			sequences,
-			overrideIdsToNodePaths,
+			overrideIdsToNodePaths: nodePaths,
+			compositions,
 		}).tracks,
-		overrideIdsToNodePaths,
-		propStatuses: makeFromPropStatuses([
-			firstNodePathInfo.sequenceSubscriptionKey,
-			secondNodePathInfo.sequenceSubscriptionKey,
-		]),
-		getProjectedEffects,
+		sequences,
+		sequenceNodePaths,
+		draggedNodePathInfo: dragged,
+		selectedItems: selected.map((nodePathInfo) => ({
+			type: 'sequence',
+			nodePathInfo,
+		})),
+		compositionDurationInFrames,
+		getSourceStatus: ({nodePathInfo}) => {
+			const status =
+				propStatuses[
+					Internals.makeSequencePropsSubscriptionKey(
+						nodePathInfo.sequenceSubscriptionKey,
+					)
+				];
+			return status?.canUpdate
+				? {props: status.props, effects: status.effects, effectSchemas: null}
+				: null;
+		},
 		getMediaDurationInSeconds,
 	});
 
-	expect(targets?.map((target) => target.initialFrom)).toEqual([0, 10]);
+const getAllowedMove = (options: Parameters<typeof getMove>[0]) => {
+	const move = getMove(options);
+	if (!move.canMove) {
+		throw new Error(`Expected a move, got ${move.reason}`);
+	}
 
-	for (const [deltaFrames, expected] of [
+	return move;
+};
+
+const getSingleLayerMove = (
+	from: number,
+	compositionDurationInFrames = 600,
+) => {
+	const dragged = makeNodePathInfo(['body', 0], []);
+	const nodePath = dragged.sequenceSubscriptionKey;
+	return getAllowedMove({
+		sequences: [makeTimelineSequence({schema: {}, from})],
+		nodePaths: {override: nodePath},
+		propStatuses: makeFromPropStatuses([nodePath]),
+		dragged,
+		compositionDurationInFrames,
+	});
+};
+
+test('applies the same delta to selected layers, inside the limits of all of them', () => {
+	const first = makeNodePathInfo(['body', 0], []);
+	const second = makeNodePathInfo(['body', 1], []);
+	const move = getAllowedMove({
+		dragged: first,
+		selected: [first, second],
+		sequences: [
+			makeTimelineSequence({
+				schema: {},
+				id: 'first',
+				overrideId: 'first',
+				duration: 40,
+			}),
+			makeTimelineSequence({
+				schema: {},
+				id: 'second',
+				overrideId: 'second',
+				duration: 15,
+				from: 10,
+				type: 'audio',
+			}),
+		],
+		nodePaths: {
+			first: first.sequenceSubscriptionKey,
+			second: second.sequenceSubscriptionKey,
+		},
+		propStatuses: makeFromPropStatuses([
+			first.sequenceSubscriptionKey,
+			second.sequenceSubscriptionKey,
+		]),
+		compositionDurationInFrames: 90,
+	});
+
+	expect(
+		move
+			.getResult({delta: 0, snapping: null})
+			.optimisticValues.map(({value}) => value),
+	).toEqual([
+		{type: 'static', value: 0},
+		{type: 'static', value: 10},
+	]);
+
+	for (const [delta, expected] of [
 		[-100, 0],
 		[100, 79],
 	]) {
-		expect(
-			getTimelineSequenceFromDragDelta({
-				deltaFrames,
-				timelineDurationInFrames: 90,
-				pxPerFrame: 10,
-				snappingEnabled: true,
-				targets: targets!,
-			}),
-		).toBe(expected);
+		expect(move.getResult({delta, snapping: {pixelsPerFrame: 10}}).delta).toBe(
+			expected,
+		);
 	}
 
-	expect(
-		getTimelineSequenceFromDragChanges({
-			targets: targets ?? [],
-			deltaFrames: 12,
-		}).map((change) => change.value),
-	).toEqual([12, 22]);
+	const result = move.getResult({delta: 12, snapping: null});
+	expect(result.propChanges.map(({value}) => value)).toEqual([12, 22]);
+	expect(result.optimisticValues.map(({value}) => value)).toEqual([
+		{type: 'static', value: 12},
+		{type: 'static', value: 22},
+	]);
 });
 
-test('Timeline from drag only moves selected sequences without selected ancestors', () => {
-	const calculate = createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const parentNodePathInfo = makeNodePathInfo(['body', 0], []);
-	const childNodePathInfo = makeNodePathInfo(['body', 0, 'children', 0], []);
-	const videoNodePathInfo = makeNodePathInfo(['body', 1], []);
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			id: 'parent',
-			overrideId: 'parent',
-			from: 10,
-		}),
-		makeTimelineSequence({
-			schema,
-			id: 'child',
-			overrideId: 'child',
-			parentId: 'parent',
-			from: 5,
-		}),
-		makeTimelineSequence({
-			schema,
-			id: 'video',
-			overrideId: 'video',
-			from: 20,
-			type: 'video',
-		}),
-	];
-	const overrideIdsToNodePaths = {
-		parent: parentNodePathInfo.sequenceSubscriptionKey,
-		child: childNodePathInfo.sequenceSubscriptionKey,
-		video: videoNodePathInfo.sequenceSubscriptionKey,
+test('a layer that is not selected moves alone', () => {
+	const dragged = makeNodePathInfo(['body', 0], []);
+	const selected = makeNodePathInfo(['body', 1], []);
+	const nodePaths = {
+		dragged: dragged.sequenceSubscriptionKey,
+		selected: selected.sequenceSubscriptionKey,
 	};
-	const targets = getTimelineSequenceFromDragTargets({
-		draggedNodePathInfo: parentNodePathInfo,
-		selectedItems: [
-			{type: 'sequence', nodePathInfo: parentNodePathInfo},
-			{type: 'sequence', nodePathInfo: childNodePathInfo},
-			{type: 'sequence', nodePathInfo: videoNodePathInfo},
+	const {nodePathInfos} = getAllowedMove({
+		dragged,
+		selected: [selected],
+		sequences: ['dragged', 'selected'].map((id) =>
+			makeTimelineSequence({schema: {}, id, overrideId: id}),
+		),
+		nodePaths,
+		propStatuses: makeFromPropStatuses(Object.values(nodePaths)),
+	});
+	expect(nodePathInfos).toEqual([dragged]);
+});
+
+test('only moves selected layers without selected ancestors', () => {
+	const parent = makeNodePathInfo(['body', 0], []);
+	const child = makeNodePathInfo(['body', 0, 'children', 0], []);
+	const video = makeNodePathInfo(['body', 1], []);
+	const nodePaths = {
+		parent: parent.sequenceSubscriptionKey,
+		child: child.sequenceSubscriptionKey,
+		video: video.sequenceSubscriptionKey,
+	};
+	const move = getAllowedMove({
+		dragged: parent,
+		selected: [parent, child, video],
+		sequences: [
+			makeTimelineSequence({
+				schema: {},
+				id: 'parent',
+				overrideId: 'parent',
+				from: 10,
+			}),
+			makeTimelineSequence({
+				schema: {},
+				id: 'child',
+				overrideId: 'child',
+				parentId: 'parent',
+				from: 5,
+			}),
+			makeTimelineSequence({
+				schema: {},
+				id: 'video',
+				overrideId: 'video',
+				from: 20,
+				type: 'video',
+			}),
 		],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths,
-		}).tracks,
-		overrideIdsToNodePaths,
-		propStatuses: makeFromPropStatuses([
-			parentNodePathInfo.sequenceSubscriptionKey,
-			childNodePathInfo.sequenceSubscriptionKey,
-			videoNodePathInfo.sequenceSubscriptionKey,
-		]),
-		getProjectedEffects,
-		getMediaDurationInSeconds,
+		nodePaths,
+		propStatuses: makeFromPropStatuses(Object.values(nodePaths)),
 	});
 
-	expect(targets?.map((target) => target.initialFrom)).toEqual([10, 20]);
+	expect(move.nodePathInfos).toEqual([parent, video]);
 	expect(
-		getTimelineSequenceFromDragChanges({
-			targets: targets ?? [],
-			deltaFrames: -4,
-		}).map((change) => change.value),
+		move
+			.getResult({delta: -4, snapping: null})
+			.propChanges.map(({value}) => value),
 	).toEqual([6, 16]);
 });
 
-test('Timeline from drag moves all owned sequence keyframes by the same delta', () => {
-	const calculate = createTimelineCalculator();
+test('writes a source node once if it is mounted twice', () => {
+	const nodePath = makeNodePathInfo(['body', 0], []).sequenceSubscriptionKey;
+	const propStatuses = makeFromPropStatuses([nodePath]);
+	const status =
+		propStatuses[Internals.makeSequencePropsSubscriptionKey(nodePath)];
+	if (!status.canUpdate) throw new Error('Expected an editable layer');
+	status.props.opacity = makeKeyframes([{frame: 10, value: 0}]);
+	const [first, second] = [0, 1].map((index) => ({
+		...makeNodePathInfo(['body', 0], []),
+		index,
+		numberOfSequencesWithThisNodePath: 2,
+	}));
+	const move = getAllowedMove({
+		dragged: second,
+		selected: [first, second],
+		sequences: ['first', 'second'].map((id) =>
+			makeTimelineSequence({schema: {}, id, overrideId: id, from: 10}),
+		),
+		nodePaths: {first: nodePath, second: nodePath},
+		propStatuses,
+	});
+	expect(move.nodePathInfos).toEqual([first]);
+	const result = move.getResult({delta: 5, snapping: null});
+	expect(result.propChanges).toHaveLength(1);
+	expect(result.keyframeChanges.map(({operation}) => operation.moves)).toEqual([
+		[{fromFrame: 10, toFrame: 15}],
+	]);
+});
+
+test('moves all keyframes of a layer by the same delta', () => {
+	const dragged = makeNodePathInfo(['body', 0], []);
+	const nodePath = dragged.sequenceSubscriptionKey;
+	const propStatuses = makeFromPropStatuses([nodePath]);
+	const status =
+		propStatuses[Internals.makeSequencePropsSubscriptionKey(nodePath)];
+	if (!status.canUpdate) throw new Error('Expected an editable layer');
+	status.props['style.translate'] = makeKeyframes([
+		{frame: 0, value: '0px 0px'},
+		{frame: 40, value: '100px 50px'},
+	]);
+	status.props.opacity = makeKeyframes([
+		{frame: 10, value: 0},
+		{frame: 20, value: 1},
+	]);
 	const schema = {
 		'style.translate': {type: 'translate', default: '0px 0px'},
 		opacity: {type: 'number', default: 1, hiddenFromList: false},
 	} satisfies InteractivitySchema;
-	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-	const nodePath = nodePathInfo.sequenceSubscriptionKey;
-	const propStatuses = makeFromPropStatuses([nodePath]);
-	propStatuses[Internals.makeSequencePropsSubscriptionKey(nodePath)] = {
-		durationDependentKeyframes: null,
-		canUpdate: true,
-		props: {
-			from: {
-				status: 'static',
-				keyframeDisplayOffsetAdjustment: null,
-				codeValue: 0,
-			},
-			'style.translate': {
-				status: 'keyframed',
-				keyframeSyntax: 'expression',
-				keyframeDisplayOffsetAdjustment: null,
-				interpolationFunction: 'interpolate',
-				keyframes: [
-					{frame: 0, value: '0px 0px'},
-					{frame: 40, value: '100px 50px'},
-				],
-				easing: [{type: 'linear'}],
-				clamping: {left: 'extend', right: 'extend'},
-				posterize: undefined,
-				output: undefined,
-			},
-			opacity: {
-				status: 'keyframed',
-				keyframeSyntax: 'expression',
-				keyframeDisplayOffsetAdjustment: null,
-				interpolationFunction: 'interpolate',
-				keyframes: [
-					{frame: 10, value: 0},
-					{frame: 20, value: 1},
-				],
-				easing: [{type: 'linear'}],
-				clamping: {left: 'clamp', right: 'clamp'},
-				posterize: undefined,
-				output: undefined,
-			},
-		},
-		effects: [],
-	};
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			duration: 40,
-			from: 0,
-		}),
-	];
-	const overrideIdsToNodePaths = {override: nodePath};
-	const targets = getTimelineSequenceFromDragTargets({
-		draggedNodePathInfo: nodePathInfo,
-		selectedItems: [{type: 'sequence', nodePathInfo}],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths,
-		}).tracks,
-		overrideIdsToNodePaths,
+	const result = getAllowedMove({
+		dragged,
+		selected: [dragged],
+		sequences: [makeTimelineSequence({schema, duration: 40})],
+		nodePaths: {override: nodePath},
 		propStatuses,
-		getProjectedEffects,
-		getMediaDurationInSeconds,
-	});
+	}).getResult({delta: 12, snapping: null});
 
-	expect(
-		getTimelineSequenceFromDragKeyframeMoves({
-			targets: targets ?? [],
-			deltaFrames: 12,
-		}).sequenceKeyframes.map((keyframe) => [
-			keyframe.fieldKey,
-			keyframe.fromFrame,
-			keyframe.toFrame,
-		]),
-	).toEqual([
-		['style.translate', 0, 12],
-		['style.translate', 40, 52],
-		['opacity', 10, 22],
-		['opacity', 20, 32],
+	expect(result.keyframeChanges).toEqual([
+		{
+			nodePathInfo: dragged,
+			key: 'style.translate',
+			schema,
+			operation: {
+				type: 'move',
+				moves: [
+					{fromFrame: 0, toFrame: 12},
+					{fromFrame: 40, toFrame: 52},
+				],
+			},
+			keyframeDisplayOffsetAdjustmentDelta: null,
+		},
+		{
+			nodePathInfo: dragged,
+			key: 'opacity',
+			schema,
+			operation: {
+				type: 'move',
+				moves: [
+					{fromFrame: 10, toFrame: 22},
+					{fromFrame: 20, toFrame: 32},
+				],
+			},
+			keyframeDisplayOffsetAdjustmentDelta: null,
+		},
 	]);
+	expect(result.optimisticValues[2]).toEqual({
+		nodePathInfo: dragged,
+		key: 'opacity',
+		value: {
+			type: 'keyframed',
+			status: makeKeyframes([
+				{frame: 22, value: 0},
+				{frame: 32, value: 1},
+			]),
+		},
+	});
+	expect(structuredClone(result)).toEqual(result);
 });
 
-test('Timeline from drag moves only descendant keyframes tied to an outer frame clock', () => {
-	const calculate = createTimelineCalculator();
-	const parentNodePathInfo = makeNodePathInfo(['body', 0], []);
-	const parentNodePath = parentNodePathInfo.sequenceSubscriptionKey;
-	const outerFrameDescendantNodePath = makeNodePathInfo(
-		['body', 0, 'children', 0],
-		[],
-	).sequenceSubscriptionKey;
-	const localFrameDescendantNodePath = makeNodePathInfo(
-		['body', 1],
-		[],
-	).sequenceSubscriptionKey;
-	const propStatuses = makeFromPropStatuses([parentNodePath]);
-	const keyframedColorStatus = {
-		status: 'keyframed' as const,
-		keyframeSyntax: 'expression' as const,
-		interpolationFunction: 'interpolateColors' as const,
-		keyframes: [
+test.each([
+	{name: 'with a row in the timeline', hidden: false, passNodePaths: true},
+	{name: 'without the map of node paths', hidden: false, passNodePaths: false},
+	{name: 'without a row in the timeline', hidden: true, passNodePaths: true},
+])(
+	'moves only keyframes of nested layers that use an outer clock: $name',
+	({hidden, passNodePaths}) => {
+		const parent = makeNodePathInfo(['body', 0], []);
+		const outerClock = makeNodePathInfo(['body', 0, 'children', 0], []);
+		const innerClock = makeNodePathInfo(['body', 1], []);
+		const propStatuses = makeFromPropStatuses([parent.sequenceSubscriptionKey]);
+		const keyframes = [
 			{frame: 0, value: '#0b84f3'},
 			{frame: 100, value: '#f43b00'},
-		],
-		easing: [{type: 'linear' as const}],
-		clamping: {left: 'extend' as const, right: 'extend' as const},
-		posterize: undefined,
-		output: undefined,
-	};
-	propStatuses[
-		Internals.makeSequencePropsSubscriptionKey(outerFrameDescendantNodePath)
-	] = {
-		durationDependentKeyframes: null,
-		canUpdate: true,
-		props: {
-			color: {
-				...keyframedColorStatus,
-				keyframeDisplayOffsetAdjustment: 0,
-			},
-		},
-		effects: [],
-	};
-	propStatuses[
-		Internals.makeSequencePropsSubscriptionKey(localFrameDescendantNodePath)
-	] = {
-		durationDependentKeyframes: null,
-		canUpdate: true,
-		props: {
-			color: {
-				...keyframedColorStatus,
-				keyframeDisplayOffsetAdjustment: null,
-			},
-		},
-		effects: [],
-	};
-
-	const sequences = [
-		makeTimelineSequence({
-			schema: {},
-			id: 'parent',
-			overrideId: 'parent-override',
-		}),
-		makeTimelineSequence({
-			schema: {color: {type: 'color', default: '#000000'}},
-			id: 'outer-frame-descendant',
-			overrideId: 'outer-frame-descendant-override',
-			parentId: 'parent',
-		}),
-		makeTimelineSequence({
-			schema: {color: {type: 'color', default: '#000000'}},
-			id: 'local-frame-descendant',
-			overrideId: 'local-frame-descendant-override',
-			parentId: 'parent',
-		}),
-	];
-	const overrideIdsToNodePaths = {
-		'parent-override': parentNodePath,
-		'outer-frame-descendant-override': outerFrameDescendantNodePath,
-		'local-frame-descendant-override': localFrameDescendantNodePath,
-	};
-	const targets = getTimelineSequenceFromDragTargets({
-		draggedNodePathInfo: parentNodePathInfo,
-		selectedItems: [{type: 'sequence', nodePathInfo: parentNodePathInfo}],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths,
-		}).tracks,
-		overrideIdsToNodePaths,
-		propStatuses,
-		getProjectedEffects,
-		getMediaDurationInSeconds,
-	});
-
-	expect(
-		getTimelineSequenceFromDragKeyframeMoves({
-			targets: targets ?? [],
-			deltaFrames: 10,
-		}).sequenceKeyframes.map((keyframe) => ({
-			nodePath: keyframe.nodePath,
-			fromFrame: keyframe.fromFrame,
-			toFrame: keyframe.toFrame,
-			keyframeDisplayOffsetAdjustmentDelta:
-				keyframe.keyframeDisplayOffsetAdjustmentDelta,
-		})),
-	).toEqual([
-		{
-			nodePath: outerFrameDescendantNodePath,
-			fromFrame: 0,
-			toFrame: 10,
-			keyframeDisplayOffsetAdjustmentDelta: -10,
-		},
-		{
-			nodePath: outerFrameDescendantNodePath,
-			fromFrame: 100,
-			toFrame: 110,
-			keyframeDisplayOffsetAdjustmentDelta: -10,
-		},
-	]);
-});
-
-test('Timeline from drag moves owned effect keyframes by the same delta', () => {
-	const calculate = createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const effectSchema = {
-		intensity: {type: 'number', default: 0, hiddenFromList: false},
-	} satisfies InteractivitySchema;
-	const nodePathInfo = makeNodePathInfo(['body', 0], [], true, [
-		['0', 'intensity'],
-	]);
-	const nodePath = nodePathInfo.sequenceSubscriptionKey;
-	const propStatuses = makeFromPropStatuses([nodePath]);
-	propStatuses[Internals.makeSequencePropsSubscriptionKey(nodePath)] = {
-		durationDependentKeyframes: null,
-		canUpdate: true,
-		props: {
-			from: {
-				status: 'static',
-				keyframeDisplayOffsetAdjustment: null,
-				codeValue: 0,
-			},
-		},
-		effects: [
-			{
+		];
+		for (const [{sequenceSubscriptionKey}, adjustment] of [
+			[outerClock, -20],
+			[innerClock, null],
+		] as const) {
+			propStatuses[
+				Internals.makeSequencePropsSubscriptionKey(sequenceSubscriptionKey)
+			] = {
+				durationDependentKeyframes: null,
 				canUpdate: true,
-				callee: 'halftone',
-				importPath: '@remotion/effects/halftone',
-				effectIndex: 0,
-				props: {
-					intensity: {
-						status: 'keyframed',
-						keyframeSyntax: 'expression',
-						keyframeDisplayOffsetAdjustment: null,
-						interpolationFunction: 'interpolate',
-						keyframes: [
-							{frame: 5, value: 10},
-							{frame: 25, value: 20},
-						],
-						easing: [{type: 'linear'}],
-						clamping: {left: 'clamp', right: 'clamp'},
-						posterize: undefined,
-						output: undefined,
-					},
+				props: {color: makeKeyframes(keyframes, adjustment)},
+				effects: [],
+			};
+		}
+
+		const nested = {
+			schema: {color: {type: 'color', default: '#000000'}},
+			parentId: 'parent',
+		} as const;
+		const nodePaths = {
+			parent: parent.sequenceSubscriptionKey,
+			'outer-clock': outerClock.sequenceSubscriptionKey,
+			'inner-clock': innerClock.sequenceSubscriptionKey,
+		};
+		const result = getAllowedMove({
+			dragged: parent,
+			selected: [parent],
+			sequences: [
+				{
+					...makeTimelineSequence({
+						schema: {},
+						id: 'parent',
+						overrideId: 'parent',
+					}),
+					singleChildComponent: Scene,
 				},
+				makeTimelineSequence({
+					...nested,
+					id: 'outer-clock',
+					overrideId: 'outer-clock',
+				}),
+				makeTimelineSequence({
+					...nested,
+					id: 'inner-clock',
+					overrideId: 'inner-clock',
+				}),
+			],
+			nodePaths,
+			sequenceNodePaths: passNodePaths ? nodePaths : null,
+			// The timeline has no rows for the layers inside a connected composition.
+			compositions: hidden ? [scene] : [],
+			propStatuses,
+		}).getResult({delta: 10, snapping: null});
+
+		expect(result.keyframeChanges).toEqual([
+			{
+				nodePathInfo: outerClock,
+				key: 'color',
+				schema: nested.schema,
+				operation: {
+					type: 'move',
+					moves: [
+						{fromFrame: 0, toFrame: 10},
+						{fromFrame: 100, toFrame: 110},
+					],
+				},
+				keyframeDisplayOffsetAdjustmentDelta: -10,
 			},
-		],
-	};
+		]);
+		expect(result.optimisticValues[1]).toEqual({
+			nodePathInfo: outerClock,
+			key: 'color',
+			value: {
+				type: 'keyframed',
+				status: makeKeyframes(
+					keyframes.map(({frame, value}) => ({frame: frame - 20, value})),
+				),
+			},
+		});
+	},
+);
+
+test('asks for the source of the moved layer and of the layers nested in it', () => {
+	const parent = makeNodePathInfo(['body', 0], []);
+	const child = makeNodePathInfo(['body', 0, 'children', 0], []);
 	const sequences = [
 		makeTimelineSequence({
-			schema,
-			effects: [{schema: effectSchema}],
-		}),
-	];
-	const overrideIdsToNodePaths = {override: nodePath};
-	const targets = getTimelineSequenceFromDragTargets({
-		draggedNodePathInfo: nodePathInfo,
-		selectedItems: [{type: 'sequence', nodePathInfo}],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths,
-		}).tracks,
-		overrideIdsToNodePaths,
-		propStatuses,
-		getProjectedEffects,
-		getMediaDurationInSeconds,
-	});
-
-	expect(
-		getTimelineSequenceFromDragKeyframeMoves({
-			targets: targets ?? [],
-			deltaFrames: -7,
-		}).effectKeyframes.map((keyframe) => [
-			keyframe.effectIndex,
-			keyframe.fieldKey,
-			keyframe.fromFrame,
-			keyframe.toFrame,
-		]),
-	).toEqual([
-		[0, 'intensity', 5, -2],
-		[0, 'intensity', 25, 18],
-	]);
-});
-
-test('Timeline from drag supports negative offsets', () => {
-	expect(
-		getTimelineSequenceFromDragValue({
-			initialFrom: 4,
-			deltaFrames: -10,
-		}),
-	).toBe(-6);
-});
-
-test('Timeline from drag snaps a root sequence to frame 0', () => {
-	const nodePath = makeNodePathInfo(['body', 0], []).sequenceSubscriptionKey;
-	const target = {
-		parentPlaybackRate: 1,
-		minimumDeltaFrames: -100,
-		maximumDeltaFrames: Infinity,
-		initialTimelineStart: 8,
-		effectKeyframes: [],
-		fileName: nodePath.absolutePath,
-		initialFrom: 8,
-		nodePath,
-		sequenceKeyframes: [],
-	};
-	const pxPerFrame = timelineSequenceFromDragSnapThresholdPx / 2;
-
-	expect(
-		getTimelineSequenceFromDragDelta({
-			timelineDurationInFrames: 90,
-			deltaFrames: -6,
-			pxPerFrame,
-			snappingEnabled: true,
-			targets: [target],
-		}),
-	).toBe(-8);
-	expect(
-		getTimelineSequenceFromDragDelta({
-			timelineDurationInFrames: 90,
-			deltaFrames: -6,
-			pxPerFrame,
-			snappingEnabled: false,
-			targets: [target],
-		}),
-	).toBe(-6);
-	expect(
-		getTimelineSequenceFromDragDelta({
-			timelineDurationInFrames: 90,
-			deltaFrames: -5,
-			pxPerFrame,
-			snappingEnabled: true,
-			targets: [target],
-		}),
-	).toBe(-5);
-});
-
-test('Timeline from drag saves relative from for nested sequences', () => {
-	const calculate = createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const childNodePathInfo = makeNodePathInfo(['body', 1], []);
-	const sequences = [
-		makeTimelineSequence({
-			schema,
+			schema: Internals.sequenceSchema,
 			id: 'parent',
 			overrideId: 'parent',
-			duration: 100,
-			from: 50,
 		}),
 		makeTimelineSequence({
-			schema,
+			schema: {
+				mode: {
+					type: 'enum',
+					default: 'a',
+					variants: {a: {}, b: {size: {type: 'hidden'}}},
+				},
+			},
 			id: 'child',
 			overrideId: 'child',
-			duration: 20,
-			from: 10,
 			parentId: 'parent',
 		}),
 	];
-	const overrideIdsToNodePaths = {
-		child: childNodePathInfo.sequenceSubscriptionKey,
-	};
-	const targets = getTimelineSequenceFromDragTargets({
-		draggedNodePathInfo: childNodePathInfo,
-		selectedItems: [{type: 'sequence', nodePathInfo: childNodePathInfo}],
-		sequences,
-		tracks: calculate({
+	const requests: Parameters<MoveInput['getSourceStatus']>[0][] = [];
+	getEditorSequenceMove({
+		layers: createTimelineCalculator()({
 			sequences,
-			overrideIdsToNodePaths,
+			overrideIdsToNodePaths: {
+				parent: parent.sequenceSubscriptionKey,
+				child: child.sequenceSubscriptionKey,
+			},
 		}).tracks,
-		overrideIdsToNodePaths,
-		propStatuses: makeFromPropStatuses([
-			childNodePathInfo.sequenceSubscriptionKey,
-		]),
-		getProjectedEffects,
+		sequences,
+		sequenceNodePaths: null,
+		draggedNodePathInfo: parent,
+		selectedItems: [],
+		compositionDurationInFrames: 600,
+		getSourceStatus: (request) => {
+			requests.push(request);
+			return {
+				props: {
+					from: {
+						status: 'static',
+						codeValue: 0,
+						keyframeDisplayOffsetAdjustment: null,
+					},
+				},
+				effects: [],
+				effectSchemas: null,
+			};
+		},
 		getMediaDurationInSeconds,
 	});
+	expect(requests).toEqual([
+		{
+			nodePathInfo: parent,
+			sequence: sequences[0],
+			keys: expect.arrayContaining(['from', 'style.opacity']),
+			isNested: false,
+		},
+		{
+			nodePathInfo: child,
+			sequence: sequences[1],
+			keys: ['mode', 'size'],
+			isNested: true,
+		},
+	]);
+});
 
-	expect(targets?.map((target) => target.initialFrom)).toEqual([10]);
+test('moves the keyframes of effects by the same delta', () => {
+	const dragged = makeNodePathInfo(['body', 0], [], true, [['0', 'intensity']]);
+	const nodePath = dragged.sequenceSubscriptionKey;
+	const propStatuses = makeFromPropStatuses([nodePath]);
+	const status =
+		propStatuses[Internals.makeSequencePropsSubscriptionKey(nodePath)];
+	if (!status.canUpdate) throw new Error('Expected an editable layer');
+	status.effects.push({
+		canUpdate: true,
+		callee: 'halftone',
+		importPath: '@remotion/effects/halftone',
+		effectIndex: 0,
+		props: {
+			intensity: makeKeyframes([
+				{frame: 5, value: 10},
+				{frame: 25, value: 20},
+			]),
+		},
+	});
+	const schema = {
+		intensity: {type: 'number', default: 0, hiddenFromList: false},
+	} satisfies InteractivitySchema;
+	const result = getAllowedMove({
+		dragged,
+		sequences: [
+			makeTimelineSequence({schema: {}, effects: [{schema}], from: 7}),
+		],
+		nodePaths: {override: nodePath},
+		propStatuses,
+	}).getResult({delta: -7, snapping: null});
+
+	expect(result.keyframeChanges).toEqual([]);
+	expect(result.effectKeyframeChanges).toEqual([
+		{
+			nodePathInfo: dragged,
+			effectIndex: 0,
+			key: 'intensity',
+			schema,
+			operation: {
+				type: 'move',
+				moves: [
+					{fromFrame: 5, toFrame: -2},
+					{fromFrame: 25, toFrame: 18},
+				],
+			},
+			keyframeDisplayOffsetAdjustmentDelta: null,
+		},
+	]);
+	expect(result.effectOptimisticValues).toEqual([
+		{
+			nodePathInfo: dragged,
+			effectIndex: 0,
+			key: 'intensity',
+			value: {
+				type: 'keyframed',
+				status: makeKeyframes([
+					{frame: -2, value: 10},
+					{frame: 18, value: 20},
+				]),
+			},
+		},
+	]);
+	expect(structuredClone(result)).toEqual(result);
+});
+
+test.each([
+	{from: -10, delta: 4, expected: -6},
+	{from: 4, delta: -10, expected: 0},
+])('moves a layer from $from by $delta to $expected', (scenario) => {
 	expect(
-		getTimelineSequenceFromDragChanges({
-			targets: targets ?? [],
-			deltaFrames: 5,
-		}).map((change) => change.value),
+		getSingleLayerMove(scenario.from)
+			.getResult({delta: scenario.delta, snapping: null})
+			.propChanges.map(({value}) => value),
+	).toEqual([scenario.expected]);
+});
+
+test.each([
+	{delta: -6, snaps: true, expected: -8, snapFrame: 0},
+	{delta: -6, snaps: false, expected: -6, snapFrame: null},
+	{delta: -5, snaps: true, expected: -5, snapFrame: null},
+	{delta: -8, snaps: false, expected: -8, snapFrame: null},
+])('snaps to frame 0 within 10 pixels: %j', (scenario) => {
+	expect(
+		getSingleLayerMove(8, 90).getResult({
+			delta: scenario.delta,
+			snapping: scenario.snaps ? {pixelsPerFrame: 5} : null,
+		}),
+	).toMatchObject({delta: scenario.expected, snapFrame: scenario.snapFrame});
+});
+
+test.each([[[-3, -5]], [[-5, -3]]])(
+	'snaps the layer that is closest to frame 0: %j',
+	(starts) => {
+		const infos = starts.map((_, index) =>
+			makeNodePathInfo(['body', index], []),
+		);
+		const nodePaths = Object.fromEntries(
+			infos.map((info, index) => [String(index), info.sequenceSubscriptionKey]),
+		);
+		expect(
+			getAllowedMove({
+				dragged: infos[0],
+				selected: infos,
+				sequences: starts.map((from, index) =>
+					makeTimelineSequence({
+						schema: {},
+						id: String(index),
+						overrideId: String(index),
+						from,
+					}),
+				),
+				nodePaths,
+				propStatuses: makeFromPropStatuses(Object.values(nodePaths)),
+			}).getResult({delta: 5, snapping: {pixelsPerFrame: 5}}),
+		).toMatchObject({delta: 5, snapFrame: 0});
+	},
+);
+
+test('moves a nested layer relative to its parent', () => {
+	const child = makeNodePathInfo(['body', 1], []);
+	const move = getAllowedMove({
+		dragged: child,
+		selected: [child],
+		sequences: [
+			makeTimelineSequence({
+				schema: {},
+				id: 'parent',
+				overrideId: 'parent',
+				from: 50,
+			}),
+			makeTimelineSequence({
+				schema: {},
+				id: 'child',
+				overrideId: 'child',
+				duration: 20,
+				from: 10,
+				parentId: 'parent',
+			}),
+		],
+		nodePaths: {child: child.sequenceSubscriptionKey},
+		propStatuses: makeFromPropStatuses([child.sequenceSubscriptionKey]),
+	});
+	expect(
+		move
+			.getResult({delta: 5, snapping: null})
+			.propChanges.map(({value}) => value),
 	).toEqual([15]);
 });
 
-test('Timeline from drag is blocked if one selected sequence cannot update from', () => {
-	const calculate = createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const firstNodePathInfo = makeNodePathInfo(['body', 0], []);
-	const secondNodePathInfo = makeNodePathInfo(['body', 1], []);
-	const propStatuses = makeFromPropStatuses([
-		firstNodePathInfo.sequenceSubscriptionKey,
-	]);
-
-	propStatuses[
-		Internals.makeSequencePropsSubscriptionKey(
-			secondNodePathInfo.sequenceSubscriptionKey,
-		)
-	] = {
-		durationDependentKeyframes: null,
-		canUpdate: true,
-		props: {},
-		effects: [],
-	};
-
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			id: 'first',
-			overrideId: 'first',
-			duration: 40,
-		}),
-		makeTimelineSequence({
-			schema,
-			id: 'second',
-			overrideId: 'second',
-			duration: 15,
-			from: 10,
-		}),
-	];
-	const overrideIdsToNodePaths = {
-		first: firstNodePathInfo.sequenceSubscriptionKey,
-		second: secondNodePathInfo.sequenceSubscriptionKey,
-	};
-	expect(
-		getTimelineSequenceFromDragTargets({
-			draggedNodePathInfo: firstNodePathInfo,
-			selectedItems: [
-				{type: 'sequence', nodePathInfo: firstNodePathInfo},
-				{type: 'sequence', nodePathInfo: secondNodePathInfo},
-			],
+test.each<{
+	reason: EditorSequenceMoveReason;
+	sequence?: Partial<TSequence>;
+	status?: 'missing' | 'no-from' | 'keyframed' | 'computed';
+	selectedType?: 'keyframe';
+	nodePath?: SequenceNodePath;
+}>([
+	{reason: 'mixed-selection', selectedType: 'keyframe'},
+	{reason: 'not-linked-to-source', nodePath: ['body', 7]},
+	{reason: 'inside-series', sequence: {isInsideSeries: true}},
+	{
+		reason: 'track-container',
+		sequence: {
+			timelineTrack: {
+				id: 'second',
+				role: 'track',
+				name: 'Track',
+				seriesOffset: null,
+			},
+		},
+	},
+	{reason: 'source-unknown', status: 'missing'},
+	{reason: 'no-from-prop', status: 'no-from'},
+	{reason: 'from-not-static', status: 'keyframed'},
+	{reason: 'from-not-static', status: 'computed'},
+])(
+	'moves no layer if one of them cannot move: %j',
+	({reason, sequence, status, selectedType, nodePath}) => {
+		const first = makeNodePathInfo(['body', 0], []);
+		const second = makeNodePathInfo(nodePath ?? ['body', 1], []);
+		const nodePaths = {
+			first: first.sequenceSubscriptionKey,
+			second: makeNodePathInfo(['body', 1], []).sequenceSubscriptionKey,
+		};
+		const sequences = [
+			makeTimelineSequence({schema: {}, id: 'first', overrideId: 'first'}),
+			{
+				...makeTimelineSequence({
+					schema: {},
+					id: 'second',
+					overrideId: 'second',
+				}),
+				...sequence,
+			} as TSequence,
+		];
+		const {tracks} = createTimelineCalculator()({
 			sequences,
-			tracks: calculate({
+			overrideIdsToNodePaths: nodePaths,
+		});
+		const from = {
+			static: {
+				status: 'static' as const,
+				codeValue: 0,
+				keyframeDisplayOffsetAdjustment: null,
+			},
+			keyframed: makeKeyframes([{frame: 0, value: 0}]),
+			computed: {status: 'computed' as const, codeValue: undefined},
+		};
+		const getProps = (
+			id: string,
+		): Record<string, CanUpdateSequencePropSource> =>
+			id === 'second' && status === 'no-from'
+				? {}
+				: {
+						from: from[
+							id === 'second' &&
+							(status === 'keyframed' || status === 'computed')
+								? status
+								: 'static'
+						],
+					};
+		expect(
+			getEditorSequenceMove({
+				layers: tracks,
 				sequences,
-				overrideIdsToNodePaths,
-			}).tracks,
-			overrideIdsToNodePaths,
-			propStatuses,
-			getProjectedEffects,
-			getMediaDurationInSeconds,
-		}),
-	).toBe(null);
+				sequenceNodePaths: nodePaths,
+				draggedNodePathInfo: first,
+				selectedItems: [
+					{type: 'sequence', nodePathInfo: first},
+					selectedType
+						? {type: selectedType, nodePathInfo: second, frame: 0}
+						: {type: 'sequence', nodePathInfo: second},
+				],
+				compositionDurationInFrames: 600,
+				getSourceStatus: ({sequence: {id}}) =>
+					id === 'second' && status === 'missing'
+						? null
+						: {props: getProps(id), effects: [], effectSchemas: null},
+				getMediaDurationInSeconds,
+			}),
+		).toEqual({
+			canMove: false,
+			reason,
+			nodePathInfo: selectedType ? first : second,
+		});
+
+		if (!selectedType && !nodePath) {
+			expect(
+				getEditorSequenceActions({
+					track: tracks.find((track) => track.sequence.id === 'second')!,
+					propStatuses: status === 'missing' ? null : getProps('second'),
+				}).canMove,
+			).toBe(false);
+		}
+	},
+);
+
+test('removes the prop at its default value', () => {
+	expect(
+		getSingleLayerMove(5).getResult({delta: -5, snapping: null}).propChanges,
+	).toEqual([
+		{
+			type: 'static',
+			nodePathInfo: makeNodePathInfo(['body', 0], []),
+			key: 'from',
+			value: 0,
+			defaultValue: 0,
+			schema: NoReactInternals.sequenceSchema,
+		},
+	]);
 });
 
-test('Timeline from drag removes the prop at the default value', () => {
-	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-	const [change] = getTimelineSequenceFromDragChanges({
-		targets: [
+test('a delta of 0 previews the current values and changes nothing', () => {
+	expect(getSingleLayerMove(5).getResult({delta: 0, snapping: null})).toEqual({
+		delta: 0,
+		snapFrame: null,
+		optimisticValues: [
 			{
-				parentPlaybackRate: 1,
-				minimumDeltaFrames: -100,
-				maximumDeltaFrames: Infinity,
-				initialTimelineStart: 8,
-				effectKeyframes: [],
-				fileName: nodePathInfo.sequenceSubscriptionKey.absolutePath,
-				initialFrom: 5,
-				nodePath: nodePathInfo.sequenceSubscriptionKey,
-				sequenceKeyframes: [],
+				nodePathInfo: makeNodePathInfo(['body', 0], []),
+				key: 'from',
+				value: {type: 'static', value: 5},
 			},
 		],
-		deltaFrames: -5,
-	});
-
-	expect(change).toEqual({
-		fileName: nodePathInfo.sequenceSubscriptionKey.absolutePath,
-		nodePath: nodePathInfo.sequenceSubscriptionKey,
-		fieldKey: 'from',
-		value: 0,
-		defaultValue: '0',
-		schema: NoReactInternals.sequenceSchema,
+		effectOptimisticValues: [],
+		propChanges: [],
+		keyframeChanges: [],
+		effectKeyframeChanges: [],
 	});
 });
 
@@ -819,34 +982,15 @@ test.each([
 	).toBe(child.from);
 	expect(scenario.expectedFrom).toBeGreaterThanOrEqual(limits.minimumFrom);
 	expect(scenario.expectedFrom).toBeLessThanOrEqual(limits.maximumFrom);
-	const targets = getTimelineSequenceFromDragTargets({
-		draggedNodePathInfo: nodePathInfo,
-		selectedItems: [],
+	const {propChanges} = getAllowedMove({
+		dragged: nodePathInfo,
 		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths,
-		}).tracks,
-		overrideIdsToNodePaths,
+		nodePaths: overrideIdsToNodePaths,
 		propStatuses,
-		getProjectedEffects,
-		getMediaDurationInSeconds,
-	});
-	expect(targets).not.toBeNull();
-	const deltaFrames = getTimelineSequenceFromDragDelta({
-		targets: targets!,
-		deltaFrames: scenario.deltaFrames,
-		timelineDurationInFrames: 600,
-		pxPerFrame: 10,
-		snappingEnabled: false,
-	});
-	const changes = getTimelineSequenceFromDragChanges({
-		targets: targets!,
-		deltaFrames,
-	});
-	expect(changes.map((c) => c.value)).toEqual([scenario.expectedFrom]);
+	}).getResult({delta: scenario.deltaFrames, snapping: null});
+	expect(propChanges.map(({value}) => value)).toEqual([scenario.expectedFrom]);
 	const movedTracks = calculate({
-		sequences: [parent, {...child, from: Number(changes[0].value)}],
+		sequences: [parent, {...child, from: Number(propChanges[0].value)}],
 		overrideIdsToNodePaths,
 	}).tracks;
 	expect(
@@ -928,41 +1072,26 @@ test.each([
 			};
 		}
 
-		const targets = getTimelineSequenceFromDragTargets({
-			draggedNodePathInfo: nodePathInfo,
-			selectedItems: [],
+		const move = getAllowedMove({
+			dragged: nodePathInfo,
 			sequences,
-			tracks: calculate({
-				sequences,
-				overrideIdsToNodePaths,
-			}).tracks,
-			overrideIdsToNodePaths,
+			nodePaths: overrideIdsToNodePaths,
 			propStatuses,
-			getProjectedEffects,
-			getMediaDurationInSeconds,
 		});
-		expect(targets).not.toBeNull();
 		for (const [requestedDelta, expectedFrom] of [
 			[-1000, 80],
 			[1000, media ? 126 : 120],
 		]) {
-			const deltaFrames = getTimelineSequenceFromDragDelta({
-				targets: targets!,
-				deltaFrames: requestedDelta,
-				timelineDurationInFrames: 600,
-				pxPerFrame: 10,
-				snappingEnabled: false,
+			const {propChanges} = move.getResult({
+				delta: requestedDelta,
+				snapping: null,
 			});
-			const changes = getTimelineSequenceFromDragChanges({
-				targets: targets!,
-				deltaFrames,
-			});
-			expect(changes.map((c) => c.value)).toEqual([expectedFrom]);
+			expect(propChanges.map(({value}) => value)).toEqual([expectedFrom]);
 			const movedTracks = calculate({
 				sequences: [
 					parent,
 					previous,
-					{...child, from: Number(changes[0].value)},
+					{...child, from: Number(propChanges[0].value)},
 					next,
 				],
 				overrideIdsToNodePaths,

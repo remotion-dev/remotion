@@ -1,3 +1,4 @@
+import type {getEditorSequenceMove} from '@remotion/sdk';
 import {
 	Internals,
 	type PropStatuses,
@@ -240,4 +241,40 @@ export const getProjectedEffects = ({
 		effects,
 		propStatuses: projectEffectPropStatuses(propStatuses, nodePath),
 	};
+};
+
+export const getSequenceMoveSourceStatus = ({
+	nodePathInfo,
+	sequence,
+	isNested,
+	propStatuses: sourceStatuses,
+}: Omit<
+	Parameters<Parameters<typeof getEditorSequenceMove>[0]['getSourceStatus']>[0],
+	'keys'
+> & {
+	readonly propStatuses: PropStatuses;
+}): ReturnType<
+	Parameters<typeof getEditorSequenceMove>[0]['getSourceStatus']
+> => {
+	const nodePath = nodePathInfo.sequenceSubscriptionKey;
+	const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
+	// The projection can keep an older status while the source is loading.
+	// Only the keyframes of nested layers may use it.
+	if (!isNested && !sourceStatuses[key]?.canUpdate) {
+		return null;
+	}
+
+	const {effects, propStatuses} = getProjectedEffects({
+		nodePath,
+		sequence,
+		propStatuses: sourceStatuses,
+	});
+	const status = propStatuses[key];
+	return status?.canUpdate
+		? {
+				props: status.props,
+				effects: status.effects,
+				effectSchemas: effects.map(({definition}) => definition.schema),
+			}
+		: null;
 };

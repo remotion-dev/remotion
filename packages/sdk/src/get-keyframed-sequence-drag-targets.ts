@@ -47,10 +47,10 @@ export const getKeyframedSequenceDragTargets = ({
 }: {
 	readonly nodePath: SequencePropsSubscriptionKey;
 	readonly sequence: TSequence;
-	readonly sequences: TSequence[];
+	readonly sequences: readonly TSequence[];
 	// The index in this list is the `effectIndex` in `propStatuses`.
 	readonly effects: readonly {
-		readonly definition: TSequence['effects'][number];
+		readonly definition: {readonly schema: InteractivitySchema};
 	}[];
 	readonly propStatuses: PropStatuses;
 	readonly isDescendant: boolean;
