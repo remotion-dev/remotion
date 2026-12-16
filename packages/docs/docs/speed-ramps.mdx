@@ -6,11 +6,9 @@ crumb: 'Video and Audio'
 
 # Speed ramps<AvailableFrom v="4.0.551" />
 
-A speed ramp changes playback speed over time. Pass a function to [`playbackRate`](/docs/sequence#playbackrate) that returns the speed at each local frame.
+You can change the speed of an item over time by passing a function to the [`playbackRate`](/docs/timing#playbackrate-change-speed-of-an-item) prop.
 
-## Slow down and speed up
-
-This shot starts at regular speed, slows to a quarter speed at frame 30 and returns to regular speed at frame 60. [`preservePitch`](/docs/media/video#preservepitch) keeps the audio at its original pitch throughout the shot.
+All components which support [timing props](/docs/timing) support changing the playback rate over time, for example [`<Video>`](/docs/media/video).
 
 ```tsx twoslash title="SlowMotion.tsx"
 import {Video} from '@remotion/media';
@@ -30,85 +28,22 @@ export const SlowMotion = () => (
 );
 ```
 
-Use the frame `f` passed to the callback. Reading [`useCurrentFrame()`](/docs/use-current-frame) in the parent and passing a different number on every frame throws an error. Each speed must be finite and greater than zero.
+Remotion needs to be able to evaluate the playback rate not just for the current frame, but also for all of the frames that came before it.
 
-## Which frame is shown?
+Therefore, don't use [`useCurrentFrame()`](/docs/use-current-frame) but read the frame `f` passed to the callback instead.
 
-The callback returns how far to advance from one frame to the next. Remotion adds up the speeds at all preceding frames and keeps fractional positions. For example, with `playbackRate={(f) => (f < 2 ? 0.5 : 2)}` and `trimBefore={10}`, the first five frames are as follows.
+## Loop behavior
 
-| Local frame | Speed | Source frame |
-| ----------- | ----- | ------------ |
-| 0           | 0.5×  | 10           |
-| 1           | 0.5×  | 10.5         |
-| 2           | 2×    | 11           |
-| 3           | 2×    | 13           |
-| 4           | 2×    | 15           |
-
-[`durationInFrames`](/docs/sequence#durationinframes) selects a length in the source. In this example, a range of five source frames ends at local frame 4, so the clip occupies four frames in its parent.
-
-Seeking to a frame produces the same position as playing from the start. Keep the callback pure.
-
-## Reuse calculations on long clips
-
-Remotion caches the accumulated speeds for each callback. Recreating the function on every render makes Remotion recalculate the preceding speeds. Define a fixed ramp [outside the component](/docs/videos/accelerated-video). If the ramp depends on props, wrap it in `useCallback()` and list those props as dependencies.
-
-```tsx twoslash title="LongShot.tsx"
-import {Video} from '@remotion/media';
-import {useCallback} from 'react';
-import {interpolate, staticFile} from 'remotion';
-
-export const LongShot = ({endSpeed}: {endSpeed: number}) => {
-  const speed = useCallback(
-    (frame: number) =>
-      interpolate(frame, [0, 300], [1, endSpeed], {
-        extrapolateRight: 'clamp',
-      }),
-    [endSpeed],
-  );
-
-  return <Video src={staticFile('skate.mp4')} playbackRate={speed} />;
-};
-```
-
-## Change the speed of an animation
-
-You can use a speed ramp on [`<Sequence>`](/docs/sequence) and components that accept the [timing props](/docs/timing). Nested animations and media from [`@remotion/media`](/docs/media) read the retimed frame.
-
-```tsx twoslash title="Counter.tsx"
-import {interpolate, Sequence, useCurrentFrame} from 'remotion';
-
-const Counter = () => <div>{useCurrentFrame().toFixed(1)}</div>;
-
-export const Scene = () => (
-  <Sequence
-    from={30}
-    playbackRate={(f) =>
-      interpolate(f, [0, 60], [0.5, 2], {extrapolateRight: 'clamp'})
-    }
-  >
-    <Counter />
-  </Sequence>
-);
-```
-
-At composition frame 30, the counter shows `0.0`. One frame later it shows `0.5`. Animations you calculate outside the sequence still follow the parent clock.
-
-## Loop a ramp
-
-With [`loop`](/docs/timing#loop-repeat-an-item) enabled, the source repeats. Set `loopBehavior` to control the frame passed to the `playbackRate` callback.
+Set `loopBehavior` to control how the playback rate behaves when [`loop`](/docs/timing#loop-repeat-an-item) is set:
 
 - `"repeat"` restarts the callback at frame 0 on each pass. This is the default behavior.
 - `"extend"` keeps the callback frame increasing across passes.
 
-On [`<Video>`](/docs/media/video) and [`<Audio>`](/docs/media/audio), speed, pitch and volume follow the same local clock. A source trim changes which part plays and leaves the first callback frame at 0.
-
-The `loopVolumeCurveBehavior` prop originally affected only `volume`. It now works as an alias for `loopBehavior` and applies to all three callbacks.
-
-A loop can restart between two output frames. If the next output frame lands at local frame `0.5`, the pitch and volume callbacks receive `0.5`. The speed returned at local frame `0` stays in effect until frame `1`. Use `preservePitch` to compensate for that speed automatically.
-
 ## Change pitch independently
 
-By default, doubling the speed doubles the pitch. Pass `preservePitch` to cancel this effect, including speed changes inherited from a parent sequence. You can still animate [`toneFrequency`](/docs/audio/pitch) to control the pitch separately.
+By default, doubling the speed doubles the pitch. Pass `preservePitch` to cancel this effect.
+
+You can also pass [`toneFrequency`](/docs/audio/pitch) to change the pitch, and it will be combined with `preservePitch`.
 
 ```tsx twoslash title="RisingPitch.tsx"
 import {Audio} from '@remotion/media';
@@ -128,14 +63,12 @@ export const RisingPitch = () => (
 );
 ```
 
-At frame 90, the audio plays at half speed with a pitch 50% above the original. The pitch multiplier must be between `0.01` and `2`. Changing it leaves the source position unchanged.
-
 ## Edit in the Studio
 
-Add keyframes to Playback rate or Pitch in the [Studio](/docs/studio). The Studio writes a callback using [`interpolate()`](/docs/interpolate) to your source. To edit keyframes in the Studio, write the callback inline as `playbackRate={(f) => interpolate(...)}`. Edit named callbacks in code.
+You can set keyframes for the playback rate in the Studio.
 
 ## Compatibility
 
-Speed and pitch callbacks on [`@remotion/media`](/docs/media) work in preview, [server-side rendering](/docs/ssr) and [client-side rendering](/docs/client-side-rendering). They require media the browser can decode directly.
+[`<Html5Video>`](/docs/html5-video), [`<Html5Audio>`](/docs/html5-audio) and [`<OffthreadVideo>`](/docs/offthreadvideo) don't support changing the playback rate over time.
 
-[`<Html5Video>`](/docs/html5-video), [`<Html5Audio>`](/docs/html5-audio) and [`<OffthreadVideo>`](/docs/offthreadvideo) accept only constant speeds and pitches. Placing one inside a sequence with a speed ramp throws an error. Use [`<Video>`](/docs/media/video) or [`<Audio>`](/docs/media/audio) from `@remotion/media` instead.
+Use the more modern [`<Video>`](/docs/media/video) or [`<Audio>`](/docs/media/audio) tags from `@remotion/media` instead.
