@@ -9,7 +9,7 @@ import {AcceleratedVideoExample} from '../../components/AcceleratedVideoPlayerEx
 
 # Change the speed of a video over time<AvailableFrom v="4.0.551" />
 
-To create a [speed ramp](/docs/speed-ramps), pass a callback to [`playbackRate`](/docs/media/video#playbackrate) on [`<Video>`](/docs/media/video) from [`@remotion/media`](/docs/media). This example accelerates from half speed to three times the original speed over four seconds at 30 fps.
+Pass a callback to [`playbackRate`](/docs/media/video#playbackrate) on [`<Video>`](/docs/media/video) from [`@remotion/media`](/docs/media) to change the speed of a video over time.
 
 ```tsx twoslash title="AcceleratedVideo.tsx"
 import {Video} from '@remotion/media';
@@ -18,8 +18,8 @@ import {interpolate} from 'remotion';
 export const AcceleratedVideo = () => (
   <Video
     src="https://remotion.media/BigBuckBunny.mp4"
-    playbackRate={(frame) =>
-      interpolate(frame, [0, 120], [0.5, 3], {
+    playbackRate={(f) =>
+      interpolate(f, [0, 120], [0.5, 3], {
         extrapolateLeft: 'clamp',
         extrapolateRight: 'clamp',
       })
@@ -31,7 +31,9 @@ export const AcceleratedVideo = () => (
 
 <AcceleratedVideoExample />
 
-[`interpolate()`](/docs/interpolate) uses the video's local frame. The speed stays at `3` after frame 120. Remove [`preservePitch`](/docs/media/video#preservepitch) to let the pitch rise as the video speeds up.
+[`interpolate()`](/docs/interpolate) uses the video's local frame. The speed stays at `3` after frame 120.
+
+Use the [`preservePitch`](/docs/media/video#preservepitch) prop to avoid the pitch getting higher over time.
 
 ## See also
 
