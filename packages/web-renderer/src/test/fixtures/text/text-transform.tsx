@@ -63,13 +63,16 @@ const CaptionCases = () => (
 		<div lang="tr" style={{textTransform: 'lowercase'}}>
 			İSTANBUL IĞDIR
 		</div>
+		<div lang="en" style={{textTransform: 'capitalize'}}>
+			news<span>letter</span> today
+		</div>
 	</AbsoluteFill>
 );
 export const captionCases = {
 	component: CaptionCases,
 	id: 'caption-cases',
 	width: 360,
-	height: 192,
+	height: 240,
 	fps: 30,
 	durationInFrames: 1,
 } as const;
