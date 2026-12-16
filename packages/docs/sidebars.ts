@@ -1210,10 +1210,10 @@ const sidebars: SidebarsConfig = {
 		},
 		{
 			type: 'category',
-			label: 'Markup',
+			label: 'Programmatic use',
 			link: {type: 'doc', id: 'create-videos-with-code'},
 			items: [
-				'idea',
+				'basics',
 				'compositions',
 				'components',
 				'timing',
