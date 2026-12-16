@@ -1342,8 +1342,8 @@ const sidebars: SidebarsConfig = {
 			link: {type: 'doc', id: 'transitioning'},
 			items: [
 				{type: 'link', label: 'List of transitions', href: '/transitions'},
-				'transitions/presentations/custom',
 				'transitions/audio-transitions',
+				'transitions/presentations/custom',
 				'transitions/presentations/custom-html-in-canvas',
 				'transitions/timings/custom',
 			],
