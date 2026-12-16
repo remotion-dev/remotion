@@ -7,6 +7,19 @@ import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasPreserve3dParent} from './isolation';
 import {parseUrlFunction} from './mask-image';
 
+// Snap the edges together. Drawing a text mask back at a fractional
+// origin resamples the glyphs and shifts the gradient underneath them.
+const snapTextBox = (rect: DOMRect) => {
+	const left = Math.round(rect.left);
+	const top = Math.round(rect.top);
+	return new DOMRect(
+		left,
+		top,
+		Math.round(rect.right) - left,
+		Math.round(rect.bottom) - top,
+	);
+};
+
 export const drawBackground = async ({
 	blurred,
 	hasCssTransform,
@@ -61,8 +74,10 @@ export const drawBackground = async ({
 		},
 	};
 
+	const clipText = backgroundClip.includes('text');
+	const backgroundBox = clipText ? snapTextBox(rect) : rect;
 	const boundingRect = getBoxBasedOnBackgroundClip(
-		rect,
+		backgroundBox,
 		computedStyle,
 		backgroundClip,
 	);
@@ -71,7 +86,7 @@ export const drawBackground = async ({
 		return;
 	}
 
-	if (backgroundClip.includes('text')) {
+	if (clipText) {
 		offsetLeft = boundingRect.left;
 		offsetTop = boundingRect.top;
 		const originalBackgroundClip = element.style.backgroundClip;
@@ -103,7 +118,7 @@ export const drawBackground = async ({
 	}
 
 	const positioningArea = getBoxBasedOnBackgroundClip(
-		rect,
+		backgroundBox,
 		computedStyle,
 		computedStyle.backgroundOrigin,
 	);
