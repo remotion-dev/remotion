@@ -162,13 +162,15 @@ const measureMotionPath = (
 	element: HTMLElement | SVGElement,
 	path: string,
 	matrix: DOMMatrix,
+	pathOverride: KeyframeEffect | null,
 ) => {
 	const {style} = element;
 	const transform = style.getPropertyValue('transform');
 	try {
 		style.setProperty('transform', 'scale(0)', 'important');
 		const origin = element.getBoundingClientRect();
-		style.setProperty('offset-path', path, 'important');
+		if (pathOverride) pathOverride.target = null;
+		else style.setProperty('offset-path', path, 'important');
 		const pivot = element.getBoundingClientRect();
 		matrix.translateSelf(pivot.left - origin.left, pivot.top - origin.top);
 		const angle = getComputedStyle(element).offsetRotate;
@@ -184,7 +186,8 @@ const measureMotionPath = (
 		matrix.rotateFromVectorSelf(end.left - pivot.left, end.top - pivot.top);
 	} finally {
 		style.setProperty('transform', transform, 'important');
-		style.setProperty('offset-path', 'none', 'important');
+		if (pathOverride) pathOverride.target = element;
+		else style.setProperty('offset-path', 'none', 'important');
 	}
 };
 
@@ -611,7 +614,32 @@ export const calculateTransforms = ({
 					? DOMMatrix.fromMatrix(transformStyle.matrix)
 					: makeDOMMatrix(toParse);
 
-			const resetTransforms = makeTransformResetter(parent, motionPath);
+			// Mixed priorities can leave both the pending offset shorthand and
+			// its path unserializable. Mask the path without editing that declaration.
+			let pathOverride: KeyframeEffect | null = null;
+			if (
+				motionPath &&
+				!parent.style.getPropertyValue('offset-path') &&
+				!parent.style.getPropertyValue('offset') &&
+				Array.from(parent.style).includes('offset-path')
+			) {
+				pathOverride = new KeyframeEffect(
+					parent,
+					[{offsetPath: 'none'}, {offsetPath: 'none'}],
+					{duration: 1, fill: 'both'},
+				);
+				const animation = new Animation(
+					pathOverride,
+					parent.ownerDocument.timeline,
+				);
+				animation.currentTime = 0;
+				toReset.push(() => animation.cancel());
+			}
+
+			const resetTransforms = makeTransformResetter(
+				parent,
+				motionPath && !pathOverride,
+			);
 			const {scale, rotate} = transformStyle;
 			const additionalMatrices: DOMMatrix[] = [];
 
@@ -642,7 +670,12 @@ export const calculateTransforms = ({
 				const target = parent;
 				pathMeasurements ??= [];
 				pathMeasurements.push(() =>
-					measureMotionPath(target, transformStyle.offsetPath, motion),
+					measureMotionPath(
+						target,
+						transformStyle.offsetPath,
+						motion,
+						pathOverride,
+					),
 				);
 				additionalMatrices.push(motion);
 			}
