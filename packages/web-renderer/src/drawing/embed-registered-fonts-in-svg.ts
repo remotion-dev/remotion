@@ -410,6 +410,7 @@ const getCachedCssFontFaces = (document: Document) => {
 export const getEmbeddedFontStyleForSvg = (
 	svg: SVGSVGElement,
 	textSources: Iterable<SVGElement | HTMLElement> | null,
+	onMissingFont?: () => void,
 ): EmbeddedFontStyle | null => {
 	const textElements = new Set<Element>();
 	for (const source of textSources ?? [svg]) {
@@ -455,6 +456,7 @@ export const getEmbeddedFontStyleForSvg = (
 		)) {
 			if (!availableFamilies.has(normalizedFamily)) continue;
 			const familyFonts = getFamilyFonts(normalizedFamily);
+			if (familyFonts.length === 0) onMissingFont?.();
 			const matchingFonts = familyFonts.filter((font) =>
 				descriptorsMatch(font, computedStyle),
 			);

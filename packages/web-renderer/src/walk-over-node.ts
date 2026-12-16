@@ -3,7 +3,7 @@ import type {TransformStyleCache} from './drawing/calculate-transforms';
 import {drawDomElement} from './drawing/draw-dom-element';
 import type {ProcessNodeReturnValue} from './drawing/process-node';
 import {processNode} from './drawing/process-node';
-import {drawVerticalText} from './drawing/text/draw-vertical-text';
+import {drawTextWithSvg} from './drawing/text/draw-text-with-svg';
 import {handleTextNode} from './drawing/text/handle-text-node';
 import type {InternalState} from './internal-state';
 
@@ -62,7 +62,9 @@ export const walkOverNode = async ({
 			...options,
 			drawContent: async (args) => {
 				if (
-					args.computedStyle.writingMode !== 'horizontal-tb' &&
+					(args.computedStyle.writingMode !== 'horizontal-tb' ||
+						(args.computedStyle.textDecorationLine.includes('underline') &&
+							args.computedStyle.textDecorationSkipInk !== 'none')) &&
 					args.computedStyle.backgroundClip !== 'text' &&
 					!node.matches('canvas,video,audio,iframe,object,select,textarea') &&
 					(['block', 'inline-block', 'flow-root'].includes(
@@ -73,7 +75,7 @@ export const walkOverNode = async ({
 								(child) => getComputedStyle(child).display === 'none',
 							)))
 				) {
-					paintedText = await drawVerticalText({
+					paintedText = await drawTextWithSvg({
 						block: node,
 						parentRect,
 						contextToDraw: args.contextToDraw,
