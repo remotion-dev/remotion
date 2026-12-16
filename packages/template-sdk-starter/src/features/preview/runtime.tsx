@@ -20,16 +20,17 @@ import React, { useCallback, useEffect, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { Internals } from "remotion";
 import { isEditorShortcut } from "../shortcuts/shortcuts";
-import type {
-  EditorMessage,
-  MessageHub,
-  PreviewComposition,
-  PreviewCompositionSelection,
-  PreviewKeyEvent,
-  PreviewMessage,
-  PreviewOptions,
-  PreviewPropStatuses,
-  PreviewRequest,
+import {
+  getPreviewPropStatusesKey,
+  type EditorMessage,
+  type MessageHub,
+  type PreviewComposition,
+  type PreviewCompositionSelection,
+  type PreviewKeyEvent,
+  type PreviewMessage,
+  type PreviewOptions,
+  type PreviewPropStatuses,
+  type PreviewRequest,
 } from "./bridge";
 import { createSourceVersionTracker } from "./source-versions";
 
@@ -343,11 +344,7 @@ export const startPreview = (hub: MessageHub) => {
         send({ type: "change-committed", changes: [...changes] })
       }
       getSequencePropStatuses={(nodePathInfo) =>
-        propStatuses[
-          Internals.makeSequencePropsSubscriptionKey(
-            nodePathInfo.sequenceSubscriptionKey,
-          )
-        ] ?? null
+        propStatuses[getPreviewPropStatusesKey(nodePathInfo)] ?? null
       }
     />,
   );

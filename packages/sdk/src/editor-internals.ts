@@ -1,6 +1,5 @@
 // Shared with Remotion Studio through EditorInternals on the package root.
 export {getSelectedOutlineActiveSchema} from './active-schema';
-export {editorTranslateFieldKey} from './layer-move';
 export {
 	collectReactCommit,
 	installReactCommitObserver,

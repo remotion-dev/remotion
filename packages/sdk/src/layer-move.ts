@@ -26,7 +26,7 @@ import {
 	serializeEditorTranslate,
 } from './translate-value';
 
-export const editorTranslateFieldKey = 'style.translate';
+const editorTranslateFieldKey = 'style.translate';
 
 /** Why a layer cannot be moved. The application writes the text. */
 export type EditorLayerMoveReason =
