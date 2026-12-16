@@ -64,8 +64,11 @@ export const prepareFittedCanvases = (
 	const bounds = new Map<Element, DOMRect>();
 	const gridTracks = new Map<Element, string>();
 	const outer = element.closest('canvas');
+	const positioned: Animation[] = [];
 	const retained = new Map<HTMLCanvasElement, () => void>();
 	const restore = () => {
+		for (const animation of positioned) animation.cancel();
+		positioned.length = 0;
 		for (const reset of retained.values()) reset();
 		retained.clear();
 		for (const [proxy, source] of originals) {
@@ -107,7 +110,7 @@ export const prepareFittedCanvases = (
 			// CSS zoom affects the painted size outside the transform matrix.
 			const outputScale = scale * (video ? (source.currentCSSZoom ?? 1) : 1);
 			if (
-				(objectFit === 'fill' && !video) ||
+				(objectFit === 'fill' && !video && style.translate !== 'none') ||
 				// Intrinsic-size video still shrinks when the effective scale is below 1.
 				(objectFit === 'none' && (!video || outputScale >= 1)) ||
 				style.display === 'none'
@@ -160,7 +163,13 @@ export const prepareFittedCanvases = (
 			// drawElementImage may sample a reduced video directly without
 			// the filtering used by normal page paint, even on integer edges.
 			const reduceVideo = video && (densityX > scaleX || densityY > scaleY);
-			if ((mode === 'video' || objectFit === 'fill') && !reduceVideo) continue;
+			if (mode === 'video' && !reduceVideo) continue;
+			const positionOnly = objectFit === 'fill' && !reduceVideo;
+			if (
+				positionOnly &&
+				(style.translate !== 'none' || (left === 0 && top === 0))
+			)
+				continue;
 			// A clone loses Web Animations, including paused effects. Leave the
 			// aligned canvas in place or let the DOM composer handle the crop.
 			const animatedVideo = reduceVideo && source.getAnimations().length > 0;
@@ -191,6 +200,19 @@ export const prepareFittedCanvases = (
 							'Fitting an in-flow canvas could change paint order',
 						);
 				}
+			}
+
+			// Chrome 158/159 may paint a fill canvas at the origin. Keep the
+			// original bitmap and avoid changing CSS selectors such as [style].
+			if (positionOnly) {
+				const animation = source.animate(
+					{translate: ['0px', '0px']},
+					{duration: Infinity},
+				);
+				positioned.push(animation);
+				if (style.translate !== '0px')
+					throw new Error('Cannot position a fill canvas for capture');
+				continue;
 			}
 
 			// A context can exist even if Chromium silently fails to allocate its pixels.

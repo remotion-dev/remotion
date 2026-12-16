@@ -29,6 +29,7 @@ import {
 	htmlInCanvasResizeFrames,
 } from './fixtures/html-in-canvas-resize';
 import {
+	offsetCanvas,
 	portraitCanvasFit,
 	reducedVideoCanvas,
 } from './fixtures/object-position';
@@ -1115,7 +1116,7 @@ test.for([
 );
 
 test.for(
-	[portraitCanvasFit, reducedVideoCanvas].flatMap((composition) =>
+	[offsetCanvas, portraitCanvasFit, reducedVideoCanvas].flatMap((composition) =>
 		Array.from({length: composition.durationInFrames}, (_, frame) => ({
 			composition,
 			frame,
@@ -1126,7 +1127,7 @@ test.for(
 	async ({composition, frame}, t) => {
 		if (
 			!supportsNativeHtmlInCanvas() ||
-			(composition === portraitCanvasFit &&
+			((composition === portraitCanvasFit || composition === offsetCanvas) &&
 				!/Chrom(?:e|ium)\/15[89]\./.test(navigator.userAgent))
 		) {
 			t.skip();
@@ -1996,3 +1997,25 @@ test.runIf(HtmlInCanvas.isNestingSupported())(
 		}
 	},
 );
+
+test('corrects a fill canvas without matching inline style selectors or replacing its bitmap', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:absolute;inset:0';
+	const source = document.createElement('canvas');
+	const rules = document.createElement('style');
+	rules.textContent =
+		'.offset-fill {position:absolute;left:17px;top:17px} .offset-fill[style]{visibility:hidden}';
+	source.className = 'offset-fill';
+	root.append(rules, source);
+	document.body.append(root);
+	t.onTestFinished(() => root.remove());
+	{
+		using _capture = prepareFittedCanvases(root, 1, 'all');
+		expect(root.lastChild).toBe(source);
+		expect(getComputedStyle(source).visibility).toBe('visible');
+		expect(getComputedStyle(source).translate).toBe('0px');
+	}
+
+	expect(source.hasAttribute('style')).toBe(false);
+	expect(source.getAnimations()).toHaveLength(0);
+});
