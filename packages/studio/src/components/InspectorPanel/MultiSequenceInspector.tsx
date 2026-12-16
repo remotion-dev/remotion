@@ -1,10 +1,10 @@
+import {EditorInternals} from '@remotion/sdk';
 import {stringifySequenceExpandedRowKey} from '@remotion/studio-shared';
 import React, {useCallback, useContext, useMemo} from 'react';
 import {Internals} from 'remotion';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {LIGHT_TEXT} from '../../helpers/colors';
-import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
 import {
 	getFieldsToShow,
@@ -42,6 +42,8 @@ import {
 import {SequencePrecomposeAction} from './SequencePrecomposeAction';
 import {sequenceHeaderDivider} from './styles';
 
+const {createTrackLookupForNodePathInfo} = EditorInternals;
+
 const selectionCountStyle: React.CSSProperties = {
 	color: LIGHT_TEXT,
 	fontFamily: 'sans-serif',
@@ -71,44 +73,23 @@ export const MultiSequenceInspector: React.FC<{
 	const {getDragOverrides} = useContext(
 		Internals.VisualModeDragOverridesContext,
 	);
-	const tracksBySource = useMemo(() => {
+	const findTrack = useMemo(() => {
 		const {tracks} = calculateTimeline({
 			sequences,
 			overrideIdsToNodePaths: overrideIdToNodePathMappings,
 		});
-		const bySource = new Map<string, Map<number, EditorLayer>>();
-		for (const track of tracks) {
-			if (track.nodePathInfo === null) {
-				continue;
-			}
-
-			const key = stringifySequenceExpandedRowKey(
-				track.nodePathInfo.sequenceSubscriptionKey,
-			);
-			const instances = bySource.get(key) ?? new Map<number, EditorLayer>();
-			// Match the first track for this source and rendered instance.
-			if (!instances.has(track.nodePathInfo.index)) {
-				instances.set(track.nodePathInfo.index, track);
-			}
-
-			bySource.set(key, instances);
-		}
-
-		return bySource;
+		return createTrackLookupForNodePathInfo(tracks);
 	}, [calculateTimeline, overrideIdToNodePathMappings, sequences]);
 	const selectedTracks = useMemo(
 		() =>
-			selections.map(({nodePathInfo}) => {
-				const key = stringifySequenceExpandedRowKey(
+			selections.map(({nodePathInfo}) => ({
+				key: stringifySequenceExpandedRowKey(
 					nodePathInfo.sequenceSubscriptionKey,
-				);
-				return {
-					key,
-					nodePathInfo,
-					track: tracksBySource.get(key)?.get(nodePathInfo.index),
-				};
-			}),
-		[selections, tracksBySource],
+				),
+				nodePathInfo,
+				track: findTrack(nodePathInfo),
+			})),
+		[findTrack, selections],
 	);
 	const targets = useMemo(() => {
 		const result: MultiSequenceTarget[] = [];

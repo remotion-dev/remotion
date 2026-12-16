@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import type {StudioKeyboardShortcutAction} from '@remotion/studio-shared';
 import type React from 'react';
 import {useCallback, useContext, useEffect} from 'react';
@@ -9,7 +10,6 @@ import {getPreviewFileType} from '../helpers/get-preview-file-type';
 import {pickColor} from '../helpers/pick-color';
 import {getStudioAskAIEnabled} from '../helpers/studio-runtime-config';
 import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
-import {timelineNodePathInfoToKey} from '../helpers/timeline-node-path-key';
 import {useKeybinding} from '../helpers/use-keybinding';
 import {CheckerboardContext} from '../state/checkerboard';
 import {EditorShowGuidesContext} from '../state/editor-guides';
@@ -30,6 +30,8 @@ import {
 	getTimelineSequenceSelectionKey,
 	useCurrentTimelineSelectionStateAsRef,
 } from './Timeline/TimelineSelection';
+
+const {findTrackForNodePathInfo} = EditorInternals;
 
 const sequencePropShortcuts = [
 	{action: 'selectTranslateProp', fieldKey: 'style.translate'},
@@ -159,12 +161,10 @@ export const GlobalKeybindings: React.FC = () => {
 				sequences: sequencesRef.current,
 				overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
 			});
-			const track = timeline.find(
-				(candidate) =>
-					candidate.nodePathInfo !== null &&
-					timelineNodePathInfoToKey(candidate.nodePathInfo) ===
-						selectedTrackKey,
-			);
+			const track = findTrackForNodePathInfo({
+				tracks: timeline,
+				nodePathInfo: selection.nodePathInfo,
+			});
 
 			if (!track?.sequence.controls) {
 				return false;
