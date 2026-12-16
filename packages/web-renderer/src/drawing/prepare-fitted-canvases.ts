@@ -299,7 +299,14 @@ export const prepareFittedCanvases = (
 
 		// Finish all measurements before changing the live layout.
 		for (const container of flexContainers) {
-			for (const child of Array.from(container.children)) {
+			// Boxless wrappers contribute their children directly to flex layout.
+			const items = Array.from(container.children);
+			for (const child of items) {
+				if (getComputedStyle(child).display === 'contents') {
+					for (const nested of child.children) items.push(nested);
+					continue;
+				}
+
 				bounds.set(child, child.getBoundingClientRect());
 			}
 		}

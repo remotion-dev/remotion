@@ -1180,22 +1180,31 @@ const makeVideoRow = () => {
 	return {row, video};
 };
 
-test('video fitting falls back before redistributing fractional flex growth', (t) => {
-	const {row, video} = makeVideoRow();
-	t.onTestFinished(() => row.remove());
-	row.style.display = 'flex';
-	const sibling = document.createElement('div');
-	row.append(sibling);
-	for (const item of [video, sibling])
-		item.style.cssText =
-			'width:100px;min-width:0;height:75px;flex:0.25 1 100px';
-	expect(sibling.getBoundingClientRect().width).toBe(150);
-	expect(() => prepareFittedCanvases(row, 1, 'video')).toThrow(
-		'Fitting a canvas changed the capture layout',
-	);
-	expect(row.firstChild).toBe(video);
-	expect(sibling.getBoundingClientRect().width).toBe(150);
-});
+for (const depth of [0, 1, 2])
+	test(`video fitting preserves fractional flex growth through ${depth} display contents wrappers`, (t) => {
+		const {row, video} = makeVideoRow();
+		t.onTestFinished(() => row.remove());
+		row.style.display = 'flex';
+		const sibling = document.createElement('div');
+		let parent = row;
+		for (let level = 0; level < depth; level++) {
+			const wrapper = document.createElement('div');
+			wrapper.style.display = 'contents';
+			parent.append(wrapper);
+			parent = wrapper;
+		}
+
+		parent.append(sibling);
+		for (const item of [video, sibling])
+			item.style.cssText =
+				'width:100px;min-width:0;height:75px;flex:0.25 1 100px';
+		expect(sibling.getBoundingClientRect().width).toBe(150);
+		expect(() => prepareFittedCanvases(row, 1, 'video')).toThrow(
+			'Fitting a canvas changed the capture layout',
+		);
+		expect(row.firstChild).toBe(video);
+		expect(sibling.getBoundingClientRect().width).toBe(150);
+	});
 
 test('video fitting positions a retained off-origin animated canvas and restores its style', (t) => {
 	const {row, video} = makeVideoRow();
