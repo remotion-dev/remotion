@@ -1,4 +1,5 @@
-import {expect, test} from 'vitest';
+import {NoReactInternals} from 'remotion/no-react';
+import {expect, test, vi} from 'vitest';
 import {drawTextWithSvg} from '../drawing/text/draw-text-with-svg';
 import {verticalTextFontReady} from './fixtures/vertical-caption';
 
@@ -50,5 +51,66 @@ test('keeps a document-only bold face when the regular face can be embedded', as
 		expect(await paint(root, block)).toBe(false);
 	} finally {
 		document.fonts.delete(face);
+	}
+});
+
+test('requires coverage for every character in a mixed-script run', async () => {
+	await verticalTextFontReady;
+	const family = 'Vertical uppercase subset';
+	const face = await new FontFace(
+		family,
+		'url(' +
+			new URL('../../../example/public/Roboto-Medium.ttf', import.meta.url)
+				.href +
+			')',
+		{unicodeRange: 'U+0400-04FF'},
+	).load();
+	document.fonts.add(face);
+	try {
+		const root = document.createElement('div');
+		const block = document.createElement('div');
+		block.style.fontFamily = family;
+		block.style.textDecoration = 'underline';
+		block.textContent = 'HELLOПривет';
+		root.append(block);
+		expect(await paint(root, block)).toBe(false);
+	} finally {
+		document.fonts.delete(face);
+	}
+});
+
+test('keeps live text if only one of two selected fonts can be embedded', async () => {
+	await verticalTextFontReady;
+	const url =
+		new URL('../../../example/public/Roboto-Medium.ttf', import.meta.url).href +
+		'?caption-partial';
+	const style = document.createElement('style');
+	style.textContent =
+		'@font-face {font-family: CaptionPartial;src:url("' + url + '")}';
+	document.head.append(style);
+	try {
+		await document.fonts.load('16px CaptionPartial');
+		const root = document.createElement('div');
+		const block = document.createElement('div');
+		block.style.fontFamily = 'Vertical coverage Bangers';
+		block.style.textDecoration = 'underline';
+		block.textContent = 'First';
+		const span = document.createElement('span');
+		span.style.fontFamily = 'CaptionPartial';
+		span.textContent = 'Second';
+		block.append(span);
+		root.append(block);
+		const fetch = vi
+			.spyOn(NoReactInternals, 'fetchFontData')
+			.mockRejectedValue(new Error('controlled embedding failure'));
+		try {
+			const painted = await paint(root, block);
+			expect(fetch).toHaveBeenCalledWith(url);
+			expect(painted).toBe(false);
+		} finally {
+			fetch.mockRestore();
+		}
+	} finally {
+		style.remove();
 	}
 });
