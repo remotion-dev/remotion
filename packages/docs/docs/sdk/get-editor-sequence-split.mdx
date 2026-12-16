@@ -27,7 +27,7 @@ export const splitLayer = (project: CodemodProject, track: EditorLayer, playhead
     return null;
   }
 
-  const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
+  const {absolutePath, nodePath, sequenceKeys} = track.nodePathInfo.sequenceSubscriptionKey;
   const node = {filePath: absolutePath, nodePath};
   const split = getEditorSequenceSplit({
     track,
@@ -51,6 +51,7 @@ export const splitLayer = (project: CodemodProject, track: EditorLayer, playhead
       {
         node,
         frame: split.sourceFrame,
+        sequenceKeys,
         videoConfig: track.sequence.controls?.videoConfigValues ?? undefined,
       },
     ],
@@ -58,7 +59,7 @@ export const splitLayer = (project: CodemodProject, track: EditorLayer, playhead
 };
 ```
 
-`videoConfig` lets the codemod split a layer whose timing uses [`useVideoConfig()`](/docs/use-video-config), for example `durationInFrames={4 * fps}`.
+`sequenceKeys` lets the codemod split layers of every component with [timing props](/docs/timing), such as [`<Solid>`](/docs/solid) or a component made with [`Interactive.create()`](/docs/interactive-create). `videoConfig` lets it split a layer whose timing uses [`useVideoConfig()`](/docs/use-video-config), for example `durationInFrames={4 * fps}`.
 
 `getEditorSequenceSplit()` does not change the source code. [Splitting layers](/docs/sdk/layers#splitting-layers) shows how to split several layers in one edit.
 
@@ -98,20 +99,22 @@ It is different from the frame of the composition if the layer is nested in a la
 
 Only set if `canSplit` is `false`. A code that says why the layer cannot be split. It is not meant to be shown to users, the application writes the text.
 
-| Code                      | The layer cannot be split because                                                                                                                          |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `track-container`         | It is a [`<Track>`](/docs/track).                                                                                                                          |
-| `frame-not-an-integer`    | `frame` is not an integer.                                                                                                                                 |
-| `inside-series`           | It is inside a [`<Series>`](/docs/series) or [`<TransitionSeries>`](/docs/transitions/transitionseries).                                                   |
-| `looped`                  | It loops.                                                                                                                                                  |
-| `not-linked-to-source`    | It is not [linked to its source code](/docs/sdk/source-mapping), or `track.sequence.controls` is `null`.                                                   |
-| `no-timing-props`         | Its component does not have all of the props `from`, `durationInFrames` and `trimBefore`.                                                                  |
-| `repeated-element`        | Several layers come from the same JSX element, for example in `.map()`.                                                                                    |
-| `timing-props-not-static` | `from`, `durationInFrames`, `trimBefore` or `playbackRate` is set to something other than a static number in the source code, or `propStatuses` is `null`. |
-| `at-or-before-start`      | `frame` is the first frame of the layer or an earlier one.                                                                                                 |
-| `at-or-after-end`         | `frame` is after the last frame of the layer.                                                                                                              |
+| Code                      | The layer cannot be split because                                                                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `track-container`         | It is a container: a [`<Track>`](/docs/track), a [`<Series>`](/docs/series) or a [`<TransitionSeries>`](/docs/transitions/transitionseries).                                   |
+| `frame-not-an-integer`    | `frame` is not an integer.                                                                                                                                                     |
+| `inside-series`           | It is a [`<Series.Sequence>`](/docs/series).                                                                                                                                   |
+| `looped`                  | It loops.                                                                                                                                                                      |
+| `not-linked-to-source`    | It is not [linked to its source code](/docs/sdk/source-mapping), or `track.sequence.controls` is `null`.                                                                       |
+| `no-timing-props`         | Its component does not have all of the props `from`, `durationInFrames` and `trimBefore`. A [`<TransitionSeries.Sequence>`](/docs/transitions/transitionseries) has no `from`. |
+| `repeated-element`        | Several layers come from the same JSX element, for example in `.map()`.                                                                                                        |
+| `timing-props-not-static` | `from`, `durationInFrames`, `trimBefore` or `playbackRate` is set to something other than a static number in the source code, or `propStatuses` is `null`.                     |
+| `at-or-before-start`      | `frame` is the first frame of the layer or an earlier one.                                                                                                                     |
+| `at-or-after-end`         | `frame` is after the last frame of the layer.                                                                                                                                  |
 
 If several reasons apply, the first one in the order of this table is returned.
+
+A layer nested inside a `<Series.Sequence>` or a `<TransitionSeries.Sequence>` can be split like any other layer.
 
 ## Compatibility
 

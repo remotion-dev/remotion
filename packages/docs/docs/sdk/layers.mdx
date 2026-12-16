@@ -157,11 +157,12 @@ export const splitLayers = (project: CodemodProject, tracks: EditorLayer[], play
       return [];
     }
 
-    const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
+    const {absolutePath, nodePath, sequenceKeys} = track.nodePathInfo.sequenceSubscriptionKey;
     return [
       {
         node: {filePath: absolutePath, nodePath},
         frame: split.sourceFrame,
+        sequenceKeys,
         videoConfig: track.sequence.controls?.videoConfigValues ?? undefined,
       },
     ];
@@ -171,7 +172,7 @@ export const splitLayers = (project: CodemodProject, tracks: EditorLayer[], play
 };
 ```
 
-`getTimingPropStatuses()` is a function of your application that reads the `from`, `durationInFrames`, `trimBefore` and `playbackRate` props with [`getNodeProps()`](/docs/codemods/get-node-props). `videoConfig` lets the codemod split a layer whose timing uses [`useVideoConfig()`](/docs/use-video-config), for example `durationInFrames={4 * fps}`.
+`getTimingPropStatuses()` is a function of your application that reads the `from`, `durationInFrames`, `trimBefore` and `playbackRate` props with [`getNodeProps()`](/docs/codemods/get-node-props). `sequenceKeys` lets the codemod split layers of every component with [timing props](/docs/timing), such as [`<Solid>`](/docs/solid). `videoConfig` lets it split a layer whose timing uses [`useVideoConfig()`](/docs/use-video-config), for example `durationInFrames={4 * fps}`.
 
 For a layer that cannot be split, `getEditorSequenceSplit()` returns a [`reason`](/docs/sdk/get-editor-sequence-split#reason), a code that an application can turn into a text. To find out whether to offer splitting for a layer at all, independent of the playhead, use `canSplit` of [`getEditorSequenceActions()`](/docs/sdk/get-editor-sequence-actions#cansplit).
 
