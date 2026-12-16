@@ -16,6 +16,7 @@ export type UrlMaskImageInfo = {
 
 type SingleMaskImageInfo =
 	| GradientMaskImageInfo
+	| {type: 'luminance-url'; src: string}
 	| UrlMaskImageInfo
 	| {type: 'svg-mask'; resource: SVGMaskElement | null};
 type MaskLayerStyle = Pick<
@@ -213,7 +214,7 @@ const validateUrlMaskImageStyle = (
 		].includes(maskRepeat)
 			? `mask-repeat: ${maskRepeat}`
 			: null,
-		maskMode !== '' && maskMode !== 'alpha' && maskMode !== 'match-source'
+		!['', 'alpha', 'match-source', 'luminance'].includes(maskMode)
 			? `mask-mode: ${maskMode}`
 			: null,
 		maskOrigin !== 'border-box' ? `mask-origin: ${maskOrigin}` : null,
@@ -222,12 +223,14 @@ const validateUrlMaskImageStyle = (
 
 	if (unsupportedProperties.length > 0) {
 		throw new Error(
-			'@remotion/web-renderer only supports URL masks with pixel/percentage/CSS-math/auto/contain/cover sizing, repeat/no-repeat tiling, pixel/percentage/CSS-math mask positioning, the border box as origin and clip, and alpha semantics. ' +
+			'@remotion/web-renderer only supports URL masks with pixel/percentage/CSS-math/auto/contain/cover sizing, repeat/no-repeat tiling, pixel/percentage/CSS-math mask positioning, and the border box as origin and clip. ' +
 				`Unsupported value${unsupportedProperties.length === 1 ? '' : 's'}: ${unsupportedProperties.join(', ')}`,
 		);
 	}
 
-	return {maskSize, maskRepeat, maskPosition};
+	// destination-in only reads alpha. Use CSS to convert luminance to alpha first.
+	if (maskMode === 'luminance') return {type: 'luminance-url'} as const;
+	return {type: 'url', maskSize, maskRepeat, maskPosition} as const;
 };
 
 const parseSingleMaskImage = (
@@ -252,7 +255,6 @@ const parseSingleMaskImage = (
 		}
 
 		return {
-			type: 'url',
 			src: new URL(url, document.baseURI).href,
 			...validateUrlMaskImageStyle(computedStyle, layer),
 		};
@@ -284,6 +286,15 @@ export const parseMaskImage = (
 			? null
 			: parseSingleMaskImage(image, computedStyle, index, element),
 	);
+	if (
+		layers.length > 1 &&
+		layers.some((layer) => layer?.type === 'luminance-url')
+	) {
+		throw new Error(
+			'Unsupported value: mask-mode: luminance on a URL mask with multiple layers',
+		);
+	}
+
 	if (layers.length === 1 && layers[0]?.type === 'url') return layers[0];
 	if (!CSS.supports('mask-composite', computedStyle.maskComposite)) {
 		throw new Error(
