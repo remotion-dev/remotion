@@ -116,13 +116,24 @@ test('keeps the canvas crop unchanged when a translucent layer starts between ou
 
 // Screenshots of the fixture with Chrome's deviceScaleFactor set to the
 // export scale. A CSS transform produces different edges.
-for (const [scale, url] of [
+for (const [scale, url, frame = 0] of [
 	[0.5, new URL('./fixtures/half-pixel-canvas-fit.png', import.meta.url)],
 	[0.75, new URL('./fixtures/half-pixel-canvas-fit-0.75.png', import.meta.url)],
 	[1.25, new URL('./fixtures/half-pixel-canvas-fit-1.25.png', import.meta.url)],
 	[1.5, new URL('./fixtures/half-pixel-canvas-fit-15.png', import.meta.url)],
+	// Translucent source pixels reveal overlapping draws at the edges and corners.
+	[
+		0.5,
+		new URL('./fixtures/half-pixel-canvas-alpha-0.5.png', import.meta.url),
+		1,
+	],
+	[
+		1.5,
+		new URL('./fixtures/half-pixel-canvas-alpha-1.5.png', import.meta.url),
+		1,
+	],
 ] as const) {
-	test(`keeps canvas edges sharp at ${scale}x`, async (t) => {
+	test(`keeps canvas edges sharp at ${scale}x (frame ${frame})`, async (t) => {
 		if (t.task.file.projectName !== 'chromium') {
 			t.skip();
 			return;
@@ -132,7 +143,7 @@ for (const [scale, url] of [
 		const actual = await (
 			await renderStillOnWeb({
 				composition: halfPixelCanvasFit,
-				frame: 0,
+				frame,
 				scale,
 				licenseKey: 'free-license',
 				inputProps: {},

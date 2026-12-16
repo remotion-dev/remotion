@@ -20,15 +20,20 @@ const cases = [
 	['contain', 'calc(100% - 5px) calc(50% + 10px)'],
 ] as const;
 
-const Canvas: React.FC<{readonly style: React.CSSProperties}> = ({style}) => {
+const Canvas: React.FC<{
+	readonly style: React.CSSProperties;
+	readonly alpha?: number;
+}> = ({style, alpha = 1}) => {
 	const ref = useRef<HTMLCanvasElement>(null);
 	useLayoutEffect(() => {
 		const ctx = ref.current!.getContext('2d')!;
+		ctx.clearRect(0, 0, 80, 40);
+		ctx.globalAlpha = alpha;
 		for (const [i, color] of ['red', 'blue', 'lime', 'yellow'].entries()) {
 			ctx.fillStyle = color;
 			ctx.fillRect((i % 2) * 40, Math.floor(i / 2) * 20, 40, 20);
 		}
-	}, []);
+	}, [alpha]);
 	return <canvas ref={ref} width={80} height={40} style={style} />;
 };
 
@@ -268,23 +273,27 @@ export const layeredCanvasFit = {
 	component: LayeredCanvasGrid,
 } as const;
 
-const HalfPixelGrid = () => (
-	<AbsoluteFill style={{backgroundColor: 'black'}}>
-		{(['contain', 'cover', 'fill'] as const).map((fit, i) => (
-			<Canvas
-				key={fit}
-				style={{
-					position: 'absolute',
-					objectFit: fit,
-					left: 9 + 96 * i,
-					top: 11,
-					width: 82,
-					height: 82,
-				}}
-			/>
-		))}
-	</AbsoluteFill>
-);
+const HalfPixelGrid = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: 'black'}}>
+			{(['contain', 'cover', 'fill'] as const).map((fit, i) => (
+				<Canvas
+					key={fit}
+					alpha={frame === 1 ? 0.5 : 1}
+					style={{
+						position: 'absolute',
+						objectFit: fit,
+						left: 9 + 96 * i,
+						top: 11,
+						width: 82,
+						height: 82,
+					}}
+				/>
+			))}
+		</AbsoluteFill>
+	);
+};
 
 export const halfPixelCanvasFit = {
 	...portraitCanvasFit,
@@ -292,5 +301,5 @@ export const halfPixelCanvasFit = {
 	id: 'half-pixel-canvas-fit',
 	width: 288,
 	height: 104,
-	durationInFrames: 1,
+	durationInFrames: 2,
 } as const;
