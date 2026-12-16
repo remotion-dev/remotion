@@ -59,6 +59,15 @@
         "react-dom": ">=16.8.0",
       },
     },
+    "packages/antigravity-plugin": {
+      "name": "@remotion/antigravity-plugin",
+      "version": "4.0.550",
+      "devDependencies": {
+        "@remotion/eslint-config-internal": "workspace:*",
+        "eslint": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "packages/astro-example": {
       "name": "@remotion/astro-example",
       "version": "4.0.550",
@@ -4580,6 +4589,8 @@
     "@remotion/animated-emoji": ["@remotion/animated-emoji@workspace:packages/animated-emoji"],
 
     "@remotion/animation-utils": ["@remotion/animation-utils@workspace:packages/animation-utils"],
+
+    "@remotion/antigravity-plugin": ["@remotion/antigravity-plugin@workspace:packages/antigravity-plugin"],
 
     "@remotion/astro-example": ["@remotion/astro-example@workspace:packages/astro-example"],
 

@@ -67,8 +67,8 @@ test('All agent plugin manifests should match the Remotion version', () => {
 	).version;
 	const pluginManifestPaths = [
 		path.join('agent-plugin', 'plugin.json'),
-		path.join('agent-plugin', '.antigravity-plugin', 'plugin.json'),
 		path.join('agent-plugin', '.codex-plugin', 'plugin.json'),
+		path.join('antigravity-plugin', '.antigravity-plugin', 'plugin.json'),
 		path.join('claude-code-plugin', '.claude-plugin', 'plugin.json'),
 		path.join('kimi-code-plugin', '.kimi-plugin', 'plugin.json'),
 		path.join('minimax-code-plugin', '.minimax-plugin', 'plugin.json'),

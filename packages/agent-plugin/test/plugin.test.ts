@@ -13,18 +13,12 @@ import path from 'node:path';
 const packageRoot = path.resolve(import.meta.dir, '..');
 const generatedSkillsRoot = path.join(packageRoot, 'skills');
 
-test('portable, Antigravity and Codex manifests describe their plugin packages', () => {
+test('portable and Codex manifests describe their plugin packages', () => {
 	const packageJson = JSON.parse(
 		readFileSync(path.join(packageRoot, 'package.json'), 'utf-8'),
 	) as Record<string, unknown>;
 	const manifest = JSON.parse(
 		readFileSync(path.join(packageRoot, 'plugin.json'), 'utf-8'),
-	) as Record<string, unknown>;
-	const antigravityManifest = JSON.parse(
-		readFileSync(
-			path.join(packageRoot, '.antigravity-plugin', 'plugin.json'),
-			'utf-8',
-		),
 	) as Record<string, unknown>;
 	const codexManifest = JSON.parse(
 		readFileSync(
@@ -38,10 +32,6 @@ test('portable, Antigravity and Codex manifests describe their plugin packages',
 	);
 	expect(manifest.name).toBe('remotion');
 	expect(manifest.version).toBe(packageJson.version);
-	expect(antigravityManifest.version).toBe(packageJson.version);
-	expect(
-		existsSync(path.join(packageRoot, antigravityManifest.logo as string)),
-	).toBe(true);
 	expect(codexManifest.version).toBe(packageJson.version);
 	expect(codexManifest.skills).toBe('./skills/');
 	expect(codexManifest).not.toHaveProperty('mcpServers');
@@ -53,12 +43,7 @@ test('portable, Antigravity and Codex manifests describe their plugin packages',
 		$schema: 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json',
 		mcpServers: {remotion: {type: 'streamable-http', url: endpoint}},
 	});
-	expect(
-		JSON.parse(readFileSync(path.join(packageRoot, 'mcp_config.json'), 'utf8')),
-	).toEqual({
-		mcpServers: {remotion: {serverUrl: endpoint}},
-	});
-	for (const pluginManifest of [manifest, antigravityManifest, codexManifest]) {
+	for (const pluginManifest of [manifest, codexManifest]) {
 		expect(pluginManifest).toMatchObject({
 			name: 'remotion',
 			author: {name: 'Remotion'},

@@ -197,16 +197,8 @@ const publishAgentPlugins = async () => {
 	await Promise.all([
 		publishBuiltAgentPlugin({
 			commitMessage: 'Update Agent Plugin',
-			filesToCopy: [
-				'LICENSE',
-				'plugin.json',
-				'mcp.json',
-				'skills',
-				'.antigravity-plugin',
-				'assets/icon.png',
-				'mcp_config.json',
-			],
-			manifestPaths: ['plugin.json', '.antigravity-plugin/plugin.json'],
+			filesToCopy: ['LICENSE', 'plugin.json', 'mcp.json', 'skills'],
+			manifestPaths: ['plugin.json'],
 			name: 'agent-plugin',
 			readme: 'README.cursor.md',
 			repoName: 'agent-plugin',
@@ -443,6 +435,12 @@ results.push(
 		publishAgentPlugins(),
 		publishCanvasCapture(),
 		publishClaudeCodePlugin(),
+		publishCodePlugin({
+			repoName: 'antigravity-plugin',
+			manifestDir: '.antigravity-plugin',
+			extraFiles: ['icon.png', 'LICENSE'],
+			commitMessage: 'Update Antigravity plugin',
+		}),
 		publishCodePlugin({
 			repoName: 'kimi-code-plugin',
 			manifestDir: '.kimi-plugin',

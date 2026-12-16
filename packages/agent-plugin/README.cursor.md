@@ -7,21 +7,9 @@ rendering.
 
 ## Install
 
-Install Remotion from a compatible Agent Plugins marketplace, such as GitHub Copilot or Grok Build.
-
-### Google Antigravity
-
-Run this command in a terminal to install the plugin or update it to the latest release.
-
-```bash
-agy plugin install https://github.com/remotion-dev/agent-plugin
-```
-
-Run `agy plugin list` to verify the installation.
-
-### Grok Build
-
-To install locally in the Grok Build editor, clone the plugin repository.
+Install Remotion from a compatible Agent Plugins marketplace. This portable
+package is intended for clients such as GitHub Copilot and Grok Build. To install locally in the
+Grok Build editor, clone this repository:
 
 ```bash
 git clone https://github.com/remotion-dev/grok-build-plugin.git ~/.cursor/plugins/local/remotion
