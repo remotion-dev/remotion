@@ -4,6 +4,7 @@ import {
 	objectPositionMath,
 	portraitCanvasFit,
 	layeredCanvasFit,
+	halfPixelCanvasFit,
 } from './fixtures/object-position';
 import '../symbol-dispose';
 import {replacedElementPixelated} from './fixtures/replaced-element-pixelated';
@@ -108,6 +109,34 @@ test('keeps the canvas crop unchanged when a translucent layer starts between ou
 		).blob({format: 'png'});
 	const reference = await render(1);
 	const actual = await render(0);
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});
+
+test('keeps canvas edges sharp at half scale', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	// Chrome screenshot of the fixture at deviceScaleFactor 0.5. A CSS
+	// transform scales an already laid-out layer and gives different edges.
+	const reference = await (
+		await fetch(
+			new URL('./fixtures/half-pixel-canvas-fit.png', import.meta.url),
+		)
+	).blob();
+	const actual = await (
+		await renderStillOnWeb({
+			composition: halfPixelCanvasFit,
+			frame: 0,
+			scale: 0.5,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
 	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
 		0,
 	);

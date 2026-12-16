@@ -267,3 +267,30 @@ export const layeredCanvasFit = {
 	height: 230,
 	component: LayeredCanvasGrid,
 } as const;
+
+const HalfPixelGrid = () => (
+	<AbsoluteFill style={{backgroundColor: 'black'}}>
+		{(['contain', 'cover', 'fill'] as const).map((fit, i) => (
+			<Canvas
+				key={fit}
+				style={{
+					position: 'absolute',
+					objectFit: fit,
+					left: 9 + 96 * i,
+					top: 11,
+					width: 82,
+					height: 82,
+				}}
+			/>
+		))}
+	</AbsoluteFill>
+);
+
+export const halfPixelCanvasFit = {
+	...portraitCanvasFit,
+	component: HalfPixelGrid,
+	id: 'half-pixel-canvas-fit',
+	width: 288,
+	height: 104,
+	durationInFrames: 1,
+} as const;

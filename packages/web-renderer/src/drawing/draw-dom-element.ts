@@ -1,4 +1,5 @@
 import type {VisibilitySnapshot} from '../internal-state';
+import type {ObjectFitResult} from './calculate-object-fit';
 import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
 import type {DrawFn} from './drawn-fn';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
@@ -103,8 +104,10 @@ export const drawImageThroughReadbackCanvas = ({
 		scratchWidth > 16384 ||
 		scratchHeight > 16384 ||
 		scratchWidth * scratchHeight > 16 * 1024 ** 2
-	)
+	) {
 		return false;
+	}
+
 	if (scratchWidth <= 0 || scratchHeight <= 0) return true;
 	const scratch = new OffscreenCanvas(scratchWidth, scratchHeight);
 	try {
@@ -207,6 +210,96 @@ const drawSvg = ({
 	);
 };
 
+// Chromium samples a canvas on the pixel center at its leading edge,
+// whereas drawImage starts on the next pixel. Keep the sampling grid of
+// the full bitmap, including when object-fit crops it.
+const drawCanvasAtHalfPixelEdges = (
+	ctx: OffscreenCanvasRenderingContext2D,
+	canvas: HTMLCanvasElement,
+	fit: ObjectFitResult,
+) => {
+	const m = ctx.getTransform();
+	if (
+		m.a !== m.d ||
+		m.a % 1 !== 0.5 ||
+		m.b !== 0 ||
+		m.c !== 0 ||
+		!ctx.imageSmoothingEnabled ||
+		ctx.filter !== 'none' ||
+		ctx.globalCompositeOperation !== 'source-over' ||
+		ctx.shadowColor !== 'rgba(0, 0, 0, 0)'
+	) {
+		return false;
+	}
+
+	// Match the canvas float32 coordinates after applying the layer offset.
+	const x = Math.fround(m.a * fit.destX + m.e);
+	const y = Math.fround(m.d * fit.destY + m.f);
+	const width = m.a * fit.destWidth;
+	const height = m.d * fit.destHeight;
+	const edges = [x, y, x + width, y + height];
+	if (
+		edges.every(Number.isInteger) ||
+		!edges.every((edge) => Number.isInteger(edge * 2))
+	) {
+		return false;
+	}
+
+	const originX = Math.fround(m.a * fit.bitmap.x + m.e);
+	const originY = Math.fround(m.d * fit.bitmap.y + m.f);
+	const fullWidth = fit.bitmap.width * m.a;
+	const fullHeight = fit.bitmap.height * m.d;
+
+	// A clipped trailing edge belongs to the CSS box, which rounds ties up.
+	// The bitmap itself excludes a center exactly on its trailing edge.
+	const left = Math.ceil(x - 0.5);
+	const top = Math.ceil(y - 0.5);
+	const right =
+		originX + fullWidth > x + width
+			? Math.round(x + width)
+			: Math.ceil(x + width - 0.5);
+	const bottom =
+		originY + fullHeight > y + height
+			? Math.round(y + height)
+			: Math.ceil(y + height - 0.5);
+	const clip = new Path2D();
+	clip.rect(left, top, right - left, bottom - top);
+	ctx.save();
+	try {
+		ctx.resetTransform();
+		ctx.clip(clip);
+		ctx.drawImage(canvas, originX, originY, fullWidth, fullHeight);
+		// Extend the first texel only where drawImage left a row or column empty.
+		const addColumn = x % 1 === 0.5 && fit.sourceX === 0;
+		const addRow = y % 1 === 0.5 && fit.sourceY === 0;
+		if (addRow) {
+			ctx.drawImage(canvas, 0, 0, canvas.width, 1, originX, top, fullWidth, 1);
+		}
+
+		if (addColumn) {
+			ctx.drawImage(
+				canvas,
+				0,
+				0,
+				1,
+				canvas.height,
+				left,
+				originY,
+				1,
+				fullHeight,
+			);
+		}
+
+		if (addRow && addColumn) {
+			ctx.drawImage(canvas, 0, 0, 1, 1, left, top, 1, 1);
+		}
+	} finally {
+		ctx.restore();
+	}
+
+	return true;
+};
+
 /**
  * Draw an image or canvas element using the object-fit CSS property.
  */
@@ -228,18 +321,20 @@ const drawReplacedElement = ({
 			? {width: drawable.naturalWidth, height: drawable.naturalHeight}
 			: {width: drawable.width, height: drawable.height};
 
+	const chromiumCanvas =
+		drawable instanceof HTMLCanvasElement &&
+		/Chrome\/|Chromium\//.test(
+			drawable.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		) &&
+		!hasTranslatedBounds(drawable);
 	const result = calculateObjectFit({
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
 		snapOrigin:
-			drawable instanceof HTMLCanvasElement &&
+			chromiumCanvas &&
 			(objectFit === 'contain' ||
 				objectFit === 'cover' ||
-				objectFit === 'scale-down') &&
-			/Chrome\/|Chromium\//.test(
-				drawable.ownerDocument.defaultView?.navigator.userAgent ?? '',
-			) &&
-			!hasTranslatedBounds(drawable)
+				objectFit === 'scale-down')
 				? drawable.getBoundingClientRect()
 				: null,
 		containerSize: {
@@ -344,6 +439,13 @@ const drawReplacedElement = ({
 			result.destWidth,
 			result.destHeight,
 		);
+		return;
+	}
+
+	if (
+		chromiumCanvas &&
+		drawCanvasAtHalfPixelEdges(contextToDraw, drawable, result)
+	) {
 		return;
 	}
 
