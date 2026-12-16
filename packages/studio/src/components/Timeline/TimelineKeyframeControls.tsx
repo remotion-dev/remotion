@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals, getEditorKeyframes} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo} from 'react';
 import type {
 	CanUpdateSequencePropStatus,
@@ -16,7 +16,7 @@ import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {BLUE, LIGHT_GRAY, LIGHT_TEXT, WHITE} from '../../helpers/colors';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../../helpers/hoverable';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
@@ -39,10 +39,8 @@ import {
 } from './call-delete-keyframe';
 import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {
-	getKeyframePlaybackRate,
 	getKeyframeDisplayOffset,
 	getKeyframeSourceFrame,
-	getTimelineKeyframes,
 } from './get-timeline-keyframes';
 import {getCurrentFrame} from './imperative-state';
 import {ensureFrameIsInViewport} from './timeline-scroll-logic';
@@ -54,14 +52,16 @@ import {
 	useTimelineSelection,
 	type TimelineSelection,
 } from './TimelineSelection';
+import {getTrackVolumeKeyframeRanges} from './volume-callback-keyframes';
+import {getStudioSequencePropStatus} from './volume-callback-keyframes';
 
 const {
-	getCanvasKeyframeValueToAdd,
+	getEditorKeyframeValueToAdd,
 	getNextKeyframeDisplayFrame,
 	getPreviousKeyframeDisplayFrame,
 	hasKeyframeAtSourceFrame,
-	isCanvasKeyframablePropStatus,
-} = CanvasInternals;
+	isEditorKeyframablePropStatus,
+} = EditorInternals;
 
 const NAV_BUTTON_SIZE = 14;
 const INSPECTOR_NAV_BUTTON_WIDTH = NAV_BUTTON_SIZE / 2;
@@ -209,7 +209,7 @@ const resolveKeyframeControlTarget = ({
 	timelinePosition,
 }: {
 	readonly nodePathInfo: SequenceNodePathInfo;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 	readonly getDragOverrides: GetDragOverrides;
 	readonly getEffectDragOverrides: GetEffectDragOverrides;
@@ -244,12 +244,12 @@ const resolveKeyframeControlTarget = ({
 
 	const nodePath = nodePathInfo.sequenceSubscriptionKey;
 	if (fieldNode.field.kind === 'sequence-field') {
-		const sequencePropStatuses = Internals.getPropStatusesCtx(
+		const sequenceSelectedPropStatus = getStudioSequencePropStatus(
 			propStatuses,
 			nodePath,
+			fieldNode.field.key,
+			getTrackVolumeKeyframeRanges(track.sequence),
 		);
-		const sequenceSelectedPropStatus =
-			sequencePropStatuses?.[fieldNode.field.key] ?? null;
 		if (sequenceSelectedPropStatus === null) {
 			return null;
 		}
@@ -345,7 +345,7 @@ const getAddChange = (
 	target: KeyframeControlTarget,
 ): AddSequenceKeyframeChange | AddEffectKeyframeChange | null => {
 	if (
-		!isCanvasKeyframablePropStatus({
+		!isEditorKeyframablePropStatus({
 			propStatus: target.propStatus,
 			schema: target.schema,
 			key: target.fieldKey,
@@ -355,7 +355,7 @@ const getAddChange = (
 		return null;
 	}
 
-	const value = getCanvasKeyframeValueToAdd({
+	const value = getEditorKeyframeValueToAdd({
 		propStatus: target.propStatus,
 		schema: target.schema,
 		key: target.fieldKey,
@@ -523,11 +523,10 @@ export const TimelineKeyframeControls: React.FC<{
 	});
 	const keyframes = useMemo(
 		() =>
-			getTimelineKeyframes(
+			getEditorKeyframes({
+				track: {keyframeDisplayOffset, keyframePlaybackRate},
 				propStatus,
-				keyframeDisplayOffset,
-				keyframePlaybackRate,
-			),
+			}),
 		[propStatus, keyframeDisplayOffset, keyframePlaybackRate],
 	);
 
@@ -578,12 +577,13 @@ export const TimelineKeyframeControls: React.FC<{
 		selected: propertySelected,
 	});
 
-	const canAddKeyframe = isCanvasKeyframablePropStatus({
+	const canAddKeyframe = isEditorKeyframablePropStatus({
 		propStatus,
 		schema,
 		key: fieldKey,
 	});
 	const canToggleKeyframe =
+		Number.isFinite(jsxFrame) &&
 		canUseKeyframeOperations() &&
 		propStatus.status !== 'computed' &&
 		(hasKeyframeAtCurrentFrame || canAddKeyframe);
@@ -605,7 +605,7 @@ export const TimelineKeyframeControls: React.FC<{
 	);
 
 	const onPrevious = useCallback(
-		(e: React.PointerEvent<HTMLButtonElement>) => {
+		(e: React.SyntheticEvent<HTMLButtonElement>) => {
 			e.stopPropagation();
 			if (previousDisplayFrame !== null) {
 				seekToDisplayFrame(previousDisplayFrame, 'fit-left');
@@ -615,7 +615,7 @@ export const TimelineKeyframeControls: React.FC<{
 	);
 
 	const onNext = useCallback(
-		(e: React.PointerEvent<HTMLButtonElement>) => {
+		(e: React.SyntheticEvent<HTMLButtonElement>) => {
 			e.stopPropagation();
 			if (nextDisplayFrame !== null) {
 				seekToDisplayFrame(nextDisplayFrame, 'fit-right');
@@ -625,7 +625,7 @@ export const TimelineKeyframeControls: React.FC<{
 	);
 
 	const onToggleKeyframe = useCallback(
-		async (e: React.PointerEvent<HTMLButtonElement>) => {
+		async (e: React.SyntheticEvent<HTMLButtonElement>) => {
 			e.stopPropagation();
 			if (
 				!clientId ||
@@ -655,6 +655,7 @@ export const TimelineKeyframeControls: React.FC<{
 				schema,
 				effectIndex,
 			};
+			if (!Number.isFinite(clickedTarget.sourceFrame)) return;
 			const hasKeyframe = hasTargetKeyframeAtCurrentFrame(clickedTarget);
 			if (!hasKeyframe && !canAddKeyframe) {
 				return;
@@ -682,7 +683,9 @@ export const TimelineKeyframeControls: React.FC<{
 						getEffectDragOverrides,
 						timelinePosition: currentFrame,
 					});
-					return target === null ? [] : [target];
+					return target === null || !Number.isFinite(target.sourceFrame)
+						? []
+						: [target];
 				},
 			);
 
@@ -748,13 +751,7 @@ export const TimelineKeyframeControls: React.FC<{
 					addChanges.map(({target}) => ({
 						type: 'keyframe' as const,
 						nodePathInfo: target.nodePathInfo,
-						frame:
-							target.sourceFrame /
-								getKeyframePlaybackRate(
-									target.propStatus,
-									target.keyframePlaybackRate,
-								) +
-							target.keyframeDisplayOffset,
+						frame: currentFrame,
 					})),
 					{reveal: true},
 				);
@@ -787,9 +784,42 @@ export const TimelineKeyframeControls: React.FC<{
 		],
 	);
 
-	const previousDisabled = previousDisplayFrame === null;
-	const nextDisabled = nextDisplayFrame === null;
+	return (
+		<KeyframeButtons
+			mode={mode}
+			previousDisabled={previousDisplayFrame === null}
+			nextDisabled={nextDisplayFrame === null}
+			showNavigationButtons={showNavigationButtons}
+			toggleDisabled={!canToggleKeyframe || !clientId}
+			hasKeyframeAtCurrentFrame={hasKeyframeAtCurrentFrame}
+			onPrevious={onPrevious}
+			onNext={onNext}
+			onToggleKeyframe={onToggleKeyframe}
+		/>
+	);
+};
 
+const KeyframeButtonsUnmemoized = ({
+	mode,
+	previousDisabled,
+	nextDisabled,
+	showNavigationButtons,
+	toggleDisabled,
+	hasKeyframeAtCurrentFrame,
+	onPrevious,
+	onNext,
+	onToggleKeyframe,
+}: {
+	readonly mode: TimelineKeyframeControlsMode;
+	readonly previousDisabled: boolean;
+	readonly nextDisabled: boolean;
+	readonly showNavigationButtons: boolean;
+	readonly toggleDisabled: boolean;
+	readonly hasKeyframeAtCurrentFrame: boolean;
+	readonly onPrevious: React.ReactEventHandler<HTMLButtonElement>;
+	readonly onNext: React.ReactEventHandler<HTMLButtonElement>;
+	readonly onToggleKeyframe: React.ReactEventHandler<HTMLButtonElement>;
+}) => {
 	const previousStyle = useMemo(
 		(): React.CSSProperties => ({
 			...navButtonStyle,
@@ -813,9 +843,9 @@ export const TimelineKeyframeControls: React.FC<{
 	const diamondStyle = useMemo(
 		(): React.CSSProperties => ({
 			...diamondButtonStyle,
-			opacity: canToggleKeyframe && clientId ? 1 : 0.35,
+			opacity: toggleDisabled ? 0.35 : 1,
 		}),
-		[canToggleKeyframe, clientId],
+		[toggleDisabled],
 	);
 
 	const diamondColor = hasKeyframeAtCurrentFrame ? BLUE : LIGHT_TEXT;
@@ -825,6 +855,13 @@ export const TimelineKeyframeControls: React.FC<{
 
 	return (
 		<div
+			onPointerDownCapture={(event) => {
+				if (event.button !== 0) return;
+				// Pointer activation leaves Space available to the Studio playhead.
+				event.preventDefault();
+				const active = event.currentTarget.ownerDocument.activeElement;
+				if (active instanceof HTMLElement) active.blur();
+			}}
 			style={
 				mode === 'inspector'
 					? inspectorControlsContainerStyle
@@ -845,6 +882,9 @@ export const TimelineKeyframeControls: React.FC<{
 					style={previousStyle}
 					disabled={previousDisabled}
 					onPointerDown={previousDisabled ? undefined : onPrevious}
+					onClick={(event) => {
+						if (event.detail === 0) onPrevious(event);
+					}}
 					aria-label="Previous keyframe"
 				>
 					<svg width="14" height="14" viewBox="0 0 10 10" style={svgStyle}>
@@ -864,10 +904,11 @@ export const TimelineKeyframeControls: React.FC<{
 					className={
 						mode === 'inspector' ? FOCUS_VISIBLE_ONLY_CLASS_NAME : undefined
 					}
-					disabled={!canToggleKeyframe || !clientId}
-					onPointerDown={
-						canToggleKeyframe && clientId ? onToggleKeyframe : undefined
-					}
+					disabled={toggleDisabled}
+					onPointerDown={toggleDisabled ? undefined : onToggleKeyframe}
+					onClick={(event) => {
+						if (event.detail === 0) onToggleKeyframe(event);
+					}}
 					aria-label={toggleKeyframeLabel}
 				>
 					<TimelineKeyframeDiamondIcon color={diamondColor} size={12} />
@@ -887,6 +928,9 @@ export const TimelineKeyframeControls: React.FC<{
 					style={nextStyle}
 					disabled={nextDisabled}
 					onPointerDown={nextDisabled ? undefined : onNext}
+					onClick={(event) => {
+						if (event.detail === 0) onNext(event);
+					}}
 					aria-label="Next keyframe"
 				>
 					<svg width="14" height="14" viewBox="0 0 10 10" style={svgStyle}>
@@ -897,3 +941,5 @@ export const TimelineKeyframeControls: React.FC<{
 		</div>
 	);
 };
+
+const KeyframeButtons = React.memo(KeyframeButtonsUnmemoized);

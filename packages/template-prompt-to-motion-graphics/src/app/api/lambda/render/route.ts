@@ -5,6 +5,7 @@ import {
 } from "@remotion/lambda/client";
 import {
   DISK,
+  getRenderBucketName,
   RAM,
   REGION,
   SITE_NAME,
@@ -34,6 +35,7 @@ export const POST = executeApi<Response, typeof RenderRequest>(
       );
     }
 
+    const bucketName = getRenderBucketName();
     let closed = false;
     const encoder = new TextEncoder();
     const stream = new ReadableStream<Uint8Array>({
@@ -54,6 +56,7 @@ export const POST = executeApi<Response, typeof RenderRequest>(
               timeoutInSeconds: TIMEOUT,
             }),
             region: REGION as AwsRegion,
+            forceBucketName: bucketName,
             serveUrl: SITE_NAME,
             composition: COMP_NAME,
             inputProps: body.inputProps,
@@ -62,8 +65,8 @@ export const POST = executeApi<Response, typeof RenderRequest>(
               type: "download",
               fileName: "video.mp4",
             },
-            onInit: ({ renderId, bucketName }) => {
-              send({ type: "started", renderId, bucketName });
+            onInit: ({ renderId }) => {
+              send({ type: "started", renderId });
             },
             onProgress: ({ overallProgress }) => {
               send({

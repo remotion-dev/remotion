@@ -150,14 +150,6 @@ export type EventSourceEvent =
 			origin: string;
 	  }
 	| {
-			type: 'visual-control-values-changed';
-			values: Array<{
-				id: string;
-				value: unknown;
-				isUndefined: boolean;
-			}>;
-	  }
-	| {
 			type: 'hmr';
 			hmrEvent: HotMiddlewareMessage;
 	  };

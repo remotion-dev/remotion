@@ -384,7 +384,7 @@ const SolidOuter = forwardRef<
 					_remotionInternalEffects={memoizedEffectDefinitions}
 					durationInFrames={durationInFrames}
 					name={name ?? '<Solid>'}
-					_remotionInternalDocumentationLink="https://www.remotion.dev/docs/solid"
+					documentationLink="https://www.remotion.dev/docs/solid"
 					{...props}
 					_remotionInternalPremountDisplay={effectivePremountFor || null}
 					_remotionInternalPostmountDisplay={effectivePostmountFor || null}

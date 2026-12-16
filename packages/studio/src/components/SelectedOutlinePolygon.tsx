@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import React, {useContext, useEffect, useMemo, useRef, useState} from 'react';
 import {Internals} from 'remotion';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
@@ -56,7 +56,7 @@ const {
 	getCanvasOutlineTranslateDragStates,
 	handleCanvasOutlinePointerDown,
 	startCanvasOutlineTranslateDrag,
-} = CanvasInternals;
+} = EditorInternals;
 
 export const SELECTED_OUTLINE_KEY_ATTR =
 	'data-remotion-studio-selected-outline-key';
@@ -211,8 +211,7 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 			}
 
 			if (
-				interaction.shiftKey ||
-				interaction.toggleKey ||
+				interaction.mode !== 'replace' ||
 				(drag === null && !deferSelection)
 			) {
 				return;

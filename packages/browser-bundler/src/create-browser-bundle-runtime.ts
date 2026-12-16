@@ -2,19 +2,33 @@ import type {FC} from 'react';
 import {Internals} from 'remotion';
 import {createBrowserModuleScope} from './browser-module-scope';
 import {
+	createBrowserCompositionObserver,
+	type BrowserCompositionSelection,
+} from './create-browser-composition-observer';
+import {
 	browserBundleHmrBridgeName,
 	browserBundleHotUpdateName,
 	type BrowserBundleHotRuntime,
 } from './fast-refresh-bridge';
+import type {BrowserComposition} from './get-browser-composition';
 import {createBrowserHmrAssetManager} from './hmr-assets';
 import type {BrowserBundle} from './types';
 
+export class BrowserBundleReloadRequiredError extends Error {}
+
 export type BrowserBundleRuntime = {
-	applyBundle: (bundle: BrowserBundle) => Promise<FC>;
+	applyBundle: (bundle: BrowserBundle) => Promise<void>;
+	selectComposition: (selection: BrowserCompositionSelection) => void;
 	dispose: () => void;
 };
 
-export const createBrowserBundleRuntime = (): BrowserBundleRuntime => {
+export const createBrowserBundleRuntime = ({
+	onCompositionChange,
+	onCompositionError,
+}: {
+	onCompositionChange: (composition: BrowserComposition) => void;
+	onCompositionError: (error: Error) => void;
+}): BrowserBundleRuntime => {
 	if (typeof document === 'undefined' || !document.body) {
 		throw new Error(
 			'createBrowserBundleRuntime() must be called in a browser.',
@@ -32,11 +46,13 @@ export const createBrowserBundleRuntime = (): BrowserBundleRuntime => {
 		revokeObjectUrl: (url) => URL.revokeObjectURL(url),
 	});
 	let hotRuntime: BrowserBundleHotRuntime | null = null;
-	let scope: ReturnType<typeof createBrowserModuleScope> | null = null;
 	let sessionId: string | null = null;
 	let disposed = false;
 	let ownsComponentIdentityResolver = false;
 	let queue: Promise<void> = Promise.resolve();
+	let root: FC | null = null;
+	let observer: ReturnType<typeof createBrowserCompositionObserver> | null =
+		null;
 	const previousRequire = Object.getOwnPropertyDescriptor(
 		globalThis,
 		'require',
@@ -96,7 +112,13 @@ export const createBrowserBundleRuntime = (): BrowserBundleRuntime => {
 					);
 				}
 
-				if (scope === null) {
+				if (root === null) {
+					if (Internals.getRoot() !== null) {
+						throw new BrowserBundleReloadRequiredError(
+							'This document already has a registered root. Load the bundle in a fresh preview document.',
+						);
+					}
+
 					const hook: unknown = Reflect.get(
 						globalThis,
 						'__REACT_DEVTOOLS_GLOBAL_HOOK__',
@@ -148,13 +170,18 @@ export const createBrowserBundleRuntime = (): BrowserBundleRuntime => {
 						value: initialScope.resolveModule,
 					});
 					initialScope.evaluate(bundle.code);
-					initialScope.getRoot();
-					scope = initialScope;
+					root = Internals.getRoot();
+					if (root === null) {
+						throw new Error(
+							'The browser bundle did not call registerRoot(). Use a normal Remotion project entry point.',
+						);
+					}
+
 					sessionId = update.sessionId;
 				} else {
 					const hot = getHotRuntime();
 					if (hot.getHash() === update.hash) {
-						return scope.getRoot();
+						return;
 					}
 
 					if (hot.getHash() !== update.previousHash) {
@@ -170,7 +197,6 @@ export const createBrowserBundleRuntime = (): BrowserBundleRuntime => {
 					}
 
 					assets.updateAssets(update.assets);
-					scope.beginUpdate();
 					const changedModules = await hot.check();
 					if (disposed) {
 						throw new Error('The browser bundle runtime was disposed.');
@@ -180,7 +206,25 @@ export const createBrowserBundleRuntime = (): BrowserBundleRuntime => {
 						throw new Error('Rspack could not find the Fast Refresh update.');
 					}
 
-					await hot.apply();
+					// If no module accepts the update, Rspack aborts before running
+					// the entry point again. Only the host can replace the document.
+					let unaccepted = false;
+					try {
+						await hot.apply({
+							onUnaccepted: () => {
+								unaccepted = true;
+							},
+						});
+					} catch (error) {
+						if (unaccepted) {
+							throw new BrowserBundleReloadRequiredError(
+								'The update reached the entry point. Reload the preview document.',
+							);
+						}
+
+						throw error;
+					}
+
 					if (disposed) {
 						throw new Error('The browser bundle runtime was disposed.');
 					}
@@ -206,8 +250,6 @@ export const createBrowserBundleRuntime = (): BrowserBundleRuntime => {
 						'Rspack did not apply the expected Fast Refresh update.',
 					);
 				}
-
-				return scope.getRoot();
 			});
 			queue = run.then(
 				() => undefined,
@@ -215,12 +257,28 @@ export const createBrowserBundleRuntime = (): BrowserBundleRuntime => {
 			);
 			return run;
 		},
+		selectComposition: (selection) => {
+			if (disposed) {
+				throw new Error('The browser bundle runtime was disposed.');
+			}
+
+			if (root === null) {
+				throw new Error('Apply a bundle before selecting a composition.');
+			}
+
+			observer ??= createBrowserCompositionObserver({
+				onChange: onCompositionChange,
+				onError: onCompositionError,
+			});
+			observer.update({...selection, root});
+		},
 		dispose: () => {
 			if (disposed) {
 				return;
 			}
 
 			disposed = true;
+			observer?.dispose();
 			if (ownsComponentIdentityResolver) {
 				Internals.setComponentIdentityResolver(null);
 			}

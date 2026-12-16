@@ -158,10 +158,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 
 			let originalLocation: ResolvedStackLocation | null = null;
 			try {
-				originalLocation = await getOriginalLocationFromStack(
-					stack,
-					'sequence',
-				);
+				originalLocation = await getOriginalLocationFromStack(stack);
 			} catch (err) {
 				showNotification((err as Error).message, 2000);
 			}
@@ -305,10 +302,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 		}
 
 		if (!contextMenuTarget.selected) {
-			onSelect(contextMenuTarget.selection, {
-				shiftKey: false,
-				toggleKey: false,
-			});
+			onSelect(contextMenuTarget.selection, {mode: 'replace'});
 		}
 
 		const originalLocation = await resolveOriginalLocation(contextMenuTarget);
@@ -474,7 +468,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 											},
 											key: cropFieldKeys.left,
 										},
-										{shiftKey: false, toggleKey: false},
+										{mode: 'replace'},
 									);
 								},
 								quickSwitcherLabel: null,
@@ -508,7 +502,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 											},
 											key: rotateFieldKey,
 										},
-										{shiftKey: false, toggleKey: false},
+										{mode: 'replace'},
 									);
 								},
 								quickSwitcherLabel: null,

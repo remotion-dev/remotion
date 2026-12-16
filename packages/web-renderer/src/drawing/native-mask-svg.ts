@@ -1,3 +1,5 @@
+import {withScaffoldVisible} from './with-scaffold-visible';
+
 // A native HTML masking target with disjoint white reference and capture paint.
 // Keep layout/reference padding separate so alpha edges are painted once.
 export const createNativeMaskSvg = ({
@@ -94,4 +96,31 @@ export const createNativeMaskSvg = ({
 	foreignObject.appendChild(viewport);
 	svg.appendChild(foreignObject);
 	return {svg, target};
+};
+
+export const appendResourceDefs = (
+	svg: SVGSVGElement,
+	defs: SVGDefsElement,
+	ownerViewport: SVGSVGElement | null,
+) => {
+	if (ownerViewport) {
+		const resourceViewport = svg.ownerDocument.createElementNS(
+			'http://www.w3.org/2000/svg',
+			'svg',
+		);
+		withScaffoldVisible(ownerViewport, () => {
+			const style = getComputedStyle(ownerViewport);
+			resourceViewport.setAttribute('width', style.width);
+			resourceViewport.setAttribute('height', style.height);
+		});
+		for (const attribute of ['viewBox', 'preserveAspectRatio'] as const) {
+			const value = ownerViewport.getAttribute(attribute);
+			if (value !== null) resourceViewport.setAttribute(attribute, value);
+		}
+
+		resourceViewport.appendChild(defs);
+		svg.insertBefore(resourceViewport, svg.firstChild);
+	} else {
+		svg.insertBefore(defs, svg.firstChild);
+	}
 };

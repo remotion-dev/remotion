@@ -28,6 +28,7 @@ export const isVsCodeDerivative = (editor: Editor) => {
 		editor === 'vscodium' ||
 		editor === 'VSCodium.exe' ||
 		editor === 'Code - Insiders.exe' ||
+		editor === 'grok-build' ||
 		editor === 'cursor' ||
 		editor === 'Cursor.exe' ||
 		editor === 'windsurf' ||
@@ -57,6 +58,7 @@ const editorNames = [
 	'code',
 	'code-insiders',
 	'vscodium',
+	'grok-build',
 	'cursor',
 	'Cursor.exe',
 	'/Applications/AppCode.app/Contents/MacOS/appcode',
@@ -141,14 +143,15 @@ const displayNameForEditor: {[key in Editor]: string} = {
 	'Code - Insiders.exe': 'VS Code Insiders',
 	'Code.exe': 'VS Code',
 	'VSCodium.exe': 'VS Codium',
-	'Cursor.exe': 'Cursor',
+	'Cursor.exe': 'Grok Build',
 	'Windsurf.exe': 'Windsurf',
 	'Zed.exe': 'Zed',
 	'atom.exe': 'Atom',
 	'clion.exe': 'CLion',
 	'clion64.exe': 'CLion',
 	'code-insiders': 'VS Code Insiders',
-	cursor: 'Cursor',
+	'grok-build': 'Grok Build',
+	cursor: 'Grok Build',
 	'goland.exe': 'GoLand',
 	'goland64.exe': 'GoLand',
 	goland: 'GoLand',
@@ -226,6 +229,7 @@ const COMMON_EDITORS_OSX: Record<string, Editor> = {
 	'/Applications/Visual Studio Code - Insiders.app/Contents/MacOS/Electron':
 		'code-insiders',
 	'/Applications/VSCodium.app/Contents/MacOS/Electron': 'vscodium',
+	'/Applications/Grok Build.app/Contents/MacOS/Cursor': 'cursor',
 	'/Applications/Cursor.app/Contents/MacOS/Cursor': 'cursor',
 	'/Applications/Zed.app/Contents/MacOS/zed':
 		'/Applications/Zed.app/Contents/MacOS/cli',
@@ -367,6 +371,7 @@ function getArgumentsForLineNumber(
 		case 'vscodium':
 		case 'VSCodium':
 		case 'Cursor.exe':
+		case 'grok-build':
 		case 'cursor':
 		case 'windsurf':
 		case 'Windsurf':
@@ -403,7 +408,7 @@ type ProcessAndCommand = {
 	command: Editor;
 };
 
-export async function guessEditor(): Promise<ProcessAndCommand[]> {
+async function guessRunningEditor(): Promise<ProcessAndCommand[]> {
 	// We can find out which editor is currently running by:
 	// `ps x` on macOS and Linux
 	// `Get-Process` on Windows
@@ -492,6 +497,36 @@ export async function guessEditor(): Promise<ProcessAndCommand[]> {
 	}
 
 	return [];
+}
+
+export async function guessEditor(): Promise<ProcessAndCommand[]> {
+	const editors = await guessRunningEditor();
+	const cursor = editors.find((editor) =>
+		['cursor', 'Cursor.exe'].includes(path.basename(editor.command)),
+	);
+	if (editors.length > 0 && !cursor) {
+		return editors;
+	}
+
+	const windows = process.platform === 'win32';
+	const executable = await util
+		.promisify(child_process.execFile)(windows ? 'where.exe' : 'which', [
+			windows ? '$PATH:grok-build' : 'grok-build',
+		])
+		.then(
+			({stdout}) => stdout.trim().split(/\r?\n/)[0],
+			() => null,
+		);
+	if (!executable) {
+		return editors;
+	}
+
+	if (cursor) {
+		cursor.command = 'grok-build';
+		return editors;
+	}
+
+	return [{process: executable, command: 'grok-build'}];
 }
 
 let _childProcess: ChildProcess | null = null;

@@ -72,6 +72,7 @@ export const EditorContent: React.FC<{
 
 	const content = (
 		<SplitterContainer
+			header={null}
 			orientation="horizontal"
 			width={null}
 			id="top-to-bottom"
@@ -96,6 +97,7 @@ export const EditorContent: React.FC<{
 				<div style={{display: 'flex', flex: 1, minHeight: 0}}>
 					<div
 						ref={timelineViewportRef}
+						className="__remotion-timeline-viewport"
 						role="region"
 						aria-label="Timeline"
 						style={{

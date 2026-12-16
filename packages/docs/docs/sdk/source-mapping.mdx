@@ -1,0 +1,72 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-source-mapping.png
+title: Mapping layers to source code
+sidebar_label: Source mapping
+crumb: SDK
+---
+
+To edit a layer, the editor has to know which JSX element in which file rendered it. Three parts work together to find out:
+
+<Step>1</Step> [`@remotion/browser-bundler`](/docs/browser-bundler) records the file, line and column where each JSX element was written. <br />
+<Step>2</Step> [`getEditorSequenceSourceLocation()`](/docs/sdk/get-editor-sequence-source-location) from `@remotion/sdk` returns that location for a mounted layer. <br />
+<Step>3</Step> Your application looks up the JSX element at that location with [`getNodes()`](/docs/codemods/get-nodes) from [`@remotion/codemods`](/docs/codemods) and registers it with [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths), as shown in
+[Adding to your app](/docs/sdk/adding-to-your-app#link-layers-to-source-code).
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## How a location is recorded
+
+Source maps are not involved. A bundler created with [`createBrowserBundler({enableFastRefresh: true})`](/docs/browser-bundler/create-browser-bundler#enablefastrefresh) compiles JSX in development mode, so each JSX element in the compiled code carries the file, line and column where it was written. When [`createBrowserBundleRuntime()`](/docs/browser-bundler/create-browser-bundle-runtime) runs the bundle, it attaches this location to Remotion's built-in components, such as [`<Sequence>`](/docs/sequence), and to components wrapped with [`Interactive.create()`](/docs/interactive-create).
+
+The setup in [Compiling projects](/docs/sdk/compiling-projects) creates the bundler and the runtime this way.
+
+```tsx title="src/Video.tsx"
+import {AbsoluteFill, Sequence} from 'remotion';
+import {Title} from './Title';
+
+export const Video = () => {
+  return (
+    <AbsoluteFill>
+      <Sequence durationInFrames={60}>
+        <Title />
+      </Sequence>
+    </AbsoluteFill>
+  );
+};
+```
+
+For the `<Sequence>` in this file, `getEditorSequenceSourceLocation()` returns:
+
+```ts
+{fileName: '/src/Video.tsx', line: 7, column: 6}
+```
+
+Pass `fileName` as the `filePath` of `getNodes()` and compare `line` and `column` with each node's `location`. No conversion is needed.
+
+The location of a plain component such as `<Title />` is not recorded. A layer that it renders points to the JSX element inside the file of `Title`, not to the place where `<Title />` is used. Wrap the component with `Interactive.create()` to give it its own layer. That layer's location is the place where it is used. Layers rendered inside the component still point to the file of `Title`.
+
+## Keeping the mapping current
+
+Locations change when code moves. After each bundle is applied, look up the node of every layer again and call `controller.setSequenceNodePaths()` instead of caching. [Turning changes into code](/docs/sdk/applying-changes#nodepathremappings) describes how codemod edits keep the selection on the moved layers.
+
+Until a layer is registered, changes to it cannot be turned into code.
+
+## When a layer has no location
+
+In these cases `getEditorSequenceSourceLocation()` returns `null`, and the layer cannot be linked to its source:
+
+- The bundler was created without `enableFastRefresh: true`, so the bundle was executed with [`loadBrowserBundle()`](/docs/browser-bundler/load-browser-bundle). `createBrowserBundleRuntime()` only accepts Fast Refresh bundles.
+- The layer was rendered by an npm package, which the bundler loads from [esm.sh](https://esm.sh) instead of compiling it. Only JSX in the project's own files carries locations.
+
+## See also
+
+- [`getEditorSequenceSourceLocation()`](/docs/sdk/get-editor-sequence-source-location)
+- [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths)
+- [`getNodes()`](/docs/codemods/get-nodes)
+- [Compiling projects](/docs/sdk/compiling-projects)
+- [Turning changes into code](/docs/sdk/applying-changes)
+- [`createBrowserBundleRuntime()` source locations](/docs/browser-bundler/create-browser-bundle-runtime#source-locations)

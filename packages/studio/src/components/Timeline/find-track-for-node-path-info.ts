@@ -1,14 +1,14 @@
 import {stringifySequenceExpandedRowKey} from '@remotion/studio-shared';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 
 export const findTrackForNodePathInfo = ({
 	tracks,
 	nodePathInfo,
 }: {
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	readonly nodePathInfo: SequenceNodePathInfo;
 }) => {
 	const key = stringifySequenceExpandedRowKey(
@@ -25,13 +25,11 @@ export const findTrackForNodePathInfo = ({
 };
 
 export const createTrackLookupForNodePathInfo = (
-	tracks: readonly TimelineTrackData[],
+	tracks: readonly EditorLayer[],
 ) => {
-	const tracksBySource = new Map<string, Map<number, TimelineTrackData>>();
+	const tracksBySource = new Map<string, Map<number, EditorLayer>>();
 	let nextTrackIndex = 0;
-	return (
-		nodePathInfo: SequenceNodePathInfo,
-	): TimelineTrackData | undefined => {
+	return (nodePathInfo: SequenceNodePathInfo): EditorLayer | undefined => {
 		// The original strict instance-index comparison never matches NaN.
 		if (Number.isNaN(nodePathInfo.index)) {
 			return undefined;
@@ -57,7 +55,7 @@ export const createTrackLookupForNodePathInfo = (
 				info.sequenceSubscriptionKey,
 			);
 			const instances =
-				tracksBySource.get(sourceKey) ?? new Map<number, TimelineTrackData>();
+				tracksBySource.get(sourceKey) ?? new Map<number, EditorLayer>();
 			// Preserve the first match for each source and rendered instance.
 			if (!instances.has(info.index)) {
 				instances.set(info.index, track);

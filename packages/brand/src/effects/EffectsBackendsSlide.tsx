@@ -1,44 +1,41 @@
-import {Card, CheckIcon} from '@remotion/design';
-import {AbsoluteFill, spring, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Sequence} from 'remotion';
+import {ThreeDCheck} from '../3DCheck';
 
 const backends = ['Canvas 2D', 'WebGL', 'WebGPU'];
 
 export const EffectsBackendsSlide = () => {
-	const frame = useCurrentFrame();
-	const {fps} = useVideoConfig();
-
 	return (
 		<AbsoluteFill
+			data-theme="dark"
 			style={{
 				display: 'grid',
 				placeItems: 'center',
 				boxSizing: 'border-box',
-				padding: '48px 9% 132px',
-				backgroundColor: '#18191a',
-				color: '#ffffff',
+				padding: '48px 7% 132px 14%',
+				backgroundColor: 'var(--background, #18191A)',
+				color: 'var(--text-color, #FFFFFF)',
 				colorScheme: 'dark',
 				fontFamily: 'Effects GT Planar, sans-serif',
-				fontWeight: 500,
+				fontFeatureSettings: '"ss03" on',
+				fontWeight: 700,
 			}}
 		>
-			<div style={{width: '100%', maxWidth: 780}}>
+			<div style={{width: '100%'}}>
 				<h2
 					style={{
-						margin: '0 0 46px',
-						fontSize: 84,
+						margin: '0 0 60px',
+						fontSize: 100,
 						lineHeight: 1.02,
 						letterSpacing: '-0.045em',
 						fontWeight: 'inherit',
 					}}
 				>
-					Supported Effect
-					<br />
-					Backends
+					It&apos;s just...
 				</h2>
 				<ul
 					style={{
 						display: 'grid',
-						gap: 23,
+						gap: 32,
 						margin: 0,
 						padding: 0,
 						listStyle: 'none',
@@ -50,36 +47,29 @@ export const EffectsBackendsSlide = () => {
 							style={{
 								display: 'flex',
 								alignItems: 'center',
-								gap: 25,
-								fontSize: 63,
+								gap: 36,
+								fontSize: 100,
 								lineHeight: 1.1,
 								letterSpacing: '-0.025em',
 							}}
 						>
-							<Card
+							<div
 								aria-hidden
 								style={{
-									display: 'grid',
-									placeItems: 'center',
-									width: 78,
-									height: 78,
-									boxSizing: 'border-box',
-									border: '3px solid #080c0a',
-									borderBottomWidth: 10,
-									borderRadius: 16,
-									backgroundColor: '#2bc57c',
-									color: '#091a13',
-									scale: spring({
-										frame: frame - index * 3,
-										fps,
-										from: 0.82,
-										to: 1,
-										config: {damping: 13, stiffness: 250},
-									}),
+									position: 'relative',
+									width: 120,
+									height: 120,
+									scale: 0.435,
 								}}
 							>
-								<CheckIcon width={39} height={30} />
-							</Card>
+								<Sequence
+									layout="none"
+									name={backend}
+									trimBefore={30 - index * 3}
+								>
+									<ThreeDCheck backFace={null} />
+								</Sequence>
+							</div>
 							{backend}
 						</li>
 					))}

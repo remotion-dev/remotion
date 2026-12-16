@@ -15,7 +15,7 @@ const browserRequire = createRequire(
 	path.join(packagesRoot, 'web-renderer/package.json'),
 );
 const monacoRequire = createRequire(
-	path.join(packagesRoot, 'template-vibe-code/package.json'),
+	path.join(packagesRoot, 'template-sdk-starter/package.json'),
 );
 const {chromium} = browserRequire('playwright') as typeof import('playwright');
 const monacoRoot = path.dirname(

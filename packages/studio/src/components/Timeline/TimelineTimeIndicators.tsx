@@ -61,16 +61,6 @@ export const TimelineTimePlaceholders: React.FC = () => {
 	);
 };
 
-export const TimelineTimePadding: React.FC = () => {
-	return (
-		<div
-			style={{
-				height: TIMELINE_TIME_INDICATOR_HEIGHT,
-			}}
-		/>
-	);
-};
-
 const NICE_SECOND_INTERVALS = [
 	1,
 	2,

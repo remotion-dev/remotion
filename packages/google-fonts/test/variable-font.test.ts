@@ -3,8 +3,12 @@ import {expect, mock, test} from 'bun:test';
 const registeredFontFaces: unknown[] = [];
 
 mock.module('remotion', () => ({
+	cancelRender: (error: unknown) => {
+		throw error;
+	},
 	continueRender: () => undefined,
 	delayRender: () => 0,
+	getRemotionEnvironment: () => ({isRendering: false}),
 }));
 mock.module('remotion/no-react', () => ({
 	NoReactInternals: {

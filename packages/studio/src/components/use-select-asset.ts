@@ -1,17 +1,26 @@
 import {useCallback, useContext} from 'react';
 import {Internals} from 'remotion';
 import type {ExpandedFoldersState} from '../helpers/persist-open-folders';
+import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {FolderContext} from '../state/folders';
+import {SidebarContext} from '../state/sidebar';
 import {explorerSidebarTabs} from './ExplorerPanelRef';
 
 export const useSelectAsset = () => {
 	const {setCanvasContent} = useContext(Internals.CompositionSetters);
+	const {selectedSidebarPanel, setSelectedSidebarPanel} =
+		useContext(SidebarContext);
 	const {setAssetFoldersExpanded} = useContext(FolderContext);
 
 	return useCallback(
 		(asset: string) => {
 			setCanvasContent({type: 'asset', asset});
-			explorerSidebarTabs.current?.selectAssetsPanel();
+			if (!getStudioExperimentalNewLayout()) {
+				explorerSidebarTabs.current?.selectAssetsPanel();
+			} else if (selectedSidebarPanel === 'compositions') {
+				setSelectedSidebarPanel('assets');
+			}
+
 			setAssetFoldersExpanded((ex) => {
 				const split = asset.split('/');
 
@@ -28,6 +37,11 @@ export const useSelectAsset = () => {
 				return newState;
 			});
 		},
-		[setAssetFoldersExpanded, setCanvasContent],
+		[
+			selectedSidebarPanel,
+			setSelectedSidebarPanel,
+			setAssetFoldersExpanded,
+			setCanvasContent,
+		],
 	);
 };

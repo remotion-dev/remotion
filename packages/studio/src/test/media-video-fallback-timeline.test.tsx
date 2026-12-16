@@ -1,7 +1,7 @@
 import {afterEach, expect, spyOn, test} from 'bun:test';
 import {Video} from '@remotion/media';
 import {Player, PlayerInternals} from '@remotion/player';
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import {cleanup, render, waitFor} from '@testing-library/react';
 import React from 'react';
 import type {TSequence} from 'remotion';
@@ -10,7 +10,7 @@ import {shouldShowTrackInTimeline} from '../components/Timeline/should-show-trac
 afterEach(cleanup);
 
 test('a trimmed Video keeps one timeline layer when native playback takes over', async () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const isPlayer = Object.getOwnPropertyDescriptor(window, 'remotion_isPlayer');
 	// Simulate an unavailable browser canvas without starting a browser or fetching media.
 	const getContext = Object.getOwnPropertyDescriptor(

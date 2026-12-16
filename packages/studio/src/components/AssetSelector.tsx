@@ -244,8 +244,6 @@ export const AssetSelector: React.FC<{
 		>
 			<ExplorerQuickSwitcherTrigger
 				mode="assets"
-				showShortcut
-				tabIndex={tabIndex}
 				getActions={getAssetActions}
 			/>
 			{staticFiles.length === 0 ? (

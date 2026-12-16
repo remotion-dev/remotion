@@ -33,6 +33,7 @@ import {JsxElementIdentityMismatchError} from './sequence-props/jsx-component-id
 import {JsxElementNotFoundAtLocationError} from './sequence-props/jsx-element-not-found-at-location-error';
 import {getKeyframeInterpolationFunctionForCallee} from './sequence-props/keyframe-interpolation-function';
 import {getStaticNumericValue} from './sequence-props/static-numeric-value';
+import {getKeyframeUpdatesForAddRequest} from './update-keyframes';
 import {validateKeyframePasteTiming} from './validate-keyframe-paste-timing';
 
 export {
@@ -171,6 +172,14 @@ export type {
 } from './codemod-project';
 export {applyCodemodChanges} from './codemod-project';
 export {deleteNodes, type DeleteNodesOptions} from './delete-nodes';
+export {addMarker, type AddMarkerOptions} from './add-marker';
+export {
+	getMarkers,
+	type CodemodMarker,
+	type GetMarkersOptions,
+} from './get-markers';
+export {updateMarker, type UpdateMarkerOptions} from './update-marker';
+export {deleteMarkers, type DeleteMarkersOptions} from './delete-markers';
 export {canUnwrapNode, unwrapNode, type UnwrapNodeOptions} from './unwrap-node';
 export {canWrapNode, wrapNode, type WrapNodeOptions} from './wrap-node';
 export {
@@ -237,6 +246,7 @@ export const CodemodsInternals = {
 	resolveNodePathsFromLocations,
 	resolveOpenTimelineMedia,
 	validateKeyframePasteTiming,
+	getKeyframeUpdatesForAddRequest,
 };
 
 export {

@@ -1,3 +1,4 @@
+import {getEditorKeyframes} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo} from 'react';
 import type {DragOverrideValue} from 'remotion';
 import {Internals, useVideoConfig} from 'remotion';
@@ -13,14 +14,14 @@ import {
 import {useRuntimeValues} from '../../helpers/use-runtime-values';
 import {Plus} from '../../icons/plus';
 import {renderFrame} from '../../state/render-frame';
-import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
 import {
 	callAddEffectKeyframe,
 	callAddSequenceKeyframe,
 } from '../Timeline/call-add-keyframe';
 import {EasingEditor} from '../Timeline/EasingEditorModal';
 import {
-	getKeyframePlaybackRate,
+	getKeyframeSourceFrame,
+	getKeyframeLocalFrame,
 	getKeyframeDisplayOffset,
 } from '../Timeline/get-timeline-keyframes';
 import {
@@ -32,6 +33,7 @@ import {
 	getSelectedEasingUpdate,
 	type EasingSelection,
 } from '../Timeline/update-selected-easing';
+import {getCallbackTiming} from '../Timeline/volume-callback-keyframes';
 import {
 	InspectorQuickActionsSection,
 	InspectorBackAction,
@@ -41,8 +43,8 @@ import {
 import {getEasingSelectionFromCurrentKeyframes} from './easing-inspector-selection';
 import {KeyframeEasingNavigator} from './KeyframeEasingNavigator';
 import {KeyframeSettings} from './KeyframeSettings';
+import {SelectedInspectorBody} from './SelectedInspectorBody';
 import {SequenceInspectorSections} from './SequenceInspectorHeader';
-import {selectedContainer} from './styles';
 import {useTrackForSelection} from './use-track-for-selection';
 
 type EasingInspectorDetails = {
@@ -193,6 +195,7 @@ export const EasingInspector: React.FC<{
 			return null;
 		}
 
+		if (getCallbackTiming(easingUpdate.propStatus)) return selection;
 		return getEasingSelectionFromCurrentKeyframes({
 			keyframeDisplayOffset: track.keyframeDisplayOffset,
 			keyframePlaybackRate: track.keyframePlaybackRate,
@@ -200,7 +203,7 @@ export const EasingInspector: React.FC<{
 			propStatus: easingUpdate.propStatus,
 			segmentIndex: easingUpdate.segmentIndex,
 		});
-	}, [easingUpdate, selection.nodePathInfo, track]);
+	}, [easingUpdate, selection, track]);
 	const easingKeyframeDisplayOffset =
 		easingUpdate === null || track === null
 			? 0
@@ -256,19 +259,18 @@ export const EasingInspector: React.FC<{
 				return;
 			}
 
-			const sourceFrame =
-				(timelinePosition - easingKeyframeDisplayOffset) *
-				getKeyframePlaybackRate(
-					easingUpdate.propStatus,
-					track.keyframePlaybackRate,
-				);
+			const sourceFrame = getKeyframeSourceFrame({
+				displayFrame: timelinePosition,
+				propStatus: easingUpdate.propStatus,
+				keyframeDisplayOffset: easingKeyframeDisplayOffset,
+				keyframePlaybackRate: track.keyframePlaybackRate,
+			});
+			if (!Number.isFinite(sourceFrame)) return;
 			const value = Internals.getEffectiveVisualModeValue({
 				propStatus: easingUpdate.propStatus,
 				dragOverrideValue: easingDetails.dragOverrideValue,
 				defaultValue: easingDetails.defaultValue,
-				frame:
-					(timelinePosition - track.keyframeDisplayOffset) *
-					track.keyframePlaybackRate,
+				frame: getKeyframeLocalFrame(sourceFrame, easingUpdate.propStatus),
 				shouldResortToDefaultValueIfUndefined: true,
 			});
 			const keyframeSelection = {
@@ -332,16 +334,10 @@ export const EasingInspector: React.FC<{
 					<KeyframeEasingNavigator
 						currentSelection={currentEasingSelection ?? selection}
 						includeEasings
-						keyframes={easingUpdate.propStatus.keyframes.map((keyframe) => ({
-							...keyframe,
-							frame:
-								keyframe.frame /
-									getKeyframePlaybackRate(
-										easingUpdate.propStatus,
-										track.keyframePlaybackRate,
-									) +
-								easingKeyframeDisplayOffset,
-						}))}
+						keyframes={getEditorKeyframes({
+							track,
+							propStatus: easingUpdate.propStatus,
+						})}
 						nodePathInfo={selection.nodePathInfo}
 					/>
 				)}
@@ -355,7 +351,6 @@ export const EasingInspector: React.FC<{
 			parentSelection,
 			selection,
 			track,
-			easingKeyframeDisplayOffset,
 		],
 	);
 
@@ -369,7 +364,7 @@ export const EasingInspector: React.FC<{
 	}
 
 	return (
-		<div style={selectedContainer} className={VERTICAL_SCROLLBAR_CLASSNAME}>
+		<SelectedInspectorBody>
 			<SequenceInspectorSections track={track} selection={null} />
 			<EasingEditor
 				key={getTimelineSelectionKey(currentEasingSelection)}
@@ -391,6 +386,6 @@ export const EasingInspector: React.FC<{
 					</InspectorQuickAction>
 				</InspectorQuickActionsSection>
 			) : null}
-		</div>
+		</SelectedInspectorBody>
 	);
 };

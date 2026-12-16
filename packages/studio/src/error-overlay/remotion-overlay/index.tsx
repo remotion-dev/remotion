@@ -4,19 +4,30 @@
 // We support both, but Webpack chooses both of them and normalizes them to "react-dom/client",
 // hence why we import the right thing all the time but need to differentiate here
 
+import type {ReactElement} from 'react';
 import ReactDOM from 'react-dom/client';
+import {drawRef} from '../../state/canvas-ref';
 import {Overlay} from './Overlay';
 
+let renderOverlay: ((element: ReactElement) => void) | null = null;
+
+export const setErrorOverlayCanvas = (canvas: HTMLDivElement | null) => {
+	renderOverlay?.(<Overlay canvas={canvas} />);
+};
+
 export const mountRemotionOverlay = () => {
+	const container = document.getElementById(
+		'remotion-error-overlay',
+	) as HTMLDivElement;
 	if (ReactDOM.createRoot) {
-		ReactDOM.createRoot(
-			document.getElementById('remotion-error-overlay') as HTMLDivElement,
-		).render(<Overlay />);
+		const root = ReactDOM.createRoot(container);
+		renderOverlay = (element) => root.render(element);
 	} else {
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		(ReactDOM as unknown as {render: any}).render(
-			<Overlay />,
-			document.getElementById('remotion-error-overlay'),
-		);
+		const legacy = ReactDOM as unknown as {
+			render: (element: ReactElement, target: HTMLElement) => void;
+		};
+		renderOverlay = (element) => legacy.render(element, container);
 	}
+
+	setErrorOverlayCanvas(drawRef.current);
 };

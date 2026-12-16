@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import sidebars from './sidebars';
 
-const tocsRenderedFromData = ['shapes'];
+const tocsRenderedFromData = ['shapes', 'luts'];
 
 const docsDir = path.join(__dirname, 'docs');
 

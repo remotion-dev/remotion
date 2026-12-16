@@ -18,6 +18,8 @@ const cases: Record<string, string> = {
 	'radial px stops': 'radial-gradient(circle, #e11d48 10px, #2563eb 30px)',
 	'elliptical px stops': 'radial-gradient(#e11d48 10px, #2563eb 50px)',
 	'radial stop beyond 100%': 'radial-gradient(circle, #e11d48, #2563eb 150%)',
+	'positioned zero-radius tile':
+		'radial-gradient(circle closest-side at left center, red, blue) 30px 40px / 20px 20px no-repeat',
 };
 
 test('matches native gradient stops', async (t) => {
@@ -64,6 +66,7 @@ test('matches native gradient stops', async (t) => {
 	const actual = await (
 		await renderStillOnWeb({
 			composition: fixture,
+			allowHtmlInCanvas: false,
 			frame: 0,
 			licenseKey: 'free-license',
 			inputProps: {},

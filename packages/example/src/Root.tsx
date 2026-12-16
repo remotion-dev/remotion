@@ -92,6 +92,8 @@ import {
 	CrosswarpTransitionDocThumb,
 	DissolveTransitionDoc,
 	DissolveTransitionDocThumb,
+	DreamyZoomTransitionDoc,
+	DreamyZoomTransitionDocThumb,
 	FilmBurnTransitionDoc,
 	FilmBurnTransitionDocThumb,
 	HtmlInCanvasComplexText,
@@ -200,7 +202,7 @@ import {TrackAudioIntrinsicDurationRepro} from './TrackAudioIntrinsicDurationRep
 import {AudioTransition} from './Transitions/AudioTransition';
 import {
 	BasicTransition,
-	BasicTransitionSceneB,
+	LandscapeWithProgress,
 } from './Transitions/BasicTransition';
 import {CustomTransition} from './Transitions/CustomTransition';
 import {
@@ -290,6 +292,7 @@ import {LayoutNoneOutlines} from './LayoutNoneOutlines';
 import {LightLeakExample} from './LightLeak';
 import {LightLeakAnimatedSize} from './LightLeak/AnimatedSize';
 import {LoopDisplayTestComp} from './LoopDisplayTest';
+import {LutsExample, lutsExampleDuration} from './Luts';
 import {MacCursorsExample} from './MacCursors';
 import {MediaTimelineTestbed} from './MediaTimelineTestbed';
 import {MixBlendMode} from './MixBlendMode/MixBlendMode';
@@ -357,7 +360,6 @@ import {NewVideoBufferStateComp} from './VideoInterruptedByForeignBuffer';
 import {VideoTestingPlayback} from './VideoTesting/playback';
 import {VideoTestingTrim} from './VideoTesting/trim';
 import {RemotionMediaVideoTexture} from './VideoTexture';
-import {VisualControls} from './VisualControls';
 import {AffineFrameClock} from './VisualModeTests/AffineFrameClock';
 import {ConstantMultiplication} from './VisualModeTests/ConstantMultiplication';
 import {FastUpdates} from './VisualModeTests/FastUpdates';
@@ -1450,6 +1452,22 @@ export const Index: React.FC = () => {
 					<Composition
 						id="zoom-blur-transition-doc-thumb"
 						component={ZoomBlurTransitionDocThumb}
+						fps={30}
+						height={280}
+						width={540}
+						durationInFrames={60}
+					/>
+					<Composition
+						id="dreamy-zoom-transition-doc"
+						component={DreamyZoomTransitionDoc}
+						fps={30}
+						height={1080}
+						width={1920}
+						durationInFrames={90}
+					/>
+					<Composition
+						id="dreamy-zoom-transition-doc-thumb"
+						component={DreamyZoomTransitionDocThumb}
 						fps={30}
 						height={280}
 						width={540}
@@ -2570,8 +2588,8 @@ export const Index: React.FC = () => {
 					width={1920}
 				/>
 				<Composition
-					id="transition-scene-b"
-					component={BasicTransitionSceneB}
+					id="transition-landscape"
+					component={LandscapeWithProgress}
 					fps={30}
 					height={1080}
 					durationInFrames={30}
@@ -2888,16 +2906,6 @@ export const Index: React.FC = () => {
 					durationInFrames={900}
 				/>
 			</Folder>
-			<Folder name="visual-controls">
-				<Composition
-					id="visual-controls"
-					component={VisualControls}
-					width={1920}
-					height={2400}
-					fps={30}
-					durationInFrames={900}
-				/>
-			</Folder>
 			<Still id="whisper-web" component={WhisperWeb} width={800} height={800} />
 			<Composition
 				id="empty"
@@ -3108,6 +3116,14 @@ export const Index: React.FC = () => {
 				height={1080}
 				fps={30}
 				durationInFrames={120}
+			/>
+			<Composition
+				id="luts"
+				component={LutsExample}
+				width={1280}
+				height={720}
+				fps={30}
+				durationInFrames={lutsExampleDuration}
 			/>
 			<Composition
 				id="sfx"

@@ -1,10 +1,8 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import {useCallback, useContext, type ContextType} from 'react';
 import type {TSequence} from 'remotion';
 import {Internals} from 'remotion';
 import {useSyncExternalStore} from '../../helpers/use-sync-external-store';
-import {getTimelineSequenceNaturalDuration} from './get-timeline-sequence-natural-duration';
-import {isCascadingSequence} from './TimelineSequenceRightEdgeDragHandle';
 
 type SequenceRegistry = NonNullable<
 	ContextType<typeof Internals.SequenceRegistryContext>
@@ -225,7 +223,7 @@ export const useTimelineSequenceRegistry = (sequenceId: string) => {
 			const sequence = sequences[i];
 			indexById.set(sequence.id, i);
 			const identity = sequence.controls?.componentIdentity;
-			if (!identity || !isCascadingSequence(sequence)) {
+			if (!identity || !EditorInternals.isCascadingSequence(sequence)) {
 				continue;
 			}
 
@@ -239,7 +237,7 @@ export const useTimelineSequenceRegistry = (sequenceId: string) => {
 		const adjacentById = new Map<string, SequenceAdjacency>();
 		for (const byIdentity of siblingsByParent.values()) {
 			for (const siblings of byIdentity.values()) {
-				const sorted = CanvasInternals.sortItemsByCommitOrder(
+				const sorted = EditorInternals.sortItemsByCommitOrder(
 					siblings,
 					(sequence) => sequence.timelineOrder,
 				);
@@ -332,7 +330,10 @@ export const useTimelineSequenceNaturalDuration = ({
 		const sequences = registry.getSnapshot();
 		const sequence = sequences.find((candidate) => candidate.id === sequenceId);
 		return sequence
-			? getTimelineSequenceNaturalDuration({sequence, sequences})
+			? EditorInternals.getTimelineSequenceNaturalDuration({
+					sequence,
+					sequences,
+				})
 			: null;
 	}, [enabled, registry, sequenceId]);
 

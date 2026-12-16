@@ -12,13 +12,8 @@ import path from 'node:path';
 
 const packageRoot = path.resolve(import.meta.dir, '..');
 const generatedSkillsRoot = path.join(packageRoot, 'skills');
-const embeddedRoots = [
-	path.join(generatedSkillsRoot, 'remotion-best-practices'),
-	path.join(generatedSkillsRoot, 'remotion-best-practices', 'remotion-markup'),
-	path.join(generatedSkillsRoot, 'remotion-markup'),
-];
 
-test('portable Agent Plugins manifest describes the built package', () => {
+test('portable and Codex manifests describe their plugin packages', () => {
 	const packageJson = JSON.parse(
 		readFileSync(path.join(packageRoot, 'package.json'), 'utf-8'),
 	) as Record<string, unknown>;
@@ -38,32 +33,15 @@ test('portable Agent Plugins manifest describes the built package', () => {
 	expect(manifest.name).toBe('remotion');
 	expect(manifest.version).toBe(packageJson.version);
 	expect(codexManifest.version).toBe(packageJson.version);
-	expect(codexManifest.mcpServers).toBe('./.mcp.json');
+	expect(codexManifest.skills).toBe('./skills/');
+	expect(codexManifest).not.toHaveProperty('mcpServers');
+	expect(existsSync(path.join(packageRoot, '.mcp.json'))).toBe(false);
 	const endpoint = 'https://remotion.dev/mcp';
 	expect(
 		JSON.parse(readFileSync(path.join(packageRoot, 'mcp.json'), 'utf8')),
 	).toEqual({
 		$schema: 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json',
 		mcpServers: {remotion: {type: 'streamable-http', url: endpoint}},
-	});
-	expect(
-		JSON.parse(readFileSync(path.join(packageRoot, '.mcp.json'), 'utf8')),
-	).toEqual({
-		mcpServers: {
-			remotion: {
-				type: 'http',
-				url: endpoint,
-				extensions: {
-					'com.openai': {
-						auth: {
-							type: 'mixed',
-							client: {mode: 'dcr'},
-							baseScopes: ['remotion:account'],
-						},
-					},
-				},
-			},
-		},
 	});
 	for (const pluginManifest of [manifest, codexManifest]) {
 		expect(pluginManifest).toMatchObject({
@@ -156,14 +134,12 @@ const expectValidSkills = (skillsRoot: string) => {
 		'https://www.remotion.dev/docs/license/pricing',
 	);
 	expect(canonicalLicense).not.toContain('remotion.pro');
-	for (const licensePath of [
-		'remotion-license/SKILL.md',
-		'remotion-best-practices/remotion-license/REFERENCE.md',
-	]) {
-		expect(readFileSync(path.join(skillsRoot, licensePath), 'utf-8')).toBe(
-			canonicalLicense,
-		);
-	}
+	expect(
+		readFileSync(
+			path.join(skillsRoot, 'remotion-license', 'SKILL.md'),
+			'utf-8',
+		),
+	).toBe(canonicalLicense);
 };
 
 test('generated Agent Plugin skills have valid metadata and content', () => {
@@ -185,32 +161,6 @@ test('only top-level skills use the discovery filename', () => {
 	expect(discoveredSkills).toEqual(
 		topLevelSkillNames.map((skillName) => path.join(skillName, 'SKILL.md')),
 	);
-
-	for (const embeddedRoot of embeddedRoots) {
-		const embeddedSkillNames = getDirectories(embeddedRoot).filter(
-			(skillName) =>
-				existsSync(path.join(embeddedRoot, skillName, 'REFERENCE.md')),
-		);
-		for (const skillName of embeddedSkillNames) {
-			expect(existsSync(path.join(embeddedRoot, skillName, 'SKILL.md'))).toBe(
-				false,
-			);
-			expect(
-				existsSync(path.join(embeddedRoot, skillName, 'REFERENCE.md')),
-			).toBe(true);
-		}
-	}
-});
-
-test('links to embedded skills use the renamed file', () => {
-	for (const embeddedRoot of embeddedRoots) {
-		for (const file of getMarkdownFiles(embeddedRoot)) {
-			const contents = readFileSync(file, 'utf-8');
-			for (const skillName of getDirectories(embeddedRoot)) {
-				expect(contents).not.toContain(`${skillName}/SKILL.md`);
-			}
-		}
-	}
 });
 
 test('file links stay within each skill directory', () => {
@@ -237,16 +187,19 @@ test('file links stay within each skill directory', () => {
 	}
 });
 
-test('maps is available from either standalone parent skill', () => {
+test('the router and markup load the shared maps skill', () => {
 	for (const parentSkill of ['remotion-best-practices', 'remotion-markup']) {
-		const parentRoot = path.join(generatedSkillsRoot, parentSkill);
-		expect(readFileSync(path.join(parentRoot, 'SKILL.md'), 'utf-8')).toContain(
-			'(./remotion-maps/REFERENCE.md)',
+		const parent = path.join(generatedSkillsRoot, parentSkill);
+		expect(readFileSync(path.join(parent, 'SKILL.md'), 'utf-8')).toContain(
+			'Remotion Maps (`remotion-maps` skill)',
 		);
-		expect(
-			existsSync(path.join(parentRoot, 'remotion-maps', 'REFERENCE.md')),
-		).toBe(true);
+		for (const skillName of getDirectories(generatedSkillsRoot)) {
+			expect(existsSync(path.join(parent, skillName))).toBe(false);
+		}
 	}
+	expect(
+		existsSync(path.join(generatedSkillsRoot, 'remotion-maps', 'SKILL.md')),
+	).toBe(true);
 });
 
 test('remotion-best-practices opens the preview in the agent browser by default', () => {
@@ -304,7 +257,7 @@ test('portable build has valid skills and omits Codex troubleshooting', () => {
 			'utf-8',
 		);
 		expect(previewSkill).toContain(
-			"Open the exact URL in the agent client's available browser, such as the integrated browser in GitHub Copilot (VS Code) or Cursor.",
+			"Open the exact URL in the agent client's available browser, such as the integrated browser in GitHub Copilot (VS Code) or Grok Build.",
 		);
 		expect(previewSkill).not.toContain('Codex in-app browser');
 		expect(remotionSkill).not.toContain('## Codex troubleshooting');

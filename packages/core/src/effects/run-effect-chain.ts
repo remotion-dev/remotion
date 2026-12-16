@@ -596,6 +596,10 @@ const runEffectChainWithResize = async (
 
 	if (
 		(state.width === width && state.height === height) ||
+		(typeof OffscreenCanvas !== 'undefined' &&
+			source instanceof OffscreenCanvas &&
+			source.width === state.width &&
+			source.height === state.height) ||
 		!effects.some(
 			(effect) => !(effect.params as {disabled: boolean | undefined}).disabled,
 		)

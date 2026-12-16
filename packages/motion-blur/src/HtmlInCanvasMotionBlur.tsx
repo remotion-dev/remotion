@@ -166,8 +166,9 @@ const HtmlInCanvasMotionBlurInner: React.FC<
 	controls,
 }) => {
 	const {durationInFrames: compositionDurationInFrames} = useVideoConfig();
-	const parentTrimBefore =
-		useContext(Internals.SequenceContext)?.trimBefore ?? 0;
+	const parentEnd =
+		useContext(Internals.SequenceContext)?.localFrameEnd ??
+		compositionDurationInFrames;
 	const {isRendering} = useRemotionEnvironment();
 	const videoEnabled = Internals.useVideoEnabled();
 	const preferredBackend = useContext(Internals.PreferredEffectBackendContext);
@@ -217,7 +218,7 @@ const HtmlInCanvasMotionBlurInner: React.FC<
 				playbackRate,
 				loop,
 			}),
-			compositionDurationInFrames + parentTrimBefore - (from ?? 0),
+			parentEnd - (from ?? 0),
 		),
 	);
 	const lastFrame =

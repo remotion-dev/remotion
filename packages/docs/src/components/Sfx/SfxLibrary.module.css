@@ -31,6 +31,11 @@
 	border-radius: 999px;
 	background: var(--ifm-color-emphasis-800);
 	opacity: 0.5;
+	transition: opacity 0.2s ease;
+}
+
+.barPlayed {
+	opacity: 1;
 }
 
 a.titleLink,

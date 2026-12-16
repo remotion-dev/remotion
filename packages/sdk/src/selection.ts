@@ -2,13 +2,17 @@ import {useState} from 'react';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import {useSyncExternalStore} from './use-sync-external-store';
 
-export type CanvasSelectionItem =
+export type EditorSelectionItem =
 	| {
 			readonly type: 'guide';
 			readonly guideId: string;
 	  }
 	| {
 			readonly type: 'sequence';
+			readonly nodePathInfo: SequenceNodePathInfo;
+	  }
+	| {
+			readonly type: 'marker';
 			readonly nodePathInfo: SequenceNodePathInfo;
 	  }
 	| {
@@ -44,22 +48,29 @@ export type CanvasSelectionItem =
 			readonly segmentIndex: number;
 	  };
 
-export type CanvasSelectionSnapshot = {
-	readonly selectedItems: readonly CanvasSelectionItem[];
-	readonly anchor: CanvasSelectionItem | null;
+export type EditorSelectionSnapshot = {
+	readonly selectedItems: readonly EditorSelectionItem[];
+	readonly anchor: EditorSelectionItem | null;
 };
 
-export type CanvasSelectionInteraction = {
-	readonly shiftKey: boolean;
-	readonly toggleKey: boolean;
+export type EditorSelectionMode = 'replace' | 'range' | 'toggle';
+
+export type EditorSelectionInteraction = {
+	readonly mode: EditorSelectionMode;
 };
 
-export const EMPTY_CANVAS_SELECTION: CanvasSelectionSnapshot = {
+export type EditorSelectionSelectOptions = {
+	readonly item: EditorSelectionItem;
+	readonly mode: EditorSelectionMode;
+	readonly allSelectableItems: readonly EditorSelectionItem[];
+};
+
+export const EMPTY_CANVAS_SELECTION: EditorSelectionSnapshot = {
 	selectedItems: [],
 	anchor: null,
 };
 
-const getCanvasNodePathInfoKey = (info: SequenceNodePathInfo): string =>
+const getEditorNodePathInfoKey = (info: SequenceNodePathInfo): string =>
 	[
 		`${info.sequenceSubscriptionKey.absolutePath}:${JSON.stringify(
 			info.sequenceSubscriptionKey.nodePath,
@@ -68,54 +79,56 @@ const getCanvasNodePathInfoKey = (info: SequenceNodePathInfo): string =>
 		info.index,
 	].join('.');
 
-export const getCanvasSequenceSelectionKey = (
+export const getEditorSequenceSelectionKey = (
 	nodePathInfo: SequenceNodePathInfo,
-): string => getCanvasNodePathInfoKey({...nodePathInfo, auxiliaryKeys: []});
+): string => getEditorNodePathInfoKey({...nodePathInfo, auxiliaryKeys: []});
 
-export const getCanvasSelectionItemKey = (
-	item: CanvasSelectionItem,
+export const getEditorSelectionItemKey = (
+	item: EditorSelectionItem,
 ): string => {
 	switch (item.type) {
 		case 'guide':
 			return `guide.${item.guideId}`;
 		case 'sequence':
-			return `${getCanvasSequenceSelectionKey(item.nodePathInfo)}.sequence`;
+			return `${getEditorSequenceSelectionKey(item.nodePathInfo)}.sequence`;
+		case 'marker':
+			return `${getEditorSequenceSelectionKey(item.nodePathInfo)}.marker`;
 		case 'sequence-prop':
-			return `${getCanvasSequenceSelectionKey(
+			return `${getEditorSequenceSelectionKey(
 				item.nodePathInfo,
 			)}.sequence-prop.${item.key}`;
 		case 'sequence-all-effects':
-			return `${getCanvasSequenceSelectionKey(
+			return `${getEditorSequenceSelectionKey(
 				item.nodePathInfo,
 			)}.sequence-all-effects`;
 		case 'sequence-effect':
-			return `${getCanvasSequenceSelectionKey(
+			return `${getEditorSequenceSelectionKey(
 				item.nodePathInfo,
 			)}.sequence-effect.${item.i}`;
 		case 'sequence-effect-prop':
-			return `${getCanvasSequenceSelectionKey(
+			return `${getEditorSequenceSelectionKey(
 				item.nodePathInfo,
 			)}.sequence-effect-prop.${item.i}.${item.key}`;
 		case 'keyframe':
-			return `${getCanvasNodePathInfoKey(item.nodePathInfo)}.keyframe.${
+			return `${getEditorNodePathInfoKey(item.nodePathInfo)}.keyframe.${
 				item.frame
 			}`;
 		case 'easing':
-			return `${getCanvasNodePathInfoKey(item.nodePathInfo)}.easing.${
+			return `${getEditorNodePathInfoKey(item.nodePathInfo)}.easing.${
 				item.segmentIndex
 			}`;
 		default:
 			throw new Error(
-				`Unexpected Canvas selection type: ${item satisfies never}`,
+				`Unexpected editor selection type: ${item satisfies never}`,
 			);
 	}
 };
 
-const getCanvasSelectionType = (item: CanvasSelectionItem) => item.type;
+const getEditorSelectionType = (item: EditorSelectionItem) => item.type;
 
-const areCanvasSelectionTypesCompatible = (
-	firstType: CanvasSelectionItem['type'],
-	secondType: CanvasSelectionItem['type'],
+const areEditorSelectionTypesCompatible = (
+	firstType: EditorSelectionItem['type'],
+	secondType: EditorSelectionItem['type'],
 ): boolean => {
 	if (firstType === secondType) {
 		return true;
@@ -129,23 +142,23 @@ const areCanvasSelectionTypesCompatible = (
 	);
 };
 
-const isCanvasSelectionCompatibleWithType = (
-	item: CanvasSelectionItem,
-	type: CanvasSelectionItem['type'],
-) => areCanvasSelectionTypesCompatible(getCanvasSelectionType(item), type);
+const isEditorSelectionCompatibleWithType = (
+	item: EditorSelectionItem,
+	type: EditorSelectionItem['type'],
+) => areEditorSelectionTypesCompatible(getEditorSelectionType(item), type);
 
-const getCanvasSelectionAnchor = (
-	selectedItems: readonly CanvasSelectionItem[],
-	previousAnchor: CanvasSelectionItem | null,
-	targetType: CanvasSelectionItem['type'],
+const getEditorSelectionAnchor = (
+	selectedItems: readonly EditorSelectionItem[],
+	previousAnchor: EditorSelectionItem | null,
+	targetType: EditorSelectionItem['type'],
 ) => {
-	if (previousAnchor && getCanvasSelectionType(previousAnchor) === targetType) {
+	if (previousAnchor && getEditorSelectionType(previousAnchor) === targetType) {
 		return previousAnchor;
 	}
 
 	for (let i = selectedItems.length - 1; i >= 0; i--) {
 		const candidate = selectedItems[i];
-		if (getCanvasSelectionType(candidate) === targetType) {
+		if (getEditorSelectionType(candidate) === targetType) {
 			return candidate;
 		}
 	}
@@ -153,25 +166,25 @@ const getCanvasSelectionAnchor = (
 	return null;
 };
 
-const getCanvasRangeSelection = ({
+const getEditorRangeSelection = ({
 	anchor,
 	clickedItem,
 	allSelectableItems,
 }: {
-	readonly anchor: CanvasSelectionItem;
-	readonly clickedItem: CanvasSelectionItem;
-	readonly allSelectableItems: readonly CanvasSelectionItem[];
-}): readonly CanvasSelectionItem[] => {
-	const anchorKey = getCanvasSelectionItemKey(anchor);
-	const clickedKey = getCanvasSelectionItemKey(clickedItem);
+	readonly anchor: EditorSelectionItem;
+	readonly clickedItem: EditorSelectionItem;
+	readonly allSelectableItems: readonly EditorSelectionItem[];
+}): readonly EditorSelectionItem[] => {
+	const anchorKey = getEditorSelectionItemKey(anchor);
+	const clickedKey = getEditorSelectionItemKey(clickedItem);
 	const orderedOfType = allSelectableItems.filter(
-		(item) => getCanvasSelectionType(item) === clickedItem.type,
+		(item) => getEditorSelectionType(item) === clickedItem.type,
 	);
 	const anchorIndex = orderedOfType.findIndex(
-		(item) => getCanvasSelectionItemKey(item) === anchorKey,
+		(item) => getEditorSelectionItemKey(item) === anchorKey,
 	);
 	const clickedIndex = orderedOfType.findIndex(
-		(item) => getCanvasSelectionItemKey(item) === clickedKey,
+		(item) => getEditorSelectionItemKey(item) === clickedKey,
 	);
 
 	if (anchorIndex === -1 || clickedIndex === -1) {
@@ -185,19 +198,20 @@ const getCanvasRangeSelection = ({
 	return orderedOfType.slice(from, to + 1);
 };
 
-export const getCanvasSelectionAfterInteraction = ({
+export const getEditorSelectionAfterInteraction = ({
 	currentState,
 	clickedItem,
 	interaction,
 	allSelectableItems,
 }: {
-	readonly currentState: CanvasSelectionSnapshot;
-	readonly clickedItem: CanvasSelectionItem;
-	readonly interaction: CanvasSelectionInteraction;
-	readonly allSelectableItems: readonly CanvasSelectionItem[];
-}): CanvasSelectionSnapshot => {
+	readonly currentState: EditorSelectionSnapshot;
+	readonly clickedItem: EditorSelectionItem;
+	readonly interaction: EditorSelectionInteraction;
+	readonly allSelectableItems: readonly EditorSelectionItem[];
+}): EditorSelectionSnapshot => {
+	const {mode} = interaction;
 	const {selectedItems, anchor: previousAnchor} = currentState;
-	const clickedType = getCanvasSelectionType(clickedItem);
+	const clickedType = getEditorSelectionType(clickedItem);
 	if (clickedType === 'guide') {
 		return {
 			selectedItems: [clickedItem],
@@ -205,16 +219,16 @@ export const getCanvasSelectionAfterInteraction = ({
 		};
 	}
 
-	const nextAnchor = getCanvasSelectionAnchor(
+	const nextAnchor = getEditorSelectionAnchor(
 		selectedItems,
 		previousAnchor,
 		clickedType,
 	);
-	const clickedKey = getCanvasSelectionItemKey(clickedItem);
+	const clickedKey = getEditorSelectionItemKey(clickedItem);
 
-	if (interaction.shiftKey && nextAnchor) {
+	if (mode === 'range' && nextAnchor) {
 		return {
-			selectedItems: getCanvasRangeSelection({
+			selectedItems: getEditorRangeSelection({
 				anchor: nextAnchor,
 				clickedItem,
 				allSelectableItems,
@@ -223,16 +237,16 @@ export const getCanvasSelectionAfterInteraction = ({
 		};
 	}
 
-	if (interaction.toggleKey) {
+	if (mode === 'toggle') {
 		const compatibleItems = selectedItems.filter((item) =>
-			isCanvasSelectionCompatibleWithType(item, clickedType),
+			isEditorSelectionCompatibleWithType(item, clickedType),
 		);
 		const existingKeySet = new Set(
-			compatibleItems.map(getCanvasSelectionItemKey),
+			compatibleItems.map(getEditorSelectionItemKey),
 		);
 		if (existingKeySet.has(clickedKey)) {
 			const toggledSelection = compatibleItems.filter(
-				(item) => getCanvasSelectionItemKey(item) !== clickedKey,
+				(item) => getEditorSelectionItemKey(item) !== clickedKey,
 			);
 			return {
 				selectedItems: toggledSelection,
@@ -243,16 +257,16 @@ export const getCanvasSelectionAfterInteraction = ({
 		const selectableOrderMap = new Map(
 			allSelectableItems
 				.filter((item) =>
-					isCanvasSelectionCompatibleWithType(item, clickedType),
+					isEditorSelectionCompatibleWithType(item, clickedType),
 				)
 				.map(
-					(item, index) => [getCanvasSelectionItemKey(item), index] as const,
+					(item, index) => [getEditorSelectionItemKey(item), index] as const,
 				),
 		);
 		const extendedSelection = [...compatibleItems, clickedItem].sort((a, b) => {
 			return (
-				(selectableOrderMap.get(getCanvasSelectionItemKey(a)) ?? 0) -
-				(selectableOrderMap.get(getCanvasSelectionItemKey(b)) ?? 0)
+				(selectableOrderMap.get(getEditorSelectionItemKey(a)) ?? 0) -
+				(selectableOrderMap.get(getEditorSelectionItemKey(b)) ?? 0)
 			);
 		});
 		return {
@@ -267,25 +281,21 @@ export const getCanvasSelectionAfterInteraction = ({
 	};
 };
 
-export type CanvasSelectionController = {
-	readonly getSnapshot: () => CanvasSelectionSnapshot;
+export type EditorSelectionController = {
+	readonly getSnapshot: () => EditorSelectionSnapshot;
 	readonly subscribe: (listener: () => void) => () => void;
-	readonly select: (
-		item: CanvasSelectionItem,
-		interaction: CanvasSelectionInteraction,
-		allSelectableItems: readonly CanvasSelectionItem[],
-	) => void;
-	readonly setSelectedItems: (items: readonly CanvasSelectionItem[]) => void;
-	readonly setSnapshot: (snapshot: CanvasSelectionSnapshot) => void;
+	readonly select: (options: EditorSelectionSelectOptions) => void;
+	readonly setSelectedItems: (items: readonly EditorSelectionItem[]) => void;
+	readonly setSnapshot: (snapshot: EditorSelectionSnapshot) => void;
 	readonly clear: () => void;
 };
 
-export const createCanvasSelectionController =
-	(): CanvasSelectionController => {
+export const createEditorSelectionController =
+	(): EditorSelectionController => {
 		let snapshot = EMPTY_CANVAS_SELECTION;
 		const listeners = new Set<() => void>();
 
-		const setSnapshot = (nextSnapshot: CanvasSelectionSnapshot) => {
+		const setSnapshot = (nextSnapshot: EditorSelectionSnapshot) => {
 			snapshot = nextSnapshot;
 			for (const listener of listeners) {
 				listener();
@@ -298,12 +308,12 @@ export const createCanvasSelectionController =
 				listeners.add(listener);
 				return () => listeners.delete(listener);
 			},
-			select: (item, interaction, allSelectableItems) => {
+			select: ({item, mode, allSelectableItems}) => {
 				setSnapshot(
-					getCanvasSelectionAfterInteraction({
+					getEditorSelectionAfterInteraction({
 						currentState: snapshot,
 						clickedItem: item,
-						interaction,
+						interaction: {mode},
 						allSelectableItems,
 					}),
 				);
@@ -319,14 +329,14 @@ export const createCanvasSelectionController =
 		};
 	};
 
-export const useCanvasSelectionController = (): CanvasSelectionController => {
-	const [controller] = useState(createCanvasSelectionController);
+export const useEditorSelectionController = (): EditorSelectionController => {
+	const [controller] = useState(createEditorSelectionController);
 	return controller;
 };
 
-export const useCanvasSelection = (
-	controller: CanvasSelectionController,
-): CanvasSelectionSnapshot => {
+export const useEditorSelection = (
+	controller: EditorSelectionController,
+): EditorSelectionSnapshot => {
 	return useSyncExternalStore(
 		controller.subscribe,
 		controller.getSnapshot,

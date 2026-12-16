@@ -1,3 +1,4 @@
+import type {VisibilitySnapshot} from '../internal-state';
 import {
 	getEmbeddedFontStyleForSvg,
 	insertFontStyleInSvg,
@@ -12,11 +13,11 @@ const textFontProperties = [
 	'font-stretch',
 ] as const;
 
-const serializeSvg = (svg: SVGSVGElement) =>
-	new XMLSerializer()
-		.serializeToString(svg)
-		// eslint-disable-next-line no-control-regex
-		.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+// eslint-disable-next-line no-control-regex
+export const xmlControls = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g;
+
+export const serializeSvg = (svg: SVGSVGElement) =>
+	new XMLSerializer().serializeToString(svg).replace(xmlControls, '');
 
 const getSvgTextElements = (svg: SVGSVGElement) =>
 	Array.from(
@@ -44,6 +45,34 @@ const getReferencedTemplates = (svg: SVGSVGElement) => {
 	return templates;
 };
 
+const repairDeclarations = (
+	style: string,
+	declarations: CSSStyleDeclaration,
+	doc: Document,
+) => {
+	const reparsed = doc.createElement('div').style;
+	reparsed.cssText = style;
+	const parsed = new Set(reparsed);
+	const lost = Array.from(declarations)
+		.filter((property) => !parsed.has(property))
+		.map(
+			(property) =>
+				`${property}: ${declarations.getPropertyValue(property)}${declarations.getPropertyPriority(property) ? ' !important' : ''};`,
+		);
+	return lost.length === 0 ? null : [style, ...lost].join(' ');
+};
+
+// WebKit serializes `border-radius` together with `corner-shape` as `corner`
+// shorthands, which it cannot parse while `CSSCornersShorthandEnabled` is off.
+// Returns the style attribute with the declarations that would get lost
+// appended, or `null` if parsing the attribute again loses nothing.
+const getRepairedStyle = (element: Element) => {
+	const style = element.getAttribute('style');
+	if (!style?.includes('corner') || !('style' in element)) return null;
+	const declarations = element.style as CSSStyleDeclaration;
+	return repairDeclarations(style, declarations, element.ownerDocument);
+};
+
 const drawableBySvg = new WeakMap<
 	SVGSVGElement,
 	{
@@ -53,41 +82,738 @@ const drawableBySvg = new WeakMap<
 	}
 >();
 
-export const turnSvgIntoDrawable = (svg: SVGSVGElement) => {
-	const {fill, color, width, height, opacity} = getComputedStyle(svg);
-	const textElements = getSvgTextElements(svg);
-	const referencedTemplates = textElements.length
-		? getReferencedTemplates(svg)
-		: new Set<Element>();
-	const textStyles = textElements.map((element) => {
-		// Templates inherit font selection from each <use> instance.
-		if (element.closest('defs, symbol')) return null;
-		let ancestor: Element = element;
-		while (ancestor !== svg) {
-			if (referencedTemplates.has(ancestor)) return null;
-			ancestor = ancestor.parentElement!;
+type VisibilityRule = Pick<
+	CSSStyleRule,
+	'parentRule' | 'selectorText' | 'style'
+>;
+
+const collectVisibilitySelectors = (
+	source: CSSRuleList | CSSStyleSheet,
+	element: Element,
+	selectors: {
+		visibility: VisibilityRule[];
+		aliases: VisibilityRule[];
+		external: VisibilityRule[];
+		registrations: Map<string, string>;
+	},
+	requireProbe: () => void,
+) => {
+	const view = element.ownerDocument.defaultView!;
+	if (source instanceof view.CSSStyleSheet) {
+		if (
+			source.disabled ||
+			(source.media.mediaText &&
+				!view.matchMedia(source.media.mediaText).matches)
+		)
+			return;
+		// Titled sheets may belong to an inactive set even when disabled is
+		// false. Probe document styles, but keep embedded expressions that
+		// are serialized with the SVG and can resolve per instance.
+		if (
+			source.title &&
+			!(source.ownerNode && element.contains(source.ownerNode))
+		) {
+			requireProbe();
+			return;
 		}
 
+		let rules: CSSRuleList;
+		try {
+			rules = source.cssRules;
+		} catch (error) {
+			if (error instanceof DOMException && error.name === 'SecurityError') {
+				requireProbe();
+				return;
+			}
+
+			throw error;
+		}
+
+		collectVisibilitySelectors(rules, element, selectors, requireProbe);
+		return;
+	}
+
+	for (const rule of source) {
+		// Starting styles seed transitions and do not participate in the resting cascade.
+		if (view.CSSStartingStyleRule && rule instanceof view.CSSStartingStyleRule)
+			continue;
+		if (view.CSSNamespaceRule && rule instanceof view.CSSNamespaceRule) {
+			// matches() cannot resolve prefixes from this sheet.
+			requireProbe();
+		}
+
+		if (rule instanceof view.CSSImportRule) {
+			if (rule.supportsText && !view.CSS.supports(`(${rule.supportsText})`))
+				continue;
+			if (rule.styleSheet)
+				collectVisibilitySelectors(
+					rule.styleSheet,
+					element,
+					// Imported sheets are not available to a standalone SVG image.
+					{...selectors, visibility: selectors.external},
+					requireProbe,
+				);
+			continue;
+		}
+
+		if (
+			rule instanceof view.CSSMediaRule &&
+			!view.matchMedia(rule.conditionText).matches
+		)
+			continue;
+		if (
+			view.CSSSupportsRule &&
+			rule instanceof view.CSSSupportsRule &&
+			!view.CSS.supports(rule.conditionText)
+		)
+			continue;
+		if (view.CSSPropertyRule && rule instanceof view.CSSPropertyRule) {
+			selectors.registrations.set(rule.name, rule.cssText);
+			continue;
+		}
+
+		const declaration =
+			rule instanceof CSSStyleRule
+				? rule
+				: view.CSSNestedDeclarations &&
+					  rule instanceof view.CSSNestedDeclarations
+					? {selectorText: '&', parentRule: rule.parentRule, style: rule.style}
+					: null;
+		if (declaration) {
+			const {style} = declaration;
+			if (style.visibility || style.all) selectors.visibility.push(declaration);
+			if (
+				Array.from(style).some(
+					(name) =>
+						name.startsWith('--') &&
+						style.getPropertyValue(name).includes('var('),
+				)
+			)
+				selectors.aliases.push(declaration);
+		}
+
+		if ('cssRules' in rule)
+			collectVisibilitySelectors(
+				(rule as CSSGroupingRule).cssRules,
+				element,
+				selectors,
+				requireProbe,
+			);
+	}
+};
+
+// Scope bounds and container queries depend on the matched element's ancestors. Ask the
+// browser to evaluate the same nested conditions without changing visibility.
+const matchesVisibilityConditions = (
+	element: Element,
+	rule: VisibilityRule,
+	isReferenced: (node: Element) => boolean,
+) => {
+	const view = element.ownerDocument.defaultView!;
+
+	// matches() binds :scope to the element. Let the stylesheet engine
+	// bind it to the @scope root when evaluating the nested selector.
+	// Rebuild the nesting context so the browser resolves & against the
+	// authored parent, including implicit descendant selectors.
+	const needsContext =
+		rule.selectorText.includes(':scope') || rule.selectorText.includes('&');
+	if (!needsContext && !element.matches(rule.selectorText)) return false;
+	const selector = rule.selectorText;
+	let query = '';
+	for (let parent = rule.parentRule; parent; parent = parent.parentRule) {
+		let header: string;
+		if (parent instanceof CSSStyleRule) {
+			header = parent.selectorText;
+		} else if (
+			view.CSSContainerRule &&
+			parent instanceof view.CSSContainerRule
+		) {
+			header = '@container ' + parent.conditionText;
+		} else if (view.CSSScopeRule && parent instanceof view.CSSScopeRule) {
+			// The instance tree starts at the referenced template. A scope
+			// rooted above it can match the source but not the instance.
+			if (!parent.start) return false;
+			const start = element.closest(parent.start);
+			if (!start || !isReferenced(start)) return false;
+			header =
+				'@scope (' +
+				parent.start +
+				')' +
+				(parent.end ? ' to (' + parent.end + ')' : '');
+		} else continue;
+		query =
+			header +
+			' {' +
+			(query || selector + ' { --remotion-condition-match: 1 }') +
+			'}';
+	}
+
+	if (!query) return !needsContext || element.matches(rule.selectorText);
+	const root = element.getRootNode();
+	if (!(root instanceof Document || root instanceof ShadowRoot)) return false;
+	const sheet = new view.CSSStyleSheet();
+	sheet.replaceSync(':where(svg *) { --remotion-condition-match: 0 }' + query);
+	const previous = [...root.adoptedStyleSheets];
+	root.adoptedStyleSheets = [...previous, sheet];
+	try {
+		return (
+			view
+				.getComputedStyle(element)
+				.getPropertyValue('--remotion-condition-match')
+				.trim() === '1'
+		);
+	} finally {
+		root.adoptedStyleSheets = previous;
+	}
+};
+
+const matchesRule = (
+	element: Element,
+	rule: VisibilityRule,
+	isReferenced: (node: Element) => boolean,
+	onUnknown: boolean,
+) => {
+	try {
+		return matchesVisibilityConditions(element, rule, isReferenced);
+	} catch (error) {
+		// Namespace prefixes in a stylesheet are unavailable to matches().
+		if (!(error instanceof DOMException && error.name === 'SyntaxError'))
+			throw error;
+		return onUnknown;
+	}
+};
+
+const matchesVisibility = (
+	selectors: VisibilityRule[],
+	element: Element,
+	onUnknown: boolean,
+	isReferenced: (node: Element) => boolean,
+) =>
+	selectors.some((rule) => {
+		// Inline visibility can resolve var() differently for each use.
+		// Only an important author rule can override a normal inline value.
+		if (
+			(element instanceof SVGElement || element instanceof HTMLElement) &&
+			(element.style.visibility || element.style.all) &&
+			(element.style.getPropertyPriority('visibility') === 'important' ||
+				element.style.getPropertyPriority('all') === 'important' ||
+				(rule.style.getPropertyPriority('visibility') !== 'important' &&
+					rule.style.getPropertyPriority('all') !== 'important'))
+		)
+			return false;
+
+		return matchesRule(element, rule, isReferenced, onUnknown);
+	});
+
+const selectorFor = (element: Element, root: Document | ShadowRoot) => {
+	const path: string[] = [];
+	for (
+		let current: Element | null = element;
+		current;
+		current = current.parentElement
+	) {
+		const parent = current.parentNode!;
+		const index = Array.prototype.indexOf.call(parent.children, current) + 1;
+		path.unshift(':nth-child(' + index + ')');
+	}
+
+	if (root instanceof Document) path[0] = ':root';
+	else path.unshift(':host');
+
+	return path.join(' > ');
+};
+
+// CSSOM returns decoded names from computed styles. Parse escaped
+// identifiers with the browser so probes and snapshots use the same key.
+const visibilityInputs = (expression: string) => {
+	const names: string[] = [];
+	for (const match of expression.matchAll(
+		/var\(\s*(--(?:[\w-]|\P{ASCII}|\\(?:[0-9a-fA-F]{1,6}[\t\n\f\r ]?|[^0-9a-fA-F\n\r\f]))+)\s*[,)]/gu,
+	)) {
+		const raw = match[1];
+		if (!raw.includes('\\')) {
+			names.push(raw);
+			continue;
+		}
+
+		const declaration = document.createElement('div').style;
+		declaration.cssText = raw + ':initial';
+		if (declaration.length) names.push(declaration.item(0));
+	}
+
+	return names;
+};
+
+// Only freeze a nested use's own variables. Inherited values come from
+// its instance tree and may differ from those inside the original defs.
+const inheritsVariable = (
+	{source, template}: {source: Element; template: Element},
+	root: Document | ShadowRoot,
+	variable: string,
+	input: string,
+) => {
+	// Probe outside the referenced subtree. A declaration on a group
+	// between the use and the template boundary survives instantiation.
+	const parent = template.parentElement;
+	if (!parent) return false;
+	const sheet = new source.ownerDocument.defaultView!.CSSStyleSheet();
+	sheet.replaceSync(
+		selectorFor(parent, root) +
+			' {' +
+			CSS.escape(input) +
+			': remotion-inherited !important}',
+	);
+	const previous = [...root.adoptedStyleSheets];
+	root.adoptedStyleSheets = [...previous, sheet];
+	try {
+		if (
+			getComputedStyle(parent).getPropertyValue(input).trim() !==
+			'remotion-inherited'
+		)
+			return null;
+		return (
+			getComputedStyle(source).getPropertyValue(variable).trim() ===
+			'remotion-inherited'
+		);
+	} finally {
+		root.adoptedStyleSheets = previous;
+	}
+};
+
+// Test whether a declaration actually wins the cascade before copying an
+// instance-dependent value. Never change the original element or stylesheet.
+const tracksVisibility = ({
+	element,
+	root,
+	source,
+	property,
+	expression,
+}: {
+	element: Element;
+	root: Document | ShadowRoot;
+	source: Element;
+	property: string;
+	expression: string | null;
+}) => {
+	const sheet = new element.ownerDocument.defaultView!.CSSStyleSheet();
+	const marker =
+		getComputedStyle(element).visibility === 'visible' ? 'hidden' : 'visible';
+	sheet.replaceSync(
+		selectorFor(source, root) +
+			' {' +
+			CSS.escape(property) +
+			':' +
+			marker +
+			' !important}',
+	);
+	const previous = [...root.adoptedStyleSheets];
+	const authored = new Set(source.getAnimations({subtree: true}));
+	const cancelProbeTransitions = () => {
+		for (const animation of source.getAnimations({subtree: true})) {
+			if (
+				animation instanceof CSSTransition &&
+				(animation.transitionProperty === 'visibility' ||
+					animation.transitionProperty === property) &&
+				!authored.has(animation)
+			)
+				animation.cancel();
+		}
+	};
+
+	root.adoptedStyleSheets = [...previous, sheet];
+	try {
+		cancelProbeTransitions();
+		// A parent with inline !important can defeat the probe itself. In that
+		// case a matching child value is not evidence of a local declaration.
+		if (
+			property === 'visibility' &&
+			getComputedStyle(source).visibility !== marker
+		)
+			return null;
+		if (getComputedStyle(element).visibility !== marker) return false;
+		if (!expression) return true;
+		// Two matching declarations can depend on the same variable. Compare
+		// their fallback behavior with the browser's winner while it is unset.
+		const {style} = sheet.cssRules[0] as CSSStyleRule;
+		style.setProperty(property, 'initial', 'important');
+		cancelProbeTransitions();
+		const fallback = getComputedStyle(element).visibility;
+		style.setProperty('visibility', expression, 'important');
+		cancelProbeTransitions();
+		return getComputedStyle(element).visibility === fallback;
+	} finally {
+		root.adoptedStyleSheets = previous;
+		cancelProbeTransitions();
+	}
+};
+
+export const turnSvgIntoDrawable = (
+	svg: SVGSVGElement,
+	fontSources: Parameters<typeof getEmbeddedFontStyleForSvg>[1],
+	visibility: VisibilitySnapshot | null,
+) => {
+	const {fill, color, width, height, opacity} = getComputedStyle(svg);
+	const originalWidth = svg.getAttribute('width');
+	const originalHeight = svg.getAttribute('height');
+	const resolvedWidth = width.endsWith('px') && parseFloat(width);
+	const resolvedHeight = height.endsWith('px') && parseFloat(height);
+	const [authoredWidth, authoredHeight] = [
+		svg.width.baseVal,
+		svg.height.baseVal,
+	].map((length) =>
+		[
+			SVGLength.SVG_LENGTHTYPE_NUMBER,
+			SVGLength.SVG_LENGTHTYPE_PX,
+			SVGLength.SVG_LENGTHTYPE_CM,
+			SVGLength.SVG_LENGTHTYPE_MM,
+			SVGLength.SVG_LENGTHTYPE_IN,
+			SVGLength.SVG_LENGTHTYPE_PT,
+			SVGLength.SVG_LENGTHTYPE_PC,
+		].some((unit) => unit === length.unitType)
+			? length.value
+			: null,
+	);
+	const resizedWithoutViewBox =
+		!svg.hasAttribute('viewBox') &&
+		originalWidth !== null &&
+		originalHeight !== null &&
+		authoredWidth !== null &&
+		authoredHeight !== null &&
+		authoredWidth >= 0 &&
+		authoredHeight >= 0 &&
+		Number.isFinite(authoredWidth) &&
+		Number.isFinite(authoredHeight) &&
+		resolvedWidth &&
+		resolvedHeight &&
+		(resolvedWidth !== authoredWidth || resolvedHeight !== authoredHeight);
+	const needsExplicitDimensions =
+		resizedWithoutViewBox ||
+		svg.preserveAspectRatio.baseVal.align ===
+			SVGPreserveAspectRatio.SVG_PRESERVEASPECTRATIO_NONE;
+
+	// HTML percentages in a foreignObject can resolve against its owning page.
+	// Capture used sizes before changing the SVG viewport for its image document.
+	const foreignObjectSizes = resizedWithoutViewBox
+		? Array.from(
+				svg.querySelectorAll<HTMLElement>('foreignObject > *'),
+				(child) => {
+					if (child.namespaceURI !== 'http://www.w3.org/1999/xhtml')
+						return null;
+					const computed = getComputedStyle(child);
+					// Used pixel heights can come from auto. Freezing them makes
+					// percentage-height descendants resolve against a definite box.
+					const sizes = child.computedStyleMap?.();
+					const capture = (axis: 'width' | 'height') => {
+						const value = sizes?.get(axis)?.toString() ?? child.style[axis];
+						return value && value !== 'auto' ? computed[axis] : '';
+					};
+
+					return {width: capture('width'), height: capture('height')};
+				},
+			)
+		: null;
+
+	const textElements = getSvgTextElements(svg);
+	const referencedTemplates =
+		textElements.length || visibility?.has(svg)
+			? getReferencedTemplates(svg)
+			: new Set<Element>();
+	// Templates can inherit fonts and custom properties from each <use>.
+	const getTemplateRoot = (element: Element) => {
+		let ancestor: Element | null = element;
+		while (ancestor && ancestor !== svg) {
+			if (referencedTemplates.has(ancestor)) return ancestor;
+			ancestor = ancestor.parentElement;
+		}
+
+		return null;
+	};
+
+	const isReferenced = (element: Element) => getTemplateRoot(element) !== null;
+
+	const textStyles = textElements.map((element) => {
+		if (element.closest('defs, symbol') || isReferenced(element)) return null;
 		const style = getComputedStyle(element);
 		return textFontProperties.map((property) =>
 			style.getPropertyValue(property),
 		);
 	});
 
-	const embeddedFontStyle = getEmbeddedFontStyleForSvg(svg);
+	const embeddedFontStyle = getEmbeddedFontStyleForSvg(svg, fontSources);
 	// Non-CSS style elements do not parse carried font rules. Clone sheets are detached.
-	let fontStyleIndex = Array.from(svg.querySelectorAll('style'), (style) =>
-		Boolean(style.sheet),
-	).lastIndexOf(true);
+	const styles = Array.from(svg.querySelectorAll('style'));
+	let fontStyleIndex = styles
+		.map((style) => Boolean(style.sheet))
+		.lastIndexOf(true);
 
+	// Preserve visibility changes where external rules disappear from the image.
+	const visibilityOverrides = new Map<number, string>();
+	const visibilityVariables = new Set<string>();
+	const templateAliases = new Map<number, {name: string; value: string}>();
+	// A visibility declaration carried by the template can depend on custom
+	// properties inherited from each <use>. Keep those declarations intact,
+	// but capture visibility changes from the surrounding document.
+	const registrations = new Map<string, string>();
+	const carried: VisibilityRule[] = [];
+	const external: VisibilityRule[] = [];
+	const aliases: VisibilityRule[] = [];
+
+	// External rules disappear when the SVG is serialized. An explicit
+	// declaration can match <defs> yet differ from the inheriting <use>.
+	// When a sheet cannot be read, probe inheritance through the parent.
+	// A declaration on the template itself could override a layered author rule.
+	let unknown = false;
+	const root = svg.getRootNode();
+	if (
+		visibility?.has(svg) &&
+		referencedTemplates.size &&
+		(root instanceof Document || root instanceof ShadowRoot)
+	) {
+		for (const sheet of [...root.styleSheets, ...root.adoptedStyleSheets]) {
+			collectVisibilitySelectors(
+				sheet,
+				svg,
+				{
+					visibility:
+						sheet.ownerNode && svg.contains(sheet.ownerNode)
+							? carried
+							: external,
+					aliases,
+					registrations,
+					external,
+				},
+				() => {
+					unknown = true;
+				},
+			);
+		}
+	}
+
+	if (visibility?.has(svg)) {
+		const scopedRules = [...external, ...carried].filter((rule) => {
+			const Scope = svg.ownerDocument.defaultView!.CSSScopeRule;
+			if (!Scope) return false;
+			for (let parent = rule.parentRule; parent; parent = parent.parentRule)
+				if (parent instanceof Scope) return true;
+			return false;
+		});
+		const carriedVariables = carried.filter(({style}) =>
+			style.visibility.includes('var('),
+		);
+		const variableRules = [...external, ...carriedVariables].filter(({style}) =>
+			style.visibility.includes('var('),
+		);
+		[svg, ...svg.querySelectorAll('*')].forEach((element, i) => {
+			const keyword = visibility.get(element);
+			if (keyword === undefined) return;
+			const template = referencedTemplates.size > 0 && isReferenced(element);
+			// A matching embedded rule can lose the cascade to a rule that
+			// disappears on serialization. In that case use the captured result.
+			const externalMatch =
+				template && matchesVisibility(external, element, false, isReferenced);
+			if (template && !externalMatch) {
+				if (element instanceof SVGElement || element instanceof HTMLElement) {
+					for (const name of visibilityInputs(element.style.visibility))
+						visibilityVariables.add(name);
+				}
+
+				for (const rule of carriedVariables) {
+					if (matchesVisibility([rule], element, false, isReferenced)) {
+						for (const name of visibilityInputs(rule.style.visibility))
+							visibilityVariables.add(name);
+					}
+				}
+			}
+
+			if (
+				template &&
+				!externalMatch &&
+				(element.hasAttribute('visibility') ||
+					((element instanceof SVGElement || element instanceof HTMLElement) &&
+						(element.style.visibility !== '' || element.style.all !== '')) ||
+					matchesVisibility(carried, element, true, isReferenced))
+			)
+				return;
+			if (
+				externalMatch &&
+				(root instanceof Document || root instanceof ShadowRoot)
+			) {
+				for (const rule of variableRules) {
+					if (!matchesVisibility([rule], element, false, isReferenced))
+						continue;
+					const expression = rule.style.visibility;
+					const variable = expression.startsWith('var(')
+						? visibilityInputs(expression)[0]
+						: null;
+					if (
+						variable &&
+						tracksVisibility({
+							element,
+							root,
+							source: element,
+							property: variable,
+							expression,
+						})
+					) {
+						// Keep a variable expression only if the instance can supply it.
+						// A local declaration inside the template survives as its computed value.
+						const parent = getTemplateRoot(element)?.parentElement;
+						if (
+							parent &&
+							!tracksVisibility({
+								element,
+								root,
+								source: parent,
+								property: variable,
+								expression: null,
+							})
+						) {
+							// A template-local alias can still depend on the instance.
+							const alias = rule.style.getPropertyValue(variable).trim();
+							const [dependency] = visibilityInputs(alias);
+							if (
+								dependency &&
+								tracksVisibility({
+									element,
+									root,
+									source: parent,
+									property: dependency,
+									expression: null,
+								})
+							) {
+								for (const name of visibilityInputs(alias))
+									visibilityVariables.add(name);
+								templateAliases.set(i, {name: variable, value: alias});
+								visibilityOverrides.set(i, expression);
+							} else {
+								visibilityOverrides.set(i, keyword);
+							}
+
+							return;
+						}
+
+						for (const name of visibilityInputs(expression))
+							visibilityVariables.add(name);
+						visibilityOverrides.set(i, expression);
+						return;
+					}
+				}
+			}
+
+			const inherited =
+				element === svg ? 'visible' : visibility.get(element.parentElement!);
+			if (
+				template &&
+				keyword === inherited &&
+				((template && unknown) || externalMatch) &&
+				(root instanceof Document || root instanceof ShadowRoot) &&
+				element.parentElement &&
+				tracksVisibility({
+					element,
+					root,
+					source: element.parentElement,
+					property: 'visibility',
+					expression: null,
+				}) !== false
+			) {
+				visibilityOverrides.set(i, 'inherit');
+				return;
+			}
+
+			// A scope above the definition may hide its source without reaching
+			// the instance. Keep the instance's inherited visibility in that case.
+			if (
+				template &&
+				!externalMatch &&
+				keyword !== inherited &&
+				matchesVisibility(scopedRules, element, false, () => true)
+			)
+				return;
+			if (keyword !== inherited || externalMatch || (template && unknown))
+				visibilityOverrides.set(i, keyword);
+		});
+	}
+
+	const carryLiveRules =
+		referencedTemplates.size > 0 &&
+		styles.length > 0 &&
+		Boolean(visibility?.has(svg));
 	const authoredElements =
-		textElements.length > 0 ? [svg, ...svg.querySelectorAll('*')] : null;
-	const authoredStyles =
+		textElements.length > 0 ||
+		visibilityOverrides.size > 0 ||
+		visibilityVariables.size > 0 ||
+		carryLiveRules ||
+		needsExplicitDimensions
+			? [svg, ...svg.querySelectorAll('*')]
+			: null;
+	// Snapshot before adding any [style] attribute to the mounted SVG.
+	const useVariables: {index: number; name: string; value: string}[] = [];
+	if (
+		visibilityVariables.size &&
+		(root instanceof Document || root instanceof ShadowRoot)
+	) {
+		const uses = (authoredElements ?? [])
+			.map((source, index) => ({source, index}))
+			.filter(({source}) => source.localName === 'use');
+		// Iterating the set also visits newly discovered alias dependencies.
+		for (const name of visibilityVariables) {
+			for (const {source, index} of uses) {
+				let value = visibility?.useVariables.get(source)?.get(name) ?? '';
+				const template = getTemplateRoot(source);
+				if (template) {
+					if (inheritsVariable({source, template}, root, name, name) !== false)
+						continue;
+					for (const rule of aliases) {
+						const alias = rule.style.getPropertyValue(name).trim();
+						if (!alias) continue;
+						const inputs = visibilityInputs(alias);
+						if (
+							!inputs.length ||
+							!matchesRule(source, rule, isReferenced, false)
+						)
+							continue;
+						if (
+							!inputs.some((input) =>
+								inheritsVariable({source, template}, root, name, input),
+							)
+						)
+							continue;
+						value = alias;
+						for (const input of inputs) visibilityVariables.add(input);
+						break;
+					}
+				}
+
+				// A reset must still win over a carried rule. An empty custom
+				// property declaration would suppress var() fallback instead.
+				useVariables.push({index, name, value: value || 'initial'});
+			}
+		}
+	}
+
+	const elementStylesBeforeSerialization =
 		authoredElements?.map((element) => element.getAttribute('style')) ?? null;
+	// Repairing corner shorthands changes the serialized style attribute.
+	// A selector can depend on its original spelling even in an SVG without text.
+	const cornerStylesBeforeSerialization =
+		!authoredElements &&
+		fontStyleIndex >= 0 &&
+		(svg.getAttribute('style')?.includes('corner') ||
+			svg.querySelector('[style*="corner"]'))
+			? [svg, ...svg.querySelectorAll('*')].map((element) =>
+					element.getAttribute('style'),
+				)
+			: null;
 	const authoredMedia =
 		authoredElements?.map((element) => element.getAttribute('media')) ?? null;
 	const authoredEmpty =
 		authoredElements?.map((element) => element.matches(':empty')) ?? null;
+	const authoredWidths = needsExplicitDimensions
+		? authoredElements!.map((element) => element.getAttribute('width'))
+		: null;
+	const authoredHeights = needsExplicitDimensions
+		? authoredElements!.map((element) => element.getAttribute('height'))
+		: null;
 
 	// Only direct children can inherit the root opacity. Preserve their computed
 	// values before neutralizing the root; descendants then inherit as authored.
@@ -103,15 +829,11 @@ export const turnSvgIntoDrawable = (svg: SVGSVGElement) => {
 		child.child.style.setProperty('opacity', child.opacity, 'important');
 	}
 
-	const originalStyle = svg.getAttribute('style');
-	const originalWidth = svg.getAttribute('width');
-	const originalHeight = svg.getAttribute('height');
-	const needsExplicitDimensions =
-		svg.preserveAspectRatio.baseVal.align ===
-		SVGPreserveAspectRatio.SVG_PRESERVEASPECTRATIO_NONE;
+	// Restoring the attribute makes the browser parse it again.
+	const originalStyle = getRepairedStyle(svg) ?? svg.getAttribute('style');
 
-	// SVG images need explicit dimensions to preserve their viewport when
-	// preserveAspectRatio="none" removes the intrinsic aspect ratio.
+	// Without a viewBox, layout sizes the viewport without scaling SVG user
+	// coordinates. Give the detached image the same viewport to preserve them.
 	if (needsExplicitDimensions) {
 		svg.setAttribute('width', width);
 		svg.setAttribute('height', height);
@@ -121,11 +843,11 @@ export const turnSvgIntoDrawable = (svg: SVGSVGElement) => {
 	// from the serialized SVG so they are not applied again inside its viewport.
 	svg.style.position = 'static';
 	svg.style.inset = 'auto';
-	svg.style.transform = 'none';
+	svg.style.setProperty('transform', 'none', 'important');
 	svg.style.setProperty('opacity', '1', 'important');
-	svg.style.translate = 'none';
-	svg.style.scale = 'none';
-	svg.style.rotate = 'none';
+	svg.style.setProperty('translate', 'none', 'important');
+	svg.style.setProperty('scale', 'none', 'important');
+	svg.style.setProperty('rotate', 'none', 'important');
 	svg.style.transformOrigin = '';
 	// Margins were already included in the positioning calculation,
 	// so we need to remove them to avoid double counting.
@@ -135,18 +857,60 @@ export const turnSvgIntoDrawable = (svg: SVGSVGElement) => {
 	svg.style.marginBottom = '0';
 	svg.style.fill = fill;
 	svg.style.color = color;
+	// The image document only sees the style attributes, not the parsed styles.
+	const repairedStyles = [svg, ...svg.querySelectorAll('[style]')].map(
+		getRepairedStyle,
+	);
+	const hasRepairedStyles = repairedStyles.some((style) => style !== null);
 	// CSSStyleSheet.disabled is runtime state and is not serialized as markup.
 	// Neutralize rules only in a clone, preserving nodes for structural selectors.
-	const styles = svg.querySelectorAll('style');
-	const hasDisabledStyles = Array.from(styles).some(
-		(style) => style.sheet?.disabled,
-	);
+	const hasDisabledStyles = styles.some((style) => style.sheet?.disabled);
 	// External stylesheet rules disappear when the SVG becomes an image.
 	// Preserve resolved font selection without mutating mounted text elements.
+	// insertRule() and deleteRule() change CSSOM without updating textContent.
+	// A variable copied to <use> must retain its inheritance and initial
+	// value in the standalone image, even when registered outside the SVG.
+	const properties = Array.from(visibilityVariables, (name) =>
+		registrations.get(name),
+	).filter(Boolean);
 	const svgForSerialization =
-		textStyles.length === 0 && embeddedFontStyle === null && !hasDisabledStyles
+		properties.length === 0 &&
+		textStyles.length === 0 &&
+		embeddedFontStyle === null &&
+		!hasDisabledStyles &&
+		!needsExplicitDimensions &&
+		!carryLiveRules &&
+		!hasRepairedStyles &&
+		visibilityOverrides.size === 0 &&
+		useVariables.length === 0
 			? svg
 			: (svg.cloneNode(true) as SVGSVGElement);
+	if (hasRepairedStyles) {
+		[
+			svgForSerialization,
+			...svgForSerialization.querySelectorAll('[style]'),
+		].forEach((element, index) => {
+			const style = repairedStyles[index];
+			if (style !== null) element.setAttribute('style', style);
+		});
+	}
+
+	if (foreignObjectSizes) {
+		const children =
+			svgForSerialization.querySelectorAll<HTMLElement>('foreignObject > *');
+		foreignObjectSizes.forEach((size, index) => {
+			if (size === null) return;
+			let declarations = children[index].getAttribute('style') ?? '';
+			for (const property of ['width', 'height'] as const) {
+				if (size[property].endsWith('px')) {
+					declarations += `;${property}:${size[property]} !important;`;
+				}
+			}
+
+			children[index].setAttribute('style', declarations);
+		});
+	}
+
 	if (hasDisabledStyles) {
 		const clonedStyles = svgForSerialization.querySelectorAll('style');
 		for (let i = 0; i < styles.length; i++) {
@@ -213,26 +977,171 @@ export const turnSvgIntoDrawable = (svg: SVGSVGElement) => {
 				).filter((index) => index !== null)
 			: [fontStyleIndex];
 
-	if (embeddedFontStyle) {
+	if (embeddedFontStyle || carryLiveRules) {
 		const clonedStyles = svgForSerialization.querySelectorAll('style');
-		for (const index of fontCarriers) {
+		for (const index of carryLiveRules ? styles.keys() : fontCarriers) {
 			const carrier = styles[index];
 			if (carrier?.sheet && !carrier.sheet.disabled) {
+				// An image has its own viewport. Retain the stylesheet state that
+				// applied in the composition, including sheets inactive at capture.
+				const media = carrier.sheet.media.mediaText;
+				if (carryLiveRules && media) {
+					clonedStyles[index].setAttribute(
+						'media',
+						svg.ownerDocument.defaultView!.matchMedia(media).matches
+							? 'all'
+							: 'not all',
+					);
+				}
+
 				clonedStyles[index].textContent =
-					Array.from(carrier.sheet.cssRules, (rule) => rule.cssText).join('') ||
-					'/* Empty stylesheet rules. */';
+					Array.from(carrier.sheet.cssRules, (rule) => {
+						if (
+							rule instanceof CSSStyleRule &&
+							rule.cssText.includes('corner')
+						) {
+							const repaired = repairDeclarations(
+								rule.style.cssText,
+								rule.style,
+								svg.ownerDocument,
+							);
+							if (repaired)
+								return rule.cssText.replace(rule.style.cssText, () => repaired);
+						}
+
+						return rule.cssText;
+					}).join('') || '/* Empty stylesheet rules. */';
 			}
 		}
 	}
 
+	// Chrome paints a standalone SVG image's document background even when
+	// the outer SVG is hidden. Only the clone should lose this box paint.
+	if (visibilityOverrides.has(0)) {
+		// Only direct children inherit from the root. Preserve their computed
+		// backgrounds so descendants can still inherit through a foreignObject.
+		Array.from(svg.children).forEach((child, i) => {
+			const target = svgForSerialization.children[i];
+			if (!(target instanceof SVGElement || target instanceof HTMLElement))
+				return;
+			const background = visibility?.backgrounds.get(child);
+			if (background)
+				target.style.setProperty('background', background, 'important');
+		});
+		svgForSerialization.style.setProperty('background', 'none', 'important');
+	}
+
+	if (visibilityOverrides.size || visibilityVariables.size) {
+		const targets = [
+			svgForSerialization,
+			...svgForSerialization.querySelectorAll('*'),
+		];
+		for (const {index, name, value} of useVariables) {
+			const target = targets[index];
+			if (target instanceof SVGElement)
+				target.style.setProperty(name, value, 'important');
+		}
+
+		for (const [index, {name, value}] of templateAliases) {
+			const target = targets[index];
+			if (target instanceof SVGElement || target instanceof HTMLElement)
+				target.style.setProperty(name, value, 'important');
+		}
+
+		for (const [i, keyword] of visibilityOverrides) {
+			const target = targets[i];
+			if (target instanceof SVGElement || target instanceof HTMLElement)
+				target.style.setProperty('visibility', keyword, 'important');
+		}
+	}
+
+	// Chromium culls foreignObject contents under a hidden image root.
+	// Keep visibility on the authored SVG so the source and each <use>
+	// inherit independently, and give the image its own visible viewport.
+	// Firefox also needs an outer root for selectors that depend on the
+	// authored SVG being a descendant of the document element.
+	const agent = svg.ownerDocument.defaultView?.navigator.userAgent ?? '';
+	let imageRoot = svgForSerialization;
+	if (
+		visibilityOverrides.has(0) &&
+		svg.querySelector('foreignObject') &&
+		(/Chrome\/|Chromium\//.test(agent) ||
+			(/Firefox\//.test(agent) &&
+				styles.some((style) => /:root\b/i.test(style.textContent ?? ''))))
+	) {
+		imageRoot = svg.ownerDocument.createElementNS(
+			'http://www.w3.org/2000/svg',
+			'svg',
+		);
+		imageRoot.setAttribute('width', width);
+		imageRoot.setAttribute('height', height);
+		// Carried svg selectors must not paint or transform the viewport.
+		imageRoot.style.setProperty('all', 'initial', 'important');
+		imageRoot.style.setProperty('width', width, 'important');
+		imageRoot.style.setProperty('height', height, 'important');
+		// Percentages were already resolved against the composition.
+		svgForSerialization.setAttribute('width', width);
+		svgForSerialization.setAttribute('height', height);
+		svgForSerialization.style.setProperty('width', width, 'important');
+		svgForSerialization.style.setProperty('height', height, 'important');
+		// x/y only take effect once the original outer SVG becomes nested.
+		for (const axis of ['x', 'y']) {
+			svgForSerialization.style.setProperty(axis, '0px', 'important');
+			if (svgForSerialization.hasAttribute(axis))
+				svgForSerialization.setAttribute(axis, '0');
+		}
+
+		imageRoot.appendChild(svgForSerialization);
+	}
+
+	const authoredStyles =
+		elementStylesBeforeSerialization ??
+		(hasRepairedStyles ? cornerStylesBeforeSerialization : null);
 	if (authoredStyles || authoredMedia || authoredEmpty)
 		preserveSvgAttributeSelectors({
 			svg: svgForSerialization,
+			authoredGeometry:
+				imageRoot === svgForSerialization
+					? null
+					: {
+							width: originalWidth,
+							height: originalHeight,
+							x: svg.getAttribute('x'),
+							y: svg.getAttribute('y'),
+						},
 			authoredStyles,
 			authoredMedia,
 			authoredEmpty,
+			authoredWidths,
+			authoredHeights,
+			preserveMediaQueries: Boolean(resizedWithoutViewBox) || carryLiveRules,
 		});
-	const serializedSvg = serializeSvg(svgForSerialization);
+	if (properties.length) {
+		// Reuse a live sheet so structural selectors such as use:last-child
+		// still match, without populating a previously empty style element.
+		const index = styles.findLastIndex(
+			(style) =>
+				style.sheet &&
+				!style.sheet.disabled &&
+				(!style.sheet.media.mediaText ||
+					svg.ownerDocument.defaultView!.matchMedia(style.sheet.media.mediaText)
+						.matches) &&
+				!style.matches(':empty'),
+		);
+		const carrier = svgForSerialization.querySelectorAll('style')[index];
+		if (carrier) {
+			carrier.append('\n' + properties.join('\n'));
+		} else {
+			const style = svg.ownerDocument.createElementNS(
+				'http://www.w3.org/2000/svg',
+				'style',
+			);
+			style.textContent = properties.join('\n');
+			imageRoot.appendChild(style);
+		}
+	}
+
+	const serializedSvg = serializeSvg(imageRoot);
 
 	for (const child of childOpacities) {
 		if (child.style === null) {
@@ -301,7 +1210,7 @@ export const turnSvgIntoDrawable = (svg: SVGSVGElement) => {
 				);
 			}
 
-			markup = serializeSvg(svgForSerialization);
+			markup = serializeSvg(imageRoot);
 		}
 
 		return new Promise<HTMLImageElement>((resolve, reject) => {

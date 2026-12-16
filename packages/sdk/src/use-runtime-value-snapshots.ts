@@ -2,7 +2,7 @@ import {useMemo} from 'react';
 import type {SequenceRegistrationControls} from 'remotion';
 import {useSyncExternalStore} from './use-sync-external-store';
 
-export const useCanvasRuntimeValueSnapshots = (
+export const useEditorRuntimeValueSnapshots = (
 	controls: readonly SequenceRegistrationControls[],
 ): readonly Readonly<Record<string, unknown>>[] => {
 	const stores = useMemo(

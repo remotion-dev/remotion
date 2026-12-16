@@ -2,7 +2,8 @@ import React, {useContext, useEffect, useMemo} from 'react';
 import {Internals} from 'remotion';
 import {BACKGROUND, LIGHT_TEXT} from '../../helpers/colors';
 import {getRenderJobOutputPath} from '../../helpers/output-path';
-import {Spacing} from '../layout';
+import {getStudioExperimentalNewLayout} from '../../helpers/studio-runtime-config';
+import {EXPLORER_CONTENT_PADDING_LEFT, Spacing} from '../layout';
 import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
 import {isCaptionJob} from './caption-job-types';
 import {CaptionQueueItem} from './CaptionQueueItem';
@@ -17,6 +18,13 @@ const errorExplanation: React.CSSProperties = {
 	fontFamily: 'sans-serif',
 	lineHeight: 1.5,
 	userSelect: 'none',
+};
+
+const sidebarExplanation: React.CSSProperties = {
+	...errorExplanation,
+	padding: '8px 12px',
+	paddingLeft: EXPLORER_CONTENT_PADDING_LEFT,
+	textAlign: 'left',
 };
 
 const explainer: React.CSSProperties = {
@@ -128,12 +136,16 @@ export const RenderQueue: React.FC = () => {
 	}, [allJobs, canvasContent]);
 
 	if (jobCount === 0) {
+		const message =
+			'Renders, transcriptions and background removal jobs will show up here.';
+		if (getStudioExperimentalNewLayout()) {
+			return <div style={sidebarExplanation}>{message}</div>;
+		}
+
 		return (
 			<div style={explainer}>
 				<Spacing y={5} />
-				<div style={errorExplanation}>
-					Renders, transcriptions and background removal jobs will show up here.
-				</div>
+				<div style={errorExplanation}>{message}</div>
 				<Spacing y={2} block />
 			</div>
 		);

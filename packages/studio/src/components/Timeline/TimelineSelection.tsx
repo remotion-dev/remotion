@@ -1,12 +1,12 @@
 import type {
-	CanvasSelectionInteraction,
-	CanvasSelectionItem,
-	CanvasSelectionSnapshot,
+	EditorSelectionInteraction,
+	EditorSelectionItem,
+	EditorSelectionSnapshot,
 } from '@remotion/sdk';
 import {
-	CanvasInternals,
-	getCanvasSelectionItemKey,
-	useCanvasSelection,
+	EditorInternals,
+	getEditorSelectionItemKey,
+	useEditorSelection,
 } from '@remotion/sdk';
 import {
 	stringifySequenceExpandedRowKey,
@@ -52,7 +52,7 @@ import {
 import {cancelActivePointerSessions} from '../../helpers/escape-cancelable-pointer-session';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {
 	isStudioInteractivityEnabled,
@@ -64,6 +64,7 @@ import {
 	isPointerSessionRelease,
 	startCapturedPointerSession,
 } from '../../helpers/pointer-session';
+import {getStudioExperimentalNewLayout} from '../../helpers/studio-runtime-config';
 import {
 	buildTimelineTree,
 	flattenVisibleTreeNodes,
@@ -96,6 +97,7 @@ import {
 	getNodeKeyframes,
 } from './get-node-keyframes';
 import {getParentTimelineSelection} from './get-parent-timeline-selection';
+import {getKeyframeSegments} from './get-timeline-keyframes';
 import {getCurrentFrame} from './imperative-state';
 import {
 	filterTimelineExpandedTree,
@@ -115,18 +117,17 @@ import {TimelineWidthContext} from './TimelineWidthProvider';
 
 const {
 	EMPTY_CANVAS_SELECTION,
-	getCanvasSelectionAfterInteraction,
-	getCanvasSequenceSelectionKey,
-	getKeyframeSegments,
-	useCanvasSelectionController,
-} = CanvasInternals;
+	getEditorSelectionAfterInteraction,
+	getEditorSequenceSelectionKey,
+	useEditorSelectionController,
+} = EditorInternals;
 
 const emptyDragOverrideSnapshot = {};
 const getDragOverrideSnapshot = (overrides: Record<string, unknown>): object =>
 	Object.keys(overrides).length === 0 ? emptyDragOverrideSnapshot : overrides;
 
 type SelectableTrackCache = {
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 	readonly expanded: boolean;
 	readonly dragOverride: object | null;
 	readonly effectOverrides: readonly object[];
@@ -201,14 +202,34 @@ export const getTimelineRowHighlightBackground = ({
 export const TIMELINE_BACKGROUND = TIMELINE_BACKGROUND_COLOR;
 export const TIMELINE_TICKS_BACKGROUND = BACKGROUND;
 
-export type TimelineSelection = CanvasSelectionItem;
+export type TimelineSelection = EditorSelectionItem;
 
 export type TimelineEasingSelection = Extract<
 	TimelineSelection,
 	{type: 'easing'}
 >;
 
-export type TimelineSelectionInteraction = CanvasSelectionInteraction;
+export type TimelineSelectionInteraction = EditorSelectionInteraction;
+
+export const getTimelineSelectionInteraction = ({
+	shiftKey,
+	metaKey,
+	ctrlKey,
+}: {
+	readonly shiftKey: boolean;
+	readonly metaKey: boolean;
+	readonly ctrlKey: boolean;
+}): TimelineSelectionInteraction => {
+	if (shiftKey) {
+		return {mode: 'range'};
+	}
+
+	if (metaKey || ctrlKey) {
+		return {mode: 'toggle'};
+	}
+
+	return {mode: 'replace'};
+};
 
 export const isTimelineSelectionModifierEvent = ({
 	shiftKey,
@@ -238,7 +259,7 @@ export const shouldSelectTimelineRowOnPointerDown = ({
 	);
 };
 
-export type TimelineSelectionState = CanvasSelectionSnapshot;
+export type TimelineSelectionState = EditorSelectionSnapshot;
 
 export const EMPTY_TIMELINE_SELECTION_STATE: TimelineSelectionState =
 	EMPTY_CANVAS_SELECTION;
@@ -258,7 +279,7 @@ export type TimelineMarqueeSelectionCandidate = {
 };
 
 export const getTimelineSelectionAfterInteraction =
-	getCanvasSelectionAfterInteraction;
+	getEditorSelectionAfterInteraction;
 
 export const getAvailableTimelineSelectionState = ({
 	availableKeys,
@@ -632,7 +653,7 @@ export const getTimelineSelectionFromNodePathInfo = (
 	return null;
 };
 
-export const getTimelineSelectionKey = getCanvasSelectionItemKey;
+export const getTimelineSelectionKey = getEditorSelectionItemKey;
 
 const multiSelectedSequenceNodePathInfosByItems = new WeakMap<
 	readonly TimelineSelection[],
@@ -764,7 +785,7 @@ const timelineRowContainsSelection = (
 };
 
 export const getSelectableTimelineSequenceSelections = (
-	tracks: readonly Pick<TimelineTrackData, 'nodePathInfo'>[],
+	tracks: readonly Pick<EditorLayer, 'nodePathInfo'>[],
 ): TimelineSelection[] => {
 	return tracks.flatMap((track): TimelineSelection[] => {
 		if (
@@ -792,7 +813,7 @@ const getSelectableTimelineItemsForTrack = ({
 	readonly getIsExpanded: GetIsExpanded;
 	readonly propStatuses: PropStatuses;
 	readonly selectedRowKeys: ReadonlySet<string>;
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 	readonly timelinePosition: number;
 }): TimelineSelection[] => {
 	const {nodePathInfo} = track;
@@ -905,7 +926,7 @@ export const getSelectableTimelineItems = ({
 	readonly getIsExpanded: GetIsExpanded;
 	readonly propStatuses: PropStatuses;
 	readonly selectedItems: readonly TimelineSelection[];
-	readonly timeline: readonly TimelineTrackData[];
+	readonly timeline: readonly EditorLayer[];
 	readonly timelinePosition: number;
 }): TimelineSelection[] => {
 	const selectedRowKeys = getSelectedTimelineExpandedRowKeys(selectedItems);
@@ -922,10 +943,10 @@ export const getSelectableTimelineItems = ({
 	);
 };
 
-export const getTimelineSequenceSelectionKey = getCanvasSequenceSelectionKey;
+export const getTimelineSequenceSelectionKey = getEditorSequenceSelectionKey;
 
 export const TimelineSelectAllKeybindings: React.FC<{
-	readonly timeline: readonly TimelineTrackData[];
+	readonly timeline: readonly EditorLayer[];
 }> = ({timeline}) => {
 	const keybindings = useKeybinding();
 	const canSelect = useTimelineSelectionCanSelect();
@@ -1003,7 +1024,7 @@ const TimelineEscapeKeybindings: React.FC = () => {
 
 export const TimelineSelectableItemsProvider: React.FC<{
 	readonly children: React.ReactNode;
-	readonly timeline: readonly TimelineTrackData[];
+	readonly timeline: readonly EditorLayer[];
 }> = ({children, timeline}) => {
 	const optimisticEffects = useOptimisticEffectSnapshot();
 	const {getIsExpanded} = useContext(ExpandedTracksGetterContext);
@@ -1014,7 +1035,7 @@ export const TimelineSelectableItemsProvider: React.FC<{
 	const {selectedItems} = useTimelineSelection();
 	const previousSelectionRef = useRef<{
 		readonly optimisticEffects: typeof optimisticEffects;
-		readonly timeline: readonly TimelineTrackData[];
+		readonly timeline: readonly EditorLayer[];
 		readonly propStatuses: PropStatuses;
 		readonly selectedItems: readonly TimelineSelection[];
 		readonly getIsExpanded: GetIsExpanded;
@@ -1182,15 +1203,15 @@ export const TimelineSelectionProvider: React.FC<{
 			window.remotion_isReadOnlyStudio);
 	const keyframeOperationsAvailable = canUseKeyframeOperations();
 	const effectOperationsAvailable = canUseEffectOperations();
-	const selectionController = useCanvasSelectionController();
-	const selectionState = useCanvasSelection(selectionController);
+	const selectionController = useEditorSelectionController();
+	const selectionState = useEditorSelection(selectionController);
 	const {clearEffectDragOverrides} = useContext(
 		Internals.VisualModeSettersContext,
 	);
 	useLayoutEffect(() => {
 		let previous = Internals.OptimisticEffects.getSnapshot();
 		let restore: {
-			snapshot: CanvasSelectionSnapshot;
+			snapshot: EditorSelectionSnapshot;
 			effects: typeof previous;
 			revision: number;
 		} | null = null;
@@ -1393,6 +1414,7 @@ export const TimelineSelectionProvider: React.FC<{
 						(item.type === 'sequence-effect' ||
 							item.type === 'sequence-all-effects')) ||
 					item.type === 'sequence' ||
+					item.type === 'marker' ||
 					item.type === 'guide')
 			);
 		},
@@ -1512,10 +1534,7 @@ export const TimelineSelectionProvider: React.FC<{
 	const selectItem = useCallback(
 		(
 			item: TimelineSelection,
-			interaction: TimelineSelectionInteraction = {
-				shiftKey: false,
-				toggleKey: false,
-			},
+			interaction: TimelineSelectionInteraction = {mode: 'replace'},
 			allSelectableItems: readonly TimelineSelection[] = [],
 			options: TimelineSelectionOptions = {},
 		) => {
@@ -1526,7 +1545,10 @@ export const TimelineSelectionProvider: React.FC<{
 			invalidateDuplicatedElementSelection();
 			advanceTimelineSelectionRevision();
 
-			selectOptionsSidebarInspectorPanel();
+			if (!getStudioExperimentalNewLayout()) {
+				selectOptionsSidebarInspectorPanel();
+			}
+
 			expandParentsForSelectionItem(item);
 			if (options.reveal) {
 				requestRevealSelectionItem(item);
@@ -1545,7 +1567,11 @@ export const TimelineSelectionProvider: React.FC<{
 			}
 
 			selectionScope.current = timelineSelectionScope;
-			selectionController.select(item, interaction, allSelectableItems);
+			selectionController.select({
+				item,
+				mode: interaction.mode,
+				allSelectableItems,
+			});
 		},
 		[
 			canSelectItem,
@@ -1569,7 +1595,7 @@ export const TimelineSelectionProvider: React.FC<{
 			invalidateDuplicatedElementSelection();
 			advanceTimelineSelectionRevision();
 
-			if (items.length > 0) {
+			if (items.length > 0 && !getStudioExperimentalNewLayout()) {
 				selectOptionsSidebarInspectorPanel();
 			}
 
@@ -2423,6 +2449,21 @@ export const useTimelineGuideSelection = (guideId: string) => {
 		revealInInspector: false,
 		selectionItem,
 		useSelectionOrder: false,
+	});
+};
+
+export const useTimelineMarkerSelection = (
+	nodePathInfo: SequenceNodePathInfo | null,
+) => {
+	const selectionItem = useMemo(
+		(): TimelineSelection | null =>
+			nodePathInfo === null ? null : {type: 'marker', nodePathInfo},
+		[nodePathInfo],
+	);
+	return useTimelineSelectionItem({
+		revealInInspector: false,
+		selectionItem,
+		useSelectionOrder: true,
 	});
 };
 

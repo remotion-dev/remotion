@@ -1,7 +1,8 @@
 import type {LogLevel} from 'remotion';
 import type {InternalState} from '../internal-state';
 import {parseBorderRadius, setBorderRadius} from './border-radius';
-import {setClipPath} from './clip-path';
+import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
+import {getInsetRect, parseClipPath, setClipPath} from './clip-path';
 import {drawBackground} from './draw-background';
 import {drawBorder} from './draw-border';
 import {drawBorderRadius} from './draw-box-shadow';
@@ -9,13 +10,18 @@ import {drawOutline} from './draw-outline';
 import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
 import {setOverflowHidden} from './overflow';
+import {drawRoundedFill} from './rounded-fill';
 import {setTransform} from './transform';
 
+export {prepareShadowBox} from './paint-shadow-box';
+
 export const drawElement = async ({
+	shadowBox,
 	rect,
 	computedStyle,
 	context,
 	draw,
+	drawContent,
 	totalMatrix,
 	hasCssTransform,
 	parentRect,
@@ -25,12 +31,14 @@ export const drawElement = async ({
 	scale,
 	hidden = false,
 }: {
+	shadowBox: (() => void) | null;
 	rect: DOMRect;
 	computedStyle: CSSStyleDeclaration;
 	context: OffscreenCanvasRenderingContext2D;
 	totalMatrix: DOMMatrix;
 	hasCssTransform: boolean;
 	draw: DrawFn;
+	drawContent: DrawFn | null;
 	parentRect: DOMRect;
 	logLevel: LogLevel;
 	element: HTMLElement | SVGElement;
@@ -38,6 +46,14 @@ export const drawElement = async ({
 	scale: number;
 	hidden?: boolean;
 }) => {
+	if (shadowBox) {
+		if (!hidden) {
+			shadowBox();
+		}
+
+		return {cleanupAfterChildren: null};
+	}
+
 	const {backgroundImage, backgroundColor, backgroundClip} = computedStyle;
 	const borderRadius = parseBorderRadius({
 		borderRadius: computedStyle.borderRadius,
@@ -52,9 +68,34 @@ export const drawElement = async ({
 		scale,
 	});
 
+	// Canvas clips snap rectangular edges to pixels. For a plain color
+	// fill, draw the intersection directly to retain fractional coverage.
+	let fillRect: DOMRect | null = null;
+	if (
+		computedStyle.clipPath.startsWith('inset(') &&
+		!computedStyle.clipPath.includes('round') &&
+		element instanceof HTMLDivElement &&
+		!element.hasChildNodes() &&
+		backgroundImage === 'none' &&
+		backgroundClip === 'border-box' &&
+		computedStyle.borderWidth === '0px' &&
+		computedStyle.borderRadius === '0px' &&
+		computedStyle.boxShadow === 'none' &&
+		computedStyle.outlineStyle === 'none' &&
+		computedStyle.filter === 'none'
+	) {
+		const inset = parseClipPath(computedStyle.clipPath, rect);
+		if (inset.type === 'inset') {
+			fillRect = getNarrowerRect({
+				firstRect: rect,
+				secondRect: getInsetRect(rect, inset),
+			});
+		}
+	}
+
 	const finishClipPath = setClipPath({
 		ctx: context,
-		clipPath: computedStyle.clipPath,
+		clipPath: fillRect ? 'none' : computedStyle.clipPath,
 		element,
 		rect,
 	});
@@ -62,9 +103,20 @@ export const drawElement = async ({
 	const finishFilter = setFilter({
 		ctx: context,
 		filter: computedStyle.filter,
+		scale,
 	});
 
-	if (!hidden) {
+	const paintedRoundedFill =
+		!hidden &&
+		computedStyle.borderRadius !== '0px' &&
+		(await drawRoundedFill({
+			ctx: context,
+			element,
+			style: computedStyle,
+			rect,
+			corners: borderRadius,
+		}));
+	if (!hidden && !paintedRoundedFill) {
 		// Draw box shadow before border radius clip and background
 		drawBorderRadius({
 			ctx: context,
@@ -86,7 +138,7 @@ export const drawElement = async ({
 			hasCssTransform,
 			backgroundImage,
 			context,
-			rect,
+			rect: fillRect ?? rect,
 			backgroundColor,
 			backgroundClip,
 			element,
@@ -137,6 +189,19 @@ export const drawElement = async ({
 			borderRadius,
 			computedStyle,
 		});
+	} else if (element instanceof SVGSVGElement) {
+		// A hidden root suppresses its own box paint, but <use> can resolve
+		// visibility differently in each instance. Let the SVG paint its contents.
+		const finishRadius = setBorderRadius({
+			ctx: context,
+			rect,
+			borderRadius,
+			forceClipEvenWhenZero: false,
+			computedStyle,
+			backgroundClip,
+		});
+		await draw({dimensions: rect, computedStyle, contextToDraw: context});
+		finishRadius();
 	}
 
 	const finishOverflowHidden = setOverflowHidden({
@@ -148,6 +213,17 @@ export const drawElement = async ({
 		backgroundClip,
 	});
 
+	// Text may overflow a rounded background. Paint it with the children's
+	// overflow clip while the element transform is still active.
+	// A hidden box may still contain explicitly visible descendants.
+	if (drawContent) {
+		await drawContent({
+			dimensions: rect,
+			computedStyle,
+			contextToDraw: context,
+		});
+	}
+
 	finishTransform();
 
 	return {
@@ -157,6 +233,10 @@ export const drawElement = async ({
 			finishOverflowHidden();
 			finishFilter();
 			finishClipPath();
+			// Both clips save the canvas state while this element's transform is
+			// set, so restoring them brings it back. Reset it again, because masks
+			// and clip paths are drawn onto the finished layer in canvas pixels.
+			finishTransform();
 		},
 	};
 };

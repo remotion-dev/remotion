@@ -9,6 +9,7 @@ import {
 	useCurrentFrame,
 	useVideoConfig,
 } from 'remotion';
+import {BuildingScene, LandscapeScene} from './Transitions/TransitionScenes';
 
 const Scene: React.FC<{
 	readonly color: string;
@@ -65,55 +66,61 @@ export const TrackPrototype: React.FC = () => {
 			}}
 		>
 			<Series name="Series">
-				<Series.Sequence name="Series A" durationInFrames={80}>
-					<Scene color="#3268a8">A</Scene>
+				<Series.Sequence name="Building" durationInFrames={80}>
+					<BuildingScene />
 				</Series.Sequence>
-				<Series.Sequence name="Series C" durationInFrames={80}>
-					<Scene color="#a34777">C</Scene>
+				<Series.Sequence name="Landscape" durationInFrames={80}>
+					<LandscapeScene />
 				</Series.Sequence>
-				<Series.Sequence name="Series B" durationInFrames={54}>
-					<Scene color="#6a4daf">B</Scene>
+				<Series.Sequence name="Building reprise" durationInFrames={54}>
+					<BuildingScene />
 				</Series.Sequence>
 			</Series>
 			<TransitionSeries name="Transitions">
-				<TransitionSeries.Sequence name="Fade A" durationInFrames={90}>
-					<Scene color="#327e79">A</Scene>
+				<TransitionSeries.Sequence name="Building" durationInFrames={90}>
+					<BuildingScene />
 				</TransitionSeries.Sequence>
 				<TransitionSeries.Transition
 					presentation={fade()}
 					timing={linearTiming({durationInFrames: 15})}
 				/>
-				<TransitionSeries.Sequence name="Fade B" durationInFrames={90}>
-					<Scene color="#967130">B</Scene>
+				<TransitionSeries.Sequence name="Landscape" durationInFrames={90}>
+					<LandscapeScene />
 				</TransitionSeries.Sequence>
 				<TransitionSeries.Transition
 					presentation={fade()}
 					timing={linearTiming({durationInFrames: 15})}
 				/>
-				<TransitionSeries.Sequence name="Fade C" durationInFrames={90}>
-					<Scene color="#a34a43">C</Scene>
+				<TransitionSeries.Sequence
+					name="Building reprise"
+					durationInFrames={90}
+				>
+					<BuildingScene />
 				</TransitionSeries.Sequence>
 			</TransitionSeries>
 			<TransitionSeries name="Nonoverlapping overlays">
-				<TransitionSeries.Sequence name="Overlay A" durationInFrames={80}>
-					<Scene color="#436582">A</Scene>
+				<TransitionSeries.Sequence name="Building" durationInFrames={80}>
+					<BuildingScene />
 				</TransitionSeries.Sequence>
 				<TransitionSeries.Overlay durationInFrames={24}>
 					<Flash />
 				</TransitionSeries.Overlay>
-				<TransitionSeries.Sequence name="Overlay B" durationInFrames={80}>
-					<Scene color="#774e90">B</Scene>
+				<TransitionSeries.Sequence name="Landscape" durationInFrames={80}>
+					<LandscapeScene />
 				</TransitionSeries.Sequence>
 				<TransitionSeries.Overlay durationInFrames={24} offset={20}>
 					<Flash />
 				</TransitionSeries.Overlay>
-				<TransitionSeries.Sequence name="Overlay C" durationInFrames={80}>
-					<Scene color="#8f5f48">C</Scene>
+				<TransitionSeries.Sequence
+					name="Building reprise"
+					durationInFrames={80}
+				>
+					<BuildingScene />
 				</TransitionSeries.Sequence>
 			</TransitionSeries>
 			<TransitionSeries name="Overlapping overlays">
-				<TransitionSeries.Sequence name="Scene A" durationInFrames={80}>
-					<Scene color="#355c6e">A</Scene>
+				<TransitionSeries.Sequence name="Building" durationInFrames={80}>
+					<BuildingScene />
 				</TransitionSeries.Sequence>
 				<TransitionSeries.Overlay durationInFrames={80}>
 					<div
@@ -132,8 +139,8 @@ export const TrackPrototype: React.FC = () => {
 						Overlay 1 · 40–119
 					</div>
 				</TransitionSeries.Overlay>
-				<TransitionSeries.Sequence name="Short scene B" durationInFrames={40}>
-					<Scene color="#44566e">B</Scene>
+				<TransitionSeries.Sequence name="Landscape" durationInFrames={40}>
+					<LandscapeScene />
 				</TransitionSeries.Sequence>
 				<TransitionSeries.Overlay durationInFrames={80}>
 					<div
@@ -152,19 +159,26 @@ export const TrackPrototype: React.FC = () => {
 						Overlay 2 · 80–159
 					</div>
 				</TransitionSeries.Overlay>
-				<TransitionSeries.Sequence name="Scene C" durationInFrames={120}>
-					<Scene color="#6b526e">C</Scene>
+				<TransitionSeries.Sequence
+					name="Building reprise"
+					durationInFrames={120}
+				>
+					<BuildingScene />
 				</TransitionSeries.Sequence>
 			</TransitionSeries>
 			<Series name="Overlapping clips">
-				<Series.Sequence name="Overlap A" durationInFrames={100}>
-					<Scene color="#517345">A</Scene>
+				<Series.Sequence name="Building" durationInFrames={100}>
+					<BuildingScene />
 				</Series.Sequence>
-				<Series.Sequence name="Overlap B" durationInFrames={100} offset={-20}>
-					<Scene color="#92742d">B</Scene>
+				<Series.Sequence name="Landscape" durationInFrames={100} offset={-20}>
+					<LandscapeScene />
 				</Series.Sequence>
-				<Series.Sequence name="Overlap C" durationInFrames={80} offset={-20}>
-					<Scene color="#a15437">C</Scene>
+				<Series.Sequence
+					name="Building reprise"
+					durationInFrames={80}
+					offset={-20}
+				>
+					<BuildingScene />
 				</Series.Sequence>
 			</Series>
 			<Track name="Caption tokens">

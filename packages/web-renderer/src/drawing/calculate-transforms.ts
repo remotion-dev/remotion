@@ -1,5 +1,11 @@
+import {splitAtTopLevel} from './background-image-rect';
 import {getSvgClipForPrecompositing} from './clip-path';
-import {hasAnyTransformCssValue, hasTransformCssValue} from './has-transform';
+import {MAX_SCALE_FACTOR} from './get-pretransform-rect';
+import {
+	canApplyCssTransforms,
+	hasAnyTransformCssValue,
+	hasTransformCssValue,
+} from './has-transform';
 import {preserves3d} from './isolation';
 import {makeDOMMatrix} from './make-dom-matrix';
 import {
@@ -8,6 +14,7 @@ import {
 	parseMaskImage,
 } from './mask-image';
 import {parseTransformOrigin} from './parse-transform-origin';
+import {needsCjkFilterGroup} from './text/cjk';
 
 /**
  * CSS filters that affect children and require precompositing.
@@ -78,6 +85,18 @@ type TransformStyle = Pick<
 
 export type TransformStyleCache = WeakMap<Element, TransformStyle>;
 
+export const is2dMatrix = (matrix: DOMMatrixReadOnly) =>
+	matrix.m13 === 0 &&
+	matrix.m14 === 0 &&
+	matrix.m23 === 0 &&
+	matrix.m24 === 0 &&
+	matrix.m31 === 0 &&
+	matrix.m32 === 0 &&
+	matrix.m33 === 1 &&
+	matrix.m34 === 0 &&
+	matrix.m43 === 0 &&
+	matrix.m44 === 1;
+
 const getTypedTransformMatrix = (
 	element: Element,
 ): DOMMatrixReadOnly | null => {
@@ -92,18 +111,7 @@ const getTypedTransformMatrix = (
 		const matrix = value.toMatrix();
 		// Typed OM retains a 3D operation flag even when its coefficients are 2D.
 		// Classify geometry without serializing away native coefficient precision.
-		if (
-			matrix.m13 === 0 &&
-			matrix.m14 === 0 &&
-			matrix.m23 === 0 &&
-			matrix.m24 === 0 &&
-			matrix.m31 === 0 &&
-			matrix.m32 === 0 &&
-			matrix.m33 === 1 &&
-			matrix.m34 === 0 &&
-			matrix.m43 === 0 &&
-			matrix.m44 === 1
-		) {
+		if (is2dMatrix(matrix)) {
 			return new DOMMatrixReadOnly([
 				matrix.a,
 				matrix.b,
@@ -138,40 +146,8 @@ const snapshotTransformStyle = (
 		translate: computedStyle.translate,
 		perspective: computedStyle.perspective,
 		perspectiveOrigin: computedStyle.perspectiveOrigin,
-		preserves3d: preserves3d(computedStyle),
+		preserves3d: preserves3d(element, computedStyle),
 	};
-};
-
-const isReplacedElement = (element: Element) => {
-	return (
-		element instanceof HTMLImageElement ||
-		element instanceof HTMLVideoElement ||
-		element instanceof HTMLCanvasElement ||
-		element instanceof HTMLIFrameElement ||
-		element instanceof HTMLInputElement ||
-		element instanceof HTMLTextAreaElement ||
-		element instanceof HTMLSelectElement ||
-		element instanceof HTMLObjectElement ||
-		element instanceof HTMLEmbedElement
-	);
-};
-
-const canApplyCssTransforms = ({
-	element,
-	computedStyle,
-}: {
-	element: HTMLElement | SVGElement;
-	computedStyle: Pick<CSSStyleDeclaration, 'display'>;
-}) => {
-	if (element instanceof SVGElement) {
-		return true;
-	}
-
-	if (computedStyle.display !== 'inline') {
-		return true;
-	}
-
-	return isReplacedElement(element);
 };
 
 const makeTransformResetter = (element: HTMLElement | SVGElement) => {
@@ -185,11 +161,21 @@ const makeTransformResetter = (element: HTMLElement | SVGElement) => {
 
 	return (hasApplicableTransformCssValue: boolean, translate: string) => {
 		if (hasApplicableTransformCssValue) {
-			element.style.transform = 'none';
-			element.style.scale = 'none';
-			element.style.rotate = 'none';
-			// Only drop Z, because X and Y are measured by getBoundingClientRect()
-			element.style.translate = translate.split(' ').slice(0, 2).join(' ');
+			element.style.setProperty(
+				'transform',
+				element instanceof HTMLElement ? 'translateX(0px)' : 'none',
+				'important',
+			);
+			element.style.setProperty('scale', 'none', 'important');
+			element.style.setProperty('rotate', 'none', 'important');
+			element.style.setProperty(
+				'translate',
+				splitAtTopLevel(translate.trim(), ' ')
+					.filter(Boolean)
+					.slice(0, 2)
+					.join(' '),
+				'important',
+			);
 		}
 
 		return () => {
@@ -223,6 +209,12 @@ const getGlobalTransformOrigin = ({transform}: {transform: Transform}) => {
 	};
 };
 
+export const getIndividualTranslateZ = (translate: string) => {
+	if (!translate || translate === 'none') return 0;
+	const parts = splitAtTopLevel(translate.trim(), ' ');
+	return parts.length === 3 ? parseFloat(parts[2]) || 0 : 0;
+};
+
 export const calculateTransforms = ({
 	element,
 	rootElement,
@@ -243,7 +235,7 @@ export const calculateTransforms = ({
 	let hasCssTransform = false;
 	let elementComputedStyle: CSSStyleDeclaration | null = null;
 	let maskImageInfo: MaskImageInfo | null = null;
-	let svgClip: SVGClipPathElement | null = null;
+	let svgClip: ReturnType<typeof getSvgClipForPrecompositing> = null;
 	let filterForPrecompositing: string | null = null;
 	let blendMode: GlobalCompositeOperation | null = null;
 	// CSS applies perspective to the children, and further down only while 3D is preserved.
@@ -275,7 +267,7 @@ export const calculateTransforms = ({
 			value: parentStyle.getPropertyValue(property),
 			priority: parentStyle.getPropertyPriority(property),
 		}));
-		parent.style.transition = 'none';
+		parentStyle.setProperty('transition', 'none', 'important');
 
 		const computedStyle = shouldReadComputedStyle
 			? getComputedStyle(parent)
@@ -298,7 +290,7 @@ export const calculateTransforms = ({
 			opacity = parseFloat(computedStyle.opacity);
 			const maskImageValue = getMaskImageValue(computedStyle);
 			maskImageInfo = maskImageValue
-				? parseMaskImage(maskImageValue, computedStyle)
+				? parseMaskImage(maskImageValue, computedStyle, element)
 				: null;
 
 			svgClip = getSvgClipForPrecompositing(computedStyle.clipPath, parent);
@@ -309,7 +301,8 @@ export const calculateTransforms = ({
 				blendMode !== null ||
 				isolated ||
 				svgClip !== null ||
-				computedStyle.filter.includes('url(');
+				computedStyle.filter.includes('url(') ||
+				needsCjkFilterGroup(element, computedStyle.filter);
 
 			filterForPrecompositing =
 				needsGroup && computedStyle.filter !== 'none'
@@ -322,7 +315,15 @@ export const calculateTransforms = ({
 				['mask-image', 'none'],
 				['-webkit-mask-image', 'none'],
 			];
-			if (svgClip) overrides.push(['clip-path', 'none']);
+			if (svgClip) {
+				overrides.push(['clip-path', 'none']);
+				// Removing the clip must not reopen a 3D context for the
+				// children while capturing this flattened group.
+				if (computedStyle.transformStyle === 'preserve-3d') {
+					overrides.push(['transform-style', 'flat']);
+				}
+			}
+
 			if (needsGroup) {
 				overrides.push(['mix-blend-mode', 'normal']);
 			}
@@ -346,9 +347,13 @@ export const calculateTransforms = ({
 			});
 		}
 
-		if (parent !== element) {
+		if (parent !== element && transformStyle.display !== 'contents') {
 			if (
 				inheritsPerspective &&
+				canApplyCssTransforms({
+					computedStyle: transformStyle,
+					element: parent,
+				}) &&
 				transformStyle.perspective !== 'none' &&
 				transforms.some((t) => t.matrices.some((matrix) => !matrix.is2D))
 			) {
@@ -365,7 +370,7 @@ export const calculateTransforms = ({
 			inheritsPerspective &&= transformStyle.preserves3d;
 		}
 
-		const translateZ = parseFloat(transformStyle.translate.split(' ')[2]) || 0;
+		const translateZ = getIndividualTranslateZ(transformStyle.translate);
 		const hasApplicableTransformCssValue =
 			canApplyCssTransforms({computedStyle: transformStyle, element: parent}) &&
 			(hasAnyTransformCssValue(transformStyle) || translateZ !== 0);
@@ -382,7 +387,7 @@ export const calculateTransforms = ({
 					: makeDOMMatrix(toParse);
 
 			const resetTransforms = makeTransformResetter(parent);
-			const {scale, rotate} = parent.style;
+			const {scale, rotate} = transformStyle;
 			const additionalMatrices: DOMMatrix[] = [];
 
 			// The order of transformations is:
@@ -390,7 +395,7 @@ export const calculateTransforms = ({
 			// 2. Rotate
 			// 3. Scale
 			// 4. CSS "transform"
-			if (translateZ !== 0) {
+			if (hasApplicableTransformCssValue && translateZ !== 0) {
 				additionalMatrices.push(new DOMMatrix().translate(0, 0, translateZ));
 			}
 
@@ -477,9 +482,31 @@ export const calculateTransforms = ({
 		throw new Error('Element computed style not found');
 	}
 
-	const needs3DTransformViaWebGL = !totalMatrix.is2D;
-	const needsMaskImage = maskImageInfo !== null;
-	const needsFilterPrecompositing = filterForPrecompositing !== null;
+	const needsEffectPrecomposition =
+		maskImageInfo !== null ||
+		svgClip !== null ||
+		filterForPrecompositing !== null ||
+		blendMode !== null ||
+		isolated;
+	// A long, flat plane can still cover many pixels after the inverse scale
+	// limit is exceeded. Draw it directly without allocating an unscaled
+	// texture. Keep tilted planes and groups on the precomposition path.
+	const drawCompressedPlane =
+		!totalMatrix.is2D &&
+		!needsEffectPrecomposition &&
+		totalMatrix.m14 === 0 &&
+		totalMatrix.m24 === 0 &&
+		totalMatrix.m44 === 1 &&
+		totalMatrix.m13 === 0 &&
+		totalMatrix.m23 === 0 &&
+		totalMatrix.b === 0 &&
+		totalMatrix.c === 0 &&
+		Math.min(Math.abs(totalMatrix.a), Math.abs(totalMatrix.d)) <
+			1 / MAX_SCALE_FACTOR &&
+		// Canvas ignores the Z axis. A singular CSS transform must not be
+		// revived by drawing just its two-dimensional projection.
+		Number.isFinite(totalMatrix.inverse().m11);
+	const needs3DTransformViaWebGL = !totalMatrix.is2D && !drawCompressedPlane;
 
 	return {
 		dimensions,
@@ -501,14 +528,8 @@ export const calculateTransforms = ({
 			needsFilterPrecompositing: filterForPrecompositing,
 			needsBlendMode: blendMode,
 			needsIsolation: isolated,
-			needsPrecompositing: Boolean(
-				needs3DTransformViaWebGL ||
-				needsMaskImage ||
-				svgClip !== null ||
-				needsFilterPrecompositing ||
-				blendMode !== null ||
-				isolated,
-			),
+			needsPrecompositing:
+				needs3DTransformViaWebGL || needsEffectPrecomposition,
 		},
 	};
 };

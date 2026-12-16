@@ -1,5 +1,5 @@
 import {Composition, Folder} from 'remotion';
-import {ThreeDCheck} from './3DCheck';
+import {ThreeDCheckComposition} from './3DCheck';
 import {AgenticallyProgrammaticallyCompositions} from './AgenticallyProgrammatically/AgenticallyProgrammaticallyCompositions';
 import {AiPromptRecordingComposition} from './AiPromptRecordingComposition';
 import {AirDropFootage20261031} from './AirDropFootage20261031';
@@ -113,8 +113,36 @@ import {
 	ZigzagLinearBlurShowcase,
 	zigzagLinearBlurShowcaseDurationInFrames,
 } from './effects/ZigzagLinearBlurShowcase';
+import {EffectsCombineCaptureComposition} from './EffectsCombineCaptureComposition';
 import {EffectsIntroCaptureComposition} from './EffectsIntroCaptureComposition';
+import {EffectsKeyframeCaptureComposition} from './EffectsKeyframeCaptureComposition';
+import {EffectsMissingEffectCaptureComposition} from './EffectsMissingEffectCaptureComposition';
+import {EffectsParameterCaptureComposition} from './EffectsParameterCaptureComposition';
+import {EffectsPresetCaptureComposition} from './EffectsPresetCaptureComposition';
 import {EffectsRecordingComposition} from './EffectsRecordingComposition';
+import {EffectsScatterCaptureComposition} from './EffectsScatterCaptureComposition';
+import {ElementsBannerDragSiteComposition} from './ElementsBannerDragSiteComposition';
+import {ElementsBannerDragStudioComposition} from './ElementsBannerDragStudioComposition';
+import {ElementsBannerEditStudioComposition} from './ElementsBannerEditStudioComposition';
+import {ElementsBannerInstallSiteComposition} from './ElementsBannerInstallSiteComposition';
+import {ElementsBannerInstallStudioComposition} from './ElementsBannerInstallStudioComposition';
+import {ElementsBannerLibsStudioComposition} from './ElementsBannerLibsStudioComposition';
+import {
+	ELEMENTS_DOCS_BANNER_HEIGHT,
+	ELEMENTS_DOCS_BANNER_WIDTH,
+	ElementsDocsBanner,
+	elementsDocsBannerDuration,
+	ELEMENTS_DOCS_VIDEO_HEIGHT,
+	ELEMENTS_DOCS_VIDEO_WIDTH,
+	ElementsDocsDrag,
+	elementsDocsDragDuration,
+	ElementsDocsEdit,
+	elementsDocsEditDuration,
+	ElementsDocsInstall,
+	elementsDocsInstallDuration,
+	ElementsDocsLibraries,
+	elementsDocsLibrariesDuration,
+} from './ElementsDocsVideos';
 import {EmailSignature} from './EmailSignature';
 import {ExploreBackgroundRemovalRecording20261027Composition} from './ExploreBackgroundRemovalRecording20261027Composition';
 import {ExploreBuildingRecording20261028Composition} from './ExploreBuildingRecording20261028Composition';
@@ -275,6 +303,7 @@ import {
 	StudioHomepageTransitions,
 } from './StudioHomepageShots';
 import {StudioLevelsComposition} from './StudioLevelsComposition';
+import {StudioMarkerCompositions} from './StudioMarkers/StudioMarkerCompositions';
 import {StudioMusicTrackStill} from './StudioMusicTrackStill';
 import {StudioPlaybackRateComposition} from './StudioPlaybackRateComposition';
 import {StudioRenderClickComposition} from './StudioRenderClickComposition';
@@ -354,6 +383,54 @@ export const RemotionRoot: React.FC = () => {
 					height={1440}
 				/>
 				<Composition
+					id="EffectsPresetCapture"
+					component={EffectsPresetCaptureComposition}
+					durationInFrames={305}
+					fps={30}
+					width={1884}
+					height={1440}
+				/>
+				<Composition
+					id="EffectsMissingEffectCapture"
+					component={EffectsMissingEffectCaptureComposition}
+					durationInFrames={371}
+					fps={30}
+					width={2174}
+					height={1440}
+				/>
+				<Composition
+					id="EffectsParameterCapture"
+					component={EffectsParameterCaptureComposition}
+					durationInFrames={209}
+					fps={30}
+					width={2166}
+					height={1440}
+				/>
+				<Composition
+					id="EffectsKeyframeCapture"
+					component={EffectsKeyframeCaptureComposition}
+					durationInFrames={249}
+					fps={30}
+					width={1716}
+					height={1440}
+				/>
+				<Composition
+					id="EffectsScatterCapture"
+					component={EffectsScatterCaptureComposition}
+					durationInFrames={814}
+					fps={30}
+					width={2300}
+					height={1440}
+				/>
+				<Composition
+					id="EffectsCombineCapture"
+					component={EffectsCombineCaptureComposition}
+					durationInFrames={376}
+					fps={30}
+					width={1896}
+					height={1440}
+				/>
+				<Composition
 					id="RangeInput"
 					component={RangeInputScene}
 					width={640}
@@ -366,9 +443,9 @@ export const RemotionRoot: React.FC = () => {
 					component={EffectsShort}
 					schema={effectsShortSchema}
 					defaultProps={{
-						format: 'portrait',
-						ending: 'Power Rangers',
-						rangersMusic: 'Inferadise + servo',
+						format: 'portrait' as const,
+						ending: 'Power Rangers' as const,
+						rangersMusic: 'Landed + servo' as const,
 					}}
 					calculateMetadata={({props}) => ({
 						width: props.format === 'portrait' ? 1080 : 1920,
@@ -634,7 +711,7 @@ export const RemotionRoot: React.FC = () => {
 				/>
 				<Composition
 					id="3DCheck"
-					component={ThreeDCheck}
+					component={ThreeDCheckComposition}
 					width={300}
 					height={300}
 					fps={30}
@@ -1391,6 +1468,7 @@ export const RemotionRoot: React.FC = () => {
 					width={3200}
 					height={520}
 				/>
+				<StudioMarkerCompositions />
 			</Folder>
 			<Folder name="Aura">
 				<Composition
@@ -2323,6 +2401,98 @@ export const RemotionRoot: React.FC = () => {
 				fps={30}
 				width={1920}
 				height={1080}
+			/>
+			<Composition
+				id="ElementsDocsBanner"
+				component={ElementsDocsBanner}
+				durationInFrames={elementsDocsBannerDuration}
+				fps={60}
+				width={ELEMENTS_DOCS_BANNER_WIDTH}
+				height={ELEMENTS_DOCS_BANNER_HEIGHT}
+			/>
+			<Composition
+				id="ElementsDocsLibraries"
+				component={ElementsDocsLibraries}
+				defaultProps={{panel: false}}
+				durationInFrames={elementsDocsLibrariesDuration}
+				fps={60}
+				width={ELEMENTS_DOCS_VIDEO_WIDTH}
+				height={ELEMENTS_DOCS_VIDEO_HEIGHT}
+			/>
+			<Composition
+				id="ElementsDocsDrag"
+				component={ElementsDocsDrag}
+				defaultProps={{panel: false}}
+				durationInFrames={elementsDocsDragDuration}
+				fps={60}
+				width={ELEMENTS_DOCS_VIDEO_WIDTH}
+				height={ELEMENTS_DOCS_VIDEO_HEIGHT}
+			/>
+			<Composition
+				id="ElementsDocsEdit"
+				component={ElementsDocsEdit}
+				defaultProps={{panel: false}}
+				durationInFrames={elementsDocsEditDuration}
+				fps={60}
+				width={ELEMENTS_DOCS_VIDEO_WIDTH}
+				height={ELEMENTS_DOCS_VIDEO_HEIGHT}
+			/>
+			<Composition
+				id="ElementsDocsInstall"
+				component={ElementsDocsInstall}
+				defaultProps={{panel: false}}
+				durationInFrames={elementsDocsInstallDuration}
+				fps={60}
+				width={ELEMENTS_DOCS_VIDEO_WIDTH}
+				height={ELEMENTS_DOCS_VIDEO_HEIGHT}
+			/>
+			<Composition
+				id="ElementsBannerDragSite"
+				component={ElementsBannerDragSiteComposition}
+				durationInFrames={286}
+				fps={60}
+				width={1600}
+				height={932}
+			/>
+			<Composition
+				id="ElementsBannerDragStudio"
+				component={ElementsBannerDragStudioComposition}
+				durationInFrames={858}
+				fps={60}
+				width={1600}
+				height={932}
+			/>
+			<Composition
+				id="ElementsBannerEditStudio"
+				component={ElementsBannerEditStudioComposition}
+				durationInFrames={380}
+				fps={60}
+				width={1600}
+				height={932}
+			/>
+			<Composition
+				id="ElementsBannerInstallSite"
+				component={ElementsBannerInstallSiteComposition}
+				durationInFrames={294}
+				fps={60}
+				width={1600}
+				height={932}
+			/>
+			<Composition
+				id="ElementsBannerInstallStudio"
+				component={ElementsBannerInstallStudioComposition}
+				durationInFrames={738}
+				fps={60}
+				width={1600}
+				height={932}
+			/>
+			<Composition
+				id="ElementsBannerLibsStudio"
+				component={ElementsBannerLibsStudioComposition}
+				durationInFrames={648}
+				fps={60}
+				width={1600}
+				height={932}
 			/>
 		</>
 	);

@@ -1,7 +1,7 @@
-import type {CanvasSelectionInteraction} from './selection';
+import type {EditorSelectionInteraction} from './selection';
 
 export type CanvasOutlinePointerDownDecision = {
-	readonly interaction: CanvasSelectionInteraction;
+	readonly interaction: EditorSelectionInteraction;
 	readonly temporaryTranslate: boolean;
 	readonly shouldUpdateSelection: boolean;
 	readonly deferSelection: boolean;
@@ -17,10 +17,17 @@ export const getCanvasOutlineSelectionInteraction = ({
 	readonly shiftKey: boolean;
 	readonly metaKey: boolean;
 	readonly ctrlKey: boolean;
-}): CanvasSelectionInteraction => ({
-	shiftKey,
-	toggleKey: metaKey || ctrlKey,
-});
+}): EditorSelectionInteraction => {
+	if (shiftKey) {
+		return {mode: 'range'};
+	}
+
+	if (metaKey || ctrlKey) {
+		return {mode: 'toggle'};
+	}
+
+	return {mode: 'replace'};
+};
 
 /**
  * Consumes a primary pointer down and decides how it affects the selection.
@@ -65,11 +72,10 @@ export const handleCanvasOutlinePointerDown = ({
 		translateWithCommandKey &&
 		(selected || containsSelection) &&
 		(isMac ? event.metaKey : event.ctrlKey);
-	const interaction = temporaryTranslate
-		? {shiftKey: false, toggleKey: false}
+	const interaction: EditorSelectionInteraction = temporaryTranslate
+		? {mode: 'replace'}
 		: getCanvasOutlineSelectionInteraction(event);
-	const shouldUpdateSelection =
-		!selected || interaction.shiftKey || interaction.toggleKey;
+	const shouldUpdateSelection = !selected || interaction.mode !== 'replace';
 	const ownerSvg = polygon?.ownerSVGElement;
 	let pointerInsideSelectedOutline = false;
 	if (ownerSvg) {
@@ -124,8 +130,7 @@ export const handleCanvasOutlinePointerDown = ({
 
 	const deferSelection =
 		!selected &&
-		!interaction.shiftKey &&
-		!interaction.toggleKey &&
+		interaction.mode === 'replace' &&
 		(containsSelection || pointerInsideSelectedOutline);
 
 	return {

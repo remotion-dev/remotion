@@ -1,5 +1,5 @@
 import React from 'react';
-import {BACKGROUND, LIGHT_TEXT, WHITE} from '../helpers/colors';
+import {BACKGROUND, WHITE} from '../helpers/colors';
 import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from './InspectorPanelLayout';
 
 export const INSPECTOR_INFO_HEADER_MIN_HEIGHT = 84;
@@ -29,38 +29,6 @@ const content: React.CSSProperties = {
 	width: '100%',
 };
 
-const title: React.CSSProperties = {
-	backgroundColor: BACKGROUND,
-	color: WHITE,
-	fontSize: 12,
-	lineHeight: '18px',
-	overflow: 'hidden',
-	textOverflow: 'ellipsis',
-	whiteSpace: 'nowrap',
-};
-
-const subtitle: React.CSSProperties = {
-	backgroundColor: BACKGROUND,
-	color: LIGHT_TEXT,
-	fontSize: 12,
-	lineHeight: '18px',
-	overflow: 'hidden',
-	textOverflow: 'ellipsis',
-	whiteSpace: 'nowrap',
-};
-
-const inspectorSubtitle: React.CSSProperties = {
-	...subtitle,
-	boxSizing: 'border-box',
-	fontFamily: 'sans-serif',
-	fontSize: 13,
-	height: 20,
-	lineHeight: '20px',
-	margin: '0 4px',
-	padding: `0 ${INSPECTOR_PANEL_HORIZONTAL_PADDING - 4}px`,
-	width: 'calc(100% - 8px)',
-};
-
 export const InspectorInfoHeader: React.FC<{
 	readonly children?: React.ReactNode;
 	readonly contentSized?: boolean;
@@ -81,23 +49,6 @@ export const InspectorInfoHeader: React.FC<{
 					<div style={content}>{children}</div>
 				</div>
 			)}
-		</div>
-	);
-};
-
-export const InspectorInfoTitle: React.FC<{
-	readonly children: React.ReactNode;
-}> = ({children}) => {
-	return <div style={title}>{children}</div>;
-};
-
-export const InspectorInfoSubtitle: React.FC<{
-	readonly children: React.ReactNode;
-	readonly size?: 'default' | 'inspector';
-}> = ({children, size = 'default'}) => {
-	return (
-		<div style={size === 'inspector' ? inspectorSubtitle : subtitle}>
-			{children}
 		</div>
 	);
 };

@@ -12,7 +12,7 @@ const workspaceOnlyPackages = [
 	'lambda-binaries',
 	'typescript-tools',
 	// Not published through create-video yet
-	'template-vibe-code',
+	'template-sdk-starter',
 ];
 
 export const getAllPackages = () => {

@@ -73,7 +73,7 @@ const html = (
 	);
 const monacoRoot = path.resolve(
 	import.meta.dir,
-	'../../template-vibe-code/node_modules/monaco-editor/min',
+	'../../template-sdk-starter/node_modules/monaco-editor/min',
 );
 const server = Bun.serve({
 	hostname: '127.0.0.1',

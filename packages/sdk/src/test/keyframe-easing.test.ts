@@ -6,6 +6,7 @@ import {getTimelineKeyframes} from '../keyframe-frames';
 test('easing segments connect adjacent display keyframes', () => {
 	const status: CanUpdateSequencePropStatusKeyframed = {
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [

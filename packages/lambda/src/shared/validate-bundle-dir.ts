@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {statSiteSymlinkSync} from './inspect-site-symlink';
 
 const getPublicPath = (indexHtml: string): unknown => {
 	const match = indexHtml.match(
@@ -20,24 +21,25 @@ const getPublicPath = (indexHtml: string): unknown => {
 	}
 };
 
-const validateNoDirectorySymlinks = (
-	directory: string,
-	bundleDir: string,
-): void => {
+const validateBundleSymlinks = (directory: string, bundleDir: string): void => {
 	for (const entry of fs.readdirSync(directory, {withFileTypes: true})) {
+		if (entry.name.startsWith('.DS_Store')) {
+			continue;
+		}
+
 		const entryPath = path.join(directory, entry.name);
 		if (entry.isSymbolicLink()) {
-			if (fs.statSync(entryPath).isDirectory()) {
-				throw new Error(
-					`The bundle directory ${bundleDir} contains a symbolic link to a directory at ${path.relative(bundleDir, entryPath)}. Directory symbolic links are not supported by \`deploySiteFromBundle()\`.`,
-				);
-			}
+			statSiteSymlinkSync({
+				context: 'bundle',
+				entryPath,
+				rootDir: bundleDir,
+			});
 
 			continue;
 		}
 
 		if (entry.isDirectory()) {
-			validateNoDirectorySymlinks(entryPath, bundleDir);
+			validateBundleSymlinks(entryPath, bundleDir);
 		}
 	}
 };
@@ -88,7 +90,7 @@ export const validateBundleDir = (bundleDir: unknown): string => {
 		);
 	}
 
-	validateNoDirectorySymlinks(resolvedBundleDir, resolvedBundleDir);
+	validateBundleSymlinks(resolvedBundleDir, resolvedBundleDir);
 
 	return resolvedBundleDir;
 };

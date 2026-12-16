@@ -52,7 +52,7 @@ export const AcmeForDogs = () => (
 		<AnnouncementPage />
 		<Video
 			name="Jonny"
-			src="https://remotion.media/chatgpt-promo/jonny-5a7f7a2eabb1.mp4"
+			src="https://remotion.media/chatgpt-promo/graded/jonny-2b5fd2d1f6b9.mp4"
 			muted
 			objectFit="cover"
 			style={{

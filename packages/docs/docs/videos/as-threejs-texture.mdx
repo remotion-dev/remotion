@@ -16,7 +16,7 @@ import {useThree} from '@react-three/fiber';
 import {Video} from '@remotion/media';
 import {ThreeCanvas} from '@remotion/three';
 import React, {useCallback, useState} from 'react';
-import {useRemotionEnvironment, useVideoConfig} from 'remotion';
+import {useVideoConfig} from 'remotion';
 import {CanvasTexture} from 'three';
 
 const videoSrc = 'https://remotion.media/video.mp4';
@@ -36,29 +36,15 @@ const Inner: React.FC = () => {
     return {canvas, context, texture};
   });
 
-  const {invalidate, advance} = useThree();
-  const {isRendering} = useRemotionEnvironment();
+  const {invalidate} = useThree();
 
   const onVideoFrame = useCallback(
     (frame: CanvasImageSource) => {
       canvasStuff.context.drawImage(frame, 0, 0, videoWidth, videoHeight);
       canvasStuff.texture.needsUpdate = true;
-      if (isRendering) {
-        // ThreeCanvas's ManualFrameRenderer already calls advance() in a
-        // useEffect on frame change, but video frame extraction is async
-        // (BroadcastChannel round-trip) and resolves after that useEffect.
-        // So by the time onVideoFrame fires, the scene was already rendered
-        // with the stale texture. We need a second advance() here to
-        // re-render the scene now that the texture is actually updated.
-        advance(performance.now());
-      } else {
-        // During preview with the default frameloop='always', the texture
-        // is picked up automatically. This is only needed if
-        // frameloop='demand' is passed to <ThreeCanvas>.
-        invalidate();
-      }
+      invalidate();
     },
-    [canvasStuff.context, canvasStuff.texture, invalidate, advance, isRendering],
+    [canvasStuff.context, canvasStuff.texture, invalidate],
   );
 
   return (
@@ -86,8 +72,8 @@ export const RemotionMediaVideoTexture: React.FC = () => {
 ### Notes
 
 - By using the [`headless`](/docs/media/video#headless) prop, nothing will be returned by the `<Video>` tag, so it can be mounted within a [`<ThreeCanvas>`](/docs/three-canvas) without affecting the rendering.
-- During rendering, [`<ThreeCanvas>`](/docs/three-canvas) sets `frameloop='never'`, which means the scene is only re-rendered on demand. Use `advance()` inside [`onVideoFrame`](/docs/media/video#onvideoframe) to synchronously re-render the scene before the screenshot is taken. Using `invalidate()` would only schedule an asynchronous re-render, which can lead to stale frames — especially with concurrency greater than 1.
-- During preview, `invalidate()` is sufficient because the frame loop runs continuously.
+- From v4.0.550, call `invalidate()` from React Three Fiber’s `useThree()` after updating the texture in [`onVideoFrame`](/docs/media/video#onvideoframe). This requests a draw before Remotion captures the frame.
+- During preview, `invalidate()` also updates the texture when using `frameloop="demand"`.
 
 ## Examples
 

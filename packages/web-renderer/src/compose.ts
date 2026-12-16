@@ -1,10 +1,27 @@
 import type {LogLevel} from 'remotion';
 import type {TransformStyleCache} from './drawing/calculate-transforms';
+import {hasHardImageEdges} from './drawing/has-hard-image-edges';
 import {getElementsNeedingIsolation} from './drawing/isolation';
+import {withScaffoldVisible} from './drawing/with-scaffold-visible';
+import type {VisibilitySnapshot} from './internal-state';
 import type {InternalState} from './internal-state';
 import {createTreeWalkerCleanupAfterChildren} from './tree-walker-cleanup-after-children';
 import {walkOverNode} from './walk-over-node';
 import {createPaintOrderTraversal} from './walk-tree';
+
+// Straight splits use opposite tie rules for hard and blended edges.
+const snapSplit = (coordinate: number) => {
+	if (hasHardImageEdges()) return Math.round(coordinate);
+	// Chrome's accelerated rasterizer snaps nearby edges to a 1/256px
+	// grid. Only snap to a tie when it survives float32 projection roundoff.
+	const center = Math.floor(coordinate) + 0.5;
+	const roundoff = Math.abs(coordinate) * 2 ** -23;
+	if (Math.abs(coordinate - center) + roundoff < 0.5 / 256) {
+		return Math.floor(coordinate);
+	}
+
+	return Math.ceil(Math.fround(coordinate) - 0.5);
+};
 
 const getFilterFunction = (node: Node) => {
 	if (!(node instanceof Element)) {
@@ -62,15 +79,49 @@ export const compose = async ({
 		getFilterFunction,
 	);
 	const transformStyleCache: TransformStyleCache = new WeakMap();
-	const isolatedElements = onlyBackgroundClipText
-		? new WeakSet<Element>()
-		: getElementsNeedingIsolation({
-				rootElement: element,
-				acceptNode: getFilterFunction,
+	// Read authored visibility once per frame during the isolation walk.
+	// Restore the scaffold before any asynchronous drawing. Nested layers
+	// reuse the same snapshot, including visibility inherited outside them.
+	const inspect = (visibility: VisibilitySnapshot | null) =>
+		getElementsNeedingIsolation({
+			rootElement: element,
+			acceptNode: getFilterFunction,
+			visibility,
+		});
+	let isolatedElements: WeakSet<Element>;
+	if (onlyBackgroundClipText) {
+		isolatedElements = new WeakSet<Element>();
+	} else if (element.hasAttribute('data-remotion-scaffold')) {
+		// A delayed transition can keep a visible child hidden during the
+		// synchronous read. Cancel only transitions caused by our own toggle.
+		const authored = new Set(element.getAnimations({subtree: true}));
+		const cancelVisibilityTransitions = () => {
+			for (const animation of element.getAnimations({subtree: true})) {
+				if (
+					animation instanceof CSSTransition &&
+					animation.transitionProperty === 'visibility' &&
+					!authored.has(animation)
+				)
+					animation.cancel();
+			}
+		};
+
+		try {
+			isolatedElements = withScaffoldVisible(element, () => {
+				cancelVisibilityTransitions();
+				return inspect(internalState.visibility);
 			});
+		} finally {
+			cancelVisibilityTransitions();
+		}
+	} else {
+		isolatedElements = inspect(null);
+	}
+
 	if (onlyRoot) {
 		await walkOverNode({
 			node: element,
+			splitAcrossPaint: false,
 			context,
 			logLevel,
 			parentRect,
@@ -86,7 +137,9 @@ export const compose = async ({
 	}
 
 	const {nextNode, skipChildren, takeEnteredPlane} = createPaintOrderTraversal({
+		visibility: internalState.visibility,
 		treeWalker,
+		parentRect,
 		rootElement: element,
 		acceptNode: getFilterFunction,
 		onlyBackgroundClipText,
@@ -123,9 +176,16 @@ export const compose = async ({
 						? 1
 						: -1;
 				const across = [-along[1] * side, along[0] * side];
-				const seamOverlap = 0.5;
-				const x = (from[0] - parentRect.x) * scale - across[0] * seamOverlap;
-				const y = (from[1] - parentRect.y) * scale - across[1] * seamOverlap;
+				const splitX = (from[0] - parentRect.x) * scale;
+				const splitY = (from[1] - parentRect.y) * scale;
+				const x =
+					Math.abs(along[0]) < 1e-10
+						? snapSplit(splitX)
+						: splitX - across[0] * 0.5;
+				const y =
+					Math.abs(along[1]) < 1e-10
+						? snapSplit(splitY)
+						: splitY - across[1] * 0.5;
 				const far = 1e5;
 				context.beginPath();
 				context.moveTo(x - along[0] * far, y - along[1] * far);
@@ -147,6 +207,9 @@ export const compose = async ({
 
 		const val = await walkOverNode({
 			node: treeWalker.currentNode,
+			splitAcrossPaint: Boolean(
+				plane?.paintedBackdrop && plane.clip.length > 0,
+			),
 			context,
 			logLevel,
 			parentRect,
@@ -158,8 +221,8 @@ export const compose = async ({
 			transformStyleCache,
 			isolatedElements,
 		});
-		if (val.type === 'skip-children') {
-			if (!skipChildren()) {
+		if (val.type === 'skip-children' || val.type === 'captured-subtree') {
+			if (!skipChildren(val.type === 'captured-subtree')) {
 				break;
 			}
 		} else {

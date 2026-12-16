@@ -13,7 +13,7 @@ export const CrossZoomDocsDemo: React.FC = () => {
 
 	if (branch === 'fallback') {
 		return (
-			<HtmlInCanvasDocsVideoFallback src="img/cross-zoom-transition.mp4" />
+			<HtmlInCanvasDocsVideoFallback src="https://remotion.media/transitions/previews/cross-zoom-transition-1d27d8f24674.mp4" />
 		);
 	}
 

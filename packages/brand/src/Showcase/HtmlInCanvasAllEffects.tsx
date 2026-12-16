@@ -134,18 +134,9 @@ export const calculateHtmlInCanvasAllEffectsMetadata: CalculateMetadataFunction<
 
 type ImageVariant = 'blue' | 'pink';
 
-const imageVariants: Record<
-	ImageVariant,
-	{readonly letter: string; readonly src: string}
-> = {
-	blue: {
-		letter: 'A',
-		src: 'https://remotion.media/transition-bg-blue.jpg',
-	},
-	pink: {
-		letter: 'B',
-		src: 'https://remotion.media/transition-bg-pink.jpg',
-	},
+const imageVariants: Record<ImageVariant, string> = {
+	blue: 'https://remotion.media/transitions/blue-building-e770c8714b1c.jpg',
+	pink: 'https://remotion.media/transitions/pink-landscape-e8c0d42d20bf.jpg',
 };
 
 const backgroundImageStyle: React.CSSProperties = {
@@ -154,20 +145,6 @@ const backgroundImageStyle: React.CSSProperties = {
 	width: '100%',
 	height: '100%',
 	objectFit: 'cover',
-};
-
-const sceneStyle: React.CSSProperties = {
-	justifyContent: 'center',
-	alignItems: 'center',
-	fontFamily: 'sans-serif',
-	fontWeight: 900,
-	color: 'white',
-	fontSize: '35cqmin',
-};
-
-const letterStyle: React.CSSProperties = {
-	position: 'relative',
-	textShadow: '0 8px 44px rgba(0, 0, 0, 0.55)',
 };
 
 const slideStyle: React.CSSProperties = {
@@ -194,18 +171,13 @@ const labelStyle: React.CSSProperties = {
 const Scene: React.FC<{
 	readonly variant: ImageVariant;
 }> = ({variant}) => {
-	const image = imageVariants[variant];
-
 	return (
-		<AbsoluteFill style={sceneStyle}>
-			<Img
-				crossOrigin="anonymous"
-				src={image.src}
-				style={backgroundImageStyle}
-				alt=""
-			/>
-			<div style={letterStyle}>{image.letter}</div>
-		</AbsoluteFill>
+		<Img
+			crossOrigin="anonymous"
+			src={imageVariants[variant]}
+			style={backgroundImageStyle}
+			alt=""
+		/>
 	);
 };
 
