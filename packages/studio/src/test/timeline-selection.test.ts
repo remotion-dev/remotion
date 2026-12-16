@@ -79,7 +79,6 @@ import {
 	isDuplicatableEffectSelection,
 	isDuplicatableSequenceRowSelection,
 } from '../components/Timeline/duplicate-selected-timeline-item';
-import {getKeyframedSequenceDragTargets} from '../components/Timeline/get-keyframed-sequence-drag-targets';
 import {getParentTimelineSelection} from '../components/Timeline/get-parent-timeline-selection';
 import {
 	getKeyframeClipboardDataFromSelections,
@@ -156,6 +155,7 @@ import {
 	getSequenceDoubleClickAction,
 } from '../helpers/get-sequence-double-click-action';
 import type {SequenceNodePathInfo} from '../helpers/get-timeline-sequence-sort-key';
+import {getProjectedEffects} from '../helpers/optimistic-effect-projection';
 import {getCachedMediaDurationInSeconds} from '../helpers/use-media-metadata';
 import {
 	loadEditorShowOutlinesOption,
@@ -10158,11 +10158,11 @@ test('pending effect copies expose their schema and keyframes before source refr
 		}),
 	).toMatchObject({type: 'effect', effectIndex: 1, schema});
 	expect(
-		getKeyframedSequenceDragTargets({
+		EditorInternals.getKeyframedSequenceDragTargets({
 			nodePath,
 			sequence,
 			sequences: [sequence],
-			propStatuses,
+			...getProjectedEffects({nodePath, sequence, propStatuses}),
 			isDescendant: false,
 		}).effectKeyframes.map((target) => target.effectIndex),
 	).toEqual([0, 1]);

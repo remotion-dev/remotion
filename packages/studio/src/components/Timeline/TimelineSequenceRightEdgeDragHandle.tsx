@@ -35,6 +35,7 @@ import type {
 	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
+import {getProjectedEffects} from '../../helpers/optimistic-effect-projection';
 import {isPointerSessionRelease} from '../../helpers/pointer-session';
 import {startThresholdPointerSession} from '../../helpers/start-threshold-pointer-session';
 import {TIMELINE_PADDING} from '../../helpers/timeline-layout';
@@ -55,24 +56,12 @@ import type {
 } from './call-move-keyframe';
 import {commitTimelineTimingEdit} from './commit-timeline-timing-edit';
 import {getKeyframeTrimConstraints} from './get-keyframe-trim-constraints';
-import {
-	getKeyframedSequenceDragTargets,
-	isKeyframeInSequenceSource,
-	type TimelineSequenceEffectKeyframeDragTarget,
-	type TimelineSequenceKeyframeDragTarget,
-} from './get-keyframed-sequence-drag-targets';
 import {getTimelineTransitionNeighbors} from './get-timeline-transition-neighbors';
 import {
 	TIMELINE_TRIM_HANDLE_WIDTH,
 	type getTimelineTrimHandleLayout,
 } from './get-timeline-trim-handle-layout';
 import {type SaveSequencePropChange} from './save-sequence-prop';
-import {
-	getParentClock,
-	toParentDelta,
-	toCompositionDelta,
-	type ParentClock,
-} from './timeline-drag-clock';
 import {useTimelineKeyframeDragState} from './TimelineKeyframeDragState';
 import {
 	getTimelineSelectionInteraction,
@@ -93,6 +82,8 @@ import {createTrackMove} from './track-drop';
 
 const {
 	getEffectiveSequenceTimingValues,
+	getKeyframedSequenceDragTargets,
+	getParentClock,
 	getTimelineSequenceNaturalDuration,
 	getTimelineSequenceTimingLimits,
 	getTimelineTrimLimitReason,
@@ -100,11 +91,17 @@ const {
 	getTrimPlaybackRate,
 	getVisibleTimelineTrimLimitReason,
 	isCascadingSequence,
+	isKeyframeInSequenceSource,
 	isSeriesSequence,
 	isTimelineSequenceDurationDraggable,
 	isTimelineSequenceLeftEdgeDraggable,
 	sortItemsByCommitOrder,
-} = EditorInternals;
+	toCompositionDelta,
+	toParentDelta,
+}: typeof EditorInternals = EditorInternals;
+
+type ParentClock = ReturnType<typeof getParentClock>;
+type KeyframeTargets = ReturnType<typeof getKeyframedSequenceDragTargets>;
 
 const timelineSequenceEdgeDragThresholdPx = 4;
 export const timelineSequenceFromDragSnapThresholdPx = 10;
@@ -302,11 +299,11 @@ export type TimelineSequenceFromDragTarget = {
 	readonly minimumDeltaFrames: number;
 	readonly maximumDeltaFrames: number;
 	readonly initialTimelineStart: number;
-	readonly effectKeyframes: TimelineSequenceEffectKeyframeDragTarget[];
+	readonly effectKeyframes: KeyframeTargets['effectKeyframes'];
 	readonly fileName: string;
 	readonly initialFrom: number;
 	readonly nodePath: SequencePropsSubscriptionKey;
-	readonly sequenceKeyframes: TimelineSequenceKeyframeDragTarget[];
+	readonly sequenceKeyframes: KeyframeTargets['sequenceKeyframes'];
 };
 
 type DragOverrideUpdate = {
@@ -2029,7 +2026,11 @@ export const getTimelineSequenceFromDragTargets = ({
 						nodePath: descendantNodePath,
 						sequence,
 						sequences,
-						propStatuses,
+						...getProjectedEffects({
+							nodePath: descendantNodePath,
+							sequence,
+							propStatuses,
+						}),
 						isDescendant,
 					}),
 				];

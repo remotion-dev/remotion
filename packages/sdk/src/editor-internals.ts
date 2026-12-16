@@ -184,3 +184,12 @@ export {
 	getVisibleTimelineTrimLimitReason,
 } from './timeline-trim-limit-reason';
 export type {TimelineTrimLimitReason} from './timeline-trim-limit-reason';
+export {
+	getParentClock,
+	toCompositionDelta,
+	toParentDelta,
+} from './timeline-drag-clock';
+export {
+	getKeyframedSequenceDragTargets,
+	isKeyframeInSequenceSource,
+} from './get-keyframed-sequence-drag-targets';

@@ -214,3 +214,30 @@ export const getProjectedEffectPropStatuses = (
 		...args,
 		propStatuses: projectEffectPropStatuses(args.propStatuses, args.nodePath),
 	});
+
+export const getProjectedEffects = ({
+	nodePath: sourceNodePath,
+	sequence,
+	propStatuses,
+}: {
+	readonly nodePath: SequencePropsSubscriptionKey;
+	readonly sequence: TSequence;
+	readonly propStatuses: PropStatuses;
+}): {
+	readonly effects: ReturnType<typeof Internals.OptimisticEffects.getItems>;
+	readonly propStatuses: PropStatuses;
+} => {
+	const nodePath = {
+		...sourceNodePath,
+		videoConfigValues: sequence.controls?.videoConfigValues ?? null,
+	};
+	// Registers the effects of the node, which the projection then reads.
+	const effects = Internals.OptimisticEffects.getItems(
+		nodePath,
+		sequence.effects,
+	);
+	return {
+		effects,
+		propStatuses: projectEffectPropStatuses(propStatuses, nodePath),
+	};
+};
