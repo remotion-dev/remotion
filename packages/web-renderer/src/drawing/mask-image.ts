@@ -137,6 +137,11 @@ const getMaskProperty = ({
 const normalizeCssValue = (value: string) =>
 	value.trim().toLowerCase().replace(/\s+/g, ' ');
 
+const getMaskMode = (computedStyle: CSSStyleDeclaration, layer: number) =>
+	normalizeCssValue(
+		getMaskProperty({standard: computedStyle.maskMode, prefixed: '', layer}),
+	);
+
 const validateUrlMaskImageStyle = (
 	computedStyle: CSSStyleDeclaration,
 	layer: number,
@@ -162,9 +167,7 @@ const validateUrlMaskImageStyle = (
 			layer,
 		}),
 	);
-	const maskMode = normalizeCssValue(
-		getMaskProperty({standard: computedStyle.maskMode, prefixed: '', layer}),
-	);
+	const maskMode = getMaskMode(computedStyle, layer);
 	const maskOrigin = normalizeCssValue(
 		getMaskProperty({
 			standard: computedStyle.maskOrigin,
@@ -286,14 +289,19 @@ export const parseMaskImage = (
 			? null
 			: parseSingleMaskImage(image, computedStyle, index, element),
 	);
+	// A gradient defaults to alpha under match-source. Resolve the mode at
+	// its original index, including any intervening 'none' layers.
 	if (
 		layers.some((layer) => layer?.type === 'luminance-url') &&
 		layers.some(
-			(layer) => layer?.type !== 'url' && layer?.type !== 'luminance-url',
+			(layer, index) =>
+				layer?.type === 'svg-mask' ||
+				(layer?.type === 'gradient' &&
+					getMaskMode(computedStyle, index) === 'luminance'),
 		)
 	) {
 		throw new Error(
-			'Unsupported value: mask-mode: luminance on a URL mask combined with a non-raster layer',
+			'Unsupported value: a luminance URL mask combined with an SVG mask or a luminance gradient',
 		);
 	}
 

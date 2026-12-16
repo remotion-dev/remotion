@@ -284,6 +284,8 @@ test('clips a repeating mask to its border box when children overflow', async ()
 	}
 });
 
+const maskOperations = ['add', 'intersect', 'exclude', 'subtract'] as const;
+
 for (const style of [
 	{},
 	{maskRepeat: 'no-repeat', maskSize: '48px 32px'},
@@ -291,13 +293,32 @@ for (const style of [
 	{maskSize: 'cover'},
 	{maskSize: '50% 100%'},
 	{maskSize: '48px 32px'},
-	...(['add', 'intersect', 'exclude', 'subtract'] as const).flatMap(
+	...maskOperations.flatMap((maskComposite) =>
+		['luminance', 'alpha, luminance', 'luminance, alpha'].map((maskMode) => ({
+			maskComposite,
+			maskMode,
+			maskPosition: 'center, 0px 0px',
+		})),
+	),
+	...maskOperations.flatMap(
 		(maskComposite) =>
-			['luminance', 'alpha, luminance', 'luminance, alpha'].map((maskMode) => ({
-				maskComposite,
-				maskMode,
-				maskPosition: 'center, 0px 0px',
-			})),
+			[
+				{
+					maskComposite,
+					maskMode: 'luminance, alpha',
+					layers: ['url', 'linear-gradient(white, transparent)'],
+				},
+				{
+					maskComposite,
+					maskMode: 'match-source, luminance',
+					layers: ['radial-gradient(white, transparent)', 'url'],
+				},
+				{
+					maskComposite,
+					maskMode: 'luminance, alpha',
+					layers: ['none', 'linear-gradient(white, transparent)', 'url'],
+				},
+			] as const,
 	),
 ] as const) {
 	test(
@@ -320,6 +341,13 @@ for (const style of [
 				},
 			);
 			const url = 'url("' + tile.toDataURL() + '")';
+			const {layers, ...properties} =
+				'layers' in style
+					? style
+					: {
+							...style,
+							layers: 'maskComposite' in style ? ['url', 'url'] : ['url'],
+						};
 			const composition = {
 				id: 'mask-luminance',
 				width: 106,
@@ -335,9 +363,10 @@ for (const style of [
 								background: 'black',
 								maskPosition: 'center',
 								maskMode: 'luminance',
-								maskImage:
-									'maskComposite' in style ? [url, url].join(', ') : url,
-								...style,
+								maskImage: layers
+									.map((layer) => (layer === 'url' ? url : layer))
+									.join(', '),
+								...properties,
 							}}
 						/>
 					</div>
