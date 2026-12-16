@@ -201,13 +201,14 @@ The `clip-path` property is <a style={{color: 'green'}}>partially supported</a>:
 
 ## Backdrop filters
 
-The DOM renderer partially supports `backdrop-filter: blur()` in Chromium.
-Use a rectangular panel with whole-pixel edges entirely inside the frame and a blur radius of up to 64 output pixels.
-The panel can have a translucent background. Keep the element itself at full opacity.
-For rounded panels, use one circular `border-radius` in pixels, at most 128 output pixels and no larger than half the shorter side.
-Use an opaque backdrop and a solid or transparent panel color without borders or shadows.
-On accelerated Chromium, the renderer uses WebGPU when available to match corner rounding. Without it, edge pixels may differ slightly.
-Scaling or rotation, masks, clipping, blending and chains of filters are unsupported.
+The DOM renderer <a style={{color: 'green'}}>partially supports</a> `backdrop-filter: blur()` in Chromium.
+Rectangular panels must fit entirely inside the frame, have whole-pixel edges and use a blur radius of at most 64 output pixels.
+The background can be translucent, but the panel itself must have full opacity.
+Scaling, rotation, masks, clipping, blending and filter chains are unsupported.
+
+Rounded panels require an opaque backdrop, a solid or transparent background and no borders or shadows.
+Use the same circular `border-radius` in pixels for all corners. It must resolve to a whole number of output pixels, at most 128 and no more than half the shorter side.
+Rounded edges may differ slightly without WebGPU.
 
 ## Unsupported styles
 
