@@ -76,9 +76,7 @@ type ReorderCall = {
 const extractFence = (title: string): string => {
 	const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 	const match = layersMdx.match(
-		new RegExp(
-			'```ts twoslash title="' + escaped + '"\\r?\\n([\\s\\S]*?)```',
-		),
+		new RegExp('```ts twoslash title="' + escaped + '"\\r?\\n([\\s\\S]*?)```'),
 	);
 	if (!match) {
 		throw new Error(`Could not find code block "${title}" in layers.mdx`);
@@ -162,7 +160,9 @@ const loadBuildTimelineRows = async () => {
 	return mod.buildTimelineRows;
 };
 
-const loadMoveLayerIntoTrack = async (onReorder: (call: ReorderCall) => void) => {
+const loadMoveLayerIntoTrack = async (
+	onReorder: (call: ReorderCall) => void,
+) => {
 	const raw = extractFence('move-to-track.ts');
 	const afterCut = raw.split('// ---cut---')[1];
 	if (!afterCut) {
@@ -213,13 +213,23 @@ test('buildTimelineRows groups tracks, nested layers, hidden/looped/frozen track
 	const layers: StubLayer[] = [
 		makeLayer({
 			id: 'scenes',
-			timelineTrack: {id: 't1', name: 'Scenes', role: 'track', seriesOffset: null},
+			timelineTrack: {
+				id: 't1',
+				name: 'Scenes',
+				role: 'track',
+				seriesOffset: null,
+			},
 		}),
 		makeLayer({
 			id: 'clip-1',
 			parent: 'scenes',
 			depth: 1,
-			timelineTrack: {id: 't1', name: 'Scenes', role: 'clip', seriesOffset: null},
+			timelineTrack: {
+				id: 't1',
+				name: 'Scenes',
+				role: 'clip',
+				seriesOffset: null,
+			},
 		}),
 		makeLayer({id: 'nested-title', parent: 'clip-1', depth: 2}),
 		makeLayer({
@@ -227,27 +237,52 @@ test('buildTimelineRows groups tracks, nested layers, hidden/looped/frozen track
 			parent: 'scenes',
 			depth: 1,
 			from: 60,
-			timelineTrack: {id: 't1', name: 'Scenes', role: 'clip', seriesOffset: null},
+			timelineTrack: {
+				id: 't1',
+				name: 'Scenes',
+				role: 'clip',
+				seriesOffset: null,
+			},
 		}),
 		makeLayer({
 			id: 'empty-track',
-			timelineTrack: {id: 't2', name: 'Audio', role: 'track', seriesOffset: null},
+			timelineTrack: {
+				id: 't2',
+				name: 'Audio',
+				role: 'track',
+				seriesOffset: null,
+			},
 		}),
 		makeLayer({
 			id: 'hidden-track',
 			showInTimeline: false,
-			timelineTrack: {id: 't3', name: 'Hidden', role: 'track', seriesOffset: null},
+			timelineTrack: {
+				id: 't3',
+				name: 'Hidden',
+				role: 'track',
+				seriesOffset: null,
+			},
 		}),
 		makeLayer({
 			id: 'hidden-clip',
 			parent: 'hidden-track',
 			depth: 1,
-			timelineTrack: {id: 't3', name: 'Hidden', role: 'clip', seriesOffset: null},
+			timelineTrack: {
+				id: 't3',
+				name: 'Hidden',
+				role: 'clip',
+				seriesOffset: null,
+			},
 		}),
 		makeLayer({
 			id: 'looped-track',
 			loopDisplay: {durationInFrames: 30, numberOfTimes: 2, startOffset: 0},
-			timelineTrack: {id: 't4', name: 'Loop', role: 'track', seriesOffset: null},
+			timelineTrack: {
+				id: 't4',
+				name: 'Loop',
+				role: 'track',
+				seriesOffset: null,
+			},
 		}),
 		makeLayer({
 			id: 'looped-clip',
@@ -258,13 +293,23 @@ test('buildTimelineRows groups tracks, nested layers, hidden/looped/frozen track
 		makeLayer({
 			id: 'frozen-track',
 			frozenFrame: 12,
-			timelineTrack: {id: 't5', name: 'Frozen', role: 'track', seriesOffset: null},
+			timelineTrack: {
+				id: 't5',
+				name: 'Frozen',
+				role: 'track',
+				seriesOffset: null,
+			},
 		}),
 		makeLayer({
 			id: 'frozen-clip',
 			parent: 'frozen-track',
 			depth: 1,
-			timelineTrack: {id: 't5', name: 'Frozen', role: 'clip', seriesOffset: null},
+			timelineTrack: {
+				id: 't5',
+				name: 'Frozen',
+				role: 'clip',
+				seriesOffset: null,
+			},
 		}),
 		makeLayer({id: 'standalone'}),
 		makeLayer({id: 'marker', showInTimeline: false}),
