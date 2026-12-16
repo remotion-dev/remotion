@@ -108,7 +108,7 @@ export const drawText = ({
 			if (textTransform && textTransform !== 'none') {
 				// innerText applies CSS casing using the inherited language and word
 				// boundaries. A hidden measurement span would return an empty string.
-				span.style.visibility = 'visible';
+				span.style.setProperty('visibility', 'visible', 'important');
 				try {
 					transformedText = span.innerText;
 				} finally {

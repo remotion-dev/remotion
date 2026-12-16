@@ -66,13 +66,24 @@ const CaptionCases = () => (
 		<div lang="en" style={{textTransform: 'capitalize'}}>
 			news<span>letter</span> today
 		</div>
+		<style>{'.caption-case span { visibility: inherit !important; }'}</style>
+		<div
+			className="caption-case"
+			lang="de"
+			style={{textTransform: 'uppercase'}}
+		>
+			große straße
+		</div>
+		<div lang="el" style={{textTransform: 'uppercase'}}>
+			κόσμος αύριο
+		</div>
 	</AbsoluteFill>
 );
 export const captionCases = {
 	component: CaptionCases,
 	id: 'caption-cases',
 	width: 360,
-	height: 240,
+	height: 336,
 	fps: 30,
 	durationInFrames: 1,
 } as const;
