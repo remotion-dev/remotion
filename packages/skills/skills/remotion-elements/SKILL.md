@@ -1,6 +1,6 @@
 ---
 name: remotion-elements
-description: Installs Elements, reusable video components such as titles, backgrounds, charts and caption styles, into a Remotion project with `npx remotion elements use`. Registers Element libraries in Remotion Studio with `npx remotion elements add-library`. Use when given an Element page URL or an Element library URL, or when a video needs a ready-made component.
+description: Find and preview reusable video components such as titles, backgrounds, charts and caption styles. With user approval, add an Element to a project or register a library in Remotion Studio. Use when given an Element page URL or library URL, or when a video needs a ready-made component.
 version: 4.0.550
 ---
 
@@ -10,7 +10,7 @@ An Element is a reusable video component written in React.
 Element libraries publish each Element on its own page, the Element page.
 Installing an Element copies its source code into the project. The user owns that copy and can edit it and combine it with other Elements like any other component.
 
-If no Remotion project exists yet, load [Create a new Remotion video](../remotion-create/SKILL.md) first.
+You can browse the catalog without a project. If the user wants to create a project, load [Create a new Remotion video](../remotion-create/SKILL.md).
 
 ## Element libraries
 
@@ -23,7 +23,7 @@ Use only the Remotion CLI commands below to add libraries and install Elements. 
 ## Install an Element library
 
 Installing an Element library lists it in Browse Elements in Remotion Studio, where the user can preview its Elements and drag them into a composition.
-Before adding an Element from an Element library, install the library. Run exactly:
+Registration is optional. Only register a library when the user asks for it. Show the library URL, explain that registration creates or edits `remotion.config.ts` and ask for confirmation. After approval, run:
 
 ```bash
 npx remotion elements add-library <library-url>
@@ -40,13 +40,13 @@ npx remotion elements add-library <library-url>
 Copy this checklist and track progress:
 
 ```
-- [ ] 1. Get the Element page URL and install its Element library
+- [ ] 1. Get the Element page URL
 - [ ] 2. Dry run succeeds
-- [ ] 3. Element installed
+- [ ] 3. User approves the changes and the Element is installed
 - [ ] 4. Element adapted and previewed
 ```
 
-### 1. Get the Element page URL and install its Element library
+### 1. Get the Element page URL
 
 - **Given an Element page or Element JSON URL:** use it.
 - **Given an Element library URL or a name:** fetch the library's Markdown index, pick the Element the user asked for, and use its Element page URL.
@@ -55,8 +55,6 @@ Copy this checklist and track progress:
 Markdown indexes link to Markdown documents, which the installer cannot use.
 Fetch the Element's Markdown document and use the Element page URL it names near the top, for example after `Element page:` or `URL:`.
 If it names none, remove `.md` from the document's URL.
-
-If the Element comes from a known Element library, [install the library](#install-an-element-library). Given only an Element page URL, skip this.
 
 ### 2. Dry run
 
@@ -77,7 +75,7 @@ Proceed only after a successful dry run. Review the Element, the files it create
 
 ### 3. Install
 
-Run the same command with `--yes` instead of `--dry-run`:
+Summarize the dry run for the user, including the source URL, file changes, dependencies and assets. Ask for approval and wait for the user to agree. Only then apply the reviewed changes:
 
 ```bash
 npx remotion elements use <element-page-url> --composition <composition-id> --yes
