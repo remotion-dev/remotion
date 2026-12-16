@@ -410,7 +410,7 @@ const getCachedCssFontFaces = (document: Document) => {
 export const getEmbeddedFontStyleForSvg = (
 	svg: SVGSVGElement,
 	textSources: Iterable<SVGElement | HTMLElement> | null,
-	onMissingFont?: () => void,
+	onMissingFont: (() => void) | null,
 ): EmbeddedFontStyle | null => {
 	const textElements = new Set<Element>();
 	for (const source of textSources ?? [svg]) {
@@ -456,10 +456,20 @@ export const getEmbeddedFontStyleForSvg = (
 		)) {
 			if (!availableFamilies.has(normalizedFamily)) continue;
 			const familyFonts = getFamilyFonts(normalizedFamily);
-			if (familyFonts.length === 0) onMissingFont?.();
+
 			const matchingFonts = familyFonts.filter((font) =>
 				descriptorsMatch(font, computedStyle),
 			);
+			// A family can mix registered faces with document-only FontFaces.
+			// Let canvas resolve synthesis and fallback if the requested face
+			// or its character subset is unavailable to the SVG.
+			if (
+				onMissingFont &&
+				!matchingFonts.some((font) =>
+					unicodeRangeSupportsText(font.unicodeRange, text),
+				)
+			)
+				onMissingFont();
 			const candidateFonts =
 				matchingFonts.length === 0 ? familyFonts : matchingFonts;
 

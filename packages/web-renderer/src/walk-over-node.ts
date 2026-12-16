@@ -77,6 +77,7 @@ export const walkOverNode = async ({
 				) {
 					paintedText = await drawTextWithSvg({
 						block: node,
+						rootElement,
 						parentRect,
 						contextToDraw: args.contextToDraw,
 					});

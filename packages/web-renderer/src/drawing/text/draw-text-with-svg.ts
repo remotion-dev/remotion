@@ -168,19 +168,64 @@ const images = new WeakMap<
 	HTMLElement,
 	{markup: string; fontStyleKey: string | null; image: HTMLImageElement}
 >();
+// A preceding float can shorten just the first few lines of a block.
+// The isolated SVG has no such exclusion. Keep measuring the live text
+// until we reach a formatting context that isolates it from outer floats.
+const hasPrecedingFloat = (block: HTMLElement, root: Element) => {
+	for (
+		let node: Element | null = block;
+		node && node !== root;
+		node = node.parentElement
+	) {
+		const style = getComputedStyle(node);
+		if (
+			style.display === 'flow-root' ||
+			style.display.startsWith('inline-') ||
+			style.position === 'absolute' ||
+			style.position === 'fixed' ||
+			style.float !== 'none'
+		)
+			break;
+		const parent = node.parentElement;
+		if (!parent) break;
+		if (
+			['flex', 'inline-flex', 'grid', 'inline-grid'].includes(
+				getComputedStyle(parent).display,
+			)
+		)
+			break;
+		for (
+			let sibling = node.previousElementSibling;
+			sibling;
+			sibling = sibling.previousElementSibling
+		) {
+			if (getComputedStyle(sibling).float !== 'none') return true;
+			for (const descendant of sibling.querySelectorAll('*')) {
+				if (getComputedStyle(descendant).float !== 'none') return true;
+			}
+		}
+	}
+
+	return false;
+};
+
 // Canvas fillText lacks vertical shaping and glyph-aware underline gaps.
 // Use the browser's CSS layout
 // for the text alone, leaving the block background and transforms to the composer.
 export const drawTextWithSvg = async ({
+	rootElement,
 	block,
 	parentRect,
 	contextToDraw,
 }: {
 	block: HTMLElement;
+	rootElement: Element;
 	parentRect: DOMRect;
 	contextToDraw: OffscreenCanvasRenderingContext2D;
 }): Promise<boolean> => {
 	const style = getComputedStyle(block);
+	const horizontal = style.writingMode === 'horizontal-tb';
+	if (horizontal && hasPrecedingFloat(block, rootElement)) return false;
 	const rect = block.getBoundingClientRect();
 	const range = block.ownerDocument.createRange();
 	range.selectNodeContents(block);
@@ -345,7 +390,7 @@ export const drawTextWithSvg = async ({
 			missingFont = true;
 		}),
 	);
-	const horizontal = style.writingMode === 'horizontal-tb';
+
 	if (horizontal && missingFont) return false;
 	const markup = serializeSvg(svg);
 	const fontStyleKey = fonts?.cacheKey ?? null;
