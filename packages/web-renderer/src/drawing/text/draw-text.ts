@@ -138,14 +138,30 @@ export const drawText = ({
 			const fontHeight = fontBoundingBoxAscent + fontBoundingBoxDescent;
 
 			type Token = (typeof tokens)[number];
-			const baseline = (token: Token) =>
+			const baseline = (token: {rect: DOMRect}) =>
 				token.rect.top +
 				fontBoundingBoxAscent +
 				(token.rect.height - fontHeight) / 2 -
 				parentRect.y;
+			// Solid and double underlines are continuous across words. Drawing the fractional
+			// ends of adjacent words separately leaves seams at the shared edges.
+			let underlines: {rect: DOMRect}[] = decorationTokens;
+			if (
+				before.length &&
+				before.every(
+					(line) => line.style === 'solid' || line.style === 'double',
+				)
+			) {
+				const range = span.ownerDocument.createRange();
+				range.selectNodeContents(span);
+				underlines = Array.from(range.getClientRects(), (rect) => ({rect}));
+			}
+
 			const drawDecorations = (textDecorations: typeof before) => {
 				if (!textDecorations.length) return;
-				for (const token of decorationTokens) {
+				const fragments =
+					textDecorations === before ? underlines : decorationTokens;
+				for (const token of fragments) {
 					drawTextDecoration({
 						contextToDraw,
 						fontSizePx,
