@@ -2159,9 +2159,13 @@ test.for([
 	'ancestor',
 	'zoom',
 	'parent-zoom',
+	'clip',
+	'ancestor-clip',
+	'will-change-opacity',
+	'will-change-filter',
 	'blend',
 	'clipped',
-])('keeps native blur for a %s backdrop constraint', async (mode, t) => {
+])('keeps native blur with %s', async (mode, t) => {
 	if (!supportsNativeHtmlInCanvas()) {
 		t.skip();
 		return;
@@ -2186,6 +2190,14 @@ test.for([
 				style={{
 					position: 'absolute',
 					inset: 0,
+					clip:
+						mode === 'ancestor-clip' ? 'rect(0px, 30px, 60px, 0px)' : undefined,
+					willChange:
+						mode === 'will-change-opacity'
+							? 'opacity'
+							: mode === 'will-change-filter'
+								? 'filter'
+								: undefined,
 					zoom: mode === 'parent-zoom' ? 2 : 1,
 					overflow: mode === 'clipped' ? 'hidden' : 'visible',
 					border: mode === 'clipped' ? '10px solid black' : 'none',
@@ -2210,7 +2222,11 @@ test.for([
 						top: 10,
 						width: 60,
 						height: 60,
-						borderRadius: 8,
+						borderRadius:
+							mode.startsWith('will-change') || mode === 'ancestor-clip'
+								? 0
+								: 8,
+						clip: mode === 'clip' ? 'rect(0px, 30px, 60px, 0px)' : undefined,
 						zoom: mode === 'zoom' ? 2 : 1,
 						backdropFilter: 'blur(6px)',
 						...(mode === 'panel' ? motion : {}),

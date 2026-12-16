@@ -1,5 +1,6 @@
 import {containsLayoutSubtreeCanvas} from '../html-in-canvas';
 import {getBackdropBlurPlan} from './draw-backdrop-filter';
+import {createsStackingContext} from './isolation';
 import {hasUrlMaskImage} from './mask-image';
 import {getOverlayBlur} from './overlay-blur';
 import {canRoundBackdrop} from './round-backdrop';
@@ -64,6 +65,7 @@ const supportsBlur = (
 		if (
 			paint.opacity !== '1' ||
 			paint.filter !== 'none' ||
+			paint.clip !== 'auto' ||
 			paint.clipPath !== 'none' ||
 			paint.maskImage !== 'none' ||
 			paint.mixBlendMode !== 'normal' ||
@@ -72,7 +74,9 @@ const supportsBlur = (
 			paint.scale !== 'none' ||
 			paint.translate !== 'none' ||
 			paint.offsetPath !== 'none' ||
-			(node !== panel && paint.backdropFilter !== 'none')
+			// An ancestor can establish a backdrop root before a filter or
+			// opacity animation has changed its computed value.
+			(node !== panel && createsStackingContext(node))
 		)
 			return false;
 	}
