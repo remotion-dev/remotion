@@ -5,16 +5,25 @@ import {hasHardImageEdges} from './has-hard-image-edges';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
-// The compositor stores layer coordinates as floats. A tiny double
-// precision error at an integer edge must not add a whole column.
-const layerBounds = (rect: DOMRect) => {
+// In accelerated Chromium the far edges of a projected layer clip
+// snap down within 1/32 of a layer pixel. Keeping one extra column or
+// row moves the antialiasing ramp beyond the viewport. The near edges
+// still round down even when just shy of an integer.
+const layerEnd = (edge: number, limit: number) => {
+	if (edge >= limit) return Math.ceil(Math.fround(edge));
+	const value = Math.fround(edge);
+	const start = Math.floor(value);
+	return value - start < 1 / 32 ? start : Math.ceil(value);
+};
+
+const layerBounds = (rect: DOMRect, source: DOMRect) => {
 	const left = Math.floor(Math.fround(rect.left));
 	const top = Math.floor(Math.fround(rect.top));
 	return new DOMRect(
 		left,
 		top,
-		Math.ceil(Math.fround(rect.right)) - left,
-		Math.ceil(Math.fround(rect.bottom)) - top,
+		layerEnd(rect.right, source.right) - left,
+		layerEnd(rect.bottom, source.bottom) - top,
 	);
 };
 
@@ -27,7 +36,7 @@ const cropGroup = (source: DOMRect, matrix: DOMMatrix, viewport: DOMRect) => {
 
 	const layer = getNarrowerRect({
 		firstRect: source,
-		secondRect: layerBounds(visible),
+		secondRect: layerBounds(visible, source),
 	});
 	if (layer.width <= 0 || layer.height <= 0) return null;
 	const target = getNarrowerRect({
@@ -40,7 +49,7 @@ const cropGroup = (source: DOMRect, matrix: DOMMatrix, viewport: DOMRect) => {
 
 	const bounds = getNarrowerRect({
 		firstRect: layer,
-		secondRect: layerBounds(pass),
+		secondRect: layerBounds(pass, layer),
 	});
 	return bounds.width > 0 && bounds.height > 0 ? bounds : null;
 };

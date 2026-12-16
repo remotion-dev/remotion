@@ -41,8 +41,123 @@ export const combineVideoStreams = async ({
 
 	const fileListTxt = join(filelistDir, 'video-files.txt');
 	writeFileSync(fileListTxt, fileList);
+	const startTime = Date.now();
 
-	const encoder = codec === 'gif' ? 'gif' : 'copy';
+	// One `split[v],palettegen,[v]paletteuse` graph buffers every decoded frame,
+	// because palettegen emits its palette only at the end. Two passes over the
+	// concat list keep that global palette and bound memory to a single decode.
+	// https://github.com/remotion-dev/remotion/issues/14044
+	if (codec === 'gif') {
+		const paletteFile = join(filelistDir, 'palette.png');
+		const paletteCommand = [
+			'-hide_banner',
+			'-r',
+			String(fps),
+			'-f',
+			'concat',
+			'-safe',
+			'0',
+			'-i',
+			fileListTxt,
+			'-vf',
+			'palettegen',
+			'-frames:v',
+			'1',
+			'-update',
+			'1',
+			'-an',
+			'-y',
+			paletteFile,
+		];
+		const encodeCommand = [
+			'-hide_banner',
+			'-r',
+			String(fps),
+			'-f',
+			'concat',
+			'-safe',
+			'0',
+			'-i',
+			fileListTxt,
+			'-i',
+			paletteFile,
+			numberOfGifLoops === null ? null : '-loop',
+			numberOfGifLoops === null
+				? null
+				: convertNumberOfGifLoopsToFfmpegSyntax(numberOfGifLoops),
+			'-filter_complex',
+			'[0:v][1:v]paletteuse',
+			'-an',
+			'-c:v',
+			'gif',
+			// Keep the MP4/MOV video time base consistent with the initial encoding.
+			'-video_track_timescale',
+			'90000',
+			addRemotionMetadata ? `-metadata` : null,
+			addRemotionMetadata ? `comment=Made with Remotion ${VERSION}` : null,
+			'-y',
+			output,
+		].filter(truthy);
+
+		try {
+			Log.verbose(
+				{indent, logLevel},
+				`Generating GIF palette, command: ${paletteCommand.join(' ')}`,
+			);
+			const paletteTask = callFf({
+				args: paletteCommand,
+				bin: 'ffmpeg',
+				indent,
+				logLevel,
+				binariesDirectory,
+				cancelSignal,
+			});
+			paletteTask.stderr?.on('data', (data: Buffer) => {
+				const text = data.toString('utf8');
+				const parsed = parseFfmpegProgress(text, fps);
+				if (parsed === undefined) {
+					Log.verbose({indent, logLevel}, text);
+				} else {
+					Log.verbose(
+						{indent, logLevel},
+						`Read ${parsed} frames for GIF palette`,
+					);
+				}
+			});
+			await paletteTask;
+
+			Log.verbose(
+				{indent, logLevel},
+				`Combining video with reencoding, command: ${encodeCommand.join(' ')}`,
+			);
+			const task = callFf({
+				args: encodeCommand,
+				bin: 'ffmpeg',
+				indent,
+				logLevel,
+				binariesDirectory,
+				cancelSignal,
+			});
+			task.stderr?.on('data', (data: Buffer) => {
+				const parsed = parseFfmpegProgress(data.toString('utf8'), fps);
+				if (parsed === undefined) {
+					Log.verbose({indent, logLevel}, data.toString('utf8'));
+				} else {
+					Log.verbose({indent, logLevel}, `Encoded ${parsed} video frames`);
+					onProgress(parsed);
+				}
+			});
+			await task;
+			Log.verbose(
+				{indent, logLevel},
+				`Finished combining video in ${Date.now() - startTime}ms`,
+			);
+			return output;
+		} finally {
+			rmSync(fileListTxt, {force: true});
+			rmSync(paletteFile, {force: true});
+		}
+	}
 
 	const command = [
 		'-hide_banner',
@@ -58,11 +173,9 @@ export const combineVideoStreams = async ({
 		numberOfGifLoops === null
 			? null
 			: convertNumberOfGifLoopsToFfmpegSyntax(numberOfGifLoops),
-		codec === 'gif' ? '-filter_complex' : null,
-		codec === 'gif' ? 'split[v],palettegen,[v]paletteuse' : null,
 		'-an',
 		'-c:v',
-		encoder,
+		'copy',
 		// Keep the MP4/MOV video time base consistent with the initial encoding.
 		'-video_track_timescale',
 		'90000',
@@ -74,14 +187,9 @@ export const combineVideoStreams = async ({
 		output,
 	].filter(truthy);
 
-	const doesReencode = encoder !== 'copy';
-
-	const startTime = Date.now();
 	Log.verbose(
 		{indent, logLevel},
-		`Combining video ${
-			doesReencode ? 'with reencoding' : 'without reencoding'
-		}, command: ${command.join(' ')}`,
+		`Combining video without reencoding, command: ${command.join(' ')}`,
 	);
 
 	try {

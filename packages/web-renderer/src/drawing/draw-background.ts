@@ -8,6 +8,7 @@ import {hasPreserve3dParent} from './isolation';
 import {parseUrlFunction} from './mask-image';
 
 export const drawBackground = async ({
+	blurred,
 	hasCssTransform,
 	backgroundImage,
 	context,
@@ -22,6 +23,7 @@ export const drawBackground = async ({
 	offsetTop: parentOffsetTop,
 	scale,
 }: {
+	blurred: boolean;
 	hasCssTransform: boolean;
 	backgroundImage: string;
 	context: OffscreenCanvasRenderingContext2D;
@@ -232,7 +234,7 @@ export const drawBackground = async ({
 			backgroundImage === 'none' &&
 			contextToDraw === context &&
 			backgroundColor.startsWith('rgba(') &&
-			hasPreserve3dParent(element)
+			(blurred || hasPreserve3dParent(element))
 		) {
 			// Composited planes blend premultiplied pixels. A direct fill rounds
 			// translucent channels differently when layers overlap.

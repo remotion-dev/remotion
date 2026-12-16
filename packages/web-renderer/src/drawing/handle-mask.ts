@@ -42,19 +42,20 @@ export const handleMask = async ({
 			tempContext.canvas.width,
 			tempContext.canvas.height,
 		).getContext('2d', {
-			// Chromium readback rounds samples at fractional gaps. WebKit
-			// needs the readback surface when compositing spaced layers.
+			// WebKit needs a software surface for scaled image samples.
+			// Chromium readback rounds inner clip edges, luminance values and fractional gaps.
 			willReadFrequently:
 				isWebKit(navigator.userAgent) ||
-				!maskImageInfo.layers.some(
-					(layer) =>
-						layer?.type === 'url' && layer.maskRepeat.includes('space'),
-				),
+				(maskImageInfo.style.borderRadius === '0px' &&
+					!maskImageInfo.layers.some(
+						(layer) =>
+							layer?.type === 'luminance-url' ||
+							(layer?.type === 'url' && layer.maskRepeat.includes('space')),
+					)),
 		});
 		if (!mask) throw new Error('Could not create mask group context');
 		try {
-			// Rasterize the native mask group before applying it to the content. The
-			// readback context preserves fractional alpha at this SVG drawable seam.
+			// Rasterize the native mask group before applying it to the content.
 			mask.drawImage(groupImage, 0, 0);
 			tempContext.globalCompositeOperation = 'destination-in';
 			tempContext.drawImage(mask.canvas, 0, 0);
