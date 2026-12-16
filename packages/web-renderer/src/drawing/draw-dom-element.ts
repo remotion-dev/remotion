@@ -364,20 +364,22 @@ const drawReplacedElement = ({
 			? {width: drawable.naturalWidth, height: drawable.naturalHeight}
 			: {width: drawable.width, height: drawable.height};
 
+	const needsSnapOrigin =
+		objectFit === 'contain' ||
+		objectFit === 'cover' ||
+		objectFit === 'scale-down';
 	const chromiumCanvas =
 		drawable instanceof HTMLCanvasElement &&
 		/Chrome\/|Chromium\//.test(
 			drawable.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) &&
+		(needsSnapOrigin || !Number.isInteger(contextToDraw.getTransform().a)) &&
 		!hasTranslatedBounds(drawable);
 	const result = calculateObjectFit({
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
 		snapOrigin:
-			chromiumCanvas &&
-			(objectFit === 'contain' ||
-				objectFit === 'cover' ||
-				objectFit === 'scale-down')
+			chromiumCanvas && needsSnapOrigin
 				? drawable.getBoundingClientRect()
 				: null,
 		containerSize: {

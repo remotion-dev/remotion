@@ -22,8 +22,8 @@ const cases = [
 
 const Canvas: React.FC<{
 	readonly style: React.CSSProperties;
-	readonly alpha?: number;
-}> = ({style, alpha = 1}) => {
+	readonly alpha: number;
+}> = ({style, alpha}) => {
 	const ref = useRef<HTMLCanvasElement>(null);
 	useLayoutEffect(() => {
 		const ctx = ref.current!.getContext('2d')!;
@@ -62,7 +62,7 @@ const Component: React.FC<{
 						transform: `translate(${frame * 2}px, ${-frame}px)`,
 					};
 					return kind === 'canvas' ? (
-						<Canvas key={kind + objectFit + position} style={style} />
+						<Canvas key={kind + objectFit + position} style={style} alpha={1} />
 					) : (
 						<Img
 							key={kind + objectFit + position}

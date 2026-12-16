@@ -114,8 +114,9 @@ test('keeps the canvas crop unchanged when a translucent layer starts between ou
 	);
 });
 
-// Screenshots of the fixture with Chrome's deviceScaleFactor set to the
-// export scale. A CSS transform produces different edges.
+// Regenerate in Chrome 159 with a 288×104 viewport and deviceScaleFactor
+// set to the export scale. Capture half-pixel-canvas-fit at the indicated
+// frame without a CSS transform, which would change the edges.
 for (const [scale, url, frame = 0] of [
 	[0.5, new URL('./fixtures/half-pixel-canvas-fit.png', import.meta.url)],
 	[0.75, new URL('./fixtures/half-pixel-canvas-fit-0.75.png', import.meta.url)],
