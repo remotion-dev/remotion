@@ -42,3 +42,34 @@ export const textTransform = {
 	fps: 30,
 	durationInFrames: 100,
 } as const;
+
+const CaptionCases = () => (
+	<AbsoluteFill
+		style={{
+			backgroundColor: 'white',
+			font: '32px/48px Arial',
+			color: '#213345',
+		}}
+	>
+		<div lang="fr" style={{textTransform: 'capitalize'}}>
+			élise fête déjà noël
+		</div>
+		<div lang="ru" style={{textTransform: 'capitalize'}}>
+			привет мир
+		</div>
+		<div lang="tr" style={{textTransform: 'uppercase'}}>
+			istanbul izmir
+		</div>
+		<div lang="tr" style={{textTransform: 'lowercase'}}>
+			İSTANBUL IĞDIR
+		</div>
+	</AbsoluteFill>
+);
+export const captionCases = {
+	component: CaptionCases,
+	id: 'caption-cases',
+	width: 360,
+	height: 192,
+	fps: 30,
+	durationInFrames: 1,
+} as const;
