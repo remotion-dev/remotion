@@ -1163,6 +1163,24 @@ const sidebars: SidebarsConfig = {
 			label: 'Getting started',
 			items: ['getting-started', 'your-first-video'],
 		},
+		'agents/skills',
+		{
+			type: 'category',
+			label: 'Plugins',
+			link: {
+				type: 'doc',
+				id: 'agents/plugins',
+			},
+			items: [
+				'agents/claude-code-plugin',
+				'agents/codex-plugin',
+				'agents/grok-build-plugin',
+				'agents/github-copilot-plugin',
+				'agents/antigravity-plugin',
+				'agents/kimi-code-plugin',
+				'agents/minimax-code-plugin',
+			],
+		},
 		{
 			type: 'html',
 			value:
@@ -1193,29 +1211,7 @@ const sidebars: SidebarsConfig = {
 				type: 'doc',
 				id: 'agents/index',
 			},
-			items: [
-				'agents/skills',
-				{
-					type: 'category',
-					label: 'Plugins',
-					link: {
-						type: 'doc',
-						id: 'agents/plugins',
-					},
-					items: [
-						'agents/claude-code-plugin',
-						'agents/codex-plugin',
-						'agents/grok-build-plugin',
-						'agents/github-copilot-plugin',
-						'agents/antigravity-plugin',
-						'agents/kimi-code-plugin',
-						'agents/minimax-code-plugin',
-					],
-				},
-				'agents/webmcp',
-				'ai/chatbot',
-				'agents/skills-over-mcp',
-			],
+			items: ['agents/webmcp', 'ai/chatbot', 'agents/skills-over-mcp'],
 		},
 		{
 			type: 'html',
