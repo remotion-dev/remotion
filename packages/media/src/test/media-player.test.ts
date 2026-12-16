@@ -581,6 +581,7 @@ test.each(['video'] as const)(
 			seek,
 			destroy: vi.fn(),
 			cancelStaleEffect: vi.fn(),
+			retainPendingFrame: vi.fn(() => false),
 			cancelPendingFrameWait: vi.fn(),
 		} as never;
 		player.play();
@@ -695,6 +696,7 @@ test('ignores pending seek failures after disposal and skips new seeks', async (
 	const manager = {
 		seek,
 		cancelStaleEffect: vi.fn(),
+		retainPendingFrame: vi.fn(() => false),
 		cancelPendingFrameWait: vi.fn(),
 	} as never;
 	player.videoIteratorManager = manager;

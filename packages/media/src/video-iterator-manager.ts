@@ -621,15 +621,17 @@ export const videoIteratorManager = async ({
 		startVideoIterator: (options: IteratorStart) =>
 			startVideoIterator(options, true),
 		cancelStaleEffect,
-		cancelPendingFrameWait: (scrubbing: boolean, newTime: number) => {
+		// A new seek revision can still need the exact frame being decoded.
+		retainPendingFrame: (time: number) => {
+			if (!pendingStart || catchUpTarget || pendingStart.time !== time)
+				return false;
+			clearTimeout(scrubIdleTimer);
+			return true;
+		},
+		cancelPendingFrameWait: (scrubbing: boolean) => {
 			const start = pendingStart;
 			if (start) {
 				clearTimeout(scrubIdleTimer);
-				// A new seek revision can still need the exact frame being decoded.
-				if (!catchUpTarget && start.time === newTime) {
-					return;
-				}
-
 				if (scrubbing) {
 					// Let one first frame land while targets keep arriving. Once the
 					// playhead settles, a stalled start must yield to the final target.
