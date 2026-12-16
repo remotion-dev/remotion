@@ -1,14 +1,16 @@
-import type {DelayRenderScope} from 'remotion';
 import {afterEach, expect, test, vi} from 'vitest';
+import type {WebRenderScope} from '../create-scaffold';
 import {waitForReady} from '../wait-for-ready';
-const scope = (): DelayRenderScope => ({
+const scope = (): WebRenderScope => ({
+	afterCommit: null,
+	errorHolder: null,
 	remotion_renderReady: true,
 	remotion_delayRenderHandles: [],
 	remotion_delayRenderTimeouts: {},
 	remotion_puppeteerTimeout: 30000,
 	remotion_attempt: 1,
 });
-const wait = (state: DelayRenderScope, signal: AbortSignal | null) =>
+const wait = (state: WebRenderScope, signal: AbortSignal | null) =>
 	waitForReady({
 		timeoutInMilliseconds: 30000,
 		scope: state,

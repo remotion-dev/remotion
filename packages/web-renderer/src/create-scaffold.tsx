@@ -22,8 +22,8 @@ import type {TimeUpdaterRef} from './update-time';
 import {UpdateTime} from './update-time';
 
 export type WebRenderScope = DelayRenderScope & {
-	afterCommit?: (done: () => void) => void;
-	errorHolder?: ErrorHolder;
+	afterCommit: ((done: () => void) => void) | null;
+	errorHolder: ErrorHolder | null;
 };
 
 // Schedule a sibling update in the same root as the composition. A timer can
@@ -33,7 +33,7 @@ const CommitObserver = ({scope}: {readonly scope: WebRenderScope}) => {
 	useLayoutEffect(() => {
 		scope.afterCommit = (done) => setNotify(() => done);
 		return () => {
-			delete scope.afterCommit;
+			scope.afterCommit = null;
 			// An uncaught render error can unmount the observer before it commits.
 			scope.remotion_onRenderReady?.();
 		};
@@ -225,7 +225,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	frameRange: readonly [number, number] | null;
 	isSparseFrameRender: boolean;
 }): {
-	delayRenderScope: DelayRenderScope;
+	delayRenderScope: WebRenderScope;
 	div: HTMLDivElement;
 	timeUpdater: React.RefObject<TimeUpdaterRef | null>;
 	collectAssets: React.RefObject<{
@@ -366,6 +366,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	});
 
 	const delayRenderScope: WebRenderScope = {
+		afterCommit: null,
 		errorHolder,
 		remotion_renderReady: true,
 		remotion_delayRenderTimeouts: {},
