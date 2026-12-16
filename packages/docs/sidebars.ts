@@ -2212,6 +2212,7 @@ const sidebars: SidebarsConfig = {
 				'sdk/get-editor-layer-move',
 				'sdk/get-editor-layer-move-changes',
 				'sdk/get-editor-nudge-delta',
+				'sdk/start-editor-layer-drag',
 				'sdk/get-editor-sequence-reorder-selection',
 				'sdk/get-editor-sequence-reorder-insertion-index',
 				'sdk/get-editor-sequence-timing-limits',

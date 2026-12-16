@@ -16,7 +16,7 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 ## What is built
 
-Dragging a selected outline on the canvas moves the element by changing its `style.translate` prop. While the overlay is focused, the arrow keys move the selection by one pixel, or ten with Shift. Holding Shift during a drag locks the movement to one axis. Dragged elements snap to the edges and the center of the composition, unless Command or Ctrl is held during the drag. Arrow-key moves do not snap.
+Dragging a selected outline on the canvas moves the element by changing its `style.translate` prop. While the overlay is focused, the arrow keys move the selection by one pixel, or ten with Shift. Holding Shift during a drag locks the movement to one axis. Dragged elements snap to the edges and the center of the composition, unless Command or Ctrl is held during the drag. Arrow-key moves do not snap. Pressing Escape during a drag cancels it, and so does switching to another window or tab. The elements then return to where they were.
 
 Moving works for an element that:
 
@@ -24,9 +24,9 @@ Moving works for an element that:
 - Has its source node registered with [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths), as shown in [Adding to your app](/docs/sdk/adding-to-your-app).
 - Is translated in pixels, not in percent.
 
-An element that cannot be moved can still be selected. It stays where it is, while other selected elements still move. [`getEditorLayerMove()`](/docs/sdk/get-editor-layer-move) returns the reason why a layer cannot be moved, for example to show it in your user interface.
+An element that cannot be moved can still be selected. Pressing it and dragging moves nothing. If another selected element is dragged, it stays where it is while the others move. [`getEditorLayerMove()`](/docs/sdk/get-editor-layer-move) returns the reason why a layer cannot be moved, for example to show it in your user interface.
 
-To move elements from elsewhere, for example with a button or with the arrow keys while another part of your editor is focused, use [`getEditorLayerMove()`](/docs/sdk/get-editor-layer-move), [`getEditorLayerMoveChanges()`](/docs/sdk/get-editor-layer-move-changes) and [`getEditorNudgeDelta()`](/docs/sdk/get-editor-nudge-delta).
+To draw your own outlines and drag them, use [`startEditorLayerDrag()`](/docs/sdk/start-editor-layer-drag). To move elements from elsewhere, for example with a button or with the arrow keys while another part of your editor is focused, use [`getEditorLayerMove()`](/docs/sdk/get-editor-layer-move), [`getEditorLayerMoveChanges()`](/docs/sdk/get-editor-layer-move-changes) and [`getEditorNudgeDelta()`](/docs/sdk/get-editor-nudge-delta).
 
 With [`interaction="interact"`](/docs/sdk/canvas#interaction), the `<Canvas>` draws no outlines, so nothing can be dragged.
 
@@ -42,7 +42,7 @@ Without the [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) prop, outl
 </Canvas>
 ```
 
-When the gesture ends with a changed value, the callback is called once with an `EditorSequencePropChange` for every moved source node. Instances rendered from the same JSX element share one change.
+When the pointer or the key is released and a value has changed, the callback is called once with an `EditorSequencePropChange` for every moved source node. Instances rendered from the same JSX element share one change.
 
 ## Step 2: Write the new position into the source
 
@@ -175,11 +175,12 @@ While an element is dragged, `<Canvas>` snaps it to the composition and draws th
 - Holding Command or Ctrl during the drag turns snapping off.
 - Moving with the arrow keys does not snap.
 
-Elements do not snap to each other. `<Canvas>` has no prop to turn snapping off, change the distance, add snap targets or restyle the lines.
+Elements do not snap to each other. `<Canvas>` has no prop to turn snapping off, change the distance, add snap targets or restyle the lines. With your own outlines, [`startEditorLayerDrag()`](/docs/sdk/start-editor-layer-drag#snapping) can drag without snapping and snap to guides.
 
 ## See also
 
 - [`<Canvas>`](/docs/sdk/canvas)
+- [`startEditorLayerDrag()`](/docs/sdk/start-editor-layer-drag)
 - [`getEditorLayerMove()`](/docs/sdk/get-editor-layer-move)
 - [Turning changes into code](/docs/sdk/applying-changes)
 - [`updateNodeProps()`](/docs/codemods/update-node-props)

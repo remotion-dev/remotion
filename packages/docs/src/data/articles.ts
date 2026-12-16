@@ -8570,6 +8570,15 @@ export const articles = [
 		slug: 'sdk/start-editor-keyframe-drag',
 	},
 	{
+		id: 'sdk/start-editor-layer-drag',
+		title: 'startEditorLayerDrag()',
+		relativePath: 'docs/sdk/start-editor-layer-drag.mdx',
+		compId: 'articles-docs-sdk-start-editor-layer-drag',
+		crumb: '@remotion/sdk',
+		noAi: false,
+		slug: 'sdk/start-editor-layer-drag',
+	},
+	{
 		id: 'sdk/storing-projects',
 		title: 'Storing projects',
 		relativePath: 'docs/sdk/storing-projects.mdx',

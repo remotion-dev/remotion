@@ -82,6 +82,10 @@ export const TableOfContents: React.FC = () => {
 					<strong>getEditorNudgeDelta()</strong>
 					<div>Get the distance that an arrow key moves layers</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/start-editor-layer-drag">
+					<strong>startEditorLayerDrag()</strong>
+					<div>Select and drag layers with your own outlines</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-sequence-reorder-selection">
 					<strong>getEditorSequenceReorderSelection()</strong>
 					<div>Choose the sequence group when a drag starts</div>
