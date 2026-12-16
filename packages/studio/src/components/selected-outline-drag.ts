@@ -68,7 +68,6 @@ import {
 // rotation, crop and transform-origin editing on top.
 export const {
 	isCanvasOutlineDragPastThreshold: isSelectedOutlineDragPastThreshold,
-	clearCanvasOutlineOptimisticValues: clearSelectedOutlineDragOverrides,
 	getSelectedOutlineActiveSchema,
 }: typeof EditorInternals = EditorInternals;
 

@@ -242,10 +242,9 @@ export type SelectedOutlineRotationDragState = {
 
 export type SequenceWithSelectedOutline = CanvasSelectableOutline;
 
-export const {
-	editorTranslateFieldKey: translateFieldKey,
-	getEditableOutlineDragTargets,
-}: typeof EditorInternals = EditorInternals;
+export const {getEditableOutlineDragTargets}: typeof EditorInternals =
+	EditorInternals;
+export const translateFieldKey = 'style.translate';
 export const scaleFieldKey = 'style.scale';
 export const rotateFieldKey = 'style.rotate';
 export const transformOriginFieldKey = 'style.transformOrigin';

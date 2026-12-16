@@ -11,7 +11,6 @@ export type {
 } from '@remotion/sdk';
 
 export const {
-	canvasOutlineSnapThresholdPx: selectedOutlineSnapThresholdPx,
 	findCanvasOutlineSnap: findSelectedOutlineSnap,
 	getCanvasOutlineSnapTargets: getSelectedOutlineSnapTargets,
 }: typeof EditorInternals = EditorInternals;
