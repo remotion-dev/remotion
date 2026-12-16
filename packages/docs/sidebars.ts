@@ -1196,6 +1196,7 @@ const sidebars: SidebarsConfig = {
 				'studio/showing-unmounted-components',
 				'studio/browse-elements',
 				'studio/make-component-interactive',
+				'agents/webmcp',
 				'studio/deploy-static',
 				'studio/deploy-server',
 				'studio/remotion-dev-new',
@@ -1209,7 +1210,6 @@ const sidebars: SidebarsConfig = {
 				id: 'agents/index',
 			},
 			items: [
-				'agents/webmcp',
 				{type: 'link', label: 'Chatbot', href: '/ai'},
 				'agents/skills-over-mcp',
 			],
