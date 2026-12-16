@@ -1,7 +1,14 @@
 import {expect, test} from 'bun:test';
 import type {SequencePropsSubscriptionKey, TSequence} from 'remotion';
 import {createTimelineCalculator} from '../calculate-timeline';
-import {findTrackForNodePathInfo} from '../find-track-for-node-path-info';
+import {
+	createTrackLookupForNodePathInfo,
+	findTrackForNodePathInfo,
+} from '../find-track-for-node-path-info';
+import type {
+	EditorLayer,
+	SequenceNodePathInfo,
+} from '../get-timeline-sequence-sort-key';
 
 const makeNodePathWithEffectKeys = (
 	id: string,
@@ -77,4 +84,71 @@ test('track lookup survives effect key changes', () => {
 	});
 
 	expect(track?.nodePathInfo?.sequenceSubscriptionKey).toEqual(currentNodePath);
+});
+
+const makeInfo = ({
+	index = 0,
+	...key
+}: Partial<SequencePropsSubscriptionKey> & {
+	readonly index?: number;
+} = {}): SequenceNodePathInfo => ({
+	sequenceSubscriptionKey: {
+		...makeNodePathWithEffectKeys('layer', []),
+		...key,
+	},
+	auxiliaryKeys: [],
+	index,
+	numberOfSequencesWithThisNodePath: 1,
+	supportsEffects: true,
+});
+
+const [layer] = createTimelineCalculator()({
+	sequences: [makeSequence('layer')],
+	overrideIdsToNodePaths: {},
+}).tracks;
+
+const makeTrack = (nodePathInfo: SequenceNodePathInfo | null): EditorLayer => ({
+	...layer,
+	nodePathInfo,
+});
+
+const tracks = [
+	makeTrack(null),
+	makeTrack(makeInfo({index: Number.NaN})),
+	makeTrack(makeInfo({index: 1})),
+	makeTrack(makeInfo({absolutePath: '/src/Other.tsx'})),
+	makeTrack(makeInfo({nodePath: ['other']})),
+	makeTrack(makeInfo({sequenceKeys: ['volume']})),
+	makeTrack(makeInfo({effectKeys: [['blur']]})),
+	makeTrack(makeInfo()),
+	makeTrack(makeInfo({index: 1})),
+];
+
+const lookups: [string, SequenceNodePathInfo, number | undefined][] = [
+	['first of several matches', makeInfo(), 6],
+	['first of several matches, again', makeInfo(), 6],
+	['other instance, earlier in the list', makeInfo({index: 1}), 2],
+	['other file', makeInfo({absolutePath: '/src/Other.tsx'}), 3],
+	['other node path', makeInfo({nodePath: ['other']}), 4],
+	['other sequence keys', makeInfo({sequenceKeys: ['volume']}), 5],
+	['other effect keys', makeInfo({effectKeys: [['noise']]}), 6],
+	['missing instance', makeInfo({index: 2}), undefined],
+	['missing sequence keys', makeInfo({sequenceKeys: []}), undefined],
+	['NaN', makeInfo({index: Number.NaN}), undefined],
+	['first of several matches after a full search', makeInfo({index: 1}), 2],
+];
+
+test('finds the first layer with the same source and instance', () => {
+	for (const [name, nodePathInfo, expected] of lookups) {
+		const track = findTrackForNodePathInfo({tracks, nodePathInfo});
+		expect([name, track && tracks.indexOf(track)]).toEqual([name, expected]);
+	}
+});
+
+test('a lookup that is reused finds the same layers', () => {
+	const findTrack = createTrackLookupForNodePathInfo(tracks);
+	for (const [name, nodePathInfo, expected] of lookups) {
+		const track = findTrack(nodePathInfo);
+		expect([name, track && tracks.indexOf(track)]).toEqual([name, expected]);
+	}
 });
