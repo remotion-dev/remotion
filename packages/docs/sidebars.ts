@@ -1195,7 +1195,7 @@ const sidebars: SidebarsConfig = {
 				'studio/markers',
 				'studio/showing-unmounted-components',
 				'studio/browse-elements',
-				'studio/make-component-interactive',
+				'studio/interactivity',
 				'agents/webmcp',
 				'studio/deploy-static',
 				'studio/deploy-server',
@@ -1210,17 +1210,20 @@ const sidebars: SidebarsConfig = {
 		},
 		{
 			type: 'category',
-			label: 'Markup',
+			label: 'Programmatic use',
 			link: {type: 'doc', id: 'create-videos-with-code'},
 			items: [
-				'idea',
+				'basics',
+				'compositions',
 				'components',
 				'timing',
 				'speed-ramps',
+				'miscellaneous/snippets/freeze-portions',
 				'animating-properties',
 				'layers',
 				'composing',
-				'studio/interactivity',
+				'miscellaneous/snippets/combine-compositions',
+				'studio/make-component-interactive',
 				'studio/interactivity-best-practices',
 			],
 		},
@@ -1645,15 +1648,6 @@ const sidebars: SidebarsConfig = {
 			href: '/templates',
 		},
 
-		{
-			type: 'category',
-			label: 'Snippets',
-			items: [
-				'miscellaneous/snippets/freeze-portions',
-				'miscellaneous/snippets/player-in-iframe',
-				'miscellaneous/snippets/combine-compositions',
-			],
-		},
 		{
 			type: 'category',
 			label: 'Tooling',

@@ -441,6 +441,15 @@ export const articles = [
 		slug: 'azure-container-apps',
 	},
 	{
+		id: 'basics',
+		title: 'Basics',
+		relativePath: 'docs/basics.mdx',
+		compId: 'articles-docs-basics',
+		crumb: 'Programmatic use',
+		noAi: false,
+		slug: 'basics',
+	},
+	{
 		id: 'brownfield',
 		title: 'Installing Remotion in an existing project',
 		relativePath: 'docs/brownfield-installation.mdx',
@@ -1971,6 +1980,15 @@ export const articles = [
 		slug: 'composition',
 	},
 	{
+		id: 'compositions',
+		title: 'Compositions',
+		relativePath: 'docs/compositions.mdx',
+		compId: 'articles-docs-compositions',
+		crumb: 'Programmatic use',
+		noAi: false,
+		slug: 'compositions',
+	},
+	{
 		id: 'config',
 		title: 'Configuration file',
 		relativePath: 'docs/config.mdx',
@@ -3031,15 +3049,6 @@ export const articles = [
 		crumb: 'API',
 		noAi: false,
 		slug: 'html5-video',
-	},
-	{
-		id: 'idea',
-		title: 'The core idea',
-		relativePath: 'docs/idea.mdx',
-		compId: 'articles-docs-idea',
-		crumb: 'Getting started',
-		noAi: false,
-		slug: 'idea',
 	},
 	{
 		id: 'iframe',
