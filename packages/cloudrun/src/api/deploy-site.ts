@@ -33,6 +33,7 @@ type Options = {
 	bypassBucketNameValidation?: boolean;
 	gitSource?: GitSource | null;
 	keyboardShortcutsEnabled?: boolean;
+	experimentalNewLayout?: boolean;
 	askAIEnabled?: boolean;
 	interactivityEnabled?: boolean;
 	rspack?: boolean;
@@ -94,6 +95,7 @@ export const internalDeploySiteRaw = async ({
 			prefix: subFolder,
 		}),
 		BundlerInternals.internalBundle({
+			experimentalNewLayout: options?.experimentalNewLayout ?? false,
 			publicPath: `/${bucketName}/${subFolder}/`,
 			bundlerOverride: options?.bundlerOverride ?? ((f) => f),
 			rspackOverride: options?.rspackOverride ?? ((f) => f),

@@ -9,17 +9,15 @@ import React, {
 } from 'react';
 import type {_InternalTypes} from 'remotion';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
-import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
 import {CloudDownloadIcon} from '../../icons/cloud-download';
 import {FontFileIcon} from '../../icons/font';
 import {PicIcon} from '../../icons/frame';
+import {MarkerIcon} from '../../icons/marker';
 import {SolidIcon} from '../../icons/solid';
 import {SparklesIcon} from '../../icons/sparkles';
 import {FilmIcon} from '../../icons/video';
-import {VisualControlsContext} from '../../visual-controls/VisualControls';
 import {DefaultPropsEditor} from '../DefaultPropsEditor';
 import {useZodIfPossible, useZodTypesIfPossible} from '../get-zod-if-possible';
-import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
 import {ObserveDefaultPropsContext} from '../ObserveDefaultPropsContext';
 import {
 	type DataEditorMode,
@@ -34,8 +32,9 @@ import type {UpdaterFunction} from '../RenderModal/SchemaEditor/ZodSwitch';
 import {WarningIndicatorButton} from '../RenderModal/WarningIndicatorButton';
 import type {SegmentedControlItem} from '../SegmentedControl';
 import {SegmentedControl} from '../SegmentedControl';
+import {getCurrentFrame} from '../Timeline/imperative-state';
+import {useAddMarker} from '../Timeline/use-add-marker';
 import {useDownloadProject} from '../use-download-project';
-import {VisualControlsContent} from '../VisualControls/VisualControlsContent';
 import {CollapsibleInspectorSection} from './CollapsibleInspectorSection';
 import {CollapsibleInspectorSectionHeader} from './CollapsibleInspectorSectionHeader';
 import {
@@ -55,7 +54,6 @@ import {
 	compositionDefaultPropsSection,
 	defaultPropsWarningContainer,
 	inspectorOverviewSection,
-	scrollableContainer,
 	sectionHeaderRow,
 } from './styles';
 import {useCompositionActions} from './use-composition-actions';
@@ -79,12 +77,14 @@ const CompositionActions: React.FC = () => {
 		canShowGenerateWithAgent,
 	} = useCompositionActions();
 	const downloadProject = useDownloadProject();
+	const {canShowAddMarker, canAddMarker, addMarker} = useAddMarker();
 
 	if (
 		!canShowInsertAsset &&
 		!canShowInsertComposition &&
 		!canShowInsertSolid &&
 		!canShowInsertText &&
+		!canShowAddMarker &&
 		!canShowGenerateWithAgent &&
 		downloadProject === null
 	) {
@@ -141,6 +141,26 @@ const CompositionActions: React.FC = () => {
 						)}
 					>
 						Add composition...
+					</InspectorQuickAction>
+				) : null}
+				{canShowAddMarker ? (
+					<InspectorQuickAction
+						disabled={!canAddMarker}
+						onClick={() =>
+							addMarker({
+								rulerPreviewId: null,
+								from: getCurrentFrame(),
+								durationInFrames: 1,
+								name: null,
+								children: null,
+								color: null,
+							})
+						}
+						renderIcon={(color) => (
+							<MarkerIcon color={color} style={inspectorActionIconStyle} />
+						)}
+					>
+						Add marker
 					</InspectorQuickAction>
 				) : null}
 				{canShowGenerateWithAgent ? (
@@ -324,31 +344,6 @@ const CompositionDefaultPropsSection: React.FC<{
 	);
 };
 
-const CompositionVisualControlsSection: React.FC<{
-	readonly readOnlyStudio: boolean;
-}> = ({readOnlyStudio}) => {
-	const {handles: visualControlHandles} = useContext(VisualControlsContext);
-	const hasVisualControls =
-		!readOnlyStudio &&
-		isStudioInteractivityEnabled() &&
-		Object.keys(visualControlHandles).length > 0;
-
-	if (!hasVisualControls) {
-		return null;
-	}
-
-	return (
-		<CollapsibleInspectorSection
-			bodyPaddingBottom={8}
-			collapsible
-			label="Visual Controls"
-			sectionId="composition-visual-controls"
-		>
-			<VisualControlsContent />
-		</CollapsibleInspectorSection>
-	);
-};
-
 export const CompositionInspector: React.FC<{
 	readonly composition: _InternalTypes['AnyComposition'];
 	readonly currentDefaultProps: Record<string, unknown>;
@@ -358,7 +353,7 @@ export const CompositionInspector: React.FC<{
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 
 	return (
-		<div style={scrollableContainer} className={VERTICAL_SCROLLBAR_CLASSNAME}>
+		<>
 			<div style={inspectorOverviewSection}>
 				<CompositionInspectorHeader />
 				<CollapsibleInspectorSection
@@ -380,8 +375,7 @@ export const CompositionInspector: React.FC<{
 				readOnlyStudio={readOnlyStudio}
 				setDefaultProps={setDefaultProps}
 			/>
-			<CompositionVisualControlsSection readOnlyStudio={readOnlyStudio} />
 			<CompositionActions />
-		</div>
+		</>
 	);
 };

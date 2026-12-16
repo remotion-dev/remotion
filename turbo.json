@@ -63,7 +63,7 @@
 			"dependsOn": ["^make"]
 		},
 		"@remotion/example#teste2e": {
-			"dependsOn": ["^make", "template-vibe-code#make"]
+			"dependsOn": ["^make", "template-sdk-starter#make"]
 		},
 		"testwebrenderer": {
 			"cache": false,
@@ -149,14 +149,14 @@
 			],
 			"inputs": [
 				"$TURBO_DEFAULT$",
-				"$TURBO_ROOT$/packages/template-vibe-code/next.config.mjs",
-				"$TURBO_ROOT$/packages/template-vibe-code/package.json",
-				"$TURBO_ROOT$/packages/template-vibe-code/postcss.config.mjs",
-				"$TURBO_ROOT$/packages/template-vibe-code/public/preview.html",
-				"$TURBO_ROOT$/packages/template-vibe-code/scripts/**",
-				"$TURBO_ROOT$/packages/template-vibe-code/src/**",
-				"$TURBO_ROOT$/packages/template-vibe-code/styles/**",
-				"$TURBO_ROOT$/packages/template-vibe-code/tsconfig.json"
+				"$TURBO_ROOT$/packages/template-sdk-starter/next.config.mjs",
+				"$TURBO_ROOT$/packages/template-sdk-starter/package.json",
+				"$TURBO_ROOT$/packages/template-sdk-starter/postcss.config.mjs",
+				"$TURBO_ROOT$/packages/template-sdk-starter/public/preview.html",
+				"$TURBO_ROOT$/packages/template-sdk-starter/scripts/**",
+				"$TURBO_ROOT$/packages/template-sdk-starter/src/**",
+				"$TURBO_ROOT$/packages/template-sdk-starter/styles/**",
+				"$TURBO_ROOT$/packages/template-sdk-starter/tsconfig.json"
 			],
 			"outputs": [
 				".docusaurus",

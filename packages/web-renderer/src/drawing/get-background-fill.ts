@@ -1,5 +1,6 @@
 import type {InternalState} from '../internal-state';
 import {getBackgroundImageRect} from './background-image-rect';
+import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
 import {parseUrlFunction} from './mask-image';
 import {
 	createCanvasGradient,
@@ -8,6 +9,7 @@ import {
 	resolveColorStops,
 } from './parse-linear-gradient';
 import {getRasterImage} from './raster-image-loader';
+import {transformDOMRect} from './transform-rect-with-matrix';
 
 export const isColorTransparent = (color: string) => {
 	return (
@@ -47,6 +49,200 @@ const getTilePositions = ({
 	}
 
 	return positions;
+};
+
+type RadialAxisCoord = {
+	readonly fraction: number;
+	readonly px: number;
+	readonly absolute: boolean;
+};
+
+type RadialShapeClause = {
+	readonly circle: boolean;
+	readonly sizeKeyword:
+		| 'closest-side'
+		| 'farthest-side'
+		| 'closest-corner'
+		| 'farthest-corner'
+		| null;
+	readonly posX: RadialAxisCoord;
+	readonly posY: RadialAxisCoord;
+	readonly radiusX: number;
+	readonly radiusY: number;
+	readonly radiusXPx: number | null;
+	readonly radiusYPx: number | null;
+};
+
+const parseRadialPositionToken = (token: string): RadialAxisCoord | null => {
+	if (token === 'center') return {fraction: 0.5, px: 0, absolute: false};
+	if (token === 'left' || token === 'top')
+		return {fraction: 0, px: 0, absolute: false};
+	if (token === 'right' || token === 'bottom')
+		return {fraction: 1, px: 0, absolute: false};
+	if (token.endsWith('%')) {
+		const value = Number(token.slice(0, -1));
+		return Number.isFinite(value)
+			? {fraction: value / 100, px: 0, absolute: false}
+			: null;
+	}
+
+	if (token.endsWith('px')) {
+		const value = Number(token.slice(0, -2));
+		return Number.isFinite(value)
+			? {fraction: 0, px: value, absolute: true}
+			: null;
+	}
+
+	if (token === '0') return {fraction: 0, px: 0, absolute: false};
+	return null;
+};
+
+const parseRadialPosition = (
+	posStr: string,
+): {readonly x: RadialAxisCoord; readonly y: RadialAxisCoord} | null => {
+	const tokens = posStr.trim().split(/\s+/).filter(Boolean);
+	const center: RadialAxisCoord = {fraction: 0.5, px: 0, absolute: false};
+	if (tokens.length === 1) {
+		const token = tokens[0].toLowerCase();
+		if (token === 'top' || token === 'bottom') {
+			const y = parseRadialPositionToken(token);
+			return y ? {x: center, y} : null;
+		}
+
+		const x = parseRadialPositionToken(token);
+		return x ? {x, y: center} : null;
+	}
+
+	if (tokens.length === 2) {
+		let [a, b] = tokens.map((token) => token.toLowerCase());
+		if (a === 'top' || a === 'bottom' || b === 'left' || b === 'right') {
+			[a, b] = [b, a];
+		}
+
+		if (a === 'top' || a === 'bottom' || b === 'left' || b === 'right') {
+			return null;
+		}
+
+		const x = parseRadialPositionToken(a);
+		const y = parseRadialPositionToken(b);
+		return x && y ? {x, y} : null;
+	}
+
+	return null;
+};
+
+const parseRadialShapeClause = (
+	firstPart: string,
+): RadialShapeClause | null => {
+	if (!firstPart) return null;
+	const atMatch = /^(?:(.*?)\s+)?at\s+(.+)$/i.exec(firstPart);
+	let posX: RadialAxisCoord = {fraction: 0.5, px: 0, absolute: false};
+	let posY: RadialAxisCoord = {fraction: 0.5, px: 0, absolute: false};
+	if (atMatch) {
+		const parsedPos = parseRadialPosition(atMatch[2]);
+		if (!parsedPos) return null;
+		posX = parsedPos.x;
+		posY = parsedPos.y;
+	}
+
+	const rawShapePart = atMatch !== null ? atMatch[1] : firstPart;
+	const shapePart = (rawShapePart ?? '').trim();
+	const shapeTokens = shapePart ? shapePart.split(/\s+/).filter(Boolean) : [];
+	if (!atMatch && shapeTokens.length === 0) return null;
+
+	let explicitShape: 'circle' | 'ellipse' | null = null;
+	const sizeTokens: string[] = [];
+	for (const token of shapeTokens) {
+		const lower = token.toLowerCase();
+		if ((lower === 'circle' || lower === 'ellipse') && explicitShape === null) {
+			explicitShape = lower;
+		} else {
+			sizeTokens.push(lower);
+		}
+	}
+
+	let circle = false;
+	let sizeKeyword: RadialShapeClause['sizeKeyword'] = 'farthest-corner';
+	let radiusX = Math.SQRT1_2;
+	let radiusY = Math.SQRT1_2;
+	let radiusXPx: number | null = null;
+	let radiusYPx: number | null = null;
+
+	if (sizeTokens.length === 0) {
+		if (!atMatch && explicitShape === null) return null;
+		circle = explicitShape === 'circle';
+	} else if (
+		sizeTokens.length === 1 &&
+		(sizeTokens[0] === 'closest-side' ||
+			sizeTokens[0] === 'farthest-side' ||
+			sizeTokens[0] === 'closest-corner' ||
+			sizeTokens[0] === 'farthest-corner')
+	) {
+		sizeKeyword = sizeTokens[0];
+		circle = explicitShape === 'circle';
+		if (sizeKeyword === 'closest-side' || sizeKeyword === 'farthest-side') {
+			radiusX = 0.5;
+			radiusY = 0.5;
+		}
+	} else if (
+		sizeTokens.length === 1 &&
+		explicitShape !== 'ellipse' &&
+		/^[\d.]+px$/.test(sizeTokens[0])
+	) {
+		circle = true;
+		sizeKeyword = null;
+		radiusXPx = Number(sizeTokens[0].slice(0, -2));
+		radiusYPx = radiusXPx;
+	} else if (sizeTokens.length === 2 && explicitShape !== 'circle') {
+		circle = false;
+		sizeKeyword = null;
+		const parseRadius = (token: string) => {
+			if (token.endsWith('%')) {
+				return {pct: Number(token.slice(0, -1)) / 100, px: null};
+			}
+
+			if (token.endsWith('px')) {
+				return {pct: 0, px: Number(token.slice(0, -2))};
+			}
+
+			if (token === '0') {
+				return {pct: 0, px: 0};
+			}
+
+			return null;
+		};
+
+		const rx = parseRadius(sizeTokens[0]);
+		const ry = parseRadius(sizeTokens[1]);
+		if (
+			!rx ||
+			!ry ||
+			!Number.isFinite(rx.px ?? rx.pct) ||
+			!Number.isFinite(ry.px ?? ry.pct) ||
+			(rx.px ?? rx.pct) < 0 ||
+			(ry.px ?? ry.pct) < 0
+		) {
+			return null;
+		}
+
+		radiusX = rx.pct;
+		radiusY = ry.pct;
+		radiusXPx = rx.px;
+		radiusYPx = ry.px;
+	} else {
+		return null;
+	}
+
+	return {
+		circle,
+		sizeKeyword,
+		posX,
+		posY,
+		radiusX,
+		radiusY,
+		radiusXPx,
+		radiusYPx,
+	};
 };
 
 export const getBackgroundFill = async ({
@@ -169,20 +365,19 @@ export const getBackgroundFill = async ({
 			return pattern;
 		}
 
-		const radialMatch = /^radial-gradient\((.*)\)$/.exec(backgroundImage);
+		const radialMatch = /^radial-gradient\((.*)\)$/i.exec(
+			backgroundImage.trim(),
+		);
 		if (radialMatch) {
 			const parts = radialMatch[1].split(/,(?![^(]*\))/);
 			const firstPart = parts[0].trim();
-			const hasShape =
-				parseLinearGradient(`linear-gradient(${firstPart})`) === null;
-			// Handle centered gradients with the default farthest-corner extent.
-			// Other positions and explicit radii need their own geometry.
-			if (
-				!hasShape ||
-				/^(?:(?:ellipse|circle)(?: farthest-corner)?|farthest-corner)?(?:\s*at (?:center|50% 50%))?$/.test(
-					firstPart,
-				)
-			) {
+			const shapeClause = parseRadialShapeClause(firstPart);
+			const hasShape = shapeClause !== null;
+			const canUseFirstPartAsColorStop =
+				!hasShape &&
+				!/\bat\b|^(?:circle|ellipse|closest-|farthest-)/i.test(firstPart) &&
+				parseLinearGradient(`linear-gradient(${firstPart})`) !== null;
+			if (hasShape || canUseFirstPartAsColorStop) {
 				const stops = parseLinearGradient(
 					`linear-gradient(${parts.slice(hasShape ? 1 : 0).join(',')})`,
 				);
@@ -193,19 +388,121 @@ export const getBackgroundFill = async ({
 						positioningArea: boundingRect,
 						intrinsicSize: null,
 					});
-					const circle = hasShape && firstPart.startsWith('circle');
-					const radiusX = circle
-						? Math.hypot(rect.width / 2, rect.height / 2)
-						: (rect.width / 2) * Math.SQRT2;
-					const radiusY = circle ? radiusX : (rect.height / 2) * Math.SQRT2;
-					if (radiusX > 0 && radiusY > 0) {
-						const canvas = new OffscreenCanvas(
-							Math.ceil(rect.width),
-							Math.ceil(rect.height),
-						);
-						const ctx = canvas.getContext('2d');
-						if (!ctx) throw new Error('Could not get radial gradient context');
-						ctx.translate(rect.width / 2, rect.height / 2);
+					if (!(rect.width > 0 && rect.height > 0)) {
+						return null;
+					}
+
+					const shape: RadialShapeClause = shapeClause ?? {
+						circle: false,
+						sizeKeyword: 'farthest-corner',
+						posX: {fraction: 0.5, px: 0, absolute: false},
+						posY: {fraction: 0.5, px: 0, absolute: false},
+						radiusX: Math.SQRT1_2,
+						radiusY: Math.SQRT1_2,
+						radiusXPx: null,
+						radiusYPx: null,
+					};
+					const cx = shape.posX.absolute
+						? shape.posX.px
+						: rect.width * shape.posX.fraction;
+					const cy = shape.posY.absolute
+						? shape.posY.px
+						: rect.height * shape.posY.fraction;
+					const dxMin = Math.min(Math.abs(cx), Math.abs(rect.width - cx));
+					const dxMax = Math.max(Math.abs(cx), Math.abs(rect.width - cx));
+					const dyMin = Math.min(Math.abs(cy), Math.abs(rect.height - cy));
+					const dyMax = Math.max(Math.abs(cy), Math.abs(rect.height - cy));
+					let radiusX: number;
+					let radiusY: number;
+					if (shape.sizeKeyword === 'closest-side') {
+						radiusX = shape.circle ? Math.min(dxMin, dyMin) : dxMin;
+						radiusY = shape.circle ? radiusX : dyMin;
+					} else if (shape.sizeKeyword === 'farthest-side') {
+						radiusX = shape.circle ? Math.max(dxMax, dyMax) : dxMax;
+						radiusY = shape.circle ? radiusX : dyMax;
+					} else if (shape.sizeKeyword === 'closest-corner') {
+						radiusX = shape.circle
+							? Math.hypot(dxMin, dyMin)
+							: dxMin * Math.SQRT2;
+						radiusY = shape.circle ? radiusX : dyMin * Math.SQRT2;
+					} else if (shape.sizeKeyword === 'farthest-corner') {
+						radiusX = shape.circle
+							? Math.hypot(dxMax, dyMax)
+							: dxMax * Math.SQRT2;
+						radiusY = shape.circle ? radiusX : dyMax * Math.SQRT2;
+					} else {
+						radiusX =
+							shape.radiusXPx !== null
+								? shape.radiusXPx
+								: rect.width * shape.radiusX;
+						radiusY = shape.circle
+							? radiusX
+							: shape.radiusYPx !== null
+								? shape.radiusYPx
+								: rect.height * shape.radiusY;
+					}
+
+					const positionedRect = new DOMRect(
+						rect.left - offsetLeft,
+						rect.top - offsetTop,
+						rect.width,
+						rect.height,
+					);
+					const targetTransform = contextToDraw.getTransform();
+					const inverse = targetTransform.inverse();
+					const hasValidInverse =
+						Number.isFinite(inverse.a) &&
+						Number.isFinite(inverse.b) &&
+						Number.isFinite(inverse.c) &&
+						Number.isFinite(inverse.d) &&
+						Number.isFinite(inverse.e) &&
+						Number.isFinite(inverse.f);
+					const crop = hasValidInverse
+						? getNarrowerRect({
+								firstRect: positionedRect,
+								secondRect: transformDOMRect({
+									rect: new DOMRect(
+										0,
+										0,
+										contextToDraw.canvas.width,
+										contextToDraw.canvas.height,
+									),
+									matrix: inverse,
+								}),
+							})
+						: positionedRect;
+					if (!(crop.width > 0 && crop.height > 0)) {
+						return null;
+					}
+
+					const densityX =
+						Math.hypot(targetTransform.a, targetTransform.b) || 1;
+					const densityY =
+						Math.hypot(targetTransform.c, targetTransform.d) || 1;
+					const maxExtent = Math.max(
+						contextToDraw.canvas.width,
+						contextToDraw.canvas.height,
+					);
+					const width = Math.max(
+						1,
+						Math.min(maxExtent, Math.ceil(crop.width * densityX)),
+					);
+					const height = Math.max(
+						1,
+						Math.min(maxExtent, Math.ceil(crop.height * densityY)),
+					);
+					const canvas = new OffscreenCanvas(width, height);
+					const ctx = canvas.getContext('2d');
+					if (!ctx) throw new Error('Could not get radial gradient context');
+					if (radiusX === 0 || radiusY === 0) {
+						const finalStop = stops.colorStops[stops.colorStops.length - 1];
+						ctx.fillStyle = finalStop.color;
+						ctx.fillRect(0, 0, width, height);
+					} else {
+						ctx.scale(width / crop.width, height / crop.height);
+						const centerX = positionedRect.left + cx;
+						const centerY = positionedRect.top + cy;
+						ctx.translate(centerX - crop.left, centerY - crop.top);
 						ctx.scale(radiusX, radiusY);
 						// Canvas radial gradients cannot start below radius 0.
 						const colorStops = resolveColorStops(stops.colorStops, radiusX).map(
@@ -216,16 +513,21 @@ export const getBackgroundFill = async ({
 						for (const stop of colorStops)
 							gradient.addColorStop(toCanvasOffset(stop.position), stop.color);
 						ctx.fillStyle = gradient;
-						ctx.fillRect(-1, -1, 2, 2);
-						const pattern = contextToDraw.createPattern(canvas, 'no-repeat');
-						pattern?.setTransform(
-							new DOMMatrix().translate(
-								rect.left - offsetLeft,
-								rect.top - offsetTop,
-							),
+						ctx.fillRect(
+							(crop.left - centerX) / radiusX,
+							(crop.top - centerY) / radiusY,
+							crop.width / radiusX,
+							crop.height / radiusY,
 						);
-						return pattern;
 					}
+
+					const pattern = contextToDraw.createPattern(canvas, 'no-repeat');
+					pattern?.setTransform(
+						new DOMMatrix()
+							.translate(crop.left, crop.top)
+							.scale(crop.width / width, crop.height / height),
+					);
+					return pattern;
 				}
 			}
 		}

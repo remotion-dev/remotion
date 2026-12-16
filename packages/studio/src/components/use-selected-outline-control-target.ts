@@ -1,4 +1,4 @@
-import {useCanvasSequenceHover} from '@remotion/sdk';
+import {useEditorSequenceHover} from '@remotion/sdk';
 import React, {useContext, useLayoutEffect, useRef} from 'react';
 import {TimelineSequenceHoverContext} from '../state/timeline-sequence-hover';
 import type {
@@ -29,11 +29,11 @@ export const useSelectedOutlineControlTarget = ({
 		return getLatestTargetByKey(currentTarget.key);
 	}, [getLatestTargetByKey]);
 	const getLayoutTarget = React.useCallback(() => targetRef.current, []);
-	const {hovered, onPointerEnter, onPointerLeave} = useCanvasSequenceHover(
-		hoverController,
-		layoutTarget?.nodePathInfo ?? null,
-		'canvas',
-	);
+	const {hovered, onPointerEnter, onPointerLeave} = useEditorSequenceHover({
+		controller: hoverController,
+		nodePathInfo: layoutTarget?.nodePathInfo ?? null,
+		source: 'canvas',
+	});
 	const controlTarget =
 		layoutTarget !== undefined && (layoutTarget.containsSelection || hovered)
 			? getLatestTargetByKey(layoutTarget.key)

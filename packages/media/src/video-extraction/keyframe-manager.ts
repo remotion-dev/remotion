@@ -1,8 +1,9 @@
-import type {VideoSampleSink} from 'mediabunny';
+import type {EncodedPacketSink, VideoSampleSink} from 'mediabunny';
 import {Internals, type LogLevel} from 'remotion';
 import {getSafeWindowOfMonotonicity} from '../caches';
 import {renderTimestampRange} from '../render-timestamp-range';
 import {makeSerializedQueue} from '../serialized-queue';
+import {shouldAdvanceVideoIterator} from '../should-advance-video-iterator';
 import {type KeyframeBank, makeKeyframeBank} from './keyframe-bank';
 
 // A bank that was returned within the last N requests for the same src is
@@ -265,12 +266,14 @@ export const makeKeyframeManager = ({
 	const getKeyframeBankOrRefetch = async ({
 		timestamp,
 		videoSampleSink,
+		packetSink,
 		timeResolution,
 		src,
 		logLevel,
 	}: {
 		timestamp: number;
 		videoSampleSink: VideoSampleSink;
+		packetSink: Pick<EncodedPacketSink, 'getKeyPacket'>;
 		timeResolution: number;
 		src: string;
 		logLevel: LogLevel;
@@ -279,70 +282,58 @@ export const makeKeyframeManager = ({
 		// https://discord.com/channels/809501355504959528/1001500302375125055/1456710188865159343
 		// e.g. key packet timestamp is 0.08sec, but the next packet is 0.04sec
 		const existingBanks = sources[src] ?? [];
-		const existingBank = existingBanks?.find((bank) =>
-			bank.canSatisfyTimestamp(timestamp),
-		);
-
-		// Bank does not yet exist, we need to fetch
-		if (!existingBank) {
-			Internals.Log.trace(
-				{logLevel, tag: '@remotion/media'},
-				`Creating new keyframe bank for src ${src} at timestamp ${timestamp}`,
-			);
-			const newKeyframeBank = await makeKeyframeBank({
-				videoSampleSink,
-				timeResolution,
-				logLevel,
-				src,
-				initialTimestampRequest: timestamp,
-			});
-
-			if (!addKeyframeBank({src, bank: newKeyframeBank, logLevel})) {
-				return null;
+		let closest: {bank: KeyframeBank; bufferedUntil: number} | null = null;
+		for (const bank of existingBanks) {
+			const availability = bank.getTimestampAvailability(timestamp);
+			if (availability === 'available') {
+				return bank;
 			}
 
-			return newKeyframeBank;
+			if (
+				availability !== 'unavailable' &&
+				(!closest || closest.bufferedUntil < availability.bufferedUntil)
+			) {
+				closest = {bank, bufferedUntil: availability.bufferedUntil};
+			}
 		}
 
-		// Bank exists and still has the frame we want
-		if (existingBank.canSatisfyTimestamp(timestamp)) {
-			Internals.Log.trace(
-				{logLevel, tag: '@remotion/media'},
-				`Keyframe bank exists and satisfies timestamp ${timestamp}`,
-			);
-			return existingBank;
+		if (
+			closest &&
+			(await shouldAdvanceVideoIterator({
+				signal: null,
+				packetSink,
+				timeResolution,
+				targetTimestamp: timestamp,
+				bufferedUntil: closest.bufferedUntil,
+			})) &&
+			sources[src]?.includes(closest.bank)
+		) {
+			return closest.bank;
 		}
 
-		Internals.Log.verbose(
-			{logLevel, tag: '@remotion/media'},
-			`Keyframe bank exists but frame at time ${timestamp} does not exist anymore.`,
-		);
-
-		// Bank exists but frames have already been evicted!
-		// First delete it entirely
-		existingBank.prepareForDeletion(logLevel, 'already existed but evicted');
-		sources[src] = sources[src].filter((bank) => bank !== existingBank);
-		forgetSourceIfEmpty(src);
-
-		// Then refetch
-		const replacementKeybank = await makeKeyframeBank({
-			videoSampleSink,
-			timeResolution,
-			initialTimestampRequest: timestamp,
-			logLevel,
-			src,
-		});
-
-		if (!addKeyframeBank({src, bank: replacementKeybank, logLevel})) {
+		if (disposed) {
 			return null;
 		}
 
-		return replacementKeybank;
+		Internals.Log.trace(
+			{logLevel, tag: '@remotion/media'},
+			`Creating new keyframe bank for src ${src} at timestamp ${timestamp}`,
+		);
+		const newBank = await makeKeyframeBank({
+			videoSampleSink,
+			timeResolution,
+			logLevel,
+			src,
+			initialTimestampRequest: timestamp,
+		});
+
+		return addKeyframeBank({src, bank: newBank, logLevel}) ? newBank : null;
 	};
 
 	const requestKeyframeBank = async ({
 		timestamp,
 		videoSampleSink,
+		packetSink,
 		timeResolution,
 		src,
 		logLevel,
@@ -351,6 +342,7 @@ export const makeKeyframeManager = ({
 	}: {
 		timestamp: number;
 		videoSampleSink: VideoSampleSink;
+		packetSink: Pick<EncodedPacketSink, 'getKeyPacket'>;
 		timeResolution: number;
 		src: string;
 		logLevel: LogLevel;
@@ -375,6 +367,7 @@ export const makeKeyframeManager = ({
 		const keyframeBank = await getKeyframeBankOrRefetch({
 			timestamp,
 			videoSampleSink,
+			packetSink,
 			timeResolution,
 			src,
 			logLevel,
@@ -422,35 +415,8 @@ export const makeKeyframeManager = ({
 	const enqueue = makeSerializedQueue();
 
 	return {
-		requestKeyframeBank: ({
-			timestamp,
-			videoSampleSink,
-			timeResolution,
-			src,
-			logLevel,
-			maxCacheSize,
-			fps,
-		}: {
-			timestamp: number;
-			videoSampleSink: VideoSampleSink;
-			timeResolution: number;
-			src: string;
-			logLevel: LogLevel;
-			maxCacheSize: number;
-			fps: number;
-		}) => {
-			return enqueue(() =>
-				requestKeyframeBank({
-					timestamp,
-					videoSampleSink,
-					timeResolution,
-					src,
-					logLevel,
-					maxCacheSize,
-					fps,
-				}),
-			);
-		},
+		requestKeyframeBank: (options: Parameters<typeof requestKeyframeBank>[0]) =>
+			enqueue(() => requestKeyframeBank(options)),
 		getCacheStats,
 		hasSource,
 		clearAll,

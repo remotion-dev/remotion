@@ -248,7 +248,11 @@ const prepareClipboardParamSourceEdits = ({
 		const animatedNodes = new Set(
 			changes
 				.filter(({updates}) =>
-					updates.some((update) => update.clipboardParam?.type === 'keyframed'),
+					updates.some(
+						(update) =>
+							update.clipboardParam?.type === 'keyframed' &&
+							update.clipboardParam.keyframeSyntax !== 'frame-callback',
+					),
 				)
 				.map(({jsxElement}) => jsxElement),
 		);
@@ -327,6 +331,14 @@ const updateJsxTextContent = ({
 		throw new Error(
 			'Cannot update text content because JSX children are not static text',
 		);
+	}
+
+	if (jsxElement.openingElement.selfClosing && nextValue !== '') {
+		jsxElement.openingElement.selfClosing = false;
+		jsxElement.closingElement = {
+			type: 'JSXClosingElement',
+			name: jsxElement.openingElement.name,
+		};
 	}
 
 	const canRepresentAsJsxText =

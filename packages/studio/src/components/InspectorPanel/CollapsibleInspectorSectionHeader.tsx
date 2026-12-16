@@ -8,30 +8,7 @@ import {
 	hoverableStyle,
 } from '../../helpers/hoverable';
 import {DisclosureChevron} from '../../icons/disclosure-chevron';
-import {sectionHeaderRow} from './styles';
-
-const sectionTitle: React.CSSProperties = {
-	display: 'block',
-	flex: 1,
-	fontFamily: 'Arial, Helvetica, sans-serif',
-	fontSize: 12,
-	fontWeight: 'bold',
-	lineHeight: '16px',
-	margin: 0,
-	minWidth: 0,
-	overflow: 'hidden',
-	padding: '4px 0',
-	textAlign: 'left',
-	textOverflow: 'ellipsis',
-	userSelect: 'none',
-	WebkitUserSelect: 'none',
-	whiteSpace: 'nowrap',
-};
-
-const staticSectionTitle: React.CSSProperties = {
-	...sectionTitle,
-	color: WHITE_ALPHA_40,
-};
+import {sectionHeaderRow, sectionTitle, staticSectionTitle} from './styles';
 
 const collapsibleSectionHeaderButton: React.CSSProperties = {
 	...sectionTitle,

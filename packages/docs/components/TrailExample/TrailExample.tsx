@@ -9,18 +9,13 @@ import {
 	useCurrentFrame,
 	useVideoConfig,
 } from 'remotion';
+import {BuildingScene} from '../transitions/TransitionScenes';
 
 const square: React.CSSProperties = {
 	height: 150,
 	width: 150,
-	backgroundColor: '#0b84f3',
 	borderRadius: 14,
-	fontSize: 100,
-	fontWeight: 'bold',
-	display: 'flex',
-	justifyContent: 'center',
-	alignItems: 'center',
-	color: 'white',
+	overflow: 'hidden',
 };
 
 const row: React.CSSProperties = {
@@ -57,7 +52,9 @@ export const Square: React.FC = () => {
 				transform: `translateY(${y}px) rotate(${rotate}rad)`,
 			}}
 		>
-			<div style={square}>A</div>
+			<div style={square}>
+				<BuildingScene />
+			</div>
 		</AbsoluteFill>
 	);
 };

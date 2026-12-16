@@ -1,11 +1,8 @@
 import {isSchemaFieldKeyframable} from '@remotion/studio-shared';
-import type {
-	CanUpdateSequencePropStatus,
-	DragOverrideValue,
-	InteractivitySchema,
-} from 'remotion';
+import type {CanUpdateSequencePropStatus, InteractivitySchema} from 'remotion';
 import {Internals} from 'remotion';
 import {getKeyframeLocalFrame} from './keyframe-frames';
+import type {EditorOptimisticValue} from './optimistic-value';
 
 export const normalizeFontWeightForKeyframe = (
 	value: unknown,
@@ -33,7 +30,7 @@ export const normalizeFontWeightForKeyframe = (
  * Whether keyframes can be added to a prop: the schema field supports
  * interpolation and the source value is not computed.
  */
-export const isCanvasKeyframablePropStatus = ({
+export const isEditorKeyframablePropStatus = ({
 	propStatus,
 	schema,
 	key,
@@ -55,11 +52,11 @@ export const isCanvasKeyframablePropStatus = ({
 
 /**
  * The value a prop has at a frame of its source clock, including an active
- * drag override. Static props return their code value, keyframed props the
+ * optimistic value. Static props return their code value, keyframed props the
  * interpolated value. `null` when the source has no value, e.g. a computed
  * prop or a static prop that is not set and has no default.
  */
-export const getCanvasKeyframeValueAtSourceFrame = ({
+export const getEditorKeyframeValueAtSourceFrame = ({
 	propStatus,
 	sourceFrame,
 	defaultValue,
@@ -68,7 +65,7 @@ export const getCanvasKeyframeValueAtSourceFrame = ({
 	readonly propStatus: CanUpdateSequencePropStatus;
 	readonly sourceFrame: number;
 	readonly defaultValue: unknown;
-	readonly dragOverrideValue: DragOverrideValue | undefined;
+	readonly dragOverrideValue: EditorOptimisticValue | undefined;
 }): unknown | null => {
 	if (propStatus.status === 'computed') {
 		return null;
@@ -89,7 +86,7 @@ export const getCanvasKeyframeValueAtSourceFrame = ({
  * The value to write into a new keyframe of a prop: the current value,
  * converted to a representation that can be interpolated.
  */
-export const getCanvasKeyframeValueToAdd = ({
+export const getEditorKeyframeValueToAdd = ({
 	propStatus,
 	schema,
 	key,
@@ -102,9 +99,9 @@ export const getCanvasKeyframeValueToAdd = ({
 	readonly key: string;
 	readonly sourceFrame: number;
 	readonly defaultValue: unknown;
-	readonly dragOverrideValue: DragOverrideValue | undefined;
+	readonly dragOverrideValue: EditorOptimisticValue | undefined;
 }): unknown | null => {
-	const value = getCanvasKeyframeValueAtSourceFrame({
+	const value = getEditorKeyframeValueAtSourceFrame({
 		propStatus,
 		sourceFrame,
 		defaultValue,

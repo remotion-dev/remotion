@@ -1,0 +1,61 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-are-editor-sequence-nodes-jsx-siblings.png
+title: areEditorSequenceNodesJsxSiblings()
+crumb: '@remotion/sdk'
+---
+
+# areEditorSequenceNodesJsxSiblings()
+
+Checks whether two sequences are written as direct JSX children of the same parent element in the same file. Only siblings can be reordered relative to each other.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="are-siblings.ts"
+// @moduleResolution: bundler
+import {
+  areEditorSequenceNodesJsxSiblings,
+  type SequenceNodePathInfo,
+} from '@remotion/sdk';
+
+declare const dragged: SequenceNodePathInfo;
+declare const dropTarget: SequenceNodePathInfo;
+
+const canReorder = areEditorSequenceNodesJsxSiblings({
+  source: dragged.sequenceSubscriptionKey,
+  target: dropTarget.sequenceSubscriptionKey,
+});
+```
+
+Two nodes are siblings if they have the same `absolutePath` and their `nodePath` values only differ in the child index of the JSX element. A node is also a sibling of itself.
+
+The check compares node paths and does not read source code. [`reorderNodes()`](/docs/codemods/reorder-nodes) validates a move against the source.
+
+## Parameters
+
+An object with the following properties:
+
+### source
+
+An object with the `absolutePath` and `nodePath` of the first JSX element, such as the `sequenceSubscriptionKey` of a `SequenceNodePathInfo`.
+
+### target
+
+An object with the `absolutePath` and `nodePath` of the second JSX element.
+
+## Return value
+
+`true` if both nodes are JSX elements with the same parent, otherwise `false`.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`getEditorSequenceReorderSelection()`](/docs/sdk/get-editor-sequence-reorder-selection)
+- [`getEditorSequenceReorderInsertionIndex()`](/docs/sdk/get-editor-sequence-reorder-insertion-index)
+- [`reorderNodes()`](/docs/codemods/reorder-nodes)

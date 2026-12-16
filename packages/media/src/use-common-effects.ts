@@ -208,7 +208,11 @@ export const useCommonEffects = ({
 
 	useLayoutEffect(() => {
 		const mediaPlayer = mediaPlayerRef.current;
-		if (!mediaPlayer || !mediaPlayerReady) return;
+		if (!mediaPlayer || !mediaPlayerReady) {
+			// A replacement source may never become ready to overwrite the disposed player.
+			lastRequest.current = null;
+			return;
+		}
 
 		// Pausing or buffering at the same target must not supersede an in-flight
 		// playback request with a scrub. A same-frame explicit seek still counts.

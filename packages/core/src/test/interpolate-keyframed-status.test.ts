@@ -8,6 +8,7 @@ test('interpolates linear numeric keyframes', () => {
 		frame: 30,
 		status: {
 			status: 'keyframed',
+			keyframeSyntax: 'expression',
 			keyframeDisplayOffsetAdjustment: null,
 			interpolationFunction: 'interpolate',
 			keyframes: [
@@ -26,6 +27,7 @@ test('interpolates linear numeric keyframes', () => {
 test('holds the previous keyframe value until the segment ends', () => {
 	const status: CanUpdateSequencePropStatusKeyframed = {
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -57,6 +59,7 @@ test('holds the previous keyframe value until the segment ends', () => {
 test('holds non-numeric string keyframes until the segment ends', () => {
 	const status: CanUpdateSequencePropStatusKeyframed = {
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -91,6 +94,7 @@ test('interpolates numeric keyframes with perceptual-scale output', () => {
 		frame: 30,
 		status: {
 			status: 'keyframed',
+			keyframeSyntax: 'expression',
 			keyframeDisplayOffsetAdjustment: null,
 			interpolationFunction: 'interpolate',
 			keyframes: [
@@ -112,6 +116,7 @@ test('interpolates linear tuple keyframes', () => {
 		frame: 30,
 		status: {
 			status: 'keyframed',
+			keyframeSyntax: 'expression',
 			keyframeDisplayOffsetAdjustment: null,
 			interpolationFunction: 'interpolate',
 			keyframes: [
@@ -133,6 +138,7 @@ test('sorts keyframes before interpolating numeric values', () => {
 		frame: 75,
 		status: {
 			status: 'keyframed',
+			keyframeSyntax: 'expression',
 			keyframeDisplayOffsetAdjustment: null,
 			interpolationFunction: 'interpolate',
 			keyframes: [
@@ -155,6 +161,7 @@ test('clamps when extrapolation is clamp', () => {
 		frame: 120,
 		status: {
 			status: 'keyframed',
+			keyframeSyntax: 'expression',
 			keyframeDisplayOffsetAdjustment: null,
 			interpolationFunction: 'interpolate',
 			keyframes: [
@@ -176,6 +183,7 @@ test('posterizes the frame before interpolating numeric keyframes', () => {
 		frame: 17,
 		status: {
 			status: 'keyframed',
+			keyframeSyntax: 'expression',
 			keyframeDisplayOffsetAdjustment: null,
 			interpolationFunction: 'interpolate',
 			keyframes: [
@@ -197,6 +205,7 @@ test('returns single keyframe value', () => {
 		frame: 100,
 		status: {
 			status: 'keyframed',
+			keyframeSyntax: 'expression',
 			keyframeDisplayOffsetAdjustment: null,
 			interpolationFunction: 'interpolate',
 			keyframes: [{frame: 0, value: 7}],
@@ -215,6 +224,7 @@ test('interpolates colors', () => {
 		frame: 30,
 		status: {
 			status: 'keyframed',
+			keyframeSyntax: 'expression',
 			keyframeDisplayOffsetAdjustment: null,
 			interpolationFunction: 'interpolateColors',
 			keyframes: [
@@ -237,6 +247,7 @@ test('interpolates color keyframes with easing', () => {
 		frame: 30,
 		status: {
 			status: 'keyframed',
+			keyframeSyntax: 'expression',
 			keyframeDisplayOffsetAdjustment: null,
 			interpolationFunction: 'interpolateColors',
 			keyframes: [
@@ -258,6 +269,7 @@ test('posterizes the frame before interpolating color keyframes', () => {
 		frame: 17,
 		status: {
 			status: 'keyframed',
+			keyframeSyntax: 'expression',
 			keyframeDisplayOffsetAdjustment: null,
 			interpolationFunction: 'interpolateColors',
 			keyframes: [
@@ -279,6 +291,7 @@ test('interpolates translate keyframes', () => {
 		frame: 30,
 		status: {
 			status: 'keyframed',
+			keyframeSyntax: 'expression',
 			keyframeDisplayOffsetAdjustment: null,
 			interpolationFunction: 'interpolate',
 			keyframes: [
@@ -302,6 +315,7 @@ test('can force spring allowTail off for timeline value previews', () => {
 
 	const status: CanUpdateSequencePropStatusKeyframed = {
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -364,6 +378,7 @@ test('interpolates rotate keyframes', () => {
 		frame: 30,
 		status: {
 			status: 'keyframed',
+			keyframeSyntax: 'expression',
 			keyframeDisplayOffsetAdjustment: null,
 			interpolationFunction: 'interpolate',
 			keyframes: [
@@ -385,6 +400,7 @@ test('uses bezier easing', () => {
 		frame: 30,
 		status: {
 			status: 'keyframed',
+			keyframeSyntax: 'expression',
 			keyframeDisplayOffsetAdjustment: null,
 			interpolationFunction: 'interpolate',
 			keyframes: [
@@ -407,6 +423,7 @@ test('interpolates scale strings component-wise', () => {
 		frame: 30,
 		status: {
 			status: 'keyframed',
+			keyframeSyntax: 'expression',
 			keyframeDisplayOffsetAdjustment: null,
 			interpolationFunction: 'interpolate',
 			keyframes: [
@@ -428,6 +445,7 @@ test('interpolates 3D rotation keyframes as one property', () => {
 		frame: 30,
 		status: {
 			status: 'keyframed',
+			keyframeSyntax: 'expression',
 			keyframeDisplayOffsetAdjustment: null,
 			interpolationFunction: 'interpolate',
 			keyframes: [

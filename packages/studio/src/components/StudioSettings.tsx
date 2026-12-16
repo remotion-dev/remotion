@@ -79,6 +79,7 @@ const initialSettings: ConfigFileStudioSettings = {
 	audioLatencyHint: null,
 	beepOnFinish: null,
 	enableCrossSiteIsolation: null,
+	experimentalNewLayout: null,
 	sequenceActivityLimit: null,
 	interactivityEnabled: null,
 	keyboardShortcutsEnabled: null,
@@ -272,6 +273,7 @@ export const StudioSettings: React.FC = () => {
 				committedNumberSettings.sequenceActivityLimit,
 			),
 			update('setCanvasTabsEnabled', settings.canvasTabsEnabled),
+			update('setExperimentalNewLayout', settings.experimentalNewLayout),
 			update('setLogLevel', settings.logLevel),
 		].filter((item) => editedSetters.has(item.setter));
 
@@ -599,6 +601,22 @@ export const StudioSettings: React.FC = () => {
 				}))}
 				value={settings.logLevel}
 			/>
+			<SettingsRow settingId="experimentalNewLayout">
+				<div style={rightRow}>
+					<Checkbox
+						inputId="remotion-setting-experimentalNewLayout-control"
+						checked={settings.experimentalNewLayout === true}
+						name={settingsCatalog.experimentalNewLayout.name}
+						onChange={(event) =>
+							changeSetting(
+								'experimentalNewLayout',
+								'setExperimentalNewLayout',
+								event.target.checked ? true : null,
+							)
+						}
+					/>
+				</div>
+			</SettingsRow>
 			<p style={sectionTitle}>Debug</p>
 			<SettingsRow settingId="showDiagnostics">
 				<div style={{...rightRow, gap: 8}}>

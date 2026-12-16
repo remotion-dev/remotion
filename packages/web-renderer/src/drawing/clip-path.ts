@@ -1,3 +1,4 @@
+import {getLocalSvgFragmentId} from './local-svg-fragment';
 type ClipPathNone = {type: 'none'};
 type ClipPathReference = {type: 'url'; source: string};
 type ClipPathPolygon = {
@@ -183,36 +184,15 @@ function parseEllipse(args: string, rect: DOMRect): ClipPathEllipse {
 
 function parseInset(args: string, rect: DOMRect): ClipPathInset {
 	const [insetPart] = args.split(/\s+round\s+/);
-	const parts = insetPart.split(/\s+/);
-	let top: number;
-	let right: number;
-	let bottom: number;
-	let left: number;
-
-	if (parts.length === 1) {
-		const val = resolveLength(parts[0], rect.height);
-		top = val;
-		right = val;
-		bottom = val;
-		left = val;
-	} else if (parts.length === 2) {
-		top = resolveLength(parts[0], rect.height);
-		bottom = resolveLength(parts[0], rect.height);
-		right = resolveLength(parts[1], rect.width);
-		left = resolveLength(parts[1], rect.width);
-	} else if (parts.length === 3) {
-		top = resolveLength(parts[0], rect.height);
-		right = resolveLength(parts[1], rect.width);
-		left = resolveLength(parts[1], rect.width);
-		bottom = resolveLength(parts[2], rect.height);
-	} else {
-		top = resolveLength(parts[0], rect.height);
-		right = resolveLength(parts[1], rect.width);
-		bottom = resolveLength(parts[2], rect.height);
-		left = resolveLength(parts[3], rect.width);
-	}
-
-	return {type: 'inset', top, right, bottom, left};
+	// Expand the shorthand before resolving percentages against each axis.
+	const [top, right = top, bottom = top, left = right] = insetPart.split(/\s+/);
+	return {
+		type: 'inset',
+		top: resolveLength(top, rect.height),
+		right: resolveLength(right, rect.width),
+		bottom: resolveLength(bottom, rect.height),
+		left: resolveLength(left, rect.width),
+	};
 }
 
 export function parseClipPath(clipPath: string, rect: DOMRect): ParsedClipPath {
@@ -263,24 +243,8 @@ const getReferencedClipPath = (
 	source: string,
 	element: Element,
 ): SVGClipPathElement | null => {
-	let url: URL;
-	let id: string;
-	try {
-		url = new URL(source, element.ownerDocument.baseURI);
-		id = decodeURIComponent(url.hash.slice(1));
-	} catch {
-		// Malformed resource URLs do not resolve a clip in the browser.
-		return null;
-	}
-
-	const documentUrl = new URL(element.ownerDocument.URL);
-	if (
-		url.origin !== documentUrl.origin ||
-		url.pathname !== documentUrl.pathname ||
-		url.search !== documentUrl.search ||
-		!url.hash
-	)
-		return null;
+	const id = getLocalSvgFragmentId(source, element);
+	if (id === null) return null;
 	const resource = element.ownerDocument.getElementById(id);
 	if (!(resource instanceof SVGClipPathElement)) return null;
 	return resource;
@@ -364,7 +328,13 @@ const getReferencedShape = (
 export const getSvgClipForPrecompositing = (
 	clipPath: string,
 	element: Element,
-): SVGClipPathElement | null => {
+): SVGClipPathElement | string | null => {
+	if (
+		element instanceof HTMLElement &&
+		clipPath.startsWith('inset(') &&
+		clipPath.includes(' round ')
+	)
+		return clipPath;
 	if (!clipPath.startsWith('url(')) return null;
 	const parsed = parseClipPath(clipPath, new DOMRect());
 	if (parsed.type !== 'url') return null;
@@ -404,6 +374,14 @@ export const getSvgClipForPrecompositing = (
 		return null;
 	return resource;
 };
+
+export const getInsetRect = (rect: DOMRect, inset: ClipPathInset) =>
+	new DOMRect(
+		rect.left + inset.left,
+		rect.top + inset.top,
+		Math.max(0, rect.width - inset.left - inset.right),
+		Math.max(0, rect.height - inset.top - inset.bottom),
+	);
 
 export function setClipPath({
 	ctx,
@@ -480,12 +458,14 @@ export function setClipPath({
 		}
 
 		case 'inset': {
-			const x = rect.left + parsed.left;
-			const y = rect.top + parsed.top;
-			const w = rect.width - parsed.left - parsed.right;
-			const h = rect.height - parsed.top - parsed.bottom;
+			const {x, y, width, height} = getInsetRect(rect, parsed);
 			ctx.beginPath();
-			ctx.rect(x, y, w, h);
+			// Canvas draws negative dimensions in reverse. Opposing CSS
+			// insets that meet or cross leave an empty clip instead.
+			if (width > 0 && height > 0) {
+				ctx.rect(x, y, width, height);
+			}
+
 			ctx.clip();
 			break;
 		}

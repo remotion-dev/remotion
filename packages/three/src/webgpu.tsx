@@ -1,12 +1,12 @@
 import {useThree} from '@react-three/fiber';
-import {forwardRef, useEffect, useLayoutEffect, useRef} from 'react';
-import {useCurrentFrame, useDelayRender} from 'remotion';
+import {useEffect, useLayoutEffect, useRef} from 'react';
+import {Interactive, useCurrentFrame, useDelayRender} from 'remotion';
 import {WebGPURenderer} from 'three/webgpu';
 import type {
 	ThreeCanvasFrameRendererProps,
 	ThreeCanvasProps,
 } from './ThreeCanvas';
-import {ThreeCanvasInternals} from './ThreeCanvas';
+import {createThreeCanvasContent} from './ThreeCanvas';
 
 type WebGPURendererWithDevice = WebGPURenderer & {
 	readonly backend?: {
@@ -22,7 +22,10 @@ const waitForGpu = async (renderer: WebGPURendererWithDevice) => {
 	await renderer.backend?.device?.queue?.onSubmittedWorkDone();
 };
 
-const WebGPUFrameRenderer = ({onRendered}: ThreeCanvasFrameRendererProps) => {
+const WebGPUFrameRenderer = ({
+	children,
+	onRendered,
+}: ThreeCanvasFrameRendererProps) => {
 	const {advance, camera, gl, scene} = useThree();
 	const frame = useCurrentFrame();
 	const {cancelRender, continueRender, delayRender} = useDelayRender();
@@ -99,7 +102,7 @@ const WebGPUFrameRenderer = ({onRendered}: ThreeCanvasFrameRendererProps) => {
 		scene,
 	]);
 
-	return null;
+	return children;
 };
 
 type RendererFactoryProps = Parameters<
@@ -127,19 +130,17 @@ export type ThreeWebGPUCanvasProps = Omit<ThreeCanvasProps, 'gl'>;
  * @description A wrapper for React Three Fiber's <Canvas /> which uses Three.js's WebGPURenderer and synchronizes with Remotion's useCurrentFrame().
  * @see [Documentation](https://www.remotion.dev/docs/three-webgpu-canvas)
  */
-export const ThreeWebGPUCanvas = forwardRef<
-	HTMLCanvasElement,
-	ThreeWebGPUCanvasProps
->((props, ref) => {
-	return (
-		<ThreeCanvasInternals
-			canvasRef={ref}
-			{...props}
-			gl={createWebGPURenderer}
-			FrameRenderer={WebGPUFrameRenderer}
-			advanceOnCreated={false}
-			documentationLink="https://www.remotion.dev/docs/three-webgpu-canvas"
-		/>
-	);
-});
+export const ThreeWebGPUCanvas = Interactive.create({
+	Component: createThreeCanvasContent({
+		FrameRenderer: WebGPUFrameRenderer,
+		gl: createWebGPURenderer,
+	}),
+	componentName: '<ThreeWebGPUCanvas>',
+	componentIdentity: 'dev.remotion.three/webgpu.ThreeWebGPUCanvas',
+	documentationLink: 'https://www.remotion.dev/docs/three-webgpu-canvas',
+}) as React.ForwardRefExoticComponent<
+	React.PropsWithoutRef<ThreeWebGPUCanvasProps> &
+		React.RefAttributes<HTMLCanvasElement>
+>;
+
 ThreeWebGPUCanvas.displayName = 'ThreeWebGPUCanvas';

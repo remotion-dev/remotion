@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import {useCallback, useMemo} from 'react';
 import {
 	type RuntimeValueStore,
@@ -83,5 +83,5 @@ export const useRuntimeValueSelector = <T>({
 };
 
 export const {
-	useCanvasRuntimeValueSnapshots: useRuntimeValueSnapshots,
-}: typeof CanvasInternals = CanvasInternals;
+	useEditorRuntimeValueSnapshots: useRuntimeValueSnapshots,
+}: typeof EditorInternals = EditorInternals;

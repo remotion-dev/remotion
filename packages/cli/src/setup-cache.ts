@@ -284,6 +284,7 @@ export const bundleOnCli = async ({
 	};
 
 	const bundled = await BundlerInternals.internalBundle({
+		experimentalNewLayout: ConfigInternals.getExperimentalNewLayout(),
 		entryPoint: fullPath,
 		onProgress: (progress) => {
 			bundlingState = {

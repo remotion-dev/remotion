@@ -5,6 +5,7 @@ import {
 	Interactive,
 	interpolate,
 	useCurrentFrame,
+	Marker,
 } from 'remotion';
 import {EXPLORE_CAMERA_ANGLE} from '../HomepageAssets/ExploreRemotion/camera-angle';
 
@@ -86,7 +87,13 @@ export const MarkupCutBroll = Interactive.create({
 });
 
 export const MarkupPasteBroll = Interactive.create({
-	Component: () => <MarkupBrollContent action="paste" />,
+	Component: () => (
+		<>
+			<MarkupBrollContent action="paste" />
+			<Marker from={18} durationInFrames={23} />
+			<Marker from={52} />
+		</>
+	),
 	layout: 'absolute-fill',
 	schema: {},
 });

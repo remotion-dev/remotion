@@ -1,0 +1,52 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-serialize-editor-rotation.png
+title: serializeEditorRotation()
+crumb: '@remotion/sdk'
+---
+
+# serializeEditorRotation()
+
+Turns an angle in degrees into a value for the CSS [`rotate`](https://developer.mozilla.org/en-US/docs/Web/CSS/rotate) property that rotates around the Z axis.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="rotate-by.ts"
+// @moduleResolution: bundler
+import {parseEditorRotation, serializeEditorRotation} from '@remotion/sdk';
+
+export const rotateBy = (rotate: string, delta: number) => {
+  const degrees = parseEditorRotation(rotate)?.degrees ?? 0;
+  return serializeEditorRotation({degrees: degrees + delta});
+};
+
+console.log(rotateBy('0.25turn', 15)); // '105deg'
+```
+
+## Parameters
+
+An object with the following properties:
+
+### degrees
+
+The angle in degrees.
+
+### decimalPlaces?
+
+The number of decimal places the angle is rounded to. Default: `6`.
+
+## Return value
+
+A string such as `'105deg'`.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`parseEditorRotation()`](/docs/sdk/parse-editor-rotation)
+- [Editing properties](/docs/sdk/editing-properties)

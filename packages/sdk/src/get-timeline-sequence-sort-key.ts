@@ -13,7 +13,7 @@ export type SequenceNodePathInfo = {
 	supportsEffects: boolean;
 };
 
-export type TimelineTrackData = {
+export type EditorLayer = {
 	sequence: TSequence & {
 		loopDisplay: TimelineLoopDisplay | undefined;
 	};

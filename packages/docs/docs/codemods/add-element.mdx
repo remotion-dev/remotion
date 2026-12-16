@@ -4,7 +4,7 @@ title: 'addElement()'
 crumb: '@remotion/codemods'
 ---
 
-# addElement()<AvailableFrom v="4.0.530" />
+# addElement()
 
 Inserts an element created with [`createElement()`](/docs/codemods/create-element) into a composition component or relative to an existing node, and adds the imports it needs.
 
@@ -68,7 +68,7 @@ const result = addElement({
 
 Media files are not copied or downloaded, metadata is not probed, and packages are not installed. The project must already contain the dependencies needed by the generated imports.
 
-From v4.0.544, all supported insertion paths are synchronous, including SVG conversion and file-backed insertion.
+All supported insertion paths are synchronous, including SVG conversion and file-backed insertion.
 
 ## Options
 
@@ -78,9 +78,9 @@ An in-memory [`CodemodProject`](/docs/codemods#project-model). The input project
 
 ### element
 
-The element to insert, created with [`createElement()`](/docs/codemods/create-element), or an `AddElementDescriptor` (from v4.0.544).
+The element to insert, created with [`createElement()`](/docs/codemods/create-element), or an `AddElementDescriptor`.
 
-Descriptors support `solid`, `text`, `asset`, `component`, `track`, `svg`, and `composition` types. SVG and composition descriptors require a `composition` target.
+Descriptors support `solid`, `text`, `asset`, `component`, `track`, `marker`, `svg`, and `composition` types. SVG and composition descriptors require a `composition` target.
 
 ```ts twoslash title="add-asset.ts"
 import {addElement, type CodemodProject} from '@remotion/codemods';
@@ -99,11 +99,11 @@ const result = addElement({
 
 #### type
 
-The descriptor kind. Use `'asset'` for media, `'component'` for a named component import, `'solid'` for a gray rectangle, `'text'` for editable text, or `'track'` for an empty Track. `'svg'` converts SVG markup; `'composition'` inserts another registered composition.
+The descriptor kind. Use `'asset'` for media, `'component'` for a named component import, `'solid'` for a gray rectangle, `'text'` for editable text, or `'track'` for an empty Track. `'svg'` converts SVG markup; `'composition'` inserts another registered composition. `'marker'` inserts a [`<Marker>`](/docs/marker), like [`addMarker()`](/docs/codemods/add-marker).
 
 #### position
 
-An `{x, y}` canvas position, or `null`. Empty Track descriptors require `null`.
+An `{x, y}` canvas position, or `null`. Empty Track and marker descriptors require `null`.
 
 #### assetType
 
@@ -123,7 +123,7 @@ Asset dimensions as `{width, height}`, or `null`.
 
 #### durationInFrames
 
-The asset duration, or `null`. Composition descriptors require a duration.
+The asset duration, or `null`. Composition descriptors require a duration. For a marker, use a positive integer or omit the duration to mark one frame.
 
 #### width
 
@@ -143,7 +143,15 @@ The font size for a text descriptor.
 
 #### color
 
-The CSS text color.
+The CSS text color. For a marker descriptor, the color of the marker or `null`.
+
+#### name
+
+The label of a marker descriptor, or `null`.
+
+#### children
+
+The text note of a marker descriptor. Omit it or use `null` for an empty marker.
 
 #### componentName
 
@@ -203,23 +211,23 @@ Inserts the element after `node`, following the same rules as `before`.
 
 Obtain a `node` from [`getNodes()`](/docs/codemods/get-nodes) or a previous result. See [node references](/docs/codemods#node-references).
 
-#### `{type: 'track', node, from, durationInFrames}`<AvailableFrom v="4.0.544" />
+#### `{type: 'track', node, from, durationInFrames}`
 
 Inserts the element into a Track, wrapped in a Sequence with the specified start and duration. `node` must refer to a Track. `from` must be finite and nonnegative; `durationInFrames` must be finite and positive.
 
-### environment?<AvailableFrom v="4.0.544" />
+### environment?
 
 A [file-backed source environment](/docs/codemods#file-backed-sources) to use instead of `project`. Reads only the source files needed for the operation. Both source modes return file changes without writing them.
 
-### from?<AvailableFrom v="4.0.544" />
+### from?
 
-Start frame for an element descriptor. Must be a nonnegative integer. Defaults to `null`. A Solid gets a Sequence wrapper; other descriptors receive their timing through their supported props.
+Start frame for an element descriptor. Must be a nonnegative integer. Defaults to `null`. A Solid gets a Sequence wrapper; other descriptors receive their timing through their supported props. A marker descriptor uses it as its `from`, or `0` if `null`.
 
-### wrapInSequence?<AvailableFrom v="4.0.544" />
+### wrapInSequence?
 
 Wraps an element descriptor in a Sequence. Defaults to `null`. Accepts `from`, `durationInFrames`, `name`, `dimensions`, and `position`, each nullable. Track targets provide their own wrapper.
 
-### svgMarkupToJsx?<AvailableFrom v="4.0.544" />
+### svgMarkupToJsx?
 
 Converts SVG markup to a parsed JSX element for an SVG descriptor with an in-memory `project`. With `environment`, its `svgMarkupToJsx` callback is used instead. The callback is not invoked for other descriptor types.
 

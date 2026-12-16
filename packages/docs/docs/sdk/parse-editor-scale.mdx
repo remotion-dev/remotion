@@ -1,0 +1,44 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-parse-editor-scale.png
+title: parseEditorScale()
+crumb: '@remotion/sdk'
+---
+
+# parseEditorScale()
+
+Parses a value of the CSS [`scale`](https://developer.mozilla.org/en-US/docs/Web/CSS/scale) property into a factor for each axis. It is the inverse of [`serializeEditorScale()`](/docs/sdk/serialize-editor-scale).
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="read-scale.ts"
+// @moduleResolution: bundler
+import {parseEditorScale} from '@remotion/sdk';
+
+console.log(parseEditorScale(2)); // [2, 2, 1]
+console.log(parseEditorScale('2 3')); // [2, 3, 1]
+```
+
+## Parameter
+
+### value
+
+A number, or a string with one to three numbers separated by spaces.
+
+## Return value
+
+A `ParsedScale` tuple `[x, y, z]`. A missing `y` equals `x` and a missing `z` is `1`.
+
+Other values, such as percentages, return `[1, 1, 1]`.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`serializeEditorScale()`](/docs/sdk/serialize-editor-scale)
+- [Editing properties](/docs/sdk/editing-properties)

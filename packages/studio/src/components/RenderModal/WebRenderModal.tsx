@@ -25,14 +25,12 @@ import {GearIcon} from '../../icons/gear';
 import {InputPropsIcon} from '../../icons/input-props';
 import type {WebRenderModalState} from '../../state/modals';
 import {SetSelectedModalContext} from '../../state/modals';
-import {SidebarContext} from '../../state/sidebar';
 import {Button} from '../Button';
 import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
 import {ModalHeader} from '../ModalHeader';
 import {DismissableModal} from '../NewComposition/DismissableModal';
-import {optionsSidebarTabs} from '../options-sidebar-tabs';
-import {persistSelectedOptionsSidebarPanel} from '../OptionsPanel';
 import {RenderQueueContext} from '../RenderQueue/context';
+import {useOpenRenderQueue} from '../RenderQueue/use-open-render-queue';
 import type {SegmentedControlItem} from '../SegmentedControl';
 import {SegmentedControl} from '../SegmentedControl';
 import {VerticalTab} from '../Tabs/vertical';
@@ -181,7 +179,7 @@ const WebRenderModal: React.FC<WebRenderModalProps> = ({
 }) => {
 	const context = useContext(ResolvedCompositionContext);
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
-	const {setSidebarCollapsedState} = useContext(SidebarContext);
+	const openRenderQueue = useOpenRenderQueue();
 	const {addClientStillJob, addClientVideoJob} = useContext(RenderQueueContext);
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	if (!context) {
@@ -565,9 +563,7 @@ const WebRenderModal: React.FC<WebRenderModalProps> = ({
 			);
 		}
 
-		setSidebarCollapsedState({left: null, right: 'expanded'});
-		persistSelectedOptionsSidebarPanel('renders');
-		optionsSidebarTabs.current?.selectRendersPanel();
+		openRenderQueue();
 		setSelectedModal(null);
 	}, [
 		renderMode,
@@ -579,7 +575,7 @@ const WebRenderModal: React.FC<WebRenderModalProps> = ({
 		resolvedComposition.durationInFrames,
 		resolvedComposition.defaultProps,
 		resolvedComposition.id,
-		setSidebarCollapsedState,
+		openRenderQueue,
 		downloadOutput,
 		outName,
 		imageFormat,

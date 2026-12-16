@@ -10,7 +10,7 @@ import {
 	getRenderJobOutputPath,
 } from '../../helpers/output-path';
 import {pushUrl} from '../../helpers/url-state';
-import {Row, Spacing} from '../layout';
+import {EXPLORER_CONTENT_PADDING_LEFT, Row, Spacing} from '../layout';
 import type {ClientRenderJob} from './client-side-render-types';
 import {isRestoredClientJob} from './client-side-render-types';
 import type {AnyRenderJob} from './context';
@@ -37,6 +37,7 @@ import {useRenderOutputFileDrag} from './use-render-output-file-drag';
 
 const container: React.CSSProperties = {
 	padding: 12,
+	paddingLeft: EXPLORER_CONTENT_PADDING_LEFT,
 	display: 'flex',
 	flexDirection: 'row',
 	paddingBottom: 10,

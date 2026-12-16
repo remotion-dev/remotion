@@ -9,6 +9,7 @@ Remotion's MCP server allows you to manage your [Company License](/docs/license/
 - buy you a license
 - upgrade, downgrade or cancel a license
 - add and remove team members from your project
+- get your project's public license key
 
 ## You don't need our MCP for creating videos
 
@@ -38,6 +39,13 @@ Lists the projects you belong to, your role in each project, and the available b
 ### `create_project`
 
 Creates a new project using your legal entity’s `name` and an optional `usagePurpose` describing how you intend to use Remotion.
+
+### `get_license_keys`
+
+Pass the `projectId` of a project you belong to. You can find its `id` with `list_projects`.
+
+- `publicLicenseKey` is the [public license key](/docs/options/public-license-key) for Remotion Studio and client-side rendering. It is `null` if the project has no public key.
+- `licenseKeysPageUrl` links to the project's License keys page. For server-side rendering, open this link and sign in to copy your private key.
 
 ### `buy_license`
 

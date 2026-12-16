@@ -7,7 +7,7 @@ export const shouldSubscribeToSequenceProps = (
 	readonly controls: NonNullable<TSequence['controls']>;
 } => {
 	return (
-		sequence.showInTimeline &&
+		(sequence.showInTimeline || Boolean(sequence.marker)) &&
 		Boolean(sequence.controls) &&
 		previewConnected &&
 		Boolean(sequence.getStack())

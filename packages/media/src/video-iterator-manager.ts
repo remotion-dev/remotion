@@ -1,18 +1,23 @@
 import type {InputVideoTrack, WrappedCanvas} from 'mediabunny';
-import {VideoSampleSink} from 'mediabunny';
+import {EncodedPacketSink, VideoSampleSink} from 'mediabunny';
 import type {
 	EffectChainState,
 	EffectDefinitionAndStack,
 	LogLevel,
 } from 'remotion';
 import {Internals} from 'remotion';
-import {drawStableFrame, getStableEffectSource} from './canvas-ahead-of-time';
+import {
+	drawStableFrame,
+	getStableEffectSource,
+	getStableFrameSize,
+} from './canvas-ahead-of-time';
 import type {DelayPlaybackIfNotPremounting} from './delay-playback-if-not-premounting';
 import {roundTo4Digits} from './helpers/round-to-4-digits';
 import {isCodecReclaimedError} from './is-type-of-error';
 import type {Nonce} from './nonce-manager';
 import {makePrewarmedVideoIteratorCache} from './prewarm-iterator-for-looping';
 import type {PreviewFrameResize} from './resize-preview-sample';
+import {shouldAdvanceVideoIterator} from './should-advance-video-iterator';
 import type {MaxCanvasSinkFrameSize} from './video/props';
 import {
 	createVideoIterator,
@@ -159,14 +164,28 @@ export const videoIteratorManager = async ({
 	};
 
 	const videoSink = new VideoSampleSink(videoTrack);
+	const packetSink = new EncodedPacketSink(videoTrack);
+	const timeResolution = await videoTrack.getTimeResolution();
 
 	const prewarmedVideoIteratorCache = makePrewarmedVideoIteratorCache(
 		videoSink,
-		await videoTrack.getTimeResolution(),
+		timeResolution,
 		getFrameSize,
 	);
 
-	const releaseSink = Internals.registerMediabunnySink(videoTrack.input);
+	const releaseSampleSink = Internals.registerMediabunnySink(videoTrack.input);
+	const releasePacketSink = Internals.registerMediabunnySink(videoTrack.input);
+
+	// Buffered frames may still have the previous preview size after a resize.
+	// The effect chain overrides these defaults when effectsOutputSize is set.
+	const getFrameEffectState = (frame: WrappedCanvas) => {
+		if (!currentMaxCanvasSinkFrameSize) {
+			return getEffectChainState(displayWidth, displayHeight);
+		}
+
+		const {width, height} = getStableFrameSize(frame);
+		return getEffectChainState(width, height);
+	};
 
 	const paintFrame = async (
 		frame: WrappedCanvas,
@@ -181,7 +200,7 @@ export const videoIteratorManager = async ({
 			lastPlainFrameTime = null;
 			const effects = getEffects();
 			lastPaintedEffects = effects;
-			const chainState = getEffectChainState(canvas.width, canvas.height);
+			const chainState = getFrameEffectState(frame);
 			lastPaintedEffectChainState = chainState;
 			if (
 				effects.length > 0 &&
@@ -201,6 +220,7 @@ export const videoIteratorManager = async ({
 					(effect) => !(effect.params as {disabled?: boolean}).disabled,
 				);
 				const source = getStableEffectSource(frame, {
+					effectSize: chainState,
 					width: canvas.width,
 					height: canvas.height,
 					allowDirectSource:
@@ -297,7 +317,7 @@ export const videoIteratorManager = async ({
 			// though the initial paint already used the current effects. Skip it
 			// so that onVideoFrame does not report the same frame twice.
 			const effects = getEffects();
-			const chainState = getEffectChainState(canvas.width, canvas.height);
+			const chainState = getFrameEffectState(lastDrawnFrame);
 			if (
 				effects === lastPaintedEffects &&
 				chainState === lastPaintedEffectChainState &&
@@ -330,6 +350,8 @@ export const videoIteratorManager = async ({
 
 	let catchUpTarget: {seekRevision: number; lastTime: number} | null = null;
 
+	let pendingStart: AbortController | null = null;
+	let scrubIdleTimer: ReturnType<typeof setTimeout> | undefined;
 	const startVideoIterator = async (
 		{time, nonce, seekRevision, catchUp}: IteratorStart,
 		retryReclaimed: boolean,
@@ -342,21 +364,31 @@ export const videoIteratorManager = async ({
 		using delayHandle = delayPlaybackHandleIfNotPremounting();
 		currentDelayHandle = delayHandle;
 
+		const controller = new AbortController();
+		pendingStart = controller;
+		const open = () =>
+			createVideoIterator(time, prewarmedVideoIteratorCache, controller.signal);
 		let iterator: VideoIterator;
 		try {
-			iterator = await createVideoIterator(time, prewarmedVideoIteratorCache);
+			try {
+				iterator = await open();
+			} catch (error) {
+				if (!retryReclaimed || !isCodecReclaimedError(error)) throw error;
+				prewarmedVideoIteratorCache.clear();
+				if (destroyed || nonce.isStale()) return;
+				iterator = await open();
+			}
 		} catch (error) {
-			if (!retryReclaimed || !isCodecReclaimedError(error)) {
-				throw error;
-			}
+			if (controller.signal.aborted) return;
+			throw error;
+		} finally {
+			clearTimeout(scrubIdleTimer);
+			pendingStart = null;
+		}
 
-			// A cached loop iterator can already be reclaimed before its first read.
-			prewarmedVideoIteratorCache.clear();
-			if (destroyed || nonce.isStale()) {
-				return;
-			}
-
-			iterator = await createVideoIterator(time, prewarmedVideoIteratorCache);
+		if (controller.signal.aborted) {
+			iterator.destroy();
+			return;
 		}
 
 		videoIteratorsCreated++;
@@ -387,7 +419,6 @@ export const videoIteratorManager = async ({
 		newTime,
 		nonce,
 		fps,
-		playbackRate,
 		isPlaying,
 		continuousPlayback,
 		seekRevision,
@@ -395,9 +426,8 @@ export const videoIteratorManager = async ({
 		newTime: number;
 		nonce: Nonce;
 		fps: number;
-		playbackRate: number;
 		isPlaying: boolean;
-		continuousPlayback: boolean | null;
+		continuousPlayback: boolean;
 		seekRevision: number;
 	}) => {
 		const catchUp = isPlaying && getCatchesUp();
@@ -437,12 +467,14 @@ export const videoIteratorManager = async ({
 			currentSeek !== null &&
 			roundTo4Digits(currentSeek) === roundTo4Digits(newTime)
 		) {
+			if (!lastDrawnFrame) {
+				return;
+			}
+
 			// A loop can map a new composition frame to the same media time
 			// while its effect parameters or output size have changed.
 			const effects = getEffects();
-			const chainState = canvas
-				? getEffectChainState(canvas.width, canvas.height)
-				: null;
+			const chainState = canvas ? getFrameEffectState(lastDrawnFrame) : null;
 			if (
 				(effects !== lastPaintedEffects ||
 					chainState !== lastPaintedEffectChainState) &&
@@ -454,8 +486,6 @@ export const videoIteratorManager = async ({
 			return;
 		}
 
-		const previousTime = currentSeek;
-
 		if (!catchUpTarget && getIsLooping()) {
 			// If less than 1 second from the end away, we pre-warm a new iterator
 			if (getLoopSegmentMediaEndTimestamp() - newTime < 1) {
@@ -465,21 +495,8 @@ export const videoIteratorManager = async ({
 			}
 		}
 
-		const pendingFrameBehavior =
-			catchUpTarget ||
-			(previousTime !== null &&
-				newTime >= previousTime &&
-				(continuousPlayback ??
-					isSequentialMediaTimeAdvance({
-						previousTime,
-						newTime,
-						fps,
-						playbackRate,
-						isPlaying,
-					})))
-				? 'wait'
-				: 'restart-iterator';
 		const iterator = videoFrameIterator;
+		let checkedKeyframe = false;
 		const pending: {
 			handle: DelayPlaybackIfNotPremounting | null;
 			waitedSince: number | null;
@@ -490,7 +507,19 @@ export const videoIteratorManager = async ({
 		try {
 			const result = await iterator
 				.tryToSatisfySeek(newTime, {
-					pendingFrameBehavior,
+					pendingFrameBehavior:
+						catchUpTarget || continuousPlayback
+							? 'wait'
+							: (bufferedUntil, signal) => {
+									checkedKeyframe = true;
+									return shouldAdvanceVideoIterator({
+										signal,
+										packetSink,
+										timeResolution,
+										targetTimestamp: newTime,
+										bufferedUntil,
+									});
+								},
 					onWait: () => {
 						if (catchUpTarget) {
 							pending.waitedSince ??= performance.now();
@@ -539,6 +568,13 @@ export const videoIteratorManager = async ({
 			}
 
 			if (result.type === 'satisfied') {
+				if (catchUp && checkedKeyframe) {
+					// A forward jump in the same GOP caught up on the existing decoder.
+					// Paint on the next tick, when we have the current playhead position.
+					catchUpTarget = {seekRevision, lastTime: newTime};
+					return;
+				}
+
 				if (
 					pending.waitedSince !== null &&
 					performance.now() - pending.waitedSince >= 1000 / fps
@@ -585,6 +621,26 @@ export const videoIteratorManager = async ({
 		startVideoIterator: (options: IteratorStart) =>
 			startVideoIterator(options, true),
 		cancelStaleEffect,
+		cancelPendingFrameWait: (scrubbing: boolean) => {
+			const start = pendingStart;
+			if (start) {
+				clearTimeout(scrubIdleTimer);
+				if (scrubbing) {
+					// Let one first frame land while targets keep arriving. Once the
+					// playhead settles, a stalled start must yield to the final target.
+					scrubIdleTimer = setTimeout(() => start.abort(), 100);
+				} else {
+					start.abort();
+				}
+			}
+
+			if (videoFrameIterator?.isWaitingForFrame()) {
+				videoFrameIterator.destroy();
+				videoFrameIterator = null;
+				clearLastDrawnFrame();
+				currentSeek = null;
+			}
+		},
 		isCatchingUp: () => catchUpTarget !== null,
 		getVideoIteratorsCreated: () => videoIteratorsCreated,
 		seek,
@@ -594,8 +650,11 @@ export const videoIteratorManager = async ({
 			}
 
 			destroyed = true;
+			clearTimeout(scrubIdleTimer);
+			pendingStart?.abort();
 			onCanvasUpdated = null;
-			releaseSink();
+			releaseSampleSink();
+			releasePacketSink();
 			cancelStaleEffect(false);
 			pendingEffectRun = null;
 			clearLastDrawnFrame();

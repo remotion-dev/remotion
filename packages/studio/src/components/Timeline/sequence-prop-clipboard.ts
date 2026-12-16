@@ -11,10 +11,14 @@ import {
 	type PropStatuses,
 	type SequencePropsSubscriptionKey,
 } from 'remotion';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {isKeyframeValueCompatible} from './keyframe-clipboard';
 import type {TimelineSelection} from './TimelineSelection';
+import {
+	getStudioSequencePropStatus,
+	getTrackVolumeKeyframeRanges,
+} from './volume-callback-keyframes';
 
 export const propStatusToClipboardParam = (
 	prop: CanUpdateSequencePropStatus,
@@ -37,6 +41,9 @@ export const propStatusToClipboardParam = (
 
 	return {
 		type: 'keyframed',
+		...(prop.keyframeSyntax === 'frame-callback'
+			? {keyframeSyntax: prop.keyframeSyntax}
+			: {}),
 		interpolationFunction: prop.interpolationFunction,
 		keyframes: prop.keyframes,
 		easing: prop.easing,
@@ -55,7 +62,7 @@ export const getSequencePropClipboardDataFromSelection = ({
 }: {
 	readonly selection: TimelineSelection;
 	readonly propStatuses: PropStatuses;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 }): SequencePropClipboardData | null => {
 	if (selection.type !== 'sequence-prop') {
 		return null;
@@ -76,11 +83,13 @@ export const getSequencePropClipboardDataFromSelection = ({
 		return null;
 	}
 
-	const propStatus = Internals.getPropStatusesCtx(
+	const propStatus = getStudioSequencePropStatus(
 		propStatuses,
 		track.nodePathInfo?.sequenceSubscriptionKey ??
 			selection.nodePathInfo.sequenceSubscriptionKey,
-	)?.[selection.key];
+		selection.key,
+		getTrackVolumeKeyframeRanges(track.sequence),
+	);
 	if (!propStatus) {
 		return null;
 	}
@@ -126,7 +135,7 @@ const getPasteTargetForSelection = ({
 	readonly selection: TimelineSelection;
 	readonly payload: SequencePropClipboardData;
 	readonly propStatuses: PropStatuses;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 }):
 	| {type: 'valid'; target: PasteSequencePropEditTarget}
 	| Exclude<PasteSequencePropTarget, {type: 'valid'}> => {
@@ -154,10 +163,19 @@ const getPasteTargetForSelection = ({
 		return {type: 'incompatible'};
 	}
 
+	if (
+		payload.param.type === 'keyframed' &&
+		payload.param.keyframeSyntax === 'frame-callback' &&
+		(fieldKey !== 'volume' || !getTrackVolumeKeyframeRanges(track.sequence))
+	)
+		return {type: 'incompatible'};
 	const nodePath = track.nodePathInfo.sequenceSubscriptionKey;
-	const propStatus = Internals.getPropStatusesCtx(propStatuses, nodePath)?.[
-		fieldKey
-	];
+	const propStatus = getStudioSequencePropStatus(
+		propStatuses,
+		nodePath,
+		fieldKey,
+		getTrackVolumeKeyframeRanges(track.sequence),
+	);
 	if (!propStatus || propStatus.status === 'computed') {
 		return {type: 'uncopyable'};
 	}
@@ -197,7 +215,7 @@ export const getPasteSequencePropTarget = ({
 	readonly selectedItems: readonly TimelineSelection[];
 	readonly payload: SequencePropClipboardData;
 	readonly propStatuses: PropStatuses;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 }): PasteSequencePropTarget => {
 	if (selectedItems.length === 0) {
 		return {type: 'none'};

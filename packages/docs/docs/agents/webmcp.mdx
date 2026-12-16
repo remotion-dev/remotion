@@ -26,6 +26,7 @@ Agents can:
 - Set timeline zoom, playback rate, looping, volume and mute state
 - Inspect and resize Studio panels
 - See, select, add, move and remove guides
+- See, select, add and remove timeline markers
 - Install packages into the current project
 - Transcribe audio and video assets
 - Remove the background from video assets
@@ -549,7 +550,7 @@ Returns the timeline sequences mounted for the current composition, including th
   currentContent: CurrentContent | null;
   pendingTimingEdits: Array<{
     id: number;
-    operation: 'move' | 'trim-start' | 'trim-end' | 'slip-source';
+    operation: 'move' | 'move-marker' | 'resize-marker' | 'trim-start' | 'trim-end' | 'slip-source';
     nodes: Array<{
       absolutePath: string;
       nodePath: Array<string | number>;
@@ -612,7 +613,7 @@ An identifier for the pending request within the current Studio tab.
 
 ##### `operation`
 
-`move`, `trim-start`, `trim-end`, or `slip-source`.
+Clip edits report `move`, `trim-start`, `trim-end`, or `slip-source`. [Marker](#get_markers) edits report `move-marker` when moving a marker along the ruler and `resize-marker` when dragging a range edge.
 
 ##### `nodes`
 
@@ -1214,7 +1215,7 @@ Identifies the open canvas content. Server outputs report their path; local brow
 
 `currentFrame` follows the selected composition's playhead. Media assets and rendered outputs report their own preview frame from v4.0.541. A still image or a preview that is still loading returns `0`.
 
-Returns source-code context when exactly one supported timeline item is selected. `currentSelection` is `null` when there is no selection, multiple items are selected, a guide is selected or the source location cannot be resolved. `selectedSequence` identifies the owning sequence when a property, effect or keyframe is selected.
+Returns source-code context when exactly one supported timeline item is selected. For a keyframe or easing, this includes its timeline frame or frame range. For callback volume curves, it also includes the corresponding frame or range in the callback. `currentSelection` is `null` when there is no selection, multiple items are selected, a guide is selected or the source location cannot be resolved. `selectedSequence` identifies the owning sequence when a property, effect or keyframe is selected. It is `null` for a selected marker.
 
 ```ts title="Input"
 {
@@ -1228,6 +1229,7 @@ Returns source-code context when exactly one supported timeline item is selected
   currentSelection: string | null;
   selectionType:
     | 'guide'
+    | 'marker'
     | 'sequence'
     | 'sequence-prop'
     | 'sequence-all-effects'
@@ -1254,11 +1256,12 @@ Returns source-code context when exactly one supported timeline item is selected
 
 #### `selectedItems`<AvailableFrom v="4.0.543" />
 
-Lists every selected timeline item, including multi-selections. The field is available in regular, detached, read-only deployed and remotion.new. An empty array means nothing is selected. Match `sequenceId` against [`get_sequences`](#get_sequences) and `guideId` against [`get_guides`](#get_guides). If the owning sequence is unavailable, its ID is `null`.
+Lists every selected timeline item, including multi-selections. The field is available in regular, detached, read-only deployed and remotion.new. An empty array means nothing is selected. Match `sequenceId` against [`get_sequences`](#get_sequences), `guideId` against [`get_guides`](#get_guides) and, from v4.0.550, `markerId` against [`get_markers`](#get_markers). If the owning sequence or the marker is unavailable, its ID is `null`.
 
 ```ts
 type SelectedTimelineItem =
   | {type: 'guide'; guideId: string}
+  | {type: 'marker'; markerId: string | null}
   | {type: 'sequence' | 'sequence-all-effects'; sequenceId: string | null}
   | {type: 'sequence-prop'; sequenceId: string | null; fieldKey: string}
   | {type: 'sequence-effect'; sequenceId: string | null; effectIndex: number}
@@ -1269,6 +1272,7 @@ type SelectedTimelineItem =
       fieldKey: string | null;
       effectIndex: number | null;
       frame: number;
+      callbackFrame: number | null;
     }
   | {
       type: 'easing';
@@ -1277,11 +1281,13 @@ type SelectedTimelineItem =
       effectIndex: number | null;
       fromFrame: number;
       toFrame: number;
+      fromCallbackFrame: number | null;
+      toCallbackFrame: number | null;
       segmentIndex: number;
     };
 ```
 
-Keyframes and easing segments on a sequence property have a `null` `effectIndex`. Studio returns a `null` `fieldKey` when it cannot identify the property.
+Keyframes and easing segments on a sequence property have a `null` `effectIndex`. Studio returns a `null` `fieldKey` when it cannot identify the property. For callback volume curves, the callback frame fields identify the authored keyframe or easing for each selected occurrence. They are `null` when no callback frame is available.
 
 ### `get_guides`
 
@@ -1421,6 +1427,203 @@ If the guide is selected, selection moves to the next guide in the same orientat
   removed: true;
 }
 ```
+
+### `get_markers`<AvailableFrom v="4.0.550" />
+
+Returns the current composition’s [markers](/docs/marker), ordered by start frame. Additions and removals appear immediately. If an edit fails, the list reflects the rollback. Available in all four Studio modes. The list is empty when no composition is open.
+
+```ts title="Input"
+{
+}
+```
+
+```ts title="Output"
+{
+  currentContent: CurrentContent | null;
+  markers: Array<{
+    markerId: string;
+    from: number;
+    durationInFrames: number;
+    name: string | null;
+    children: string | null;
+    color: string;
+    stack: string | null;
+    selectable: boolean;
+    selected: boolean;
+  }>;
+}
+```
+
+#### `markers`
+
+Includes markers whose entire range falls outside the composition. The ruler shows the portion of each range that overlaps the composition.
+
+##### `markerId`
+
+The identifier to pass to `select_marker` and `remove_marker` once `selectable` is true. A newly added marker keeps its ID when it first appears on the ruler. A later remount can give it a new ID.
+
+##### `from`
+
+The marked frame in composition frames. For a marker inside a sequence, the start of that sequence is added.
+
+##### `durationInFrames`
+
+The number of frames the marker covers in its enclosing sequence.
+
+##### `name`
+
+The label of the marker, or `null` if it has none.
+
+##### `children`
+
+The text note shown in the marker tooltip, or `null` if it has none.
+
+##### `color`
+
+The CSS color of the marker.
+
+##### `stack`
+
+The stack trace captured where the `<Marker>` was created, or `null` when unavailable.
+
+##### `selectable`
+
+Whether the source of the marker is known. Only selectable markers can be selected or removed.
+
+##### `selected`
+
+Whether the marker is part of the current selection.
+
+### `select_marker`<AvailableFrom v="4.0.550" />
+
+Selects one marker from the current composition and shows it in the inspector. Replaces the current selection; `null` clears it. The playhead does not move. Available in regular, read-only deployed, and remotion.new when selection is enabled. A detached regular Studio cannot change selection. An unknown marker ID or a marker that is not `selectable` causes an error before the selection changes. Read [`get_selection`](#get_selection) or [`get_markers`](#get_markers) to inspect the result.
+
+```ts title="Input"
+{
+  markerId: string | null;
+}
+```
+
+```ts title="Output"
+{
+  currentContent: {
+    type: 'composition';
+    compositionId: string;
+  }
+  selectedMarkerId: string | null;
+}
+```
+
+### `add_marker`<AvailableFrom v="4.0.550" />
+
+Adds a [`<Marker>`](/docs/marker) to the source of the current composition using the same action as the Studio interface.
+
+Requires a composition with more than one frame and source editing in a connected interactive Studio or remotion.new. Unavailable when the preview server is detached or the Studio is deployed as read-only.
+
+```ts title="Input"
+{
+  from: number | null;
+  durationInFrames?: number;
+  name: string | null;
+  children?: string | null;
+  color: string | null;
+}
+```
+
+#### `from`
+
+Required. A non-negative integer below the composition's duration. `null` marks the current frame.
+
+#### `durationInFrames`
+
+A positive integer counting the frames to mark, including the start frame. Defaults to `1`.
+
+#### `name`
+
+Required. The marker name in the inspector. Pass `null` or an empty string for an unnamed marker.
+
+#### `children`
+
+The note to show in the tooltip, such as a review comment or a TODO. Omit it or pass `null` for an empty note.
+
+#### `color`
+
+Required. A CSS color. `null` uses the default color `#0b84f3`.
+
+```ts title="Output"
+{
+  currentContent: {
+    type: 'composition';
+    compositionId: string;
+  }
+  marker: {
+    from: number;
+    durationInFrames: number;
+    name: string | null;
+    children: string | null;
+    color: string;
+  }
+}
+```
+
+The output means that the marker was saved to source. [`get_markers`](#get_markers) includes it as soon as the edit begins. Studio selects it when its source is available and the same composition is still open.
+
+Invalid inputs cause an error before anything changes. If the marker cannot be added, the tool returns the reason as an error and Studio shows the same notification as for its own action.
+
+### `remove_marker`<AvailableFrom v="4.0.550" />
+
+Deletes the `<Marker>` element of a marker from the source using the same action as the Studio interface. The marker disappears immediately; a failed deletion restores it and returns its reason as an error. A removed marker also leaves the selection.
+
+A `<Marker>` element that is rendered multiple times, for example in a loop, is removed with all of its instances.
+
+Requires a composition to be open and source editing in a connected interactive Studio or remotion.new. Unavailable when the preview server is detached or the Studio is deployed as read-only.
+
+```ts title="Input"
+{
+  markerId: string;
+}
+```
+
+#### `markerId`
+
+Required. The ID of a `selectable` marker returned by `get_markers`.
+
+```ts title="Output"
+{
+  currentContent: {
+    type: 'composition';
+    compositionId: string;
+  }
+  removedMarkerIds: string[];
+}
+```
+
+#### `removedMarkerIds`
+
+The IDs of the removed markers. The output means that the deletion was saved to source.
+
+### `clear_markers`<AvailableFrom v="4.0.550" />
+
+Deletes every `<Marker>` element mounted in the current composition from the source in one edit. Undoing it restores all markers at once. Has the same requirements as `remove_marker`. Markers that are not `selectable` are kept.
+
+```ts title="Input"
+{
+}
+```
+
+```ts title="Output"
+{
+  currentContent: {
+    type: 'composition';
+    compositionId: string;
+  }
+  removedMarkerIds: string[];
+}
+```
+
+#### `removedMarkerIds`
+
+The IDs of the removed markers. An empty array means that there was nothing to remove.
 
 ### `play`
 
@@ -1634,6 +1837,8 @@ You can ask a browser agent:
 - "List the guides in the current composition."
 - "Hide the guides."
 - "Add a vertical guide at 640 pixels."
+- "Add a marker at the current frame with the note 'Fix typo'."
+- "Work through the markers in the timeline and remove each one once it is resolved."
 - "Mute the preview."
 - "Turn off looping for the audio asset preview."
 - "Transcribe the audio asset that is currently open."

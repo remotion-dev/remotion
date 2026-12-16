@@ -1,0 +1,85 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-captions-serialize-vtt.png
+title: serializeVtt()
+crumb: '@remotion/captions'
+---
+
+# serializeVtt()<AvailableFrom v="4.0.550" />
+
+Converts a two-dimensional array of [`Caption`](/docs/captions/caption) items into a string in the WebVTT format (`.vtt`) for use with an HTML `<track>` element.
+
+```tsx twoslash title="Example usage"
+import {serializeVtt, Caption} from '@remotion/captions';
+
+const captions: Caption[] = [
+  {
+    text: 'Welcome to the Example WebVTT File!',
+    startMs: 0,
+    endMs: 2500,
+    timestampMs: 1250,
+    confidence: 1,
+  },
+  {
+    text: 'This is a demonstration of WebVTT subtitles.',
+    startMs: 3000,
+    endMs: 6000,
+    timestampMs: 4500,
+    confidence: 1,
+  },
+];
+
+const lines = captions.map((caption) => [caption]);
+
+const serialized = serializeVtt({lines});
+
+/* serialized = `WEBVTT
+
+00:00:00.000 --> 00:00:02.500
+Welcome to the Example WebVTT File!
+
+00:00:03.000 --> 00:00:06.000
+This is a demonstration of WebVTT subtitles.
+`
+*/
+```
+
+## API
+
+### `lines`
+
+A two-dimensional array of [`Caption`](/docs/captions/caption) items.
+
+Each top-level item represents a subtitle cue in the WebVTT file.
+
+The second-level items represent the words in that cue.
+
+Words get concatenated together during serialization. No spaces are added between the words.
+
+If a word has `pageBreakAfter: true`, the current cue ends after it and the next word starts a new cue. Use a newline in `text` to create multiple visual lines within one cue.
+
+The start timestamp is determined from the `startMs` value of the first word in the cue.
+
+The end timestamp is determined from the `endMs` value of the last word in the cue.
+
+Arrays with no items are ignored.
+
+## Behavior
+
+- Output starts with the `WEBVTT` header. An empty file contains just `"WEBVTT\n\n"`. Each cue ends with a newline.
+- Cue text escapes `&`, `<`, and `>` as `&amp;`, `&lt;`, and `&gt;` so literal markup, character references, and `-->` arrows are preserved when read back with [`parseVtt()`](/docs/captions/parse-vtt) or an HTML `<track>` element.
+- Line endings in cue text are normalized to `\n` and written as `&#10;`. This preserves blank lines inside a cue and keeps leading and trailing line breaks.
+
+## Return value
+
+A string in the WebVTT format (`.vtt`).
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs bun serverlessFunctions clientSideRendering serverSideRendering player studio />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/captions/src/serialize-vtt.ts)
+- [`parseVtt()`](/docs/captions/parse-vtt)
+- [`serializeSrt()`](/docs/captions/serialize-srt)
+- [`@remotion/captions`](/docs/captions/api)

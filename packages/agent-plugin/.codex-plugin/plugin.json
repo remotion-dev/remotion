@@ -1,6 +1,6 @@
 {
 	"name": "remotion",
-	"version": "4.0.549",
+	"version": "4.0.550",
 	"description": "Remotion video creation skills — best practices, animations, audio, captions, 3D, and more for building programmatic videos with React.",
 	"author": {
 		"name": "Remotion",
@@ -22,7 +22,6 @@
 		"audio"
 	],
 	"skills": "./skills/",
-	"mcpServers": "./.mcp.json",
 	"interface": {
 		"displayName": "Remotion",
 		"shortDescription": "Make videos agentically",

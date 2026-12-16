@@ -148,7 +148,7 @@ export const Loop: React.FC<LoopProps> & {
 					durationInFrames={durationInFrames}
 					from={from}
 					name={name ?? '<Loop>'}
-					_remotionInternalDocumentationLink="https://www.remotion.dev/docs/loop"
+					documentationLink="https://www.remotion.dev/docs/loop"
 					_remotionInternalLoopDisplay={loopDisplay}
 					{...props}
 					showInTimeline={showInTimeline}

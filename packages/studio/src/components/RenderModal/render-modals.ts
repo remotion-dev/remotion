@@ -1,6 +1,6 @@
 import type React from 'react';
 import {
-	BORDER_BLACK,
+	DIVIDER_BORDER,
 	PRIMARY_BUTTON_BACKGROUND,
 	WHITE,
 } from '../../helpers/colors';
@@ -19,7 +19,7 @@ export const container: React.CSSProperties = {
 	flexDirection: 'row',
 	alignItems: 'center',
 	padding: '12px 16px',
-	borderBottom: BORDER_BLACK,
+	borderBottom: DIVIDER_BORDER,
 };
 
 export const optionsPanel: React.CSSProperties = {

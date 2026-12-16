@@ -384,6 +384,7 @@ export const captureOptimisticEffectMutation = (
 											}
 										: {
 												status: 'keyframed',
+												keyframeSyntax: 'expression',
 												interpolationFunction: param.interpolationFunction,
 												keyframes: param.keyframes,
 												easing: param.easing,

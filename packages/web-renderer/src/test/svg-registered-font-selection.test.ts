@@ -77,6 +77,16 @@ test('embeds only the font faces needed by SVG text', async () => {
 		weight: '700',
 	});
 
+	register({
+		fontData: new Uint8Array([4]).buffer,
+		unicodeRange: 'U+2026',
+		weight: '400',
+	});
+	register({
+		fontData: new Uint8Array([5]).buffer,
+		unicodeRange: 'U+3040-309F',
+		weight: '400',
+	});
 	const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
 	const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
 	text.style.fontFamily = family;
@@ -87,7 +97,7 @@ test('embeds only the font faces needed by SVG text', async () => {
 	document.body.appendChild(svg);
 
 	try {
-		const embedded = getEmbeddedFontStyleForSvg(svg);
+		const embedded = getEmbeddedFontStyleForSvg(svg, null);
 		expect(embedded).not.toBeNull();
 		const css = await embedded!.css;
 		expect(css).toContain('base64,AQ==');
@@ -99,6 +109,26 @@ test('embeds only the font faces needed by SVG text', async () => {
 		expect(css).toContain('font-feature-settings:"liga" 0');
 		expect(css).toContain('line-gap-override:10%');
 		expect(css).toContain('font-variant:small-caps');
+		const block = document.createElement('div');
+		block.style.cssText =
+			'writing-mode:vertical-rl;overflow:hidden;white-space:nowrap;height:32px';
+		block.style.fontFamily = family;
+		const run = document.createElement('span');
+		run.textContent = 'あいうえお';
+		block.appendChild(run);
+		document.body.appendChild(block);
+		try {
+			const clipped = await getEmbeddedFontStyleForSvg(svg, [block])!.css;
+			expect(clipped).toContain('base64,BQ==');
+			expect(clipped).not.toContain('base64,BA==');
+			block.style.textOverflow = 'ellipsis';
+			const truncated = await getEmbeddedFontStyleForSvg(svg, [block])!.css;
+			expect(truncated).toContain('base64,BQ==');
+			expect(truncated).toContain('base64,BA==');
+			expect(truncated).not.toContain('base64,AQ==');
+		} finally {
+			block.remove();
+		}
 	} finally {
 		svg.remove();
 		document.fonts.delete(face);
@@ -117,12 +147,12 @@ test('reuses the drawable while an SVG is unchanged', async () => {
 	document.body.appendChild(svg);
 
 	try {
-		const first = await turnSvgIntoDrawable(svg);
-		const second = await turnSvgIntoDrawable(svg);
+		const first = await turnSvgIntoDrawable(svg, null, null);
+		const second = await turnSvgIntoDrawable(svg, null, null);
 		expect(second).toBe(first);
 
 		rect.setAttribute('fill', 'blue');
-		const changed = await turnSvgIntoDrawable(svg);
+		const changed = await turnSvgIntoDrawable(svg, null, null);
 		expect(changed).not.toBe(first);
 	} finally {
 		svg.remove();
@@ -155,7 +185,7 @@ const withLifetimeCanvas = async <T>(
 	const canvas = new OffscreenCanvas(680, 100);
 	try {
 		const context = canvas.getContext('2d')!;
-		context.drawImage(await turnSvgIntoDrawable(svg), 0, 0);
+		context.drawImage(await turnSvgIntoDrawable(svg, null, null), 0, 0);
 		return await read(canvas, context);
 	} finally {
 		canvas.width = 0;
@@ -241,8 +271,8 @@ test('font-family snapshots follow removal, re-addition and the owning document 
 			);
 		};
 
-		const pending = turnSvgIntoDrawable(original.svg);
-		expect(turnSvgIntoDrawable(original.svg)).toBe(pending);
+		const pending = turnSvgIntoDrawable(original.svg, null, null);
+		expect(turnSvgIntoDrawable(original.svg, null, null)).toBe(pending);
 		await check('loaded', original.svg, fontPixels, textWidth(registered.svg));
 		document.fonts.delete(face);
 		await check(
@@ -371,13 +401,13 @@ test('serializes registered font bytes only when rebuilding an SVG drawable', as
 			return markup;
 		});
 	try {
-		const initial = await turnSvgIntoDrawable(svg);
+		const initial = await turnSvgIntoDrawable(svg, null, null);
 		expect(embeddedSerializations).toHaveLength(1);
-		expect(await turnSvgIntoDrawable(svg)).toBe(initial);
+		expect(await turnSvgIntoDrawable(svg, null, null)).toBe(initial);
 		expect(embeddedSerializations).toHaveLength(1);
 
 		svg.querySelector('text')!.textContent = 'Changed';
-		expect(await turnSvgIntoDrawable(svg)).not.toBe(initial);
+		expect(await turnSvgIntoDrawable(svg, null, null)).not.toBe(initial);
 		expect(embeddedSerializations).toHaveLength(2);
 	} finally {
 		spy.mockRestore();

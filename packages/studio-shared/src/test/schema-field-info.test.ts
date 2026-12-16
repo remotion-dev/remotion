@@ -101,6 +101,7 @@ const getBorderRadiusFields = (
 		| {status: 'computed'}
 		| {
 				status: 'keyframed';
+				keyframeSyntax: 'expression';
 				keyframeDisplayOffsetAdjustment: null;
 				interpolationFunction: 'interpolate';
 				keyframes: {frame: number; value: number}[];
@@ -492,6 +493,7 @@ test('getFieldsToShow selects one border radius representation', () => {
 		getBorderRadiusFields({
 			'style.borderRadius': {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [

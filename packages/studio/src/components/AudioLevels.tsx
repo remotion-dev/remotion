@@ -2,7 +2,7 @@ import React, {useContext, useEffect, useRef} from 'react';
 import {Internals} from 'remotion';
 import {
 	BACKGROUND,
-	BORDER_BLACK,
+	DIVIDER_BORDER,
 	FAIL_COLOR,
 	LIGHT_TEXT,
 	WARNING_COLOR,
@@ -166,7 +166,7 @@ const AudioLevelsInner: React.FC = () => {
 			style={{
 				width: AUDIO_LEVELS_PANEL_WIDTH,
 				boxSizing: 'border-box',
-				borderLeft: BORDER_BLACK,
+				borderLeft: DIVIDER_BORDER,
 				flexShrink: 0,
 				backgroundColor: BACKGROUND,
 				display: 'flex',

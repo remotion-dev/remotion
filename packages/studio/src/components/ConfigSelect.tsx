@@ -14,11 +14,6 @@ const controlWidth: React.CSSProperties = {
 	width: 180,
 };
 
-export const booleanOptions = [
-	{label: 'Enabled', value: true},
-	{label: 'Disabled', value: false},
-] as const;
-
 export const ConfigSelect = <T extends string | boolean>({
 	cliFlag,
 	defaultLabel,

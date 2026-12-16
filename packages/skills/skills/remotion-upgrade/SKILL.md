@@ -1,7 +1,7 @@
 ---
 name: remotion-upgrade
 description: Upgrade Remotion, and related packages
-version: 4.0.549
+version: 4.0.550
 ---
 
 # Upgrade Remotion

@@ -1146,6 +1146,7 @@ const getInterpolationKeyframes = (
 	videoConfigValues: VideoConfigIdentifierValues,
 ):
 	| {
+			keyframeSyntax: KeyframedPropStatus['keyframeSyntax'];
 			keyframes: PropKeyframes;
 			easing: PropEasing;
 			clamping: PropClamping;
@@ -1178,7 +1179,7 @@ const getInterpolationKeyframes = (
 			ast,
 			videoConfigValues,
 		);
-		if (!interpolation) {
+		if (!interpolation || interpolation.keyframeSyntax === 'frame-callback') {
 			return undefined;
 		}
 
@@ -1189,6 +1190,22 @@ const getInterpolationKeyframes = (
 				value: String(keyframe.value),
 			})),
 		};
+	}
+
+	let callbackParameter: string | null = null;
+	if (node.type === 'ArrowFunctionExpression') {
+		const [parameter] = node.params;
+		if (
+			node.async ||
+			node.params.length !== 1 ||
+			parameter.type !== 'Identifier' ||
+			node.body.type !== 'CallExpression'
+		) {
+			return undefined;
+		}
+
+		callbackParameter = parameter.name;
+		node = node.body;
 	}
 
 	if (node.type !== 'CallExpression') {
@@ -1222,11 +1239,21 @@ const getInterpolationKeyframes = (
 		return undefined;
 	}
 
-	const frameDisplayOffset = getCurrentFrameDisplayOffsetAdjustment({
-		node: frameArg as Expression,
-		ast,
-		videoConfigValues,
-	});
+	if (
+		callbackParameter !== null &&
+		(frameArg.type !== 'Identifier' || frameArg.name !== callbackParameter)
+	) {
+		return undefined;
+	}
+
+	const frameDisplayOffset =
+		callbackParameter === null
+			? getCurrentFrameDisplayOffsetAdjustment({
+					node: frameArg as Expression,
+					ast,
+					videoConfigValues,
+				})
+			: {hasEnclosingElement: false, adjustment: 0, playbackRateAdjustment: 1};
 	if (frameDisplayOffset === null) {
 		return undefined;
 	}
@@ -1280,6 +1307,8 @@ const getInterpolationKeyframes = (
 	}
 
 	return {
+		keyframeSyntax:
+			callbackParameter === null ? 'expression' : 'frame-callback',
 		interpolationFunction,
 		keyframes,
 		easing: metadata.easing,
@@ -1305,6 +1334,7 @@ export const getComputedStatus = (
 
 	return {
 		status: 'keyframed',
+		keyframeSyntax: interpolation.keyframeSyntax,
 		interpolationFunction: interpolation.interpolationFunction,
 		keyframeDisplayOffsetAdjustment:
 			interpolation.keyframeDisplayOffsetAdjustment,

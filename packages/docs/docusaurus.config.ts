@@ -1,5 +1,6 @@
 import type {PluginOptions as DocsPluginOptions} from '@docusaurus/plugin-content-docs';
 import type {Config} from '@docusaurus/types';
+import catalogDocs, {catalogRouteBasePath} from './plugins/catalog-docs.js';
 import elementSourceDependencies from './plugins/element-source-dependencies.js';
 import longContentHashes from './plugins/long-content-hashes.js';
 import remarkElementSource from './plugins/remark-element-source.js';
@@ -136,6 +137,7 @@ const config: Config = {
 					items: [
 						{to: '/elements/libraries', label: 'Elements'},
 						{to: '/effects', label: 'Effects'},
+						{to: '/luts', label: 'LUTs'},
 						{to: '/templates', label: 'Templates'},
 						{to: '/prompts', label: 'Prompts'},
 						{to: 'learn', label: 'Learn'},
@@ -291,68 +293,15 @@ const config: Config = {
 		elementSourceDependencies,
 		longContentHashes,
 		[
-			'@docusaurus/plugin-content-docs',
+			catalogDocs,
 			{
-				id: 'elements',
-				path: './elements',
-				routeBasePath: 'elements',
-				sidebarPath: './elements-sidebars.ts',
+				id: 'catalog',
+				path: '.',
+				routeBasePath: catalogRouteBasePath,
 				editUrl:
 					'https://github.com/remotion-dev/remotion/edit/main/packages/docs/',
 				showLastUpdateTime: showGitLastUpdate,
 				beforeDefaultRemarkPlugins: [[remarkElementSource, {elementRegistry}]],
-				remarkPlugins: [remarkExportRaw],
-			},
-		],
-		[
-			'@docusaurus/plugin-content-docs',
-			{
-				id: 'effects',
-				path: './effects',
-				routeBasePath: 'effects',
-				sidebarPath: './effects-sidebars.ts',
-				editUrl:
-					'https://github.com/remotion-dev/remotion/edit/main/packages/docs/',
-				showLastUpdateTime: showGitLastUpdate,
-				remarkPlugins: [remarkExportRaw],
-			},
-		],
-		[
-			'@docusaurus/plugin-content-docs',
-			{
-				id: 'transitions',
-				path: './transitions-catalog',
-				routeBasePath: 'transitions',
-				sidebarPath: './transitions-sidebars.ts',
-				editUrl:
-					'https://github.com/remotion-dev/remotion/edit/main/packages/docs/',
-				showLastUpdateTime: showGitLastUpdate,
-				remarkPlugins: [remarkExportRaw],
-			},
-		],
-		[
-			'@docusaurus/plugin-content-docs',
-			{
-				id: 'templates',
-				path: './templates-catalog',
-				routeBasePath: 'templates',
-				sidebarPath: './templates-sidebars.ts',
-				editUrl:
-					'https://github.com/remotion-dev/remotion/edit/main/packages/docs/',
-				showLastUpdateTime: showGitLastUpdate,
-				remarkPlugins: [remarkExportRaw],
-			},
-		],
-		[
-			'@docusaurus/plugin-content-docs',
-			{
-				id: 'sfx',
-				path: './sfx-catalog',
-				routeBasePath: 'sfx',
-				sidebarPath: './sfx-sidebars.ts',
-				editUrl:
-					'https://github.com/remotion-dev/remotion/edit/main/packages/docs/',
-				showLastUpdateTime: showGitLastUpdate,
 				remarkPlugins: [remarkExportRaw],
 			},
 		],

@@ -4,6 +4,7 @@ import {areSequenceNodePathInfosEqual} from '../../helpers/are-sequence-node-pat
 import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
 import {TimelineExpandedKeyframeRow} from './TimelineExpandedKeyframeRow';
 import {useExpandedTrackKeyframeRows} from './use-expanded-track-keyframe-rows';
+import {getTrackVolumeKeyframeRanges} from './volume-callback-keyframes';
 
 type TimelineExpandedTrackKeyframesProps = {
 	readonly sequence: TSequence;
@@ -45,6 +46,8 @@ const areTimelineExpandedTrackKeyframesPropsEqual = (
 	return (
 		first.keyframeDisplayOffset === second.keyframeDisplayOffset &&
 		first.keyframePlaybackRate === second.keyframePlaybackRate &&
+		getTrackVolumeKeyframeRanges(first.sequence) ===
+			getTrackVolumeKeyframeRanges(second.sequence) &&
 		first.sequence.controls?.schema === second.sequence.controls?.schema &&
 		first.sequence.controls?.runtimeValues ===
 			second.sequence.controls?.runtimeValues &&

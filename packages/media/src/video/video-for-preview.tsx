@@ -38,6 +38,7 @@ import {ProResDecoderNotEnabledError} from '../prores-error';
 import type {MediaRequestInit} from '../request-init';
 import {useCommonEffects} from '../use-common-effects';
 import {useMediaPlayerMuted} from '../use-media-player-muted';
+import {useValidateConstantMediaProps} from '../use-validate-constant-media-props';
 import type {
 	FallbackOffthreadVideoProps,
 	MaxCanvasSinkFrameSize,
@@ -1030,6 +1031,16 @@ export const VideoForPreview: React.FC<
 	const frame = useCurrentFrame();
 	const videoConfig = useVideoConfig();
 	const currentTime = frame / videoConfig.fps;
+	useValidateConstantMediaProps({
+		component: 'Video',
+		src: props.src,
+		props: {
+			playbackRate: props.playbackRate,
+			toneFrequency: props.toneFrequency,
+			preservePitch: props.preservePitch,
+			loopVolumeCurveBehavior: props.loopVolumeCurveBehavior,
+		},
+	});
 
 	const mediaTime = useMemo(
 		() =>

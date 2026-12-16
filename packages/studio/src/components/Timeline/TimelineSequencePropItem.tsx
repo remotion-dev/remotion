@@ -31,11 +31,14 @@ import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
+import {getCopyValueMenuItem} from './get-copy-value-menu-item';
 import {getSequencePropResetChanges} from './get-sequence-prop-reset-changes';
 import {
 	getKeyframeDisplayOffset,
 	getKeyframeSourceFrame,
 } from './get-timeline-keyframes';
+import {getPropValueAtFrame} from './get-timeline-prop-value';
+import {getCurrentFrame} from './imperative-state';
 import {saveSequencePropsWithResult} from './save-sequence-prop';
 import {isTimelineFieldStacked} from './timeline-field-row-layout';
 import {TimelineExpandArrowSpacer} from './TimelineExpandArrowButton';
@@ -49,6 +52,7 @@ import {
 import {TimelineKeyframedValue} from './TimelineKeyframedValue';
 import {TimelineLayerEyeSpacer} from './TimelineLayerEye';
 import {TimelineRowChrome} from './TimelineRowChrome';
+import {TimelineRowLayoutContext} from './TimelineRowLayoutContext';
 import {
 	TimelineFieldValue,
 	TimelineNonEditableStatus,
@@ -63,6 +67,10 @@ import {useClampSequenceTimingValue} from './use-clamp-sequence-timing-value';
 import {usePlaybackRatePreview} from './use-playback-rate-preview';
 import {useSequencePropPreview} from './use-sequence-prop-preview';
 import {useTimelinePropertySource} from './use-timeline-property-source';
+import {
+	getStudioSequencePropStatus,
+	type VolumeKeyframeRanges,
+} from './volume-callback-keyframes';
 
 const fieldRowBase: React.CSSProperties = {};
 
@@ -111,6 +119,22 @@ const isResettableStatus = ({
 
 	const effectiveCodeValue = status.codeValue ?? defaultValue;
 	return JSON.stringify(effectiveCodeValue) !== JSON.stringify(defaultValue);
+};
+
+const getSequenceFieldDefaultValue = ({
+	field,
+	defaultPremountInSeconds,
+	fps,
+}: {
+	readonly field: SchemaFieldInfo;
+	readonly defaultPremountInSeconds: number;
+	readonly fps: number | undefined;
+}): unknown => {
+	return field.key === 'premountFor' &&
+		field.fieldSchema.default === undefined &&
+		fps !== undefined
+		? Math.round(defaultPremountInSeconds * fps)
+		: field.fieldSchema.default;
 };
 
 const Value: React.FC<{
@@ -202,12 +226,11 @@ const Value: React.FC<{
 	const effectiveValue = Internals.getEffectiveVisualModeValue({
 		propStatus,
 		dragOverrideValue,
-		defaultValue:
-			field.key === 'premountFor' &&
-			field.fieldSchema.default === undefined &&
-			fps !== undefined
-				? Math.round(defaultPremountInSeconds * fps)
-				: field.fieldSchema.default,
+		defaultValue: getSequenceFieldDefaultValue({
+			field,
+			defaultPremountInSeconds,
+			fps,
+		}),
 		shouldResortToDefaultValueIfUndefined: true,
 	});
 
@@ -681,6 +704,7 @@ const TimelineComputedSequencePropValue: React.FC<{
 };
 
 export const TimelineSequencePropItem: React.FC<{
+	readonly volumeKeyframeRanges: VolumeKeyframeRanges | null;
 	readonly field: SchemaFieldInfo;
 	readonly validatedLocation: CodePosition;
 	readonly rowDepth: number;
@@ -692,6 +716,7 @@ export const TimelineSequencePropItem: React.FC<{
 	readonly keyframeControlsMode: TimelineKeyframeControlsMode;
 	readonly runtimeValueStore: RuntimeValueStore | null;
 }> = ({
+	volumeKeyframeRanges,
 	field,
 	validatedLocation,
 	rowDepth,
@@ -723,22 +748,31 @@ export const TimelineSequencePropItem: React.FC<{
 			previewServerConnected: previewServerState.type === 'connected',
 			property: field.key,
 		});
+	const {selectable: rowsSelectable} = useContext(TimelineRowLayoutContext);
 	const selection = useTimelineRowSelection(
-		nodePathInfo,
+		rowsSelectable ? nodePathInfo : null,
 		keyframeControlsMode === 'timeline' &&
 			field.typeName === 'transition-easing',
 	);
 	const containsSelection = useTimelineRowContainsSelection(nodePathInfo);
 	const transform3DMode = useContext(Transform3DModeContext);
-	const propStatusesForOverride = Internals.getPropStatusesCtx(
-		visualModePropStatuses,
-		nodePath,
+	const propStatus = useMemo(
+		() =>
+			getStudioSequencePropStatus(
+				visualModePropStatuses,
+				nodePath,
+				field.key,
+				volumeKeyframeRanges,
+			),
+		[visualModePropStatuses, nodePath, field.key, volumeKeyframeRanges],
 	);
-	const propStatus = propStatusesForOverride?.[field.key] ?? null;
 
 	const dragOverrideValue = useMemo(() => {
 		return (getDragOverrides(nodePath) ?? {})[field.key];
 	}, [getDragOverrides, nodePath, field.key]);
+	const defaultPremountInSeconds = useContext(Internals.DefaultPremountContext);
+	const video = Internals.useVideo();
+	const fps = nodePath.videoConfigValues?.fps ?? video?.fps;
 
 	const keyframable =
 		!(propStatus?.status === 'static' && propStatus.canKeyframe === false) &&
@@ -888,12 +922,28 @@ export const TimelineSequencePropItem: React.FC<{
 
 	const getContextMenuItems = useCallback((): ComboboxValue[] => {
 		if (selection.selectable) {
-			selection.onSelect({shiftKey: false, toggleKey: false});
+			selection.onSelect({mode: 'replace'});
 		}
 
 		return [
 			getCopyContextForAgentsMenuItem({
 				contextForAgents: getContextForAgents,
+			}),
+			getCopyValueMenuItem({
+				getValue: () =>
+					getPropValueAtFrame({
+						propStatus,
+						dragOverrideValue,
+						defaultValue: getSequenceFieldDefaultValue({
+							field,
+							defaultPremountInSeconds,
+							fps,
+						}),
+						runtimeValue: runtimeValueStore?.getSnapshot()[field.key],
+						displayFrame: getCurrentFrame(),
+						keyframeDisplayOffset,
+						keyframePlaybackRate,
+					}),
 			}),
 			{
 				type: 'divider',
@@ -912,7 +962,20 @@ export const TimelineSequencePropItem: React.FC<{
 				value: 'reset-sequence-field',
 			},
 		];
-	}, [canShowReset, getContextForAgents, onReset, selection]);
+	}, [
+		canShowReset,
+		defaultPremountInSeconds,
+		dragOverrideValue,
+		field,
+		fps,
+		getContextForAgents,
+		keyframeDisplayOffset,
+		keyframePlaybackRate,
+		onReset,
+		propStatus,
+		runtimeValueStore,
+		selection,
+	]);
 
 	if (propStatus === null) {
 		return null;

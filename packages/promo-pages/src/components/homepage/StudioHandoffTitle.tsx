@@ -21,7 +21,12 @@ export const StudioHandoffTitle: React.FC<{
 			return;
 		}
 
-		const labels = sectionLabelsRef?.current;
+		const highlights = creationModes.map(
+			(mode) =>
+				sectionLabelsRef?.current?.querySelector<HTMLElement>(
+					`[data-handoff-highlight="${mode}"]`,
+				) ?? null,
+		);
 		let previousLabelState = '';
 		const update = ({mode: text, opacity, offset}: StudioHandoffTitleState) => {
 			const content = `${text}.`;
@@ -31,12 +36,11 @@ export const StudioHandoffTitle: React.FC<{
 
 			const labelState = `${text}:${opacity}`;
 			if (labelState !== previousLabelState) {
-				for (const mode of creationModes) {
-					const strength = mode === text ? opacity * 100 : 0;
-					labels?.style.setProperty(
-						`--make-videos-${mode}-color`,
-						`color-mix(in srgb, var(--text-color) ${strength}%, var(--subtitle))`,
-					);
+				for (const [index, mode] of creationModes.entries()) {
+					const highlight = highlights[index];
+					if (highlight) {
+						highlight.style.opacity = String(mode === text ? opacity : 0);
+					}
 				}
 
 				previousLabelState = labelState;
@@ -50,8 +54,10 @@ export const StudioHandoffTitle: React.FC<{
 		update({mode: 'programmatically', opacity: 1, offset: 0});
 		return () => {
 			onFrameRef.current = null;
-			for (const mode of creationModes) {
-				labels?.style.removeProperty(`--make-videos-${mode}-color`);
+			for (const highlight of highlights) {
+				if (highlight) {
+					highlight.style.opacity = '0';
+				}
 			}
 		};
 	}, [onFrameRef, sectionLabelsRef]);
@@ -63,7 +69,11 @@ export const StudioHandoffTitle: React.FC<{
 				<span aria-hidden style={{gridArea: '1 / 1', visibility: 'hidden'}}>
 					programmatically.
 				</span>
-				<span ref={wordRef} style={{gridArea: '1 / 1'}}>
+				<span
+					ref={wordRef}
+					// Without its own layer, browsers repaint the word on every frame.
+					style={{gridArea: '1 / 1', willChange: 'transform, opacity'}}
+				>
 					programmatically.
 				</span>
 			</span>

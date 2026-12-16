@@ -10,6 +10,8 @@ export type TextDecorationStyle =
 
 export type TextDecoration = {
 	lines: TextDecorationLine[];
+	underlineOffset: number | null;
+	underlineThickness: number;
 	color: string;
 	thickness: number;
 	style: TextDecorationStyle;
@@ -78,10 +80,36 @@ export const parseTextDecoration = ({
 		return null;
 	}
 
+	const offset = style.getPropertyValue('text-underline-offset');
+	let underlineOffset =
+		lines.includes('underline') && offset && offset !== 'auto'
+			? resolveLengthPercentage({
+					percentageBasis: parseFloat(style.fontSize),
+					value: offset,
+				})
+			: null;
+	let underlineThickness = thickness;
+	if (
+		lines.includes('underline') &&
+		textDecorationStyle === 'solid' &&
+		style.getPropertyValue('text-underline-position') === 'auto' &&
+		textDecorationThickness !== 'from-font'
+	) {
+		// Chromium computes the gap before truncating automatic thickness to
+		// whole pixels. Explicit thickness is rounded before computing the gap.
+		const used =
+			textDecorationThickness === 'auto'
+				? Math.max(1, parseFloat(style.fontSize) / 10)
+				: Math.max(1, Math.round(thickness));
+		underlineThickness = Math.floor(used);
+		underlineOffset ??= Math.ceil(used / 2);
+	}
+
 	const textDecorationColor = style.getPropertyValue('text-decoration-color');
 
 	return {
 		lines,
+		underlineOffset,
 		color:
 			onlyBackgroundClipText ||
 			!textDecorationColor ||
@@ -91,6 +119,7 @@ export const parseTextDecoration = ({
 					: style.color
 				: textDecorationColor,
 		thickness,
+		underlineThickness,
 		style: textDecorationStyle,
 	};
 };
@@ -102,37 +131,41 @@ export const getTextDecorations = ({
 }: {
 	computedStyle: CSSStyleDeclaration;
 	onlyBackgroundClipText: boolean;
-	span: HTMLSpanElement;
+	span: Element;
 }) => {
-	const decorations: TextDecoration[] = [];
-	const spanDecoration = parseTextDecoration({
-		onlyBackgroundClipText,
-		style: computedStyle,
-	});
-
-	if (spanDecoration) {
-		decorations.push(spanDecoration);
-	}
-
-	let parent = span.parentElement;
-
-	while (parent) {
-		const parentDecoration = parseTextDecoration({
-			onlyBackgroundClipText,
-			style: getComputedStyle(parent),
-		});
-
-		if (parentDecoration) {
-			decorations.push(parentDecoration);
+	const before: TextDecoration[] = [];
+	const after: TextDecoration[] = [];
+	const collect = (style: CSSStyleDeclaration) => {
+		const decoration = parseTextDecoration({onlyBackgroundClipText, style});
+		if (!decoration) return;
+		if (decoration.underlineOffset === null) {
+			after.push(decoration);
+			return;
 		}
 
+		// Paint underlines beneath the glyphs, including negative offsets.
+		// Other lines on the same element keep their original positions and order.
+		before.push({
+			...decoration,
+			thickness: decoration.underlineThickness,
+			lines: ['underline'],
+		});
+		const remaining = decoration.lines.filter((line) => line !== 'underline');
+		if (remaining.length) after.push({...decoration, lines: remaining});
+	};
+
+	collect(computedStyle);
+	let parent = span.parentElement;
+	while (parent) {
+		collect(getComputedStyle(parent));
 		parent = parent.parentElement;
 	}
 
-	return decorations;
+	return {before, after};
 };
 
 const getTextDecorationY = ({
+	underlineOffset,
 	line,
 	measurements,
 	y,
@@ -140,6 +173,7 @@ const getTextDecorationY = ({
 	fontSizePx,
 }: {
 	line: TextDecorationLine;
+	underlineOffset: number | null;
 	measurements: TextMetrics;
 	y: number;
 	thickness: number;
@@ -156,6 +190,14 @@ const getTextDecorationY = ({
 	const actualAscent = measurements.actualBoundingBoxAscent || fontAscent;
 
 	if (line === 'underline') {
+		if (underlineOffset !== null) {
+			// Chrome rounds half pixels away from zero. CSS positions the top edge,
+			// while the canvas stroke is centered on its path.
+			const offset =
+				Math.sign(underlineOffset) * Math.round(Math.abs(underlineOffset));
+			return y + offset + thickness / 2;
+		}
+
 		return y + Math.max(thickness, fontDescent * 0.4);
 	}
 
@@ -293,12 +335,38 @@ export const drawTextDecoration = ({
 
 		for (const line of textDecoration.lines) {
 			const lineY = getTextDecorationY({
+				underlineOffset: textDecoration.underlineOffset,
 				line,
 				measurements,
 				y,
 				thickness: textDecoration.thickness,
 				fontSizePx,
 			});
+
+			if (
+				line === 'underline' &&
+				textDecoration.underlineOffset !== null &&
+				(textDecoration.style === 'solid' || textDecoration.style === 'double')
+			) {
+				contextToDraw.fillStyle = textDecoration.color;
+				contextToDraw.fillRect(
+					startX,
+					lineY - textDecoration.thickness / 2,
+					endX - startX,
+					textDecoration.thickness,
+				);
+				if (textDecoration.style === 'double') {
+					// Leave one CSS pixel between the two strokes.
+					contextToDraw.fillRect(
+						startX,
+						lineY + textDecoration.thickness / 2 + 1,
+						endX - startX,
+						textDecoration.thickness,
+					);
+				}
+
+				continue;
+			}
 
 			if (textDecoration.style === 'wavy') {
 				contextToDraw.setLineDash([]);
