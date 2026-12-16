@@ -1,0 +1,28 @@
+{
+	"$schema": "https://antigravity.google/schemas/v1/plugin.json",
+	"name": "remotion",
+	"displayName": "Remotion",
+	"version": "4.0.550",
+	"description": "Create and edit videos with Remotion and React. Animate text and charts, add audio and captions, preview compositions and render videos.",
+	"logo": "assets/icon.png",
+	"suggestedPrompts": [
+		"Create an animated chart with 5 bars",
+		"Make a promo video for a record store",
+		"Add captions to my video"
+	],
+	"author": {
+		"name": "Remotion",
+		"url": "https://remotion.dev"
+	},
+	"homepage": "https://www.remotion.dev/docs/agents/antigravity-plugin",
+	"repository": "https://github.com/remotion-dev/agent-plugin",
+	"license": "MIT",
+	"keywords": [
+		"remotion",
+		"video",
+		"react",
+		"animation",
+		"rendering",
+		"captions"
+	]
+}

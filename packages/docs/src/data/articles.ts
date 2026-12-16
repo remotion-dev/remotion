@@ -81,6 +81,15 @@ export const articles = [
 		slug: 'after-effects',
 	},
 	{
+		id: 'agents/antigravity-plugin',
+		title: 'Google Antigravity plugin',
+		relativePath: 'docs/agents/antigravity-plugin.mdx',
+		compId: 'articles-docs-agents-antigravity-plugin',
+		crumb: 'Agents',
+		noAi: false,
+		slug: 'agents/antigravity-plugin',
+	},
+	{
 		id: 'agents/claude-code-plugin',
 		title: 'Claude Code plugin',
 		relativePath: 'docs/agents/claude-code-plugin.mdx',

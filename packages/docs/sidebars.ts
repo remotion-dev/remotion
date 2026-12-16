@@ -1245,6 +1245,7 @@ const sidebars: SidebarsConfig = {
 						'agents/codex-plugin',
 						'agents/grok-build-plugin',
 						'agents/github-copilot-plugin',
+						'agents/antigravity-plugin',
 						'agents/kimi-code-plugin',
 						'agents/minimax-code-plugin',
 					],

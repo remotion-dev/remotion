@@ -197,8 +197,16 @@ const publishAgentPlugins = async () => {
 	await Promise.all([
 		publishBuiltAgentPlugin({
 			commitMessage: 'Update Agent Plugin',
-			filesToCopy: ['LICENSE', 'plugin.json', 'mcp.json', 'skills'],
-			manifestPaths: ['plugin.json'],
+			filesToCopy: [
+				'LICENSE',
+				'plugin.json',
+				'mcp.json',
+				'skills',
+				'.antigravity-plugin',
+				'assets/icon.png',
+				'mcp_config.json',
+			],
+			manifestPaths: ['plugin.json', '.antigravity-plugin/plugin.json'],
 			name: 'agent-plugin',
 			readme: 'README.cursor.md',
 			repoName: 'agent-plugin',
