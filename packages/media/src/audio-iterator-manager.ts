@@ -3,19 +3,17 @@ import {
 	InputDisposedError,
 	type InputAudioTrack,
 } from 'mediabunny';
-import type {LogLevel} from 'remotion';
-import {Internals, type ScheduleAudioNodeResult} from 'remotion';
+import {Internals} from 'remotion';
 import {
 	isAlreadyQueued,
 	makeAudioIterator,
 	type AudioIterator,
-	type PreparedAudioChunk,
 	type QueuedPeriod,
 } from './audio/audio-preview-iterator';
-import {getScheduledTime} from './audio/get-scheduled-time';
 import {pitchShiftAudioIterator} from './audio/pitch-shift';
 import {rampAudioIterator} from './audio/ramp-audio';
 import {
+	AUDIO_SCHEDULING_HORIZON_SECONDS,
 	processNext,
 	StaleWaiterError,
 	waitForTurn,
@@ -30,14 +28,6 @@ import type {MediaTiming} from './media-timing';
 import type {Nonce} from './nonce-manager';
 import type {SharedAudioContextForMediaPlayer} from './shared-audio-context-for-media-player';
 
-type ScheduleAudioNode = (
-	node: AudioBufferSourceNode,
-	mediaTimestamp: number,
-	originalUnloopedMediaTimestamp: number,
-	sourceOffsetInSeconds: number,
-	sourceDurationInSeconds: number,
-) => ScheduleAudioNodeResult;
-
 export const MINIMUM_AUDIO_BUFFERING_TIME_SECONDS = 0.1;
 
 export const hasEnoughAudioToStartPlayback = (bufferedDuration: number) => {
@@ -51,11 +41,7 @@ export type AudioIteratorAnchor = {
 	mediaStartInSeconds: number;
 };
 
-// Convert an unlooped composition time into the iterator's continuous media
-// timeline using the anchor established when the iterator was started. The
-// looping iterator emits timestamps that continue monotonically across loop
-// iterations, so both the scheduler (getTargetTime) and the seek dedup must
-// map times into this same frame via the identical formula.
+// Looping iterators have continuous timestamps, even after the source wraps.
 export const anchorToContinuousTime = ({
 	anchor,
 	unloopedTimeInSeconds,
@@ -73,6 +59,7 @@ export const anchorToContinuousTime = ({
 
 export const audioIteratorManager = ({
 	getTiming,
+	getCompositionTime,
 	audioTrack,
 	delayPlaybackHandleIfNotPremounting,
 	sharedAudioContext,
@@ -88,6 +75,7 @@ export const audioIteratorManager = ({
 	onError,
 }: {
 	getTiming: () => MediaTiming | null;
+	getCompositionTime: (unloopedTime: number) => number;
 	audioTrack: InputAudioTrack;
 	delayPlaybackHandleIfNotPremounting: () => DelayPlaybackIfNotPremounting;
 	sharedAudioContext: SharedAudioContextForMediaPlayer;
@@ -183,7 +171,7 @@ export const audioIteratorManager = ({
 		resolve: () => void;
 	}[] = [];
 
-	const notifyNodeScheduled = () => {
+	const notifyChunkScheduled = () => {
 		for (let i = pendingScheduleWaiters.length - 1; i >= 0; i--) {
 			const waiter = pendingScheduleWaiters[i];
 			waiter.remaining--;
@@ -194,7 +182,7 @@ export const audioIteratorManager = ({
 		}
 	};
 
-	const waitForNScheduledNodes = (n: number) => {
+	const waitForNScheduledChunks = (n: number) => {
 		if (n <= 0) {
 			return Promise.resolve();
 		}
@@ -204,7 +192,7 @@ export const audioIteratorManager = ({
 		});
 	};
 
-	const onAudioChunk = ({
+	const onAudioChunk = async ({
 		buffer,
 		iterator,
 	}: {
@@ -218,198 +206,42 @@ export const audioIteratorManager = ({
 		const startTime = getTiming() ? 0 : getStartTime();
 		const sequenceEndTime = getSequenceEndTimestamp();
 
-		// Skip chunks entirely outside the range
-		if (
-			buffer.timelineTimestamp + buffer.sourceDurationInSeconds <=
-			startTime
-		) {
-			return;
-		}
-
-		if (buffer.timelineTimestamp >= sequenceEndTime) {
-			return;
-		}
-
+		const rate = buffer.window?.playbackRate ?? 1;
+		const duration = buffer.sourceDurationInSeconds / rate;
 		const scheduledStart = Math.max(buffer.timelineTimestamp, startTime);
 		const scheduledEnd = Math.min(
-			buffer.timelineTimestamp + buffer.sourceDurationInSeconds,
+			buffer.timelineTimestamp + duration,
 			sequenceEndTime,
 		);
-		totalAudioScheduledInSeconds += Math.max(0, scheduledEnd - scheduledStart);
-
-		iterator.scheduleAudio({
+		if (scheduledEnd <= scheduledStart) return;
+		const scheduledDuration = scheduledEnd - scheduledStart;
+		totalAudioScheduledInSeconds += scheduledDuration;
+		const skip = (scheduledStart - buffer.timelineTimestamp) * rate;
+		await iterator.scheduleAudio({
 			buffer: buffer.buffer.buffer,
-			timestamp: buffer.timelineTimestamp,
-			originalUnloopedMediaTimestamp: buffer.buffer.timestamp,
-			sourceOffsetInSeconds: buffer.sourceOffsetInSeconds,
-			sourceDurationInSeconds: Math.min(
-				buffer.sourceDurationInSeconds,
-				sequenceEndTime - buffer.timelineTimestamp,
-			),
+			timestamp: scheduledStart,
+			sourceOffsetInSeconds: buffer.sourceOffsetInSeconds + skip,
+			sourceDurationInSeconds: scheduledDuration * rate,
+			window: buffer.window,
 		});
 
 		drawDebugOverlay();
 	};
 
-	const proceedScheduling = ({
-		iterator,
-		nonce,
-		getTargetTime,
-		playbackRate,
-		onScheduled,
-		onDestroyed,
-		onDone,
-		currentTime,
-		startFromSecond,
-		getAudioContextCurrentTimeMockedInTest,
-	}: {
-		iterator: AudioIterator;
-		nonce: Nonce;
-		getTargetTime: (
-			mediaTimestamp: number,
-			currentTime: number,
-		) => number | null;
-		playbackRate: number;
-		onScheduled: (
-			sourceDurationInSeconds: number,
-			timelineTimestamp: number,
-		) => void;
-		onDone: () => void;
-		onDestroyed: () => void;
-		currentTime: number;
-		startFromSecond: number;
-		getAudioContextCurrentTimeMockedInTest: () => number;
-	}) => {
-		waitForTurn({
-			getPriority: () => {
-				if (iterator.isDestroyed()) {
-					onDestroyed();
-					return null;
-				}
-
-				const guessedNextTimestamp = iterator.guessNextTimestamp();
-				const targetTime = getTargetTime(guessedNextTimestamp, currentTime);
-				if (targetTime === null) {
-					// Time will not be mounted
-					return null;
-				}
-
-				const scheduledTime = getScheduledTime({
-					mediaTimestamp: guessedNextTimestamp,
-					targetTime,
-					currentTime,
-					sequenceStartTime: getTiming() ? 0 : getStartTime(),
-				});
-
-				// Always finish the initial prebuffer, even for future or very slow clips.
-				// Bound further paused decoding by prepared media, not a future start time.
-				const preparedDuration = guessedNextTimestamp - startFromSecond;
-				if (getIsPlaying()) {
-					return scheduledTime - getAudioContextCurrentTimeMockedInTest();
-				}
-
-				return hasEnoughAudioToStartPlayback(preparedDuration)
-					? preparedDuration / playbackRate
-					: 0;
-			},
-			fn: () => iterator.getNextFn(),
-			onDone: (result, next) => {
-				if (iterator.isDestroyed()) {
-					next();
-					onDestroyed();
-					return;
-				}
-
-				// We schedule even if nonce.isStale(), because the iterator is still alive and the seek did not destroy the
-				// iterator. So the seek was non-destructive, and the schedule valid. The iterator already progressed, we cannot get it again.
-
-				if (!result.value) {
-					// media ended
-					next();
-					onDone();
-					return;
-				}
-
-				onScheduled(
-					result.value.sourceDurationInSeconds,
-					result.value.timelineTimestamp,
-				);
-				notifyNodeScheduled();
-
-				onAudioChunk({
-					buffer: result.value,
-					iterator,
-				});
-				proceedScheduling({
-					iterator,
-					nonce,
-					getTargetTime,
-					playbackRate,
-					onScheduled,
-					onDestroyed,
-					onDone,
-					currentTime,
-					startFromSecond,
-					getAudioContextCurrentTimeMockedInTest,
-				});
-				next();
-			},
-			onError: (e) => {
-				if (e instanceof InputDisposedError) {
-					// iterator was disposed by a newer startAudioIterator call
-					// this is expected during rapid seeking
-					onDestroyed();
-					return;
-				}
-
-				if (e instanceof StaleWaiterError) {
-					onDestroyed();
-					// iterator was stale before it got its turn
-					return;
-				}
-
-				// A non-destructive seek can stale the nonce while retaining this
-				// iterator. Only ignore errors when the iterator was replaced.
-				if (iterator.isDestroyed()) {
-					onDestroyed();
-					return;
-				}
-
-				iterator.destroy();
-				onDestroyed();
-				onError(e as Error);
-			},
-		});
-	};
-
 	const startAudioIterator = ({
-		nonce,
 		playbackRate,
+		localPlaybackRate,
 		startFromSecond,
 		unloopedStartFromSecond,
-		scheduleAudioNode,
-		getTargetTime,
-		logLevel,
 		loop,
-		unscheduleAudioNode,
-		getAudioContextCurrentTimeMockedInTest,
 	}: {
 		startFromSecond: number;
 		unloopedStartFromSecond: number;
-		nonce: Nonce;
 		playbackRate: number;
-		scheduleAudioNode: ScheduleAudioNode;
-		getTargetTime: (
-			mediaTimestamp: number,
-			currentTime: number,
-		) => number | null;
-		logLevel: LogLevel;
+		localPlaybackRate: number;
 		loop: boolean;
-		unscheduleAudioNode: (node: AudioBufferSourceNode) => boolean | void;
-		getAudioContextCurrentTimeMockedInTest: () => number;
 	}) => {
-		// Audio iterators only schedule forward. Studio's reverse playback must
-		// stay silent instead of producing negative AudioBufferSourceNode offsets.
+		// Audio iterators only schedule forward during Studio playback.
 		if (muted || playbackRate <= 0) {
 			return;
 		}
@@ -441,7 +273,11 @@ export const audioIteratorManager = ({
 
 		const maximumContinuousTimestamp = timing
 			? Infinity
-			: startFromSecond + getSequenceDurationInSeconds() * playbackRate;
+			: anchorToContinuousTime({
+					anchor: currentAnchor,
+					unloopedTimeInSeconds: getSequenceDurationInSeconds(),
+					playbackRate: localPlaybackRate,
+				});
 		const controller = new AbortController();
 		const openSource = (start: number) =>
 			loop
@@ -474,80 +310,103 @@ export const audioIteratorManager = ({
 					iterator: openSource(sourceStart),
 					toneFrequency: currentToneFrequency,
 				});
+		const getStartTimeInAudioContext = () =>
+			sharedAudioContext.audioSyncAnchor.value +
+			getCompositionTime(unloopedStartFromSecond);
 		const iterator = makeAudioIterator({
+			getStartTimeInAudioContext,
 			controller,
 			startFromSecond,
 			iterator: source,
-			unscheduleAudioNode,
-			scheduleChunk: (chunk: PreparedAudioChunk) => {
-				if (muted) return null;
-				const node = sharedAudioContext.audioContext.createBufferSource();
-				node.buffer = chunk.buffer;
-				node.playbackRate.value = playbackRate;
-				node.connect(gainNode);
-				const started = scheduleAudioNode(
-					node,
-					chunk.timestamp,
-					chunk.originalUnloopedMediaTimestamp,
-					chunk.sourceOffsetInSeconds,
-					chunk.sourceDurationInSeconds,
-				);
-				if (started.type === 'not-started') {
-					Internals.Log.verbose(
-						{logLevel, tag: 'audio-scheduling'},
-						'not started, disconnected: %s %s',
-						chunk.timestamp.toFixed(3),
-						chunk.buffer.duration.toFixed(3),
-					);
-					node.disconnect();
-					return null;
-				}
-
-				return node;
-			},
+			gainNode,
+			playbackRate,
+			subscribeToAudioPlayback: sharedAudioContext.subscribeToAudioPlayback,
+			onError,
 		});
 		audioIteratorsCreated++;
 		audioBufferIterator = iterator;
 		isPrebuffering = true;
 		updatePlaybackHold();
 
-		let bufferedUntil = startFromSecond;
 		const finishPrebuffering = () => {
-			if (audioBufferIterator !== iterator || !isPrebuffering) {
-				return;
-			}
-
+			if (audioBufferIterator !== iterator || !isPrebuffering) return;
 			isPrebuffering = false;
 			unblockCurrentDelayHandle();
 		};
 
-		proceedScheduling({
-			iterator,
-			nonce,
-			getTargetTime,
-			playbackRate,
-			onScheduled: (sourceDurationInSeconds, timelineTimestamp) => {
-				bufferedUntil = Math.max(
-					bufferedUntil,
-					timelineTimestamp + sourceDurationInSeconds,
-				);
-				const bufferedDuration = bufferedUntil - startFromSecond;
-				// Need to schedule a bit into the future to unblock the buffer state,
-				// otherwise we might be scheduling too late. This must be based on
-				// timeline coverage, not audible duration or chunk count: silence is
-				// already safe to play, and large PCM chunks can exceed the scheduling
-				// horizon before enough chunks are queued:
-				// https://github.com/remotion-dev/remotion/issues/9394
-				if (hasEnoughAudioToStartPlayback(bufferedDuration)) {
+		const scheduleNext = () => {
+			waitForTurn({
+				getPriority: () => {
+					if (iterator.isDestroyed()) return null;
+
+					if (getIsPlaying()) {
+						return (
+							getStartTimeInAudioContext() +
+							(iterator.guessNextTimestamp() - startFromSecond) / playbackRate -
+							sharedAudioContext.audioContext.currentTime
+						);
+					}
+
+					// Prebuffer future and slow clips even with a stationary clock.
+					const prepared = iterator.getBufferedDuration();
+					if (!hasEnoughAudioToStartPlayback(prepared)) return 0;
+					const ahead = prepared / playbackRate;
+					return ahead > AUDIO_SCHEDULING_HORIZON_SECONDS ? Infinity : ahead;
+				},
+				fn: async () => {
+					const result = await iterator.getNextFn();
+					if (result.value && !iterator.isDestroyed()) {
+						await onAudioChunk({buffer: result.value, iterator});
+					}
+
+					// Posting transfers ownership, but delivery is asynchronous.
+					// Confirm the initial queue before unblocking the Player.
+					if (
+						isPrebuffering &&
+						(result.done ||
+							hasEnoughAudioToStartPlayback(iterator.getBufferedDuration()))
+					) {
+						await iterator.waitForQueuedAudio();
+					}
+
+					return result.done;
+				},
+				onDone: (done, next) => {
+					if (iterator.isDestroyed() || done) {
+						finishPrebuffering();
+						next();
+						return;
+					}
+
+					// Count timeline coverage, including silence. A single PCM
+					// packet can span the whole horizon (issue #9394).
+					if (hasEnoughAudioToStartPlayback(iterator.getBufferedDuration())) {
+						finishPrebuffering();
+					}
+
+					notifyChunkScheduled();
+					scheduleNext();
+				},
+				onError: (error) => {
+					// Only a replaced iterator invalidates a pending read. A seek
+					// can change the nonce while retaining the same decoder.
+					if (
+						iterator.isDestroyed() ||
+						error instanceof InputDisposedError ||
+						error instanceof StaleWaiterError
+					) {
+						finishPrebuffering();
+						return;
+					}
+
+					iterator.destroy();
 					finishPrebuffering();
-				}
-			},
-			onDestroyed: finishPrebuffering,
-			onDone: finishPrebuffering,
-			currentTime: sharedAudioContext.audioContext.currentTime,
-			startFromSecond,
-			getAudioContextCurrentTimeMockedInTest,
-		});
+					onError(error as Error);
+				},
+			});
+		};
+
+		scheduleNext();
 	};
 
 	const seek = ({
@@ -556,35 +415,24 @@ export const audioIteratorManager = ({
 		nonce,
 		playbackRate,
 		localPlaybackRate,
-		scheduleAudioNode,
-		getTargetTime,
-		logLevel,
 		loop,
 		trimBefore,
 		trimAfter,
 		sequenceOffset,
 		sequenceDurationInFrames,
 		fps,
-		getAudioContextCurrentTimeMockedInTest,
 	}: {
 		newTime: number;
 		unloopedNewTime: number;
 		nonce: Nonce;
 		playbackRate: number;
 		localPlaybackRate: number;
-		scheduleAudioNode: ScheduleAudioNode;
-		getTargetTime: (
-			mediaTimestamp: number,
-			currentTime: number,
-		) => number | null;
-		logLevel: LogLevel;
 		loop: boolean;
 		trimBefore: number | undefined;
 		trimAfter: number | undefined;
 		sequenceOffset: number;
 		sequenceDurationInFrames: number;
 		fps: number;
-		getAudioContextCurrentTimeMockedInTest: () => number;
 	}) => {
 		if (nonce.isStale()) {
 			return;
@@ -621,7 +469,7 @@ export const audioIteratorManager = ({
 		}
 
 		if (audioBufferIterator && !audioBufferIterator.isDestroyed()) {
-			// When looping, queued nodes carry continuous timestamps that don't
+			// When looping, queued chunks carry continuous timestamps that don't
 			// wrap at loop boundaries. Map the new time into that continuous
 			// frame so it can be compared against the queued period.
 			const timeToCheck = getIteratorTime(
@@ -636,7 +484,7 @@ export const audioIteratorManager = ({
 			const anchorTolerance =
 				Internals.getAudioSyncAnchorTolerance(sharedAudioContext.audioContext) *
 				Math.abs(playbackRate);
-			// If there is a missing period, but we'd have no chance to schedule nodes,
+			// If there is a missing period, but we'd have no chance to schedule audio,
 			// then let's not bother. Let's just leave the gap.
 			const queuedPeriodMinusLatency: QueuedPeriod | null = queuedPeriod
 				? {
@@ -656,7 +504,6 @@ export const audioIteratorManager = ({
 
 			const currentIteratorTimestamp = audioBufferIterator.guessNextTimestamp();
 			const iteratorHasAdvancedThroughSilence =
-				loop &&
 				currentAnchor !== null &&
 				unloopedNewTime >= currentAnchor.unloopedStartInSeconds &&
 				currentIteratorTimestamp >= timeToCheck;
@@ -673,16 +520,11 @@ export const audioIteratorManager = ({
 		}
 
 		startAudioIterator({
-			nonce,
 			playbackRate,
+			localPlaybackRate,
 			startFromSecond: newTime,
 			unloopedStartFromSecond: unloopedNewTime,
-			scheduleAudioNode,
-			getTargetTime,
-			logLevel,
 			loop,
-			unscheduleAudioNode: sharedAudioContext.unscheduleAudioNode,
-			getAudioContextCurrentTimeMockedInTest,
 		});
 
 		// Not further scheduling, initial iterator is already running
@@ -702,6 +544,16 @@ export const audioIteratorManager = ({
 					getIteratorTime(newTime, unloopedTime, localPlaybackRate, loop),
 				)
 			) {
+				if (
+					!audioBufferIterator.isFinished() &&
+					!hasEnoughAudioToStartPlayback(
+						audioBufferIterator.getBufferedDuration(),
+					)
+				) {
+					isPrebuffering = true;
+					updatePlaybackHold();
+				}
+
 				processNext();
 				return true;
 			}
@@ -715,6 +567,7 @@ export const audioIteratorManager = ({
 		destroyIterator,
 		dispose: () => {
 			destroyIterator();
+			gainNode.disconnect();
 			releaseSink();
 		},
 		seek,
@@ -737,7 +590,7 @@ export const audioIteratorManager = ({
 		setToneFrequency: (newToneFrequency: number) => {
 			currentToneFrequency = newToneFrequency;
 		},
-		waitForNScheduledNodes,
+		waitForNScheduledChunks,
 	};
 };
 

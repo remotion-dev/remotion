@@ -259,6 +259,8 @@ export const usePlayback = ({
 			// A changed timebase can invalidate queued audio even at the same anchor.
 			sharedAudioContext.audioSyncAnchorEmitter.dispatch('changed');
 		}
+
+		sharedAudioContext?.setPlaybackReady(playing && !muted && !isBuffering());
 	}, [
 		compositionId,
 		fps,
@@ -266,6 +268,7 @@ export const usePlayback = ({
 		muted,
 		sharedAudioContext,
 		getCurrentFrame,
+		isBuffering,
 		jumpRevision,
 		playing,
 		seekRevisionAtRender,
@@ -303,7 +306,7 @@ export const usePlayback = ({
 					}
 
 					// play() resumes audio before the playing React commit. Compute
-					// the deadline from the live playhead before queued nodes start.
+					// the deadline from the live playhead while the context resumes.
 					return (
 						sharedAudioContext.audioContext.currentTime +
 						((outFrame ?? durationInFrames - 1) + 1 - getCurrentFrame()) /
@@ -604,6 +607,16 @@ export const usePlayback = ({
 				return;
 			}
 
+			// A same-frame seek or a short buffering hold can finish without
+			// a React commit, including while the native context is resuming.
+			if (
+				!muted &&
+				!audioContextFailed &&
+				anchorSeekRevision.current === (seek?.revision.current ?? null)
+			) {
+				sharedAudioContext?.setPlaybackReady(true);
+			}
+
 			if (isBackgroundedRef.current) {
 				reqAnimFrameCall = {
 					type: 'timeout',
@@ -617,6 +630,9 @@ export const usePlayback = ({
 		};
 
 		const unsubscribeSeek = seek?.subscribe(() => {
+			// A batched pause, seek and play can resume the AudioContext before
+			// React commits the new frame. Hold the stream until it is re-anchored.
+			sharedAudioContext?.setPlaybackReady(false);
 			clock.startedTime = performance.now();
 			clock.elapsedFramesAtLastAdvance = 0;
 			if (waitingSince !== null) {
@@ -625,12 +641,9 @@ export const usePlayback = ({
 		});
 
 		const unsubscribeBufferingStart = subscribeBuffering((state) => {
-			if (
-				state.buffering &&
-				waitingSince === null &&
-				!hasBeenStopped &&
-				isPlaying()
-			) {
+			if (!state.buffering || hasBeenStopped || !isPlaying()) return;
+			sharedAudioContext?.setPlaybackReady(false);
+			if (waitingSince === null) {
 				cancelQueuedFrame();
 				queueNextFrame();
 			}

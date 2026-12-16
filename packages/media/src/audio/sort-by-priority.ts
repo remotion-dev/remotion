@@ -12,6 +12,8 @@ export class StaleWaiterError extends Error {
 	}
 }
 
+export const AUDIO_SCHEDULING_HORIZON_SECONDS = 2;
+
 const waiters: Waiter[] = [];
 const running = new Set<Waiter>();
 let horizonTimer: ReturnType<typeof setTimeout> | null = null;
@@ -64,13 +66,19 @@ export const processNext = (): void => {
 			}
 		}
 
-		if (bestPriority > 2) {
+		// Paused clocks cannot move closer to the horizon. Playback and
+		// anchor changes explicitly wake these waiters.
+		if (bestPriority === Infinity) return;
+		if (bestPriority > AUDIO_SCHEDULING_HORIZON_SECONDS) {
 			// Wake when the closest waiter enters the scheduling horizon. Premounted
 			// content can stay frozen for longer than two seconds, so it may not get
 			// another frame update before becoming active.
 			horizonTimer = setTimeout(
 				processNext,
-				Math.max(1, Math.ceil((bestPriority - 2) * 1000)),
+				Math.max(
+					1,
+					Math.ceil((bestPriority - AUDIO_SCHEDULING_HORIZON_SECONDS) * 1000),
+				),
 			);
 			return;
 		}

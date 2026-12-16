@@ -16,7 +16,6 @@ test.each(['suspend-when-idle', 'keep-alive'] as const)(
 		let audioRunning = false;
 		let nextFrameId = 0;
 		const callbacks = new Map<number, FrameRequestCallback>();
-		const scheduledNodes = new Map<AudioBufferSourceNode, number>();
 		const states = new WeakMap<AudioContext, AudioContextState>();
 		vi.spyOn(performance, 'now').mockImplementation(() => now);
 		vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
@@ -37,22 +36,6 @@ test.each(['suspend-when-idle', 'keep-alive'] as const)(
 		vi.spyOn(AudioContext.prototype, 'getOutputTimestamp').mockImplementation(
 			() => ({contextTime: audioTime, performanceTime: now}),
 		);
-		vi.spyOn(AudioBufferSourceNode.prototype, 'start').mockImplementation(
-			function (this: AudioBufferSourceNode, when, offset, duration) {
-				scheduledNodes.set(
-					this,
-					Math.max(when ?? 0, audioTime) +
-						(duration ?? this.buffer!.duration - (offset ?? 0)) /
-							this.playbackRate.value,
-				);
-			},
-		);
-		vi.spyOn(AudioBufferSourceNode.prototype, 'stop').mockImplementation(
-			function (this: AudioBufferSourceNode, when) {
-				if (when === undefined) scheduledNodes.delete(this);
-				else scheduledNodes.set(this, when);
-			},
-		);
 		for (const [method, state] of [
 			['resume', 'running'],
 			['suspend', 'suspended'],
@@ -70,13 +53,6 @@ test.each(['suspend-when-idle', 'keep-alive'] as const)(
 		const advance = (milliseconds: number) => {
 			now += milliseconds;
 			if (audioRunning) audioTime += milliseconds / 1000;
-			for (const [node, endTime] of scheduledNodes) {
-				if (endTime <= audioTime) {
-					scheduledNodes.delete(node);
-					node.dispatchEvent(new Event('ended'));
-				}
-			}
-
 			const pending = [...callbacks.values()];
 			callbacks.clear();
 			flushSync(() => {

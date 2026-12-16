@@ -46,25 +46,7 @@ type AudioTagOptions = {
 const EMPTY_AUDIO =
 	'data:audio/mp3;base64,/+MYxAAJcAV8AAgAABn//////+/gQ5BAMA+D4Pg+BAQBAEAwD4Pg+D4EBAEAQDAPg++hYBH///hUFQVBUFREDQNHmf///////+MYxBUGkAGIMAAAAP/29Xt6lUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxDUAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
 
-export type ScheduleAudioNodeResult =
-	| {
-			type: 'started';
-			scheduledTime: number;
-	  }
-	| {
-			type: 'not-started';
-			reason: string;
-	  };
-
-export type ScheduleAudioNodeOptions = {
-	readonly node: AudioBufferSourceNode;
-	readonly mediaTimestamp: number;
-	readonly sourceOffset: number;
-	readonly scheduledTime: number;
-	readonly originalUnloopedMediaTimestamp: number;
-	readonly duration: number;
-	readonly offset: number;
-};
+type AudioPlaybackListener = (playing: boolean) => void;
 
 export type AudioSyncAnchorEvent = 'changed';
 
@@ -83,18 +65,16 @@ type SharedAudioContextValue = {
 	gainNode: GainNode | null;
 	audioSyncAnchor: {value: number};
 	audioSyncAnchorEmitter: AudioSyncAnchorEmitter;
-	scheduleAudioNode: (
-		options: ScheduleAudioNodeOptions,
-	) => ScheduleAudioNodeResult;
+	subscribeToAudioPlayback: (listener: AudioPlaybackListener) => () => void;
 	resume: () => Promise<void>;
 	resumeAsAutoPlay: () => Promise<void>;
+	setPlaybackReady: (ready: boolean) => void;
 	setPlaybackEnd: (
 		time: number | null,
 		getEndOnResume: () => number | null,
 	) => void;
 	suspend: () => Promise<void>;
 	getIsResumingAudioContext: () => Promise<AudioContextResumeResult> | null;
-	unscheduleAudioNode: (node: AudioBufferSourceNode) => boolean;
 	audioContextMode: AudioContextMode;
 };
 
@@ -153,34 +133,10 @@ export const SharedAudioContext = createContext<SharedAudioContextValue | null>(
 export const SharedAudioTagsContext =
 	createContext<SharedAudioTagsContextValue | null>(null);
 
-type NodeToResume = {
-	scheduledTime: number;
-	offset: number;
-	duration: number;
-};
-
 type AudioContextResumeAttempt = {
 	abortController: AbortController;
 	id: number;
 	promise: Promise<AudioContextResumeResult>;
-};
-
-const shouldSaveForLater = (
-	state: Exclude<RemotionAudioContextState, 'closed'>,
-) => {
-	if (
-		state === 'suspended' ||
-		state === 'running-to-suspended' ||
-		state === 'interrupted'
-	) {
-		return true;
-	}
-
-	if (state === 'running' || state === 'suspended-to-running') {
-		return false;
-	}
-
-	throw new Error(`Unexpected audio context state: ${state satisfies never}`);
 };
 
 export const SharedAudioContextProvider: React.FC<{
@@ -239,130 +195,29 @@ export const SharedAudioContextProvider: React.FC<{
 		};
 	}, []);
 
-	const prevEndTimes = useRef<{
-		scheduledEndTime: number | null;
-		mediaEndTime: number | null;
-	}>({scheduledEndTime: null, mediaEndTime: null});
-
-	const nodesToResume = useRef<Map<AudioBufferSourceNode, NodeToResume>>(
-		new Map(),
-	);
-
-	const unscheduleAudioNode = useCallback((node: AudioBufferSourceNode) => {
-		return nodesToResume.current.delete(node);
+	const playbackReady = useRef(false);
+	const playbackListeners = useRef(new Set<AudioPlaybackListener>());
+	const setPlaybackReady = useCallback((ready: boolean) => {
+		if (playbackReady.current === ready) return;
+		playbackReady.current = ready;
+		if (audioContextIsPlayingEventually.current) {
+			playbackListeners.current.forEach((listener) => listener(ready));
+		}
 	}, []);
 
-	const scheduleAudioNode = useMemo(() => {
-		return ({
-			node,
-			mediaTimestamp,
-			sourceOffset,
-			scheduledTime,
-			duration,
-			offset,
-			originalUnloopedMediaTimestamp,
-		}: ScheduleAudioNodeOptions): ScheduleAudioNodeResult => {
-			if (!ctxAndGain) {
-				throw new Error('Audio context not found');
-			}
-
-			const currentState = ctxAndGain.getState();
-
-			if (currentState === 'closed') {
-				return {
-					type: 'not-started',
-					reason: 'audio context is closed',
-				};
-			}
-
-			// In keep-alive mode, the native context stays
-			// `running` while silenced, so the state alone does not reveal that playback
-			// is paused. Queue the node like the suspend path does, otherwise it
-			// would start right away at a stale position and become audible when
-			// the gain ramps back up.
-			const saveForLater =
-				shouldSaveForLater(currentState) ||
-				(audioContextMode === 'keep-alive' &&
-					audioContextIsPlayingEventually.current !== ctxAndGain.audioContext);
-
-			if (duration > 0) {
-				if (saveForLater) {
-					nodesToResume.current.set(node, {
-						scheduledTime,
-						offset,
-						duration,
-					});
-				} else {
-					node.start(scheduledTime, offset);
-					node.stop(scheduledTime + duration / node.playbackRate.value);
-				}
-			}
-
-			const scheduledEndTime =
-				scheduledTime + duration / node.playbackRate.value;
-
-			const mediaTime = mediaTimestamp + offset - sourceOffset;
-
-			const mediaEndTime = mediaTime + duration;
-
-			const latency =
-				ctxAndGain.audioContext.baseLatency +
-				ctxAndGain.audioContext.outputLatency;
-			const timeDiff = scheduledTime - ctxAndGain.audioContext.currentTime;
-			const prev = prevEndTimes.current;
-			const scheduledMismatch =
-				prev.scheduledEndTime !== null &&
-				Math.abs(scheduledTime - prev.scheduledEndTime) > 0.001;
-			const mediaMismatch =
-				prev.mediaEndTime !== null &&
-				Math.abs(mediaTime - prev.mediaEndTime) > 0.001;
-
-			Log.verbose(
-				{logLevel, tag: 'audio-scheduling'},
-				'scheduled %c%s%c %s %c%s%c %s %c%s%c %s %s %s %s %s',
-				scheduledMismatch ? 'color: red; font-weight: bold' : '',
-				scheduledTime.toFixed(4),
-				'',
-				scheduledEndTime.toFixed(4),
-				mediaMismatch ? 'color: red; font-weight: bold' : '',
-				mediaTime.toFixed(4),
-				'',
-				mediaEndTime.toFixed(4),
-				duration < 0
-					? 'color: red; font-weight: bold'
-					: timeDiff < 0
-						? 'color: red; font-weight: bold'
-						: 'color: blue; font-weight: bold',
-				duration < 0
-					? 'missed ' + Math.abs(offset).toFixed(2) + 's'
-					: Math.abs(timeDiff).toFixed(2) +
-							(timeDiff < 0 ? ' delay' : ' ahead'),
-				'',
-				'current=' + ctxAndGain.audioContext.currentTime.toFixed(4),
-				'offset=' + offset.toFixed(4),
-				'latency=' + latency.toFixed(4),
-				'state=' + ctxAndGain.audioContext.state,
-				originalUnloopedMediaTimestamp !== mediaTime
-					? 'original_ts=' + originalUnloopedMediaTimestamp.toFixed(4)
-					: '',
-				'action=' + (saveForLater ? 'schedule' : 'start'),
-				'',
+	const subscribeToAudioPlayback = useCallback(
+		(listener: AudioPlaybackListener) => {
+			listener(
+				playbackReady.current &&
+					audioContextIsPlayingEventually.current === ctxAndGain?.audioContext,
 			);
-
-			prev.scheduledEndTime = scheduledEndTime;
-			prev.mediaEndTime = mediaEndTime;
-
-			return duration > 0
-				? {
-						type: 'started',
-						scheduledTime,
-					}
-				: {
-						type: 'not-started',
-						reason: 'missed ' + Math.abs(offset).toFixed(2) + 's',
-					};
-		};
-	}, [ctxAndGain, audioContextMode, logLevel]);
+			playbackListeners.current.add(listener);
+			return () => {
+				playbackListeners.current.delete(listener);
+			};
+		},
+		[ctxAndGain],
+	);
 
 	const playbackEnd = useRef<number | null>(null);
 	const playbackEndOnResume = useRef<(() => number | null) | null>(null);
@@ -427,19 +282,11 @@ export const SharedAudioContextProvider: React.FC<{
 		fadeStartedAt.current = ctxAndGain.audioContext.currentTime;
 		applyPlaybackGain();
 
-		const now = ctxAndGain.audioContext.currentTime;
-		nodesToResume.current.forEach((r, node) => {
-			const playbackRate = node.playbackRate.value;
-			const late = Math.max(0, now - r.scheduledTime);
-			const remaining = r.duration - late * playbackRate;
-			if (remaining <= 0) {
-				return;
-			}
-
-			node.start(r.scheduledTime + late, r.offset + late * playbackRate);
-			node.stop(r.scheduledTime + r.duration / playbackRate);
-		});
-		nodesToResume.current.clear();
+		// resume() must run in the user gesture. A keep-alive context may
+		// already be running with the anchor from before the pause.
+		if (playbackReady.current) {
+			playbackListeners.current.forEach((listener) => listener(true));
+		}
 
 		if (
 			audioContextMode === 'keep-alive' &&
@@ -511,12 +358,13 @@ export const SharedAudioContextProvider: React.FC<{
 		}
 
 		audioContextIsPlayingEventually.current = null;
+		if (playbackReady.current) {
+			playbackListeners.current.forEach((listener) => listener(false));
+		}
 
 		if (audioContextMode === 'keep-alive') {
 			// Silence through the gain instead of suspending, so the context
-			// clock keeps running and the next resume() is instant. Audio that
-			// is already scheduled plays out silently; resume() ramps the gain
-			// back up.
+			// clock keeps running and the next resume() is instant.
 			ctxAndGain.gainNode.gain.cancelScheduledValues(
 				ctxAndGain.audioContext.currentTime,
 			);
@@ -596,13 +444,13 @@ export const SharedAudioContextProvider: React.FC<{
 			gainNode: ctxAndGain?.gainNode ?? null,
 			audioSyncAnchor,
 			audioSyncAnchorEmitter,
-			scheduleAudioNode,
+			subscribeToAudioPlayback,
 			resume,
 			resumeAsAutoPlay,
+			setPlaybackReady,
 			setPlaybackEnd,
 			suspend,
 			getIsResumingAudioContext,
-			unscheduleAudioNode,
 			audioContextMode,
 		};
 	}, [
@@ -611,18 +459,17 @@ export const SharedAudioContextProvider: React.FC<{
 		ctxAndGain,
 		audioSyncAnchor,
 		audioSyncAnchorEmitter,
-		scheduleAudioNode,
+		subscribeToAudioPlayback,
 		resume,
 		resumeAsAutoPlay,
+		setPlaybackReady,
 		setPlaybackEnd,
 		suspend,
 		getIsResumingAudioContext,
-		unscheduleAudioNode,
 		audioContextMode,
 	]);
 
 	useIsomorphicLayoutEffect(() => {
-		const queuedNodes = nodesToResume.current;
 		// Autoplay may request playback before the context commits. A replacement
 		// context must also resume when the Player is already playing.
 		if (playbackRequested.current) {
@@ -631,7 +478,6 @@ export const SharedAudioContextProvider: React.FC<{
 
 		return () => {
 			isResuming.current?.abortController.abort();
-			queuedNodes.clear();
 		};
 	}, [resume]);
 

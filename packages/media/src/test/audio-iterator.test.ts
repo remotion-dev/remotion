@@ -1,6 +1,5 @@
 import {ALL_FORMATS, Input, UrlSource} from 'mediabunny';
-import type {ScheduleAudioNodeResult} from 'remotion';
-import {expect, test} from 'vitest';
+import {expect, onTestFinished, test, vi} from 'vitest';
 import {
 	anchorToContinuousTime,
 	audioIteratorManager,
@@ -45,18 +44,14 @@ const prepare = async (options?: {
 		current: 0,
 	};
 
-	const scheduleSharedAudioNode = (): ScheduleAudioNodeResult => {
-		return {
-			type: 'started',
-			scheduledTime: 0,
-		};
-	};
-
-	const unscheduleAudioNode = () => {};
+	vi.spyOn(audioContext, 'currentTime', 'get').mockImplementation(
+		() => audioContextCurrentTime.current,
+	);
 	const audioSyncAnchor = {value: 0};
 	let playbackUnblocks = 0;
 
 	const manager = audioIteratorManager({
+		getCompositionTime: (time) => (time * localPlaybackRate) / playbackRate,
 		getTiming: () => null,
 		getIsPlaying: () => true,
 		audioTrack,
@@ -70,8 +65,7 @@ const prepare = async (options?: {
 			audioContext,
 			gainNode: audioContext.createGain(),
 			audioSyncAnchor,
-			scheduleAudioNode: scheduleSharedAudioNode,
-			unscheduleAudioNode,
+			subscribeToAudioPlayback: () => () => {},
 		},
 		getMediaEndTimestamp: () => mediaEndTimestamp,
 		getSequenceEndTimestamp: () => sequenceEndTimestamp,
@@ -88,29 +82,11 @@ const prepare = async (options?: {
 
 	const scheduledChunks: number[] = [];
 	const scheduledStartOffsets: number[] = [];
-	const waiters: {count: number; resolve: () => void}[] = [];
-
-	const scheduleAudioNode = (
-		_node: AudioBufferSourceNode,
-		mediaTimestamp: number,
-		_originalUnloopedMediaTimestamp: number,
-		sourceOffsetInSeconds: number,
-		_sourceDurationInSeconds: number,
-	): ScheduleAudioNodeResult => {
-		scheduledChunks.push(mediaTimestamp);
-		scheduledStartOffsets.push(sourceOffsetInSeconds);
-		for (let i = waiters.length - 1; i >= 0; i--) {
-			if (scheduledChunks.length >= waiters[i].count) {
-				waiters[i].resolve();
-				waiters.splice(i, 1);
-			}
-		}
-
-		return {
-			type: 'started',
-			scheduledTime: mediaTimestamp,
-		};
-	};
+	onTestFinished(async () => {
+		manager.dispose();
+		await audioContext.close();
+		input.dispose();
+	});
 
 	const seek = ({
 		time,
@@ -122,21 +98,26 @@ const prepare = async (options?: {
 		manager.seek({
 			newTime: time,
 			unloopedNewTime: unloopedTime,
-			scheduleAudioNode,
 			nonce: makeNonceManager().createAsyncOperation(),
 			playbackRate,
 			localPlaybackRate,
-			getTargetTime: (mediaTimestamp: number) => mediaTimestamp,
-			logLevel: 'info',
 			loop,
 			trimBefore: undefined,
 			trimAfter: undefined,
 			sequenceOffset: 0,
 			sequenceDurationInFrames: 10,
 			fps,
-			getAudioContextCurrentTimeMockedInTest: () =>
-				audioContextCurrentTime.current,
 		});
+
+		const iterator = manager.getAudioBufferIterator();
+		if (iterator && !vi.isMockFunction(iterator.scheduleAudio)) {
+			const schedule = iterator.scheduleAudio;
+			vi.spyOn(iterator, 'scheduleAudio').mockImplementation(async (chunk) => {
+				await schedule(chunk);
+				scheduledChunks.push(chunk.timestamp);
+				scheduledStartOffsets.push(chunk.sourceOffsetInSeconds);
+			});
+		}
 	};
 
 	return {
@@ -184,7 +165,7 @@ test('PCM chunks unblock playback based on duration before six chunks or EOF', a
 	});
 
 	seek({time: 0});
-	await manager.waitForNScheduledNodes(3);
+	await manager.waitForNScheduledChunks(3);
 
 	expect(scheduledChunks).toEqual([
 		0, 0.046439909297052155, 0.09287981859410431,
@@ -210,7 +191,7 @@ test('silence before the next loop pass counts toward startup buffering', async 
 
 	audioContextCurrentTime.current = 8;
 	seek({time: 8});
-	await manager.waitForNScheduledNodes(1);
+	await manager.waitForNScheduledChunks(1);
 
 	expect(scheduledChunks[0]).toBeCloseTo(10);
 	expect(getPlaybackUnblocks()).toBe(1);
@@ -229,7 +210,7 @@ test('media player should work', async () => {
 		time: 9.96,
 	});
 
-	await manager.waitForNScheduledNodes(3);
+	await manager.waitForNScheduledChunks(3);
 	expect(scheduledChunks).toEqual([9.96, 9.962666666666667, 9.984]);
 
 	scheduledChunks.length = 0;
@@ -237,7 +218,7 @@ test('media player should work', async () => {
 		time: 0,
 	});
 
-	await manager.waitForNScheduledNodes(3);
+	await manager.waitForNScheduledChunks(3);
 
 	expect(scheduledChunks).toEqual([
 		0, 0.021333333333333333, 0.042666666666666665,
@@ -248,7 +229,7 @@ test('media player should work', async () => {
 		time: 0.04,
 	});
 
-	await manager.waitForNScheduledNodes(2);
+	await manager.waitForNScheduledChunks(2);
 
 	manager.destroyIterator();
 
@@ -267,12 +248,12 @@ test('should not create too many iterators when the audio ends', async () => {
 	seek({
 		time: 9.97,
 	});
-	await manager.waitForNScheduledNodes(0);
+	await manager.waitForNScheduledChunks(0);
 
 	seek({
 		time: 9.98,
 	});
-	await manager.waitForNScheduledNodes(2);
+	await manager.waitForNScheduledChunks(2);
 
 	const created = manager.getAudioIteratorsCreated();
 	expect(created).toBe(1);
@@ -288,12 +269,12 @@ test('should not create too many iterators when the audio ends (variant)', async
 	seek({
 		time: 9.97,
 	});
-	await manager.waitForNScheduledNodes(2);
+	await manager.waitForNScheduledChunks(2);
 
 	seek({
 		time: 9.98,
 	});
-	await manager.waitForNScheduledNodes(0);
+	await manager.waitForNScheduledChunks(0);
 
 	const created = manager.getAudioIteratorsCreated();
 	expect(created).toBe(1);
@@ -308,7 +289,7 @@ test('should create more iterators when seeking ', async () => {
 	seek({
 		time: 0,
 	});
-	await manager.waitForNScheduledNodes(6);
+	await manager.waitForNScheduledChunks(6);
 	expect(scheduledChunks).toEqual([
 		0, 0.021333333333333333, 0.042666666666666665, 0.064, 0.08533333333333333,
 		0.10666666666666667,
@@ -318,7 +299,7 @@ test('should create more iterators when seeking ', async () => {
 	seek({
 		time: 2,
 	});
-	await manager.waitForNScheduledNodes(6);
+	await manager.waitForNScheduledChunks(6);
 
 	const created = manager.getAudioIteratorsCreated();
 	expect(created).toBe(2);
@@ -360,7 +341,7 @@ test('should not schedule duplicate chunks with playbackRate=0.5', async () => {
 		seek({
 			time: mediaTime,
 		});
-		await manager.waitForNScheduledNodes(1);
+		await manager.waitForNScheduledChunks(1);
 	}
 
 	const uniqueChunks = [...new Set(scheduledChunks)];
@@ -380,7 +361,7 @@ test('looping keeps continuous timestamps and reuses the iterator after a wrappe
 	);
 
 	seek({time: 0.08, unloopedTime: 0.08});
-	await manager.waitForNScheduledNodes(8);
+	await manager.waitForNScheduledChunks(8);
 
 	expect(scheduledChunks.length).toBeGreaterThanOrEqual(8);
 	for (let i = 1; i < scheduledChunks.length; i++) {
@@ -415,7 +396,7 @@ test('should not decode + schedule audio chunks beyond the end time', async () =
 			sequenceEndTimestamp: endTime,
 		});
 
-	const prom = manager.waitForNScheduledNodes(23);
+	const prom = manager.waitForNScheduledChunks(23);
 
 	// Simulate playback frame by frame, seeking past the end time
 	for (let frame = 0; frame < 30; frame++) {

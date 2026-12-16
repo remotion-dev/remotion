@@ -1,9 +1,6 @@
 import type {AudioBufferSink, WrappedAudioBuffer} from 'mediabunny';
 import {expect, test} from 'vitest';
-import {
-	getDurationOfNode,
-	getTrimStartForAudioNode,
-} from '../audio/get-scheduled-time';
+import {makeAudioIterator} from '../audio/audio-preview-iterator';
 import {
 	makeIteratorWithPriming,
 	makeLoopingIterator,
@@ -180,24 +177,56 @@ test('one-pass iterator does not wrap', async () => {
 	expect(chunks.map((chunk) => chunk.rawTimestamp)).toEqual([8, 9]);
 });
 
-test('scheduler trimming is additional to the source slice offset', () => {
-	const sourceOffsetInSeconds = 0.013;
-	const offset = getTrimStartForAudioNode({
-		mediaTimestamp: 3,
-		sequenceStartTime: 3.002,
-		targetTime: -0.003,
-		combinedPlaybackRate: 2,
-		sourceStartOffsetInSeconds: sourceOffsetInSeconds,
-	});
-
-	expect(offset).toBeCloseTo(0.021);
-	expect(
-		getDurationOfNode({
-			sourceDurationInSeconds: 0.03,
-			sourceOffsetInSeconds,
-			offset,
+test('late playback advances the trimmed source and skips expired samples', async () => {
+	const context = new OfflineAudioContext(1, 1200, 48000);
+	const gainNode = context.createGain();
+	gainNode.connect(context.destination);
+	const buffer = context.createBuffer(1, 2400, 48000);
+	for (let i = 0; i < buffer.length; i++)
+		buffer.getChannelData(0)[i] = i / 48000;
+	const iterator = makeAudioIterator({
+		controller: new AbortController(),
+		iterator: makeIteratorWithPriming({
+			signal: new AbortController().signal,
+			audioSink: makeMockAudioSink(0),
+			timeToSeek: 0,
+			maximumTimestamp: 0,
 		}),
-	).toBeCloseTo(0.022);
+		gainNode,
+		playbackRate: 2,
+		startFromSecond: 3,
+		getStartTimeInAudioContext: () => -0.004,
+		subscribeToAudioPlayback: (listener) => {
+			listener(true);
+			return () => {};
+		},
+		onError: (error) => {
+			throw error;
+		},
+	});
+	try {
+		await iterator.scheduleAudio({
+			buffer,
+			timestamp: 3,
+			sourceOffsetInSeconds: 0.013,
+			window: null,
+			sourceDurationInSeconds: 0.002,
+		});
+		await iterator.scheduleAudio({
+			buffer,
+			timestamp: 3.002,
+			sourceOffsetInSeconds: 0.015,
+			window: null,
+			sourceDurationInSeconds: 0.028,
+		});
+		await iterator.waitForQueuedAudio();
+		const output = (await context.startRendering()).getChannelData(0);
+		expect(output[0]).toBeCloseTo(0.021, 6);
+		expect(output[527]).toBeCloseTo(0.021 + (527 * 2) / 48000, 6);
+		expect(output[528]).toBe(0);
+	} finally {
+		iterator.destroy();
+	}
 });
 
 test('boundary buffers are represented as source slices on every pass', async () => {

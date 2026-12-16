@@ -24,77 +24,84 @@ const makeChunk = (
 		context.sampleRate,
 	),
 	timestamp,
-	originalUnloopedMediaTimestamp: timestamp,
 	sourceOffsetInSeconds: 0,
+	window: null,
 	sourceDurationInSeconds: duration,
 });
 
-test('destroy stops started nodes and unschedules pending nodes after an audio anchor change', () => {
-	const context = new OfflineAudioContext(1, 4800, 48000);
-	const started = context.createBufferSource();
-	const pending = context.createBufferSource();
-	started.start();
-	const startedStop = vi.spyOn(started, 'stop');
-	const pendingStop = vi.spyOn(pending, 'stop');
-	const unschedule = vi.fn((node: AudioBufferSourceNode) => node === pending);
-	const iterator = makeAudioIterator({
+const setup = (context: OfflineAudioContext) => {
+	const gainNode = context.createGain();
+	gainNode.connect(context.destination);
+	const listeners = new Set<(playing: boolean) => void>();
+	const options = {
 		controller: new AbortController(),
 		startFromSecond: 0,
 		iterator: makeEmptySource(),
-		unscheduleAudioNode: unschedule,
-		scheduleChunk: (chunk) => (chunk.timestamp === 0 ? started : pending),
-	});
-	iterator.scheduleAudio(makeChunk(context, 0, 0.1));
-	iterator.scheduleAudio(makeChunk(context, 0.1, 0.1));
+		gainNode,
+		playbackRate: 1,
+		getStartTimeInAudioContext: () => 0,
+		subscribeToAudioPlayback: (listener: (playing: boolean) => void) => {
+			listeners.add(listener);
+			listener(true);
+			return () => listeners.delete(listener);
+		},
+		onError: (error: Error) => {
+			throw error;
+		},
+	};
+
+	return {options, listeners};
+};
+
+test('destroy silences active and pending audio after an audio anchor change', async () => {
+	const context = new OfflineAudioContext(1, 9600, 48000);
+	const {options, listeners} = setup(context);
+	const iterator = makeAudioIterator(options);
+	for (const timestamp of [0, 0.1]) {
+		const chunk = makeChunk(context, timestamp, 0.1);
+		chunk.buffer.getChannelData(0).fill(0.25);
+		await iterator.scheduleAudio(chunk);
+	}
+
+	const suspended = context.suspend(0.05);
+	await iterator.waitForQueuedAudio();
+	const render = context.startRendering();
+	await suspended;
 	iterator.destroy();
-	expect(unschedule.mock.calls.map(([node]) => node)).toEqual([
-		started,
-		pending,
-	]);
-	expect(startedStop).toHaveBeenCalledOnce();
-	expect(pendingStop).not.toHaveBeenCalled();
+	expect(listeners.size).toBe(0);
 	expect(iterator.getQueuedPeriod()).toBeNull();
+	await context.resume();
+	const audio = (await render).getChannelData(0);
+	expect(audio[1200]).toBe(0.25);
+	expect(audio.subarray(3000).every((sample) => sample === 0)).toBe(true);
 });
 
-// Ended nodes used to retain every decoded AudioBuffer until iterator destruction.
 test('ended audio buffers are collectible while the iterator keeps its scheduling history', async () => {
 	const prepare = async () => {
-		const context = new OfflineAudioContext(2, 4800, 48000);
+		const context = new OfflineAudioContext(2, 64 * 48000, 48000);
 		const buffers: WeakRef<AudioBuffer>[] = [];
-		const nodes: WeakRef<AudioBufferSourceNode>[] = [];
-		let ended = 0;
-		const iterator = makeAudioIterator({
-			controller: new AbortController(),
-			startFromSecond: 0,
-			iterator: makeEmptySource(),
-			unscheduleAudioNode: () => {},
-			scheduleChunk: (chunk) => {
-				const node = context.createBufferSource();
-				node.buffer = chunk.buffer;
-				node.connect(context.destination);
-				node.addEventListener('ended', () => ended++, {once: true});
-				node.start(0, 0, 0.005);
-				buffers.push(new WeakRef(chunk.buffer));
-				nodes.push(new WeakRef(node));
-				return node;
-			},
-		});
+		const {options} = setup(context);
+		const iterator = makeAudioIterator(options);
 		for (let i = 0; i < 64; i++) {
 			const buffer = context.createBuffer(2, 48000, 48000);
 			buffer.getChannelData(0).fill((i + 1) / 128);
 			buffer.getChannelData(1).fill((i + 1) / 128);
-			iterator.scheduleAudio({
+			buffers.push(new WeakRef(buffer));
+			await iterator.scheduleAudio({
 				buffer,
 				timestamp: i,
-				originalUnloopedMediaTimestamp: i,
 				sourceOffsetInSeconds: 0,
+				window: null,
 				sourceDurationInSeconds: 1,
 			});
 		}
 
-		await context.startRendering();
-		await expect.poll(() => ended).toBe(64);
-		return {iterator, buffers, nodes};
+		await iterator.getNextFn();
+		await iterator.waitForQueuedAudio();
+		const rendered = await context.startRendering();
+		expect(rendered.getChannelData(1).at(-1)).toBe(0.5);
+		await vi.waitFor(() => expect(iterator.rescheduleAudio(63)).toBe(false));
+		return {iterator, buffers};
 	};
 
 	const result = await prepare();
@@ -103,7 +110,6 @@ test('ended audio buffers are collectible while the iterator keeps its schedulin
 		await session.send('HeapProfiler.collectGarbage');
 		await session.send('HeapProfiler.collectGarbage');
 		expect(result.buffers.filter((ref) => ref.deref())).toHaveLength(0);
-		expect(result.nodes.filter((ref) => ref.deref())).toHaveLength(0);
 		expect(result.iterator.isDestroyed()).toBe(false);
 		expect(result.iterator.getQueuedPeriod()).toEqual({from: 0, until: 64});
 	} finally {
@@ -111,73 +117,55 @@ test('ended audio buffers are collectible while the iterator keeps its schedulin
 	}
 });
 
-test('destroy removes the ended listener even when a pending node never starts', async () => {
-	const prepare = () => {
+test('destroy detaches the playback listener even when a stream never starts', async () => {
+	const prepare = async () => {
 		const context = new OfflineAudioContext(1, 4800, 48000);
-		const node = context.createBufferSource();
-		const source = makeEmptySource();
-		const iterator = makeAudioIterator({
-			controller: new AbortController(),
-			startFromSecond: 0,
-			iterator: source,
-			unscheduleAudioNode: () => true,
-			scheduleChunk: () => node,
-		});
-		iterator.scheduleAudio(makeChunk(context, 0, 0.1));
+		const {options, listeners} = setup(context);
+		const iterator = makeAudioIterator(options);
+		await iterator.scheduleAudio(makeChunk(context, 0, 0.1));
+		expect(listeners.size).toBe(1);
 		iterator.destroy();
-		return {node, source: new WeakRef(source)};
+		return {context, listeners, source: new WeakRef(options.iterator)};
 	};
 
-	const result = prepare();
+	const result = await prepare();
 	const session = cdp() as CDPSession;
 	await session.send('HeapProfiler.collectGarbage');
 	await session.send('HeapProfiler.collectGarbage');
 	expect(result.source.deref()).toBeUndefined();
-	// Keep the node alive through GC: it must not retain the iterator's listener.
-	expect(result.node.context.state).toBe('suspended');
+	expect(result.listeners.size).toBe(0);
+	expect(result.context.state).toBe('suspended');
 });
 
-// KINO-7449: replacing clock scheduling must preserve PCM and trim offsets,
-// stop the old one-shot nodes, and retain no ended buffers for a later replay.
 test('re-anchoring preserves audio samples and offsets without double playback', async () => {
 	const context = new OfflineAudioContext(1, 48000, 48000);
 	const buffer = context.createBuffer(1, 48000, 48000);
 	const samples = buffer.getChannelData(0);
 	for (let i = 0; i < samples.length; i++) samples[i] = i / 48000;
 	let targetTime = 0.1;
+	const {options} = setup(context);
 	const iterator = makeAudioIterator({
-		controller: new AbortController(),
+		...options,
 		startFromSecond: 0.5,
-		iterator: makeEmptySource(),
-		unscheduleAudioNode: () => false,
-		scheduleChunk: (chunk) => {
-			const node = context.createBufferSource();
-			node.buffer = chunk.buffer;
-			node.connect(context.destination);
-			node.start(
-				targetTime,
-				chunk.sourceOffsetInSeconds,
-				chunk.sourceDurationInSeconds,
-			);
-			return node;
-		},
+		getStartTimeInAudioContext: () => targetTime,
 	});
 
 	try {
-		iterator.scheduleAudio({
+		await iterator.scheduleAudio({
 			buffer,
 			timestamp: 0.5,
-			originalUnloopedMediaTimestamp: 0.2,
 			sourceOffsetInSeconds: 0.2,
+			window: null,
 			sourceDurationInSeconds: 0.1,
 		});
 		targetTime = 0.3;
 		for (let i = 0; i < 5; i++)
 			expect(iterator.rescheduleAudio(0.5)).toBe(true);
+		await iterator.waitForQueuedAudio();
 		const output = (await context.startRendering()).getChannelData(0);
-		expect(output[7200]).toBe(0); // old schedule at .15 s is silent
-		expect(output[15360]).toBeCloseTo(0.22, 4); // .32 s plays source .22 s exactly once
-		expect(output[21600]).toBe(0); // trimmed tail after .4 s is silent
+		expect(output[7200]).toBe(0);
+		expect(output[15360]).toBeCloseTo(0.22, 4);
+		expect(output[21600]).toBe(0);
 		await vi.waitFor(() => expect(iterator.rescheduleAudio(0.5)).toBe(false));
 	} finally {
 		iterator.destroy();
@@ -202,6 +190,7 @@ test('re-anchoring keeps a pending read and disposal returns its generator', asy
 				},
 				timelineTimestamp: 0,
 				sourceOffsetInSeconds: 0,
+				window: null,
 				sourceDurationInSeconds: 0.1,
 			};
 		} finally {
@@ -209,32 +198,20 @@ test('re-anchoring keeps a pending read and disposal returns its generator', asy
 		}
 	}
 
-	const stops: ReturnType<typeof vi.spyOn>[] = [];
-	const iterator = makeAudioIterator({
-		controller: new AbortController(),
-		startFromSecond: 0,
-		iterator: source(),
-		unscheduleAudioNode: () => false,
-		scheduleChunk: (chunk) => {
-			const node = context.createBufferSource();
-			node.buffer = chunk.buffer;
-			node.start();
-			stops.push(vi.spyOn(node, 'stop'));
-			return node;
-		},
-	});
+	const {options, listeners} = setup(context);
+	const iterator = makeAudioIterator({...options, iterator: source()});
 
 	try {
 		const read = iterator.getNextFn();
 		expect(iterator.rescheduleAudio(-1)).toBe(false);
 		expect(iterator.rescheduleAudio(1)).toBe(false);
 		expect(iterator.rescheduleAudio(0)).toBe(true);
-		iterator.scheduleAudio(makeChunk(context, 0, 0.1));
+		await iterator.scheduleAudio(makeChunk(context, 0, 0.1));
 		expect(iterator.rescheduleAudio(0)).toBe(true);
 		expect(returned).toBe(0);
+		expect(listeners.size).toBe(1);
 		iterator.destroy();
-		expect(stops).toHaveLength(2);
-		for (const stop of stops) expect(stop).toHaveBeenCalledOnce();
+		expect(listeners.size).toBe(0);
 		release();
 		await read;
 		await vi.waitFor(() => expect(returned).toBe(1));

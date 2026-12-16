@@ -3,20 +3,13 @@ import type {
 	EffectChainState,
 	EffectDefinitionAndStack,
 	LogLevel,
-	ScheduleAudioNodeResult,
 	useBufferState,
 } from 'remotion';
 import {Internals} from 'remotion';
 import {
-	anchorToContinuousTime,
 	audioIteratorManager,
 	type AudioIteratorManager,
 } from './audio-iterator-manager';
-import {
-	getDurationOfNode,
-	getScheduledTime,
-	getTrimStartForAudioNode,
-} from './audio/get-scheduled-time';
 import {processNext} from './audio/sort-by-priority';
 import {drawPreviewOverlay} from './debug-overlay/preview-overlay';
 import {acquireSharedInput} from './get-shared-input';
@@ -77,8 +70,6 @@ export class MediaPlayer {
 	videoIteratorManager: VideoIteratorManager | null = null;
 
 	private playing = false;
-	private isPremounting: boolean;
-	private isPostmounting: boolean;
 	private lastRequestedTime = 0;
 	private lastTimelineSeek: Exclude<MediaSeekIntent, 'discontinuity'> = null;
 	private satisfiedSeekRevision = 0;
@@ -211,8 +202,6 @@ export class MediaPlayer {
 		this.nonceManager = makeNonceManager();
 		this.onVideoFrameCallback = onVideoFrameCallback;
 		this.playing = playing;
-		this.isPremounting = isPremounting;
-		this.isPostmounting = isPostmounting;
 		this.sequenceOffset = sequenceOffset;
 		// Reuse a shared, reference-counted Input per (src, credentials,
 		// requestInit) so mounting a new range does not re-parse the container or
@@ -408,6 +397,8 @@ export class MediaPlayer {
 
 		this.audioIteratorManager = audioIteratorManager({
 			getTiming: () => this.ramp,
+			getCompositionTime: (time) =>
+				(time + this.sequenceOffset) / this.globalPlaybackRate,
 			audioTrack,
 			delayPlaybackHandleIfNotPremounting:
 				this.delayPlaybackHandleIfNotPremounting,
@@ -559,18 +550,11 @@ export class MediaPlayer {
 				await Promise.all([
 					this.audioIteratorManager
 						? this.audioIteratorManager.startAudioIterator({
-								nonce,
+								localPlaybackRate: this.playbackRate,
 								playbackRate: this.playbackRate * this.globalPlaybackRate,
 								startFromSecond: this.ramp ? startTimeUnresolved : startTime,
 								unloopedStartFromSecond: startTimeUnresolved,
-								scheduleAudioNode: this.scheduleAudioNode,
-								getTargetTime: this.getTargetTime,
-								logLevel: this.logLevel,
 								loop: this.loop,
-								unscheduleAudioNode:
-									this.sharedAudioContext!.unscheduleAudioNode,
-								getAudioContextCurrentTimeMockedInTest: () =>
-									this.sharedAudioContext!.audioContext.currentTime,
 							})
 						: Promise.resolve(),
 					this.videoIteratorManager?.startVideoIterator({
@@ -742,17 +726,12 @@ export class MediaPlayer {
 					nonce,
 					playbackRate: this.playbackRate * this.globalPlaybackRate,
 					localPlaybackRate: this.playbackRate,
-					getTargetTime: this.getTargetTime,
-					logLevel: this.logLevel,
 					loop: this.loop,
 					trimBefore: this.trimBefore,
 					trimAfter: this.trimAfter,
 					sequenceOffset: this.sequenceOffset,
 					sequenceDurationInFrames: this.sequenceDurationInFrames,
 					fps: this.fps,
-					scheduleAudioNode: this.scheduleAudioNode,
-					getAudioContextCurrentTimeMockedInTest: () =>
-						this.sharedAudioContext!.audioContext.currentTime,
 				}),
 			]);
 			// A tick queued after a superseded seek must still perform that seek.
@@ -797,6 +776,7 @@ export class MediaPlayer {
 		}
 
 		this.playing = true;
+		if (this.audioIteratorManager) processNext();
 
 		this.drawDebugOverlay();
 	}
@@ -1008,13 +988,11 @@ export class MediaPlayer {
 	}
 
 	public setIsPremounting(isPremounting: boolean): void {
-		this.isPremounting = isPremounting;
 		this.premountAwareDelayPlayback.setIsPremounting(isPremounting);
 		processNext();
 	}
 
 	public setIsPostmounting(isPostmounting: boolean): void {
-		this.isPostmounting = isPostmounting;
 		this.premountAwareDelayPlayback.setIsPostmounting(isPostmounting);
 		processNext();
 	}
@@ -1085,113 +1063,6 @@ export class MediaPlayer {
 		this.videoIteratorManager?.destroy();
 		this.audioIteratorManager?.dispose();
 	}
-
-	private getTargetTime = (
-		mediaTimestamp: number,
-		currentTime: number,
-	): number | null => {
-		if (!this.sharedAudioContext) {
-			throw new Error('Shared audio context not found');
-		}
-
-		const timeInSeconds =
-			this.playing || this.isPremounting || this.isPostmounting
-				? (currentTime - this.sharedAudioContext.audioSyncAnchor.value) *
-						this.globalPlaybackRate -
-					this.sequenceOffset
-				: this.lastRequestedTime;
-
-		// When looping, the audio iterator emits timestamps that continue
-		// monotonically across loop iterations, while the looped media time
-		// wraps at every iteration. Comparing against the wrapped time would
-		// schedule each chunk one loop duration later per iteration. Use the
-		// anchor established when the iterator was started to convert the
-		// current time into the same continuous frame instead.
-		const anchor = this.loop
-			? (this.audioIteratorManager?.getCurrentAnchor() ?? null)
-			: null;
-
-		const localTime = this.ramp
-			? timeInSeconds
-			: anchor
-				? anchorToContinuousTime({
-						anchor,
-						unloopedTimeInSeconds: timeInSeconds,
-						playbackRate: this.playbackRate,
-					})
-				: this.getTrimmedTime(timeInSeconds);
-
-		if (localTime === null) {
-			return null;
-		}
-
-		const targetTime =
-			(mediaTimestamp - localTime) /
-			(this.playbackRate * this.globalPlaybackRate);
-
-		return targetTime;
-	};
-
-	private scheduleAudioNode = (
-		node: AudioBufferSourceNode,
-		mediaTimestamp: number,
-		originalUnloopedMediaTimestamp: number,
-		sourceOffsetInSeconds: number,
-		sourceDurationInSeconds: number,
-	): ScheduleAudioNodeResult => {
-		if (!this.sharedAudioContext) {
-			throw new Error('Shared audio context not found');
-		}
-
-		const targetTime = this.getTargetTime(
-			mediaTimestamp,
-			this.sharedAudioContext.audioContext.currentTime,
-		);
-		const combinedPlaybackRate = this.playbackRate * this.globalPlaybackRate;
-		if (targetTime === null) {
-			return {
-				type: 'not-started',
-				reason:
-					'no target for' +
-					mediaTimestamp.toFixed(3) +
-					',' +
-					this.sharedAudioContext.audioContext.currentTime.toFixed(3),
-			};
-		}
-
-		const sequenceStartTime = this.ramp ? 0 : this.getStartTime();
-
-		const offset = getTrimStartForAudioNode({
-			mediaTimestamp,
-			targetTime,
-			sequenceStartTime,
-			combinedPlaybackRate,
-			sourceStartOffsetInSeconds: sourceOffsetInSeconds,
-		});
-
-		const duration = getDurationOfNode({
-			sourceDurationInSeconds,
-			sourceOffsetInSeconds,
-			offset,
-		});
-
-		const scheduledTime = getScheduledTime({
-			mediaTimestamp,
-			targetTime,
-			sequenceStartTime,
-			currentTime: this.sharedAudioContext.audioContext.currentTime,
-		});
-
-		return this.sharedAudioContext.scheduleAudioNode({
-			node,
-			mediaTimestamp,
-			sourceOffset: sourceOffsetInSeconds,
-			scheduledTime,
-			duration,
-			offset,
-			originalUnloopedMediaTimestamp,
-		});
-	};
 
 	public setVideoFrameCallback(
 		callback: null | ((frame: CanvasImageSource) => void),
