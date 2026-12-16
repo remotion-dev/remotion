@@ -3,6 +3,7 @@ import type {TransformStyleCache} from './drawing/calculate-transforms';
 import {drawDomElement} from './drawing/draw-dom-element';
 import type {ProcessNodeReturnValue} from './drawing/process-node';
 import {processNode} from './drawing/process-node';
+import {cjk} from './drawing/text/cjk';
 import {drawTextWithSvg} from './drawing/text/draw-text-with-svg';
 import {handleTextNode} from './drawing/text/handle-text-node';
 import type {InternalState} from './internal-state';
@@ -20,6 +21,18 @@ const isWrappedText = (node: HTMLElement, style: CSSStyleDeclaration) => {
 		return false;
 	if (!(node.firstChild instanceof Text) || node.firstChild !== node.lastChild)
 		return false;
+	// Firefox already matches ordinary wrapped words with fillText. Going
+	// through SVG can introduce rounding in antialiased edge pixels.
+	if (
+		/Firefox\//.test(
+			node.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		) &&
+		style.textAlign !== 'justify' &&
+		style.textAlignLast !== 'justify' &&
+		!cjk.test(node.firstChild.data)
+	)
+		return false;
+
 	const range = node.ownerDocument.createRange();
 	range.selectNodeContents(node.firstChild);
 	const rects = range.getClientRects();
