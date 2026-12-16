@@ -8,6 +8,7 @@ import React, {
 	useRef,
 	useState,
 } from 'react';
+import type {PlaybackRate} from 'remotion';
 import type {EffectsOutputSize} from 'remotion';
 import type {
 	EffectDefinitionAndStack,
@@ -21,14 +22,11 @@ import {
 	Html5Video,
 	Internals,
 	useBufferState,
-	useCurrentFrame,
 	useRemotionEnvironment,
-	useVideoConfig,
 } from 'remotion';
 import {getSharedInputCacheKey} from '../get-shared-input';
-import {getTimeInSeconds} from '../get-time-in-seconds';
-import {frameForVolumeProp} from '../looped-frame';
 import {MediaPlayer} from '../media-player';
+import {useMediaTiming} from '../media-timing';
 import {type MediaOnError, callOnErrorAndResolve} from '../on-error';
 import {
 	initialPreviewPlayerStatus,
@@ -39,6 +37,7 @@ import type {MediaRequestInit} from '../request-init';
 import {useCommonEffects} from '../use-common-effects';
 import {useMediaPlayerMuted} from '../use-media-player-muted';
 import {useValidateConstantMediaProps} from '../use-validate-constant-media-props';
+import type {ToneFrequency} from '../validate-tone-frequency';
 import type {
 	FallbackOffthreadVideoProps,
 	MaxCanvasSinkFrameSize,
@@ -52,7 +51,6 @@ const {
 	useUnsafeVideoConfig,
 	SharedAudioContext,
 	useMediaVolumeState,
-	useFrameForVolumeProp,
 	evaluateVolume,
 	warnAboutTooHighVolume,
 	usePreload,
@@ -66,9 +64,9 @@ const {
 type VideoForPreviewProps = NativeVideoProps & {
 	readonly src: string;
 	readonly style: React.CSSProperties | undefined;
-	readonly playbackRate: number;
+	readonly playbackRate: PlaybackRate;
 	readonly preservePitch: boolean | null;
-	readonly toneFrequency: number;
+	readonly toneFrequency: ToneFrequency;
 	readonly logLevel: LogLevel;
 	readonly className: string | undefined;
 	readonly muted: boolean;
@@ -100,7 +98,7 @@ type VideoForPreviewProps = NativeVideoProps & {
 };
 
 type VideoForPreviewAssertedShowingProps = VideoForPreviewProps & {
-	readonly mediaTime: number;
+	readonly clock: ReturnType<typeof useMediaTiming>;
 };
 
 const studioVideoCanvases = new Map<
@@ -112,7 +110,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 	VideoForPreviewAssertedShowingProps
 > = ({
 	src: unpreloadedSrc,
-	mediaTime,
+	clock,
 	style,
 	playbackRate,
 	toneFrequency,
@@ -230,7 +228,6 @@ const VideoForPreviewAssertedShowing: React.FC<
 	}, [isStudio, knownStaticFile, staticFiles, unpreloadedSrc]);
 	const src = usePreload(resolvedSrc);
 	const videoConfig = useUnsafeVideoConfig();
-	const frame = useCurrentFrame();
 	const mediaPlayerRef = useRef<MediaPlayer | null>(null);
 	const initialTrimBeforeRef = useRef(trimBefore);
 	const initialTrimAfterRef = useRef(trimAfter);
@@ -294,23 +291,15 @@ const VideoForPreviewAssertedShowing: React.FC<
 
 	const [mediaVolume] = useMediaVolumeState();
 
-	const unloopedVolumePropFrame = useFrameForVolumeProp(
-		loopVolumeCurveBehavior,
-	);
-	const volumePropFrame =
-		loop && videoConfig
-			? frameForVolumeProp({
-					behavior: loopVolumeCurveBehavior,
-					loop,
-					assetDurationInSeconds: knownDuration,
-					fps: videoConfig.fps,
-					frame,
-					startsAt: unloopedVolumePropFrame - frame,
-					playbackRate,
-					trimBefore,
-					trimAfter,
-				})
-			: unloopedVolumePropFrame;
+	const {timing, outputFrame, frame, absoluteFrame} = clock;
+	const ramp = timing.requiresAudioWindows ? timing : null;
+	const rampRef = useRef(ramp);
+	rampRef.current = ramp;
+	const position = timing.positionAt(outputFrame, knownDuration);
+	const volumePropFrame = position.callbackFrame;
+	if (typeof toneFrequency === 'function') {
+		timing.pitchAt(volumePropFrame);
+	}
 
 	const userPreferredVolume = evaluateVolume({
 		frame: volumePropFrame,
@@ -347,18 +336,20 @@ const VideoForPreviewAssertedShowing: React.FC<
 	const isPostmounting = Boolean(parentSequence?.postmounting);
 	const sequenceOffset = (parentSequence?.absoluteFrom ?? 0) / videoConfig.fps;
 
-	const sequencePlaybackRate = parentSequence?.playbackRate ?? 1;
-	const effectivePlaybackRate = playbackRate * sequencePlaybackRate;
+	const effectivePlaybackRate =
+		ramp || typeof playbackRate === 'function'
+			? 1
+			: playbackRate * (parentSequence?.playbackRate ?? 1);
 	const effectiveToneFrequency =
-		(toneFrequency ?? 1) /
-		(preservePitch ? effectivePlaybackRate : 1) /
+		(ramp || typeof toneFrequency === 'function'
+			? 1
+			: (toneFrequency ?? 1) / (preservePitch ? effectivePlaybackRate : 1)) /
 		(preservePitchOnPlayback && globalPlaybackRate > 0
 			? globalPlaybackRate
 			: 1);
-	const sequenceDurationInFrames =
-		(parentSequence?.localFrameEnd ?? videoConfig.durationInFrames) /
-		sequencePlaybackRate;
-	const currentTime = frame / sequencePlaybackRate / videoConfig.fps;
+
+	const sequenceDurationInFrames = timing.durationInFrames;
+	const currentTime = outputFrame / videoConfig.fps;
 
 	const {seek, frameRef} = useContext(Internals.SetTimelineContext);
 	const timelineFrame = frameRef.current[videoConfig.id];
@@ -441,6 +432,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 		!_experimentalInitiallyDrawCachedFrame;
 	const canSharePausedFrameRef = useRef(canSharePausedFrame);
 	canSharePausedFrameRef.current = canSharePausedFrame;
+	const mediaTime = ((trimBefore ?? 0) + position.sourceFrame) / timing.fps;
 	const mediaTimeRef = useRef(mediaTime);
 	mediaTimeRef.current = mediaTime;
 	const canReceivePausedFrame =
@@ -555,6 +547,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 		const canvas = canvasRef.current;
 		try {
 			const player = new MediaPlayer({
+				ramp: rampRef.current,
 				canvas,
 				src: preloadedSrc,
 				logLevel,
@@ -586,6 +579,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 				catchUpOnStart: initialCatchesUp.current,
 				onError: (error) => {
 					const [action, errorToUse] = callOnErrorAndResolve({
+						hasDynamicTiming: rampRef.current?.dynamic ?? false,
 						onError: onErrorRef.current,
 						error,
 						disallowFallback: disallowFallbackRef.current,
@@ -659,6 +653,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 
 					const handleError = (error: Error, fallbackMessage: string) => {
 						const [action, errorToUse] = callOnErrorAndResolve({
+							hasDynamicTiming: rampRef.current?.dynamic ?? false,
 							onError: onErrorRef.current,
 							error,
 							disallowFallback: disallowFallbackToOffthreadVideo,
@@ -731,6 +726,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 					}
 
 					const [action, errorToUse] = callOnErrorAndResolve({
+						hasDynamicTiming: rampRef.current?.dynamic ?? false,
 						onError: onErrorRef.current,
 						error,
 						disallowFallback: disallowFallbackToOffthreadVideo,
@@ -757,6 +753,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 				});
 		} catch (error) {
 			const [action, errorToUse] = callOnErrorAndResolve({
+				hasDynamicTiming: rampRef.current?.dynamic ?? false,
 				error: error as Error,
 				onError: onErrorRef.current,
 				disallowFallback: disallowFallbackToOffthreadVideo,
@@ -821,6 +818,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 	}, [className]);
 
 	useCommonEffects({
+		ramp,
 		mediaPlayerRef,
 		mediaPlayerReady,
 		currentTimeRef,
@@ -922,6 +920,33 @@ const VideoForPreviewAssertedShowing: React.FC<
 		mediaPlayerRef,
 	]);
 
+	// Estimate one output frame ahead. The seek still selects the exact sample.
+	let prefetchTime: number | null = null;
+	if (
+		mediaPlayerReady &&
+		playing &&
+		!isPlayerBuffering &&
+		!isPostmounting &&
+		globalPlaybackRate > 0
+	) {
+		const parentRate =
+			parentSequence?.frameMapping?.ranges(absoluteFrame, absoluteFrame + 1)[0]
+				?.rate ??
+			parentSequence?.playbackRate ??
+			1;
+		const rate = Internals.getPlaybackRateAtFrame(
+			playbackRate,
+			Math.max(0, Math.floor(position.callbackFrame)),
+		);
+		prefetchTime = mediaTime + (parentRate * rate) / timing.fps;
+	}
+
+	useLayoutEffect(() => {
+		if (prefetchTime !== null) {
+			mediaPlayerRef.current?.prefetchVideoFrame(prefetchTime);
+		}
+	}, [prefetchTime]);
+
 	const actualStyle: React.CSSProperties = useMemo(() => {
 		return {
 			...style,
@@ -996,7 +1021,12 @@ const VideoForPreviewAssertedShowing: React.FC<
 		throw terminalError;
 	}
 
-	if (shouldFallbackToNativeVideo && !disallowFallbackToOffthreadVideo) {
+	if (
+		shouldFallbackToNativeVideo &&
+		!disallowFallbackToOffthreadVideo &&
+		typeof playbackRate === 'number' &&
+		typeof toneFrequency === 'number'
+	) {
 		// <Video> will fallback to <VideoForPreview> anyway
 		// not using <OffthreadVideo> because it does not support looping
 		return (
@@ -1049,9 +1079,6 @@ export const VideoForPreview: React.FC<
 		readonly controls: SequenceControls | undefined;
 	}
 > = (props) => {
-	const frame = useCurrentFrame();
-	const videoConfig = useVideoConfig();
-	const currentTime = frame / videoConfig.fps;
 	useValidateConstantMediaProps({
 		component: 'Video',
 		src: props.src,
@@ -1063,33 +1090,33 @@ export const VideoForPreview: React.FC<
 		},
 	});
 
-	const mediaTime = useMemo(
-		() =>
-			getTimeInSeconds({
-				unloopedTimeInSeconds: currentTime,
-				playbackRate: props.playbackRate,
-				loop: props.loop,
-				trimBefore: props.trimBefore,
-				trimAfter: props.trimAfter,
-				mediaDurationInSeconds: Infinity,
-				fps: videoConfig.fps,
-				ifNoMediaDuration: 'infinity',
-				src: props.src,
-			}),
-		[
-			currentTime,
-			props.loop,
-			props.playbackRate,
-			props.src,
-			videoConfig.fps,
-			props.trimBefore,
-			props.trimAfter,
-		],
-	);
-
-	if (mediaTime === null) {
+	const {
+		playbackRate,
+		toneFrequency,
+		preservePitch,
+		loop,
+		loopVolumeCurveBehavior,
+		trimBefore,
+		trimAfter,
+	} = props;
+	const clock = useMediaTiming({
+		component: 'Video',
+		playbackRate,
+		toneFrequency: toneFrequency ?? 1,
+		preservePitch: preservePitch ?? false,
+		loop,
+		behavior: loopVolumeCurveBehavior ?? 'repeat',
+		trimBefore,
+		trimAfter,
+	});
+	if (
+		!loop &&
+		trimAfter !== undefined &&
+		clock.timing.positionAt(clock.outputFrame, null).position >=
+			trimAfter - (trimBefore ?? 0)
+	) {
 		return null;
 	}
 
-	return <VideoForPreviewAssertedShowing {...props} mediaTime={mediaTime} />;
+	return <VideoForPreviewAssertedShowing {...props} clock={clock} />;
 };

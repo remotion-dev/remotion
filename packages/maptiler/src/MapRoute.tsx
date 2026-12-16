@@ -299,6 +299,7 @@ const MapRouteInner: FC<MapRouteProps> = ({
 	trimBefore,
 	playbackRate,
 	loop,
+	loopBehavior,
 	freeze,
 	hidden,
 	name,
@@ -334,6 +335,7 @@ const MapRouteInner: FC<MapRouteProps> = ({
 				trimBefore={trimBefore}
 				playbackRate={playbackRate}
 				loop={loop}
+				loopBehavior={loopBehavior}
 				durationInFrames={durationInFrames ?? Infinity}
 				freeze={freeze}
 				hidden={hidden}

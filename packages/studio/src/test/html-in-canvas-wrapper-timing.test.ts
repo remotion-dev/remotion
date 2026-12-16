@@ -47,6 +47,7 @@ const makeSequence = ({
 	effectRuntimeValues: null,
 	from,
 	sequencePlaybackRate,
+	playbackRateCurve: null,
 	frozenFrame: null,
 	getStack: () => null,
 	id,

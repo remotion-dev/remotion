@@ -109,6 +109,7 @@ test('All packages should have a README.md file', () => {
 			pkg === 'remotion-media' ||
 			pkg === 'skills' ||
 			pkg === 'agent-plugin' ||
+			pkg === 'antigravity-plugin' ||
 			pkg === 'claude-code-plugin'
 		) {
 			continue;

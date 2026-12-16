@@ -4,7 +4,9 @@ import {
 	calculateTransforms,
 	type TransformStyleCache,
 } from '../drawing/calculate-transforms';
+import {supportsProjectedGroups} from '../drawing/has-hard-image-edges';
 import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
+import {createPaintOrderTraversal} from '../walk-tree';
 import {accumulatedTransforms} from './fixtures/accumulated-transforms';
 import {complexNestedSvg} from './fixtures/complex-nested-svg';
 import '../symbol-dispose';
@@ -597,4 +599,218 @@ test('preserves following-sibling paint after zero-size SVG transform cleanup', 
 	}
 
 	expect(differences).toEqual([0, 0, 0, 0, 0, 0]);
+});
+
+for (const mixed of [false, true, 'important'])
+	test(`restores offset shorthand after two measurements, mixed priority=${mixed}`, (t) => {
+		const parent = document.createElement('div');
+		parent.style.cssText =
+			'position:absolute;left:0;top:0;width:200px;height:120px;--motion:path("M 100 60 V 160") 25px auto;offset:var(--motion)' +
+			(mixed === 'important'
+				? ' !important;offset-distance:35px !important'
+				: mixed
+					? ';offset-distance:25px !important'
+					: ' !important');
+		const child = document.createElement('div');
+		child.style.cssText = 'width:200px;height:120px';
+		parent.appendChild(child);
+		document.body.appendChild(parent);
+		t.onTestFinished(() => parent.remove());
+		if (
+			getComputedStyle(parent).offsetPath === 'none' ||
+			!getComputedStyle(parent).offsetPath
+		) {
+			t.skip();
+			return;
+		}
+
+		const path = getComputedStyle(parent).offsetPath;
+		const cache: TransformStyleCache = new WeakMap();
+		const before = parent.getBoundingClientRect().toJSON();
+		for (let i = 0; i < 2; i++) {
+			{
+				using plan = calculateTransforms({
+					element: child,
+					rootElement: parent,
+					transformStyleCache: cache,
+					isolated: false,
+				});
+				if (
+					mixed === 'important' &&
+					getComputedStyle(parent).offsetPath !== 'none'
+				) {
+					expect(plan.dimensions.width).toBe(before.width);
+					expect(plan.dimensions.height).toBe(before.height);
+					expect(plan.totalMatrix.isIdentity).toBe(true);
+				} else {
+					expect(plan.dimensions.width).toBe(200);
+					expect(plan.dimensions.height).toBe(120);
+					expect(plan.totalMatrix.b).toBe(1);
+				}
+			}
+
+			expect(parent.getAnimations()).toHaveLength(0);
+			expect(getComputedStyle(parent).offsetPath).toBe(path);
+			if (mixed) {
+				expect(parent.style.getPropertyValue('offset-distance')).toBe(
+					mixed === 'important' ? '35px' : '25px',
+				);
+				expect(parent.style.getPropertyPriority('offset-distance')).toBe(
+					'important',
+				);
+			} else {
+				expect(parent.style.getPropertyValue('offset')).toBe('var(--motion)');
+				expect(parent.style.getPropertyPriority('offset')).toBe('important');
+			}
+
+			expect(parent.getBoundingClientRect().toJSON()).toEqual(before);
+		}
+
+		parent.style.setProperty('--motion', 'path("M 100 60 H 200") 25px auto');
+		expect(getComputedStyle(parent).offsetPath).not.toBe(path);
+		expect(getComputedStyle(parent).offsetPath).not.toBe('none');
+	});
+
+test('a motion path on display contents leaves fractional projected geometry unchanged', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:fixed;inset:0;perspective:400px';
+	const wrapper = document.createElement('div');
+	wrapper.style.display = 'contents';
+	const card = document.createElement('div');
+	card.style.cssText =
+		'position:absolute;left:140.5px;top:120.125px;width:200.125px;height:120.5px;transform:rotateY(45deg)';
+	wrapper.append(card);
+	root.append(wrapper);
+	document.body.append(root);
+	t.onTestFinished(() => root.remove());
+	const read = () => {
+		using plan = calculateTransforms({
+			element: card,
+			rootElement: root,
+			transformStyleCache: new WeakMap(),
+			isolated: false,
+		});
+		const {dimensions, matrix} = plan.getProjectedFillGeometry();
+		return [dimensions.toJSON(), matrix.toJSON()];
+	};
+
+	const before = read();
+	wrapper.style.offsetPath = 'path("M 10 10 L 100 20")';
+	expect(read()).toEqual(before);
+});
+
+test('fractional scroll displacement is retained in projected bounds', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:fixed;inset:0;perspective:500px;overflow:auto';
+	const card = document.createElement('div');
+	card.style.cssText =
+		'position:absolute;top:120px;left:40px;width:80px;height:40px;transform:rotateY(30deg);background:red';
+	root.append(card);
+	document.body.append(root);
+	t.onTestFinished(() => root.remove());
+	// Model a compositor exposing a half-pixel scroll on a 1x test display.
+	Object.defineProperty(root, 'scrollTop', {value: 0.5});
+	const bounds = card.getBoundingClientRect.bind(card);
+	card.getBoundingClientRect = () => {
+		const r = bounds();
+		return new DOMRect(r.left, r.top - root.scrollTop, r.width, r.height);
+	};
+
+	using plan = calculateTransforms({
+		element: card,
+		rootElement: root,
+		transformStyleCache: new WeakMap(),
+		isolated: false,
+	});
+	expect(plan.getProjectedFillGeometry().dimensions.top).toBe(119.5);
+});
+
+test('intersecting solid cards split at the painted axis', (t) => {
+	if (!supportsProjectedGroups(navigator.userAgent)) {
+		t.skip();
+		return;
+	}
+
+	const root = document.createElement('div');
+	root.style.cssText =
+		'position:fixed;left:0;top:0;width:480px;height:360px;perspective:500px';
+	const group = document.createElement('div');
+	group.style.cssText =
+		'position:absolute;inset:0;transform-style:preserve-3d;transform:scale(4)';
+	for (const angle of [30, -30]) {
+		const card = document.createElement('div');
+		card.style.cssText =
+			'position:absolute;top:160px;left:200.625px;width:80px;height:40px;background:red;transform:rotateY(' +
+			angle +
+			'deg)';
+		group.append(card);
+	}
+
+	root.append(group);
+	document.body.append(root);
+	t.onTestFinished(() => root.remove());
+	const traversal = createPaintOrderTraversal({
+		visibility: Object.assign(new WeakMap<Element, string>(), {
+			backgrounds: new WeakMap(),
+			useVariables: new WeakMap(),
+		}),
+		treeWalker: document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT),
+		parentRect: root.getBoundingClientRect(),
+		rootElement: root,
+		acceptNode: () => NodeFilter.FILTER_ACCEPT,
+		onlyBackgroundClipText: false,
+		transformStyleCache: new WeakMap(),
+		isolatedElements: new WeakSet(),
+	});
+	const splits: number[] = [];
+	while (traversal.nextNode()) {
+		for (const line of traversal.takeEnteredPlane()?.clip ?? [])
+			splits.push(line.from[0], line.to[0]);
+	}
+
+	expect(splits.length).toBeGreaterThan(0);
+	for (const x of splits) expect(x).toBeCloseTo(244, 4);
+});
+
+test('keeps nested motion in measured bounds when an important parent path survives reset', (t) => {
+	const parent = document.createElement('div');
+	parent.style.cssText =
+		'position:fixed;left:0;top:0;width:200px;height:120px;--motion:path("M 100 60 V 160") 25px auto;offset:var(--motion) !important;offset-distance:35px !important';
+	const child = document.createElement('div');
+	child.style.cssText =
+		'width:80px;height:40px;offset:path("M 40 20 V 120") 15px auto;background:red';
+	parent.append(child);
+	document.body.append(parent);
+	t.onTestFinished(() => parent.remove());
+	if (
+		!getComputedStyle(parent).offsetPath ||
+		getComputedStyle(parent).offsetPath === 'none'
+	) {
+		t.skip();
+		return;
+	}
+
+	const before = child.getBoundingClientRect().toJSON();
+	const path = getComputedStyle(child).offsetPath;
+	const transformStyleCache: TransformStyleCache = new WeakMap();
+	for (let i = 0; i < 2; i++) {
+		{
+			using plan = calculateTransforms({
+				element: child,
+				rootElement: parent,
+				transformStyleCache,
+				isolated: false,
+			});
+			if (getComputedStyle(parent).offsetPath !== 'none') {
+				expect(plan.dimensions.toJSON()).toEqual(before);
+				expect(plan.totalMatrix.isIdentity).toBe(true);
+			} else {
+				expect(plan.totalMatrix.a).toBeCloseTo(-1);
+			}
+		}
+
+		expect(child.getBoundingClientRect().toJSON()).toEqual(before);
+		expect(getComputedStyle(child).offsetPath).toBe(path);
+		expect(parent.getAnimations()).toHaveLength(0);
+	}
 });

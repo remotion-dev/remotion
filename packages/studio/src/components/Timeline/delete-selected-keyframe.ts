@@ -17,8 +17,8 @@ import {
 	getKeyframeSourceFrame,
 } from './get-timeline-keyframes';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
-import {getTrackVolumeKeyframeRanges} from './volume-callback-keyframes';
-import {getStudioSequencePropStatus} from './volume-callback-keyframes';
+import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
+import {getStudioSequencePropStatus} from './sequence-keyframe-timing';
 
 type SelectedKeyframeDeletion =
 	| ({type: 'sequence'} & DeleteSequenceKeyframeChange)
@@ -133,7 +133,7 @@ const getSelectedKeyframeDeletion = ({
 		propStatuses,
 		nodePath,
 		field.fieldKey,
-		getTrackVolumeKeyframeRanges(sequence),
+		getLayerKeyframeTiming(sequence),
 	);
 	const keyframeDisplayOffset = getKeyframeDisplayOffset({
 		propStatus: sequencePropStatus ?? null,

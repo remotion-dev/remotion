@@ -114,26 +114,34 @@ test.each(['video', 'audio'] as const)(
 	},
 );
 
-test('callOnErrorAndResolve coerces "handled" to "fail" during rendering', () => {
-	const error = new Error('broken clip');
-	expect(
-		callOnErrorAndResolve({
-			onError: () => 'handled',
+test.each([false, true])(
+	'handled errors only suppress preview failures (dynamic timing %s)',
+	(hasDynamicTiming) => {
+		const error = new Error('broken clip');
+		const clientSideError = new Error('failed browser export');
+		const options = {
 			error,
-			clientSideError: error,
-			disallowFallback: false,
-			isRendering: true,
-			isClientSideRendering: false,
-		}),
-	).toEqual(['fail', error]);
-	expect(
-		callOnErrorAndResolve({
-			onError: () => 'handled',
-			error,
-			clientSideError: error,
+			clientSideError,
+			hasDynamicTiming,
 			disallowFallback: false,
 			isRendering: false,
 			isClientSideRendering: false,
-		}),
-	).toEqual(['handled', error]);
-});
+			onError: () => 'handled' as const,
+		};
+		expect(callOnErrorAndResolve(options)).toEqual(['handled', error]);
+		expect(callOnErrorAndResolve({...options, isRendering: true})).toEqual([
+			'fail',
+			error,
+		]);
+		expect(
+			callOnErrorAndResolve({
+				...options,
+				isRendering: true,
+				isClientSideRendering: true,
+			}),
+		).toEqual(['fail', clientSideError]);
+		expect(
+			callOnErrorAndResolve({...options, onError: () => 'fallback'}),
+		).toEqual([hasDynamicTiming ? 'fail' : 'fallback', error]);
+	},
+);

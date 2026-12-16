@@ -65,7 +65,7 @@ Cover these steps at a high level and link the exact docs page for the detailed 
 1. Confirm the user has an AWS account, a target region, and a Remotion project or SaaS template.
 2. Install `@remotion/lambda` using `npx remotion add @remotion/lambda`.
 3. Create the Lambda role policy, Lambda role, IAM user, user access key, and user policy from the generated Remotion policy commands.
-4. Store credentials in `.env` using `REMOTION_AWS_ACCESS_KEY_ID` and `REMOTION_AWS_SECRET_ACCESS_KEY`; never ask the user to paste secrets into chat.
+4. Have the user set `REMOTION_AWS_ACCESS_KEY_ID` and `REMOTION_AWS_SECRET_ACCESS_KEY` in their own environment. Never ask them to paste secrets into chat.
 5. Run the Lambda policy validator if the user wants to verify permissions before deploying; use the user's package manager or the command shown in the docs (`npx remotion lambda policies validate`).
 6. Deploy the Lambda function. Mention that functions are bound to the Remotion version and must be redeployed after Remotion upgrades.
 7. Deploy the Remotion site with a stable site name. Mention that the site must be redeployed after changing the Remotion source.

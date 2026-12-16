@@ -73,6 +73,7 @@ import {
 import {
 	getEasingSelections,
 	getTimelineEasingValueForSelection,
+	getSelectedEasingUpdates,
 	updateSelectedTimelineEasings,
 	type EasingSelection,
 } from './update-selected-easing';
@@ -1105,10 +1106,13 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 						}
 
 						const updatePromise = updateSelectedTimelineEasings({
-							selections: easingSelections,
-							tracks,
-							propStatuses,
-							setPropStatuses,
+							updates: getSelectedEasingUpdates({
+								selections: easingSelections,
+								tracks,
+								propStatuses,
+							}),
+							setters,
+							getSnapshot,
 							clientId,
 							easing: easingResult.data.easing,
 						});

@@ -44,7 +44,7 @@ Navigate to the [Remotion Dashboard](https://www.remotion.dev/dashboard) in a We
 5. To proceed with the purchase, call `start_license_checkout` in the same tab with `projectSlug` and the returned `previewId`. Include the user's `usagePurpose` if the project has no saved description. If the preview is stale, repeat the preview and review the new quote. The user accepts the terms in the browser and completes payment in Stripe Checkout.
 6. After Stripe returns to the dashboard, call `get_license` with `projectSlug` to verify the license is active before reporting a successful purchase.
 
-### After buying a license
+### After buying a license
 
 #### Add team members using Remotion MCP
 
@@ -58,7 +58,7 @@ If Remotion MCP is installed:
 
 ### Add license keys to the project
 
-After a license has been purchased, add its public key to the project's `remotion.config.ts`. Replace the placeholder below with the returned `publicLicenseKey`.
+After a purchase, ask whether the user wants to save the public license key in the project's `remotion.config.ts`. Only after they agree, replace the placeholder below with the returned `publicLicenseKey` and add the call to the config.
 
 ```tsx
 Config.setPublicLicenseKey('rm_pub_...');

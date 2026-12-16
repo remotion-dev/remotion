@@ -3,18 +3,15 @@ import {useContext, useLayoutEffect, useState} from 'react';
 import {
 	Html5Audio,
 	Internals,
-	useCurrentFrame,
 	useDelayRender,
 	useRemotionEnvironment,
 } from 'remotion';
 import {useMaxMediaCacheSize, useRenderMediaCache} from '../caches';
-import {applyVolume} from '../convert-audiodata/apply-volume';
-import {getAudioRenderDuration} from '../get-audio-render-duration';
-import {frameForVolumeProp} from '../looped-frame';
+import {extractMediaWindow} from '../extract-media-window';
+import {useMediaTiming} from '../media-timing';
 import {callOnErrorAndResolve} from '../on-error';
 import {useRenderAssetId} from '../use-render-asset-id';
 import {useValidateConstantMediaProps} from '../use-validate-constant-media-props';
-import {extractFrameViaBroadcastChannel} from '../video-extraction/extract-frame-via-broadcast-channel';
 import type {AudioProps} from './props';
 
 export const AudioForRendering: React.FC<AudioProps> = ({
@@ -45,8 +42,6 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 	const sampleRate = audioContext?.sampleRate ?? 48000;
 	const defaultLogLevel = Internals.useLogLevel();
 	const logLevel = overriddenLogLevel ?? defaultLogLevel;
-	const frame = useCurrentFrame();
-	const absoluteFrame = Internals.useTimelinePosition();
 	useValidateConstantMediaProps({
 		component: 'Audio',
 		src,
@@ -62,7 +57,6 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 	const {registerRenderAsset, unregisterRenderAsset} = useContext(
 		Internals.RenderAssetManager,
 	);
-	const startsAt = Internals.useMediaStartsAt();
 
 	const environment = useRemotionEnvironment();
 
@@ -80,24 +74,24 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 	const [replaceWithHtml5Audio, setReplaceWithHtml5Audio] = useState(false);
 	const [initialRequestInit] = useState(requestInit);
 
-	const sequenceContext = useContext(Internals.SequenceContext);
-	const sequencePlaybackRate = sequenceContext?.playbackRate ?? 1;
-	const startInVideo = sequenceContext
-		? sequenceContext.cumulatedFrom + sequenceContext.relativeFrom
-		: 0;
-
-	const id = useRenderAssetId('audio', src, toneFrequency ?? 1);
+	const {timing, absoluteFrame, frame} = useMediaTiming({
+		component: 'Audio',
+		playbackRate: playbackRate ?? 1,
+		toneFrequency: toneFrequency ?? 1,
+		preservePitch: preservePitch ?? false,
+		loop: loop ?? false,
+		behavior: loopVolumeCurveBehavior ?? 'repeat',
+		trimBefore,
+		trimAfter,
+	});
+	const {getId} = useRenderAssetId('audio', src, toneFrequency ?? 1, trimAfter);
 
 	const maxCacheSize = useMaxMediaCacheSize(logLevel);
 	const mediaCache = useRenderMediaCache(logLevel, src);
 	const delayRenderScope = useContext(Internals.DelayRenderContextType);
 
 	const audioEnabled = Internals.useAudioEnabled();
-	const durationInSeconds = getAudioRenderDuration({
-		fps,
-		frame,
-		sequence: sequenceContext,
-	});
+
 	const {isMutedForPlayback, shouldUseAudio} = Internals.useMediaAudioState({
 		muted: muted ?? false,
 		volume: null,
@@ -105,7 +99,7 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 	});
 
 	useLayoutEffect(() => {
-		const timestamp = frame / sequencePlaybackRate / fps;
+		const id = getId();
 
 		if (!shouldUseAudio) {
 			return;
@@ -126,12 +120,13 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 				? mediaCache.trackRenderHandle(delayRenderScope, newHandle)
 				: () => {};
 
-		extractFrameViaBroadcastChannel({
+		extractMediaWindow({
+			id,
+			absoluteFrame,
+			volume: volumeProp,
 			sampleRate,
 			src,
-			timeInSeconds: timestamp,
-			durationInSeconds,
-			playbackRate: (playbackRate ?? 1) * sequencePlaybackRate,
+			timing,
 			logLevel,
 			includeAudio: shouldUseAudio,
 			includeVideo: false,
@@ -146,7 +141,7 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 			requestInit: initialRequestInit,
 			mediaCache,
 		})
-			.then((result) => {
+			.then(({result, asset}) => {
 				if (cancelled || mediaCache.isDisposed()) {
 					return;
 				}
@@ -157,6 +152,7 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 					fallbackMessage: string,
 				) => {
 					const [action, errorToUse] = callOnErrorAndResolve({
+						hasDynamicTiming: timing.dynamic,
 						onError,
 						error,
 						disallowFallback: disallowFallbackToHtml5Audio ?? false,
@@ -166,6 +162,7 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 					});
 					if (action === 'fail') {
 						cancelRender(errorToUse);
+						return;
 					}
 
 					Internals.Log.warn(
@@ -234,44 +231,7 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 					return;
 				}
 
-				const {audio, durationInSeconds: assetDurationInSeconds} = result;
-
-				const volumePropsFrame = frameForVolumeProp({
-					behavior: loopVolumeCurveBehavior ?? 'repeat',
-					loop: loop ?? false,
-					assetDurationInSeconds: assetDurationInSeconds ?? 0,
-					fps,
-					frame,
-					startsAt,
-					playbackRate: playbackRate ?? 1,
-					trimBefore,
-					trimAfter,
-				});
-				const volume = Internals.evaluateVolume({
-					volume: volumeProp,
-					frame: volumePropsFrame,
-					mediaVolume: 1,
-				});
-
-				Internals.warnAboutTooHighVolume(volume);
-
-				if (audio && volume > 0) {
-					applyVolume(audio.data, volume);
-					registerRenderAsset({
-						type: 'inline-audio',
-						id,
-						audio: environment.isClientSideRendering
-							? audio.data
-							: Array.from(audio.data),
-						frame: absoluteFrame,
-						startInVideo,
-						timestamp: audio.timestamp,
-						duration: audio.durationInMicroSeconds,
-						toneFrequency:
-							(toneFrequency ?? 1) /
-							(preservePitch ? (playbackRate ?? 1) * sequencePlaybackRate : 1),
-					});
-				}
+				if (asset) registerRenderAsset(asset);
 
 				stopTracking();
 				continueRender(newHandle);
@@ -292,6 +252,7 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 		};
 	}, [
 		sampleRate,
+		timing,
 		absoluteFrame,
 		continueRender,
 		cancelRender,
@@ -302,23 +263,15 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 		environment.isClientSideRendering,
 		fps,
 		frame,
-		id,
+		getId,
 		logLevel,
 		loop,
-		loopVolumeCurveBehavior,
 		shouldUseAudio,
-		playbackRate,
-		sequencePlaybackRate,
-		durationInSeconds,
 		registerRenderAsset,
 		src,
-		startInVideo,
-		startsAt,
 		unregisterRenderAsset,
 		volumeProp,
 		audioStreamIndex,
-		toneFrequency,
-		preservePitch,
 		trimAfter,
 		trimBefore,
 		replaceWithHtml5Audio,
@@ -330,7 +283,11 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 		delayRenderScope,
 	]);
 
-	if (replaceWithHtml5Audio) {
+	if (
+		replaceWithHtml5Audio &&
+		typeof playbackRate !== 'function' &&
+		typeof toneFrequency !== 'function'
+	) {
 		return (
 			<Html5Audio
 				src={src}

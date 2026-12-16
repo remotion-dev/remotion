@@ -14,7 +14,7 @@
 				"source": "github",
 				"repo": "remotion-dev/claude-code-plugin"
 			},
-			"description": "Create programmatic videos with Remotion and React",
+			"description": "Create videos with React. On request, Remotion writes project files, assets and configuration, and installs or updates project dependencies.",
 			"author": {
 				"name": "Remotion",
 				"email": "hi@remotion.dev"

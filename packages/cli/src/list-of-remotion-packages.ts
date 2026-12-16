@@ -15,6 +15,7 @@ export const listOfRemotionPackages = [
 	'@remotion/cli',
 	'@remotion/cloudrun',
 	'@remotion/agent-plugin',
+	'@remotion/antigravity-plugin',
 	'@remotion/kimi-code-plugin',
 	'@remotion/minimax-code-plugin',
 	'@remotion/compositor-darwin-arm64',

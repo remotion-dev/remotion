@@ -125,7 +125,6 @@ const mapTargets = (
 	switch (endpoint) {
 		case '/api/save-effect-props':
 		case '/api/add-effect-keyframe':
-		case '/api/update-effect-keyframe-settings':
 			return map(body as Target);
 		case '/api/delete-effect':
 		case '/api/duplicate-effect':

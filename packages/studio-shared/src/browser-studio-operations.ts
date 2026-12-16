@@ -7,8 +7,6 @@ import type {
 	AddFolderRequest,
 	AddKeyframesRequest,
 	AddKeyframesResponse,
-	AddSequenceKeyframeRequest,
-	AddSequenceKeyframeResponse,
 	BatchUpdateKeyframeSettingsRequest,
 	BatchUpdateKeyframeSettingsResponse,
 	CompositionComponentInfoRequest,
@@ -89,10 +87,6 @@ import type {
 	UpdateDefaultPropsRequest,
 	UpdateDefaultPropsResponse,
 	UpdateCompositionMetadataRequest,
-	UpdateEffectKeyframeSettingsRequest,
-	UpdateEffectKeyframeSettingsResponse,
-	UpdateSequenceKeyframeSettingsRequest,
-	UpdateSequenceKeyframeSettingsResponse,
 	UnwrapFolderRequest,
 } from './api-requests';
 import type {
@@ -110,9 +104,6 @@ export type BrowserStudioKeyframeOperations = {
 		request: AddEffectKeyframeRequest,
 	) => Promise<AddEffectKeyframeResponse>;
 	addKeyframes: (request: AddKeyframesRequest) => Promise<AddKeyframesResponse>;
-	addSequenceKeyframe: (
-		request: AddSequenceKeyframeRequest,
-	) => Promise<AddSequenceKeyframeResponse>;
 	batchUpdateKeyframeSettings: (
 		request: BatchUpdateKeyframeSettingsRequest,
 	) => Promise<BatchUpdateKeyframeSettingsResponse>;
@@ -122,12 +113,6 @@ export type BrowserStudioKeyframeOperations = {
 	moveKeyframes: (
 		request: MoveKeyframesRequest,
 	) => Promise<MoveKeyframesResponse>;
-	updateEffectKeyframeSettings: (
-		request: UpdateEffectKeyframeSettingsRequest,
-	) => Promise<UpdateEffectKeyframeSettingsResponse>;
-	updateSequenceKeyframeSettings: (
-		request: UpdateSequenceKeyframeSettingsRequest,
-	) => Promise<UpdateSequenceKeyframeSettingsResponse>;
 };
 
 export type BrowserStudioEffectOperations = {
