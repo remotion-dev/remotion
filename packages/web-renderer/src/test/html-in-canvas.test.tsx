@@ -625,6 +625,170 @@ test('uses native HTML-in-canvas only when explicitly enabled', async () => {
 	}
 });
 
+// Screenshots of this scene at the server renderer's deviceScaleFactor.
+// A CSS scale on a larger page does not reproduce viewport edge coverage.
+test.for([
+	{scale: 0.5, kind: 'clipped', url: null},
+	{
+		scale: 0.5,
+		kind: 'overlay',
+		url: new URL('./fixtures/stage-overlay-0.5.png', import.meta.url),
+	},
+	{
+		scale: 1.5,
+		kind: 'overlay',
+		url: new URL('./fixtures/stage-overlay-1.5.png', import.meta.url),
+	},
+	{
+		scale: 0.5,
+		kind: 'translucent',
+		url: new URL('./fixtures/stage-translucent-0.5.png', import.meta.url),
+	},
+	{
+		scale: 0.5,
+		kind: 'plain',
+		url: new URL('./fixtures/stage-plain-0.5.png', import.meta.url),
+	},
+])(
+	'captures the $kind stage at $scale without changing its outer alpha',
+	async ({kind, scale, url}, t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const Scene = () => (
+			<div
+				style={{
+					position: 'absolute',
+					clip: kind === 'clipped' ? 'rect(0px, 0px, 0px, 0px)' : undefined,
+					width: 217,
+					height: 111,
+					background:
+						kind === 'translucent' ? 'rgba(99,56,140,0.5)' : '#296bcd',
+				}}
+			>
+				{kind !== 'plain' && (
+					<div
+						style={{
+							position: 'absolute',
+							left: 120,
+							top: 40,
+							width: 80,
+							height: 60,
+							background: 'red',
+						}}
+					/>
+				)}
+			</div>
+		);
+		const composition = {
+			id: 'stage-edges',
+			width: 217,
+			height: 111,
+			fps: 30,
+			durationInFrames: 1,
+			component: Scene,
+		};
+		const reference = url
+			? await (await fetch(url)).blob()
+			: await captureNativeReference({...composition, width: 109, height: 56});
+		const call = vi.spyOn(
+			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+				drawElementImage: () => void;
+			},
+			'drawElementImage',
+		);
+		t.onTestFinished(() => {
+			call.mockRestore();
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				scale,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: true,
+				transparent: true,
+			})
+		).blob({format: 'png'});
+		expect(call).toHaveBeenCalledOnce();
+		expect(call.mock.results[0].type).toBe('return');
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test.for([0.5, 1.5])(
+	'preserves the requested scale %s for odd-sized compositions',
+	async (scale, t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const Rectangle = () => (
+			<div
+				style={{
+					position: 'absolute',
+					left: 120,
+					top: 40,
+					width: 80,
+					height: 60,
+					background: 'red',
+				}}
+			/>
+		);
+		const composition = {
+			id: 'odd-size',
+			width: 217,
+			height: 111,
+			fps: 30,
+			durationInFrames: 1,
+			component: Rectangle,
+		};
+		const reference = await captureNativeReference({
+			...composition,
+			width: Math.ceil(composition.width * scale),
+			height: Math.ceil(composition.height * scale),
+			component: () => (
+				<div
+					style={{transform: `scale(${scale})`, transformOrigin: 'top left'}}
+				>
+					<Rectangle />
+				</div>
+			),
+		});
+		const call = vi.spyOn(
+			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+				drawElementImage: () => void;
+			},
+			'drawElementImage',
+		);
+		t.onTestFinished(() => {
+			call.mockRestore();
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				scale,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: true,
+				transparent: true,
+			})
+		).blob({format: 'png'});
+		expect(call).toHaveBeenCalledOnce();
+		expect(call.mock.results[0].type).toBe('return');
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
 test('does not create a nested HTML-in-canvas capture before Chrome 157', async () => {
 	const userAgent = vi
 		.spyOn(navigator, 'userAgent', 'get')
