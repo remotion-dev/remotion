@@ -19,6 +19,7 @@ import {createLayer, type HtmlInCanvasLayerOutcome} from '../take-screenshot';
 import {
 	backdropFilter,
 	backdropFilterCases,
+	canvasBackdrop,
 	roundedBackdropCases,
 } from './fixtures/backdrop-filter';
 import {backgroundColor} from './fixtures/background-color';
@@ -2002,6 +2003,14 @@ test.runIf(HtmlInCanvas.isNestingSupported())(
 	},
 );
 
+const spyOnNativeDraw = () =>
+	vi.spyOn(
+		CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+			drawElementImage: (element: HTMLElement) => void;
+		},
+		'drawElementImage',
+	);
+
 test.for([...backdropFilterCases, ...roundedBackdropCases])(
 	'matches the browser for $mode with HTML-in-Canvas enabled',
 	async (scene, t) => {
@@ -2011,12 +2020,7 @@ test.for([...backdropFilterCases, ...roundedBackdropCases])(
 		}
 
 		const composition = backdropFilter({scene, enabled: true});
-		const draw = vi.spyOn(
-			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
-				drawElementImage: () => void;
-			},
-			'drawElementImage',
-		);
+		const draw = spyOnNativeDraw();
 		t.onTestFinished(() => {
 			draw.mockRestore();
 		});
@@ -2050,12 +2054,7 @@ test('keeps native capture when another panel needs a filter chain', async (t) =
 		return;
 	}
 
-	const draw = vi.spyOn(
-		CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
-			drawElementImage: () => void;
-		},
-		'drawElementImage',
-	);
+	const draw = spyOnNativeDraw();
 	t.onTestFinished(() => {
 		draw.mockRestore();
 	});
@@ -2084,3 +2083,142 @@ test('keeps native capture when another panel needs a filter chain', async (t) =
 	});
 	expect(draw).toHaveBeenCalledTimes(1);
 });
+
+test.for([0, 1, 2])(
+	'preserves rounded canvas pixels and stacking with a blur panel at frame %i',
+	async (frame, t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const reference = await captureNativeReference(canvasBackdrop, frame, {
+			omitBackground: false,
+		});
+		const draw = spyOnNativeDraw();
+		t.onTestFinished(() => {
+			draw.mockRestore();
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition: canvasBackdrop,
+				frame,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: true,
+			})
+		).blob({format: 'png'});
+		expect(draw).toHaveBeenCalledOnce();
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test('restores the blur panel before falling back after a failed native draw', async (t) => {
+	if (!supportsNativeHtmlInCanvas()) {
+		t.skip();
+		return;
+	}
+
+	const draw = spyOnNativeDraw();
+	let hidden = false;
+	const animations: Animation[] = [];
+	draw.mockImplementationOnce((element) => {
+		const panel = element.firstElementChild!.lastElementChild!;
+		hidden = getComputedStyle(panel).visibility === 'hidden';
+		animations.push(...element.getAnimations({subtree: true}));
+		throw new Error('Intentional capture failure');
+	});
+	t.onTestFinished(() => {
+		draw.mockRestore();
+	});
+	const options = {
+		composition: canvasBackdrop,
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license' as const,
+	};
+	const actual = await (
+		await renderStillOnWeb({...options, allowHtmlInCanvas: true})
+	).blob({format: 'png'});
+	expect(hidden).toBe(true);
+	expect(animations.map((animation) => animation.playState)).toEqual([
+		'idle',
+		'idle',
+	]);
+	const expected = await (
+		await renderStillOnWeb({...options, allowHtmlInCanvas: false})
+	).blob({format: 'png'});
+	expect((await compareNativePixels(expected, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});
+
+test.for(['transparent', 'panel', 'ancestor'])(
+	'keeps native blur for a %s backdrop constraint',
+	async (mode, t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const draw = spyOnNativeDraw();
+		t.onTestFinished(() => {
+			draw.mockRestore();
+		});
+		const motion = {
+			offsetPath: 'path("M 80 80 L 90 80")',
+			offsetRotate: '90deg',
+		};
+		const composition = {
+			id: 'blur-constraint',
+			width: 160,
+			height: 160,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div
+					style={{
+						position: 'absolute',
+						inset: 0,
+						backgroundColor: mode === 'transparent' ? 'transparent' : 'white',
+						...(mode === 'ancestor' ? motion : {}),
+					}}
+				>
+					<div
+						style={{
+							position: 'absolute',
+							left: 50,
+							top: 50,
+							width: 30,
+							height: 60,
+							backgroundColor: 'red',
+						}}
+					/>
+					<div
+						style={{
+							position: 'absolute',
+							left: 50,
+							top: 50,
+							width: 60,
+							height: 60,
+							borderRadius: 8,
+							backdropFilter: 'blur(6px)',
+							...(mode === 'panel' ? motion : {}),
+						}}
+					/>
+				</div>
+			),
+		};
+		await renderStillOnWeb({
+			composition,
+			frame: 0,
+			transparent: true,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: true,
+		});
+		expect(draw).toHaveBeenCalledOnce();
+	},
+);

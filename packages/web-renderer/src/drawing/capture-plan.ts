@@ -1,7 +1,40 @@
 import {containsLayoutSubtreeCanvas} from '../html-in-canvas';
 import {getBackdropBlurPlan} from './draw-backdrop-filter';
 import {hasUrlMaskImage} from './mask-image';
+import {getOverlayBlur} from './overlay-blur';
 import {canRoundBackdrop} from './round-backdrop';
+
+const hasOpaqueStage = (
+	root: HTMLElement,
+	panel: HTMLElement,
+	rect: DOMRect,
+) => {
+	const stage = panel.parentElement;
+	if (
+		!stage ||
+		stage.parentElement !== root ||
+		!(stage instanceof HTMLDivElement)
+	)
+		return false;
+	const style = getComputedStyle(stage);
+	if (
+		!style.backgroundColor.startsWith('rgb(') ||
+		style.backgroundClip !== 'border-box' ||
+		style.borderRadius !== '0px' ||
+		style.visibility !== 'visible' ||
+		style.clip !== 'auto' ||
+		style.display === 'contents' ||
+		style.isolation !== 'auto'
+	)
+		return false;
+	const bounds = stage.getBoundingClientRect();
+	return (
+		rect.left >= bounds.left &&
+		rect.top >= bounds.top &&
+		rect.right <= bounds.right &&
+		rect.bottom <= bounds.bottom
+	);
+};
 
 const supportsBlur = (
 	root: HTMLElement,
@@ -36,6 +69,7 @@ const supportsBlur = (
 			paint.rotate !== 'none' ||
 			paint.scale !== 'none' ||
 			paint.translate !== 'none' ||
+			paint.offsetPath !== 'none' ||
 			(node !== panel && paint.backdropFilter !== 'none')
 		)
 			return false;
@@ -43,6 +77,7 @@ const supportsBlur = (
 
 	const frame = root.getBoundingClientRect();
 	const rect = panel.getBoundingClientRect();
+	if (radius > 0 && !hasOpaqueStage(root, panel, rect)) return false;
 	if (radius * 2 > Math.min(rect.width, rect.height) * scale) return false;
 	return (
 		getBackdropBlurPlan({
@@ -59,15 +94,21 @@ const supportsBlur = (
 
 // Chromium's paint record samples backdrop blur differently from the compositor.
 // Reuse the URL mask walk and only switch if every panel can use the DOM blur.
-export const getDomCaptureReason = (root: HTMLElement, scale: number) => {
+export const getCapturePlan = (root: HTMLElement, scale: number) => {
 	const children = root.querySelectorAll('*');
 	let blur = false;
 	let unsupported = false;
 	for (let i = -1; i < children.length; i++) {
 		const node = i === -1 ? root : children[i];
 		const style = getComputedStyle(node);
+		if (style.zIndex !== 'auto' && Number(style.zIndex) !== 0)
+			unsupported = true;
 		if (hasUrlMaskImage(style))
-			return 'URL masks are loaded by the built-in DOM composer to guarantee deterministic rendering.';
+			return {
+				reason:
+					'URL masks are loaded by the built-in DOM composer to guarantee deterministic rendering.',
+				overlay: null,
+			};
 		if (
 			!unsupported &&
 			style.backdropFilter &&
@@ -78,7 +119,10 @@ export const getDomCaptureReason = (root: HTMLElement, scale: number) => {
 		}
 	}
 
-	return blur && !unsupported && !containsLayoutSubtreeCanvas(root)
-		? 'The built-in DOM composer is used to match Chromium backdrop blur.'
-		: null;
+	if (!blur || unsupported || containsLayoutSubtreeCanvas(root)) return null;
+	return {
+		reason:
+			'The built-in DOM composer is used to match Chromium backdrop blur.',
+		overlay: getOverlayBlur(root, scale),
+	};
 };

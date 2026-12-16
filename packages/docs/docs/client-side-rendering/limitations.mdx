@@ -214,7 +214,8 @@ Rounded edges may differ slightly without WebGPU.
 
 With `allowHtmlInCanvas` enabled, Chromium can sample different pixels behind a blurred panel.
 The web renderer can use the DOM renderer for the entire frame when all panels use a supported blur.
-A filter chain such as `blur(4px) saturate(2)` or a nested `<HtmlInCanvas>` prevents this blur fallback.
+For a single, absolutely positioned canvas under an empty rounded panel on an opaque stage, it can instead capture the canvas natively and apply the blur afterward.
+Filter chains, motion paths on the panel or its ancestors, nonzero z-indexes and nested `<HtmlInCanvas>` elements prevent this blur fallback.
 
 ## Unsupported styles
 

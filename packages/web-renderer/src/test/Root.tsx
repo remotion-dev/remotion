@@ -5,6 +5,7 @@ import {accumulatedTransforms} from './fixtures/accumulated-transforms';
 import {
 	backdropFilter,
 	backdropFilterCases,
+	canvasBackdrop,
 	roundedBackdropCases,
 } from './fixtures/backdrop-filter';
 import {backfaceVisibilityMask} from './fixtures/backface-visibility-mask';
@@ -541,6 +542,7 @@ export const Root: React.FC = () => {
 			</Folder>
 			<Composition {...threeDTransformOpacity} />
 			<Folder name="BackdropBlur">
+				<Composition {...canvasBackdrop} />
 				{[...backdropFilterCases, ...roundedBackdropCases].map((scene) => (
 					<Composition
 						key={scene.mode}
