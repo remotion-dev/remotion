@@ -6,35 +6,58 @@ import {
 } from './calculate-transforms';
 import {createsStackingContext} from './isolation';
 
-// Positioning a static canvas can lift it above a positioned ::before.
-// Keep both generated overlays above it in their original tree order.
+// Giving a static canvas a transform can lift it above a positioned
+// ::before. Reserve level 1 for displaced overlays and move positive
+// levels up together so an authored z-index: 1 still paints above them.
 const preserveGeneratedOverlays = (
-	parent: Element,
+	source: HTMLCanvasElement,
+	root: HTMLElement,
 	positioned: Animation[],
-	inFlow: boolean,
-	promoted: boolean,
 ) => {
-	for (const pseudoElement of ['::before', '::after']) {
-		if (pseudoElement === '::before' ? !inFlow : !promoted) continue;
-		const style = getComputedStyle(parent, pseudoElement);
-		if (
-			style.content === 'none' ||
-			style.display === 'none' ||
-			style.position === 'static' ||
-			(style.zIndex !== 'auto' && style.zIndex !== '0')
-		) {
-			continue;
+	const overlays: {parent: Element; pseudoElement: string; level: number}[] =
+		[];
+	let inFlow = true;
+	let displaced = false;
+	for (let node: Element = source; node !== root && node.parentElement; ) {
+		const parent: Element = node.parentElement;
+		for (const pseudoElement of ['::before', '::after']) {
+			const style = getComputedStyle(parent, pseudoElement);
+			if (
+				style.content === 'none' ||
+				style.display === 'none' ||
+				style.position === 'static'
+			)
+				continue;
+			const level = style.zIndex === 'auto' ? 0 : Number(style.zIndex);
+			if (level < 0) continue;
+			if (level === 0 && pseudoElement === '::before') {
+				if (!inFlow) continue;
+				displaced = true;
+			}
+
+			overlays.push({parent, pseudoElement, level});
 		}
 
-		promoted = true;
-		positioned.push(
-			parent.animate({zIndex: ['1', '1']}, {pseudoElement, duration: Infinity}),
-		);
-		if (getComputedStyle(parent, pseudoElement).zIndex !== '1')
-			throw new Error('Cannot preserve a generated canvas overlay');
+		// A positioned ancestor with auto z-index still shares this stacking
+		// context. Its ::after must stay above any displaced inner overlay.
+		if (createsStackingContext(parent)) break;
+		if (getComputedStyle(parent).position !== 'static') inFlow = false;
+		if (!inFlow && !displaced) return;
+		node = parent;
 	}
 
-	return promoted;
+	if (!displaced) return;
+	for (const {parent, pseudoElement, level} of overlays) {
+		const next = String(level + 1);
+		positioned.push(
+			parent.animate(
+				{zIndex: [next, next]},
+				{pseudoElement, duration: Infinity},
+			),
+		);
+		if (getComputedStyle(parent, pseudoElement).zIndex !== next)
+			throw new Error('Cannot preserve a generated canvas overlay');
+	}
 };
 
 // Object fitting and pixel snapping happen in layout coordinates. The
@@ -220,36 +243,19 @@ export const prepareFittedCanvases = (
 				style.position === 'static' &&
 				!createsStackingContext(source)
 			) {
-				let inFlow = positionOnly;
-				let promoted = false;
 				for (
 					let node: Node | null = source;
 					node && node !== element;
 					node = node.parentNode
 				) {
-					if ((inFlow || promoted) && node.parentElement) {
-						// A positioned ancestor with auto z-index still shares the
-						// same stacking context. Its ::after must stay above any
-						// inner overlay that we moved above the canvas.
-						promoted = preserveGeneratedOverlays(
-							node.parentElement,
-							positioned,
-							inFlow,
-							promoted,
-						);
-						const isolated = createsStackingContext(node.parentElement);
-						if (isolated) promoted = false;
-						inFlow =
-							inFlow &&
-							!isolated &&
-							getComputedStyle(node.parentElement).position === 'static';
-					}
-
 					if (node.previousSibling || node.nextSibling)
 						throw new Error(
 							'Fitting an in-flow canvas could change paint order',
 						);
 				}
+
+				if (positionOnly)
+					preserveGeneratedOverlays(source, element, positioned);
 			}
 
 			// Chrome 158/159 may paint an unfitted canvas at the origin. Keep the
