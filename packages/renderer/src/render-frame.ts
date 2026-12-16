@@ -107,7 +107,9 @@ export const renderFrame = ({
 			stoppedSignal,
 			timeoutInMilliseconds,
 			imageFormat,
-			muted,
+			// Beyond the composition, the timeline clamps to the last frame.
+			// Pad AAC with silence instead of replaying that frame's audio.
+			muted: muted || frame >= composition.durationInFrames,
 			onFrameBuffer,
 			onFrame,
 			remotionSharedMemory,

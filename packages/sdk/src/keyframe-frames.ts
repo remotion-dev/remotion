@@ -1,5 +1,9 @@
-import type {CanUpdateSequencePropStatus} from 'remotion';
-import type {VolumeKeyframeRanges} from './volume-keyframe-ranges';
+import type {
+	CanUpdateSequencePropStatus,
+	CanUpdateSequencePropStatusKeyframed,
+	CanUpdateSequencePropStatusStatic,
+} from 'remotion';
+import {getKeyframeRanges, type KeyframeRanges} from './keyframe-ranges';
 
 export const getKeyframePlaybackRate = (
 	propStatus: CanUpdateSequencePropStatus | null | undefined,
@@ -29,34 +33,16 @@ export type KeyframeSourceFrame =
 			readonly keyframePlaybackRate: number;
 	  };
 
-export const getKeyframeSourceFrame = ({
-	displayFrame,
-	keyframeDisplayOffset,
-	keyframePlaybackRate,
-	propStatus,
-}: {
-	displayFrame: number;
-	keyframeDisplayOffset: number;
-	keyframePlaybackRate: number;
-	propStatus: CanUpdateSequencePropStatus | null;
-}): number => {
-	const playbackRate = getKeyframePlaybackRate(
-		propStatus,
-		keyframePlaybackRate,
-	);
-	const sourceFrame = (displayFrame - keyframeDisplayOffset) * playbackRate;
-	if (propStatus?.status !== 'keyframed') {
-		return sourceFrame;
-	}
-
+const snapToSourceFrame = (
+	sourceFrame: number,
+	propStatus: CanUpdateSequencePropStatus | null,
+	scale: number,
+) => {
+	if (propStatus?.status !== 'keyframed') return sourceFrame;
 	// Converting a displayed keyframe back to source frames may introduce rounding
 	// error. Resolve its original frame so edits keep the existing keyframe identity,
 	// including when source keyframes themselves have fractional frames.
-	const tolerance =
-		Number.EPSILON *
-		Math.max(1, Math.abs(displayFrame), Math.abs(keyframeDisplayOffset)) *
-		playbackRate *
-		8;
+	const tolerance = Number.EPSILON * scale * 8;
 	let closestFrame = sourceFrame;
 	let closestDistance = Infinity;
 	for (const keyframe of propStatus.keyframes) {
@@ -70,20 +56,118 @@ export const getKeyframeSourceFrame = ({
 	return closestFrame;
 };
 
+export const getKeyframeAtDisplayFrameInRanges = (
+	displayFrame: number,
+	ranges: ReturnType<KeyframeRanges>,
+	propStatus:
+		| CanUpdateSequencePropStatusKeyframed
+		| CanUpdateSequencePropStatusStatic,
+) => {
+	const displayTolerance =
+		Number.EPSILON * Math.max(1, Math.abs(displayFrame)) * 4;
+	let low = 0;
+	let high = ranges.length;
+	while (low < high) {
+		const mid = Math.floor((low + high) / 2);
+		const {from, end} = ranges[mid];
+		if (displayFrame + Math.min(displayTolerance, (end - from) / 2) < end)
+			high = mid;
+		else low = mid + 1;
+	}
+
+	const segment = ranges[low];
+	if (
+		!segment ||
+		displayFrame +
+			Math.min(displayTolerance, (segment.end - segment.from) / 2) <
+			segment.from
+	)
+		return null;
+	const source = segment.source + (displayFrame - segment.from) * segment.rate;
+	const frame = snapToSourceFrame(
+		source,
+		propStatus,
+		Math.max(
+			1,
+			Math.abs(displayFrame),
+			Math.abs(segment.from),
+			Math.abs(source),
+		) * Math.max(1, segment.rate),
+	);
+	return {frame, segment};
+};
+
+export const getKeyframeDisplayFrameInRange = (
+	segment: ReturnType<KeyframeRanges>[number],
+	sourceFrame: number,
+) => {
+	if (segment.rate === 0)
+		return sourceFrame === segment.source ? segment.from : null;
+
+	// Check both ends in source frames. Dividing first magnifies rounding at a
+	// slow-to-fast transition and can place a boundary keyframe in both spans.
+	const length = (segment.end - segment.from) * segment.rate;
+	const offset = sourceFrame - segment.source;
+	const tolerance = Math.min(
+		Number.EPSILON *
+			8 *
+			Math.max(
+				1,
+				Math.abs(sourceFrame),
+				Math.abs(segment.source),
+				Math.abs(segment.from) * segment.rate,
+			),
+		length / 2,
+	);
+	if (offset < -tolerance || offset + tolerance >= length) return null;
+	if (Math.abs(offset) <= tolerance) return segment.from;
+	return segment.from + offset / segment.rate;
+};
+
+export const getKeyframeSourceFrame = ({
+	displayFrame,
+	keyframeDisplayOffset,
+	keyframePlaybackRate,
+	propStatus,
+}: {
+	displayFrame: number;
+	keyframeDisplayOffset: number;
+	keyframePlaybackRate: number;
+	propStatus: CanUpdateSequencePropStatus | null;
+}): number => {
+	if (propStatus && propStatus.status !== 'computed') {
+		const timing = getKeyframeRanges(propStatus);
+		if (timing)
+			return (
+				getKeyframeAtDisplayFrameInRanges(displayFrame, timing(), propStatus)
+					?.frame ?? NaN
+			);
+	}
+
+	const playbackRate = getKeyframePlaybackRate(
+		propStatus,
+		keyframePlaybackRate,
+	);
+	const sourceFrame = (displayFrame - keyframeDisplayOffset) * playbackRate;
+	return snapToSourceFrame(
+		sourceFrame,
+		propStatus,
+		Math.max(1, Math.abs(displayFrame), Math.abs(keyframeDisplayOffset)) *
+			playbackRate,
+	);
+};
+
 export const resolveKeyframeSourceFrame = (
 	sourceFrame: KeyframeSourceFrame,
 	propStatus: CanUpdateSequencePropStatus | null,
 ): number => {
-	return getKeyframeSourceFrame({
-		...(typeof sourceFrame === 'number'
-			? {
-					displayFrame: sourceFrame,
-					keyframeDisplayOffset: 0,
-					keyframePlaybackRate: 1 / getKeyframePlaybackRate(propStatus, 1),
-				}
-			: sourceFrame),
-		propStatus,
-	});
+	return typeof sourceFrame === 'number'
+		? snapToSourceFrame(
+				sourceFrame,
+				propStatus,
+				Math.max(1, Math.abs(sourceFrame)),
+			)
+		: getKeyframeSourceFrame({...sourceFrame, propStatus});
 };
 
 export const getKeyframeDisplayOffset = ({
@@ -120,33 +204,40 @@ export const getTimelineKeyframes = (
 	}
 
 	const {keyframes} = propStatus;
-	// Callback keyframes follow the clock of the mounted media, which may
-	// repeat or be clipped. Place each keyframe once per visible clock segment.
-	if ('volumeKeyframeRanges' in propStatus) {
-		return (propStatus.volumeKeyframeRanges as VolumeKeyframeRanges)().flatMap(
-			(segment, clockSegment) =>
-				keyframes.flatMap((point, sourceIndex) => {
-					const projectedFrame =
-						segment.rate === 0
-							? point.frame === segment.source
-								? segment.from
-								: NaN
-							: segment.from + (point.frame - segment.source) / segment.rate;
-					const epsilon = Math.min(
-						Number.EPSILON *
-							Math.max(1, Math.abs(segment.from), Math.abs(projectedFrame)) *
-							4,
-						(segment.end - segment.from) / 2,
-					);
-					const frame =
-						Math.abs(projectedFrame - segment.from) <= epsilon
-							? segment.from
-							: projectedFrame;
-					return frame >= segment.from && frame + epsilon < segment.end
-						? [{frame, value: point.value, clockSegment, sourceIndex}]
-						: [];
-				}),
-		);
+	const timing = getKeyframeRanges(propStatus);
+	if (timing) {
+		const projected: {
+			frame: number;
+			value: unknown;
+			clockSegment: number;
+			sourceIndex: number;
+		}[] = [];
+		let sourceIndex = 0;
+		let previousClock = -1;
+		// Both lists are sorted within a pass. Advance each cursor once, even
+		// when the parent changes rate on every frame.
+		for (const segment of timing()) {
+			if (previousClock !== segment.clockSegment) {
+				sourceIndex = 0;
+				previousClock = segment.clockSegment;
+			}
+
+			while (sourceIndex < keyframes.length) {
+				const point = keyframes[sourceIndex];
+				const frame = getKeyframeDisplayFrameInRange(segment, point.frame);
+				if (frame === null && point.frame > segment.source) break;
+				if (frame !== null)
+					projected.push({
+						frame,
+						value: point.value,
+						clockSegment: segment.clockSegment,
+						sourceIndex,
+					});
+				sourceIndex++;
+			}
+		}
+
+		return projected;
 	}
 
 	const playbackRate = getKeyframePlaybackRate(

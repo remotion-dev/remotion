@@ -42,6 +42,7 @@ const makeSequence = (
 		effectRuntimeValues: null,
 		from: 10,
 		sequencePlaybackRate: 1,
+		playbackRateCurve: null,
 		frozenFrame: null,
 		getStack: () => null,
 		id,
@@ -147,6 +148,22 @@ test.each([
 		frame: 17,
 		sourceFrame: 7 / 3,
 	},
+	{
+		name: 'nested in a trimmed parent with a speed ramp',
+		track: getTrack(
+			{from: 4},
+			{
+				from: 10,
+				trimBefore: 5,
+				playbackRateCurve: {
+					rate: (frame) => (frame < 10 ? 0.5 : 1.5),
+					behavior: 'repeat',
+				},
+			},
+		),
+		frame: 27,
+		sourceFrame: 20.5,
+	},
 ])(
 	'getEditorSequenceSplit() returns the source frame: $name',
 	({track: splitTrack, frame, sourceFrame}) => {
@@ -218,7 +235,12 @@ const refusals: {
 	{
 		name: 'loop',
 		track: getTrack({
-			loopDisplay: {numberOfTimes: 5, startOffset: 0, durationInFrames: 10},
+			loopDisplay: {
+				numberOfTimes: 5,
+				startOffset: 0,
+				durationInFrames: 10,
+				sourceDurationInFrames: 10,
+			},
 		}),
 		frame: 30,
 		reason: 'looped',

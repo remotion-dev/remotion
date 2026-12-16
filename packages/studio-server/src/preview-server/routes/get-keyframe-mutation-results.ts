@@ -1,17 +1,17 @@
 import {getNodeProps} from '@remotion/codemods';
 import type {KeyframeMutationResult} from '@remotion/studio-shared';
 
+export type KeyframeMutationTarget = Pick<
+	KeyframeMutationResult,
+	'nodePath' | 'effectIndex'
+> & {keys: string[]};
+
 export const getKeyframeMutationResults = ({
 	fileContents,
 	targets,
 }: {
 	fileContents: string;
-	targets: readonly (Pick<
-		KeyframeMutationResult,
-		'nodePath' | 'effectIndex'
-	> & {
-		keys: string[];
-	})[];
+	targets: readonly KeyframeMutationTarget[];
 }): KeyframeMutationResult[] => {
 	return targets.map(({nodePath, effectIndex, keys}) => {
 		const status = getNodeProps({

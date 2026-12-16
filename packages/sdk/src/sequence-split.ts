@@ -1,10 +1,10 @@
-import type {CanUpdateSequencePropSource, TSequence} from 'remotion';
-import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
-import {getKeyframeSourceFrame} from './keyframe-frames';
+import type {CanUpdateSequencePropSource} from 'remotion';
+import type {EditorLayer} from './get-timeline-sequence-sort-key';
 import {
 	getEditorSequenceSplitEligibility,
 	type EditorSequenceSplitReason,
 } from './sequence-actions';
+import {getTimelineParentFrame} from './timeline-clock';
 
 export type EditorSequenceSplit =
 	| {
@@ -24,12 +24,13 @@ export const getEditorSequenceSplit = ({
 	propStatuses,
 	frame,
 }: {
-	readonly track: {
-		readonly sequence: TSequence;
-		readonly nodePathInfo: SequenceNodePathInfo | null;
-		readonly keyframeDisplayOffset: number;
-		readonly keyframePlaybackRate: number;
-	};
+	readonly track: Pick<
+		EditorLayer,
+		| 'sequence'
+		| 'nodePathInfo'
+		| 'keyframeDisplayOffset'
+		| 'keyframePlaybackRate'
+	>;
 	readonly propStatuses: Readonly<
 		Record<string, CanUpdateSequencePropSource>
 	> | null;
@@ -46,11 +47,6 @@ export const getEditorSequenceSplit = ({
 
 	return {
 		canSplit: true,
-		sourceFrame: getKeyframeSourceFrame({
-			displayFrame: frame,
-			keyframeDisplayOffset: track.keyframeDisplayOffset,
-			keyframePlaybackRate: track.keyframePlaybackRate,
-			propStatus: null,
-		}),
+		sourceFrame: getTimelineParentFrame({track, frame}),
 	};
 };

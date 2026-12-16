@@ -1,5 +1,5 @@
-import {getEditorSequenceSplit} from '@remotion/sdk';
-import type {CanUpdateSequencePropStatus, TSequence} from 'remotion';
+import {getEditorSequenceSplit, type EditorLayer} from '@remotion/sdk';
+import type {CanUpdateSequencePropStatus} from 'remotion';
 import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {isSequenceSplitPending} from './pending-sequence-splits';
@@ -19,7 +19,7 @@ export const getSequenceSplitMenuItem = ({
 	hasMultipleSelection,
 }: {
 	readonly nodePathInfo: SequenceNodePathInfo | null;
-	readonly sequence: TSequence;
+	readonly sequence: EditorLayer['sequence'];
 	readonly propStatuses:
 		| Record<string, CanUpdateSequencePropStatus>
 		| undefined;

@@ -4,21 +4,8 @@ import {createLayer} from '../take-screenshot';
 import {getBlendMode} from './calculate-transforms';
 import {getBackgroundFill, isColorTransparent} from './get-background-fill';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
-import {preserves3d} from './isolation';
+import {hasPreserve3dParent} from './isolation';
 import {parseUrlFunction} from './mask-image';
-
-const hasPreserve3dParent = (element: Element) => {
-	for (
-		let parent = element.parentElement;
-		parent;
-		parent = parent.parentElement
-	) {
-		const style = getComputedStyle(parent);
-		if (style.display !== 'contents') return preserves3d(parent, style);
-	}
-
-	return false;
-};
 
 export const drawBackground = async ({
 	hasCssTransform,

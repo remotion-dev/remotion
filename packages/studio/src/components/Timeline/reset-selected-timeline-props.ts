@@ -17,11 +17,11 @@ import {getSequencePropResetChanges} from './get-sequence-prop-reset-changes';
 import {saveMultipleEffectProps} from './save-effect-prop';
 import type {SetPropStatuses} from './save-sequence-prop';
 import {saveSequenceProps} from './save-sequence-prop';
-import type {TimelineSelection} from './TimelineSelection';
 import {
 	getStudioSequencePropStatus,
-	getTrackVolumeKeyframeRanges,
-} from './volume-callback-keyframes';
+	getLayerKeyframeTiming,
+} from './sequence-keyframe-timing';
+import type {TimelineSelection} from './TimelineSelection';
 
 type SequencePropResetTarget = {
 	readonly type: 'sequence-prop';
@@ -194,7 +194,7 @@ export const getTimelinePropResetTargets = ({
 				propStatuses,
 				nodePath,
 				selection.key,
-				getTrackVolumeKeyframeRanges(sequence),
+				getLayerKeyframeTiming(sequence),
 			);
 			if (
 				!isVisibleFieldSchema(sequenceFieldSchema) ||

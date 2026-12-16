@@ -175,7 +175,7 @@ export const useRenderMediaCache = (
 	logLevel: LogLevel,
 	src: string,
 ): MediaCache => {
-	const renderResourceManager = React.useContext(
+	const {manager: renderResourceManager} = React.useContext(
 		Internals.RenderResourceManagerContext,
 	);
 

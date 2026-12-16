@@ -1,13 +1,15 @@
-import {onTestFinished, test} from 'vitest';
+import {expect, onTestFinished, test} from 'vitest';
+import {page} from 'vitest/browser';
 import {renderStillOnWeb} from '../render-still-on-web';
-import '../symbol-dispose';
 import {fontStretch} from './fixtures/text/font-stretch';
+import '../symbol-dispose';
 import {fontStyle} from './fixtures/text/font-style';
 import {fontVariantCaps} from './fixtures/text/font-variant-caps';
 import {letterSpacing} from './fixtures/text/letter-spacing';
 import {paragraphs} from './fixtures/text/paragraphs';
 import {textFixture} from './fixtures/text/text';
-import {textTransform} from './fixtures/text/text-transform';
+import {captionCases, textTransform} from './fixtures/text/text-transform';
+import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testImage} from './utils';
 
 test('should render text', async (t) => {
@@ -171,4 +173,28 @@ test('should render text with font variant caps', async () => {
 		threshold: 0,
 		allowedMismatchedPixelRatio: 0.01,
 	});
+});
+
+test('uses browser casing for captions with inherited languages', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	await page.viewport(captionCases.width, captionCases.height);
+	const reference = await captureNativeReference(captionCases, 0, {
+		omitBackground: false,
+	});
+	const actual = await (
+		await renderStillOnWeb({
+			composition: captionCases,
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
 });

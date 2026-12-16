@@ -27,6 +27,7 @@ import {
 import {timelineNodePathInfoToKey} from '../../helpers/timeline-node-path-key';
 import {ActionTooltip} from '../ActionTooltip';
 import {ExpandedTracksSetterContext} from '../ExpandedTracksProvider';
+import {showNotification} from '../Notifications/NotificationCenter';
 import {
 	callAddKeyframes,
 	type AddEffectKeyframeChange,
@@ -43,6 +44,8 @@ import {
 	getKeyframeSourceFrame,
 } from './get-timeline-keyframes';
 import {getCurrentFrame} from './imperative-state';
+import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
+import {getStudioSequencePropStatus} from './sequence-keyframe-timing';
 import {ensureFrameIsInViewport} from './timeline-scroll-logic';
 import {TimelineKeyframeDiamondIcon} from './TimelineKeyframeDiamondIcon';
 import {useTimelineKeyframeTracksRef} from './TimelineKeyframeTracksContext';
@@ -52,8 +55,6 @@ import {
 	useTimelineSelection,
 	type TimelineSelection,
 } from './TimelineSelection';
-import {getTrackVolumeKeyframeRanges} from './volume-callback-keyframes';
-import {getStudioSequencePropStatus} from './volume-callback-keyframes';
 
 const {
 	getEditorKeyframeValueToAdd,
@@ -248,7 +249,7 @@ const resolveKeyframeControlTarget = ({
 			propStatuses,
 			nodePath,
 			fieldNode.field.key,
-			getTrackVolumeKeyframeRanges(track.sequence),
+			getLayerKeyframeTiming(track.sequence),
 		);
 		if (sequenceSelectedPropStatus === null) {
 			return null;
@@ -492,7 +493,10 @@ export const TimelineKeyframeControls: React.FC<{
 	const videoConfig = useVideoConfig();
 	const timelinePosition = Internals.Timeline.useTimelinePosition();
 	const seekFrame = Internals.Timeline.useTimelineSeekFrame();
-	const {setPropStatuses} = useContext(Internals.VisualModeSettersContext);
+	const setters = useContext(Internals.VisualModeSettersContext);
+	const {getSnapshot} = useContext(
+		Internals.VisualModePropStatusesSubscriptionContext,
+	);
 	const deleteKeyframes = useDeleteKeyframes({notifyOnError: true});
 	const propStatusesRef = useContext(
 		Internals.VisualModePropStatusesRefContext,
@@ -731,17 +735,28 @@ export const TimelineKeyframeControls: React.FC<{
 			}
 
 			const addChangeValues = addChanges.map(({change}) => change);
-			await callAddKeyframes({
-				sequenceKeyframes: addChangeValues.filter(
-					(change): change is AddSequenceKeyframeChange =>
-						!hasEffectIndex(change),
-				),
-				effectKeyframes: addChangeValues.filter(
-					(change): change is AddEffectKeyframeChange => hasEffectIndex(change),
-				),
-				setPropStatuses,
-				clientId,
-			});
+			try {
+				await callAddKeyframes({
+					sequenceKeyframes: addChangeValues.filter(
+						(change): change is AddSequenceKeyframeChange =>
+							!hasEffectIndex(change),
+					),
+					effectKeyframes: addChangeValues.filter(
+						(change): change is AddEffectKeyframeChange =>
+							hasEffectIndex(change),
+					),
+					setters,
+					getSnapshot,
+					clientId,
+				});
+			} catch (error) {
+				showNotification(
+					`Could not add keyframe: ${error instanceof Error ? error.message : String(error)}`,
+					4000,
+				);
+				return;
+			}
+
 			for (const {target} of addChanges) {
 				expandParentTracks(target.nodePathInfo);
 			}
@@ -779,7 +794,8 @@ export const TimelineKeyframeControls: React.FC<{
 			schema,
 			selectItems,
 			selectedItems,
-			setPropStatuses,
+			setters,
+			getSnapshot,
 			tracksRef,
 		],
 	);

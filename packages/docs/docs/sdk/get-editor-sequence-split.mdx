@@ -93,7 +93,7 @@ Whether the layer can be split at `frame`. It is `true` if `frame` is an integer
 
 Only set if `canSplit` is `true`. The `frame` for [`splitSequences()`](/docs/codemods/split-sequences), in the same clock as the `from` prop of the layer.
 
-It is different from the frame of the composition if the layer is nested in a layer that starts later, is trimmed or has a `playbackRate`. It can be a fraction. Do not round it, otherwise the layer is split at another frame than requested.
+It is different from the frame of the composition if the layer is nested in a layer that starts later, is trimmed or has a `playbackRate`, including one that [changes over time](/docs/speed-ramps). It can be a fraction. Do not round it, otherwise the layer is split at another frame than requested.
 
 ### reason
 

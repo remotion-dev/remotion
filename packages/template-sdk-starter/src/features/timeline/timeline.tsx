@@ -940,13 +940,11 @@ export const Timeline: React.FC = () => {
       const { sequence } = layer.track;
       const runtimeValues =
         sequence.controls?.runtimeValues.getSnapshot() ?? {};
-      const parentPlaybackRate = layer.track.keyframePlaybackRate;
-      const playbackRate = parentPlaybackRate * limits.playbackRate;
-      let visibleSourceDuration =
-        (sequence.from + sequence.duration - layer.track.cascadedStart) *
-        playbackRate;
+      const parentOffset = (frame: number) =>
+        limits.getParentFrame(frame) - layer.track.localStart;
+      const end = sequence.from + sequence.duration;
+      const visibleDuration = parentOffset(end);
       let sourceFrom = 0;
-      let sourceDuration = visibleSourceDuration;
       let sourceTrimBefore =
         typeof runtimeValues.trimBefore === "number"
           ? runtimeValues.trimBefore
@@ -963,7 +961,6 @@ export const Timeline: React.FC = () => {
             sequence.controls?.videoConfigValues ?? null,
           );
           const fromStatus = props.from;
-          const durationStatus = props.durationInFrames;
           const trimBeforeStatus = props.trimBefore;
           const allowed = getEditorSequenceActions({
             track: layer.track,
@@ -996,25 +993,6 @@ export const Timeline: React.FC = () => {
           }
 
           if (
-            durationStatus?.status === "static" &&
-            typeof durationStatus.codeValue === "number"
-          ) {
-            sourceDuration = durationStatus.codeValue;
-            if (
-              Math.abs(visibleSourceDuration - sourceDuration) <=
-              Number.EPSILON *
-                Math.max(
-                  1,
-                  Math.abs(visibleSourceDuration),
-                  Math.abs(sourceDuration),
-                ) *
-                8
-            ) {
-              visibleSourceDuration = sourceDuration;
-            }
-          }
-
-          if (
             trimBeforeStatus?.status === "static" &&
             typeof trimBeforeStatus.codeValue === "number"
           ) {
@@ -1038,12 +1016,10 @@ export const Timeline: React.FC = () => {
               key: "from",
               value: normalizeSourceFrame(
                 sourceFrom +
-                  Math.max(
+                  clamp(
+                    parentOffset(layer.track.cascadedStart + deltaFrames),
                     limits.minimumFrom - layer.track.localStart,
-                    Math.min(
-                      limits.maximumFrom - layer.track.localStart,
-                      deltaFrames * parentPlaybackRate,
-                    ),
+                    limits.maximumFrom - layer.track.localStart,
                   ),
               ),
               defaultValue: 0,
@@ -1056,50 +1032,35 @@ export const Timeline: React.FC = () => {
             {
               key: "durationInFrames",
               value: normalizeSourceFrame(
-                visibleSourceDuration +
-                  Math.max(
-                    Math.min(
-                      0,
-                      limits.minimumDuration * limits.playbackRate -
-                        visibleSourceDuration,
-                    ),
-                    Math.min(
-                      Math.max(
-                        0,
-                        limits.maximumDuration * limits.playbackRate -
-                          visibleSourceDuration,
-                      ),
-                      deltaFrames * playbackRate,
-                    ),
+                limits.getSourceDuration(
+                  clamp(
+                    parentOffset(end + deltaFrames),
+                    Math.min(visibleDuration, limits.minimumDuration),
+                    Math.max(visibleDuration, limits.maximumDuration),
                   ),
+                ),
               ),
               defaultValue: null,
             },
           ];
         }
 
-        const hiddenStart =
-          (sequence.from - layer.track.cascadedStart) * parentPlaybackRate;
-        const parentDeltaFrames = Math.max(
-          limits.minimumFrom - layer.track.localStart,
-          (layer.track.parentVisibleStart - layer.track.cascadedStart) *
-            parentPlaybackRate,
-          Math.min(
-            hiddenStart +
-              Math.max(
-                0,
-                Math.min(
-                  sourceDuration,
-                  visibleSourceDuration,
-                  (durationInFrames - layer.track.cascadedStart) * playbackRate,
-                ) /
-                  limits.playbackRate -
-                  limits.minimumDuration,
-              ),
-            hiddenStart + deltaFrames * parentPlaybackRate,
+        const hiddenStart = parentOffset(sequence.from);
+        const parentDeltaFrames = clamp(
+          parentOffset(sequence.from + deltaFrames),
+          Math.max(
+            limits.minimumFrom - layer.track.localStart,
+            parentOffset(layer.track.parentVisibleStart),
+          ),
+          Math.max(
+            hiddenStart,
+            Math.min(limits.initialDuration, visibleDuration) -
+              limits.minimumDuration,
           ),
         );
-        const childDeltaFrames = parentDeltaFrames * limits.playbackRate;
+        // The ramp starts over at the new left edge. The skipped prefix and
+        // the remaining duration can cover different parts of the curve.
+        const childDeltaFrames = limits.getSourceDuration(parentDeltaFrames);
         return [
           {
             key: "from",
@@ -1108,7 +1069,11 @@ export const Timeline: React.FC = () => {
           },
           {
             key: "durationInFrames",
-            value: normalizeSourceFrame(sourceDuration - childDeltaFrames),
+            value: normalizeSourceFrame(
+              limits.getSourceDuration(
+                limits.initialDuration - parentDeltaFrames,
+              ),
+            ),
             defaultValue: null,
           },
           {

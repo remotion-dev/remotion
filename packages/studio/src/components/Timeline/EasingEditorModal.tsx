@@ -45,6 +45,7 @@ import {
 	makeEasingDragOverride,
 	updateSelectedTimelineEasings,
 } from './update-selected-easing';
+import {useSequencePropPreview} from './use-sequence-prop-preview';
 
 type CubicBezierTuple = [number, number, number, number];
 type BezierEasing = Extract<TimelineEasingValue, {type: 'bezier'}>;
@@ -402,17 +403,6 @@ export const areEasingsEqual = (
 				`Unsupported easing: ${JSON.stringify(first satisfies never)}`,
 			);
 	}
-};
-
-const getEasingUpdateTargetKey = (update: SelectedEasingUpdate) => {
-	const nodePathKey = Internals.makeSequencePropsSubscriptionKey(
-		update.nodePath,
-	);
-	if (update.type === 'sequence') {
-		return `sequence:${nodePathKey}:${update.fieldKey}:${update.segmentIndex}`;
-	}
-
-	return `effect:${nodePathKey}:${update.effectIndex}:${update.fieldKey}:${update.segmentIndex}`;
 };
 
 const getBuiltInVisualStyleFieldSchema = (
@@ -1523,18 +1513,14 @@ const EasingEditorUnmemoized: React.FC<{
 	const propStatusesRef = useContext(
 		Internals.VisualModePropStatusesRefContext,
 	);
-	const {
-		setDragOverrides,
-		clearDragOverrides,
-		setEffectDragOverrides,
-		clearEffectDragOverrides,
-		setPropStatuses,
-	} = useContext(Internals.VisualModeSettersContext);
+	const setters = useContext(Internals.VisualModeSettersContext);
+	const {getSnapshot} = useContext(
+		Internals.VisualModePropStatusesSubscriptionContext,
+	);
+	const {getPreview, cancelPreview} = useSequencePropPreview();
 	const {overrideIdToNodePathMappings} = useContext(
 		Internals.OverrideIdsToNodePathsGettersContext,
 	);
-	const liveOverrideVersionRef = useRef(0);
-	const pendingOverrideTargetsRef = useRef<SelectedEasingUpdate[]>([]);
 	const getCurrentEasingUpdates = useCallback(() => {
 		return getSelectedEasingUpdates({
 			selections: state.selections,
@@ -1552,138 +1538,52 @@ const EasingEditorUnmemoized: React.FC<{
 		state.selections,
 	]);
 
-	const clearEasingDragOverrides = useCallback(
-		(updates: readonly SelectedEasingUpdate[]) => {
-			const sequenceTargets = new Set<string>();
-			const effectTargets = new Set<string>();
-
-			for (const update of updates) {
-				const key = Internals.makeSequencePropsSubscriptionKey(update.nodePath);
-				if (update.type === 'sequence') {
-					if (!sequenceTargets.has(key)) {
-						sequenceTargets.add(key);
-						clearDragOverrides(update.nodePath);
-					}
-
-					continue;
-				}
-
-				const effectKey = `${key}.${update.effectIndex}`;
-				if (!effectTargets.has(effectKey)) {
-					effectTargets.add(effectKey);
-					clearEffectDragOverrides(update.nodePath, update.effectIndex);
-				}
-			}
-		},
-		[clearDragOverrides, clearEffectDragOverrides],
-	);
-
 	const applyLiveEasing = useCallback(
 		(easing: TimelineEasingValue) => {
-			const updates = getCurrentEasingUpdates();
-			liveOverrideVersionRef.current++;
-			const nextTargetKeys = new Set(updates.map(getEasingUpdateTargetKey));
-			const staleTargets = pendingOverrideTargetsRef.current.filter(
-				(update) => !nextTargetKeys.has(getEasingUpdateTargetKey(update)),
-			);
-
-			clearEasingDragOverrides(staleTargets);
-			pendingOverrideTargetsRef.current = updates;
-
-			for (const update of updates) {
-				const dragOverrideValue = makeEasingDragOverride({update, easing});
-				if (dragOverrideValue === null) {
-					continue;
-				}
-
+			const preview = getPreview();
+			for (const update of getCurrentEasingUpdates()) {
+				const value = makeEasingDragOverride({update, easing});
+				if (value === null) continue;
+				const {nodePath, fieldKey} = update;
 				if (update.type === 'sequence') {
-					setDragOverrides(update.nodePath, update.fieldKey, dragOverrideValue);
+					preview.setDragOverrides(nodePath, fieldKey, value);
 				} else {
-					setEffectDragOverrides(
-						update.nodePath,
-						update.effectIndex,
-						update.fieldKey,
-						dragOverrideValue,
+					preview.setEffectDragOverridesBatch(
+						[{nodePath, effectIndex: update.effectIndex, key: fieldKey, value}],
+						setters.updateEffectDragOverridesBatch,
 					);
 				}
 			}
 		},
-		[
-			clearEasingDragOverrides,
-			getCurrentEasingUpdates,
-			setDragOverrides,
-			setEffectDragOverrides,
-		],
-	);
-
-	const clearPendingEasingDragOverrides = useCallback(
-		(version: number) => {
-			if (version !== liveOverrideVersionRef.current) {
-				return;
-			}
-
-			clearEasingDragOverrides(pendingOverrideTargetsRef.current);
-			pendingOverrideTargetsRef.current = [];
-		},
-		[clearEasingDragOverrides],
+		[getCurrentEasingUpdates, getPreview, setters],
 	);
 
 	const commitEasing = useCallback(
 		(easing: TimelineEasingValue) => {
-			const version = liveOverrideVersionRef.current;
 			const updates = getCurrentEasingUpdates();
-			const hasChange = updates.some(
-				(update) => !areEasingsEqual(update.currentEasing, easing),
-			);
-
 			if (
-				previewServerState.type !== 'connected' ||
-				updates.length === 0 ||
-				!hasChange
+				previewServerState.type === 'connected' &&
+				updates.some((update) => !areEasingsEqual(update.currentEasing, easing))
 			) {
-				clearPendingEasingDragOverrides(version);
-				return;
+				updateSelectedTimelineEasings({
+					updates,
+					setters,
+					getSnapshot,
+					clientId: previewServerState.clientId,
+					easing,
+				})?.catch(() => undefined);
 			}
 
-			const promise = updateSelectedTimelineEasings({
-				selections: state.selections,
-				tracks: calculateTimeline({
-					sequences: sequencesRef.current,
-					overrideIdsToNodePaths: overrideIdToNodePathMappings,
-				}).tracks,
-				propStatuses: propStatusesRef.current,
-				setPropStatuses,
-				clientId: previewServerState.clientId,
-				easing,
-			});
-
-			if (promise === null) {
-				clearPendingEasingDragOverrides(version);
-				return;
-			}
-
-			promise
-				.catch(() => undefined)
-				.finally(() => {
-					clearPendingEasingDragOverrides(version);
-				});
+			cancelPreview();
 		},
 		[
-			calculateTimeline,
-			clearPendingEasingDragOverrides,
+			cancelPreview,
 			getCurrentEasingUpdates,
-			overrideIdToNodePathMappings,
+			getSnapshot,
 			previewServerState,
-			propStatusesRef,
-			sequencesRef,
-			setPropStatuses,
-			state.selections,
+			setters,
 		],
 	);
-
-	const cancelPreview = useCallback(() => {
-		clearPendingEasingDragOverrides(liveOverrideVersionRef.current);
-	}, [clearPendingEasingDragOverrides]);
 
 	return (
 		<EasingCurveEditor
