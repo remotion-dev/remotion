@@ -51,7 +51,11 @@ At which frame this clip should start relative to the parent timeline. Default i
 
 ### `durationInFrames?`<AvailableFrom v="4.0.446" />
 
-Selects this many source frames starting at `trimBefore`. At constant speed the clip occupies `durationInFrames / playbackRate` frames in the parent. If [playback speed changes over time](/docs/speed-ramps), the clip ends when the sum of the speeds reaches the selected length. Enabling `loop` repeats that range. Same meaning as [`durationInFrames`](/docs/sequence#durationinframes) on [`<Sequence>`](/docs/sequence).
+Selects this many source frames starting at `trimBefore`.
+
+If [playback speed changes over time](/docs/speed-ramps), the clip ends when the sum of the speeds reaches the selected length.
+
+Enabling `loop` repeats that range.
 
 :::note
 You can still wrap `<Audio>` in an outer [`<Sequence>`](/docs/sequence). Timing [cascades](/docs/sequence#cascading) like nested sequences.
