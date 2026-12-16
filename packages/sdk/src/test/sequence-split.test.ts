@@ -8,7 +8,7 @@ import {createTimelineCalculator} from '../calculate-timeline';
 import {
 	getEditorSequenceActions,
 	getEditorSequenceSplit,
-	type EditorSequenceSplit,
+	type EditorSequenceSplitReason,
 } from '../index';
 
 type SplitInput = Parameters<typeof getEditorSequenceSplit>[0];
@@ -183,7 +183,7 @@ const refusals: {
 	name: string;
 	track: SplitInput['track'];
 	frame: number;
-	reason: Extract<EditorSequenceSplit, {canSplit: false}>['reason'];
+	reason: EditorSequenceSplitReason;
 }[] = [
 	{
 		name: 'start',

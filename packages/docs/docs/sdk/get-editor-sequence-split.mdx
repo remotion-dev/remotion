@@ -97,7 +97,7 @@ It is different from the frame of the composition if the layer is nested in a la
 
 ### reason
 
-Only set if `canSplit` is `false`. A code that says why the layer cannot be split. It is not meant to be shown to users, the application writes the text.
+Only set if `canSplit` is `false`. A code that says why the layer cannot be split. It is not meant to be shown to users, the application writes the text. The type of the codes is exported as `EditorSequenceSplitReason`, for example to write a text for every code in a `Record<EditorSequenceSplitReason, string>`.
 
 | Code                      | The layer cannot be split because                                                                                                                                              |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

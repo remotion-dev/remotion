@@ -1,4 +1,7 @@
-import {getEditorSequenceSplit, type EditorSequenceSplit} from '@remotion/sdk';
+import {
+	getEditorSequenceSplit,
+	type EditorSequenceSplitReason,
+} from '@remotion/sdk';
 import type {PropStatuses} from 'remotion';
 import {Internals} from 'remotion';
 import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
@@ -20,7 +23,7 @@ import {
 import type {TimelineSelection} from './TimelineSelection';
 
 export const sequenceSplitReasonTexts: Record<
-	Extract<EditorSequenceSplit, {canSplit: false}>['reason'],
+	EditorSequenceSplitReason,
 	string
 > = {
 	'track-container': 'Track containers cannot be split from the Studio',
