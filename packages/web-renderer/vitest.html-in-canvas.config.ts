@@ -6,6 +6,9 @@ import base from './vitest.config';
 // REMOTION_CHROME_EXECUTABLE=/path/to/chrome bunx vitest --run --config vitest.html-in-canvas.config.ts
 export default defineConfig({
 	...base,
+	// This suite only scans the native fixtures. Reusing its dependency cache
+	// in the full suite can reload React when Vite discovers Three.js.
+	cacheDir: 'node_modules/.vite/html-in-canvas',
 	test: {
 		...base.test,
 		include: ['src/test/html-in-canvas.test.tsx'],
