@@ -4159,21 +4159,21 @@ test('Canvas outline selection uses conventional modifier keys', () => {
 			metaKey: false,
 			ctrlKey: false,
 		}),
-	).toEqual({shiftKey: true, toggleKey: false});
+	).toEqual({mode: 'range'});
 	expect(
 		getOutlineSelectionInteraction({
 			shiftKey: false,
 			metaKey: true,
 			ctrlKey: false,
 		}),
-	).toEqual({shiftKey: false, toggleKey: true});
+	).toEqual({mode: 'toggle'});
 	expect(
 		getOutlineSelectionInteraction({
 			shiftKey: false,
 			metaKey: false,
 			ctrlKey: true,
 		}),
-	).toEqual({shiftKey: false, toggleKey: true});
+	).toEqual({mode: 'toggle'});
 });
 
 test('Sequence double-click opens the first connected composition before its source', () => {
@@ -9167,7 +9167,7 @@ test('Cmd/Ctrl+click toggles row selections', () => {
 				anchor: rowA,
 			},
 			clickedItem: rowB,
-			interaction: {shiftKey: false, toggleKey: true},
+			interaction: {mode: 'toggle'},
 			allSelectableItems,
 		}),
 	).toEqual({
@@ -9182,7 +9182,7 @@ test('Cmd/Ctrl+click toggles row selections', () => {
 				anchor: rowB,
 			},
 			clickedItem: rowA,
-			interaction: {shiftKey: false, toggleKey: true},
+			interaction: {mode: 'toggle'},
 			allSelectableItems,
 		}),
 	).toEqual({
@@ -9212,7 +9212,7 @@ test('Cmd/Ctrl+click mixes compatible prop row selections', () => {
 				anchor: sequenceProp,
 			},
 			clickedItem: effectProp,
-			interaction: {shiftKey: false, toggleKey: true},
+			interaction: {mode: 'toggle'},
 			allSelectableItems,
 		}),
 	).toEqual({
@@ -9227,7 +9227,7 @@ test('Cmd/Ctrl+click mixes compatible prop row selections', () => {
 				anchor: effectProp,
 			},
 			clickedItem: effectProp,
-			interaction: {shiftKey: false, toggleKey: true},
+			interaction: {mode: 'toggle'},
 			allSelectableItems,
 		}),
 	).toEqual({
@@ -9257,7 +9257,7 @@ test('Cmd/Ctrl+click mixes compatible keyframe and easing selections', () => {
 				anchor: keyframe,
 			},
 			clickedItem: easing,
-			interaction: {shiftKey: false, toggleKey: true},
+			interaction: {mode: 'toggle'},
 			allSelectableItems: [keyframe, easing],
 		}),
 	).toEqual({
@@ -9285,7 +9285,7 @@ test('Cmd/Ctrl+click replaces incompatible mixed selections', () => {
 				anchor: sequenceProp,
 			},
 			clickedItem: keyframe,
-			interaction: {shiftKey: false, toggleKey: true},
+			interaction: {mode: 'toggle'},
 			allSelectableItems: [sequenceProp, keyframe],
 		}),
 	).toEqual({
@@ -9310,7 +9310,7 @@ test('Guide selections are single selections and incompatible with timeline item
 				anchor: rowA,
 			},
 			clickedItem: guideA,
-			interaction: {shiftKey: false, toggleKey: true},
+			interaction: {mode: 'toggle'},
 			allSelectableItems: [rowA, guideA, guideB],
 		}),
 	).toEqual({
@@ -9324,7 +9324,7 @@ test('Guide selections are single selections and incompatible with timeline item
 				anchor: guideA,
 			},
 			clickedItem: guideB,
-			interaction: {shiftKey: true, toggleKey: false},
+			interaction: {mode: 'range'},
 			allSelectableItems: [rowA, guideA, guideB],
 		}),
 	).toEqual({
@@ -9355,7 +9355,7 @@ test('Shift+click selects a contiguous row range from the anchor', () => {
 				anchor: rowA,
 			},
 			clickedItem: rowC,
-			interaction: {shiftKey: true, toggleKey: false},
+			interaction: {mode: 'range'},
 			allSelectableItems,
 		}),
 	).toEqual({
@@ -9393,7 +9393,7 @@ test('Shift+click can select an inspector effect range', () => {
 				anchor: {type: 'sequence-effect', nodePathInfo: effectA, i: 0},
 			},
 			clickedItem: {type: 'sequence-effect', nodePathInfo: effectC, i: 2},
-			interaction: {shiftKey: true, toggleKey: false},
+			interaction: {mode: 'range'},
 			allSelectableItems,
 		}),
 	).toEqual({
@@ -9424,7 +9424,7 @@ test('Shift+click with no matching anchor falls back to single selection', () =>
 				anchor: keyframe,
 			},
 			clickedItem: rowA,
-			interaction: {shiftKey: true, toggleKey: false},
+			interaction: {mode: 'range'},
 			allSelectableItems: [rowA],
 		}),
 	).toEqual({
@@ -9454,7 +9454,7 @@ test('Selecting an easing segment replaces keyframe selection with the new type'
 				anchor: keyframe,
 			},
 			clickedItem: easing,
-			interaction: {shiftKey: false, toggleKey: false},
+			interaction: {mode: 'replace'},
 			allSelectableItems: [keyframe, easing],
 		}),
 	).toEqual({
@@ -9485,7 +9485,7 @@ test('Dragging an easing segment drags selected keyframes', () => {
 	expect(
 		getKeyframesForTimelineEasingDrag({
 			currentSelections: [selectedKeyframeA, selectedKeyframeB],
-			interaction: {shiftKey: false, toggleKey: false},
+			interaction: {mode: 'replace'},
 			selectionItem: easing,
 			selected: false,
 		}),
@@ -9511,7 +9511,7 @@ test('Dragging only selected easing segments drags connected keyframes', () => {
 	expect(
 		getKeyframesForTimelineEasingDrag({
 			currentSelections: [easingA, easingB],
-			interaction: {shiftKey: false, toggleKey: false},
+			interaction: {mode: 'replace'},
 			selectionItem: easingA,
 			selected: true,
 		}),

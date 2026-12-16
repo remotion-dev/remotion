@@ -1,6 +1,6 @@
 import type {TSequence} from 'remotion';
 import {Internals} from 'remotion';
-import type {TimelineTrackData} from './get-timeline-sequence-sort-key';
+import type {EditorLayer} from './get-timeline-sequence-sort-key';
 import {getTimelineSequenceTimingLimits} from './get-timeline-sequence-timing-limits';
 import type {EditorSequencePropStatusResolver} from './sequence-props-change';
 
@@ -25,8 +25,8 @@ export const getEditorSequenceTimingLimits = ({
 	getSequencePropStatuses,
 	getMediaDurationInSeconds,
 }: {
-	readonly track: TimelineTrackData;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly track: EditorLayer;
+	readonly tracks: readonly EditorLayer[];
 	readonly sequences: readonly TSequence[];
 	readonly compositionDurationInFrames: number;
 	readonly movingSequenceIds: ReadonlySet<string> | null;

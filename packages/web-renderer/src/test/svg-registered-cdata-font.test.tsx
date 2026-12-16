@@ -65,8 +65,8 @@ test.for(registeredCdataWrappers.map((wrapper) => ({wrapper})))(
 
 			for (let index = 0; index < originals.length; index++) {
 				const element = originals[index];
-				const pending = turnSvgIntoDrawable(element, null);
-				expect(turnSvgIntoDrawable(element, null)).toBe(pending);
+				const pending = turnSvgIntoDrawable(element, null, null);
+				expect(turnSvgIntoDrawable(element, null, null)).toBe(pending);
 				await pending;
 				const leaf = document
 					.createTreeWalker(
@@ -76,11 +76,11 @@ test.for(registeredCdataWrappers.map((wrapper) => ({wrapper})))(
 					.nextNode() as CharacterData;
 				const content = leaf.data;
 				leaf.data = 'Wave';
-				const changed = turnSvgIntoDrawable(element, null);
+				const changed = turnSvgIntoDrawable(element, null, null);
 				expect(changed).not.toBe(pending);
 				await changed;
 				leaf.data = content;
-				const restored = turnSvgIntoDrawable(element, null);
+				const restored = turnSvgIntoDrawable(element, null, null);
 				expect(restored).not.toBe(changed);
 				await restored;
 				expect(new XMLSerializer().serializeToString(element)).toBe(

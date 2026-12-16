@@ -22,7 +22,7 @@ import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { usePlaybackFrame } from "../playback/use-playback";
 import { getFileName } from "../project/project-files";
-import { getLayerLabel, getNodeReference, type Layer } from "../layers/layers";
+import { getLayerLabel, getNodeReference, type ResolvedLayer } from "../layers/layers";
 import {
   fieldGroupLabels,
   fieldGroupOrder,
@@ -53,7 +53,7 @@ const keyframeNavButtonClass =
   "text-muted-foreground-dim hover:text-foreground disabled:hover:text-muted-foreground-dim flex h-5 w-2 items-center justify-center disabled:opacity-30";
 
 const KeyframeControls: React.FC<{
-  readonly layer: Layer;
+  readonly layer: ResolvedLayer;
   readonly fieldKey: string;
   readonly schema: InteractivitySchema;
   readonly status: CanUpdateSequencePropStatus;
@@ -158,7 +158,7 @@ type PropFieldEditorProps = {
 };
 
 const PropEditor: React.FC<{
-  readonly layer: Layer;
+  readonly layer: ResolvedLayer;
   readonly schema: InteractivitySchema;
   readonly fieldKey: string;
   readonly field: VisibleField["field"];
@@ -249,7 +249,7 @@ const PropEditor: React.FC<{
 };
 
 const KeyframedPropEditor: React.FC<{
-  readonly layer: Layer;
+  readonly layer: ResolvedLayer;
   readonly schema: InteractivitySchema;
   readonly fieldKey: string;
   readonly field: VisibleField["field"];
@@ -399,10 +399,20 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
             unit="X"
             step={field.step ?? 1}
             onCommit={(x) =>
-              commit(serializeEditorTranslate([x ?? 0, current.y, null], 2))
+              commit(
+                serializeEditorTranslate({
+                  translate: [x ?? 0, current.y, null],
+                  decimalPlaces: 2,
+                }),
+              )
             }
             onLiveChange={(x) =>
-              preview(serializeEditorTranslate([x, current.y, null], 2))
+              preview(
+                serializeEditorTranslate({
+                  translate: [x, current.y, null],
+                  decimalPlaces: 2,
+                }),
+              )
             }
             onCancel={onCancelPreview}
           />
@@ -412,10 +422,20 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
             unit="Y"
             step={field.step ?? 1}
             onCommit={(y) =>
-              commit(serializeEditorTranslate([current.x, y ?? 0, null], 2))
+              commit(
+                serializeEditorTranslate({
+                  translate: [current.x, y ?? 0, null],
+                  decimalPlaces: 2,
+                }),
+              )
             }
             onLiveChange={(y) =>
-              preview(serializeEditorTranslate([current.x, y, null], 2))
+              preview(
+                serializeEditorTranslate({
+                  translate: [current.x, y, null],
+                  decimalPlaces: 2,
+                }),
+              )
             }
             onCancel={onCancelPreview}
           />
@@ -490,8 +510,19 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
             }
             unit="°"
             step={field.step ?? 1}
-            onCommit={(value) => commit(serializeEditorRotation(value ?? 0, 2))}
-            onLiveChange={(value) => preview(serializeEditorRotation(value, 2))}
+            onCommit={(value) =>
+              commit(
+                serializeEditorRotation({
+                  degrees: value ?? 0,
+                  decimalPlaces: 2,
+                }),
+              )
+            }
+            onLiveChange={(value) =>
+              preview(
+                serializeEditorRotation({ degrees: value, decimalPlaces: 2 }),
+              )
+            }
             onCancel={onCancelPreview}
           />
         </FieldRow>
@@ -617,7 +648,7 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
   }
 };
 
-export const LayerInspector: React.FC<{ readonly layer: Layer }> = ({
+export const LayerInspector: React.FC<{ readonly layer: ResolvedLayer }> = ({
   layer,
 }) => {
   const { project, actions, composition } = useEditor();

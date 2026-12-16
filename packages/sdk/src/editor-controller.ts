@@ -1,7 +1,6 @@
 import type React from 'react';
 import {useState} from 'react';
 import type {
-	DragOverrideValue,
 	OverrideIdToNodePaths,
 	SequencePropsSubscriptionKey,
 	TSequence,
@@ -9,10 +8,11 @@ import type {
 import {Internals} from 'remotion';
 import {createTimelineCalculator} from './calculate-timeline';
 import type {
+	EditorLayer,
 	SequenceNodePathInfo,
-	TimelineTrackData,
 } from './get-timeline-sequence-sort-key';
 import {createEditorHoverController, type EditorHoverController} from './hover';
+import type {EditorOptimisticValue} from './optimistic-value';
 import {
 	createEditorSelectionController,
 	type EditorSelectionController,
@@ -27,20 +27,22 @@ type VisualModeSetters = React.ContextType<
 	typeof Internals.VisualModeSettersContext
 >;
 
+export type EditorOptimisticValuesSetOptions = {
+	readonly nodePathInfo: SequenceNodePathInfo;
+	readonly key: string;
+	readonly value: EditorOptimisticValue;
+};
+
 export type EditorOptimisticValuesController = {
 	/** Preview a prop value on the mounted sequence without changing the source. */
-	readonly set: (
-		nodePathInfo: SequenceNodePathInfo,
-		key: string,
-		value: DragOverrideValue,
-	) => void;
+	readonly set: (options: EditorOptimisticValuesSetOptions) => void;
 	/** Remove every optimistic value of the sequence. */
 	readonly clear: (nodePathInfo: SequenceNodePathInfo) => void;
 };
 
 export type EditorController = {
-	readonly timeline: {
-		readonly getSnapshot: () => readonly TimelineTrackData[];
+	readonly layers: {
+		readonly getSnapshot: () => readonly EditorLayer[];
 		readonly getSequences: () => readonly TSequence[];
 		readonly subscribe: (listener: () => void) => () => void;
 	};
@@ -48,8 +50,8 @@ export type EditorController = {
 	readonly hover: EditorHoverController;
 	readonly optimisticValues: EditorOptimisticValuesController;
 	/**
-	 * Map `track.sequence.controls.overrideId` values to the source nodes the
-	 * sequences were mounted from. Populates `nodePathInfo` on the timeline.
+	 * Map `layer.sequence.controls.overrideId` values to the source nodes the
+	 * sequences were mounted from. Populates `nodePathInfo` on each layer.
 	 */
 	readonly setSequenceNodePaths: (
 		nodePaths: Record<string, SequencePropsSubscriptionKey>,
@@ -72,7 +74,16 @@ export type EditorController = {
 	) => void;
 };
 
+/** Where a controller without a canvas sends what only the canvas can apply. */
+export type EditorControllerRemote = {
+	readonly setOptimisticValue: EditorOptimisticValuesController['set'];
+	readonly clearOptimisticValues: EditorOptimisticValuesController['clear'];
+	readonly queueRemappings: EditorController['queueSequenceNodePathRemappings'];
+	readonly remap: EditorController['remapSequenceNodePaths'];
+};
+
 type EditorControllerInternals = {
+	readonly setRemote: (remote: EditorControllerRemote | null) => void;
 	readonly setSequences: (sequences: TSequence[]) => void;
 	readonly clear: () => void;
 	readonly nodePaths: {
@@ -110,27 +121,26 @@ const nodePathsAreEqual = (
 
 export const createEditorController = (): EditorController => {
 	const calculateTimeline = createTimelineCalculator();
-	let timelineSnapshot: readonly TimelineTrackData[] = [];
+	let layersSnapshot: readonly EditorLayer[] = [];
 	let sequences: TSequence[] = [];
 	let nodePaths: OverrideIdToNodePaths = {};
 	let visualModeSetters: VisualModeSetters | null = null;
+	let remote: EditorControllerRemote | null = null;
 	// One entry per source edit: the remappings of an edit must not be chained
 	// with each other, only with those of earlier edits.
 	let queuedRemappings: (readonly EditorSequenceNodePathRemapping[])[] = [];
-	const timelineListeners = new Set<() => void>();
+	const layersListeners = new Set<() => void>();
 	const nodePathListeners = new Set<() => void>();
 
-	const updateTimelineSnapshot = (
-		nextSnapshot: readonly TimelineTrackData[],
-	) => {
-		timelineSnapshot = nextSnapshot;
-		for (const listener of timelineListeners) {
+	const updateLayersSnapshot = (nextSnapshot: readonly EditorLayer[]) => {
+		layersSnapshot = nextSnapshot;
+		for (const listener of layersListeners) {
 			listener();
 		}
 	};
 
-	const recalculateTimeline = () => {
-		updateTimelineSnapshot(
+	const recalculateLayers = () => {
+		updateLayersSnapshot(
 			calculateTimeline({
 				sequences,
 				overrideIdsToNodePaths: nodePaths,
@@ -144,7 +154,7 @@ export const createEditorController = (): EditorController => {
 			listener();
 		}
 
-		recalculateTimeline();
+		recalculateLayers();
 	};
 
 	const selection = createEditorSelectionController();
@@ -174,18 +184,24 @@ export const createEditorController = (): EditorController => {
 	};
 
 	const controller: EditorController = {
-		timeline: {
-			getSnapshot: () => timelineSnapshot,
+		layers: {
+			getSnapshot: () => layersSnapshot,
 			getSequences: () => sequences,
 			subscribe: (listener) => {
-				timelineListeners.add(listener);
-				return () => timelineListeners.delete(listener);
+				layersListeners.add(listener);
+				return () => layersListeners.delete(listener);
 			},
 		},
 		selection,
 		hover,
 		optimisticValues: {
-			set: (nodePathInfo, key, value) => {
+			set: (options) => {
+				if (remote) {
+					remote.setOptimisticValue(options);
+					return;
+				}
+
+				const {nodePathInfo, key, value} = options;
 				visualModeSetters?.setDragOverrides(
 					nodePathInfo.sequenceSubscriptionKey,
 					key,
@@ -193,6 +209,11 @@ export const createEditorController = (): EditorController => {
 				);
 			},
 			clear: (nodePathInfo) => {
+				if (remote) {
+					remote.clearOptimisticValues(nodePathInfo);
+					return;
+				}
+
 				visualModeSetters?.clearDragOverrides(
 					nodePathInfo.sequenceSubscriptionKey,
 				);
@@ -206,21 +227,36 @@ export const createEditorController = (): EditorController => {
 			setNodePaths({...nextNodePaths});
 		},
 		queueSequenceNodePathRemappings: (remappings) => {
+			if (remote) {
+				remote.queueRemappings(remappings);
+				return;
+			}
+
 			if (remappings.length > 0) {
 				queuedRemappings.push(remappings);
 			}
 		},
-		remapSequenceNodePaths,
+		remapSequenceNodePaths: (remappings) => {
+			if (remote) {
+				remote.remap(remappings);
+				return;
+			}
+
+			remapSequenceNodePaths(remappings);
+		},
 	};
 
 	controllerInternals.set(controller, {
+		setRemote: (nextRemote) => {
+			remote = nextRemote;
+		},
 		setSequences: (nextSequences) => {
 			sequences = nextSequences;
-			recalculateTimeline();
+			recalculateLayers();
 		},
 		clear: () => {
 			sequences = [];
-			updateTimelineSnapshot([]);
+			updateLayersSnapshot([]);
 			controller.hover.clear(null);
 		},
 		nodePaths: {

@@ -54,7 +54,7 @@ A new project in the editor starts as a copy of these files, placed below `src/r
 - `src/app` – the Next.js App Router page, which picks the host.
 - `src/features` – one folder per feature, each with its components, state, actions and tests: `project`, `preview`, `layers`, `timeline`, `inspector`, `compositions`, `code-editor`, `playback`, `render`, `shortcuts` and `agent`. `editor` is the shell: layout, top bar, notices, and the store and actions that the features plug into. It takes a `document` and has no Next.js imports.
 - `src/features/project` – the project document (the files as the editor sees them, the undo history of the session and the queue of writes to the host), the host adapters and the initial state of a new project, see [Where the files live](#where-the-files-live).
-- `src/features/preview` – the code that runs inside the preview iframe. It is bundled separately by `scripts/build-preview.mjs` (esbuild) because Fast Refresh needs a development build of React, which Next.js does not ship to the browser. `bridge.ts` defines the API the editor uses to talk to the iframe. The same script copies the compiler worker and WebAssembly files to `public/compiler`.
+- `src/features/preview` – the code that runs inside the preview iframe. It is bundled separately by `scripts/build-preview.mjs` (esbuild) because Fast Refresh needs a development build of React, which Next.js does not ship to the browser. `bridge.ts` defines the messages that the editor and the iframe exchange, see [Isolated preview](#isolated-preview). The same script copies the compiler worker and WebAssembly files to `public/compiler`.
 - `src/features/agent` – the tools that coding agents can call, their registration, and the agent panel of the web app.
 - `src/components` and `src/lib` – what several features share.
 
@@ -62,9 +62,26 @@ A new project in the editor starts as a copy of these files, placed below `src/r
 
 Fast Refresh requires the React Refresh runtime to be installed before React DOM loads, and it only works with development builds of React. Isolating the preview in an iframe with its own React keeps the editor fast and the preview hot-reloadable.
 
+### Isolated preview
+
+The preview runs the code of the project, which may come from a shared project, a template or an AI agent. It runs in an iframe that the editor cannot be reached from, so this code cannot read the other projects, the API key of the agent panel or anything else of the editor.
+
+- By default the iframe is sandboxed (`sandbox="allow-scripts"`). The browser gives it an origin of its own, although it is served from the same app. No second domain is needed. Project code has no `localStorage`, cookies or IndexedDB, and media hosts have to send `Access-Control-Allow-Origin: *` because requests come from the origin `null`.
+- With `PREVIEW_ORIGIN`, the iframe loads the preview from another origin, see [Preview on another origin](#preview-on-another-origin). Project code gets working storage there.
+
+The two documents only talk over a `MessageChannel`:
+
+- `connectEditorController()` of `@remotion/sdk` keeps the timeline, the selection and the hover in sync.
+- `src/features/preview/bridge.ts` defines the rest: the compiled bundle, playback, source versions, renders and key presses. `remote-host.ts` is the editor side, `runtime.tsx` the preview side.
+- The editor checks the shape of every message from the preview and ignores malformed ones.
+
+`src/proxy.ts` sends `Content-Security-Policy: sandbox allow-scripts` for the preview document on the host of the editor, so it stays sandboxed when it is opened directly or embedded by another site. Do not add `allow-same-origin` to the sandbox of a preview on the origin of the editor.
+
+Keys that the editor handles are listed in `isEditorShortcut()` in `src/features/shortcuts/shortcuts.ts`. The preview uses the list to prevent the default of the browser, because the editor would answer too late. Keep it in sync with `useEditorShortcuts()`.
+
 ### Cross-origin isolation
 
-The browser bundler compiles with WebAssembly and shared memory, which requires the page to be [cross-origin isolated](https://web.dev/articles/coop-coep). `next.config.mjs` sets the `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers. Every cross-origin resource you load (fonts, images, scripts) needs to either support CORS or send a `Cross-Origin-Resource-Policy` header.
+The browser bundler compiles with WebAssembly and shared memory, which requires the page to be [cross-origin isolated](https://web.dev/articles/coop-coep). `next.config.mjs` sets the `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers. The preview document is embedded from another origin and also sends `Cross-Origin-Resource-Policy: cross-origin`. Every cross-origin resource you load (fonts, images, scripts) needs to either support CORS or send a `Cross-Origin-Resource-Policy` header.
 
 ### How layers are linked to code
 
@@ -205,6 +222,22 @@ npx remotion upgrade
 
 The compiler's Web Worker and WebAssembly binary are copied to `public/compiler` by `scripts/build-preview.mjs` and loaded from there (see `workerUrl` in `src/features/preview/use-compiler.ts`), so they do not go through the Next.js bundler and both Turbopack and webpack work. Turbopack still emits a second copy of them into `.next/static/media` because `@remotion/browser-bundler` references them as a fallback; `scripts/prune-compiler-duplicates.mjs` removes those 32 MB after `next build`.
 
+### Preview on another origin
+
+Set `PREVIEW_ORIGIN` to load the preview from a second origin that points at the same deployment. A subdomain is enough:
+
+```bash
+PREVIEW_ORIGIN=https://preview.example.com
+```
+
+The variable is read on every request, so the same build and the same Docker image work for any domain. On the preview host, the app serves only `preview.html` and `preview.js` and answers everything else with 404: the editor must not run where project code can read its storage.
+
+- **Development:** open `http://localhost:3000` and run `PREVIEW_ORIGIN=http://127.0.0.1:3000 npm run dev`. The two are different origins on the same dev server.
+- **Vercel:** add the second domain to the project and set the variable. Preview deployments have one URL each; leave the variable unset for them to use the sandbox.
+- **Docker or your own server:** let the reverse proxy route both hostnames to the app and pass the `Host` or `X-Forwarded-Host` header on.
+
+All projects share the storage of the preview origin. If the editor uses cookies, give them the `__Host-` prefix, because a subdomain can set cookies for the parent domain.
+
 ### Static export
 
 Set `STATIC_EXPORT_BASE_PATH` to export the editor as static files into `out/`, for example to host it on a static file server or under a path of an existing site:
@@ -214,7 +247,7 @@ STATIC_EXPORT_BASE_PATH=/ npm run build          # served at the root
 STATIC_EXPORT_BASE_PATH=/editor npm run build    # served under /editor
 ```
 
-The initial state is embedded at build time, and projects are kept in the storage of the browser like in the Next.js app. Only the `*.static.tsx` route files in `src/app` are part of the export, so the page that reads the initial state from disk on every request is left out. Serve the files with the `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers described in [Cross-origin isolation](#cross-origin-isolation); `next.config.mjs` cannot set headers for a static export. This is how [sdk-demo.remotion.dev](https://sdk-demo.remotion.dev) is deployed.
+The initial state is embedded at build time, and projects are kept in the storage of the browser like in the Next.js app. Only the `*.static.tsx` route files in `src/app` are part of the export, so the page that reads the initial state from disk on every request is left out. A static export has no server for `next.config.mjs` and `src/proxy.ts`, so the build writes the response headers to `out/_headers`, which Cloudflare and Netlify apply. On other hosts, set the headers of that file yourself. `PREVIEW_ORIGIN` is read at build time here, the rule for it uses Cloudflare syntax, and the preview host also serves the editor, which refuses to start there. This is how [sdk-demo.remotion.dev](https://sdk-demo.remotion.dev) is deployed.
 
 ## Docs
 

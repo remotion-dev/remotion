@@ -922,7 +922,7 @@ export const TimelineSequencePropItem: React.FC<{
 
 	const getContextMenuItems = useCallback((): ComboboxValue[] => {
 		if (selection.selectable) {
-			selection.onSelect({shiftKey: false, toggleKey: false});
+			selection.onSelect({mode: 'replace'});
 		}
 
 		return [

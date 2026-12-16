@@ -133,10 +133,15 @@ export const parseRotationToEuler = (
 	) as [number, number, number];
 };
 
-export const serializeEditorRotation = (
-	degrees: number,
+export type SerializeEditorRotationOptions = {
+	readonly degrees: number;
+	readonly decimalPlaces?: number;
+};
+
+export const serializeEditorRotation = ({
+	degrees,
 	decimalPlaces = 6,
-): string => {
+}: SerializeEditorRotationOptions): string => {
 	const factor = 10 ** decimalPlaces;
 	const rounded = Math.round(normalizeNumber(degrees) * factor) / factor;
 	return `${Object.is(rounded, -0) ? 0 : rounded}deg`;
@@ -173,16 +178,16 @@ export const serializeRotationFromEuler = ({
 
 	if (rotationY === 0 && rotationZ === 0) {
 		return rotationX === 0
-			? serializeEditorRotation(0, decimalPlaces)
-			: `x ${serializeEditorRotation(rotationX, decimalPlaces)}`;
+			? serializeEditorRotation({degrees: 0, decimalPlaces})
+			: `x ${serializeEditorRotation({degrees: rotationX, decimalPlaces})}`;
 	}
 
 	if (rotationX === 0 && rotationZ === 0) {
-		return `y ${serializeEditorRotation(rotationY, decimalPlaces)}`;
+		return `y ${serializeEditorRotation({degrees: rotationY, decimalPlaces})}`;
 	}
 
 	if (rotationX === 0 && rotationY === 0) {
-		return serializeEditorRotation(rotationZ, decimalPlaces);
+		return serializeEditorRotation({degrees: rotationZ, decimalPlaces});
 	}
 
 	const halfRotationX = (rotationX * Math.PI) / 360;
@@ -202,7 +207,7 @@ export const serializeRotationFromEuler = ({
 	const angle = 2 * Math.acos(Math.max(-1, Math.min(1, quaternionW)));
 	const sinHalfAngle = Math.sqrt(Math.max(0, 1 - quaternionW * quaternionW));
 	if (sinHalfAngle < 0.0000001) {
-		return serializeEditorRotation(0, decimalPlaces);
+		return serializeEditorRotation({degrees: 0, decimalPlaces});
 	}
 
 	return serializeRotation3d({

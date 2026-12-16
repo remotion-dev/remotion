@@ -14,14 +14,14 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 ## Showing transitions in a timeline
 
-Each transition with a duration above 0 is a track in [`controller.timeline`](/docs/sdk/create-editor-controller#timeline). The track covers the frames in which the two scenes overlap.
+Each transition with a duration above 0 is a track in [`controller.layers`](/docs/sdk/create-editor-controller#layers). The track covers the frames in which the two scenes overlap.
 
 ```ts twoslash title="get-transitions.ts"
 // @moduleResolution: bundler
 import type {EditorController} from '@remotion/sdk';
 declare const controller: EditorController;
 // ---cut---
-const transitions = controller.timeline.getSnapshot().filter((track) => {
+const transitions = controller.layers.getSnapshot().filter((track) => {
   return track.sequence.controls?.componentIdentity === 'dev.remotion.transitions.TransitionSeries.Transition';
 });
 ```
@@ -35,13 +35,13 @@ Pass `durationInFrames` or `easing` to [`updateNodeProps()`](/docs/codemods/upda
 ```ts twoslash title="set-transition-duration.ts"
 // @moduleResolution: bundler
 import type {CodemodProject} from '@remotion/codemods';
-import type {TimelineTrackData} from '@remotion/sdk';
+import type {EditorLayer} from '@remotion/sdk';
 declare const getProject: () => CodemodProject;
 declare const commit: (project: CodemodProject) => Promise<void>;
 // ---cut---
 import {applyCodemodChanges, updateNodeProps} from '@remotion/codemods';
 
-export const setTransitionDuration = async (track: TimelineTrackData, durationInFrames: number) => {
+export const setTransitionDuration = async (track: EditorLayer, durationInFrames: number) => {
   if (!track.nodePathInfo) {
     return;
   }

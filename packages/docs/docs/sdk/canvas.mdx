@@ -121,7 +121,7 @@ export const getSequencePropStatuses: EditorSequencePropStatusResolver = (nodePa
 
 ### resolveSequenceNodePathInfo?
 
-A `EditorSequenceNodePathResolver` called with a [`TimelineTrackData`](/docs/sdk/create-editor-controller#timeline) and its index. It returns a `SequenceNodePathInfo` identity or `null` to make the track unselectable. The default is [`getEditorSequenceNodePathInfo()`](/docs/sdk/get-editor-sequence-node-path-info), which uses the identities registered with [`setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths).
+A `EditorSequenceNodePathResolver` called with an object containing a [`EditorLayer`](/docs/sdk/create-editor-controller#layers) as `track` and its `index`. It returns a `SequenceNodePathInfo` identity or `null` to make the track unselectable. The default is [`getEditorSequenceNodePathInfo()`](/docs/sdk/get-editor-sequence-node-path-info), which uses the identities registered with [`setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths).
 
 Use the same resolver when constructing selection items for the layer list. Keep its function identity stable where possible, for example with `useCallback()`.
 
