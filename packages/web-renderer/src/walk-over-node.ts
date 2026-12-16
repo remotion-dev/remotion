@@ -7,6 +7,30 @@ import {drawTextWithSvg} from './drawing/text/draw-text-with-svg';
 import {handleTextNode} from './drawing/text/handle-text-node';
 import type {InternalState} from './internal-state';
 
+// Measuring and painting one word at a time loses the browser's fractional
+// glyph positions and justification across soft wraps. Keep the text in one
+// layout when there are no nested runs or generated siblings to reconstruct.
+const isWrappedText = (node: HTMLElement, style: CSSStyleDeclaration) => {
+	if (
+		style.display !== 'block' ||
+		style.webkitLineClamp !== 'none' ||
+		style.columnCount !== 'auto' ||
+		style.columnWidth !== 'auto'
+	)
+		return false;
+	if (!(node.firstChild instanceof Text) || node.firstChild !== node.lastChild)
+		return false;
+	const range = node.ownerDocument.createRange();
+	range.selectNodeContents(node.firstChild);
+	const rects = range.getClientRects();
+	return (
+		rects.length > 1 &&
+		rects[0].top !== rects[rects.length - 1].top &&
+		getComputedStyle(node, '::before').content === 'none' &&
+		getComputedStyle(node, '::after').content === 'none'
+	);
+};
+
 export const walkOverNode = async ({
 	node,
 	context,
@@ -63,6 +87,7 @@ export const walkOverNode = async ({
 			drawContent: async (args) => {
 				if (
 					(args.computedStyle.writingMode !== 'horizontal-tb' ||
+						isWrappedText(node, args.computedStyle) ||
 						(args.computedStyle.textDecorationLine.includes('underline') &&
 							args.computedStyle.textDecorationSkipInk !== 'none')) &&
 					args.computedStyle.backgroundClip !== 'text' &&
