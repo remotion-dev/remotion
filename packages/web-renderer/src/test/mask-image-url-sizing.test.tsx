@@ -9,6 +9,7 @@ import {
 	maskMathExtendedMultipleTransparent,
 } from './fixtures/mask-image-url-math-size';
 import {maskImageUrlSizing, rasterMask} from './fixtures/mask-image-url-sizing';
+import {captureNativeReference, countNativePixels} from './native-reference';
 import {testCompositions, testImage} from './utils';
 
 test('renders raster mask sizing and repeat at scale 2', async () => {
@@ -283,12 +284,122 @@ test('clips a repeating mask to its border box when children overflow', async ()
 	}
 });
 
+const maskOperations = ['add', 'intersect', 'exclude', 'subtract'] as const;
+
+for (const style of [
+	{},
+	{maskRepeat: 'no-repeat', maskSize: '48px 32px'},
+	{maskRepeat: 'repeat-x', maskPosition: 'left top'},
+	{maskSize: 'cover'},
+	{maskSize: '50% 100%'},
+	{maskSize: '48px 32px'},
+	...maskOperations.flatMap((maskComposite) =>
+		['luminance', 'alpha, luminance', 'luminance, alpha'].map((maskMode) => ({
+			maskComposite,
+			maskMode,
+			maskPosition: 'center, 0px 0px',
+		})),
+	),
+	...maskOperations.flatMap(
+		(maskComposite) =>
+			[
+				{
+					maskComposite,
+					maskMode: 'luminance, alpha',
+					layers: ['url', 'linear-gradient(white, transparent)'],
+				},
+				{
+					maskComposite,
+					maskMode: 'match-source, luminance',
+					layers: ['radial-gradient(white, transparent)', 'url'],
+				},
+				{
+					maskComposite,
+					maskMode: 'luminance, alpha',
+					layers: ['none', 'linear-gradient(white, transparent)', 'url'],
+				},
+			] as const,
+	),
+] as const) {
+	test(
+		'matches native raster luminance ' + JSON.stringify(style),
+		async (t) => {
+			if (!CSS.supports('mask-mode', 'luminance')) {
+				t.skip();
+				return;
+			}
+
+			const tile = document.createElement('canvas');
+			tile.width = 24;
+			tile.height = 16;
+			const ctx = tile.getContext('2d');
+			if (!ctx) throw new Error('Missing canvas context');
+			['black', 'white', 'gray', 'red', 'rgba(255,255,255,0.5)'].forEach(
+				(color, i) => {
+					ctx.fillStyle = color;
+					ctx.fillRect(4 * i, 0, 4, 16);
+				},
+			);
+			const url = 'url("' + tile.toDataURL() + '")';
+			const {layers, ...properties} =
+				'layers' in style
+					? style
+					: {
+							...style,
+							layers: 'maskComposite' in style ? ['url', 'url'] : ['url'],
+						};
+			const composition = {
+				id: 'mask-luminance',
+				width: 106,
+				height: 57,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div style={{background: 'white'}}>
+						<div
+							style={{
+								width: 106,
+								height: 57,
+								background: 'black',
+								maskPosition: 'center',
+								maskMode: 'luminance',
+								maskImage: layers
+									.map((layer) => (layer === 'url' ? url : layer))
+									.join(', '),
+								...properties,
+							}}
+						/>
+					</div>
+				),
+			};
+			const native = await captureNativeReference(composition, 0, {
+				omitBackground: false,
+			});
+			const actual = await (
+				await renderStillOnWeb({
+					composition,
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+			expect((await countNativePixels(native, actual)).mismatchedPixels).toBe(
+				0,
+			);
+		},
+	);
+}
+
 for (const unsupported of [
+	{
+		maskMode: 'luminance',
+		maskImage: 'url("' + rasterMask + '"), linear-gradient(white, transparent)',
+	},
 	{maskRepeat: 'space'},
 	{maskRepeat: 'round'},
 	{maskOrigin: 'content-box'},
 	{maskClip: 'content-box'},
-	{maskMode: 'luminance'},
 ]) {
 	test(`rejects unsupported raster mask styles: ${JSON.stringify(unsupported)}`, async () => {
 		const Component = () => (
