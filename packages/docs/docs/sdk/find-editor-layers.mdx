@@ -83,7 +83,7 @@ An array with one entry for each entry of `nodePathInfos`, in the same order. An
 
 ## How layers are compared
 
-A layer matches if it has the same `index` and the same `absolutePath`, `nodePath` and `sequenceKeys` in its `sequenceSubscriptionKey`. These are the layers for which [`getEditorSelectionItemKey()`](/docs/sdk/get-editor-selection-item-key) returns the same key. If several layers match, the first one is returned.
+A layer matches if it has the same `index` and the same `absolutePath`, `nodePath` and `sequenceKeys` in its `sequenceSubscriptionKey`. [`getEditorSelectionItemKey()`](/docs/sdk/get-editor-selection-item-key) compares layers in the same way, if both are passed as `{type: 'sequence', nodePathInfo}`. The keys of other items, such as a selected prop, are not equal to the key of their layer. If several layers match, the first one is returned.
 
 - `index` distinguishes layers that come from the same JSX element, for example from a `.map()` loop.
 - Effects are not compared. A layer is still found after an effect was added to it. The `effectKeys` of the info that was passed are then outdated, those of the layer that was found are current.
