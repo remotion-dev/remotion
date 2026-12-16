@@ -118,6 +118,8 @@ test('keeps the canvas crop unchanged when a translucent layer starts between ou
 // export scale. A CSS transform produces different edges.
 for (const [scale, url] of [
 	[0.5, new URL('./fixtures/half-pixel-canvas-fit.png', import.meta.url)],
+	[0.75, new URL('./fixtures/half-pixel-canvas-fit-0.75.png', import.meta.url)],
+	[1.25, new URL('./fixtures/half-pixel-canvas-fit-1.25.png', import.meta.url)],
 	[1.5, new URL('./fixtures/half-pixel-canvas-fit-15.png', import.meta.url)],
 ] as const) {
 	test(`keeps canvas edges sharp at ${scale}x`, async (t) => {

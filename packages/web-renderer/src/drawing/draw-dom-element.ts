@@ -210,10 +210,59 @@ const drawSvg = ({
 	);
 };
 
-// Chromium samples a canvas on the pixel center at its leading edge,
-// whereas drawImage starts on the next pixel. Keep the sampling grid of
-// the full bitmap, including when object-fit crops it.
-const drawCanvasAtHalfPixelEdges = (
+// Chrome clips the fitted image to the enclosing device pixels of the
+// content box. The bitmap itself covers pixel centers in [start, end).
+const getCanvasSpans = ({
+	start,
+	length,
+	origin,
+	size,
+	sourceSize,
+}: {
+	start: number;
+	length: number;
+	origin: number;
+	size: number;
+	sourceSize: number;
+}) => {
+	const end = start + length;
+	const from = origin < start ? Math.floor(start) : Math.ceil(start - 0.5);
+	const to = origin + size > end ? Math.ceil(end) : Math.ceil(end - 0.5);
+	const first = Math.min(to, Math.max(from, Math.ceil(origin)));
+	const last = Math.max(first, Math.min(to, Math.floor(origin + size)));
+
+	// drawImage antialiases partial pixels against the background. Sample
+	// these edge pixels separately at their centers, clamped to the source.
+	const edge = (pixel: number) => ({
+		clip: pixel,
+		length: 1,
+		source: Math.max(
+			0,
+			Math.min(
+				sourceSize - 1,
+				((pixel + 0.5 - origin) * sourceSize) / size - 0.5,
+			),
+		),
+		sourceSize: 1,
+		origin: pixel,
+		size: 1,
+	});
+	const spans = [];
+	if (from < first) spans.push(edge(from));
+	if (first < last)
+		spans.push({
+			clip: first,
+			length: last - first,
+			source: 0,
+			sourceSize,
+			origin,
+			size,
+		});
+	if (last < to) spans.push(edge(last));
+	return spans;
+};
+
+const drawCanvasAtFractionalEdges = (
 	ctx: OffscreenCanvasRenderingContext2D,
 	canvas: HTMLCanvasElement,
 	fit: ObjectFitResult,
@@ -221,7 +270,9 @@ const drawCanvasAtHalfPixelEdges = (
 	const m = ctx.getTransform();
 	if (
 		m.a !== m.d ||
-		m.a % 1 !== 0.5 ||
+		m.a <= 0 ||
+		Number.isInteger(m.a) ||
+		!Number.isInteger(m.a * 4) ||
 		m.b !== 0 ||
 		m.c !== 0 ||
 		!ctx.imageSmoothingEnabled ||
@@ -240,7 +291,7 @@ const drawCanvasAtHalfPixelEdges = (
 	const edges = [x, y, x + width, y + height];
 	if (
 		edges.every(Number.isInteger) ||
-		!edges.every((edge) => Number.isInteger(edge * 2))
+		!edges.every((edge) => Number.isInteger(edge * 4))
 	) {
 		return false;
 	}
@@ -250,51 +301,43 @@ const drawCanvasAtHalfPixelEdges = (
 	const fullWidth = fit.bitmap.width * m.a;
 	const fullHeight = fit.bitmap.height * m.d;
 
-	// A clipped trailing edge belongs to the CSS box, which rounds ties up.
-	// The bitmap itself excludes a center exactly on its trailing edge.
-	const left = Math.ceil(x - 0.5);
-	const top = Math.ceil(y - 0.5);
-	const right =
-		originX + fullWidth > x + width
-			? Math.round(x + width)
-			: Math.ceil(x + width - 0.5);
-	const bottom =
-		originY + fullHeight > y + height
-			? Math.round(y + height)
-			: Math.ceil(y + height - 0.5);
-	const clip = new Path2D();
-	clip.rect(left, top, right - left, bottom - top);
-	ctx.save();
-	try {
-		ctx.resetTransform();
-		ctx.clip(clip);
-		ctx.drawImage(canvas, originX, originY, fullWidth, fullHeight);
-		// Extend the first texel only where drawImage left a row or column empty.
-		const addColumn = x % 1 === 0.5 && fit.sourceX === 0;
-		const addRow = y % 1 === 0.5 && fit.sourceY === 0;
-		if (addRow) {
-			ctx.drawImage(canvas, 0, 0, canvas.width, 1, originX, top, fullWidth, 1);
+	const columns = getCanvasSpans({
+		start: x,
+		length: width,
+		origin: originX,
+		size: fullWidth,
+		sourceSize: canvas.width,
+	});
+	const rows = getCanvasSpans({
+		start: y,
+		length: height,
+		origin: originY,
+		size: fullHeight,
+		sourceSize: canvas.height,
+	});
+	for (const column of columns) {
+		for (const row of rows) {
+			const clip = new Path2D();
+			clip.rect(column.clip, row.clip, column.length, row.length);
+			ctx.save();
+			try {
+				ctx.resetTransform();
+				ctx.clip(clip);
+				ctx.drawImage(
+					canvas,
+					column.source,
+					row.source,
+					column.sourceSize,
+					row.sourceSize,
+					column.origin,
+					row.origin,
+					column.size,
+					row.size,
+				);
+			} finally {
+				ctx.restore();
+			}
 		}
-
-		if (addColumn) {
-			ctx.drawImage(
-				canvas,
-				0,
-				0,
-				1,
-				canvas.height,
-				left,
-				originY,
-				1,
-				fullHeight,
-			);
-		}
-
-		if (addRow && addColumn) {
-			ctx.drawImage(canvas, 0, 0, 1, 1, left, top, 1, 1);
-		}
-	} finally {
-		ctx.restore();
 	}
 
 	return true;
@@ -444,7 +487,7 @@ const drawReplacedElement = ({
 
 	if (
 		chromiumCanvas &&
-		drawCanvasAtHalfPixelEdges(contextToDraw, drawable, result)
+		drawCanvasAtFractionalEdges(contextToDraw, drawable, result)
 	) {
 		return;
 	}
