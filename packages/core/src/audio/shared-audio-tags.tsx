@@ -62,6 +62,7 @@ type SharedAudioContextValue = {
 	sampleRate: number;
 	audioContext: AudioContext | null;
 	getAudioContextState: () => RemotionAudioContextState | null;
+	getAudioContextPlaybackId: () => number | null;
 	gainNode: GainNode | null;
 	audioSyncAnchor: {value: number};
 	audioSyncAnchorEmitter: AudioSyncAnchorEmitter;
@@ -172,7 +173,7 @@ export const SharedAudioContextProvider: React.FC<{
 	}
 
 	const isResuming = useRef<AudioContextResumeAttempt | null>(null);
-	const nextResumeAttemptId = useRef(0);
+	const playbackId = useRef(0);
 	const nextResumeIsAutoPlayAttempt = useRef(false);
 
 	const audioSyncAnchor = useMemo(() => ({value: 0}), []);
@@ -277,6 +278,9 @@ export const SharedAudioContextProvider: React.FC<{
 		}
 
 		audioContextIsPlayingEventually.current = ctxAndGain.audioContext;
+		// A seek can briefly gate the worklet while the same native playback
+		// continues. Only a fresh resume starts a new playback interval.
+		const resumeAttemptId = ++playbackId.current;
 
 		playbackEnd.current = playbackEndOnResume.current?.() ?? null;
 		fadeStartedAt.current = ctxAndGain.audioContext.currentTime;
@@ -300,7 +304,6 @@ export const SharedAudioContextProvider: React.FC<{
 
 		const resumePromise = ctxAndGain.resume();
 		const abortController = new AbortController();
-		const resumeAttemptId = nextResumeAttemptId.current++;
 
 		const waitPromise = new Promise<AudioContextResumeResult>((resolve) => {
 			waitUntilActuallyResumed(
@@ -310,6 +313,9 @@ export const SharedAudioContextProvider: React.FC<{
 				isAutoPlayAttempt,
 			).then(resolve);
 			resumePromise.catch((err) => {
+				// Closing a replaced context can reject its cancelled resume.
+				if (abortController.signal.aborted) return;
+
 				Log.warn(
 					{logLevel, tag: 'audio'},
 					'AudioContext resume rejected, muting playback and continuing without audio',
@@ -441,6 +447,10 @@ export const SharedAudioContextProvider: React.FC<{
 			audioContextPending,
 			audioContext: ctxAndGain?.audioContext ?? null,
 			getAudioContextState: () => ctxAndGain?.getState() ?? null,
+			getAudioContextPlaybackId: () =>
+				audioContextIsPlayingEventually.current === ctxAndGain?.audioContext
+					? playbackId.current
+					: null,
 			gainNode: ctxAndGain?.gainNode ?? null,
 			audioSyncAnchor,
 			audioSyncAnchorEmitter,
@@ -470,6 +480,11 @@ export const SharedAudioContextProvider: React.FC<{
 	]);
 
 	useIsomorphicLayoutEffect(() => {
+		if (!ctxAndGain) {
+			audioContextIsPlayingEventually.current = null;
+			return;
+		}
+
 		// Autoplay may request playback before the context commits. A replacement
 		// context must also resume when the Player is already playing.
 		if (playbackRequested.current) {
@@ -479,7 +494,7 @@ export const SharedAudioContextProvider: React.FC<{
 		return () => {
 			isResuming.current?.abortController.abort();
 		};
-	}, [resume]);
+	}, [ctxAndGain, resume]);
 
 	return (
 		<SharedAudioContext.Provider value={audioContextValue}>

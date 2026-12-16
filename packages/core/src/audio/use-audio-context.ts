@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import type {LogLevel} from '../log';
 import {Log} from '../log';
 import {useRemotionEnvironment} from '../use-remotion-environment';
@@ -57,43 +57,53 @@ export const useSingletonAudioContext = ({
 		);
 	}
 
-	const [context, setContext] = useState<OwnedAudioContext | null>(null);
+	const options = useMemo(
+		() => ({
+			logLevel,
+			latencyHint,
+			sampleRate,
+			enabled: audioEnabled && !env.isRendering,
+		}),
+		[logLevel, latencyHint, sampleRate, audioEnabled, env.isRendering],
+	);
+	const [context, setContext] = useState<{
+		options: typeof options;
+		value: OwnedAudioContext;
+	} | null>(null);
 
 	useEffect(() => {
-		if (env.isRendering) {
-			setContext(null);
-			return;
-		}
-
-		if (!audioEnabled) {
+		if (!options.enabled) {
 			setContext(null);
 			return;
 		}
 
 		if (typeof AudioContext === 'undefined') {
-			warnOnce(logLevel);
+			warnOnce(options.logLevel);
 			setContext(null);
 			return;
 		}
 
 		const audioContext = new AudioContext({
-			latencyHint,
+			latencyHint: options.latencyHint,
 			// By default, this can end up being 44100Hz.
 			// Playing a 48000Hz file in a 44100Hz context, such as https://remotion.media/video.mp4 in a @remotion/media tag
 			// we observe some issues that seem to go away when we set the sample rate to 48000 with Sony LinkBuds Bluetooth headphones.
-			sampleRate,
+			sampleRate: options.sampleRate,
 		});
 
 		const gainNode = audioContext.createGain();
 		gainNode.connect(audioContext.destination);
-		Log.trace({logLevel, tag: 'audio'}, 'Creating new audio context');
+		Log.trace(
+			{logLevel: options.logLevel, tag: 'audio'},
+			'Creating new audio context',
+		);
 
 		// Safari can reject this with "InvalidStateError: AudioDestinationNode is
 		// not initialized" while the output device is still starting. The context
 		// is then left in its initial state, which resume() handles later.
 		audioContext.suspend().catch((err) => {
 			Log.verbose(
-				{logLevel, tag: 'audio'},
+				{logLevel: options.logLevel, tag: 'audio'},
 				'Initial AudioContext suspend() was rejected',
 				err,
 			);
@@ -162,7 +172,10 @@ export const useSingletonAudioContext = ({
 			});
 		};
 
-		setContext({audioContext, gainNode, getState, resume, suspend});
+		setContext({
+			options,
+			value: {audioContext, gainNode, getState, resume, suspend},
+		});
 
 		return () => {
 			// Invalidate a suspend waiting on a pending resume before closing.
@@ -171,13 +184,15 @@ export const useSingletonAudioContext = ({
 			gainNode.disconnect(audioContext.destination);
 			audioContext.close().catch((err) => {
 				Log.verbose(
-					{logLevel, tag: 'audio'},
+					{logLevel: options.logLevel, tag: 'audio'},
 					'AudioContext close() was rejected',
 					err,
 				);
 			});
 		};
-	}, [logLevel, latencyHint, env.isRendering, audioEnabled, sampleRate]);
+	}, [options]);
 
-	return context;
+	// During replacement, this commit closes the old context before the
+	// new one is published. Do not let media attach worklets to the old one.
+	return context?.options === options ? context.value : null;
 };
