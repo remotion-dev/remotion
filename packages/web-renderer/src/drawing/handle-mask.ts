@@ -43,12 +43,14 @@ export const handleMask = async ({
 			tempContext.canvas.height,
 		).getContext('2d', {
 			// WebKit needs a software surface for scaled image samples.
-			// Chromium readback rounds inner clip edges and luminance values.
+			// Chromium readback rounds inner clip edges, luminance values and fractional gaps.
 			willReadFrequently:
 				isWebKit(navigator.userAgent) ||
 				(maskImageInfo.style.borderRadius === '0px' &&
 					!maskImageInfo.layers.some(
-						(layer) => layer?.type === 'luminance-url',
+						(layer) =>
+							layer?.type === 'luminance-url' ||
+							(layer?.type === 'url' && layer.maskRepeat.includes('space')),
 					)),
 		});
 		if (!mask) throw new Error('Could not create mask group context');
