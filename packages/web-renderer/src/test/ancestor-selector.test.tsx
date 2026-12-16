@@ -1,0 +1,69 @@
+import {expect, test} from 'vitest';
+import '../symbol-dispose';
+import {
+	calculateTransforms,
+	type TransformStyleCache,
+} from '../drawing/calculate-transforms';
+import {renderFramesOnWeb} from '../render-still-on-web';
+import {ancestorSelector} from './fixtures/ancestor-selector';
+import {captureNativeReference, compareNativePixels} from './native-reference';
+
+test('measuring children preserves ancestor attribute selectors', async () => {
+	const frames = await renderFramesOnWeb({
+		composition: ancestorSelector,
+		frames: [0, 1, 2],
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	for (const [frame, result] of frames.entries()) {
+		const native = await captureNativeReference(ancestorSelector, frame, {
+			omitBackground: false,
+		});
+		const actual = await result.blob({format: 'png'});
+		expect((await compareNativePixels(native, actual)).mismatchedPixels).toBe(
+			0,
+		);
+	}
+});
+
+for (const mode of ['flat', 'preserve-3d', 'contents'] as const) {
+	test('cached ancestor keeps perspective behavior for ' + mode, (t) => {
+		const root = document.createElement('div');
+		root.style.perspective = '400px';
+		const wrapper = document.createElement('div');
+		if (mode === 'contents') wrapper.style.display = mode;
+		else wrapper.style.transformStyle = mode;
+		const child = document.createElement('div');
+		child.style.cssText = 'width:40px;height:40px;transform:translateZ(100px)';
+		wrapper.append(child);
+		root.append(wrapper);
+		document.body.append(root);
+		t.onTestFinished(() => root.remove());
+		const transformStyleCache: TransformStyleCache = new WeakMap();
+		const measure = () => {
+			const plan = calculateTransforms({
+				element: child,
+				rootElement: root,
+				transformStyleCache,
+				isolated: false,
+			});
+			try {
+				return plan.totalMatrix.m44;
+			} finally {
+				plan[Symbol.dispose]();
+			}
+		};
+
+		const initial = measure();
+		expect(initial).toBeCloseTo(mode === 'flat' ? 1 : 0.75);
+		const observer = new MutationObserver(() => {});
+		observer.observe(wrapper, {attributeFilter: ['style']});
+		try {
+			expect(measure()).toBe(initial);
+			expect(observer.takeRecords()).toHaveLength(0);
+		} finally {
+			observer.disconnect();
+		}
+	});
+}

@@ -475,6 +475,24 @@ export const calculateTransforms = ({
 		const shouldReadComputedStyle =
 			parent === element || cachedTransformStyle === undefined;
 
+		// Cached ancestors without a transform need no style writes. Changing
+		// transition on a plain wrapper can activate [style] selectors and
+		// invalidates style for each descendant. A flat wrapper still stops
+		// perspective from propagating through the group.
+		if (
+			!shouldReadComputedStyle &&
+			!hasAnyTransformCssValue(cachedTransformStyle) &&
+			cachedTransformStyle.translate === 'none' &&
+			cachedTransformStyle.offsetPath === 'none' &&
+			cachedTransformStyle.perspective === 'none'
+		) {
+			if (cachedTransformStyle.display !== 'contents')
+				inheritsPerspective &&= cachedTransformStyle.preserves3d;
+			if (parent === rootElement) break;
+			parent = parent.parentElement;
+			continue;
+		}
+
 		// Neutralize transition before reading computed style to prevent
 		// CSS transitions from returning intermediate (t=0) transform values
 		// when we set transform to 'none' for measurement
