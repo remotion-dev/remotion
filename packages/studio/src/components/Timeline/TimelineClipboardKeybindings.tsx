@@ -32,7 +32,7 @@ import {hasClipboardSvgMarkup} from '../../helpers/clipboard-svg';
 import {copyText} from '../../helpers/copy-text';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {projectEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import {
@@ -73,6 +73,7 @@ import {
 import {
 	getEasingSelections,
 	getTimelineEasingValueForSelection,
+	getSelectedEasingUpdates,
 	updateSelectedTimelineEasings,
 	type EasingSelection,
 } from './update-selected-easing';
@@ -490,7 +491,7 @@ export const getEasingClipboardDataFromSelection = ({
 	propStatuses,
 }: {
 	selection: EasingSelection;
-	tracks: readonly TimelineTrackData[];
+	tracks: readonly EditorLayer[];
 	propStatuses: PropStatuses;
 }): EasingClipboardData | null => {
 	const easing = getTimelineEasingValueForSelection({
@@ -519,7 +520,7 @@ const getPasteEffectPropTargetForSelection = ({
 	readonly selection: TimelineSelection;
 	readonly payload: EffectPropClipboardData;
 	readonly propStatuses: PropStatuses;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 }):
 	| {type: 'valid'; target: PasteEffectPropEditTarget}
 	| Exclude<PasteEffectPropTarget, {type: 'valid'}> => {
@@ -623,7 +624,7 @@ export const getPasteEffectPropTarget = ({
 	readonly selectedItems: readonly TimelineSelection[];
 	readonly payload: EffectPropClipboardData;
 	readonly propStatuses: PropStatuses;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 }): PasteEffectPropTarget => {
 	if (selectedItems.length === 0) {
 		return {type: 'none'};
@@ -1105,10 +1106,13 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 						}
 
 						const updatePromise = updateSelectedTimelineEasings({
-							selections: easingSelections,
-							tracks,
-							propStatuses,
-							setPropStatuses,
+							updates: getSelectedEasingUpdates({
+								selections: easingSelections,
+								tracks,
+								propStatuses,
+							}),
+							setters,
+							getSnapshot,
 							clientId,
 							easing: easingResult.data.easing,
 						});

@@ -6,7 +6,7 @@ crumb: '@remotion/sdk'
 
 # getEditorSequenceActions()
 
-Returns which actions a [layer](/docs/sdk/layers) allows: moving it in time, trimming, duplicating, deleting and reordering.
+Returns which actions a [layer](/docs/sdk/layers) allows: moving it in time, trimming, duplicating, deleting, reordering and splitting.
 
 :::warning
 
@@ -17,21 +17,21 @@ _Experimental API_: This package is not stable. Its public API may change withou
 ```ts twoslash title="layer-actions.ts"
 // @moduleResolution: bundler
 import {getNodeProps, type CodemodProject} from '@remotion/codemods';
-import {getEditorSequenceActions, type TimelineTrackData} from '@remotion/sdk';
+import {getEditorSequenceActions, type EditorLayer} from '@remotion/sdk';
 
 declare const project: CodemodProject;
-declare const track: TimelineTrackData;
+declare const track: EditorLayer;
 // ---cut---
 const key = track.nodePathInfo?.sequenceSubscriptionKey ?? null;
 const propStatuses = key
   ? getNodeProps({
       project,
       node: {filePath: key.absolutePath, nodePath: key.nodePath},
-      keys: ['from', 'durationInFrames', 'trimBefore'],
+      keys: ['from', 'durationInFrames', 'trimBefore', 'playbackRate'],
     }).props
   : null;
 
-const {canMove, canTrimStart, canTrimEnd, canDuplicate, canDelete, canReorder} = getEditorSequenceActions({track, propStatuses});
+const {canMove, canTrimStart, canTrimEnd, canDuplicate, canDelete, canReorder, canSplit} = getEditorSequenceActions({track, propStatuses});
 ```
 
 The function does not consider the state of the application, such as a read-only mode or a selection of several layers. A codemod can still throw if an edit is not possible in the source code.
@@ -40,15 +40,19 @@ The function does not consider the state of the application, such as a read-only
 
 ### track
 
-A `TimelineTrackData` from [`controller.timeline`](/docs/sdk/create-editor-controller#timeline). Only `sequence` and `nodePathInfo` are read.
+A `EditorLayer` from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Only `sequence` and `nodePathInfo` are read.
 
 ### propStatuses
 
-The statuses of the `from`, `durationInFrames` and `trimBefore` props of the JSX element of the layer, keyed by prop name. They say whether a prop is a static value in the source code or computed.
+The statuses of the `from`, `durationInFrames`, `trimBefore` and `playbackRate` props of the JSX element of the layer, keyed by prop name. They say whether a prop is a static value in the source code or computed.
 
-Pass the `props` that [`getNodeProps()`](/docs/codemods/get-node-props) returns. Pass `null` if the statuses are not known. `canMove`, `canTrimStart` and `canTrimEnd` are then `false`.
+Pass the `props` that [`getNodeProps()`](/docs/codemods/get-node-props) returns. Pass `null` if the statuses are not known. `canMove`, `canTrimStart`, `canTrimEnd` and `canSplit` are then `false`.
 
 They are also `false` if the layer is not [linked to its source code](/docs/sdk/source-mapping), or if `track.sequence.controls` is `null`.
+
+### splitFrame?
+
+The frame at which the layer would be split, on the timeline of the composition. When passed, `canSplit` is only `true` if it is an integer strictly between the start and end of the layer. Omit it to get the source-code eligibility without checking the split position.
 
 ## Return value
 
@@ -78,6 +82,12 @@ Whether the JSX element of the layer can be deleted. `false` if the layer is not
 
 Whether the JSX element of the layer can be moved among its siblings. `false` if the layer is not [linked to its source code](/docs/sdk/source-mapping), or if several layers come from the same JSX element.
 
+### canSplit
+
+Whether the layer can be split in its source code with [`splitSequences()`](/docs/codemods/split-sequences). `false` for a [`<Track>`](/docs/track), for a layer inside a [`<Series>`](/docs/series) or [`<TransitionSeries>`](/docs/transitions/transitionseries), for a looped layer, if several layers come from the same JSX element, if the timing props are not static values, or if the layer does not expose the timing traits that can be split. If `splitFrame` is passed and the layer is otherwise splittable, it also has to be an integer strictly inside the layer.
+
+The function does not stop [`splitSequences()`](/docs/codemods/split-sequences) from throwing for a split that is not possible in the source code, such as a dynamic `playbackRate` that was not included in `propStatuses`.
+
 ## Compatibility
 
 <CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
@@ -87,4 +97,5 @@ Whether the JSX element of the layer can be moved among its siblings. `false` if
 - [Layers](/docs/sdk/layers)
 - [Moving and trimming layers](/docs/sdk/moving-and-trimming)
 - [`getEditorSequenceReorderSelection()`](/docs/sdk/get-editor-sequence-reorder-selection)
+- [`splitSequences()`](/docs/codemods/split-sequences)
 - [`getNodeProps()`](/docs/codemods/get-node-props)

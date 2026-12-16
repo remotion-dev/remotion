@@ -1,10 +1,16 @@
 import type {TSequence} from 'remotion';
 import {Internals} from 'remotion';
-import type {TimelineTrackData} from './get-timeline-sequence-sort-key';
+import type {EditorLayer} from './get-timeline-sequence-sort-key';
 import {getTimelineSequenceTimingLimits} from './get-timeline-sequence-timing-limits';
 import type {EditorSequencePropStatusResolver} from './sequence-props-change';
 
 export type EditorSequenceTimingLimits = {
+	/** Convert an absolute composition frame to the enclosing layer's clock. */
+	readonly getParentFrame: (compositionFrame: number) => number;
+	/** Convert a duration in parent frames to the durationInFrames prop. */
+	readonly getSourceDuration: (duration: number) => number;
+	/** Duration before the gesture, in parent frames. */
+	readonly initialDuration: number;
 	readonly playbackRate: number;
 	readonly minimumFrom: number;
 	readonly maximumFrom: number;
@@ -25,8 +31,8 @@ export const getEditorSequenceTimingLimits = ({
 	getSequencePropStatuses,
 	getMediaDurationInSeconds,
 }: {
-	readonly track: TimelineTrackData;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly track: EditorLayer;
+	readonly tracks: readonly EditorLayer[];
 	readonly sequences: readonly TSequence[];
 	readonly compositionDurationInFrames: number;
 	readonly movingSequenceIds: ReadonlySet<string> | null;
@@ -70,6 +76,9 @@ export const getEditorSequenceTimingLimits = ({
 	});
 
 	return {
+		getParentFrame: limits.parentFrame,
+		getSourceDuration: limits.sourceDuration,
+		initialDuration: limits.initialDuration,
 		playbackRate: limits.playbackRate,
 		minimumFrom: Math.min(limits.minimumFrom, sequence.from),
 		maximumFrom: Math.max(limits.maximumFrom, sequence.from),

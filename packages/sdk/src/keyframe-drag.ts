@@ -13,7 +13,7 @@ import {
 	type EditorKeyframeMoveTarget,
 } from './keyframe-move';
 import type {EditorKeyframeChange, EditorKeyframeTrack} from './keyframes';
-import {getEditorKeyframeSourceFrame} from './keyframes';
+import {getEditorKeyframeSourceFrame, withTrackTiming} from './keyframes';
 import {
 	isPointerSessionRelease,
 	startCapturedPointerSession,
@@ -84,7 +84,7 @@ const groupEditorKeyframeDragTargets = (
 		};
 		groups.set(groupKey, group);
 		group.targets.push({
-			propStatus: target.propStatus,
+			propStatus: withTrackTiming(target.track, target.propStatus),
 			displayFrame: target.frame,
 			sourceFrame,
 			keyframePlaybackRate: target.track.keyframePlaybackRate,
@@ -184,14 +184,14 @@ export const startEditorKeyframeDrag = ({
 
 			previewed = true;
 			for (const group of groups) {
-				optimisticValues.set(
-					group.nodePathInfo,
-					group.key,
-					getMovedEditorKeyframeOptimisticValue({
+				optimisticValues.set({
+					nodePathInfo: group.nodePathInfo,
+					key: group.key,
+					value: getMovedEditorKeyframeOptimisticValue({
 						targets: group.targets,
 						delta,
 					}),
-				);
+				});
 			}
 
 			onDragMove?.(delta);

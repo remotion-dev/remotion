@@ -90,14 +90,14 @@ export const TimelineTranslateField: React.FC<{
 	);
 	const serialize = useCallback(
 		(x: number, y: number, z = dragZ ?? codeZ) => {
-			return serializeEditorTranslateWithUnits(
-				[
+			return serializeEditorTranslateWithUnits({
+				translate: [
 					{value: x, unit: parsedTranslate?.[0].unit ?? 'px'},
 					{value: y, unit: parsedTranslate?.[1].unit ?? 'px'},
 					z === null ? null : {value: z, unit: 'px'},
 				],
 				decimalPlaces,
-			);
+			});
 		},
 		[codeZ, decimalPlaces, dragZ, parsedTranslate],
 	);

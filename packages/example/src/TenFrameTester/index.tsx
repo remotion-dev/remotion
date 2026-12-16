@@ -21,7 +21,9 @@ const MovingSquare: React.FC = () => {
 };
 
 // Short video that is fast to render for testing
-export const TenFrameTester: React.FC = () => (
+export const TenFrameTester: React.FC<{readonly accelerate: boolean}> = ({
+	accelerate,
+}) => (
 	<AbsoluteFill>
 		<ReactSvg transparent={false} />
 		<div style={{position: 'absolute', left: 0, top: 0}}>
@@ -30,6 +32,7 @@ export const TenFrameTester: React.FC = () => (
 				height={80}
 				samples={8}
 				shutterAngle={360}
+				playbackRate={accelerate ? (frame) => (frame < 2 ? 1 : 2) : 1}
 			>
 				<MovingSquare />
 			</HtmlInCanvasMotionBlur>

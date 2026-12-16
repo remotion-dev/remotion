@@ -1,9 +1,9 @@
 import type {
 	_InternalTypes,
-	LoopDisplay,
 	SequencePropsSubscriptionKey,
 	TSequence,
 } from 'remotion';
+import type {TimelineClock} from './timeline-clock';
 
 export type SequenceNodePathInfo = {
 	sequenceSubscriptionKey: SequencePropsSubscriptionKey;
@@ -13,9 +13,10 @@ export type SequenceNodePathInfo = {
 	supportsEffects: boolean;
 };
 
-export type TimelineTrackData = {
+export type EditorLayer = {
 	sequence: TSequence & {
 		loopDisplay: TimelineLoopDisplay | undefined;
+		readonly timelineClock: TimelineClock | null;
 	};
 	connectedCompositions?: readonly _InternalTypes['AnyComposition'][];
 	depth: number;
@@ -29,7 +30,7 @@ export type TimelineTrackData = {
 	parentVisibleEnd: number | null;
 };
 
-export type TimelineLoopDisplay = LoopDisplay & {
+export type TimelineLoopDisplay = NonNullable<TSequence['loopDisplay']> & {
 	// Phase of the first visible frame within the loop, in composition frames.
 	phaseOffsetInFrames: number;
 	// Elapsed time from the currently registered iteration to the media's visible start.

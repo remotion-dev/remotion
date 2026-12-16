@@ -3,6 +3,7 @@ import {parsePosition, resolvePosition} from './background-image-rect';
 export type ObjectFit = 'fill' | 'contain' | 'cover' | 'none' | 'scale-down';
 
 export type ObjectFitResult = {
+	pixelAligned: boolean;
 	// Source rectangle (which part of the image to draw)
 	sourceX: number;
 	sourceY: number;
@@ -23,11 +24,13 @@ type ObjectFitParams = {
 export const calculateObjectFit = ({
 	objectFit,
 	objectPosition,
+	snapOrigin,
 	containerSize,
 	intrinsicSize,
 }: {
 	objectFit: ObjectFit;
 	objectPosition: string;
+	snapOrigin: {left: number; top: number} | null;
 } & ObjectFitParams): ObjectFitResult => {
 	let {width, height} = intrinsicSize;
 	if (objectFit === 'fill') {
@@ -49,37 +52,73 @@ export const calculateObjectFit = ({
 	}
 
 	const position = parsePosition(objectPosition);
-	const left = resolvePosition({
+	let left = resolvePosition({
 		containerSize: containerSize.width,
 		imageSize: width,
 		value: position.x,
 	});
-	const top = resolvePosition({
+	let top = resolvePosition({
 		containerSize: containerSize.height,
 		imageSize: height,
 		value: position.y,
 	});
+	let {left: x, top: y, width: boxWidth, height: boxHeight} = containerSize;
+	// Native paint can reuse the original canvas when neither the content
+	// box nor its unclipped fitted image needs subpixel snapping.
+	const pixelAligned = [
+		x,
+		y,
+		boxWidth,
+		boxHeight,
+		left,
+		top,
+		width,
+		height,
+	].every(Number.isInteger);
+	if (snapOrigin) {
+		// Chromium snaps the fitted canvas edges in layout coordinates before
+		// clipping. Rounding the cropped source instead changes its sampling scale.
+		// The layer origin can be fractional at non-integer render scales.
+		// Snap in layout space and apply only the resulting delta to the local box.
+		const {left: layoutX, top: layoutY} = snapOrigin;
+		const startX = Math.round(layoutX + left);
+		const startY = Math.round(layoutY + top);
+		width = Math.round(layoutX + left + width) - startX;
+		height = Math.round(layoutY + top + height) - startY;
+		const boxX = Math.round(layoutX);
+		const boxY = Math.round(layoutY);
+		boxWidth = Math.round(layoutX + boxWidth) - boxX;
+		boxHeight = Math.round(layoutY + boxHeight) - boxY;
+		x += boxX - layoutX;
+		y += boxY - layoutY;
+		left = startX - boxX;
+		top = startY - boxY;
+	}
+
 	const clippedLeft = Math.max(0, left);
 	const clippedTop = Math.max(0, top);
-	const clippedRight = Math.min(containerSize.width, left + width);
-	const clippedBottom = Math.min(containerSize.height, top + height);
+	const clippedRight = Math.min(boxWidth, left + width);
+	const clippedBottom = Math.min(boxHeight, top + height);
 	const destWidth = Math.max(0, clippedRight - clippedLeft);
 	const destHeight = Math.max(0, clippedBottom - clippedTop);
 
 	return {
-		sourceX: ((clippedLeft - left) * intrinsicSize.width) / width,
-		sourceY: ((clippedTop - top) * intrinsicSize.height) / height,
+		pixelAligned,
+		sourceX:
+			width === 0 ? 0 : ((clippedLeft - left) * intrinsicSize.width) / width,
+		sourceY:
+			height === 0 ? 0 : ((clippedTop - top) * intrinsicSize.height) / height,
 		// Keep exact intrinsic extents when the corresponding destination edges were not clipped.
 		sourceWidth:
-			clippedLeft === left && clippedRight === left + width
+			width === 0 || (clippedLeft === left && clippedRight === left + width)
 				? intrinsicSize.width
 				: (destWidth * intrinsicSize.width) / width,
 		sourceHeight:
-			clippedTop === top && clippedBottom === top + height
+			height === 0 || (clippedTop === top && clippedBottom === top + height)
 				? intrinsicSize.height
 				: (destHeight * intrinsicSize.height) / height,
-		destX: containerSize.left + clippedLeft,
-		destY: containerSize.top + clippedTop,
+		destX: x + clippedLeft,
+		destY: y + clippedTop,
 		destWidth,
 		destHeight,
 	};

@@ -71,9 +71,11 @@ export const createVideoIterator = async (
 		null;
 	let iteratorEnded = initialFrame === null;
 
+	const keyframeLookup = new AbortController();
 	const destroy = () => {
 		destroyed = true;
 		cancelWait?.();
+		keyframeLookup.abort();
 		cancelWait = null;
 		releaseStableFrame(lastReturnedFrame);
 		if (peekedFrame !== lastReturnedFrame) {
@@ -90,7 +92,7 @@ export const createVideoIterator = async (
 		options: {
 			pendingFrameBehavior:
 				| 'wait'
-				| ((bufferedUntil: number) => Promise<boolean>);
+				| ((bufferedUntil: number, signal: AbortSignal) => Promise<boolean>);
 			onWait: () => void;
 			shouldContinue: () => boolean;
 		},
@@ -108,6 +110,15 @@ export const createVideoIterator = async (
 			return {
 				type: 'not-satisfied',
 				reason: 'seek was superseded',
+			};
+		}
+
+		// A scrub or a timing edit can request a frame skipped during lookahead.
+		const skippedUntil = iterator.stopPrefetch();
+		if (skippedUntil !== null && !hasFrameStarted(skippedUntil, time)) {
+			return {
+				type: 'not-satisfied',
+				reason: 'seek is before the prefetched samples',
 			};
 		}
 
@@ -150,7 +161,7 @@ export const createVideoIterator = async (
 					) {
 						const shouldAdvance = checkKeyframe;
 						const keepIterator = await waitFor(
-							() => shouldAdvance(bufferedUntil),
+							() => shouldAdvance(bufferedUntil, keyframeLookup.signal),
 							null,
 						);
 						if (!options.shouldContinue() || destroyed) break;
@@ -204,6 +215,8 @@ export const createVideoIterator = async (
 
 	return {
 		destroy,
+		prefetch: iterator.prefetch,
+		stopPrefetch: iterator.stopPrefetch,
 		isWaitingForFrame: () => cancelWait !== null,
 		initialFrame,
 		isDestroyed: () => {

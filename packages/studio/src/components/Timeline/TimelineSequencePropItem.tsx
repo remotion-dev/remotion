@@ -40,6 +40,10 @@ import {
 import {getPropValueAtFrame} from './get-timeline-prop-value';
 import {getCurrentFrame} from './imperative-state';
 import {saveSequencePropsWithResult} from './save-sequence-prop';
+import {
+	getStudioSequencePropStatus,
+	type LayerKeyframeTiming,
+} from './sequence-keyframe-timing';
 import {isTimelineFieldStacked} from './timeline-field-row-layout';
 import {TimelineExpandArrowSpacer} from './TimelineExpandArrowButton';
 import {TimelineFieldLabel} from './TimelineFieldLabel';
@@ -67,10 +71,6 @@ import {useClampSequenceTimingValue} from './use-clamp-sequence-timing-value';
 import {usePlaybackRatePreview} from './use-playback-rate-preview';
 import {useSequencePropPreview} from './use-sequence-prop-preview';
 import {useTimelinePropertySource} from './use-timeline-property-source';
-import {
-	getStudioSequencePropStatus,
-	type VolumeKeyframeRanges,
-} from './volume-callback-keyframes';
 
 const fieldRowBase: React.CSSProperties = {};
 
@@ -704,7 +704,7 @@ const TimelineComputedSequencePropValue: React.FC<{
 };
 
 export const TimelineSequencePropItem: React.FC<{
-	readonly volumeKeyframeRanges: VolumeKeyframeRanges | null;
+	readonly keyframeTiming: LayerKeyframeTiming | null;
 	readonly field: SchemaFieldInfo;
 	readonly validatedLocation: CodePosition;
 	readonly rowDepth: number;
@@ -716,7 +716,7 @@ export const TimelineSequencePropItem: React.FC<{
 	readonly keyframeControlsMode: TimelineKeyframeControlsMode;
 	readonly runtimeValueStore: RuntimeValueStore | null;
 }> = ({
-	volumeKeyframeRanges,
+	keyframeTiming,
 	field,
 	validatedLocation,
 	rowDepth,
@@ -762,9 +762,9 @@ export const TimelineSequencePropItem: React.FC<{
 				visualModePropStatuses,
 				nodePath,
 				field.key,
-				volumeKeyframeRanges,
+				keyframeTiming,
 			),
-		[visualModePropStatuses, nodePath, field.key, volumeKeyframeRanges],
+		[visualModePropStatuses, nodePath, field.key, keyframeTiming],
 	);
 
 	const dragOverrideValue = useMemo(() => {
@@ -922,7 +922,7 @@ export const TimelineSequencePropItem: React.FC<{
 
 	const getContextMenuItems = useCallback((): ComboboxValue[] => {
 		if (selection.selectable) {
-			selection.onSelect({shiftKey: false, toggleKey: false});
+			selection.onSelect({mode: 'replace'});
 		}
 
 		return [

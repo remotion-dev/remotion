@@ -115,6 +115,7 @@ test('same goes for audio', async () => {
 	}
 
 	const manager = audioIteratorManager({
+		getTiming: () => null,
 		getIsPlaying: () => true,
 		audioTrack,
 		delayPlaybackHandleIfNotPremounting: () => ({

@@ -15,20 +15,20 @@ import {
 	type PropStatuses,
 	type SequencePropsSubscriptionKey,
 } from 'remotion';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {
 	getEasingSegmentIndex,
-	getVolumeKeyframeAtDisplayFrame,
+	getKeyframeAtDisplayFrameInRanges,
 } from './get-timeline-keyframes';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
-import type {TimelineSelection} from './TimelineSelection';
 import {
-	getCallbackTiming,
+	getLayerKeyframeTiming,
+	getKeyframeRanges,
 	getStudioSequencePropStatus,
-	getTrackVolumeKeyframeRanges,
-} from './volume-callback-keyframes';
+} from './sequence-keyframe-timing';
+import type {TimelineSelection} from './TimelineSelection';
 
 type KeyframeFieldIdentity =
 	| {readonly type: 'sequence'; readonly fieldKey: string}
@@ -93,7 +93,7 @@ const resolveKeyframeField = ({
 	propStatuses,
 }: {
 	readonly selection: TimelineSelection;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 }): ResolvedKeyframeField | null => {
 	if (
@@ -128,7 +128,7 @@ const resolveKeyframeField = ({
 			propStatuses,
 			nodePath,
 			identity.fieldKey,
-			getTrackVolumeKeyframeRanges(track.sequence),
+			getLayerKeyframeTiming(track.sequence),
 		);
 		if (!sequencePropStatus || sequencePropStatus.status === 'computed') {
 			return null;
@@ -219,7 +219,7 @@ export const getKeyframeClipboardDataFromSelections = ({
 	propStatuses,
 }: {
 	readonly selections: readonly TimelineSelection[];
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 }): KeyframeClipboardData | null => {
 	const keyframeSelections = selections.filter(
@@ -385,7 +385,7 @@ export const getPasteKeyframeTarget = ({
 	readonly selectedItems: readonly TimelineSelection[];
 	readonly payload: KeyframeClipboardData;
 	readonly timelinePosition: number;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 }): PasteKeyframeTarget => {
 	if (selectedItems.length === 0) {
@@ -452,26 +452,23 @@ export const getPasteKeyframeTarget = ({
 		return {type: 'incompatible'};
 	}
 
-	const ranges =
-		resolved.propStatus.status === 'keyframed'
-			? getCallbackTiming(resolved.propStatus)?.()
-			: null;
+	const ranges = getKeyframeRanges(resolved.propStatus)?.();
 	const callbackRanges: {startIndex: number; frames: number[]}[] | null = ranges
 		? []
 		: null;
-	if (ranges && callbackRanges && resolved.propStatus.status === 'keyframed') {
-		let lastSegment: (typeof ranges)[number] | null = null;
+	if (ranges && callbackRanges && resolved.propStatus.status !== 'computed') {
+		let lastSegment: number | null = null;
 		for (const [index, point] of keyframes.entries()) {
-			const position = getVolumeKeyframeAtDisplayFrame(
+			const position = getKeyframeAtDisplayFrameInRanges(
 				point.displayFrame,
 				ranges,
 				resolved.propStatus,
 			);
 			if (!position) return {type: 'incompatible'};
 			const {frame, segment} = position;
-			if (segment !== lastSegment || segment.rate === 0) {
+			if (segment.clockSegment !== lastSegment || segment.rate === 0) {
 				callbackRanges.push({startIndex: index, frames: []});
-				lastSegment = segment;
+				lastSegment = segment.clockSegment;
 			}
 
 			callbackRanges[callbackRanges.length - 1].frames.push(frame);

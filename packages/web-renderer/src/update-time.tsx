@@ -26,7 +26,7 @@ export const UpdateTime: React.FC<{
 	initialFrame,
 	timeUpdater,
 }) => {
-	const renderResources = React.useContext(
+	const {manager: renderResources} = React.useContext(
 		Internals.RenderResourceManagerContext,
 	);
 	const [frame, setFrame] = useState(initialFrame);

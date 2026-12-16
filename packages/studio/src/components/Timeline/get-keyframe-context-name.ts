@@ -1,12 +1,13 @@
 import type {PropStatuses} from 'remotion';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
-import {getVolumeKeyframeAtDisplayFrame} from './get-timeline-keyframes';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
+import {getKeyframeAtDisplayFrameInRanges} from './get-timeline-keyframes';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
-import type {TimelineSelection} from './TimelineSelection';
 import {
+	isCallbackKey,
 	getStudioSequencePropStatus,
-	getTrackVolumeKeyframeRanges,
-} from './volume-callback-keyframes';
+	getLayerKeyframeTiming,
+} from './sequence-keyframe-timing';
+import type {TimelineSelection} from './TimelineSelection';
 
 type KeyframeSelection = Extract<
 	TimelineSelection,
@@ -15,18 +16,19 @@ type KeyframeSelection = Extract<
 
 export const getSelectionCallbackRange = (
 	item: KeyframeSelection,
-	track: TimelineTrackData,
+	track: EditorLayer,
 	field: ReturnType<typeof parseKeyframeFieldFromNodePath>,
 	propStatuses: PropStatuses,
 ) => {
-	if (field?.type !== 'sequence' || field.fieldKey !== 'volume') return null;
-	const ranges = getTrackVolumeKeyframeRanges(track.sequence);
+	if (field?.type !== 'sequence' || !isCallbackKey(field.fieldKey)) return null;
+	const timing = getLayerKeyframeTiming(track.sequence);
+	const ranges = timing?.callback ?? null;
 	if (ranges === null) return null;
 	const status = getStudioSequencePropStatus(
 		propStatuses,
 		item.nodePathInfo.sequenceSubscriptionKey,
 		field.fieldKey,
-		ranges,
+		timing,
 	);
 	if (
 		status?.status !== 'keyframed' ||
@@ -34,7 +36,11 @@ export const getSelectionCallbackRange = (
 	)
 		return null;
 	if (item.type === 'keyframe') {
-		const point = getVolumeKeyframeAtDisplayFrame(item.frame, ranges(), status);
+		const point = getKeyframeAtDisplayFrameInRanges(
+			item.frame,
+			ranges(),
+			status,
+		);
 		return point ? {from: point.frame, to: point.frame} : null;
 	}
 
@@ -45,7 +51,7 @@ export const getSelectionCallbackRange = (
 
 export const getKeyframeContextName = (
 	item: KeyframeSelection,
-	track: TimelineTrackData,
+	track: EditorLayer,
 	propStatuses: PropStatuses,
 ): string | null => {
 	const field = parseKeyframeFieldFromNodePath(item.nodePathInfo.auxiliaryKeys);

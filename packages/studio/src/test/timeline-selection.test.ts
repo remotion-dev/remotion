@@ -1027,6 +1027,103 @@ test('copying selected keyframes preserves their frame deltas', () => {
 	});
 });
 
+test('copy and paste keep an easing across speed changes on the parent clock', () => {
+	const schema = Internals.sequenceSchema;
+	const nodePathInfo = makeNodePathInfo(
+		['body', 0],
+		['controls', 'playbackRate'],
+	);
+	const nodePath = nodePathInfo.sequenceSubscriptionKey;
+	const {tracks} = EditorInternals.createTimelineCalculator()({
+		sequences: [
+			{
+				...makeTimelineSequence({
+					schema,
+					id: 'parent',
+					from: 10,
+					overrideId: 'parent',
+				}),
+				playbackRateCurve: {rate: (f) => (f < 10 ? 1 : 2), behavior: 'repeat'},
+			},
+			makeTimelineSequence({schema, parentId: 'parent'}),
+		],
+		overrideIdsToNodePaths: {override: nodePath},
+	});
+	const ease = {type: 'bezier', x1: 0.2, y1: 0.1, x2: 0.4, y2: 0.5} as const;
+	const status = {
+		durationDependentKeyframes: null,
+		canUpdate: true,
+		effects: [],
+		props: {
+			playbackRate: {
+				status: 'keyframed',
+				keyframeSyntax: 'frame-callback',
+				keyframeDisplayOffsetAdjustment: null,
+				interpolationFunction: 'interpolate',
+				keyframes: [
+					{frame: 4, value: 0.5},
+					{frame: 18, value: 2},
+				],
+				easing: [ease],
+				clamping: {left: 'clamp', right: 'clamp'},
+				posterize: undefined,
+				output: undefined,
+			},
+		},
+	} satisfies PropStatuses[string];
+	const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
+	const propStatuses = {[key]: status};
+	const payload = getKeyframeClipboardDataFromSelections({
+		selections: [
+			{type: 'keyframe', nodePathInfo, frame: 14},
+			{type: 'keyframe', nodePathInfo, frame: 24},
+			{
+				type: 'easing',
+				nodePathInfo,
+				fromFrame: 14,
+				toFrame: 24,
+				segmentIndex: 0,
+			},
+		],
+		tracks,
+		propStatuses,
+	});
+	expect(payload).toMatchObject({
+		keyframes: [
+			{frameOffset: 0, value: 0.5},
+			{frameOffset: 10, value: 2},
+		],
+		easing: [ease],
+	});
+	if (!payload) throw new Error('Expected a speed ramp on the clipboard');
+	for (const props of [
+		status.props,
+		{
+			playbackRate: {
+				status: 'static' as const,
+				codeValue: 1,
+				keyframeDisplayOffsetAdjustment: null,
+			},
+		},
+	]) {
+		expect(
+			getPasteKeyframeTarget({
+				selectedItems: [
+					{type: 'sequence-prop', nodePathInfo, key: 'playbackRate'},
+				],
+				payload,
+				timelinePosition: 16,
+				tracks,
+				propStatuses: {[key]: {...status, props}},
+			}),
+		).toMatchObject({
+			type: 'valid',
+			callbackRanges: [{startIndex: 0, frames: [6, 22]}],
+			easing: [ease],
+		});
+	}
+});
+
 test('pasting keyframes onto a sequence targets the copied property', () => {
 	const calculate = EditorInternals.createTimelineCalculator();
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);
@@ -2351,6 +2448,7 @@ test('Looping timeline items cannot be resized or split', () => {
 		}),
 		loopDisplay: {
 			durationInFrames: 5,
+			sourceDurationInFrames: 5,
 			numberOfTimes: 4,
 			startOffset: 0,
 		},
@@ -4159,21 +4257,21 @@ test('Canvas outline selection uses conventional modifier keys', () => {
 			metaKey: false,
 			ctrlKey: false,
 		}),
-	).toEqual({shiftKey: true, toggleKey: false});
+	).toEqual({mode: 'range'});
 	expect(
 		getOutlineSelectionInteraction({
 			shiftKey: false,
 			metaKey: true,
 			ctrlKey: false,
 		}),
-	).toEqual({shiftKey: false, toggleKey: true});
+	).toEqual({mode: 'toggle'});
 	expect(
 		getOutlineSelectionInteraction({
 			shiftKey: false,
 			metaKey: false,
 			ctrlKey: true,
 		}),
-	).toEqual({shiftKey: false, toggleKey: true});
+	).toEqual({mode: 'toggle'});
 });
 
 test('Sequence double-click opens the first connected composition before its source', () => {
@@ -6994,7 +7092,11 @@ test('Derived selectable timeline items follow expanded timeline order', () => {
 					keyframeDisplayOffset: 0,
 					keyframePlaybackRate: 1,
 					nodePathInfo: sequenceNodePathInfo,
-					sequence: {...makeTimelineSequence({schema}), loopDisplay: undefined},
+					sequence: {
+						...makeTimelineSequence({schema}),
+						loopDisplay: undefined,
+						timelineClock: null,
+					},
 					sequenceFrameOffset: 0,
 				},
 			],
@@ -9167,7 +9269,7 @@ test('Cmd/Ctrl+click toggles row selections', () => {
 				anchor: rowA,
 			},
 			clickedItem: rowB,
-			interaction: {shiftKey: false, toggleKey: true},
+			interaction: {mode: 'toggle'},
 			allSelectableItems,
 		}),
 	).toEqual({
@@ -9182,7 +9284,7 @@ test('Cmd/Ctrl+click toggles row selections', () => {
 				anchor: rowB,
 			},
 			clickedItem: rowA,
-			interaction: {shiftKey: false, toggleKey: true},
+			interaction: {mode: 'toggle'},
 			allSelectableItems,
 		}),
 	).toEqual({
@@ -9212,7 +9314,7 @@ test('Cmd/Ctrl+click mixes compatible prop row selections', () => {
 				anchor: sequenceProp,
 			},
 			clickedItem: effectProp,
-			interaction: {shiftKey: false, toggleKey: true},
+			interaction: {mode: 'toggle'},
 			allSelectableItems,
 		}),
 	).toEqual({
@@ -9227,7 +9329,7 @@ test('Cmd/Ctrl+click mixes compatible prop row selections', () => {
 				anchor: effectProp,
 			},
 			clickedItem: effectProp,
-			interaction: {shiftKey: false, toggleKey: true},
+			interaction: {mode: 'toggle'},
 			allSelectableItems,
 		}),
 	).toEqual({
@@ -9257,7 +9359,7 @@ test('Cmd/Ctrl+click mixes compatible keyframe and easing selections', () => {
 				anchor: keyframe,
 			},
 			clickedItem: easing,
-			interaction: {shiftKey: false, toggleKey: true},
+			interaction: {mode: 'toggle'},
 			allSelectableItems: [keyframe, easing],
 		}),
 	).toEqual({
@@ -9285,7 +9387,7 @@ test('Cmd/Ctrl+click replaces incompatible mixed selections', () => {
 				anchor: sequenceProp,
 			},
 			clickedItem: keyframe,
-			interaction: {shiftKey: false, toggleKey: true},
+			interaction: {mode: 'toggle'},
 			allSelectableItems: [sequenceProp, keyframe],
 		}),
 	).toEqual({
@@ -9310,7 +9412,7 @@ test('Guide selections are single selections and incompatible with timeline item
 				anchor: rowA,
 			},
 			clickedItem: guideA,
-			interaction: {shiftKey: false, toggleKey: true},
+			interaction: {mode: 'toggle'},
 			allSelectableItems: [rowA, guideA, guideB],
 		}),
 	).toEqual({
@@ -9324,7 +9426,7 @@ test('Guide selections are single selections and incompatible with timeline item
 				anchor: guideA,
 			},
 			clickedItem: guideB,
-			interaction: {shiftKey: true, toggleKey: false},
+			interaction: {mode: 'range'},
 			allSelectableItems: [rowA, guideA, guideB],
 		}),
 	).toEqual({
@@ -9355,7 +9457,7 @@ test('Shift+click selects a contiguous row range from the anchor', () => {
 				anchor: rowA,
 			},
 			clickedItem: rowC,
-			interaction: {shiftKey: true, toggleKey: false},
+			interaction: {mode: 'range'},
 			allSelectableItems,
 		}),
 	).toEqual({
@@ -9393,7 +9495,7 @@ test('Shift+click can select an inspector effect range', () => {
 				anchor: {type: 'sequence-effect', nodePathInfo: effectA, i: 0},
 			},
 			clickedItem: {type: 'sequence-effect', nodePathInfo: effectC, i: 2},
-			interaction: {shiftKey: true, toggleKey: false},
+			interaction: {mode: 'range'},
 			allSelectableItems,
 		}),
 	).toEqual({
@@ -9424,7 +9526,7 @@ test('Shift+click with no matching anchor falls back to single selection', () =>
 				anchor: keyframe,
 			},
 			clickedItem: rowA,
-			interaction: {shiftKey: true, toggleKey: false},
+			interaction: {mode: 'range'},
 			allSelectableItems: [rowA],
 		}),
 	).toEqual({
@@ -9454,7 +9556,7 @@ test('Selecting an easing segment replaces keyframe selection with the new type'
 				anchor: keyframe,
 			},
 			clickedItem: easing,
-			interaction: {shiftKey: false, toggleKey: false},
+			interaction: {mode: 'replace'},
 			allSelectableItems: [keyframe, easing],
 		}),
 	).toEqual({
@@ -9485,7 +9587,7 @@ test('Dragging an easing segment drags selected keyframes', () => {
 	expect(
 		getKeyframesForTimelineEasingDrag({
 			currentSelections: [selectedKeyframeA, selectedKeyframeB],
-			interaction: {shiftKey: false, toggleKey: false},
+			interaction: {mode: 'replace'},
 			selectionItem: easing,
 			selected: false,
 		}),
@@ -9511,7 +9613,7 @@ test('Dragging only selected easing segments drags connected keyframes', () => {
 	expect(
 		getKeyframesForTimelineEasingDrag({
 			currentSelections: [easingA, easingB],
-			interaction: {shiftKey: false, toggleKey: false},
+			interaction: {mode: 'replace'},
 			selectionItem: easingA,
 			selected: true,
 		}),

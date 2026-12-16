@@ -1,6 +1,8 @@
+import type {VisibilitySnapshot} from '../internal-state';
 import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
 import type {DrawFn} from './drawn-fn';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
+import {hasTranslatedBounds} from './has-translated-bounds';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
 const getReadableImageError = (
@@ -31,12 +33,12 @@ const getReadableImageError = (
 	return null;
 };
 
-const drawSvgThroughReadbackCanvas = ({
+export const drawImageThroughReadbackCanvas = ({
 	drawable,
 	fitted,
 	context,
 }: {
-	drawable: HTMLImageElement;
+	drawable: HTMLImageElement | OffscreenCanvas;
 	fitted: ReturnType<typeof fitSvgIntoItsContainer>;
 	context: OffscreenCanvasRenderingContext2D;
 }) => {
@@ -188,7 +190,7 @@ const drawSvg = ({
 	});
 	if (
 		readback &&
-		drawSvgThroughReadbackCanvas({
+		drawImageThroughReadbackCanvas({
 			drawable,
 			fitted,
 			context: contextToDraw,
@@ -229,6 +231,17 @@ const drawReplacedElement = ({
 	const result = calculateObjectFit({
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
+		snapOrigin:
+			drawable instanceof HTMLCanvasElement &&
+			(objectFit === 'contain' ||
+				objectFit === 'cover' ||
+				objectFit === 'scale-down') &&
+			/Chrome\/|Chromium\//.test(
+				drawable.ownerDocument.defaultView?.navigator.userAgent ?? '',
+			) &&
+			!hasTranslatedBounds(drawable)
+				? drawable.getBoundingClientRect()
+				: null,
 		containerSize: {
 			width: dimensions.width,
 			height: dimensions.height,
@@ -348,7 +361,10 @@ const drawReplacedElement = ({
 	);
 };
 
-export const drawDomElement = (node: HTMLElement | SVGElement) => {
+export const drawDomElement = (
+	node: HTMLElement | SVGElement,
+	visibility: VisibilitySnapshot,
+) => {
 	const domDrawFn: DrawFn = async ({
 		dimensions,
 		contextToDraw,
@@ -356,7 +372,7 @@ export const drawDomElement = (node: HTMLElement | SVGElement) => {
 	}) => {
 		// Handle SVG elements separately - they use "contain" behavior by default
 		if (node instanceof SVGSVGElement) {
-			const drawable = await turnSvgIntoDrawable(node, null);
+			const drawable = await turnSvgIntoDrawable(node, null, visibility);
 			const userAgent =
 				node.ownerDocument.defaultView?.navigator.userAgent ?? '';
 			drawSvg({
@@ -366,7 +382,7 @@ export const drawDomElement = (node: HTMLElement | SVGElement) => {
 				readback:
 					/AppleWebKit/.test(userAgent) &&
 					!/Chrome\/|Chromium\/|Android/.test(userAgent) &&
-					Boolean(node.querySelector('text')) &&
+					Boolean(node.querySelector('text, foreignObject')) &&
 					!node.querySelector('feImage'),
 			});
 			return;

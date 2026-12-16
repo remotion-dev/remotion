@@ -2,14 +2,13 @@ import type {LogLevel} from 'remotion';
 import {HtmlInCanvas, Internals} from 'remotion';
 import {compose} from './compose';
 import {splitAtTopLevel} from './drawing/background-image-rect';
-import {
-	canApplyCssTransforms,
-	is2dMatrix,
-} from './drawing/calculate-transforms';
+import {is2dMatrix} from './drawing/calculate-transforms';
 import {parseBoxShadow} from './drawing/draw-box-shadow';
 import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
+import {canApplyCssTransforms} from './drawing/has-transform';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
 import {containsUrlMaskImage} from './drawing/mask-image';
+import {needsSolidFillSurface, solidFillSurfaces} from './drawing/opacity';
 import {isHiddenInComposition} from './drawing/process-node';
 import type {HtmlInCanvasContext} from './html-in-canvas';
 import {
@@ -874,13 +873,21 @@ export const createLayer = async ({
 					'The composition contains an <HtmlInCanvas> element. Nested HTML-in-canvas capture requires Chrome 157 or newer, so the built-in DOM composer is used.',
 				shouldWarn: false,
 			});
+		} else if (element.parentElement !== htmlInCanvasContext.layoutCanvas) {
+			onHtmlInCanvasLayerOutcome({
+				native: false,
+				reason:
+					'The composition contains a hidden backface that can crash Chromium inside a drawable canvas.',
+				shouldWarn: false,
+			});
 		} else {
 			try {
 				const offCtx = await drawWithHtmlInCanvas({
+					scale,
 					htmlInCanvasContext,
 					element,
-					scaledWidth,
-					scaledHeight,
+					scaledWidth: cutout.width * scale,
+					scaledHeight: cutout.height * scale,
 					signal: internalState.rasterImageLoaderState.signal,
 					transparent,
 					timeoutInMilliseconds:
@@ -910,7 +917,13 @@ export const createLayer = async ({
 	}
 
 	const canvas = new OffscreenCanvas(scaledWidth, scaledHeight);
-	const context = canvas.getContext('2d', {alpha: transparent});
+	const willReadFrequently =
+		!onlyBackgroundClipText && !onlyRoot && needsSolidFillSurface(element);
+	const context = canvas.getContext('2d', {
+		alpha: transparent,
+		willReadFrequently,
+	});
+	if (willReadFrequently) solidFillSurfaces.add(canvas);
 
 	if (!context) {
 		throw new Error('Could not get context');
@@ -922,6 +935,7 @@ export const createLayer = async ({
 		context.fillRect(0, 0, scaledWidth, scaledHeight);
 	}
 
+	using _composition = htmlInCanvasContext?.beginDomComposition?.();
 	await compose({
 		element,
 		context,

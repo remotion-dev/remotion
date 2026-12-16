@@ -1,5 +1,5 @@
 import type {CSSProperties} from 'react';
-import {AbsoluteFill, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Img, useCurrentFrame} from 'remotion';
 
 const box = (
 	color: string,
@@ -287,4 +287,307 @@ export const stackingContextSiblings = {
 	height: 540,
 	fps: 30,
 	durationInFrames: 2,
+} as const;
+
+const MixedLayers = () => {
+	const frame = useCurrentFrame();
+	const layer: CSSProperties = {
+		width: 110,
+		height: 110,
+		backgroundColor: '#176bdd',
+	};
+	const caption: CSSProperties = {
+		position: 'absolute',
+		left: 24,
+		top: 38,
+		width: 102,
+		height: 45,
+		backgroundColor: '#fec540',
+	};
+	const image =
+		'data:image/svg+xml,' +
+		encodeURIComponent(
+			'<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110"><path fill="#176bdd" d="M0 0h110v110H0z"/><circle cx="55" cy="55" r="42" fill="#83dbef"/></svg>',
+		);
+	const scenes = {
+		staticParent: (
+			<div style={{display: ['block', 'flex', 'grid', 'inline-flex'][frame]}}>
+				<div
+					style={{
+						...caption,
+						font: 'bold 18px/45px Arial',
+						textAlign: 'center',
+						willChange: frame === 3 ? 'opacity' : 'auto',
+					}}
+				>
+					{frame === 1 ? (
+						<span>
+							<strong>Title</strong>
+						</span>
+					) : (
+						'Title'
+					)}
+				</div>
+				{frame === 2 ? (
+					<div>
+						<Img style={layer} src={image} />
+					</div>
+				) : (
+					<Img style={layer} src={image} />
+				)}
+			</div>
+		),
+		hinted: (
+			<>
+				<div
+					style={{
+						...layer,
+						willChange: ['z-index', 'position', 'contain', 'z-index, opacity'][
+							frame
+						],
+					}}
+				/>
+				<div style={{...caption, position: 'static', marginTop: -80}} />
+			</>
+		),
+		animated: (
+			<>
+				<div style={{...layer, transform: 'translateX(0)'}} />
+				<div
+					ref={(node) => {
+						if (!node) return;
+						const animation = node.animate(
+							frame === 3
+								? [
+										{transform: 'translateX(4px)'},
+										{transform: 'none', offset: 0.4},
+										{transform: 'none'},
+									]
+								: frame === 2
+									? [
+											{filter: 'blur(4px)'},
+											{filter: 'none', offset: 0.4},
+											{filter: 'none'},
+										]
+									: [{opacity: 0}, {opacity: 1, offset: 0.4}, {opacity: 1}],
+							{duration: 1000, fill: 'forwards'},
+						);
+						animation.pause();
+						animation.currentTime = frame ? 500 : 2000;
+					}}
+					style={{...caption, position: 'static', marginTop: -80}}
+				/>
+			</>
+		),
+		fade: (
+			<>
+				<div style={{...layer, transform: 'translateX(0)'}} />
+				<div
+					style={{
+						...caption,
+						position: 'static',
+						marginTop: -80,
+						animation: [
+							'caption-fade 1s -2s paused forwards',
+							'caption-fade 1s -.5s paused forwards',
+							'caption-out 1s 1s paused backwards',
+							'caption-out 1s 1s paused none',
+						][frame],
+					}}
+				/>
+			</>
+		),
+		transitionName: (
+			<>
+				<div style={{...layer, transform: 'translateX(0)'}} />
+				<div
+					style={{
+						...caption,
+						position: 'static',
+						marginTop: -80,
+						viewTransitionName: 'caption-card',
+					}}
+				/>
+			</>
+		),
+		motionPath: (
+			<>
+				<div style={{...layer, transform: 'translateX(0)'}} />
+				<div
+					style={{
+						width: 90,
+						height: 50,
+						marginTop: -60,
+						backgroundColor: 'orange',
+						offsetPath: 'path("M45 75 H55")',
+						offsetRotate: '0deg',
+						offsetDistance: frame ? '100%' : '0%',
+					}}
+				/>
+			</>
+		),
+		svgContainment: (
+			<>
+				<div style={{...caption, zIndex: 1}} />
+				<svg style={{contain: 'paint'}} width={110} height={110}>
+					<rect width={110} height={110} fill="blue" />
+				</svg>
+			</>
+		),
+		absoluteOrder: (
+			<>
+				<div
+					style={{...layer, position: 'absolute', left: 0, top: 0, order: 1}}
+				/>
+				<div style={{...caption, order: 0}} />
+			</>
+		),
+		preserved: (
+			<div style={{font: 'bold 18px/30px Arial'}}>
+				<span style={{transformStyle: 'preserve-3d'}}>
+					Inline <span>text</span>
+				</span>
+			</div>
+		),
+		contained: (
+			<>
+				<div style={{...layer, transform: 'translateX(0)'}} />
+				<div
+					style={{
+						width: 90,
+						height: 50,
+						marginTop: -60,
+						backgroundColor: 'orange',
+						contentVisibility: 'auto',
+					}}
+				/>
+			</>
+		),
+		caption: (
+			<>
+				<div
+					style={{
+						...caption,
+						zIndex: frame ? 2 : 'auto',
+						font: 'bold 18px/45px Arial',
+						textAlign: 'center',
+					}}
+				>
+					Caption
+				</div>
+				<Img style={layer} src={image} />
+			</>
+		),
+		negative: (
+			<>
+				<div style={layer} />
+				<div style={{...caption, zIndex: -1}} />
+			</>
+		),
+		positive: (
+			<>
+				<div style={{...caption, zIndex: 1}} />
+				<div style={{...layer, position: 'absolute'}} />
+			</>
+		),
+		inline: (
+			<>
+				<span
+					style={{
+						background: 'red',
+						padding: '0 30px',
+						...(frame
+							? {contentVisibility: 'auto'}
+							: {transform: 'translateX(0)'}),
+					}}
+				>
+					{'\u2003'}
+				</span>
+				<span style={{background: 'blue', padding: '0 30px', marginLeft: -45}}>
+					{'\u2003'}
+				</span>
+			</>
+		),
+		fallback: (
+			<>
+				<div style={{gridArea: '1 / 1'}}>
+					<span />
+				</div>
+				<div style={{display: 'contents'}}>
+					<div style={{...layer, zIndex: -1, gridArea: '1 / 1'}} />
+					<div style={{...caption, position: 'static', gridArea: '1 / 1'}} />
+				</div>
+			</>
+		),
+		flattened: (
+			<>
+				<div
+					style={{...layer, gridArea: '1 / 1', transform: 'translateX(0)'}}
+				/>
+				<div style={{display: 'contents'}}>
+					<div
+						style={{
+							...caption,
+							position: 'static',
+							gridArea: '1 / 1',
+							zIndex: 0,
+						}}
+					/>
+				</div>
+			</>
+		),
+		grid: (
+			<>
+				<div style={{...layer, order: 2, gridArea: '1 / 1'}} />
+				<div
+					style={{...caption, position: 'static', gridArea: '1 / 1', order: 1}}
+				/>
+			</>
+		),
+	};
+	return (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<style>
+				{
+					'@keyframes caption-out { from {opacity:1} to {opacity:0} } @keyframes caption-fade { from {opacity:0} 40%,to {opacity:1} }'
+				}
+			</style>
+			{Object.entries(scenes).map(([id, children], i) => (
+				<div
+					key={id}
+					style={{
+						position: 'absolute',
+						isolation: 'isolate',
+						top: 10 + 130 * Math.floor(i / 6),
+						left: 10 + 140 * (i % 6),
+						width: 130,
+						height: 110,
+						display:
+							id === 'absoluteOrder'
+								? frame
+									? 'flex'
+									: 'grid'
+								: id === 'fallback' || id === 'grid' || id === 'flattened'
+									? 'grid'
+									: 'block',
+					}}
+				>
+					{id === 'caption' && !frame ? (
+						<div style={{position: 'relative'}}>{children}</div>
+					) : (
+						children
+					)}
+				</div>
+			))}
+		</AbsoluteFill>
+	);
+};
+
+export const mixedLayers = {
+	component: MixedLayers,
+	id: 'mixed-layers',
+	width: 840,
+	height: 390,
+	fps: 30,
+	durationInFrames: 4,
 } as const;

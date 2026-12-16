@@ -6,6 +6,7 @@ import React, {
 	useRef,
 	useState,
 } from 'react';
+import type {PlaybackRate} from 'remotion';
 import type {EffectsOutputSize} from 'remotion';
 import type {
 	EffectDefinitionAndStack,
@@ -17,21 +18,19 @@ import type {
 import {
 	Internals,
 	Loop,
-	useCurrentFrame,
 	useDelayRender,
 	useRemotionEnvironment,
 	useVideoConfig,
 } from 'remotion';
 import {useMaxMediaCacheSize, useRenderMediaCache} from '../caches';
-import {applyVolume} from '../convert-audiodata/apply-volume';
-import {getAudioRenderDuration} from '../get-audio-render-duration';
-import {frameForVolumeProp} from '../looped-frame';
+import {extractMediaWindow} from '../extract-media-window';
+import {useMediaTiming} from '../media-timing';
 import {type MediaOnError, callOnErrorAndResolve} from '../on-error';
 import {ProResDecoderNotEnabledError} from '../prores-error';
 import type {MediaRequestInit} from '../request-init';
 import {useRenderAssetId} from '../use-render-asset-id';
 import {useValidateConstantMediaProps} from '../use-validate-constant-media-props';
-import {extractFrameViaBroadcastChannel} from '../video-extraction/extract-frame-via-broadcast-channel';
+import type {ToneFrequency} from '../validate-tone-frequency';
 import type {
 	FallbackOffthreadVideoProps,
 	MaxCanvasSinkFrameSize,
@@ -50,7 +49,7 @@ type InnerVideoProps = NativeVideoProps & {
 	readonly loopVolumeCurveBehavior: LoopVolumeCurveBehavior;
 	readonly onVideoFrame: OnVideoFrame | undefined;
 	readonly onCanvasUpdated: ((canvas: HTMLCanvasElement) => void) | null;
-	readonly playbackRate: number;
+	readonly playbackRate: PlaybackRate;
 	readonly style: React.CSSProperties;
 	readonly delayRenderRetries: number | null;
 	readonly delayRenderTimeoutInMilliseconds: number | null;
@@ -58,7 +57,7 @@ type InnerVideoProps = NativeVideoProps & {
 	readonly audioStreamIndex: number | null;
 	readonly disallowFallbackToOffthreadVideo: boolean;
 	readonly _remotionInternalStack: string | undefined;
-	readonly toneFrequency: number;
+	readonly toneFrequency: ToneFrequency;
 	readonly preservePitch: boolean | null;
 	readonly trimBeforeValue: number | undefined;
 	readonly trimAfterValue: number | undefined;
@@ -114,8 +113,6 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 
 	const audioContext = useContext(Internals.SharedAudioContext);
 	const sampleRate = audioContext?.sampleRate ?? 48000;
-	const frame = useCurrentFrame();
-	const absoluteFrame = Internals.useTimelinePosition();
 	useValidateConstantMediaProps({
 		component: 'Video',
 		src,
@@ -131,14 +128,23 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	const {registerRenderAsset, unregisterRenderAsset} = useContext(
 		Internals.RenderAssetManager,
 	);
-	const startsAt = Internals.useMediaStartsAt();
-	const sequenceContext = useContext(Internals.SequenceContext);
-	const sequencePlaybackRate = sequenceContext?.playbackRate ?? 1;
-	const startInVideo = sequenceContext
-		? sequenceContext.cumulatedFrom + sequenceContext.relativeFrom
-		: 0;
 
-	const id = useRenderAssetId('video', src, toneFrequency);
+	const {timing, absoluteFrame, outputFrame} = useMediaTiming({
+		component: 'Video',
+		playbackRate: playbackRate ?? 1,
+		toneFrequency: toneFrequency ?? 1,
+		preservePitch: preservePitch ?? false,
+		loop: loop ?? false,
+		behavior: loopVolumeCurveBehavior ?? 'repeat',
+		trimBefore: trimBeforeValue,
+		trimAfter: trimAfterValue,
+	});
+	const {getId, baseId} = useRenderAssetId(
+		'video',
+		src,
+		toneFrequency,
+		trimAfterValue,
+	);
 
 	const environment = useRemotionEnvironment();
 	const canResize =
@@ -154,11 +160,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	const maxHeight = canResize
 		? (maxCanvasSinkFrameSize?.height ?? Infinity)
 		: Infinity;
-	const durationInSeconds = getAudioRenderDuration({
-		fps,
-		frame,
-		sequence: sequenceContext,
-	});
+
 	const {delayRender, continueRender, cancelRender} = useDelayRender();
 
 	const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -211,6 +213,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	}
 
 	useLayoutEffect(() => {
+		const id = getId();
 		if (!videoEnabled && !shouldUseAudio) {
 			return;
 		}
@@ -231,7 +234,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 			);
 		}
 
-		const timestamp = frame / sequencePlaybackRate / fps;
+		const timestamp = outputFrame / fps;
 
 		let cancelled = false;
 		const newHandle = delayRender(
@@ -247,12 +250,13 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 				? mediaCache.trackRenderHandle(delayRenderScope, newHandle)
 				: () => {};
 
-		extractFrameViaBroadcastChannel({
+		extractMediaWindow({
+			id,
+			absoluteFrame,
+			volume: volumeProp,
 			sampleRate,
 			src,
-			timeInSeconds: timestamp,
-			durationInSeconds,
-			playbackRate: playbackRate * sequencePlaybackRate,
+			timing,
 			logLevel,
 			includeAudio: shouldUseAudio,
 			includeVideo: videoEnabled,
@@ -267,7 +271,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 			requestInit: initialRequestInit,
 			mediaCache,
 		})
-			.then(async (result) => {
+			.then(async ({result, asset}) => {
 				if (cancelled || mediaCache.isDisposed()) {
 					if (result.type === 'success') {
 						result.frame?.close();
@@ -283,6 +287,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 					mediaDurationInSeconds: number | null,
 				) => {
 					const [action, errorToUse] = callOnErrorAndResolve({
+						hasDynamicTiming: timing.dynamic,
 						onError,
 						error: err,
 						disallowFallback: disallowFallbackToOffthreadVideo,
@@ -380,11 +385,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 					return;
 				}
 
-				const {
-					frame: imageBitmap,
-					audio,
-					durationInSeconds: assetDurationInSeconds,
-				} = result;
+				const {frame: imageBitmap} = result;
 
 				if (imageBitmap) {
 					try {
@@ -446,43 +447,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 
 				if (canvasRef.current) onCanvasUpdated?.(canvasRef.current);
 
-				const volumePropsFrame = frameForVolumeProp({
-					behavior: loopVolumeCurveBehavior,
-					loop,
-					assetDurationInSeconds: assetDurationInSeconds ?? 0,
-					fps,
-					frame,
-					startsAt,
-					playbackRate,
-					trimBefore: trimBeforeValue,
-					trimAfter: trimAfterValue,
-				});
-
-				const volume = Internals.evaluateVolume({
-					volume: volumeProp,
-					frame: volumePropsFrame,
-					mediaVolume: 1,
-				});
-
-				Internals.warnAboutTooHighVolume(volume);
-
-				if (audio && volume > 0) {
-					applyVolume(audio.data, volume);
-					registerRenderAsset({
-						type: 'inline-audio',
-						id,
-						audio: environment.isClientSideRendering
-							? audio.data
-							: Array.from(audio.data),
-						frame: absoluteFrame,
-						startInVideo,
-						timestamp: audio.timestamp,
-						duration: audio.durationInMicroSeconds,
-						toneFrequency:
-							toneFrequency /
-							(preservePitch ? playbackRate * sequencePlaybackRate : 1),
-					});
-				}
+				if (asset) registerRenderAsset(asset);
 
 				stopTracking();
 				continueRender(newHandle);
@@ -503,6 +468,8 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 		};
 	}, [
 		sampleRate,
+		timing,
+		outputFrame,
 		absoluteFrame,
 		continueRender,
 		delayRender,
@@ -510,30 +477,21 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 		delayRenderTimeoutInMilliseconds,
 		environment.isClientSideRendering,
 		fps,
-		frame,
-		id,
+		getId,
 		logLevel,
 		loop,
-		loopVolumeCurveBehavior,
 		shouldUseAudio,
 		onVideoFrame,
 		onCanvasUpdated,
-		playbackRate,
-		sequencePlaybackRate,
-		durationInSeconds,
 		maxWidth,
 		maxHeight,
 		registerRenderAsset,
 		src,
-		startInVideo,
-		startsAt,
 		unregisterRenderAsset,
 		volumeProp,
 		replaceWithOffthreadVideo,
 		audioStreamIndex,
 		disallowFallbackToOffthreadVideo,
-		toneFrequency,
-		preservePitch,
 		trimAfterValue,
 		trimBeforeValue,
 		videoEnabled,
@@ -564,7 +522,11 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 		};
 	}, [objectFitProp, style]);
 
-	if (replaceWithOffthreadVideo) {
+	if (
+		replaceWithOffthreadVideo &&
+		typeof playbackRate === 'number' &&
+		typeof toneFrequency === 'number'
+	) {
 		const fallback = (
 			<Internals.InnerOffthreadVideo
 				{...props}
@@ -590,7 +552,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 					onVideoFrame || onCanvasUpdated ? handleFallbackVideoFrame : undefined
 				}
 				volume={volumeProp}
-				id={id}
+				id={baseId}
 				onError={fallbackOffthreadVideoProps?.onError}
 				toneFrequency={toneFrequency}
 				// these shouldn't matter during rendering / should not appear at all

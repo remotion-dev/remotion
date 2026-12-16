@@ -2,7 +2,7 @@ import type {CanUpdateSequencePropStatus, PropStatuses} from 'remotion';
 import {Internals} from 'remotion';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import {
@@ -17,8 +17,8 @@ import {
 	getKeyframeSourceFrame,
 } from './get-timeline-keyframes';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
-import {getTrackVolumeKeyframeRanges} from './volume-callback-keyframes';
-import {getStudioSequencePropStatus} from './volume-callback-keyframes';
+import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
+import {getStudioSequencePropStatus} from './sequence-keyframe-timing';
 
 type SelectedKeyframeDeletion =
 	| ({type: 'sequence'} & DeleteSequenceKeyframeChange)
@@ -56,7 +56,7 @@ const getSelectedKeyframeDeletion = ({
 }: {
 	nodePathInfo: SequenceNodePathInfo;
 	frame: number;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	propStatuses: PropStatuses;
 	timelinePosition: number;
 }): SelectedKeyframeDeletion | null => {
@@ -133,7 +133,7 @@ const getSelectedKeyframeDeletion = ({
 		propStatuses,
 		nodePath,
 		field.fieldKey,
-		getTrackVolumeKeyframeRanges(sequence),
+		getLayerKeyframeTiming(sequence),
 	);
 	const keyframeDisplayOffset = getKeyframeDisplayOffset({
 		propStatus: sequencePropStatus ?? null,
@@ -181,7 +181,7 @@ export const deleteSelectedKeyframes = ({
 		nodePathInfo: SequenceNodePathInfo;
 		frame: number;
 	}[];
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	deleteKeyframes: ReturnType<typeof useDeleteKeyframes>;
 	clientId: string;
 	propStatuses: PropStatuses;

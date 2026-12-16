@@ -4,7 +4,7 @@ import {Internals} from 'remotion';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {LIGHT_TEXT} from '../../helpers/colors';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
 import {
 	getFieldsToShow,
@@ -17,6 +17,7 @@ import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from '../InspectorPanelLayout';
 import {COMPACT_CONTROL_ROW_HEIGHT} from '../layout';
 import {getCurrentFrame} from '../Timeline/imperative-state';
 import {useAreSequencesSplitting} from '../Timeline/pending-sequence-splits';
+import {getLayerKeyframeTiming} from '../Timeline/sequence-keyframe-timing';
 import {
 	canSplitTimelineSequences,
 	splitSelectedTimelineItems,
@@ -26,7 +27,6 @@ import {
 	TimelineRowLayoutContext,
 } from '../Timeline/TimelineRowLayoutContext';
 import type {TimelineSelection} from '../Timeline/TimelineSelection';
-import {getTrackVolumeKeyframeRanges} from '../Timeline/volume-callback-keyframes';
 import {CollapsibleInspectorSection} from './CollapsibleInspectorSection';
 import {
 	InspectorMessage,
@@ -76,7 +76,7 @@ export const MultiSequenceInspector: React.FC<{
 			sequences,
 			overrideIdsToNodePaths: overrideIdToNodePathMappings,
 		});
-		const bySource = new Map<string, Map<number, TimelineTrackData>>();
+		const bySource = new Map<string, Map<number, EditorLayer>>();
 		for (const track of tracks) {
 			if (track.nodePathInfo === null) {
 				continue;
@@ -85,8 +85,7 @@ export const MultiSequenceInspector: React.FC<{
 			const key = stringifySequenceExpandedRowKey(
 				track.nodePathInfo.sequenceSubscriptionKey,
 			);
-			const instances =
-				bySource.get(key) ?? new Map<number, TimelineTrackData>();
+			const instances = bySource.get(key) ?? new Map<number, EditorLayer>();
 			// Match the first track for this source and rendered instance.
 			if (!instances.has(track.nodePathInfo.index)) {
 				instances.set(track.nodePathInfo.index, track);
@@ -128,7 +127,7 @@ export const MultiSequenceInspector: React.FC<{
 			result.push({
 				nodePath: track.nodePathInfo.sequenceSubscriptionKey,
 				controls: track.sequence.controls,
-				volumeKeyframeRanges: getTrackVolumeKeyframeRanges(track.sequence),
+				keyframeTiming: getLayerKeyframeTiming(track.sequence),
 			});
 		}
 

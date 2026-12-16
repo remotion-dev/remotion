@@ -153,6 +153,7 @@ export const MapLayer = ({
 	trimBefore,
 	playbackRate,
 	loop,
+	loopBehavior,
 	freeze,
 	hidden,
 	name,
@@ -192,6 +193,7 @@ export const MapLayer = ({
 				trimBefore={trimBefore}
 				playbackRate={playbackRate}
 				loop={loop}
+				loopBehavior={loopBehavior}
 				freeze={freeze}
 				hidden={hidden}
 				showInTimeline={showInTimeline ?? false}

@@ -21,7 +21,7 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 | Trim the end         | `durationInFrames`                                                        |
 | Trim the start       | `from` and `durationInFrames`, and `trimBefore` of a video or audio layer |
 
-Trimming the start of a video by 10 frames adds 10 to `from` and to `trimBefore`, and subtracts 10 from `durationInFrames`. The video then starts later, and skips the part that was trimmed away.
+At regular speed, trimming the start of a video by 10 frames adds 10 to `from` and to `trimBefore`, and subtracts 10 from `durationInFrames`. The video then starts later and skips the part that was trimmed away.
 
 ## Previewing and saving a move
 
@@ -30,7 +30,7 @@ While the user drags, show the new position with an [optimistic value](/docs/sdk
 ```ts twoslash title="move-layer.ts"
 // @moduleResolution: bundler
 import type {CodemodProject} from '@remotion/codemods';
-import type {EditorController, TimelineTrackData} from '@remotion/sdk';
+import type {EditorController, EditorLayer} from '@remotion/sdk';
 declare const controller: EditorController;
 declare const getProject: () => CodemodProject;
 declare const commit: (project: CodemodProject) => Promise<void>;
@@ -38,18 +38,22 @@ declare const commit: (project: CodemodProject) => Promise<void>;
 import {applyCodemodChanges, updateNodeProps} from '@remotion/codemods';
 
 // `from` is the current value of the prop, `deltaFrames` the distance of the drag
-export const previewMove = (track: TimelineTrackData, from: number, deltaFrames: number) => {
+export const previewMove = (track: EditorLayer, from: number, deltaFrames: number) => {
   if (!track.nodePathInfo) {
     return;
   }
 
-  controller.optimisticValues.set(track.nodePathInfo, 'from', {
-    type: 'static',
-    value: from + deltaFrames,
+  controller.optimisticValues.set({
+    nodePathInfo: track.nodePathInfo,
+    key: 'from',
+    value: {
+      type: 'static',
+      value: from + deltaFrames,
+    },
   });
 };
 
-export const saveMove = async (track: TimelineTrackData, from: number, deltaFrames: number) => {
+export const saveMove = async (track: EditorLayer, from: number, deltaFrames: number) => {
   if (!track.nodePathInfo) {
     return;
   }
@@ -94,7 +98,7 @@ This function limits the `from` prop of a layer that is being moved.
 
 ```ts twoslash title="clamp-move.ts"
 // @moduleResolution: bundler
-import type {EditorController, EditorSequencePropStatusResolver, TimelineTrackData} from '@remotion/sdk';
+import type {EditorController, EditorSequencePropStatusResolver, EditorLayer} from '@remotion/sdk';
 declare const controller: EditorController;
 declare const getSequencePropStatuses: EditorSequencePropStatusResolver;
 declare const mediaDurations: Map<string, number>;
@@ -102,11 +106,11 @@ declare const mediaDurations: Map<string, number>;
 import {getEditorSequenceTimingLimits} from '@remotion/sdk';
 
 // `from` is the value that a drag asks for
-export const clampFrom = (track: TimelineTrackData, from: number, compositionDurationInFrames: number) => {
+export const clampFrom = (track: EditorLayer, from: number, compositionDurationInFrames: number) => {
   const limits = getEditorSequenceTimingLimits({
     track,
-    tracks: controller.timeline.getSnapshot(),
-    sequences: controller.timeline.getSequences(),
+    tracks: controller.layers.getSnapshot(),
+    sequences: controller.layers.getSequences(),
     compositionDurationInFrames,
     movingSequenceIds: null,
     getSequencePropStatuses,
@@ -120,10 +124,42 @@ export const clampFrom = (track: TimelineTrackData, from: number, compositionDur
 };
 ```
 
-- Trimming the end is limited in the same way by `minimumDuration` and `maximumDuration`. They are in frames of the enclosing layer; multiply them by `limits.playbackRate` to get the range of the `durationInFrames` prop.
+- When trimming the end, clamp the duration between `minimumDuration` and `maximumDuration` in frames of the enclosing layer. Pass the result to `limits.getSourceDuration()` to get the new `durationInFrames` prop.
 - Trimming the start moves `from`, so `minimumFrom` applies to it as well. It also shortens the layer, so the start cannot move further than the duration minus `minimumDuration`.
 - The ranges of `from` and of the duration include the current value, also if the layer is already outside of a limit. Limiting a value to them does not change a layer that is not dragged.
 - `getSequencePropStatuses` is the resolver that [`<Canvas>`](/docs/sdk/canvas#getsequencepropstatuses) also accepts.
+
+### Trimming a clip with variable playback speed {#trimming-a-speed-ramp}
+
+Capture the [timing limits](/docs/sdk/get-editor-sequence-timing-limits) when the user starts dragging. To trim the start of a clip, convert both ends of the gesture into frames of its parent. Then calculate the skipped source frames and the new source duration separately. After the trim, the [`playbackRate` callback](/docs/speed-ramps) starts at local frame 0.
+
+For example, if a clip plays at 1× for four frames and 2× for the next four, it covers 12 source frames. Trimming the first two frames skips two source frames. The remaining six frames play at 1× for four frames and 2× for two frames, covering eight source frames.
+
+```ts twoslash title="trim-clip.ts"
+// @moduleResolution: bundler
+import type {EditorSequenceTimingLimits} from '@remotion/sdk';
+
+export const trimStart = (
+  limits: EditorSequenceTimingLimits,
+  from: number,
+  trimBefore: number,
+  startFrame: number,
+  endFrame: number,
+) => {
+  const delta = limits.getParentFrame(endFrame) - limits.getParentFrame(startFrame);
+  const skipped = Math.max(
+    0,
+    limits.minimumFrom - from,
+    Math.min(delta, limits.initialDuration - limits.minimumDuration),
+  );
+
+  return {
+    from: from + skipped,
+    trimBefore: trimBefore + limits.getSourceDuration(skipped),
+    durationInFrames: limits.getSourceDuration(limits.initialDuration - skipped),
+  };
+};
+```
 
 ### The length of the media
 

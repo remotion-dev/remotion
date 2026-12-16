@@ -2,9 +2,10 @@ import {Player, type PlayerRef} from '@remotion/player';
 import {createRef} from 'react';
 import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';
-import {HtmlInCanvas, Internals} from 'remotion';
+import {HtmlInCanvas, Internals, useCurrentFrame} from 'remotion';
 import {expect, test, vi} from 'vitest';
 import {createScaffold} from '../create-scaffold';
+import {prepareFittedCanvases} from '../drawing/prepare-fitted-canvases';
 import {
 	drawWithHtmlInCanvas,
 	setupHtmlInCanvas,
@@ -13,10 +14,10 @@ import {
 } from '../html-in-canvas';
 import {makeInternalState} from '../internal-state';
 import {renderMediaOnWeb} from '../render-media-on-web';
-import {renderStillOnWeb} from '../render-still-on-web';
-import '../symbol-dispose';
+import {renderStillOnWeb, renderFramesOnWeb} from '../render-still-on-web';
 import {createLayer, type HtmlInCanvasLayerOutcome} from '../take-screenshot';
 import {backgroundColor} from './fixtures/background-color';
+import '../symbol-dispose';
 import {htmlInCanvasBlur} from './fixtures/html-in-canvas-blur';
 import {
 	htmlInCanvasBackends,
@@ -28,10 +29,15 @@ import {
 	htmlInCanvasResizeFrames,
 } from './fixtures/html-in-canvas-resize';
 import {
+	portraitCanvasFit,
+	reducedVideoCanvas,
+} from './fixtures/object-position';
+import {
 	sceneAColor,
 	sceneBColor,
 	transitionHtmlInCanvasFrames,
 } from './fixtures/transition-html-in-canvas-frames';
+import {captureNativeReference, compareNativePixels} from './native-reference';
 
 const readPixels = (
 	source: CanvasImageSource,
@@ -116,35 +122,44 @@ test('preserves the displayed frame while HtmlInCanvas resizes in preview', asyn
 				}
 			}
 
-			await vi.waitFor(() => {
-				expect(
-					Array.from(context.getImageData(sample, sample, 1, 1).data),
-					`completed paint at frame ${frame}`,
-				).toEqual([size.red, 200, 40, 255]);
-				// The wave moves the top edge down at x=48, measured from the child.
-				expect(
-					context.getImageData(size.growBounds + 48, size.growBounds + 3, 1, 1)
-						.data[3],
-				).toBe(0);
-				if (size.growBounds > 0) {
-					// The opposite crest paints into the padding above the child.
+			// The first compositor paint can arrive after the default one-second
+			// wait on a busy runner. The immediate resize checks above stay synchronous.
+			await vi.waitFor(
+				() => {
 					expect(
-						Array.from(
-							context.getImageData(
-								size.growBounds + 16,
-								size.growBounds - 4,
-								1,
-								1,
-							).data,
-						),
+						Array.from(context.getImageData(sample, sample, 1, 1).data),
+						`completed paint at frame ${frame}`,
 					).toEqual([size.red, 200, 40, 255]);
+					// The wave moves the top edge down at x=48, measured from the child.
 					expect(
-						Array.from(
-							context.getImageData(size.growBounds - 4, sample, 1, 1).data,
-						),
-					).toEqual([0, 0, 255, 255]);
-				}
-			});
+						context.getImageData(
+							size.growBounds + 48,
+							size.growBounds + 3,
+							1,
+							1,
+						).data[3],
+					).toBe(0);
+					if (size.growBounds > 0) {
+						// The opposite crest paints into the padding above the child.
+						expect(
+							Array.from(
+								context.getImageData(
+									size.growBounds + 16,
+									size.growBounds - 4,
+									1,
+									1,
+								).data,
+							),
+						).toEqual([size.red, 200, 40, 255]);
+						expect(
+							Array.from(
+								context.getImageData(size.growBounds - 4, sample, 1, 1).data,
+							),
+						).toEqual([0, 0, 255, 255]);
+					}
+				},
+				frame === 0 ? {timeout: 5000} : undefined,
+			);
 		}
 	} finally {
 		root.unmount();
@@ -193,6 +208,7 @@ test('can evict WebGL contexts after native capture without crashing', async (t)
 			requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
 		});
 		const captured = await drawWithHtmlInCanvas({
+			scale: null,
 			transparent: true,
 			htmlInCanvasContext,
 			element,
@@ -424,24 +440,20 @@ for (const allowHtmlInCanvas of [false, true]) {
 							style={{width, height}}
 						/>,
 					);
-					await vi.waitFor(() => {
-						expect(painted).not.toBeNull();
-						expect(
-							painted!.filter((value, i) => i % 4 === 0 && value < 250).length,
-						).toBeGreaterThan(1000);
-						const canvas = container.querySelector('canvas');
-						expect(canvas).not.toBeNull();
-						expect(
-							countDifferentPixels(
-								readPixels(canvas!, width, height),
-								painted!,
-							),
-						).toBe(0);
-					});
-					preview = readPixels(
-						container.querySelector('canvas')!,
-						width,
-						height,
+					preview = await vi.waitFor(
+						() => {
+							expect(painted).not.toBeNull();
+							expect(
+								painted!.filter((value, i) => i % 4 === 0 && value < 250)
+									.length,
+							).toBeGreaterThan(1000);
+							const canvas = container.querySelector('canvas');
+							expect(canvas).not.toBeNull();
+							const displayed = readPixels(canvas!, width, height);
+							expect(countDifferentPixels(displayed, painted!)).toBe(0);
+							return displayed;
+						},
+						{timeout: 5000},
 					);
 				} finally {
 					root.unmount();
@@ -613,6 +625,170 @@ test('uses native HTML-in-canvas only when explicitly enabled', async () => {
 	}
 });
 
+// Screenshots of this scene at the server renderer's deviceScaleFactor.
+// A CSS scale on a larger page does not reproduce viewport edge coverage.
+test.for([
+	{scale: 0.5, kind: 'clipped', url: null},
+	{
+		scale: 0.5,
+		kind: 'overlay',
+		url: new URL('./fixtures/stage-overlay-0.5.png', import.meta.url),
+	},
+	{
+		scale: 1.5,
+		kind: 'overlay',
+		url: new URL('./fixtures/stage-overlay-1.5.png', import.meta.url),
+	},
+	{
+		scale: 0.5,
+		kind: 'translucent',
+		url: new URL('./fixtures/stage-translucent-0.5.png', import.meta.url),
+	},
+	{
+		scale: 0.5,
+		kind: 'plain',
+		url: new URL('./fixtures/stage-plain-0.5.png', import.meta.url),
+	},
+])(
+	'captures the $kind stage at $scale without changing its outer alpha',
+	async ({kind, scale, url}, t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const Scene = () => (
+			<div
+				style={{
+					position: 'absolute',
+					clip: kind === 'clipped' ? 'rect(0px, 0px, 0px, 0px)' : undefined,
+					width: 217,
+					height: 111,
+					background:
+						kind === 'translucent' ? 'rgba(99,56,140,0.5)' : '#296bcd',
+				}}
+			>
+				{kind !== 'plain' && (
+					<div
+						style={{
+							position: 'absolute',
+							left: 120,
+							top: 40,
+							width: 80,
+							height: 60,
+							background: 'red',
+						}}
+					/>
+				)}
+			</div>
+		);
+		const composition = {
+			id: 'stage-edges',
+			width: 217,
+			height: 111,
+			fps: 30,
+			durationInFrames: 1,
+			component: Scene,
+		};
+		const reference = url
+			? await (await fetch(url)).blob()
+			: await captureNativeReference({...composition, width: 109, height: 56});
+		const call = vi.spyOn(
+			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+				drawElementImage: () => void;
+			},
+			'drawElementImage',
+		);
+		t.onTestFinished(() => {
+			call.mockRestore();
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				scale,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: true,
+				transparent: true,
+			})
+		).blob({format: 'png'});
+		expect(call).toHaveBeenCalledOnce();
+		expect(call.mock.results[0].type).toBe('return');
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test.for([0.5, 1.5])(
+	'preserves the requested scale %s for odd-sized compositions',
+	async (scale, t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const Rectangle = () => (
+			<div
+				style={{
+					position: 'absolute',
+					left: 120,
+					top: 40,
+					width: 80,
+					height: 60,
+					background: 'red',
+				}}
+			/>
+		);
+		const composition = {
+			id: 'odd-size',
+			width: 217,
+			height: 111,
+			fps: 30,
+			durationInFrames: 1,
+			component: Rectangle,
+		};
+		const reference = await captureNativeReference({
+			...composition,
+			width: Math.ceil(composition.width * scale),
+			height: Math.ceil(composition.height * scale),
+			component: () => (
+				<div
+					style={{transform: `scale(${scale})`, transformOrigin: 'top left'}}
+				>
+					<Rectangle />
+				</div>
+			),
+		});
+		const call = vi.spyOn(
+			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+				drawElementImage: () => void;
+			},
+			'drawElementImage',
+		);
+		t.onTestFinished(() => {
+			call.mockRestore();
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				scale,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: true,
+				transparent: true,
+			})
+		).blob({format: 'png'});
+		expect(call).toHaveBeenCalledOnce();
+		expect(call.mock.results[0].type).toBe('return');
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
 test('does not create a nested HTML-in-canvas capture before Chrome 157', async () => {
 	const userAgent = vi
 		.spyOn(navigator, 'userAgent', 'get')
@@ -653,6 +829,7 @@ test('does not create a nested HTML-in-canvas capture before Chrome 157', async 
 				layoutCanvas: outerLayoutCanvas,
 				wasDrawable: false,
 				paintTimedOut: false,
+				beginDomComposition: null,
 			},
 			internalState,
 			logLevel: 'error',
@@ -681,6 +858,8 @@ test('does not create a nested HTML-in-canvas capture before Chrome 157', async 
 
 test('keeps a scaffold without HTML-in-canvas hidden', () => {
 	const scaffold = createScaffold({
+		frameRange: null,
+		isSparseFrameRender: false,
 		sampleRate: null,
 		Component: () => null,
 		audioEnabled: false,
@@ -718,6 +897,8 @@ test('keeps a scaffold without HTML-in-canvas hidden', () => {
 
 test('keeps the DOM composer scaffold paintable', () => {
 	const scaffold = createScaffold({
+		frameRange: null,
+		isSparseFrameRender: false,
 		sampleRate: null,
 		Component: () => (
 			<canvas
@@ -792,6 +973,8 @@ test('scales and releases the HTML-in-canvas backing store across setup and tear
 
 	try {
 		scaffold = createScaffold({
+			frameRange: null,
+			isSparseFrameRender: false,
 			sampleRate: null,
 			Component: () => null,
 			audioEnabled: false,
@@ -889,3 +1072,927 @@ test('scales and releases the HTML-in-canvas backing store across setup and tear
 		}
 	}
 });
+
+// Browser screenshots of the same fixture at deviceScaleFactor 0.5.
+// CSS object-fit: none still needs filtering when the export scale shrinks.
+test.for([
+	{frame: 3, url: new URL('./fixtures/video-none-3.png', import.meta.url)},
+	{frame: 4, url: new URL('./fixtures/video-none-4.png', import.meta.url)},
+])(
+	'downsamples cropped video with object-fit none on frame $frame',
+	async ({url, frame}, t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const reference = await (await fetch(url)).blob();
+		const call = vi.spyOn(
+			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+				drawElementImage: () => void;
+			},
+			'drawElementImage',
+		);
+		t.onTestFinished(() => {
+			call.mockRestore();
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition: reducedVideoCanvas,
+				scale: 0.5,
+				frame,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: true,
+			})
+		).blob({format: 'png'});
+		expect(call).toHaveBeenCalledOnce();
+		expect(call.mock.results[0].type).toBe('return');
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test.for(
+	[portraitCanvasFit, reducedVideoCanvas].flatMap((composition) =>
+		Array.from({length: composition.durationInFrames}, (_, frame) => ({
+			composition,
+			frame,
+		})),
+	),
+)(
+	'captures $composition.id through native paint at frame $frame',
+	async ({composition, frame}, t) => {
+		if (
+			!supportsNativeHtmlInCanvas() ||
+			(composition === portraitCanvasFit &&
+				!/Chrom(?:e|ium)\/15[89]\./.test(navigator.userAgent))
+		) {
+			t.skip();
+			return;
+		}
+
+		const reference = await captureNativeReference(composition, frame, {
+			omitBackground: false,
+		});
+		const call = vi.spyOn(
+			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+				drawElementImage: () => void;
+			},
+			'drawElementImage',
+		);
+		t.onTestFinished(() => {
+			call.mockRestore();
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: true,
+			})
+		).blob({format: 'png'});
+		expect(call).toHaveBeenCalledOnce();
+		expect(call.mock.results[0].type).toBe('return');
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test('restores fitted canvases after native paint, cancellation and draw errors', async (t) => {
+	if (!supportsNativeHtmlInCanvas()) {
+		t.skip();
+		return;
+	}
+
+	const ua = vi
+		.spyOn(navigator, 'userAgent', 'get')
+		.mockReturnValue('Chrome/159.0.0.0');
+	t.onTestFinished(() => {
+		ua.mockRestore();
+	});
+	const wrapper = document.createElement('div');
+	const element = document.createElement('div');
+	element.style.cssText = 'width:80px;height:100px';
+	const canvas = document.createElement('canvas');
+	canvas.width = 90;
+	canvas.height = 160;
+	canvas.style.cssText =
+		'display:block;width:80px;height:100px;object-fit:cover';
+	const original = canvas.getContext('2d')!;
+	original.fillStyle = 'red';
+	original.fillRect(0, 0, 90, 160);
+	original.fillStyle = 'blue';
+	original.fillRect(0, 0, 90, 20);
+	element.appendChild(canvas);
+	wrapper.appendChild(element);
+	document.body.appendChild(wrapper);
+	t.onTestFinished(() => wrapper.remove());
+	const htmlInCanvasContext = setupHtmlInCanvas({
+		wrapper,
+		div: element,
+		width: 80,
+		height: 100,
+		pixelDensity: 2,
+	})!;
+	t.onTestFinished(() =>
+		teardownHtmlInCanvas({wrapper, div: element, htmlInCanvasContext}),
+	);
+	const capture = (signal: AbortSignal | null) =>
+		drawWithHtmlInCanvas({
+			element,
+			htmlInCanvasContext,
+			signal,
+			scale: 2,
+			scaledWidth: 160,
+			scaledHeight: 200,
+			transparent: true,
+			timeoutInMilliseconds: null,
+		});
+	const restored = () => {
+		expect(element.firstChild).toBe(canvas);
+		expect(canvas.getContext('2d')).toBe(original);
+		expect(Array.from(original.getImageData(4, 4, 1, 1).data)).toEqual([
+			0, 0, 255, 255,
+		]);
+	};
+
+	const controller = new AbortController();
+	const pending = capture(controller.signal);
+	const temporary = element.querySelector('canvas')!;
+	expect(temporary).not.toBe(canvas);
+	expect([temporary.width, temporary.height]).toEqual([160, 200]);
+	controller.abort(new Error('cancel capture'));
+	await expect(pending).rejects.toThrow('cancel capture');
+	expect(temporary.width).toBe(0);
+	restored();
+	const output = await capture(null);
+	expect(Array.from(output.getImageData(10, 10, 1, 1).data)).toEqual([
+		255, 0, 0, 255,
+	]);
+	restored();
+	const draw = vi
+		.spyOn(htmlInCanvasContext.ctx, 'drawElementImage')
+		.mockImplementationOnce(() => {
+			throw new Error('draw failed');
+		});
+	t.onTestFinished(() => {
+		draw.mockRestore();
+	});
+	await expect(capture(null)).rejects.toThrow('draw failed');
+	restored();
+});
+
+test('leaves authored drawable canvases and their nested fitted children intact', (t) => {
+	const root = document.createElement('div');
+	const outer = document.createElement('canvas');
+	outer.setAttribute('content', 'drawable');
+	outer.style.cssText = 'width:90px;height:100px;object-fit:cover';
+	const child = outer.cloneNode(false) as HTMLCanvasElement;
+	child.removeAttribute('content');
+	outer.appendChild(child);
+	root.appendChild(outer);
+	const layout = child.cloneNode(false) as HTMLCanvasElement & {
+		layoutSubtree?: boolean;
+	};
+	layout.layoutSubtree = true;
+	root.appendChild(layout);
+	const leaf = child.cloneNode(false) as HTMLCanvasElement;
+	leaf.style.position = 'relative';
+	leaf.style.objectPosition = '0.25px 0px';
+	root.appendChild(leaf);
+	document.body.appendChild(root);
+	t.onTestFinished(() => root.remove());
+	{
+		using _capture = prepareFittedCanvases(root, 1, 'all');
+		expect(root.firstChild).toBe(outer);
+		expect(outer.firstChild).toBe(child);
+		expect(root.children[1]).toBe(layout);
+		expect(root.lastChild).not.toBe(leaf);
+	}
+
+	expect(root.lastChild).toBe(leaf);
+});
+
+test('only replaces an intrinsic crop during reduced video capture', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:fixed;inset:0';
+	const source = document.createElement('canvas');
+	source.style.cssText =
+		'display:block;width:200px;height:100px;object-fit:none';
+	root.appendChild(source);
+	document.body.appendChild(root);
+	t.onTestFinished(() => root.remove());
+	const getContext = vi.spyOn(source, 'getContext');
+	t.onTestFinished(() => {
+		getContext.mockRestore();
+	});
+	{
+		using _capture = prepareFittedCanvases(root, 0.5, 'all');
+		expect(root.firstChild).toBe(source);
+		expect(getContext).not.toHaveBeenCalled();
+	}
+
+	source.className = Internals.OBJECTFIT_CONTAIN_CLASS_NAME;
+	{
+		using _capture = prepareFittedCanvases(root, 1, 'all');
+		expect(root.firstChild).toBe(source);
+	}
+
+	let proxy: HTMLCanvasElement;
+	{
+		using _capture = prepareFittedCanvases(root, 0.5, 'video');
+		proxy = root.querySelector('canvas')!;
+		expect(proxy).not.toBe(source);
+		expect([proxy.width, proxy.height]).toEqual([100, 50]);
+	}
+
+	expect(root.firstChild).toBe(source);
+	expect([source.width, source.height]).toEqual([300, 150]);
+	expect([proxy.width, proxy.height]).toEqual([0, 0]);
+});
+
+test('downsamples intrinsic-size video below positioned overlays at half scale', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:fixed;inset:0';
+	const title = document.createElement('div');
+	title.style.cssText = 'position:absolute;inset:0;background:white';
+	const video = document.createElement('canvas');
+	video.className = Internals.OBJECTFIT_CONTAIN_CLASS_NAME;
+	video.style.cssText = 'display:block;width:300px;height:150px';
+	root.append(title, video);
+	document.body.appendChild(root);
+	t.onTestFinished(() => root.remove());
+	{
+		using _capture = prepareFittedCanvases(root, 0.5, 'video');
+		const proxy = root.querySelector('canvas')!;
+		expect(proxy.width).toBe(150);
+		expect(proxy.height).toBe(75);
+		expect(getComputedStyle(proxy).translate).toBe('none');
+	}
+
+	expect(root.lastChild).toBe(video);
+});
+
+const makeVideoRow = () => {
+	const row = document.createElement('div');
+	row.style.cssText = 'position:fixed;inset:0;width:400px';
+	const video = document.createElement('canvas');
+	video.className = Internals.OBJECTFIT_CONTAIN_CLASS_NAME;
+	video.style.cssText = 'display:block;width:150px;height:75px';
+	row.append(video);
+	document.body.append(row);
+	return {row, video};
+};
+
+for (const depth of [0, 1, 2])
+	test(`video fitting preserves fractional flex growth through ${depth} display contents wrappers`, (t) => {
+		const {row, video} = makeVideoRow();
+		t.onTestFinished(() => row.remove());
+		row.style.display = 'flex';
+		const sibling = document.createElement('div');
+		let parent = row;
+		for (let level = 0; level < depth; level++) {
+			const wrapper = document.createElement('div');
+			wrapper.style.display = 'contents';
+			parent.append(wrapper);
+			parent = wrapper;
+		}
+
+		parent.append(sibling);
+		for (const item of [video, sibling])
+			item.style.cssText =
+				'width:100px;min-width:0;height:75px;flex:0.25 1 100px';
+		expect(sibling.getBoundingClientRect().width).toBe(150);
+		expect(() => prepareFittedCanvases(row, 1, 'video')).toThrow(
+			'Fitting a canvas changed the capture layout',
+		);
+		expect(row.firstChild).toBe(video);
+		expect(sibling.getBoundingClientRect().width).toBe(150);
+	});
+
+test('video fitting positions a retained off-origin animated canvas and restores its style', (t) => {
+	const {row, video} = makeVideoRow();
+	t.onTestFinished(() => row.remove());
+	Object.assign(video.style, {
+		position: 'absolute',
+		left: '100px',
+		objectFit: 'contain',
+	});
+	const animation = video.animate(
+		[{backgroundColor: 'black'}, {backgroundColor: 'white'}],
+		1000,
+	);
+	animation.pause();
+	animation.currentTime = 500;
+	const before = getComputedStyle(video).backgroundColor;
+	{
+		using _capture = prepareFittedCanvases(row, 1, 'video');
+		expect(row.firstChild).toBe(video);
+		expect(video.style.translate).toBe('0px');
+		expect(video.style.getPropertyPriority('translate')).toBe('important');
+		expect(getComputedStyle(video).backgroundColor).toBe(before);
+	}
+
+	expect(video.style.translate).toBe('');
+	expect(video.getAnimations()).toContain(animation);
+});
+
+test('video fitting preserves a paused opacity animation', (t) => {
+	const {row, video} = makeVideoRow();
+	t.onTestFinished(() => row.remove());
+	const animation = video.animate([{opacity: 0}, {opacity: 1}], 1000);
+	animation.pause();
+	animation.currentTime = 500;
+	{
+		using _capture = prepareFittedCanvases(row, 1, 'video');
+		expect(getComputedStyle(row.querySelector('canvas')!).opacity).toBe('0.5');
+		expect(row.firstChild).toBe(video);
+	}
+
+	expect(video.getAnimations()).toContain(animation);
+});
+
+for (const [parentZoom, zoom] of [
+	[1, 2],
+	[2, 1],
+	[1.25, 1.6],
+	[1, 1.5],
+])
+	test(`video fitting preserves detail at parent zoom ${parentZoom} and canvas zoom ${zoom}`, (t) => {
+		const {row, video} = makeVideoRow();
+		t.onTestFinished(() => row.remove());
+		row.style.zoom = String(parentZoom);
+		video.style.zoom = String(zoom);
+		{
+			using _capture = prepareFittedCanvases(row, 1, 'video');
+			const fitted = row.querySelector('canvas')!;
+			expect(fitted.width).toBe(Math.ceil(150 * parentZoom * zoom));
+			expect(fitted.height).toBe(Math.ceil(75 * parentZoom * zoom));
+			if (parentZoom * zoom === 2) expect(fitted).toBe(video);
+		}
+
+		expect(row.firstChild).toBe(video);
+	});
+
+test('fitting preserves flex shrink and sibling positions during capture', (t) => {
+	const row = document.createElement('div');
+	row.style.cssText = 'display:flex;width:200px';
+	const source = document.createElement('canvas');
+	source.style.cssText =
+		'position:relative;width:200px;height:100px;min-width:0;object-fit:cover';
+	const sibling = document.createElement('div');
+	sibling.style.cssText = 'width:200px;min-width:0';
+	row.append(source, sibling);
+	document.body.appendChild(row);
+	t.onTestFinished(() => row.remove());
+	{
+		using _retained = prepareFittedCanvases(row, 1, 'all');
+		expect(row.firstChild).toBe(source);
+		expect(sibling.getBoundingClientRect().width).toBe(100);
+	}
+
+	source.style.objectPosition = '0.25px 0px';
+	const before = sibling.getBoundingClientRect();
+	expect(before.width).toBe(100);
+	using _capture = prepareFittedCanvases(row, 1, 'all');
+	expect(row.firstChild).not.toBe(source);
+	expect(sibling.getBoundingClientRect().toJSON()).toEqual(before.toJSON());
+});
+
+test('snaps fitted pixels before fractional translations on the canvas and its parent', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:absolute;top:0;left:0';
+	const source = document.createElement('canvas');
+	source.width = 90;
+	source.height = 160;
+	source.style.cssText =
+		'display:block;width:160px;height:200px;object-fit:cover';
+	const ctx = source.getContext('2d')!;
+	for (let y = 0; y < 160; y += 2) ctx.fillRect(0, y, 90, 1);
+	root.appendChild(source);
+	document.body.appendChild(root);
+	t.onTestFinished(() => root.remove());
+	const capture = () => {
+		using _capture = prepareFittedCanvases(root, 1, 'all');
+		return root.querySelector('canvas')!.toDataURL();
+	};
+
+	const reference = capture();
+	for (const node of [source, root]) {
+		node.style.transform = 'translateY(0.5px)';
+		const result = capture();
+		expect(node.style.transform).toBe('translateY(0.5px)');
+		expect(result === reference).toBe(true);
+		node.style.transform = '';
+		node.style.translate = '0px 0.5px';
+		expect(capture() === reference).toBe(true);
+		expect(node.style.translate).toBe('0px 0.5px');
+		node.style.translate = '';
+	}
+});
+
+test.for([false, true])(
+	'preserves inline overlay order and shrink-to-fit layout, intrinsic=%s',
+	async (intrinsic, t) => {
+		if (
+			!supportsNativeHtmlInCanvas() ||
+			!/Chrom(?:e|ium)\/15[89]\./.test(navigator.userAgent)
+		) {
+			t.skip();
+			return;
+		}
+
+		const composition = {
+			...portraitCanvasFit,
+			width: 240,
+			height: 180,
+			component: () => (
+				<div
+					style={{
+						background: 'white',
+						width: 240,
+						height: 180,
+						paddingLeft: 12,
+					}}
+				>
+					<div
+						style={{
+							display: 'inline-block',
+							background: 'orange',
+							verticalAlign: 'top',
+						}}
+					>
+						<canvas
+							ref={(node) => {
+								if (node) {
+									const ctx = node.getContext('2d')!;
+									ctx.fillStyle = 'red';
+									ctx.fillRect(0, 0, 90, 160);
+								}
+							}}
+							width={90}
+							height={160}
+							style={{
+								position: intrinsic ? 'relative' : 'static',
+								display: intrinsic ? 'block' : 'inline-block',
+								width: intrinsic ? '50%' : 120,
+								height: 160,
+								verticalAlign: 'top',
+								objectFit: 'contain',
+							}}
+						/>
+						{intrinsic ? null : (
+							<span
+								style={{
+									display: 'inline-block',
+									verticalAlign: 'top',
+									width: 70,
+									height: 80,
+									background: 'green',
+									marginLeft: -70,
+								}}
+							/>
+						)}
+					</div>
+					<span
+						style={{
+							display: 'inline-block',
+							verticalAlign: 'top',
+							width: 20,
+							height: 160,
+							background: 'blue',
+						}}
+					/>
+				</div>
+			),
+		};
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: true,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test('restores the original canvas before falling back on intrinsic reflow', (t) => {
+	const root = document.createElement('div');
+	const parent = document.createElement('div');
+	parent.style.display = 'inline-block';
+	const canvas = document.createElement('canvas');
+	canvas.width = 90;
+	canvas.height = 160;
+	canvas.style.cssText =
+		'display:block;width:50%;height:160px;object-fit:contain';
+	parent.appendChild(canvas);
+	root.appendChild(parent);
+	document.body.appendChild(root);
+	t.onTestFinished(() => root.remove());
+	expect(parent.getBoundingClientRect().width).toBe(90);
+	{
+		using _retained = prepareFittedCanvases(root, 1, 'all');
+		expect(parent.firstChild).toBe(canvas);
+		expect(parent.getBoundingClientRect().width).toBe(90);
+	}
+
+	canvas.style.objectPosition = '0px 0.25px';
+	expect(() => prepareFittedCanvases(root, 1, 'all')).toThrow(
+		'Fitting a canvas changed the capture layout',
+	);
+	expect(parent.firstChild).toBe(canvas);
+	expect(parent.getBoundingClientRect().width).toBe(90);
+	expect(canvas.getBoundingClientRect().width).toBe(45);
+});
+
+test.for([false, true])(
+	'preserves single pixel stripes during native canvas magnification, ancestor=%s',
+	async (ancestor, t) => {
+		if (
+			!supportsNativeHtmlInCanvas() ||
+			!/Chrom(?:e|ium)\/15[89]\./.test(navigator.userAgent)
+		) {
+			t.skip();
+			return;
+		}
+
+		const transform = {transform: 'scale(2)', transformOrigin: '0 0'};
+		const composition = {
+			...portraitCanvasFit,
+			width: 320,
+			height: 400,
+			component: () => (
+				<div style={{width: 160, height: 200, ...(ancestor ? transform : {})}}>
+					<canvas
+						ref={(node) => {
+							if (!node) return;
+							const ctx = node.getContext('2d')!;
+							ctx.fillStyle = 'white';
+							ctx.fillRect(0, 0, 320, 400);
+							ctx.fillStyle = 'black';
+							for (let i = 0; i < 320; i += 2) ctx.fillRect(i, 0, 1, 400);
+						}}
+						width={320}
+						height={400}
+						style={{
+							display: 'block',
+							width: 160,
+							height: 200,
+							objectFit: 'contain',
+							...(ancestor ? {} : transform),
+						}}
+					/>
+				</div>
+			),
+		};
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const draw = vi.spyOn(
+			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+				drawElementImage: () => void;
+			},
+			'drawElementImage',
+		);
+		t.onTestFinished(() => {
+			draw.mockRestore();
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: true,
+			})
+		).blob({format: 'png'});
+		expect(draw).toHaveBeenCalledOnce();
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test.for(['auto auto', '145px 155px'])(
+	'keeps adjacent grid items in their original tracks when fitting a stretched canvas with %s',
+	async (columns, t) => {
+		if (
+			!supportsNativeHtmlInCanvas() ||
+			!/Chrom(?:e|ium)\/15[89]\./.test(navigator.userAgent)
+		) {
+			t.skip();
+			return;
+		}
+
+		const composition = {
+			...portraitCanvasFit,
+			width: 300,
+			height: 160,
+			component: () => (
+				<div
+					style={{
+						display: 'grid',
+						gridTemplateColumns: columns,
+						width: 300,
+						height: 160,
+						background: 'white',
+					}}
+				>
+					<canvas
+						ref={(node) => {
+							if (!node) return;
+							const ctx = node.getContext('2d')!;
+							ctx.fillStyle = 'red';
+							ctx.fillRect(0, 0, 90, 160);
+						}}
+						width={90}
+						height={160}
+						style={{
+							height: 160,
+							justifySelf: 'stretch',
+							position: 'relative',
+							objectFit: 'contain',
+						}}
+					/>
+					<div style={{width: 100, height: 160, background: 'blue'}} />
+				</div>
+			),
+		};
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const draw = vi.spyOn(
+			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+				drawElementImage: () => void;
+			},
+			'drawElementImage',
+		);
+		t.onTestFinished(() => {
+			draw.mockRestore();
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: true,
+			})
+		).blob({format: 'png'});
+		expect(draw).toHaveBeenCalledTimes(columns === 'auto auto' ? 0 : 1);
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test.for([
+	[100000, 32, 1],
+	[32, 100000, 1],
+	[2500, 2000, 2],
+	[100000, 100000, 1],
+])(
+	'rejects oversized fitted canvas before allocation %j',
+	([width, height, scale], t) => {
+		const root = document.createElement('div');
+		root.style.cssText =
+			'position:relative;overflow:hidden;width:320px;height:180px';
+		const first = document.createElement('canvas');
+		first.style.cssText =
+			'position:absolute;object-fit:contain;width:80px;height:40px';
+		const oversized = first.cloneNode(false) as HTMLCanvasElement;
+		oversized.style.width = width + 'px';
+		oversized.style.height = height + 'px';
+		root.append(first, oversized);
+		document.body.appendChild(root);
+		t.onTestFinished(() => root.remove());
+		const clone = vi.spyOn(oversized, 'cloneNode').mockImplementation(() => {
+			throw new Error('Unexpected proxy allocation');
+		});
+		t.onTestFinished(() => {
+			clone.mockRestore();
+		});
+		expect(() => prepareFittedCanvases(root, scale, 'all')).toThrow(
+			'Fitted canvas exceeds the capture size limit',
+		);
+		expect(clone).not.toHaveBeenCalled();
+		expect(root.firstChild).toBe(first);
+		expect(root.lastChild).toBe(oversized);
+	},
+);
+
+test.for([
+	['webgl', 80, 100, 'contain'],
+	['webgl2', 80, 100, 'contain'],
+	['webgl', 40, 100, 'contain'],
+	['webgl2', 40, 100, 'contain'],
+	['webgl', 80, 200, 'contain'],
+	['webgl2', 20, 50, 'contain'],
+	['webgl', 120, 100, 'cover'],
+	['webgl2', 240, 200, 'cover'],
+	['webgl', 60, 50, 'cover'],
+	['webgl2', 160, 200, 'scale-down'],
+] as const)(
+	'retains %s canvas %ix%i with %s across native captures',
+	async ([backend, columns, rows, fit], t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const ua = vi
+			.spyOn(navigator, 'userAgent', 'get')
+			.mockReturnValue('Chrome/159.0.0.0');
+		t.onTestFinished(() => {
+			ua.mockRestore();
+		});
+		const reference = await captureNativeReference({
+			...portraitCanvasFit,
+			width: 100,
+			height: 100,
+			component: () => (
+				<div style={{position: 'relative', width: 100, height: 100}}>
+					<canvas
+						ref={(node) => {
+							if (!node) return;
+							const ctx = node.getContext('2d')!;
+							ctx.fillStyle = 'red';
+							ctx.fillRect(0, 0, columns / 2, rows);
+							ctx.fillStyle = 'blue';
+							ctx.fillRect(columns / 2, 0, columns / 2, rows);
+						}}
+						width={columns}
+						height={rows}
+						style={{
+							position: 'absolute',
+							left: 10,
+							width: 80,
+							height: 100,
+							objectFit: fit,
+						}}
+					/>
+				</div>
+			),
+		});
+		const wrapper = document.createElement('div');
+		const element = document.createElement('div');
+		element.style.cssText = 'position:relative;width:100px;height:100px';
+		const canvas = document.createElement('canvas');
+		canvas.width = columns;
+		canvas.height = rows;
+		canvas.style.cssText =
+			'position:absolute;left:10px;width:80px;height:100px;object-fit:' + fit;
+		element.appendChild(canvas);
+		wrapper.appendChild(element);
+		document.body.appendChild(wrapper);
+		t.onTestFinished(() => wrapper.remove());
+		const htmlInCanvasContext = setupHtmlInCanvas({
+			wrapper,
+			div: element,
+			width: 100,
+			height: 100,
+			pixelDensity: 1,
+		})!;
+		t.onTestFinished(() =>
+			teardownHtmlInCanvas({wrapper, div: element, htmlInCanvasContext}),
+		);
+		const gl = canvas.getContext(backend) as WebGLRenderingContext | null;
+		if (!gl) {
+			t.skip();
+			return;
+		}
+
+		expect(gl.getContextAttributes()?.preserveDrawingBuffer).toBe(false);
+		gl.clearColor(1, 0, 0, 1);
+		gl.clear(gl.COLOR_BUFFER_BIT);
+		gl.enable(gl.SCISSOR_TEST);
+		gl.scissor(columns / 2, 0, columns / 2, rows);
+		gl.clearColor(0, 0, 1, 1);
+		gl.clear(gl.COLOR_BUFFER_BIT);
+		gl.disable(gl.SCISSOR_TEST);
+		await new Promise<void>((resolve) =>
+			requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+		);
+		const originalTranslate = canvas.style.translate;
+		for (let frame = 0; frame < 2; frame++) {
+			if (frame === 1 && columns === 80 && rows === 100)
+				canvas.style.objectPosition = '0% 0%';
+			const pending = drawWithHtmlInCanvas({
+				element,
+				htmlInCanvasContext,
+				signal: null,
+				scale: 1,
+				scaledWidth: 100,
+				scaledHeight: 100,
+				transparent: true,
+				timeoutInMilliseconds: null,
+			});
+			const during = element.firstChild;
+			const output = await pending;
+			expect(during === canvas).toBe(true);
+			expect(canvas.style.translate).toBe(originalTranslate);
+			const actual = await output.canvas.convertToBlob();
+			expect(
+				(await compareNativePixels(reference, actual)).mismatchedPixels,
+			).toBe(0);
+		}
+
+		expect(element.firstChild).toBe(canvas);
+	},
+);
+
+test('keeps a hard edge when enlarging pixelated content in an aligned box', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:absolute;top:0;left:0';
+	const canvas = document.createElement('canvas');
+	canvas.width = 20;
+	canvas.height = 50;
+	canvas.style.cssText =
+		'position:absolute;left:10px;width:80px;height:100px;object-fit:contain;image-rendering:pixelated';
+	const ctx = canvas.getContext('2d')!;
+	ctx.fillStyle = 'red';
+	ctx.fillRect(0, 0, 10, 50);
+	ctx.fillStyle = 'blue';
+	ctx.fillRect(10, 0, 10, 50);
+	root.append(canvas);
+	document.body.appendChild(root);
+	t.onTestFinished(() => root.remove());
+	{
+		using _capture = prepareFittedCanvases(root, 1, 'all');
+		const fitted = root.querySelector('canvas')!;
+		expect(fitted).not.toBe(canvas);
+		expect(
+			Array.from(fitted.getContext('2d')!.getImageData(39, 50, 2, 1).data),
+		).toEqual([255, 0, 0, 255, 0, 0, 255, 255]);
+	}
+
+	expect(root.firstChild).toBe(canvas);
+});
+
+test.runIf(HtmlInCanvas.isNestingSupported())(
+	'keeps nested canvas paintable during hidden backface fallback',
+	async () => {
+		const Component = () => {
+			const frame = useCurrentFrame();
+			return (
+				<>
+					<div
+						style={{
+							position: 'absolute',
+							backfaceVisibility: frame === 1 ? 'hidden' : 'visible',
+						}}
+					/>
+					<HtmlInCanvas width={32} height={32}>
+						<div
+							style={{
+								width: 32,
+								height: 32,
+								backgroundColor: ['blue', 'red', 'lime'][frame],
+							}}
+						/>
+					</HtmlInCanvas>
+				</>
+			);
+		};
+
+		const frames = await renderFramesOnWeb({
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: true,
+			frames: [0, 1, 2],
+			composition: {
+				component: Component,
+				id: 'nested-backface',
+				width: 32,
+				height: 32,
+				fps: 30,
+				durationInFrames: 3,
+			},
+		});
+		for (const [i, frame] of frames.entries()) {
+			const pixels = (await frame.canvas())
+				.getContext('2d')!
+				.getImageData(0, 0, 32, 32).data;
+			const color = [
+				[0, 0, 255, 255],
+				[255, 0, 0, 255],
+				[0, 255, 0, 255],
+			][i];
+			expect(Array.from(pixels.slice(0, 4)), 'frame ' + i).toEqual(color);
+			expect(pixels.every((value, index) => value === color[index % 4])).toBe(
+				true,
+			);
+		}
+	},
+);

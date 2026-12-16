@@ -287,6 +287,7 @@ import {Skills2Pick} from './Skills2Pick';
 import {Skills2Router} from './Skills2Router';
 import {Skills2TableBang} from './Skills2TableBang';
 import {Skills2TableBangComp} from './Skills2TableBangComp';
+import {SpeedRampsStudioComposition} from './SpeedRampsStudioComposition';
 import {StudioActionsMenuComposition} from './StudioActionsMenuComposition';
 import {StudioAiPrompt} from './StudioAiPrompt';
 import {StudioClosing} from './StudioClosing';
@@ -2401,6 +2402,14 @@ export const RemotionRoot: React.FC = () => {
 				fps={30}
 				width={1920}
 				height={1080}
+			/>
+			<Composition
+				id="SpeedRampsStudio"
+				component={SpeedRampsStudioComposition}
+				durationInFrames={832}
+				fps={60}
+				width={2380}
+				height={1440}
 			/>
 			<Composition
 				id="ElementsDocsBanner"

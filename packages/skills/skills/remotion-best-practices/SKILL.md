@@ -6,6 +6,8 @@ version: 4.0.550
 
 ## Preserve user changes
 
+Only change project files for work the user requests. Explain any required dependency or configuration changes before applying them. Leave agent settings, plugins, marketplaces, installed skills and hooks alone.
+
 Users may make edits in the code outside of the conversation.
 
 If you detect a surprising change made in the meanwhile, don't overwrite it, assume it was intentional or ask for confirmation.
@@ -16,7 +18,7 @@ If the user asks to make, create, or build a new video or composition, load [Cre
 
 ## New project setup
 
-If no Remotion project currently exists, load [Create a new Remotion project](./remotion-create/SKILL.md)
+If the user requests a new project, load [Create a new Remotion project](./remotion-create/SKILL.md).
 
 ## React Markup Best Practices
 
@@ -116,7 +118,7 @@ For Remotion license information, FAQs, terms, checkout, or project team managem
 
 ## Upgrading
 
-To upgrade Remotion, related packages, compatible Mediabunny packages, and installed Remotion Agent Skills, load [Remotion Upgrade](./remotion-upgrade/SKILL.md).
+When the user asks to upgrade Remotion and related packages, load [Remotion Upgrade](./remotion-upgrade/SKILL.md).
 
 ## Deploy Remotion Studio
 

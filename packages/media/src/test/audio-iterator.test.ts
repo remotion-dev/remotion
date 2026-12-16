@@ -57,6 +57,7 @@ const prepare = async (options?: {
 	let playbackUnblocks = 0;
 
 	const manager = audioIteratorManager({
+		getTiming: () => null,
 		getIsPlaying: () => true,
 		audioTrack,
 		delayPlaybackHandleIfNotPremounting: () => ({

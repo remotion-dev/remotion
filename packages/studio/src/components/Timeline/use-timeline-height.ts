@@ -1,7 +1,7 @@
 import {useContext, useLayoutEffect, useMemo, useRef} from 'react';
 import {Internals, type PropStatuses} from 'remotion';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {useOptimisticEffectSnapshot} from '../../helpers/optimistic-effect-projection';
 import {
 	buildTimelineTree,
@@ -25,7 +25,7 @@ const getDragOverrideSnapshot = (overrides: Record<string, unknown>): object =>
 	Object.keys(overrides).length === 0 ? emptyDragOverrideSnapshot : overrides;
 
 type HeightTrackCache = {
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 	readonly expanded: boolean;
 	readonly runtimeValues: Readonly<Record<string, unknown>> | null;
 	readonly dragOverride: object | null;
@@ -36,7 +36,7 @@ type HeightTrackCache = {
 export const useTimelineTrackHeights = ({
 	timeline,
 }: {
-	timeline: readonly TimelineTrackData[];
+	timeline: readonly EditorLayer[];
 }): readonly number[] => {
 	const optimisticEffects = useOptimisticEffectSnapshot();
 	const {getIsExpanded} = useContext(ExpandedTracksGetterContext);
@@ -82,7 +82,7 @@ export const useTimelineTrackHeights = ({
 
 	const previousHeightsRef = useRef<{
 		readonly optimisticEffects: typeof optimisticEffects;
-		readonly timeline: readonly TimelineTrackData[];
+		readonly timeline: readonly EditorLayer[];
 		readonly entries: readonly HeightTrackCache[];
 		readonly expandedEntries: readonly HeightTrackCache[];
 		readonly heights: readonly number[];

@@ -1,4 +1,5 @@
 import {
+	type EditorLayer,
 	getEditorSequenceActions,
 	areEditorSequenceNodesJsxSiblings,
 	getEditorSequenceReorderInsertionIndex,
@@ -95,6 +96,7 @@ import {getSequencesContextForAgents} from './get-sequences-context-for-agents';
 import {getCurrentFrame} from './imperative-state';
 import {isSequenceSplitPending} from './pending-sequence-splits';
 import {saveSequenceProps} from './save-sequence-prop';
+import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
 import {
 	canSplitTimelineSequences,
 	splitSelectedTimelineItems,
@@ -135,7 +137,6 @@ import {useOpenSequenceInApps} from './use-open-sequence-in-apps';
 import {useRenameSequence} from './use-rename-sequence';
 import {getSequenceFreezeFrameMenuItem} from './use-sequence-freeze-frame-menu-item';
 import {useTimelineSequenceHasExpandableContent} from './use-timeline-expanded-tree';
-import {getTrackVolumeKeyframeRanges} from './volume-callback-keyframes';
 
 const labelContainerStyle: React.CSSProperties = {
 	alignItems: 'center',
@@ -266,8 +267,8 @@ const TimelineSequenceLabel = React.memo(
 		first.onCancelEditing === second.onCancelEditing &&
 		first.onSaveName === second.onSaveName &&
 		first.numberOfHiddenDuplicates === second.numberOfHiddenDuplicates &&
-		getTrackVolumeKeyframeRanges(first.sequence) ===
-			getTrackVolumeKeyframeRanges(second.sequence) &&
+		getLayerKeyframeTiming(first.sequence) ===
+			getLayerKeyframeTiming(second.sequence) &&
 		first.sequence.controls?.schema === second.sequence.controls?.schema &&
 		first.sequence.controls?.runtimeValues ===
 			second.sequence.controls?.runtimeValues &&
@@ -365,7 +366,7 @@ const TimelineSequenceItemInner: React.FC<{
 	readonly showBottomBorder: boolean;
 	readonly packed: boolean;
 	readonly afterDropLineOffset: number;
-	readonly sequence: TSequence;
+	readonly sequence: EditorLayer['sequence'];
 	readonly connectedCompositions: readonly _InternalTypes['AnyComposition'][];
 	readonly nestedDepth: number;
 	readonly nodePathInfo: SequenceNodePathInfo | null;
@@ -664,7 +665,11 @@ const TimelineSequenceItemInner: React.FC<{
 				dragData.parentId !== parentId ||
 				dragData.fileName !== validatedLocation.source ||
 				dragData.sourceNodePaths.some(
-					(source) => !areEditorSequenceNodesJsxSiblings(source, nodePath),
+					(source) =>
+						!areEditorSequenceNodesJsxSiblings({
+							source,
+							target: nodePath,
+						}),
 				)
 			) {
 				return {
@@ -1425,7 +1430,7 @@ const TimelineSequenceItemInner: React.FC<{
 			}
 
 			if (selectable && !selected) {
-				onSelect({shiftKey: false, toggleKey: false});
+				onSelect({mode: 'replace'});
 			}
 
 			if (selectedSequenceNodePathInfos !== null) {

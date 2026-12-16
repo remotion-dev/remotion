@@ -16,9 +16,9 @@ _Experimental API_: This package is not stable. Its public API may change withou
 
 ```tsx twoslash title="OpacityField.tsx"
 // @moduleResolution: bundler
-import {getEditorPropValueAtFrame, type TimelineTrackData} from '@remotion/sdk';
+import {getEditorPropValueAtFrame, type EditorLayer} from '@remotion/sdk';
 import type {CanUpdateSequencePropStatus, InteractivitySchema} from 'remotion';
-declare const track: TimelineTrackData;
+declare const track: EditorLayer;
 declare const schema: InteractivitySchema;
 declare const propStatus: CanUpdateSequencePropStatus;
 declare const playhead: number;
@@ -41,7 +41,7 @@ An object with the following properties:
 
 ### track
 
-The `TimelineTrackData` of the sequence from [`controller.timeline`](/docs/sdk/create-editor-controller#timeline). Only `keyframeDisplayOffset` and `keyframePlaybackRate` are read.
+The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Pass the full layer to evaluate the callback at the correct local frame when an enclosing sequence loops or [changes playback speed over time](/docs/speed-ramps).
 
 ### schema
 
@@ -61,7 +61,7 @@ The composition frame at which to read the value.
 
 ## Return value
 
-The interpolated value of a `'keyframed'` prop at the frame, the code value of a `'static'` prop, or the schema default when the prop is not set. `null` for a `'computed'` prop or when no value is known.
+The interpolated value of a `'keyframed'` prop at the frame, the code value of a `'static'` prop, or the schema default when the prop is not set. The result is `null` for a `'computed'` prop, an unknown value, or a callback evaluated outside the visible ranges of the layer.
 
 The value reflects the source, not an active optimistic value from [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues).
 

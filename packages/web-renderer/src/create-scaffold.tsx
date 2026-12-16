@@ -167,6 +167,8 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	useHtmlInCanvas,
 	pixelDensity,
 	sampleRate,
+	frameRange,
+	isSparseFrameRender,
 }: {
 	width: number;
 	height: number;
@@ -188,6 +190,8 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	useHtmlInCanvas: boolean;
 	pixelDensity: number;
 	sampleRate: number | null;
+	frameRange: readonly [number, number] | null;
+	isSparseFrameRender: boolean;
 }): {
 	delayRenderScope: DelayRenderScope;
 	div: HTMLDivElement;
@@ -239,23 +243,89 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	const htmlInCanvasContext = useHtmlInCanvas
 		? setupHtmlInCanvas({wrapper, div, width, height, pixelDensity})
 		: null;
-	const updateFallbackScaffoldVisibility = () => {
-		if (htmlInCanvasContext) {
-			return;
-		}
-
+	const updateFallbackVisibility = () => {
 		// Chromium does not create paint records for a visibility:hidden subtree.
 		// Only expose the composition root when the DOM-composer fallback contains
 		// an <HtmlInCanvas>; keeping other scaffolds hidden avoids affecting canvas
 		// paint scheduling in compositions such as <ThreeCanvas>.
-		div.style.visibility = containsLayoutSubtreeCanvas(div) ? 'visible' : '';
+		const visibility = containsLayoutSubtreeCanvas(div) ? 'visible' : '';
+		if (div.style.visibility !== visibility) {
+			div.style.visibility = visibility;
+		}
 	};
 
-	const fallbackScaffoldObserver = htmlInCanvasContext
-		? null
-		: new MutationObserver(updateFallbackScaffoldVisibility);
+	const updateScaffold = () => {
+		if (htmlInCanvasContext) {
+			// Chromium can crash while compositing a hidden backface under an
+			// effect inside a drawable canvas, before drawElementImage() runs.
+			// Check after DOM updates, including while waiting for delayRender() (#14137).
+			const {layoutCanvas} = htmlInCanvasContext;
+			for (const node of div.querySelectorAll('*')) {
+				if (getComputedStyle(node).backfaceVisibility === 'hidden') {
+					if (div.parentElement === layoutCanvas) {
+						wrapper.moveBefore(div, layoutCanvas);
+					}
 
-	fallbackScaffoldObserver?.observe(div, {childList: true, subtree: true});
+					updateFallbackVisibility();
+
+					return;
+				}
+			}
+
+			if (div.parentElement !== layoutCanvas) {
+				div.style.visibility = '';
+				layoutCanvas.moveBefore(div, null);
+			}
+
+			return;
+		}
+
+		updateFallbackVisibility();
+	};
+
+	// The DOM composer temporarily rewrites transforms for each element.
+	// Coalesce those mutations before paint instead of scanning the entire tree
+	// after each individual measurement. Outside compose (including delayRender)
+	// keep checking immediately after each mutation batch.
+	let composing = false;
+	let pendingCheck: number | null = null;
+	const scaffoldObserver = new MutationObserver((records) => {
+		if (
+			!composing ||
+			records.some((record) => record.attributeName !== 'style')
+		) {
+			updateScaffold();
+			return;
+		}
+
+		if (pendingCheck === null) {
+			pendingCheck = requestAnimationFrame(() => {
+				pendingCheck = null;
+				updateScaffold();
+			});
+		}
+	});
+	if (htmlInCanvasContext) {
+		htmlInCanvasContext.beginDomComposition = () => {
+			composing = true;
+			return {
+				[Symbol.dispose]() {
+					composing = false;
+					if (pendingCheck !== null) {
+						cancelAnimationFrame(pendingCheck);
+						pendingCheck = null;
+						updateScaffold();
+					}
+				},
+			};
+		};
+	}
+
+	scaffoldObserver.observe(div, {
+		childList: true,
+		subtree: true,
+		attributes: Boolean(htmlInCanvasContext),
+	});
 
 	const errorHolder: ErrorHolder = {error: null};
 
@@ -276,12 +346,13 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	const collectAssets = createRef<{
 		collectAssets: () => TRenderAsset[];
 	}>();
-	const renderResourceManager = Internals.makeRenderResourceManager();
+	const renderResourceManager =
+		Internals.makeRenderResourceManager(isSparseFrameRender);
 
 	renderScaffold(root, {
 		current: (
 			<Internals.RenderResourceManagerContext.Provider
-				value={renderResourceManager}
+				value={{manager: renderResourceManager, frameRange}}
 			>
 				<Internals.PreferredEffectBackendContext.Provider
 					value={Internals.validatePreferredEffectBackend(
@@ -372,7 +443,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 			</Internals.RenderResourceManagerContext.Provider>
 		),
 	});
-	updateFallbackScaffoldVisibility();
+	updateScaffold();
 
 	return {
 		delayRenderScope,
@@ -380,7 +451,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 		errorHolder,
 		htmlInCanvasContext,
 		[Symbol.dispose]: () => {
-			fallbackScaffoldObserver?.disconnect();
+			scaffoldObserver.disconnect();
 			try {
 				root.unmount();
 			} finally {

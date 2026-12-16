@@ -1,13 +1,16 @@
 import type {_InternalTypes, OverrideIdToNodePaths, TSequence} from 'remotion';
 import type {
-	TimelineTrackData,
+	EditorLayer,
 	TimelineLoopDisplay,
 } from './get-timeline-sequence-sort-key';
+import {createTimelineRanges} from './keyframe-ranges';
 import {sortItemsByCommitOrder} from './sort-by-commit-order';
+import {createTimelineClock, createTimelineMapping} from './timeline-clock';
 import {timelineSequenceNodePathToKey} from './timeline-sequence-node-path-to-key';
-import {getVolumeKeyframeRanges} from './volume-keyframe-ranges';
 
 type SequenceTiming = {
+	mapping: ReturnType<typeof createTimelineMapping>;
+	hasRamp: boolean;
 	parentPlaybackRate: number;
 	sequencePlaybackRate: number;
 	cascadedStart: number;
@@ -29,7 +32,7 @@ type TimelineCalculationInput = {
 };
 
 type TimelineCalculation = {
-	tracks: TimelineTrackData[];
+	tracks: EditorLayer[];
 	structure: {trackIndexById: ReadonlyMap<string, number>};
 };
 
@@ -133,6 +136,7 @@ const calculateTimelineState = (
 		}
 	}
 
+	const timelineRanges = createTimelineRanges(sequencesById);
 	const timingsById = new Map<string, SequenceTiming>();
 	const getTiming = (sequence: TSequence): SequenceTiming => {
 		const cached = timingsById.get(sequence.id);
@@ -147,19 +151,36 @@ const calculateTimelineState = (
 		}
 
 		const parentTiming = parent ? getTiming(parent) : null;
-		const parentPlaybackRate = parent
-			? parent.sequencePlaybackRate * parentTiming!.parentPlaybackRate
-			: 1;
+		const parentPlaybackRate = parentTiming?.sequencePlaybackRate ?? 1;
 		const sequencePlaybackRate =
 			parentPlaybackRate * sequence.sequencePlaybackRate;
-		const cascadedStart = parentTiming
-			? parentTiming.cascadedStart +
-				(sequence.from - (parent!.trimBefore ?? 0)) / parentPlaybackRate
-			: sequence.from;
-		const visibleStart = parentTiming
-			? Math.max(parentTiming.visibleStart, Math.max(0, cascadedStart))
-			: Math.max(0, cascadedStart);
-		const end = cascadedStart + sequence.duration / parentPlaybackRate;
+		const parentOrigin = parentTiming
+			? parentTiming.cascadedStart -
+				(parent!.trimBefore ?? 0) / parentPlaybackRate
+			: 0;
+		const parentMapping = parentTiming?.mapping ?? null;
+		const toComposition = (frame: number) => {
+			if (!parentMapping) return parentOrigin + frame / parentPlaybackRate;
+			const mapped = parentMapping.toComposition(frame);
+			return Number.isFinite(mapped)
+				? mapped
+				: parentTiming!.visibleStart + parentTiming!.visibleDuration;
+		};
+
+		const cascadedStart = toComposition(sequence.from);
+		const visibleStart = Math.max(
+			parentTiming?.visibleStart ?? 0,
+			cascadedStart,
+		);
+		const end = toComposition(sequence.from + sequence.duration);
+		// Media applies its own rate to decoding only. Its enclosing Sequence
+		// and callback keyframes continue to use the unretimed input clock.
+		const mapping = createTimelineMapping({
+			sequence,
+			parent: parentMapping,
+			parentOrigin,
+			parentRate: parentPlaybackRate,
+		});
 		const visibleDuration = Math.max(
 			0,
 			(parentTiming
@@ -189,6 +210,8 @@ const calculateTimelineState = (
 					? parentTiming.trackClip
 					: null;
 		const timing: SequenceTiming = {
+			mapping,
+			hasRamp: Boolean(sequence.playbackRateCurve || parentTiming?.hasRamp),
 			parentPlaybackRate,
 			sequencePlaybackRate,
 			cascadedStart,
@@ -221,7 +244,7 @@ const calculateTimelineState = (
 		(sequence) => !getTiming(sequence).hasCollapsedConnectedCompositionAncestor,
 	);
 
-	const getTrack = (sequence: TSequence): TimelineTrackData => {
+	const getTrack = (sequence: TSequence): EditorLayer => {
 		const timing = getTiming(sequence);
 		const parentTiming =
 			sequence.parent === null
@@ -248,8 +271,13 @@ const calculateTimelineState = (
 			for (const child of childrenByParentId.get(sequence.id) ?? []) {
 				end = Math.max(
 					end,
-					getTiming(child).cascadedStart +
-						(child.unclippedDuration ?? child.duration) / sequencePlaybackRate,
+					timing.mapping
+						? timing.mapping.toComposition(
+								child.from + (child.unclippedDuration ?? child.duration),
+							)
+						: getTiming(child).cascadedStart +
+								(child.unclippedDuration ?? child.duration) /
+									sequencePlaybackRate,
 				);
 			}
 
@@ -266,14 +294,31 @@ const calculateTimelineState = (
 			const owner = timing.loopOwner;
 			if (owner?.loopDisplay) {
 				const ownerTiming = getTiming(owner);
-				const durationInFrames =
+				let durationInFrames =
 					owner.loopDisplay.durationInFrames / ownerTiming.parentPlaybackRate;
 				const origin =
 					timing.mediaIterationStart +
 					owner.loopDisplay.startOffset / ownerTiming.parentPlaybackRate;
 				let start = Math.max(0, origin);
 				let end = origin + durationInFrames * owner.loopDisplay.numberOfTimes;
-				if (owner.parent !== null) {
+				if (timing.hasRamp && parentTiming) {
+					start = Math.max(start, visibleStart);
+					// The inverse mapping selects the first occurrence. A looping
+					// parent can revisit a shorter child, with gaps between passes.
+					end = parentTiming.loopOwner
+						? (timelineRanges.getLastVisibleEnd(sequence) ?? start)
+						: visibleStart + visibleDuration;
+					if (sequence.loopDisplay && parentTiming.mapping) {
+						const firstReset = parentTiming.mapping.toComposition(
+							sequence.from +
+								sequence.loopDisplay.startOffset +
+								sequence.loopDisplay.durationInFrames,
+						);
+						if (Number.isFinite(firstReset) && firstReset > origin) {
+							durationInFrames = firstReset - origin;
+						}
+					}
+				} else if (owner.parent !== null) {
 					const loopParentTiming = getTiming(sequencesById.get(owner.parent)!);
 					start = Math.max(start, loopParentTiming.visibleStart);
 					end = Math.min(
@@ -283,6 +328,7 @@ const calculateTimelineState = (
 				}
 
 				loopDisplay = {
+					sourceDurationInFrames: owner.loopDisplay.sourceDurationInFrames,
 					durationInFrames,
 					numberOfTimes: Math.max(0, end - start) / durationInFrames,
 					startOffset: start - visibleStart,
@@ -299,10 +345,41 @@ const calculateTimelineState = (
 		const connectedCompositions =
 			connectedCompositionsBySequenceId.get(sequence.id) ?? [];
 
-		const track: TimelineTrackData = {
+		const sequenceFrameOffset = timing.mapping
+			? timing.mapping.toLocal(visibleStart)
+			: (visibleStart - cascadedStartWithTrim) * sequencePlaybackRate;
+		const waveformOrigin =
+			timing.hasRamp &&
+			parentTiming?.loopOwner &&
+			(sequence.type === 'audio' || sequence.type === 'video')
+				? visibleStart
+				: null;
+		const layerTiming =
+			timing.hasRamp ||
+			sequence.controls?.schema.playbackRate ||
+			sequence.type === 'audio' ||
+			sequence.type === 'video'
+				? timelineRanges.getLayerTiming(sequence, waveformOrigin)
+				: null;
+		const timelineClock =
+			timing.hasRamp && layerTiming
+				? createTimelineClock({
+						sequence,
+						getRanges: layerTiming.getRanges,
+						hasLoopingParent: waveformOrigin !== null,
+						parent: parentTiming?.mapping ?? null,
+						local: timing.mapping,
+						visibleStart,
+						sequenceFrameOffset,
+						sequencePlaybackRate,
+					})
+				: null;
+		const track: EditorLayer = {
 			...(connectedCompositions.length > 0 ? {connectedCompositions} : {}),
 			sequence: {
 				...sequence,
+				...(layerTiming ? {keyframeTiming: layerTiming.keyframeTiming} : {}),
+				timelineClock,
 				from: visibleStart,
 				sequencePlaybackRate,
 				premountDisplay:
@@ -326,8 +403,7 @@ const calculateTimelineState = (
 			keyframeDisplayOffset: hasKeyframeRows
 				? cascadedStart - sequence.from / parentPlaybackRate
 				: 0,
-			sequenceFrameOffset:
-				(visibleStart - cascadedStartWithTrim) * sequencePlaybackRate,
+			sequenceFrameOffset,
 			keyframePlaybackRate: parentPlaybackRate,
 			nodePathInfo: nodePath
 				? {
@@ -342,27 +418,7 @@ const calculateTimelineState = (
 					}
 				: null,
 		};
-		if (sequence.type !== 'audio' && sequence.type !== 'video') return track;
-
-		const ancestors: TSequence[] = [sequence];
-		let parentId = sequence.parent;
-		while (parentId !== null) {
-			const parent = sequencesById.get(parentId)!;
-			ancestors.push(parent);
-			parentId = parent.parent;
-		}
-
-		ancestors.reverse();
-
-		let ranges: ReturnType<typeof getVolumeKeyframeRanges> | null = null;
-		const media = {
-			...track.sequence,
-			volumeKeyframeRanges: () => {
-				ranges ??= getVolumeKeyframeRanges(track, ancestors);
-				return ranges;
-			},
-		};
-		return {...track, sequence: media};
+		return track;
 	};
 
 	const tracks = timelineSequences.map(getTrack);
@@ -374,7 +430,7 @@ const calculateTimelineState = (
 
 	const tracksById = new Map(tracks.map((track) => [track.sequence.id, track]));
 	const sortKeysById = new Map<string, string>();
-	const getSortKey = (track: TimelineTrackData): string => {
+	const getSortKey = (track: EditorLayer): string => {
 		const cached = sortKeysById.get(track.sequence.id);
 		if (cached !== undefined) {
 			return cached;
@@ -391,7 +447,7 @@ const calculateTimelineState = (
 		return key;
 	};
 
-	const sortedTracks: TimelineTrackData[] = tracks
+	const sortedTracks: EditorLayer[] = tracks
 		.map((track) => ({track, sortKey: getSortKey(track)}))
 		.sort((a, b) => a.sortKey.localeCompare(b.sortKey))
 		.map(({track}) => track);
@@ -399,7 +455,7 @@ const calculateTimelineState = (
 	const nodePathIndexCounters = new Map<string, number>();
 
 	let currentTracks = sortedTracks
-		.map((track): TimelineTrackData => {
+		.map((track): EditorLayer => {
 			if (track.nodePathInfo === null) {
 				return track;
 			}
@@ -447,20 +503,21 @@ const calculateTimelineState = (
 		previous.input.overrideIdsToNodePaths === overrideIdsToNodePaths &&
 		(previous.input.compositions ?? EMPTY_COMPOSITIONS) === compositions
 	) {
+		const {result: previousResult} = previous;
 		const previousSequencesById = new Map(
 			previous.input.sequences.map((sequence) => [sequence.id, sequence]),
 		);
 		// Rebuilding the hierarchy does not invalidate unchanged track snapshots.
 		// Keep this ownership here so every consumer receives the same identities.
 		currentTracks = currentTracks.map((track) => {
-			const previousIndex = previous.result.structure.trackIndexById.get(
+			const previousIndex = previousResult.structure.trackIndexById.get(
 				track.sequence.id,
 			);
 			if (previousIndex === undefined) {
 				return track;
 			}
 
-			const oldTrack = previous.result.tracks[previousIndex];
+			const oldTrack = previousResult.tracks[previousIndex];
 			// Matching source and mapping references also preserve controls, path
 			// details and video config; only the path's index and count can change.
 			const oldNodePath = oldTrack.nodePathInfo;
@@ -492,7 +549,8 @@ const calculateTimelineState = (
 				(oldLoop === undefined) !== (loop === undefined) ||
 				(oldLoop !== undefined &&
 					loop !== undefined &&
-					(oldLoop.durationInFrames !== loop.durationInFrames ||
+					(oldLoop.sourceDurationInFrames !== loop.sourceDurationInFrames ||
+						oldLoop.durationInFrames !== loop.durationInFrames ||
 						oldLoop.numberOfTimes !== loop.numberOfTimes ||
 						oldLoop.startOffset !== loop.startOffset ||
 						oldLoop.phaseOffsetInFrames !== loop.phaseOffsetInFrames ||
@@ -502,7 +560,12 @@ const calculateTimelineState = (
 			}
 
 			// A nested loop can change the callback clock without changing the clip's visible geometry.
-			if (track.sequence.type === 'audio' || track.sequence.type === 'video') {
+			if (
+				track.sequence.timelineClock ||
+				oldTrack.sequence.timelineClock ||
+				track.sequence.type === 'audio' ||
+				track.sequence.type === 'video'
+			) {
 				let parentId = track.sequence.parent;
 				while (parentId !== null) {
 					const parent = sequencesById.get(parentId)!;

@@ -1,13 +1,13 @@
 import {Internals} from 'remotion';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from './get-timeline-sequence-sort-key';
 
-export type EditorSequenceNodePathResolver = (
-	track: TimelineTrackData,
-	index: number,
-) => SequenceNodePathInfo | null;
+export type EditorSequenceNodePathResolver = (options: {
+	readonly track: EditorLayer;
+	readonly index: number;
+}) => SequenceNodePathInfo | null;
 
 export type EditorSequenceSourceLocation = {
 	/** The file the JSX element was compiled from. */
@@ -24,7 +24,7 @@ export type EditorSequenceSourceLocation = {
  * Fast Refresh update to observe moved elements.
  */
 export const getEditorSequenceSourceLocation = (
-	track: TimelineTrackData,
+	track: EditorLayer,
 ): EditorSequenceSourceLocation | null => {
 	const location = Internals.parseOriginalSourceStack(
 		track.sequence.getStack(),
@@ -42,7 +42,7 @@ export const getEditorSequenceSourceLocation = (
 
 /** Resolve a source identity when available, otherwise use the mounted instance. */
 export const getEditorSequenceNodePathInfo = (
-	track: TimelineTrackData,
+	track: EditorLayer,
 ): SequenceNodePathInfo => {
 	return (
 		track.nodePathInfo ?? {

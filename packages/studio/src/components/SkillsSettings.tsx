@@ -9,6 +9,7 @@ import {canEditStudioConfig} from '../helpers/settings-tab-availability';
 import {useCopyFeedback} from '../helpers/use-copy-feedback';
 import {BookIcon} from '../icons/book';
 import {CaretDown} from '../icons/caret';
+import {CheckCircleFilled} from '../icons/check-circle-filled';
 import {CloudDownloadIcon} from '../icons/cloud-download';
 import {CopyIcon} from '../icons/copy';
 import {FinderIcon} from '../icons/finder';
@@ -79,6 +80,14 @@ const skillRow: React.CSSProperties = {
 	minHeight: 38,
 };
 
+const compactSkillRow: React.CSSProperties = {
+	...skillRow,
+	flexWrap: 'wrap',
+	gap: 4,
+	marginLeft: -6,
+	minHeight: 24,
+};
+
 const skillIcon: React.CSSProperties = {
 	flexShrink: 0,
 	height: 16,
@@ -88,8 +97,8 @@ const skillIcon: React.CSSProperties = {
 const skillName: React.CSSProperties = {
 	color: LIGHT_TEXT,
 	flex: 1,
-	fontFamily: 'monospace',
-	fontSize: 13,
+	fontFamily: 'sans-serif',
+	fontSize: 14,
 	lineHeight: 1.4,
 	minWidth: 0,
 	overflow: 'hidden',
@@ -104,6 +113,18 @@ const status: React.CSSProperties = {
 	whiteSpace: 'nowrap',
 };
 
+const compactStatus: React.CSSProperties = {
+	...status,
+	alignItems: 'center',
+	display: 'inline-flex',
+	gap: 6,
+	padding: '0 6px',
+};
+
+const compactAction: React.CSSProperties = {
+	columnGap: 6,
+};
+
 const actionIcon: React.CSSProperties = {
 	height: 14,
 	width: 14,
@@ -116,7 +137,8 @@ const loading: React.CSSProperties = {
 
 export const SkillSettingsRow: React.FC<{
 	readonly skill: GetRemotionSkillsInfoResponse['skills'][number];
-}> = ({skill}) => {
+	readonly compact: boolean;
+}> = ({skill, compact}) => {
 	const {
 		installSkill,
 		removeSkill,
@@ -150,7 +172,8 @@ export const SkillSettingsRow: React.FC<{
 					: null;
 	const menuItems = useMemo((): ComboboxValue[] => {
 		const items: ComboboxValue[] = [];
-		if (canManageSkills && installed && upgradeAvailable) {
+		const showManagementActions = canManageSkills && !compact;
+		if (showManagementActions && installed && upgradeAvailable) {
 			items.push({
 				id: 'delete',
 				value: 'delete',
@@ -165,7 +188,7 @@ export const SkillSettingsRow: React.FC<{
 			});
 		}
 
-		if (canManageSkills) {
+		if (showManagementActions) {
 			const fileManagerName = getFileManagerName(
 				window.remotion_fileSystemPlatform,
 			);
@@ -203,7 +226,7 @@ export const SkillSettingsRow: React.FC<{
 			id: 'docs',
 			value: 'docs',
 			type: 'item',
-			label: 'View docs',
+			label: compact ? 'Read docs' : 'View docs',
 			leftItem: <BookIcon color={LIGHT_TEXT} style={actionIcon} />,
 			onClick: () => {
 				window.open(
@@ -219,6 +242,7 @@ export const SkillSettingsRow: React.FC<{
 		return items;
 	}, [
 		canManageSkills,
+		compact,
 		installed,
 		installations,
 		removeSkill,
@@ -228,14 +252,17 @@ export const SkillSettingsRow: React.FC<{
 	]);
 	const segments = useMemo((): SegmentedButtonSegment[] => {
 		const result: SegmentedButtonSegment[] = [];
-		if (canManageSkills) {
+		const showInstall = !installed && !processingThisSkill;
+		if (canManageSkills && (!compact || showInstall)) {
 			const actionLabel = upgradeAvailable
 				? 'Upgrade'
 				: installed
 					? 'Delete'
-					: 'Install';
+					: compact
+						? 'Install skill'
+						: 'Install';
 			result.push({
-				ariaLabel: `${actionLabel} ${skill.name}`,
+				ariaLabel: compact ? actionLabel : `${actionLabel} ${skill.name}`,
 				buttonId: null,
 				disabled: skillAction !== null,
 				idleColor: LIGHT_TEXT,
@@ -254,20 +281,22 @@ export const SkillSettingsRow: React.FC<{
 					) : (
 						<>
 							<CloudDownloadIcon color={color} style={actionIcon} />
-							{upgradeAvailable ? (
+							{upgradeAvailable || compact ? (
 								<span
 									style={{fontSize: 12, lineHeight: '16px', color: 'inherit'}}
 								>
-									Upgrade
+									{actionLabel}
 								</span>
 							) : null}
 						</>
 					),
 				segmentId: 'primary',
-				style: upgradeAvailable
-					? {columnGap: 4, padding: '0 4px'}
-					: {padding: 0, width: 24},
-				tooltipLabel: actionLabel,
+				style: compact
+					? compactAction
+					: upgradeAvailable
+						? {columnGap: 4, padding: '0 4px'}
+						: {padding: 0, width: 24},
+				tooltipLabel: compact ? null : actionLabel,
 				type: 'action',
 			});
 		}
@@ -290,6 +319,7 @@ export const SkillSettingsRow: React.FC<{
 		return result;
 	}, [
 		canManageSkills,
+		compact,
 		installSkill,
 		installed,
 		menuItems,
@@ -302,11 +332,20 @@ export const SkillSettingsRow: React.FC<{
 	]);
 
 	return (
-		<div role="listitem" style={skillRow}>
-			<SkillsIcon aria-hidden color={LIGHT_TEXT} style={skillIcon} />
-			<span style={skillName}>/{skill.name}</span>
+		<div
+			role={compact ? 'group' : 'listitem'}
+			aria-label={compact ? skill.name : undefined}
+			style={compact ? compactSkillRow : skillRow}
+		>
+			{compact ? null : (
+				<>
+					<SkillsIcon aria-hidden color={LIGHT_TEXT} style={skillIcon} />
+					<span style={skillName}>/{skill.name}</span>
+				</>
+			)}
 			{processingThisSkill ? (
-				<span style={status}>
+				<span role="status" style={compact ? compactStatus : status}>
+					{compact ? <Spinner duration={0.5} size={14} /> : null}
 					{skillAction.type === 'installing'
 						? 'Installing…'
 						: skillAction.type === 'upgrading'
@@ -314,8 +353,15 @@ export const SkillSettingsRow: React.FC<{
 							: 'Removing…'}
 				</span>
 			) : installedLocation ? (
-				<span style={status}>
-					{installedLocation}
+				<span style={compact ? compactStatus : status}>
+					{compact ? (
+						<>
+							<CheckCircleFilled aria-hidden fill={LIGHT_TEXT} />
+							Installed
+						</>
+					) : (
+						installedLocation
+					)}
 					{upgradeAvailable ? ' · Out of date' : ''}
 				</span>
 			) : null}
@@ -401,7 +447,13 @@ export const SkillsSettings: React.FC = () => {
 			{remotionSkillsInfo ? (
 				<div style={list} role="list" aria-label="Remotion Agent Skills">
 					{remotionSkillsInfo.skills.map((skill) => {
-						return <SkillSettingsRow key={skill.name} skill={skill} />;
+						return (
+							<SkillSettingsRow
+								key={skill.name}
+								skill={skill}
+								compact={false}
+							/>
+						);
 					})}
 				</div>
 			) : null}

@@ -337,6 +337,14 @@ const innerRenderFrames = async ({
 		...extraFramesToCaptureAssetsBackend,
 	];
 
+	const first = allFramesAndExtraFrames[0];
+	const last = allFramesAndExtraFrames[allFramesAndExtraFrames.length - 1];
+	// Disjoint ranges concatenate on a different output clock.
+	const renderFrameRange: [number, number] | null =
+		!muted && last - first + 1 === allFramesAndExtraFrames.length
+			? [first, last]
+			: null;
+
 	const mediaExtractionGroup = {
 		id: randomUUID(),
 		tabCount: concurrencyOrFramesToRender,
@@ -350,6 +358,7 @@ const innerRenderFrames = async ({
 		const page = await makePage({
 			context: sourceMapGetter,
 			initialFrame: frame,
+			frameRange: renderFrameRange,
 			attempt,
 			// A replacement tab may first render an audio-only padding frame.
 			videoEnabled: imageFormat !== 'none' && framesToRender.includes(frame),
@@ -361,7 +370,7 @@ const innerRenderFrames = async ({
 			scale,
 			composition,
 			envVariables,
-			muted,
+			muted: muted || frame >= composition.durationInFrames,
 			proxyPort,
 			serializedInputPropsWithCustomSchema,
 			serializedResolvedPropsWithCustomSchema,

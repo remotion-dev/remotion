@@ -436,6 +436,12 @@ results.push(
 		publishCanvasCapture(),
 		publishClaudeCodePlugin(),
 		publishCodePlugin({
+			repoName: 'antigravity-plugin',
+			manifestDir: '.antigravity-plugin',
+			extraFiles: ['icon.png', 'LICENSE'],
+			commitMessage: 'Update Antigravity plugin',
+		}),
+		publishCodePlugin({
 			repoName: 'kimi-code-plugin',
 			manifestDir: '.kimi-plugin',
 			extraFiles: [],

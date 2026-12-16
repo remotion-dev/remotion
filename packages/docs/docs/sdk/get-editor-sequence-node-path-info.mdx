@@ -18,10 +18,10 @@ _Experimental API_: This package is not stable. Its public API may change withou
 import {
   getEditorSequenceNodePathInfo,
   type EditorSelectionItem,
-  type TimelineTrackData,
+  type EditorLayer,
 } from '@remotion/sdk';
 
-export const getItem = (track: TimelineTrackData): EditorSelectionItem => ({
+export const getItem = (track: EditorLayer): EditorSelectionItem => ({
   type: 'sequence',
   nodePathInfo: getEditorSequenceNodePathInfo(track),
 });
@@ -31,7 +31,7 @@ export const getItem = (track: TimelineTrackData): EditorSelectionItem => ({
 
 ### track
 
-A `TimelineTrackData` from [`controller.timeline`](/docs/sdk/create-editor-controller#timeline).
+A `EditorLayer` from [`controller.layers`](/docs/sdk/create-editor-controller#layers).
 
 ## Return value
 
@@ -59,7 +59,7 @@ Whether the sequence's registered controls support effects.
 
 ## Custom source identity
 
-For an editor that knows which source file and JSX node produced each track, pass a `EditorSequenceNodePathResolver` to `<Canvas>` and use it to construct layer selection items. The resolver receives `(track, index)` and may return `null` to exclude a track from selection. A stable source identity keeps selection attached to source code after a composition remount.
+For an editor that knows which source file and JSX node produced each track, pass a `EditorSequenceNodePathResolver` to `<Canvas>` and use it to construct layer selection items. The resolver receives `{track, index}` and may return `null` to exclude a track from selection. A stable source identity keeps selection attached to source code after a composition remount.
 
 ## Compatibility
 

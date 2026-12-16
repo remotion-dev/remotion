@@ -15,6 +15,7 @@ import {
 import type {RemotionAudioContextState} from './audio/use-audio-context.js';
 import {
 	useFrameForVolumeProp,
+	useLoopCallbackOffset,
 	useMediaStartsAt,
 } from './audio/use-audio-frame.js';
 import {useMediaAudioState} from './audio/use-media-audio-state.js';
@@ -188,6 +189,14 @@ import {
 } from './playback-diagnostics.js';
 import {playbackLogging} from './playback-logging.js';
 import {PlaybackPitchContext} from './playback-pitch-context';
+import {
+	createFrameMapping,
+	getPlaybackPosition,
+	getPlaybackRateAtFrame,
+	getPlaybackDuration,
+	getPlaybackState,
+	getPlaybackSegments,
+} from './playback-rate.js';
 import {portalNode, setPortalNodeCurrentScale} from './portal-node.js';
 import {PrefetchProvider} from './prefetch-state.js';
 import {usePreload} from './prefetch.js';
@@ -431,12 +440,19 @@ export const Internals = {
 	createRuntimeValueStore,
 	useUnsafeVideoConfig,
 	useFrameForVolumeProp,
+	useLoopCallbackOffset,
 	useTimelinePosition: TimelinePosition.useTimelinePosition,
 	useAbsoluteTimelinePosition: TimelinePosition.useAbsoluteTimelinePosition,
 	useIsInsideFreeze: TimelinePosition.useIsInsideFreeze,
 	useIsInsideNonPremountFreeze,
 	useMediaAudioState,
 	useEmitVideoFrame,
+	createFrameMapping,
+	getPlaybackPosition,
+	getPlaybackRateAtFrame,
+	getPlaybackDuration,
+	getPlaybackState,
+	getPlaybackSegments,
 	evaluateVolume,
 	getAbsoluteSrc,
 	getAnimatedImageDurationInSeconds,
