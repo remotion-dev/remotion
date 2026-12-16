@@ -204,7 +204,7 @@ export const findCanvasOutlineSnap = ({
 	readonly allowY: boolean;
 	readonly deltaX: number;
 	readonly deltaY: number;
-	readonly outlines: readonly CanvasOutline[];
+	readonly outlines: readonly Pick<CanvasOutline, 'points'>[];
 	readonly scale: number;
 	readonly targets: readonly CanvasOutlineSnapTarget[];
 }): CanvasOutlineSnapResult => {
