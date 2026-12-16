@@ -47,7 +47,7 @@ test('portable and Codex manifests describe their plugin packages', () => {
 		expect(pluginManifest).toMatchObject({
 			name: 'remotion',
 			author: {name: 'Remotion'},
-			license: 'MIT',
+			license: packageJson.license,
 		});
 		expect(typeof pluginManifest.description).toBe('string');
 		expect((pluginManifest.description as string).trim()).not.toBe('');

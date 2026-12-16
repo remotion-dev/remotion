@@ -35,7 +35,7 @@ test('should render text', async (t) => {
 	});
 });
 
-test('should render paragraphs', async () => {
+test('should render paragraphs', async (t) => {
 	const blob = await (
 		await renderStillOnWeb({
 			licenseKey: 'free-license',
@@ -45,7 +45,16 @@ test('should render paragraphs', async () => {
 		})
 	).blob({format: 'png'});
 
-	await testImage({blob, testId: 'paragraphs', threshold: 0.03});
+	// The Chinese and Japanese fallback glyphs differ between macOS 26 and 27.
+	// Select by the host, never by which screenshot matches.
+	const macOS27 =
+		process.env.REMOTION_TEST_DARWIN_MAJOR === '27' &&
+		t.task.file.projectName !== 'firefox';
+	await testImage({
+		blob,
+		testId: macOS27 ? 'paragraphs-macos27' : 'paragraphs',
+		threshold: 0.03,
+	});
 });
 
 test('should render text with letter spacing', async () => {

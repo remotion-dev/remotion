@@ -4,13 +4,16 @@ import {renderStillOnWeb} from '../render-still-on-web';
 import {shadowCard} from './fixtures/shadow-card';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
-test('matches Chromium when fading a card with inset and outer shadows', async (t) => {
-	if (t.task.file.projectName !== 'chromium') {
-		t.skip();
-		return;
-	}
+test.for(
+	Array.from({length: shadowCard.durationInFrames}, (_, frame) => frame),
+)(
+	'matches Chromium when fading a card with inset and outer shadows at frame %i',
+	async (frame, t) => {
+		if (t.task.file.projectName !== 'chromium') {
+			t.skip();
+			return;
+		}
 
-	for (let frame = 0; frame < shadowCard.durationInFrames; frame++) {
 		const reference = await captureNativeReference(shadowCard, frame, {
 			omitBackground: false,
 		});
@@ -26,5 +29,5 @@ test('matches Chromium when fading a card with inset and outer shadows', async (
 		expect(
 			(await compareNativePixels(reference, actual)).mismatchedPixels,
 		).toBe(0);
-	}
-});
+	},
+);

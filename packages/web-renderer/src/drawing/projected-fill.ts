@@ -178,19 +178,18 @@ const prepare = async (device: GPUDevice, multisample: boolean) => {
 };
 
 // A changing camera can require the other pipeline halfway through an export.
-// Bound both compilations and release the device if either stalls.
+// A stalled alternate compilation must leave the first pipeline usable.
 const withSetupTimeout = async <T>(
-	controller: AbortController,
+	signal: AbortSignal,
 	setup: Promise<T>,
 ): Promise<T | null> => {
-	const {signal} = controller;
 	let onAbort: () => void = () => {};
 	const aborted = new Promise<null>((resolve) => {
 		onAbort = () => resolve(null);
 		if (signal.aborted) onAbort();
 		else signal.addEventListener('abort', onAbort, {once: true});
 	});
-	const timer = setTimeout(() => controller.abort(), 2000);
+	const timer = setTimeout(onAbort, 2000);
 	try {
 		return await Promise.race([setup, aborted]);
 	} finally {
@@ -203,7 +202,8 @@ const shouldMultisample = (
 	context: OffscreenCanvasRenderingContext2D,
 	panels: ProjectedPanel[],
 ) => {
-	if (!panels.some(({sampleThinStrip}) => sampleThinStrip)) return false;
+	if (panels.length < 2 || !panels.some(({sampleThinStrip}) => sampleThinStrip))
+		return false;
 	// The four-sample attachment and backdrop require 20 additional bytes
 	// per padded pixel. Keep larger exports on the existing per-face path.
 	const {width, height} = context.canvas;
@@ -212,8 +212,7 @@ const shouldMultisample = (
 	return extraBytes <= 192 * 1024 * 1024;
 };
 
-const createRenderer = async (controller: AbortController, multi: boolean) => {
-	const {signal} = controller;
+const createRenderer = async (signal: AbortSignal, multi: boolean) => {
 	const adapter = await navigator.gpu?.requestAdapter();
 	if (!adapter || signal.aborted) return null;
 	const device = await adapter.requestDevice();
@@ -259,8 +258,8 @@ const createRenderer = async (controller: AbortController, multi: boolean) => {
 			multisampled === multi
 				? initial
 				: await (alternate ??= withSetupTimeout(
-						controller,
-						prepare(device, multisampled),
+						signal,
+						prepare(device, multisampled).catch(() => null),
 					));
 		if (!prepared) return false;
 		const {pipeline, indices, params, group, count, copy} = prepared;
@@ -439,14 +438,18 @@ export const makeProjectedFill = (signal: AbortSignal | null) => {
 			if (!pending) {
 				signal?.addEventListener('abort', dispose, {once: true});
 				pending = withSetupTimeout(
-					controller,
-					createRenderer(controller, multisampled),
+					controller.signal,
+					createRenderer(controller.signal, multisampled),
 				);
 			}
 
 			try {
 				const draw = await pending;
-				if (!draw) return false;
+				if (!draw) {
+					dispose();
+					return false;
+				}
+
 				return await draw(context, inputs, multisampled);
 			} catch {
 				dispose();
