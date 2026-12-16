@@ -3,11 +3,11 @@ import {HtmlInCanvas, Internals} from 'remotion';
 import {compose} from './compose';
 import {splitAtTopLevel} from './drawing/background-image-rect';
 import {is2dMatrix} from './drawing/calculate-transforms';
+import {getDomCaptureReason} from './drawing/dom-capture-reason';
 import {parseBoxShadow} from './drawing/draw-box-shadow';
 import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
 import {canApplyCssTransforms} from './drawing/has-transform';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
-import {containsUrlMaskImage} from './drawing/mask-image';
 import {needsSolidFillSurface, solidFillSurfaces} from './drawing/opacity';
 import {isHiddenInComposition} from './drawing/process-node';
 import type {HtmlInCanvasContext} from './html-in-canvas';
@@ -849,11 +849,11 @@ export const createLayer = async ({
 		!htmlInCanvasContext.paintTimedOut &&
 		onHtmlInCanvasLayerOutcome
 	) {
-		if (containsUrlMaskImage(element)) {
+		const reason = getDomCaptureReason(element, scale);
+		if (reason) {
 			onHtmlInCanvasLayerOutcome({
 				native: false,
-				reason:
-					'URL masks are loaded by the built-in DOM composer to guarantee deterministic rendering.',
+				reason,
 				shouldWarn: false,
 			});
 		} else if (contains3dTransform(element)) {

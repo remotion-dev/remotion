@@ -16,6 +16,11 @@ import {makeInternalState} from '../internal-state';
 import {renderMediaOnWeb} from '../render-media-on-web';
 import {renderStillOnWeb, renderFramesOnWeb} from '../render-still-on-web';
 import {createLayer, type HtmlInCanvasLayerOutcome} from '../take-screenshot';
+import {
+	backdropFilter,
+	backdropFilterCases,
+	roundedBackdropCases,
+} from './fixtures/backdrop-filter';
 import {backgroundColor} from './fixtures/background-color';
 import '../symbol-dispose';
 import {htmlInCanvasBlur} from './fixtures/html-in-canvas-blur';
@@ -1996,3 +2001,86 @@ test.runIf(HtmlInCanvas.isNestingSupported())(
 		}
 	},
 );
+
+test.for([...backdropFilterCases, ...roundedBackdropCases])(
+	'matches the browser for $mode with HTML-in-Canvas enabled',
+	async (scene, t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const composition = backdropFilter({scene, enabled: true});
+		const draw = vi.spyOn(
+			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+				drawElementImage: () => void;
+			},
+			'drawElementImage',
+		);
+		t.onTestFinished(() => {
+			draw.mockRestore();
+		});
+		for (const frame of [0, 1]) {
+			const reference = await captureNativeReference(composition, frame, {
+				omitBackground: false,
+			});
+			draw.mockClear();
+			const actual = await (
+				await renderStillOnWeb({
+					composition,
+					frame,
+					inputProps: {},
+					licenseKey: 'free-license',
+					allowHtmlInCanvas: true,
+				})
+			).blob({format: 'png'});
+			expect(
+				(await compareNativePixels(reference, actual)).mismatchedPixels,
+			).toBe(0);
+			expect(draw).toHaveBeenCalledTimes(
+				scene.mode === 'visibility' && frame === 0 ? 1 : 0,
+			);
+		}
+	},
+);
+
+test('keeps native capture when another panel needs a filter chain', async (t) => {
+	if (!supportsNativeHtmlInCanvas()) {
+		t.skip();
+		return;
+	}
+
+	const draw = vi.spyOn(
+		CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+			drawElementImage: () => void;
+		},
+		'drawElementImage',
+	);
+	t.onTestFinished(() => {
+		draw.mockRestore();
+	});
+	const scene = backdropFilter({scene: backdropFilterCases[0], enabled: true});
+	const Card = scene.component;
+	await renderStillOnWeb({
+		composition: {
+			...scene,
+			component: () => (
+				<>
+					<Card />
+					<div
+						style={{
+							position: 'absolute',
+							inset: 12,
+							backdropFilter: 'blur(4px) saturate(2)',
+						}}
+					/>
+				</>
+			),
+		},
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: true,
+	});
+	expect(draw).toHaveBeenCalledTimes(1);
+});

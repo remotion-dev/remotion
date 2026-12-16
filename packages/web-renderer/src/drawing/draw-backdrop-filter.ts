@@ -201,6 +201,54 @@ const reduceBackdrop = ({
 	}
 };
 
+export const getBackdropBlurPlan = ({
+	filter,
+	left,
+	top,
+	width,
+	height,
+	scale,
+	source,
+}: {
+	filter: string;
+	left: number;
+	top: number;
+	width: number;
+	height: number;
+	scale: number;
+	source: {width: number; height: number};
+}) => {
+	const match = /^blur\(([\d.]+)px\)$/.exec(filter);
+	if (!match) return null;
+	const sigma = Number(match[1]) * scale;
+
+	if (
+		!(sigma > 0 && sigma <= 64 && width > 0 && height > 0) ||
+		![left, top, width, height].every(Number.isInteger) ||
+		left < 0 ||
+		top < 0 ||
+		left + width > source.width ||
+		top + height > source.height
+	)
+		return null;
+	const x = blurAxis(width, sigma);
+	const y = blurAxis(height, sigma);
+	const padding = Math.ceil(4 * Math.max(x.sigma, y.sigma));
+	const maxWidth = Math.max(width + 4, x.size + 2 * padding);
+	const maxHeight = Math.max(height + 4, y.size + 2 * padding);
+	if (
+		// Limit mirror tiles for very small panels with large blur radii.
+		(2 * Math.ceil(padding / x.size) + 1) *
+			(2 * Math.ceil(padding / y.size) + 1) >
+			1024 ||
+		maxWidth > 16384 ||
+		maxHeight > 16384 ||
+		maxWidth * maxHeight > 16 * 1024 ** 2
+	)
+		return null;
+	return {x, y, padding};
+};
+
 export const drawBackdropBlur = async ({
 	radius,
 	tint,
@@ -224,34 +272,19 @@ export const drawBackdropBlur = async ({
 	height: number;
 	scale: number;
 }) => {
-	const match = /^blur\(([\d.]+)px\)$/.exec(filter);
-	if (!match || typeof context.filter !== 'string') return false;
-	const sigma = Number(match[1]) * scale;
+	if (typeof context.filter !== 'string') return false;
 	const source = context.canvas;
-	if (
-		!(sigma > 0 && sigma <= 64 && width > 0 && height > 0) ||
-		![left, top, width, height].every(Number.isInteger) ||
-		left < 0 ||
-		top < 0 ||
-		left + width > source.width ||
-		top + height > source.height
-	)
-		return false;
-	const x = blurAxis(width, sigma);
-	const y = blurAxis(height, sigma);
-	const padding = Math.ceil(4 * Math.max(x.sigma, y.sigma));
-	const maxWidth = Math.max(width + 4, x.size + 2 * padding);
-	const maxHeight = Math.max(height + 4, y.size + 2 * padding);
-	if (
-		// Limit mirror tiles for very small panels with large blur radii.
-		(2 * Math.ceil(padding / x.size) + 1) *
-			(2 * Math.ceil(padding / y.size) + 1) >
-			1024 ||
-		maxWidth > 16384 ||
-		maxHeight > 16384 ||
-		maxWidth * maxHeight > 16 * 1024 ** 2
-	)
-		return false;
+	const plan = getBackdropBlurPlan({
+		filter,
+		left,
+		top,
+		width,
+		height,
+		scale,
+		source,
+	});
+	if (!plan) return false;
+	const {x, y, padding} = plan;
 	using reduced = reduceBackdrop({source, left, top, width, height, x, y});
 	using mirrored = mirrorBackdrop({
 		source: reduced.input,

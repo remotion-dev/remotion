@@ -2,6 +2,11 @@
 import React from 'react';
 import {Composition, Folder} from 'remotion';
 import {accumulatedTransforms} from './fixtures/accumulated-transforms';
+import {
+	backdropFilter,
+	backdropFilterCases,
+	roundedBackdropCases,
+} from './fixtures/backdrop-filter';
 import {backfaceVisibilityMask} from './fixtures/backface-visibility-mask';
 import {backgroundBlendMode} from './fixtures/background-blend-mode';
 import {backgroundColor} from './fixtures/background-color';
@@ -535,6 +540,14 @@ export const Root: React.FC = () => {
 				<Composition {...opaqueTargetGroup} />
 			</Folder>
 			<Composition {...threeDTransformOpacity} />
+			<Folder name="BackdropBlur">
+				{[...backdropFilterCases, ...roundedBackdropCases].map((scene) => (
+					<Composition
+						key={scene.mode}
+						{...backdropFilter({scene, enabled: true})}
+					/>
+				))}
+			</Folder>
 			<Composition {...backgroundColor} />
 			<Composition {...backgroundBlendMode} />
 			<Composition {...mixedLayers} />
