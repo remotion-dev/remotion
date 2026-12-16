@@ -22,6 +22,7 @@ type MaskLayerStyle = Pick<
 	CSSStyleDeclaration,
 	| 'padding'
 	| 'borderWidth'
+	| 'borderRadius'
 	| 'maskSize'
 	| 'maskPosition'
 	| 'maskRepeat'
@@ -305,6 +306,11 @@ export const parseMaskImage = (
 		style: {
 			padding: computedStyle.padding,
 			borderWidth: computedStyle.borderWidth,
+			// The content has its outer radius already. Only the inner clip
+			// needs the radius to compute the inset curves.
+			borderRadius: /(content|padding)-box/.test(computedStyle.maskClip)
+				? computedStyle.borderRadius
+				: '0px',
 			maskSize: computedStyle.maskSize,
 			maskPosition: computedStyle.maskPosition,
 			maskRepeat: computedStyle.maskRepeat,

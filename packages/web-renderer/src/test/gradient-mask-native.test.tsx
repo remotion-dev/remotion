@@ -292,6 +292,9 @@ test('preserves mask box geometry on padded children inside inset clips', async 
 				{(
 					[
 						{maskClip: 'content-box'},
+						{maskClip: 'content-box', borderRadius: '24px'},
+						{maskClip: 'content-box', borderRadius: '24px', border: 'none'},
+						{maskClip: 'padding-box', borderRadius: '24px'},
 						{maskClip: 'padding-box'},
 						{
 							maskOrigin: 'content-box',
@@ -327,7 +330,7 @@ test('preserves mask box geometry on padded children inside inset clips', async 
 			</AbsoluteFill>
 		),
 		id: 'inset-mask-box',
-		width: 240,
+		width: 480,
 		height: 64,
 		fps: 30,
 		durationInFrames: 1,
