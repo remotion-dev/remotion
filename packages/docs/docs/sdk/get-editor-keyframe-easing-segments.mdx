@@ -54,7 +54,9 @@ export const EasingLines = () => {
 };
 ```
 
-A prop with `n` keyframes has `n - 1` segments. No segments are returned when the easing of the prop cannot be edited: boolean, enum and integer fields hold their value until the next keyframe, and the interpolation function must accept an easing. The [Remotion Studio](/docs/studio) draws its easing lines from the same data.
+Each pair of adjacent keyframes in a continuous pass defines one segment. A change in parent speed keeps the segment intact. When a callback restarts at a loop boundary, the next pass starts a new set of segments.
+
+The function returns an empty array when the easing of the prop cannot be edited. For example, boolean, enum and integer fields hold their value until the next keyframe, and the interpolation function must accept an easing. The [Remotion Studio](/docs/studio) draws its easing lines from the same data.
 
 ## Parameters
 
@@ -62,7 +64,7 @@ An object with the following properties:
 
 ### track
 
-The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Its `keyframeDisplayOffset` and `keyframePlaybackRate` place the segments on the composition timeline.
+The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Pass the full layer to place the easing segments between [`playbackRate` keyframes](/docs/speed-ramps#edit-in-the-studio) on the composition timeline.
 
 ### schema
 
@@ -82,7 +84,7 @@ An array of `EditorKeyframeEasingSegment` objects, ordered like the keyframes.
 
 ### segmentIndex
 
-Indexes the easing of the prop; the segment after the first keyframe has index `0`. Pass it to [`getEditorKeyframeEasingChange()`](/docs/sdk/get-editor-keyframe-easing-change) and use it in an `easing` selection item.
+The index in the source easing array. The first segment has index `0`. Repeated occurrences of a segment share its index. Pass it to [`getEditorKeyframeEasingChange()`](/docs/sdk/get-editor-keyframe-easing-change) and use it in an `easing` selection item.
 
 ### fromFrame
 

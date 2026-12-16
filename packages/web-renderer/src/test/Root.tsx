@@ -189,7 +189,7 @@ import {wideFlatPlane} from './fixtures/oversized-flat-plane';
 import {parentRotatedSvg} from './fixtures/parent-rotated-svg';
 import {parentTransformOrigin} from './fixtures/parent-transform-origin';
 import {perspectiveHorizon} from './fixtures/perspective-horizon';
-import {pitchShiftAudio} from './fixtures/pitch-shift-audio';
+import {pitchShiftAudio, speedRampAudio} from './fixtures/pitch-shift-audio';
 import {pixelDensity} from './fixtures/pixel-density';
 import {pixelTransformOrigin} from './fixtures/pixel-transform-origin';
 import {positionedSvg} from './fixtures/positioned-svg';
@@ -664,6 +664,7 @@ export const Root: React.FC = () => {
 			</Folder>
 			<Folder name="Projects">
 				<Composition {...pitchShiftAudio} />
+				<Composition {...speedRampAudio} />
 				<Composition {...unwrapped} />
 				<Composition {...orthographic} />
 				<Composition {...withMargin} />

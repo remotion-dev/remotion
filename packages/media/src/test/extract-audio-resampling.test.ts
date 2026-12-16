@@ -22,7 +22,7 @@ test('resamples Mediabunny AudioSamples as one continuous frame', async () => {
 	const extracted = await extractAudio({
 		sampleRate: 48000,
 		audioStreamIndex: 0,
-		timeInSeconds: 0,
+		sourceTimeInSeconds: 0,
 		durationInSeconds: 1 / FPS,
 		playbackRate: 1,
 		fps: FPS,
@@ -70,7 +70,7 @@ test('pads the final silent tail of a looped audio frame', async () => {
 		audioStreamIndex: 0,
 		// Source frame 40 at 46x crosses the loop at frame 43. The WAV ends at
 		// frame 42, leaving silence at the end of both loop passes.
-		timeInSeconds: 42 / FPS,
+		sourceTimeInSeconds: (42 * 46) / FPS,
 		durationInSeconds: 1 / FPS,
 		playbackRate: 46,
 		fps: FPS,

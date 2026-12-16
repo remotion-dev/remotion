@@ -6,7 +6,7 @@ crumb: '@remotion/sdk'
 
 # getEditorKeyframeDisplayFrame()
 
-Converts a frame of a prop's `interpolate()` expression to a composition frame. It is the inverse of [`getEditorKeyframeSourceFrame()`](/docs/sdk/get-editor-keyframe-source-frame).
+Converts a frame of a prop's `interpolate()` expression to a composition frame. Use [`getEditorKeyframeSourceFrame()`](/docs/sdk/get-editor-keyframe-source-frame) to convert in the other direction.
 
 :::warning
 
@@ -23,7 +23,10 @@ declare const propStatus: CanUpdateSequencePropStatus;
 declare const seek: (frame: number) => void;
 // ---cut---
 export const seekToKeyframe = (sourceFrame: number) => {
-  seek(getEditorKeyframeDisplayFrame({track, propStatus, sourceFrame}));
+  const frame = getEditorKeyframeDisplayFrame({track, propStatus, sourceFrame});
+  if (Number.isFinite(frame)) {
+    seek(frame);
+  }
 };
 ```
 
@@ -33,7 +36,7 @@ An object with the following properties:
 
 ### track
 
-The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Only `keyframeDisplayOffset` and `keyframePlaybackRate` are read.
+The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Pass the full layer to locate a callback keyframe even when an enclosing sequence loops or [changes playback speed over time](/docs/speed-ramps).
 
 ### propStatus
 
@@ -46,6 +49,8 @@ A frame in the clock of the interpolation, for example the `frame` of a keyframe
 ## Return value
 
 The composition frame at which the keyframe applies. It may be fractional when the sequence has a `playbackRate`.
+
+For a repeating callback, this returns the first visible occurrence. It returns `NaN` if the layer never reaches the requested callback frame. Use [`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes) to draw every occurrence.
 
 ## Compatibility
 

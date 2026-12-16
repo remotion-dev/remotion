@@ -21,7 +21,10 @@ import {
 	suppressUndoStackInvalidation,
 } from '../undo-stack';
 import {suppressBundlerUpdateForFile} from '../watch-ignore-next-change';
-import {getKeyframeMutationResults} from './get-keyframe-mutation-results';
+import {
+	getKeyframeMutationResults,
+	type KeyframeMutationTarget,
+} from './get-keyframe-mutation-results';
 import {logEffectUpdate} from './log-updates/log-effect-update';
 import {logUpdate} from './log-updates/log-update';
 import {withSourceFileWriteQueue} from './source-file-write-queue';
@@ -155,9 +158,7 @@ export const deleteKeyframes = ({
 		const fileContents = readFileSync(absolutePath, 'utf-8');
 		let output = fileContents;
 		let firstLogLine = Number.POSITIVE_INFINITY;
-		const targets: Parameters<
-			typeof getKeyframeMutationResults
-		>[0]['targets'][number][] = [];
+		const targets: KeyframeMutationTarget[] = [];
 
 		for (const keyframeGroup of groupBy(group.sequenceKeyframes, (keyframe) =>
 			JSON.stringify(keyframe.nodePath.nodePath),

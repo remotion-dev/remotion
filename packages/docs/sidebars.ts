@@ -1271,6 +1271,7 @@ const sidebars: SidebarsConfig = {
 				'audio/speed',
 				'audio/volume',
 				'audio/pitch',
+				'speed-ramps',
 				'videos/align-duration',
 				{
 					type: 'category',

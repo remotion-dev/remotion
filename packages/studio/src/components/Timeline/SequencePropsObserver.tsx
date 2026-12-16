@@ -15,12 +15,14 @@ import {Internals} from 'remotion';
 import {FastRefreshContext} from '../../fast-refresh-context';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {markDuplicationSelectionMutationsApplied} from '../../helpers/duplicated-element-selection';
+import {subscribeToExternalSourceChanges} from '../../helpers/external-source-changes';
 import {clearOptimisticEffectHistoryIfIdle} from '../../helpers/optimistic-effect-mutations';
 import {
 	reconcileOptimisticEffectPropStatuses,
 	clearIdleOptimisticEffectPropStatuses,
 } from '../../helpers/optimistic-effect-props';
 import {subscribeToPreviewServerEvents} from '../../helpers/preview-server-events';
+import {normalizeSourceFileName} from '../../helpers/rebase-source-request';
 import {remapOptimisticEffects} from '../../helpers/remap-optimistic-effects';
 import {
 	getInstalledSequenceNodePathMutationId,
@@ -32,7 +34,7 @@ import {
 import {acceptSequencePropsSourceVersion} from '../../helpers/sequence-props-source-version';
 import {
 	reconcileCanvasDragPreviewStatuses,
-	resetCanvasDragPreviewsForSourceSession,
+	resetCanvasDragPreviews,
 	remapCanvasDragPreviews,
 } from '../canvas-drag-preview';
 import {ExpandedTracksSetterContext} from '../ExpandedTracksProvider';
@@ -219,30 +221,34 @@ export const SequencePropsObserver = ({
 		() =>
 			subscribeToPreviewServerEvents((event) => {
 				if (event.type === 'init')
-					resetCanvasDragPreviewsForSourceSession(
-						visualModeSetters,
-						event.sourceVersionSessionId,
-					);
+					resetCanvasDragPreviews(visualModeSetters, {
+						type: 'session',
+						sessionId: event.sourceVersionSessionId,
+					});
+			}),
+		[visualModeSetters],
+	);
+	useEffect(
+		() =>
+			subscribeToExternalSourceChanges((file) => {
+				resetCanvasDragPreviews(visualModeSetters, {type: 'file', file});
+				for (const [overrideId, node] of Object.entries(
+					overrideIdToNodePathMappingsRef.current,
+				)) {
+					if (normalizeSourceFileName(node.absolutePath, '') === file) {
+						// The watcher can report a change after React has already
+						// refreshed. Only React's refresh events can pause source reads.
+						refreshSequencePropsSubscription(overrideId, {
+							type: 'source',
+							nodePath: null,
+						});
+					}
+				}
 			}),
 		[visualModeSetters],
 	);
 	useEffect(() => {
 		const handleEvent = (event: EventSourceEvent) => {
-			if (event.type === 'external-source-changed') {
-				for (const [overrideId, node] of Object.entries(
-					overrideIdToNodePathMappingsRef.current,
-				)) {
-					if (node.absolutePath === event.fileName) {
-						refreshSequencePropsSubscription(overrideId, {
-							type: 'refresh-start',
-							mutationId: null,
-						});
-					}
-				}
-
-				return;
-			}
-
 			if (event.type !== 'sequence-props-updated') {
 				return;
 			}
@@ -269,16 +275,7 @@ export const SequencePropsObserver = ({
 			reconcileOptimisticEffectPropStatuses(event.nodePath, result);
 		};
 
-		const unsubscribe = subscribeToEvent('sequence-props-updated', handleEvent);
-		const unsubscribeExternal = subscribeToEvent(
-			'external-source-changed',
-			handleEvent,
-		);
-
-		return () => {
-			unsubscribe();
-			unsubscribeExternal();
-		};
+		return subscribeToEvent('sequence-props-updated', handleEvent);
 	}, [setPropStatuses, subscribeToEvent, updateDragOverrides]);
 
 	useLayoutEffect(() => {

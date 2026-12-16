@@ -89,7 +89,7 @@ The `SequenceNodePathInfo` of the sequence, from a track or a selection item. It
 
 ### track
 
-The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Its `keyframeDisplayOffset` and `keyframePlaybackRate` convert the composition frame to the frame clock of the interpolation.
+The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). For [`playbackRate` keyframes](/docs/speed-ramps#edit-in-the-studio), pass the full layer to map the selected keyframe back to the frame the callback receives. Editing one occurrence updates every loop that uses that keyframe.
 
 ### schema
 

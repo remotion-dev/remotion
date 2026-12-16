@@ -1,6 +1,80 @@
 import {Internals} from 'remotion';
 
-export const getTimeInSeconds = ({
+// Distances are measured along the joined ranges. A frame is a point on
+// this clock, whereas an audio interval may span a cut or a loop boundary.
+export const getSourceWindow = ({
+	ranges,
+	position,
+	duration,
+	loop,
+}: {
+	ranges: readonly {from: number; to: number}[];
+	position: number;
+	duration: number;
+	loop: boolean;
+}) => {
+	if (
+		!Number.isFinite(position) ||
+		!Number.isFinite(duration) ||
+		duration < 0
+	) {
+		throw new Error(
+			'Expected a finite media position and a non-negative, finite duration.',
+		);
+	}
+
+	let length = 0;
+	for (const {from, to} of ranges) {
+		if (!(to > from)) throw new Error('Cannot play an empty source range.');
+		length += to - from;
+	}
+
+	if (length === 0) return [];
+	const tolerance = Number.EPSILON * Math.max(1, Math.abs(position)) * 8;
+	let offset = loop ? position % length : position;
+	if (loop && length - offset < tolerance) offset = 0;
+	const parts: {from: number; duration: number}[] = [];
+	let remaining = duration;
+	do {
+		for (const range of ranges) {
+			const size = range.to - range.from;
+			if (offset >= size) {
+				offset -= size;
+				continue;
+			}
+
+			const take = Math.min(remaining, size - offset);
+			parts.push({from: range.from + offset, duration: take});
+			if (remaining > tolerance && remaining - take === remaining) {
+				throw new Error(
+					'The media window is too large to resolve a loop boundary.',
+				);
+			}
+
+			remaining -= take;
+			if (remaining <= tolerance) return parts;
+			offset = 0;
+		}
+
+		if (!loop) break;
+	} while (remaining > tolerance);
+
+	return parts;
+};
+
+type MediaTime = {
+	loop: boolean;
+	mediaDurationInSeconds: number | null;
+	unloopedTimeInSeconds: number;
+	src: string;
+	trimAfter: number | undefined;
+	trimBefore: number | undefined;
+	fps: number;
+	playbackRate: number;
+	ifNoMediaDuration: 'fail' | 'infinity';
+};
+
+export const getMediaWindowInSeconds = ({
 	loop,
 	mediaDurationInSeconds,
 	unloopedTimeInSeconds,
@@ -10,57 +84,32 @@ export const getTimeInSeconds = ({
 	fps,
 	playbackRate,
 	ifNoMediaDuration,
-}: {
-	loop: boolean;
-	mediaDurationInSeconds: number | null;
-	unloopedTimeInSeconds: number;
-	src: string;
-	trimAfter: number | undefined;
-	trimBefore: number | undefined;
-	playbackRate: number;
-	fps: number;
-	ifNoMediaDuration: 'fail' | 'infinity';
-}) => {
+	durationInSeconds,
+}: MediaTime & {durationInSeconds: number}) => {
 	if (mediaDurationInSeconds === null && loop && ifNoMediaDuration === 'fail') {
 		throw new Error(
 			`Could not determine duration of ${src}, but "loop" was set.`,
 		);
 	}
 
-	const loopDurationInFrames = loop
-		? Internals.calculateMediaDuration({
-				trimAfter,
-				mediaDurationInFrames: mediaDurationInSeconds
-					? mediaDurationInSeconds * fps
-					: Infinity,
-				// Playback rate was already specified before
-				playbackRate: 1,
-				trimBefore,
-			})
-		: Infinity;
-
-	const sourceFrames = unloopedTimeInSeconds * playbackRate * fps;
-	const loopedFrames = sourceFrames % loopDurationInFrames;
-	// At an exact loop boundary, accumulated floating point error can put the
-	// remainder just below the loop end and incorrectly display its final frame.
-	const roundingTolerance =
-		Number.EPSILON * Math.max(1, Math.abs(sourceFrames)) * 4;
-	const timeInSeconds = loop
-		? (Math.abs(loopDurationInFrames - loopedFrames) < roundingTolerance
-				? 0
-				: loopedFrames) / fps
-		: unloopedTimeInSeconds * playbackRate;
-
-	if ((trimAfter ?? null) !== null && !loop) {
-		const time = (trimAfter! - (trimBefore ?? 0)) / fps;
-
-		if (timeInSeconds >= time) {
-			return null;
-		}
-	}
-
-	return timeInSeconds + (trimBefore ?? 0) / fps;
+	// Wrap in frames before converting to seconds, so an exact frame boundary
+	// stays on the same side of a cut even after many iterations.
+	const from = trimBefore ?? 0;
+	const to =
+		trimAfter ?? (loop ? (mediaDurationInSeconds ?? Infinity) * fps : Infinity);
+	return getSourceWindow({
+		ranges: [{from, to}],
+		position: unloopedTimeInSeconds * playbackRate * fps,
+		duration: durationInSeconds * fps,
+		loop,
+	}).map((segment) => ({
+		from: segment.from / fps,
+		duration: segment.duration / fps,
+	}));
 };
+
+export const getTimeInSeconds = (options: MediaTime) =>
+	getMediaWindowInSeconds({...options, durationInSeconds: 0})[0]?.from ?? null;
 
 export const calculateEndTime = ({
 	mediaDurationInSeconds,

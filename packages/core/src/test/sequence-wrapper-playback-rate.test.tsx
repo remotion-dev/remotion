@@ -72,3 +72,30 @@ test('postmounting under a slow parent keeps the last fractional visible frame',
 	expect(markup).toContain('<span>9.5</span>');
 	expect(markup).not.toContain('opacity:0');
 });
+
+test('Series places the next scene after a ramp inside an accelerated parent', () => {
+	const content = (
+		<Sequence playbackRate={() => 3}>
+			<Series>
+				<Series.Sequence durationInFrames={30} playbackRate={() => 0.5}>
+					<Frame />
+				</Series.Sequence>
+				<Series.Sequence durationInFrames={30}>
+					<Frame />
+				</Series.Sequence>
+			</Series>
+		</Sequence>
+	);
+	const render = (frame: number) =>
+		renderToStaticMarkup(
+			<WrapSequenceContext
+				compositionDurationInFrames={30}
+				currentFrame={frame}
+			>
+				{content}
+			</WrapSequenceContext>,
+		);
+	expect(render(19)).toContain('<span>28.5</span>');
+	expect(render(20)).toContain('<span>0</span>');
+	expect(render(24)).toContain('<span>12</span>');
+});
