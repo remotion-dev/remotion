@@ -42,11 +42,6 @@ export type InsetPaint = {
 	projected: boolean;
 };
 
-type InsetGroup = InsetPaint & {
-	hasLegacyMask: boolean;
-	hasBackgroundImage: boolean;
-};
-
 const copyTextStyle = (box: HTMLDivElement, style: CSSStyleDeclaration) => {
 	for (const property of [
 		'color',
@@ -82,7 +77,7 @@ const copyTextStyle = (box: HTMLDivElement, style: CSSStyleDeclaration) => {
 // Masking a flattened group loses the underlying color at overlapping edges.
 const readBoxes = (
 	element: Element,
-	group: InsetGroup,
+	group: InsetPaint,
 	root: boolean,
 ): HTMLDivElement[] | null => {
 	const children: HTMLDivElement[] = [];
@@ -98,6 +93,24 @@ const readBoxes = (
 		}
 
 		const maskImage = getMaskImageValue(paint);
+		// WebKit can change mask alpha inside an SVG clip. Only separate a
+		// single solid fill. Falling back for the entire group can lose native
+		// paint on other boxes, including gradients and double borders.
+		if (
+			maskImage &&
+			root &&
+			element.childNodes.length === 1 &&
+			!child.hasChildNodes() &&
+			isPlainBox(child, paint) &&
+			!hasAnyTransformCssValue(paint) &&
+			paint.translate === 'none' &&
+			paint.filter === 'none' &&
+			paint.mixBlendMode === 'normal' &&
+			isWebKit(navigator.userAgent) &&
+			!CSS.supports('mask-composite', paint.maskComposite)
+		)
+			return null;
+
 		if (
 			paint.display === 'contents' ||
 			child.scrollLeft !== 0 ||
@@ -252,16 +265,7 @@ const readBoxes = (
 			}
 		}
 
-		if (paint.backgroundImage !== 'none') group.hasBackgroundImage = true;
-		if (maskImage) {
-			if (
-				isWebKit(navigator.userAgent) &&
-				!CSS.supports('mask-composite', paint.maskComposite)
-			)
-				group.hasLegacyMask = true;
-			applyMaskComposite(box, getMaskComposite(paint));
-		}
-
+		if (maskImage) applyMaskComposite(box, getMaskComposite(paint));
 		children.push(box);
 	}
 
@@ -278,9 +282,7 @@ const readInsetPaint = (
 		(style.overflow !== 'visible' || style.perspective !== 'none')
 	)
 		return null;
-	const group: InsetGroup = {
-		hasLegacyMask: false,
-		hasBackgroundImage: false,
+	const group: InsetPaint = {
 		background: style.backgroundColor,
 		children: [],
 		fontSources: [],
@@ -288,10 +290,6 @@ const readInsetPaint = (
 	};
 	const children = readBoxes(element, group, true);
 	if (!children) return null;
-	// WebKit can change mask alpha inside a rounded SVG clip. Only
-	// separate the mask and clip if the entire subtree uses solid fills.
-	// The fallback can drop a gradient on a sibling or descendant.
-	if (group.hasLegacyMask && !group.hasBackgroundImage) return null;
 	group.children = children;
 	return group;
 };

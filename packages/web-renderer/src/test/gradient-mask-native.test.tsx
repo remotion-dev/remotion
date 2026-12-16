@@ -348,15 +348,20 @@ test('preserves mask box geometry on padded children inside inset clips', async 
 	expect((await countNativePixels(reference, actual)).mismatchedPixels).toBe(0);
 });
 
-test.for(['child', 'sibling'] as const)(
-	'keeps a conic background inside a rounded inset with a masked %s',
+test.for([
+	'masked conic',
+	'conic sibling',
+	'double border',
+	'double top border',
+] as const)(
+	'preserves %s inside a rounded inset with a legacy mask',
 	async (target, t) => {
 		if (!CSS.supports('-webkit-mask-composite', 'source-over')) {
 			t.skip();
 			return;
 		}
 
-		const sibling = target === 'sibling';
+		const sibling = target !== 'masked conic';
 		const fixture = {
 			component: () => (
 				<AbsoluteFill style={{clipPath: 'inset(2px round 4px)'}}>
@@ -380,14 +385,21 @@ test.for(['child', 'sibling'] as const)(
 							position: 'absolute',
 							inset: 8,
 							left: sibling ? 88 : 8,
-							background: 'conic-gradient(red 0deg 180deg, blue 180deg)',
+							...(target === 'double border'
+								? {border: '6px double red'}
+								: target === 'double top border'
+									? {borderTop: '6px double red'}
+									: {
+											background:
+												'conic-gradient(red 0deg 180deg, blue 180deg)',
+										}),
 							maskImage: sibling ? undefined : 'linear-gradient(black, black)',
 							WebkitMaskComposite: sibling ? undefined : 'source-over',
 						}}
 					/>
 				</AbsoluteFill>
 			),
-			id: 'inset-conic-mask',
+			id: 'inset-legacy-mask',
 			width: sibling ? 160 : 80,
 			height: 64,
 			fps: 30,
@@ -403,8 +415,12 @@ test.for(['child', 'sibling'] as const)(
 			})
 		).blob({format: 'png'});
 		const native = await captureNativeReference(fixture);
-		if (t.task.file.projectName === 'webkit') {
-			// WebKit dithers even opaque conic stops in the DOM. Compare the
+		if (
+			t.task.file.projectName === 'webkit' &&
+			target !== 'double top border'
+		) {
+			// WebKit dithers conic stops and antialiases double border corners
+			// differently in SVG even without a mask. Compare the
 			// footprint of painted pixels independently of color and opacity.
 			const coverage = async (blob: Blob) => {
 				const image = await createImageBitmap(blob);
@@ -425,9 +441,14 @@ test.for(['child', 'sibling'] as const)(
 			};
 
 			const painted = await coverage(actual);
-			expect(
-				painted.filter((v, i) => v && i % fixture.width >= fixture.width - 80),
-			).toHaveLength(64 * 48);
+			if (target !== 'double border') {
+				expect(
+					painted.filter(
+						(v, i) => v && i % fixture.width >= fixture.width - 80,
+					),
+				).toHaveLength(64 * 48);
+			}
+
 			expect(painted).toEqual(await coverage(native));
 			return;
 		}
