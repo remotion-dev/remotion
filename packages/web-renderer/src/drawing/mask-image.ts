@@ -20,7 +20,6 @@ type SingleMaskImageInfo =
 	| {type: 'svg-mask'; resource: SVGMaskElement | null};
 type MaskLayerStyle = Pick<
 	CSSStyleDeclaration,
-	| 'maskComposite'
 	| 'maskSize'
 	| 'maskPosition'
 	| 'maskRepeat'
@@ -34,6 +33,7 @@ export type MaskImageInfo =
 			type: 'layers';
 			layers: (SingleMaskImageInfo | null)[];
 			style: MaskLayerStyle;
+			composite: string;
 	  };
 
 export const getMaskImageValue = (
@@ -273,6 +273,31 @@ const parseSingleMaskImage = (
 	throw new Error(`Unsupported mask-image layer: ${maskImageValue}`);
 };
 
+export const getMaskComposite = (style: CSSStyleDeclaration) => {
+	if (CSS.supports('mask-composite', style.maskComposite))
+		return style.maskComposite;
+	// WebKit can leave empty entries in the standard list for legacy operators.
+	const legacy = style.getPropertyValue('-webkit-mask-composite');
+	if (CSS.supports('-webkit-mask-composite', legacy)) return legacy;
+	throw new Error(
+		`Unsupported mask-composite value: ${style.maskComposite}. Use add, subtract, intersect, or exclude.`,
+	);
+};
+
+export const applyMaskComposite = (target: HTMLElement, composite: string) => {
+	if (CSS.supports('mask-composite', composite)) {
+		target.style.maskComposite = composite;
+		return;
+	}
+
+	// Chromium serializes WebkitMaskComposite as an invalid unprefixed
+	// declaration. Keep the prefix in the SVG by writing this attribute last.
+	target.setAttribute(
+		'style',
+		target.style.cssText + '; -webkit-mask-composite: ' + composite + ';',
+	);
+};
+
 export const parseMaskImage = (
 	value: string,
 	computedStyle: CSSStyleDeclaration,
@@ -285,17 +310,11 @@ export const parseMaskImage = (
 			: parseSingleMaskImage(image, computedStyle, index, element),
 	);
 	if (layers.length === 1 && layers[0]?.type === 'url') return layers[0];
-	if (!CSS.supports('mask-composite', computedStyle.maskComposite)) {
-		throw new Error(
-			`Unsupported mask-composite value: ${computedStyle.maskComposite}. Use add, subtract, intersect, or exclude.`,
-		);
-	}
-
 	// Gradients and multiple layers are drawn by the browser's own CSS masking.
 	return {
 		type: 'layers',
+		composite: getMaskComposite(computedStyle),
 		style: {
-			maskComposite: computedStyle.maskComposite,
 			maskSize: computedStyle.maskSize,
 			maskPosition: computedStyle.maskPosition,
 			maskRepeat: computedStyle.maskRepeat,

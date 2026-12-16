@@ -225,3 +225,57 @@ test.for([1.5, 2.5])(
 		}
 	},
 );
+
+test('preserves mixed WebKit mask operators inside and outside an inset clip', async (t) => {
+	if (
+		!CSS.supports('-webkit-mask-composite', 'source-in, destination-out') ||
+		t.task.file.projectName === 'firefox'
+	) {
+		t.skip();
+		return;
+	}
+
+	const fixture = {
+		component: () => (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				{['none', 'inset(2px round 4px)'].map((clipPath, index) => (
+					<div
+						key={clipPath}
+						style={{
+							position: 'absolute',
+							left: index * 64,
+							width: 64,
+							height: 64,
+							clipPath,
+						}}
+					>
+						<AbsoluteFill
+							style={{
+								backgroundColor: 'red',
+								maskImage:
+									'linear-gradient(90deg, black 75%, transparent 75%), linear-gradient(black 50%, transparent 50%), linear-gradient(90deg, transparent 25%, black 25%)',
+								WebkitMaskComposite: 'source-in, destination-out',
+							}}
+						/>
+					</div>
+				))}
+			</AbsoluteFill>
+		),
+		id: 'mixed-legacy-mask',
+		width: 128,
+		height: 64,
+		fps: 30,
+		durationInFrames: 1,
+	};
+	const reference = await captureNativeReference(fixture);
+	const actual = await (
+		await renderStillOnWeb({
+			composition: fixture,
+			licenseKey: 'free-license',
+			inputProps: {},
+			frame: 0,
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	expect((await countNativePixels(reference, actual)).mismatchedPixels).toBe(0);
+});

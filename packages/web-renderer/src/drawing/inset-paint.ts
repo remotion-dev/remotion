@@ -1,6 +1,10 @@
 import {splitAtTopLevel} from './background-image-rect';
 import {hasAnyTransformCssValue} from './has-transform';
-import {getMaskImageValue} from './mask-image';
+import {
+	applyMaskComposite,
+	getMaskComposite,
+	getMaskImageValue,
+} from './mask-image';
 import {withScaffoldVisible} from './with-scaffold-visible';
 
 // Only replay self-contained CSS images. URL layers need the normal loader.
@@ -210,7 +214,6 @@ const readBoxes = (
 			maskOrigin: paint.maskOrigin,
 			maskClip: paint.maskClip,
 			maskMode: paint.maskMode,
-			maskComposite: paint.maskComposite,
 			filter: paint.filter,
 			mixBlendMode: paint.mixBlendMode,
 			opacity: paint.opacity,
@@ -242,6 +245,8 @@ const readBoxes = (
 			}
 		}
 
+		if (getMaskImageValue(paint))
+			applyMaskComposite(box, getMaskComposite(paint));
 		children.push(box);
 	}
 

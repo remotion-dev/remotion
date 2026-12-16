@@ -1,5 +1,5 @@
 import type {InternalState} from '../internal-state';
-import type {MaskImageInfo} from './mask-image';
+import {applyMaskComposite, type MaskImageInfo} from './mask-image';
 import {createNativeMaskSvg} from './native-mask-svg';
 import {getRasterImageDataUrl} from './raster-image-loader';
 import {appendMaskResources} from './svg-mask-resources';
@@ -58,5 +58,6 @@ export const createCssMask = async ({
 	Object.assign(target.style, maskImageInfo.style, {
 		maskImage: images.join(', '),
 	});
+	applyMaskComposite(target, maskImageInfo.composite);
 	return turnSvgIntoDrawable(svg, resources, null);
 };
