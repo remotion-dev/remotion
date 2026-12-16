@@ -49,18 +49,387 @@ The list follows the order of the JSX. A layer is followed by the layers nested 
 
 ## Rows of a timeline
 
-The SDK does not arrange layers in the rows of a timeline. Your application decides which layers share a row.
+The SDK does not arrange layers in the rows of a timeline. Computing rows stays in your application rather than in `@remotion/sdk` because editors organize the same layer tree differently: a flat indented layer list (like [`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter)), a multi-clip lane timeline, or Remotion Studio's layout where [`<Track>`](/docs/track) clips can expand keyframe rows and consecutive scenes share vertical child space.
 
-The code of a composition can say which layers belong in one row by wrapping them in a [`<Track>`](/docs/track), a component of Remotion:
+The SDK exposes the flat, ordered `controller.layers` snapshot with `sequence.timelineTrack`, `sequence.parent` and `depth`, while [`getEditorSequenceActions()`](/docs/sdk/get-editor-sequence-actions) and [`getEditorSequenceTimingLimits()`](/docs/sdk/get-editor-sequence-timing-limits) encode the track rules that every layout shares.
+
+### Terminology
+
+Three concepts in the SDK use the word "track":
+
+| Name                     | What it is                                                                                                                                                                                                                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `EditorLayer`            | One entry of [`controller.layers`](/docs/sdk/create-editor-controller#layers). It represents a mounted layer (a clip, a `<Track>`, a `<Series>`, a `<TransitionSeries>`, a transition or an overlay), not a row. SDK helper parameters and examples often name this entry `track`. |
+| [`<Track>`](/docs/track) | A Remotion component that groups non-overlapping clips onto one named row of a timeline.                                                                                                                                                                                  |
+| `sequence.timelineTrack` | A field on an `EditorLayer` that belongs to a `<Track>`, [`<Series>`](/docs/series) or [`<TransitionSeries>`](/docs/transitions/transitionseries). It carries the `id`, `name`, `role` and `seriesOffset`.                                                                |
+
+### Why use `<Track>`
+
+A composition without `<Track>` still works with the SDK. Every [`<Sequence>`](/docs/sequence), media component and component made with [`Interactive.create()`](/docs/interactive-create) appears in `controller.layers` with `sequence.timelineTrack` unset (`undefined`). An editor can show one row per layer, as [`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) does.
+
+Without `<Track>`, an editor loses:
+
+- Multiple clips on one row. Sequential scenes, cutaways, music segments or sound effects each occupy their own row instead of sharing one lane.
+- Persistent row names and grouping in JSX. With `<Track name="Music">`, row layout lives in the source code and stays consistent across reloads and between your editor and Remotion Studio.
+- Neighbour limits during drags and trims. [`getEditorSequenceTimingLimits()`](/docs/sdk/get-editor-sequence-timing-limits) returns timing ranges that exclude neighbouring clips in the same `<Track>` so your application can clamp drags and trims to the gap between them. Outside a `<Track>`, neighbours do not constrain those ranges.
+- Moving clips onto another row. [`reorderNodes()`](/docs/codemods/reorder-nodes) with `position: 'inside'` requires a `<Track>` as its destination. Without `<Track>`, layers can only be reordered `'before'` or `'after'` their JSX siblings.
+- Empty rows and shared track props. An empty `<Track name="Audio" />` stays in `controller.layers` as a drop target before any clips exist, and props such as `hidden`, `showInTimeline`, `from` and `playbackRate` apply to the entire track at once.
+
+### What `controller.layers` reports
+
+Given a `<Track>` with two clips:
 
 ```tsx title="src/Video.tsx"
-<Track name="Scenes">
-  <Video src="https://example.com/intro.mp4" durationInFrames={60} />
-  <Video src="https://example.com/outro.mp4" from={60} durationInFrames={90} />
-</Track>
+import {Video} from '@remotion/media';
+import {Track} from 'remotion';
+
+export const MyVideo = () => {
+  return (
+    <Track name="Scenes">
+      <Video src="https://example.com/intro.mp4" durationInFrames={60} />
+      <Video src="https://example.com/outro.mp4" from={60} durationInFrames={90} />
+    </Track>
+  );
+};
 ```
 
-Both videos are layers. Each one has `track.sequence.timelineTrack` set, with the `id` and the `name` of the `<Track>`. To show them in one row labeled "Scenes", group the layers by `timelineTrack.id`. A layer outside a `<Track>` has no `timelineTrack`.
+`controller.layers.getSnapshot()` contains three `EditorLayer` entries in JSX order: the `<Track>` itself, then each `<Video>`. All three share the same `sequence.timelineTrack.id` and `sequence.timelineTrack.name` (`"Scenes"`), distinguished by `sequence.timelineTrack.role`:
+
+| `timelineTrack.role` | Entry                                                                                                                                           |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `'track'`            | The container itself: `<Track>`, [`<Series>`](/docs/series) or [`<TransitionSeries>`](/docs/transitions/transitionseries).                      |
+| `'clip'`             | A direct child clip on the track: a `<Sequence>`, media component, interactive component, `<Series.Sequence>` or `<TransitionSeries.Sequence>`. |
+| `'transition'`       | A [`<TransitionSeries.Transition>`](/docs/transitions/transitionseries) with duration above `0`.                                                |
+| `'overlay'`          | A [`<TransitionSeries.Overlay>`](/docs/transitions/transitionseries).                                                                           |
+
+To distinguish the three container components, check `sequence.controls?.componentIdentity` on the `'track'` entry:
+
+- `'dev.remotion.remotion.Track'` for `<Track>`
+- `'dev.remotion.remotion.Series'` for `<Series>`
+- `'dev.remotion.transitions.TransitionSeries'` for `<TransitionSeries>`
+
+`sequence.timelineTrack.seriesOffset` is `null` for `<Track>` containers, `<Track>` clips, transitions and overlays. For a `<Series.Sequence>` or `<TransitionSeries.Sequence>`, it holds the numeric `offset` prop (`0` by default).
+
+### Turning layers into rows
+
+Because the `<Track>` container is itself an entry in `controller.layers`, grouping every layer with the same `timelineTrack.id` into bars would paint the container on top of its clips. Instead, separate `role: 'track'` containers from their `role: 'clip'`, `'transition'` and `'overlay'` items, and check ancestor containers before filtering:
+
+- If a `role: 'track'` ancestor has `showInTimeline: false`, skip both the track and its descendants. Setting `showInTimeline={false}` on `<Track>` hides its clips from the timeline as well.
+- If a `role: 'track'` container has `loopDisplay !== undefined` or `frozenFrame !== null`, its child clock repeats or freezes and cannot be drawn as one advancing row of clips. Show the container itself as a single row and omit its descendants.
+- Skip layers with `!sequence.showInTimeline` or `sequence.duration <= 0` (this also leaves `<Marker>` entries out of the rows).
+- Keep empty `<Track>` entries (`clips` is empty) so users can drop clips into them.
+
+```ts twoslash title="build-timeline-rows.ts"
+// @moduleResolution: bundler
+import type {EditorLayer} from '@remotion/sdk';
+
+export type TimelineRow =
+  | {
+      readonly kind: 'layer';
+      readonly layer: EditorLayer;
+      readonly depth: number;
+    }
+  | {
+      readonly kind: 'track';
+      readonly container: EditorLayer;
+      readonly clips: readonly EditorLayer[];
+      readonly transitions: readonly EditorLayer[];
+      readonly overlays: readonly EditorLayer[];
+      readonly depth: number;
+    };
+
+export const buildTimelineRows = (allLayers: readonly EditorLayer[]): TimelineRow[] => {
+  const byId = new Map<string, EditorLayer>();
+  for (const layer of allLayers) {
+    byId.set(layer.sequence.id, layer);
+  }
+
+  const visibleLayers: {readonly layer: EditorLayer; readonly depth: number}[] = [];
+
+  for (const layer of allLayers) {
+    if (!layer.sequence.showInTimeline || layer.sequence.duration <= 0) {
+      continue;
+    }
+
+    let hiddenByTrack = false;
+    let collapsedAncestors = 0;
+    let parentId = layer.sequence.parent;
+    while (parentId !== null) {
+      const ancestor = byId.get(parentId);
+      if (!ancestor) {
+        break;
+      }
+
+      const trackMeta = ancestor.sequence.timelineTrack;
+      if (trackMeta?.role === 'track') {
+        if (
+          !ancestor.sequence.showInTimeline ||
+          ancestor.sequence.loopDisplay !== undefined ||
+          ancestor.sequence.frozenFrame !== null
+        ) {
+          hiddenByTrack = true;
+          break;
+        }
+      } else if (trackMeta !== undefined && ancestor.sequence.showInTimeline) {
+        collapsedAncestors += 1;
+      }
+
+      parentId = ancestor.sequence.parent;
+    }
+
+    if (!hiddenByTrack) {
+      visibleLayers.push({
+        layer,
+        depth: Math.max(0, layer.depth - collapsedAncestors),
+      });
+    }
+  }
+
+  const clipsByTrackId = new Map<string, EditorLayer[]>();
+  const transitionsByTrackId = new Map<string, EditorLayer[]>();
+  const overlaysByTrackId = new Map<string, EditorLayer[]>();
+
+  for (const {layer} of visibleLayers) {
+    const trackMeta = layer.sequence.timelineTrack;
+    if (!trackMeta || trackMeta.role === 'track') {
+      continue;
+    }
+
+    const bucket =
+      trackMeta.role === 'clip'
+        ? clipsByTrackId
+        : trackMeta.role === 'transition'
+          ? transitionsByTrackId
+          : overlaysByTrackId;
+    const items = bucket.get(trackMeta.id) ?? [];
+    items.push(layer);
+    bucket.set(trackMeta.id, items);
+  }
+
+  const rows: TimelineRow[] = [];
+  for (const {layer, depth} of visibleLayers) {
+    const trackMeta = layer.sequence.timelineTrack;
+    if (!trackMeta) {
+      rows.push({kind: 'layer', layer, depth});
+      continue;
+    }
+
+    if (trackMeta.role === 'track') {
+      const isTransformed =
+        layer.sequence.loopDisplay !== undefined ||
+        layer.sequence.frozenFrame !== null;
+      if (isTransformed) {
+        rows.push({kind: 'layer', layer, depth});
+      } else {
+        rows.push({
+          kind: 'track',
+          container: layer,
+          clips: clipsByTrackId.get(trackMeta.id) ?? [],
+          transitions: transitionsByTrackId.get(trackMeta.id) ?? [],
+          overlays: overlaysByTrackId.get(trackMeta.id) ?? [],
+          depth,
+        });
+      }
+    }
+  }
+
+  return rows;
+};
+```
+
+In this structure:
+
+- A layer outside any `<Track>` (`timelineTrack` is `undefined`) becomes a `'layer'` row on its own.
+- A `<Track>`, `<Series>` or `<TransitionSeries>` becomes a `'track'` row labeled with `container.sequence.displayName`, drawing each entry of `clips` at its `sequence.from` and `sequence.duration`.
+- Direct clips, transitions and overlays do not produce separate top-level rows.
+
+#### Row order
+
+`buildTimelineRows()` preserves the order of `controller.layers`: JSX order, where an earlier sibling is painted behind a later sibling and nested layers appear right after their parent. This matches Remotion Studio and tree-based layer panels.
+
+To place foreground layers at the top of the timeline instead, reverse the top-level rows while keeping each row's nested children under it. Audio-only tracks can also be grouped below visual rows in your UI without changing the JSX.
+
+#### Overlapping clips
+
+Clips on the same `<Track>` must not overlap in time. [`getEditorSequenceTimingLimits()`](/docs/sdk/get-editor-sequence-timing-limits) returns timing ranges that exclude neighbouring clips in the same `<Track>` for your application to enforce during drags and trims, but source code edited by hand can still contain overlapping clips.
+
+We recommend treating overlapping clips in a `<Track>` as invalid in your UI. For rows whose `container.sequence.controls?.componentIdentity === 'dev.remotion.remotion.Track'`, sort the track's clips by `sequence.from` and check whether `previousEnd > current.sequence.from`, where each clip's end is clamped to the composition duration. For non-looping `'audio'` clips and for `'video'` clips that do not hold their last frame (that is, `controls?.componentIdentity !== 'dev.remotion.media.Video'`), cap the clip's duration at the media file's natural duration; `<Video>` from `@remotion/media` holds its last frame for its full `sequence.duration` and is not capped at its natural duration. Media clips (`sequence.type !== 'sequence'`) inside a visible `<Track>` still count toward overlaps even if hidden with `showInTimeline={false}`. Do not flag overlaps on `<Series>` or `<TransitionSeries>`, where transitions and negative offsets overlap intentionally.
+
+### Nested layers, `<Series>` and `<TransitionSeries>`
+
+#### Nested layers
+
+A visible clip (`role: 'clip'` with `showInTimeline: true`) stops propagating `timelineTrack` to its children. Any layer nested inside that clip therefore has `sequence.timelineTrack` set to `undefined`, `sequence.parent` set to the clip's `sequence.id`, and a higher `depth`.
+
+In `buildTimelineRows()`, those nested layers become `'layer'` rows directly below the track row, with `depth` reduced by the number of collapsed clip ancestors so they indent one level under the track. Your UI can render them indented under the row, collapse them behind a disclosure toggle, or hide them when scenes are edited as connected compositions.
+
+If a clip contains another `<Track>`, `<Series>` or `<TransitionSeries>`, that inner container creates a new `timelineTrack.id` and its own `'track'` row.
+
+#### `<Series>`
+
+[`<Series>`](/docs/series) renders as a `role: 'track'` container (`'dev.remotion.remotion.Series'`) and each `<Series.Sequence>` renders as a `role: 'clip'` entry with the same `timelineTrack.id` and a numeric `seriesOffset`.
+
+Because `<Series>` calculates each clip's start frame from its order and duration, [`getEditorSequenceActions()`](/docs/sdk/get-editor-sequence-actions) returns `canMove: false` for `<Series.Sequence>`. Reordering siblings with [`reorderNodes()`](/docs/codemods/reorder-nodes) (`position: 'before' | 'after'`) changes playback order and recomputes their start frames.
+
+#### `<TransitionSeries>`
+
+[`<TransitionSeries>`](/docs/transitions/transitionseries) renders as a `role: 'track'` container (`'dev.remotion.transitions.TransitionSeries'`). Its direct children share its `timelineTrack.id` across three roles:
+
+- `'clip'`: Each `<TransitionSeries.Sequence>`. Adjacent clips overlap during a transition.
+- `'transition'`: Each `<TransitionSeries.Transition>` with duration above `0`. Between two clips it spans the frames where they overlap; at the start or end of a `<TransitionSeries>` it acts as an entrance or exit animation on the single adjacent clip. Draw it on the same row over its frame range (`sequence.from` to `sequence.from + sequence.duration`); see [Transitions](/docs/sdk/transitions).
+- `'overlay'`: Each `<TransitionSeries.Overlay>`, spanning a cut across two scenes. Because overlays can overlap clips and each other, draw them in one or more auxiliary sub-rows below the main clip row, packing non-overlapping overlays onto the same sub-row.
+
+### Track actions vs layer actions
+
+For a `role: 'track'` container, [`getEditorSequenceActions()`](/docs/sdk/get-editor-sequence-actions) always returns `canMove: false`, `canTrimStart: false`, `canTrimEnd: false` and `canSplit: false`. Those gestures belong to individual clips and standalone layers. `canReorder`, `canDuplicate` and `canDelete` can be `true` when the container is [linked to its source code](/docs/sdk/source-mapping).
+
+Track-level edits target the container's node (`container.nodePathInfo.sequenceSubscriptionKey`) with [`@remotion/codemods`](/docs/codemods):
+
+| Action                            | Codemod                                                 | Target and notes                                                                                                                                          |
+| --------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Add a track                       | [`addElement()`](/docs/codemods/add-element)            | Insert `createElement({component: 'Track', importPath: 'remotion', props: {name}})` into the composition or next to a sibling.                            |
+| Add a clip to a track             | [`addElement()`](/docs/codemods/add-element)            | Use `target: {type: 'track', node, from, durationInFrames}` to wrap in a `<Sequence>`, or `target: {type: 'inside', node}`.                               |
+| Move a layer into a track         | [`reorderNodes()`](/docs/codemods/reorder-nodes)        | Use `position: 'inside'`, `target` set to the `<Track>` node, and `timings` for each moved node.                                                          |
+| Rename a track                    | [`updateNodeProps()`](/docs/codemods/update-node-props) | Update `name` on the track node after checking [`getNodeProps()`](/docs/codemods/get-node-props) for `status: 'static'`.                                  |
+| Hide a track                      | [`updateNodeProps()`](/docs/codemods/update-node-props) | Set `hidden: true` on the track node to hide all clips in the video while keeping the row visible in the timeline.                                        |
+| Reorder a track                   | [`reorderNodes()`](/docs/codemods/reorder-nodes)        | Use `position: 'before'` or `'after'` with a sibling checked by [`areEditorSequenceNodesJsxSiblings()`](/docs/sdk/are-editor-sequence-nodes-jsx-siblings). |
+| Wrap a layer in a track           | [`wrapNode()`](/docs/codemods/wrap-node)                | Wrap one layer in `createElement({component: 'Track', importPath: 'remotion', props: {name}})`.                                                           |
+| Delete a track and its clips      | [`deleteNodes()`](/docs/codemods/delete-nodes)          | Removes the `<Track>` element and everything inside it.                                                                                                   |
+| Remove a track and keep its clips | [`unwrapNode()`](/docs/codemods/unwrap-node)            | Removes only the `<Track>` wrapper; its children become siblings in the parent and track-level props are removed.                                         |
+
+#### Adding a track
+
+Insert an empty `<Track>` into the composition with [`addElement()`](/docs/codemods/add-element) and [`createElement()`](/docs/codemods/create-element), then apply the changes and queue remappings as in [Adding elements](/docs/sdk/adding-elements):
+
+```ts twoslash title="add-track.ts"
+// @moduleResolution: bundler
+import type {CodemodProject} from '@remotion/codemods';
+import type {EditorController} from '@remotion/sdk';
+declare const controller: EditorController;
+declare const getProject: () => CodemodProject;
+declare const commit: (project: CodemodProject) => Promise<void>;
+// ---cut---
+import {addElement, applyCodemodChanges, createElement} from '@remotion/codemods';
+
+export const addTrack = async (name: string) => {
+  const project = getProject();
+  const result = addElement({
+    project,
+    element: createElement({
+      component: 'Track',
+      importPath: 'remotion',
+      props: {name},
+    }),
+    target: {
+      type: 'composition',
+      compositionFile: 'src/Root.tsx',
+      compositionId: 'MyComposition',
+    },
+  });
+
+  controller.queueSequenceNodePathRemappings(result.nodePathRemappings);
+  await commit(applyCodemodChanges(project, result.changes));
+};
+```
+
+#### Moving a layer into a track
+
+To move a layer from outside a track or from another `<Track>` onto a destination `<Track>`, call [`reorderNodes()`](/docs/codemods/reorder-nodes) with `position: 'inside'`. The codemod wraps each moved element in a `<Sequence>` inside the destination `<Track>` using the supplied `timings`, which are expressed in the destination track's frame coordinates:
+
+```ts twoslash title="move-to-track.ts"
+// @moduleResolution: bundler
+import type {CodemodProject} from '@remotion/codemods';
+import type {EditorController, EditorLayer} from '@remotion/sdk';
+declare const controller: EditorController;
+declare const getProject: () => CodemodProject;
+declare const commit: (project: CodemodProject) => Promise<void>;
+// ---cut---
+import {applyCodemodChanges, reorderNodes} from '@remotion/codemods';
+
+export const moveLayerIntoTrack = async (
+  layer: EditorLayer,
+  targetTrack: EditorLayer,
+  targetFrom: number,
+) => {
+  if (!layer.nodePathInfo || !targetTrack.nodePathInfo) {
+    return;
+  }
+
+  const sourceKey = layer.nodePathInfo.sequenceSubscriptionKey;
+  const targetKey = targetTrack.nodePathInfo.sequenceSubscriptionKey;
+  const rate = targetTrack.sequence.sequencePlaybackRate;
+
+  const project = getProject();
+  const result = reorderNodes({
+    project,
+    nodes: [{filePath: sourceKey.absolutePath, nodePath: sourceKey.nodePath}],
+    target: {filePath: targetKey.absolutePath, nodePath: targetKey.nodePath},
+    position: 'inside',
+    timings: [
+      {
+        from:
+          (targetFrom - targetTrack.cascadedStart) * rate +
+          (targetTrack.sequence.trimBefore ?? 0),
+        durationInFrames: layer.sequence.duration * layer.keyframePlaybackRate,
+        playbackRate: layer.keyframePlaybackRate / rate,
+        trimBefore: Math.max(
+          0,
+          layer.localStart +
+            (layer.sequence.from - layer.cascadedStart) * layer.keyframePlaybackRate,
+        ),
+        name: layer.sequence.displayName,
+      },
+    ],
+  });
+
+  controller.queueSequenceNodePathRemappings(result.nodePathRemappings);
+  await commit(applyCodemodChanges(project, result.changes));
+};
+```
+
+`durationInFrames` is measured in the wrapper's child clock, so multiplying by `layer.keyframePlaybackRate` preserves the clip's duration when source and destination playback rates differ. `trimBefore` accounts for `layer.localStart` because `reorderNodes()` keeps the moved JSX element inside the new `<Sequence>` wrapper.
+
+Before allowing a drop into a track, check these preconditions (otherwise `reorderNodes()` throws or produces overlapping clips):
+
+- The destination is a `<Track>` (`targetTrack.sequence.controls?.componentIdentity === 'dev.remotion.remotion.Track'`), not a `<Series>` or `<TransitionSeries>`.
+- The destination has `nodePathInfo.numberOfSequencesWithThisNodePath === 1`, no `loopDisplay` and `frozenFrame === null`.
+- Each moved layer is in the same file and source scope as the destination, is not an ancestor of the destination, has `numberOfSequencesWithThisNodePath === 1`, no `loopDisplay` and `frozenFrame === null`.
+- Each moved layer is either outside a track (`timelineTrack === undefined`) or a regular `<Track>` clip (`timelineTrack.role === 'clip' && timelineTrack.seriesOffset === null`). Do not admit track containers, transitions, overlays, `<Series.Sequence>` or `<TransitionSeries.Sequence>`.
+- The dropped range (`[targetFrom, targetFrom + layer.sequence.duration]`) stays within the destination track's visible range and does not overlap existing clips on that track.
+
+#### Renaming, unwrapping and deleting a track
+
+Rename a track by updating the `name` prop of its container node with [`updateNodeProps()`](/docs/codemods/update-node-props):
+
+```ts twoslash title="rename-track.ts"
+// @moduleResolution: bundler
+import type {CodemodProject} from '@remotion/codemods';
+import type {EditorController, EditorLayer} from '@remotion/sdk';
+declare const controller: EditorController;
+declare const getProject: () => CodemodProject;
+declare const commit: (project: CodemodProject) => Promise<void>;
+// ---cut---
+import {applyCodemodChanges, updateNodeProps} from '@remotion/codemods';
+
+export const renameTrack = async (trackContainer: EditorLayer, name: string) => {
+  if (!trackContainer.nodePathInfo) {
+    return;
+  }
+
+  const project = getProject();
+  const {absolutePath, nodePath} = trackContainer.nodePathInfo.sequenceSubscriptionKey;
+  const result = updateNodeProps({
+    project,
+    node: {filePath: absolutePath, nodePath},
+    props: {name},
+  });
+
+  controller.queueSequenceNodePathRemappings(result.nodePathRemappings);
+  await commit(applyCodemodChanges(project, result.changes));
+};
+```
+
+Deleting a track with [`deleteNodes()`](/docs/codemods/delete-nodes) removes the `<Track>` element and all of its clips. To remove only the `<Track>` wrapper and keep its clips as siblings in the parent, call [`unwrapNode()`](/docs/codemods/unwrap-node) instead.
 
 ## Identifying a layer
 
@@ -129,6 +498,9 @@ Moving a layer in time is not a reorder. It changes the `from` prop, see [Turnin
 ## See also
 
 - [`controller.layers`](/docs/sdk/create-editor-controller#layers)
+- [`<Track>`](/docs/track)
 - [Source mapping](/docs/sdk/source-mapping)
 - [Selection and pointer events](/docs/sdk/pointer-events-and-selection)
 - [Turning changes into code](/docs/sdk/applying-changes)
+- [`reorderNodes()`](/docs/codemods/reorder-nodes)
+- [`unwrapNode()`](/docs/codemods/unwrap-node)
