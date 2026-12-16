@@ -235,6 +235,37 @@ export const portraitCanvasFit = {
 	component: PortraitGrid,
 } as const;
 
+const HalfPixelGrid = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: 'black'}}>
+			{(['contain', 'cover', 'fill'] as const).map((fit, i) => (
+				<Canvas
+					key={fit}
+					alpha={frame === 1 ? 0.5 : 1}
+					style={{
+						position: 'absolute',
+						objectFit: fit,
+						left: 9 + 96 * i,
+						top: 11,
+						width: 82,
+						height: 82,
+					}}
+				/>
+			))}
+		</AbsoluteFill>
+	);
+};
+
+export const halfPixelCanvasFit = {
+	...portraitCanvasFit,
+	component: HalfPixelGrid,
+	id: 'half-pixel-canvas-fit',
+	width: 288,
+	height: 104,
+	durationInFrames: 2,
+} as const;
+
 const LayeredCanvasGrid = () => {
 	const offset = useCurrentFrame() ? 0 : 10;
 	return (
@@ -271,35 +302,4 @@ export const layeredCanvasFit = {
 	width: 200,
 	height: 230,
 	component: LayeredCanvasGrid,
-} as const;
-
-const HalfPixelGrid = () => {
-	const frame = useCurrentFrame();
-	return (
-		<AbsoluteFill style={{backgroundColor: 'black'}}>
-			{(['contain', 'cover', 'fill'] as const).map((fit, i) => (
-				<Canvas
-					key={fit}
-					alpha={frame === 1 ? 0.5 : 1}
-					style={{
-						position: 'absolute',
-						objectFit: fit,
-						left: 9 + 96 * i,
-						top: 11,
-						width: 82,
-						height: 82,
-					}}
-				/>
-			))}
-		</AbsoluteFill>
-	);
-};
-
-export const halfPixelCanvasFit = {
-	...portraitCanvasFit,
-	component: HalfPixelGrid,
-	id: 'half-pixel-canvas-fit',
-	width: 288,
-	height: 104,
-	durationInFrames: 2,
 } as const;
