@@ -1281,6 +1281,18 @@ const sidebars: SidebarsConfig = {
 		},
 		{
 			type: 'category',
+			label: 'Transitions',
+			link: {type: 'doc', id: 'transitioning'},
+			items: [
+				{type: 'link', label: 'List of transitions', href: '/transitions'},
+				'transitions/audio-transitions',
+				'transitions/presentations/custom',
+				'transitions/presentations/custom-html-in-canvas',
+				'transitions/timings/custom',
+			],
+		},
+		{
+			type: 'category',
 			label: 'Elements',
 			link: {
 				type: 'doc',
@@ -1307,18 +1319,6 @@ const sidebars: SidebarsConfig = {
 		},
 		'assets',
 		'fonts',
-		{
-			type: 'category',
-			label: 'Transitions',
-			link: {type: 'doc', id: 'transitioning'},
-			items: [
-				{type: 'link', label: 'List of transitions', href: '/transitions'},
-				'transitions/audio-transitions',
-				'transitions/presentations/custom',
-				'transitions/presentations/custom-html-in-canvas',
-				'transitions/timings/custom',
-			],
-		},
 		'motion-blur/index',
 		'color-correction',
 		'html-in-canvas',
