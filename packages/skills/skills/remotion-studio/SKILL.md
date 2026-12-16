@@ -1,6 +1,6 @@
 ---
 name: remotion-studio
-description: Preview a Remotion video, add timeline markers and resolve Studio comments
+description: Preview a Remotion video
 version: 4.0.550
 ---
 
