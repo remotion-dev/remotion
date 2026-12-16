@@ -1232,6 +1232,7 @@ const sidebars: SidebarsConfig = {
 				'components',
 				'timing',
 				'animating-properties',
+				'layers',
 				'composing',
 				'studio/interactivity',
 				'studio/interactivity-best-practices',
@@ -1355,7 +1356,6 @@ const sidebars: SidebarsConfig = {
 			type: 'category',
 			label: 'Visual techniques',
 			items: [
-				'layers',
 				'video-matting-guide',
 				'transforms',
 				'shaders',
