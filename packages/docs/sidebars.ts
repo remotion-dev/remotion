@@ -1209,10 +1209,7 @@ const sidebars: SidebarsConfig = {
 				type: 'doc',
 				id: 'agents/index',
 			},
-			items: [
-				{type: 'link', label: 'Chatbot', href: '/ai'},
-				'agents/skills-over-mcp',
-			],
+			items: ['agents/skills-over-mcp'],
 		},
 		{
 			type: 'html',
