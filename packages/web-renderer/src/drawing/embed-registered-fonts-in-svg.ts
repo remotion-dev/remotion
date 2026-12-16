@@ -139,12 +139,9 @@ const descriptorsMatch = (
 	});
 };
 
-const unicodeRangeSupportsText = (
-	unicodeRange: string | null,
-	text: string,
-): boolean => {
+const getUnicodeMatcher = (unicodeRange: string | null) => {
 	if (unicodeRange === null) {
-		return true;
+		return () => true;
 	}
 
 	const ranges = unicodeRange.split(',').map((range) => {
@@ -160,16 +157,16 @@ const unicodeRangeSupportsText = (
 	});
 
 	if (ranges.some((range) => range === null)) {
-		return true;
+		return () => true;
 	}
 
-	return Array.from(text).some((character) => {
+	return (character: string) => {
 		const codePoint = character.codePointAt(0)!;
 		return ranges.some(
 			(range) =>
 				range !== null && codePoint >= range.from && codePoint <= range.to,
 		);
-	});
+	};
 };
 
 const mimeTypes = {
@@ -460,24 +457,24 @@ export const getEmbeddedFontStyleForSvg = (
 			const matchingFonts = familyFonts.filter((font) =>
 				descriptorsMatch(font, computedStyle),
 			);
-			// A family can mix registered faces with document-only FontFaces.
-			// Let canvas resolve synthesis and fallback if the requested face
-			// or its character subset is unavailable to the SVG.
-			if (
-				onMissingFont &&
-				!matchingFonts.some((font) =>
-					unicodeRangeSupportsText(font.unicodeRange, text),
-				)
-			)
-				onMissingFont();
-			const candidateFonts =
-				matchingFonts.length === 0 ? familyFonts : matchingFonts;
-
-			for (const font of candidateFonts) {
-				if (unicodeRangeSupportsText(font.unicodeRange, text)) {
-					usedFonts.set(font.key, font);
+			// A single run may span several subsets of the same face. Keep
+			// selecting every overlapping rule, even after covering the run.
+			const characters = Array.from(text);
+			const missing = onMissingFont ? new Set(characters) : null;
+			for (const font of matchingFonts.length === 0
+				? familyFonts
+				: matchingFonts) {
+				const matches = getUnicodeMatcher(font.unicodeRange);
+				if (!characters.some(matches)) continue;
+				usedFonts.set(font.key, font);
+				if (missing && matchingFonts.length > 0) {
+					for (const character of missing) {
+						if (matches(character)) missing.delete(character);
+					}
 				}
 			}
+
+			if (missing?.size) onMissingFont?.();
 		}
 	};
 
@@ -556,7 +553,12 @@ export const getEmbeddedFontStyleForSvg = (
 
 	// Later @font-face rules take precedence, so keep the source order.
 	const sortedFonts = fonts!.filter((font) => usedFonts.has(font.key));
-	const cacheKey = sortedFonts.map((font) => font.key).join(',');
+	// Only horizontal text can fall back to live canvas glyphs. SVG and
+	// vertical text still use the successfully embedded subset.
+	const requireAll = onMissingFont !== null;
+	const cacheKey =
+		(requireAll ? 'complete:' : '') +
+		sortedFonts.map((font) => font.key).join(',');
 	const cached = styleByFontFaceSet.get(cacheKey);
 	if (cached) {
 		return cached;
@@ -565,7 +567,7 @@ export const getEmbeddedFontStyleForSvg = (
 	const embeddedStyle = {
 		cacheKey,
 		css: Promise.all(sortedFonts.map(getFontFaceRule)).then((rules) =>
-			rules.join(''),
+			requireAll && rules.includes('') ? '' : rules.join(''),
 		),
 	};
 	styleByFontFaceSet.set(cacheKey, embeddedStyle);

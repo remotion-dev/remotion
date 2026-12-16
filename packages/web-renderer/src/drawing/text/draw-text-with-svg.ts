@@ -386,9 +386,15 @@ export const drawTextWithSvg = async ({
 	// Avoid silently substituting another font in the isolated SVG.
 	let missingFont = false;
 	const fonts = withScaffoldVisible(block, () =>
-		getEmbeddedFontStyleForSvg(svg, [block], () => {
-			missingFont = true;
-		}),
+		getEmbeddedFontStyleForSvg(
+			svg,
+			[block],
+			horizontal
+				? () => {
+						missingFont = true;
+					}
+				: null,
+		),
 	);
 
 	if (horizontal && missingFont) return false;
