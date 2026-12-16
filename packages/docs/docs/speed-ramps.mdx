@@ -97,7 +97,9 @@ At composition frame 30, the counter shows `0.0`. One frame later it shows `0.5`
 
 With `loop` enabled, `loopBehavior="repeat"` restarts the callback at frame 0 on each pass. Use `loopBehavior="extend"` to keep changing speed across passes. The source repeats in both cases.
 
-On [`<Video>`](/docs/media/video) and [`<Audio>`](/docs/media/audio), the speed, pitch and volume callbacks share the same frame. A source trim changes which part plays and leaves the first callback frame at 0.
+On [`<Video>`](/docs/media/video) and [`<Audio>`](/docs/media/audio), speed, pitch and volume follow the same local clock. A source trim changes which part plays and leaves the first callback frame at 0.
+
+A loop can restart between two output frames. If the next output frame lands at local frame `0.5`, the pitch and volume callbacks receive `0.5`. The speed returned at local frame `0` stays in effect until frame `1`. Use `preservePitch` to compensate for that speed automatically.
 
 ## Change pitch independently
 

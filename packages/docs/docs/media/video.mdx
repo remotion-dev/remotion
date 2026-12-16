@@ -512,7 +512,7 @@ Accepts a number between `0.01` and `2`, where `1` represents the original pitch
 
 A `toneFrequency` of 0.5 would lower the pitch by half, and a `toneFrequency` of `1.5` would increase the pitch by 50%.
 
-From v4.0.551, you can [animate pitch](/docs/speed-ramps#change-pitch-independently) by passing `(f) => number`. Each return value must be between `0.01` and `2`. The callback uses the same local frame as `playbackRate`. Keep numeric values constant.
+From v4.0.551, you can [animate pitch](/docs/speed-ramps#change-pitch-independently) by passing `(f) => number`. Each return value must be between `0.01` and `2`. Like `volume`, the callback can receive a [fractional local frame](/docs/speed-ramps#loop-a-ramp). Keep numeric values constant.
 
 Works during preview and server-side rendering. [Client-side rendering](/docs/client-side-rendering/) is supported from v4.0.523.
 

@@ -406,6 +406,38 @@ test.each([
 	},
 );
 
+test('preservePitch cancels the speed in effect across fractional loop resets', async () => {
+	const speed = (frame: number) => 1 + frame / 4;
+	const count = 16000;
+	// The five source frames end between local frames 3 and 4. Pitch can
+	// receive a fractional frame, while speed holds for the whole interval.
+	const render = (preservePitch: boolean) =>
+		getScheduledAudio(
+			({src}) => (
+				<Sequence playbackRate={2}>
+					<Audio
+						src={src}
+						loop
+						trimAfter={5}
+						playbackRate={speed}
+						preservePitch={preservePitch}
+						toneFrequency={
+							preservePitch ? 1 : (f) => 1 / (2 * speed(Math.floor(f)))
+						}
+					/>
+				</Sequence>
+			),
+			count,
+		);
+	const preserved = await render(true);
+	const reciprocal = await render(false);
+	const audio = preserved.samples.subarray(0, count);
+	expect(audio.some((sample) => Math.abs(sample) > 0.2)).toBe(true);
+	expect(audio.findIndex((sample, i) => sample !== reciprocal.samples[i])).toBe(
+		-1,
+	);
+});
+
 test('a looping Audio resets its speed inside a queued frame and continues decoding', async () => {
 	const {samples, sampleRate} = await getScheduledAudio(
 		({src}) => (
