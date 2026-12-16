@@ -150,14 +150,14 @@ An array with one entry for each of the [`layers`](#layers) that were passed, in
 
 The codes are not meant to be shown to users, the application writes the text. Their type is exported as `EditorLayerMoveReason`, for example to write a text for every code in a `Record<EditorLayerMoveReason, string>`.
 
-| Code                    | The layer cannot be moved because                                                                                                                                                          |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `not-linked-to-source`  | It is not [linked to its source code](/docs/sdk/source-mapping), or its `sequence.controls` is `null`.                                                                                     |
-| `no-translate-prop`     | Its component has no `style.translate` field in its [schema](/docs/interactivity-schema), or not with the current values of its props, for example a `<Sequence>` with `layout="none"`.    |
-| `status-unknown`        | `getSequencePropStatuses()` returned `null` or no status for the position.                                                                                                                 |
-| `computed`              | The position is computed in the source code, for example by a function call or from a variable.                                                                                            |
-| `unsupported-keyframes` | The position is animated with another function than [`interpolate()`](/docs/interpolate).                                                                                                   |
-| `not-in-pixels`         | The position is not written in pixels, for example `'50% 0px'`.                                                                                                                            |
+| Code                    | The layer cannot be moved because                                                                                                                                                       |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `not-linked-to-source`  | It is not [linked to its source code](/docs/sdk/source-mapping), or its `sequence.controls` is `null`.                                                                                  |
+| `no-translate-prop`     | Its component has no `style.translate` field in its [schema](/docs/interactivity-schema), or not with the current values of its props, for example a `<Sequence>` with `layout="none"`. |
+| `status-unknown`        | `getSequencePropStatuses()` returned `null` or no status for the position.                                                                                                              |
+| `computed`              | The position is computed in the source code, for example by a function call or from a variable.                                                                                         |
+| `unsupported-keyframes` | The position is animated with another function than [`interpolate()`](/docs/interpolate).                                                                                               |
+| `not-in-pixels`         | The position is not written in pixels, for example `'50% 0px'`.                                                                                                                         |
 
 If several reasons apply, the first one in the order of this table is returned.
 
