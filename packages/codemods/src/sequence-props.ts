@@ -937,11 +937,26 @@ export const getDefaultFrameDisplayOffsetAdjustment = ({
 					name: 'loop',
 					defaultValue: false,
 				});
-				if (loop === null) {
+				const {attributes} = currentNode.openingElement;
+				if (
+					loop === null ||
+					attributes.some((attr) => attr.type === 'JSXSpreadAttribute')
+				) {
 					return null;
 				}
 
-				if (loop) {
+				// A ramp has no single adjustment for an outer frame hook. Keep
+				// literal child props editable without treating unknown offsets as ramps.
+				const ramp = attributes.some(
+					(attr) =>
+						attr.type === 'JSXAttribute' &&
+						attr.name.type === 'JSXIdentifier' &&
+						attr.name.name === 'playbackRate' &&
+						attr.value?.type === 'JSXExpressionContainer' &&
+						(attr.value.expression.type === 'ArrowFunctionExpression' ||
+							attr.value.expression.type === 'FunctionExpression'),
+				);
+				if (loop || ramp) {
 					return {
 						adjustment: 0,
 						playbackRateAdjustment: 1,

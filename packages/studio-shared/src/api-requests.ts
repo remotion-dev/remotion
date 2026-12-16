@@ -858,19 +858,14 @@ export type MoveSequenceKeyframe = {
 	schema: InteractivitySchema;
 };
 
-export type AddSequenceKeyframeRequest = {
+export type AddSequenceKeyframe = {
 	fileName: string;
 	nodePath: SequencePropsSubscriptionKey;
 	key: string;
 	frame: number;
 	value: string;
 	schema: InteractivitySchema;
-	clientId: string;
 };
-
-export type AddSequenceKeyframeResponse = SaveSequencePropsResponse;
-
-export type AddSequenceKeyframe = Omit<AddSequenceKeyframeRequest, 'clientId'>;
 
 export type DeleteEffectKeyframe = {
 	fileName: string;
@@ -988,38 +983,22 @@ export type KeyframeSettings =
 			easing: KeyframeEasing;
 	  };
 
-export type UpdateSequenceKeyframeSettingsRequest = {
+export type BatchUpdateSequenceKeyframeSettings = {
 	fileName: string;
 	nodePath: SequencePropsSubscriptionKey;
 	key: string;
 	settings: KeyframeSettings;
 	schema: InteractivitySchema;
-	clientId: string;
 };
 
-export type UpdateSequenceKeyframeSettingsResponse = SaveSequencePropsResponse;
-
-export type UpdateEffectKeyframeSettingsRequest = {
+export type BatchUpdateEffectKeyframeSettings = {
 	fileName: string;
 	sequenceNodePath: SequencePropsSubscriptionKey;
 	effectIndex: number;
 	key: string;
 	settings: KeyframeSettings;
 	schema: InteractivitySchema;
-	clientId: string;
 };
-
-export type UpdateEffectKeyframeSettingsResponse = SaveEffectPropsResponse;
-
-export type BatchUpdateSequenceKeyframeSettings = Omit<
-	UpdateSequenceKeyframeSettingsRequest,
-	'clientId'
->;
-
-export type BatchUpdateEffectKeyframeSettings = Omit<
-	UpdateEffectKeyframeSettingsRequest,
-	'clientId'
->;
 
 export type BatchUpdateKeyframeSettingsRequest = {
 	sequenceKeyframes: BatchUpdateSequenceKeyframeSettings[];
@@ -1029,6 +1008,7 @@ export type BatchUpdateKeyframeSettingsRequest = {
 
 export type BatchUpdateKeyframeSettingsResponse = {
 	success: true;
+	results: KeyframeMutationResult[];
 };
 
 type BaseDeleteEffectRequestItem = {
@@ -1885,10 +1865,6 @@ export const studioOperations = {
 		MoveKeyframesRequest,
 		MoveKeyframesResponse
 	>('edit'),
-	'/api/add-sequence-keyframe': new StudioOperation<
-		AddSequenceKeyframeRequest,
-		AddSequenceKeyframeResponse
-	>('edit'),
 	'/api/add-effect-keyframe': new StudioOperation<
 		AddEffectKeyframeRequest,
 		AddEffectKeyframeResponse
@@ -1896,14 +1872,6 @@ export const studioOperations = {
 	'/api/add-keyframes': new StudioOperation<
 		AddKeyframesRequest,
 		AddKeyframesResponse
-	>('edit'),
-	'/api/update-sequence-keyframe-settings': new StudioOperation<
-		UpdateSequenceKeyframeSettingsRequest,
-		UpdateSequenceKeyframeSettingsResponse
-	>('edit'),
-	'/api/update-effect-keyframe-settings': new StudioOperation<
-		UpdateEffectKeyframeSettingsRequest,
-		UpdateEffectKeyframeSettingsResponse
 	>('edit'),
 	'/api/batch-update-keyframe-settings': new StudioOperation<
 		BatchUpdateKeyframeSettingsRequest,

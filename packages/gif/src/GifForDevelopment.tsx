@@ -24,7 +24,7 @@ export const GifForDevelopment = forwardRef<
 			height,
 			onError,
 			loopBehavior = 'loop',
-			playbackRate = 1,
+
 			onLoad,
 			fit = 'fill',
 			requestInit,
@@ -121,7 +121,6 @@ export const GifForDevelopment = forwardRef<
 		const index = useCurrentGifIndex({
 			delays: state.delays,
 			loopBehavior,
-			playbackRate,
 		});
 
 		if (index === -1) {

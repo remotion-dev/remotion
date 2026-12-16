@@ -2,6 +2,11 @@ import type {WrappedCanvas} from 'mediabunny';
 import {expect, test} from 'vitest';
 import {createVideoIterator} from '../video/video-preview-iterator';
 
+const noPrefetch = {
+	prefetch: () => {},
+	stopPrefetch: () => null,
+};
+
 const makeFrame = ({
 	timestamp,
 	duration,
@@ -28,6 +33,7 @@ test('preview iterator uses next frame timestamp instead of reported duration', 
 			let index = 0;
 
 			return {
+				...noPrefetch,
 				closeIterator: () => Promise.resolve(),
 				next: () => {
 					const frame = frames[index++] ?? null;
@@ -68,6 +74,7 @@ test('preview iterator does not trust reported duration without a next timestamp
 	const iterator = await createVideoIterator(0, {
 		makeIteratorOrUsePrewarmed: () => {
 			return {
+				...noPrefetch,
 				closeIterator: () => Promise.resolve(),
 				next: () => {
 					const frame = frames[index++];
@@ -115,6 +122,7 @@ test('preview iterator waits through high-FPS frames for a sequential timeline s
 	const iterator = await createVideoIterator(0, {
 		makeIteratorOrUsePrewarmed: () => {
 			return {
+				...noPrefetch,
 				closeIterator: () => Promise.resolve(),
 				next: () => {
 					const frame = makeFrame({
@@ -172,6 +180,7 @@ test('preview iterator supports frames longer than one timeline step', async () 
 	const iterator = await createVideoIterator(0, {
 		makeIteratorOrUsePrewarmed: () => {
 			return {
+				...noPrefetch,
 				closeIterator: () => Promise.resolve(),
 				next: () => {
 					const frame = frames[index++] ?? null;
@@ -218,6 +227,7 @@ test('preview iterator stops decoding when a seek is superseded', async () => {
 	const iterator = await createVideoIterator(0, {
 		makeIteratorOrUsePrewarmed: () => {
 			return {
+				...noPrefetch,
 				closeIterator: () => Promise.resolve(),
 				next: () => {
 					const frame = makeFrame({
@@ -270,6 +280,7 @@ test('preview iterator closes the underlying iterator if the first frame fails',
 	await expect(
 		createVideoIterator(0, {
 			makeIteratorOrUsePrewarmed: () => ({
+				...noPrefetch,
 				closeIterator: () => {
 					closed++;
 					return Promise.reject(failure);

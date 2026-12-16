@@ -40,18 +40,6 @@ type SplitPropStatuses = Partial<
 	>
 >;
 
-export const getSequenceSourceSplitFrame = ({
-	timelineFrame,
-	keyframeDisplayOffset,
-	keyframePlaybackRate,
-}: {
-	readonly timelineFrame: number;
-	readonly keyframeDisplayOffset: EditorLayer['keyframeDisplayOffset'];
-	readonly keyframePlaybackRate: EditorLayer['keyframePlaybackRate'];
-}): number => {
-	return (timelineFrame - keyframeDisplayOffset) * keyframePlaybackRate;
-};
-
 export const getTimelineSequenceSplitEligibility = ({
 	selection,
 	sequence,
@@ -235,10 +223,9 @@ const prepareSelectedSplits = (
 		if (eligibility.canSplit && track) {
 			eligible.push({
 				nodePathInfo: eligibility.nodePathInfo,
-				splitFrame: getSequenceSourceSplitFrame({
-					timelineFrame: splitFrame,
-					keyframeDisplayOffset: track.keyframeDisplayOffset,
-					keyframePlaybackRate: track.keyframePlaybackRate,
+				splitFrame: EditorInternals.getTimelineParentFrame({
+					track,
+					frame: splitFrame,
 				}),
 				expectedDuration: splitFrame - track.sequence.from,
 			});

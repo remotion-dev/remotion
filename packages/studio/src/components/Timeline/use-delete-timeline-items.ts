@@ -19,6 +19,7 @@ import {
 } from './TimelineSelection';
 import {
 	getEasingSelections,
+	getSelectedEasingUpdates,
 	updateSelectedTimelineEasings,
 } from './update-selected-easing';
 
@@ -32,7 +33,10 @@ export const useDeleteTimelineItems = () => {
 	const propStatusesRef = useContext(
 		Internals.VisualModePropStatusesRefContext,
 	);
-	const {setPropStatuses} = useContext(Internals.VisualModeSettersContext);
+	const setters = useContext(Internals.VisualModeSettersContext);
+	const {getSnapshot} = useContext(
+		Internals.VisualModePropStatusesSubscriptionContext,
+	);
 	const deleteKeyframes = useDeleteKeyframes({notifyOnError: true});
 	const removeGuide = useRemoveGuide();
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();
@@ -123,10 +127,13 @@ export const useDeleteTimelineItems = () => {
 			const easingSelections = getEasingSelections(selectedItems);
 			if (easingSelections.length === selectedItems.length) {
 				const resetEasingPromise = updateSelectedTimelineEasings({
-					selections: easingSelections,
-					tracks,
-					propStatuses,
-					setPropStatuses,
+					updates: getSelectedEasingUpdates({
+						selections: easingSelections,
+						tracks,
+						propStatuses,
+					}),
+					setters,
+					getSnapshot,
 					clientId,
 					easing: LINEAR_KEYFRAME_EASING,
 				});
@@ -141,7 +148,7 @@ export const useDeleteTimelineItems = () => {
 				selections: selectedItems,
 				tracks,
 				propStatuses,
-				setPropStatuses,
+				setPropStatuses: setters.setPropStatuses,
 				clientId,
 			});
 
@@ -159,7 +166,8 @@ export const useDeleteTimelineItems = () => {
 			propStatusesRef,
 			sequencesRef,
 			removeGuide,
-			setPropStatuses,
+			setters,
+			getSnapshot,
 		],
 	);
 };

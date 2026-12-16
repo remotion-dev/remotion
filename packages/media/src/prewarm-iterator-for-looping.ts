@@ -45,6 +45,10 @@ export const makePrewarmedVideoIteratorCache = (
 
 	return {
 		prewarmIteratorForLooping,
+		hasPrewarmed: (time: number) =>
+			prewarmedVideoIterators.has(
+				snapToTrackTimeResolution(time, timeResolution),
+			),
 		makeIteratorOrUsePrewarmed,
 		clear,
 		destroy: () => {

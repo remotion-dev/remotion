@@ -6,6 +6,12 @@ The official [Remotion](https://www.remotion.dev/) Agent Plugin.
 - **Make videos interactively**: Edit and animate like in a regular video editor.
 - **Make videos programmatically**: Leverage web technology and own your video as code.
 
+## What changes in your project
+
+When you ask Claude to create or edit a video, it can write React components, media assets and configuration files in your project. Creating a project installs dependencies and can initialize a Git repository. Adding components or upgrading packages can also change `package.json` and the lockfile.
+
+Claude asks before registering an Element library in `remotion.config.ts`. Package upgrades leave your installed agent skills alone. This plugin does not install other plugins, marketplaces, skills or hooks.
+
 ## Video Automation
 
 - **Design systems**: Create a library of animated assets for your organization.
