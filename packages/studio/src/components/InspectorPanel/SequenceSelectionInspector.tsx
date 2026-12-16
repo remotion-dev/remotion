@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo} from 'react';
 import {Internals} from 'remotion';
 import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
@@ -35,7 +36,6 @@ import {
 import {useIsSplittingSequence} from '../Timeline/pending-sequence-splits';
 import {
 	canSplitTimelineSequences,
-	getSequenceSourceSplitFrame,
 	getTimelineSequenceSplitEligibility,
 	splitTimelineSequenceFromSource,
 } from '../Timeline/split-selected-timeline-item';
@@ -104,7 +104,7 @@ const SplitSequenceQuickAction: React.FC<{
 		splitTimelineSequenceFromSource({
 			nodePathInfo: eligibility.nodePathInfo,
 			expectedDuration: timelinePosition - track.sequence.from,
-			splitFrame: getSequenceSourceSplitFrame({
+			splitFrame: EditorInternals.getSequenceSourceSplitFrame({
 				timelineFrame: timelinePosition,
 				keyframeDisplayOffset: track.keyframeDisplayOffset,
 				keyframePlaybackRate: track.keyframePlaybackRate,

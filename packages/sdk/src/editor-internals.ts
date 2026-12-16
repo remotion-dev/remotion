@@ -60,6 +60,7 @@ export {getParentSequencePlaybackRate} from './get-sequence-visible-range';
 export type {TimelineLoopDisplay} from './get-timeline-sequence-sort-key';
 export {
 	getEditorSequenceSplitEligibility,
+	getSequenceSourceSplitFrame,
 	isCascadingSequence,
 	isSeriesSequence,
 	isTimelineSequenceDurationDraggable,

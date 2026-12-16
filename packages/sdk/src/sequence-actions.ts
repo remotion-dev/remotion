@@ -1,6 +1,9 @@
 import {hasSequenceTimingTraits} from '@remotion/studio-shared';
 import type {CanUpdateSequencePropSource, TSequence} from 'remotion';
-import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
+import type {
+	EditorLayer,
+	SequenceNodePathInfo,
+} from './get-timeline-sequence-sort-key';
 
 export type EditorSequenceActions = {
 	readonly canMove: boolean;
@@ -188,6 +191,18 @@ export const getEditorSequenceSplitEligibility = ({
 	}
 
 	return {canSplit: true};
+};
+
+export const getSequenceSourceSplitFrame = ({
+	timelineFrame,
+	keyframeDisplayOffset,
+	keyframePlaybackRate,
+}: {
+	readonly timelineFrame: number;
+	readonly keyframeDisplayOffset: EditorLayer['keyframeDisplayOffset'];
+	readonly keyframePlaybackRate: EditorLayer['keyframePlaybackRate'];
+}): number => {
+	return (timelineFrame - keyframeDisplayOffset) * keyframePlaybackRate;
 };
 
 /** The actions that the source code of a layer allows. */

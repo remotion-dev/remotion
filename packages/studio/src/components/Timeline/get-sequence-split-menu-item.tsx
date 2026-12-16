@@ -1,9 +1,9 @@
+import {EditorInternals} from '@remotion/sdk';
 import type {CanUpdateSequencePropStatus, TSequence} from 'remotion';
 import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {isSequenceSplitPending} from './pending-sequence-splits';
 import {
-	getSequenceSourceSplitFrame,
 	getTimelineSequenceSplitEligibility,
 	splitTimelineSequenceFromSource,
 } from './split-selected-timeline-item';
@@ -92,7 +92,7 @@ export const getSequenceSplitMenuItem = ({
 			splitTimelineSequenceFromSource({
 				nodePathInfo: eligibility.nodePathInfo,
 				expectedDuration: splitFrame - sequence.from,
-				splitFrame: getSequenceSourceSplitFrame({
+				splitFrame: EditorInternals.getSequenceSourceSplitFrame({
 					timelineFrame: splitFrame,
 					keyframeDisplayOffset,
 					keyframePlaybackRate,
