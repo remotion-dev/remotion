@@ -894,7 +894,7 @@ const sidebars: SidebarsConfig = {
 					items: [
 						'transitions/timings/springtiming',
 						'transitions/timings/lineartiming',
-						'transitions/timings/custom',
+						{type: 'ref', id: 'transitions/timings/custom'},
 					],
 				},
 				{
@@ -930,8 +930,11 @@ const sidebars: SidebarsConfig = {
 						'transitions/presentations/wipe',
 						'transitions/presentations/zoom-blur',
 						'transitions/presentations/zoom-in-out',
-						'transitions/presentations/custom',
-						'transitions/presentations/custom-html-in-canvas',
+						{type: 'ref', id: 'transitions/presentations/custom'},
+						{
+							type: 'ref',
+							id: 'transitions/presentations/custom-html-in-canvas',
+						},
 					],
 				},
 			],
@@ -1160,19 +1163,6 @@ const sidebars: SidebarsConfig = {
 			label: 'Getting started',
 			items: ['getting-started', 'your-first-video'],
 		},
-
-		{
-			type: 'category',
-			label: 'Create videos with code',
-			link: {type: 'doc', id: 'create-videos-with-code'},
-			items: [
-				'idea',
-				'components',
-				'timing',
-				'animating-properties',
-				'composing',
-			],
-		},
 		{
 			type: 'html',
 			value:
@@ -1190,38 +1180,10 @@ const sidebars: SidebarsConfig = {
 				'studio/markers',
 				'studio/showing-unmounted-components',
 				'studio/browse-elements',
-				'studio/interactivity',
-				'studio/interactivity-best-practices',
 				'studio/make-component-interactive',
 				'studio/deploy-static',
 				'studio/deploy-server',
 				'studio/remotion-dev-new',
-			],
-		},
-		{
-			type: 'category',
-			label: 'Elements',
-			link: {
-				type: 'doc',
-				id: 'elements',
-			},
-			items: [
-				'elements/using',
-				'elements/managing-libraries',
-				{
-					type: 'category',
-					label: 'Creating',
-					collapsed: false,
-					link: {
-						type: 'doc',
-						id: 'elements/why-create',
-					},
-					items: [
-						'elements/creating',
-						'elements/libraries',
-						'elements/distributing',
-					],
-				},
 			],
 		},
 		{
@@ -1260,6 +1222,20 @@ const sidebars: SidebarsConfig = {
 			value:
 				'<hr style="margin-top: 4px; margin-bottom: 4px; border-bottom: none"/>', // The HTML to be rendered
 			defaultStyle: true, // Use the default menu item styling
+		},
+		{
+			type: 'category',
+			label: 'Markup',
+			link: {type: 'doc', id: 'create-videos-with-code'},
+			items: [
+				'idea',
+				'components',
+				'timing',
+				'animating-properties',
+				'composing',
+				'studio/interactivity',
+				'studio/interactivity-best-practices',
+			],
 		},
 		{
 			type: 'category',
@@ -1332,9 +1308,46 @@ const sidebars: SidebarsConfig = {
 				'effects/custom',
 			],
 		},
+		{
+			type: 'category',
+			label: 'Elements',
+			link: {
+				type: 'doc',
+				id: 'elements',
+			},
+			items: [
+				'elements/using',
+				'elements/managing-libraries',
+				{
+					type: 'category',
+					label: 'Creating',
+					collapsed: false,
+					link: {
+						type: 'doc',
+						id: 'elements/why-create',
+					},
+					items: [
+						'elements/creating',
+						'elements/libraries',
+						'elements/distributing',
+					],
+				},
+			],
+		},
 		'assets',
 		'fonts',
-		'transitioning',
+		{
+			type: 'category',
+			label: 'Transitions',
+			link: {type: 'doc', id: 'transitioning'},
+			items: [
+				{type: 'link', label: 'List of transitions', href: '/transitions'},
+				'transitions/presentations/custom',
+				'transitions/audio-transitions',
+				'transitions/presentations/custom-html-in-canvas',
+				'transitions/timings/custom',
+			],
+		},
 		'motion-blur/index',
 		'color-correction',
 		'html-in-canvas',
@@ -1345,7 +1358,6 @@ const sidebars: SidebarsConfig = {
 				'layers',
 				'video-matting-guide',
 				'transforms',
-				'transitions/audio-transitions',
 				'shaders',
 				'measuring',
 				'using-randomness',
