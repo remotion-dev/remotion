@@ -5,94 +5,61 @@ sidebar_label: Freeze a portion
 crumb: 'Snippets'
 ---
 
-With the following snippet, two portions of a sequence are frozen and resumed afterwards from the point they were paused.
+Use [`freeze`](/docs/sequence#freeze) to hold a frame and [`trimBefore`](/docs/sequence#trimbefore) on the next clip to resume from the same frame.
+
+This counter pauses at `0` for 25 frames and at `30` for 50 frames.
+Try it in a [composition](/docs/composition) with `durationInFrames={150}` to see both pauses and the counter resume.
 
 ```tsx twoslash title="FreezePortion.tsx"
-import React, {useMemo} from 'react';
-import {Interactive, useCurrentFrame} from 'remotion';
+import {Interactive, Track, useCurrentFrame} from 'remotion';
 
-const CounterInner: React.FC = () => {
-  return (
-    <div
-      style={{
-        alignItems: 'center',
-        color: 'white',
-        display: 'flex',
-        fontSize: 60,
-        height: '100%',
-        justifyContent: 'center',
-      }}
-    >
-      {useCurrentFrame()}
-    </div>
-  );
-};
+const CounterInner = () => (
+  <div style={{display: 'grid', height: '100%', placeItems: 'center'}}>
+    {useCurrentFrame()}
+  </div>
+);
 
 export const Counter = Interactive.create({
   Component: CounterInner,
   layout: 'absolute-fill',
+  schema: Interactive.textSchema,
 });
 
-const FREEZES = [
-  {
-    frame: 0,
-    durationInFrames: 25,
-  },
-  {
-    frame: 30,
-    durationInFrames: 50,
-  },
-];
-
-const getFreezes = () => {
-  let summedUpFreezes = 0;
-  const freezeFrames = [];
-  for (const freeze of FREEZES) {
-    freezeFrames.push({
-      start: summedUpFreezes + freeze.frame,
-      durationInFrames: freeze.durationInFrames,
-      from: summedUpFreezes,
-      frame: freeze.frame,
-    });
-    summedUpFreezes += freeze.durationInFrames;
-  }
-  return freezeFrames;
-};
-
-export const FreezePortion: React.FC = () => {
-  const freezes = useMemo(() => {
-    return getFreezes();
-  }, []);
-  const frame = useCurrentFrame();
-
-  const nextFreeze = freezes.find(
-    (freeze) => frame < freeze.start + freeze.durationInFrames,
-  );
-  const activeFreeze = freezes.find(
-    (freeze) =>
-      frame >= freeze.start && frame < freeze.start + freeze.durationInFrames,
-  );
-
-  const from = useMemo(() => {
-    if (activeFreeze) {
-      return activeFreeze.from;
-    }
-
-    if (nextFreeze) {
-      return nextFreeze.from;
-    }
-
-    return (
-      freezes[freezes.length - 1].from +
-      freezes[freezes.length - 1].durationInFrames
-    );
-  }, [activeFreeze, freezes, nextFreeze]);
-
-  return (
+export const FreezePortion = () => (
+  <Track name="Counter">
     <Counter
-      from={from}
-      freeze={activeFreeze ? activeFreeze.frame : null}
+      name="Hold at 0"
+      from={0}
+      durationInFrames={25}
+      freeze={0}
+      style={{color: 'white', fontSize: 60}}
     />
-  );
-};
+    <Counter
+      name="Count from 0"
+      from={25}
+      durationInFrames={30}
+      style={{color: 'white', fontSize: 60}}
+    />
+    <Counter
+      name="Hold at 30"
+      from={55}
+      durationInFrames={50}
+      freeze={30}
+      style={{color: 'white', fontSize: 60}}
+    />
+    <Counter
+      name="Resume at 30"
+      from={105}
+      trimBefore={30}
+      style={{color: 'white', fontSize: 60}}
+    />
+  </Track>
+);
 ```
+
+The last clip starts at composition frame `105`. With `trimBefore={30}`, [`useCurrentFrame()`](/docs/use-current-frame) returns `30` on that frame, then `31`, `32`, and so on.
+
+[`Interactive.create()`](/docs/interactive-create) makes each clip editable in [Remotion Studio](/docs/studio/interactivity).
+The four clips share one [`<Track>`](/docs/track). Select a clip to change its timing, text color, or font size.
+
+To extend the second pause by 10 frames, set its `durationInFrames` to `60` and move the last clip to `from={115}`. Keep `trimBefore={30}` so the counter still resumes at `30`.
