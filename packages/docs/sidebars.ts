@@ -1221,6 +1221,7 @@ const sidebars: SidebarsConfig = {
 				'animating-properties',
 				'layers',
 				'composing',
+				'miscellaneous/snippets/combine-compositions',
 				'studio/interactivity',
 				'studio/interactivity-best-practices',
 			],
@@ -1646,11 +1647,6 @@ const sidebars: SidebarsConfig = {
 			href: '/templates',
 		},
 
-		{
-			type: 'category',
-			label: 'Snippets',
-			items: ['miscellaneous/snippets/combine-compositions'],
-		},
 		{
 			type: 'category',
 			label: 'Tooling',
