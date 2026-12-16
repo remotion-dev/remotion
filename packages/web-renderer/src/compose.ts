@@ -1,5 +1,6 @@
 import type {LogLevel} from 'remotion';
 import type {TransformStyleCache} from './drawing/calculate-transforms';
+import {drawProjectedGroup} from './drawing/draw-perspective-fill';
 import {hasHardImageEdges} from './drawing/has-hard-image-edges';
 import {getElementsNeedingIsolation} from './drawing/isolation';
 import {withScaffoldVisible} from './drawing/with-scaffold-visible';
@@ -221,7 +222,23 @@ export const compose = async ({
 			transformStyleCache,
 			isolatedElements,
 		});
-		if (val.type === 'skip-children' || val.type === 'captured-subtree') {
+		if (
+			plane?.faces &&
+			val.type === 'continue' &&
+			!val.cleanupAfterChildren &&
+			(await drawProjectedGroup({
+				faces: plane.faces,
+				context,
+				parentRect,
+				scale,
+				projectedFill: internalState.projectedFill,
+			}))
+		) {
+			if (!skipChildren(true)) break;
+		} else if (
+			val.type === 'skip-children' ||
+			val.type === 'captured-subtree'
+		) {
 			if (!skipChildren(val.type === 'captured-subtree')) {
 				break;
 			}
