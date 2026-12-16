@@ -1,7 +1,7 @@
 import {afterEach, expect, test} from 'bun:test';
 import {Player} from '@remotion/player';
 import {act, cleanup, fireEvent, render, waitFor} from '@testing-library/react';
-import React from 'react';
+import React, {useRef} from 'react';
 import {
 	Interactive,
 	Sequence,
@@ -15,6 +15,7 @@ import {
 	type EditorSequencePropChange,
 	type SequenceNodePathInfo,
 } from '../index';
+import {getEditorSequenceSelectionKey} from '../selection';
 
 afterEach(() => {
 	cleanup();
@@ -207,6 +208,172 @@ test('the arrow keys move the selected layers that can be moved', async () => {
 		['No status', '12px 20px'],
 	]);
 	expect(commits).toHaveLength(2);
+});
+
+test('a drag on the canvas reports a move only if it is released', async () => {
+	// happy-dom has no layout. Every element measures 100 x 50.
+	const restore = (
+		[
+			[
+				Element.prototype,
+				'getBoundingClientRect',
+				() => new DOMRect(0, 0, 100, 50),
+			],
+			[SVGElement.prototype, 'getBBox', () => new DOMRect(0, 0, 100, 50)],
+			[SVGElement.prototype, 'createSVGPoint', () => ({x: 0, y: 0})],
+			[SVGElement.prototype, 'isPointInFill', () => false],
+			[SVGElement.prototype, 'isPointInStroke', () => false],
+		] as const
+	).map(([prototype, key, value]) => {
+		const original = Object.getOwnPropertyDescriptor(prototype, key);
+		Object.defineProperty(prototype, key, {configurable: true, value});
+		return () => {
+			Reflect.deleteProperty(prototype, key);
+			if (original) {
+				Object.defineProperty(prototype, key, original);
+			}
+		};
+	});
+	try {
+		const controller = createEditorController();
+		const commits: unknown[][] = [];
+		const Layer = ({name}: {readonly name: string}) => {
+			const ref = useRef<HTMLDivElement>(null);
+			return (
+				<Sequence name={name} refForOutline={ref}>
+					<div ref={ref} />
+				</Sequence>
+			);
+		};
+
+		const Layers = () => (
+			<>
+				<Layer name="Computed" />
+				<Layer name="Static" />
+			</>
+		);
+		const getName = ({sequenceSubscriptionKey}: SequenceNodePathInfo) =>
+			String(sequenceSubscriptionKey.nodePath[0]);
+		const getView = (interaction: 'select' | 'interact') => (
+			<Canvas
+				controller={controller}
+				interaction={interaction}
+				onChangeCommitted={(changes) =>
+					commits.push(
+						changes.map(({nodePathInfo, value}) => [
+							getName(nodePathInfo),
+							value,
+						]),
+					)
+				}
+				getSequencePropStatuses={(nodePathInfo) => ({
+					'style.translate':
+						getName(nodePathInfo) === 'Computed'
+							? {status: 'computed'}
+							: {
+									status: 'static',
+									codeValue: '0px 0px',
+									keyframeDisplayOffsetAdjustment: null,
+								},
+				})}
+			>
+				<Player
+					component={Layers}
+					durationInFrames={100}
+					compositionWidth={100}
+					compositionHeight={50}
+					fps={30}
+					numberOfSharedAudioTags={0}
+					initiallyMuted
+					acknowledgeRemotionLicense
+				/>
+			</Canvas>
+		);
+		const view = render(getView('select'));
+		await waitFor(() =>
+			expect(controller.layers.getSnapshot()).toHaveLength(2),
+		);
+		act(() =>
+			controller.setSequenceNodePaths(
+				Object.fromEntries(
+					controller.layers.getSnapshot().map(({sequence}) => [
+						sequence.controls!.overrideId,
+						{
+							absolutePath: '/Comp.tsx',
+							nodePath: [sequence.displayName],
+							sequenceKeys: [],
+							effectKeys: [],
+							videoConfigValues: null,
+						},
+					]),
+				),
+			),
+		);
+		const items = controller.layers.getSnapshot().map((track) => ({
+			type: 'sequence' as const,
+			nodePathInfo: getEditorSequenceNodePathInfo(track),
+		}));
+		act(() =>
+			controller.selection.setSnapshot({selectedItems: items, anchor: null}),
+		);
+		// Presses the layer and moves the pointer by 30 pixels.
+		const drag = async (name: string) => {
+			const {nodePathInfo} = items.find(
+				(item) => getName(item.nodePathInfo) === name,
+			)!;
+			const outlineKey = getEditorSequenceSelectionKey(nodePathInfo);
+			const outline = await waitFor(() => {
+				const element = Array.from(document.querySelectorAll('polygon')).find(
+					(polygon) =>
+						polygon.getAttribute('data-remotion-canvas-outline-key') ===
+						outlineKey,
+				);
+				expect(element).toBeDefined();
+				return element!;
+			});
+			const fire = (type: string, target: EventTarget, clientX: number) =>
+				act(() => {
+					target.dispatchEvent(
+						Object.assign(new Event(type, {bubbles: true}), {
+							button: 0,
+							buttons: 1,
+							pointerId: 1,
+							clientX,
+							clientY: 0,
+							// The layers are as large as the composition and would snap to it.
+							ctrlKey: type === 'pointermove',
+						}),
+					);
+				});
+			fire('pointerdown', outline, 0);
+			fire('pointermove', window, 30);
+			return {release: () => fire('pointerup', window, 30)};
+		};
+
+		// A selected layer that cannot be moved does not move the others.
+		(await drag('Computed')).release();
+		expect(commits).toEqual([]);
+
+		const escaped = await drag('Static');
+		act(() => {
+			fireEvent.keyDown(window, {key: 'Escape'});
+		});
+		escaped.release();
+		expect(controller.selection.getSnapshot().selectedItems).toHaveLength(2);
+
+		const unmounted = await drag('Static');
+		view.rerender(getView('interact'));
+		unmounted.release();
+		expect(commits).toEqual([]);
+
+		view.rerender(getView('select'));
+		(await drag('Static')).release();
+		expect(commits).toEqual([[['Static', '30px 0px']]]);
+	} finally {
+		for (const restoreProperty of restore) {
+			restoreProperty();
+		}
+	}
 });
 
 test('a detached editor sees the same nested ramp and repeated source frames as the preview', async () => {
