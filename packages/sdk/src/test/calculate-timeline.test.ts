@@ -669,7 +669,6 @@ test('an editable ramp uses its full source distance and parent clock for resize
 		tracks,
 		sequences,
 		compositionDurationInFrames: 100,
-		movingSequenceIds: null,
 		getMediaDurationInSeconds: () => null,
 		getSequencePropStatuses: () => null,
 	})!;

@@ -88,7 +88,7 @@ export const TableOfContents: React.FC = () => {
 				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-sequence-timing-limits">
 					<strong>getEditorSequenceTimingLimits()</strong>
-					<div>Get how far a layer can be moved and trimmed</div>
+					<div>Get how far a layer can be trimmed</div>
 				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-markers">
 					<strong>getEditorMarkers()</strong>

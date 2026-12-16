@@ -1006,7 +1006,6 @@ export const Timeline: React.FC = () => {
             tracks: host.controller.layers.getSnapshot(),
             sequences: host.controller.layers.getSequences(),
             compositionDurationInFrames: durationInFrames,
-            movingSequenceIds: null,
             getSequencePropStatuses: (_, keys) => {
               if (!node) {
                 return null;

@@ -155,7 +155,6 @@ export const getDurationProp = (track: EditorLayer, duration: number, compositio
     tracks: controller.layers.getSnapshot(),
     sequences: controller.layers.getSequences(),
     compositionDurationInFrames,
-    movingSequenceIds: null,
     getSequencePropStatuses,
     getMediaDurationInSeconds: (src) => mediaDurations.get(src) ?? null,
   });
@@ -169,7 +168,7 @@ export const getDurationProp = (track: EditorLayer, duration: number, compositio
 
 - `limits.getSourceDuration()` converts the duration to the new `durationInFrames` prop.
 - Trimming the start moves `from`, so `minimumFrom` applies to it as well. It also shortens the layer, so the start cannot move further than the duration minus `minimumDuration`.
-- The ranges of `from` and of the duration include the current value, also if the layer is already outside of a limit. Limiting a value to them does not change a layer that is not dragged.
+- The limits of `from` and of the duration allow the current value, also if the layer is already outside of a limit. Limiting a value to them does not change a layer that is not dragged.
 - `getSequencePropStatuses` is the resolver that [`<Canvas>`](/docs/sdk/canvas#getsequencepropstatuses) also accepts.
 
 ### Trimming a clip with variable playback speed {#trimming-a-speed-ramp}
