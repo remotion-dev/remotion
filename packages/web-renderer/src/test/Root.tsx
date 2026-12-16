@@ -343,6 +343,7 @@ import {
 	textDecoration,
 	textDecorationStyles,
 	textDecorationWavy,
+	underlineInk,
 } from './fixtures/text/text-decoration';
 import {textShadow} from './fixtures/text/text-shadow';
 import {textShadowScale} from './fixtures/text/text-shadow-scale';
@@ -646,6 +647,7 @@ export const Root: React.FC = () => {
 				<Composition {...textDecoration} />
 				<Composition {...textDecorationStyles} />
 				<Composition {...textDecorationWavy} />
+				<Composition {...underlineInk} />
 				<Composition {...fontStyle} />
 				<Composition {...fontStretch} />
 				<Composition {...fontVariantCaps} />
