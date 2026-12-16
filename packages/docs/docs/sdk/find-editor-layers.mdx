@@ -1,0 +1,101 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-find-editor-layers.png
+title: findEditorLayers()
+crumb: '@remotion/sdk'
+---
+
+# findEditorLayers()
+
+Finds the [layers](/docs/sdk/layers) that belong to [selection items](/docs/sdk/selectable-items). Every item except a guide has the `nodePathInfo` of its layer, including a selected prop, effect or keyframe.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="get-selected-layers.ts"
+// @moduleResolution: bundler
+import {findEditorLayers, type EditorController} from '@remotion/sdk';
+
+export const getSelectedLayers = (controller: EditorController) => {
+  const {selectedItems} = controller.selection.getSnapshot();
+
+  return findEditorLayers({
+    layers: controller.layers.getSnapshot(),
+    nodePathInfos: selectedItems.map((item) => {
+      return item.type === 'guide' ? null : item.nodePathInfo;
+    }),
+  });
+};
+```
+
+To find one layer, pass one info:
+
+```ts twoslash title="get-duration.ts"
+// @moduleResolution: bundler
+import {findEditorLayers, type EditorController, type SequenceNodePathInfo} from '@remotion/sdk';
+
+export const getDuration = (controller: EditorController, nodePathInfo: SequenceNodePathInfo) => {
+  const [layer] = findEditorLayers({
+    layers: controller.layers.getSnapshot(),
+    nodePathInfos: [nodePathInfo],
+  });
+
+  return layer === null ? null : layer.sequence.duration;
+};
+```
+
+For several infos, call the function once with all of them. It then reads the list of layers only once.
+
+## Parameters
+
+An object with the following properties:
+
+### layers
+
+The layers to search. Pass the current list from [`controller.layers`](/docs/sdk/create-editor-controller#layers).
+
+An application can also pass a list of its own objects. Each needs a `nodePathInfo` that is a `SequenceNodePathInfo` or `null`. This example finds layers that are not [linked to their source code](/docs/sdk/source-mapping) as well. Their `nodePathInfo` is `null` in `controller.layers`, and their selection items use the identity from [`getEditorSequenceNodePathInfo()`](/docs/sdk/get-editor-sequence-node-path-info):
+
+```ts twoslash title="find-row.ts"
+// @moduleResolution: bundler
+import {findEditorLayers, getEditorSequenceNodePathInfo, type EditorController, type SequenceNodePathInfo} from '@remotion/sdk';
+
+export const findRow = (controller: EditorController, nodePathInfo: SequenceNodePathInfo) => {
+  const rows = controller.layers.getSnapshot().map((track) => ({
+    label: track.sequence.displayName,
+    nodePathInfo: getEditorSequenceNodePathInfo(track),
+  }));
+  const [row] = findEditorLayers({layers: rows, nodePathInfos: [nodePathInfo]});
+
+  return row;
+};
+```
+
+### nodePathInfos
+
+The `nodePathInfo` of every layer to find. Pass `null` for an item without a layer, such as a guide.
+
+## Return value
+
+An array with one entry for each entry of `nodePathInfos`, in the same order. An entry is the object from `layers`, or `null` if `nodePathInfos` contains `null` at this position or no layer matches.
+
+## How layers are compared
+
+A layer matches if it has the same `index` and the same `absolutePath`, `nodePath` and `sequenceKeys` in its `sequenceSubscriptionKey`. These are the layers for which [`getEditorSelectionItemKey()`](/docs/sdk/get-editor-selection-item-key) returns the same key. If several layers match, the first one is returned.
+
+- `index` distinguishes layers that come from the same JSX element, for example from a `.map()` loop.
+- Effects are not compared. A layer is still found after an effect was added to it. The `effectKeys` of the info that was passed are then outdated, those of the layer that was found are current.
+- An edit can move the JSX element of a layer to another node path. [`remapEditorSelection()`](/docs/sdk/remap-editor-selection) updates a selection after an edit.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Layers](/docs/sdk/layers)
+- [Selectable items](/docs/sdk/selectable-items)
+- [`getEditorSelectionItemKey()`](/docs/sdk/get-editor-selection-item-key)
+- [`remapEditorSelection()`](/docs/sdk/remap-editor-selection)

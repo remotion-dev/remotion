@@ -116,7 +116,7 @@ The files that changed, each with `filePath`, `previousContents` and `nextConten
 
 How the edit moved JSX elements. Deleting a layer shifts the node paths of its later siblings, for example.
 
-Pass them to [`controller.queueSequenceNodePathRemappings()`](/docs/sdk/create-editor-controller#queuesequencenodepathremappings) before compiling the new files. The selection then follows the layers to their new paths at the moment the new code is mounted.
+Pass them to [`controller.queueSequenceNodePathRemappings()`](/docs/sdk/create-editor-controller#queuesequencenodepathremappings) before compiling the new files. The selection then follows the layers to their new paths at the moment the new code is mounted. [`remapEditorSelection()`](/docs/sdk/remap-editor-selection) does the same for a selection that the application keeps itself.
 
 ### insertedNode
 

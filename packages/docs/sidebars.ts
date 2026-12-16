@@ -2230,6 +2230,8 @@ const sidebars: SidebarsConfig = {
 				'sdk/get-editor-sequence-node-path-info',
 				'sdk/get-editor-sequence-source-location',
 				'sdk/get-editor-selection-item-key',
+				'sdk/find-editor-layers',
+				'sdk/remap-editor-selection',
 				'sdk/get-editor-sequence-actions',
 				'sdk/get-editor-sequence-split',
 				'sdk/get-editor-sequence-reorder-selection',

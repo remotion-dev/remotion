@@ -83,6 +83,8 @@ const key = getEditorSelectionItemKey({
 
 `type: 'sequence'` is the type of the [selection item](/docs/sdk/selectable-items) and applies to every layer, whatever its `sequence.type` is.
 
+To find the layer of a selection item, use [`findEditorLayers()`](/docs/sdk/find-editor-layers).
+
 Several layers can come from one JSX element, for example from a `.map()` loop. `track.nodePathInfo.numberOfSequencesWithThisNodePath` is then greater than `1`, and an edit of the element changes all of them.
 
 ## Which actions a layer allows
