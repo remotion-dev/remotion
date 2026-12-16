@@ -8,7 +8,10 @@ import type {
 	TSequence,
 } from 'remotion';
 import {Internals} from 'remotion';
-import {splitSelectedTimelineItems} from '../components/Timeline/split-selected-timeline-item';
+import {
+	prepareSelectedSplits,
+	splitSelectedTimelineItems,
+} from '../components/Timeline/split-selected-timeline-item';
 import type {SequenceNodePathInfo} from '../helpers/get-timeline-sequence-sort-key';
 import {makeRuntimeValueStore} from './make-runtime-value-store';
 
@@ -191,3 +194,123 @@ test('splitSelectedTimelineItems skips ineligible clips and reports the partial 
 		'Split 1 clip. Skipped 1 clip that could not be split.',
 	]);
 });
+
+test('prepareSelectedSplits() sorts a selection into layers that can be split and skipped ones', () => {
+	const {tracks} = EditorInternals.createTimelineCalculator()({
+		sequences: [
+			makeSequence({id: 'ready'}, 'ready'),
+			makeSequence({id: 'late', from: 40}, 'late'),
+			makeSequence({id: 'loading'}, 'loading'),
+		],
+		overrideIdsToNodePaths: {
+			ready: makeKey(['body', 'ready']),
+			late: makeKey(['body', 'late']),
+			loading: makeKey(['body', 'loading']),
+		},
+	});
+	const [ready, late, loading] = tracks.map((item) => item.nodePathInfo!);
+	const missing = {
+		...ready,
+		sequenceSubscriptionKey: makeKey(['body', 'missing']),
+	};
+	const otherInstance = {...ready, index: ready.index + 1};
+	const propStatuses: PropStatuses = Object.fromEntries(
+		[ready, late, missing].map((item) => [
+			Internals.makeSequencePropsSubscriptionKey(item.sequenceSubscriptionKey),
+			{
+				canUpdate: true,
+				props: {},
+				effects: [],
+				durationDependentKeyframes: null,
+			},
+		]),
+	);
+	const selections = [
+		{type: 'guide' as const, guideId: 'guide'},
+		...[ready, late, loading, missing, otherInstance].map((item) => ({
+			type: 'sequence' as const,
+			nodePathInfo: item,
+		})),
+	];
+	const eligible = {nodePathInfo: ready, splitFrame: 30, expectedDuration: 20};
+	const notFound = 'Could not find selected sequence';
+	const skipped = [
+		{nodePathInfo: late, reason: 'Cannot split at the sequence start'},
+		{nodePathInfo: loading, reason: 'Waiting for sequence prop status'},
+		{nodePathInfo: missing, reason: notFound},
+		{nodePathInfo: otherInstance, reason: notFound},
+	];
+
+	expect(
+		prepareSelectedSplits(
+			{selections, tracks, propStatuses, splitFrame: 30},
+			true,
+		),
+	).toEqual({eligible: [eligible], skipped});
+	expect(
+		prepareSelectedSplits(
+			{selections, tracks, propStatuses: undefined, splitFrame: 30},
+			false,
+		),
+	).toEqual({
+		eligible: [eligible, {...eligible, nodePathInfo: loading}],
+		skipped: skipped.filter(({nodePathInfo: item}) => item !== loading),
+	});
+});
+
+test.each<{
+	reason: string;
+	hasControls: boolean;
+	sequenceKeys: string[];
+	splitFrame: number;
+}>([
+	{
+		reason: 'Split frame must be an integer',
+		hasControls: true,
+		sequenceKeys: ['from', 'durationInFrames', 'trimBefore'],
+		splitFrame: 30.5,
+	},
+	{
+		reason: 'Sequence has no editable source node',
+		hasControls: false,
+		sequenceKeys: ['from', 'durationInFrames', 'trimBefore'],
+		splitFrame: 30,
+	},
+	{
+		reason: 'Sequence does not expose timing traits that can be split',
+		hasControls: true,
+		sequenceKeys: ['durationInFrames', 'trimBefore'],
+		splitFrame: 30,
+	},
+])(
+	'splitSelectedTimelineItems reports: $reason',
+	async ({reason, hasControls, sequenceKeys, splitFrame}) => {
+		const [track] = EditorInternals.createTimelineCalculator()({
+			sequences: [makeSequence()],
+			overrideIdsToNodePaths: {
+				override: {...makeKey(['body', 0]), sequenceKeys},
+			},
+		}).tracks;
+		const notifications: string[] = [];
+
+		const result = await splitSelectedTimelineItems({
+			selections: [{type: 'sequence', nodePathInfo: track.nodePathInfo!}],
+			tracks: [
+				{
+					...track,
+					sequence: {
+						...track.sequence,
+						controls: hasControls ? track.sequence.controls : null,
+					},
+				},
+			],
+			propStatuses: undefined,
+			splitFrame,
+			splitSequences: () => Promise.resolve(true),
+			notify: (message) => notifications.push(message),
+		});
+
+		expect(result).toBe(false);
+		expect(notifications).toEqual([reason]);
+	},
+);

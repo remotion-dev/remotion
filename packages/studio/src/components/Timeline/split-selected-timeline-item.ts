@@ -1,6 +1,15 @@
-import {EditorInternals} from '@remotion/sdk';
+import {
+	EditorInternals,
+	getEditorSequenceSplit,
+	type EditorSequenceSplit,
+} from '@remotion/sdk';
+import type {PropStatuses} from 'remotion';
+import {Internals} from 'remotion';
 import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
-import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
+import type {
+	SequenceNodePathInfo,
+	EditorLayer,
+} from '../../helpers/get-timeline-sequence-sort-key';
 import {isStudioSelectionEnabled} from '../../helpers/interactivity-enabled';
 import {getPreviewServerConnectionState} from '../../helpers/preview-server-events';
 import {showNotification} from '../Notifications/NotificationCenter';
@@ -11,6 +20,23 @@ import {
 	finishPendingSequenceSplit,
 	type SplitTarget,
 } from './pending-sequence-splits';
+import type {TimelineSelection} from './TimelineSelection';
+
+export const sequenceSplitReasonTexts: Record<
+	Extract<EditorSequenceSplit, {canSplit: false}>['reason'],
+	string
+> = {
+	'track-container': 'Track containers cannot be split from the Studio',
+	'frame-not-an-integer': 'Split frame must be an integer',
+	'inside-series': 'Series.Sequence clips cannot be split from source',
+	looped: 'Looping sequences cannot be split',
+	'not-linked-to-source': 'Sequence has no editable source node',
+	'no-timing-props': 'Sequence does not expose timing traits that can be split',
+	'repeated-element': 'Programmatically duplicated sequences cannot be split',
+	'timing-props-not-static': 'Sequence timing props must be static numbers',
+	'at-or-before-start': 'Cannot split at the sequence start',
+	'at-or-after-end': 'Cannot split at the sequence end',
+};
 
 export type SequenceSplitResult = {
 	status: 'success' | 'already-pending' | 'ineligible' | 'error';
@@ -111,9 +137,68 @@ export const splitTimelineSequenceFromSource = (
 ): Promise<boolean> =>
 	splitFromSource([sequence]).then((result) => result.status === 'success');
 
-type SelectedSplitOptions = Parameters<
-	typeof EditorInternals.prepareSelectedSplits
->[0];
+type SelectedSplitOptions = {
+	selections: readonly TimelineSelection[];
+	tracks: readonly EditorLayer[];
+	propStatuses: PropStatuses | undefined;
+	splitFrame: number;
+};
+export const prepareSelectedSplits = (
+	{selections, tracks, propStatuses, splitFrame}: SelectedSplitOptions,
+	requirePropStatuses: boolean,
+) => {
+	const eligible: SplitTarget[] = [];
+	const skipped: SequenceSplitResult['skipped'] = [];
+	for (const selection of selections) {
+		if (selection.type !== 'sequence') continue;
+		const {nodePathInfo} = selection;
+		const track = EditorInternals.findTrackForNodePathInfo({
+			tracks,
+			nodePathInfo,
+		});
+		const sequencePropStatuses = propStatuses
+			? Internals.getPropStatusesCtx(
+					propStatuses,
+					nodePathInfo.sequenceSubscriptionKey,
+				)
+			: undefined;
+		if (requirePropStatuses && sequencePropStatuses === undefined) {
+			skipped.push({
+				nodePathInfo,
+				reason: 'Waiting for sequence prop status',
+			});
+			continue;
+		}
+
+		if (!track) {
+			skipped.push({
+				nodePathInfo,
+				reason: 'Could not find selected sequence',
+			});
+			continue;
+		}
+
+		const split = getEditorSequenceSplit({
+			track: {...track, nodePathInfo},
+			propStatuses: sequencePropStatuses ?? {},
+			frame: splitFrame,
+		});
+		if (split.canSplit) {
+			eligible.push({
+				nodePathInfo,
+				splitFrame: split.sourceFrame,
+				expectedDuration: splitFrame - track.sequence.from,
+			});
+		} else {
+			skipped.push({
+				nodePathInfo,
+				reason: sequenceSplitReasonTexts[split.reason],
+			});
+		}
+	}
+
+	return {eligible, skipped};
+};
 
 const partialSplitMessage = (eligible: number, skipped: number) =>
 	`Split ${eligible} ${eligible === 1 ? 'clip' : 'clips'}. Skipped ${skipped} ${skipped === 1 ? 'clip' : 'clips'} that could not be split.`;
@@ -133,10 +218,7 @@ export const splitSelectedTimelineItemsWithResult = async (
 		return {status: 'ineligible', reason, split: [], skipped: []};
 	}
 
-	const {eligible, skipped} = EditorInternals.prepareSelectedSplits(
-		options,
-		true,
-	);
+	const {eligible, skipped} = prepareSelectedSplits(options, true);
 	if (eligible.length === 0) {
 		const reason =
 			skipped.length === 1
@@ -174,10 +256,7 @@ export const splitSelectedTimelineItems = ({
 		return splitSelectedTimelineItemsWithResult(options).then(
 			(result) => result.status === 'success',
 		);
-	const {eligible, skipped} = EditorInternals.prepareSelectedSplits(
-		options,
-		false,
-	);
+	const {eligible, skipped} = prepareSelectedSplits(options, false);
 	if (eligible.length === 0) {
 		notify(
 			skipped.length === 1

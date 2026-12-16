@@ -36,6 +36,7 @@ import {
 import {useIsSplittingSequence} from '../Timeline/pending-sequence-splits';
 import {
 	canSplitTimelineSequences,
+	sequenceSplitReasonTexts,
 	splitTimelineSequenceFromSource,
 } from '../Timeline/split-selected-timeline-item';
 import type {TimelineSelection} from '../Timeline/TimelineSelection';
@@ -113,7 +114,7 @@ const SplitSequenceQuickAction: React.FC<{
 				? 'Waiting for sequence prop status'
 				: split.canSplit
 					? undefined
-					: split.reason;
+					: sequenceSplitReasonTexts[split.reason];
 
 	return (
 		<InspectorQuickAction

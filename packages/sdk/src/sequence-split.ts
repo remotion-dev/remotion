@@ -1,17 +1,10 @@
-import type {
-	CanUpdateSequencePropSource,
-	PropStatuses,
-	TSequence,
-} from 'remotion';
-import {Internals} from 'remotion';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
-import type {
-	SequenceNodePathInfo,
-	EditorLayer,
-} from './get-timeline-sequence-sort-key';
+import type {CanUpdateSequencePropSource, TSequence} from 'remotion';
+import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import {getKeyframeSourceFrame} from './keyframe-frames';
-import type {EditorSelectionItem} from './selection';
-import {getEditorSequenceSplitEligibility} from './sequence-actions';
+import {
+	getEditorSequenceSplitEligibility,
+	type EditorSequenceSplitReason,
+} from './sequence-actions';
 
 export type EditorSequenceSplit =
 	| {
@@ -21,7 +14,8 @@ export type EditorSequenceSplit =
 	  }
 	| {
 			readonly canSplit: false;
-			readonly reason: string;
+			/** Why the layer cannot be split. The application writes the text. */
+			readonly reason: EditorSequenceSplitReason;
 	  };
 
 /** Whether a layer can be split at a composition frame, and where in its source. */
@@ -59,67 +53,4 @@ export const getEditorSequenceSplit = ({
 			propStatus: null,
 		}),
 	};
-};
-
-type SplitTarget = {
-	nodePathInfo: SequenceNodePathInfo;
-	splitFrame: number;
-	expectedDuration: number;
-};
-
-type SelectedSplitOptions = {
-	selections: readonly EditorSelectionItem[];
-	tracks: readonly EditorLayer[];
-	propStatuses: PropStatuses | undefined;
-	splitFrame: number;
-};
-export const prepareSelectedSplits = (
-	{selections, tracks, propStatuses, splitFrame}: SelectedSplitOptions,
-	requirePropStatuses: boolean,
-) => {
-	const eligible: SplitTarget[] = [];
-	const skipped: {nodePathInfo: SequenceNodePathInfo; reason: string}[] = [];
-	for (const selection of selections) {
-		if (selection.type !== 'sequence') continue;
-		const {nodePathInfo} = selection;
-		const track = findTrackForNodePathInfo({tracks, nodePathInfo});
-		const sequencePropStatuses = propStatuses
-			? Internals.getPropStatusesCtx(
-					propStatuses,
-					nodePathInfo.sequenceSubscriptionKey,
-				)
-			: undefined;
-		if (requirePropStatuses && sequencePropStatuses === undefined) {
-			skipped.push({
-				nodePathInfo,
-				reason: 'Waiting for sequence prop status',
-			});
-			continue;
-		}
-
-		if (!track) {
-			skipped.push({
-				nodePathInfo,
-				reason: 'Could not find selected sequence',
-			});
-			continue;
-		}
-
-		const split = getEditorSequenceSplit({
-			track: {...track, nodePathInfo},
-			propStatuses: sequencePropStatuses ?? {},
-			frame: splitFrame,
-		});
-		if (split.canSplit) {
-			eligible.push({
-				nodePathInfo,
-				splitFrame: split.sourceFrame,
-				expectedDuration: splitFrame - track.sequence.from,
-			});
-		} else {
-			skipped.push({nodePathInfo, reason: split.reason});
-		}
-	}
-
-	return {eligible, skipped};
 };

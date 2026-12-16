@@ -65,7 +65,6 @@ export {
 	isTimelineSequenceLeftEdgeDraggable,
 	isTransitionSeriesSequence,
 } from './sequence-actions';
-export {prepareSelectedSplits} from './sequence-split';
 export {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 export {
 	EMPTY_CANVAS_SELECTION,

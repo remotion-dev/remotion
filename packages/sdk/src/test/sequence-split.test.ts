@@ -1,14 +1,15 @@
 import {expect, test} from 'bun:test';
 import type {
 	CanUpdateSequencePropStatus,
-	PropStatuses,
 	SequencePropsSubscriptionKey,
 	TSequence,
 } from 'remotion';
-import {Internals} from 'remotion';
 import {createTimelineCalculator} from '../calculate-timeline';
-import {getEditorSequenceActions, getEditorSequenceSplit} from '../index';
-import {prepareSelectedSplits} from '../sequence-split';
+import {
+	getEditorSequenceActions,
+	getEditorSequenceSplit,
+	type EditorSequenceSplit,
+} from '../index';
 
 type SplitInput = Parameters<typeof getEditorSequenceSplit>[0];
 
@@ -159,46 +160,46 @@ test.each([
 );
 
 const nodePathInfo = track.nodePathInfo!;
-const computed = 'Sequence timing props must be static numbers';
+const computed = 'timing-props-not-static';
 
 const refusals: {
 	name: string;
 	track: SplitInput['track'];
 	frame: number;
-	reason: string;
+	reason: Extract<EditorSequenceSplit, {canSplit: false}>['reason'];
 }[] = [
 	{
 		name: 'start',
 		track,
 		frame: 10,
-		reason: 'Cannot split at the sequence start',
+		reason: 'at-or-before-start',
 	},
 	{
 		name: 'before',
 		track,
 		frame: 9,
-		reason: 'Cannot split at the sequence start',
+		reason: 'at-or-before-start',
 	},
-	{name: 'end', track, frame: 60, reason: 'Cannot split at the sequence end'},
-	{name: 'after', track, frame: 61, reason: 'Cannot split at the sequence end'},
+	{name: 'end', track, frame: 60, reason: 'at-or-after-end'},
+	{name: 'after', track, frame: 61, reason: 'at-or-after-end'},
 	{
 		name: 'fraction',
 		track,
 		frame: 30.5,
-		reason: 'Split frame must be an integer',
+		reason: 'frame-not-an-integer',
 	},
-	{name: 'NaN', track, frame: NaN, reason: 'Split frame must be an integer'},
+	{name: 'NaN', track, frame: NaN, reason: 'frame-not-an-integer'},
 	{
 		name: 'start of a layer that begins before the composition',
 		track: getTrack({from: -20}),
 		frame: 0,
-		reason: 'Cannot split at the sequence start',
+		reason: 'at-or-before-start',
 	},
 	{
 		name: 'end of a layer that its parent cuts off',
 		track: getTrack({from: 0}, {from: 10, duration: 20}),
 		frame: 30,
-		reason: 'Cannot split at the sequence end',
+		reason: 'at-or-after-end',
 	},
 	{
 		name: '<Track>',
@@ -206,13 +207,13 @@ const refusals: {
 			controls: makeControls('layer', 'dev.remotion.remotion.Track'),
 		}),
 		frame: 30,
-		reason: 'Track containers cannot be split from the Studio',
+		reason: 'track-container',
 	},
 	{
 		name: '<Series.Sequence>',
 		track: getTrack({isInsideSeries: true}),
 		frame: 30,
-		reason: 'Series.Sequence clips cannot be split from source',
+		reason: 'inside-series',
 	},
 	{
 		name: 'loop',
@@ -220,19 +221,19 @@ const refusals: {
 			loopDisplay: {numberOfTimes: 5, startOffset: 0, durationInFrames: 10},
 		}),
 		frame: 30,
-		reason: 'Looping sequences cannot be split',
+		reason: 'looped',
 	},
 	{
 		name: 'no source',
 		track: {...track, nodePathInfo: null},
 		frame: 30,
-		reason: 'Sequence has no editable source node',
+		reason: 'not-linked-to-source',
 	},
 	{
 		name: 'no controls',
 		track: {...track, sequence: {...track.sequence, controls: null}},
 		frame: 30,
-		reason: 'Sequence has no editable source node',
+		reason: 'not-linked-to-source',
 	},
 	{
 		name: 'no `from` prop in the schema',
@@ -247,7 +248,7 @@ const refusals: {
 			},
 		},
 		frame: 30,
-		reason: 'Sequence does not expose timing traits that can be split',
+		reason: 'no-timing-props',
 	},
 	{
 		name: 'repeated element',
@@ -256,7 +257,7 @@ const refusals: {
 			nodePathInfo: {...nodePathInfo, numberOfSequencesWithThisNodePath: 2},
 		},
 		frame: 30,
-		reason: 'Programmatically duplicated sequences cannot be split',
+		reason: 'repeated-element',
 	},
 ];
 
@@ -332,60 +333,9 @@ test('getEditorSequenceSplit() only needs data that a MessagePort can send', () 
 			getEditorSequenceSplit({track: sent, propStatuses: {}, frame: 30}),
 		),
 	).toEqual({canSplit: true, sourceFrame: 30});
-});
-
-test('prepareSelectedSplits() sorts a selection into layers that can be split and skipped ones', () => {
-	const tracks = getTracks([
-		makeSequence('ready'),
-		makeSequence('late', {from: 40}),
-		makeSequence('loading'),
-	]);
-	const [ready, late, loading] = tracks.map((item) => item.nodePathInfo!);
-	const missing = {
-		...ready,
-		sequenceSubscriptionKey: makeNodePath('missing'),
-	};
-	const otherInstance = {...ready, index: ready.index + 1};
-	const propStatuses: PropStatuses = Object.fromEntries(
-		[ready, late, missing].map((item) => [
-			Internals.makeSequencePropsSubscriptionKey(item.sequenceSubscriptionKey),
-			{
-				canUpdate: true,
-				props: {},
-				effects: [],
-				durationDependentKeyframes: null,
-			},
-		]),
-	);
-	const selections = [
-		{type: 'guide' as const, guideId: 'guide'},
-		...[ready, late, loading, missing, otherInstance].map((item) => ({
-			type: 'sequence' as const,
-			nodePathInfo: item,
-		})),
-	];
-	const eligible = {nodePathInfo: ready, splitFrame: 30, expectedDuration: 20};
-	const notFound = 'Could not find selected sequence';
-	const skipped = [
-		{nodePathInfo: late, reason: 'Cannot split at the sequence start'},
-		{nodePathInfo: loading, reason: 'Waiting for sequence prop status'},
-		{nodePathInfo: missing, reason: notFound},
-		{nodePathInfo: otherInstance, reason: notFound},
-	];
-
 	expect(
-		prepareSelectedSplits(
-			{selections, tracks, propStatuses, splitFrame: 30},
-			true,
+		structuredClone(
+			getEditorSequenceSplit({track: sent, propStatuses: {}, frame: 10}),
 		),
-	).toEqual({eligible: [eligible], skipped});
-	expect(
-		prepareSelectedSplits(
-			{selections, tracks, propStatuses: undefined, splitFrame: 30},
-			false,
-		),
-	).toEqual({
-		eligible: [eligible, {...eligible, nodePathInfo: loading}],
-		skipped: skipped.filter(({nodePathInfo: item}) => item !== loading),
-	});
+	).toEqual({canSplit: false, reason: 'at-or-before-start'});
 });

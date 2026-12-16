@@ -2401,7 +2401,7 @@ test('Looping timeline items cannot be resized or split', () => {
 			propStatuses: {},
 			frame: 10,
 		}),
-	).toEqual({canSplit: false, reason: 'Looping sequences cannot be split'});
+	).toEqual({canSplit: false, reason: 'looped'});
 });
 
 test('Media duration drag limits account for a negative from', () => {

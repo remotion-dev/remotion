@@ -3,7 +3,10 @@ import type {CanUpdateSequencePropStatus, TSequence} from 'remotion';
 import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {isSequenceSplitPending} from './pending-sequence-splits';
-import {splitTimelineSequenceFromSource} from './split-selected-timeline-item';
+import {
+	sequenceSplitReasonTexts,
+	splitTimelineSequenceFromSource,
+} from './split-selected-timeline-item';
 
 export const getSequenceSplitMenuItem = ({
 	nodePathInfo,
@@ -43,7 +46,7 @@ export const getSequenceSplitMenuItem = ({
 			})
 		: {
 				canSplit: false as const,
-				reason: 'Sequence has no editable source node',
+				reason: 'not-linked-to-source' as const,
 			};
 	const isSplitting =
 		nodePathInfo !== null && isSequenceSplitPending(nodePathInfo);
@@ -55,7 +58,7 @@ export const getSequenceSplitMenuItem = ({
 				? 'Waiting for sequence prop status'
 				: split.canSplit
 					? null
-					: split.reason;
+					: sequenceSplitReasonTexts[split.reason];
 
 	return {
 		type: 'item',
