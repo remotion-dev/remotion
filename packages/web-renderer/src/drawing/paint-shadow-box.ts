@@ -26,7 +26,9 @@ const getClippedFill = (
 	const style = getComputedStyle(child);
 	if (
 		!isSingleBackgroundFill(child, style) ||
-		style.position !== 'absolute' ||
+		style.display !== 'block' ||
+		!['static', 'relative', 'absolute'].includes(style.position) ||
+		child.getClientRects().length !== 1 ||
 		style.opacity !== '1' ||
 		style.mixBlendMode !== 'normal' ||
 		style.filter !== 'none' ||

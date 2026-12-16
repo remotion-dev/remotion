@@ -8,11 +8,13 @@ const emptyFrames = shadows.length * 4;
 const Card = () => {
 	const frame = useCurrentFrame();
 	const contentFrame = frame - emptyFrames;
+	const inFlow = contentFrame >= 8;
 	return (
 		<AbsoluteFill style={{backgroundColor: 'white'}}>
 			<div
 				style={{
 					position: 'absolute',
+					display: contentFrame === 8 ? 'flex' : 'block',
 					left: 32,
 					top: 32,
 					width: 108,
@@ -36,7 +38,11 @@ const Card = () => {
 				) : contentFrame >= 0 ? (
 					<div
 						style={{
-							position: 'absolute',
+							position: inFlow
+								? contentFrame === 8
+									? 'static'
+									: 'relative'
+								: 'absolute',
 							left: -8,
 							top: contentFrame >= 4 ? -5 : 16,
 							visibility: contentFrame === 6 ? 'hidden' : undefined,
@@ -44,7 +50,7 @@ const Card = () => {
 								contentFrame === 7 ? 'translate(24px, 20px)' : undefined,
 							width: 48,
 							height: 24,
-							backgroundColor: '#6677bb',
+							backgroundColor: inFlow ? '#6677bb99' : '#6677bb',
 						}}
 					/>
 				) : null}
@@ -58,6 +64,6 @@ export const shadowCard = {
 	width: 172,
 	height: 128,
 	fps: 30,
-	durationInFrames: emptyFrames + 8,
+	durationInFrames: emptyFrames + 10,
 	component: Card,
 } as const;
