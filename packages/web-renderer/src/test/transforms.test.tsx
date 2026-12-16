@@ -599,12 +599,16 @@ test('preserves following-sibling paint after zero-size SVG transform cleanup', 
 	expect(differences).toEqual([0, 0, 0, 0, 0, 0]);
 });
 
-for (const mixed of [false, true])
+for (const mixed of [false, true, 'important'])
 	test(`restores offset shorthand after two measurements, mixed priority=${mixed}`, (t) => {
 		const parent = document.createElement('div');
 		parent.style.cssText =
 			'position:absolute;left:0;top:0;width:200px;height:120px;--motion:path("M 100 60 V 160") 25px auto;offset:var(--motion)' +
-			(mixed ? ';offset-distance:25px !important' : ' !important');
+			(mixed === 'important'
+				? ' !important;offset-distance:35px !important'
+				: mixed
+					? ';offset-distance:25px !important'
+					: ' !important');
 		const child = document.createElement('div');
 		child.style.cssText = 'width:200px;height:120px';
 		parent.appendChild(child);
@@ -629,15 +633,26 @@ for (const mixed of [false, true])
 					transformStyleCache: cache,
 					isolated: false,
 				});
-				expect(plan.dimensions.width).toBe(200);
-				expect(plan.dimensions.height).toBe(120);
-				expect(plan.totalMatrix.b).toBe(1);
+				if (
+					mixed === 'important' &&
+					getComputedStyle(parent).offsetPath !== 'none'
+				) {
+					expect(plan.dimensions.width).toBe(before.width);
+					expect(plan.dimensions.height).toBe(before.height);
+					expect(plan.totalMatrix.isIdentity).toBe(true);
+				} else {
+					expect(plan.dimensions.width).toBe(200);
+					expect(plan.dimensions.height).toBe(120);
+					expect(plan.totalMatrix.b).toBe(1);
+				}
 			}
 
 			expect(parent.getAnimations()).toHaveLength(0);
 			expect(getComputedStyle(parent).offsetPath).toBe(path);
 			if (mixed) {
-				expect(parent.style.getPropertyValue('offset-distance')).toBe('25px');
+				expect(parent.style.getPropertyValue('offset-distance')).toBe(
+					mixed === 'important' ? '35px' : '25px',
+				);
 				expect(parent.style.getPropertyPriority('offset-distance')).toBe(
 					'important',
 				);

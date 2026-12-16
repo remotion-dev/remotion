@@ -164,6 +164,12 @@ const measureMotionPath = (
 	matrix: DOMMatrix,
 	pathOverride: KeyframeEffect | null,
 ) => {
+	// An important pending shorthand can outrank the animation. In that
+	// case the measured bounds already include the motion path.
+	if (pathOverride && getComputedStyle(element).offsetPath !== 'none') {
+		return;
+	}
+
 	const {style} = element;
 	const transform = style.getPropertyValue('transform');
 	try {
