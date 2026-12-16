@@ -111,7 +111,7 @@ const valueMatchesRange = ({
 };
 
 const descriptorsMatch = (
-	font: EmbeddableFontFace,
+	font: Pick<EmbeddableFontFace, 'style' | 'weight' | 'stretch'>,
 	computedStyle: CSSStyleDeclaration,
 ): boolean => {
 	const fontStyle = font.style ?? 'normal';
@@ -426,9 +426,14 @@ export const getEmbeddedFontStyleForSvg = (
 		return null;
 	}
 
-	const availableFamilies = new Set(
-		Array.from(svg.ownerDocument.fonts, (face) => normalizeFamily(face.family)),
-	);
+	const liveFamilies = new Map<string, FontFace[]>();
+	for (const face of Array.from(svg.ownerDocument.fonts)) {
+		const family = normalizeFamily(face.family);
+		const faces = liveFamilies.get(family);
+		if (faces) faces.push(face);
+		else liveFamilies.set(family, [face]);
+	}
+
 	const registeredFonts = NoReactInternals.getRegisteredFontFaces().map(
 		(font, index): EmbeddableFontFace => ({
 			...font,
@@ -451,7 +456,8 @@ export const getEmbeddedFontStyleForSvg = (
 		for (const normalizedFamily of parseFontFamilies(
 			computedStyle.fontFamily,
 		)) {
-			if (!availableFamilies.has(normalizedFamily)) continue;
+			const liveFaces = liveFamilies.get(normalizedFamily);
+			if (!liveFaces) continue;
 			const familyFonts = getFamilyFonts(normalizedFamily);
 
 			const matchingFonts = familyFonts.filter((font) =>
@@ -461,6 +467,30 @@ export const getEmbeddedFontStyleForSvg = (
 			// selecting every overlapping rule, even after covering the run.
 			const characters = Array.from(text);
 			const missing = onMissingFont ? new Set(characters) : null;
+			// The last matching FontFace can override an earlier registered face
+			// without changing any descriptors. The registry cannot tell which
+			// bytes won, so leave overlapping live faces to the document.
+			if (missing && liveFaces.length > 1) {
+				const covered = new Set<string>();
+				for (const face of liveFaces) {
+					if (
+						face.status !== 'loaded' ||
+						!descriptorsMatch(face, computedStyle)
+					)
+						continue;
+					const matches = getUnicodeMatcher(face.unicodeRange);
+					for (const character of missing) {
+						if (!matches(character)) continue;
+						if (covered.has(character)) {
+							onMissingFont?.();
+							return;
+						}
+
+						covered.add(character);
+					}
+				}
+			}
+
 			for (const font of matchingFonts.length === 0
 				? familyFonts
 				: matchingFonts) {
