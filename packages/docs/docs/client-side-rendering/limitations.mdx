@@ -199,13 +199,20 @@ The `clip-path` property is <a style={{color: 'green'}}>partially supported</a>:
 - `clip-path: inset()` is <a style={{color: 'green'}}>supported</a>.
 - `clip-path: url()` is <a style={{color: 'green'}}>partially supported</a> for same-document SVG `<clipPath>` elements containing one non-rounded `<rect>`, `<polygon>`, or `<path>`, or multiple non-rounded rectangles. `userSpaceOnUse`, `objectBoundingBox`, SVG transform attributes, and `clip-rule` are supported. External documents, mixed multiple shapes, and nested references are not supported. Diagonal and curved edges may differ from browser rendering.
 
+## Backdrop filters
+
+The DOM renderer <a style={{color: 'green'}}>partially supports</a> `backdrop-filter: blur()` in Chromium.
+Rectangular panels must fit entirely inside the frame, have whole-pixel edges and use a blur radius of at most 64 output pixels.
+The background can be translucent, but the panel itself must have full opacity.
+Scaling, rotation, masks, clipping, blending and filter chains are unsupported.
+
+Rounded panels require an opaque backdrop, a solid or transparent background and no borders or shadows.
+Use the same circular `border-radius` in pixels for all corners. It must resolve to a whole number of output pixels, at most 128 and no more than half the shorter side.
+Rounded edges may differ slightly without WebGPU.
+
 ## Unsupported styles
 
 All styles not explicitly mentioned are <a style={{color: 'red'}}>not supported</a>.
-Here is a selection of unsupported styles:
-
-- `backdrop-filter`
-- Any other property not listed in this document.
 
 Over time, we will support more elements and styles. We'll prioritize the most demanded ones.  
 See how you can [contribute](/docs/contributing/web-renderer) to add more supported styles.
