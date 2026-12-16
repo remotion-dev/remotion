@@ -480,45 +480,62 @@ const steepPlaneAtOrigin = {
 	),
 };
 
-test(
-	'renders steep 3D planes, carousel rings, and matrix3d tunnels like native paint',
-	{timeout: 60_000},
-	async (t) => {
-		if (t.task.file.projectName !== 'chromium') {
-			t.skip();
-			return;
-		}
+// Each scene gets its own timeout and failure report on software CI runners.
+const groups = [nestedTilt, movingParent, ...clippedCards];
+const strips = [...clippedTunnels, ...onScreenStrips];
+const cards = [
+	compoundTilt,
+	fractionalTilt,
+	motionPathCard,
+	...rotatedPathCards,
+	translatedPerspective,
+	...centeredCards,
+];
+const ringsAndTunnel = [
+	makeCarouselRing('carousel-ring-transform-perspective', 0),
+	makeCarouselRing('carousel-ring-mid-turn', -22.5),
+	matrix3dTunnel,
+];
 
-		const software = hasHardImageEdges();
-		const softwareGroups =
-			software &&
-			Number(/(?:Chrome|Chromium)\/(\d+)/.exec(navigator.userAgent)?.[1]) >=
-				161;
-		const accelerated =
-			!software && Boolean(await navigator.gpu?.requestAdapter());
-		if (accelerated) await page.viewport(1280, 960);
-		for (const composition of [
-			makeCarouselRing('carousel-ring-transform-perspective', 0),
-			makeCarouselRing('carousel-ring-mid-turn', -22.5),
-			...(accelerated || softwareGroups
-				? [nestedTilt, movingParent, ...clippedCards]
-				: []),
-			...(accelerated ? [...clippedTunnels, ...onScreenStrips] : []),
-			matrix3dTunnel,
-			perspectiveParentVsTransform,
-			steepPlaneAtOrigin,
-			tiltedCard,
-			...(software || accelerated
-				? [
-						compoundTilt,
-						fractionalTilt,
-						motionPathCard,
-						...rotatedPathCards,
-						translatedPerspective,
-						...centeredCards,
-					]
-				: []),
-		]) {
+for (const composition of [
+	...ringsAndTunnel,
+	...groups,
+	...strips,
+	perspectiveParentVsTransform,
+	steepPlaneAtOrigin,
+	tiltedCard,
+	...cards,
+]) {
+	test(
+		`renders ${composition.id} like native paint`,
+		{timeout: 60_000},
+		async (t) => {
+			if (t.task.file.projectName !== 'chromium') {
+				t.skip();
+				return;
+			}
+
+			const software = hasHardImageEdges();
+			const softwareGroups =
+				software &&
+				Number(/(?:Chrome|Chromium)\/(\d+)/.exec(navigator.userAgent)?.[1]) >=
+					161;
+			const accelerated =
+				!software && Boolean(await navigator.gpu?.requestAdapter());
+			if (
+				(!accelerated &&
+					!softwareGroups &&
+					groups.some((item) => item === composition)) ||
+				(!accelerated && strips.some((item) => item === composition)) ||
+				(!accelerated &&
+					!software &&
+					cards.some((item) => item === composition))
+			) {
+				t.skip();
+				return;
+			}
+
+			if (accelerated) await page.viewport(1280, 960);
 			const reference = await captureNativeReference(composition, 0, {
 				omitBackground: false,
 			});
@@ -534,34 +551,20 @@ test(
 
 			const diff = await compareNativePixels(reference, actual);
 			if (
-				((accelerated || softwareGroups) &&
-					(composition.id.startsWith('carousel-ring-') ||
-						composition === matrix3dTunnel)) ||
-				composition === translatedPerspective ||
-				composition === nestedTilt ||
-				clippedCards.some((card) => card === composition) ||
-				onScreenStrips.some((strip) => strip === composition) ||
-				clippedTunnels.some((tunnel) => tunnel === composition) ||
-				composition === compoundTilt ||
-				composition === fractionalTilt ||
-				composition === motionPathCard ||
-				composition === movingParent ||
-				rotatedPathCards.some((card) => card === composition) ||
-				centeredCards.some((card) => card === composition) ||
-				composition === tiltedCard ||
-				composition === steepPlaneAtOrigin ||
-				composition === perspectiveParentVsTransform
+				!accelerated &&
+				!softwareGroups &&
+				ringsAndTunnel.some((item) => item === composition)
 			) {
-				expect(diff.mismatchedPixels, composition.id).toBe(0);
-				continue;
+				const ratio =
+					diff.mismatchedPixels / (composition.width * composition.height);
+				expect(ratio, `${composition.id}: ratio=${ratio}`).toBeLessThan(0.02);
+				return;
 			}
 
-			const ratio =
-				diff.mismatchedPixels / (composition.width * composition.height);
-			expect(ratio, `${composition.id}: ratio=${ratio}`).toBeLessThan(0.02);
-		}
-	},
-);
+			expect(diff.mismatchedPixels, composition.id).toBe(0);
+		},
+	);
+}
 
 test('keeps filters on projected fills and their parents', async (t) => {
 	if (t.task.file.projectName !== 'chromium') {

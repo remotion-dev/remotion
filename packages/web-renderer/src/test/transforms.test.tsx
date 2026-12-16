@@ -4,7 +4,9 @@ import {
 	calculateTransforms,
 	type TransformStyleCache,
 } from '../drawing/calculate-transforms';
+import {supportsProjectedGroups} from '../drawing/has-hard-image-edges';
 import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
+import {createPaintOrderTraversal} from '../walk-tree';
 import {accumulatedTransforms} from './fixtures/accumulated-transforms';
 import {complexNestedSvg} from './fixtures/complex-nested-svg';
 import '../symbol-dispose';
@@ -695,4 +697,77 @@ test('a motion path on display contents leaves fractional projected geometry unc
 	const before = read();
 	wrapper.style.offsetPath = 'path("M 10 10 L 100 20")';
 	expect(read()).toEqual(before);
+});
+
+test('fractional scroll displacement is retained in projected bounds', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:fixed;inset:0;perspective:500px;overflow:auto';
+	const card = document.createElement('div');
+	card.style.cssText =
+		'position:absolute;top:120px;left:40px;width:80px;height:40px;transform:rotateY(30deg);background:red';
+	root.append(card);
+	document.body.append(root);
+	t.onTestFinished(() => root.remove());
+	// Model a compositor exposing a half-pixel scroll on a 1x test display.
+	Object.defineProperty(root, 'scrollTop', {value: 0.5});
+	const bounds = card.getBoundingClientRect.bind(card);
+	card.getBoundingClientRect = () => {
+		const r = bounds();
+		return new DOMRect(r.left, r.top - root.scrollTop, r.width, r.height);
+	};
+
+	using plan = calculateTransforms({
+		element: card,
+		rootElement: root,
+		transformStyleCache: new WeakMap(),
+		isolated: false,
+	});
+	expect(plan.getProjectedFillGeometry().dimensions.top).toBe(119.5);
+});
+
+test('intersecting solid cards split at the painted axis', (t) => {
+	if (!supportsProjectedGroups(navigator.userAgent)) {
+		t.skip();
+		return;
+	}
+
+	const root = document.createElement('div');
+	root.style.cssText =
+		'position:fixed;left:0;top:0;width:480px;height:360px;perspective:500px';
+	const group = document.createElement('div');
+	group.style.cssText =
+		'position:absolute;inset:0;transform-style:preserve-3d;transform:scale(4)';
+	for (const angle of [30, -30]) {
+		const card = document.createElement('div');
+		card.style.cssText =
+			'position:absolute;top:160px;left:200.625px;width:80px;height:40px;background:red;transform:rotateY(' +
+			angle +
+			'deg)';
+		group.append(card);
+	}
+
+	root.append(group);
+	document.body.append(root);
+	t.onTestFinished(() => root.remove());
+	const traversal = createPaintOrderTraversal({
+		visibility: Object.assign(new WeakMap<Element, string>(), {
+			backgrounds: new WeakMap(),
+			useVariables: new WeakMap(),
+		}),
+		treeWalker: document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT),
+		parentRect: root.getBoundingClientRect(),
+		rootElement: root,
+		acceptNode: () => NodeFilter.FILTER_ACCEPT,
+		onlyBackgroundClipText: false,
+		transformStyleCache: new WeakMap(),
+		isolatedElements: new WeakSet(),
+	});
+	const splits: number[] = [];
+	while (traversal.nextNode()) {
+		for (const line of traversal.takeEnteredPlane()?.clip ?? [])
+			splits.push(line.from[0], line.to[0]);
+	}
+
+	expect(splits.length).toBeGreaterThan(0);
+	for (const x of splits) expect(x).toBeCloseTo(244, 4);
 });

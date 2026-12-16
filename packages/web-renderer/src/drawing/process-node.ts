@@ -112,6 +112,40 @@ export const isHiddenInComposition = (
 	return false;
 };
 
+// Depth partitioning and painting must use the same plane. Otherwise
+// the split can cut through the wrong card after snapping a layer origin.
+export const getProjectedFill = (
+	element: HTMLElement | SVGElement,
+	transforms: ReturnType<typeof calculateTransforms>,
+) => {
+	const {computedStyle, precompositing, totalMatrix, opacity} = transforms;
+	if (
+		!precompositing.needs3DTransformViaWebGL ||
+		precompositing.needsMaskImage ||
+		precompositing.needsFilterPrecompositing ||
+		precompositing.needsBlendMode ||
+		precompositing.needsIsolation ||
+		precompositing.needsSvgClip ||
+		opacity !== 1 ||
+		computedStyle.filter !== 'none' ||
+		!isSingleBackgroundFill(element, computedStyle) ||
+		!computedStyle.backgroundColor.startsWith('rgb(')
+	)
+		return null;
+	const agent = element.ownerDocument.defaultView?.navigator.userAgent ?? '';
+	if (!/Chrome\/|Chromium\//.test(agent)) return null;
+	const in3DGroup = hasPreserve3dParent(element);
+	if (in3DGroup && !supportsProjectedGroups(agent)) return null;
+	// A face parallel to the viewport can still scale when translated along Z.
+	if (
+		totalMatrix.m14 === 0 &&
+		totalMatrix.m24 === 0 &&
+		(totalMatrix.m44 === 1 || !in3DGroup || hasHardImageEdges())
+	)
+		return null;
+	return {in3DGroup, ...transforms.getProjectedFillGeometry()};
+};
+
 export const processNode = async ({
 	element,
 	context,
@@ -445,49 +479,24 @@ export const processNode = async ({
 			return {type: 'skip-children'};
 		}
 
+		const fill =
+			!hidden && !needsGroup && context.filter === 'none'
+				? getProjectedFill(element, transforms)
+				: null;
 		if (
-			is3DPrecomposition &&
-			!needsGroup &&
-			!precompositing.needsMaskImage &&
-			!precompositing.needsFilterPrecompositing &&
-			opacity === 1 &&
-			!hidden &&
-			// A local filter still needs drawElement(). An active parent blur
-			// must see the complete fill, not two independently filtered strips.
-			computedStyle.filter === 'none' &&
-			context.filter === 'none' &&
-			(totalMatrix.m14 !== 0 ||
-				totalMatrix.m24 !== 0 ||
-				totalMatrix.m44 !== 1) &&
-			isSingleBackgroundFill(element, computedStyle) &&
-			computedStyle.backgroundColor.startsWith('rgb(') &&
-			/Chrome\/|Chromium\//.test(
-				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-			)
-		) {
-			const in3DGroup = hasPreserve3dParent(element);
-			// A face parallel to the viewport has constant homogeneous W.
-			// Perspective still scales it when translated along Z.
-			const varyingDepth = totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0;
-			if (
-				(varyingDepth || (in3DGroup && !hasHardImageEdges())) &&
-				(!in3DGroup ||
-					supportsProjectedGroups(
-						element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-					)) &&
-				(await drawPerspectiveFill({
-					in3DGroup,
-					projectedFill: internalState.projectedFill,
-					context,
-					...transforms.getProjectedFillGeometry(),
-					parentRect,
-					scale,
-					color: computedStyle.backgroundColor,
-				}))
-			) {
-				return {type: 'skip-children'};
-			}
-		}
+			fill &&
+			(await drawPerspectiveFill({
+				in3DGroup: fill.in3DGroup,
+				projectedFill: internalState.projectedFill,
+				context,
+				dimensions: fill.dimensions,
+				matrix: fill.matrix,
+				parentRect,
+				scale,
+				color: computedStyle.backgroundColor,
+			}))
+		)
+			return {type: 'skip-children'};
 
 		const fullLayer = getPrecomposedLayerGeometry({
 			dimensions,

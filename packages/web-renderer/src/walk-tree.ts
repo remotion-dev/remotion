@@ -10,7 +10,7 @@ import {
 	preserves3d,
 } from './drawing/isolation';
 import {isPlainBox} from './drawing/opacity';
-import {isHiddenInComposition} from './drawing/process-node';
+import {getProjectedFill, isHiddenInComposition} from './drawing/process-node';
 import {
 	sortPlanes,
 	splitPolygon,
@@ -194,7 +194,12 @@ export const createPaintOrderTraversal = ({
 				transformStyleCache,
 				isolated: false,
 			});
-			const {left, top, right, bottom} = transforms.dimensions;
+			const fill = isolatedElements.has(element)
+				? null
+				: getProjectedFill(element, transforms);
+			const {left, top, right, bottom} =
+				fill?.dimensions ?? transforms.dimensions;
+			const matrix = fill?.matrix ?? transforms.totalMatrix;
 			projected =
 				transforms.totalMatrix.m14 !== 0 || transforms.totalMatrix.m24 !== 0;
 			const corners = [
@@ -203,7 +208,7 @@ export const createPaintOrderTraversal = ({
 				[right, bottom],
 				[left, bottom],
 			].map(([x, y]) => {
-				const point = transforms.totalMatrix.transformPoint({x, y});
+				const point = matrix.transformPoint({x, y});
 				return [point.x, point.y, point.z, point.w];
 			});
 			// The part of a plane behind the viewer is not visible.

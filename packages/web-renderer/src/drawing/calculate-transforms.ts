@@ -424,6 +424,18 @@ export const getIndividualTranslateZ = (translate: string) => {
 	return parts.length === 3 ? parseFloat(parts[2]) || 0 : 0;
 };
 
+// Scroll displacement is already in the measured bounds. Snapping it as
+// layout would make a continuously scrolled plane jump between CSS pixels.
+const hasFractionalScroll = (element: Element, root: Element) => {
+	for (let node = element.parentElement; node; node = node.parentElement) {
+		if (!Number.isInteger(node.scrollLeft) || !Number.isInteger(node.scrollTop))
+			return true;
+		if (node === root) break;
+	}
+
+	return false;
+};
+
 export const calculateTransforms = ({
 	element,
 	rootElement,
@@ -797,7 +809,8 @@ export const calculateTransforms = ({
 					!Number.isInteger(width) ||
 					!Number.isInteger(height)
 				);
-			})
+			}) &&
+			!hasFractionalScroll(element, rootElement)
 				? composeTransforms(transforms, true)
 				: {matrix: totalMatrix, dimensions},
 		totalMatrix,
