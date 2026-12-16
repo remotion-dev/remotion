@@ -13,16 +13,15 @@ To create a [speed ramp](/docs/speed-ramps), pass a callback to [`playbackRate`]
 import {Video} from '@remotion/media';
 import {interpolate} from 'remotion';
 
-const accelerate = (frame: number) =>
-  interpolate(frame, [0, 120], [0.5, 3], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
-
 export const AcceleratedVideo = () => (
   <Video
     src="https://remotion.media/BigBuckBunny.mp4"
-    playbackRate={accelerate}
+    playbackRate={(frame) =>
+      interpolate(frame, [0, 120], [0.5, 3], {
+        extrapolateLeft: 'clamp',
+        extrapolateRight: 'clamp',
+      })
+    }
     preservePitch
   />
 );

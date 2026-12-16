@@ -3,16 +3,15 @@ import {Player} from '@remotion/player';
 import React from 'react';
 import {interpolate} from 'remotion';
 
-const accelerate = (frame: number) =>
-	interpolate(frame, [0, 120], [0.5, 3], {
-		extrapolateLeft: 'clamp',
-		extrapolateRight: 'clamp',
-	});
-
 const AcceleratedVideo: React.FC = () => (
 	<Video
 		src="https://remotion.media/BigBuckBunny.mp4"
-		playbackRate={accelerate}
+		playbackRate={(frame) =>
+			interpolate(frame, [0, 120], [0.5, 3], {
+				extrapolateLeft: 'clamp',
+				extrapolateRight: 'clamp',
+			})
+		}
 		preservePitch
 	/>
 );
