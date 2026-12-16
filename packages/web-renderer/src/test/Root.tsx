@@ -350,6 +350,7 @@ import {
 import {textShadow} from './fixtures/text/text-shadow';
 import {textShadowScale} from './fixtures/text/text-shadow-scale';
 import {captionCases, textTransform} from './fixtures/text/text-transform';
+import {transformedCaption} from './fixtures/text/transformed-caption';
 import {webkitTextFillColor} from './fixtures/text/webkit-text-fill-color';
 import {webkitTextStroke} from './fixtures/text/webkit-text-stroke';
 import {threeDoverflow} from './fixtures/three-d-overflow';
@@ -660,6 +661,7 @@ export const Root: React.FC = () => {
 				<Composition {...backgroundClipText} />
 				<Composition {...backgroundClipText3dTransform} />
 				<Composition {...captionShadow} />
+				<Composition {...transformedCaption} />
 				<Composition {...textShadow} />
 				<Composition {...textShadowScale} />
 				<Composition {...verticalCaption} />

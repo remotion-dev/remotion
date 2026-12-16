@@ -1,5 +1,6 @@
 import type {LogLevel} from 'remotion';
 import {Internals} from 'remotion';
+import type {TextMeasurement} from '../calculate-transforms';
 import type {DrawFn} from '../drawn-fn';
 import {setFilter} from '../filter';
 import {ellipsizePlainSingleLine, findWords} from './find-line-breaks.text';
@@ -9,12 +10,14 @@ import {parseTextShadow} from './parse-text-shadow';
 import {drawTextDecoration, getTextDecorations} from './text-decoration';
 
 export const drawText = ({
+	textMeasurement,
 	span,
 	logLevel,
 	onlyBackgroundClipText,
 	parentRect,
 	scale,
 }: {
+	textMeasurement: TextMeasurement;
 	span: HTMLSpanElement;
 	logLevel: LogLevel;
 	parentRect: DOMRect;
@@ -119,7 +122,35 @@ export const drawText = ({
 			span.textContent = ellipsizePlainSingleLine(span, transformedText);
 			hasMutatedText = true;
 
-			const {tokens, decorationTokens, wordEnds} = findWords(span);
+			// Keep kerning across spaces. Measuring each word separately can round
+			// its origin before the transform magnifies the difference.
+			const caption = span.textContent;
+			const single =
+				textMeasurement.layerTop !== null &&
+				!before.length &&
+				!after.length &&
+				textRendering !== 'optimizeSpeed' &&
+				computedStyle.display === 'inline' &&
+				direction === 'ltr' &&
+				/^[A-Za-z0-9]+(?: [A-Za-z0-9]+)+$/.test(caption) &&
+				computedStyle.textAlign !== 'justify' &&
+				computedStyle.textAlignLast !== 'justify' &&
+				span.getClientRects().length === 1;
+			if (single && fontKerning === 'auto')
+				contextToDraw.fontKerning = 'normal';
+			const {tokens, decorationTokens, wordEnds} = single
+				? {
+						tokens: [
+							{
+								text: caption,
+								rect: span.getBoundingClientRect(),
+								mirror: false,
+							},
+						],
+						decorationTokens: [],
+						wordEnds: null,
+					}
+				: findWords(span);
 
 			const textShadows = parseTextShadow(textShadowValue);
 			// Computed colors serialize alpha as rgba() or with a slash in CSS Color 4.
@@ -138,11 +169,18 @@ export const drawText = ({
 			const fontHeight = fontBoundingBoxAscent + fontBoundingBoxDescent;
 
 			type Token = (typeof tokens)[number];
-			const baseline = (token: {rect: DOMRect}) =>
-				token.rect.top +
-				fontBoundingBoxAscent +
-				(token.rect.height - fontHeight) / 2 -
-				parentRect.y;
+			const baseline = (token: {rect: DOMRect}) => {
+				const y =
+					token.rect.top +
+					fontBoundingBoxAscent +
+					(token.rect.height - fontHeight) / 2;
+				const {layerTop} = textMeasurement;
+				return (
+					(layerTop === null ? y : Math.round(y - layerTop) + layerTop) -
+					parentRect.y
+				);
+			};
+
 			// Solid and double underlines are continuous across words. Drawing the fractional
 			// ends of adjacent words separately leaves seams at the shared edges.
 			let underlines: {rect: DOMRect}[] = decorationTokens;

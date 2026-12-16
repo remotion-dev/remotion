@@ -93,6 +93,7 @@ type Transform = {
 type TransformStyle = Pick<
 	CSSStyleDeclaration,
 	| 'display'
+	| 'filter'
 	| 'offsetPath'
 	| 'rotate'
 	| 'scale'
@@ -208,6 +209,7 @@ const snapshotTransformStyle = (
 ): TransformStyle => {
 	return {
 		display: computedStyle.display,
+		filter: computedStyle.filter,
 		offsetPath: computedStyle.offsetPath,
 		insets: contentInsets(computedStyle),
 		rotate: computedStyle.rotate,
@@ -351,14 +353,31 @@ const resolveProjectedTransform = (
 	}
 };
 
-const composeTransforms = (transforms: Transform[], snapLayers: boolean) => {
+export type TextMeasurement = {layerTop: number | null};
+
+const isTranslation = (m: DOMMatrix) =>
+	m.is2D && m.a === 1 && m.b === 0 && m.c === 0 && m.d === 1;
+
+const composeTransforms = (
+	transforms: Transform[],
+	snapLayers: boolean,
+	text?: TextMeasurement,
+) => {
 	const matrix = new DOMMatrix();
 	let left = 0;
 	let top = 0;
+	let textParent: DOMRect | null = null;
 	for (let i = transforms.length - 1; i >= 0; i--) {
 		const transform = transforms[i];
 		const bounds = transform.boundingClientRect!;
-		const parent = transforms[i + 1]?.boundingClientRect;
+		if (text && transform.matrices.every(isTranslation)) {
+			for (const translation of transform.matrices)
+				matrix.multiplySelf(translation);
+			continue;
+		}
+
+		const parent = text ? textParent : transforms[i + 1]?.boundingClientRect;
+		if (text) textParent = bounds;
 		const {insets} = transform;
 		// Percent translations and the pivot use the same unsnapped
 		// reference box. Perspective origins still use the border box.
@@ -412,6 +431,13 @@ const composeTransforms = (transforms: Transform[], snapLayers: boolean) => {
 	}
 
 	const sourceRect = transforms[0].boundingClientRect!;
+	if (text && textParent) {
+		// The glyph ranges are still measured in unsnapped viewport coordinates.
+		matrix.translateSelf(left - textParent.left, top - textParent.top);
+		text.layerTop = textParent.top;
+		return {matrix, dimensions: sourceRect};
+	}
+
 	const dimensions = snapLayers
 		? new DOMRect(
 				left,
@@ -442,6 +468,7 @@ const hasFractionalScroll = (element: Element, root: Element) => {
 };
 
 export const calculateTransforms = ({
+	textMeasurement,
 	element,
 	rootElement,
 	transformStyleCache,
@@ -451,6 +478,7 @@ export const calculateTransforms = ({
 	rootElement: HTMLElement | SVGElement;
 	transformStyleCache: TransformStyleCache;
 	isolated: boolean;
+	textMeasurement?: TextMeasurement;
 }) => {
 	// Compute the cumulative transform by traversing parent nodes
 	let parent: HTMLElement | SVGElement | null = element;
@@ -461,6 +489,7 @@ export const calculateTransforms = ({
 	let opacity = 1;
 	let hasCssTransform = false;
 	let hasMotionPath = false;
+	let hasFilter = false;
 	let elementComputedStyle: CSSStyleDeclaration | null = null;
 	let maskImageInfo: MaskImageInfo | null = null;
 	let svgClip: ReturnType<typeof getSvgClipForPrecompositing> = null;
@@ -505,6 +534,9 @@ export const calculateTransforms = ({
 				? cachedTransformStyle!
 				: snapshotTransformStyle(computedStyle, parent);
 
+		// Filters can paint text into an intermediate layer. Keep direct
+		// and precomposited glyphs in the same coordinate system.
+		if (textMeasurement && transformStyle.filter !== 'none') hasFilter = true;
 		if (computedStyle !== null) {
 			transformStyleCache.set(parent, transformStyle);
 		}
@@ -775,7 +807,27 @@ export const calculateTransforms = ({
 	const dimensions = transforms[0].boundingClientRect!;
 	const nativeTransformOrigin = getInternalTransformOrigin(transforms[0]);
 
-	const {matrix: totalMatrix} = composeTransforms(transforms, false);
+	// The temporary span has no paint layer of its own. Keep translations
+	// fractional, and snap only the layout origins of rotated or scaled layers.
+	const textLayers =
+		textMeasurement &&
+		!hasFilter &&
+		!hasMotionPath &&
+		transforms.length > 1 &&
+		/Chrome\/|Chromium\//.test(
+			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		) &&
+		transforms[0].matrices.every((m) => m.isIdentity) &&
+		transforms.every((t) => t.matrices.every((m) => m.is2D)) &&
+		transforms.some((t) => t.matrices.some((m) => !isTranslation(m))) &&
+		!hasFractionalScroll(element, rootElement)
+			? textMeasurement
+			: undefined;
+	const {matrix: totalMatrix} = composeTransforms(
+		transforms,
+		Boolean(textLayers),
+		textLayers,
+	);
 
 	if (!elementComputedStyle) {
 		throw new Error('Element computed style not found');
