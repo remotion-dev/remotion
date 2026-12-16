@@ -42,7 +42,7 @@ export function skipToNextNonDescendant(
 }
 
 type Fragment = {
-	face?: GroupFace;
+	face: GroupFace | null;
 	projected: boolean;
 	node: Node;
 	ownBoxOnly: boolean;
@@ -219,7 +219,7 @@ export const createPaintOrderTraversal = ({
 		const preserve3d = is3dContext(element);
 		let polygon: number[][];
 		let projected: boolean;
-		let face: GroupFace | undefined;
+		let face: GroupFace | null = null;
 		{
 			using transforms = calculateTransforms({
 				element,
@@ -285,6 +285,7 @@ export const createPaintOrderTraversal = ({
 			} else {
 				planes.push({
 					item: {
+						face: null,
 						projected: false,
 						node: child,
 						ownBoxOnly: false,
@@ -299,7 +300,7 @@ export const createPaintOrderTraversal = ({
 
 	const contexts: {root: Node; planes: Plane<Fragment>[]; index: number}[] = [];
 	let enteredPlane: {
-		faces?: GroupFace[];
+		faces: GroupFace[] | null;
 		root: Node;
 		clip: ClipLine[];
 		paintedBackdrop: boolean;
@@ -309,6 +310,7 @@ export const createPaintOrderTraversal = ({
 		const plane = context.planes[context.index];
 		treeWalker.currentNode = plane.item.node;
 		enteredPlane = {
+			faces: null,
 			root: context.root,
 			clip: plane.clip,
 			paintedBackdrop: plane.item.paintedBackdrop,

@@ -185,6 +185,28 @@ const overlappingCeilings = [30, 30.2, 30.4, 30.6, 30.8].map((depth) => ({
 					transformStyle: 'preserve-3d',
 				}}
 			>
+				<div
+					style={{
+						position: 'absolute',
+						backgroundColor: 'red',
+						left: 0.5,
+						top: -50,
+						width: 0,
+						height: 100,
+						transform: 'translateZ(10px)',
+					}}
+				/>
+				<div
+					style={{
+						position: 'absolute',
+						backgroundColor: 'red',
+						left: -50,
+						top: 0.5,
+						width: 100,
+						height: 0,
+						transform: 'translateZ(10px)',
+					}}
+				/>
 				{['#2244dd', '#00ff00'].map((backgroundColor, i) => (
 					<div
 						key={backgroundColor}

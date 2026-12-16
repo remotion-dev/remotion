@@ -113,7 +113,7 @@ export const drawPerspectiveFill = async ({
 	color,
 }: {
 	in3DGroup: boolean;
-	panels?: ProjectedPanel[];
+	panels: ProjectedPanel[] | null;
 	projectedFill: InternalState['projectedFill'];
 	context: OffscreenCanvasRenderingContext2D;
 	matrix: DOMMatrix;
@@ -122,6 +122,10 @@ export const drawPerspectiveFill = async ({
 	scale: number;
 	color: string;
 }) => {
+	// Expanding the edges of an empty source box for antialiasing
+	// would paint a line at fractional positions, even for a single face.
+	if (dimensions.width === 0 || dimensions.height === 0) return true;
+
 	// Only the two-strip fallback requires parallel sides.
 	// Software Chromium can paint the entire projected quadrilateral.
 	const vertical = matrix.m24 !== 0;
