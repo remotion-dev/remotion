@@ -20,6 +20,8 @@ type SingleMaskImageInfo =
 	| {type: 'svg-mask'; resource: SVGMaskElement | null};
 type MaskLayerStyle = Pick<
 	CSSStyleDeclaration,
+	| 'padding'
+	| 'borderWidth'
 	| 'maskSize'
 	| 'maskPosition'
 	| 'maskRepeat'
@@ -301,6 +303,8 @@ export const parseMaskImage = (
 		type: 'layers',
 		composite: getMaskComposite(computedStyle),
 		style: {
+			padding: computedStyle.padding,
+			borderWidth: computedStyle.borderWidth,
 			maskSize: computedStyle.maskSize,
 			maskPosition: computedStyle.maskPosition,
 			maskRepeat: computedStyle.maskRepeat,

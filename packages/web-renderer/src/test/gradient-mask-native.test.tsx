@@ -279,3 +279,68 @@ test('preserves mixed WebKit mask operators inside and outside an inset clip', a
 	).blob({format: 'png'});
 	expect((await countNativePixels(reference, actual)).mismatchedPixels).toBe(0);
 });
+
+test('preserves mask box geometry on padded children inside inset clips', async (t) => {
+	if (!CSS.supports('-webkit-mask-composite', 'source-over')) {
+		t.skip();
+		return;
+	}
+
+	const fixture = {
+		component: () => (
+			<AbsoluteFill style={{background: 'white'}}>
+				{(
+					[
+						{maskClip: 'content-box'},
+						{maskClip: 'padding-box'},
+						{
+							maskOrigin: 'content-box',
+							maskRepeat: 'no-repeat',
+							maskSize: '50% 100%',
+						},
+					] as const
+				).map((style, i) => (
+					<div
+						key={JSON.stringify(style)}
+						style={{
+							position: 'absolute',
+							left: i * 80,
+							width: 80,
+							height: 64,
+							clipPath: 'inset(2px)',
+						}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								inset: 0,
+								background: 'red',
+								border: '4px solid red',
+								padding: '6px 10px',
+								maskImage: 'linear-gradient(black, black)',
+								...style,
+								WebkitMaskComposite: 'source-over',
+							}}
+						/>
+					</div>
+				))}
+			</AbsoluteFill>
+		),
+		id: 'inset-mask-box',
+		width: 240,
+		height: 64,
+		fps: 30,
+		durationInFrames: 1,
+	};
+	const reference = await captureNativeReference(fixture);
+	const actual = await (
+		await renderStillOnWeb({
+			composition: fixture,
+			licenseKey: 'free-license',
+			inputProps: {},
+			frame: 0,
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	expect((await countNativePixels(reference, actual)).mismatchedPixels).toBe(0);
+});
