@@ -34,7 +34,10 @@ import {
 	handleMask,
 	handleSvgClip,
 } from './handle-mask';
-import {supportsProjectedGroups} from './has-hard-image-edges';
+import {
+	hasHardImageEdges,
+	supportsProjectedGroups,
+} from './has-hard-image-edges';
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {getInsetPaint} from './inset-paint';
 import {hasPreserve3dParent, preserves3d} from './isolation';
@@ -453,7 +456,9 @@ export const processNode = async ({
 			// must see the complete fill, not two independently filtered strips.
 			computedStyle.filter === 'none' &&
 			context.filter === 'none' &&
-			(totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
+			(totalMatrix.m14 !== 0 ||
+				totalMatrix.m24 !== 0 ||
+				totalMatrix.m44 !== 1) &&
 			isSingleBackgroundFill(element, computedStyle) &&
 			computedStyle.backgroundColor.startsWith('rgb(') &&
 			/Chrome\/|Chromium\//.test(
@@ -461,7 +466,11 @@ export const processNode = async ({
 			)
 		) {
 			const in3DGroup = hasPreserve3dParent(element);
+			// A face parallel to the viewport has constant homogeneous W.
+			// Perspective still scales it when translated along Z.
+			const varyingDepth = totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0;
 			if (
+				(varyingDepth || (in3DGroup && !hasHardImageEdges())) &&
 				(!in3DGroup ||
 					supportsProjectedGroups(
 						element.ownerDocument.defaultView?.navigator.userAgent ?? '',

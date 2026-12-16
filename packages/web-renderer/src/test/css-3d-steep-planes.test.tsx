@@ -74,7 +74,7 @@ const makeTunnel = (
 	{
 		depth,
 		ceilingEdge,
-	}: {depth: number; ceilingEdge?: 'top' | 'bottom' | 'left' | 'right'},
+	}: {depth: number; ceilingEdge: 'top' | 'bottom' | 'left' | 'right' | null},
 ) => ({
 	id,
 	width,
@@ -137,7 +137,34 @@ const makeTunnel = (
 
 const matrix3dTunnel = makeTunnel('matrix3d-tunnel', [640, 480], 500, {
 	depth: 60,
+	ceilingEdge: null,
 });
+// A fully visible strip keeps analytical edge coverage even when both
+// edges fall in the same pixel. Compare a flat and a tilted face.
+const onScreenStrips = [0, 12].map((angle) => ({
+	id: `matrix3d-visible-strip-${angle}`,
+	width: 320,
+	height: 240,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: '#101820', perspective: 400}}>
+			<AbsoluteFill style={{transformStyle: 'preserve-3d'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 120,
+						top: 60,
+						width: 1,
+						height: 120,
+						backgroundColor: '#dd2222',
+						transform: `translateZ(-20px) rotateY(${angle}deg) scaleX(0.2)`,
+					}}
+				/>
+			</AbsoluteFill>
+		</AbsoluteFill>
+	),
+}));
 const clippedTunnels = [
 	// Rotate the same subpixel strip to exercise both axes and edge directions.
 	...(['top', 'right', 'bottom', 'left'] as const).flatMap((ceilingEdge) => {
@@ -152,8 +179,14 @@ const clippedTunnels = [
 			}),
 		);
 	}),
-	makeTunnel('matrix3d-integer-edge', [640, 480], 600, {depth: 30}),
-	makeTunnel('matrix3d-near-wall', [480, 360], 400, {depth: 90}),
+	makeTunnel('matrix3d-integer-edge', [640, 480], 600, {
+		depth: 30,
+		ceilingEdge: null,
+	}),
+	makeTunnel('matrix3d-near-wall', [480, 360], 400, {
+		depth: 90,
+		ceilingEdge: null,
+	}),
 ];
 
 const perspectiveParentVsTransform = {
@@ -470,7 +503,7 @@ test(
 			...(accelerated || softwareGroups
 				? [nestedTilt, movingParent, ...clippedCards]
 				: []),
-			...(accelerated ? clippedTunnels : []),
+			...(accelerated ? [...clippedTunnels, ...onScreenStrips] : []),
 			matrix3dTunnel,
 			perspectiveParentVsTransform,
 			steepPlaneAtOrigin,
@@ -507,6 +540,7 @@ test(
 				composition === translatedPerspective ||
 				composition === nestedTilt ||
 				clippedCards.some((card) => card === composition) ||
+				onScreenStrips.some((strip) => strip === composition) ||
 				clippedTunnels.some((tunnel) => tunnel === composition) ||
 				composition === compoundTilt ||
 				composition === fractionalTilt ||

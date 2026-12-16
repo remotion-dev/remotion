@@ -223,7 +223,14 @@ export const drawPerspectiveFill = async ({
 			sampleThinStrip,
 			color,
 		});
-		if (painted || !parallel || oversized) return painted;
+		// The two-strip fallback relies on a varying perspective divisor.
+		if (
+			painted ||
+			!parallel ||
+			oversized ||
+			(matrix.m14 === 0 && matrix.m24 === 0)
+		)
+			return painted;
 	}
 
 	const [a, b, c, d] = corners;
