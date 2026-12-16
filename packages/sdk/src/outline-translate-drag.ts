@@ -565,7 +565,7 @@ export const startCanvasOutlineTranslateDrag = <
 				dragStates: session.dragStates,
 				lastValues: session.lastValues,
 			});
-			if (changes.length === 0) {
+			if (dragStarted && changes.length === 0) {
 				clearCanvasOutlineOptimisticValues({
 					clearDragOverrides,
 					dragStates: session.dragStates,

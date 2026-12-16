@@ -109,6 +109,10 @@ const getOverlayTranslateTarget = ({
 					controls.videoConfigValues,
 				);
 	const propStatus = propStatuses?.[editorTranslateFieldKey] ?? null;
+	if (propStatus === null && getPropStatuses !== null) {
+		return null;
+	}
+
 	if (
 		propStatus !== null &&
 		propStatus.status !== 'static' &&
@@ -610,11 +614,11 @@ export const CanvasOutlineOverlay = React.memo(
 		const selectableOutlines = useMemo(
 			() =>
 				getCanvasSelectableOutlines({
-					tracks: resolvedTracks,
+					tracks,
 					timelinePosition: null,
-					resolveSequenceNodePathInfo: null,
+					resolveSequenceNodePathInfo,
 				}),
-			[resolvedTracks],
+			[resolveSequenceNodePathInfo, tracks],
 		);
 		const selectableItems = useMemo(
 			() =>

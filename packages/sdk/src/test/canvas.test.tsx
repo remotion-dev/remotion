@@ -1,12 +1,19 @@
 import {afterEach, expect, test} from 'bun:test';
 import {Player} from '@remotion/player';
-import {cleanup, render, waitFor} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, waitFor} from '@testing-library/react';
 import React from 'react';
-import {Sequence} from 'remotion';
+import {
+	Interactive,
+	Sequence,
+	type CanUpdateSequencePropSource,
+} from 'remotion';
 import {
 	Canvas,
 	connectEditorController,
 	createEditorController,
+	getEditorSequenceNodePathInfo,
+	type EditorSequencePropChange,
+	type SequenceNodePathInfo,
 } from '../index';
 
 afterEach(() => {
@@ -89,6 +96,109 @@ test('publishes the live layers from the Player composition', async () => {
 	unsubscribe();
 	view.unmount();
 	expect(controller.layers.getSnapshot()).toEqual([]);
+});
+
+test('the arrow keys move the selected layers that can be moved', async () => {
+	const controller = createEditorController();
+	const commits: (readonly EditorSequencePropChange[])[] = [];
+	const statuses: Record<string, CanUpdateSequencePropSource> = {
+		Static: {
+			status: 'static',
+			codeValue: '10px 20px',
+			keyframeDisplayOffsetAdjustment: null,
+		},
+	};
+	const getName = (nodePathInfo: SequenceNodePathInfo) =>
+		String(nodePathInfo.sequenceSubscriptionKey.nodePath[0]);
+	const Layers = () => (
+		<>
+			<Interactive.Div name="Static" style={{translate: '10px 20px'}} />
+			<Interactive.Div name="No status" style={{translate: '10px 20px'}} />
+			<Interactive.Div name="Unregistered" style={{translate: '10px 20px'}} />
+		</>
+	);
+	const getView = (withStatuses: boolean) => (
+		<Canvas
+			controller={controller}
+			onChangeCommitted={(changes) => commits.push(changes)}
+			getSequencePropStatuses={
+				withStatuses
+					? (nodePathInfo) => {
+							const status = statuses[getName(nodePathInfo)];
+							return status ? {'style.translate': status} : null;
+						}
+					: undefined
+			}
+		>
+			<Player
+				component={Layers}
+				durationInFrames={100}
+				compositionWidth={1920}
+				compositionHeight={1080}
+				fps={30}
+				numberOfSharedAudioTags={0}
+				initiallyMuted
+				acknowledgeRemotionLicense
+			/>
+		</Canvas>
+	);
+	const view = render(getView(true));
+	await waitFor(() => expect(controller.layers.getSnapshot()).toHaveLength(3));
+	act(() => {
+		controller.setSequenceNodePaths(
+			Object.fromEntries(
+				controller.layers.getSnapshot().flatMap(({sequence}) =>
+					sequence.displayName === 'Unregistered'
+						? []
+						: [
+								[
+									sequence.controls!.overrideId,
+									{
+										absolutePath: '/Comp.tsx',
+										nodePath: [sequence.displayName],
+										sequenceKeys: [],
+										effectKeys: [],
+										videoConfigValues: null,
+									},
+								],
+							],
+				),
+			),
+		);
+		controller.selection.setSnapshot({
+			selectedItems: controller.layers.getSnapshot().map((track) => ({
+				type: 'sequence' as const,
+				nodePathInfo: getEditorSequenceNodePathInfo(track),
+			})),
+			anchor: null,
+		});
+	});
+
+	const overlay = view.getByRole('group', {name: 'Canvas selection'});
+	const nudge = () => {
+		fireEvent.keyDown(overlay, {key: 'ArrowRight'});
+		fireEvent.keyDown(overlay, {key: 'ArrowRight'});
+		fireEvent.keyUp(overlay, {key: 'ArrowRight'});
+		return commits
+			.at(-1)!
+			.map(({nodePathInfo, value}) => [getName(nodePathInfo), value]);
+	};
+
+	expect(nudge()).toEqual([['Static', '12px 20px']]);
+	for (const {nodePathInfo} of controller.layers.getSnapshot()) {
+		if (nodePathInfo !== null) {
+			act(() => controller.optimisticValues.clear(nodePathInfo));
+		}
+	}
+
+	// Without statuses, the mounted values are moved. A layer without a
+	// registered source stays where it is.
+	view.rerender(getView(false));
+	expect(nudge()).toEqual([
+		['Static', '12px 20px'],
+		['No status', '12px 20px'],
+	]);
+	expect(commits).toHaveLength(2);
 });
 
 test('a detached editor sees the same nested ramp and repeated source frames as the preview', async () => {
