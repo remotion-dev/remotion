@@ -1217,6 +1217,7 @@ const sidebars: SidebarsConfig = {
 				'components',
 				'timing',
 				'speed-ramps',
+				'miscellaneous/snippets/freeze-portions',
 				'animating-properties',
 				'layers',
 				'composing',
@@ -1648,10 +1649,7 @@ const sidebars: SidebarsConfig = {
 		{
 			type: 'category',
 			label: 'Snippets',
-			items: [
-				'miscellaneous/snippets/freeze-portions',
-				'miscellaneous/snippets/combine-compositions',
-			],
+			items: ['miscellaneous/snippets/combine-compositions'],
 		},
 		{
 			type: 'category',
