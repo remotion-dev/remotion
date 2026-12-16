@@ -104,29 +104,15 @@ export const createLayerActions = (core: ActionCore) => {
         notify("No selected layers can be split at the playhead.");
         return false;
       }
-      return applyCodemod((project) => {
-        const uniqueSplits = new Map<string, (typeof splits)[number]>();
-        for (const split of splits) {
-          const key = JSON.stringify([
-            split.node.filePath,
-            split.node.nodePath,
-          ]);
-          const existing = uniqueSplits.get(key);
-          if (existing && existing.frame !== split.frame) {
-            throw new Error(
-              "Selected instances share source code but have different split points.",
-            );
-          }
-          uniqueSplits.set(key, split);
-        }
-        return splitSequences({
+      return applyCodemod((project) =>
+        splitSequences({
           project,
-          splits: [...uniqueSplits.values()].map((split) => ({
+          splits: splits.map((split) => ({
             ...split,
             node: resolveNode(split.node),
           })),
-        });
-      });
+        }),
+      );
     },
     wrapNode: (node: NodeReference, wrapper: "Sequence" | "AbsoluteFill") =>
       applyCodemod((project) =>
