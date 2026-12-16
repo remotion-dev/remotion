@@ -139,11 +139,6 @@ If the composition is primarily a timeline of video or audio clips, read
 Use [sequencing](sequencing.md) to choose the timing boundary and
 [timing props](timing-props.md) for the supported props and order of operations.
 
-## Speed ramps and pitch
-
-Use a `playbackRate` callback for [speed ramps](timing-props.md#speed-ramps).
-For audio and video from `@remotion/media`, use `preservePitch` to keep the original pitch as speed changes. Use a `toneFrequency` callback to [animate pitch](audio.md#pitch).
-
 ## Maps
 
 See [Remotion Maps](./remotion-maps/SKILL.md) if wanting to include maps in the video.

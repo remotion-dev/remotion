@@ -57,35 +57,7 @@ The item occupies `durationInFrames / playbackRate` frames in its parent timelin
 
 ### Speed ramps
 
-Pass a callback to [change playback speed over time](https://www.remotion.dev/docs/speed-ramps). Use the local frame it receives.
-Passing a different numeric `playbackRate` on every frame throws an error.
-
-```tsx
-import { Video } from "@remotion/media";
-import { interpolate, staticFile } from "remotion";
-
-const speed = (frame: number) =>
-  interpolate(frame, [0, 30, 60], [1, 0.25, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
-
-export const SlowMotion = () => (
-  <Video src={staticFile("video.mp4")} playbackRate={speed} preservePitch />
-);
-```
-
-Use the same syntax on `<Sequence>` to retime a group of animations.
-Return a positive, finite speed. Remotion adds the preceding speeds to find the source position, including fractional frames.
-The clip ends when the sum reaches `durationInFrames`.
-For long clips, keep the callback outside the component so Remotion can reuse the accumulated speeds.
-If the ramp depends on props, use `useCallback` with those dependencies.
-For Studio keyframe editing, write the callback inline as `playbackRate={(f) => interpolate(...)}`.
-For loops, `loopBehavior="repeat"` restarts the ramp each pass and `"extend"` keeps it advancing.
-Keep the loop behavior constant.
-
-For media, use `<Audio>` or `<Video>` from `@remotion/media`.
-`<Html5Audio>`, `<Html5Video>` and `<OffthreadVideo>` accept only constant speed and pitch. Use `@remotion/media` inside a sequence with a speed ramp.
+If you need to change the playback speed of an item over time, see [Speed ramps](https://www.remotion.dev/docs/speed-ramps).
 
 ### `loop`
 
