@@ -162,15 +162,6 @@ export const articles = [
 		slug: 'agents/plugins',
 	},
 	{
-		id: 'agents/skills-over-mcp',
-		title: 'Skills over MCP',
-		relativePath: 'docs/agents/skills-over-mcp.mdx',
-		compId: 'articles-docs-agents-skills-over-mcp',
-		crumb: 'Agents',
-		noAi: false,
-		slug: 'agents/skills-over-mcp',
-	},
-	{
 		id: 'agents/skills',
 		title: 'Agent Skills',
 		relativePath: 'docs/agents/skills.mdx',
@@ -205,15 +196,6 @@ export const articles = [
 		crumb: 'Artificial Intelligence',
 		noAi: false,
 		slug: 'ai/bolt',
-	},
-	{
-		id: 'ai/chatbot',
-		title: 'Use the Remotion Chatbot',
-		relativePath: 'docs/ai/chatbot.mdx',
-		compId: 'articles-docs-ai-chatbot',
-		crumb: 'Agents',
-		noAi: false,
-		slug: 'ai/chatbot',
 	},
 	{
 		id: 'ai/dynamic-compilation',
@@ -10941,7 +10923,7 @@ export const articles = [
 	},
 	{
 		id: 'video-tags',
-		title: 'Choosing a media component',
+		title: 'Video tags',
 		relativePath: 'docs/video-tags.mdx',
 		compId: 'articles-docs-video-tags',
 		crumb: 'Video and Audio',
