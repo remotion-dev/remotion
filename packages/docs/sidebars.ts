@@ -1208,7 +1208,11 @@ const sidebars: SidebarsConfig = {
 				type: 'doc',
 				id: 'agents/index',
 			},
-			items: ['agents/webmcp', 'ai/chatbot', 'agents/skills-over-mcp'],
+			items: [
+				'agents/webmcp',
+				{type: 'link', label: 'Chatbot', href: '/ai'},
+				'agents/skills-over-mcp',
+			],
 		},
 		{
 			type: 'html',

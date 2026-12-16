@@ -190,6 +190,11 @@ export default async function middleware(request: Request) {
 	);
 	if (legacyAgentPath) {
 		const [, legacyPath, extension = ''] = legacyAgentPath;
+		if (legacyPath === '/docs/ai/chatbot') {
+			url.pathname = '/ai';
+			return Response.redirect(url, 308);
+		}
+
 		const destination = legacyAgentDocRedirects.get(legacyPath);
 		if (destination) {
 			url.pathname = `${destination}${extension}`;

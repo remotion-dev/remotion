@@ -18,7 +18,7 @@ export const TableOfContents: React.FC = () => {
 					<strong>{'WebMCP'}</strong>
 					<div>Control Remotion Studio with an AI agent</div>
 				</TOCItem>
-				<TOCItem link="/docs/ai/chatbot">
+				<TOCItem link="/ai">
 					<strong>{'Chatbot'}</strong>
 					<div>Use the chatbot to get help with Remotion</div>
 				</TOCItem>

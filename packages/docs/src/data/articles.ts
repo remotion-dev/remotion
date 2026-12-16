@@ -207,15 +207,6 @@ export const articles = [
 		slug: 'ai/bolt',
 	},
 	{
-		id: 'ai/chatbot',
-		title: 'Use the Remotion Chatbot',
-		relativePath: 'docs/ai/chatbot.mdx',
-		compId: 'articles-docs-ai-chatbot',
-		crumb: 'Agents',
-		noAi: false,
-		slug: 'ai/chatbot',
-	},
-	{
 		id: 'ai/dynamic-compilation',
 		title: 'Just-in-time compilation of Remotion code',
 		relativePath: 'docs/ai/dynamic-compilation.mdx',
