@@ -126,6 +126,56 @@ The SDK does not list the places where a layer can be dropped. `reorderNodes()` 
 
 Moving a layer in time is not a reorder. It changes the `from` prop, see [Turning changes into code](/docs/sdk/applying-changes).
 
+## Splitting layers
+
+Splitting a layer at the playhead replaces its JSX element with two adjacent ones. Two functions take part:
+
+| Step                                                                                              | Function                                                          |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Check that the layer can be split at the playhead, and convert the playhead to the source's clock | [`getEditorSequenceSplit()`](/docs/sdk/get-editor-sequence-split) |
+| Split the JSX elements                                                                            | [`splitSequences()`](/docs/codemods/split-sequences)              |
+
+This function splits all layers of a selection that can be split, in one edit:
+
+```ts twoslash title="split-layers.ts"
+// @moduleResolution: bundler
+import type {CanUpdateSequencePropSource} from 'remotion';
+import type {EditorLayer} from '@remotion/sdk';
+declare const getTimingPropStatuses: (track: EditorLayer) => Record<string, CanUpdateSequencePropSource> | null;
+// ---cut---
+import {splitSequences, type CodemodProject} from '@remotion/codemods';
+import {getEditorSequenceSplit} from '@remotion/sdk';
+
+export const splitLayers = (project: CodemodProject, tracks: EditorLayer[], playhead: number) => {
+  const splits = tracks.flatMap((track) => {
+    const split = getEditorSequenceSplit({
+      track,
+      propStatuses: getTimingPropStatuses(track),
+      frame: playhead,
+    });
+    if (!split.canSplit || !track.nodePathInfo) {
+      return [];
+    }
+
+    const {absolutePath, nodePath, sequenceKeys} = track.nodePathInfo.sequenceSubscriptionKey;
+    return [
+      {
+        node: {filePath: absolutePath, nodePath},
+        frame: split.sourceFrame,
+        sequenceKeys,
+        videoConfig: track.sequence.controls?.videoConfigValues ?? undefined,
+      },
+    ];
+  });
+
+  return splits.length > 0 ? splitSequences({project, splits}) : null;
+};
+```
+
+`getTimingPropStatuses()` is a function of your application that reads the `from`, `durationInFrames`, `trimBefore` and `playbackRate` props with [`getNodeProps()`](/docs/codemods/get-node-props). `sequenceKeys` lets the codemod split layers of every component with [timing props](/docs/timing), such as [`<Solid>`](/docs/solid). `videoConfig` lets it split a layer whose timing uses [`useVideoConfig()`](/docs/use-video-config), for example `durationInFrames={4 * fps}`.
+
+For a layer that cannot be split, `getEditorSequenceSplit()` returns a [`reason`](/docs/sdk/get-editor-sequence-split#reason), a code that an application can turn into a text. To find out whether to offer splitting for a layer at all, independent of the playhead, use `canSplit` of [`getEditorSequenceActions()`](/docs/sdk/get-editor-sequence-actions#cansplit).
+
 ## See also
 
 - [`controller.layers`](/docs/sdk/create-editor-controller#layers)
