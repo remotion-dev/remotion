@@ -53,7 +53,43 @@ struct Vertex {
   return Vertex(vec4f(clip, 0., point.z), edges);
 }
 
+// Snap projected corners to the rasterizer's subpixel grid.
+fn projected(x: f32, y: f32) -> vec2f {
+  let p = panel.xAxis.xyz*x + panel.yAxis.xyz*y + panel.origin.xyz;
+  return round(p.xy/p.z * 256.) / 256.;
+}
+
+fn side(a: vec2f, b: vec2f, p: vec2f) -> f32 {
+  let edge = b-a;
+  let delta = p-a;
+  let crossProduct = edge.x*delta.y - edge.y*delta.x;
+  // A sample exactly on a shared edge belongs to just one face.
+  let topLeft = edge.y < 0. || (edge.y == 0. && edge.x > 0.);
+  return select(crossProduct, select(-1., 1., topLeft), crossProduct == 0.);
+}
+
+fn inside(a: vec2f, b: vec2f, c: vec2f, d: vec2f, p: vec2f) -> f32 {
+  let sides = vec4f(side(a,b,p), side(b,c,p), side(c,d,p), side(d,a,p));
+  return f32(all(sides > vec4f(0.)) || all(sides < vec4f(0.)));
+}
+
 @fragment fn shade(vertex: Vertex) -> @location(0) vec4f {
+  // origin.w flags thin clipped strips. Test the four sample locations
+  // against the entire quad instead of using only the nearest edge.
+  if (panel.origin.w > 0.) {
+    let lo = vec2f(panel.xAxis.w, panel.yAxis.w);
+    let hi = lo + panel.sizeAndScale.xy;
+    let a = projected(lo.x, lo.y);
+    let b = projected(hi.x, lo.y);
+    let c = projected(hi.x, hi.y);
+    let d = projected(lo.x, hi.y);
+    let u = vec2f(-0.125, -0.375);
+    let v = vec2f(0.375, -0.125);
+    let p = vertex.pos.xy;
+    let n = inside(a,b,c,d,p+u) + inside(a,b,c,d,p-u)
+          + inside(a,b,c,d,p+v) + inside(a,b,c,d,p-v);
+    return panel.color * (n * 0.25);
+  }
   let d = min(vertex.edges.xy, vertex.edges.zw);
   return panel.color * clamp(min(d.x, d.y) * vertex.pos.w, 0., 1.);
 }
@@ -136,7 +172,7 @@ const createRenderer = async (signal: AbortSignal) => {
 	return async (
 		ctx: OffscreenCanvasRenderingContext2D,
 		transform: DOMMatrix,
-		bounds: DOMRect,
+		{bounds, sampleThinStrip}: {bounds: DOMRect; sampleThinStrip: boolean},
 		rgb: number[],
 	) => {
 		if (signal.aborted || lost) return false;
@@ -161,7 +197,7 @@ const createRenderer = async (signal: AbortSignal) => {
 			m.e,
 			m.f,
 			m.m44,
-			0,
+			Number(sampleThinStrip),
 			bounds.width,
 			bounds.height,
 			2 / w,
@@ -228,11 +264,13 @@ export const makeProjectedFill = (signal: AbortSignal | null) => {
 			context,
 			matrix,
 			dimensions,
+			sampleThinStrip,
 			color,
 		}: {
 			context: OffscreenCanvasRenderingContext2D;
 			matrix: DOMMatrix;
 			dimensions: DOMRect;
+			sampleThinStrip: boolean;
 			color: string;
 		}) => {
 			if (
@@ -264,7 +302,7 @@ export const makeProjectedFill = (signal: AbortSignal | null) => {
 				return await draw(
 					context,
 					matrix,
-					dimensions,
+					{bounds: dimensions, sampleThinStrip},
 					match.slice(1).map((c) => Number(c) / 255),
 				);
 			} catch {

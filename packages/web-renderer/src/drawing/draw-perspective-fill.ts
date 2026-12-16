@@ -179,6 +179,7 @@ export const drawPerspectiveFill = async ({
 			transform.e * (transform.b * transform.m24 - transform.d * transform.m14);
 		if (!Number.isFinite(determinant) || Math.abs(determinant) < 1e-6)
 			return false;
+		let sampleThinStrip = false;
 		let bounds = new DOMRect(0, 0, dimensions.width, dimensions.height);
 		// Chromium crops preserve-3d render passes to whole layer pixels
 		// before projecting them. Direct fills retain their original edges.
@@ -194,8 +195,17 @@ export const drawPerspectiveFill = async ({
 			if (!clipped) return true;
 			bounds = clipped;
 			// A corner outside the guard can disappear during layer clipping.
+			const projected = transformDOMRect({rect: bounds, matrix: transform});
+			// A clipped wall can be just one layer pixel wide or project to
+			// less than one device pixel. Its opposing edge ramps overlap.
+			sampleThinStrip =
+				Math.min(
+					bounds.width,
+					bounds.height,
+					projected.width,
+					projected.height,
+				) <= 1;
 			if (oversized) {
-				const projected = transformDOMRect({rect: bounds, matrix: transform});
 				if (
 					projected.left < -2 * width ||
 					projected.top < -2 * height ||
@@ -210,6 +220,7 @@ export const drawPerspectiveFill = async ({
 			context,
 			matrix: transform,
 			dimensions: bounds,
+			sampleThinStrip,
 			color,
 		});
 		if (painted || !parallel || oversized) return painted;

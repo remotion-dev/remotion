@@ -582,12 +582,13 @@ export const calculateTransforms = ({
 		const motionPath = Boolean(
 			transformStyle.offsetPath && transformStyle.offsetPath !== 'none',
 		);
-		hasMotionPath ||= motionPath;
+
 		const translateZ = getIndividualTranslateZ(transformStyle.translate);
 		const transformable = canApplyCssTransforms({
 			computedStyle: transformStyle,
 			element: parent,
 		});
+		hasMotionPath ||= transformable && motionPath;
 		const hasApplicableTransformCssValue =
 			transformable &&
 			(hasAnyTransformCssValue(transformStyle) ||

@@ -70,7 +70,7 @@ const makeTunnel = (
 	id: string,
 	[width, height]: [number, number],
 	perspective: number,
-	depth: number,
+	{depth, ceilingOnly = false}: {depth: number; ceilingOnly?: boolean},
 ) => ({
 	id,
 	width,
@@ -97,32 +97,52 @@ const makeTunnel = (
 							['rotateX(-90deg)', '#2244dd'],
 							['rotateX(90deg)', '#dddd22'],
 						] as const
-					).map(([r, backgroundColor]) => (
-						<div
-							key={`${i}-${r}`}
-							style={{
-								position: 'absolute',
-								left: -200,
-								top: -200,
-								width: 400,
-								height: 180,
-								backgroundColor,
-								transform: new DOMMatrix(
-									`translate3d(0px,0px,${-i * 200 + depth}px) ${r} translateZ(-200px)`,
-								).toString(),
-							}}
-						/>
-					)),
+					)
+						.filter(
+							([r]) => !ceilingOnly || (i === 0 && r === 'rotateX(-90deg)'),
+						)
+						.map(([r, backgroundColor]) => (
+							<div
+								key={`${i}-${r}`}
+								style={{
+									position: 'absolute',
+									left: -200,
+									top: -200,
+									width: 400,
+									height: 180,
+									backgroundColor,
+									transform: new DOMMatrix(
+										`translate3d(0px,0px,${-i * 200 + depth}px) ${r} translateZ(-200px)`,
+									).toString(),
+								}}
+							/>
+						)),
 				)}
 			</div>
 		</AbsoluteFill>
 	),
 });
 
-const matrix3dTunnel = makeTunnel('matrix3d-tunnel', [640, 480], 500, 60);
+const matrix3dTunnel = makeTunnel('matrix3d-tunnel', [640, 480], 500, {
+	depth: 60,
+});
 const clippedTunnels = [
-	makeTunnel('matrix3d-integer-edge', [640, 480], 600, 30),
-	makeTunnel('matrix3d-near-wall', [480, 360], 400, 90),
+	// Leave a fraction of the ceiling visible along the top edge.
+	makeTunnel('matrix3d-half-coverage', [960, 540], 400, {
+		depth: 30,
+		ceilingOnly: true,
+	}),
+	makeTunnel('matrix3d-quarter-coverage', [960, 540], 400, {
+		depth: 30.2,
+		ceilingOnly: true,
+	}),
+	makeTunnel('matrix3d-outside-samples', [960, 540], 400, {
+		depth: 30.6,
+		ceilingOnly: true,
+	}),
+
+	makeTunnel('matrix3d-integer-edge', [640, 480], 600, {depth: 30}),
+	makeTunnel('matrix3d-near-wall', [480, 360], 400, {depth: 90}),
 ];
 
 const perspectiveParentVsTransform = {

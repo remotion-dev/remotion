@@ -653,3 +653,31 @@ for (const mixed of [false, true])
 		expect(getComputedStyle(parent).offsetPath).not.toBe(path);
 		expect(getComputedStyle(parent).offsetPath).not.toBe('none');
 	});
+
+test('a motion path on display contents leaves fractional projected geometry unchanged', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:fixed;inset:0;perspective:400px';
+	const wrapper = document.createElement('div');
+	wrapper.style.display = 'contents';
+	const card = document.createElement('div');
+	card.style.cssText =
+		'position:absolute;left:140.5px;top:120.125px;width:200.125px;height:120.5px;transform:rotateY(45deg)';
+	wrapper.append(card);
+	root.append(wrapper);
+	document.body.append(root);
+	t.onTestFinished(() => root.remove());
+	const read = () => {
+		using plan = calculateTransforms({
+			element: card,
+			rootElement: root,
+			transformStyleCache: new WeakMap(),
+			isolated: false,
+		});
+		const {dimensions, matrix} = plan.getProjectedFillGeometry();
+		return [dimensions.toJSON(), matrix.toJSON()];
+	};
+
+	const before = read();
+	wrapper.style.offsetPath = 'path("M 10 10 L 100 20")';
+	expect(read()).toEqual(before);
+});
