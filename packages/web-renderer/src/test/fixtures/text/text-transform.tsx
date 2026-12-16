@@ -66,7 +66,12 @@ const CaptionCases = () => (
 		<div lang="en" style={{textTransform: 'capitalize'}}>
 			news<span>letter</span> today
 		</div>
-		<div lang="de" style={{textTransform: 'uppercase'}}>
+		<style>{'.caption-case span { visibility: inherit !important; }'}</style>
+		<div
+			className="caption-case"
+			lang="de"
+			style={{textTransform: 'uppercase'}}
+		>
 			große straße
 		</div>
 		<div lang="el" style={{textTransform: 'uppercase'}}>
