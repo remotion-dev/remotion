@@ -23,6 +23,7 @@ const hasOpaqueStage = (
 		style.borderRadius !== '0px' ||
 		style.visibility !== 'visible' ||
 		style.clip !== 'auto' ||
+		(style.overflow !== 'visible' && style.borderWidth !== '0px') ||
 		style.display === 'contents' ||
 		style.isolation !== 'auto'
 	)
@@ -44,6 +45,7 @@ const supportsBlur = (
 ) => {
 	if (
 		!(panel instanceof HTMLElement) ||
+		(panel.currentCSSZoom ?? 1) !== 1 ||
 		style.visibility !== 'visible' ||
 		style.backgroundImage !== 'none' ||
 		style.borderWidth !== '0px' ||
@@ -101,7 +103,11 @@ export const getCapturePlan = (root: HTMLElement, scale: number) => {
 	for (let i = -1; i < children.length; i++) {
 		const node = i === -1 ? root : children[i];
 		const style = getComputedStyle(node);
-		if (style.zIndex !== 'auto' && Number(style.zIndex) !== 0)
+		// A blending descendant can isolate a blur panel on a transparent layer.
+		if (
+			style.mixBlendMode !== 'normal' ||
+			(style.zIndex !== 'auto' && Number(style.zIndex) !== 0)
+		)
 			unsupported = true;
 		if (hasUrlMaskImage(style))
 			return {

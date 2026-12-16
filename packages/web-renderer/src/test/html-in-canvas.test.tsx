@@ -5,6 +5,7 @@ import {createRoot} from 'react-dom/client';
 import {HtmlInCanvas, Internals, useCurrentFrame} from 'remotion';
 import {expect, test, vi} from 'vitest';
 import {createScaffold} from '../create-scaffold';
+import {getCapturePlan} from '../drawing/capture-plan';
 import {prepareFittedCanvases} from '../drawing/prepare-fitted-canvases';
 import {
 	drawWithHtmlInCanvas,
@@ -2155,70 +2156,111 @@ test('restores the blur panel before falling back after a failed native draw', a
 	);
 });
 
-test.for(['transparent', 'panel', 'ancestor'])(
-	'keeps native blur for a %s backdrop constraint',
-	async (mode, t) => {
-		if (!supportsNativeHtmlInCanvas()) {
-			t.skip();
-			return;
-		}
+test.for([
+	'transparent',
+	'panel',
+	'ancestor',
+	'zoom',
+	'parent-zoom',
+	'blend',
+	'clipped',
+])('keeps native blur for a %s backdrop constraint', async (mode, t) => {
+	if (!supportsNativeHtmlInCanvas()) {
+		t.skip();
+		return;
+	}
 
-		const draw = spyOnNativeDraw();
-		t.onTestFinished(() => {
-			draw.mockRestore();
-		});
-		const motion = {
-			offsetPath: 'path("M 80 80 L 90 80")',
-			offsetRotate: '90deg',
-		};
-		const composition = {
-			id: 'blur-constraint',
-			width: 160,
-			height: 160,
-			fps: 30,
-			durationInFrames: 1,
-			component: () => (
+	const draw = spyOnNativeDraw();
+	t.onTestFinished(() => {
+		draw.mockRestore();
+	});
+	const motion = {
+		offsetPath: 'path("M 80 80 L 90 80")',
+		offsetRotate: '90deg',
+	};
+	const composition = {
+		id: 'blur-constraint',
+		width: 160,
+		height: 160,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<div
+				style={{
+					position: 'absolute',
+					inset: 0,
+					zoom: mode === 'parent-zoom' ? 2 : 1,
+					overflow: mode === 'clipped' ? 'hidden' : 'visible',
+					border: mode === 'clipped' ? '10px solid black' : 'none',
+					backgroundColor: mode === 'transparent' ? 'transparent' : 'white',
+					...(mode === 'ancestor' ? motion : {}),
+				}}
+			>
 				<div
 					style={{
 						position: 'absolute',
-						inset: 0,
-						backgroundColor: mode === 'transparent' ? 'transparent' : 'white',
-						...(mode === 'ancestor' ? motion : {}),
+						left: mode === 'clipped' ? -5 : 10,
+						top: 10,
+						width: 30,
+						height: 60,
+						backgroundColor: 'red',
+					}}
+				/>
+				<div
+					style={{
+						position: 'absolute',
+						left: mode === 'clipped' ? -5 : 10,
+						top: 10,
+						width: 60,
+						height: 60,
+						borderRadius: 8,
+						zoom: mode === 'zoom' ? 2 : 1,
+						backdropFilter: 'blur(6px)',
+						...(mode === 'panel' ? motion : {}),
 					}}
 				>
-					<div
-						style={{
-							position: 'absolute',
-							left: 50,
-							top: 50,
-							width: 30,
-							height: 60,
-							backgroundColor: 'red',
-						}}
-					/>
-					<div
-						style={{
-							position: 'absolute',
-							left: 50,
-							top: 50,
-							width: 60,
-							height: 60,
-							borderRadius: 8,
-							backdropFilter: 'blur(6px)',
-							...(mode === 'panel' ? motion : {}),
-						}}
-					/>
+					{mode === 'blend' ? (
+						<div
+							style={{
+								width: 30,
+								height: 30,
+								background: 'blue',
+								mixBlendMode: 'multiply',
+							}}
+						/>
+					) : null}
 				</div>
-			),
-		};
-		await renderStillOnWeb({
-			composition,
-			frame: 0,
-			transparent: true,
-			inputProps: {},
-			licenseKey: 'free-license',
-			allowHtmlInCanvas: true,
-		});
-		expect(draw).toHaveBeenCalledOnce();
-	},
-);
+			</div>
+		),
+	};
+	await renderStillOnWeb({
+		composition,
+		frame: 0,
+		transparent: true,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: true,
+	});
+	expect(draw).toHaveBeenCalledOnce();
+});
+
+test('keeps an overlay inside the padding-box clip of its stage', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:absolute;inset:0;width:160px;height:160px';
+	const stage = document.createElement('div');
+	stage.style.cssText =
+		'position:absolute;inset:0;background:white;overflow:hidden';
+	const source = document.createElement('canvas');
+	source.style.position = 'absolute';
+	const panel = document.createElement('div');
+	panel.style.cssText =
+		'position:absolute;width:60px;height:60px;left:5px;top:10px;border-radius:8px;backdrop-filter:blur(6px)';
+	stage.append(source, panel);
+	root.append(stage);
+	document.body.append(root);
+	t.onTestFinished(() => root.remove());
+	expect(getCapturePlan(root, 1)?.overlay).toBeTypeOf('function');
+	stage.style.border = '10px solid black';
+	panel.style.left = '-5px';
+	expect(getCapturePlan(root, 1)).toBeNull();
+});
