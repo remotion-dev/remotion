@@ -32,7 +32,6 @@ export const prepareShadowBox = async ({
 		!(
 			element instanceof HTMLDivElement || element instanceof HTMLSpanElement
 		) ||
-		element.hasChildNodes() ||
 		width <= 0 ||
 		height <= 0 ||
 		![width, height, left, top].every(Number.isInteger) ||

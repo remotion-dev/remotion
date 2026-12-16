@@ -216,8 +216,10 @@ export const processNode = async ({
 		return {type: 'continue', cleanupAfterChildren: null};
 	}
 
+	// A non-empty box must retain its group until the children are painted.
 	const shadowBox =
 		computedStyle.boxShadow !== 'none' &&
+		(!precompositing.needsPrecompositing || !element.hasChildNodes()) &&
 		scale === 1 &&
 		totalMatrix.a === 1 &&
 		totalMatrix.d === 1 &&
