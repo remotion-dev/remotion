@@ -5,6 +5,7 @@ import { Internals } from "remotion";
 import {
   areEditorSequenceNodesJsxSiblings,
   editorKeyframeEasingPresets,
+  findEditorLayers,
   getEditorSelectionItemKey,
   getEditorSequenceActions,
   getEditorSequenceReorderInsertionIndex,
@@ -694,13 +695,10 @@ export const Timeline: React.FC = () => {
         draggedItem: layer.selectionItem,
         selectedItems: host.controller.selection.getSnapshot().selectedItems,
       });
-      const sourceLayers = selected.map((info) =>
-        layers.find(
-          (candidate) =>
-            getEditorSelectionItemKey(candidate.selectionItem) ===
-            getEditorSelectionItemKey({ type: "sequence", nodePathInfo: info }),
-        ),
-      );
+      const sourceLayers = findEditorLayers({
+        layers,
+        nodePathInfos: selected,
+      });
       if (
         sourceLayers.some(
           (sourceLayer) =>

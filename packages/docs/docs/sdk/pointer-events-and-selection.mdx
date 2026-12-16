@@ -105,7 +105,7 @@ The [SDK overview](/docs/sdk/api) contains a complete layer list with this handl
 
 ## Keeping the selection after an edit
 
-An edit can change the node path of a layer. Pass the remappings of the codemod to [`queueSequenceNodePathRemappings()`](/docs/sdk/create-editor-controller#queuesequencenodepathremappings). Selected items then follow their layer, and items whose layer was removed leave the selection.
+An edit can change the node path of a layer. Pass the remappings of the codemod to [`queueSequenceNodePathRemappings()`](/docs/sdk/create-editor-controller#queuesequencenodepathremappings). Selected items then follow their layer, and items whose layer was removed leave the selection. For a selection that your application keeps itself, use [`remapEditorSelection()`](/docs/sdk/remap-editor-selection).
 
 ## See also
 

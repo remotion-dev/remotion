@@ -103,6 +103,8 @@ Selected items whose node was removed leave the selection, other selected items 
 
 `remapSequenceNodePaths(remappings)` applies the remappings of one edit right away instead of queueing them. Use it when you swap the mounted tree yourself, in the same task as the swap.
 
+[`remapEditorSelection()`](/docs/sdk/remap-editor-selection) applies remappings to a selection that is not the one of the controller.
+
 ### optimisticValues
 
 Preview prop values on mounted sequences without changing the source. Optimistic values are applied to sequences that have a `nodePathInfo`, so register node paths first. They are kept while the composition stays mounted and are not persisted; write the final value to the source, for example with [`updateNodeProps()`](/docs/codemods/update-node-props), and clear the optimistic value once the update has been applied.

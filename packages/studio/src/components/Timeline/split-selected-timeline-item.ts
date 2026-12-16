@@ -1,4 +1,5 @@
 import {
+	findEditorLayers,
 	getEditorSequenceSplit,
 	type EditorSequenceSplitReason,
 } from '@remotion/sdk';
@@ -13,7 +14,6 @@ import {isStudioSelectionEnabled} from '../../helpers/interactivity-enabled';
 import {getPreviewServerConnectionState} from '../../helpers/preview-server-events';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {splitSequences as splitSequencesApi} from '../split-sequences-api';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {
 	acknowledgePendingSequenceSplit,
 	beginPendingSequenceSplit,
@@ -152,9 +152,9 @@ export const prepareSelectedSplits = (
 	for (const selection of selections) {
 		if (selection.type !== 'sequence') continue;
 		const {nodePathInfo} = selection;
-		const track = findTrackForNodePathInfo({
-			tracks,
-			nodePathInfo,
+		const [track] = findEditorLayers({
+			layers: tracks,
+			nodePathInfos: [nodePathInfo],
 		});
 		const sequencePropStatuses = propStatuses
 			? Internals.getPropStatusesCtx(

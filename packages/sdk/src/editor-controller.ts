@@ -171,11 +171,12 @@ export const createEditorController = (): EditorController => {
 			setNodePaths(nextNodePaths);
 		}
 
-		const nextSelection = remapEditorSelection(
-			selection.getSnapshot(),
-			remappings,
-		);
-		if (nextSelection !== null) {
+		const currentSelection = selection.getSnapshot();
+		const nextSelection = remapEditorSelection({
+			selection: currentSelection,
+			edits: [{nodePathRemappings: remappings}],
+		});
+		if (nextSelection !== currentSelection) {
 			selection.setSnapshot(nextSelection);
 		}
 
