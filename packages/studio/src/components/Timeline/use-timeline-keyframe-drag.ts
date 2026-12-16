@@ -30,7 +30,6 @@ import {
 import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {callMoveKeyframes} from './call-move-keyframe';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {finishKeyframePreview} from './finish-keyframe-preview';
 import {
 	getKeyframeDisplayOffset,
@@ -247,7 +246,7 @@ const getTimelineKeyframeDragTarget = ({
 		return null;
 	}
 
-	const track = findTrackForNodePathInfo({
+	const track = EditorInternals.findTrackForNodePathInfo({
 		tracks,
 		nodePathInfo,
 	});

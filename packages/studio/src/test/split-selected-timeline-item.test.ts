@@ -8,10 +8,7 @@ import type {
 	TSequence,
 } from 'remotion';
 import {Internals} from 'remotion';
-import {
-	getTimelineSequenceSplitEligibility,
-	splitSelectedTimelineItems,
-} from '../components/Timeline/split-selected-timeline-item';
+import {splitSelectedTimelineItems} from '../components/Timeline/split-selected-timeline-item';
 import type {SequenceNodePathInfo} from '../helpers/get-timeline-sequence-sort-key';
 import {makeRuntimeValueStore} from './make-runtime-value-store';
 
@@ -80,7 +77,7 @@ test('getTimelineSequenceSplitEligibility accepts an editable sequence in range'
 	const nodePathInfo = makeNodePathInfo(['body', 0]);
 
 	expect(
-		getTimelineSequenceSplitEligibility({
+		EditorInternals.getTimelineSequenceSplitEligibility({
 			selection: {type: 'sequence', nodePathInfo},
 			sequence: makeSequence(),
 			splitFrame: 30,
@@ -101,28 +98,28 @@ test('getTimelineSequenceSplitEligibility rejects unsupported split positions', 
 	const selection = {type: 'sequence' as const, nodePathInfo};
 
 	expect(
-		getTimelineSequenceSplitEligibility({
+		EditorInternals.getTimelineSequenceSplitEligibility({
 			selection,
 			sequence: makeSequence(),
 			splitFrame: 10,
 		}).canSplit,
 	).toBe(false);
 	expect(
-		getTimelineSequenceSplitEligibility({
+		EditorInternals.getTimelineSequenceSplitEligibility({
 			selection,
 			sequence: makeSequence(),
 			splitFrame: 60,
 		}).canSplit,
 	).toBe(false);
 	expect(
-		getTimelineSequenceSplitEligibility({
+		EditorInternals.getTimelineSequenceSplitEligibility({
 			selection,
 			sequence: makeSequence(),
 			splitFrame: 9,
 		}).canSplit,
 	).toBe(false);
 	expect(
-		getTimelineSequenceSplitEligibility({
+		EditorInternals.getTimelineSequenceSplitEligibility({
 			selection,
 			sequence: makeSequence(),
 			splitFrame: 10.5,
@@ -135,14 +132,14 @@ test('getTimelineSequenceSplitEligibility rejects non-editable sequence shapes',
 	const selection = {type: 'sequence' as const, nodePathInfo};
 
 	expect(
-		getTimelineSequenceSplitEligibility({
+		EditorInternals.getTimelineSequenceSplitEligibility({
 			selection,
 			sequence: makeSequence(),
 			splitFrame: 30,
 		}).canSplit,
 	).toBe(false);
 	expect(
-		getTimelineSequenceSplitEligibility({
+		EditorInternals.getTimelineSequenceSplitEligibility({
 			selection: {
 				type: 'sequence',
 				nodePathInfo: makeNodePathInfo(['body', 1]),
@@ -152,7 +149,7 @@ test('getTimelineSequenceSplitEligibility rejects non-editable sequence shapes',
 		}).canSplit,
 	).toBe(false);
 	expect(
-		getTimelineSequenceSplitEligibility({
+		EditorInternals.getTimelineSequenceSplitEligibility({
 			selection: {
 				type: 'sequence',
 				nodePathInfo: makeNodePathInfo(['body', 2]),
@@ -187,7 +184,7 @@ test('getTimelineSequenceSplitEligibility derives timing support from schema key
 	};
 
 	expect(
-		getTimelineSequenceSplitEligibility({
+		EditorInternals.getTimelineSequenceSplitEligibility({
 			selection: {type: 'sequence', nodePathInfo: withoutFrom},
 			sequence: makeSequence(),
 			splitFrame: 30,
@@ -202,7 +199,7 @@ test('getTimelineSequenceSplitEligibility rejects dynamic timing props', () => {
 	const nodePathInfo = makeNodePathInfo(['body', 0]);
 
 	expect(
-		getTimelineSequenceSplitEligibility({
+		EditorInternals.getTimelineSequenceSplitEligibility({
 			selection: {type: 'sequence', nodePathInfo},
 			sequence: makeSequence(),
 			splitFrame: 30,

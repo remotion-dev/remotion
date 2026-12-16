@@ -92,7 +92,6 @@ import {
 	getSequencePropClipboardDataFromSelection,
 } from '../components/Timeline/sequence-prop-clipboard';
 import {shouldSubscribeToSequenceProps} from '../components/Timeline/should-subscribe-to-sequence-props';
-import {getTimelineSequenceSplitEligibility} from '../components/Timeline/split-selected-timeline-item';
 import {parseCssRotationToEuler} from '../components/Timeline/timeline-rotation-utils';
 import {
 	getEasingClipboardDataFromSelection,
@@ -2392,7 +2391,7 @@ test('Looping timeline items cannot be resized or split', () => {
 	});
 	expect(resizeTargets).toBeNull();
 	expect(
-		getTimelineSequenceSplitEligibility({
+		EditorInternals.getTimelineSequenceSplitEligibility({
 			selection,
 			sequence: loopedSequence,
 			splitFrame: 10,

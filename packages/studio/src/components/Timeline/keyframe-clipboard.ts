@@ -1,4 +1,4 @@
-import {getEditorKeyframes} from '@remotion/sdk';
+import {EditorInternals, getEditorKeyframes} from '@remotion/sdk';
 import type {
 	AddKeyframesRequest,
 	KeyframeClipboardData,
@@ -17,7 +17,6 @@ import {
 } from 'remotion';
 import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {
 	getEasingSegmentIndex,
 	getVolumeKeyframeAtDisplayFrame,
@@ -110,7 +109,7 @@ const resolveKeyframeField = ({
 		return null;
 	}
 
-	const track = findTrackForNodePathInfo({
+	const track = EditorInternals.findTrackForNodePathInfo({
 		tracks,
 		nodePathInfo: selection.nodePathInfo,
 	});

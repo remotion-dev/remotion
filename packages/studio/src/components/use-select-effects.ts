@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import {useCallback, useContext, useRef} from 'react';
 import {Internals} from 'remotion';
 import {canUseEffectOperations} from '../helpers/browser-studio-operations';
@@ -5,7 +6,6 @@ import {useTimelineCalculator} from '../helpers/calculate-timeline';
 import type {SequenceNodePathInfo} from '../helpers/get-timeline-sequence-sort-key';
 import {SidebarContext} from '../state/sidebar';
 import {OverrideIdToNodePathMappingsRefContext} from './SequencePropsSubscriptionProvider';
-import {findTrackForNodePathInfo} from './Timeline/find-track-for-node-path-info';
 import {useCurrentTimelineSelectionStateAsRef} from './Timeline/TimelineSelection';
 import {canApplyEffects} from './use-prepare-html-in-canvas-wrap';
 
@@ -28,7 +28,10 @@ export const useSelectEffects = () => {
 				sequences: sequencesRef.current,
 				overrideIdsToNodePaths: mappingsRef.current,
 			});
-			const track = findTrackForNodePathInfo({tracks, nodePathInfo});
+			const track = EditorInternals.findTrackForNodePathInfo({
+				tracks,
+				nodePathInfo,
+			});
 			if (!track || !canApplyEffects(track.sequence, nodePathInfo))
 				return false;
 

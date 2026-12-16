@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import {
 	stringifySequenceExpandedRowKey,
 	type EffectDefinition,
@@ -12,7 +13,6 @@ import {SetSelectedModalContext} from '../state/modals';
 import {getHtmlInCanvasWrapperTiming} from './InspectorPanel/get-html-in-canvas-wrapper-timing';
 import {showNotification} from './Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from './SequencePropsSubscriptionProvider';
-import {findTrackForNodePathInfo} from './Timeline/find-track-for-node-path-info';
 import {getCurrentFrame} from './Timeline/imperative-state';
 import {getOriginalLocationFromStack} from './Timeline/TimelineStack/get-stack';
 import {wrapNode} from './wrap-node-api';
@@ -168,7 +168,10 @@ export const usePrepareHtmlInCanvasWrap = () => {
 				sequences,
 				overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
 			});
-			const track = findTrackForNodePathInfo({tracks, nodePathInfo});
+			const track = EditorInternals.findTrackForNodePathInfo({
+				tracks,
+				nodePathInfo,
+			});
 			if (!track || !canApplyEffects(track.sequence, nodePathInfo)) {
 				return null;
 			}

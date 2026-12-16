@@ -36,7 +36,6 @@ import {
 import {useIsSplittingSequence} from '../Timeline/pending-sequence-splits';
 import {
 	canSplitTimelineSequences,
-	getTimelineSequenceSplitEligibility,
 	splitTimelineSequenceFromSource,
 } from '../Timeline/split-selected-timeline-item';
 import type {TimelineSelection} from '../Timeline/TimelineSelection';
@@ -83,7 +82,7 @@ const SplitSequenceQuickAction: React.FC<{
 	);
 	const eligibility = useMemo(
 		() =>
-			getTimelineSequenceSplitEligibility({
+			EditorInternals.getTimelineSequenceSplitEligibility({
 				selection,
 				sequence: track.sequence,
 				splitFrame: timelinePosition,

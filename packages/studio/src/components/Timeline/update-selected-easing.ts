@@ -17,7 +17,6 @@ import type {
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import {callBatchUpdateKeyframeSettings} from './call-update-keyframe-settings';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
 import type {SetPropStatuses} from './save-sequence-prop';
 import type {
@@ -77,7 +76,7 @@ export const getSelectedEasingUpdate = ({
 		return null;
 	}
 
-	const track = findTrackForNodePathInfo({
+	const track = EditorInternals.findTrackForNodePathInfo({
 		tracks,
 		nodePathInfo: selection.nodePathInfo,
 	});
