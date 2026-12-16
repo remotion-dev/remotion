@@ -1,0 +1,43 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-agents-antigravity-plugin.png
+crumb: 'Agents'
+title: Google Antigravity plugin
+---
+
+The [Remotion plugin for Google Antigravity](https://github.com/remotion-dev/antigravity-plugin) includes [Remotion Agent Skills](/docs/agents/skills) for creating, previewing and rendering videos.
+
+## Installation
+
+Install the plugin from GitHub using the [Antigravity CLI](https://antigravity.google/docs/plugins/#cli-shell-subcommands-agy-plugin).
+
+```bash title="Terminal"
+agy plugin install https://github.com/remotion-dev/antigravity-plugin
+```
+
+Run the following command to check that `remotion` is enabled and lists the installed skills.
+
+```bash title="Terminal"
+agy plugin list
+```
+
+## Usage
+
+Ask Antigravity to create or edit a Remotion video.
+
+<SuggestedPrompt prompt="Make a promo video for a record store using Remotion" />
+
+## Updating
+
+Remotion publishes the plugin to GitHub with each release. Run the install command again to replace the installed copy with the latest version.
+
+## See also
+
+- [Claude Code plugin](/docs/agents/claude-code-plugin)
+- [Codex plugin](/docs/agents/codex-plugin)
+- [Grok Build plugin](/docs/agents/grok-build-plugin)
+- [GitHub Copilot plugin](/docs/agents/github-copilot-plugin)
+- [Kimi Code plugin](/docs/agents/kimi-code-plugin)
+- [MiniMax Code plugin](/docs/agents/minimax-code-plugin)
+- [Remotion Agent Skills](/docs/agents/skills)
+- [Make videos with coding agents](/docs/agents)
+- [Plugin source code](https://github.com/remotion-dev/remotion/tree/main/packages/antigravity-plugin)

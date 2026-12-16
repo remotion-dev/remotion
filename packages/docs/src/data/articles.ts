@@ -81,6 +81,15 @@ export const articles = [
 		slug: 'after-effects',
 	},
 	{
+		id: 'agents/antigravity-plugin',
+		title: 'Google Antigravity plugin',
+		relativePath: 'docs/agents/antigravity-plugin.mdx',
+		compId: 'articles-docs-agents-antigravity-plugin',
+		crumb: 'Agents',
+		noAi: false,
+		slug: 'agents/antigravity-plugin',
+	},
+	{
 		id: 'agents/claude-code-plugin',
 		title: 'Claude Code plugin',
 		relativePath: 'docs/agents/claude-code-plugin.mdx',
@@ -9171,6 +9180,15 @@ export const articles = [
 		crumb: 'API',
 		noAi: false,
 		slug: 'solid',
+	},
+	{
+		id: 'speed-ramps',
+		title: 'Speed ramps',
+		relativePath: 'docs/speed-ramps.mdx',
+		compId: 'articles-docs-speed-ramps',
+		crumb: 'Video and Audio',
+		noAi: false,
+		slug: 'speed-ramps',
 	},
 	{
 		id: 'spline',

@@ -65,6 +65,7 @@ const makeSequence = (
 		effectRuntimeValues: null,
 		isInsideSeries: false,
 		sequencePlaybackRate: 1,
+		playbackRateCurve: null,
 		frozenFrame: null,
 		type: 'sequence',
 		...overrides,
@@ -330,4 +331,39 @@ test('splitSelectedTimelineItems skips ineligible clips and reports the partial 
 	expect(notifications).toEqual([
 		'Split 1 clip. Skipped 1 clip that could not be split.',
 	]);
+});
+
+test('a split at the playhead follows the trimmed parent ramp and keeps fractional frames', async () => {
+	const nodePathInfo = makeNodePathInfo(['body', 0]);
+	const parent = makeSequence(
+		{
+			id: 'parent',
+			from: 10,
+			trimBefore: 5,
+			playbackRateCurve: {
+				rate: (frame) => (frame < 10 ? 0.5 : 1.5),
+				behavior: 'repeat',
+			},
+		},
+		'parent-override',
+	);
+	const {tracks} = EditorInternals.createTimelineCalculator()({
+		sequences: [parent, makeSequence({parent: parent.id})],
+		overrideIdsToNodePaths: {override: nodePathInfo.sequenceSubscriptionKey},
+	});
+	const cuts: number[] = [];
+	await splitSelectedTimelineItems({
+		selections: [{type: 'sequence', nodePathInfo}],
+		tracks,
+		propStatuses: undefined,
+		splitFrame: 27,
+		splitSequences: ({sequences}) => {
+			cuts.push(...sequences.map(({splitFrame}) => splitFrame));
+			return Promise.resolve(true);
+		},
+	});
+
+	// The parent starts at frame 10. Its first 17 frames cover 5 + 10.5
+	// source frames, in addition to the five trimmed from the start.
+	expect(cuts).toEqual([20.5]);
 });

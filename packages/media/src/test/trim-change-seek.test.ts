@@ -3,6 +3,7 @@ import {MediaPlayer} from '../media-player';
 
 test('setTrimRange should atomically update trims when paused', async () => {
 	const player = new MediaPlayer({
+		ramp: null,
 		canvas: null,
 		src: '/bigbuckbunny.mp4',
 		logLevel: 'error',

@@ -3,7 +3,7 @@
 	"name": "remotion",
 	"displayName": "Remotion",
 	"version": "4.0.550",
-	"description": "Remotion video creation skills — best practices, animations, audio, captions, 3D, and more for building programmatic videos with React.",
+	"description": "Create videos with React. On request, Remotion writes project files, assets and configuration, and installs or updates project dependencies.",
 	"author": {
 		"name": "Remotion",
 		"email": "hi@remotion.dev",

@@ -9,7 +9,7 @@ If this is not the next task, see [Remotion Best Practices](../remotion-best-pra
 
 ## Scaffold a project
 
-If a project already exists, skip this.
+If a project already exists, skip this. Only scaffold when the user asks to create a project or video. Explain where the new files will go, that dependencies will be installed and that a Git repository may be initialized. If the user has not requested a new project, ask before creating one.
 Ensure Node.js and Git is installed, and the current folder is appropriate for starting a new project.
 `create-video` also installs the dependencies. If it logs an error while installing them, run `npm i` in the project.
 
@@ -17,11 +17,7 @@ Inspect the current folder, including hidden files, before choosing where to sca
 
 ### Empty folder
 
-If it is empty, or contains only disposable operating-system metadata such as `.DS_Store`, create the project directly in the current folder.
-Remove only those disposable metadata files first, since `create-video` rejects non-empty folders.
-Do not treat all hidden files as disposable: files such as `.env` and directories such as `.git` are meaningful contents.
-
-Scaffold in existing folder:
+If the folder is empty, create the project there. The commands below skip agent skill installation. Do not add the `--skills` flag.
 
 ```bash
 npx create-video@latest --yes --blank --no-tailwind .
@@ -29,7 +25,7 @@ npx create-video@latest --yes --blank --no-tailwind .
 
 ### Non-empty folder
 
-If the current folder contains meaningful contents and no project already exists, scaffold into a new subfolder.
+If the current folder contains any files, including hidden files, leave them in place and scaffold into a new subfolder.
 Replace `my-video` with a suitable project name.
 
 ```bash

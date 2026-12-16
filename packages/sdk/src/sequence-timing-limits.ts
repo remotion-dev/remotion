@@ -5,6 +5,12 @@ import {getTimelineSequenceTimingLimits} from './get-timeline-sequence-timing-li
 import type {EditorSequencePropStatusResolver} from './sequence-props-change';
 
 export type EditorSequenceTimingLimits = {
+	/** Convert an absolute composition frame to the enclosing layer's clock. */
+	readonly getParentFrame: (compositionFrame: number) => number;
+	/** Convert a duration in parent frames to the durationInFrames prop. */
+	readonly getSourceDuration: (duration: number) => number;
+	/** Duration before the gesture, in parent frames. */
+	readonly initialDuration: number;
 	readonly playbackRate: number;
 	readonly minimumFrom: number;
 	readonly maximumFrom: number;
@@ -70,6 +76,9 @@ export const getEditorSequenceTimingLimits = ({
 	});
 
 	return {
+		getParentFrame: limits.parentFrame,
+		getSourceDuration: limits.sourceDuration,
+		initialDuration: limits.initialDuration,
 		playbackRate: limits.playbackRate,
 		minimumFrom: Math.min(limits.minimumFrom, sequence.from),
 		maximumFrom: Math.max(limits.maximumFrom, sequence.from),

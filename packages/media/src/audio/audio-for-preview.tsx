@@ -2,22 +2,15 @@ import React, {
 	useContext,
 	useEffect,
 	useLayoutEffect,
-	useMemo,
 	useReducer,
 	useRef,
 	useState,
 } from 'react';
+import type {PlaybackRate} from 'remotion';
 import type {LogLevel, LoopVolumeCurveBehavior, VolumeProp} from 'remotion';
-import {
-	Internals,
-	Audio as RemotionAudio,
-	useBufferState,
-	useCurrentFrame,
-	useVideoConfig,
-} from 'remotion';
-import {getTimeInSeconds} from '../get-time-in-seconds';
-import {frameForVolumeProp} from '../looped-frame';
+import {Internals, Audio as RemotionAudio, useBufferState} from 'remotion';
 import {MediaPlayer} from '../media-player';
+import {useMediaTiming} from '../media-timing';
 import {type MediaOnError, callOnErrorAndResolve} from '../on-error';
 import {
 	initialPreviewPlayerStatus,
@@ -27,13 +20,13 @@ import type {MediaRequestInit} from '../request-init';
 import {useCommonEffects} from '../use-common-effects';
 import {useMediaPlayerMuted} from '../use-media-player-muted';
 import {useValidateConstantMediaProps} from '../use-validate-constant-media-props';
+import type {ToneFrequency} from '../validate-tone-frequency';
 import type {FallbackHtml5AudioProps} from './props';
 
 const {
 	useUnsafeVideoConfig,
 	SharedAudioContext,
 	useMediaVolumeState,
-	useFrameForVolumeProp,
 	evaluateVolume,
 	warnAboutTooHighVolume,
 	usePreload,
@@ -44,9 +37,10 @@ const {
 } = Internals;
 
 type NewAudioForPreviewProps = {
+	readonly clock: ReturnType<typeof useMediaTiming>;
 	readonly style: React.CSSProperties | null;
 	readonly src: string;
-	readonly playbackRate: number;
+	readonly playbackRate: PlaybackRate;
 	readonly logLevel: LogLevel;
 	readonly muted: boolean;
 	readonly volume: VolumeProp;
@@ -59,7 +53,7 @@ type NewAudioForPreviewProps = {
 	readonly _remotionInternalStack: string | null;
 	readonly disallowFallbackToHtml5Audio: boolean;
 	readonly preservePitch: boolean | null;
-	readonly toneFrequency: number | undefined;
+	readonly toneFrequency: ToneFrequency | undefined;
 	readonly audioStreamIndex: number | undefined;
 	readonly fallbackHtml5AudioProps: FallbackHtml5AudioProps | undefined;
 	readonly onError: MediaOnError | undefined;
@@ -69,6 +63,7 @@ type NewAudioForPreviewProps = {
 };
 
 const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
+	clock,
 	src,
 	playbackRate,
 	logLevel,
@@ -93,7 +88,6 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 	style,
 }) => {
 	const videoConfig = useUnsafeVideoConfig();
-	const frame = useCurrentFrame();
 	const mediaPlayerRef = useRef<MediaPlayer | null>(null);
 	const initialTrimBeforeRef = useRef(trimBefore);
 	const initialTrimAfterRef = useRef(trimAfter);
@@ -116,23 +110,15 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 
 	const [mediaVolume] = useMediaVolumeState();
 
-	const unloopedVolumePropFrame = useFrameForVolumeProp(
-		loopVolumeCurveBehavior ?? 'repeat',
-	);
-	const volumePropFrame =
-		loop && videoConfig
-			? frameForVolumeProp({
-					behavior: loopVolumeCurveBehavior,
-					loop,
-					assetDurationInSeconds: knownDuration,
-					fps: videoConfig.fps,
-					frame,
-					startsAt: unloopedVolumePropFrame - frame,
-					playbackRate,
-					trimBefore,
-					trimAfter,
-				})
-			: unloopedVolumePropFrame;
+	const {timing, outputFrame, frame} = clock;
+	const ramp = timing.requiresAudioWindows ? timing : null;
+	const rampRef = useRef(ramp);
+	rampRef.current = ramp;
+	const position = timing.positionAt(outputFrame, knownDuration);
+	const volumePropFrame = position.callbackFrame;
+	if (typeof toneFrequency === 'function') {
+		timing.pitchAt(volumePropFrame);
+	}
 
 	const userPreferredVolume = evaluateVolume({
 		frame: volumePropFrame,
@@ -151,19 +137,20 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 	}
 
 	const parentSequence = useContext(SequenceContext);
-	const sequencePlaybackRate = parentSequence?.playbackRate ?? 1;
-	const effectivePlaybackRate = playbackRate * sequencePlaybackRate;
+	const effectivePlaybackRate =
+		ramp || typeof playbackRate === 'function'
+			? 1
+			: playbackRate * (parentSequence?.playbackRate ?? 1);
 	const effectiveToneFrequency =
-		(toneFrequency ?? 1) /
-		(preservePitch ? effectivePlaybackRate : 1) /
+		(ramp || typeof toneFrequency === 'function'
+			? 1
+			: (toneFrequency ?? 1) / (preservePitch ? effectivePlaybackRate : 1)) /
 		(preservePitchOnPlayback && globalPlaybackRate > 0
 			? globalPlaybackRate
 			: 1);
 	const initialToneFrequencyRef = useRef(effectiveToneFrequency);
-	const sequenceDurationInFrames =
-		(parentSequence?.localFrameEnd ?? videoConfig.durationInFrames) /
-		sequencePlaybackRate;
-	const currentTime = frame / sequencePlaybackRate / videoConfig.fps;
+	const sequenceDurationInFrames = timing.durationInFrames;
+	const currentTime = outputFrame / videoConfig.fps;
 
 	const currentTimeRef = useRef(currentTime);
 	currentTimeRef.current = currentTime;
@@ -216,6 +203,7 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 	}, [audible]);
 
 	useCommonEffects({
+		ramp,
 		mediaPlayerRef,
 		mediaPlayerReady,
 		currentTimeRef,
@@ -258,6 +246,7 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 
 		try {
 			const player = new MediaPlayer({
+				ramp: rampRef.current,
 				src: preloadedSrc,
 				logLevel,
 				sharedAudioContext: {
@@ -294,6 +283,7 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 				catchUpOnStart: null,
 				onError: (error) => {
 					const [action, errorToUse] = callOnErrorAndResolve({
+						hasDynamicTiming: rampRef.current?.dynamic ?? false,
 						onError: onErrorRef.current,
 						error,
 						disallowFallback: disallowFallbackRef.current,
@@ -324,6 +314,7 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 
 					const handleError = (error: Error, fallbackMessage: string) => {
 						const [action, errorToUse] = callOnErrorAndResolve({
+							hasDynamicTiming: rampRef.current?.dynamic ?? false,
 							onError,
 							error,
 							disallowFallback: disallowFallbackToHtml5Audio,
@@ -386,6 +377,7 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 				})
 				.catch((error) => {
 					const [action, errorToUse] = callOnErrorAndResolve({
+						hasDynamicTiming: rampRef.current?.dynamic ?? false,
 						onError,
 						error,
 						disallowFallback: disallowFallbackToHtml5Audio,
@@ -405,6 +397,7 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 				});
 		} catch (error) {
 			const [action, errorToUse] = callOnErrorAndResolve({
+				hasDynamicTiming: rampRef.current?.dynamic ?? false,
 				error: error as Error,
 				onError,
 				disallowFallback: disallowFallbackToHtml5Audio,
@@ -454,7 +447,12 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 		throw terminalError;
 	}
 
-	if (shouldFallbackToNativeAudio && !disallowFallbackToHtml5Audio) {
+	if (
+		shouldFallbackToNativeAudio &&
+		!disallowFallbackToHtml5Audio &&
+		typeof playbackRate === 'number' &&
+		typeof toneFrequency !== 'function'
+	) {
 		return (
 			<RemotionAudio
 				src={src}
@@ -493,7 +491,7 @@ type InnerAudioProps = {
 	readonly name?: string | undefined;
 	readonly volume?: VolumeProp;
 	readonly loopVolumeCurveBehavior?: LoopVolumeCurveBehavior;
-	readonly playbackRate?: number;
+	readonly playbackRate?: PlaybackRate;
 	// Props we ignore but are passed from old usage
 	readonly _remotionInternalNativeLoopPassed?: boolean;
 	readonly shouldPreMountAudioTags?: boolean;
@@ -507,7 +505,7 @@ type InnerAudioProps = {
 	readonly _remotionInternalStack: string | null;
 	readonly disallowFallbackToHtml5Audio?: boolean;
 	readonly preservePitch: boolean | null;
-	readonly toneFrequency?: number;
+	readonly toneFrequency?: ToneFrequency;
 	readonly audioStreamIndex?: number;
 	readonly fallbackHtml5AudioProps?: FallbackHtml5AudioProps;
 	readonly onError?: MediaOnError;
@@ -543,9 +541,6 @@ export const AudioForPreview: React.FC<InnerAudioProps> = ({
 	const preloadedSrc = usePreload(src);
 
 	const defaultLogLevel = Internals.useLogLevel();
-	const frame = useCurrentFrame();
-	const videoConfig = useVideoConfig();
-	const currentTime = frame / videoConfig.fps;
 	useValidateConstantMediaProps({
 		component: 'Audio',
 		src,
@@ -557,31 +552,22 @@ export const AudioForPreview: React.FC<InnerAudioProps> = ({
 		},
 	});
 
-	const showShow = useMemo(() => {
-		return (
-			getTimeInSeconds({
-				unloopedTimeInSeconds: currentTime,
-				playbackRate,
-				loop,
-				trimBefore,
-				trimAfter,
-				mediaDurationInSeconds: Infinity,
-				fps: videoConfig.fps,
-				ifNoMediaDuration: 'infinity',
-				src,
-			}) !== null
-		);
-	}, [
-		currentTime,
+	const clock = useMediaTiming({
+		component: 'Audio',
 		playbackRate,
-		src,
-		trimAfter,
-		trimBefore,
-		videoConfig.fps,
+		toneFrequency: toneFrequency ?? 1,
+		preservePitch: preservePitch ?? false,
 		loop,
-	]);
-
-	if (!showShow) {
+		behavior: loopVolumeCurveBehavior ?? 'repeat',
+		trimBefore,
+		trimAfter,
+	});
+	if (
+		!loop &&
+		trimAfter !== undefined &&
+		clock.timing.positionAt(clock.outputFrame, null).position >=
+			trimAfter - (trimBefore ?? 0)
+	) {
 		return null;
 	}
 
@@ -591,6 +577,7 @@ export const AudioForPreview: React.FC<InnerAudioProps> = ({
 
 	return (
 		<AudioForPreviewAssertedShowing
+			clock={clock}
 			audioStreamIndex={audioStreamIndex}
 			src={preloadedSrc}
 			playbackRate={playbackRate}

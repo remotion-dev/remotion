@@ -20,17 +20,6 @@ test('built plugin has valid metadata and distributable files', () => {
 	expect(manifest.skills).toBe('./skills/');
 	expect(manifest.mcpServers).toBeUndefined();
 	expect(manifest.icon).toBeUndefined();
-	const icon = readFileSync(
-		path.join(packageRoot, '.claude-plugin', 'icon.png'),
-	);
-	expect(icon.subarray(0, 8)).toEqual(
-		Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-	);
-	const iconWidth = icon.readUInt32BE(16);
-	expect(icon.readUInt32BE(20)).toBe(iconWidth);
-	expect(iconWidth).toBeGreaterThanOrEqual(512);
-	expect(iconWidth).toBeLessThanOrEqual(2048);
-	expect(icon.length).toBeLessThan(2 * 1024 * 1024);
 
 	const files = ['.claude-plugin', 'skills'].flatMap((directory) =>
 		readdirSync(path.join(packageRoot, directory), {
@@ -42,7 +31,6 @@ test('built plugin has valid metadata and distributable files', () => {
 	);
 	files.push(path.join(packageRoot, 'README.md'));
 	expect(files.length).toBeLessThanOrEqual(512);
-	const imageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico'];
 	for (const file of files) {
 		const extension = path.extname(file);
 		expect([
@@ -53,11 +41,7 @@ test('built plugin has valid metadata and distributable files', () => {
 			'.json',
 			'.yaml',
 			'.yml',
-			...imageExtensions,
 		]).toContain(extension);
-		if (imageExtensions.includes(extension)) {
-			continue;
-		}
 
 		const contents = readFileSync(file);
 		const text = new TextDecoder('utf-8', {fatal: true}).decode(contents);

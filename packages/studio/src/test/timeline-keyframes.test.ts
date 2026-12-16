@@ -64,6 +64,7 @@ const makeSequence = ({
 }): TSequence => ({
 	type: 'sequence',
 	sequencePlaybackRate: 1,
+	playbackRateCurve: null,
 	from,
 	trimBefore,
 	duration: 120,
@@ -127,7 +128,7 @@ const makeSequenceFieldNode = (key: string): TimelineTreeNode => ({
 		group: getSchemaFieldGroup(key),
 	},
 	runtimeValueStore: null,
-	volumeKeyframeRanges: null,
+	keyframeTiming: null,
 });
 
 const makeEffectFieldNode = (
@@ -157,7 +158,7 @@ const makeEffectFieldNode = (
 		group: getSchemaFieldGroup(key),
 	},
 	runtimeValueStore: null,
-	volumeKeyframeRanges: null,
+	keyframeTiming: null,
 });
 
 const makePropStatuses = (

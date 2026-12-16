@@ -41,7 +41,7 @@ export const setOpacityAtPlayhead = (value: number): EditorKeyframeChange => ({
 });
 ```
 
-The keyframes of a nested or trimmed sequence are shifted on the composition timeline, and a `playbackRate` stretches them. `getEditorKeyframeToggle()` and `startEditorKeyframeDrag()` perform this conversion themselves; use this function when you construct a `EditorKeyframeChange` yourself, for example to write a value edited in an inspector as a keyframe at the playhead.
+The keyframes of a nested or trimmed sequence are shifted on the composition timeline, and a `playbackRate` stretches them. `getEditorKeyframeToggle()` and `startEditorKeyframeDrag()` perform this conversion themselves. Use this function to construct an `EditorKeyframeChange`, for example to write a value edited in an inspector as a keyframe at the playhead.
 
 ## Parameters
 
@@ -49,11 +49,11 @@ An object with the following properties:
 
 ### track
 
-The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Only `keyframeDisplayOffset` and `keyframePlaybackRate` are read.
+The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). For props such as `playbackRate={(f) => interpolate(f, ...)}`, the full layer maps the playhead to `f`, accounting for loops and [changes in playback speed](/docs/speed-ramps) in enclosing sequences.
 
 ### propStatus
 
-How the prop is written in the source, as the `props` of [`getNodeProps()`](/docs/codemods/get-node-props) report it, or `null`. A keyframed status resolves rounding errors of the conversion to the existing keyframe frame, so an edit at a displayed keyframe hits that keyframe.
+How the prop is written in the source, as the `props` of [`getNodeProps()`](/docs/codemods/get-node-props) report it, or `null`. Pass `null` to get the frame of the enclosing sequence. A keyframed status lets the SDK resolve rounding errors so an edit at a displayed keyframe hits the original source frame.
 
 ### frame
 
@@ -61,7 +61,9 @@ The composition frame to convert.
 
 ## Return value
 
-The frame in the clock of the interpolation. Pass it as `frame` of an `add` or `remove` operation to [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes).
+The frame in the clock of the interpolation. For a frame callback, this is the argument passed to the callback. Multiple composition frames can map to the same callback frame across loops. The result is `NaN` outside the visible ranges of that layer.
+
+Check that the frame is finite before passing it as `frame` of an `add` or `remove` operation to [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes).
 
 ## Compatibility
 

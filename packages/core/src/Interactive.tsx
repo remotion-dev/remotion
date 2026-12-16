@@ -88,6 +88,7 @@ export type InteractiveBaseProps = Pick<
 	| 'trimBefore'
 	| 'playbackRate'
 	| 'loop'
+	| 'loopBehavior'
 	| 'freeze'
 	| 'hidden'
 	| 'name'
@@ -417,6 +418,7 @@ const withSchema: WithSchema = (untypedOptions: unknown) => {
 			trimBefore,
 			playbackRate,
 			loop,
+			loopBehavior,
 			freeze,
 			hidden,
 			name,
@@ -490,6 +492,7 @@ const withSchema: WithSchema = (untypedOptions: unknown) => {
 					trimBefore={trimBefore}
 					playbackRate={playbackRate}
 					loop={loop}
+					loopBehavior={loopBehavior}
 					freeze={freeze}
 					hidden={hidden}
 					name={name ?? componentName}
@@ -581,6 +584,7 @@ const makeInteractiveElement = <Tag extends InteractiveTag>(
 			trimBefore,
 			playbackRate,
 			loop,
+			loopBehavior,
 			freeze,
 			hidden,
 			name,
@@ -645,6 +649,7 @@ const makeInteractiveElement = <Tag extends InteractiveTag>(
 					trimBefore={trimBefore}
 					playbackRate={playbackRate}
 					loop={loop}
+					loopBehavior={loopBehavior}
 					durationInFrames={durationInFrames}
 					freeze={freeze}
 					hidden={hidden}

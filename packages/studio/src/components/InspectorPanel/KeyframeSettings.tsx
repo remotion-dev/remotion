@@ -15,10 +15,7 @@ import {Internals} from 'remotion';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {Combobox, type ComboboxValue} from '../NewComposition/ComboBox';
 import {InputDragger} from '../NewComposition/InputDragger';
-import {
-	callUpdateEffectKeyframeSettings,
-	callUpdateSequenceKeyframeSettings,
-} from '../Timeline/call-update-keyframe-settings';
+import {callBatchUpdateKeyframeSettings} from '../Timeline/call-update-keyframe-settings';
 import type {SelectedEasingUpdate} from '../Timeline/update-selected-easing';
 import {CollapsibleInspectorSection} from './CollapsibleInspectorSection';
 import {InspectorDetailRow} from './common';
@@ -85,7 +82,10 @@ const getOutputValues = (
 export const KeyframeSettings: React.FC<{
 	readonly update: SelectedEasingUpdate;
 }> = ({update}) => {
-	const {setPropStatuses} = useContext(Internals.VisualModeSettersContext);
+	const setters = useContext(Internals.VisualModeSettersContext);
+	const {getSnapshot} = useContext(
+		Internals.VisualModePropStatusesSubscriptionContext,
+	);
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const {propStatus} = update;
 	const settings = useMemo(
@@ -113,31 +113,25 @@ export const KeyframeSettings: React.FC<{
 				settings: {...settings, ...next},
 			});
 
-			if (update.type === 'sequence') {
-				callUpdateSequenceKeyframeSettings({
-					fileName: update.fileName,
-					nodePath: update.nodePath,
-					fieldKey: update.fieldKey,
-					settings: operation,
-					schema: update.schema,
-					setPropStatuses,
-					clientId: previewServerState.clientId,
-				}).catch(() => undefined);
-				return;
-			}
-
-			callUpdateEffectKeyframeSettings({
+			const change = {
 				fileName: update.fileName,
 				nodePath: update.nodePath,
-				effectIndex: update.effectIndex,
 				fieldKey: update.fieldKey,
 				settings: operation,
 				schema: update.schema,
-				setPropStatuses,
+			};
+			callBatchUpdateKeyframeSettings({
+				sequenceKeyframes: update.type === 'sequence' ? [change] : [],
+				effectKeyframes:
+					update.type === 'effect'
+						? [{...change, effectIndex: update.effectIndex}]
+						: [],
+				setters,
+				getSnapshot,
 				clientId: previewServerState.clientId,
 			}).catch(() => undefined);
 		},
-		[previewServerState, propStatus, setPropStatuses, settings, update],
+		[previewServerState, propStatus, setters, getSnapshot, settings, update],
 	);
 
 	const onSelectLeft = useCallback(

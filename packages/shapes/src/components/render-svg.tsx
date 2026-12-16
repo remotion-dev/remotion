@@ -49,6 +49,7 @@ const RenderSvgWithTiming = ({
 	trimBefore,
 	playbackRate,
 	loop,
+	loopBehavior,
 	freeze,
 	hidden,
 	showInTimeline,
@@ -99,6 +100,7 @@ const RenderSvgWithTiming = ({
 				trimBefore={trimBefore}
 				playbackRate={playbackRate}
 				loop={loop}
+				loopBehavior={loopBehavior}
 				freeze={freeze}
 				hidden={hidden}
 				showInTimeline={showInTimeline}
@@ -142,6 +144,7 @@ export const RenderSvg = ({
 	trimBefore,
 	playbackRate,
 	loop,
+	loopBehavior,
 	freeze,
 	hidden,
 	name,
@@ -301,6 +304,7 @@ export const RenderSvg = ({
 			trimBefore={trimBefore}
 			playbackRate={playbackRate}
 			loop={loop}
+			loopBehavior={loopBehavior}
 			freeze={freeze}
 			hidden={hidden}
 			showInTimeline={showInTimeline}

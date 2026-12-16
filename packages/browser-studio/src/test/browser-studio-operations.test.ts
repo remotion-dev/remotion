@@ -1320,16 +1320,25 @@ export const Comp = () => {
 	).rejects.toThrow('Cannot move keyframe at frame 99: not found');
 	expect(getProject().files[fileName]).toBe(failedContents);
 
-	const sequenceResult = await operations.keyframes.addSequenceKeyframe({
-		fileName: 'src/Comp.tsx',
-		nodePath: subscription.nodePath,
-		key: 'style.opacity',
-		frame: 5,
-		value: '0.25',
-		schema: NoReactInternals.sequenceSchema,
+	const sequenceResult = await operations.keyframes.addKeyframes({
+		sequenceKeyframes: [
+			{
+				fileName: 'src/Comp.tsx',
+				nodePath: subscription.nodePath,
+				key: 'style.opacity',
+				frame: 5,
+				value: '0.25',
+				schema: NoReactInternals.sequenceSchema,
+			},
+		],
+		effectKeyframes: [],
+		paste: null,
 		clientId: 'browser-studio',
 	});
-	expect(sequenceResult.canUpdate).toBe(true);
+	expect(sequenceResult.results[0].props['style.opacity']).toMatchObject({
+		status: 'keyframed',
+		keyframes: [{frame: 0}, {frame: 5}, {frame: 20}],
+	});
 	expect(getProject().files[fileName]).toContain(
 		'opacity: interpolate(frame, [0, 5, 20], [0, 0.25, 1])',
 	);
@@ -1424,7 +1433,7 @@ export const Comp = () => {
 		'[0, 12, 20], [0.2, 0.5, 0.8]',
 	);
 
-	await operations.keyframes.batchUpdateKeyframeSettings({
+	const eased = await operations.keyframes.batchUpdateKeyframeSettings({
 		sequenceKeyframes: [
 			{
 				fileName: 'src/Comp.tsx',
@@ -1454,6 +1463,20 @@ export const Comp = () => {
 		],
 		clientId: 'browser-studio',
 	});
+	expect(eased.results[0].props['style.opacity']).toMatchObject({
+		status: 'keyframed',
+		easing: [{type: 'bezier', x1: 0.42}, expect.anything()],
+	});
+	expect(eased.results[1].props.amount).toMatchObject({
+		status: 'keyframed',
+		easing: [{type: 'bezier', x2: 0.58}, expect.anything()],
+	});
+	expect(eased.results[0].sourceVersion).toMatchObject({
+		revision: expect.any(Number),
+	});
+	expect(eased.results[1].sourceVersion).toEqual(
+		eased.results[0].sourceVersion,
+	);
 	expect(getProject().files[fileName]).toContain(
 		'Easing.bezier(0.42, 0, 1, 1)',
 	);
