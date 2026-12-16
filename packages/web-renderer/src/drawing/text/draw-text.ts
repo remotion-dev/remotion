@@ -2,7 +2,6 @@ import type {LogLevel} from 'remotion';
 import {Internals} from 'remotion';
 import type {DrawFn} from '../drawn-fn';
 import {setFilter} from '../filter';
-import {applyTextTransform} from './apply-text-transform';
 import {ellipsizePlainSingleLine, findWords} from './find-line-breaks.text';
 import {getCanvasFontStretch} from './get-canvas-font-stretch';
 import {parsePaintOrder} from './parse-paint-order';
@@ -105,7 +104,18 @@ export const drawText = ({
 			contextToDraw.textBaseline = 'alphabetic';
 
 			originalText = span.textContent;
-			const transformedText = applyTextTransform(originalText, textTransform);
+			let transformedText = originalText;
+			if (textTransform && textTransform !== 'none') {
+				// innerText applies CSS casing using the inherited language and word
+				// boundaries. A hidden measurement span would return an empty string.
+				span.style.setProperty('visibility', 'visible', 'important');
+				try {
+					transformedText = span.innerText;
+				} finally {
+					span.style.removeProperty('visibility');
+				}
+			}
+
 			span.textContent = ellipsizePlainSingleLine(span, transformedText);
 			hasMutatedText = true;
 

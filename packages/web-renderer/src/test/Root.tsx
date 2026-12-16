@@ -346,7 +346,7 @@ import {
 } from './fixtures/text/text-decoration';
 import {textShadow} from './fixtures/text/text-shadow';
 import {textShadowScale} from './fixtures/text/text-shadow-scale';
-import {textTransform} from './fixtures/text/text-transform';
+import {captionCases, textTransform} from './fixtures/text/text-transform';
 import {webkitTextFillColor} from './fixtures/text/webkit-text-fill-color';
 import {webkitTextStroke} from './fixtures/text/webkit-text-stroke';
 import {threeDoverflow} from './fixtures/three-d-overflow';
@@ -642,6 +642,7 @@ export const Root: React.FC = () => {
 				<Composition {...cjkCaptions} />
 				<Composition {...letterSpacing} />
 				<Composition {...textTransform} />
+				<Composition {...captionCases} />
 				<Composition {...textDecoration} />
 				<Composition {...textDecorationStyles} />
 				<Composition {...textDecorationWavy} />
