@@ -21,7 +21,10 @@ const Card = () => {
 					borderRadius: contentFrame === 1 ? 0 : 12,
 					font: '20px Arial',
 					overflow: contentFrame === 1 ? 'hidden' : 'visible',
-					boxShadow: shadows[Math.floor(frame / 2) % shadows.length],
+					boxShadow:
+						contentFrame === 3
+							? shadows[2]
+							: shadows[Math.floor(frame / 2) % shadows.length],
 					transform:
 						frame >= shadows.length * 2 ? 'translateX(20px)' : undefined,
 					opacity: frame % 2 === 0 ? 1 : 0.5,
@@ -51,6 +54,6 @@ export const shadowCard = {
 	width: 172,
 	height: 128,
 	fps: 30,
-	durationInFrames: emptyFrames + 3,
+	durationInFrames: emptyFrames + 4,
 	component: Card,
 } as const;

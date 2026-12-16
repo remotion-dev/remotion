@@ -294,8 +294,10 @@ export const getBiggestBoundingClientRect = (
 
 		for (const shadow of shadows) {
 			if (!('inset' in shadow && shadow.inset)) {
+				// Group opacity can expose faint pixels beyond one blur radius,
+				// regardless of whether the subtree contains CJK text.
 				const blur =
-					allowOverhang && 'inset' in shadow
+					includeDescendantFilters && 'inset' in shadow
 						? getBoxShadowBlurMargin(shadow.blurRadius)
 						: shadow.blurRadius;
 				shadowLeft = Math.max(
