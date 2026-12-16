@@ -117,8 +117,8 @@ Controls what happens when the animation ends.
 - `"loop"` (default) repeats the animation.
 - `"pause-after-finish"` holds the last frame.
 - `"clear-after-finish"` clears the canvas and leaves it mounted.
-- `"repeat"` repeats the animation and restarts the [speed ramp](/docs/speed-ramps) at frame 0 on each pass.
-- `"extend"` repeats the animation and continues the speed ramp across passes.
+- `"repeat"` repeats the animation and restarts the [`playbackRate`](#playbackrate) callback at frame 0 on each pass.
+- `"extend"` repeats the animation while the frame passed to the callback keeps increasing.
 
 Without the [`loop` timing prop](/docs/timing#loop-repeat-an-item), `"repeat"` and `"extend"` behave like `"loop"`.
 
@@ -126,7 +126,7 @@ Without the [`loop` timing prop](/docs/timing#loop-repeat-an-item), `"repeat"` a
 
 The playback rate of the animated image. Defaults to `1`. For example, `2` will play the animation twice as fast, `0.5` will play it at half speed.
 
-Pass a callback to [change speed over time](/docs/speed-ramps).
+Pass a callback to [change playback speed over time](/docs/speed-ramps).
 
 ### `requestInit?`<AvailableFrom v="4.0.471" />
 

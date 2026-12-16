@@ -89,7 +89,7 @@ export const MyComposition = () => (
 );
 ```
 
-Pass a callback to [change speed over time](/docs/speed-ramps).
+Pass a callback to [change playback speed over time](/docs/speed-ramps).
 
 ## `loop`: Repeat an item
 
@@ -115,10 +115,10 @@ export const MyComposition = () => (
 );
 ```
 
-`loopBehavior` controls how a [speed ramp](/docs/speed-ramps) behaves across passes.
+When `playbackRate` is a [callback](/docs/speed-ramps), `loopBehavior` controls which frame it receives on each pass.
 
-- `"repeat"` restarts the ramp at frame 0 on each pass. This is the default behavior.
-- `"extend"` continues the ramp across passes.
+- `"repeat"` (default) resets the callback frame to 0 on each pass.
+- `"extend"` keeps the callback frame increasing across passes.
 
 [`<Gif>`](/docs/gif/gif#loopbehavior) and [`<AnimatedImage>`](/docs/animatedimage#loopbehavior) also accept values that control what happens when the animation ends.
 
@@ -150,7 +150,7 @@ For a loop at a constant speed, the child frame is
 trimBefore + ((frame - from) * playbackRate) % durationInFrames
 ```
 
-For a [speed ramp](/docs/speed-ramps#which-frame-is-shown), replace the multiplication by the sum of the preceding speeds.
+If [playback speed changes over time](/docs/speed-ramps#which-frame-is-shown), replace the multiplication with the sum of the preceding speeds.
 
 ## See also
 

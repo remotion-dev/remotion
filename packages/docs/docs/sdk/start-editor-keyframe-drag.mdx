@@ -80,7 +80,7 @@ The `SequenceNodePathInfo` of the sequence the keyframe belongs to. The optimist
 
 #### track
 
-The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). When dragging a callback keyframe, the full layer maps both ends of the drag through parent [speed ramps](/docs/speed-ramps) and loops.
+The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Pass the full layer to convert both ends of the drag to local frames, accounting for loops and [changes in playback speed](/docs/speed-ramps) in enclosing sequences.
 
 #### schema
 

@@ -129,13 +129,13 @@ export const clampFrom = (track: EditorLayer, from: number, compositionDurationI
 - The ranges of `from` and of the duration include the current value, also if the layer is already outside of a limit. Limiting a value to them does not change a layer that is not dragged.
 - `getSequencePropStatuses` is the resolver that [`<Canvas>`](/docs/sdk/canvas#getsequencepropstatuses) also accepts.
 
-### Trimming a speed ramp
+### Trimming a clip with variable playback speed {#trimming-a-speed-ramp}
 
-Capture the [timing limits](/docs/sdk/get-editor-sequence-timing-limits) when the user starts dragging. To trim the start of a clip, convert both ends of the gesture into frames of its parent. Then calculate the skipped source frames and the new source duration separately. A [speed ramp](/docs/speed-ramps) starts at local frame 0 after the trim.
+Capture the [timing limits](/docs/sdk/get-editor-sequence-timing-limits) when the user starts dragging. To trim the start of a clip, convert both ends of the gesture into frames of its parent. Then calculate the skipped source frames and the new source duration separately. After the trim, the [`playbackRate` callback](/docs/speed-ramps) starts at local frame 0.
 
 For example, if a clip plays at 1× for four frames and 2× for the next four, it covers 12 source frames. Trimming the first two frames skips two source frames. The remaining six frames play at 1× for four frames and 2× for two frames, covering eight source frames.
 
-```ts twoslash title="trim-ramp.ts"
+```ts twoslash title="trim-clip.ts"
 // @moduleResolution: bundler
 import type {EditorSequenceTimingLimits} from '@remotion/sdk';
 

@@ -81,7 +81,7 @@ The `SequenceNodePathInfo` of the sequence, from a track or a selection item. It
 
 ### track
 
-The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Pass the full layer so the toggle uses the local callback frame, including parent [speed ramps](/docs/speed-ramps) and loop resets.
+The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Pass the full layer so the toggle uses the correct local frame when an enclosing sequence loops or [changes playback speed over time](/docs/speed-ramps).
 
 ### schema
 

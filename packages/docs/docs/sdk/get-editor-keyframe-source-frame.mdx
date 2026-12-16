@@ -49,7 +49,7 @@ An object with the following properties:
 
 ### track
 
-The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). For props such as `playbackRate={(f) => interpolate(f, ...)}`, the full layer maps the playhead to `f`, including [speed ramps](/docs/speed-ramps) and loops on parent sequences.
+The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). For props such as `playbackRate={(f) => interpolate(f, ...)}`, the full layer maps the playhead to `f`, accounting for loops and [changes in playback speed](/docs/speed-ramps) in enclosing sequences.
 
 ### propStatus
 

@@ -41,7 +41,7 @@ An object with the following properties:
 
 ### track
 
-The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Pass the full layer to evaluate a frame callback at the time determined by parent [speed ramps](/docs/speed-ramps) and loops.
+The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Pass the full layer to evaluate the callback at the correct local frame when an enclosing sequence loops or [changes playback speed over time](/docs/speed-ramps).
 
 ### schema
 

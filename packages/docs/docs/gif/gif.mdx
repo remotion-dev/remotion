@@ -147,8 +147,8 @@ Controls what happens when the GIF ends.
 - `"loop"` (default) repeats the GIF.
 - `"pause-after-finish"` holds the last frame.
 - `"unmount-after-finish"` unmounts the canvas. An attached [`ref`](#ref) becomes `null`.
-- `"repeat"` repeats the GIF and restarts the [speed ramp](/docs/speed-ramps) at frame 0 on each pass.
-- `"extend"` repeats the GIF and continues the speed ramp across passes.
+- `"repeat"` repeats the GIF and restarts the [`playbackRate`](#playbackrate) callback at frame 0 on each pass.
+- `"extend"` repeats the GIF while the frame passed to the callback keeps increasing.
 
 Without the [`loop` timing prop](/docs/timing#loop-repeat-an-item), `"repeat"` and `"extend"` behave like `"loop"`.
 
@@ -164,7 +164,7 @@ Controls the playback speed of the GIF. Default: `1`.
 - `< 1`: Slows down the GIF (e.g. `0.5` plays it at half speed).
 - `> 1`: Speeds up the GIF (e.g. `2` plays it at double speed).
 
-Pass a callback to [change speed over time](/docs/speed-ramps).
+Pass a callback to [change playback speed over time](/docs/speed-ramps).
 
 ### `delayRenderTimeoutInMilliseconds?`<AvailableFrom v="4.0.403" />
 

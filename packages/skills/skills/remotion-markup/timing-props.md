@@ -57,7 +57,7 @@ The item occupies `durationInFrames / playbackRate` frames in its parent timelin
 
 ### Speed ramps
 
-Pass a callback to [change speed over time](https://www.remotion.dev/docs/speed-ramps). Use the local frame it receives.
+Pass a callback to [change playback speed over time](https://www.remotion.dev/docs/speed-ramps). Use the local frame it receives.
 Passing a different numeric `playbackRate` on every frame throws an error.
 
 ```tsx

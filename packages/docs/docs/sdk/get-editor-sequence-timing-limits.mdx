@@ -110,7 +110,7 @@ How many frames the layer occupies on its parent's timeline when the drag starts
 
 ### getParentFrame(compositionFrame)
 
-Converts a position on the composition timeline to a frame of the enclosing layer. To move a layer, call this function at the start and end of a drag and add the difference to the original `from` prop. An enclosing [speed ramp](/docs/speed-ramps) can make this difference depend on where the drag started.
+Converts a position on the composition timeline to a frame of the enclosing layer. To move a layer, call this function at the start and end of a drag and add the difference to the original `from` prop. If the enclosing layer [changes playback speed over time](/docs/speed-ramps), the difference can depend on where the drag started.
 
 ### getSourceDuration(duration)
 
