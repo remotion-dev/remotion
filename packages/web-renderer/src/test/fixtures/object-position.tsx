@@ -386,15 +386,15 @@ const OffsetCanvas = () => {
 					context.fillStyle = '#b91d75';
 					for (let x = 0; x < 160; x += 18) context.fillRect(x, 0, 9, 80);
 				}}
-				width={frame === 1 ? 80 : 160}
-				height={frame === 1 ? 40 : 80}
+				width={frame === 1 || frame === 3 ? 80 : 160}
+				height={frame === 1 || frame === 3 ? 40 : 80}
 				className={
 					frame === 2 ? Internals.OBJECTFIT_CONTAIN_CLASS_NAME : undefined
 				}
 				style={{
 					position: 'absolute',
 					left: frame === 2 ? -17 : 17,
-					objectFit: frame === 2 ? 'fill' : undefined,
+					objectFit: frame === 3 ? 'none' : frame === 2 ? 'fill' : undefined,
 					top: 17,
 					width: 160,
 					height: 80,
@@ -411,5 +411,5 @@ export const offsetCanvas = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 3,
+	durationInFrames: 4,
 };

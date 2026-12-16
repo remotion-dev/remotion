@@ -1163,7 +1163,7 @@ test.for(
 	},
 );
 
-test.for(['before', 'both', 'ancestor'])(
+test.for(['before', 'both', 'ancestor', 'nested'])(
 	'keeps generated %s overlays above offset fill canvases',
 	async (mode, t) => {
 		if (
@@ -1176,8 +1176,8 @@ test.for(['before', 'both', 'ancestor'])(
 
 		const rules = document.createElement('style');
 		rules.textContent = `
- .offset-parent::before,.offset-parent.both::after{content:"";position:absolute;left:45px;top:30px;width:120px;height:50px;background:orange}
- .offset-parent.both::after{left:80px;top:40px;background:green}
+ .offset-parent:not(.nested)::before,.offset-parent.both::after,.nested > .inner::before,.offset-parent.nested::after{content:"";position:absolute;left:45px;top:30px;width:120px;height:50px;background:orange}
+ .offset-parent.both::after,.offset-parent.nested::after{left:80px;top:40px;background:green}
  `;
 		document.head.append(rules);
 		t.onTestFinished(() => rules.remove());
@@ -1212,7 +1212,15 @@ test.for(['before', 'both', 'ancestor'])(
 						}}
 						className={'offset-parent ' + mode}
 					>
-						{mode === 'ancestor' ? <div>{canvas}</div> : canvas}
+						{mode === 'ancestor' ? (
+							<div>{canvas}</div>
+						) : mode === 'nested' ? (
+							<div className="inner" style={{position: 'relative'}}>
+								{canvas}
+							</div>
+						) : (
+							canvas
+						)}
 					</div>
 				);
 			},

@@ -11,8 +11,11 @@ import {createsStackingContext} from './isolation';
 const preserveGeneratedOverlays = (
 	parent: Element,
 	positioned: Animation[],
+	inFlow: boolean,
+	promoted: boolean,
 ) => {
 	for (const pseudoElement of ['::before', '::after']) {
+		if (pseudoElement === '::before' ? !inFlow : !promoted) continue;
 		const style = getComputedStyle(parent, pseudoElement);
 		if (
 			style.content === 'none' ||
@@ -20,16 +23,18 @@ const preserveGeneratedOverlays = (
 			style.position === 'static' ||
 			(style.zIndex !== 'auto' && style.zIndex !== '0')
 		) {
-			if (pseudoElement === '::before') return;
 			continue;
 		}
 
+		promoted = true;
 		positioned.push(
 			parent.animate({zIndex: ['1', '1']}, {pseudoElement, duration: Infinity}),
 		);
 		if (getComputedStyle(parent, pseudoElement).zIndex !== '1')
 			throw new Error('Cannot preserve a generated canvas overlay');
 	}
+
+	return promoted;
 };
 
 // Object fitting and pixel snapping happen in layout coordinates. The
@@ -135,10 +140,9 @@ export const prepareFittedCanvases = (
 			);
 			// CSS zoom affects the painted size outside the transform matrix.
 			const outputScale = scale * (video ? (source.currentCSSZoom ?? 1) : 1);
+			const preserveBitmap = objectFit === 'fill' || objectFit === 'none';
 			if (
-				(objectFit === 'fill' && !video && style.translate !== 'none') ||
-				// Intrinsic-size video still shrinks when the effective scale is below 1.
-				(objectFit === 'none' && (!video || outputScale >= 1)) ||
+				(preserveBitmap && !video && style.translate !== 'none') ||
 				style.display === 'none'
 			)
 				continue;
@@ -190,7 +194,7 @@ export const prepareFittedCanvases = (
 			// the filtering used by normal page paint, even on integer edges.
 			const reduceVideo = video && (densityX > scaleX || densityY > scaleY);
 			if (mode === 'video' && !reduceVideo) continue;
-			const positionOnly = objectFit === 'fill' && !reduceVideo;
+			const positionOnly = preserveBitmap && !reduceVideo;
 			if (
 				positionOnly &&
 				(style.translate !== 'none' || (left === 0 && top === 0))
@@ -217,16 +221,28 @@ export const prepareFittedCanvases = (
 				!createsStackingContext(source)
 			) {
 				let inFlow = positionOnly;
+				let promoted = false;
 				for (
 					let node: Node | null = source;
 					node && node !== element;
 					node = node.parentNode
 				) {
-					if (inFlow && node.parentElement) {
-						preserveGeneratedOverlays(node.parentElement, positioned);
+					if ((inFlow || promoted) && node.parentElement) {
+						// A positioned ancestor with auto z-index still shares the
+						// same stacking context. Its ::after must stay above any
+						// inner overlay that we moved above the canvas.
+						promoted = preserveGeneratedOverlays(
+							node.parentElement,
+							positioned,
+							inFlow,
+							promoted,
+						);
+						const isolated = createsStackingContext(node.parentElement);
+						if (isolated) promoted = false;
 						inFlow =
-							getComputedStyle(node.parentElement).position === 'static' &&
-							!createsStackingContext(node.parentElement);
+							inFlow &&
+							!isolated &&
+							getComputedStyle(node.parentElement).position === 'static';
 					}
 
 					if (node.previousSibling || node.nextSibling)
@@ -236,7 +252,7 @@ export const prepareFittedCanvases = (
 				}
 			}
 
-			// Chrome 158/159 may paint a fill canvas at the origin. Keep the
+			// Chrome 158/159 may paint an unfitted canvas at the origin. Keep the
 			// original bitmap and avoid changing CSS selectors such as [style].
 			if (positionOnly) {
 				const animation = source.animate(
