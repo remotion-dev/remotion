@@ -2,6 +2,7 @@ import type {InternalState} from '../internal-state';
 import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
 import {getPreTransformRect} from './get-pretransform-rect';
 import {hasHardImageEdges} from './has-hard-image-edges';
+import type {ProjectedPanel} from './projected-fill';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
@@ -110,6 +111,7 @@ const drawSoftwareGroup = (
 // Chromium smooths each outer edge like a transformed rectangle. Projecting
 // a texture through WebGL instead quantizes coverage to its MSAA samples.
 export const drawPerspectiveFill = async ({
+	panels,
 	in3DGroup,
 	projectedFill,
 	context,
@@ -120,6 +122,7 @@ export const drawPerspectiveFill = async ({
 	color,
 }: {
 	in3DGroup: boolean;
+	panels: ProjectedPanel[] | null;
 	projectedFill: InternalState['projectedFill'];
 	context: OffscreenCanvasRenderingContext2D;
 	matrix: DOMMatrix;
@@ -128,6 +131,10 @@ export const drawPerspectiveFill = async ({
 	scale: number;
 	color: string;
 }) => {
+	// Expanding the edges of an empty source box for antialiasing
+	// would paint a line at fractional positions, even for a single face.
+	if (dimensions.width === 0 || dimensions.height === 0) return true;
+
 	// Only the two-strip fallback requires parallel sides.
 	// Software Chromium can paint the entire projected quadrilateral.
 	const vertical = matrix.m24 !== 0;
@@ -225,13 +232,18 @@ export const drawPerspectiveFill = async ({
 			}
 		}
 
-		const painted = await projectedFill.draw({
-			context,
+		const panel = {
 			matrix: transform,
 			dimensions: bounds,
 			sampleThinStrip,
 			color,
-		});
+		};
+		if (panels) {
+			panels.push(panel);
+			return true;
+		}
+
+		const painted = await projectedFill.draw(context, [panel]);
 		// The two-strip fallback relies on a varying perspective divisor.
 		if (
 			painted ||
@@ -312,4 +324,46 @@ export const drawPerspectiveFill = async ({
 	}
 
 	return true;
+};
+
+export type GroupFace = {matrix: DOMMatrix; dimensions: DOMRect; color: string};
+
+export const drawProjectedGroup = async ({
+	faces,
+	context,
+	parentRect,
+	scale,
+	projectedFill,
+}: {
+	faces: GroupFace[];
+	context: OffscreenCanvasRenderingContext2D;
+	parentRect: DOMRect;
+	scale: number;
+	projectedFill: InternalState['projectedFill'];
+}) => {
+	if (hasHardImageEdges() || !navigator.gpu || context.filter !== 'none')
+		return false;
+	const panels: ProjectedPanel[] = [];
+	for (const face of faces) {
+		if (
+			!(await drawPerspectiveFill({
+				...face,
+				context,
+				parentRect,
+				scale,
+				projectedFill,
+				in3DGroup: true,
+				panels,
+			}))
+		)
+			return false;
+	}
+
+	// A clipped sliver forces multisampling for the whole render target.
+	// Ordinary groups must keep analytic coverage on their original surface.
+	return (
+		panels.length > 1 &&
+		panels.some((panel) => panel.sampleThinStrip) &&
+		projectedFill.draw(context, panels)
+	);
 };
