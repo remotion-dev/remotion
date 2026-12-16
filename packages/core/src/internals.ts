@@ -394,6 +394,10 @@ import {
 } from './wrap-remotion-context.js';
 export type {EffectChainState} from './effects/run-effect-chain.js';
 
+// Studio bundles @remotion/media separately for assets and compositions.
+// Both use the same AudioContext and must register its processor only once.
+const mediaAudioWorkletModules = new WeakMap<BaseAudioContext, Promise<void>>();
+
 // needs to be in core package so gets deduplicated in studio
 const compositionSelectorRef = createRef<{
 	expandComposition: (compName: string) => void;
@@ -528,6 +532,7 @@ export const Internals = {
 	SharedAudioContextProvider,
 	SharedAudioTagsContext,
 	SharedAudioTagsContextProvider,
+	mediaAudioWorkletModules,
 	getAudioSyncAnchorTolerance,
 	invalidCompositionErrorMessage,
 	invalidFolderNameErrorMessage,

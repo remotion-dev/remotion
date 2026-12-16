@@ -1,5 +1,6 @@
+import {Internals} from 'remotion';
+
 const processorName = 'remotion-media-audio';
-const modules = new WeakMap<BaseAudioContext, Promise<void>>();
 
 // Keep the module self-contained across bundlers. AudioWorkletGlobalScope
 // has its own globals and cannot access the page's imports.
@@ -119,6 +120,7 @@ registerProcessor('${processorName}', class extends AudioWorkletProcessor {
 `;
 
 export const loadAudioWorklet = (context: BaseAudioContext) => {
+	const modules = Internals.mediaAudioWorkletModules;
 	const existing = modules.get(context);
 	if (existing) return existing;
 
