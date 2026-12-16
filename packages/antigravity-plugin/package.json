@@ -1,0 +1,32 @@
+{
+	"name": "@remotion/antigravity-plugin",
+	"version": "4.0.550",
+	"private": true,
+	"type": "module",
+	"repository": {
+		"url": "https://github.com/remotion-dev/remotion/tree/main/packages/antigravity-plugin"
+	},
+	"scripts": {
+		"formatting": "oxfmt . --check",
+		"format": "oxfmt .",
+		"lint": "eslint .",
+		"build": "bun build.mts",
+		"test": "bun run build && SKILLS_ROOT=skills bun ../skills/scripts/validate-links.ts --plugin"
+	},
+	"author": "Jonny Burger <jonny@remotion.dev>",
+	"license": "Remotion License",
+	"bugs": {
+		"url": "https://github.com/remotion-dev/remotion/issues"
+	},
+	"devDependencies": {
+		"@remotion/eslint-config-internal": "workspace:*",
+		"eslint": "catalog:",
+		"typescript": "catalog:"
+	},
+	"keywords": [
+		"remotion",
+		"antigravity",
+		"plugin",
+		"skills"
+	]
+}

@@ -539,7 +539,7 @@ export const turnSvgIntoDrawable = (
 		);
 	});
 
-	const embeddedFontStyle = getEmbeddedFontStyleForSvg(svg, fontSources);
+	const embeddedFontStyle = getEmbeddedFontStyleForSvg(svg, fontSources, null);
 	// Non-CSS style elements do not parse carried font rules. Clone sheets are detached.
 	const styles = Array.from(svg.querySelectorAll('style'));
 	let fontStyleIndex = styles

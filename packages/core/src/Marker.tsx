@@ -94,6 +94,7 @@ const MarkerWithoutSchema: React.FC<
 			from,
 			duration: durationInFrames,
 			sequencePlaybackRate: 1,
+			playbackRateCurve: null,
 			trimBefore: null,
 			displayName: name ?? '',
 			documentationLink: 'https://www.remotion.dev/docs/marker',

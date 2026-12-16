@@ -2,6 +2,7 @@ import {afterEach, expect, test} from 'bun:test';
 import {cleanup, render} from '@testing-library/react';
 import type {ReactNode} from 'react';
 import {AbsoluteFill} from '../AbsoluteFill.js';
+import {useFrameForVolumeProp} from '../audio/use-audio-frame.js';
 import {Interactive} from '../Interactive.js';
 import {Loop} from '../loop/index.js';
 import {Sequence} from '../Sequence.js';
@@ -218,4 +219,133 @@ test('Sequence loop matches Loop and timed wrappers forward the props', () => {
 	expect(view.container.textContent).toBe(
 		'second: frame 0, duration 3, iteration none, period none',
 	);
+});
+
+test('finite Loop counts passes in the source clock for repeat and extend ramps', () => {
+	const at = (frame: number, behavior: 'repeat' | 'extend') =>
+		renderFrame({
+			frame,
+			children: (
+				<Loop
+					layout="none"
+					durationInFrames={3}
+					times={3}
+					playbackRate={(f) => (f < 2 ? 1 : 2)}
+					loopBehavior={behavior}
+				>
+					<Clock label="loop" />
+				</Loop>
+			),
+		});
+	const view = render(at(5, 'repeat'));
+	expect(view.container.textContent).toBe(
+		'loop: frame 0, duration 3, iteration 2, period 3',
+	);
+	view.rerender(at(7, 'repeat'));
+	expect(view.container.textContent).toContain('loop: frame 2,');
+	view.rerender(at(8, 'repeat'));
+	expect(view.container.textContent).toBe('');
+	view.rerender(at(8, 'extend'));
+	view.rerender(at(5, 'extend'));
+	expect(view.container.textContent).toBe(
+		'loop: frame 2, duration 3, iteration 2, period 3',
+	);
+	view.rerender(at(6, 'extend'));
+	expect(view.container.textContent).toBe('');
+});
+
+test('an extended media clock counts the frames traversed inside a loop exactly once', () => {
+	const CallbackFrame = () => {
+		const repeat = useFrameForVolumeProp('repeat');
+		const extend = useFrameForVolumeProp('extend');
+		return (
+			<span>
+				{repeat},{extend}
+			</span>
+		);
+	};
+
+	const content = (frame: number) =>
+		renderFrame({
+			frame,
+			children: (
+				<Sequence playbackRate={2}>
+					<Loop durationInFrames={8} playbackRate={2}>
+						<Sequence playbackRate={(f) => (f < 4 ? 1 : 0.5)}>
+							<CallbackFrame />
+						</Sequence>
+					</Loop>
+				</Sequence>
+			),
+		});
+	const view = render(content(1));
+	expect(view.container.textContent).toBe('4,4');
+	view.rerender(content(2));
+	expect(view.container.textContent).toBe('0,6');
+	view.rerender(content(5));
+	expect(view.container.textContent).toBe('4,16');
+});
+
+test('timed elements extend a ramp across loops without passing timing props to the DOM', () => {
+	const props = {
+		loop: true,
+		durationInFrames: 3,
+		playbackRate: (frame: number) => (frame < 2 ? 1 : 2),
+		loopBehavior: 'extend' as const,
+	};
+	const view = render(
+		renderFrame({
+			frame: 5,
+			children: (
+				<>
+					<Interactive.Div {...props}>
+						<Clock label="Interactive" />
+					</Interactive.Div>
+					<AbsoluteFill {...props}>
+						<Clock label="Fill" />
+					</AbsoluteFill>
+				</>
+			),
+		}),
+	);
+	for (const label of ['Interactive', 'Fill']) {
+		expect(
+			view.getByText(`${label}: frame 2, duration 3, iteration 2, period 3`),
+		).toBeTruthy();
+	}
+
+	expect(view.container.querySelector('[loopbehavior]')).toBeNull();
+});
+
+test('a seek in a finite loop evaluates just the visible prefix, even under a ramp', () => {
+	const outer: number[] = [];
+	const inner: number[] = [];
+	const view = render(
+		renderFrame({
+			frame: 5,
+			children: (
+				<Sequence
+					playbackRate={(frame) => {
+						outer.push(frame);
+						return 2;
+					}}
+				>
+					<Loop
+						durationInFrames={30}
+						times={5}
+						playbackRate={(frame) => {
+							inner.push(frame);
+							return 1;
+						}}
+						loopBehavior="extend"
+					>
+						<Clock label="loop" />
+					</Loop>
+				</Sequence>
+			),
+		}),
+	);
+	expect(view.container.textContent).toContain('loop: frame 10,');
+	expect(outer).toHaveLength(5);
+	expect(inner).toHaveLength(10);
 });

@@ -60,7 +60,16 @@ How many frames one iteration of the loop should be long.
 
 ### `playbackRate?`<AvailableFrom v="4.0.528" />
 
-Changes the speed of the children within each iteration. Defaults to `1` and must remain constant across frames. Each iteration still lasts `durationInFrames` frames in the parent timeline. See [`playbackRate`](/docs/sequence#playbackrate) on [`<Sequence>`](/docs/sequence).
+Changes the speed of the children. The default is `1`.
+
+Pass a callback to [change playback speed over time](/docs/speed-ramps).
+
+### `loopBehavior?`<AvailableFrom v="4.0.551" />
+
+Controls the frame passed to the [`playbackRate`](#playbackrate) callback. Keep this prop constant.
+
+- `"repeat"` (default) restarts the callback at frame 0 on each pass.
+- `"extend"` keeps the callback frame increasing across passes.
 
 ### `times?`
 

@@ -13,6 +13,7 @@ import {
 import {doRectsIntersect} from './do-rects-intersect';
 import {drawDepthShear} from './draw-depth-shear';
 import {drawElement, prepareShadowBox} from './draw-element';
+import {drawPerspectiveFill} from './draw-perspective-fill';
 import type {DrawFn} from './drawn-fn';
 import {
 	getPrecomposedLayerGeometry,
@@ -33,9 +34,13 @@ import {
 	handleMask,
 	handleSvgClip,
 } from './handle-mask';
+import {
+	hasHardImageEdges,
+	supportsProjectedGroups,
+} from './has-hard-image-edges';
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {getInsetPaint} from './inset-paint';
-import {preserves3d} from './isolation';
+import {hasPreserve3dParent, preserves3d} from './isolation';
 import {
 	drawWebKitOpacityFill,
 	drawOpacityGroup,
@@ -105,6 +110,40 @@ export const isHiddenInComposition = (
 	}
 
 	return false;
+};
+
+// Depth partitioning and painting must use the same plane. Otherwise
+// the split can cut through the wrong card after snapping a layer origin.
+export const getProjectedFill = (
+	element: HTMLElement | SVGElement,
+	transforms: ReturnType<typeof calculateTransforms>,
+) => {
+	const {computedStyle, precompositing, totalMatrix, opacity} = transforms;
+	if (
+		!precompositing.needs3DTransformViaWebGL ||
+		precompositing.needsMaskImage ||
+		precompositing.needsFilterPrecompositing ||
+		precompositing.needsBlendMode ||
+		precompositing.needsIsolation ||
+		precompositing.needsSvgClip ||
+		opacity !== 1 ||
+		computedStyle.filter !== 'none' ||
+		!isSingleBackgroundFill(element, computedStyle) ||
+		!computedStyle.backgroundColor.startsWith('rgb(')
+	)
+		return null;
+	const agent = element.ownerDocument.defaultView?.navigator.userAgent ?? '';
+	if (!/Chrome\/|Chromium\//.test(agent)) return null;
+	const in3DGroup = hasPreserve3dParent(element);
+	if (in3DGroup && !supportsProjectedGroups(agent)) return null;
+	// A face parallel to the viewport can still scale when translated along Z.
+	if (
+		totalMatrix.m14 === 0 &&
+		totalMatrix.m24 === 0 &&
+		(totalMatrix.m44 === 1 || !in3DGroup || hasHardImageEdges())
+	)
+		return null;
+	return {in3DGroup, ...transforms.getProjectedFillGeometry()};
 };
 
 export const processNode = async ({
@@ -240,7 +279,8 @@ export const processNode = async ({
 		/Chrome\/|Chromium\//.test(userAgent);
 	const applyOpacityToFill = canDistributeOpacity && singleFill;
 	const applyOpacityToChild =
-		canDistributeOpacity && wrapsSingleFill(element, computedStyle);
+		canDistributeOpacity &&
+		wrapsSingleFill(element, computedStyle, internalState.visibility);
 
 	if (
 		precompositing.needsPrecompositing &&
@@ -440,6 +480,25 @@ export const processNode = async ({
 			return {type: 'skip-children'};
 		}
 
+		const fill =
+			!hidden && !needsGroup && context.filter === 'none'
+				? getProjectedFill(element, transforms)
+				: null;
+		if (
+			fill &&
+			(await drawPerspectiveFill({
+				in3DGroup: fill.in3DGroup,
+				projectedFill: internalState.projectedFill,
+				context,
+				dimensions: fill.dimensions,
+				matrix: fill.matrix,
+				parentRect,
+				scale,
+				color: computedStyle.backgroundColor,
+			}))
+		)
+			return {type: 'skip-children'};
+
 		const fullLayer = getPrecomposedLayerGeometry({
 			dimensions,
 			precomposeRect,
@@ -625,7 +684,8 @@ export const processNode = async ({
 			if (
 				plainOpacity &&
 				needsGroup &&
-				element.childElementCount > 0 &&
+				// Direct text needs the same group rounding as text inside a span.
+				(element.childElementCount > 0 || element.textContent?.trim()) &&
 				/Chrome\/|Chromium\//.test(userAgent) &&
 				scale === 1 &&
 				destinationRect.width === drawable.width &&

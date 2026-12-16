@@ -1,14 +1,14 @@
 {
 	"name": "remotion",
 	"version": "4.0.550",
-	"description": "Remotion video creation skills — best practices, animations, audio, captions, 3D, and more for building programmatic videos with React.",
+	"description": "Make videos programmatically. Edit footage, add captions and motion graphics and export in various formats.",
 	"author": {
 		"name": "Remotion",
 		"email": "hi@remotion.dev",
 		"url": "https://remotion.dev"
 	},
 	"homepage": "https://www.remotion.dev/docs/agents/kimi-code-plugin",
-	"license": "MIT",
+	"license": "Remotion License",
 	"keywords": [
 		"remotion",
 		"video",
@@ -28,8 +28,8 @@
 	},
 	"interface": {
 		"displayName": "Remotion",
-		"shortDescription": "Create programmatic videos with React",
-		"longDescription": "Build videos programmatically with Remotion and React. Covers animations, timing, audio, captions, 3D, transitions, charts, text effects, and more.",
+		"shortDescription": "Make videos programmatically",
+		"longDescription": "Make videos programmatically. Edit footage, add captions and motion graphics and export in various formats.",
 		"developerName": "Remotion",
 		"websiteURL": "https://www.remotion.dev/docs/agents/kimi-code-plugin"
 	}

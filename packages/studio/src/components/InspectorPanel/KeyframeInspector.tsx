@@ -42,17 +42,18 @@ import {
 	getKeyframeSourceFrame,
 } from '../Timeline/get-timeline-keyframes';
 import {parseKeyframeFieldFromNodePath} from '../Timeline/parse-keyframe-field-from-node-path';
+import {getLayerKeyframeTiming} from '../Timeline/sequence-keyframe-timing';
+import {getStudioSequencePropStatus} from '../Timeline/sequence-keyframe-timing';
 import {TimelineEffectPropValue} from '../Timeline/TimelineEffectPropItem';
 import {
 	getTimelineSelectionFromNodePathInfo,
+	getTimelineSelectionKey,
 	useTimelineSelection,
 	useCurrentTimelineSelectionStateAsRef,
 	type TimelineSelection,
 } from '../Timeline/TimelineSelection';
 import {TimelineSequenceKeyframedValue} from '../Timeline/TimelineSequencePropItem';
 import {useSequencePropPreview} from '../Timeline/use-sequence-prop-preview';
-import {getTrackVolumeKeyframeRanges} from '../Timeline/volume-callback-keyframes';
-import {getStudioSequencePropStatus} from '../Timeline/volume-callback-keyframes';
 import {
 	InspectorBackAction,
 	InspectorDetailRow,
@@ -218,7 +219,7 @@ export const KeyframeInspector: React.FC<{
 				propStatuses,
 				nodePath,
 				keyframeField.fieldKey,
-				getTrackVolumeKeyframeRanges(track.sequence),
+				getLayerKeyframeTiming(track.sequence),
 			);
 
 			if (!sequenceField || sequencePropStatus?.status !== 'keyframed') {
@@ -323,6 +324,29 @@ export const KeyframeInspector: React.FC<{
 		runtimeValues,
 		selection,
 		track,
+	]);
+
+	const missingKeyframe =
+		details !== null &&
+		!details.propStatus.keyframes.some(
+			(point) => point.frame === details.sourceFrame,
+		);
+	useEffect(() => {
+		// Undo or a source edit can remove a selected point while leaving the curve.
+		if (!missingKeyframe || parentSelection === null) return;
+		const current = currentSelection.current.selectedItems;
+		if (
+			current.length === 1 &&
+			getTimelineSelectionKey(current[0]) === getTimelineSelectionKey(selection)
+		) {
+			selectItems([parentSelection]);
+		}
+	}, [
+		currentSelection,
+		missingKeyframe,
+		parentSelection,
+		selectItems,
+		selection,
 	]);
 
 	const cancelFrameEdit = useCallback(() => {
@@ -596,7 +620,7 @@ export const KeyframeInspector: React.FC<{
 		],
 	);
 
-	if (details === null || track === null) {
+	if (details === null || track === null || missingKeyframe) {
 		return <InspectorMessage>Keyframe unavailable</InspectorMessage>;
 	}
 

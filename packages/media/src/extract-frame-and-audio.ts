@@ -77,7 +77,7 @@ export const extractFrameAndAudio = async ({
 						logLevel,
 						loop,
 						trimAfter,
-						playbackRate,
+						playbackRate: 1,
 						trimBefore,
 						fps,
 						maxCacheSize,
@@ -90,7 +90,7 @@ export const extractFrameAndAudio = async ({
 				? extractAudio({
 						sampleRate,
 						src,
-						timeInSeconds,
+						sourceTimeInSeconds: timeInSeconds,
 						durationInSeconds,
 						logLevel,
 						loop,
@@ -180,7 +180,8 @@ export const extractFrameAndAudio = async ({
 					})
 				: null,
 			audio: audio?.data ?? null,
-			durationInSeconds: audio?.durationInSeconds ?? null,
+			durationInSeconds:
+				audio?.durationInSeconds ?? video?.durationInSeconds ?? null,
 		};
 	} catch (err) {
 		const error = err as Error;
