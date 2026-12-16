@@ -291,7 +291,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 
 	const [mediaVolume] = useMediaVolumeState();
 
-	const {timing, outputFrame, frame} = clock;
+	const {timing, outputFrame, frame, absoluteFrame} = clock;
 	const ramp = timing.requiresAudioWindows ? timing : null;
 	const rampRef = useRef(ramp);
 	rampRef.current = ramp;
@@ -898,6 +898,33 @@ const VideoForPreviewAssertedShowing: React.FC<
 		mediaPlayerReady,
 		mediaPlayerRef,
 	]);
+
+	// Estimate one output frame ahead. The seek still selects the exact sample.
+	let prefetchTime: number | null = null;
+	if (
+		mediaPlayerReady &&
+		playing &&
+		!isPlayerBuffering &&
+		!isPostmounting &&
+		globalPlaybackRate > 0
+	) {
+		const parentRate =
+			parentSequence?.frameMapping?.ranges(absoluteFrame, absoluteFrame + 1)[0]
+				?.rate ??
+			parentSequence?.playbackRate ??
+			1;
+		const rate = Internals.getPlaybackRateAtFrame(
+			playbackRate,
+			Math.max(0, Math.floor(position.callbackFrame)),
+		);
+		prefetchTime = mediaTime + (parentRate * rate) / timing.fps;
+	}
+
+	useLayoutEffect(() => {
+		if (prefetchTime !== null) {
+			mediaPlayerRef.current?.prefetchVideoFrame(prefetchTime);
+		}
+	}, [prefetchTime]);
 
 	const actualStyle: React.CSSProperties = useMemo(() => {
 		return {

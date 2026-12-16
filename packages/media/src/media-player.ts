@@ -771,6 +771,26 @@ export class MediaPlayer {
 		}
 	}
 
+	public prefetchVideoFrame(time: number): void {
+		// Let the current seek claim its samples before advancing the queue.
+		const pending = this.seekPromiseChain;
+		pending
+			.then(() => {
+				if (
+					pending !== this.seekPromiseChain ||
+					this.isDisposalError() ||
+					!this.playing ||
+					this.videoIteratorManager?.isCatchingUp() ||
+					time >= this.getMediaEndTimestamp()
+				) {
+					return;
+				}
+
+				this.videoIteratorManager?.getVideoFrameIterator()?.prefetch(time);
+			})
+			.catch((error) => this.reportTerminalError(error));
+	}
+
 	public play(): void {
 		if (this.playing || this.terminalError) {
 			return;
@@ -791,6 +811,7 @@ export class MediaPlayer {
 		}
 
 		this.playing = false;
+		this.videoIteratorManager?.getVideoFrameIterator()?.stopPrefetch();
 		this.drawDebugOverlay();
 		// During initialization the first ready seek supplies the latest time.
 		// Once ready, a same-frame pause needs its own seek while catching up.
