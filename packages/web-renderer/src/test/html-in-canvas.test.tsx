@@ -2273,6 +2273,19 @@ test('keeps an overlay inside the padding-box clip of its stage', (t) => {
 	document.body.append(root);
 	t.onTestFinished(() => root.remove());
 	expect(getCapturePlan(root, 1)?.overlay).toBeTypeOf('function');
+	// Simulate classic scrollbar gutters even on overlay-scrollbar hosts.
+	stage.style.overflow = 'scroll';
+	panel.style.left = '95px';
+	const width = vi.spyOn(stage, 'clientWidth', 'get').mockReturnValue(145);
+	expect(getCapturePlan(root, 1)).toBeNull();
+	width.mockRestore();
+	stage.style.overflow = 'hidden';
+	panel.style.left = '5px';
+	panel.style.top = '95px';
+	const height = vi.spyOn(stage, 'clientHeight', 'get').mockReturnValue(145);
+	expect(getCapturePlan(root, 1)).toBeNull();
+	height.mockRestore();
+	panel.style.top = '10px';
 	stage.style.border = '10px solid black';
 	panel.style.left = '-5px';
 	expect(getCapturePlan(root, 1)).toBeNull();

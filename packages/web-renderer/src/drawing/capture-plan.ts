@@ -24,7 +24,12 @@ const hasOpaqueStage = (
 		style.borderRadius !== '0px' ||
 		style.visibility !== 'visible' ||
 		style.clip !== 'auto' ||
-		(style.overflow !== 'visible' && style.borderWidth !== '0px') ||
+		// The overlay is painted outside the stage clip. Keep native paint
+		// when borders or scrollbar gutters reduce the visible area.
+		(style.overflow !== 'visible' &&
+			(style.borderWidth !== '0px' ||
+				stage.clientWidth !== stage.offsetWidth ||
+				stage.clientHeight !== stage.offsetHeight)) ||
 		style.display === 'contents' ||
 		style.isolation !== 'auto'
 	)
