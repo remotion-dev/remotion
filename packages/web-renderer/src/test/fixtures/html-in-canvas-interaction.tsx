@@ -57,7 +57,7 @@ export const htmlInCanvasInteraction = {
 const FlowComponent: React.FC<
 	Props & {
 		readonly flex: boolean | null;
-		readonly grid?: boolean;
+		readonly grid: boolean | null;
 		readonly style: React.CSSProperties | null;
 		readonly onHost: React.Ref<HTMLCanvasElement>;
 	}
@@ -126,6 +126,7 @@ export const htmlInCanvasFlowInteraction = {
 	durationInFrames: 1,
 	defaultProps: {
 		flex: null,
+		grid: null,
 		style: null,
 		onHost: null,
 		onEvent: null,
