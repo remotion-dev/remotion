@@ -3,6 +3,7 @@
 import {
   getEditorSelectionItemKey,
   getEditorSequenceActions,
+  getEditorSequenceSplit,
   type EditorSequenceActions,
 } from "@remotion/sdk";
 import { useCallback, useEffect, useRef } from "react";
@@ -79,17 +80,19 @@ export const useEditorShortcuts = ({
 
         if (lower === "d") {
           if (event.shiftKey) {
+            const selectedLayers = getSelectedLayers(host, layers);
+            const { frame } = playback.getSnapshot();
             if (
-              getSelectedNodes(
-                host,
-                layers,
-                "canSplit",
-                playback.getSnapshot().frame,
-              ).length > 0
+              selectedLayers.some(
+                (layer) =>
+                  getEditorSequenceSplit({
+                    track: layer.track,
+                    propStatuses: layer.timingPropStatuses,
+                    frame,
+                  }).canSplit,
+              )
             ) {
-              void actions.splitLayersAtPlayhead(
-                getSelectedLayers(host, layers),
-              );
+              void actions.splitLayersAtPlayhead(selectedLayers);
             }
 
             return true;
@@ -367,7 +370,6 @@ export const getSelectedNodes = (
   host: PreviewHost | null,
   layers: ResolvedLayer[],
   action: keyof EditorSequenceActions | null,
-  splitFrame: number | null = null,
 ) => {
   const nodes = new Map<string, ReturnType<typeof getNodeReference>>();
   for (const layer of getSelectedLayers(host, layers)) {
@@ -378,7 +380,6 @@ export const getSelectedNodes = (
         getEditorSequenceActions({
           track: layer.track,
           propStatuses: layer.timingPropStatuses,
-          splitFrame,
         })[action])
     ) {
       nodes.set(JSON.stringify(node), node);

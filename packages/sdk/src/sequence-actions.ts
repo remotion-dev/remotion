@@ -194,7 +194,6 @@ export const getEditorSequenceSplitEligibility = ({
 export const getEditorSequenceActions = ({
 	track,
 	propStatuses,
-	splitFrame = null,
 }: {
 	readonly track: {
 		readonly sequence: TSequence;
@@ -203,7 +202,6 @@ export const getEditorSequenceActions = ({
 	readonly propStatuses: Readonly<
 		Record<string, CanUpdateSequencePropSource>
 	> | null;
-	readonly splitFrame?: number | null;
 }): EditorSequenceActions => {
 	const {sequence, nodePathInfo} = track;
 	const fromCanUpdate = propStatuses?.from?.status === 'static';
@@ -235,7 +233,6 @@ export const getEditorSequenceActions = ({
 		canSplit: getEditorSequenceSplitEligibility({
 			track,
 			propStatuses,
-			splitFrame,
 		}).canSplit,
 	};
 };

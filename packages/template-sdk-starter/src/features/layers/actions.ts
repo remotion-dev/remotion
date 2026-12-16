@@ -1,8 +1,8 @@
 import {
   areEditorSequenceNodesJsxSiblings,
   getEditorSelectionItemKey,
-  getEditorSequenceActions,
   getEditorSequenceReorderSelection,
+  getEditorSequenceSplit,
   type EditorSelectionInteraction,
   type EditorSequencePropChange,
 } from "@remotion/sdk";
@@ -83,18 +83,16 @@ export const createLayerActions = (core: ActionCore) => {
         const node = getNodeReference(layer.selectionItem);
         if (!node) return [];
         const { track } = layer;
-        const allowed = getEditorSequenceActions({
+        const split = getEditorSequenceSplit({
           track,
           propStatuses: layer.timingPropStatuses,
-          splitFrame: frame,
+          frame,
         });
-        if (!allowed.canSplit) return [];
+        if (!split.canSplit) return [];
         return [
           {
             node,
-            frame:
-              track.localStart +
-              (frame - track.cascadedStart) * track.keyframePlaybackRate,
+            frame: split.sourceFrame,
             videoConfig:
               track.sequence.controls?.videoConfigValues ?? videoConfig,
             sequenceKeys:
