@@ -14,7 +14,15 @@ Try it in a [composition](/docs/composition) with `durationInFrames={150}` to se
 import {Interactive, Track, useCurrentFrame} from 'remotion';
 
 const CounterInner = () => (
-  <div style={{display: 'grid', height: '100%', placeItems: 'center'}}>
+  <div
+    style={{
+      display: 'grid',
+      height: '100%',
+      placeItems: 'center',
+      color: 'white',
+      fontSize: 60,
+    }}
+  >
     {useCurrentFrame()}
   </div>
 );
@@ -22,44 +30,20 @@ const CounterInner = () => (
 export const Counter = Interactive.create({
   Component: CounterInner,
   layout: 'absolute-fill',
-  schema: Interactive.textSchema,
 });
 
 export const FreezePortion = () => (
   <Track name="Counter">
-    <Counter
-      name="Hold at 0"
-      from={0}
-      durationInFrames={25}
-      freeze={0}
-      style={{color: 'white', fontSize: 60}}
-    />
-    <Counter
-      name="Count from 0"
-      from={25}
-      durationInFrames={30}
-      style={{color: 'white', fontSize: 60}}
-    />
-    <Counter
-      name="Hold at 30"
-      from={55}
-      durationInFrames={50}
-      freeze={30}
-      style={{color: 'white', fontSize: 60}}
-    />
-    <Counter
-      name="Resume at 30"
-      from={105}
-      trimBefore={30}
-      style={{color: 'white', fontSize: 60}}
-    />
+    <Counter name="Hold at 0" from={0} durationInFrames={25} freeze={0} />
+    <Counter name="Count from 0" from={25} durationInFrames={30} />
+    <Counter name="Hold at 30" from={55} durationInFrames={50} freeze={30} />
+    <Counter name="Resume at 30" from={105} trimBefore={30} />
   </Track>
 );
 ```
 
 The last clip starts at composition frame `105`. With `trimBefore={30}`, [`useCurrentFrame()`](/docs/use-current-frame) returns `30` on that frame, then `31`, `32`, and so on.
 
-[`Interactive.create()`](/docs/interactive-create) makes each clip editable in [Remotion Studio](/docs/studio/interactivity).
-The four clips share one [`<Track>`](/docs/track). Select a clip to change its timing, text color, or font size.
+The four clips share one [`<Track>`](/docs/track). [`Interactive.create()`](/docs/interactive-create) lets you edit each clip's timing independently in [Remotion Studio](/docs/studio/interactivity).
 
 To extend the second pause by 10 frames, set its `durationInFrames` to `60` and move the last clip to `from={115}`. Keep `trimBefore={30}` so the counter still resumes at `30`.
