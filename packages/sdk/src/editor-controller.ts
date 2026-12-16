@@ -18,6 +18,7 @@ import {
 	type EditorSelectionController,
 } from './selection';
 import {
+	groupRemappingsByFile,
 	remapEditorSelection,
 	remapOverrideIdToNodePaths,
 	type EditorSequenceNodePathRemapping,
@@ -171,10 +172,9 @@ export const createEditorController = (): EditorController => {
 			setNodePaths(nextNodePaths);
 		}
 
-		const nextSelection = remapEditorSelection(
-			selection.getSnapshot(),
-			remappings,
-		);
+		const nextSelection = remapEditorSelection(selection.getSnapshot(), [
+			groupRemappingsByFile(remappings),
+		]);
 		if (nextSelection !== null) {
 			selection.setSnapshot(nextSelection);
 		}

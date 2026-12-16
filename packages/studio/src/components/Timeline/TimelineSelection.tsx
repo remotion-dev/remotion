@@ -11,7 +11,6 @@ import {
 import {
 	stringifySequenceExpandedRowKey,
 	type SequenceNodePathMutation,
-	type SequenceNodePathRemapping,
 } from '@remotion/studio-shared';
 import React, {
 	createContext,
@@ -119,6 +118,7 @@ const {
 	EMPTY_CANVAS_SELECTION,
 	getEditorSelectionAfterInteraction,
 	getEditorSequenceSelectionKey,
+	remapEditorSelection,
 	useEditorSelectionController,
 } = EditorInternals;
 
@@ -1749,104 +1749,12 @@ export const TimelineSelectionProvider: React.FC<{
 
 	const remapSelectionNodePaths = useCallback(
 		(mutations: readonly SequenceNodePathMutation[]) => {
-			const remappingIndexes = new Map<
-				SequenceNodePathMutation['files'][number],
-				{
-					nextIndex: number;
-					byOldPath: Map<string, SequenceNodePathRemapping>;
-				}
-			>();
-			const remapItem = (
-				item: TimelineSelection | null,
-			): TimelineSelection | null => {
-				if (item === null || item.type === 'guide') {
-					return item;
-				}
-
-				const {sequenceSubscriptionKey} = item.nodePathInfo;
-				let {nodePath} = sequenceSubscriptionKey;
-				let wasRemapped = false;
-
-				for (const mutation of mutations) {
-					const file = mutation.files.find(
-						(candidate) =>
-							candidate.absolutePath === sequenceSubscriptionKey.absolutePath,
-					);
-					if (!file) {
-						continue;
-					}
-
-					const nodePathString = JSON.stringify(nodePath);
-					let index = remappingIndexes.get(file);
-					if (index === undefined) {
-						index = {nextIndex: 0, byOldPath: new Map()};
-						remappingIndexes.set(file, index);
-					}
-
-					let remapping = index.byOldPath.get(nodePathString);
-					// Share each scanned prefix across selected items and the anchor.
-					while (
-						remapping === undefined &&
-						index.nextIndex < file.remappings.length
-					) {
-						const candidate = file.remappings[index.nextIndex++];
-						if (candidate.oldNodePath === null) {
-							continue;
-						}
-
-						const oldPath = JSON.stringify(candidate.oldNodePath);
-						// Keep the original first-match behavior for duplicate paths.
-						if (!index.byOldPath.has(oldPath)) {
-							index.byOldPath.set(oldPath, candidate);
-						}
-
-						if (oldPath === nodePathString) {
-							remapping = candidate;
-						}
-					}
-
-					if (!remapping) {
-						continue;
-					}
-
-					wasRemapped = true;
-					if (remapping.newNodePath === null) {
-						return null;
-					}
-
-					nodePath = remapping.newNodePath;
-				}
-
-				if (!wasRemapped) {
-					return item;
-				}
-
-				return {
-					...item,
-					nodePathInfo: {
-						...item.nodePathInfo,
-						sequenceSubscriptionKey: {
-							...sequenceSubscriptionKey,
-							nodePath,
-						},
-					},
-				};
-			};
-
-			const snapshot = selectionController.getSnapshot();
-			const selectedItems = snapshot.selectedItems
-				.map(remapItem)
-				.filter((item): item is TimelineSelection => item !== null);
-			const anchor = remapItem(snapshot.anchor);
-
-			if (
-				selectedItems.some(
-					(item, index) => item !== snapshot.selectedItems[index],
-				) ||
-				selectedItems.length !== snapshot.selectedItems.length ||
-				anchor !== snapshot.anchor
-			) {
-				selectionController.setSnapshot({selectedItems, anchor});
+			const nextSelection = remapEditorSelection(
+				selectionController.getSnapshot(),
+				mutations,
+			);
+			if (nextSelection !== null) {
+				selectionController.setSnapshot(nextSelection);
 			}
 		},
 		[selectionController],
