@@ -122,7 +122,7 @@ SVG-local selector preservation is not supported for stylesheets containing `@im
 ## Shadows
 
 Basic `box-shadow` are <a style={{color: 'green'}}>supported</a>.  
-`inset` shadows and positive or negative spread radius are <a style={{color: 'green'}}>supported</a>. With `border-radius`, a spread or `inset` shadow may show a 1px anti-aliasing seam where it meets the box. In Chromium at scale 1, the DOM renderer uses CSS to paint shadows on eligible integer-aligned, solid-color `div` and `span` elements with or without children. Blurred shadows may still differ from native rendering, especially with rounded overflow clips or group opacity.
+`inset` shadows and positive or negative spread radius are <a style={{color: 'green'}}>supported</a>. With `border-radius`, a spread or `inset` shadow may show a 1px anti-aliasing seam where it meets the box. In Chromium at scale 1, the DOM renderer uses CSS to paint shadows on eligible integer-aligned, solid-color `div` and `span` elements with or without children. A rounded shadow box with `overflow: hidden` can also include a single plain, absolutely positioned child fill in the same CSS paint. Blurred shadows may still differ from native rendering, especially with rounded overflow clips or group opacity.
 
 ## Masks
 

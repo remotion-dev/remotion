@@ -20,7 +20,8 @@ const Card = () => {
 					backgroundColor: '#ff8b56',
 					borderRadius: contentFrame === 1 ? 0 : 12,
 					font: '20px Arial',
-					overflow: contentFrame === 1 ? 'hidden' : 'visible',
+					overflow:
+						contentFrame === 1 || contentFrame >= 4 ? 'hidden' : 'visible',
 					boxShadow:
 						contentFrame === 3
 							? shadows[2]
@@ -37,7 +38,10 @@ const Card = () => {
 						style={{
 							position: 'absolute',
 							left: -8,
-							top: 16,
+							top: contentFrame >= 4 ? -5 : 16,
+							visibility: contentFrame === 6 ? 'hidden' : undefined,
+							transform:
+								contentFrame === 7 ? 'translate(24px, 20px)' : undefined,
 							width: 48,
 							height: 24,
 							backgroundColor: '#6677bb',
@@ -54,6 +58,6 @@ export const shadowCard = {
 	width: 172,
 	height: 128,
 	fps: 30,
-	durationInFrames: emptyFrames + 4,
+	durationInFrames: emptyFrames + 8,
 	component: Card,
 } as const;
