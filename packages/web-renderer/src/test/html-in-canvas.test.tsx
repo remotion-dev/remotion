@@ -622,6 +622,74 @@ test('uses native HTML-in-canvas only when explicitly enabled', async () => {
 	}
 });
 
+test.for([0.5, 1.5])(
+	'preserves the requested scale %s for odd-sized compositions',
+	async (scale, t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const Rectangle = () => (
+			<div
+				style={{
+					position: 'absolute',
+					left: 120,
+					top: 40,
+					width: 80,
+					height: 60,
+					background: 'red',
+				}}
+			/>
+		);
+		const composition = {
+			id: 'odd-size',
+			width: 217,
+			height: 111,
+			fps: 30,
+			durationInFrames: 1,
+			component: Rectangle,
+		};
+		const reference = await captureNativeReference({
+			...composition,
+			width: Math.ceil(composition.width * scale),
+			height: Math.ceil(composition.height * scale),
+			component: () => (
+				<div
+					style={{transform: `scale(${scale})`, transformOrigin: 'top left'}}
+				>
+					<Rectangle />
+				</div>
+			),
+		});
+		const call = vi.spyOn(
+			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+				drawElementImage: () => void;
+			},
+			'drawElementImage',
+		);
+		t.onTestFinished(() => {
+			call.mockRestore();
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				scale,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: true,
+				transparent: true,
+			})
+		).blob({format: 'png'});
+		expect(call).toHaveBeenCalledOnce();
+		expect(call.mock.results[0].type).toBe('return');
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
 test('does not create a nested HTML-in-canvas capture before Chrome 157', async () => {
 	const userAgent = vi
 		.spyOn(navigator, 'userAgent', 'get')
@@ -1559,71 +1627,3 @@ test('keeps a hard edge when enlarging pixelated content in an aligned box', (t)
 
 	expect(root.firstChild).toBe(canvas);
 });
-
-test.for([0.5, 1.5])(
-	'preserves the requested scale %s for odd-sized compositions',
-	async (scale, t) => {
-		if (!supportsNativeHtmlInCanvas()) {
-			t.skip();
-			return;
-		}
-
-		const Rectangle = () => (
-			<div
-				style={{
-					position: 'absolute',
-					left: 120,
-					top: 40,
-					width: 80,
-					height: 60,
-					background: 'red',
-				}}
-			/>
-		);
-		const composition = {
-			id: 'odd-size',
-			width: 217,
-			height: 111,
-			fps: 30,
-			durationInFrames: 1,
-			component: Rectangle,
-		};
-		const reference = await captureNativeReference({
-			...composition,
-			width: Math.ceil(composition.width * scale),
-			height: Math.ceil(composition.height * scale),
-			component: () => (
-				<div
-					style={{transform: `scale(${scale})`, transformOrigin: 'top left'}}
-				>
-					<Rectangle />
-				</div>
-			),
-		});
-		const call = vi.spyOn(
-			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
-				drawElementImage: () => void;
-			},
-			'drawElementImage',
-		);
-		t.onTestFinished(() => {
-			call.mockRestore();
-		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition,
-				scale,
-				frame: 0,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: true,
-				transparent: true,
-			})
-		).blob({format: 'png'});
-		expect(call).toHaveBeenCalledOnce();
-		expect(call.mock.results[0].type).toBe('return');
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
-	},
-);
