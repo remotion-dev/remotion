@@ -1197,6 +1197,33 @@ test('video fitting falls back before redistributing fractional flex growth', (t
 	expect(sibling.getBoundingClientRect().width).toBe(150);
 });
 
+test('video fitting positions a retained off-origin animated canvas and restores its style', (t) => {
+	const {row, video} = makeVideoRow();
+	t.onTestFinished(() => row.remove());
+	Object.assign(video.style, {
+		position: 'absolute',
+		left: '100px',
+		objectFit: 'contain',
+	});
+	const animation = video.animate(
+		[{backgroundColor: 'black'}, {backgroundColor: 'white'}],
+		1000,
+	);
+	animation.pause();
+	animation.currentTime = 500;
+	const before = getComputedStyle(video).backgroundColor;
+	{
+		using _capture = prepareFittedCanvases(row, 1, 'video');
+		expect(row.firstChild).toBe(video);
+		expect(video.style.translate).toBe('0px');
+		expect(video.style.getPropertyPriority('translate')).toBe('important');
+		expect(getComputedStyle(video).backgroundColor).toBe(before);
+	}
+
+	expect(video.style.translate).toBe('');
+	expect(video.getAnimations()).toContain(animation);
+});
+
 test('video fitting preserves a paused opacity animation', (t) => {
 	const {row, video} = makeVideoRow();
 	t.onTestFinished(() => row.remove());

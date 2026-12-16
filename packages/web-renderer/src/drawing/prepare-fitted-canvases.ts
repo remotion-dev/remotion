@@ -163,8 +163,8 @@ export const prepareFittedCanvases = (
 			if ((mode === 'video' || objectFit === 'fill') && !reduceVideo) continue;
 			// A clone loses Web Animations, including paused effects. Leave the
 			// aligned canvas in place or let the DOM composer handle the crop.
-			if (reduceVideo && source.getAnimations().length > 0) {
-				if (fit.pixelAligned) continue;
+			const animatedVideo = reduceVideo && source.getAnimations().length > 0;
+			if (animatedVideo && !fit.pixelAligned) {
 				throw new Error('Cannot replace an animated video canvas');
 			}
 
@@ -215,14 +215,15 @@ export const prepareFittedCanvases = (
 			// cleared. Preserve the paint record for aligned images. Chromium can
 			// smooth enlarged pixel art even with image-rendering: pixelated.
 			if (
-				!reduceVideo &&
-				(centeredBitmap ||
-					(fit.pixelAligned &&
-						(style.imageRendering !== 'pixelated' ||
-							(fit.sourceWidth === fit.destWidth &&
-								fit.sourceHeight === fit.destHeight))))
+				animatedVideo ||
+				(!reduceVideo &&
+					(centeredBitmap ||
+						(fit.pixelAligned &&
+							(style.imageRendering !== 'pixelated' ||
+								(fit.sourceWidth === fit.destWidth &&
+									fit.sourceHeight === fit.destHeight)))))
 			) {
-				if (style.translate === 'none') {
+				if (!keepInFlow && style.translate === 'none') {
 					const {style: inline} = source;
 					const {translate} = inline;
 					const priority = inline.getPropertyPriority('translate');
