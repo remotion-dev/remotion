@@ -1,5 +1,6 @@
 import {AbsoluteFill} from 'remotion';
 import {expect, test} from 'vitest';
+import {page} from 'vitest/browser';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
@@ -70,7 +71,10 @@ const makeTunnel = (
 	id: string,
 	[width, height]: [number, number],
 	perspective: number,
-	{depth, ceilingOnly = false}: {depth: number; ceilingOnly?: boolean},
+	{
+		depth,
+		ceilingEdge,
+	}: {depth: number; ceilingEdge?: 'top' | 'bottom' | 'left' | 'right'},
 ) => ({
 	id,
 	width,
@@ -87,6 +91,14 @@ const makeTunnel = (
 					width: 0,
 					height: 0,
 					transformStyle: 'preserve-3d',
+					transform: ceilingEdge
+						? {
+								top: 'none',
+								bottom: 'rotate(180deg)',
+								left: 'rotate(-90deg)',
+								right: 'rotate(90deg)',
+							}[ceilingEdge]
+						: undefined,
 				}}
 			>
 				{[0, 1, 2].flatMap((i) =>
@@ -99,7 +111,7 @@ const makeTunnel = (
 						] as const
 					)
 						.filter(
-							([r]) => !ceilingOnly || (i === 0 && r === 'rotateX(-90deg)'),
+							([r]) => !ceilingEdge || (i === 0 && r === 'rotateX(-90deg)'),
 						)
 						.map(([r, backgroundColor]) => (
 							<div
@@ -127,20 +139,19 @@ const matrix3dTunnel = makeTunnel('matrix3d-tunnel', [640, 480], 500, {
 	depth: 60,
 });
 const clippedTunnels = [
-	// Leave a fraction of the ceiling visible along the top edge.
-	makeTunnel('matrix3d-half-coverage', [960, 540], 400, {
-		depth: 30,
-		ceilingOnly: true,
+	// Rotate the same subpixel strip to exercise both axes and edge directions.
+	...(['top', 'right', 'bottom', 'left'] as const).flatMap((ceilingEdge) => {
+		const size: [number, number] =
+			ceilingEdge === 'left' || ceilingEdge === 'right'
+				? [540, 960]
+				: [960, 540];
+		return [30, 30.2, 30.6].map((depth) =>
+			makeTunnel(`matrix3d-strip-${ceilingEdge}-${depth}`, size, 400, {
+				depth,
+				ceilingEdge,
+			}),
+		);
 	}),
-	makeTunnel('matrix3d-quarter-coverage', [960, 540], 400, {
-		depth: 30.2,
-		ceilingOnly: true,
-	}),
-	makeTunnel('matrix3d-outside-samples', [960, 540], 400, {
-		depth: 30.6,
-		ceilingOnly: true,
-	}),
-
 	makeTunnel('matrix3d-integer-edge', [640, 480], 600, {depth: 30}),
 	makeTunnel('matrix3d-near-wall', [480, 360], 400, {depth: 90}),
 ];
@@ -452,6 +463,7 @@ test(
 				161;
 		const accelerated =
 			!software && Boolean(await navigator.gpu?.requestAdapter());
+		if (accelerated) await page.viewport(1280, 960);
 		for (const composition of [
 			makeCarouselRing('carousel-ring-transform-perspective', 0),
 			makeCarouselRing('carousel-ring-mid-turn', -22.5),
