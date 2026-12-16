@@ -3,7 +3,7 @@ import type {BorderRadiusCorners} from './border-radius';
 const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
 // Chromium rasterizes a clipped canvas fill differently from a rounded
-// CSS box. An SVG rect paints the curve and the color in a single pass.
+// CSS box. An SVG image paints the curve and the color in a single pass.
 export const drawRoundedFill = async ({
 	ctx,
 	element,
@@ -20,7 +20,7 @@ export const drawRoundedFill = async ({
 	const {width, height, left, top} = rect;
 	const {horizontal: rx, vertical: ry} = corners.topLeft;
 	if (
-		!(rx > 0 && ry > 0 && width > 0 && height > 0) ||
+		!(width > 0 && height > 0) ||
 		!(
 			element instanceof HTMLDivElement || element instanceof HTMLSpanElement
 		) ||
@@ -35,14 +35,9 @@ export const drawRoundedFill = async ({
 		style.maskImage !== 'none' ||
 		style.opacity !== '1' ||
 		style.mixBlendMode !== 'normal' ||
-		!['', 'round', 'superellipse(1)'].includes(
-			style.getPropertyValue('corner-shape'),
-		) ||
-		!/^rgb\(\d+, \d+, \d+\)$/.test(style.backgroundColor) ||
+		style.backgroundColor === 'rgba(0, 0, 0, 0)' ||
+		!/^rgba?\(/.test(style.backgroundColor) ||
 		![width, height, left, top].every(Number.isInteger) ||
-		!Object.values(corners).every(
-			(c) => c.horizontal === rx && c.vertical === ry,
-		) ||
 		!/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) ||
@@ -50,7 +45,7 @@ export const drawRoundedFill = async ({
 	)
 		return false;
 
-	// Whole-pixel translation preserves the coverage of the SVG rect.
+	// Whole-pixel translation preserves the coverage of the image.
 	const matrix = ctx.getTransform();
 	if (
 		matrix.a !== 1 ||
@@ -61,7 +56,33 @@ export const drawRoundedFill = async ({
 		!Number.isInteger(matrix.f)
 	)
 		return false;
-	const key = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" rx="${rx}" ry="${ry}" fill="${style.backgroundColor}"/></svg>`;
+
+	const shape = style.getPropertyValue('corner-shape');
+	const uniform =
+		rx > 0 &&
+		ry > 0 &&
+		['', 'round', 'superellipse(1)'].includes(shape) &&
+		Object.values(corners).every(
+			(c) => c.horizontal === rx && c.vertical === ry,
+		);
+	let paint: string;
+	if (uniform && /^rgb\(\d+, \d+, \d+\)$/.test(style.backgroundColor)) {
+		paint = `<rect width="${width}" height="${height}" rx="${rx}" ry="${ry}" fill="${style.backgroundColor}"/>`;
+	} else {
+		// A single SVG rect cannot describe per-corner radii or CSS corner shapes.
+		// Serialize only the computed paint, never the element or its children.
+		const box = document.createElement('div');
+		Object.assign(box.style, {
+			width: width + 'px',
+			height: height + 'px',
+			backgroundColor: style.backgroundColor,
+			borderRadius: style.borderRadius,
+		});
+		box.style.setProperty('corner-shape', shape);
+		paint = `<foreignObject width="${width}" height="${height}">${new XMLSerializer().serializeToString(box)}</foreignObject>`;
+	}
+
+	const key = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${paint}</svg>`;
 	const previous = cache.get(element);
 	let image = previous?.image;
 	if (!image || previous?.key !== key) {

@@ -2,6 +2,35 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const RoundedFills = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 4) {
+		return (
+			<AbsoluteFill style={{backgroundColor: '#223344'}}>
+				{[
+					'bevel',
+					'notch',
+					'scoop',
+					'squircle',
+					'superellipse(2.5)',
+					'round',
+				].map((cornerShape, i) => (
+					<div
+						key={cornerShape}
+						style={{
+							position: 'absolute',
+							left: 8 + (i % 3) * 70,
+							top: 8 + Math.floor(i / 3) * 82,
+							width: 64,
+							height: 72,
+							backgroundColor: frame === 4 ? '#ff8b56' : '#ff8b5688',
+							borderRadius: frame === 4 ? '20px 8px 20px 0' : '0 0 16px 16px',
+							...{cornerShape},
+						}}
+					/>
+				))}
+			</AbsoluteFill>
+		);
+	}
+
 	return (
 		<AbsoluteFill style={{backgroundColor: frame === 0 ? 'white' : '#1454dd'}}>
 			{['#141727', '#196ccd', '#ffb046'].map((backgroundColor, row) =>
@@ -45,6 +74,6 @@ export const roundedFills = {
 	width: 220,
 	height: 176,
 	fps: 30,
-	durationInFrames: 4,
+	durationInFrames: 6,
 	component: RoundedFills,
 } as const;
