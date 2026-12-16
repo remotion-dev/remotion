@@ -23,7 +23,7 @@ const RoundedFills = () => {
 							height: 72,
 							backgroundColor: frame === 4 ? '#ff8b56' : '#ff8b5688',
 							borderRadius: frame === 4 ? '20px 8px 20px 0' : '0 0 16px 16px',
-							...{cornerShape},
+							...{cornerShape: frame === 6 ? 'bevel' : cornerShape},
 						}}
 					/>
 				))}
@@ -74,6 +74,6 @@ export const roundedFills = {
 	width: 220,
 	height: 176,
 	fps: 30,
-	durationInFrames: 6,
+	durationInFrames: 8,
 	component: RoundedFills,
 } as const;

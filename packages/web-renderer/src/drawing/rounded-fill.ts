@@ -65,29 +65,35 @@ export const drawRoundedFill = async ({
 		Object.values(corners).every(
 			(c) => c.horizontal === rx && c.vertical === ry,
 		);
-	let paint: string;
-	if (uniform && /^rgb\(\d+, \d+, \d+\)$/.test(style.backgroundColor)) {
-		paint = `<rect width="${width}" height="${height}" rx="${rx}" ry="${ry}" fill="${style.backgroundColor}"/>`;
-	} else {
-		// A single SVG rect cannot describe per-corner radii or CSS corner shapes.
-		// Serialize only the computed paint, never the element or its children.
-		const box = document.createElement('div');
-		Object.assign(box.style, {
-			width: width + 'px',
-			height: height + 'px',
-			backgroundColor: style.backgroundColor,
-			borderRadius: style.borderRadius,
-		});
-		box.style.setProperty('corner-shape', shape);
-		paint = `<foreignObject width="${width}" height="${height}">${new XMLSerializer().serializeToString(box)}</foreignObject>`;
-	}
-
-	const key = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${paint}</svg>`;
+	const color = style.backgroundColor;
+	const simple = uniform && /^rgb\(\d+, \d+, \d+\)$/.test(color);
+	// Moving the same box should not require serializing CSS again.
+	const key = simple
+		? `rect:${width}:${height}:${rx}:${ry}:${color}`
+		: `box:${width}:${height}:${color}:${style.borderRadius}:${shape}`;
 	const previous = cache.get(element);
 	let image = previous?.image;
 	if (!image || previous?.key !== key) {
+		let paint: string;
+		if (simple) {
+			paint = `<rect width="${width}" height="${height}" rx="${rx}" ry="${ry}" fill="${color}"/>`;
+		} else {
+			// A single SVG rect cannot describe per-corner radii or CSS corner shapes.
+			// Serialize only the computed paint, never the element or its children.
+			const box = document.createElement('div');
+			Object.assign(box.style, {
+				width: width + 'px',
+				height: height + 'px',
+				backgroundColor: color,
+				borderRadius: style.borderRadius,
+			});
+			box.style.setProperty('corner-shape', shape);
+			paint = `<foreignObject width="${width}" height="${height}">${new XMLSerializer().serializeToString(box)}</foreignObject>`;
+		}
+
+		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${paint}</svg>`;
 		image = new Image();
-		image.src = 'data:image/svg+xml,' + encodeURIComponent(key);
+		image.src = 'data:image/svg+xml,' + encodeURIComponent(markup);
 		try {
 			await image.decode();
 		} catch {
