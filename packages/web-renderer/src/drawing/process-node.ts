@@ -216,10 +216,12 @@ export const processNode = async ({
 		return {type: 'continue', cleanupAfterChildren: null};
 	}
 
-	// A non-empty box must retain its group until the children are painted.
+	// Non-empty boxes need a separate content pass. Measurement spans draw
+	// their glyphs in the box pass itself, which the shadow image replaces.
 	const shadowBox =
 		computedStyle.boxShadow !== 'none' &&
-		(!precompositing.needsPrecompositing || !element.hasChildNodes()) &&
+		(!element.hasChildNodes() ||
+			(drawContent !== null && !precompositing.needsPrecompositing)) &&
 		scale === 1 &&
 		totalMatrix.a === 1 &&
 		totalMatrix.d === 1 &&
