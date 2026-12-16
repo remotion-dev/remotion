@@ -135,7 +135,7 @@ Use `playbackRate` to change the playback speed:
 ```
 
 For [speed ramps](timing-props.md#speed-ramps), pass a callback such as `playbackRate={(f) => interpolate(f, [0, 60], [0.5, 2], {extrapolateRight: "clamp"})}`.
-Import `interpolate` from `remotion`. Add `preservePitch` to keep the original pitch as the speed changes.
+Import `interpolate` from `remotion`. Add `preservePitch` if you want to keep the original pitch as the speed changes.
 Reverse playback is not supported.
 
 ## Looping
@@ -178,6 +178,4 @@ Use `toneFrequency` to adjust the pitch without affecting speed. Values range fr
 ```
 
 To [change pitch over time](https://www.remotion.dev/docs/speed-ramps#change-pitch-independently), pass a callback such as `toneFrequency={(f) => interpolate(f, [0, 60], [1, 1.5], {extrapolateRight: "clamp"})}`.
-Use the callback's local frame. Keep numeric values and `preservePitch` constant.
-With `preservePitch`, this example raises the original pitch by 50% even during a speed ramp.
-Pitch shifting works in Studio, the Player, and both client-side and server-side renders.
+Use the callback's local frame.

@@ -196,6 +196,3 @@ import { Audio } from "@remotion/media";
 ```
 
 To [change pitch over time](https://www.remotion.dev/docs/speed-ramps#change-pitch-independently), pass a callback such as `toneFrequency={(f) => interpolate(f, [0, 60], [1, 1.5], {extrapolateRight: "clamp"})}`.
-Use the callback's local frame. Keep numeric values and `preservePitch` constant.
-With `preservePitch`, this example raises the original pitch by 50% even during a speed ramp.
-Pitch shifting works in Studio, the Player, and both client-side and server-side renders.
