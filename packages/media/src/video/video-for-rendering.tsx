@@ -399,6 +399,18 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 							const scale = Math.min(1, maxWidth / width, maxHeight / height);
 							context.canvas.width = Math.max(1, Math.round(width * scale));
 							context.canvas.height = Math.max(1, Math.round(height * scale));
+							if (
+								context.canvas.width * height !==
+								context.canvas.height * width
+							) {
+								Internals.videoCanvasFrameSizes.set(context.canvas, {
+									width,
+									height,
+								});
+							} else {
+								Internals.videoCanvasFrameSizes.delete(context.canvas);
+							}
+
 							context.canvas.style.aspectRatio = `${width} / ${height}`;
 							context.drawImage(
 								imageBitmap,

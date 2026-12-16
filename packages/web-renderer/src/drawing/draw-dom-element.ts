@@ -1,3 +1,4 @@
+import {Internals} from 'remotion';
 import type {VisibilitySnapshot} from '../internal-state';
 import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
 import type {DrawFn} from './drawn-fn';
@@ -229,6 +230,10 @@ const drawReplacedElement = ({
 			: {width: drawable.width, height: drawable.height};
 
 	const result = calculateObjectFit({
+		frameSize:
+			drawable instanceof HTMLCanvasElement
+				? (Internals.videoCanvasFrameSizes.get(drawable) ?? null)
+				: null,
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
 		snapOrigin:

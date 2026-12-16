@@ -1277,6 +1277,58 @@ test('leaves authored drawable canvases and their nested fitted children intact'
 	expect(root.lastChild).toBe(leaf);
 });
 
+for (const allowHtmlInCanvas of [false, true]) {
+	test(`keeps the uncapped aspect ratio when fitting rounded video frames, native=${allowHtmlInCanvas}`, async (t) => {
+		if (allowHtmlInCanvas && !supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'capped-video-fit',
+				width: 1920,
+				height: 800,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<canvas
+						ref={(canvas) => {
+							if (!canvas) return;
+							Internals.videoCanvasFrameSizes.set(canvas, {
+								width: 1920,
+								height: 800,
+							});
+							const sourceContext = canvas.getContext('2d')!;
+							sourceContext.fillStyle = 'red';
+							sourceContext.fillRect(0, 0, 640, 267);
+						}}
+						width={640}
+						height={267}
+						className={Internals.OBJECTFIT_CONTAIN_CLASS_NAME}
+						style={{
+							position: 'absolute',
+							width: 1920,
+							height: 800,
+							objectFit: 'contain',
+							aspectRatio: '1920 / 800',
+						}}
+					/>
+				),
+			},
+			licenseKey: 'free-license',
+			frame: 0,
+			inputProps: {},
+			allowHtmlInCanvas,
+		});
+		const ctx = (await result.canvas()).getContext('2d')!;
+		const {data} = ctx.getImageData(0, 0, 1920, 800);
+		expect(new Uint32Array(data.buffer).every((v) => v === 0xff0000ff)).toBe(
+			true,
+		);
+	});
+}
+
 test('only replaces an intrinsic crop during reduced video capture', (t) => {
 	const root = document.createElement('div');
 	root.style.cssText = 'position:fixed;inset:0';

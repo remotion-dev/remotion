@@ -595,6 +595,11 @@ export const Internals = {
 	warnAboutTooHighVolume,
 	AudioForPreview,
 	OBJECTFIT_CONTAIN_CLASS_NAME,
+	// Preserve the decoded frame geometry when a capped backing store rounds one axis.
+	videoCanvasFrameSizes: new WeakMap<
+		HTMLCanvasElement,
+		{width: number; height: number}
+	>(),
 	InnerOffthreadVideo,
 	useBasicMediaInTimeline,
 	getInputPropsOverride,

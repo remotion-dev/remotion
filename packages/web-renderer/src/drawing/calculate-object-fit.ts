@@ -19,6 +19,7 @@ export type ObjectFitResult = {
 type ObjectFitParams = {
 	containerSize: {width: number; height: number; left: number; top: number};
 	intrinsicSize: {width: number; height: number};
+	frameSize: {width: number; height: number} | null;
 };
 
 export const calculateObjectFit = ({
@@ -27,12 +28,15 @@ export const calculateObjectFit = ({
 	snapOrigin,
 	containerSize,
 	intrinsicSize,
+	frameSize,
 }: {
 	objectFit: ObjectFit;
 	objectPosition: string;
 	snapOrigin: {left: number; top: number} | null;
 } & ObjectFitParams): ObjectFitResult => {
-	let {width, height} = intrinsicSize;
+	// Fit using the decoded aspect ratio, then map the clipped rectangle
+	// into the pixels available in the rounded backing store.
+	let {width, height} = frameSize ?? intrinsicSize;
 	if (objectFit === 'fill') {
 		width = containerSize.width;
 		height = containerSize.height;

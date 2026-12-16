@@ -133,7 +133,9 @@ export const prepareFittedCanvases = (
 				continue;
 			const left = box.left + borderX;
 			const top = box.top + borderY;
+			const frameSize = Internals.videoCanvasFrameSizes.get(source) ?? null;
 			const fit = calculateObjectFit({
+				frameSize,
 				objectFit,
 				objectPosition: style.objectPosition,
 				containerSize: {left, top, width, height},
@@ -159,12 +161,17 @@ export const prepareFittedCanvases = (
 			const pixelHeight = Math.ceil(h * scaleY);
 			// drawElementImage may sample a reduced video directly without
 			// the filtering used by normal page paint, even on integer edges.
-			const reduceVideo = video && (densityX > scaleX || densityY > scaleY);
-			if ((mode === 'video' || objectFit === 'fill') && !reduceVideo) continue;
+			// Even an enlarged canvas needs a proxy when rounding the video
+			// dimensions changed its aspect ratio. Native object-fit sees only
+			// the rounded canvas dimensions.
+			const correctRatio = frameSize !== null && objectFit !== 'fill';
+			const fitVideo =
+				video && (correctRatio || densityX > scaleX || densityY > scaleY);
+			if ((mode === 'video' || objectFit === 'fill') && !fitVideo) continue;
 			// A clone loses Web Animations, including paused effects. Leave the
 			// aligned canvas in place or let the DOM composer handle the crop.
-			const animatedVideo = reduceVideo && source.getAnimations().length > 0;
-			if (animatedVideo && !fit.pixelAligned) {
+			const animatedVideo = fitVideo && source.getAnimations().length > 0;
+			if (animatedVideo && (correctRatio || !fit.pixelAligned)) {
 				throw new Error('Cannot replace an animated video canvas');
 			}
 
@@ -172,7 +179,7 @@ export const prepareFittedCanvases = (
 			// Adding one would lift static video above a positioned sibling.
 			// Off-origin canvases still need it or Chrome can paint at (0, 0).
 			const keepInFlow =
-				reduceVideo && style.position === 'static' && left === 0 && top === 0;
+				fitVideo && style.position === 'static' && left === 0 && top === 0;
 			// A new transform can lift an in-flow canvas above earlier positioned siblings
 			// or later in-flow siblings.
 			// Leave those scenes to the DOM composer instead of changing paint order.
@@ -216,7 +223,7 @@ export const prepareFittedCanvases = (
 			// smooth enlarged pixel art even with image-rendering: pixelated.
 			if (
 				animatedVideo ||
-				(!reduceVideo &&
+				(!fitVideo &&
 					(centeredBitmap ||
 						(fit.pixelAligned &&
 							(style.imageRendering !== 'pixelated' ||
