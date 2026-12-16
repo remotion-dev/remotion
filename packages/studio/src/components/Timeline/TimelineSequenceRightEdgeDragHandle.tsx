@@ -52,7 +52,10 @@ import type {
 	MoveSequenceKeyframeChange,
 } from './call-move-keyframe';
 import {commitTimelineTimingEdit} from './commit-timeline-timing-edit';
-import {createTrackLookupForNodePathInfo} from './find-track-for-node-path-info';
+import {
+	createTrackLookupForNodePathInfo,
+	findTrackForNodePathInfo,
+} from './find-track-for-node-path-info';
 import {getKeyframeTrimConstraints} from './get-keyframe-trim-constraints';
 import {
 	getKeyframedSequenceDragTargets,
@@ -1000,7 +1003,7 @@ export const getTimelineSequenceDurationDragTargets = ({
 		targetNodePathInfos.length > 1
 			? createTrackLookupForNodePathInfo(tracks)
 			: (nodePathInfo: SequenceNodePathInfo) =>
-					EditorInternals.findTrackForNodePathInfo({tracks, nodePathInfo});
+					findTrackForNodePathInfo({tracks, nodePathInfo});
 
 	for (const nodePathInfo of targetNodePathInfos) {
 		const track = findTrack(nodePathInfo);
@@ -1201,7 +1204,7 @@ export const getTimelineSequenceLeftEdgeDragTargets = ({
 		return null;
 	}
 
-	const draggedTrack = EditorInternals.findTrackForNodePathInfo({
+	const draggedTrack = findTrackForNodePathInfo({
 		tracks,
 		nodePathInfo: draggedNodePathInfo,
 	});
@@ -1218,7 +1221,7 @@ export const getTimelineSequenceLeftEdgeDragTargets = ({
 		targetNodePathInfos.length > 1
 			? createTrackLookupForNodePathInfo(tracks)
 			: (nodePathInfo: SequenceNodePathInfo) =>
-					EditorInternals.findTrackForNodePathInfo({tracks, nodePathInfo});
+					findTrackForNodePathInfo({tracks, nodePathInfo});
 
 	for (const nodePathInfo of targetNodePathInfos) {
 		const track = findTrack(nodePathInfo);
@@ -1542,7 +1545,7 @@ export const getTimelineSequenceRollingEditTargets = ({
 		TimelineSequenceMediaDurationDragLimits | null
 	> | null;
 }): TimelineSequenceLeftEdgeDragTarget[] | null => {
-	const rightTrack = EditorInternals.findTrackForNodePathInfo({
+	const rightTrack = findTrackForNodePathInfo({
 		tracks,
 		nodePathInfo: draggedNodePathInfo,
 	});
@@ -1833,7 +1836,7 @@ export const getTimelineSequenceFromDragTargets = ({
 		targetNodePathInfos.length > 1
 			? createTrackLookupForNodePathInfo(tracks)
 			: (nodePathInfo: SequenceNodePathInfo) =>
-					EditorInternals.findTrackForNodePathInfo({tracks, nodePathInfo});
+					findTrackForNodePathInfo({tracks, nodePathInfo});
 	const selectedSequences = targetNodePathInfos.flatMap((nodePathInfo) => {
 		const track = findTrack(nodePathInfo);
 		const originalSequence = track

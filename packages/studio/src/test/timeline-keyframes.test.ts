@@ -7,6 +7,7 @@ import type {
 } from 'remotion';
 import {Internals, type PropStatuses} from 'remotion';
 import {getInspectorKeyframeSourceFrame} from '../components/InspectorPanel/keyframe-inspector-frame';
+import {findTrackForNodePathInfo} from '../components/Timeline/find-track-for-node-path-info';
 import {getNodeKeyframes} from '../components/Timeline/get-node-keyframes';
 import {getKeyframeDisplayOffset} from '../components/Timeline/get-timeline-keyframes';
 import {getTimelineKeyframeDragKey} from '../components/Timeline/TimelineKeyframeDragState';
@@ -375,7 +376,7 @@ test('track lookup survives effect key changes', () => {
 	]);
 	const staleNodePath = makeNodePathWithEffectKeys('sequence', [['blur']]);
 
-	const track = EditorInternals.findTrackForNodePathInfo({
+	const track = findTrackForNodePathInfo({
 		tracks: calculate({
 			sequences,
 			overrideIdsToNodePaths: {

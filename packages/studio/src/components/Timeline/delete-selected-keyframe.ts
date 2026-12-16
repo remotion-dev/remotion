@@ -1,4 +1,3 @@
-import {EditorInternals} from '@remotion/sdk';
 import type {CanUpdateSequencePropStatus, PropStatuses} from 'remotion';
 import {Internals} from 'remotion';
 import type {
@@ -11,6 +10,7 @@ import {
 	type DeleteEffectKeyframeChange,
 	type DeleteSequenceKeyframeChange,
 } from './call-delete-keyframe';
+import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {
 	getKeyframePlaybackRate,
 	getKeyframeDisplayOffset,
@@ -65,7 +65,7 @@ const getSelectedKeyframeDeletion = ({
 		return null;
 	}
 
-	const track = EditorInternals.findTrackForNodePathInfo({
+	const track = findTrackForNodePathInfo({
 		tracks,
 		nodePathInfo,
 	});

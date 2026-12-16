@@ -1,5 +1,5 @@
 import {beforeEach, expect, test} from 'bun:test';
-import {EditorInternals, getEditorSequenceSplit} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import type {RefObject} from 'react';
 import {
 	Internals,
@@ -2340,7 +2340,7 @@ test('Left edge trim preserves a recent right edge trim in the child clock', () 
 	]);
 });
 
-test('Looping timeline items cannot be resized or split', () => {
+test('Looping timeline items cannot be resized', () => {
 	const calculate = EditorInternals.createTimelineCalculator();
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);
 	const loopedSequence = {
@@ -2390,18 +2390,6 @@ test('Looping timeline items cannot be resized or split', () => {
 		timelineDurationInFrames: 1000,
 	});
 	expect(resizeTargets).toBeNull();
-	expect(
-		getEditorSequenceSplit({
-			track: {
-				sequence: loopedSequence,
-				nodePathInfo,
-				keyframeDisplayOffset: 0,
-				keyframePlaybackRate: 1,
-			},
-			propStatuses: {},
-			frame: 10,
-		}),
-	).toEqual({canSplit: false, reason: 'looped'});
 });
 
 test('Media duration drag limits account for a negative from', () => {

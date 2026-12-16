@@ -37,6 +37,7 @@ import {
 	type DeleteEffectKeyframeChange,
 	type DeleteSequenceKeyframeChange,
 } from './call-delete-keyframe';
+import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {
 	getKeyframeDisplayOffset,
 	getKeyframeSourceFrame,
@@ -214,10 +215,7 @@ const resolveKeyframeControlTarget = ({
 	readonly getEffectDragOverrides: GetEffectDragOverrides;
 	readonly timelinePosition: number;
 }): KeyframeControlTarget | null => {
-	const track = EditorInternals.findTrackForNodePathInfo({
-		tracks,
-		nodePathInfo,
-	});
+	const track = findTrackForNodePathInfo({tracks, nodePathInfo});
 	if (!track || track.nodePathInfo === null || !track.sequence.controls) {
 		return null;
 	}

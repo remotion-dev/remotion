@@ -1,4 +1,3 @@
-import {EditorInternals} from '@remotion/sdk';
 import {
 	parseKeyframeClipboardDataResult,
 	parseEasingClipboardDataResult,
@@ -53,6 +52,7 @@ import {
 	writeEffectsClipboardEnvelope,
 	type EffectsClipboardEnvelope,
 } from './effects-clipboard';
+import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {getCurrentFrame} from './imperative-state';
 import {
 	getKeyframeClipboardDataFromSelections,
@@ -552,7 +552,7 @@ const getPasteEffectPropTargetForSelection = ({
 		return {type: 'prop-mismatch'};
 	}
 
-	const track = EditorInternals.findTrackForNodePathInfo({
+	const track = findTrackForNodePathInfo({
 		tracks,
 		nodePathInfo: selection.nodePathInfo,
 	});
@@ -701,7 +701,7 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 					(selection) => {
 						if (selection.type === 'guide') return selection;
 
-						const track = EditorInternals.findTrackForNodePathInfo({
+						const track = findTrackForNodePathInfo({
 							tracks,
 							nodePathInfo: selection.nodePathInfo,
 						});
