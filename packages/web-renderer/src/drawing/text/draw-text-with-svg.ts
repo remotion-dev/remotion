@@ -284,7 +284,13 @@ export const drawTextWithSvg = async ({
 	block,
 	parentRect,
 	contextToDraw,
+	overflow,
 }: {
+	overflow: {
+		context: OffscreenCanvasRenderingContext2D;
+		left: number;
+		top: number;
+	} | null;
 	block: HTMLElement;
 	precedingFloats: WeakMap<Element, boolean>;
 	rootElement: Element;
@@ -489,6 +495,28 @@ export const drawTextWithSvg = async ({
 		}
 
 		images.set(block, {markup, fontStyleKey, image});
+	}
+
+	// The tint surface only covers the panel. Paint the rest of the
+	// same text image outside its bounds so overhanging glyphs survive.
+	if (overflow) {
+		const {context} = overflow;
+		context.save();
+		try {
+			context.resetTransform();
+			const path = new Path2D();
+			path.rect(0, 0, context.canvas.width, context.canvas.height);
+			path.rect(
+				overflow.left,
+				overflow.top,
+				contextToDraw.canvas.width,
+				contextToDraw.canvas.height,
+			);
+			context.clip(path, 'evenodd');
+			context.drawImage(image, overflow.left + left, overflow.top + top);
+		} finally {
+			context.restore();
+		}
 	}
 
 	contextToDraw.drawImage(image, left, top);

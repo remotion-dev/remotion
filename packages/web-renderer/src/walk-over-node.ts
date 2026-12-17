@@ -103,6 +103,24 @@ export const walkOverNode = async ({
 		const result = await processNode({
 			...options,
 			drawContent: async (args) => {
+				if (paintedText) return;
+				if (args.backdrop) {
+					if (
+						getComputedStyle(node, '::before').content !== 'none' ||
+						getComputedStyle(node, '::after').content !== 'none'
+					)
+						return;
+					paintedText = await drawTextWithSvg({
+						block: node,
+						precedingFloats,
+						rootElement,
+						parentRect: node.getBoundingClientRect(),
+						contextToDraw: args.contextToDraw,
+						overflow: {...args.backdrop, context},
+					});
+					return;
+				}
+
 				if (
 					args.computedStyle.backgroundClip !== 'text' &&
 					!node.matches('canvas,video,audio,iframe,object,select,textarea') &&
@@ -123,6 +141,7 @@ export const walkOverNode = async ({
 						rootElement,
 						parentRect,
 						contextToDraw: args.contextToDraw,
+						overflow: null,
 					});
 				}
 			},

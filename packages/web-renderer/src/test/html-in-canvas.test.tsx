@@ -2082,7 +2082,7 @@ test('keeps native capture when another panel needs a filter chain', async (t) =
 	expect(draw).toHaveBeenCalledTimes(1);
 });
 
-test.for([0, 1, 2])(
+test.for([0, 1, 2, 3, 4, 5])(
 	'preserves rounded canvas pixels and stacking with a blur panel at frame %i',
 	async (frame, t) => {
 		if (!supportsNativeHtmlInCanvas()) {
@@ -2106,7 +2106,7 @@ test.for([0, 1, 2])(
 				allowHtmlInCanvas: true,
 			})
 		).blob({format: 'png'});
-		expect(draw).toHaveBeenCalledOnce();
+		expect(draw).toHaveBeenCalledTimes(frame < 3 ? 1 : 0);
 		expect(
 			(await compareNativePixels(reference, actual)).mismatchedPixels,
 		).toBe(0);

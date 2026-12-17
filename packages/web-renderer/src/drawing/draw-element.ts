@@ -80,6 +80,29 @@ export const drawElement = async ({
 		context.globalCompositeOperation === 'source-over'
 	) {
 		blurred = await drawBackdropBlur({
+			paintCaption:
+				drawContent &&
+				scale === 1 &&
+				element instanceof HTMLDivElement &&
+				computedStyle.overflow === 'visible' &&
+				computedStyle.display === 'block' &&
+				computedStyle.writingMode === 'horizontal-tb' &&
+				element.firstChild instanceof Text &&
+				element.firstChild === element.lastChild
+					? {
+							element,
+							draw: (ctx) =>
+								drawContent({
+									computedStyle,
+									dimensions: rect,
+									contextToDraw: ctx,
+									backdrop: {
+										left: rect.x + totalMatrix.e,
+										top: rect.y + totalMatrix.f,
+									},
+								}),
+						}
+					: null,
 			radius,
 			tint: computedStyle.backgroundColor,
 			context,
@@ -212,7 +235,12 @@ export const drawElement = async ({
 			});
 		}
 
-		await draw({dimensions: rect, computedStyle, contextToDraw: context});
+		await draw({
+			dimensions: rect,
+			computedStyle,
+			contextToDraw: context,
+			backdrop: null,
+		});
 
 		finishBorderRadius();
 
@@ -241,7 +269,12 @@ export const drawElement = async ({
 			computedStyle,
 			backgroundClip,
 		});
-		await draw({dimensions: rect, computedStyle, contextToDraw: context});
+		await draw({
+			dimensions: rect,
+			computedStyle,
+			contextToDraw: context,
+			backdrop: null,
+		});
 		finishRadius();
 	}
 
@@ -262,6 +295,7 @@ export const drawElement = async ({
 			dimensions: rect,
 			computedStyle,
 			contextToDraw: context,
+			backdrop: null,
 		});
 	}
 

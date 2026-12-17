@@ -77,7 +77,9 @@ export const getOverlayBlur = (root: HTMLElement, scale: number) => {
 				);
 			},
 			async paint(context: OffscreenCanvasRenderingContext2D) {
-				if (!(await drawBackdropBlur({...options, context})))
+				if (
+					!(await drawBackdropBlur({...options, context, paintCaption: null}))
+				)
 					throw new Error('Unable to apply the backdrop blur');
 			},
 			[Symbol.dispose]: () => {

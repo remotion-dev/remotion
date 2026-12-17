@@ -30,7 +30,7 @@ const CanvasBackdrop = () => {
 				height={180}
 				style={{
 					position: 'absolute',
-					borderRadius: 28,
+					borderRadius: frame < 3 ? 28 : 0,
 					marginLeft: frame === 1 ? 8 : 0,
 					zIndex: frame === 2 ? 1 : 'auto',
 				}}
@@ -43,10 +43,20 @@ const CanvasBackdrop = () => {
 					width: 210,
 					height: 44,
 					borderRadius: 12,
-					backgroundColor: 'rgba(0,0,0,.65)',
+					backgroundColor: frame === 5 ? 'transparent' : 'rgba(0,0,0,.65)',
 					backdropFilter: 'blur(6px)',
+					color: 'white',
+					font: 'bold 26px/44px Arial',
+					textAlign: 'center',
+					whiteSpace: 'nowrap',
 				}}
-			/>
+			>
+				{frame === 3
+					? 'Remotion test'
+					: frame >= 4
+						? 'Text beyond the panel'
+						: null}
+			</div>
 		</AbsoluteFill>
 	);
 };
@@ -56,6 +66,6 @@ export const canvasBackdrop = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 3,
+	durationInFrames: 6,
 	component: CanvasBackdrop,
 };
