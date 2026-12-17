@@ -102,8 +102,8 @@ export const getRotatedCanvasClips = (
 const strips = new WeakMap<
 	HTMLCanvasElement,
 	{
-		vertical?: OffscreenCanvasRenderingContext2D;
-		horizontal?: OffscreenCanvasRenderingContext2D;
+		vertical: OffscreenCanvasRenderingContext2D | null;
+		horizontal: OffscreenCanvasRenderingContext2D | null;
 	}
 >();
 const prepareStrip = (
@@ -111,7 +111,7 @@ const prepareStrip = (
 	vertical: boolean,
 	scale: number,
 ) => {
-	const cached = strips.get(src) ?? {};
+	const cached = strips.get(src) ?? {vertical: null, horizontal: null};
 	const axis = vertical ? 'vertical' : 'horizontal';
 	const pad = Math.ceil(scale);
 	const width = vertical ? 2 * pad : src.width;
@@ -123,7 +123,7 @@ const prepareStrip = (
 		strip.canvas.width !== width ||
 		strip.canvas.height !== height
 	) {
-		strip = new OffscreenCanvas(width, height).getContext('2d') ?? undefined;
+		strip = new OffscreenCanvas(width, height).getContext('2d');
 		if (!strip) return null;
 		strip.imageSmoothingEnabled = false;
 		cached[axis] = strip;
@@ -234,11 +234,12 @@ export const drawRotatedCanvas = (
 					continue;
 				}
 
-				// At native resolution one texel covers the entire edge span.
+				// Only the axis perpendicular to this edge is guaranteed to be 1:1.
 				const edge = last ? (vertical ? w : h) - 1 : 0;
 
-				if (vertical) ctx.drawImage(src, edge, 0, 1, h, edge - 1, 0, 3, h);
-				else ctx.drawImage(src, 0, edge, w, 1, 0, edge - 1, w, 3);
+				if (vertical)
+					ctx.drawImage(src, edge, 0, 1, src.height, edge - 1, 0, 3, h);
+				else ctx.drawImage(src, 0, edge, src.width, 1, 0, edge - 1, w, 3);
 			}
 		} finally {
 			ctx.restore();

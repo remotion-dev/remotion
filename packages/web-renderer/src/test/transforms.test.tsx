@@ -831,8 +831,8 @@ test('preserves pixel-center coverage on rotated full-frame canvases', async (t)
 	const composition = rotatingFullFrameCanvas;
 	// Frame 3 also exercises a separate 30-degree texture interpolation difference.
 	// Render together to reuse the same source for the opaque, empty and
-	// translucent frames, then change its resolution.
-	const frames = [0, 1, 2, 4, 5, 6, 7];
+	// translucent frames, then vary both source dimensions and each axis alone.
+	const frames = [0, 1, 2, 4, 5, 6, 7, 8, 9];
 	const outputs = await renderFramesOnWeb({
 		composition,
 		frames,
