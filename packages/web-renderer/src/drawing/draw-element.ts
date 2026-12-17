@@ -10,6 +10,7 @@ import {drawBorderRadius} from './draw-box-shadow';
 import {drawOutline} from './draw-outline';
 import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
+import {drawGeneratedBoxes} from './generated-boxes';
 import {setOverflow} from './overflow';
 import {canRoundBackdrop} from './round-backdrop';
 import {drawRoundedFill} from './rounded-fill';
@@ -307,6 +308,21 @@ export const drawElement = async ({
 			backdrop: null,
 		});
 		finishRadius();
+	}
+
+	if (
+		!hidden &&
+		element instanceof HTMLDivElement &&
+		!element.hasChildNodes()
+	) {
+		const pending = drawGeneratedBoxes({
+			element,
+			context,
+			style: computedStyle,
+			rect,
+			scale,
+		});
+		if (pending) await pending;
 	}
 
 	restoreBoxClip?.();
