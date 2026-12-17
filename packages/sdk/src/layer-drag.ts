@@ -72,8 +72,8 @@ export const startEditorLayerDrag = ({
 	readonly modifierMoves: boolean;
 	readonly onSelect: (interaction: EditorSelectionInteraction) => void;
 	/**
-	 * Called at most once, after `onSelect()`. No drag starts if it returns
-	 * `null`.
+	 * Called at most once. If the press selects the layer at once, `onSelect()`
+	 * was called before. No drag starts if it returns `null`.
 	 */
 	readonly getMove: (layers: DraggedLayers) => EditorLayerMove | null;
 	readonly snapping: {

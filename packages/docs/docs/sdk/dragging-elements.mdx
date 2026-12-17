@@ -22,9 +22,9 @@ Moving works for an element that:
 
 - Has a `style.translate` field in its [`controls`](/docs/sdk/create-editor-controller#sequencecontrols). Components that include [`Interactive.transformSchema`](/docs/interactivity-schema#interactivetransformschema) have one, such as [`<AbsoluteFill>`](/docs/absolute-fill) and [`<Img>`](/docs/img).
 - Has its source node registered with [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths), as shown in [Adding to your app](/docs/sdk/adding-to-your-app).
-- Is translated in pixels, not in percent.
+- Is translated in pixels, not in percent or another unit.
 
-An element that cannot be moved can still be selected. Dragging it moves nothing, unless its position is in percent and other selected elements can be moved. If another selected element is dragged, it stays where it is while the others move. [`getEditorLayerMove()`](/docs/sdk/get-editor-layer-move) returns the reason why a layer cannot be moved, for example to show it in your user interface.
+An element that cannot be moved can still be selected. Dragging it moves nothing, unless the reason is that its position is not written in pixels, for example `10%` or `10em`, and other selected elements can be moved. If another selected element is dragged, it stays where it is while the others move. [`getEditorLayerMove()`](/docs/sdk/get-editor-layer-move) returns the reason why a layer cannot be moved, for example to show it in your user interface.
 
 To draw your own outlines and drag them, use [`startEditorLayerDrag()`](/docs/sdk/start-editor-layer-drag). To move elements from elsewhere, for example with a button or with the arrow keys while another part of your editor is focused, use [`getEditorLayerMove()`](/docs/sdk/get-editor-layer-move), [`getEditorLayerMoveChanges()`](/docs/sdk/get-editor-layer-move-changes) and [`getEditorNudgeDelta()`](/docs/sdk/get-editor-nudge-delta).
 

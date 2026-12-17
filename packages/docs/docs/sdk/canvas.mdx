@@ -93,7 +93,7 @@ export const onChangeCommitted = async (changes: readonly EditorSequencePropChan
 
 Elements can be moved when they expose a `style.translate` field in their [`controls`](/docs/sdk/create-editor-controller#sequencecontrols) and their source node is registered with [`setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths). Without the callback, outlines can be selected but not moved.
 
-Dragging and nudging only use pixel translations. Elements with percentage coordinates or unsupported translation syntax remain selected and unchanged; supported elements in the same selection can still move. If the drag starts on an element that cannot be moved, they only move if its position is in percent. [`getEditorLayerMove()`](/docs/sdk/get-editor-layer-move) returns the reason why an element cannot be moved.
+Dragging and nudging only use pixel translations. Elements with percentage coordinates or unsupported translation syntax remain selected and unchanged; supported elements in the same selection can still move. If the drag starts on an element that cannot be moved, they only move if the reason is `'not-in-pixels'`, for example for `10%` or `10em`. [`getEditorLayerMove()`](/docs/sdk/get-editor-layer-move) returns the reason why an element cannot be moved.
 
 ### getSequencePropStatuses?
 

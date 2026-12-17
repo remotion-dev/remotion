@@ -201,7 +201,7 @@ Called with `{mode}` when the pressed layer should be selected. `mode` is `'repl
 
 Returns where the layers start, as the return value of [`getEditorLayerMove()`](/docs/sdk/get-editor-layer-move), or `null` to not start a drag. The argument is `'pressed'` if only the pressed layer is dragged, or `'selected'` for all selected layers.
 
-It is called at most once, after [`onSelect()`](#onselect), and not if the press cannot become a drag. If your application has input that is not saved yet, this is the place to save it.
+It is called at most once, and not if the press cannot become a drag. If the press selects the layer at once, [`onSelect()`](#onselect) was called before. For a press [inside the selection](#insideselection), `onSelect()` is called later or not at all. If your application has input that is not saved yet, this is the place to save it.
 
 ### snapping
 
