@@ -4,6 +4,7 @@ import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
 import {drawRotatedCanvas} from './draw-rotated-canvas';
 import type {DrawFn} from './drawn-fn';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
+import {getContentBox} from './get-padding-box';
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
@@ -349,7 +350,7 @@ const drawCanvasAtFractionalEdges = (
  */
 const drawReplacedElement = ({
 	drawable,
-	dimensions,
+	dimensions: borderBox,
 	computedStyle,
 	contextToDraw,
 }: {
@@ -358,6 +359,14 @@ const drawReplacedElement = ({
 	computedStyle: CSSStyleDeclaration;
 	contextToDraw: OffscreenCanvasRenderingContext2D;
 }) => {
+	// object-fit and object-position both use the content box. Leave the
+	// padding and border to the surrounding box paint.
+	const inset =
+		computedStyle.padding !== '0px' || computedStyle.borderWidth !== '0px';
+	const dimensions = inset
+		? getContentBox(borderBox, computedStyle)
+		: borderBox;
+	if (dimensions.width <= 0 || dimensions.height <= 0) return;
 	const objectFit = parseObjectFit(computedStyle.objectFit);
 
 	const intrinsicSize =
@@ -381,7 +390,9 @@ const drawReplacedElement = ({
 		objectPosition: computedStyle.objectPosition,
 		snapOrigin:
 			chromiumCanvas && needsSnapOrigin
-				? drawable.getBoundingClientRect()
+				? inset
+					? getContentBox(drawable.getBoundingClientRect(), computedStyle)
+					: drawable.getBoundingClientRect()
 				: null,
 		containerSize: {
 			width: dimensions.width,

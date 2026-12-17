@@ -15,7 +15,7 @@ export const getPaddingBox = (
 	);
 };
 
-const getContentBox = (
+export const getContentBox = (
 	rect: DOMRect,
 	computedStyle: CSSStyleDeclaration,
 ): DOMRect => {
