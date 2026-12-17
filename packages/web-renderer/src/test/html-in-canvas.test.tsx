@@ -2351,6 +2351,26 @@ test('retains native blur when containment or positioning changes the clip chain
 	expect(getCapturePlan(root, 1)).not.toBeNull();
 });
 
+test('keeps the gutter between fragmented backdrop panels unpainted', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:absolute;inset:0;width:320px;height:180px';
+	const columns = document.createElement('div');
+	columns.style.cssText =
+		'columns:2;column-gap:20px;column-fill:auto;height:80px;width:220px';
+	const panel = document.createElement('div');
+	panel.style.cssText =
+		'height:60px;backdrop-filter:blur(6px);background:rgba(255,255,255,0.4)';
+	columns.append(panel);
+	root.append(columns);
+	document.body.append(root);
+	t.onTestFinished(() => root.remove());
+	expect(panel.getClientRects()).toHaveLength(1);
+	expect(getCapturePlan(root, 1)).not.toBeNull();
+	panel.style.height = '120px';
+	expect(panel.getClientRects()).toHaveLength(2);
+	expect(getCapturePlan(root, 1)).toBeNull();
+});
+
 test('keeps rectangular backdrop blur inside native overflow clips', (t) => {
 	const root = document.createElement('div');
 	root.style.cssText = 'position:absolute;inset:0;width:160px;height:160px';

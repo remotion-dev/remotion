@@ -115,7 +115,10 @@ const supportsBlur = (
 	}
 
 	const frame = root.getBoundingClientRect();
-	const rect = panel.getBoundingClientRect();
+	// A union rectangle would also blur the gutter between columns.
+	const fragments = panel.getClientRects();
+	if (fragments.length !== 1) return false;
+	const rect = fragments[0];
 	if (radius > 0 && !hasOpaqueStage(root, panel, rect)) return false;
 	if (radius * 2 > Math.min(rect.width, rect.height) * scale) return false;
 	return (
