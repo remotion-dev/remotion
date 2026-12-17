@@ -25,12 +25,14 @@ type ObjectFitParams = {
 
 export const calculateObjectFit = ({
 	objectFit,
+	quantizePosition = false,
 	objectPosition,
 	snapOrigin,
 	containerSize,
 	intrinsicSize,
 }: {
 	objectFit: ObjectFit;
+	quantizePosition?: boolean;
 	objectPosition: string;
 	snapOrigin: {left: number; top: number} | null;
 } & ObjectFitParams): ObjectFitResult => {
@@ -64,6 +66,13 @@ export const calculateObjectFit = ({
 		imageSize: height,
 		value: position.y,
 	});
+	// Blink stores image offsets in 1/64 CSS pixel layout units before
+	// rounding the fitted rectangle to device pixels.
+	if (quantizePosition) {
+		left = Math.trunc(left * 64) / 64;
+		top = Math.trunc(top * 64) / 64;
+	}
+
 	let {left: x, top: y, width: boxWidth, height: boxHeight} = containerSize;
 	// Native paint can reuse the original canvas when neither the content
 	// box nor its unclipped fitted image needs subpixel snapping.

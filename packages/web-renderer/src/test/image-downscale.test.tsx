@@ -99,10 +99,13 @@ test('a transparent replacement clears the previous crop', async (t) => {
 				});
 			await repaint();
 			expect(state.imageCropBuffer.cached).toBe(cached);
+			const before = contextToDraw.getImageData(0, 0, 160, 120).data;
 			image.style.objectPosition = '0% 0%';
 			await repaint();
 			expect(state.imageCropBuffer.cached?.left).toBe(0);
-			expect(state.imageCropBuffer.cached).not.toBe(cached);
+			expect(state.imageCropBuffer.cached).toBe(cached);
+			const after = contextToDraw.getImageData(0, 0, 160, 120).data;
+			expect(after.some((value, i) => value !== before[i])).toBe(true);
 			image.dispatchEvent(new Event('load'));
 			expect(state.imageCropBuffer.cached).toBeUndefined();
 			await repaint();

@@ -398,6 +398,7 @@ const drawReplacedElement = async ({
 		) &&
 		!hasTranslatedBounds(drawable);
 	const result = calculateObjectFit({
+		quantizePosition: croppedImage,
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
 		snapOrigin:

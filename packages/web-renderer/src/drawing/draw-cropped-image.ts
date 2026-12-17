@@ -30,10 +30,20 @@ export const drawCroppedImage = async (
 		destWidth,
 		destHeight,
 	} = fit;
-	const left = Math.floor(sourceX);
-	const top = Math.floor(sourceY);
-	const width = Math.ceil(sourceX + sourceWidth) - left;
-	const height = Math.ceil(sourceY + sourceHeight) - top;
+	// Keep the source between frames when panning only changes the crop.
+	const full =
+		(image.naturalWidth + 1) * image.naturalHeight <=
+			Math.min(8 * 1024 * 1024, 2 * sourceWidth * sourceHeight) &&
+		image.naturalWidth < 8192 &&
+		image.naturalHeight <= 8192;
+	const left = full ? 0 : Math.floor(sourceX);
+	const top = full ? 0 : Math.floor(sourceY);
+	const width = full
+		? image.naturalWidth
+		: Math.ceil(sourceX + sourceWidth) - left;
+	const height = full
+		? image.naturalHeight
+		: Math.ceil(sourceY + sourceHeight) - top;
 	// Bound scratch storage to 32 MiB per export.
 	if (
 		width < 1 ||
@@ -76,7 +86,16 @@ export const drawCroppedImage = async (
 		// samples the next uncropped frame. Isolate the visible source pixels.
 		let bitmap: ImageBitmap;
 		try {
-			bitmap = await createImageBitmap(image, left, top, width, height);
+			// A full-size bitmap can alias Chromium’s original image. Request one
+			// transparent column beyond the right edge to force an isolated copy.
+			// The scratch canvas clips that column before sampling.
+			bitmap = await createImageBitmap(
+				image,
+				left,
+				top,
+				full ? width + 1 : width,
+				height,
+			);
 		} catch {
 			return false;
 		}
