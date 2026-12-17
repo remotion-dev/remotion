@@ -60,20 +60,24 @@ export const getPrecomposeRectForFilter = ({
  * Applies a filter when drawing a precomposed canvas to the main context.
  */
 export const applyFilterToDrawOperation = ({
+	computedStyle,
 	context,
 	filter,
 	drawFn,
 }: {
+	computedStyle: CSSStyleDeclaration;
 	context: OffscreenCanvasRenderingContext2D;
 	filter: string;
 	drawFn: () => void;
 }) => {
 	// Canvas filter opacity truncates half alpha to 127. Group alpha
-	// rounds to 128 like CSS when the filter is just opacity().
+	// rounds to 128 for stacked gradients. Keep the original filter
+	// for other content, including positioned glyphs.
 	const opacity = /^opacity\(([\d.e+-]+)\)$/.exec(filter);
 	context.save();
 	try {
-		if (opacity) context.globalAlpha *= Math.min(1, Number(opacity[1]));
+		if (opacity && getLinearLayers(computedStyle) !== null)
+			context.globalAlpha *= Math.min(1, Number(opacity[1]));
 		else context.filter = filter;
 		drawFn();
 	} finally {

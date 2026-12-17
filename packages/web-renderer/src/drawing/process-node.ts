@@ -629,6 +629,7 @@ export const processNode = async ({
 			tempContext.globalAlpha = 1;
 			tempContext.globalCompositeOperation = 'copy';
 			applyFilterToDrawOperation({
+				computedStyle,
 				context: tempContext,
 				filter: scaleFilterLengths(
 					precompositing.needsFilterPrecompositing,
