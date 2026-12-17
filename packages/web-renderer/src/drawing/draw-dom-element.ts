@@ -390,9 +390,7 @@ const drawReplacedElement = ({
 		objectPosition: computedStyle.objectPosition,
 		snapOrigin:
 			chromiumCanvas && needsSnapOrigin
-				? inset
-					? getContentBox(drawable.getBoundingClientRect(), computedStyle)
-					: drawable.getBoundingClientRect()
+				? drawable.getBoundingClientRect()
 				: null,
 		containerSize: {
 			width: dimensions.width,
@@ -400,6 +398,12 @@ const drawReplacedElement = ({
 			left: dimensions.left,
 			top: dimensions.top,
 		},
+		contentOffset: inset
+			? {
+					left: dimensions.left - borderBox.left,
+					top: dimensions.top - borderBox.top,
+				}
+			: null,
 		intrinsicSize,
 	});
 
