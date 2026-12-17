@@ -9,6 +9,7 @@ export const svgReadbackMaskModes = [
 	'none',
 	'css',
 	'important',
+	'layers',
 	'url',
 	'toggle',
 ] as const;
@@ -25,7 +26,9 @@ export const svgReadbackMask = (
 				? 'none'
 				: effective === 'url'
 					? `url("${rasterMask}")`
-					: 'linear-gradient(90deg, black 50%, transparent 50%)';
+					: effective === 'layers'
+						? 'linear-gradient(black, transparent), linear-gradient(90deg, black, transparent)'
+						: 'linear-gradient(90deg, black 50%, transparent 50%)';
 		const priority = effective === 'important' ? ' !important' : '';
 		return (
 			<div
