@@ -65,6 +65,10 @@ const supportsBlur = (
 		!(panel instanceof HTMLElement) ||
 		(panel.currentCSSZoom ?? 1) !== 1 ||
 		style.visibility !== 'visible' ||
+		style.position === 'fixed' ||
+		style.contentVisibility === 'auto' ||
+		style.contentVisibility === 'hidden' ||
+		/\b(paint|strict|content)\b/.test(style.contain) ||
 		style.backgroundImage !== 'none' ||
 		style.borderWidth !== '0px' ||
 		style.boxShadow !== 'none'
@@ -73,12 +77,23 @@ const supportsBlur = (
 	const radius = parseFloat(style.borderRadius) * scale;
 	if (style.borderRadius !== '0px' && !canRoundBackdrop(style, radius))
 		return false;
+	let seekingContainingBlock = false;
 	for (
 		let node: Element | null = panel;
 		node && node !== root;
 		node = node.parentElement
 	) {
 		const paint = node === panel ? style : getComputedStyle(node);
+		// An absolute descendant escapes overflow clips between itself and
+		// its containing block. The composer clips every DOM descendant.
+		if (
+			seekingContainingBlock &&
+			paint.overflow !== 'visible' &&
+			paint.position === 'static'
+		)
+			return false;
+		if (paint.position !== 'static' && paint.display !== 'contents')
+			seekingContainingBlock = paint.position === 'absolute';
 		if (
 			!supportsOverflowClip(node, paint) ||
 			paint.opacity !== '1' ||

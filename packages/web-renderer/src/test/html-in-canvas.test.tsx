@@ -2320,6 +2320,37 @@ for (const mode of ['panel', 'zero-height', 'zero-width']) {
 	});
 }
 
+test('retains native blur when containment or positioning changes the clip chain', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:absolute;inset:0;width:160px;height:160px';
+	const stage = document.createElement('div');
+	stage.style.cssText = 'width:80px;height:80px;overflow:hidden';
+	const panel = document.createElement('div');
+	panel.style.cssText = 'width:60px;height:60px;backdrop-filter:blur(6px)';
+	const child = document.createElement('div');
+	child.style.cssText = 'width:100px;height:100px;background:red';
+	panel.append(child);
+	stage.append(panel);
+	root.append(stage);
+	document.body.append(root);
+	t.onTestFinished(() => root.remove());
+	expect(getCapturePlan(root, 1)).not.toBeNull();
+	for (const contain of ['paint', 'content', 'strict', 'layout paint']) {
+		panel.style.contain = contain;
+		expect(getCapturePlan(root, 1)).toBeNull();
+	}
+
+	panel.style.contain = 'none';
+	panel.style.left = '45px';
+	for (const position of ['fixed', 'absolute']) {
+		panel.style.position = position;
+		expect(getCapturePlan(root, 1)).toBeNull();
+	}
+
+	stage.style.position = 'relative';
+	expect(getCapturePlan(root, 1)).not.toBeNull();
+});
+
 test('keeps rectangular backdrop blur inside native overflow clips', (t) => {
 	const root = document.createElement('div');
 	root.style.cssText = 'position:absolute;inset:0;width:160px;height:160px';
