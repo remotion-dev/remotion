@@ -245,6 +245,20 @@ const parseRadialShapeClause = (
 	};
 };
 
+const getPatternRepeat = (backgroundRepeat: string) => {
+	const repeatStyle = backgroundRepeat.replace(/round/g, 'repeat');
+	return (
+		(
+			{
+				'repeat repeat': 'repeat',
+				'no-repeat no-repeat': 'no-repeat',
+				'repeat no-repeat': 'repeat-x',
+				'no-repeat repeat': 'repeat-y',
+			} as Record<string, string>
+		)[repeatStyle] ?? repeatStyle
+	);
+};
+
 export const getBackgroundFill = async ({
 	backgroundImage,
 	backgroundPosition,
@@ -328,16 +342,7 @@ export const getBackgroundFill = async ({
 				};
 			}
 
-			const repeatStyle = backgroundRepeat.replace(/round/g, 'repeat');
-			const repetition =
-				(
-					{
-						'repeat repeat': 'repeat',
-						'no-repeat no-repeat': 'no-repeat',
-						'repeat no-repeat': 'repeat-x',
-						'no-repeat repeat': 'repeat-y',
-					} as Record<string, string>
-				)[repeatStyle] ?? repeatStyle;
+			const repetition = getPatternRepeat(backgroundRepeat);
 			if (!['repeat', 'repeat-x', 'repeat-y', 'no-repeat'].includes(repetition))
 				throw new Error(`Unsupported background-repeat: ${backgroundRepeat}`);
 			// A single round tile with no overflow uses edge-clamped image sampling.
@@ -534,15 +539,70 @@ export const getBackgroundFill = async ({
 
 		const gradientInfo = parseLinearGradient(backgroundImage);
 		if (gradientInfo) {
-			const backgroundImageRect = getBackgroundImageRect({
+			const rect = getBackgroundImageRect({
 				backgroundPosition,
 				backgroundSize,
-				positioningArea: boundingRect,
+				positioningArea,
 				intrinsicSize: null,
 			});
+
+			if (!(rect.width > 0 && rect.height > 0)) return null;
+			// The origin sizes the tile. The clip may expose adjacent tiles
+			// underneath a transparent border. Keep the direct gradient when
+			// the paint area fits within a single tile.
+			if (
+				rect.left > boundingRect.left ||
+				rect.right < boundingRect.right ||
+				rect.top > boundingRect.top ||
+				rect.bottom < boundingRect.bottom
+			) {
+				const repeat = getPatternRepeat(
+					backgroundRepeat.replace(/space/g, 'no-repeat'),
+				);
+				const matrix = contextToDraw.getTransform();
+				const extent = Math.min(
+					4096,
+					Math.max(contextToDraw.canvas.width, contextToDraw.canvas.height),
+				);
+				const w = Math.max(
+					1,
+					Math.min(
+						extent,
+						Math.ceil(rect.width * Math.hypot(matrix.a, matrix.b)),
+					),
+				);
+				const h = Math.max(
+					1,
+					Math.min(
+						extent,
+						Math.ceil(rect.height * Math.hypot(matrix.c, matrix.d)),
+					),
+				);
+				const canvas = new OffscreenCanvas(w, h);
+				const ctx = canvas.getContext('2d');
+				if (!ctx) throw new Error('Could not get linear gradient context');
+				ctx.scale(w / rect.width, h / rect.height);
+				ctx.fillStyle = createCanvasGradient({
+					ctx,
+					rect,
+					gradientInfo,
+					offsetLeft: rect.left,
+					offsetTop: rect.top,
+					cssPixelsPerUnit: 1,
+				});
+				ctx.fillRect(0, 0, rect.width, rect.height);
+				const pattern = contextToDraw.createPattern(canvas, repeat);
+				pattern?.setTransform(
+					new DOMMatrix()
+						.translate(rect.left - offsetLeft, rect.top - offsetTop)
+						.scale(rect.width / w, rect.height / h),
+				);
+				return pattern;
+			}
+
 			const gradient = createCanvasGradient({
 				ctx: contextToDraw,
-				rect: backgroundImageRect,
+				rect,
 				gradientInfo,
 				offsetLeft,
 				offsetTop,

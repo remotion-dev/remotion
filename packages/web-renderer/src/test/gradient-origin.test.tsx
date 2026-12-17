@@ -1,0 +1,31 @@
+import {expect, test} from 'vitest';
+import {renderFramesOnWeb} from '../index';
+import '../symbol-dispose';
+import {gradientOrigin} from './fixtures/gradient-origin';
+import {captureNativeReference, compareNativePixels} from './native-reference';
+
+test('positions linear gradient tiles independently of the painting clip', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const frames = [0, 1, 2, 3];
+	const results = await renderFramesOnWeb({
+		composition: gradientOrigin,
+		frames,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	for (const [index, frame] of frames.entries()) {
+		const reference = await captureNativeReference(gradientOrigin, frame, {
+			omitBackground: false,
+		});
+		const actual = await results[index].blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+			`frame ${frame}`,
+		).toBe(0);
+	}
+});
