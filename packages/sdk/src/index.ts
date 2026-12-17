@@ -119,6 +119,7 @@ export {
 } from './keyframe-settings';
 export type {EditorKeyframeSettings} from './keyframe-settings';
 export {getEditorKeyframeChangeOptimisticValue} from './keyframe-optimistic-value';
+export {getTimelineKeyframeDeletions} from './timeline-keyframe-deletion';
 export {startTimelineKeyframeDrag} from './timeline-keyframe-drag';
 export type {
 	TimelineKeyframeDragEnd,

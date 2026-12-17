@@ -1,57 +1,108 @@
-import type {
-	CanUpdateSequencePropStatus,
-	SequencePropsSubscriptionKey,
-} from 'remotion';
 import {Internals} from 'remotion';
+import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
+import {
+	getKeyframeDisplayOffset,
+	getKeyframePlaybackRate,
+} from './keyframe-frames';
+import {getKeyframeRanges} from './keyframe-ranges';
+import type {EditorKeyframeChange, EditorKeyframeOperation} from './keyframes';
+import {getEditorKeyframeSourceFrame, withTrackTiming} from './keyframes';
+import type {TimelineKeyframeProp} from './timeline-keyframe-drag';
 
-type TimelineKeyframeDeletion = {
-	readonly nodePath: SequencePropsSubscriptionKey;
-	readonly fieldKey: string;
-	readonly sourceFrame: number;
-} & (
-	| {readonly type: 'sequence'}
-	| {readonly type: 'effect'; readonly effectIndex: number}
-);
-
-export const getValueWhenLastKeyframeDeleted = ({
-	propStatus,
-	playheadSourceFrame,
-}: {
-	propStatus: CanUpdateSequencePropStatus | null | undefined;
-	playheadSourceFrame: number;
-}): unknown | null => {
-	if (
-		propStatus?.status !== 'keyframed' ||
-		!Number.isFinite(playheadSourceFrame)
-	) {
+const getValueAtPlayhead = (
+	{track, effectIndex, propStatus: sourceStatus}: TimelineKeyframeProp,
+	playheadFrame: number,
+): unknown | null => {
+	const propStatus = withTrackTiming(track, sourceStatus);
+	if (propStatus?.status !== 'keyframed') {
 		return null;
 	}
 
-	return (
-		Internals.interpolateKeyframedStatus({
-			forceSpringAllowTail: null,
-			frame: playheadSourceFrame,
-			status: propStatus,
-		}) ?? null
-	);
+	const {keyframePlaybackRate} = track;
+	// A prop of the element is read at the keyframe next to the playhead if
+	// only rounding separates them, a parameter of an effect is not.
+	const frame =
+		effectIndex === null || getKeyframeRanges(propStatus)
+			? getEditorKeyframeSourceFrame({track, propStatus, frame: playheadFrame})
+			: (playheadFrame -
+					getKeyframeDisplayOffset({
+						propStatus,
+						keyframeDisplayOffset: track.keyframeDisplayOffset,
+						keyframePlaybackRate,
+					})) *
+				getKeyframePlaybackRate(propStatus, keyframePlaybackRate);
+	return Number.isFinite(frame)
+		? (Internals.interpolateKeyframedStatus({
+				forceSpringAllowTail: null,
+				frame,
+				status: propStatus,
+			}) ?? null)
+		: null;
 };
 
-export const deduplicateTimelineKeyframeDeletions = <
-	T extends TimelineKeyframeDeletion,
->(
-	deletions: readonly T[],
-): T[] =>
-	deletions.filter(
-		(deletion, i, all) =>
-			all.findIndex(
-				(item) =>
-					item.type === deletion.type &&
-					(item.type !== 'effect' ||
-						deletion.type !== 'effect' ||
-						item.effectIndex === deletion.effectIndex) &&
-					Internals.makeSequencePropsSubscriptionKey(item.nodePath) ===
-						Internals.makeSequencePropsSubscriptionKey(deletion.nodePath) &&
-					item.fieldKey === deletion.fieldKey &&
-					item.sourceFrame === deletion.sourceFrame,
-			) === i,
-	);
+/**
+ * Describes the changes that delete keyframes of the timeline, usually the
+ * selected ones. A prop that loses all of its keyframes keeps the value that it
+ * has at the playhead.
+ */
+export const getTimelineKeyframeDeletions = ({
+	keyframes,
+	getKeyframeProp,
+	playheadFrame,
+}: {
+	readonly keyframes: readonly {
+		readonly nodePathInfo: SequenceNodePathInfo;
+		readonly frame: number;
+	}[];
+	/** A keyframe is left out if this returns `null`. */
+	readonly getKeyframeProp: (keyframe: {
+		readonly nodePathInfo: SequenceNodePathInfo;
+		readonly frame: number;
+	}) => TimelineKeyframeProp | null;
+	readonly playheadFrame: number;
+}): EditorKeyframeChange<
+	Extract<EditorKeyframeOperation, {type: 'remove'}>
+>[] => {
+	const changes = new Map<
+		string,
+		EditorKeyframeChange<Extract<EditorKeyframeOperation, {type: 'remove'}>>
+	>();
+	for (const keyframe of keyframes) {
+		const prop = getKeyframeProp(keyframe);
+		if (prop === null) {
+			continue;
+		}
+
+		const {nodePathInfo, effectIndex, key, schema} = prop;
+		const frame = getEditorKeyframeSourceFrame({
+			...prop,
+			frame: keyframe.frame,
+		});
+		// A loop shows the same keyframe more than once.
+		const changeKey = JSON.stringify([
+			Internals.makeSequencePropsSubscriptionKey(
+				nodePathInfo.sequenceSubscriptionKey,
+			),
+			effectIndex,
+			key,
+			frame,
+		]);
+		if (!Number.isFinite(frame) || changes.has(changeKey)) {
+			continue;
+		}
+
+		changes.set(changeKey, {
+			nodePathInfo,
+			effectIndex,
+			key,
+			schema,
+			operation: {
+				type: 'remove',
+				frame,
+				valueWhenLastKeyframeDeleted: getValueAtPlayhead(prop, playheadFrame),
+			},
+		});
+	}
+
+	return [...changes.values()];
+};

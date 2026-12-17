@@ -98,10 +98,6 @@ export {
 	resolveKeyframeSourceFrame,
 } from './keyframe-frames';
 export type {KeyframeSourceFrame} from './keyframe-frames';
-export {
-	deduplicateTimelineKeyframeDeletions,
-	getValueWhenLastKeyframeDeleted,
-} from './timeline-keyframe-deletion';
 export {getSchemaField} from './keyframes';
 export {
 	canEditKeyframeEasing,

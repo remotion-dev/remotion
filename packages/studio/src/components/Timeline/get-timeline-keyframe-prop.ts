@@ -33,7 +33,9 @@ export const getTimelineKeyframeProp = ({
 	const {controls} = layer.sequence;
 	const nodePath = {
 		...nodePathInfo.sequenceSubscriptionKey,
-		videoConfigValues: controls.videoConfigValues,
+		videoConfigValues:
+			controls.videoConfigValues ??
+			nodePathInfo.sequenceSubscriptionKey.videoConfigValues,
 	};
 	const base = {
 		nodePathInfo: {...nodePathInfo, sequenceSubscriptionKey: nodePath},
