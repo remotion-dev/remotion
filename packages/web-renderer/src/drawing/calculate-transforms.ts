@@ -356,7 +356,10 @@ const resolveProjectedTransform = (
 	}
 };
 
-export type TextMeasurement = {layerTop: number | null; upscaled?: boolean};
+export type TextMeasurement = {
+	layerTop: number | null;
+	upscaled: boolean | null;
+};
 
 // Individual scale and rotate properties can cancel the transform list.
 // Only the resulting linear part determines whether the layer snaps.
@@ -965,7 +968,8 @@ export const calculateTransforms = ({
 		// Resolve its layer origin only when the SVG text path is actually used.
 		getTextMatrix: () =>
 			hasCssTransform && canSnapText()
-				? composeTransforms(transforms, true, {layerTop: null}).matrix
+				? composeTransforms(transforms, true, {layerTop: null, upscaled: null})
+						.matrix
 				: null,
 		getProjectedFillGeometry: () =>
 			// Preserve fractional motion on the card and its ancestors.
