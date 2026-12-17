@@ -38,6 +38,7 @@ test('keyframe frames that depend on the video config become numbers', () => {
 	const propStatuses = getEditorPropStatuses({
 		props: {'style.opacity': opacity},
 		videoConfig,
+		includeCallbackKeyframes: false,
 	});
 
 	expect(
@@ -63,6 +64,7 @@ test('values that depend on an unknown video config are computed', () => {
 				},
 			},
 			videoConfig: null,
+			includeCallbackKeyframes: false,
 		}),
 	).toEqual({
 		'style.opacity': {status: 'computed'},
@@ -71,5 +73,28 @@ test('values that depend on an unknown video config are computed', () => {
 			codeValue: 'red',
 			keyframeDisplayOffsetAdjustment: null,
 		},
+	});
+});
+
+test('keyframes inside a callback are only reported when requested', () => {
+	const volume: CanUpdateSequencePropSource = {
+		...opacity,
+		keyframeSyntax: 'frame-callback',
+	};
+	const evaluate = (includeCallbackKeyframes: boolean) =>
+		getEditorPropStatuses({
+			props: {volume},
+			videoConfig,
+			includeCallbackKeyframes,
+		}).volume;
+
+	expect(evaluate(false)).toEqual({status: 'computed'});
+	expect(evaluate(true)).toMatchObject({
+		status: 'keyframed',
+		keyframeSyntax: 'frame-callback',
+		keyframes: [
+			{frame: 0, value: 0},
+			{frame: 60, value: 1},
+		],
 	});
 });

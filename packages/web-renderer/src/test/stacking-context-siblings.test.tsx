@@ -34,14 +34,18 @@ test('orders atomic stacking-context siblings', async () => {
 	}
 });
 
-test('paints captions above in-flow images and respects negative and grid layers', async (t) => {
-	if (t.task.file.projectName !== 'chromium') {
-		t.skip();
-		return;
-	}
+test.for(
+	Array.from({length: mixedLayers.durationInFrames}, (_, frame) => frame),
+)(
+	'paints captions above in-flow images and respects negative and grid layers at frame %i',
+	async (frame, t) => {
+		if (t.task.file.projectName !== 'chromium') {
+			t.skip();
+			return;
+		}
 
-	await page.viewport(mixedLayers.width, mixedLayers.height);
-	for (let frame = 0; frame < mixedLayers.durationInFrames; frame++) {
+		await page.viewport(mixedLayers.width, mixedLayers.height);
+
 		const reference = await captureNativeReference(mixedLayers, frame, {
 			omitBackground: false,
 		});
@@ -56,10 +60,9 @@ test('paints captions above in-flow images and respects negative and grid layers
 		).blob({format: 'png'});
 		expect(
 			(await compareNativePixels(reference, actual)).mismatchedPixels,
-			'frame ' + frame,
 		).toBe(0);
-	}
-});
+	},
+);
 
 test('keeps an opaque caption in its own layer midway through a scroll animation', async (t) => {
 	if (!CSS.supports('animation-timeline', 'scroll()')) {

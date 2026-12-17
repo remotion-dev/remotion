@@ -199,6 +199,7 @@ export const getSequencePropStatuses = ({
     return getEditorPropStatuses({
       props: getNodeProps({ project, node, keys: [...keys] }).props,
       videoConfig,
+      includeCallbackKeyframes: false,
     });
   } catch {
     return null;

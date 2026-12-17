@@ -1,5 +1,5 @@
 import React, {useLayoutEffect, useRef} from 'react';
-import {AbsoluteFill, Img, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Img, Internals, useCurrentFrame} from 'remotion';
 import type {ObjectFit} from '../../drawing/calculate-object-fit';
 
 const svg =
@@ -20,15 +20,20 @@ const cases = [
 	['contain', 'calc(100% - 5px) calc(50% + 10px)'],
 ] as const;
 
-const Canvas: React.FC<{readonly style: React.CSSProperties}> = ({style}) => {
+const Canvas: React.FC<{
+	readonly style: React.CSSProperties;
+	readonly alpha: number;
+}> = ({style, alpha}) => {
 	const ref = useRef<HTMLCanvasElement>(null);
 	useLayoutEffect(() => {
 		const ctx = ref.current!.getContext('2d')!;
+		ctx.clearRect(0, 0, 80, 40);
+		ctx.globalAlpha = alpha;
 		for (const [i, color] of ['red', 'blue', 'lime', 'yellow'].entries()) {
 			ctx.fillStyle = color;
 			ctx.fillRect((i % 2) * 40, Math.floor(i / 2) * 20, 40, 20);
 		}
-	}, []);
+	}, [alpha]);
 	return <canvas ref={ref} width={80} height={40} style={style} />;
 };
 
@@ -57,7 +62,7 @@ const Component: React.FC<{
 						transform: `translate(${frame * 2}px, ${-frame}px)`,
 					};
 					return kind === 'canvas' ? (
-						<Canvas key={kind + objectFit + position} style={style} />
+						<Canvas key={kind + objectFit + position} style={style} alpha={1} />
 					) : (
 						<Img
 							key={kind + objectFit + position}
@@ -230,6 +235,37 @@ export const portraitCanvasFit = {
 	component: PortraitGrid,
 } as const;
 
+const HalfPixelGrid = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: 'black'}}>
+			{(['contain', 'cover', 'fill'] as const).map((fit, i) => (
+				<Canvas
+					key={fit}
+					alpha={frame === 1 ? 0.5 : 1}
+					style={{
+						position: 'absolute',
+						objectFit: fit,
+						left: 9 + 96 * i,
+						top: 11,
+						width: 82,
+						height: 82,
+					}}
+				/>
+			))}
+		</AbsoluteFill>
+	);
+};
+
+export const halfPixelCanvasFit = {
+	...portraitCanvasFit,
+	component: HalfPixelGrid,
+	id: 'half-pixel-canvas-fit',
+	width: 288,
+	height: 104,
+	durationInFrames: 2,
+} as const;
+
 const LayeredCanvasGrid = () => {
 	const offset = useCurrentFrame() ? 0 : 10;
 	return (
@@ -266,4 +302,73 @@ export const layeredCanvasFit = {
 	width: 200,
 	height: 230,
 	component: LayeredCanvasGrid,
+} as const;
+
+// Use the same canvas class as @remotion/media without depending on a
+// particular video decoder. Fine lines reveal the downsampling filter.
+const ReducedVideoCanvas = () => {
+	const frame = useCurrentFrame();
+	const inFlow = frame === 2;
+	const position = frame ? 'bottom' : 'center';
+	const panels =
+		frame >= 3
+			? ([
+					{objectFit: 'none', objectPosition: 'center'},
+					{objectFit: 'none', objectPosition: '30% 70%'},
+				] as const)
+			: ([
+					{objectFit: 'cover', objectPosition: position},
+					{objectFit: 'fill', objectPosition: position},
+				] as const);
+	return (
+		<AbsoluteFill style={{backgroundColor: 'black', flexDirection: 'row'}}>
+			{/* The earlier overlay must stay above the in-flow video. */}
+			{inFlow ? (
+				<div
+					style={{
+						position: 'absolute',
+						left: 0,
+						width: 216,
+						top: 0,
+						height: 24,
+						backgroundColor: 'white',
+					}}
+				/>
+			) : null}
+			{panels.map(({objectFit, objectPosition: panelPosition}, index) => (
+				<canvas
+					key={objectFit + panelPosition}
+					ref={(node) => {
+						if (!node) return;
+						const context = node.getContext('2d')!;
+						context.fillStyle = '#18293d';
+						context.fillRect(0, 0, node.width, node.height);
+						context.fillStyle = '#f7c744';
+						for (let y = frame; y < node.height; y += 7)
+							context.fillRect(0, y, node.width, 2);
+					}}
+					className={Internals.OBJECTFIT_CONTAIN_CLASS_NAME}
+					width={1080}
+					height={1920}
+					style={{
+						width: 216,
+						height: 270,
+						objectFit,
+						objectPosition: panelPosition,
+						position: inFlow && index === 0 ? 'static' : 'absolute',
+						left: index * 216,
+					}}
+				/>
+			))}
+		</AbsoluteFill>
+	);
+};
+
+export const reducedVideoCanvas = {
+	id: 'reduced-video-canvas',
+	width: 432,
+	height: 270,
+	fps: 30,
+	durationInFrames: 5,
+	component: ReducedVideoCanvas,
 } as const;

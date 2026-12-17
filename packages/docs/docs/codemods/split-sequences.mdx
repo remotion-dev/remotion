@@ -44,11 +44,21 @@ An array of split requests. A node may appear once per call; requests may span f
 
 #### node
 
-The node reference of a Remotion sequence, interactive element, or supported timeline media element.
+The node reference of a Remotion sequence, interactive element, or supported timeline media element. Other components with timing props require [`sequenceKeys`](#sequencekeys).
 
 #### frame
 
 The frame at which to split, in the same parent timeline coordinate system as the node's `from` prop. It must be finite and strictly inside the sequence. Fractional frames are supported.
+
+In an editor built with [`@remotion/sdk`](/docs/sdk/api), [`getEditorSequenceSplit()`](/docs/sdk/get-editor-sequence-split) converts a frame of the composition to this frame.
+
+#### sequenceKeys?
+
+The names of the props that the component of the node accepts. They must include `from`, `durationInFrames` and `trimBefore`, otherwise the codemod throws.
+
+Pass them to split a component that the codemod does not know from the source code, such as [`<Solid>`](/docs/solid) or a component made with [`Interactive.create()`](/docs/interactive-create). By default, only a [`<Sequence>`](/docs/sequence), an [interactive element](/docs/interactive) and timeline media can be split.
+
+In an editor built with [`@remotion/sdk`](/docs/sdk/api), the names are in `track.nodePathInfo.sequenceSubscriptionKey.sequenceKeys`.
 
 #### videoConfig?
 
@@ -83,3 +93,4 @@ Throws when the target cannot be resolved, the requested edit is unsupported, or
 - [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/codemods/src/split-sequences.ts)
 - [`@remotion/codemods`](/docs/codemods)
 - [`getNodes()`](/docs/codemods/get-nodes)
+- [`getEditorSequenceSplit()`](/docs/sdk/get-editor-sequence-split)

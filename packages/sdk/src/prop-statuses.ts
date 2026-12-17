@@ -13,10 +13,19 @@ import {Internals} from 'remotion';
 export const getEditorPropStatuses = ({
 	props,
 	videoConfig,
+	includeCallbackKeyframes,
 }: {
 	readonly props: Record<string, CanUpdateSequencePropSource>;
 	/** The video config of the element. Without it, values that depend on it are reported as `computed`. */
 	readonly videoConfig: VideoConfigValues | null;
+	/**
+	 * Whether keyframes inside a callback, such as `volume={(f) => interpolate(f, ...)}`,
+	 * are reported as `keyframed` instead of `computed`. Their frames are in the clock of
+	 * the callback, so pass the full `EditorLayer` as `track` to the keyframe functions.
+	 */
+	readonly includeCallbackKeyframes: boolean;
 }): Record<string, CanUpdateSequencePropStatus> => {
-	return Internals.evaluateSourcePropStatuses(props, videoConfig);
+	return includeCallbackKeyframes
+		? Internals.evaluateSourcePropStatusesWithCallbacks(props, videoConfig)
+		: Internals.evaluateSourcePropStatuses(props, videoConfig);
 };

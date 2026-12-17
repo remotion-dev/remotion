@@ -4,6 +4,7 @@ import {
 	objectPositionMath,
 	portraitCanvasFit,
 	layeredCanvasFit,
+	halfPixelCanvasFit,
 } from './fixtures/object-position';
 import '../symbol-dispose';
 import {replacedElementPixelated} from './fixtures/replaced-element-pixelated';
@@ -112,3 +113,46 @@ test('keeps the canvas crop unchanged when a translucent layer starts between ou
 		0,
 	);
 });
+
+// Regenerate in Chrome 159 with a 288×104 viewport and deviceScaleFactor
+// set to the export scale. Capture half-pixel-canvas-fit at the indicated
+// frame without a CSS transform, which would change the edges.
+for (const [scale, url, frame = 0] of [
+	[0.5, new URL('./fixtures/half-pixel-canvas-fit.png', import.meta.url)],
+	[0.75, new URL('./fixtures/half-pixel-canvas-fit-0.75.png', import.meta.url)],
+	[1.25, new URL('./fixtures/half-pixel-canvas-fit-1.25.png', import.meta.url)],
+	[1.5, new URL('./fixtures/half-pixel-canvas-fit-15.png', import.meta.url)],
+	// Translucent source pixels reveal overlapping draws at the edges and corners.
+	[
+		0.5,
+		new URL('./fixtures/half-pixel-canvas-alpha-0.5.png', import.meta.url),
+		1,
+	],
+	[
+		1.5,
+		new URL('./fixtures/half-pixel-canvas-alpha-1.5.png', import.meta.url),
+		1,
+	],
+] as const) {
+	test(`keeps canvas edges sharp at ${scale}x (frame ${frame})`, async (t) => {
+		if (t.task.file.projectName !== 'chromium') {
+			t.skip();
+			return;
+		}
+
+		const reference = await (await fetch(url)).blob();
+		const actual = await (
+			await renderStillOnWeb({
+				composition: halfPixelCanvasFit,
+				frame,
+				scale,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	});
+}

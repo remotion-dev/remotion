@@ -1,4 +1,5 @@
 import type {VisibilitySnapshot} from '../internal-state';
+import type {ObjectFitResult} from './calculate-object-fit';
 import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
 import type {DrawFn} from './drawn-fn';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
@@ -103,8 +104,10 @@ export const drawImageThroughReadbackCanvas = ({
 		scratchWidth > 16384 ||
 		scratchHeight > 16384 ||
 		scratchWidth * scratchHeight > 16 * 1024 ** 2
-	)
+	) {
 		return false;
+	}
+
 	if (scratchWidth <= 0 || scratchHeight <= 0) return true;
 	const scratch = new OffscreenCanvas(scratchWidth, scratchHeight);
 	try {
@@ -207,6 +210,139 @@ const drawSvg = ({
 	);
 };
 
+// Chrome clips the fitted image to the enclosing device pixels of the
+// content box. The bitmap itself covers pixel centers in [start, end).
+const getCanvasSpans = ({
+	start,
+	length,
+	origin,
+	size,
+	sourceSize,
+}: {
+	start: number;
+	length: number;
+	origin: number;
+	size: number;
+	sourceSize: number;
+}) => {
+	const end = start + length;
+	const from = origin < start ? Math.floor(start) : Math.ceil(start - 0.5);
+	const to = origin + size > end ? Math.ceil(end) : Math.ceil(end - 0.5);
+	const first = Math.min(to, Math.max(from, Math.ceil(origin)));
+	const last = Math.max(first, Math.min(to, Math.floor(origin + size)));
+
+	// drawImage antialiases partial pixels against the background. Sample
+	// these edge pixels separately at their centers, clamped to the source.
+	const edge = (pixel: number) => ({
+		clip: pixel,
+		length: 1,
+		source: Math.max(
+			0,
+			Math.min(
+				sourceSize - 1,
+				((pixel + 0.5 - origin) * sourceSize) / size - 0.5,
+			),
+		),
+		sourceSize: 1,
+		origin: pixel,
+		size: 1,
+	});
+	const spans = [];
+	if (from < first) spans.push(edge(from));
+	if (first < last)
+		spans.push({
+			clip: first,
+			length: last - first,
+			source: 0,
+			sourceSize,
+			origin,
+			size,
+		});
+	if (last < to) spans.push(edge(last));
+	return spans;
+};
+
+const drawCanvasAtFractionalEdges = (
+	ctx: OffscreenCanvasRenderingContext2D,
+	canvas: HTMLCanvasElement,
+	fit: ObjectFitResult,
+) => {
+	const m = ctx.getTransform();
+	if (
+		m.a !== m.d ||
+		m.a <= 0 ||
+		Number.isInteger(m.a) ||
+		!Number.isInteger(m.a * 4) ||
+		m.b !== 0 ||
+		m.c !== 0 ||
+		!ctx.imageSmoothingEnabled ||
+		ctx.filter !== 'none' ||
+		ctx.globalCompositeOperation !== 'source-over' ||
+		ctx.shadowColor !== 'rgba(0, 0, 0, 0)'
+	) {
+		return false;
+	}
+
+	// Match the canvas float32 coordinates after applying the layer offset.
+	const x = Math.fround(m.a * fit.destX + m.e);
+	const y = Math.fround(m.d * fit.destY + m.f);
+	const width = m.a * fit.destWidth;
+	const height = m.d * fit.destHeight;
+	const edges = [x, y, x + width, y + height];
+	if (
+		edges.every(Number.isInteger) ||
+		!edges.every((edge) => Number.isInteger(edge * 4))
+	) {
+		return false;
+	}
+
+	const originX = Math.fround(m.a * fit.bitmap.x + m.e);
+	const originY = Math.fround(m.d * fit.bitmap.y + m.f);
+	const fullWidth = fit.bitmap.width * m.a;
+	const fullHeight = fit.bitmap.height * m.d;
+
+	const columns = getCanvasSpans({
+		start: x,
+		length: width,
+		origin: originX,
+		size: fullWidth,
+		sourceSize: canvas.width,
+	});
+	const rows = getCanvasSpans({
+		start: y,
+		length: height,
+		origin: originY,
+		size: fullHeight,
+		sourceSize: canvas.height,
+	});
+	for (const column of columns) {
+		for (const row of rows) {
+			const clip = new Path2D();
+			clip.rect(column.clip, row.clip, column.length, row.length);
+			ctx.save();
+			try {
+				ctx.resetTransform();
+				ctx.clip(clip);
+				ctx.drawImage(
+					canvas,
+					column.source,
+					row.source,
+					column.sourceSize,
+					row.sourceSize,
+					column.origin,
+					row.origin,
+					column.size,
+					row.size,
+				);
+			} finally {
+				ctx.restore();
+			}
+		}
+	}
+
+	return true;
+};
+
 /**
  * Draw an image or canvas element using the object-fit CSS property.
  */
@@ -228,18 +364,22 @@ const drawReplacedElement = ({
 			? {width: drawable.naturalWidth, height: drawable.naturalHeight}
 			: {width: drawable.width, height: drawable.height};
 
+	const needsSnapOrigin =
+		objectFit === 'contain' ||
+		objectFit === 'cover' ||
+		objectFit === 'scale-down';
+	const chromiumCanvas =
+		drawable instanceof HTMLCanvasElement &&
+		/Chrome\/|Chromium\//.test(
+			drawable.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		) &&
+		(needsSnapOrigin || !Number.isInteger(contextToDraw.getTransform().a)) &&
+		!hasTranslatedBounds(drawable);
 	const result = calculateObjectFit({
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
 		snapOrigin:
-			drawable instanceof HTMLCanvasElement &&
-			(objectFit === 'contain' ||
-				objectFit === 'cover' ||
-				objectFit === 'scale-down') &&
-			/Chrome\/|Chromium\//.test(
-				drawable.ownerDocument.defaultView?.navigator.userAgent ?? '',
-			) &&
-			!hasTranslatedBounds(drawable)
+			chromiumCanvas && needsSnapOrigin
 				? drawable.getBoundingClientRect()
 				: null,
 		containerSize: {
@@ -344,6 +484,13 @@ const drawReplacedElement = ({
 			result.destWidth,
 			result.destHeight,
 		);
+		return;
+	}
+
+	if (
+		chromiumCanvas &&
+		drawCanvasAtFractionalEdges(contextToDraw, drawable, result)
+	) {
 		return;
 	}
 

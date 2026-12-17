@@ -8,7 +8,10 @@ import React, {
 	useState,
 } from 'react';
 import {AbsoluteFillElement} from './AbsoluteFillElement.js';
-import type {LoopVolumeCurveBehavior} from './audio/use-audio-frame.js';
+import {
+	getLoopCallbackOffset,
+	type LoopVolumeCurveBehavior,
+} from './audio/use-audio-frame.js';
 import {
 	withCommittedMetadata,
 	type CommittedMetadata,
@@ -19,7 +22,6 @@ import {
 } from './component-identity.js';
 import type {
 	AnimatedImageInTimeline,
-	LoopDisplay,
 	SequenceControls,
 	SequenceRegistrationControls,
 	TSequence,
@@ -34,6 +36,14 @@ import {
 	sequenceSchemaWithoutFrom,
 } from './interactivity-schema.js';
 import {LoopContext, type LoopContextType} from './loop/loop-context.js';
+import {
+	createFrameMapping,
+	getLoopIteration,
+	getPlaybackPosition,
+	getPlaybackState,
+	getPlaybackDuration,
+	type PlaybackRate,
+} from './playback-rate.js';
 import {resolveSequenceDuration} from './resolve-sequence-duration.js';
 import type {RuntimeValueStore} from './runtime-value-store.js';
 import {
@@ -107,7 +117,8 @@ export type SequencePropsWithoutDuration = {
 	readonly cropBottom?: number;
 	readonly from?: number;
 	readonly trimBefore?: number;
-	readonly playbackRate?: number;
+	readonly playbackRate?: PlaybackRate;
+	readonly loopBehavior?: LoopVolumeCurveBehavior;
 	readonly loop?: boolean;
 	readonly freeze?: number | null;
 	readonly name?: string;
@@ -127,7 +138,9 @@ export type SequencePropsWithoutDuration = {
 	/**
 	 * @deprecated For internal use only.
 	 */
-	readonly _remotionInternalLoopDisplay?: LoopDisplay;
+	readonly _remotionInternalLoopDisplay?:
+		| TSequence['loopDisplay']
+		| {readonly times: number};
 	/**
 	 * @deprecated For internal use only.
 	 */
@@ -225,6 +238,149 @@ const getSingleChildPropsFromRef = (
 	childrenRef: React.RefObject<React.ReactNode>,
 ) => getSingleChildProps(childrenRef.current);
 
+const getAvailableFrames = (
+	parent: SequenceContextType | null,
+	duration: number,
+	from: number,
+	throughFrame = Infinity,
+) =>
+	Math.max(
+		0,
+		(parent?.getLocalFrameEnd(throughFrame) ??
+			Math.min(duration, throughFrame)) - from,
+	);
+
+// Create lazy clocks outside the render scope so they cannot keep replaced
+// children alive. A seek only needs the prefix up to the current frame.
+const createSequenceContext = ({
+	context,
+	parent,
+	loopDuration,
+	from,
+	trimBefore,
+	loopBehavior,
+	times,
+	availableFrames,
+	playbackRate,
+	trim,
+	end,
+}: {
+	context: Omit<
+		SequenceContextType,
+		'getLocalFrameEnd' | 'loopDuration' | 'getLoopWindow'
+	>;
+	parent: SequenceContextType | null;
+	loopDuration: number | null;
+	from: number;
+	trimBefore: number;
+	loopBehavior: LoopVolumeCurveBehavior;
+	times: number;
+	availableFrames: (throughFrame: number) => number;
+	playbackRate: PlaybackRate;
+	trim: number;
+	end: number;
+}): SequenceContextType => {
+	const endAt = (available: number, offset: number) => {
+		const length = getPlaybackDuration(playbackRate, end - offset, available);
+		return Number.isFinite(length) && length <= available
+			? end
+			: offset + getPlaybackPosition(playbackRate, available);
+	};
+
+	const getLoopWindow = (frame: number, throughFrame: number) => {
+		// A video frame may straddle a parent reset. Resolve the new
+		// pass from timing props alone, without mounting the next tree.
+		const inherited = parent?.getLoopWindow?.(frame, throughFrame);
+		if (parent?.getLoopWindow && !inherited) return null;
+		const origin = parent?.absoluteFrom ?? 0;
+		const rate = parent?.playbackRate ?? 1;
+		const parentClock = inherited?.mapping ??
+			parent?.frameMapping ?? {
+				toLocal: (t: number) => (t - origin) * rate,
+				toComposition: (t: number) => origin + t / rate,
+				ranges: (startFrame: number, endFrame: number) => [
+					{
+						from: startFrame,
+						end: endFrame,
+						source: (startFrame - origin) * rate,
+						rate,
+					},
+				],
+			};
+		const first = inherited?.first ?? -(parent?.cumulatedNegativeFrom ?? 0);
+		const limit =
+			inherited?.end ?? parent?.getLocalFrameEnd(throughFrame) ?? throughFrame;
+		let start = from;
+		let offset = trimBefore;
+		let iteration = inherited?.iteration ?? 0;
+		if (loopDuration !== null) {
+			const elapsed = Math.max(0, parentClock.toLocal(frame) - from);
+			const state = getPlaybackState({
+				frame: elapsed,
+				playbackRate,
+				startsAt: 0,
+				loopDuration,
+				behavior: loopBehavior,
+			});
+			iteration = getLoopIteration(state, loopDuration);
+			if (iteration >= times) return null;
+			if (loopBehavior === 'extend') offset -= iteration * loopDuration;
+			else start += elapsed - state.callbackFrame;
+		}
+
+		const available = limit - start;
+		if (available <= 0) return null;
+		const mapping = createFrameMapping({
+			parent: parentClock,
+			parentOrigin: origin,
+			parentRate: rate,
+			from: start,
+			trimBefore,
+			playbackRate,
+			maxFrames: available,
+			loop:
+				loopDuration !== null && loopBehavior === 'extend'
+					? {duration: loopDuration, behavior: loopBehavior, iteration}
+					: null,
+		})!;
+		const localEnd = endAt(available, offset);
+		if (mapping.toLocal(frame) >= localEnd) return null;
+		return {
+			mapping,
+			first: Math.max(
+				trimBefore,
+				offset + getPlaybackPosition(playbackRate, Math.max(0, first - start)),
+			),
+			end: localEnd,
+			iteration,
+		};
+	};
+
+	let localFrameEnd: number | null = null;
+	let lastThroughFrame = Infinity;
+	return {
+		...context,
+		get loopDuration() {
+			if (loopDuration !== null) return loopDuration;
+			const pass = parent?.loopDuration;
+			return pass === null || pass === undefined
+				? null
+				: getPlaybackPosition(playbackRate, pass);
+		},
+		getLoopWindow:
+			loopDuration !== null || parent?.getLoopWindow ? getLoopWindow : null,
+		getLocalFrameEnd(throughFrame) {
+			if (localFrameEnd === null || lastThroughFrame !== throughFrame) {
+				const available = availableFrames(throughFrame);
+				lastThroughFrame = throughFrame;
+				localFrameEnd = endAt(available, trim);
+			}
+
+			return localFrameEnd;
+		},
+	};
+};
+
 const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunction<
 	HTMLDivElement,
 	SequenceProps & {readonly timing: SequenceTiming}
@@ -235,6 +391,7 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 		trimBefore = 0,
 		playbackRate = 1,
 		loop = false,
+		loopBehavior = 'repeat',
 		freeze,
 		durationInFrames,
 		children,
@@ -278,7 +435,8 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 	const timelineTrackRole = timelineTrackItem?.role ?? 'clip';
 	const seriesOffset = timelineTrackItem?.seriesOffset ?? null;
 	const parentPlaybackRate = parentSequence?.playbackRate ?? 1;
-	const cumulativePlaybackRate = parentPlaybackRate * playbackRate;
+	const constantRate = typeof playbackRate === 'number' ? playbackRate : 1;
+	const cumulativePlaybackRate = parentPlaybackRate * constantRate;
 	const cumulatedFrom = parentSequence
 		? parentSequence.cumulatedFrom + parentSequence.relativeFrom
 		: 0;
@@ -411,11 +569,8 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 		}
 	}
 
-	const loopOffset = loopPeriod === null ? 0 : loopIteration * loopPeriod;
-	const clockFrom = from + loopOffset;
-	const effectiveRelativeFrom = clockFrom - trimBefore / playbackRate;
-	const relativeFrom = effectiveRelativeFrom / parentPlaybackRate;
-	const absoluteFrom = (parentSequence?.absoluteFrom ?? 0) + relativeFrom;
+	const parentMapping = parentSequence?.frameMapping ?? null;
+	const parentDuration = videoConfig.durationInFrames;
 	const sequenceRegistrationEnabled = useContext(SequenceRegistrationContext);
 	const canvasOutlinesEnabled = useContext(SequenceOutlineContext);
 	const shouldDiscoverOutline = env.isStudio || canvasOutlinesEnabled;
@@ -431,86 +586,132 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 		outlineOverride ??
 		(layout === 'none' ? automaticOutlineRef : wrapperRefForOutline);
 
-	const premounting = useMemo(() => {
-		// || is intentional, ?? would not trigger on `false`
-		return (
-			parentSequence?.premounting ||
-			Boolean(other._remotionInternalIsPremounting)
-		);
-	}, [other._remotionInternalIsPremounting, parentSequence?.premounting]);
+	const premounting =
+		parentSequence?.premounting ||
+		Boolean(other._remotionInternalIsPremounting);
+	const postmounting =
+		parentSequence?.postmounting ||
+		Boolean(other._remotionInternalIsPostmounting);
+	const times =
+		loopDisplay && 'times' in loopDisplay ? loopDisplay.times : Infinity;
 
-	const postmounting = useMemo(() => {
-		// || is intentional, ?? would not trigger on `false`
-		return (
-			parentSequence?.postmounting ||
-			Boolean(other._remotionInternalIsPostmounting)
+	const {contextValue, firstFrame} = useMemo(() => {
+		const extend =
+			loop && loopBehavior === 'extend' && typeof playbackRate === 'function';
+		const sourceOffset =
+			extend && loopIteration > 0 ? loopIteration * authoredDuration : 0;
+		const rampFrom =
+			extend || loopPeriod === null ? from : from + loopIteration * loopPeriod;
+		const availableFrames = getAvailableFrames.bind(
+			null,
+			parentSequence,
+			parentDuration,
+			rampFrom,
 		);
-	}, [other._remotionInternalIsPostmounting, parentSequence?.postmounting]);
-
-	// `cumulatedNegativeFrom` answers: "How many frames of this media have
-	// already elapsed before the first visible frame of this sequence?"
-	//
-	// This is intentionally based on the effective sequence start, not on adding
-	// all negative `from` values. See the asset-calculation tests for:
-	// - "Should calculate startFrom correctly with negative offset (Html5Audio)"
-	// - "same as above, but with <Sequence from={0}> inbetween"
-	// - "same as above, but a positive child offset cancels part of the negative parent offset"
-	//
-	// In particular, <Sequence from={-20}><Sequence from={10}> should have a
-	// 10-frame pre-roll, because the positive child offset cancels part of the
-	// negative parent offset. But <Sequence from={10}><Sequence from={-5}>
-	// should still trim 5 frames from the media once the parent starts.
-	const currentSequenceStart = cumulatedFrom + relativeFrom;
-	const parentSequenceStart = parentSequence
-		? parentSequence.cumulatedFrom + parentSequence.relativeFrom
-		: 0;
-	const parentFirstFrame = parentSequence
-		? parentSequenceStart -
-			parentSequence.cumulatedNegativeFrom / parentPlaybackRate
-		: 0;
-	const firstFrame = Math.max(
-		0,
-		parentFirstFrame,
-		cumulatedFrom + clockFrom / parentPlaybackRate,
-	);
-	const cumulatedNegativeFrom =
-		(currentSequenceStart - firstFrame) * cumulativePlaybackRate;
-
-	// Media needs the exclusive end in its local clock, including any trim.
-	const parentEnd =
-		parentSequence?.localFrameEnd ?? videoConfig.durationInFrames;
-	const localFrameEnd =
-		trimBefore +
-		Math.min(
-			authoredDuration,
-			Math.max(0, parentEnd - clockFrom) * playbackRate,
+		const clockFrom = extend
+			? from + getPlaybackDuration(playbackRate, sourceOffset, availableFrames)
+			: rampFrom;
+		const frameMapping = createFrameMapping({
+			parent: parentMapping,
+			parentOrigin: cumulatedFrom,
+			parentRate: parentPlaybackRate,
+			from: rampFrom,
+			trimBefore,
+			playbackRate,
+			maxFrames: availableFrames,
+			loop: extend
+				? {
+						duration: authoredDuration,
+						behavior: loopBehavior,
+						iteration: loopIteration,
+					}
+				: null,
+		});
+		const relativeFrom = frameMapping
+			? frameMapping.toComposition(0) - cumulatedFrom
+			: (clockFrom - trimBefore / constantRate) / parentPlaybackRate;
+		const absoluteFrom = (parentSequence?.absoluteFrom ?? 0) + relativeFrom;
+		// `cumulatedNegativeFrom` answers: "How many frames of this media have
+		// already elapsed before the first visible frame of this sequence?"
+		//
+		// This is intentionally based on the effective sequence start, not on adding
+		// all negative `from` values. See the asset-calculation tests for:
+		// - "Should calculate startFrom correctly with negative offset (Html5Audio)"
+		// - "same as above, but with <Sequence from={0}> inbetween"
+		// - "same as above, but a positive child offset cancels part of the negative parent offset"
+		//
+		// In particular, <Sequence from={-20}><Sequence from={10}> should have a
+		// 10-frame pre-roll, because the positive child offset cancels part of the
+		// negative parent offset. But <Sequence from={10}><Sequence from={-5}>
+		// should still trim 5 frames from the media once the parent starts.
+		const currentSequenceStart = cumulatedFrom + relativeFrom;
+		const parentFirstFrame =
+			parentMapping && parentSequence
+				? parentMapping.toComposition(-parentSequence.cumulatedNegativeFrom)
+				: parentSequence
+					? cumulatedFrom -
+						parentSequence.cumulatedNegativeFrom / parentPlaybackRate
+					: 0;
+		const firstVisibleFrame = Math.max(
+			0,
+			parentFirstFrame,
+			parentMapping
+				? parentMapping.toComposition(clockFrom)
+				: cumulatedFrom + clockFrom / parentPlaybackRate,
 		);
-	const contextValue = useMemo((): SequenceContextType => {
-		return {
-			playbackRate: cumulativePlaybackRate,
-			absoluteFrom,
-			cumulatedFrom,
-			relativeFrom,
-			cumulatedNegativeFrom,
-			durationInFrames: contentDurationInFrames,
-			localFrameEnd,
-			parentFrom: parentSequence?.relativeFrom ?? 0,
-			id,
-			height: height ?? parentSequence?.height ?? null,
-			width: width ?? parentSequence?.width ?? null,
-			premounting,
-			postmounting,
-			premountDisplay: premountDisplay ?? null,
-			postmountDisplay: postmountDisplay ?? null,
-		};
+		const cumulatedNegativeFrom = frameMapping
+			? -frameMapping.toLocal(firstVisibleFrame)
+			: (currentSequenceStart - firstVisibleFrame) * cumulativePlaybackRate;
+
+		const context = createSequenceContext({
+			context: {
+				playbackRate: cumulativePlaybackRate,
+				absoluteFrom,
+				cumulatedFrom,
+				relativeFrom,
+				cumulatedNegativeFrom,
+				durationInFrames: contentDurationInFrames,
+				frameMapping,
+				parentFrom: parentSequence?.relativeFrom ?? 0,
+				id,
+				height: height ?? parentSequence?.height ?? null,
+				width: width ?? parentSequence?.width ?? null,
+				premounting,
+				postmounting,
+				premountDisplay: premountDisplay ?? null,
+				postmountDisplay: postmountDisplay ?? null,
+			},
+			parent: parentSequence,
+			loopDuration: loop ? authoredDuration : null,
+			from,
+			trimBefore,
+			loopBehavior,
+			times,
+			availableFrames,
+			playbackRate,
+			trim: trimBefore - sourceOffset,
+			// Media needs the exclusive end in its local clock, including any trim.
+			end: trimBefore + authoredDuration,
+		});
+		return {contextValue: context, firstFrame: firstVisibleFrame};
 	}, [
+		loop,
+		loopBehavior,
+		playbackRate,
+		loopIteration,
+		authoredDuration,
+		from,
+		loopPeriod,
+		parentSequence,
+		parentDuration,
+		parentMapping,
 		cumulatedFrom,
-		absoluteFrom,
-		relativeFrom,
+		parentPlaybackRate,
+		trimBefore,
+		constantRate,
 		cumulativePlaybackRate,
 		contentDurationInFrames,
-		localFrameEnd,
-		parentSequence,
+		times,
 		id,
 		height,
 		width,
@@ -518,11 +719,10 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 		postmounting,
 		premountDisplay,
 		postmountDisplay,
-		cumulatedNegativeFrom,
 	]);
 
 	const loopContextValue = useMemo((): LoopContextType | null => {
-		if (loopPeriod === null) {
+		if (!loop) {
 			return null;
 		}
 
@@ -530,23 +730,21 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 			iteration: loopIteration,
 			durationInFrames: contentDurationInFrames,
 		};
-	}, [contentDurationInFrames, loopIteration, loopPeriod]);
+	}, [contentDurationInFrames, loopIteration, loop]);
 
-	const resolvedLoopDisplay = useMemo((): LoopDisplay | undefined => {
-		if (loopDisplay || loopPeriod === null) {
-			return loopDisplay;
-		}
+	const resolvedLoopDisplay = useMemo((): TSequence['loopDisplay'] => {
+		if (loopDisplay && !('times' in loopDisplay)) return loopDisplay;
+		if (loopPeriod === null) return undefined;
 
 		return {
 			numberOfTimes: actualDurationInFrames / loopPeriod,
 			startOffset: 0,
 			durationInFrames: loopPeriod,
+			sourceDurationInFrames: authoredDuration,
 		};
-	}, [actualDurationInFrames, loopDisplay, loopPeriod]);
+	}, [actualDurationInFrames, authoredDuration, loopDisplay, loopPeriod]);
 
-	const timelineClipName = useMemo(() => {
-		return name ?? '';
-	}, [name]);
+	const timelineClipName = name ?? '';
 
 	const resolvedDocumentationLink =
 		documentationLink ?? 'https://www.remotion.dev/docs/sequence';
@@ -594,7 +792,7 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 		isMedia && isMedia.type !== 'image'
 			? isMedia.data.startMediaFrom +
 				parentCumulatedNegativeFrom -
-				cumulatedNegativeFrom
+				contextValue.cumulatedNegativeFrom
 			: null;
 	const mediaFrameAtSequenceZero =
 		isMedia && isMedia.type !== 'image'
@@ -611,10 +809,19 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 		mediaFrameAtSequenceZero !== null &&
 		mediaFreezeFrame !== null
 			? mediaFrameAtSequenceZero +
-				(resolvedLoopDisplay
-					? mediaFreezeFrame % resolvedLoopDisplay.durationInFrames
-					: mediaFreezeFrame) *
-					isMedia.data.playbackRate
+				getPlaybackState({
+					playbackRate: isMedia.data.playbackRate,
+					frame: mediaFreezeFrame,
+					startsAt:
+						contextValue.cumulatedNegativeFrom +
+						getLoopCallbackOffset(
+							isMedia.loopVolumeCurveBehavior,
+							parentLoop,
+							contextValue,
+						),
+					loopDuration: resolvedLoopDisplay?.sourceDurationInFrames ?? null,
+					behavior: isMedia.loopVolumeCurveBehavior,
+				}).sourceFrame
 			: null;
 	const controlsSchema = controls?.schema;
 	const controlsRuntimeValues = controls?.runtimeValues;
@@ -683,6 +890,12 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 		]);
 
 	const sequenceForRegistration = useMemo((): TSequence => {
+		const media = isMedia && isMedia.type !== 'image' ? isMedia : null;
+		const rate = media ? media.data.playbackRate : playbackRate;
+		const playbackRateCurve =
+			typeof rate === 'function'
+				? {rate, behavior: media?.loopVolumeCurveBehavior ?? loopBehavior}
+				: null;
 		const trackRegistration = timelineTrack
 			? {
 					timelineTrack: {
@@ -696,7 +909,8 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 			if (isMedia.type === 'image') {
 				return {
 					...trackRegistration,
-					sequencePlaybackRate: playbackRate,
+					sequencePlaybackRate: constantRate,
+					playbackRateCurve,
 					type: 'image',
 					controls: registrationControls,
 					effects: _remotionInternalEffects ?? EMPTY_EFFECTS,
@@ -730,7 +944,8 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 				...trackRegistration,
 				type: isMedia.type,
 				loopVolumeCurveBehavior: isMedia.loopVolumeCurveBehavior,
-				sequencePlaybackRate: playbackRate,
+				sequencePlaybackRate: constantRate,
+				playbackRateCurve,
 				controls: registrationControls,
 				effects: _remotionInternalEffects ?? EMPTY_EFFECTS,
 				effectRuntimeValues,
@@ -742,7 +957,10 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 				id,
 				loopDisplay: resolvedLoopDisplay,
 				parent: parentSequence?.id ?? null,
-				playbackRate: isMedia.data.playbackRate,
+				playbackRate:
+					typeof isMedia.data.playbackRate === 'number'
+						? isMedia.data.playbackRate
+						: 1,
 				postmountDisplay: postmountDisplay ?? null,
 				premountDisplay: premountDisplay ?? null,
 				showInTimeline,
@@ -766,7 +984,8 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 		return {
 			...trackRegistration,
 			from,
-			sequencePlaybackRate: playbackRate,
+			sequencePlaybackRate: constantRate,
+			playbackRateCurve,
 			trimBefore: registeredTrimBefore,
 			duration: actualDurationInFrames,
 			...(autoDuration ? {autoDuration: true} : {}),
@@ -802,6 +1021,8 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 		getCurrentFrame,
 		getStack,
 		timelineClipName,
+		constantRate,
+		loopBehavior,
 		playbackRate,
 		parentSequence?.id,
 		actualDurationInFrames,
@@ -849,9 +1070,10 @@ const RegularSequenceContentRefForwardingFunction: React.ForwardRefRenderFunctio
 					parent: parentSequence?.id ?? null,
 					compositionId: videoConfig.id,
 					from: firstFrame,
-					end:
-						cumulatedFrom +
-						(from + actualDurationInFrames) / parentPlaybackRate,
+					end: parentMapping
+						? parentMapping.toComposition(from + actualDurationInFrames)
+						: cumulatedFrom +
+							(from + actualDurationInFrames) / parentPlaybackRate,
 				}
 			: null,
 	);
@@ -1031,6 +1253,7 @@ const RegularSequenceRefForwardingFunction: React.ForwardRefRenderFunction<
 		trimBefore = 0,
 		playbackRate = 1,
 		loop = false,
+		loopBehavior = 'repeat',
 		durationInFrames = Infinity,
 		freeze,
 	} = props;
@@ -1048,11 +1271,31 @@ const RegularSequenceRefForwardingFunction: React.ForwardRefRenderFunction<
 	const compositionDurationInFrames =
 		useVideo()?.durationInFrames ?? videoConfig.durationInFrames;
 	const absoluteFrame = useTimelinePosition();
-	const lastPlaybackRate = useRef({playbackRate, frame: absoluteFrame});
+	const lastPlaybackRate = useRef({
+		playbackRate,
+		loopBehavior,
+		frame: absoluteFrame,
+	});
+	if (loopBehavior !== 'repeat' && loopBehavior !== 'extend') {
+		throw new TypeError(
+			'The "loopBehavior" prop must be "repeat" or "extend".',
+		);
+	}
+
 	if (
-		typeof playbackRate !== 'number' ||
-		!Number.isFinite(playbackRate) ||
-		playbackRate <= 0
+		lastPlaybackRate.current.frame !== absoluteFrame &&
+		lastPlaybackRate.current.loopBehavior !== loopBehavior
+	) {
+		throw new Error(
+			'The "loopBehavior" prop of <Sequence /> must be constant.',
+		);
+	}
+
+	if (
+		typeof playbackRate !== 'function' &&
+		(typeof playbackRate !== 'number' ||
+			!Number.isFinite(playbackRate) ||
+			playbackRate <= 0)
 	) {
 		throw new TypeError(
 			`The "playbackRate" prop of <Sequence /> must be a positive finite number, but got ${playbackRate}.`,
@@ -1061,61 +1304,81 @@ const RegularSequenceRefForwardingFunction: React.ForwardRefRenderFunction<
 
 	if (
 		lastPlaybackRate.current.frame !== absoluteFrame &&
-		lastPlaybackRate.current.playbackRate !== playbackRate
+		lastPlaybackRate.current.playbackRate !== playbackRate &&
+		(typeof playbackRate !== 'function' ||
+			typeof lastPlaybackRate.current.playbackRate !== 'function')
 	) {
 		throw new Error(
-			'The "playbackRate" prop of <Sequence /> must be constant. Animating playbackRate is not supported.',
+			'The "playbackRate" prop of <Sequence /> must be constant when passed as a number. To change speed over time, pass a callback instead.',
 		);
 	}
 
 	useLayoutEffect(() => {
-		lastPlaybackRate.current = {playbackRate, frame: absoluteFrame};
-	}, [absoluteFrame, playbackRate]);
-	const effectiveDurationInFrames = resolveSequenceDuration({
-		durationInFrames,
-		playbackRate,
-		loop,
-	});
-
-	// A looped sequence repeats the child range selected by `durationInFrames`. Each
-	// iteration lasts `loopPeriod` parent frames and moves the clock origin,
-	// while the visible window stays at [from, from + effectiveDurationInFrames).
-	const frameInParent = (absoluteFrame - cumulatedFrom) * parentPlaybackRate;
-	const loopPeriod =
-		loop && Number.isFinite(durationInFrames)
-			? durationInFrames / playbackRate
-			: null;
-	const actualDurationInFrames = Number.isFinite(effectiveDurationInFrames)
-		? effectiveDurationInFrames
+		lastPlaybackRate.current = {
+			playbackRate,
+			loopBehavior,
+			frame: absoluteFrame,
+		};
+	}, [absoluteFrame, playbackRate, loopBehavior]);
+	const registrationEnabled = useContext(SequenceRegistrationContext);
+	const parentMapping = parentSequence?.frameMapping ?? null;
+	const frameInParent = parentMapping
+		? parentMapping.toLocal(absoluteFrame)
+		: (absoluteFrame - cumulatedFrom) * parentPlaybackRate;
+	const needsLength = env.isStudio || registrationEnabled;
+	const elapsed = Math.max(0, frameInParent - from);
+	const available = parentMapping
+		? needsLength
+			? Math.max(0, parentSequence!.getLocalFrameEnd(Infinity) - from)
+			: Infinity
 		: Math.max(
 				0,
 				(compositionDurationInFrames - cumulatedFrom) * parentPlaybackRate -
 					from,
 			);
-	let loopIteration = 0;
-	if (
+	const until = needsLength ? available : elapsed;
+	const duration = getPlaybackDuration(playbackRate, durationInFrames, until);
+	const extend =
+		loop && loopBehavior === 'extend' && typeof playbackRate === 'function';
+	const display = props._remotionInternalLoopDisplay;
+	const times = display && 'times' in display ? display.times : Infinity;
+	// A finite repeat has equal periods. On an extended ramp, invert the
+	// total source distance instead, without reading beyond this seek.
+	const effectiveDurationInFrames = !loop
+		? duration
+		: extend
+			? getPlaybackDuration(playbackRate, durationInFrames * times, until)
+			: duration * times;
+	const loopPeriod = loop && Number.isFinite(duration) ? duration : null;
+	const actualDurationInFrames = Number.isFinite(effectiveDurationInFrames)
+		? effectiveDurationInFrames
+		: available;
+	const loopState =
 		loopPeriod !== null &&
 		(!activityEnabled ||
 			(!parentDormant &&
 				frameInParent >= from &&
 				frameInParent < from + actualDurationInFrames))
-	) {
-		const loopsElapsed = (frameInParent - from) / loopPeriod;
-		const nearestIteration = Math.round(loopsElapsed);
-		// Fractional periods and nested playback rates can put an exact loop
-		// boundary a few floating-point units before the next iteration.
-		const isAtBoundary =
-			Math.abs(loopsElapsed - nearestIteration) <=
-			Number.EPSILON * Math.max(1, Math.abs(loopsElapsed)) * 4;
-		const lastIteration = Math.ceil(actualDurationInFrames / loopPeriod) - 1;
-		loopIteration = Math.max(
-			0,
-			Math.min(
-				lastIteration,
-				isAtBoundary ? nearestIteration : Math.floor(loopsElapsed),
-			),
-		);
-	}
+			? getPlaybackState({
+					playbackRate,
+					frame: elapsed,
+					startsAt: 0,
+					loopDuration: durationInFrames,
+					behavior: loopBehavior,
+				})
+			: null;
+	const loopIteration =
+		loopState && loopPeriod !== null
+			? Math.max(
+					0,
+					Math.min(
+						extend
+							? Infinity
+							: Math.ceil(actualDurationInFrames / loopPeriod) - 1,
+						getLoopIteration(loopState, durationInFrames),
+					),
+				)
+			: 0;
 
 	// Use an exclusive end so fractional clocks and frozen subframes remain visible.
 	const endThreshold = from + effectiveDurationInFrames;
@@ -1132,14 +1395,23 @@ const RegularSequenceRefForwardingFunction: React.ForwardRefRenderFunction<
 		frameInParent - endThreshold < -boundaryTolerance;
 
 	const loopOffset = loopPeriod === null ? 0 : loopIteration * loopPeriod;
-	const currentSequenceStart =
-		cumulatedFrom +
-		(from + loopOffset - trimBefore / playbackRate) / parentPlaybackRate;
 	const currentFrame =
 		typeof freeze === 'number'
 			? freeze
-			: (absoluteFrame - currentSequenceStart) *
-				(parentPlaybackRate * playbackRate);
+			: !contentVisible && !needsLength
+				? 0
+				: loopState && (extend || contentVisible)
+					? trimBefore + loopState.sourceFrame
+					: trimBefore +
+						getPlaybackPosition(
+							playbackRate,
+							extend
+								? elapsed
+								: Math.min(
+										effectiveDurationInFrames,
+										frameInParent - from - loopOffset,
+									),
+						);
 	const inheritedFrozenFrame = useIsInsideNonPremountFreeze()
 		? currentFrame
 		: null;

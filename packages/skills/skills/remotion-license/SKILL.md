@@ -1,6 +1,6 @@
 ---
 name: remotion-license
-description: Answer Remotion licensing questions, create a project for checkout, open checkout for a configured license, and manage project members and invitations.
+description: Learn about Remotion's License and buy a Company License
 version: 4.0.550
 ---
 
@@ -58,7 +58,7 @@ If Remotion MCP is installed:
 
 ### Add license keys to the project
 
-After a license has been purchased, add its public key to the project's `remotion.config.ts`. Replace the placeholder below with the returned `publicLicenseKey`.
+After a purchase, ask whether the user wants to save the public license key in the project's `remotion.config.ts`. Only after they agree, replace the placeholder below with the returned `publicLicenseKey` and add the call to the config.
 
 ```tsx
 Config.setPublicLicenseKey('rm_pub_...');

@@ -2,7 +2,6 @@ import type {LogLevel} from 'remotion';
 import {Internals} from 'remotion';
 import type {DrawFn} from '../drawn-fn';
 import {setFilter} from '../filter';
-import {applyTextTransform} from './apply-text-transform';
 import {ellipsizePlainSingleLine, findWords} from './find-line-breaks.text';
 import {getCanvasFontStretch} from './get-canvas-font-stretch';
 import {parsePaintOrder} from './parse-paint-order';
@@ -105,7 +104,18 @@ export const drawText = ({
 			contextToDraw.textBaseline = 'alphabetic';
 
 			originalText = span.textContent;
-			const transformedText = applyTextTransform(originalText, textTransform);
+			let transformedText = originalText;
+			if (textTransform && textTransform !== 'none') {
+				// innerText applies CSS casing using the inherited language and word
+				// boundaries. A hidden measurement span would return an empty string.
+				span.style.setProperty('visibility', 'visible', 'important');
+				try {
+					transformedText = span.innerText;
+				} finally {
+					span.style.removeProperty('visibility');
+				}
+			}
+
 			span.textContent = ellipsizePlainSingleLine(span, transformedText);
 			hasMutatedText = true;
 
@@ -128,14 +138,30 @@ export const drawText = ({
 			const fontHeight = fontBoundingBoxAscent + fontBoundingBoxDescent;
 
 			type Token = (typeof tokens)[number];
-			const baseline = (token: Token) =>
+			const baseline = (token: {rect: DOMRect}) =>
 				token.rect.top +
 				fontBoundingBoxAscent +
 				(token.rect.height - fontHeight) / 2 -
 				parentRect.y;
+			// Solid and double underlines are continuous across words. Drawing the fractional
+			// ends of adjacent words separately leaves seams at the shared edges.
+			let underlines: {rect: DOMRect}[] = decorationTokens;
+			if (
+				before.length &&
+				before.every(
+					(line) => line.style === 'solid' || line.style === 'double',
+				)
+			) {
+				const range = span.ownerDocument.createRange();
+				range.selectNodeContents(span);
+				underlines = Array.from(range.getClientRects(), (rect) => ({rect}));
+			}
+
 			const drawDecorations = (textDecorations: typeof before) => {
 				if (!textDecorations.length) return;
-				for (const token of decorationTokens) {
+				const fragments =
+					textDecorations === before ? underlines : decorationTokens;
+				for (const token of fragments) {
 					drawTextDecoration({
 						contextToDraw,
 						fontSizePx,
@@ -146,6 +172,15 @@ export const drawText = ({
 						y: baseline(token),
 					});
 				}
+			};
+
+			const originalDirection = contextToDraw.direction;
+			const paint = (token: Token, stroke: boolean) => {
+				const x = (isRTL ? token.rect.right : token.rect.left) - parentRect.x;
+				if (token.mirror) contextToDraw.direction = 'rtl';
+				if (stroke) contextToDraw.strokeText(token.text, x, baseline(token));
+				else contextToDraw.fillText(token.text, x, baseline(token));
+				if (token.mirror) contextToDraw.direction = originalDirection;
 			};
 
 			// Draw text shadows from last to first (so first shadow appears on top)
@@ -170,10 +205,7 @@ export const drawText = ({
 				contextToDraw.shadowOffsetY =
 					shadow.offsetX * ctm.b + shadow.offsetY * ctm.d;
 				drawDecorations(before);
-				for (const token of tokens) {
-					const x = (isRTL ? token.rect.right : token.rect.left) - parentRect.x;
-					contextToDraw.fillText(token.text, x, baseline(token));
-				}
+				for (const token of tokens) paint(token, false);
 
 				contextToDraw.restore();
 			}
@@ -187,12 +219,6 @@ export const drawText = ({
 			// Negative letter spacing can place a later token's line underneath
 			// an earlier glyph. Finish the entire underline pass before painting ink.
 			drawDecorations(before);
-			const paint = (token: Token, stroke: boolean) => {
-				const x = (isRTL ? token.rect.right : token.rect.left) - parentRect.x;
-				if (stroke) contextToDraw.strokeText(token.text, x, baseline(token));
-				else contextToDraw.fillText(token.text, x, baseline(token));
-			};
-
 			// A later outline can cover neighboring glyphs. Complete each
 			// paint pass across the word, even when its glyphs are positioned separately.
 			let start = 0;

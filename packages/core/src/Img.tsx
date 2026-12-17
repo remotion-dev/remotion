@@ -79,7 +79,7 @@ export type ImgProps = NativeImgProps & {
 	readonly effectsOutputSize?: EffectsOutputSize;
 	readonly showInTimeline?: boolean;
 	readonly name?: string;
-} & Omit<InteractiveBaseProps, 'playbackRate'> &
+} & Omit<InteractiveBaseProps, 'playbackRate' | 'loopBehavior'> &
 	InteractiveCropProps &
 	InteractivePremountProps;
 

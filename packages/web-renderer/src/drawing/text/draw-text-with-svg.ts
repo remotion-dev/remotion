@@ -1,0 +1,496 @@
+import {resolveLengthPercentage} from '../background-image-rect';
+import {getWiderRectAndExpand} from '../clamp-rect-to-parent-bounds';
+import {getEmbeddedFontStyleForSvg} from '../embed-registered-fonts-in-svg';
+import {serializeSvg, xmlControls} from '../turn-svg-into-drawable';
+import {withScaffoldVisible} from '../with-scaffold-visible';
+import {parseTextShadow} from './parse-text-shadow';
+
+const svgNamespace = 'http://www.w3.org/2000/svg';
+
+const textProperties = [
+	'color',
+	'direction',
+	'font-family',
+	'font-feature-settings',
+	'font-kerning',
+	'font-optical-sizing',
+	'font-size',
+	'font-stretch',
+	'font-style',
+	'font-synthesis',
+	'font-variant',
+	'font-weight',
+	'font-variation-settings',
+	'hyphens',
+	'letter-spacing',
+	'line-break',
+	'line-height',
+	'overflow-wrap',
+	'paint-order',
+	'tab-size',
+	'text-align',
+	'text-align-last',
+	'text-combine-upright',
+	'text-decoration-color',
+	'text-decoration-line',
+	'text-decoration-skip-ink',
+	'text-decoration-style',
+	'text-decoration-thickness',
+	'text-indent',
+	'text-orientation',
+	'text-rendering',
+	'text-transform',
+	'text-shadow',
+	'text-underline-offset',
+	'text-underline-position',
+	'unicode-bidi',
+	'white-space',
+	'text-wrap-style',
+	'word-break',
+	'word-spacing',
+	'writing-mode',
+	'-webkit-text-fill-color',
+	'-webkit-text-stroke',
+] as const;
+
+const copyTypography = (target: HTMLElement, style: CSSStyleDeclaration) => {
+	for (const property of textProperties)
+		target.style.setProperty(property, style.getPropertyValue(property));
+};
+
+const copyText = (target: HTMLElement, text: string) => {
+	// XML cannot contain these controls, but a CSS escape can preserve
+	// their advance without putting an illegal code unit in the markup.
+	let start = 0;
+
+	for (const match of text.matchAll(xmlControls)) {
+		target.append(text.slice(start, match.index));
+		const run = target.ownerDocument.createElement('span');
+		run.className = 'xml-control';
+		run.style.setProperty(
+			'--control',
+			'"\\' + match[0].charCodeAt(0).toString(16) + '"',
+		);
+		target.append(run);
+		start = match.index + 1;
+	}
+
+	target.append(text.slice(start));
+};
+
+// Keep inline runs in one formatting context. Build new inert elements and
+// leave replaced content, positioned descendants and effects to the walker.
+const copyRuns = (
+	source: HTMLElement,
+	target: HTMLElement,
+	horizontal: boolean,
+): boolean => {
+	// Generated boxes can advance the text but are absent from childNodes.
+	if (
+		horizontal &&
+		(getComputedStyle(source, '::before').content !== 'none' ||
+			getComputedStyle(source, '::after').content !== 'none')
+	)
+		return false;
+	for (const child of source.childNodes) {
+		if (child instanceof Text) {
+			copyText(target, child.data);
+			continue;
+		}
+
+		if (child instanceof Comment) continue;
+		if (!(child instanceof Element)) return false;
+		const style = getComputedStyle(child);
+		if (style.display === 'none') continue;
+		if (
+			!(child instanceof HTMLElement) ||
+			!child.matches('br,span,strong,em,b,i,s,u,small,sub,sup,mark')
+		)
+			return false;
+		if (
+			style.display !== 'inline' ||
+			style.position !== 'static' ||
+			style.backgroundImage !== 'none' ||
+			style.filter !== 'none' ||
+			style.mixBlendMode !== 'normal' ||
+			style.maskImage !== 'none' ||
+			style.clipPath !== 'none' ||
+			style.boxShadow !== 'none'
+		)
+			return false;
+		const run = target.ownerDocument.createElement(
+			child.localName === 'br' ? 'br' : 'span',
+		);
+		copyTypography(run, style);
+		for (const property of [
+			'vertical-align',
+			'background-color',
+			'background-clip',
+			'border-top',
+			'border-right',
+			'border-bottom',
+			'border-left',
+			'border-radius',
+			'outline',
+			'outline-offset',
+			'margin',
+			'padding',
+			'opacity',
+			'visibility',
+		])
+			run.style.setProperty(property, style.getPropertyValue(property));
+		if (child.hasAttribute('lang')) run.lang = child.lang;
+		if (!copyRuns(child, run, horizontal)) return false;
+		target.append(run);
+	}
+
+	return true;
+};
+
+const getTextPadding = (style: CSSStyleDeclaration) => {
+	let bleed = 0;
+	for (const shadow of parseTextShadow(style.textShadow)) {
+		bleed = Math.max(
+			bleed,
+			Math.max(Math.abs(shadow.offsetX), Math.abs(shadow.offsetY)) +
+				2 * shadow.blurRadius,
+		);
+	}
+
+	const fontSize = parseFloat(style.fontSize);
+	const length = (value: string) =>
+		value.includes('(') || value.includes('%')
+			? Math.abs(resolveLengthPercentage({value, percentageBasis: fontSize}))
+			: Math.abs(parseFloat(value) || 0);
+	const decoration =
+		style.textDecorationLine === 'none'
+			? 0
+			: length(style.textUnderlineOffset) +
+				3 * length(style.textDecorationThickness);
+	return Math.ceil(
+		fontSize * 2 +
+			decoration +
+			bleed +
+			parseFloat(style.webkitTextStrokeWidth || '0'),
+	);
+};
+
+const images = new WeakMap<
+	HTMLElement,
+	{markup: string; fontStyleKey: string | null; image: HTMLImageElement}
+>();
+
+// Reuse the result for earlier siblings within this composition pass.
+// A new frame can change both float styles and sibling order.
+const hasFloatingSiblingBefore = (
+	node: Element,
+	precedingFloats: WeakMap<Element, boolean>,
+) => {
+	for (
+		let sibling = node.previousElementSibling;
+		sibling;
+		sibling = sibling.previousElementSibling
+	) {
+		if (getComputedStyle(sibling).float !== 'none') return true;
+		for (const descendant of sibling.querySelectorAll('*')) {
+			if (getComputedStyle(descendant).float !== 'none') return true;
+		}
+
+		const earlier = precedingFloats.get(sibling);
+		if (earlier !== undefined) return earlier;
+	}
+
+	return false;
+};
+
+// A preceding float can shorten just the first few lines of a block.
+// The isolated SVG has no such exclusion. Keep measuring the live text
+// until we reach a formatting context that isolates it from outer floats.
+const hasPrecedingFloat = (
+	block: HTMLElement,
+	root: Element,
+	precedingFloats: WeakMap<Element, boolean>,
+) => {
+	for (
+		let node: Element | null = block;
+		node && node !== root;
+		node = node.parentElement
+	) {
+		const style = getComputedStyle(node);
+		if (
+			style.display === 'flow-root' ||
+			style.display.startsWith('inline-') ||
+			style.position === 'absolute' ||
+			style.position === 'fixed' ||
+			style.float !== 'none'
+		)
+			break;
+		const parent = node.parentElement;
+		if (!parent) break;
+		if (
+			['flex', 'inline-flex', 'grid', 'inline-grid'].includes(
+				getComputedStyle(parent).display,
+			)
+		)
+			break;
+
+		const found =
+			precedingFloats.get(node) ??
+			hasFloatingSiblingBefore(node, precedingFloats);
+		precedingFloats.set(node, found);
+		if (found) return true;
+	}
+
+	return false;
+};
+
+function* decoratingAncestors(block: HTMLElement, style: CSSStyleDeclaration) {
+	let current = block;
+	let currentStyle = style;
+	while (current.parentElement) {
+		if (
+			['absolute', 'fixed'].includes(currentStyle.position) ||
+			currentStyle.float !== 'none' ||
+			['inline-block', 'inline-flex', 'inline-grid', 'inline-table'].includes(
+				currentStyle.display,
+			)
+		)
+			break;
+		current = current.parentElement;
+		currentStyle = getComputedStyle(current);
+		if (currentStyle.textDecorationLine !== 'none') yield currentStyle;
+	}
+}
+
+export const hasUnderlineGaps = (
+	block: HTMLElement,
+	style: CSSStyleDeclaration,
+) => {
+	if (style.textDecorationSkipInk === 'none') return false;
+	if (style.textDecorationLine.includes('underline')) return true;
+	for (const ancestor of decoratingAncestors(block, style)) {
+		if (ancestor.textDecorationLine.includes('underline')) return true;
+	}
+
+	return false;
+};
+
+// Canvas fillText lacks vertical shaping and glyph-aware underline gaps.
+// Use the browser's CSS layout
+// for the text alone, leaving the block background and transforms to the composer.
+export const drawTextWithSvg = async ({
+	precedingFloats,
+	rootElement,
+	block,
+	parentRect,
+	contextToDraw,
+}: {
+	block: HTMLElement;
+	precedingFloats: WeakMap<Element, boolean>;
+	rootElement: Element;
+	parentRect: DOMRect;
+	contextToDraw: OffscreenCanvasRenderingContext2D;
+}): Promise<boolean> => {
+	const style = getComputedStyle(block);
+	const horizontal = style.writingMode === 'horizontal-tb';
+	// A block fragmented by an ancestor's columns has several independent
+	// boxes. Laying it out at their union width would paint into the gutter.
+	if (
+		horizontal &&
+		(block.getClientRects().length !== 1 ||
+			hasPrecedingFloat(block, rootElement, precedingFloats))
+	)
+		return false;
+	const rect = block.getBoundingClientRect();
+	const range = block.ownerDocument.createRange();
+	range.selectNodeContents(block);
+	let bounds = range.getBoundingClientRect();
+	if (!bounds.width || !bounds.height) return false;
+	// Include glyph overhangs and shadows. Keep an integer image origin while
+	// preserving the fractional position of the text within it.
+	let pad = getTextPadding(style);
+	// A column rule spans the column box even when the glyphs only
+	// occupy a narrow strip around the center of a tall line.
+	if (
+		(style.columnCount !== 'auto' || style.columnWidth !== 'auto') &&
+		parseFloat(style.columnRuleWidth) > 0
+	) {
+		bounds = getWiderRectAndExpand({firstRect: bounds, secondRect: rect});
+		pad = Math.max(pad, Math.ceil(parseFloat(style.columnRuleWidth) / 2));
+	}
+
+	for (const run of block.querySelectorAll('*')) {
+		const runStyle = getComputedStyle(run);
+		if (runStyle.display === 'none') continue;
+		const outline =
+			parseFloat(runStyle.outlineWidth) + parseFloat(runStyle.outlineOffset);
+		pad = Math.max(pad, getTextPadding(runStyle), Math.ceil(outline));
+	}
+
+	const doc = block.ownerDocument;
+	const textBlock = doc.createElement('div');
+	const lang = block.closest('[lang]')?.getAttribute('lang');
+	if (lang !== null && lang !== undefined) textBlock.lang = lang;
+	copyTypography(textBlock, style);
+	textBlock.style.alignContent = style.alignContent;
+	// Direct text forms a single anonymous flex item. Let the browser place
+	// it along the writing mode's axes within the measured content box.
+	if (style.display === 'flex' || style.display === 'inline-flex') {
+		Object.assign(textBlock.style, {
+			display: 'flex',
+			flexDirection: style.flexDirection,
+			flexWrap: style.flexWrap,
+			justifyContent: style.justifyContent,
+			alignItems: style.alignItems,
+		});
+	}
+
+	if (
+		!withScaffoldVisible(block, () => {
+			textBlock.style.visibility = getComputedStyle(block).visibility;
+			return copyRuns(block, textBlock, horizontal);
+		})
+	)
+		return false;
+	for (const property of [
+		'overflow-x',
+		'overflow-y',
+		'overflow-clip-margin',
+		'text-overflow',
+		'column-count',
+		'column-width',
+		'column-gap',
+		'column-fill',
+		'column-rule',
+	])
+		textBlock.style.setProperty(property, style.getPropertyValue(property));
+	// Overflow clips at the padding edge. Preserve padding inside the
+	// measured box so wrapping and ellipsis still use the content width.
+	textBlock.style.boxSizing = 'border-box';
+	textBlock.style.padding = style.padding;
+	// Resolve percentage radii against the original border box. Transparent
+	// borders let the browser derive the inner curve without painting them twice.
+	const applyClipGeometry = (target: HTMLElement) => {
+		target.style.boxSizing = 'border-box';
+		target.style.borderStyle = 'solid';
+		target.style.borderColor = 'transparent';
+		target.style.borderWidth = style.borderWidth;
+		target.style.borderRadius = style.borderRadius;
+	};
+
+	applyClipGeometry(textBlock);
+	// Decorations propagate through in-flow blocks but are not inherited
+	// computed properties. Keep separate wrappers for separate decorating boxes.
+	let outer = textBlock;
+	for (const ancestor of decoratingAncestors(block, style)) {
+		pad = Math.max(pad, getTextPadding(ancestor));
+		const wrapper = doc.createElement('div');
+		copyTypography(wrapper, ancestor);
+		wrapper.append(outer);
+		outer = wrapper;
+	}
+
+	const left = Math.floor(bounds.left - parentRect.left) - pad;
+	const top = Math.floor(bounds.top - parentRect.top) - pad;
+	const width = Math.ceil(bounds.width) + 2 * pad + 1;
+	const height = Math.ceil(bounds.height) + 2 * pad + 1;
+	const svg = doc.createElementNS(svgNamespace, 'svg');
+	svg.setAttribute('width', String(width));
+	svg.setAttribute('height', String(height));
+	const carrier = doc.createElementNS(svgNamespace, 'foreignObject');
+	carrier.setAttribute('width', '100%');
+	carrier.setAttribute('height', '100%');
+	Object.assign(outer.style, {
+		position: 'absolute',
+		left: rect.left - parentRect.x - left + 'px',
+		top: rect.top - parentRect.y - top + 'px',
+		width: rect.width + 'px',
+		height: rect.height + 'px',
+	});
+	if (outer !== textBlock) {
+		textBlock.style.width = outer.style.width;
+		textBlock.style.height = outer.style.height;
+	}
+
+	if (textBlock.querySelector('.xml-control')) {
+		const sheet = doc.createElementNS(svgNamespace, 'style');
+		sheet.textContent = '.xml-control::before {content:var(--control)}';
+		svg.append(sheet);
+	}
+
+	// Scroll offsets are live DOM state and cannot be serialized. Move the
+	// content inside a stationary padding-box clip, including negative RTL offsets.
+	if (block.scrollLeft || block.scrollTop) {
+		const viewport = doc.createElement('div');
+		Object.assign(viewport.style, {
+			position: 'absolute',
+			overflow: 'hidden',
+			left: outer.style.left,
+			top: outer.style.top,
+			width: outer.style.width,
+			height: outer.style.height,
+		});
+		applyClipGeometry(viewport);
+		textBlock.style.overflow = 'visible';
+		outer.style.left =
+			-block.scrollLeft - parseFloat(style.borderLeftWidth) + 'px';
+		outer.style.top =
+			-block.scrollTop - parseFloat(style.borderTopWidth) + 'px';
+		viewport.append(outer);
+		outer = viewport;
+	}
+
+	carrier.appendChild(outer);
+	svg.appendChild(carrier);
+	// Horizontal text can still use fillText with a document-only FontFace.
+	// Avoid silently substituting another font in the isolated SVG.
+	let missingFont = false;
+	const fonts = withScaffoldVisible(block, () =>
+		getEmbeddedFontStyleForSvg(
+			svg,
+			[block],
+			horizontal
+				? () => {
+						missingFont = true;
+					}
+				: null,
+		),
+	);
+
+	if (horizontal && missingFont) return false;
+	const markup = serializeSvg(svg);
+	const fontStyleKey = fonts?.cacheKey ?? null;
+	const cached = images.get(block);
+	let image = cached?.image;
+	if (
+		!image ||
+		cached?.markup !== markup ||
+		cached.fontStyleKey !== fontStyleKey
+	) {
+		if (fonts) {
+			const sheet = doc.createElementNS(svgNamespace, 'style');
+			const css = await fonts.css;
+			if (horizontal && !css) return false;
+			sheet.textContent = css;
+			svg.prepend(sheet);
+		}
+
+		image = new Image();
+		// A blob URL with a foreignObject would taint the destination canvas.
+		// Slicing through an emoji can leave an isolated surrogate.
+		// Blob converts it to the same replacement character as native text.
+		const text = await new Blob([fonts ? serializeSvg(svg) : markup]).text();
+		image.src = 'data:image/svg+xml,' + encodeURIComponent(text);
+		try {
+			await image.decode();
+		} catch (error) {
+			if (horizontal) return false;
+			throw error;
+		}
+
+		images.set(block, {markup, fontStyleKey, image});
+	}
+
+	contextToDraw.drawImage(image, left, top);
+	return true;
+};

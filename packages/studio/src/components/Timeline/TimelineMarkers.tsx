@@ -1,4 +1,8 @@
-import {getEditorMarkers, type EditorMarker} from '@remotion/sdk';
+import {
+	EditorInternals,
+	getEditorMarkers,
+	type EditorMarker,
+} from '@remotion/sdk';
 import React, {
 	useCallback,
 	useContext,
@@ -63,6 +67,8 @@ import {TimelineWidthContext} from './TimelineWidthProvider';
 import {useDeleteTimelineItems} from './use-delete-timeline-items';
 import {TimelineRulerGestureContext} from './use-timeline-ruler-gesture';
 
+const {getParentClock, toCompositionDelta, toParentDelta} = EditorInternals;
+
 const FLAG_WIDTH = 15;
 const FLAG_HEIGHT = 15;
 const DRAG_THRESHOLD_PX = 3;
@@ -106,19 +112,12 @@ type MarkerFlag =
 	| {edge: 'start'; frame: number; endFrame: number}
 	| {edge: 'point' | 'end'; frame: number};
 
-const getMarkerEndFrame = (
-	frame: number,
-	duration: number,
-	playbackRate: number,
-) => frame + (duration - 1) / playbackRate;
-
 const getMarkerFlags = (
 	frame: number,
 	duration: number,
-	playbackRate: number,
+	end: number,
 	compositionDuration: number,
 ): MarkerFlag[] => {
-	const end = getMarkerEndFrame(frame, duration, playbackRate);
 	if (end < 0 || frame >= compositionDuration || compositionDuration === 0)
 		return [];
 	if (duration === 1) return [{edge: 'point', frame}];
@@ -322,23 +321,30 @@ const TimelineMarkerFlag = React.memo<{
 							return [];
 						}
 
-						const playbackRate = marker.track.keyframePlaybackRate;
-						const endFrame = getMarkerEndFrame(
-							marker.from,
-							marker.durationInFrames,
-							playbackRate,
-						);
+						const startClock = getParentClock(marker.track, marker.from);
+						const endClock = getParentClock(marker.track, marker.endFrame);
+						const clock = mode === 'end' ? endClock : startClock;
 						const minLocalDelta =
 							mode === 'end'
 								? 1 - marker.durationInFrames
-								: Math.min(0, Math.ceil(-marker.from * playbackRate));
+								: Math.min(
+										0,
+										Math.ceil(toParentDelta(startClock, -marker.from)),
+									);
+						// Both ends are exclusive. A parent that ends between two
+						// frames still shows its last integer frame.
+						const lastFrame =
+							Math.min(
+								durationInFrames,
+								Math.ceil(marker.track.parentVisibleEnd ?? Infinity),
+							) - 1;
 						const maxLocalDelta =
 							mode === 'start'
 								? marker.durationInFrames - 1
 								: Math.max(
 										0,
 										Math.floor(
-											(durationInFrames - 1 - endFrame) * playbackRate,
+											toParentDelta(endClock, lastFrame - marker.endFrame),
 										),
 									);
 
@@ -350,9 +356,9 @@ const TimelineMarkerFlag = React.memo<{
 									schema: sequence.controls.schema,
 									initialFrame: marker.track.localStart,
 									initialDuration: marker.durationInFrames,
-									minDelta: minLocalDelta / playbackRate,
-									maxDelta: maxLocalDelta / playbackRate,
-									playbackRate,
+									minDelta: toCompositionDelta(clock, minLocalDelta),
+									maxDelta: toCompositionDelta(clock, maxLocalDelta),
+									clock,
 								},
 							] as const,
 						];
@@ -363,7 +369,9 @@ const TimelineMarkerFlag = React.memo<{
 				const maxDelta = Math.min(...targets.map((target) => target.maxDelta));
 				const getChanges = (deltaFrames: number, includeUnchanged: boolean) =>
 					targets.flatMap((target) => {
-						const localDelta = Math.round(deltaFrames * target.playbackRate);
+						const localDelta = Math.round(
+							toParentDelta(target.clock, deltaFrames),
+						);
 						if (localDelta === 0 && !includeUnchanged) return [];
 
 						const changes = [];
@@ -817,7 +825,7 @@ export const TimelineMarkers: React.FC<{
 				const flags = getMarkerFlags(
 					marker.from,
 					marker.durationInFrames,
-					marker.track.keyframePlaybackRate,
+					marker.endFrame,
 					durationInFrames,
 				);
 				return flags.length ? [{marker, flags}] : [];
@@ -914,7 +922,7 @@ export const TimelineMarkers: React.FC<{
 					getMarkerFlags(
 						range.from,
 						range.durationInFrames,
-						1,
+						range.from + range.durationInFrames - 1,
 						durationInFrames,
 					).map((markerFlag) => (
 						<div

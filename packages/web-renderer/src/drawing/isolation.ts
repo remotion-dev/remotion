@@ -231,3 +231,16 @@ export const getElementsNeedingIsolation = ({
 
 	return isolatedElements;
 };
+
+export const hasPreserve3dParent = (element: Element) => {
+	for (
+		let parent = element.parentElement;
+		parent;
+		parent = parent.parentElement
+	) {
+		const style = getComputedStyle(parent);
+		if (style.display !== 'contents') return preserves3d(parent, style);
+	}
+
+	return false;
+};

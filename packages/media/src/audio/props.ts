@@ -7,6 +7,7 @@ import type {
 } from 'remotion';
 import type {MediaOnError} from '../on-error';
 import type {MediaRequestInit} from '../request-init';
+import type {ToneFrequency} from '../validate-tone-frequency';
 
 export type FallbackHtml5AudioProps = {
 	crossOrigin?: '' | 'anonymous' | 'use-credentials' | undefined;
@@ -26,7 +27,6 @@ export type AudioProps = {
 	trimAfter?: number;
 	volume?: VolumeProp;
 	loopVolumeCurveBehavior?: LoopVolumeCurveBehavior;
-	playbackRate?: number;
 	/** Keep the original pitch when changing playback speed. Default: false. */
 	preservePitch?: boolean;
 	muted?: boolean;
@@ -37,7 +37,7 @@ export type AudioProps = {
 	_remotionInternalNativeLoopPassed?: boolean;
 	fallbackHtml5AudioProps?: FallbackHtml5AudioProps;
 	disallowFallbackToHtml5Audio?: boolean;
-	toneFrequency?: number;
+	toneFrequency?: ToneFrequency;
 	delayRenderRetries?: number;
 	delayRenderTimeoutInMilliseconds?: number;
 	onError?: MediaOnError;

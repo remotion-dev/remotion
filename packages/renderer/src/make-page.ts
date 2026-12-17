@@ -16,6 +16,7 @@ import {setPropsAndEnv} from './set-props-and-env';
 export const makePage = async ({
 	context,
 	initialFrame,
+	frameRange,
 	attempt,
 	videoEnabled,
 	browserReplacer,
@@ -43,6 +44,7 @@ export const makePage = async ({
 }: {
 	context: SourceMapGetter;
 	initialFrame: number;
+	frameRange: _InternalTypes['BundleCompositionState']['frameRange'];
 	attempt: number;
 	videoEnabled: boolean;
 	browserReplacer: BrowserReplacer;
@@ -117,9 +119,11 @@ export const makePage = async ({
 			defaultPixelFormat: PixelFormat | null,
 			defaultProResProfile: _InternalTypes['ProResProfile'] | null,
 			defaultSampleRate: number | null,
+			range: _InternalTypes['BundleCompositionState']['frameRange'],
 		) => {
 			window.remotion_setBundleMode({
 				type: 'composition',
+				frameRange: range,
 				compositionName: id,
 				serializedResolvedPropsWithSchema: props,
 				compositionDurationInFrames: durationInFrames,
@@ -147,6 +151,7 @@ export const makePage = async ({
 			composition.defaultPixelFormat,
 			composition.defaultProResProfile,
 			composition.defaultSampleRate,
+			frameRange,
 		],
 		frame: null,
 		page,

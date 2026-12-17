@@ -191,8 +191,8 @@ export const useClampSequenceTimingValue = () => {
 					? [limits.minimumFrom, limits.maximumFrom]
 					: fieldKey === 'durationInFrames'
 						? [
-								limits.minimumDuration * limits.playbackRate,
-								limits.maximumDuration * limits.playbackRate,
+								limits.sourceDuration(limits.minimumDuration),
+								limits.sourceDuration(limits.maximumDuration),
 							]
 						: fieldKey === 'trimBefore'
 							? [limits.minimumTrimBefore, limits.maximumTrimBefore]

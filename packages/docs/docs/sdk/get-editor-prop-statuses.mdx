@@ -33,6 +33,7 @@ export const getOpacityKeyframes = (project: CodemodProject, track: EditorLayer)
       keys: ['style.opacity'],
     }).props,
     videoConfig: controls.videoConfigValues,
+    includeCallbackKeyframes: true,
   });
 
   return getEditorKeyframes({track, propStatus: propStatuses['style.opacity']});
@@ -55,6 +56,14 @@ The `width`, `height`, `fps` and `durationInFrames` that the element receives fr
 
 Pass `null` if the video config is not known. Props that depend on it are then `'computed'`.
 
+### includeCallbackKeyframes
+
+Whether to report keyframes inside a callback, such as `volume={(f) => interpolate(f, [0, 30], [0, 1])}`, as `'keyframed'`. If `false`, such a prop is `'computed'`.
+
+Pass `true` to show or edit keyframes. The frames of these keyframes are values of `f`. The keyframe functions can only place them on the timeline if `track` is the full `EditorLayer` from [`controller.layers`](/docs/sdk/create-editor-controller#layers), not an object with only `keyframeDisplayOffset` and `keyframePlaybackRate`.
+
+Pass `false` if no `EditorLayer` is available or if the code only handles keyframes that follow [`useCurrentFrame()`](/docs/use-current-frame).
+
 ## Return value
 
 A record with the same keys as `props`. Each value is a `CanUpdateSequencePropStatus`, which can be imported from `remotion`:
@@ -63,11 +72,11 @@ A record with the same keys as `props`. Each value is a `CanUpdateSequencePropSt
 - `'keyframed'` with a number as the `frame` of each keyframe.
 - `'computed'` if the prop cannot be edited.
 
-A prop that `getNodeProps()` reports as `'static'` or `'keyframed'` becomes `'computed'` if the SDK cannot place it on the timeline, for example in these cases:
+A prop that `getNodeProps()` reports as `'static'` or `'keyframed'` becomes `'computed'` in these cases, among others:
 
 - An expression does not evaluate to a finite number.
 - The evaluated keyframes are not in ascending order.
-- The keyframes are inside a callback, such as `volume={(f) => interpolate(f, [0, 30], [0, 1])}`.
+- The keyframes are inside a callback and [`includeCallbackKeyframes`](#includecallbackkeyframes) is `false`.
 
 ## Compatibility
 

@@ -12,8 +12,14 @@ export const shortcutGroups: ShortcutGroup[] = [
       { keys: ["Space"], description: "Play / pause" },
       { keys: ["K"], description: "Pause" },
       { keys: ["L"], description: "Play, press again to speed up" },
-      { keys: ["←", "→"], description: "Previous / next frame" },
-      { keys: ["⇧ ←", "⇧ →"], description: "Jump 1 second" },
+      {
+        keys: ["←", "→"],
+        description: "Previous / next frame, if no layer is selected",
+      },
+      {
+        keys: ["⇧ ←", "⇧ →"],
+        description: "Jump 1 second, if no layer is selected",
+      },
       { keys: ["A", "Home"], description: "Jump to start" },
       { keys: ["E", "End"], description: "Jump to end" },
       { keys: ["↵"], description: "Pause and return to start" },
@@ -42,6 +48,11 @@ export const shortcutGroups: ShortcutGroup[] = [
   {
     title: "Canvas",
     shortcuts: [
+      {
+        keys: ["←", "→", "↑", "↓"],
+        description: "Move selected layers by 1 pixel",
+      },
+      { keys: ["⇧ ←→↑↓"], description: "Move selected layers by 10 pixels" },
       { keys: ["+", "−"], description: "Zoom in / out" },
       { keys: ["0"], description: "Fit to screen" },
       { keys: ["⇧ O"], description: "Toggle outlines (select vs. interact)" },
@@ -124,7 +135,10 @@ const letterKeys = new Set([
  * the editor could answer, so it decides with this list. Keep it in sync
  * with `useEditorShortcuts()`.
  */
-export const isEditorShortcut = (event: PreviewKeyEvent): boolean => {
+export const isEditorShortcut = (
+  event: PreviewKeyEvent,
+  selectionUsesArrowKeys: () => boolean,
+): boolean => {
   const mod = event.metaKey || event.ctrlKey;
   const lower = event.key.toLowerCase();
   if (mod && lower === "s") {
@@ -139,8 +153,13 @@ export const isEditorShortcut = (event: PreviewKeyEvent): boolean => {
     return modifierKeys.has(lower) && !(lower === "y" && event.shiftKey);
   }
 
+  if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+    // Otherwise they scroll a preview that is zoomed in.
+    return event.altKey || selectionUsesArrowKeys();
+  }
+
   if (event.altKey) {
-    return event.key === "ArrowUp" || event.key === "ArrowDown";
+    return false;
   }
 
   if (plainKeys.has(event.key)) {

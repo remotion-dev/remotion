@@ -55,9 +55,19 @@ Whether the animation should loop or not. Default: `false`.
 
 ### `playbackRate?`
 
-_number_
+_number | ((frame: number) => number)_
 
 The speed of the animation. A higher number is faster. Default: `1`.
+
+Pass a callback to [change playback speed over time](/docs/speed-ramps).
+
+### `loopBehavior?`<AvailableFrom v="4.0.551" />
+
+Only applies when [`loop`](#loop) is enabled and [`playbackRate`](#playbackrate) is a callback.
+The animation repeats in both modes. The difference is which frame the callback receives.
+
+- `"repeat"` (default) resets the frame to 0 at the start of each loop.
+- `"extend"` keeps the frame increasing across loops.
 
 ### `style?`
 

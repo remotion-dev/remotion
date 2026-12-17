@@ -1,3 +1,4 @@
+import {createsStackingContext} from './drawing/isolation';
 import {prepareFittedCanvases} from './drawing/prepare-fitted-canvases';
 type Canvas2DWithDrawElement = CanvasRenderingContext2D & {
 	drawElementImage: (
@@ -40,10 +41,11 @@ export type HtmlInCanvasContext = {
 	ctx: Canvas2DWithDrawElement;
 	wasDrawable: boolean;
 	paintTimedOut: boolean;
+	beginDomComposition: (() => Disposable) | null;
 };
 
 /**
- * Sets up a persistent drawable canvas that wraps the scaffold div.
+ * Sets up a persistent drawable canvas for native frames.
  * Must be called once before rendering begins; the canvas stays in the DOM for the
  * lifetime of the render.
  */
@@ -102,7 +104,13 @@ export const setupHtmlInCanvas = ({
 	layoutCanvas.appendChild(div);
 	wrapper.appendChild(layoutCanvas);
 
-	return {layoutCanvas, ctx: maybeCtx, wasDrawable, paintTimedOut: false};
+	return {
+		layoutCanvas,
+		ctx: maybeCtx,
+		wasDrawable,
+		paintTimedOut: false,
+		beginDomComposition: null,
+	};
 };
 
 const waitForPaint = (
@@ -169,6 +177,62 @@ const waitForPaint = (
 	});
 };
 
+// Chrome rasterizes an opaque stage with positioned content into the
+// enclosing device pixels. A single solid-color layer keeps fractional
+// coverage instead, so leave it and translucent stages alone.
+const getStageColor = (root: HTMLElement) => {
+	const stage = root.firstElementChild;
+	if (
+		!(stage instanceof HTMLDivElement) ||
+		stage.querySelector('canvas, video') ||
+		root.childElementCount !== 1 ||
+		!stage.childElementCount
+	)
+		return null;
+	const style = getComputedStyle(stage);
+	if (
+		!style.backgroundColor.startsWith('rgb(') ||
+		style.backgroundImage !== 'none' ||
+		style.visibility !== 'visible' ||
+		style.borderRadius !== '0px' ||
+		style.backgroundClip !== 'border-box' ||
+		style.clip !== 'auto' ||
+		createsStackingContext(stage)
+	)
+		return null;
+	const rect = stage.getBoundingClientRect();
+	if (
+		rect.left !== 0 ||
+		rect.top !== 0 ||
+		rect.width !== root.offsetWidth ||
+		rect.height !== root.offsetHeight
+	)
+		return null;
+	for (const child of stage.children) {
+		const overlay = getComputedStyle(child);
+		if (
+			!(child instanceof HTMLDivElement) ||
+			overlay.position !== 'absolute' ||
+			overlay.visibility !== 'visible' ||
+			!overlay.backgroundColor.startsWith('rgb(') ||
+			createsStackingContext(child)
+		)
+			continue;
+		const box = child.getBoundingClientRect();
+		if (
+			box.width &&
+			box.height &&
+			box.left >= 0 &&
+			box.top >= 0 &&
+			box.right <= rect.right &&
+			box.bottom <= rect.bottom
+		)
+			return style.backgroundColor;
+	}
+
+	return null;
+};
+
 /**
  * Triggers a fresh paint record via requestPaint(), waits for the paint event,
  * then captures the element into an OffscreenCanvas using drawElementImage.
@@ -197,21 +261,22 @@ export const drawWithHtmlInCanvas = async ({
 }): Promise<OffscreenCanvasRenderingContext2D> => {
 	const {ctx, layoutCanvas} = htmlInCanvasContext;
 
-	if (
-		layoutCanvas.width !== scaledWidth ||
-		layoutCanvas.height !== scaledHeight
-	) {
-		layoutCanvas.width = scaledWidth;
-		layoutCanvas.height = scaledHeight;
+	// Round the backing store only. Stretching the paint record to the
+	// next whole pixel shifts edges throughout an odd-sized composition.
+	const width = Math.ceil(scaledWidth);
+	const height = Math.ceil(scaledHeight);
+	if (layoutCanvas.width !== width || layoutCanvas.height !== height) {
+		layoutCanvas.width = width;
+		layoutCanvas.height = height;
 	}
 
-	using _canvases =
-		!signal?.aborted &&
-		/Chrom(?:e|ium)\/15[89]\./.test(
-			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-		)
-			? prepareFittedCanvases(element, scale ?? 1)
-			: null;
+	// Chrome 158/159 also need position corrections for authored canvases.
+	const legacyFit = /Chrom(?:e|ium)\/15[89]\./.test(
+		element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+	);
+	using _canvases = signal?.aborted
+		? null
+		: prepareFittedCanvases(element, scale ?? 1, legacyFit ? 'all' : 'video');
 	await waitForPaint(
 		htmlInCanvasContext,
 		signal,
@@ -219,16 +284,25 @@ export const drawWithHtmlInCanvas = async ({
 	);
 
 	ctx.reset();
+	if (width !== scaledWidth || height !== scaledHeight) {
+		const color = getStageColor(element);
+		if (color) {
+			ctx.fillStyle = color;
+			if (width !== scaledWidth) ctx.fillRect(width - 1, 0, 1, height);
+			if (height !== scaledHeight) ctx.fillRect(0, height - 1, width, 1);
+		}
+	}
+
 	ctx.drawElementImage(element, 0, 0, scaledWidth, scaledHeight);
 
-	const offscreen = new OffscreenCanvas(scaledWidth, scaledHeight);
+	const offscreen = new OffscreenCanvas(width, height);
 	const offCtx = offscreen.getContext('2d', {alpha: transparent});
 	if (!offCtx) {
 		throw new Error('Could not get offscreen context');
 	}
 
 	if (!transparent) {
-		offCtx.fillRect(0, 0, scaledWidth, scaledHeight);
+		offCtx.fillRect(0, 0, width, height);
 	}
 
 	offCtx.drawImage(layoutCanvas, 0, 0);
@@ -245,11 +319,10 @@ export const teardownHtmlInCanvas = ({
 	div: HTMLDivElement;
 }) => {
 	const {layoutCanvas, wasDrawable} = htmlInCanvasContext;
-	layoutCanvas.removeChild(div);
+	wrapper.appendChild(div);
 	layoutCanvas.width = 0;
 	layoutCanvas.height = 0;
 	wrapper.removeChild(layoutCanvas);
-	wrapper.appendChild(div);
 	if (!wasDrawable) {
 		div.removeAttribute('drawable');
 	}

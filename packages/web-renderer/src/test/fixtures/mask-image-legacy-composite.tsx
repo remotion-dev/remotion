@@ -21,6 +21,8 @@ export const legacyMaskComposites = (
 			style={{
 				backgroundColor: 'red',
 				maskImage: `url("${rasterMask}"), url("${rasterMask}")`,
+				// Offset the second layer so intersection and union differ.
+				maskPosition: '0px 0px, 4px 0px',
 				WebkitMaskComposite: composite,
 			}}
 		/>

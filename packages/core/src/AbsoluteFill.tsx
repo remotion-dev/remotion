@@ -66,6 +66,7 @@ const AbsoluteFillWithTiming: React.FC<
 	trimBefore,
 	playbackRate,
 	loop,
+	loopBehavior,
 	freeze,
 	durationInFrames,
 	hidden,
@@ -110,6 +111,7 @@ const AbsoluteFillWithTiming: React.FC<
 				trimBefore={trimBefore}
 				playbackRate={playbackRate}
 				loop={loop}
+				loopBehavior={loopBehavior}
 				freeze={freeze}
 				durationInFrames={durationInFrames}
 				hidden={hidden}
@@ -151,6 +153,7 @@ const AbsoluteFillInner = forwardRef<HTMLDivElement, AbsoluteFillInnerProps>(
 			trimBefore,
 			playbackRate,
 			loop,
+			loopBehavior,
 			freeze,
 			durationInFrames,
 			hidden,

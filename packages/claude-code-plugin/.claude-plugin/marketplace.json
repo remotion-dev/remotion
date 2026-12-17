@@ -14,14 +14,14 @@
 				"source": "github",
 				"repo": "remotion-dev/claude-code-plugin"
 			},
-			"description": "Create programmatic videos with Remotion and React",
+			"description": "Make videos programmatically. Edit footage, add captions and motion graphics and export in various formats.",
 			"author": {
 				"name": "Remotion",
 				"email": "hi@remotion.dev"
 			},
 			"homepage": "https://www.remotion.dev/docs/agents/claude-code-plugin",
 			"repository": "https://github.com/remotion-dev/claude-code-plugin",
-			"license": "MIT",
+			"license": "Remotion License",
 			"keywords": ["remotion", "video", "react", "animation"],
 			"category": "Design",
 			"tags": ["video", "motion-graphics", "react", "animation"]

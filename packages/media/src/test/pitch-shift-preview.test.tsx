@@ -283,3 +283,207 @@ test('Audio and Video independently control authored and viewing-speed pitch', a
 		URL.revokeObjectURL(src);
 	}
 });
+
+const getScheduledAudio = async (
+	composition: React.FC<{src: string}>,
+	minimumSamples: number,
+) => {
+	const sampleRate = 48000;
+	const src = makeSineWaveUrl({
+		frequency: 440,
+		sampleRate,
+		durationInSeconds: 1,
+	});
+	const nodes: AudioBufferSourceNode[] = [];
+	const original = AudioContext.prototype.createBufferSource;
+	const spy = vi
+		.spyOn(AudioContext.prototype, 'createBufferSource')
+		.mockImplementation(function (this: AudioContext) {
+			const node = original.call(this);
+			nodes.push(node);
+			return node;
+		});
+	const container = document.createElement('div');
+	document.body.appendChild(container);
+	const root = createRoot(container);
+	try {
+		root.render(
+			<Player
+				acknowledgeRemotionLicense
+				component={composition}
+				inputProps={{src}}
+				compositionHeight={100}
+				compositionWidth={100}
+				durationInFrames={30}
+				fps={30}
+				sampleRate={sampleRate}
+			/>,
+		);
+		await waitFor(
+			() =>
+				nodes.reduce((total, node) => total + (node.buffer?.length ?? 0), 0) >=
+				minimumSamples,
+		);
+		const samples = new Float32Array(
+			nodes.reduce((total, node) => total + (node.buffer?.length ?? 0), 0),
+		);
+		let offset = 0;
+		for (const node of nodes) {
+			if (!node.buffer) continue;
+			expect(node.playbackRate.value).toBe(1);
+			samples.set(node.buffer.getChannelData(0), offset);
+			offset += node.buffer.length;
+		}
+
+		return {samples, sampleRate};
+	} finally {
+		root.unmount();
+		container.remove();
+		spy.mockRestore();
+		URL.revokeObjectURL(src);
+	}
+};
+
+test('prepares the upcoming speed and pitch changes before the Player advances', async () => {
+	const {samples, sampleRate} = await getScheduledAudio(
+		({src}) => (
+			<Sequence playbackRate={(frame) => (frame < 5 ? 1 : 2)}>
+				<Audio
+					src={src}
+					loop
+					playbackRate={(frame) => (frame < 5 ? 2 : 0.25)}
+					toneFrequency={(frame) => (frame < 5 ? 1 : 1.5)}
+				/>
+			</Sequence>
+		),
+		16000,
+	);
+	for (const [start, hz] of [
+		[0.04, 880],
+		[0.22, 330],
+	]) {
+		const audio = samples.subarray(
+			start * sampleRate,
+			(start + 0.1) * sampleRate,
+		);
+		expect(Math.abs(estimateFrequency({audio, sampleRate}) - hz)).toBeLessThan(
+			15,
+		);
+	}
+});
+
+test.each([
+	{
+		playbackRate: (frame: number) => (frame < 1 ? 1 : 2),
+		before: 880,
+		after: 440,
+	},
+	{playbackRate: 1.6, before: 704, after: 704},
+])(
+	'prebuffers the start of the next pass when a $before Hz tone loops between video frames',
+	async ({playbackRate, before, after}) => {
+		const {samples, sampleRate} = await getScheduledAudio(
+			({src}) => (
+				<Sequence loop durationInFrames={4} playbackRate={playbackRate}>
+					<Audio src={src} />
+				</Sequence>
+			),
+			4800,
+		);
+		// The third frame crosses the reset at sample 4000. The rest of
+		// the frame should play from the start of the source again.
+		expect(samples.length).toBe(4800);
+		expect(samples[4000]).toBeCloseTo(samples[0], 4);
+		for (const [start, hz] of [
+			[3200, before],
+			[4000, after],
+		]) {
+			const audio = samples.subarray(start, start + 800);
+			expect(
+				Math.abs(estimateFrequency({audio, sampleRate}) - hz),
+			).toBeLessThan(65);
+		}
+	},
+);
+
+test('preservePitch cancels the speed in effect across fractional loop resets', async () => {
+	const speed = (frame: number) => 1 + frame / 4;
+	const count = 16000;
+	// The five source frames end between local frames 3 and 4. Pitch can
+	// receive a fractional frame, while speed holds for the whole interval.
+	const render = (preservePitch: boolean) =>
+		getScheduledAudio(
+			({src}) => (
+				<Sequence playbackRate={2}>
+					<Audio
+						src={src}
+						loop
+						trimAfter={5}
+						playbackRate={speed}
+						preservePitch={preservePitch}
+						toneFrequency={
+							preservePitch ? 1 : (f) => 1 / (2 * speed(Math.floor(f)))
+						}
+					/>
+				</Sequence>
+			),
+			count,
+		);
+	const preserved = await render(true);
+	const reciprocal = await render(false);
+	const audio = preserved.samples.subarray(0, count);
+	expect(audio.some((sample) => Math.abs(sample) > 0.2)).toBe(true);
+	expect(audio.findIndex((sample, i) => sample !== reciprocal.samples[i])).toBe(
+		-1,
+	);
+});
+
+test('a looping Audio resets its speed inside a queued frame and continues decoding', async () => {
+	const {samples, sampleRate} = await getScheduledAudio(
+		({src}) => (
+			<Audio
+				src={src}
+				loop
+				trimAfter={4}
+				playbackRate={(frame) => (frame < 1 ? 1 : 2)}
+			/>
+		),
+		8000,
+	);
+	for (const [start, hz] of [
+		[3200, 880],
+		[4000, 440],
+		[5600, 880],
+	]) {
+		const audio = samples.subarray(start, start + 800);
+		expect(Math.abs(estimateFrequency({audio, sampleRate}) - hz)).toBeLessThan(
+			65,
+		);
+	}
+});
+
+test('a clipped loop restarts its speed callback on the first visible reset', async () => {
+	const {samples, sampleRate} = await getScheduledAudio(
+		({src}) => (
+			<Audio
+				src={src}
+				from={-44}
+				loop
+				trimAfter={9}
+				playbackRate={(frame) => (frame < 1 ? 1.4 : 2)}
+			/>
+		),
+		4800,
+	);
+	// At frame 1 the source has advanced 45 × 1.4 = 63 frames, exactly
+	// seven passes. The first frame of the new pass still plays at 1.4×.
+	for (const [start, hz] of [
+		[1600, 616],
+		[3200, 880],
+	]) {
+		const audio = samples.subarray(start, start + 1600);
+		expect(Math.abs(estimateFrequency({audio, sampleRate}) - hz)).toBeLessThan(
+			35,
+		);
+	}
+});

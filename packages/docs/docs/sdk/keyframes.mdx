@@ -44,6 +44,7 @@ export const getKeyframedProps = (project: CodemodProject, track: EditorLayer): 
       keys: Object.keys(schema),
     }).props,
     videoConfig: videoConfigValues,
+    includeCallbackKeyframes: true,
   });
 
   return Object.entries(propStatuses).flatMap(([key, propStatus]) => {
@@ -51,6 +52,8 @@ export const getKeyframedProps = (project: CodemodProject, track: EditorLayer): 
   });
 };
 ```
+
+[`includeCallbackKeyframes`](/docs/sdk/get-editor-prop-statuses#includecallbackkeyframes) also returns keyframes inside a callback, such as `volume={(f) => interpolate(f, [0, 30], [0, 1])}`. The following steps pass the full `track` to the SDK, which it needs to place them on the timeline.
 
 ## Step 2: Write changes to the source
 
@@ -94,7 +97,7 @@ export const commitKeyframeChanges = async (changes: readonly EditorKeyframeChan
 
 ## Step 3: Show and drag the keyframes
 
-[`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes) returns the keyframes of a prop in composition frames. They line up with the playhead even if the sequence starts later or has a `playbackRate`.
+[`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes) returns the keyframes of a prop in composition frames. They line up with the playhead even if the sequence starts later or has a `playbackRate`. If a callback restarts with each loop of a media element, its keyframes are returned once per loop. Moving one of them moves the keyframe in every loop.
 
 [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag) moves them with the pointer:
 

@@ -110,6 +110,7 @@ export const getKeyframedProps = ({
         }).props,
         videoConfig:
           layer.track.sequence.controls?.videoConfigValues ?? videoConfig,
+        includeCallbackKeyframes: true,
       });
     } catch {
       return [];

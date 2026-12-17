@@ -1,14 +1,13 @@
-import type {TimelineLoopDisplay} from '@remotion/sdk';
+import type {TimelineLoopDisplay, EditorLayer} from '@remotion/sdk';
 import {renderAnimatedImageFrameStrip} from '@remotion/timeline-utils';
 import React, {useLayoutEffect, useRef} from 'react';
-import type {TSequence} from 'remotion';
 import {Internals} from 'remotion';
 import {alignCanvasToDevicePixels} from '../../helpers/align-canvas-to-device-pixels';
 import {getStudioPixelRatio} from '../../helpers/studio-pixel-ratio';
 import {getTimelineLayerHeight} from '../../helpers/timeline-layout';
 
 export const TimelineAnimatedImageInfo: React.FC<{
-	readonly sequence: Extract<TSequence, {type: 'image'}>;
+	readonly sequence: Extract<EditorLayer['sequence'], {type: 'image'}>;
 	readonly sequenceFrameOffset: number;
 	readonly displayOffsetInFrames: number;
 	readonly displayDurationInFrames: number;
@@ -25,7 +24,8 @@ export const TimelineAnimatedImageInfo: React.FC<{
 	fps,
 }) => {
 	const ref = useRef<HTMLCanvasElement>(null);
-	const {src, animated, frozenFrame, sequencePlaybackRate} = sequence;
+	const {src, animated, frozenFrame, sequencePlaybackRate, timelineClock} =
+		sequence;
 	const loopDuration = loopDisplay?.durationInFrames ?? null;
 	const loopMediaOffset = loopDisplay?.mediaOffsetInFrames ?? 0;
 	const loopPhaseOffset = loopDisplay?.phaseOffsetInFrames ?? 0;
@@ -62,6 +62,7 @@ export const TimelineAnimatedImageInfo: React.FC<{
 				}
 
 				const displayFrame = time * fps;
+				if (timelineClock) return timelineClock.sourceAt(displayFrame) / fps;
 				if (loopDuration !== null) {
 					return (
 						(sequenceFrameOffset -
@@ -96,6 +97,7 @@ export const TimelineAnimatedImageInfo: React.FC<{
 		loopMediaOffset,
 		loopPhaseOffset,
 		sequenceFrameOffset,
+		timelineClock,
 		sequencePlaybackRate,
 		src,
 		visualizationWidth,

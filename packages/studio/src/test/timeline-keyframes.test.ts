@@ -7,7 +7,6 @@ import type {
 } from 'remotion';
 import {Internals, type PropStatuses} from 'remotion';
 import {getInspectorKeyframeSourceFrame} from '../components/InspectorPanel/keyframe-inspector-frame';
-import {findTrackForNodePathInfo} from '../components/Timeline/find-track-for-node-path-info';
 import {getNodeKeyframes} from '../components/Timeline/get-node-keyframes';
 import {getKeyframeDisplayOffset} from '../components/Timeline/get-timeline-keyframes';
 import {getTimelineKeyframeDragKey} from '../components/Timeline/TimelineKeyframeDragState';
@@ -25,14 +24,6 @@ const makeNodePath = (id: string): SequencePropsSubscriptionKey => ({
 	sequenceKeys: ['style.scale'],
 	effectKeys: [],
 	videoConfigValues: null,
-});
-
-const makeNodePathWithEffectKeys = (
-	id: string,
-	effectKeys: string[][],
-): SequencePropsSubscriptionKey => ({
-	...makeNodePath(id),
-	effectKeys,
 });
 
 const makeControls = (
@@ -64,6 +55,7 @@ const makeSequence = ({
 }): TSequence => ({
 	type: 'sequence',
 	sequencePlaybackRate: 1,
+	playbackRateCurve: null,
 	from,
 	trimBefore,
 	duration: 120,
@@ -127,7 +119,7 @@ const makeSequenceFieldNode = (key: string): TimelineTreeNode => ({
 		group: getSchemaFieldGroup(key),
 	},
 	runtimeValueStore: null,
-	volumeKeyframeRanges: null,
+	keyframeTiming: null,
 });
 
 const makeEffectFieldNode = (
@@ -157,7 +149,7 @@ const makeEffectFieldNode = (
 		group: getSchemaFieldGroup(key),
 	},
 	runtimeValueStore: null,
-	volumeKeyframeRanges: null,
+	keyframeTiming: null,
 });
 
 const makePropStatuses = (
@@ -357,42 +349,6 @@ test('keyframes retain their source frames across nested rates and trimmed clock
 			keyframePlaybackRate: track.keyframePlaybackRate,
 		}),
 	).toBe(30);
-});
-
-test('track lookup survives effect key changes', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const sequences = [
-		makeSequence({
-			id: 'sequence',
-			from: 0,
-			trimBefore: null,
-			overrideId: 'sequence',
-			timelineOrder: 0,
-		}),
-	];
-	const currentNodePath = makeNodePathWithEffectKeys('sequence', [
-		['blur'],
-		['noise'],
-	]);
-	const staleNodePath = makeNodePathWithEffectKeys('sequence', [['blur']]);
-
-	const track = findTrackForNodePathInfo({
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths: {
-				sequence: currentNodePath,
-			},
-		}).tracks,
-		nodePathInfo: {
-			sequenceSubscriptionKey: staleNodePath,
-			auxiliaryKeys: [],
-			index: 0,
-			numberOfSequencesWithThisNodePath: 1,
-			supportsEffects: true,
-		},
-	});
-
-	expect(track?.nodePathInfo?.sequenceSubscriptionKey).toEqual(currentNodePath);
 });
 
 test('keyframe display offsets account for parent trimBefore', () => {

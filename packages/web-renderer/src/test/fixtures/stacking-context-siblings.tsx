@@ -310,6 +310,33 @@ const MixedLayers = () => {
 			'<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110"><path fill="#176bdd" d="M0 0h110v110H0z"/><circle cx="55" cy="55" r="42" fill="#83dbef"/></svg>',
 		);
 	const scenes = {
+		staticParent: (
+			<div style={{display: ['block', 'flex', 'grid', 'inline-flex'][frame]}}>
+				<div
+					style={{
+						...caption,
+						font: 'bold 18px/45px Arial',
+						textAlign: 'center',
+						willChange: frame === 3 ? 'opacity' : 'auto',
+					}}
+				>
+					{frame === 1 ? (
+						<span>
+							<strong>Title</strong>
+						</span>
+					) : (
+						'Title'
+					)}
+				</div>
+				{frame === 2 ? (
+					<div>
+						<Img style={layer} src={image} />
+					</div>
+				) : (
+					<Img style={layer} src={image} />
+				)}
+			</div>
+		),
 		hinted: (
 			<>
 				<div

@@ -128,12 +128,14 @@ Basic `box-shadow` are <a style={{color: 'green'}}>supported</a>.
 
 `mask-image` with linear, radial and conic gradients, including their `repeating-` variants, is <a style={{color: 'green'}}>supported</a>. Gradient masks support `mask-size`, `mask-position`, `mask-repeat` and multiple layers.
 
-`mask-image` with raster `url()` sources (same-origin, `data:` or `blob:`) is <a style={{color: 'green'}}>supported</a> for alpha masks.  
+`mask-image` with raster `url()` sources (same-origin, `data:` or `blob:`) is <a style={{color: 'green'}}>supported</a> for alpha and luminance masks. Raster luminance masks cannot be combined with luminance gradients.
+
 The `mask-size`, `mask-position` and `mask-repeat` properties are <a style={{color: 'green'}}>partially supported</a>: only `border-box` origin/clip and two-value positions are supported. Browser-supported CSS math expressions in `mask-size` are supported. Fractional raster-mask sampling can differ from native output.
+`mask-repeat: space` is supported on either or both axes only when the raster image uses its intrinsic size (`mask-size: auto`).
 
-The `mask-composite` values `add`, `subtract`, `intersect` and `exclude` are <a style={{color: 'green'}}>supported</a> for multiple raster `url()`, gradient and `none` layers. Legacy composite keywords that the browser does not normalize to these values are <a style={{color: 'red'}}>not supported</a>.
+The `mask-composite` values `add`, `subtract`, `intersect` and `exclude` are <a style={{color: 'green'}}>supported</a> for multiple raster `url()`, gradient and `none` layers. Legacy `-webkit-mask-composite` operators are supported in browsers that accept them. Rounded edges can differ from native output.
 
-`image-set()` masks, cross-origin URLs, SVG masks, luminance masks and `space` / `round` mask repetition are <a style={{color: 'red'}}>not supported</a>. Unsupported `mask-image` functions cause an export error.
+`image-set()` masks, cross-origin URLs, SVG masks and `round` mask repetition are <a style={{color: 'red'}}>not supported</a>. Unsupported `mask-image` functions cause an export error.
 
 ## Filters
 
@@ -199,20 +201,27 @@ The `clip-path` property is <a style={{color: 'green'}}>partially supported</a>:
 - `clip-path: inset()` is <a style={{color: 'green'}}>supported</a>.
 - `clip-path: url()` is <a style={{color: 'green'}}>partially supported</a> for same-document SVG `<clipPath>` elements containing one non-rounded `<rect>`, `<polygon>`, or `<path>`, or multiple non-rounded rectangles. `userSpaceOnUse`, `objectBoundingBox`, SVG transform attributes, and `clip-rule` are supported. External documents, mixed multiple shapes, and nested references are not supported. Diagonal and curved edges may differ from browser rendering.
 
+## Backdrop filters
+
+The DOM renderer <a style={{color: 'green'}}>partially supports</a> `backdrop-filter: blur()` in Chromium.
+Rectangular panels must fit entirely inside the frame, have whole-pixel edges and use a blur radius of at most 64 output pixels.
+The background can be translucent, but the panel itself must have full opacity.
+Scaling, rotation, masks, clipping, blending and filter chains are unsupported.
+
+Rounded panels require an opaque backdrop, a solid or transparent background and no borders or shadows.
+Use the same circular `border-radius` in pixels for all corners. It must resolve to a whole number of output pixels, at most 128 and no more than half the shorter side.
+Rounded edges may differ slightly without WebGPU.
+
 ## Unsupported styles
 
 All styles not explicitly mentioned are <a style={{color: 'red'}}>not supported</a>.
-Here is a selection of unsupported styles:
-
-- `backdrop-filter`
-- Any other property not listed in this document.
 
 Over time, we will support more elements and styles. We'll prioritize the most demanded ones.  
 See how you can [contribute](/docs/contributing/web-renderer) to add more supported styles.
 
 ## Z-indexing
 
-`z-index` and flex/grid `order` are <a style={{color: 'green'}}>partially supported</a> inside a 2D stacking context. Direct siblings can be stacking contexts or non-floating HTML elements without child elements. A parent with `position: relative` or `position: absolute` and no stacking context also paints positioned labels above in-flow images when both use automatic stacking levels.
+`z-index` and flex/grid `order` are <a style={{color: 'green'}}>partially supported</a> inside a 2D stacking context. Direct siblings can be stacking contexts or non-floating HTML elements containing only static, non-floating HTML descendants that do not create stacking contexts. Under a parent without a stacking context, siblings must also have an effective stacking level of zero. This includes an absolutely positioned caption with inline text above an in-flow image.
 
 Positioned descendants inside wrappers that participate in an ancestor's stacking context can still paint out of order.
 

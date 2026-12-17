@@ -1,0 +1,394 @@
+import {expect, test, type FrameLocator, type Page} from '@playwright/test';
+
+test.use({viewport: {width: 1920, height: 1200}});
+
+const compositionDuration = 200;
+
+const makeSource = (content: string) => `import React from 'react';
+import {Interactive, Sequence, Solid, Track, useCurrentFrame} from 'remotion';
+
+const ClipInner: React.FC<{
+	label: string;
+	kind?: 'image' | 'video';
+	volume?: number;
+	style?: React.CSSProperties;
+}> = ({label, volume = 1, style}) => (
+	<div style={style}>
+		{label}: {volume}
+	</div>
+);
+
+const Clip = Interactive.create({
+	Component: ClipInner,
+	schema: {
+		kind: {
+			type: 'enum',
+			default: 'video',
+			description: 'Kind',
+			variants: {
+				image: {},
+				video: {
+					volume: {
+						type: 'number',
+						default: 1,
+						step: 0.1,
+						description: 'Volume',
+						hiddenFromList: false,
+					},
+				},
+			},
+		},
+	},
+});
+
+const Note = Interactive.create({Component: ClipInner, schema: {}});
+
+const Swap: React.FC = () => {
+	const Layer = useCurrentFrame() < 100 ? Clip : Note;
+	return <Layer name="Swapped" label="Swapped" />;
+};
+
+export const Layers: React.FC = () => (
+	<>
+${content}
+	</>
+);
+`;
+
+const readSource = (page: Page) =>
+	page.evaluate(
+		() =>
+			(
+				window as typeof window & {
+					__browserStudioProject: {files: Record<string, string>};
+				}
+			).__browserStudioProject.files['/project/src/Layers.tsx'],
+	);
+
+const clip = (studio: FrameLocator, name: string) =>
+	studio.locator(`[data-timeline-marquee-item][aria-label="${name}"]`);
+
+const inspectorField = (studio: FrameLocator, name: string) =>
+	studio.getByRole('button', {name, exact: true}).last();
+
+const inspectedLayer = (studio: FrameLocator, name: string) =>
+	studio
+		.getByRole('group', {name: 'Inspector source location', exact: true})
+		.getByRole('group', {name, exact: true});
+
+const seek = async (page: Page, studio: FrameLocator, frame: number) => {
+	await page.keyboard.press('g');
+	await studio.locator('input:focus').fill(String(frame));
+	await studio.locator('input:focus').press('Enter');
+	await expect(studio.locator('input:focus')).toHaveCount(0);
+};
+
+const openLayers = async (page: Page, source: string, frame: number) => {
+	await page.addInitScript(
+		(files) => {
+			(
+				window as typeof window & {
+					__browserStudioFixtureFiles: Record<string, string>;
+				}
+			).__browserStudioFixtureFiles = files;
+		},
+		{
+			'/project/src/Root.tsx': `import {Composition} from 'remotion';
+import {Layers} from './Layers';
+
+export const RemotionRoot = () => (
+	<Composition id="Layers" component={Layers} durationInFrames={${compositionDuration}} fps={30} width={1280} height={720} />
+);
+`,
+			'/project/src/Layers.tsx': source,
+		},
+	);
+	await page.goto('/');
+	const studio = page.frameLocator('iframe');
+	await studio.locator('[data-compname="Layers"]').click();
+	await expect(clip(studio, 'Last')).toBeVisible();
+	await seek(page, studio, frame);
+	return studio;
+};
+
+const setSharedVolume = async (studio: FrameLocator, volume: number) => {
+	await inspectorField(studio, 'Volume').click();
+	await studio.locator('input:focus').fill(String(volume));
+	await studio.locator('input:focus').press('Enter');
+};
+
+test('edits reach the selected one of several rendered instances', async ({
+	page,
+}) => {
+	const getSource = (clipProps: string[], soloLayer: string) =>
+		makeSource(`		{React.createElement(Sequence, {name: 'Without source', layout: 'none', children: null})}
+		{[0, 1].map((index) => (
+			<Sequence key={index} name="Backdrop" from={index * 20} durationInFrames={20} layout="none">
+				{null}
+			</Sequence>
+		))}
+		<Track name="Reel">
+			{[0, 1].map((index) => (
+				<Clip
+					key={index}
+					name="Clip"
+					from={index * 60}
+					${clipProps.join('\n\t\t\t\t\t')}
+				/>
+			))}
+		</Track>
+		<Swap />
+${soloLayer}
+		<Solid name="Last" width={100} height={100} color="red" style={{rotate: '20deg', opacity: 0.5}} />`);
+	const getClipProps = (duration: number, volume: number | null) => [
+		`durationInFrames={${duration}}`,
+		"kind={index === 0 ? 'image' : 'video'}",
+		"label={index === 0 ? 'Clip 1' : 'Clip 2'}",
+		...(volume === null ? [] : [`volume={${volume}}`]),
+	];
+	const getSolo = (duration: number, volume: number) =>
+		`		<Clip name="Solo" from={60} durationInFrames={${duration}} volume={${volume}} label="Solo" />`;
+	const source = getSource(getClipProps(40, 0.5), getSolo(40, 0.8));
+	const studio = await openLayers(page, source, 70);
+
+	await test.step('shortcut and reset on the second instance', async () => {
+		await clip(studio, 'Clip').last().click();
+		await expect(inspectorField(studio, 'Volume')).toBeVisible();
+		await page.keyboard.press('v');
+		await page.keyboard.press('Backspace');
+		await expect
+			.poll(() => readSource(page))
+			.toBe(getSource(getClipProps(40, null), getSolo(40, 0.8)));
+		await expect(studio.getByText('Clip 2: 1', {exact: true})).toBeVisible();
+	});
+
+	await test.step('inspector for several layers', async () => {
+		await clip(studio, 'Clip').last().click();
+		await clip(studio, 'Solo').click({modifiers: ['ControlOrMeta']});
+		await expect(
+			studio.getByText('2 sequences selected', {exact: true}),
+		).toBeVisible();
+		await setSharedVolume(studio, 0.3);
+		await expect
+			.poll(() => readSource(page))
+			.toBe(getSource(getClipProps(40, 0.3), getSolo(40, 0.3)));
+		await expect(studio.getByText('Clip 2: 0.3', {exact: true})).toBeVisible();
+		await expect(studio.getByText('Solo: 0.3', {exact: true})).toBeVisible();
+	});
+
+	await test.step('trimming several layers', async () => {
+		// The first instance could only grow by 20 frames.
+		const composition = await clip(studio, 'Last').boundingBox();
+		const edge = await clip(studio, 'Solo')
+			.getByRole('separator', {name: 'Drag to change duration', exact: true})
+			.boundingBox();
+		if (!composition || !edge) throw new Error('Expected the trim handle');
+		const pixelsPerFrame = composition.width / compositionDuration;
+		const x = edge.x + edge.width / 2;
+		const y = edge.y + edge.height / 2;
+		await page.mouse.move(x, y);
+		await page.mouse.down();
+		await page.mouse.move(x + pixelsPerFrame * 33, y, {steps: 5});
+		await page.mouse.up();
+		await expect
+			.poll(() => readSource(page))
+			.toBe(getSource(getClipProps(73, 0.3), getSolo(73, 0.3)));
+		await expect
+			.poll(async () => {
+				const boxes = await Promise.all([
+					clip(studio, 'Clip').last().boundingBox(),
+					clip(studio, 'Solo').boundingBox(),
+				]);
+				return boxes.map((box) =>
+					box === null ? null : Math.round(box.width / pixelsPerFrame),
+				);
+			})
+			.toEqual([73, 73]);
+	});
+
+	await test.step('another component at the same place in the code is another layer', async () => {
+		await clip(studio, 'Swapped').click();
+		await clip(studio, 'Solo').click({modifiers: ['ControlOrMeta']});
+		await expect(inspectorField(studio, 'Volume')).toHaveText('Mixed');
+		await seek(page, studio, 110);
+		const bothComponents = studio.getByText('3 sequences selected', {
+			exact: true,
+		});
+		// A click does nothing until Studio knows where the new component is.
+		await expect(async () => {
+			if ((await bothComponents.count()) === 0) {
+				await clip(studio, 'Swapped').click({modifiers: ['ControlOrMeta']});
+			}
+
+			await expect(bothComponents).toBeVisible({timeout: 500});
+		}).toPass();
+		await expect(
+			studio.getByText('Sequence controls unavailable', {exact: true}),
+		).toBeVisible();
+
+		for (const name of ['Swapped', 'Solo']) {
+			await clip(studio, name).click({modifiers: ['ControlOrMeta']});
+		}
+
+		await expect(
+			studio.getByText('Sequence inspector unavailable', {exact: true}),
+		).toBeVisible();
+		await page.keyboard.press('r');
+		await expect(
+			studio.getByText('Render Layers in the browser', {exact: true}),
+		).toBeVisible();
+		await page.keyboard.press('Escape');
+	});
+
+	await test.step('resets after an effect was added to the selected layer', async () => {
+		await clip(studio, 'Last').click();
+		await studio.getByRole('button', {name: 'Add effect', exact: true}).click();
+		await studio.getByPlaceholder('Search effects...').fill('brightness');
+		await studio
+			.getByRole('button', {name: 'Add brightness() effect', exact: true})
+			.click();
+		const expectLast = (style: string) =>
+			expect
+				.poll(() => readSource(page))
+				.toBe(
+					`import {brightness} from '@remotion/effects/brightness';
+${getSource(getClipProps(73, 0.3), getSolo(73, 0.3)).replace(
+	/\t\t<Solid name="Last".*/,
+	`		<Solid
+			name="Last"
+			width={100}
+			height={100}
+			color="red"${style}
+			effects={[brightness({
+				amount: 0.25
+			})]}
+		/>`,
+)}`,
+				);
+		await expectLast("\n\t\t\tstyle={{rotate: '20deg', opacity: 0.5}}");
+		await page.keyboard.press('r');
+		await page.keyboard.press('Backspace');
+		await expectLast('\n\t\t\tstyle={{\n\t\t\t\topacity: 0.5\n\t\t\t}}');
+		await page.keyboard.press('t');
+		await page.keyboard.press('Backspace');
+		await expectLast('');
+	});
+});
+
+test('the selection stays on its layers when edits move them in the code', async ({
+	page,
+}) => {
+	const getLayer = (name: string, volume: number | null) =>
+		`		<Clip name="${name}" durationInFrames={100}${volume === null ? '' : ` volume={${volume}}`} label="${name}" />`;
+	const layers = {
+		First: getLayer('First', 0.1),
+		Second: getLayer('Second', 0.2),
+		Third: getLayer('Third', 0.3),
+		Fourth: getLayer('Fourth', 0.4),
+		Last: getLayer('Last', 0.5),
+	};
+	const getSource = () => makeSource(Object.values(layers).join('\n'));
+	const studio = await openLayers(page, getSource(), 40);
+	const undo = () => page.keyboard.press('ControlOrMeta+z');
+	const expectSource = () =>
+		expect.poll(() => readSource(page)).toBe(getSource());
+	const expectVolume = (name: string, volume: number) =>
+		expect(studio.getByText(`${name}: ${volume}`, {exact: true})).toBeVisible();
+
+	await test.step('several edits above two selected layers are undone', async () => {
+		for (const name of ['First', 'Second', 'Third']) {
+			await clip(studio, name).click();
+			await page.keyboard.press('Backspace');
+			await expect(clip(studio, name)).toHaveCount(0);
+		}
+
+		await expect
+			.poll(() => readSource(page))
+			.toBe(makeSource([layers.Fourth, layers.Last].join('\n')));
+
+		await clip(studio, 'Fourth').click();
+		await clip(studio, 'Last').click({modifiers: ['ControlOrMeta']});
+		// The preview applies at least two of these edits together, because they
+		// arrive while it is still compiling.
+		await undo();
+		await undo();
+		await undo();
+		await expectSource();
+		await expectVolume('First', 0.1);
+		await expect(
+			studio.getByText('2 sequences selected', {exact: true}),
+		).toBeVisible();
+		await setSharedVolume(studio, 0.6);
+		layers.Fourth = getLayer('Fourth', 0.6);
+		layers.Last = getLayer('Last', 0.6);
+		await expectSource();
+		await expectVolume('Fourth', 0.6);
+		await expectVolume('Last', 0.6);
+	});
+
+	await test.step('a range starts at the layer that was clicked before the edits', async () => {
+		await clip(studio, 'Third').click({modifiers: ['Shift']});
+		await expect(
+			studio.getByText('3 sequences selected', {exact: true}),
+		).toBeVisible();
+		await setSharedVolume(studio, 0.7);
+		layers.Third = getLayer('Third', 0.7);
+		layers.Fourth = getLayer('Fourth', 0.7);
+		layers.Last = getLayer('Last', 0.7);
+		await expectSource();
+		await expectVolume('Third', 0.7);
+	});
+
+	await test.step('one of two selected layers is removed', async () => {
+		await clip(studio, 'Second').click();
+		await page.keyboard.press('ControlOrMeta+d');
+		await expect(inspectedLayer(studio, 'Second-copy')).toBeVisible();
+		await clip(studio, 'Last').click({modifiers: ['ControlOrMeta']});
+		await expect(
+			studio.getByText('2 sequences selected', {exact: true}),
+		).toBeVisible();
+		await undo();
+		await expect(inspectedLayer(studio, 'Last')).toBeVisible();
+		await page.keyboard.press('v');
+		await page.keyboard.press('Backspace');
+		layers.Last = getLayer('Last', null);
+		await expectSource();
+		await expectVolume('Last', 1);
+	});
+
+	await test.step('a selected property moves with its layer', async () => {
+		await clip(studio, 'Second').click();
+		await page.keyboard.press('ControlOrMeta+d');
+		await expect(inspectedLayer(studio, 'Second-copy')).toBeVisible();
+		await clip(studio, 'Third').click();
+		await page.keyboard.press('v');
+		await undo();
+		await expect(clip(studio, 'Second-copy')).toHaveCount(0);
+		await page.keyboard.press('Backspace');
+		layers.Third = getLayer('Third', null);
+		await expectSource();
+		await expectVolume('Third', 1);
+	});
+
+	await test.step('a selected layer is wrapped by its own edit', async () => {
+		await clip(studio, 'Fourth').click();
+		await page.keyboard.press('ControlOrMeta+Shift+d');
+		await expect(clip(studio, 'Fourth')).toHaveCount(3);
+		await expect(inspectorField(studio, 'Volume')).toHaveText('0.7');
+		await page.keyboard.press('v');
+		await page.keyboard.press('Backspace');
+		layers.Fourth = `		<Track name="Fourth">
+			<Clip name="Fourth" durationInFrames={40} label="Fourth" />
+			<Clip
+				name="Fourth"
+				from={40}
+				durationInFrames={60}
+				trimBefore={40}
+				volume={0.7}
+				label="Fourth"
+			/>
+		</Track>`;
+		await expectSource();
+		await expect(inspectorField(studio, 'Volume')).toHaveText('1.0');
+	});
+});

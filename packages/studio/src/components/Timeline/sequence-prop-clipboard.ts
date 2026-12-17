@@ -1,3 +1,4 @@
+import {findEditorLayers} from '@remotion/sdk';
 import {
 	isKeyframeClipboardFieldType,
 	isKeyframeInterpolationFunction,
@@ -12,13 +13,13 @@ import {
 	type SequencePropsSubscriptionKey,
 } from 'remotion';
 import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {isKeyframeValueCompatible} from './keyframe-clipboard';
-import type {TimelineSelection} from './TimelineSelection';
 import {
+	isCallbackKey,
 	getStudioSequencePropStatus,
-	getTrackVolumeKeyframeRanges,
-} from './volume-callback-keyframes';
+	getLayerKeyframeTiming,
+} from './sequence-keyframe-timing';
+import type {TimelineSelection} from './TimelineSelection';
 
 export const propStatusToClipboardParam = (
 	prop: CanUpdateSequencePropStatus,
@@ -68,9 +69,9 @@ export const getSequencePropClipboardDataFromSelection = ({
 		return null;
 	}
 
-	const track = findTrackForNodePathInfo({
-		tracks,
-		nodePathInfo: selection.nodePathInfo,
+	const [track] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [selection.nodePathInfo],
 	});
 	if (!track?.sequence.controls) {
 		return null;
@@ -88,7 +89,7 @@ export const getSequencePropClipboardDataFromSelection = ({
 		track.nodePathInfo?.sequenceSubscriptionKey ??
 			selection.nodePathInfo.sequenceSubscriptionKey,
 		selection.key,
-		getTrackVolumeKeyframeRanges(track.sequence),
+		getLayerKeyframeTiming(track.sequence),
 	);
 	if (!propStatus) {
 		return null;
@@ -149,9 +150,9 @@ const getPasteTargetForSelection = ({
 		return {type: 'prop-mismatch'};
 	}
 
-	const track = findTrackForNodePathInfo({
-		tracks,
-		nodePathInfo: selection.nodePathInfo,
+	const [track] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [selection.nodePathInfo],
 	});
 	if (!track?.sequence.controls || !track.nodePathInfo) {
 		return {type: 'uncopyable'};
@@ -166,7 +167,8 @@ const getPasteTargetForSelection = ({
 	if (
 		payload.param.type === 'keyframed' &&
 		payload.param.keyframeSyntax === 'frame-callback' &&
-		(fieldKey !== 'volume' || !getTrackVolumeKeyframeRanges(track.sequence))
+		(!isCallbackKey(fieldKey) ||
+			!getLayerKeyframeTiming(track.sequence)?.callback)
 	)
 		return {type: 'incompatible'};
 	const nodePath = track.nodePathInfo.sequenceSubscriptionKey;
@@ -174,7 +176,7 @@ const getPasteTargetForSelection = ({
 		propStatuses,
 		nodePath,
 		fieldKey,
-		getTrackVolumeKeyframeRanges(track.sequence),
+		getLayerKeyframeTiming(track.sequence),
 	);
 	if (!propStatus || propStatus.status === 'computed') {
 		return {type: 'uncopyable'};

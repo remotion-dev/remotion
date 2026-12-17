@@ -41,7 +41,7 @@ An object with the following properties:
 
 ### track
 
-The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Only `keyframeDisplayOffset` and `keyframePlaybackRate` are read.
+The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Pass the full layer to evaluate the callback at the correct local frame when an enclosing sequence loops or [changes playback speed over time](/docs/speed-ramps).
 
 ### schema
 
@@ -61,7 +61,7 @@ The composition frame at which to read the value.
 
 ## Return value
 
-The interpolated value of a `'keyframed'` prop at the frame, the code value of a `'static'` prop, or the schema default when the prop is not set. `null` for a `'computed'` prop or when no value is known.
+The interpolated value of a `'keyframed'` prop at the frame, the code value of a `'static'` prop, or the schema default when the prop is not set. The result is `null` for a `'computed'` prop, an unknown value, or a callback evaluated outside the visible ranges of the layer.
 
 The value reflects the source, not an active optimistic value from [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues).
 

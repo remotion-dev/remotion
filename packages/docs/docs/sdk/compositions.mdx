@@ -111,7 +111,7 @@ export const saveProps = async (draft: Record<string, string | number>) => {
 - After the new code is mounted, call `selectComposition()` with `inputProps: {}`. Otherwise the draft keeps overriding the saved props.
 - `setCompositionDefaultProps()` throws if the `defaultProps` in the code are computed.
 
-The [schema](/docs/schemas) of a composition is not reported to the application, so typed controls cannot be generated from it. [`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) edits the props as JSON in a text field.
+To generate typed controls, use the [`schema`](/docs/browser-bundler/get-browser-composition#schema) field that is reported next to `defaultProps`. It is the [Zod schema](/docs/schemas) of the composition, or `null` if the composition has none. [`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) edits the props as JSON in a text field.
 
 ## Organizing compositions in folders
 

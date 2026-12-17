@@ -277,6 +277,17 @@ const KeyframedPropEditor: React.FC<{
   });
 
   const [editorRevision, setEditorRevision] = useState(0);
+  if (value === null && status.keyframeSyntax === "frame-callback") {
+    return (
+      <FieldRow label={getFieldLabel(fieldKey, field)} keyframe={keyframe}>
+        <div className="text-muted-foreground-dim flex h-7 flex-1 items-center truncate text-[11px]">
+          Outside layer
+        </div>
+        <StatusBadge status="keyframed" />
+      </FieldRow>
+    );
+  }
+
   const commit = async (next: unknown) => {
     if (next === undefined || next === value) {
       onCancelPreview();
@@ -676,6 +687,7 @@ export const LayerInspector: React.FC<{ readonly layer: ResolvedLayer }> = ({
           layer.track.sequence.controls?.videoConfigValues ??
           composition ??
           null,
+        includeCallbackKeyframes: true,
       });
     } catch {
       return { fields: visible, statuses: null };
@@ -702,6 +714,7 @@ export const LayerInspector: React.FC<{ readonly layer: ResolvedLayer }> = ({
               layer.track.sequence.controls?.videoConfigValues ??
               composition ??
               null,
+            includeCallbackKeyframes: true,
           });
           props = { ...props, ...extra };
         } catch {

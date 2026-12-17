@@ -1,8 +1,5 @@
-import {EditorInternals} from '@remotion/sdk';
-import {
-	canMoveKeyframesWithoutCollisions,
-	moveKeyframesInPropStatus,
-} from '@remotion/studio-shared';
+import {EditorInternals, findEditorLayers} from '@remotion/sdk';
+import {moveKeyframesInPropStatus} from '@remotion/studio-shared';
 import type React from 'react';
 import {useCallback, useContext} from 'react';
 import type {
@@ -30,13 +27,14 @@ import {
 import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {callMoveKeyframes} from './call-move-keyframe';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {finishKeyframePreview} from './finish-keyframe-preview';
 import {
 	getKeyframeDisplayOffset,
 	getKeyframeSourceFrame,
 } from './get-timeline-keyframes';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
+import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
+import {getStudioSequencePropStatus} from './sequence-keyframe-timing';
 import {
 	getTimelineKeyframeDragKey,
 	useTimelineKeyframeDragState,
@@ -51,13 +49,13 @@ import {
 } from './TimelineSelection';
 import {TimelineWidthContext} from './TimelineWidthProvider';
 import {useSequencePropPreview} from './use-sequence-prop-preview';
-import {getTrackVolumeKeyframeRanges} from './volume-callback-keyframes';
-import {
-	getStudioSequencePropStatus,
-	getCallbackTiming,
-} from './volume-callback-keyframes';
 
-const {getBoundedKeyframeDragDelta, getEditorKeyframeMove} = EditorInternals;
+const {
+	getBoundedKeyframeDragDelta,
+	getEditorKeyframeMove,
+	getEditorKeyframeMoves,
+	canMoveEditorKeyframes,
+} = EditorInternals;
 
 type TimelineKeyframeDragTargetBase = {
 	readonly displayFrame: number;
@@ -247,9 +245,9 @@ const getTimelineKeyframeDragTarget = ({
 		return null;
 	}
 
-	const track = findTrackForNodePathInfo({
-		tracks,
-		nodePathInfo,
+	const [track] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [nodePathInfo],
 	});
 	const sequence = track?.sequence ?? null;
 	if (!sequence?.controls) {
@@ -324,7 +322,7 @@ const getTimelineKeyframeDragTarget = ({
 		propStatuses,
 		nodePath,
 		field.fieldKey,
-		getTrackVolumeKeyframeRanges(sequence),
+		getLayerKeyframeTiming(sequence),
 	);
 	if (sequencePropStatus?.status !== 'keyframed') {
 		return null;
@@ -384,35 +382,6 @@ const groupTargets = (targets: readonly TimelineKeyframeDragTarget[]) => {
 	return [...groups.values()];
 };
 
-const getMove = (target: TimelineKeyframeDragTarget, delta: number) => {
-	if (!getCallbackTiming(target.propStatus))
-		return getEditorKeyframeMove(target, delta);
-	return {
-		fromFrame: target.sourceFrame,
-		toFrame: getKeyframeSourceFrame({
-			displayFrame: target.displayFrame + delta,
-			propStatus: target.propStatus,
-			keyframeDisplayOffset: 0,
-			keyframePlaybackRate: 1,
-		}),
-	};
-};
-
-const getGroupMoves = (
-	group: readonly TimelineKeyframeDragTarget[],
-	delta: number,
-) => {
-	const moves = group.map((target) => getMove(target, delta));
-	return moves.filter(
-		(move, i) =>
-			moves.findIndex(
-				(candidate) =>
-					candidate.fromFrame === move.fromFrame &&
-					candidate.toFrame === move.toFrame,
-			) === i,
-	);
-};
-
 const canMoveTimelineKeyframeDragTargets = ({
 	targets,
 	delta,
@@ -420,13 +389,9 @@ const canMoveTimelineKeyframeDragTargets = ({
 	readonly targets: readonly TimelineKeyframeDragTarget[];
 	readonly delta: number;
 }) =>
-	groupTargets(targets).every((group) => {
-		const moves = getGroupMoves(group, delta);
-		return (
-			moves.every((move) => Number.isFinite(move.toFrame)) &&
-			canMoveKeyframesWithoutCollisions({status: group[0].propStatus, moves})
-		);
-	});
+	groupTargets(targets).every((group) =>
+		canMoveEditorKeyframes({targets: group, delta}),
+	);
 
 const applyDragOverrides = ({
 	delta,
@@ -456,7 +421,7 @@ const applyDragOverrides = ({
 		if (!first) continue;
 		const status = moveKeyframesInPropStatus({
 			status: first.propStatus,
-			moves: getGroupMoves(group, delta),
+			moves: getEditorKeyframeMoves(group, delta),
 		});
 		if (status.status !== 'keyframed') continue;
 		const value = {type: 'keyframed' as const, status};
@@ -536,7 +501,7 @@ const saveKeyframeDrag = ({
 				fileName: target.fileName,
 				nodePath: target.nodePath,
 				fieldKey: target.fieldKey,
-				...getMove(target, delta),
+				...getEditorKeyframeMove(target, delta),
 				schema: target.schema,
 			})),
 		effectKeyframes: currentTargets
@@ -549,7 +514,7 @@ const saveKeyframeDrag = ({
 				nodePath: target.nodePath,
 				effectIndex: target.effectIndex,
 				fieldKey: target.fieldKey,
-				...getMove(target, delta),
+				...getEditorKeyframeMove(target, delta),
 				schema: target.schema,
 			})),
 		setPropStatuses: preview.setPropStatuses,
