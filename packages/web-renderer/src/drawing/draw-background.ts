@@ -125,7 +125,9 @@ export const drawBackground = async ({
 	const positioningArea = getBoxBasedOnBackgroundClip(
 		backgroundBox,
 		computedStyle,
-		computedStyle.backgroundOrigin,
+		backgroundImage.startsWith('linear-gradient(')
+			? computedStyle.backgroundOrigin.split(',')[0].trim()
+			: computedStyle.backgroundOrigin,
 	);
 	const paintFill = (
 		target: OffscreenCanvasRenderingContext2D,

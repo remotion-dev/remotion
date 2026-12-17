@@ -10,7 +10,10 @@ test('positions linear gradient tiles independently of the painting clip', async
 		return;
 	}
 
-	const frames = [0, 1, 2, 3, 4];
+	const frames = Array.from(
+		{length: gradientOrigin.durationInFrames},
+		(_, frame) => frame,
+	);
 	const results = await renderFramesOnWeb({
 		composition: gradientOrigin,
 		frames,

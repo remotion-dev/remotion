@@ -142,7 +142,12 @@ export const drawElement = async ({
 		if (!blurred) internalState.onBackdropBlurFailure?.();
 	}
 
-	const {backgroundImage, backgroundColor, backgroundClip} = computedStyle;
+	const {backgroundImage, backgroundColor} = computedStyle;
+	// The linear gradient parser paints the first layer. Use the same
+	// clip for its rounded corners and its paint bounds.
+	const backgroundClip = backgroundImage.startsWith('linear-gradient(')
+		? computedStyle.backgroundClip.split(',')[0].trim()
+		: computedStyle.backgroundClip;
 	const borderRadius = parseBorderRadius({
 		borderRadius: computedStyle.borderRadius,
 		width: rect.width,

@@ -21,7 +21,7 @@ const Component = () => {
 							border: '8px solid transparent',
 							padding: '12px 16px',
 							backgroundImage:
-								frame === 4
+								frame >= 4
 									? gradient + ', linear-gradient(transparent, transparent)'
 									: gradient,
 							backgroundRepeat: [
@@ -30,14 +30,20 @@ const Component = () => {
 								'repeat-x',
 								'repeat-y',
 								'repeat-x, no-repeat',
+								'repeat, no-repeat',
+								'no-repeat, repeat',
 							][frame],
-							backgroundClip: clip,
+							backgroundClip: frame === 6 ? clip + ', padding-box' : clip,
 							backgroundOrigin:
-								clip === 'padding-box'
-									? 'border-box'
-									: clip === 'border-box'
-										? 'content-box'
-										: 'padding-box',
+								frame === 5
+									? 'border-box, padding-box'
+									: frame === 6
+										? 'border-box, border-box'
+										: clip === 'padding-box'
+											? 'border-box'
+											: clip === 'border-box'
+												? 'content-box'
+												: 'padding-box',
 							font: 'bold 36px Arial',
 							color: 'transparent',
 							display: 'flex',
@@ -58,5 +64,5 @@ export const gradientOrigin = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 5,
+	durationInFrames: 7,
 } as const;
