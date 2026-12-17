@@ -460,6 +460,7 @@ const drawReplacedElement = ({
 	}
 
 	const previousSmoothing = contextToDraw.imageSmoothingEnabled;
+
 	using _restoreImageSmoothing = {
 		[Symbol.dispose]: () => {
 			contextToDraw.imageSmoothingEnabled = previousSmoothing;
@@ -477,13 +478,30 @@ const drawReplacedElement = ({
 		result.sourceWidth === intrinsicSize.width &&
 		result.sourceHeight === intrinsicSize.height
 	) {
-		contextToDraw.drawImage(
-			drawable,
-			result.destX,
-			result.destY,
-			result.destWidth,
-			result.destHeight,
-		);
+		// Chromium samples mip levels when CSS shrinks an entire bitmap.
+		// Leave cropped sources, nearest-neighbor rendering and canvas frames alone.
+		const downscale =
+			previousSmoothing &&
+			computedStyle.imageRendering === 'auto' &&
+			(result.destWidth < intrinsicSize.width ||
+				result.destHeight < intrinsicSize.height) &&
+			contextToDraw.imageSmoothingQuality === 'low' &&
+			/Chrome\/|Chromium\//.test(
+				drawable.ownerDocument.defaultView?.navigator.userAgent ?? '',
+			);
+		if (downscale) contextToDraw.imageSmoothingQuality = 'medium';
+		try {
+			contextToDraw.drawImage(
+				drawable,
+				result.destX,
+				result.destY,
+				result.destWidth,
+				result.destHeight,
+			);
+		} finally {
+			if (downscale) contextToDraw.imageSmoothingQuality = 'low';
+		}
+
 		return;
 	}
 
