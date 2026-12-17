@@ -347,7 +347,7 @@ const drawCanvasAtFractionalEdges = (
 /**
  * Draw an image or canvas element using the object-fit CSS property.
  */
-const drawReplacedElement = ({
+const drawReplacedElement = async ({
 	imageCropBuffer,
 	drawable,
 	dimensions,
@@ -531,7 +531,7 @@ const drawReplacedElement = ({
 
 	if (
 		croppedImage &&
-		drawCroppedImage(contextToDraw, drawable, result, imageCropBuffer)
+		(await drawCroppedImage(contextToDraw, drawable, result, imageCropBuffer))
 	)
 		return;
 
@@ -579,7 +579,7 @@ export const drawDomElement = (
 		// Handle replaced elements (img, canvas) with object-fit support
 		if (node instanceof HTMLImageElement || node instanceof HTMLCanvasElement) {
 			try {
-				drawReplacedElement({
+				await drawReplacedElement({
 					imageCropBuffer,
 					drawable: node,
 					dimensions,

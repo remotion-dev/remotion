@@ -81,6 +81,7 @@ export const makeInternalState = ({
 		[Symbol.dispose]: () => {
 			projectedFill[Symbol.dispose]();
 			backgroundPixel = null;
+			imageCropBuffer.cached?.clear();
 			if (imageCropBuffer.current) {
 				imageCropBuffer.current.canvas.width = 0;
 				imageCropBuffer.current = null;

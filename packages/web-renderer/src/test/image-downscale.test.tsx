@@ -12,7 +12,9 @@ test('matches native downscaled raster images', async (t) => {
 		return;
 	}
 
-	for (let frame = 0; frame < imageDownscale.durationInFrames; frame++) {
+	// Revisit the first size after a cover crop of the same source.
+	for (let index = 0; index <= imageDownscale.durationInFrames; index++) {
+		const frame = index % imageDownscale.durationInFrames;
 		const reference = await captureNativeReference(imageDownscale, frame, {
 			omitBackground: false,
 		});
@@ -65,6 +67,7 @@ test('a transparent replacement clears the previous crop', async (t) => {
 
 	const image = new Image();
 	image.style.objectFit = 'cover';
+	image.style.objectPosition = '100% 100%';
 	document.body.append(image);
 	t.onTestFinished(() => image.remove());
 	const contextToDraw = new OffscreenCanvas(160, 120).getContext('2d');
@@ -86,6 +89,24 @@ test('a transparent replacement clears the previous crop', async (t) => {
 		});
 		if (index === 0) {
 			first = state.imageCropBuffer.current;
+			const {cached} = state.imageCropBuffer;
+			expect(cached).toBeDefined();
+			const repaint = () =>
+				draw({
+					contextToDraw,
+					dimensions: new DOMRect(0, 0, 160, 120),
+					computedStyle: getComputedStyle(image),
+				});
+			await repaint();
+			expect(state.imageCropBuffer.cached).toBe(cached);
+			image.style.objectPosition = '0% 0%';
+			await repaint();
+			expect(state.imageCropBuffer.cached?.left).toBe(0);
+			expect(state.imageCropBuffer.cached).not.toBe(cached);
+			image.dispatchEvent(new Event('load'));
+			expect(state.imageCropBuffer.cached).toBeUndefined();
+			await repaint();
+
 			expect(first).not.toBeNull();
 		} else {
 			expect(state.imageCropBuffer.current).toBe(first);
