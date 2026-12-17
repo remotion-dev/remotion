@@ -37,6 +37,7 @@ import { parseNumber } from "./values";
 import { useEditor } from "../editor/editor-context";
 import { KeyframeDiamond } from "../timeline/keyframe-diamond";
 import { LayerActionBar } from "../layers/layer-actions";
+import { getMoveReasonText } from "../layers/move-reason";
 import {
   BooleanField,
   ColorField,
@@ -202,6 +203,7 @@ const PropEditor: React.FC<{
     );
 
   const reset = getEditorPropReset({
+    target: "layer",
     schema,
     field,
     key: fieldKey,
@@ -254,7 +256,7 @@ const PropEditor: React.FC<{
       onCancelPreview();
       actions.notifyError(
         new Error(
-          `The source code of ${getLayerLabel(layer)} could not be read. Try again when the preview is ready.`,
+          getMoveReasonText("source-unknown", getLayerLabel(layer)),
         ),
       );
       return;

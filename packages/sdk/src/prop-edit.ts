@@ -26,7 +26,7 @@ export type EditorPropUpdate = {
 /** What typing or picking a value for a prop writes. */
 export type EditorPropEdit = {
 	readonly update: EditorPropUpdate;
-	/** Whether the element already has this value. The update can still remove a written default. */
+	/** Whether the element already has this value. Arrays are compared by reference. The update can still remove a written default. */
 	readonly unchanged: boolean;
 };
 
@@ -51,15 +51,17 @@ const getUpdate = ({
 	key,
 	value,
 	defaultValue,
+	target,
 }: {
 	readonly key: string;
 	readonly value: unknown;
 	readonly defaultValue: unknown;
+	readonly target: 'layer' | 'effect';
 }): EditorPropUpdate => ({
 	key,
 	value,
 	defaultValue: defaultValue ?? null,
-	retimeKeyframes: key === 'playbackRate',
+	retimeKeyframes: target === 'layer' && key === 'playbackRate',
 });
 
 /** Determines how a new value of a static prop is written into the source. */
@@ -83,6 +85,7 @@ export const getEditorPropEdit = ({
 				key,
 				value: field.default ?? undefined,
 				defaultValue: field.default,
+				target: 'layer',
 			}),
 			unchanged: codeValue === undefined,
 		};
@@ -94,6 +97,7 @@ export const getEditorPropEdit = ({
 			key,
 			value,
 			defaultValue: keepsDefault ? null : field.default,
+			target: 'layer',
 		}),
 		unchanged:
 			value === codeValue ||
@@ -105,11 +109,14 @@ export const getEditorPropEdit = ({
 
 /** Determines whether a prop can be reset to its default, and what that writes into the source. */
 export const getEditorPropReset = ({
+	target,
 	schema,
 	field,
 	key,
 	propStatus,
 }: {
+	/** Whether the prop belongs to a layer or is a parameter of one of its effects. */
+	readonly target: 'layer' | 'effect';
 	/** The schema of the element or the effect. */
 	readonly schema: InteractivitySchema;
 	/** The schema field that is shown. Enum variants can use the same key for different fields. */
@@ -127,7 +134,7 @@ export const getEditorPropReset = ({
 	}
 
 	if (field.default === undefined) {
-		if (key !== 'premountFor') {
+		if (target === 'effect' || key !== 'premountFor') {
 			return {canReset: false, reason: 'no-default'};
 		}
 
@@ -150,19 +157,27 @@ export const getEditorPropReset = ({
 	return {
 		canReset: true,
 		updates: [
-			getUpdate({key, value: field.default, defaultValue: field.default}),
-			...getStylePropertyLonghandKeys(key).flatMap((longhandKey) => {
-				const longhand = flatSchema[longhandKey];
-				return longhand === undefined || longhand.type === 'hidden'
-					? []
-					: [
-							getUpdate({
-								key: longhandKey,
-								value: longhand.default,
-								defaultValue: longhand.default,
-							}),
-						];
+			getUpdate({
+				key,
+				value: field.default,
+				defaultValue: field.default,
+				target,
 			}),
+			...(target === 'layer' ? getStylePropertyLonghandKeys(key) : []).flatMap(
+				(longhandKey) => {
+					const longhand = flatSchema[longhandKey];
+					return longhand === undefined || longhand.type === 'hidden'
+						? []
+						: [
+								getUpdate({
+									key: longhandKey,
+									value: longhand.default,
+									defaultValue: longhand.default,
+									target,
+								}),
+							];
+				},
+			),
 		],
 	};
 };

@@ -49,6 +49,12 @@ const customSchema = {
 	},
 } satisfies InteractivitySchema;
 
+const effectSchema = {
+	...customSchema,
+	premountFor: {type: 'number', default: undefined, hiddenFromList: false},
+	playbackRate: {type: 'number', default: 1, hiddenFromList: false},
+} satisfies InteractivitySchema;
+
 const builtInSchema = {
 	...Interactive.sequenceSchema,
 	...Interactive.premountSchema,
@@ -174,7 +180,7 @@ const generateProps = (schema: InteractivitySchema, pick: PickRandom) => {
 };
 
 test('updateNodeProps() and updateEffectProps() accept every edit and reset of a prop', () => {
-	const pick = createRandom(1);
+	const pick = createRandom(7);
 	const occurrences = new Map<string, number>();
 	const count = (name: string) =>
 		occurrences.set(name, (occurrences.get(name) ?? 0) + 1);
@@ -182,8 +188,11 @@ test('updateNodeProps() and updateEffectProps() accept every edit and reset of a
 	for (let index = 0; index < layerCount; index++) {
 		const target = pick(['Sequence', 'Custom', 'effect']);
 		const isEffect = target === 'effect';
-		const schema: InteractivitySchema =
-			target === 'Sequence' ? builtInSchema : customSchema;
+		const schema: InteractivitySchema = isEffect
+			? effectSchema
+			: target === 'Sequence'
+				? builtInSchema
+				: customSchema;
 		const {values, pickValue} = generateProps(schema, pick);
 		const tagName = isEffect ? 'Custom' : target;
 		let {project, node} = toSourceNode(
@@ -299,9 +308,19 @@ test('updateNodeProps() and updateEffectProps() accept every edit and reset of a
 			continue;
 		}
 
-		const reset = getEditorPropReset({schema, field, key, propStatus});
+		const reset = getEditorPropReset({
+			target: isEffect ? 'effect' : 'layer',
+			schema,
+			field,
+			key,
+			propStatus,
+		});
 		if (!reset.canReset) {
 			count(`no reset of ${isEffect ? 'effect' : 'layer'}: ${reset.reason}`);
+			if (key === 'premountFor') {
+				count(`no reset of premountFor in ${target}: ${reset.reason}`);
+			}
+
 			continue;
 		}
 
@@ -315,7 +334,13 @@ test('updateNodeProps() and updateEffectProps() accept every edit and reset of a
 		}
 
 		expect(
-			getEditorPropReset({schema, field, key, propStatus: statuses[key]}),
+			getEditorPropReset({
+				target: isEffect ? 'effect' : 'layer',
+				schema,
+				field,
+				key,
+				propStatus: statuses[key],
+			}),
 			context,
 		).toEqual({canReset: false, reason: 'already-default'});
 		count(`reset of ${target}: ${propStatus.status}`);
@@ -343,6 +368,7 @@ test('updateNodeProps() and updateEffectProps() accept every edit and reset of a
 			'reset of a field in a variant: 10',
 			'reset of a field in a variant: 20',
 			'reset with corners',
+			'no reset of premountFor in effect: no-default',
 			...['layer', 'effect'].flatMap((target) =>
 				['already-default', 'computed', 'no-default'].map(
 					(reason) => `no reset of ${target}: ${reason}`,

@@ -1,3 +1,4 @@
+import {getEditorPropReset} from '@remotion/sdk';
 import {
 	isSchemaFieldHoldOnly,
 	isSchemaFieldKeyframable,
@@ -27,7 +28,6 @@ import {useSettings} from '../SettingsContext';
 import {callAddEffectKeyframe} from './call-add-keyframe';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
 import {getCopyValueMenuItem} from './get-copy-value-menu-item';
-import {getEffectPropReset} from './get-effect-prop-reset';
 import {
 	getKeyframeLocalFrame,
 	getKeyframeDisplayOffset,
@@ -515,12 +515,14 @@ export const TimelineEffectPropItem: React.FC<{
 
 	const reset = useMemo(
 		() =>
-			getEffectPropReset({
+			getEditorPropReset({
+				target: 'effect',
+				schema: field.effectSchema,
 				field: field.fieldSchema,
 				key: field.key,
 				propStatus,
 			}),
-		[field.fieldSchema, field.key, propStatus],
+		[field.effectSchema, field.fieldSchema, field.key, propStatus],
 	);
 
 	const canShowReset =

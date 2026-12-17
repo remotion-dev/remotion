@@ -35,6 +35,7 @@ export const resetProp = (project: CodemodProject, track: EditorLayer, key: stri
   });
 
   const reset = getEditorPropReset({
+    target: 'layer',
     schema: controls.schema,
     field,
     key,
@@ -58,7 +59,7 @@ The reset removes the keyframes of the prop. Resetting the [`playbackRate`](/doc
 
 ## Resetting a parameter of an effect
 
-Pass the schema of the effect and the status of the parameter, and write the updates with [`updateEffectProps()`](/docs/codemods/update-effect-props).
+Set [`target`](#target) to `'effect'`, pass the schema of the effect and the status of the parameter, and write the updates with [`updateEffectProps()`](/docs/codemods/update-effect-props).
 
 ```ts twoslash title="reset-effect-param.ts"
 // @moduleResolution: bundler
@@ -88,6 +89,7 @@ export const resetEffectParam = (
   }).effects[effectIndex];
 
   const reset = getEditorPropReset({
+    target: 'effect',
     schema,
     field,
     key,
@@ -115,6 +117,12 @@ export const resetEffectParam = (
 ## Parameters
 
 An object with the following properties:
+
+### target
+
+`'layer'` for a prop of a layer, `'effect'` for a parameter of an effect.
+
+Only layers have special rules for some keys: `premountFor`, `playbackRate` and `style.borderRadius`.
 
 ### schema
 
@@ -146,7 +154,7 @@ Whether resetting the prop changes something.
 
 Only set if `canReset` is `true`. An array of [`EditorPropUpdate`](/docs/sdk/get-editor-prop-edit#update) objects. Pass it as the `updates` of [`updateNodeProps()`](/docs/codemods/update-node-props#updates) or [`updateEffectProps()`](/docs/codemods/update-effect-props).
 
-The first item is the prop itself. Resetting `style.borderRadius` also resets the four corners, such as `style.borderTopLeftRadius`.
+The first item is the prop itself. Resetting `style.borderRadius` of a layer also resets the four corners, such as `style.borderTopLeftRadius`.
 
 If the default of the field is `null`, the reset writes `null` into the source code, for example `freeze={null}`. To remove the prop instead, replace the `value` of the item with `undefined`.
 
@@ -156,15 +164,15 @@ To show the reset of a layer prop before the source code is updated, pass `{type
 
 Only set if `canReset` is `false`. A code that says why the prop cannot be reset. It is not meant to be shown to users, the application writes the text.
 
-| Code              | The prop cannot be reset because                                                                                         |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `source-unknown`  | `propStatus` is `null`.                                                                                                  |
-| `computed`        | The value is an expression that cannot be edited.                                                                        |
-| `no-default`      | The [`default`](/docs/interactivity-schema#default) of the field is `undefined`. An exception is `premountFor`, see below. |
-| `keyframed`       | `premountFor` has keyframes.                                                                                             |
-| `already-default` | The prop is not set, or the default is written in the source code.                                                       |
+| Code              | The prop cannot be reset because                                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `source-unknown`  | `propStatus` is `null`.                                                                                                               |
+| `computed`        | The value is an expression that cannot be edited.                                                                                     |
+| `no-default`      | The [`default`](/docs/interactivity-schema#default) of the field is `undefined`. An exception is `premountFor` of a layer, see below. |
+| `keyframed`       | `premountFor` of a layer has keyframes.                                                                                               |
+| `already-default` | The prop is not set, or the default or `null` is written in the source code.                                                          |
 
-`premountFor` has no default in the schema, because an element without this prop uses the default of the preview. It is reset by removing it.
+`premountFor` of a layer has no default in the schema, because an element without this prop uses the default of the preview. It is reset by removing it.
 
 ## Compatibility
 

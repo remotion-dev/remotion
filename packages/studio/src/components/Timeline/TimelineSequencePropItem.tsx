@@ -741,6 +741,7 @@ export const TimelineSequencePropItem: React.FC<{
 	const reset = useMemo(
 		() =>
 			getEditorPropReset({
+				target: 'layer',
 				schema,
 				field: field.fieldSchema,
 				key: field.key,

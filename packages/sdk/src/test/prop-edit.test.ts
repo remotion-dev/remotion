@@ -231,7 +231,13 @@ describe('getEditorPropReset()', () => {
 		],
 	])('%s: %o as %s with %o', (reason, field, key, propStatus) => {
 		expect(
-			getEditorPropReset({schema: {[key]: field}, field, key, propStatus}),
+			getEditorPropReset({
+				target: 'layer',
+				schema: {[key]: field},
+				field,
+				key,
+				propStatus,
+			}),
 		).toEqual({canReset: false, reason});
 	});
 
@@ -245,7 +251,13 @@ describe('getEditorPropReset()', () => {
 		[premountFor, 'premountFor', inCode(null), undefined],
 	])('resets %o as %s with %o', (field, key, propStatus, value) => {
 		expect(
-			getEditorPropReset({schema: {[key]: field}, field, key, propStatus}),
+			getEditorPropReset({
+				target: 'layer',
+				schema: {[key]: field},
+				field,
+				key,
+				propStatus,
+			}),
 		).toStrictEqual({
 			canReset: true,
 			updates: [
@@ -257,6 +269,7 @@ describe('getEditorPropReset()', () => {
 	test('resetting the speed moves keyframes', () => {
 		expect(
 			getEditorPropReset({
+				target: 'layer',
 				schema: Interactive.baseSchema,
 				field: Interactive.baseSchema.playbackRate,
 				key: 'playbackRate',
@@ -287,6 +300,7 @@ describe('getEditorPropReset()', () => {
 
 		expect(
 			getEditorPropReset({
+				target: 'layer',
 				schema,
 				field: large,
 				key: 'padding',
@@ -305,6 +319,7 @@ describe('getEditorPropReset()', () => {
 		} satisfies InteractivitySchema;
 		const reset = (withSchema: InteractivitySchema) => {
 			const result = getEditorPropReset({
+				target: 'layer',
 				schema: withSchema,
 				field: schema['style.borderRadius'],
 				key: 'style.borderRadius',
@@ -340,5 +355,29 @@ describe('getEditorPropReset()', () => {
 				defaultValue: null,
 			},
 		]);
+	});
+
+	test('an effect has no special rules for the names of its parameters', () => {
+		const reset = (key: string, field: VisibleField) =>
+			getEditorPropReset({
+				target: 'effect',
+				schema: {
+					[key]: field,
+					'style.borderTopLeftRadius': number(1),
+				},
+				field,
+				key,
+				propStatus: inCode(5),
+			});
+		expect(reset('premountFor', number(undefined))).toEqual({
+			canReset: false,
+			reason: 'no-default',
+		});
+		for (const key of ['style.borderRadius', 'playbackRate']) {
+			expect(reset(key, number(1))).toStrictEqual({
+				canReset: true,
+				updates: [{key, value: 1, defaultValue: 1, retimeKeyframes: false}],
+			});
+		}
 	});
 });

@@ -68,11 +68,11 @@ export const getColorStatus = (project: CodemodProject, track: EditorLayer) => {
 
 The `status` of the result decides what the field shows:
 
-| `status`    | Meaning                                                         | Field                                                  |
-| ----------- | --------------------------------------------------------------- | ------------------------------------------------------ |
-| `static`    | `codeValue` is the evaluated value, or `undefined` if unset     | Editable. Show the `default` if unset.                 |
-| `computed`  | The value is an expression that cannot be edited                | Read-only                                              |
-| `keyframed` | The value is animated                                           | Read-only. A static value would replace the animation. |
+| `status`    | Meaning                                                     | Field                                                  |
+| ----------- | ----------------------------------------------------------- | ------------------------------------------------------ |
+| `static`    | `codeValue` is the evaluated value, or `undefined` if unset | Editable. Show the `default` if unset.                 |
+| `computed`  | The value is an expression that cannot be edited            | Read-only                                              |
+| `keyframed` | The value is animated                                       | Read-only. A static value would replace the animation. |
 
 ## Step 3: Preview and save the value
 
@@ -163,6 +163,7 @@ export const getColorReset = (track: EditorLayer) => {
   }
 
   return getEditorPropReset({
+    target: 'layer',
     schema,
     field: schema.color,
     key: 'color',

@@ -115,7 +115,7 @@ The default of the field. If `value` equals it, the prop is removed from the sou
 
 ### unchanged
 
-Whether the element already has this value. If `true`, there is nothing to save and a preview of the value can be removed.
+Whether the element already has this value. If `true`, there is nothing to save and a preview of the value can be removed. Arrays are compared by reference.
 
 A text that equals the default is not `unchanged` if the prop is not set, because saving it writes the text into the source code.
 
