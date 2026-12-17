@@ -9185,3 +9185,98 @@ test('pending effect copies expose their schema and keyframes before source refr
 		{effectKeyframes: [{effectIndex: 1, schema}]},
 	]);
 });
+
+test('selected keyframes are deleted with the video config they were selected with', async () => {
+	const schema = {
+		size: {type: 'number', default: 0, hiddenFromList: false},
+	} satisfies InteractivitySchema;
+	const videoConfig = {durationInFrames: 100, fps: 30, width: 100, height: 100};
+	const getNodePathInfo = (auxiliaryKeys: string[]) => {
+		const nodePathInfo = makeNodePathInfo(['body', 0], auxiliaryKeys);
+		return {
+			...nodePathInfo,
+			sequenceSubscriptionKey: {
+				...nodePathInfo.sequenceSubscriptionKey,
+				videoConfigValues: videoConfig,
+			},
+		};
+	};
+
+	const nodePath = getNodePathInfo([]).sequenceSubscriptionKey;
+	const sequence = makeTimelineSequence({schema, effects: [{schema}]});
+	if (!sequence.controls) throw new Error('Expected controls');
+	// The duration was changed while the keyframes stayed selected.
+	sequence.controls.videoConfigValues = {...videoConfig, durationInFrames: 200};
+	const {tracks} = EditorInternals.createTimelineCalculator()({
+		sequences: [sequence],
+		overrideIdsToNodePaths: {override: nodePath},
+	});
+	const size = {
+		status: 'keyframed' as const,
+		keyframeSyntax: 'expression' as const,
+		keyframeDisplayOffsetAdjustment: null,
+		interpolationFunction: 'interpolate' as const,
+		keyframes: [
+			{frame: 19, value: 0},
+			{
+				frame: {
+					type: 'video-config-subtraction' as const,
+					identifier: 'durationInFrames',
+					binding: {
+						type: 'video-config' as const,
+						field: 'durationInFrames' as const,
+					},
+					subtrahend: 1,
+				},
+				value: 80,
+			},
+		],
+		easing: [{type: 'linear' as const}],
+		clamping: {left: 'extend' as const, right: 'extend' as const},
+		posterize: undefined,
+		output: undefined,
+	};
+	const requests: unknown[] = [];
+	await deleteSelectedKeyframes({
+		keyframes: [
+			['controls', 'size'],
+			['effects', '0', 'size'],
+		].flatMap((auxiliaryKeys) =>
+			[19, 99].map((frame) => ({
+				nodePathInfo: getNodePathInfo(auxiliaryKeys),
+				frame,
+			})),
+		),
+		tracks,
+		propStatuses: {
+			[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
+				canUpdate: true,
+				durationDependentKeyframes: null,
+				props: {size},
+				effects: [
+					{
+						canUpdate: true,
+						effectIndex: 0,
+						callee: 'test',
+						importPath: null,
+						props: {size},
+					},
+				],
+			},
+		},
+		timelinePosition: 59,
+		clientId: 'test',
+		deleteKeyframes: (request) => {
+			requests.push(request);
+			return Promise.resolve();
+		},
+	});
+	const deletions = [19, 99].map((sourceFrame) => ({
+		sourceFrame,
+		valueWhenLastKeyframeDeleted: 40,
+		nodePath: {videoConfigValues: videoConfig},
+	}));
+	expect(requests).toMatchObject([
+		{sequenceKeyframes: deletions, effectKeyframes: deletions},
+	]);
+});

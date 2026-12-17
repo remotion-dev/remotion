@@ -167,6 +167,7 @@ export const useTimelineKeyframeDrag = ({
 						nodePathInfo: keyframe.nodePathInfo,
 						tracks,
 						propStatuses,
+						preferLayerVideoConfig: true,
 					});
 					if (prop !== null) {
 						props.set(keyframe, prop);

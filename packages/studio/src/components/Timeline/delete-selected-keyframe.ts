@@ -29,7 +29,14 @@ export const deleteSelectedKeyframes = ({
 	const changes = getTimelineKeyframeDeletions({
 		keyframes,
 		getKeyframeProp: ({nodePathInfo}) =>
-			getTimelineKeyframeProp({nodePathInfo, tracks, propStatuses}),
+			getTimelineKeyframeProp({
+				nodePathInfo,
+				tracks,
+				propStatuses,
+				// The frames of selected keyframes belong to the video config that was
+				// used when they were selected.
+				preferLayerVideoConfig: false,
+			}),
 		playheadFrame: timelinePosition,
 	});
 	if (changes.length === 0) {
