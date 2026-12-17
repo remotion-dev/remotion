@@ -44,13 +44,15 @@ for (const mode of ['flat', 'preserve-3d', 'contents'] as const) {
 		document.body.append(root);
 		t.onTestFinished(() => root.remove());
 		const transformStyleCache: TransformStyleCache = new WeakMap();
+		const options = {
+			element: child,
+			rootElement: root,
+			transformStyleCache,
+			isolated: false,
+			textMeasurement: null,
+		};
 		const measure = () => {
-			const plan = calculateTransforms({
-				element: child,
-				rootElement: root,
-				transformStyleCache,
-				isolated: false,
-			});
+			const plan = calculateTransforms(options);
 			try {
 				return plan.totalMatrix.m44;
 			} finally {
