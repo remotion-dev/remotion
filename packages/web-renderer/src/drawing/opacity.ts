@@ -1,5 +1,6 @@
 import type {VisibilitySnapshot} from '../internal-state';
 import {drawImageThroughReadbackCanvas} from './draw-dom-element';
+import {hasGeneratedBoxes} from './generated-boxes';
 
 // Accelerated Chromium rounds half-transparent black on white to 128
 // for CSS groups and pattern fills, but to 127 for drawImage. Software
@@ -73,7 +74,10 @@ export const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
 export const isSingleBackgroundFill = (
 	element: Element,
 	style: CSSStyleDeclaration,
-) => !element.hasChildNodes() && isPlainBox(element, style);
+) =>
+	!element.hasChildNodes() &&
+	isPlainBox(element, style) &&
+	!hasGeneratedBoxes(element);
 
 // Chromium can distribute opacity to a single paint operation. An
 // overflow clip or a second paint still needs an isolated group.

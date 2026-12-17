@@ -16,6 +16,7 @@ import {drawDepthShear} from './draw-depth-shear';
 import {drawElement, prepareShadowBox} from './draw-element';
 import {drawPerspectiveFill} from './draw-perspective-fill';
 import type {DrawFn} from './drawn-fn';
+import {hasGeneratedBoxes} from './generated-boxes';
 import {
 	getPrecomposedLayerGeometry,
 	getVisibleLayerGeometry,
@@ -710,7 +711,9 @@ export const processNode = async ({
 				plainOpacity &&
 				needsGroup &&
 				// Direct text needs the same group rounding as text inside a span.
-				(element.childElementCount > 0 || element.textContent?.trim()) &&
+				(element.childElementCount > 0 ||
+					element.textContent?.trim() ||
+					hasGeneratedBoxes(element)) &&
 				/Chrome\/|Chromium\//.test(userAgent) &&
 				scale === 1 &&
 				destinationRect.width === drawable.width &&

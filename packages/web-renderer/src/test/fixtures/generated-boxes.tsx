@@ -1,6 +1,30 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 2) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
+				<style>
+					{
+						'.generated-cover::before {content:""; display:block; width:100%;height:100%;background:blue}'
+					}
+				</style>
+				<div style={{position: 'relative'}}>
+					<div
+						className="generated-cover"
+						style={{
+							backgroundColor: 'red',
+							width: 320,
+							height: 200,
+							opacity: frame === 2 ? 0.5 : 1,
+							clipPath: frame === 3 ? 'inset(20px)' : 'none',
+						}}
+					/>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	return (
 		<AbsoluteFill style={{backgroundColor: '#122036', padding: 20, gap: 20}}>
 			<style>{`
@@ -29,5 +53,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 2,
+	durationInFrames: 4,
 } as const;

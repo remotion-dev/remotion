@@ -10,7 +10,7 @@ import {drawBorderRadius} from './draw-box-shadow';
 import {drawOutline} from './draw-outline';
 import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
-import {drawGeneratedBoxes} from './generated-boxes';
+import {drawGeneratedBoxes, hasGeneratedBoxes} from './generated-boxes';
 import {setOverflow} from './overflow';
 import {canRoundBackdrop} from './round-backdrop';
 import {drawRoundedFill} from './rounded-fill';
@@ -159,8 +159,11 @@ export const drawElement = async ({
 
 	// Canvas clips snap rectangular edges to pixels. For a plain color
 	// fill, draw the intersection directly to retain fractional coverage.
+	// An inset must clip the generated paint as well as the background.
+	const decorated = !hidden && hasGeneratedBoxes(element);
 	let fillRect: DOMRect | null = null;
 	if (
+		!decorated &&
 		computedStyle.clipPath.startsWith('inset(') &&
 		!computedStyle.clipPath.includes('round') &&
 		element instanceof HTMLDivElement &&
@@ -310,11 +313,7 @@ export const drawElement = async ({
 		finishRadius();
 	}
 
-	if (
-		!hidden &&
-		element instanceof HTMLDivElement &&
-		!element.hasChildNodes()
-	) {
+	if (decorated) {
 		const pending = drawGeneratedBoxes({
 			element,
 			context,

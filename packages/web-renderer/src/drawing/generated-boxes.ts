@@ -5,6 +5,14 @@ const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
 // Only synthesize empty decorations. Never insert measurement nodes into
 // the authored tree, where they could change :empty or sibling selectors.
+export const hasGeneratedBoxes = (
+	element: Element,
+): element is HTMLDivElement =>
+	element instanceof HTMLDivElement &&
+	!element.hasChildNodes() &&
+	(getComputedStyle(element, '::before').content === '""' ||
+		getComputedStyle(element, '::after').content === '""');
+
 export const drawGeneratedBoxes = ({
 	element,
 	context,
@@ -18,9 +26,6 @@ export const drawGeneratedBoxes = ({
 	rect: DOMRect;
 	scale: number;
 }) => {
-	const before = getComputedStyle(element, '::before');
-	const after = getComputedStyle(element, '::after');
-	if (before.content !== '""' && after.content !== '""') return;
 	const {width, height} = rect;
 	const w = Math.ceil(width * scale);
 	const h = Math.ceil(height * scale);
@@ -56,7 +61,8 @@ export const drawGeneratedBoxes = ({
 	// Read the generated styles synchronously before the renderer hides its
 	// scaffold again. A live CSSStyleDeclaration would inherit hidden.
 	const shown = withScaffoldVisible(element, () => {
-		for (const pseudo of [before, after]) {
+		for (const selector of ['::before', '::after']) {
+			const pseudo = getComputedStyle(element, selector);
 			if (
 				pseudo.content === 'none' ||
 				pseudo.content === 'normal' ||
