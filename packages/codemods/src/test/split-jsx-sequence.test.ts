@@ -375,3 +375,46 @@ test('splitJsxSequence rejects regular DOM elements', () => {
 		'<div> cannot be split',
 	);
 });
+
+test('splitJsxSequence rejects floating-point noise at sequence boundaries and normalizes right from', () => {
+	expect(() =>
+		split('<Sequence from={10} durationInFrames={2} />', 11.999999999999998, [
+			'from',
+			'durationInFrames',
+			'trimBefore',
+			'playbackRate',
+		]),
+	).toThrow(/sequence end/);
+	expect(() =>
+		split(
+			'<Sequence from={0} durationInFrames={7} playbackRate={1.5} />',
+			4.666666666666666,
+			['from', 'durationInFrames', 'trimBefore', 'playbackRate'],
+		),
+	).toThrow(/sequence end/);
+	expect(() =>
+		split(
+			'<Sequence from={0} durationInFrames={5} playbackRate={1.5} />',
+			3.333333333333333,
+			['from', 'durationInFrames', 'trimBefore', 'playbackRate'],
+		),
+	).toThrow(/sequence end/);
+	expect(() =>
+		split('<Sequence from={13} durationInFrames={5} />', 13.000000000000002, [
+			'from',
+			'durationInFrames',
+			'trimBefore',
+			'playbackRate',
+		]),
+	).toThrow(/sequence start/);
+
+	const output = split(
+		'<Sequence from={1} durationInFrames={10} />',
+		10.875000000000002,
+		['from', 'durationInFrames', 'trimBefore', 'playbackRate'],
+	);
+	expect(output).toContain('<Sequence from={1} durationInFrames={9.875} />');
+	expect(output).toContain(
+		'<Sequence from={10.875} durationInFrames={0.125} trimBefore={9.875} />',
+	);
+});

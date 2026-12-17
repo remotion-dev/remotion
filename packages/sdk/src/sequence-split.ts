@@ -1,7 +1,9 @@
-import type {CanUpdateSequencePropSource} from 'remotion';
+import type {CanUpdateSequencePropSource, VideoConfigValues} from 'remotion';
+import {NoReactInternals} from 'remotion/no-react';
 import type {EditorLayer} from './get-timeline-sequence-sort-key';
 import {
 	getEditorSequenceSplitEligibility,
+	getSplitBoundaryTolerance,
 	type EditorSequenceSplitReason,
 } from './sequence-actions';
 import {getTimelineParentFrame} from './timeline-clock';
@@ -17,6 +19,30 @@ export type EditorSequenceSplit =
 			/** Why the layer cannot be split. The application writes the text. */
 			readonly reason: EditorSequenceSplitReason;
 	  };
+
+const readStaticNumericProp = (
+	status: CanUpdateSequencePropSource | undefined,
+	videoConfigValues: VideoConfigValues | null,
+	defaultValue: number,
+): number | null => {
+	if (!status || status.status !== 'static') {
+		return null;
+	}
+
+	if (status.numericExpression !== undefined) {
+		const evaluated = NoReactInternals.evaluateSourceNumericValue(
+			status.numericExpression,
+			videoConfigValues,
+		);
+		return Number.isNaN(evaluated) ? null : evaluated;
+	}
+
+	if (typeof status.codeValue === 'number') {
+		return status.codeValue;
+	}
+
+	return defaultValue;
+};
 
 /** Whether a layer can be split at a composition frame, and where in its source. */
 export const getEditorSequenceSplit = ({
@@ -45,8 +71,62 @@ export const getEditorSequenceSplit = ({
 		return eligibility;
 	}
 
+	const sourceFrame = getTimelineParentFrame({track, frame});
+	if (propStatuses !== null) {
+		const videoConfigValues =
+			track.nodePathInfo?.sequenceSubscriptionKey.videoConfigValues ??
+			track.sequence.controls?.videoConfigValues ??
+			null;
+		const sourceFrom = readStaticNumericProp(
+			propStatuses.from,
+			videoConfigValues,
+			0,
+		);
+		if (
+			sourceFrom !== null &&
+			sourceFrame <=
+				sourceFrom + getSplitBoundaryTolerance(sourceFrame, sourceFrom)
+		) {
+			return {
+				canSplit: false,
+				reason: 'at-or-before-start',
+			};
+		}
+
+		const sourceDuration = readStaticNumericProp(
+			propStatuses.durationInFrames,
+			videoConfigValues,
+			Infinity,
+		);
+		if (sourceFrom !== null && sourceDuration !== null) {
+			const playbackRate =
+				readStaticNumericProp(
+					propStatuses.playbackRate,
+					videoConfigValues,
+					1,
+				) ?? 1;
+			if (playbackRate > 0) {
+				const sourceEnd =
+					sourceDuration === Infinity
+						? Infinity
+						: sourceFrom + sourceDuration / playbackRate;
+				if (
+					Number.isFinite(sourceEnd) &&
+					sourceFrame >=
+						sourceEnd -
+							getSplitBoundaryTolerance(sourceFrame, sourceFrom, sourceEnd)
+				) {
+					return {
+						canSplit: false,
+						reason: 'at-or-after-end',
+					};
+				}
+			}
+		}
+	}
+
 	return {
 		canSplit: true,
-		sourceFrame: getTimelineParentFrame({track, frame}),
+		sourceFrame,
 	};
 };

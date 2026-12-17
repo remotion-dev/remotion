@@ -361,3 +361,102 @@ test('getEditorSequenceSplit() only needs data that a MessagePort can send', () 
 		),
 	).toEqual({canSplit: false, reason: 'at-or-before-start'});
 });
+
+test('getEditorSequenceSplit() refuses exact start and end frames under nested playback rates despite floating-point drift', () => {
+	// Outer(from=2, rate=1.5) > Inner(from=10, dur=5): ends at 2 + 15 / 1.5 = 12
+	const innerDur5 = getTrack(
+		{from: 10, duration: 5},
+		{from: 2, sequencePlaybackRate: 1.5},
+	);
+	expect(
+		getEditorSequenceSplit({
+			track: innerDur5,
+			propStatuses: {from: staticValue(10), durationInFrames: staticValue(5)},
+			frame: 12,
+		}),
+	).toEqual({canSplit: false, reason: 'at-or-after-end'});
+	expect(
+		getEditorSequenceSplit({
+			track: innerDur5,
+			propStatuses: {from: staticValue(10), durationInFrames: staticValue(5)},
+			frame: 11,
+		}),
+	).toEqual({canSplit: true, sourceFrame: 13.5});
+
+	// Outer(from=2, rate=1.5) > Inner(from=10, dur=2): ends at 2 + 12 / 1.5 = 10
+	const innerDur2 = getTrack(
+		{from: 10, duration: 2},
+		{from: 2, sequencePlaybackRate: 1.5},
+	);
+	expect(
+		getEditorSequenceSplit({
+			track: innerDur2,
+			propStatuses: {from: staticValue(10), durationInFrames: staticValue(2)},
+			frame: 10,
+		}),
+	).toEqual({canSplit: false, reason: 'at-or-after-end'});
+
+	// Outer(from=0, rate=1/3) > Inner(from=0, dur=5, rate=1.5):
+	// (5 / 1.5) / (1 / 3) = 10.000000000000002 in IEEE-754, true end is 10
+	const innerSlowParentFastChild = getTrack(
+		{from: 0, duration: 5 / 1.5, sequencePlaybackRate: 1.5},
+		{from: 0, sequencePlaybackRate: 1 / 3},
+	);
+	expect(
+		getEditorSequenceSplit({
+			track: innerSlowParentFastChild,
+			propStatuses: {},
+			frame: 10,
+		}),
+	).toEqual({canSplit: false, reason: 'at-or-after-end'});
+	expect(
+		getEditorSequenceSplit({
+			track: innerSlowParentFastChild,
+			propStatuses: {
+				from: staticValue(0),
+				durationInFrames: staticValue(5),
+				playbackRate: staticValue(1.5),
+			},
+			frame: 10,
+		}),
+	).toEqual({canSplit: false, reason: 'at-or-after-end'});
+
+	// Outer(from=0, trimBefore=1, rate=1.5) > Inner(from=13, dur=5):
+	// true start is (13 - 1) / 1.5 = 8
+	const innerTrimmedParentStart = getTrack(
+		{from: 13, duration: 5},
+		{from: 0, trimBefore: 1, sequencePlaybackRate: 1.5},
+	);
+	expect(
+		getEditorSequenceSplit({
+			track: innerTrimmedParentStart,
+			propStatuses: {},
+			frame: 8,
+		}),
+	).toEqual({canSplit: false, reason: 'at-or-before-start'});
+
+	// Outer(from=0, rate=0.3) > Mid(from=0, rate=0.75) > Inner(from=0, dur=3, rate=1/3):
+	// true end is (3 / (1/3)) / 0.75 / 0.3 = 40
+	const twoParentTrack = getTracks([
+		makeSequence('outer', {from: 0, duration: 300, sequencePlaybackRate: 0.3}),
+		makeSequence('mid', {
+			parent: 'outer',
+			from: 0,
+			duration: 300,
+			sequencePlaybackRate: 0.75,
+		}),
+		makeSequence('layer', {
+			parent: 'mid',
+			from: 0,
+			duration: 3 / (1 / 3),
+			sequencePlaybackRate: 1 / 3,
+		}),
+	]).find(({sequence}) => sequence.id === 'layer')!;
+	expect(
+		getEditorSequenceSplit({
+			track: twoParentTrack,
+			propStatuses: {},
+			frame: 40,
+		}),
+	).toEqual({canSplit: false, reason: 'at-or-after-end'});
+});

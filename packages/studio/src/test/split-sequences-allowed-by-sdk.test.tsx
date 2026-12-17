@@ -240,7 +240,7 @@ test('splitSequences() accepts every split that getEditorSequenceSplit() allows'
 		Custom: 0,
 	};
 	const failures: unknown[] = [];
-	for (const {name, tagName, parents, splitPosition, source} of layers) {
+	for (const {name, tagName, splitPosition, source} of layers) {
 		const track = controller.layers
 			.getSnapshot()
 			.find(({sequence}) => sequence.displayName === name);
@@ -261,15 +261,6 @@ test('splitSequences() accepts every split that getEditorSequenceSplit() allows'
 			Math.ceil(end),
 		]);
 		for (const frame of frames) {
-			// Rounding can allow a split exactly at the edge of a nested layer:
-			// https://github.com/remotion-dev/remotion/issues/14181
-			if (
-				parents.length > 0 &&
-				Math.min(Math.abs(frame - start), Math.abs(frame - end)) < 1e-6
-			) {
-				continue;
-			}
-
 			const split = getEditorSequenceSplit({
 				track,
 				propStatuses: getNodeProps({project, node, keys: timingKeys}).props,
@@ -321,4 +312,138 @@ test('splitSequences() accepts every split that getEditorSequenceSplit() allows'
 
 	expect(failures).toEqual([]);
 	expect(Math.min(...Object.values(allowedSplits))).toBeGreaterThan(20);
+});
+
+test('getEditorSequenceSplit() refuses exact nested playbackRate edges that would fail or zero out durationInFrames', () => {
+	cleanup();
+	const cases = [
+		{
+			name: 'dur5-at-12',
+			playhead: 12,
+			outer: {from: 2, playbackRate: 1.5},
+			inner: {from: 10, durationInFrames: 5},
+			reason: 'at-or-after-end' as const,
+		},
+		{
+			name: 'dur2-at-10',
+			playhead: 10,
+			outer: {from: 2, playbackRate: 1.5},
+			inner: {from: 10, durationInFrames: 2},
+			reason: 'at-or-after-end' as const,
+		},
+		{
+			name: 'slow-parent-fast-child-dur5-at-10',
+			playhead: 10,
+			outer: {from: 0, playbackRate: 1 / 3},
+			inner: {from: 0, durationInFrames: 5, playbackRate: 1.5},
+			reason: 'at-or-after-end' as const,
+		},
+		{
+			name: 'slow-parent-fast-child-dur7-at-14',
+			playhead: 14,
+			outer: {from: 0, playbackRate: 1 / 3},
+			inner: {from: 0, durationInFrames: 7, playbackRate: 1.5},
+			reason: 'at-or-after-end' as const,
+		},
+		{
+			name: 'trimmed-parent-start-at-8',
+			playhead: 8,
+			outer: {from: 0, trimBefore: 1, playbackRate: 1.5},
+			inner: {from: 13, durationInFrames: 5},
+			reason: 'at-or-before-start' as const,
+		},
+	];
+
+	const controller = createEditorController();
+	const Composition = () =>
+		cases.map(({name, outer, inner}) => (
+			<Sequence key={name} name={`outer-${name}`} {...outer}>
+				<Sequence name={name} {...inner}>
+					<div />
+				</Sequence>
+			</Sequence>
+		));
+	render(
+		<Canvas controller={controller}>
+			<Player
+				component={Composition}
+				durationInFrames={100}
+				compositionWidth={100}
+				compositionHeight={100}
+				fps={fps}
+				initialFrame={10}
+				numberOfSharedAudioTags={0}
+				initiallyMuted
+				acknowledgeRemotionLicense
+			/>
+		</Canvas>,
+	);
+
+	const project = {
+		rootDir: '/',
+		files: Object.fromEntries(
+			cases.map(({name, outer, inner}) => [
+				`/${name}.tsx`,
+				`import {Sequence} from 'remotion';
+export const Comp = () => (
+	<Sequence name="outer-${name}" ${printAttributes({...outer, durationInFrames: null, trimBefore: outer.trimBefore ?? null}, false)}>
+		<Sequence name="${name}" ${printAttributes({trimBefore: null, playbackRate: null, ...inner}, false)}>
+			<div />
+		</Sequence>
+	</Sequence>
+);
+`,
+			]),
+		),
+	};
+	const nodes = new Map<string, NodeReference>(
+		cases.map(({name}) => [
+			name,
+			getNodes({project, filePath: `/${name}.tsx`}).findLast(
+				(node) => node.tagName === 'Sequence',
+			)!,
+		]),
+	);
+	act(() => {
+		controller.setSequenceNodePaths(
+			Object.fromEntries(
+				controller.layers.getSnapshot().flatMap(({sequence}) => {
+					const node = nodes.get(sequence.displayName);
+					return node && sequence.controls
+						? [
+								[
+									sequence.controls.overrideId,
+									{
+										absolutePath: node.filePath,
+										nodePath: node.nodePath,
+										sequenceKeys: Object.keys(
+											Internals.getFlatSchemaWithAllKeys(
+												sequence.controls.schema,
+											),
+										),
+										effectKeys: [],
+										videoConfigValues: sequence.controls.videoConfigValues,
+									},
+								],
+							]
+						: [];
+				}),
+			),
+		);
+	});
+
+	for (const {name, playhead: edgeFrame, reason} of cases) {
+		const track = controller.layers
+			.getSnapshot()
+			.find(({sequence}) => sequence.displayName === name)!;
+		const node = nodes.get(name)!;
+		const propStatuses = getNodeProps({project, node, keys: timingKeys}).props;
+		expect(
+			getEditorSequenceSplit({
+				track,
+				propStatuses,
+				frame: edgeFrame,
+			}),
+		).toEqual({canSplit: false, reason});
+	}
 });

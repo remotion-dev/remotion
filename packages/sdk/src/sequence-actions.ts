@@ -85,6 +85,17 @@ const staticNumberish = (
 	);
 };
 
+export const getSplitBoundaryTolerance = (...values: number[]) => {
+	let scale = 1;
+	for (const value of values) {
+		if (Number.isFinite(value)) {
+			scale = Math.max(scale, Math.abs(value));
+		}
+	}
+
+	return Number.EPSILON * scale * 64;
+};
+
 /** Whether the source code of a layer allows splitting it, and at which frame. */
 export const getEditorSequenceSplitEligibility = ({
 	track,
@@ -184,14 +195,17 @@ export const getEditorSequenceSplitEligibility = ({
 				? Infinity
 				: sequence.from + sequence.duration;
 
-		if (splitFrame <= start) {
+		if (splitFrame <= start + getSplitBoundaryTolerance(splitFrame, start)) {
 			return {
 				canSplit: false,
 				reason: 'at-or-before-start',
 			};
 		}
 
-		if (splitFrame >= end) {
+		if (
+			Number.isFinite(end) &&
+			splitFrame >= end - getSplitBoundaryTolerance(splitFrame, start, end)
+		) {
 			return {
 				canSplit: false,
 				reason: 'at-or-after-end',

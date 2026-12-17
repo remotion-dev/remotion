@@ -64,6 +64,17 @@ const normalizeComputedTiming = (value: number): number => {
 	return Number.isInteger(value) ? value : Number(value.toPrecision(15));
 };
 
+const getSplitBoundaryTolerance = (...values: number[]): number => {
+	let scale = 1;
+	for (const value of values) {
+		if (Number.isFinite(value)) {
+			scale = Math.max(scale, Math.abs(value));
+		}
+	}
+
+	return Number.EPSILON * scale * 64;
+};
+
 // `null` means the prop is absent.
 type SequenceTiming = {
 	from: VideoConfigNumericExpression | null;
@@ -491,13 +502,44 @@ export const splitJsxSequences = ({
 			const finiteEnd =
 				timelineDuration === Infinity ? Infinity : from + timelineDuration;
 
-			if (splitFrame <= from) {
+			if (splitFrame <= from + getSplitBoundaryTolerance(splitFrame, from)) {
 				throw new Error('Cannot split at or before the sequence start');
 			}
 
-			if (splitFrame >= finiteEnd) {
+			if (
+				Number.isFinite(finiteEnd) &&
+				splitFrame >=
+					finiteEnd - getSplitBoundaryTolerance(splitFrame, from, finiteEnd)
+			) {
 				throw new Error('Cannot split at or after the sequence end');
 			}
+
+			// Match Studio's numeric dragger precision while retaining fractional frames.
+			const normalizedSplitFrame = normalizeComputedTiming(splitFrame);
+			const leftTimelineDuration = normalizeComputedTiming(splitFrame - from);
+			const leftDuration = normalizeComputedTiming(
+				leftTimelineDuration * timing.playbackRate,
+			);
+			const rightDuration =
+				contentDuration === Infinity
+					? Infinity
+					: normalizeComputedTiming(contentDuration - leftDuration);
+			if (leftDuration <= 0) {
+				throw new Error('Cannot split at or before the sequence start');
+			}
+
+			if (rightDuration <= 0) {
+				throw new Error('Cannot split at or after the sequence end');
+			}
+
+			const rightTrimBefore = normalizeComputedTiming(
+				(timing.trimBefore === null
+					? 0
+					: NoReactInternals.evaluateSourceNumericValue(
+							timing.trimBefore,
+							null,
+						)) + leftDuration,
+			);
 
 			let isInsideTrack = false;
 			let ancestor = jsxPath.parentPath;
@@ -518,12 +560,13 @@ export const splitJsxSequences = ({
 
 			return {
 				isInsideTrack,
-				contentDuration,
-				from,
 				jsxElement,
 				jsxPath,
+				leftDuration,
+				normalizedSplitFrame,
 				right: copy.node as JSXElement,
-				splitFrame,
+				rightDuration,
+				rightTrimBefore,
 				timing,
 			};
 		},
@@ -533,33 +576,17 @@ export const splitJsxSequences = ({
 	const insertedElements: JSXElement[] = [];
 	const sourceEdits = targets.map(
 		({
-			contentDuration,
-			from,
 			isInsideTrack,
 			jsxElement,
 			jsxPath,
+			leftDuration,
+			normalizedSplitFrame,
 			right,
-			splitFrame,
+			rightDuration,
+			rightTrimBefore,
 			timing,
 		}) => {
 			insertedElements.push(right);
-			// Match Studio's numeric dragger precision while retaining fractional frames.
-			const leftTimelineDuration = normalizeComputedTiming(splitFrame - from);
-			const leftDuration = normalizeComputedTiming(
-				leftTimelineDuration * timing.playbackRate,
-			);
-			const rightDuration =
-				contentDuration === Infinity
-					? Infinity
-					: normalizeComputedTiming(contentDuration - leftDuration);
-			const rightTrimBefore = normalizeComputedTiming(
-				(timing.trimBefore === null
-					? 0
-					: NoReactInternals.evaluateSourceNumericValue(
-							timing.trimBefore,
-							null,
-						)) + leftDuration,
-			);
 
 			setNumericAttribute({
 				element: jsxElement,
@@ -571,7 +598,7 @@ export const splitJsxSequences = ({
 			setNumericAttribute({
 				element: right,
 				name: 'from',
-				value: splitFrame,
+				value: normalizedSplitFrame,
 				expression: timing.from,
 				omitIfMissing: false,
 			});
