@@ -53,7 +53,8 @@ export const drawElement = async ({
 			shadowBox();
 		}
 
-		return {cleanupAfterChildren: null};
+		// Continue through the transform and overflow clip for text and children.
+		if (!element.hasChildNodes()) return {cleanupAfterChildren: null};
 	}
 
 	let blurred = false;
@@ -170,6 +171,7 @@ export const drawElement = async ({
 	});
 
 	const paintedRoundedFill =
+		!shadowBox &&
 		!hidden &&
 		computedStyle.borderRadius !== '0px' &&
 		// Measurement spans draw glyphs in the box pass that this replaces.
@@ -181,7 +183,7 @@ export const drawElement = async ({
 			rect,
 			corners: borderRadius,
 		}));
-	if (!hidden && !paintedRoundedFill) {
+	if (!hidden && !paintedRoundedFill && !shadowBox) {
 		// Draw box shadow before border radius clip and background
 		drawBorderRadius({
 			ctx: context,
