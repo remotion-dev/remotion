@@ -415,6 +415,12 @@ test.each<{
 		selected: '23',
 	},
 	{
+		name: 'a keyframe, but not selected ones that do not exist,',
+		item: keyframe(20),
+		selection: [keyframe(45), keyframe(20), easing(30, 60, 2)],
+		selected: '23,30-60',
+	},
+	{
 		name: 'the line next to a keyframe that is not selected',
 		item: keyframe(20),
 		selection: [easing(10, 20, 0)],

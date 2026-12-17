@@ -192,6 +192,8 @@ The array is empty after a click, if the keyframes returned to the start, if the
 
 Everything that is selected, with the moved keyframes and lines at their new frames. Pass it to [`setSelectedItems()`](/docs/sdk/create-editor-selection-controller#setselecteditems). `null` if the selection stays as it is.
 
+After dragging a selected keyframe, selected keyframes that do not exist are left out, for example because the source changed since they were selected.
+
 ## Return value
 
 A function that cancels the drag, or `null` if the press was not made with the primary button. Call it when the element is unmounted.

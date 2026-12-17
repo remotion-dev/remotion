@@ -54,7 +54,11 @@ export type TimelineKeyframeDragEnd = {
 	readonly changes: readonly EditorKeyframeChange<
 		Extract<EditorKeyframeOperation, {type: 'move'}>
 	>[];
-	/** Everything that is selected, at the new frames. `null` if the selection stays as it is. */
+	/**
+	 * Everything that is selected, at the new frames. `null` if the selection
+	 * stays as it is. After dragging a selected keyframe, selected keyframes that
+	 * do not exist are left out.
+	 */
 	readonly selectedItems: readonly EditorSelectionItem[] | null;
 };
 
@@ -386,6 +390,11 @@ export const startTimelineKeyframeDrag = ({
 			window.removeEventListener('keydown', onEscape, true);
 			const released = isPointerSessionRelease(reason, endEvent);
 			if (dragged && released && delta !== 0 && canMove()) {
+				const missingKeys = new Set(
+					keyframesToDrag
+						.filter((keyframe) => !movedKeyframes.includes(keyframe))
+						.map(getEditorSelectionItemKey),
+				);
 				onDragEnd({
 					changes: getGroups().map(({prop, targets}) => ({
 						nodePathInfo: prop.nodePathInfo,
@@ -400,7 +409,11 @@ export const startTimelineKeyframeDrag = ({
 					selectedItems: getSelectionAfterDrag({
 						delta,
 						keyframes: movedKeyframes,
-						selectedItems: getSelectedItems(),
+						selectedItems: getSelectedItems().filter(
+							(selection) =>
+								!isKeyframe ||
+								!missingKeys.has(getEditorSelectionItemKey(selection)),
+						),
 					}),
 				});
 				return;
