@@ -152,8 +152,10 @@ export const createPaintOrderTraversal = ({
 				(childStyle.position === 'static' && !flexOrGrid)
 					? 0
 					: Number(childStyle.zIndex);
-			// Nonzero levels can escape a parent without a stacking context.
-			if (outsideContext && level !== 0) return null;
+			// A negative layer can paint behind the parent's background. Positive
+			// levels still sort above zero among these siblings, even when the
+			// parent does not establish its own stacking context.
+			if (outsideContext && level < 0) return null;
 			levels.set(child, {
 				level,
 				// Out-of-flow children do not participate as flex or grid items.
