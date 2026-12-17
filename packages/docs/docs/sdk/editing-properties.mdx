@@ -134,7 +134,7 @@ export const commitColor = async (track: EditorLayer, value: string) => {
 
 `getProject()` and `commit()` are functions of your application, as in [Turning changes into code](/docs/sdk/applying-changes#example).
 
-When the new value equals the `default` of the field, the prop is removed from the source.
+When the new value equals the `default` of the field, the codemod removes the prop from the source.
 
 If the user cancels, call `controller.optimisticValues.clear()` without saving.
 
@@ -187,7 +187,7 @@ export const resetColor = async (track: EditorLayer) => {
 };
 ```
 
-A prop with keyframes can be reset as well. The keyframes are removed.
+Resetting a prop that has keyframes removes the keyframes.
 
 ## Animated props
 
