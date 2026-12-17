@@ -1,12 +1,11 @@
 import {
-	EditorInternals,
 	findEditorLayers,
-	getEditorKeyframes,
+	getEditorKeyframeSourceFrame,
+	getEditorKeyframeToggle,
 } from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo} from 'react';
 import type {
 	CanUpdateSequencePropStatus,
-	CanUpdateSequencePropStatusKeyframed,
 	DragOverrideValue,
 	GetDragOverrides,
 	GetEffectDragOverrides,
@@ -32,20 +31,9 @@ import {timelineNodePathInfoToKey} from '../../helpers/timeline-node-path-key';
 import {ActionTooltip} from '../ActionTooltip';
 import {ExpandedTracksSetterContext} from '../ExpandedTracksProvider';
 import {showNotification} from '../Notifications/NotificationCenter';
-import {
-	callAddKeyframes,
-	type AddEffectKeyframeChange,
-	type AddSequenceKeyframeChange,
-} from './call-add-keyframe';
-import {
-	useDeleteKeyframes,
-	type DeleteEffectKeyframeChange,
-	type DeleteSequenceKeyframeChange,
-} from './call-delete-keyframe';
-import {
-	getKeyframeDisplayOffset,
-	getKeyframeSourceFrame,
-} from './get-timeline-keyframes';
+import {callAddKeyframes} from './call-add-keyframe';
+import {useDeleteKeyframes} from './call-delete-keyframe';
+import {getKeyframeRequests} from './get-keyframe-requests';
 import {getCurrentFrame} from './imperative-state';
 import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
 import {getStudioSequencePropStatus} from './sequence-keyframe-timing';
@@ -58,14 +46,6 @@ import {
 	useTimelineSelection,
 	type TimelineSelection,
 } from './TimelineSelection';
-
-const {
-	getEditorKeyframeValueToAdd,
-	getNextKeyframeDisplayFrame,
-	getPreviousKeyframeDisplayFrame,
-	hasKeyframeAtSourceFrame,
-	isEditorKeyframablePropStatus,
-} = EditorInternals;
 
 const NAV_BUTTON_SIZE = 14;
 const INSPECTOR_NAV_BUTTON_WIDTH = NAV_BUTTON_SIZE / 2;
@@ -114,12 +94,6 @@ const inspectorPreviousNavButtonStyle: React.CSSProperties = {
 	marginRight: INSPECTOR_PREVIOUS_BUTTON_EXTRA_GAP,
 };
 
-const isKeyframedStatus = (
-	status: CanUpdateSequencePropStatus,
-): status is CanUpdateSequencePropStatusKeyframed => {
-	return status.status === 'keyframed';
-};
-
 const diamondButtonStyle: React.CSSProperties = {
 	...navButtonStyle,
 	background: 'none',
@@ -127,20 +101,30 @@ const diamondButtonStyle: React.CSSProperties = {
 
 const svgStyle: React.CSSProperties = {display: 'block', flexShrink: 0};
 
-type KeyframeControlTarget = {
-	readonly nodePathInfo: SequenceNodePathInfo;
-	readonly fieldKey: string;
-	readonly propStatus: CanUpdateSequencePropStatus;
-	readonly nodePath: SequencePropsSubscriptionKey;
+type KeyframeControlTarget = Omit<
+	Parameters<typeof getEditorKeyframeToggle>[0],
+	'durationInFrames'
+> & {
 	readonly fileName: string;
-	readonly keyframeDisplayOffset: number;
-	readonly keyframePlaybackRate: number;
-	readonly sourceFrame: number;
+	readonly nodePath: SequencePropsSubscriptionKey;
 	readonly defaultValue: unknown;
-	readonly dragOverrideValue: DragOverrideValue | undefined;
-	readonly schema: InteractivitySchema;
-	readonly effectIndex: number | null;
 };
+
+const getToggle = ({
+	fileName: _fileName,
+	nodePath: _nodePath,
+	defaultValue,
+	propStatus,
+	...target
+}: KeyframeControlTarget & {readonly durationInFrames: number}) =>
+	getEditorKeyframeToggle({
+		...target,
+		// The default can depend on the value of an enum.
+		propStatus:
+			propStatus.status === 'static' && propStatus.codeValue === undefined
+				? {...propStatus, codeValue: defaultValue}
+				: propStatus,
+	});
 
 const isKeyframeControlSelection = (
 	selection: TimelineSelection,
@@ -249,180 +233,59 @@ const resolveKeyframeControlTarget = ({
 		return null;
 	}
 
+	const {field} = fieldNode;
 	const nodePath = nodePathInfo.sequenceSubscriptionKey;
-	if (fieldNode.field.kind === 'sequence-field') {
-		const sequenceSelectedPropStatus = getStudioSequencePropStatus(
+	const base = {
+		nodePathInfo,
+		fileName: nodePath.absolutePath,
+		nodePath,
+		track: {
+			keyframeDisplayOffset: track.keyframeDisplayOffset,
+			keyframePlaybackRate: track.keyframePlaybackRate,
+		},
+		key: field.key,
+		defaultValue: field.fieldSchema.default,
+		frame: timelinePosition,
+	};
+	if (field.kind === 'sequence-field') {
+		const propStatus = getStudioSequencePropStatus(
 			propStatuses,
 			nodePath,
-			fieldNode.field.key,
+			field.key,
 			getLayerKeyframeTiming(track.sequence),
 		);
-		if (sequenceSelectedPropStatus === null) {
-			return null;
-		}
-
-		return {
-			nodePathInfo,
-			fieldKey: fieldNode.field.key,
-			propStatus: sequenceSelectedPropStatus,
-			nodePath,
-			fileName: nodePath.absolutePath,
-			keyframePlaybackRate: track.keyframePlaybackRate,
-			keyframeDisplayOffset: getKeyframeDisplayOffset({
-				propStatus: sequenceSelectedPropStatus,
-				keyframeDisplayOffset: track.keyframeDisplayOffset,
-				keyframePlaybackRate: track.keyframePlaybackRate,
-			}),
-			sourceFrame: getKeyframeSourceFrame({
-				displayFrame: timelinePosition,
-				propStatus: sequenceSelectedPropStatus,
-				keyframeDisplayOffset: getKeyframeDisplayOffset({
-					propStatus: sequenceSelectedPropStatus,
-					keyframeDisplayOffset: track.keyframeDisplayOffset,
-					keyframePlaybackRate: track.keyframePlaybackRate,
-				}),
-				keyframePlaybackRate: track.keyframePlaybackRate,
-			}),
-			defaultValue: fieldNode.field.fieldSchema.default,
-			dragOverrideValue: (getDragOverrides(nodePath) ?? {})[
-				fieldNode.field.key
-			],
-			schema: track.sequence.controls.schema,
-			effectIndex: null,
-		};
+		return propStatus === null
+			? null
+			: {
+					...base,
+					effectIndex: null,
+					schema: track.sequence.controls.schema,
+					propStatus,
+					optimisticValue: (getDragOverrides(nodePath) ?? {})[field.key],
+				};
 	}
 
+	const {effectIndex} = field;
 	const effectStatus = getProjectedEffectPropStatuses({
 		propStatuses,
 		nodePath,
-		effectIndex: fieldNode.field.effectIndex,
+		effectIndex,
 	});
-	const effectSelectedPropStatus =
+	const effectPropStatus =
 		effectStatus.type === 'can-update-effect'
-			? (effectStatus.props?.[fieldNode.field.key] ?? null)
+			? (effectStatus.props?.[field.key] ?? null)
 			: null;
-	if (effectSelectedPropStatus === null) {
-		return null;
-	}
-
-	return {
-		nodePathInfo,
-		fieldKey: fieldNode.field.key,
-		propStatus: effectSelectedPropStatus,
-		nodePath,
-		fileName: nodePath.absolutePath,
-		keyframePlaybackRate: track.keyframePlaybackRate,
-		keyframeDisplayOffset: getKeyframeDisplayOffset({
-			propStatus: effectSelectedPropStatus,
-			keyframeDisplayOffset: track.keyframeDisplayOffset,
-			keyframePlaybackRate: track.keyframePlaybackRate,
-		}),
-		sourceFrame: getKeyframeSourceFrame({
-			displayFrame: timelinePosition,
-			propStatus: effectSelectedPropStatus,
-			keyframeDisplayOffset: getKeyframeDisplayOffset({
-				propStatus: effectSelectedPropStatus,
-				keyframeDisplayOffset: track.keyframeDisplayOffset,
-				keyframePlaybackRate: track.keyframePlaybackRate,
-			}),
-			keyframePlaybackRate: track.keyframePlaybackRate,
-		}),
-		defaultValue: fieldNode.field.fieldSchema.default,
-		dragOverrideValue: getEffectDragOverrides(
-			nodePath,
-			fieldNode.field.effectIndex,
-		)[fieldNode.field.key],
-		schema: fieldNode.field.effectSchema,
-		effectIndex: fieldNode.field.effectIndex,
-	};
-};
-
-const hasTargetKeyframeAtCurrentFrame = (target: KeyframeControlTarget) => {
-	if (!isKeyframedStatus(target.propStatus)) {
-		return false;
-	}
-
-	return hasKeyframeAtSourceFrame(
-		target.propStatus.keyframes,
-		target.sourceFrame,
-	);
-};
-
-const getAddChange = (
-	target: KeyframeControlTarget,
-): AddSequenceKeyframeChange | AddEffectKeyframeChange | null => {
-	if (
-		!isEditorKeyframablePropStatus({
-			propStatus: target.propStatus,
-			schema: target.schema,
-			key: target.fieldKey,
-		}) ||
-		hasTargetKeyframeAtCurrentFrame(target)
-	) {
-		return null;
-	}
-
-	const value = getEditorKeyframeValueToAdd({
-		propStatus: target.propStatus,
-		schema: target.schema,
-		key: target.fieldKey,
-		sourceFrame: target.sourceFrame,
-		defaultValue: target.defaultValue,
-		dragOverrideValue: target.dragOverrideValue,
-	});
-	if (value === null) {
-		return null;
-	}
-
-	const change = {
-		fileName: target.fileName,
-		nodePath: target.nodePath,
-		fieldKey: target.fieldKey,
-		sourceFrame: target.sourceFrame,
-		value,
-		schema: target.schema,
-	};
-
-	if (target.effectIndex === null) {
-		return change;
-	}
-
-	return {
-		...change,
-		effectIndex: target.effectIndex,
-	};
-};
-
-const getDeleteChange = (
-	target: KeyframeControlTarget,
-): DeleteSequenceKeyframeChange | DeleteEffectKeyframeChange | null => {
-	if (!hasTargetKeyframeAtCurrentFrame(target)) {
-		return null;
-	}
-
-	const change = {
-		fileName: target.fileName,
-		nodePath: target.nodePath,
-		fieldKey: target.fieldKey,
-		sourceFrame: target.sourceFrame,
-		schema: target.schema,
-		valueWhenLastKeyframeDeleted: null,
-	};
-
-	if (target.effectIndex === null) {
-		return change;
-	}
-
-	return {
-		...change,
-		effectIndex: target.effectIndex,
-	};
-};
-
-const hasEffectIndex = <T extends object>(
-	change: T,
-): change is T & {readonly effectIndex: number} => {
-	return 'effectIndex' in change;
+	return effectPropStatus === null
+		? null
+		: {
+				...base,
+				effectIndex,
+				schema: field.effectSchema,
+				propStatus: effectPropStatus,
+				optimisticValue: getEffectDragOverrides(nodePath, effectIndex)[
+					field.key
+				],
+			};
 };
 
 export const shouldShowTimelineKeyframeControls = ({
@@ -438,7 +301,7 @@ export const shouldShowTimelineKeyframeControls = ({
 		return false;
 	}
 
-	if (!keyframable && !isKeyframedStatus(propStatus)) {
+	if (!keyframable && propStatus.status !== 'keyframed') {
 		return false;
 	}
 
@@ -446,7 +309,7 @@ export const shouldShowTimelineKeyframeControls = ({
 		return true;
 	}
 
-	return isKeyframedStatus(propStatus);
+	return propStatus.status === 'keyframed';
 };
 
 export type TimelineKeyframeControlsMode = 'timeline' | 'inspector';
@@ -466,7 +329,7 @@ export const shouldShowTimelineKeyframeNavigation = ({
 		return true;
 	}
 
-	return isKeyframedStatus(propStatus);
+	return propStatus.status === 'keyframed';
 };
 
 export const TimelineKeyframeControls: React.FC<{
@@ -520,55 +383,39 @@ export const TimelineKeyframeControls: React.FC<{
 			? previewServerState.clientId
 			: null;
 
-	const resolvedKeyframeDisplayOffset = getKeyframeDisplayOffset({
-		propStatus,
-		keyframeDisplayOffset,
-		keyframePlaybackRate,
+	const target = useMemo(
+		() => ({
+			nodePathInfo,
+			nodePath,
+			fileName,
+			track: {keyframeDisplayOffset, keyframePlaybackRate},
+			key: fieldKey,
+			propStatus,
+			optimisticValue: dragOverrideValue,
+			defaultValue,
+			schema,
+			effectIndex,
+		}),
+		[
+			defaultValue,
+			dragOverrideValue,
+			effectIndex,
+			fieldKey,
+			fileName,
+			keyframeDisplayOffset,
+			keyframePlaybackRate,
+			nodePath,
+			nodePathInfo,
+			propStatus,
+			schema,
+		],
+	);
+	const {durationInFrames} = videoConfig;
+	const {hasKeyframe, keyframable, previousFrame, nextFrame} = getToggle({
+		...target,
+		frame: timelinePosition,
+		durationInFrames,
 	});
-	const jsxFrame = getKeyframeSourceFrame({
-		displayFrame: timelinePosition,
-		keyframeDisplayOffset: resolvedKeyframeDisplayOffset,
-		keyframePlaybackRate,
-		propStatus,
-	});
-	const keyframes = useMemo(
-		() =>
-			getEditorKeyframes({
-				track: {keyframeDisplayOffset, keyframePlaybackRate},
-				propStatus,
-			}),
-		[propStatus, keyframeDisplayOffset, keyframePlaybackRate],
-	);
-
-	const hasKeyframeAtCurrentFrame = useMemo(() => {
-		if (!isKeyframedStatus(propStatus)) {
-			return false;
-		}
-
-		return hasKeyframeAtSourceFrame(
-			(propStatus as CanUpdateSequencePropStatusKeyframed).keyframes,
-			jsxFrame,
-		);
-	}, [jsxFrame, propStatus]);
-
-	const previousDisplayFrame = useMemo(
-		() =>
-			getPreviousKeyframeDisplayFrame(
-				keyframes,
-				timelinePosition,
-				videoConfig.durationInFrames,
-			),
-		[keyframes, timelinePosition, videoConfig.durationInFrames],
-	);
-	const nextDisplayFrame = useMemo(
-		() =>
-			getNextKeyframeDisplayFrame(
-				keyframes,
-				timelinePosition,
-				videoConfig.durationInFrames,
-			),
-		[keyframes, timelinePosition, videoConfig.durationInFrames],
-	);
 	const propertySelected = useMemo(() => {
 		const propertySelection =
 			getTimelineSelectionFromNodePathInfo(nodePathInfo);
@@ -587,16 +434,13 @@ export const TimelineKeyframeControls: React.FC<{
 		selected: propertySelected,
 	});
 
-	const canAddKeyframe = isEditorKeyframablePropStatus({
-		propStatus,
-		schema,
-		key: fieldKey,
-	});
 	const canToggleKeyframe =
-		Number.isFinite(jsxFrame) &&
+		Number.isFinite(
+			getEditorKeyframeSourceFrame({...target, frame: timelinePosition}),
+		) &&
 		canUseKeyframeOperations() &&
 		propStatus.status !== 'computed' &&
-		(hasKeyframeAtCurrentFrame || canAddKeyframe);
+		(hasKeyframe || keyframable);
 
 	const seekToDisplayFrame = useCallback(
 		(frame: number, direction: 'fit-left' | 'fit-right') => {
@@ -607,31 +451,31 @@ export const TimelineKeyframeControls: React.FC<{
 			});
 			ensureFrameIsInViewport({
 				direction,
-				durationInFrames: videoConfig.durationInFrames,
+				durationInFrames,
 				frame,
 			});
 		},
-		[seekFrame, videoConfig.durationInFrames, videoConfig.id],
+		[seekFrame, durationInFrames, videoConfig.id],
 	);
 
 	const onPrevious = useCallback(
 		(e: React.SyntheticEvent<HTMLButtonElement>) => {
 			e.stopPropagation();
-			if (previousDisplayFrame !== null) {
-				seekToDisplayFrame(previousDisplayFrame, 'fit-left');
+			if (previousFrame !== null) {
+				seekToDisplayFrame(previousFrame, 'fit-left');
 			}
 		},
-		[previousDisplayFrame, seekToDisplayFrame],
+		[previousFrame, seekToDisplayFrame],
 	);
 
 	const onNext = useCallback(
 		(e: React.SyntheticEvent<HTMLButtonElement>) => {
 			e.stopPropagation();
-			if (nextDisplayFrame !== null) {
-				seekToDisplayFrame(nextDisplayFrame, 'fit-right');
+			if (nextFrame !== null) {
+				seekToDisplayFrame(nextFrame, 'fit-right');
 			}
 		},
-		[nextDisplayFrame, seekToDisplayFrame],
+		[nextFrame, seekToDisplayFrame],
 	);
 
 	const onToggleKeyframe = useCallback(
@@ -646,28 +490,12 @@ export const TimelineKeyframeControls: React.FC<{
 			}
 
 			const currentFrame = getCurrentFrame();
-			const clickedTarget: KeyframeControlTarget = {
-				nodePathInfo,
-				fieldKey,
-				propStatus,
-				nodePath,
-				fileName,
-				keyframeDisplayOffset: resolvedKeyframeDisplayOffset,
-				keyframePlaybackRate,
-				sourceFrame: getKeyframeSourceFrame({
-					displayFrame: currentFrame,
-					keyframeDisplayOffset: resolvedKeyframeDisplayOffset,
-					keyframePlaybackRate,
-					propStatus,
-				}),
-				defaultValue,
-				dragOverrideValue,
-				schema,
-				effectIndex,
-			};
-			if (!Number.isFinite(clickedTarget.sourceFrame)) return;
-			const hasKeyframe = hasTargetKeyframeAtCurrentFrame(clickedTarget);
-			if (!hasKeyframe && !canAddKeyframe) {
+			const clicked = {...target, frame: currentFrame};
+			const clickedToggle = getToggle({...clicked, durationInFrames});
+			if (
+				!Number.isFinite(getEditorKeyframeSourceFrame(clicked)) ||
+				(!clickedToggle.hasKeyframe && !clickedToggle.keyframable)
+			) {
 				return;
 			}
 
@@ -676,81 +504,69 @@ export const TimelineKeyframeControls: React.FC<{
 				selectedItems,
 			});
 			const clickedNodePathInfoKey = timelineNodePathInfoToKey(nodePathInfo);
-			const keyframeToggleTargets = selectedNodePathInfos.flatMap(
-				(selectedNodePathInfo) => {
-					if (
-						timelineNodePathInfoToKey(selectedNodePathInfo) ===
-						clickedNodePathInfoKey
-					) {
-						return [clickedTarget];
-					}
+			const changes = selectedNodePathInfos.flatMap((selectedNodePathInfo) => {
+				const selected =
+					timelineNodePathInfoToKey(selectedNodePathInfo) ===
+					clickedNodePathInfoKey
+						? clicked
+						: resolveKeyframeControlTarget({
+								nodePathInfo: selectedNodePathInfo,
+								tracks: tracksRef.current,
+								propStatuses: propStatusesRef.current,
+								getDragOverrides,
+								getEffectDragOverrides,
+								timelinePosition: currentFrame,
+							});
+				const change =
+					selected && getToggle({...selected, durationInFrames}).change;
+				return change
+					? [
+							{
+								fileName: selected.fileName,
+								nodePath: selected.nodePath,
+								change,
+							},
+						]
+					: [];
+			});
 
-					const target = resolveKeyframeControlTarget({
-						nodePathInfo: selectedNodePathInfo,
-						tracks: tracksRef.current,
-						propStatuses: propStatusesRef.current,
-						getDragOverrides,
-						getEffectDragOverrides,
-						timelinePosition: currentFrame,
-					});
-					return target === null || !Number.isFinite(target.sourceFrame)
-						? []
-						: [target];
-				},
-			);
-
-			if (hasKeyframe) {
-				const deleteTargets = keyframeToggleTargets.flatMap((target) => {
-					const change = getDeleteChange(target);
-					return change === null ? [] : [{target, change}];
+			if (clickedToggle.hasKeyframe) {
+				const removals = changes.flatMap(({change, ...keyframe}) => {
+					const {operation} = change;
+					return operation.type === 'remove'
+						? [{...keyframe, change: {...change, operation}}]
+						: [];
 				});
-				if (deleteTargets.length === 0) {
-					return;
-				}
 
 				selectItems(
-					deleteTargets.flatMap(({target}) => {
+					removals.flatMap(({change}) => {
 						const propertySelection = getTimelineSelectionFromNodePathInfo(
-							target.nodePathInfo,
+							change.nodePathInfo,
 						);
 						return propertySelection === null ? [] : [propertySelection];
 					}),
 					{reveal: true},
 				);
-				const deleteChanges = deleteTargets.map(({change}) => change);
 				await deleteKeyframes({
-					sequenceKeyframes: deleteChanges.filter(
-						(change): change is DeleteSequenceKeyframeChange =>
-							!hasEffectIndex(change),
-					),
-					effectKeyframes: deleteChanges.filter(
-						(change): change is DeleteEffectKeyframeChange =>
-							hasEffectIndex(change),
-					),
+					...getKeyframeRequests(removals),
 					clientId,
 				}).catch(() => undefined);
 				return;
 			}
 
-			const addChanges = keyframeToggleTargets.flatMap((target) => {
-				const change = getAddChange(target);
-				return change === null ? [] : [{target, change}];
+			const additions = changes.flatMap(({change, ...keyframe}) => {
+				const {operation} = change;
+				return operation.type === 'add'
+					? [{...keyframe, change: {...change, operation}}]
+					: [];
 			});
-			if (addChanges.length === 0) {
+			if (additions.length === 0) {
 				return;
 			}
 
-			const addChangeValues = addChanges.map(({change}) => change);
 			try {
 				await callAddKeyframes({
-					sequenceKeyframes: addChangeValues.filter(
-						(change): change is AddSequenceKeyframeChange =>
-							!hasEffectIndex(change),
-					),
-					effectKeyframes: addChangeValues.filter(
-						(change): change is AddEffectKeyframeChange =>
-							hasEffectIndex(change),
-					),
+					...getKeyframeRequests(additions),
 					setters,
 					getSnapshot,
 					clientId,
@@ -763,15 +579,15 @@ export const TimelineKeyframeControls: React.FC<{
 				return;
 			}
 
-			for (const {target} of addChanges) {
-				expandParentTracks(target.nodePathInfo);
+			for (const {change} of additions) {
+				expandParentTracks(change.nodePathInfo);
 			}
 
 			if (mode === 'timeline') {
 				selectItems(
-					addChanges.map(({target}) => ({
+					additions.map(({change}) => ({
 						type: 'keyframe' as const,
-						nodePathInfo: target.nodePathInfo,
+						nodePathInfo: change.nodePathInfo,
 						frame: currentFrame,
 					})),
 					{reveal: true},
@@ -779,29 +595,21 @@ export const TimelineKeyframeControls: React.FC<{
 			}
 		},
 		[
-			deleteKeyframes,
-			canAddKeyframe,
 			clientId,
-			defaultValue,
-			dragOverrideValue,
-			effectIndex,
+			deleteKeyframes,
+			durationInFrames,
 			expandParentTracks,
-			fieldKey,
-			fileName,
 			getDragOverrides,
 			getEffectDragOverrides,
-			keyframePlaybackRate,
+			getSnapshot,
 			mode,
-			nodePath,
 			nodePathInfo,
 			propStatus,
 			propStatusesRef,
-			resolvedKeyframeDisplayOffset,
-			schema,
 			selectItems,
 			selectedItems,
 			setters,
-			getSnapshot,
+			target,
 			tracksRef,
 		],
 	);
@@ -809,11 +617,11 @@ export const TimelineKeyframeControls: React.FC<{
 	return (
 		<KeyframeButtons
 			mode={mode}
-			previousDisabled={previousDisplayFrame === null}
-			nextDisabled={nextDisplayFrame === null}
+			previousDisabled={previousFrame === null}
+			nextDisabled={nextFrame === null}
 			showNavigationButtons={showNavigationButtons}
 			toggleDisabled={!canToggleKeyframe || !clientId}
-			hasKeyframeAtCurrentFrame={hasKeyframeAtCurrentFrame}
+			hasKeyframeAtCurrentFrame={hasKeyframe}
 			onPrevious={onPrevious}
 			onNext={onNext}
 			onToggleKeyframe={onToggleKeyframe}

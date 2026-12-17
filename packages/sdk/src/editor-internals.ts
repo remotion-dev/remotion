@@ -99,17 +99,6 @@ export {
 } from './keyframe-frames';
 export type {KeyframeSourceFrame} from './keyframe-frames';
 export {
-	getNextKeyframeDisplayFrame,
-	getPreviousKeyframeDisplayFrame,
-	hasKeyframeAtSourceFrame,
-} from './keyframe-navigation';
-export {
-	getEditorKeyframeValueAtSourceFrame,
-	getEditorKeyframeValueToAdd,
-	isEditorKeyframablePropStatus,
-	normalizeFontWeightForKeyframe,
-} from './keyframe-value';
-export {
 	deduplicateTimelineKeyframeDeletions,
 	getValueWhenLastKeyframeDeleted,
 } from './timeline-keyframe-deletion';

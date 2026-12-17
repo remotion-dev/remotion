@@ -36,6 +36,7 @@ import {
 	isEditorKeyframablePropStatus,
 	normalizeFontWeightForKeyframe,
 } from './keyframe-value';
+import type {EditorOptimisticValue} from './optimistic-value';
 
 /** The timing of a track that places its keyframes on the composition timeline. */
 export type EditorKeyframeTrack =
@@ -348,6 +349,7 @@ export const getEditorKeyframeToggle = ({
 	schema,
 	key,
 	propStatus: sourceStatus,
+	optimisticValue,
 	frame,
 	durationInFrames,
 }: {
@@ -357,6 +359,8 @@ export const getEditorKeyframeToggle = ({
 	readonly schema: InteractivitySchema;
 	readonly key: string;
 	readonly propStatus: CanUpdateSequencePropStatus;
+	/** The value that the preview currently shows instead of the source. A new keyframe gets this value. */
+	readonly optimisticValue?: EditorOptimisticValue | null;
 	readonly frame: number;
 	readonly durationInFrames: number;
 }): EditorKeyframeToggle => {
@@ -396,7 +400,7 @@ export const getEditorKeyframeToggle = ({
 			key,
 			sourceFrame,
 			defaultValue: getSchemaFieldDefault(schema, key),
-			dragOverrideValue: undefined,
+			dragOverrideValue: optimisticValue ?? undefined,
 		});
 		change =
 			value === null

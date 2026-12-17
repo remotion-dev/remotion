@@ -444,16 +444,42 @@ test('a prop and the same parameter of two effects move together and are cancell
 	]);
 });
 
-test('keyframes stop at the first and at the last frame', () => {
-	const drag = press({selection: [keyframe(10), keyframe(20)]});
-	drag.moveBy(-5000);
-	expect(drag.read().at(-1)).toBe('move -10');
-	drag.moveBy(5000);
-	expect(drag.read().at(-1)).toBe('move 79');
-	drag.moveBy(6000);
-	expect(drag.read()).toEqual([]);
+test.each([
+	{name: 'one to the first frame', frames: [10], deltaX: -200, delta: -10},
+	{name: 'one to the last frame', frames: [60], deltaX: 2000, delta: 39},
+	{name: 'two to the first frame', frames: [20, 60], deltaX: -300, delta: -20},
+	{name: 'two to the last frame', frames: [20, 60], deltaX: 450, delta: 39},
+])(
+	'keyframes stop at the ends of the composition: $name',
+	({frames, deltaX, delta}) => {
+		const drag = press({
+			item: keyframe(frames[0]),
+			selection: frames.map((frame) => keyframe(frame)),
+		});
+		drag.moveBy(deltaX);
+		expect(drag.read().at(-1)).toBe(`move ${delta}`);
+		drag.moveBy(deltaX * 2);
+		expect(drag.read()).toEqual([]);
+		drag.release();
+		expect(drag.read()).toEqual([
+			`end opacity ${frames.map((frame) => `${frame}>${frame + delta}`).join(',')}`,
+			`selected ${frames.map((frame) => frame + delta).join(',')}`,
+		]);
+	},
+);
+
+test('keyframes of a layer that starts late can move before its first frame', () => {
+	const drag = press({
+		item: keyframe(30),
+		selection: [keyframe(30)],
+		getKeyframeProp: () => ({
+			...getProp(opacity),
+			track: {keyframeDisplayOffset: 20, keyframePlaybackRate: 1},
+		}),
+	});
+	drag.moveBy(-300);
 	drag.release();
-	expect(drag.read()).toEqual(['end opacity 10>89,20>99', 'selected 89,99']);
+	expect(drag.read().slice(-2)).toEqual(['end opacity 10>-20', 'selected 0']);
 });
 
 test('a move that cannot be applied removes the preview until the pointer moves on', () => {
