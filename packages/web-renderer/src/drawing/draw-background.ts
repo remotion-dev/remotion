@@ -52,6 +52,8 @@ export const drawBackground = async ({
 	offsetTop: number;
 	scale: number;
 }) => {
+	if (element instanceof SVGSVGElement)
+		internalState.visibility.paintedSvgBackgrounds.delete(element);
 	let contextToDraw = context;
 
 	const originalCompositeOperation = context.globalCompositeOperation;
@@ -137,13 +139,6 @@ export const drawBackground = async ({
 				positioningArea.width !== boundingRect.width ||
 				positioningArea.height !== boundingRect.height))
 	) {
-		// Visible inline SVGs retain their authored background in the
-		// serialized image. Painting it here as well doubles translucent fills.
-		if (
-			element instanceof SVGSVGElement &&
-			element.style.backgroundImage.includes('gradient(')
-		)
-			return;
 		const gradient = await getGradientImage({
 			element,
 			style: computedStyle,
@@ -153,6 +148,8 @@ export const drawBackground = async ({
 		});
 		if (gradient) {
 			context.drawImage(gradient, rect.left, rect.top, rect.width, rect.height);
+			if (element instanceof SVGSVGElement)
+				internalState.visibility.paintedSvgBackgrounds.add(element);
 			return;
 		}
 	}

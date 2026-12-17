@@ -2,6 +2,38 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame === 5) {
+		return (
+			<AbsoluteFill
+				style={
+					{
+						backgroundColor: 'white',
+						flexDirection: 'row',
+						'--tint': 'rgba(255,0,0,0.5)',
+					} as React.CSSProperties
+				}
+			>
+				{[
+					'radial-gradient(circle,var(--tint) 0 32px,blue 32px)',
+					'repeating-radial-gradient(circle,var(--tint, green) 0 12px,transparent 12px 24px)',
+				].map((backgroundImage) => (
+					<svg
+						key={backgroundImage}
+						width={180}
+						height={240}
+						style={{
+							boxSizing: 'border-box',
+							border: '8px solid transparent',
+							backgroundImage,
+						}}
+					>
+						<rect x={70} y={98} width={24} height={24} fill="black" />
+					</svg>
+				))}
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame === 4) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
@@ -85,5 +117,5 @@ export const repeatingGradients = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 5,
+	durationInFrames: 6,
 } as const;

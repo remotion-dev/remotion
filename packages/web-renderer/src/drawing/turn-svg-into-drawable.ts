@@ -873,7 +873,10 @@ export const turnSvgIntoDrawable = (
 	const properties = Array.from(visibilityVariables, (name) =>
 		registrations.get(name),
 	).filter(Boolean);
+	// The composer already painted the resolved gradient. Strip it only on the clone.
+	const paintedBackground = visibility?.paintedSvgBackgrounds.has(svg);
 	const svgForSerialization =
+		!paintedBackground &&
 		properties.length === 0 &&
 		textStyles.length === 0 &&
 		embeddedFontStyle === null &&
@@ -1017,7 +1020,7 @@ export const turnSvgIntoDrawable = (
 
 	// Chrome paints a standalone SVG image's document background even when
 	// the outer SVG is hidden. Only the clone should lose this box paint.
-	if (visibilityOverrides.has(0)) {
+	if (visibilityOverrides.has(0) || paintedBackground) {
 		// Only direct children inherit from the root. Preserve their computed
 		// backgrounds so descendants can still inherit through a foreignObject.
 		Array.from(svg.children).forEach((child, i) => {

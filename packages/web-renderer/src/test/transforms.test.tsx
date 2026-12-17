@@ -768,6 +768,7 @@ test('intersecting solid cards split at the painted axis', (t) => {
 		interleavedGroups: new WeakSet(),
 		visibility: Object.assign(new WeakMap<Element, string>(), {
 			backgrounds: new WeakMap(),
+			paintedSvgBackgrounds: new WeakSet<SVGSVGElement>(),
 			useVariables: new WeakMap(),
 		}),
 		treeWalker: document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT),
