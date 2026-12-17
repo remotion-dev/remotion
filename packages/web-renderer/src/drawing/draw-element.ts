@@ -145,6 +145,18 @@ export const drawElement = async ({
 		scale,
 	});
 
+	// A mixed wrapper's own background, border and shadow are inside the
+	// ancestor clip. Release it before visiting any escaping descendants.
+	const boxClips: Array<() => void> | null = internalState.overflowClips.size
+		? []
+		: null;
+	if (boxClips) {
+		for (const clip of internalState.overflowClips) {
+			const restore = clip(context, element, 'box');
+			if (restore) boxClips.push(restore);
+		}
+	}
+
 	const paintedRoundedFill =
 		!hidden &&
 		computedStyle.borderRadius !== '0px' &&
@@ -242,6 +254,10 @@ export const drawElement = async ({
 		});
 		await draw({dimensions: rect, computedStyle, contextToDraw: context});
 		finishRadius();
+	}
+
+	if (boxClips) {
+		for (const restore of boxClips.reverse()) restore();
 	}
 
 	const applyOverflow = () =>

@@ -3,6 +3,7 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const OverflowClip: React.FC = () => {
 	const frame = useCurrentFrame();
 	if (frame >= 19) {
+		const painted = frame >= 23;
 		const outside = (
 			<div
 				style={{
@@ -24,21 +25,32 @@ const OverflowClip: React.FC = () => {
 						marginTop: 30,
 						width: 120,
 						height: 90,
-						overflowX: frame === 21 ? 'visible' : 'clip',
-						overflowY: frame === 22 ? 'visible' : 'clip',
+						overflowX: frame === 21 || frame === 25 ? 'visible' : 'clip',
+						overflowY: frame === 22 || frame === 24 ? 'visible' : 'clip',
 						overflowClipMargin: frame === 20 ? '8px' : undefined,
 					}}
 				>
 					{frame === 19 ? outside : null}
-					<div style={{display: frame === 21 ? 'contents' : 'block'}}>
+					<div
+						style={{
+							display: frame === 21 ? 'contents' : 'block',
+							marginLeft: painted ? -20 : 0,
+							width: painted ? 160 : undefined,
+							height: painted ? 130 : undefined,
+							backgroundColor: painted ? 'orange' : undefined,
+							border: frame === 24 ? '6px solid black' : undefined,
+							boxShadow: frame === 25 ? '10px 0 green' : undefined,
+							overflow: frame === 26 ? 'clip' : undefined,
+						}}
+					>
 						<div
 							style={{
 								position: 'relative',
-								left: -20,
-								top: -20,
-								width: 160,
-								height: 130,
-								backgroundColor: 'orange',
+								left: painted ? 30 : -20,
+								top: painted ? 10 : -20,
+								width: painted ? 100 : 160,
+								height: painted ? 30 : 130,
+								backgroundColor: painted ? 'purple' : 'orange',
 								opacity: frame === 22 ? 0.5 : 1,
 							}}
 						/>
@@ -179,6 +191,6 @@ export const overflowClip = {
 	id: 'overflow-clip',
 	width: 320,
 	height: 180,
-	durationInFrames: 23,
+	durationInFrames: 27,
 	fps: 30,
 } as const;

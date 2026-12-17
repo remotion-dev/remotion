@@ -51,6 +51,7 @@ export const makeInternalState = ({
 			(
 				context: OffscreenCanvasRenderingContext2D,
 				node: Node,
+				scope: 'box' | 'subtree',
 			) => (() => void) | null
 		>(),
 		visibility: Object.assign(new WeakMap<Element, string>(), {

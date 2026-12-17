@@ -113,12 +113,16 @@ export const setOverflow = ({
 
 	// Clip only the first fully contained branch below each mixed ancestor.
 	const transform = ctx.getTransform();
-	const clip = (context: OffscreenCanvasRenderingContext2D, node: Node) => {
+	const clip = (
+		context: OffscreenCanvasRenderingContext2D,
+		node: Node,
+		scope: 'box' | 'subtree',
+	) => {
 		if (
 			context !== ctx ||
 			!node.parentNode ||
 			branches.get(node.parentNode) !== 'mixed' ||
-			branches.has(node)
+			(scope === 'box' ? branches.get(node) !== 'mixed' : branches.has(node))
 		)
 			return null;
 		const previous = ctx.getTransform();

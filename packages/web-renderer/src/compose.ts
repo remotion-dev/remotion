@@ -210,7 +210,7 @@ export const compose = async ({
 
 		if (internalState.overflowClips.size) {
 			for (const clip of internalState.overflowClips) {
-				const restore = clip(context, treeWalker.currentNode);
+				const restore = clip(context, treeWalker.currentNode, 'subtree');
 				if (restore) addCleanup(treeWalker.currentNode, restore);
 			}
 		}
