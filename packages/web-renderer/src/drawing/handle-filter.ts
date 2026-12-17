@@ -63,10 +63,17 @@ export const applyFilterToDrawOperation = ({
 	filter: string;
 	drawFn: () => void;
 }) => {
-	const previousFilter = context.filter;
-	context.filter = filter;
-	drawFn();
-	context.filter = previousFilter;
+	// Canvas filter opacity truncates half alpha to 127. Group alpha
+	// rounds to 128 like CSS when the filter is just opacity().
+	const opacity = /^opacity\(([\d.e+-]+)\)$/.exec(filter);
+	context.save();
+	try {
+		if (opacity) context.globalAlpha *= Math.min(1, Number(opacity[1]));
+		else context.filter = filter;
+		drawFn();
+	} finally {
+		context.restore();
+	}
 };
 
 // Canvas filter lengths use bitmap pixels independently of the context transform.

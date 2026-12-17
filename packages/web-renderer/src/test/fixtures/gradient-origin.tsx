@@ -1,6 +1,33 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame === 10) {
+		const red = 'linear-gradient(red,red)';
+		return (
+			<AbsoluteFill
+				style={{
+					backgroundColor: 'black',
+					display: 'grid',
+					gridTemplateColumns: '1fr 1fr',
+				}}
+			>
+				{[
+					'opacity(0.5)',
+					'opacity(25%)',
+					'opacity(75%)',
+					'brightness(0)',
+					'invert(1)',
+				].map((filter) => (
+					<div
+						key={filter}
+						style={{backgroundImage: red + ', ' + red, filter}}
+					/>
+				))}
+				<div style={{backgroundImage: red + ', ' + red, opacity: 0.5}} />
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 7) {
 		const transparent = 'linear-gradient(transparent,transparent)';
 		return (
@@ -116,5 +143,5 @@ export const gradientOrigin = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 10,
+	durationInFrames: 11,
 } as const;

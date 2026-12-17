@@ -10,6 +10,7 @@ import {
 	hasTransformCssValue,
 } from './has-transform';
 import {preserves3d} from './isolation';
+import {getLinearLayers} from './linear-layers';
 import {makeDOMMatrix} from './make-dom-matrix';
 import {
 	getMaskImageValue,
@@ -658,6 +659,10 @@ export const calculateTransforms = ({
 				isolated ||
 				svgClip !== null ||
 				computedStyle.filter.includes('url(') ||
+				// Apply the filter once to the whole stack, even on a leaf element.
+				(computedStyle.filter !== 'none' &&
+					computedStyle.filter !== 'opacity(1)' &&
+					getLinearLayers(computedStyle) !== null) ||
 				// Clip the children before filtering so the blur halo can extend
 				// beyond the overflow edge.
 				(computedStyle.filter.includes('blur(') &&
