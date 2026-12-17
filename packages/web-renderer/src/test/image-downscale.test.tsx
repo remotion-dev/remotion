@@ -121,52 +121,63 @@ test('a transparent replacement clears the previous crop', async (t) => {
 	}
 });
 
-test('panning photos share a bounded cache and release evicted crops', async (t) => {
-	if (t.task.file.projectName !== 'chromium') {
-		t.skip();
-		return;
-	}
+// Two 2048 × 2048 RGBA surfaces exactly fill the 32 MiB budget.
+// Smaller sources hit the separate eight-element limit first.
+test.for([
+	{limit: 2, size: 2048},
+	{limit: 8, size: 512},
+])(
+	'evicts the least recently drawn photo after $limit cached $size px images',
+	async ({limit, size}, t) => {
+		if (t.task.file.projectName !== 'chromium') {
+			t.skip();
+			return;
+		}
 
-	const contextToDraw = new OffscreenCanvas(160, 120).getContext('2d');
-	if (!contextToDraw) throw new Error('Missing 2D context');
-	const src = makeImage();
-	const photos = Array.from({length: 9}, () => {
-		const image = new Image();
-		image.style.objectFit = 'cover';
-		image.src = src;
-		document.body.append(image);
-		t.onTestFinished(() => image.remove());
-		return image;
-	});
-	await Promise.all(photos.map((image) => image.decode()));
-	const state = makeInternalState();
-	const paint = (image: HTMLImageElement) =>
-		drawDomElement(
-			image,
-			state,
-		)({
-			contextToDraw,
-			dimensions: new DOMRect(0, 0, 160, 120),
-			computedStyle: getComputedStyle(image),
+		const contextToDraw = new OffscreenCanvas(160, 120).getContext('2d');
+		if (!contextToDraw) throw new Error('Missing 2D context');
+		const source = document.createElement('canvas');
+		source.width = size;
+		source.height = size;
+		const src = source.toDataURL();
+		const photos = Array.from({length: limit + 1}, () => {
+			const image = new Image();
+			image.style.objectFit = 'cover';
+			image.src = src;
+			document.body.append(image);
+			t.onTestFinished(() => image.remove());
+			return image;
 		});
-	const cache = state.imageCropBuffer;
-	try {
-		for (const photo of photos.slice(0, 8)) await paint(photo);
-		const first = cache.get(photos[0])?.cached;
-		const second = cache.get(photos[1]);
-		expect(first).toBeDefined();
-		expect(second?.cached).toBeDefined();
-		photos[0].style.objectPosition = '100% 50%';
-		await paint(photos[0]);
-		await paint(photos[8]);
-		expect(cache.size).toBe(8);
-		expect(cache.get(photos[0])?.cached).toBe(first);
-		expect(cache.has(photos[1])).toBe(false);
-		expect(second?.current.canvas.width).toBe(0);
-		expect(second?.cached).toBeUndefined();
-	} finally {
-		state[Symbol.dispose]();
-	}
+		await Promise.all(photos.map((image) => image.decode()));
+		const state = makeInternalState();
+		const paint = (image: HTMLImageElement) =>
+			drawDomElement(
+				image,
+				state,
+			)({
+				contextToDraw,
+				dimensions: new DOMRect(0, 0, 160, 120),
+				computedStyle: getComputedStyle(image),
+			});
+		const cache = state.imageCropBuffer;
+		try {
+			for (const photo of photos.slice(0, limit)) await paint(photo);
+			const first = cache.get(photos[0])?.cached;
+			const second = cache.get(photos[1]);
+			expect(first).toBeDefined();
+			expect(second?.cached).toBeDefined();
+			photos[0].style.objectPosition = '50% 100%';
+			await paint(photos[0]);
+			await paint(photos[limit]);
+			expect(cache.size).toBe(limit);
+			expect(cache.get(photos[0])?.cached).toBe(first);
+			expect(cache.has(photos[1])).toBe(false);
+			expect(second?.current.canvas.width).toBe(0);
+			expect(second?.cached).toBeUndefined();
+		} finally {
+			state[Symbol.dispose]();
+		}
 
-	expect(cache.size).toBe(0);
-});
+		expect(cache.size).toBe(0);
+	},
+);
