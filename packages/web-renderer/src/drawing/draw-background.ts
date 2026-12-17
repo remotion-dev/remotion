@@ -1,6 +1,7 @@
 import type {LogLevel} from 'remotion';
 import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
+import {splitAtTopLevel} from './background-image-rect';
 import {getBlendMode} from './calculate-transforms';
 import {getBackgroundFill, isColorTransparent} from './get-background-fill';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
@@ -127,9 +128,12 @@ export const drawBackground = async ({
 				(Math.round(offsetTop * scale + translated.f) - translated.f) / scale;
 		}
 
+		// An individual Y translation is already in the measured glyph bounds.
+		// Use the composited origin so the mask does not round it a second time.
+		const [, translateY] = splitAtTopLevel(computedStyle.translate, ' ');
 		const textLayerCutout = new DOMRect(
 			offsetLeft + parentOffsetLeft,
-			(Number.isInteger(scale) && !internalState.disableTextSnap
+			(Number.isInteger(scale) && !internalState.disableTextSnap && !translateY
 				? boundingRect.top
 				: offsetTop) + parentOffsetTop,
 			boundingRect.width,

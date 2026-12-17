@@ -21,6 +21,12 @@ const Component = () => {
 						display: 'flex',
 						alignItems: 'center',
 						font: 'bold ' + [16, 22, 31, 36][Math.floor(i / 4)] + 'px Arial',
+						translate:
+							frame === 10
+								? '0 0.25px'
+								: frame === 11
+									? '0 -0.25px'
+									: undefined,
 						transform: [
 							undefined,
 							undefined,
@@ -32,6 +38,8 @@ const Component = () => {
 							undefined,
 							'translateY(0.33px)',
 							'translateY(0.25px)',
+							'translateY(0.25px)',
+							'translateY(-0.25px)',
 						][frame],
 						...(frame > 0
 							? {
@@ -43,7 +51,7 @@ const Component = () => {
 												: 'linear-gradient(180deg,red 30px,blue 30px)',
 									backgroundClip: 'text',
 									color:
-										frame === 5 || frame === 7 || frame === 9
+										frame === 5 || frame === 7 || frame >= 9
 											? 'blue'
 											: 'transparent',
 								}
@@ -62,6 +70,6 @@ export const scaledBaseline = {
 	height: 240,
 	id: 'scaled-baseline',
 	fps: 30,
-	durationInFrames: 10,
+	durationInFrames: 12,
 	component: Component,
 } as const;
