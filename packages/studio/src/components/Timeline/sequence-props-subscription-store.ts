@@ -1,6 +1,7 @@
 import {
 	getAllSchemaKeys,
 	getAssetSchemaKeys,
+	REACT_REFRESH_STARTED_EVENT,
 	type UnsubscribeFromSequencePropsRequest,
 	type UpdateSequencePropsSubscriptionRequest,
 	type SequencePropsSubscriptionUpdate,
@@ -22,8 +23,17 @@ import {
 
 type Key = string;
 
-// The generated stack distinguishes Fast Refresh instances even when source maps
-// resolve both the old and new JSX nodes to the same line and column.
+// Original-source stacks (without a per-bundle hash) can be reused at the exact
+// same file/line/column by a different JSX node after a structural edit such as
+// a split. Scope cache entries by refresh generation and requested nodePath so
+// a newly mounted layer cannot inherit a stale subscription from another layer.
+let sourceRefreshGeneration = 0;
+if (typeof window !== 'undefined') {
+	window.addEventListener(REACT_REFRESH_STARTED_EVENT, () => {
+		sourceRefreshGeneration++;
+	});
+}
+
 const makeKey = ({
 	fileName,
 	clientId,
@@ -34,6 +44,8 @@ const makeKey = ({
 	assetKeys,
 	effectKeys,
 	stack,
+	nodePath,
+	generation,
 }: {
 	fileName: string;
 	clientId: string;
@@ -44,8 +56,10 @@ const makeKey = ({
 	assetKeys: string[];
 	effectKeys: string[][];
 	stack: string | null;
+	nodePath: SequenceNodePath | null;
+	generation: number;
 }): Key =>
-	`${clientId}\0${fileName}\0${line}\0${column}\0${componentIdentity ?? ''}\0${sequenceKeys.join('\0')}\0${assetKeys.join('\0')}\0${effectKeys.map((keys) => keys.join('\0')).join('\0\0')}\0${stack ?? ''}`;
+	`${generation}\0${clientId}\0${fileName}\0${line}\0${column}\0${componentIdentity ?? ''}\0${sequenceKeys.join('\0')}\0${assetKeys.join('\0')}\0${effectKeys.map((keys) => keys.join('\0')).join('\0\0')}\0${nodePath ? JSON.stringify(nodePath) : ''}\0${stack ?? ''}`;
 
 type SubscribeResult = Awaited<ReturnType<typeof subscribeToSequenceProps>>;
 
@@ -138,6 +152,10 @@ export const refreshSequencePropsSubscription = (
 	overrideId: string | null,
 	refresh: SequencePropsRefresh,
 ): void => {
+	if (refresh.type === 'source') {
+		sourceRefreshGeneration++;
+	}
+
 	const listenerSets =
 		overrideId === null
 			? refreshListeners.values()
@@ -189,6 +207,8 @@ export const acquireSequencePropsSubscription = ({
 		assetKeys,
 		effectKeys,
 		stack,
+		nodePath,
+		generation: sourceRefreshGeneration,
 	});
 	let entry = entries.get(key);
 
