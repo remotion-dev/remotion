@@ -623,6 +623,31 @@ const PositiveLayers: React.FC = () => {
 		);
 	}
 
+	if (frame >= 24) {
+		const overlay = <div style={box('#dd4957', frame === 24 ? -1 : 1)} />;
+		const layer = (
+			<div style={{display: 'contents'}}>
+				<div style={{display: 'contents'}}>{overlay}</div>
+			</div>
+		);
+		const gradient = (
+			<div
+				style={{
+					...box('blue', 'auto', true),
+					background: 'linear-gradient(blue, blue)',
+				}}
+			>
+				<span />
+			</div>
+		);
+		return (
+			<AbsoluteFill style={{isolation: 'isolate', backgroundColor: 'white'}}>
+				{frame === 24 ? gradient : layer}
+				{frame === 24 ? layer : gradient}
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 21) {
 		return (
 			<AbsoluteFill style={{isolation: 'isolate', backgroundColor: 'white'}}>
@@ -823,5 +848,5 @@ export const positiveLayers = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 24,
+	durationInFrames: 26,
 } as const;

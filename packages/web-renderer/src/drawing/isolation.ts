@@ -193,16 +193,25 @@ export const getElementsNeedingIsolation = ({
 		const level = getStackLevel(element, style);
 		if (level) {
 			let group = element.parentElement;
+			let nested = false;
 			while (group) {
-				const boundary = group === rootElement || createsStackingContext(group);
+				// collectBoxChildren promotes descendants through display: contents.
+				// Only a real box between the layer and this group needs splitting.
 				if (
-					group !== element.parentElement &&
-					(level < 0 ? boundary : group.childElementCount > 1)
+					group !== rootElement &&
+					getComputedStyle(group).display === 'contents'
 				) {
+					group = group.parentElement;
+					continue;
+				}
+
+				const boundary = group === rootElement || createsStackingContext(group);
+				if (nested && (level < 0 ? boundary : group.childElementCount > 1)) {
 					interleavedGroups.add(group);
 				}
 
 				if (boundary) break;
+				nested = true;
 				group = group.parentElement;
 			}
 		}
