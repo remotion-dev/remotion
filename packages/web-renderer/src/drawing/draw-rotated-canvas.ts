@@ -71,8 +71,12 @@ const lastClips = new WeakMap<
 	HTMLCanvasElement,
 	{matrix: DOMMatrix; width: number; height: number; paths: Path2D[]}
 >();
-export const getRotatedCanvasClips = (src: HTMLCanvasElement, m: DOMMatrix) => {
-	const {width, height} = src;
+export const getRotatedCanvasClips = (
+	src: HTMLCanvasElement,
+	m: DOMMatrix,
+	width = src.width,
+	height = src.height,
+) => {
 	const previous = lastClips.get(src);
 	if (
 		previous &&
@@ -91,6 +95,71 @@ export const getRotatedCanvasClips = (src: HTMLCanvasElement, m: DOMMatrix) => {
 	return paths;
 };
 
+// With downsampling, half a destination pixel can cover several source
+// texels. Copy that neighborhood at its original resolution and clamp only
+// samples beyond the image. Reuse one narrow buffer per axis and clear it
+// before each draw, including when the current frame is transparent.
+const strips = new WeakMap<
+	HTMLCanvasElement,
+	{
+		vertical?: OffscreenCanvasRenderingContext2D;
+		horizontal?: OffscreenCanvasRenderingContext2D;
+	}
+>();
+const prepareStrip = (
+	src: HTMLCanvasElement,
+	vertical: boolean,
+	scale: number,
+) => {
+	const cached = strips.get(src) ?? {};
+	const axis = vertical ? 'vertical' : 'horizontal';
+	const pad = Math.ceil(scale);
+	const width = vertical ? 2 * pad : src.width;
+	const height = vertical ? src.height : 2 * pad;
+	if (width > src.width || height > src.height) return null;
+	let strip = cached[axis];
+	if (
+		!strip ||
+		strip.canvas.width !== width ||
+		strip.canvas.height !== height
+	) {
+		strip = new OffscreenCanvas(width, height).getContext('2d') ?? undefined;
+		if (!strip) return null;
+		strip.imageSmoothingEnabled = false;
+		cached[axis] = strip;
+		strips.set(src, cached);
+	}
+
+	return strip;
+};
+
+const drawStrip = (
+	ctx: OffscreenCanvasRenderingContext2D,
+	src: HTMLCanvasElement,
+	{vertical, last}: {vertical: boolean; last: boolean},
+	strip: OffscreenCanvasRenderingContext2D,
+) => {
+	const {width, height} = ctx.canvas;
+	const size = vertical ? src.width : src.height;
+	const destination = vertical ? width : height;
+	const pad = (vertical ? strip.canvas.width : strip.canvas.height) / 2;
+	const span = (pad * destination) / size;
+	const offset = last ? pad - size : pad;
+	const outer = last ? size - 1 : 0;
+	const start = (last ? destination : 0) - span;
+	const to = last ? pad : 0;
+	strip.clearRect(0, 0, strip.canvas.width, strip.canvas.height);
+	if (vertical) {
+		strip.drawImage(src, offset, 0);
+		strip.drawImage(src, outer, 0, 1, src.height, to, 0, pad, src.height);
+		ctx.drawImage(strip.canvas, start, 0, 2 * span, height);
+	} else {
+		strip.drawImage(src, 0, offset);
+		strip.drawImage(src, 0, outer, src.width, 1, 0, to, src.width, pad);
+		ctx.drawImage(strip.canvas, 0, start, width, 2 * span);
+	}
+};
+
 // A centered, unit-scale rotation keeps all four source edges in the
 // compositor quad. A cropped quad uses different edge sampling.
 export const drawRotatedCanvas = (
@@ -103,10 +172,10 @@ export const drawRotatedCanvas = (
 	if (
 		fit.sourceX !== 0 ||
 		fit.sourceY !== 0 ||
-		src.width !== w ||
-		src.height !== h ||
-		fit.sourceWidth !== w ||
-		fit.sourceHeight !== h ||
+		src.width < w ||
+		src.height < h ||
+		fit.sourceWidth !== src.width ||
+		fit.sourceHeight !== src.height ||
 		fit.destWidth !== w ||
 		fit.destHeight !== h
 	)
@@ -144,19 +213,29 @@ export const drawRotatedCanvas = (
 		Math.abs(m.a) * h + overhang * w < h
 	)
 		return false;
-	const paths = getRotatedCanvasClips(src, m);
+	const xStrip = src.width > w ? prepareStrip(src, true, src.width / w) : null;
+	const yStrip =
+		src.height > h ? prepareStrip(src, false, src.height / h) : null;
+	if ((src.width > w && !xStrip) || (src.height > h && !yStrip)) return false;
+	const paths = getRotatedCanvasClips(src, m, w, h);
 	for (const [k, path] of paths.entries()) {
 		ctx.save();
 		try {
 			ctx.resetTransform();
 			ctx.clip(path);
 			ctx.setTransform(m);
-			if (!k) ctx.drawImage(src, 0, 0);
+			if (!k) ctx.drawImage(src, 0, 0, w, h);
 			else {
-				// Widen the one-texel strip so the clip, not the texture boundary,
-				// determines coverage. No readback or intermediate canvas is needed.
 				const vertical = k < 3;
-				const edge = k === 1 || k === 3 ? 0 : (vertical ? w : h) - 1;
+				const last = k === 2 || k === 4;
+				const strip = vertical ? xStrip : yStrip;
+				if (strip) {
+					drawStrip(ctx, src, {vertical, last}, strip);
+					continue;
+				}
+
+				// At native resolution one texel covers the entire edge span.
+				const edge = last ? (vertical ? w : h) - 1 : 0;
 
 				if (vertical) ctx.drawImage(src, edge, 0, 1, h, edge - 1, 0, 3, h);
 				else ctx.drawImage(src, 0, edge, w, 1, 0, edge - 1, w, 3);

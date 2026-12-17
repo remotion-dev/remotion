@@ -830,19 +830,21 @@ test('preserves pixel-center coverage on rotated full-frame canvases', async (t)
 
 	const composition = rotatingFullFrameCanvas;
 	// Frame 3 also exercises a separate 30-degree texture interpolation difference.
-	for (const frame of [0, 1, 2]) {
+	// Render together to reuse the same source for the opaque, empty and
+	// translucent frames, then change its resolution.
+	const frames = [0, 1, 2, 4, 5, 6, 7];
+	const outputs = await renderFramesOnWeb({
+		composition,
+		frames,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	for (const [index, frame] of frames.entries()) {
 		const reference = await captureNativeReference(composition, frame, {
 			omitBackground: false,
 		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition,
-				frame,
-				inputProps: {},
-				licenseKey: 'free-license',
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
+		const actual = await outputs[index].blob({format: 'png'});
 		expect(
 			(await compareNativePixels(reference, actual)).mismatchedPixels,
 		).toBe(0);
