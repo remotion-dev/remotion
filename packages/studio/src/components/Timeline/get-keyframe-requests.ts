@@ -6,7 +6,6 @@ type KeyframeOperation = Extract<
 	{readonly frame: number}
 >;
 
-/** Converts changes of the SDK to the format of the Studio Server. */
 export const getKeyframeRequests = <Operation extends KeyframeOperation>(
 	keyframes: readonly {
 		readonly fileName: string;

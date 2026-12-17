@@ -49,7 +49,7 @@ export type TimelineKeyframeDragEnd = {
 	/**
 	 * One change for every prop with moved keyframes. Empty if the keyframes did
 	 * not move, if they cannot be moved there, and if the drag was cancelled. The
-	 * optimistic values are cleared after the call then.
+	 * optimistic values are cleared after the call in this case.
 	 */
 	readonly changes: readonly EditorKeyframeChange<
 		Extract<EditorKeyframeOperation, {type: 'move'}>
@@ -108,7 +108,6 @@ const getKeyframesToDrag = ({
 		return getKeyframesOfEasing(item);
 	}
 
-	// Neighboring segments share a keyframe.
 	return [
 		...new Map(
 			selectedItems
@@ -144,7 +143,6 @@ const getSelectionAfterDrag = ({
 		return frame + delta;
 	};
 
-	// A keyframe that was dropped onto a selected one replaces it.
 	const items = new Map(
 		selectedItems.map((selection) => {
 			const item =
@@ -322,9 +320,7 @@ export const startTimelineKeyframeDrag = ({
 		}
 	};
 
-	// Assigned once the listeners that it removes exist.
 	let cancel: () => void = () => undefined;
-	// Runs before Escape reaches the shortcuts of the application.
 	const onEscape = (keyEvent: KeyboardEvent) => {
 		if (keyEvent.key === 'Escape') {
 			keyEvent.preventDefault();
@@ -366,8 +362,6 @@ export const startTimelineKeyframeDrag = ({
 			}
 
 			delta = nextDelta;
-			// A move that cannot be applied shows the keyframes at their original
-			// positions until the pointer moves on.
 			if (!canMove()) {
 				clearOptimisticValues();
 				onDragMove?.(0);

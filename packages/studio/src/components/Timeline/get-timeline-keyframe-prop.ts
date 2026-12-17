@@ -20,7 +20,6 @@ export const getTimelineKeyframeProp = ({
 	readonly nodePathInfo: SequenceNodePathInfo;
 	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
-	/** Whether the current video config of the layer replaces the one in `nodePathInfo`. */
 	readonly preferLayerVideoConfig: boolean;
 }): TimelineKeyframeProp | null => {
 	const field = parseKeyframeFieldFromNodePath(nodePathInfo.auxiliaryKeys);

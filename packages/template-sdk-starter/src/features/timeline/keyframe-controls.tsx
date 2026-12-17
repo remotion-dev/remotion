@@ -12,7 +12,6 @@ import { getKeyframeSelectionItem, type KeyframedProp } from "./keyframes";
 const navButtonClass =
   "hover:text-foreground disabled:hover:text-muted-foreground-dim flex h-5 w-2.5 items-center justify-center disabled:opacity-30";
 
-/** Goes to the previous or next keyframe of a row, and adds or removes one at the playhead. */
 export const KeyframeControls: React.FC<{ readonly prop: KeyframedProp }> = ({
   prop,
 }) => {

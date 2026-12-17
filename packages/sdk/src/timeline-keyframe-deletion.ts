@@ -78,7 +78,6 @@ export const getTimelineKeyframeDeletions = ({
 			...prop,
 			frame: keyframe.frame,
 		});
-		// A loop shows the same keyframe more than once.
 		const changeKey = JSON.stringify([
 			Internals.makeSequencePropsSubscriptionKey(
 				nodePathInfo.sequenceSubscriptionKey,

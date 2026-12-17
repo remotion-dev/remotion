@@ -30,7 +30,6 @@ import {
   getVisibleFields,
 } from "../inspector/schemas";
 
-/** A keyframed prop of a layer, or a keyframed parameter of one of its effects. */
 export type KeyframedProp = TimelineKeyframeProp & {
   layer: ResolvedLayer;
   label: string;
@@ -38,10 +37,6 @@ export type KeyframedProp = TimelineKeyframeProp & {
   propStatus: CanUpdateSequencePropStatusKeyframed;
   keyframes: EditorKeyframe[];
   easingSegments: EditorKeyframeEasingSegment[];
-  /**
-   * The selection identity of the keyframe row: the layer with the path of the
-   * prop, like the Remotion Studio does.
-   */
   rowNodePathInfo: SequenceNodePathInfo;
 };
 

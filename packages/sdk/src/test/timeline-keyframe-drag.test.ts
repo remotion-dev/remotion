@@ -101,8 +101,6 @@ const describeItem = (item: EditorSelectionItem) => {
 const describeProp = ({effectIndex, key}: Pick<Prop, 'effectIndex' | 'key'>) =>
 	effectIndex === null ? key : `${key}#${effectIndex}`;
 
-// Presses the primary button at 500 and logs every callback in its order. By
-// default, one frame is 10 pixels wide.
 const press = ({
 	event,
 	selection = [],
@@ -178,7 +176,6 @@ const press = ({
 		cancel,
 		cloned,
 		moveBy,
-		/** Returns the callbacks since the last call. */
 		read: () => log.splice(0),
 		release: () => dispatch('pointerup', {buttons: 0}),
 	};
