@@ -2,9 +2,9 @@ import {
 	EditorInternals,
 	findEditorLayers,
 	getEditorSequenceActions,
-	getEditorSequenceMove,
-	type EditorSequenceMove,
-	type EditorSequenceMoveResult,
+	getTimelineLayerMove,
+	type TimelineLayerMove,
+	type TimelineLayerMoveResult,
 	type TimelineSequenceTimingLimits,
 	type TimelineTrimLimitReason,
 } from '@remotion/sdk';
@@ -2550,8 +2550,8 @@ export const useTimelineSequenceFromDrag = ({
 		lastPreviewDeltaFrames: number;
 		didMove: boolean;
 		pxPerFrame: number;
-		move: EditorSequenceMove;
-		latestResult: EditorSequenceMoveResult | null;
+		move: TimelineLayerMove;
+		latestResult: TimelineLayerMoveResult | null;
 		selectionBeforeDrag: readonly TimelineSelection[];
 		animationSelections: readonly Extract<
 			TimelineSelection,
@@ -2668,7 +2668,7 @@ export const useTimelineSequenceFromDrag = ({
 				schema,
 				operation,
 				keyframeDisplayOffsetAdjustmentDelta,
-			}: EditorSequenceMoveResult['keyframeChanges'][number]) =>
+			}: TimelineLayerMoveResult['keyframeChanges'][number]) =>
 				operation.moves.map((keyframe) => ({
 					...keyframe,
 					fileName: sequenceSubscriptionKey.absolutePath,
@@ -2752,7 +2752,7 @@ export const useTimelineSequenceFromDrag = ({
 				sequences: sequencesRef.current,
 				overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
 			});
-			const move = getEditorSequenceMove({
+			const move = getTimelineLayerMove({
 				layers: tracks,
 				sequences: sequencesRef.current,
 				sequenceNodePaths: overrideIdToNodePathMappingsRef.current,

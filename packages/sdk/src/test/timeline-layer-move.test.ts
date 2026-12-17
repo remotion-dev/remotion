@@ -16,8 +16,8 @@ import type {SequenceNodePathInfo} from '../get-timeline-sequence-sort-key';
 import {getTimelineSequenceTimingLimits} from '../get-timeline-sequence-timing-limits';
 import {
 	getEditorSequenceActions,
-	getEditorSequenceMove,
-	type EditorSequenceMoveReason,
+	getTimelineLayerMove,
+	type TimelineLayerMoveReason,
 } from '../index';
 
 const makeNodePathInfo = (
@@ -162,7 +162,7 @@ const scene = {
 	stack: null,
 };
 
-type MoveInput = Parameters<typeof getEditorSequenceMove>[0];
+type MoveInput = Parameters<typeof getTimelineLayerMove>[0];
 
 const getMove = ({
 	sequences,
@@ -185,7 +185,7 @@ const getMove = ({
 		ReturnType<typeof createTimelineCalculator>
 	>[0]['compositions'];
 }) =>
-	getEditorSequenceMove({
+	getTimelineLayerMove({
 		layers: createTimelineCalculator()({
 			sequences,
 			overrideIdsToNodePaths: nodePaths,
@@ -602,7 +602,7 @@ test('asks for the source of the moved layer and of the layers nested in it', ()
 		}),
 	];
 	const requests: Parameters<MoveInput['getSourceStatus']>[0][] = [];
-	getEditorSequenceMove({
+	getTimelineLayerMove({
 		layers: createTimelineCalculator()({
 			sequences,
 			overrideIdsToNodePaths: {
@@ -797,7 +797,7 @@ test('moves a nested layer relative to its parent', () => {
 });
 
 test.each<{
-	reason: EditorSequenceMoveReason;
+	reason: TimelineLayerMoveReason;
 	sequence?: Partial<TSequence>;
 	status?: 'missing' | 'no-from' | 'keyframed' | 'computed';
 	selectedType?: 'keyframe';
@@ -868,7 +868,7 @@ test.each<{
 						],
 					};
 		expect(
-			getEditorSequenceMove({
+			getTimelineLayerMove({
 				layers: tracks,
 				sequences,
 				sequenceNodePaths: nodePaths,

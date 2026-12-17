@@ -17,7 +17,7 @@ import {
   type EditorKeyframeDragTarget,
   type EditorKeyframeEasingSegment,
   type EditorSelectionInteraction,
-  type EditorSequenceMoveResult,
+  type TimelineLayerMoveResult,
 } from "@remotion/sdk";
 import { getNodeProps } from "@remotion/codemods";
 import type { NodeReference } from "@remotion/codemods";
@@ -912,7 +912,7 @@ export const Timeline: React.FC = () => {
       const startX = event.clientX;
       const listeners = new AbortController();
       let deltaFrames = 0;
-      let result: EditorSequenceMoveResult | null = null;
+      let result: TimelineLayerMoveResult | null = null;
 
       const onMove = (moveEvent: PointerEvent) => {
         const nextDelta = Math.round((moveEvent.clientX - startX) / pxPerFrame);

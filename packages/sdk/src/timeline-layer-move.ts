@@ -29,8 +29,8 @@ import {
 	type EditorSelectionItem,
 } from './selection';
 import {
-	getEditorSequenceMoveReason,
-	type EditorSequenceMoveReason,
+	getTimelineLayerMoveReason,
+	type TimelineLayerMoveReason,
 } from './sequence-actions';
 import type {EditorSequencePropChange} from './sequence-props-change';
 import {
@@ -53,7 +53,7 @@ type SequenceMoveKeyframeChange = EditorKeyframeChange<
 };
 
 /** Where a move ends for one position of the pointer. Plain data. */
-export type EditorSequenceMoveResult = {
+export type TimelineLayerMoveResult = {
 	/** The movement in composition frames, after snapping and limits. */
 	readonly delta: number;
 	/** The composition frame that a layer snapped to. */
@@ -72,7 +72,7 @@ export type EditorSequenceMoveResult = {
 	})[];
 };
 
-export type EditorSequenceMove =
+export type TimelineLayerMove =
 	| {
 			readonly canMove: true;
 			/** The source nodes whose `from` prop changes. */
@@ -85,12 +85,12 @@ export type EditorSequenceMove =
 					/** The width of one composition frame on the timeline. */
 					readonly pixelsPerFrame: number;
 				} | null;
-			}) => EditorSequenceMoveResult;
+			}) => TimelineLayerMoveResult;
 	  }
 	| {
 			readonly canMove: false;
 			/** Why the layers cannot be moved. The application writes the text. */
-			readonly reason: EditorSequenceMoveReason;
+			readonly reason: TimelineLayerMoveReason;
 			/** The layer that cannot be moved. */
 			readonly nodePathInfo: SequenceNodePathInfo;
 	  };
@@ -180,7 +180,7 @@ const getMovedKeyframesChange = (
  * Moves a layer, or all selected layers if it is one of them, to another time.
  * Call it when a drag starts, and `getResult()` for every position of the pointer.
  */
-export const getEditorSequenceMove = ({
+export const getTimelineLayerMove = ({
 	layers,
 	sequences,
 	sequenceNodePaths,
@@ -209,7 +209,7 @@ export const getEditorSequenceMove = ({
 		readonly isNested: boolean;
 	}) => SourceStatus | null;
 	readonly getMediaDurationInSeconds: (src: string) => number | null;
-}): EditorSequenceMove => {
+}): TimelineLayerMove => {
 	const draggedSelectionKey =
 		getEditorSequenceSelectionKey(draggedNodePathInfo);
 	const selectedSequenceItems = selectedItems.filter(
@@ -350,7 +350,7 @@ export const getEditorSequenceMove = ({
 
 		const nodePath = nodePathInfo.sequenceSubscriptionKey;
 		const status = readSourceStatus(nodePathInfo, sequence, false);
-		const reason = getEditorSequenceMoveReason({
+		const reason = getTimelineLayerMoveReason({
 			track: {sequence, nodePathInfo},
 			propStatuses: status
 				? Internals.evaluateSourcePropStatuses(

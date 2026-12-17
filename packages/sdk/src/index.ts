@@ -60,12 +60,12 @@ export type {EditorSequenceActions} from './sequence-actions';
 export {getEditorSequenceSplit} from './sequence-split';
 export type {EditorSequenceSplit} from './sequence-split';
 export type {EditorSequenceSplitReason} from './sequence-actions';
-export {getEditorSequenceMove} from './sequence-move';
+export {getTimelineLayerMove} from './timeline-layer-move';
 export type {
-	EditorSequenceMove,
-	EditorSequenceMoveResult,
-} from './sequence-move';
-export type {EditorSequenceMoveReason} from './sequence-actions';
+	TimelineLayerMove,
+	TimelineLayerMoveResult,
+} from './timeline-layer-move';
+export type {TimelineLayerMoveReason} from './sequence-actions';
 export {areEditorSequenceNodesJsxSiblings} from './sequence-jsx-siblings';
 export {getEditorSequenceTimingLimits} from './sequence-timing-limits';
 export type {EditorSequenceTimingLimits} from './sequence-timing-limits';

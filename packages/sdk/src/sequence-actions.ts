@@ -24,7 +24,7 @@ export type EditorSequenceSplitReason =
 	| 'at-or-before-start'
 	| 'at-or-after-end';
 
-export type EditorSequenceMoveReason =
+export type TimelineLayerMoveReason =
 	| 'mixed-selection'
 	| 'not-linked-to-source'
 	| 'inside-series'
@@ -211,7 +211,7 @@ export const getEditorSequenceSplitEligibility = ({
 	return {canSplit: true};
 };
 
-export const getEditorSequenceMoveReason = ({
+export const getTimelineLayerMoveReason = ({
 	track: {sequence, nodePathInfo},
 	propStatuses,
 }: {
@@ -222,7 +222,7 @@ export const getEditorSequenceMoveReason = ({
 	readonly propStatuses: Readonly<
 		Record<string, CanUpdateSequencePropSource>
 	> | null;
-}): EditorSequenceMoveReason | null => {
+}): TimelineLayerMoveReason | null => {
 	if (nodePathInfo === null || !sequence.controls) {
 		return 'not-linked-to-source';
 	}
@@ -266,7 +266,7 @@ export const getEditorSequenceActions = ({
 	const canDelete = Boolean(sequence.controls) && nodePathInfo !== null;
 
 	return {
-		canMove: getEditorSequenceMoveReason({track, propStatuses}) === null,
+		canMove: getTimelineLayerMoveReason({track, propStatuses}) === null,
 		canTrimStart:
 			nodePathInfo !== null &&
 			isTimelineSequenceLeftEdgeDraggable(sequence) &&

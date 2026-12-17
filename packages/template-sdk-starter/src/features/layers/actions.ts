@@ -1,11 +1,11 @@
 import {
   areEditorSequenceNodesJsxSiblings,
   findEditorLayers,
-  getEditorSequenceMove,
+  getTimelineLayerMove,
   getEditorSequenceReorderSelection,
   getEditorSequenceSplit,
   type EditorSelectionInteraction,
-  type EditorSequenceMoveResult,
+  type TimelineLayerMoveResult,
   type EditorSequencePropChange,
 } from "@remotion/sdk";
 import {
@@ -313,7 +313,7 @@ export const createLayerActions = (core: ActionCore) => {
       }
 
       const { layers, selection } = host.controller;
-      return getEditorSequenceMove({
+      return getTimelineLayerMove({
         layers: layers.getSnapshot(),
         sequences: layers.getSequences(),
         sequenceNodePaths: null,
@@ -340,17 +340,17 @@ export const createLayerActions = (core: ActionCore) => {
         getMediaDurationInSeconds: () => null,
       });
     },
-    previewLayerMove: ({ optimisticValues }: EditorSequenceMoveResult) => {
+    previewLayerMove: ({ optimisticValues }: TimelineLayerMoveResult) => {
       for (const value of optimisticValues) {
         ref.current.host?.sourceVersions.optimisticValues.set(value);
       }
     },
-    cancelLayerMove: ({ optimisticValues }: EditorSequenceMoveResult) => {
+    cancelLayerMove: ({ optimisticValues }: TimelineLayerMoveResult) => {
       for (const { nodePathInfo } of optimisticValues) {
         ref.current.host?.sourceVersions.optimisticValues.clear(nodePathInfo);
       }
     },
-    commitLayerMove: (result: EditorSequenceMoveResult) =>
+    commitLayerMove: (result: TimelineLayerMoveResult) =>
       commitNodeChanges(
         core,
         [

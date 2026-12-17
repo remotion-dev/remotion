@@ -14,7 +14,7 @@ import {Player} from '@remotion/player';
 import {
 	Canvas,
 	createEditorController,
-	getEditorSequenceMove,
+	getTimelineLayerMove,
 } from '@remotion/sdk';
 import {act, cleanup, render} from '@testing-library/react';
 import React from 'react';
@@ -195,7 +195,7 @@ afterAll(() => {
 	}
 });
 
-test('the codemods accept every move that getEditorSequenceMove() allows', () => {
+test('the codemods accept every move that getTimelineLayerMove() allows', () => {
 	const scenes = generateScenes(1);
 	const controller = createEditorController();
 	const Composition = () => scenes.map(renderLayer);
@@ -310,7 +310,7 @@ export const Scene = () => {
 	for (const layer of layers) {
 		const node = nodes.get(layer.sequence.displayName);
 		if (!node || !layer.nodePathInfo) continue;
-		const move = getEditorSequenceMove({
+		const move = getTimelineLayerMove({
 			layers,
 			sequences: layers.map(({sequence}) => sequence),
 			sequenceNodePaths,

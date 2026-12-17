@@ -1,4 +1,4 @@
-import type {getEditorSequenceMove} from '@remotion/sdk';
+import type {getTimelineLayerMove} from '@remotion/sdk';
 import {
 	Internals,
 	type PropStatuses,
@@ -249,12 +249,12 @@ export const getSequenceMoveSourceStatus = ({
 	isNested,
 	propStatuses: sourceStatuses,
 }: Omit<
-	Parameters<Parameters<typeof getEditorSequenceMove>[0]['getSourceStatus']>[0],
+	Parameters<Parameters<typeof getTimelineLayerMove>[0]['getSourceStatus']>[0],
 	'keys'
 > & {
 	readonly propStatuses: PropStatuses;
 }): ReturnType<
-	Parameters<typeof getEditorSequenceMove>[0]['getSourceStatus']
+	Parameters<typeof getTimelineLayerMove>[0]['getSourceStatus']
 > => {
 	const nodePath = nodePathInfo.sequenceSubscriptionKey;
 	const key = Internals.makeSequencePropsSubscriptionKey(nodePath);

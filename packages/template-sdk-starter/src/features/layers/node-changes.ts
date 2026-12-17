@@ -2,7 +2,7 @@ import {
   getEditorKeyframeChangeOptimisticValue,
   getEditorSelectionItemKey,
   type EditorKeyframeChange,
-  type EditorSequenceMoveResult,
+  type TimelineLayerMoveResult,
   type EditorSequencePropChange,
   type SequenceNodePathInfo,
 } from "@remotion/sdk";
@@ -38,7 +38,7 @@ export const commitNodeChanges = (
   changes: readonly (
     | EditorSequencePropChange
     | EditorKeyframeChange
-    | EditorSequenceMoveResult["effectKeyframeChanges"][number]
+    | TimelineLayerMoveResult["effectKeyframeChanges"][number]
   )[],
   requireExistingKeyframes: boolean,
 ) => {

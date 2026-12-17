@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import type { EditorSequenceMoveReason } from "@remotion/sdk";
+import type { TimelineLayerMoveReason } from "@remotion/sdk";
 import { getMoveReasonText } from "./move-reason";
 
 test("a layer that cannot be moved has a text for each reason", () => {
-  const texts: Record<EditorSequenceMoveReason, string> = {
+  const texts: Record<TimelineLayerMoveReason, string> = {
     "mixed-selection":
       "Title is selected together with items that are not layers. Select only layers to move them.",
     "not-linked-to-source":
@@ -20,7 +20,7 @@ test("a layer that cannot be moved has a text for each reason", () => {
   };
 
   for (const [reason, text] of Object.entries(texts)) {
-    expect(getMoveReasonText(reason as EditorSequenceMoveReason, "Title")).toBe(
+    expect(getMoveReasonText(reason as TimelineLayerMoveReason, "Title")).toBe(
       text,
     );
   }
