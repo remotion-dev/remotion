@@ -1,12 +1,14 @@
 ---
-image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-sequence-move.png
-title: getEditorSequenceMove()
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-timeline-layer-move.png
+title: getTimelineLayerMove()
 crumb: '@remotion/sdk'
 ---
 
-# getEditorSequenceMove()
+# getTimelineLayerMove()
 
-Calculates how [layers](/docs/sdk/layers) move to another time: how far they can move, the values to preview while dragging, and the changes of the source code. Keyframes that belong to the layers move with them.
+Calculates how [layers](/docs/sdk/layers) move to another time in the timeline, not to another position on the canvas. Returns how far they can move, the values to preview while dragging, and the changes of the source code. Keyframes that belong to the layers move with them.
+
+To move elements on the canvas, see [Dragging elements](/docs/sdk/dragging-elements).
 
 :::warning
 
@@ -25,7 +27,7 @@ declare const getProject: () => CodemodProject;
 declare const mediaDurations: Map<string, number>;
 // ---cut---
 import {getNodeProps} from '@remotion/codemods';
-import {getEditorSequenceMove} from '@remotion/sdk';
+import {getTimelineLayerMove} from '@remotion/sdk';
 
 export const startMove = (
   draggedNodePathInfo: SequenceNodePathInfo,
@@ -34,7 +36,7 @@ export const startMove = (
 ) => {
   const project = getProject();
 
-  return getEditorSequenceMove({
+  return getTimelineLayerMove({
     layers: controller.layers.getSnapshot(),
     sequences: controller.layers.getSequences(),
     sequenceNodePaths: null,
@@ -115,7 +117,7 @@ A function that is called with the `src` of a video or audio layer. Return the d
 
 ## Return value
 
-An `EditorSequenceMove` object with the following properties:
+An `TimelineLayerMove` object with the following properties:
 
 ### canMove
 
@@ -137,11 +139,11 @@ How far the layers should move, in frames of the composition. Pass a rounded val
 
 An object with `pixelsPerFrame`, the width of one frame on the timeline, or `null` to turn off snapping. A layer snaps to the start of the composition if it is at most 10 pixels away from it.
 
-Returns an [`EditorSequenceMoveResult`](#editorsequencemoveresult).
+Returns an [`TimelineLayerMoveResult`](#timelinelayermoveresult).
 
 ### reason
 
-Only set if `canMove` is `false`. A code that says why the layers cannot be moved. It is not meant to be shown to users, the application writes the text. The type of the codes is exported as `EditorSequenceMoveReason`, for example to write a text for every code in a `Record<EditorSequenceMoveReason, string>`.
+Only set if `canMove` is `false`. A code that says why the layers cannot be moved. It is not meant to be shown to users, the application writes the text. The type of the codes is exported as `TimelineLayerMoveReason`, for example to write a text for every code in a `Record<TimelineLayerMoveReason, string>`.
 
 | Code                   | The layers cannot be moved because                                                                                                         |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -157,7 +159,7 @@ Only set if `canMove` is `false`. A code that says why the layers cannot be move
 
 Only set if `canMove` is `false`. The `nodePathInfo` of the layer that the `reason` is about.
 
-## EditorSequenceMoveResult
+## TimelineLayerMoveResult
 
 The object returned by [`getResult()`](#getresult). It only contains plain data and can be sent to another window with [`postMessage()`](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage).
 

@@ -6,7 +6,7 @@ crumb: '@remotion/sdk'
 
 # getEditorSequenceTimingLimits()
 
-Calculates how far a layer can be trimmed. Returns the lowest allowed `from`, and the allowed range of the duration, of `trimBefore` and of `trimAfter`. To move layers, use [`getEditorSequenceMove()`](/docs/sdk/get-editor-sequence-move), which applies the limits itself.
+Calculates how far a layer can be trimmed. Returns the lowest allowed `from`, and the allowed range of the duration, of `trimBefore` and of `trimAfter`. To move layers, use [`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move), which applies the limits itself.
 
 :::warning
 
@@ -140,6 +140,6 @@ The highest allowed value of the `trimAfter` prop.
 ## See also
 
 - [Moving and trimming layers](/docs/sdk/moving-and-trimming)
-- [`getEditorSequenceMove()`](/docs/sdk/get-editor-sequence-move)
+- [`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move)
 - [`createEditorController()`](/docs/sdk/create-editor-controller)
 - [`getNodeProps()`](/docs/codemods/get-node-props)

@@ -25,23 +25,23 @@ At regular speed, trimming the start of a video by 10 frames adds 10 to `from` a
 
 ## Previewing and saving a move
 
-When a drag starts, call [`getEditorSequenceMove()`](/docs/sdk/get-editor-sequence-move). It returns whether the layers can be moved, and a function that calculates the result for every position of the pointer. The result respects the [limits](#limits) and includes the keyframes that move with the layers.
+When a drag starts, call [`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move). It returns whether the layers can be moved, and a function that calculates the result for every position of the pointer. The result respects the [limits](#limits) and includes the keyframes that move with the layers.
 
 While the user drags, show the result with [optimistic values](/docs/sdk/optimistic-updates). When the user releases, save it with the [codemods](/docs/codemods).
 
 ```ts twoslash title="move-layers.ts"
 // @moduleResolution: bundler
 import type {CodemodProject} from '@remotion/codemods';
-import type {EditorController, EditorSequenceMove, SequenceNodePathInfo} from '@remotion/sdk';
+import type {EditorController, TimelineLayerMove, SequenceNodePathInfo} from '@remotion/sdk';
 declare const controller: EditorController;
 declare const getProject: () => CodemodProject;
 declare const commit: (project: CodemodProject) => Promise<void>;
 // ---cut---
 import {applyCodemodChanges, updateEffectKeyframes, updateMultipleNodeProps, updateNodeKeyframes} from '@remotion/codemods';
-import type {EditorSequenceMoveResult} from '@remotion/sdk';
+import type {TimelineLayerMoveResult} from '@remotion/sdk';
 
 // `distance` is how far the pointer moved, in pixels
-export const previewMove = (move: EditorSequenceMove & {canMove: true}, distance: number, pixelsPerFrame: number) => {
+export const previewMove = (move: TimelineLayerMove & {canMove: true}, distance: number, pixelsPerFrame: number) => {
   const result = move.getResult({
     delta: Math.round(distance / pixelsPerFrame),
     snapping: {pixelsPerFrame},
@@ -53,7 +53,7 @@ export const previewMove = (move: EditorSequenceMove & {canMove: true}, distance
   return result;
 };
 
-export const clearPreview = (result: EditorSequenceMoveResult) => {
+export const clearPreview = (result: TimelineLayerMoveResult) => {
   for (const {nodePathInfo} of result.optimisticValues) {
     controller.optimisticValues.clear(nodePathInfo);
   }
@@ -64,7 +64,7 @@ const getNode = ({sequenceSubscriptionKey}: SequenceNodePathInfo) => ({
   nodePath: sequenceSubscriptionKey.nodePath,
 });
 
-export const saveMove = async (result: EditorSequenceMoveResult) => {
+export const saveMove = async (result: TimelineLayerMoveResult) => {
   if (result.delta === 0) {
     clearPreview(result);
     return;
@@ -124,11 +124,11 @@ Preview each prop of the table above with [`controller.optimisticValues.set()`](
 - The layer is a [`<Track>`](/docs/track).
 - The prop is computed in the source code, for example `from={offset * 2}`. `updateNodeProps()` cannot change it, and the user has to edit the code.
 
-[`getEditorSequenceMove()`](/docs/sdk/get-editor-sequence-move) also returns the [`reason`](/docs/sdk/get-editor-sequence-move#reason), a code that an application can turn into a text.
+[`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move) also returns the [`reason`](/docs/sdk/get-timeline-layer-move#reason), a code that an application can turn into a text.
 
 ## Limits
 
-[`getEditorSequenceMove()`](/docs/sdk/get-editor-sequence-move) keeps moved layers inside their limits. For a trim, [`getEditorSequenceTimingLimits()`](/docs/sdk/get-editor-sequence-timing-limits) returns the lowest allowed `from`, and the allowed range of the duration, of `trimBefore` and of `trimAfter`. Limit the values of the gesture to them before previewing and saving them.
+[`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move) keeps moved layers inside their limits. For a trim, [`getEditorSequenceTimingLimits()`](/docs/sdk/get-editor-sequence-timing-limits) returns the lowest allowed `from`, and the allowed range of the duration, of `trimBefore` and of `trimAfter`. Limit the values of the gesture to them before previewing and saving them.
 
 | Limit                               | How it is known                                                                                                          |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -211,7 +211,7 @@ While the function returns `null`, the end of the file does not limit the layer.
 
 ## See also
 
-- [`getEditorSequenceMove()`](/docs/sdk/get-editor-sequence-move)
+- [`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move)
 - [`getEditorSequenceTimingLimits()`](/docs/sdk/get-editor-sequence-timing-limits)
 - [Layers](/docs/sdk/layers)
 - [`getEditorSequenceActions()`](/docs/sdk/get-editor-sequence-actions)

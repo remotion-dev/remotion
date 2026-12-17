@@ -8309,13 +8309,13 @@ export const articles = [
 		slug: 'sdk/remap-editor-selection',
 	},
 	{
-		id: 'sdk/get-editor-sequence-move',
-		title: 'getEditorSequenceMove()',
-		relativePath: 'docs/sdk/get-editor-sequence-move.mdx',
-		compId: 'articles-docs-sdk-get-editor-sequence-move',
+		id: 'sdk/get-timeline-layer-move',
+		title: 'getTimelineLayerMove()',
+		relativePath: 'docs/sdk/get-timeline-layer-move.mdx',
+		compId: 'articles-docs-sdk-get-timeline-layer-move',
 		crumb: '@remotion/sdk',
 		noAi: false,
-		slug: 'sdk/get-editor-sequence-move',
+		slug: 'sdk/get-timeline-layer-move',
 	},
 	{
 		id: 'sdk/get-editor-sequence-node-path-info',

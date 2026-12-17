@@ -70,8 +70,8 @@ export const TableOfContents: React.FC = () => {
 					<strong>getEditorSequenceSplit()</strong>
 					<div>Check if and where a layer can be split at a frame</div>
 				</TOCItem>
-				<TOCItem link="/docs/sdk/get-editor-sequence-move">
-					<strong>getEditorSequenceMove()</strong>
+				<TOCItem link="/docs/sdk/get-timeline-layer-move">
+					<strong>getTimelineLayerMove()</strong>
 					<div>Move layers and their keyframes to another time</div>
 				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-sequence-reorder-selection">
