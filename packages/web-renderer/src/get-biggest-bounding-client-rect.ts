@@ -15,6 +15,7 @@ import {
 	hasAnyTransformCssValue,
 } from './drawing/has-transform';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
+import {clipsSubtree, parseOverflowClipMargin} from './drawing/overflow-clip';
 import {getSvgFilterGeometry} from './drawing/svg-filter-geometry';
 import {cjk} from './drawing/text/cjk';
 import {parseTextShadow} from './drawing/text/parse-text-shadow';
@@ -215,6 +216,17 @@ const getInkPadding = (
 	};
 };
 
+// A local axis need not line up with the capture axes under transforms.
+const hasTransformedAncestorOrSelf = (element: Element) => {
+	for (let node: Element | null = element; node; node = node.parentElement) {
+		const style = getComputedStyle(node);
+		if (hasAnyTransformCssValue(style) || style.perspective !== 'none')
+			return true;
+	}
+
+	return false;
+};
+
 export const getBiggestBoundingClientRect = (
 	element: HTMLElement | SVGElement,
 	scope: 'root' | 'subtree',
@@ -233,6 +245,8 @@ export const getBiggestBoundingClientRect = (
 	let mostTop = Infinity;
 	let mostRight = -Infinity;
 	let mostBottom = -Infinity;
+	let xClipAncestor: Element | null = null;
+	let yClipAncestor: Element | null = null;
 
 	while (true) {
 		const computedStyle = getComputedStyle(treeWalker.currentNode as Element);
@@ -252,7 +266,34 @@ export const getBiggestBoundingClientRect = (
 		let outline = {left: extent, right: extent, top: extent, bottom: extent};
 		const currentElement = treeWalker.currentNode as Element;
 		let rect = currentElement.getBoundingClientRect();
-		if (includePaintOutsets && computedStyle.overflow !== 'hidden') {
+		// Bound source pixels before expanding for the filter. A single-axis
+		// clip still allows descendants to extend in the other direction.
+		const clipped =
+			computedStyle.overflow === 'clip' &&
+			clipsSubtree(currentElement, computedStyle, null);
+		if (clipped) {
+			const {margin} = parseOverflowClipMargin(computedStyle, 'clip');
+			if (margin) {
+				const outsets = transformOutsets(
+					{left: margin, right: margin, top: margin, bottom: margin},
+					getInkMatrix(element, currentElement),
+					element,
+					currentElement,
+				);
+				rect = new DOMRect(
+					rect.left - outsets.left,
+					rect.top - outsets.top,
+					rect.width + outsets.left + outsets.right,
+					rect.height + outsets.top + outsets.bottom,
+				);
+			}
+		}
+
+		if (
+			includePaintOutsets &&
+			!clipped &&
+			computedStyle.overflow !== 'hidden'
+		) {
 			for (const child of currentElement.childNodes) {
 				if (!(child instanceof Text)) continue;
 				range.selectNodeContents(child);
@@ -430,30 +471,61 @@ export const getBiggestBoundingClientRect = (
 			}
 		}
 
-		mostLeft = Math.min(
-			mostLeft,
-			rect.left - outline.left - shadowLeft - filterOutsets.left,
-		);
-		mostTop = Math.min(
-			mostTop,
-			rect.top - outline.top - shadowTop - textOverflow.top - filterOutsets.top,
-		);
-		mostRight = Math.max(
-			mostRight,
-			rect.right + outline.right + shadowRight + filterOutsets.right,
-		);
-		mostBottom = Math.max(
-			mostBottom,
-			rect.bottom +
-				outline.bottom +
-				shadowBottom +
-				textOverflow.bottom +
-				filterOutsets.bottom,
-		);
+		// The clipping box already includes its own ink. Descendants can only
+		// extend the bounds along the visible axis until we leave that subtree.
+		if (xClipAncestor && !xClipAncestor.contains(currentElement))
+			xClipAncestor = null;
+		if (yClipAncestor && !yClipAncestor.contains(currentElement))
+			yClipAncestor = null;
+		if (!xClipAncestor) {
+			mostLeft = Math.min(
+				mostLeft,
+				rect.left - outline.left - shadowLeft - filterOutsets.left,
+			);
+			mostRight = Math.max(
+				mostRight,
+				rect.right + outline.right + shadowRight + filterOutsets.right,
+			);
+		}
+
+		if (!yClipAncestor) {
+			mostTop = Math.min(
+				mostTop,
+				rect.top -
+					outline.top -
+					shadowTop -
+					textOverflow.top -
+					filterOutsets.top,
+			);
+			mostBottom = Math.max(
+				mostBottom,
+				rect.bottom +
+					outline.bottom +
+					shadowBottom +
+					textOverflow.bottom +
+					filterOutsets.bottom,
+			);
+		}
 
 		if (scope === 'root') break;
 
-		if (computedStyle.overflow === 'hidden') {
+		const clipsX = computedStyle.overflowX === 'clip';
+		const clipsY = computedStyle.overflowY === 'clip';
+		if (
+			clipsX !== clipsY &&
+			!(clipsX ? xClipAncestor : yClipAncestor) &&
+			clipsSubtree(currentElement, computedStyle, null) &&
+			!hasTransformedAncestorOrSelf(currentElement)
+		) {
+			if (clipsX) xClipAncestor = currentElement;
+			else yClipAncestor = currentElement;
+		}
+
+		if (
+			(xClipAncestor && yClipAncestor) ||
+			clipped ||
+			computedStyle.overflow === 'hidden'
+		) {
 			if (!skipToNextNonDescendant(treeWalker)) {
 				break;
 			}

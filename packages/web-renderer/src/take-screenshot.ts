@@ -9,6 +9,11 @@ import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
 import {canApplyCssTransforms} from './drawing/has-transform';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
 import {needsSolidFillSurface, solidFillSurfaces} from './drawing/opacity';
+import {
+	canApplyOverflowClip,
+	establishesFixedContainingBlock,
+	parseOverflowClipMargin,
+} from './drawing/overflow-clip';
 import {isHiddenInComposition} from './drawing/process-node';
 import type {HtmlInCanvasContext} from './html-in-canvas';
 import {
@@ -82,121 +87,12 @@ const nonRenderedSvgTags = new Set([
 	'title',
 ]);
 
-const nonOverflowClippingDisplays = new Set([
-	'inline',
-	'contents',
-	'none',
-	'table-row',
-	'table-row-group',
-	'table-header-group',
-	'table-footer-group',
-	'table-column',
-	'table-column-group',
-	'ruby',
-	'ruby-base',
-	'ruby-text',
-	'ruby-base-container',
-	'ruby-text-container',
-]);
-
-const fixedContainingBlockWillChange = new Set([
-	'transform',
-	'translate',
-	'rotate',
-	'scale',
-	'perspective',
-	'filter',
-	'backdrop-filter',
-	'-webkit-backdrop-filter',
-	'contain',
-]);
-
-const canApplyOverflowClip = (
-	node: Element,
-	style: CSSStyleDeclaration,
-	overflowValue: string,
-) => {
-	if (overflowValue === 'visible') {
-		return false;
-	}
-
-	if (node instanceof SVGElement) {
-		return (
-			node instanceof SVGSVGElement || node instanceof SVGForeignObjectElement
-		);
-	}
-
-	if (nonOverflowClippingDisplays.has(style.display)) {
-		return false;
-	}
-
-	if (
-		(style.display === 'table' || style.display === 'inline-table') &&
-		overflowValue !== 'clip'
-	) {
-		return false;
-	}
-
-	return true;
-};
-
-const establishesFixedContainingBlock = (
-	node: Element,
-	style: CSSStyleDeclaration,
-) => {
-	if (
-		(node instanceof HTMLElement || node instanceof SVGElement) &&
-		canApplyCssTransforms({element: node, computedStyle: style}) &&
-		((style.transform && style.transform !== 'none') ||
-			(style.translate && style.translate !== 'none') ||
-			(style.rotate && style.rotate !== 'none') ||
-			(style.scale && style.scale !== 'none') ||
-			(style.perspective && style.perspective !== 'none'))
-	) {
-		return true;
-	}
-
-	if (
-		(style.filter && style.filter !== 'none') ||
-		(style.backdropFilter && style.backdropFilter !== 'none') ||
-		/\b(?:paint|layout|strict|content)\b/.test(style.contain) ||
-		/\bsize\b/.test(style.containerType)
-	) {
-		return true;
-	}
-
-	if (style.willChange && style.willChange !== 'auto') {
-		for (const token of style.willChange.split(',')) {
-			if (fixedContainingBlockWillChange.has(token.trim().toLowerCase())) {
-				return true;
-			}
-		}
-	}
-
-	return false;
-};
-
 const parseOverflowClipAxis = (
 	style: CSSStyleDeclaration,
 	axis: 'x' | 'y',
 	overflowValue: string,
 ) => {
-	let margin = 0;
-	let box: 'padding-box' | 'content-box' | 'border-box' = 'padding-box';
-	if (overflowValue === 'clip' && style.overflowClipMargin) {
-		for (const token of style.overflowClipMargin.trim().split(/\s+/)) {
-			if (
-				token === 'content-box' ||
-				token === 'padding-box' ||
-				token === 'border-box'
-			) {
-				box = token;
-			} else if (token.endsWith('px')) {
-				margin = Math.max(0, parseFloat(token) || 0);
-			}
-		}
-	}
-
+	const {margin, box} = parseOverflowClipMargin(style, overflowValue);
 	const rawSize = axis === 'x' ? style.width : style.height;
 	const padStart =
 		parseFloat(axis === 'x' ? style.paddingLeft : style.paddingTop) || 0;

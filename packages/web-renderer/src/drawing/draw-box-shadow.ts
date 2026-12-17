@@ -1,5 +1,6 @@
 import {
 	clampBorderRadius,
+	getOutsetRadius,
 	setBorderRadius,
 	type BorderRadiusCorners,
 } from './border-radius';
@@ -206,19 +207,11 @@ export const drawBorderRadius = ({
 		const shadowRadius = clampBorderRadius({
 			borderRadius: Object.fromEntries(
 				Object.entries(borderRadius).map(([corner, radius]) => {
-					const outerRadius = (value: number) =>
-						Math.max(
-							0,
-							value +
-								(spread > 0 && value < spread
-									? spread * (1 + (value / spread - 1) ** 3)
-									: spread),
-						);
 					return [
 						corner,
 						{
-							horizontal: outerRadius(radius.horizontal),
-							vertical: outerRadius(radius.vertical),
+							horizontal: getOutsetRadius(radius.horizontal, spread),
+							vertical: getOutsetRadius(radius.vertical, spread),
 						},
 					];
 				}),
