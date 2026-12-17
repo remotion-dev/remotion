@@ -129,8 +129,9 @@ export const drawBackground = async ({
 
 		const textLayerCutout = new DOMRect(
 			offsetLeft + parentOffsetLeft,
-			(Number.isInteger(scale) ? boundingRect.top : offsetTop) +
-				parentOffsetTop,
+			(Number.isInteger(scale) && !internalState.disableTextSnap
+				? boundingRect.top
+				: offsetTop) + parentOffsetTop,
 			boundingRect.width,
 			boundingRect.height,
 		);

@@ -358,6 +358,7 @@ const resolveProjectedTransform = (
 
 export type TextMeasurement = {
 	layerTop: number | null;
+	disableTextSnap: boolean | null;
 	upscaled: boolean | null;
 	onlyBackgroundClipText: boolean | null;
 };
@@ -558,7 +559,6 @@ const suspendTransitions = (parent: HTMLElement | SVGElement) => {
 };
 
 export const calculateTransforms = ({
-	disableTextSnap = false,
 	textMeasurement,
 	element,
 	rootElement,
@@ -569,7 +569,6 @@ export const calculateTransforms = ({
 	rootElement: HTMLElement | SVGElement;
 	transformStyleCache: TransformStyleCache;
 	isolated: boolean;
-	disableTextSnap?: boolean;
 	textMeasurement: TextMeasurement | null;
 }) => {
 	// Compute the cumulative transform by traversing parent nodes
@@ -910,11 +909,14 @@ export const calculateTransforms = ({
 
 	// The temporary span has no paint layer of its own. Keep translations
 	// fractional, and snap only the layout origins of rotated or scaled layers.
-	// Without a transform, upscaled text still uses its CSS baseline inside
+	// Upscaling and pure translations preserve the CSS baseline inside
 	// a filter. Transformed groups may have their own local origin.
 	const canSnapText = (upscaled = textMeasurement?.upscaled) =>
-		!disableTextSnap &&
-		(!hasFilter || (upscaled === true && !hasCssTransform)) &&
+		!textMeasurement?.disableTextSnap &&
+		(!hasFilter ||
+			(upscaled === true && !hasCssTransform) ||
+			(hasCssTransform &&
+				transforms.every((t) => getTranslation(t.matrices) !== null))) &&
 		!hasMotionPath &&
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
@@ -988,6 +990,7 @@ export const calculateTransforms = ({
 				? composeTransforms(transforms, true, {
 						layerTop: null,
 						upscaled: null,
+						disableTextSnap: null,
 						onlyBackgroundClipText: null,
 					}).matrix
 				: null,

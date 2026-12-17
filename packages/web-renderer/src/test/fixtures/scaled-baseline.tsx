@@ -6,7 +6,7 @@ const Component = () => {
 		<AbsoluteFill
 			style={{
 				backgroundColor: 'white',
-				filter: frame === 7 ? 'brightness(1)' : undefined,
+				filter: frame === 7 || frame === 9 ? 'brightness(1)' : undefined,
 			}}
 		>
 			{Array.from({length: 16}, (_, i) => (
@@ -31,6 +31,7 @@ const Component = () => {
 							'translateX(1.25px)',
 							undefined,
 							'translateY(0.33px)',
+							'translateY(0.25px)',
 						][frame],
 						...(frame > 0
 							? {
@@ -41,7 +42,10 @@ const Component = () => {
 												? 'linear-gradient(90deg,red 48px,blue 48px)'
 												: 'linear-gradient(180deg,red 30px,blue 30px)',
 									backgroundClip: 'text',
-									color: frame === 5 || frame === 7 ? 'blue' : 'transparent',
+									color:
+										frame === 5 || frame === 7 || frame === 9
+											? 'blue'
+											: 'transparent',
 								}
 							: {color: 'red'}),
 					}}
@@ -58,6 +62,6 @@ export const scaledBaseline = {
 	height: 240,
 	id: 'scaled-baseline',
 	fps: 30,
-	durationInFrames: 9,
+	durationInFrames: 10,
 	component: Component,
 } as const;

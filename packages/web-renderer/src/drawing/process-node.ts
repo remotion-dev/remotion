@@ -184,7 +184,6 @@ export const processNode = async ({
 }): Promise<ProcessNodeReturnValue> => {
 	const preserve3d = !isolatedElements.has(element) && preserves3d(element);
 	using transforms = calculateTransforms({
-		disableTextSnap: internalState.disableTextSnap,
 		textMeasurement,
 		element,
 		rootElement,

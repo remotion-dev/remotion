@@ -47,6 +47,7 @@ export const makeInternalState = ({
 	});
 
 	return {
+		disableTextSnap: null as boolean | null,
 		overflowClips: new Set<
 			(
 				context: OffscreenCanvasRenderingContext2D,
@@ -111,9 +112,7 @@ export const makeInternalState = ({
 	};
 };
 
-export type InternalState = ReturnType<typeof makeInternalState> & {
-	disableTextSnap?: boolean;
-};
+export type InternalState = ReturnType<typeof makeInternalState>;
 
 export type VisibilitySnapshot = WeakMap<Element, string> & {
 	backgrounds: WeakMap<Element, string>;

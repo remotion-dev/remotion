@@ -51,6 +51,7 @@ export const handleTextNode = async ({
 		const textMeasurement = {
 			layerTop: null,
 			upscaled: scale > 1,
+			disableTextSnap: internalState.disableTextSnap,
 			onlyBackgroundClipText,
 		};
 		return await processNode({
