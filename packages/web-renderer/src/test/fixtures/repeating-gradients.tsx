@@ -16,8 +16,8 @@ const Component = () => {
 				style={{
 					backgroundImage:
 						'repeating-linear-gradient(35deg, #f05 0 9px, #48e 9px 18px)',
-					backgroundPositionX: frame * 5,
-					backgroundRepeat: 'no-repeat',
+					backgroundPositionX: frame === 0 ? 0 : 5,
+					backgroundRepeat: frame === 2 ? 'repeat' : 'no-repeat',
 				}}
 			/>
 			<div
@@ -52,5 +52,5 @@ export const repeatingGradients = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 2,
+	durationInFrames: 3,
 } as const;

@@ -6,7 +6,7 @@ import {getBackgroundFill, isColorTransparent} from './get-background-fill';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasPreserve3dParent} from './isolation';
 import {parseUrlFunction} from './mask-image';
-import {getRepeatingGradient} from './repeating-gradient';
+import {getGradientImage} from './repeating-gradient';
 
 // Snap the edges in output pixels. Drawing a text mask back at a fractional
 // origin resamples the glyphs and shifts the gradient underneath them.
@@ -75,20 +75,6 @@ export const drawBackground = async ({
 		},
 	};
 
-	if (backgroundImage.includes('repeating-')) {
-		const gradient = await getRepeatingGradient({
-			element,
-			style: computedStyle,
-			rect,
-			backgroundColor,
-			scale,
-		});
-		if (gradient) {
-			context.drawImage(gradient, rect.left, rect.top, rect.width, rect.height);
-			return;
-		}
-	}
-
 	const clipText = backgroundClip.includes('text');
 	// Filtered and transformed layers have their own paint coordinates. Rounding the
 	// local box here would shift the gradient before the layer is placed.
@@ -142,6 +128,28 @@ export const drawBackground = async ({
 		computedStyle,
 		computedStyle.backgroundOrigin,
 	);
+	if (
+		backgroundImage.includes('repeating-') ||
+		(backgroundImage.startsWith('radial-gradient(') &&
+			!clipText &&
+			(positioningArea.left !== boundingRect.left ||
+				positioningArea.top !== boundingRect.top ||
+				positioningArea.width !== boundingRect.width ||
+				positioningArea.height !== boundingRect.height))
+	) {
+		const gradient = await getGradientImage({
+			element,
+			style: computedStyle,
+			rect,
+			backgroundColor,
+			scale,
+		});
+		if (gradient) {
+			context.drawImage(gradient, rect.left, rect.top, rect.width, rect.height);
+			return;
+		}
+	}
+
 	const paintFill = (
 		target: OffscreenCanvasRenderingContext2D,
 		fill: Awaited<ReturnType<typeof getBackgroundFill>>,

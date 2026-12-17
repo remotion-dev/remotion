@@ -210,6 +210,7 @@ import {
 	viewportZooms,
 } from './fixtures/preserve-3d';
 import {queuedFrameCapturePreview} from './fixtures/queued-frame-capture';
+import {radialOrigin} from './fixtures/radial-origin';
 import {repeatingGradients} from './fixtures/repeating-gradients';
 import {replacedElementPixelated} from './fixtures/replaced-element-pixelated';
 import {
@@ -622,6 +623,7 @@ export const Root: React.FC = () => {
 				<Composition {...maskImageUrlCalcPosition} />
 				<Composition {...backfaceVisibilityMask} />
 				<Composition {...linearGradient} />
+				<Composition {...radialOrigin} />
 				<Composition {...repeatingGradients} />
 				<Composition {...gradientTransparentKeyword} />
 				<Composition {...issue9736BackgroundPosition} />
