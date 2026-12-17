@@ -61,7 +61,7 @@ The function follows the rules of the inspector in Remotion Studio:
 
 - A value that equals the default of the field removes the prop from the source code.
 - A text stays in the source code, also if it equals the default.
-- If the [`playbackRate`](/docs/sequence#playbackrate) changes, the keyframes inside the element move with its content.
+- If the [`playbackRate`](/docs/sequence#playbackrate) changes, the keyframes inside the element move with its content. The conditions are listed under [`retimeKeyframes`](/docs/codemods/update-node-props#retimekeyframes).
 
 To go back to the default, use [`getEditorPropReset()`](/docs/sdk/get-editor-prop-reset). To edit a prop with keyframes, see [Editing keyframes](/docs/sdk/keyframes).
 
@@ -116,6 +116,8 @@ The default of the field. If `value` equals it, the prop is removed from the sou
 ### unchanged
 
 Whether the element already has this value. If `true`, there is nothing to save and a preview of the value can be removed.
+
+A text that equals the default is not `unchanged` if the prop is not set, because saving it writes the text into the source code.
 
 If one value is saved for several elements, save the `update` of each element, also if it is `unchanged`. Otherwise an element that has the default written in its source code, such as `volume={1}`, keeps it while the prop is removed from the others.
 

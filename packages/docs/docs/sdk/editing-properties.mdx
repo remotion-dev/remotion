@@ -70,8 +70,8 @@ The `status` of the result decides what the field shows:
 
 | `status`    | Meaning                                                         | Field                                                  |
 | ----------- | --------------------------------------------------------------- | ------------------------------------------------------ |
-| `static`    | `codeValue` is the value in the source, or `undefined` if unset | Editable. Show the `default` if unset.                 |
-| `computed`  | The value is an expression                                      | Read-only                                              |
+| `static`    | `codeValue` is the evaluated value, or `undefined` if unset     | Editable. Show the `default` if unset.                 |
+| `computed`  | The value is an expression that cannot be edited                | Read-only                                              |
 | `keyframed` | The value is animated                                           | Read-only. A static value would replace the animation. |
 
 ## Step 3: Preview and save the value
@@ -105,10 +105,15 @@ export const previewColor = (track: EditorLayer, value: string) => {
 };
 
 export const commitColor = async (track: EditorLayer, value: string) => {
+  if (!track.nodePathInfo) {
+    return;
+  }
+
   const project = getProject();
   const field = track.sequence.controls?.schema.color;
   const propStatus = getColorStatus(project, track);
-  if (!track.nodePathInfo || field?.type !== 'color' || propStatus?.status !== 'static') {
+  if (field?.type !== 'color' || propStatus?.status !== 'static') {
+    controller.optimisticValues.clear(track.nodePathInfo);
     return;
   }
 
