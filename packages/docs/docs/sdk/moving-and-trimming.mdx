@@ -25,55 +25,96 @@ At regular speed, trimming the start of a video by 10 frames adds 10 to `from` a
 
 ## Previewing and saving a move
 
-While the user drags, show the new position with an [optimistic value](/docs/sdk/optimistic-updates). When the user releases, save it with [`updateNodeProps()`](/docs/codemods/update-node-props).
+When a drag starts, call [`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move). It returns whether the layers can be moved, and a function that calculates the result for every position of the pointer. The result respects the [limits](#limits) and includes the keyframes that move with the layers.
 
-```ts twoslash title="move-layer.ts"
+While the user drags, show the result with [optimistic values](/docs/sdk/optimistic-updates). When the user releases, save it with the [codemods](/docs/codemods).
+
+```ts twoslash title="move-layers.ts"
 // @moduleResolution: bundler
 import type {CodemodProject} from '@remotion/codemods';
-import type {EditorController, EditorLayer} from '@remotion/sdk';
+import type {EditorController, TimelineLayerMove, SequenceNodePathInfo} from '@remotion/sdk';
 declare const controller: EditorController;
 declare const getProject: () => CodemodProject;
 declare const commit: (project: CodemodProject) => Promise<void>;
 // ---cut---
-import {applyCodemodChanges, updateNodeProps} from '@remotion/codemods';
+import {applyCodemodChanges, updateEffectKeyframes, updateMultipleNodeProps, updateNodeKeyframes} from '@remotion/codemods';
+import type {TimelineLayerMoveResult} from '@remotion/sdk';
 
-// `from` is the current value of the prop, `deltaFrames` the distance of the drag
-export const previewMove = (track: EditorLayer, from: number, deltaFrames: number) => {
-  if (!track.nodePathInfo) {
-    return;
+// `distance` is how far the pointer moved, in pixels
+export const previewMove = (move: TimelineLayerMove & {canMove: true}, distance: number, pixelsPerFrame: number) => {
+  const result = move.getResult({
+    delta: Math.round(distance / pixelsPerFrame),
+    snapping: {pixelsPerFrame},
+  });
+  for (const value of result.optimisticValues) {
+    controller.optimisticValues.set(value);
   }
 
-  controller.optimisticValues.set({
-    nodePathInfo: track.nodePathInfo,
-    key: 'from',
-    value: {
-      type: 'static',
-      value: from + deltaFrames,
-    },
-  });
+  return result;
 };
 
-export const saveMove = async (track: EditorLayer, from: number, deltaFrames: number) => {
-  if (!track.nodePathInfo) {
+export const clearPreview = (result: TimelineLayerMoveResult) => {
+  for (const {nodePathInfo} of result.optimisticValues) {
+    controller.optimisticValues.clear(nodePathInfo);
+  }
+};
+
+const getNode = ({sequenceSubscriptionKey}: SequenceNodePathInfo) => ({
+  filePath: sequenceSubscriptionKey.absolutePath,
+  nodePath: sequenceSubscriptionKey.nodePath,
+});
+
+export const saveMove = async (result: TimelineLayerMoveResult) => {
+  if (result.delta === 0) {
+    clearPreview(result);
     return;
   }
 
-  const project = getProject();
-  const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
-  const result = updateNodeProps({
+  let project = getProject();
+  const {changes} = updateMultipleNodeProps({
     project,
-    node: {filePath: absolutePath, nodePath},
-    updates: [{key: 'from', value: from + deltaFrames, defaultValue: 0}],
+    changes: result.propChanges.map(({nodePathInfo, key, value, defaultValue, schema}) => ({
+      node: getNode(nodePathInfo),
+      updates: [{key, value, defaultValue}],
+      schema,
+    })),
   });
+  project = applyCodemodChanges(project, changes);
 
-  await commit(applyCodemodChanges(project, result.changes));
-  controller.optimisticValues.clear(track.nodePathInfo);
+  for (const {nodePathInfo, key, operation, schema} of result.keyframeChanges) {
+    const edit = updateNodeKeyframes({
+      project,
+      node: getNode(nodePathInfo),
+      updates: [{key, operation}],
+      schema,
+      videoConfig: nodePathInfo.sequenceSubscriptionKey.videoConfigValues ?? undefined,
+    });
+    project = applyCodemodChanges(project, edit.changes);
+  }
+
+  for (const {nodePathInfo, effectIndex, key, operation, schema} of result.effectKeyframeChanges) {
+    const edit = updateEffectKeyframes({
+      project,
+      effect: {...getNode(nodePathInfo), effectIndex},
+      updates: [{key, operation}],
+      schema,
+      videoConfig: nodePathInfo.sequenceSubscriptionKey.videoConfigValues ?? undefined,
+    });
+    project = applyCodemodChanges(project, edit.changes);
+  }
+
+  await commit(project);
+  clearPreview(result);
 };
 ```
 
-`getProject()` and `commit()` are functions of your application, as in [Turning changes into code](/docs/sdk/applying-changes#example). [Editing properties](/docs/sdk/editing-properties#step-2-read-the-current-value) shows how to read the current value of a prop.
+`getProject()` and `commit()` are functions of your application, as in [Turning changes into code](/docs/sdk/applying-changes#example). All changes of a move are saved with one `commit()`, so that they are one [undo step](/docs/sdk/undo-redo). If the user cancels the drag, call `clearPreview()`.
 
-A trim works the same way with the props of the table above. Pass all props of one gesture in one `updates` array, so that it is one change of the source code and one [undo step](/docs/sdk/undo-redo).
+`videoConfig` lets the codemods move keyframes whose frames use [`useVideoConfig()`](/docs/use-video-config), for example `interpolate(frame, [0, 2 * fps], [0, 1])`.
+
+## Previewing and saving a trim
+
+Preview each prop of the table above with [`controller.optimisticValues.set()`](/docs/sdk/optimistic-updates), and save them with [`updateNodeProps()`](/docs/codemods/update-node-props). Pass all props of one gesture in one `updates` array, so that it is one change of the source code. [Editing properties](/docs/sdk/editing-properties#step-2-read-the-current-value) shows how to read the current value of a prop.
 
 ## Layers that cannot be moved or trimmed
 
@@ -83,9 +124,11 @@ A trim works the same way with the props of the table above. Pass all props of o
 - The layer is a [`<Track>`](/docs/track).
 - The prop is computed in the source code, for example `from={offset * 2}`. `updateNodeProps()` cannot change it, and the user has to edit the code.
 
+[`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move) also returns the [`reason`](/docs/sdk/get-timeline-layer-move#reason), a code that an application can turn into a text.
+
 ## Limits
 
-The SDK does not stop a user from moving or trimming a layer too far, for example past the end of the composition. [`getEditorSequenceTimingLimits()`](/docs/sdk/get-editor-sequence-timing-limits) returns the allowed range of each prop. Limit the values of a gesture to it before previewing and saving them.
+[`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move) keeps moved layers inside their limits. For a trim, [`getEditorSequenceTimingLimits()`](/docs/sdk/get-editor-sequence-timing-limits) returns the lowest allowed `from`, and the allowed range of the duration, of `trimBefore` and of `trimAfter`. Limit the values of the gesture to them before previewing and saving them.
 
 | Limit                               | How it is known                                                                                                          |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -94,9 +137,9 @@ The SDK does not stop a user from moving or trimming a layer too far, for exampl
 | The neighbours in the same row      | The clips with the same `track.sequence.timelineTrack.id`, see [Rows of a timeline](/docs/sdk/layers#rows-of-a-timeline) |
 | The length of a video or audio file | `getMediaDurationInSeconds()`, see [below](#the-length-of-the-media)                                                     |
 
-This function limits the `from` prop of a layer that is being moved.
+This function limits the duration of a layer whose end is being trimmed.
 
-```ts twoslash title="clamp-move.ts"
+```ts twoslash title="clamp-duration.ts"
 // @moduleResolution: bundler
 import type {EditorController, EditorSequencePropStatusResolver, EditorLayer} from '@remotion/sdk';
 declare const controller: EditorController;
@@ -105,28 +148,27 @@ declare const mediaDurations: Map<string, number>;
 // ---cut---
 import {getEditorSequenceTimingLimits} from '@remotion/sdk';
 
-// `from` is the value that a drag asks for
-export const clampFrom = (track: EditorLayer, from: number, compositionDurationInFrames: number) => {
+// `duration` is the one that a drag asks for, in frames of the enclosing layer
+export const getDurationProp = (track: EditorLayer, duration: number, compositionDurationInFrames: number) => {
   const limits = getEditorSequenceTimingLimits({
     track,
     tracks: controller.layers.getSnapshot(),
     sequences: controller.layers.getSequences(),
     compositionDurationInFrames,
-    movingSequenceIds: null,
     getSequencePropStatuses,
     getMediaDurationInSeconds: (src) => mediaDurations.get(src) ?? null,
   });
   if (!limits) {
-    return from;
+    return null;
   }
 
-  return Math.max(limits.minimumFrom, Math.min(limits.maximumFrom, from));
+  return limits.getSourceDuration(Math.max(limits.minimumDuration, Math.min(limits.maximumDuration, duration)));
 };
 ```
 
-- When trimming the end, clamp the duration between `minimumDuration` and `maximumDuration` in frames of the enclosing layer. Pass the result to `limits.getSourceDuration()` to get the new `durationInFrames` prop.
+- `limits.getSourceDuration()` converts the duration to the new `durationInFrames` prop.
 - Trimming the start moves `from`, so `minimumFrom` applies to it as well. It also shortens the layer, so the start cannot move further than the duration minus `minimumDuration`.
-- The ranges of `from` and of the duration include the current value, also if the layer is already outside of a limit. Limiting a value to them does not change a layer that is not dragged.
+- The limits of `from` and of the duration allow the current value, also if the layer is already outside of a limit. Limiting a value to them does not change a layer that is not dragged.
 - `getSequencePropStatuses` is the resolver that [`<Canvas>`](/docs/sdk/canvas#getsequencepropstatuses) also accepts.
 
 ### Trimming a clip with variable playback speed {#trimming-a-speed-ramp}
@@ -169,6 +211,7 @@ While the function returns `null`, the end of the file does not limit the layer.
 
 ## See also
 
+- [`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move)
 - [`getEditorSequenceTimingLimits()`](/docs/sdk/get-editor-sequence-timing-limits)
 - [Layers](/docs/sdk/layers)
 - [`getEditorSequenceActions()`](/docs/sdk/get-editor-sequence-actions)

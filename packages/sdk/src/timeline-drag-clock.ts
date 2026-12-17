@@ -1,4 +1,4 @@
-import type {EditorLayer} from '@remotion/sdk';
+import type {EditorLayer} from './get-timeline-sequence-sort-key';
 
 type Mapping = NonNullable<
 	NonNullable<EditorLayer['sequence']['timelineClock']>['parent']

@@ -6,7 +6,7 @@ crumb: '@remotion/sdk'
 
 # getEditorSequenceTimingLimits()
 
-Calculates how far a layer can be moved and trimmed. Returns the allowed range of `from`, of the duration, of `trimBefore` and of `trimAfter`.
+Calculates how far a layer can be trimmed. Returns the lowest allowed `from`, and the allowed range of the duration, of `trimBefore` and of `trimAfter`. To move layers, use [`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move), which applies the limits itself.
 
 :::warning
 
@@ -22,7 +22,7 @@ The ranges keep the layer inside:
 - the length of its video or audio file,
 - its transitions, if it is part of a `<TransitionSeries>`.
 
-```ts twoslash title="clamp-move.ts"
+```ts twoslash title="clamp-end.ts"
 // @moduleResolution: bundler
 import type {EditorController, EditorSequencePropStatusResolver, EditorLayer} from '@remotion/sdk';
 declare const controller: EditorController;
@@ -31,22 +31,21 @@ declare const mediaDurations: Map<string, number>;
 // ---cut---
 import {getEditorSequenceTimingLimits} from '@remotion/sdk';
 
-// `from` is the value that a drag asks for
-export const clampFrom = (track: EditorLayer, from: number, compositionDurationInFrames: number) => {
+// `duration` is the value that a drag asks for
+export const clampDuration = (track: EditorLayer, duration: number, compositionDurationInFrames: number) => {
   const limits = getEditorSequenceTimingLimits({
     track,
     tracks: controller.layers.getSnapshot(),
     sequences: controller.layers.getSequences(),
     compositionDurationInFrames,
-    movingSequenceIds: null,
     getSequencePropStatuses,
     getMediaDurationInSeconds: (src) => mediaDurations.get(src) ?? null,
   });
   if (!limits) {
-    return from;
+    return duration;
   }
 
-  return Math.max(limits.minimumFrom, Math.min(limits.maximumFrom, from));
+  return Math.max(limits.minimumDuration, Math.min(limits.maximumDuration, duration));
 };
 ```
 
@@ -72,10 +71,6 @@ The mounted sequences, as returned by [`controller.layers.getSequences()`](/docs
 
 The duration of the composition. Pass `Infinity` to not limit the layer by the end of the composition.
 
-### movingSequenceIds
-
-A `ReadonlySet` of `track.sequence.id` values of the layers that move together with this layer, or `null`. These layers are not treated as neighbours, so that a group of clips in a `<Track>` can move without blocking itself.
-
 ### getSequencePropStatuses
 
 A `EditorSequencePropStatusResolver`, as passed to [`<Canvas>`](/docs/sdk/canvas#getsequencepropstatuses). It is called with the `nodePathInfo` of the track and the timing props of the layer. A static value in the source code takes precedence over the value of the mounted element.
@@ -92,17 +87,11 @@ While the duration is not known, the end of the file does not limit the layer, a
 
 `null` if the sequence of the track is not mounted anymore. Otherwise an `EditorSequenceTimingLimits` object with the following properties. A limit of `Infinity` or `-Infinity` means that there is no limit.
 
-The ranges of `from`, of the duration and of `trimBefore` always include the current value. A layer that is already outside of a limit, for example a clip that overlaps its neighbour or a layer that ends after the composition, stays where it is until it is moved or trimmed towards the limit. It cannot be moved or extended further beyond it.
+The limits of `from`, of the duration and of `trimBefore` always allow the current value. A layer that is already outside of a limit, for example a clip that overlaps its neighbour or a layer that ends after the composition, stays where it is until it is trimmed towards the limit. It cannot be extended further beyond it.
 
 ### minimumFrom
 
-The lowest allowed value of the `from` prop.
-
-A layer whose start is already cut off by its enclosing layer may move further out, as long as one frame of it stays visible.
-
-### maximumFrom
-
-The highest allowed value of the `from` prop.
+The lowest allowed value of the `from` prop when the start is trimmed. The highest is `minimumDuration` before the end of the layer.
 
 ### initialDuration
 
@@ -110,7 +99,7 @@ How many frames the layer occupies on its parent's timeline when the drag starts
 
 ### getParentFrame(compositionFrame)
 
-Converts a position on the composition timeline to a frame of the enclosing layer. To move a layer, call this function at the start and end of a drag and add the difference to the original `from` prop. If the enclosing layer [changes playback speed over time](/docs/speed-ramps), the difference can depend on where the drag started.
+Converts a position on the composition timeline to a frame of the enclosing layer. To convert the distance of a drag, call this function at its start and end and use the difference. If the enclosing layer [changes playback speed over time](/docs/speed-ramps), the difference can depend on where the drag started.
 
 ### getSourceDuration(duration)
 
@@ -151,5 +140,6 @@ The highest allowed value of the `trimAfter` prop.
 ## See also
 
 - [Moving and trimming layers](/docs/sdk/moving-and-trimming)
+- [`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move)
 - [`createEditorController()`](/docs/sdk/create-editor-controller)
 - [`getNodeProps()`](/docs/codemods/get-node-props)
