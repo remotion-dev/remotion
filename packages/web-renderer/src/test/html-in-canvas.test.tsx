@@ -1170,6 +1170,7 @@ const overlayCases = [
 	'nested',
 	'positive',
 	'descendant',
+	'boxless',
 ];
 test.for(overlayCases)(
 	'keeps generated %s overlays above offset fill canvases',
@@ -1230,7 +1231,11 @@ test.for(overlayCases)(
 						}}
 						className={'offset-parent ' + mode}
 					>
-						{mode === 'ancestor' || mode === 'descendant' ? (
+						{mode === 'boxless' ? (
+							<div style={{display: 'contents', position: 'relative'}}>
+								{canvas}
+							</div>
+						) : mode === 'ancestor' || mode === 'descendant' ? (
 							<div>{canvas}</div>
 						) : mode === 'nested' || mode === 'positive' ? (
 							<div className="inner" style={{position: 'relative'}}>

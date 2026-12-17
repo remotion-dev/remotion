@@ -40,7 +40,10 @@ const preserveGeneratedOverlays = (
 		// A positioned ancestor with auto z-index still shares this stacking
 		// context. Its ::after must stay above any displaced inner overlay.
 		if (createsStackingContext(parent)) break;
-		if (getComputedStyle(parent).position !== 'static') inFlow = false;
+		// A display: contents wrapper has no positioned box of its own.
+		const parentStyle = getComputedStyle(parent);
+		if (parentStyle.display !== 'contents' && parentStyle.position !== 'static')
+			inFlow = false;
 		if (!inFlow && !displaced) return;
 		node = parent;
 	}
