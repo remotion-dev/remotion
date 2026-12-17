@@ -47,6 +47,13 @@ export const makeInternalState = ({
 	});
 
 	return {
+		overflowClips: new Set<
+			(
+				context: OffscreenCanvasRenderingContext2D,
+				node: Node,
+				scope: 'box' | 'subtree',
+			) => (() => void) | null
+		>(),
 		visibility: Object.assign(new WeakMap<Element, string>(), {
 			backgrounds: new WeakMap<Element, string>(),
 			useVariables: new WeakMap<Element, Map<string, string>>(),

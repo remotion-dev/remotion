@@ -10,12 +10,31 @@ import {drawBorderRadius} from './draw-box-shadow';
 import {drawOutline} from './draw-outline';
 import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
-import {setOverflowHidden} from './overflow';
+import {setOverflow} from './overflow';
 import {canRoundBackdrop} from './round-backdrop';
 import {drawRoundedFill} from './rounded-fill';
 import {setTransform} from './transform';
 
 export {prepareShadowBox} from './paint-shadow-box';
+
+// A wrapper can have children that escape an ancestor's overflow clip.
+// Clip its own paint, including pre-rendered shadows, separately.
+const clipBox = (
+	context: OffscreenCanvasRenderingContext2D,
+	element: HTMLElement | SVGElement,
+	{overflowClips}: InternalState,
+) => {
+	if (!overflowClips.size) return null;
+	const restores: Array<() => void> = [];
+	for (const clip of overflowClips) {
+		const restore = clip(context, element, 'box');
+		if (restore) restores.push(restore);
+	}
+
+	return () => {
+		for (const restore of restores.reverse()) restore();
+	};
+};
 
 export const drawElement = async ({
 	shadowBox,
@@ -50,7 +69,12 @@ export const drawElement = async ({
 }) => {
 	if (shadowBox) {
 		if (!hidden) {
-			shadowBox();
+			const restore = clipBox(context, element, internalState);
+			try {
+				shadowBox();
+			} finally {
+				restore?.();
+			}
 		}
 
 		// Continue through the transform and overflow clip for text and children.
@@ -170,6 +194,9 @@ export const drawElement = async ({
 		scale,
 	});
 
+	const restoreBoxClip = shadowBox
+		? null
+		: clipBox(context, element, internalState);
 	const paintedRoundedFill =
 		!shadowBox &&
 		!hidden &&
@@ -282,17 +309,24 @@ export const drawElement = async ({
 		finishRadius();
 	}
 
-	const finishOverflowHidden = setOverflowHidden({
-		ctx: context,
-		rect,
-		borderRadius,
-		overflowHidden: computedStyle.overflow === 'hidden',
-		computedStyle,
-		backgroundClip,
-	});
+	restoreBoxClip?.();
 
-	// Text may overflow a rounded background. Paint it with the children's
-	// overflow clip while the element transform is still active.
+	const applyOverflow = () =>
+		setOverflow({
+			overflowClips: internalState.overflowClips,
+			ctx: context,
+			rect,
+			borderRadius,
+			element,
+			computedStyle,
+			backgroundClip,
+		});
+
+	// SVG text already carries overflow: clip and its margin. Applying a
+	// second canvas clip darkens antialiased corners. Preserve the existing
+	// hidden clip for text and defer other clips until child traversal.
+	const hiddenClip =
+		computedStyle.overflow === 'hidden' ? applyOverflow() : null;
 	// A hidden box may still contain explicitly visible descendants.
 	if (drawContent) {
 		await drawContent({
@@ -303,13 +337,14 @@ export const drawElement = async ({
 		});
 	}
 
+	const finishOverflow = hiddenClip ?? applyOverflow();
 	finishTransform();
 
 	return {
 		cleanupAfterChildren: () => {
 			// overflow: hidden saves the canvas state after the filter is set.
 			// Restore it first so it does not reapply the filter after it is reset.
-			finishOverflowHidden();
+			finishOverflow();
 			finishFilter();
 			finishClipPath();
 			// Both clips save the canvas state while this element's transform is

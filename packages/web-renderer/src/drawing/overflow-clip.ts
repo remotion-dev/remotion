@@ -1,0 +1,180 @@
+import {canApplyCssTransforms} from './has-transform';
+
+const nonOverflowClippingDisplays = new Set([
+	'inline',
+	'contents',
+	'none',
+	'table-row',
+	'table-row-group',
+	'table-header-group',
+	'table-footer-group',
+	'table-column',
+	'table-column-group',
+	'ruby',
+	'ruby-base',
+	'ruby-text',
+	'ruby-base-container',
+	'ruby-text-container',
+]);
+
+const fixedContainingBlockWillChange = new Set([
+	'transform',
+	'translate',
+	'rotate',
+	'scale',
+	'perspective',
+	'filter',
+	'backdrop-filter',
+	'-webkit-backdrop-filter',
+	'contain',
+]);
+
+export const canApplyOverflowClip = (
+	node: Element,
+	style: CSSStyleDeclaration,
+	overflowValue: string,
+) => {
+	if (overflowValue === 'visible') {
+		return false;
+	}
+
+	if (node instanceof SVGElement) {
+		return (
+			node instanceof SVGSVGElement || node instanceof SVGForeignObjectElement
+		);
+	}
+
+	if (nonOverflowClippingDisplays.has(style.display)) {
+		return false;
+	}
+
+	if (
+		(style.display === 'table' || style.display === 'inline-table') &&
+		overflowValue !== 'clip'
+	) {
+		return false;
+	}
+
+	return true;
+};
+
+export const establishesFixedContainingBlock = (
+	node: Element,
+	style: CSSStyleDeclaration,
+) => {
+	if (
+		(node instanceof HTMLElement || node instanceof SVGElement) &&
+		canApplyCssTransforms({element: node, computedStyle: style}) &&
+		((style.transform && style.transform !== 'none') ||
+			(style.translate && style.translate !== 'none') ||
+			(style.rotate && style.rotate !== 'none') ||
+			(style.scale && style.scale !== 'none') ||
+			(style.perspective && style.perspective !== 'none'))
+	) {
+		return true;
+	}
+
+	if (
+		(style.filter && style.filter !== 'none') ||
+		(style.backdropFilter && style.backdropFilter !== 'none') ||
+		/\b(?:paint|layout|strict|content)\b/.test(style.contain)
+	) {
+		return true;
+	}
+
+	if (style.willChange && style.willChange !== 'auto') {
+		for (const token of style.willChange.split(',')) {
+			if (fixedContainingBlockWillChange.has(token.trim().toLowerCase())) {
+				return true;
+			}
+		}
+	}
+
+	return false;
+};
+
+export const parseOverflowClipMargin = (
+	style: CSSStyleDeclaration,
+	overflowValue: string,
+) => {
+	let margin = 0;
+	let box: 'padding-box' | 'content-box' | 'border-box' = 'padding-box';
+	if (overflowValue === 'clip' && style.overflowClipMargin) {
+		for (const token of style.overflowClipMargin.trim().split(/\s+/)) {
+			if (
+				token === 'content-box' ||
+				token === 'padding-box' ||
+				token === 'border-box'
+			) {
+				box = token;
+			} else if (token.endsWith('px')) {
+				margin = Math.max(0, parseFloat(token) || 0);
+			}
+		}
+	}
+
+	return {margin, box};
+};
+
+// A canvas clip affects the entire subtree. Do not clip an out-of-flow
+// descendant whose containing block lies outside the clipping element.
+const hasEscapingChild = (
+	node: Element,
+	positioned: boolean,
+	branches: Map<Node, 'mixed' | 'outside'> | null,
+): boolean => {
+	let escapes = false;
+	for (const child of node.children) {
+		const style = getComputedStyle(child);
+		if (style.display === 'none') continue;
+		const box = style.display !== 'contents';
+		if (
+			box &&
+			(style.position === 'fixed' ||
+				(!positioned && style.position === 'absolute'))
+		) {
+			branches?.set(child, 'outside');
+			escapes = true;
+		} else if (
+			child.childElementCount &&
+			(!box || !establishesFixedContainingBlock(child, style))
+		) {
+			if (
+				hasEscapingChild(
+					child,
+					positioned || (box && style.position !== 'static'),
+					branches,
+				)
+			)
+				escapes = true;
+		}
+
+		if (escapes && !branches) return true;
+	}
+
+	if (escapes) branches?.set(node, 'mixed');
+	return escapes;
+};
+
+export const clipsSubtree = (
+	element: Element,
+	style: CSSStyleDeclaration,
+	branches: Map<Node, 'mixed' | 'outside'> | null,
+) =>
+	element instanceof HTMLElement &&
+	canApplyOverflowClip(element, style, 'clip') &&
+	(establishesFixedContainingBlock(element, style) ||
+		!hasEscapingChild(element, style.position !== 'static', branches));
+
+export const hasClippedOverflow = (
+	element: Element,
+	style: CSSStyleDeclaration,
+) => {
+	if (style.overflowX === 'clip' || style.overflowY === 'clip') return true;
+	for (const child of element.querySelectorAll('*')) {
+		const layout = getComputedStyle(child);
+		if (layout.overflowX === 'clip' || layout.overflowY === 'clip') return true;
+	}
+
+	return false;
+};

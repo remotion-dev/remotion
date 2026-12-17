@@ -16,6 +16,7 @@ import {
 	type MaskImageInfo,
 	parseMaskImage,
 } from './mask-image';
+import {hasClippedOverflow} from './overflow-clip';
 import {parseTransformOrigin} from './parse-transform-origin';
 import {needsCjkFilterGroup} from './text/cjk';
 
@@ -657,6 +658,10 @@ export const calculateTransforms = ({
 				isolated ||
 				svgClip !== null ||
 				computedStyle.filter.includes('url(') ||
+				// Clip the children before filtering so the blur halo can extend
+				// beyond the overflow edge.
+				(computedStyle.filter.includes('blur(') &&
+					hasClippedOverflow(element, computedStyle)) ||
 				needsCjkFilterGroup(element, computedStyle.filter);
 
 			filterForPrecompositing =
