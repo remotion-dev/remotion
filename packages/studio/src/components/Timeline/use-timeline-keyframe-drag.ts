@@ -251,8 +251,10 @@ export const useTimelineKeyframeDrag = ({
 						return;
 					}
 
-					if (selectedItems !== null) {
-						currentSelection.current.selectItems(selectedItems);
+					// Dragging a line also makes the last selected item the start of the
+					// next range.
+					if (selectedItems !== null || item.type === 'easing') {
+						currentSelection.current.selectItems(expectedSelections);
 					}
 
 					clearDraggedKeyframes();

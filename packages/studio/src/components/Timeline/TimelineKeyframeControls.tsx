@@ -119,10 +119,11 @@ const getToggle = ({
 }: KeyframeControlTarget & {readonly durationInFrames: number}) =>
 	getEditorKeyframeToggle({
 		...target,
-		// The default can depend on the value of an enum.
+		// The default can depend on the value of an enum. Without one, there is no
+		// value to add, and `undefined` would be replaced by that of another variant.
 		propStatus:
 			propStatus.status === 'static' && propStatus.codeValue === undefined
-				? {...propStatus, codeValue: defaultValue}
+				? {...propStatus, codeValue: defaultValue ?? null}
 				: propStatus,
 	});
 
