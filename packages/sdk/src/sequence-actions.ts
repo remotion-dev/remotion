@@ -211,7 +211,6 @@ export const getEditorSequenceSplitEligibility = ({
 	return {canSplit: true};
 };
 
-/** Why a layer cannot be moved to another time, or `null` if it can. */
 export const getEditorSequenceMoveReason = ({
 	track: {sequence, nodePathInfo},
 	propStatuses,

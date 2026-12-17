@@ -300,7 +300,6 @@ export const getEditorSequenceMove = ({
 			return layer.nodePathInfo;
 		}
 
-		// A sequence that has no row in the timeline.
 		const key = stringifySequenceSubscriptionKey(nodePath);
 		const instances = sequences.filter((candidate) => {
 			const overrideId = candidate.controls?.overrideId;
@@ -345,7 +344,6 @@ export const getEditorSequenceMove = ({
 	const includedKeyframeNodePaths = new Set<string>();
 
 	for (const {layer, nodePathInfo, sequence} of movedLayers) {
-		// Moves with the selected layer around it.
 		if (isInside(sequence, (id) => movedSequenceIds.has(id))) {
 			continue;
 		}
@@ -369,7 +367,6 @@ export const getEditorSequenceMove = ({
 			};
 		}
 
-		// Several layers can come from one source node. It is written once.
 		const key = stringifySequenceSubscriptionKey(nodePath);
 		if (targets.has(key)) {
 			continue;
@@ -489,7 +486,6 @@ export const getEditorSequenceMove = ({
 				}
 			}
 
-			// All layers move by the same delta, inside the limits of each of them.
 			const minimumDelta = Math.max(
 				...moved.map((target) =>
 					Math.max(
