@@ -122,6 +122,20 @@ export const is2dMatrix = (matrix: DOMMatrixReadOnly) =>
 	matrix.m43 === 0 &&
 	matrix.m44 === 1;
 
+// Typed OM retains the 3D operation flag even when the coefficients
+// are planar. Normalize both direct and percentage-resolved matrices.
+const normalizeTransform = (matrix: DOMMatrix) =>
+	!matrix.is2D && is2dMatrix(matrix)
+		? new DOMMatrix([
+				matrix.a,
+				matrix.b,
+				matrix.c,
+				matrix.d,
+				matrix.e,
+				matrix.f,
+			])
+		: matrix;
+
 const getTypedTransformMatrix = (
 	element: Element,
 ): DOMMatrixReadOnly | CSSTransformValue | null => {
@@ -133,21 +147,7 @@ const getTypedTransformMatrix = (
 	const value = element.computedStyleMap().get('transform');
 	if (!(value instanceof CSSTransformValue)) return null;
 	try {
-		const matrix = value.toMatrix();
-		// Typed OM retains a 3D operation flag even when its coefficients are 2D.
-		// Classify geometry without serializing away native coefficient precision.
-		if (is2dMatrix(matrix)) {
-			return new DOMMatrixReadOnly([
-				matrix.a,
-				matrix.b,
-				matrix.c,
-				matrix.d,
-				matrix.e,
-				matrix.f,
-			]);
-		}
-
-		return DOMMatrixReadOnly.fromMatrix(matrix);
+		return DOMMatrixReadOnly.fromMatrix(normalizeTransform(value.toMatrix()));
 	} catch (error) {
 		// Typed OM cannot convert percentage translations to a pixel matrix.
 		if (error instanceof TypeError) return value;
@@ -346,7 +346,7 @@ const resolveProjectedTransform = (
 			}
 		}
 
-		return matrix;
+		return normalizeTransform(matrix);
 	} catch (error) {
 		if (error instanceof TypeError) return fallback;
 		throw error;
@@ -378,7 +378,7 @@ const getTranslation = (matrices: DOMMatrix[]) => {
 // Client rects include the individual translate as a float. Recover
 // Blink's 1/64px layout units before snapping, or 0.9px - 0.4px can
 // land just below the 0.5px boundary and shift the entire text layer.
-const snapTextOffset = (offset: number) =>
+export const snapTextOffset = (offset: number) =>
 	Math.round(Math.round(offset * 64) / 64);
 
 const composeTransforms = (

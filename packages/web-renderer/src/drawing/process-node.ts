@@ -168,8 +168,7 @@ export const processNode = async ({
 	draw: DrawFn;
 	drawContent:
 		| ((
-				args: Parameters<DrawFn>[0],
-				getTextMatrix: () => DOMMatrix | null,
+				args: Parameters<DrawFn>[0] & {getTextMatrix: () => DOMMatrix | null},
 		  ) => Promise<void>)
 		| null;
 	logLevel: LogLevel;
@@ -809,7 +808,8 @@ export const processNode = async ({
 		context,
 		draw,
 		drawContent: drawContent
-			? (args) => drawContent(args, transforms.getTextMatrix)
+			? (args) =>
+					drawContent({...args, getTextMatrix: transforms.getTextMatrix})
 			: null,
 		totalMatrix,
 		hasCssTransform: transforms.hasCssTransform,

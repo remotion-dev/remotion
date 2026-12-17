@@ -1,6 +1,6 @@
 import type {LogLevel} from 'remotion';
 import {Internals} from 'remotion';
-import type {TextMeasurement} from '../calculate-transforms';
+import {snapTextOffset, type TextMeasurement} from '../calculate-transforms';
 import type {DrawFn} from '../drawn-fn';
 import {setFilter} from '../filter';
 import {ellipsizePlainSingleLine, findWords} from './find-line-breaks.text';
@@ -220,7 +220,7 @@ export const drawText = ({
 					(token.rect.height - fontHeight) / 2;
 				const {layerTop} = textMeasurement;
 				return (
-					(layerTop === null ? y : Math.round(y - layerTop) + layerTop) -
+					(layerTop === null ? y : snapTextOffset(y - layerTop) + layerTop) -
 					parentRect.y
 				);
 			};

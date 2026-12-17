@@ -74,6 +74,36 @@ const cases: {style: CSSProperties; text: React.ReactNode}[] = [
 ];
 const Caption = () => {
 	const frame = useCurrentFrame();
+	if (frame >= cases.length) {
+		const scaled = frame === cases.length;
+		return (
+			<AbsoluteFill style={{backgroundColor: '#345672'}}>
+				<div
+					style={{
+						position: 'relative',
+						width: 100,
+						left: scaled ? 0.4 : 0.25,
+						transform: scaled ? 'scale(2)' : 'translateX(10%) rotateY(0deg)',
+						transformOrigin: '0 0',
+					}}
+				>
+					<div
+						style={{
+							position: 'relative',
+							width: 240,
+							top: 0.5,
+							translate: scaled ? '0 0.4px' : 'none',
+							font: 'bold 32px/36px Arial',
+							color: 'white',
+						}}
+					>
+						Remotion
+					</div>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	const {style, text} = cases[frame];
 	return (
 		<AbsoluteFill
@@ -115,5 +145,5 @@ export const transformedCaption = {
 	width: 500,
 	height: 180,
 	fps: 30,
-	durationInFrames: cases.length,
+	durationInFrames: cases.length + 2,
 } as const;

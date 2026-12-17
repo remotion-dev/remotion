@@ -108,7 +108,7 @@ export const walkOverNode = async ({
 		const result = await processNode({
 			textMeasurement: null,
 			...options,
-			drawContent: async (args, getTextMatrix) => {
+			drawContent: async (args) => {
 				if (
 					args.computedStyle.backgroundClip !== 'text' &&
 					!node.matches('canvas,video,audio,iframe,object,select,textarea') &&
@@ -125,22 +125,21 @@ export const walkOverNode = async ({
 				) {
 					const transform =
 						args.computedStyle.writingMode === 'horizontal-tb'
-							? getTextMatrix()
+							? args.getTextMatrix()
 							: null;
 					const previous = transform ? context.getTransform() : null;
-					try {
-						if (transform)
-							setTransform({ctx: context, transform, parentRect, scale});
-						paintedText = await drawTextWithSvg({
-							block: node,
-							precedingFloats,
-							rootElement,
-							parentRect,
-							contextToDraw: args.contextToDraw,
-						});
-					} finally {
-						if (previous) context.setTransform(previous);
-					}
+					using _restore = previous
+						? {[Symbol.dispose]: () => context.setTransform(previous)}
+						: null;
+					if (transform)
+						setTransform({ctx: context, transform, parentRect, scale});
+					paintedText = await drawTextWithSvg({
+						block: node,
+						precedingFloats,
+						rootElement,
+						parentRect,
+						contextToDraw: args.contextToDraw,
+					});
 				}
 			},
 		});
