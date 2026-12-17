@@ -356,7 +356,7 @@ const resolveProjectedTransform = (
 	}
 };
 
-export type TextMeasurement = {layerTop: number | null};
+export type TextMeasurement = {layerTop: number | null; upscaled?: boolean};
 
 // Individual scale and rotate properties can cancel the transform list.
 // Only the resulting linear part determines whether the layer snaps.
@@ -910,6 +910,12 @@ export const calculateTransforms = ({
 		) &&
 		transforms.every((t) => t.matrices.every((m) => m.is2D)) &&
 		!hasFractionalScroll(element, rootElement);
+	// Chromium snaps a line to its CSS baseline before the output scale
+	// is applied. Leave transformed layers in their own coordinate system.
+	if (textMeasurement?.upscaled && !hasCssTransform && canSnapText()) {
+		textMeasurement.layerTop = 0;
+	}
+
 	const textLayers =
 		textMeasurement &&
 		transforms.length > 1 &&
