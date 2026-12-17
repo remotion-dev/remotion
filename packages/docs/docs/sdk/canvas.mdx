@@ -93,7 +93,7 @@ export const onChangeCommitted = async (changes: readonly EditorSequencePropChan
 
 Elements can be moved when they expose a `style.translate` field in their [`controls`](/docs/sdk/create-editor-controller#sequencecontrols) and their source node is registered with [`setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths). Without the callback, outlines can be selected but not moved.
 
-Dragging and nudging only use pixel translations. Elements with percentage coordinates or unsupported translation syntax remain selected and unchanged; supported elements in the same selection can still move. If the drag starts on an element that cannot be moved, they only move if the reason is `'not-in-pixels'`, for example for `10%` or `10em`. [`getEditorLayerMove()`](/docs/sdk/get-editor-layer-move) returns the reason why an element cannot be moved.
+Dragging and nudging only use pixel translations. Elements with percentage coordinates or unsupported translation syntax remain selected and unchanged; supported elements in the same selection can still move. If the drag starts on an element that cannot be moved, they only move if the reason is `'not-in-pixels'`, for example for `10%` or `10em`. [`getEditorCanvasLayerMove()`](/docs/sdk/get-editor-canvas-layer-move) returns the reason why an element cannot be moved.
 
 ### getSequencePropStatuses?
 
@@ -134,6 +134,6 @@ Use the same resolver when constructing selection items for the layer list. Keep
 ## See also
 
 - [SDK overview and layer list example](/docs/sdk/api)
-- [`startEditorLayerDrag()`](/docs/sdk/start-editor-layer-drag)
+- [`startEditorCanvasLayerDrag()`](/docs/sdk/start-editor-canvas-layer-drag)
 - [`useEditorController()`](/docs/sdk/use-editor-controller)
 - [`useEditorSelection()`](/docs/sdk/use-editor-selection)

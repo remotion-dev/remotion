@@ -1,12 +1,12 @@
 ---
-image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-layer-move.png
-title: getEditorLayerMove()
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-canvas-layer-move.png
+title: getEditorCanvasLayerMove()
 crumb: '@remotion/sdk'
 ---
 
-# getEditorLayerMove()
+# getEditorCanvasLayerMove()
 
-Checks which [layers](/docs/sdk/layers) can be moved by changing their `style.translate` prop, and reads where they are. Pass the result to [`getEditorLayerMoveChanges()`](/docs/sdk/get-editor-layer-move-changes) to move them by a distance.
+Checks which [layers](/docs/sdk/layers) can be moved by changing their `style.translate` prop, and reads their position on the canvas, not their time in the timeline. Pass the result to [`getEditorCanvasLayerMoveChanges()`](/docs/sdk/get-editor-canvas-layer-move-changes) to move them by a distance. To move layers in time, see [Moving and trimming layers](/docs/sdk/moving-and-trimming).
 
 [`<Canvas>`](/docs/sdk/canvas) already lets users [drag layers and move them with the arrow keys](/docs/sdk/dragging-elements). Use this function to move layers from elsewhere, for example with a button or a keyboard shortcut in another part of your editor.
 
@@ -21,7 +21,7 @@ This example moves the selected layers and returns the edited project, or `null`
 ```ts twoslash title="move-selected-layers.ts"
 // @moduleResolution: bundler
 import {applyCodemodChanges, getNodeProps, updateNodeKeyframes, updateNodeProps, type CodemodProject} from '@remotion/codemods';
-import {findEditorLayers, getEditorLayerMove, getEditorLayerMoveChanges, type EditorController} from '@remotion/sdk';
+import {findEditorLayers, getEditorCanvasLayerMove, getEditorCanvasLayerMoveChanges, type EditorController} from '@remotion/sdk';
 
 type MoveOptions = {
   controller: EditorController;
@@ -40,7 +40,7 @@ export const moveSelectedLayers = ({controller, project, playhead, deltaX, delta
     }),
   }).filter((layer) => layer !== null);
 
-  const move = getEditorLayerMove({
+  const move = getEditorCanvasLayerMove({
     layers,
     frame: playhead,
     getSequencePropStatuses: ({sequenceSubscriptionKey}, keys) => {
@@ -53,7 +53,7 @@ export const moveSelectedLayers = ({controller, project, playhead, deltaX, delta
     },
     getOptimisticValues: null,
   });
-  const {changes} = getEditorLayerMoveChanges({move, deltaX, deltaY});
+  const {changes} = getEditorCanvasLayerMoveChanges({move, deltaX, deltaY});
   if (changes.length === 0) {
     return null;
   }
@@ -114,11 +114,11 @@ The controller does not return the values it was given. If a move can start befo
 
 ## Return value
 
-An `EditorLayerMove` object with the following properties. Call the function once when a move starts and keep the object until it ends. It is plain data, so it can be sent to another window or frame with `postMessage()`.
+An `EditorCanvasLayerMove` object with the following properties. Call the function once when a move starts and keep the object until it ends. It is plain data, so it can be sent to another window or frame with `postMessage()`.
 
 ### layers
 
-The layers that move, for [`getEditorLayerMoveChanges()`](/docs/sdk/get-editor-layer-move-changes). It is empty if no layer can be moved.
+The layers that move, for [`getEditorCanvasLayerMoveChanges()`](/docs/sdk/get-editor-canvas-layer-move-changes). It is empty if no layer can be moved.
 
 Layers that come from the same JSX element, for example from a `.map()` loop, share one prop in the source code. Only the first one is contained, and all of them move together. If the position is animated, the keyframe is added at the time of the first one.
 
@@ -144,13 +144,13 @@ The third value of the position, or `null` if it has only two. It is not changed
 
 #### source
 
-How the position is written in the source code. [`getEditorLayerMoveChanges()`](/docs/sdk/get-editor-layer-move-changes) reads it.
+How the position is written in the source code. [`getEditorCanvasLayerMoveChanges()`](/docs/sdk/get-editor-canvas-layer-move-changes) reads it.
 
 ### reasons
 
 An array with one entry for each of the [`layers`](#layers) that were passed, in the same order. An entry is `null` if the layer moves, or a code that says why it cannot be moved. Other layers still move.
 
-The codes are not meant to be shown to users, the application writes the text. Their type is exported as `EditorLayerMoveReason`, for example to write a text for every code in a `Record<EditorLayerMoveReason, string>`.
+The codes are not meant to be shown to users, the application writes the text. Their type is exported as `EditorCanvasLayerMoveReason`, for example to write a text for every code in a `Record<EditorCanvasLayerMoveReason, string>`.
 
 | Code                    | The layer cannot be moved because                                                                                                                                                       |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -169,8 +169,8 @@ If several reasons apply, the first one in the order of this table is returned.
 
 ## See also
 
-- [`getEditorLayerMoveChanges()`](/docs/sdk/get-editor-layer-move-changes)
-- [`getEditorNudgeDelta()`](/docs/sdk/get-editor-nudge-delta)
-- [`startEditorLayerDrag()`](/docs/sdk/start-editor-layer-drag)
+- [`getEditorCanvasLayerMoveChanges()`](/docs/sdk/get-editor-canvas-layer-move-changes)
+- [`getEditorCanvasNudgeDelta()`](/docs/sdk/get-editor-canvas-nudge-delta)
+- [`startEditorCanvasLayerDrag()`](/docs/sdk/start-editor-canvas-layer-drag)
 - [Dragging elements](/docs/sdk/dragging-elements)
 - [`findEditorLayers()`](/docs/sdk/find-editor-layers)

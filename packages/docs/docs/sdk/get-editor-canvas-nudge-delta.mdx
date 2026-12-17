@@ -1,12 +1,12 @@
 ---
-image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-nudge-delta.png
-title: getEditorNudgeDelta()
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-canvas-nudge-delta.png
+title: getEditorCanvasNudgeDelta()
 crumb: '@remotion/sdk'
 ---
 
-# getEditorNudgeDelta()
+# getEditorCanvasNudgeDelta()
 
-Returns how far an arrow key moves the selected layers: one pixel of the composition, or ten if Shift is held. [`<Canvas>`](/docs/sdk/canvas) and the Remotion Studio use the same distances.
+Returns how far an arrow key changes the position of the selected layers on the canvas, not their time in the timeline: one pixel of the composition, or ten if Shift is held. [`<Canvas>`](/docs/sdk/canvas) and the Remotion Studio use the same distances. To move layers in time, see [Moving and trimming layers](/docs/sdk/moving-and-trimming).
 
 `<Canvas>` only handles the arrow keys [while its overlay is focused](/docs/sdk/dragging-elements#what-is-built). Use this function to handle them in other parts of your editor.
 
@@ -20,14 +20,14 @@ This example adds up the distance while an arrow key is held, and reports it whe
 
 ```ts twoslash title="nudge-with-arrow-keys.ts"
 // @moduleResolution: bundler
-import {getEditorNudgeDelta} from '@remotion/sdk';
+import {getEditorCanvasNudgeDelta} from '@remotion/sdk';
 
 export const nudgeWithArrowKeys = (onNudge: (deltaX: number, deltaY: number) => void) => {
   let deltaX = 0;
   let deltaY = 0;
 
   const onKeyDown = (event: KeyboardEvent) => {
-    const delta = getEditorNudgeDelta(event);
+    const delta = getEditorCanvasNudgeDelta(event);
     if (delta === null) {
       return;
     }
@@ -38,7 +38,7 @@ export const nudgeWithArrowKeys = (onNudge: (deltaX: number, deltaY: number) => 
   };
 
   const onKeyUp = (event: KeyboardEvent) => {
-    if (getEditorNudgeDelta(event) === null) {
+    if (getEditorCanvasNudgeDelta(event) === null) {
       return;
     }
 
@@ -57,7 +57,7 @@ export const nudgeWithArrowKeys = (onNudge: (deltaX: number, deltaY: number) => 
 };
 ```
 
-`onNudge()` can move the layers with the `moveSelectedLayers()` function from [`getEditorLayerMove()`](/docs/sdk/get-editor-layer-move). To show the movement while the key is held, set the [`optimisticValues`](/docs/sdk/get-editor-layer-move-changes#optimisticvalues) that `getEditorLayerMoveChanges()` returns in `onKeyDown()`.
+`onNudge()` can move the layers with the `moveSelectedLayers()` function from [`getEditorCanvasLayerMove()`](/docs/sdk/get-editor-canvas-layer-move). To show the movement while the key is held, set the [`optimisticValues`](/docs/sdk/get-editor-canvas-layer-move-changes#optimisticvalues) that `getEditorCanvasLayerMoveChanges()` returns in `onKeyDown()`.
 
 ## Parameters
 
@@ -75,7 +75,7 @@ Other modifier keys are not considered. Check them before if they have another m
 
 ## Return value
 
-An object with the following properties, or `null` if the key is not an arrow key. It is the distance of one key press. Add the distances up before passing them to [`getEditorLayerMoveChanges()`](/docs/sdk/get-editor-layer-move-changes), which expects the distance from the start of the move.
+An object with the following properties, or `null` if the key is not an arrow key. It is the distance of one key press. Add the distances up before passing them to [`getEditorCanvasLayerMoveChanges()`](/docs/sdk/get-editor-canvas-layer-move-changes), which expects the distance from the start of the move.
 
 ### deltaX
 
@@ -91,6 +91,6 @@ An object with the following properties, or `null` if the key is not an arrow ke
 
 ## See also
 
-- [`getEditorLayerMove()`](/docs/sdk/get-editor-layer-move)
-- [`getEditorLayerMoveChanges()`](/docs/sdk/get-editor-layer-move-changes)
+- [`getEditorCanvasLayerMove()`](/docs/sdk/get-editor-canvas-layer-move)
+- [`getEditorCanvasLayerMoveChanges()`](/docs/sdk/get-editor-canvas-layer-move-changes)
 - [Dragging elements](/docs/sdk/dragging-elements)
