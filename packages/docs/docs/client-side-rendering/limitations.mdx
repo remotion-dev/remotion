@@ -213,6 +213,8 @@ Rounded panels require an opaque backdrop, a solid or transparent background and
 Use the same circular `border-radius` in pixels for all corners. It must resolve to a whole number of output pixels, at most 128 and no more than half the shorter side.
 Rounded edges may differ slightly without WebGPU.
 
+With `allowHtmlInCanvas` enabled, backdrop blur may differ in Chromium if any visible panel uses an unsupported blur, the panel or an ancestor has a motion path, or the frame contains a nonzero `z-index` or a nested `<HtmlInCanvas>`.
+
 ## Unsupported styles
 
 All styles not explicitly mentioned are <a style={{color: 'red'}}>not supported</a>.

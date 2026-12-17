@@ -5,6 +5,7 @@ import {createRoot} from 'react-dom/client';
 import {HtmlInCanvas, Internals, useCurrentFrame} from 'remotion';
 import {expect, test, vi} from 'vitest';
 import {createScaffold} from '../create-scaffold';
+import {getCapturePlan} from '../drawing/capture-plan';
 import {prepareFittedCanvases} from '../drawing/prepare-fitted-canvases';
 import {
 	drawWithHtmlInCanvas,
@@ -17,6 +18,10 @@ import {renderMediaOnWeb} from '../render-media-on-web';
 import {renderStillOnWeb, renderFramesOnWeb} from '../render-still-on-web';
 import {createLayer, type HtmlInCanvasLayerOutcome} from '../take-screenshot';
 import {backgroundColor} from './fixtures/background-color';
+import {
+	canvasBackdrop,
+	nativeBackdropCases,
+} from './fixtures/html-in-canvas-backdrop';
 import '../symbol-dispose';
 import {htmlInCanvasBlur} from './fixtures/html-in-canvas-blur';
 import {
@@ -1996,3 +2001,491 @@ test.runIf(HtmlInCanvas.isNestingSupported())(
 		}
 	},
 );
+
+const spyOnNativeDraw = () =>
+	vi.spyOn(
+		CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+			drawElementImage: (element: HTMLElement) => void;
+		},
+		'drawElementImage',
+	);
+
+test.for(nativeBackdropCases)(
+	'matches the browser for $mode with HTML-in-Canvas enabled',
+	async ({mode, composition}, t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const draw = spyOnNativeDraw();
+		t.onTestFinished(() => {
+			draw.mockRestore();
+		});
+		for (const frame of [0, 1]) {
+			const reference = await captureNativeReference(composition, frame, {
+				omitBackground: false,
+			});
+			draw.mockClear();
+			const actual = await (
+				await renderStillOnWeb({
+					composition,
+					frame,
+					inputProps: {},
+					licenseKey: 'free-license',
+					allowHtmlInCanvas: true,
+				})
+			).blob({format: 'png'});
+			expect(
+				(await compareNativePixels(reference, actual)).mismatchedPixels,
+			).toBe(0);
+			expect(draw).toHaveBeenCalledTimes(
+				mode === 'visibility' && frame === 0 ? 1 : 0,
+			);
+		}
+	},
+);
+
+test('keeps native capture when another panel needs a filter chain', async (t) => {
+	if (!supportsNativeHtmlInCanvas()) {
+		t.skip();
+		return;
+	}
+
+	const draw = spyOnNativeDraw();
+	t.onTestFinished(() => {
+		draw.mockRestore();
+	});
+	const scene = nativeBackdropCases[0].composition;
+	const Card = scene.component;
+	await renderStillOnWeb({
+		composition: {
+			...scene,
+			component: () => (
+				<>
+					<Card />
+					<div
+						style={{
+							position: 'absolute',
+							inset: 12,
+							backdropFilter: 'blur(4px) saturate(2)',
+						}}
+					/>
+				</>
+			),
+		},
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: true,
+	});
+	expect(draw).toHaveBeenCalledTimes(1);
+});
+
+test.for([0, 1, 2, 3, 4, 5])(
+	'preserves rounded canvas pixels and stacking with a blur panel at frame %i',
+	async (frame, t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const reference = await captureNativeReference(canvasBackdrop, frame, {
+			omitBackground: false,
+		});
+		const draw = spyOnNativeDraw();
+		t.onTestFinished(() => {
+			draw.mockRestore();
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition: canvasBackdrop,
+				frame,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: true,
+			})
+		).blob({format: 'png'});
+		expect(draw).toHaveBeenCalledTimes(frame < 3 ? 1 : 0);
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test.for(['canvas', 'div', 'div with failed native draw'])(
+	'retries native capture over a %s when the blur image is blocked',
+	async (background, t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const prototype =
+			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+				drawElementImage: (element: HTMLElement) => void;
+			};
+		const original = prototype.drawElementImage;
+		const visibility: string[] = [];
+		const animations: number[] = [];
+		const draw = spyOnNativeDraw().mockImplementation(function (
+			this: CanvasRenderingContext2D,
+			...args
+		) {
+			const [element] = args;
+			if (background === 'div with failed native draw')
+				throw new Error('Native draw failed');
+			if (background === 'div') return original.apply(this, args);
+			const panel = element.firstElementChild!.lastElementChild!;
+			visibility.push(getComputedStyle(panel).visibility);
+			animations.push(element.getAnimations({subtree: true}).length);
+			return original.apply(this, args);
+		});
+		const {decode} = HTMLImageElement.prototype;
+		const blocked = vi
+			.spyOn(HTMLImageElement.prototype, 'decode')
+			.mockImplementation(async function (this: HTMLImageElement) {
+				if (this.src.startsWith('data:image/svg+xml,'))
+					throw new Error('Blocked SVG');
+				await decode.call(this);
+			});
+		t.onTestFinished(() => {
+			draw.mockRestore();
+			blocked.mockRestore();
+		});
+		const options = {
+			composition:
+				background === 'canvas'
+					? canvasBackdrop
+					: nativeBackdropCases.find(({mode}) => mode === 'cardRounded')!
+							.composition,
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license' as const,
+		};
+		const result = await renderStillOnWeb({
+			...options,
+			allowHtmlInCanvas: true,
+		});
+		expect(blocked).toHaveBeenCalled();
+		if (background !== 'canvas') {
+			if (background === 'div with failed native draw') {
+				expect(blocked).toHaveBeenCalledOnce();
+				const expected = await renderStillOnWeb({
+					...options,
+					allowHtmlInCanvas: false,
+				});
+				expect(
+					(
+						await compareNativePixels(
+							await expected.blob({format: 'png'}),
+							await result.blob({format: 'png'}),
+						)
+					).mismatchedPixels,
+				).toBe(0);
+			}
+
+			expect(draw).toHaveBeenCalledOnce();
+			return;
+		}
+
+		expect(visibility).toEqual(['hidden', 'visible']);
+		expect(animations).toEqual([2, 0]);
+	},
+);
+
+test('restores the blur panel before falling back after a failed native draw', async (t) => {
+	if (!supportsNativeHtmlInCanvas()) {
+		t.skip();
+		return;
+	}
+
+	const draw = spyOnNativeDraw();
+	let hidden = false;
+	const animations: Animation[] = [];
+	draw.mockImplementationOnce((element) => {
+		const panel = element.firstElementChild!.lastElementChild!;
+		hidden = getComputedStyle(panel).visibility === 'hidden';
+		animations.push(...element.getAnimations({subtree: true}));
+		throw new Error('Intentional capture failure');
+	});
+	t.onTestFinished(() => {
+		draw.mockRestore();
+	});
+	const options = {
+		composition: canvasBackdrop,
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license' as const,
+	};
+	const actual = await (
+		await renderStillOnWeb({...options, allowHtmlInCanvas: true})
+	).blob({format: 'png'});
+	expect(hidden).toBe(true);
+	expect(animations.map((animation) => animation.playState)).toEqual([
+		'idle',
+		'idle',
+	]);
+	const expected = await (
+		await renderStillOnWeb({...options, allowHtmlInCanvas: false})
+	).blob({format: 'png'});
+	expect((await compareNativePixels(expected, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});
+
+test.for([
+	'transparent',
+	'panel',
+	'ancestor',
+	'zoom',
+	'parent-zoom',
+	'clip',
+	'ancestor-clip',
+	'will-change-opacity',
+	'will-change-filter',
+	'blend',
+	'clipped',
+])('keeps native blur with %s', async (mode, t) => {
+	if (!supportsNativeHtmlInCanvas()) {
+		t.skip();
+		return;
+	}
+
+	const draw = spyOnNativeDraw();
+	t.onTestFinished(() => {
+		draw.mockRestore();
+	});
+	const motion = {
+		offsetPath: 'path("M 80 80 L 90 80")',
+		offsetRotate: '90deg',
+	};
+	const composition = {
+		id: 'blur-constraint',
+		width: 160,
+		height: 160,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<div
+				style={{
+					position: 'absolute',
+					inset: 0,
+					clip:
+						mode === 'ancestor-clip' ? 'rect(0px, 30px, 60px, 0px)' : undefined,
+					willChange:
+						mode === 'will-change-opacity'
+							? 'opacity'
+							: mode === 'will-change-filter'
+								? 'filter'
+								: undefined,
+					zoom: mode === 'parent-zoom' ? 2 : 1,
+					overflow: mode === 'clipped' ? 'hidden' : 'visible',
+					border: mode === 'clipped' ? '10px solid black' : 'none',
+					backgroundColor: mode === 'transparent' ? 'transparent' : 'white',
+					...(mode === 'ancestor' ? motion : {}),
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						left: mode === 'clipped' ? -5 : 10,
+						top: 10,
+						width: 30,
+						height: 60,
+						backgroundColor: 'red',
+					}}
+				/>
+				<div
+					style={{
+						position: 'absolute',
+						left: mode === 'clipped' ? -5 : 10,
+						top: 10,
+						width: 60,
+						height: 60,
+						borderRadius:
+							mode.startsWith('will-change') || mode === 'ancestor-clip'
+								? 0
+								: 8,
+						clip: mode === 'clip' ? 'rect(0px, 30px, 60px, 0px)' : undefined,
+						zoom: mode === 'zoom' ? 2 : 1,
+						backdropFilter: 'blur(6px)',
+						...(mode === 'panel' ? motion : {}),
+					}}
+				>
+					{mode === 'blend' ? (
+						<div
+							style={{
+								width: 30,
+								height: 30,
+								background: 'blue',
+								mixBlendMode: 'multiply',
+							}}
+						/>
+					) : null}
+				</div>
+			</div>
+		),
+	};
+	await renderStillOnWeb({
+		composition,
+		frame: 0,
+		transparent: true,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: true,
+	});
+	expect(draw).toHaveBeenCalledOnce();
+});
+
+test('keeps an overlay inside the padding-box clip of its stage', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:absolute;inset:0;width:160px;height:160px';
+	const stage = document.createElement('div');
+	stage.style.cssText =
+		'position:absolute;inset:0;background:white;overflow:hidden';
+	const source = document.createElement('canvas');
+	source.style.position = 'absolute';
+	const panel = document.createElement('div');
+	panel.style.cssText =
+		'position:absolute;width:60px;height:60px;left:5px;top:10px;border-radius:8px;backdrop-filter:blur(6px)';
+	stage.append(source, panel);
+	root.append(stage);
+	document.body.append(root);
+	t.onTestFinished(() => root.remove());
+	expect(getCapturePlan(root, 1)?.overlay).toBeTypeOf('function');
+	// Simulate classic scrollbar gutters even on overlay-scrollbar hosts.
+	stage.style.overflow = 'scroll';
+	panel.style.left = '95px';
+	const width = vi.spyOn(stage, 'clientWidth', 'get').mockReturnValue(145);
+	expect(getCapturePlan(root, 1)).toBeNull();
+	width.mockRestore();
+	stage.style.overflow = 'hidden';
+	panel.style.left = '5px';
+	panel.style.top = '95px';
+	const height = vi.spyOn(stage, 'clientHeight', 'get').mockReturnValue(145);
+	expect(getCapturePlan(root, 1)).toBeNull();
+	height.mockRestore();
+	panel.style.top = '10px';
+	stage.style.border = '10px solid black';
+	panel.style.left = '-5px';
+	expect(getCapturePlan(root, 1)).toBeNull();
+});
+
+for (const mode of ['panel', 'zero-height', 'zero-width']) {
+	test('keeps native overflow clipping for blur inside ' + mode, (t) => {
+		const root = document.createElement('div');
+		root.style.cssText = 'position:absolute;inset:0;width:160px;height:160px';
+		const stage = document.createElement('div');
+		stage.style.cssText =
+			'position:relative;width:80px;height:80px;overflow:hidden';
+		const panel = document.createElement('div');
+		panel.style.cssText = 'width:60px;height:60px;backdrop-filter:blur(6px)';
+		const child = document.createElement('div');
+		child.style.cssText = 'width:100px;height:100px;background:red';
+		panel.append(child);
+		stage.append(panel);
+		root.append(stage);
+		document.body.append(root);
+		t.onTestFinished(() => root.remove());
+		expect(getCapturePlan(root, 1)).not.toBeNull();
+		if (mode === 'panel') {
+			for (const overflow of ['clip', 'scroll', 'auto', 'visible clip']) {
+				panel.style.overflow = overflow;
+				expect(getCapturePlan(root, 1)).toBeNull();
+			}
+		} else {
+			stage.style[mode === 'zero-height' ? 'height' : 'width'] = '0px';
+			expect(getCapturePlan(root, 1)).toBeNull();
+		}
+	});
+}
+
+test('retains native blur when containment or positioning changes the clip chain', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:absolute;inset:0;width:160px;height:160px';
+	const stage = document.createElement('div');
+	stage.style.cssText = 'width:80px;height:80px;overflow:hidden';
+	const panel = document.createElement('div');
+	panel.style.cssText = 'width:60px;height:60px;backdrop-filter:blur(6px)';
+	const child = document.createElement('div');
+	child.style.cssText = 'width:100px;height:100px;background:red';
+	panel.append(child);
+	stage.append(panel);
+	root.append(stage);
+	document.body.append(root);
+	t.onTestFinished(() => root.remove());
+	expect(getCapturePlan(root, 1)).not.toBeNull();
+	for (const contain of ['paint', 'content', 'strict', 'layout paint']) {
+		panel.style.contain = contain;
+		expect(getCapturePlan(root, 1)).toBeNull();
+	}
+
+	panel.style.contain = 'none';
+	panel.style.left = '45px';
+	for (const position of ['fixed', 'absolute']) {
+		panel.style.position = position;
+		expect(getCapturePlan(root, 1)).toBeNull();
+	}
+
+	stage.style.position = 'relative';
+	expect(getCapturePlan(root, 1)).not.toBeNull();
+});
+
+test('keeps the gutter between fragmented backdrop panels unpainted', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:absolute;inset:0;width:320px;height:180px';
+	const columns = document.createElement('div');
+	columns.style.cssText =
+		'columns:2;column-gap:20px;column-fill:auto;height:80px;width:220px';
+	const panel = document.createElement('div');
+	panel.style.cssText =
+		'height:60px;backdrop-filter:blur(6px);background:rgba(255,255,255,0.4)';
+	columns.append(panel);
+	root.append(columns);
+	document.body.append(root);
+	t.onTestFinished(() => root.remove());
+	expect(panel.getClientRects()).toHaveLength(1);
+	expect(getCapturePlan(root, 1)).not.toBeNull();
+	panel.style.height = '120px';
+	expect(panel.getClientRects()).toHaveLength(2);
+	expect(getCapturePlan(root, 1)).toBeNull();
+});
+
+test('keeps rectangular backdrop blur inside native overflow clips', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:absolute;inset:0;width:160px;height:160px';
+	const stage = document.createElement('div');
+	stage.style.cssText = 'position:absolute;width:80px;height:80px';
+	const panel = document.createElement('div');
+	panel.style.cssText =
+		'position:absolute;width:60px;height:60px;left:45px;top:10px;backdrop-filter:blur(6px)';
+	stage.append(panel);
+	root.append(stage);
+	document.body.append(root);
+	t.onTestFinished(() => root.remove());
+	for (const overflow of ['visible', 'hidden']) {
+		stage.style.overflow = overflow;
+		expect(getCapturePlan(root, 1)).not.toBeNull();
+	}
+
+	for (const overflow of [
+		'clip',
+		'scroll',
+		'auto',
+		'hidden visible',
+		'visible clip',
+	]) {
+		stage.style.overflow = overflow;
+		expect(getCapturePlan(root, 1)).toBeNull();
+	}
+
+	stage.style.overflow = 'hidden';
+	stage.style.border = '10px solid black';
+	panel.style.left = '-5px';
+	expect(getCapturePlan(root, 1)).toBeNull();
+	stage.style.border = 'none';
+	stage.style.padding = '10px';
+	stage.style.backgroundClip = 'content-box';
+	expect(getCapturePlan(root, 1)).toBeNull();
+});

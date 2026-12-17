@@ -371,27 +371,11 @@ export const parseMaskImage = (
 	};
 };
 
-const elementHasUrlMaskImage = (element: Element) => {
-	const value = getMaskImageValue(getComputedStyle(element));
+export const hasUrlMaskImage = (style: CSSStyleDeclaration) => {
+	const value = getMaskImageValue(style);
 	return value
 		? splitAtTopLevel(value, ',').some((layer) =>
 				layer.toLowerCase().startsWith('url('),
 			)
 		: false;
-};
-
-export const containsUrlMaskImage = (element: HTMLElement) => {
-	if (elementHasUrlMaskImage(element)) {
-		return true;
-	}
-
-	const children = element.querySelectorAll('*');
-	for (let index = 0; index < children.length; index++) {
-		const child = children[index];
-		if (elementHasUrlMaskImage(child)) {
-			return true;
-		}
-	}
-
-	return false;
 };

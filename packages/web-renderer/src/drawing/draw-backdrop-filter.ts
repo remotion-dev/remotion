@@ -1,5 +1,5 @@
 import {hasHardImageEdges} from './has-hard-image-edges';
-import {drawRoundedBackdrop} from './round-backdrop';
+import {type BackdropCaption, drawRoundedBackdrop} from './round-backdrop';
 let nextFilterId = 0;
 const makeAxisBlur = ({
 	ownerDocument,
@@ -201,33 +201,27 @@ const reduceBackdrop = ({
 	}
 };
 
-export const drawBackdropBlur = async ({
-	radius,
-	tint,
-	context,
-	ownerDocument,
+export const getBackdropBlurPlan = ({
 	filter,
 	left,
 	top,
 	width,
 	height,
 	scale,
+	source,
 }: {
-	context: OffscreenCanvasRenderingContext2D;
-	ownerDocument: Document;
 	filter: string;
-	radius: number;
-	tint: string;
 	left: number;
 	top: number;
 	width: number;
 	height: number;
 	scale: number;
+	source: {width: number; height: number};
 }) => {
 	const match = /^blur\(([\d.]+)px\)$/.exec(filter);
-	if (!match || typeof context.filter !== 'string') return false;
+	if (!match) return null;
 	const sigma = Number(match[1]) * scale;
-	const source = context.canvas;
+
 	if (
 		!(sigma > 0 && sigma <= 64 && width > 0 && height > 0) ||
 		![left, top, width, height].every(Number.isInteger) ||
@@ -236,7 +230,7 @@ export const drawBackdropBlur = async ({
 		left + width > source.width ||
 		top + height > source.height
 	)
-		return false;
+		return null;
 	const x = blurAxis(width, sigma);
 	const y = blurAxis(height, sigma);
 	const padding = Math.ceil(4 * Math.max(x.sigma, y.sigma));
@@ -251,7 +245,48 @@ export const drawBackdropBlur = async ({
 		maxHeight > 16384 ||
 		maxWidth * maxHeight > 16 * 1024 ** 2
 	)
-		return false;
+		return null;
+	return {x, y, padding};
+};
+
+export const drawBackdropBlur = async ({
+	radius,
+	tint,
+	paintCaption,
+	context,
+	ownerDocument,
+	filter,
+	left,
+	top,
+	width,
+	height,
+	scale,
+}: {
+	context: OffscreenCanvasRenderingContext2D;
+	ownerDocument: Document;
+	filter: string;
+	radius: number;
+	tint: string;
+	paintCaption: BackdropCaption | null;
+	left: number;
+	top: number;
+	width: number;
+	height: number;
+	scale: number;
+}) => {
+	if (typeof context.filter !== 'string') return false;
+	const source = context.canvas;
+	const plan = getBackdropBlurPlan({
+		filter,
+		left,
+		top,
+		width,
+		height,
+		scale,
+		source,
+	});
+	if (!plan) return false;
+	const {x, y, padding} = plan;
 	using reduced = reduceBackdrop({source, left, top, width, height, x, y});
 	using mirrored = mirrorBackdrop({
 		source: reduced.input,
@@ -312,6 +347,7 @@ export const drawBackdropBlur = async ({
 					top,
 					radius,
 					tint,
+					paintCaption,
 				});
 			} finally {
 				layer.width = 0;
