@@ -24,12 +24,6 @@ const hasOpaqueStage = (
 		style.borderRadius !== '0px' ||
 		style.visibility !== 'visible' ||
 		style.clip !== 'auto' ||
-		// The overlay is painted outside the stage clip. Keep native paint
-		// when borders or scrollbar gutters reduce the visible area.
-		(style.overflow !== 'visible' &&
-			(style.borderWidth !== '0px' ||
-				stage.clientWidth !== stage.offsetWidth ||
-				stage.clientHeight !== stage.offsetHeight)) ||
 		style.display === 'contents' ||
 		style.isolation !== 'auto'
 	)
@@ -40,6 +34,21 @@ const hasOpaqueStage = (
 		rect.top >= bounds.top &&
 		rect.right <= bounds.right &&
 		rect.bottom <= bounds.bottom
+	);
+};
+
+// Overflow clips at the padding box. The DOM composer uses the
+// background clip instead, so only accept matching clip geometry.
+const supportsOverflowClip = (node: Element, style: CSSStyleDeclaration) => {
+	if (style.overflow === 'visible') return true;
+	return (
+		style.overflow === 'hidden' &&
+		node instanceof HTMLElement &&
+		style.borderWidth === '0px' &&
+		(style.backgroundClip === 'border-box' ||
+			style.backgroundClip === 'padding-box') &&
+		node.clientWidth === node.offsetWidth &&
+		node.clientHeight === node.offsetHeight
 	);
 };
 
@@ -68,10 +77,7 @@ const supportsBlur = (
 	) {
 		const paint = node === panel ? style : getComputedStyle(node);
 		if (
-			// The DOM composer only clips descendants for overflow: hidden.
-			(node !== panel &&
-				paint.overflow !== 'visible' &&
-				paint.overflow !== 'hidden') ||
+			(node !== panel && !supportsOverflowClip(node, paint)) ||
 			paint.opacity !== '1' ||
 			paint.filter !== 'none' ||
 			paint.clip !== 'auto' ||

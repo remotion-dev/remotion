@@ -2318,4 +2318,13 @@ test('keeps rectangular backdrop blur inside native overflow clips', (t) => {
 		stage.style.overflow = overflow;
 		expect(getCapturePlan(root, 1)).toBeNull();
 	}
+
+	stage.style.overflow = 'hidden';
+	stage.style.border = '10px solid black';
+	panel.style.left = '-5px';
+	expect(getCapturePlan(root, 1)).toBeNull();
+	stage.style.border = 'none';
+	stage.style.padding = '10px';
+	stage.style.backgroundClip = 'content-box';
+	expect(getCapturePlan(root, 1)).toBeNull();
 });
