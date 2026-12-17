@@ -45,7 +45,6 @@ export const drawElement = async ({
 	drawContent,
 	totalMatrix,
 	hasCssTransform,
-	canSnapText,
 	parentRect,
 	logLevel,
 	element,
@@ -59,7 +58,6 @@ export const drawElement = async ({
 	context: OffscreenCanvasRenderingContext2D;
 	totalMatrix: DOMMatrix;
 	hasCssTransform: boolean;
-	canSnapText: (upscaled: boolean) => boolean;
 	draw: DrawFn;
 	drawContent: DrawFn | null;
 	parentRect: DOMRect;
@@ -233,7 +231,6 @@ export const drawElement = async ({
 		await drawBackground({
 			blurred,
 			hasCssTransform,
-			canSnapText,
 			backgroundImage,
 			context,
 			rect: fillRect ?? rect,

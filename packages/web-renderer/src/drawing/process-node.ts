@@ -830,11 +830,16 @@ export const processNode = async ({
 			: null,
 		totalMatrix,
 		hasCssTransform: transforms.hasCssTransform,
-		canSnapText: transforms.canSnapText,
 		parentRect,
 		logLevel,
 		element,
-		internalState,
+		// A background text mask starts a nested transform walk at this
+		// element. Keep snapping exclusions from ancestors outside the mask.
+		internalState:
+			computedStyle.backgroundClip.includes('text') &&
+			!transforms.canSnapText(scale > 1)
+				? {...internalState, disableTextSnap: true}
+				: internalState,
 		scale,
 		hidden,
 	});
