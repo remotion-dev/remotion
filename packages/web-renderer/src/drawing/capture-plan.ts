@@ -68,6 +68,10 @@ const supportsBlur = (
 	) {
 		const paint = node === panel ? style : getComputedStyle(node);
 		if (
+			// The DOM composer only clips descendants for overflow: hidden.
+			(node !== panel &&
+				paint.overflow !== 'visible' &&
+				paint.overflow !== 'hidden') ||
 			paint.opacity !== '1' ||
 			paint.filter !== 'none' ||
 			paint.clip !== 'auto' ||

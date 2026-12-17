@@ -2290,3 +2290,32 @@ test('keeps an overlay inside the padding-box clip of its stage', (t) => {
 	panel.style.left = '-5px';
 	expect(getCapturePlan(root, 1)).toBeNull();
 });
+
+test('keeps rectangular backdrop blur inside native overflow clips', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:absolute;inset:0;width:160px;height:160px';
+	const stage = document.createElement('div');
+	stage.style.cssText = 'position:absolute;width:80px;height:80px';
+	const panel = document.createElement('div');
+	panel.style.cssText =
+		'position:absolute;width:60px;height:60px;left:45px;top:10px;backdrop-filter:blur(6px)';
+	stage.append(panel);
+	root.append(stage);
+	document.body.append(root);
+	t.onTestFinished(() => root.remove());
+	for (const overflow of ['visible', 'hidden']) {
+		stage.style.overflow = overflow;
+		expect(getCapturePlan(root, 1)).not.toBeNull();
+	}
+
+	for (const overflow of [
+		'clip',
+		'scroll',
+		'auto',
+		'hidden visible',
+		'visible clip',
+	]) {
+		stage.style.overflow = overflow;
+		expect(getCapturePlan(root, 1)).toBeNull();
+	}
+});
