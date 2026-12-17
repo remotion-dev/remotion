@@ -190,17 +190,23 @@ export const createPaintOrderTraversal = ({
 			)
 		)
 			return null;
-		// Ordinary wrappers can move with their in-flow content. Positioned
-		// descendants and stacking contexts can paint outside that subtree.
+		// A positioned auto wrapper paints with its zero-level descendants.
+		// An in-flow wrapper can straddle another zero-level sibling, so
+		// only move those descendants with it when no such sibling exists.
+		const onlyZeroLayer =
+			wrappers.length === 1 &&
+			elements.every(
+				(child) => child === wrappers[0] || levels.get(child)!.level !== 0,
+			);
 		for (const wrapper of wrappers) {
+			const movesWithZeroLayers = onlyZeroLayer || !levels.get(wrapper)!.inFlow;
 			for (const node of wrapper.querySelectorAll('*')) {
 				if (!(node instanceof HTMLElement)) return null;
 				const layout = getComputedStyle(node);
-				if (
-					layout.position !== 'static' ||
-					layout.float !== 'none' ||
-					createsStackingContext(node)
-				)
+				if (layout.float !== 'none') return null;
+				if (movesWithZeroLayers) {
+					if (layout.zIndex !== 'auto' && layout.zIndex !== '0') return null;
+				} else if (layout.position !== 'static' || createsStackingContext(node))
 					return null;
 			}
 		}

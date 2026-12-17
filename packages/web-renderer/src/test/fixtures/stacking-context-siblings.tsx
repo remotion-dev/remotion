@@ -594,8 +594,8 @@ export const mixedLayers = {
 
 const PositiveLayers: React.FC = () => {
 	const frame = useCurrentFrame();
-	const front = [1, 1, 2, 1, 0, 1][frame];
-	const back = (['auto', 0, 1, 1, 1, 'auto'] as const)[frame];
+	const front = frame === 2 ? 2 : frame === 4 ? 0 : 1;
+	const back = (['auto', 0, 1, 1, 1] as const)[frame] ?? 'auto';
 	return (
 		<AbsoluteFill style={{backgroundColor: 'white'}}>
 			<div
@@ -611,7 +611,9 @@ const PositiveLayers: React.FC = () => {
 			/>
 			<div
 				style={{
-					position: 'absolute',
+					position: frame === 8 ? 'static' : 'absolute',
+					marginLeft: frame === 8 ? 110 : 0,
+					marginTop: frame === 8 ? 60 : 0,
 					left: 110,
 					top: 60,
 					width: 160,
@@ -621,14 +623,15 @@ const PositiveLayers: React.FC = () => {
 					isolation: frame === 5 ? 'isolate' : 'auto',
 				}}
 			>
-				{frame === 5 ? (
+				{frame >= 5 ? (
 					<div
 						style={{
 							position: 'absolute',
-							width: 80,
-							height: 60,
+							width: 90,
+							height: 70,
 							backgroundColor: 'orange',
-							zIndex: 3,
+							opacity: frame === 6 ? 0.5 : 1,
+							zIndex: frame === 5 || frame === 9 ? 3 : frame === 7 ? 0 : 'auto',
 						}}
 					/>
 				) : null}
@@ -643,5 +646,5 @@ export const positiveLayers = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 6,
+	durationInFrames: 10,
 } as const;
