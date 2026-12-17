@@ -3,7 +3,12 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
 	return (
-		<AbsoluteFill style={{backgroundColor: 'white'}}>
+		<AbsoluteFill
+			style={{
+				backgroundColor: 'white',
+				filter: frame === 7 ? 'brightness(1)' : undefined,
+			}}
+		>
 			{Array.from({length: 16}, (_, i) => (
 				<div
 					key={i}
@@ -24,6 +29,8 @@ const Component = () => {
 							'translate(0.5px,-0.25px)',
 							'translate(0px)',
 							'translateX(1.25px)',
+							undefined,
+							'translateY(0.33px)',
 						][frame],
 						...(frame > 0
 							? {
@@ -34,7 +41,7 @@ const Component = () => {
 												? 'linear-gradient(90deg,red 48px,blue 48px)'
 												: 'linear-gradient(180deg,red 30px,blue 30px)',
 									backgroundClip: 'text',
-									color: frame === 5 ? 'blue' : 'transparent',
+									color: frame === 5 || frame === 7 ? 'blue' : 'transparent',
 								}
 							: {color: 'red'}),
 					}}
@@ -51,6 +58,6 @@ export const scaledBaseline = {
 	height: 240,
 	id: 'scaled-baseline',
 	fps: 30,
-	durationInFrames: 7,
+	durationInFrames: 9,
 	component: Component,
 } as const;

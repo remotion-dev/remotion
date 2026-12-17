@@ -227,7 +227,12 @@ export const drawText = ({
 					(token.rect.height - fontHeight) / 2;
 				if (m && m.d === scale && m.b === 0 && m.c === 0 && m.a === scale) {
 					const device = (snapTextOffset(y) - parentRect.y) * scale + m.f;
-					return (snapTextOffset(device) - m.f) / scale;
+					// Round at canvas float precision in the original device space.
+					// Subtracting a fractional cutout can otherwise shift exact half pixels.
+					const origin = Math.round(parentRect.y * scale);
+					return (
+						(Math.round(Math.fround(device + origin)) - origin - m.f) / scale
+					);
 				}
 
 				return (

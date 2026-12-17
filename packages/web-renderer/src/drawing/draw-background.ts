@@ -23,6 +23,7 @@ const snapTextBox = (rect: DOMRect, scale: number) => {
 export const drawBackground = async ({
 	blurred,
 	hasCssTransform,
+	canSnapText,
 	backgroundImage,
 	context,
 	rect,
@@ -38,6 +39,7 @@ export const drawBackground = async ({
 }: {
 	blurred: boolean;
 	hasCssTransform: boolean;
+	canSnapText: (upscaled: boolean) => boolean;
 	backgroundImage: string;
 	context: OffscreenCanvasRenderingContext2D;
 	rect: DOMRect;
@@ -139,7 +141,11 @@ export const drawBackground = async ({
 			element,
 			cutout: textLayerCutout,
 			logLevel,
-			internalState,
+			// The mask walk stops at this element. Keep any exclusions from
+			// transforms, motion paths or scrolling outside the cutout.
+			internalState: canSnapText(scale > 1)
+				? internalState
+				: {...internalState, disableTextSnap: true},
 			scale,
 			onlyBackgroundClipText: true,
 			waitForPageResponsiveness: null,

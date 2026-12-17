@@ -558,6 +558,7 @@ const suspendTransitions = (parent: HTMLElement | SVGElement) => {
 };
 
 export const calculateTransforms = ({
+	disableTextSnap = false,
 	textMeasurement,
 	element,
 	rootElement,
@@ -568,6 +569,7 @@ export const calculateTransforms = ({
 	rootElement: HTMLElement | SVGElement;
 	transformStyleCache: TransformStyleCache;
 	isolated: boolean;
+	disableTextSnap?: boolean;
 	textMeasurement: TextMeasurement | null;
 }) => {
 	// Compute the cumulative transform by traversing parent nodes
@@ -908,8 +910,11 @@ export const calculateTransforms = ({
 
 	// The temporary span has no paint layer of its own. Keep translations
 	// fractional, and snap only the layout origins of rotated or scaled layers.
-	const canSnapText = () =>
-		!hasFilter &&
+	// Without a transform, upscaled text still uses its CSS baseline inside
+	// a filter. Transformed groups may have their own local origin.
+	const canSnapText = (upscaled = textMeasurement?.upscaled) =>
+		!disableTextSnap &&
+		(!hasFilter || (upscaled === true && !hasCssTransform)) &&
 		!hasMotionPath &&
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
@@ -975,6 +980,7 @@ export const calculateTransforms = ({
 
 	return {
 		dimensions,
+		canSnapText,
 		// Wrapped text is painted as block content without a measurement span.
 		// Resolve its layer origin only when the SVG text path is actually used.
 		getTextMatrix: () =>
