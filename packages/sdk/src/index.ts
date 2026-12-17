@@ -61,15 +61,12 @@ export {getEditorSequenceSplit} from './sequence-split';
 export type {EditorSequenceSplit} from './sequence-split';
 export type {EditorSequenceSplitReason} from './sequence-actions';
 export {
-	getEditorCanvasLayerMove,
-	getEditorCanvasLayerMoveChanges,
-	getEditorCanvasNudgeDelta,
+	getCanvasLayerMove,
+	getCanvasLayerMoveChanges,
+	getCanvasNudgeDelta,
 } from './canvas-layer-move';
-export type {
-	EditorCanvasLayerMove,
-	EditorCanvasLayerMoveReason,
-} from './canvas-layer-move';
-export {startEditorCanvasLayerDrag} from './canvas-layer-drag';
+export type {CanvasLayerMove, CanvasLayerMoveReason} from './canvas-layer-move';
+export {startCanvasLayerDrag} from './canvas-layer-drag';
 export {areEditorSequenceNodesJsxSiblings} from './sequence-jsx-siblings';
 export {getEditorSequenceTimingLimits} from './sequence-timing-limits';
 export type {EditorSequenceTimingLimits} from './sequence-timing-limits';

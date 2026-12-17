@@ -1,11 +1,11 @@
 import {expect, test} from 'bun:test';
 import {
-	startEditorCanvasLayerDrag,
+	startCanvasLayerDrag,
 	type EditorOptimisticValue,
 	type EditorSequencePropChange,
 } from '../index';
 
-type DragOptions = Parameters<typeof startEditorCanvasLayerDrag>[0];
+type DragOptions = Parameters<typeof startCanvasLayerDrag>[0];
 type Move = NonNullable<ReturnType<DragOptions['getMove']>>;
 
 const getMove = (positions: Record<string, [number, number]>): Move => ({
@@ -54,7 +54,7 @@ const press = ({
 	const log: string[] = [];
 	const captureTarget = document.createElement('div');
 	const pointerId = 7;
-	const cancel = startEditorCanvasLayerDrag({
+	const cancel = startCanvasLayerDrag({
 		event: {
 			button: 0,
 			pointerId,

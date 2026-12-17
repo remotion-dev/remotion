@@ -8,11 +8,11 @@ import type {
 } from 'remotion';
 import {createTimelineCalculator} from '../calculate-timeline';
 import {
-	getEditorCanvasLayerMove,
-	getEditorCanvasLayerMoveChanges,
-	getEditorCanvasNudgeDelta,
+	getCanvasLayerMove,
+	getCanvasLayerMoveChanges,
+	getCanvasNudgeDelta,
 	type EditorLayer,
-	type EditorCanvasLayerMoveReason,
+	type CanvasLayerMoveReason,
 	type EditorOptimisticValue,
 } from '../index';
 
@@ -135,7 +135,7 @@ const getMove = ({
 	status: CanUpdateSequencePropSource | null;
 	optimistic?: Record<string, EditorOptimisticValue>;
 }) =>
-	getEditorCanvasLayerMove({
+	getCanvasLayerMove({
 		layers,
 		frame,
 		getSequencePropStatuses: () => (status === null ? null : {[key]: status}),
@@ -144,8 +144,8 @@ const getMove = ({
 
 const refusals: {
 	name: string;
-	move: ReturnType<typeof getEditorCanvasLayerMove>;
-	reason: EditorCanvasLayerMoveReason;
+	move: ReturnType<typeof getCanvasLayerMove>;
+	reason: CanvasLayerMoveReason;
 }[] = [
 	{
 		name: 'no registered source',
@@ -210,7 +210,7 @@ const refusals: {
 	},
 	{
 		name: 'the status of the prop is missing',
-		move: getEditorCanvasLayerMove({
+		move: getCanvasLayerMove({
 			layers: [getLayer({runtimeValues: {[key]: '1px 1px'}})],
 			frame: 0,
 			getSequencePropStatuses: () => ({opacity: staticValue(1)}),
@@ -258,18 +258,13 @@ const refusals: {
 	),
 ];
 
-test.each(refusals)(
-	'getEditorCanvasLayerMove() refuses: $name',
-	({move, reason}) => {
-		expect(move).toEqual({layers: [], reasons: [reason]});
-		expect(
-			getEditorCanvasLayerMoveChanges({move, deltaX: 5, deltaY: 5}),
-		).toEqual({
-			changes: [],
-			optimisticValues: [],
-		});
-	},
-);
+test.each(refusals)('getCanvasLayerMove() refuses: $name', ({move, reason}) => {
+	expect(move).toEqual({layers: [], reasons: [reason]});
+	expect(getCanvasLayerMoveChanges({move, deltaX: 5, deltaY: 5})).toEqual({
+		changes: [],
+		optimisticValues: [],
+	});
+});
 
 const previewedKeyframes = keyframed([
 	{frame: 0, value: '0px 0px'},
@@ -388,7 +383,7 @@ test.each([
 	},
 	{
 		name: 'runtime value without a resolver',
-		move: getEditorCanvasLayerMove({
+		move: getCanvasLayerMove({
 			layers: [getLayer({runtimeValues: {[key]: '7px 8px'}})],
 			frame: 0,
 			getSequencePropStatuses: null,
@@ -398,7 +393,7 @@ test.each([
 	},
 	{
 		name: 'previewed value without a resolver',
-		move: getEditorCanvasLayerMove({
+		move: getCanvasLayerMove({
 			layers: [getLayer({runtimeValues: {[key]: '7px 8px'}})],
 			frame: 0,
 			getSequencePropStatuses: null,
@@ -406,7 +401,7 @@ test.each([
 		}),
 		start: [9, 9, null],
 	},
-])('getEditorCanvasLayerMove() starts from: $name', ({move, start}) => {
+])('getCanvasLayerMove() starts from: $name', ({move, start}) => {
 	expect(move.reasons).toEqual([null]);
 	const [x, y, z] = start;
 	expect(move.layers).toMatchObject([{x, y, z}]);
@@ -423,7 +418,7 @@ const getStaticChange = ({
 	deltaY: number;
 	fieldDefault?: string | undefined;
 }) =>
-	getEditorCanvasLayerMoveChanges({
+	getCanvasLayerMoveChanges({
 		move: getMove({
 			layers: [
 				getLayer({
@@ -480,7 +475,7 @@ test.each([
 		changed: true,
 	},
 ])(
-	'getEditorCanvasLayerMoveChanges() for a static value: $name',
+	'getCanvasLayerMoveChanges() for a static value: $name',
 	({source, delta: [deltaX, deltaY], value, changed}) => {
 		const {nodePathInfo} = getLayer();
 		expect(getStaticChange({source, deltaX, deltaY})).toEqual({
@@ -511,7 +506,7 @@ test('a schema without a default reports null as the default value', () => {
 		status: staticValue(undefined),
 	});
 	expect(
-		getEditorCanvasLayerMoveChanges({move, deltaX: 0, deltaY: 0}).changes,
+		getCanvasLayerMoveChanges({move, deltaX: 0, deltaY: 0}).changes,
 	).toMatchObject([{type: 'static', value: '0px 0px', defaultValue: null}]);
 });
 
@@ -522,7 +517,7 @@ test('an animated position gets a keyframe on the clock of its interpolation', (
 		status: animated,
 	});
 	const {nodePathInfo} = getLayer({clockStart: 30});
-	const {changes, optimisticValues} = getEditorCanvasLayerMoveChanges({
+	const {changes, optimisticValues} = getCanvasLayerMoveChanges({
 		move,
 		deltaX: 7,
 		deltaY: -4,
@@ -554,7 +549,7 @@ test('an animated position gets a keyframe on the clock of its interpolation', (
 		},
 	]);
 	expect(
-		getEditorCanvasLayerMoveChanges({move, deltaX: 0, deltaY: 0}).changes,
+		getCanvasLayerMoveChanges({move, deltaX: 0, deltaY: 0}).changes,
 	).toEqual([]);
 });
 
@@ -574,7 +569,7 @@ test('several layers move by the same distance, and each source node once', () =
 		getLayer({id: 'percentage-2', nodeName: 'percentage'}),
 		getLayer({id: 'last'}),
 	];
-	const move = getEditorCanvasLayerMove({
+	const move = getCanvasLayerMove({
 		layers,
 		frame: 30,
 		getSequencePropStatuses: ({sequenceSubscriptionKey}) => ({
@@ -592,7 +587,7 @@ test('several layers move by the same distance, and each source node once', () =
 		'not-in-pixels',
 		null,
 	]);
-	const {changes, optimisticValues} = getEditorCanvasLayerMoveChanges({
+	const {changes, optimisticValues} = getCanvasLayerMoveChanges({
 		move,
 		deltaX: 7.333333,
 		deltaY: -4.666667,
@@ -616,7 +611,7 @@ test('a move and its result can be sent to another document', () => {
 	for (const status of [staticValue('10px 20px'), animated]) {
 		const layer = getLayer({clockStart: 30});
 		const move = getMove({layers: [layer], frame: 50, status});
-		const result = getEditorCanvasLayerMoveChanges({
+		const result = getCanvasLayerMoveChanges({
 			move,
 			deltaX: 3,
 			deltaY: 4,
@@ -626,7 +621,7 @@ test('a move and its result can be sent to another document', () => {
 		expect(sentMove).toEqual(move);
 		expect(
 			structuredClone(
-				getEditorCanvasLayerMoveChanges({move: sentMove, deltaX: 3, deltaY: 4}),
+				getCanvasLayerMoveChanges({move: sentMove, deltaX: 3, deltaY: 4}),
 			),
 		).toEqual(result);
 	}
@@ -638,12 +633,12 @@ test.each([
 	{name: 'ArrowUp', small: [0, -1], large: [0, -10]},
 	{name: 'ArrowDown', small: [0, 1], large: [0, 10]},
 	{name: 'Enter', small: null, large: null},
-])('getEditorCanvasNudgeDelta(): $name', ({name, small, large}) => {
+])('getCanvasNudgeDelta(): $name', ({name, small, large}) => {
 	for (const {shiftKey, delta} of [
 		{shiftKey: false, delta: small},
 		{shiftKey: true, delta: large},
 	]) {
-		expect(getEditorCanvasNudgeDelta({key: name, shiftKey})).toEqual(
+		expect(getCanvasNudgeDelta({key: name, shiftKey})).toEqual(
 			delta === null ? null : {deltaX: delta[0], deltaY: delta[1]},
 		);
 	}
@@ -658,12 +653,12 @@ test('arrow keys add up to one change', () => {
 		{key: 'ArrowRight', shiftKey: false},
 		{key: 'ArrowDown', shiftKey: true},
 	]) {
-		const delta = getEditorCanvasNudgeDelta(press)!;
+		const delta = getCanvasNudgeDelta(press)!;
 		deltaX += delta.deltaX;
 		deltaY += delta.deltaY;
 	}
 
 	expect(
-		getEditorCanvasLayerMoveChanges({move, deltaX, deltaY}).changes,
+		getCanvasLayerMoveChanges({move, deltaX, deltaY}).changes,
 	).toMatchObject([{value: '12px 30px'}]);
 });

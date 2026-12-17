@@ -10,12 +10,12 @@ import React, {
 	useState,
 } from 'react';
 import {Internals, type TSequence} from 'remotion';
-import {startEditorCanvasLayerDrag} from './canvas-layer-drag';
+import {startCanvasLayerDrag} from './canvas-layer-drag';
 import {
-	getEditorCanvasLayerMove,
-	getEditorCanvasLayerMoveChanges,
-	getEditorCanvasNudgeDelta,
-	type EditorCanvasLayerMove,
+	getCanvasLayerMove,
+	getCanvasLayerMoveChanges,
+	getCanvasNudgeDelta,
+	type CanvasLayerMove,
 } from './canvas-layer-move';
 import {CanvasOutlinePolygon} from './canvas-outline-polygon';
 import {CanvasOutlineSnapLines} from './canvas-outline-snap-lines';
@@ -75,7 +75,7 @@ type MeasuredOutlines = {
 
 // As in the Remotion Studio, a position that is not in pixels does not move, but
 // it does not stop the other selected layers, and it counts for their bounding box.
-const canStartMove = ({reasons}: EditorCanvasLayerMove) =>
+const canStartMove = ({reasons}: CanvasLayerMove) =>
 	reasons.some((reason) => reason === null || reason === 'not-in-pixels');
 
 // The optimistic values of one drag. Clearing them brings back the value of an
@@ -129,9 +129,9 @@ type OverlayEditing = {
 	readonly getScale: () => number;
 	readonly getMove: (
 		selectableOutlines: readonly CanvasSelectableOutline[],
-	) => EditorCanvasLayerMove;
+	) => CanvasLayerMove;
 	/** The selected sources, including instances outside the current frame. */
-	readonly getSelectedMove: () => EditorCanvasLayerMove;
+	readonly getSelectedMove: () => CanvasLayerMove;
 	readonly getMovedOutlines: () => readonly CanvasOutline[];
 	readonly getCompositionSize: () => {
 		readonly compositionWidth: number;
@@ -194,8 +194,8 @@ const CanvasOutlineElement = React.memo(
 				}
 
 				containerRef.current?.focus({preventScroll: true});
-				let move: EditorCanvasLayerMove | null = null;
-				const cancelDrag = startEditorCanvasLayerDrag({
+				let move: CanvasLayerMove | null = null;
+				const cancelDrag = startCanvasLayerDrag({
 					event,
 					captureTarget: event.currentTarget,
 					scale: editing.getScale(),
@@ -592,7 +592,7 @@ export const CanvasOutlineOverlay = React.memo(
 		const editingEnabled = onChangeCommitted !== null;
 		const editing = useMemo((): OverlayEditing => {
 			const getMove: OverlayEditing['getMove'] = (outlines) =>
-				getEditorCanvasLayerMove({
+				getCanvasLayerMove({
 					layers: outlines.map((outline) => ({
 						...outline,
 						nodePathInfo: outline.registeredNodePathInfo,
@@ -668,7 +668,7 @@ export const CanvasOutlineOverlay = React.memo(
 		// Arrow keys nudge the selection by one pixel, ten with Shift. The
 		// values are committed when the key is released.
 		const nudgeRef = useRef<
-			Parameters<typeof getEditorCanvasLayerMoveChanges>[0] | null
+			Parameters<typeof getCanvasLayerMoveChanges>[0] | null
 		>(null);
 		const finishNudge = useCallback(() => {
 			const nudge = nudgeRef.current;
@@ -678,7 +678,7 @@ export const CanvasOutlineOverlay = React.memo(
 
 			nudgeRef.current = null;
 			editing.commitChanges(
-				getEditorCanvasLayerMoveChanges(nudge).changes,
+				getCanvasLayerMoveChanges(nudge).changes,
 				nudge.move.layers,
 			);
 		}, [editing]);
@@ -692,7 +692,7 @@ export const CanvasOutlineOverlay = React.memo(
 					return;
 				}
 
-				const delta = getEditorCanvasNudgeDelta(event);
+				const delta = getCanvasNudgeDelta(event);
 				if (
 					delta === null ||
 					event.altKey ||
@@ -729,7 +729,7 @@ export const CanvasOutlineOverlay = React.memo(
 					deltaX: previous.deltaX + delta.deltaX,
 					deltaY: previous.deltaY + delta.deltaY,
 				};
-				for (const optimisticValue of getEditorCanvasLayerMoveChanges(
+				for (const optimisticValue of getCanvasLayerMoveChanges(
 					nudgeRef.current,
 				).optimisticValues) {
 					controller.optimisticValues.set(optimisticValue);
@@ -739,10 +739,7 @@ export const CanvasOutlineOverlay = React.memo(
 		);
 		const onKeyUp = useCallback(
 			(event: React.KeyboardEvent<SVGSVGElement>) => {
-				if (
-					getEditorCanvasNudgeDelta(event) === null ||
-					nudgeRef.current === null
-				) {
+				if (getCanvasNudgeDelta(event) === null || nudgeRef.current === null) {
 					return;
 				}
 

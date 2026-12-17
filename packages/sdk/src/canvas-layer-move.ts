@@ -29,7 +29,7 @@ import {
 const editorTranslateFieldKey = 'style.translate';
 
 /** Why a layer cannot be moved. The application writes the text. */
-export type EditorCanvasLayerMoveReason =
+export type CanvasLayerMoveReason =
 	| 'not-linked-to-source'
 	| 'no-translate-prop'
 	| 'status-unknown'
@@ -37,7 +37,7 @@ export type EditorCanvasLayerMoveReason =
 	| 'unsupported-keyframes'
 	| 'not-in-pixels';
 
-type EditorCanvasLayerMoveStart = {
+type CanvasLayerMoveStart = {
 	readonly nodePathInfo: SequenceNodePathInfo;
 	readonly schema: InteractivitySchema;
 	/** The position before the move, in composition pixels. */
@@ -59,21 +59,21 @@ type EditorCanvasLayerMoveStart = {
 };
 
 /** The start of a move. It can be sent to another document. */
-export type EditorCanvasLayerMove = {
+export type CanvasLayerMove = {
 	/** One entry per source node that moves. */
-	readonly layers: readonly EditorCanvasLayerMoveStart[];
+	readonly layers: readonly CanvasLayerMoveStart[];
 	/**
 	 * One entry per layer that was passed, in the same order: why it cannot be
 	 * moved, or `null` if it moves.
 	 */
-	readonly reasons: readonly (EditorCanvasLayerMoveReason | null)[];
+	readonly reasons: readonly (CanvasLayerMoveReason | null)[];
 };
 
 /**
  * Which layers can be moved by changing `style.translate`, and from where.
  * Call it once when a move starts.
  */
-export const getEditorCanvasLayerMove = ({
+export const getCanvasLayerMove = ({
 	layers,
 	frame,
 	getSequencePropStatuses,
@@ -93,17 +93,17 @@ export const getEditorCanvasLayerMove = ({
 				nodePathInfo: SequenceNodePathInfo,
 		  ) => Record<string, EditorOptimisticValue>)
 		| null;
-}): EditorCanvasLayerMove => {
-	const moved: EditorCanvasLayerMoveStart[] = [];
+}): CanvasLayerMove => {
+	const moved: CanvasLayerMoveStart[] = [];
 	// Instances of one source node share a value, so only the first one is moved.
-	const reasonsBySource = new Map<string, EditorCanvasLayerMoveReason | null>();
+	const reasonsBySource = new Map<string, CanvasLayerMoveReason | null>();
 
 	const getReason = ({
 		sequence: {controls},
 		nodePathInfo,
 		keyframeDisplayOffset,
 		keyframePlaybackRate,
-	}: (typeof layers)[number]): EditorCanvasLayerMoveReason | null => {
+	}: (typeof layers)[number]): CanvasLayerMoveReason | null => {
 		if (nodePathInfo === null || controls === null) {
 			return 'not-linked-to-source';
 		}
@@ -224,12 +224,12 @@ export const getEditorCanvasLayerMove = ({
  * The result of moving the layers by a distance: the changes to write into the
  * source, and the values that show them on the canvas before that.
  */
-export const getEditorCanvasLayerMoveChanges = ({
+export const getCanvasLayerMoveChanges = ({
 	move,
 	deltaX,
 	deltaY,
 }: {
-	readonly move: EditorCanvasLayerMove;
+	readonly move: CanvasLayerMove;
 	/** The distance from the start of the move, in composition pixels. */
 	readonly deltaX: number;
 	readonly deltaY: number;
@@ -293,7 +293,7 @@ export const getEditorCanvasLayerMoveChanges = ({
  * How far an arrow key moves layers: one composition pixel, ten with Shift.
  * `null` for every other key.
  */
-export const getEditorCanvasNudgeDelta = ({
+export const getCanvasNudgeDelta = ({
 	key,
 	shiftKey,
 }: {

@@ -1,4 +1,4 @@
-import {EditorInternals, startEditorCanvasLayerDrag} from '@remotion/sdk';
+import {EditorInternals, startCanvasLayerDrag} from '@remotion/sdk';
 import React, {useContext, useEffect, useMemo, useRef, useState} from 'react';
 import {Internals} from 'remotion';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
@@ -184,7 +184,7 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 			});
 			let clientId: string | null = null;
 			let onSessionEnd: (() => void) | null = null;
-			const cancelDrag = startEditorCanvasLayerDrag({
+			const cancelDrag = startCanvasLayerDrag({
 				event,
 				captureTarget: event.currentTarget,
 				scale,
