@@ -1,0 +1,71 @@
+import {hasLocalLayers} from './inset-paint';
+import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
+
+const images = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
+
+// Delegate stop repetition to CSS, including negative stops, transparent
+// periods and layered tiles. Only paint the background, never the subtree.
+export const getRepeatingGradient = async ({
+	element,
+	style,
+	rect,
+	backgroundColor,
+	scale,
+}: {
+	element: Element;
+	style: CSSStyleDeclaration;
+	rect: DOMRect;
+	backgroundColor: string;
+	scale: number;
+}) => {
+	const {width, height} = rect;
+	if (
+		!hasLocalLayers(style.backgroundImage) ||
+		style.backgroundClip.includes('text') ||
+		style.backgroundAttachment
+			.split(',')
+			.some((value) => value.trim() !== 'scroll')
+	)
+		return null;
+	const w = Math.ceil(width * scale);
+	const h = Math.ceil(height * scale);
+	if (w <= 0 || h <= 0 || w > 8192 || h > 8192 || w * h > 16777216) return null;
+	const paint = {
+		// Avoid filtering the seams of repeated tiles inside the SVG image.
+		imageRendering: 'pixelated',
+		width: width + 'px',
+		height: height + 'px',
+		boxSizing: 'border-box',
+		borderStyle: 'solid',
+		borderColor: 'transparent',
+		borderWidth: style.borderWidth,
+		padding: style.padding,
+		backgroundImage: style.backgroundImage,
+		backgroundColor,
+		backgroundClip: style.backgroundClip,
+		backgroundOrigin: style.backgroundOrigin,
+		backgroundPosition: style.backgroundPosition,
+		backgroundSize: style.backgroundSize,
+		backgroundRepeat: style.backgroundRepeat,
+		backgroundBlendMode: style.backgroundBlendMode,
+	};
+	const key = JSON.stringify([w, h, paint]);
+	const cached = images.get(element);
+	if (cached?.key === key) return cached.image;
+	const ns = 'http://www.w3.org/2000/svg';
+	const svg = document.createElementNS(ns, 'svg');
+	svg.setAttribute('width', String(w));
+	svg.setAttribute('height', String(h));
+	svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+	svg.setAttribute('preserveAspectRatio', 'none');
+	const foreign = document.createElementNS(ns, 'foreignObject');
+	foreign.setAttribute('width', '100%');
+	foreign.setAttribute('height', '100%');
+	const box = document.createElement('div');
+	Object.assign(box.style, paint);
+	foreign.appendChild(box);
+	svg.appendChild(foreign);
+	const image = await turnSvgIntoDrawable(svg, new Set(), null);
+	images.set(element, {key, image});
+	return image;
+};

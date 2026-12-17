@@ -1,0 +1,56 @@
+import {AbsoluteFill, useCurrentFrame} from 'remotion';
+
+const Component = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill
+			style={{
+				backgroundColor: '#172538',
+				padding: 12,
+				display: 'grid',
+				gridTemplateColumns: '1fr 1fr',
+				gap: 12,
+			}}
+		>
+			<div
+				style={{
+					backgroundImage:
+						'repeating-linear-gradient(35deg, #f05 0 9px, #48e 9px 18px)',
+					backgroundPositionX: frame * 5,
+					backgroundRepeat: 'no-repeat',
+				}}
+			/>
+			<div
+				style={{
+					backgroundImage:
+						'repeating-radial-gradient(circle at 30% 50%, #50dec9 0 6px, transparent 6px 12px)',
+				}}
+			/>
+			<div
+				style={{
+					backgroundImage:
+						'repeating-conic-gradient(from 20deg, #ffbc54 0deg 15deg, #f15554 15deg 30deg)',
+				}}
+			/>
+			<div
+				style={{
+					backgroundColor: '#263c61',
+					backgroundImage:
+						'repeating-linear-gradient(90deg, #fff 0 3px, transparent 3px 12px), repeating-linear-gradient(0deg, #fff 0 3px, transparent 3px 12px)',
+					backgroundSize: '54px 54px',
+					backgroundPosition: '5px 2px',
+					backgroundRepeat: 'space',
+				}}
+			/>
+		</AbsoluteFill>
+	);
+};
+
+export const repeatingGradients = {
+	id: 'repeating-gradients',
+	component: Component,
+	width: 360,
+	height: 240,
+	fps: 30,
+	durationInFrames: 2,
+} as const;

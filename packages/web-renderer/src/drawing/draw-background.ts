@@ -6,6 +6,7 @@ import {getBackgroundFill, isColorTransparent} from './get-background-fill';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasPreserve3dParent} from './isolation';
 import {parseUrlFunction} from './mask-image';
+import {getRepeatingGradient} from './repeating-gradient';
 
 // Snap the edges in output pixels. Drawing a text mask back at a fractional
 // origin resamples the glyphs and shifts the gradient underneath them.
@@ -73,6 +74,20 @@ export const drawBackground = async ({
 			}
 		},
 	};
+
+	if (backgroundImage.includes('repeating-')) {
+		const gradient = await getRepeatingGradient({
+			element,
+			style: computedStyle,
+			rect,
+			backgroundColor,
+			scale,
+		});
+		if (gradient) {
+			context.drawImage(gradient, rect.left, rect.top, rect.width, rect.height);
+			return;
+		}
+	}
 
 	const clipText = backgroundClip.includes('text');
 	// Filtered and transformed layers have their own paint coordinates. Rounding the
