@@ -234,7 +234,14 @@ export const prepareFittedCanvases = (
 			const positionOnly = preserveBitmap && !reduceVideo;
 			if (
 				positionOnly &&
-				(style.translate !== 'none' || (left === 0 && top === 0))
+				(style.translate !== 'none' ||
+					(left === 0 && top === 0) ||
+					// Even a zero translate changes fixed background positioning
+					// from viewport-relative to local on a transformed canvas.
+					(style.backgroundImage !== 'none' &&
+						style.backgroundAttachment
+							.split(',')
+							.some((attachment) => attachment.trim() === 'fixed')))
 			)
 				continue;
 			// A clone loses Web Animations, including paused effects. Leave the

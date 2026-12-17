@@ -1351,6 +1351,24 @@ test('declines native placement when a static pseudo-element overlaps the canvas
 	expect(getComputedStyle(canvas).translate).toBe('none');
 });
 
+test('keeps viewport-attached backgrounds on transparent fill canvases', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:fixed;inset:0;width:320px;height:180px';
+	const canvas = document.createElement('canvas');
+	canvas.style.cssText =
+		'position:absolute;left:42px;top:24px;background-image:none,linear-gradient(to right,red 90px,blue 90px)';
+	root.append(canvas);
+	document.body.append(root);
+	t.onTestFinished(() => root.remove());
+	for (const attachment of ['fixed', 'scroll, fixed', 'scroll']) {
+		canvas.style.backgroundAttachment = attachment;
+		using _capture = prepareFittedCanvases(root, 1, 'all');
+		expect(getComputedStyle(canvas).translate).toBe(
+			attachment === 'scroll' ? '0px' : 'none',
+		);
+	}
+});
+
 test('corrects a fill canvas without matching inline style selectors or replacing its bitmap', (t) => {
 	const root = document.createElement('div');
 	root.style.cssText = 'position:absolute;inset:0';
