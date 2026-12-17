@@ -126,6 +126,29 @@ test.each<{
 		],
 	},
 	{
+		// 45 * 1.4 is 62.99999999999999. Only a prop of the element is read at the
+		// keyframe itself.
+		name: 'a keyframe while only rounding separates the playhead from the next one',
+		options: {
+			frames: [0],
+			effectIndexes: [null, 0],
+			playheadFrame: 45,
+			track: {keyframeDisplayOffset: 0, keyframePlaybackRate: 1.4},
+			propStatus: {
+				...keyframed,
+				keyframes: [
+					{frame: 0, value: 1},
+					{frame: 63, value: 2},
+				],
+				easing: [{type: 'step1'}],
+			},
+		},
+		expected: [
+			[null, 0, 2],
+			[0, 0, 1],
+		],
+	},
+	{
 		name: 'a keyframe that the source does not have any more',
 		options: {frames: [12]},
 		expected: [[null, 12, 15]],
