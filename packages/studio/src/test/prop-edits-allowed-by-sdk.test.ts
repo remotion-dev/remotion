@@ -149,13 +149,11 @@ const generateProps = (schema: InteractivitySchema, pick: PickRandom) => {
 					: 'interpolate(frame, [0, 20], [0, 1])';
 	};
 
-	// Enums first, so that only fields of the written variant are added.
 	for (const type of ['enum', 'other']) {
 		const fields = Internals.flattenActiveSchema(schema, (key) =>
 			values[key] === undefined ? undefined : JSON.parse(values[key]),
 		);
 		for (const [key, field] of Object.entries(fields)) {
-			// A shorthand next to one of its corners is computed.
 			const hasRadius = Object.keys(values).some((other) =>
 				other.endsWith('Radius'),
 			);
@@ -245,7 +243,6 @@ test('updateNodeProps() and updateEffectProps() accept every edit and reset of a
 			/^style\.border.+Radius$/.test(prop),
 		);
 		const key = pick(
-			// Next to a corner, the codemod reports the shorthand as computed after the edit.
 			Object.keys(activeSchema).filter(
 				(candidate) => candidate !== 'style.borderRadius' || !hasCorner,
 			),
@@ -313,7 +310,6 @@ test('updateNodeProps() and updateEffectProps() accept every edit and reset of a
 		for (const update of reset.updates) {
 			expect(statuses[update.key], context).toMatchObject({
 				status: 'static',
-				// Without a default to compare with, the codemod writes `null`.
 				codeValue: update.defaultValue === null ? update.value : undefined,
 			});
 		}

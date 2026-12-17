@@ -167,8 +167,6 @@ const {
 	isTimelineSequenceLeftEdgeDraggable,
 } = EditorInternals;
 
-// The tests describe the selected prop. The corners that a border radius resets
-// in addition are covered by the tests of `getEditorPropReset()`.
 const getTimelinePropResetTargets = (
 	options: Parameters<typeof getResetTargets>[0],
 ) =>

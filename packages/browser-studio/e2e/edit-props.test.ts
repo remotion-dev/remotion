@@ -174,7 +174,6 @@ export const RemotionRoot = () => (
 			),
 		}),
 	);
-	// The build of these tests does not contain this package.
 	await page.route('**/packages/google-fonts/dist/esm/*.mjs', (route) =>
 		route.fulfill({
 			contentType: 'text/javascript',
@@ -193,7 +192,6 @@ export const RemotionRoot = () => (
 
 	await test.step('type values for one layer', async () => {
 		await clip(studio, 'First').click();
-		// Neither the missing volume nor the written gain changes.
 		await typeNumber(studio, 'Volume', 1);
 		await typeNumber(studio, 'Gain', 1);
 		await typeCaption(studio, 'Hi');
@@ -241,7 +239,6 @@ export const RemotionRoot = () => (
 	await test.step('type values for several layers', async () => {
 		await clip(studio, 'Second').click({modifiers: ['ControlOrMeta']});
 		await expect(inspectorField(studio, 'Volume')).toHaveText('Mixed');
-		// The second layer already has this value, and loses it as well.
 		await typeNumber(studio, 'Volume', 1);
 		layers.first = getFirst(` ${helloCaption}`);
 		layers.second = getSecond([computedGain, keyframedOpacity]);
@@ -299,7 +296,6 @@ export const RemotionRoot = () => (
 		await (await openResetMenu(studio, 'Border radius')).click();
 		layers.box = getBox(['opacity: 0.5', 'width: 100']);
 		await expectSource();
-		// No value in between is shown, and the inspector keeps its single row.
 		await expect
 			.poll(() =>
 				boxStyle.evaluate(
@@ -308,7 +304,6 @@ export const RemotionRoot = () => (
 				),
 			)
 			.toEqual(['12px 0.5', '0px 1', '12px 0.5', '0px 0.5']);
-		// There is no default to go back to.
 		await expect(await openResetMenu(studio, 'Font size')).toBeDisabled();
 		await page.keyboard.press('Escape');
 
@@ -373,7 +368,6 @@ export const RemotionRoot = () => (
 			const search = studio.getByPlaceholder('Search fonts');
 			await search.fill(name);
 			await search.press('Enter');
-			// The font is loaded in the code, not only named in the style.
 			await expect
 				.poll(() => readSource(page))
 				.toBe(
