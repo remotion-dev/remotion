@@ -1173,6 +1173,8 @@ const overlayCases = [
 	'boxless',
 	'grid-order',
 	'flex-order',
+	'flat-order',
+	'absolute-order',
 ];
 test.for(overlayCases)(
 	'keeps generated %s overlays above offset fill canvases',
@@ -1187,6 +1189,7 @@ test.for(overlayCases)(
 
 		const rules = document.createElement('style');
 		rules.textContent = `
+ .offset-parent.flat-order, .offset-parent.absolute-order,
  .offset-parent.grid-order { display:grid }
  .offset-parent.flex-order { display:flex }
  .offset-parent.grid-order::after, .offset-parent.flex-order::after {
@@ -1194,7 +1197,12 @@ test.for(overlayCases)(
  }
  .offset-parent.grid-order::after, .offset-parent.grid-order canvas { grid-area:1/1 }
  .offset-parent.flex-order::after { margin-right:-90px }
- .offset-parent:not(.nested,.grid-order,.flex-order)::before,
+ .offset-parent.flat-order > div::after {
+ content:"";position:relative;order:-1;background:orange;width:90px;height:40px;grid-area:1/1
+ }
+ .offset-parent.flat-order canvas { grid-area:1/1 }
+ .offset-parent.absolute-order::before {order:1}
+ .offset-parent:not(.nested,.grid-order,.flex-order,.flat-order)::before,
  .offset-parent.both::after,
  .offset-parent > .inner::before,
  .offset-parent.nested::after,
@@ -1240,7 +1248,7 @@ test.for(overlayCases)(
 						}}
 						className={'offset-parent ' + mode}
 					>
-						{mode === 'boxless' ? (
+						{mode === 'boxless' || mode === 'flat-order' ? (
 							<div style={{display: 'contents', position: 'relative'}}>
 								{canvas}
 							</div>
@@ -1299,42 +1307,48 @@ for (const wrapped of [false, true]) {
 	});
 }
 
-for (const offset of [0, 17]) {
-	test(
-		'preserves a paused ancestor transition when measuring a fill canvas at ' +
-			offset,
-		(t) => {
-			const root = document.createElement('div');
-			root.style.cssText = 'position:absolute;inset:0';
-			const wrapper = document.createElement('div');
-			wrapper.style.cssText =
-				'opacity:0;transition:opacity 1s linear;padding:' + offset + 'px';
-			const canvas = document.createElement('canvas');
-			canvas.style.display = 'block';
-			wrapper.append(canvas);
-			root.append(wrapper);
-			document.body.append(root);
-			t.onTestFinished(() => root.remove());
-			expect(getComputedStyle(wrapper).opacity).toBe('0');
-			wrapper.style.opacity = '1';
-			const [transition] = wrapper.getAnimations();
-			transition.pause();
-			transition.currentTime = 500;
-			expect(getComputedStyle(wrapper).opacity).toBe('0.5');
-			{
-				using _capture = prepareFittedCanvases(root, 1, 'all');
-				expect(getComputedStyle(wrapper).opacity).toBe('0.5');
-				expect(getComputedStyle(canvas).translate).toBe(
-					offset ? '0px' : 'none',
-				);
-			}
+for (const [offset, media, mode] of [
+	[0, false, 'all'],
+	[17, false, 'all'],
+	[17, true, 'all'],
+	[17, true, 'video'],
+] as const) {
+	test(`preserves a paused ancestor transition at ${offset}, media=${media}, mode=${mode}`, (t) => {
+		const root = document.createElement('div');
+		root.style.cssText = 'position:absolute;inset:0';
+		const wrapper = document.createElement('div');
+		wrapper.style.cssText =
+			'opacity:0;transition:opacity 1s linear;padding:' + offset + 'px';
+		const canvas = document.createElement('canvas');
+		canvas.style.display = 'block';
+		wrapper.append(canvas);
+		if (media) {
+			canvas.className = Internals.OBJECTFIT_CONTAIN_CLASS_NAME;
+			canvas.style.objectFit = 'none';
+		}
 
-			expect(wrapper.getAnimations()[0]).toBe(transition);
-			expect(transition.currentTime).toBe(500);
+		root.append(wrapper);
+		document.body.append(root);
+		t.onTestFinished(() => root.remove());
+		expect(getComputedStyle(wrapper).opacity).toBe('0');
+		wrapper.style.opacity = '1';
+		const [transition] = wrapper.getAnimations();
+		transition.pause();
+		transition.currentTime = 500;
+		expect(getComputedStyle(wrapper).opacity).toBe('0.5');
+		{
+			using _capture = prepareFittedCanvases(root, 1, mode);
 			expect(getComputedStyle(wrapper).opacity).toBe('0.5');
-			expect(canvas.getAnimations()).toHaveLength(0);
-		},
-	);
+			expect(getComputedStyle(canvas).translate).toBe(
+				offset && mode === 'all' ? '0px' : 'none',
+			);
+		}
+
+		expect(wrapper.getAnimations()[0]).toBe(transition);
+		expect(transition.currentTime).toBe(500);
+		expect(getComputedStyle(wrapper).opacity).toBe('0.5');
+		expect(canvas.getAnimations()).toHaveLength(0);
+	});
 }
 
 test('declines native placement when a static pseudo-element overlaps the canvas', (t) => {

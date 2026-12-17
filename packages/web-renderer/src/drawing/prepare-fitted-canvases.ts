@@ -6,6 +6,12 @@ import {
 } from './calculate-transforms';
 import {createsStackingContext} from './isolation';
 
+// Out-of-flow boxes do not participate as grid or flex items.
+const paintOrder = (style: CSSStyleDeclaration) =>
+	style.position === 'absolute' || style.position === 'fixed'
+		? 0
+		: Number(style.order);
+
 // Giving a static canvas a transform can lift it above a positioned
 // pseudo-element. Reserve level 1 for displaced overlays and move positive
 // levels up together so an authored z-index: 1 still paints above them.
@@ -18,6 +24,7 @@ const preserveGeneratedOverlays = (
 		[];
 	let inFlow = true;
 	let displaced = false;
+	let item: Element = source;
 	for (let node: Element = source; node !== root && node.parentElement; ) {
 		const parent: Element = node.parentElement;
 		const parentStyle = getComputedStyle(parent);
@@ -33,8 +40,20 @@ const preserveGeneratedOverlays = (
 			if (level === 0) {
 				// Flex and grid paint equal stacking levels in order-modified
 				// tree order. Even ::after can precede the translated canvas.
-				const orderDelta = /^(inline-)?(grid|flex)$/.test(parentStyle.display)
-					? Number(style.order) - Number(getComputedStyle(node).order)
+				// A display: contents wrapper contributes neither a layout
+				// container nor an item. Use the nearest boxes on both sides.
+				let container = parent;
+				while (
+					getComputedStyle(container).display === 'contents' &&
+					container.parentElement
+				) {
+					container = container.parentElement;
+				}
+
+				const orderDelta = /^(inline-)?(grid|flex)$/.test(
+					getComputedStyle(container).display,
+				)
+					? paintOrder(style) - paintOrder(getComputedStyle(item))
 					: 0;
 				if (
 					orderDelta < 0 ||
@@ -55,6 +74,7 @@ const preserveGeneratedOverlays = (
 		if (parentStyle.display !== 'contents' && parentStyle.position !== 'static')
 			inFlow = false;
 		if (!inFlow && !displaced) return;
+		if (parentStyle.display !== 'contents') item = parent;
 		node = parent;
 	}
 
@@ -185,7 +205,7 @@ export const prepareFittedCanvases = (
 			// painted bounds is enough and avoids cancelling CSS transitions
 			// when the layout measurement temporarily resets ancestor transforms.
 			const {box, matrix} =
-				preserveBitmap && !video
+				preserveBitmap && (!video || (objectFit === 'none' && outputScale >= 1))
 					? {box: source.getBoundingClientRect(), matrix: null}
 					: getLayoutBox(source, element);
 			const borderX =
