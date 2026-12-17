@@ -1,5 +1,5 @@
 import type {BorderRadiusCorners} from './border-radius';
-import {getGradientImage, needsGradientImage} from './repeating-gradient';
+import {hasLocalLayers} from './inset-paint';
 
 const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
@@ -25,9 +25,6 @@ export const drawRoundedFill = async ({
 		!(
 			element instanceof HTMLDivElement || element instanceof HTMLSpanElement
 		) ||
-		(style.backgroundImage === 'none' &&
-			(style.backgroundClip !== 'border-box' ||
-				style.backgroundColor === 'rgba(0, 0, 0, 0)')) ||
 		style.borderWidth !== '0px' ||
 		style.boxShadow !== 'none' ||
 		style.outlineStyle !== 'none' ||
@@ -58,24 +55,35 @@ export const drawRoundedFill = async ({
 	)
 		return false;
 
-	// Paint the curve and gradient together. Applying a second canvas clip
-	// changes edge coverage, especially on translucent stops.
-	if (style.backgroundImage !== 'none') {
-		if (!needsGradientImage(style.backgroundImage)) return false;
-		const gradient = await getGradientImage({
-			element,
-			style,
-			rect,
-			backgroundColor: style.backgroundColor,
-			scale: matrix.a,
-			rounded: true,
-		});
-		if (!gradient) return false;
-		ctx.drawImage(gradient, left, top, width, height);
-		return true;
-	}
-
-	if (matrix.a !== 1) return false;
+	// Paint a stack and its rounded edge in one pass. Clipping each layer
+	// separately increases coverage at partially transparent edge pixels.
+	const gradient = style.backgroundImage !== 'none';
+	if (gradient) {
+		if (
+			style.backgroundClip.includes('text') ||
+			!hasLocalLayers(style.backgroundImage) ||
+			style.backgroundAttachment
+				.split(',')
+				.some((value) => value.trim() !== 'scroll')
+		)
+			return false;
+	} else if (
+		matrix.a !== 1 ||
+		style.backgroundClip !== 'border-box' ||
+		style.backgroundColor === 'rgba(0, 0, 0, 0)'
+	)
+		return false;
+	const w = width * matrix.a;
+	const h = height * matrix.a;
+	if (
+		gradient &&
+		(!Number.isInteger(w) ||
+			!Number.isInteger(h) ||
+			w > 8192 ||
+			h > 8192 ||
+			w * h > 16777216)
+	)
+		return false;
 	const shape = style.getPropertyValue('corner-shape');
 	const uniform =
 		rx > 0 &&
@@ -85,11 +93,27 @@ export const drawRoundedFill = async ({
 			(c) => c.horizontal === rx && c.vertical === ry,
 		);
 	const color = style.backgroundColor;
-	const simple = uniform && /^rgb\(\d+, \d+, \d+\)$/.test(color);
-	// Moving the same box should not require serializing CSS again.
+	const simple = !gradient && uniform && /^rgb\(\d+, \d+, \d+\)$/.test(color);
+	// Keep the CSS paint origin for gradients to preserve edge rounding.
+	const layers = gradient
+		? {
+				position: 'absolute',
+				left: left + 'px',
+				top: top + 'px',
+				backgroundImage: style.backgroundImage,
+				backgroundSize: style.backgroundSize,
+				backgroundPosition: style.backgroundPosition,
+				backgroundRepeat: style.backgroundRepeat,
+				backgroundBlendMode: style.backgroundBlendMode,
+				backgroundOrigin: style.backgroundOrigin,
+				backgroundClip: style.backgroundClip,
+				padding: style.padding,
+				boxSizing: 'border-box',
+			}
+		: null;
 	const key = simple
 		? `rect:${width}:${height}:${rx}:${ry}:${color}`
-		: `box:${width}:${height}:${color}:${style.borderRadius}:${shape}`;
+		: `box:${width}:${height}:${color}:${style.borderRadius}:${shape}:${w}:${h}:${JSON.stringify(layers)}`;
 	const previous = cache.get(element);
 	let image = previous?.image;
 	if (!image || previous?.key !== key) {
@@ -103,14 +127,15 @@ export const drawRoundedFill = async ({
 			Object.assign(box.style, {
 				width: width + 'px',
 				height: height + 'px',
+				...layers,
 				backgroundColor: color,
 				borderRadius: style.borderRadius,
 			});
 			box.style.setProperty('corner-shape', shape);
-			paint = `<foreignObject width="${width}" height="${height}">${new XMLSerializer().serializeToString(box)}</foreignObject>`;
+			paint = `<foreignObject overflow="visible" width="${width}" height="${height}">${new XMLSerializer().serializeToString(box)}</foreignObject>`;
 		}
 
-		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${paint}</svg>`;
+		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${gradient ? left : 0} ${gradient ? top : 0} ${width} ${height}">${paint}</svg>`;
 		image = new Image();
 		image.src = 'data:image/svg+xml,' + encodeURIComponent(markup);
 		try {
@@ -122,6 +147,6 @@ export const drawRoundedFill = async ({
 		cache.set(element, {key, image});
 	}
 
-	ctx.drawImage(image, left, top);
+	ctx.drawImage(image, left, top, width, height);
 	return true;
 };
