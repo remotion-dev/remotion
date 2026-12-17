@@ -47,6 +47,7 @@ export const makeInternalState = ({
 	});
 
 	return {
+		onBackdropBlurFailure: null as (() => void) | null,
 		visibility: Object.assign(new WeakMap<Element, string>(), {
 			backgrounds: new WeakMap<Element, string>(),
 			useVariables: new WeakMap<Element, Map<string, string>>(),
@@ -103,9 +104,7 @@ export const makeInternalState = ({
 	};
 };
 
-export type InternalState = ReturnType<typeof makeInternalState> & {
-	onBackdropBlurFailure?: () => void;
-};
+export type InternalState = ReturnType<typeof makeInternalState>;
 
 export type VisibilitySnapshot = WeakMap<Element, string> & {
 	backgrounds: WeakMap<Element, string>;
