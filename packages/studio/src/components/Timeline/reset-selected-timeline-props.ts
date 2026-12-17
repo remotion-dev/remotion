@@ -17,6 +17,7 @@ import {
 	projectEffectPropStatuses,
 } from '../../helpers/optimistic-effect-projection';
 import {showNotification} from '../Notifications/NotificationCenter';
+import {getEffectPropReset} from './get-effect-prop-reset';
 import {propUpdateToSaveChange} from './prop-update-to-save-change';
 import {saveMultipleEffectProps} from './save-effect-prop';
 import type {SetPropStatuses} from './save-sequence-prop';
@@ -199,8 +200,7 @@ export const getTimelinePropResetTargets = ({
 			continue;
 		}
 
-		const effectReset = getEditorPropReset({
-			schema: effect.schema,
+		const effectReset = getEffectPropReset({
 			field: fieldSchema,
 			key: selection.key,
 			propStatus,
