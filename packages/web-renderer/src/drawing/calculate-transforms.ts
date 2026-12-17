@@ -360,11 +360,19 @@ const isTranslation = (m: DOMMatrix) =>
 
 // Individual scale and rotate properties can cancel the transform list.
 // Only the resulting linear part determines whether the layer snaps.
-const isTranslationLayer = ({matrices}: Transform) => {
-	if (matrices.length === 1) return isTranslation(matrices[0]);
+const getTranslation = (matrices: DOMMatrix[]) => {
+	if (matrices.length === 1)
+		return isTranslation(matrices[0]) ? matrices[0] : null;
 	const combined = new DOMMatrix();
 	for (const matrix of matrices) combined.multiplySelf(matrix);
-	return isTranslation(combined);
+	// Inverse rotations can leave one rounding step on the diagonal.
+	return combined.is2D &&
+		Math.abs(combined.a - 1) <= Number.EPSILON &&
+		Math.abs(combined.d - 1) <= Number.EPSILON &&
+		Math.abs(combined.b) <= Number.EPSILON &&
+		Math.abs(combined.c) <= Number.EPSILON
+		? combined
+		: null;
 };
 
 const composeTransforms = (
@@ -395,6 +403,19 @@ const composeTransforms = (
 						Math.max(0, bounds.height - insets.top - insets.bottom),
 					)
 				: bounds;
+		// Resolve percentages against the measured box before classifying
+		// the layer. Serialized rotation coefficients can hide cancellation.
+		let operations = transform.matrices;
+		if (snapLayers && transform.unresolved) {
+			operations = operations.slice();
+			const last = operations.length - 1;
+			operations[last] = resolveProjectedTransform(
+				transform.unresolved,
+				reference,
+				operations[last],
+			);
+		}
+
 		if (snapLayers) {
 			// Individual translate is still present in getBoundingClientRect.
 			// Only the layout part of each offset is snapped.
@@ -414,9 +435,9 @@ const composeTransforms = (
 			// them through translation-only wrappers until the next snapped layer.
 			pendingX += dx;
 			pendingY += dy;
-			if (text && isTranslationLayer(transform)) {
-				for (const translation of transform.matrices)
-					matrix.multiplySelf(translation);
+			const translation = text ? getTranslation(operations) : null;
+			if (translation) {
+				matrix.translateSelf(translation.e, translation.f);
 				continue;
 			}
 
@@ -436,13 +457,7 @@ const composeTransforms = (
 			: getInternalTransformOrigin(transform);
 		const x = left + pivot.x;
 		const y = top + pivot.y;
-		for (const original of transform.matrices) {
-			const operation =
-				snapLayers &&
-				transform.unresolved &&
-				original === transform.matrices.at(-1)
-					? resolveProjectedTransform(transform.unresolved, reference, original)
-					: original;
+		for (const operation of operations) {
 			matrix.multiplySelf(
 				new DOMMatrix().translate(x, y).multiply(operation).translate(-x, -y),
 			);
@@ -450,10 +465,18 @@ const composeTransforms = (
 	}
 
 	const sourceRect = transforms[0].boundingClientRect!;
-	if (text && textParent) {
-		// The glyph ranges are still measured in unsnapped viewport coordinates.
-		matrix.translateSelf(left - textParent.left, top - textParent.top);
-		text.layerTop = textParent.top + pendingY;
+	if (text) {
+		// A translated baseline snaps before the translation is applied.
+		// The glyph ranges still include individual translate properties.
+		if (textParent) {
+			matrix.translateSelf(left - textParent.left, top - textParent.top);
+			text.layerTop = textParent.top + pendingY;
+		} else if (!Number.isInteger(matrix.f + pendingY)) {
+			// With no fractional Y shift the rasterizer already rounds at
+			// the output resolution, including inside precomposed layers.
+			text.layerTop = pendingY;
+		}
+
 		return {matrix, dimensions: sourceRect};
 	}
 
@@ -844,7 +867,6 @@ export const calculateTransforms = ({
 		) &&
 		transforms[0].matrices.every((m) => m.isIdentity) &&
 		transforms.every((t) => t.matrices.every((m) => m.is2D)) &&
-		transforms.some((t) => !isTranslationLayer(t)) &&
 		!hasFractionalScroll(element, rootElement)
 			? textMeasurement
 			: null;

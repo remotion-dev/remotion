@@ -1,34 +1,39 @@
+import type {CSSProperties} from 'react';
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
+const cases: {style: CSSProperties; text: React.ReactNode}[] = [
+	{
+		style: {transform: 'scale(1.25)', width: 377.5, paddingLeft: 3},
+		text: 'New York City',
+	},
+	{style: {transform: 'rotate(-5deg)'}, text: 'Remotion'},
+	{style: {transform: 'translateX(0.5px)'}, text: 'New York City'},
+	{style: {transform: 'rotate(-5deg)'}, text: 'New York City'},
+	{style: {left: 0.25, scale: '2', transform: 'scale(0.5)'}, text: 'Remotion'},
+	{style: {}, text: <span style={{paddingLeft: 14.25}}>New York City</span>},
+	{style: {textRendering: 'geometricPrecision'}, text: 'New York City'},
+	{
+		style: {
+			left: 0.25,
+			width: 420,
+			transform: 'rotate(-5deg)',
+			WebkitTextStroke: '6px #abcdef',
+		},
+		text: 'MIX V 2026',
+	},
+	{
+		style: {
+			left: 0.25,
+			top: 0.25,
+			rotate: '45deg',
+			transform: 'translateX(10%) rotate(-45deg)',
+		},
+		text: 'Remotion',
+	},
+];
 const Caption = () => {
 	const frame = useCurrentFrame();
-	if (frame === 7) {
-		return (
-			<AbsoluteFill
-				style={{
-					backgroundColor: '#345672',
-					justifyContent: 'center',
-					alignItems: 'center',
-				}}
-			>
-				<div
-					style={{
-						position: 'relative',
-						left: 0.25,
-						color: 'white',
-						font: 'bold 48px/55px Arial',
-						textAlign: 'center',
-						width: 420,
-						transform: 'rotate(-5deg)',
-						WebkitTextStroke: '6px #abcdef',
-					}}
-				>
-					MIX V 2026
-				</div>
-			</AbsoluteFill>
-		);
-	}
-
+	const {style, text} = cases[frame];
 	return (
 		<AbsoluteFill
 			style={{
@@ -49,30 +54,11 @@ const Caption = () => {
 						position: 'relative',
 						color: 'white',
 						font: 'bold 48px/55px Arial',
-						left: frame === 4 ? 0.25 : 0,
-						textRendering: frame === 6 ? 'geometricPrecision' : 'auto',
-						scale: frame === 4 ? '2' : 'none',
-						transform: [
-							'scale(1.25)',
-							'rotate(-5deg)',
-							'translateX(0.5px)',
-							'rotate(-5deg)',
-							'scale(0.5)',
-							'none',
-							'none',
-						][frame],
-						width: frame === 0 ? 377.5 : undefined,
-						paddingLeft: frame === 0 ? 3 : 0,
 						textAlign: 'center',
+						...style,
 					}}
 				>
-					{frame === 5 ? (
-						<span style={{paddingLeft: 14.25}}>New York City</span>
-					) : frame === 1 || frame === 4 ? (
-						'Remotion'
-					) : (
-						'New York City'
-					)}
+					{text}
 				</div>
 			</div>
 		</AbsoluteFill>
@@ -85,5 +71,5 @@ export const transformedCaption = {
 	width: 500,
 	height: 180,
 	fps: 30,
-	durationInFrames: 8,
+	durationInFrames: cases.length,
 } as const;
