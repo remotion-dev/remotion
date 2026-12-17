@@ -523,7 +523,6 @@ export const TimelineEffectPropItem: React.FC<{
 		[field.fieldSchema, field.key, propStatus],
 	);
 
-	// The item is also enabled for the default, although `onReset()` does nothing.
 	const canShowReset =
 		previewServerState.type === 'connected' &&
 		(reset.canReset || reset.reason === 'already-default');

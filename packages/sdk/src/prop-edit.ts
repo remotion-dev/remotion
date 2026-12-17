@@ -88,7 +88,6 @@ export const getEditorPropEdit = ({
 		};
 	}
 
-	// Typed text stays in the source, also if it equals the default.
 	const keepsDefault = field.type === 'string' || field.type === 'text-content';
 	return {
 		update: getUpdate({
@@ -128,7 +127,6 @@ export const getEditorPropReset = ({
 	}
 
 	if (field.default === undefined) {
-		// Without a value, `premountFor` inherits the default of the preview.
 		if (key !== 'premountFor') {
 			return {canReset: false, reason: 'no-default'};
 		}

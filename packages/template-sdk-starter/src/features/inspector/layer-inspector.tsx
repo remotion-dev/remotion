@@ -217,8 +217,7 @@ const PropEditor: React.FC<{
         onUpdate(
           reset.updates.map((update) => ({
             ...update,
-            // Removes a prop whose default is `null` instead of writing `null`.
-            value: update.value ?? undefined,
+            value: update.value === null ? undefined : update.value,
           })),
         )
       }

@@ -749,7 +749,6 @@ export const TimelineSequencePropItem: React.FC<{
 		[schema, field.fieldSchema, field.key, propStatus],
 	);
 
-	// The item is also enabled in two cases in which `onReset()` does nothing.
 	const canShowReset =
 		previewServerState.type === 'connected' &&
 		(reset.canReset ||
