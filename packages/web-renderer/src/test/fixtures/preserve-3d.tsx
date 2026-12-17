@@ -697,8 +697,15 @@ export const clippedWalls = [29.969, 29.968, 30].flatMap((depth) =>
 	})),
 );
 
-export const parallelFloors = [false, true].map((reverse) => ({
-	id: reverse ? 'parallel-floors-far-first' : 'parallel-floors-near-first',
+export const parallelFloors = [
+	{id: 'near-first'},
+	{id: 'far-first', reverse: true},
+	{id: 'shared-paint', ceiling: '#ff0033'},
+	{id: 'shared-paint-reversed', ceiling: '#dddd22', reverse: true},
+	{id: 'close-edges', farZ: -160},
+	{id: 'overlap', ceiling: '#ff0033', farZ: -140},
+].map(({id, reverse, ceiling = '#2244dd', farZ = -170}) => ({
+	id: 'parallel-floors-' + id,
 	width: 960,
 	height: 540,
 	fps: 30,
@@ -727,11 +734,11 @@ export const parallelFloors = [false, true].map((reverse) => ({
 								height: 180,
 								backgroundColor:
 									face === 'ceiling'
-										? '#2244dd'
+										? ceiling
 										: face === 'far'
 											? '#ff0033'
 											: '#dddd22',
-								transform: `translateZ(${face === 'far' ? -170 : 30}px) rotateX(${face === 'ceiling' ? -90 : 90}deg) translateZ(-200px)`,
+								transform: `translateZ(${face === 'far' ? farZ : 30}px) rotateX(${face === 'ceiling' ? -90 : 90}deg) translateZ(-200px)`,
 							}}
 						/>
 					),

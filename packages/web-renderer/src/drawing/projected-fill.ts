@@ -1,3 +1,5 @@
+import {transformDOMRect} from './transform-rect-with-matrix';
+
 // Project a solid quad with an antialiasing ramp one device pixel wide.
 // The coverage calculation follows Skia Graphite's per-edge quad model.
 // Only the nearest edge contributes at a corner. Interpolate all four
@@ -224,6 +226,39 @@ const shouldMultisample = (
 	return extraBytes <= 192 * 1024 * 1024;
 };
 
+// For disjoint rows, submitting faces that share the clipped strip's
+// paint first matches Chrome's multisample coverage at the far corners.
+// Preserve depth order whenever coverage can overlap, including the 1px
+// antialiasing ramp on each side. Keep the strip in its own draw.
+const orderHorizontalPanels = (panels: PanelInput[]) => {
+	if (panels.length < 3 || !panels[0].sampleThinStrip) return panels;
+	const [strip, ...faces] = panels;
+	if (faces.some((face) => face.sampleThinStrip)) return panels;
+
+	const rows = faces
+		.map(({matrix, dimensions, color}) => ({
+			bounds: transformDOMRect({matrix, rect: dimensions}),
+			color,
+		}))
+		.sort((a, b) => a.bounds.top - b.bounds.top);
+	// A wide row can contain shorter rows of the same color.
+	let {bottom} = rows[0].bounds;
+	for (let i = 1; i < rows.length; i++) {
+		const {bounds, color} = rows[i];
+		if (color !== rows[i - 1].color && !(bounds.top - bottom > 2)) {
+			return null;
+		}
+
+		bottom = Math.max(bottom, bounds.bottom);
+	}
+
+	return [
+		strip,
+		...faces.filter((face) => face.color === strip.color),
+		...faces.filter((face) => face.color !== strip.color),
+	];
+};
+
 const createRenderer = async (signal: AbortSignal, multi: boolean) => {
 	const adapter = await navigator.gpu?.requestAdapter();
 	if (!adapter || signal.aborted) return null;
@@ -348,11 +383,18 @@ const createRenderer = async (signal: AbortSignal, multi: boolean) => {
 
 			pass.setPipeline(pipeline);
 			pass.setIndexBuffer(indices, 'uint16');
+			// Consecutive floor or ceiling panels share edge coverage when
+			// drawn as instances. Keep separate draws for mixed wall axes.
+			const horizontal = panels.every(
+				({matrix}) => matrix.m14 === 0 && matrix.b === 0 && matrix.m24 !== 0,
+			);
+			const instances = horizontal ? orderHorizontalPanels(panels) : null;
+			const ordered = instances ?? panels;
 			const values = new Float32Array(panels.length * panelFloats);
 			for (const [
 				index,
 				{matrix: m, dimensions: bounds, sampleThinStrip, rgb},
-			] of panels.entries()) {
+			] of ordered.entries()) {
 				values.set(
 					[
 						m.a,
@@ -388,17 +430,12 @@ const createRenderer = async (signal: AbortSignal, multi: boolean) => {
 						})
 					: group,
 			);
-			// Consecutive floor or ceiling panels share edge coverage when
-			// drawn as instances. Keep separate draws for mixed wall axes.
-			const horizontal = panels.every(
-				({matrix}) => matrix.m14 === 0 && matrix.b === 0 && matrix.m24 !== 0,
-			);
 			for (let first = 0; first < panels.length; ) {
 				let end = first + 1;
-				if (horizontal) {
+				if (instances) {
 					while (
 						end < panels.length &&
-						panels[end].sampleThinStrip === panels[first].sampleThinStrip
+						ordered[end].sampleThinStrip === ordered[first].sampleThinStrip
 					)
 						end++;
 				}
