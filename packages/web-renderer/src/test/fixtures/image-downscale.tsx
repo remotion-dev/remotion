@@ -16,6 +16,21 @@ export const makeImage = () => {
 	return canvas.toDataURL();
 };
 
+const fractional = {left: 16.375, top: 16.625, width: 159.75, height: 119.75};
+const cases = [
+	{width: 128, height: 80},
+	{},
+	{objectFit: 'contain'},
+	{objectFit: 'cover'},
+	{objectFit: 'cover', height: 80, objectPosition: '0% 0%'},
+	{objectFit: 'cover', width: 137, height: 117, objectPosition: '100% 100%'},
+	{objectFit: 'cover', objectPosition: '20.339% 50%'},
+	{...fractional, objectFit: 'fill'},
+	{...fractional, objectFit: 'contain'},
+	{...fractional, objectFit: 'none'},
+	{...fractional, objectFit: 'scale-down'},
+] as const;
+
 const ImageDownscale = () => {
 	const frame = useCurrentFrame();
 	const src = useMemo(makeImage, []);
@@ -27,17 +42,9 @@ const ImageDownscale = () => {
 					position: 'absolute',
 					left: 16,
 					top: 16,
-					width: frame === 0 ? 128 : frame === 5 ? 137 : 160,
-					height: frame === 0 || frame === 4 ? 80 : frame === 5 ? 117 : 120,
-					objectFit: frame >= 3 ? 'cover' : frame === 2 ? 'contain' : 'fill',
-					objectPosition:
-						frame === 6
-							? '20.339% 50%'
-							: frame === 4
-								? '0% 0%'
-								: frame === 5
-									? '100% 100%'
-									: '50% 50%',
+					width: 160,
+					height: 120,
+					...cases[frame],
 				}}
 			/>
 		</AbsoluteFill>
@@ -50,5 +57,5 @@ export const imageDownscale = {
 	width: 192,
 	height: 152,
 	fps: 30,
-	durationInFrames: 7,
+	durationInFrames: cases.length,
 } as const;

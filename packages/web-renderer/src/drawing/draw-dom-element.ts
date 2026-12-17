@@ -383,9 +383,8 @@ const drawReplacedElement = async ({
 		(/^data:image\/svg\+xml[\t\n\f\r ]*[;,]/i.test(drawable.currentSrc) ||
 			(drawable.currentSrc !== '' &&
 				new URL(drawable.currentSrc).pathname.toLowerCase().endsWith('.svg')));
-	const croppedImage =
+	const snapImage =
 		drawable instanceof HTMLImageElement &&
-		objectFit === 'cover' &&
 		!svgImage &&
 		computedStyle.imageRendering === 'auto' &&
 		dimensions.width < intrinsicSize.width &&
@@ -397,12 +396,14 @@ const drawReplacedElement = async ({
 			drawable.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) &&
 		!hasTranslatedBounds(drawable);
+	const croppedImage =
+		snapImage && (objectFit === 'cover' || objectFit === 'none');
 	const result = calculateObjectFit({
-		quantizePosition: croppedImage,
+		quantizePosition: snapImage,
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
 		snapOrigin:
-			(chromiumCanvas && needsSnapOrigin) || croppedImage
+			(chromiumCanvas && needsSnapOrigin) || snapImage
 				? drawable.getBoundingClientRect()
 				: null,
 		containerSize: {
