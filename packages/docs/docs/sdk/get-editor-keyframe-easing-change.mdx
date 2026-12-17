@@ -92,7 +92,7 @@ The new `EditorKeyframeEasing`: `{type: 'linear'}`, `{type: 'step1'}` for a hold
 
 ## Return value
 
-A `EditorKeyframeChange` whose `operation` is `{type: 'easing', segmentIndex, easing}`, or `null` when the prop is not keyframed, its easing cannot be edited or the segment does not exist. Persist it with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes) like the changes of [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle#change).
+A `EditorKeyframeChange` whose `operation` is `{type: 'easing', segmentIndex, easing}`, or `null` when the prop is not keyframed, its easing cannot be edited or the segment does not exist. Persist it with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes), or with [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes) if `effectIndex` is not `null`, like the changes of [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle#change).
 
 To show the easing on the canvas before the source is updated, for example while a bezier handle is being dragged, pass the change to [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value).
 
@@ -110,3 +110,4 @@ To show the easing on the canvas before the source is updated, for example while
 - [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value)
 - [`getEditorKeyframeSettingsChange()`](/docs/sdk/get-editor-keyframe-settings-change)
 - [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)
+- [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes)

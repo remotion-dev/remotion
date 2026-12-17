@@ -65,12 +65,13 @@ export const setKeyframeOpacity = async (value: number) => {
   }
 
   try {
-    const {absolutePath, nodePath} = change.nodePathInfo.sequenceSubscriptionKey;
+    const {absolutePath, nodePath, videoConfigValues} = change.nodePathInfo.sequenceSubscriptionKey;
     const result = updateNodeKeyframes({
       project,
       node: {filePath: absolutePath, nodePath},
       updates: [{key: change.key, operation: change.operation}],
       schema: change.schema,
+      videoConfig: videoConfigValues ?? undefined,
     });
     await applyProjectAndWaitForPreview(applyCodemodChanges(project, result.changes));
   } finally {
@@ -80,6 +81,8 @@ export const setKeyframeOpacity = async (value: number) => {
 ```
 
 `selectedKeyframe` comes from [`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes). Your editor implements `applyProjectAndWaitForPreview()` to apply the updated files and wait until the composition renders them. Keep the optimistic value until then; clear it if persistence fails.
+
+`videoConfig` lets the codemod find a keyframe that is written as an expression, such as `fps * 2`.
 
 ## Parameters
 
