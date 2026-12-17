@@ -3,6 +3,8 @@
 import {
   getEditorKeyframeSourceFrame,
   getEditorKeyframeToggle,
+  getEditorPropEdit,
+  getEditorPropReset,
   getEditorPropStatuses,
   getEditorPropValueAtFrame,
   parseEditorRotation,
@@ -175,6 +177,7 @@ const PropEditor: React.FC<{
   onPreview,
   onCancelPreview,
 }) => {
+  const { actions } = useEditor();
   const label = getFieldLabel(fieldKey, field);
 
   if (status?.status === "computed") {
@@ -198,6 +201,34 @@ const PropEditor: React.FC<{
       />
     );
 
+  const reset = getEditorPropReset({
+    schema,
+    field,
+    key: fieldKey,
+    propStatus: status ?? null,
+  });
+  const resetButton = reset.canReset ? (
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      aria-label={`Reset ${label}`}
+      title="Reset to default"
+      onClick={() =>
+        onUpdate(
+          reset.updates.map((update) => ({
+            ...update,
+            // Removes a prop whose default is `null` instead of writing `null`.
+            value: update.value ?? undefined,
+          })),
+        )
+      }
+    >
+      <RotateCcwIcon />
+    </Button>
+  ) : (
+    <span className="size-6 shrink-0" />
+  );
+
   if (status?.status === "keyframed") {
     return (
       <KeyframedPropEditor
@@ -206,6 +237,12 @@ const PropEditor: React.FC<{
         fieldKey={fieldKey}
         field={field}
         status={status}
+        badge={
+          <>
+            <StatusBadge status="keyframed" />
+            {resetButton}
+          </>
+        }
         keyframe={keyframe}
         onPreview={onPreview}
         onCancelPreview={onCancelPreview}
@@ -213,34 +250,38 @@ const PropEditor: React.FC<{
     );
   }
 
-  const codeValue = status?.status === "static" ? status.codeValue : undefined;
-  const schemaDefault = "default" in field ? field.default : undefined;
-  const defaultValue = schemaDefault === undefined ? null : schemaDefault;
-  const reset =
-    codeValue === undefined ? (
-      <span className="size-6 shrink-0" />
-    ) : (
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        aria-label={`Reset ${label}`}
-        title="Reset to default"
-        onClick={() =>
-          onUpdate([{ key: fieldKey, value: undefined, defaultValue: null }])
-        }
-      >
-        <RotateCcwIcon />
-      </Button>
-    );
+  const commit = (value: unknown) => {
+    if (status === undefined) {
+      onCancelPreview();
+      actions.notifyError(
+        new Error(
+          `The source code of ${getLayerLabel(layer)} could not be read. Try again when the preview is ready.`,
+        ),
+      );
+      return;
+    }
+
+    const { update, unchanged } = getEditorPropEdit({
+      field,
+      key: fieldKey,
+      propStatus: status,
+      value,
+    });
+    if (unchanged) {
+      onCancelPreview();
+    } else {
+      onUpdate([update]);
+    }
+  };
 
   return (
     <PropFieldEditor
       fieldKey={fieldKey}
       field={field}
-      codeValue={codeValue}
-      badge={reset}
+      codeValue={status?.codeValue}
+      badge={resetButton}
       keyframe={keyframe}
-      onCommit={(value) => onUpdate([{ key: fieldKey, value, defaultValue }])}
+      onCommit={commit}
       onPreview={onPreview}
       onCancelPreview={onCancelPreview}
     />
@@ -253,6 +294,7 @@ const KeyframedPropEditor: React.FC<{
   readonly fieldKey: string;
   readonly field: VisibleField["field"];
   readonly status: Extract<PropStatus, { status: "keyframed" }>;
+  readonly badge: React.ReactNode;
   readonly keyframe: React.ReactNode;
   readonly onPreview: (values: Record<string, unknown>) => void;
   readonly onCancelPreview: () => void;
@@ -262,6 +304,7 @@ const KeyframedPropEditor: React.FC<{
   fieldKey,
   field,
   status,
+  badge,
   keyframe,
   onPreview,
   onCancelPreview,
@@ -283,7 +326,7 @@ const KeyframedPropEditor: React.FC<{
         <div className="text-muted-foreground-dim flex h-7 flex-1 items-center truncate text-[11px]">
           Outside layer
         </div>
-        <StatusBadge status="keyframed" />
+        {badge}
       </FieldRow>
     );
   }
@@ -319,7 +362,7 @@ const KeyframedPropEditor: React.FC<{
       fieldKey={fieldKey}
       codeValue={value ?? undefined}
       field={field}
-      badge={<StatusBadge status="keyframed" />}
+      badge={badge}
       keyframe={keyframe}
       onCommit={(next) => void commit(next)}
       onPreview={onPreview}
