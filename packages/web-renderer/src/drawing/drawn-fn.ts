@@ -4,6 +4,7 @@ export type DrawFn = ({
 	dimensions,
 }: {
 	dimensions: DOMRect;
+	backdrop: {left: number; top: number} | null;
 	computedStyle: CSSStyleDeclaration;
 	contextToDraw: OffscreenCanvasRenderingContext2D;
 }) => Promise<void> | void;

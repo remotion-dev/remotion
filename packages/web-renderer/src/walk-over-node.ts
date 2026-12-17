@@ -9,6 +9,7 @@ import {
 	hasUnderlineGaps,
 } from './drawing/text/draw-text-with-svg';
 import {handleTextNode} from './drawing/text/handle-text-node';
+import {setTransform} from './drawing/transform';
 import type {InternalState} from './internal-state';
 
 // Measuring and painting one word at a time loses the browser's fractional
@@ -96,13 +97,36 @@ export const walkOverNode = async ({
 			!node.hasChildNodes() ||
 			onlyBackgroundClipText
 		) {
-			return processNode({...options, drawContent: null});
+			return processNode({
+				textMeasurement: null,
+				...options,
+				drawContent: null,
+			});
 		}
 
 		let paintedText = false;
 		const result = await processNode({
+			textMeasurement: null,
 			...options,
 			drawContent: async (args) => {
+				if (paintedText) return;
+				if (args.backdrop) {
+					if (
+						getComputedStyle(node, '::before').content !== 'none' ||
+						getComputedStyle(node, '::after').content !== 'none'
+					)
+						return;
+					paintedText = await drawTextWithSvg({
+						block: node,
+						precedingFloats,
+						rootElement,
+						parentRect: node.getBoundingClientRect(),
+						contextToDraw: args.contextToDraw,
+						overflow: {...args.backdrop, context},
+					});
+					return;
+				}
+
 				if (
 					args.computedStyle.backgroundClip !== 'text' &&
 					!node.matches('canvas,video,audio,iframe,object,select,textarea') &&
@@ -117,12 +141,23 @@ export const walkOverNode = async ({
 						isWrappedText(node, args.computedStyle) ||
 						hasUnderlineGaps(node, args.computedStyle))
 				) {
+					const transform =
+						args.computedStyle.writingMode === 'horizontal-tb'
+							? args.getTextMatrix()
+							: null;
+					const previous = transform ? context.getTransform() : null;
+					using _restore = previous
+						? {[Symbol.dispose]: () => context.setTransform(previous)}
+						: null;
+					if (transform)
+						setTransform({ctx: context, transform, parentRect, scale});
 					paintedText = await drawTextWithSvg({
 						block: node,
 						precedingFloats,
 						rootElement,
 						parentRect,
 						contextToDraw: args.contextToDraw,
+						overflow: null,
 					});
 				}
 			},

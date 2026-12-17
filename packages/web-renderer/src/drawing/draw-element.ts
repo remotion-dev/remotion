@@ -53,7 +53,8 @@ export const drawElement = async ({
 			shadowBox();
 		}
 
-		return {cleanupAfterChildren: null};
+		// Continue through the transform and overflow clip for text and children.
+		if (!element.hasChildNodes()) return {cleanupAfterChildren: null};
 	}
 
 	let blurred = false;
@@ -80,6 +81,29 @@ export const drawElement = async ({
 		context.globalCompositeOperation === 'source-over'
 	) {
 		blurred = await drawBackdropBlur({
+			paintCaption:
+				drawContent &&
+				scale === 1 &&
+				element instanceof HTMLDivElement &&
+				computedStyle.overflow === 'visible' &&
+				computedStyle.display === 'block' &&
+				computedStyle.writingMode === 'horizontal-tb' &&
+				element.firstChild instanceof Text &&
+				element.firstChild === element.lastChild
+					? {
+							element,
+							draw: (ctx) =>
+								drawContent({
+									computedStyle,
+									dimensions: rect,
+									contextToDraw: ctx,
+									backdrop: {
+										left: rect.x + totalMatrix.e,
+										top: rect.y + totalMatrix.f,
+									},
+								}),
+						}
+					: null,
 			radius,
 			tint: computedStyle.backgroundColor,
 			context,
@@ -91,6 +115,7 @@ export const drawElement = async ({
 			height: rect.height * scale,
 			scale,
 		});
+		if (!blurred) internalState.onBackdropBlurFailure?.();
 	}
 
 	const {backgroundImage, backgroundColor, backgroundClip} = computedStyle;
@@ -146,8 +171,11 @@ export const drawElement = async ({
 	});
 
 	const paintedRoundedFill =
+		!shadowBox &&
 		!hidden &&
 		computedStyle.borderRadius !== '0px' &&
+		// Measurement spans draw glyphs in the box pass that this replaces.
+		(!element.hasChildNodes() || drawContent !== null) &&
 		(await drawRoundedFill({
 			ctx: context,
 			element,
@@ -155,7 +183,7 @@ export const drawElement = async ({
 			rect,
 			corners: borderRadius,
 		}));
-	if (!hidden && !paintedRoundedFill) {
+	if (!hidden && !paintedRoundedFill && !shadowBox) {
 		// Draw box shadow before border radius clip and background
 		drawBorderRadius({
 			ctx: context,
@@ -211,7 +239,12 @@ export const drawElement = async ({
 			});
 		}
 
-		await draw({dimensions: rect, computedStyle, contextToDraw: context});
+		await draw({
+			dimensions: rect,
+			computedStyle,
+			contextToDraw: context,
+			backdrop: null,
+		});
 
 		finishBorderRadius();
 
@@ -240,7 +273,12 @@ export const drawElement = async ({
 			computedStyle,
 			backgroundClip,
 		});
-		await draw({dimensions: rect, computedStyle, contextToDraw: context});
+		await draw({
+			dimensions: rect,
+			computedStyle,
+			contextToDraw: context,
+			backdrop: null,
+		});
 		finishRadius();
 	}
 
@@ -261,6 +299,7 @@ export const drawElement = async ({
 			dimensions: rect,
 			computedStyle,
 			contextToDraw: context,
+			backdrop: null,
 		});
 	}
 
