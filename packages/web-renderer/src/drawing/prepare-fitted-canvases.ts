@@ -22,12 +22,11 @@ const preserveGeneratedOverlays = (
 		const parent: Element = node.parentElement;
 		for (const pseudoElement of ['::before', '::after']) {
 			const style = getComputedStyle(parent, pseudoElement);
-			if (
-				style.content === 'none' ||
-				style.display === 'none' ||
-				style.position === 'static'
-			)
-				continue;
+			if (style.content === 'none' || style.display === 'none') continue;
+			// A static pseudo-element can stack above in-flow content through
+			// transforms or opacity, yet ignore the z-index animation below.
+			if (style.position === 'static')
+				throw new Error('Cannot preserve a static generated canvas overlay');
 			const level = style.zIndex === 'auto' ? 0 : Number(style.zIndex);
 			if (level < 0) continue;
 			if (level === 0 && pseudoElement === '::before') {

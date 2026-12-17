@@ -1261,6 +1261,29 @@ test.for(overlayCases)(
 	},
 );
 
+test('declines native placement when a static pseudo-element overlaps the canvas', (t) => {
+	const rules = document.createElement('style');
+	rules.textContent =
+		'.static-overlay::before { content:""; display:block; width:80px; height:30px; transform:translateY(20px); background:red }';
+	const root = document.createElement('div');
+	root.className = 'static-overlay';
+	root.style.cssText = 'position:absolute;inset:0;padding:17px';
+	const canvas = document.createElement('canvas');
+	canvas.style.display = 'block';
+	root.append(canvas);
+	document.head.append(rules);
+	document.body.append(root);
+	t.onTestFinished(() => {
+		rules.remove();
+		root.remove();
+	});
+	expect(() => {
+		using _capture = prepareFittedCanvases(root, 1, 'all');
+	}).toThrow('Cannot preserve a static generated canvas overlay');
+	expect(root.getAnimations({subtree: true})).toHaveLength(0);
+	expect(getComputedStyle(canvas).translate).toBe('none');
+});
+
 test('corrects a fill canvas without matching inline style selectors or replacing its bitmap', (t) => {
 	const root = document.createElement('div');
 	root.style.cssText = 'position:absolute;inset:0';
