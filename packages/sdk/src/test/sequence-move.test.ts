@@ -460,12 +460,33 @@ test('moves all keyframes of a layer by the same delta', () => {
 });
 
 test.each([
-	{name: 'with a row in the timeline', hidden: false, passNodePaths: true},
-	{name: 'without the map of node paths', hidden: false, passNodePaths: false},
-	{name: 'without a row in the timeline', hidden: true, passNodePaths: true},
+	{
+		name: 'with a row in the timeline',
+		hidden: false,
+		passNodePaths: true,
+		outerClockAdjustment: -20,
+	},
+	{
+		name: 'in a parent that starts at frame 0',
+		hidden: false,
+		passNodePaths: true,
+		outerClockAdjustment: 0,
+	},
+	{
+		name: 'without the map of node paths',
+		hidden: false,
+		passNodePaths: false,
+		outerClockAdjustment: -20,
+	},
+	{
+		name: 'without a row in the timeline',
+		hidden: true,
+		passNodePaths: true,
+		outerClockAdjustment: -20,
+	},
 ])(
 	'moves only keyframes of nested layers that use an outer clock: $name',
-	({hidden, passNodePaths}) => {
+	({hidden, passNodePaths, outerClockAdjustment}) => {
 		const parent = makeNodePathInfo(['body', 0], []);
 		const outerClock = makeNodePathInfo(['body', 0, 'children', 0], []);
 		const innerClock = makeNodePathInfo(['body', 1], []);
@@ -475,7 +496,7 @@ test.each([
 			{frame: 100, value: '#f43b00'},
 		];
 		for (const [{sequenceSubscriptionKey}, adjustment] of [
-			[outerClock, -20],
+			[outerClock, outerClockAdjustment],
 			[innerClock, null],
 		] as const) {
 			propStatuses[
@@ -548,7 +569,10 @@ test.each([
 			value: {
 				type: 'keyframed',
 				status: makeKeyframes(
-					keyframes.map(({frame, value}) => ({frame: frame - 20, value})),
+					keyframes.map(({frame, value}) => ({
+						frame: frame + outerClockAdjustment,
+						value,
+					})),
 				),
 			},
 		});
