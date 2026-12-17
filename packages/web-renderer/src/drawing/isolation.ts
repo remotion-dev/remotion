@@ -90,6 +90,17 @@ const hasStackingAnimation = (element: Element, style: CSSStyleDeclaration) => {
 	});
 };
 
+// A boxless wrapper never participates as a flex or grid item.
+export const getStackLevel = (element: Element, style: CSSStyleDeclaration) => {
+	if (style.zIndex === 'auto' || style.display === 'contents') return 0;
+	if (
+		style.position === 'static' &&
+		!isFlexOrGridContainer(element.parentElement)
+	)
+		return 0;
+	return Number(style.zIndex);
+};
+
 // https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_positioned_layout/Stacking_context#features_creating_stacking_contexts
 // Every stacking context is an isolated group for mix-blend-mode.
 export const createsStackingContext = (element: Element) => {
@@ -179,12 +190,8 @@ export const getElementsNeedingIsolation = ({
 		// A negative descendant can precede its wrapper's background. A
 		// positive one can follow its wrapper's later siblings. In either
 		// case, the direct children can already look sorted.
-		const level = Number(style.zIndex);
-		if (
-			level &&
-			(style.position !== 'static' ||
-				isFlexOrGridContainer(element.parentElement))
-		) {
+		const level = getStackLevel(element, style);
+		if (level) {
 			let group = element.parentElement;
 			while (group) {
 				const boundary = group === rootElement || createsStackingContext(group);

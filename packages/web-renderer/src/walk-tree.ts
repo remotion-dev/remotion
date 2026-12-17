@@ -6,6 +6,7 @@ import type {GroupFace} from './drawing/draw-perspective-fill';
 import {isColorTransparent} from './drawing/get-background-fill';
 import {supportsProjectedGroups} from './drawing/has-hard-image-edges';
 import {
+	getStackLevel,
 	isFlexOrGridContainer,
 	createsStackingContext,
 	preserves3d,
@@ -208,15 +209,10 @@ export const createPaintOrderTraversal = ({
 			for (const node of wrapper.querySelectorAll('*')) {
 				if (!(node instanceof HTMLElement)) return null;
 				const layout = getComputedStyle(node);
+				if (layout.display === 'contents') continue;
 				if (layout.float !== 'none') return null;
 				if (movesWithZeroLayers) {
-					if (
-						layout.zIndex !== 'auto' &&
-						layout.zIndex !== '0' &&
-						(layout.position !== 'static' ||
-							isFlexOrGridContainer(node.parentElement))
-					)
-						interleave = true;
+					if (getStackLevel(node, layout)) interleave = true;
 				} else if (layout.position !== 'static' || createsStackingContext(node))
 					interleave = true;
 			}
@@ -268,11 +264,7 @@ export const createPaintOrderTraversal = ({
 					const ordinary =
 						paint.position === 'static' && !createsStackingContext(child);
 					if (!ordinary) {
-						const level =
-							paint.zIndex === 'auto' ||
-							(paint.position === 'static' && !isFlexOrGridContainer(node))
-								? 0
-								: Number(paint.zIndex);
+						const level = getStackLevel(child, paint);
 						if (outsideContext && level < 0) return false;
 						levels.set(child, {level, order, inFlow: false});
 					}

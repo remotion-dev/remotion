@@ -623,7 +623,7 @@ const PositiveLayers: React.FC = () => {
 		);
 	}
 
-	if (frame === 21) {
+	if (frame >= 21) {
 		return (
 			<AbsoluteFill style={{isolation: 'isolate', backgroundColor: 'white'}}>
 				<div
@@ -643,11 +643,13 @@ const PositiveLayers: React.FC = () => {
 						width: 190,
 						height: 120,
 						background: 'linear-gradient(blue, blue)',
+						display: frame === 21 ? 'block' : frame === 22 ? 'flex' : 'grid',
 					}}
 				>
 					<div
 						style={{
 							zIndex: 1,
+							display: frame === 21 ? 'block' : 'contents',
 							width: 90,
 							height: 100,
 							backgroundColor: 'orange',
@@ -821,5 +823,5 @@ export const positiveLayers = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 22,
+	durationInFrames: 24,
 } as const;
