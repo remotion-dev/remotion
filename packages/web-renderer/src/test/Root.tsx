@@ -174,6 +174,7 @@ import {objectFit} from './fixtures/object-fit';
 import {
 	objectPosition,
 	objectPositionMath,
+	offsetCanvas,
 	portraitCanvasFit,
 	reducedVideoCanvas,
 	layeredCanvasFit,
@@ -451,6 +452,7 @@ export const Root: React.FC = () => {
 			<Composition {...backgroundImageRound} />
 			<Composition {...objectPosition} />
 			<Composition {...objectPositionMath} />
+			<Composition {...offsetCanvas} />
 			<Composition {...portraitCanvasFit} />
 			<Composition {...reducedVideoCanvas} />
 			<Composition {...layeredCanvasFit} />
