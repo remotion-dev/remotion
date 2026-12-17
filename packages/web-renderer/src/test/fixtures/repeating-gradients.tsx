@@ -2,6 +2,39 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame === 4) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<style>
+					{
+						'.repeating-gradient-rings {background-image:repeating-radial-gradient(circle,rgba(255,0,0,0.5) 0 12px,transparent 12px 24px)}'
+					}
+				</style>
+				<svg width={360} height={240} className="repeating-gradient-rings" />
+			</AbsoluteFill>
+		);
+	}
+
+	if (frame === 3) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white', flexDirection: 'row'}}>
+				{[
+					'repeating-radial-gradient(circle,rgba(255,0,0,0.5) 0 12px,transparent 12px 24px)',
+					'repeating-conic-gradient(rgba(0,0,255,0.5) 0deg 30deg,transparent 30deg 60deg)',
+				].map((backgroundImage) => (
+					<svg
+						key={backgroundImage}
+						width={180}
+						height={240}
+						style={{backgroundImage}}
+					>
+						<rect x={65} y={95} width={50} height={50} fill="black" />
+					</svg>
+				))}
+			</AbsoluteFill>
+		);
+	}
+
 	return (
 		<AbsoluteFill
 			style={{
@@ -52,5 +85,5 @@ export const repeatingGradients = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 3,
+	durationInFrames: 5,
 } as const;

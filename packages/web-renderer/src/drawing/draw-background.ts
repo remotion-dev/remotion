@@ -137,6 +137,13 @@ export const drawBackground = async ({
 				positioningArea.width !== boundingRect.width ||
 				positioningArea.height !== boundingRect.height))
 	) {
+		// Visible inline SVGs retain their authored background in the
+		// serialized image. Painting it here as well doubles translucent fills.
+		if (
+			element instanceof SVGSVGElement &&
+			element.style.backgroundImage.includes('gradient(')
+		)
+			return;
 		const gradient = await getGradientImage({
 			element,
 			style: computedStyle,
