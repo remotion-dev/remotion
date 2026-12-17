@@ -171,7 +171,13 @@ export const prepareFittedCanvases = (
 				style.display === 'none'
 			)
 				continue;
-			const {box, matrix} = getLayoutBox(source, element);
+			// Position-only correction never resamples the bitmap. Reading the
+			// painted bounds is enough and avoids cancelling CSS transitions
+			// when the layout measurement temporarily resets ancestor transforms.
+			const {box, matrix} =
+				preserveBitmap && !video
+					? {box: source.getBoundingClientRect(), matrix: null}
+					: getLayoutBox(source, element);
 			const borderX =
 				parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
 			const borderY =
@@ -207,11 +213,17 @@ export const prepareFittedCanvases = (
 			const densityY = fit.destHeight ? fit.sourceHeight / fit.destHeight : 1;
 			const scaleX = Math.max(
 				outputScale,
-				Math.min(densityX, outputScale * Math.hypot(matrix.a, matrix.b)),
+				Math.min(
+					densityX,
+					outputScale * (matrix ? Math.hypot(matrix.a, matrix.b) : 1),
+				),
 			);
 			const scaleY = Math.max(
 				outputScale,
-				Math.min(densityY, outputScale * Math.hypot(matrix.c, matrix.d)),
+				Math.min(
+					densityY,
+					outputScale * (matrix ? Math.hypot(matrix.c, matrix.d) : 1),
+				),
 			);
 			const pixelWidth = Math.ceil(w * scaleX);
 			const pixelHeight = Math.ceil(h * scaleY);

@@ -1290,6 +1290,44 @@ for (const wrapped of [false, true]) {
 	});
 }
 
+for (const offset of [0, 17]) {
+	test(
+		'preserves a paused ancestor transition when measuring a fill canvas at ' +
+			offset,
+		(t) => {
+			const root = document.createElement('div');
+			root.style.cssText = 'position:absolute;inset:0';
+			const wrapper = document.createElement('div');
+			wrapper.style.cssText =
+				'opacity:0;transition:opacity 1s linear;padding:' + offset + 'px';
+			const canvas = document.createElement('canvas');
+			canvas.style.display = 'block';
+			wrapper.append(canvas);
+			root.append(wrapper);
+			document.body.append(root);
+			t.onTestFinished(() => root.remove());
+			expect(getComputedStyle(wrapper).opacity).toBe('0');
+			wrapper.style.opacity = '1';
+			const [transition] = wrapper.getAnimations();
+			transition.pause();
+			transition.currentTime = 500;
+			expect(getComputedStyle(wrapper).opacity).toBe('0.5');
+			{
+				using _capture = prepareFittedCanvases(root, 1, 'all');
+				expect(getComputedStyle(wrapper).opacity).toBe('0.5');
+				expect(getComputedStyle(canvas).translate).toBe(
+					offset ? '0px' : 'none',
+				);
+			}
+
+			expect(wrapper.getAnimations()[0]).toBe(transition);
+			expect(transition.currentTime).toBe(500);
+			expect(getComputedStyle(wrapper).opacity).toBe('0.5');
+			expect(canvas.getAnimations()).toHaveLength(0);
+		},
+	);
+}
+
 test('declines native placement when a static pseudo-element overlaps the canvas', (t) => {
 	const rules = document.createElement('style');
 	rules.textContent =
