@@ -3,11 +3,11 @@ import {HtmlInCanvas, Internals} from 'remotion';
 import {compose} from './compose';
 import {splitAtTopLevel} from './drawing/background-image-rect';
 import {is2dMatrix} from './drawing/calculate-transforms';
+import {getCapturePlan} from './drawing/capture-plan';
 import {parseBoxShadow} from './drawing/draw-box-shadow';
 import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
 import {canApplyCssTransforms} from './drawing/has-transform';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
-import {containsUrlMaskImage} from './drawing/mask-image';
 import {needsSolidFillSurface, solidFillSurfaces} from './drawing/opacity';
 import {isHiddenInComposition} from './drawing/process-node';
 import type {HtmlInCanvasContext} from './html-in-canvas';
@@ -841,6 +841,41 @@ export const createLayer = async ({
 }) => {
 	const scaledWidth = Math.ceil(cutout.width * scale);
 	const scaledHeight = Math.ceil(cutout.height * scale);
+	const drawDom = async (state: InternalState) => {
+		const canvas = new OffscreenCanvas(scaledWidth, scaledHeight);
+		const willReadFrequently =
+			!onlyBackgroundClipText && !onlyRoot && needsSolidFillSurface(element);
+		const context = canvas.getContext('2d', {
+			alpha: transparent,
+			willReadFrequently,
+		});
+		if (willReadFrequently) solidFillSurfaces.add(canvas);
+
+		if (!context) {
+			throw new Error('Could not get context');
+		}
+
+		// WebKit may retain alpha despite the context option. Initialize the opaque
+		// backdrop explicitly; intermediate layers explicitly retain alpha.
+		if (!transparent) {
+			context.fillRect(0, 0, scaledWidth, scaledHeight);
+		}
+
+		using _composition = htmlInCanvasContext?.beginDomComposition?.();
+		await compose({
+			element,
+			context,
+			logLevel,
+			parentRect: cutout,
+			internalState: state,
+			onlyBackgroundClipText,
+			scale,
+			waitForPageResponsiveness,
+			onlyRoot,
+		});
+
+		return context;
+	};
 
 	if (
 		!onlyBackgroundClipText &&
@@ -849,11 +884,11 @@ export const createLayer = async ({
 		!htmlInCanvasContext.paintTimedOut &&
 		onHtmlInCanvasLayerOutcome
 	) {
-		if (containsUrlMaskImage(element)) {
+		const plan = getCapturePlan(element, scale);
+		if (plan && !plan.retryNative) {
 			onHtmlInCanvasLayerOutcome({
 				native: false,
-				reason:
-					'URL masks are loaded by the built-in DOM composer to guarantee deterministic rendering.',
+				reason: plan.reason,
 				shouldWarn: false,
 			});
 		} else if (contains3dTransform(element)) {
@@ -881,18 +916,63 @@ export const createLayer = async ({
 				shouldWarn: false,
 			});
 		} else {
-			try {
-				const offCtx = await drawWithHtmlInCanvas({
-					scale,
-					htmlInCanvasContext,
-					element,
-					scaledWidth: cutout.width * scale,
-					scaledHeight: cutout.height * scale,
-					signal: internalState.rasterImageLoaderState.signal,
-					transparent,
-					timeoutInMilliseconds:
-						internalState.rasterImageLoaderState.timeoutInMilliseconds,
+			let fallback: OffscreenCanvasRenderingContext2D | null = null;
+			// A content security policy can block the rounded tint image. Keep
+			// the composed frame in case the native retry also fails. Scope the
+			// signal to this layer and restore the scaffold before native paint.
+			if (plan && !plan.overlay) {
+				let failed = false;
+				fallback = await drawDom({
+					...internalState,
+					onBackdropBlurFailure: () => {
+						failed = true;
+					},
 				});
+				if (!failed) {
+					onHtmlInCanvasLayerOutcome({
+						native: false,
+						reason: plan.reason,
+						shouldWarn: false,
+					});
+					return fallback;
+				}
+
+				internalState.rasterImageLoaderState.signal?.throwIfAborted();
+			}
+
+			try {
+				const capture = () =>
+					drawWithHtmlInCanvas({
+						scale,
+						htmlInCanvasContext,
+						element,
+						scaledWidth: cutout.width * scale,
+						scaledHeight: cutout.height * scale,
+						signal: internalState.rasterImageLoaderState.signal,
+						transparent,
+						timeoutInMilliseconds:
+							internalState.rasterImageLoaderState.timeoutInMilliseconds,
+					});
+				let offCtx: OffscreenCanvasRenderingContext2D | undefined;
+				if (plan?.overlay) {
+					using blur = plan.overlay();
+					if (!blur.hidden) throw new Error('Cannot isolate the blur panel');
+					const background = await capture();
+					try {
+						await blur.paint(background);
+						offCtx = background;
+					} catch (err) {
+						if (internalState.rasterImageLoaderState.signal?.aborted) throw err;
+						Internals.Log.verbose(
+							{logLevel, tag: '@remotion/web-renderer'},
+							'Backdrop blur failed, retrying native capture with the panel visible',
+							err,
+						);
+					}
+				}
+
+				// Dispose the temporary animations before retrying a failed blur.
+				offCtx ??= await capture();
 				onHtmlInCanvasLayerOutcome({native: true});
 				return offCtx;
 			} catch (err) {
@@ -912,41 +992,10 @@ export const createLayer = async ({
 					'HTML-in-canvas capture failed, falling back to software compose',
 					err,
 				);
+				if (fallback) return fallback;
 			}
 		}
 	}
 
-	const canvas = new OffscreenCanvas(scaledWidth, scaledHeight);
-	const willReadFrequently =
-		!onlyBackgroundClipText && !onlyRoot && needsSolidFillSurface(element);
-	const context = canvas.getContext('2d', {
-		alpha: transparent,
-		willReadFrequently,
-	});
-	if (willReadFrequently) solidFillSurfaces.add(canvas);
-
-	if (!context) {
-		throw new Error('Could not get context');
-	}
-
-	// WebKit may retain alpha despite the context option. Initialize the opaque
-	// backdrop explicitly; intermediate layers explicitly retain alpha.
-	if (!transparent) {
-		context.fillRect(0, 0, scaledWidth, scaledHeight);
-	}
-
-	using _composition = htmlInCanvasContext?.beginDomComposition?.();
-	await compose({
-		element,
-		context,
-		logLevel,
-		parentRect: cutout,
-		internalState,
-		onlyBackgroundClipText,
-		scale,
-		waitForPageResponsiveness,
-		onlyRoot,
-	});
-
-	return context;
+	return drawDom(internalState);
 };

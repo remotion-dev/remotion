@@ -58,12 +58,24 @@ const cornerCoverage = (
 	return 1 - fround(1 - inside);
 };
 
-const maskCorners = (
-	paint: OffscreenCanvasRenderingContext2D,
-	radius: number,
-	mask: OffscreenCanvas | null,
-	clip: CornerClip,
-) => {
+export type BackdropCaption = {
+	element: Element;
+	draw: (context: OffscreenCanvasRenderingContext2D) => Promise<void> | void;
+};
+
+const maskCorners = ({
+	paint,
+	radius,
+	mask,
+	clip,
+	foreground,
+}: {
+	paint: OffscreenCanvasRenderingContext2D;
+	radius: number;
+	mask: OffscreenCanvas | null;
+	clip: CornerClip;
+	foreground: OffscreenCanvasRenderingContext2D | null;
+}) => {
 	const {width, height} = paint.canvas;
 	const size = 2 * radius;
 
@@ -104,6 +116,34 @@ const maskCorners = (
 
 		const softwareMask = mask ? readCorners(mask).data : null;
 		const {data} = image;
+		// When overflowing content expands the layer, the analytic clip covers
+		// the first pixel beyond the right and bottom tangents. Sample the
+		// mirrored edge of the blur before masking the interior corner pixels.
+		if (
+			foreground &&
+			!clip.radial &&
+			!mask &&
+			(foreground.canvas.width > width || foreground.canvas.height > height)
+		) {
+			const coverage = cornerCoverage(-1, radius - 1, radius, clip);
+			const edge = (x: number, y: number, toX: number, toY: number) => {
+				const start = 4 * (y * size + x);
+				const pixel = foreground.createImageData(1, 1);
+				const alpha = Math.round(255 * coverage);
+				if (!alpha) return;
+				for (let c = 0; c < 3; c++)
+					pixel.data[c] =
+						(Math.round(data[start + c] * coverage) * 255) / alpha;
+				pixel.data[3] = alpha;
+				foreground.putImageData(pixel, toX, toY);
+			};
+
+			if (foreground.canvas.width > width)
+				edge(size - 1, radius, width, height - radius);
+			if (foreground.canvas.height > height)
+				edge(radius - 1, size - 1, radius - 1, height);
+		}
+
 		const {fround} = Math;
 		for (let y = 0; y < size; y++)
 			for (let x = 0; x < size; x++) {
@@ -152,6 +192,7 @@ export const drawRoundedBackdrop = async ({
 	top,
 	radius,
 	tint,
+	paintCaption,
 }: {
 	paint: OffscreenCanvasRenderingContext2D;
 	context: OffscreenCanvasRenderingContext2D;
@@ -159,12 +200,26 @@ export const drawRoundedBackdrop = async ({
 	top: number;
 	radius: number;
 	tint: string;
+	paintCaption: BackdropCaption | null;
 }) => {
 	const {width, height} = paint.canvas;
 	if (radius * 2 > Math.min(width, height)) return false;
 	const software = hasHardImageEdges();
 	const tinted = tint !== 'rgba(0, 0, 0, 0)';
-	const layer = software || tinted ? new OffscreenCanvas(width, height) : null;
+	// Clip antialiasing can extend by one device pixel when layout
+	// overflow makes the foreground larger than the panel.
+	const extraX =
+		paintCaption && !software && paintCaption.element.scrollWidth > width
+			? 1
+			: 0;
+	const extraY =
+		paintCaption && !software && paintCaption.element.scrollHeight > height
+			? 1
+			: 0;
+	const layer =
+		software || tinted || paintCaption
+			? new OffscreenCanvas(width + extraX, height + extraY)
+			: null;
 	try {
 		const ctx = layer?.getContext('2d');
 		if (layer && !ctx) return false;
@@ -178,39 +233,51 @@ export const drawRoundedBackdrop = async ({
 
 		const gradients = software ? null : await getBackdropGradients();
 		if (
-			!maskCorners(paint, radius, software ? layer : null, {
-				gradients,
-				radial: usesRadialClip(),
+			!maskCorners({
+				paint,
+				radius,
+				mask: software ? layer : null,
+				clip: {gradients, radial: usesRadialClip()},
+				foreground: ctx ?? null,
 			})
 		)
 			return false;
-		if (tinted && ctx && layer) {
-			ctx.clearRect(0, 0, width, height);
-			// Rasterize the rounded CSS color as its own layer. Drawing an SVG
-			// straight onto the blur changes rounding where both layers fade.
-			const img = new Image();
-			img.src =
-				'data:image/svg+xml,' +
-				encodeURIComponent(
-					`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" rx="${radius}" fill="${tint}"/></svg>`,
-				);
-			try {
-				await img.decode();
-			} catch {
-				return false;
-			}
+		if ((tinted || paintCaption) && ctx && layer) {
+			if (tinted) {
+				ctx.clearRect(0, 0, width, height);
+				// Rasterize the rounded CSS color as its own layer. Drawing an SVG
+				// straight onto the blur changes rounding where both layers fade.
+				const img = new Image();
+				img.src =
+					'data:image/svg+xml,' +
+					encodeURIComponent(
+						`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" rx="${radius}" fill="${tint}"/></svg>`,
+					);
+				try {
+					await img.decode();
+				} catch {
+					return false;
+				}
 
-			ctx.drawImage(img, 0, 0);
-			if (!software) paint.drawImage(layer, 0, 0);
+				ctx.drawImage(img, 0, 0);
+			} else if (software) ctx.clearRect(0, 0, width, height);
+			// Chromium composites the glyphs and translucent tint together.
+			// Painting glyphs over the finished blur rounds edge pixels twice.
+			if (paintCaption) await paintCaption.draw(ctx);
+			if (!software) {
+				ctx.globalCompositeOperation = 'destination-over';
+				ctx.drawImage(paint.canvas, 0, 0);
+			}
 		}
 
 		context.save();
 		try {
 			context.resetTransform();
-			context.drawImage(paint.canvas, left, top);
 			// Software composites the tint after the clipped blur reaches its
 			// destination. Accelerated Chromium blends both on the same layer.
-			if (software && tinted && layer) context.drawImage(layer, left, top);
+			if (software || !layer) context.drawImage(paint.canvas, left, top);
+			if (layer && (tinted || paintCaption))
+				context.drawImage(layer, left, top);
 		} finally {
 			context.restore();
 		}
