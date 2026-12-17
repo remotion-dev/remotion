@@ -104,6 +104,14 @@ The drag starts once the pointer has moved by 3 pixels on the screen. The keyfra
 
 Pressing Escape cancels the drag, and the key does not reach other handlers of your application. The drag is also cancelled if the window loses focus, the tab is hidden, or the browser takes over the pointer.
 
+If the preview is in an iframe and has the focus, the iframe receives the key and the drag continues. A press does not move the focus. Remove it from the iframe before calling the function:
+
+```ts twoslash title="Removing the focus from the preview"
+if (document.activeElement instanceof HTMLIFrameElement) {
+  document.activeElement.blur();
+}
+```
+
 ## Parameters
 
 An object with the following properties:

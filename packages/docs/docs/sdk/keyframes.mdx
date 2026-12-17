@@ -228,7 +228,7 @@ Pass the props of all layers as `keyframedProps`. The selected keyframes can the
 
 While the pointer moves, the canvas shows the moved keyframes through [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues). The source is unchanged. When the pointer is released, `onDragEnd` receives one change per moved prop. Everything that was selected stays selected: `selectedItems` contains the keyframes and easings at their new frames.
 
-`changes` is empty if nothing moved or the drag was cancelled, for example with Escape. The SDK then clears the optimistic values.
+`changes` is empty if nothing moved or the drag was cancelled, for example with Escape. The SDK then clears the optimistic values. If the preview is in an iframe, [remove the focus from it](/docs/sdk/start-timeline-keyframe-drag#what-a-press-does) when a keyframe is pressed. Otherwise, the iframe receives the Escape key.
 
 ## Step 5: Delete the selected keyframes
 
@@ -251,7 +251,7 @@ export declare const getKeyframeItem: (prop: KeyframedProp, frame: number) => Ke
 export declare const findKeyframedProp: (props: readonly KeyframedProp[], item: Pick<KeyframeItem, 'nodePathInfo' | 'frame'>) => KeyframedProp | null;
 // @filename: delete-keyframes.ts
 // ---cut---
-import {getTimelineKeyframeDeletions, type EditorController} from '@remotion/sdk';
+import {getEditorKeyframes, getTimelineKeyframeDeletions, type EditorController} from '@remotion/sdk';
 import {commitKeyframeChanges} from './commit-keyframe-changes';
 import type {KeyframedProp} from './get-keyframed-props';
 import {findKeyframedProp} from './keyframe-items';
@@ -259,7 +259,11 @@ import {findKeyframedProp} from './keyframe-items';
 export const deleteSelectedKeyframes = async (controller: EditorController, keyframedProps: readonly KeyframedProp[], playhead: number) => {
   const changes = getTimelineKeyframeDeletions({
     keyframes: controller.selection.getSnapshot().selectedItems.filter((item) => item.type === 'keyframe'),
-    getKeyframeProp: (keyframe) => findKeyframedProp(keyframedProps, keyframe),
+    getKeyframeProp: (keyframe) => {
+      const prop = findKeyframedProp(keyframedProps, keyframe);
+      const exists = prop && getEditorKeyframes(prop).some(({frame}) => frame === keyframe.frame);
+      return exists ? prop : null;
+    },
     playheadFrame: playhead,
   });
   if (changes.length === 0) {
@@ -270,6 +274,8 @@ export const deleteSelectedKeyframes = async (controller: EditorController, keyf
   await commitKeyframeChanges(changes);
 };
 ```
+
+The selection can contain keyframes that are not in the source anymore, for example after undoing a drag. `getKeyframeProp()` returns `null` for them, so that they are left out.
 
 A prop that loses all of its keyframes keeps the value that it has at the playhead.
 

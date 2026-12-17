@@ -33,7 +33,7 @@ export const deleteSelectedKeyframes = ({
   persist,
 }: {
   controller: EditorController;
-  // Your function: finds the prop that the keyframe belongs to
+  // Your function: finds the prop that the keyframe belongs to, or returns `null` if the keyframe does not exist
   getKeyframeProp: (keyframe: {nodePathInfo: SequenceNodePathInfo; frame: number}) => TimelineKeyframeProp | null;
   playhead: number;
   // Your function: writes the changes into the source code
@@ -54,7 +54,7 @@ export const deleteSelectedKeyframes = ({
 };
 ```
 
-[Editing keyframes](/docs/sdk/keyframes) shows how to write `getKeyframeProp()` and `persist()`.
+[Editing keyframes](/docs/sdk/keyframes#step-5-delete-the-selected-keyframes) shows how to write `getKeyframeProp()` and `persist()`.
 
 To delete the keyframe at the playhead with a button, use [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle).
 
@@ -70,6 +70,8 @@ The keyframes to delete, as objects with a `nodePathInfo` and the `frame` in com
 
 Returns the prop that a keyframe belongs to as a [`TimelineKeyframeProp`](/docs/sdk/start-timeline-keyframe-drag#getkeyframeprop), or `null` to leave the keyframe out. It is called with every item of [`keyframes`](#keyframes).
 
+Return `null` if the prop has no keyframe at this frame. The function does not check this, and the codemods throw an error if they are asked to remove a keyframe that does not exist. The selection can contain such a keyframe, for example after undoing a drag.
+
 ### playheadFrame
 
 The composition frame of the playhead.
@@ -84,8 +86,6 @@ An array with one `EditorKeyframeChange` for every deleted keyframe. If a loop s
 - `valueWhenLastKeyframeDeleted` is the value of the prop at the playhead. It is only written if the last keyframe of the prop is deleted. If it is `null`, the value of the last deleted keyframe is kept.
 
 Write the changes into the source code as one undo step with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes), or with [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes) if `effectIndex` is not `null`.
-
-A change is also returned if the prop has no keyframe at this frame. The codemod then throws an error.
 
 ## Compatibility
 

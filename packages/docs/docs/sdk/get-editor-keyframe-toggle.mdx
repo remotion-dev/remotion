@@ -90,7 +90,7 @@ The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-ed
 
 ### schema
 
-The interactivity schema of the element, from [`track.sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols), or of the effect. It decides whether the field can be keyframed and provides the default value of an unset prop.
+The interactivity schema of the element, from [`track.sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols), or of the effect. It decides whether the field can be keyframed and provides the default value of an unset prop. If several variants of an `enum` field contain the key, the first one is used, even if another variant is active.
 
 ### key
 
@@ -145,12 +145,19 @@ import {updateEffectKeyframes, updateNodeKeyframes, type CodemodProject} from '@
 declare const project: CodemodProject;
 // ---cut---
 export const persist = ({nodePathInfo, effectIndex, key, operation, schema}: EditorKeyframeChange) => {
-  const {absolutePath, nodePath} = nodePathInfo.sequenceSubscriptionKey;
+  const {absolutePath, nodePath, videoConfigValues} = nodePathInfo.sequenceSubscriptionKey;
   const node = {filePath: absolutePath, nodePath};
-  const updates = [{key, operation}];
-  return effectIndex === null ? updateNodeKeyframes({project, node, updates, schema}) : updateEffectKeyframes({project, effect: {...node, effectIndex}, updates, schema});
+  const edit = {
+    project,
+    updates: [{key, operation}],
+    schema,
+    videoConfig: videoConfigValues ?? undefined,
+  };
+  return effectIndex === null ? updateNodeKeyframes({...edit, node}) : updateEffectKeyframes({...edit, effect: {...node, effectIndex}});
 };
 ```
+
+`videoConfig` lets the codemod find a keyframe that is written as an expression, such as `fps * 2`.
 
 ## Compatibility
 
