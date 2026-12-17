@@ -17,6 +17,12 @@ export const makeImage = () => {
 };
 
 const fractional = {left: 16.375, top: 16.625, width: 159.75, height: 119.75};
+export const magnifiedCrops = [
+	{objectFit: 'none', objectPosition: 'left top'},
+	{objectFit: 'none', objectPosition: 'right bottom'},
+	{objectFit: 'cover', objectPosition: 'left top', width: 400, height: 320},
+] as const;
+
 const cases = [
 	{width: 128, height: 80},
 	{},
@@ -31,7 +37,13 @@ const cases = [
 	{...fractional, objectFit: 'scale-down'},
 ] as const;
 
-export const ImageDownscale = ({source}: {readonly source?: string}) => {
+export const ImageDownscale = ({
+	source,
+	magnified,
+}: {
+	readonly source?: string;
+	readonly magnified?: boolean;
+}) => {
 	const frame = useCurrentFrame();
 	const src = useMemo(() => source ?? makeImage(), [source]);
 	return (
@@ -44,7 +56,7 @@ export const ImageDownscale = ({source}: {readonly source?: string}) => {
 					top: 16,
 					width: 160,
 					height: 120,
-					...cases[frame],
+					...(magnified ? magnifiedCrops : cases)[frame],
 				}}
 			/>
 		</AbsoluteFill>

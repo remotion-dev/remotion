@@ -384,21 +384,21 @@ const drawReplacedElement = async ({
 		(/^data:image\/svg\+xml[\t\n\f\r ]*[;,]/i.test(drawable.currentSrc) ||
 			(drawable.currentSrc !== '' &&
 				new URL(drawable.currentSrc).pathname.toLowerCase().endsWith('.svg')));
-	const snapImage =
+	const chromiumImage =
 		drawable instanceof HTMLImageElement &&
 		!svgImage &&
 		computedStyle.imageRendering === 'auto' &&
-		dimensions.width < intrinsicSize.width &&
-		dimensions.height < intrinsicSize.height &&
 		contextToDraw.imageSmoothingEnabled &&
 		contextToDraw.imageSmoothingQuality === 'low' &&
-		contextToDraw.getTransform().isIdentity &&
 		/Chrome\/|Chromium\//.test(
 			drawable.ownerDocument.defaultView?.navigator.userAgent ?? '',
-		) &&
+		);
+	const snapImage =
+		chromiumImage &&
+		dimensions.width < intrinsicSize.width &&
+		dimensions.height < intrinsicSize.height &&
+		contextToDraw.getTransform().isIdentity &&
 		!hasTranslatedBounds(drawable);
-	const croppedImage =
-		snapImage && (objectFit === 'cover' || objectFit === 'none');
 	const result = calculateObjectFit({
 		quantizePosition: snapImage,
 		objectFit,
@@ -533,8 +533,15 @@ const drawReplacedElement = async ({
 	}
 
 	if (
-		croppedImage &&
-		(await drawCroppedImage(contextToDraw, drawable, result, imageCropBuffer))
+		chromiumImage &&
+		(objectFit === 'cover' || objectFit === 'none') &&
+		(await drawCroppedImage({
+			ctx: contextToDraw,
+			image: drawable,
+			fit: result,
+			buffers: imageCropBuffer,
+			snapped: snapImage,
+		}))
 	)
 		return;
 

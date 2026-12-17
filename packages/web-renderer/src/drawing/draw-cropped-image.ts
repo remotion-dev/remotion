@@ -68,12 +68,19 @@ const acquireCrop = (
 // Chromium samples a clipped CSS image differently from a whole image
 // scaled to the same size. Canvas can reuse a downsampled decode even at
 // low quality. Copy the visible texels at 1:1 before scaling the crop.
-export const drawCroppedImage = async (
-	ctx: OffscreenCanvasRenderingContext2D,
-	image: HTMLImageElement,
-	fit: ObjectFitResult,
-	buffers: ImageCropBuffer,
-) => {
+export const drawCroppedImage = async ({
+	ctx,
+	image,
+	fit,
+	buffers,
+	snapped,
+}: {
+	ctx: OffscreenCanvasRenderingContext2D;
+	image: HTMLImageElement;
+	fit: ObjectFitResult;
+	buffers: ImageCropBuffer;
+	snapped: boolean;
+}) => {
 	const {
 		sourceX,
 		sourceY,
@@ -84,8 +91,20 @@ export const drawCroppedImage = async (
 		destWidth,
 		destHeight,
 	} = fit;
+	// Bilinear filtering can bleed adjacent pixels across a magnified crop.
+	// At whole texel boundaries, isolate just the crop so the edge clamps.
+	const {a, b, c, d} = ctx.getTransform();
+	const magnified =
+		b === 0 &&
+		c === 0 &&
+		a * destWidth > sourceWidth &&
+		d * destHeight > sourceHeight &&
+		[sourceX, sourceY, sourceWidth, sourceHeight].every(Number.isInteger);
+	if (!snapped && !magnified) return false;
+
 	// Keep the source between frames when panning only changes the crop.
 	const full =
+		!magnified &&
 		(image.naturalWidth + 1) * image.naturalHeight <=
 			Math.min(maxPixels, 2 * sourceWidth * sourceHeight) &&
 		image.naturalWidth < 8192 &&

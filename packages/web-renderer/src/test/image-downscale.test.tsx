@@ -7,6 +7,7 @@ import {
 	ImageDownscale,
 	imageDownscale,
 	makeImage,
+	magnifiedCrops,
 } from './fixtures/image-downscale';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
@@ -43,6 +44,59 @@ test('matches native downscaled raster images', async (t) => {
 		expect(
 			(await compareNativePixels(reference, actual)).mismatchedPixels,
 			`image-downscale frame ${frame}`,
+		).toBe(0);
+	}
+});
+
+test('magnified crops do not sample across the visible source edges', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const composition = {
+		...imageDownscale,
+		width: 450,
+		height: 340,
+		durationInFrames: magnifiedCrops.length,
+		component: () => <ImageDownscale magnified />,
+	};
+	for (let frame = 0; frame < composition.durationInFrames; frame++) {
+		const reference = await captureNativeReference(
+			{
+				...composition,
+				width: composition.width * 2,
+				height: composition.height * 2,
+				component: () => (
+					<div
+						style={{
+							position: 'absolute',
+							width: composition.width,
+							height: composition.height,
+							transform: 'scale(2)',
+							transformOrigin: 'top left',
+						}}
+					>
+						<ImageDownscale magnified />
+					</div>
+				),
+			},
+			frame,
+			{omitBackground: false},
+		);
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame,
+				scale: 2,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+			`magnified crop frame ${frame}`,
 		).toBe(0);
 	}
 });
