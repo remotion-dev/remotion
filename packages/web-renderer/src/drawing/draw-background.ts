@@ -95,6 +95,14 @@ export const drawBackground = async ({
 	}
 
 	if (clipText) {
+		// An empty layer would composite the glyph mask itself on disposal.
+		if (
+			backgroundImage === 'none' &&
+			(!backgroundColor || isColorTransparent(backgroundColor))
+		) {
+			return;
+		}
+
 		offsetLeft = boundingRect.left;
 		offsetTop = boundingRect.top;
 		const originalBackgroundClip = element.style.backgroundClip;
