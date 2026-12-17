@@ -6,10 +6,15 @@ import {svgFontFamilyLifetimeReady} from './fixtures/svg-font-family-lifetime';
 import {svgReadbackMask} from './fixtures/svg-readback-mask';
 import {compareNativePixels} from './native-reference';
 
+// WebKit reads back the SVG itself as well as the untiled mask. Chromium
+// uses a default canvas for a single gradient but still reads back a group.
+const svgReadbacks = server.browser === 'webkit' ? 1 : 0;
+const gradientReadbacks = server.browser === 'chromium' ? 0 : 1;
+
 test('uses SVG readback through CSS mask precomposition', async () => {
 	await svgFontFamilyLifetimeReady;
 	const original = OffscreenCanvas.prototype.getContext;
-	for (const mode of ['none', 'css', 'important', 'url'] as const) {
+	for (const mode of ['none', 'css', 'important', 'layers', 'url'] as const) {
 		let readbacks = 0;
 		const spy = vi
 			.spyOn(OffscreenCanvas.prototype, 'getContext')
@@ -25,11 +30,13 @@ test('uses SVG readback through CSS mask precomposition', async () => {
 				licenseKey: 'free-license',
 				allowHtmlInCanvas: false,
 			});
-			// Gradient masks are rasterized by the browser into one readback context.
-			expect(readbacks, mode).toBe(
-				(server.browser === 'webkit' ? 1 : 0) +
-					(mode === 'css' || mode === 'important' ? 1 : 0),
-			);
+			const maskReadbacks =
+				mode === 'layers'
+					? 1
+					: mode === 'css' || mode === 'important'
+						? gradientReadbacks
+						: 0;
+			expect(readbacks, mode).toBe(svgReadbacks + maskReadbacks);
 		} finally {
 			spy.mockRestore();
 		}
@@ -56,7 +63,7 @@ test('keeps SVG readback consistent when masks change between frames', async () 
 	let frames: Awaited<ReturnType<typeof renderFramesOnWeb>>;
 	try {
 		frames = await renderFramesOnWeb({...renderOptions, frames: [0, 1, 2]});
-		expect(readbacks).toBe(server.browser === 'webkit' ? 5 : 2);
+		expect(readbacks).toBe(3 * svgReadbacks + 2 * gradientReadbacks);
 	} finally {
 		spy.mockRestore();
 	}

@@ -9,6 +9,7 @@ import {
 	hasUnderlineGaps,
 } from './drawing/text/draw-text-with-svg';
 import {handleTextNode} from './drawing/text/handle-text-node';
+import {setTransform} from './drawing/transform';
 import type {InternalState} from './internal-state';
 
 // Measuring and painting one word at a time loses the browser's fractional
@@ -96,11 +97,16 @@ export const walkOverNode = async ({
 			!node.hasChildNodes() ||
 			onlyBackgroundClipText
 		) {
-			return processNode({...options, drawContent: null});
+			return processNode({
+				textMeasurement: null,
+				...options,
+				drawContent: null,
+			});
 		}
 
 		let paintedText = false;
 		const result = await processNode({
+			textMeasurement: null,
 			...options,
 			drawContent: async (args) => {
 				if (
@@ -117,6 +123,16 @@ export const walkOverNode = async ({
 						isWrappedText(node, args.computedStyle) ||
 						hasUnderlineGaps(node, args.computedStyle))
 				) {
+					const transform =
+						args.computedStyle.writingMode === 'horizontal-tb'
+							? args.getTextMatrix()
+							: null;
+					const previous = transform ? context.getTransform() : null;
+					using _restore = previous
+						? {[Symbol.dispose]: () => context.setTransform(previous)}
+						: null;
+					if (transform)
+						setTransform({ctx: context, transform, parentRect, scale});
 					paintedText = await drawTextWithSvg({
 						block: node,
 						precedingFloats,

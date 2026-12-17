@@ -46,36 +46,28 @@ const preserveGeneratedOverlays = (
 				container = container.parentElement;
 			}
 
-			const orderDelta = /^(inline-)?(grid|flex)$/.test(
+			const flexOrGrid = /^(inline-)?(grid|flex)$/.test(
 				getComputedStyle(container).display,
-			)
+			);
+			const orderDelta = flexOrGrid
 				? (boxless ? 0 : paintOrder(style)) - paintOrder(getComputedStyle(item))
 				: 0;
 			const precedes =
 				orderDelta < 0 || (orderDelta === 0 && pseudoElement === '::before');
-			if (boxless || style.position === 'static') {
-				const transformed =
-					style.transform !== 'none' ||
-					style.translate !== 'none' ||
-					style.rotate !== 'none' ||
-					style.scale !== 'none';
-				// A later transformed block already paints at level zero above
-				// the canvas. Translating the canvas preserves that tree order.
-				if (
-					!precedes &&
-					transformed &&
-					style.display === 'block' &&
-					style.zIndex === 'auto'
-				)
-					continue;
-				if (
-					!boxless &&
-					(transformed ||
-						style.opacity !== '1' ||
-						style.filter !== 'none' ||
-						style.zIndex !== 'auto')
-				)
-					throw new Error('Cannot preserve a static generated canvas overlay');
+			const isStatic = style.position === 'static';
+			const zIndex = isStatic && !flexOrGrid ? 'auto' : style.zIndex;
+			// Static stacking contexts paint alongside positioned overlays.
+			// Falling back to DOM traversal would lose their generated content.
+			const stacks =
+				zIndex !== 'auto' ||
+				style.opacity !== '1' ||
+				style.filter !== 'none' ||
+				(style.display !== 'inline' &&
+					(style.transform !== 'none' ||
+						style.translate !== 'none' ||
+						style.rotate !== 'none' ||
+						style.scale !== 'none'));
+			if (boxless || (isStatic && !stacks)) {
 				if (!inFlow || precedes) continue;
 				// The canvas translation would cover a following in-flow label.
 				// Give it a positioned inline box without activating authored
@@ -133,7 +125,7 @@ const preserveGeneratedOverlays = (
 				continue;
 			}
 
-			const level = style.zIndex === 'auto' ? 0 : Number(style.zIndex);
+			const level = zIndex === 'auto' ? 0 : Number(zIndex);
 			if (level < 0) continue;
 			if (level === 0 && precedes) {
 				if (!inFlow) continue;
@@ -157,13 +149,19 @@ const preserveGeneratedOverlays = (
 	if (!displaced) return;
 	for (const {parent, pseudoElement, level} of overlays) {
 		const next = String(level + 1);
+		const style = getComputedStyle(parent, pseudoElement);
+		const frame: Keyframe = {zIndex: next};
+		// A static block needs positioning for z-index to apply. Keep
+		// previously inactive offsets from moving it.
+		if (style.position === 'static') {
+			frame.position = 'relative';
+			frame.inset = 'auto';
+		}
+
 		positioned.push(
-			parent.animate(
-				{zIndex: [next, next]},
-				{pseudoElement, duration: Infinity},
-			),
+			parent.animate([frame, frame], {pseudoElement, duration: Infinity}),
 		);
-		if (getComputedStyle(parent, pseudoElement).zIndex !== next)
+		if (style.position === 'static' || style.zIndex !== next)
 			throw new Error('Cannot preserve a generated canvas overlay');
 	}
 };
@@ -173,6 +171,7 @@ const preserveGeneratedOverlays = (
 const getLayoutBox = (source: HTMLCanvasElement, root: HTMLElement) => {
 	const transformStyleCache: TransformStyleCache = new WeakMap();
 	using measurement = calculateTransforms({
+		textMeasurement: null,
 		element: source,
 		rootElement: root,
 		transformStyleCache,

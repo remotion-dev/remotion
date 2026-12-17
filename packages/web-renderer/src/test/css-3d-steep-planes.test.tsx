@@ -4,7 +4,7 @@ import {page} from 'vitest/browser';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
-import {clippedWalls} from './fixtures/preserve-3d';
+import {clippedWalls, parallelFloors} from './fixtures/preserve-3d';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
 const ringColors = [
@@ -560,7 +560,12 @@ const steepPlaneAtOrigin = {
 
 // Each scene gets its own timeout and failure report on software CI runners.
 const groups = [nestedTilt, movingParent, ...clippedCards];
-const strips = [...clippedWalls, ...clippedTunnels, ...onScreenStrips];
+const strips = [
+	...clippedWalls,
+	...parallelFloors,
+	...clippedTunnels,
+	...onScreenStrips,
+];
 const cards = [
 	compoundTilt,
 	fractionalTilt,

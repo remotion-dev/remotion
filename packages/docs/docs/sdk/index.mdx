@@ -129,7 +129,7 @@ For a timeline reorder gesture, [`getEditorSequenceReorderSelection()`](/docs/sd
 
 The built-in [`getEditorSequenceNodePathInfo()`](/docs/sdk/get-editor-sequence-node-path-info) uses a source identity when available. Otherwise it falls back to a mounted sequence ID, which can change after a remount.
 
-If your editor has the source code, register the source node of each sequence with [`setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths). For projects compiled with [`@remotion/browser-bundler`](/docs/browser-bundler), [`getEditorSequenceSourceLocation()`](/docs/sdk/get-editor-sequence-source-location) returns the file and position of each sequence's JSX element, which [`getNodes()`](/docs/codemods/get-nodes) maps to a node path. Alternatively, pass a custom `resolveSequenceNodePathInfo` to `<Canvas>` and use the same resolver for layer items. Return `null` for tracks that should not be selectable.
+If your editor has the source code, register the source node of each sequence with [`setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths). For projects compiled with [`@remotion/browser-bundler`](/docs/browser-bundler), [`getEditorSequenceSourceLocation()`](/docs/sdk/get-editor-sequence-source-location) returns the file and position of each sequence's JSX element, which [`getNodes()`](/docs/codemods/get-nodes) maps to a node path. To only select layers, without moving them on the canvas, a custom `resolveSequenceNodePathInfo` passed to `<Canvas>` is enough. Use the same resolver for layer items. Return `null` for tracks that should not be selectable.
 
 [Outlines](/docs/sdk/outlines) describes which elements get an outline and how it is measured.
 
@@ -145,11 +145,13 @@ Pass [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) to `<Canvas>` to 
 
 Props animated with `interpolate()` are reported as `keyframed` by [`getNodeProps()`](/docs/codemods/get-node-props). The package converts between the frame clock of the interpolation and the composition timeline, so a timeline can show and edit those keyframes like the Remotion Studio does.
 
-[`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes) places the keyframes of a prop on the timeline. [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle) describes a keyframe button at the playhead and returns the change that adds or removes a keyframe there, while [`getEditorPropValueAtFrame()`](/docs/sdk/get-editor-prop-value-at-frame) reads the animated value for an inspector. [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag) moves keyframes with the pointer, previewing the result through `controller.optimisticValues`. Every edit is a `EditorKeyframeChange` whose `operation` you pass to [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes).
+[`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses) prepares the result of `getNodeProps()` for the keyframe functions. [`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes) places the keyframes of a prop on the timeline. [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle) describes a keyframe button at the playhead and returns the change that adds or removes a keyframe there, while [`getEditorPropValueAtFrame()`](/docs/sdk/get-editor-prop-value-at-frame) reads the animated value for an inspector. [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag) moves keyframes with the pointer, previewing the result through `controller.optimisticValues`. Every edit is a `EditorKeyframeChange` whose `operation` you pass to [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes).
 
 [`getEditorKeyframeValueChange()`](/docs/sdk/get-editor-keyframe-value-change) changes the value of a selected keyframe at its composition frame, independently of the playhead.
 
 Between two keyframes, [`getEditorKeyframeEasingSegments()`](/docs/sdk/get-editor-keyframe-easing-segments) describes the segments a timeline can draw and select, and [`getEditorKeyframeEasingChange()`](/docs/sdk/get-editor-keyframe-easing-change) sets the easing of one, with [`editorKeyframeEasingPresets`](/docs/sdk/get-editor-keyframe-easing-change#presets) for a picker. [`getEditorKeyframeSettings()`](/docs/sdk/get-editor-keyframe-settings) and [`getEditorKeyframeSettingsChange()`](/docs/sdk/get-editor-keyframe-settings-change) read and write the extrapolation, `output` mode and `posterize` of the interpolation. [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value) turns any change into an optimistic value, so the canvas shows it before the source is updated.
+
+[Editing keyframes](/docs/sdk/keyframes) connects these functions in a guide.
 
 ## APIs
 

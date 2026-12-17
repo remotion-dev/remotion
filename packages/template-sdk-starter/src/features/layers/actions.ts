@@ -1,9 +1,11 @@
 import {
   areEditorSequenceNodesJsxSiblings,
   findEditorLayers,
+  getTimelineLayerMove,
   getEditorSequenceReorderSelection,
   getEditorSequenceSplit,
   type EditorSelectionInteraction,
+  type TimelineLayerMoveResult,
   type EditorSequencePropChange,
 } from "@remotion/sdk";
 import {
@@ -11,6 +13,7 @@ import {
   createElement,
   deleteNodes as deleteNodesCodemod,
   duplicateNodes as duplicateNodesCodemod,
+  getNodeProps,
   reorderNodes as reorderNodesCodemod,
   splitSequences,
   updateNodeProps,
@@ -29,6 +32,7 @@ export const createLayerActions = (core: ActionCore) => {
     ref,
     notify,
     notifyError,
+    getProject,
     applyCodemod,
     applyPreviewedCodemod,
     resolveNode,
@@ -302,6 +306,60 @@ export const createLayerActions = (core: ActionCore) => {
     },
     commitSequencePropChanges: (changes: readonly EditorSequencePropChange[]) =>
       commitNodeChanges(core, changes, false),
+    getLayerMove: (layer: ResolvedLayer) => {
+      const { host, compositionDurationInFrames } = ref.current;
+      if (!host) {
+        return null;
+      }
+
+      const { layers, selection } = host.controller;
+      return getTimelineLayerMove({
+        layers: layers.getSnapshot(),
+        sequences: layers.getSequences(),
+        sequenceNodePaths: null,
+        draggedNodePathInfo: layer.nodePathInfo,
+        selectedItems: selection.getSnapshot().selectedItems,
+        compositionDurationInFrames,
+        getSourceStatus: ({ nodePathInfo, keys }) => {
+          const node = getNodeReference({ type: "sequence", nodePathInfo });
+          if (!node) {
+            return null;
+          }
+
+          try {
+            const { props, effects } = getNodeProps({
+              project: getProject(),
+              node: resolveNode(node),
+              keys,
+            });
+            return { props, effects, effectSchemas: null };
+          } catch {
+            return null;
+          }
+        },
+        getMediaDurationInSeconds: () => null,
+      });
+    },
+    previewLayerMove: ({ optimisticValues }: TimelineLayerMoveResult) => {
+      for (const value of optimisticValues) {
+        ref.current.host?.sourceVersions.optimisticValues.set(value);
+      }
+    },
+    cancelLayerMove: ({ optimisticValues }: TimelineLayerMoveResult) => {
+      for (const { nodePathInfo } of optimisticValues) {
+        ref.current.host?.sourceVersions.optimisticValues.clear(nodePathInfo);
+      }
+    },
+    commitLayerMove: (result: TimelineLayerMoveResult) =>
+      commitNodeChanges(
+        core,
+        [
+          ...result.propChanges,
+          ...result.keyframeChanges,
+          ...result.effectKeyframeChanges,
+        ],
+        false,
+      ),
     renameNode: (node: NodeReference, name: string) =>
       applyCodemod((project) =>
         updateNodeProps({

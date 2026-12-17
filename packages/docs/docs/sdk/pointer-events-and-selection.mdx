@@ -19,7 +19,7 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 A click selects the element under the pointer. This is the default behavior of `<Canvas>`, [`interaction="select"`](/docs/sdk/canvas#interaction).
 
 - The whole box of an element can be clicked, including its transparent pixels.
-- A click on empty space clears the selection. So does Escape while the canvas has focus.
+- A click on empty space clears the selection. So does Escape while the canvas has focus and nothing is dragged.
 - Only the primary mouse button selects.
 
 If [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) is passed, a press inside an element that is already selected does not change the selection, so that the selection [can be dragged](/docs/sdk/dragging-elements).

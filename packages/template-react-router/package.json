@@ -37,7 +37,7 @@
     "tailwind-merge": "3.0.1",
     "@tailwindcss/cli": "4.2.0",
     "@tailwindcss/vite": "4.2.0",
-    "vite": "7.3.7",
+    "vite": "7.3.8",
     "vite-tsconfig-paths": "4.3.2",
     "zod": "4.6.7"
   },

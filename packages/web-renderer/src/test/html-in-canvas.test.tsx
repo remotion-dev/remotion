@@ -1404,7 +1404,7 @@ test('restores the generated label and canvas after positioning', (t) => {
 	expect(root.getAnimations({subtree: true})).toHaveLength(0);
 });
 
-test('declines native placement when a static pseudo-element overlaps the canvas', (t) => {
+test('keeps a transformed static pseudo-element above an offset canvas', (t) => {
 	const rules = document.createElement('style');
 	rules.textContent =
 		'.static-overlay::before { content:""; display:block; width:80px; height:30px; transform:translateY(20px); background:red }';
@@ -1420,9 +1420,14 @@ test('declines native placement when a static pseudo-element overlaps the canvas
 		rules.remove();
 		root.remove();
 	});
-	expect(() => {
+	{
 		using _capture = prepareFittedCanvases(root, 1, 'all');
-	}).toThrow('Cannot preserve a static generated canvas overlay');
+		expect(getComputedStyle(canvas).translate).toBe('0px');
+		expect(getComputedStyle(root, '::before').zIndex).toBe('1');
+	}
+
+	expect(getComputedStyle(root, '::before').position).toBe('static');
+	expect(getComputedStyle(root, '::before').zIndex).toBe('auto');
 	expect(root.getAnimations({subtree: true})).toHaveLength(0);
 	expect(getComputedStyle(canvas).translate).toBe('none');
 });
