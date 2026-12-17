@@ -1,5 +1,6 @@
 import type {LogLevel} from 'remotion';
 import type {TransformStyleCache} from './drawing/calculate-transforms';
+import {drawProjectedGroup} from './drawing/draw-perspective-fill';
 import {hasHardImageEdges} from './drawing/has-hard-image-edges';
 import {getElementsNeedingIsolation} from './drawing/isolation';
 import {withScaffoldVisible} from './drawing/with-scaffold-visible';
@@ -79,11 +80,14 @@ export const compose = async ({
 		getFilterFunction,
 	);
 	const transformStyleCache: TransformStyleCache = new WeakMap();
+	const precedingFloats = new WeakMap<Element, boolean>();
 	// Read authored visibility once per frame during the isolation walk.
 	// Restore the scaffold before any asynchronous drawing. Nested layers
 	// reuse the same snapshot, including visibility inherited outside them.
+	const interleavedGroups = new WeakSet<Element>();
 	const inspect = (visibility: VisibilitySnapshot | null) =>
 		getElementsNeedingIsolation({
+			interleavedGroups,
 			rootElement: element,
 			acceptNode: getFilterFunction,
 			visibility,
@@ -120,6 +124,7 @@ export const compose = async ({
 
 	if (onlyRoot) {
 		await walkOverNode({
+			precedingFloats,
 			node: element,
 			splitAcrossPaint: false,
 			context,
@@ -137,6 +142,7 @@ export const compose = async ({
 	}
 
 	const {nextNode, skipChildren, takeEnteredPlane} = createPaintOrderTraversal({
+		interleavedGroups,
 		visibility: internalState.visibility,
 		treeWalker,
 		parentRect,
@@ -206,6 +212,7 @@ export const compose = async ({
 		}
 
 		const val = await walkOverNode({
+			precedingFloats,
 			node: treeWalker.currentNode,
 			splitAcrossPaint: Boolean(
 				plane?.paintedBackdrop && plane.clip.length > 0,
@@ -221,7 +228,23 @@ export const compose = async ({
 			transformStyleCache,
 			isolatedElements,
 		});
-		if (val.type === 'skip-children' || val.type === 'captured-subtree') {
+		if (
+			plane?.faces &&
+			val.type === 'continue' &&
+			!val.cleanupAfterChildren &&
+			(await drawProjectedGroup({
+				faces: plane.faces,
+				context,
+				parentRect,
+				scale,
+				projectedFill: internalState.projectedFill,
+			}))
+		) {
+			if (!skipChildren(true)) break;
+		} else if (
+			val.type === 'skip-children' ||
+			val.type === 'captured-subtree'
+		) {
 			if (!skipChildren(val.type === 'captured-subtree')) {
 				break;
 			}

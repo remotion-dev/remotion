@@ -19,7 +19,7 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 A click selects the element under the pointer. This is the default behavior of `<Canvas>`, [`interaction="select"`](/docs/sdk/canvas#interaction).
 
 - The whole box of an element can be clicked, including its transparent pixels.
-- A click on empty space clears the selection. So does Escape while the canvas has focus.
+- A click on empty space clears the selection. So does Escape while the canvas has focus and nothing is dragged.
 - Only the primary mouse button selects.
 
 If [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) is passed, a press inside an element that is already selected does not change the selection, so that the selection [can be dragged](/docs/sdk/dragging-elements).
@@ -101,9 +101,11 @@ The [SDK overview](/docs/sdk/api) contains a complete layer list with this handl
 | Moving keyframes                    | [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag) takes a list of keyframes.                                                                             |
 | Duplicating, splitting and deleting | [`duplicateNodes()`](/docs/codemods/duplicate-nodes), [`splitSequences()`](/docs/codemods/split-sequences) and [`deleteNodes()`](/docs/codemods/delete-nodes) take a list. |
 
+[Splitting layers](/docs/sdk/layers#splitting-layers) shows how to leave out the selected layers that cannot be split at the playhead.
+
 ## Keeping the selection after an edit
 
-An edit can change the node path of a layer. Pass the remappings of the codemod to [`queueSequenceNodePathRemappings()`](/docs/sdk/create-editor-controller#queuesequencenodepathremappings). Selected items then follow their layer, and items whose layer was removed leave the selection.
+An edit can change the node path of a layer. Pass the remappings of the codemod to [`queueSequenceNodePathRemappings()`](/docs/sdk/create-editor-controller#queuesequencenodepathremappings). Selected items then follow their layer, and items whose layer was removed leave the selection. For a selection that your application keeps itself, use [`remapEditorSelection()`](/docs/sdk/remap-editor-selection).
 
 ## See also
 

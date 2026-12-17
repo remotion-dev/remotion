@@ -1,0 +1,101 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-canvas-layer-move-changes.png
+title: getCanvasLayerMoveChanges()
+crumb: '@remotion/sdk'
+---
+
+# getCanvasLayerMoveChanges()
+
+Moves [layers](/docs/sdk/layers) by a distance, which changes their position on the canvas, not their time in the timeline. Returns the changes to write into the source code, and the values that show the new position until they are written. [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move) decides which layers move. To move layers in time, see [Moving and trimming layers](/docs/sdk/moving-and-trimming).
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+This example moves layers while the value of a slider changes, and writes the result when the slider is released:
+
+```ts twoslash title="start-layer-move.ts"
+// @moduleResolution: bundler
+import type {EditorSequencePropChange} from '@remotion/sdk';
+// ---cut---
+import {getCanvasLayerMoveChanges, type EditorController, type CanvasLayerMove} from '@remotion/sdk';
+
+type StartOptions = {
+  controller: EditorController;
+  move: CanvasLayerMove;
+  // Your function: writes the changes into the source code, resolves once the new code is mounted
+  persist: (changes: readonly EditorSequencePropChange[]) => Promise<void>;
+};
+
+export const startLayerMove = ({controller, move, persist}: StartOptions) => {
+  let changes: readonly EditorSequencePropChange[] = [];
+
+  return {
+    onChange: (deltaX: number) => {
+      const result = getCanvasLayerMoveChanges({move, deltaX, deltaY: 0});
+      changes = result.changes;
+      for (const optimisticValue of result.optimisticValues) {
+        controller.optimisticValues.set(optimisticValue);
+      }
+    },
+    onEnd: async () => {
+      if (changes.length > 0) {
+        await persist(changes);
+      }
+
+      for (const {nodePathInfo} of move.layers) {
+        controller.optimisticValues.clear(nodePathInfo);
+      }
+    },
+  };
+};
+```
+
+The [optimistic values](/docs/sdk/create-editor-controller#optimisticvalues) are cleared after the new code is mounted, so that the layers do not jump back in the meantime. `clear()` removes every optimistic value of a layer, including those of other props.
+
+## Parameters
+
+An object with the following properties:
+
+### move
+
+The return value of [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move). Use the same object until the move ends.
+
+### deltaX
+
+The horizontal distance in pixels of the composition. It is the distance from the start of the move, not from the last call. If the composition is shown scaled, divide a distance on the screen by the scale.
+
+### deltaY
+
+The vertical distance in pixels of the composition, from the start of the move.
+
+## Return value
+
+An object with the following properties:
+
+### changes
+
+An array with one `EditorSequencePropChange` for each layer whose position is different from the one in the source code. It is the same type that the [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) prop of `<Canvas>` receives. Positions are rounded to one decimal place. Write all changes as one undo step.
+
+A change with `type: 'static'` has a `value` and a `defaultValue` for [`updateNodeProps()`](/docs/codemods/update-node-props). If both are the same, the codemod removes the prop from the source code.
+
+A change with `type: 'keyframe'` is returned for a position that is animated with [`interpolate()`](/docs/interpolate). It has a `value` and the `frame` at which [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes) adds or replaces a keyframe.
+
+[`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move) shows how to write both into the source code.
+
+### optimisticValues
+
+An array with one object for each layer that moves, for [`controller.optimisticValues.set()`](/docs/sdk/create-editor-controller#optimisticvalues). It also contains the layers that are back at their start.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move)
+- [`getCanvasNudgeDelta()`](/docs/sdk/get-canvas-nudge-delta)
+- [Dragging elements](/docs/sdk/dragging-elements)
+- [Turning changes into code](/docs/sdk/applying-changes)

@@ -198,19 +198,14 @@ test('loads a PNG URL containing gradient syntax through the raster loader', asy
 	}
 });
 
-// KINO-7771 / PR13129: computed legacy keywords must not silently become add.
+// Computed legacy keywords must survive SVG serialization.
 for (const {composition, composite} of legacyMaskComposites) {
-	test(`preserves normalized or rejects ${composition.id}`, async (t) => {
+	test(`preserves ${composition.id}`, async (t) => {
 		if (!CSS.supports('-webkit-mask-composite', composite)) {
 			t.skip();
 			return;
 		}
 
-		const probe = document.createElement('div');
-		probe.style.setProperty('-webkit-mask-composite', composite);
-		document.body.appendChild(probe);
-		const computed = getComputedStyle(probe).maskComposite;
-		probe.remove();
 		const options = {
 			composition,
 			frame: 0,
@@ -218,19 +213,13 @@ for (const {composition, composite} of legacyMaskComposites) {
 			licenseKey: 'free-license',
 			allowHtmlInCanvas: false,
 		};
-		if (CSS.supports('mask-composite', computed)) {
-			const native = await captureNativeReference(composition);
-			const actual = await (
-				await renderStillOnWeb(options)
-			).blob({format: 'png'});
-			expect((await compareNativePixels(native, actual)).mismatchedPixels).toBe(
-				0,
-			);
-		} else {
-			await expect(renderStillOnWeb(options)).rejects.toThrow(
-				'Unsupported mask-composite value:',
-			);
-		}
+		const native = await captureNativeReference(composition);
+		const actual = await (
+			await renderStillOnWeb(options)
+		).blob({format: 'png'});
+		expect((await compareNativePixels(native, actual)).mismatchedPixels).toBe(
+			0,
+		);
 	});
 }
 

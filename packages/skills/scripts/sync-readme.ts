@@ -21,7 +21,10 @@ const rootRelativeLinkRegex = /\]\(\/(?!\/)/g;
 const githubSourceParagraph =
 	'The skills are also available on GitHub [here](https://github.com/remotion-dev/remotion/tree/main/packages/skills).';
 
-const sourceContents = readFileSync(source, 'utf-8');
+const sourceContents = readFileSync(source, 'utf-8').replace(
+	/\n## Skills over MCP\n[\s\S]*?(?=\n## |$)/,
+	'',
+);
 if (!frontmatterRegex.test(sourceContents)) {
 	throw new Error(`Expected frontmatter in ${path.relative(repoRoot, source)}`);
 }

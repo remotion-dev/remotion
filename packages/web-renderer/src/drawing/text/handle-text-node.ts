@@ -48,11 +48,14 @@ export const handleTextNode = async ({
 	span.appendChild(node);
 
 	try {
+		const textMeasurement = {layerTop: null};
 		return await processNode({
 			splitAcrossPaint: false,
+			textMeasurement,
 			context,
 			element: span,
 			draw: drawText({
+				textMeasurement,
 				span,
 				logLevel,
 				onlyBackgroundClipText,

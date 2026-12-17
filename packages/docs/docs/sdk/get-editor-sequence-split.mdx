@@ -1,0 +1,128 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-sequence-split.png
+title: getEditorSequenceSplit()
+crumb: '@remotion/sdk'
+---
+
+# getEditorSequenceSplit()
+
+Checks whether a [layer](/docs/sdk/layers) can be split at a frame of the composition. Returns the frame to pass to [`splitSequences()`](/docs/codemods/split-sequences), or the reason why the layer cannot be split.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="split-layer.ts"
+// @moduleResolution: bundler
+import type {EditorLayer} from '@remotion/sdk';
+declare const showMessage: (message: string) => void;
+// ---cut---
+import {getNodeProps, splitSequences, type CodemodProject} from '@remotion/codemods';
+import {getEditorSequenceSplit} from '@remotion/sdk';
+
+export const splitLayer = (project: CodemodProject, track: EditorLayer, playhead: number) => {
+  if (!track.nodePathInfo) {
+    return null;
+  }
+
+  const {absolutePath, nodePath, sequenceKeys} = track.nodePathInfo.sequenceSubscriptionKey;
+  const node = {filePath: absolutePath, nodePath};
+  const split = getEditorSequenceSplit({
+    track,
+    propStatuses: getNodeProps({
+      project,
+      node,
+      keys: ['from', 'durationInFrames', 'trimBefore', 'playbackRate'],
+    }).props,
+    frame: playhead,
+  });
+
+  if (!split.canSplit) {
+    const isOutside = split.reason === 'at-or-before-start' || split.reason === 'at-or-after-end';
+    showMessage(isOutside ? 'Move the playhead inside the layer to split it.' : 'This layer cannot be split.');
+    return null;
+  }
+
+  return splitSequences({
+    project,
+    splits: [
+      {
+        node,
+        frame: split.sourceFrame,
+        sequenceKeys,
+        videoConfig: track.sequence.controls?.videoConfigValues ?? undefined,
+      },
+    ],
+  });
+};
+```
+
+`sequenceKeys` lets the codemod split layers of every component with [timing props](/docs/timing), such as [`<Solid>`](/docs/solid) or a component made with [`Interactive.create()`](/docs/interactive-create). `videoConfig` lets it split a layer whose timing uses [`useVideoConfig()`](/docs/use-video-config), for example `durationInFrames={4 * fps}`.
+
+`getEditorSequenceSplit()` does not change the source code. [Splitting layers](/docs/sdk/layers#splitting-layers) shows how to split several layers in one edit.
+
+## Parameters
+
+An object with the following properties:
+
+### track
+
+The `EditorLayer` of the layer from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Only `sequence`, `nodePathInfo`, `keyframeDisplayOffset` and `keyframePlaybackRate` are read.
+
+### propStatuses
+
+The statuses of the `from`, `durationInFrames`, `trimBefore` and `playbackRate` props of the JSX element of the layer, keyed by prop name. They say whether a prop is a static value in the source code or computed.
+
+Pass the `props` that [`getNodeProps()`](/docs/codemods/get-node-props) returns. A prop without a status counts as not set in the source code. Pass `null` if the statuses are not known. The layer can then not be split.
+
+### frame
+
+The frame of the composition at which to split, for example the position of the playhead. It becomes the first frame of the second half.
+
+## Return value
+
+An `EditorSequenceSplit` object with the following properties:
+
+### canSplit
+
+Whether the layer can be split at `frame`. It is `true` if `frame` is an integer strictly between the start and the end of the visible part of the layer, and the source code allows the split. See [`canSplit`](/docs/sdk/get-editor-sequence-actions#cansplit) of `getEditorSequenceActions()` for the layers whose source code does not allow it.
+
+### sourceFrame
+
+Only set if `canSplit` is `true`. The `frame` for [`splitSequences()`](/docs/codemods/split-sequences), in the same clock as the `from` prop of the layer.
+
+It is different from the frame of the composition if the layer is nested in a layer that starts later, is trimmed or has a `playbackRate`, including one that [changes over time](/docs/speed-ramps). It can be a fraction. Do not round it, otherwise the layer is split at another frame than requested.
+
+### reason
+
+Only set if `canSplit` is `false`. A code that says why the layer cannot be split. It is not meant to be shown to users, the application writes the text. The type of the codes is exported as `EditorSequenceSplitReason`, for example to write a text for every code in a `Record<EditorSequenceSplitReason, string>`.
+
+| Code                      | The layer cannot be split because                                                                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `track-container`         | It is a container: a [`<Track>`](/docs/track), a [`<Series>`](/docs/series) or a [`<TransitionSeries>`](/docs/transitions/transitionseries).                                   |
+| `frame-not-an-integer`    | `frame` is not an integer.                                                                                                                                                     |
+| `inside-series`           | It is a [`<Series.Sequence>`](/docs/series).                                                                                                                                   |
+| `looped`                  | It loops.                                                                                                                                                                      |
+| `not-linked-to-source`    | It is not [linked to its source code](/docs/sdk/source-mapping), or `track.sequence.controls` is `null`.                                                                       |
+| `no-timing-props`         | Its component does not have all of the props `from`, `durationInFrames` and `trimBefore`. A [`<TransitionSeries.Sequence>`](/docs/transitions/transitionseries) has no `from`. |
+| `repeated-element`        | Several layers come from the same JSX element, for example in `.map()`.                                                                                                        |
+| `timing-props-not-static` | `from`, `durationInFrames`, `trimBefore` or `playbackRate` is set to something other than a static number in the source code, or `propStatuses` is `null`.                     |
+| `at-or-before-start`      | `frame` is the first frame of the layer or an earlier one.                                                                                                                     |
+| `at-or-after-end`         | `frame` is after the last frame of the layer.                                                                                                                                  |
+
+If several reasons apply, the first one in the order of this table is returned.
+
+A layer nested inside a `<Series.Sequence>` or a `<TransitionSeries.Sequence>` can be split like any other layer.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Splitting layers](/docs/sdk/layers#splitting-layers)
+- [`splitSequences()`](/docs/codemods/split-sequences)
+- [`getEditorSequenceActions()`](/docs/sdk/get-editor-sequence-actions)
+- [`getNodeProps()`](/docs/codemods/get-node-props)

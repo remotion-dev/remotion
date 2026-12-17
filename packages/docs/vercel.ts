@@ -202,6 +202,8 @@ const siteConfig: VercelConfig = {
 			['/opentimeline', '/docs/opentimeline'],
 			['/markers', '/docs/studio/markers'],
 			['/speed-ramps', '/docs/speed-ramps'],
+			['/docs/idea', '/docs/basics'],
+			['/docs/the-fundamentals', '/docs/basics'],
 			['/docs/import-opentimeline', '/docs/opentimeline/import'],
 			['/docs/export-opentimeline', '/docs/opentimeline/export'],
 			['/docs/elements/why', '/docs/elements'],
@@ -387,12 +389,6 @@ const siteConfig: VercelConfig = {
 			permanent: true,
 		}),
 		routes.redirect('/docs/reusability.md', '/docs/composing.md', {
-			permanent: true,
-		}),
-		routes.redirect('/docs/the-fundamentals', '/docs/idea', {
-			permanent: true,
-		}),
-		routes.redirect('/docs/the-fundamentals.md', '/docs/idea.md', {
 			permanent: true,
 		}),
 		routes.redirect('/docs/preview', '/docs/your-first-video', {

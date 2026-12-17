@@ -1,0 +1,94 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-remap-editor-selection.png
+title: remapEditorSelection()
+crumb: '@remotion/sdk'
+---
+
+# remapEditorSelection()
+
+Returns a selection after source edits that moved or removed JSX elements. Selected items follow their layer to its new node path, and items whose layer was removed leave the selection.
+
+The [`EditorController`](/docs/sdk/create-editor-controller) does this for its own selection if it receives the remappings through [`queueSequenceNodePathRemappings()`](/docs/sdk/create-editor-controller#queuesequencenodepathremappings) or [`remapSequenceNodePaths()`](/docs/sdk/create-editor-controller#remapsequencenodepaths). `remapEditorSelection()` is for a selection that the application keeps itself, for example to restore it after an undo.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="delete-layers.ts"
+// @moduleResolution: bundler
+import {applyCodemodChanges, deleteNodes, type CodemodProject, type NodeReference} from '@remotion/codemods';
+import {remapEditorSelection, type EditorSelectionSnapshot} from '@remotion/sdk';
+
+type Version = {
+  project: CodemodProject;
+  selection: EditorSelectionSnapshot;
+};
+
+export const deleteLayers = ({project, selection}: Version, nodes: NodeReference[]): Version => {
+  const result = deleteNodes({project, nodes});
+
+  return {
+    project: applyCodemodChanges(project, result.changes),
+    selection: remapEditorSelection({selection, edits: [result]}),
+  };
+};
+```
+
+The selection of the controller belongs to the code that the preview shows. While several edits are still [being compiled](/docs/sdk/applying-changes#edits-while-the-preview-is-behind), this function returns what will be selected after them:
+
+```ts twoslash title="get-latest-selection.ts"
+// @moduleResolution: bundler
+import type {NodePathRemapping} from '@remotion/codemods';
+import {remapEditorSelection, type EditorController} from '@remotion/sdk';
+
+type Edit = {nodePathRemappings: NodePathRemapping[]};
+
+export const getLatestSelection = (controller: EditorController, queuedEdits: Edit[]) => {
+  return remapEditorSelection({
+    selection: controller.selection.getSnapshot(),
+    edits: queuedEdits,
+  });
+};
+```
+
+## Parameters
+
+An object with the following properties:
+
+### selection
+
+The `EditorSelectionSnapshot` before the edits, an object with `selectedItems` and `anchor`. [`controller.selection.getSnapshot()`](/docs/sdk/create-editor-controller#selection) returns one.
+
+### edits
+
+The edits in the order in which they were made. An edit is an object with the following property. The result of a codemod can be passed as it is.
+
+Pass one entry for each edit. The old node paths of an edit refer to the source code after the edit before it. Do not combine the remappings of several edits in one entry.
+
+#### nodePathRemappings
+
+The [`nodePathRemappings`](/docs/sdk/applying-changes#nodepathremappings) of a codemod, an array of `EditorSequenceNodePathRemapping` objects with `filePath`, `oldNodePath` and `newNodePath`. A `null` old path is an insertion, a `null` new path a removal. Elements that are not listed keep their path.
+
+## Return value
+
+An `EditorSelectionSnapshot`.
+
+- If no edit lists the element of a selected item or of the `anchor`, the object that was passed as `selection` is returned.
+- An item whose element is listed is replaced by a new object, also if its old and new node path are the same. Other items are kept as they are.
+- If the element of the `anchor` was removed, `anchor` is `null`.
+- Guides are not changed.
+
+The selection that was passed is not modified. To find out whether a store has to be updated, compare the two with `===`.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Turning changes into code](/docs/sdk/applying-changes)
+- [`createEditorSelectionController()`](/docs/sdk/create-editor-selection-controller)
+- [`findEditorLayers()`](/docs/sdk/find-editor-layers)
+- [`@remotion/codemods`](/docs/codemods#node-references)

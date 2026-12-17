@@ -119,7 +119,7 @@ export const wrapsSingleFill = (
 // WebKit doesn't expose getContextAttributes() on OffscreenCanvas.
 export const solidFillSurfaces = new WeakSet<OffscreenCanvas>();
 
-const isWebKit = (agent: string) =>
+export const isWebKit = (agent: string) =>
 	/AppleWebKit/.test(agent) && !/Chrome|Chromium|Android/.test(agent);
 
 // WebKit's accelerated image blend rounds translucent fills differently

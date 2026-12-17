@@ -90,6 +90,17 @@ const hasStackingAnimation = (element: Element, style: CSSStyleDeclaration) => {
 	});
 };
 
+// A boxless wrapper never participates as a flex or grid item.
+export const getStackLevel = (element: Element, style: CSSStyleDeclaration) => {
+	if (style.zIndex === 'auto' || style.display === 'contents') return 0;
+	if (
+		style.position === 'static' &&
+		!isFlexOrGridContainer(element.parentElement)
+	)
+		return 0;
+	return Number(style.zIndex);
+};
+
 // https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_positioned_layout/Stacking_context#features_creating_stacking_contexts
 // Every stacking context is an isolated group for mix-blend-mode.
 export const createsStackingContext = (element: Element) => {
@@ -155,11 +166,13 @@ export const preserves3d = (
 // Each layer already isolates its root. Descendants with partial opacity need
 // their own layer, as do stacking contexts containing a blending descendant.
 export const getElementsNeedingIsolation = ({
+	interleavedGroups,
 	visibility,
 	rootElement,
 	acceptNode,
 }: {
 	rootElement: HTMLElement | SVGElement;
+	interleavedGroups: WeakSet<Element>;
 	visibility: VisibilitySnapshot | null;
 	acceptNode: (node: Node) => number;
 }) => {
@@ -174,6 +187,35 @@ export const getElementsNeedingIsolation = ({
 		const element = treeWalker.currentNode as Element;
 		const style = getComputedStyle(element);
 		visibility?.set(element, style.visibility);
+		// A negative descendant can precede its wrapper's background. A
+		// positive one can follow its wrapper's later siblings. In either
+		// case, the direct children can already look sorted.
+		const level = getStackLevel(element, style);
+		if (level) {
+			let group = element.parentElement;
+			let nested = false;
+			while (group) {
+				// collectBoxChildren promotes descendants through display: contents.
+				// Only a real box between the layer and this group needs splitting.
+				if (
+					group !== rootElement &&
+					getComputedStyle(group).display === 'contents'
+				) {
+					group = group.parentElement;
+					continue;
+				}
+
+				const boundary = group === rootElement || createsStackingContext(group);
+				if (nested && (level < 0 ? boundary : group.childElementCount > 1)) {
+					interleavedGroups.add(group);
+				}
+
+				if (boundary) break;
+				nested = true;
+				group = group.parentElement;
+			}
+		}
+
 		// SVG descendants are serialized as one image and skipped by the walker.
 		if (visibility && element instanceof SVGSVGElement) {
 			for (const child of element.querySelectorAll('*')) {

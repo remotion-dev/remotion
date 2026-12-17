@@ -57,7 +57,8 @@ Other `background-image` values and other `background-*` properties are <a style
 
 The `border`, `border-style`, `border-color`, `border-width` properties are <a style={{color: 'green'}}>supported</a>.  
 The `border-radius` property is <a style={{color: 'green'}}>supported</a>, including different values for vertical and horizontal radii.  
-The `corner-shape` property is <a style={{color: 'red'}}>not supported</a>.  
+In Chromium, the DOM renderer supports `corner-shape` on solid-color `div` and `span` backgrounds when the browser supports the property. The box must have integer bounds at scale 1. It can contain text or children and move by whole pixels. Edges may differ with percentage radii, borders, shadows, fractional transforms, or content clipped by the curve.
+
 The `outline` property is <a style={{color: 'green'}}>supported</a>.
 
 ### Text properties
@@ -122,18 +123,20 @@ SVG-local selector preservation is not supported for stylesheets containing `@im
 ## Shadows
 
 Basic `box-shadow` are <a style={{color: 'green'}}>supported</a>.  
-`inset` shadows and positive or negative spread radius are <a style={{color: 'green'}}>supported</a>. With `border-radius`, a spread or `inset` shadow may show a 1px anti-aliasing seam where it meets the box. Blurred `inset` shadows may differ slightly from native rendering.
+`inset` shadows and positive or negative spread radius are <a style={{color: 'green'}}>supported</a>. With `border-radius`, a spread or `inset` shadow may show a 1px anti-aliasing seam where it meets the box. In Chromium at scale 1, solid-color `div` and `span` elements with whole-pixel bounds support shadows with or without children. Rounded boxes with `overflow: hidden` can contain a single solid-color block with whole-pixel bounds. Blurred shadows may differ from native rendering, especially with rounded overflow clips or group opacity.
 
 ## Masks
 
 `mask-image` with linear, radial and conic gradients, including their `repeating-` variants, is <a style={{color: 'green'}}>supported</a>. Gradient masks support `mask-size`, `mask-position`, `mask-repeat` and multiple layers.
 
-`mask-image` with raster `url()` sources (same-origin, `data:` or `blob:`) is <a style={{color: 'green'}}>supported</a> for alpha masks.  
+`mask-image` with raster `url()` sources (same-origin, `data:` or `blob:`) is <a style={{color: 'green'}}>supported</a> for alpha and luminance masks. Raster luminance masks cannot be combined with luminance gradients.
+
 The `mask-size`, `mask-position` and `mask-repeat` properties are <a style={{color: 'green'}}>partially supported</a>: only `border-box` origin/clip and two-value positions are supported. Browser-supported CSS math expressions in `mask-size` are supported. Fractional raster-mask sampling can differ from native output.
+`mask-repeat: space` is supported on either or both axes only when the raster image uses its intrinsic size (`mask-size: auto`).
 
-The `mask-composite` values `add`, `subtract`, `intersect` and `exclude` are <a style={{color: 'green'}}>supported</a> for multiple raster `url()`, gradient and `none` layers. Legacy composite keywords that the browser does not normalize to these values are <a style={{color: 'red'}}>not supported</a>.
+The `mask-composite` values `add`, `subtract`, `intersect` and `exclude` are <a style={{color: 'green'}}>supported</a> for multiple raster `url()`, gradient and `none` layers. Legacy `-webkit-mask-composite` operators are supported in browsers that accept them. Rounded edges can differ from native output.
 
-`image-set()` masks, cross-origin URLs, SVG masks, luminance masks and `space` / `round` mask repetition are <a style={{color: 'red'}}>not supported</a>. Unsupported `mask-image` functions cause an export error.
+`image-set()` masks, cross-origin URLs, SVG masks and `round` mask repetition are <a style={{color: 'red'}}>not supported</a>. Unsupported `mask-image` functions cause an export error.
 
 ## Filters
 
@@ -199,13 +202,22 @@ The `clip-path` property is <a style={{color: 'green'}}>partially supported</a>:
 - `clip-path: inset()` is <a style={{color: 'green'}}>supported</a>.
 - `clip-path: url()` is <a style={{color: 'green'}}>partially supported</a> for same-document SVG `<clipPath>` elements containing one non-rounded `<rect>`, `<polygon>`, or `<path>`, or multiple non-rounded rectangles. `userSpaceOnUse`, `objectBoundingBox`, SVG transform attributes, and `clip-rule` are supported. External documents, mixed multiple shapes, and nested references are not supported. Diagonal and curved edges may differ from browser rendering.
 
+## Backdrop filters
+
+The DOM renderer <a style={{color: 'green'}}>partially supports</a> `backdrop-filter: blur()` in Chromium.
+Rectangular panels must fit entirely inside the frame, have whole-pixel edges and use a blur radius of at most 64 output pixels.
+The background can be translucent, but the panel itself must have full opacity.
+Scaling, rotation, masks, clipping, blending and filter chains are unsupported.
+
+Rounded panels require an opaque backdrop, a solid or transparent background and no borders or shadows.
+Use the same circular `border-radius` in pixels for all corners. It must resolve to a whole number of output pixels, at most 128 and no more than half the shorter side.
+Rounded edges may differ slightly without WebGPU.
+
+With `allowHtmlInCanvas` enabled, backdrop blur may differ in Chromium if any visible panel uses an unsupported blur, the panel or an ancestor has a motion path, or the frame contains a nonzero `z-index` or a nested `<HtmlInCanvas>`.
+
 ## Unsupported styles
 
 All styles not explicitly mentioned are <a style={{color: 'red'}}>not supported</a>.
-Here is a selection of unsupported styles:
-
-- `backdrop-filter`
-- Any other property not listed in this document.
 
 Over time, we will support more elements and styles. We'll prioritize the most demanded ones.  
 See how you can [contribute](/docs/contributing/web-renderer) to add more supported styles.

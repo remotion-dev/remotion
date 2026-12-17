@@ -1,3 +1,4 @@
+import {findEditorLayers} from '@remotion/sdk';
 import {
 	isKeyframeClipboardFieldType,
 	isKeyframeInterpolationFunction,
@@ -12,7 +13,6 @@ import {
 	type SequencePropsSubscriptionKey,
 } from 'remotion';
 import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {isKeyframeValueCompatible} from './keyframe-clipboard';
 import {
 	isCallbackKey,
@@ -69,9 +69,9 @@ export const getSequencePropClipboardDataFromSelection = ({
 		return null;
 	}
 
-	const track = findTrackForNodePathInfo({
-		tracks,
-		nodePathInfo: selection.nodePathInfo,
+	const [track] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [selection.nodePathInfo],
 	});
 	if (!track?.sequence.controls) {
 		return null;
@@ -150,9 +150,9 @@ const getPasteTargetForSelection = ({
 		return {type: 'prop-mismatch'};
 	}
 
-	const track = findTrackForNodePathInfo({
-		tracks,
-		nodePathInfo: selection.nodePathInfo,
+	const [track] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [selection.nodePathInfo],
 	});
 	if (!track?.sequence.controls || !track.nodePathInfo) {
 		return {type: 'uncopyable'};

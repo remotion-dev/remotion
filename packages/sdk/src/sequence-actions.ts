@@ -12,13 +12,34 @@ export type EditorSequenceActions = {
 	readonly canSplit: boolean;
 };
 
-export type EditorSequenceSplitEligibility =
+export type EditorSequenceSplitReason =
+	| 'track-container'
+	| 'frame-not-an-integer'
+	| 'inside-series'
+	| 'looped'
+	| 'not-linked-to-source'
+	| 'no-timing-props'
+	| 'repeated-element'
+	| 'timing-props-not-static'
+	| 'at-or-before-start'
+	| 'at-or-after-end';
+
+export type TimelineLayerMoveReason =
+	| 'mixed-selection'
+	| 'not-linked-to-source'
+	| 'inside-series'
+	| 'track-container'
+	| 'source-unknown'
+	| 'no-from-prop'
+	| 'from-not-static';
+
+type EditorSequenceSplitEligibility =
 	| {
 			readonly canSplit: true;
 	  }
 	| {
 			readonly canSplit: false;
-			readonly reason: string;
+			readonly reason: EditorSequenceSplitReason;
 	  };
 
 export const isTransitionSeriesSequence = (sequence: TSequence) =>
@@ -96,21 +117,21 @@ export const getEditorSequenceSplitEligibility = ({
 	) {
 		return {
 			canSplit: false,
-			reason: 'Track containers cannot be split from the Studio',
+			reason: 'track-container',
 		};
 	}
 
 	if (splitFrame !== null && !Number.isInteger(splitFrame)) {
 		return {
 			canSplit: false,
-			reason: 'Split frame must be an integer',
+			reason: 'frame-not-an-integer',
 		};
 	}
 
 	if (sequence.isInsideSeries) {
 		return {
 			canSplit: false,
-			reason: 'Series.Sequence clips cannot be split from source',
+			reason: 'inside-series',
 		};
 	}
 
@@ -119,14 +140,14 @@ export const getEditorSequenceSplitEligibility = ({
 	if (sequence.loopDisplay) {
 		return {
 			canSplit: false,
-			reason: 'Looping sequences cannot be split',
+			reason: 'looped',
 		};
 	}
 
 	if (!nodePathInfo || !sequence.controls) {
 		return {
 			canSplit: false,
-			reason: 'Sequence has no editable source node',
+			reason: 'not-linked-to-source',
 		};
 	}
 
@@ -135,21 +156,21 @@ export const getEditorSequenceSplitEligibility = ({
 	) {
 		return {
 			canSplit: false,
-			reason: 'Sequence does not expose timing traits that can be split',
+			reason: 'no-timing-props',
 		};
 	}
 
 	if (nodePathInfo.numberOfSequencesWithThisNodePath > 1) {
 		return {
 			canSplit: false,
-			reason: 'Programmatically duplicated sequences cannot be split',
+			reason: 'repeated-element',
 		};
 	}
 
 	if (propStatuses === null) {
 		return {
 			canSplit: false,
-			reason: 'Sequence timing props must be static numbers',
+			reason: 'timing-props-not-static',
 		};
 	}
 
@@ -161,7 +182,7 @@ export const getEditorSequenceSplitEligibility = ({
 	) {
 		return {
 			canSplit: false,
-			reason: 'Sequence timing props must be static numbers',
+			reason: 'timing-props-not-static',
 		};
 	}
 
@@ -175,14 +196,14 @@ export const getEditorSequenceSplitEligibility = ({
 		if (splitFrame <= start) {
 			return {
 				canSplit: false,
-				reason: 'Cannot split at the sequence start',
+				reason: 'at-or-before-start',
 			};
 		}
 
 		if (splitFrame >= end) {
 			return {
 				canSplit: false,
-				reason: 'Cannot split at the sequence end',
+				reason: 'at-or-after-end',
 			};
 		}
 	}
@@ -190,11 +211,9 @@ export const getEditorSequenceSplitEligibility = ({
 	return {canSplit: true};
 };
 
-/** The actions that the source code of a layer allows. */
-export const getEditorSequenceActions = ({
-	track,
+export const getTimelineLayerMoveReason = ({
+	track: {sequence, nodePathInfo},
 	propStatuses,
-	splitFrame = null,
 }: {
 	readonly track: {
 		readonly sequence: TSequence;
@@ -203,7 +222,42 @@ export const getEditorSequenceActions = ({
 	readonly propStatuses: Readonly<
 		Record<string, CanUpdateSequencePropSource>
 	> | null;
-	readonly splitFrame?: number | null;
+}): TimelineLayerMoveReason | null => {
+	if (nodePathInfo === null || !sequence.controls) {
+		return 'not-linked-to-source';
+	}
+
+	if (sequence.isInsideSeries) {
+		return 'inside-series';
+	}
+
+	if (sequence.timelineTrack?.role === 'track') {
+		return 'track-container';
+	}
+
+	if (propStatuses === null) {
+		return 'source-unknown';
+	}
+
+	if (!propStatuses.from) {
+		return 'no-from-prop';
+	}
+
+	return propStatuses.from.status === 'static' ? null : 'from-not-static';
+};
+
+/** The actions that the source code of a layer allows. */
+export const getEditorSequenceActions = ({
+	track,
+	propStatuses,
+}: {
+	readonly track: {
+		readonly sequence: TSequence;
+		readonly nodePathInfo: SequenceNodePathInfo | null;
+	};
+	readonly propStatuses: Readonly<
+		Record<string, CanUpdateSequencePropSource>
+	> | null;
 }): EditorSequenceActions => {
 	const {sequence, nodePathInfo} = track;
 	const fromCanUpdate = propStatuses?.from?.status === 'static';
@@ -212,12 +266,7 @@ export const getEditorSequenceActions = ({
 	const canDelete = Boolean(sequence.controls) && nodePathInfo !== null;
 
 	return {
-		canMove:
-			nodePathInfo !== null &&
-			!sequence.isInsideSeries &&
-			sequence.timelineTrack?.role !== 'track' &&
-			Boolean(sequence.controls) &&
-			fromCanUpdate,
+		canMove: getTimelineLayerMoveReason({track, propStatuses}) === null,
 		canTrimStart:
 			nodePathInfo !== null &&
 			isTimelineSequenceLeftEdgeDraggable(sequence) &&
@@ -235,7 +284,6 @@ export const getEditorSequenceActions = ({
 		canSplit: getEditorSequenceSplitEligibility({
 			track,
 			propStatuses,
-			splitFrame,
 		}).canSplit,
 	};
 };

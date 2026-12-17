@@ -4,6 +4,7 @@ import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
 import {
 	calculateTransforms,
+	type TextMeasurement,
 	type TransformStyleCache,
 } from './calculate-transforms';
 import {
@@ -147,6 +148,7 @@ export const getProjectedFill = (
 };
 
 export const processNode = async ({
+	textMeasurement,
 	element,
 	context,
 	draw,
@@ -164,7 +166,11 @@ export const processNode = async ({
 	element: HTMLElement | SVGElement;
 	context: OffscreenCanvasRenderingContext2D;
 	draw: DrawFn;
-	drawContent: DrawFn | null;
+	drawContent:
+		| ((
+				args: Parameters<DrawFn>[0] & {getTextMatrix: () => DOMMatrix | null},
+		  ) => Promise<void>)
+		| null;
 	logLevel: LogLevel;
 	parentRect: DOMRect;
 	internalState: InternalState;
@@ -174,9 +180,11 @@ export const processNode = async ({
 	transformStyleCache: TransformStyleCache;
 	isolatedElements: WeakSet<Element>;
 	splitAcrossPaint: boolean;
+	textMeasurement: TextMeasurement | null;
 }): Promise<ProcessNodeReturnValue> => {
 	const preserve3d = !isolatedElements.has(element) && preserves3d(element);
 	using transforms = calculateTransforms({
+		textMeasurement,
 		element,
 		rootElement,
 		transformStyleCache,
@@ -216,8 +224,15 @@ export const processNode = async ({
 		return {type: 'continue', cleanupAfterChildren: null};
 	}
 
+	const hidden = internalState.visibility.has(element)
+		? internalState.visibility.get(element) !== 'visible'
+		: isHiddenInComposition(element, rootElement, computedStyle);
+	// Non-empty boxes need a separate content pass. Measurement spans draw
+	// their glyphs in the box pass itself, which the shadow image replaces.
 	const shadowBox =
 		computedStyle.boxShadow !== 'none' &&
+		(!element.hasChildNodes() ||
+			(drawContent !== null && !precompositing.needsPrecompositing)) &&
 		scale === 1 &&
 		totalMatrix.a === 1 &&
 		totalMatrix.d === 1 &&
@@ -230,6 +245,13 @@ export const processNode = async ({
 		!precompositing.needsBlendMode
 			? await prepareShadowBox({
 					ctx: context,
+					visibility:
+						!hidden &&
+						!splitAcrossPaint &&
+						totalMatrix.is2D &&
+						element.hasChildNodes()
+							? internalState.visibility
+							: null,
 					element,
 					style: computedStyle,
 					dimensions,
@@ -239,6 +261,11 @@ export const processNode = async ({
 					opacity: element === rootElement ? 1 : opacity,
 				})
 			: null;
+	if (shadowBox?.includesChild) {
+		shadowBox.draw();
+		return {type: 'captured-subtree'};
+	}
+
 	if (shadowBox) {
 		// The isolated image already includes group opacity.
 		precompositing.needsPrecompositing = false;
@@ -251,9 +278,6 @@ export const processNode = async ({
 		dimensions.height,
 	);
 
-	const hidden = internalState.visibility.has(element)
-		? internalState.visibility.get(element) !== 'visible'
-		: isHiddenInComposition(element, rootElement, computedStyle);
 	const plainOpacity =
 		opacity < 1 &&
 		!precompositing.needsMaskImage &&
@@ -487,6 +511,7 @@ export const processNode = async ({
 		if (
 			fill &&
 			(await drawPerspectiveFill({
+				panels: null,
 				in3DGroup: fill.in3DGroup,
 				projectedFill: internalState.projectedFill,
 				context,
@@ -793,12 +818,15 @@ export const processNode = async ({
 		? {[Symbol.dispose]: setOpacity({ctx: context, opacity})}
 		: null;
 	const {cleanupAfterChildren} = await drawElement({
-		shadowBox,
+		shadowBox: shadowBox?.draw ?? null,
 		rect,
 		computedStyle,
 		context,
 		draw,
-		drawContent,
+		drawContent: drawContent
+			? (args) =>
+					drawContent({...args, getTextMatrix: transforms.getTextMatrix})
+			: null,
 		totalMatrix,
 		hasCssTransform: transforms.hasCssTransform,
 		parentRect,

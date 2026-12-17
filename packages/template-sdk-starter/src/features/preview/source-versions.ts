@@ -1,6 +1,7 @@
 import type { NodeReference } from "@remotion/codemods";
 import {
   getEditorSelectionItemKey,
+  remapEditorSelection,
   type EditorController,
   type EditorOptimisticValuesController,
   type EditorSelectionItem,
@@ -201,47 +202,15 @@ const itemsAreEqual = (
     ? a === b
     : getEditorSelectionItemKey(a) === getEditorSelectionItemKey(b);
 
-const remapItem = (
-  item: EditorSelectionItem,
-  remappings: readonly EditorSequenceNodePathRemapping[],
-): EditorSelectionItem | null => {
-  if (item.type === "guide") return item;
-  const key = item.nodePathInfo.sequenceSubscriptionKey;
-  const nodePath = JSON.stringify(key.nodePath);
-  const remapping = remappings.find(
-    (candidate) =>
-      candidate.filePath === key.absolutePath &&
-      candidate.oldNodePath !== null &&
-      JSON.stringify(candidate.oldNodePath) === nodePath,
-  );
-  if (!remapping || JSON.stringify(remapping.newNodePath) === nodePath) {
-    return item;
-  }
-
-  if (remapping.newNodePath === null) return null;
-  return {
-    ...item,
-    nodePathInfo: {
-      ...item.nodePathInfo,
-      sequenceSubscriptionKey: { ...key, nodePath: remapping.newNodePath },
-    },
-  };
-};
-
-const remapSelection = (
-  snapshot: EditorSelectionSnapshot,
-  remappings: readonly EditorSequenceNodePathRemapping[],
-): EditorSelectionSnapshot => ({
-  selectedItems: snapshot.selectedItems
-    .map((item) => remapItem(item, remappings))
-    .filter((item): item is EditorSelectionItem => item !== null),
-  anchor:
-    snapshot.anchor === null ? null : remapItem(snapshot.anchor, remappings),
-});
-
 export const createSourceVersionTracker = (
   controller: EditorController,
-): SourceVersionTracker => {
+): SourceVersionTracker & {
+  /**
+   * The canvas set newer optimistic values of the sequence. A clear that
+   * still waits for a version must not remove them.
+   */
+  readonly keepOptimisticValues: (nodePathInfo: SequenceNodePathInfo) => void;
+} => {
   const { selection } = controller;
   let mountedVersion: SourceVersion | null = null;
   let changes: SourceChange[] = [];
@@ -304,10 +273,10 @@ export const createSourceVersionTracker = (
     queueChange: (change) => {
       let current = pendingSelection?.snapshot ?? null;
       if (current === null) {
-        current = unconfirmedSelection?.snapshot ?? selection.getSnapshot();
-        for (const { nodePathRemappings } of changes) {
-          current = remapSelection(current, nodePathRemappings);
-        }
+        current = remapEditorSelection({
+          selection: unconfirmedSelection?.snapshot ?? selection.getSnapshot(),
+          edits: changes,
+        });
       }
 
       const currentVersion =
@@ -328,7 +297,10 @@ export const createSourceVersionTracker = (
         remembered === undefined
           ? {
               version: change.version,
-              snapshot: remapSelection(current, change.nodePathRemappings),
+              snapshot: remapEditorSelection({
+                selection: current,
+                edits: [change],
+              }),
               confirmEveryFile:
                 pendingSelection?.confirmEveryFile ??
                 (unconfirmedSelection !== null &&
@@ -359,10 +331,10 @@ export const createSourceVersionTracker = (
 
         if (unconfirmedSelection !== null) {
           unconfirmedSelection = {
-            snapshot: remapSelection(
-              unconfirmedSelection.snapshot,
-              nodePathRemappings,
-            ),
+            snapshot: remapEditorSelection({
+              selection: unconfirmedSelection.snapshot,
+              edits: [{ nodePathRemappings }],
+            }),
             files: unconfirmedSelection.files,
           };
         }
@@ -424,6 +396,7 @@ export const createSourceVersionTracker = (
         anchor: isMounted(snapshot.anchor) ? snapshot.anchor : null,
       });
     },
+    keepOptimisticValues: cancelOptimisticValueClear,
     optimisticValues: {
       set: (options) => {
         cancelOptimisticValueClear(options.nodePathInfo);

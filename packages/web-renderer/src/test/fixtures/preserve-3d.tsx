@@ -650,3 +650,100 @@ export const viewportZooms = [
 	},
 	...croppedZooms,
 ];
+
+// The far crop is just above an integer in layer space. Exercise both
+// sides of the snap threshold and the opposite edge of the viewport.
+export const clippedWalls = [29.969, 29.968, 30].flatMap((depth) =>
+	[false, true].map((vertical) => ({
+		id: `projected-wall-${vertical ? 'vertical' : 'horizontal'}-${Math.round(depth * 1000)}`,
+		width: vertical ? 540 : 640,
+		height: vertical ? 640 : 540,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<AbsoluteFill style={{backgroundColor: '#101820', perspective: 400}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: '50%',
+						top: '50%',
+						width: 0,
+						height: 0,
+						transformStyle: 'preserve-3d',
+					}}
+				>
+					{(vertical
+						? ['rotateX(-90deg)', 'rotateX(90deg)']
+						: ['rotateY(90deg)', 'rotateY(-90deg)']
+					).map((rotation, i) => (
+						<div
+							key={rotation}
+							style={{
+								position: 'absolute',
+								left: vertical ? -90 : -200,
+								top: -200,
+								width: vertical ? 180 : 400,
+								height: vertical ? 400 : 180,
+								backgroundColor: vertical
+									? ['#2244dd', '#dddd22'][i]
+									: ['#dd2222', '#22dd44'][i],
+								transform: `translateZ(${depth}px) ${rotation} translateZ(-200px)`,
+							}}
+						/>
+					))}
+				</div>
+			</AbsoluteFill>
+		),
+	})),
+);
+
+export const parallelFloors = [
+	{id: 'near-first'},
+	{id: 'far-first', reverse: true},
+	{id: 'shared-paint', ceiling: '#ff0033'},
+	{id: 'shared-paint-reversed', ceiling: '#dddd22', reverse: true},
+	{id: 'close-edges', farZ: -160},
+	{id: 'overlap', ceiling: '#ff0033', farZ: -140},
+].map(({id, reverse, ceiling = '#2244dd', farZ = -170}) => ({
+	id: 'parallel-floors-' + id,
+	width: 960,
+	height: 540,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: '#101820', perspective: 400}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: '50%',
+					top: '50%',
+					width: 0,
+					height: 0,
+					transformStyle: 'preserve-3d',
+				}}
+			>
+				{['ceiling', ...(reverse ? ['far', 'near'] : ['near', 'far'])].map(
+					(face) => (
+						<div
+							key={face}
+							style={{
+								position: 'absolute',
+								left: -200,
+								top: -200,
+								width: 400,
+								height: 180,
+								backgroundColor:
+									face === 'ceiling'
+										? ceiling
+										: face === 'far'
+											? '#ff0033'
+											: '#dddd22',
+								transform: `translateZ(${face === 'far' ? farZ : 30}px) rotateX(${face === 'ceiling' ? -90 : 90}deg) translateZ(-200px)`,
+							}}
+						/>
+					),
+				)}
+			</div>
+		</AbsoluteFill>
+	),
+}));

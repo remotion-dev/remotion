@@ -1,3 +1,5 @@
+import {transformDOMRect} from './transform-rect-with-matrix';
+
 // Project a solid quad with an antialiasing ramp one device pixel wide.
 // The coverage calculation follows Skia Graphite's per-edge quad model.
 // Only the nearest edge contributes at a corner. Interpolate all four
@@ -7,13 +9,17 @@ struct Panel {
   xAxis: vec4f, yAxis: vec4f, origin: vec4f,
   sizeAndScale: vec4f, color: vec4f
 }
-@group(0) @binding(0) var<uniform> panel: Panel;
+@group(0) @binding(0) var<storage, read> panels: array<Panel>;
 struct Vertex {
   @builtin(position) pos: vec4f,
-  @location(0) edges: vec4f
+  @location(0) edges: vec4f,
+  // Each vertex carries the same RGB and sampling mode. Flat interpolation
+  // changes multisampled corner coverage on Metal.
+  @location(1) @interpolate(linear) paint: vec4f
 }
 
-@vertex fn project(@builtin(vertex_index) id: u32) -> Vertex {
+@vertex fn project(@builtin(vertex_index) id: u32, @builtin(instance_index) index: u32) -> Vertex {
+  let panel = panels[index];
   let corner = id / 4u;
   let part = id % 4u;
   let offset = vec2f(panel.xAxis.w, panel.yAxis.w);
@@ -37,7 +43,7 @@ struct Vertex {
   let gy = vec4f(u.y-w.y*offset.x, v.y-w.y*offset.y, -u.y+w.y*far.x, -v.y+w.y*far.y);
   var edges = vec4f(x, y, size.x-x, size.y-y) * inverseSqrt(gx*gx+gy*gy) + point.z*.5;
   var xy = point.xy;
-  if (part != 3u) {
+  if (part != 3u && panel.origin.w < 2.) {
     let next = (corner + 1u) % 4u;
     let left = -normalize(vec2f(gx[corner], gy[corner]));
     let right = -normalize(vec2f(gx[next], gy[next]));
@@ -50,11 +56,12 @@ struct Vertex {
     edges -= point.z;
   }
   let clip = xy * panel.sizeAndScale.zw + vec2f(-point.z, point.z);
-  return Vertex(vec4f(clip, 0., point.z), edges);
+  return Vertex(vec4f(clip, 0., point.z), edges, vec4f(panel.color.rgb, panel.origin.w));
 }
 
 // Snap projected corners to the rasterizer's subpixel grid.
 fn projected(x: f32, y: f32) -> vec2f {
+  let panel = panels[0];
   let p = panel.xAxis.xyz*x + panel.yAxis.xyz*y + panel.origin.xyz;
   return round(p.xy/p.z * 256.) / 256.;
 }
@@ -74,9 +81,14 @@ fn inside(a: vec2f, b: vec2f, c: vec2f, d: vec2f, p: vec2f) -> f32 {
 }
 
 @fragment fn shade(vertex: Vertex) -> @location(0) vec4f {
-  // origin.w flags thin clipped strips. Test the four sample locations
-  // against the entire quad instead of using only the nearest edge.
-  if (panel.origin.w > 0.) {
+  let color = vec4f(vertex.paint.rgb, 1.);
+  // For a multisampled target, let the rasterizer cover the actual
+  // samples. Premixing adjacent strips would blend their shared area twice.
+  if (vertex.paint.w > 1.5) { return color; }
+  // The single-sample path submits exactly one panel. Approximate its
+  // thin strips with four tests.
+  if (vertex.paint.w > 0.5) {
+    let panel = panels[0];
     let lo = vec2f(panel.xAxis.w, panel.yAxis.w);
     let hi = lo + panel.sizeAndScale.xy;
     let a = projected(lo.x, lo.y);
@@ -88,14 +100,52 @@ fn inside(a: vec2f, b: vec2f, c: vec2f, d: vec2f, p: vec2f) -> f32 {
     let p = vertex.pos.xy;
     let n = inside(a,b,c,d,p+u) + inside(a,b,c,d,p-u)
           + inside(a,b,c,d,p+v) + inside(a,b,c,d,p-v);
-    return panel.color * (n * 0.25);
+    return color * (n * 0.25);
   }
   let d = min(vertex.edges.xy, vertex.edges.zw);
-  return panel.color * clamp(min(d.x, d.y) * vertex.pos.w, 0., 1.);
+  return color * clamp(min(d.x, d.y) * vertex.pos.w, 0., 1.);
 }
 `;
 
-const prepare = async (device: GPUDevice) => {
+export type ProjectedPanel = {
+	matrix: DOMMatrix;
+	dimensions: DOMRect;
+	sampleThinStrip: boolean;
+	color: string;
+};
+type PanelInput = ProjectedPanel & {rgb: number[]};
+
+// A multisample attachment can't receive a copyExternalImageToTexture.
+// Seed all samples with the existing backdrop before painting the faces.
+const prepareBackdrop = (device: GPUDevice) => {
+	const module = device.createShaderModule({
+		code: `
+@group(0) @binding(0) var backdrop: texture_2d<f32>;
+@vertex fn cover(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
+  return vec4f(vec2f(f32(i&1u), f32(i>>1u))*4.-1., 0., 1.);
+}
+@fragment fn backdropPixel(@builtin(position) p:vec4f)->@location(0) vec4f {
+  return textureLoad(backdrop, vec2i(p.xy), 0);
+}
+`,
+	});
+	return device.createRenderPipelineAsync({
+		layout: 'auto',
+		vertex: {module, entryPoint: 'cover'},
+		fragment: {
+			module,
+			entryPoint: 'backdropPixel',
+			targets: [{format: 'rgba8unorm'}],
+		},
+		multisample: {count: 4},
+	});
+};
+
+// Five vec4f values per WGSL Panel, packed in one storage buffer.
+const panelFloats = 20;
+const panelBytes = panelFloats * Float32Array.BYTES_PER_ELEMENT;
+
+const prepare = async (device: GPUDevice, multisample: boolean) => {
 	const module = device.createShaderModule({code: shader});
 	const blend: GPUBlendComponent = {
 		srcFactor: 'one',
@@ -109,6 +159,7 @@ const prepare = async (device: GPUDevice) => {
 			entryPoint: 'shade',
 			targets: [{format: 'rgba8unorm', blend: {color: blend, alpha: blend}}],
 		},
+		multisample: {count: multisample ? 4 : 1},
 		primitive: {topology: 'triangle-strip', stripIndexFormat: 'uint16'},
 	});
 	// Each corner contributes an incoming normal, a bisector, an outgoing
@@ -123,17 +174,92 @@ const prepare = async (device: GPUDevice) => {
 	});
 	device.queue.writeBuffer(indices, 0, new Uint16Array([...strip, 0]));
 	const params = device.createBuffer({
-		size: 80,
-		usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+		size: panelBytes,
+		usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
 	});
 	const group = device.createBindGroup({
 		layout: pipeline.getBindGroupLayout(0),
 		entries: [{binding: 0, resource: {buffer: params}}],
 	});
-	return {pipeline, indices, params, group, count: strip.length};
+	return {
+		pipeline,
+		indices,
+		params,
+		group,
+		count: strip.length,
+		copy: multisample ? await prepareBackdrop(device) : null,
+	};
 };
 
-const createRenderer = async (signal: AbortSignal) => {
+// A changing camera can require the other pipeline halfway through an export.
+// A stalled alternate compilation must leave the first pipeline usable.
+const withSetupTimeout = async <T>(
+	signal: AbortSignal,
+	setup: Promise<T>,
+): Promise<T | null> => {
+	let onAbort: () => void = () => {};
+	const aborted = new Promise<null>((resolve) => {
+		onAbort = () => resolve(null);
+		if (signal.aborted) onAbort();
+		else signal.addEventListener('abort', onAbort, {once: true});
+	});
+	const timer = setTimeout(onAbort, 2000);
+	try {
+		return await Promise.race([setup, aborted]);
+	} finally {
+		clearTimeout(timer);
+		signal.removeEventListener('abort', onAbort);
+	}
+};
+
+const shouldMultisample = (
+	context: OffscreenCanvasRenderingContext2D,
+	panels: ProjectedPanel[],
+) => {
+	if (panels.length < 2 || !panels.some(({sampleThinStrip}) => sampleThinStrip))
+		return false;
+	// The four-sample attachment and backdrop require 20 additional bytes
+	// per padded pixel. Keep larger exports on the existing per-face path.
+	const {width, height} = context.canvas;
+	const extraBytes =
+		Math.ceil(width / 64) * 64 * Math.ceil(height / 64) * 64 * 20;
+	return extraBytes <= 192 * 1024 * 1024;
+};
+
+// For disjoint rows, submitting faces that share the clipped strip's
+// paint first matches Chrome's multisample coverage at the far corners.
+// Preserve depth order whenever coverage can overlap, including the 1px
+// antialiasing ramp on each side. Keep the strip in its own draw.
+const orderHorizontalPanels = (panels: PanelInput[]) => {
+	if (panels.length < 3 || !panels[0].sampleThinStrip) return panels;
+	const [strip, ...faces] = panels;
+	if (faces.some((face) => face.sampleThinStrip)) return panels;
+
+	const rows = faces
+		.map(({matrix, dimensions, color}) => ({
+			bounds: transformDOMRect({matrix, rect: dimensions}),
+			color,
+		}))
+		.sort((a, b) => a.bounds.top - b.bounds.top);
+	// A wide row can contain shorter rows of the same color.
+	let {bottom} = rows[0].bounds;
+	for (let i = 1; i < rows.length; i++) {
+		const {bounds, color} = rows[i];
+		if (color !== rows[i - 1].color && !(bounds.top - bottom > 2)) {
+			return null;
+		}
+
+		bottom = Math.max(bottom, bounds.bottom);
+	}
+
+	return [
+		strip,
+		...faces.filter((face) => face.color === strip.color),
+		...faces.filter((face) => face.color !== strip.color),
+	];
+};
+
+const createRenderer = async (signal: AbortSignal, multi: boolean) => {
 	const adapter = await navigator.gpu?.requestAdapter();
 	if (!adapter || signal.aborted) return null;
 	const device = await adapter.requestDevice();
@@ -161,7 +287,8 @@ const createRenderer = async (signal: AbortSignal) => {
 	device.lost.then(() => {
 		lost = true;
 	});
-	const {pipeline, indices, params, group, count} = await prepare(device);
+	const initial = await prepare(device, multi);
+	let alternate: Promise<typeof initial | null> | undefined;
 	if (signal.aborted || lost) return null;
 	gpu.configure({
 		device,
@@ -171,10 +298,18 @@ const createRenderer = async (signal: AbortSignal) => {
 	} as GPUCanvasConfiguration);
 	return async (
 		ctx: OffscreenCanvasRenderingContext2D,
-		transform: DOMMatrix,
-		{bounds, sampleThinStrip}: {bounds: DOMRect; sampleThinStrip: boolean},
-		rgb: number[],
+		panels: PanelInput[],
+		multisampled: boolean,
 	) => {
+		const prepared =
+			multisampled === multi
+				? initial
+				: await (alternate ??= withSetupTimeout(
+						signal,
+						prepare(device, multisampled).catch(() => null),
+					));
+		if (!prepared) return false;
+		const {pipeline, indices, params, group, count, copy} = prepared;
 		if (signal.aborted || lost) return false;
 		const {width, height} = ctx.canvas;
 		// Chromium rounds its compositor backing size up to whole tiles.
@@ -184,54 +319,137 @@ const createRenderer = async (signal: AbortSignal) => {
 		if (Math.max(w, h) > device.limits.maxTextureDimension2D) return false;
 		if (canvas.width !== w) canvas.width = w;
 		if (canvas.height !== h) canvas.height = h;
-		const m = transform;
-		const values = new Float32Array([
-			m.a,
-			m.b,
-			m.m14,
-			bounds.left,
-			m.c,
-			m.d,
-			m.m24,
-			bounds.top,
-			m.e,
-			m.f,
-			m.m44,
-			Number(sampleThinStrip),
-			bounds.width,
-			bounds.height,
-			2 / w,
-			-2 / h,
-			...rgb,
-			1,
-		]);
+		const bufferSize = panels.length * panelBytes;
+		if (bufferSize > device.limits.maxStorageBufferBindingSize) return false;
 		let failed = false;
+		let surface: GPUTexture | undefined;
+		let backdrop: GPUTexture | undefined;
+		let buffer: GPUBuffer | undefined;
 		device.pushErrorScope('validation');
 		device.pushErrorScope('out-of-memory');
 		try {
 			const texture = gpu.getCurrentTexture();
-			// Blend against the painted background in the same render pass.
-			// Compositing an 8-bit transparent intermediate rounds the edge twice.
+			if (copy) {
+				surface = device.createTexture({
+					size: [w, h],
+					format: 'rgba8unorm',
+					sampleCount: 4,
+					usage: GPUTextureUsage.RENDER_ATTACHMENT,
+				});
+				backdrop = device.createTexture({
+					size: [w, h],
+					format: 'rgba8unorm',
+					usage:
+						GPUTextureUsage.COPY_DST |
+						GPUTextureUsage.TEXTURE_BINDING |
+						GPUTextureUsage.RENDER_ATTACHMENT,
+				});
+				buffer = device.createBuffer({
+					size: bufferSize,
+					usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+				});
+			}
+
 			device.queue.copyExternalImageToTexture(
 				{source: ctx.canvas},
-				{texture, premultipliedAlpha: true},
+				{texture: backdrop ?? texture, premultipliedAlpha: true},
 				[width, height],
 			);
-			device.queue.writeBuffer(params, 0, values);
 			const encoder = device.createCommandEncoder();
 			const pass = encoder.beginRenderPass({
 				colorAttachments: [
-					{view: texture.createView(), loadOp: 'load', storeOp: 'store'},
+					surface
+						? {
+								view: surface.createView(),
+								resolveTarget: texture.createView(),
+								loadOp: 'clear',
+								storeOp: 'discard',
+							}
+						: {view: texture.createView(), loadOp: 'load', storeOp: 'store'},
 				],
 			});
 			pass.setScissorRect(0, 0, width, height);
+			if (copy && backdrop) {
+				pass.setPipeline(copy);
+				pass.setBindGroup(
+					0,
+					device.createBindGroup({
+						layout: copy.getBindGroupLayout(0),
+						entries: [{binding: 0, resource: backdrop.createView()}],
+					}),
+				);
+				pass.draw(3);
+			}
+
 			pass.setPipeline(pipeline);
-			pass.setBindGroup(0, group);
 			pass.setIndexBuffer(indices, 'uint16');
-			pass.drawIndexed(count);
+			// Consecutive floor or ceiling panels share edge coverage when
+			// drawn as instances. Keep separate draws for mixed wall axes.
+			const horizontal = panels.every(
+				({matrix}) => matrix.m14 === 0 && matrix.b === 0 && matrix.m24 !== 0,
+			);
+			const instances = horizontal ? orderHorizontalPanels(panels) : null;
+			const ordered = instances ?? panels;
+			const values = new Float32Array(panels.length * panelFloats);
+			for (const [
+				index,
+				{matrix: m, dimensions: bounds, sampleThinStrip, rgb},
+			] of ordered.entries()) {
+				values.set(
+					[
+						m.a,
+						m.b,
+						m.m14,
+						bounds.left,
+						m.c,
+						m.d,
+						m.m24,
+						bounds.top,
+						m.e,
+						m.f,
+						m.m44,
+						sampleThinStrip ? (multisampled ? 2 : 1) : 0,
+						bounds.width,
+						bounds.height,
+						2 / w,
+						-2 / h,
+						...rgb,
+						1,
+					],
+					index * panelFloats,
+				);
+			}
+
+			device.queue.writeBuffer(buffer ?? params, 0, values);
+			pass.setBindGroup(
+				0,
+				buffer
+					? device.createBindGroup({
+							layout: pipeline.getBindGroupLayout(0),
+							entries: [{binding: 0, resource: {buffer}}],
+						})
+					: group,
+			);
+			for (let first = 0; first < panels.length; ) {
+				let end = first + 1;
+				if (instances) {
+					while (
+						end < panels.length &&
+						ordered[end].sampleThinStrip === ordered[first].sampleThinStrip
+					)
+						end++;
+				}
+
+				pass.drawIndexed(count, end - first, 0, 0, first);
+				first = end;
+			}
+
 			pass.end();
 			device.queue.submit([encoder.finish()]);
 		} finally {
+			surface?.destroy();
+			backdrop?.destroy();
+			buffer?.destroy();
 			const errors = await Promise.all([
 				device.popErrorScope(),
 				device.popErrorScope(),
@@ -260,19 +478,10 @@ export const makeProjectedFill = (signal: AbortSignal | null) => {
 	const controller = new AbortController();
 	const dispose = () => controller.abort();
 	return {
-		draw: async ({
-			context,
-			matrix,
-			dimensions,
-			sampleThinStrip,
-			color,
-		}: {
-			context: OffscreenCanvasRenderingContext2D;
-			matrix: DOMMatrix;
-			dimensions: DOMRect;
-			sampleThinStrip: boolean;
-			color: string;
-		}) => {
+		draw: async (
+			context: OffscreenCanvasRenderingContext2D,
+			panels: ProjectedPanel[],
+		) => {
 			if (
 				!navigator.gpu ||
 				signal?.aborted ||
@@ -281,30 +490,34 @@ export const makeProjectedFill = (signal: AbortSignal | null) => {
 				context.globalCompositeOperation !== 'source-over'
 			)
 				return false;
-			const match = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color);
-			if (!match) return false;
+			const multisampled = shouldMultisample(context, panels);
+			if (panels.length > 1 && !multisampled) return false;
+			const inputs: PanelInput[] = [];
+			for (const panel of panels) {
+				const match = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(panel.color);
+				if (!match) return false;
+				inputs.push({
+					...panel,
+					rgb: match.slice(1).map((c) => Number(c) / 255),
+				});
+			}
+
 			if (!pending) {
 				signal?.addEventListener('abort', dispose, {once: true});
-				const timer = setTimeout(dispose, 2000);
-				pending = Promise.race([
-					createRenderer(controller.signal),
-					new Promise<null>((resolve) =>
-						controller.signal.addEventListener('abort', () => resolve(null), {
-							once: true,
-						}),
-					),
-				]).finally(() => clearTimeout(timer));
+				pending = withSetupTimeout(
+					controller.signal,
+					createRenderer(controller.signal, multisampled),
+				);
 			}
 
 			try {
 				const draw = await pending;
-				if (!draw) return false;
-				return await draw(
-					context,
-					matrix,
-					{bounds: dimensions, sampleThinStrip},
-					match.slice(1).map((c) => Number(c) / 255),
-				);
+				if (!draw) {
+					dispose();
+					return false;
+				}
+
+				return await draw(context, inputs, multisampled);
 			} catch {
 				dispose();
 				return false;

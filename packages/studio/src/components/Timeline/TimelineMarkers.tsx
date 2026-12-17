@@ -1,4 +1,8 @@
-import {getEditorMarkers, type EditorMarker} from '@remotion/sdk';
+import {
+	EditorInternals,
+	getEditorMarkers,
+	type EditorMarker,
+} from '@remotion/sdk';
 import React, {
 	useCallback,
 	useContext,
@@ -50,11 +54,6 @@ import {
 	saveSequencePropsWithResult,
 	type SaveSequencePropChange,
 } from './save-sequence-prop';
-import {
-	getParentClock,
-	toParentDelta,
-	toCompositionDelta,
-} from './timeline-drag-clock';
 import {scrollableRef} from './timeline-refs';
 import {
 	getTimelineSelectionKey,
@@ -67,6 +66,8 @@ import {TIMELINE_TIME_INDICATOR_HEIGHT} from './TimelineTimeIndicators';
 import {TimelineWidthContext} from './TimelineWidthProvider';
 import {useDeleteTimelineItems} from './use-delete-timeline-items';
 import {TimelineRulerGestureContext} from './use-timeline-ruler-gesture';
+
+const {getParentClock, toCompositionDelta, toParentDelta} = EditorInternals;
 
 const FLAG_WIDTH = 15;
 const FLAG_HEIGHT = 15;

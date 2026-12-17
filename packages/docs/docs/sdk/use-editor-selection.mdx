@@ -35,7 +35,7 @@ A `EditorSelectionSnapshot` with the following properties.
 
 ### selectedItems
 
-A readonly array of `EditorSelectionItem` values. An item has a `type` discriminator. The `sequence` variant contains `nodePathInfo`; other variants represent a sequence property, effect, keyframe, easing segment, guide, or [marker](/docs/sdk/get-editor-markers). Use [`getEditorSelectionItemKey()`](/docs/sdk/get-editor-selection-item-key) to compare items by identity.
+A readonly array of `EditorSelectionItem` values. An item has a `type` discriminator. The `sequence` variant contains `nodePathInfo`; other variants represent a sequence property, effect, keyframe, easing segment, guide, or [marker](/docs/sdk/get-editor-markers). Use [`getEditorSelectionItemKey()`](/docs/sdk/get-editor-selection-item-key) to compare items by identity, and [`findEditorLayers()`](/docs/sdk/find-editor-layers) to find their layers.
 
 ### anchor
 
@@ -51,3 +51,4 @@ The controller's `select()` method accepts an object with `item`, `mode` (`'repl
 
 - [`createEditorController()`](/docs/sdk/create-editor-controller)
 - [`getEditorSelectionItemKey()`](/docs/sdk/get-editor-selection-item-key)
+- [`findEditorLayers()`](/docs/sdk/find-editor-layers)

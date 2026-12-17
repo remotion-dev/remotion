@@ -20,15 +20,20 @@ const cases = [
 	['contain', 'calc(100% - 5px) calc(50% + 10px)'],
 ] as const;
 
-const Canvas: React.FC<{readonly style: React.CSSProperties}> = ({style}) => {
+const Canvas: React.FC<{
+	readonly style: React.CSSProperties;
+	readonly alpha: number;
+}> = ({style, alpha}) => {
 	const ref = useRef<HTMLCanvasElement>(null);
 	useLayoutEffect(() => {
 		const ctx = ref.current!.getContext('2d')!;
+		ctx.clearRect(0, 0, 80, 40);
+		ctx.globalAlpha = alpha;
 		for (const [i, color] of ['red', 'blue', 'lime', 'yellow'].entries()) {
 			ctx.fillStyle = color;
 			ctx.fillRect((i % 2) * 40, Math.floor(i / 2) * 20, 40, 20);
 		}
-	}, []);
+	}, [alpha]);
 	return <canvas ref={ref} width={80} height={40} style={style} />;
 };
 
@@ -57,7 +62,7 @@ const Component: React.FC<{
 						transform: `translate(${frame * 2}px, ${-frame}px)`,
 					};
 					return kind === 'canvas' ? (
-						<Canvas key={kind + objectFit + position} style={style} />
+						<Canvas key={kind + objectFit + position} style={style} alpha={1} />
 					) : (
 						<Img
 							key={kind + objectFit + position}
@@ -230,6 +235,37 @@ export const portraitCanvasFit = {
 	component: PortraitGrid,
 } as const;
 
+const HalfPixelGrid = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: 'black'}}>
+			{(['contain', 'cover', 'fill'] as const).map((fit, i) => (
+				<Canvas
+					key={fit}
+					alpha={frame === 1 ? 0.5 : 1}
+					style={{
+						position: 'absolute',
+						objectFit: fit,
+						left: 9 + 96 * i,
+						top: 11,
+						width: 82,
+						height: 82,
+					}}
+				/>
+			))}
+		</AbsoluteFill>
+	);
+};
+
+export const halfPixelCanvasFit = {
+	...portraitCanvasFit,
+	component: HalfPixelGrid,
+	id: 'half-pixel-canvas-fit',
+	width: 288,
+	height: 104,
+	durationInFrames: 2,
+} as const;
+
 const LayeredCanvasGrid = () => {
 	const offset = useCurrentFrame() ? 0 : 10;
 	return (
@@ -336,3 +372,44 @@ export const reducedVideoCanvas = {
 	durationInFrames: 5,
 	component: ReducedVideoCanvas,
 } as const;
+
+const OffsetCanvas = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<canvas
+				ref={(canvas) => {
+					const context = canvas?.getContext('2d');
+					if (!context) return;
+					context.fillStyle = '#3267ac';
+					context.fillRect(0, 0, 160, 80);
+					context.fillStyle = '#b91d75';
+					for (let x = 0; x < 160; x += 18) context.fillRect(x, 0, 9, 80);
+				}}
+				width={frame === 1 || frame === 3 ? 80 : 160}
+				height={frame === 1 || frame === 3 ? 40 : 80}
+				className={
+					frame === 2 ? Internals.OBJECTFIT_CONTAIN_CLASS_NAME : undefined
+				}
+				style={{
+					position: 'absolute',
+					left: frame === 2 ? -17 : 17,
+					objectFit: frame === 3 ? 'none' : frame === 2 ? 'fill' : undefined,
+					top: 17,
+					width: frame === 4 ? 254.25 : frame === 5 ? 254.75 : 160,
+					height: frame === 4 ? 136.75 : frame === 5 ? 136.25 : 80,
+					display: 'block',
+				}}
+			/>
+		</AbsoluteFill>
+	);
+};
+
+export const offsetCanvas = {
+	id: 'offset-canvas',
+	component: OffsetCanvas,
+	width: 320,
+	height: 180,
+	fps: 30,
+	durationInFrames: 6,
+};

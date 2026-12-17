@@ -23,6 +23,7 @@ export {
 
 export type DelayRenderScope = {
 	remotion_renderReady: boolean;
+	remotion_onRenderReady?: () => void;
 	remotion_delayRenderTimeouts: {
 		[key: string]: {
 			label: string | null;
@@ -57,6 +58,22 @@ const timeoutSuspensions = new WeakMap<
 	DelayRenderScope,
 	TimeoutSuspensionState
 >();
+
+// Once a client render is unmounted, a late resume must not rearm its timers.
+export const disposeDelayRenderScope = (scope: DelayRenderScope) => {
+	const state = timeoutSuspensions.get(scope);
+	if (state) {
+		for (const entry of state.handles.values()) entry.cancel();
+		timeoutSuspensions.delete(scope);
+	}
+
+	for (const entry of Object.values(scope.remotion_delayRenderTimeouts)) {
+		clearTimeout(entry.timeout);
+	}
+
+	scope.remotion_delayRenderTimeouts = {};
+	scope.remotion_delayRenderHandles = [];
+};
 
 export const getDelayRenderSuspendedTime = (
 	scope: DelayRenderScope,
@@ -292,6 +309,7 @@ export const continueRenderInternal = ({
 		scope.remotion_cancelledError === undefined
 	) {
 		scope.remotion_renderReady = true;
+		scope.remotion_onRenderReady?.();
 	}
 };
 

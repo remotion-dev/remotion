@@ -1,5 +1,9 @@
 import {PlayerInternals} from '@remotion/player';
-import {EditorInternals, parseEditorScale} from '@remotion/sdk';
+import {
+	EditorInternals,
+	getCanvasLayerMove,
+	parseEditorScale,
+} from '@remotion/sdk';
 import React, {
 	useCallback,
 	useContext,
@@ -39,26 +43,28 @@ import {
 	getSelectedTransformOriginInfo,
 	getSequenceKeysContainingSelection,
 } from './selected-outline-measurement';
+import type {
+	GetSelectedOutlineMove,
+	SelectedOutlineMove,
+} from './selected-outline-move';
 import {orderOutlinesForRendering} from './selected-outline-order';
 import {
 	canEditSelectedOutlineCrop,
 	cropFieldKeys,
-	getEditableOutlineDragTargets,
 	rotateFieldKey,
 	scaleFieldKey,
 	transformOriginFieldKey,
 	translateFieldKey,
 	type SelectedOutlineCropDragTarget,
 	type SelectedOutlineCropFieldKey,
-	type SelectedOutlineDragTarget,
 	type SelectedOutlineLayoutTarget,
 	type SelectedOutlineSelection,
 	type SelectedOutlineTarget,
-	type SelectedOutlineTranslation,
 } from './selected-outline-types';
 import {SelectedOutlineKeyboardControls} from './SelectedOutlineKeyboardControls';
 import {SelectedOutlineRenderer} from './SelectedOutlineRenderer';
 import {getKeyframeDisplayOffset} from './Timeline/get-timeline-keyframes';
+import {getCurrentFrame as getTimelineFrame} from './Timeline/imperative-state';
 import {
 	useCurrentTimelineSelectionStateAsRef,
 	useTimelineSelection,
@@ -416,66 +422,6 @@ const calculateOutlineTargets = ({
 			cropValues,
 			propStatuses: nodePropStatuses,
 		});
-		const translation = ((): SelectedOutlineTranslation => {
-			if (connectedClientId === null) {
-				return {type: 'not-connected'};
-			}
-
-			if (!studioInteractivityEnabled) {
-				return {type: 'interactivity-disabled'};
-			}
-
-			if (controls === null || fieldSchema?.type !== 'translate') {
-				return {type: 'no-translate-control'};
-			}
-
-			if (propStatus === undefined) {
-				return {type: 'loading'};
-			}
-
-			switch (propStatus.status) {
-				case 'computed':
-					return {type: 'computed'};
-				case 'keyframed':
-					switch (propStatus.interpolationFunction) {
-						case 'interpolateColors':
-						case 'interpolatePaths':
-							return {type: 'unsupported-keyframes'};
-						case 'interpolate':
-							break;
-						default:
-							throw new Error(
-								`Unexpected interpolation: ${propStatus.interpolationFunction satisfies never}`,
-							);
-					}
-
-					break;
-				case 'static':
-					break;
-				default:
-					throw new Error(
-						`Unexpected position status: ${propStatus satisfies never}`,
-					);
-			}
-
-			return {
-				type: 'editable',
-				target: {
-					propStatus,
-					clientId: connectedClientId,
-					fieldDefault: fieldSchema.default,
-					runtimeValue: runtimeValues[translateFieldKey],
-					keyframePlaybackRate,
-					keyframeDisplayOffset: getKeyframeDisplayOffset({
-						propStatus,
-						keyframeDisplayOffset,
-						keyframePlaybackRate,
-					}),
-					nodePath,
-					schema: controls.schema,
-				},
-			};
-		})();
 		const canRotationDragStatus =
 			rotationPropStatus?.status === 'static' ||
 			(rotationPropStatus?.status === 'keyframed' &&
@@ -585,7 +531,6 @@ const calculateOutlineTargets = ({
 									: null,
 						}
 					: null,
-				translation,
 				scaleDrag: canScaleDrag
 					? {
 							propStatus: scalePropStatus,
@@ -718,7 +663,6 @@ const calculateOutlineTargets = ({
 };
 
 export type {
-	SelectedOutlineDragState,
 	SelectedOutlineRotationDragState,
 	SelectedOutlineScaleDragState,
 } from './selected-outline-types';
@@ -736,10 +680,10 @@ type ActiveSelectedOutlineOverlayProps = Omit<
 > & {
 	readonly calculateOutlineTargetsForCurrentState: CalculateOutlineTargets;
 	readonly draggingOutline: boolean;
-	readonly getAllDragTargets: () => readonly SelectedOutlineDragTarget[];
 	readonly getLatestOutlineTargetByKey: (
 		key: string,
 	) => SelectedOutlineTarget | undefined;
+	readonly getOutlineMove: GetSelectedOutlineMove;
 	readonly getSelectableOutlines: (
 		timelinePosition: number | null,
 	) => SelectableOutlines;
@@ -763,8 +707,8 @@ const ActiveSelectedOutlineOverlayUnmemoized: React.FC<
 	compositionHeight,
 	compositionWidth,
 	draggingOutline,
-	getAllDragTargets,
 	getLatestOutlineTargetByKey,
+	getOutlineMove,
 	getSelectableOutlines,
 	hoveredTimelineNodePathKey,
 	measureAllOutlines,
@@ -874,8 +818,8 @@ const ActiveSelectedOutlineOverlayUnmemoized: React.FC<
 			compositionHeight={compositionHeight}
 			compositionWidth={compositionWidth}
 			dragging={draggingOutline}
-			getAllDragTargets={getAllDragTargets}
 			getLatestOutlineTargetByKey={getLatestOutlineTargetByKey}
+			getOutlineMove={getOutlineMove}
 			outlineTargets={outlineTargets}
 			onDraggingChange={onDraggingChange}
 			onContextMenuOpenChange={onContextMenuOpenChange}
@@ -905,6 +849,9 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 	);
 	const {getDragOverrides} = useContext(
 		Internals.VisualModeDragOverridesContext,
+	);
+	const dragOverridesRef = useContext(
+		Internals.VisualModeDragOverridesRefContext,
 	);
 	const {getScaleLockState} = useContext(ScaleLockContext);
 	const {manuallyEnabledSequenceKeys} = useContext(Transform3DModeStateContext);
@@ -1134,66 +1081,104 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 		selectedSequenceKeys,
 		sequenceKeysContainingSelection,
 	]);
-	const getOutlineSelection = useCallback((): SelectedOutlineSelection => {
-		const currentItems = currentSelection.current.selectedItems;
-		if (currentItems.length === 0) {
-			return {type: 'empty'};
-		}
+	const getMoveOfOutlines = useCallback(
+		(outlines: SelectableOutlines, frame: number): SelectedOutlineMove | null =>
+			previewServerState.type === 'connected' && isStudioInteractivityEnabled()
+				? {
+						move: getCanvasLayerMove({
+							layers: outlines,
+							frame,
+							getSequencePropStatuses: ({sequenceSubscriptionKey}) =>
+								Internals.getPropStatusesCtx(
+									propStatuses,
+									sequenceSubscriptionKey,
+								) ?? null,
+							getOptimisticValues: ({sequenceSubscriptionKey}) =>
+								dragOverridesRef.current.getDragOverrides(
+									sequenceSubscriptionKey,
+								) ?? {},
+						}),
+						clientId: previewServerState.clientId,
+					}
+				: null,
+		[dragOverridesRef, previewServerState, propStatuses],
+	);
+	const getOutlineSelection = useCallback(
+		(frame: number): SelectedOutlineSelection => {
+			const currentItems = currentSelection.current.selectedItems;
+			if (currentItems.length === 0) {
+				return {type: 'empty'};
+			}
 
-		// Selected layers can be outside the current frame and have no mounted DOM.
-		// Only outline measurement and snapping need to be restricted to visible layers.
-		const selectedKeys = getSequenceKeysContainingSelection(currentItems);
-		if (selectedKeys.size === 0) {
-			return {type: 'guides-only'};
-		}
+			// Selected layers can be outside the current frame and have no mounted DOM.
+			// Only outline measurement and snapping need to be restricted to visible layers.
+			const selectedKeys = getSequenceKeysContainingSelection(currentItems);
+			if (selectedKeys.size === 0) {
+				return {type: 'guides-only'};
+			}
 
-		if (isFullscreen) {
-			return {type: 'fullscreen'};
-		}
+			if (isFullscreen) {
+				return {type: 'fullscreen'};
+			}
 
-		if (!isStudioSelectionEnabled()) {
-			return {type: 'selection-disabled'};
-		}
+			if (!isStudioSelectionEnabled()) {
+				return {type: 'selection-disabled'};
+			}
 
-		if (!previewSelectionAvailable) {
-			return {type: 'preview-unavailable'};
-		}
+			if (!previewSelectionAvailable) {
+				return {type: 'preview-unavailable'};
+			}
 
-		if (!editorShowOutlines) {
-			return {type: 'outlines-hidden'};
-		}
+			if (!editorShowOutlines) {
+				return {type: 'outlines-hidden'};
+			}
 
-		const selectableOutlines = getSelectableOutlines(null).filter(({key}) =>
-			selectedKeys.has(key),
-		);
-		if (selectableOutlines.length === 0) {
-			return {type: 'non-visual'};
-		}
+			const selectableOutlines = getSelectableOutlines(null).filter(({key}) =>
+				selectedKeys.has(key),
+			);
+			if (selectableOutlines.length === 0) {
+				return {type: 'non-visual'};
+			}
 
-		const targets = calculateOutlineTargetsForCurrentState({
-			getCanvasLayoutTargets: null,
-			mode: 'controls',
-			runtimeValuesByStore: new Map(),
-			selectableOutlines,
-			targetKey: null,
-			targetTimelinePosition: getCurrentFrame(),
-		}) as SelectedOutlineTarget[];
-		return {type: 'visual', targets};
-	}, [
-		calculateOutlineTargetsForCurrentState,
-		currentSelection,
-		editorShowOutlines,
-		getCurrentFrame,
-		getSelectableOutlines,
-		isFullscreen,
-		previewSelectionAvailable,
-	]);
-	const getAllDragTargets = useCallback((): SelectedOutlineDragTarget[] => {
-		const selection = getOutlineSelection();
-		return selection.type === 'visual'
-			? getEditableOutlineDragTargets(selection.targets)
-			: [];
-	}, [getOutlineSelection]);
+			const outlineMove = getMoveOfOutlines(selectableOutlines, frame);
+			return outlineMove === null
+				? {type: 'not-editable'}
+				: {type: 'visual', ...outlineMove};
+		},
+		[
+			currentSelection,
+			editorShowOutlines,
+			getMoveOfOutlines,
+			getSelectableOutlines,
+			isFullscreen,
+			previewSelectionAvailable,
+		],
+	);
+	const getKeyboardSelection = useCallback(
+		() => getOutlineSelection(getCurrentFrame()),
+		[getCurrentFrame, getOutlineSelection],
+	);
+	const getOutlineMove = useCallback<GetSelectedOutlineMove>(
+		(key) => {
+			if (key === null) {
+				const selection = getOutlineSelection(getTimelineFrame());
+				return selection.type === 'visual' ? selection : null;
+			}
+
+			const outline = getSelectableOutlinesAtFrame(getCurrentFrame()).find(
+				(candidate) => candidate.key === key,
+			);
+			return outline === undefined
+				? null
+				: getMoveOfOutlines([outline], getTimelineFrame());
+		},
+		[
+			getCurrentFrame,
+			getMoveOfOutlines,
+			getOutlineSelection,
+			getSelectableOutlinesAtFrame,
+		],
+	);
 	const onDraggingChange = useCallback(
 		(dragging: boolean) => {
 			setDraggingOutline(dragging);
@@ -1231,7 +1216,7 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 
 	return (
 		<>
-			<SelectedOutlineKeyboardControls getSelection={getOutlineSelection} />
+			<SelectedOutlineKeyboardControls getSelection={getKeyboardSelection} />
 			{measurementActive ? (
 				<ActiveSelectedOutlineOverlay
 					calculateOutlineTargetsForCurrentState={
@@ -1240,8 +1225,8 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 					compositionHeight={compositionHeight}
 					compositionWidth={compositionWidth}
 					draggingOutline={draggingOutline}
-					getAllDragTargets={getAllDragTargets}
 					getLatestOutlineTargetByKey={getLatestOutlineTargetByKey}
+					getOutlineMove={getOutlineMove}
 					getSelectableOutlines={getSelectableOutlinesForCanvas}
 					hoveredTimelineNodePathKey={hoveredTimelineNodePathKey}
 					measureAllOutlines={measureAllOutlines}

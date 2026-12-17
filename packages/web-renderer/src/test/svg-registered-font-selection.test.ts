@@ -97,7 +97,7 @@ test('embeds only the font faces needed by SVG text', async () => {
 	document.body.appendChild(svg);
 
 	try {
-		const embedded = getEmbeddedFontStyleForSvg(svg, null);
+		const embedded = getEmbeddedFontStyleForSvg(svg, null, null);
 		expect(embedded).not.toBeNull();
 		const css = await embedded!.css;
 		expect(css).toContain('base64,AQ==');
@@ -118,11 +118,12 @@ test('embeds only the font faces needed by SVG text', async () => {
 		block.appendChild(run);
 		document.body.appendChild(block);
 		try {
-			const clipped = await getEmbeddedFontStyleForSvg(svg, [block])!.css;
+			const clipped = await getEmbeddedFontStyleForSvg(svg, [block], null)!.css;
 			expect(clipped).toContain('base64,BQ==');
 			expect(clipped).not.toContain('base64,BA==');
 			block.style.textOverflow = 'ellipsis';
-			const truncated = await getEmbeddedFontStyleForSvg(svg, [block])!.css;
+			const truncated = await getEmbeddedFontStyleForSvg(svg, [block], null)!
+				.css;
 			expect(truncated).toContain('base64,BQ==');
 			expect(truncated).toContain('base64,BA==');
 			expect(truncated).not.toContain('base64,AQ==');

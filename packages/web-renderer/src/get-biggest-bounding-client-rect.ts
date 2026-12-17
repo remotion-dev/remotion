@@ -110,6 +110,7 @@ const measureInkPlane = (root: Element, element: Element) => {
 	using _rootTransform =
 		hasAnyTransformCssValue(style) || style.translate !== 'none'
 			? calculateTransforms({
+					textMeasurement: null,
 					element: root,
 					rootElement: root,
 					transformStyleCache: new WeakMap(),
@@ -117,6 +118,7 @@ const measureInkPlane = (root: Element, element: Element) => {
 				})
 			: null;
 	using measurement = calculateTransforms({
+		textMeasurement: null,
 		element,
 		rootElement: root,
 		transformStyleCache: new WeakMap(),
@@ -294,8 +296,10 @@ export const getBiggestBoundingClientRect = (
 
 		for (const shadow of shadows) {
 			if (!('inset' in shadow && shadow.inset)) {
+				// Group opacity can expose faint pixels beyond one blur radius,
+				// regardless of whether the subtree contains CJK text.
 				const blur =
-					allowOverhang && 'inset' in shadow
+					includeDescendantFilters && 'inset' in shadow
 						? getBoxShadowBlurMargin(shadow.blurRadius)
 						: shadow.blurRadius;
 				shadowLeft = Math.max(

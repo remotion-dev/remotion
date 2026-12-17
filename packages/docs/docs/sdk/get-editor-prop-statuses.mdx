@@ -1,0 +1,90 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-prop-statuses.png
+title: getEditorPropStatuses()
+crumb: '@remotion/sdk'
+---
+
+# getEditorPropStatuses()
+
+Evaluates the prop statuses that [`getNodeProps()`](/docs/codemods/get-node-props) reads from the source, so that the keyframe functions of `@remotion/sdk` accept them.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="get-opacity-keyframes.ts"
+// @moduleResolution: bundler
+import {getNodeProps, type CodemodProject} from '@remotion/codemods';
+import {getEditorKeyframes, getEditorPropStatuses, type EditorLayer} from '@remotion/sdk';
+
+export const getOpacityKeyframes = (project: CodemodProject, track: EditorLayer) => {
+  const {controls} = track.sequence;
+  if (!controls || !track.nodePathInfo) {
+    return [];
+  }
+
+  const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
+  const propStatuses = getEditorPropStatuses({
+    props: getNodeProps({
+      project,
+      node: {filePath: absolutePath, nodePath},
+      keys: ['style.opacity'],
+    }).props,
+    videoConfig: controls.videoConfigValues,
+    includeCallbackKeyframes: true,
+  });
+
+  return getEditorKeyframes({track, propStatus: propStatuses['style.opacity']});
+};
+```
+
+A number in the source can be an expression of the video config. In `interpolate(frame, [0, fps * 2], [0, 1])`, the second keyframe is at `fps * 2`. `getNodeProps()` does not execute the code and returns the expression. This function replaces it with a number: `60` in a composition with 30 FPS.
+
+## Parameters
+
+An object with the following properties:
+
+### props
+
+The `props` that [`getNodeProps()`](/docs/codemods/get-node-props#props) returns. The `props` of an entry in its [`effects`](/docs/codemods/get-node-props#effects) are accepted as well.
+
+### videoConfig
+
+The `width`, `height`, `fps` and `durationInFrames` that the element receives from [`useVideoConfig()`](/docs/use-video-config). Pass `videoConfigValues` of [`track.sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols).
+
+Pass `null` if the video config is not known. Props that depend on it are then `'computed'`.
+
+### includeCallbackKeyframes
+
+Whether to report keyframes inside a callback, such as `volume={(f) => interpolate(f, [0, 30], [0, 1])}`, as `'keyframed'`. If `false`, such a prop is `'computed'`.
+
+Pass `true` to show or edit keyframes. The frames of these keyframes are values of `f`. The keyframe functions can only place them on the timeline if `track` is the full `EditorLayer` from [`controller.layers`](/docs/sdk/create-editor-controller#layers), not an object with only `keyframeDisplayOffset` and `keyframePlaybackRate`.
+
+Pass `false` if no `EditorLayer` is available or if the code only handles keyframes that follow [`useCurrentFrame()`](/docs/use-current-frame).
+
+## Return value
+
+A record with the same keys as `props`. Each value is a `CanUpdateSequencePropStatus`, which can be imported from `remotion`:
+
+- `'static'` with the evaluated value as `codeValue`.
+- `'keyframed'` with a number as the `frame` of each keyframe.
+- `'computed'` if the prop cannot be edited.
+
+A prop that `getNodeProps()` reports as `'static'` or `'keyframed'` becomes `'computed'` in these cases, among others:
+
+- An expression does not evaluate to a finite number.
+- The evaluated keyframes are not in ascending order.
+- The keyframes are inside a callback and [`includeCallbackKeyframes`](#includecallbackkeyframes) is `false`.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Editing keyframes](/docs/sdk/keyframes)
+- [`getNodeProps()`](/docs/codemods/get-node-props)
+- [`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes)
+- [`getEditorPropValueAtFrame()`](/docs/sdk/get-editor-prop-value-at-frame)
