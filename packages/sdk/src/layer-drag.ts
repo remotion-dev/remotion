@@ -19,7 +19,6 @@ import {
 import type {EditorSelectionInteraction} from './selection';
 import type {EditorSequencePropChange} from './sequence-props-change';
 
-/** The pressed layer, or all selected layers. */
 type DraggedLayers = 'pressed' | 'selected';
 
 /**
@@ -66,7 +65,6 @@ export const startEditorLayerDrag = ({
 	 * click then selects the pressed layer, and a drag moves the selection.
 	 */
 	readonly insideSelection: boolean;
-	/** Whether the pressed layer can be moved. */
 	readonly canMove: boolean;
 	/** Whether Command or Ctrl is held to move the selection, not to change it. */
 	readonly modifierMoves: boolean;
