@@ -121,8 +121,18 @@ export const Layer = () => {
 	});
 };
 
+const originalIsPlayer = Object.getOwnPropertyDescriptor(
+	window,
+	'remotion_isPlayer',
+);
+
 afterAll(() => {
 	cleanup();
+	if (originalIsPlayer) {
+		Object.defineProperty(window, 'remotion_isPlayer', originalIsPlayer);
+	} else {
+		Reflect.deleteProperty(window, 'remotion_isPlayer');
+	}
 });
 
 test('the codemods write every move that getEditorLayerMove() allows', () => {
