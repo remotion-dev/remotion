@@ -43,6 +43,23 @@ const cases: {style: CSSProperties; text: React.ReactNode}[] = [
 		style: {font: 'bold 46px/55px Arial', transform: 'scale(1.25)'},
 		text: '€25.00',
 	},
+	{
+		style: {
+			width: 204.5,
+			paddingLeft: 3,
+			font: 'bold 32px/42px Arial',
+			transform: 'scale(1.25)',
+		},
+		text: 'I want to see this now!',
+	},
+	{
+		style: {font: '32px/42px monospace'},
+		text: (
+			<>
+				שלום <span>!?</span> עולם
+			</>
+		),
+	},
 ];
 const Caption = () => {
 	const frame = useCurrentFrame();

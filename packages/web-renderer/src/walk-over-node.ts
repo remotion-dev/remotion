@@ -9,6 +9,7 @@ import {
 	hasUnderlineGaps,
 } from './drawing/text/draw-text-with-svg';
 import {handleTextNode} from './drawing/text/handle-text-node';
+import {setTransform} from './drawing/transform';
 import type {InternalState} from './internal-state';
 
 // Measuring and painting one word at a time loses the browser's fractional
@@ -107,7 +108,7 @@ export const walkOverNode = async ({
 		const result = await processNode({
 			textMeasurement: null,
 			...options,
-			drawContent: async (args) => {
+			drawContent: async (args, getTextMatrix) => {
 				if (
 					args.computedStyle.backgroundClip !== 'text' &&
 					!node.matches('canvas,video,audio,iframe,object,select,textarea') &&
@@ -122,13 +123,24 @@ export const walkOverNode = async ({
 						isWrappedText(node, args.computedStyle) ||
 						hasUnderlineGaps(node, args.computedStyle))
 				) {
-					paintedText = await drawTextWithSvg({
-						block: node,
-						precedingFloats,
-						rootElement,
-						parentRect,
-						contextToDraw: args.contextToDraw,
-					});
+					const transform =
+						args.computedStyle.writingMode === 'horizontal-tb'
+							? getTextMatrix()
+							: null;
+					const previous = transform ? context.getTransform() : null;
+					try {
+						if (transform)
+							setTransform({ctx: context, transform, parentRect, scale});
+						paintedText = await drawTextWithSvg({
+							block: node,
+							precedingFloats,
+							rootElement,
+							parentRect,
+							contextToDraw: args.contextToDraw,
+						});
+					} finally {
+						if (previous) context.setTransform(previous);
+					}
 				}
 			},
 		});

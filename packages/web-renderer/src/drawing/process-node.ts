@@ -166,7 +166,12 @@ export const processNode = async ({
 	element: HTMLElement | SVGElement;
 	context: OffscreenCanvasRenderingContext2D;
 	draw: DrawFn;
-	drawContent: DrawFn | null;
+	drawContent:
+		| ((
+				args: Parameters<DrawFn>[0],
+				getTextMatrix: () => DOMMatrix | null,
+		  ) => Promise<void>)
+		| null;
 	logLevel: LogLevel;
 	parentRect: DOMRect;
 	internalState: InternalState;
@@ -803,7 +808,9 @@ export const processNode = async ({
 		computedStyle,
 		context,
 		draw,
-		drawContent,
+		drawContent: drawContent
+			? (args) => drawContent(args, transforms.getTextMatrix)
+			: null,
 		totalMatrix,
 		hasCssTransform: transforms.hasCssTransform,
 		parentRect,

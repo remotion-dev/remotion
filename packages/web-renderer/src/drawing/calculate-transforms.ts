@@ -545,11 +545,7 @@ export const calculateTransforms = ({
 		const cachedTransformStyle = transformStyleCache.get(parent);
 		// Cached ancestors may skip the rest of the transform walk, but a
 		// filter still establishes local coordinates for descendant text.
-		if (
-			textMeasurement &&
-			cachedTransformStyle &&
-			cachedTransformStyle.filter !== 'none'
-		)
+		if (cachedTransformStyle && cachedTransformStyle.filter !== 'none')
 			hasFilter = true;
 		const shouldReadComputedStyle =
 			parent === element || cachedTransformStyle === undefined;
@@ -585,7 +581,7 @@ export const calculateTransforms = ({
 				: snapshotTransformStyle(computedStyle, parent);
 
 		if (computedStyle !== null) {
-			if (textMeasurement && transformStyle.filter !== 'none') hasFilter = true;
+			if (transformStyle.filter !== 'none') hasFilter = true;
 			transformStyleCache.set(parent, transformStyle);
 		}
 
@@ -857,17 +853,19 @@ export const calculateTransforms = ({
 
 	// The temporary span has no paint layer of its own. Keep translations
 	// fractional, and snap only the layout origins of rotated or scaled layers.
-	const textLayers =
-		textMeasurement &&
+	const canSnapText = () =>
 		!hasFilter &&
 		!hasMotionPath &&
-		transforms.length > 1 &&
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) &&
-		transforms[0].matrices.every((m) => m.isIdentity) &&
 		transforms.every((t) => t.matrices.every((m) => m.is2D)) &&
-		!hasFractionalScroll(element, rootElement)
+		!hasFractionalScroll(element, rootElement);
+	const textLayers =
+		textMeasurement &&
+		transforms.length > 1 &&
+		transforms[0].matrices.every((m) => m.isIdentity) &&
+		canSnapText()
 			? textMeasurement
 			: null;
 	const {matrix: totalMatrix} = composeTransforms(
@@ -908,6 +906,12 @@ export const calculateTransforms = ({
 
 	return {
 		dimensions,
+		// Wrapped text is painted as block content without a measurement span.
+		// Resolve its layer origin only when the SVG text path is actually used.
+		getTextMatrix: () =>
+			hasCssTransform && canSnapText()
+				? composeTransforms(transforms, true, {layerTop: null}).matrix
+				: null,
 		getProjectedFillGeometry: () =>
 			// Preserve fractional motion on the card and its ancestors.
 			!hasMotionPath &&

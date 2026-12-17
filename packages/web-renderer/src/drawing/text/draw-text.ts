@@ -147,6 +147,9 @@ export const drawText = ({
 				!after.length &&
 				computedStyle.display === 'inline' &&
 				direction === 'ltr' &&
+				// Punctuation alone can inherit RTL ordering from adjacent runs
+				// even when the span's computed direction is LTR.
+				/[0-9\p{Script=Latin}]/u.test(caption) &&
 				// Printable ASCII, Latin letters with accents, currency and
 				// common quote and dash forms can share a left-to-right run.
 				/^[\x20-\x7e\p{Script=Latin}\u0300-\u036f\p{Sc}¡¿«»‘’“”–—…]+$/u.test(
