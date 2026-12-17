@@ -2,6 +2,33 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const Caption = () => {
 	const frame = useCurrentFrame();
+	if (frame === 7) {
+		return (
+			<AbsoluteFill
+				style={{
+					backgroundColor: '#345672',
+					justifyContent: 'center',
+					alignItems: 'center',
+				}}
+			>
+				<div
+					style={{
+						position: 'relative',
+						left: 0.25,
+						color: 'white',
+						font: 'bold 48px/55px Arial',
+						textAlign: 'center',
+						width: 420,
+						transform: 'rotate(-5deg)',
+						WebkitTextStroke: '6px #abcdef',
+					}}
+				>
+					MIX V 2026
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	return (
 		<AbsoluteFill
 			style={{
@@ -58,5 +85,5 @@ export const transformedCaption = {
 	width: 500,
 	height: 180,
 	fps: 30,
-	durationInFrames: 7,
+	durationInFrames: 8,
 } as const;

@@ -104,11 +104,17 @@ export const drawText = ({
 				span,
 			});
 
+			const isChromium = /Chrome\/|Chromium\//.test(
+				span.ownerDocument.defaultView?.navigator.userAgent ?? '',
+			);
 			const strokeWidth = parseFloat(webkitTextStrokeWidth);
 			const hasStroke = strokeWidth > 0;
 			if (hasStroke) {
 				contextToDraw.strokeStyle = webkitTextStrokeColor;
 				contextToDraw.lineWidth = strokeWidth;
+				// Chromium clips acute text joins at a miter limit of 4. The canvas
+				// default of 10 leaves long spikes on glyphs such as V and W.
+				if (isChromium) contextToDraw.miterLimit = 4;
 			}
 
 			const isRTL = direction === 'rtl';
@@ -136,9 +142,7 @@ export const drawText = ({
 			const caption = span.textContent;
 			let lineRect: DOMRect | null = null;
 			if (
-				/Chrome\/|Chromium\//.test(
-					span.ownerDocument.defaultView?.navigator.userAgent ?? '',
-				) &&
+				isChromium &&
 				!before.length &&
 				!after.length &&
 				computedStyle.display === 'inline' &&
