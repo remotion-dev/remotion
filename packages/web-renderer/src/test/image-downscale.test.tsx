@@ -101,6 +101,21 @@ test('magnified crops do not sample across the visible source edges', async (t) 
 	}
 });
 
+const getDrawArgs = (
+	image: HTMLImageElement,
+	contextToDraw: OffscreenCanvasRenderingContext2D,
+) => ({
+	contextToDraw,
+	backdrop: null,
+	dimensions: new DOMRect(
+		0,
+		0,
+		contextToDraw.canvas.width,
+		contextToDraw.canvas.height,
+	),
+	computedStyle: getComputedStyle(image),
+});
+
 test('restores the sampling quality after drawing a downscaled image', async (t) => {
 	if (t.task.file.projectName !== 'chromium') {
 		t.skip();
@@ -118,11 +133,7 @@ test('restores the sampling quality after drawing a downscaled image', async (t)
 	const draw = drawDomElement(image, state);
 	for (const quality of ['low', 'high'] as const) {
 		contextToDraw.imageSmoothingQuality = quality;
-		await draw({
-			contextToDraw,
-			dimensions: new DOMRect(0, 0, 128, 80),
-			computedStyle: getComputedStyle(image),
-		});
+		await draw(getDrawArgs(image, contextToDraw));
 		expect(contextToDraw.imageSmoothingQuality).toBe(quality);
 	}
 });
@@ -150,21 +161,12 @@ test('a transparent replacement clears the previous crop', async (t) => {
 		image.src = src;
 		await image.decode();
 		contextToDraw.clearRect(0, 0, 160, 120);
-		await draw({
-			contextToDraw,
-			dimensions: new DOMRect(0, 0, 160, 120),
-			computedStyle: getComputedStyle(image),
-		});
+		await draw(getDrawArgs(image, contextToDraw));
 		if (index === 0) {
 			first = state.imageCropBuffer.get(image)?.current ?? null;
 			const cached = state.imageCropBuffer.get(image)?.cached;
 			expect(cached).toBeDefined();
-			const repaint = () =>
-				draw({
-					contextToDraw,
-					dimensions: new DOMRect(0, 0, 160, 120),
-					computedStyle: getComputedStyle(image),
-				});
+			const repaint = () => draw(getDrawArgs(image, contextToDraw));
 			await repaint();
 			expect(state.imageCropBuffer.get(image)?.cached).toBe(cached);
 			const before = contextToDraw.getImageData(0, 0, 160, 120).data;
@@ -219,14 +221,7 @@ test.for([
 		await Promise.all(photos.map((image) => image.decode()));
 		const state = makeInternalState();
 		const paint = (image: HTMLImageElement) =>
-			drawDomElement(
-				image,
-				state,
-			)({
-				contextToDraw,
-				dimensions: new DOMRect(0, 0, 160, 120),
-				computedStyle: getComputedStyle(image),
-			});
+			drawDomElement(image, state)(getDrawArgs(image, contextToDraw));
 		const cache = state.imageCropBuffer;
 		try {
 			for (const photo of photos.slice(0, limit)) await paint(photo);
