@@ -56,11 +56,12 @@ export const getRepeatingGradient = async ({
 	const svg = document.createElementNS(ns, 'svg');
 	svg.setAttribute('width', String(w));
 	svg.setAttribute('height', String(h));
-	svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-	svg.setAttribute('preserveAspectRatio', 'none');
+	svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+
 	const foreign = document.createElementNS(ns, 'foreignObject');
-	foreign.setAttribute('width', '100%');
-	foreign.setAttribute('height', '100%');
+	foreign.setAttribute('width', String(width));
+	foreign.setAttribute('height', String(height));
+	foreign.setAttribute('transform', `scale(${w / width} ${h / height})`);
 	const box = document.createElement('div');
 	Object.assign(box.style, paint);
 	foreign.appendChild(box);
