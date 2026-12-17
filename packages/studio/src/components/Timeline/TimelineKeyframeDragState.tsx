@@ -1,4 +1,3 @@
-import {EditorInternals, type TimelineDraggedKeyframe} from '@remotion/sdk';
 import React, {
 	createContext,
 	useCallback,
@@ -6,8 +5,15 @@ import React, {
 	useMemo,
 	useState,
 } from 'react';
+import {
+	getTimelineSelectionKey,
+	type TimelineKeyframeSelection,
+} from './TimelineSelection';
 
-const {getTimelineKeyframeDragKey} = EditorInternals;
+type TimelineDraggedKeyframe = Omit<TimelineKeyframeSelection, 'type'>;
+
+const getDraggedKeyframeKey = (keyframe: TimelineDraggedKeyframe) =>
+	getTimelineSelectionKey({type: 'keyframe', ...keyframe});
 
 const emptyDraggedKeyframes = new Set<string>();
 
@@ -35,7 +41,7 @@ export const TimelineKeyframeDragStateProvider: React.FC<{
 
 	const setDraggedKeyframes = useCallback(
 		(keyframes: readonly TimelineDraggedKeyframe[]) => {
-			setDraggedKeys(new Set(keyframes.map(getTimelineKeyframeDragKey)));
+			setDraggedKeys(new Set(keyframes.map(getDraggedKeyframeKey)));
 		},
 		[],
 	);
@@ -46,7 +52,7 @@ export const TimelineKeyframeDragStateProvider: React.FC<{
 
 	const isKeyframeDragging = useCallback(
 		(keyframe: TimelineDraggedKeyframe) => {
-			return draggedKeys.has(getTimelineKeyframeDragKey(keyframe));
+			return draggedKeys.has(getDraggedKeyframeKey(keyframe));
 		},
 		[draggedKeys],
 	);

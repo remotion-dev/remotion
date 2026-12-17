@@ -119,6 +119,11 @@ export {
 } from './keyframe-settings';
 export type {EditorKeyframeSettings} from './keyframe-settings';
 export {getEditorKeyframeChangeOptimisticValue} from './keyframe-optimistic-value';
+export {startTimelineKeyframeDrag} from './timeline-keyframe-drag';
+export type {
+	TimelineKeyframeDragEnd,
+	TimelineKeyframeProp,
+} from './timeline-keyframe-drag';
 export {startEditorKeyframeDrag} from './keyframe-drag';
 export type {
 	EditorKeyframeDragEnd,
@@ -164,6 +169,4 @@ export type {
 	CanvasOutlineSnapPoint,
 	TimelineSequenceTimingLimits,
 	TimelineTrimLimitReason,
-	TimelineDraggedKeyframe,
-	TimelineKeyframeDragTarget,
 } from './editor-internals';

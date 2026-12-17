@@ -1,362 +1,416 @@
-import {moveKeyframesInPropStatus} from '@remotion/studio-shared';
-import type {
-	CanUpdateSequencePropStatusKeyframed,
-	DragOverrideValue,
-	InteractivitySchema,
-	SequencePropsSubscriptionKey,
-} from 'remotion';
+import type {CanUpdateSequencePropStatus, InteractivitySchema} from 'remotion';
+import type {EditorOptimisticValuesController} from './editor-controller';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import {
 	canMoveEditorKeyframes,
-	getEditorKeyframeMove,
+	getBoundedKeyframeDragDelta,
 	getEditorKeyframeMoves,
+	getMovedEditorKeyframeOptimisticValue,
+	type EditorKeyframeMoveTarget,
 } from './keyframe-move';
+import {hasKeyframeAtSourceFrame} from './keyframe-navigation';
+import type {
+	EditorKeyframeChange,
+	EditorKeyframeOperation,
+	EditorKeyframeTrack,
+} from './keyframes';
+import {getEditorKeyframeSourceFrame, withTrackTiming} from './keyframes';
+import {getCanvasOutlineSelectionInteraction} from './outline-interaction';
+import {
+	isPointerSessionRelease,
+	startCapturedPointerSession,
+} from './pointer-session';
 import type {
 	EditorSelectionInteraction,
 	EditorSelectionItem,
 } from './selection';
-import {getEditorNodePathInfoKey} from './selection';
+import {getEditorSelectionItemKey} from './selection';
 
-export type TimelineDraggedKeyframe = {
-	readonly nodePathInfo: SequenceNodePathInfo;
-	readonly frame: number;
-};
+const DRAG_THRESHOLD_PX = 3;
 
-type TimelineKeyframeDragTargetBase = {
-	readonly displayFrame: number;
-	readonly fieldKey: string;
-	readonly fileName: string;
-	readonly nodePath: SequencePropsSubscriptionKey;
+type KeyframeSelection = Extract<EditorSelectionItem, {type: 'keyframe'}>;
+
+type EasingSelection = Extract<EditorSelectionItem, {type: 'easing'}>;
+
+/** The prop, or the parameter of an effect, that a keyframe on the timeline belongs to. */
+export type TimelineKeyframeProp = {
+	/** The registered source node of the sequence. */
 	readonly nodePathInfo: SequenceNodePathInfo;
-	readonly propStatus: CanUpdateSequencePropStatusKeyframed;
+	/** The position in the `effects` array if `key` is a parameter of an effect, `null` for a prop of the element. */
+	readonly effectIndex: number | null;
+	readonly track: EditorKeyframeTrack;
+	/** The interactivity schema of the element or of the effect. */
 	readonly schema: InteractivitySchema;
-	readonly sourceFrame: number;
-	readonly keyframePlaybackRate: number;
+	readonly key: string;
+	readonly propStatus: CanUpdateSequencePropStatus | null;
 };
 
-export type TimelineKeyframeDragTarget =
-	| (TimelineKeyframeDragTargetBase & {
-			readonly type: 'sequence';
-	  })
-	| (TimelineKeyframeDragTargetBase & {
-			readonly type: 'effect';
-			readonly effectIndex: number;
-	  });
+export type TimelineKeyframeDragEnd = {
+	/**
+	 * One change for every prop with moved keyframes. Empty if the keyframes did
+	 * not move, if they cannot be moved there, and if the drag was cancelled. The
+	 * optimistic values are cleared after the call then.
+	 */
+	readonly changes: readonly EditorKeyframeChange<
+		Extract<EditorKeyframeOperation, {type: 'move'}>
+	>[];
+	/** The selection at the new frames, or `null` if it stays as it is. */
+	readonly selectedItems: readonly EditorSelectionItem[] | null;
+};
 
-type TimelineKeyframeSelection = EditorSelectionItem & {type: 'keyframe'};
+type DragGroup = {
+	readonly prop: TimelineKeyframeProp;
+	readonly targets: EditorKeyframeMoveTarget[];
+};
 
-type TimelineEasingSelection = Extract<EditorSelectionItem, {type: 'easing'}>;
-
-export const getTimelineKeyframeDragKey = ({
+const getKeyframesOfEasing = ({
 	nodePathInfo,
-	frame,
-}: TimelineDraggedKeyframe): string => {
-	return `${getEditorNodePathInfoKey(nodePathInfo)}.keyframe.${frame}`;
-};
-
-const isKeyframeSelection = (
-	selection: EditorSelectionItem,
-): selection is TimelineKeyframeSelection => selection.type === 'keyframe';
-
-const isEasingSelection = (
-	selection: EditorSelectionItem,
-): selection is TimelineEasingSelection => selection.type === 'easing';
-
-const keyframesForEasing = (
-	easing: TimelineEasingSelection,
-): TimelineKeyframeSelection[] => [
-	{
+	fromFrame,
+	toFrame,
+}: EasingSelection): KeyframeSelection[] =>
+	[fromFrame, toFrame].map((frame) => ({
 		type: 'keyframe',
-		nodePathInfo: easing.nodePathInfo,
-		frame: easing.fromFrame,
-	},
-	{
-		type: 'keyframe',
-		nodePathInfo: easing.nodePathInfo,
-		frame: easing.toFrame,
-	},
-];
+		nodePathInfo,
+		frame,
+	}));
 
-const deduplicateKeyframeSelections = (
-	keyframes: readonly TimelineKeyframeSelection[],
-) => {
-	const seen = new Set<string>();
-	return keyframes.filter((keyframe) => {
-		const key = JSON.stringify({
-			nodePathInfo: keyframe.nodePathInfo,
-			frame: keyframe.frame,
-		});
-		if (seen.has(key)) {
-			return false;
-		}
-
-		seen.add(key);
-		return true;
-	});
-};
-
-export const getKeyframesForTimelineKeyframeDrag = ({
-	currentSelections,
-	selectionItem,
-	shouldDragExistingSelection,
-}: {
-	readonly currentSelections: readonly EditorSelectionItem[];
-	readonly selectionItem: TimelineKeyframeSelection;
-	readonly shouldDragExistingSelection: boolean;
-}): TimelineKeyframeSelection[] => {
-	const selectedKeyframes = currentSelections.filter(isKeyframeSelection);
-	return shouldDragExistingSelection && selectedKeyframes.length > 0
-		? selectedKeyframes
-		: [selectionItem];
-};
-
-export const getKeyframesForTimelineEasingDrag = ({
-	currentSelections,
-	interaction,
-	selectionItem,
+const getKeyframesToDrag = ({
+	item,
 	selected,
+	replacesSelection,
+	selectedItems,
 }: {
-	readonly currentSelections: readonly EditorSelectionItem[];
-	readonly interaction: EditorSelectionInteraction;
-	readonly selectionItem: TimelineEasingSelection;
+	readonly item: KeyframeSelection | EasingSelection;
 	readonly selected: boolean;
-}): TimelineKeyframeSelection[] => {
-	if (interaction.mode !== 'replace') {
-		return keyframesForEasing(selectionItem);
+	readonly replacesSelection: boolean;
+	readonly selectedItems: readonly EditorSelectionItem[];
+}): readonly KeyframeSelection[] => {
+	const selectedKeyframes = selectedItems.filter(
+		(selection) => selection.type === 'keyframe',
+	);
+	if (item.type === 'keyframe') {
+		return selected && replacesSelection ? selectedKeyframes : [item];
 	}
 
-	const selectedKeyframes = currentSelections.filter(isKeyframeSelection);
+	if (!replacesSelection) {
+		return getKeyframesOfEasing(item);
+	}
+
 	if (selectedKeyframes.length > 0) {
 		return selectedKeyframes;
 	}
 
 	if (!selected) {
-		return keyframesForEasing(selectionItem);
+		return getKeyframesOfEasing(item);
 	}
 
-	const selectedEasings = currentSelections.filter(isEasingSelection);
-	return deduplicateKeyframeSelections(
-		(selectedEasings.length > 0 ? selectedEasings : [selectionItem]).flatMap(
-			keyframesForEasing,
-		),
-	);
+	// Neighboring segments share a keyframe.
+	return [
+		...new Map(
+			selectedItems
+				.filter((selection) => selection.type === 'easing')
+				.flatMap(getKeyframesOfEasing)
+				.map((keyframe) => [getEditorSelectionItemKey(keyframe), keyframe]),
+		).values(),
+	];
 };
 
-export const getTimelineSelectionsAfterKeyframeDrag = ({
+const getSelectionAfterDrag = ({
 	delta,
-	selections,
-	shouldDragExistingSelection,
-	targets,
+	keyframes,
+	selectedItems,
 }: {
 	readonly delta: number;
-	readonly selections: readonly EditorSelectionItem[];
-	readonly shouldDragExistingSelection: boolean;
-	readonly targets: readonly TimelineKeyframeDragTarget[];
-}): readonly EditorSelectionItem[] =>
-	shouldDragExistingSelection
-		? targets.map((target) => ({
-				type: 'keyframe',
-				nodePathInfo: target.nodePathInfo,
-				frame: target.displayFrame + delta,
-			}))
-		: selections;
-
-export const getTimelineSelectionsAfterEasingKeyframeDrag = ({
-	delta,
-	selections,
-	targets,
-}: {
-	readonly delta: number;
-	readonly selections: readonly EditorSelectionItem[];
-	readonly targets: readonly TimelineDraggedKeyframe[];
+	readonly keyframes: readonly KeyframeSelection[];
+	readonly selectedItems: readonly EditorSelectionItem[];
 }): EditorSelectionItem[] => {
-	const movedFrames = new Map(
-		targets.map((target) => [
-			getTimelineKeyframeDragKey(target),
-			target.frame + delta,
-		]),
-	);
+	const movedKeys = new Set(keyframes.map(getEditorSelectionItemKey));
+	const getFrame = (nodePathInfo: SequenceNodePathInfo, frame: number) =>
+		movedKeys.has(
+			getEditorSelectionItemKey({type: 'keyframe', nodePathInfo, frame}),
+		)
+			? frame + delta
+			: frame;
 
-	return selections.map((selection) => {
+	return selectedItems.map((selection) => {
 		if (selection.type === 'keyframe') {
-			const movedFrame = movedFrames.get(
-				getTimelineKeyframeDragKey({
-					nodePathInfo: selection.nodePathInfo,
-					frame: selection.frame,
-				}),
-			);
-
-			return movedFrame === undefined
-				? selection
-				: {
-						...selection,
-						frame: movedFrame,
-					};
+			return {
+				...selection,
+				frame: getFrame(selection.nodePathInfo, selection.frame),
+			};
 		}
 
 		if (selection.type === 'easing') {
-			const movedFromFrame =
-				movedFrames.get(
-					getTimelineKeyframeDragKey({
-						nodePathInfo: selection.nodePathInfo,
-						frame: selection.fromFrame,
-					}),
-				) ?? selection.fromFrame;
-			const movedToFrame =
-				movedFrames.get(
-					getTimelineKeyframeDragKey({
-						nodePathInfo: selection.nodePathInfo,
-						frame: selection.toFrame,
-					}),
-				) ?? selection.toFrame;
-
-			return movedFromFrame === selection.fromFrame &&
-				movedToFrame === selection.toFrame
-				? selection
-				: {
-						...selection,
-						fromFrame: movedFromFrame,
-						toFrame: movedToFrame,
-					};
+			return {
+				...selection,
+				fromFrame: getFrame(selection.nodePathInfo, selection.fromFrame),
+				toFrame: getFrame(selection.nodePathInfo, selection.toFrame),
+			};
 		}
 
 		return selection;
 	});
 };
 
-const getTargetGroupKey = (target: TimelineKeyframeDragTarget) => {
-	return JSON.stringify({
-		type: target.type,
-		nodePath: target.nodePath,
-		effectIndex: target.type === 'effect' ? target.effectIndex : null,
-		fieldKey: target.fieldKey,
-	});
-};
-
-const groupTargets = (targets: readonly TimelineKeyframeDragTarget[]) => {
-	const groups = new Map<string, TimelineKeyframeDragTarget[]>();
-	for (const target of targets) {
-		const key = getTargetGroupKey(target);
-		const group = groups.get(key) ?? [];
-		group.push(target);
-		groups.set(key, group);
-	}
-
-	return [...groups.values()];
-};
-
-export const canMoveTimelineKeyframeDragTargets = ({
-	targets,
-	delta,
-}: {
-	readonly targets: readonly TimelineKeyframeDragTarget[];
-	readonly delta: number;
-}) =>
-	groupTargets(targets).every((group) =>
-		canMoveEditorKeyframes({targets: group, delta}),
-	);
-
-export const getTimelineKeyframeDragOverrides = ({
-	delta,
-	targets,
-}: {
-	readonly delta: number;
-	readonly targets: readonly TimelineKeyframeDragTarget[];
-}) => {
-	const sequenceUpdates: {
-		nodePath: SequencePropsSubscriptionKey;
-		key: string;
-		value: DragOverrideValue;
-	}[] = [];
-	const effectUpdates: {
-		nodePath: SequencePropsSubscriptionKey;
-		effectIndex: number;
-		key: string;
-		value: DragOverrideValue;
-	}[] = [];
-	for (const group of groupTargets(targets)) {
-		const [first] = group;
-		if (!first) continue;
-		const status = moveKeyframesInPropStatus({
-			status: first.propStatus,
-			moves: getEditorKeyframeMoves(group, delta),
-		});
-		if (status.status !== 'keyframed') continue;
-		const value = {type: 'keyframed' as const, status};
-		if (first.type === 'sequence')
-			sequenceUpdates.push({
-				nodePath: first.nodePath,
-				key: first.fieldKey,
-				value,
-			});
-		else
-			effectUpdates.push({
-				nodePath: first.nodePath,
-				effectIndex: first.effectIndex,
-				key: first.fieldKey,
-				value,
-			});
-	}
-
-	return {sequenceUpdates, effectUpdates};
-};
-
-export const getTimelineKeyframeDragMoves = ({
-	delta,
-	targets,
-}: {
-	readonly delta: number;
-	readonly targets: readonly TimelineKeyframeDragTarget[];
-}) => {
-	const currentTargets = targets.filter(
-		(target, index, all) =>
-			all.findIndex(
-				(candidate) =>
-					getTargetGroupKey(candidate) === getTargetGroupKey(target) &&
-					candidate.sourceFrame === target.sourceFrame,
-			) === index,
-	);
-	return {
-		sequenceKeyframes: currentTargets
-			.filter(
-				(target): target is TimelineKeyframeDragTarget & {type: 'sequence'} =>
-					target.type === 'sequence',
-			)
-			.map((target) => ({
-				fileName: target.fileName,
-				nodePath: target.nodePath,
-				fieldKey: target.fieldKey,
-				...getEditorKeyframeMove(target, delta),
-				schema: target.schema,
-			})),
-		effectKeyframes: currentTargets
-			.filter(
-				(target): target is TimelineKeyframeDragTarget & {type: 'effect'} =>
-					target.type === 'effect',
-			)
-			.map((target) => ({
-				fileName: target.fileName,
-				nodePath: target.nodePath,
-				effectIndex: target.effectIndex,
-				fieldKey: target.fieldKey,
-				...getEditorKeyframeMove(target, delta),
-				schema: target.schema,
-			})),
-	};
-};
-
-export const getFrameDelta = ({
-	clientXDelta,
+/**
+ * Handles a pointer press on a keyframe of the timeline, or on the line between
+ * two keyframes: selects it, and moves keyframes while the pointer is dragged.
+ * Returns a function that cancels the drag, or `null` if the press cannot
+ * become a drag.
+ */
+export const startTimelineKeyframeDrag = ({
+	event,
+	captureTarget,
+	item,
+	getSelectedItems,
+	onSelect,
+	getKeyframeProp,
+	pixelsPerFrame,
 	durationInFrames,
-	timelineContentWidth,
+	optimisticValues,
+	onDragStart,
+	onDragMove,
+	onDragEnd,
 }: {
-	readonly clientXDelta: number;
+	readonly event: Pick<
+		PointerEvent,
+		| 'button'
+		| 'pointerId'
+		| 'clientX'
+		| 'shiftKey'
+		| 'metaKey'
+		| 'ctrlKey'
+		| 'preventDefault'
+		| 'stopPropagation'
+	>;
+	readonly captureTarget: Element;
+	/** The pressed keyframe, or the pressed line between two keyframes. */
+	readonly item: KeyframeSelection | EasingSelection;
+	/** Called at the press before `onSelect()`, and again when the keyframes were moved. */
+	readonly getSelectedItems: () => readonly EditorSelectionItem[];
+	readonly onSelect: (interaction: EditorSelectionInteraction) => void;
+	/**
+	 * Called once for every keyframe that should move, when the pointer has
+	 * moved far enough. A keyframe is left out if this returns `null`, or if the
+	 * prop has no keyframe at that frame.
+	 */
+	readonly getKeyframeProp: (
+		keyframe: KeyframeSelection,
+	) => TimelineKeyframeProp | null;
+	/** The width of one composition frame on the timeline. */
+	readonly pixelsPerFrame: number;
 	readonly durationInFrames: number;
-	readonly timelineContentWidth: number;
-}) => {
-	if (timelineContentWidth <= 0) {
-		return 0;
+	readonly optimisticValues: EditorOptimisticValuesController;
+	/** Called with the keyframes that move, at their current frames. */
+	readonly onDragStart:
+		| ((keyframes: readonly KeyframeSelection[]) => void)
+		| null;
+	/** Called with the previewed movement in composition frames whenever it changes. */
+	readonly onDragMove: ((delta: number) => void) | null;
+	/** Called once if a drag was possible, also after a click and a cancellation. */
+	readonly onDragEnd: (end: TimelineKeyframeDragEnd) => void;
+}): (() => void) | null => {
+	if (event.button !== 0) {
+		return null;
 	}
 
-	return Math.round((clientXDelta / timelineContentWidth) * durationInFrames);
+	event.preventDefault();
+	event.stopPropagation();
+
+	const interaction = getCanvasOutlineSelectionInteraction(event);
+	const replacesSelection = interaction.mode === 'replace';
+	const itemKey = getEditorSelectionItemKey(item);
+	const selectedItems = getSelectedItems();
+	const selected = selectedItems.some(
+		(selection) => getEditorSelectionItemKey(selection) === itemKey,
+	);
+	const isKeyframe = item.type === 'keyframe';
+	const selectsOnPress = isKeyframe
+		? !replacesSelection
+		: replacesSelection && !selected;
+	const selectsOnRelease = isKeyframe
+		? replacesSelection && !selected
+		: !selectsOnPress;
+	const keyframesToDrag = getKeyframesToDrag({
+		item,
+		selected,
+		replacesSelection,
+		selectedItems,
+	});
+	if (selectsOnPress) {
+		onSelect(interaction);
+	}
+
+	const startClientX = event.clientX;
+	const movedKeyframes: KeyframeSelection[] = [];
+	let groups: DragGroup[] | null = null;
+	let dragged = false;
+	let delta = 0;
+	let previewed = false;
+
+	const getGroups = () => {
+		if (groups !== null) {
+			return groups;
+		}
+
+		const groupsByProp = new Map<string, DragGroup>();
+		for (const keyframe of keyframesToDrag) {
+			const prop = getKeyframeProp(keyframe);
+			if (prop?.propStatus?.status !== 'keyframed') {
+				continue;
+			}
+
+			const propStatus = withTrackTiming(prop.track, prop.propStatus);
+			const sourceFrame = getEditorKeyframeSourceFrame({
+				track: prop.track,
+				propStatus,
+				frame: keyframe.frame,
+			});
+			if (!hasKeyframeAtSourceFrame(propStatus.keyframes, sourceFrame)) {
+				continue;
+			}
+
+			const propKey = JSON.stringify([
+				prop.nodePathInfo.sequenceSubscriptionKey,
+				prop.effectIndex,
+				prop.key,
+			]);
+			const group = groupsByProp.get(propKey) ?? {prop, targets: []};
+			groupsByProp.set(propKey, group);
+			group.targets.push({
+				propStatus,
+				displayFrame: keyframe.frame,
+				sourceFrame,
+				keyframePlaybackRate: prop.track.keyframePlaybackRate,
+			});
+			movedKeyframes.push(keyframe);
+		}
+
+		groups = [...groupsByProp.values()];
+		return groups;
+	};
+
+	const canMove = () =>
+		getGroups().every(({targets}) => canMoveEditorKeyframes({targets, delta}));
+
+	const clearOptimisticValues = () => {
+		if (!previewed) {
+			return;
+		}
+
+		previewed = false;
+		for (const {prop} of getGroups()) {
+			optimisticValues.clear(prop.nodePathInfo);
+		}
+	};
+
+	// Assigned once the listeners that it removes exist.
+	let cancel: () => void = () => undefined;
+	// Runs before Escape reaches the shortcuts of the application.
+	const onEscape = (keyEvent: KeyboardEvent) => {
+		if (keyEvent.key === 'Escape') {
+			keyEvent.preventDefault();
+			keyEvent.stopImmediatePropagation();
+			cancel();
+		}
+	};
+
+	cancel = startCapturedPointerSession({
+		event,
+		captureTarget,
+		onMove: (moveEvent) => {
+			const clientXDelta = moveEvent.clientX - startClientX;
+			if (!dragged && Math.abs(clientXDelta) < DRAG_THRESHOLD_PX) {
+				return;
+			}
+
+			const currentGroups = getGroups();
+			if (currentGroups.length === 0) {
+				cancel();
+				return;
+			}
+
+			const nextDelta = getBoundedKeyframeDragDelta({
+				delta:
+					pixelsPerFrame > 0 ? Math.round(clientXDelta / pixelsPerFrame) : 0,
+				durationInFrames,
+				targets: currentGroups.flatMap(({targets}) => targets),
+			});
+			if (dragged && nextDelta === delta) {
+				return;
+			}
+
+			if (!dragged) {
+				dragged = true;
+				onDragStart?.(movedKeyframes);
+			}
+
+			delta = nextDelta;
+			// A move that cannot be applied shows the keyframes at their original
+			// positions until the pointer moves on.
+			if (!canMove()) {
+				clearOptimisticValues();
+				onDragMove?.(0);
+				return;
+			}
+
+			previewed = true;
+			for (const {prop, targets} of currentGroups) {
+				optimisticValues.set({
+					nodePathInfo: prop.nodePathInfo,
+					effectIndex: prop.effectIndex,
+					key: prop.key,
+					value: getMovedEditorKeyframeOptimisticValue({targets, delta}),
+				});
+			}
+
+			onDragMove?.(delta);
+		},
+		onEnd: (reason, endEvent) => {
+			window.removeEventListener('keydown', onEscape, true);
+			const released = isPointerSessionRelease(reason, endEvent);
+			if (dragged && released && delta !== 0 && canMove()) {
+				onDragEnd({
+					changes: getGroups().map(({prop, targets}) => ({
+						nodePathInfo: prop.nodePathInfo,
+						effectIndex: prop.effectIndex,
+						key: prop.key,
+						schema: prop.schema,
+						operation: {
+							type: 'move',
+							moves: getEditorKeyframeMoves(targets, delta),
+						},
+					})),
+					selectedItems: isKeyframe
+						? selected && replacesSelection
+							? movedKeyframes.map(({nodePathInfo, frame}) => ({
+									type: 'keyframe',
+									nodePathInfo,
+									frame: frame + delta,
+								}))
+							: null
+						: getSelectionAfterDrag({
+								delta,
+								keyframes: movedKeyframes,
+								selectedItems: getSelectedItems(),
+							}),
+				});
+				return;
+			}
+
+			if (
+				released &&
+				selectsOnRelease &&
+				(!dragged || (isKeyframe && delta === 0))
+			) {
+				onSelect(interaction);
+			}
+
+			onDragEnd({changes: [], selectedItems: null});
+			clearOptimisticValues();
+		},
+	});
+	window.addEventListener('keydown', onEscape, true);
+
+	return cancel;
 };

@@ -149,7 +149,11 @@ export const getMovedEditorKeyframeOptimisticValue = ({
 }: {
 	readonly targets: readonly EditorKeyframeMoveTarget[];
 	readonly delta: number;
-}): EditorOptimisticValue => ({
-	type: 'keyframed',
-	status: getMovedEditorKeyframeStatus({targets, delta}),
-});
+}): EditorOptimisticValue => {
+	// The timing of a layer is a function, which cannot be sent to an isolated preview.
+	const {keyframeRanges: _, ...status} = {
+		keyframeRanges: null,
+		...getMovedEditorKeyframeStatus({targets, delta}),
+	};
+	return {type: 'keyframed', status};
+};

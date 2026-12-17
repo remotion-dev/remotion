@@ -17,7 +17,7 @@ import {
 	getEditorKeyframeSettingsChange,
 	getEditorKeyframeToggle,
 	getEditorKeyframeValueChange,
-	startEditorKeyframeDrag,
+	startTimelineKeyframeDrag,
 	type EditorKeyframeChange,
 	type SequenceNodePathInfo,
 } from '../index';
@@ -212,13 +212,23 @@ test('changes of an effect parameter name the effect', () => {
 
 	const previewed: EditorOptimisticValuesSetOptions[] = [];
 	const reported: EditorKeyframeChange[] = [];
-	startEditorKeyframeDrag({
-		event: {button: 0, pointerId: 1, clientX: 0},
+	const keyframes = [
+		['controls', 'amount'],
+		['effects', '0', 'amount'],
+		['effects', '1', 'amount'],
+	].map((auxiliaryKeys) => ({
+		type: 'keyframe' as const,
+		nodePathInfo: {...makeNodePathInfo(0), auxiliaryKeys},
+		frame: 10,
+	}));
+	startTimelineKeyframeDrag({
+		event: Object.assign(new MouseEvent('pointerdown'), {pointerId: 1}),
 		captureTarget: document.createElement('div'),
-		targets: [null, 0, 1].map((effectIndex) => ({
-			...target(effectIndex),
-			frame: 10,
-		})),
+		item: keyframes[0],
+		getSelectedItems: () => keyframes,
+		onSelect: () => undefined,
+		getKeyframeProp: ({nodePathInfo: {auxiliaryKeys}}) =>
+			target(auxiliaryKeys[0] === 'effects' ? Number(auxiliaryKeys[1]) : null),
 		pixelsPerFrame: 10,
 		durationInFrames: 100,
 		optimisticValues: {

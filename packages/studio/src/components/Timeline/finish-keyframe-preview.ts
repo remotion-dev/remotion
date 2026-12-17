@@ -1,4 +1,3 @@
-import {EditorInternals} from '@remotion/sdk';
 import type {ContextType} from 'react';
 import {unstable_batchedUpdates} from 'react-dom';
 import {Internals} from 'remotion';
@@ -12,8 +11,6 @@ import {
 	type TimelineSelection,
 	type useCurrentTimelineSelectionStateAsRef,
 } from './TimelineSelection';
-
-const {getTimelineKeyframeDragKey} = EditorInternals;
 
 export const finishKeyframePreview = ({
 	preview,
@@ -135,7 +132,8 @@ export const finishKeyframePreview = ({
 
 			if (!frames.has(target.sourceFrame))
 				missing.add(
-					getTimelineKeyframeDragKey({
+					getTimelineSelectionKey({
+						type: 'keyframe',
 						nodePathInfo: target.nodePathInfo,
 						frame: target.displayFrame,
 					}),
@@ -145,11 +143,12 @@ export const finishKeyframePreview = ({
 		const originals = previous.filter(Internals.truthy);
 		const hasMissingSelection = originals.some((selection) => {
 			if (selection.type === 'keyframe')
-				return missing.has(getTimelineKeyframeDragKey(selection));
+				return missing.has(getTimelineSelectionKey(selection));
 			if (selection.type === 'easing')
 				return [selection.fromFrame, selection.toFrame].some((frame) =>
 					missing.has(
-						getTimelineKeyframeDragKey({
+						getTimelineSelectionKey({
+							type: 'keyframe',
 							nodePathInfo: selection.nodePathInfo,
 							frame,
 						}),

@@ -12,13 +12,10 @@ import {
 	getEditorControllerInternals,
 } from '../editor-controller';
 import {getTimelineSequenceTimingLimits} from '../get-timeline-sequence-timing-limits';
-import {
-	startEditorKeyframeDrag,
-	type EditorKeyframeDragEnd,
-} from '../keyframe-drag';
 import {getEditorKeyframeEasingSegments} from '../keyframe-easing';
 import {getLayerKeyframeTiming} from '../keyframe-ranges';
 import {
+	type EditorKeyframeChange,
 	getEditorKeyframes,
 	getEditorKeyframeToggle,
 	getEditorPropValueAtFrame,
@@ -27,6 +24,7 @@ import {
 } from '../keyframes';
 import {getEditorMarkers} from '../markers';
 import {getEditorSequenceTimingLimits} from '../sequence-timing-limits';
+import {startTimelineKeyframeDrag} from '../timeline-keyframe-drag';
 
 const makeSequence = ({
 	id,
@@ -564,18 +562,23 @@ test('projects, toggles and drags callback keyframes under speed changes and loo
 	expect(getEditorPropValueAtFrame({...field, frame: 17})).toBeNull();
 	expect(getEditorKeyframeDisplayFrame({...field, sourceFrame: 6})).toBeNaN();
 
-	const drags: EditorKeyframeDragEnd[] = [];
+	const changes: EditorKeyframeChange[] = [];
 	const controller = createEditorController();
-	const drag = startEditorKeyframeDrag({
-		event: {button: 0, pointerId: 1, clientX: 160},
+	const drag = startTimelineKeyframeDrag({
+		event: Object.assign(new MouseEvent('pointerdown', {clientX: 160}), {
+			pointerId: 1,
+		}),
 		captureTarget: document.createElement('div'),
-		targets: [{...field, nodePathInfo, effectIndex: null, frame: 16}],
+		item: {type: 'keyframe', nodePathInfo, frame: 16},
+		getSelectedItems: () => [],
+		onSelect: () => undefined,
+		getKeyframeProp: () => ({...field, nodePathInfo, effectIndex: null}),
 		pixelsPerFrame: 10,
 		durationInFrames: 100,
 		optimisticValues: controller.optimisticValues,
 		onDragStart: null,
 		onDragMove: null,
-		onDragEnd: (change) => drags.push(change),
+		onDragEnd: (end) => changes.push(...end.changes),
 	});
 	try {
 		window.dispatchEvent(
@@ -584,12 +587,12 @@ test('projects, toggles and drags callback keyframes under speed changes and loo
 		window.dispatchEvent(
 			new PointerEvent('pointerup', {pointerId: 1, buttons: 0, clientX: 140}),
 		);
-		expect(drags[0].changes[0].operation).toEqual({
+		expect(changes[0].operation).toEqual({
 			type: 'move',
 			moves: [{fromFrame: 2, toFrame: 4}],
 		});
 	} finally {
-		drag();
+		drag?.();
 	}
 
 	// A keyframe exactly where a slow frame ends belongs to the next span.
