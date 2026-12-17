@@ -230,7 +230,11 @@ const siteConfig: VercelConfig = {
 			],
 			[
 				'/docs/sdk/get-canvas-keyframe-display-frame',
+				'/docs/sdk/get-editor-keyframes',
+			],
+			[
 				'/docs/sdk/get-editor-keyframe-display-frame',
+				'/docs/sdk/get-editor-keyframes',
 			],
 			[
 				'/docs/sdk/get-canvas-keyframe-easing-change',

@@ -158,10 +158,6 @@ export const TableOfContents: React.FC = () => {
 					<strong>getEditorKeyframeSourceFrame()</strong>
 					<div>Convert a composition frame to the interpolation clock</div>
 				</TOCItem>
-				<TOCItem link="/docs/sdk/get-editor-keyframe-display-frame">
-					<strong>getEditorKeyframeDisplayFrame()</strong>
-					<div>Convert an interpolation frame to the composition</div>
-				</TOCItem>
 				<TOCItem link="/docs/sdk/parse-editor-translate">
 					<strong>parseEditorTranslate()</strong>
 					<div>Read pixel coordinates from a translate value</div>

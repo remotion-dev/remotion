@@ -8183,15 +8183,6 @@ export const articles = [
 		slug: 'sdk/get-editor-keyframe-change-optimistic-value',
 	},
 	{
-		id: 'sdk/get-editor-keyframe-display-frame',
-		title: 'getEditorKeyframeDisplayFrame()',
-		relativePath: 'docs/sdk/get-editor-keyframe-display-frame.mdx',
-		compId: 'articles-docs-sdk-get-editor-keyframe-display-frame',
-		crumb: '@remotion/sdk',
-		noAi: false,
-		slug: 'sdk/get-editor-keyframe-display-frame',
-	},
-	{
 		id: 'sdk/get-editor-keyframe-easing-change',
 		title: 'getEditorKeyframeEasingChange()',
 		relativePath: 'docs/sdk/get-editor-keyframe-easing-change.mdx',

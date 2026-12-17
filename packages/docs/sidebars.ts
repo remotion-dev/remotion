@@ -2232,7 +2232,6 @@ const sidebars: SidebarsConfig = {
 				'sdk/get-editor-keyframe-change-optimistic-value',
 				'sdk/get-editor-prop-value-at-frame',
 				'sdk/get-editor-keyframe-source-frame',
-				'sdk/get-editor-keyframe-display-frame',
 				'sdk/parse-editor-translate',
 				'sdk/serialize-editor-translate',
 				'sdk/parse-editor-translate-with-units',

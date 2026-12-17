@@ -19,7 +19,6 @@ import {
 	getEditorKeyframes,
 	getEditorKeyframeToggle,
 	getEditorPropValueAtFrame,
-	getEditorKeyframeDisplayFrame,
 	getEditorKeyframeSourceFrame,
 } from '../keyframes';
 import {getEditorMarkers} from '../markers';
@@ -415,14 +414,8 @@ test('a child expression uses the parent frame while its speed callback starts a
 	expect(frames(propStatus)).toEqual([30, 60]);
 	expect(getEditorKeyframeSourceFrame({track, propStatus, frame: 40})).toBe(40);
 	expect(
-		getEditorKeyframeDisplayFrame({track, propStatus, sourceFrame: 40}),
-	).toBe(40);
-	expect(
 		getEditorKeyframeSourceFrame({track, propStatus: null, frame: 35}),
 	).toBe(30);
-	expect(
-		getEditorKeyframeDisplayFrame({track, propStatus: null, sourceFrame: 30}),
-	).toBe(35);
 	const adjusted = {
 		...propStatus,
 		keyframeDisplayOffsetAdjustment: 2,
@@ -491,7 +484,6 @@ test('projects, toggles and drags callback keyframes under speed changes and loo
 	expect(
 		frames.map(({frame}) => getEditorKeyframeSourceFrame({...field, frame})),
 	).toEqual([0, 2, 5, 0, 2]);
-	expect(getEditorKeyframeDisplayFrame({...field, sourceFrame: 5})).toBe(14.5);
 	expect(getEditorPropValueAtFrame({...field, frame: 14})).toBeCloseTo(1);
 	// The parent speeds up at frame 14. Only the loop at 15 interrupts the curve.
 	expect(
@@ -560,7 +552,6 @@ test('projects, toggles and drags callback keyframes under speed changes and loo
 	expect(getEditorKeyframeSourceFrame({...field, frame: 17})).toBeNaN();
 	expect(toggle(17).change).toBeNull();
 	expect(getEditorPropValueAtFrame({...field, frame: 17})).toBeNull();
-	expect(getEditorKeyframeDisplayFrame({...field, sourceFrame: 6})).toBeNaN();
 
 	const changes: EditorKeyframeChange[] = [];
 	const controller = createEditorController();

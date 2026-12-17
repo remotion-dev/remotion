@@ -13,8 +13,6 @@ import type {
 } from './get-timeline-sequence-sort-key';
 import {
 	getKeyframeDisplayOffset,
-	getKeyframeDisplayFrameInRange,
-	getKeyframePlaybackRate,
 	getKeyframeSourceFrame,
 	getTimelineKeyframes,
 } from './keyframe-frames';
@@ -26,7 +24,6 @@ import {
 } from './keyframe-navigation';
 import {
 	getLayerKeyframeTiming,
-	getKeyframeRanges,
 	withKeyframeTiming,
 	getStaticCallbackStatus,
 } from './keyframe-ranges';
@@ -161,46 +158,6 @@ export const getEditorKeyframeSourceFrame = ({
 		keyframePlaybackRate: track.keyframePlaybackRate,
 		propStatus: withTrackTiming(track, propStatus),
 	});
-};
-
-/** Converts a frame of the prop's interpolation to a composition frame. */
-export const getEditorKeyframeDisplayFrame = ({
-	track,
-	propStatus,
-	sourceFrame,
-}: {
-	readonly track: EditorKeyframeTrack;
-	readonly propStatus: CanUpdateSequencePropStatus | null;
-	readonly sourceFrame: number;
-}): number => {
-	if (
-		!propStatus &&
-		'sequence' in track &&
-		track.sequence.timelineClock?.parent
-	) {
-		return track.sequence.timelineClock.parent.toComposition(sourceFrame);
-	}
-
-	const mounted = withTrackTiming(track, propStatus);
-	const timing = getKeyframeRanges(mounted);
-	if (timing) {
-		for (const range of timing()) {
-			const frame = getKeyframeDisplayFrameInRange(range, sourceFrame);
-			if (frame !== null) return frame;
-		}
-
-		return NaN;
-	}
-
-	return (
-		sourceFrame /
-			getKeyframePlaybackRate(propStatus, track.keyframePlaybackRate) +
-		getKeyframeDisplayOffset({
-			propStatus,
-			keyframeDisplayOffset: track.keyframeDisplayOffset,
-			keyframePlaybackRate: track.keyframePlaybackRate,
-		})
-	);
 };
 
 /** The schema field of a key in dot notation, including fields of enum variants. */
