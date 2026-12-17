@@ -75,7 +75,12 @@ export const drawBackground = async ({
 	};
 
 	const clipText = backgroundClip.includes('text');
-	const backgroundBox = clipText ? snapTextBox(rect, scale) : rect;
+	// Filtered and transformed layers have their own paint coordinates. Rounding the
+	// local box here would shift the gradient before the layer is placed.
+	const backgroundBox =
+		clipText && !hasCssTransform && computedStyle.filter === 'none'
+			? snapTextBox(rect, scale)
+			: rect;
 	const boundingRect = getBoxBasedOnBackgroundClip(
 		backgroundBox,
 		computedStyle,
