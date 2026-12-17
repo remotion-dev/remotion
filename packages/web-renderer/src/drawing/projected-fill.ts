@@ -1,3 +1,5 @@
+import {transformDOMRect} from './transform-rect-with-matrix';
+
 // Project a solid quad with an antialiasing ramp one device pixel wide.
 // The coverage calculation follows Skia Graphite's per-edge quad model.
 // Only the nearest edge contributes at a corner. Interpolate all four
@@ -7,13 +9,17 @@ struct Panel {
   xAxis: vec4f, yAxis: vec4f, origin: vec4f,
   sizeAndScale: vec4f, color: vec4f
 }
-@group(0) @binding(0) var<uniform> panel: Panel;
+@group(0) @binding(0) var<storage, read> panels: array<Panel>;
 struct Vertex {
   @builtin(position) pos: vec4f,
-  @location(0) edges: vec4f
+  @location(0) edges: vec4f,
+  // Each vertex carries the same RGB and sampling mode. Flat interpolation
+  // changes multisampled corner coverage on Metal.
+  @location(1) @interpolate(linear) paint: vec4f
 }
 
-@vertex fn project(@builtin(vertex_index) id: u32) -> Vertex {
+@vertex fn project(@builtin(vertex_index) id: u32, @builtin(instance_index) index: u32) -> Vertex {
+  let panel = panels[index];
   let corner = id / 4u;
   let part = id % 4u;
   let offset = vec2f(panel.xAxis.w, panel.yAxis.w);
@@ -50,11 +56,12 @@ struct Vertex {
     edges -= point.z;
   }
   let clip = xy * panel.sizeAndScale.zw + vec2f(-point.z, point.z);
-  return Vertex(vec4f(clip, 0., point.z), edges);
+  return Vertex(vec4f(clip, 0., point.z), edges, vec4f(panel.color.rgb, panel.origin.w));
 }
 
 // Snap projected corners to the rasterizer's subpixel grid.
 fn projected(x: f32, y: f32) -> vec2f {
+  let panel = panels[0];
   let p = panel.xAxis.xyz*x + panel.yAxis.xyz*y + panel.origin.xyz;
   return round(p.xy/p.z * 256.) / 256.;
 }
@@ -74,11 +81,14 @@ fn inside(a: vec2f, b: vec2f, c: vec2f, d: vec2f, p: vec2f) -> f32 {
 }
 
 @fragment fn shade(vertex: Vertex) -> @location(0) vec4f {
+  let color = vec4f(vertex.paint.rgb, 1.);
   // For a multisampled target, let the rasterizer cover the actual
   // samples. Premixing adjacent strips would blend their shared area twice.
-  if (panel.origin.w == 2.) { return panel.color; }
-  // On single-sample surfaces, approximate thin strips with four tests.
-  if (panel.origin.w > 0.) {
+  if (vertex.paint.w > 1.5) { return color; }
+  // The single-sample path submits exactly one panel. Approximate its
+  // thin strips with four tests.
+  if (vertex.paint.w > 0.5) {
+    let panel = panels[0];
     let lo = vec2f(panel.xAxis.w, panel.yAxis.w);
     let hi = lo + panel.sizeAndScale.xy;
     let a = projected(lo.x, lo.y);
@@ -90,10 +100,10 @@ fn inside(a: vec2f, b: vec2f, c: vec2f, d: vec2f, p: vec2f) -> f32 {
     let p = vertex.pos.xy;
     let n = inside(a,b,c,d,p+u) + inside(a,b,c,d,p-u)
           + inside(a,b,c,d,p+v) + inside(a,b,c,d,p-v);
-    return panel.color * (n * 0.25);
+    return color * (n * 0.25);
   }
   let d = min(vertex.edges.xy, vertex.edges.zw);
-  return panel.color * clamp(min(d.x, d.y) * vertex.pos.w, 0., 1.);
+  return color * clamp(min(d.x, d.y) * vertex.pos.w, 0., 1.);
 }
 `;
 
@@ -131,6 +141,10 @@ const prepareBackdrop = (device: GPUDevice) => {
 	});
 };
 
+// Five vec4f values per WGSL Panel, packed in one storage buffer.
+const panelFloats = 20;
+const panelBytes = panelFloats * Float32Array.BYTES_PER_ELEMENT;
+
 const prepare = async (device: GPUDevice, multisample: boolean) => {
 	const module = device.createShaderModule({code: shader});
 	const blend: GPUBlendComponent = {
@@ -160,8 +174,8 @@ const prepare = async (device: GPUDevice, multisample: boolean) => {
 	});
 	device.queue.writeBuffer(indices, 0, new Uint16Array([...strip, 0]));
 	const params = device.createBuffer({
-		size: 80,
-		usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+		size: panelBytes,
+		usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
 	});
 	const group = device.createBindGroup({
 		layout: pipeline.getBindGroupLayout(0),
@@ -210,6 +224,39 @@ const shouldMultisample = (
 	const extraBytes =
 		Math.ceil(width / 64) * 64 * Math.ceil(height / 64) * 64 * 20;
 	return extraBytes <= 192 * 1024 * 1024;
+};
+
+// For disjoint rows, submitting faces that share the clipped strip's
+// paint first matches Chrome's multisample coverage at the far corners.
+// Preserve depth order whenever coverage can overlap, including the 1px
+// antialiasing ramp on each side. Keep the strip in its own draw.
+const orderHorizontalPanels = (panels: PanelInput[]) => {
+	if (panels.length < 3 || !panels[0].sampleThinStrip) return panels;
+	const [strip, ...faces] = panels;
+	if (faces.some((face) => face.sampleThinStrip)) return panels;
+
+	const rows = faces
+		.map(({matrix, dimensions, color}) => ({
+			bounds: transformDOMRect({matrix, rect: dimensions}),
+			color,
+		}))
+		.sort((a, b) => a.bounds.top - b.bounds.top);
+	// A wide row can contain shorter rows of the same color.
+	let {bottom} = rows[0].bounds;
+	for (let i = 1; i < rows.length; i++) {
+		const {bounds, color} = rows[i];
+		if (color !== rows[i - 1].color && !(bounds.top - bottom > 2)) {
+			return null;
+		}
+
+		bottom = Math.max(bottom, bounds.bottom);
+	}
+
+	return [
+		strip,
+		...faces.filter((face) => face.color === strip.color),
+		...faces.filter((face) => face.color !== strip.color),
+	];
 };
 
 const createRenderer = async (signal: AbortSignal, multi: boolean) => {
@@ -272,11 +319,8 @@ const createRenderer = async (signal: AbortSignal, multi: boolean) => {
 		if (Math.max(w, h) > device.limits.maxTextureDimension2D) return false;
 		if (canvas.width !== w) canvas.width = w;
 		if (canvas.height !== h) canvas.height = h;
-		const stride =
-			Math.ceil(80 / device.limits.minUniformBufferOffsetAlignment) *
-			device.limits.minUniformBufferOffsetAlignment;
-		const bufferSize = panels.length * stride;
-		if (copy && bufferSize > device.limits.maxBufferSize) return false;
+		const bufferSize = panels.length * panelBytes;
+		if (bufferSize > device.limits.maxStorageBufferBindingSize) return false;
 		let failed = false;
 		let surface: GPUTexture | undefined;
 		let backdrop: GPUTexture | undefined;
@@ -302,7 +346,7 @@ const createRenderer = async (signal: AbortSignal, multi: boolean) => {
 				});
 				buffer = device.createBuffer({
 					size: bufferSize,
-					usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+					usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
 				});
 			}
 
@@ -339,42 +383,65 @@ const createRenderer = async (signal: AbortSignal, multi: boolean) => {
 
 			pass.setPipeline(pipeline);
 			pass.setIndexBuffer(indices, 'uint16');
+			// Consecutive floor or ceiling panels share edge coverage when
+			// drawn as instances. Keep separate draws for mixed wall axes.
+			const horizontal = panels.every(
+				({matrix}) => matrix.m14 === 0 && matrix.b === 0 && matrix.m24 !== 0,
+			);
+			const instances = horizontal ? orderHorizontalPanels(panels) : null;
+			const ordered = instances ?? panels;
+			const values = new Float32Array(panels.length * panelFloats);
 			for (const [
 				index,
 				{matrix: m, dimensions: bounds, sampleThinStrip, rgb},
-			] of panels.entries()) {
-				const values = new Float32Array([
-					m.a,
-					m.b,
-					m.m14,
-					bounds.left,
-					m.c,
-					m.d,
-					m.m24,
-					bounds.top,
-					m.e,
-					m.f,
-					m.m44,
-					sampleThinStrip ? (multisampled ? 2 : 1) : 0,
-					bounds.width,
-					bounds.height,
-					2 / w,
-					-2 / h,
-					...rgb,
-					1,
-				]);
-				const offset = index * stride;
-				device.queue.writeBuffer(buffer ?? params, offset, values);
-				pass.setBindGroup(
-					0,
-					buffer
-						? device.createBindGroup({
-								layout: pipeline.getBindGroupLayout(0),
-								entries: [{binding: 0, resource: {buffer, offset, size: 80}}],
-							})
-						: group,
+			] of ordered.entries()) {
+				values.set(
+					[
+						m.a,
+						m.b,
+						m.m14,
+						bounds.left,
+						m.c,
+						m.d,
+						m.m24,
+						bounds.top,
+						m.e,
+						m.f,
+						m.m44,
+						sampleThinStrip ? (multisampled ? 2 : 1) : 0,
+						bounds.width,
+						bounds.height,
+						2 / w,
+						-2 / h,
+						...rgb,
+						1,
+					],
+					index * panelFloats,
 				);
-				pass.drawIndexed(count);
+			}
+
+			device.queue.writeBuffer(buffer ?? params, 0, values);
+			pass.setBindGroup(
+				0,
+				buffer
+					? device.createBindGroup({
+							layout: pipeline.getBindGroupLayout(0),
+							entries: [{binding: 0, resource: {buffer}}],
+						})
+					: group,
+			);
+			for (let first = 0; first < panels.length; ) {
+				let end = first + 1;
+				if (instances) {
+					while (
+						end < panels.length &&
+						ordered[end].sampleThinStrip === ordered[first].sampleThinStrip
+					)
+						end++;
+				}
+
+				pass.drawIndexed(count, end - first, 0, 0, first);
+				first = end;
 			}
 
 			pass.end();

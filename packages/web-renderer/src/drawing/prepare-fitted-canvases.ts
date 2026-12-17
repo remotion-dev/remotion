@@ -11,6 +11,7 @@ import {createsStackingContext} from './isolation';
 const getLayoutBox = (source: HTMLCanvasElement, root: HTMLElement) => {
 	const transformStyleCache: TransformStyleCache = new WeakMap();
 	using measurement = calculateTransforms({
+		textMeasurement: null,
 		element: source,
 		rootElement: root,
 		transformStyleCache,

@@ -2,6 +2,7 @@ import type {InternalState} from '../internal-state';
 import type {ObjectFitResult} from './calculate-object-fit';
 import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
 import {drawCroppedImage} from './draw-cropped-image';
+import {drawRotatedCanvas} from './draw-rotated-canvas';
 import type {DrawFn} from './drawn-fn';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
 import {hasTranslatedBounds} from './has-translated-bounds';
@@ -534,6 +535,12 @@ const drawReplacedElement = async ({
 	if (
 		croppedImage &&
 		(await drawCroppedImage(contextToDraw, drawable, result, imageCropBuffer))
+	)
+		return;
+
+	if (
+		drawable instanceof HTMLCanvasElement &&
+		drawRotatedCanvas(contextToDraw, drawable, result, computedStyle)
 	)
 		return;
 

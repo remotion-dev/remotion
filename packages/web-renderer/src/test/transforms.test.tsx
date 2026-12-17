@@ -4,7 +4,11 @@ import {
 	calculateTransforms,
 	type TransformStyleCache,
 } from '../drawing/calculate-transforms';
-import {supportsProjectedGroups} from '../drawing/has-hard-image-edges';
+import {getRotatedCanvasClips} from '../drawing/draw-rotated-canvas';
+import {
+	hasHardImageEdges,
+	supportsProjectedGroups,
+} from '../drawing/has-hard-image-edges';
 import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
 import {createPaintOrderTraversal} from '../walk-tree';
 import {accumulatedTransforms} from './fixtures/accumulated-transforms';
@@ -17,7 +21,10 @@ import {nestedTranslateScale} from './fixtures/nested-translate-scale';
 import {parentRotatedSvg} from './fixtures/parent-rotated-svg';
 import {parentTransformOrigin} from './fixtures/parent-transform-origin';
 import {pixelTransformOrigin} from './fixtures/pixel-transform-origin';
-import {rotatedCanvas} from './fixtures/rotated-canvas';
+import {
+	rotatedCanvas,
+	rotatingFullFrameCanvas,
+} from './fixtures/rotated-canvas';
 import {selfTransformOrigin} from './fixtures/self-transform-origin';
 import {simpleRotatedSvg} from './fixtures/simple-rotated-svg';
 import {styleAttributeCleanupFixture} from './fixtures/style-attribute-cleanup';
@@ -336,6 +343,7 @@ test('preserves native transform precision across cached reads', (t) => {
 			const cache: TransformStyleCache = new WeakMap();
 			for (let read = 0; read < 2; read++) {
 				using plan = calculateTransforms({
+					textMeasurement: null,
 					element: child,
 					rootElement: element,
 					transformStyleCache: cache,
@@ -410,6 +418,7 @@ test.for([null, ''])(
 			const observations = [];
 			for (let read = 0; read < 2; read++) {
 				const plan = calculateTransforms({
+					textMeasurement: null,
 					element,
 					rootElement: host,
 					transformStyleCache: cache,
@@ -456,6 +465,7 @@ test('restores transform measurement style ownership including priorities', () =
 	]);
 	try {
 		const plan = calculateTransforms({
+			textMeasurement: null,
 			element,
 			rootElement: host,
 			transformStyleCache: new WeakMap(),
@@ -509,6 +519,7 @@ for (const {name, transition, priority} of [
 			]);
 			for (let read = 0; read < 2; read++) {
 				const plan = calculateTransforms({
+					textMeasurement: null,
 					element,
 					rootElement: host,
 					transformStyleCache: cache,
@@ -538,6 +549,7 @@ test('restores transform measurement style ownership without erasing unrelated a
 	const {host, element} = mountStyleOwnershipSvg();
 	try {
 		const plan = calculateTransforms({
+			textMeasurement: null,
 			element,
 			rootElement: host,
 			transformStyleCache: new WeakMap(),
@@ -630,6 +642,7 @@ for (const mixed of [false, true, 'important'])
 		for (let i = 0; i < 2; i++) {
 			{
 				using plan = calculateTransforms({
+					textMeasurement: null,
 					element: child,
 					rootElement: parent,
 					transformStyleCache: cache,
@@ -685,6 +698,7 @@ test('a motion path on display contents leaves fractional projected geometry unc
 	t.onTestFinished(() => root.remove());
 	const read = () => {
 		using plan = calculateTransforms({
+			textMeasurement: null,
 			element: card,
 			rootElement: root,
 			transformStyleCache: new WeakMap(),
@@ -717,6 +731,7 @@ test('fractional scroll displacement is retained in projected bounds', (t) => {
 	};
 
 	using plan = calculateTransforms({
+		textMeasurement: null,
 		element: card,
 		rootElement: root,
 		transformStyleCache: new WeakMap(),
@@ -750,6 +765,7 @@ test('intersecting solid cards split at the painted axis', (t) => {
 	document.body.append(root);
 	t.onTestFinished(() => root.remove());
 	const traversal = createPaintOrderTraversal({
+		interleavedGroups: new WeakSet(),
 		visibility: Object.assign(new WeakMap<Element, string>(), {
 			backgrounds: new WeakMap(),
 			useVariables: new WeakMap(),
@@ -796,6 +812,7 @@ test('keeps nested motion in measured bounds when an important parent path survi
 	for (let i = 0; i < 2; i++) {
 		{
 			using plan = calculateTransforms({
+				textMeasurement: null,
 				element: child,
 				rootElement: parent,
 				transformStyleCache,
@@ -812,5 +829,81 @@ test('keeps nested motion in measured bounds when an important parent path survi
 		expect(child.getBoundingClientRect().toJSON()).toEqual(before);
 		expect(getComputedStyle(child).offsetPath).toBe(path);
 		expect(parent.getAnimations()).toHaveLength(0);
+	}
+});
+
+test('preserves pixel-center coverage on rotated full-frame canvases', async (t) => {
+	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges()) {
+		t.skip();
+		return;
+	}
+
+	const composition = rotatingFullFrameCanvas;
+	// Frame 3 also exercises a separate 30-degree texture interpolation difference.
+	// Render together to reuse the same source for the opaque, empty and
+	// translucent frames, then vary both source dimensions and each axis alone.
+	const frames = [0, 1, 2, 4, 5, 6, 7, 8, 9];
+	const outputs = await renderFramesOnWeb({
+		composition,
+		frames,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	for (const [index, frame] of frames.entries()) {
+		const reference = await captureNativeReference(composition, frame, {
+			omitBackground: false,
+		});
+		const actual = await outputs[index].blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	}
+});
+
+// Exercise the scan conversion even on software renderers. A missing span
+// leaves alpha at zero and overlapping spans raise it above half opacity.
+test('rotated canvas clips paint each covered pixel exactly once', () => {
+	const canvas = document.createElement('canvas');
+	canvas.width = 320;
+	canvas.height = 180;
+	const {width, height} = canvas;
+	const ctx = canvas.getContext('2d')!;
+	ctx.fillStyle = 'rgba(0,0,0,0.5)';
+	for (const angle of [4, -4, 8]) {
+		const matrix = new DOMMatrix()
+			.translate(160, 90)
+			.rotate(angle)
+			.translate(-160, -90);
+		const paths = getRotatedCanvasClips(canvas, matrix);
+		expect(getRotatedCanvasClips(canvas, matrix)).toBe(paths);
+		ctx.clearRect(0, 0, width, height);
+		for (const path of paths) ctx.fill(path);
+		const pixels = ctx.getImageData(0, 0, width, height).data;
+		const corners = [
+			[0, 0],
+			[width, 0],
+			[width, height],
+			[0, height],
+		].map(([x, y]) => {
+			const p = matrix.transformPoint({x, y});
+			return [Math.round(p.x * 256), Math.round(p.y * 256)];
+		});
+		let wrong = 0;
+		for (let y = 0; y < height; y++) {
+			for (let x = 0; x < width; x++) {
+				// Test the center directly against the four oriented sides.
+				const inside = corners.every(([u, v], i) => {
+					const [nextU, nextV] = corners[(i + 1) % 4];
+					return (
+						(nextU - u) * (256 * y + 128 - v) >=
+						(nextV - v) * (256 * x + 128 - u)
+					);
+				});
+				if (pixels[(y * width + x) * 4 + 3] !== (inside ? 128 : 0)) wrong++;
+			}
+		}
+
+		expect(wrong).toBe(0);
 	}
 });

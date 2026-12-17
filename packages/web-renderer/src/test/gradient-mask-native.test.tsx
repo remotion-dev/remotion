@@ -456,3 +456,48 @@ test.for([
 		expect((await countNativePixels(native, actual)).mismatchedPixels).toBe(0);
 	},
 );
+
+test.for([
+	['repeat-x', '53px 57px'],
+	['repeat-y', '100% 19px'],
+	['repeat', '50% 19px'],
+	['no-repeat', '53px 57px'],
+	['repeat-y', '53px 57px'],
+] as const)(
+	'matches native gradient tiles with %s at %s',
+	async ([maskRepeat, maskSize]) => {
+		const composition = {
+			id: 'gradient-tiles',
+			width: 106,
+			height: 57,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<AbsoluteFill style={{background: 'white'}}>
+					<AbsoluteFill
+						style={{
+							background: 'black',
+							maskImage: 'linear-gradient(30deg, black, transparent)',
+							maskRepeat,
+							maskSize,
+							maskPosition: 'center',
+						}}
+					/>
+				</AbsoluteFill>
+			),
+		};
+		const native = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect((await countNativePixels(native, actual)).mismatchedPixels).toBe(0);
+	},
+);

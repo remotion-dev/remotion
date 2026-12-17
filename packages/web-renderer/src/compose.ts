@@ -84,8 +84,10 @@ export const compose = async ({
 	// Read authored visibility once per frame during the isolation walk.
 	// Restore the scaffold before any asynchronous drawing. Nested layers
 	// reuse the same snapshot, including visibility inherited outside them.
+	const interleavedGroups = new WeakSet<Element>();
 	const inspect = (visibility: VisibilitySnapshot | null) =>
 		getElementsNeedingIsolation({
+			interleavedGroups,
 			rootElement: element,
 			acceptNode: getFilterFunction,
 			visibility,
@@ -140,6 +142,7 @@ export const compose = async ({
 	}
 
 	const {nextNode, skipChildren, takeEnteredPlane} = createPaintOrderTraversal({
+		interleavedGroups,
 		visibility: internalState.visibility,
 		treeWalker,
 		parentRect,
