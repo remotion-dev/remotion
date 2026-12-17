@@ -1,0 +1,176 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-canvas-layer-move.png
+title: getCanvasLayerMove()
+crumb: '@remotion/sdk'
+---
+
+# getCanvasLayerMove()
+
+Checks which [layers](/docs/sdk/layers) can be moved by changing their `style.translate` prop, and reads their position on the canvas, not their time in the timeline. Pass the result to [`getCanvasLayerMoveChanges()`](/docs/sdk/get-canvas-layer-move-changes) to move them by a distance. To move layers in time, see [Moving and trimming layers](/docs/sdk/moving-and-trimming).
+
+[`<Canvas>`](/docs/sdk/canvas) already lets users [drag layers and move them with the arrow keys](/docs/sdk/dragging-elements). Use this function to move layers from elsewhere, for example with a button or a keyboard shortcut in another part of your editor.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+This example moves the selected layers and returns the edited project, or `null` if nothing changes:
+
+```ts twoslash title="move-selected-layers.ts"
+// @moduleResolution: bundler
+import {applyCodemodChanges, getNodeProps, updateNodeKeyframes, updateNodeProps, type CodemodProject} from '@remotion/codemods';
+import {findEditorLayers, getCanvasLayerMove, getCanvasLayerMoveChanges, type EditorController} from '@remotion/sdk';
+
+type MoveOptions = {
+  controller: EditorController;
+  project: CodemodProject;
+  playhead: number;
+  deltaX: number;
+  deltaY: number;
+};
+
+export const moveSelectedLayers = ({controller, project, playhead, deltaX, deltaY}: MoveOptions) => {
+  const {selectedItems} = controller.selection.getSnapshot();
+  const layers = findEditorLayers({
+    layers: controller.layers.getSnapshot(),
+    nodePathInfos: selectedItems.map((item) => {
+      return item.type === 'guide' || item.type === 'marker' ? null : item.nodePathInfo;
+    }),
+  }).filter((layer) => layer !== null);
+
+  const move = getCanvasLayerMove({
+    layers,
+    frame: playhead,
+    getSequencePropStatuses: ({sequenceSubscriptionKey}, keys) => {
+      const {absolutePath, nodePath} = sequenceSubscriptionKey;
+      return getNodeProps({
+        project,
+        node: {filePath: absolutePath, nodePath},
+        keys: [...keys],
+      }).props;
+    },
+    getOptimisticValues: null,
+  });
+  const {changes} = getCanvasLayerMoveChanges({move, deltaX, deltaY});
+  if (changes.length === 0) {
+    return null;
+  }
+
+  let nextProject = project;
+  for (const change of changes) {
+    const {absolutePath, nodePath, videoConfigValues} = change.nodePathInfo.sequenceSubscriptionKey;
+    const options = {
+      project: nextProject,
+      node: {filePath: absolutePath, nodePath},
+      schema: change.schema,
+      videoConfig: videoConfigValues ?? undefined,
+    };
+    const result =
+      change.type === 'keyframe'
+        ? updateNodeKeyframes({
+            ...options,
+            updates: [{key: change.key, operation: {type: 'add', frame: change.frame, value: change.value}}],
+          })
+        : updateNodeProps({
+            ...options,
+            updates: [{key: change.key, value: change.value, defaultValue: change.defaultValue}],
+          });
+    nextProject = applyCodemodChanges(nextProject, result.changes);
+  }
+
+  return nextProject;
+};
+```
+
+Every change is applied to one project. Store it as one undo step, so that one undo moves every layer back.
+
+`videoConfig` lets the codemods add a keyframe to an animation that uses [`useVideoConfig()`](/docs/use-video-config), for example `interpolate(frame, [0, 2 * fps], ['0px 0px', '100px 0px'])`.
+
+## Parameters
+
+An object with the following properties:
+
+### layers
+
+The layers to move, as `EditorLayer` objects from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Only `sequence.controls`, `nodePathInfo`, `keyframeDisplayOffset` and `keyframePlaybackRate` are read. A layer that is not mounted at `frame` can be moved as well.
+
+### frame
+
+The frame of the composition at which the layers are moved, for example the position of the playhead. An animated position is read at this frame.
+
+### getSequencePropStatuses
+
+An `EditorSequencePropStatusResolver`, as in the [`getSequencePropStatuses`](/docs/sdk/canvas#getsequencepropstatuses) prop of `<Canvas>`. It is called with the `nodePathInfo` of a layer and the keys of the props to read, and returns how they are written in the source code. [`getNodeProps()`](/docs/codemods/get-node-props) reads it from the files. If it returns `null`, the layer cannot be moved.
+
+Pass `null` instead of a function if your application does not read the source code. Every layer then starts from the value of the mounted element and is moved by a static change, which replaces an animated or computed position.
+
+### getOptimisticValues
+
+A function that returns the [optimistic values](/docs/sdk/create-editor-controller#optimisticvalues) that the canvas shows for a `nodePathInfo`, keyed by prop. The layers then start from these values instead of from the source code. Pass `null` if none are set.
+
+The controller does not return the values it was given. If a move can start before the previous one is written and mounted, keep the values that you pass to [`set()`](/docs/sdk/create-editor-controller#set) until you clear them, and return them here. Otherwise the layer jumps back to its position in the source code.
+
+## Return value
+
+A `CanvasLayerMove` object with the following properties. Call the function once when a move starts and keep the object until it ends. It is plain data, so it can be sent to another window or frame with `postMessage()`.
+
+### layers
+
+The layers that move, for [`getCanvasLayerMoveChanges()`](/docs/sdk/get-canvas-layer-move-changes). It is empty if no layer can be moved.
+
+Layers that come from the same JSX element, for example from a `.map()` loop, share one prop in the source code. Only the first one is contained, and all of them move together. If the position is animated, the keyframe is added at the time of the first one.
+
+#### nodePathInfo
+
+The `SequenceNodePathInfo` of the layer.
+
+#### schema
+
+The [interactivity schema](/docs/interactivity-schema) of the component.
+
+#### x
+
+The horizontal position before the move, in pixels of the composition.
+
+#### y
+
+The vertical position before the move, in pixels of the composition.
+
+#### z
+
+The third value of the position, or `null` if it has only two. It is not changed by a move.
+
+#### source
+
+How the position is written in the source code. [`getCanvasLayerMoveChanges()`](/docs/sdk/get-canvas-layer-move-changes) reads it.
+
+### reasons
+
+An array with one entry for each of the [`layers`](#layers) that were passed, in the same order. An entry is `null` if the layer moves, or a code that says why it cannot be moved. Other layers still move.
+
+The codes are not meant to be shown to users, the application writes the text. Their type is exported as `CanvasLayerMoveReason`, for example to write a text for every code in a `Record<CanvasLayerMoveReason, string>`.
+
+| Code                    | The layer cannot be moved because                                                                                                                                                       |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `not-linked-to-source`  | It is not [linked to its source code](/docs/sdk/source-mapping), or its `sequence.controls` is `null`.                                                                                  |
+| `no-translate-prop`     | Its component has no `style.translate` field in its [schema](/docs/interactivity-schema), or not with the current values of its props, for example a `<Sequence>` with `layout="none"`. |
+| `status-unknown`        | `getSequencePropStatuses()` returned `null` or no status for the position.                                                                                                              |
+| `computed`              | The position is computed in the source code, for example by a function call or from a variable.                                                                                         |
+| `unsupported-keyframes` | The position is animated with another function than [`interpolate()`](/docs/interpolate).                                                                                               |
+| `not-in-pixels`         | The position is not written in pixels, for example `'50% 0px'`.                                                                                                                         |
+
+If several reasons apply, the first one in the order of this table is returned.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`getCanvasLayerMoveChanges()`](/docs/sdk/get-canvas-layer-move-changes)
+- [`getCanvasNudgeDelta()`](/docs/sdk/get-canvas-nudge-delta)
+- [`startCanvasLayerDrag()`](/docs/sdk/start-canvas-layer-drag)
+- [Dragging elements](/docs/sdk/dragging-elements)
+- [`findEditorLayers()`](/docs/sdk/find-editor-layers)

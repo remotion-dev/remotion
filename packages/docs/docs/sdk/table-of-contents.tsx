@@ -70,6 +70,22 @@ export const TableOfContents: React.FC = () => {
 					<strong>getEditorSequenceSplit()</strong>
 					<div>Check if and where a layer can be split at a frame</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/get-canvas-layer-move">
+					<strong>getCanvasLayerMove()</strong>
+					<div>Check which layers can be moved on the canvas</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-canvas-layer-move-changes">
+					<strong>getCanvasLayerMoveChanges()</strong>
+					<div>Move layers on the canvas by a distance</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-canvas-nudge-delta">
+					<strong>getCanvasNudgeDelta()</strong>
+					<div>Get the distance that an arrow key moves layers</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/start-canvas-layer-drag">
+					<strong>startCanvasLayerDrag()</strong>
+					<div>Select and drag layers with your own outlines</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-sequence-reorder-selection">
 					<strong>getEditorSequenceReorderSelection()</strong>
 					<div>Choose the sequence group when a drag starts</div>

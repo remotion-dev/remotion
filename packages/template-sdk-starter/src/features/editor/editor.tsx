@@ -1,8 +1,7 @@
 "use client";
 
-import { EditorInternals, type EditorSequencePropChange } from "@remotion/sdk";
+import type { EditorSequencePropChange } from "@remotion/sdk";
 import { resolveCompositionComponent } from "@remotion/codemods";
-import { Internals } from "remotion";
 import type { SourceFileEdit } from "../project/source-files";
 import React, {
   useCallback,
@@ -15,7 +14,11 @@ import React, {
 import { useAgentTools } from "../agent/use-agent-tools";
 import type { ProjectDocument } from "../project/project-document";
 import type { ProjectLibrary } from "../project/hosts/types";
-import type { PreviewKeyEvent, PreviewPropStatuses } from "../preview/bridge";
+import {
+  getPreviewPropStatusesKey,
+  type PreviewKeyEvent,
+  type PreviewPropStatuses,
+} from "../preview/bridge";
 import { TooltipProvider } from "../../components/ui/tooltip";
 import { EditorLayout } from "./editor-layout";
 import { Notices } from "./notices";
@@ -26,13 +29,13 @@ import { useEditorActions } from "./use-editor-actions";
 import { useEditorShortcuts } from "../shortcuts/use-editor-shortcuts";
 import { useLayers } from "../layers/use-layers";
 import { usePlaybackStore } from "../playback/use-playback";
+import { getLayerPropStatuses } from "../preview/prop-statuses";
 import { usePreviewHost } from "../preview/use-preview-host";
 import {
   findCompositionFile,
   getRegistrations,
 } from "../compositions/compositions";
 import { getKeyframedProps } from "../timeline/keyframes";
-import { getNodeReference, getSequencePropStatuses } from "../layers/layers";
 import { toCodemodProject, type ProjectFiles } from "../project/project-files";
 import {
   type AgentPanelComponent,
@@ -152,11 +155,14 @@ export const Editor: React.FC<{
   const onPreviewError = useCallback((message: string) => {
     dispatch({ type: "set-runtime-error", message });
   }, []);
-  const shortcutHandlerRef = useRef<(event: PreviewKeyEvent) => boolean>(
-    () => false,
+  const shortcutsRef = useRef<ReturnType<typeof useEditorShortcuts> | null>(
+    null,
   );
   const onPreviewKeyDown = useCallback((event: PreviewKeyEvent) => {
-    shortcutHandlerRef.current(event);
+    shortcutsRef.current?.handleKey(event, true);
+  }, []);
+  const onArrowKeyReleased = useCallback(() => {
+    shortcutsRef.current?.finishNudge();
   }, []);
   const changeCommittedHandlerRef = useRef<
     (changes: readonly EditorSequencePropChange[]) => void
@@ -176,6 +182,7 @@ export const Editor: React.FC<{
     previewOrigin,
     onError: onPreviewError,
     onKeyDown: onPreviewKeyDown,
+    onArrowKeyReleased,
     onChangeCommitted: onPreviewChangeCommitted,
   });
   const playback = usePlaybackStore({ host, onError: onPreviewError });
@@ -316,62 +323,41 @@ export const Editor: React.FC<{
     dispatch,
   });
 
-  shortcutHandlerRef.current = useEditorShortcuts({
+  shortcutsRef.current = useEditorShortcuts({
     actions,
     playback,
-    context: { state, host, layers, compositions, fps: compositionFps },
+    context: {
+      state,
+      host,
+      layers,
+      project,
+      compositions,
+      fps: compositionFps,
+    },
   });
   changeCommittedHandlerRef.current = (changes) => {
     void actions.commitSequencePropChanges(changes);
   };
-  // The canvas asks how the translate prop of an element is written when a
-  // drag starts. The answer cannot wait for a message, so the preview gets
-  // it for every layer ahead of time.
+  // The canvas asks how the props of a layer are written when a gesture
+  // starts. The answer cannot wait for a message, so the preview gets it for
+  // every layer ahead of time.
   useEffect(() => {
     if (!host) {
       return;
     }
 
     const statuses: PreviewPropStatuses = {};
-    for (const { track } of layers) {
-      const { nodePathInfo } = track;
-      if (nodePathInfo === null) {
-        continue;
-      }
-
-      const node = getNodeReference({ type: "sequence", nodePathInfo });
-      const current = node ? host.sourceVersions.getCurrentNode(node) : null;
-      const status = getSequencePropStatuses({
-        project,
-        node:
-          current === null ? node : current.type === "ok" ? current.node : null,
-        keys: [EditorInternals.editorTranslateFieldKey],
-        videoConfig: nodePathInfo.sequenceSubscriptionKey.videoConfigValues ?? {
-          width: compositionWidth,
-          height: compositionHeight,
-          fps: compositionFps,
-          durationInFrames: compositionDurationInFrames,
-        },
-      });
-      if (status !== null) {
-        statuses[
-          Internals.makeSequencePropsSubscriptionKey(
-            nodePathInfo.sequenceSubscriptionKey,
-          )
-        ] = status;
+    for (const { nodePathInfo } of layers) {
+      const key = getPreviewPropStatusesKey(nodePathInfo);
+      const layerStatuses =
+        statuses[key] ?? getLayerPropStatuses({ host, project, nodePathInfo });
+      if (layerStatuses !== null) {
+        statuses[key] = layerStatuses;
       }
     }
 
     host.setPropStatuses(statuses);
-  }, [
-    compositionDurationInFrames,
-    compositionFps,
-    compositionHeight,
-    compositionWidth,
-    host,
-    layers,
-    project,
-  ]);
+  }, [host, layers, project]);
 
   useEffect(() => {
     if (state.notices.length === 0) {

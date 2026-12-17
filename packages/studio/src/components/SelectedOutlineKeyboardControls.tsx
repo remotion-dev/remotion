@@ -1,39 +1,24 @@
 import {PlayerInternals} from '@remotion/player';
-import {EditorInternals, type CanvasOutlineNudgeDirection} from '@remotion/sdk';
+import {getCanvasLayerMoveChanges, getCanvasNudgeDelta} from '@remotion/sdk';
 import type React from 'react';
 import {useCallback, useContext, useEffect, useRef} from 'react';
 import {Internals} from 'remotion';
 import {useKeybinding} from '../helpers/use-keybinding';
 import {createCanvasDragPreview} from './canvas-drag-preview';
-import {showNotification} from './Notifications/NotificationCenter';
 import {
-	type SelectedOutlineKeyframedDragChange,
-	type SelectedOutlineStaticDragChange,
-} from './selected-outline-drag';
-import {
-	getEditableOutlineDragTargets,
-	type SelectedOutlineKeyboardNudgeSession,
-	type SelectedOutlineSelection,
-} from './selected-outline-types';
+	canStartSelectedOutlineMove,
+	saveSelectedOutlineMove,
+	type SelectedOutlineMove,
+} from './selected-outline-move';
+import type {SelectedOutlineSelection} from './selected-outline-types';
 import {getCurrentDuration, getCurrentFps} from './Timeline/imperative-state';
-import {saveSequencePropsWithResult} from './Timeline/save-sequence-prop';
 import {ensureFrameIsInViewport} from './Timeline/timeline-scroll-logic';
 
-const {
-	applyCanvasOutlineTranslateDelta,
-	createCanvasOutlineTranslateSession,
-	getCanvasOutlineNudgeDeltas,
-	getCanvasOutlineNudgeDirection,
-	getCanvasOutlineTranslateDragChanges,
-	getCanvasOutlineTranslateDragStates,
-} = EditorInternals;
+type NudgeDelta = NonNullable<ReturnType<typeof getCanvasNudgeDelta>>;
 
 export const SelectedOutlineKeyboardControls: React.FC<{
 	readonly getSelection: () => SelectedOutlineSelection;
 }> = ({getSelection}) => {
-	const dragOverridesRef = useContext(
-		Internals.VisualModeDragOverridesRefContext,
-	);
 	const {setPropStatuses, updateDragOverrides} = useContext(
 		Internals.VisualModeSettersContext,
 	);
@@ -46,8 +31,9 @@ export const SelectedOutlineKeyboardControls: React.FC<{
 	const {frameBack, frameForward, getCurrentFrame, seek} =
 		PlayerInternals.usePlayerMethods();
 	const keybindings = useKeybinding();
-	const keyboardNudgeSessionRef =
-		useRef<SelectedOutlineKeyboardNudgeSession | null>(null);
+	const keyboardNudgeSessionRef = useRef<
+		(SelectedOutlineMove & NudgeDelta) | null
+	>(null);
 	const saveKeyboardNudgeSessionRef = useRef<() => void>(() => undefined);
 
 	const saveKeyboardNudgeSession = useCallback(() => {
@@ -60,68 +46,11 @@ export const SelectedOutlineKeyboardControls: React.FC<{
 		const preview = previewRef.current;
 		previewRef.current = null;
 		if (preview === null) return;
-		const changes = getCanvasOutlineTranslateDragChanges({
-			dragStates: session.dragStates,
-			lastValues: session.lastValues,
+		saveSelectedOutlineMove({
+			changes: getCanvasLayerMoveChanges(session).changes,
+			clientId: session.clientId,
+			preview,
 		});
-
-		if (changes.length === 0) {
-			preview.cancel();
-			return;
-		}
-
-		const [
-			{
-				target: {clientId},
-			},
-		] = session.dragStates;
-		const currentChanges = changes.flatMap((change) => {
-			const nodePath = preview.getNodePath(change.nodePath);
-			return nodePath === null ? [] : [{...change, nodePath}];
-		});
-		if (currentChanges.length !== changes.length) {
-			preview.cancel();
-			return;
-		}
-
-		const staticChanges = currentChanges.filter(
-			(change): change is SelectedOutlineStaticDragChange =>
-				change.type === 'static',
-		);
-		const keyframedChanges = currentChanges.filter(
-			(change): change is SelectedOutlineKeyframedDragChange =>
-				change.type === 'keyframed',
-		);
-
-		saveSequencePropsWithResult({
-			changes: staticChanges,
-			addedKeyframes: keyframedChanges,
-			movedKeyframes: null,
-			setPropStatuses: preview.setPropStatuses,
-			clientId,
-			undoLabel:
-				changes.length > 1 ? 'Move selected sequences' : 'Move sequence',
-			redoLabel:
-				changes.length > 1
-					? 'Move selected sequences back'
-					: 'Move sequence back',
-		})
-			.then((response) => {
-				if (response && !response.canUpdate)
-					throw new Error(
-						'The layer could not be updated. Try the edit again.',
-					);
-				preview.acknowledge(response);
-			})
-			.catch((err) => {
-				preview.fail();
-				showNotification(
-					`Could not save sequence props: ${
-						err instanceof Error ? err.message : String(err)
-					}`,
-					4000,
-				);
-			});
 	}, []);
 
 	useEffect(() => {
@@ -135,14 +64,14 @@ export const SelectedOutlineKeyboardControls: React.FC<{
 	}, []);
 
 	const seekWithArrowKey = useCallback(
-		(event: KeyboardEvent, direction: CanvasOutlineNudgeDirection) => {
-			if (direction === 'up' || direction === 'down') {
+		(event: KeyboardEvent, {deltaX}: NudgeDelta) => {
+			if (deltaX === 0) {
 				return;
 			}
 
 			event.preventDefault();
 
-			if (direction === 'left') {
+			if (deltaX < 0) {
 				if (event.altKey) {
 					seek(0);
 					ensureFrameIsInViewport({
@@ -200,14 +129,14 @@ export const SelectedOutlineKeyboardControls: React.FC<{
 
 	const onArrowKeyDown = useCallback(
 		(event: KeyboardEvent) => {
-			const direction = getCanvasOutlineNudgeDirection(event.key);
+			const delta = getCanvasNudgeDelta(event);
 
-			if (direction === null) {
+			if (delta === null) {
 				return;
 			}
 
 			if (event.altKey) {
-				seekWithArrowKey(event, direction);
+				seekWithArrowKey(event, delta);
 				return;
 			}
 
@@ -220,7 +149,8 @@ export const SelectedOutlineKeyboardControls: React.FC<{
 				case 'selection-disabled':
 				case 'preview-unavailable':
 				case 'outlines-hidden':
-					seekWithArrowKey(event, direction);
+				case 'not-editable':
+					seekWithArrowKey(event, delta);
 					return;
 				case 'visual':
 					break;
@@ -230,32 +160,12 @@ export const SelectedOutlineKeyboardControls: React.FC<{
 					);
 			}
 
-			let hasComputedPosition = false;
-			for (const {translation} of selection.targets) {
-				switch (translation.type) {
-					case 'computed':
-						hasComputedPosition = true;
-						break;
-					case 'editable':
-					case 'not-connected':
-					case 'interactivity-disabled':
-					case 'no-translate-control':
-					case 'loading':
-					case 'unsupported-keyframes':
-						break;
-					default:
-						throw new Error(
-							`Unexpected translation state: ${translation satisfies never}`,
-						);
-				}
-			}
-
-			const allDragTargets = getEditableOutlineDragTargets(selection.targets);
-			if (allDragTargets.length === 0) {
-				if (hasComputedPosition) {
+			const {move, clientId} = selection;
+			if (!canStartSelectedOutlineMove(move)) {
+				if (move.reasons.includes('computed')) {
 					event.preventDefault();
 				} else {
-					seekWithArrowKey(event, direction);
+					seekWithArrowKey(event, delta);
 				}
 
 				return;
@@ -263,17 +173,18 @@ export const SelectedOutlineKeyboardControls: React.FC<{
 
 			event.preventDefault();
 
-			const activeSession =
-				keyboardNudgeSessionRef.current ??
-				createCanvasOutlineTranslateSession(
-					getCanvasOutlineTranslateDragStates({
-						dragTargets: allDragTargets,
-						getDragOverrides: dragOverridesRef.current.getDragOverrides,
-						timelinePosition: getCurrentFrame(),
-					}),
-				);
-
-			keyboardNudgeSessionRef.current = activeSession;
+			const previousSession = keyboardNudgeSessionRef.current ?? {
+				move,
+				clientId,
+				deltaX: 0,
+				deltaY: 0,
+			};
+			const session = {
+				...previousSession,
+				deltaX: previousSession.deltaX + delta.deltaX,
+				deltaY: previousSession.deltaY + delta.deltaY,
+			};
+			keyboardNudgeSessionRef.current = session;
 			const preview =
 				previewRef.current ??
 				createCanvasDragPreview({
@@ -286,21 +197,18 @@ export const SelectedOutlineKeyboardControls: React.FC<{
 						],
 				});
 			previewRef.current = preview;
-			applyCanvasOutlineTranslateDelta({
-				session: activeSession,
-				...getCanvasOutlineNudgeDeltas({
-					deltaX: activeSession.deltaX,
-					deltaY: activeSession.deltaY,
-					direction,
-					shiftKey: event.shiftKey,
-				}),
-				setDragOverrides: preview.setDragOverrides,
-			});
+			for (const {nodePathInfo, key, value} of getCanvasLayerMoveChanges(
+				session,
+			).optimisticValues) {
+				preview.setDragOverrides(
+					nodePathInfo.sequenceSubscriptionKey,
+					key,
+					value,
+				);
+			}
 		},
 		[
 			getSelection,
-			getCurrentFrame,
-			dragOverridesRef,
 			seekWithArrowKey,
 			updateDragOverrides,
 			setPropStatuses,
@@ -310,9 +218,10 @@ export const SelectedOutlineKeyboardControls: React.FC<{
 
 	const onArrowKeyUp = useCallback(
 		(event: KeyboardEvent) => {
-			const direction = getCanvasOutlineNudgeDirection(event.key);
-
-			if (direction === null || keyboardNudgeSessionRef.current === null) {
+			if (
+				getCanvasNudgeDelta(event) === null ||
+				keyboardNudgeSessionRef.current === null
+			) {
 				return;
 			}
 

@@ -60,6 +60,13 @@ export type {EditorSequenceActions} from './sequence-actions';
 export {getEditorSequenceSplit} from './sequence-split';
 export type {EditorSequenceSplit} from './sequence-split';
 export type {EditorSequenceSplitReason} from './sequence-actions';
+export {
+	getCanvasLayerMove,
+	getCanvasLayerMoveChanges,
+	getCanvasNudgeDelta,
+} from './canvas-layer-move';
+export type {CanvasLayerMove, CanvasLayerMoveReason} from './canvas-layer-move';
+export {startCanvasLayerDrag} from './canvas-layer-drag';
 export {areEditorSequenceNodesJsxSiblings} from './sequence-jsx-siblings';
 export {getEditorSequenceTimingLimits} from './sequence-timing-limits';
 export type {EditorSequenceTimingLimits} from './sequence-timing-limits';
@@ -142,30 +149,12 @@ export type {
 	CanvasOutlineSequenceParent,
 	CanvasOutlineRenderTarget,
 	CanvasOutlinePolygonProps,
-	CanvasOutlinePointerDownDecision,
 	CanvasSelectableOutline,
 	CanvasOutlineLayoutTarget,
 	TimelineLoopDisplay,
 	PointerSessionEndReason,
 	KeyframeSourceFrame,
-	CanvasOutlineSnapAxis,
-	CanvasOutlineSnapEdge,
-	CanvasOutlineSnapGuide,
 	CanvasOutlineSnapPoint,
-	CanvasOutlineSnapResult,
-	CanvasOutlineSnapTarget,
-	CanvasOutlineSnapTargetType,
-	CanvasOutlineDragChange,
-	CanvasOutlineKeyframedDragChange,
-	CanvasOutlineNudgeDirection,
-	CanvasOutlineStaticDragChange,
-	CanvasOutlineTranslateDragEnd,
-	CanvasOutlineTranslateDragSnapping,
-	CanvasOutlineTranslateDragState,
-	CanvasOutlineTranslatePropStatus,
-	CanvasOutlineTranslateSession,
-	CanvasOutlineTranslateTarget,
-	SetEditorOptimisticValues,
 	TimelineSequenceTimingLimits,
 	TimelineTrimLimitReason,
 } from './editor-internals';
