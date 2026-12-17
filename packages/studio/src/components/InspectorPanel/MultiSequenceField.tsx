@@ -1,4 +1,4 @@
-import {EditorInternals} from '@remotion/sdk';
+import {getEditorPropEdit} from '@remotion/sdk';
 import React, {useCallback, useContext, useState} from 'react';
 import {unstable_batchedUpdates} from 'react-dom';
 import type {SequencePropsSubscriptionKey, TSequence} from 'remotion';
@@ -14,6 +14,7 @@ import type {
 } from '../../helpers/timeline-layout';
 import {ContextMenu} from '../ContextMenu';
 import {showNotification} from '../Notifications/NotificationCenter';
+import {propUpdateToSaveChange} from '../Timeline/prop-update-to-save-change';
 import {saveSequencePropsWithResult} from '../Timeline/save-sequence-prop';
 import {
 	getStudioSequencePropStatus,
@@ -33,8 +34,6 @@ import {usePlaybackRatePreview} from '../Timeline/use-playback-rate-preview';
 import {useSequencePropPreview} from '../Timeline/use-sequence-prop-preview';
 import {useTimelineFieldEdit} from '../Timeline/use-timeline-field-edit';
 import {MultiSequenceNumberField} from './MultiSequenceNumberField';
-
-const {getPropEditDefaultValue} = EditorInternals;
 
 export type MultiSequenceTarget = {
 	readonly nodePath: SequencePropsSubscriptionKey;
@@ -102,7 +101,10 @@ export const MultiSequenceField: React.FC<{
 			JSON.stringify(value) !== JSON.stringify(values[0]) ||
 			inherited[index] !== inherited[0],
 	);
-	const staticValues = statuses.every((status) => status?.status === 'static');
+	const staticStatuses = statuses.flatMap((status) =>
+		status?.status === 'static' ? [status] : [],
+	);
+	const staticValues = staticStatuses.length === statuses.length;
 	const editable =
 		!readOnlyStudio &&
 		isStudioInteractivityEnabled() &&
@@ -256,16 +258,19 @@ export const MultiSequenceField: React.FC<{
 								schema: target.controls.schema,
 							};
 							const loopDuration = loopDurationChanges[index];
+							const {update} = getEditorPropEdit({
+								field: field.fieldSchema,
+								key: field.key,
+								propStatus: staticStatuses[index],
+								value: clamped[index],
+							});
 							return [
 								{
 									...base,
-									fieldKey: field.key,
-									value: clamped[index],
-									defaultValue: getPropEditDefaultValue(field.fieldSchema),
-									sourceEdit:
-										field.key === 'playbackRate'
-											? {type: 'playback-rate' as const}
-											: options?.sourceEdit,
+									...propUpdateToSaveChange(
+										update,
+										options?.sourceEdit ?? null,
+									),
 								},
 								...(loopDuration === null
 									? []
@@ -318,6 +323,7 @@ export const MultiSequenceField: React.FC<{
 			cancelPlaybackRatePreview,
 			targets,
 			values,
+			staticStatuses,
 			clampTimingValue,
 			clearTimingLimits,
 			getLoopDurationChange,

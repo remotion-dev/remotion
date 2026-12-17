@@ -1,4 +1,4 @@
-import {EditorInternals} from '@remotion/sdk';
+import {getEditorPropReset} from '@remotion/sdk';
 import {
 	isSchemaFieldHoldOnly,
 	isSchemaFieldKeyframable,
@@ -35,6 +35,7 @@ import {
 } from './get-timeline-keyframes';
 import {getPropValueAtFrame} from './get-timeline-prop-value';
 import {getCurrentFrame} from './imperative-state';
+import {propUpdateToSaveChange} from './prop-update-to-save-change';
 import {saveEffectProp} from './save-effect-prop';
 import {TimelineExpandArrowSpacer} from './TimelineExpandArrowButton';
 import {TimelineFieldRowContent} from './TimelineFieldRowContent';
@@ -56,9 +57,6 @@ import {
 	useTimelineRowSelection,
 } from './TimelineSelection';
 import {useTimelinePropertySource} from './use-timeline-property-source';
-
-const {canShowPropReset, getDefaultValue, isResettablePropStatus} =
-	EditorInternals;
 
 const fieldRowBase: React.CSSProperties = {};
 
@@ -515,56 +513,50 @@ export const TimelineEffectPropItem: React.FC<{
 			/>
 		) : null;
 
-	const canResetToDefault = useMemo(
+	const reset = useMemo(
 		() =>
-			isResettablePropStatus({
+			getEditorPropReset({
+				schema: field.effectSchema,
+				field: field.fieldSchema,
+				key: field.key,
 				propStatus,
-				defaultValue: field.fieldSchema.default,
-				canResetToUndefined: false,
 			}),
-		[field.fieldSchema.default, propStatus],
+		[field.effectSchema, field.fieldSchema, field.key, propStatus],
 	);
 
 	const canShowReset =
 		previewServerState.type === 'connected' &&
-		canShowPropReset({
-			propStatus,
-			defaultValue: field.fieldSchema.default,
-			canResetToUndefined: false,
-		});
+		(reset.canReset || reset.reason === 'already-default');
 
 	const onReset = useCallback(() => {
-		if (
-			!canShowReset ||
-			!canResetToDefault ||
-			previewServerState.type !== 'connected'
-		) {
+		if (!reset.canReset || previewServerState.type !== 'connected') {
 			return;
 		}
 
-		const defaultValue = getDefaultValue(field.fieldSchema);
-
-		saveEffectProp({
-			type: 'value',
-			fileName: validatedLocation.source,
-			nodePath,
-			effectIndex: field.effectIndex,
-			fieldKey: field.key,
-			value: field.fieldSchema.default,
-			defaultValue,
-			schema: field.effectSchema,
-			setPropStatuses,
-			clientId: previewServerState.clientId,
-		});
+		for (const update of reset.updates) {
+			const {fieldKey, value, defaultValue} = propUpdateToSaveChange(
+				update,
+				null,
+			);
+			saveEffectProp({
+				type: 'value',
+				fileName: validatedLocation.source,
+				nodePath,
+				effectIndex: field.effectIndex,
+				fieldKey,
+				value,
+				defaultValue,
+				schema: field.effectSchema,
+				setPropStatuses,
+				clientId: previewServerState.clientId,
+			});
+		}
 	}, [
-		canResetToDefault,
-		canShowReset,
 		field.effectIndex,
 		field.effectSchema,
-		field.fieldSchema,
-		field.key,
 		nodePath,
 		previewServerState,
+		reset,
 		setPropStatuses,
 		validatedLocation.source,
 	]);

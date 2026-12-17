@@ -155,13 +155,3 @@ export {
 	getKeyframedSequenceDragTargets,
 	isKeyframeInSequenceSource,
 } from './get-keyframed-sequence-drag-targets';
-export {
-	canShowPropReset,
-	getDefaultValue,
-	getPropEditDefaultValue,
-	getSequencePropResetChanges,
-	isResettablePropStatus,
-	isUnchangedPropEdit,
-	isVisibleFieldSchema,
-} from './prop-edit';
-export type {SequencePropResetChange} from './prop-edit';

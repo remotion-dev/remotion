@@ -85,7 +85,8 @@ import {
 	getPasteKeyframeTarget,
 	type PasteKeyframeTarget,
 } from '../components/Timeline/keyframe-clipboard';
-import {getTimelinePropResetTargets} from '../components/Timeline/reset-selected-timeline-props';
+import {propUpdateToSaveChange} from '../components/Timeline/prop-update-to-save-change';
+import {getTimelinePropResetTargets as getResetTargets} from '../components/Timeline/reset-selected-timeline-props';
 import {
 	getPasteSequencePropTarget,
 	getSequencePropClipboardDataFromSelection,
@@ -165,6 +166,19 @@ const {
 	isTimelineSequenceDurationDraggable,
 	isTimelineSequenceLeftEdgeDraggable,
 } = EditorInternals;
+
+// The tests describe the selected prop. The corners that a border radius resets
+// in addition are covered by the tests of `getEditorPropReset()`.
+const getTimelinePropResetTargets = (
+	options: Parameters<typeof getResetTargets>[0],
+) =>
+	getResetTargets(options)?.map(({updates, ...target}) => {
+		const {fieldKey, value, defaultValue} = propUpdateToSaveChange(
+			updates[0],
+			null,
+		);
+		return {...target, fieldKey, value, defaultValue};
+	}) ?? null;
 
 const makeKey = (
 	nodePath: SequenceNodePath,

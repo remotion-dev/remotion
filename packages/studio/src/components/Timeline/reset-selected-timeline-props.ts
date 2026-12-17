@@ -1,4 +1,8 @@
-import {EditorInternals, findEditorLayers} from '@remotion/sdk';
+import {
+	findEditorLayers,
+	getEditorPropReset,
+	type EditorPropUpdate,
+} from '@remotion/sdk';
 import {getEffectFieldsToShow} from '@remotion/studio-shared';
 import {unstable_batchedUpdates} from 'react-dom';
 import type {
@@ -13,6 +17,7 @@ import {
 	projectEffectPropStatuses,
 } from '../../helpers/optimistic-effect-projection';
 import {showNotification} from '../Notifications/NotificationCenter';
+import {propUpdateToSaveChange} from './prop-update-to-save-change';
 import {saveMultipleEffectProps} from './save-effect-prop';
 import type {SetPropStatuses} from './save-sequence-prop';
 import {
@@ -27,20 +32,11 @@ import type {TimelineSelection} from './TimelineSelection';
 import type {usePlaybackRatePreview} from './use-playback-rate-preview';
 import type {useSequencePropPreview} from './use-sequence-prop-preview';
 
-const {
-	getDefaultValue,
-	getSequencePropResetChanges,
-	isResettablePropStatus,
-	isVisibleFieldSchema,
-} = EditorInternals;
-
 type SequencePropResetTarget = {
 	readonly type: 'sequence-prop';
 	readonly fileName: string;
 	readonly nodePath: SequencePropsSubscriptionKey;
-	readonly fieldKey: string;
-	readonly value: unknown;
-	readonly defaultValue: string | null;
+	readonly updates: readonly EditorPropUpdate[];
 	readonly schema: InteractivitySchema;
 };
 
@@ -49,9 +45,7 @@ type EffectPropResetTarget = {
 	readonly fileName: string;
 	readonly nodePath: SequencePropsSubscriptionKey;
 	readonly effectIndex: number;
-	readonly fieldKey: string;
-	readonly value: unknown;
-	readonly defaultValue: string | null;
+	readonly updates: readonly EditorPropUpdate[];
 	readonly schema: InteractivitySchema;
 };
 
@@ -152,13 +146,19 @@ export const getTimelinePropResetTargets = ({
 				getLayerKeyframeTiming(sequence),
 			);
 			if (
-				!isVisibleFieldSchema(sequenceFieldSchema) ||
-				!isResettablePropStatus({
-					propStatus: selectedPropStatus,
-					defaultValue: sequenceFieldSchema.default,
-					canResetToUndefined: selection.key === 'premountFor',
-				})
+				sequenceFieldSchema === undefined ||
+				sequenceFieldSchema.type === 'hidden'
 			) {
+				continue;
+			}
+
+			const sequenceReset = getEditorPropReset({
+				schema: sequence.controls.schema,
+				field: sequenceFieldSchema,
+				key: selection.key,
+				propStatus: selectedPropStatus,
+			});
+			if (!sequenceReset.canReset) {
 				continue;
 			}
 
@@ -166,9 +166,7 @@ export const getTimelinePropResetTargets = ({
 				type: 'sequence-prop',
 				fileName: nodePath.absolutePath,
 				nodePath,
-				fieldKey: selection.key,
-				value: sequenceFieldSchema.default,
-				defaultValue: getDefaultValue(sequenceFieldSchema),
+				updates: sequenceReset.updates,
 				schema: sequence.controls.schema,
 			});
 			continue;
@@ -195,17 +193,19 @@ export const getTimelinePropResetTargets = ({
 		});
 		const propStatus =
 			effectStatus.type === 'can-update-effect'
-				? effectStatus.props[selection.key]
+				? (effectStatus.props[selection.key] ?? null)
 				: null;
-		if (
-			!effect ||
-			!isVisibleFieldSchema(fieldSchema) ||
-			!isResettablePropStatus({
-				propStatus,
-				defaultValue: fieldSchema.default,
-				canResetToUndefined: false,
-			})
-		) {
+		if (!effect || !fieldSchema) {
+			continue;
+		}
+
+		const effectReset = getEditorPropReset({
+			schema: effect.schema,
+			field: fieldSchema,
+			key: selection.key,
+			propStatus,
+		});
+		if (!effectReset.canReset) {
 			continue;
 		}
 
@@ -214,9 +214,7 @@ export const getTimelinePropResetTargets = ({
 			fileName: nodePath.absolutePath,
 			nodePath,
 			effectIndex: selection.i,
-			fieldKey: selection.key,
-			value: fieldSchema.default,
-			defaultValue: getDefaultValue(fieldSchema),
+			updates: effectReset.updates,
 			schema: effect.schema,
 		});
 	}
@@ -268,7 +266,14 @@ export const resetSelectedTimelineProps = ({
 		const changes = [
 			...new Map(
 				sequencePropTargets
-					.flatMap((target) => getSequencePropResetChanges(target))
+					.flatMap(({fileName, nodePath, schema, updates}) =>
+						updates.map((update) => ({
+							fileName,
+							nodePath,
+							schema,
+							...propUpdateToSaveChange(update, null),
+						})),
+					)
 					.map((change) => [
 						JSON.stringify([
 							Internals.makeSequencePropsSubscriptionKey(change.nodePath),
@@ -291,7 +296,7 @@ export const resetSelectedTimelineProps = ({
 					? 'Reapply selected sequence props'
 					: 'Reapply sequence prop',
 		};
-		if (changes.some((change) => change.fieldKey === 'playbackRate')) {
+		if (changes.some((change) => change.sourceEdit?.type === 'playback-rate')) {
 			const preview = takePreview();
 			const retiming = takePlaybackRatePreview(
 				changes.map((change) => ({...change, defaultValue: change.value})),
@@ -299,7 +304,7 @@ export const resetSelectedTimelineProps = ({
 					effectPropTargets.some(
 						(target) =>
 							target.effectIndex === keyframe.effectIndex &&
-							target.fieldKey === keyframe.fieldKey &&
+							target.updates.some(({key}) => key === keyframe.fieldKey) &&
 							Internals.makeSequencePropsSubscriptionKey(target.nodePath) ===
 								Internals.makeSequencePropsSubscriptionKey(keyframe.nodePath),
 					),
@@ -318,11 +323,7 @@ export const resetSelectedTimelineProps = ({
 						retiming.commit();
 						return saveSequencePropsWithResult({
 							...options,
-							changes: changes.map((change) =>
-								change.fieldKey === 'playbackRate'
-									? {...change, sourceEdit: {type: 'playback-rate' as const}}
-									: change,
-							),
+							changes,
 							setPropStatuses: preview.setPropStatuses,
 						});
 					})
@@ -354,16 +355,24 @@ export const resetSelectedTimelineProps = ({
 	if (effectPropTargets.length > 0) {
 		resetPromises.push(
 			saveMultipleEffectProps({
-				changes: effectPropTargets.map((target) => ({
-					type: 'value',
-					fileName: target.fileName,
-					nodePath: target.nodePath,
-					effectIndex: target.effectIndex,
-					fieldKey: target.fieldKey,
-					value: target.value,
-					defaultValue: target.defaultValue,
-					schema: target.schema,
-				})),
+				changes: effectPropTargets.flatMap((target) =>
+					target.updates.map((update) => {
+						const {fieldKey, value, defaultValue} = propUpdateToSaveChange(
+							update,
+							null,
+						);
+						return {
+							type: 'value',
+							fileName: target.fileName,
+							nodePath: target.nodePath,
+							effectIndex: target.effectIndex,
+							fieldKey,
+							value,
+							defaultValue,
+							schema: target.schema,
+						};
+					}),
+				),
 				setPropStatuses,
 				clientId,
 				undoLabel:

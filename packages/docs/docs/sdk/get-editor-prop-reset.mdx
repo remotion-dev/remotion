@@ -1,0 +1,177 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-prop-reset.png
+title: getEditorPropReset()
+crumb: '@remotion/sdk'
+---
+
+# getEditorPropReset()
+
+Determines whether a prop can be reset to its default, and how this is written into the source code. Works for the props of a layer and for the parameters of an [effect](/docs/effects).
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="reset-prop.ts"
+// @moduleResolution: bundler
+import {getNodeProps, updateNodeProps, type CodemodProject} from '@remotion/codemods';
+import {getEditorPropReset, getEditorPropStatuses, type EditorLayer} from '@remotion/sdk';
+
+export const resetProp = (project: CodemodProject, track: EditorLayer, key: string) => {
+  const {controls} = track.sequence;
+  const field = controls?.schema[key];
+  if (!controls || !field || field.type === 'hidden' || !track.nodePathInfo) {
+    return null;
+  }
+
+  const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
+  const node = {filePath: absolutePath, nodePath};
+  const propStatuses = getEditorPropStatuses({
+    props: getNodeProps({project, node, keys: [key]}).props,
+    videoConfig: controls.videoConfigValues,
+    includeCallbackKeyframes: true,
+  });
+
+  const reset = getEditorPropReset({
+    schema: controls.schema,
+    field,
+    key,
+    propStatus: propStatuses[key],
+  });
+  if (!reset.canReset) {
+    return null;
+  }
+
+  return updateNodeProps({
+    project,
+    node,
+    updates: reset.updates,
+    schema: controls.schema,
+    videoConfig: controls.videoConfigValues ?? undefined,
+  });
+};
+```
+
+Keyframes of the prop are removed. Resetting the [`playbackRate`](/docs/sequence#playbackrate) also moves the keyframes inside the element, so that they stay aligned with its content.
+
+## Resetting a parameter of an effect
+
+Pass the schema of the effect and the status of the parameter, and write the updates with [`updateEffectProps()`](/docs/codemods/update-effect-props).
+
+```ts twoslash title="reset-effect-param.ts"
+// @moduleResolution: bundler
+import {getNodeProps, updateEffectProps, type CodemodProject} from '@remotion/codemods';
+import {getEditorPropReset, getEditorPropStatuses, type EditorLayer} from '@remotion/sdk';
+
+export const resetEffectParam = (
+  project: CodemodProject,
+  track: EditorLayer,
+  effectIndex: number,
+  key: string,
+) => {
+  const {controls, effects} = track.sequence;
+  const schema = effects[effectIndex]?.schema;
+  const field = schema?.[key];
+  if (!field || field.type === 'hidden' || !track.nodePathInfo) {
+    return null;
+  }
+
+  const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
+  const node = {filePath: absolutePath, nodePath};
+  const effect = getNodeProps({
+    project,
+    node,
+    keys: [],
+    effectKeys: effects.map((_, index) => (index === effectIndex ? [key] : [])),
+  }).effects[effectIndex];
+
+  const reset = getEditorPropReset({
+    schema,
+    field,
+    key,
+    propStatus: effect?.canUpdate
+      ? getEditorPropStatuses({
+          props: effect.props,
+          videoConfig: controls?.videoConfigValues ?? null,
+          includeCallbackKeyframes: true,
+        })[key]
+      : null,
+  });
+  if (!reset.canReset) {
+    return null;
+  }
+
+  return updateEffectProps({
+    project,
+    effect: {...node, effectIndex},
+    updates: reset.updates,
+    schema,
+  });
+};
+```
+
+## Parameters
+
+An object with the following properties:
+
+### schema
+
+The [`InteractivitySchema`](/docs/interactivity-schema) that contains the field: [`track.sequence.controls.schema`](/docs/sdk/create-editor-controller#sequencecontrols) for a layer, or the `schema` of the item in `track.sequence.effects` for an effect.
+
+### field
+
+The field of the schema to reset.
+
+The variants of an [`enum`](/docs/interactivity-schema#enum) field can contain different fields with the same key. Pass the one of the active variant.
+
+### key
+
+The key of the field in the schema, in dot notation. For example `style.opacity`.
+
+### propStatus
+
+How the prop is written in the source, as returned by [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses), or `null` if it is not known.
+
+## Return value
+
+An `EditorPropReset` object with the following properties. It only contains plain data and can be sent to another window with [`postMessage()`](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage).
+
+### canReset
+
+Whether resetting the prop changes something.
+
+### updates
+
+Only set if `canReset` is `true`. An array of [`EditorPropUpdate`](/docs/sdk/get-editor-prop-edit#update) objects. Pass it as the `updates` of [`updateNodeProps()`](/docs/codemods/update-node-props#updates) or [`updateEffectProps()`](/docs/codemods/update-effect-props).
+
+The first item is the prop itself. Resetting `style.borderRadius` also resets the four corners, such as `style.borderTopLeftRadius`.
+
+To show the result before the source code is updated, pass `{type: 'static', value}` with the `value` of every item to [`controller.optimisticValues.set()`](/docs/sdk/create-editor-controller#optimisticvalues).
+
+### reason
+
+Only set if `canReset` is `false`. A code that says why the prop cannot be reset. It is not meant to be shown to users, the application writes the text.
+
+| Code              | The prop cannot be reset because                                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `source-unknown`  | `propStatus` is `null`.                                                                                                  |
+| `computed`        | The value is an expression that cannot be edited.                                                                        |
+| `no-default`      | The [`default`](/docs/interactivity-schema#default) of the field is `undefined`. An exception is `premountFor`, see below. |
+| `keyframed`       | `premountFor` has keyframes.                                                                                             |
+| `already-default` | The prop is not set, or the default is written in the source code.                                                       |
+
+`premountFor` has no default in the schema, because an element without this prop uses the default of the preview. It is reset by removing it.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Editing the properties of an element](/docs/sdk/editing-properties)
+- [`getEditorPropEdit()`](/docs/sdk/get-editor-prop-edit)
+- [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses)
+- [`updateNodeProps()`](/docs/codemods/update-node-props)
+- [`updateEffectProps()`](/docs/codemods/update-effect-props)

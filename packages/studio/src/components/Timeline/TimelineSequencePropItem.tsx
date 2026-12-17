@@ -1,4 +1,4 @@
-import {EditorInternals} from '@remotion/sdk';
+import {getEditorPropEdit, getEditorPropReset} from '@remotion/sdk';
 import {
 	isSchemaFieldHoldOnly,
 	isSchemaFieldKeyframable,
@@ -37,6 +37,7 @@ import {
 } from './get-timeline-keyframes';
 import {getPropValueAtFrame} from './get-timeline-prop-value';
 import {getCurrentFrame} from './imperative-state';
+import {propUpdateToSaveChange} from './prop-update-to-save-change';
 import {saveSequencePropsWithResult} from './save-sequence-prop';
 import {
 	getStudioSequencePropStatus,
@@ -69,15 +70,6 @@ import {useClampSequenceTimingValue} from './use-clamp-sequence-timing-value';
 import {usePlaybackRatePreview} from './use-playback-rate-preview';
 import {useSequencePropPreview} from './use-sequence-prop-preview';
 import {useTimelinePropertySource} from './use-timeline-property-source';
-
-const {
-	canShowPropReset,
-	getDefaultValue,
-	getPropEditDefaultValue,
-	getSequencePropResetChanges,
-	isResettablePropStatus,
-	isUnchangedPropEdit,
-} = EditorInternals;
 
 const fieldRowBase: React.CSSProperties = {};
 
@@ -191,7 +183,12 @@ const Value: React.FC<{
 				return Promise.reject(new Error('Not connected to studio server'));
 			}
 
-			const defaultValue = getPropEditDefaultValue(field.fieldSchema);
+			const {update, unchanged} = getEditorPropEdit({
+				field: field.fieldSchema,
+				key: field.key,
+				propStatus,
+				value,
+			});
 			const fieldLabel = field.description ?? field.key;
 			const loopDurationChange = getLoopDurationChange({
 				nodePath,
@@ -200,13 +197,7 @@ const Value: React.FC<{
 				schema,
 			});
 
-			if (
-				isUnchangedPropEdit({
-					value,
-					codeValue: propStatus.codeValue,
-					defaultValue,
-				})
-			) {
+			if (unchanged) {
 				cancelActivePreview();
 				return Promise.resolve();
 			}
@@ -265,14 +256,8 @@ const Value: React.FC<{
 						{
 							fileName: validatedLocation.source,
 							nodePath: currentNodePath,
-							fieldKey: field.key,
-							value,
-							defaultValue,
 							schema,
-							sourceEdit:
-								field.key === 'playbackRate'
-									? {type: 'playback-rate'}
-									: options?.sourceEdit,
+							...propUpdateToSaveChange(update, options?.sourceEdit ?? null),
 						},
 						...(loopDurationChange === null
 							? []
@@ -753,51 +738,37 @@ export const TimelineSequencePropItem: React.FC<{
 			: {...fieldRowBase, height: field.rowHeight};
 	}, [field, hidePathValue, transform3DMode]);
 
-	const canResetToDefault = useMemo(
+	const reset = useMemo(
 		() =>
-			isResettablePropStatus({
+			getEditorPropReset({
+				schema,
+				field: field.fieldSchema,
+				key: field.key,
 				propStatus,
-				defaultValue: field.fieldSchema.default,
-				canResetToUndefined: field.key === 'premountFor',
 			}),
-		[propStatus, field.fieldSchema.default, field.key],
+		[schema, field.fieldSchema, field.key, propStatus],
 	);
 
+	// The item is also enabled in two cases in which `onReset()` does nothing.
 	const canShowReset =
 		previewServerState.type === 'connected' &&
-		canShowPropReset({
-			propStatus,
-			defaultValue: field.fieldSchema.default,
-			canResetToUndefined: field.key === 'premountFor',
-		});
+		(reset.canReset ||
+			reset.reason === 'already-default' ||
+			reset.reason === 'keyframed');
 
 	const onReset = useCallback(() => {
-		if (
-			!canShowReset ||
-			!canResetToDefault ||
-			previewServerState.type !== 'connected' ||
-			propStatus === null
-		) {
+		if (!reset.canReset || previewServerState.type !== 'connected') {
 			return;
 		}
 
-		const defaultValue = getDefaultValue(field.fieldSchema);
 		const fieldLabel = field.description ?? field.key;
 
-		const changes = [
-			...getSequencePropResetChanges({
-				fileName: validatedLocation.source,
-				nodePath,
-				fieldKey: field.key,
-				value: field.fieldSchema.default,
-				defaultValue,
-				schema,
-			}).map((change) =>
-				change.fieldKey === 'playbackRate'
-					? {...change, sourceEdit: {type: 'playback-rate' as const}}
-					: change,
-			),
-		];
+		const changes = reset.updates.map((update) => ({
+			fileName: validatedLocation.source,
+			nodePath,
+			schema,
+			...propUpdateToSaveChange(update, null),
+		}));
 		const preview = takeResetPreview();
 		const retiming = takeResetRetimingPreview(
 			[
@@ -850,18 +821,16 @@ export const TimelineSequencePropItem: React.FC<{
 				);
 			});
 	}, [
-		canResetToDefault,
-		canShowReset,
 		field.description,
-		field.fieldSchema,
+		field.fieldSchema.default,
 		field.key,
 		nodePath,
 		previewServerState,
+		reset,
 		schema,
 		takeResetPreview,
 		takeResetRetimingPreview,
 		validatedLocation.source,
-		propStatus,
 	]);
 
 	const getContextMenuItems = useCallback((): ComboboxValue[] => {
