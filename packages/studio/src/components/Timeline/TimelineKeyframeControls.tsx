@@ -1,4 +1,8 @@
-import {EditorInternals, getEditorKeyframes} from '@remotion/sdk';
+import {
+	EditorInternals,
+	findEditorLayers,
+	getEditorKeyframes,
+} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo} from 'react';
 import type {
 	CanUpdateSequencePropStatus,
@@ -38,7 +42,6 @@ import {
 	type DeleteEffectKeyframeChange,
 	type DeleteSequenceKeyframeChange,
 } from './call-delete-keyframe';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {
 	getKeyframeDisplayOffset,
 	getKeyframeSourceFrame,
@@ -216,7 +219,10 @@ const resolveKeyframeControlTarget = ({
 	readonly getEffectDragOverrides: GetEffectDragOverrides;
 	readonly timelinePosition: number;
 }): KeyframeControlTarget | null => {
-	const track = findTrackForNodePathInfo({tracks, nodePathInfo});
+	const [track] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [nodePathInfo],
+	});
 	if (!track || track.nodePathInfo === null || !track.sequence.controls) {
 		return null;
 	}

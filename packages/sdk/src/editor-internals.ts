@@ -1,4 +1,5 @@
 // Shared with Remotion Studio through EditorInternals on the package root.
+export {getSelectedOutlineActiveSchema} from './active-schema';
 export {
 	collectReactCommit,
 	installReactCommitObserver,
@@ -43,9 +44,8 @@ export {CanvasOutlinePolygon} from './canvas-outline-polygon';
 export type {CanvasOutlinePolygonProps} from './canvas-outline-polygon';
 export {
 	getCanvasOutlineSelectionInteraction,
-	handleCanvasOutlinePointerDown,
+	isPointerInsideSelectedCanvasOutline,
 } from './outline-interaction';
-export type {CanvasOutlinePointerDownDecision} from './outline-interaction';
 export {
 	createCanvasOutlineLayoutTargetLookup,
 	getCanvasActiveOutlineTargets,
@@ -61,7 +61,6 @@ export type {
 	CanvasOutlineLayoutTarget,
 } from './outline-targets';
 export {getConnectedCompositions} from './get-connected-compositions';
-export {getParentSequencePlaybackRate} from './get-sequence-visible-range';
 export type {TimelineLoopDisplay} from './get-timeline-sequence-sort-key';
 export {
 	isCascadingSequence,
@@ -128,49 +127,12 @@ export {
 } from './keyframe-easing';
 export type {KeyframeSegment} from './keyframe-easing';
 export {
-	canvasOutlineSnapThresholdPx,
 	findCanvasOutlineSnap,
 	getCanvasOutlineSnapTargets,
 } from './outline-snap';
-export type {
-	CanvasOutlineSnapAxis,
-	CanvasOutlineSnapEdge,
-	CanvasOutlineSnapGuide,
-	CanvasOutlineSnapPoint,
-	CanvasOutlineSnapResult,
-	CanvasOutlineSnapTarget,
-	CanvasOutlineSnapTargetType,
-} from './outline-snap';
+export type {CanvasOutlineSnapPoint} from './outline-snap';
 export {CanvasOutlineSnapLines} from './canvas-outline-snap-lines';
-export {
-	applyCanvasOutlineDragAxisLock,
-	applyCanvasOutlineTranslateDelta,
-	canvasOutlineDragThresholdPx,
-	editorTranslateFieldKey,
-	clearCanvasOutlineOptimisticValues,
-	createCanvasOutlineTranslateSession,
-	getCanvasOutlineNudgeDelta,
-	getCanvasOutlineNudgeDeltas,
-	getCanvasOutlineNudgeDirection,
-	getCanvasOutlineTranslateDragChanges,
-	getCanvasOutlineTranslateDragStates,
-	getCanvasOutlineTranslateDragValues,
-	isCanvasOutlineDragPastThreshold,
-	startCanvasOutlineTranslateDrag,
-} from './outline-translate-drag';
-export type {
-	CanvasOutlineDragChange,
-	CanvasOutlineKeyframedDragChange,
-	CanvasOutlineNudgeDirection,
-	CanvasOutlineStaticDragChange,
-	CanvasOutlineTranslateDragEnd,
-	CanvasOutlineTranslateDragSnapping,
-	CanvasOutlineTranslateDragState,
-	CanvasOutlineTranslatePropStatus,
-	CanvasOutlineTranslateSession,
-	CanvasOutlineTranslateTarget,
-	SetEditorOptimisticValues,
-} from './outline-translate-drag';
+export {isCanvasOutlineDragPastThreshold} from './outline-translate-drag';
 export {getTimelineSequenceNaturalDuration} from './get-timeline-sequence-natural-duration';
 export {
 	getEffectiveSequenceTimingValues,
@@ -184,3 +146,12 @@ export {
 	getVisibleTimelineTrimLimitReason,
 } from './timeline-trim-limit-reason';
 export type {TimelineTrimLimitReason} from './timeline-trim-limit-reason';
+export {
+	getParentClock,
+	toCompositionDelta,
+	toParentDelta,
+} from './timeline-drag-clock';
+export {
+	getKeyframedSequenceDragTargets,
+	isKeyframeInSequenceSource,
+} from './get-keyframed-sequence-drag-targets';

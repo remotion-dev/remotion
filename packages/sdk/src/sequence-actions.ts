@@ -24,6 +24,15 @@ export type EditorSequenceSplitReason =
 	| 'at-or-before-start'
 	| 'at-or-after-end';
 
+export type TimelineLayerMoveReason =
+	| 'mixed-selection'
+	| 'not-linked-to-source'
+	| 'inside-series'
+	| 'track-container'
+	| 'source-unknown'
+	| 'no-from-prop'
+	| 'from-not-static';
+
 type EditorSequenceSplitEligibility =
 	| {
 			readonly canSplit: true;
@@ -202,6 +211,41 @@ export const getEditorSequenceSplitEligibility = ({
 	return {canSplit: true};
 };
 
+export const getTimelineLayerMoveReason = ({
+	track: {sequence, nodePathInfo},
+	propStatuses,
+}: {
+	readonly track: {
+		readonly sequence: TSequence;
+		readonly nodePathInfo: SequenceNodePathInfo | null;
+	};
+	readonly propStatuses: Readonly<
+		Record<string, CanUpdateSequencePropSource>
+	> | null;
+}): TimelineLayerMoveReason | null => {
+	if (nodePathInfo === null || !sequence.controls) {
+		return 'not-linked-to-source';
+	}
+
+	if (sequence.isInsideSeries) {
+		return 'inside-series';
+	}
+
+	if (sequence.timelineTrack?.role === 'track') {
+		return 'track-container';
+	}
+
+	if (propStatuses === null) {
+		return 'source-unknown';
+	}
+
+	if (!propStatuses.from) {
+		return 'no-from-prop';
+	}
+
+	return propStatuses.from.status === 'static' ? null : 'from-not-static';
+};
+
 /** The actions that the source code of a layer allows. */
 export const getEditorSequenceActions = ({
 	track,
@@ -222,12 +266,7 @@ export const getEditorSequenceActions = ({
 	const canDelete = Boolean(sequence.controls) && nodePathInfo !== null;
 
 	return {
-		canMove:
-			nodePathInfo !== null &&
-			!sequence.isInsideSeries &&
-			sequence.timelineTrack?.role !== 'track' &&
-			Boolean(sequence.controls) &&
-			fromCanUpdate,
+		canMove: getTimelineLayerMoveReason({track, propStatuses}) === null,
 		canTrimStart:
 			nodePathInfo !== null &&
 			isTimelineSequenceLeftEdgeDraggable(sequence) &&

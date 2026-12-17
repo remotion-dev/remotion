@@ -1,10 +1,10 @@
+import {findEditorLayers} from '@remotion/sdk';
 import {stringifySequenceExpandedRowKey} from '@remotion/studio-shared';
 import React, {useCallback, useContext, useMemo} from 'react';
 import {Internals} from 'remotion';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {LIGHT_TEXT} from '../../helpers/colors';
-import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
 import {
 	getFieldsToShow,
@@ -71,45 +71,25 @@ export const MultiSequenceInspector: React.FC<{
 	const {getDragOverrides} = useContext(
 		Internals.VisualModeDragOverridesContext,
 	);
-	const tracksBySource = useMemo(() => {
-		const {tracks} = calculateTimeline({
-			sequences,
-			overrideIdsToNodePaths: overrideIdToNodePathMappings,
-		});
-		const bySource = new Map<string, Map<number, EditorLayer>>();
-		for (const track of tracks) {
-			if (track.nodePathInfo === null) {
-				continue;
-			}
-
-			const key = stringifySequenceExpandedRowKey(
-				track.nodePathInfo.sequenceSubscriptionKey,
-			);
-			const instances = bySource.get(key) ?? new Map<number, EditorLayer>();
-			// Match the first track for this source and rendered instance.
-			if (!instances.has(track.nodePathInfo.index)) {
-				instances.set(track.nodePathInfo.index, track);
-			}
-
-			bySource.set(key, instances);
-		}
-
-		return bySource;
-	}, [calculateTimeline, overrideIdToNodePathMappings, sequences]);
-	const selectedTracks = useMemo(
+	const {tracks} = useMemo(
 		() =>
-			selections.map(({nodePathInfo}) => {
-				const key = stringifySequenceExpandedRowKey(
-					nodePathInfo.sequenceSubscriptionKey,
-				);
-				return {
-					key,
-					nodePathInfo,
-					track: tracksBySource.get(key)?.get(nodePathInfo.index),
-				};
+			calculateTimeline({
+				sequences,
+				overrideIdsToNodePaths: overrideIdToNodePathMappings,
 			}),
-		[selections, tracksBySource],
+		[calculateTimeline, overrideIdToNodePathMappings, sequences],
 	);
+	const selectedTracks = useMemo(() => {
+		const nodePathInfos = selections.map(({nodePathInfo}) => nodePathInfo);
+		const foundTracks = findEditorLayers({layers: tracks, nodePathInfos});
+		return nodePathInfos.map((nodePathInfo, index) => ({
+			key: stringifySequenceExpandedRowKey(
+				nodePathInfo.sequenceSubscriptionKey,
+			),
+			nodePathInfo,
+			track: foundTracks[index],
+		}));
+	}, [selections, tracks]);
 	const targets = useMemo(() => {
 		const result: MultiSequenceTarget[] = [];
 		const seen = new Set<string>();

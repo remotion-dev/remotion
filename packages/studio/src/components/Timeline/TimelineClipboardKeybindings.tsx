@@ -1,3 +1,4 @@
+import {findEditorLayers, getEditorPropStatuses} from '@remotion/sdk';
 import {
 	parseKeyframeClipboardDataResult,
 	parseEasingClipboardDataResult,
@@ -52,7 +53,6 @@ import {
 	writeEffectsClipboardEnvelope,
 	type EffectsClipboardEnvelope,
 } from './effects-clipboard';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {getCurrentFrame} from './imperative-state';
 import {
 	getKeyframeClipboardDataFromSelections,
@@ -229,7 +229,11 @@ const effectStatusToSnapshot = (
 
 	const params: Record<string, EffectClipboardParam> = {};
 	for (const [key, prop] of Object.entries(
-		Internals.evaluateSourcePropStatuses(effect.props, videoConfigValues),
+		getEditorPropStatuses({
+			props: effect.props,
+			videoConfig: videoConfigValues,
+			includeCallbackKeyframes: false,
+		}),
 	)) {
 		if (prop.status === 'static' && prop.codeValue === undefined) {
 			continue;
@@ -459,10 +463,12 @@ export const getEffectPropClipboardDataFromSelection = ({
 		return null;
 	}
 
-	const prop = Internals.evaluateSourcePropStatuses(
-		effect.props,
-		selection.nodePathInfo.sequenceSubscriptionKey.videoConfigValues,
-	)[selection.key];
+	const prop = getEditorPropStatuses({
+		props: effect.props,
+		videoConfig:
+			selection.nodePathInfo.sequenceSubscriptionKey.videoConfigValues,
+		includeCallbackKeyframes: false,
+	})[selection.key];
 	if (!prop) {
 		return null;
 	}
@@ -553,9 +559,9 @@ const getPasteEffectPropTargetForSelection = ({
 		return {type: 'prop-mismatch'};
 	}
 
-	const track = findTrackForNodePathInfo({
-		tracks,
-		nodePathInfo: selection.nodePathInfo,
+	const [track] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [selection.nodePathInfo],
 	});
 	const sequence = track?.sequence ?? null;
 	if (!sequence) {
@@ -702,9 +708,9 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 					(selection) => {
 						if (selection.type === 'guide') return selection;
 
-						const track = findTrackForNodePathInfo({
-							tracks,
-							nodePathInfo: selection.nodePathInfo,
+						const [track] = findEditorLayers({
+							layers: tracks,
+							nodePathInfos: [selection.nodePathInfo],
 						});
 						return track?.nodePathInfo
 							? {

@@ -1,4 +1,4 @@
-import {EditorInternals} from '@remotion/sdk';
+import {EditorInternals, findEditorLayers} from '@remotion/sdk';
 import {moveKeyframesInPropStatus} from '@remotion/studio-shared';
 import type React from 'react';
 import {useCallback, useContext} from 'react';
@@ -27,7 +27,6 @@ import {
 import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {callMoveKeyframes} from './call-move-keyframe';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {finishKeyframePreview} from './finish-keyframe-preview';
 import {
 	getKeyframeDisplayOffset,
@@ -246,9 +245,9 @@ const getTimelineKeyframeDragTarget = ({
 		return null;
 	}
 
-	const track = findTrackForNodePathInfo({
-		tracks,
-		nodePathInfo,
+	const [track] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [nodePathInfo],
 	});
 	const sequence = track?.sequence ?? null;
 	if (!sequence?.controls) {
