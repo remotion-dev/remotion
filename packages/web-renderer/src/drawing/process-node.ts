@@ -721,12 +721,15 @@ export const processNode = async ({
 				// Direct text needs the same group rounding as text inside a span.
 				(element.childElementCount > 0 || element.textContent?.trim()) &&
 				/Chrome\/|Chromium\//.test(userAgent) &&
-				scale === 1 &&
-				destinationRect.width === drawable.width &&
-				destinationRect.height === drawable.height &&
+				(scale === 1 ||
+					(scale > 1 &&
+						computedStyle.backgroundClip.includes('text') &&
+						totalMatrix.isIdentity)) &&
+				destinationRect.width * scale === drawable.width &&
+				destinationRect.height * scale === drawable.height &&
 				layerPixelWidth === drawable.width &&
 				layerPixelHeight === drawable.height &&
-				drawOpacityGroup(context, drawable, left, top)
+				drawOpacityGroup(context, drawable, {left, top, scale})
 			)
 				return;
 			if (

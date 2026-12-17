@@ -27,6 +27,7 @@ const Component = () => {
 								(frame >= 12 ? 0.125 : 0),
 							width: 140,
 							height: 60,
+							opacity: frame === 14 ? 0.5 : undefined,
 							display: 'flex',
 							alignItems: 'center',
 							font: 'bold ' + [16, 22, 31, 36][Math.floor(i / 4)] + 'px Arial',
@@ -49,6 +50,9 @@ const Component = () => {
 								'translateY(0.25px)',
 								'translateY(0.25px)',
 								'translateY(-0.25px)',
+								undefined,
+								undefined,
+								'translate(0px)',
 							][frame],
 							...(frame > 0
 								? {
@@ -80,6 +84,6 @@ export const scaledBaseline = {
 	height: 240,
 	id: 'scaled-baseline',
 	fps: 30,
-	durationInFrames: 14,
+	durationInFrames: 15,
 	component: Component,
 } as const;

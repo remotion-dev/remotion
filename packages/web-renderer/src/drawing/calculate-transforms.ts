@@ -930,7 +930,8 @@ export const calculateTransforms = ({
 		textMeasurement?.upscaled &&
 		(!hasCssTransform ||
 			((textMeasurement.onlyBackgroundClipText ||
-				transforms.every((t) => t.element !== rootElement)) &&
+				transforms.every((t) => t.element !== rootElement) ||
+				getComputedStyle(rootElement).backgroundClip.includes('text')) &&
 				transforms.every((t) => getTranslation(t.matrices) !== null))) &&
 		canSnapText()
 	) {
