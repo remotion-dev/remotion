@@ -12,7 +12,7 @@ test('snaps plain and clipped text baselines before export scaling', async (t) =
 
 	const {width, height, component: Content} = composition;
 	for (let frame = 0; frame < composition.durationInFrames; frame++) {
-		for (const scale of [1, 2]) {
+		for (const scale of [1, 1.5, 2]) {
 			const reference = await captureNativeReference(
 				{
 					...composition,

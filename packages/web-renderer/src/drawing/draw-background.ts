@@ -121,13 +121,16 @@ export const drawBackground = async ({
 		if (translated) {
 			// Align the final bitmap to device pixels. Glyphs retain subpixel
 			// horizontal positioning, while the baseline snaps before translation.
-			offsetLeft += (Math.round(translated.e) - translated.e) / scale;
-			offsetTop += (Math.round(translated.f) - translated.f) / scale;
+			offsetLeft =
+				(Math.round(offsetLeft * scale + translated.e) - translated.e) / scale;
+			offsetTop =
+				(Math.round(offsetTop * scale + translated.f) - translated.f) / scale;
 		}
 
 		const textLayerCutout = new DOMRect(
 			offsetLeft + parentOffsetLeft,
-			boundingRect.top + parentOffsetTop,
+			(Number.isInteger(scale) ? boundingRect.top : offsetTop) +
+				parentOffsetTop,
 			boundingRect.width,
 			boundingRect.height,
 		);

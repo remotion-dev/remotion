@@ -213,12 +213,23 @@ export const drawText = ({
 			const fontHeight = fontBoundingBoxAscent + fontBoundingBoxDescent;
 
 			type Token = (typeof tokens)[number];
+			const {layerTop} = textMeasurement;
+			// At fractional scales the cutout can start between CSS pixels.
+			// Resolve the baseline in device space before subtracting that origin.
+			const m =
+				layerTop === 0 && scale > 1 && !Number.isInteger(scale)
+					? contextToDraw.getTransform()
+					: null;
 			const baseline = (token: {rect: DOMRect}) => {
 				const y =
 					token.rect.top +
 					fontBoundingBoxAscent +
 					(token.rect.height - fontHeight) / 2;
-				const {layerTop} = textMeasurement;
+				if (m && m.d === scale && m.b === 0 && m.c === 0 && m.a === scale) {
+					const device = (snapTextOffset(y) - parentRect.y) * scale + m.f;
+					return (snapTextOffset(device) - m.f) / scale;
+				}
+
 				return (
 					(layerTop === null ? y : snapTextOffset(y - layerTop) + layerTop) -
 					parentRect.y

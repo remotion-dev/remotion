@@ -482,9 +482,11 @@ const composeTransforms = (
 		if (textParent) {
 			matrix.translateSelf(left - textParent.left, top - textParent.top);
 			text.layerTop = textParent.top + pendingY;
-		} else if (!Number.isInteger(matrix.f + pendingY)) {
-			// With no fractional Y shift the rasterizer already rounds at
-			// the output resolution, including inside precomposed layers.
+		} else if (
+			text.layerTop !== null ||
+			!Number.isInteger(matrix.f + pendingY)
+		) {
+			// Individual translations already appear in the measured glyph rect.
 			text.layerTop = pendingY;
 		}
 
@@ -914,13 +916,15 @@ export const calculateTransforms = ({
 		) &&
 		transforms.every((t) => t.matrices.every((m) => m.is2D)) &&
 		!hasFractionalScroll(element, rootElement);
-	// Chromium snaps a line to its CSS baseline before the output scale
-	// is applied. Leave transformed layers in their own coordinate system.
+	// Apply the same CSS baseline to the mask and visible glyphs. A
+	// precomposed transform root uses local coordinates and can also
+	// appear to have an identity matrix during layer capture.
 	if (
 		textMeasurement?.upscaled &&
 		(!hasCssTransform ||
-			(textMeasurement.onlyBackgroundClipText &&
-				transforms.every((t) => t.matrices.every((m) => m.isIdentity)))) &&
+			((textMeasurement.onlyBackgroundClipText ||
+				transforms.every((t) => t.element !== rootElement)) &&
+				transforms.every((t) => getTranslation(t.matrices) !== null))) &&
 		canSnapText()
 	) {
 		textMeasurement.layerTop = 0;

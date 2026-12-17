@@ -9,7 +9,7 @@ const Component = () => {
 					key={i}
 					style={{
 						position: 'absolute',
-						left: (i % 4) * 140,
+						left: (i % 4) * 140 + (frame === 6 ? 0.75 : 0),
 						top: Math.floor(i / 4) * 60 + (i % 4) / 4,
 						width: 140,
 						height: 60,
@@ -22,17 +22,19 @@ const Component = () => {
 							'translateY(0.25px)',
 							'translateX(0.25px)',
 							'translate(0.5px,-0.25px)',
+							'translate(0px)',
+							'translateX(1.25px)',
 						][frame],
 						...(frame > 0
 							? {
 									backgroundImage:
-										frame === 1
+										frame === 1 || frame >= 5
 											? 'linear-gradient(90deg,red,red)'
 											: frame === 3
 												? 'linear-gradient(90deg,red 48px,blue 48px)'
 												: 'linear-gradient(180deg,red 30px,blue 30px)',
 									backgroundClip: 'text',
-									color: 'transparent',
+									color: frame === 5 ? 'blue' : 'transparent',
 								}
 							: {color: 'red'}),
 					}}
@@ -49,6 +51,6 @@ export const scaledBaseline = {
 	height: 240,
 	id: 'scaled-baseline',
 	fps: 30,
-	durationInFrames: 5,
+	durationInFrames: 7,
 	component: Component,
 } as const;
