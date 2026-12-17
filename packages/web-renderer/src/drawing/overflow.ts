@@ -1,43 +1,7 @@
 import type {BorderRadiusCorners} from './border-radius';
 import {getOutsetRadius, setBorderRadius} from './border-radius';
 import {getPaddingBox} from './get-padding-box';
-import {
-	canApplyOverflowClip,
-	establishesFixedContainingBlock,
-	parseOverflowClipMargin,
-} from './overflow-clip';
-
-// A canvas clip affects the entire subtree. Do not clip an out-of-flow
-// descendant whose containing block lies outside the clipping element.
-const hasEscapingChild = (node: Element, positioned: boolean): boolean => {
-	for (const child of node.children) {
-		const style = getComputedStyle(child);
-		if (style.display === 'none') continue;
-		if (style.display !== 'contents') {
-			if (
-				style.position === 'fixed' ||
-				(!positioned && style.position === 'absolute')
-			)
-				return true;
-			if (
-				!child.childElementCount ||
-				establishesFixedContainingBlock(child, style)
-			)
-				continue;
-		}
-
-		if (
-			hasEscapingChild(
-				child,
-				positioned ||
-					(style.display !== 'contents' && style.position !== 'static'),
-			)
-		)
-			return true;
-	}
-
-	return false;
-};
+import {clipsSubtree, parseOverflowClipMargin} from './overflow-clip';
 
 // Bound the visible axis by the canvas in local coordinates. This also
 // covers clips under rotation or scale without an arbitrary large rectangle.
@@ -73,17 +37,7 @@ export const setOverflow = ({
 	if (computedStyle.overflow !== 'hidden') {
 		const clipX = computedStyle.overflowX === 'clip';
 		const clipY = computedStyle.overflowY === 'clip';
-		if (
-			(!clipX && !clipY) ||
-			!(element instanceof HTMLElement) ||
-			!canApplyOverflowClip(element, computedStyle, 'clip')
-		)
-			return () => {};
-
-		if (
-			!establishesFixedContainingBlock(element, computedStyle) &&
-			hasEscapingChild(element, computedStyle.position !== 'static')
-		)
+		if ((!clipX && !clipY) || !clipsSubtree(element, computedStyle))
 			return () => {};
 
 		// Chromium applies the clip margin and corner radii only when

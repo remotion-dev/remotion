@@ -2,6 +2,40 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const OverflowClip: React.FC = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 17) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 100,
+						top: 50,
+						width: 120,
+						height: 80,
+						filter: 'blur(4px)',
+					}}
+				>
+					<div
+						style={{
+							position: 'relative',
+							width: 120,
+							height: 80,
+							overflow: 'clip',
+						}}
+					>
+						<div
+							style={{
+								width: frame === 17 ? 120 : 240,
+								height: frame === 17 ? 80 : 160,
+								backgroundColor: 'orange',
+							}}
+						/>
+					</div>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 12) {
 		const query = frame === 12 || frame === 13;
 		const rounded = frame === 16;
@@ -98,6 +132,6 @@ export const overflowClip = {
 	id: 'overflow-clip',
 	width: 320,
 	height: 180,
-	durationInFrames: 17,
+	durationInFrames: 19,
 	fps: 30,
 } as const;

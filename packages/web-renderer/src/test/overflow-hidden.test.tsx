@@ -1,5 +1,6 @@
 import {expect, test} from 'vitest';
 import {getOutsetRadius} from '../drawing/border-radius';
+import {getPrecomposeRectForFilter} from '../drawing/handle-filter';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {overflowClip} from './fixtures/overflow-clip';
@@ -80,4 +81,24 @@ test('outset clip margins preserve sharp corners and reduce small radii', () => 
 	expect(getOutsetRadius(0, 40)).toBe(0);
 	expect(getOutsetRadius(1, 40)).toBeCloseTo(3.925625, 6);
 	expect(getOutsetRadius(40, 40)).toBe(80);
+});
+
+test('bounds a clipped blur before allocating its canvas', (t) => {
+	const element = document.createElement('div');
+	element.style.cssText =
+		'position:absolute;width:100px;height:100px;outline:0;overflow:clip';
+	const child = document.createElement('div');
+	child.style.cssText = 'width:100000px;height:100000px';
+	element.append(child);
+	document.body.append(element);
+	t.onTestFinished(() => element.remove());
+
+	// The filter expands by three standard deviations on each side.
+	for (const margin of [0, 8]) {
+		if (margin && !CSS.supports('overflow-clip-margin', '8px')) continue;
+		element.style.overflowClipMargin = margin + 'px';
+		const bounds = getPrecomposeRectForFilter({element, filter: 'blur(4px)'});
+		const expected = 124 + 2 * margin;
+		expect([bounds.width, bounds.height]).toEqual([expected, expected]);
+	}
 });

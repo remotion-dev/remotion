@@ -115,3 +115,54 @@ export const parseOverflowClipMargin = (
 
 	return {margin, box};
 };
+
+// A canvas clip affects the entire subtree. Do not clip an out-of-flow
+// descendant whose containing block lies outside the clipping element.
+const hasEscapingChild = (node: Element, positioned: boolean): boolean => {
+	for (const child of node.children) {
+		const style = getComputedStyle(child);
+		if (style.display === 'none') continue;
+		if (style.display !== 'contents') {
+			if (
+				style.position === 'fixed' ||
+				(!positioned && style.position === 'absolute')
+			)
+				return true;
+			if (
+				!child.childElementCount ||
+				establishesFixedContainingBlock(child, style)
+			)
+				continue;
+		}
+
+		if (
+			hasEscapingChild(
+				child,
+				positioned ||
+					(style.display !== 'contents' && style.position !== 'static'),
+			)
+		)
+			return true;
+	}
+
+	return false;
+};
+
+export const clipsSubtree = (element: Element, style: CSSStyleDeclaration) =>
+	element instanceof HTMLElement &&
+	canApplyOverflowClip(element, style, 'clip') &&
+	(establishesFixedContainingBlock(element, style) ||
+		!hasEscapingChild(element, style.position !== 'static'));
+
+export const hasClippedOverflow = (
+	element: Element,
+	style: CSSStyleDeclaration,
+) => {
+	if (style.overflowX === 'clip' || style.overflowY === 'clip') return true;
+	for (const child of element.querySelectorAll('*')) {
+		const layout = getComputedStyle(child);
+		if (layout.overflowX === 'clip' || layout.overflowY === 'clip') return true;
+	}
+
+	return false;
+};
