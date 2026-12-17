@@ -54,7 +54,7 @@ export type TimelineKeyframeDragEnd = {
 	readonly changes: readonly EditorKeyframeChange<
 		Extract<EditorKeyframeOperation, {type: 'move'}>
 	>[];
-	/** The selection at the new frames, or `null` if it stays as it is. */
+	/** Everything that is selected, at the new frames. `null` if the selection stays as it is. */
 	readonly selectedItems: readonly EditorSelectionItem[] | null;
 };
 
@@ -123,33 +123,47 @@ const getSelectionAfterDrag = ({
 	readonly delta: number;
 	readonly keyframes: readonly KeyframeSelection[];
 	readonly selectedItems: readonly EditorSelectionItem[];
-}): EditorSelectionItem[] => {
+}): EditorSelectionItem[] | null => {
 	const movedKeys = new Set(keyframes.map(getEditorSelectionItemKey));
-	const getFrame = (nodePathInfo: SequenceNodePathInfo, frame: number) =>
-		movedKeys.has(
-			getEditorSelectionItemKey({type: 'keyframe', nodePathInfo, frame}),
-		)
-			? frame + delta
-			: frame;
-
-	return selectedItems.map((selection) => {
-		if (selection.type === 'keyframe') {
-			return {
-				...selection,
-				frame: getFrame(selection.nodePathInfo, selection.frame),
-			};
+	let changed = false;
+	const getFrame = (nodePathInfo: SequenceNodePathInfo, frame: number) => {
+		const key = getEditorSelectionItemKey({
+			type: 'keyframe',
+			nodePathInfo,
+			frame,
+		});
+		if (!movedKeys.has(key)) {
+			return frame;
 		}
 
-		if (selection.type === 'easing') {
-			return {
-				...selection,
-				fromFrame: getFrame(selection.nodePathInfo, selection.fromFrame),
-				toFrame: getFrame(selection.nodePathInfo, selection.toFrame),
-			};
-		}
+		changed = true;
+		return frame + delta;
+	};
 
-		return selection;
-	});
+	// A keyframe that was dropped onto a selected one replaces it.
+	const items = new Map(
+		selectedItems.map((selection) => {
+			const item =
+				selection.type === 'keyframe'
+					? {
+							...selection,
+							frame: getFrame(selection.nodePathInfo, selection.frame),
+						}
+					: selection.type === 'easing'
+						? {
+								...selection,
+								fromFrame: getFrame(
+									selection.nodePathInfo,
+									selection.fromFrame,
+								),
+								toFrame: getFrame(selection.nodePathInfo, selection.toFrame),
+							}
+						: selection;
+			return [getEditorSelectionItemKey(item), item];
+		}),
+	);
+
+	return changed ? [...items.values()] : null;
 };
 
 /**
@@ -381,19 +395,11 @@ export const startTimelineKeyframeDrag = ({
 							moves: getEditorKeyframeMoves(targets, delta),
 						},
 					})),
-					selectedItems: isKeyframe
-						? selected && replacesSelection
-							? movedKeyframes.map(({nodePathInfo, frame}) => ({
-									type: 'keyframe',
-									nodePathInfo,
-									frame: frame + delta,
-								}))
-							: null
-						: getSelectionAfterDrag({
-								delta,
-								keyframes: movedKeyframes,
-								selectedItems: getSelectedItems(),
-							}),
+					selectedItems: getSelectionAfterDrag({
+						delta,
+						keyframes: movedKeyframes,
+						selectedItems: getSelectedItems(),
+					}),
 				});
 				return;
 			}

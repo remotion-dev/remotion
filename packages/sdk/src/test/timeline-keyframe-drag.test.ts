@@ -13,6 +13,7 @@ import {withKeyframeTiming} from '../keyframe-ranges';
 
 type DragOptions = Parameters<typeof startTimelineKeyframeDrag>[0];
 type Prop = NonNullable<ReturnType<DragOptions['getKeyframeProp']>>;
+type KeyframeOrEasing = DragOptions['item'];
 type Keyframe = Extract<EditorSelectionItem, {type: 'keyframe'}>;
 
 const makeNodePathInfo = (auxiliaryKeys: string[]): SequenceNodePathInfo => ({
@@ -80,6 +81,11 @@ const easing = (
 	toFrame,
 	segmentIndex,
 });
+
+const layer: EditorSelectionItem = {
+	type: 'sequence',
+	nodePathInfo: makeNodePathInfo([]),
+};
 
 const describeItem = (item: EditorSelectionItem) => {
 	const path =
@@ -368,12 +374,51 @@ test('a press with another button is ignored', () => {
 	expect(drag.read()).toEqual([]);
 });
 
-test.each([
+test.each<{
+	name: string;
+	item: KeyframeOrEasing;
+	event?: Partial<DragOptions['event']>;
+	selection: EditorSelectionItem[];
+	selected: string;
+}>([
 	{
 		name: 'several keyframes',
 		item: keyframe(10),
 		selection: [keyframe(10), keyframe(30)],
 		selected: '13,33',
+	},
+	{
+		name: 'keyframes, the lines next to them and other items',
+		item: keyframe(20),
+		selection: [easing(10, 20, 0), keyframe(20), easing(30, 60, 2), layer],
+		selected: '10-23,23,30-60,sequence',
+	},
+	{
+		name: 'a keyframe that is added to the selection with Command',
+		item: keyframe(20),
+		event: toggle,
+		selection: [keyframe(10), easing(10, 20, 0)],
+		selected: '10,10-23,23',
+	},
+	{
+		name: 'a keyframe that is added to the selection with Shift',
+		item: keyframe(20),
+		event: {shiftKey: true},
+		selection: [keyframe(10)],
+		selected: '10,23',
+	},
+	{
+		name: 'a keyframe that is dropped onto a selected one',
+		item: keyframe(20),
+		event: toggle,
+		selection: [keyframe(23)],
+		selected: '23',
+	},
+	{
+		name: 'the line next to a keyframe that is not selected',
+		item: keyframe(20),
+		selection: [easing(10, 20, 0)],
+		selected: '10-23',
 	},
 	{
 		name: 'a line and a keyframe',
@@ -393,12 +438,26 @@ test.each([
 		selection: [],
 		selected: '23-33',
 	},
-])('$name stay selected at the new frames', ({item, selection, selected}) => {
-	const drag = press({item, selection});
+])(
+	'$name stay selected at the new frames',
+	({item, event, selection, selected}) => {
+		const drag = press({item, event, selection});
+		drag.moveBy(30);
+		drag.read();
+		drag.release();
+		expect(drag.read()[1]).toBe(`selected ${selected}`);
+	},
+);
+
+test.each([
+	{name: 'a keyframe', item: keyframe(20), event: {}},
+	{name: 'a line with Command', item: easing(20, 30, 1), event: toggle},
+])('dragging $name keeps an unrelated selection', ({item, event}) => {
+	const drag = press({item, event, selection: [keyframe(60)]});
 	drag.moveBy(30);
 	drag.read();
 	drag.release();
-	expect(drag.read()[1]).toBe(`selected ${selected}`);
+	expect(drag.read()).toHaveLength(1);
 });
 
 test('selection keys of keyframes follow the frame', () => {
