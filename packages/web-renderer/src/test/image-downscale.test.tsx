@@ -26,7 +26,10 @@ test('matches native downscaled raster images', async (t) => {
 		const source = URL.createObjectURL(png);
 		t.onTestFinished(() => URL.revokeObjectURL(source));
 		const reference = await captureNativeReference(
-			{...imageDownscale, component: () => <ImageDownscale source={source} />},
+			{
+				...imageDownscale,
+				component: () => <ImageDownscale source={source} magnified={null} />,
+			},
 			frame,
 			{
 				omitBackground: false,
@@ -59,7 +62,7 @@ test('magnified crops do not sample across the visible source edges', async (t) 
 		width: 450,
 		height: 340,
 		durationInFrames: magnifiedCrops.length,
-		component: () => <ImageDownscale magnified />,
+		component: () => <ImageDownscale magnified source={null} />,
 	};
 	for (let frame = 0; frame < composition.durationInFrames; frame++) {
 		const reference = await captureNativeReference(
@@ -77,7 +80,7 @@ test('magnified crops do not sample across the visible source edges', async (t) 
 							transformOrigin: 'top left',
 						}}
 					>
-						<ImageDownscale magnified />
+						<ImageDownscale magnified source={null} />
 					</div>
 				),
 			},
@@ -138,6 +141,27 @@ test('restores the sampling quality after drawing a downscaled image', async (t)
 	}
 });
 
+test('draws directly when 2D context loss detection is unavailable', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const image = new Image();
+	image.style.objectFit = 'cover';
+	image.src = makeImage();
+	await image.decode();
+	document.body.append(image);
+	t.onTestFinished(() => image.remove());
+	const ctx = new OffscreenCanvas(160, 120).getContext('2d');
+	if (!ctx) throw new Error('Missing 2D context');
+	Object.defineProperty(ctx, 'isContextLost', {value: undefined});
+	using state = makeInternalState();
+	await drawDomElement(image, state)(getDrawArgs(image, ctx));
+	expect(state.imageCropBuffer.size).toBe(0);
+	expect(ctx.getImageData(80, 60, 1, 1).data[3]).toBe(255);
+});
+
 test('a transparent replacement clears the previous crop', async (t) => {
 	if (t.task.file.projectName !== 'chromium') {
 		t.skip();
@@ -165,7 +189,7 @@ test('a transparent replacement clears the previous crop', async (t) => {
 		if (index === 0) {
 			first = state.imageCropBuffer.get(image)?.current ?? null;
 			const cached = state.imageCropBuffer.get(image)?.cached;
-			expect(cached).toBeDefined();
+			expect(cached).toBeTruthy();
 			const repaint = () => draw(getDrawArgs(image, contextToDraw));
 			await repaint();
 			expect(state.imageCropBuffer.get(image)?.cached).toBe(cached);
@@ -177,7 +201,7 @@ test('a transparent replacement clears the previous crop', async (t) => {
 			const after = contextToDraw.getImageData(0, 0, 160, 120).data;
 			expect(after.some((value, i) => value !== before[i])).toBe(true);
 			image.dispatchEvent(new Event('load'));
-			expect(state.imageCropBuffer.get(image)?.cached).toBeUndefined();
+			expect(state.imageCropBuffer.get(image)?.cached).toBeNull();
 			await repaint();
 
 			expect(first).not.toBeNull();
@@ -227,8 +251,8 @@ test.for([
 			for (const photo of photos.slice(0, limit)) await paint(photo);
 			const first = cache.get(photos[0])?.cached;
 			const second = cache.get(photos[1]);
-			expect(first).toBeDefined();
-			expect(second?.cached).toBeDefined();
+			expect(first).toBeTruthy();
+			expect(second?.cached).toBeTruthy();
 			photos[0].style.objectPosition = '50% 100%';
 			await paint(photos[0]);
 			await paint(photos[limit]);
@@ -236,7 +260,7 @@ test.for([
 			expect(cache.get(photos[0])?.cached).toBe(first);
 			expect(cache.has(photos[1])).toBe(false);
 			expect(second?.current.canvas.width).toBe(0);
-			expect(second?.cached).toBeUndefined();
+			expect(second?.cached).toBeNull();
 		} finally {
 			state[Symbol.dispose]();
 		}

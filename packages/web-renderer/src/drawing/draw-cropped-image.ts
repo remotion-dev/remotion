@@ -1,13 +1,13 @@
 import type {ObjectFitResult} from './calculate-object-fit';
 
 type Crop = {
-	cached?: {
+	cached: {
 		image: HTMLImageElement;
 		src: string;
 		left: number;
 		top: number;
 		clear: () => void;
-	};
+	} | null;
 	current: OffscreenCanvasRenderingContext2D;
 };
 
@@ -60,7 +60,7 @@ const acquireCrop = (
 
 	const context = new OffscreenCanvas(width, height).getContext('2d');
 	if (!context) return null;
-	const crop: Crop = {current: context};
+	const crop: Crop = {current: context, cached: null};
 	buffers.set(image, crop);
 	return crop;
 };
@@ -126,6 +126,8 @@ export const drawCroppedImage = async ({
 		width * height > maxPixels
 	)
 		return false;
+	// Older Chromium 2D contexts cannot validate a cached surface after a loss.
+	if (typeof ctx.isContextLost !== 'function') return false;
 	const scratch = acquireCrop(buffers, image, width, height);
 	if (!scratch) return false;
 	const buffer = scratch.current;
@@ -178,7 +180,7 @@ export const drawCroppedImage = async ({
 				const clear = () => {
 					image.removeEventListener('load', clear);
 					image.removeEventListener('error', clear);
-					scratch.cached = undefined;
+					scratch.cached = null;
 				};
 
 				// The same URL can be reloaded with different bytes.

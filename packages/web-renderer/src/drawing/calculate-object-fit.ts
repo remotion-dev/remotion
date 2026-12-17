@@ -25,14 +25,14 @@ type ObjectFitParams = {
 
 export const calculateObjectFit = ({
 	objectFit,
-	quantizePosition = false,
+	quantizePosition,
 	objectPosition,
 	snapOrigin,
 	containerSize,
 	intrinsicSize,
 }: {
 	objectFit: ObjectFit;
-	quantizePosition?: boolean;
+	quantizePosition: boolean | null;
 	objectPosition: string;
 	snapOrigin: {left: number; top: number} | null;
 } & ObjectFitParams): ObjectFitResult => {

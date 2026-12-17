@@ -41,8 +41,8 @@ export const ImageDownscale = ({
 	source,
 	magnified,
 }: {
-	readonly source?: string;
-	readonly magnified?: boolean;
+	readonly source: string | null;
+	readonly magnified: boolean | null;
 }) => {
 	const frame = useCurrentFrame();
 	const src = useMemo(() => source ?? makeImage(), [source]);
@@ -65,7 +65,7 @@ export const ImageDownscale = ({
 
 export const imageDownscale = {
 	id: 'image-downscale',
-	component: ImageDownscale,
+	component: () => <ImageDownscale source={null} magnified={null} />,
 	width: 192,
 	height: 152,
 	fps: 30,
