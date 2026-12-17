@@ -305,3 +305,36 @@ test('Should break at every word boundary when the silence duration is 0', () =>
 
 	expect(pages.map((p) => p.text)).toEqual(['one', 'two', 'three']);
 });
+
+test('Should break pages at maxWordsPerPage', () => {
+	const words = ['one', ' two', ' three', ' four', ' five'];
+	const {pages} = createTikTokStyleCaptions({
+		captions: words.map((text, i) => ({
+			text,
+			startMs: i * 200,
+			endMs: i * 200 + 200,
+			timestampMs: i * 200 + 100,
+			confidence: null,
+		})),
+		combineTokensWithinMilliseconds: 10000,
+		maxWordsPerPage: 2,
+	});
+
+	expect(pages.map((p) => p.text)).toEqual(['one two', 'three four', 'five']);
+});
+
+test('Should keep current behaviour without maxWordsPerPage', () => {
+	const words = ['one', ' two', ' three'];
+	const {pages} = createTikTokStyleCaptions({
+		captions: words.map((text, i) => ({
+			text,
+			startMs: i * 200,
+			endMs: i * 200 + 200,
+			timestampMs: i * 200 + 100,
+			confidence: null,
+		})),
+		combineTokensWithinMilliseconds: 10000,
+	});
+
+	expect(pages.map((p) => p.text)).toEqual(['one two three']);
+});
