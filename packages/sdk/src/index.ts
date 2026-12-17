@@ -124,11 +124,6 @@ export type {
 	TimelineKeyframeDragEnd,
 	TimelineKeyframeProp,
 } from './timeline-keyframe-drag';
-export {startEditorKeyframeDrag} from './keyframe-drag';
-export type {
-	EditorKeyframeDragEnd,
-	EditorKeyframeDragTarget,
-} from './keyframe-drag';
 export {
 	parseEditorTranslate,
 	parseEditorTranslateWithUnits,

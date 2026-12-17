@@ -2226,7 +2226,6 @@ const sidebars: SidebarsConfig = {
 				'sdk/get-editor-keyframe-value-change',
 				'sdk/start-timeline-keyframe-drag',
 				'sdk/get-timeline-keyframe-deletions',
-				'sdk/start-editor-keyframe-drag',
 				'sdk/get-editor-keyframe-easing-segments',
 				'sdk/get-editor-keyframe-easing-change',
 				'sdk/get-editor-keyframe-settings',

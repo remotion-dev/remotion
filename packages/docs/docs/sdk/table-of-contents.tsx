@@ -134,10 +134,6 @@ export const TableOfContents: React.FC = () => {
 					<strong>getTimelineKeyframeDeletions()</strong>
 					<div>Delete the selected keyframes</div>
 				</TOCItem>
-				<TOCItem link="/docs/sdk/start-editor-keyframe-drag">
-					<strong>startEditorKeyframeDrag()</strong>
-					<div>Move keyframes along the timeline with the pointer</div>
-				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-keyframe-easing-segments">
 					<strong>getEditorKeyframeEasingSegments()</strong>
 					<div>Describe the segments between keyframes on the timeline</div>

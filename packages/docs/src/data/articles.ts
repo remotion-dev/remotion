@@ -8597,15 +8597,6 @@ export const articles = [
 		slug: 'sdk/start-timeline-keyframe-drag',
 	},
 	{
-		id: 'sdk/start-editor-keyframe-drag',
-		title: 'startEditorKeyframeDrag()',
-		relativePath: 'docs/sdk/start-editor-keyframe-drag.mdx',
-		compId: 'articles-docs-sdk-start-editor-keyframe-drag',
-		crumb: '@remotion/sdk',
-		noAi: false,
-		slug: 'sdk/start-editor-keyframe-drag',
-	},
-	{
 		id: 'sdk/start-canvas-layer-drag',
 		title: 'startCanvasLayerDrag()',
 		relativePath: 'docs/sdk/start-canvas-layer-drag.mdx',

@@ -291,7 +291,11 @@ const siteConfig: VercelConfig = {
 			],
 			[
 				'/docs/sdk/start-canvas-keyframe-drag',
+				'/docs/sdk/start-timeline-keyframe-drag',
+			],
+			[
 				'/docs/sdk/start-editor-keyframe-drag',
+				'/docs/sdk/start-timeline-keyframe-drag',
 			],
 			['/docs/sdk/use-canvas-controller', '/docs/sdk/use-editor-controller'],
 			[

@@ -49,7 +49,7 @@ export const getBoundedKeyframeDragDelta = ({
 };
 
 /** Converts a movement in composition frames into a move of the source keyframe. */
-export const getEditorKeyframeMove = (
+const getEditorKeyframeMove = (
 	target: EditorKeyframeMoveTarget,
 	delta: number,
 ): EditorKeyframeMove => {
@@ -118,7 +118,7 @@ export const canMoveEditorKeyframes = ({
 };
 
 /** The keyframed status of a prop after moving some of its keyframes. */
-export const getMovedEditorKeyframeStatus = ({
+const getMovedEditorKeyframeStatus = ({
 	targets,
 	delta,
 }: {
