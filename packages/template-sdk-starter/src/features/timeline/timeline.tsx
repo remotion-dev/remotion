@@ -10,10 +10,9 @@ import {
   getEditorSequenceReorderInsertionIndex,
   getEditorSequenceReorderSelection,
   getEditorSequenceTimingLimits,
-  startEditorKeyframeDrag,
+  startTimelineKeyframeDrag,
   useEditorSelection,
   useEditorSequenceHover,
-  type EditorKeyframeDragTarget,
   type EditorKeyframeEasingSegment,
   type EditorSelectionInteraction,
   type TimelineLayerMoveResult,
@@ -52,22 +51,19 @@ import {
   getEasingSelectionItem,
   getKeyframeSelectionItem,
   getSelectedEasings,
-  getSelectedKeyframes,
+  type EasingSelectionItem,
   type KeyframedProp,
   type KeyframeSelectionItem,
 } from "./keyframes";
 import { getLayerLabel, getNodeReference, type ResolvedLayer } from "../layers/layers";
 import { getMoveReasonText } from "../layers/move-reason";
-import {
-  getFieldLabel,
-  getLayerSchema,
-  hasTimingProps,
-} from "../inspector/schemas";
+import { getLayerSchema, hasTimingProps } from "../inspector/schemas";
 import { clamp, formatTimecode } from "../inspector/values";
 import { useEditor } from "../editor/editor-context";
 import { fallbackSelectionController } from "../layers/fallback-selection";
 import { EasingCurve } from "./easing-curve";
 import { LayerContextMenu } from "../layers/layer-actions";
+import { KeyframeControls } from "./keyframe-controls";
 import { KeyframeDiamond } from "./keyframe-diamond";
 import { ToolbarButton } from "../editor/top-bar";
 
@@ -111,6 +107,11 @@ type KeyframeDragState = {
   keys: ReadonlySet<string>;
   delta: number;
 };
+
+type KeyframePointerDownHandler = (
+  event: React.PointerEvent<HTMLButtonElement>,
+  item: KeyframeSelectionItem | EasingSelectionItem,
+) => void;
 
 const getTickInterval = (pxPerFrame: number, fps: number) => {
   const candidates = [
@@ -430,11 +431,18 @@ const TrackRow = memo(function TrackRow({
 const EasingSegment: React.FC<{
   readonly prop: KeyframedProp;
   readonly segment: EditorKeyframeEasingSegment;
-  readonly label: string;
   readonly pxPerFrame: number;
   readonly selectedKeys: ReadonlySet<string>;
   readonly keyframeDrag: KeyframeDragState | null;
-}> = ({ prop, segment, label, pxPerFrame, selectedKeys, keyframeDrag }) => {
+  readonly onPointerDownKeyframe: KeyframePointerDownHandler;
+}> = ({
+  prop,
+  segment,
+  pxPerFrame,
+  selectedKeys,
+  keyframeDrag,
+  onPointerDownKeyframe,
+}) => {
   const { host, actions } = useEditor();
   const item = getEasingSelectionItem(prop, segment);
   const selected = selectedKeys.has(getEditorSelectionItemKey(item));
@@ -452,22 +460,14 @@ const EasingSegment: React.FC<{
       <ContextMenuTrigger asChild>
         <button
           type="button"
-          aria-label={`${label} easing from frame ${segment.fromFrame} to ${segment.toFrame}`}
+          aria-label={`${prop.label} easing from frame ${segment.fromFrame} to ${segment.toFrame}`}
           aria-pressed={selected}
           className="group/easing absolute top-1/2 flex h-3 -translate-y-1/2 items-center px-1"
           style={{
             left: Math.min(from, to) * pxPerFrame,
             width: Math.abs(to - from) * pxPerFrame,
           }}
-          onPointerDown={(event) => {
-            if (event.button !== 0) {
-              return;
-            }
-
-            event.preventDefault();
-            event.stopPropagation();
-            actions.selectKeyframes([item], getSelectionInteraction(event));
-          }}
+          onPointerDown={(event) => onPointerDownKeyframe(event, item)}
         >
           <div
             className={cn(
@@ -520,14 +520,10 @@ const KeyframeRow = memo(function KeyframeRow({
   readonly durationInFrames: number;
   readonly selectedKeys: ReadonlySet<string>;
   readonly keyframeDrag: KeyframeDragState | null;
-  readonly onPointerDownKeyframe: (
-    event: React.PointerEvent<HTMLButtonElement>,
-    prop: KeyframedProp,
-    frame: number,
-  ) => void;
+  readonly onPointerDownKeyframe: KeyframePointerDownHandler;
 }) {
   const { actions } = useEditor();
-  const label = getFieldLabel(prop.key, prop.field);
+  const { label } = prop;
   const layerSelected = selectedKeys.has(
     getEditorSelectionItemKey(prop.layer.selectionItem),
   );
@@ -545,7 +541,7 @@ const KeyframeRow = memo(function KeyframeRow({
           paddingLeft: 24 + (prop.layer.track.depth + 1) * 14,
         }}
       >
-        <KeyframeDiamond filled size={7} />
+        <KeyframeControls prop={prop} />
         <span className="min-w-0 flex-1 truncate">{label}</span>
       </div>
       <div
@@ -558,10 +554,10 @@ const KeyframeRow = memo(function KeyframeRow({
             key={segment.segmentIndex}
             prop={prop}
             segment={segment}
-            label={label}
             pxPerFrame={pxPerFrame}
             selectedKeys={selectedKeys}
             keyframeDrag={keyframeDrag}
+            onPointerDownKeyframe={onPointerDownKeyframe}
           />
         ))}
         {prop.keyframes.map((keyframe) => {
@@ -569,9 +565,8 @@ const KeyframeRow = memo(function KeyframeRow({
             return null;
           }
 
-          const itemKey = getEditorSelectionItemKey(
-            getKeyframeSelectionItem(prop, keyframe.frame),
-          );
+          const item = getKeyframeSelectionItem(prop, keyframe.frame);
+          const itemKey = getEditorSelectionItemKey(item);
           const dragging = keyframeDrag?.keys.has(itemKey) === true;
           const frame = keyframe.frame + (dragging ? keyframeDrag.delta : 0);
           const selected = selectedKeys.has(itemKey);
@@ -588,9 +583,7 @@ const KeyframeRow = memo(function KeyframeRow({
                   : "text-muted-foreground hover:text-foreground",
               )}
               style={{ left: frame * pxPerFrame }}
-              onPointerDown={(event) =>
-                onPointerDownKeyframe(event, prop, keyframe.frame)
-              }
+              onPointerDown={(event) => onPointerDownKeyframe(event, item)}
               onDoubleClick={() => actions.seek(keyframe.frame)}
             >
               <KeyframeDiamond filled size={10} />
@@ -1239,86 +1232,51 @@ export const Timeline: React.FC = () => {
 
   const keyframedPropsRef = useRef(keyframedProps);
   keyframedPropsRef.current = keyframedProps;
+  const cancelKeyframeDragRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => cancelKeyframeDragRef.current?.(), []);
   const onPointerDownKeyframe = useCallback(
     (
       event: React.PointerEvent<HTMLButtonElement>,
-      prop: KeyframedProp,
-      frame: number,
+      item: KeyframeSelectionItem | EasingSelectionItem,
     ) => {
-      if (event.button !== 0 || !host) {
+      if (!host) {
         return;
       }
 
-      event.preventDefault();
-      event.stopPropagation();
-      const interaction = getSelectionInteraction(event);
-      const item = getKeyframeSelectionItem(prop, frame);
-      const itemKey = getEditorSelectionItemKey(item);
-      const selectionBefore = host.controller.selection.getSnapshot();
-      const selectedKeyframes = getSelectedKeyframes(
-        selectionBefore.selectedItems,
-      );
-      const selected = selectedKeyframes.some(
-        (keyframe) => getEditorSelectionItemKey(keyframe) === itemKey,
-      );
-      const modifier = interaction.mode !== "replace";
-      const dragExistingSelection = selected && !modifier;
-      const selectOnRelease = !selected && !modifier;
-      if (modifier) {
-        actions.selectKeyframes([item], interaction);
+      // The press does not move the focus. If it is inside of the preview, the
+      // preview would receive Escape instead of the drag.
+      if (document.activeElement instanceof HTMLIFrameElement) {
+        document.activeElement.blur();
       }
 
-      const keyframesToDrag: KeyframeSelectionItem[] =
-        dragExistingSelection && selectedKeyframes.length > 0
-          ? selectedKeyframes
-          : [item];
-      const targets = keyframesToDrag.flatMap(
-        (keyframe): EditorKeyframeDragTarget[] => {
-          const target = findKeyframedProp(keyframedPropsRef.current, keyframe);
-          return target
-            ? [
-                {
-                  nodePathInfo: target.layer.nodePathInfo,
-                  effectIndex: null,
-                  track: target.layer.track,
-                  schema: target.schema,
-                  key: target.key,
-                  propStatus: target.propStatus,
-                  frame: keyframe.frame,
-                },
-              ]
-            : [];
-        },
-      );
-      const dragKeys = new Set(keyframesToDrag.map(getEditorSelectionItemKey));
-
-      startEditorKeyframeDrag({
+      const { selection } = host.controller;
+      cancelKeyframeDragRef.current = startTimelineKeyframeDrag({
         event,
         captureTarget: event.currentTarget,
-        targets,
+        item,
+        getSelectedItems: () => selection.getSnapshot().selectedItems,
+        onSelect: (interaction) => actions.selectKeyframe(item, interaction),
+        getKeyframeProp: (keyframe) =>
+          findKeyframedProp(keyframedPropsRef.current, keyframe),
         pixelsPerFrame: pxPerFrame,
         durationInFrames,
         optimisticValues: host.sourceVersions.optimisticValues,
-        onDragStart: null,
-        onDragMove: (delta) => setKeyframeDrag({ keys: dragKeys, delta }),
-        onDragEnd: ({ changes, delta, dragged, released }) => {
+        onDragStart: (keyframes) =>
+          setKeyframeDrag({
+            keys: new Set(keyframes.map(getEditorSelectionItemKey)),
+            delta: 0,
+          }),
+        onDragMove: (delta) =>
+          setKeyframeDrag((current) => current && { ...current, delta }),
+        onDragEnd: ({ changes, selectedItems }) => {
+          cancelKeyframeDragRef.current = null;
           setKeyframeDrag(null);
-          if (changes.length === 0) {
-            if (!dragged && released && selectOnRelease) {
-              actions.selectKeyframes([item], interaction);
-            }
-
-            return;
-          }
-
-          if (actions.commitKeyframeChanges(changes)) {
-            actions.selectKeyframes(
-              keyframesToDrag.map((keyframe) => ({
-                ...keyframe,
-                frame: keyframe.frame + delta,
-              })),
-              null,
-            );
+          if (
+            changes.length > 0 &&
+            actions.commitKeyframeChanges(changes) &&
+            selectedItems !== null
+          ) {
+            selection.setSelectedItems(selectedItems);
           }
         },
       });
@@ -1533,7 +1491,7 @@ export const Timeline: React.FC = () => {
                 />
                 {getVisibleKeyframeRows(layer).map((prop) => (
                   <KeyframeRow
-                    key={prop.key}
+                    key={prop.rowNodePathInfo.auxiliaryKeys.join(".")}
                     prop={prop}
                     pxPerFrame={pxPerFrame}
                     durationInFrames={durationInFrames}

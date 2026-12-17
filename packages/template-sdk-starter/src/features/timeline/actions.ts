@@ -1,15 +1,14 @@
 import {
   getEditorKeyframeChangeOptimisticValue,
-  getEditorKeyframeToggle,
   getEditorKeyframeValueChange,
   getEditorSelectionItemKey,
+  getTimelineKeyframeDeletions,
   type EditorKeyframeChange,
   type EditorKeyframeEasing,
   type EditorSelectionInteraction,
 } from "@remotion/sdk";
 import type { CanUpdateSequencePropStatus } from "remotion";
 import type { ActionCore } from "../editor/use-editor-actions";
-import type { ResolvedLayer } from "../layers/layers";
 import { commitNodeChanges } from "../layers/node-changes";
 import {
   findKeyframedProp,
@@ -36,12 +35,13 @@ export const createKeyframeActions = (core: ActionCore) => {
         type: "sequence",
         nodePathInfo: change.nodePathInfo,
       });
-      const propKey = `${sequenceKey}\0${change.key}`;
+      const propKey = `${sequenceKey}\0${change.effectIndex}\0${change.key}`;
       const propStatus =
         statuses.get(propKey) ??
         ref.current.keyframedProps.find(
           (prop) =>
             prop.key === change.key &&
+            prop.effectIndex === change.effectIndex &&
             getEditorSelectionItemKey(prop.layer.selectionItem) === sequenceKey,
         )?.propStatus;
       if (!propStatus) {
@@ -79,9 +79,9 @@ export const createKeyframeActions = (core: ActionCore) => {
         return false;
       }
       const change = getEditorKeyframeValueChange({
-        nodePathInfo: prop.layer.nodePathInfo,
-        effectIndex: null,
-        track: prop.layer.track,
+        nodePathInfo: prop.nodePathInfo,
+        effectIndex: prop.effectIndex,
+        track: prop.track,
         schema: prop.schema,
         key: prop.key,
         propStatus: prop.propStatus,
@@ -90,7 +90,7 @@ export const createKeyframeActions = (core: ActionCore) => {
       });
       if (!change) {
         ref.current.host?.sourceVersions.optimisticValues.clear(
-          prop.layer.nodePathInfo,
+          prop.nodePathInfo,
         );
         if (value !== undefined)
           notify("This value cannot replace the selected keyframe.");
@@ -101,7 +101,7 @@ export const createKeyframeActions = (core: ActionCore) => {
       );
       if (previous?.value === change.operation.value) {
         ref.current.host?.sourceVersions.optimisticValues.clear(
-          prop.layer.nodePathInfo,
+          prop.nodePathInfo,
         );
         return false;
       }
@@ -132,39 +132,21 @@ export const createKeyframeActions = (core: ActionCore) => {
       return commitNodeChanges(core, changes, false);
     },
     deleteSelectedKeyframes: () => {
-      const { host, keyframedProps, compositionDurationInFrames } = ref.current;
+      const { host, keyframedProps } = ref.current;
       if (!host) {
         return false;
       }
 
-      const layers = new Map<string, ResolvedLayer>();
-      const changes = getSelectedKeyframes(
-        host.controller.selection.getSnapshot().selectedItems,
-      ).flatMap((item): EditorKeyframeChange[] => {
-        const prop = findKeyframedProp(keyframedProps, item);
-        if (!prop) {
-          return [];
-        }
-
-        const { change } = getEditorKeyframeToggle({
-          nodePathInfo: prop.layer.nodePathInfo,
-          effectIndex: null,
-          track: prop.layer.track,
-          schema: prop.schema,
-          key: prop.key,
-          propStatus: prop.propStatus,
-          frame: item.frame,
-          durationInFrames: compositionDurationInFrames,
-        });
-        if (change?.operation.type !== "remove") {
-          return [];
-        }
-
-        layers.set(
-          getEditorSelectionItemKey(prop.layer.selectionItem),
-          prop.layer,
-        );
-        return [change];
+      const { selection } = host.controller;
+      const changes = getTimelineKeyframeDeletions({
+        keyframes: getSelectedKeyframes(selection.getSnapshot().selectedItems),
+        getKeyframeProp: (keyframe) => {
+          const prop = findKeyframedProp(keyframedProps, keyframe);
+          return prop?.keyframes.some(({ frame }) => frame === keyframe.frame)
+            ? prop
+            : null;
+        },
+        playheadFrame: core.currentFrame(),
       });
       if (changes.length === 0) {
         return false;
@@ -172,29 +154,21 @@ export const createKeyframeActions = (core: ActionCore) => {
 
       const ok = commitNodeChanges(core, changes, false);
       if (ok) {
-        host.controller.selection.setSelectedItems(
-          [...layers.values()].map((layer) => layer.selectionItem),
+        selection.setSelectedItems(
+          [...new Set(changes.map(({ nodePathInfo }) => nodePathInfo))].map(
+            (nodePathInfo) => ({ type: "sequence", nodePathInfo }),
+          ),
         );
       }
 
       return ok;
     },
-    selectKeyframes: (
-      items: readonly (KeyframeSelectionItem | EasingSelectionItem)[],
-      interaction: EditorSelectionInteraction | null,
+    selectKeyframe: (
+      item: KeyframeSelectionItem | EasingSelectionItem,
+      interaction: EditorSelectionInteraction,
     ) => {
       const { host, keyframedProps } = ref.current;
-      if (!host) {
-        return;
-      }
-
-      const [item] = items;
-      if (interaction === null || !item || items.length > 1) {
-        host.controller.selection.setSelectedItems(items);
-        return;
-      }
-
-      host.controller.selection.select({
+      host?.controller.selection.select({
         item,
         mode: interaction.mode,
         allSelectableItems: keyframedProps.flatMap((prop) =>
