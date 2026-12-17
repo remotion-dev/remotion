@@ -96,11 +96,16 @@ export const walkOverNode = async ({
 			!node.hasChildNodes() ||
 			onlyBackgroundClipText
 		) {
-			return processNode({...options, drawContent: null});
+			return processNode({
+				textMeasurement: null,
+				...options,
+				drawContent: null,
+			});
 		}
 
 		let paintedText = false;
 		const result = await processNode({
+			textMeasurement: null,
 			...options,
 			drawContent: async (args) => {
 				if (

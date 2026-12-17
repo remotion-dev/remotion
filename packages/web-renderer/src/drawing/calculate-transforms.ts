@@ -361,23 +361,19 @@ const isTranslation = (m: DOMMatrix) =>
 const composeTransforms = (
 	transforms: Transform[],
 	snapLayers: boolean,
-	text?: TextMeasurement,
+	text: TextMeasurement | null,
 ) => {
 	const matrix = new DOMMatrix();
 	let left = 0;
 	let top = 0;
 	let textParent: DOMRect | null = null;
+	let pendingX = 0;
+	let pendingY = 0;
 	for (let i = transforms.length - 1; i >= 0; i--) {
 		const transform = transforms[i];
 		const bounds = transform.boundingClientRect!;
-		if (text && transform.matrices.every(isTranslation)) {
-			for (const translation of transform.matrices)
-				matrix.multiplySelf(translation);
-			continue;
-		}
-
 		const parent = text ? textParent : transforms[i + 1]?.boundingClientRect;
-		if (text) textParent = bounds;
+
 		const {insets} = transform;
 		// Percent translations and the pivot use the same unsnapped
 		// reference box. Perspective origins still use the border box.
@@ -405,8 +401,22 @@ const composeTransforms = (
 						percentageBasis: reference.height,
 					})
 				: 0;
-			left += Math.round(bounds.left - (parent?.left ?? 0) - dx) + dx;
-			top += Math.round(bounds.top - (parent?.top ?? 0) - dy) + dy;
+			// Individual translations are already in the measured bounds. Carry
+			// them through translation-only wrappers until the next snapped layer.
+			pendingX += dx;
+			pendingY += dy;
+			if (text && transform.matrices.every(isTranslation)) {
+				for (const translation of transform.matrices)
+					matrix.multiplySelf(translation);
+				continue;
+			}
+
+			if (text) textParent = bounds;
+			left +=
+				Math.round(bounds.left - (parent?.left ?? 0) - pendingX) + pendingX;
+			top += Math.round(bounds.top - (parent?.top ?? 0) - pendingY) + pendingY;
+			pendingX = 0;
+			pendingY = 0;
 		} else {
 			left = bounds.left;
 			top = bounds.top;
@@ -434,7 +444,7 @@ const composeTransforms = (
 	if (text && textParent) {
 		// The glyph ranges are still measured in unsnapped viewport coordinates.
 		matrix.translateSelf(left - textParent.left, top - textParent.top);
-		text.layerTop = textParent.top;
+		text.layerTop = textParent.top + pendingY;
 		return {matrix, dimensions: sourceRect};
 	}
 
@@ -478,7 +488,7 @@ export const calculateTransforms = ({
 	rootElement: HTMLElement | SVGElement;
 	transformStyleCache: TransformStyleCache;
 	isolated: boolean;
-	textMeasurement?: TextMeasurement;
+	textMeasurement: TextMeasurement | null;
 }) => {
 	// Compute the cumulative transform by traversing parent nodes
 	let parent: HTMLElement | SVGElement | null = element;
@@ -828,7 +838,7 @@ export const calculateTransforms = ({
 		transforms.some((t) => t.matrices.some((m) => !isTranslation(m))) &&
 		!hasFractionalScroll(element, rootElement)
 			? textMeasurement
-			: undefined;
+			: null;
 	const {matrix: totalMatrix} = composeTransforms(
 		transforms,
 		Boolean(textLayers),
@@ -881,7 +891,7 @@ export const calculateTransforms = ({
 				);
 			}) &&
 			!hasFractionalScroll(element, rootElement)
-				? composeTransforms(transforms, true)
+				? composeTransforms(transforms, true, null)
 				: {matrix: totalMatrix, dimensions},
 		totalMatrix,
 		hasCssTransform,

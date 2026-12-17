@@ -336,6 +336,7 @@ test('preserves native transform precision across cached reads', (t) => {
 			const cache: TransformStyleCache = new WeakMap();
 			for (let read = 0; read < 2; read++) {
 				using plan = calculateTransforms({
+					textMeasurement: null,
 					element: child,
 					rootElement: element,
 					transformStyleCache: cache,
@@ -410,6 +411,7 @@ test.for([null, ''])(
 			const observations = [];
 			for (let read = 0; read < 2; read++) {
 				const plan = calculateTransforms({
+					textMeasurement: null,
 					element,
 					rootElement: host,
 					transformStyleCache: cache,
@@ -456,6 +458,7 @@ test('restores transform measurement style ownership including priorities', () =
 	]);
 	try {
 		const plan = calculateTransforms({
+			textMeasurement: null,
 			element,
 			rootElement: host,
 			transformStyleCache: new WeakMap(),
@@ -509,6 +512,7 @@ for (const {name, transition, priority} of [
 			]);
 			for (let read = 0; read < 2; read++) {
 				const plan = calculateTransforms({
+					textMeasurement: null,
 					element,
 					rootElement: host,
 					transformStyleCache: cache,
@@ -538,6 +542,7 @@ test('restores transform measurement style ownership without erasing unrelated a
 	const {host, element} = mountStyleOwnershipSvg();
 	try {
 		const plan = calculateTransforms({
+			textMeasurement: null,
 			element,
 			rootElement: host,
 			transformStyleCache: new WeakMap(),
@@ -630,6 +635,7 @@ for (const mixed of [false, true, 'important'])
 		for (let i = 0; i < 2; i++) {
 			{
 				using plan = calculateTransforms({
+					textMeasurement: null,
 					element: child,
 					rootElement: parent,
 					transformStyleCache: cache,
@@ -685,6 +691,7 @@ test('a motion path on display contents leaves fractional projected geometry unc
 	t.onTestFinished(() => root.remove());
 	const read = () => {
 		using plan = calculateTransforms({
+			textMeasurement: null,
 			element: card,
 			rootElement: root,
 			transformStyleCache: new WeakMap(),
@@ -717,6 +724,7 @@ test('fractional scroll displacement is retained in projected bounds', (t) => {
 	};
 
 	using plan = calculateTransforms({
+		textMeasurement: null,
 		element: card,
 		rootElement: root,
 		transformStyleCache: new WeakMap(),
@@ -796,6 +804,7 @@ test('keeps nested motion in measured bounds when an important parent path survi
 	for (let i = 0; i < 2; i++) {
 		{
 			using plan = calculateTransforms({
+				textMeasurement: null,
 				element: child,
 				rootElement: parent,
 				transformStyleCache,
