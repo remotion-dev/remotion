@@ -1,4 +1,11 @@
-import {createRef, type ComponentType, type ReactNode} from 'react';
+import {
+	createRef,
+	useLayoutEffect,
+	useEffect,
+	useState,
+	type ComponentType,
+	type ReactNode,
+} from 'react';
 import {flushSync} from 'react-dom';
 import ReactDOM, {type Root, type RootOptions} from 'react-dom/client';
 import type {PreferredEffectBackend} from 'remotion';
@@ -13,6 +20,31 @@ import {
 } from './html-in-canvas';
 import type {TimeUpdaterRef} from './update-time';
 import {UpdateTime} from './update-time';
+
+export type WebRenderScope = DelayRenderScope & {
+	afterCommit: ((done: () => void) => void) | null;
+	errorHolder: ErrorHolder | null;
+};
+
+// Schedule a sibling update in the same root as the composition. A timer can
+// otherwise capture the previous frame after setState() and continueRender().
+const CommitObserver = ({scope}: {readonly scope: WebRenderScope}) => {
+	const [notify, setNotify] = useState<(() => void) | null>(null);
+	useLayoutEffect(() => {
+		scope.afterCommit = (done) => setNotify(() => done);
+		return () => {
+			scope.afterCommit = null;
+			// An uncaught render error can unmount the observer before it commits.
+			scope.remotion_onRenderReady?.();
+		};
+	}, [scope]);
+
+	useEffect(() => {
+		// Effects in the composition can still acquire a hold or cancel this frame.
+		if (notify) queueMicrotask(notify);
+	}, [notify]);
+	return null;
+};
 
 export type ErrorHolder = {
 	error: Error | null;
@@ -193,7 +225,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	frameRange: readonly [number, number] | null;
 	isSparseFrameRender: boolean;
 }): {
-	delayRenderScope: DelayRenderScope;
+	delayRenderScope: WebRenderScope;
 	div: HTMLDivElement;
 	timeUpdater: React.RefObject<TimeUpdaterRef | null>;
 	collectAssets: React.RefObject<{
@@ -333,7 +365,9 @@ export function createScaffold<Props extends Record<string, unknown>>({
 		onUncaughtError: createUncaughtErrorHandler(errorHolder),
 	});
 
-	const delayRenderScope: DelayRenderScope = {
+	const delayRenderScope: WebRenderScope = {
+		afterCommit: null,
+		errorHolder,
 		remotion_renderReady: true,
 		remotion_delayRenderTimeouts: {},
 		remotion_puppeteerTimeout: delayRenderTimeoutInMilliseconds,
@@ -374,6 +408,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 							<Internals.DelayRenderContextType.Provider
 								value={delayRenderScope}
 							>
+								<CommitObserver scope={delayRenderScope} />
 								<Internals.CompositionManager.Provider
 									value={{
 										compositions: [
@@ -455,6 +490,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 			try {
 				root.unmount();
 			} finally {
+				Internals.disposeDelayRenderScope(delayRenderScope);
 				try {
 					renderResourceManager.dispose();
 				} finally {

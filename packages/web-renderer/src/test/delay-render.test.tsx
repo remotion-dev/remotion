@@ -1,5 +1,4 @@
 import {useEffect, useState} from 'react';
-import {flushSync} from 'react-dom';
 import {useDelayRender} from 'remotion';
 import {test} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
@@ -14,9 +13,8 @@ test('should be able to use delayRender()', async () => {
 
 		useEffect(() => {
 			setTimeout(() => {
-				flushSync(() => {
-					setData(true);
-				});
+				// React may still have this update queued when the hold is released.
+				setData(true);
 				continueRender(handle);
 			}, 50);
 		}, [continueRender, handle]);
