@@ -6,7 +6,7 @@ import {getBackgroundFill, isColorTransparent} from './get-background-fill';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasPreserve3dParent} from './isolation';
 import {parseUrlFunction} from './mask-image';
-import {getGradientImage} from './repeating-gradient';
+import {getGradientImage, needsGradientImage} from './repeating-gradient';
 
 // Snap the edges in output pixels. Drawing a text mask back at a fractional
 // origin resamples the glyphs and shifts the gradient underneath them.
@@ -131,7 +131,7 @@ export const drawBackground = async ({
 		computedStyle.backgroundOrigin,
 	);
 	if (
-		backgroundImage.includes('repeating-') ||
+		needsGradientImage(backgroundImage) ||
 		(backgroundImage.startsWith('radial-gradient(') &&
 			!clipText &&
 			(positioningArea.left !== boundingRect.left ||

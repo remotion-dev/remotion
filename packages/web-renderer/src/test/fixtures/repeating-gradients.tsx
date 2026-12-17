@@ -2,6 +2,38 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame === 7 || frame === 8) {
+		return (
+			<AbsoluteFill
+				style={{
+					display: 'grid',
+					gridTemplateColumns: '1fr 1fr',
+					gridTemplateRows: '1fr 1fr',
+					gap: 12,
+					padding: 12,
+					backgroundColor: '#172538',
+				}}
+			>
+				{[
+					'conic-gradient(from 45deg,#50dec9 0deg 90deg,#6454fe 90deg 225deg,#f05 225deg 360deg)',
+					'radial-gradient(circle,#50dec9 0 32px,transparent 32px),linear-gradient(90deg,#6454fe 50%,#f05 50%)',
+					'linear-gradient(90deg,transparent 50%,#50dec9 50%),conic-gradient(red 0 180deg,blue 180deg)',
+					'repeating-linear-gradient(90deg,red 0 16px,blue 16px 32px)',
+				].map((backgroundImage, i) => (
+					<div
+						key={backgroundImage}
+						style={{
+							backgroundImage,
+							borderRadius: frame === 7 ? 0 : i === 0 ? '50%' : '40px 8px',
+							padding: 8,
+							backgroundClip: i === 3 ? 'content-box' : 'border-box',
+						}}
+					/>
+				))}
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame === 6) {
 		const backgroundImage =
 			'repeating-linear-gradient(90deg,red 0 20px,blue 20px 40px)';
@@ -151,5 +183,5 @@ export const repeatingGradients = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 7,
+	durationInFrames: 9,
 } as const;

@@ -1,5 +1,13 @@
+import {splitAtTopLevel} from './background-image-rect';
 import {hasLocalLayers} from './inset-paint';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
+
+// A comma inside a color function or between stops is not a layer boundary.
+export const needsGradientImage = (image: string) =>
+	image.includes('repeating-') ||
+	image.includes('conic-gradient(') ||
+	(image.includes('radial-gradient(') &&
+		splitAtTopLevel(image, ',').length > 1);
 
 const images = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
@@ -10,6 +18,7 @@ export const getGradientImage = async ({
 	style,
 	rect,
 	backgroundColor,
+	rounded = false,
 	scale,
 }: {
 	element: Element;
@@ -17,6 +26,7 @@ export const getGradientImage = async ({
 	rect: DOMRect;
 	backgroundColor: string;
 	scale: number;
+	rounded?: boolean;
 }) => {
 	const {width, height} = rect;
 	if (
@@ -41,6 +51,8 @@ export const getGradientImage = async ({
 		width: width + 'px',
 		height: height + 'px',
 		boxSizing: 'border-box',
+		borderRadius: rounded ? style.borderRadius : '0px',
+		cornerShape: rounded ? style.getPropertyValue('corner-shape') : 'round',
 		borderStyle: 'solid',
 		borderColor: 'transparent',
 		borderWidth: style.borderWidth,

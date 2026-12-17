@@ -1,4 +1,5 @@
 import type {BorderRadiusCorners} from './border-radius';
+import {getGradientImage, needsGradientImage} from './repeating-gradient';
 
 const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
@@ -24,8 +25,9 @@ export const drawRoundedFill = async ({
 		!(
 			element instanceof HTMLDivElement || element instanceof HTMLSpanElement
 		) ||
-		style.backgroundImage !== 'none' ||
-		style.backgroundClip !== 'border-box' ||
+		(style.backgroundImage === 'none' &&
+			(style.backgroundClip !== 'border-box' ||
+				style.backgroundColor === 'rgba(0, 0, 0, 0)')) ||
 		style.borderWidth !== '0px' ||
 		style.boxShadow !== 'none' ||
 		style.outlineStyle !== 'none' ||
@@ -35,7 +37,6 @@ export const drawRoundedFill = async ({
 		style.maskImage !== 'none' ||
 		style.opacity !== '1' ||
 		style.mixBlendMode !== 'normal' ||
-		style.backgroundColor === 'rgba(0, 0, 0, 0)' ||
 		!/^rgba?\(/.test(style.backgroundColor) ||
 		![width, height, left, top].every(Number.isInteger) ||
 		!/Chrome\/|Chromium\//.test(
@@ -48,8 +49,8 @@ export const drawRoundedFill = async ({
 	// Whole-pixel translation preserves the coverage of the image.
 	const matrix = ctx.getTransform();
 	if (
-		matrix.a !== 1 ||
-		matrix.d !== 1 ||
+		matrix.a <= 0 ||
+		matrix.d !== matrix.a ||
 		matrix.b !== 0 ||
 		matrix.c !== 0 ||
 		!Number.isInteger(matrix.e) ||
@@ -57,6 +58,24 @@ export const drawRoundedFill = async ({
 	)
 		return false;
 
+	// Paint the curve and gradient together. Applying a second canvas clip
+	// changes edge coverage, especially on translucent stops.
+	if (style.backgroundImage !== 'none') {
+		if (!needsGradientImage(style.backgroundImage)) return false;
+		const gradient = await getGradientImage({
+			element,
+			style,
+			rect,
+			backgroundColor: style.backgroundColor,
+			scale: matrix.a,
+			rounded: true,
+		});
+		if (!gradient) return false;
+		ctx.drawImage(gradient, left, top, width, height);
+		return true;
+	}
+
+	if (matrix.a !== 1) return false;
 	const shape = style.getPropertyValue('corner-shape');
 	const uniform =
 		rx > 0 &&
