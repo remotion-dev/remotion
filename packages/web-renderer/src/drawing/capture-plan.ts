@@ -47,6 +47,9 @@ const supportsOverflowClip = (node: Element, style: CSSStyleDeclaration) => {
 		style.borderWidth === '0px' &&
 		(style.backgroundClip === 'border-box' ||
 			style.backgroundClip === 'padding-box') &&
+		// Zero-sized boxes are skipped before the composer installs their clip.
+		node.clientWidth > 0 &&
+		node.clientHeight > 0 &&
 		node.clientWidth === node.offsetWidth &&
 		node.clientHeight === node.offsetHeight
 	);
@@ -77,7 +80,7 @@ const supportsBlur = (
 	) {
 		const paint = node === panel ? style : getComputedStyle(node);
 		if (
-			(node !== panel && !supportsOverflowClip(node, paint)) ||
+			!supportsOverflowClip(node, paint) ||
 			paint.opacity !== '1' ||
 			paint.filter !== 'none' ||
 			paint.clip !== 'auto' ||
