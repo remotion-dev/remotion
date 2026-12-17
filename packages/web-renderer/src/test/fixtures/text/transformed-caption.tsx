@@ -71,6 +71,15 @@ const cases: {style: CSSProperties; text: React.ReactNode}[] = [
 		},
 		text: 'Remotion',
 	},
+	{
+		style: {
+			left: 0.25,
+			top: 0.25,
+			width: 240,
+			transform: 'translateX(10%) rotate(4deg) rotate(-4deg)',
+		},
+		text: 'Remotion',
+	},
 ];
 const Caption = () => {
 	const frame = useCurrentFrame();

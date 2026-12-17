@@ -355,16 +355,14 @@ const resolveProjectedTransform = (
 
 export type TextMeasurement = {layerTop: number | null};
 
-const isTranslation = (m: DOMMatrix) =>
-	m.is2D && m.a === 1 && m.b === 0 && m.c === 0 && m.d === 1;
-
 // Individual scale and rotate properties can cancel the transform list.
 // Only the resulting linear part determines whether the layer snaps.
 const getTranslation = (matrices: DOMMatrix[]) => {
-	if (matrices.length === 1)
-		return isTranslation(matrices[0]) ? matrices[0] : null;
-	const combined = new DOMMatrix();
-	for (const matrix of matrices) combined.multiplySelf(matrix);
+	const combined = matrices.length === 1 ? matrices[0] : new DOMMatrix();
+	if (matrices.length > 1) {
+		for (const matrix of matrices) combined.multiplySelf(matrix);
+	}
+
 	// Inverse rotations can leave one rounding step on the diagonal.
 	return combined.is2D &&
 		Math.abs(combined.a - 1) <= Number.EPSILON &&
