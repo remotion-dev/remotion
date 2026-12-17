@@ -501,6 +501,14 @@ export const calculateTransforms = ({
 		// Each node walks its ancestors, so reuse their immutable transform fields
 		// for the remainder of this composition.
 		const cachedTransformStyle = transformStyleCache.get(parent);
+		// Cached ancestors may skip the rest of the transform walk, but a
+		// filter still establishes local coordinates for descendant text.
+		if (
+			textMeasurement &&
+			cachedTransformStyle &&
+			cachedTransformStyle.filter !== 'none'
+		)
+			hasFilter = true;
 		const shouldReadComputedStyle =
 			parent === element || cachedTransformStyle === undefined;
 
@@ -534,10 +542,8 @@ export const calculateTransforms = ({
 				? cachedTransformStyle!
 				: snapshotTransformStyle(computedStyle, parent);
 
-		// Filters can paint text into an intermediate layer. Keep direct
-		// and precomposited glyphs in the same coordinate system.
-		if (textMeasurement && transformStyle.filter !== 'none') hasFilter = true;
 		if (computedStyle !== null) {
+			if (textMeasurement && transformStyle.filter !== 'none') hasFilter = true;
 			transformStyleCache.set(parent, transformStyle);
 		}
 
