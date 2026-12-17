@@ -18,7 +18,7 @@ export const getGradientImage = async ({
 	style,
 	rect,
 	backgroundColor,
-	rounded = false,
+	rounded,
 	scale,
 }: {
 	element: Element;
@@ -26,7 +26,7 @@ export const getGradientImage = async ({
 	rect: DOMRect;
 	backgroundColor: string;
 	scale: number;
-	rounded?: boolean;
+	rounded: boolean | null;
 }) => {
 	const {width, height} = rect;
 	if (

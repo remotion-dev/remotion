@@ -41,6 +41,7 @@ test('the repeating background keeps its scaled image dimensions', async (t) => 
 	document.body.appendChild(element);
 	t.onTestFinished(() => element.remove());
 	const image = await getGradientImage({
+		rounded: null,
 		element,
 		style: getComputedStyle(element),
 		rect: new DOMRect(0, 0, 120, 50),

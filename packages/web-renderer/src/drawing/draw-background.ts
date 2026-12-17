@@ -140,6 +140,7 @@ export const drawBackground = async ({
 				positioningArea.height !== boundingRect.height))
 	) {
 		const gradient = await getGradientImage({
+			rounded: null,
 			element,
 			style: computedStyle,
 			rect,
