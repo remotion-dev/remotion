@@ -17,6 +17,25 @@ import {setTransform} from './transform';
 
 export {prepareShadowBox} from './paint-shadow-box';
 
+// A wrapper can have children that escape an ancestor's overflow clip.
+// Clip its own paint, including pre-rendered shadows, separately.
+const clipBox = (
+	context: OffscreenCanvasRenderingContext2D,
+	element: HTMLElement | SVGElement,
+	{overflowClips}: InternalState,
+) => {
+	if (!overflowClips.size) return null;
+	const restores: Array<() => void> = [];
+	for (const clip of overflowClips) {
+		const restore = clip(context, element, 'box');
+		if (restore) restores.push(restore);
+	}
+
+	return () => {
+		for (const restore of restores.reverse()) restore();
+	};
+};
+
 export const drawElement = async ({
 	shadowBox,
 	rect,
@@ -50,7 +69,12 @@ export const drawElement = async ({
 }) => {
 	if (shadowBox) {
 		if (!hidden) {
-			shadowBox();
+			const restore = clipBox(context, element, internalState);
+			try {
+				shadowBox();
+			} finally {
+				restore?.();
+			}
 		}
 
 		return {cleanupAfterChildren: null};
@@ -145,18 +169,9 @@ export const drawElement = async ({
 		scale,
 	});
 
-	// A mixed wrapper's own background, border and shadow are inside the
-	// ancestor clip. Release it before visiting any escaping descendants.
-	const boxClips: Array<() => void> | null = internalState.overflowClips.size
-		? []
-		: null;
-	if (boxClips) {
-		for (const clip of internalState.overflowClips) {
-			const restore = clip(context, element, 'box');
-			if (restore) boxClips.push(restore);
-		}
-	}
-
+	const restoreBoxClip = shadowBox
+		? null
+		: clipBox(context, element, internalState);
 	const paintedRoundedFill =
 		!hidden &&
 		computedStyle.borderRadius !== '0px' &&
@@ -258,9 +273,7 @@ export const drawElement = async ({
 		finishRadius();
 	}
 
-	if (boxClips) {
-		for (const restore of boxClips.reverse()) restore();
-	}
+	restoreBoxClip?.();
 
 	const applyOverflow = () =>
 		setOverflow({
