@@ -1174,6 +1174,10 @@ const overlayCases = [
 	'grid-order',
 	'flex-order',
 	'flat-order',
+	'static-label',
+	'inline-label',
+	'boxed-label',
+	'contents-label',
 	'absolute-order',
 ];
 test.for(overlayCases)(
@@ -1189,6 +1193,11 @@ test.for(overlayCases)(
 
 		const rules = document.createElement('style');
 		rules.textContent = `
+ .offset-parent.static-label::before { content:"label"; display:block }
+ .offset-parent.contents-label::after { content:"label"; display:contents; position:relative }
+ .offset-parent.inline-label::after { content:"label" }
+ .offset-parent.boxed-label::after { content:"label";display:contents;position:relative;left:13px;padding:7px;background:red }
+ .offset-parent:is(.contents-label,.inline-label,.boxed-label) canvas { display:inline !important; margin-right:-160px }
  .offset-parent.flat-order, .offset-parent.absolute-order,
  .offset-parent.grid-order { display:grid }
  .offset-parent.flex-order { display:flex }
@@ -1202,7 +1211,7 @@ test.for(overlayCases)(
  }
  .offset-parent.flat-order canvas { grid-area:1/1 }
  .offset-parent.absolute-order::before {order:1}
- .offset-parent:not(.nested,.grid-order,.flex-order,.flat-order)::before,
+ .offset-parent:not(.nested,.grid-order,.flex-order,.flat-order,.contents-label,.static-label,.inline-label,.boxed-label)::before,
  .offset-parent.both::after,
  .offset-parent > .inner::before,
  .offset-parent.nested::after,
@@ -1228,7 +1237,7 @@ test.for(overlayCases)(
 					<canvas
 						ref={(el) => {
 							const ctx = el?.getContext('2d');
-							if (ctx) {
+							if (ctx && mode !== 'static-label') {
 								ctx.fillStyle = 'blue';
 								ctx.fillRect(0, 0, 160, 80);
 							}
@@ -1350,6 +1359,33 @@ for (const [offset, media, mode] of [
 		expect(canvas.getAnimations()).toHaveLength(0);
 	});
 }
+
+test('restores the generated label and canvas after positioning', (t) => {
+	const rules = document.createElement('style');
+	rules.textContent =
+		'.capture-label::after {content:"label"; display:contents;position:relative;left:13px}';
+	const root = document.createElement('div');
+	root.className = 'capture-label';
+	root.style.cssText = 'position:absolute;inset:0;padding:17px';
+	const canvas = document.createElement('canvas');
+	root.append(canvas);
+	document.head.append(rules);
+	document.body.append(root);
+	t.onTestFinished(() => {
+		rules.remove();
+		root.remove();
+	});
+	const label = getComputedStyle(root, '::after');
+	{
+		using _capture = prepareFittedCanvases(root, 1, 'all');
+		expect(label.display).toBe('inline');
+		expect(getComputedStyle(canvas).translate).toBe('0px');
+	}
+
+	expect(label.display).toBe('contents');
+	expect(label.left).toBe('13px');
+	expect(root.getAnimations({subtree: true})).toHaveLength(0);
+});
 
 test('declines native placement when a static pseudo-element overlaps the canvas', (t) => {
 	const rules = document.createElement('style');

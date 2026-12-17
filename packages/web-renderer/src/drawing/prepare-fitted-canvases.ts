@@ -31,37 +31,81 @@ const preserveGeneratedOverlays = (
 		for (const pseudoElement of ['::before', '::after']) {
 			const style = getComputedStyle(parent, pseudoElement);
 			if (style.content === 'none' || style.display === 'none') continue;
-			// A static pseudo-element can stack above in-flow content through
-			// transforms or opacity, yet ignore the z-index animation below.
-			if (style.position === 'static')
-				throw new Error('Cannot preserve a static generated canvas overlay');
+			// Plain generated text is absent from the DOM traversal. Keep it
+			// in the native paint, including when it has no box of its own.
+			const boxless = style.display === 'contents';
+			// Flex and grid paint equal stacking levels in order-modified
+			// tree order. Even ::after can precede the translated canvas.
+			// A display: contents wrapper contributes neither a layout
+			// container nor an item. Use the nearest boxes on both sides.
+			let container = parent;
+			while (
+				getComputedStyle(container).display === 'contents' &&
+				container.parentElement
+			) {
+				container = container.parentElement;
+			}
+
+			const orderDelta = /^(inline-)?(grid|flex)$/.test(
+				getComputedStyle(container).display,
+			)
+				? (boxless ? 0 : paintOrder(style)) - paintOrder(getComputedStyle(item))
+				: 0;
+			const precedes =
+				orderDelta < 0 || (orderDelta === 0 && pseudoElement === '::before');
+			if (boxless || style.position === 'static') {
+				if (
+					!boxless &&
+					(style.transform !== 'none' ||
+						style.translate !== 'none' ||
+						style.rotate !== 'none' ||
+						style.scale !== 'none' ||
+						style.opacity !== '1' ||
+						style.filter !== 'none' ||
+						style.zIndex !== 'auto')
+				)
+					throw new Error('Cannot preserve a static generated canvas overlay');
+				if (!inFlow || precedes) continue;
+				// The canvas translation would cover a following in-flow label.
+				// Give it a positioned inline box without activating authored
+				// offsets, padding or backgrounds on a display:contents node.
+				const frame: Keyframe = {
+					position: 'relative',
+					inset: 'auto',
+					zIndex: 'auto',
+				};
+				if (boxless)
+					Object.assign(frame, {
+						display: 'inline',
+						padding: '0px',
+						margin: '0px',
+						border: 'none',
+						background: 'none',
+						boxShadow: 'none',
+						outline: 'none',
+						translate: 'none',
+						rotate: 'none',
+						scale: 'none',
+						order: 0,
+						filter: 'none',
+						clipPath: 'none',
+						mask: 'none',
+						mixBlendMode: 'normal',
+						transform: 'none',
+						opacity: 1,
+					});
+				positioned.push(
+					parent.animate([frame, frame], {duration: Infinity, pseudoElement}),
+				);
+				if (style.display === 'contents' || style.position === 'static')
+					throw new Error('Cannot position generated canvas label');
+			}
+
 			const level = style.zIndex === 'auto' ? 0 : Number(style.zIndex);
 			if (level < 0) continue;
-			if (level === 0) {
-				// Flex and grid paint equal stacking levels in order-modified
-				// tree order. Even ::after can precede the translated canvas.
-				// A display: contents wrapper contributes neither a layout
-				// container nor an item. Use the nearest boxes on both sides.
-				let container = parent;
-				while (
-					getComputedStyle(container).display === 'contents' &&
-					container.parentElement
-				) {
-					container = container.parentElement;
-				}
-
-				const orderDelta = /^(inline-)?(grid|flex)$/.test(
-					getComputedStyle(container).display,
-				)
-					? paintOrder(style) - paintOrder(getComputedStyle(item))
-					: 0;
-				if (
-					orderDelta < 0 ||
-					(orderDelta === 0 && pseudoElement === '::before')
-				) {
-					if (!inFlow) continue;
-					displaced = true;
-				}
+			if (level === 0 && precedes) {
+				if (!inFlow) continue;
+				displaced = true;
 			}
 
 			overlays.push({parent, pseudoElement, level});
