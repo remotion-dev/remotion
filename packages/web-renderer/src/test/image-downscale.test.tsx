@@ -3,7 +3,11 @@ import {drawDomElement} from '../drawing/draw-dom-element';
 import {makeInternalState} from '../internal-state';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
-import {imageDownscale, makeImage} from './fixtures/image-downscale';
+import {
+	ImageDownscale,
+	imageDownscale,
+	makeImage,
+} from './fixtures/image-downscale';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
 test('matches native downscaled raster images', async (t) => {
@@ -12,12 +16,21 @@ test('matches native downscaled raster images', async (t) => {
 		return;
 	}
 
-	// Revisit the first size after a cover crop of the same source.
+	// Native cover/none paint can change Chrome's decoded resolution for a
+	// later still. Give each reference a fresh URL for identical PNG bytes.
+	// Keep the export URL unchanged across sizes and revisit frame zero.
+	const png = await (await fetch(makeImage())).blob();
 	for (let index = 0; index <= imageDownscale.durationInFrames; index++) {
 		const frame = index % imageDownscale.durationInFrames;
-		const reference = await captureNativeReference(imageDownscale, frame, {
-			omitBackground: false,
-		});
+		const source = URL.createObjectURL(png);
+		t.onTestFinished(() => URL.revokeObjectURL(source));
+		const reference = await captureNativeReference(
+			{...imageDownscale, component: () => <ImageDownscale source={source} />},
+			frame,
+			{
+				omitBackground: false,
+			},
+		);
 		const actual = await (
 			await renderStillOnWeb({
 				composition: imageDownscale,
@@ -29,6 +42,7 @@ test('matches native downscaled raster images', async (t) => {
 		).blob({format: 'png'});
 		expect(
 			(await compareNativePixels(reference, actual)).mismatchedPixels,
+			`image-downscale frame ${frame}`,
 		).toBe(0);
 	}
 });

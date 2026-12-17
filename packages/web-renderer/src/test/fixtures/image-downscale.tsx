@@ -31,9 +31,9 @@ const cases = [
 	{...fractional, objectFit: 'scale-down'},
 ] as const;
 
-const ImageDownscale = () => {
+export const ImageDownscale = ({source}: {readonly source?: string}) => {
 	const frame = useCurrentFrame();
-	const src = useMemo(makeImage, []);
+	const src = useMemo(() => source ?? makeImage(), [source]);
 	return (
 		<AbsoluteFill style={{backgroundColor: 'white'}}>
 			<Img
