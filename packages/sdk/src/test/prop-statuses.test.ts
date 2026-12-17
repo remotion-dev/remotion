@@ -9,7 +9,6 @@ const videoConfig = {
 	durationInFrames: 150,
 };
 
-// style={{opacity: interpolate(frame, [0, fps * 2], [0, 1])}}
 const opacity: CanUpdateSequencePropSource = {
 	status: 'keyframed',
 	keyframeSyntax: 'expression',
